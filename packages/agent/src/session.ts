@@ -1932,8 +1932,26 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     return { ...result, toolCalls };
   }
 
+  /** Whether an identical send_file call already ran, and did not fail, since the user's last message. */
+  private sentAlready(call: ToolCall): boolean {
+    const lastUser = this.events.filter((e) => e.type === "user").at(-1);
+    const key = JSON.stringify(call.arguments);
+    return this.events.some(
+      (e) =>
+        e.type === "tool_call" && e.name === "send_file" && e.callId !== call.id && e.seq > (lastUser?.seq ?? -1) && JSON.stringify(e.input) === key &&
+        this.events.some((r) => r.type === "tool_result" && r.callId === e.callId && r.ok),
+    );
+  }
+
   /** Runs one tool call, asking for approval when needed. Returns what the model sees. */
   private async execute(call: ToolCall, signal: AbortSignal): Promise<string> {
+    // A file posted to the chat is not posted again by the same call in the same message (a model that repeats it after a
+    // nudge or a todo reminder): the second one answers at once, posts nothing and is not shown. Other tools may repeat on purpose.
+    if (call.name === "send_file" && this.sentAlready(call)) {
+      const output = "Already sent to the chat in this message; nothing more to do for this file.";
+      // No event: the repeat is not shown as a second call, and the model still gets an answer.
+      return output;
+    }
     this.push({ type: "tool_call", callId: call.id, name: call.name, input: call.arguments });
     const fail = (message: string) => {
       this.push({ type: "tool_result", callId: call.id, name: call.name, ok: false, output: message });
