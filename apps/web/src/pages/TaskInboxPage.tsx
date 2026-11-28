@@ -7,7 +7,7 @@
  * page; at 390 px the table becomes cards.
  */
 import { useEffect, useState } from "react";
-import { BUSY_RUN_TEXT, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, defaultFamilyFor, type InboxModel, type ModelFamily, estimateTaskSteps, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxState, type InboxStatus, type InboxTaskView, type AntigravityQuota } from "@kesher/shared";
+import { BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, defaultFamilyFor, type InboxModel, type ModelFamily, estimateTaskSteps, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxState, type InboxStatus, type InboxTaskView, type AntigravityQuota } from "@kesher/shared";
 import { api } from "../api";
 import { LocalAgentNotice } from "../LocalAgentNotice";
 import { getLocale, he$ } from "../i18n";
@@ -15,6 +15,8 @@ import { toast } from "../library";
 import { AgentLabelEditor, AgentLabelLines } from "../AgentLabel";
 import { AssignPicker, ModelPick } from "../AssignPicker";
 import { RunUndoButton } from "./RunUndoButton";
+import { DispatchBar, DispatchChat, PausedStrip, RankBadge, WhyButton } from "./Dispatcher";
+import { orderLine, rankSlots } from "../dispatch-view";
 import { ClaudeQuotaLine } from "../ClaudeCodeCard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -202,6 +204,7 @@ export function TaskInboxPage({ id }: { id?: string }) {
   const [filter, setFilter] = useState<"all" | "open" | "waiting" | "running" | "ask" | "ended">("open");
   const [prov, setProv] = useState("");
   const [adding, setAdding] = useState(false);
+  const [chat, setChat] = useState(false);
   const [busy, setBusy] = useState(false);
   /** The task whose Run the PC refused because another one runs: its row says so and offers "Add to queue". */
   const [busyRun, setBusyRun] = useState<string | undefined>();
@@ -251,7 +254,8 @@ export function TaskInboxPage({ id }: { id?: string }) {
     ended: s.tasks.filter((t) => inFilter(t, "ended")).length,
   };
   const provs = [...new Set(s.tasks.map(providerOf))].sort((a, b) => PROVIDERS.indexOf(a) - PROVIDERS.indexOf(b));
-  const shown = s.tasks.filter((t) => inFilter(t, filter) && (!prov || providerOf(t) === prov));
+  // Waiting rows the dispatcher ranked go in its order (dispatch-view.ts rankSlots); the others stay where they are.
+  const shown = rankSlots(s.tasks.filter((t) => inFilter(t, filter) && (!prov || providerOf(t) === prov)));
   const asks = s.tasks.filter((t) => t.runAsk && t.runAsk.until > Date.now());
   const local = s.tasks.filter((t) => t.runBy === "local").length;
   // "Run all (N)": the Antigravity tasks that wait for Run, from two up, on this computer (the first runs, the rest queue
@@ -271,6 +275,8 @@ export function TaskInboxPage({ id }: { id?: string }) {
         <button type="button" disabled={!s.settings.enabled} onClick={() => put({ paused: !s.settings.paused })}>{s.settings.paused ? L("▶ המשך", "▶ Resume") : L("⏸ השהה", "⏸ Pause")}</button>
         <button type="button" className="primary" onClick={() => setAdding(true)}>{L("＋ משימה", "＋ Task")}</button>
       </div>
+      <DispatchBar s={s} put={put} onChat={() => setChat(true)} />
+      <PausedStrip s={s} put={put} />
 
       <div className="row wrap small tinbox-status">
         <span className={`tinbox-chip ${s.busy.free ? "good" : "warn"}`}>● {s.busy.free ? L("המחשב פנוי", "The PC is free") : L("המחשב עסוק", "The PC is busy")}{s.busy.reasons.length ? `: ${s.busy.reasons.join(", ")}` : s.busy.gpu !== undefined ? `: GPU ${s.busy.gpu}%` : ""}{!s.busy.free && L(" · Antigravity רץ בכל זאת (בענן)", " · Antigravity still runs (in the cloud)")}</span>
@@ -352,6 +358,7 @@ export function TaskInboxPage({ id }: { id?: string }) {
         {shown.map((t) => <QueueRow key={t.id} t={t} state={s} act={act} busy={busy} onAssigned={load} busyRun={busyRun === t.id} clearBusy={() => setBusyRun(undefined)} />)}
       </div>
 
+      {chat && <DispatchChat s={s} onClose={() => setChat(false)} onChanged={load} />}
       <WorkListSend onSent={load} />
 
       <div className="row wrap small tinbox-legend">
@@ -491,8 +498,9 @@ function QueueRow({ t, state, act, busy, onAssigned, busyRun, clearBusy }: { t: 
     <div className="tinbox-row">
       <span className="tinbox-id small muted" dir="ltr">{t.id}</span>
       <div className="tinbox-title">
-        <button type="button" className="link" onClick={open} dir="auto">{t.label?.name || t.title}</button>
+        <RankBadge t={t} /><button type="button" className="link" onClick={open} dir="auto">{t.label?.name || t.title}</button>
         {t.label?.name && <div className="small muted alab-sub" dir="auto">{t.title}</div>}
+        {orderLine(t.order, getLocale() === "he") && <div className="small muted tinbox-order" dir="auto">{orderLine(t.order, getLocale() === "he")}</div>}
         {t.label?.note && <div className="small alab-note" dir="auto">📝 {t.label.note}</div>}
         <div className="small tinbox-from">{L("מאת", "From")} {fromName(t.from)}{t.source ? ` · ${L("מקור", "Source")}: ${t.source.replace(/^docs\/research\//, "").replace(/\.md$/, "")}` : ""}</div>
         <MovedLine t={t} />
@@ -506,7 +514,7 @@ function QueueRow({ t, state, act, busy, onAssigned, busyRun, clearBusy }: { t: 
         {t.status === "running" && !!t.stepLog?.length && <div className="small muted" dir="auto">{describeStep(t.stepLog[t.stepLog.length - 1]!, getLocale() === "he")}</div>}
         {failLine(t) && <div className="small tinbox-err" dir="auto">{failLine(t)}</div>}
       </div>
-      <span><span className={`tinbox-ex ${ex.cls}`}>{ex.text}</span>{modelProp(t, state).model ? <ModelPick id={t.id} label={t.model ?? null} model={modelProp(t, state).model!} onDone={onAssigned} /> : modelLine(t) && <span className="small muted tinbox-model" dir="ltr" title={t.modelFallback}>{modelLine(t)}</span>}</span>
+      <span><span className={`tinbox-ex ${ex.cls}`}>{ex.text}{t.executor === "auto" && <span className="tinbox-auto" title={L("המתזמן בחר", "Picked by the dispatcher")}>{L("אוטו", "auto")}</span>}</span>{modelProp(t, state).model ? <ModelPick id={t.id} label={t.model ?? null} model={modelProp(t, state).model!} onDone={onAssigned} /> : modelLine(t) && <span className="small muted tinbox-model" dir="ltr" title={t.modelFallback}>{modelLine(t)}</span>}</span>
       <span><span className={`tinbox-st ${st.cls}`}>{st.text}</span></span>
       <span className="tinbox-branch small muted" dir="ltr" title={t.branch}>{t.branch}</span>
       <span className="row tinbox-actions">
@@ -522,6 +530,7 @@ function QueueRow({ t, state, act, busy, onAssigned, busyRun, clearBusy }: { t: 
           ? <><span className="tinbox-chip">{L(`בתור #${t.queued}`, `Queued #${t.queued}`)}</span><button type="button" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/unqueue`)}>{L("הסר מהתור", "Take out")}</button></>
           : <button type="button" className={busyRun ? "primary" : ""} disabled={busy} onClick={() => { clearBusy?.(); void act(`/api/task-inbox/tasks/${t.id}/queue`); }}>＋ {L("הוסף לתור", "Add to queue")}</button>)}
         {t.status === "waiting" && <button type="button" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/skip`)}>{L("דלג", "Skip")}</button>}
+        {t.order && <WhyButton t={t} exploration={dispatchConfigOf(state.settings.dispatch).exploration} />}
         {t.status === "done" && <button type="button" onClick={copy}>📋 {L("העתק ל-Claude", "Copy for Claude")}</button>}
         {t.runBy === "opus" && t.status === "queued" && <span className="small muted">{L("Claude מריץ", "Claude runs it")}</span>}
         {["running", "needs-approval", "partial", "failed", "deferred-quota", "declined"].includes(t.status) && <button type="button" onClick={open}>{L("פתח", "Open")}</button>}

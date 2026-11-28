@@ -69,6 +69,8 @@ import {
   type SealedBody,
   type SealedEnvelope,
   type TailscaleDirect,
+  type TaskChatAnswer,
+  type TaskChatAsk,
 } from "@kesher/shared";
 import { inboxRunId, type ActivityBatch, type AgentActivity } from "./agent-activity.js";
 import type { KesherConfig } from "./config.js";
@@ -518,6 +520,18 @@ export class HubClient {
 
   /** The hub's Task chat (hub-task-chat.ts): sealed from the owner's page, answered with the CPU pool's chat model. */
   private readonly chat: TaskChatDesk;
+
+  /**
+   * The same Task chat for KesherAI's own Tasks page (the dispatcher chat, WORK_LIST D5): the caller is the app itself
+   * or a paired remote device, already checked by the server's auth. Same gates as from the hub (old asks, rate, one
+   * model call at a time), same proposals and Apply.
+   *
+   * @param ask - The page's ask (checked with `parseTaskChatAsk`).
+   * @returns The answer.
+   */
+  taskChat(ask: TaskChatAsk): Promise<TaskChatAnswer> {
+    return this.chat.handle(ask);
+  }
 
   /**
    * One question of the Claude connector asked on this PC itself (KesherAI's own MCP server, for the Claude Desktop

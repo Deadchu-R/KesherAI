@@ -9,7 +9,7 @@ import type { KesherServices } from "../services.js";
 import { validBranchName } from "../task-inbox.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
 import { usageQueryOf } from "../usage-log.js";
-import { cleanFailoverOrder, DISPATCH_MODEL_PATTERN, dispatchConfigOf, FAILOVER_DEFAULTS, FAILOVER_TARGETS, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
+import { cleanFailoverOrder, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
 
 /**
  * The task inbox (inbox-runner.ts): the queue, a task's page, Run / Stop / Skip, answers to the PC's "Run this task
@@ -73,6 +73,17 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
   app.get<{ Querystring: { limit?: string } }>("/api/task-inbox/dispatch/log", async (req) => {
     const n = Number(req.query.limit ?? 100);
     return { rows: await inbox.dispatchLogRows(Number.isFinite(n) ? n : 100) };
+  });
+
+  /**
+   * The dispatcher chat on the Tasks page (WORK_LIST D5): the hub's Task chat (hub-task-chat.ts) asked from KesherAI's
+   * own page, here or on a paired phone over remote. Proposals only: nothing changes until the user presses Apply.
+   */
+  app.post("/api/task-inbox/chat", async (req, reply) => {
+    const ask = parseTaskChatAsk(req.body);
+    if (!ask) return reply.code(400).send({ error: "Write a message (or pick a proposal) first." });
+    if (!s.hub) return reply.code(503).send({ error: "The task chat is not ready on this PC yet." });
+    return s.hub.taskChat(ask);
   });
 
   app.post("/api/task-inbox/sync", async (_req, reply) => {

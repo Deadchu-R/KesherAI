@@ -4559,6 +4559,34 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .tinbox-settings .tinbox-list { display: flex; flex-wrap: wrap; gap: 6px; }
 .tinbox-settings textarea { width: 100%; font-family: ui-monospace, monospace; font-size: 12.5px; }
 .tinbox-settings .locked { opacity: 0.6; }
+/* Task dispatcher (WORK_LIST D5; pages/Dispatcher.tsx, settings/DispatcherCard.tsx). */
+.tinbox-dispatch { gap: 10px; padding: 10px 14px; border: 1px solid var(--border); border-radius: calc(12px * var(--r-scale, 1)); background: var(--panel-2); }
+.tinbox-paused { gap: 10px; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); border-radius: calc(12px * var(--r-scale, 1)); background: color-mix(in srgb, var(--warn) 8%, var(--panel)); }
+.tinbox-paused b { color: var(--warn); }
+.tinbox-rank { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-inline-end: 6px; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--border-strong); font-size: 12px; font-weight: 600; vertical-align: middle; }
+.tinbox-order { margin-top: 2px; }
+.tinbox-auto { margin-inline-start: 6px; padding: 0 6px; border-radius: calc(999px * var(--r-scale, 1)); border: 1px solid var(--border-strong); font-size: 10.5px; opacity: 0.85; }
+.tinbox-why-wrap { position: relative; display: inline-block; }
+.tinbox-why { position: absolute; inset-inline-end: 0; top: calc(100% + 6px); z-index: 30; width: min(380px, 90vw); gap: 8px; box-shadow: 0 10px 30px rgb(0 0 0 / 35%); }
+.tinbox-why-list { list-style: none; margin: 0; padding: 0; }
+.tinbox-why-list li { gap: 10px; padding: 7px 0; border-top: 1px solid var(--border); font-size: 13px; }
+.tinbox-why .good, .tinbox-why-list .good { color: var(--good, #6fd39b); }
+.tinbox-why-list .warn { color: var(--warn); }
+.tinbox-chat { position: fixed; inset-block: 64px 16px; inset-inline-end: 16px; z-index: 40; width: min(400px, calc(100vw - 32px)); gap: 10px; box-shadow: 0 12px 40px rgb(0 0 0 / 40%); }
+.tinbox-chat-log { overflow-y: auto; min-height: 0; flex: 1; gap: 10px; }
+.tinbox-chat-msg { padding: 10px 12px; border-radius: calc(12px * var(--r-scale, 1)); border: 1px solid var(--border); background: var(--panel-2); }
+.tinbox-chat-msg.me { background: color-mix(in srgb, var(--accent, #9aa4ff) 14%, var(--panel)); border-color: color-mix(in srgb, var(--accent, #9aa4ff) 40%, transparent); }
+.tinbox-chat-msg.warn { border-color: var(--warn); }
+.tinbox-chat-msg p { margin: 0; white-space: pre-wrap; }
+.tinbox-proposal { margin-top: 8px; padding: 10px; border: 1px dashed var(--border-strong); border-radius: calc(10px * var(--r-scale, 1)); gap: 6px; }
+.tinbox-proposal ul { margin: 0; padding-inline-start: 18px; }
+.tinbox-chat-send textarea { resize: none; min-height: 40px; }
+.tinbox-dlog { list-style: none; margin: 0; padding: 0; }
+.tinbox-dlog li { gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); align-items: flex-start; }
+@media (max-width: 760px) {
+  .tinbox-why { position: fixed; inset-inline: 8px; inset-block-end: 8px; top: auto; width: auto; max-height: 70vh; overflow-y: auto; }
+  .tinbox-chat { inset: 0; width: auto; border-radius: 0; }
+}
 @media (max-width: 760px) {
   .tinbox .hide-phone { display: none; }
   .tinbox .tinbox-head h1, .tinbox-task h1 { flex-basis: 100%; font-size: 22px; }
