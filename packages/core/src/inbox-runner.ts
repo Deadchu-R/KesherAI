@@ -3,12 +3,12 @@ import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { failoverBlock, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat } from "@kesher/shared";
+import { failoverBlock, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, dispatchConfigOf, orderQueue, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput } from "@kesher/shared";
 import type { AcpAgent, AcpHandlers, AcpPermission } from "./acp.js";
 import { optionFor } from "./acp-chat.js";
 import { changesVersion, checkPaths, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
 import { isPrivacySkip } from "./privacy-guard.js";
-import { DispatchRuns, runRowOf } from "./dispatch-runs.js";
+import { DispatchLog, DispatchRuns, runRowOf } from "./dispatch-runs.js";
 import { createSessionWorktree, excludeWorktrees, runBaseCommit, sweepWorktrees, tidyWorktreesRoot, worktreeFolder, type Git } from "./session-worktrees.js";
 import { heavyGate } from "./heavy-gate.js";
 import { UsageLog, baselineOf, overBaseline, type UsageEntry } from "./usage-log.js";
@@ -26,7 +26,7 @@ import { DRAIN_NOTE } from "./update-drain.js";
 import { NO_SEARCH_START } from "./research-search.js";
 import { dailySummary, LINE_TARGET, localDay, LOOP_TICK_MS, loopState, standingDue, STANDING_LOOP_NOTE, summaryDue, type LoopState } from "./work-loop.js";
 import type { TaskBoard } from "./task-board.js";
-import { agentPrompt, boardSizeFor, branchFor, checkParts, INBOX_DEFAULTS, parseTaskFile, pushRef, resultFileText, routeTask, slugOf, taskFileText, taskSize, validBranchName, validTaskId } from "./task-inbox.js";
+import { agentPrompt, boardSizeFor, branchFor, checkParts, INBOX_DEFAULTS, parseTaskFile, priorityOf, pushRef, resultFileText, routeTask, slugOf, taskFileText, taskSize, validBranchName, validTaskId } from "./task-inbox.js";
 
 /**
  * The task inbox on the PC (docs/RESEARCH_LOG.md, "A task inbox", plan steps 2, 4 and 6): fetches the `kesher-inbox`
@@ -79,6 +79,8 @@ export interface TaskInboxDeps {
   me?: { username?: string; home?: string };
   /** The dispatcher's run-results store (dispatch-runs.ts): one row per ended run. Absent: nothing is recorded. */
   runs?: DispatchRuns;
+  /** The dispatcher's decision log (D6, dispatch-runs.ts): one row per "auto" assignment and reorder. Absent: nothing is logged. */
+  dispatchLog?: DispatchLog;
   /**
    * Small research tasks with the user's free "gemini" provider (route B; absent: none can run). `ready` says whether
    * that provider is configured; `run` writes the report for a question (deep-research.ts `researchReport`) and throws
@@ -405,6 +407,13 @@ export class TaskInbox {
   private ghostcliRun?: Promise<void>;
   private ghostcliStop?: { id: string; ctl: AbortController; why?: "stop" | StopReason };
 
+  /** The dispatcher's last order of the waiting tasks (D4), by id; empty while it is off (see {@link refreshOrder}). */
+  private orderCache = new Map<string, OrderEntry>();
+  /** Tasks the user queued to go next (OpenCode Go, GhostCLI "Queue"): their own tap beats the dispatcher's order. */
+  private userNext = new Set<string>();
+  /** When a reorder was last logged per task (one log row per task per half hour at most). */
+  private orderLogged = new Map<string, number>();
+
   /** @param d - What it needs from KesherAI. */
   constructor(private readonly d: TaskInboxDeps) {}
 
@@ -421,7 +430,13 @@ export class TaskInbox {
     const ghostcli = { ...GHOSTCLI_DEFAULTS, ...((given.ghostcli as Partial<GhostcliSettings> | undefined) ?? {}) };
     const fo = { ...FAILOVER_DEFAULTS, ...((given.failover as Partial<FailoverSettings> | undefined) ?? {}) };
     const failover: FailoverSettings = { ...fo, code: cleanFailoverOrder("code", fo.code), research: cleanFailoverOrder("research", fo.research) };
-    return { ...INBOX_DEFAULTS, ...given, askBeforeNext: ask, opencode, ghostcli, claude, failover } as InboxSettings;
+    const dispatch = dispatchConfigOf(given.dispatch as Partial<DispatchConfig> | undefined);
+    return { ...INBOX_DEFAULTS, ...given, askBeforeNext: ask, opencode, ghostcli, claude, failover, dispatch } as InboxSettings;
+  }
+
+  /** The dispatcher's settings (D6), with the defaults filled in. */
+  private get dc(): DispatchConfig {
+    return dispatchConfigOf(this.s.dispatch);
   }
 
   /** The Claude Code settings, with the defaults filled in. */
@@ -889,17 +904,117 @@ export class TaskInbox {
     return () => this.listeners.delete(cb);
   }
 
-  /** An executor's queued task ids in priority order: oldest created first (Roee, 2026-11-22), not the order of the taps. */
+  /**
+   * An executor's queued task ids in priority order: oldest created first (Roee, 2026-11-22), not the order of the taps;
+   * with the dispatcher on, by its order (D4; tasks it has not ranked yet keep that order, after the ranked ones).
+   */
   private ordered(ex: QueueExecutor): string[] {
     const inLine = new Set(this.lines.ids(ex));
-    return this.saved.tasks.filter((t) => inLine.has(t.id)).map((t) => t.id);
+    const ids = this.saved.tasks.filter((t) => inLine.has(t.id)).map((t) => t.id);
+    return this.dc.on && this.orderCache.size ? this.byOrder(ids) : ids;
   }
 
-  /** The next queued task of an executor (the oldest created), taken out of its line. */
+  /** Ids sorted by the dispatcher's rank, stable (unranked ones last, in the order given). */
+  private byOrder(ids: string[]): string[] {
+    const rank = (id: string) => this.orderCache.get(id)?.rank ?? Number.POSITIVE_INFINITY;
+    return ids.map((id, i) => ({ id, i, r: rank(id) })).sort((a, b) => a.r - b.r || a.i - b.i).map((x) => x.id);
+  }
+
+  /** The next queued task of an executor (the oldest created, or the dispatcher's first), taken out of its line. */
   private takeHead(ex: QueueExecutor): string | undefined {
     const id = this.ordered(ex)[0] ?? this.lines.first(ex);
+    if (id && this.dc.on) {
+      const inLine = new Set(this.lines.ids(ex));
+      const old = this.saved.tasks.find((t) => inLine.has(t.id));
+      if (old && old.id !== id) this.logOrder(id);
+    }
     if (id) this.lines.remove(id);
     return id;
+  }
+
+  /**
+   * The next task to start among those `pred` accepts: the first in the queue file (oldest created) while the
+   * dispatcher is off, exactly as before; while it is on, the one its order ranks first (unranked ones after, oldest
+   * first), except a task the user queued to go next. A pick that differs from the old one writes a log row.
+   *
+   * @param pred - Which tasks may start now.
+   */
+  private pickNext(pred: (t: InboxTaskView) => boolean): InboxTaskView | undefined {
+    const first = this.saved.tasks.find(pred);
+    if (!first || !this.dc.on) return first;
+    // The user's own "Queue" tap (moved to the front of the list) goes before the dispatcher's order.
+    const tapped = this.userNext.size ? this.saved.tasks.find((t) => this.userNext.has(t.id) && pred(t)) : undefined;
+    if (tapped || !this.orderCache.size) return tapped ?? first;
+    const ids = this.byOrder(this.saved.tasks.filter(pred).map((t) => t.id));
+    const best = this.saved.tasks.find((t) => t.id === ids[0]) ?? first;
+    if (best !== first) this.logOrder(best.id);
+    return best;
+  }
+
+  /**
+   * Recomputes the dispatcher's order of the waiting tasks (D4): each gets its D2 score for the executor that will run
+   * it and that executor's room, then {@link orderQueue}. Off: the order is cleared (today's order holds).
+   */
+  private async refreshOrder(): Promise<void> {
+    const dc = this.dc;
+    if (!dc.on) {
+      this.orderCache.clear();
+      return;
+    }
+    const stats = await this.dispatchStats().catch(() => [] as DispatchStat[]);
+    const fo: FailoverSettings = { ...FAILOVER_DEFAULTS, ...this.s.failover };
+    const inputs: OrderInput[] = [];
+    for (const t of this.saved.tasks) {
+      if (t.status !== "waiting" && t.status !== "queued" && t.status !== "deferred-quota") continue;
+      if (this.active?.id === t.id) continue;
+      const rooms = this.failoverRooms(t);
+      const r = scoreExecutors({ ...this.failoverTask(t), cls: taskClassOf(t) }, stats, rooms, fo, { explore: dc.exploration });
+      const pick = r.picks.find((p) => p.executor === t.runBy);
+      // An executor outside the scorer's list (Claude's own agent, Claude Code by hand) counts at the prior's middling rate.
+      const pickReason: DispatchText = pick?.reason ?? { he: `${EXECUTOR_NAMES[t.runBy]}: נבחר ביד`, en: `${EXECUTOR_NAMES[t.runBy]}: picked by hand` };
+      const room = rooms[t.runBy] ?? { open: true };
+      inputs.push({ id: t.id, ...(t.priority ? { priority: t.priority } : {}), ...(t.addedAt ? { addedAt: t.addedAt } : {}), score: pick?.score ?? 0.5, room: { open: room.open, ...(room.left !== undefined ? { left: room.left } : {}) }, pickReason });
+    }
+    this.orderCache = new Map(orderQueue(inputs, this.now()).map((e) => [e.id, e]));
+  }
+
+  /** Logs that a task starts out of today's order (once per task per half hour). */
+  private logOrder(id: string): void {
+    const e = this.orderCache.get(id);
+    const t = this.saved.tasks.find((x) => x.id === id);
+    const now = this.now();
+    if (!e || !t || now - (this.orderLogged.get(id) ?? 0) < 30 * 60_000) return;
+    this.orderLogged.set(id, now);
+    if (this.orderLogged.size > 500) this.orderLogged.clear();
+    void this.d.dispatchLog?.append({ at: now, what: "order", id, executor: t.runBy, score: e.value, reason: e.reason.en, excluded: [] });
+  }
+
+  /**
+   * The executor for a new "auto" task while the dispatcher is on (D4): the scorer's top pick. The hard rules hold
+   * (inside {@link scoreExecutors}: Claude never picked by itself, security-sensitive or private tasks only to
+   * Antigravity, out of quota excluded). A routing-table pick outside the scorer's list (Claude's own agent) and a tie
+   * with the routing table's pick keep the routing table. Each decision writes a log row.
+   *
+   * @param spec - The task (executor "auto").
+   * @param routed - The routing table's pick ({@link routeFor}).
+   * @returns The executor.
+   */
+  private async autoPick(spec: InboxTaskSpec, routed: Exclude<InboxTaskSpec["executor"], "auto">): Promise<Exclude<InboxTaskSpec["executor"], "auto">> {
+    if (routed === "claude" || routed === "opus") return routed;
+    const view: InboxTaskView = { ...spec, runBy: routed, branch: branchFor(spec, routed), status: "waiting" };
+    const fo: FailoverSettings = { ...FAILOVER_DEFAULTS, ...this.s.failover };
+    const r = scoreExecutors({ ...this.failoverTask(view), cls: taskClassOf(view) }, await this.dispatchStats().catch(() => [] as DispatchStat[]), this.failoverRooms(view), fo, { explore: this.dc.exploration });
+    const top = r.picks[0];
+    const kept = r.picks.find((p) => p.executor === routed);
+    const chosen = !top || (kept && kept.score >= top.score) ? kept ?? { executor: routed, score: 0, reason: { he: "", en: "no executor may take it now; the routing table's pick waits" } } : top;
+    const to = chosen.executor as Exclude<InboxTaskSpec["executor"], "auto">;
+    void this.d.dispatchLog?.append({ at: this.now(), what: "assign", id: spec.id, executor: to, score: chosen.score, reason: chosen.reason.en, excluded: r.excluded });
+    return to;
+  }
+
+  /** The newest decision-log rows, newest first (GET /api/task-inbox/dispatch/log; none without a log). */
+  async dispatchLogRows(limit?: number): Promise<DispatchLogRow[]> {
+    return this.d.dispatchLog ? this.d.dispatchLog.newest(limit) : [];
   }
 
   /** A copy of a task with its place in the user's line (never stored). */
@@ -908,7 +1023,9 @@ export class TaskInbox {
     if (t.runBy === "opus" && t.status === "queued") t = { ...t, note: OPUS_WAIT_NOTE };
     const ex: QueueExecutor | undefined = t.runBy === "antigravity" || t.runBy === "local" ? t.runBy : undefined;
     const queued = ex && this.lines.has(t.id) ? this.ordered(ex).indexOf(t.id) + 1 : 0;
-    return queued ? { ...t, queued } : { ...t };
+    // The dispatcher's place and reason (D4), on waiting rows only.
+    const o = this.dc.on && (t.status === "waiting" || t.status === "queued" || t.status === "deferred-quota") ? this.orderCache.get(t.id) : undefined;
+    return { ...t, ...(queued ? { queued } : {}), ...(o ? { order: { rank: o.rank, reason: o.reason } } : {}) };
   }
 
   /** The tasks as they are now, oldest first, without their diffs. */
@@ -954,7 +1071,7 @@ export class TaskInbox {
   }
 
   /**
-   * The dispatcher's preview for one task (D2; not used for assignment yet, D4 does that): the executors it may go to,
+   * The dispatcher's preview for one task (D2; the same scoring D4 uses for "auto" tasks and the order): the executors it may go to,
    * best first, with a reason each, and those a hard rule leaves out.
    *
    * @param id - The task's id.
@@ -963,7 +1080,7 @@ export class TaskInbox {
     await this.load();
     const t = this.find(id);
     const fo: FailoverSettings = { ...FAILOVER_DEFAULTS, ...this.s.failover };
-    return scoreExecutors({ ...this.failoverTask(t), cls: taskClassOf(t) }, await this.dispatchStats(), this.failoverRooms(t), fo);
+    return scoreExecutors({ ...this.failoverTask(t), cls: taskClassOf(t) }, await this.dispatchStats(), this.failoverRooms(t), fo, { explore: this.dc.exploration });
   }
 
   /** Today's Antigravity count, reset at midnight. */
@@ -996,6 +1113,8 @@ export class TaskInbox {
     const busy = await this.d.busy().catch(() => ({ free: true, reasons: [] }) as InboxBusy);
     const quota = this.saved.quota && this.saved.quota.until > this.now() ? this.saved.quota : undefined;
     this.expireAsks();
+    if (this.dc.on) await this.refreshOrder().catch(() => undefined);
+    else this.orderCache.clear();
     return {
       settings: this.s,
       today: { ...this.today() },
@@ -1255,9 +1374,12 @@ export class TaskInbox {
 
   /** Adds a checked task to the queue and the board. */
   private async enqueue(spec: InboxTaskSpec, boardId?: string): Promise<InboxTaskView> {
-    const runBy = this.routeFor(spec);
+    // The routing table; with the dispatcher on, an "auto" task goes to the scorer's top pick instead (D4).
+    const routed = this.routeFor(spec);
+    const runBy = spec.executor === "auto" && this.dc.on ? await this.autoPick(spec, routed) : routed;
     const t: InboxTaskView = {
       ...spec,
+      addedAt: this.now(),
       runBy,
       branch: branchFor(spec, runBy),
       status: runBy === "antigravity" || runBy === "gemini" || runBy === "opencode" || runBy === "ghostcli" || runBy === "claude" ? "waiting" : "queued",
@@ -1353,7 +1475,7 @@ export class TaskInbox {
    * @param input - Title, goal and the rest; paths and limits default to Settings. `extraPaths`: more folders the task
    *   may change, only `integrations/<engine>/<folder>/**` (an engine plugin's AI-converted copy, engine-support.ts). `maxFiles`: 1–60 (default 15).
    */
-  async add(input: { title: string; goal: string; executor?: string; risk?: string; check?: string; acceptance?: string; extraPaths?: string[]; maxFiles?: number; size?: string; kind?: string; source?: string }): Promise<InboxTaskView> {
+  async add(input: { title: string; goal: string; executor?: string; risk?: string; check?: string; acceptance?: string; extraPaths?: string[]; maxFiles?: number; size?: string; kind?: string; source?: string; priority?: string }): Promise<InboxTaskView> {
     await this.load();
     const s = this.s;
     const title = String(input.title ?? "").trim().slice(0, 200);
@@ -1368,7 +1490,7 @@ export class TaskInbox {
     const executor = ["auto", "antigravity", "local", "opus", "opencode", "ghostcli", "claude", "gemini"].includes(String(input.executor)) ? (input.executor as InboxTaskSpec["executor"]) : "auto";
     const size = ["S", "M", "L"].includes(String(input.size)) ? (input.size as InboxTaskSpec["size"]) : undefined;
     const risk = ["low", "medium", "high"].includes(String(input.risk)) ? (input.risk as InboxTaskSpec["risk"]) : "medium";
-    const spec: InboxTaskSpec = { id: `r-${day}-${String(n).padStart(2, "0")}`, title, executor, risk, from: "roee", base: "origin/main", allowedPaths: [...s.allowedPaths, ...(input.extraPaths ?? []).filter((x) => /^integrations\/[a-z]+\/[\w.-]+\/\*\*$/.test(x) && !x.includes("..")).slice(0, 2)], forbiddenPaths: [...s.forbiddenPaths], check: String(input.check ?? "").trim().slice(0, 300), maxMinutes: s.maxMinutes, maxFiles: Math.min(60, Math.max(1, Math.round(Number(input.maxFiles) || 15))), goal, ...(size ? { size } : {}), ...(research ? { kind: "research" as const } : {}), ...(input.acceptance?.trim() ? { acceptance: input.acceptance.trim().slice(0, 3000) } : {}), ...(input.source && /^[\w./-]{1,200}$/.test(input.source) && !input.source.includes("..") ? { source: input.source } : {}) };
+    const spec: InboxTaskSpec = { id: `r-${day}-${String(n).padStart(2, "0")}`, title, executor, risk, from: "roee", base: "origin/main", allowedPaths: [...s.allowedPaths, ...(input.extraPaths ?? []).filter((x) => /^integrations\/[a-z]+\/[\w.-]+\/\*\*$/.test(x) && !x.includes("..")).slice(0, 2)], forbiddenPaths: [...s.forbiddenPaths], check: String(input.check ?? "").trim().slice(0, 300), maxMinutes: s.maxMinutes, maxFiles: Math.min(60, Math.max(1, Math.round(Number(input.maxFiles) || 15))), goal, ...(size ? { size } : {}), ...priorityOf(String(input.priority ?? "")), ...(research ? { kind: "research" as const } : {}), ...(input.acceptance?.trim() ? { acceptance: input.acceptance.trim().slice(0, 3000) } : {}), ...(input.source && /^[\w./-]{1,200}$/.test(input.source) && !input.source.includes("..") ? { source: input.source } : {}) };
     // The same checks as a file from git (the text is data either way).
     const parsed = parseTaskFile(taskFileText(spec), spec.id, s);
     if ("error" in parsed) throw fail(parsed.error, 400);
@@ -1436,7 +1558,8 @@ export class TaskInbox {
     for (;;) {
       const now = this.now();
       const due = (x: InboxTaskView) => x.runBy === "gemini" && (x.status === "waiting" || (x.status === "deferred-quota" && (!x.autoRetried || x.searchRetry === "waiting") && x.retryAt !== undefined && x.retryAt <= now));
-      const t = this.saved.tasks.find(due);
+      if (this.dc.on) await this.refreshOrder().catch(() => undefined);
+      const t = this.pickNext(due);
       if (!t) return;
       if ((this.saved.geminiUntil ?? 0) > now) {
         // The free key's limit is on: the failover may give the task to an executor with quota.
@@ -1588,7 +1711,8 @@ export class TaskInbox {
     if (!s.enabled || s.paused || !s.repo) return;
     for (;;) {
       // A task its plan's limit cut off goes again by itself once the limit is over (opencodeBlocked holds it until then).
-      const t = this.saved.tasks.find((x) => x.runBy === "opencode" && (x.status === "waiting" || x.status === "deferred-quota"));
+      if (this.dc.on) await this.refreshOrder().catch(() => undefined);
+      const t = this.pickNext((x) => x.runBy === "opencode" && (x.status === "waiting" || x.status === "deferred-quota"));
       if (!t) return;
       if (await this.drainNote(t)) return;
       // A heavy task without sensitive content goes to GhostCLI while it answers ("Heavy tasks to GhostCLI"): it becomes
@@ -1645,7 +1769,8 @@ export class TaskInbox {
     const s = this.s;
     if (!s.enabled || s.paused || !s.repo) return;
     for (;;) {
-      const t = this.saved.tasks.find((x) => x.runBy === "ghostcli" && (x.status === "waiting" || x.status === "deferred-quota") && !(x.status === "deferred-quota" && (x.retryAt ?? 0) > this.now()));
+      if (this.dc.on) await this.refreshOrder().catch(() => undefined);
+      const t = this.pickNext((x) => x.runBy === "ghostcli" && (x.status === "waiting" || x.status === "deferred-quota") && !(x.status === "deferred-quota" && (x.retryAt ?? 0) > this.now()));
       if (!t) return;
       if (await this.drainNote(t)) return;
       const no = this.ghostcliBlocked() ?? (t.kind === "research" && !this.d.research?.viaModel ? "GhostCLI research is not available here." : undefined);
@@ -2209,7 +2334,9 @@ export class TaskInbox {
     await this.load();
     const s = this.s;
     if (!this.d.claude || this.cs.askRun || !s.enabled || s.paused || !s.repo || this.claudeRun) return;
-    const t = this.saved.tasks.find((x) => x.runBy === "claude" && (x.status === "waiting" || x.status === "deferred-quota"));
+    if (this.dc.on) await this.refreshOrder().catch(() => undefined);
+    if (this.claudeRun) return;
+    const t = this.pickNext((x) => x.runBy === "claude" && (x.status === "waiting" || x.status === "deferred-quota"));
     if (!t) return;
     if (await this.drainNote(t)) return;
     await this.refreshClaude();
@@ -2514,6 +2641,7 @@ export class TaskInbox {
    * @param done - The title of the task that just ended.
    */
   private async askNext(done: string, ex: QueueExecutor = "antigravity", quiet = false): Promise<string | undefined> {
+    if (this.dc.on) await this.refreshOrder().catch(() => undefined);
     while (this.lines.size(ex) && (ex === "local" || !this.active)) {
       const id = this.takeHead(ex)!;
       const t = this.saved.tasks.find((x) => x.id === id);
@@ -3165,6 +3293,9 @@ export class TaskInbox {
       if (t.status === "failed" || t.status === "partial") Object.assign(t, { status: "waiting", resultWritten: false });
       const i = this.saved.tasks.indexOf(t);
       if (i > 0) this.saved.tasks.unshift(...this.saved.tasks.splice(i, 1));
+      // The dispatcher's order (D4) gives way to this tap.
+      if (this.userNext.size > 50) this.userNext.clear();
+      this.userNext.add(t.id);
       if (t.status === "deferred-quota") delete t.retryAt;
       t.note = t.runBy === "ghostcli" ? "Next for GhostCLI." : "Next for OpenCode Go.";
       await this.save();
@@ -3273,6 +3404,7 @@ export class TaskInbox {
    */
   async pump(only?: QueueExecutor, quiet = false, tapped = false): Promise<{ started?: string; asked?: string }> {
     await this.load();
+    if (this.dc.on) await this.refreshOrder().catch(() => undefined);
     const out: { started?: string; asked?: string } = {};
     // An update waits for a free moment: nothing new starts from the lines (the user's own tap still does).
     if (!tapped && this.d.draining?.()) {
@@ -3344,7 +3476,8 @@ export class TaskInbox {
     if (this.lines.size("antigravity")) this.pendingDone.antigravity = ended.title;
     await this.syncStanding().catch(() => undefined);
     const r = await this.pump("antigravity", true).catch(() => ({}) as { started?: string; asked?: string });
-    const waiting = !r.started && !r.asked ? this.saved.tasks.find((x) => x.runBy === "antigravity" && x.status === "waiting" && !x.standing && x.id !== ended.id && this.cannotRun(x) === undefined) : undefined;
+    if (this.dc.on) await this.refreshOrder().catch(() => undefined);
+    const waiting = !r.started && !r.asked ? this.pickNext((x) => x.runBy === "antigravity" && x.status === "waiting" && !x.standing && x.id !== ended.id && this.cannotRun(x) === undefined) : undefined;
     // The first waiting task gets a fresh "Next in line - Start?" ask: the phone's notification shows its Run button
     // (hub ask note, answered with the paired key). One ask is one run and ends at 30 minutes or when a task starts.
     if (waiting) {

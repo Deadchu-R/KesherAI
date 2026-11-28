@@ -91,9 +91,9 @@ runs). Builds on: the hub task chat (8a5f061, CPU chat role, Apply/Cancel propos
 - ✅ D2: scorer — packages/shared/src/dispatch-score.ts (hard rules via failoverBlock, then UCB1 per task class); preview in GET /api/task-inbox/tasks/:id `dispatch`.
 - ⬜ D3: small CPU model (measure Qwen3.5 1.5B/2B/4B, Gemma 3 1B/4B: ms per pick, RAM) only for task-kind classification,
   tie-breaks and the one-line reason; GBNF/JSON output; paused during games.
-- ⬜ D4: queue order = urgency × expected success × quota left; shown with its reason on each row.
+- ✅ D4: queue order = urgency × expected success × room left (packages/shared/src/dispatch-order.ts; inbox-runner `refreshOrder`/`pickNext`/`autoPick`): "auto" tasks get the D2 top pick, each waiting row in GET /api/task-inbox has `order {rank, reason}`, task files take `priority: high|low`.
 - ⬜ D5: the Tasks-page chat on desktop (reuse the hub task chat's Apply/Cancel proposals) + phone; design boards first. ✅ design boards DispatcherTasksDesktop / DispatcherChatDesktop / DispatcherChatPhone / DispatcherSettings / DispatcherPaused (not published yet; tools/design/scenarios/dispatcher.json).
-- ⬜ D6: settings (on/off, model, threads) + a log of each decision for review.
+- ✅ D6: settings + log; the UI comes with D5 (`taskInbox.dispatch {on, exploration}`, PUT /api/task-inbox/settings; `DispatchLog` in packages/core/src/dispatch-runs.ts, 1000 rows, GET /api/task-inbox/dispatch/log?limit=). Model/threads come with D3.
 - (old) Research first: inbox r-20261128-06 (routers: RouteLLM, Not Diamond, OpenRouter Auto, Martian; agent assignment in
   Devin/Factory/Cursor/Copilot; can a 1-4B CPU model do it; what data to score with; language and weight).
 - ⬜ Then: design boards (dispatcher card on the Tasks page, its chat on desktop + phone, settings), the dispatcher

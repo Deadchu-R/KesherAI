@@ -341,6 +341,13 @@ export const KesherConfigSchema = z.object({
         .optional(),
       // Hand partial work to the next agent (task-handoff.ts): on unless turned off.
       handoff: z.boolean().optional(),
+      // The task dispatcher (dispatch-order.ts): queue order and "auto" routing; off = the order and routing from before it.
+      dispatch: z
+        .object({
+          on: z.boolean().default(true),
+          exploration: z.number().min(0).max(1).default(0.3),
+        })
+        .optional(),
       maxMinutes: z.number().int().min(1).max(480).default(120),
       stallMinutes: z.number().int().min(1).max(120).default(10),
       maxRequests: z.number().int().min(1).max(1000).default(80),

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { AGENT_GIT_IDENTITY, searchWeb, webFetchTool, type ModelTurn, type ToolContext } from "@kesher/agent";
 import type { ProviderRegistry } from "@kesher/providers";
 import { FREE_PROVIDERS, RELAY_PROVIDERS, OPENCODE_PROVIDER, inboxModelAllowed, redactLeaks, trainingRiskOf, type InboxBusy } from "@kesher/shared";
-import { DispatchRuns } from "../dispatch-runs.js";
+import { DispatchLog, DispatchRuns } from "../dispatch-runs.js";
 import { privacyContext } from "../privacy-guard.js";
 import { UsageLog } from "../usage-log.js";
 import type { WatchdogModel } from "../watchdog-model.js";
@@ -318,6 +318,8 @@ export function buildTaskInbox(p: { config: KesherConfig; root: string; board: T
     file: join(p.root, "task-inbox.json"),
     // The dispatcher's run results (dispatch-runs.ts), next to the queue in the data folder.
     runs: new DispatchRuns(join(p.root, "dispatch-runs.jsonl")),
+    // The dispatcher's decision log (D6): each "auto" assignment and reorder, newest 1000 kept.
+    dispatchLog: new DispatchLog(join(p.root, "dispatch-log.jsonl")),
     // Antigravity's quota from its own local language server, read-only (antigravity-quota.ts).
     agQuota: (why) => readAntigravityQuota(why ? { why } : {}),
     git,

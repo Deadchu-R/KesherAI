@@ -5,10 +5,11 @@
  * holds a quarter more, it is rewritten with the newest {@link RUNS_CAP} (write then rename), so a write stays one append.
  *
  * The summary per (executor, model, class) is {@link summarizeRuns} (packages/shared), which the scorer reads.
+ * The dispatcher's decision log (D6, {@link DispatchLog}) is the same kind of capped file.
  */
 import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { DISPATCH_RUN_ENDS, redactLeaks, summarizeRuns, taskClassOf, type DispatchRunRow, type DispatchRunStatus, type DispatchStat, type InboxTaskView } from "@kesher/shared";
+import { DISPATCH_RUN_ENDS, redactLeaks, summarizeRuns, taskClassOf, type DispatchLogRow, type DispatchRunRow, type DispatchRunStatus, type DispatchStat, type InboxTaskView } from "@kesher/shared";
 import { redactReport } from "./inbox-policy.js";
 
 /** The most rows kept. */
@@ -67,7 +68,7 @@ export function runRowOf(t: InboxTaskView, now: number, me: { username?: string;
   };
 }
 
-/** A row read back, checked (a damaged line is skipped). */
+/** A run row read back, checked (a damaged line is skipped). */
 function parseRow(line: string): DispatchRunRow | undefined {
   try {
     const r = JSON.parse(line) as DispatchRunRow;
@@ -77,31 +78,36 @@ function parseRow(line: string): DispatchRunRow | undefined {
   }
 }
 
-/** The store: one JSONL file, appended one row at a time, one write at a time. */
-export class DispatchRuns {
+/**
+ * A capped JSONL file: appended one row at a time, one write at a time. Once the file holds a quarter more rows than
+ * the cap it is rewritten with the newest `cap` (write then rename), so a write stays one append; reads never return
+ * more than `cap` rows.
+ */
+export class CappedJsonl<T> {
   private writing: Promise<void> = Promise.resolve();
   /** Rows in the file, once known (counted on the first write). */
   private count: number | undefined;
 
   /**
    * @param file - The JSONL file (in KesherAI's data folder).
-   * @param cap - The most rows kept (default {@link RUNS_CAP}).
+   * @param cap - The most rows kept.
+   * @param parse - Reads one line back, or undefined for a damaged one.
    */
-  constructor(private readonly file: string, private readonly cap = RUNS_CAP) {}
+  constructor(private readonly file: string, private readonly cap: number, private readonly parse: (line: string) => T | undefined) {}
 
   /**
    * Adds one row; when the file holds a quarter more than the cap, keeps only the newest `cap` rows.
    *
    * @param row - The row.
    */
-  append(row: DispatchRunRow): Promise<void> {
+  append(row: T): Promise<void> {
     this.writing = this.writing.then(async () => {
       await mkdir(dirname(this.file), { recursive: true });
-      if (this.count === undefined) this.count = (await this.rows()).length;
+      if (this.count === undefined) this.count = (await this.read()).length;
       await appendFile(this.file, `${JSON.stringify(row)}\n`);
       this.count++;
       if (this.count > this.cap * 1.25) {
-        const keep = (await this.rows()).slice(-this.cap);
+        const keep = (await this.read()).slice(-this.cap);
         const tmp = `${this.file}.${process.pid}.tmp`;
         await writeFile(tmp, keep.map((r) => JSON.stringify(r)).join("\n") + "\n");
         await rename(tmp, this.file);
@@ -111,20 +117,73 @@ export class DispatchRuns {
     return this.writing;
   }
 
-  /** Every row kept, oldest first (none when there is no file yet). */
-  async rows(): Promise<DispatchRunRow[]> {
+  /** Every row kept, oldest first, after pending writes (none when there is no file yet). */
+  async rows(): Promise<T[]> {
+    await this.writing;
+    return this.read();
+  }
+
+  /** The file's rows, at most `cap`, oldest first. */
+  private async read(): Promise<T[]> {
     const text = await readFile(this.file, "utf8").catch(() => "");
-    const out: DispatchRunRow[] = [];
+    const out: T[] = [];
     for (const line of text.split("\n")) {
-      const r = line.trim() ? parseRow(line) : undefined;
+      const r = line.trim() ? this.parse(line) : undefined;
       if (r) out.push(r);
     }
     return out.slice(-this.cap);
   }
+}
+
+/** The run-results store: one row per ended run, newest {@link RUNS_CAP} kept. */
+export class DispatchRuns extends CappedJsonl<DispatchRunRow> {
+  /**
+   * @param file - The JSONL file (in KesherAI's data folder).
+   * @param cap - The most rows kept (default {@link RUNS_CAP}).
+   */
+  constructor(file: string, cap = RUNS_CAP) {
+    super(file, cap, parseRow);
+  }
 
   /** The summary per (executor, model, class), after pending writes. */
   async summary(): Promise<DispatchStat[]> {
-    await this.writing;
     return summarizeRuns(await this.rows());
+  }
+}
+
+/** The most decision-log rows kept (D6). */
+export const LOG_CAP = 1000;
+
+/** A decision-log row read back, checked. */
+function parseLogRow(line: string): DispatchLogRow | undefined {
+  try {
+    const r = JSON.parse(line) as DispatchLogRow;
+    return r && typeof r.at === "number" && typeof r.id === "string" && typeof r.executor === "string" && (r.what === "assign" || r.what === "order") ? r : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The dispatcher's decision log (D6): one row per "auto" assignment and per pick out of today's order (time, task id,
+ * executor, score, reason, the executors a hard rule left out). No task text. Newest {@link LOG_CAP} kept.
+ */
+export class DispatchLog extends CappedJsonl<DispatchLogRow> {
+  /**
+   * @param file - The JSONL file (in KesherAI's data folder).
+   * @param cap - The most rows kept (default {@link LOG_CAP}).
+   */
+  constructor(file: string, cap = LOG_CAP) {
+    super(file, cap, parseLogRow);
+  }
+
+  /**
+   * The newest rows, newest first.
+   *
+   * @param limit - How many (1 to the cap; default 100).
+   */
+  async newest(limit = 100): Promise<DispatchLogRow[]> {
+    const n = Math.min(LOG_CAP, Math.max(1, Math.floor(Number.isFinite(limit) ? limit : 100)));
+    return (await this.rows()).slice(-n).reverse();
   }
 }

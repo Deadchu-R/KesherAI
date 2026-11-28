@@ -434,6 +434,9 @@ export type InboxFrom = "claude" | "roee" | "self-work" | "hub" | "device";
  */
 export type InboxStatus = "waiting" | "queued" | "running" | "needs-approval" | "done" | "partial" | "failed" | "declined" | "deferred-quota" | "skipped";
 
+/** A task's priority in the dispatcher's order (absent = normal). */
+export type InboxPriority = "high" | "normal" | "low";
+
 /** A task as written in `tasks/<id>.md` (frontmatter and sections), after checking. */
 export interface InboxTaskSpec {
   id: string;
@@ -463,6 +466,8 @@ export interface InboxTaskSpec {
    * with quota when its own has none.
    */
   onlyThis?: boolean;
+  /** `priority: high|low` (absent = normal): weighs the task's place in the dispatcher's order (dispatch-order.ts). */
+  priority?: InboxPriority;
   /** `replaces: [ids]`: older tasks this one supersedes; the PC skips those that have not started, with a note. */
   replaces?: string[];
   /** The standing "what to research next" task (a fresh copy of a template, shown while Antigravity is idle; inbox-queue.ts). */
@@ -536,6 +541,10 @@ export interface InboxTaskView extends InboxTaskSpec {
   boardId?: string;
   /** The place in its executor's queue (1 = next), while the user has it queued (added by the PC's list, never stored). */
   queued?: number;
+  /** When it came into the queue (ms; absent on tasks from before the dispatcher: their id's date counts). */
+  addedAt?: number;
+  /** A waiting task's place in the dispatcher's order (dispatch-order.ts; added by the PC's list, never stored; absent while the dispatcher is off). */
+  order?: { rank: number; reason: import("./dispatch-score.js").DispatchText };
   /** A local-model task's board item while it is not ended: open = waits for the local agent, claimed = it works on it. */
   boardState?: "open" | "claimed";
   /** The model it ran on, as the agent named it. */
@@ -686,6 +695,8 @@ export interface InboxSettings {
   failover?: Partial<import("./quota-failover.js").FailoverSettings>;
   /** Hand partial work to the next agent (task-handoff.ts; absent: on). */
   handoff?: boolean;
+  /** The task dispatcher: queue order and "auto" routing (dispatch-order.ts; absent: DISPATCH_CONFIG_DEFAULTS). */
+  dispatch?: Partial<import("./dispatch-order.js").DispatchConfig>;
   /** Research → tasks loop: tasks from research reports fill the Antigravity and local lines by themselves (default on). */
   loop?: boolean;
   /**

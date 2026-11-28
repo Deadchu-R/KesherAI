@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { InboxTaskView } from "@kesher/shared";
-import { cleanFailReason, DispatchRuns, runRowOf } from "./dispatch-runs.js";
+import { cleanFailReason, DispatchLog, DispatchRuns, LOG_CAP, runRowOf } from "./dispatch-runs.js";
 
 const view = (over: Partial<InboxTaskView>): InboxTaskView => ({ id: "t1", title: "Add a route", executor: "auto", risk: "low", from: "claude", base: "origin/main", allowedPaths: [], forbiddenPaths: [], check: "", maxMinutes: 30, maxFiles: 5, goal: "", status: "done", runBy: "opencode", branch: "", resultWritten: false, ...over }) as InboxTaskView;
 
@@ -37,6 +37,25 @@ test("DispatchRuns: appends, reads back, skips damaged lines, keeps only the new
     const s = await store.summary();
     assert.deepEqual([s.length, s[0]!.runs, s[0]!.ok, s[0]!.meanMinutes], [1, 4, 4, 3.5]);
     assert.deepEqual(await new DispatchRuns(join(root, "none.jsonl")).rows(), []);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("DispatchLog: newest first, limit 1 to the cap, never more than the cap kept (file trimmed)", async () => {
+  const root = mkdtempSync(join(tmpdir(), "kesher-dlog-"));
+  try {
+    const file = join(root, "dispatch-log.jsonl");
+    const log = new DispatchLog(file, 10);
+    for (let i = 0; i < 30; i++) await log.append({ at: i, what: i % 2 ? "order" : "assign", id: `t${i}`, executor: "ghostcli", score: 0.5, reason: "r", excluded: [] });
+    const rows = await log.rows();
+    assert.equal(rows.length, 10);
+    assert.equal(rows.at(-1)!.id, "t29");
+    assert.ok(readFileSync(file, "utf8").trim().split("\n").length <= 12, "the file is rewritten once it holds a quarter more");
+    assert.deepEqual((await log.newest(3)).map((r) => r.id), ["t29", "t28", "t27"]);
+    assert.equal((await log.newest(0)).length, 1);
+    assert.equal((await log.newest(5000)).length, 10);
+    assert.equal(LOG_CAP, 1000);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

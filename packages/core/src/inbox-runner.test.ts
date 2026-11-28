@@ -9,7 +9,7 @@ import { INBOX_GIT_MISSING, type InboxTaskView } from "@kesher/shared";
 import { AcpAgent } from "./acp.js";
 import { modelAgent } from "./acp-models.test.js";
 import { TaskInbox, isQuotaError, rememberFail, nextInLineTitle, quotaUntil, requeueSearchFailures, searchRetryDue, SEARCH_RETRY_MS, type RunCmd } from "./inbox-runner.js";
-import { DispatchRuns } from "./dispatch-runs.js";
+import { DispatchLog, DispatchRuns } from "./dispatch-runs.js";
 import { TaskBoard } from "./task-board.js";
 
 // The tester's own git identity, as a user's global config would have it: the inbox must never commit with it.
@@ -1113,5 +1113,77 @@ test("inbox: an ended run adds one row to the dispatcher's run results, and the 
     assert.ok(p.excluded.some((e) => e.executor === "claude"));
   } finally {
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+/** A research task with a risk and, when given, a priority (for the dispatcher tests). */
+const DISPATCH_TASK = (id: string, risk = "low", priority = "") => RESEARCH_TASK(id).replace("risk: low", `risk: ${risk}${priority ? `\npriority: ${priority}` : ""}`);
+
+/** An inbox (paused: nothing runs) whose run results favour GhostCLI on research by far; GhostCLI is connected. */
+async function dispatchInbox(tasks: Record<string, string>, dispatch?: { on?: boolean; exploration?: number }) {
+  const { root, repo } = await setup(tasks);
+  const runs = new DispatchRuns(join(root, "dispatch-runs.jsonl"));
+  for (let i = 0; i < 10; i++) {
+    await runs.append({ at: i, id: `g${i}`, executor: "gemini", model: "", kind: "research", cls: "research", risk: "low", ok: i < 1, status: i < 1 ? "done" : "failed", minutes: 2 });
+    await runs.append({ at: i, id: `c${i}`, executor: "ghostcli", model: "m", kind: "research", cls: "research", risk: "low", ok: i < 9, status: i < 9 ? "done" : "failed", minutes: 2 });
+  }
+  const log = new DispatchLog(join(root, "dispatch-log.jsonl"));
+  const no = () => Promise.reject(new Error("not in tests"));
+  const inbox = new TaskInbox({
+    settings: () => ({ enabled: true, paused: true, repo, branch: "kesher-inbox", ...(dispatch ? { dispatch } : {}) }),
+    file: join(root, "inbox.json"),
+    git,
+    run: async () => ({ code: 1, out: "not in tests" }),
+    startAgent: no,
+    notify: () => undefined,
+    busy: async () => ({ free: true, reasons: [] }),
+    research: { ready: () => true, run: no, viaModel: no },
+    coder: { ready: () => false, models: async () => [], run: no, free: { ghostcli: { ready: () => true, models: async () => [] } } },
+    runs,
+    dispatchLog: log,
+  });
+  return { root, inbox, log };
+}
+
+test("dispatcher on: an auto task goes to the top pick, waiting rows get their rank and reason, each decision is logged", async () => {
+  const { root, inbox, log } = await dispatchInbox({ "r-20261128-91": DISPATCH_TASK("r-20261128-91"), "r-20261128-92": DISPATCH_TASK("r-20261128-92", "low", "high") });
+  try {
+    await inbox.sync();
+    assert.equal((await inbox.task("r-20261128-91")).runBy, "ghostcli", "9/10 beats 1/10 and the routing table's Gemini");
+    const st = await inbox.state(true);
+    const order = (id: string) => st.tasks.find((t) => t.id === id)!.order!;
+    assert.equal(order("r-20261128-92").rank, 1, "the urgent one first although it came second");
+    assert.equal(order("r-20261128-91").rank, 2);
+    assert.match(order("r-20261128-92").reason.he, /^ראשון: דחוף, GhostCLI: 9\/10 הצליחו במחקר/);
+    assert.deepEqual(st.settings.dispatch, { on: true, exploration: 0.3 });
+    const rows = await log.newest();
+    assert.equal(rows.filter((r) => r.what === "assign").length, 2);
+    assert.ok(rows.every((r) => r.executor === "ghostcli" && r.excluded.some((e) => e.executor === "claude")));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("dispatcher: the hard rules hold (a sensitive task never goes to GhostCLI or Claude), and off restores the old routing exactly", async () => {
+  const { root, inbox, log } = await dispatchInbox({ "r-20261128-93": DISPATCH_TASK("r-20261128-93", "high") });
+  try {
+    await inbox.sync();
+    const t = await inbox.task("r-20261128-93");
+    assert.equal(t.runBy, "gemini", "nobody the rules allow is open: the routing table's pick waits, never GhostCLI");
+    const row = (await log.newest())[0]!;
+    assert.ok(row.excluded.some((e) => e.executor === "ghostcli") && row.excluded.some((e) => e.executor === "opus"));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+  const off = await dispatchInbox({ "r-20261128-94": DISPATCH_TASK("r-20261128-94"), "r-20261128-95": DISPATCH_TASK("r-20261128-95", "low", "high") }, { on: false });
+  try {
+    await off.inbox.sync();
+    const st = await off.inbox.state(true);
+    assert.deepEqual(st.tasks.map((t) => t.runBy), ["gemini", "gemini"], "the routing table, as before the dispatcher");
+    assert.ok(st.tasks.every((t) => t.order === undefined));
+    assert.deepEqual(await off.log.newest(), []);
+    assert.deepEqual(st.settings.dispatch, { on: false, exploration: 0.3 });
+  } finally {
+    rmSync(off.root, { recursive: true, force: true });
   }
 });

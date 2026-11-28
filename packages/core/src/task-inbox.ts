@@ -297,6 +297,8 @@ export function parseTaskFile(text: string, fileId: string, defaults: Pick<Inbox
     ...(/^(true|yes)$/i.test(str("local_ok", 10)) && executor !== "antigravity" ? { localOk: true } : {}),
     // "Only this executor": the quota failover never moves it (the user wants to wait).
     ...(/^(true|yes)$/i.test(str("only_this", 10)) && executor !== "auto" ? { onlyThis: true } : {}),
+    // `priority: high|urgent|low` weighs its place in the dispatcher's order (anything else = normal, not written).
+    ...priorityOf(str("priority", 10)),
     goal,
     ...(sec("read first") ? { readFirst: sec("read first")! } : {}),
     ...(sec("acceptance") ? { acceptance: sec("acceptance")! } : {}),
@@ -305,6 +307,12 @@ export function parseTaskFile(text: string, fileId: string, defaults: Pick<Inbox
     ...(str("source", 200) ? { source: str("source", 200)! } : {}),
   };
   return { spec };
+}
+
+/** A task file's `priority:` value as the spec keeps it (`urgent` = high; normal or anything else = left out). */
+export function priorityOf(v: string): Pick<InboxTaskSpec, "priority"> {
+  const p = v.trim().toLowerCase();
+  return p === "high" || p === "urgent" ? { priority: "high" } : p === "low" ? { priority: "low" } : {};
 }
 
 /**
@@ -333,6 +341,7 @@ export function taskFileText(s: InboxTaskSpec): string {
     ...(s.model ? [`model: ${one(s.model)}`] : []),
     ...(s.localOk ? ["local_ok: true"] : []),
     ...(s.onlyThis ? ["only_this: true"] : []),
+    ...(s.priority && s.priority !== "normal" ? [`priority: ${s.priority}`] : []),
     ...(s.source ? [`source: ${one(s.source)}`] : []),
     "---",
     "",

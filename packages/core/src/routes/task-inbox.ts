@@ -9,7 +9,7 @@ import type { KesherServices } from "../services.js";
 import { validBranchName } from "../task-inbox.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
 import { usageQueryOf } from "../usage-log.js";
-import { cleanFailoverOrder, FAILOVER_DEFAULTS, FAILOVER_TARGETS, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
+import { cleanFailoverOrder, dispatchConfigOf, FAILOVER_DEFAULTS, FAILOVER_TARGETS, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
 
 /**
  * The task inbox (inbox-runner.ts): the queue, a task's page, Run / Stop / Skip, answers to the PC's "Run this task
@@ -60,6 +60,11 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
 
   /** The dispatcher's run results (dispatch-runs.ts), summed per executor, model and task class. */
   app.get("/api/task-inbox/dispatch/stats", async () => ({ stats: await inbox.dispatchStats() }));
+  /** The dispatcher's decision log (D6): the newest rows first, `?limit=` 1-1000 (default 100). */
+  app.get<{ Querystring: { limit?: string } }>("/api/task-inbox/dispatch/log", async (req) => {
+    const n = Number(req.query.limit ?? 100);
+    return { rows: await inbox.dispatchLogRows(Number.isFinite(n) ? n : 100) };
+  });
 
   app.post("/api/task-inbox/sync", async (_req, reply) => {
     try {
@@ -70,9 +75,9 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     }
   });
 
-  app.post<{ Body: { title?: string; goal?: string; executor?: string; risk?: string; check?: string; acceptance?: string; kind?: string } }>("/api/task-inbox/tasks", async (req, reply) => {
+  app.post<{ Body: { title?: string; goal?: string; executor?: string; risk?: string; check?: string; acceptance?: string; kind?: string; priority?: string } }>("/api/task-inbox/tasks", async (req, reply) => {
     const b = req.body ?? {};
-    return inbox.add({ title: String(b.title ?? ""), goal: String(b.goal ?? ""), ...(b.executor ? { executor: b.executor } : {}), ...(b.risk ? { risk: b.risk } : {}), ...(b.check ? { check: b.check } : {}), ...(b.acceptance ? { acceptance: b.acceptance } : {}), ...(b.kind ? { kind: b.kind } : {}) }).catch((e) => failed(reply, e));
+    return inbox.add({ title: String(b.title ?? ""), goal: String(b.goal ?? ""), ...(b.executor ? { executor: b.executor } : {}), ...(b.risk ? { risk: b.risk } : {}), ...(b.check ? { check: b.check } : {}), ...(b.acceptance ? { acceptance: b.acceptance } : {}), ...(b.kind ? { kind: b.kind } : {}), ...(b.priority ? { priority: String(b.priority) } : {}) }).catch((e) => failed(reply, e));
   });
 
   /** Run on the PC itself. On the phone, Run is the answer to the PC's ask (`/run-answer`). */
@@ -247,6 +252,18 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
           fo[k] = cleanFailoverOrder(k, o[k]);
         }
         cur.failover = { enabled: fo.enabled, moveManual: fo.moveManual, code: cleanFailoverOrder("code", fo.code) as Array<"ghostcli" | "opencode" | "antigravity" | "local">, research: cleanFailoverOrder("research", fo.research) as Array<"gemini" | "ghostcli" | "antigravity"> };
+      }
+      // Settings › Task inbox › Dispatcher (dispatch-order.ts): on/off and how much it tries executors with few runs (0-1).
+      if (b.dispatch && typeof b.dispatch === "object") {
+        const o = b.dispatch as Record<string, unknown>;
+        const dc = dispatchConfigOf(cur.dispatch);
+        if (typeof o.on === "boolean") dc.on = o.on;
+        if (o.exploration !== undefined) {
+          const n = Number(o.exploration);
+          if (!Number.isFinite(n)) throw new Error("The dispatcher's exploration must be a number from 0 to 1.");
+          dc.exploration = Math.min(1, Math.max(0, n));
+        }
+        cur.dispatch = dc;
       }
       // Settings › Task inbox › "Hand partial work to the next agent" (task-handoff.ts; default on).
       if (typeof b.handoff === "boolean") cur.handoff = b.handoff;
