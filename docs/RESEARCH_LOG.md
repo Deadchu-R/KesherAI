@@ -5090,3 +5090,102 @@ Cold size: the APK does not change (thin shell). The component is a lazy chunk l
 - Gaps (the report did not answer): measured latency/accuracy of specific small models on CPU, and the runtime per
   platform — to measure ourselves (Qwen3.5 1.5B/2B/4B, Gemma 3 1B/4B on the PC's CPU, llama.cpp threads).
 Tasks → WORK_LIST "Task dispatcher on the CPU".
+
+## 2026-11-29
+
+### Where agent task runs live (so they do not flood the chat list)
+
+**Problem (Roee):** every task-inbox run (OpenCode Go, free models, GhostCLI, self-work) opens a new chat ("◈ OpenCode Go · <task>") in the main chat list, so the list fills with runs he never opened himself. He says it works well in Claude.
+
+#### How others separate background agent runs from user chats
+
+**Claude Code** ([agents docs](https://code.claude.com/docs/en/agents), [fenbs.ai background tasks](https://fenbs.ai/blog/claude-code-background-tasks)):
+- Five distinct surfaces: subagents (inside one session), agent view (`claude agents`, a full-screen list of background sessions), agent teams (experimental, shared task list), projects (threads at claude.ai/code), dynamic workflows (scripted multi-agent).
+- Background sessions are **not** in the chat history. They live in `agent view`, grouped by state: Working / Needs input / Idle / Completed / Failed / Stopped. Select a row → Space to peek, Enter to attach. From CLI: `claude attach <id>`.
+- Inside a session, `/tasks` lists shells, monitors and subagents *of that session only*. Finished subagents stay ~30 s then vanish. Background shells are never restored on resume.
+- Each background session gets its own git worktree automatically before it edits files.
+- Cleanup: leaving Claude Code cleans up background tasks; `claude stop <id>` stops one. Outcomes should be written to a card/board because the lists forget quickly.
+- Phone/web: Projects threads appear at claude.ai/code and in the desktop app's parallel-sessions view; agent view is terminal-only today.
+
+**Cursor** ([Agents Window docs](https://www.learncursor.dev/learn/cursor-agents/agents-window), [Cursor 3 deep dive](https://codepick.dev/en/guides/cursor-3-new-features/)):
+- A dedicated **Agents Window** (⌘⇧P → Open Agents Window), separate from the classic editor and from chat tabs. Three panes: agent pane (top-left, workspaces/repos), prompt center, review/terminal/browser right.
+- Each cloud or local agent run gets its own git worktree and its own sandbox terminal. Runs appear in the agent pane, not in the chat list.
+- Foreground vs background choice: keep in foreground when judgment is needed; send to background/cloud when output is the deliverable. `/autopilot` hands a PR to a cloud subagent.
+- Review pane shows diffs; commit-and-push has an arrow to commit to a new branch instead.
+- Multi-workspace: manage agents across several projects from one window. Cloud agents stream progress and can be followed from phone/web/Slack/GitHub/Linear.
+- Classic chat tabs still exist for interactive work; agent runs do not pollute them.
+
+**OpenAI Codex Cloud** ([Codex docs](https://learn.chatgpt.com/docs/cloud)):
+- Tasks live under **Work in > Cloud**, not in the main chat list. Each task has its own workspace and keeps running while the computer sleeps.
+- Entry points: web, desktop app, mobile app, CLI. Review changed files, request follow-ups, commit or open a PR from the same surface.
+- Published environments let you reuse repo setup across tasks; each task still gets isolated state.
+- On mobile: open Codex directly (not ChatGPT chats); tasks are a first-class list.
+
+**GitHub Copilot coding agent** ([coding-agent docs](https://docs.github.com/copilot/using-github-copilot/coding-agent), [VS Code blog](https://code.visualstudio.com/blogs/2025/07/17/copilot-coding-agent)):
+- Runs are **issue/PR-scoped**, not chat-scoped. You assign an issue → the agent works in a GitHub Actions runner on its own branch → opens a PR. The conversation lives in the issue/PR comments, not in your chat history.
+- Track from github.com, GitHub Mobile, VS Code Copilot panel, CLI, or MCP. Notifications come through normal GitHub notifications.
+- No separate "runs" list in the IDE; the PR is the artifact.
+
+**Devin, Windsurf, Jules**: searches returned no usable public documentation on run-vs-chat separation as of 2026-11-29. Marked uncertain; revisit when docs appear.
+
+**LM Studio / Jan**: local model runners, no background-agent surface. Not relevant to this problem.
+
+#### Patterns that emerged
+
+| Pattern | Claude Code | Cursor | Codex | Copilot |
+|---|---|---|---|---|
+| Runs in chat list? | No | No | No | No (in PR) |
+| Dedicated runs surface | agent view (TUI) | Agents Window (GUI) | Work in > Cloud | Issue/PR page |
+| Isolation per run | git worktree | git worktree + sandbox | workspace VM | Actions runner + branch |
+| Promote to chat | `claude attach` | open run → continue | reply in task thread | comment on PR |
+| Retention | ephemeral (30 s for subagents); outcomes go to board | kept until dismissed | kept in task history | PR lifetime |
+| Phone view | Projects threads (web) | cloud agents via web/Slack | Codex mobile app | GitHub Mobile |
+| Cleanup trigger | exit / `claude stop` | manual dismiss | manual / auto-archive | merge/close PR |
+
+#### Recommended design for KesherAI
+
+1. **Runs do not appear in the main chat list.** The chat list shows only conversations the user opened or promoted. This is the single most important change.
+2. **A "Runs" surface** (new top-level nav item, between Work and Assistant):
+   - Lists active and recent agent runs, grouped by state (Running / Waiting for approval / Done / Failed), sorted by recency.
+   - Each row shows: task name, agent/model, elapsed time, last action, worktree branch. Clicking opens the run transcript in a side panel (not a chat).
+   - Filter by agent, date range, status. Search within transcripts.
+3. **Promote to chat:** a "Continue as chat" button on any done/waiting run copies the transcript into a new chat and opens it. The run stays in Runs as a link back.
+4. **Task card integration:** when a run is spawned from a task inbox item, the task card shows a compact run widget (status + link) instead of spawning a chat. The Runs surface aggregates all such widgets.
+5. **Retention and cleanup:**
+   - Active runs: kept indefinitely.
+   - Done/failed runs: kept 30 days by default (configurable in Settings). After that, transcript is archived to disk (`~/.kesherai/runs/archive/`) and removed from the list. Worktree branches are pruned when the run is archived unless pinned.
+   - A "Clean up old runs" button in Runs header, with preview.
+6. **Phone remote:** Runs surface adapts to 390 px — a simple list with status chips. Tap to see transcript summary + "Continue as chat". No side panel on phone; full transcript opens in a dedicated screen.
+7. **Notifications:** only for runs that need approval or have failed. Done runs do not notify (the user checks Runs when convenient). Configurable in Settings > Notifications.
+
+#### Language and weight
+
+- **Do not load run transcripts into the chat list query.** Today's chat-list endpoint likely joins messages; runs should be a separate table/index queried only by the Runs surface. This alone prevents the list from slowing as runs accumulate.
+- **Transcript storage:** write run transcripts to append-only files on disk (`runs/<id>.jsonl`), not to the chat messages table. The Runs surface reads the file; promoting to chat copies into the messages table.
+- **Worktree metadata:** store only branch name + last commit hash in the DB; the worktree itself lives on disk. Prune on archive.
+- **State updates via event bus, not polling.** Agent emits state changes; Runs surface subscribes. Avoids re-querying the whole list on every tick.
+- **TypeScript throughout** (matches existing codebase). No new runtime. The Runs surface is a React component in `apps/web/src/surfaces.ts` following the existing pattern.
+
+#### Concrete future tasks
+
+1. **t-runs-1:** Add `runs` table/schema to core (id, agent, task_id, status, branch, created_at, updated_at, archived_at). Separate from chats. Write migration.
+2. **t-runs-2:** Move agent-task-run spawning to write transcripts to `runs/<id>.jsonl` and insert a row into `runs` instead of creating a chat. Keep backward compat for existing runs.
+3. **t-runs-3:** Build Runs surface in `apps/web/src/surfaces.ts` (list + side panel + promote button). Register as chat surface per AGENTS.md. Phone layout at 390 px.
+4. **t-runs-4:** Add retention job (daily cron via schedule_task pattern) that archives done/failed runs older than 30 days and prunes worktrees.
+5. **t-runs-5:** Wire notifications: only approval-needed and failed runs trigger `notify_user`. Add toggles in Settings > Notifications.
+6. **t-runs-6:** Update task inbox cards to show run widget instead of spawning chats. Link to Runs surface.
+7. **t-runs-7:** Document the Runs surface in VISION.md under "Agent orchestration".
+
+#### Sources
+- Claude Code agents: https://code.claude.com/docs/en/agents
+- Claude Code background tasks: https://fenbs.ai/blog/claude-code-background-tasks
+- Cursor Agents Window: https://www.learncursor.dev/learn/cursor-agents/agents-window
+- Cursor 3 deep dive: https://codepick.dev/en/guides/cursor-3-new-features/
+- OpenAI Codex Cloud: https://learn.chatgpt.com/docs/cloud
+- GitHub Copilot coding agent: https://docs.github.com/copilot/using-github-copilot/coding-agent
+- VS Code Copilot agent blog: https://code.visualstudio.com/blogs/2025/07/17/copilot-coding-agent
+
+#### Uncertain / not verified
+- Devin, Windsurf, Jules: no public docs found on run-vs-chat separation. Revisit when available.
+- Claude Code Projects phone UX: inferred from web docs; not tested on device.
+- Cursor Agents Window mobile: docs mention phone/web access but exact UI not verified.
