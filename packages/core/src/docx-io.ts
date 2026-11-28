@@ -228,6 +228,45 @@ export async function docxToMarkdown(data: Uint8Array, saveImage: SaveImage): Pr
   return blocksMd(parseHtml(html).kids).join("\n\n");
 }
 
+/** Values of a Word tag that mean "nothing special" (no underline, the automatic colour). */
+const PLAIN_VALUE: Record<string, RegExp> = { u: /^(?:0|false|none)$/, color: /^(?:auto|000000)$/ };
+
+/** Whether `xml` has the tag `w:<tag>` with any value other than the plain ones (or with no value at all). */
+function hasTag(xml: string, tag: string, plain?: RegExp): boolean {
+  for (const m of xml.matchAll(new RegExp(`<w:${tag}(?=[\\s/>])([^>]*)>`, "g"))) {
+    const val = /w:val="([^"]*)"/.exec(m[1] ?? "")?.[1];
+    if (!plain || val === undefined || !plain.test(val)) return true;
+  }
+  return false;
+}
+
+/**
+ * Layout a Word file has that the Markdown round-trip drops: underline, colour, alignment other than left/justified,
+ * page breaks and set fonts. Reads `word/document.xml` in the .docx zip; returns each feature once, in a fixed order
+ * (empty when the file is not a readable .docx).
+ *
+ * @param data - The .docx bytes.
+ */
+export async function docxLossyFeatures(data: Uint8Array): Promise<string[]> {
+  if (data.length < 4 || data[0] !== 0x50 || data[1] !== 0x4b) return [];
+  let xml: string;
+  try {
+    const { unzipSync, strFromU8 } = await import("fflate");
+    const entry = unzipSync(data, { filter: (f) => f.name === "word/document.xml" })["word/document.xml"];
+    if (!entry) return [];
+    xml = strFromU8(entry);
+  } catch {
+    return [];
+  }
+  const found: string[] = [];
+  if (hasTag(xml, "u", PLAIN_VALUE.u)) found.push("underline");
+  if (hasTag(xml, "color", PLAIN_VALUE.color)) found.push("colour");
+  if (hasTag(xml, "jc", /^(?:left|start|both)$/)) found.push("alignment");
+  if (/<w:br\s[^>]*w:type="page"/.test(xml)) found.push("page break");
+  if (hasTag(xml, "rFonts")) found.push("fonts");
+  return found;
+}
+
 // ---------------------------------------------------------------- Markdown to Word
 
 const RTL_LETTER = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;

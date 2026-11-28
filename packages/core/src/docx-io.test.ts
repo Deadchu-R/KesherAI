@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { deflateSync, crc32 } from "node:zlib";
 import { strFromU8, unzipSync } from "fflate";
 import { DocStore } from "./docs.js";
-import { guardDocxPath, imageInfo, isRtlText } from "./docx-io.js";
+import { docxLossyFeatures, guardDocxPath, imageInfo, isRtlText } from "./docx-io.js";
 import { docxTools, exportDocx, importDocx, saveDocx, type DocxDeps } from "./docx-service.js";
 
 /** A real 3x2 red PNG, made here. */
@@ -180,4 +180,20 @@ test("save back: keeps one .bak of the original, overwrites the file, and docx_s
   } finally {
     await rm(t.dir, { recursive: true, force: true });
   }
+});
+
+test("docxLossyFeatures: finds underline and colour; a plain file returns none", async () => {
+  const D = await import("docx");
+  const lossyDoc = new D.Document({
+    sections: [{ children: [new D.Paragraph({ children: [new D.TextRun({ text: "hi", underline: {}, color: "FF0000" })] })] }],
+  });
+  const plainDoc = new D.Document({ sections: [{ children: [new D.Paragraph({ children: [new D.TextRun("plain")] })] }] });
+  const lossy = await docxLossyFeatures(new Uint8Array(await D.Packer.toBuffer(lossyDoc)));
+  assert.deepEqual(lossy, ["underline", "colour"]);
+  const plain = await docxLossyFeatures(new Uint8Array(await D.Packer.toBuffer(plainDoc)));
+  assert.deepEqual(plain, []);
+  assert.deepEqual(await docxLossyFeatures(new Uint8Array([1, 2, 3])), []);
+  // A plain file whose run says "auto" colour still counts a real colour elsewhere.
+  const mixed = new D.Document({ sections: [{ children: [new D.Paragraph({ children: [new D.TextRun({ text: "a", color: "auto" }), new D.TextRun({ text: "b", color: "00AA00" })] })] }] });
+  assert.ok((await docxLossyFeatures(new Uint8Array(await D.Packer.toBuffer(mixed)))).includes("colour"));
 });

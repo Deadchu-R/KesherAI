@@ -5,7 +5,7 @@ import { toast } from "./library";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { ItemPanel } from "./DocPanel";
 import { openSurface } from "./ArtifactPanel";
-import { wordExportPath, wordFileName, wordSaveState } from "./word-file";
+import { wordConfirmLossy, wordExportPath, wordFileName, wordLossyNames, wordNeedsConfirm, wordSaveState } from "./word-file";
 import "./word-panel.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -54,12 +54,16 @@ export function WordPanel({ item, full, onFull }: SurfacePanelProps) {
   const [saving, setSaving] = useState(false);
   /** The revision last read from, or written to, the Word file. */
   const [savedRev, setSavedRev] = useState<number | null>(null);
+  /** Layout in the Word file that saving back drops (from the import). */
+  const [lossy, setLossy] = useState<string[]>([]);
+  /** The "this file has layout that will not be kept" sheet is open. */
+  const [showConfirm, setShowConfirm] = useState(false);
 
   // A chat file: the server brings it in as a document.
   useEffect(() => {
     if (docId || !fromChat) return;
-    void api<{ id: string }>("/api/docs/import-docx", { method: "POST", body: { convId: item.convId, file: item.path } }).then(
-      (d) => { imported.set(key, d.id); setDocId(d.id); },
+    void api<{ id: string; lossy?: string[] }>("/api/docs/import-docx", { method: "POST", body: { convId: item.convId, file: item.path } }).then(
+      (d) => { imported.set(key, d.id); setDocId(d.id); if (d.lossy?.length) setLossy(d.lossy); },
       (e: Error) => setError(e.message),
     );
   }, [docId, fromChat, key, item.convId, item.path]);
@@ -82,14 +86,28 @@ export function WordPanel({ item, full, onFull }: SurfacePanelProps) {
 
   const name = wordFileName(doc?.source?.path) || item.title || wordFileName(item.path) || L("מסמך", "Document");
   const state = wordSaveState({ hasFile: !!doc?.source, rev: doc?.rev ?? 0, savedRev: savedRev ?? doc?.rev ?? 0, saving });
-  const save = () => {
+  /** Writes the document to its Word file, or with `copy` to "<name> (KesherAI).docx" beside it. */
+  const doSave = (copy?: boolean) => {
     if (!doc || state === "saving" || state === "no-file") return;
     setSaving(true);
+    setShowConfirm(false);
+    wordConfirmLossy(key);
     const rev = doc.rev;
-    void api<{ bak: boolean }>(`/api/docs/${encodeURIComponent(doc.id)}/save-docx`, { method: "POST", body: {} }).then(
-      (r) => { setSavedRev(rev); toast(r.bak ? L("נשמר לקובץ Word. העותק הקודם נשמר כ-.bak", "Saved to the Word file. The old file is kept as .bak") : L("נשמר לקובץ Word", "Saved to the Word file")); },
+    const body = copy && doc.source?.path ? { path: doc.source.path.replace(/\.docx$/i, " (KesherAI).docx") } : {};
+    void api<{ bak: boolean; path?: string }>(`/api/docs/${encodeURIComponent(doc.id)}/save-docx`, { method: "POST", body }).then(
+      (r) => {
+        setSavedRev(rev);
+        if (copy) toast(L(`נשמר עותק: ${wordFileName(r.path)}`, `Saved a copy: ${wordFileName(r.path)}`));
+        else toast(r.bak ? L("נשמר לקובץ Word. העותק הקודם נשמר כ-.bak", "Saved to the Word file. The old file is kept as .bak") : L("נשמר לקובץ Word", "Saved to the Word file"));
+      },
       (e: Error) => toast(e.message),
     ).finally(() => setSaving(false));
+  };
+  /** Save to Word: asks once per file when the file has layout the save drops. */
+  const save = () => {
+    if (!doc || state === "saving" || state === "no-file") return;
+    if (wordNeedsConfirm(key, lossy)) { setShowConfirm(true); return; }
+    doSave();
   };
 
   if (error) return <p className="error word-error" dir="auto">{error}</p>;
@@ -107,6 +125,18 @@ export function WordPanel({ item, full, onFull }: SurfacePanelProps) {
         <a className="btn word-download" href={withToken(wordExportPath(docId, viewVer))} download>{L("הורדה כ-.docx", "Download .docx")}</a>
       </div>
       <ItemPanel onViewVer={setViewVer} item={{ kind: "doc", id: docId, ...(item.convId ? { convId: item.convId } : {}), title: name }} full={full} onFull={onFull} />
+      {showConfirm && (
+        <div className="word-confirm" role="dialog" aria-modal="true" onClick={(e) => { if (e.target === e.currentTarget) setShowConfirm(false); }}>
+          <div className="word-confirm-card">
+            <p dir="auto">{L(`בקובץ ה-Word יש ${wordLossyNames(lossy, "he")} שלא יישמרו.`, `This Word file has ${wordLossyNames(lossy, "en")} that will not be kept.`)}</p>
+            <div className="word-confirm-actions">
+              <button type="button" className="btn primary" onClick={() => doSave()}>{L("לשמור בכל זאת", "Save anyway")}</button>
+              <button type="button" className="btn" onClick={() => doSave(true)} disabled={!doc?.source?.path}>{L("לשמור עותק", "Save as a copy")}</button>
+              <button type="button" className="btn" onClick={() => setShowConfirm(false)}>{L("ביטול", "Cancel")}</button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

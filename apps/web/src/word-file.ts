@@ -6,6 +6,46 @@
 /** What the "Save to Word" button shows: nothing to save, unsaved changes (a dot), saving now, or no file to write back to. */
 export type WordSaveState = "clean" | "dirty" | "saving" | "no-file";
 
+/** Whether the user has already confirmed saving a file with lossy features. */
+const confirmedLossy = new Set<string>();
+
+/**
+ * Whether to ask for confirmation before saving (lossy features present and not yet confirmed).
+ *
+ * @param key - A unique key for the file (e.g. its path).
+ * @param lossy - The lossy features detected in the file.
+ */
+export function wordNeedsConfirm(key: string, lossy: string[]): boolean {
+  return lossy.length > 0 && !confirmedLossy.has(key);
+}
+
+/** The layout names the server sends (`docxLossyFeatures`), in Hebrew and English. */
+const LOSSY_NAMES: Record<string, { he: string; en: string }> = {
+  underline: { he: "קו תחתון", en: "underline" },
+  colour: { he: "צבע טקסט", en: "text colour" },
+  alignment: { he: "יישור", en: "alignment" },
+  "page break": { he: "מעברי עמוד", en: "page breaks" },
+  fonts: { he: "גופנים", en: "fonts" },
+};
+
+/**
+ * The lost layout as one phrase for the confirm sheet ("underline, alignment and fonts").
+ *
+ * @param lossy - Feature names from the import.
+ * @param lang - Which language to write.
+ */
+export function wordLossyNames(lossy: string[], lang: "he" | "en"): string {
+  const names = lossy.map((k) => LOSSY_NAMES[k]?.[lang] ?? k);
+  if (names.length < 2) return names.join("");
+  const and = lang === "he" ? " ו" : " and ";
+  return `${names.slice(0, -1).join(", ")}${and}${names.at(-1)}`;
+}
+
+/** Mark that the user confirmed saving this file (so later saves don't ask again). */
+export function wordConfirmLossy(key: string): void {
+  confirmedLossy.add(key);
+}
+
 /**
  * The document `docx_open` made, from its result ("Opened "Plan" as document d1 (120 words). The user sees it at #/docs/d1.").
  *

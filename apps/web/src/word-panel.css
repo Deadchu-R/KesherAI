@@ -7,3 +7,9 @@
 .word-dot { position: absolute; top: 3px; inset-inline-end: 3px; width: 9px; height: 9px; border-radius: 50%; background: var(--accent); border: 1px solid var(--panel); }
 .word-error { padding: 16px; }
 @media (max-width: 480px) { .word-save, .word-download { flex: 1 1 140px; min-height: 40px; text-align: center; } }
+.word-confirm { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .45); padding: 16px; }
+.word-confirm-card { max-width: 360px; width: 100%; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
+.word-confirm p { margin: 0 0 12px; font-size: 14px; line-height: 1.4; }
+.word-confirm-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.word-confirm-actions .btn { flex: 1 1 auto; min-height: 36px; }
+@media (max-width: 480px) { .word-confirm-card { max-width: 100%; } .word-confirm-actions .btn { flex: 1 1 100%; } }
