@@ -92,7 +92,7 @@ runs). Builds on: the hub task chat (8a5f061, CPU chat role, Apply/Cancel propos
 - ⬜ D3: small CPU model (measure Qwen3.5 1.5B/2B/4B, Gemma 3 1B/4B: ms per pick, RAM) only for task-kind classification,
   tie-breaks and the one-line reason; GBNF/JSON output; paused during games.
 - ⬜ D4: queue order = urgency × expected success × quota left; shown with its reason on each row.
-- ⬜ D5: the Tasks-page chat on desktop (reuse the hub task chat's Apply/Cancel proposals) + phone; design boards first.
+- ⬜ D5: the Tasks-page chat on desktop (reuse the hub task chat's Apply/Cancel proposals) + phone; design boards first. ✅ design boards DispatcherTasksDesktop / DispatcherChatDesktop / DispatcherChatPhone / DispatcherSettings / DispatcherPaused (not published yet; tools/design/scenarios/dispatcher.json).
 - ⬜ D6: settings (on/off, model, threads) + a log of each decision for review.
 - (old) Research first: inbox r-20261128-06 (routers: RouteLLM, Not Diamond, OpenRouter Auto, Martian; agent assignment in
   Devin/Factory/Cursor/Copilot; can a 1-4B CPU model do it; what data to score with; language and weight).
