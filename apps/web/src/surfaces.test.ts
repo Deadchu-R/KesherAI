@@ -91,7 +91,7 @@ test("image surface: generate_image / edit_image results make a card, a picture 
   assert.match(msg(true), /על האזור הזה/);
 });
 
-test("blueprint surface: graph write results make a card, no file type opens it, it is view+ask on the phone", () => {
+test("blueprint surface: graph write results make a card, Shader Graph / Godot files open it, it is view+ask on the phone", () => {
   const list = buildSurfaces(BUILT_IN, { parts: [], pluginPages: [] });
   assert.ok(list.some((s) => s.id === "blueprint"));
   const out = `Done.\n[graph-change] ${JSON.stringify({ path: "/Game/BP_A.BP_A", graph: "EventGraph", kind: "unreal", nodes: 3, added: [], removed: [], changed: [], links: 0, unlinked: 0 })}`;
@@ -103,5 +103,7 @@ test("blueprint surface: graph write results make a card, no file type opens it,
   const bp = BUILT_IN.find((s) => s.id === "blueprint")!;
   assert.equal(bp.phone, "view+ask");
   assert.deepEqual([...bp.tools], ["unreal_change_graph", "unity_change_graph"]);
-  assert.equal(bp.fileTypes, undefined);
+  // Unity Shader Graph and Godot visual-shader files in the chat open it; other files do not.
+  assert.ok(bp.fileTypes?.test("Water.shadergraph") && bp.fileTypes.test("water.tres"));
+  assert.ok(!bp.fileTypes?.test("notes.txt"));
 });
