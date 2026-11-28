@@ -17,9 +17,16 @@ test("control surface: any successful computer_* step opens the one control item
   assert.deepEqual(itemFromResult(list, "computer_click", true, "Pressed"), { surface: "control", kind: "control", id: "live", title: "Computer control" });
   assert.equal(itemFromResult(list, "computer_screenshot", true, "")?.id, "live");
   assert.equal(itemFromResult(list, "computer_click", false, "Denied"), undefined);
-  assert.equal(itemFromResult(list, "browser_click", true, ""), undefined);
+  assert.equal(itemFromResult(list, "browser_eval", true, ""), undefined);
   assert.equal(controlFromResult("computer_", true) , undefined);
   assert.equal(controlFromResult("computer_type", true)?.id, "live");
+});
+
+test("control surface: a successful browser step with a live view opens the same item; a failed one or a read-only one does not", () => {
+  for (const t of ["browser_open", "browser_navigate", "browser_click", "browser_type", "browser_scroll", "browser_screenshot"]) assert.equal(itemFromResult(list, t, true, "")?.id, "live", t);
+  assert.deepEqual(itemFromResult(list, "browser_click", true, ""), { surface: "control", kind: "control", id: "live", title: "Computer control" });
+  assert.equal(itemFromResult(list, "browser_click", false, "Failed"), undefined);
+  for (const t of ["browser_read", "browser_network", "browser_console", "browser_wait", "browser_clicker"]) assert.equal(controlFromResult(t, true), undefined, t);
 });
 
 test("controlAskMessage: the question under a one-line note, in Hebrew and English, with the task when there is one", () => {

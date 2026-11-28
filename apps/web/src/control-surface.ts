@@ -5,21 +5,25 @@
  */
 import type { ChatSurface } from "./surfaces";
 
-/** The agent tools that act on the computer (the browser tools are not a screen the user needs to watch). */
+/** The agent tools that act on the computer. */
 export const CONTROL_TOOLS = /^computer_[a-z_]+$/;
+
+/** The browser tools that show a page the user can watch live (the pane or Chrome): going to, clicking, typing, scrolling, looking. The ones that only read or measure (`browser_read`, `_eval`, `_network`, `_console`, `_wait`) open nothing. */
+export const BROWSER_LIVE_TOOLS = /^browser_(open|navigate|back|forward|reload|click|click_at|type|press_key|scroll|select|hover|upload|screenshot|snapshot|find_visual|tabs|close_tab|dialog|emulate)$/;
 
 /** The one item a chat has for it (a chat controls one computer): its id. */
 export const CONTROL_ITEM = "live";
 
 /**
- * The control item a tool step makes: any successful `computer_*` step opens the same single item.
+ * The control item a tool step makes: any successful `computer_*` step, or `browser_*` step with a live view, opens the
+ * same single item (the panel's live view picks the pane, Chrome or the computer by itself).
  *
  * @param tool - The tool's name.
  * @param ok - Whether the step worked.
  * @returns The item, or undefined (another tool or a failed step).
  */
 export function controlFromResult(tool: string, ok: boolean): { kind: string; id: string; title: string } | undefined {
-  return ok && CONTROL_TOOLS.test(tool) ? { kind: "control", id: CONTROL_ITEM, title: "Computer control" } : undefined;
+  return ok && (CONTROL_TOOLS.test(tool) || BROWSER_LIVE_TOOLS.test(tool)) ? { kind: "control", id: CONTROL_ITEM, title: "Computer control" } : undefined;
 }
 
 /**
