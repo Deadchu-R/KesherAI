@@ -30,6 +30,9 @@ import { splitPrompt } from "./prompt.js";
 /** Around the chat's own part of the prompt when it rides in front of the first user message (see stabilize). */
 const CHAT_CONTEXT_OPEN = "[Instructions and context for this chat]";
 const CHAT_CONTEXT_CLOSE = "[End of the instructions and context]";
+/** The block above may be in another language than the message after it (memory, a Hebrew UI note); local models
+ * then answered in the block's language (chat check english-reply). The last line inside the block says which wins. */
+const CHAT_CONTEXT_LANGUAGE = "Reply in the language of the user's message that comes after this block, not in the language of this block.";
 
 /** Added to the system prompt in plan mode. */
 const PLAN_NOTE =
@@ -1262,7 +1265,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     if (!sys.content.startsWith(fixed)) return out;
     const rest = sys.content.slice(fixed.length).trim();
     if (!rest) return out;
-    return [{ ...sys, content: fixed }, { ...out[1], content: `${CHAT_CONTEXT_OPEN}\n${rest}\n${CHAT_CONTEXT_CLOSE}\n\n${out[1].content}` }, ...out.slice(2)];
+    return [{ ...sys, content: fixed }, { ...out[1], content: `${CHAT_CONTEXT_OPEN}\n${rest}\n${CHAT_CONTEXT_LANGUAGE}\n${CHAT_CONTEXT_CLOSE}\n\n${out[1].content}` }, ...out.slice(2)];
   }
 
   /**

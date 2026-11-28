@@ -12,9 +12,12 @@ Longer-term plans are in [FUTURE_FEATURES.md](FUTURE_FEATURES.md); research in [
   fake model's stream timing, the say-first side call, page load) and wait on the real signal instead of a fixed time.
 
 ## Night 28→29.11 plan (Roee 21:47; artifact next at 07:00)
-1. ⬜ Release 0.6.516 (send_file once, Fade/Gain, Gemini research fallback, control card for browser steps) → install →
-   chat checks → re-queue the 3 failed research tasks (scene view, dispatcher, connectors) on free cloud models.
-2. ⬜ 27B dense vs 35B-A3B MoE: chat checks on both on the PC GPU, then restore Qwen 27B (Roee OK'd).
+1. ✅ Release 0.6.516 installed; chat checks 14/15 (english-reply answered in Hebrew). ⬜ re-queue the failed research
+   (r-05 scene view, r-07 connectors: deferred on a DuckDuckGo block).
+2. ✅ Local model comparison (no 35B-A3B on the PC; compared what is there, 15 chat checks each, 28.11 22:40–23:00):
+   Qwen3.8-27B-UD-Q4_K_XL 15/15 in 181 s · Qwen3.6-27B-Q4_K_M 14/15 in 249 s · gemma-4-31B-it 14/15 in 179 s
+   (english-reply: no final answer). Qwen 3.6 restored as the loaded default; suggest Qwen 3.8 as default to Roee.
+   ✅ english-reply fix: the chat-context block now ends with "reply in the language of the message after this block".
 3. ⬜ Category 2 close: audit the 3 old gap rows (media view, download chip, "remembered" chip), e2e phone flakiness,
    Word warning redo (r-20261128-08 on GhostCLI → review + merge).
 4. ⬜ Category 3: ✅ sound Cut / Normalize / Silence / Speed + sound mode in the phone editor; ✅ Text and Music in the phone
