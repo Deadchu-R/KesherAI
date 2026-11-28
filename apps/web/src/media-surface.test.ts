@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { BUILT_IN, buildSurfaces, itemFromResult, openTarget } from "./surfaces.js";
-import { clockText, fraction, markRange, rangeAsk, rangeMessage, spriteCell, waveColumns } from "./media-surface.js";
+import { clockText, fadeOps, fraction, gainOps, markRange, rangeAsk, rangeMessage, spriteCell, waveColumns } from "./media-surface.js";
 
 const list = buildSurfaces(BUILT_IN, { parts: [], pluginPages: [] });
 
@@ -83,4 +83,14 @@ test("resultExtra: carries the video and sound ids of a step to fromResult, noth
   const x = resultExtra({ videoIds: ["v"], audioIds: ["a"], assetIds: ["c"] });
   assert.deepEqual(itemFromResult(list, "generate_video", true, "", x)?.id, "v");
   assert.deepEqual(itemFromResult(list, "make_music", true, "", x)?.id, "a");
+});
+
+test("sound range ops: fade in/out is 0.5 s (or half a short range) and gain is clamped to -12..+12 dB", () => {
+  const [fin, fout] = fadeOps({ start: 2, end: 6 }) as Array<{ op: string; a: number; b: number; dir: string }>;
+  assert.deepEqual([fin!.op, fin!.a, fin!.b, fin!.dir], ["fade", 2, 2.5, "in"]);
+  assert.deepEqual([fout!.a, fout!.b, fout!.dir], [5.5, 6, "out"]);
+  const [tin] = fadeOps({ start: 1, end: 1.4 }) as Array<{ b: number }>;
+  assert.ok(Math.abs(tin!.b - 1.2) < 1e-9);
+  assert.deepEqual(gainOps({ start: 0, end: 3 }, -6), [{ op: "gain", a: 0, b: 3, db: -6 }]);
+  assert.equal((gainOps({ start: 0, end: 3 }, 40)[0] as { db: number }).db, 12);
 });

@@ -7,7 +7,8 @@ import { toast } from "./library";
 import { fileUrl } from "./MediaView";
 import { pageInput } from "./page-input";
 import { offerPart, PluginFrame, usePluginUi } from "./plugins";
-import { clockText, fraction, markRange, rangeAsk, rangeMessage, spriteCell, waveColumns, type Marks, type PrepInfo } from "./media-surface";
+import type { SoundOp } from "@kesher/shared";
+import { clockText, fadeOps, fraction, gainOps, markRange, rangeAsk, rangeMessage, spriteCell, waveColumns, type Marks, type PrepInfo } from "./media-surface";
 import type { SurfaceCardProps, SurfaceItem, SurfacePanelProps } from "./surfaces";
 
 /*
@@ -309,6 +310,8 @@ function MediaPanel({ item, full, onFull, video }: SurfacePanelProps & { video: 
   const [editor, setEditor] = useState(false);
   /** The phone editor's file: the prep as it was when it opened (a new version must not swap them under it). */
   const [editing, setEditing] = useState<{ info: PrepInfo }>();
+  const [gainOpen, setGainOpen] = useState(false);
+  const [gainDb, setGainDb] = useState(0);
   const editPeaks = usePeaks(editing?.info);
   const stopAt = useRef<number | undefined>(undefined);
   const duration = info?.duration ?? 0;
@@ -365,14 +368,15 @@ function MediaPanel({ item, full, onFull, video }: SurfacePanelProps & { video: 
     }
   };
   /** Sound: the PC renders the marked range of the prepared file as a new version (ids only; `POST /api/media/trim`). */
-  const trimSound = async () => {
+  /** Sound: the PC renders the marked range as a new version; `ops` empty = trim, else fade/gain (ids only; `POST /api/media/trim`). */
+  const soundEdit = async (busyTag: string, ops?: SoundOp[]) => {
     if (!marks || !item.convId || !info) return;
-    setBusy("trim");
+    setBusy(busyTag);
     try {
-      const { job } = await api<{ job: string }>("/api/media/trim", { method: "POST", body: { conversation: item.convId, source: info.id, start: marks.start, end: marks.end } });
+      const { job } = await api<{ job: string }>("/api/media/trim", { method: "POST", body: { conversation: item.convId, source: info.id, start: marks.start, end: marks.end, ...(ops ? { ops } : {}) } });
       for (let st = { state: "running" } as { state: string; path?: string; error?: string }; ; await new Promise((r) => setTimeout(r, 700))) {
         st = await api<typeof st>(`/api/media/export/${job}`);
-        if (st.state === "error") throw new Error(st.error || "Trim failed");
+        if (st.state === "error") throw new Error(st.error || "Edit failed");
         if (st.state === "done" && st.path) {
           setRenders((v) => [...v, st.path!]);
           setPath(st.path);
@@ -387,6 +391,7 @@ function MediaPanel({ item, full, onFull, video }: SurfacePanelProps & { video: 
       setBusy("");
     }
   };
+  const trimSound = () => soundEdit("trim");
   const openEditor = async () => {
     if (!page) {
       if (await offerPart(editorId, L("העורך המלא", "The full editor"))) setEditor(true);
@@ -464,12 +469,28 @@ function MediaPanel({ item, full, onFull, video }: SurfacePanelProps & { video: 
               {!video && <span id="media-soon" className="muted small">{L("עריכת סאונד בקרוב בטלפון", "sound editing is coming soon on the phone")}</span>}
             </div>
           ) : (
-            <div className="media-actions">
-              <button type="button" onClick={() => void (video ? trim() : trimSound())} disabled={!marks || !item.convId || !!busy || (!video && !info)}>{busy === "trim" ? L("חותך…", "Cutting…") : `✂ ${L("חיתוך לקטע", "Trim to range")}`}</button>
-              {video && <button type="button" onClick={() => info && setEditing({ info })} disabled={!info?.ready.proxy}>✎ {L("עריכה", "Edit")}</button>}
-              <button type="button" onClick={() => void openEditor()} disabled={!!busy}>{page ? L("עורך מלא", "Full editor") : `📦 ${L("עורך מלא (התקנה)", "Full editor (install)")}`}</button>
-            </div>
-          )}
+    <>
+      <div className="media-actions">
+        <button type="button" onClick={() => void (video ? trim() : trimSound())} disabled={!marks || !item.convId || !!busy || (!video && !info)}>{busy === "trim" ? L("חותך…", "Cutting…") : `✂ ${L("חיתוך לקטע", "Trim to range")}`}</button>
+        {!video && (
+          <>
+            <button type="button" onClick={() => marks && void soundEdit("fade", fadeOps(marks))} disabled={!marks || !item.convId || !!busy || !info}>{busy === "fade" ? L("מדהה…", "Fading…") : L("דהייה פנימה/החוצה", "Fade in/out")}</button>
+            <button type="button" onClick={() => { setGainDb(0); setGainOpen(true); }} disabled={!marks || !item.convId || !!busy || !info}>{busy === "gain" ? L("משנה עוצמה…", "Changing gain…") : L("עוצמה", "Gain")}</button>
+          </>
+        )}
+        {video && <button type="button" onClick={() => info && setEditing({ info })} disabled={!info?.ready.proxy}>✎ {L("עריכה", "Edit")}</button>}
+        <button type="button" onClick={() => void openEditor()} disabled={!!busy}>{page ? L("עורך מלא", "Full editor") : `📦 ${L("עורך מלא (התקנה)", "Full editor (install)")}`}</button>
+      </div>
+      {!video && gainOpen && marks && (
+        <form className="media-ask" onSubmit={(e) => { e.preventDefault(); setGainOpen(false); void soundEdit("gain", gainOps(marks, gainDb)); }}>
+          <label className="muted small" dir="auto">{L("עוצמה בקטע (dB)", "Range gain (dB)")}: {gainDb > 0 ? `+${gainDb}` : gainDb}</label>
+          <input type="range" min={-12} max={12} step={1} value={gainDb} onChange={(e) => setGainDb(Number(e.target.value))} aria-label={L("עוצמה ב-dB", "Gain in dB")} />
+          <button type="submit" disabled={!!busy}>{L("אישור", "Apply")}</button>
+          <button type="button" className="ghost" onClick={() => setGainOpen(false)}>{L("ביטול", "Cancel")}</button>
+        </form>
+      )}
+    </>
+  )}
           {versions.length > 1 && (
             <ul className="media-versions" aria-label={L("גרסאות", "Versions")}>
               {versions.map((v, i) => (

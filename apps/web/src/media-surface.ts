@@ -3,6 +3,7 @@
  * and the plain logic of their card and panel (no React, no network, so it is tested on its own). The pieces they show
  * come from the PC's media prep (`/api/media/prep`, `/api/media/:id/(proxy|sprite|peaks)`; packages/core/src/media-prep.ts).
  */
+import type { SoundOp } from "@kesher/shared";
 import type { ChatSurface, SurfaceItem } from "./surfaces";
 
 /** The video files and the sound files the surfaces open. */
@@ -171,4 +172,18 @@ export function rangeMessage(ask: RangeAsk, title: string, question: string, he:
   const head = he ? `על הקטע ${span} של "${title}"` : `About ${span} of "${title}"`;
   const hint = `[media_range ${ask.by}=${JSON.stringify(ask.file)} start=${ask.start} end=${ask.end}]`;
   return `${head}: ${q}\n${hint}`;
+}
+
+/** The sound ops for "Fade in/out" on a marked range: a fade in at its start and a fade out at its end, each 0.5 s or half the range if shorter. */
+export function fadeOps(m: Marks): SoundOp[] {
+  const d = Math.min(0.5, (m.end - m.start) / 2);
+  return [
+    { op: "fade", a: m.start, b: m.start + d, dir: "in" },
+    { op: "fade", a: m.end - d, b: m.end, dir: "out" },
+  ];
+}
+
+/** The sound op for "Gain" on a marked range: `db` is clamped to the slider's -12..+12 dB. */
+export function gainOps(m: Marks, db: number): SoundOp[] {
+  return [{ op: "gain", a: m.start, b: m.end, db: Math.max(-12, Math.min(12, Math.round(db))) }];
 }

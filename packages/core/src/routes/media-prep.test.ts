@@ -113,6 +113,15 @@ test("media prep routes: path guard, cache hit, Range, and the phone needs its k
     assert.equal(tr.state, "done");
     assert.match(tr.path ?? "", /^shared\/clip-edit\.m4a$/);
 
+    // Sound ops on a range: fade/gain accepted through the same route, bad ops refused.
+    assert.equal((await trim({ source: first.id, start: 0, end: 1, ops: [] })).statusCode, 400);
+    assert.equal((await trim({ source: first.id, start: 0, end: 1, ops: [{ op: "fade", a: 0, b: 0.5, dir: "sideways" }] })).statusCode, 400);
+    assert.equal((await trim({ source: first.id, start: 0, end: 1, ops: [{ op: "gain", a: 0, b: 1, db: 30 }] })).statusCode, 400);
+    const fade = await trim({ source: first.id, start: 0, end: 1, ops: [{ op: "fade", a: 0, b: 0.5, dir: "in" }, { op: "fade", a: 0.5, b: 1, dir: "out" }] });
+    assert.equal(fade.statusCode, 200);
+    const gain = await trim({ source: first.id, start: 0, end: 1, ops: [{ op: "gain", a: 0, b: 1, db: -6 }] });
+    assert.equal(gain.statusCode, 200);
+
     // Ids and parts are never paths.
     assert.equal((await app.inject({ url: "/api/media/..%2F..%2Fsecret/proxy" })).statusCode, 400);
     assert.equal((await app.inject({ url: `/api/media/${first.id}/secret` })).statusCode, 400);
