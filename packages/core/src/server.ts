@@ -73,7 +73,7 @@ import { TaskBoard } from "./task-board.js";
 import { saveHubDiag } from "./hub-diag.js";
 import { HubClient } from "./hub-client.js";
 import { TasksSync } from "./tasks-sync.js";
-import { buildTaskInbox } from "./server/build-inbox.js";
+import { buildTaskInbox, inboxHelpers } from "./server/build-inbox.js";
 import { resolveWorktreesDir, setWorktreesRoot } from "./session-worktrees.js";
 import { buildWatchdog } from "./server/build-watchdog.js";
 import { buildCpuModels } from "./server/build-cpu-pool.js";
@@ -698,7 +698,15 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   chatsBusy = () => Object.values(services.conversations.activity()).includes("running");
   stopConversation = (id) => services.conversations.stop(id);
   // Self-work: KesherAI works on a git project by itself, on its own branch, item by item.
-  const { selfWork, upgrade: workerUpgrade } = buildSelfWork({ paths, chats: () => services.conversations, notifier, worker, sharedDir,
+  // Its run guard (agent-watch.ts) uses the task inbox's settings and asks the inbox's helper models for a rescue hint
+  // (never a service that may train on prompts: self-work reads the user's own code).
+  const selfWorkHelp = inboxHelpers({ config, registry, freeCloud, localChat: () => {
+    const st = engine.status();
+    return st.running && st.modelPath && !st.job ? `llamacpp/${basename(st.modelPath).replace(/\.gguf$/i, "").replace(/[\s/]+/g, "-")}` : undefined;
+  } });
+  const { selfWork, upgrade: workerUpgrade } = buildSelfWork({ paths, chats: () => services.conversations, notifier, worker, sharedDir, board: taskBoard,
+    guardLimits: () => config.taskInbox,
+    rescue: (o) => selfWorkHelp.ask({ ...o, canTrain: false }),
     // Where self-work goes on when its model keeps failing: the model loaded here, the other local ones, then the free ones.
     fallbackModels: async () => {
       const st = engine.status();

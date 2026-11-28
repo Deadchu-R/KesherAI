@@ -9,6 +9,7 @@ import { fileUndoStore } from "./undo-store.js";
 import { outsideAgent, type OutsideAgent } from "./acp-chat.js";
 import type { AcpOption } from "./acp.js";
 import { personaPrompt } from "./personas.js";
+import { chatGuardOn, watchChatTurns } from "./chat-run-guard.js";
 import { createHash, randomUUID } from "node:crypto";
 import { importedChatId, type ImportedChat, type ImportedFile } from "./chat-import.js";
 import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
@@ -1095,6 +1096,16 @@ export class ConversationManager {
         else if (e.status === "idle" || e.status === "error") void turns.end(id).catch(() => undefined);
       });
     }
+    // The run guard (chat-run-guard.ts): a turn that looks stuck gets one "hint / stop?" line for the user; it never
+    // stops the turn or adds to what the model sees. Not in persona or group chats, nor in unattended runs (self-work
+    // and the task inbox have their own guard), and only while Settings › Chats has it on.
+    watchChatTurns(session, {
+      on: () => {
+        const personaId = this.deps.library.summary(id)?.personaId ?? conversation.personaId;
+        return chatGuardOn({ unattended: session.isUnattended, group: this.groupCache.get(id) ?? [], ...(this.deps.config.chat?.runGuardAdvise === false ? { setting: false } : {}), ...(personaId ? { personaId } : {}) });
+      },
+      limits: () => this.deps.config.taskInbox ?? {},
+    });
     // When the agent is free again, the next queued message goes; with a goal, it is checked first.
     session.on("event", (e: { type: string; status?: string }) => {
       if (e.type !== "status" || (e.status !== "idle" && e.status !== "error")) return;

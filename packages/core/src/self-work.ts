@@ -1,6 +1,8 @@
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
+import { createHash } from "node:crypto";
+import { limitsFor, rescuePrompt, RunGuard, RunWatch, stopNote, type AgentStep, type GuardHooks, type StopReason } from "./agent-watch.js";
 import { heavyGate } from "./heavy-gate.js";
 
 /**
@@ -64,6 +66,8 @@ export interface SelfWorkState {
   lastError?: string;
   /** Models the run already used and gave up on, in order (the first is the one it started with). */
   triedModels?: string[];
+  /** What the run guard (agent-watch.ts) did: rescues and stops, newest last. */
+  watchLog?: Array<{ at: number; text: string }>;
 }
 
 /** What self-work needs from KesherAI (injected, so it can be tested). */
@@ -94,7 +98,23 @@ export interface SelfWorkDeps {
   fallbackModels?: () => Promise<string[]>;
   /** The error text the chat's last turn ended with (empty when it has none). */
   lastError?: (convId: string) => Promise<string>;
+  /**
+   * The run guard (agent-watch.ts), as in the task inbox: calls `onStep` for every tool call the chat makes. Absent: no
+   * guard. Resolves to a function that stops it.
+   */
+  watch?: (convId: string, onStep: (s: AgentStep) => void) => Promise<() => void>;
+  /** The guard's numbers: the task inbox's settings (`stallMinutes`, `maxRequests`, `maxMinutes`; unset: the defaults). */
+  guardLimits?: () => { maxMinutes?: number; stallMinutes?: number; maxRequests?: number };
+  /** Asks a different model for ONE hint for a stuck turn (agent-watch.ts rescuePrompt); undefined: none could answer. */
+  rescue?: (o: { system: string; prompt: string; signal: AbortSignal }) => Promise<{ text: string; model: string } | undefined>;
+  /** Puts a hint into the running turn (read at its next step); absent: it is sent as the next message. */
+  steer?: (convId: string, text: string) => Promise<void>;
+  /** Writes a note on the board task self-work is working on (when the guard stops a turn). */
+  boardNote?: (text: string) => Promise<void>;
 }
+
+/** How often the run guard looks at the clock and the worktree during a turn (ms). */
+export const GUARD_EVERY_MS = 30_000;
 
 /** What the run says about its model and the last error, appended to why it ended. */
 export function modelErrorNote(modelId: string | undefined, error: string | undefined, tried: readonly string[] = []): string {
@@ -376,8 +396,84 @@ export class SelfWork {
     await this.d.notify(title, `${note} ${r.items.length} item(s) committed on ${r.branch}.`, "#/self-work");
   }
 
-  /** Waits for the chat to finish its turn. */
+  /** Waits for the chat to finish its turn, with the run guard watching it (when it is set up). */
   private async turn(): Promise<{ status: string; last: string } | undefined> {
+    const g = await this.startGuard().catch(() => undefined);
+    try {
+      return await this.waitTurn(g);
+    } finally {
+      g?.end();
+    }
+  }
+
+  /**
+   * Starts the run guard for one turn (agent-watch.ts), the same as the task inbox does for its runs: the hard rules
+   * (stall, repeat, request budget, safety ceiling) with the inbox's settings, one rescue hint from a different model
+   * put into the turn, and a stop that ends the turn. The worktree's changes count as progress.
+   *
+   * @returns `check` (call it on each poll: the guard's look, and the stop when it ordered one) and `end`; undefined without a guard.
+   */
+  private async startGuard(): Promise<{ check: () => Promise<{ status: string; last: string } | undefined>; end: () => void } | undefined> {
+    const r = this.run_!;
+    if (!this.d.watch) return undefined;
+    const convId = r.convId;
+    const wt = r.worktree ?? r.repo;
+    const lim = limitsFor(0, this.d.guardLimits?.() ?? {});
+    const probe = async () => {
+      const status = (await this.d.git(wt, ["status", "--porcelain"])).out;
+      const diff = (await this.d.git(wt, ["diff", "HEAD"])).out;
+      return { fp: createHash("sha1").update(status).update("\0").update(diff).digest("hex"), files: status.split(/\r?\n/).filter((l) => l.trim()).map((l) => l.slice(3).trim()).slice(0, 40) };
+    };
+    const signal = new AbortController();
+    const rescue = this.d.rescue;
+    let why: StopReason | undefined;
+    const hooks: GuardHooks = {
+      log: (text) => {
+        r.watchLog = [...(r.watchLog ?? []), { at: this.now(), text }].slice(-30);
+        void this.save();
+      },
+      stop: (reason) => {
+        why = reason;
+        this.d.stopTurn?.(convId);
+      },
+      ...(rescue
+        ? {
+            rescue: async ({ reason, steps }) => {
+              const a = await rescue({ ...rescuePrompt({ goal: r.goal, reason, steps }), signal: signal.signal });
+              const hint = a?.text.trim();
+              return a && hint ? { hint: hint.slice(0, 800), model: a.model } : undefined;
+            },
+            inject: async (hint) => {
+              const text = `A second model looked at your last steps: ${hint}`;
+              await (this.d.steer ? this.d.steer(convId, text) : this.d.send(convId, text));
+            },
+          }
+        : {}),
+    };
+    const guard = new RunGuard(new RunWatch(lim, () => this.now(), probe), hooks, () => this.now());
+    const unwatch = await this.d.watch(convId, (s) => guard.step(s));
+    let lastLook = this.now();
+    return {
+      check: async () => {
+        if (!why && this.now() - lastLook >= GUARD_EVERY_MS) {
+          lastLook = this.now();
+          await guard.tick().catch(() => undefined);
+        }
+        if (!why) return undefined;
+        const note = stopNote(why, { stallMinutes: lim.stallMinutes, maxRequests: lim.maxRequests, ceilingMinutes: lim.ceilingMinutes });
+        hooks.log(note);
+        await this.d.boardNote?.(`Self-work: ${note}`).catch(() => undefined);
+        return { status: "guard", last: note };
+      },
+      end: () => {
+        signal.abort();
+        unwatch();
+      },
+    };
+  }
+
+  /** The poll loop of one turn; `g` is its run guard. */
+  private async waitTurn(g?: { check: () => Promise<{ status: string; last: string } | undefined> }): Promise<{ status: string; last: string } | undefined> {
     const r = this.run_!;
     const end = this.now() + STEP_MS;
     let waitingSince = 0;
@@ -394,6 +490,9 @@ export class SelfWork {
       await this.sleep(2000);
       if (this.stopRequested) return undefined;
       const st = await this.d.state(r.convId);
+      // The run guard stopped the turn (stall, repeat, budget, ceiling): the item is given up on, with its note.
+      const stopped = await g?.check();
+      if (stopped) return stopped;
       // Well past the run's end: stop the item in progress and end the run. Its changes stay in the worktree,
       // unchecked and not committed (a later run can look at them).
       if (this.now() > r.until + OVERRUN_MS && (st.status === "running" || st.status === "waiting")) {
@@ -515,6 +614,10 @@ export class SelfWork {
         const st = await this.turn();
         if (!st) return;
         r.steps++;
+        if (st.status === "guard") {
+          if (await this.skip(st.last)) continue;
+          return await this.end("stopped", st.last);
+        }
         if (st.status === "error") {
           r.failures++;
           if (r.failures >= MAX_FAILURES) {

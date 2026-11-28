@@ -23,6 +23,8 @@ import { ContextRing } from "../chat/ContextRing";
 import { dayBreaks, dayLabel } from "../chat-archive";
 import { deleteChatForever, setArchived } from "./ArchivedPage";
 import { TurnDoneLine, TurnStatusLine } from "../chat/TurnStatusLine";
+import { RunGuardLine } from "../chat/RunGuardLine";
+import { currentGuardAdvice } from "../chat/run-guard-line";
 import { TodoCard } from "../chat/TodoCard";
 import { todoCount, todoView } from "../chat/todo-view";
 import { turnStatus, turnSummary } from "../turn-status";
@@ -1243,6 +1245,20 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
           {/* What the turn does now (a tool, an approval, thinking) and how long it has run (turn-status.ts). */}
           {todo?.current && <TodoCard view={todo} busy={busy} />}
           {busy && <TurnStatusLine local={modelOptions.find((m) => m.id === conv.modelId)?.location === "local"} status={turnStatus(events, info ?? {}, Object.keys(streaming).length > 0)} todo={todoCount(todo)} />}
+          {/* The run guard thinks the turn may be stuck (core chat-run-guard.ts): "Hint" fills the composer, "Stop" stops; nothing by itself. */}
+          {busy && (() => {
+            const reason = currentGuardAdvice(events);
+            return reason ? (
+              <RunGuardLine
+                reason={reason}
+                onStop={() => stopTurn()}
+                onHint={(text) => {
+                  setInput((v) => (v.trim() ? `${v.trimEnd()}\n${text}` : text));
+                  requestAnimationFrame(() => (document.querySelector(".composer textarea") as HTMLTextAreaElement | null)?.focus());
+                }}
+              />
+            ) : null;
+          })()}
           {/* When the turn ends, the live line collapses to "Done in 0:42 · 38 tok/s" (turn-status.ts). */}
           {!busy && events.at(-1)?.type === "assistant" && (() => {
             const summary = turnSummary(events);

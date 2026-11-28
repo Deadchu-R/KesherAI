@@ -257,6 +257,9 @@ export interface SignInInfo {
   browser: "pane" | "chrome";
 }
 
+/** Why the run guard (agent-watch.ts) thinks an agent may be stuck: a hard rule it reached, or the watchdog's verdict. */
+export type RunGuardReason = "stall" | "repeat" | "budget" | "ceiling" | "stuck" | "off-task";
+
 /**
  * Everything that happens in a session, in order. Clients replay the list
  * to draw the conversation and follow new events live over SSE.
@@ -370,6 +373,12 @@ export type AgentEvent = EventBase &
     | { type: "undo_run"; run: string; files: string[] }
     | { type: "status"; status: AgentStatus; message?: string }
     | { type: "note"; text: string }
+    /**
+     * The run guard (agent-watch.ts) thinks the turn may be stuck, in a user's own chat: the chat shows a line under the
+     * live turn with "Hint" (a suggested message put into the composer) and "Stop". Never in what the model sees; at
+     * most once per turn.
+     */
+    | { type: "run_guard"; reason: RunGuardReason }
     /**
      * "Auto" picked the model for the reply that follows (model-router.ts): its id, why (a strength id or `general`),
      * and with `loadSec` the big local model is being swapped for it (about that many seconds).

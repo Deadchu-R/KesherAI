@@ -825,6 +825,193 @@
    ]
   },
   {
+   "id": "ChatRunGuardLine",
+   "title": "צ'אט: כשנראה שהסוכן תקוע — שורה קטנה מתחת לתור עם \"רמז\" (ממלא את תיבת הכתיבה) ו\"עצור\"; לא עוצר לבד",
+   "titleEn": "Chat: agent may be stuck — a small line under the turn with \"Hint\" (fills the composer) and \"Stop\"; never stops by itself",
+   "route": "#/c/c1",
+   "height": {
+    "desktop": 700,
+    "phone": 800
+   },
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1",
+     "json": {
+      "id": "c1",
+      "projectId": null,
+      "title": "תיקון בדיקת ההתנגשות",
+      "kind": "code",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 1,
+      "session": {
+       "id": "c1",
+       "status": "running",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "6m"
+        },
+        "type": "user",
+        "text": "תתקן את הבדיקה שנכשלת ב-collision.test.ts"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "tool_call",
+        "callId": "t0",
+        "name": "read_file",
+        "input": {
+         "path": "src/collision.ts"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "tool_result",
+        "callId": "t0",
+        "name": "read_file",
+        "ok": true,
+        "output": "export function hit(a, b) {"
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "tool_call",
+        "callId": "t1",
+        "name": "read_file",
+        "input": {
+         "path": "src/collision.ts"
+        }
+       },
+       {
+        "seq": 5,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "tool_result",
+        "callId": "t1",
+        "name": "read_file",
+        "ok": true,
+        "output": "export function hit(a, b) {"
+       },
+       {
+        "seq": 6,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "t2",
+        "name": "read_file",
+        "input": {
+         "path": "src/collision.ts"
+        }
+       },
+       {
+        "seq": 7,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "t2",
+        "name": "read_file",
+        "ok": true,
+        "output": "export function hit(a, b) {"
+       },
+       {
+        "seq": 8,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "t3",
+        "name": "read_file",
+        "input": {
+         "path": "src/collision.ts"
+        }
+       },
+       {
+        "seq": 9,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "t3",
+        "name": "read_file",
+        "ok": true,
+        "output": "export function hit(a, b) {"
+       },
+       {
+        "seq": 10,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "run_guard",
+        "reason": "repeat"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c1/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c1/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/comfy/live",
+     "json": {
+      "installed": false,
+      "up": false,
+      "managed": false,
+      "running": 0,
+      "pending": 0
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".run-guard-line"
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".run-guard-line"
+    }
+   ]
+  },
+  {
    "id": "ChatTurnApproval",
    "title": "צ'אט: שורת תור חיה — מחכה לאישור שלך (תג כתום) עם שם הכלי",
    "titleEn": "Chat: live turn line — \"Waiting for your approval\" badge with the tool name",

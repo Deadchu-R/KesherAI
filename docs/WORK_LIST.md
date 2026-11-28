@@ -135,8 +135,8 @@ runs). Builds on: the hub task chat (8a5f061, CPU chat role, Apply/Cancel propos
 - ⬜ g-01: a-03 (PR for finished code tasks) now has its GitHub account: check it end to end on the PC once Roee signs in (Settings › Connections › GitHub)
 - ⬜ g-02: GitHub card: "Switch account" (GCM `credential reject` + sign in again) and a link to revoke KesherAI on github.com (Settings › Applications)
 - ⬜ g-03: repository picker from the signed-in account (clone a repo into Projects from the card's list)
-- ⬜ Run guard for self-work (the local model's board runs): attach `RunGuard` from agent-watch.ts to its agent loop (stop + rescue hint like the inbox)
-- ⬜ Run guard in user chats (code/agent chats, any provider): attach `RunGuard` with `advise` only (never stop or inject): a short "the agent may be stuck: hint / stop?" line in the chat, he/en
+- ✅ Run guard for self-work: `RunGuard` per turn with the inbox settings, rescue hint steered into the turn, stop → board note + skip (self-work.ts, server/build-extras.ts, self-work-guard.test.ts)
+- ✅ Run guard in user chats: advise only, once per turn, "רמז / Hint" fills the composer, "עצור / Stop"; off in persona/group chats; setting `chat.runGuardAdvise` in Settings › Chats (chat-run-guard.ts, chat/RunGuardLine.tsx, board ChatRunGuardLine)
 - ⬜ Check on a real overnight run that the free-cloud rescue/reviewer and the CPU watchdog (router model GGUF, `-ngl 0`) answer in time
 
 ## Priority order (Roee, 2026-11-20 19:36)

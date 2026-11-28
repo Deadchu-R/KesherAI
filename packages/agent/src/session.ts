@@ -3,6 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import type {
   AgentEvent,
+  RunGuardReason,
   AskItem,
   AgentMessage,
   AgentSessionInfo,
@@ -855,6 +856,16 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
    */
   routed(modelId: string, why: string, loadSec?: number): void {
     this.push({ type: "routed", modelId, why, ...(loadSec ? { loadSec } : {}) });
+  }
+
+  /**
+   * The run guard (agent-watch.ts in core) thinks this turn may be stuck: a status line for the user with a hint and
+   * Stop. Only the user sees it; the model's messages are not touched and the turn goes on.
+   *
+   * @param reason - What the guard saw (no progress, the same step again and again, …).
+   */
+  runGuardAdvice(reason: RunGuardReason): void {
+    this.push({ type: "run_guard", reason });
   }
 
   /** Adds a short note to the conversation (shown in grey). */

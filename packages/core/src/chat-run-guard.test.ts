@@ -1,0 +1,59 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { AgentSession, CODE_TOOLS, type ModelTurn } from "@kesher/agent";
+import { chatGuardOn, watchChatTurns } from "./chat-run-guard.js";
+
+/**
+ * A chat whose model reads the same file again and again (8 times), then answers. Returns its events, what the model
+ * was sent on every request, and how the turn ended.
+ */
+async function loopingChat(guard: { on: boolean } | undefined) {
+  const workspace = await mkdtemp(join(tmpdir(), "kesher-chatguard-"));
+  await writeFile(join(workspace, "a.txt"), "hello");
+  let n = 0;
+  const seen: string[] = [];
+  const model: ModelTurn = async (req) => {
+    seen.push(JSON.stringify(req.messages.map((m) => [m.role, m.content])));
+    n++;
+    return n <= 8 ? { text: "", toolCalls: [{ id: `c${n}`, name: "read_file", arguments: { path: "a.txt" } }] } : { text: "Done.", toolCalls: [] };
+  };
+  const session = new AgentSession({ id: "s", modelId: "m", model, mode: "auto", workspace, tools: CODE_TOOLS, systemPrompt: "sys" });
+  const stop = guard ? watchChatTurns(session, { on: () => guard.on, limits: () => ({ stallMinutes: 10, maxRequests: 80 }), everyMs: 5 }) : () => undefined;
+  session.send("read a.txt");
+  await new Promise<void>((resolve) => {
+    const on = (e: { type: string; status?: string }) => {
+      if (e.type === "status" && (e.status === "idle" || e.status === "error")) {
+        session.off("event", on);
+        resolve();
+      }
+    };
+    session.on("event", on);
+    setTimeout(resolve, 5000);
+  });
+  stop();
+  return { events: session.events, seen, answers: session.events.filter((e) => e.type === "assistant").map((e) => (e as { text: string }).text) };
+}
+
+test("chat guard: a looping model gets one advice; the turn is not stopped and the model's messages are unchanged", async () => {
+  const off = await loopingChat(undefined);
+  const on = await loopingChat({ on: true });
+  const advice = on.events.filter((e) => e.type === "run_guard");
+  assert.equal(advice.length, 1, "once per turn");
+  assert.equal((advice[0] as { reason: string }).reason, "repeat");
+  assert.deepEqual(on.answers, ["Done."], "the turn ran to its own end");
+  assert.ok(!on.events.some((e) => e.type === "note" && /Stopped/.test((e as { text: string }).text)), "never stopped");
+  assert.deepEqual(on.seen, off.seen, "the model saw exactly what it sees without the guard");
+});
+
+test("chat guard: off (the setting, a persona or a group chat) means no advice", async () => {
+  const r = await loopingChat({ on: false });
+  assert.equal(r.events.filter((e) => e.type === "run_guard").length, 0);
+  assert.equal(chatGuardOn({}), true);
+  assert.equal(chatGuardOn({ setting: false }), false, "setting off");
+  assert.equal(chatGuardOn({ personaId: "coach" }), false, "persona chat");
+  assert.equal(chatGuardOn({ group: ["a", "b"] }), false, "group chat");
+  assert.equal(chatGuardOn({ unattended: true }), false, "self-work and the inbox have their own guard");
+});

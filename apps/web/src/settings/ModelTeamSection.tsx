@@ -18,16 +18,18 @@ export function ModelTeamSection() {
   const [smallTurns, setSmallTurns] = useState(true);
   const [shortAnswers, setShortAnswers] = useState(true);
   const [stopOnLow, setStopOnLow] = useState(true);
+  const [guardAdvise, setGuardAdvise] = useState(true);
   const [models, setModels] = useState<Model[]>([]);
   // Downloaded translation models (TranslateGemma…): chosen by file, loaded beside the main model when needed.
   const [files, setFiles] = useState<Array<{ path: string; name: string }>>([]);
   useEffect(() => {
-    void api<{ translator: string; toolCap?: number; smallTurns?: boolean; shortAnswers?: boolean; stopOnLowMemory?: boolean }>("/api/model-team").then((r) => {
+    void api<{ translator: string; toolCap?: number; smallTurns?: boolean; shortAnswers?: boolean; stopOnLowMemory?: boolean; runGuardAdvise?: boolean }>("/api/model-team").then((r) => {
       setTranslator(r.translator);
       if (r.toolCap) setToolCap(r.toolCap);
       setSmallTurns(r.smallTurns !== false);
       setShortAnswers(r.shortAnswers !== false);
       setStopOnLow(r.stopOnLowMemory !== false);
+      setGuardAdvise(r.runGuardAdvise !== false);
     }, () => undefined);
     void api<{ models: Model[] }>("/api/models").then((r) => setModels(r.models.filter((m) => (m.category ?? "chat") === "chat")), () => undefined);
     void api<Array<{ path: string; name: string; gguf?: boolean; source?: string }>>("/api/models/local").then((r) => setFiles(r.filter((m) => m.gguf && m.source === "KesherAI" && /translat/i.test(m.name)).map((m) => ({ path: m.path, name: m.name.split(/[\\/]/).pop()!.replace(/\.gguf$/i, "") }))), () => undefined);
@@ -44,6 +46,10 @@ export function ModelTeamSection() {
   const saveShort = (on: boolean) => {
     setShortAnswers(on);
     void api("/api/model-team", { method: "PUT", body: { shortAnswers: on } }).catch((e: Error) => toast(e.message));
+  };
+  const saveGuard = (on: boolean) => {
+    setGuardAdvise(on);
+    void api("/api/model-team", { method: "PUT", body: { runGuardAdvise: on } }).catch((e: Error) => toast(e.message));
   };
   const saveStopOnLow = (on: boolean) => {
     setStopOnLow(on);
@@ -89,6 +95,11 @@ export function ModelTeamSection() {
         <span className="grow">🧠 {L("לעצור פקודות ברקע כשהזיכרון נגמר", "Stop background commands when memory runs low")}</span>
       </label>
       <p className="muted small">{L("כשהמחשב כמעט בלי זיכרון פנוי, הפקודה החדשה ביותר שרצה ברקע נעצרת ראשונה, והצ'אט והטלפון מקבלים הודעה.", "When the computer is almost out of free memory, the newest background command is stopped first, and the chat and the phone are told.")}</p>
+      <label className="row">
+        <input type="checkbox" checked={guardAdvise} onChange={(e) => saveGuard(e.target.checked)} />
+        <span className="grow" dir="auto">🧭 {L("להגיד כשנראה שהסוכן תקוע", "Say when the agent may be stuck")}</span>
+      </label>
+      <p className="muted small" dir="auto">{L("כשסבב לא מתקדם או חוזר על אותו צעד, מופיעה מתחת לו שורה קטנה עם \"רמז\" (הודעה מוצעת בתיבת הכתיבה, לא נשלחת לבד) ו\"עצור\". הצ'אט אף פעם לא נעצר לבד, והמודל לא רואה אותה. לא בצ'אטים עם דמות או קבוצה.", "When a turn makes no progress or repeats the same step, a small line under it offers \"Hint\" (a suggested message in the composer, never sent by itself) and \"Stop\". The chat is never stopped by itself, and the model does not see it. Not in persona or group chats.")}</p>
     </section>
   );
 }

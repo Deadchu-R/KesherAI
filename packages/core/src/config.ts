@@ -399,6 +399,11 @@ export const KesherConfigSchema = z.object({
   shortAnswers: z.boolean().optional(),
   /** Background commands are stopped (newest first) when the computer runs low on memory (background-commands.ts). On unless false. */
   stopOnLowMemory: z.boolean().optional(),
+  /**
+   * Settings › Chats. `runGuardAdvise`: the run guard (chat-run-guard.ts) shows "the agent may be stuck: hint / stop?"
+   * under a turn that looks stuck; it never stops the turn or changes what the model sees. On unless false.
+   */
+  chat: z.object({ runGuardAdvise: z.boolean().optional() }).optional(),
   /** The length, in lines, above which a recap answer is rewritten. Unset: 25. */
   shortAnswerLines: z.number().int().min(10).max(100).optional(),
   /**

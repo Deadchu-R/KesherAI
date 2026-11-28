@@ -21,9 +21,10 @@ import { IMAGE_SUPPORT_FILE } from "../chat-tools-media.js";
 import type { LlamaEngine } from "../llamacpp.js";
 import { DEFAULT_ROUTINES, Routines } from "../routines.js";
 import { buildDigest, DIGEST_FILE, digestSince } from "../inbox-digest.js";
-import type { InboxState, InboxTaskView } from "@kesher/shared";
+import type { AgentEvent, InboxState, InboxTaskView } from "@kesher/shared";
 import { runIn } from "../run-in.js";
-import { SelfWork } from "../self-work.js";
+import { SelfWork, type SelfWorkDeps } from "../self-work.js";
+import type { TaskBoard } from "../task-board.js";
 import type { KesherServerOptions } from "./options.js";
 import type { TelegramBridge } from "../telegram.js";
 import { UnityCli } from "../unity-cli.js";
@@ -260,8 +261,8 @@ export function buildJournal(paths: DataPaths, config: KesherConfig, registry: P
  *   shared folder (board and handoff) and the models to fall back to when a model keeps failing.
  * @returns Self-work (loading) and, in the worker, how to move it to a newer version.
  */
-export function buildSelfWork(p: { paths: DataPaths; chats: () => ConversationManager; notifier: Notifier; worker: KesherServerOptions["worker"]; sharedDir: string; fallbackModels?: () => Promise<string[]> }): { selfWork: SelfWork; upgrade?: () => void } {
-  const { paths, chats, notifier, worker, sharedDir, fallbackModels } = p;
+export function buildSelfWork(p: { paths: DataPaths; chats: () => ConversationManager; notifier: Notifier; worker: KesherServerOptions["worker"]; sharedDir: string; fallbackModels?: () => Promise<string[]>; board?: TaskBoard; guardLimits?: SelfWorkDeps["guardLimits"]; rescue?: SelfWorkDeps["rescue"] }): { selfWork: SelfWork; upgrade?: () => void } {
+  const { paths, chats, notifier, worker, sharedDir, fallbackModels, board, guardLimits, rescue } = p;
   let workerUpgrade = false;
   const selfWork = new SelfWork(join(paths.root, "self-work.json"), {
     createChat: async (folder, title, modelId, extra = []) => {
@@ -287,6 +288,28 @@ export function buildSelfWork(p: { paths: DataPaths; chats: () => ConversationMa
     },
     stopTurn: (id) => chats().stop(id),
     ...(fallbackModels ? { fallbackModels } : {}),
+    // The run guard (agent-watch.ts), as in the task inbox: each tool call of the chat is a step it watches.
+    watch: async (id, onStep) => {
+      const session = (await chats().open(id))?.session;
+      const on = (e: AgentEvent) => {
+        if (e.type === "tool_call") onStep({ tool: e.name, args: e.input });
+      };
+      session?.on("event", on);
+      return () => void session?.off("event", on);
+    },
+    // Its hint goes into the running turn (read at the next step), never as a new turn.
+    steer: async (id, text) => void (await chats().send(id, text, { steer: true })),
+    ...(guardLimits ? { guardLimits } : {}),
+    ...(rescue ? { rescue } : {}),
+    // A guard stop is noted on the board task self-work has claimed (the newest one), else on the board itself.
+    ...(board
+      ? {
+          boardNote: async (text: string) => {
+            const mine = (await board.read()).tasks.filter((t) => t.status === "claimed" && t.owner === "kesher").sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0];
+            await board.change("kesher", [{ op: "note", text, ...(mine ? { task: mine.id } : {}) }]);
+          },
+        }
+      : {}),
     // The error text the chat's last turn ended with (the run's note says what the error was).
     lastError: async (id) => {
       const e = [...((await chats().open(id))?.session.events ?? [])].reverse().find((x) => x.type === "status" && x.status === "error" && x.message);
