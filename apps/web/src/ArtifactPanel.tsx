@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type ComponentType, type L
 import { isEditShortcut, type TextSpan } from "@kesher/shared";
 import { CodeView } from "./ide/CodeView";
 import type { PanelItem } from "./doc-items";
-import { BUILT_IN, type SurfaceItem, type SurfacePanelProps } from "./surfaces";
+import { findSurface, type SurfaceItem, type SurfacePanelProps } from "./surfaces";
 import type { CanvasItem } from "./chat/canvas-items";
 import { getLocale, he$ } from "./i18n";
 
@@ -10,7 +10,7 @@ const DesignBoard = lazy(() => import("./DesignBoard").then((m) => ({ default: m
 // A surface's panel (documents, sheets, decks, editors…; surfaces.ts), loaded the first time that surface opens.
 const panels = new Map<string, LazyExoticComponent<ComponentType<SurfacePanelProps>>>();
 function surfacePanel(id: string): { Panel: LazyExoticComponent<ComponentType<SurfacePanelProps>>; className: string } | undefined {
-  const s = BUILT_IN.find((x) => x.id === id);
+  const s = findSurface(id);
   if (!s) return undefined;
   if (!panels.has(id)) panels.set(id, lazy(s.panel));
   return { Panel: panels.get(id)!, className: s.panelClass ?? "" };

@@ -5,6 +5,7 @@ import { api, withToken } from "./api";
 import { projectAssetCall, type OpenedProject } from "./project-assets-host";
 import { createConversation, toast } from "./library";
 import { getLocale } from "./i18n";
+import { pluginAskMessage, type PluginSurfaceDecl } from "./plugin-surfaces";
 import { requestInstall } from "./InstallWindow";
 import { backHref, checkRequest, isEditor, openHref, runHandoff, ticketOf, type Capabilities, type EditorId, type HandoffDeps, type OpenRequest } from "./editor-handoff";
 
@@ -122,17 +123,29 @@ export async function editorCapabilities(): Promise<Capabilities> {
   return { image3d: flows.some((f) => f.id.startsWith("3d-") && f.installed === true && f.allowed === true) };
 }
 
+/** The item a plugin surface's frame shows (what its page gets from `surface.item`). */
+export interface SurfaceFrameItem {
+  id: string;
+  title?: string;
+  /** The surface's name, for the ask message. */
+  surfaceTitle: string;
+  /** What the phone does with it (`edit`, `view+ask`, `open-on-pc`). */
+  phone: string;
+}
+
 /** What active plugins add to the interface (from `/api/plugins/ui`). */
 export interface PluginUi {
   pages: Array<{ pluginId: string; id: string; title: string; icon?: string; file: string; layout?: "page" | "app"; uses?: string[] }>;
   panels: Array<{ pluginId: string; id: string; title: string; file: string; uses?: string[] }>;
+  /** The plugins' `ui.surfaces` (plugin-surfaces.ts). */
+  surfaces: PluginSurfaceDecl[];
   styles: Array<{ pluginId: string; file: string }>;
   composerActions: Array<{ pluginId: string; id: string; label: string; prompt: string }>;
   /** The key in plugin pages' addresses: it opens only plugins' files (never the app's token). */
   filesKey?: string;
 }
 
-const EMPTY: PluginUi = { pages: [], panels: [], styles: [], composerActions: [] };
+const EMPTY: PluginUi = { pages: [], panels: [], surfaces: [], styles: [], composerActions: [] };
 let cache: PluginUi = EMPTY;
 const listeners = new Set<() => void>();
 
@@ -265,9 +278,11 @@ async function guestCall(g: GuestSceneInput, pluginId: string, uses: string[], m
  * @param props.onInsertPrompt - For panels: puts text into the composer.
  * @param props.input - For pages: a file of a chat it was opened with ("Edit" on a chat's picture), which the page
  *   reads with `editor.input` and may send back to that chat only, with `chat.sendFile`.
+ * @param props.surfaceItem - For a plugin surface (ui.surfaces) in the chat: the item it shows; the page reads it with
+ *   `surface.item` and asks the chat about it with `surface.ask`.
  * @param props.guest - For a guest of a shared project: the scene they opened; the page then reaches only guestCall.
  */
-export function PluginFrame({ pluginId, file, title, conversationId, onInsertPrompt, uses = [], input, godot, unity, unreal, guest }: { pluginId: string; file: string; title: string; conversationId?: string; onInsertPrompt?: (text: string) => void; uses?: string[]; input?: PageInput; godot?: GodotSceneInput; unity?: UnitySceneInput; unreal?: UnrealLevelInput; guest?: GuestSceneInput }) {
+export function PluginFrame({ pluginId, file, title, conversationId, onInsertPrompt, uses = [], input, godot, unity, unreal, guest, surfaceItem }: { pluginId: string; file: string; title: string; conversationId?: string; onInsertPrompt?: (text: string) => void; uses?: string[]; input?: PageInput; godot?: GodotSceneInput; unity?: UnitySceneInput; unreal?: UnrealLevelInput; guest?: GuestSceneInput; surfaceItem?: SurfaceFrameItem }) {
   const ref = useRef<HTMLIFrameElement>(null);
   useEffect(() => {
     const frame = ref.current;
@@ -794,6 +809,17 @@ export function PluginFrame({ pluginId, file, title, conversationId, onInsertPro
           const c = await api<{ title: string; events: Array<{ type: string; text?: string }> }>(`/api/conversations/${conversationId}`);
           return { title: c.title, messages: c.events.flatMap((e) => (e.type === "user" || e.type === "assistant" ? [{ role: e.type, content: e.text ?? "" }] : [])) };
         }
+        // A plugin surface in the chat: the item it was opened with, and "ask the chat about it" (a message in that chat only).
+        case "surface.item":
+          if (!surfaceItem) throw new Error("This page was not opened as a chat surface.");
+          return { ...surfaceItem, conversationId: conversationId ?? null };
+        case "surface.ask": {
+          if (!surfaceItem || !conversationId) throw new Error("This page was not opened from a chat.");
+          const instruction = String(p.instruction ?? "").slice(0, 2000);
+          if (!instruction.trim()) throw new Error("Write what to ask.");
+          await api(`/api/conversations/${encodeURIComponent(conversationId)}/messages`, { method: "POST", body: { text: pluginAskMessage({ surface: surfaceItem.surfaceTitle, ...(surfaceItem.title ? { title: surfaceItem.title } : {}), id: surfaceItem.id, selection: String(p.selection ?? ""), instruction, he: getLocale() === "he" }) } });
+          return true;
+        }
         case "insertPrompt":
           if (!onInsertPrompt) throw new Error("Only panels can do this.");
           onInsertPrompt(String(p.text ?? ""));
@@ -831,6 +857,6 @@ export function PluginFrame({ pluginId, file, title, conversationId, onInsertPro
     };
     addEventListener("message", on);
     return () => removeEventListener("message", on);
-  }, [pluginId, conversationId, onInsertPrompt, uses.join(","), godot?.project, godot?.scene, unity?.project, unity?.scene, unreal?.level, unreal?.project, input?.conversationId, input?.path, input?.sound, input?.returnVideo, input?.returnTo?.path, input?.back?.path, input?.guide, guest?.engine, guest?.project, guest?.scene, guest?.role, guest?.filesKey]);
+  }, [pluginId, conversationId, onInsertPrompt, uses.join(","), godot?.project, godot?.scene, unity?.project, unity?.scene, unreal?.level, unreal?.project, input?.conversationId, input?.path, input?.sound, input?.returnVideo, input?.returnTo?.path, input?.back?.path, input?.guide, guest?.engine, guest?.project, guest?.scene, guest?.role, guest?.filesKey, surfaceItem?.id, conversationId]);
   return <iframe ref={ref} className="plugin-frame" title={title} src={pluginFileUrl(pluginId, file, guest?.filesKey)} sandbox="allow-scripts allow-forms allow-popups allow-downloads allow-modals" {...(uses.includes("sound") ? { allow: "microphone" } : {})} />;
 }

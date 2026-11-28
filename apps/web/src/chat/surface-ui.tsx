@@ -4,7 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { useParts } from "../parts";
 import { offerPart, usePluginUi } from "../plugins";
-import { BUILT_IN, buildSurfaces, openTarget, type ChatSurface, type SurfaceCardProps, type SurfaceItem } from "../surfaces";
+import { BUILT_IN, buildSurfaces, findSurface, openTarget, type ChatSurface, type SurfaceCardProps, type SurfaceItem } from "../surfaces";
 
 /*
  * The chat's side of the surfaces (surfaces.ts): the registry built from what is installed, a surface's card in the
@@ -17,8 +17,8 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 /** @returns The registered surfaces: built from `/api/parts` and `/api/plugins/ui`; re-renders when they change. */
 export function useSurfaces(): ChatSurface[] {
   const { parts } = useParts();
-  const { pages } = usePluginUi();
-  return buildSurfaces(BUILT_IN, { parts, pluginPages: pages });
+  const { pages, surfaces } = usePluginUi();
+  return buildSurfaces(BUILT_IN, { parts, pluginPages: pages, pluginSurfaces: surfaces });
 }
 
 const cards = new Map<string, LazyExoticComponent<ComponentType<SurfaceCardProps>>>();
@@ -31,7 +31,7 @@ const narrow = () => matchMedia("(max-width: 1099px)").matches;
  * @param props - `item` (with its surface and chat), `live`: the model is still working.
  */
 export function SurfaceCard({ item, live = false }: { item: SurfaceItem; live?: boolean }) {
-  const s = BUILT_IN.find((x) => x.id === item.surface);
+  const s = findSurface(item.surface);
   if (s?.card) {
     if (!cards.has(s.id)) cards.set(s.id, lazy(s.card));
     const Card = cards.get(s.id)!;

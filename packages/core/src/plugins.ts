@@ -255,6 +255,7 @@ export class PluginHost {
   ui(): {
     pages: Array<{ pluginId: string; id: string; title: string; icon?: string; file: string; layout: "page" | "app"; uses: string[] }>;
     panels: Array<{ pluginId: string; id: string; title: string; file: string; uses: string[] }>;
+    surfaces: Array<{ pluginId: string; id: string; title: { he: string; en: string }; kinds: string[]; fileTypes: string[]; card?: string; panel: string; phone: "edit" | "view+ask" | "open-on-pc"; uses: string[] }>;
     styles: Array<{ pluginId: string; file: string }>;
     composerActions: Array<{ pluginId: string; id: string; label: string; prompt: string }>;
   } {
@@ -263,6 +264,7 @@ export class PluginHost {
     return {
       pages: each((p) => p.manifest.ui!.pages.map((x) => ({ ...x, uses: p.manifest.uses }))),
       panels: each((p) => p.manifest.ui!.panels.map((x) => ({ ...x, uses: p.manifest.uses }))),
+      surfaces: each((p) => p.manifest.ui!.surfaces.map((x) => ({ ...x, uses: p.manifest.uses }))),
       styles: each((p) => p.manifest.ui!.styles.map((file) => ({ file }))),
       composerActions: each((p) => p.manifest.ui!.composerActions),
     };

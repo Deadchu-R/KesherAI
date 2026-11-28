@@ -1,0 +1,80 @@
+import { lazy, Suspense, useState, type MouseEvent } from "react";
+import { closePanel, openSurface } from "./ArtifactPanel";
+import { getLocale, he$ } from "./i18n";
+import { pageTitle, parsePageRef, type PageKind } from "./page-surface";
+import { PluginFrame, usePluginUi } from "./plugins";
+import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+
+const StudyPage = lazy(() => import("./pages/StudyPage").then((m) => ({ default: m.StudyPage })));
+const CanvasPage = lazy(() => import("./pages/CanvasPage").then((m) => ({ default: m.CanvasPage })));
+const APP_VIEW = {
+  usage: lazy(() => import("./pages/Usage").then((m) => ({ default: m.UsagePage }))),
+  health: lazy(() => import("./pages/HealthPage").then((m) => ({ default: m.HealthPage }))),
+  logs: lazy(() => import("./pages/LogsPage").then((m) => ({ default: m.LogsPage }))),
+  updates: lazy(() => import("./pages/UpdatesPage").then((m) => ({ default: m.UpdatesPage }))),
+  downloads: lazy(() => import("./pages/DownloadsPage").then((m) => ({ default: m.DownloadsPage }))),
+} as const;
+const PluginPage = lazy(() => import("./pages/PluginPage").then((m) => ({ default: m.PluginPage })));
+
+const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
+const ICON: Record<PageKind, string> = { study: "🎓", canvas: "🎨", "plugin-page": "🧩", "plugin-panel": "🧩", app: "📄" };
+
+/** The chat's card for a page: its icon, name and Open (the page itself loads only when opened). */
+export function PageCard({ item }: SurfaceCardProps) {
+  const page = parsePageRef(item.id);
+  if (!page) return null;
+  const title = item.title || pageTitle(page.kind, page.ref, getLocale() === "he" ? "he" : "en");
+  return (
+    <button type="button" className="item-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${title}`}>
+      <span className="item-card-icon" aria-hidden>{ICON[page.kind]}</span>
+      <span className="item-card-text"><strong dir="auto">{title}</strong><small className="muted" dir="ltr">{page.ref}</small></span>
+      <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
+    </button>
+  );
+}
+
+/**
+ * A page inside the chat's side panel: the Study page, the Canvas board, or a plugin's page or panel, the same
+ * component as its full page (so it is never a second copy to keep in step). Links to other Study pages stay in the
+ * panel; "↗" opens the page itself, "⛶" full screen (the phone's panel is full screen already).
+ *
+ * @param props - `item.id`: the address (`#/study/<course>`, `#/canvas/<id>`, `#/p/<plugin>/<page>`, `#/panel/<plugin>/<panel>`).
+ */
+export function PagePanel({ item, full, onFull }: SurfacePanelProps) {
+  const [ref, setRef] = useState(item.id);
+  const page = parsePageRef(ref);
+  const { panels } = usePluginUi();
+  const title = item.title || (page ? pageTitle(page.kind, page.ref, getLocale() === "he" ? "he" : "en") : item.id);
+  // A link to another Study page opens in the panel instead of leaving the chat.
+  const keep = (e: MouseEvent) => {
+    const a = (e.target as HTMLElement).closest("a");
+    const href = a?.getAttribute("href") ?? "";
+    if (page?.kind === "study" && !e.defaultPrevented && /^#\/study(\/|$)/.test(href) && parsePageRef(href.split("?")[0]!)) {
+      e.preventDefault();
+      setRef(href.split("?")[0]!);
+    }
+  };
+  const parts = (page?.ref ?? "").split("/").slice(2);
+  const panel = page?.kind === "plugin-panel" ? panels.find((p) => p.pluginId === parts[0] && p.id === parts[1]) : undefined;
+  return (
+    <>
+      <div className="artifact-bar">
+        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <strong className="grow" dir="auto">{title}</strong>
+        {page && page.kind !== "plugin-panel" && <button type="button" className="ghost" title={L("פתיחה בעמוד מלא", "Open full page")} aria-label={L("פתיחה בעמוד מלא", "Open full page")} onClick={() => { location.hash = page.ref; }}>↗</button>}
+        <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
+        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+      </div>
+      <div className="page-panel-body" onClick={keep}>
+        <Suspense fallback={<p className="muted small">…</p>}>
+          {page?.kind === "study" && <StudyPage key={page.ref} hash={page.ref} />}
+          {page?.kind === "canvas" && <CanvasPage key={page.ref} id={parts[0]!} />}
+          {page?.kind === "app" && (() => { const View = APP_VIEW[page.ref.slice(2) as keyof typeof APP_VIEW]; return View ? <View /> : null; })()}
+          {page?.kind === "plugin-page" && <PluginPage key={page.ref} route={parts.join("/")} />}
+          {page?.kind === "plugin-panel" && (panel ? <PluginFrame pluginId={panel.pluginId} file={panel.file} title={panel.title} {...(item.convId ? { conversationId: item.convId } : {})} uses={panel.uses ?? []} /> : <p className="muted small" role="status">{L("התוסף עוד לא נטען…", "The plugin is not loaded yet…")}</p>)}
+          {!page && <p className="muted small" role="status">{L("אי אפשר לפתוח את העמוד הזה כאן.", "This page cannot open here.")}</p>}
+        </Suspense>
+      </div>
+    </>
+  );
+}

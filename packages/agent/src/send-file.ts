@@ -79,7 +79,7 @@ export const sendFileTool: AgentTool = {
 };
 
 /** A document, sheet or deck the agent may open by its page address. */
-const ITEM_REF = /^#\/(docs|sheets|slides)\/[\w-]{1,80}$/;
+const ITEM_REF = /^(#\/(docs|sheets|slides)\/[\w-]{1,80}|#\/study(\/[\w-](?:[\w.-]{0,78}[\w-])?){0,4}|#\/canvas\/[\w-]{1,80}|#\/(usage|health|logs|updates|downloads)|#\/(p|panel)\/[a-z0-9-]{1,60}\/[a-z0-9-]{1,60}|#\/s\/[a-z0-9-]{1,60}\/[a-z0-9-]{1,60}\/[\w-](?:[\w.-]{0,78}[\w-])?)$/;
 
 /**
  * Opens a chat file or a document, sheet or deck in the chat's side panel (full screen on the phone), in the
@@ -96,7 +96,7 @@ export const openInChatTool: AgentTool = {
       type: "object",
       properties: {
         path: { type: "string", description: "A file, relative to the project folder." },
-        item: { type: "string", description: "A document, sheet or deck address: #/docs/<id>, #/sheets/<id> or #/slides/<id>." },
+        item: { type: "string", description: "A document, sheet or deck address (#/docs/<id>, #/sheets/<id>, #/slides/<id>), a page (#/study/<course>, #/canvas/<id>, #/p/<plugin>/<page>, #/panel/<plugin>/<panel>) or a plugin item (#/s/<plugin>/<surface>/<item>)." },
       },
     },
   },
@@ -106,9 +106,9 @@ export const openInChatTool: AgentTool = {
   async run(input, ctx: ToolContext) {
     const item = typeof input.item === "string" ? input.item.trim() : "";
     const path = typeof input.path === "string" ? input.path.trim() : "";
-    if (!item === !path) throw new Error("Give either path (a file) or item (#/docs/<id>, #/sheets/<id> or #/slides/<id>).");
+    if (!item === !path) throw new Error("Give either path (a file) or item (an address such as #/docs/<id>, #/study/<course> or #/canvas/<id>).");
     if (item) {
-      if (!ITEM_REF.test(item)) throw new Error("item must be #/docs/<id>, #/sheets/<id> or #/slides/<id>.");
+      if (!ITEM_REF.test(item)) throw new Error("item must be #/docs/<id>, #/sheets/<id>, #/slides/<id>, #/study/<course>, #/canvas/<id>, #/p/<plugin>/<page>, #/panel/<plugin>/<panel> or #/s/<plugin>/<surface>/<item>.");
       return { output: `Opened in the chat: ${item}\nThe user sees it in the side panel.` };
     }
     const { rel } = await resolveSendable(ctx, path);

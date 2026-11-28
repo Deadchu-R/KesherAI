@@ -1,0 +1,43 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { PAGE_SURFACE, pageFromResult, pageTitle, parsePageRef } from "./page-surface.js";
+import { BUILT_IN, buildSurfaces, itemFromResult } from "./surfaces.js";
+
+test("only a Study page, one canvas, a plugin page or a plugin panel is an address; queries and other routes are not", () => {
+  assert.deepEqual(parsePageRef("#/study"), { kind: "study", ref: "#/study" });
+  assert.equal(parsePageRef("#/study/c1/l/lec2")?.kind, "study");
+  assert.equal(parsePageRef("#/canvas/abc-1")?.kind, "canvas");
+  assert.equal(parsePageRef("#/canvas"), undefined, "the list of canvases is not one board");
+  assert.equal(parsePageRef("#/p/image-editor/editor")?.kind, "plugin-page");
+  assert.equal(parsePageRef("#/p/image-editor/editor?c=1&f=../x"), undefined, "a link cannot hand a page a file");
+  assert.equal(parsePageRef("#/panel/example-notes/summary")?.kind, "plugin-panel");
+  assert.equal(parsePageRef("#/settings"), undefined);
+  assert.equal(parsePageRef("#/study/../../x"), undefined);
+});
+
+test("a result that opens or names such a page opens the page surface; reads and failures do not", () => {
+  const list = buildSurfaces(BUILT_IN, { parts: [], pluginPages: [] });
+  assert.deepEqual(itemFromResult(list, "open_in_chat", true, "Opened in the chat: #/study/c1\nThe user sees it in the side panel."), { surface: "page", kind: "study", id: "#/study/c1" });
+  assert.equal(itemFromResult(list, "canvas", true, "Added. The user sees it at #/canvas/cv-9 (it is drawn as soon as the canvas is open).")?.kind, "canvas");
+  assert.equal(itemFromResult(list, "open_in_chat", false, "Opened in the chat: #/study/c1"), undefined);
+  assert.equal(pageFromResult("canvas", true, "Added. The user sees it on the canvas."), undefined);
+  // A page the model only mentions (no "sees it at" / "Opened in the chat") does not become a card.
+  assert.equal(pageFromResult("web_fetch", true, "see #/study/c1 for more"), undefined);
+  // The document surfaces still win for their own addresses.
+  assert.equal(itemFromResult(list, "open_in_chat", true, "Opened in the chat: #/docs/d1")?.surface, "doc");
+});
+
+test("the page surface is registered with a lazy card and panel, and works on the phone", () => {
+  assert.ok(BUILT_IN.includes(PAGE_SURFACE) && PAGE_SURFACE.card && PAGE_SURFACE.phone === "edit");
+  assert.equal(pageTitle("study", "#/study", "he"), "לימוד");
+  assert.equal(pageTitle("plugin-page", "#/p/a/b", "en"), "a / b");
+});
+
+test("the read-only app pages open as they are; one with a sub-path or an editing page does not", () => {
+  assert.deepEqual(parsePageRef("#/usage"), { kind: "app", ref: "#/usage" });
+  assert.equal(parsePageRef("#/logs/x"), undefined);
+  assert.equal(parsePageRef("#/settings"), undefined);
+  assert.equal(parsePageRef("#/models"), undefined);
+  assert.equal(pageTitle("app", "#/usage", "he"), "שימוש");
+  assert.equal(pageFromResult("open_in_chat", true, "Opened in the chat: #/health")?.kind, "app");
+});

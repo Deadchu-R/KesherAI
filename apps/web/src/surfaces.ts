@@ -35,6 +35,8 @@ import { wordFromResult } from "./word-file";
 import { ENGINE_TITLE, SCENE_TOOLS, objectAskMessage, sceneFromResult } from "./scene-surface";
 import { soundSurface, videoSurface } from "./media-surface";
 import { controlSurface } from "./control-surface";
+import { pluginSurface, type PluginSurfaceDecl } from "./plugin-surfaces";
+import { PAGE_SURFACE } from "./page-surface";
 
 /** What a surface lets the phone do: edit there, view and ask the model, or only "Open on the PC". */
 export type SurfacePhone = "edit" | "view+ask" | "open-on-pc";
@@ -305,6 +307,7 @@ export const BUILT_IN: readonly ChatSurface[] = [
   soundSurface,
   controlSurface,
   WORD_SURFACE,
+  PAGE_SURFACE,
   ...(Object.keys(EDITOR_SURFACE) as EditorId[]).map(editorSurface),
 ];
 
@@ -312,6 +315,8 @@ export const BUILT_IN: readonly ChatSurface[] = [
 export interface Installed {
   parts: ReadonlyArray<{ id: string; on: boolean }>;
   pluginPages: ReadonlyArray<{ pluginId: string }>;
+  /** The `ui.surfaces` of the active plugins (plugin-surfaces.ts); each registers as its own surface. */
+  pluginSurfaces?: readonly PluginSurfaceDecl[];
 }
 
 /**
@@ -325,7 +330,24 @@ export interface Installed {
 export function buildSurfaces(defs: readonly ChatSurface[], inst: Installed): ChatSurface[] {
   const off = new Set(inst.parts.filter((p) => !p.on).map((p) => p.id));
   const plugins = new Set(inst.pluginPages.map((p) => p.pluginId));
-  return defs.filter((s) => (!s.part || !off.has(s.part)) && (!s.plugin || plugins.has(s.plugin)));
+  const own = defs.filter((s) => (!s.part || !off.has(s.part)) && (!s.plugin || plugins.has(s.plugin)));
+  const fromPlugins = (inst.pluginSurfaces ?? []).map(pluginSurface);
+  // Remember them: the card and the panel shell find a surface by id, and plugin surfaces are not in BUILT_IN.
+  pluginSurfaceList = fromPlugins;
+  return [...own, ...fromPlugins];
+}
+
+/** The plugin surfaces of the last {@link buildSurfaces} (what the card and panel shell look up besides BUILT_IN). */
+let pluginSurfaceList: readonly ChatSurface[] = [];
+
+/**
+ * A surface by id: a built-in one, or one a plugin declared (`<plugin>:<surface>`).
+ *
+ * @param id - The surface's id.
+ * @returns The surface, or undefined.
+ */
+export function findSurface(id: string): ChatSurface | undefined {
+  return BUILT_IN.find((s) => s.id === id) ?? pluginSurfaceList.find((s) => s.id === id);
 }
 
 /**

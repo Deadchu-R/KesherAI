@@ -125,3 +125,21 @@ test("a plugin folder she is developing loads from where it is and reloads when 
     await host.deactivateAll();
   }
 });
+
+test("a plugin's ui.surfaces are validated and listed with its id; a surface that leaves the folder is rejected", async () => {
+  const root = await mkdtemp(join(tmpdir(), "kesher-plugins-surf-"));
+  const surface = { id: "notes", title: { he: "פתק", en: "Note" }, kinds: ["note"], fileTypes: ["md"], card: "ui/card.html", panel: "ui/panel.html" };
+  const make = async (name: string, s: unknown) => {
+    const dir = join(root, name);
+    await mkdir(join(dir, "ui"), { recursive: true });
+    await writeFile(join(dir, "kesher-plugin.json"), JSON.stringify({ id: name, name, version: "1.0.0", kesher: { apiVersion: 1 }, ui: { surfaces: [s] } }));
+  };
+  await make("good", surface);
+  await make("escape", { ...surface, panel: "../outside.html" });
+  await make("badtype", { ...surface, fileTypes: [".md"] });
+  const host = new PluginHost(new ProviderRegistry(), KesherConfigSchema.parse({}), root);
+  await host.loadAll([root]);
+  assert.deepEqual(host.ui().surfaces.map((s) => [s.pluginId, s.id, s.phone, s.fileTypes]), [["good", "notes", "view+ask", ["md"]]]);
+  assert.equal(host.list().some((p) => p.manifest.id === "escape" || p.manifest.id === "badtype"), false);
+  await host.deactivateAll();
+});

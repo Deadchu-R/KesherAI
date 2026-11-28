@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+<head><meta charset="utf-8" /><link rel="stylesheet" href="style.css" /><style>body { padding: 14px; } textarea { width: 100%; min-height: 55vh; box-sizing: border-box; }</style></head>
+<body>
+  <!-- The notes surface (manifest ui.surfaces): opens in the chat's side panel, full screen on a phone. -->
+  <strong id="title"></strong>
+  <textarea id="text" aria-label="Note"></textarea>
+  <div class="row"><button id="ask">Ask about this note</button><span id="status" class="muted"></span></div>
+  <script src="kesher.js"></script>
+  <script>
+    const text = document.getElementById("text");
+    const status = document.getElementById("status");
+    let item, timer;
+    // surface.item: the item the chat opened ({ id, title, phone }); the note's text is stored under its id.
+    kesher.call("surface.item").then(async (i) => {
+      item = i;
+      document.getElementById("title").textContent = i.title || i.id;
+      text.value = (await kesher.call("storage.get", { key: "note:" + i.id })) || "";
+    });
+    text.oninput = () => { clearTimeout(timer); timer = setTimeout(() => kesher.call("storage.set", { key: "note:" + item.id, value: text.value }).then(() => (status.textContent = "Saved")), 500); };
+    // surface.ask: sends the selected text (or the whole note) and a question to the chat the note was opened from.
+    document.getElementById("ask").onclick = () => {
+      const sel = text.value.slice(text.selectionStart, text.selectionEnd) || text.value;
+      kesher.call("surface.ask", { selection: sel, instruction: "What should I improve here?" }).then(() => (status.textContent = "Sent to the chat"), (e) => (status.textContent = e.message));
+    };
+  </script>
+</body>
+</html>

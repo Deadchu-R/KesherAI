@@ -1,9 +1,10 @@
-import { closePanel } from "../ArtifactPanel";
+import { closePanel, openSurface } from "../ArtifactPanel";
 import { EDITOR_NAMES, isEditor } from "../editor-handoff";
 import { getLocale, he$ } from "../i18n";
 import { pageInput } from "../page-input";
 import { PluginFrame, usePluginUi } from "../plugins";
-import type { SurfacePanelProps } from "../surfaces";
+import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
+import { pluginSurfaceId } from "../plugin-surfaces";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -39,5 +40,62 @@ export function PluginSurface({ item, full, onFull }: SurfacePanelProps) {
         <p className="muted small plugin-surface-body" role="status">{page ? L("הקובץ הזה לא נפתח בעורך הזה.", "This editor does not open this file.") : L("העורך עוד לא נטען…", "The editor is not loaded yet…")}</p>
       )}
     </>
+  );
+}
+
+/** The declaration of the plugin surface an item belongs to (its id is `<plugin>:<surface>`), once its plugin is loaded. */
+function usePluginDecl(surface: string) {
+  const { surfaces } = usePluginUi();
+  return surfaces.find((d) => pluginSurfaceId(d.pluginId, d.id) === surface);
+}
+
+/**
+ * A plugin's own surface (manifest `ui.surfaces`) in the side panel: its `panel` page in the same sandboxed frame as
+ * its pages, given the item through `surface.item`. On the phone the panel is full screen; a surface that declared
+ * `open-on-pc` shows a note there instead of the page.
+ *
+ * @param props - `item`: the surface (`<plugin>:<surface>`) and the item's id and chat; `full`/`onFull`: full screen.
+ */
+export function PluginItemPanel({ item, full, onFull }: SurfacePanelProps) {
+  const d = usePluginDecl(item.surface);
+  const name = item.title || item.id;
+  const phoneOnly = typeof matchMedia === "function" && matchMedia("(max-width: 1099px)").matches && d?.phone === "open-on-pc";
+  return (
+    <>
+      <div className="artifact-bar">
+        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <strong className="grow" dir="auto">{name}</strong>
+        {d && <span className="muted small artifact-wide-only">{L(d.title.he, d.title.en)}</span>}
+        <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
+        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+      </div>
+      {d && !phoneOnly ? (
+        <div className="plugin-surface-body">
+          <PluginFrame key={`${item.surface}:${item.id}`} pluginId={d.pluginId} file={d.panel} title={name} {...(item.convId ? { conversationId: item.convId } : {})} uses={d.uses ?? []} surfaceItem={{ id: item.id, ...(item.title ? { title: item.title } : {}), surfaceTitle: L(d.title.he, d.title.en), phone: d.phone }} />
+        </div>
+      ) : (
+        <p className="muted small plugin-surface-body" role="status">{d ? L("אפשר לערוך את זה רק במחשב. פתחו אותו שם מהצ'אט הזה.", "This can only be edited on the PC. Open it there from this chat.") : L("התוסף עוד לא נטען…", "The plugin is not loaded yet…")}</p>
+      )}
+    </>
+  );
+}
+
+/**
+ * The card of a plugin surface in the message: the plugin's small `card` page (about 90 px) in the sandboxed frame,
+ * with an Open button beside it. Only surfaces that declared a `card` come here; the others get the chat's plain card.
+ *
+ * @param props - `item`: the surface and the item.
+ */
+export function PluginItemCard({ item }: SurfaceCardProps) {
+  const d = usePluginDecl(item.surface);
+  const name = item.title || item.id;
+  if (!d?.card) return null;
+  return (
+    <div className="item-card plugin-item-card">
+      <div className="plugin-card-frame">
+        <PluginFrame pluginId={d.pluginId} file={d.card} title={name} {...(item.convId ? { conversationId: item.convId } : {})} uses={d.uses ?? []} surfaceItem={{ id: item.id, ...(item.title ? { title: item.title } : {}), surfaceTitle: L(d.title.he, d.title.en), phone: d.phone }} />
+      </div>
+      <button type="button" className="item-card-open" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${name}`}>{L("פתיחה", "Open")} ›</button>
+    </div>
   );
 }

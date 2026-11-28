@@ -5120,3 +5120,9 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .media-versions { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .media-versions .on { border-color: var(--accent); }
 @media (max-width: 480px) { .media-ask { flex-direction: column; } .media-ask button { min-height: 44px; } .media-actions button, .media-body .chip-text { min-height: 40px; } }
+/* Plugin surface card and the generic page panel (chat/PluginSurface.tsx, PagePanel.tsx). */
+.plugin-item-card { align-items: stretch; }
+.plugin-card-frame { flex: 1; min-width: 0; height: 64px; }
+.plugin-card-frame .plugin-frame { width: 100%; height: 100%; border: 0; }
+.page-panel-body { flex: 1; min-height: 0; overflow: auto; }
+.page-panel-body .plugin-page, .page-panel-body .plugin-frame { height: 100%; }

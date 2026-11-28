@@ -1,0 +1,79 @@
+/**
+ * Plugin surfaces: a plugin's manifest block `ui.surfaces` (packages/plugin-sdk) turned into chat surfaces, so a
+ * plugin's view of its items opens in the chat like the built-in ones (card → side panel → full screen) in the same
+ * sandboxed frame its pages use. Pure (no React, no network): surfaces.ts registers what this returns.
+ */
+import type { ChatSurface, SurfaceItem, SurfacePhone } from "./surfaces";
+
+/** One `ui.surfaces` entry as `/api/plugins/ui` reports it (with the plugin that declared it). */
+export interface PluginSurfaceDecl {
+  pluginId: string;
+  id: string;
+  title: { he: string; en: string };
+  kinds: string[];
+  fileTypes: string[];
+  card?: string;
+  panel: string;
+  phone: SurfacePhone;
+  uses?: string[];
+}
+
+/** Address of one item of a plugin surface: `#/s/<plugin>/<surface>/<item>` (what a tool step or `open_in_chat` names). */
+const ADDRESS = /#\/s\/([a-z0-9-]{1,60})\/([a-z0-9-]{1,60})\/([\w-](?:[\w.-]{0,78}[\w-])?)(?![\w-])/g;
+
+/**
+ * The id a plugin surface has in the registry (the plugin's id keeps two plugins' "note" surfaces apart).
+ *
+ * @param pluginId - The plugin; `id` - the surface's own id in its manifest.
+ * @returns `<plugin>:<surface>`, which no built-in surface id contains.
+ */
+export const pluginSurfaceId = (pluginId: string, id: string): string => `${pluginId}:${id}`;
+
+/**
+ * The address that opens an item in a plugin surface.
+ *
+ * @param pluginId - The plugin; `surface` - the surface's own id; `item` - the item's id.
+ * @returns `#/s/<plugin>/<surface>/<item>`.
+ */
+export const pluginItemAddress = (pluginId: string, surface: string, item: string): string => `#/s/${pluginId}/${surface}/${item}`;
+
+/**
+ * The message a plugin page's "ask" sends to the chat about its item.
+ *
+ * @param p - `surface`: its title; `id`: the item; `selection` and `instruction`: what the page sent; `he`: Hebrew.
+ * @returns The message text (the page's text is capped at 4,000 characters).
+ */
+export function pluginAskMessage(p: { surface: string; title?: string; id: string; selection: string; instruction: string; he: boolean }): string {
+  const sel = p.selection.slice(0, 4000);
+  const name = p.title || p.id;
+  return p.he ? `על ${p.surface} "${name}" (${p.id}):\n"${sel}"\n\n${p.instruction}` : `About the ${p.surface} "${name}" (${p.id}):\n"${sel}"\n\n${p.instruction}`;
+}
+
+/**
+ * The chat surface of one plugin declaration. Its `fromResult` takes any tool step whose result names an item of THIS
+ * surface by address (a plugin cannot open an item in another plugin's surface); a card exists only when the plugin
+ * declared one. The panel and card are the generic sandboxed frames (chat/PluginSurface.tsx), loaded on first use.
+ *
+ * @param d - The declaration.
+ * @returns The surface (not tied to a part: it exists while its plugin is active).
+ */
+export function pluginSurface(d: PluginSurfaceDecl): ChatSurface {
+  const id = pluginSurfaceId(d.pluginId, d.id);
+  return {
+    id,
+    title: d.title,
+    kinds: d.kinds,
+    ...(d.fileTypes.length ? { fileTypes: new RegExp(`\\.(${d.fileTypes.join("|")})$`, "i") } : {}),
+    fromResult: (_tool, ok, output): Omit<SurfaceItem, "surface"> | undefined => {
+      if (!ok) return undefined;
+      for (const m of output.matchAll(ADDRESS)) if (m[1] === d.pluginId && m[2] === d.id) return { kind: d.kinds[0] ?? "", id: m[3]! };
+      return undefined;
+    },
+    ...(d.card ? { card: () => import("./chat/PluginSurface").then((m) => ({ default: m.PluginItemCard })) } : {}),
+    panel: () => import("./chat/PluginSurface").then((m) => ({ default: m.PluginItemPanel })),
+    panelClass: "plugin-surface",
+    tools: [],
+    phone: d.phone,
+    versions: "none",
+  };
+}

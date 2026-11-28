@@ -4,6 +4,7 @@ A KesherAI mod with no code to build: everything is in `kesher-plugin.json` and 
 
 - **Page** `ui/notes.html`: appears in the sidebar as "Notes"; saves through `storage.set` and tidies the text with the user's chat model (`chat`).
 - **Panel** `ui/summary.html`: a "Summary" button in every conversation's top bar; reads the conversation (`conversation`) and summarizes it.
+- **Surface** `ui/note.html` + `ui/note-card.html` (`ui.surfaces`): a note opens inside the chat (card, side panel, full screen). The agent opens one with `open_in_chat` and `item: "#/s/example-notes/note/<id>"`; the page reads its item with `surface.item`, saves with `storage.set`, and asks the chat with `surface.ask`.
 - **Composer button** "Make it shorter": puts a ready prompt in the message box.
 
 `ui/kesher.js` is the small client every page can copy. See [docs/PLUGINS.md](../../docs/PLUGINS.md) → Interface.

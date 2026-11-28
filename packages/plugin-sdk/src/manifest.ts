@@ -72,6 +72,30 @@ export const PluginUiSchema = z.object({
     .default([]),
   /** Panels a conversation can open next to the chat (a button in its top bar). */
   panels: z.array(z.object({ id: z.string().regex(/^[a-z0-9-]+$/), title: z.string(), file: RelPath })).default([]),
+  /**
+   * Views of the plugin's items that open inside the chat like the built-in ones: a card in the message, the side
+   * panel, full screen (apps/web/src/surfaces.ts). Shown in the same sandboxed frame as pages and panels. An item
+   * opens when a tool step says `The user sees it at #/s/<plugin>/<surface>/<item>` (or `open_in_chat` is given that
+   * address), or when the user opens a chat file whose type is in `fileTypes`.
+   */
+  surfaces: z
+    .array(
+      z.object({
+        id: z.string().regex(/^[a-z0-9-]+$/),
+        title: z.object({ he: z.string().min(1).max(60), en: z.string().min(1).max(60) }),
+        /** Item kinds it opens ("note", "board"...). */
+        kinds: z.array(z.string().regex(/^[a-z0-9-]{1,30}$/)).min(1).max(8),
+        /** File extensions (no dot) whose chat files it opens. */
+        fileTypes: z.array(z.string().regex(/^[a-z0-9]{1,8}$/)).max(16).default([]),
+        /** A small HTML card shown in the message (about 90 px tall); omit for the chat's plain card. */
+        card: RelPath.optional(),
+        /** The HTML entry shown in the side panel and full screen. */
+        panel: RelPath,
+        /** `edit`: works on the phone; `view+ask`: viewing and asking there; `open-on-pc`: the phone shows "Open on the PC". */
+        phone: z.enum(["edit", "view+ask", "open-on-pc"]).default("view+ask"),
+      }),
+    )
+    .default([]),
   /** Stylesheets added to the whole app: themes and visual mods. They can use and override the app's CSS variables. */
   styles: z.array(RelPath).default([]),
   /** Buttons in the composer that put a ready prompt into the message box. */

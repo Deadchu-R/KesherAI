@@ -392,7 +392,7 @@ export function canvasTools(store: CanvasStore, convId: string, title: () => str
               d.pending.push({ type: "arrow", id, x: line.x, y: line.y, width: line.dx, height: line.dy, start: { id: from }, end: { id: to }, ...(text ? { label: { text } } : {}) });
             }
           });
-          return { output: `Added. The user sees it on the canvas (it is drawn as soon as the canvas is open).\n${describeCanvas(saved)}` };
+          return { output: `Added. The user sees it at #/canvas/${saved.id} (it is drawn as soon as the canvas is open).\n${describeCanvas(saved)}` };
         }
         if (action === "change") {
           const id = String(input.id ?? "");
