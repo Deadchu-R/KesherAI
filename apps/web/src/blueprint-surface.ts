@@ -4,7 +4,7 @@
  * tool. No React, so they run in `node:test`. The graph model itself (summary, proposal, accept/reject) is in
  * `@kesher/shared` (`graph-change.ts`).
  */
-import { acceptedInput, changeLabel, parseGraphChange, parseProposal, type GraphChange, type Proposal } from "@kesher/shared";
+import { acceptedInput, changeLabel, GRAPH_FILES, isGraphFile, parseGraphChange, parseGraphFile, parseProposal, summarizeChange, type GraphChange, type Proposal } from "@kesher/shared";
 import type { GNode } from "./BlueprintCanvas";
 
 /** The agent tools whose results open the surface. */
@@ -13,8 +13,50 @@ export const BLUEPRINT_TOOLS: readonly string[] = ["unreal_change_graph", "unity
 /** The engine a graph tool belongs to. */
 export const engineOf = (tool: string): "unreal" | "unity" => (tool.startsWith("unity") ? "unity" : "unreal");
 
+/** The chat-file lines that name a graph file a tool wrote or opened ("Created <path> (12 lines).", "Opened in the chat: <path>"). */
+const FILE_LINE = /^(?:(?:Created|Wrote|Edited) (.+?)(?: \(\d+ lines\))?\.?|Opened in the chat: (.+))$/m;
+const SHADERGRAPH_IN_TEXT = /[\w@%+~:./\\-]+\.shadergraph\b/;
+
+/**
+ * The shader-graph file (Unity `.shadergraph`, Godot visual-shader `.tres`) a tool step wrote or opened, so the same
+ * surface shows it. `write_file` / `edit_file` / `open_in_chat` are read by their result line; any other tool counts
+ * when its result names a `.shadergraph` path (a `.tres` is too common to take from free text).
+ *
+ * @param tool - The tool's name; `ok` and `output` its result.
+ * @returns The item (id and path = the file's path in the chat's folder), or undefined.
+ */
+export function graphFileFromResult(tool: string, ok: boolean, output: string): { kind: string; id: string; path: string; title: string } | undefined {
+  if (!ok || BLUEPRINT_TOOLS.includes(tool)) return undefined;
+  const line = ["write_file", "edit_file", "open_in_chat"].includes(tool) ? FILE_LINE.exec(output) : undefined;
+  const raw = (line?.[1] ?? line?.[2] ?? (line ? undefined : SHADERGRAPH_IN_TEXT.exec(output)?.[0]))?.trim().replace(/\\/g, "/");
+  return raw && !raw.startsWith("#/") && GRAPH_FILES.test(raw) ? { kind: "blueprint", id: raw, path: raw, title: graphTitle(raw) } : undefined;
+}
+
+/** What kind of graph a path is, for the words of the chat message. */
+const graphWord = (path: string, he: boolean) => (/\.shadergraph$/i.test(path) ? "Shader Graph" : /\.tres$/i.test(path) ? (he ? "VisualShader של Godot" : "Godot VisualShader") : "Blueprint");
+
+/**
+ * What changed between two versions of a graph file (two files, or two saves of one).
+ *
+ * @param path - The file's name (picks the reader); `before` and `after` the two texts.
+ * @param graph - Which graph (shader function) inside it; the first when it is not found.
+ * @returns The change (nodes added, removed, changed, links), or undefined when either text is not a graph of this kind.
+ */
+export function fileChange(path: string, before: string, after: string, graph?: string): GraphChange | undefined {
+  const a = parseGraphFile(path, before);
+  const b = parseGraphFile(path, after);
+  return a && b ? summarizeChange(a, b, graph ?? b.graphs[0]?.name ?? "", "unity") : undefined;
+}
+
+/** The graph files of a chat's file list that can be compared with `path` (same type, not itself). */
+export function comparable(path: string, files: readonly string[]): string[] {
+  const ext = /\.[^./\\]+$/.exec(path)?.[0].toLowerCase();
+  return ext ? files.filter((f) => f !== path && isGraphFile(f) && f.toLowerCase().endsWith(ext)) : [];
+}
+
 /** The name shown for an asset path ("/Game/BP/BP_Door.BP_Door" → "BP_Door"). */
 export function graphTitle(path: string): string {
+  if (isGraphFile(path)) return path.split(/[\\/]/).filter(Boolean).pop()?.replace(/\.[^.]+$/, "") ?? path;
   return path.split(/[./\\]/).filter(Boolean).pop() ?? path;
 }
 
@@ -84,7 +126,8 @@ export function pinSummary(n: Pick<GNode, "pins">, max = 16): string {
  */
 export function askNodeMessage(p: { path: string; graph: string; node: Pick<GNode, "id" | "title" | "class" | "pins" | "comment">; instruction: string; he: boolean }): string {
   const n = p.node;
-  const head = p.he ? `ב-Blueprint ${graphTitle(p.path)} (${p.path}), בגרף ${p.graph}, על הנוד הזה:` : `In ${graphTitle(p.path)} (${p.path}), graph ${p.graph}, about this node:`;
+  const word = graphWord(p.path, p.he);
+  const head = p.he ? `ב-${word} ${graphTitle(p.path)} (${p.path}), בגרף ${p.graph}, על הנוד הזה:` : `In ${word} ${graphTitle(p.path)} (${p.path}), graph ${p.graph}, about this node:`;
   const body = `"${n.title}" · ${n.class} · id ${n.id}\n${p.he ? "פינים" : "Pins"}: ${pinSummary(n) || "-"}${n.comment ? `\n${p.he ? "הערה" : "Comment"}: ${n.comment}` : ""}`;
   return `${head}\n${body}\n\n${p.instruction.trim()}`;
 }

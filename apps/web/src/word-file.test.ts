@@ -44,4 +44,6 @@ test("the panel shows only a file name (no folder), and the download is the serv
   assert.equal(wordFileName("/home/x/Plan.docx"), "Plan.docx");
   assert.equal(wordFileName(undefined), "");
   assert.equal(wordExportPath("a b/c"), "/api/docs/a%20b%2Fc/export.docx");
+  assert.equal(wordExportPath("d1", 3), "/api/docs/d1/export.docx?version=3");
+  assert.equal(wordExportPath("d1", null), "/api/docs/d1/export.docx");
 });

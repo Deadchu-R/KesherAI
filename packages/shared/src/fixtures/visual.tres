@@ -1,0 +1,24 @@
+[gd_resource type="VisualShader" load_steps=4 format=3 uid="uid://bk3xyz"]
+
+[sub_resource type="VisualShaderNodeInput" id="VisualShaderNodeInput_a1"]
+input_name = "time"
+
+[sub_resource type="VisualShaderNodeFloatFunc" id="VisualShaderNodeFloatFunc_b2"]
+function = 0
+
+[sub_resource type="VisualShaderNodeColorConstant" id="VisualShaderNodeColorConstant_c3"]
+constant = Color(0.9, 0.2, 0.1, 1)
+
+[resource]
+code = "shader_type spatial;\nvoid fragment() {}"
+graph_offset = Vector2(-300, 0)
+mode = 0
+nodes/fragment/0/position = Vector2(500, 120)
+nodes/fragment/2/node = SubResource("VisualShaderNodeInput_a1")
+nodes/fragment/2/position = Vector2(-100, 100)
+nodes/fragment/3/node = SubResource("VisualShaderNodeFloatFunc_b2")
+nodes/fragment/3/position = Vector2(150, 100)
+nodes/fragment/4/node = SubResource("VisualShaderNodeColorConstant_c3")
+nodes/fragment/4/position = Vector2(150, 250)
+nodes/fragment/connections = PackedInt32Array(2, 0, 3, 0, 3, 0, 0, 1, 4, 0, 0, 0)
+nodes/vertex/0/position = Vector2(400, 150)

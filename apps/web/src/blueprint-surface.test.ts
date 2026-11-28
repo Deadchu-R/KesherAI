@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { changeLine, proposalItems, summarizeChange, type BpDoc } from "@kesher/shared";
-import { acceptMessage, askNodeMessage, blueprintFromResult, cardLine, diffMarks, engineOf, graphTitle, marksCss, pinSummary } from "./blueprint-surface.js";
+import { acceptMessage, askNodeMessage, blueprintFromResult, cardLine, comparable, diffMarks, engineOf, fileChange, graphFileFromResult, graphTitle, marksCss, pinSummary } from "./blueprint-surface.js";
 
 const doc: BpDoc = { path: "/Game/BP_Door.BP_Door", name: "BP_Door", variables: [], graphs: [{ name: "EventGraph", kind: "event", nodes: [{ id: "a", title: "Event BeginPlay", class: "K2Node_Event", x: 0, y: 0, pins: [{ name: "then", dir: "out", type: "exec" }] }] }] };
 const after: BpDoc = { ...doc, graphs: [{ ...doc.graphs[0]!, nodes: [...doc.graphs[0]!.nodes, { id: "b", title: "Print String", class: "K2Node_CallFunction", x: 200, y: 0, pins: [{ name: "execute", dir: "in", type: "exec" }] }] }] };
@@ -54,4 +54,26 @@ test("acceptMessage: the accepted changes become one call of the write tool with
   const json = JSON.parse(text.slice(text.indexOf("\n") + 1)) as { ops: unknown[]; path: string };
   assert.deepEqual(json.ops, ops);
   assert.equal(json.path, doc.path);
+});
+
+test("graphFileFromResult: shader-graph files a tool wrote or opened open the surface", () => {
+  assert.deepEqual(graphFileFromResult("write_file", true, "Created shaders/Water.shadergraph (40 lines)."), { kind: "blueprint", id: "shaders/Water.shadergraph", path: "shaders/Water.shadergraph", title: "Water" });
+  assert.equal(graphFileFromResult("open_in_chat", true, "Opened in the chat: fx\\glow.tres")?.id, "fx/glow.tres");
+  assert.equal(graphFileFromResult("some_tool", true, "Saved to Assets/Sky.shadergraph\nok")?.id, "Assets/Sky.shadergraph");
+  assert.equal(graphFileFromResult("some_tool", true, "Saved to theme.tres"), undefined);
+  assert.equal(graphFileFromResult("write_file", true, "Created src/app.ts (3 lines)."), undefined);
+  assert.equal(graphFileFromResult("write_file", false, "Created a.shadergraph"), undefined);
+  assert.equal(graphFileFromResult("unreal_change_graph", true, "Created a.shadergraph"), undefined);
+});
+
+test("fileChange and comparable: the diff of two versions of a graph file, and which files can be compared", () => {
+  const tres = (n: string) => `[gd_resource type="VisualShader" format=3]\n\n[resource]\nnodes/fragment/0/position = Vector2(0, 0)\n${n}`;
+  const old = tres("");
+  const now = tres('nodes/fragment/2/position = Vector2(5, 5)\n');
+  const c = fileChange("a.tres", old, now);
+  assert.equal(c?.graph, "fragment");
+  assert.deepEqual(c?.added.map((n) => n.id), ["2"]);
+  assert.equal(fileChange("a.tres", "nope", now), undefined);
+  assert.deepEqual(comparable("a.tres", ["a.tres", "b.tres", "c.shadergraph", "d.cs"]), ["b.tres"]);
+  assert.match(askNodeMessage({ path: "x/Water.shadergraph", graph: "Shader Graph", node: { id: "n", title: "Time", class: "Time", pins: [] }, instruction: "why?", he: false }), /^In Shader Graph Water /);
 });

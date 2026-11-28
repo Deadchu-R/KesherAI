@@ -5037,6 +5037,8 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 
 /* Visual-script surface (BlueprintPanel.tsx): the graph on top, the diff / proposal / ask under it; fits 390 px. */
 .bp-sf { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+.bp-sf-compare { display: flex; gap: 6px; align-items: center; padding: 4px 10px 0; flex: none; }
+.bp-sf-compare select { min-width: 0; flex: 1; min-height: 40px; }
 .bp-sf-tabs { display: flex; gap: 6px; padding: 6px 10px; overflow-x: auto; flex: none; align-items: center; }
 .bp-sf-tabs .chip-text { flex: none; min-height: 40px; white-space: nowrap; }
 .bp-sf-graphs { min-height: 40px; max-width: 45%; margin-inline-start: auto; }

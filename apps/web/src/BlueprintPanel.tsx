@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { acceptedInput, parseGraphChange, parseProposal, toggleChange, type ChangeNode } from "@kesher/shared";
+import { acceptedInput, isGraphFile, parseGraphChange, parseGraphFile, parseProposal, toggleChange, type ChangeNode, type GraphChange } from "@kesher/shared";
 import { api } from "./api";
 import { closePanel, openSurface } from "./ArtifactPanel";
 import { BlueprintCanvas, type GNode } from "./BlueprintCanvas";
-import { acceptMessage, askNodeMessage, cardLine, diffMarks, graphTitle, marksCss } from "./blueprint-surface";
+import { acceptMessage, askNodeMessage, cardLine, comparable, diffMarks, graphTitle, marksCss } from "./blueprint-surface";
+import { summarizeChange } from "@kesher/shared";
 import { getLocale, he$ } from "./i18n";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 
@@ -22,10 +23,11 @@ type Tab = "graph" | "diff" | "proposal";
  */
 export function BlueprintCard({ item }: SurfaceCardProps) {
   const line = cardLine(item.data, getLocale() === "he");
+  const isFile = isGraphFile(item.id);
   const nodes = line?.nodes !== undefined ? L(`${line.nodes} נודים`, `${line.nodes} nodes`) : "";
   return (
     <button type="button" className="item-card blueprint-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${item.title || graphTitle(item.id)}`}>
-      <span className="item-card-icon" aria-hidden>🔷</span>
+      <span className="item-card-icon" aria-hidden>{isFile ? "🎨" : "🔷"}</span>
       <span className="item-card-text">
         <strong dir="auto">{item.title || graphTitle(item.id)}{line?.graph ? ` · ${line.graph}` : ""}</strong>
         {line && <small className="muted" dir="auto">{[nodes, line.text].filter(Boolean).join(" · ")}</small>}
@@ -44,12 +46,17 @@ export function BlueprintCard({ item }: SurfaceCardProps) {
  */
 export function BlueprintPanel({ item, full, onFull }: SurfacePanelProps) {
   const conv = item.convId ?? "";
-  const change = useMemo(() => (item.data ? parseGraphChange(item.data) : undefined), [item.data]);
+  const fileMode = isGraphFile(item.id);
+  const dataChange = useMemo(() => (item.data ? parseGraphChange(item.data) : undefined), [item.data]);
   const proposal = useMemo(() => (item.data ? parseProposal(item.data) : undefined), [item.data]);
-  const engine = change?.kind ?? proposal?.kind ?? "unreal";
+  const engine = dataChange?.kind ?? proposal?.kind ?? (fileMode ? "unity" : "unreal");
   const [doc, setDoc] = useState<Doc>();
-  const [graphName, setGraphName] = useState(change?.graph ?? proposal?.graph ?? "");
-  const [tab, setTab] = useState<Tab>(proposal ? "proposal" : change ? "diff" : "graph");
+  // A graph file: the files of the chat it can be compared with, the one picked, and its graph.
+  const [files, setFiles] = useState<string[]>([]);
+  const [other, setOther] = useState("");
+  const [otherDoc, setOtherDoc] = useState<Doc>();
+  const [graphName, setGraphName] = useState(dataChange?.graph ?? proposal?.graph ?? "");
+  const [tab, setTab] = useState<Tab>(proposal ? "proposal" : dataChange ? "diff" : "graph");
   const [sel, setSel] = useState<string>();
   const [ask, setAsk] = useState("");
   const [accepted, setAccepted] = useState<Set<number>>(() => new Set(proposal?.items.map((_, i) => i)));
@@ -57,15 +64,40 @@ export function BlueprintPanel({ item, full, onFull }: SurfacePanelProps) {
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
 
+  /** Reads a graph file of the chat's folder through the chat's file route. */
+  const readFile = async (p: string): Promise<Doc> => {
+    const r = await api<{ text: string }>(`/api/conversations/${encodeURIComponent(conv)}/files/text?path=${encodeURIComponent(p)}`);
+    const d = parseGraphFile(p, r.text);
+    if (!d) throw new Error(L("זה לא קובץ גרף שאפשר להציג (Shader Graph של Unity או VisualShader של Godot)", "This is not a graph file that can be shown (a Unity Shader Graph or a Godot VisualShader)"));
+    return d as Doc;
+  };
+  const show = (d: Doc) => {
+    setDoc(d);
+    setGraphName((n) => (d.graphs.some((g) => g.name === n) ? n : d.graphs[0]?.name ?? ""));
+  };
+
   useEffect(() => {
-    void api<{ graph: Doc }>(`/api/${engine}/graph?path=${encodeURIComponent(item.id)}`).then(
-      (r) => {
-        setDoc(r.graph);
-        setGraphName((n) => (r.graph.graphs.some((g) => g.name === n) ? n : r.graph.graphs[0]?.name ?? ""));
-      },
-      (e: Error) => setError(e.message),
-    );
-  }, [engine, item.id]);
+    const done = (d: Doc) => show(d);
+    const fail = (e: Error) => setError(e.message);
+    if (fileMode) {
+      void readFile(item.id).then(done, fail);
+      void api<{ files: Array<{ path: string }> }>(`/api/conversations/${encodeURIComponent(conv)}/files`).then((d) => setFiles(comparable(item.id, d.files.map((f) => f.path))), () => undefined);
+      return;
+    }
+    void api<{ graph: Doc }>(`/api/${engine}/graph?path=${encodeURIComponent(item.id)}`).then((r) => done(r.graph), fail);
+  }, [engine, item.id, fileMode, conv]);
+
+  useEffect(() => {
+    setOtherDoc(undefined);
+    if (!fileMode || !other) return;
+    void readFile(other).then(setOtherDoc, (e: Error) => setError(e.message));
+  }, [other, fileMode]);
+
+  // The diff of a graph file: the picked file is the older version, this file the newer.
+  const change: GraphChange | undefined = useMemo(
+    () => (fileMode ? (doc && otherDoc ? summarizeChange(otherDoc as never, doc as never, graphName || doc.graphs[0]?.name || "", "unity") : undefined) : dataChange),
+    [fileMode, doc, otherDoc, graphName, dataChange],
+  );
 
   const graph = doc?.graphs.find((g) => g.name === graphName) ?? doc?.graphs[0];
   const marks = useMemo(() => (tab === "diff" && change && graph?.name === change.graph ? diffMarks(change) : new Map()), [tab, change, graph?.name]);
@@ -101,10 +133,19 @@ export function BlueprintPanel({ item, full, onFull }: SurfacePanelProps) {
       {marks.size > 0 && <style>{marksCss("[data-bp-sf]", marks)}</style>}
       <div className="artifact-bar">
         <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
-        <strong className="grow" dir="auto">🔷 {item.title || graphTitle(item.id)}{graph ? ` · ${graph.name}` : ""}</strong>
+        <strong className="grow" dir="auto">{fileMode ? "🎨" : "🔷"} {item.title || graphTitle(item.id)}{graph ? ` · ${graph.name}` : ""}</strong>
         <button type="button" className="ghost" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
         <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
       </div>
+      {fileMode && files.length > 0 && (
+        <label className="bp-sf-compare small">
+          {L("השוואה לגרסה קודמת", "Compare with an older version")}{" "}
+          <select value={other} onChange={(e) => { setOther(e.target.value); setTab(e.target.value ? "diff" : "graph"); }} aria-label={L("קובץ להשוואה", "File to compare with")}>
+            <option value="">{L("בלי השוואה", "No comparison")}</option>
+            {files.map((f) => <option key={f} value={f}>{f}</option>)}
+          </select>
+        </label>
+      )}
       <div className="bp-sf-tabs" role="tablist" aria-label={L("תצוגות", "Views")}>
         {tabBtn("graph", "גרף", "Graph", true)}
         {tabBtn("diff", "שינויים", "Changes", !!change)}
@@ -115,7 +156,7 @@ export function BlueprintPanel({ item, full, onFull }: SurfacePanelProps) {
       </div>
       {error && <p className="error small" role="alert">{error}</p>}
       <div className="bp-sf-canvas ue-canvas">
-        {graph ? <BlueprintCanvas nodes={graph.nodes} path={item.id} graph={graph.name} editable={false} unity={engine === "unity"} onChanged={() => undefined} flash={flash} onSelect={(ids) => setSel([...ids][0])} readOnlyWhy={L("עריכה רק דרך הצ'אט: בקשו שינוי או אשרו הצעה", "Edit through the chat: ask for a change or accept a proposal")} /> : !error && <p className="muted small" role="status">…</p>}
+        {graph ? <BlueprintCanvas nodes={graph.nodes} path={item.id} graph={graph.name} editable={false} unity={engine === "unity"} onChanged={() => undefined} flash={flash} onSelect={(ids) => setSel([...ids][0])} readOnlyWhy={fileMode ? L("קובץ גרף: לצפייה בלבד. בקשו שינוי בצ'אט", "A graph file is view only. Ask for a change in the chat") : L("עריכה רק דרך הצ'אט: בקשו שינוי או אשרו הצעה", "Edit through the chat: ask for a change or accept a proposal")} /> : !error && <p className="muted small" role="status">…</p>}
       </div>
       <div className="bp-sf-lower">
         {tab === "diff" && change && (

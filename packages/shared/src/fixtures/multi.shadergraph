@@ -1,0 +1,54 @@
+{
+    "m_SGVersion": 3,
+    "m_Type": "UnityEditor.ShaderGraph.GraphData",
+    "m_ObjectId": "g0",
+    "m_Properties": [ { "m_Id": "p1" } ],
+    "m_Groups": [ { "m_Id": "grp1" } ],
+    "m_Nodes": [ { "m_Id": "n1" }, { "m_Id": "n2" }, { "m_Id": "n3" } ],
+    "m_Edges": [
+        { "m_OutputSlot": { "m_Node": { "m_Id": "n1" }, "m_SlotId": 0 }, "m_InputSlot": { "m_Node": { "m_Id": "n2" }, "m_SlotId": 0 } },
+        { "m_OutputSlot": { "m_Node": { "m_Id": "n2" }, "m_SlotId": 2 }, "m_InputSlot": { "m_Node": { "m_Id": "n3" }, "m_SlotId": 0 } }
+    ]
+}
+
+{
+    "m_Type": "UnityEditor.ShaderGraph.Internal.ColorShaderProperty",
+    "m_ObjectId": "p1",
+    "m_Name": "Tint"
+}
+
+{
+    "m_Type": "UnityEditor.ShaderGraph.GroupData",
+    "m_ObjectId": "grp1",
+    "m_Title": "Color \"setup\" {braces}"
+}
+
+{
+    "m_Type": "UnityEditor.ShaderGraph.PropertyNode",
+    "m_ObjectId": "n1",
+    "m_Group": { "m_Id": "grp1" },
+    "m_Property": { "m_Id": "p1" },
+    "m_DrawState": { "m_Position": { "x": -400.0, "y": 10.0, "width": 100.0, "height": 34.0 } },
+    "m_Slots": [ { "m_Id": "s1" } ]
+}
+
+{
+    "m_Type": "UnityEditor.ShaderGraph.MultiplyNode",
+    "m_ObjectId": "n2",
+    "m_DrawState": { "m_Position": { "x": -200.0, "y": 0.0, "width": 120.0, "height": 120.0 } },
+    "m_Slots": [ { "m_Id": "s2" }, { "m_Id": "s3" }, { "m_Id": "s4" } ]
+}
+
+{
+    "m_Type": "UnityEditor.ShaderGraph.BlockNode",
+    "m_ObjectId": "n3",
+    "m_SerializedDescriptor": "SurfaceDescription.BaseColor",
+    "m_DrawState": { "m_Position": { "x": 0.0, "y": 0.0, "width": 200.0, "height": 40.0 } },
+    "m_Slots": [ { "m_Id": "s5" } ]
+}
+
+{ "m_Type": "UnityEditor.ShaderGraph.ColorRGBMaterialSlot", "m_ObjectId": "s1", "m_Id": 0, "m_DisplayName": "Tint", "m_SlotType": 1 }
+{ "m_Type": "UnityEditor.ShaderGraph.DynamicVectorMaterialSlot", "m_ObjectId": "s2", "m_Id": 0, "m_DisplayName": "A", "m_SlotType": 0, "m_Value": { "x": 0.0, "y": 0.0, "z": 0.0, "w": 0.0 } }
+{ "m_Type": "UnityEditor.ShaderGraph.DynamicVectorMaterialSlot", "m_ObjectId": "s3", "m_Id": 1, "m_DisplayName": "B", "m_SlotType": 0, "m_Value": { "x": 2.0, "y": 2.0, "z": 2.0, "w": 2.0 } }
+{ "m_Type": "UnityEditor.ShaderGraph.DynamicVectorMaterialSlot", "m_ObjectId": "s4", "m_Id": 2, "m_DisplayName": "Out", "m_SlotType": 1 }
+{ "m_Type": "UnityEditor.ShaderGraph.ColorRGBMaterialSlot", "m_ObjectId": "s5", "m_Id": 0, "m_DisplayName": "Base Color", "m_SlotType": 0 }

@@ -59,3 +59,25 @@ test("a chat file that is in one of the person's folders remembers it, and Save 
   assert.equal(s.statusCode, 200);
   assert.equal((s.json() as { bak: boolean }).bak, true);
 });
+
+test("export.docx?version=N exports that older version; no version or the current number exports the current one", async () => {
+  const t = await setup();
+  const d = await t.docs.create({ title: "Plan" });
+  await t.docs.update(d.id, (x) => { x.body = "# First draft"; }, true);
+  await t.docs.update(d.id, (x) => { x.body = "# Second draft"; x.title = "Plan 2"; }, true);
+  const cur = (await t.docs.get(d.id))!;
+  const old = cur.versions!.find((v) => v.body.includes("First"))!;
+  assert.ok(old.ver);
+  const text = async (url: string) => {
+    const r = await t.app.inject({ url });
+    assert.equal(r.statusCode, 200);
+    const { importDocx } = await import("../docx-service.js");
+    const imported = await importDocx({ docs: t.docs, assets: { save: async () => ({ id: "x" }) as never, get: async () => undefined }, roots: async () => [t.home] }, { name: "x.docx", data: new Uint8Array(r.rawPayload) });
+    return imported.body;
+  };
+  assert.match(await text(`/api/docs/${d.id}/export.docx?version=${old.ver}`), /First draft/);
+  assert.match(await text(`/api/docs/${d.id}/export.docx`), /Second draft/);
+  assert.match(await text(`/api/docs/${d.id}/export.docx?version=${cur.ver ?? cur.versions!.length + 1}`), /Second draft/);
+  assert.equal((await t.app.inject({ url: `/api/docs/${d.id}/export.docx?version=999` })).statusCode, 404);
+  assert.equal((await t.app.inject({ url: `/api/docs/${d.id}/export.docx?version=abc` })).statusCode, 404);
+});

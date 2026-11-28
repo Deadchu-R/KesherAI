@@ -84,12 +84,15 @@ export function ItemSurface({ item, full, onFull }: SurfacePanelProps) {
  * @param props - `item`: what to show (the panel keys it, so another item starts fresh); `full` and `onFull`: the
  *   panel's full-screen state.
  */
-export function ItemPanel({ item, full, onFull }: { item: PanelItem; full: boolean; onFull: () => void }) {
+export function ItemPanel({ item, full, onFull, onViewVer }: { item: PanelItem; full: boolean; onFull: () => void; /** Told which older version is viewed (its number) or none, for a download beside the panel. */ onViewVer?: (ver: number | null) => void }) {
   const meta = ITEM_KINDS[item.kind];
   const [data, setData] = useState<Loaded | null>(null);
   const [failed, setFailed] = useState("");
   const [viewVer, setViewVer] = useState<number | null>(null);
   const [edit, setEdit] = useState(false);
+  useEffect(() => {
+    onViewVer?.(viewVer);
+  }, [viewVer, onViewVer]);
   const [picked, setPicked] = useState("");
   /** Where the selection is in the document's markdown (for "Edit with AI"), and whether she chose to ask the chat instead. */
   const [span, setSpan] = useState<TextSpan | null>(null);
@@ -142,7 +145,7 @@ export function ItemPanel({ item, full, onFull }: { item: PanelItem; full: boole
       const body = String(shown.body ?? "");
       if (format === "pdf") printDoc(shown.title, view.current?.querySelector(".doc-panel-body")?.innerHTML ?? "");
       else if (format === "md") save(new Blob([`# ${shown.title}\n\n${body}\n`], { type: "text/markdown" }), "md");
-      else downloadDocx(item.id);
+      else downloadDocx(item.id, old?.ver);
     } else if (item.kind === "sheet") {
       const sheet = shown as unknown as Sheet;
       if (format === "csv") save(new Blob([`${String.fromCharCode(0xfeff)}${sheetCsv(sheet)}`], { type: "text/csv;charset=utf-8" }), "csv");

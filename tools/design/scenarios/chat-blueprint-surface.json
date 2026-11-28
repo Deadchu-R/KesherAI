@@ -592,6 +592,154 @@
      "wait": ".bp-sf-change"
     }
    ]
+  },
+  {
+   "id": "ChatBlueprintSurfaceShader",
+   "title": "כלים בצ'אט: סקריפט חזותי. קובץ Shader Graph של Unity (וגם VisualShader של Godot): גרף לקריאה בלבד, בחירת גרסה קודמת להשוואה ושאלה על נוד",
+   "titleEn": "Tools in chat: visual script. A Unity Shader Graph file (and a Godot VisualShader): read-only graph, compare with an older version, ask about a node",
+   "route": "#/c/c12",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 860,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c12",
+     "json": {
+      "id": "c12",
+      "projectId": null,
+      "title": "Shader של מים",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "c12",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "10m"
+        },
+        "type": "user",
+        "text": "תכתוב לי Shader Graph של מים והראה לי מה השתנה מהגרסה הקודמת"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "9m"
+        },
+        "type": "tool_call",
+        "callId": "w1",
+        "name": "write_file",
+        "input": {
+         "path": "Shaders/Water.shadergraph"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "8m"
+        },
+        "type": "tool_result",
+        "callId": "w1",
+        "name": "write_file",
+        "ok": true,
+        "output": "Created Shaders/Water.shadergraph (60 lines)."
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "8m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "הוספתי נוד Time ושיניתי את הכפל. אפשר להשוות לגרסה הקודמת למעלה."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c12/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/conversations/c12/helpers",
+     "json": {
+      "runs": [],
+      "plans": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c12/quick-actions",
+     "json": {
+      "names": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c12/files",
+     "json": {
+      "files": [
+       {
+        "path": "Shaders/Water.shadergraph"
+       },
+       {
+        "path": "Shaders/Water.v1.shadergraph"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c12/files/text?path=Shaders%2FWater.v1.shadergraph",
+     "json": {
+      "path": "Shaders/Water.v1.shadergraph",
+      "text": "{\n    \"m_SGVersion\": 3,\n    \"m_Type\": \"UnityEditor.ShaderGraph.GraphData\",\n    \"m_ObjectId\": \"g0\",\n    \"m_Properties\": [ { \"m_Id\": \"p1\" } ],\n    \"m_Groups\": [ { \"m_Id\": \"grp1\" } ],\n    \"m_Nodes\": [ { \"m_Id\": \"n1\" }, { \"m_Id\": \"n2\" }, { \"m_Id\": \"n3\" } ],\n    \"m_Edges\": [\n        { \"m_OutputSlot\": { \"m_Node\": { \"m_Id\": \"n1\" }, \"m_SlotId\": 0 }, \"m_InputSlot\": { \"m_Node\": { \"m_Id\": \"n2\" }, \"m_SlotId\": 0 } },\n        { \"m_OutputSlot\": { \"m_Node\": { \"m_Id\": \"n2\" }, \"m_SlotId\": 2 }, \"m_InputSlot\": { \"m_Node\": { \"m_Id\": \"n3\" }, \"m_SlotId\": 0 } }\n    ]\n}\n\n{\n    \"m_Type\": \"UnityEditor.ShaderGraph.Internal.ColorShaderProperty\",\n    \"m_ObjectId\": \"p1\",\n    \"m_Name\": \"Tint\"\n}\n\n{\n    \"m_Type\": \"UnityEditor.ShaderGraph.GroupData\",\n    \"m_ObjectId\": \"grp1\",\n    \"m_Title\": \"Color \\\"setup\\\" {braces}\"\n}\n\n{\n    \"m_Type\": \"UnityEditor.ShaderGraph.PropertyNode\",\n    \"m_ObjectId\": \"n1\",\n    \"m_Group\": { \"m_Id\": \"grp1\" },\n    \"m_Property\": { \"m_Id\": \"p1\" },\n    \"m_DrawState\": { \"m_Position\": { \"x\": -400.0, \"y\": 10.0, \"width\": 100.0, \"height\": 34.0 } },\n    \"m_Slots\": [ { \"m_Id\": \"s1\" } ]\n}\n\n{\n    \"m_Type\": \"UnityEditor.ShaderGraph.MultiplyNode\",\n    \"m_ObjectId\": \"n2\",\n    \"m_DrawState\": { \"m_Position\": { \"x\": -200.0, \"y\": 0.0, \"width\": 120.0, \"height\": 120.0 } },\n    \"m_Slots\": [ { \"m_Id\": \"s2\" }, { \"m_Id\": \"s3\" }, { \"m_Id\": \"s4\" } ]\n}\n\n{\n    \"m_Type\": \"UnityEditor.ShaderGraph.BlockNode\",\n    \"m_ObjectId\": \"n3\",\n    \"m_SerializedDescriptor\": \"SurfaceDescription.BaseColor\",\n    \"m_DrawState\": { \"m_Position\": { \"x\": 0.0, \"y\": 0.0, \"width\": 200.0, \"height\": 40.0 } },\n    \"m_Slots\": [ { \"m_Id\": \"s5\" } ]\n}\n\n{ \"m_Type\": \"UnityEditor.ShaderGraph.ColorRGBMaterialSlot\", \"m_ObjectId\": \"s1\", \"m_Id\": 0, \"m_DisplayName\": \"Tint\", \"m_SlotType\": 1 }\n{ \"m_Type\": \"UnityEditor.ShaderGraph.DynamicVectorMaterialSlot\", \"m_ObjectId\": \"s2\", \"m_Id\": 0, \"m_DisplayName\": \"A\", \"m_SlotType\": 0, \"m_Value\": { \"x\": 0.0, \"y\": 0.0, \"z\": 0.0, \"w\": 0.0 } }\n{ \"m_Type\": \"UnityEditor.ShaderGraph.DynamicVectorMaterialSlot\", \"m_ObjectId\": \"s3\", \"m_Id\": 1, \"m_DisplayName\": \"B\", \"m_SlotType\": 0, \"m_Value\": { \"x\": 2.0, \"y\": 2.0, \"z\": 2.0, \"w\": 2.0 } }\n{ \"m_Type\": \"UnityEditor.ShaderGraph.DynamicVectorMaterialSlot\", \"m_ObjectId\": \"s4\", \"m_Id\": 2, \"m_DisplayName\": \"Out\", \"m_SlotType\": 1 }\n{ \"m_Type\": \"UnityEditor.ShaderGraph.ColorRGBMaterialSlot\", \"m_ObjectId\": \"s5\", \"m_Id\": 0, \"m_DisplayName\": \"Base Color\", \"m_SlotType\": 0 }\n"
+     }
+    },
+    {
+     "url": "**/api/conversations/c12/files/text?path=Shaders%2FWater.shadergraph",
+     "json": {
+      "path": "Shaders/Water.shadergraph",
+      "text": "{\n    \"m_SGVersion\": 3,\n    \"m_Type\": \"UnityEditor.ShaderGraph.GraphData\",\n    \"m_ObjectId\": \"g0\",\n    \"m_Properties\": [ { \"m_Id\": \"p1\" } ],\n    \"m_Groups\": [ { \"m_Id\": \"grp1\" } ],\n    \"m_Nodes\": [ { \"m_Id\": \"n1\" }, { \"m_Id\": \"n2\" }, { \"m_Id\": \"n3\" }, { \"m_Id\": \"n4\" } ],\n    \"m_Edges\": [\n        { \"m_OutputSlot\": { \"m_Node\": { \"m_Id\": \"n1\" }, \"m_SlotId\": 0 }, \"m_InputSlot\": { \"m_Node\": { \"m_Id\": \"n2\" }, \"m_SlotId\": 0 } },\n        { \"m_OutputSlot\": { \"m_Node\": { \"m_Id\": \"n2\" }, \"m_SlotId\": 2 }, \"m_InputSlot\": { \"m_Node\": { \"m_Id\": \"n3\" }, \"m_SlotId\": 0 } }\n    ]\n}\n\n{\n    \"m_Type\": \"UnityEditor.ShaderGraph.Internal.ColorShaderProperty\",\n    \"m_ObjectId\": \"p1\",\n    \"m_Name\": \"Tint\"\n}\n\n{\n    \"m_Type\": \"UnityEditor.ShaderGraph.GroupData\",\n    \"m_ObjectId\": \"grp1\",\n    \"m_Title\": \"Color \\\"setup\\\" {braces}\"\n}\n\n{\n    \"m_Type\": \"UnityEditor.ShaderGraph.PropertyNode\",\n    \"m_ObjectId\": \"n1\",\n    \"m_Group\": { \"m_Id\": \"grp1\" },\n    \"m_Property\": { \"m_Id\": \"p1\" },\n    \"m_DrawState\": { \"m_Position\": { \"x\": -400.0, \"y\": 10.0, \"width\": 100.0, \"height\": 34.0 } },\n    \"m_Slots\": [ { \"m_Id\": \"s1\" } ]\n}\n\n{\n    \"m_Type\": \"UnityEditor.ShaderGraph.MultiplyNode\",\n    \"m_ObjectId\": \"n2\",\n    \"m_DrawState\": { \"m_Position\": { \"x\": -200.0, \"y\": 0.0, \"width\": 120.0, \"height\": 120.0 } },\n    \"m_Slots\": [ { \"m_Id\": \"s2\" }, { \"m_Id\": \"s3\" }, { \"m_Id\": \"s4\" } ]\n}\n\n{\n    \"m_Type\": \"UnityEditor.ShaderGraph.BlockNode\",\n    \"m_ObjectId\": \"n3\",\n    \"m_SerializedDescriptor\": \"SurfaceDescription.BaseColor\",\n    \"m_DrawState\": { \"m_Position\": { \"x\": 0.0, \"y\": 0.0, \"width\": 200.0, \"height\": 40.0 } },\n    \"m_Slots\": [ { \"m_Id\": \"s5\" } ]\n}\n\n{ \"m_Type\": \"UnityEditor.ShaderGraph.ColorRGBMaterialSlot\", \"m_ObjectId\": \"s1\", \"m_Id\": 0, \"m_DisplayName\": \"Tint\", \"m_SlotType\": 1 }\n{ \"m_Type\": \"UnityEditor.ShaderGraph.DynamicVectorMaterialSlot\", \"m_ObjectId\": \"s2\", \"m_Id\": 0, \"m_DisplayName\": \"A\", \"m_SlotType\": 0, \"m_Value\": { \"x\": 0.0, \"y\": 0.0, \"z\": 0.0, \"w\": 0.0 } }\n{ \"m_Type\": \"UnityEditor.ShaderGraph.DynamicVectorMaterialSlot\", \"m_ObjectId\": \"s3\", \"m_Id\": 1, \"m_DisplayName\": \"B\", \"m_SlotType\": 0, \"m_Value\": { \"x\": 3.0, \"y\": 3.0, \"z\": 3.0, \"w\": 3.0 } }\n{ \"m_Type\": \"UnityEditor.ShaderGraph.DynamicVectorMaterialSlot\", \"m_ObjectId\": \"s4\", \"m_Id\": 2, \"m_DisplayName\": \"Out\", \"m_SlotType\": 1 }\n{ \"m_Type\": \"UnityEditor.ShaderGraph.ColorRGBMaterialSlot\", \"m_ObjectId\": \"s5\", \"m_Id\": 0, \"m_DisplayName\": \"Base Color\", \"m_SlotType\": 0 }\n\n{ \"m_Type\": \"UnityEditor.ShaderGraph.TimeNode\", \"m_ObjectId\": \"n4\", \"m_DrawState\": { \"m_Position\": { \"x\": -500.0, \"y\": 200.0, \"width\": 90.0, \"height\": 100.0 } }, \"m_Slots\": [] }\n"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".blueprint-card"
+    },
+    {
+     "click": ".blueprint-card >> nth=0"
+    },
+    {
+     "wait": ".bp-sf-canvas svg"
+    },
+    {
+     "click": "[data-node='n2'] >> nth=0"
+    },
+    {
+     "wait": ".bp-sf-ask"
+    }
+   ]
   }
  ]
 }

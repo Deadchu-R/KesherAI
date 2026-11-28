@@ -1,0 +1,10 @@
+{
+    "m_SerializedProperties": [],
+    "m_SerializableNodes": [
+        { "typeInfo": { "fullName": "UnityEditor.ShaderGraph.UVNode" }, "JSONnodeData": "{\"m_GuidSerialized\":\"aaaa\",\"m_Name\":\"UV\",\"m_Position\":{\"x\":10.0,\"y\":20.0,\"width\":100.0,\"height\":50.0},\"m_SerializableSlots\":[{\"typeInfo\":{\"fullName\":\"UnityEditor.ShaderGraph.Vector4MaterialSlot\"},\"JSONnodeData\":\"{\\\"m_Id\\\":0,\\\"m_DisplayName\\\":\\\"Out\\\",\\\"m_SlotType\\\":1}\"}]}" },
+        { "typeInfo": { "fullName": "UnityEditor.ShaderGraph.PBRMasterNode" }, "JSONnodeData": "{\"m_GuidSerialized\":\"bbbb\",\"m_Name\":\"PBR Master\",\"m_Position\":{\"x\":300.0,\"y\":0.0,\"width\":200.0,\"height\":300.0},\"m_SerializableSlots\":[{\"typeInfo\":{\"fullName\":\"UnityEditor.ShaderGraph.ColorRGBMaterialSlot\"},\"JSONnodeData\":\"{\\\"m_Id\\\":0,\\\"m_DisplayName\\\":\\\"Albedo\\\",\\\"m_SlotType\\\":0}\"}]}" }
+    ],
+    "m_SerializableEdges": [
+        { "typeInfo": { "fullName": "UnityEditor.Graphing.Edge" }, "JSONnodeData": "{\"m_OutputSlot\":{\"m_Node\":{\"m_GuidSerialized\":\"aaaa\"},\"m_SlotId\":0},\"m_InputSlot\":{\"m_Node\":{\"m_GuidSerialized\":\"bbbb\"},\"m_SlotId\":0}}" }
+    ]
+}

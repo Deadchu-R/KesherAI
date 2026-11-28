@@ -31,6 +31,19 @@ export interface Doc {
   versions?: Array<{ rev: number; at: string; ver?: number; title: string; body: string }>;
 }
 
+/**
+ * The document as it was at one of its versions ("v3"), for an export of an older version.
+ *
+ * @param d - The document.
+ * @param ver - The version number as shown in the panel ("v3" is 3).
+ * @returns The document itself when `ver` is the current version, a copy with that version's title and text, or undefined when no such version is kept.
+ */
+export function docAtVersion(d: Doc, ver: number): Doc | undefined {
+  if (ver === versionNumber(d)) return d;
+  const v = d.versions?.find((x) => x.ver === ver);
+  return v ? { ...d, title: v.title, body: v.body, ver } : undefined;
+}
+
 /** The documents. */
 export class DocStore extends EventEmitter {
   private writes = Promise.resolve();

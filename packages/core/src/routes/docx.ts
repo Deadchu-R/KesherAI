@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { stat } from "node:fs/promises";
 import { basename, extname } from "node:path";
 import { resolveInWorkspace } from "@kesher/agent";
+import { docAtVersion } from "../docs.js";
 import { DOCX_MIME, MAX_DOCX_BYTES } from "../docx-io.js";
 import { exportDocx, importDocx, saveDocx, type DocxDeps } from "../docx-service.js";
 import { readFile } from "node:fs/promises";
@@ -47,9 +48,13 @@ export async function docxRoutes(app: FastifyInstance, deps: DocxDeps, chatFolde
     }
     return { id: d.id, title: d.title, hash: `#/docs/${d.id}`, ...(d.source ? { path: d.source.path } : {}) };
   });
-  app.get<P>("/api/docs/:id/export.docx", async (req, reply) => {
-    const d = await deps.docs.get(req.params.id);
-    if (!d) return reply.code(404).send({ error: "No such document." });
+  /** Query `version` (the number shown as "v3"): export that older version; left out: the current one. */
+  app.get<P & { Querystring: { version?: string } }>("/api/docs/:id/export.docx", async (req, reply) => {
+    const current = await deps.docs.get(req.params.id);
+    if (!current) return reply.code(404).send({ error: "No such document." });
+    const want = req.query.version;
+    const d = want === undefined || want === "" ? current : /^\d{1,6}$/.test(want) ? docAtVersion(current, Number(want)) : undefined;
+    if (!d) return reply.code(404).send({ error: "No such version of this document." });
     const name = `${[...d.title].filter((c) => c >= " " && !'\\/:*?"<>|'.includes(c)).join("").trim().slice(0, 80) || "Document"}.docx`;
     return reply
       .header("content-type", DOCX_MIME)

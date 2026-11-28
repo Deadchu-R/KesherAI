@@ -46,6 +46,8 @@ export function WordCard({ item }: SurfaceCardProps) {
 export function WordPanel({ item, full, onFull }: SurfacePanelProps) {
   const fromChat = !!item.path && !!item.convId;
   const key = `${item.convId ?? ""}\n${item.path ?? ""}`;
+  /** The older version shown in the panel (its number), so Download .docx exports that one. */
+  const [viewVer, setViewVer] = useState<number | null>(null);
   const [docId, setDocId] = useState(fromChat ? (imported.get(key) ?? "") : item.id);
   const [doc, setDoc] = useState<WordDoc | null>(null);
   const [error, setError] = useState("");
@@ -102,9 +104,9 @@ export function WordPanel({ item, full, onFull }: SurfacePanelProps) {
           {saving ? L("שומר…", "Saving…") : L("שמירה ל-Word", "Save to Word")}
           {state === "dirty" && <span className="word-dot" role="img" aria-label={L("יש שינויים שלא נשמרו", "Unsaved changes")} />}
         </button>
-        <a className="btn word-download" href={withToken(wordExportPath(docId))} download>{L("הורדה כ-.docx", "Download .docx")}</a>
+        <a className="btn word-download" href={withToken(wordExportPath(docId, viewVer))} download>{L("הורדה כ-.docx", "Download .docx")}</a>
       </div>
-      <ItemPanel item={{ kind: "doc", id: docId, ...(item.convId ? { convId: item.convId } : {}), title: name }} full={full} onFull={onFull} />
+      <ItemPanel onViewVer={setViewVer} item={{ kind: "doc", id: docId, ...(item.convId ? { convId: item.convId } : {}), title: name }} full={full} onFull={onFull} />
     </>
   );
 }

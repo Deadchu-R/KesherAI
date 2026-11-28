@@ -28,7 +28,8 @@ import type { ComponentType } from "react";
 import { ITEM_KINDS, itemFromResult as docFromResult, selectionMessage, type ItemKind } from "./doc-items";
 import { CODE_FILES, askMessage, codeFileFromResult } from "./code-surface";
 import { EDITOR_FILES, EDITOR_NAMES, type EditorId } from "./editor-handoff";
-import { BLUEPRINT_TOOLS, blueprintFromResult } from "./blueprint-surface";
+import { BLUEPRINT_TOOLS, blueprintFromResult, graphFileFromResult } from "./blueprint-surface";
+import { GRAPH_FILES } from "@kesher/shared";
 import { IMAGE_FILES, imageFromResult, parseRegionSelection, regionMessage } from "./image-surface";
 import { MODEL_FILES, modelFromResult, partAskMessage } from "./model-surface";
 import { wordFromResult } from "./word-file";
@@ -194,14 +195,16 @@ const IMAGE_SURFACE: ChatSurface = {
 /**
  * Visual scripts: what `unreal_change_graph` / `unity_change_graph` change or propose (BlueprintPanel.tsx: the graph
  * with pan and zoom, the diff view, "Ask about this node", and a proposal reviewed change by change). The accepted
- * changes go back through the same write tool with its approval; the panel writes nothing. No file type: Blueprints
- * and Script Graphs are assets read through the editor bridge, not chat files.
+ * changes go back through the same write tool with its approval; the panel writes nothing. Blueprints and Script
+ * Graphs are assets read through the editor bridge; the chat files Unity `.shadergraph` and Godot visual-shader `.tres`
+ * open the same panel, read from the file (read only, with a diff against another version).
  */
 const BLUEPRINT_SURFACE: ChatSurface = {
   id: "blueprint",
   title: { he: "סקריפט חזותי", en: "Visual script" },
   kinds: ["blueprint"],
-  fromResult: (tool, ok, output) => blueprintFromResult(tool, ok, output),
+  fileTypes: GRAPH_FILES,
+  fromResult: (tool, ok, output) => blueprintFromResult(tool, ok, output) ?? graphFileFromResult(tool, ok, output),
   card: () => import("./BlueprintPanel").then((m) => ({ default: m.BlueprintCard })),
   panel: () => import("./BlueprintPanel").then((m) => ({ default: m.BlueprintPanel })),
   panelClass: "blueprint-panel",

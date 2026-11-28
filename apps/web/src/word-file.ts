@@ -38,5 +38,5 @@ export function wordSaveState(p: { hasFile: boolean; rev: number; savedRev: numb
   return p.rev === p.savedRev ? "clean" : "dirty";
 }
 
-/** The address of a document as a Word file (the server writes it: headings, lists, tables, pictures, right-to-left). */
-export const wordExportPath = (id: string) => `/api/docs/${encodeURIComponent(id)}/export.docx`;
+/** The address of a document as a Word file; `ver` an older version's number ("v3" is 3), none: the current one (the server writes it: headings, lists, tables, pictures, right-to-left). */
+export const wordExportPath = (id: string, ver?: number | null) => `/api/docs/${encodeURIComponent(id)}/export.docx${ver ? `?version=${ver}` : ""}`;
