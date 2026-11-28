@@ -23,7 +23,7 @@ Longer-term plans are in [FUTURE_FEATURES.md](FUTURE_FEATURES.md); research in [
 4. ⬜ Category 3: ✅ sound Cut / Normalize / Silence / Speed + sound mode in the phone editor; ✅ Text and Music in the phone
    video editor (28.11, `media-sound.ts`, `SoundEditor.tsx`, `MediaOverlays.tsx`; boards ChatSoundSurface, PhoneMediaEditorSound/Text/Music);
    ✅ plugin `ui.surfaces` + notes example; ✅ Study / whiteboard / plugin panels from a chat card; Word export
-   ✅ Word export of an older version (`export.docx?version=`, 28.11); ✅ Blueprint: Unity Shader Graph + Godot graphs (28.11); size/speed measure of every surface.
+   ✅ Word export of an older version (`export.docx?version=`, 28.11); ✅ Blueprint: Unity Shader Graph + Godot graphs (28.11); ✅ size measure of every surface (`scripts/measure-surfaces.mjs`, `pnpm measure:surfaces`; budget test `surfaces-budget.test.ts`; gzip beyond the chat page, 28.11: chat page 499 KB, doc/sheet/deck 36, word 39, image 8.3, video/sound 7, code 4.6, blueprint 3.3, model 3.1, scenes 2.8, page 1.9, editors 2.1, control 1.0; the doc surface was in the chat bundle and is lazy now)
 5. ⬜ Releases in sets (~every 3 h): ✅ 0.6.517 (28.11 ~23:50), 0.6.518 by morning; security scan after 5 releases (next at 0.6.519).
 6. ⬜ When research comes back: insights to Roee, tasks in WORK_LIST, design boards rendered (published at 07:00).
 7. ⬜ 07:00: design doc + full night report.

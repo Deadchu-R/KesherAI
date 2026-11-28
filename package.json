@@ -19,6 +19,7 @@
     "test": "node --conditions=source --import tsx --test --test-force-exit --test-timeout=300000 \"packages/*/src/**/*.test.ts\" \"apps/web/src/**/*.test.ts\" \"apps/hub/src/**/*.test.ts\"",
     "test:changed": "node tools/test-changed.js",
     "e2e": "pnpm build:packages && pnpm --filter @kesher/web build && node scripts/e2e.mjs",
+    "measure:surfaces": "node --conditions=source --import tsx scripts/measure-surfaces.mjs",
     "design:render": "node --conditions=source --import tsx tools/design/render.ts",
     "docs:api": "typedoc",
     "create-plugin": "node scripts/create-plugin.mjs",

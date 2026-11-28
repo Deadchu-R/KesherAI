@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+/**
+ * Size budget of every chat surface (scripts/measure-surfaces.mjs). Runs only when the web app was built
+ * (`pnpm -s build`): it reads the vite manifest and fails when a surface is not its own lazy chunk (it sits in the
+ * chat page's bundle) or its gzip size passes its budget. A new surface needs a line here: measure it with
+ * `pnpm measure:surfaces`, then set the budget to about 1.3 times what it shows, rounded up to a whole KB.
+ */
+
+/** Gzip budget in KB of what opening each surface loads beyond the chat page (about 1.3 x the 2026-11-28 measure). */
+const BUDGET_KB: Record<string, number> = {
+  doc: 48,
+  sheet: 48,
+  deck: 48,
+  code: 6,
+  image: 11,
+  blueprint: 5,
+  model: 5,
+  scenes: 4,
+  video: 10,
+  sound: 10,
+  control: 2,
+  word: 51,
+  page: 3,
+  "image-editor": 3,
+  "video-editor": 3,
+  "sound-editor": 3,
+  "model-editor": 3,
+};
+/** Gzip budget in KB of the chat page itself (JS + CSS it loads at start). */
+const CHAT_BUDGET_KB = 649;
+
+// A variable path keeps tsc from type-checking the plain .mjs script.
+const script = "../../../scripts/measure-surfaces.mjs";
+const lib = await import(script);
+const built: boolean = lib.hasBuild();
+const skip = built ? false : "web build output missing: run `pnpm -s build` first to check the surface budgets";
+
+test("every surface is its own lazy chunk and within its gzip budget", { skip }, async () => {
+  const r = await lib.measureSurfaces();
+  const kb = (n: number) => Math.round((n / 1024) * 10) / 10;
+  assert.ok(r.chat.gzip <= CHAT_BUDGET_KB * 1024, `chat page is ${kb(r.chat.gzip)} KB gzip, budget ${CHAT_BUDGET_KB}`);
+  for (const s of r.surfaces as Array<{ id: string; lazy: boolean; gzip: number }>) {
+    assert.ok(s.lazy, `surface "${s.id}" is in the chat bundle: load its panel and card with import() (surfaces.ts "How to add a surface")`);
+    const budget = BUDGET_KB[s.id];
+    assert.ok(budget !== undefined, `surface "${s.id}" has no budget: add it to BUDGET_KB (it measures ${kb(s.gzip)} KB gzip)`);
+    assert.ok(s.gzip <= budget * 1024, `surface "${s.id}" is ${kb(s.gzip)} KB gzip, budget ${budget}`);
+  }
+});
+
+test("every budget belongs to a surface", { skip }, async () => {
+  const ids = new Set((await lib.measureSurfaces()).surfaces.map((s: { id: string }) => s.id));
+  for (const id of Object.keys(BUDGET_KB)) assert.ok(ids.has(id), `budget for unknown surface "${id}"`);
+});

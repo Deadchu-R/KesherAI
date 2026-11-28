@@ -17,4 +17,6 @@ export default defineConfig({
     },
   },
   base: "./",
+  // dist/.vite/manifest.json lists every chunk and what it loads: scripts/measure-surfaces.mjs reads it.
+  build: { manifest: true },
 });

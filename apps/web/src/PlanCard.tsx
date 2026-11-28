@@ -1,7 +1,6 @@
-import { useState } from "react";
+import { Suspense, lazy, useState } from "react";
 import { SPECIALISTS, type HelperRunInfo } from "@kesher/shared";
 import { getLocale, he$ } from "./i18n";
-import { ItemCard } from "./DocPanel";
 import { clock, going, HelperCard, helperIcon, helperKindName, ModelChip, StateMark, stop, useNow } from "./Helpers";
 import { planCollapsed, type PlanView } from "./plan-view";
 
@@ -92,12 +91,19 @@ function Checklist({ r }: { r: HelperRunInfo }) {
   );
 }
 
+/** The report card's module, loaded when a plan with a report first shows (keeps DocPanel out of the chat page's bundle). */
+const ItemCard = lazy(() => import("./DocPanel").then((m) => ({ default: m.ItemCard })));
+
 /** The research report's card, opened beside the chat (DocPanel). */
 function ReportDoc({ v, convId, live = false }: { v: PlanView; convId: string; live?: boolean }) {
   const d = v.plan.doc;
   if (!d) return null;
   // `live`: it just came while the chat works, so it opens beside the chat by itself on a wide screen.
-  return <ItemCard item={{ kind: "doc", id: d.id, convId, title: d.title }} {...(d.ver ? { ver: d.ver } : {})} live={live} />;
+  return (
+    <Suspense fallback={null}>
+      <ItemCard item={{ kind: "doc", id: d.id, convId, title: d.title }} {...(d.ver ? { ver: d.ver } : {})} live={live} />
+    </Suspense>
+  );
 }
 
 /**
