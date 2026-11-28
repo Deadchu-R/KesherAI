@@ -142,6 +142,8 @@ export class ConversationManager {
   /** Outside agents' session ids, saved with the chat. */
   private readonly agentSessions = new Map<string, string>();
   private readonly sessions = new Map<string, AgentSession>();
+  /** Opens in progress, by conversation id (see `open`). */
+  private readonly opening = new Map<string, Promise<{ session: AgentSession; conversation: Conversation } | undefined>>();
   /** Routing by meaning (tool-router.ts): words, and a tiny call to the built-in engine when it runs. */
   private readonly router = new ToolRouter({ ask: () => this.deps.routeAsk?.() });
   /** "Auto" as a chat model (auto-model.ts): per message, which of the user's models answers. */
@@ -890,6 +892,18 @@ export class ConversationManager {
    * @returns The session and the conversation record, or `undefined`.
    */
   async open(id: string): Promise<{ session: AgentSession; conversation: Conversation } | undefined> {
+    // Two callers at once (the page loading a new chat while its first message is sent) must get the SAME session: building
+    // one takes several awaits, and a second session would replace the first, which then runs the turn unseen (found by the
+    // e2e suite: a phone's first message sometimes never showed).
+    const pending = this.opening.get(id);
+    if (pending) return pending;
+    const p = this.openNow(id).finally(() => this.opening.delete(id));
+    this.opening.set(id, p);
+    return p;
+  }
+
+  /** Builds (or finds) the session of a conversation; `open` makes sure only one runs at a time per conversation. */
+  private async openNow(id: string): Promise<{ session: AgentSession; conversation: Conversation } | undefined> {
     const conversation = await this.deps.library.getConversation(id);
     if (!conversation) return undefined;
     this.teamCache.set(id, conversation.team ?? []);
