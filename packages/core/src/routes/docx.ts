@@ -45,9 +45,10 @@ export async function docxRoutes(app: FastifyInstance, deps: DocxDeps, chatFolde
         return importDocx(deps, { name: basename(full), data: new Uint8Array(await readFile(full)) });
       });
     } else if (typeof b.path === "string" && b.path) {
-      d = await importDocx(deps, { path: b.path });
-      const path = b.path;
-      bytes = async () => new Uint8Array(await readFile(d.source?.path ?? path));
+      const doc = await importDocx(deps, { path: b.path });
+      const path = doc.source?.path ?? b.path;
+      d = doc;
+      bytes = async () => new Uint8Array(await readFile(path));
     } else {
       const data = Buffer.from(String(b.data ?? ""), "base64");
       if (!data.length) throw Object.assign(new Error("Give a path or the file."), { statusCode: 400 });
