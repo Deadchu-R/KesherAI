@@ -276,7 +276,7 @@ export function claudeCode(p: { root: string }): NonNullable<TaskInboxDeps["clau
  *   tasks run on its "gemini" provider), and the chats (OpenCode Go code tasks run in code chats).
  * @returns The inbox (fetching starts when it is on).
  */
-export function buildTaskInbox(p: { config: KesherConfig; root: string; board: TaskBoard; notifier: Notifier; guard: GpuGuard; registry: ProviderRegistry; freeCloud?: FreeCloudPool; chats?: () => ConversationManager; localChat?: () => string | undefined; watchdog?: WatchdogModel; githubToken?: () => string | undefined; draining?: () => boolean; lightPaused?: () => string[]; selfWorkDown?: () => boolean }): TaskInbox {
+export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel"]; config: KesherConfig; root: string; board: TaskBoard; notifier: Notifier; guard: GpuGuard; registry: ProviderRegistry; freeCloud?: FreeCloudPool; chats?: () => ConversationManager; localChat?: () => string | undefined; watchdog?: WatchdogModel; githubToken?: () => string | undefined; draining?: () => boolean; lightPaused?: () => string[]; selfWorkDown?: () => boolean }): TaskInbox {
   // The inbox's own fetches and pushes use the GitHub device sign-in's token when there is one (through the
   // environment only, never the remote URL); task programs ("run") never get it.
   const git = runner("git", false, (args) => {
@@ -320,6 +320,7 @@ export function buildTaskInbox(p: { config: KesherConfig; root: string; board: T
     runs: new DispatchRuns(join(p.root, "dispatch-runs.jsonl")),
     // The dispatcher's decision log (D6): each "auto" assignment and reorder, newest 1000 kept.
     dispatchLog: new DispatchLog(join(p.root, "dispatch-log.jsonl")),
+    ...(p.dispatchModel ? { dispatchModel: p.dispatchModel } : {}),
     // Antigravity's quota from its own local language server, read-only (antigravity-quota.ts).
     agQuota: (why) => readAntigravityQuota(why ? { why } : {}),
     git,

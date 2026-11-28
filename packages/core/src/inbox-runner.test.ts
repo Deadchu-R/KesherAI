@@ -1120,12 +1120,12 @@ test("inbox: an ended run adds one row to the dispatcher's run results, and the 
 const DISPATCH_TASK = (id: string, risk = "low", priority = "") => RESEARCH_TASK(id).replace("risk: low", `risk: ${risk}${priority ? `\npriority: ${priority}` : ""}`);
 
 /** An inbox (paused: nothing runs) whose run results favour GhostCLI on research by far; GhostCLI is connected. */
-async function dispatchInbox(tasks: Record<string, string>, dispatch?: { on?: boolean; exploration?: number }) {
+async function dispatchInbox(tasks: Record<string, string>, dispatch?: { on?: boolean; exploration?: number; model?: string; threads?: number }, extra: Partial<ConstructorParameters<typeof TaskInbox>[0]> = {}, even = false) {
   const { root, repo } = await setup(tasks);
   const runs = new DispatchRuns(join(root, "dispatch-runs.jsonl"));
   for (let i = 0; i < 10; i++) {
-    await runs.append({ at: i, id: `g${i}`, executor: "gemini", model: "", kind: "research", cls: "research", risk: "low", ok: i < 1, status: i < 1 ? "done" : "failed", minutes: 2 });
-    await runs.append({ at: i, id: `c${i}`, executor: "ghostcli", model: "m", kind: "research", cls: "research", risk: "low", ok: i < 9, status: i < 9 ? "done" : "failed", minutes: 2 });
+    await runs.append({ at: i, id: `g${i}`, executor: "gemini", model: "", kind: "research", cls: "research", risk: "low", ok: even || i < 1, status: even || i < 1 ? "done" : "failed", minutes: 2 });
+    await runs.append({ at: i, id: `c${i}`, executor: "ghostcli", model: "m", kind: "research", cls: "research", risk: "low", ok: even || i < 9, status: even || i < 9 ? "done" : "failed", minutes: 2 });
   }
   const log = new DispatchLog(join(root, "dispatch-log.jsonl"));
   const no = () => Promise.reject(new Error("not in tests"));
@@ -1141,6 +1141,7 @@ async function dispatchInbox(tasks: Record<string, string>, dispatch?: { on?: bo
     coder: { ready: () => false, models: async () => [], run: no, free: { ghostcli: { ready: () => true, models: async () => [] } } },
     runs,
     dispatchLog: log,
+    ...extra,
   });
   return { root, inbox, log };
 }
@@ -1155,7 +1156,7 @@ test("dispatcher on: an auto task goes to the top pick, waiting rows get their r
     assert.equal(order("r-20261128-92").rank, 1, "the urgent one first although it came second");
     assert.equal(order("r-20261128-91").rank, 2);
     assert.match(order("r-20261128-92").reason.he, /^ראשון: דחוף, GhostCLI: 9\/10 הצליחו במחקר/);
-    assert.deepEqual(st.settings.dispatch, { on: true, exploration: 0.3 });
+    assert.deepEqual(st.settings.dispatch, { on: true, exploration: 0.3, threads: 4 });
     const rows = await log.newest();
     assert.equal(rows.filter((r) => r.what === "assign").length, 2);
     assert.ok(rows.every((r) => r.executor === "ghostcli" && r.excluded.some((e) => e.executor === "claude")));
@@ -1182,8 +1183,91 @@ test("dispatcher: the hard rules hold (a sensitive task never goes to GhostCLI o
     assert.deepEqual(st.tasks.map((t) => t.runBy), ["gemini", "gemini"], "the routing table, as before the dispatcher");
     assert.ok(st.tasks.every((t) => t.order === undefined));
     assert.deepEqual(await off.log.newest(), []);
-    assert.deepEqual(st.settings.dispatch, { on: false, exploration: 0.3 });
+    assert.deepEqual(st.settings.dispatch, { on: false, exploration: 0.3, threads: 4 });
   } finally {
     rmSync(off.root, { recursive: true, force: true });
+  }
+});
+
+/** A fake dispatcher model: every call is answered by `answer(system)`; counts the calls. */
+function fakeDispatchModel(answer: (system: string) => string) {
+  const seen = { asks: 0, models: [] as string[], threads: [] as number[] };
+  return {
+    seen,
+    dep: {
+      ask: async (model: string, threads: number) => {
+        seen.models.push(model);
+        seen.threads.push(threads);
+        return async (system: string) => (seen.asks++, answer(system));
+      },
+      peakRssMb: async () => 1800,
+    },
+  };
+}
+
+test("dispatcher model (D3): a near-tie goes to the model's pick among the allowed, its reason is logged in both languages; no model setting = nothing asked", async () => {
+  const fake = fakeDispatchModel(() => JSON.stringify({ pick: "gemini", he: "מהיר יותר כאן", en: "faster here" }));
+  const on = await dispatchInbox({ "r-20261128-96": DISPATCH_TASK("r-20261128-96") }, { model: "Qwen3.5-2B-Q4_K_M.gguf", threads: 6 }, { dispatchModel: fake.dep }, true);
+  try {
+    await on.inbox.sync();
+    assert.equal((await on.inbox.task("r-20261128-96")).runBy, "gemini", "equal scores: the model's pick of the two allowed");
+    const row = (await on.log.newest())[0]!;
+    assert.deepEqual([row.reason, row.reasonHe], ["faster here", "מהיר יותר כאן"]);
+    assert.deepEqual([fake.seen.models, fake.seen.threads], [["Qwen3.5-2B-Q4_K_M.gguf"], [6]]);
+  } finally {
+    rmSync(on.root, { recursive: true, force: true });
+  }
+  // The same data with no model set: the model is never asked and the log row has no Hebrew reason from it.
+  const quiet = fakeDispatchModel(() => "{}");
+  const off = await dispatchInbox({ "r-20261128-97": DISPATCH_TASK("r-20261128-97") }, undefined, { dispatchModel: quiet.dep }, true);
+  try {
+    await off.inbox.sync();
+    assert.equal(quiet.seen.asks, 0);
+    assert.equal((await off.log.newest())[0]!.reasonHe, undefined);
+  } finally {
+    rmSync(off.root, { recursive: true, force: true });
+  }
+});
+
+test("dispatcher model (D3): a game (busy PC) pauses it, a model that names a forbidden executor changes nothing, hard rules hold", async () => {
+  const evil = fakeDispatchModel(() => JSON.stringify({ pick: "claude", he: "x", en: "x" }));
+  const base = await dispatchInbox({ "r-20261128-98": DISPATCH_TASK("r-20261128-98") }, { model: "m.gguf" }, { dispatchModel: evil.dep }, true);
+  let ghostcli: string;
+  try {
+    await base.inbox.sync();
+    ghostcli = (await base.inbox.task("r-20261128-98")).runBy;
+    assert.notEqual(ghostcli, "claude");
+    assert.ok(evil.seen.asks >= 1);
+  } finally {
+    rmSync(base.root, { recursive: true, force: true });
+  }
+  const game = fakeDispatchModel(() => JSON.stringify({ pick: "gemini", he: "x", en: "x" }));
+  const busy = await dispatchInbox({ "r-20261128-99": DISPATCH_TASK("r-20261128-99") }, { model: "m.gguf" }, { dispatchModel: game.dep, busy: async () => ({ free: false, reasons: ["game"], games: 1 }) }, true);
+  try {
+    await busy.inbox.sync();
+    assert.equal(game.seen.asks, 0, "the model is not asked while a game runs");
+    assert.equal((await busy.inbox.task("r-20261128-99")).runBy, ghostcli, "the plain scorer decides");
+    await assert.rejects(busy.inbox.dispatchMeasure("m.gguf"), /busy/);
+  } finally {
+    rmSync(busy.root, { recursive: true, force: true });
+  }
+});
+
+test("dispatcher model (D3): the measure route's result has the documented shape", async () => {
+  const fake = fakeDispatchModel((system) => (system.startsWith("You sort") ? "{\"cls\":\"code\"}" : JSON.stringify({ pick: "ghostcli", he: "א", en: "a" })));
+  const t = await dispatchInbox({ "r-20261128-81": DISPATCH_TASK("r-20261128-81") }, { threads: 3 }, { dispatchModel: fake.dep });
+  try {
+    const m = await t.inbox.dispatchMeasure("Gemma-3-1B.gguf");
+    assert.deepEqual(Object.keys(m).sort(), ["calls", "model", "ms", "parsed", "peakRssMb", "samples", "threads", "withinBudget"]);
+    assert.deepEqual([m.model, m.threads, m.samples, m.peakRssMb, m.parsed === m.calls], ["Gemma-3-1B.gguf", 3, 10, 1800, true]);
+    assert.deepEqual(Object.keys(m.ms), ["p50", "p95"]);
+  } finally {
+    rmSync(t.root, { recursive: true, force: true });
+  }
+  const none = await dispatchInbox({ "r-20261128-82": DISPATCH_TASK("r-20261128-82") }, undefined);
+  try {
+    await assert.rejects(none.inbox.dispatchMeasure("x.gguf"), /engine/);
+  } finally {
+    rmSync(none.root, { recursive: true, force: true });
   }
 });

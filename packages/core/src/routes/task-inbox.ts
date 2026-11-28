@@ -9,7 +9,7 @@ import type { KesherServices } from "../services.js";
 import { validBranchName } from "../task-inbox.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
 import { usageQueryOf } from "../usage-log.js";
-import { cleanFailoverOrder, dispatchConfigOf, FAILOVER_DEFAULTS, FAILOVER_TARGETS, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
+import { cleanFailoverOrder, DISPATCH_MODEL_PATTERN, dispatchConfigOf, FAILOVER_DEFAULTS, FAILOVER_TARGETS, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
 
 /**
  * The task inbox (inbox-runner.ts): the queue, a task's page, Run / Stop / Skip, answers to the PC's "Run this task
@@ -60,6 +60,15 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
 
   /** The dispatcher's run results (dispatch-runs.ts), summed per executor, model and task class. */
   app.get("/api/task-inbox/dispatch/stats", async () => ({ stats: await inbox.dispatchStats() }));
+  /**
+   * Measures a small CPU model as the dispatcher's helper (D3): 10 fixed sample tasks through it; ms per pick (p50/p95),
+   * the engine's peak memory and how many answers parsed. `{model}`: a GGUF file name in the models folder.
+   */
+  app.post<{ Body: { model?: unknown } }>("/api/task-inbox/dispatch/measure", async (req, reply) => {
+    const model = req.body?.model;
+    if (typeof model !== "string" || !DISPATCH_MODEL_PATTERN.test(model)) return reply.code(400).send({ error: "model must be a GGUF file name from the models folder." });
+    return inbox.dispatchMeasure(model).catch((e) => failed(reply, e));
+  });
   /** The dispatcher's decision log (D6): the newest rows first, `?limit=` 1-1000 (default 100). */
   app.get<{ Querystring: { limit?: string } }>("/api/task-inbox/dispatch/log", async (req) => {
     const n = Number(req.query.limit ?? 100);
@@ -262,6 +271,16 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
           const n = Number(o.exploration);
           if (!Number.isFinite(n)) throw new Error("The dispatcher's exploration must be a number from 0 to 1.");
           dc.exploration = Math.min(1, Math.max(0, n));
+        }
+        if (o.model !== undefined) {
+          if (o.model === "" || o.model === null) delete dc.model;
+          else if (typeof o.model === "string" && DISPATCH_MODEL_PATTERN.test(o.model)) dc.model = o.model;
+          else throw new Error("The dispatcher's model must be a GGUF file name from the models folder.");
+        }
+        if (o.threads !== undefined) {
+          const n = Number(o.threads);
+          if (!Number.isFinite(n)) throw new Error("The dispatcher's threads must be a number from 1 to 16.");
+          dc.threads = Math.min(16, Math.max(1, Math.floor(n)));
         }
         cur.dispatch = dc;
       }

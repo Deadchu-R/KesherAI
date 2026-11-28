@@ -346,6 +346,9 @@ export const KesherConfigSchema = z.object({
         .object({
           on: z.boolean().default(true),
           exploration: z.number().min(0).max(1).default(0.3),
+          // The small CPU model (D3): a GGUF file name in the models folder; unset = off.
+          model: z.string().regex(/^[\w.+-]{1,200}$/).optional(),
+          threads: z.number().int().min(1).max(16).default(4),
         })
         .optional(),
       maxMinutes: z.number().int().min(1).max(480).default(120),

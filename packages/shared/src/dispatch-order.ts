@@ -17,13 +17,25 @@ export interface DispatchConfig {
   on: boolean;
   /** How much the scorer tries executors with few runs (UCB1's constant, 0-1; default 0.3). */
   exploration: number;
+  /**
+   * The small model on the processor (D3, dispatch-ask.ts), as a GGUF file name in the models folder. Unset (default):
+   * off, the plain scorer decides everything. Set: it classifies tasks the words do not, breaks near-ties and writes
+   * the one-line reason; it never overrides a hard rule.
+   */
+  model?: string;
+  /** Processor threads for that model (1-16; default 4). */
+  threads: number;
 }
 
-/** The defaults. */
-export const DISPATCH_CONFIG_DEFAULTS: DispatchConfig = { on: true, exploration: 0.3 };
+/** The defaults (the model is unset: off). */
+export const DISPATCH_CONFIG_DEFAULTS: DispatchConfig = { on: true, exploration: 0.3, threads: 4 };
+
+/** The most a model file name may be (the same shape as the CPU pool's `chatModel`: no folders). */
+export const DISPATCH_MODEL_PATTERN = /^[\w.+-]{1,200}$/;
 
 /**
- * The dispatcher's settings with the defaults filled in and `exploration` clamped to 0-1 (a bad number = the default).
+ * The dispatcher's settings with the defaults filled in, `exploration` clamped to 0-1 and `threads` to 1-16 (a bad
+ * number = the default); a `model` that is not a plain file name is dropped (= off).
  *
  * @param given - What the config holds, if anything.
  * @returns The settings.
@@ -32,7 +44,10 @@ export function dispatchConfigOf(given?: Partial<DispatchConfig>): DispatchConfi
   const on = typeof given?.on === "boolean" ? given.on : DISPATCH_CONFIG_DEFAULTS.on;
   const x = Number(given?.exploration);
   const exploration = given?.exploration === undefined || !Number.isFinite(x) ? DISPATCH_CONFIG_DEFAULTS.exploration : Math.min(1, Math.max(0, x));
-  return { on, exploration };
+  const t = Math.floor(Number(given?.threads));
+  const threads = given?.threads === undefined || !Number.isFinite(t) ? DISPATCH_CONFIG_DEFAULTS.threads : Math.min(16, Math.max(1, t));
+  const model = typeof given?.model === "string" && DISPATCH_MODEL_PATTERN.test(given.model) ? given.model : undefined;
+  return { on, exploration, threads, ...(model ? { model } : {}) };
 }
 
 /** The weight of each priority in the urgency (absent = normal). */
@@ -149,6 +164,8 @@ export interface DispatchLogRow {
   score: number;
   /** Why, in English (one line). */
   reason: string;
+  /** The same in Hebrew, when the small model wrote it (D3). */
+  reasonHe?: string;
   /** The executors a hard rule left out (assign only; empty otherwise). */
   excluded: DispatchExcluded[];
 }

@@ -263,10 +263,11 @@ export function isSimpleTurn(text: string, groups: readonly string[]): boolean {
  * The call is pinned to the engine's "other" slot when it has one per agent kind (llamaCppFields), so the router's
  * tiny prompt never pushes the chat's long prompt out of the main slot's cache.
  *
- * @param e - Where the engine listens, its key, whether a model is loaded now, and its slots (for the pin).
+ * @param e - Where the engine listens, its key, whether a model is loaded now, its slots (for the pin) and the most
+ *   tokens an answer may have (default 40, enough for the router's group list).
  * @returns The call, or undefined while no model is loaded.
  */
-export function engineAsk(e: { baseUrl: () => string; apiKey: string; ready: () => boolean; slots?: () => number; parallelChats?: () => number }): AskJson | undefined {
+export function engineAsk(e: { baseUrl: () => string; apiKey: string; ready: () => boolean; slots?: () => number; parallelChats?: () => number; maxTokens?: number }): AskJson | undefined {
   if (!e.ready()) return undefined;
   return async (system, user, schema, signal) => {
     const res = await fetch(`${e.baseUrl()}/chat/completions`, {
@@ -275,7 +276,7 @@ export function engineAsk(e: { baseUrl: () => string; apiKey: string; ready: () 
       body: JSON.stringify({
         messages: [{ role: "system", content: system }, { role: "user", content: user }],
         temperature: 0,
-        max_tokens: 40,
+        max_tokens: e.maxTokens ?? 40,
         ...llamaCppFields("other", e.slots?.() ?? 0, e.parallelChats?.() ?? 1),
         chat_template_kwargs: { enable_thinking: false },
         response_format: { type: "json_schema", json_schema: { name: "route", schema } },

@@ -38,6 +38,7 @@ import { Knowledge } from "./knowledge.js";
 import { Semantic } from "./semantic.js";
 import { Tailscale } from "./tailscale.js";
 import { ensureEngine, loadModel, modelsOnComputer } from "./routes/engine.js";
+import { buildDispatchEngine } from "./server/build-dispatch-engine.js";
 import { SIDE_PROVIDER, SideEngine, sideEngineOf } from "./side-engine.js";
 import { buildTranslator, findTranslationFile } from "./server/build-translator.js";
 import type { HelperEngine } from "./chat-helpers.js";
@@ -737,7 +738,14 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   });
   // Agent worktrees (GBs of packages each) go next to the models folder when that is on another drive than Windows.
   setWorktreesRoot(resolveWorktreesDir(config.worktreesDir, paths.models));
+  // The dispatcher's small model (D3): its own CPU-only engine for the GGUF the setting names; loaded on first use.
+  const dispatchEngine = buildDispatchEngine({
+    dir: paths.engines, config, binary: () => engine.status().binaryPath,
+    resolve: async (name) => (await modelsOnComputer(services).catch(() => [])).find((m) => m.path.replace(/\\/g, "/").endsWith(`/${name}`))?.path,
+    log: (line) => console.info(`[task-inbox] ${line}`),
+  });
   const taskInbox = buildTaskInbox({
+    dispatchModel: { ask: (model, threads) => dispatchEngine.ask(model, threads), peakRssMb: () => dispatchEngine.peakRssMb() },
     config, root: paths.root, board: taskBoard, notifier, guard, registry, freeCloud, chats: () => services.conversations, watchdog,
     githubToken: () => github.pushToken(),
     draining: () => updateDrain.pending,
@@ -1133,6 +1141,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   claudeUsage.start();
   app.addHook("onClose", async () => claudeUsage.stop());
   app.addHook("onClose", async () => services.cpuModels?.stop());
+  app.addHook("onClose", async () => dispatchEngine.stop());
   await claudeUsageRoutes(app, claudeUsage);
   await resetRoutes(app, { root: paths.root, justReset: resetBackup, restartApp: options.restartApp, canReinstall: !!options.updates, reinstall: () => updater.reinstall() });
   const { accessLog, deviceKeys } = setupRemoteAccess(app, { paths, config, persist, notifier, apiKeys });

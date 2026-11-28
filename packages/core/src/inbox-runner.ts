@@ -8,7 +8,9 @@ import type { AcpAgent, AcpHandlers, AcpPermission } from "./acp.js";
 import { optionFor } from "./acp-chat.js";
 import { changesVersion, checkPaths, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
 import { isPrivacySkip } from "./privacy-guard.js";
+import { DispatchAsk, measureDispatch, type DispatchMeasure } from "./dispatch-ask.js";
 import { DispatchLog, DispatchRuns, runRowOf } from "./dispatch-runs.js";
+import type { AskJson } from "./tool-router.js";
 import { createSessionWorktree, excludeWorktrees, runBaseCommit, sweepWorktrees, tidyWorktreesRoot, worktreeFolder, type Git } from "./session-worktrees.js";
 import { heavyGate } from "./heavy-gate.js";
 import { UsageLog, baselineOf, overBaseline, type UsageEntry } from "./usage-log.js";
@@ -81,6 +83,11 @@ export interface TaskInboxDeps {
   runs?: DispatchRuns;
   /** The dispatcher's decision log (D6, dispatch-runs.ts): one row per "auto" assignment and reorder. Absent: nothing is logged. */
   dispatchLog?: DispatchLog;
+  /**
+   * The dispatcher's small CPU model (D3, dispatch-ask.ts): the JSON call for a model file with a thread count, and the
+   * engine's peak memory. Absent: the setting `dispatch.model` does nothing and the plain scorer decides.
+   */
+  dispatchModel?: { ask: (model: string, threads: number) => Promise<AskJson | undefined>; peakRssMb: () => Promise<number | undefined> };
   /**
    * Small research tasks with the user's free "gemini" provider (route B; absent: none can run). `ready` says whether
    * that provider is configured; `run` writes the report for a question (deep-research.ts `researchReport`) and throws
@@ -1003,13 +1010,48 @@ export class TaskInbox {
     if (routed === "claude" || routed === "opus") return routed;
     const view: InboxTaskView = { ...spec, runBy: routed, branch: branchFor(spec, routed), status: "waiting" };
     const fo: FailoverSettings = { ...FAILOVER_DEFAULTS, ...this.s.failover };
-    const r = scoreExecutors({ ...this.failoverTask(view), cls: taskClassOf(view) }, await this.dispatchStats().catch(() => [] as DispatchStat[]), this.failoverRooms(view), fo, { explore: this.dc.exploration });
+    const stats = await this.dispatchStats().catch(() => [] as DispatchStat[]);
+    const rooms = this.failoverRooms(view);
+    const score = (cls: ReturnType<typeof taskClassOf>) => scoreExecutors({ ...this.failoverTask(view), cls }, stats, rooms, fo, { explore: this.dc.exploration });
+    // The small CPU model (D3), only when the setting names one: it can classify, break a near-tie among the scorer's
+    // allowed top two and write the reason. Off (default): the plain scorer, exactly as before.
+    const asker = this.dc.model ? await this.dispatchAsker(this.dc.model) : undefined;
+    const dec = await asker?.decide({ title: spec.title, ...(spec.goal ? { goal: spec.goal } : {}) }, taskClassOf(view), score);
+    const r = dec?.ranking ?? score(taskClassOf(view));
     const top = r.picks[0];
     const kept = r.picks.find((p) => p.executor === routed);
-    const chosen = !top || (kept && kept.score >= top.score) ? kept ?? { executor: routed, score: 0, reason: { he: "", en: "no executor may take it now; the routing table's pick waits" } } : top;
+    const byModel = dec?.executor ? r.picks.find((p) => p.executor === dec.executor) : undefined;
+    const chosen = byModel ?? (!top || (kept && kept.score >= top.score) ? kept ?? { executor: routed, score: 0, reason: { he: "", en: "no executor may take it now; the routing table's pick waits" } } : top);
     const to = chosen.executor as Exclude<InboxTaskSpec["executor"], "auto">;
-    void this.d.dispatchLog?.append({ at: this.now(), what: "assign", id: spec.id, executor: to, score: chosen.score, reason: chosen.reason.en, excluded: r.excluded });
+    // The model's reason only describes the executor it was shown as the scorer's pick or its own tie-break choice.
+    const why = dec?.reason && (byModel || chosen === top) ? dec.reason : undefined;
+    void this.d.dispatchLog?.append({ at: this.now(), what: "assign", id: spec.id, executor: to, score: chosen.score, reason: why?.en ?? chosen.reason.en, ...(why ? { reasonHe: why.he } : {}), excluded: r.excluded });
     return to;
+  }
+
+  /** The small model's asker for a model file (D3), or undefined when there is no engine for it. It pauses while the PC is busy. */
+  private async dispatchAsker(model: string): Promise<DispatchAsk | undefined> {
+    const m = this.d.dispatchModel;
+    if (!m) return undefined;
+    const ask = await m.ask(model, this.dc.threads).catch(() => undefined);
+    return ask ? new DispatchAsk({ ask, paused: () => this.busyNow(), now: () => Date.now() }) : undefined;
+  }
+
+  /**
+   * Measures a small CPU model as the dispatcher's helper (POST /api/task-inbox/dispatch/measure): 10 fixed sample
+   * tasks through it. Refused while the PC is busy, since it would take the game's processor.
+   *
+   * @param model - A GGUF file name in the models folder.
+   * @returns Time per pick (p50/p95), peak memory, how many answers parsed.
+   */
+  async dispatchMeasure(model: string): Promise<DispatchMeasure> {
+    const m = this.d.dispatchModel;
+    if (!m) throw new Error("The dispatcher's model needs the engine on this computer.");
+    if (await this.busyNow()) throw new Error("The PC is busy (a game or a heavy program); measure when it is free.");
+    const threads = this.dc.threads;
+    const ask = await m.ask(model, threads);
+    if (!ask) throw new Error("Install the engine first (Models → Chat), and put the model file in the models folder.");
+    return measureDispatch(ask, { model, threads, peakRssMb: m.peakRssMb });
   }
 
   /** The newest decision-log rows, newest first (GET /api/task-inbox/dispatch/log; none without a log). */

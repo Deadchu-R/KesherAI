@@ -46,10 +46,19 @@ test("orderQueue: urgent and older first, likely success before unlikely, out of
 });
 
 test("dispatchConfigOf: defaults on and 0.3; exploration clamped to 0-1; bad values = defaults", () => {
-  assert.deepEqual(dispatchConfigOf(), { on: true, exploration: 0.3 });
-  assert.deepEqual(dispatchConfigOf({ on: false, exploration: 4 }), { on: false, exploration: 1 });
-  assert.deepEqual(dispatchConfigOf({ exploration: -1 }), { on: true, exploration: 0 });
-  assert.deepEqual(dispatchConfigOf({ on: "yes" as never, exploration: "x" as never }), { on: true, exploration: 0.3 });
+  assert.deepEqual(dispatchConfigOf(), { on: true, exploration: 0.3, threads: 4 });
+  assert.deepEqual(dispatchConfigOf({ on: false, exploration: 4 }), { on: false, exploration: 1, threads: 4 });
+  assert.deepEqual(dispatchConfigOf({ exploration: -1 }), { on: true, exploration: 0, threads: 4 });
+  assert.deepEqual(dispatchConfigOf({ on: "yes" as never, exploration: "x" as never }), { on: true, exploration: 0.3, threads: 4 });
+});
+
+test("dispatchConfigOf: the model is a plain file name (else off); threads clamped to 1-16", () => {
+  assert.equal(dispatchConfigOf({ model: "Qwen3.5-2B-Q4_K_M.gguf" }).model, "Qwen3.5-2B-Q4_K_M.gguf");
+  assert.equal("model" in dispatchConfigOf({ model: "../x.gguf" }), false);
+  assert.equal("model" in dispatchConfigOf({ model: "" }), false);
+  assert.equal(dispatchConfigOf({ threads: 99 }).threads, 16);
+  assert.equal(dispatchConfigOf({ threads: 0 }).threads, 1);
+  assert.equal(dispatchConfigOf({ threads: "x" as never }).threads, 4);
 });
 
 test("idDate: the date in a task id, else undefined", () => {
