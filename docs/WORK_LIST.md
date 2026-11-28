@@ -16,13 +16,15 @@ Longer-term plans are in [FUTURE_FEATURES.md](FUTURE_FEATURES.md); research in [
    Qwen3.8-27B-UD-Q4_K_XL 15/15 in 181 s · Qwen3.6-27B-Q4_K_M 14/15 in 249 s · gemma-4-31B-it 14/15 in 179 s
    (english-reply: no final answer). Qwen 3.6 restored as the loaded default; suggest Qwen 3.8 as default to Roee.
    ✅ english-reply fix: the chat-context block now ends with "reply in the language of the message after this block".
-3. ⬜ Category 2 close: audit the 3 old gap rows (media view, download chip, "remembered" chip), e2e phone flakiness,
-   Word warning redo (r-20261128-08 on GhostCLI → review + merge).
+3. ✅ Category 2 close: the 3 old gap rows were already built (C9 MediaView, C11 FileChips, C12 MemoryChip); e2e phone
+   flakiness fixed (1ff22f7: two opens of one chat made two sessions; fake model holds its first answer); Word warning
+   redo merged (r-20261128-08, cleaned up by the lead, 60f6950). Left: a cold first e2e run can still time out on the
+   Unity stand-in (68 s vs 25 s warm, 1 of 3 runs on 28.11) — give the first page load a longer wait.
 4. ⬜ Category 3: ✅ sound Cut / Normalize / Silence / Speed + sound mode in the phone editor; ✅ Text and Music in the phone
    video editor (28.11, `media-sound.ts`, `SoundEditor.tsx`, `MediaOverlays.tsx`; boards ChatSoundSurface, PhoneMediaEditorSound/Text/Music);
    ✅ plugin `ui.surfaces` + notes example; ✅ Study / whiteboard / plugin panels from a chat card; Word export
    ✅ Word export of an older version (`export.docx?version=`, 28.11); ✅ Blueprint: Unity Shader Graph + Godot graphs (28.11); size/speed measure of every surface.
-5. ⬜ Releases in sets (~every 3 h): 0.6.517, 0.6.518 by morning; security scan after 5 releases (next at 0.6.519).
+5. ⬜ Releases in sets (~every 3 h): ✅ 0.6.517 (28.11 ~23:50), 0.6.518 by morning; security scan after 5 releases (next at 0.6.519).
 6. ⬜ When research comes back: insights to Roee, tasks in WORK_LIST, design boards rendered (published at 07:00).
 7. ⬜ 07:00: design doc + full night report.
 8. ⬜ Everything above done → keep going down the category order (4: task inbox and agents on the PC incl. the
