@@ -23,6 +23,8 @@ Longer-term plans are in [FUTURE_FEATURES.md](FUTURE_FEATURES.md); research in [
 5. ⬜ Releases in sets (~every 3 h): 0.6.517, 0.6.518 by morning; security scan after 5 releases (next at 0.6.519).
 6. ⬜ When research comes back: insights to Roee, tasks in WORK_LIST, design boards rendered (published at 07:00).
 7. ⬜ 07:00: design doc + full night report.
+8. ⬜ Everything above done → keep going down the category order (4: task inbox and agents on the PC incl. the
+   dispatcher, 5: live scene view, 6: game engines, 7: travel, …) without stopping (Roee 21:54).
 
 ## Order of work by whole categories (Roee 28.11 11:42)
 Finish one category, release it as a set, then the next. PC agents take the small items of the category in progress.
