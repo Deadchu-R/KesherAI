@@ -40,4 +40,8 @@ test("the read-only app pages open as they are; one with a sub-path or an editin
   assert.equal(parsePageRef("#/models"), undefined);
   assert.equal(pageTitle("app", "#/usage", "he"), "שימוש");
   assert.equal(pageFromResult("open_in_chat", true, "Opened in the chat: #/health")?.kind, "app");
+  // The task inbox with the dispatcher opens in the chat too (every page also lives in the chat).
+  assert.deepEqual(parsePageRef("#/task-inbox"), { kind: "app", ref: "#/task-inbox" });
+  assert.equal(pageTitle("app", "#/task-inbox", "en"), "Task inbox");
+  assert.equal(parsePageRef("#/task-inbox/r-1"), undefined);
 });

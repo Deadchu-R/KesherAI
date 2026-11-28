@@ -13,6 +13,8 @@ const APP_VIEW = {
   logs: lazy(() => import("./pages/LogsPage").then((m) => ({ default: m.LogsPage }))),
   updates: lazy(() => import("./pages/UpdatesPage").then((m) => ({ default: m.UpdatesPage }))),
   downloads: lazy(() => import("./pages/DownloadsPage").then((m) => ({ default: m.DownloadsPage }))),
+  // The task inbox with the dispatcher (rank, reason, "why?", its chat): the same page, inside the chat.
+  "task-inbox": lazy(() => import("./pages/TaskInboxPage").then((m) => ({ default: m.TaskInboxPage }))),
 } as const;
 const PluginPage = lazy(() => import("./pages/PluginPage").then((m) => ({ default: m.PluginPage })));
 

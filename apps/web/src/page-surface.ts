@@ -19,12 +19,13 @@ export const APP_PAGES: Readonly<Record<string, { he: string; en: string }>> = {
   logs: { he: "יומן", en: "Logs" },
   updates: { he: "עדכונים", en: "Updates" },
   downloads: { he: "הורדות", en: "Downloads" },
+  "task-inbox": { he: "תיבת משימות", en: "Task inbox" },
 };
 
 /** What is allowed after `#/study`, `#/canvas`, `#/p` and `#/panel`: path pieces only (no query, so a link cannot hand a page a file). */
-const REF = /^#\/(study|canvas|p|panel|usage|health|logs|updates|downloads)((?:\/[\w-](?:[\w.-]{0,78}[\w-])?){0,4})$/;
+const REF = /^#\/(study|canvas|p|panel|usage|health|logs|updates|downloads|task-inbox)((?:\/[\w-](?:[\w.-]{0,78}[\w-])?){0,4})$/;
 /** The lines of a result that name an address to show: "Opened in the chat: <ref>" and "The user sees it at <ref>". */
-const NAMED = /(?:Opened in the chat: |sees it at )(#\/(?:study|canvas|p|panel|usage|health|logs|updates|downloads)(?:\/[\w-](?:[\w.-]{0,78}[\w-])?){0,4})(?![\w/.-])/;
+const NAMED = /(?:Opened in the chat: |sees it at )(#\/(?:study|canvas|p|panel|usage|health|logs|updates|downloads|task-inbox)(?:\/[\w-](?:[\w.-]{0,78}[\w-])?){0,4})(?![\w/.-])/;
 
 /**
  * Which page an address opens.
@@ -53,7 +54,7 @@ export function parsePageRef(ref: string): { kind: PageKind; ref: string } | und
  * @returns The item without its surface (the card and panel name it in the user's language), or undefined.
  */
 export function pageFromResult(tool: string, ok: boolean, output: string): { kind: PageKind; id: string } | undefined {
-  if (!ok || (tool !== "open_in_chat" && !/sees it at #\/(study|canvas|p|panel|usage|health|logs|updates|downloads)\b/.test(output))) return undefined;
+  if (!ok || (tool !== "open_in_chat" && !/sees it at #\/(study|canvas|p|panel|usage|health|logs|updates|downloads|task-inbox)\b/.test(output))) return undefined;
   const ref = NAMED.exec(output)?.[1];
   const page = ref ? parsePageRef(ref) : undefined;
   return page ? { kind: page.kind, id: page.ref } : undefined;
