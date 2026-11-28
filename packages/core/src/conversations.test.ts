@@ -484,6 +484,20 @@ test("an imported coding session becomes a code chat in its folder, but never on
   }
 });
 
+test("two opens of a new chat at once get the same session (the page loading while the first message is sent)", async () => {
+  const { server } = await setup();
+  try {
+    await server.app.inject({ method: "PUT", url: "/api/settings", payload: { activeModels: { chat: "fake/m" } } });
+    const c = (await server.app.inject({ method: "POST", url: "/api/conversations", payload: { kind: "chat" } })).json() as { id: string };
+    const [a, b, d] = await Promise.all([1, 2, 3].map(() => server.services.conversations.open(c.id)));
+    assert.ok(a && b && d);
+    assert.equal(a.session, b.session);
+    assert.equal(a.session, d.session);
+  } finally {
+    await server.app.close();
+  }
+});
+
 test("an outside agent's session id is saved with its chat (so a restart resumes it)", async () => {
   const { server } = await setup();
   try {

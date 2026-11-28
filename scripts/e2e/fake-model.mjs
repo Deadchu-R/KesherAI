@@ -16,13 +16,15 @@ import { createServer } from "node:http";
  * Starts the fake model.
  *
  * @param {{ wordMs?: number }} [opts] - Milliseconds between streamed words (default 120).
- * @returns {Promise<{ url: string, heard: string[], close: () => Promise<void> }>} Its base URL (ends in /v1), every user
+ * @returns {Promise<{ url: string, heard: string[], arm: () => void, release: () => void, close: () => Promise<void> }>} Its base URL (ends in /v1), `arm()`/`release()` (hold the answer to a message starting "hello there" after four words, and let it go), every user
  *   message it was asked, and a stop function.
  */
 export async function startFakeModel(opts = {}) {
   const wordMs = opts.wordMs ?? 120;
   /** Every user message the model was asked (for the suite to check the order of a queue). */
   const heard = [];
+  /** The gate for the first answer of a pass: it stops after a few words until `release()` (or 90 s), so a slow machine cannot miss the live state. */
+  let released = true;
   const server = createServer((req, res) => {
     const url = req.url ?? "";
     if (req.method === "GET" && url.endsWith("/models")) {
@@ -74,16 +76,22 @@ export async function startFakeModel(opts = {}) {
       }
       const words = "Hello from the fake model. This answer streams slowly so the page can show its live turn line.".split(" ");
       let i = 0;
+      const gated = text.startsWith("hello there");
       const timer = setInterval(() => {
+        if (gated && i === 4 && !released) return;
         if (i < words.length) return void send({ content: (i ? " " : "") + words[i++] });
         clearInterval(timer);
         send({}, "stop");
         end();
       }, wordMs);
       res.on("close", () => clearInterval(timer));
+      if (gated) {
+        const stop = setTimeout(() => (released = true), 90_000);
+        res.on("close", () => clearTimeout(stop));
+      }
     });
   });
   await new Promise((r) => server.listen(0, "127.0.0.1", r));
   const { port } = server.address();
-  return { url: `http://127.0.0.1:${port}/v1`, heard, close: () => new Promise((r) => { server.closeAllConnections?.(); server.close(() => r()); }) };
+  return { url: `http://127.0.0.1:${port}/v1`, heard, arm: () => { released = false; }, release: () => { released = true; }, close: () => new Promise((r) => { server.closeAllConnections?.(); server.close(() => r()); }) };
 }

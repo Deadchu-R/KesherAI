@@ -44,6 +44,8 @@ const check = (ok, what, detail = "") => {
   if (!ok) problems.push(`${what}${detail ? `: ${detail}` : ""}`);
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** A generous ceiling for a wait on a real signal (an element, a text): three times the nominal time, as a loaded machine is slow; a wait that succeeds returns at once, so this costs nothing when all is well. */
+const T = (ms) => ms * 3;
 
 /** A free TCP port on this computer. */
 const freePort = () => new Promise((res, rej) => {
@@ -140,6 +142,8 @@ const api = async (path, method = "GET", body, headers = {}) => {
 
 /** Everything every page was sent back, to look for secrets in. */
 const seen = [];
+/** The status of every message POST the pages made (for the diagnostics of a message that never showed). */
+const sends = [];
 let browser;
 try {
   let up = false;
@@ -245,12 +249,15 @@ try {
       } catch { /* private mode */ }
     }, { t: token ?? "", loc: locale });
     ctx.on("response", async (r) => {
+      if (r.request().method() === "POST" && /\/messages$/.test(r.url())) sends.push(`${name} ${r.status()}`);
       try {
         const ct = r.headers()["content-type"] ?? "";
         if (/event-stream/.test(ct) || !/json|text|javascript|html/.test(ct) || r.url().includes("/assets/")) return;
         const url = r.url();
         const body = await r.text();
         seen.push({ url, body: body.slice(0, 200_000) });
+        // The hub search needs the internet; with none (a sandbox, a plane) the route answers 502 by design: a note, not a failure.
+        if (r.status() === 502 && /\/api\/hub\//.test(url)) { console.log(`note ${name}: ${url.replace(/\?.*/, "")} answered 502 (no internet here), skipped`); return; }
         if (r.status() >= 500 && r.status() !== 503) problems.push(`${name}: ${r.status()} from ${url.replace(/\?.*/, "")}`);
       } catch { /* the page moved on */ }
     });
@@ -269,7 +276,7 @@ try {
         await fn();
         check(true, `${name}: ${what}`);
       } catch (e) {
-        check(false, `${name}: ${what}`, String(e.message ?? e).split("\n")[0].slice(0, 220));
+        check(false, `${name}: ${what}`, String(e.message ?? e).split("\n")[0].slice(0, 900));
         await shot(`FAILED-${what.replace(/\W+/g, "-")}`);
       }
       await shot(what.replace(/\W+/g, "-"));
@@ -312,27 +319,38 @@ try {
 
     await step("open the app", async () => {
       await page.goto(`${base}/#/`);
-      await composer().waitFor({ timeout: 20_000 });
+      await composer().waitFor({ timeout: T(20_000) });
       await fits(page, width);
     });
+    // The fake model holds the first answer after a few words until released, so the live line and the queue are seen on
+    // any machine, however slow (no race against a fixed stream time).
+    fake.arm();
     await step("new chat: send a message", async () => {
       await composer().fill(first);
       await composer().press("Enter");
-      await page.waitForURL(/#\/c\//, { timeout: 15_000 });
+      await page.waitForURL(/#\/c\//, { timeout: T(15_000) });
     });
     await step("the answer streams with the live turn line", async () => {
-      await page.locator(".turn-status:not(.done)").first().waitFor({ timeout: 15_000 });
-      await page.locator(".msg.streaming").first().waitFor({ timeout: 15_000 });
+      try {
+        await page.locator(".turn-status:not(.done)").first().waitFor({ timeout: T(15_000) });
+        await page.locator(".msg.streaming").first().waitFor({ timeout: T(15_000) });
+      } catch (e) {
+        // Say what the server has, so a miss can be told from "the page did not show it" and "the message never arrived".
+        const id = /#\/c\/([^/?]+)/.exec(page.url())?.[1];
+        const c = id ? (await api(`/api/conversations/${id}`)).json : undefined;
+        throw new Error(`${String(e.message).split("\n")[0]}; the server has ${c?.events?.length ?? "no"} events for this chat (${c?.events?.map((x) => x.type).join(",")}), the model heard ${fake.heard.length} messages; message POSTs so far: ${sends.join(", ")}; page ${page.url()}; heard ${JSON.stringify(fake.heard.map((h) => h.slice(0, 20)))}; chats ${JSON.stringify(((await api("/api/conversations")).json ?? []).map?.((x) => [x.id.slice(0, 6), x.title]))}`);
+      }
     });
     await step("a second message is queued while the first is answered", async () => {
       await composer().fill(second);
       await composer().press("Enter");
-      await page.locator(".queue").filter({ hasText: second }).first().waitFor({ timeout: 10_000 });
+      await page.locator(".queue").filter({ hasText: second }).first().waitFor({ timeout: T(10_000) });
       await fits(page, width);
+      fake.release();
     });
     await step("both answers finish, in order, with the done line", async () => {
-      await page.locator(".turn-status.done").first().waitFor({ timeout: 40_000 });
-      await page.waitForFunction((t) => document.body.innerText.split("Hello from the fake model").length - 1 >= 2 && document.body.innerText.includes(t), second, { timeout: 40_000 });
+      await page.locator(".turn-status.done").first().waitFor({ timeout: T(40_000) });
+      await page.waitForFunction((t) => document.body.innerText.split("Hello from the fake model").length - 1 >= 2 && document.body.innerText.includes(t), second, { timeout: T(40_000) });
       const i = fake.heard.findIndex((h) => h.includes(first));
       const j = fake.heard.findIndex((h) => h.includes(second));
       if (i < 0 || j < 0 || i > j) throw new Error(`the model heard them in the wrong order (${i}, ${j})`);
@@ -341,24 +359,29 @@ try {
     await step("a tool card and the document it wrote", async () => {
       await composer().fill(`TOOL: write a document, a short report ${tag}`);
       await composer().press("Enter");
-      await page.locator(".item-card").first().waitFor({ timeout: 30_000 });
+      await page.locator(".item-card").first().waitFor({ timeout: T(30_000) });
       // The steps are folded under "used a tool"; opened, they show the tool card.
       await page.getByText(/used a tool/).first().click();
-      await page.locator(".tool-card").first().waitFor({ timeout: 10_000 });
-      await page.getByText("TOOL-DONE").first().waitFor({ timeout: 30_000 });
+      await page.locator(".tool-card").first().waitFor({ timeout: T(10_000) });
+      await page.getByText("TOOL-DONE").first().waitFor({ timeout: T(30_000) });
       await fits(page, width);
     });
     await step("the document panel: select text, Edit this, the mock rewrite, accept", async () => {
       // On a computer the panel opens by itself; on a phone the card opens it as a sheet.
       const para = page.getByText("The quick brown fox jumps over the lazy dog.").first();
       if (!(await para.isVisible().catch(() => false))) await page.locator(".item-card").last().click();
-      await para.waitFor({ timeout: 15_000 });
-      await para.click({ clickCount: 3 });
-      await page.getByRole("button", { name: /Edit this/ }).first().click({ timeout: 10_000 });
+      await para.waitFor({ timeout: T(15_000) });
+      // The selection can be dropped by a re-render while the page is busy (a phone under load): select again until the button shows.
+      const editThis = page.getByRole("button", { name: /Edit this/ }).first();
+      for (let attempt = 0; attempt < 5 && !(await editThis.isVisible().catch(() => false)); attempt++) {
+        await para.click({ clickCount: 3 });
+        await editThis.waitFor({ timeout: T(3_000) }).catch(() => undefined);
+      }
+      await editThis.click({ timeout: T(10_000) });
       await page.getByLabel("What to change in the selected part").fill("REWRITE this sentence");
       await page.getByRole("button", { name: /Rewrite/ }).last().click();
-      await page.getByRole("button", { name: /Accept/ }).click({ timeout: 20_000 });
-      await page.getByText("Saved as a new version").first().waitFor({ timeout: 15_000 });
+      await page.getByRole("button", { name: /Accept/ }).click({ timeout: T(20_000) });
+      await page.getByText("Saved as a new version").first().waitFor({ timeout: T(15_000) });
       const docs = (await api("/api/docs")).json?.docs ?? [];
       const mine = docs.find((d) => d.title === "E2E report");
       const body = mine ? (await api(`/api/docs/${mine.id}`)).json?.body ?? "" : "";
@@ -366,39 +389,39 @@ try {
     });
     await step("Downloads page loads", async () => {
       await page.goto(`${base}/#/downloads`);
-      await page.waitForFunction(() => /download|הורדות/i.test(document.body.innerText), undefined, { timeout: 15_000 });
+      await page.waitForFunction(() => /download|הורדות/i.test(document.body.innerText), undefined, { timeout: T(15_000) });
       await fits(page, width);
     });
     await step("Unity stand-in lists the fixture project and its scene", async () => {
       await page.goto(`${base}/#/unity`);
-      await page.getByRole("listitem").filter({ hasText: "E2EUnity" }).first().click({ timeout: 20_000 });
-      await page.getByRole("link", { name: /Scenes\/Main\.unity/ }).waitFor({ timeout: 15_000 });
+      await page.getByRole("listitem").filter({ hasText: "E2EUnity" }).first().click({ timeout: T(20_000) });
+      await page.getByRole("link", { name: /Scenes\/Main\.unity/ }).waitFor({ timeout: T(15_000) });
       await fits(page, width);
       // The scene opens in the 3D editor page without an error.
       await page.getByRole("link", { name: /Scenes\/Main\.unity/ }).click();
-      await page.waitForURL(/model-editor/, { timeout: 10_000 });
-      await page.locator("iframe").first().waitFor({ timeout: 15_000 });
-      await page.waitForTimeout(1500);
+      await page.waitForURL(/model-editor/, { timeout: T(10_000) });
+      await page.locator("iframe").first().waitFor({ timeout: T(15_000) });
+      await page.waitForLoadState("networkidle", { timeout: T(5_000) }).catch(() => undefined);
       await fits(page, width);
     });
     await step("Unreal stand-in lists the fixture project and its level", async () => {
       await page.goto(`${base}/#/unreal`);
-      await page.getByRole("listitem").filter({ hasText: "E2EUnreal" }).first().click({ timeout: 20_000 });
-      await page.getByText("E2ELevel").first().waitFor({ timeout: 20_000 });
+      await page.getByRole("listitem").filter({ hasText: "E2EUnreal" }).first().click({ timeout: T(20_000) });
+      await page.getByText("E2ELevel").first().waitFor({ timeout: T(20_000) });
       await fits(page, width);
     });
     await step("Settings: the Hugging Face token", async () => {
       await page.goto(`${base}/#/settings/accounts`);
       const card = page.locator("#hf-token");
-      await card.waitFor({ timeout: 15_000 });
+      await card.waitFor({ timeout: T(15_000) });
       if (phone) {
         // The phone sees whether it is set, and changes it on the computer.
         if (await card.locator("input").count()) throw new Error("the phone shows a token box");
-        await page.getByText(/saved ✓/).first().waitFor({ timeout: 10_000 });
+        await page.getByText(/saved ✓/).first().waitFor({ timeout: T(10_000) });
       } else {
         await card.locator("input[type=password]").fill(HF_TOKEN);
         await card.getByRole("button", { name: /^Save$/ }).click();
-        await card.getByText(/saved ✓/).waitFor({ timeout: 10_000 });
+        await card.getByText(/saved ✓/).waitFor({ timeout: T(10_000) });
         const left = await card.locator("input[type=password]").inputValue();
         if (left) throw new Error("the token box still holds the token after saving");
       }
@@ -424,7 +447,8 @@ try {
   for (const p of ["#/", "#/downloads", "#/unity", "#/unreal", "#/settings/accounts", "#/models", "#/health", "#/games", "#/plugins", "#/docs"]) {
     await he.step(`Hebrew ${p}`, async () => {
       await he.page.goto(`${phoneBase}/${p}`);
-      await he.page.waitForTimeout(1500);
+      await he.page.waitForFunction(() => document.documentElement.dir === "rtl", undefined, { timeout: T(10_000) }).catch(() => undefined);
+      await he.page.waitForLoadState("networkidle", { timeout: T(5_000) }).catch(() => undefined);
       if ((await he.page.evaluate(() => document.documentElement.dir)) !== "rtl") throw new Error("the page is not right to left");
       await fits(he.page, 390);
       await noKeys(he.page);
