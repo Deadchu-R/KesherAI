@@ -85,6 +85,13 @@ From now on every page, new or changed, also works inside the chat as a surface 
 the message, the side panel, full screen, and its phone behaviour (edit / view+ask / open on the PC). A page task is not
 done until its surface is registered and its design board shows the in-chat view. Helper prompts for page work say so.
 
+## Before every commit in the main folder (28.11)
+
+Helpers' worktrees share this repo, and twice on 28.11 the main folder's index held a staged reverse of a helper's
+commit; one lead commit (fe6a72f) pushed it and undid the whole security scan. So: `git fetch && git status` first, pull
+before staging, stage only the named files (never `-A`/`-a` on a stale tree), and read `git diff --cached --stat` before
+committing — a commit must touch only what you meant. Repo config user.name/email is Roee's (set 28.11).
+
 ## Read as little as possible (Roee, 2026-11-28 10:35)
 
 Reading files is where tokens go. The lead and every helper: search first, read only ~40 lines around the hit, never a
