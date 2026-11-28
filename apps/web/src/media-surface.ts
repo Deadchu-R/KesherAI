@@ -187,3 +187,22 @@ export function fadeOps(m: Marks): SoundOp[] {
 export function gainOps(m: Marks, db: number): SoundOp[] {
   return [{ op: "gain", a: m.start, b: m.end, db: Math.max(-12, Math.min(12, Math.round(db))) }];
 }
+
+/** The sound op for "Cut": remove the marked range (the rest closes up). */
+export const cutOps = (m: Marks): SoundOp[] => [{ op: "cut", a: m.start, b: m.end }];
+
+/** The sound op for "Normalize": even out the loudness of the marked range, or of the whole file when nothing is marked. */
+export const normalizeOps = (m?: Marks): SoundOp[] => [m ? { op: "normalize", a: m.start, b: m.end } : { op: "normalize" }];
+
+/** The sound op for "Silence": mute the marked range (its length stays). */
+export const muteOps = (m: Marks): SoundOp[] => [{ op: "mute", a: m.start, b: m.end }];
+
+/** The speed slider's limits: half speed to double, the pitch kept. */
+export const SPEED_MIN = 0.5;
+export const SPEED_MAX = 2;
+
+/** The sound op for "Speed" on the marked range, or on the whole file when nothing is marked; `speed` is clamped to 0.5..2 and rounded to 0.05. */
+export function speedOps(m: Marks | undefined, speed: number): SoundOp[] {
+  const sp = Math.round(Math.min(SPEED_MAX, Math.max(SPEED_MIN, speed)) * 20) / 20;
+  return [m ? { op: "speed", a: m.start, b: m.end, speed: sp } : { op: "speed", speed: sp }];
+}

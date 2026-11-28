@@ -32,3 +32,19 @@
 .me-progress span { position: absolute; inset-block: 0; inset-inline-start: 0; background: var(--accent-soft); border-inline-end: 2px solid var(--accent); transition: width .3s; }
 .me-progress small { position: relative; }
 @media (min-width: 700px) { .media-editor { inset: 0 auto 0 50%; width: min(520px, 100vw); transform: translateX(-50%); border-inline: 1px solid var(--border); } }
+/* Sound mode, text and music (MediaEditor.tsx, SoundEditor.tsx, MediaOverlays.tsx; design PhoneMediaEditorSound, PhoneMediaEditorText). */
+.me-viewer { position: relative; container-type: size; }
+.me-sound-view { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 6px; background: var(--panel); }
+.me-note { font-size: 44px; line-height: 1; color: var(--accent); }
+.me-overlay-text { position: absolute; inset-inline: 8%; text-align: center; color: #fff; background: rgb(0 0 0 / .5); padding: .15em .4em; border-radius: 4px; width: fit-content; max-width: 84%; margin-inline: auto; line-height: 1.2; overflow-wrap: anywhere; pointer-events: none; }
+.me-overlay-text.pos-top { top: 8%; } .me-overlay-text.pos-middle { top: 50%; transform: translateY(-50%); } .me-overlay-text.pos-bottom { bottom: 8%; }
+.me-overlay-text.size-small { font-size: 4cqh; } .me-overlay-text.size-medium { font-size: 6cqh; } .me-overlay-text.size-large { font-size: 9cqh; }
+.me-steps { flex: none; display: flex; gap: 6px; margin: 0; padding: 0 0 2px; list-style: none; overflow-x: auto; scrollbar-width: none; }
+.me-steps li, .me-steps button { flex: none; white-space: nowrap; font-size: 12px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); color: var(--text); padding: 0 10px; min-height: 32px; display: inline-flex; align-items: center; }
+.me-steps button { min-height: 44px; }
+.me-text-input { width: 100%; min-height: 44px; }
+.me-slide { display: grid; gap: 2px; }
+.me-slide input[type="range"] { width: 100%; min-height: 36px; accent-color: var(--accent); }
+.me-files { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; max-height: 30dvh; overflow-y: auto; }
+.me-files button { width: 100%; min-height: 44px; text-align: start; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.me-text-sheet, .me-music-sheet { max-height: 52dvh; overflow-y: auto; }

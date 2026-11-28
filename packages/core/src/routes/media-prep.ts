@@ -14,6 +14,11 @@ import { ffmpegRunner, isPrepId, mediaKey, parseByteRange, prepare, readDone, ty
 /** Tests put a fake FFmpeg here; nothing else touches it. */
 export const media: { runner?: PrepRunner } = {};
 
+/** A font with Hebrew and Latin letters for the texts of an edit: the first of the usual system fonts that exists (none: FFmpeg's default). */
+function textFont(): string | undefined {
+  return ["C:/Windows/Fonts/arial.ttf", "/System/Library/Fonts/Supplemental/Arial.ttf", "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", "/usr/share/fonts/dejavu/DejaVuSans.ttf"].find((f) => existsSync(f));
+}
+
 /** The parts of a prepared file, with how each is sent. */
 const PARTS: Record<string, { files: Array<[string, string]> }> = {
   proxy: { files: [["proxy.mp4", "video/mp4"], ["proxy.m4a", "audio/mp4"]] },
@@ -127,7 +132,7 @@ export async function mediaPrepRoutes(app: FastifyInstance, s: KesherServices): 
     }
     let graph;
     try {
-      graph = mediaEditToFfmpeg(checkMediaEdit(body?.edit, files.length), files);
+      graph = mediaEditToFfmpeg(checkMediaEdit(body?.edit, files.length), files, { fontFile: textFont() });
     } catch (err) {
       return reply.code(400).send({ error: (err as Error).message });
     }

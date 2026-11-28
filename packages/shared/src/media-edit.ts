@@ -38,13 +38,38 @@ export interface MediaClip {
  * - `fade`: fade in or out over a..b.
  * - `gain`: louder or quieter by `db` (-60 to 24) over a..b.
  * - `silence`: insert `duration` seconds of silence at `at`.
+ * - `mute`: make a..b silent (the length stays).
+ * - `normalize`: even out the loudness (EBU R128, -16 LUFS) over a..b, or over the whole lane when no range is given.
+ * - `speed`: play a..b (or the whole lane) at 0.5 to 2 times the speed, the pitch kept.
  */
 export type SoundOp =
   | { op: "trim"; a: number; b: number }
   | { op: "cut"; a: number; b: number }
   | { op: "fade"; a: number; b: number; dir: "in" | "out" }
   | { op: "gain"; a: number; b: number; db: number }
-  | { op: "silence"; at: number; duration: number };
+  | { op: "silence"; at: number; duration: number }
+  | { op: "mute"; a: number; b: number }
+  | { op: "normalize"; a?: number; b?: number }
+  | { op: "speed"; a?: number; b?: number; speed: number };
+
+/** Where a text sits in the picture. */
+export const TEXT_POSITIONS = ["top", "middle", "bottom"] as const;
+/** How big a text is (a share of the picture's height: 4, 6 and 9 percent). */
+export const TEXT_SIZES = ["small", "medium", "large"] as const;
+const TEXT_SIZE_SHARE: Record<(typeof TEXT_SIZES)[number], number> = { small: 0.04, medium: 0.06, large: 0.09 };
+const MAX_TEXTS = 20;
+/** The longest text of one overlay, in characters. */
+export const MAX_TEXT_CHARS = 120;
+
+/** A text laid over the picture between two moments of the edit's timeline. */
+export interface TextOverlay {
+  text: string;
+  /** Timeline seconds. */
+  from: number;
+  to: number;
+  pos: (typeof TEXT_POSITIONS)[number];
+  size: (typeof TEXT_SIZES)[number];
+}
 
 /** One audio lane: a source file, where it starts on the edit's timeline, its volume and its operations. */
 export interface AudioLane {
@@ -63,6 +88,8 @@ export interface MediaEdit {
   video: MediaClip[];
   /** Extra sound lanes mixed over the video's own sound (at most {@link MAX_LANES}). */
   lanes: AudioLane[];
+  /** Texts over the picture (needs a picture; at most 20). */
+  texts?: TextOverlay[];
   /** When set, every clip is fitted into this picture (needed when clips come from different files). */
   frame?: { w: number; h: number; fps: number };
 }
@@ -130,7 +157,17 @@ export function checkMediaEdit(given: unknown, sources: number): MediaEdit {
         if (!(at >= 0 && at <= MAX_SECONDS && d >= 0.01 && d <= 3600)) bad("Silence needs a place and a length (0.01 s to 1 hour).");
         return { op: "silence", at: ms(at), duration: ms(d) };
       }
-      if (kind !== "trim" && kind !== "cut" && kind !== "fade" && kind !== "gain") return bad("Unknown sound operation.");
+      if (kind === "normalize" || kind === "speed") {
+        // The range is optional: no range is the whole lane.
+        const has = (o as { a?: unknown }).a !== undefined || (o as { b?: unknown }).b !== undefined;
+        const r = has ? range((o as { a?: unknown }).a, (o as { b?: unknown }).b, `A ${kind}`) : undefined;
+        const at = r ? { a: r[0], b: r[1] } : {};
+        if (kind === "normalize") return { op: "normalize", ...at };
+        const sp = num((o as { speed?: unknown }).speed);
+        if (!(sp >= 0.5 && sp <= 2)) bad("A sound's speed is 0.5 to 2.");
+        return { op: "speed", ...at, speed: Math.round(sp * 100) / 100 };
+      }
+      if (kind !== "trim" && kind !== "cut" && kind !== "fade" && kind !== "gain" && kind !== "mute") return bad("Unknown sound operation.");
       const [a, b] = range((o as { a?: unknown }).a, (o as { b?: unknown }).b, `A ${kind}`);
       if (kind === "fade") {
         const dir = (o as { dir?: unknown }).dir;
@@ -146,13 +183,25 @@ export function checkMediaEdit(given: unknown, sources: number): MediaEdit {
     });
     return { src: src(l?.src), start: ms(start), ...(volume !== 1 ? { volume: Math.round(volume * 100) / 100 } : {}), ops };
   });
+  const rawTexts = g.texts ?? [];
+  if (!Array.isArray(rawTexts) || rawTexts.length > MAX_TEXTS) return bad(`At most ${MAX_TEXTS} texts.`);
+  if (rawTexts.length && !clips.length) return bad("A text needs a picture.");
+  const texts = rawTexts.map((t): TextOverlay => {
+    // Control characters (line breaks too) are dropped: a text is one line.
+    const text = Array.from(String(t?.text ?? ""), (ch) => (ch.charCodeAt(0) < 32 || ch.charCodeAt(0) === 127 ? " " : ch)).join("").trim();
+    if (!text || text.length > MAX_TEXT_CHARS) bad(`A text is 1 to ${MAX_TEXT_CHARS} characters.`);
+    const [from, to] = range(t?.from, t?.to, "A text");
+    if (!TEXT_POSITIONS.includes(t?.pos)) bad("A text sits at the top, middle or bottom.");
+    if (!TEXT_SIZES.includes(t?.size)) bad("A text is small, medium or large.");
+    return { text, from, to, pos: t.pos, size: t.size };
+  });
   let frame: MediaEdit["frame"];
   if (g.frame !== undefined) {
     const { w, h, fps } = g.frame;
     if (!(Number.isInteger(w) && Number.isInteger(h) && w >= 16 && h >= 16 && w <= 7680 && h <= 4320 && num(fps) >= 1 && num(fps) <= 240)) bad("The frame is a size and a frame rate.");
     frame = { w: w & ~1, h: h & ~1, fps };
   }
-  return { v: 1, video, lanes: outLanes, ...(frame ? { frame } : {}) };
+  return { v: 1, video, lanes: outLanes, ...(texts.length ? { texts } : {}), ...(frame ? { frame } : {}) };
 }
 
 const f = (x: number): string => String(ms(x));
@@ -199,6 +248,26 @@ function laneGraph(lane: AudioLane, input: number, has: boolean, tag: string): {
       const [p, q, p1, q1, out] = [next(), next(), next(), next(), next()];
       parts.push(`[${cur}]asplit[${p}][${q}]`, `[${p}]atrim=end=${f(o.a)},asetpts=PTS-STARTPTS[${p1}]`, `[${q}]atrim=start=${f(o.b)},asetpts=PTS-STARTPTS[${q1}]`, `[${p1}][${q1}]concat=n=2:v=0:a=1[${out}]`);
       cur = out;
+    } else if (o.op === "mute") {
+      const out = next();
+      parts.push(`[${cur}]volume=0:enable='between(t,${f(o.a)},${f(o.b)})'[${out}]`);
+      cur = out;
+    } else if (o.op === "normalize" || o.op === "speed") {
+      const mid = o.op === "normalize" ? ["loudnorm=I=-16:TP=-1.5:LRA=11", "aresample=44100"] : tempo(o.speed);
+      if (o.a === undefined || o.b === undefined) {
+        const out = next();
+        parts.push(`[${cur}]${mid.length ? mid.join(",") : "anull"}[${out}]`);
+        cur = out;
+      } else {
+        // A range: the lane is split into before, the range (filtered) and after, and joined again.
+        const [p, q, r, p1, q1, m1, out] = [next(), next(), next(), next(), next(), next(), next()];
+        const head = o.a > 0.001;
+        const pieces = head ? [p1, m1, q1] : [m1, q1];
+        parts.push(`[${cur}]asplit=${head ? 3 : 2}[${[...(head ? [p] : []), q, r].join("][")}]`);
+        if (head) parts.push(`[${p}]atrim=end=${f(o.a)},asetpts=PTS-STARTPTS[${p1}]`);
+        parts.push(`[${q}]atrim=start=${f(o.a)}:end=${f(o.b)},asetpts=PTS-STARTPTS${mid.length ? "," + mid.join(",") : ""}[${m1}]`, `[${r}]atrim=start=${f(o.b)},asetpts=PTS-STARTPTS[${q1}]`, `[${pieces.join("][")}]concat=n=${pieces.length}:v=0:a=1[${out}]`);
+        cur = out;
+      }
     } else {
       const [p, q, p1, q1, z, out] = [next(), next(), next(), next(), next(), next()];
       parts.push(`[${cur}]asplit[${p}][${q}]`, `[${p}]atrim=end=${f(o.at)},asetpts=PTS-STARTPTS[${p1}]`, `[${q}]atrim=start=${f(o.at)},asetpts=PTS-STARTPTS[${q1}]`, `anullsrc=r=44100:cl=stereo,atrim=duration=${f(o.duration)}[${z}]`, `[${p1}][${z}][${q1}]concat=n=3:v=0:a=1[${out}]`);
@@ -210,6 +279,21 @@ function laneGraph(lane: AudioLane, input: number, has: boolean, tag: string): {
   const tail = [...(delay ? [`adelay=${delay}|${delay}`] : []), ...(lane.volume !== undefined && lane.volume !== 1 ? [`volume=${f(lane.volume)}`] : [])];
   parts.push(`[${cur}]${tail.length ? tail.join(",") : "anull"}[${out}]`);
   return { parts, out };
+}
+
+/**
+ * One text as an FFmpeg `drawtext` filter: white on a soft box, centred, at the top, middle or bottom, shown between its
+ * two moments. Every character with a meaning to FFmpeg is escaped, so no text can add an option or a filter.
+ */
+function textFilter(t: TextOverlay, frameH: number | undefined, fontFile: string | undefined): string {
+  // Three levels of escaping, innermost first: drawtext's own text expansion (backslash, percent), the option value
+  // (backslash, quote, colon) and the filter graph (backslash, quote, brackets, comma, semicolon). No quotes are used.
+  const esc = (x: string, chars: RegExp): string => x.replace(chars, "\\$&");
+  const text = esc(esc(esc(t.text, /[\\%]/g), /[\\':]/g), /[\\'[\],;]/g);
+  const size = frameH ? Math.round(frameH * TEXT_SIZE_SHARE[t.size]) : `h*${TEXT_SIZE_SHARE[t.size]}`;
+  const y = t.pos === "top" ? "h*0.08" : t.pos === "middle" ? "(h-text_h)/2" : "h-text_h-h*0.08";
+  const font = fontFile ? `fontfile=${esc(esc(fontFile.replace(/\\/g, "/").replace(/'/g, ""), /[\\':]/g), /[\\'[\],;]/g)}:` : "";
+  return `drawtext=${font}text=${text}:fontsize=${size}:fontcolor=white:box=1:boxcolor=black@0.5:boxborderw=12:x=(w-text_w)/2:y=${y}:enable='between(t,${f(t.from)},${f(t.to)})'`;
 }
 
 /** The result of {@link mediaEditToFfmpeg}. */
@@ -233,9 +317,10 @@ export interface MediaGraph {
  *
  * @param edit - A checked edit ({@link checkMediaEdit}).
  * @param sources - The files the edit's `src` numbers point to.
+ * @param opts - `fontFile`: a font file on the PC for the texts (it must hold the letters; without one FFmpeg's default font is used).
  * @returns The inputs and graph; the caller adds codecs and the output name.
  */
-export function mediaEditToFfmpeg(edit: MediaEdit, sources: readonly MediaSource[]): MediaGraph {
+export function mediaEditToFfmpeg(edit: MediaEdit, sources: readonly MediaSource[], opts: { fontFile?: string } = {}): MediaGraph {
   const parts: string[] = [];
   const hasAudio = (i: number): boolean => sources[i]?.audio !== false;
   const mix: string[] = [];
@@ -275,6 +360,10 @@ export function mediaEditToFfmpeg(edit: MediaEdit, sources: readonly MediaSource
       parts.push("[v0]null[vout]", "[a0]anull[aout]");
     }
     video = "[vout]";
+    if (edit.texts?.length) {
+      parts.push(`[vout]${edit.texts.map((t) => textFilter(t, edit.frame?.h, opts.fontFile)).join(",")}[vtxt]`);
+      video = "[vtxt]";
+    }
     mix.push("[aout]");
   }
   edit.lanes.forEach((l, i) => {

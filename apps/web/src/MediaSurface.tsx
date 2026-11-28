@@ -8,7 +8,7 @@ import { fileUrl } from "./MediaView";
 import { pageInput } from "./page-input";
 import { offerPart, PluginFrame, usePluginUi } from "./plugins";
 import type { SoundOp } from "@kesher/shared";
-import { clockText, fadeOps, fraction, gainOps, markRange, rangeAsk, rangeMessage, spriteCell, waveColumns, type Marks, type PrepInfo } from "./media-surface";
+import { clockText, cutOps, fadeOps, fraction, gainOps, markRange, muteOps, normalizeOps, SPEED_MAX, SPEED_MIN, speedOps, rangeAsk, rangeMessage, spriteCell, waveColumns, type Marks, type PrepInfo } from "./media-surface";
 import type { SurfaceCardProps, SurfaceItem, SurfacePanelProps } from "./surfaces";
 
 /*
@@ -310,8 +310,8 @@ function MediaPanel({ item, full, onFull, video }: SurfacePanelProps & { video: 
   const [editor, setEditor] = useState(false);
   /** The phone editor's file: the prep as it was when it opened (a new version must not swap them under it). */
   const [editing, setEditing] = useState<{ info: PrepInfo }>();
-  const [gainOpen, setGainOpen] = useState(false);
-  const [gainDb, setGainDb] = useState(0);
+  /** The slider sheet of the sound panel (gain in dB, or speed) and its value. */
+  const [sheet, setSheet] = useState<{ kind: "gain" | "speed"; value: number }>();
   const editPeaks = usePeaks(editing?.info);
   const stopAt = useRef<number | undefined>(undefined);
   const duration = info?.duration ?? 0;
@@ -367,13 +367,16 @@ function MediaPanel({ item, full, onFull, video }: SurfacePanelProps & { video: 
       setBusy("");
     }
   };
-  /** Sound: the PC renders the marked range of the prepared file as a new version (ids only; `POST /api/media/trim`). */
-  /** Sound: the PC renders the marked range as a new version; `ops` empty = trim, else fade/gain (ids only; `POST /api/media/trim`). */
-  const soundEdit = async (busyTag: string, ops?: SoundOp[]) => {
-    if (!marks || !item.convId || !info) return;
+  /**
+   * Sound: the PC renders the marked range as a new version; `ops` empty = trim, else the tool's ops (ids only;
+   * `POST /api/media/trim`). With `whole` the tool may run on the whole file when nothing is marked (normalize, speed).
+   */
+  const soundEdit = async (busyTag: string, ops?: SoundOp[], whole = false) => {
+    const range = marks ?? (whole ? { start: 0, end: duration } : undefined);
+    if (!range || !item.convId || !info) return;
     setBusy(busyTag);
     try {
-      const { job } = await api<{ job: string }>("/api/media/trim", { method: "POST", body: { conversation: item.convId, source: info.id, start: marks.start, end: marks.end, ...(ops ? { ops } : {}) } });
+      const { job } = await api<{ job: string }>("/api/media/trim", { method: "POST", body: { conversation: item.convId, source: info.id, start: range.start, end: range.end, ...(ops ? { ops } : {}) } });
       for (let st = { state: "running" } as { state: string; path?: string; error?: string }; ; await new Promise((r) => setTimeout(r, 700))) {
         st = await api<typeof st>(`/api/media/export/${job}`);
         if (st.state === "error") throw new Error(st.error || "Edit failed");
@@ -391,6 +394,8 @@ function MediaPanel({ item, full, onFull, video }: SurfacePanelProps & { video: 
       setBusy("");
     }
   };
+  /** Every sound tool needs a prepared file and a chat to save the new version in. */
+  const canEdit = !!item.convId && !busy && !!info;
   const trimSound = () => soundEdit("trim");
   const openEditor = async () => {
     if (!page) {
@@ -465,8 +470,7 @@ function MediaPanel({ item, full, onFull, video }: SurfacePanelProps & { video: 
           </form>
           {phone ? (
             <div className="media-phone-edit">
-              <button type="button" disabled={!video || !info?.ready.proxy} onClick={() => info && setEditing({ info })} aria-describedby={video ? undefined : "media-soon"}>✎ {L("עריכה", "Edit")}</button>
-              {!video && <span id="media-soon" className="muted small">{L("עריכת סאונד בקרוב בטלפון", "sound editing is coming soon on the phone")}</span>}
+              <button type="button" disabled={!info?.ready.proxy} onClick={() => info && setEditing({ info })}>✎ {L("עריכה", "Edit")}</button>
             </div>
           ) : (
     <>
@@ -474,19 +478,25 @@ function MediaPanel({ item, full, onFull, video }: SurfacePanelProps & { video: 
         <button type="button" onClick={() => void (video ? trim() : trimSound())} disabled={!marks || !item.convId || !!busy || (!video && !info)}>{busy === "trim" ? L("חותך…", "Cutting…") : `✂ ${L("חיתוך לקטע", "Trim to range")}`}</button>
         {!video && (
           <>
-            <button type="button" onClick={() => marks && void soundEdit("fade", fadeOps(marks))} disabled={!marks || !item.convId || !!busy || !info}>{busy === "fade" ? L("מדהה…", "Fading…") : L("דהייה פנימה/החוצה", "Fade in/out")}</button>
-            <button type="button" onClick={() => { setGainDb(0); setGainOpen(true); }} disabled={!marks || !item.convId || !!busy || !info}>{busy === "gain" ? L("משנה עוצמה…", "Changing gain…") : L("עוצמה", "Gain")}</button>
+            <button type="button" onClick={() => marks && void soundEdit("fade", fadeOps(marks))} disabled={!marks || !canEdit}>{busy === "fade" ? L("מדהה…", "Fading…") : L("דהייה פנימה/החוצה", "Fade in/out")}</button>
+            <button type="button" onClick={() => setSheet({ kind: "gain", value: 0 })} disabled={!marks || !canEdit}>{busy === "gain" ? L("משנה עוצמה…", "Changing gain…") : L("עוצמה", "Gain")}</button>
+            <button type="button" onClick={() => marks && void soundEdit("cut", cutOps(marks))} disabled={!marks || !canEdit}>{busy === "cut" ? L("חותך…", "Cutting…") : `✂ ${L("הסרת הקטע", "Cut")}`}</button>
+            <button type="button" onClick={() => void soundEdit("normalize", normalizeOps(marks), true)} disabled={!canEdit} title={marks ? "" : L("בלי סימון: כל הקובץ", "Nothing marked: the whole file")}>{busy === "normalize" ? L("מנרמל…", "Normalizing…") : L("נרמול", "Normalize")}</button>
+            <button type="button" onClick={() => marks && void soundEdit("mute", muteOps(marks))} disabled={!marks || !canEdit}>{busy === "mute" ? L("משתיק…", "Muting…") : L("השתקה", "Silence")}</button>
+            <button type="button" onClick={() => setSheet({ kind: "speed", value: 1 })} disabled={!canEdit}>{busy === "speed" ? L("משנה מהירות…", "Changing speed…") : L("מהירות", "Speed")}</button>
           </>
         )}
         {video && <button type="button" onClick={() => info && setEditing({ info })} disabled={!info?.ready.proxy}>✎ {L("עריכה", "Edit")}</button>}
         <button type="button" onClick={() => void openEditor()} disabled={!!busy}>{page ? L("עורך מלא", "Full editor") : `📦 ${L("עורך מלא (התקנה)", "Full editor (install)")}`}</button>
       </div>
-      {!video && gainOpen && marks && (
-        <form className="media-ask" onSubmit={(e) => { e.preventDefault(); setGainOpen(false); void soundEdit("gain", gainOps(marks, gainDb)); }}>
-          <label className="muted small" dir="auto">{L("עוצמה בקטע (dB)", "Range gain (dB)")}: {gainDb > 0 ? `+${gainDb}` : gainDb}</label>
-          <input type="range" min={-12} max={12} step={1} value={gainDb} onChange={(e) => setGainDb(Number(e.target.value))} aria-label={L("עוצמה ב-dB", "Gain in dB")} />
-          <button type="submit" disabled={!!busy}>{L("אישור", "Apply")}</button>
-          <button type="button" className="ghost" onClick={() => setGainOpen(false)}>{L("ביטול", "Cancel")}</button>
+      {!video && sheet && (
+        <form className="media-ask" onSubmit={(e) => { e.preventDefault(); const sh = sheet; setSheet(undefined); void (sh.kind === "gain" ? marks && soundEdit("gain", gainOps(marks, sh.value)) : soundEdit("speed", speedOps(marks, sh.value), true)); }}>
+          <label className="muted small" dir="auto">
+            {sheet.kind === "gain" ? `${L("עוצמה בקטע (dB)", "Range gain (dB)")}: ${sheet.value > 0 ? `+${sheet.value}` : sheet.value}` : `${L("מהירות", "Speed")}${marks ? "" : ` (${L("כל הקובץ", "whole file")})`}: ${sheet.value.toFixed(2)}×`}
+          </label>
+          <input type="range" dir="ltr" min={sheet.kind === "gain" ? -12 : SPEED_MIN} max={sheet.kind === "gain" ? 12 : SPEED_MAX} step={sheet.kind === "gain" ? 1 : 0.05} value={sheet.value} onChange={(e) => setSheet({ ...sheet, value: Number(e.target.value) })} aria-label={sheet.kind === "gain" ? L("עוצמה ב-dB", "Gain in dB") : L("מהירות", "Speed")} />
+          <button type="submit" disabled={!!busy} aria-label={L("אישור", "Apply")}>✓</button>
+          <button type="button" className="ghost" onClick={() => setSheet(undefined)}>{L("ביטול", "Cancel")}</button>
         </form>
       )}
     </>

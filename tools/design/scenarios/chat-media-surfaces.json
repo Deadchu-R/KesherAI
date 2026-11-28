@@ -191,8 +191,8 @@
   },
   {
    "id": "ChatSoundSurface",
-   "title": "סאונד בצ'אט: כרטיס עם גל קול ונגן; בפאנל גל גדול, בחירת קטע, ניגון הקטע, עורך סאונד מלא ושאלה על הקטע. בטלפון: האזנה ושאלה, \"עריכה\" כבויה",
-   "titleEn": "Sound in chat: card with waveform and player; panel with big waveform, range select and play, full editor, ask about a range. Phone: listen and ask",
+   "title": "סאונד בצ'אט: גל קול גדול, בחירת קטע וכלים: חיתוך, דהייה, עוצמה, הסרה, נרמול, השתקה, מהירות (גיליון ✓); כל כלי הוא גרסה חדשה",
+   "titleEn": "Sound in chat: big waveform, range select and tools: Trim, Fade, Gain, Cut, Normalize, Silence, Speed (slider sheet with a tick); each is a new version",
    "route": "#/c/c10",
    "viewports": [
     "desktop",
@@ -349,6 +349,13 @@
     },
     {
      "click": ".media-actions .chip-text:nth-child(2)"
+    },
+    {
+     "waitMs": 400
+    },
+    {
+     "click": ".media-actions > button:nth-child(7)",
+     "optional": true
     },
     {
      "waitMs": 400

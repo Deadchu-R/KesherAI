@@ -1,30 +1,23 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { checkMediaEdit, type MediaEdit } from "@kesher/shared";
-import { api, withToken } from "./api";
-import { getLocale, he$ } from "./i18n";
+import { useEffect, useRef, useState } from "react";
+import type { MediaEdit, TextOverlay } from "@kesher/shared";
+import { withToken } from "./api";
 import { toast } from "./library";
+import { ExportSheet, L, preciseClock } from "./MediaExport";
 import { MediaTimeline } from "./MediaTimeline";
-import type { PrepInfo } from "./media-surface";
-import { editLen, estimateBytes, fitPps, history, locate, push, redo, removeClip, setClip, setTransition, sizeText, splitAt, starts, undo, wholeFile, type ExportChoice, type History } from "./media-timeline";
+import { MusicSheet, TextSheet } from "./MediaOverlays";
+import { type PrepInfo } from "./media-surface";
+import { laneLength, newText, putLane, putText, removeText } from "./media-sound";
+import { editLen, fitPps, history, locate, push, redo, removeClip, setClip, setTransition, splitAt, starts, undo, wholeFile, type History } from "./media-timeline";
+import SoundEditor from "./SoundEditor";
 import type { SurfaceItem } from "./surfaces";
 import "./media-editor.css";
 
 /*
- * The phone video editor (design PhoneMediaEditor, PhoneMediaExport), one lazy chunk opened full screen from the
- * media panel's "Edit". The viewer plays the PC's small proxy; the timeline and the tools change a MediaEdit (the edit
+ * The phone video editor (design PhoneMediaEditor, PhoneMediaExport, PhoneMediaEditorText), one lazy chunk opened full
+ * screen from the media panel's "Edit" (a sound file opens the sound mode, `SoundEditor.tsx`). The viewer plays the PC's small proxy; the timeline and the tools change a MediaEdit (the edit
  * list, a few KB; media-timeline.ts holds the logic); Export sends that list and the file's id to the PC, which renders
  * the ORIGINAL (`POST /api/media/export`). Nothing here reads a path or the original file.
  */
-
-const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
-
-/** A time as m:ss.t (h:mm:ss.t from an hour). */
-function preciseClock(sec: number): string {
-  const t = Math.max(0, Math.round(sec * 10) / 10);
-  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t - h * 3600 - m * 60;
-  const ss = s.toFixed(1).padStart(4, "0");
-  return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
-}
 
 /** What a slider sheet changes. */
 type Tool = "speed" | "volume" | "fade";
@@ -33,14 +26,6 @@ const RANGE: Record<Tool, { min: number; max: number; step: number }> = {
   volume: { min: 0, max: 2, step: 0.05 },
   fade: { min: 0, max: 1.5, step: 0.1 },
 };
-
-/** The export job as the PC reports it. */
-interface ExportState {
-  state: "running" | "done" | "error";
-  progress: number;
-  path?: string;
-  error?: string;
-}
 
 /** The props of the phone editor. */
 export interface MediaEditorProps {
@@ -56,11 +41,22 @@ export interface MediaEditorProps {
 }
 
 /**
- * The full-screen phone editor: viewer, transport row, timeline, contextual tool row, slider sheets and the export sheet.
+ * The full-screen phone editor: a sound file opens the sound mode, a video the video editor.
  *
  * @param props - See {@link MediaEditorProps}.
  */
-export default function MediaEditor({ item, info, peaks, title, onClose, onExported }: MediaEditorProps) {
+export default function MediaEditor(p: MediaEditorProps) {
+  return p.info.kind === "audio" ? <SoundEditor {...p} /> : <VideoEditor {...p} />;
+}
+
+/** The sheet the Text and Music tools open, in place of the tool row. */
+type Panel = { kind: "text"; i: number; t: TextOverlay } | { kind: "music"; i: number };
+
+/**
+ * The video editor: viewer, transport row, timeline, contextual tool row, slider sheets, the Text and Music sheets and
+ * the export sheet.
+ */
+function VideoEditor({ item, info, peaks, title, onClose, onExported }: MediaEditorProps) {
   const duration = info.duration ?? 0;
   const [hist, setHist] = useState<History<MediaEdit>>(() => history(wholeFile(duration)));
   /** The edit while a finger or a slider is changing it (not yet an undo step). */
@@ -73,6 +69,9 @@ export default function MediaEditor({ item, info, peaks, title, onClose, onExpor
   const [playing, setPlaying] = useState(false);
   const [tool, setTool] = useState<{ kind: Tool; value: number }>();
   const [exporting, setExporting] = useState(false);
+  const [panel, setPanel] = useState<Panel>();
+  /** The songs of the music lanes: source 1 is `extras[0]` (the opened video is source 0). */
+  const [extras, setExtras] = useState<PrepInfo[]>([]);
   const vid = useRef<HTMLVideoElement>(null);
   const root = useRef<HTMLDivElement>(null);
   const now = useRef({ edit, at, playing });
@@ -197,7 +196,7 @@ export default function MediaEditor({ item, info, peaks, title, onClose, onExpor
     else if ((e.key === "Delete" || e.key === "Backspace") && selected >= 0) doDelete();
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") (e.shiftKey ? doRedo : doUndo)();
     else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") doRedo();
-    else if (e.key === "Escape") (tool ? cancelTool : close)();
+    else if (e.key === "Escape") (panel ? () => setPanel(undefined) : tool ? cancelTool : close)();
     else return;
     e.preventDefault();
   };
@@ -210,8 +209,21 @@ export default function MediaEditor({ item, info, peaks, title, onClose, onExpor
     commit(draft);
   };
 
+  /** Records a prepared song as a source (reusing its number when it is already one); the opened video is source 0. */
+  const addSource = (i: PrepInfo): number => {
+    const at0 = extras.findIndex((x) => x.id === i.id);
+    if (at0 >= 0) return at0 + 1;
+    setExtras((v) => [...v, i]);
+    return extras.length + 1;
+  };
+  /** The texts that show now (and the one being edited, drawn live), for the viewer. */
+  const shown: TextOverlay[] = panel?.kind === "text" ? [panel.t] : (edit.texts ?? []).filter((t) => at >= t.from && at <= t.to);
+  /** The rows under the timeline: each text and each song, where it plays. */
+  const bars = [
+    ...(edit.texts ?? []).map((t) => ({ from: t.from, to: t.to, label: `T ${t.text}`, row: 0 })),
+    ...edit.lanes.map((l, k) => ({ from: l.start, to: l.start + laneLength(l, extras[l.src - 1]?.duration ?? 0), label: `♪ ${k + 1}`, row: 1 })),
+  ];
   const sel = edit.video[selected];
-  const soon = L("בקרוב", "soon");
   return (
     <div ref={root} className="media-editor" role="dialog" aria-modal="true" aria-label={`${L("עריכת וידאו", "Video editor")}: ${title}`} tabIndex={-1} onKeyDown={onKey}>
       <header className="me-top">
@@ -221,6 +233,7 @@ export default function MediaEditor({ item, info, peaks, title, onClose, onExpor
       </header>
       <div className="me-viewer" dir="ltr">
         <video ref={vid} src={withToken(`/api/media/${info.id}/proxy`)} playsInline preload="auto" aria-label={title} onEnded={() => undefined} />
+        {shown.map((t, k) => <span key={k} className={`me-overlay-text pos-${t.pos} size-${t.size}`} dir="auto">{t.text}</span>)}
       </div>
       <div className="me-transport">
         <button type="button" className="me-play" onClick={play} aria-label={playing ? L("השהיה", "Pause") : L("ניגון", "Play")}>{playing ? "❚❚" : "▶"}</button>
@@ -237,6 +250,7 @@ export default function MediaEditor({ item, info, peaks, title, onClose, onExpor
           selected={selected}
           info={info}
           peaks={peaks}
+          bars={bars}
           label={L("ציר זמן: גרירה לגלילה, צביטה לזום, הקשה כפולה להתאמה, לחיצה ארוכה לסידור מחדש", "Timeline: drag to scrub, pinch to zoom, double-tap to fit, press and hold to reorder")}
           onSeek={seek}
           onSelect={setSelected}
@@ -244,7 +258,17 @@ export default function MediaEditor({ item, info, peaks, title, onClose, onExpor
           onChange={(e, done) => (done ? commit(e) : setDraft(e))}
         />
       )}
-      {tool ? (
+      {!panel && !tool && (edit.texts?.length || edit.lanes.length) ? (
+        <ul className="me-steps" aria-label={L("טקסטים ומוזיקה", "Texts and music")}>
+          {(edit.texts ?? []).map((t, i) => <li key={`t${i}`}><button type="button" onClick={() => { setAt(t.from); setPanel({ kind: "text", i, t }); }} dir="auto">T {t.text}</button></li>)}
+          {edit.lanes.map((_, i) => <li key={`m${i}`}><button type="button" onClick={() => setPanel({ kind: "music", i })}>♪ {L("מוזיקה", "Music")} {i + 1}</button></li>)}
+        </ul>
+      ) : null}
+      {panel?.kind === "text" ? (
+        <TextSheet t={panel.t} total={total} isNew={panel.i < 0} onChange={(t) => setPanel({ ...panel, t })} onApply={() => { commit(putText(hist.now, panel.i, panel.t)); setPanel(undefined); }} onDelete={() => { commit(removeText(hist.now, panel.i)); setPanel(undefined); }} onClose={() => setPanel(undefined)} />
+      ) : panel?.kind === "music" ? (
+        <MusicSheet item={item} total={total} at={at} lane={hist.now.lanes[panel.i]} extras={extras} addSource={addSource} onApply={(l) => { commit(putLane(hist.now, panel.i, l)); setPanel(undefined); }} onDelete={() => { commit(putLane(hist.now, panel.i, undefined)); setPanel(undefined); }} onClose={() => setPanel(undefined)} />
+      ) : tool ? (
         <div className="me-sheet" role="group" aria-label={tool.kind}>
           <div className="me-sheet-row">
             <button type="button" className="ghost me-icon" onClick={cancelTool} aria-label={L("ביטול", "Cancel")}>✕</button>
@@ -265,119 +289,12 @@ export default function MediaEditor({ item, info, peaks, title, onClose, onExpor
           {sel && <button type="button" onClick={() => openTool("speed")}><span aria-hidden>⏱</span>{L("מהירות", "Speed")}</button>}
           {sel && <button type="button" onClick={() => openTool("volume")}><span aria-hidden>🔊</span>{L("עוצמה", "Volume")}</button>}
           {sel && <button type="button" onClick={() => openTool("fade")} disabled={selected === 0} title={selected === 0 ? L("אין קטע לפניו", "Nothing before the first clip") : ""}><span aria-hidden>◢</span>{L("מעבר", "Fade")}</button>}
-          <button type="button" disabled aria-label={`${L("טקסט", "Text")} (${soon})`}><span aria-hidden>T</span>{L("טקסט", "Text")}<small>{soon}</small></button>
-          <button type="button" disabled aria-label={`${L("מוזיקה", "Music")} (${soon})`}><span aria-hidden>♪</span>{L("מוזיקה", "Music")}<small>{soon}</small></button>
+          <button type="button" onClick={() => setPanel({ kind: "text", i: -1, t: newText(at, total) })}><span aria-hidden>T</span>{L("טקסט", "Text")}</button>
+          <button type="button" onClick={() => setPanel({ kind: "music", i: -1 })}><span aria-hidden>♪</span>{L("מוזיקה", "Music")}</button>
         </nav>
       )}
-      {exporting && <ExportSheet item={item} info={info} edit={hist.now} onClose={() => setExporting(false)} onExported={onExported} />}
+      {exporting && <ExportSheet item={item} sources={[info.id, ...extras.map((x) => x.id)]} seconds={editLen(hist.now)} edit={hist.now} onClose={() => setExporting(false)} onExported={onExported} />}
     </div>
   );
 }
 
-/** One row of choices in the export sheet. */
-function Choices<T extends string | number>({ label, value, options, text, onPick }: { label: string; value: T; options: readonly T[]; text: (v: T) => string; onPick: (v: T) => void }) {
-  return (
-    <div className="me-choice" role="radiogroup" aria-label={label}>
-      <span className="muted small">{label}</span>
-      <div className="me-seg" dir="ltr">
-        {options.map((o) => (
-          <button key={o} type="button" role="radio" aria-checked={o === value} className={o === value ? "on" : ""} onClick={() => onPick(o)}>{text(o)}</button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-/**
- * The export sheet (design PhoneMediaExport): size, frame rate and quality, the estimated file size, then the render on
- * the PC with its progress. The sheet sends the edit list and the file's id only.
- */
-function ExportSheet({ item, info, edit, onClose, onExported }: { item: SurfaceItem; info: PrepInfo; edit: MediaEdit; onClose: () => void; onExported: (path: string) => void }) {
-  const [choice, setChoice] = useState<ExportChoice>({ height: 720, fps: 30, quality: "medium" });
-  const [job, setJob] = useState<string>();
-  const [st, setSt] = useState<ExportState>();
-  const [lost, setLost] = useState(false);
-  const [error, setError] = useState("");
-  const total = editLen(edit);
-  const problem = useMemo(() => {
-    try {
-      checkMediaEdit(edit, 1);
-      return item.convId ? "" : L("אין צ'אט לשמור בו את הקובץ", "There is no chat to save the file in");
-    } catch (e) {
-      return (e as Error).message;
-    }
-  }, [edit, item.convId]);
-
-  // Follows the render; a lost connection keeps the job (it runs on the PC) and tries again.
-  useEffect(() => {
-    if (!job) return;
-    let dead = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const poll = (): void => {
-      void api<ExportState>(`/api/media/export/${job}`).then(
-        (s) => {
-          if (dead) return;
-          setLost(false);
-          setSt(s);
-          if (s.state === "done" && s.path) {
-            onExported(s.path);
-            toast(L("נשמרה גרסה חדשה.", "Saved a new version."));
-          } else if (s.state === "running") timer = setTimeout(poll, 1000);
-        },
-        () => {
-          if (dead) return;
-          setLost(true);
-          timer = setTimeout(poll, 3000);
-        },
-      );
-    };
-    poll();
-    return () => {
-      dead = true;
-      clearTimeout(timer);
-    };
-  }, [job]);
-
-  const start = async (): Promise<void> => {
-    setError("");
-    try {
-      const r = await api<{ job: string }>("/api/media/export", { method: "POST", body: { conversation: item.convId, sources: [info.id], edit, ...choice } });
-      setSt({ state: "running", progress: 0 });
-      setJob(r.job);
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  };
-  const running = st?.state === "running";
-  return (
-    <div className="me-sheet me-export-sheet" role="dialog" aria-label={L("ייצוא", "Export")}>
-      <div className="me-sheet-row">
-        <button type="button" className="ghost me-icon" onClick={onClose} disabled={running} aria-label={L("סגירה", "Close")}>✕</button>
-        <strong className="grow">{L("ייצוא וידאו", "Export video")}</strong>
-      </div>
-      {st?.state === "done" ? (
-        <>
-          <p role="status">{L("הסרטון מוכן והוא ברשימת הגרסאות.", "The video is ready, in the versions list.")}</p>
-          <button type="button" className="me-export" onClick={onClose}>{L("סיום", "Done")}</button>
-        </>
-      ) : (
-        <>
-          <Choices label={L("גודל", "Size")} value={choice.height} options={[720, 1080] as const} text={(v) => `${v}p`} onPick={(height) => setChoice({ ...choice, height })} />
-          <Choices label={L("קצב פריימים", "Frame rate")} value={choice.fps} options={[24, 30, 60] as const} text={(v) => `${v}`} onPick={(fps) => setChoice({ ...choice, fps })} />
-          <Choices label={L("איכות", "Quality")} value={choice.quality} options={["low", "medium", "high"] as const} text={(v) => (v === "low" ? L("נמוכה", "Low") : v === "medium" ? L("בינונית", "Medium") : L("גבוהה", "High"))} onPick={(quality) => setChoice({ ...choice, quality })} />
-          <p className="me-estimate" dir="auto">{L("גודל משוער", "About")} <strong dir="ltr">{sizeText(estimateBytes(total, choice))}</strong> · <span dir="ltr">{preciseClock(total)}</span></p>
-          {(problem || error) && <p className="me-error" role="alert">{problem || error}</p>}
-          {running ? (
-            <div className="me-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round((st?.progress ?? 0) * 100)} aria-label={L("התקדמות הייצוא", "Export progress")}>
-              <span style={{ width: `${Math.round((st?.progress ?? 0) * 100)}%` }} />
-              <small>{Math.round((st?.progress ?? 0) * 100)}%{lost ? ` · ${L("החיבור אבד, מנסה שוב (העבודה נמשכת במחשב)", "connection lost, retrying (the PC keeps working)")}` : ""}</small>
-            </div>
-          ) : (
-            <button type="button" className="me-export" onClick={() => void start()} disabled={!!problem}>{st?.state === "error" ? L("ניסיון חוזר", "Try again") : L("ייצוא", "Export")}</button>
-          )}
-          {st?.state === "error" && <p className="me-error" role="alert">{st.error}</p>}
-        </>
-      )}
-    </div>
-  );
-}

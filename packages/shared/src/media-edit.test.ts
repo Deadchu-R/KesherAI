@@ -76,3 +76,49 @@ test("a sound-only edit has no picture, and a lane on a silent file is refused",
   assert.equal(g.audio, "[l0_o]");
   assert.throws(() => mediaEditToFfmpeg(e, [{ file: "x.png", audio: false }]), /with sound/);
 });
+
+test("normalize, mute and speed are checked and built, on a range or on the whole lane", () => {
+  const lane = (ops: unknown[]) => checkMediaEdit({ v: 1, video: [], lanes: [{ src: 0, start: 0, ops }] }, 1);
+  const e = lane([{ op: "normalize" }, { op: "normalize", a: 1, b: 2 }, { op: "mute", a: 0.5, b: 1.5 }, { op: "speed", speed: 2 }, { op: "speed", a: 0, b: 3, speed: 0.754 }]);
+  assert.deepEqual(e.lanes[0]!.ops, [{ op: "normalize" }, { op: "normalize", a: 1, b: 2 }, { op: "mute", a: 0.5, b: 1.5 }, { op: "speed", speed: 2 }, { op: "speed", a: 0, b: 3, speed: 0.75 }]);
+  const f = mediaEditToFfmpeg(e, [{ file: "s.wav" }]).filter;
+  // Whole lane: the filter alone. A range: split, filter the middle, join (no head piece when the range starts at 0).
+  assert.match(f, /\[l0_0\]loudnorm=I=-16:TP=-1.5:LRA=11,aresample=44100\[l0_1\]/);
+  assert.match(f, /asplit=3.*atrim=start=1:end=2,asetpts=PTS-STARTPTS,loudnorm/);
+  assert.match(f, /volume=0:enable='between\(t,0.5,1.5\)'/);
+  assert.match(f, /\[l0_\d+\]atempo=2\[/);
+  assert.match(f, /asplit=2.*atrim=start=0:end=3,asetpts=PTS-STARTPTS,atempo=0.75\[.*concat=n=2:v=0:a=1/);
+  for (const bad of [{ op: "speed", speed: 0.4 }, { op: "speed", speed: 2.1 }, { op: "speed" }, { op: "normalize", a: 2 }, { op: "normalize", a: 2, b: 1 }, { op: "mute", a: 1 }]) {
+    assert.throws(() => lane([bad]), undefined, JSON.stringify(bad));
+  }
+});
+
+test("texts are checked and drawn with drawtext, every special character escaped", () => {
+  const texts = [{ text: " It's 50%: a\\b, [x]\n ", from: 1, to: 3, pos: "bottom", size: "large" }];
+  const e = checkMediaEdit({ v: 1, video: [{ src: 0, from: 0, to: 5 }], lanes: [], texts, frame: { w: 1280, h: 720, fps: 30 } }, 1);
+  assert.equal(e.texts![0]!.text, "It's 50%: a\\b, [x]");
+  const g = mediaEditToFfmpeg(e, [{ file: "v.mp4" }], { fontFile: "C:\\Windows\\Fonts\\arial.ttf" });
+  assert.equal(g.video, "[vtxt]");
+  assert.match(g.filter, /\[vout\]drawtext=fontfile=C\\\\:\/Windows\/Fonts\/arial.ttf:text=/);
+  // Level by level: a quote is \\\' (3 backslashes), a percent \\\\% (4), a colon \\: (2), a backslash 8, bracket and comma 1.
+  assert.ok(g.filter.includes(String.raw`text=It\\\'s 50\\\\%\\: a\\\\\\\\b\, \[x\]:`), g.filter);
+  assert.match(g.filter, /fontsize=65:/);
+  assert.match(g.filter, /y=h-text_h-h\*0.08:enable='between\(t,1,3\)'\[vtxt\]/);
+  assert.throws(() => checkMediaEdit({ v: 1, video: [], lanes: [{ src: 0, start: 0, ops: [] }], texts }, 1), /needs a picture/);
+  const one = (t: object) => () => checkMediaEdit({ v: 1, video: [{ src: 0, from: 0, to: 5 }], lanes: [], texts: [{ ...texts[0], ...t }] }, 1);
+  assert.throws(one({ text: "  " }), /characters/);
+  assert.throws(one({ text: "x".repeat(121) }), /characters/);
+  assert.throws(one({ pos: "left" }), /top, middle or bottom/);
+  assert.throws(one({ size: "huge" }), /small, medium or large/);
+  assert.throws(one({ from: 3, to: 3 }), /start and an end/);
+});
+
+test("a music lane is a lane of another source: trimmed, faded, set to a volume and mixed over the video", () => {
+  const e = checkMediaEdit({ v: 1, video: [{ src: 0, from: 0, to: 10 }], lanes: [{ src: 1, start: 2, volume: 0.4, ops: [{ op: "trim", a: 0, b: 8 }, { op: "fade", a: 0, b: 1, dir: "in" }, { op: "fade", a: 6, b: 8, dir: "out" }] }] }, 2);
+  const g = mediaEditToFfmpeg(e, [{ file: "v.mp4" }, { file: "song.mp3" }]);
+  assert.deepEqual(g.inputs, ["v.mp4", "song.mp3"]);
+  assert.match(g.filter, /\[1:a\]aresample=44100/);
+  assert.match(g.filter, /afade=t=out:st=6:d=2/);
+  assert.match(g.filter, /adelay=2000\|2000,volume=0.4\[l0_o\]/);
+  assert.match(g.filter, /amix=inputs=2:duration=longest:normalize=0\[mixed\]/);
+});

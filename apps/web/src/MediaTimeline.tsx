@@ -18,6 +18,8 @@ const LANE_Y = 90;
 const LANE_H = 36;
 /** The canvas' height in CSS px. */
 export const TIMELINE_H = LANE_Y + LANE_H + 6;
+/** One row under the lane for the texts and one for the songs (drawn only when there are some), each this high. */
+const ROW_H = 20;
 /** The touch area of a trim handle (px each side of the edge) and the press-and-hold time for a reorder (ms). */
 const HANDLE_HIT = 22;
 const HOLD_MS = 450;
@@ -32,6 +34,8 @@ export interface TimelineProps {
   info: PrepInfo;
   peaks?: Uint8Array | undefined;
   label: string;
+  /** Texts (row 0) and songs (row 1) laid on the timeline; each row is drawn only when it has a bar. */
+  bars?: ReadonlyArray<{ from: number; to: number; label: string; row: number }> | undefined;
   onSeek: (t: number) => void;
   onSelect: (i: number) => void;
   onZoom: (pps: number) => void;
@@ -65,6 +69,8 @@ export function MediaTimeline(p: TimelineProps) {
   const lastTap = useRef({ at: 0, x: 0 });
   const latest = useRef(p);
   latest.current = p;
+  const rows = [...new Set((p.bars ?? []).map((b) => b.row))].sort();
+  const H = TIMELINE_H + rows.length * ROW_H;
   /** The sprite as an image (loaded once; `sheet` changes when it arrives so the canvas redraws). */
   const sprite = useRef<HTMLImageElement | undefined>(undefined);
   const spriteUrl = p.info.ready.sprite ? `/api/media/${p.info.id}/sprite` : "";
@@ -99,7 +105,7 @@ export function MediaTimeline(p: TimelineProps) {
     if (!c || !width) return;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     c.width = Math.round(width * dpr);
-    c.height = Math.round(TIMELINE_H * dpr);
+    c.height = Math.round(H * dpr);
     const g = c.getContext("2d");
     if (!g) return;
     g.scale(dpr, dpr);
@@ -212,15 +218,35 @@ export function MediaTimeline(p: TimelineProps) {
       g.fillRect(x(edge) - 1, TRACK_Y - 6, 3, TRACK_H + 12);
     }
 
+    // Texts and songs: a bar for each, in its own row under the lane.
+    for (const b of p.bars ?? []) {
+      const y = TIMELINE_H - 2 + rows.indexOf(b.row) * ROW_H;
+      const [x0, x1] = [x(b.from), x(b.to)];
+      if (x1 < 0 || x0 > width) continue;
+      g.fillStyle = b.row === 0 ? accent : dim;
+      g.globalAlpha = 0.5;
+      g.beginPath();
+      g.roundRect(x0, y, Math.max(4, x1 - x0), ROW_H - 4, 4);
+      g.fill();
+      g.globalAlpha = 1;
+      g.fillStyle = text;
+      g.save();
+      g.beginPath();
+      g.rect(x0, y, Math.max(4, x1 - x0), ROW_H - 4);
+      g.clip();
+      g.fillText(b.label, Math.max(x0, 0) + 5, y + (ROW_H - 4) / 2);
+      g.restore();
+    }
+
     // The fixed centre playhead.
     g.fillStyle = text;
-    g.fillRect(width / 2 - 1, RULER - 4, 2, TIMELINE_H - RULER + 4);
+    g.fillRect(width / 2 - 1, RULER - 4, 2, H - RULER + 4);
     g.beginPath();
     g.moveTo(width / 2 - 6, RULER - 10);
     g.lineTo(width / 2 + 6, RULER - 10);
     g.lineTo(width / 2, RULER - 2);
     g.fill();
-  }, [p.edit, p.at, p.pps, p.selected, p.peaks, p.info, width, sheet, lift]);
+  }, [p.edit, p.at, p.pps, p.selected, p.peaks, p.info, p.bars, width, sheet, lift]);
 
   const local = (e: React.PointerEvent): { x: number; y: number } => {
     const r = box.current!.getBoundingClientRect();
@@ -334,8 +360,8 @@ export function MediaTimeline(p: TimelineProps) {
   };
 
   return (
-    <div ref={box} className="me-timeline" dir="ltr" role="group" aria-label={p.label} style={{ height: TIMELINE_H }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
-      <canvas ref={cv} style={{ width: "100%", height: TIMELINE_H }} />
+    <div ref={box} className="me-timeline" dir="ltr" role="group" aria-label={p.label} style={{ height: H }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+      <canvas ref={cv} style={{ width: "100%", height: H }} />
     </div>
   );
 }

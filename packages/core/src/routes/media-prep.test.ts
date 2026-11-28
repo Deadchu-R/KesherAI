@@ -29,6 +29,7 @@ test("media prep routes: path guard, cache hit, Range, and the phone needs its k
   server.services.registry.registerFactory(idle);
   const app = server.app;
   let runs = 0;
+  let lastFilter = "";
   media.runner = {
     probe: async () => "Duration: 00:00:02.00\n  Stream #0:0: Video: h264, 640x360, 25 fps\n  Stream #0:1: Audio: aac, 44100 Hz",
     run: async (args) => {
@@ -36,7 +37,10 @@ test("media prep routes: path guard, cache hit, Range, and the phone needs its k
       await writeFile(args.at(-1)!, "0123456789");
     },
     stream: async (a, onData) => {
-      if (a.includes("-filter_complex")) await writeFile(a.at(-1)!, "rendered");
+      if (a.includes("-filter_complex")) {
+        lastFilter = a[a.indexOf("-filter_complex") + 1]!;
+        await writeFile(a.at(-1)!, "rendered");
+      }
       else onData(Buffer.alloc(1024));
     },
   } satisfies PrepRunner;
@@ -121,6 +125,26 @@ test("media prep routes: path guard, cache hit, Range, and the phone needs its k
     assert.equal(fade.statusCode, 200);
     const gain = await trim({ source: first.id, start: 0, end: 1, ops: [{ op: "gain", a: 0, b: 1, db: -6 }] });
     assert.equal(gain.statusCode, 200);
+
+    // The sound panel's other tools: cut, normalize (range and whole), mute, speed, each one job and a new file.
+    const finish = async (res: { statusCode: number; json: () => unknown }): Promise<void> => {
+      assert.equal(res.statusCode, 200);
+      for (let i = 0; i < 100; i++) {
+        await new Promise((r) => setTimeout(r, 20));
+        if (((await app.inject({ url: `/api/media/export/${(res.json() as { job: string }).job}` })).json() as { state: string }).state === "done") return;
+      }
+      assert.fail("the export did not finish");
+    };
+    await finish(await trim({ source: first.id, start: 0.5, end: 1, ops: [{ op: "cut", a: 0.5, b: 1 }] }));
+    assert.match(lastFilter, /atrim=end=0.5,asetpts=PTS-STARTPTS\[l0_\d+\];\[l0_\d+\]atrim=start=1,/);
+    await finish(await trim({ source: first.id, start: 0, end: 2, ops: [{ op: "normalize" }] }));
+    assert.match(lastFilter, /loudnorm=I=-16:TP=-1.5:LRA=11,aresample=44100/);
+    await finish(await trim({ source: first.id, start: 0.5, end: 1, ops: [{ op: "mute", a: 0.5, b: 1 }] }));
+    assert.match(lastFilter, /volume=0:enable='between\(t,0.5,1\)'/);
+    await finish(await trim({ source: first.id, start: 0, end: 2, ops: [{ op: "speed", speed: 1.5 }] }));
+    assert.match(lastFilter, /atempo=1.5/);
+    assert.equal((await trim({ source: first.id, start: 0, end: 2, ops: [{ op: "speed", speed: 3 }] })).statusCode, 400);
+    assert.equal((await trim({ source: first.id, start: 0, end: 2, ops: [{ op: "normalize", a: 1 }] })).statusCode, 400);
 
     // Ids and parts are never paths.
     assert.equal((await app.inject({ url: "/api/media/..%2F..%2Fsecret/proxy" })).statusCode, 400);

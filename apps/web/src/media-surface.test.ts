@@ -94,3 +94,16 @@ test("sound range ops: fade in/out is 0.5 s (or half a short range) and gain is 
   assert.deepEqual(gainOps({ start: 0, end: 3 }, -6), [{ op: "gain", a: 0, b: 3, db: -6 }]);
   assert.equal((gainOps({ start: 0, end: 3 }, 40)[0] as { db: number }).db, 12);
 });
+
+test("cut, normalize, mute and speed make one op each; normalize and speed may take the whole file", async () => {
+  const { cutOps, muteOps, normalizeOps, speedOps } = await import("./media-surface");
+  const m = { start: 1, end: 2.5 };
+  assert.deepEqual(cutOps(m), [{ op: "cut", a: 1, b: 2.5 }]);
+  assert.deepEqual(muteOps(m), [{ op: "mute", a: 1, b: 2.5 }]);
+  assert.deepEqual(normalizeOps(m), [{ op: "normalize", a: 1, b: 2.5 }]);
+  assert.deepEqual(normalizeOps(), [{ op: "normalize" }]);
+  assert.deepEqual(speedOps(m, 1.5), [{ op: "speed", a: 1, b: 2.5, speed: 1.5 }]);
+  assert.deepEqual(speedOps(undefined, 0.2), [{ op: "speed", speed: 0.5 }]);
+  assert.deepEqual(speedOps(undefined, 9), [{ op: "speed", speed: 2 }]);
+  assert.deepEqual(speedOps(undefined, 1.234), [{ op: "speed", speed: 1.25 }]);
+});
