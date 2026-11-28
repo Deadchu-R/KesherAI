@@ -568,7 +568,15 @@ Not a fit (pay-per-use only): Runware, ElevenLabs API, Meta Muse Ember ($0.10/$0
 - ✅ Task inbox uses the free cloud helpers' keys (fc-zhipu / fc-openrouter / fc-cloudflare) for small tasks, with the same free-only rules — no second key in Connections.
 - ⬜ Updates in parts (Roee 25.11): build, download and swap only the changed component (server bundle, web UI, shell, plugins, engines) instead of the full ~121 MB installer each release. Research first: r-20261125-03 (Gemini). Requirement (Roee): the app keeps working while a part updates — running chats, agents and downloads are not cut; only the swapped part restarts (start the new one, check it is healthy, then switch; fall back if it fails). The update drain then waits only for what uses that part.
 - ✅ A failed task goes back to the queue by itself (at most 2 more tries; not after a safety stop) (Roee 25.11).
-- ⬜ Task-inbox runs flood the chat list (Roee 25.11: "it works well in Claude"). Research first: r-20261125-04 (Gemini). Then keep runs out of the main chat list (inside the task card / a Runs section), with "continue as a chat".
+- 🔨 Task-inbox runs flood the chat list (Roee 25.11: "it works well in Claude"). ✅ Research r-20261125-04 (GhostCLI, 29.11,
+  RESEARCH_LOG "Where agent task runs live"): like Claude Code's agent view / Codex's task list — runs live in their own
+  Runs list, not in the chat list; a run opens in a side panel and can be promoted to a chat. Tasks:
+  - ⬜ t-runs-1/2: a runs store separate from chats (id, agent, task, status, branch, times); task runs write their
+    transcript there instead of opening a chat; old run chats still open.
+  - ⬜ t-runs-3: a Runs surface (list + side panel + "continue as a chat"), also inside the chat, phone at 390 px; design boards first.
+  - ⬜ t-runs-4: archive finished runs after 30 days and prune their worktrees.
+  - ⬜ t-runs-5: notify only for runs that need approval or failed (Settings › Notifications toggles).
+  - ⬜ t-runs-6: the task card shows a small run widget (status + open) instead of a chat link.
 - ✅ Research r-20261126-01 (Gemini, 26.11): a persistent Kaggle worker is against Kaggle's rules (server farming) per community reports — the exact AUP clause is still to be quoted; short scheduled batch jobs are fine. P100 retired 15.9.2026; T4x2 ~30 h/week; 12 h sessions; 20–60 min idle timeout; scheduled runs and `kaggle kernels push` exist.
 - ⬜ Verify the exact Kaggle AUP clause on long-running/outbound workers before building anything (the report cites forum posts, not the AUP text).
 - ⬜ If allowed: an ephemeral batch worker (small Go/Rust binary in a scheduled Kaggle notebook) that takes one batch of non-sensitive self-work tasks from the hub, runs llama.cpp CUDA, pushes branches, reports, and exits; measure model startup and tokens/s on one T4 first.
