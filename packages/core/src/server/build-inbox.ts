@@ -15,6 +15,8 @@ import { checkClaude, claudeArgs, claudeEnv, claudeOnce, fileExists, findClaude,
 import type { KesherConfig } from "../config.js";
 import { modelTurnFor, withFilter, type ConversationManager } from "../conversations.js";
 import { researchReport } from "../deep-research.js";
+import { isModelGone } from "../model-gone.js";
+import { geminiResearchOrder, tryGeminiModels } from "../gemini-research.js";
 import { researchSearch } from "../research-search.js";
 import type { FreeCloudPool } from "../free-cloud.js";
 import type { GpuGuard } from "../gpu-guard.js";
@@ -341,40 +343,14 @@ export function buildTaskInbox(p: { config: KesherConfig; root: string; board: T
         try {
           return await geminiResearch(provider);
         } catch (e) {
-          // Gemini's limit or a busy answer is not the end: the free cloud helpers go on (never a paid one).
-          if (signal.aborted || !p.freeCloud || !p.freeCloud.candidates("background").length || !(isQuotaError((e as Error).message) || /\b(500|502|503|504)\b|UNAVAILABLE|overloaded/i.test((e as Error).message))) throw e;
+          // Gemini's limit, a busy or a retired model is not the end: the free cloud helpers go on (never a paid one).
+          if (signal.aborted || !p.freeCloud || !p.freeCloud.candidates("background").length || !(isQuotaError((e as Error).message) || isModelGone((e as Error).message) || /\b(500|502|503|504)\b|UNAVAILABLE|overloaded/i.test((e as Error).message))) throw e;
           return viaPool();
         }
         async function geminiResearch(provider: NonNullable<ReturnType<typeof p.registry.get>>): Promise<string> {
-        const models = await provider.listModels(signal);
-        // Google keeps listing retired models (Gemini 2.5 answers 404 since Oct 2026), and the free tier's busiest model
-        // often answers 503 "overloaded": try, in order, flash-latest, the newest numbered Flash, flash-lite-latest and the
-        // largest Gemma, moving on only when Google says it is busy (a quota or billing error stops at once).
-        const chat = models.filter((m) => m.category === "chat" && !/image|tts|live|preview|exp|embed/i.test(m.providerModelId));
-        const ver = (id: string) => Number(/(?:gemini|gemma)-(\d+(?:\.\d+)?)/.exec(id)?.[1] ?? 0);
-        const size = (id: string) => Number(/(\d+)b(?:-|$)/i.exec(id)?.[1] ?? 0);
-        const flash = chat.filter((m) => /flash/i.test(m.providerModelId) && !/lite/i.test(m.providerModelId));
-        const order = [
-          flash.find((m) => /flash-latest$/i.test(m.providerModelId)),
-          [...flash].sort((x, y) => ver(y.providerModelId) - ver(x.providerModelId))[0],
-          chat.find((m) => /flash-lite-latest$/i.test(m.providerModelId)),
-          [...chat.filter((m) => /gemma/i.test(m.providerModelId))].sort((x, y) => ver(y.providerModelId) - ver(x.providerModelId) || size(y.providerModelId) - size(x.providerModelId))[0],
-          chat[0],
-        ].filter((m, i, all): m is NonNullable<typeof m> => !!m && all.findIndex((x) => x?.id === m.id) === i);
-        if (!order.length) throw new Error("The Gemini connection lists no chat model.");
-        let last: Error | undefined;
-        for (const pick of order) {
-          try {
-            return await researchReport(question, {
-              model: modelTurnFor(p.registry, pick.id, undefined, "helper"),
-              ...tools,
-            }, signal);
-          } catch (e) {
-            last = e as Error;
-            if (signal.aborted || !/\b(500|502|503|504)\b|UNAVAILABLE|overloaded/i.test(last.message)) throw last;
-          }
-        }
-        throw last ?? new Error("Gemini is busy.");
+        // Retired models are skipped and a 404 "no longer available" moves on to the next (gemini-research.ts).
+        const order = geminiResearchOrder(await provider.listModels(signal));
+        return tryGeminiModels(order, (pick) => researchReport(question, { model: modelTurnFor(p.registry, pick.id, undefined, "helper"), ...tools }, signal), () => signal.aborted);
         }
       },
       // The same research on one chosen model (GhostCLI's): every request passes the privacy guard (modelTurnFor, the
