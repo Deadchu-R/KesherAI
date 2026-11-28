@@ -6,6 +6,11 @@ The running list of what is being worked on, what is next and what waits on Roee
 every task (and tells Roee in the chat what changed). Status: ✅ done · 🔨 in progress · ⬜ next · 👤 waits on Roee.
 Longer-term plans are in [FUTURE_FEATURES.md](FUTURE_FEATURES.md); research in [RESEARCH_LOG.md](RESEARCH_LOG.md).
 
+## E2E flakiness (28.11)
+- ⬜ The phone checks in scripts/e2e.mjs time out at random under load (15 s / 10 s / 40 s waits): runs on 0.6.515 failed
+  3 streaming checks once, then a Unity stand-in check once, each passing on the next run. Find the slow step (the
+  fake model's stream timing, the say-first side call, page load) and wait on the real signal instead of a fixed time.
+
 ## Order of work by whole categories (Roee 28.11 11:42)
 Finish one category, release it as a set, then the next. PC agents take the small items of the category in progress.
 1. **Check what shipped today** (0.6.511): chat checks re-run (was 11/15), web search re-timed (was 37 s / error),
