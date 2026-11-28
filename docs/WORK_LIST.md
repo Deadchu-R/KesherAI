@@ -11,6 +11,19 @@ Longer-term plans are in [FUTURE_FEATURES.md](FUTURE_FEATURES.md); research in [
   3 streaming checks once, then a Unity stand-in check once, each passing on the next run. Find the slow step (the
   fake model's stream timing, the say-first side call, page load) and wait on the real signal instead of a fixed time.
 
+## Night 28→29.11 plan (Roee 21:47; artifact next at 07:00)
+1. ⬜ Release 0.6.516 (send_file once, Fade/Gain, Gemini research fallback, control card for browser steps) → install →
+   chat checks → re-queue the 3 failed research tasks (scene view, dispatcher, connectors) on free cloud models.
+2. ⬜ 27B dense vs 35B-A3B MoE: chat checks on both on the PC GPU, then restore Qwen 27B (Roee OK'd).
+3. ⬜ Category 2 close: audit the 3 old gap rows (media view, download chip, "remembered" chip), e2e phone flakiness,
+   Word warning redo (r-20261128-08 on GhostCLI → review + merge).
+4. ⬜ Category 3: sound Cut / Normalize / Silence / Speed + sound mode in the phone editor; Text and Music in the phone
+   video editor; plugin `ui.surfaces` + notes example; Study / whiteboard / plugin panels from a chat card; Word export
+   of an older version; Blueprint: Unity Shader Graph + Godot graphs; size/speed measure of every surface.
+5. ⬜ Releases in sets (~every 3 h): 0.6.517, 0.6.518 by morning; security scan after 5 releases (next at 0.6.519).
+6. ⬜ When research comes back: insights to Roee, tasks in WORK_LIST, design boards rendered (published at 07:00).
+7. ⬜ 07:00: design doc + full night report.
+
 ## Order of work by whole categories (Roee 28.11 11:42)
 Finish one category, release it as a set, then the next. PC agents take the small items of the category in progress.
 1. **Check what shipped today** (0.6.511): chat checks re-run (was 11/15), web search re-timed (was 37 s / error),
