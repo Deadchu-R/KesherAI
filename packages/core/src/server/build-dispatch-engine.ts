@@ -12,6 +12,12 @@ import type { KesherConfig } from "../config.js";
 import { LlamaEngine, freePort } from "../llamacpp.js";
 import { engineAsk, type AskJson } from "../tool-router.js";
 
+/**
+ * Context for the dispatcher's CPU model. Its prompts are a few hundred tokens; without a size llama-server reserves
+ * the model's whole trained context (measured on the PC 29.11: Qwen3.5 2B took 4 GB of memory).
+ */
+const DISPATCH_CTX = 4096;
+
 const run = promisify(execFile);
 
 /** Minutes the model stays loaded after its last question. */
@@ -80,7 +86,7 @@ export function buildDispatchEngine(p: { dir: string; config: KesherConfig; bina
       const key = `${file}|${threads}`;
       if (cur?.key !== key) {
         await drop();
-        const engine = new LlamaEngine({ dir: p.dir, binaryPath, ...(p.config.engines.llamaVersion ? { version: p.config.engines.llamaVersion } : {}), port: await freePort(), args: ["-ngl", "0", "--threads", String(threads)], parallel: 1 });
+        const engine = new LlamaEngine({ dir: p.dir, binaryPath, ...(p.config.engines.llamaVersion ? { version: p.config.engines.llamaVersion } : {}), port: await freePort(), args: ["-ngl", "0", "--threads", String(threads), "--ctx-size", String(DISPATCH_CTX)], parallel: 1 });
         const loading = engine.load(file).catch((e) => {
           p.log(`dispatcher model: ${e instanceof Error ? e.message : String(e)}`);
           if (cur?.engine === engine) cur = undefined;
