@@ -395,12 +395,13 @@ try {
     await step("Unity stand-in lists the fixture project and its scene", async () => {
       await page.goto(`${base}/#/unity`);
       await page.getByRole("listitem").filter({ hasText: "E2EUnity" }).first().click({ timeout: T(20_000) });
-      await page.getByRole("link", { name: /Scenes\/Main\.unity/ }).waitFor({ timeout: T(15_000) });
+      // The first look at a project scans it on a cold server (68 s runs vs 25 s warm on 28.11): a longer first wait.
+      await page.getByRole("link", { name: /Scenes\/Main\.unity/ }).waitFor({ timeout: T(25_000) });
       await fits(page, width);
-      // The scene opens in the 3D editor page without an error.
+      // The scene opens in the 3D editor page without an error (the editor plugin's first load is the slow part).
       await page.getByRole("link", { name: /Scenes\/Main\.unity/ }).click();
       await page.waitForURL(/model-editor/, { timeout: T(10_000) });
-      await page.locator("iframe").first().waitFor({ timeout: T(15_000) });
+      await page.locator("iframe").first().waitFor({ timeout: T(25_000) });
       await page.waitForLoadState("networkidle", { timeout: T(5_000) }).catch(() => undefined);
       await fits(page, width);
     });
