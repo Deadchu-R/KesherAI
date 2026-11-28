@@ -5074,3 +5074,19 @@ Cold size: the APK does not change (thin shell). The component is a lazy chunk l
 - **Tasks:** (1) before Save to Word on a file with layout extras (any of the above found in the original), warn once that they will be lost, and offer "Save as copy" (needs a way to count them from the original: an `inspectDocx` pass on import, small). (2) Real files (Word with styles, tracked changes, footnotes) still to be run: put 5 of Roee's own files through the same counts, only on his PC. (3) Keeping alignment and underline would need a richer document format than Markdown; not planned.
 - **Stopped at:** generated files only; mammoth warnings for footnotes and text boxes not yet read.
 - **Language and weight:** both libraries load on first use (`import()`), TypeScript on the server; a native converter (LibreOffice, Pandoc) would be heavier and per-platform, so it stays out. Measure first: import time of a 30 MB file.
+
+## 2026-11-28 — task dispatcher on the CPU (inbox r-20261128-06, free cloud model; thin report)
+- Routers in practice (Microsoft Foundry model router, Copilot, LangGraph, OpenAI Agents SDK): one entry point picks a
+  model per call; first EXCLUDE models that can't serve the request (hard limits), then rank; log which model handled
+  each step.
+- "Agent-as-a-Router" (arXiv 2606.22902): a Context→Action→Feedback loop that keeps execution-grounded experience beats a
+  heuristic router on the same priors by ~15% relative — i.e. learn from our own run results, not a static table.
+- Learning cheaply: per executor/model success rate by task kind, minutes, tokens/cost, failure reasons → a bandit
+  (epsilon-greedy or UCB) or simple scoring; no big model needed.
+- A 1-4B CPU model is enough when the RULES decide (privacy, quota, Claude never automatic) and the small model only
+  breaks ties and writes the one-line reason; a classifier for task kind is the cheapest part.
+- Chat on the Tasks page: "why is this waiting", "move X to Y", "what runs next" with Apply/Cancel (Linear agents, Jira
+  AI, Copilot Workspace) — same shape as our hub task chat.
+- Gaps (the report did not answer): measured latency/accuracy of specific small models on CPU, and the runtime per
+  platform — to measure ourselves (Qwen3.5 1.5B/2B/4B, Gemma 3 1B/4B on the PC's CPU, llama.cpp threads).
+Tasks → WORK_LIST "Task dispatcher on the CPU".

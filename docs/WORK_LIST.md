@@ -83,7 +83,16 @@ KesherAI itself orders the task queue and starts tasks, picking the agent AND th
 on the Tasks page (desktop and phone) — run by a SMALL model on the CPU so it never loads the PC (paused while a game
 runs). Builds on: the hub task chat (8a5f061, CPU chat role, Apply/Cancel proposals), quota failover (inbox-runner
 `quotaFailover`, being widened 28.11 to hand-picked executors), the self-work watchdog (989d3a4).
-- 🔨 Research first: inbox r-20261128-06 (routers: RouteLLM, Not Diamond, OpenRouter Auto, Martian; agent assignment in
+- ✅ Research done 28.11 (RESEARCH_LOG "task dispatcher on the CPU"; thin — measure small models ourselves).
+- ⬜ D1: run-results store — per executor/model: kind, success, minutes, tokens/cost, failure reason (from inbox runs).
+- ⬜ D2: scorer — hard rules first (privacy, quota, Claude never automatic, only-this-executor), then UCB/epsilon-greedy
+  over D1 per task kind; deterministic tests.
+- ⬜ D3: small CPU model (measure Qwen3.5 1.5B/2B/4B, Gemma 3 1B/4B: ms per pick, RAM) only for task-kind classification,
+  tie-breaks and the one-line reason; GBNF/JSON output; paused during games.
+- ⬜ D4: queue order = urgency × expected success × quota left; shown with its reason on each row.
+- ⬜ D5: the Tasks-page chat on desktop (reuse the hub task chat's Apply/Cancel proposals) + phone; design boards first.
+- ⬜ D6: settings (on/off, model, threads) + a log of each decision for review.
+- (old) Research first: inbox r-20261128-06 (routers: RouteLLM, Not Diamond, OpenRouter Auto, Martian; agent assignment in
   Devin/Factory/Cursor/Copilot; can a 1-4B CPU model do it; what data to score with; language and weight).
 - ⬜ Then: design boards (dispatcher card on the Tasks page, its chat on desktop + phone, settings), the dispatcher
   service (rules as hard limits — privacy, quota, Claude never automatic — the small model for order, picks and the
