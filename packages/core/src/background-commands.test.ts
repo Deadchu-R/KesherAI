@@ -276,14 +276,18 @@ test("low memory stops the newest command first, records why, tells the chat onc
   await flush();
   assert.equal(newest.state, "running", "setting off: nothing stops");
   on = true;
-  await new Promise((r) => setTimeout(r, 40));
+  // Wait on the outcome, not a fixed time: Windows timers are coarse (≈16 ms) and CI machines slow.
+  const until = async (ok: () => boolean | Promise<boolean>) => {
+    for (let i = 0; i < 200 && !(await ok()); i++) await new Promise((r) => setTimeout(r, 10));
+  };
+  await until(() => newest.state === "stopped" && s.sent.some((m) => m.text.includes(LOW_MEMORY_NOTE) && m.text.includes(newest.id)));
   assert.equal(newest.state, "stopped");
   assert.equal(s.procs[1]!.killed, true);
   assert.match(await readFile(newest.file, "utf8"), new RegExp(LOW_MEMORY_NOTE));
   assert.equal(s.sent.filter((m) => m.text.includes(LOW_MEMORY_NOTE) && m.text.includes(newest.id)).length, 1, "the chat is told once");
   assert.ok(s.woke.includes("c1"));
   // Memory still low: the next reading stops the older one too (one per reading).
-  await new Promise((r) => setTimeout(r, 60));
+  await until(() => old.state === "stopped" && s.sent.filter((m) => m.text.includes(LOW_MEMORY_NOTE)).length === 2);
   assert.equal(old.state, "stopped");
   assert.equal(s.sent.filter((m) => m.text.includes(LOW_MEMORY_NOTE)).length, 2);
 });
