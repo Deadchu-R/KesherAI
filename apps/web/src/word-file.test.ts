@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { wordExportPath, wordFileName, wordFromResult, wordSaveState } from "./word-file.js";
+import { wordConfirmLossy, wordExportPath, wordFileName, wordFromResult, wordNeedsConfirm, wordSaveState } from "./word-file.js";
 import { BUILT_IN, buildSurfaces, itemFromResult, openTarget } from "./surfaces.js";
 
 const list = buildSurfaces(BUILT_IN, { parts: [], pluginPages: [] });
@@ -44,4 +44,14 @@ test("the panel shows only a file name (no folder), and the download is the serv
   assert.equal(wordFileName("/home/x/Plan.docx"), "Plan.docx");
   assert.equal(wordFileName(undefined), "");
   assert.equal(wordExportPath("a b/c"), "/api/docs/a%20b%2Fc/export.docx");
+});
+
+test("Save to Word asks once when lossy features exist, then remembers per file", () => {
+  const key = "conv\n/path/a.docx";
+  assert.equal(wordNeedsConfirm(key, ["underline", "colour"]), true);
+  assert.equal(wordNeedsConfirm(key, []), false);
+  wordConfirmLossy(key);
+  assert.equal(wordNeedsConfirm(key, ["underline", "colour"]), false);
+  // Another file still asks.
+  assert.equal(wordNeedsConfirm("other\n/b.docx", ["fonts"]), true);
 });

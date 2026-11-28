@@ -6,6 +6,24 @@
 /** What the "Save to Word" button shows: nothing to save, unsaved changes (a dot), saving now, or no file to write back to. */
 export type WordSaveState = "clean" | "dirty" | "saving" | "no-file";
 
+/** Whether the user has already confirmed saving a file with lossy features. */
+const confirmedLossy = new Set<string>();
+
+/**
+ * Whether to ask for confirmation before saving (lossy features present and not yet confirmed).
+ *
+ * @param key - A unique key for the file (e.g. its path).
+ * @param lossy - The lossy features detected in the file.
+ */
+export function wordNeedsConfirm(key: string, lossy: string[]): boolean {
+  return lossy.length > 0 && !confirmedLossy.has(key);
+}
+
+/** Mark that the user confirmed saving this file (so later saves don't ask again). */
+export function wordConfirmLossy(key: string): void {
+  confirmedLossy.add(key);
+}
+
 /**
  * The document `docx_open` made, from its result ("Opened "Plan" as document d1 (120 words). The user sees it at #/docs/d1.").
  *

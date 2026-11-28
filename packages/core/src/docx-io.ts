@@ -226,9 +226,38 @@ export async function docxToMarkdown(data: Uint8Array, saveImage: SaveImage): Pr
     throw httpError(400, "This Word file could not be read.");
   }
   return blocksMd(parseHtml(html).kids).join("\n\n");
-}
-
-// ---------------------------------------------------------------- Markdown to Word
+    }
+  
+    /**
+     * Layout features a Word file has that the Markdown round-trip will drop. Scans `word/document.xml` inside the .docx
+     * zip for underline (`w:u`), colour (`w:color`), non-default alignment (`w:jc` other than `left`/`both`), page breaks
+     * (`w:br w:type="page"`) and explicit fonts (`w:rFonts`). Returns each feature's name once, in a stable order.
+     *
+     * @param data - The .docx bytes.
+     */
+    export async function docxLossyFeatures(data: Uint8Array): Promise<string[]> {
+     if (data.length < 4 || data[0] !== 0x50 || data[1] !== 0x4b) return [];
+     let xml = "";
+     try {
+     const fflate = await import("fflate");
+     const zip = fflate.unzipSync(data);
+     const entry = zip["word/document.xml"];
+     if (!entry) return [];
+     xml = fflate.strFromU8(entry);
+     } catch {
+     return [];
+     }
+      const found = new Set<string>();
+      if (/<w:u[\s/>]/.test(xml) && !/<w:u\s+w:val="(?:0|false|none)"[\s/>]/.test(xml)) found.add("underline");
+      if (/<w:color[\s/>]/.test(xml) && !/<w:color\s+w:val="(?:auto|000000)"[\s/>]/.test(xml)) found.add("colour");
+      if (/<w:jc\s+w:val="(?!left|both)[^"]+"[\s/>]/.test(xml)) found.add("alignment");
+      if (/<w:br\s[^>]*w:type="page"/.test(xml)) found.add("page break");
+      if (/<w:rFonts[\s/>]/.test(xml)) found.add("fonts");
+      const order = ["underline", "colour", "alignment", "page break", "fonts"] as const;
+      return order.filter((k) => found.has(k));
+    }
+  
+    // ---------------------------------------------------------------- Markdown to Word
 
 const RTL_LETTER = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
 const LETTER = /\p{L}/u;
