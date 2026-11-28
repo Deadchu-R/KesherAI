@@ -3,11 +3,12 @@ import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { failoverBlock, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff } from "@kesher/shared";
+import { failoverBlock, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat } from "@kesher/shared";
 import type { AcpAgent, AcpHandlers, AcpPermission } from "./acp.js";
 import { optionFor } from "./acp-chat.js";
 import { changesVersion, checkPaths, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
 import { isPrivacySkip } from "./privacy-guard.js";
+import { DispatchRuns, runRowOf } from "./dispatch-runs.js";
 import { createSessionWorktree, excludeWorktrees, runBaseCommit, sweepWorktrees, tidyWorktreesRoot, worktreeFolder, type Git } from "./session-worktrees.js";
 import { heavyGate } from "./heavy-gate.js";
 import { UsageLog, baselineOf, overBaseline, type UsageEntry } from "./usage-log.js";
@@ -76,6 +77,8 @@ export interface TaskInboxDeps {
   selfWorkDown?: () => boolean;
   /** This computer's user name and home folder, which the privacy scan looks for. */
   me?: { username?: string; home?: string };
+  /** The dispatcher's run-results store (dispatch-runs.ts): one row per ended run. Absent: nothing is recorded. */
+  runs?: DispatchRuns;
   /**
    * Small research tasks with the user's free "gemini" provider (route B; absent: none can run). `ready` says whether
    * that provider is configured; `run` writes the report for a question (deep-research.ts `researchReport`) and throws
@@ -366,6 +369,8 @@ export class TaskInbox {
   private active?: Active;
   /** The failover pass is running (a quota stop inside it does not start a second pass). */
   private failingOver = false;
+  /** Per task, the start time of the last run already in the run-results store (one row per run, never twice). */
+  private runSeen = new Map<string, number>();
   /**
    * Tasks the user pressed Run on while another ran, in order. Nothing in it starts by itself: when the running task
    * ends, the first one gets the ask "Next in line — Start?" and starts only on the user's own Start. Kept in memory:
@@ -867,6 +872,8 @@ export class TaskInbox {
     }
     // Research that failed only because the web search found nothing (before the search retry): back once, by itself.
     requeueSearchFailures(this.saved.tasks, this.now());
+    // Runs that ended before this start are already in the run-results store (or predate it).
+    for (const t of this.saved.tasks) if (isEnded(t.status) && t.startedAt !== undefined) this.runSeen.set(t.id, t.startedAt);
   }
 
   private readonly listeners = new Set<() => void>();
@@ -913,6 +920,7 @@ export class TaskInbox {
   /** Writes the queue file (one write at a time, write then rename). */
   private save(): Promise<void> {
     for (const cb of this.listeners) cb();
+    this.noteRunEnds();
     const body = JSON.stringify(this.saved, null, 1);
     this.saving = this.saving.then(async () => {
       await mkdir(dirname(this.d.file), { recursive: true });
@@ -921,6 +929,41 @@ export class TaskInbox {
       await rename(tmp, this.d.file);
     }).catch(() => undefined);
     return this.saving;
+  }
+
+  /**
+   * Adds a row to the run-results store for every run that ended since the last save (D1). Every end path saves, so this
+   * one place sees them all; a run is known by its task and start time, so a later save never adds it twice, and a quota
+   * stop before a new start (same start time) is not a new run.
+   */
+  private noteRunEnds(): void {
+    const store = this.d.runs;
+    if (!store) return;
+    for (const t of this.saved.tasks) {
+      if (t.startedAt === undefined || this.runSeen.get(t.id) === t.startedAt) continue;
+      const row = runRowOf(t, this.now(), this.d.me);
+      if (!row) continue;
+      this.runSeen.set(t.id, t.startedAt);
+      void store.append(row);
+    }
+  }
+
+  /** The run-results summary per (executor, model, task class), for GET /api/task-inbox/dispatch/stats (none without a store). */
+  async dispatchStats(): Promise<DispatchStat[]> {
+    return this.d.runs ? this.d.runs.summary() : [];
+  }
+
+  /**
+   * The dispatcher's preview for one task (D2; not used for assignment yet, D4 does that): the executors it may go to,
+   * best first, with a reason each, and those a hard rule leaves out.
+   *
+   * @param id - The task's id.
+   */
+  async dispatchPreview(id: string): Promise<DispatchRanking> {
+    await this.load();
+    const t = this.find(id);
+    const fo: FailoverSettings = { ...FAILOVER_DEFAULTS, ...this.s.failover };
+    return scoreExecutors({ ...this.failoverTask(t), cls: taskClassOf(t) }, await this.dispatchStats(), this.failoverRooms(t), fo);
   }
 
   /** Today's Antigravity count, reset at midnight. */

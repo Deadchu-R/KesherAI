@@ -46,7 +46,20 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     return text ? reply.type("text/markdown; charset=utf-8").send(text) : reply.code(404).send({ error: "No digest yet: it is written by the digest routine (Routines page, Run now)." });
   });
 
-  app.get<{ Params: { id: string } }>("/api/task-inbox/tasks/:id", async (req, reply) => inbox.task(req.params.id).then(labelled, (e) => failed(reply, e)));
+  /** A task, with the dispatcher's preview (dispatch-score.ts): its top pick and why, so the choice can be checked on the PC. */
+  app.get<{ Params: { id: string } }>("/api/task-inbox/tasks/:id", async (req, reply) => {
+    try {
+      const t = labelled(await inbox.task(req.params.id));
+      const r = await inbox.dispatchPreview(req.params.id).catch(() => undefined);
+      const top = r?.picks[0];
+      return { ...t, ...(r ? { dispatch: { cls: r.cls, ...(top ? { top: top.executor, score: top.score, ...(top.model ? { model: top.model } : {}), reason: top.reason } : {}), picks: r.picks.length, excluded: r.excluded } } : {}) };
+    } catch (e) {
+      return failed(reply, e);
+    }
+  });
+
+  /** The dispatcher's run results (dispatch-runs.ts), summed per executor, model and task class. */
+  app.get("/api/task-inbox/dispatch/stats", async () => ({ stats: await inbox.dispatchStats() }));
 
   app.post("/api/task-inbox/sync", async (_req, reply) => {
     try {

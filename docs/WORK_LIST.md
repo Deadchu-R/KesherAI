@@ -87,9 +87,8 @@ on the Tasks page (desktop and phone) — run by a SMALL model on the CPU so it 
 runs). Builds on: the hub task chat (8a5f061, CPU chat role, Apply/Cancel proposals), quota failover (inbox-runner
 `quotaFailover`, being widened 28.11 to hand-picked executors), the self-work watchdog (989d3a4).
 - ✅ Research done 28.11 (RESEARCH_LOG "task dispatcher on the CPU"; thin — measure small models ourselves).
-- ⬜ D1: run-results store — per executor/model: kind, success, minutes, tokens/cost, failure reason (from inbox runs).
-- ⬜ D2: scorer — hard rules first (privacy, quota, Claude never automatic, only-this-executor), then UCB/epsilon-greedy
-  over D1 per task kind; deterministic tests.
+- ✅ D1: run-results store — packages/core/src/dispatch-runs.ts (JSONL, 2000 rows), rows from inbox-runner save(), GET /api/task-inbox/dispatch/stats.
+- ✅ D2: scorer — packages/shared/src/dispatch-score.ts (hard rules via failoverBlock, then UCB1 per task class); preview in GET /api/task-inbox/tasks/:id `dispatch`.
 - ⬜ D3: small CPU model (measure Qwen3.5 1.5B/2B/4B, Gemma 3 1B/4B: ms per pick, RAM) only for task-kind classification,
   tie-breaks and the one-line reason; GBNF/JSON output; paused during games.
 - ⬜ D4: queue order = urgency × expected success × quota left; shown with its reason on each row.

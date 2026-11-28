@@ -9,6 +9,7 @@ import { INBOX_GIT_MISSING, type InboxTaskView } from "@kesher/shared";
 import { AcpAgent } from "./acp.js";
 import { modelAgent } from "./acp-models.test.js";
 import { TaskInbox, isQuotaError, rememberFail, nextInLineTitle, quotaUntil, requeueSearchFailures, searchRetryDue, SEARCH_RETRY_MS, type RunCmd } from "./inbox-runner.js";
+import { DispatchRuns } from "./dispatch-runs.js";
 import { TaskBoard } from "./task-board.js";
 
 // The tester's own git identity, as a user's global config would have it: the inbox must never commit with it.
@@ -1081,4 +1082,36 @@ test("freshTaskId: tasks within 14 days of the newest on the branch are read, ol
   const typo = freshTaskId(["o-20261120-01", "o-29991231-01"], now);
   assert.ok(typo("o-20261120-01"));
   assert.equal(freshTaskId(["o-20261101-03", "r-20261127-14"], Date.UTC(2020, 0, 1))("o-20261101-03"), false);
+});
+
+test("inbox: an ended run adds one row to the dispatcher's run results, and the task gets a dispatch preview", async () => {
+  const { root, repo } = await setup({ "r-20261128-90": RESEARCH_TASK("r-20261128-90") });
+  const runs = new DispatchRuns(join(root, "dispatch-runs.jsonl"));
+  const inbox = new TaskInbox({
+    settings: () => ({ enabled: true, repo, branch: "kesher-inbox" }),
+    file: join(root, "inbox.json"),
+    git,
+    run: async () => ({ code: 1, out: "not in tests" }),
+    startAgent: () => Promise.reject(new Error("no")),
+    notify: () => undefined,
+    busy: async () => ({ free: true, reasons: [] }),
+    research: { ready: () => true, run: async () => "# Sync\n\nText [1]\n\n## Sources\n\n1. [A](https://a.example/x)" },
+    runs,
+  });
+  try {
+    await inbox.sync();
+    await inbox.pumpGemini();
+    assert.equal((await inbox.task("r-20261128-90")).status, "done");
+    await inbox.sync();
+    const rows = await runs.rows();
+    assert.equal(rows.length, 1, "later saves never add the run twice");
+    assert.deepEqual([rows[0]!.executor, rows[0]!.cls, rows[0]!.ok, rows[0]!.status], ["gemini", "research", true, "done"]);
+    const stats = await inbox.dispatchStats();
+    assert.deepEqual([stats.length, stats[0]!.runs, stats[0]!.ok], [1, 1, 1]);
+    const p = await inbox.dispatchPreview("r-20261128-90");
+    assert.equal(p.cls, "research");
+    assert.ok(p.excluded.some((e) => e.executor === "claude"));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
