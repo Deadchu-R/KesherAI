@@ -121,12 +121,7 @@ test("media prep routes: path guard, cache hit, Range, and the phone needs its k
     assert.equal((await trim({ source: first.id, start: 0, end: 1, ops: [] })).statusCode, 400);
     assert.equal((await trim({ source: first.id, start: 0, end: 1, ops: [{ op: "fade", a: 0, b: 0.5, dir: "sideways" }] })).statusCode, 400);
     assert.equal((await trim({ source: first.id, start: 0, end: 1, ops: [{ op: "gain", a: 0, b: 1, db: 30 }] })).statusCode, 400);
-    const fade = await trim({ source: first.id, start: 0, end: 1, ops: [{ op: "fade", a: 0, b: 0.5, dir: "in" }, { op: "fade", a: 0.5, b: 1, dir: "out" }] });
-    assert.equal(fade.statusCode, 200);
-    const gain = await trim({ source: first.id, start: 0, end: 1, ops: [{ op: "gain", a: 0, b: 1, db: -6 }] });
-    assert.equal(gain.statusCode, 200);
-
-    // The sound panel's other tools: cut, normalize (range and whole), mute, speed, each one job and a new file.
+    // One export runs at a time (a second gets 429), so each job is waited for before the next starts.
     const finish = async (res: { statusCode: number; json: () => unknown }): Promise<void> => {
       assert.equal(res.statusCode, 200);
       for (let i = 0; i < 100; i++) {
@@ -135,6 +130,10 @@ test("media prep routes: path guard, cache hit, Range, and the phone needs its k
       }
       assert.fail("the export did not finish");
     };
+    await finish(await trim({ source: first.id, start: 0, end: 1, ops: [{ op: "fade", a: 0, b: 0.5, dir: "in" }, { op: "fade", a: 0.5, b: 1, dir: "out" }] }));
+    await finish(await trim({ source: first.id, start: 0, end: 1, ops: [{ op: "gain", a: 0, b: 1, db: -6 }] }));
+
+    // The sound panel's other tools: cut, normalize (range and whole), mute, speed, each one job and a new file.
     await finish(await trim({ source: first.id, start: 0.5, end: 1, ops: [{ op: "cut", a: 0.5, b: 1 }] }));
     assert.match(lastFilter, /atrim=end=0.5,asetpts=PTS-STARTPTS\[l0_\d+\];\[l0_\d+\]atrim=start=1,/);
     await finish(await trim({ source: first.id, start: 0, end: 2, ops: [{ op: "normalize" }] }));
