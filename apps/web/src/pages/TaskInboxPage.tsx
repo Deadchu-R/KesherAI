@@ -18,6 +18,8 @@ import { RunUndoButton } from "./RunUndoButton";
 import { DispatchBar, DispatchChat, PausedStrip, RankBadge, WhyButton } from "./Dispatcher";
 import { orderLine, rankSlots } from "../dispatch-view";
 import { ClaudeQuotaLine } from "../ClaudeCodeCard";
+import { RunWidget, useTaskRuns } from "./RunsPage";
+import type { RunView } from "@kesher/shared";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -208,6 +210,8 @@ export function TaskInboxPage({ id }: { id?: string }) {
   const [busy, setBusy] = useState(false);
   /** The task whose Run the PC refused because another one runs: its row says so and offers "Add to queue". */
   const [busyRun, setBusyRun] = useState<string | undefined>();
+  // Each task's newest agent run (one request for the whole list): the card's "Open run" (RunsPage.tsx).
+  const runs = useTaskRuns();
   const load = () => void api<InboxState>("/api/task-inbox").then(setS, () => undefined);
   useEffect(() => {
     load();
@@ -233,7 +237,7 @@ export function TaskInboxPage({ id }: { id?: string }) {
     }
   };
   if (!s) return <div className="page"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1></div>;
-  if (id) return <TaskPage id={id} state={s} act={act} busy={busy} />;
+  if (id) return <TaskPage id={id} state={s} act={act} busy={busy} run={runs.get(id)} />;
 
   // Open: everything not finished — waiting, queued, running, waiting for an answer, or put off until a model is free
   // (Roee, 26.11). A task put off by a quota waits; it is not ended.
@@ -355,7 +359,7 @@ export function TaskInboxPage({ id }: { id?: string }) {
           <span>#</span><span>{L("משימה", "Task")}</span><span>{L("מבצע", "Executor")}</span><span>{L("מצב", "State")}</span><span>{L("ענף", "Branch")}</span><span />
         </div>
         {!shown.length && <p className="muted tinbox-empty">{s.tasks.length ? L("אין משימות כאן.", "No tasks here.") : L("עוד אין משימות. Claude כותב אותן לענף kesher-inbox, או הוסיפו אחת כאן.", "No tasks yet. Claude writes them to the kesher-inbox branch, or add one here.")}</p>}
-        {shown.map((t) => <QueueRow key={t.id} t={t} state={s} act={act} busy={busy} onAssigned={load} busyRun={busyRun === t.id} clearBusy={() => setBusyRun(undefined)} />)}
+        {shown.map((t) => <QueueRow key={t.id} t={t} run={runs.get(t.id)} state={s} act={act} busy={busy} onAssigned={load} busyRun={busyRun === t.id} clearBusy={() => setBusyRun(undefined)} />)}
       </div>
 
       {chat && <DispatchChat s={s} onClose={() => setChat(false)} onChanged={load} />}
@@ -485,7 +489,7 @@ function RunAsk({ t, state, act, busy }: { t: InboxTaskView; state: InboxState; 
 }
 
 /** One task in the queue: a table row on the computer, a card on the phone. */
-function QueueRow({ t, state, act, busy, onAssigned, busyRun, clearBusy }: { t: InboxTaskView; state: InboxState; act: Act; busy: boolean; onAssigned: () => void; busyRun?: boolean; clearBusy?: () => void }) {
+function QueueRow({ t, run, state, act, busy, onAssigned, busyRun, clearBusy }: { t: InboxTaskView; run?: RunView | undefined; state: InboxState; act: Act; busy: boolean; onAssigned: () => void; busyRun?: boolean; clearBusy?: () => void }) {
   const st = statusChip(t);
   const ex = executorChip(t.runBy, t.kind);
   const open = () => (location.hash = `#/task-inbox/${t.id}`);
@@ -513,6 +517,7 @@ function QueueRow({ t, state, act, busy, onAssigned, busyRun, clearBusy }: { t: 
         )}
         {t.status === "running" && !!t.stepLog?.length && <div className="small muted" dir="auto">{describeStep(t.stepLog[t.stepLog.length - 1]!, getLocale() === "he")}</div>}
         {failLine(t) && <div className="small tinbox-err" dir="auto">{failLine(t)}</div>}
+        <RunWidget run={run} />
       </div>
       <span><span className={`tinbox-ex ${ex.cls}`}>{ex.text}{t.executor === "auto" && <span className="tinbox-auto" title={L("המתזמן בחר", "Picked by the dispatcher")}>{L("אוטו", "auto")}</span>}</span>{modelProp(t, state).model ? <ModelPick id={t.id} label={t.model ?? null} model={modelProp(t, state).model!} onDone={onAssigned} /> : modelLine(t) && <span className="small muted tinbox-model" dir="ltr" title={t.modelFallback}>{modelLine(t)}</span>}</span>
       <span><span className={`tinbox-st ${st.cls}`}>{st.text}</span></span>
@@ -628,7 +633,7 @@ function AddTask({ onDone }: { onDone: () => void }) {
 }
 
 /** A task's own page: the spec, the live plan, the policy, an asked step, the changes, the checks and the result. */
-function TaskPage({ id, state, act, busy }: { id: string; state: InboxState; act: Act; busy: boolean }) {
+function TaskPage({ id, state, act, busy, run }: { id: string; state: InboxState; act: Act; busy: boolean; run?: RunView | undefined }) {
   const [t, setT] = useState<InboxTaskView | null>(null);
   const [editing, setEditing] = useState(false);
   useEffect(() => {
@@ -654,6 +659,7 @@ function TaskPage({ id, state, act, busy }: { id: string; state: InboxState; act
         {t.mayTrain && <span className="train-tag" title={L("השירות הזה עשוי להשתמש במה שנשלח אליו לאימון; מידע רגיש מוסתר לפני שליחה", "This service may use what it is sent for training; sensitive info is hidden before sending")}>⚠ {L("עשוי לאמן על המידע שלך", "may train on your data")}</span>}
         <span className={`tinbox-st ${st.cls}`}>{st.text}{minutes !== undefined ? ` · ${minutes} ${L("דק׳", "min")}` : ""}</span>
         {stepsText(t) && <span className="small muted tinbox-steps">{stepsText(t)}</span>}
+        <RunWidget run={run} />
         {(t.status === "running" || t.status === "needs-approval") && <button type="button" className="danger" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/stop`)}>■ {L("עצור", "Stop")}</button>}
         {t.status === "done" && <button type="button" onClick={copy}>📋 {L("העתק ל-Claude", "Copy for Claude")}</button>}
         {t.status !== "declined" && t.status !== "skipped" && <AssignPicker id={t.id} current={assignOfExecutor(t.runBy, t.model)} {...modelProp(t, state)} {...onlyProp(t)} />}

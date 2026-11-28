@@ -59,6 +59,7 @@ import { Dictate } from "./pages/Dictate";
 const CodeHome = lazy(() => import("./pages/CodeHome").then((m) => ({ default: m.CodeHome })));
 const SelfWorkPage = lazy(() => import("./pages/SelfWorkPage").then((m) => ({ default: m.SelfWorkPage })));
 const TaskInboxPage = lazy(() => import("./pages/TaskInboxPage").then((m) => ({ default: m.TaskInboxPage })));
+const RunsPage = lazy(() => import("./pages/RunsPage").then((m) => ({ default: m.RunsPage })));
 const TasksPage = lazy(() => import("./pages/TasksPage").then((m) => ({ default: m.TasksPage })));
 const StudyPage = lazy(() => import("./pages/StudyPage").then((m) => ({ default: m.StudyPage })));
 const UsagePage = lazy(() => import("./pages/Usage").then((m) => ({ default: m.UsagePage })));
@@ -346,6 +347,7 @@ export function App() {
   else if (hash === "#/code") page = <CodeHome />;
   else if (hash === "#/self-work") page = <SelfWorkPage />;
   else if (hash === "#/task-inbox" || hash.startsWith("#/task-inbox/")) page = <TaskInboxPage key={hash} {...(hash.length > 13 ? { id: decodeURIComponent(hash.slice(13)) } : {})} />;
+  else if (hash === "#/runs" || hash.startsWith("#/runs/")) page = <RunsPage {...(hash.length > 7 ? { id: decodeURIComponent(hash.slice(7)) } : {})} />;
   else if (hash === "#/tasks") page = <TasksPage />;
   else if (hash === "#/archived") page = <ArchivedPage />;
   else if (hash === "#/study" || hash.startsWith("#/study/")) page = <StudyPage hash={hash.split("?")[0]!} />;

@@ -115,8 +115,9 @@ export interface TaskInboxDeps {
      * `onStep` gets the step count and, when known, the step itself (tool and arguments) for the run guard.
      * `attach` is called once with a function that sends a user message into the running chat (the rescue hint).
      * `paths`: what the task may change; a write tool call outside them is refused when it is made (not at commit time).
+     * `run`: the run's mark (who, which task, which branch): its chat is a run, kept out of the chat list (runs.ts).
      */
-    run: (o: { worktree: string; title: string; prompt: string; model: string; signal: AbortSignal; onStep: (steps: number, step?: AgentStep) => void; attach?: (send: (text: string) => Promise<void>) => void; paths?: { allowed: readonly string[]; forbidden: readonly string[] } }) => Promise<{ text: string }>;
+    run: (o: { worktree: string; title: string; prompt: string; model: string; signal: AbortSignal; onStep: (steps: number, step?: AgentStep) => void; attach?: (send: (text: string) => Promise<void>) => void; paths?: { allowed: readonly string[]; forbidden: readonly string[] }; run?: { executor: string; taskId: string; branch: string } }) => Promise<{ text: string }>;
   };
   /**
    * Claude Code on this PC (claude-exec.ts; absent: none can run), signed in with the user's own subscription. `check`:
@@ -2043,6 +2044,7 @@ export class TaskInbox {
               model,
               signal: run.ctl.signal,
               paths: { allowed: t.allowedPaths, forbidden: t.forbiddenPaths },
+              run: { executor: t.runBy, taskId: t.id, branch },
               attach: (fn) => {
                 send = fn;
               },

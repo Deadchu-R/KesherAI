@@ -1,5 +1,6 @@
 import type { Teammate, AgentEvent, AgentMessage, PermissionMode } from "./agent.js";
 import type { ThinkingLevel } from "./thinking.js";
+import type { RunMark } from "./runs.js";
 
 /**
  * A project groups conversations. It can carry a workspace folder (code
@@ -110,6 +111,8 @@ export interface Conversation {
   importedFrom?: "chatgpt" | "claude" | "gemini" | "openwebui" | "lmstudio" | "jan" | "claude-code" | "phone";
   /** A code chat on an outside agent (Antigravity): its own session id, resumed after a restart. */
   agentSession?: string;
+  /** An agent run (runs.ts): left out of the chat list and shown on the Runs page until "Continue as a chat" takes it off. */
+  run?: RunMark;
   /** What the model sees. */
   messages: AgentMessage[];
   /** What the user sees. */

@@ -15,6 +15,8 @@ const APP_VIEW = {
   downloads: lazy(() => import("./pages/DownloadsPage").then((m) => ({ default: m.DownloadsPage }))),
   // The task inbox with the dispatcher (rank, reason, "why?", its chat): the same page, inside the chat.
   "task-inbox": lazy(() => import("./pages/TaskInboxPage").then((m) => ({ default: m.TaskInboxPage }))),
+  // The agents' runs, grouped by state; a run's transcript opens as its own page inside the panel (narrow).
+  runs: lazy(() => import("./pages/RunsPage").then((m) => ({ default: m.RunsPage }))),
 } as const;
 const PluginPage = lazy(() => import("./pages/PluginPage").then((m) => ({ default: m.PluginPage })));
 

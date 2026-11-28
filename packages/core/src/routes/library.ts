@@ -92,9 +92,11 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   });
 
   // ---------- Conversations ----------
-  app.get<{ Querystring: { projectId?: string } }>("/api/conversations", async (req) => {
+  // Agent runs (a `run` mark, runs.ts) are left out: they are on the Runs page; `runs=1` lists them too.
+  app.get<{ Querystring: { projectId?: string; runs?: string } }>("/api/conversations", async (req) => {
     const q = req.query.projectId;
-    return s.library.listConversations(q === undefined ? undefined : q === "none" ? null : q);
+    const all = s.library.listConversations(q === undefined ? undefined : q === "none" ? null : q);
+    return req.query.runs === "1" ? all : all.filter((c) => !c.run);
   });
 
   /** One search across chats, knowledge bases and (on this computer) "My day" and meetings. */

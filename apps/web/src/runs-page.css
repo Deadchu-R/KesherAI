@@ -1,0 +1,44 @@
+/* The Runs page (RunsPage.tsx): the list grouped by state, the read-only transcript beside it on a wide screen and as
+   its own page when narrow (the phone at 390 px, the chat's side panel: a container query, so both work the same). */
+.runs { container-type: inline-size; }
+.runs h1 { margin: 0; font-size: 22px; }
+.runs-intro { margin: 0; }
+.runs-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; }
+.runs-picked .runs-body { grid-template-columns: minmax(280px, 2fr) minmax(0, 3fr); }
+.runs-list { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.runs-group { display: flex; flex-direction: column; gap: 6px; }
+.runs-group h2 { margin: 0; display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.runs-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--text-2); flex: none; }
+.runs-dot.run { background: var(--accent); animation: runs-pulse 1.6s ease-in-out infinite; }
+.runs-dot.ask { background: var(--warn); }
+.runs-dot.good { background: var(--good); }
+.runs-dot.bad { background: var(--bad); }
+@keyframes runs-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .runs-dot.run { animation: none; } }
+.runs-row { display: flex; flex-direction: column; align-items: stretch; gap: 3px; width: 100%; height: auto; min-height: 44px; font-weight: 400; padding: 10px 12px; text-align: start; background: var(--panel); border: 1px solid var(--border); border-radius: calc(10px * var(--r-scale, 1)); color: inherit; cursor: pointer; }
+.runs-row:hover { border-color: var(--accent); }
+.runs-row.on { border-color: var(--accent); background: var(--accent-soft); }
+.runs-row-top { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
+.runs-row-top b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.runs-time { flex: none; }
+.runs-who, .runs-branch, .runs-last { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.runs-who, .runs-branch { text-align: start; }
+.runs-side { min-width: 0; position: sticky; top: 8px; max-height: calc(100vh - 120px); overflow: auto; }
+.runs-side-head b { overflow-wrap: anywhere; }
+.runs-back { min-height: 44px; }
+.runs-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.runs-line { font-size: 13px; overflow-wrap: anywhere; }
+.runs-line.user, .runs-line.assistant { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: calc(8px * var(--r-scale, 1)); background: var(--panel-2); }
+.runs-line.user { border-inline-start: 3px solid var(--accent); }
+.runs-text { white-space: pre-wrap; }
+.runs-line.tool code { font-size: 12px; color: var(--text-2); }
+.runs-line.error { color: var(--bad); }
+.runs-widget { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 2px 10px; border: 1px solid var(--border); border-radius: calc(999px * var(--r-scale, 1)); text-decoration: none; color: inherit; background: var(--panel-2); }
+.runs-widget:hover { border-color: var(--accent); }
+/* Narrow (phone, side panel): the list or the open run, one at a time. */
+@container (max-width: 760px) {
+  .runs-picked .runs-body { grid-template-columns: minmax(0, 1fr); }
+  .runs-picked .runs-list, .runs-picked .runs-head, .runs-picked .runs-intro { display: none; }
+  .runs-side { position: static; max-height: none; }
+}
+@container (min-width: 761px) { .runs-back { display: none; } }

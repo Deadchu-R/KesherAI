@@ -17,7 +17,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { AgentSession, CODE_TOOLS, modelReviewer, buildSystemPrompt, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type ModelTurn, type TeamMember } from "@kesher/agent";
 import { detectHardwareCached } from "@kesher/downloads";
-import { branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, type ThinkingLevel, type AgentEvent, type AgentMessage, type Conversation, type ConversationKind, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter } from "@kesher/shared";
+import { branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, type ThinkingLevel, type AgentEvent, type AgentMessage, type Conversation, type ConversationKind, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark } from "@kesher/shared";
 import { UNITY_TOOL_NAMES } from "./unity-tools.js";
 import { UNREAL_TOOL_NAMES } from "./unreal-tools.js";
 import { continueHelperRun, HELPER_RULE, helperToolsFor, resumeHelperRun, type DelegateOptions } from "./delegate.js";
@@ -77,6 +77,8 @@ export interface NewConversation {
   auto?: boolean;
   /** A named environment (its id) instead of the folder's. */
   environment?: string;
+  /** An agent run (the task inbox's): kept out of the chat list, shown on the Runs page (@kesher/shared runs.ts). */
+  run?: RunMark;
 }
 
 
@@ -824,6 +826,7 @@ export class ConversationManager {
       ...(folder ? { envFolder: folder } : {}),
       ...(opts.environment && this.namedEnvironment(opts.environment) ? { envId: opts.environment } : {}),
       ...(opts.incognito ? { incognito: true } : {}),
+      ...(opts.run ? { run: opts.run } : {}),
       // "Auto" (Settings › Models): a new chat with no model of its own starts on it.
       ...((opts.auto ?? (!opts.modelId && !persona?.modelId && this.deps.config.autoRoute.defaultAuto)) && opts.kind === "chat" ? { auto: true } : {}),
       messages: [],
@@ -836,6 +839,28 @@ export class ConversationManager {
     const setup = process.platform === "win32" ? (env?.setupWindows || env?.setup) : env?.setup;
     if (worktree && setup?.trim()) this.startSetup(id, worktree.path, setup.trim());
     return saved;
+  }
+
+  /**
+   * Changes or takes off a conversation's run mark (runs.ts). Taking it off ("Continue as a chat") puts the run into the
+   * chat list and makes its open session an ordinary one again: its questions and access requests wait for the user.
+   *
+   * @param id - The conversation.
+   * @param patch - Fields of the mark to change, or `null` to take the mark off.
+   * @returns The saved conversation, or undefined when there is none (or no mark to change).
+   */
+  async setRun(id: string, patch: Partial<RunMark> | null): Promise<Conversation | undefined> {
+    const c = await this.deps.library.getConversation(id);
+    if (!c?.run) return undefined;
+    const session = this.sessions.get(id);
+    const { run, ...rest } = c;
+    // A live session's messages are newer than the file's.
+    const base: Conversation = session ? { ...rest, messages: session.messages, events: session.events } : rest;
+    if (patch === null) {
+      session?.setUnattended(false);
+      return this.deps.library.saveConversation(base);
+    }
+    return this.deps.library.saveConversation({ ...base, run: { ...run, ...patch } });
   }
 
   /** Runs git (throws with git's words on failure). */

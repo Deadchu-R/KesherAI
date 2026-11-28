@@ -1,0 +1,99 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { Conversation, InboxTaskView, RunView } from "@kesher/shared";
+import { Library } from "./library.js";
+import { listRuns, markOldRunChats, parseRunStates, transcriptOf } from "./runs.js";
+import { createKesherServer } from "./server.js";
+
+const at = "2026-11-20T10:00:00.000Z";
+const conv = (id: string, title: string, extra: Partial<Conversation> = {}): Conversation => ({ id, projectId: null, title, kind: "code", modelId: "opencode-go/mimo", mode: "auto", messages: [], events: [], createdAt: at, updatedAt: at, ...extra });
+
+test("the one-time migration marks the inbox's old run chats, and only once", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-runs-"));
+  const lib = new Library(join(dir, "library"), () => undefined);
+  await lib.load();
+  await lib.saveConversation(conv("a", "◈ OpenCode Go · Fix the login", { worktree: { repo: "r", path: "p", branch: "ocgo/t-1", base: "main" } }));
+  await lib.saveConversation(conv("b", "👻 GhostCLI · Write tests"));
+  await lib.saveConversation(conv("c", "My own chat about ◈ symbols"));
+  const marker = join(dir, "runs-migrated.json");
+  // Its end is when it was last saved before the migration (saving sets the time).
+  const last = Date.parse(lib.summary("a")!.updatedAt);
+  assert.equal(await markOldRunChats(lib, marker), 2);
+  assert.deepEqual((await lib.getConversation("a"))?.run, { executor: "opencode", model: "opencode-go/mimo", status: "done", branch: "ocgo/t-1", startedAt: Date.parse(at), endedAt: last });
+  assert.equal((await lib.getConversation("b"))?.run?.executor, "ghostcli");
+  assert.equal(lib.summary("c")?.run, undefined);
+  // A run the user continued as a chat (mark off) is not marked again on the next start.
+  const { run: _r, ...a } = (await lib.getConversation("a"))!;
+  await lib.saveConversation(a);
+  assert.equal(await markOldRunChats(lib, marker), 0);
+  assert.equal(lib.summary("a")?.run, undefined);
+});
+
+test("runs list newest first; the newest run of a task takes its status and last step; filters work", async () => {
+  const sums = [
+    conv("old", "◈ OpenCode Go · T1", { run: { executor: "opencode", model: "m1", taskId: "t1", status: "working", startedAt: 1 } }),
+    conv("new", "◈ OpenCode Go · T1", { run: { executor: "opencode", model: "m2", taskId: "t1", status: "working", branch: "ocgo/t1-r2", startedAt: 5 } }),
+    conv("ask", "x", { run: { executor: "ghostcli", model: "g", taskId: "t2", status: "working", startedAt: 3 } }),
+    conv("chat", "a chat"),
+  ];
+  const tasks = [
+    { id: "t1", title: "Task one", status: "failed", endedAt: 9, stepLog: [{ tool: "edit_file", target: "a.ts", at: 8 }] },
+    { id: "t2", title: "Task two", status: "running" },
+  ] as unknown as InboxTaskView[];
+  const src = { library: { listConversations: () => sums }, approvals: () => new Set(["ask"]), tasks: async () => tasks };
+  const all = await listRuns(src);
+  assert.deepEqual(all.map((r) => [r.id, r.state]), [["new", "failed"], ["ask", "approval"], ["old", "working"]]);
+  const n = all[0]!;
+  assert.deepEqual({ title: n.title, conv: n.conversationId, branch: n.branch, last: n.lastStep?.target, ended: n.endedAt }, { title: "Task one", conv: "new", branch: "ocgo/t1-r2", last: "a.ts", ended: 9 });
+  // An older run of the same task keeps its own mark (the task's outcome is the newest run's).
+  assert.equal(all[2]!.lastStep, undefined);
+  assert.deepEqual((await listRuns(src, { states: ["approval"] })).map((r) => r.id), ["ask"]);
+  assert.deepEqual((await listRuns(src, { taskId: "t1" })).map((r) => r.id), ["new", "old"]);
+  assert.equal((await listRuns(src, { limit: 1 })).length, 1);
+  assert.deepEqual(parseRunStates("working, approval,bogus"), ["working", "approval"]);
+});
+
+test("a run's transcript: messages, one line per tool step (its target only), errors", () => {
+  const lines = transcriptOf([
+    { seq: 1, type: "user", text: "Do it" },
+    { seq: 2, type: "tool_call", callId: "c", name: "write_file", input: { path: "a.ts", content: "secret body" } },
+    { seq: 3, type: "assistant", turn: 1, text: "Done." },
+    { seq: 4, type: "status", status: "error", message: "429" },
+  ] as never);
+  assert.deepEqual(lines, [{ role: "user", text: "Do it" }, { role: "tool", text: "write_file a.ts" }, { role: "assistant", text: "Done." }, { role: "error", text: "429" }]);
+});
+
+test("the chat list leaves runs out; /api/runs lists them; Continue as a chat puts one back in the list", async () => {
+  const server = await createKesherServer({ dataDir: await mkdtemp(join(tmpdir(), "kesher-runs-srv-")), autodetect: false, pluginRoots: [] });
+  const app = server.app;
+  try {
+    const chats = server.services.conversations;
+    const run = await chats.create({ kind: "chat", modelId: "x/m", title: "◈ OpenCode Go · Fix it", run: { executor: "opencode", model: "x/m", taskId: "t9", status: "working", branch: "ocgo/t9", startedAt: Date.now() } });
+    const mine = await chats.create({ kind: "chat", modelId: "x/m", title: "Mine" });
+    const ids = async (url: string) => ((await app.inject({ url })).json() as Array<{ id: string }>).map((c) => c.id);
+    assert.deepEqual(await ids("/api/conversations"), [mine.id]);
+    assert.deepEqual((await ids("/api/conversations?runs=1")).sort(), [mine.id, run.id].sort());
+
+    const runs = (await app.inject({ url: "/api/runs" })).json() as RunView[];
+    assert.deepEqual(runs.map((r) => ({ id: r.id, conv: r.conversationId, title: r.title, state: r.state, branch: r.branch, ex: r.executor })), [{ id: run.id, conv: run.id, title: "Fix it", state: "working", branch: "ocgo/t9", ex: "opencode" }]);
+    assert.deepEqual(await ids("/api/runs?status=done"), []);
+    assert.equal(((await app.inject({ url: `/api/runs/${run.id}` })).json() as RunView).conversationId, run.id);
+    assert.equal((await app.inject({ url: `/api/runs/${mine.id}` })).statusCode, 404);
+    assert.deepEqual((await app.inject({ url: `/api/runs/${run.id}/transcript` })).json(), { lines: [] });
+
+    // The run ends: its mark says how.
+    await chats.setRun(run.id, { status: "done", endedAt: Date.now() });
+    assert.deepEqual(await ids("/api/runs?status=done"), [run.id]);
+
+    const res = await app.inject({ method: "POST", url: `/api/runs/${run.id}/continue` });
+    assert.deepEqual(res.json(), { conversationId: run.id });
+    assert.deepEqual((await ids("/api/conversations")).sort(), [mine.id, run.id].sort());
+    assert.deepEqual(await ids("/api/runs"), []);
+    assert.equal((await app.inject({ method: "POST", url: `/api/runs/${run.id}/continue` })).statusCode, 404);
+  } finally {
+    await server.close();
+  }
+});

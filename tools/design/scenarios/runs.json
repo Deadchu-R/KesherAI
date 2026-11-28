@@ -1,0 +1,553 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-11-29T10:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/runs?limit=200",
+   "json": [
+    {
+     "id": "c-r0524",
+     "conversationId": "c-r0524",
+     "title": "מפת קוד מתומצתת לסוכנים (1,024 טוקנים)",
+     "executor": "opencode",
+     "model": "opencode-go/mimo-v2.6-pro",
+     "taskId": "r-0524",
+     "branch": "ocgo/r-0524",
+     "state": "working",
+     "startedAt": {
+      "$agoMs": "12m"
+     },
+     "lastStep": {
+      "tool": "edit_file",
+      "target": "packages/agent/src/code-map.ts",
+      "at": {
+       "$agoMs": "20s"
+      }
+     },
+     "updatedAt": {
+      "$ago": "20s"
+     }
+    },
+    {
+     "id": "c-r0560",
+     "conversationId": "c-r0560",
+     "title": "בדיקות לנתב המודלים",
+     "executor": "ghostcli",
+     "model": "ghostcli/gpt-5-codex",
+     "taskId": "r-0560",
+     "branch": "gcli/r-0560",
+     "state": "approval",
+     "startedAt": {
+      "$agoMs": "25m"
+     },
+     "lastStep": {
+      "tool": "run_command",
+      "target": "pnpm -s test",
+      "at": {
+       "$agoMs": "3m"
+      }
+     },
+     "updatedAt": {
+      "$ago": "3m"
+     }
+    },
+    {
+     "id": "c-r0553",
+     "conversationId": "c-r0553",
+     "title": "ייבוא דוח מחקר ופירוק למשימות",
+     "executor": "opencode",
+     "model": "opencode-go/mimo-v2.6-flash",
+     "taskId": "r-0553",
+     "branch": "ocgo/r-0553",
+     "state": "done",
+     "startedAt": {
+      "$agoMs": "2h"
+     },
+     "endedAt": {
+      "$agoMs": "95m"
+     },
+     "lastStep": {
+      "tool": "run_command",
+      "target": "git commit",
+      "at": {
+       "$agoMs": "95m"
+      }
+     },
+     "updatedAt": {
+      "$ago": "95m"
+     }
+    },
+    {
+     "id": "c-r0549",
+     "conversationId": "c-r0549",
+     "title": "כפתור העתקה בכרטיס הקוד",
+     "executor": "opencode",
+     "model": "zai/glm-4.6",
+     "taskId": "r-0549",
+     "branch": "ocgo/r-0549-r2",
+     "state": "failed",
+     "startedAt": {
+      "$agoMs": "5h"
+     },
+     "endedAt": {
+      "$agoMs": "290m"
+     },
+     "lastStep": {
+      "tool": "run_command",
+      "target": "pnpm -s typecheck",
+      "at": {
+       "$agoMs": "290m"
+      },
+      "error": true
+     },
+     "updatedAt": {
+      "$ago": "290m"
+     }
+    }
+   ]
+  },
+  {
+   "url": "**/api/runs/c-r0524/transcript",
+   "json": {
+    "lines": [
+     {
+      "role": "user",
+      "text": "משימה r-0524: מפת קוד מתומצתת לסוכנים, עד 1,024 טוקנים. מותר לשנות רק packages/agent/src/."
+     },
+     {
+      "role": "tool",
+      "text": "code_map packages/agent/src"
+     },
+     {
+      "role": "tool",
+      "text": "read_file packages/agent/src/code-map.ts"
+     },
+     {
+      "role": "assistant",
+      "text": "אני מקצר את המפה: שמות פונקציות וחתימות בלבד, בלי גופים, ומגביל ל-1,024 טוקנים."
+     },
+     {
+      "role": "tool",
+      "text": "edit_file packages/agent/src/code-map.ts"
+     },
+     {
+      "role": "tool",
+      "text": "run_command pnpm -s typecheck"
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/task-inbox",
+   "json": {
+    "settings": {
+     "enabled": true,
+     "paused": false,
+     "repo": "D:/Projects/KesherAI",
+     "branch": "kesher-inbox",
+     "fetchMinutes": 10,
+     "dailyCap": 10,
+     "maxMinutes": 30,
+     "model": "",
+     "allowedPaths": [],
+     "forbiddenPaths": [],
+     "commands": [
+      "pnpm -s typecheck"
+     ],
+     "notWhileGame": true,
+     "notWhileEditor": false,
+     "gpuBusyPercent": 0,
+     "opencode": {
+      "enabled": true,
+      "small": "opencode-go/mimo-v2.6-flash",
+      "strong": "opencode-go/mimo-v2.6-pro",
+      "dailyCap": 40
+     },
+     "loop": true,
+     "ghostcli": {
+      "enabled": true,
+      "dailyCap": 30,
+      "models": [
+       "ghostcli/claude-opus-5-5",
+       "ghostcli/gpt-5-codex"
+      ],
+      "takeHeavy": true
+     }
+    },
+    "today": {
+     "date": "2026-11-20",
+     "used": 2
+    },
+    "busy": {
+     "free": true,
+     "reasons": []
+    },
+    "runHere": true,
+    "project": "KesherAI",
+    "lastFetch": {
+     "$agoMs": "2m"
+    },
+    "tasks": [
+     {
+      "id": "r-0524",
+      "title": "מפת קוד מתומצתת לסוכנים (1,024 טוקנים)",
+      "executor": "opencode",
+      "risk": "low",
+      "from": "claude",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 8,
+      "goal": "מפת קוד מתומצתת",
+      "status": "running",
+      "runBy": "opencode",
+      "branch": "ocgo/r-0524",
+      "modelUsed": "OpenCode Go · mimo-v2.6-pro",
+      "size": "M"
+     },
+     {
+      "id": "r-0522",
+      "title": "טעינת כלים לפי הצורך (MCP ומנועים)",
+      "executor": "opencode",
+      "risk": "low",
+      "from": "claude",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 8,
+      "goal": "טעינת כלים לפי הצורך",
+      "status": "waiting",
+      "runBy": "opencode",
+      "branch": "ocgo/r-0522",
+      "size": "S"
+     },
+     {
+      "id": "r-0553",
+      "title": "ייבוא דוח מחקר ופירוק למשימות",
+      "executor": "opencode",
+      "risk": "low",
+      "from": "claude",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 8,
+      "goal": "ייבוא דוח מחקר",
+      "status": "done",
+      "runBy": "opencode",
+      "branch": "ocgo/r-0553",
+      "modelUsed": "OpenCode Go · mimo-v2.6-flash",
+      "size": "S",
+      "note": "PR מחכה לבדיקה של Claude"
+     },
+     {
+      "id": "t-0412",
+      "title": "להשוות את מסך ההגדרות למתחרים",
+      "executor": "auto",
+      "risk": "low",
+      "from": "claude",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 8,
+      "goal": "להשוות את מסך ההגדרות למתחרים",
+      "status": "waiting",
+      "runBy": "antigravity",
+      "branch": "agy/t-0412",
+      "label": {
+       "name": "השוואת הגדרות",
+       "note": "לא לגעת בעיצוב הישן"
+      }
+     },
+     {
+      "id": "t-0411",
+      "title": "לתקן אזהרות לינט בחבילת core",
+      "executor": "auto",
+      "risk": "low",
+      "from": "self-work",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 8,
+      "goal": "לתקן אזהרות לינט בחבילת core",
+      "status": "queued",
+      "runBy": "local",
+      "branch": "agy/t-0411"
+     },
+     {
+      "id": "t-0409",
+      "title": "לעדכן את תיעוד ההתקנה",
+      "executor": "auto",
+      "risk": "low",
+      "from": "roee",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 8,
+      "goal": "לעדכן את תיעוד ההתקנה",
+      "status": "done",
+      "runBy": "opus",
+      "branch": "agy/t-0409"
+     }
+    ],
+    "opencode": {
+     "ready": true,
+     "used": 12,
+     "models": [
+      "opencode-go/mimo-v2.6-flash",
+      "opencode-go/mimo-v2.6-pro",
+      "opencode-go/glm-5.3",
+      "opencode-go/glm-5.3-flash",
+      "opencode-go/deepseek-v4.1-flash",
+      "opencode-go/kimi-k3"
+     ],
+     "cooldowns": {
+      "opencode-go/mimo-v2.6-pro": {
+       "$inMs": "3h"
+      },
+      "opencode-go/kimi-k3": {
+       "$inMs": "2d"
+      }
+     }
+    },
+    "loop": {
+     "state": "paused",
+     "until": {
+      "$inMs": "3h"
+     },
+     "why": "quota"
+    },
+    "relay": {
+     "health": {
+      "at": {
+       "$agoMs": "4m"
+      },
+      "ok": true,
+      "ms": 1800,
+      "model": "ghostcli/claude-opus-5-5",
+      "note": "OK",
+      "answered": [
+       "ghostcli/claude-opus-5-5",
+       "ghostcli/gpt-5-codex"
+      ]
+     },
+     "probes": 18,
+     "probesOk": 17,
+     "runs": 14,
+     "done": 9,
+     "partial": 2,
+     "failed": 1,
+     "handedOff": 1,
+     "rateLimited": 1,
+     "lastRateLimitAt": {
+      "$agoMs": "26h"
+     },
+     "avgMinutes": 6.4,
+     "since": {
+      "$agoMs": "3d"
+     },
+     "recent": [
+      {
+       "at": {
+        "$agoMs": "19m"
+       },
+       "id": "r-0531",
+       "model": "ghostcli/claude-opus-5-5",
+       "status": "done",
+       "ms": 312000
+      },
+      {
+       "at": {
+        "$agoMs": "1h"
+       },
+       "id": "r-0529",
+       "model": "ghostcli/gpt-5-codex",
+       "status": "partial",
+       "ms": 540000
+      },
+      {
+       "at": {
+        "$agoMs": "3h"
+       },
+       "id": "r-0527",
+       "model": "ghostcli/claude-opus-5-5",
+       "status": "done",
+       "ms": 228000
+      },
+      {
+       "at": {
+        "$agoMs": "5h"
+       },
+       "id": "r-0525",
+       "model": "ghostcli/claude-opus-5-5",
+       "status": "handed-off",
+       "ms": 900000
+      },
+      {
+       "at": {
+        "$agoMs": "26h"
+       },
+       "id": "r-0518",
+       "model": "ghostcli/gpt-5-codex",
+       "status": "rate-limited",
+       "ms": 4000
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "RunsPageDesktop",
+   "title": "ריצות: הסוכנים עובדים לבד, מחוץ לרשימת הצ'אטים — לפי מצב, ולחיצה פותחת את התמליל בצד עם \"המשך כצ'אט\"",
+   "titleEn": "Runs: agent runs out of the chat list, grouped by state; a click opens the read-only transcript beside it with \"Continue as a chat\"",
+   "route": "#/runs/c-r0524",
+   "viewports": [
+    "desktop"
+   ],
+   "locale": "he",
+   "steps": [
+    {
+     "wait": ".runs-line"
+    }
+   ],
+   "height": {
+    "desktop": 860
+   }
+  },
+  {
+   "id": "RunsPageDesktopEn",
+   "title": "Runs (English): grouped by state, the transcript beside the list, Continue as a chat",
+   "titleEn": "Runs (English): grouped by state, the transcript beside the list, Continue as a chat",
+   "route": "#/runs/c-r0524",
+   "viewports": [
+    "desktop"
+   ],
+   "locale": "en",
+   "steps": [
+    {
+     "wait": ".runs-line"
+    }
+   ],
+   "height": {
+    "desktop": 860
+   }
+  },
+  {
+   "id": "RunsPage",
+   "title": "ריצות בטלפון: רשימה במסך מלא לפי מצב; ריצה נפתחת כעמוד משלה",
+   "titleEn": "Runs on the phone: a full-screen list by state; a run opens as its own page",
+   "route": "#/runs",
+   "viewports": [
+    "phone"
+   ],
+   "locale": "he",
+   "steps": [
+    {
+     "wait": ".runs-row"
+    }
+   ],
+   "height": {
+    "phone": 1100
+   }
+  },
+  {
+   "id": "RunsPageRun",
+   "title": "ריצה בטלפון: התמליל לקריאה בלבד, \"המשך כצ'אט\" וחזרה לכל הריצות",
+   "titleEn": "A run on the phone: the read-only transcript, Continue as a chat, back to all runs",
+   "route": "#/runs/c-r0524",
+   "viewports": [
+    "phone"
+   ],
+   "locale": "he",
+   "steps": [
+    {
+     "wait": ".runs-line"
+    }
+   ],
+   "height": {
+    "phone": 1000
+   }
+  },
+  {
+   "id": "RunsPageEn",
+   "title": "Runs on the phone (English): the full-screen list by state",
+   "titleEn": "Runs on the phone (English): the full-screen list by state",
+   "route": "#/runs",
+   "viewports": [
+    "phone"
+   ],
+   "locale": "en",
+   "steps": [
+    {
+     "wait": ".runs-row"
+    }
+   ],
+   "height": {
+    "phone": 1100
+   }
+  },
+  {
+   "id": "TaskCardRunWidget",
+   "title": "תיבת משימות: בכרטיס המשימה נקודת מצב ו\"פתח ריצה\" במקום קישור לצ'אט",
+   "titleEn": "Task inbox: the task card shows a status dot and \"Open run\" instead of a chat link",
+   "route": "#/task-inbox",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "steps": [
+    {
+     "wait": ".runs-widget"
+    }
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1500
+   }
+  },
+  {
+   "id": "TaskCardRunWidgetEn",
+   "title": "Task inbox (English): the status dot and Open run on each task card",
+   "titleEn": "Task inbox (English): the status dot and Open run on each task card",
+   "route": "#/task-inbox",
+   "viewports": [
+    "desktop"
+   ],
+   "locale": "en",
+   "steps": [
+    {
+     "wait": ".runs-widget"
+    }
+   ],
+   "height": {
+    "desktop": 900
+   }
+  }
+ ]
+}

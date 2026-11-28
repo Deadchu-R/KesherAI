@@ -30,6 +30,7 @@ import { PluginHost } from "./plugins.js";
 import { InstallRequests } from "./plugin-store.js";
 import { findMmproj } from "./llamacpp.js";
 import { Library } from "./library.js";
+import { markOldRunChats } from "./runs.js";
 import { modelTurnFor, onModelSettings, onModelSpeed } from "./conversations.js";
 import { Speeds } from "./speeds.js";
 import { noteRunVersion, Updater } from "./updates.js";
@@ -215,6 +216,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     console.warn(`[library] sync folder unavailable: ${(err as Error).message}`);
   }
   await library.load();
+  // Once: the run chats the task inbox made before runs had a mark leave the chat list for the Runs page (runs.ts).
+  await markOldRunChats(library, join(paths.root, "runs-migrated.json")).catch((e: Error) => console.warn(`[runs] could not mark old run chats: ${e.message}`));
 
   // When each model was last loaded (PC Health's "Fix it for me": models nobody used for 30 days).
   const modelUse = new ModelUse(join(paths.root, "model-use.json"));

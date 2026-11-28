@@ -141,47 +141,61 @@ export function opencodeCoder(p: { config: KesherConfig; registry: ProviderRegis
         ];
       }),
     ),
-    run: async ({ worktree, title, prompt, model, signal, onStep, attach, paths }) => {
+    run: async ({ worktree, title, prompt, model, signal, onStep, attach, paths, run }) => {
       // Only models the inbox may use run here (the free ones of OpenRouter, Z.ai, ...): a last guard. The runner has
       // already checked the task itself for the services that may train; here only the setting is known.
       // The relay's models pass here: the runner already checked the task with safeForRelay and the relay's last answer.
       if (!inboxModelAllowed(model, p.config.taskInbox?.opencode?.freeTrainingOk !== false, true)) throw new Error(`The task inbox may not use ${model}.`);
       const chats = p.chats();
-      const c = await chats.create({ kind: "code", workspace: worktree, mode: "auto", title, modelId: model });
-      const session = async () => (await chats.open(c.id))?.session;
-      // No one watches it: its questions and access requests are answered at once, as for self-work.
-      (await session())?.setUnattended(true);
-      // A write outside the task's allowed paths is refused when it is made, naming what it may change (inbox-policy's rule).
-      if (paths?.allowed.length) (await session())?.setWriteGuard(writeGuardFor(paths.allowed, paths.forbidden));
-      signal.addEventListener("abort", () => chats.stop(c.id), { once: true });
-      await chats.send(c.id, prompt);
-      // The run guard's rescue hint joins the running turn at its next step (steer).
-      attach?.(async (text) => void (await chats.send(c.id, text, { steer: true })));
-      const startedAt = Date.now();
-      let reported = 0;
-      for (;;) {
-        await new Promise((r) => setTimeout(r, 2000));
-        if (signal.aborted) throw new Error("Stopped.");
-        const s = await session();
-        if (!s) throw new Error("The OpenCode Go chat is gone.");
-        const status = s.info().status;
-        const events = s.events;
-        // Each new tool call is one step for the run guard: its tool, arguments and (when it failed) the error.
-        const calls = events.filter((e): e is Extract<typeof e, { type: "tool_call" }> => e.type === "tool_call");
-        for (; reported < calls.length; reported++) {
-          const call = calls[reported]!;
-          const res = events.find((e): e is Extract<typeof e, { type: "tool_result" }> => e.type === "tool_result" && e.callId === call.callId);
-          onStep(reported + 1, { tool: call.name, args: call.input, ...(res && !res.ok ? { error: String(res.output).slice(0, 200) } : {}) });
+      // A run, not a chat the user opened: it lives on the Runs page, not in the chat list (runs.ts).
+      const c = await chats.create({ kind: "code", workspace: worktree, mode: "auto", title, modelId: model, ...(run ? { run: { ...run, model, status: "working" as const, startedAt: Date.now() } } : {}) });
+      /** Follows the run's chat until its turn ends: the steps for the run guard, then the model's last answer. */
+      const follow = async (): Promise<{ text: string }> => {
+        const session = async () => (await chats.open(c.id))?.session;
+        // No one watches it: its questions and access requests are answered at once, as for self-work.
+        (await session())?.setUnattended(true);
+        // A write outside the task's allowed paths is refused when it is made, naming what it may change (inbox-policy's rule).
+        if (paths?.allowed.length) (await session())?.setWriteGuard(writeGuardFor(paths.allowed, paths.forbidden));
+        signal.addEventListener("abort", () => chats.stop(c.id), { once: true });
+        await chats.send(c.id, prompt);
+        // The run guard's rescue hint joins the running turn at its next step (steer).
+        attach?.(async (text) => void (await chats.send(c.id, text, { steer: true })));
+        const startedAt = Date.now();
+        let reported = 0;
+        for (;;) {
+          await new Promise((r) => setTimeout(r, 2000));
+          if (signal.aborted) throw new Error("Stopped.");
+          const s = await session();
+          if (!s) throw new Error("The OpenCode Go chat is gone.");
+          const status = s.info().status;
+          const events = s.events;
+          // Each new tool call is one step for the run guard: its tool, arguments and (when it failed) the error.
+          const calls = events.filter((e): e is Extract<typeof e, { type: "tool_call" }> => e.type === "tool_call");
+          for (; reported < calls.length; reported++) {
+            const call = calls[reported]!;
+            const res = events.find((e): e is Extract<typeof e, { type: "tool_result" }> => e.type === "tool_result" && e.callId === call.callId);
+            onStep(reported + 1, { tool: call.name, args: call.input, ...(res && !res.ok ? { error: String(res.output).slice(0, 200) } : {}) });
+          }
+          if (status === "running" || status === "waiting") continue;
+          // The turn may not have started yet right after the send.
+          if (status === "idle" && !events.some((e) => e.type === "assistant") && Date.now() - startedAt < 15_000) continue;
+          if (status === "error") {
+            const last = [...events].reverse().find((e) => e.type === "status" && e.status === "error");
+            throw new Error((last && last.type === "status" && last.message) || "The OpenCode Go model failed.");
+          }
+          const answer = [...events].reverse().find((e) => e.type === "assistant");
+          return { text: answer && answer.type === "assistant" ? answer.text : "" };
         }
-        if (status === "running" || status === "waiting") continue;
-        // The turn may not have started yet right after the send.
-        if (status === "idle" && !events.some((e) => e.type === "assistant") && Date.now() - startedAt < 15_000) continue;
-        if (status === "error") {
-          const last = [...events].reverse().find((e) => e.type === "status" && e.status === "error");
-          throw new Error((last && last.type === "status" && last.message) || "The OpenCode Go model failed.");
-        }
-        const answer = [...events].reverse().find((e) => e.type === "assistant");
-        return { text: answer && answer.type === "assistant" ? answer.text : "" };
+      };
+      // How the run ended goes on its mark ("Continue as a chat" may have taken the mark off: then nothing changes).
+      const ended = (status: "done" | "failed") => void chats.setRun(c.id, { status, endedAt: Date.now() }).catch(() => undefined);
+      try {
+        const r = await follow();
+        ended("done");
+        return r;
+      } catch (e) {
+        ended("failed");
+        throw e;
       }
     },
   };
