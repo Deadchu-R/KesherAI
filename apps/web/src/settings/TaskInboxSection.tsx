@@ -5,6 +5,7 @@ import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { DispatcherCard } from "./DispatcherCard";
+import { GhostCliTrialCard } from "./GhostCliTrialCard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -337,6 +338,8 @@ export function TaskInboxSection() {
       <OpencodeSettings s={s} put={put} />
 
       <GhostcliSettings s={s} put={put} />
+
+      <GhostCliTrialCard s={s} />
 
       <ClaudeSettingsCard s={s} put={put} />
 

@@ -1,0 +1,307 @@
+{
+ "group": "סוכנים · Agents",
+ "mocks": [
+  {
+   "url": "**/api/task-inbox",
+   "json": {
+    "settings": {
+     "enabled": true,
+     "paused": false,
+     "repo": "D:/Projects/KesherAI",
+     "branch": "kesher-inbox",
+     "fetchMinutes": 10,
+     "dailyCap": 10,
+     "maxMinutes": 30,
+     "model": "",
+     "allowedPaths": [],
+     "forbiddenPaths": [],
+     "commands": [
+      "pnpm -s typecheck"
+     ],
+     "notWhileGame": true,
+     "notWhileEditor": false,
+     "gpuBusyPercent": 0,
+     "opencode": {
+      "enabled": true,
+      "small": "opencode-go/mimo-v2.6-flash",
+      "strong": "opencode-go/mimo-v2.6-pro",
+      "dailyCap": 40
+     },
+     "loop": true,
+     "ghostcli": {
+      "enabled": true,
+      "dailyCap": 30,
+      "models": [
+       "ghostcli/claude-opus-5-5",
+       "ghostcli/gpt-5-codex"
+      ],
+      "takeHeavy": true
+     }
+    },
+    "today": {
+     "date": "2026-11-20",
+     "used": 2
+    },
+    "busy": {
+     "free": true,
+     "reasons": []
+    },
+    "runHere": true,
+    "project": "KesherAI",
+    "lastFetch": {
+     "$agoMs": "2m"
+    },
+    "tasks": [
+     {
+      "id": "r-0524",
+      "title": "מפת קוד מתומצתת לסוכנים (1,024 טוקנים)",
+      "executor": "opencode",
+      "risk": "low",
+      "from": "claude",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 8,
+      "goal": "מפת קוד מתומצתת",
+      "status": "running",
+      "runBy": "opencode",
+      "branch": "ocgo/r-0524",
+      "modelUsed": "OpenCode Go · mimo-v2.6-pro",
+      "size": "M"
+     },
+     {
+      "id": "r-0522",
+      "title": "טעינת כלים לפי הצורך (MCP ומנועים)",
+      "executor": "opencode",
+      "risk": "low",
+      "from": "claude",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 8,
+      "goal": "טעינת כלים לפי הצורך",
+      "status": "waiting",
+      "runBy": "opencode",
+      "branch": "ocgo/r-0522",
+      "size": "S"
+     },
+     {
+      "id": "r-0553",
+      "title": "ייבוא דוח מחקר ופירוק למשימות",
+      "executor": "opencode",
+      "risk": "low",
+      "from": "claude",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 8,
+      "goal": "ייבוא דוח מחקר",
+      "status": "done",
+      "runBy": "opencode",
+      "branch": "ocgo/r-0553",
+      "modelUsed": "OpenCode Go · mimo-v2.6-flash",
+      "size": "S",
+      "note": "PR מחכה לבדיקה של Claude"
+     },
+     {
+      "id": "t-0412",
+      "title": "להשוות את מסך ההגדרות למתחרים",
+      "executor": "auto",
+      "risk": "low",
+      "from": "claude",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 8,
+      "goal": "להשוות את מסך ההגדרות למתחרים",
+      "status": "waiting",
+      "runBy": "antigravity",
+      "branch": "agy/t-0412",
+      "label": {
+       "name": "השוואת הגדרות",
+       "note": "לא לגעת בעיצוב הישן"
+      }
+     },
+     {
+      "id": "t-0411",
+      "title": "לתקן אזהרות לינט בחבילת core",
+      "executor": "auto",
+      "risk": "low",
+      "from": "self-work",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 8,
+      "goal": "לתקן אזהרות לינט בחבילת core",
+      "status": "queued",
+      "runBy": "local",
+      "branch": "agy/t-0411"
+     },
+     {
+      "id": "t-0409",
+      "title": "לעדכן את תיעוד ההתקנה",
+      "executor": "auto",
+      "risk": "low",
+      "from": "roee",
+      "base": "main",
+      "allowedPaths": [
+       "apps/web/"
+      ],
+      "forbiddenPaths": [],
+      "check": "pnpm -s typecheck",
+      "maxMinutes": 30,
+      "maxFiles": 8,
+      "goal": "לעדכן את תיעוד ההתקנה",
+      "status": "done",
+      "runBy": "opus",
+      "branch": "agy/t-0409"
+     }
+    ],
+    "opencode": {
+     "ready": true,
+     "used": 12,
+     "models": [
+      "opencode-go/mimo-v2.6-flash",
+      "opencode-go/mimo-v2.6-pro",
+      "opencode-go/glm-5.3",
+      "opencode-go/glm-5.3-flash",
+      "opencode-go/deepseek-v4.1-flash",
+      "opencode-go/kimi-k3"
+     ],
+     "cooldowns": {
+      "opencode-go/mimo-v2.6-pro": {
+       "$inMs": "3h"
+      },
+      "opencode-go/kimi-k3": {
+       "$inMs": "2d"
+      }
+     }
+    },
+    "loop": {
+     "state": "paused",
+     "until": {
+      "$inMs": "3h"
+     },
+     "why": "quota"
+    },
+    "relay": {
+     "health": {
+      "at": {
+       "$agoMs": "4m"
+      },
+      "ok": true,
+      "ms": 1800,
+      "model": "ghostcli/claude-opus-5-5",
+      "note": "OK",
+      "answered": [
+       "ghostcli/claude-opus-5-5",
+       "ghostcli/gpt-5-codex"
+      ]
+     },
+     "probes": 18,
+     "probesOk": 17,
+     "runs": 14,
+     "done": 9,
+     "partial": 2,
+     "failed": 1,
+     "handedOff": 1,
+     "rateLimited": 1,
+     "lastRateLimitAt": {
+      "$agoMs": "26h"
+     },
+     "avgMinutes": 6.4,
+     "since": {
+      "$agoMs": "3d"
+     },
+     "recent": [
+      {
+       "at": {
+        "$agoMs": "19m"
+       },
+       "id": "r-0531",
+       "model": "ghostcli/claude-opus-5-5",
+       "status": "done",
+       "ms": 312000
+      },
+      {
+       "at": {
+        "$agoMs": "1h"
+       },
+       "id": "r-0529",
+       "model": "ghostcli/gpt-5-codex",
+       "status": "partial",
+       "ms": 540000
+      },
+      {
+       "at": {
+        "$agoMs": "3h"
+       },
+       "id": "r-0527",
+       "model": "ghostcli/claude-opus-5-5",
+       "status": "done",
+       "ms": 228000
+      },
+      {
+       "at": {
+        "$agoMs": "5h"
+       },
+       "id": "r-0525",
+       "model": "ghostcli/claude-opus-5-5",
+       "status": "handed-off",
+       "ms": 900000
+      },
+      {
+       "at": {
+        "$agoMs": "26h"
+       },
+       "id": "r-0518",
+       "model": "ghostcli/gpt-5-codex",
+       "status": "rate-limited",
+       "ms": 4000
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "GhostCliTrialCard",
+   "title": "תיבת משימות: הגדרות › כרטיס ניסיון GhostCLI — עובד כרגע? כמה הצליחו, מתי היה \"יותר מדי בקשות\", המודלים שענו ו-5 ההרצות האחרונות",
+   "titleEn": "Settings › Task inbox: GhostCLI trial card — is it answering, how many succeeded, when \"too many requests\" last came, 5 last runs",
+   "route": "#/settings/inbox",
+   "height": {
+    "desktop": 900,
+    "phone": 1500
+   },
+   "steps": [
+    {
+     "wait": ".tinbox-trial"
+    },
+    {
+     "scroll": ".tinbox-trial"
+    }
+   ]
+  }
+ ]
+}
