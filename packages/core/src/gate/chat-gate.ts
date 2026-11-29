@@ -13,7 +13,7 @@ import type { GatePlanStep, GatePlanUpdate, GateStepResult, GateText } from "@ke
 import type { GateTurn, ModelTurn } from "@kesher/agent";
 import { hasHebrew } from "@kesher/shared";
 import type { AskJson } from "../tool-router.js";
-import { classifyMessage, lightTools, type GateDecision } from "./classify.js";
+import { classifyMessage, lightTools, type GateDecision, type GateRoute } from "./classify.js";
 import { gateModelTurn } from "./gate-turn.js";
 import { MEDIA_KINDS, type ManifestEntry } from "./manifest.js";
 import { askPlan, planOrder, type GatePlan } from "./plan.js";
@@ -79,6 +79,13 @@ export interface ChatGateDeps {
   modelId(): string;
   /** True while the gate may not run (the full game mode, the processor at its limit). */
   paused(): boolean;
+  /**
+   * Its model's state now: `ready` (loaded and free), `busy` (loaded, another job on it), `unloaded` (not loaded or
+   * still loading). Unset: always treated as ready (tests, and before the pool can tell).
+   */
+  modelState?(): GateModelState | Promise<GateModelState>;
+  /** Loads its model in the background (resolves once it is loaded). */
+  warm?(): Promise<void>;
   /** The PC side of the plans. */
   pc: GatePc;
   /** Translates one sentence into Hebrew (the translator), when there is one. */
@@ -86,6 +93,26 @@ export interface ChatGateDeps {
   /** Time before a plan's first step (ms; default {@link PLAN_START_DELAY_MS}; tests pass 0). */
   planStartDelayMs?: number;
   log?(line: string): void;
+}
+
+/** See {@link ChatGateDeps.modelState}. */
+export type GateModelState = "ready" | "busy" | "unloaded";
+
+/** How many recent decisions the gate keeps for GET /api/gate. */
+export const RECENT_DECISIONS = 20;
+
+/**
+ * One message as the gate handled it (GET /api/gate `recent`, newest last). Never the message itself: only its length.
+ * `reason` says why it did not take the small model's route: off, paused, long, unloaded, busy, timeout, parse,
+ * error, or (from the chat) skipped: code chat, guest, picture, asked for big. `answer` is how the quick answer went.
+ */
+export interface GateRecord {
+  at: string;
+  route: GateRoute;
+  reason?: string;
+  ms: number;
+  chars: number;
+  answer?: "answered" | "tool" | "handed over" | "failed";
 }
 
 /** A running plan, by its id. */
@@ -123,6 +150,7 @@ export function ackProgress(model: string, elapsed: number, loadSec: number): Ga
 /** The gate; see the file's comment. */
 export class ChatGate {
   private readonly plans = new Map<string, Running>();
+  private readonly recentList: GateRecord[] = [];
 
   /** @param deps - See {@link ChatGateDeps}. */
   constructor(private readonly deps: ChatGateDeps) {}
@@ -140,9 +168,47 @@ export class ChatGate {
    * @returns The decision.
    */
   async decide(text: string, signal?: AbortSignal): Promise<GateDecision> {
-    const d = await classifyMessage(text, { ask: this.deps.ask(), paused: () => this.deps.paused() }, signal);
-    this.deps.log?.(`gate: ${d.route}${d.fellBack ? ` (${d.fellBack})` : ""} in ${d.ms} ms`);
+    const ask = this.deps.ask();
+    // Its model not loaded yet: loading it inside the sort's budget always ran out (the first message after turning
+    // the gate on, found on the PC 29.11). The big model takes this message and the load starts for the next one.
+    const state = ask ? await Promise.resolve(this.deps.modelState?.()).catch(() => "ready" as const) : undefined;
+    let d: GateDecision;
+    if (state === "unloaded") {
+      this.warm();
+      d = { route: "big", fellBack: "unloaded", ms: 0 };
+    } else if (state === "busy") d = { route: "big", fellBack: "busy", ms: 0 };
+    else d = await classifyMessage(text, { ask, paused: () => this.deps.paused() }, signal);
+    this.note(d.route, text.length, d.fellBack === "failed" ? d.why ?? "failed" : d.fellBack, d.ms);
     return d;
+  }
+
+  /**
+   * Records one message's route and why (a log line and the recent list), also for a message the chat did not let
+   * the gate look at (a code chat, a guest, a picture).
+   *
+   * @param route - Where it went.
+   * @param chars - The message's length (never its text).
+   * @param reason - Why it was not the small model's own route, when it was not.
+   * @param ms - How long the sort took.
+   */
+  note(route: GateRoute, chars: number, reason?: string, ms = 0): void {
+    this.recentList.push({ at: new Date().toISOString(), route, ...(reason ? { reason } : {}), ms, chars });
+    if (this.recentList.length > RECENT_DECISIONS) this.recentList.shift();
+    this.deps.log?.(`gate: ${route}${reason ? ` (${reason})` : ""} in ${ms} ms, ${chars} chars`);
+  }
+
+  /** @returns The last {@link RECENT_DECISIONS} decisions, oldest first (copies). */
+  recent(): GateRecord[] {
+    return this.recentList.map((r) => ({ ...r }));
+  }
+
+  /** Loads the gate's model in the background while the gate is on (turned on, or the app started with it on). */
+  warm(): void {
+    if (!this.on() || !this.deps.warm) return;
+    void this.deps.warm().then(
+      () => this.deps.log?.("gate: its model is loaded"),
+      (e: unknown) => this.deps.log?.(`gate: its model did not load: ${e instanceof Error ? e.message : String(e)}`),
+    );
   }
 
   /**
@@ -154,7 +220,23 @@ export class ChatGate {
   quickTurn(chatTools: Iterable<string>): GateTurn | undefined {
     const ask = this.deps.ask();
     if (!ask || this.deps.paused()) return undefined;
-    return { modelId: this.deps.modelId(), model: gateModelTurn(ask), tools: lightTools(chatTools) };
+    const turn = gateModelTurn(ask);
+    // How its answer went goes on this message's record, made by decide() just before (a failure hands the message to
+    // the big model without a word in the chat).
+    const last = this.recentList.at(-1);
+    const model: ModelTurn = async (request, signal, onText) => {
+      try {
+        const r = await turn(request, signal, onText);
+        if (last) last.answer = r.toolCalls.length ? "tool" : r.text.trim() ? "answered" : "handed over";
+        if (!r.toolCalls.length && !r.text.trim()) this.deps.log?.("gate: the quick answer was empty; the big model answers");
+        return r;
+      } catch (e) {
+        if (last) last.answer = "failed";
+        this.deps.log?.(`gate: the quick answer failed (${e instanceof Error ? e.message : String(e)}); the big model answers`);
+        throw e;
+      }
+    };
+    return { modelId: this.deps.modelId(), model, tools: lightTools(chatTools) };
   }
 
   /**

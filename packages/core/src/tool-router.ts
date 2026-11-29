@@ -266,14 +266,18 @@ export function isSimpleTurn(text: string, groups: readonly string[]): boolean {
  * temperature 0 and a few tokens. The instructions stay the same for every message, so the engine keeps them cached.
  *
  * The call is pinned to the engine's "other" slot when it has one per agent kind (llamaCppFields), so the router's
- * tiny prompt never pushes the chat's long prompt out of the main slot's cache.
+ * tiny prompt never pushes the chat's long prompt out of the main slot's cache. With `ownSlotOnly` there is no call
+ * at all when it would share the chat's slot: on a one-slot server (the default) the router's prompt replaced the
+ * chat's cached 15k-token prompt before every message, so each turn read it all again (measured on the PC 29.11:
+ * cached 0, 45 s waiting on turn 2). The router then goes by words, which costs nothing.
  *
- * @param e - Where the engine listens, its key, whether a model is loaded now, its slots (for the pin) and the most
- *   tokens an answer may have (default 40, enough for the router's group list).
- * @returns The call, or undefined while no model is loaded.
+ * @param e - Where the engine listens, its key, whether a model is loaded now, its slots (for the pin), the most
+ *   tokens an answer may have (default 40, enough for the router's group list) and `ownSlotOnly` (see above).
+ * @returns The call, or undefined while no model is loaded (or, with `ownSlotOnly`, while it has no slot of its own).
  */
-export function engineAsk(e: { baseUrl: () => string; apiKey: string; ready: () => boolean; slots?: () => number; parallelChats?: () => number; maxTokens?: number }): AskJson | undefined {
+export function engineAsk(e: { baseUrl: () => string; apiKey: string; ready: () => boolean; slots?: () => number; parallelChats?: () => number; maxTokens?: number; ownSlotOnly?: boolean }): AskJson | undefined {
   if (!e.ready()) return undefined;
+  if (e.ownSlotOnly && llamaCppFields("other", e.slots?.() ?? 0, e.parallelChats?.() ?? 1).id_slot === undefined) return undefined;
   return async (system, user, schema, signal, opts) => {
     const res = await fetch(`${e.baseUrl()}/chat/completions`, {
       method: "POST",

@@ -754,6 +754,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     services.cpuModels = cpuModels;
     // The chat gate (gate/chat-gate.ts) on the pool's gate role; nothing changes in a chat until `gate.on`.
     services.conversations.gate = buildGate({ config, cpu: cpuModels, guard, engine: () => engine.status(), lightProfile: () => services.lightProfile, translator: () => services.translator, log: (line) => console.info(`[gate] ${line}`) });
+    // Started with the gate on: its model loads in the background (only while it is on).
+    services.conversations.gate.warm();
   }
   const watchdog = buildWatchdog({
     paths,

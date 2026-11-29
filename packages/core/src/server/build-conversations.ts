@@ -203,8 +203,9 @@ export function buildConversations(p: ConversationParts): ConversationManager {
     projectFacts,
     // A self-work worker uses the main app's engine (main/llamacpp/…): its share comes from there.
     engineSlotTokens: () => (worker ? mainSlot() : engine.slotContext()),
-    // Routing by meaning: a tiny call to the model the engine has loaded (never in a self-work worker: not its engine).
-    routeAsk: () => (worker ? undefined : engineAsk({ baseUrl: () => engine.baseUrl, apiKey: engine.apiKey, ready: () => engine.status().running && !!engine.status().modelPath, slots: () => engine.slots(), parallelChats: () => engine.parallelChats() })),
+    // Routing by meaning: a tiny call to the model the engine has loaded (never in a self-work worker: not its engine),
+    // only when that call has a slot of its own: in the chat's slot it threw the chat's prompt cache away every message.
+    routeAsk: () => (worker ? undefined : engineAsk({ baseUrl: () => engine.baseUrl, apiKey: engine.apiKey, ready: () => engine.status().running && !!engine.status().modelPath, slots: () => engine.slots(), parallelChats: () => engine.parallelChats(), ownSlotOnly: true })),
     // "Auto": the router's tiny call goes to the small model beside the main one when one is loaded.
     besideAsk: () => (worker ? undefined : sideEngineOf(registry, () => new SideEngine({ dir: paths.engines, binary: () => engine.status().binaryPath, ...(config.engines.llamaVersion ? { version: config.engines.llamaVersion } : {}), args: config.engines.llamaServerArgs, gpuPlan: async (modelPath) => planGpus(await nvidiaGpus(), config.engines.gpus, await modelSize(modelPath)), registry })).asker()),
     saveConfig: () => persist(),

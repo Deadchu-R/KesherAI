@@ -52,6 +52,16 @@ export function buildGate(p: {
       const st = p.cpu.pool.status();
       return st.stopped || st.throttle === "pause";
     },
+    // The role it runs on (the chat role's copy when it is the same file): loaded, busy, or not loaded yet.
+    modelState: async () => {
+      const role = await p.cpu.gateRole();
+      return role ? p.cpu.pool.modelState(role) : "unloaded";
+    },
+    warm: async () => {
+      const role = await p.cpu.gateRole();
+      if (!role) throw new Error("The gate has no model on this computer.");
+      await p.cpu.pool.warm(role);
+    },
     translate: async (sentence, signal) => {
       const t = p.translator();
       if (!t) throw new Error("No translator.");

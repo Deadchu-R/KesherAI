@@ -93,3 +93,43 @@ test("the stable prefix (fixed system prompt plus the always-sent tools) stays u
   console.log(`stable prefix: ${tokens} tokens (fixed prompt ${Math.ceil(fixed.length / CHARS_PER_TOKEN)}, ${specs.length} tool specs ${Math.ceil(JSON.stringify(specs).length / CHARS_PER_TOKEN)})`);
   assert.ok(tokens <= PREFIX_BUDGET_TOKENS, `the stable prefix is ${tokens} tokens, over the budget of ${PREFIX_BUDGET_TOKENS}`);
 });
+
+test("turn 2 of a chat repeats turn 1's request byte for byte before the new message (the engine's cache reuses it)", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "kesher-prefix-"));
+  const seen: Array<Parameters<ModelTurn>[0]> = [];
+  const model: ModelTurn = async (req, _signal, onText) => {
+    seen.push(structuredClone(req));
+    onText("391");
+    return { text: "391", toolCalls: [] };
+  };
+  const systemPrompt = await buildSystemPrompt({ productName: "KesherAI", outputsFolder: "/data/chats/c/outputs", toolNotes: ["date: 2026-11-29"] });
+  // The router picks other tools for the second message (as for "what is the capital of France?" after a sum).
+  const routes = [["list_files"], ["web_search", "read_file"]];
+  const session = new AgentSession({
+    id: "c", modelId: "m", model, mode: "auto", workspace, tools: [...CODE_TOOLS], systemPrompt,
+    toolSearch: () => CORE, stablePrefix: () => true,
+    route: async () => ({ tools: routes.shift() ?? [], note: "Router note." }),
+  });
+  const answered = () => new Promise<void>((resolve) => {
+    const on = (e: { type: string }) => {
+      if (e.type === "assistant") {
+        session.off("event", on);
+        resolve();
+      }
+    };
+    session.on("event", on);
+  });
+  for (const text of ["כמה זה 17 כפול 23?", "מה בירת צרפת?"]) {
+    const done = answered();
+    session.send(text);
+    await done;
+    await new Promise((r) => setImmediate(r));
+  }
+  const [one, two] = [seen[0]!, seen[1]!];
+  // Everything turn 1 sent stays the start of turn 2: the system turn, the always-sent tools and the first message.
+  assert.equal(two.messages[0]!.content, one.messages[0]!.content);
+  assert.equal(JSON.stringify(two.messages[1]), JSON.stringify(one.messages[1]));
+  assert.deepEqual(two.tools.slice(0, one.tools.length).map((t) => t.name), one.tools.map((t) => t.name));
+  assert.equal(JSON.stringify(two.tools.slice(0, one.tools.length)), JSON.stringify(one.tools));
+  assert.equal(two.messages.at(-1)!.role, "user");
+});

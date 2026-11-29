@@ -1613,7 +1613,10 @@ export class ConversationManager {
     const session = this.sessions.get(id);
     if (!g?.on() || !session) return undefined;
     const kind = this.deps.library.summary(id)?.kind ?? "chat";
-    if (kind !== "chat" || this.guestTurns.has(id)) return undefined;
+    if (kind !== "chat" || this.guestTurns.has(id)) {
+      g.note("big", text.length, kind !== "chat" ? "code chat" : "guest");
+      return undefined;
+    }
     const translate = g.translatorFor(text);
     // The Hebrew message → English for the big model (gate.translate), only when the big model answers (the gate's
     // own answers and plans read the Hebrew). After the classifier, not beside it: both use the one CPU model.
@@ -1622,7 +1625,10 @@ export class ConversationManager {
       const input = toEnglish ? await toEnglish(signal).catch(() => undefined) : undefined;
       return translate || input ? { ...(translate ? { translate } : {}), ...(input ? { input } : {}) } : undefined;
     };
-    if (big || session.messages.at(-1)?.images?.length) return forBig();
+    if (big || session.messages.at(-1)?.images?.length) {
+      g.note("big", text.length, big ? "asked for big" : "picture");
+      return forBig();
+    }
     const d = await g.decide(text, signal);
     if (d.route === "quick") {
       const t = g.quickTurn(session.toolNames());

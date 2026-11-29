@@ -68,9 +68,12 @@ test("two real chats start their request the same way, and that start stays unde
     while (n < a.tools.length && n < b.tools.length && JSON.stringify(a.tools[n]) === JSON.stringify(b.tools[n])) n++;
     const lead = a.tools.slice(0, n).map((t) => t.name);
     assert.ok(lead.length >= 20, `the chats share only ${lead.length} tools at the start: ${a.tools.map((t) => t.name).join(",")} / ${b.tools.map((t) => t.name).join(",")}`);
-    assert.ok(!lead.includes("more_tools"));
-    const tokens = Math.ceil((a.messages[0]!.content.length + JSON.stringify(a.tools.slice(0, lead.length)).length) / 4);
-    console.log(`shared prefix: ${tokens} tokens (system ${Math.ceil(a.messages[0]!.content.length / 4)}, ${lead.length} tools ${Math.ceil(JSON.stringify(a.tools.slice(0, lead.length)).length / 4)}; all tools of chat 1: ${a.tools.length}, ${Math.ceil(JSON.stringify(a.tools).length / 4)} tokens)`);
+    // The more_tools catalogue is shared too (it lists every tool, so it never changes); the budget is for the rest.
+    assert.ok(lead.includes("more_tools"));
+    const shared = a.tools.slice(0, lead.length).filter((t) => t.name !== "more_tools");
+    const catalogue = Math.ceil(JSON.stringify(a.tools.find((t) => t.name === "more_tools")).length / 4);
+    const tokens = Math.ceil((a.messages[0]!.content.length + JSON.stringify(shared).length) / 4);
+    console.log(`shared prefix: ${tokens} tokens (system ${Math.ceil(a.messages[0]!.content.length / 4)}, ${shared.length} tools ${Math.ceil(JSON.stringify(shared).length / 4)}) + more_tools catalogue ${catalogue}; all tools of chat 1: ${a.tools.length}, ${Math.ceil(JSON.stringify(a.tools).length / 4)} tokens`);
     assert.ok(tokens <= PREFIX_BUDGET_TOKENS, `the shared prefix is ${tokens} tokens, over the budget of ${PREFIX_BUDGET_TOKENS}`);
   } finally {
     await server.close();

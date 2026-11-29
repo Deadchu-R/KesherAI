@@ -39,7 +39,8 @@ export function readWhen(body: { at?: unknown; afterFree?: unknown } | null | un
  * @param s - Services.
  */
 export async function gateRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
-  const view = () => ({ available: !!s.conversations.gate, settings: s.config.gate, on: s.conversations.gate?.on() ?? false });
+  // `recent`: the last 20 messages' routes and why (never their text), to see why the small model did not answer.
+  const view = () => ({ available: !!s.conversations.gate, settings: s.config.gate, on: s.conversations.gate?.on() ?? false, recent: s.conversations.gate?.recent() ?? [] });
 
   app.get("/api/gate", async () => view());
 
@@ -52,6 +53,8 @@ export async function gateRoutes(app: FastifyInstance, s: KesherServices): Promi
     if (typeof b.model === "string") g.model = b.model;
     if (typeof b.threads === "number" && Number.isFinite(b.threads)) g.threads = Math.min(64, Math.max(0, Math.round(b.threads)));
     await s.saveConfig();
+    // Turned on (or its model changed): its model loads now, so the first message does not wait for it.
+    s.conversations.gate?.warm();
     return view();
   });
 

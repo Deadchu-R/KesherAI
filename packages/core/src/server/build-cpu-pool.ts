@@ -341,6 +341,8 @@ export async function buildCpuModels(p: {
   const plain = plainCcdRange(model, physical, cpus().length);
   const cpuRange = () => pinRange(cfg().pinCcd, plain);
   let translatorFile: string | undefined;
+  // Whether the gate's jobs run on the chat role's copy (gateRole): then that copy stays loaded while the gate is on.
+  let gateOnChat = false;
   const spec = async (role: CpuRole): Promise<RoleSpec | undefined> => {
     const file = role === "translator" ? (translatorFile ?? (await p.files.translator?.())) : await p.files[role]?.();
     if (!file || !existsSync(file)) return undefined;
@@ -353,7 +355,7 @@ export async function buildCpuModels(p: {
     maxGenerating: cfg().maxGenerating,
     ramBudgetMb: cfg().ramBudgetMb || Math.round(totalmem() / 1024 ** 2 / 4),
     // The gate stays loaded while it is on (Roee: "always on"); the full game mode still unloads it.
-    idleMinutes: { gate: p.config.gate.on ? 0 : 1, chat: cfg().idleChat, watchdog: cfg().idleWatchdog, translator: p.config.guard.idleTranslator ?? 5, embeddings: p.config.guard.idleEmbeddings ?? 5 },
+    idleMinutes: { gate: p.config.gate.on ? 0 : 1, chat: p.config.gate.on && gateOnChat ? 0 : cfg().idleChat, watchdog: cfg().idleWatchdog, translator: p.config.guard.idleTranslator ?? 5, embeddings: p.config.guard.idleEmbeddings ?? 5 },
   });
   // Pinned to the plain CCD: the budget is that CCD's cores (the game keeps the cache CCD).
   const cores = () => (cpuRange() ? Math.floor(physical / 2) + 1 : physical);
@@ -423,7 +425,8 @@ export async function buildCpuModels(p: {
       const gate = await spec("gate");
       if (!gate) return undefined;
       // The same file as the chat role's, with no thread cap of its own: one copy serves both.
-      return gate.file === (await spec("chat"))?.file && !gate.threads ? "chat" : "gate";
+      gateOnChat = gate.file === (await spec("chat"))?.file && !gate.threads;
+      return gateOnChat ? "chat" : "gate";
     },
     useTranslator: (file) => void (translatorFile = file),
     translatorOnCpu: async (mainLoaded) => {

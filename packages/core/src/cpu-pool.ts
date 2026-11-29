@@ -374,6 +374,29 @@ export class CpuPool {
   }
 
   /**
+   * A role's model now: `ready` (loaded, no job on it), `busy` (loaded, a job running), `unloaded` (not loaded, or
+   * still loading).
+   *
+   * @param role - The role.
+   */
+  modelState(role: CpuRole): "ready" | "busy" | "unloaded" {
+    const l = this.loaded.get(role);
+    return !l || l.loading ? "unloaded" : l.busy ? "busy" : "ready";
+  }
+
+  /**
+   * Loads a role's model ahead of its first job (the gate when it is turned on), through the queue like any job.
+   *
+   * @param role - The role.
+   * @param signal - Aborts while it still waits.
+   * @returns Once it is loaded; rejects when its model is not here or does not load.
+   */
+  async warm(role: CpuRole, signal?: AbortSignal): Promise<void> {
+    if (this.modelState(role) !== "unloaded") return;
+    await this.run(role, async () => undefined, signal);
+  }
+
+  /**
    * Unloads a role's model now when it is idle (Free memory, a setting changed).
    *
    * @param role - The role.

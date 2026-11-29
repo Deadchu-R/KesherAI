@@ -1560,12 +1560,17 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     const loadedFull = full.filter((t) => !core.includes(t.name));
     if (!rest.length) return [...stable, ...extra, ...loadedFull];
     const short = (d: string) => (d.split(/(?<=\.)\s/)[0] ?? d).slice(0, 90);
+    // The catalogue lists every tool, loaded or not (a core tool the cap left out is loaded from it too), so it reads
+    // the same on every turn and in every chat, and it sits before what changes (the extras, then the tools loaded for
+    // messages): loading a tool then changes only the end of the list, and the engine keeps its cache of what comes
+    // before. It used to list only the unloaded tools, after the loaded ones, so every load rewrote it.
+    const catalogue = all;
     const find: ToolSpec = {
       name: FIND_TOOLS_TOOL,
-      description: `Load more tools before using them (their full instructions come with the next step). Available: ${rest.map((t) => `${t.name} (${short(t.description)})`).join("; ")}`,
+      description: `Load more tools before using them (their full instructions come with the next step; the ones already in your list are loaded). Available: ${catalogue.map((t) => `${t.name} (${short(t.description)})`).join("; ")}`,
       inputSchema: { type: "object", properties: { names: { type: "array", items: { type: "string" }, description: "Tool names from the list." } }, required: ["names"] },
     };
-    return [...stable, ...extra, ...loadedFull, find];
+    return [...stable, find, ...extra, ...loadedFull];
   }
 
   /** One turn of an outside agent: its text, steps and approval questions, shown like KesherAI's own. */

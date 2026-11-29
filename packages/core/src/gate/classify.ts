@@ -17,8 +17,13 @@ export const GATE_ROUTES = ["quick", "big", "plan"] as const;
 /** One of {@link GATE_ROUTES}. */
 export type GateRoute = (typeof GATE_ROUTES)[number];
 
-/** The most time the sort may take; then the message goes to the big model as before. */
-export const CLASSIFY_BUDGET_MS = 1500;
+/**
+ * The most time the sort may take; then the message goes to the big model as before. 1.5 s was too short for a 2B
+ * model on three processor threads (measured on the PC 29.11: it never answered in time, so every message went big):
+ * it reads this file's instructions (~250 tokens) before its one-word answer, and its cache of them is lost whenever
+ * another job used the same model in between. The model is never cold here: the gate loads it first (chat-gate.ts).
+ */
+export const CLASSIFY_BUDGET_MS = 3000;
 /** Longer messages are never quick (they go to the big model without asking the small one). */
 export const QUICK_MAX_CHARS = 400;
 
@@ -52,8 +57,13 @@ const SCHEMA = { type: "object", properties: { route: { enum: [...GATE_ROUTES] }
 /** The sort's answer. */
 export interface GateDecision {
   route: GateRoute;
-  /** Why the small model was not used (its answer would have been the route): no model, PC busy, failed/slow. */
-  fellBack?: "off" | "paused" | "failed" | "long";
+  /**
+   * Why the small model was not used (its answer would have been the route): no model, the PC busy, too long, its
+   * model not loaded yet or busy with another job (chat-gate.ts), or it failed (see `why`).
+   */
+  fellBack?: "off" | "paused" | "failed" | "long" | "unloaded" | "busy";
+  /** With `failed`: out of time, an answer that is not one of the routes, or the call itself failed. */
+  why?: "timeout" | "parse" | "error";
   ms: number;
 }
 
@@ -78,7 +88,7 @@ export interface ClassifyDeps {
 export async function classifyMessage(text: string, d: ClassifyDeps, signal?: AbortSignal): Promise<GateDecision> {
   const now = d.now ?? Date.now;
   const t0 = now();
-  const done = (route: GateRoute, fellBack?: GateDecision["fellBack"]): GateDecision => ({ route, ...(fellBack ? { fellBack } : {}), ms: now() - t0 });
+  const done = (route: GateRoute, fellBack?: GateDecision["fellBack"], why?: GateDecision["why"]): GateDecision => ({ route, ...(fellBack ? { fellBack } : {}), ...(why ? { why } : {}), ms: now() - t0 });
   const t = text.trim();
   if (!d.ask) return done("big", "off");
   if (await Promise.resolve(d.paused?.()).catch(() => true)) return done("big", "paused");
@@ -87,14 +97,24 @@ export async function classifyMessage(text: string, d: ClassifyDeps, signal?: Ab
   const ctl = new AbortController();
   const stop = () => ctl.abort();
   signal?.addEventListener("abort", stop, { once: true });
-  const timer = setTimeout(stop, d.budgetMs ?? CLASSIFY_BUDGET_MS);
+  let late = false;
+  const timer = setTimeout(() => {
+    late = true;
+    stop();
+  }, d.budgetMs ?? CLASSIFY_BUDGET_MS);
+  // A failed call is told apart from a broken answer (askJson returns undefined for both).
+  let threw = false;
+  const ask: AskJson = (...a) => d.ask!(...a).catch((err: unknown) => {
+    threw = true;
+    throw err;
+  });
   try {
     // Raced against the budget, so an engine that ignores the signal cannot hold the message.
     const out = new Promise<undefined>((resolve) => ctl.signal.addEventListener("abort", () => resolve(undefined), { once: true }));
     // One grammar-forced retry when the answer is broken (askJson); then the big model, as before.
-    const answer = await Promise.race([askJson(d.ask, SYSTEM, `Message:\n${t.slice(0, QUICK_MAX_CHARS * 3)}`, SCHEMA, ctl.signal, (v) => routeOf(v) !== undefined), out]);
+    const answer = await Promise.race([askJson(ask, SYSTEM, `Message:\n${t.slice(0, QUICK_MAX_CHARS * 3)}`, SCHEMA, ctl.signal, (v) => routeOf(v) !== undefined), out]);
     const route = routeOf(answer);
-    if (!route) return done("big", "failed");
+    if (!route) return done("big", "failed", late ? "timeout" : threw ? "error" : "parse");
     // A long message is never answered by the small model itself.
     if (route === "quick" && t.length > QUICK_MAX_CHARS) return done("big");
     return done(route);

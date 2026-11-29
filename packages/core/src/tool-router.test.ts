@@ -75,6 +75,15 @@ test("the router's engine call is pinned to the other slot when the engine has o
   assert.equal(bodies[1]!.cache_prompt, true);
 });
 
+test("the router's engine call never shares the chat's slot: with ownSlotOnly, no call unless the engine has a slot for it", () => {
+  const ask = (slots: number) => engineAsk({ baseUrl: () => "http://127.0.0.1:1/v1", apiKey: "k", ready: () => true, slots: () => slots, parallelChats: () => 1, ownSlotOnly: true });
+  // One slot (llama.cpp's default): the router's prompt would replace the chat's cached prompt before every turn.
+  assert.equal(ask(1), undefined);
+  assert.equal(ask(2), undefined);
+  // A slot per kind with one chat at a time: the router gets its own (pinned to slot 2 above).
+  assert.equal(typeof ask(3), "function");
+});
+
 test("a tileable texture or a sprite picks its flow by itself (Hebrew and English), with Unity when it names the selection", async () => {
   assert.equal(flowIntent("make a tileable wall texture"), "pbr");
   assert.equal(flowIntent("תעשה לי טקסטורת קיר שחוזרת"), "pbr");
