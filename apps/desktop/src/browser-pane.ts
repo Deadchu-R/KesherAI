@@ -107,6 +107,35 @@ const READER_CLICKS = String(/^(?:main menu|expand menu|open menu|show menu|open
 /** The size a background tab (the model's, or one the phone looks at) is laid out at. */
 const BACKGROUND = { width: 1280, height: 800 };
 
+/**
+ * The research reader's text of a Gemini page, as an in-page function's source: only the conversation on screen. Gemini's
+ * single-page app can keep an earlier chat's turns in the page (laid out but off screen or see-through), so the whole
+ * page's text mixed two chats. Its turns are its `user-query` and `model-response` elements (the page's own structure,
+ * not CSS classes); only those that are visible and inside the conversation box that is on screen are read, each under
+ * the label the reader parses ("You said" / "Gemini said"). A page without them (the home page, a changed layout): the
+ * main landmark's visible text, as before.
+ */
+const READER_SCOPED_TEXT = `() => {
+  const clean = (t) => (t || "").replace(/\\n{3,}/g, "\\n\\n").trim();
+  // A turn's own hidden label ("You said", "Gemini said") is left out: each turn gets one label below.
+  const body = (t) => clean(t).split("\\n").filter((l) => !/^(?:you said|אמרת|gemini said|gemini אמר)$/i.test(l.trim())).join("\\n");
+  const seen = (el) => {
+    if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  };
+  const onScreen = (el) => {
+    const r = el.getBoundingClientRect();
+    return r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight;
+  };
+  const box = (el) => el.closest("chat-window, infinite-scroller, [role=main], main") || document.body;
+  const turns = [...document.querySelectorAll("user-query, model-response")].filter(seen);
+  const boxes = [...new Set(turns.map(box))].filter((b) => seen(b) && onScreen(b));
+  const mine = turns.filter((t) => boxes.includes(box(t)));
+  if (!mine.length) return clean((document.querySelector("main") || document.body).innerText).slice(0, 60000);
+  return mine.map((t) => (t.tagName === "USER-QUERY" ? "You said\\n" : "Gemini said\\n") + body(t.innerText)).join("\\n\\n").slice(0, 60000);
+}`;
+
 /** The page helpers shared with the extension (readPage, clickRef, typeRef), as source text. */
 function pageHelpers(): string {
   const resources = (process as { resourcesPath?: string }).resourcesPath;
@@ -697,9 +726,9 @@ export class BrowserPane {
       this.desktopSize(t);
       try {
         await this.settle(t, 20_000);
-        // The chat list and the answer fill in after the load event.
+        // The chat list and the answer fill in after the load event. Only the conversation on screen is read.
         await new Promise((r) => setTimeout(r, 4000));
-        return await this.inPage(t, "readPage()");
+        return await this.inPage(t, `Object.assign(readPage(), { url: location.href, text: (${READER_SCOPED_TEXT})() })`);
       } finally {
         this.close(t.id);
       }
@@ -757,8 +786,8 @@ export class BrowserPane {
    * @returns The page read after the action ({tabId, page} for reader-open).
    */
   private async readerTab(action: string, a: Record<string, unknown>): Promise<unknown> {
-    // The conversation's own text (the page's main landmark, not the sidebar), longer than readPage's cut.
-    const read = (t: Tab) => this.inPage(t, `Object.assign(readPage(), { text: ((document.querySelector("main") || document.body).innerText || "").replace(/\\n{3,}/g, "\\n\\n").slice(0, 60000) })`);
+    // Only the conversation on screen (READER_SCOPED_TEXT), longer than readPage's cut; the address is the page's own.
+    const read = (t: Tab) => this.inPage(t, `Object.assign(readPage(), { url: location.href, text: (${READER_SCOPED_TEXT})() })`);
     if (action === "reader-open") {
       const url = String(a.url ?? "");
       if (!/^https:\/\/gemini\.google\.com\/app(\/[\w-]{1,80})?$/.test(url)) throw new Error("The research reader opens Gemini pages only.");
@@ -814,8 +843,14 @@ export class BrowserPane {
       if (!/^https:\/\/gemini\.google\.com\/app\/[\w-]{6,80}$/.test(url)) throw new Error("The research reader opens Gemini chats only.");
       await t.view.webContents.loadURL(url).catch(() => undefined);
       await this.settle(t, 20_000);
-      // The conversation fills in after the load event.
-      await new Promise((r) => setTimeout(r, 3000));
+      // The conversation fills in after the load event: wait (up to 20 s) until the page is on this chat's own address and
+      // a user message of it shows; the reader then checks the address and the text again.
+      const path = new URL(url).pathname;
+      for (let i = 0; i < 20; i++) {
+        await new Promise((r) => setTimeout(r, 1000));
+        const ready = await this.inPage(t, `(() => location.pathname.replace(/\\/+$/, "") === ${JSON.stringify(path)} && [...document.querySelectorAll("user-query")].some((e) => (e.innerText || "").trim()))()`).catch(() => false);
+        if (ready === true) break;
+      }
       return read(t);
     }
     throw new Error(`Unknown action ${action}`);

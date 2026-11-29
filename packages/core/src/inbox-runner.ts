@@ -1712,7 +1712,8 @@ export class TaskInbox {
 
   /**
    * Removes the done research items {@link recordResearch} made for these saved files (the Gemini reader's one-time
-   * clean-up of duplicate results). Only its own items: executor "gemini", kind "research", and a matching source.
+   * clean-ups). Only its own items: executor "gemini", kind "research", and a matching source (or, without one, the file
+   * its summary names).
    *
    * @param sources - The saved files' paths, as given to recordResearch.
    * @returns How many items were removed.
@@ -1721,7 +1722,12 @@ export class TaskInbox {
     await this.load();
     const gone = new Set(sources);
     const before = this.saved.tasks.length;
-    this.saved.tasks = this.saved.tasks.filter((t) => !(t.executor === "gemini" && t.kind === "research" && t.source !== undefined && gone.has(t.source)));
+    // An item without a source (files in KesherAI's data folder) names its file in the summary: "<title>: saved to <file>; …".
+    const fileOf = (t: InboxTaskView): string | undefined => t.source ?? /: saved to ([^;\s]+);/.exec(t.summary ?? "")?.[1];
+    this.saved.tasks = this.saved.tasks.filter((t) => {
+      const f = t.executor === "gemini" && t.kind === "research" ? fileOf(t) : undefined;
+      return !(f !== undefined && gone.has(f));
+    });
     const n = before - this.saved.tasks.length;
     if (n) await this.save();
     return n;

@@ -147,6 +147,8 @@ interface ReaderSaved {
   connector?: { lastAt: number; count: number; lastTitle: string };
   /** One-time clean-ups already done (e.g. {@link STALE_FIX}). */
   fixes?: string[];
+  /** Hashes of the last 20 saved reports (the content check: a report saved before is never saved again for another chat). */
+  reportHashes?: string[];
 }
 
 /** What the settings card and the chat page show. */
@@ -200,6 +202,12 @@ export const LOAD_WAIT_MS = 1000;
 const LOAD_TRIES = 10;
 /** The one-time clean-up of what the stale-page bug of 0.6.530 saved (see GeminiReader.dropStaleDuplicates). */
 const STALE_FIX = "stale-duplicates-1";
+/** The one-time reset of everything the reader saved before its reads were scoped to the chat's own conversation. */
+const RESET_FIX = "reader-reset-2";
+/** The header line of a file the reader saved from a chat (a connector submission says "sent through" instead). */
+const READ_HEADER = /^# [^\n]*\n\nSource: Gemini scheduled action, read by KesherAI/;
+/** A RESEARCH_LOG entry the reader wrote from a chat. */
+const READ_LOG = "(read by KesherAI's research reader)";
 /** The most first-message probes remembered. */
 const MAX_PROBES_KEPT = 500;
 /** The most saved-line hashes kept per chat. */
@@ -435,13 +443,7 @@ export function pageHash(read: PageRead): string {
  * @param before - The page before the click (undefined after a fresh load of the chat's address).
  */
 export function chatLoaded(p: PageRead, id: string, before?: PageRead): boolean {
-  let path = "";
-  try {
-    path = new URL(p.url).pathname.replace(/\/+$/, "");
-  } catch {
-    return false;
-  }
-  if (!path.endsWith(`/app/${id}`) || strip(p.text).length < 20) return false;
+  if (!chatPathOk(p.url, id) || strip(p.text).length < 20) return false;
   if (!before) return true;
   if (pageHash(p) === pageHash(before)) return false;
   const was = firstUserMessage(before);
@@ -474,6 +476,158 @@ const SCHEDULED = /\b(?:scheduled|schedule|i'll (?:run|send|do|research)|will ru
  */
 export function scheduleConfirmation(answer: string): boolean {
   return answer.length < 1500 && SCHEDULED.test(answer) && !/^\s*(?:tasks|משימות)\s*:/im.test(answer) && !/^#{1,3}\s/m.test(answer);
+}
+
+/**
+ * Whether a page's address is the chat's own: its path is exactly `/app/<id>` (or `/u/<n>/app/<id>`, a second Google
+ * account), so a page left on another chat or on the home page is never read as this one.
+ *
+ * @param url - The page's address.
+ * @param id - The chat's id.
+ */
+export function chatPathOk(url: string, id: string): boolean {
+  let path: string;
+  try {
+    path = new URL(url).pathname.replace(/\/+$/, "");
+  } catch {
+    return false;
+  }
+  return path === `/app/${id}` || new RegExp(`^/u/\\d{1,2}/app/${id.replace(/[^\w-]/g, "")}$`).test(path);
+}
+
+/**
+ * The user messages of a chat page, in order: the lines under each "You said" label, joined.
+ *
+ * @param read - The chat's page.
+ */
+export function userMessages(read: PageRead): string[] {
+  const lines = read.text.split("\n").map(strip).filter(Boolean);
+  const out: string[] = [];
+  lines.forEach((l, i) => {
+    if (!YOU_SAID.test(l)) return;
+    const end = lines.findIndex((x, j) => j > i && (ANSWER_START.test(x) || YOU_SAID.test(x)));
+    out.push(lines.slice(i + 1, end < 0 ? undefined : end).join("\n"));
+  });
+  return out;
+}
+
+/**
+ * Whether a page holds the text of more than one research chat: its user messages carry different KesherAI titles (a
+ * stale earlier conversation kept on the page by Gemini's single-page app). Such a page is never matched or saved.
+ *
+ * @param read - The chat's page.
+ * @param s - The settings (the prefixes).
+ */
+export function mixedConversations(read: PageRead, s: Pick<ReaderSettings, "prefix" | "planOn" | "planPrefix">): boolean {
+  const titles = new Set<string>();
+  for (const m of userMessages(read)) {
+    const k = messageKind({ ...read, text: `You said\n${m}` }, s);
+    if (k) titles.add(k.title.toLowerCase());
+  }
+  return titles.size > 1;
+}
+
+/**
+ * The model answers of a chat page, in order: the lines after each "Gemini said" (or "Show thinking") label up to the
+ * next user message. Sidebar titles are left out.
+ *
+ * @param read - The chat's page.
+ */
+export function answerBlocks(read: PageRead): string[] {
+  const labels = new Set(parseChats(read).map((c) => c.title.toLowerCase()));
+  const lines = read.text.split("\n").map(strip).filter((l) => l && !labels.has(l.slice(0, 200).toLowerCase()));
+  const out: string[] = [];
+  let cur: string[] | undefined;
+  for (const l of lines) {
+    if (YOU_SAID.test(l)) {
+      if (cur?.length) out.push(cur.join("\n"));
+      cur = undefined;
+    } else if (ANSWER_START.test(l)) {
+      // "Show thinking" right after "Gemini said" belongs to the same answer.
+      if (cur?.length) out.push(cur.join("\n"));
+      cur = [];
+    } else cur?.push(l);
+  }
+  if (cur?.length) out.push(cur.join("\n"));
+  return out;
+}
+
+/**
+ * The report of a chat page: its last answer that is not only a scheduling confirmation ("" when there is none). This is
+ * what the content check looks at (the prompt itself is left out, or every page would match its own title).
+ *
+ * @param read - The chat's page.
+ * @param firstLine - The first message's matching line, for a page without labels.
+ */
+export function reportOf(read: PageRead, firstLine = ""): string {
+  const blocks = answerBlocks(read);
+  // A page without answer labels (an older layout): the text after the first message's line.
+  if (!blocks.length) return scheduleConfirmation(latestAnswer(read, firstLine)) ? "" : latestAnswer(read, firstLine);
+  return blocks.filter((a) => !scheduleConfirmation(a)).at(-1) ?? "";
+}
+
+/** Common words that say nothing about a research topic (English, plus the prompt's own words). */
+const STOPWORDS = new Set("about above after again against being below between could doing during every first further having other their there these thing those through under until where which while would should using based local model models kesherai research schedule scheduled tonight please report tasks plan".split(" "));
+
+/**
+ * The distinctive words of a research title: its words of at least five letters (lower case, the prefix or the
+ * `KesherAI#<n>` part cut off) that are not common words. A word cut by Gemini's "…" is left out.
+ *
+ * @param title - The chat's effective title.
+ * @param prefix - The research prefix.
+ */
+export function distinctiveWords(title: string, prefix = READER_DEFAULTS.prefix): string[] {
+  let t = strip(title).replace(/^kesherai#\d+\s*/i, "");
+  if (hasPrefix(t, prefix)) t = t.slice(strip(prefix).length);
+  t = t.replace(/\S*(?:…|\.\.\.)\s*$/, "");
+  const words = t.toLowerCase().match(/[\p{L}\p{N}][\p{L}\p{N}.+#-]*[\p{L}\p{N}+#]|[\p{L}\p{N}]/gu) ?? [];
+  return [...new Set(words.filter((w) => (w.match(/\p{L}/gu)?.length ?? 0) >= 5 && !STOPWORDS.has(w)))];
+}
+
+/**
+ * The content check before a report is saved: it must be about its own prompt. At least two of the title's distinctive
+ * words ({@link distinctiveWords}) appear in the report (all of them when the title has fewer; any report passes a title
+ * without such words).
+ *
+ * @param title - The chat's effective title.
+ * @param report - The report ({@link reportOf}).
+ * @param prefix - The research prefix.
+ */
+export function contentMatches(title: string, report: string, prefix?: string): boolean {
+  const words = distinctiveWords(title, prefix);
+  const text = report.toLowerCase();
+  return words.filter((w) => text.includes(w)).length >= Math.min(2, words.length);
+}
+
+/** One answer of a chat, as the probe shows it. */
+export interface ProbeAnswer {
+  firstLine: string;
+  length: number;
+  isConfirmation: boolean;
+}
+
+/** What the read-only probe shows of one chat (`POST /api/gemini-reader/probe`). */
+export interface ProbeResult {
+  location: string;
+  /** Whether the page showed this chat's own address with its conversation. */
+  loaded?: boolean;
+  /** The first two lines of the first user message. */
+  firstUserLines: string[];
+  answers: ProbeAnswer[];
+}
+
+/**
+ * What the probe shows of a chat page: its address, the first two lines of its first user message and a line per
+ * answer. Nothing else of the text leaves.
+ *
+ * @param read - The chat's page.
+ */
+export function probeView(read: PageRead): ProbeResult {
+  return {
+    location: read.url,
+    firstUserLines: (userMessages(read)[0] ?? "").split("\n").slice(0, 2).map((l) => l.slice(0, 200)),
+    answers: answerBlocks(read).map((a) => ({ firstLine: (a.split("\n")[0] ?? "").slice(0, 200), length: a.length, isConfirmation: scheduleConfirmation(a) })),
+  };
 }
 
 const lineHash = (line: string): string => hashText(strip(line)).slice(0, 12);
@@ -861,6 +1015,8 @@ export class GeminiReader {
   private plainOpens = 0;
   /** The page hashes read this run, with the chat each belongs to: a second chat with the same page is a stale read. */
   private runHashes = new Map<string, string>();
+  /** The report hashes saved this run: a second chat with the same report is a wrong read. */
+  private runReports = new Set<string>();
 
   /** @param d - What the reader needs. */
   constructor(private readonly d: ReaderDeps) {}
@@ -874,10 +1030,11 @@ export class GeminiReader {
     this.loaded = true;
     try {
       const raw = JSON.parse(await readFile(this.d.file, "utf8")) as Partial<ReaderSaved>;
-      this.saved = { ...this.saved, ...raw, settings: cleanSettings(raw.settings), chats: raw.chats && typeof raw.chats === "object" ? raw.chats : {}, requests: raw.requests && typeof raw.requests === "object" ? raw.requests : {}, probed: raw.probed && typeof raw.probed === "object" ? raw.probed : {}, counter: Number(raw.counter) || 0, results: Array.isArray(raw.results) ? raw.results.slice(-10) : [], submitted: Array.isArray(raw.submitted) ? raw.submitted.filter((k): k is string => typeof k === "string").slice(-100) : [] };
+      this.saved = { ...this.saved, ...raw, settings: cleanSettings(raw.settings), chats: raw.chats && typeof raw.chats === "object" ? raw.chats : {}, requests: raw.requests && typeof raw.requests === "object" ? raw.requests : {}, probed: raw.probed && typeof raw.probed === "object" ? raw.probed : {}, counter: Number(raw.counter) || 0, results: Array.isArray(raw.results) ? raw.results.slice(-10) : [], submitted: Array.isArray(raw.submitted) ? raw.submitted.filter((k): k is string => typeof k === "string").slice(-100) : [], reportHashes: Array.isArray(raw.reportHashes) ? raw.reportHashes.filter((k): k is string => typeof k === "string").slice(-20) : [] };
     } catch {
       // No file yet (or a damaged one): the defaults.
     }
+    await this.resetReaderData().catch((e) => this.d.log?.(`reader reset failed: ${(e as Error).message}`));
     await this.dropStaleDuplicates().catch((e) => this.d.log?.(`stale clean-up failed: ${(e as Error).message}`));
   }
 
@@ -929,6 +1086,32 @@ export class GeminiReader {
     if (ids.length > 200) for (const k of ids.filter((k) => this.saved.requests[k]!.status === "done").slice(0, ids.length - 200)) delete this.saved.requests[k];
     await this.save();
     return { id, ...made };
+  }
+
+  /**
+   * Reads one chat the way a run does (its own tab, its address, the scoped conversation) and shows only its address,
+   * the first two lines of its first message and one line per answer. Read-only: nothing is saved or remembered.
+   *
+   * @param rawId - The chat's id (the part after `/app/`).
+   * @returns What the page showed.
+   */
+  async probe(rawId: unknown): Promise<ProbeResult> {
+    await this.load();
+    const id = String(rawId ?? "").trim();
+    if (!/^[\w-]{6,80}$/.test(id)) throw new Error("Give a Gemini chat id (the part after /app/).");
+    if (!this.d.pane()) throw new Error("Needs the KesherAI desktop app's browser.");
+    const url = `${GEMINI_HOME}/${id}`;
+    const signal = AbortSignal.timeout(90_000);
+    const tab = this.d.open ? await this.d.open(url, signal).catch(() => undefined) : undefined;
+    try {
+      let p: PageRead | undefined;
+      if (tab?.go) p = (await this.waitLoaded(tab, id, undefined, tab.go(url, signal), signal)) ?? (await tab.read(signal).catch(() => undefined));
+      else p = tab ? tab.page : await this.d.read(url, signal);
+      if (!p) throw new Error("The chat could not be read now.");
+      return { ...probeView(p), loaded: chatLoaded(p, id) };
+    } finally {
+      tab?.close();
+    }
   }
 
   /** Opens Gemini in the built-in browser so the user can paste the prompt (the PC's pane, also for the phone's remote browser). */
@@ -991,6 +1174,7 @@ export class GeminiReader {
     sv.lastRunAt = this.now();
     this.plainOpens = 0;
     this.runHashes = new Map();
+    this.runReports = new Set();
     try {
       if (!this.d.pane()) {
         sv.lastNote = "Needs the KesherAI desktop app's browser on the computer.";
@@ -1100,19 +1284,22 @@ export class GeminiReader {
       this.plainOpens++;
     }
     const tab = this.tab;
-    if (!tab) return this.d.read(c.url, signal);
-    const before = this.tabPage;
-    const ref = before ? chatLinkRef(before, c.id) : undefined;
-    let p = ref !== undefined ? await this.waitLoaded(tab, c.id, before, tab.click(ref, signal), signal) : undefined;
-    // The click did not show this chat (the address stayed, or the old conversation stayed): its address in this tab (a
-    // fresh load), else in a hidden tab.
-    if (!p) {
-      if (!tab.go) return this.d.read(c.url, signal);
+    if (!tab) return this.d.read(c.url, signal).then((r) => (r && chatPathOk(r.url, c.id) ? r : undefined));
+    let p: PageRead | undefined;
+    if (tab.go) {
+      // A full load of the chat's own address in the reader's own tab (never a click: Gemini's single-page app kept the
+      // earlier conversation on the page), then the address is checked again on every read.
       p = await this.waitLoaded(tab, c.id, undefined, tab.go(c.url, signal), signal);
-      if (!p) {
-        this.d.log?.("a chat did not load in time: tried again next run");
-        return undefined;
-      }
+    } else {
+      // An older browser without "go": the sidebar entry, checked that the conversation really changed.
+      const before = this.tabPage;
+      const ref = before ? chatLinkRef(before, c.id) : undefined;
+      p = ref !== undefined ? await this.waitLoaded(tab, c.id, before, tab.click(ref, signal), signal) : undefined;
+      if (!p) return this.d.read(c.url, signal).then((r) => (r && chatPathOk(r.url, c.id) ? r : undefined));
+    }
+    if (!p) {
+      this.d.log?.("a chat did not load in time (or showed another address): tried again next run");
+      return undefined;
     }
     const wait = this.d.answerWaitMs ?? ANSWER_WAIT_MS;
     for (let i = 0; i < ANSWER_TRIES && stillWriting(p) && !signal.aborted; i++) {
@@ -1128,7 +1315,8 @@ export class GeminiReader {
       p = next;
     }
     this.tabPage = p;
-    return p;
+    // The last read must still be this chat's own address.
+    return chatPathOk(p.url, c.id) ? p : undefined;
   }
 
   /**
@@ -1235,6 +1423,10 @@ export class GeminiReader {
         row(false, "not read (same page as another chat)");
         continue;
       }
+      if (mixedConversations(page, s)) {
+        row(false, "not read (two conversations on the page)");
+        continue;
+      }
       seenInRow = 0;
       const m = messageKind(page, s, { strict: !ours });
       const writing = stillWriting(page);
@@ -1264,6 +1456,17 @@ export class GeminiReader {
     return false;
   }
 
+  /**
+   * Marks a chat's row of the debug list (`seen`) with why it was not saved.
+   *
+   * @param c - The chat (its sidebar title names the row).
+   * @param why - The reason.
+   */
+  private note(c: PickedChat, why: string): void {
+    const row = this.seen.find((x) => x.title === c.sidebar);
+    if (row) row.why = why;
+  }
+
   private async needSignIn(): Promise<ReaderView> {
     const first = this.saved.status !== "sign-in-needed";
     this.saved.status = "sign-in-needed";
@@ -1275,6 +1478,63 @@ export class GeminiReader {
   private async finish(): Promise<ReaderView> {
     await this.save().catch(() => undefined);
     return this.view();
+  }
+
+  /**
+   * One-time reset (0.6.531 still saved other chats' reports: the reader read the whole page, where Gemini kept an earlier
+   * conversation): every result the reader saved from a chat is dropped — its files (`gemini-*.md` with the reader's
+   * header), its RESEARCH_LOG entries, its WORK_LIST tasks, its task-inbox items and its results — and every chat memo,
+   * first-message match and report hash is forgotten, so each chat is read again correctly. The Gemini connector's
+   * submissions (their own header and log line) stay. Reader data only.
+   */
+  private async resetReaderData(): Promise<void> {
+    const sv = this.saved;
+    if (sv.fixes?.includes(RESET_FIX)) return;
+    const lay = this.layout(await this.target());
+    const names = (await readdir(lay.research).catch(() => [] as string[])).filter((n) => /^gemini-[\w.-]+\.md$/.test(n));
+    const dropped = new Set<string>();
+    const kept = new Set<string>();
+    for (const n of names) {
+      const text = await readFile(join(lay.research, n), "utf8").catch(() => "");
+      if (!READ_HEADER.test(text)) {
+        kept.add(lay.rel(n));
+        continue;
+      }
+      await unlink(join(lay.research, n)).catch(() => undefined);
+      dropped.add(lay.rel(n));
+    }
+    const log = await readFile(lay.log, "utf8").catch(() => undefined);
+    if (log !== undefined) {
+      const parts = log.split(/(?=\n## )/);
+      for (const part of parts) if (part.includes(READ_LOG)) for (const m of part.matchAll(/Full text: (\S+)\n/g)) dropped.add(m[1]!);
+      const left = parts.filter((part) => !part.includes(READ_LOG)).join("");
+      if (left !== log) await writeFile(lay.log, left);
+    }
+    const list = await readFile(lay.workList, "utf8").catch(() => undefined);
+    if (list !== undefined) {
+      // A task line names its file last: "(category; Gemini research [KesherAI#n ]date, file)"; the connector's files stay.
+      const left = list.split("\n").filter((l) => {
+        const m = /; Gemini research [^,]*, ([^,)]+)\)$/.exec(l);
+        return !m || kept.has(m[1]!);
+      }).join("\n");
+      if (left !== list) await writeFile(lay.workList, left);
+    }
+    for (const r of sv.results) if (!kept.has(r.file)) dropped.add(r.file);
+    sv.results = sv.results.filter((r) => kept.has(r.file));
+    for (const req of Object.values(sv.requests)) {
+      if (req.status === "done" && req.file && dropped.has(req.file)) {
+        req.status = "asked";
+        delete req.file;
+      }
+    }
+    const had = dropped.size + Object.keys(sv.chats).length + Object.keys(sv.probed).length;
+    sv.chats = {};
+    sv.probed = {};
+    sv.reportHashes = [];
+    const n = dropped.size ? await this.d.unrecord?.([...dropped]).catch(() => 0) : 0;
+    if (had) this.d.log?.(`reader reset: ${dropped.size} saved result${dropped.size === 1 ? "" : "s"} removed (${n ?? 0} inbox items); every chat is read again`);
+    sv.fixes = [...new Set([...(sv.fixes ?? []), RESET_FIX, STALE_FIX])];
+    await this.save();
   }
 
   /**
@@ -1350,6 +1610,10 @@ export class GeminiReader {
       this.d.log?.("a chat showed the same page as another chat: not saved (stale)");
       return undefined;
     }
+    if (mixedConversations(page, this.saved.settings)) {
+      this.note(c, "not saved: two conversations on the page");
+      return undefined;
+    }
     // A chat that may be personal (no "KesherAI" in its title) is saved only while its first message still starts with a
     // prefix on the page read now; otherwise it is forgotten as not ours.
     if (!oursByTitle(c.sidebar) && !messageKind(page, this.saved.settings, { strict: true })) {
@@ -1374,7 +1638,23 @@ export class GeminiReader {
     }
     const fresh = newLines(text, memo?.lines);
     // Only the sidebar or the page's frame changed: nothing new to save.
-    const line = fresh.text.length < MIN_TEXT ? undefined : await this.saveResearch(c.title, fresh.text, signal);
+    if (fresh.text.length < MIN_TEXT) {
+      if (memo) this.saved.chats[c.id] = { title: c.title, readAt: this.now(), hash, lines: fresh.lines };
+      return undefined;
+    }
+    // The content check: the report must be about this chat's own prompt (its title, or the first message's line when
+    // the page has one) and must not be a report already saved this run or among the last ones saved.
+    const own = messageKind(page, this.saved.settings)?.title ?? c.title;
+    const report = reportOf(page, own);
+    const rh = hashText(strip(scrub(report)));
+    if (!report || !contentMatches(own, report, this.saved.settings.prefix) || this.runReports.has(rh) || this.saved.reportHashes?.includes(rh)) {
+      this.note(c, "not saved: content mismatch");
+      this.d.log?.("a chat's report did not match its own prompt (or repeated another report): not saved");
+      return undefined;
+    }
+    const line = await this.saveResearch(c.title, fresh.text, signal);
+    this.runReports.add(rh);
+    this.saved.reportHashes = [...(this.saved.reportHashes ?? []), rh].slice(-20);
     if (line !== undefined || memo) this.saved.chats[c.id] = { title: c.title, readAt: this.now(), hash, lines: fresh.lines };
     return line;
   }

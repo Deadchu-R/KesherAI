@@ -6,6 +6,7 @@
 import type { FastifyInstance } from "fastify";
 import type { GeminiReader } from "../gemini-reader.js";
 import type { HubClient } from "../hub-client.js";
+import { isLocalRequest } from "../auth.js";
 
 /**
  * @param app - Fastify instance.
@@ -48,6 +49,17 @@ export async function geminiReaderRoutes(app: FastifyInstance, reader: GeminiRea
       return { ok: true };
     } catch (e) {
       return reply.code(409).send({ error: (e as Error).message });
+    }
+  });
+  // A read-only look at one chat as the reader sees it ({location, loaded, firstUserLines, answers}): nothing is saved.
+  // From this computer only (it opens a tab of the signed-in Gemini profile).
+  app.post<{ Body: { id?: unknown } }>("/api/gemini-reader/probe", async (req, reply) => {
+    if (!isLocalRequest(req)) return reply.code(403).send({ error: "Probe a Gemini chat from the computer that runs KesherAI." });
+    try {
+      reply.header("cache-control", "no-store");
+      return await reader.probe(req.body?.id);
+    } catch (e) {
+      return reply.code(400).send({ error: (e as Error).message });
     }
   });
   // Starts the read and answers at once; the card polls the state (a read takes a minute).

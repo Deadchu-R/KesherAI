@@ -1297,3 +1297,18 @@ test("dispatcher model (D3): the measure route's result has the documented shape
     rmSync(none.root, { recursive: true, force: true });
   }
 });
+
+test("inbox: the Gemini reader's research items go by their file, also when the file is named only in the summary", async () => {
+  const root = mkdtempSync(join(tmpdir(), "kesher-inbox-"));
+  const noGit: RunCmd = async () => ({ code: -1, out: INBOX_GIT_MISSING });
+  const inbox = new TaskInbox({ settings: () => ({ enabled: false, repo: root, branch: "kesher-inbox" }), file: join(root, "inbox.json"), git: noGit, run: noGit, startAgent: () => Promise.reject(new Error("no")), notify: () => undefined, busy: async () => ({ free: true, reasons: [] }) });
+  try {
+    await inbox.recordResearch({ title: "Gemini research: a", summary: "a: saved to docs/research/gemini-a.md; 2 tasks.", source: "docs/research/gemini-a.md" });
+    await inbox.recordResearch({ title: "Gemini research: b", summary: "b: saved to gemini-b.md; 1 task." });
+    await inbox.recordResearch({ title: "Gemini research: c", summary: "c: saved to gemini-c.md; 0 tasks." });
+    assert.equal(await inbox.dropResearch(["docs/research/gemini-a.md", "gemini-b.md"]), 2);
+    assert.deepEqual((await inbox.state(true)).tasks.map((t) => t.title), ["Gemini research: c"]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
