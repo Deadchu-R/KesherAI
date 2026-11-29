@@ -90,6 +90,19 @@ export function modelSeesDefault(location: string): boolean {
 }
 
 /**
+ * How many images one model step that changed the scene sends (S4, the per-step image budget): by default only the
+ * frame taken AFTER the step (one image), and a "before + after" pair only when the user turned that on (two
+ * images). The caller then logs the count and the step's {@link imageTokens} estimate.
+ *
+ * @param pair - The user's "before + after" switch.
+ * @param hasBefore - Whether the frame kept from the last send (the step's before-frame) exists.
+ * @returns The images this step sends: 2 with the switch on and a before-frame, else 1.
+ */
+export function stepBudget(pair: boolean, hasBefore: boolean): number {
+  return pair && hasBefore ? 2 : 1;
+}
+
+/**
  * One line for the switch: the frame's cost per model step, next to it.
  *
  * @param provider - The provider kind from {@link tokenProvider}.
