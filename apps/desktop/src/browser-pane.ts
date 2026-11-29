@@ -10,11 +10,14 @@
  *   extension's, and run the same page helpers (browser-extension/page.js), so both act alike.
  * - Never: KesherAI's own address, files on the computer, downloads (refused, the user is told),
  *   camera / microphone / location (refused).
+ * - Private tabs (`openPrivate`): a fresh in-memory partition per private window, third-party cookies dropped, cleared
+ *   when its last tab closes (private-session.ts); the web UI marks them "פרטי / Private".
  */
 import { readFileSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { BaseWindow, type BrowserWindow, WebContentsView, session, shell } from "electron";
 import type { CdpTransport } from "@kesher/core";
+import { PrivateSessions, isPrivatePartition, isThirdParty, privatePartition, privateUrl } from "./private-session.js";
 
 /**
  * Where each tab's Chrome DevTools Protocol connection goes (the core's browser bridge, cdp.ts): the model's
@@ -45,11 +48,15 @@ export interface PaneTab {
   loading: boolean;
   canBack: boolean;
   canForward: boolean;
+  /** In a private (in-memory, cleared on close) session. */
+  private: boolean;
 }
 
 interface Tab {
   id: number;
   view: WebContentsView;
+  /** The private partition the tab is in; undefined for the normal pane storage. */
+  partition?: string;
 }
 
 const PARTITION = "persist:kesher-browser";
@@ -108,7 +115,14 @@ export class BrowserPane {
     private changed: (tabs: PaneTab[]) => void,
     private cdp?: PaneCdp,
   ) {
-    const ses = session.fromPartition(PARTITION);
+    this.guardSession(session.fromPartition(PARTITION));
+  }
+
+  /** The open private partitions, to clear each one when its last tab closes. */
+  private privates = new PrivateSessions();
+
+  /** The same rules in every session of the pane: no permissions, no downloads (the user is told). */
+  private guardSession(ses: Electron.Session): void {
     ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
     ses.setPermissionCheckHandler(() => false);
     ses.on("will-download", (event, item) => {
@@ -116,6 +130,28 @@ export class BrowserPane {
       this.notice = `A download was stopped: ${item.getFilename()}. KesherAI's browser does not download files.`;
       this.emit();
     });
+  }
+
+  /**
+   * A new private session (see private-session.ts): in memory only, the pane's rules, and no third-party cookies
+   * (a request to another site than the tab's page neither sends nor keeps cookies; page navigations are first-party).
+   */
+  private privateSession(): string {
+    const partition = privatePartition();
+    const ses = session.fromPartition(partition, { cache: false });
+    this.guardSession(ses);
+    const third = (d: { url: string; resourceType: string; webContents?: Electron.WebContents }) =>
+      d.resourceType !== "mainFrame" && isThirdParty(d.url, d.webContents && !d.webContents.isDestroyed() ? d.webContents.getURL() : undefined);
+    ses.webRequest.onBeforeSendHeaders((d, callback) => {
+      if (!third(d)) return callback({});
+      const headers = Object.fromEntries(Object.entries(d.requestHeaders).filter(([k]) => k.toLowerCase() !== "cookie"));
+      callback({ requestHeaders: headers });
+    });
+    ses.webRequest.onHeadersReceived((d, callback) => {
+      if (!third(d) || !d.responseHeaders) return callback({});
+      callback({ responseHeaders: Object.fromEntries(Object.entries(d.responseHeaders).filter(([k]) => k.toLowerCase() !== "set-cookie")) });
+    });
+    return partition;
   }
 
   /** A short message for the web UI (a stopped download). */
@@ -133,6 +169,7 @@ export class BrowserPane {
         loading: wc.isLoading(),
         canBack: wc.navigationHistory.canGoBack(),
         canForward: wc.navigationHistory.canGoForward(),
+        private: !!t.partition,
       };
     });
   }
@@ -166,16 +203,22 @@ export class BrowserPane {
     }
   }
 
-  /** Opens a new tab (in front) at an address. */
-  newTab(url = "about:blank"): Tab {
+  /**
+   * Opens a new tab (in front) at an address.
+   *
+   * @param partition - A private partition from `privateSession` (the tab is counted in it); the normal storage when absent.
+   */
+  newTab(url = "about:blank", partition?: string): Tab {
+    const priv = isPrivatePartition(partition) ? partition : undefined;
     const view = new WebContentsView({
-      webPreferences: { partition: PARTITION, contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false, safeDialogs: true },
+      webPreferences: { partition: priv ?? PARTITION, contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false, safeDialogs: true },
     });
-    const tab: Tab = { id: this.nextId++, view };
+    const tab: Tab = { id: this.nextId++, view, partition: priv };
+    if (priv) this.privates.add(priv);
     const wc = view.webContents;
-    // Links that open a new window open a new tab here instead; other schemes (mailto:) go to the system.
+    // Links that open a new window open a new tab here instead (a private tab's stay in its session); other schemes (mailto:) go to the system.
     wc.setWindowOpenHandler(({ url: to }) => {
-      if (paneAllows(to, this.ownPort)) void this.open(to, undefined, true);
+      if (paneAllows(to, this.ownPort)) void this.open(to, undefined, true, priv);
       else if (/^mailto:/i.test(to)) void shell.openExternal(to);
       return { action: "deny" };
     });
@@ -233,6 +276,11 @@ export class BrowserPane {
     const [t] = this.tabs.splice(i, 1);
     if (this.win.contentView.children.includes(t!.view)) this.win.contentView.removeChildView(t!.view);
     t!.view.webContents.close();
+    // The last tab of a private session: its cookies, storage and cache are wiped and the session is no longer referenced.
+    if (t!.partition && this.privates.release(t!.partition)) {
+      const ses = session.fromPartition(t!.partition, { cache: false });
+      void ses.clearStorageData().then(() => ses.clearCache()).catch(() => undefined);
+    }
     if (this.active === id) this.active = this.tabs[Math.max(0, i - 1)]?.id ?? 0;
     this.layout();
     this.emit();
@@ -252,17 +300,30 @@ export class BrowserPane {
   /**
    * Opens an address (what the user typed, or the model's), in a tab or a new one.
    *
+   * @param partition - For a new tab: the private session it opens in (links from a private tab).
    * @returns The tab it opened in.
    */
-  async open(text: string, tabId?: number, newTab = false): Promise<Tab> {
+  async open(text: string, tabId?: number, newTab = false, partition?: string): Promise<Tab> {
     const url = addressFrom(text);
     if (!paneAllows(url, this.ownPort)) throw new Error("KesherAI's browser opens web pages only (http and https), not KesherAI itself or files.");
-    const t = newTab || !this.tabs.length ? this.newTab() : this.tab(tabId);
+    const t = newTab || !this.tabs.length ? this.newTab(undefined, partition) : this.tab(tabId);
     this.active = t.id;
     this.layout();
     await t.view.webContents.loadURL(url).catch(() => undefined);
     this.emit();
     return t;
+  }
+
+  /**
+   * Opens a web page in a new private window: a new tab in a fresh in-memory session (see the top of this file).
+   *
+   * @param url - An http(s) address only (never file:, javascript:, data: or KesherAI itself).
+   * @returns The tab it opened in.
+   */
+  async openPrivate(url: unknown): Promise<Tab> {
+    const href = privateUrl(url);
+    if (!href || !paneAllows(href, this.ownPort)) throw new Error("A private tab opens web pages only (http and https).");
+    return this.open(href, undefined, true, this.privateSession());
   }
 
   private async inPage(t: Tab, call: string): Promise<unknown> {
@@ -335,7 +396,7 @@ export class BrowserPane {
     if (!/^https:\/\/[\w.-]+(:\d+)?(\/[\w.-]+)*$/.test(base)) throw new Error("A Moodle address like https://moodle.university.ac.il");
     const op = String(a.op ?? "");
     const host = new URL(base).host;
-    let t = this.tabs.find((x) => { try { return new URL(x.view.webContents.getURL()).host === host; } catch { return false; } });
+    let t = this.tabs.find((x) => { if (x.partition) return false; try { return new URL(x.view.webContents.getURL()).host === host; } catch { return false; } });
     if (!t || op === "signin") {
       t = await this.open(`${base}/my/`, undefined, true);
       await this.settle(t, 20_000);
@@ -409,6 +470,7 @@ export class BrowserPane {
    */
   private async stremio(op: string): Promise<{ opened?: boolean; key?: string | null }> {
     const isStremio = (x: Tab) => {
+      if (x.partition) return false;
       try {
         return new URL(x.view.webContents.getURL()).origin === "https://web.stremio.com";
       } catch {
@@ -432,7 +494,7 @@ export class BrowserPane {
 
   private async fabSearch(path: string): Promise<{ status: number; json?: unknown }> {
     if (!/^\/i\/listings\/search\?[\w%.=&+-]*$/.test(path)) throw new Error("Only Fab's listing search.");
-    let t = this.tabs.find((x) => /^https:\/\/www\.fab\.com\//.test(x.view.webContents.getURL()));
+    let t = this.tabs.find((x) => !x.partition && /^https:\/\/www\.fab\.com\//.test(x.view.webContents.getURL()));
     if (!t) {
       t = await this.open("https://www.fab.com/", undefined, true);
       this.fabTab = t.id;

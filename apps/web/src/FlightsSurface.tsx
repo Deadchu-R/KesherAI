@@ -23,6 +23,7 @@ import {
 } from "./flights-surface";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { openInBrowser, privateChoice } from "./open-in-browser";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import "./flights.css";
 
@@ -35,13 +36,10 @@ import "./flights.css";
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 /**
- * Whether KesherAI's browser can open a page in a private session (no cookies, no history). Not yet: the buttons open
- * the page normally, in a new tab, and say "Open on the site". TODO(WORK_LIST travel T7): the private session.
+ * @returns The button text that opens a fare's page: "Open incognito" only where it really opens in a private tab of
+ * KesherAI's browser (the desktop app); on the phone or remote it opens the site normally and says so.
  */
-const PRIVATE_BROWSER = false;
-
-/** @returns The button text that opens a fare's page. */
-const openLabel = () => (PRIVATE_BROWSER ? L("פתח באינקוגניטו", "Open incognito") : L("פתח באתר", "Open on the site"));
+const openLabel = () => (privateChoice() === "private" ? L("פתח באינקוגניטו", "Open incognito") : L("פתח באתר", "Open on the site"));
 
 /**
  * Opens a fare's page for the user to book himself (never with his details: KesherAI does not book or pay).
@@ -50,7 +48,11 @@ const openLabel = () => (PRIVATE_BROWSER ? L("פתח באינקוגניטו", "O
  */
 function openFare(url: string | undefined): void {
   if (!url) return void toast(L("אין קישור לכרטיס הזה.", "This ticket has no link."));
-  window.open(url, "_blank", "noopener,noreferrer");
+  // A private tab in KesherAI's browser on the desktop (fresh session, cleared on close); a plain new tab elsewhere.
+  openInBrowser(url, { private: true }).then(
+    (how) => how === undefined && toast(L("אין קישור לכרטיס הזה.", "This ticket has no link.")),
+    (e: Error) => toast(e.message),
+  );
 }
 
 /** The words of each filter chip / option kind. */

@@ -59,7 +59,7 @@ interface DesktopBridge {
   openComputer?(origin: string): Promise<{ error?: string }>;
   forgetComputer?(origin: string): Promise<void>;
   /** KesherAI's own browser pane (desktop app 0.6.136 and newer). */
-  browser?: { call(cmd: string, arg?: unknown): Promise<unknown>; onState(fn: (s: unknown) => void): () => void };
+  browser?: { call(cmd: string, arg?: unknown): Promise<unknown>; onState(fn: (s: unknown) => void): () => void; /** Private tabs (`call("private", url)`), T7. */ privateTabs?: boolean };
   /** Opens one of "My devices" (same Google account). Missing before 0.5.22. */
   openDevice?(id: string): Promise<{ name?: string; error?: string }>;
   /** The Text Helper's "Replace" (only in its own window). Missing before 0.6.199. */

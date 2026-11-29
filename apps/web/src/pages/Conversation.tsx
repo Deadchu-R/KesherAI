@@ -42,6 +42,7 @@ import { SpeakButton, autoSpeak, speak } from "../Speak";
 import { PluginFrame, usePluginUi } from "../plugins";
 import { FilesPanel } from "../FilesPanel";
 import { BrowserPanel } from "../BrowserPanel";
+import { SHOW_BROWSER_EVENT } from "../open-in-browser";
 import { clampPaneWidth, expandedPaneWidth, initialPaneWidth } from "../paneWidth";
 import { SourcesPanel } from "../SourcesPanel";
 import { WebPrefsChip } from "../WebPrefsChip";
@@ -515,6 +516,12 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
   // The side chat (audit F3): open, and a question to ask right away (from "/side …").
   const [side, setSide] = useState<{ first?: string } | null>(null);
   const [browserOpen, setBrowserOpen] = useState(false);
+  // A page opened in KesherAI's browser from the UI (a fare's private tab, open-in-browser.ts) shows the pane.
+  useEffect(() => {
+    const show = () => setBrowserOpen(true);
+    window.addEventListener(SHOW_BROWSER_EVENT, show);
+    return () => window.removeEventListener(SHOW_BROWSER_EVENT, show);
+  }, []);
   // An answer's sources (the seq of that answer), shown in the pane column.
   const [sourcesFor, setSourcesFor] = useState<number | null>(null);
   const stepsAuto = useRef("");

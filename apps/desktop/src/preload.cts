@@ -66,6 +66,8 @@ contextBridge.exposeInMainWorld("kesherDesktop", {
   /** KesherAI's own browser pane: the page is drawn by the app over the area the page reports with bounds. */
   browser: {
     call: (cmd: string, arg?: unknown): Promise<unknown> => ipcRenderer.invoke("kesher:browser", cmd, arg),
+    /** The pane can open private tabs (`call("private", url)`): in-memory sessions, cleared on close. */
+    privateTabs: true,
     onState: (fn: (s: unknown) => void): (() => void) => {
       const on = (_e: unknown, s: unknown) => fn(s);
       ipcRenderer.on("kesher:browser-state", on);

@@ -807,6 +807,8 @@ ipcMain.handle("kesher:browser", async (event, cmd: unknown, arg: unknown) => {
     if (cmd === "select" && typeof arg === "number") return pane.select(arg);
     if (cmd === "close" && typeof arg === "number") return pane.close(arg);
     if (cmd === "new") return (pane.newTab(), true);
+    // A page in a new private tab (fresh in-memory session, cleared on close); http(s) only, checked in the pane.
+    if (cmd === "private") return (await pane.openPrivate(arg), true);
     if (cmd === "dismiss") return ((pane.notice = ""), true);
     return { error: "Unknown command." };
   } catch (err) {

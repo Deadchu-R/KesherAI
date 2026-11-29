@@ -15,6 +15,17 @@ interface PaneTab {
   loading: boolean;
   canBack: boolean;
   canForward: boolean;
+  /** A private tab: an in-memory session, cleared when it closes (WORK_LIST travel T7). Missing before T7. */
+  private?: boolean;
+}
+
+/** The "Private" mark of a private tab (design board BrowserPrivateBadge). */
+function PrivateBadge() {
+  return (
+    <span className="browser-private" title={L("לשונית פרטית: עוגיות והיסטוריה נשמרות רק בזיכרון ונמחקות כשסוגרים אותה", "Private tab: cookies and history stay in memory only and are wiped when it closes")}>
+      {L("פרטי", "Private")}
+    </span>
+  );
 }
 /** One action of the model's browser tools (browser-safety.ts BrowserAction). */
 interface BrowserAction {
@@ -224,7 +235,8 @@ export function BrowserPanel() {
     <section className="browser-pane" aria-label={L("דפדפן", "Browser")}>
       <div className="browser-tabs" role="tablist">
         {st.tabs.map((t) => (
-          <div key={t.id} className={`browser-tab${t.active ? " on" : ""}`} role="tab" aria-selected={t.active}>
+          <div key={t.id} className={`browser-tab${t.active ? " on" : ""}${t.private ? " private" : ""}`} role="tab" aria-selected={t.active}>
+            {t.private && <PrivateBadge />}
             <button type="button" className="browser-tab-title" onClick={() => void cmd("select", t.id)} title={t.url}>
               {t.loading ? "⏳ " : ""}
               {t.title || L("לשונית חדשה", "New tab")}
@@ -247,6 +259,7 @@ export function BrowserPanel() {
         <button type="button" className="icon-btn" disabled={!active?.canBack} aria-label={L("אחורה", "Back")} onClick={() => void cmd("nav", "back")}>‹</button>
         <button type="button" className="icon-btn" disabled={!active?.canForward} aria-label={L("קדימה", "Forward")} onClick={() => void cmd("nav", "forward")}>›</button>
         <button type="button" className="icon-btn" disabled={!active} aria-label={active?.loading ? L("עצור", "Stop") : L("רענן", "Reload")} onClick={() => void cmd("nav", active?.loading ? "stop" : "reload")}>{active?.loading ? "✕" : "↻"}</button>
+        {active?.private && <PrivateBadge />}
         <input dir="ltr" value={addr} onFocus={() => setEditing(true)} onBlur={() => setEditing(false)} onChange={(e) => setAddr(e.target.value)} placeholder={L("כתובת או חיפוש", "Address or search")} aria-label={L("כתובת", "Address")} />
         <button type="button" className={`icon-btn${debugOpen ? " on" : ""}`} disabled={!active} aria-pressed={debugOpen} aria-label={L("ניפוי באגים: קונסול, רשת ורכיבים", "Debug: console, network and elements")} title={L("ניפוי באגים: קונסול, רשת ורכיבים", "Debug: console, network and elements")} onClick={() => setDebugOpen(!debugOpen)}>🐞</button>
         <button type="button" className="browser-to-course" disabled={!active} title={L("שמירת הדף, או מה שסימנת בו, לקורס", "Save the page, or what you selected on it, to a course")} onClick={() => void toCourse()}>🎓 {L("לקורס", "To course")}</button>

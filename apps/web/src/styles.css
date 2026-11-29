@@ -2415,6 +2415,9 @@ main h1[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
 .browser-tab.on { background: var(--panel, rgba(255,255,255,.06)); border-color: var(--accent, #9aa4ff); }
 .browser-tab-title { background: none; border: 0; padding: 4px 2px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .82em; color: inherit; cursor: pointer; }
 .browser-bar { display: flex; align-items: center; gap: 4px; }
+/* A private tab (T7, board BrowserPrivateBadge): a dashed violet edge and a "Private" pill on the tab and in the bar. */
+.browser-tab.private { border-style: dashed; border-color: #a78bfa; }
+.browser-private { flex: none; font-size: .72em; font-weight: 600; line-height: 1; padding: 3px 7px; border-radius: 999px; background: rgba(167,139,250,.18); color: #c4b5fd; border: 1px solid rgba(167,139,250,.5); white-space: nowrap; }
 .browser-bar input { flex: 1; min-width: 0; font-size: .85em; padding: 5px 9px; border-radius: 999px; }
 .browser-area { flex: 1; min-height: 360px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #fff; }
 .browser-area img { display: block; width: 100%; height: auto; cursor: pointer; touch-action: manipulation; }
