@@ -182,3 +182,48 @@ test("no model for a role: refused without waiting", async () => {
   const pool = new CpuPool({ engine: fakeEngine().engine, spec: () => undefined, settings: () => ({ maxGenerating: 2, ramBudgetMb: 1000, idleMinutes: { chat: 0, watchdog: 0, translator: 0, embeddings: 0 } }), cores: 8 });
   await assert.rejects(pool.run("translator", async () => undefined), /No translator model/);
 });
+
+test("the processor at its limit: half the threads first, then no new job; cooling brings it back", async () => {
+  const { pool, e } = makePool();
+  await pool.run("watchdog", async () => undefined);
+  assert.deepEqual(e.calls, ["load watchdog t7"]);
+  pool.setPressure("slow");
+  await flush();
+  assert.ok(e.calls.includes("unload watchdog"), "an idle model with too many threads goes");
+  assert.equal(pool.status().throttle, "half");
+  await pool.run("watchdog", async () => undefined);
+  assert.equal(e.calls.at(-1), "load watchdog t3", "loads again with half the threads");
+  pool.setPressure("hold");
+  let ran = false;
+  const waiting = pool.run("watchdog", async () => void (ran = true));
+  await flush();
+  assert.equal(ran, false, "nothing starts at the limit");
+  pool.setPressure("ok");
+  await waiting;
+  assert.equal(ran, true);
+  assert.equal(pool.status().throttle, "none");
+});
+
+test("the full game mode: every model is unloaded, a running job's model when it ends, and no job starts until it is off", async () => {
+  const { pool, e } = makePool();
+  await pool.run("watchdog", async () => undefined);
+  await pool.run("translator", async () => undefined);
+  const g = gate();
+  const running = pool.run("chat", g.job);
+  await flush();
+  const freed = await pool.setStopped(true);
+  assert.deepEqual(freed.sort(), ["translator", "watchdog"], "the idle ones go now; the running one is not touched");
+  g.open();
+  await running;
+  await flush();
+  assert.ok(e.calls.includes("unload chat"), "its model goes when the job ends");
+  let ran = false;
+  const later = pool.run("embeddings", async () => void (ran = true));
+  await flush();
+  assert.equal(ran, false);
+  assert.equal(pool.status().stopped, true);
+  assert.deepEqual(await pool.setStopped(true), [], "twice is nothing");
+  await pool.setStopped(false);
+  await later;
+  assert.equal(ran, true);
+});

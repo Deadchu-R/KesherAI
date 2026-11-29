@@ -43,6 +43,8 @@ export async function guardRoutes(app: FastifyInstance, s: KesherServices): Prom
     g.maxRamPercent = limit(b.maxRamPercent, 50, 98, g.maxRamPercent);
     g.maxCpuPercent = limit(b.maxCpuPercent, 40, 100, g.maxCpuPercent);
     g.maxCpuTemp = limit(b.maxCpuTemp, 60, 105, g.maxCpuTemp);
+    // Where the processor's temperature wait ends: at least 3 °C under the limit.
+    if (g.maxCpuTemp > 0) g.resumeCpuTemp = Math.min(int(b.resumeCpuTemp, 40, 100) ?? g.resumeCpuTemp ?? g.maxCpuTemp - 10, g.maxCpuTemp - 3);
     await s.saveConfig();
     await s.playStandby?.poke().catch(() => undefined);
     await s.guard.check().catch(() => undefined);

@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { z } from "zod";
 import { isOwnNetworkUrl } from "@kesher/providers";
 import { branding } from "@kesher/shared";
+import { migrateGameMode } from "./heavy-app.js";
+import { migrateCpuSafety } from "./cpu-safety.js";
 
 /** One provider as stored in the config file. Mirrors `ProviderConfig`. */
 const StoredProviderSchema = z.object({
@@ -470,8 +472,11 @@ export const KesherConfigSchema = z.object({
       /** Free the graphics card while a game plays in Unity or Unreal (play-standby.ts); on unless false. */
       freeForPlay: z.boolean().default(true),
       maxRamPercent: z.number().int().min(0).max(98).default(0),
-      maxCpuPercent: z.number().int().min(0).max(100).default(0),
-      maxCpuTemp: z.number().int().min(0).max(105).default(0),
+      /** Safe processor limits (Roee, 29.11): 85% busy, 90 °C (back at 80). The temperature rule needs a reader (cpu-temp.ts). */
+      maxCpuPercent: z.number().int().min(0).max(100).default(85),
+      maxCpuTemp: z.number().int().min(0).max(105).default(90),
+      /** Undefined = not migrated yet (`migrateCpuSafety` fills it once). */
+      resumeCpuTemp: z.number().int().min(40).max(100).optional(),
     })
     .prefault({}),
   /** The automatic light profile for heavy apps (heavy-app.ts; Settings › Computer). */
@@ -479,9 +484,12 @@ export const KesherConfigSchema = z.object({
     .object({
       enabled: z.boolean().default(true),
       unloadGpu: z.boolean().default(true),
-      keepCpuPool: z.boolean().default(true),
-      pauseInbox: z.boolean().default(false),
-      reloadWhenDone: z.boolean().default(false),
+      // The full game mode (heavy-app.ts): the CPU models off, local work waits, the chat model comes back after the game.
+      keepCpuPool: z.boolean().default(false),
+      pauseInbox: z.boolean().default(true),
+      reloadWhenDone: z.boolean().default(true),
+      /** Which defaults these were migrated to (heavy-app.ts `migrateGameMode`); undefined = not yet. */
+      v: z.number().int().optional(),
       programs: z.record(z.string().max(120), z.enum(["light", "ignore"])).default({}),
     })
     .prefault({}),
@@ -498,7 +506,8 @@ export const KesherConfigSchema = z.object({
       ramBudgetMb: z.number().int().min(0).max(262_144).default(0),
       idleWatchdog: z.number().int().min(0).max(1440).default(1),
       idleChat: z.number().int().min(0).max(1440).default(10),
-      pinCcd: z.boolean().default(false),
+      /** Undefined = automatic: on for a two-CCD X3D chip (9950X3D, 9900X3D, 7950X3D, 7900X3D), so games keep the cache cores. */
+      pinCcd: z.boolean().optional(),
       translatorDevice: z.enum(["cpu", "gpu", "auto"]).default("cpu"),
       /** The chat role's GGUF (the hub task chat) by file name in the models folder; empty: the router's small model. */
       chatModel: z.string().max(200).regex(/^[\w.+-]*$/).default(""),
@@ -980,6 +989,11 @@ export async function loadConfig(paths: DataPaths): Promise<KesherConfig> {
     }
   }
   if (relabeled) await saveConfig(paths, config);
+  // Once: the safe processor limits, the pinning on X3D chips and the full game mode replace the old defaults (a changed
+  // setting stays).
+  const safetyMigrated = migrateCpuSafety(config);
+  const gameMigrated = migrateGameMode(config.lightProfile);
+  if (safetyMigrated || gameMigrated) await saveConfig(paths, config);
   if (!config.remote.token || !config.browserKey) {
     config.remote.token ||= randomBytes(24).toString("base64url");
     config.browserKey ||= randomBytes(12).toString("base64url");

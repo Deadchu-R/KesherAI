@@ -199,3 +199,61 @@ test("load on demand: work that starts while an earlier engine unloads keeps the
   await guard.check();
   assert.deepEqual(state, { comfy: false, embed: true });
 });
+
+test("processor stages: slow down before stopping, with the resume margins; no reading, no temperature rule", async () => {
+  const { cpuStage, CPU_SAFE, GUARD_DEFAULTS: D } = await import("./gpu-guard.js");
+  assert.deepEqual([D.maxCpuPercent, D.maxCpuTemp, D.resumeCpuTemp], [85, 90, 80], "the safe defaults");
+  const cfg = { ...CPU_SAFE };
+  const at = (cpu: number, cpuTemp?: number) => ({ ramUsed: 0, ramTotal: 1, cpu, ...(cpuTemp !== undefined ? { cpuTemp } : {}) });
+  assert.equal(cpuStage(at(50, 60), cfg), "ok");
+  assert.equal(cpuStage(at(76), cfg), "slow", "10 points under the busy limit");
+  assert.equal(cpuStage(at(30, 86), cfg), "slow", "5 °C under the temperature limit");
+  assert.equal(cpuStage(at(86), cfg), "hold");
+  assert.equal(cpuStage(at(30, 90), cfg), "hold");
+  // Back down: hold stays until 80 °C (resume), then it is clear; the busy percent leaves hold 15 points under.
+  assert.equal(cpuStage(at(30, 82), cfg, "hold"), "hold");
+  assert.equal(cpuStage(at(30, 79), cfg, "hold"), "ok");
+  assert.equal(cpuStage(at(72), cfg, "hold"), "hold");
+  assert.equal(cpuStage(at(69), cfg, "hold"), "slow");
+  assert.equal(cpuStage(at(66), cfg, "slow"), "slow", "slow leaves 20 points under the limit");
+  assert.equal(cpuStage(at(64), cfg, "slow"), "ok");
+  // No temperature reading: that rule does nothing (only the percent counts); a limit of 0 is off.
+  assert.equal(cpuStage(at(10), cfg), "ok");
+  assert.equal(cpuStage(at(99, 99), { maxCpuPercent: 0, maxCpuTemp: 0 }), "ok");
+  // The resume value also moves the old hold's way back.
+  const { systemHold } = await import("./gpu-guard.js");
+  const r = { ramUsed: 0, ramTotal: 1, cpu: 10, cpuTemp: 84 };
+  assert.match(systemHold(r, { maxRamPercent: 0, maxCpuPercent: 0, maxCpuTemp: 90, resumeCpuTemp: 80 }, "was") ?? "", /84 °C/);
+  assert.equal(systemHold({ ...r, cpuTemp: 79 }, { maxRamPercent: 0, maxCpuPercent: 0, maxCpuTemp: 90, resumeCpuTemp: 80 }, "was"), undefined);
+});
+
+test("the guard tells the processor stage at every check, and a cheap reader is asked at every check", async () => {
+  const stages: string[] = [];
+  let temp = 70;
+  let asked = 0;
+  const reader = Object.assign(async () => (asked++, temp), { cheap: true });
+  const g = new GpuGuard(() => ({ ...GUARD_DEFAULTS }), async () => { throw new Error("no card"); }, () => undefined, reader, () => ({ used: 0, total: 1 }));
+  g.onCpuStage = (s) => void stages.push(s);
+  await g.check();
+  temp = 87;
+  await g.check();
+  temp = 91;
+  await g.check();
+  assert.deepEqual(stages, ["ok", "slow", "hold"]);
+  assert.equal(g.status().cpuStage, "hold");
+  assert.equal(asked, 3, "a local request every time, not every 15 s");
+  assert.match(g.status().systemHold ?? "", /91 °C/);
+});
+
+test("game hold: new local work waits while the full game mode is on, and goes on when it ends", async () => {
+  const g = new GpuGuard(() => ({ ...GUARD_DEFAULTS }), async () => { throw new Error("no card"); }, () => undefined, async () => undefined, () => ({ used: 0, total: 1 }));
+  g.holdForGame(true);
+  let ran = false;
+  const started = g.before("local").then(() => (ran = true));
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(ran, false);
+  g.holdForGame(false);
+  await started;
+  g.after();
+  assert.equal(ran, true);
+});

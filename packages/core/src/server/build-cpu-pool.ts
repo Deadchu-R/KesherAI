@@ -17,6 +17,7 @@ import { join } from "node:path";
 import { promisify } from "node:util";
 import type { KesherConfig } from "../config.js";
 import { CpuPool, CPU_ROLES, type CpuRole, type PoolEngine, type PoolSettings, type RoleSpec } from "../cpu-pool.js";
+import { pinRange } from "../cpu-safety.js";
 import type { GameWatch } from "../game-watch.js";
 import { LlamaEngine, freePort } from "../llamacpp.js";
 
@@ -91,7 +92,8 @@ export function hasRouterMode(version: string | undefined): boolean {
  * @param logical - Logical processors.
  */
 export function plainCcdRange(model: string, physical: number, logical: number): string | undefined {
-  if (!/X3D/i.test(model) || physical < 12) return undefined;
+  // X3D2 chips have the extra cache on both CCDs: nothing to keep apart.
+  if (!/X3D(?!2)/i.test(model) || physical < 12) return undefined;
   return `${Math.floor(logical / 2)}-${logical - 1}`;
 }
 
@@ -332,7 +334,7 @@ export async function buildCpuModels(p: {
   const physical = await physicalCores();
   const model = cpus()[0]?.model ?? "";
   const plain = plainCcdRange(model, physical, cpus().length);
-  const cpuRange = () => (cfg().pinCcd && plain ? plain : undefined);
+  const cpuRange = () => pinRange(cfg().pinCcd, plain);
   let translatorFile: string | undefined;
   const spec = async (role: CpuRole): Promise<RoleSpec | undefined> => {
     const file = role === "translator" ? (translatorFile ?? (await p.files.translator?.())) : await p.files[role]?.();

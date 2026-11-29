@@ -6,7 +6,7 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 type Rule = "light" | "ignore";
 interface Settings { enabled: boolean; unloadGpu: boolean; keepCpuPool: boolean; pauseInbox: boolean; reloadWhenDone: boolean; programs: Record<string, Rule> }
-interface Info { on: boolean; enabled: boolean; apps: string[]; unloaded: string[]; settings: Settings }
+interface Info { on: boolean; enabled: boolean; apps: string[]; unloaded: string[]; freed?: string[]; waits?: Array<"local-work" | "cpu-models">; reloadAt?: number; settings: Settings }
 
 /**
  * The status line of the light profile ("Light profile: on (Slay the Spire 2)"), also shown on the phone.
@@ -17,6 +17,24 @@ export function lightLine(p: Pick<Info, "on" | "enabled" | "apps">): string {
   if (!p.enabled) return L("פרופיל קל: כבוי", "Light profile: off");
   if (!p.on) return L("פרופיל קל: לא פעיל, המחשב פנוי", "Light profile: idle, the computer is free");
   return L(`פרופיל קל: פעיל (${p.apps.slice(0, 2).join(", ")})`, `Light profile: on (${p.apps.slice(0, 2).join(", ")})`);
+}
+
+/**
+ * What the full game mode did, in a second line for the status: what was freed, what waits, and when the chat model returns.
+ *
+ * @param p - The status from /api/light-profile.
+ * @param now - The time now (ms), for the minute before the chat model returns.
+ * @returns The line, or an empty string when nothing was freed and nothing waits.
+ */
+export function lightDetail(p: Pick<Info, "on" | "unloaded" | "freed" | "waits" | "reloadAt">, now = Date.now()): string {
+  const freed = p.freed ?? p.unloaded;
+  const waits = [...(p.waits?.includes("local-work") ? [L("משימות ויצירות מקומיות", "local tasks and media jobs")] : []), ...(p.waits?.includes("cpu-models") ? [L("המודלים הקטנים על המעבד", "the small CPU models")] : [])];
+  const parts = [
+    freed.length ? L(`שוחררו: ${freed.join(", ")}`, `Freed: ${freed.join(", ")}`) : "",
+    p.on && waits.length ? L(`ממתינים: ${waits.join(", ")} (משימות בענן ממשיכות)`, `Waiting: ${waits.join(", ")} (cloud tasks go on)`) : "",
+    !p.on && p.reloadAt && p.reloadAt > now ? L("מודל הצ'אט חוזר בעוד דקה", "The chat model comes back in a minute") : "",
+  ];
+  return parts.filter(Boolean).join(" · ");
 }
 
 /**
@@ -58,12 +76,12 @@ export function LightProfileSection() {
         <h2 className="grow">{L("פרופיל קל אוטומטי", "Automatic light profile")}</h2>
         {flag("enabled", "פעיל", "On")}
       </div>
-      <p className={info.on ? "small" : "muted small"} dir="auto"><b>{lightLine(info)}</b>{info.unloaded.length > 0 && <span className="muted"> · {L("שוחררו", "freed")}: {info.unloaded.join(", ")}</span>}</p>
-      <p className="muted small">{L("משחק או תוכנה במסך מלא מפעילים אותו; הוא נגמר דקה אחרי שהמחשב שקט.", "A game or a full-screen program turns it on; it ends a minute after the computer is quiet.")}</p>
+      <p className={info.on ? "small" : "muted small"} dir="auto"><b>{lightLine(info)}</b>{lightDetail(info) && <span className="muted"> · <bdi>{lightDetail(info)}</bdi></span>}</p>
+      <p className="muted small">{L("מצב משחק מלא: משחק או תוכנה במסך מלא מפעילים אותו; הוא נגמר דקה אחרי שהמחשב שקט, ורק אז, אחרי עוד דקה, מודל הצ'אט חוזר.", "Full game mode: a game or a full-screen program turns it on; it ends a minute after the computer is quiet, and a minute later the chat model comes back.")}</p>
       {flag("unloadGpu", "לשחרר את המודלים מכרטיס המסך", "Unload the models from the graphics card")}
-      {flag("keepCpuPool", "להשאיר את המודלים הקטנים על המעבד פועלים", "Keep the small models on the processor running")}
-      {flag("pauseInbox", "להשהות את הרצות תיבת המשימות המקומיות", "Pause the task inbox's local runs")}
-      {flag("reloadWhenDone", "לטעון את המודלים חזרה כשזה נגמר", "Load the models back when it ends")}
+      {flag("keepCpuPool", "להשאיר את המודלים הקטנים על המעבד פועלים (כבוי: הם נפרקים וכלום לא רץ עליהם)", "Keep the small models on the processor running (off: they are unloaded and nothing runs on them)")}
+      {flag("pauseInbox", "להשהות עבודה מקומית (משימות עצמיות, מודל מקומי, תמונות ווידאו); משימות בענן ממשיכות", "Pause local work (self-work, local-model tasks, pictures and video); cloud tasks go on")}
+      {flag("reloadWhenDone", "לטעון את מודל הצ'אט חזרה דקה אחרי שהמשחק נסגר", "Load the chat model back a minute after the game closes")}
       <h3>{L("תוכנות", "Programs")}</h3>
       {entries.length === 0 && <p className="muted small">{L("אין תוכנות ברשימה.", "No programs in the list.")}</p>}
       {entries.map(([k, rule]) => (

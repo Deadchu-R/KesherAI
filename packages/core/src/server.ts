@@ -28,7 +28,7 @@ import { saveConfig } from "./config.js";
 import { AssetStore } from "./assets.js";
 import { PluginHost } from "./plugins.js";
 import { InstallRequests } from "./plugin-store.js";
-import { findMmproj } from "./llamacpp.js";
+import { extractArchive, findMmproj } from "./llamacpp.js";
 import { Library } from "./library.js";
 import { archiveOldRuns, markOldRunChats } from "./runs.js";
 import { modelTurnFor, onModelSettings, onModelSpeed } from "./conversations.js";
@@ -63,7 +63,8 @@ import { PhonePush } from "./phone-push.js";
 import { Libraries } from "./libraries.js";
 import { findEngines } from "./unreal-install.js";
 import { DriveSync } from "./drive-sync.js";
-import { GpuGuard } from "./gpu-guard.js";
+import { GpuGuard, realCpuTemp } from "./gpu-guard.js";
+import { CpuTempSource, chainedCpuTemp } from "./cpu-temp.js";
 import { ComfyUIProvider } from "@kesher/providers";
 import { Copilot, copilotProvider } from "./copilot.js";
 import { managedPolicy, policyCheck } from "./business.js";
@@ -398,10 +399,14 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       // a log that cannot be written never stops the server
     }
   });
+  // The processor temperature reader (LibreHardwareMonitor, Windows; installed from Settings › Computer): the guard asks it
+  // first and falls back to the older reader.
+  const cpuTemp = new CpuTempSource({ dir: join(paths.engines, "cpu-temp"), extract: extractArchive });
   const guard = new GpuGuard(
     () => config.guard,
     undefined,
     (text) => void notifier.send({ title: "Graphics card", body: text, path: "#/settings/computer", tags: ["thermometer"] }).catch(() => undefined),
+    chainedCpuTemp(cpuTemp, realCpuTemp),
   );
   const onedrive = new OneDrive(config.onedrive, persist, options.onedriveEndpoints ?? ONEDRIVE_ENDPOINTS, process.env.KESHER_ONEDRIVE_CLIENT_ID || branding.onedrive.clientId || undefined);
   const onedriveSync = new DriveSync(onedrive, library, config.onedrive, persist);
@@ -607,6 +612,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
         },
       };
   const services: KesherServices = {
+    cpuTemp,
     freeCloud,
     localModels: localGgufs,
     browser,

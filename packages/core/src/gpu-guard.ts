@@ -67,8 +67,13 @@ export interface GuardConfig {
   maxRamPercent: number;
   /** New local work waits while the processor is this busy (percent, averaged over a few readings); 0 = no limit. */
   maxCpuPercent: number;
-  /** New local work waits while the processor is this hot (°C); 0 = no limit. Goes on 7 °C lower. */
+  /**
+   * New local work waits while the processor is this hot (°C); 0 = no limit. Needs a temperature reader (Settings ›
+   * Computer: "Install processor temperature reader"); without one this limit does nothing.
+   */
   maxCpuTemp: number;
+  /** …and goes on once it is back under this (°C). Undefined: 7 °C under {@link maxCpuTemp}. */
+  resumeCpuTemp?: number;
 }
 
 /** The computer's own readings (memory, processor, processor temperature). */
@@ -82,7 +87,10 @@ export interface SystemReading {
 }
 
 /** Reads the processor's temperature; replaceable in tests. */
-export type CpuTempReader = () => Promise<number | undefined>;
+export type CpuTempReader = (() => Promise<number | undefined>) & {
+  /** True while a reading costs next to nothing (a plain local HTTP request), so the guard may ask at its own rate. */
+  readonly cheap?: boolean;
+};
 
 /**
  * The processor's temperature without administrator rights: Windows' thermal
@@ -124,17 +132,52 @@ export const realCpuTemp: CpuTempReader = async () => {
  * @param was - The previous reason.
  * @returns The reason in words, or undefined.
  */
-export function systemHold(r: SystemReading, cfg: Pick<GuardConfig, "maxRamPercent" | "maxCpuPercent" | "maxCpuTemp">, was?: string): string | undefined {
+export function systemHold(r: SystemReading, cfg: Pick<GuardConfig, "maxRamPercent" | "maxCpuPercent" | "maxCpuTemp" | "resumeCpuTemp">, was?: string): string | undefined {
   const ram = r.ramTotal ? (r.ramUsed / r.ramTotal) * 100 : 0;
   const slack = (n: number) => (was ? n : 0);
+  // The temperature goes on at its own resume value (default 7 °C under the limit), never at or above the limit.
+  const tempSlack = cfg.resumeCpuTemp && cfg.resumeCpuTemp < cfg.maxCpuTemp ? cfg.maxCpuTemp - cfg.resumeCpuTemp : 7;
   if (cfg.maxRamPercent > 0 && ram >= cfg.maxRamPercent - slack(5)) return `memory (RAM) is ${Math.round(ram)}% used (limit ${cfg.maxRamPercent}%)`;
   if (cfg.maxCpuPercent > 0 && r.cpu >= cfg.maxCpuPercent - slack(15)) return `the processor is ${Math.round(r.cpu)}% busy (limit ${cfg.maxCpuPercent}%)`;
-  if (cfg.maxCpuTemp > 0 && r.cpuTemp !== undefined && r.cpuTemp >= cfg.maxCpuTemp - slack(7)) return `the processor is ${r.cpuTemp} °C (limit ${cfg.maxCpuTemp} °C)`;
+  if (cfg.maxCpuTemp > 0 && r.cpuTemp !== undefined && r.cpuTemp >= cfg.maxCpuTemp - slack(tempSlack)) return `the processor is ${r.cpuTemp} °C (limit ${cfg.maxCpuTemp} °C)`;
   return undefined;
 }
 
 /** The defaults: safe for every NVIDIA card (they slow themselves down near 90 °C). */
-export const GUARD_DEFAULTS: GuardConfig = { enabled: true, maxTemp: 83, resumeTemp: 75, unloadAfterMinutes: 10, idleEmbeddings: 5, idleComfy: 5, idleTranslator: 5, gentle: false, freeForPlay: true, maxRamPercent: 0, maxCpuPercent: 0, maxCpuTemp: 0 };
+/** The safe processor limits (Roee, 29.11): 85% busy; 90 °C, back at 80 °C (the temperature rule works only with a reader). */
+export const CPU_SAFE = { maxCpuPercent: 85, maxCpuTemp: 90, resumeCpuTemp: 80 } as const;
+
+export const GUARD_DEFAULTS: GuardConfig = { enabled: true, maxTemp: 83, resumeTemp: 75, unloadAfterMinutes: 10, idleEmbeddings: 5, idleComfy: 5, idleTranslator: 5, gentle: false, freeForPlay: true, maxRamPercent: 0, ...CPU_SAFE };
+
+/** How hard the processor limits press: `ok`, `slow` (the CPU models use half the threads), `hold` (new local work waits). */
+export type CpuStage = "ok" | "slow" | "hold";
+
+/**
+ * The processor's stage from its busy percent and temperature. Slow-down comes before stopping: `slow` starts 10 points
+ * under the busy limit and 5 °C under the temperature limit; `hold` at the limits. Going back down uses the resume
+ * margins (busy: 15 points under the limit to leave `hold`, 20 to leave `slow`; temperature: the resume value).
+ * A limit of 0 is off; without a temperature reading the temperature rule does nothing.
+ *
+ * @param r - The readings.
+ * @param cfg - The limits.
+ * @param was - The previous stage (for the margins).
+ */
+export function cpuStage(r: SystemReading, cfg: Pick<GuardConfig, "maxCpuPercent" | "maxCpuTemp" | "resumeCpuTemp">, was: CpuStage = "ok"): CpuStage {
+  const rank = { ok: 0, slow: 1, hold: 2 } as const;
+  const order: CpuStage[] = ["ok", "slow", "hold"];
+  const by = (value: number | undefined, limit: number, slowAt: number, backHold: number, backSlow: number): CpuStage => {
+    if (limit <= 0 || value === undefined) return "ok";
+    if (value >= limit || (was === "hold" && value >= backHold)) return "hold";
+    if (value >= slowAt || (rank[was] >= 1 && value >= backSlow)) return "slow";
+    return "ok";
+  };
+  const pct = cfg.maxCpuPercent;
+  const temp = cfg.maxCpuTemp;
+  const resume = cfg.resumeCpuTemp && cfg.resumeCpuTemp < temp ? cfg.resumeCpuTemp : temp - 7;
+  const a = by(r.cpu, pct, pct - 10, pct - 15, pct - 20);
+  const b = by(r.cpuTemp, temp, temp - 5, resume, Math.min(resume, temp - 10));
+  return order[Math.max(rank[a], rank[b])]!;
+}
 
 /** What Settings and the status bar show. */
 export interface GuardStatus {
@@ -148,6 +191,8 @@ export interface GuardStatus {
   system: SystemReading;
   /** Why new work waits because of the computer itself (memory, processor), if it does. */
   systemHold?: string;
+  /** The processor's stage: `slow` (the CPU models use half their threads) before `hold`. */
+  cpuStage: CpuStage;
   /** Requests waiting right now. */
   waiting: number;
   /** Requests running right now. */
@@ -264,6 +309,8 @@ export class GpuGuard {
   private paused = false;
   /** New local work waits because a game plays (play-standby.ts). */
   private playHold = false;
+  /** New local work waits because the full game mode is on (heavy-app.ts). */
+  private gameHold = false;
   /** Set by PlayStandby: its state for {@link status}. */
   playStatus?: () => StandbyStatus | undefined;
   /** Called when the last local work ends, so PlayStandby can unload right after a running turn. */
@@ -271,6 +318,9 @@ export class GpuGuard {
   private cooling = false;
   private sys: SystemReading = { ramUsed: 0, ramTotal: totalmem(), cpu: 0 };
   private sysHold?: string;
+  private stage: CpuStage = "ok";
+  /** Told the processor stage at every check (the CPU models slow down, then pause; server wiring). */
+  onCpuStage?: (stage: CpuStage) => void;
   private cpuSamples: number[] = [];
   private lastCpu?: { idle: number; total: number };
   private lastTempAt = 0;
@@ -313,9 +363,10 @@ export class GpuGuard {
     }
     this.lastCpu = { idle, total };
     const cpu = this.cpuSamples.length ? this.cpuSamples.reduce((a, b) => a + b, 0) / this.cpuSamples.length : 0;
-    // The temperature costs a process start on Windows: read it only when its limit is on, at most every 15 s.
+    // The old reader costs a process start on Windows: read it only when its limit is on, at most every 15 s. The
+    // installed reader (cpu-temp.ts) is a local HTTP request: asked at every check.
     let cpuTemp = this.sys.cpuTemp;
-    if (cfg.maxCpuTemp > 0 && Date.now() - this.lastTempAt > 15_000) {
+    if (cfg.maxCpuTemp > 0 && (this.cpuTemp.cheap || Date.now() - this.lastTempAt > 15_000)) {
       this.lastTempAt = Date.now();
       cpuTemp = await this.cpuTemp().catch(() => undefined);
     }
@@ -412,6 +463,8 @@ export class GpuGuard {
       if (/memory/.test(this.sysHold) && this.running === 0) await this.freeNow();
     }
     if (!this.sysHold && hadSys) this.release();
+    this.stage = cfg.enabled ? cpuStage(this.sys, cfg, this.stage) : "ok";
+    this.onCpuStage?.(this.stage);
 
     // Load on demand: each engine is unloaded after its own idle time (Settings → load on demand), whether or not the
     // temperature guard is on.
@@ -456,6 +509,17 @@ export class GpuGuard {
    */
   holdForPlay(on: boolean): void {
     this.playHold = on;
+    if (!on) this.release();
+  }
+
+  /**
+   * Holds (or lets go of) all new local work while a game runs with the full game mode (heavy-app.ts); like
+   * {@link holdForPlay}, the pause button and its note stay as they were.
+   *
+   * @param on - True while the game mode holds local work.
+   */
+  holdForGame(on: boolean): void {
+    this.gameHold = on;
     if (!on) this.release();
   }
 
@@ -520,7 +584,7 @@ export class GpuGuard {
   }
 
   private get holding(): boolean {
-    return this.paused || this.playHold || this.cooling || !!this.sysHold;
+    return this.paused || this.playHold || this.gameHold || this.cooling || !!this.sysHold;
   }
 
   /**
@@ -631,6 +695,7 @@ export class GpuGuard {
       cooling: this.cooling,
       system: this.sys,
       ...(this.sysHold ? { systemHold: this.sysHold } : {}),
+      cpuStage: this.stage,
       waiting: this.waiting,
       running: this.running,
       lastActive: new Date(this.lastActive).toISOString(),

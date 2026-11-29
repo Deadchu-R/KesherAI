@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HeavyAppDetector, LightProfile, LIGHT_DEFAULTS, heavyHits, mergeLightSettings, parseGpuCounters, programKey, type HeavySnapshot, type LightProfileSettings } from "./heavy-app.js";
+import { HeavyAppDetector, LightProfile, LIGHT_DEFAULTS, LIGHT_DEFAULTS_V1, RELOAD_DELAY_MS, migrateGameMode, heavyHits, mergeLightSettings, parseGpuCounters, programKey, type HeavySnapshot, type LightProfileSettings } from "./heavy-app.js";
 
 const none: HeavySnapshot = { games: [] };
 
@@ -48,12 +48,14 @@ test("hysteresis: heavy after 2 looks in a row, light after 60 s quiet", () => {
 test("the controller unloads on heavy, reloads only when asked, and the holds follow the settings", async () => {
   let now = 0;
   const calls: string[] = [];
+  const timers: Array<() => void> = [];
   let snap: HeavySnapshot = { games: ["G"] };
-  let s: LightProfileSettings = { ...LIGHT_DEFAULTS, pauseInbox: true, keepCpuPool: false };
+  let s: LightProfileSettings = { ...LIGHT_DEFAULTS, reloadWhenDone: false };
   const lp = new LightProfile({
     settings: () => s,
     now: () => now,
     look: async () => snap,
+    schedule: (fn) => (timers.push(fn), () => void timers.splice(timers.indexOf(fn), 1)),
     actions: { unloadGpu: async () => (calls.push("unload"), ["chat model"]), reloadGpu: async (n) => void calls.push(`reload ${n.join()}`) },
   });
   await lp.tick();
@@ -70,21 +72,74 @@ test("the controller unloads on heavy, reloads only when asked, and the holds fo
   const st = await lp.tick();
   assert.equal(st.on, false);
   assert.deepEqual(calls, ["unload"], "nothing reloads by itself");
-  // With "reload when done" on.
+  // With "reload when done" on: a minute after the game closes, not at once.
   s = { ...s, reloadWhenDone: true };
   snap = { games: ["G"] };
   await lp.tick(); await lp.tick();
   snap = none;
   await lp.tick();
   now += 61_000;
-  await lp.tick();
+  const off = await lp.tick();
+  assert.deepEqual(calls, ["unload", "unload"], "not yet");
+  assert.equal(off.reloadAt, now + RELOAD_DELAY_MS);
+  timers.shift()!();
   assert.deepEqual(calls, ["unload", "unload", "reload chat model"]);
-  // Turned off while heavy: it lets go at once.
+  // Turned off while heavy: it lets go at once (the reload is still a minute away).
   snap = { games: ["G"] };
   await lp.tick(); await lp.tick();
   s = { ...s, enabled: false };
   assert.equal((await lp.tick()).on, false);
-  assert.equal(calls.at(-1), "reload chat model");
+  assert.equal(calls.at(-1), "unload");
+  assert.equal(timers.length, 1);
+});
+
+test("full game mode: new defaults, CPU models and local work stop, status says what was freed and what waits", async () => {
+  assert.deepEqual([LIGHT_DEFAULTS.unloadGpu, LIGHT_DEFAULTS.keepCpuPool, LIGHT_DEFAULTS.pauseInbox, LIGHT_DEFAULTS.reloadWhenDone], [true, false, true, true]);
+  let now = 0;
+  const log: string[] = [];
+  const timers: Array<() => void> = [];
+  let snap: HeavySnapshot = { games: ["G"] };
+  const lp = new LightProfile({
+    settings: () => LIGHT_DEFAULTS,
+    now: () => now,
+    look: async () => snap,
+    schedule: (fn) => (timers.push(fn), () => void timers.splice(timers.indexOf(fn), 1)),
+    actions: {
+      unloadGpu: async () => ["chat model", "ComfyUI"],
+      reloadGpu: async (n) => void log.push(`reload ${n.join()}`),
+      stopCpu: async (on) => (log.push(`cpu ${on}`), on ? ["watchdog", "translator"] : []),
+      holdLocal: (on) => void log.push(`local ${on}`),
+    },
+  });
+  await lp.tick();
+  const on = await lp.tick();
+  assert.deepEqual(on.freed, ["chat model", "ComfyUI", "watchdog", "translator"]);
+  assert.deepEqual(on.waits, ["local-work", "cpu-models"]);
+  await lp.tick();
+  assert.deepEqual(log, ["cpu true", "local true"], "each hold is applied once");
+  // Closed: the holds go at once; the chat model returns a minute later, and a game within that minute keeps it on the list.
+  snap = none;
+  await lp.tick();
+  now += 61_000;
+  const off = await lp.tick();
+  assert.deepEqual([off.waits, off.freed], [[], []]);
+  assert.deepEqual(log, ["cpu true", "local true", "cpu false", "local false"]);
+  snap = { games: ["G"] };
+  await lp.tick(); await lp.tick();
+  assert.equal(timers.length, 0, "the pending reload was cancelled");
+  assert.deepEqual((await lp.status()).freed.slice(0, 2), ["chat model", "ComfyUI"]);
+});
+
+test("saved settings equal to the old defaults move to the full game mode, once; a changed setting stays", () => {
+  const old = { ...LIGHT_DEFAULTS_V1, programs: {} } as LightProfileSettings;
+  assert.equal(migrateGameMode(old), true);
+  assert.deepEqual([old.keepCpuPool, old.pauseInbox, old.reloadWhenDone, old.v], [false, true, true, 2]);
+  const own = { ...LIGHT_DEFAULTS_V1, unloadGpu: false, programs: {} } as LightProfileSettings;
+  migrateGameMode(own);
+  assert.deepEqual([own.keepCpuPool, own.pauseInbox, own.reloadWhenDone], [true, false, false], "a user's own choice is not touched");
+  const again = { ...LIGHT_DEFAULTS_V1, programs: {}, v: 2 } as LightProfileSettings;
+  assert.equal(migrateGameMode(again), false, "after the migration the old values are the user's choice");
+  assert.equal(again.keepCpuPool, true);
 });
 
 test("settings validation: unknown and badly typed fields are ignored, program names cleaned", () => {

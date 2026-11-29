@@ -36,7 +36,14 @@ export function startEngines(p: { app: FastifyInstance; services: KesherServices
   const gpuReader = new GpuReader({ names: () => games.programPids(), ownPids: () => guard.ownPids() });
   const light = (services.lightProfile = new LightProfile({
     settings: () => config.lightProfile,
-    actions: { unloadGpu: () => guard.unloadLoaded(), reloadGpu: (names) => guard.reloadNamed(names) },
+    actions: {
+      unloadGpu: () => guard.unloadLoaded(),
+      // After the game only the main chat model comes back by itself; the others load when something asks.
+      reloadGpu: (names) => guard.reloadNamed(names.filter((n) => n === "chat model")),
+      // The full game mode: the CPU models off and no job on them; all new local work waits (media jobs, local tasks).
+      stopCpu: async (on) => (await services.cpuModels?.pool.setStopped(on)) ?? [],
+      holdLocal: (on) => guard.holdForGame(on),
+    },
     look: async () => {
       const [g, fullscreen, gpu] = await Promise.all([games.running(), readFullscreen(), config.lightProfile.enabled ? gpuReader.read() : []]);
       return { games: g, programs: games.programNames(), ...(fullscreen ? { fullscreen } : {}), ...(gpu.length ? { gpu } : {}) };
@@ -44,6 +51,8 @@ export function startEngines(p: { app: FastifyInstance; services: KesherServices
     log: (line) => app.log.info(line),
   }));
   light.start();
+  // The processor's limits slow the CPU models down (half the threads) before they stop them.
+  guard.onCpuStage = (stage) => services.cpuModels?.pool.setPressure(stage);
   app.addHook("onClose", async () => light.stop());
   // Protect the graphics card: hold local work while it is too hot or paused, unload idle models.
   /** The last model's load at start-up, while it runs. */

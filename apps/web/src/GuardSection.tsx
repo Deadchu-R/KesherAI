@@ -7,7 +7,7 @@ import { standbyText, type Standby } from "./standby";
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 interface Reading { index: number; name: string; temp: number; util: number; memUsed: number; memTotal: number; power?: number; powerLimit?: number }
-interface GuardConfig { enabled: boolean; maxTemp: number; resumeTemp: number; unloadAfterMinutes: number; idleEmbeddings?: number; idleComfy?: number; idleTranslator?: number; freeForPlay?: boolean; gentle: boolean; maxRamPercent?: number; maxCpuPercent?: number; maxCpuTemp?: number }
+interface GuardConfig { enabled: boolean; maxTemp: number; resumeTemp: number; unloadAfterMinutes: number; idleEmbeddings?: number; idleComfy?: number; idleTranslator?: number; freeForPlay?: boolean; gentle: boolean; maxRamPercent?: number; maxCpuPercent?: number; maxCpuTemp?: number; resumeCpuTemp?: number }
 /** What `/api/guard` answers. */
 export interface GuardStatus {
   config: GuardConfig;
@@ -105,7 +105,7 @@ export function GuardSection() {
             <span className="row small">
               <span>{L("זיכרון", "Memory")} <b>{gb(g.system.ramUsed)} / {gb(g.system.ramTotal)} GB</b> ({Math.round((g.system.ramUsed / Math.max(1, g.system.ramTotal)) * 100)}%)</span>
               <span>{L("מעבד", "Processor")} <b>{g.system.cpu}%</b></span>
-              {g.system.cpuTemp !== undefined ? <span><TempBar temp={g.system.cpuTemp} max={c.maxCpuTemp || 95} /> <b>{g.system.cpuTemp}°C</b></span> : c.maxCpuTemp ? <span className="muted">{L("Windows לא מוסר את טמפרטורת המעבד במחשב הזה", "This computer does not report the processor's temperature")}</span> : null}
+              {g.system.cpuTemp !== undefined ? <span><TempBar temp={g.system.cpuTemp} max={c.maxCpuTemp || 95} /> <b>{g.system.cpuTemp}°C</b></span> : c.maxCpuTemp ? <span className="muted">{L("אין קורא טמפרטורת מעבד — אפשר להתקין בכרטיס \"מעבד\" למטה", "No processor temperature reader: install one in the Processor card below")}</span> : null}
             </span>
           </li>
         </ul>
@@ -173,13 +173,13 @@ export function GuardSection() {
         <label className="field">
           <span>{L("הגבלת מעבד", "Processor limit")}</span>
           <Select value={c.maxCpuPercent ?? 0} onChange={(e) => set({ maxCpuPercent: Number(e.target.value) })}>
-            {[0, 50, 60, 70, 80, 90].map((n) => <option key={n} value={n}>{n ? L(`עד ${n}%`, `Up to ${n}%`) : L("בלי הגבלה", "No limit")}</option>)}
+            {[0, 50, 60, 70, 80, 85, 90, 95].map((n) => <option key={n} value={n}>{n ? L(`עד ${n}%`, `Up to ${n}%`) : L("בלי הגבלה", "No limit")}</option>)}
           </Select>
         </label>
         <label className="field">
           <span>{L("טמפרטורת מעבד מקסימלית", "Highest processor temperature")}</span>
           <Select value={c.maxCpuTemp ?? 0} onChange={(e) => set({ maxCpuTemp: Number(e.target.value) })}>
-            {[0, 70, 75, 80, 85, 90, 95].map((n) => <option key={n} value={n}>{n ? `${n}°C` : L("בלי הגבלה", "No limit")}</option>)}
+            {[0, 70, 75, 80, 85, 90, 95, 100].map((n) => <option key={n} value={n}>{n ? `${n}°C` : L("בלי הגבלה", "No limit")}</option>)}
           </Select>
         </label>
         <p className="muted small">{L("כשעוברים גבול, עבודה מקומית חדשה ממתינה (מה שכבר רץ מסתיים), וכשהזיכרון מלא מודלים לא בשימוש נפרקים. חלוקת עבודה בין המחשבים מדלגת על מחשב חם או עמוס ובוחרת לכל מחשב מודל שמתאים לחומרה שלו.", "Past a limit, new local work waits (what runs finishes), and when memory is full idle models are unloaded. Splitting work across your computers skips a hot or busy one and gives each computer a model that fits its hardware.")}</p>

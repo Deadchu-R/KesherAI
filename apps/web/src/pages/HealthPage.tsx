@@ -8,6 +8,7 @@ import { ReportDialog } from "../ReportDialog";
 import { FixDialog } from "../FixDialog";
 import { StorageSection } from "../StorageSection";
 import { CpuModelsCard } from "../CpuModelsCard";
+import { ProcessorCard } from "../ProcessorCard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const PHONE_VERSION_URL = "https://github.com/Deadchu-R/KesherAI/releases/download/android-latest/android-version.json";
@@ -185,7 +186,7 @@ export function HealthPage() {
           <button type="button" style={{ alignSelf: "start" }} onClick={() => setFixing(true)}>{L("שחרר זיכרון…", "Free memory…")}</button>
         </section>
       )}
-      {device === "pc" && tab === "overview" && data && <CpuModelsCard />}
+      {device === "pc" && tab === "overview" && data && <><ProcessorCard /><CpuModelsCard /></>}
       {device === "pc" && tab === "storage" && <StorageSection />}
       {device === "phone" && phone && (
         <section className="card stack">

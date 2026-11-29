@@ -57,6 +57,7 @@ import { privacyRoutes } from "../routes/privacy.js";
 import { guardRoutes } from "../routes/guard.js";
 import { lightProfileRoutes } from "../routes/light-profile.js";
 import { cpuPoolRoutes } from "../routes/cpu-pool.js";
+import { cpuTempRoutes } from "../routes/cpu-temp.js";
 import { translateRoutes } from "../routes/translate.js";
 import { selfWorkRoutes } from "../routes/self-work.js";
 import { memoryRoutes } from "../routes/memory.js";
@@ -253,6 +254,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await guardRoutes(app, services);
   await lightProfileRoutes(app, services);
   await cpuPoolRoutes(app, services);
+  await cpuTempRoutes(app, services);
   await translateRoutes(app, services);
   await selfWorkRoutes(app, services);
   await unrealRoutes(app, services);

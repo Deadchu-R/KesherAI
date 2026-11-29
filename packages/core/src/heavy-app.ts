@@ -11,24 +11,46 @@ import { execFile } from "node:child_process";
 /** What a program in the per-program list does: always counts as heavy ("light"), or never does ("ignore"). */
 export type ProgramRule = "light" | "ignore";
 
-/** The settings (Settings › Computer): `config.lightProfile`. */
+/** The settings (Settings › Computer): `config.lightProfile`. The full game mode is the defaults below. */
 export interface LightProfileSettings {
   /** The whole feature. */
   enabled: boolean;
   /** On heavy: unload the models on the graphics card (the guard's free). */
   unloadGpu: boolean;
-  /** On heavy: leave the small models on the processor running; off holds them too. */
+  /** On heavy: leave the small models on the processor running; off unloads them too and nothing runs on them. */
   keepCpuPool: boolean;
-  /** On heavy: the task inbox starts no local runs. */
+  /** On heavy: all new LOCAL work waits (self-work, local-model tasks, ComfyUI and media jobs); cloud executors go on. */
   pauseInbox: boolean;
-  /** When done: load back what was unloaded (otherwise models load when something asks). */
+  /** When done (a minute after the game closes): load the main chat model back (otherwise models load when something asks). */
   reloadWhenDone: boolean;
+  /** Which defaults the saved settings were last migrated to (see `migrateGameMode`); not shown. */
+  v?: number;
   /** Program (game or process name, lower case, no .exe) → rule. */
   programs: Record<string, ProgramRule>;
 }
 
-/** The defaults. */
-export const LIGHT_DEFAULTS: LightProfileSettings = { enabled: true, unloadGpu: true, keepCpuPool: true, pauseInbox: false, reloadWhenDone: false, programs: {} };
+/** The defaults of before the full game mode (Roee, 29.11); saved settings equal to these move to {@link LIGHT_DEFAULTS}. */
+export const LIGHT_DEFAULTS_V1 = { enabled: true, unloadGpu: true, keepCpuPool: true, pauseInbox: false, reloadWhenDone: false } as const;
+
+/** The defaults: the full game mode ("while I play: all models off, tasks paused, everything freed"). */
+export const LIGHT_DEFAULTS: LightProfileSettings = { enabled: true, unloadGpu: true, keepCpuPool: false, pauseInbox: true, reloadWhenDone: true, v: 2, programs: {} };
+
+/** How long after the game closes the chat model is loaded back. */
+export const RELOAD_DELAY_MS = 60_000;
+
+/**
+ * Moves saved settings to the full game mode when they still equal the old defaults (a user's own choice stays).
+ *
+ * @param s - The saved settings (changed in place).
+ * @returns Whether they were changed.
+ */
+export function migrateGameMode(s: LightProfileSettings): boolean {
+  if (s.v !== undefined && s.v >= 2) return false;
+  const old = (Object.keys(LIGHT_DEFAULTS_V1) as Array<keyof typeof LIGHT_DEFAULTS_V1>).every((k) => s[k] === LIGHT_DEFAULTS_V1[k]);
+  if (old) Object.assign(s, { keepCpuPool: false, pauseInbox: true, reloadWhenDone: true });
+  s.v = 2;
+  return true;
+}
 
 /** One process using the graphics card (from the per-process GPU counters). */
 export interface GpuProcess {
@@ -181,6 +203,10 @@ export interface LightActions {
   unloadGpu(): Promise<string[]>;
   /** Loads those back. */
   reloadGpu(names: string[]): Promise<void>;
+  /** Unloads the CPU models and keeps every job off them (`on`), or lets them work again; the roles unloaded now. */
+  stopCpu?(on: boolean): Promise<string[]>;
+  /** Holds (or lets go of) all new local work. */
+  holdLocal?(on: boolean): void;
 }
 
 /** What the controller reads. */
@@ -191,6 +217,8 @@ export interface LightDeps {
   look(): Promise<HeavySnapshot>;
   now?: () => number;
   log?: (line: string) => void;
+  /** Runs `fn` after `ms` and returns the way to cancel it (tests pass a fake). */
+  schedule?: (fn: () => void, ms: number) => () => void;
 }
 
 /** The status the interface shows. */
@@ -200,6 +228,12 @@ export interface LightStatus {
   apps: string[];
   /** Models unloaded by the profile, waiting to come back. */
   unloaded: string[];
+  /** Everything freed now: the models above and the CPU models. */
+  freed: string[];
+  /** What waits while it is on: `local-work` (new local tasks, media jobs), `cpu-models` (no job runs on them). */
+  waits: Array<"local-work" | "cpu-models">;
+  /** When the chat model loads back (ms since 1970), while that is scheduled. */
+  reloadAt?: number;
 }
 
 /** Runs the detector on a timer and applies the profile when it changes. */
@@ -207,6 +241,14 @@ export class LightProfile {
   private readonly detector: HeavyAppDetector;
   private state: HeavyState = { heavy: false, apps: [] };
   private unloaded: string[] = [];
+  /** CPU models unloaded by the profile (roles). */
+  private cpuFreed: string[] = [];
+  private cpuStopped = false;
+  private localHeld = false;
+  /** What a scheduled reload will load, and how to cancel it. */
+  private pending: string[] = [];
+  private cancelReload?: () => void;
+  private reloadAt?: number;
   private timer?: ReturnType<typeof setInterval>;
   private busy = false;
 
@@ -241,19 +283,65 @@ export class LightProfile {
       this.state = this.detector.feed(await this.d.look().catch(() => ({ games: [] })), s.programs);
       if (this.state.changed === "on") {
         this.d.log?.(`light profile on (${this.state.apps.slice(0, 3).join(", ")})`);
-        if (s.unloadGpu) this.unloaded = await this.d.actions.unloadGpu().catch(() => []);
+        // Back within the minute: the chat model that was waiting to come back stays on the list.
+        this.cancelPendingReload();
+        const fresh = s.unloadGpu ? await this.d.actions.unloadGpu().catch(() => []) : [];
+        this.unloaded = [...new Set([...this.pending, ...fresh])];
+        this.pending = [];
       } else if (this.state.changed === "off") await this.leave(s);
+      // While heavy, the holds follow the settings (also when they are changed during the game).
+      if (this.state.heavy) await this.applyHolds(s);
     } finally {
       this.busy = false;
     }
     return this.status();
   }
 
+  /** Holds the CPU models and the local work as the settings say (each only when it changes). */
+  private async applyHolds(s: LightProfileSettings): Promise<void> {
+    const stopCpu = !s.keepCpuPool;
+    if (stopCpu !== this.cpuStopped && this.d.actions.stopCpu) {
+      const roles = await this.d.actions.stopCpu(stopCpu).catch(() => []);
+      this.cpuStopped = stopCpu;
+      this.cpuFreed = stopCpu ? [...new Set([...this.cpuFreed, ...roles])] : [];
+    }
+    if (s.pauseInbox !== this.localHeld && this.d.actions.holdLocal) {
+      this.d.actions.holdLocal(s.pauseInbox);
+      this.localHeld = s.pauseInbox;
+    }
+  }
+
+  private cancelPendingReload(): void {
+    this.cancelReload?.();
+    this.cancelReload = undefined;
+    this.reloadAt = undefined;
+  }
+
+  /** Lets everything go at once; the chat model loads back after {@link RELOAD_DELAY_MS}. */
   private async leave(s: LightProfileSettings): Promise<void> {
     this.d.log?.("light profile off");
+    if (this.cpuStopped) await this.d.actions.stopCpu?.(false).catch(() => []);
+    if (this.localHeld) this.d.actions.holdLocal?.(false);
+    this.cpuStopped = false;
+    this.localHeld = false;
+    this.cpuFreed = [];
     const names = this.unloaded;
     this.unloaded = [];
-    if (s.reloadWhenDone && names.length) await this.d.actions.reloadGpu(names).catch(() => undefined);
+    if (!s.reloadWhenDone || !names.length) return;
+    this.pending = names;
+    const later = this.d.schedule ?? ((fn, ms) => {
+      const h = setTimeout(fn, ms);
+      h.unref?.();
+      return () => clearTimeout(h);
+    });
+    this.reloadAt = (this.d.now ?? Date.now)() + RELOAD_DELAY_MS;
+    this.cancelReload = later(() => {
+      const list = this.pending;
+      this.pending = [];
+      this.cancelReload = undefined;
+      this.reloadAt = undefined;
+      void this.d.actions.reloadGpu(list).catch(() => undefined);
+    }, RELOAD_DELAY_MS);
   }
 
   /** @returns Whether the light profile is on now. */
@@ -273,7 +361,15 @@ export class LightProfile {
 
   /** @returns What the interface shows. */
   status(): LightStatus {
-    return { on: this.state.heavy, enabled: this.d.settings().enabled, apps: this.state.apps, unloaded: this.unloaded };
+    return {
+      on: this.state.heavy,
+      enabled: this.d.settings().enabled,
+      apps: this.state.apps,
+      unloaded: this.unloaded,
+      freed: [...this.unloaded, ...this.cpuFreed],
+      waits: this.state.heavy ? [...(this.localHeld ? (["local-work"] as const) : []), ...(this.cpuStopped ? (["cpu-models"] as const) : [])] : [],
+      ...(this.reloadAt ? { reloadAt: this.reloadAt } : {}),
+    };
   }
 }
 

@@ -129,11 +129,19 @@ connected from a KesherAI chat — sign in, list tools, run kesher_tasks.
 ## Processor: watch, guard and a small-model team (Roee 29.11 13:34)
 Already built: CPU pool (cpu-pool.ts: watchdog, translator, embeddings, hub chat slot, priority queue, pause in games,
 optional pin to the non-X3D CCD), CPU % in the guard, `maxCpuPercent` / `maxCpuTemp` limits (both 0 = off on the PC).
-- ⬜ S: CPU temperature is not read on the PC (guard `system` has no cpuTemp): find a Windows source that is right on
-  Ryzen (WMI thermal zone is often wrong on AMD; LibreHardwareMonitor lib or the AMD driver counter), measure its cost.
-- ⬜ S: processor card next to the graphics card one (temp, % busy, per-model share from the CPU models card), phone too.
-- ⬜ S: safe defaults: maxCpuTemp 90 °C (resume 80), maxCpuPercent 85, pool threads on the second CCD only (cores 8–15)
-  so games keep the X3D cache cores; slow down (fewer threads) before stopping.
+- ✅ S: CPU temperature on Windows: LibreHardwareMonitor (official GitHub release, web server on 127.0.0.1 only, read as plain
+  HTTP `/data.json`, no PowerShell per sample) — packages/core/src/cpu-temp.ts (parser, release/hash check, install, start through a
+  highest-rights scheduled task = ONE Windows permission prompt the first time, stop, remove), routes/cpu-temp.ts, wired into the
+  guard in server.ts (`chainedCpuTemp`, the old reader stays as a rarely-asked fallback). ⬜ not yet tried on the PC (needs Roee's click).
+- ✅ S: processor card next to the graphics card (PC Health overview and Settings › Computer), phone too: apps/web/src/ProcessorCard.tsx
+  (temperature or "no reader — install", % busy, per-model thread share, limits, slow/hold state, install/start/stop/remove on the computer).
+- ✅ S: safe defaults: `maxCpuPercent` 85, `maxCpuTemp` 90 (resume 80, `resumeCpuTemp`), slow-down before stopping (gpu-guard.ts `cpuStage`;
+  cpu-pool.ts `setPressure`: half threads, then no new jobs); pool pinned to the plain CCD on two-CCD X3D chips by default
+  (cpu-safety.ts `pinRange`, `pinCcd` automatic); saved "no limit" settings migrate once (`migrateCpuSafety` in config.ts).
+- ✅ S: full game mode (Roee 29.11 "while I play, turn off all models, pause tasks, free everything"): heavy-app.ts defaults unloadGpu,
+  CPU models off (cpu-pool.ts `setStopped`), local work held (gpu-guard.ts `holdForGame`; cloud executors go on), the chat model
+  returns a minute after the game closes; old saved defaults migrate (`migrateGameMode`); status line says what was freed and what waits
+  (LightProfileSection.tsx `lightDetail`).
 - Roee's design (29.11 13:45–13:47): the small CPU model is the gate and manager, always on: instant answers to short
   clear things, an instant "got it, loading X (~20 s)" for heavy ones, status lines while models load/run, and the
   queue (load → run → unload → next, by dependency). The heavy GPU model answers every real question when free (it

@@ -12,7 +12,7 @@ interface PoolView {
   available: boolean;
   engine?: "router" | "instances";
   pinnable?: boolean;
-  settings: { enabled: boolean; maxGenerating: number; ramBudgetMb: number; idleWatchdog: number; idleChat: number; pinCcd: boolean; translatorDevice: "cpu" | "gpu" | "auto" };
+  settings: { enabled: boolean; maxGenerating: number; ramBudgetMb: number; idleWatchdog: number; idleChat: number; pinCcd?: boolean; translatorDevice: "cpu" | "gpu" | "auto" };
   roles?: Array<{ role: Role; model?: string; state: "unloaded" | "loading" | "loaded" | "running"; threads?: number; ramMb?: number; tps?: number; queued: number }>;
   running?: number;
   maxGenerating?: number;
@@ -20,6 +20,8 @@ interface PoolView {
   ramBudgetMb?: number;
   threadsBudget?: number;
   playing?: boolean;
+  throttle?: "none" | "half" | "pause";
+  stopped?: boolean;
 }
 
 /** Each role's name on the card. */
@@ -66,6 +68,8 @@ export function CpuModelsCard() {
           {L(`⁦${v.running ?? 0}/${v.maxGenerating ?? s.maxGenerating}⁩ עונים · זיכרון ⁦${mb(v.ramUsedMb ?? 0)} / ${mb(v.ramBudgetMb ?? 0)}⁩`, `${v.running ?? 0}/${v.maxGenerating ?? s.maxGenerating} answering · memory ${mb(v.ramUsedMb ?? 0)} / ${mb(v.ramBudgetMb ?? 0)}`)}
         </span>
       </div>
+      {v.stopped && <p className="small" role="status">{L("מצב משחק: כל המודלים כבויים ושום עבודה לא רצה עליהם עד שהמשחק ייסגר.", "Game mode: every model is off and nothing runs on them until the game closes.")}</p>}
+      {v.throttle && v.throttle !== "none" && <p className="small" role="status">{v.throttle === "half" ? L("המעבד קרוב לגבול: המודלים עובדים בחצי מהליבות.", "The processor is near its limit: the models use half the threads.") : L("המעבד בגבול: עבודה חדשה ממתינה עד שיתקרר.", "The processor is at its limit: new work waits until it cools.")}</p>}
       {v.playing && <p className="small" role="status">{L("משחק רץ: עבודות הרקע ממתינות עד שייסגר.", "A game is running: background work waits until it closes.")}</p>}
       {!s.enabled && <p className="small muted">{L("כבוי: כל מודל קטן רץ בנפרד כמו קודם.", "Off: each small model runs on its own, as before.")}</p>}
       <ul className="cpu-roles">
@@ -113,7 +117,7 @@ export function CpuModelsCard() {
             <input type="number" min={0} step={512} style={{ width: 88 }} defaultValue={s.ramBudgetMb} onBlur={(e) => put({ ramBudgetMb: Number(e.target.value) })} />
           </label>
           {v.pinnable && (
-            <label className="row small"><input type="checkbox" checked={s.pinCcd} onChange={(e) => put({ pinCcd: e.target.checked })} /> <span className="grow">{L("רק על הליבות בלי המטמון הנוסף (X3D; כדאי למדוד קודם)", "Only on the cores without the extra cache (X3D; measure first)")}</span></label>
+            <label className="row small"><input type="checkbox" checked={s.pinCcd ?? true} onChange={(e) => put({ pinCcd: e.target.checked })} /> <span className="grow">{L("רק על הליבות בלי המטמון הנוסף (X3D, ליבות 8–15), כדי שהמשחקים יקבלו את ליבות המטמון", "Only on the cores without the extra cache (X3D, cores 8–15), so games keep the cache cores")}</span></label>
           )}
           <p className="muted small">{L(`עד ⁦${v.threadsBudget ?? 0}⁩ ליבות לכולם, בעדיפות נמוכה. צ'אט › שומר › מתרגם › חיפוש. מנוע: ${v.engine === "router" ? "llama.cpp במצב נתב" : "llama.cpp לכל מודל"}.`, `Up to ${v.threadsBudget ?? 0} threads for all, at low priority. Chat › watchdog › translator › search. Engine: ${v.engine === "router" ? "llama.cpp router mode" : "one llama.cpp per model"}.`)}</p>
         </div>

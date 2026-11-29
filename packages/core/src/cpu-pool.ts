@@ -95,6 +95,10 @@ export interface PoolStatus {
   threadsBudget: number;
   /** A game runs: background roles wait. */
   playing: boolean;
+  /** The processor's limits: `half` = every model uses half its threads, `pause` = no new job starts. */
+  throttle: "none" | "half" | "pause";
+  /** The full game mode: every model is unloaded and no job runs until the game ends. */
+  stopped: boolean;
 }
 
 interface Loaded {
@@ -122,6 +126,10 @@ export class CpuPool {
   private running = 0;
   private seq = 0;
   private playing = false;
+  /** The guard's processor stage: half the threads first, then no new jobs. */
+  private pressure: "none" | "half" | "pause" = "none";
+  /** The full game mode: nothing loaded, nothing runs. */
+  private stopped = false;
   private readonly tps = new Map<CpuRole, number>();
   private readonly known = new Map<CpuRole, RoleSpec>();
 
@@ -140,7 +148,50 @@ export class CpuPool {
    */
   threadsFor(role: CpuRole): number {
     const each = Math.max(1, Math.floor(this.threadsBudget / Math.max(1, this.max())));
-    return this.playing && INTERACTIVE.has(role) ? Math.max(1, Math.floor(each / 2)) : each;
+    const half = this.pressure !== "none" || (this.playing && INTERACTIVE.has(role));
+    return half ? Math.max(1, Math.floor(each / 2)) : each;
+  }
+
+  /** Whether no job may start now (the full game mode, or the processor at its limit). */
+  private get blocked(): boolean {
+    return this.stopped || this.pressure === "pause";
+  }
+
+  /** Unloads idle models whose thread count no longer fits (they load again with the new count). */
+  private retune(why: string): void {
+    for (const [role, l] of this.loaded) if (!l.busy && !l.loading && l.threads !== this.threadsFor(role)) void this.release(role, why);
+  }
+
+  /**
+   * The processor's stage from the guard (gpu-guard.ts `cpuStage`): `slow` halves every model's threads, `hold` stops new
+   * jobs (running ones finish), `ok` is normal. Slowing comes first, so the processor gets a chance to cool before it stops.
+   *
+   * @param stage - The stage.
+   */
+  setPressure(stage: "ok" | "slow" | "hold"): void {
+    const next = stage === "ok" ? "none" : stage === "slow" ? "half" : "pause";
+    if (next === this.pressure) return;
+    this.pressure = next;
+    this.retune(next === "none" ? "the processor cooled down" : "the processor is at its limit");
+    this.pump();
+  }
+
+  /**
+   * The full game mode: every model is unloaded (a running job's model when it ends) and no job starts until it is off.
+   *
+   * @param on - True while a game runs and the light profile frees the CPU models.
+   * @returns The roles that were unloaded now.
+   */
+  async setStopped(on: boolean): Promise<CpuRole[]> {
+    if (on === this.stopped) return [];
+    this.stopped = on;
+    if (!on) {
+      this.pump();
+      return [];
+    }
+    const idle = [...this.loaded].filter(([, l]) => !l.busy).map(([r]) => r);
+    await Promise.all(idle.map((r) => this.release(r, "game mode")));
+    return idle;
   }
 
   /** Whether anything is loaded or waiting (the caller polls the game watch only then). */
@@ -157,7 +208,7 @@ export class CpuPool {
   setPlaying(on: boolean): void {
     if (on === this.playing) return;
     this.playing = on;
-    for (const [role, l] of this.loaded) if (!l.busy && !l.loading && l.threads !== this.threadsFor(role)) void this.release(role, on ? "a game started" : "the game ended");
+    this.retune(on ? "a game started" : "the game ended");
     this.pump();
   }
 
@@ -203,6 +254,8 @@ export class CpuPool {
       l.busy--;
       l.lastUsed = now();
       if (this.loaded.get(role) === l) this.scheduleIdle(role, l);
+      // The full game mode started while it ran: its model goes now.
+      if (this.stopped && this.loaded.get(role) === l && !l.busy) void this.release(role, "game mode");
       this.pump();
     }
   }
@@ -223,6 +276,7 @@ export class CpuPool {
   private pump(): void {
     const rank = (r: CpuRole) => CPU_ROLES.indexOf(r);
     this.queue.sort((a, b) => rank(a.role) - rank(b.role) || a.seq - b.seq);
+    if (this.blocked) return;
     for (const w of [...this.queue]) {
       if (this.running >= this.max()) break;
       if (this.playing && !INTERACTIVE.has(w.role)) continue;
@@ -346,7 +400,7 @@ export class CpuPool {
         queued: this.queue.filter((w) => w.role === role).length,
       };
     });
-    return { roles, running: this.running, maxGenerating: this.max(), ramUsedMb: Math.round(this.ramUsed()), ramBudgetMb: this.d.settings().ramBudgetMb, threadsBudget: this.threadsBudget, playing: this.playing };
+    return { roles, running: this.running, maxGenerating: this.max(), ramUsedMb: Math.round(this.ramUsed()), ramBudgetMb: this.d.settings().ramBudgetMb, threadsBudget: this.threadsBudget, playing: this.playing, throttle: this.pressure, stopped: this.stopped };
   }
 
   /**
