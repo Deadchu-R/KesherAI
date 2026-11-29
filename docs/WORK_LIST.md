@@ -545,6 +545,10 @@ Order (from the deep research c-20261121-38, RESEARCH_LOG 2026-11-21; S first):
   through KesherAI) that follows the release recipe (docs/LEAD_GUIDE.md: merge reviewed branches, full tests, e2e, bump,
   push main + release, watch CI partway, install on the PC, chat checks, the 3 updates) with Claude watching and able to
   stop it; first run on a quiet set, Claude reviews every step; result into the usage log.
+- ⬜ M (Roee 29.11 20:12–20:23) Shared travel key for every KesherAI user: a small shared service (Cloudflare, like the hub)
+  holds Roee's Travelpayouts token; every KesherAI sends flight-price queries there (per-user rate limit, shared
+  cache per route/month, the token never leaves the service); a personal key stays optional and wins when set.
+  First: research Travelpayouts' terms for showing data to all app users through one partner token (Gemini).
 ## Waiting on Roee 👤
 - ⬜ M (Roee 29.11 17:46) Gemini designs screens too: the prompt generator gets a "design" kind ("KesherAI#<n> design: <screen>")
   whose prompt carries KesherAI's design tokens (colours, fonts, radius, spacing from styles.css), the 390 px phone rule,
