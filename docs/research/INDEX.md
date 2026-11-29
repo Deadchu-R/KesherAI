@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261129-29 | Gemini research: one Travelpayouts partner token for all users of an app | [r-20261129-29.md](r-20261129-29.md) |
 | r-20261129-26 | Research: Claude connectors, .mcpb extensions and Claude Code plugins in KesherAI | [r-20261129-26.md](r-20261129-26.md) |
 | r-20261129-01 | Research: specialised engine agents (materials, Niagara/VFX, level design) for Unity, Unreal and Godot | [r-20261129-01.md](r-20261129-01.md) |
 | r-20261129-19 | Research: model conductor — load models one after another on one GPU, with chat progress | [r-20261129-19.md](r-20261129-19.md) |
