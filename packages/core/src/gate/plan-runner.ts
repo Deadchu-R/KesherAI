@@ -80,6 +80,21 @@ interface BusyMode {
   since: number;
 }
 
+/**
+ * What a plan keeps while one step waits for a scheduled time, so it can go on after KesherAI restarts
+ * (gate-store.ts): the steps' states, the finished results and the waiting step with its time.
+ */
+export interface PlanSnapshot {
+  states: Record<string, StepState>;
+  results: Record<string, GateStepResult>;
+  /** The waiting step. */
+  stepId: string;
+  /** When it starts (ms since 1970); none with `afterFree`. */
+  at?: number;
+  /** Starts when the game / heavy app closes. */
+  afterFree?: boolean;
+}
+
 /** What the runner says while a step waits for room: the step and the choices shown on the card. */
 export interface PlanWait {
   stepId: string;
@@ -87,7 +102,8 @@ export interface PlanWait {
   choices: GateBusyChoices;
 }
 
-type StepState = "pending" | "running" | "done" | "failed" | "skipped";
+/** One step's state in a plan. */
+export type StepState = "pending" | "running" | "done" | "failed" | "skipped";
 
 /** A pause that ends early when the signal aborts. */
 function pause(ms: number, signal: AbortSignal): Promise<void> {
@@ -121,6 +137,8 @@ export class PlanRunner {
   private wake?: () => void;
   /** The chat model unloaded to make room for a step, loaded again when the plan ends. */
   private freedMain?: ManifestEntry;
+  /** Set by {@link restore}: the plan goes on from a scheduled step instead of starting. */
+  private resumed = false;
 
   /**
    * @param plan - A checked plan (plan.ts validatePlan).
@@ -131,6 +149,34 @@ export class PlanRunner {
     private readonly deps: PlanRunnerDeps,
   ) {
     for (const s of plan.steps) this.state.set(s.id, "pending");
+  }
+
+  /**
+   * @returns What to keep so the plan can go on after a restart: only while a step waits for a scheduled time
+   *   (otherwise there is nothing to resume; the plan's other waits and runs end with the app).
+   */
+  snapshot(): PlanSnapshot | undefined {
+    const m = this.mode;
+    if (m?.kind !== "scheduled" || (m.at === undefined && !m.afterFree)) return undefined;
+    return { states: this.states(), results: { ...this.results }, stepId: m.stepId, ...(m.at !== undefined ? { at: m.at } : {}), ...(m.afterFree ? { afterFree: true } : {}) };
+  }
+
+  /**
+   * Puts a saved plan back before {@link start}: finished steps stay finished (their results are the next steps'
+   * inputs) and the waiting step is scheduled again as it was. The card's "plan started" line is not said twice.
+   *
+   * @param snap - From {@link snapshot}.
+   */
+  restore(snap: PlanSnapshot): void {
+    for (const st of this.plan.steps) {
+      const was = snap.states[st.id];
+      // A step that was running when the app closed runs again.
+      this.state.set(st.id, was === "done" || was === "failed" || was === "skipped" ? was : "pending");
+    }
+    Object.assign(this.results, snap.results);
+    this.begun = [...this.state.values()].some((x) => x !== "pending");
+    this.mode = { stepId: snap.stepId, kind: "scheduled", since: this.now(), ...(snap.at !== undefined ? { at: snap.at } : {}), ...(snap.afterFree ? { afterFree: true } : {}) };
+    this.resumed = true;
   }
 
   /** @returns Each step's state now. */
@@ -286,11 +332,14 @@ export class PlanRunner {
   private async go(): Promise<"done" | "stopped" | "cancelled"> {
     const total = this.plan.steps.length;
     const first = planOrder(this.plan.steps) ?? [];
-    this.deps.emit({ phase: "start", steps: this.plan.steps }, line(`תוכנית ב-${total} שלבים: ${first.map((s) => s.kind).join(" ← ")}`, `A plan in ${total} steps: ${first.map((s) => s.kind).join(" → ")}`));
-    if (this.deps.startDelayMs) await this.nap(this.deps.startDelayMs);
+    if (!this.resumed) {
+      this.deps.emit({ phase: "start", steps: this.plan.steps }, line(`תוכנית ב-${total} שלבים: ${first.map((s) => s.kind).join(" ← ")}`, `A plan in ${total} steps: ${first.map((s) => s.kind).join(" → ")}`));
+      if (this.deps.startDelayMs) await this.nap(this.deps.startDelayMs);
+    }
     let status: "done" | "stopped" | "cancelled" = "done";
     // The next step is picked again each time: the order may change while the first step waits for room.
-    const visited = new Set<string>();
+    // A restored plan starts with its finished steps already visited.
+    const visited = new Set<string>(this.resumed ? this.plan.steps.filter((x) => this.state.get(x.id) !== "pending").map((x) => x.id) : []);
     for (;;) {
       if (this.whole.signal.aborted) {
         status = "cancelled";

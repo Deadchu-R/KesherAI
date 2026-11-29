@@ -276,3 +276,43 @@ test("gate: the input translator only with gate.translate on and a Hebrew messag
   assert.ok(g.inputTranslatorFor("שלום"));
   assert.equal(g.inputTranslatorFor("hello"), undefined);
 });
+
+// ---- scheduled steps survive a restart ----
+
+test("restart: a scheduled step is kept, comes back in the Scheduled list, does not redo finished steps, and runs when free", async () => {
+  let game = false;
+  const settings = { on: true, model: "", threads: 0, translate: false };
+  const ask = async () => JSON.stringify({ steps: [step("s1", "image", "image"), step("s2", "music", "music")] });
+  const pc = { gate: new HeavyGate(), busy: async () => (game ? GAME : undefined), freeVramMb: async () => 24_000, unloadMedia: async () => undefined, unloadMain: async () => undefined };
+  // The file, in memory: what the first run saved is what the second reads.
+  let file: unknown[] = [];
+  const store = { load: () => structuredClone(file) as never, save: (items: readonly unknown[]) => void (file = structuredClone(items as unknown[])) };
+  const ran: string[] = [];
+  const updates: GatePlanUpdate[] = [];
+  const chat = (id: string) => ({ chatId: id, manifest: async () => MODELS.map((m) => ({ ...m })), loadModel: async () => undefined, runStep: async (s: { id: string }) => (ran.push(s.id), game = true, { ref: s.id }), emit: (_p: string, u: GatePlanUpdate) => void updates.push(u) });
+  const first = new ChatGate({ settings: () => settings, ask: () => ask, modelId: () => "g", paused: () => false, pc, planStartDelayMs: 0, store });
+  await first.plan("an image, then a song", chat("c1"));
+  await until(() => updates.some((u) => u.phase === "paused"));
+  assert.deepEqual(ran, ["s1"], "the first step ran; the second waits for the game");
+  assert.deepEqual(first.scheduled(), [], "nothing is scheduled before the choice");
+  const [id] = [...(first as unknown as { plans: Map<string, unknown> }).plans.keys()];
+  assert.equal(first.schedule("c1", id!, "free"), true);
+  assert.equal(file.length, 1, "saved when it was scheduled");
+
+  // KesherAI restarts: a new gate reads the file.
+  updates.length = 0;
+  const second = new ChatGate({ settings: () => settings, ask: () => ask, modelId: () => "g", paused: () => false, pc, planStartDelayMs: 0, store });
+  assert.equal(await second.restore((chatId) => (chatId === "c1" ? chat("c1") : undefined)), 1);
+  assert.deepEqual(second.scheduled().map((x) => [x.id, x.chatId, x.stepId, x.afterFree]), [[id, "c1", "s2", true]]);
+  assert.ok(!updates.some((u) => u.phase === "start"), "the plan does not say it started again");
+  game = false;
+  await until(() => updates.some((u) => u.phase === "done"));
+  assert.deepEqual(ran, ["s1", "s2"], "s1 was not run again");
+  assert.deepEqual(file, [], "a finished plan leaves the file");
+
+  // A plan whose chat is gone is dropped, and a damaged file gives nothing.
+  file = [{ planId: "x", chatId: "gone", plan: { steps: [step("s1", "image", "image")] }, snapshot: { states: {}, results: {}, stepId: "s1", afterFree: true } }, { nonsense: true }];
+  const third = new ChatGate({ settings: () => settings, ask: () => ask, modelId: () => "g", paused: () => false, pc, planStartDelayMs: 0, store });
+  assert.equal(await third.restore(() => undefined), 0);
+  assert.deepEqual(file, []);
+});

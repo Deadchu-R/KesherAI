@@ -133,6 +133,19 @@ describe("capTools", () => {
   });
 });
 
+describe("capTools keepCore (local engine)", () => {
+  const names = (n: number, p: string) => Array.from({ length: n }, (_, i) => ({ name: `${p}${i}` }));
+  const core = names(24, "c").map((t) => t.name);
+  test("24 core tools and a cap of 24: every core tool stays, in order, however many tools a message loads", () => {
+    const rank = new Map(names(10, "x").map((t, i) => [t.name, 5 + i] as const));
+    const tools = [...names(24, "c"), ...names(10, "x")];
+    const r = capTools(tools, { core, rank, since: 4, cap: 24, keepCore: true });
+    assert.deepEqual(r.keep.slice(0, 24).map((t) => t.name), core);
+    assert.equal(r.keep.length, 24 + 6);
+    assert.deepEqual(r.keep.slice(24).map((t) => t.name), ["x4", "x5", "x6", "x7", "x8", "x9"], "the newest loads fit");
+  });
+});
+
 describe("list_files dropped entirely when pruned", () => {
   test("old list_files becomes a short drop marker", () => {
     const lf1: AgentMessage = { role: "tool", toolCallId: "lf1", toolName: "list_files", content: "file1.txt\nfile2.txt\nfile3.txt\n" };

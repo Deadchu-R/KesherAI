@@ -17,7 +17,8 @@ import { classifyMessage, lightTools, type GateDecision, type GateRoute } from "
 import { gateModelTurn } from "./gate-turn.js";
 import { MEDIA_KINDS, type ManifestEntry } from "./manifest.js";
 import { askPlan, planOrder, type GatePlan } from "./plan.js";
-import { PlanRunner, type GateActionResult, type PlanRunnerDeps } from "./plan-runner.js";
+import { PlanRunner, type GateActionResult, type PlanRunnerDeps, type PlanSnapshot } from "./plan-runner.js";
+import { checkStored, type GateStore, type StoredPlan } from "./gate-store.js";
 import { translateInput } from "./translate-in.js";
 
 /** Seconds a new plan waits before its first step, so its order can still be changed on the card. */
@@ -88,6 +89,8 @@ export interface ChatGateDeps {
   warm?(): Promise<void>;
   /** The PC side of the plans. */
   pc: GatePc;
+  /** Where scheduled plan steps are kept across restarts (none: they live in memory only, as in tests). */
+  store?: Pick<GateStore, "load" | "save">;
   /** Translates one sentence into Hebrew (the translator), when there is one. */
   translate?(sentence: string, signal: AbortSignal): Promise<string>;
   /** Time before a plan's first step (ms; default {@link PLAN_START_DELAY_MS}; tests pass 0). */
@@ -283,31 +286,75 @@ export class ChatGate {
       return undefined;
     }
     const planId = `p${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-    const { unloadMedia, unloadMain, ...pc } = this.deps.pc;
-    const runner = new PlanRunner(check.plan, {
-      ...pc,
-      model: (name) => models.find((m) => m.name === name),
-      load: (entry, sig) => (entry.path ? chat.loadModel(entry, sig) : Promise.resolve()),
-      // Media engines go right after their step; the chat model only after a failure (to free memory for the retry).
-      unload: (entry) => (MEDIA_KINDS.has(entry.kind) ? unloadMedia() : unloadMain()),
-      run: (step, inputs, sig) => chat.runStep(step, inputs, sig),
-      emit: (update, line) => chat.emit(planId, update, line),
-      models: () => models,
-      // In the chat a busy PC waits for the user's choice (smaller model / wait / schedule) instead of starting alone.
-      holdWhenBusy: true,
-      startDelayMs: this.deps.planStartDelayMs ?? PLAN_START_DELAY_MS,
-    });
-    this.plans.set(planId, { chatId: chat.chatId, runner });
-    // It runs after this turn's answer is posted (its first step after a short delay, for reordering); the chat stays free.
-    setTimeout(() => {
-      void runner.start().catch((e: Error) => this.deps.log?.(`gate: plan ${planId} failed: ${e.message}`)).finally(() => this.plans.delete(planId));
-    }, 0);
+    this.launch(planId, check.plan, chat, models);
     const summary = planSummary(check.plan, hasHebrew(text));
     const turn: ModelTurn = async (_req, _signal, onText) => {
       onText(summary);
       return { text: summary, toolCalls: [] };
     };
     return { modelId: this.deps.modelId(), model: turn, tools: [] };
+  }
+
+  /**
+   * Makes the runner of a plan and starts it a moment later (after this turn's answer is posted); the chat stays free.
+   *
+   * @param planId - The plan's id.
+   * @param plan - A checked plan.
+   * @param chat - The chat's models, loading, steps and event channel.
+   * @param models - The chat's models as the plan was made (steps keep their state, e.g. loaded).
+   * @param resume - A saved plan going on from its scheduled step (it does not say "started" again).
+   */
+  private launch(planId: string, plan: GatePlan, chat: PlanChat, models: ManifestEntry[], resume?: PlanSnapshot): void {
+    const { unloadMedia, unloadMain, ...pc } = this.deps.pc;
+    const runner = new PlanRunner(plan, {
+      ...pc,
+      model: (name) => models.find((m) => m.name === name),
+      load: (entry, sig) => (entry.path ? chat.loadModel(entry, sig) : Promise.resolve()),
+      // Media engines go right after their step; the chat model only after a failure (to free memory for the retry).
+      unload: (entry) => (MEDIA_KINDS.has(entry.kind) ? unloadMedia() : unloadMain()),
+      run: (step, inputs, sig) => chat.runStep(step, inputs, sig),
+      // Each change of the card may change what is waiting for its time: keep the file in step.
+      emit: (update, line) => (chat.emit(planId, update, line), this.save()),
+      models: () => models,
+      // In the chat a busy PC waits for the user's choice (smaller model / wait / schedule) instead of starting alone.
+      holdWhenBusy: true,
+      startDelayMs: this.deps.planStartDelayMs ?? PLAN_START_DELAY_MS,
+    });
+    if (resume) runner.restore(resume);
+    this.plans.set(planId, { chatId: chat.chatId, runner });
+    setTimeout(() => {
+      void runner.start().catch((e: Error) => this.deps.log?.(`gate: plan ${planId} failed: ${e.message}`)).finally(() => (this.plans.delete(planId), this.save()));
+    }, 0);
+  }
+
+  /**
+   * Puts back the plan steps that were scheduled for later when KesherAI closed: each goes on waiting for its time in
+   * its chat and shows in the Scheduled list again. A plan whose chat is gone is dropped.
+   *
+   * @param chatFor - A chat's models and tools by id, or undefined when that chat no longer exists.
+   * @returns How many plans were restored.
+   */
+  async restore(chatFor: (chatId: string) => PlanChat | undefined): Promise<number> {
+    let n = 0;
+    for (const saved of (this.deps.store?.load() ?? []).map(checkStored)) {
+      const chat = saved && !this.plans.has(saved.planId) ? chatFor(saved.chatId) : undefined;
+      if (!saved || !chat) continue;
+      this.launch(saved.planId, saved.plan, chat, await chat.manifest().catch(() => []), saved.snapshot);
+      n++;
+    }
+    this.save();
+    return n;
+  }
+
+  /** Writes every plan that has a step waiting for its time (and so removes the ones that no longer do). */
+  private save(): void {
+    if (!this.deps.store) return;
+    const items: StoredPlan[] = [];
+    for (const [planId, p] of this.plans) {
+      const snapshot = p.runner.snapshot();
+      if (snapshot) items.push({ planId, chatId: p.chatId, plan: p.runner.plan, snapshot });
+    }
+    this.deps.store.save(items);
   }
 
   /**
@@ -372,7 +419,9 @@ export class ChatGate {
    * @returns Whether a step was waiting.
    */
   schedule(chatId: string, planId: string, when: number | "free"): boolean {
-    return !!this.runner(chatId, planId)?.schedule(when);
+    const ok = !!this.runner(chatId, planId)?.schedule(when);
+    if (ok) this.save();
+    return ok;
   }
 
   /**
@@ -382,7 +431,9 @@ export class ChatGate {
    * @returns Whether it was scheduled.
    */
   unschedule(planId: string): boolean {
-    return !!this.plans.get(planId)?.runner.unschedule();
+    const ok = !!this.plans.get(planId)?.runner.unschedule();
+    if (ok) this.save();
+    return ok;
   }
 
   /**
@@ -392,18 +443,20 @@ export class ChatGate {
    */
   reschedule(planId: string, when: number | "free"): boolean {
     const p = this.plans.get(planId);
-    return !!p && p.runner.wait()?.choices.mode === "scheduled" && p.runner.schedule(when);
+    const ok = !!p && p.runner.wait()?.choices.mode === "scheduled" && p.runner.schedule(when);
+    if (ok) this.save();
+    return ok;
   }
 
   /** @returns Every scheduled plan step, for the unified Scheduled list. */
   scheduled(): GateScheduled[] {
     const out: GateScheduled[] = [];
     for (const [planId, p] of this.plans) {
-      const w = p.runner.wait();
-      if (w?.choices.mode !== "scheduled") continue;
-      const step = p.runner.plan.steps.find((s) => s.id === w.stepId);
-      if (!step) continue;
-      out.push({ id: planId, chatId: p.chatId, stepId: step.id, title: step.input.slice(0, 120), kind: step.kind, ...(w.choices.at !== undefined ? { due: w.choices.at } : {}), afterFree: !!w.choices.afterFree });
+      // The snapshot, not the wait: a restored plan is listed before its first check of the PC.
+      const snap = p.runner.snapshot();
+      const step = snap && p.runner.plan.steps.find((x) => x.id === snap.stepId);
+      if (!snap || !step) continue;
+      out.push({ id: planId, chatId: p.chatId, stepId: step.id, title: step.input.slice(0, 120), kind: step.kind, ...(snap.at !== undefined ? { due: snap.at } : {}), afterFree: !!snap.afterFree });
     }
     return out;
   }

@@ -1680,6 +1680,11 @@ export class ConversationManager {
    * @param id - The chat.
    * @returns The chat's side of the plan.
    */
+  /** Puts back the gate's plan steps that were scheduled for later (gate/gate-store.ts); a plan of a deleted chat is dropped. */
+  async restoreGatePlans(): Promise<void> {
+    await this.gate?.restore((chatId) => (this.deps.library.summary(chatId) ? this.planChat(chatId) : undefined)).catch(() => undefined);
+  }
+
   private planChat(id: string): PlanChat {
     const loadedIds = new Map<string, string>();
     const chatTools = () => this.toolsFor(this.deps.library.summary(id)?.kind ?? "chat", id).tools;

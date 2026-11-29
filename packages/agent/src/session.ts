@@ -1500,7 +1500,9 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
    * @returns The answer, or undefined when the main model should take over.
    */
   private async askGate(gate: { model: ModelTurn; tools: ReadonlySet<string> }, conversation: AgentMessage[], signal: AbortSignal, onText: (text: string) => void): Promise<Awaited<ReturnType<ModelTurn>> | undefined> {
-    const tools = this.specs().filter((t) => gate.tools.has(t.name));
+    // Straight from the registry, not specs(): offering the light tools to the gate must not load them into the big
+    // model's list (a fallback or a "big" turn then keeps its list, and the engine its prompt cache).
+    const tools = sortSpecs([...this.tools.values()].map((t) => t.spec).filter((t) => gate.tools.has(t.name)));
     const r = await gate.model({ messages: gateView(conversation), tools }, signal, onText).catch(() => undefined);
     if (!r || signal.aborted) return undefined;
     if (!r.text.trim() && !r.toolCalls.length) return undefined;
@@ -1528,9 +1530,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       msg.content = r.input + msg.content.slice(text.length);
       this.push({ type: "gate_input", text: r.input });
     }
-    // The router's first pick ranks highest (loaded last). The gate's light tools are loaded too, so it is offered them.
+    // The router's first pick ranks highest (loaded last).
     for (const name of [...r.tools].reverse()) if (this.tools.has(name)) this.loadTool(name);
-    for (const name of r.gate?.tools ?? []) if (this.tools.has(name)) this.loadTool(name);
     if (r.small && sizeOf(this.messages) <= SMALL_TURN_CHARS && !this.messages.at(-1)?.images?.length) this.smallTurn = r.small;
     const last = this.messages.at(-1);
     if (r.note && last?.role === "user") last.content += `\n\n${r.note}`;
@@ -1553,7 +1554,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     // the core ones, so loading one changes only the end of the list.
     const loaded = [...all.filter((t) => core.includes(t.name)), ...all.filter((t) => !core.includes(t.name) && this.loadedTools.has(t.name))];
     // The per-turn cap: past it, the lowest-ranked tools are listed by name in more_tools like the unloaded ones.
-    const { keep: full, over } = capTools(loaded, { core, rank: this.toolRank, since: this.rankSince, cap: this.toolCap?.() ?? DEFAULT_TOOL_CAP });
+    const { keep: full, over } = capTools(loaded, { core, rank: this.toolRank, since: this.rankSince, cap: this.toolCap?.() ?? DEFAULT_TOOL_CAP, keepCore: !!this.stablePrefix?.() });
     this.lastCappedChars = over.length ? JSON.stringify(loaded.filter((t) => over.includes(t.name))).length : 0;
     const rest = all.filter((t) => !full.includes(t));
     const stable = [...always, ...full.filter((t) => core.includes(t.name))];

@@ -233,6 +233,9 @@ export function pinnedBefore(messages: readonly AgentMessage[], pinned: Readonly
 /** Tool instructions sent in full per turn when nothing else is set (Settings → Models → the model team). */
 export const DEFAULT_TOOL_CAP = 24;
 
+/** The fewest non-core tools a local engine's chat keeps in full, whatever the cap (see capTools keepCore). */
+export const MIN_EXTRA_TOOLS = 6;
+
 /**
  * The per-turn cap on loaded tools: which tools go to the model in full when there are more than `cap`. Ranked: the
  * tools this message loaded (routed, named, or asked for with more_tools; newest first), then the chat's core tools
@@ -244,9 +247,20 @@ export const DEFAULT_TOOL_CAP = 24;
  * @param opts.rank - When each loaded tool was last loaded (higher is newer).
  * @param opts.since - The rank at the start of this message (higher ranks were loaded by it).
  * @param opts.cap - The most tools in full.
+ * @param opts.keepCore - A local engine (prompt cache): the core tools are exempt from the cap and never leave, so
+ *   the start of the tool list is the same every turn; the cap then limits only the tools loaded beyond them (at
+ *   least {@link MIN_EXTRA_TOOLS}, so a message's own tools still fit when the core set alone fills the cap).
  * @returns The tools to keep (prompt order) and the names left for more_tools.
  */
-export function capTools<T extends { name: string }>(full: readonly T[], opts: { core: readonly string[]; rank: ReadonlyMap<string, number>; since: number; cap: number }): { keep: T[]; over: string[] } {
+export function capTools<T extends { name: string }>(full: readonly T[], opts: { core: readonly string[]; rank: ReadonlyMap<string, number>; since: number; cap: number; keepCore?: boolean }): { keep: T[]; over: string[] } {
+  if (opts.keepCore) {
+    const core = full.filter((t) => opts.core.includes(t.name));
+    const room = Math.max(MIN_EXTRA_TOOLS, Math.floor(opts.cap) - core.length);
+    const extra = full.filter((t) => !opts.core.includes(t.name));
+    // Newest load first (a higher rank was loaded later); the kept ones stay in prompt order.
+    const kept = new Set([...extra].sort((a, b) => (opts.rank.get(b.name) ?? -1) - (opts.rank.get(a.name) ?? -1)).slice(0, room).map((t) => t.name));
+    return { keep: full.filter((t) => !extra.includes(t) || kept.has(t.name)), over: extra.filter((t) => !kept.has(t.name)).map((t) => t.name) };
+  }
   const limit = Math.max(1, Math.floor(opts.cap), full.filter((t) => opts.core.includes(t.name)).length);
   if (full.length <= limit) return { keep: [...full], over: [] };
   const score = (name: string): number => {

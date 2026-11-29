@@ -10,6 +10,7 @@ import type { GpuGuard } from "../gpu-guard.js";
 import { heavyGate } from "../heavy-gate.js";
 import type { Translator } from "../translate.js";
 import { ChatGate } from "../gate/chat-gate.js";
+import { GateStore } from "../gate/gate-store.js";
 import { quantFactor } from "../gate/manifest.js";
 import type { AskJson } from "../tool-router.js";
 import { CPU_PROVIDER, type CpuModels } from "./build-cpu-pool.js";
@@ -26,6 +27,7 @@ const GATE_MAX_TOKENS = 900;
  * @param p.engine - The main engine's state (its loaded file, for the memory KesherAI could free).
  * @param p.lightProfile - The heavy-app watch (a game or a heavy program running).
  * @param p.translator - KesherAI's translator.
+ * @param p.scheduledFile - Where plan steps scheduled for later are kept (gate-scheduled.json).
  * @param p.log - Logs a line.
  * @returns The gate.
  */
@@ -36,6 +38,7 @@ export function buildGate(p: {
   engine: () => { running: boolean; modelPath?: string | undefined };
   lightProfile: () => { pausesInbox(): string[] } | undefined;
   translator: () => Translator | undefined;
+  scheduledFile: string;
   log: (line: string) => void;
 }): ChatGate {
   const ask: AskJson = async (system, user, schema, signal) => {
@@ -48,6 +51,7 @@ export function buildGate(p: {
     settings: () => p.config.gate,
     ask: () => (p.config.gate.on && p.cpu.enabled() ? ask : undefined),
     modelId: () => `${CPU_PROVIDER}/gate`,
+    store: new GateStore(p.scheduledFile),
     paused: () => {
       const st = p.cpu.pool.status();
       return st.stopped || st.throttle === "pause";
