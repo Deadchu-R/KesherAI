@@ -4974,6 +4974,13 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .scheduled-main { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
 .scheduled-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .scheduled-actions button { min-height: 36px; }
+.scheduled-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.scheduled-chip { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--border-strong, rgba(127,127,127,.4)); background: transparent; color: var(--muted); }
+.scheduled-chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
+.scheduled-edit { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px; border-radius: 8px; background: var(--panel-2, rgba(127,127,127,.1)); }
+.scheduled-edit select, .scheduled-edit input, .scheduled-edit button { min-height: 40px; max-width: 100%; }
+.scheduled-edit input[type="number"] { width: 5em; }
+.scheduled-err { color: var(--danger, #e5484d); flex: 1 1 100%; }
 .scheduled-run { padding: 10px 0; border-top: 1px solid var(--border, rgba(127,127,127,.2)); display: grid; gap: 2px; }
 .scheduled-run[data-failed] .scheduled-excerpt { color: var(--danger, #e5484d); }
 .scheduled-excerpt { overflow-wrap: anywhere; }

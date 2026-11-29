@@ -33,3 +33,31 @@ test("the Scheduled page's API: list, pause, resume, run now, past runs, delete"
   assert.equal((await app.inject({ method: "DELETE", url: `/api/scheduled/${t.id}` })).statusCode, 404);
   await app.close();
 });
+
+const T0 = Date.parse("2026-11-15T01:00:00Z");
+
+test("the reschedule routes change a timer and a task, say 400 with what to fix, and 404 for an unknown id", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-timers-"));
+  const timers = new ChatTimers(join(dir, "timers.json"), { send: async () => undefined, exists: async () => true }, () => T0);
+  const app = Fastify();
+  await timerRoutes(app, timers, () => "My chat");
+  const timer = (await timers.add("c1", "Check", T0 + 60_000)) as { id: string };
+  const task = (await timers.schedule("c1", { name: "News", prompt: "Go", when: "daily 08:30" })) as { id: string };
+  const post = (url: string, payload: unknown) => app.inject({ method: "POST", url, payload: payload as object });
+
+  const ok = await post(`/api/timers/${timer.id}/reschedule`, { at: "2026-11-16T09:00:00Z" });
+  assert.equal(ok.statusCode, 200);
+  assert.equal(ok.json().due, Date.parse("2026-11-16T09:00:00Z"));
+  assert.equal((await post(`/api/timers/${timer.id}/reschedule`, { at: "2020-01-01T00:00:00Z" })).statusCode, 400);
+  assert.match((await post(`/api/timers/${timer.id}/reschedule`, {})).json().error, /Give "in"|date and time/);
+  assert.equal((await post("/api/timers/nope/reschedule", { at: "2026-11-16T09:00:00Z" })).statusCode, 404);
+
+  const t = await post(`/api/scheduled/${task.id}/reschedule`, { when: "weekdays 09:00" });
+  assert.equal(t.json().when, "weekdays 09:00");
+  assert.equal((await post(`/api/scheduled/${task.id}/reschedule`, { when: "whenever" })).statusCode, 400);
+  assert.equal((await post("/api/scheduled/nope/reschedule", { when: "daily 09:00" })).statusCode, 404);
+
+  const list = (await app.inject({ url: "/api/timers" })).json().timers as Array<{ convTitle: string }>;
+  assert.equal(list[0]!.convTitle, "My chat");
+  await app.close();
+});

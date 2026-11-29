@@ -270,6 +270,41 @@ export class ChatTimers {
     return t;
   }
 
+  /**
+   * Changes when a waiting timer or a scheduled task runs (the Scheduled list's "change time"). The same rules as
+   * making one: a timer's `at` is 30 seconds to 30 days ahead; a scheduled task's `when` is read by
+   * {@link parseSchedule} (a repeat, or one ISO time), and a one-time task may be given `at`. The next run is worked
+   * out again from now; a paused task stays paused.
+   *
+   * @param id - The timer or scheduled task.
+   * @param change - `at`: a date and time (ISO; no zone = this computer's); `when`: a schedule text, scheduled tasks only.
+   * @returns The changed item, an error message (what to fix) or undefined when it is gone.
+   */
+  async reschedule(id: string, change: { at?: unknown; when?: unknown }): Promise<ChatTimer | string | undefined> {
+    const t = this.list_.find((x) => x.id === id);
+    if (!t) return undefined;
+    const now = this.now();
+    if (!isScheduled(t)) {
+      // A one-shot timer: only a new time.
+      const due = parseWhen({ at: change.at }, now);
+      if (typeof due === "string") return due;
+      t.due = due;
+    } else {
+      const text = typeof change.when === "string" && change.when.trim() ? change.when : typeof change.at === "string" ? change.at : undefined;
+      if (change.at !== undefined && change.when === undefined) {
+        // `at` moves a one-time task only; a repeating one is given its new rule in `when`.
+        const old = parseSchedule(t.when, 0);
+        if (typeof old === "string" || old.t !== "once") return 'This task repeats: give its new schedule as "when" (e.g. "daily 08:30").';
+      }
+      const sc = parseSchedule(text, now);
+      if (typeof sc === "string") return sc;
+      t.when = scheduleText(sc);
+      t.due = nextRun(sc, now);
+    }
+    await this.save();
+    return t;
+  }
+
   /** Runs a scheduled task now (its schedule is not moved). @returns Whether the task exists. */
   async runNow(id: string): Promise<boolean> {
     const t = this.list_.find((x) => x.id === id);

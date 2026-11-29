@@ -126,3 +126,42 @@ test("check_back_later: at most CHECKBACKS_PER_DAY set per chat in a day, so a w
   now += 24 * 3_600_000;
   assert.ok(typeof (await timers.add("c1", "build?", now + 60_000, "checkback")) !== "string", "a day later it may wait again");
 });
+
+test("reschedule moves a one-shot timer and a scheduled task, with the same rules as making them", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-timers-"));
+  const now = T0;
+  const timers = new ChatTimers(join(dir, "timers.json"), { send: async () => undefined, exists: async () => true }, () => now);
+  const timer = (await timers.add("c1", "Check the build", T0 + 60_000)) as { id: string; due: number };
+  const task = (await timers.schedule("c1", { name: "News", prompt: "Summarise", when: "daily 08:30" })) as { id: string; due: number };
+  const once = (await timers.schedule("c1", { name: "Once", prompt: "Do it", when: "2026-11-20T09:00" })) as { id: string };
+
+  // a timer: a new time; the past, too soon, too far and an unreadable time are refused with a message; unknown id is undefined
+  const r1 = (await timers.reschedule(timer.id, { at: "2026-11-16T09:00:00Z" })) as { due: number };
+  assert.equal(r1.due, Date.parse("2026-11-16T09:00:00Z"));
+  assert.match(String(await timers.reschedule(timer.id, { at: "2020-01-01T00:00:00Z" })), /30 seconds/);
+  assert.match(String(await timers.reschedule(timer.id, { at: "2027-06-01T00:00:00Z" })), /30 days/);
+  assert.match(String(await timers.reschedule(timer.id, { at: "soon" })), /date and time/);
+  assert.equal(timers.list().find((x) => x.id === timer.id)!.due, r1.due, "a refused change leaves the time alone");
+  assert.equal(await timers.reschedule("nope", { at: "2026-11-16T09:00:00Z" }), undefined);
+
+  // a repeating task: a new rule, the next run counted again from now
+  const r2 = (await timers.reschedule(task.id, { when: "every 6 hours" })) as { due: number; when: string };
+  assert.equal(r2.when, "every 6 hours");
+  assert.equal(r2.due, now + 6 * 3_600_000);
+  const r3 = (await timers.reschedule(task.id, { when: "weekly mon 18:00" })) as { due: number; when: string };
+  assert.equal(r3.when, "weekly mon 18:00");
+  assert.ok(r3.due > now && new Date(r3.due).getDay() === 1 && new Date(r3.due).getHours() === 18);
+  assert.match(String(await timers.reschedule(task.id, { when: "every 0 hours" })), /once an hour/);
+  assert.match(String(await timers.reschedule(task.id, { when: "2020-01-01T09:00" })), /passed/);
+  assert.match(String(await timers.reschedule(task.id, { at: "2026-12-01T09:00" })), /repeats/, "a repeating task is moved by its rule, not by a time");
+
+  // a one-time task takes `at`; a paused one stays paused
+  await timers.setPaused(once.id, true);
+  const r4 = (await timers.reschedule(once.id, { at: "2026-12-01T09:00" })) as { due: number; paused?: boolean };
+  assert.equal(r4.due, Date.parse("2026-12-01T09:00"));
+  assert.equal(r4.paused, true);
+
+  // kept on disk
+  const saved = JSON.parse(await readFile(join(dir, "timers.json"), "utf8")) as Array<{ id: string; when?: string }>;
+  assert.equal(saved.find((x) => x.id === task.id)!.when, "weekly mon 18:00");
+});

@@ -8,6 +8,10 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { Menu, MenuItem, MenuLabel } from "../ui/Menu";
 import { LineIcon } from "../ui/Glyph";
+import {
+  buildRepeat, filterCounts, fromLocalInput, mergeScheduled, parseRepeat, relativeParts, toLocalInput, WEEK_DAYS,
+  type RepeatKind, type RepeatParts, type ScheduledFilter, type ScheduledRow, type TaskItem, type TimerItem,
+} from "./scheduled-merge";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -113,38 +117,149 @@ export function ScheduledButton({ convId }: { convId: string }) {
   );
 }
 
+/** Both sources of the unified list, kept fresh, with the actions of every row (computer and phone alike). */
+function useScheduledAll() {
+  const [tasks, setTasks] = useState<TaskItem[] | undefined>();
+  const [timers, setTimers] = useState<TimerItem[] | undefined>();
+  const load = useCallback(() => {
+    void api<{ scheduled: TaskItem[] }>("/api/scheduled").then((r) => setTasks(r.scheduled), () => undefined);
+    void api<{ timers: TimerItem[] }>("/api/timers").then((r) => setTimers(r.timers), () => undefined);
+  }, []);
+  useEffect(() => {
+    const tick = () => !document.hidden && load();
+    load();
+    const t = window.setInterval(tick, 30_000);
+    addEventListener("focus", tick);
+    return () => (window.clearInterval(t), removeEventListener("focus", tick));
+  }, [load]);
+  /** Pause, resume, run now or cancel one row; then look again. */
+  const act = (r: ScheduledRow, action: "pause" | "resume" | "run" | "delete") => {
+    const id = encodeURIComponent(r.id);
+    const base = r.source === "task" ? "/api/scheduled" : "/api/timers";
+    void (action === "delete" ? api(`${base}/${id}`, { method: "DELETE" }) : api(`${base}/${id}/${action}`, { method: "POST" })).then(
+      () => (action === "run" && toast(L("רץ עכשיו", "Running now")), load()),
+      (e: Error) => toast(e.message),
+    );
+  };
+  /** Sends a new time (`{at}`) or schedule (`{when}`); the server's 400 says what to fix. @returns Whether it was saved. */
+  const change = (r: ScheduledRow, body: { at: string } | { when: string }) =>
+    api(`${r.source === "task" ? "/api/scheduled" : "/api/timers"}/${encodeURIComponent(r.id)}/reschedule`, { method: "POST", body }).then(
+      () => (toast(L("הזמן עודכן", "Time changed")), load(), true),
+      (e: Error) => (toast(e.message), false),
+    );
+  return { tasks, timers, act, change };
+}
+
+/** @returns "in 3 h" / "3 h ago" in the interface language. */
+function relative(due: number): string {
+  const { n, unit, late } = relativeParts(due, Date.now());
+  const u = unit === "min" ? L("דק'", "min") : unit === "h" ? L("שעות", "h") : L("ימים", "d");
+  return late ? L(`לפני ${n} ${u}`, `${n} ${u} ago`) : L(`בעוד ${n} ${u}`, `in ${n} ${u}`);
+}
+
 /**
- * Settings › Scheduled: every scheduled task (name, chat, next run, last result) with Pause / Resume / Run now / Delete.
- * Works on the phone too (the buttons wrap under the name).
+ * The small "change time" editor under a row: a date and time for a one-time item, or the repeat rule (every day /
+ * weekdays / one weekday at HH:MM, or every N hours) for a repeating task. Saves through the server, whose message
+ * says what is wrong (a time in the past, an hour outside 1 to 168).
+ */
+function ChangeTime({ row, onSave, onClose }: { row: ScheduledRow; onSave: (body: { at: string } | { when: string }) => Promise<boolean>; onClose: () => void }) {
+  const rule = row.repeats && row.when ? parseRepeat(row.when) : undefined;
+  const [parts, setParts] = useState<RepeatParts>(rule ?? { kind: "daily", time: "09:00", day: "mon", hours: 6 });
+  const [at, setAt] = useState(toLocalInput(Math.max(row.due, Date.now() + 3_600_000)));
+  const [err, setErr] = useState<string>();
+  const save = async () => {
+    let body: { at: string } | { when: string };
+    if (row.repeats) {
+      const b = buildRepeat(parts);
+      if ("error" in b) return setErr(b.error === "hours" ? L("שעות: מספר שלם בין 1 ל-168", "Hours: a whole number from 1 to 168") : L("בחר שעה", "Pick a time"));
+      body = { when: b.when };
+    } else {
+      const b = fromLocalInput(at, Date.now());
+      if ("error" in b) return setErr(b.error === "past" ? L("הזמן חייב להיות לפחות 30 שניות קדימה", "The time must be at least 30 seconds ahead") : L("בחר תאריך ושעה", "Pick a date and time"));
+      body = { at: b.at };
+    }
+    setErr(undefined);
+    if (await onSave(body)) onClose();
+  };
+  const set = (p: Partial<RepeatParts>) => setParts({ ...parts, ...p });
+  const dayName = (d: string) => (getLocale() === "he" ? DAYS_HE[d] : d.replace(/^./, (c) => c.toUpperCase()));
+  return (
+    <div className="scheduled-edit" role="group" aria-label={L("שינוי זמן", "Change time")}>
+      {row.repeats ? (
+        <>
+          <select value={parts.kind} onChange={(e) => set({ kind: e.target.value as RepeatKind })} aria-label={L("חזרה", "Repeat")}>
+            <option value="daily">{L("כל יום", "Every day")}</option>
+            <option value="weekdays">{L("ימי חול", "Weekdays")}</option>
+            <option value="weekly">{L("פעם בשבוע", "Once a week")}</option>
+            <option value="every">{L("כל N שעות", "Every N hours")}</option>
+          </select>
+          {parts.kind === "weekly" && (
+            <select value={parts.day} onChange={(e) => set({ day: e.target.value })} aria-label={L("יום", "Day")}>
+              {WEEK_DAYS.map((d) => <option key={d} value={d}>{dayName(d)}</option>)}
+            </select>
+          )}
+          {parts.kind === "every" ? (
+            <label className="small">{L("כל", "Every")} <input type="number" min={1} max={168} value={parts.hours} onChange={(e) => set({ hours: Number(e.target.value) })} /> {L("שעות", "hours")}</label>
+          ) : (
+            <input type="time" value={parts.time} onChange={(e) => set({ time: e.target.value })} aria-label={L("שעה", "Time")} />
+          )}
+        </>
+      ) : (
+        <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} aria-label={L("תאריך ושעה", "Date and time")} />
+      )}
+      <button type="button" className="primary" onClick={() => void save()}>{L("שמירה", "Save")}</button>
+      <button type="button" onClick={onClose}>{L("ביטול", "Cancel")}</button>
+      {err && <span className="small scheduled-err" role="alert">{err}</span>}
+    </div>
+  );
+}
+
+/**
+ * Settings › Scheduled and the page in the chat: everything that waits for its time in one list, soonest first
+ * (repeating chat tasks and one-shot chat timers), with filter chips (all / repeating / one-time / paused). Each row
+ * shows what it does, its chat, the next run (relative and exact), the repeat rule in words and its state, and has
+ * Run now (tasks), Pause / Resume (tasks), Change time and Cancel (asks first). The buttons wrap under the name on a
+ * 390 px phone; remote uses the same routes.
  */
 export function ScheduledSection() {
-  const { items, act } = useScheduled();
+  const { tasks, timers, act, change } = useScheduledAll();
+  const [filter, setFilter] = useState<ScheduledFilter>("all");
   const [sure, setSure] = useState<string>();
+  const [editing, setEditing] = useState<string>();
+  const rows = tasks && timers ? mergeScheduled(tasks, timers, filter) : undefined;
+  const counts = tasks && timers ? filterCounts(tasks, timers) : undefined;
+  const CHIPS: Array<[ScheduledFilter, string]> = [["all", L("הכול", "All")], ["repeating", L("חוזרות", "Repeating")], ["once", L("חד-פעמיות", "One-time")], ["paused", L("מושהות", "Paused")]];
   return (
     <section className="card scheduled-page">
-      <h3>{L("משימות מתוזמנות", "Scheduled tasks")}</h3>
-      <p className="muted small">{L("משימות שביקשת מצ'אט (\"כל בוקר…\"): בכל פעם הן רצות בצ'אט ומעדכנות את הטלפון בסיום. אם המחשב היה כבוי הן רצות פעם אחת כשהוא עולה.", "Tasks you asked a chat for (\"every morning…\"): each run is a turn in the chat, and the phone is told when it ends. If the computer was off they run once when it starts.")}</p>
-      {items && !items.length && <p className="muted">{L("אין משימות מתוזמנות. בקש מצ'אט: \"כל בוקר ב-8:30 סכם לי את החדשות\".", "Nothing scheduled. Ask a chat: \"every morning at 8:30 summarise the news\".")}</p>}
-      {items?.map((x) => (
-        <div key={x.id} className="scheduled-row" data-paused={x.paused ? "1" : undefined}>
+      <h3>{L("מתוזמן", "Scheduled")}</h3>
+      <p className="muted small">{L("כל מה שמחכה לזמן שלו: משימות חוזרות (\"כל בוקר…\") וטיימרים חד-פעמיים מהצ'אט. אפשר לשנות שעה, להשהות, להריץ עכשיו או לבטל בלי לכתוב בצ'אט. אם המחשב היה כבוי הן רצות פעם אחת כשהוא עולה.", "Everything waiting for its time: repeating tasks (\"every morning…\") and one-time timers from a chat. Change the time, pause, run now or cancel without writing in the chat. If the computer was off they run once when it starts.")}</p>
+      <div className="scheduled-chips" role="group" aria-label={L("סינון", "Filter")}>
+        {CHIPS.map(([id, label]) => (
+          <button key={id} type="button" className="scheduled-chip" aria-pressed={filter === id} onClick={() => setFilter(id)}>{label}{counts ? ` ${counts[id]}` : ""}</button>
+        ))}
+      </div>
+      {rows && !rows.length && <p className="muted">{filter === "all" ? L("אין כלום מתוזמן. בקש מצ'אט: \"כל בוקר ב-8:30 סכם לי את החדשות\".", "Nothing scheduled. Ask a chat: \"every morning at 8:30 summarise the news\".") : L("אין כאן כלום.", "Nothing here.")}</p>}
+      {rows?.map((x) => (
+        <div key={x.key} className="scheduled-row" data-paused={x.paused ? "1" : undefined}>
           <div className="scheduled-main">
-            <b dir="auto">{x.name}</b>
-            <span className="muted small"> · {describeWhen(x.when)}{x.newChat ? ` · ${L("צ'אט חדש בכל פעם", "new chat each time")}` : ""}</span>
+            <b dir="auto">{x.title}</b>
+            <span className="muted small" dir="auto"> · {x.checkback ? L("חזרה לבדוק", "check-back") : x.repeats ? <bdi>{describeWhen(x.when ?? "")}</bdi> : L("חד-פעמי", "one time")}{x.newChat ? ` · ${L("צ'אט חדש בכל פעם", "new chat each time")}` : ""}</span>
             <div className="small muted" dir="auto">
               <a href={`#/c/${x.convId}`}>{x.convTitle || L("צ'אט", "Chat")}</a>
               {" · "}
-              {x.paused ? L("מושהה", "paused") : `${L("הבא", "next")}: ${stamp(x.due)}`}
-              {" · "}
-              {L("אחרון", "last")}: {resultText(x.lastResult)}{x.lastRun ? ` (${stamp(x.lastRun)})` : ""}
+              {x.paused ? L("מושהה", "paused") : <>{L("הבא", "next")}: <bdi>{relative(x.due)}</bdi> (<bdi>{stamp(x.due)}</bdi>)</>}
+              {x.source === "task" && <>{" · "}{L("אחרון", "last")}: {resultText(x.lastResult)}{x.lastRun ? <> (<bdi>{stamp(x.lastRun)}</bdi>)</> : ""}</>}
             </div>
           </div>
           <div className="scheduled-actions">
-            <button type="button" onClick={() => act(x.id, x.paused ? "resume" : "pause")}>{x.paused ? L("המשך", "Resume") : L("השהיה", "Pause")}</button>
-            <button type="button" onClick={() => act(x.id, "run")}>{L("הרץ עכשיו", "Run now")}</button>
-            <button type="button" className="danger" onClick={() => (sure === x.id ? (setSure(undefined), act(x.id, "delete")) : setSure(x.id))}>
-              {sure === x.id ? L("בטוח? מחיקה", "Sure? Delete") : L("מחיקה", "Delete")}
+            {x.source === "task" && <button type="button" onClick={() => act(x, x.paused ? "resume" : "pause")}>{x.paused ? L("המשך", "Resume") : L("השהיה", "Pause")}</button>}
+            {x.source === "task" && <button type="button" onClick={() => act(x, "run")}>{L("הרץ עכשיו", "Run now")}</button>}
+            <button type="button" aria-expanded={editing === x.key} onClick={() => setEditing(editing === x.key ? undefined : x.key)}>{L("שינוי זמן", "Change time")}</button>
+            <button type="button" className="danger" onClick={() => (sure === x.key ? (setSure(undefined), act(x, "delete")) : setSure(x.key))}>
+              {sure === x.key ? L("בטוח? ביטול", "Sure? Cancel it") : L("ביטול", "Cancel")}
             </button>
           </div>
+          {editing === x.key && <ChangeTime row={x} onSave={(b) => change(x, b)} onClose={() => setEditing(undefined)} />}
         </div>
       ))}
     </section>
@@ -196,7 +311,7 @@ export function ScheduledRuns() {
   );
 }
 
-/** The Scheduled page (#/scheduled): upcoming runs with Pause / Resume / Run now / Delete, then the past runs. */
+/** The Scheduled page (#/scheduled, also inside the chat): the unified list (Change time / Pause / Run now / Cancel), then the past runs. */
 export function ScheduledPage() {
   return (
     <div className="page stack">
