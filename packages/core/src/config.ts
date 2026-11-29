@@ -317,6 +317,9 @@ export const KesherConfigSchema = z.object({
           models: z.array(z.string().max(120)).max(10).default([]),
           // Heavy OpenCode tasks without sensitive content go to GhostCLI; absent: the older opencode.useRelay decides.
           takeHeavy: z.boolean().optional(),
+          // Run only in the 3-hour bands where it works well (learned, or the manual `hours`); off = every hour.
+          goodHoursOnly: z.boolean().default(true),
+          hours: z.array(z.number().int().min(0).max(7)).max(8).optional(),
         })
         .prefault({}),
       // Claude Code on this PC (claude-exec.ts): the user's own subscription; Run tap per task by default.

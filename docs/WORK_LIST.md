@@ -68,6 +68,7 @@ Finish one category, release it as a set, then the next. PC agents take the smal
    - ⬜ S4 per-step image budget (one after-frame by default; before/after on request), logged per step.
    - ⬜ S5 phone: still frames polled a few times a second first; H.264 only after measuring over Tailscale.
    - ⬜ S6 capture benchmark in Unity/Unreal/Godot (fps, latency, CPU/GPU at 720p) on the PC through KesherAI.
+   - ✅ (29.11) GhostCLI runs at its good hours: durable per-band stats (`relayHours`, decay 0.97/day, migrated from the log), good/weak/unknown rule, tasks wait or move elsewhere in a weak band, setting `ghostcli.goodHoursOnly` + manual `ghostcli.hours`, card section with 8 toggles (packages/shared/src/task-inbox.ts, packages/core/src/inbox-runner.ts, apps/web/src/settings/GhostCliHours.tsx; tests relay-hours.test.ts, inbox-ghostcli-hours.test.ts).
 5. **Task dispatcher on the CPU + its chat** (research r-20261128-06), with the phone model as the organizer.
 6. **The phone's own model** (Gemini Nano / LiteRT) as a provider when the PC is offline.
 7. **Travel assistant** (Roee moved it up 28.11 11:57): flights price calendar, stays and tours as three separate chat

@@ -3,7 +3,7 @@ import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { failoverBlock, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput } from "@kesher/shared";
+import { failoverBlock, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput } from "@kesher/shared";
 import type { AcpAgent, AcpHandlers, AcpPermission } from "./acp.js";
 import { optionFor } from "./acp-chat.js";
 import { changesVersion, checkPaths, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
@@ -181,6 +181,11 @@ interface Saved {
   relayLog?: RelayRun[];
   /** The relay's last small "are you there" message (every 15 minutes): it gets tasks only while this answered. */
   relayHealth?: RelayProbe;
+  /**
+   * The durable per-band results (8 bands of 3 hours, the PC's local day): kept beyond the 200-entry log, every count
+   * multiplied by 0.97 once a day (`decayedOn` = the local date of the last decay). Built once from `relayLog`.
+   */
+  relayHours?: { bands: RelayHourBand[]; decayedOn: string };
   /** Antigravity's quota, last read on this PC (every few minutes). */
   agQuota?: AntigravityQuota;
   /** Why the last reading of Antigravity's quota found nothing (shown on the page, to fix it from there). */
@@ -535,11 +540,58 @@ export class TaskInbox {
     return [...new Set([...pick, ...wanted, ...listed])];
   }
 
-  /** Why GhostCLI cannot take a task now, or undefined: turned off, no connection with a key, or today's cap reached. */
+  /** The PC's timezone offset now (minutes west of UTC, as `Date.getTimezoneOffset()`). */
+  private tzOffset(): number {
+    return new Date(this.now()).getTimezoneOffset();
+  }
+
+  /**
+   * The durable hour bands: built once from the relay log (the migration), then decayed once per local day
+   * (×0.97 for every day passed, at most a month at once).
+   */
+  private hourBook(): { bands: RelayHourBand[]; decayedOn: string } {
+    const tz = this.tzOffset();
+    const day = new Date(this.now() - tz * 60_000).toISOString().slice(0, 10);
+    const book = (this.saved.relayHours ??= { bands: relayHoursFromLog(this.saved.relayLog ?? [], tz), decayedOn: day });
+    if (book.decayedOn !== day) {
+      const days = Math.min(30, Math.max(1, Math.round((Date.parse(day) - Date.parse(book.decayedOn)) / 86_400_000) || 1));
+      book.bands = decayRelayHours(book.bands, days);
+      book.decayedOn = day;
+    }
+    return book;
+  }
+
+  /** Adds one availability check or task run to the durable hour bands. */
+  private noteHour(at: number, probe: boolean, ok: boolean): void {
+    const book = this.hourBook();
+    book.bands = addRelayHour(book.bands, at, this.tzOffset(), { probe, ok });
+  }
+
+  /**
+   * GhostCLI's schedule: which bands it may start tasks in (the manual list, else what it learned), and, while the
+   * current band is not allowed, when the next allowed one starts. With `goodHoursOnly` off it runs at every hour.
+   */
+  private ghostcliHours(): GhostcliHours {
+    const book = this.hourBook();
+    const a = allowedRelayBands(book.bands, this.gc.hours);
+    const on = this.gc.goodHoursOnly !== false;
+    const next = on ? nextAllowedBand(a.allowed, this.now(), this.tzOffset()) : undefined;
+    return { enabled: on, source: a.source, allowed: on ? a.allowed : a.allowed.map(() => true), verdicts: a.verdicts, manual: this.gc.hours ?? [], ...(next ? { waitingUntil: next.start } : {}) };
+  }
+
+  /** The local clock of a time on this PC ("12:00"), for the waiting note. */
+  private localClock(ms: number): string {
+    return new Date(ms - this.tzOffset() * 60_000).toISOString().slice(11, 16);
+  }
+
+  /** Why GhostCLI cannot take a task now, or undefined: turned off, no connection with a key, today's cap reached, or outside its good hours. */
   private ghostcliBlocked(): string | undefined {
     if (!this.gc.enabled) return "GhostCLI is off (Settings > Task inbox > GhostCLI).";
     if (!this.d.coder?.free?.ghostcli?.ready()) return "Waiting for the GhostCLI connection: add it with your key (Settings > Connections).";
     if (this.gcToday().used >= this.gc.dailyCap) return `Today's limit of ${this.gc.dailyCap} GhostCLI tasks is reached (Settings > Task inbox > GhostCLI).`;
+    // Outside its good hours (Roee, 29.11): the task waits; the checks and the cooldown clocks run on.
+    const wait = this.ghostcliHours().waitingUntil;
+    if (wait) return `ממתין לשעות הטובות של GhostCLI (מ-${this.localClock(wait)}) / Waiting for GhostCLI's good hours (from ${this.localClock(wait)})`;
     return undefined;
   }
 
@@ -552,7 +604,7 @@ export class TaskInbox {
     const order = this.gc.models.length ? this.gc.models : models;
     const until = order.length && order.every((m) => cooldowns[m]) ? Math.min(...order.map((m) => cooldowns[m]!)) : undefined;
     const h = this.saved.relayHealth;
-    return { ready, used: this.gcToday().used, ...(until ? { until } : {}), ...(Object.keys(cooldowns).length ? { cooldowns } : {}), models: models.slice(0, 100), ...(h ? { answering: h.ok, checkedAt: h.at } : {}) };
+    return { ready, hours: this.ghostcliHours(), used: this.gcToday().used, ...(until ? { until } : {}), ...(Object.keys(cooldowns).length ? { cooldowns } : {}), models: models.slice(0, 100), ...(h ? { answering: h.ok, checkedAt: h.at } : {}) };
   }
 
   /** Today's OpenCode Go count, reset at midnight (UTC, like Antigravity's). */
@@ -750,7 +802,9 @@ export class TaskInbox {
     const ocCapped = this.ocToday().used >= this.oc.dailyCap && !this.opencodeFreeOpen();
     const ocReady = this.oc.enabled && !!this.d.coder?.ready();
     // GhostCLI: today's cap or every model cooling down; it is a target only while its last check answered.
-    const gcCool = this.ghostcliAllCooling();
+    // Outside its good hours it is treated like a cooldown until the next allowed band, so failover sends tasks elsewhere.
+    const gcHours = this.ghostcliHours().waitingUntil;
+    const gcCool = this.ghostcliAllCooling() ?? gcHours;
     const gcCapped = this.gcToday().used >= this.gc.dailyCap;
     const gcReady = this.gc.enabled && !!this.d.coder?.free?.ghostcli?.ready() && this.saved.relayHealth?.ok !== false && (t.kind !== "research" || !!this.d.research?.viaModel);
     // Gemini (research): the free key's quota stop.
@@ -766,7 +820,7 @@ export class TaskInbox {
     return {
       antigravity: agOut ? { ...out(agUntil, `is out of quota${at(agUntil)}`), needsTap: true } : { open: mine("antigravity") || this.agQuotaLeft(), needsTap: true, ...left(this.today().used, this.s.dailyCap) },
       opencode: ocLimit || ocCapped ? out(ocLimit ?? midnight, ocLimit ? `plan limit${at(ocLimit)}` : "daily cap reached") : { open: mine("opencode") || ocReady, ...left(this.ocToday().used, this.oc.dailyCap) },
-      ghostcli: searchUntil ? { ...out(searchUntil, `web search blocked${at(searchUntil)}`), relay: true } : gcCool || gcCapped ? { ...out(gcCool ?? midnight, gcCool ? `cooling down${at(gcCool)}` : "daily cap reached"), relay: true } : { open: mine("ghostcli") || gcReady, relay: true, ...left(this.gcToday().used, this.gc.dailyCap) },
+      ghostcli: searchUntil ? { ...out(searchUntil, `web search blocked${at(searchUntil)}`), relay: true } : gcCool || gcCapped ? { ...out(gcCool ?? midnight, gcCool ? (gcCool === gcHours ? `outside its good hours${at(gcCool)}` : `cooling down${at(gcCool)}`) : "daily cap reached"), relay: true } : { open: mine("ghostcli") || gcReady, relay: true, ...left(this.gcToday().used, this.gc.dailyCap) },
       gemini: searchUntil ? { ...out(searchUntil, `web search blocked${at(searchUntil)}`), training: true } : gemUntil ? { ...out(gemUntil, `free limit reached${at(gemUntil)}`), training: true } : { open: mine("gemini") || !!this.d.research?.ready(), training: true },
       // The local model has no quota; it takes tasks through the board (self-work). It is the last choice (left 0).
       local: { open: mine("local") || !!this.d.board, left: 0 },
@@ -889,7 +943,7 @@ export class TaskInbox {
     this.loaded = true;
     try {
       const raw = JSON.parse(await readFile(this.d.file, "utf8")) as Saved;
-      this.saved = { tasks: Array.isArray(raw.tasks) ? raw.tasks : [], today: raw.today ?? { date: "", used: 0 }, ...(raw.quota ? { quota: raw.quota } : {}), ...(raw.geminiUntil ? { geminiUntil: raw.geminiUntil } : {}), ...(raw.searchUntil ? { searchUntil: raw.searchUntil } : {}), ...(raw.opencode ? { opencode: raw.opencode } : {}), ...(raw.ghostcli ? { ghostcli: raw.ghostcli } : {}), ...(raw.claude ? { claude: raw.claude } : {}), ...(raw.free ? { free: raw.free } : {}), ...(raw.lastFetch ? { lastFetch: raw.lastFetch } : {}), ...(Array.isArray(raw.relayLog) ? { relayLog: raw.relayLog } : {}), ...(raw.relayHealth ? { relayHealth: raw.relayHealth } : {}) };
+      this.saved = { tasks: Array.isArray(raw.tasks) ? raw.tasks : [], today: raw.today ?? { date: "", used: 0 }, ...(raw.quota ? { quota: raw.quota } : {}), ...(raw.geminiUntil ? { geminiUntil: raw.geminiUntil } : {}), ...(raw.searchUntil ? { searchUntil: raw.searchUntil } : {}), ...(raw.opencode ? { opencode: raw.opencode } : {}), ...(raw.ghostcli ? { ghostcli: raw.ghostcli } : {}), ...(raw.claude ? { claude: raw.claude } : {}), ...(raw.free ? { free: raw.free } : {}), ...(raw.lastFetch ? { lastFetch: raw.lastFetch } : {}), ...(Array.isArray(raw.relayLog) ? { relayLog: raw.relayLog } : {}), ...(raw.relayHealth ? { relayHealth: raw.relayHealth } : {}), ...(raw.relayHours?.bands?.length === 8 ? { relayHours: raw.relayHours } : {}) };
     } catch {
       this.saved = { tasks: [], today: { date: "", used: 0 } };
     }
@@ -2304,6 +2358,8 @@ export class TaskInbox {
         const model = answered[0] ?? candidates[0]!;
         const was = this.saved.relayHealth?.ok;
         this.saved.relayHealth = { at: this.now(), ok, ms: this.now() - t0, model, note, answered };
+        // Before the log gets the entry: the one-time migration reads the log, so it must not see this one twice.
+        this.noteHour(this.now(), true, ok);
         this.saved.relayLog = [...(this.saved.relayLog ?? []), { at: this.now(), id: "probe", model, status: (ok ? "probe-ok" : "probe-failed") as RelayRun["status"], ms: this.now() - t0 }].slice(-200);
         await this.save();
         // A model that answered is not cooling down any more (25.11: after a 502 the models stayed out for an hour
@@ -2328,6 +2384,7 @@ export class TaskInbox {
 
   /** Adds one relay attempt to the trial report (the last 200 are kept). */
   private noteRelay(r: RelayRun): void {
+    this.noteHour(r.at, false, r.status === "done" || r.status === "partial");
     this.saved.relayLog = [...(this.saved.relayLog ?? []), r].slice(-200);
     // A finished run shows it answers: that is the health reading now (no separate check message needed).
     if (r.status === "done" || r.status === "partial") this.saved.relayHealth = { ...this.saved.relayHealth, at: r.at, ok: true, ms: r.ms, model: r.model, note: "a task finished", answered: [r.model] };
