@@ -549,6 +549,7 @@ Order (from the deep research c-20261121-38, RESEARCH_LOG 2026-11-21; S first):
   holds Roee's Travelpayouts token; every KesherAI sends flight-price queries there (per-user rate limit, shared
   cache per route/month, the token never leaves the service); a personal key stays optional and wins when set.
   First: research Travelpayouts' terms for showing data to all app users through one partner token (Gemini).
+  Build it as an MCP server too (Roee 20:25), so Claude, Gemini and other MCP clients can search flights through it.
 ## Waiting on Roee 👤
 - ⬜ M (Roee 29.11 17:46) Gemini designs screens too: the prompt generator gets a "design" kind ("KesherAI#<n> design: <screen>")
   whose prompt carries KesherAI's design tokens (colours, fonts, radius, spacing from styles.css), the 390 px phone rule,
