@@ -32,6 +32,7 @@ import { findGameProjects, findScripts } from "../game-projects.js";
 import { SideChats } from "../side-chat.js";
 import { modelTurnFor } from "../model-turn.js";
 import { localCall } from "../local-call.js";
+import { ignoreQuickBody } from "./quick-body.js";
 
 const MODES: PermissionMode[] = ["plan", "ask", "auto-edit", "auto"];
 
@@ -1209,14 +1210,18 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
    * The long-wait notification's "Install now" button (no token: the one-time code is the key, as for quick-run):
    * installs through the same forced path as "Update now" while chats are working.
    */
-  app.post<{ Params: { code: string } }>("/api/quick-install/:code", async (req, reply) => {
-    if (!s.updateDrain?.useCode(req.params.code)) return reply.code(410).send({ error: "This button no longer works: the update was installed or the code is too old." });
-    try {
-      await s.resume?.save("update").catch(() => undefined);
-      return await s.updater.apply();
-    } catch (err) {
-      return reply.code(409).send({ error: (err as Error).message });
-    }
+  await app.register(async (scope) => {
+    // The phone posts it with no body but a form content type (quick-body.ts): accepted, the body ignored.
+    ignoreQuickBody(scope);
+    scope.post<{ Params: { code: string } }>("/api/quick-install/:code", async (req, reply) => {
+      if (!s.updateDrain?.useCode(req.params.code)) return reply.code(410).send({ error: "This button no longer works: the update was installed or the code is too old." });
+      try {
+        await s.resume?.save("update").catch(() => undefined);
+        return await s.updater.apply();
+      } catch (err) {
+        return reply.code(409).send({ error: (err as Error).message });
+      }
+    });
   });
   app.post<{ Body: { force?: boolean } | undefined }>("/api/updates/apply", async (req, reply) => {
     // Installing restarts KesherAI: a chat that is working would stop in the middle. Ask first.

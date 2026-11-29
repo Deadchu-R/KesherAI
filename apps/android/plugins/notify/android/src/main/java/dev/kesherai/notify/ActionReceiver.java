@@ -24,7 +24,8 @@ public class ActionReceiver extends BroadcastReceiver {
         PendingResult done = goAsync();
         Context app = context.getApplicationContext();
         new Thread(() -> {
-            int status = Http.send(app, "POST", path, null);
+            // An explicit JSON body: a bodyless POST goes out as a form post, which the computer once refused (415).
+            int status = Http.send(app, "POST", path, "{}");
             if (tag != null) NotificationManagerCompat.from(app).cancel(tag, 0);
             new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
                 boolean he = "iw".equals(java.util.Locale.getDefault().getLanguage()) || "he".equals(java.util.Locale.getDefault().getLanguage());
