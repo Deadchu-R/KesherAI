@@ -4,6 +4,7 @@ import { flightsText, staysText } from "./format.js";
 import { cleanFlightQuery, cleanStayQuery, NO_KEY_TEXT, type TravelService } from "./service.js";
 import { cleanStaySearch, type StaySearchService, type StaysResult } from "./stays.js";
 import { cleanTourSearch, type TourSearchService, type ToursResult } from "./tours.js";
+import { tripFromLink, type TripFromLinkResult, type TripLinkFetcher } from "./trip-from-link.js";
 import { TravelError, type FlightQuery, type StayQuery } from "./types.js";
 import { MAX_POLLS_PER_DAY, MAX_WATCHES, watchLabel, type TravelWatches, type Watch } from "./watches.js";
 
@@ -15,7 +16,7 @@ import { MAX_POLLS_PER_DAY, MAX_WATCHES, watchLabel, type TravelWatches, type Wa
 
 /** The one line the model gets when these tools are offered (the group's words decide when that is). */
 export const TRAVEL_NOTE =
-  "Travel: for the cheapest days of a month (price calendar, split tickets, self-transfer via a hub) use flight_prices; for flights or hotels on set dates use travel_search_flights / travel_search_stays (prices come back in shekels with the original currency; ★ marks El Al, Israir, Arkia); for where to sleep (hotel, hostel, dorm, apartment; near a place or the cheapest) use stay_search, and for organized tours and places to visit use tour_search: flights, stays and tours are three separate searches, run only the one the user asked for unless they ask for more; offer travel_watch for a price alert. You only search: never book, pay or enter card details, and say so if asked to.";
+  "Travel: for the cheapest days of a month (price calendar, split tickets, self-transfer via a hub) use flight_prices; for flights or hotels on set dates use travel_search_flights / travel_search_stays (prices come back in shekels with the original currency; ★ marks El Al, Israir, Arkia); for where to sleep (hotel, hostel, dorm, apartment; near a place or the cheapest) use stay_search, and for organized tours and places to visit use tour_search: flights, stays and tours are three separate searches, run only the one the user asked for unless they ask for more; when the user shares a YouTube or article link about a trip use trip_from_link to pull places, dates and prices from it into the trip context; offer travel_watch for a price alert. You only search: never book, pay or enter card details, and say so if asked to.";
 
 /** What the tools need. */
 export interface TravelToolDeps {
@@ -27,6 +28,8 @@ export interface TravelToolDeps {
   stays?: StaySearchService;
   /** Tour search the same way (tours.ts); without it there is no `tour_search`. */
   tours?: TourSearchService;
+  /** Fetcher for `trip_from_link`; without it the tool is not offered. */
+  linkFetcher?: TripLinkFetcher;
 }
 
 /** What `flight_prices` says without a Travelpayouts token (Hebrew and English; never asks for the key in the chat). */
@@ -347,23 +350,43 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
       },
     },
     {
-      risk: "read",
-      spec: {
-        name: "travel_watches",
-        description: "List the user's price watches (id, route, limit, last price), or pause / resume / delete one by id.",
-        inputSchema: { type: "object", properties: { action: { type: "string", enum: ["list", "pause", "resume", "delete"] }, id: { type: "string" } } },
-      },
-      async run(input) {
-        const action = String(input.action ?? "list");
-        if (action === "list") {
-          const all = await d.watches.all();
-          return { output: all.length ? all.map(watchLine).join("\n") : "No price watches yet." };
-        }
-        const id = String(input.id ?? "");
-        const ok = action === "delete" ? await d.watches.remove(id) : action === "pause" || action === "resume" ? await d.watches.setPaused(id, action === "pause") : undefined;
-        if (ok === undefined) return { output: "Error: action must be list, pause, resume or delete." };
-        return { output: ok ? `Done: ${action} ${id}.` : `Error: no watch with id "${id}".` };
-      },
-    },
-  ];
-}
+            risk: "read",
+            spec: {
+              name: "travel_watches",
+              description: "List the user's price watches (id, route, limit, last price), or pause / resume / delete one by id.",
+              inputSchema: { type: "object", properties: { action: { type: "string", enum: ["list", "pause", "resume", "delete"] }, id: { type: "string" } } },
+            },
+            async run(input) {
+              const action = String(input.action ?? "list");
+              if (action === "list") {
+                const all = await d.watches.all();
+                return { output: all.length ? all.map(watchLine).join("\n") : "No price watches yet." };
+              }
+              const id = String(input.id ?? "");
+              const ok = action === "delete" ? await d.watches.remove(id) : action === "pause" || action === "resume" ? await d.watches.setPaused(id, action === "pause") : undefined;
+              if (ok === undefined) return { output: "Error: action must be list, pause, resume or delete." };
+              return { output: ok ? `Done: ${action} ${id}.` : `Error: no watch with id "${id}".` };
+            },
+          },
+          ...(d.linkFetcher
+            ? [
+                {
+                  risk: "read",
+                  spec: {
+                    name: "trip_from_link",
+                    description: "Read a YouTube video (its public captions) or an article from a link and pull out the places, dates and prices it mentions, so they can be kept in the trip context. Returns a short summary for the model and a JSON surface with places (name, city, country), suggested days/order and any dates or prices. No cookies, no login; http(s) only; transcript ≤ 200 KB, page ≤ 2 MB, 15 s timeout.",
+                    inputSchema: { type: "object", properties: { url: { type: "string", description: "A YouTube or article https:// link." } }, required: ["url"] },
+                  },
+                  async run(input, ctx) {
+                    try {
+                      const r: TripFromLinkResult = await tripFromLink(String(input.url ?? ""), d.linkFetcher!, ctx.signal);
+                      return { output: r.summary, surface: { kind: "trip-from-link", data: r } };
+                    } catch (e) {
+                      return failure(e);
+                    }
+                  },
+                } as AgentTool,
+              ]
+            : []),
+        ];
+      }

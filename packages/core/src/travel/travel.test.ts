@@ -246,6 +246,9 @@ test("tools: search and watch end to end with a fake network; no key says where 
   const t = buildTravel(dir, () => s, async (title) => void sent.push(title), http);
   const tools = travelTools(t);
   assert.deepEqual(tools.map((x) => x.spec.name), ["flight_prices", "stay_search", "tour_search", "travel_search_flights", "travel_search_stays", "travel_watch", "travel_watches"]);
+    // trip_from_link is offered only when a linkFetcher is wired in.
+    const withLink = travelTools({ ...t, linkFetcher: { async fetch() { return { status: 200, type: "text/html", body: "" }; } } });
+    assert.ok(withLink.some((x) => x.spec.name === "trip_from_link"));
   const run = (name: string, input: Record<string, unknown>) => tools.find((x) => x.spec.name === name)!.run(input, { signal: new AbortController().signal } as never);
   const future = `${new Date().getFullYear() + 1}-03-12`;
   const out = (await run("travel_search_flights", { to: "FCO", depart: future })).output;
