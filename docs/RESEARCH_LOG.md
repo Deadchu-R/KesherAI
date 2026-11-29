@@ -5258,3 +5258,6 @@ process or dependency); `capturePage` + JPEG at most 10 a second, an unchanged p
 and record the result here.
 
 Stopped at: done.
+
+## 29.11 — Kimi K3 in C on 8 GB RAM (article Roee sent)
+An open-source C engine (kimi-k3-in-c, Apache-2.0) runs the 2.78T MoE Kimi K3 by streaming only the chosen experts from NVMe per token and loading the dense part layer by layer. Speed per its docs: ~26.5 s/token at 8 GB RAM, ~5.6 s/token at 128 GB+, 1.56 TB model file, CPU only, no tools or server. Verdict: not useful for KesherAI; the same idea (experts in RAM/disk, active part in memory) is already what llama.cpp's MoE expert offload gives us, much faster on 96 GB. No new tasks.
