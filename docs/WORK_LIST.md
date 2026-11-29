@@ -537,6 +537,10 @@ Order (from the deep research c-20261121-38, RESEARCH_LOG 2026-11-21; S first):
   relevant files (public repo on GitHub) and the code rules; the reader saves Gemini's answer as a patch proposal on a
   branch; an inbox executor (OpenCode / GhostCLI / local) adapts it to the real code, runs the tests and submits; Claude
   reviews before merge. Only non-sensitive tasks (same rule as the other outside providers).
+- ⬜ M (Roee 29.11 19:10) KesherAI ships a release itself, as a trial: an inbox "release" job (local model or OpenCode
+  through KesherAI) that follows the release recipe (docs/LEAD_GUIDE.md: merge reviewed branches, full tests, e2e, bump,
+  push main + release, watch CI partway, install on the PC, chat checks, the 3 updates) with Claude watching and able to
+  stop it; first run on a quiet set, Claude reviews every step; result into the usage log.
 ## Waiting on Roee 👤
 - ⬜ M (Roee 29.11 17:46) Gemini designs screens too: the prompt generator gets a "design" kind ("KesherAI#<n> design: <screen>")
   whose prompt carries KesherAI's design tokens (colours, fonts, radius, spacing from styles.css), the 390 px phone rule,
