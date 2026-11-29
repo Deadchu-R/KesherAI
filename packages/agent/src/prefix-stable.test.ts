@@ -60,6 +60,8 @@ test("two different chats send the same start of the request (system turn, then 
   assert.match(rb.messages[1]!.content, /\/data\/chats\/b\/outputs[\s\S]*pirate[\s\S]*כתוב לי סיפור קצר/);
   // The block ends by saying the message after it decides the reply language (english-reply chat check).
   assert.match(ra.messages[1]!.content, /language of the user's message that comes after this block[\s\S]*\[End of the instructions and context\]\n\nWhat is the weather/);
+  assert.match(ra.messages[1]!.content, /The user's message below is in English: reply in English\.\n\[End of the instructions/);
+  assert.match(rb.messages[1]!.content, /is in Hebrew: reply in Hebrew\./);
   assert.ok(!ra.messages[0]!.content.includes("/data/chats/a"));
   assert.ok(!ra.messages[0]!.content.includes("likes tea"));
 });

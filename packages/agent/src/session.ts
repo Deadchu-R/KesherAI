@@ -35,6 +35,20 @@ const CHAT_CONTEXT_CLOSE = "[End of the instructions and context]";
  * then answered in the block's language (chat check english-reply). The last line inside the block says which wins. */
 const CHAT_CONTEXT_LANGUAGE = "Reply in the language of the user's message that comes after this block, not in the language of this block.";
 
+/**
+ * The language line at the end of the chat-context block. A generic rule alone was not enough for a 27B local model
+ * (chat check english-reply still answered in Hebrew 1 run in 3 when the block held Hebrew), so when the message's
+ * letters clearly show its language the line names it.
+ *
+ * @param message - The user's message that follows the block.
+ */
+export function chatContextLanguage(message: string): string {
+  const hebrew = (message.match(/[\u0590-\u05FF]/g) ?? []).length;
+  const latin = (message.match(/[A-Za-z]/g) ?? []).length;
+  const named = hebrew === 0 && latin >= 8 ? "English" : latin === 0 && hebrew >= 4 ? "Hebrew" : "";
+  return named ? `${CHAT_CONTEXT_LANGUAGE} The user's message below is in ${named}: reply in ${named}.` : CHAT_CONTEXT_LANGUAGE;
+}
+
 /** Added to the system prompt in plan mode. */
 const PLAN_NOTE =
   "PLAN MODE is on. Do not change anything: no file edits, no commands that change things (those tools are refused). Look around with the read-only tools (list, read and search files) until you understand what is needed, ask the user with ask_user if a choice is theirs, then call present_plan with a clear, numbered plan. After that, stop and wait.";
@@ -1276,7 +1290,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     if (!sys.content.startsWith(fixed)) return out;
     const rest = sys.content.slice(fixed.length).trim();
     if (!rest) return out;
-    return [{ ...sys, content: fixed }, { ...out[1], content: `${CHAT_CONTEXT_OPEN}\n${rest}\n${CHAT_CONTEXT_LANGUAGE}\n${CHAT_CONTEXT_CLOSE}\n\n${out[1].content}` }, ...out.slice(2)];
+    return [{ ...sys, content: fixed }, { ...out[1], content: `${CHAT_CONTEXT_OPEN}\n${rest}\n${chatContextLanguage(out[1].content)}\n${CHAT_CONTEXT_CLOSE}\n\n${out[1].content}` }, ...out.slice(2)];
   }
 
   /**
