@@ -407,6 +407,8 @@ export const KesherConfigSchema = z.object({
    * under a turn that looks stuck; it never stops the turn or changes what the model sees. On unless false.
    */
   chat: z.object({ runGuardAdvise: z.boolean().optional() }).optional(),
+  /** Self-work (self-work.ts): `exploreSteps` = read/search steps a board item may take before its first edit (explore-budget.ts). */
+  selfWork: z.object({ exploreSteps: z.number().int().min(1).max(200).default(12) }).optional(),
   /** The length, in lines, above which a recap answer is rewritten. Unset: 25. */
   shortAnswerLines: z.number().int().min(10).max(100).optional(),
   /**

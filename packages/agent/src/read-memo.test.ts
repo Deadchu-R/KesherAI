@@ -97,6 +97,17 @@ test("the write guard refuses a write outside the allowed paths at once, naming 
   assert.equal(r[1]!.ok, true);
 });
 
+test("the call gate answers a refused call with its note (not run, not an error text) and lets the others run", async () => {
+  const { session } = await run([{ calls: [{ name: "read_file", arguments: { path: "a.md" } }, { name: "write_file", arguments: { path: "b.md", content: "y\n" } }] }, { text: "done" }], async (s, ws) => {
+    await writeFile(join(ws, "a.md"), "x\n");
+    s.setCallGate((c) => (c.risk === "read" ? `Exploration budget used (${c.name} ${c.path}).` : undefined));
+  });
+  const r = results(session);
+  assert.equal(r[0]!.ok, false);
+  assert.equal(r[0]!.output, "Exploration budget used (read_file a.md).");
+  assert.equal(r[1]!.ok, true, "the write still runs");
+});
+
 test("proposedCommand finds a check the model said it would run but did not", () => {
   assert.equal(proposedCommand("Now I'll run the checks:\n```\npnpm -s typecheck && pnpm -s lint\n```"), "pnpm -s typecheck && pnpm -s lint");
   assert.equal(proposedCommand("Let me verify with `pnpm -s test`."), "pnpm -s test");

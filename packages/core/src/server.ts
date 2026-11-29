@@ -705,6 +705,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   const { selfWork, upgrade: workerUpgrade } = buildSelfWork({ paths, chats: () => services.conversations, notifier, worker, sharedDir, board: taskBoard,
     guardLimits: () => config.taskInbox,
     rescue: (o) => selfWorkHelp.ask({ ...o, canTrain: false }),
+    exploreSteps: () => config.selfWork?.exploreSteps,
     // Where self-work goes on when its model keeps failing: the model loaded here, the other local ones, then the free ones.
     fallbackModels: async () => {
       const st = engine.status();

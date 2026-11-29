@@ -261,8 +261,8 @@ export function buildJournal(paths: DataPaths, config: KesherConfig, registry: P
  *   shared folder (board and handoff) and the models to fall back to when a model keeps failing.
  * @returns Self-work (loading) and, in the worker, how to move it to a newer version.
  */
-export function buildSelfWork(p: { paths: DataPaths; chats: () => ConversationManager; notifier: Notifier; worker: KesherServerOptions["worker"]; sharedDir: string; fallbackModels?: () => Promise<string[]>; board?: TaskBoard; guardLimits?: SelfWorkDeps["guardLimits"]; rescue?: SelfWorkDeps["rescue"] }): { selfWork: SelfWork; upgrade?: () => void } {
-  const { paths, chats, notifier, worker, sharedDir, fallbackModels, board, guardLimits, rescue } = p;
+export function buildSelfWork(p: { paths: DataPaths; chats: () => ConversationManager; notifier: Notifier; worker: KesherServerOptions["worker"]; sharedDir: string; fallbackModels?: () => Promise<string[]>; board?: TaskBoard; guardLimits?: SelfWorkDeps["guardLimits"]; rescue?: SelfWorkDeps["rescue"]; exploreSteps?: SelfWorkDeps["exploreSteps"] }): { selfWork: SelfWork; upgrade?: () => void } {
+  const { paths, chats, notifier, worker, sharedDir, fallbackModels, board, guardLimits, rescue, exploreSteps } = p;
   let workerUpgrade = false;
   const selfWork = new SelfWork(join(paths.root, "self-work.json"), {
     createChat: async (folder, title, modelId, extra = []) => {
@@ -301,6 +301,9 @@ export function buildSelfWork(p: { paths: DataPaths; chats: () => ConversationMa
     steer: async (id, text) => void (await chats().send(id, text, { steer: true })),
     ...(guardLimits ? { guardLimits } : {}),
     ...(rescue ? { rescue } : {}),
+    // The exploration budget (explore-budget.ts): reads past it are answered with a note instead of running.
+    gate: async (id, gate) => (await chats().open(id))?.session.setCallGate(gate),
+    ...(exploreSteps ? { exploreSteps } : {}),
     // A guard stop is noted on the board task self-work has claimed (the newest one), else on the board itself.
     ...(board
       ? {

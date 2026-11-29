@@ -1,9 +1,10 @@
 import { existsSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { createHash } from "node:crypto";
 import { limitsFor, rescuePrompt, RunGuard, RunWatch, stopNote, type AgentStep, type GuardHooks, type StopReason } from "./agent-watch.js";
 import { heavyGate } from "./heavy-gate.js";
+import { EXPLORE_STEPS, ExploreBudget, planFrom, withItemPlan, type GateCall } from "./explore-budget.js";
 
 /**
  * Self-work: KesherAI works on a git project by itself (its own code, on the
@@ -68,6 +69,12 @@ export interface SelfWorkState {
   triedModels?: string[];
   /** What the run guard (agent-watch.ts) did: rescues and stops, newest last. */
   watchLog?: Array<{ at: number; text: string }>;
+  /** The current item's plan was given (or asked for once and not given): the turns that follow do the change. */
+  itemPlanned?: boolean;
+  /** The current item was already asked once for its plan. */
+  planNudged?: boolean;
+  /** The current item's plan (also in .kesher-self/plan.md), for the board note when the item is given up on. */
+  itemPlan?: string[];
 }
 
 /** What self-work needs from KesherAI (injected, so it can be tested). */
@@ -111,6 +118,10 @@ export interface SelfWorkDeps {
   steer?: (convId: string, text: string) => Promise<void>;
   /** Writes a note on the board task self-work is working on (when the guard stops a turn). */
   boardNote?: (text: string) => Promise<void>;
+  /** Sets (or clears, with undefined) the chat's tool-call gate: the exploration budget (explore-budget.ts). Absent: no budget. */
+  gate?: (convId: string, gate: ((c: GateCall) => string | undefined) | undefined) => Promise<void>;
+  /** Read/search steps an item may take before its first write (config `selfWork.exploreSteps`; unset: 12). */
+  exploreSteps?: () => number | undefined;
 }
 
 /** How often the run guard looks at the clock and the worktree during a turn (ms). */
@@ -189,7 +200,7 @@ export function tickedItem(plan: string, before: string[] = []): string | undefi
 }
 
 /** The rules the model gets with the goal. */
-export function selfWorkBrief(s: Pick<SelfWorkState, "goal" | "branch" | "check">, hours: number, shared?: string): string {
+export function selfWorkBrief(s: Pick<SelfWorkState, "goal" | "branch" | "check">, hours: number, shared?: string, explore = EXPLORE_STEPS): string {
   return [
     `Self-work mode: you work on this project by yourself for up to ${hours} hours, in a separate copy of it (a git worktree) on the branch ${s.branch}; KesherAI commits for you. The user's own copy and the running app are not touched.`,
     `The goal: ${s.goal}`,
@@ -197,7 +208,7 @@ export function selfWorkBrief(s: Pick<SelfWorkState, "goal" | "branch" | "check"
     "",
     "How to work:",
     "1. First write .kesher-self/plan.md: a checklist (- [ ] item) of small, separate items that reach the goal, plus Decisions and Blockers sections. Keep it up to date: it is how the user follows you.",
-    "2. Each turn do ONE item: read the code you need, change it, run check_code, mark it - [x] in the plan.",
+    `2. Each item: look only at the code you need (at most ${explore} reads/searches before your first edit; after that reads are refused until you edit), then END THAT TURN with a short plan: a line "PLAN:" and 3-6 lines naming each file you will change and what changes. KesherAI keeps it in .kesher-self/plan.md (Current item plan; if one is there from an earlier try, start from it). The next turn: make the change, run check_code, mark it - [x] in the plan.`,
     `3. End every turn with one line: "ITEM DONE: <the item>", or "ALL DONE" when the goal is met, or "BLOCKED: <why>" when you need the user (a decision, a password, an approval). When no task on the board is left for you, that is ALL DONE, not BLOCKED.${s.check ? ` After ITEM DONE KesherAI runs \`${s.check}\`; if it fails you get its output to fix first.` : ""}`,
     "4. Never push, merge, switch branches, rewrite history or delete files you did not create. Do not install programs. Stay inside this project.",
     "5. Small and safe beats big: if an item is too large, split it in the plan.",
@@ -206,6 +217,9 @@ export function selfWorkBrief(s: Pick<SelfWorkState, "goal" | "branch" | "check"
     "8. Name the item: ITEM DONE: <task id>: <what changed> (for example: ITEM DONE: t26: access log keeps the key kind). After the check passes KesherAI asks you once to review your diff before it commits.",
   ].join("\n");
 }
+
+/** Sent once when an item's first turn ends without its plan. */
+export const PLAN_NUDGE = 'Before you change anything: end this turn with a short plan, a line "PLAN:" and 3-6 lines naming each file you will change and what changes (or BLOCKED: <why>). Then the next turn makes the change.';
 
 /** A BLOCKED that only says no task is left for self-work (English or Hebrew). */
 const NOTHING_LEFT = /\bno (next |open |more )?(item|task)s?\b.*\b(for (self-work|you)|left)\b|\bnothing (left|more) (for|to)\b|אין (item|פריט|משימ)\S* (פנוי|פתוח|נוס)/i;
@@ -326,7 +340,7 @@ export class SelfWork {
     this.run_ = { id: stamp, repo: o.repo, goal, branch, worktree, check, ...(o.modelId ? { modelId: o.modelId } : {}), convId, status: "running", startedAt: Date.now(), until: Date.now() + hours * 3_600_000, steps: 0, items: [], failures: 0 };
     this.stopRequested = false;
     await this.save();
-    await this.d.send(convId, selfWorkBrief(this.run_, hours, this.d.shared));
+    await this.d.send(convId, selfWorkBrief(this.run_, hours, this.d.shared, this.exploreLimit()));
     await this.d.notify("🤖 Self-work started", `${goal.slice(0, 120)} (branch ${branch}, up to ${hours} h, in ${worktree})`, "#/self-work");
     this.loop = this.work(true);
     return this.run_;
@@ -462,7 +476,9 @@ export class SelfWork {
         if (!why) return undefined;
         const note = stopNote(why, { stallMinutes: lim.stallMinutes, maxRequests: lim.maxRequests, ceilingMinutes: lim.ceilingMinutes });
         hooks.log(note);
-        await this.d.boardNote?.(`Self-work: ${note}`).catch(() => undefined);
+        // The reason and the last plan go on the board, so the next try (or another executor) starts from them.
+        const plan = r.itemPlan?.length ? ` Last plan: ${r.itemPlan.join(" | ").slice(0, 600)}` : "";
+        await this.d.boardNote?.(`Self-work: ${note}${plan}`).catch(() => undefined);
         return { status: "guard", last: note };
       },
       end: () => {
@@ -551,6 +567,34 @@ export class SelfWork {
     }
   }
 
+  /** The exploration budget of the item in progress (explore-budget.ts). */
+  private budget?: ExploreBudget;
+
+  /** Read/search steps an item may take before its first write (the setting, or the default). */
+  private exploreLimit(): number {
+    return Math.max(1, Math.round(this.d.exploreSteps?.() ?? EXPLORE_STEPS));
+  }
+
+  /** Sets the exploration budget on the run's chat (a new budget the first time; the same one after a model switch). */
+  private async installGate(): Promise<void> {
+    const r = this.run_;
+    if (!r || !this.d.gate) return;
+    this.budget ??= new ExploreBudget(this.exploreLimit());
+    const budget = this.budget;
+    await this.d.gate(r.convId, (c) => budget.gate(c)).catch(() => undefined);
+  }
+
+  /** The next item starts: a new plan and a fresh exploration budget. */
+  private newItem(): void {
+    const r = this.run_;
+    if (r) {
+      delete r.itemPlanned;
+      delete r.planNudged;
+      delete r.itemPlan;
+    }
+    this.budget?.reset();
+  }
+
   /**
    * Gives up on the current item and goes on with the next (an unattended run, e.g. overnight, should not end at the
    * first item the model cannot do): its uncommitted changes are undone in the run's own worktree (never the
@@ -565,6 +609,7 @@ export class SelfWork {
     if (!r.worktree || r.skipped.length >= MAX_SKIPS) return false;
     r.skipped.push({ at: Date.now(), why: why.slice(0, 300) });
     r.failures = 0;
+    this.newItem();
     await this.d.git(r.worktree, ["reset", "--hard", "HEAD"]);
     // Keep the run's own notes (.kesher-self/plan.md): found on the PC, the plan was gone after a skip.
     await this.d.git(r.worktree, ["clean", "-fd", "-e", ".kesher-self"]);
@@ -596,9 +641,10 @@ export class SelfWork {
     r.modelId = next;
     r.convId = convId;
     r.failures = 0;
+    await this.installGate();
     await this.save();
     await this.d.notify("🤖 Self-work changed model", `${from} stopped with errors${r.lastError ? ` (${r.lastError.slice(0, 100)})` : ""}; it goes on with ${next}.`, "#/self-work");
-    await this.d.send(convId, selfWorkBrief(r, Math.max(0.25, (r.until - this.now()) / 3_600_000), this.d.shared));
+    await this.d.send(convId, selfWorkBrief(r, Math.max(0.25, (r.until - this.now()) / 3_600_000), this.d.shared, this.exploreLimit()));
     await this.d.send(convId, "You take over from another model that stopped. Read .kesher-self/plan.md and continue with the next item (end with ITEM DONE / ALL DONE / BLOCKED).");
     return true;
   }
@@ -606,6 +652,7 @@ export class SelfWork {
   /** The loop: a turn, its outcome, the check, a commit, the next turn. */
   private async work(fresh: boolean, why = "KesherAI restarted"): Promise<void> {
     const r = this.run_!;
+    await this.installGate();
     if (!fresh) await this.d.send(r.convId, `${why}. Read .kesher-self/plan.md and continue with the next item (end with ITEM DONE / ALL DONE / BLOCKED).`).catch(() => undefined);
     try {
       while (!this.stopRequested) {
@@ -632,6 +679,32 @@ export class SelfWork {
           continue;
         }
         let out = readOutcome(st.last);
+        // Plan first: the item's first turn ends with a short plan naming its files (asked for once when it does not).
+        if (!r.itemPlanned && out.kind !== "blocked" && out.kind !== "all") {
+          const plan = planFrom(st.last);
+          const changed = async () => !!(await this.d.git(r.worktree ?? r.repo, ["status", "--porcelain"])).out.trim();
+          if (plan) {
+            r.itemPlanned = true;
+            r.itemPlan = plan;
+            const file = join(r.worktree ?? r.repo, ".kesher-self", "plan.md");
+            const before = await readFile(file, "utf8").catch(() => "");
+            await mkdir(dirname(file), { recursive: true }).catch(() => undefined);
+            await writeFile(file, withItemPlan(before, "", plan)).catch(() => undefined);
+            await this.save();
+            if (out.kind === "none" && !(await changed())) {
+              await this.d.send(r.convId, "Plan saved in .kesher-self/plan.md. Now make the change in those files (edit them; do not read more than you need), run check_code, and end with ITEM DONE / BLOCKED.");
+              continue;
+            }
+          } else if (!r.planNudged && out.kind === "none" && !(await changed())) {
+            // Asked once, and only when nothing changed yet: a turn that already edited goes on to the check.
+            r.planNudged = true;
+            await this.save();
+            await this.d.send(r.convId, PLAN_NUDGE);
+            continue;
+          } else {
+            r.itemPlanned = true;
+          }
+        }
         if (out.kind === "blocked") {
           if (await this.skip(`Blocked: ${out.text}`)) continue;
           return await this.end("blocked", out.text);
@@ -698,6 +771,7 @@ export class SelfWork {
           if (!r.items.length && skipped) return await this.end("failed", `Nothing was finished: ${skipped} item(s) were skipped (${r.skipped!.at(-1)!.why.slice(0, 120)}).`);
           return await this.end("done", out.text || `The goal is met. ${r.items.length} item(s) done${skipped ? `, ${skipped} skipped` : ""}.`);
         }
+        this.newItem();
         await this.save();
         await this.d.between?.();
         await this.d.send(r.convId, "Checked. If that item is on the board and not marked done yet, mark it done now. Then take the next item from .kesher-self/plan.md, and end your turn after that one item with ITEM DONE / ALL DONE / BLOCKED.");

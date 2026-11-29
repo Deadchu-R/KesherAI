@@ -470,6 +470,18 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.writeGuard = guard;
   }
 
+  private callGate?: (call: { name: string; risk: string; path?: string }) => string | undefined;
+
+  /**
+   * Looks at every tool call before it runs (self-work's exploration budget, explore-budget.ts). A refused call does not
+   * run: the model gets the gate's text as its result (plain, not an error, so the same-failure loop note does not fire).
+   *
+   * @param gate - Takes the tool, its risk class and the path it names; returns why it is refused, or undefined.
+   */
+  setCallGate(gate: ((call: { name: string; risk: string; path?: string }) => string | undefined) | undefined): void {
+    this.callGate = gate;
+  }
+
   /** Pictures the tool that just ran returned, for its tool message. */
   private pendingImages?: Array<{ mimeType: string; data: string }>;
   /** The same failure seen in this run, by its key (the loop guard). */
@@ -2104,6 +2116,11 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     if (this.toolSearch?.()?.length && !this.toolSearch()!.includes(call.name) && !this.loadedTools.has(call.name)) this.loadTool(call.name);
     // With stablePrefix a held-back tool stays in the list (so the list reads the same in every chat) but is refused.
     if (this.stablePrefix?.() && this.hidden.has(call.name)) return fail(`${call.name} is not needed for this request: answer or make it directly, without looking things up.`);
+    const gated = this.callGate?.({ name: call.name, risk: tool.risk, ...(typeof call.arguments.path === "string" ? { path: call.arguments.path } : {}) });
+    if (gated) {
+      this.push({ type: "tool_result", callId: call.id, name: call.name, ok: false, output: gated });
+      return gated;
+    }
     const step = this.readMemo.tick();
     // A write outside what this run may change is refused now, with what it may change (not found only at commit time).
     if (this.writeGuard && tool.risk === "write" && typeof call.arguments.path === "string") {

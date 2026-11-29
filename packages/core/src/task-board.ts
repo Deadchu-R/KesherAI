@@ -261,12 +261,38 @@ export class TaskBoard {
   }
 }
 
-/** The board as short text for a model: open and taken tasks first, then the latest notes. */
-export function boardText(b: Board, notes = 10): string {
+/** Task text longer than this is not a small task for the local model, whatever its size says. */
+export const SELF_WORK_MAX_CHARS = 600;
+
+/**
+ * Whether a task is too big for self-work's local model (Roee: self-work takes the smaller tasks; 29.11 on the PC two
+ * medium items ran out of requests while reading): its title or details mark it M or L ("(M)", "[L]", "size: M"), or
+ * its text is longer than {@link SELF_WORK_MAX_CHARS}. A task Roee handed to self-work is never too big.
+ *
+ * @param t - The task.
+ * @returns Why it is too big, or undefined.
+ */
+export function tooBigForSelfWork(t: Pick<BoardTask, "title" | "details" | "forKesher">): string | undefined {
+  if (t.forKesher) return undefined;
+  const all = `${t.title}\n${t.details ?? ""}`;
+  const mark = /[([{]\s*([ML])\s*[)\]}]|\bsize\s*[:=]?\s*([ML])\b/.exec(all);
+  if (mark) return `marked ${mark[1] ?? mark[2]}`;
+  if (all.trim().length > SELF_WORK_MAX_CHARS) return `longer than ${SELF_WORK_MAX_CHARS} characters`;
+  return undefined;
+}
+
+/**
+ * The board as short text for a model: open and taken tasks first, then the latest notes.
+ *
+ * @param b - The board.
+ * @param notes - How many of the latest notes to show.
+ * @param o - `selfWork`: tag the tasks too big for self-work's local model ({@link tooBigForSelfWork}) so it skips them.
+ */
+export function boardText(b: Board, notes = 10, o: { selfWork?: boolean } = {}): string {
   const order = { claimed: 0, open: 1, blocked: 2, done: 3 } as const;
   const tasks = [...b.tasks].sort((x, y) => order[x.status] - order[y.status] || x.priority - y.priority);
   // Self-work takes tasks handed to it first, then small ones; big and Fable ones are Claude's.
-  const cat = (t: BoardTask) => (categoryOf(t) === "fable" ? " {fable}" : ` {${sizeOf(t)}}`) + (t.forKesher ? " {for self-work}" : "") + (t.localOk && !t.forKesher ? " {local ok}" : "");
+  const cat = (t: BoardTask) => (categoryOf(t) === "fable" ? " {fable}" : ` {${sizeOf(t)}}`) + (t.forKesher ? " {for self-work}" : "") + (t.localOk && !t.forKesher ? " {local ok}" : "") + (o.selfWork && t.status === "open" && tooBigForSelfWork(t) ? " {too big for self-work: skip}" : "");
   const line = (t: BoardTask) => `${t.id} [${t.status}${t.owner ? `: ${t.owner}` : ""}] p${t.priority}${cat(t)} ${t.title}${t.result ? ` — ${t.result.split("\n")[0]!.slice(0, 160)}` : ""}`;
   return [`Board revision ${b.rev}.`, ...tasks.filter((t) => t.status !== "done").map(line), ...(tasks.some((t) => t.status === "done") ? [`Done: ${tasks.filter((t) => t.status === "done").length} (latest: ${tasks.filter((t) => t.status === "done").slice(-3).map((t) => t.id).join(", ")})`] : []), ...(b.notes.length ? ["Notes:", ...b.notes.slice(-notes).map((n) => `${n.at.slice(0, 16)} ${n.from}${n.task ? ` (${n.task})` : ""}: ${n.text}`)] : [])].join("\n");
 }
