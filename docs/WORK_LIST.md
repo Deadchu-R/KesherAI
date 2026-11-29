@@ -134,6 +134,14 @@ optional pin to the non-X3D CCD), CPU % in the guard, `maxCpuPercent` / `maxCpuT
 - ⬜ S: processor card next to the graphics card one (temp, % busy, per-model share from the CPU models card), phone too.
 - ⬜ S: safe defaults: maxCpuTemp 90 °C (resume 80), maxCpuPercent 85, pool threads on the second CCD only (cores 8–15)
   so games keep the X3D cache cores; slow down (fewer threads) before stopping.
+- Roee's design (29.11 13:45–13:47): the small CPU model is the gate and manager, always on: instant answers to short
+  clear things, an instant "got it, loading X (~20 s)" for heavy ones, status lines while models load/run, and the
+  queue (load → run → unload → next, by dependency). The heavy GPU model answers every real question when free (it
+  writes in English); the small model translates its answer to Hebrew and posts it in the chat — streamed sentence by
+  sentence so the wait stays short. The small model also searches the web and uses the light tools (search, fetch,
+  time, weather, task status, open_in_chat, memory read); heavy tools (code edits, generation, commands) stay with the
+  GPU model. Unsure → hand to the GPU model; an "answer with the big model" button on its replies. 4B if 2B's tool
+  calls or Hebrew are weak (constrained JSON for tool calls).
 - ⬜ M: "conductor" chat model on the CPU (Qwen3.5 2B/4B): answers short things itself, loads the right GPU model for
   the real answer and writes a status line in the chat ("loading Qwen3.8 for code, ~40 s"); short context only.
 - ⬜ S: translator: Hebrew message → English for the model, answer → Hebrew (check Hebrew quality 2B vs 4B vs DictaLM 12B CPU speed).
