@@ -50,6 +50,9 @@ Finish one category, release it as a set, then the next. PC agents take the smal
 2. **Like Claude, finished**: open-todo check scenario, prompt budget + cache hit tracking, JSON-grammar retry, stop
    background commands on low memory, 27B-vs-MoE advice, audit the old gap rows (media view, download chip,
    "remembered" chip).
+   - ✅ 27B-vs-MoE (29.11 16:00–16:13, 0.6.525, 15 chat checks each): Qwen3.8-27B-UD-Q4_K_XL 15/15 in 288 s ·
+     Qwen3.6-35B-A3B-UD-Q4_K_M (MoE) 14/15 in 282 s (ask-first: wrote a file before asking). Same speed on these
+     short checks, one fail → Qwen 3.8 stays the default; the MoE is kept as a choice for long answers (measure tokens/s).
    - ✅ (29.11) Prompt budget + cache hits: the answer's token line shows "cache n%" and now "context n%" (phone
      too); each main call records the stable-prefix size and window (usage event `prefix`/`window`); the log warns once
      per chat which prefix block changed (agent/prefix-watch.ts, session.ts watchPrefix); Usage page: prompt cache per
