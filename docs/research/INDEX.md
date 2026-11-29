@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261129-35 | Gemini research: Python scripts and tools that save Claude tokens | [r-20261129-35.md](r-20261129-35.md) |
 | r-20261129-34 | Gemini research: daily competitor review | [r-20261129-34.md](r-20261129-34.md) |
 | r-20261129-33 | Gemini research: weekly what's new | [r-20261129-33.md](r-20261129-33.md) |
 | r-20261129-32 | Gemini research: Unity editor automation | [r-20261129-32.md](r-20261129-32.md) |
