@@ -153,6 +153,9 @@ optional pin to the non-X3D CCD), CPU % in the guard, `maxCpuPercent` / `maxCpuT
   The plan comes from the user's prompt (13:48): the small model reads the request, works out which models it needs
   and in what order ("thumbnail + song + video" → image model, then music, then video; "fix this bug" → coder model),
   shows the plan in the chat, then loads/unloads by it; the user can edit the order or skip a step.
+- ⬜ M (later, Roee 29.11 14:09): the gate reads the PC's load (GPU/CPU/RAM, heavy app or game running) before a heavy
+  step; when there is not enough room it says so in the chat and offers: use a smaller model for this step, wait until
+  the current use ends (auto-start), or schedule it for later with a time picker (default: after the game / heavy app).
 - ⬜ M: "conductor" chat model on the CPU (Qwen3.5 2B/4B): answers short things itself, loads the right GPU model for
   the real answer and writes a status line in the chat ("loading Qwen3.8 for code, ~40 s"); short context only.
 - ⬜ S: translator: Hebrew message → English for the model, answer → Hebrew (check Hebrew quality 2B vs 4B vs DictaLM 12B CPU speed).
