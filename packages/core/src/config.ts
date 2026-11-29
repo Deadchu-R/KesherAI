@@ -477,6 +477,8 @@ export const KesherConfigSchema = z.object({
       maxCpuTemp: z.number().int().min(0).max(105).default(90),
       /** Undefined = not migrated yet (`migrateCpuSafety` fills it once). */
       resumeCpuTemp: z.number().int().min(40).max(100).optional(),
+      /** The temperature limits come from the processor's spec (cpu-temp-limits.ts) while true; choosing a number turns it off. */
+      cpuTempAuto: z.boolean().default(true),
     })
     .prefault({}),
   /** The automatic light profile for heavy apps (heavy-app.ts; Settings › Computer). */

@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { cpus, freemem, setPriority, constants, totalmem } from "node:os";
 import { readdir, readFile } from "node:fs/promises";
 import { heavyGate } from "./heavy-gate.js";
+import { cpuTempLimits, type CpuTempLimits } from "./cpu-temp-limits.js";
 
 /**
  * Keeps the graphics card safe and the computer pleasant to use while local
@@ -74,6 +75,23 @@ export interface GuardConfig {
   maxCpuTemp: number;
   /** …and goes on once it is back under this (°C). Undefined: 7 °C under {@link maxCpuTemp}. */
   resumeCpuTemp?: number;
+  /**
+   * `true`: the temperature limits come from the processor's spec ({@link cpuTempLimits}) and {@link maxCpuTemp} /
+   * {@link resumeCpuTemp} are ignored. Anything else (undefined too) uses the numbers; the % limit is separate.
+   */
+  cpuTempAuto?: boolean;
+  /** Set by {@link withAutoCpuTemp}: where the processor slows down (°C). Undefined: 5 °C under {@link maxCpuTemp}. */
+  slowCpuTemp?: number;
+}
+
+/**
+ * The config with the temperature limits filled in from the processor's spec when `cpuTempAuto` is on.
+ *
+ * @param cfg - The saved config.
+ * @param limits - {@link cpuTempLimits} of this computer's processor.
+ */
+export function withAutoCpuTemp(cfg: GuardConfig, limits: CpuTempLimits): GuardConfig {
+  return cfg.cpuTempAuto === true ? { ...cfg, maxCpuTemp: limits.stopAt, resumeCpuTemp: limits.resumeAt, slowCpuTemp: limits.slowAt } : cfg;
 }
 
 /** The computer's own readings (memory, processor, processor temperature). */
@@ -192,7 +210,7 @@ export type CpuStage = "ok" | "slow" | "hold";
 
 /**
  * The processor's stage from its busy percent and temperature. Slow-down comes before stopping: `slow` starts 10 points
- * under the busy limit and 5 °C under the temperature limit; `hold` at the limits. Going back down uses the resume
+ * under the busy limit and at `slowCpuTemp` (default 5 °C under the temperature limit); `hold` at the limits. Going back down uses the resume
  * margins (busy: 15 points under the limit to leave `hold`, 20 to leave `slow`; temperature: the resume value).
  * A limit of 0 is off; without a temperature reading the temperature rule does nothing.
  *
@@ -200,7 +218,7 @@ export type CpuStage = "ok" | "slow" | "hold";
  * @param cfg - The limits.
  * @param was - The previous stage (for the margins).
  */
-export function cpuStage(r: SystemReading, cfg: Pick<GuardConfig, "maxCpuPercent" | "maxCpuTemp" | "resumeCpuTemp">, was: CpuStage = "ok"): CpuStage {
+export function cpuStage(r: SystemReading, cfg: Pick<GuardConfig, "maxCpuPercent" | "maxCpuTemp" | "resumeCpuTemp" | "slowCpuTemp">, was: CpuStage = "ok"): CpuStage {
   const rank = { ok: 0, slow: 1, hold: 2 } as const;
   const order: CpuStage[] = ["ok", "slow", "hold"];
   const by = (value: number | undefined, limit: number, slowAt: number, backHold: number, backSlow: number): CpuStage => {
@@ -213,13 +231,16 @@ export function cpuStage(r: SystemReading, cfg: Pick<GuardConfig, "maxCpuPercent
   const temp = cfg.maxCpuTemp;
   const resume = cfg.resumeCpuTemp && cfg.resumeCpuTemp < temp ? cfg.resumeCpuTemp : temp - 7;
   const a = by(r.cpu, pct, pct - 10, pct - 15, pct - 20);
-  const b = by(r.cpuTemp, temp, temp - 5, resume, Math.min(resume, temp - 10));
+  const slowAt = cfg.slowCpuTemp ?? temp - 5;
+  const b = by(r.cpuTemp, temp, slowAt, resume, Math.min(resume, slowAt - 5));
   return order[Math.max(rank[a], rank[b])]!;
 }
 
 /** What Settings and the status bar show. */
 export interface GuardStatus {
   config: GuardConfig;
+  /** The processor's temperature limits from its spec; the ones in force while `config.cpuTempAuto` is on. */
+  cpuLimits: CpuTempLimits;
   cards: GpuReading[];
   /** The user paused new work. */
   paused: boolean;
@@ -384,7 +405,13 @@ export class GpuGuard {
     private readonly notify: (text: string) => void = () => undefined,
     private readonly cpuTemp: CpuTempReader = realCpuTemp,
     private readonly memory: () => { used: number; total: number } = () => ({ used: totalmem() - freemem(), total: totalmem() }),
-  ) {}
+    cpuName: string = cpus()[0]?.model ?? "",
+  ) {
+    this.limits = cpuTempLimits(cpuName);
+  }
+
+  /** This computer's processor temperature limits from its spec (used while `guard.cpuTempAuto` is on). */
+  readonly limits: CpuTempLimits;
 
   /** Memory and processor now (the processor averaged over the last 4 readings). */
   private async readSystem(cfg: GuardConfig): Promise<void> {
@@ -492,16 +519,17 @@ export class GpuGuard {
     if (!this.cooling && was) this.release();
 
     // The computer itself: memory, processor, processor temperature.
-    await this.readSystem(cfg).catch(() => undefined);
+    const sysCfg = withAutoCpuTemp(cfg, this.limits);
+    await this.readSystem(sysCfg).catch(() => undefined);
     const hadSys = this.sysHold;
-    this.sysHold = cfg.enabled ? systemHold(this.sys, cfg, hadSys) : undefined;
+    this.sysHold = cfg.enabled ? systemHold(this.sys, sysCfg, hadSys) : undefined;
     if (this.sysHold && !hadSys) {
       this.notify(`New local work waits: ${this.sysHold}.`);
       // Short of memory: free what nobody is using.
       if (/memory/.test(this.sysHold) && this.running === 0) await this.freeNow();
     }
     if (!this.sysHold && hadSys) this.release();
-    this.stage = cfg.enabled ? cpuStage(this.sys, cfg, this.stage) : "ok";
+    this.stage = cfg.enabled ? cpuStage(this.sys, sysCfg, this.stage) : "ok";
     this.onCpuStage?.(this.stage);
 
     // Load on demand: each engine is unloaded after its own idle time (Settings → load on demand), whether or not the
@@ -728,6 +756,7 @@ export class GpuGuard {
   status(): GuardStatus {
     return {
       config: this.config(),
+      cpuLimits: this.limits,
       cards: this.cards,
       paused: this.paused,
       cooling: this.cooling,
