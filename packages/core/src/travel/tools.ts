@@ -4,7 +4,8 @@ import { flightsText, staysText } from "./format.js";
 import { cleanFlightQuery, cleanStayQuery, NO_KEY_TEXT, type TravelService } from "./service.js";
 import { cleanStaySearch, type StaySearchService, type StaysResult } from "./stays.js";
 import { cleanTourSearch, type TourSearchService, type ToursResult } from "./tours.js";
-import { TravelError, type FlightQuery, type StayQuery } from "./types.js";
+import { tripFromLink, tripFromLinkText, type TripFromLinkDeps } from "./trip-from-link.js";
+import { TravelError, type FlightQuery, type HttpFetch, type StayQuery } from "./types.js";
 import { MAX_POLLS_PER_DAY, MAX_WATCHES, watchLabel, type TravelWatches, type Watch } from "./watches.js";
 
 /**
@@ -27,6 +28,8 @@ export interface TravelToolDeps {
   stays?: StaySearchService;
   /** Tour search the same way (tours.ts); without it there is no `tour_search`. */
   tours?: TourSearchService;
+  /** HTTP fetch for `trip_from_link` (fake in tests; defaults to global fetch). */
+  http?: HttpFetch;
 }
 
 /** What `flight_prices` says without a Travelpayouts token (Hebrew and English; never asks for the key in the chat). */
@@ -347,23 +350,49 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
       },
     },
     {
-      risk: "read",
-      spec: {
-        name: "travel_watches",
-        description: "List the user's price watches (id, route, limit, last price), or pause / resume / delete one by id.",
-        inputSchema: { type: "object", properties: { action: { type: "string", enum: ["list", "pause", "resume", "delete"] }, id: { type: "string" } } },
-      },
-      async run(input) {
-        const action = String(input.action ?? "list");
-        if (action === "list") {
-          const all = await d.watches.all();
-          return { output: all.length ? all.map(watchLine).join("\n") : "No price watches yet." };
-        }
-        const id = String(input.id ?? "");
-        const ok = action === "delete" ? await d.watches.remove(id) : action === "pause" || action === "resume" ? await d.watches.setPaused(id, action === "pause") : undefined;
-        if (ok === undefined) return { output: "Error: action must be list, pause, resume or delete." };
-        return { output: ok ? `Done: ${action} ${id}.` : `Error: no watch with id "${id}".` };
-      },
-    },
-  ];
-}
+            risk: "read",
+            spec: {
+              name: "travel_watches",
+              description: "List the user's price watches (id, route, limit, last price), or pause / resume / delete one by id.",
+              inputSchema: { type: "object", properties: { action: { type: "string", enum: ["list", "pause", "resume", "delete"] }, id: { type: "string" } } },
+            },
+            async run(input) {
+              const action = String(input.action ?? "list");
+              if (action === "list") {
+                const all = await d.watches.all();
+                return { output: all.length ? all.map(watchLine).join("\n") : "No price watches yet." };
+              }
+              const id = String(input.id ?? "");
+              const ok = action === "delete" ? await d.watches.remove(id) : action === "pause" || action === "resume" ? await d.watches.setPaused(id, action === "pause") : undefined;
+              if (ok === undefined) return { output: "Error: action must be list, pause, resume or delete." };
+              return { output: ok ? `Done: ${action} ${id}.` : `Error: no watch with id "${id}".` };
+            },
+          },
+          {
+            risk: "read",
+            spec: {
+              name: "trip_from_link",
+              description: "Read a YouTube video or an article link the user pasted and extract places, dates and prices for the trip. For YouTube it reads the public transcript (no login); for an article it reads the page text. Returns a short list of places (name, city, country), suggested order, any dates or prices mentioned, and a one-line summary as JSON the travel surface can show. http(s) only, no cookies, transcript ≤ 200 KB, page ≤ 2 MB, 15 s timeout.",
+              inputSchema: {
+                type: "object",
+                properties: {
+                  url: { type: "string", description: "The YouTube or article link the user pasted." },
+                },
+                required: ["url"],
+              },
+            },
+            async run(input, ctx) {
+              const url = String(input.url ?? "").trim();
+              if (!url) return { output: "Error: url is required." };
+              const http = d.http ?? ((u, init) => fetch(u, { ...init, signal: init?.signal ?? AbortSignal.timeout(15_000) }));
+              const deps: TripFromLinkDeps = { http };
+              try {
+                const r = await tripFromLink(url, deps, ctx.signal);
+                return { output: tripFromLinkText(r), surface: { kind: "trip-from-link", data: r } };
+              } catch (e) {
+                return { output: `Error: ${e instanceof Error ? e.message : "could not read the link."}` };
+              }
+            },
+          },
+        ];
+      }

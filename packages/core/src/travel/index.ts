@@ -14,6 +14,7 @@ export { TravelWatches, type Watch } from "./watches.js";
 export { FlightPricesService, type FlightPricesResult } from "./flights.js";
 export { StaySearchService, type StaysResult } from "./stays.js";
 export { TourSearchService, type ToursResult } from "./tours.js";
+export { tripFromLink, tripFromLinkText, type TripFromLinkResult, type TripPlace } from "./trip-from-link.js";
 export type { PageRead, PrivateReader } from "./site-read.js";
 
 /** The real `fetch`, narrowed to what the adapters use. */

@@ -245,7 +245,7 @@ test("tools: search and watch end to end with a fake network; no key says where 
   let s = settings();
   const t = buildTravel(dir, () => s, async (title) => void sent.push(title), http);
   const tools = travelTools(t);
-  assert.deepEqual(tools.map((x) => x.spec.name), ["flight_prices", "stay_search", "tour_search", "travel_search_flights", "travel_search_stays", "travel_watch", "travel_watches"]);
+  assert.deepEqual(tools.map((x) => x.spec.name), ["flight_prices", "stay_search", "tour_search", "travel_search_flights", "travel_search_stays", "travel_watch", "travel_watches", "trip_from_link"]);
   const run = (name: string, input: Record<string, unknown>) => tools.find((x) => x.spec.name === name)!.run(input, { signal: new AbortController().signal } as never);
   const future = `${new Date().getFullYear() + 1}-03-12`;
   const out = (await run("travel_search_flights", { to: "FCO", depart: future })).output;
@@ -258,4 +258,20 @@ test("tools: search and watch end to end with a fake network; no key says where 
   s = settings({ amadeusKey: undefined, amadeusSecret: undefined });
   assert.equal((await run("travel_search_flights", { to: "FCO", depart: future })).output, NO_KEY_TEXT);
   assert.equal((await run("travel_watch", { kind: "flight", to: "FCO", depart: future })).output, NO_KEY_TEXT);
+});
+
+test("tools: trip_from_link extracts places from an article with a fake fetcher", async () => {
+  const html = `<html><body><p>Visit Kyoto, Japan on 2027-04-01. Stay at Grand Hotel ($120/night). On 2027-04-03 take the train to Tokyo Tower.</p></body></html>`;
+  const { http } = fakeHttp([["example.com/trip", () => html]]);
+  const dir = await mkdtemp(join(tmpdir(), "kesher-trip-"));
+  const t = buildTravel(dir, () => settings(), async () => undefined, http);
+  const tools = travelTools({ ...t, http });
+  const tool = tools.find((x) => x.spec.name === "trip_from_link");
+  assert.ok(tool, "trip_from_link tool is registered");
+  const r = await tool!.run({ url: "https://example.com/trip" }, { signal: new AbortController().signal } as never);
+  assert.match(r.output, /Read article: https:\/\/example\.com\/trip/);
+  assert.match(r.output, /Kyoto/);
+  assert.match(r.output, /2027-04-01/);
+  assert.match(r.output, /\$120 USD/);
+  assert.ok(r.surface && typeof r.surface === "object" && (r.surface as { kind: string }).kind === "trip-from-link");
 });
