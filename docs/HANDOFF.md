@@ -180,3 +180,9 @@ Every time an Antigravity "what to research next" task finishes (c-20261122-16 a
 
 ## Standing rule (Roee, 29.11 21:05): test chats
 Every chat Claude (or a chat check) opens on the PC for testing gets a test name ("בדיקה: …") and the test flag, so it sits in the closed "בדיקות" section of the chat list, not among Roee's chats. Claude also keeps the list of the test chats it opened (id + name) in docs/TEST_CHATS.md. Every morning Claude deletes the test chats that are no longer needed (POST /api/conversations/cleanup-tests, or one by one from that list), never one of Roee's own chats.
+
+## Night permissions (Roee, 29.11 23:57)
+- Claude may answer KesherAI approval cards itself ONLY in its own test chats (actions on test projects, opening/closing Unity/Unreal). Never sending, paying or deleting outside the test project.
+- Unreal S6 runs on a new empty test project (Blank, no Starter Content), deleted in the morning.
+- Downloads at night: only Unity/Unreal packages for the test projects (no programs, no new models).
+- Stop at 70% of Claude usage.
