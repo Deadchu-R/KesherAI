@@ -4670,8 +4670,8 @@
   },
   {
    "id": "TravelSplitTickets",
-   "title": "טיולים: כרטיסים נפרדים דרך עיר ביניים. שילובים זולים מהכרטיס הרגיל בתאריכים שבחרת, עם החיסכון, תווית סיכון ברורה, בונוס ביקור בעיר לעצירה ארוכה, ופתיחה רק דרך דף האזהרה",
-   "titleEn": "Travel: split tickets via a hub. Combinations cheaper than the normal ticket on your days, with the saving, a clear risk label, a bonus city visit for a long stopover, opened only through the warning sheet",
+   "title": "טיולים: כרטיסים נפרדים דרך עיר ביניים. שילובים זולים מהרגיל, עם החיסכון, תווית סיכון, בונוס ביקור בעיר, ופתיחה רק דרך דף האזהרה",
+   "titleEn": "Travel: split tickets via a hub: cheaper than the normal ticket, with the saving, a risk label, a bonus city visit, opened only through the warning sheet",
    "route": "#/travel",
    "viewports": [
     "desktop",
@@ -5646,7 +5646,7 @@
   {
    "id": "TravelBestOption",
    "title": "טיולים: האפשרות הכי טובה. מסמנים כמה יעדים ו/או זוגות תאריכים, והשרת מדרג לפי מחיר, זמן טיסה, עצירות ומזג אוויר (Open-Meteo), עם סיבה קצרה לכל אפשרות",
-   "titleEn": "Travel: best option. Tick several destinations and/or date pairs; the server ranks them by price, flying time, stops and the weather (Open-Meteo), with a short reason for each",
+   "titleEn": "Travel: best option: tick destinations or date pairs; ranked by price, flying time, stops and weather (Open-Meteo), with a short reason each",
    "route": "#/travel",
    "viewports": [
     "desktop",
