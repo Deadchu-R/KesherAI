@@ -3748,7 +3748,7 @@
   {
    "id": "TravelFlightsAdvanced",
    "title": "טיולים: סינונים נוספים. מזוודה כלולה, אורך המתנה מינ׳/מקס׳, עיר חיבור (רק דרך / לא דרך), ומצב \"הרפתקן\": עצירה של 12–72 שעות כביקור בונוס בעיר",
-   "titleEn": "Travel: more filters. Checked bag included, layover length min/max, layover city (only via / never via), and \"Adventurer\" mode: a 12–72 h stopover as a bonus city visit",
+   "titleEn": "Travel: more filters: checked bag, layover length, layover city (only/never via), and Adventurer mode (a 12–72 h stopover as a bonus city visit)",
    "route": "#/travel",
    "viewports": [
     "desktop",
