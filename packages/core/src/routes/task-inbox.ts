@@ -31,13 +31,20 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
 
   /** A task with the owner's name and note for its agent run (agent-labels.ts). */
   const labelled = <T extends InboxTaskView>(t: T): T => {
-    const l = s.agentLabels?.get(inboxRunId(t.id));
-    return l ? { ...t, label: l } : t;
+      const l = s.agentLabels?.get(inboxRunId(t.id));
+      return l ? { ...t, label: l } : t;
+  };
+
+  /** The viewer's timezone offset from `?tz=` (minutes west of UTC, `Date.getTimezoneOffset()`), or undefined. */
+  const tzOf = (req: FastifyRequest): number | undefined => {
+      const q = (req.query as { tz?: unknown } | undefined)?.tz;
+      const n = Number(q);
+      return Number.isFinite(n) && Math.abs(n) <= 900 ? n : undefined;
   };
 
   app.get("/api/task-inbox", async (req) => {
-    const st = await inbox.state(isLocalRequest(req));
-    return { ...st, tasks: st.tasks.map(labelled) };
+      const st = await inbox.state(isLocalRequest(req), tzOf(req));
+      return { ...st, tasks: st.tasks.map(labelled) };
   });
 
   /** The inbox digest (inbox-digest.ts): what finished, failed or waits per executor, and the quotas, written by the digest routine. */
@@ -352,6 +359,6 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     inbox.start();
     void inbox.pumpOpencode().catch(() => undefined);
     void inbox.pumpGhostcli().catch(() => undefined);
-    return inbox.state(isLocalRequest(req));
-  });
+    return inbox.state(isLocalRequest(req), tzOf(req));
+    });
 }

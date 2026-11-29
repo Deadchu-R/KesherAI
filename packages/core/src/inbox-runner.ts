@@ -3,7 +3,7 @@ import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { failoverBlock, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, dispatchConfigOf, orderQueue, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput } from "@kesher/shared";
+import { failoverBlock, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput } from "@kesher/shared";
 import type { AcpAgent, AcpHandlers, AcpPermission } from "./acp.js";
 import { optionFor } from "./acp-chat.js";
 import { changesVersion, checkPaths, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
@@ -989,13 +989,14 @@ export class TaskInbox {
       return;
     }
     const stats = await this.dispatchStats().catch(() => [] as DispatchStat[]);
+    const hours = await this.dispatchHours().catch(() => [] as DispatchHourStat[]);
     const fo: FailoverSettings = { ...FAILOVER_DEFAULTS, ...this.s.failover };
     const inputs: OrderInput[] = [];
     for (const t of this.saved.tasks) {
       if (t.status !== "waiting" && t.status !== "queued" && t.status !== "deferred-quota") continue;
       if (this.active?.id === t.id) continue;
       const rooms = this.failoverRooms(t);
-      const r = scoreExecutors({ ...this.failoverTask(t), cls: taskClassOf(t) }, stats, rooms, fo, { explore: dc.exploration });
+      const r = scoreExecutors({ ...this.failoverTask(t), cls: taskClassOf(t) }, stats, rooms, fo, { explore: dc.exploration }, hours);
       const pick = r.picks.find((p) => p.executor === t.runBy);
       // An executor outside the scorer's list (Claude's own agent, Claude Code by hand) counts at the prior's middling rate.
       const pickReason: DispatchText = pick?.reason ?? { he: `${EXECUTOR_NAMES[t.runBy]}: נבחר ביד`, en: `${EXECUTOR_NAMES[t.runBy]}: picked by hand` };
@@ -1032,7 +1033,7 @@ export class TaskInbox {
     const fo: FailoverSettings = { ...FAILOVER_DEFAULTS, ...this.s.failover };
     const stats = await this.dispatchStats().catch(() => [] as DispatchStat[]);
     const rooms = this.failoverRooms(view);
-    const score = (cls: ReturnType<typeof taskClassOf>) => scoreExecutors({ ...this.failoverTask(view), cls }, stats, rooms, fo, { explore: this.dc.exploration });
+    const score = (cls: ReturnType<typeof taskClassOf>) => scoreExecutors({ ...this.failoverTask(view), cls }, stats, rooms, fo, { explore: this.dc.exploration }, hours);
     // The small CPU model (D3), only when the setting names one: it can classify, break a near-tie among the scorer's
     // allowed top two and write the reason. Off (default): the plain scorer, exactly as before.
     const asker = this.dc.model ? await this.dispatchAsker(this.dc.model) : undefined;
@@ -1158,7 +1159,15 @@ export class TaskInbox {
 
   /** The run-results summary per (executor, model, task class), for GET /api/task-inbox/dispatch/stats (none without a store). */
   async dispatchStats(): Promise<DispatchStat[]> {
-    return this.d.runs ? this.d.runs.summary() : [];
+      return this.d.runs ? this.d.runs.summary() : [];
+  }
+
+  /**
+   * How each executor did in the current 3-hour band of the local day, for the scorer's hour signal (D2; none
+   * without a run store).
+   */
+  async dispatchHours(): Promise<DispatchHourStat[]> {
+      return this.d.runs ? summarizeHourBand(await this.d.runs.rows()) : [];
   }
 
   /**
@@ -1198,8 +1207,9 @@ export class TaskInbox {
    * The queue and its state for the page.
    *
    * @param here - The request comes from this computer itself (Run works only then).
+   * @param tzOffsetMinutes - The viewer's timezone offset (minutes west of UTC), for the relay report's hour bands.
    */
-  async state(here: boolean): Promise<InboxState> {
+   async state(here: boolean, tzOffsetMinutes?: number): Promise<InboxState> {
     await this.load();
     const busy = await this.d.busy().catch(() => ({ free: true, reasons: [] }) as InboxBusy);
     const quota = this.saved.quota && this.saved.quota.until > this.now() ? this.saved.quota : undefined;
@@ -1223,7 +1233,7 @@ export class TaskInbox {
       ...(this.d.coder?.free?.ghostcli ? { ghostcli: await this.ghostcliState() } : {}),
       ...(this.saved.agQuota ? { agQuota: this.saved.agQuota } : {}),
       ...(this.saved.agQuotaWhy ? { agQuotaWhy: this.saved.agQuotaWhy } : {}),
-      ...(this.saved.relayLog?.length ? { relay: { ...relayReport(this.saved.relayLog), ...(this.saved.relayHealth ? { health: this.saved.relayHealth } : {}) } } : {}),
+      ...(this.saved.relayLog?.length ? { relay: { ...relayReport(this.saved.relayLog, tzOffsetMinutes), ...(this.saved.relayHealth ? { health: this.saved.relayHealth } : {}) } } : {}),
       ...(this.d.claude ? { claude: await this.claudeState() } : {}),
       ...(await this.freeStates()),
       loop: this.loopNow(),

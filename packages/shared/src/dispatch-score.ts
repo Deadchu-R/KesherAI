@@ -14,6 +14,7 @@
  */
 import { EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverBlock, failoverOrder, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask } from "./quota-failover.js";
 import type { InboxExecutor, InboxKind, InboxRisk, InboxSize, InboxStatus } from "./task-inbox.js";
+import { relayHourBand } from "./task-inbox.js";
 
 /** What a task does, finer than its inbox kind: the scorer learns per class. */
 export type TaskClass = "research" | "review" | "test" | "docs" | "fix" | "code";
@@ -140,6 +141,9 @@ export interface DispatchSettings {
 /** The defaults. */
 export const DISPATCH_DEFAULTS: DispatchSettings = { explore: 0.3, priorRuns: 2, priorRate: 0.5 };
 
+/** The fewest runs an executor needs in the current 3-hour band before its hour rate is blended into the score. */
+export const HOUR_RUNS = 5;
+
 /** A line in Hebrew and English. */
 export interface DispatchText {
   he: string;
@@ -178,6 +182,36 @@ export type DispatchTask = FailoverTask & { cls: TaskClass };
 
 const CLASS_HE: Readonly<Record<TaskClass, string>> = { research: "מחקר", review: "סקירה", test: "בדיקות", docs: "תיעוד", fix: "תיקון", code: "קוד" };
 
+/** How one executor did in one 3-hour band of the local day (the D2 scorer's hour signal). */
+export interface DispatchHourStat {
+  executor: FailoverTarget;
+  /** Runs in the band (a quota stop counts in neither). */
+  runs: number;
+  /** Runs in the band that succeeded. */
+  ok: number;
+}
+
+/**
+ * The run rows summed into one {@link DispatchHourStat} per executor for one 3-hour band of the local day (band 0 =
+ * 00–03 … band 7 = 21–24), so the scorer can tell that an executor is weak at these hours.
+ *
+ * @param rows - The run rows ({@link DispatchRunRow}), in any order.
+ * @param tzOffsetMinutes - The timezone offset (minutes west of UTC, `Date.getTimezoneOffset()`); default this machine.
+ * @param band - Which 3-hour band; default the one the current time is in.
+ * @returns The executors with runs in the band, best first.
+ */
+export function summarizeHourBand(rows: readonly DispatchRunRow[], tzOffsetMinutes = -new Date().getTimezoneOffset(), band = relayHourBand(Date.now(), tzOffsetMinutes)): DispatchHourStat[] {
+  const by = new Map<FailoverTarget, DispatchHourStat>();
+  for (const r of rows) {
+    if (r.status === "deferred-quota" || relayHourBand(r.at, tzOffsetMinutes) !== band) continue;
+    const s = by.get(r.executor as FailoverTarget) ?? { executor: r.executor as FailoverTarget, runs: 0, ok: 0 };
+    s.runs++;
+    if (r.ok) s.ok++;
+    by.set(s.executor, s);
+  }
+  return [...by.values()].sort((a, b) => b.runs - a.runs);
+}
+
 /**
  * Ranks the executors that may take a task. Hard rules first (never overridden by the score):
  * 1. "only this executor": the task keeps the executor it names, alone (Claude included, since the user chose it);
@@ -194,9 +228,12 @@ const CLASS_HE: Readonly<Record<TaskClass, string>> = { research: "מחקר", re
  * @param rooms - Each executor's room now (quota, cooldown, relay, training).
  * @param fo - The fallback orders (tie-breaks; default the failover's defaults).
  * @param ds - The scorer's knobs (default {@link DISPATCH_DEFAULTS}).
+ * @param hours - How the executors did in the current 3-hour band ({@link summarizeHourBand}); with at least
+ *   {@link HOUR_RUNS} runs there, its rate is blended 50/50 with the overall rate (and said in the reason), so an
+ *   executor that keeps failing at these hours gets pushed down.
  * @returns The ranking.
  */
-export function scoreExecutors(t: DispatchTask, stats: readonly DispatchStat[], rooms: Partial<Record<Exclude<InboxExecutor, "auto">, ExecutorRoom>>, fo: FailoverSettings = FAILOVER_DEFAULTS, ds: Partial<DispatchSettings> = {}): DispatchRanking {
+export function scoreExecutors(t: DispatchTask, stats: readonly DispatchStat[], rooms: Partial<Record<Exclude<InboxExecutor, "auto">, ExecutorRoom>>, fo: FailoverSettings = FAILOVER_DEFAULTS, ds: Partial<DispatchSettings> = {}, hours: readonly DispatchHourStat[] = []): DispatchRanking {
   const k = { ...DISPATCH_DEFAULTS, ...ds };
   const cls = t.cls;
   if (t.onlyThis && t.executor !== "auto") {
@@ -229,12 +266,19 @@ export function scoreExecutors(t: DispatchTask, stats: readonly DispatchStat[], 
   const picks = allowed.map((ex, i): DispatchPick & { order: number } => {
     const a = agg.get(ex) ?? { runs: 0, ok: 0 };
     const ni = n(ex);
-    const rate = ni > 0 ? (a.ok + k.priorRate * k.priorRuns) / ni : k.priorRate;
+    let rate = ni > 0 ? (a.ok + k.priorRate * k.priorRuns) / ni : k.priorRate;
+    const hour = hours.find((h) => h.executor === ex);
+    const inBand = !!hour && hour.runs >= HOUR_RUNS;
+    if (inBand) rate = (rate + hour.ok / hour.runs) / 2;
     const bonus = ni > 0 && total > 1 ? k.explore * Math.sqrt((2 * Math.log(total)) / ni) : k.explore;
     const name = EXECUTOR_NAMES[ex];
     const reason: DispatchText = a.runs
       ? { he: `${name}: ${a.ok}/${a.runs} הצליחו ב${CLASS_HE[cls]}`, en: `${name}: ${a.ok}/${a.runs} succeeded on ${cls}` }
       : { he: `${name}: עוד לא נוסה ב${CLASS_HE[cls]}`, en: `${name}: not tried on ${cls} yet` };
+    if (inBand && hour) {
+      reason.he += ` · ${name} חלש בשעות האלה (${hour.ok}/${hour.runs})`;
+      reason.en += ` · ${name} is weak at these hours (${hour.ok}/${hour.runs})`;
+    }
     const left = rooms[ex]?.leftText;
     if (left) {
       reason.he += ` · נשארו ${left.replace(" left", "")}`;

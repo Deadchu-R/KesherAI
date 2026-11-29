@@ -2,6 +2,30 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isSecurityFile, safeForRelay, safeForTrainingProvider } from "./task-inbox.js";
 
+/** A time in a day for the byHour tests: 2024-01-01 UTC at `hour` o'clock. */
+const at = (hour: number) => Date.UTC(2024, 0, 1, hour, 30);
+
+test("the relay report splits the day into 8 three-hour bands in the viewer's timezone", async () => {
+  const { relayHourBand, relayReport } = await import("./task-inbox.js");
+  // Israel is UTC+2 in winter (getTimezoneOffset() = -120), so 10:30 UTC is 12:30 local -> band 4 (12-15).
+  assert.equal(relayHourBand(at(10), -120), 4);
+  assert.equal(relayHourBand(at(10), 0), 3);
+  assert.equal(relayHourBand(at(0), -120), 1);
+  assert.equal(relayHourBand(at(22), -120), 7);
+  assert.equal(relayHourBand(at(1), -60), 0);
+
+  const r = relayReport([
+    { at: at(18), id: "a", model: "ghostcli/x", status: "done", ms: 60_000 },        // 20:30 local -> band 6
+    { at: at(19), id: "b", model: "ghostcli/x", status: "failed", ms: 60_000 },      // 21:30 local -> band 7
+    { at: at(17), id: "probe", model: "ghostcli/x", status: "probe-ok", ms: 1_000 }, // 19:30 local -> band 6
+    { at: at(17), id: "probe", model: "ghostcli/x", status: "probe-failed", ms: 1_000 },
+  ], -120);
+  assert.equal(r.byHour.length, 8);
+  assert.deepEqual(r.byHour[6], { band: 6, probes: 2, probesOk: 1, runs: 1, ok: 1 });
+  assert.deepEqual(r.byHour[7], { band: 7, probes: 0, probesOk: 0, runs: 1, ok: 0 });
+  assert.deepEqual(r.byHour[0], { band: 0, probes: 0, probesOk: 0, runs: 0, ok: 0 });
+});
+
 test("the relay report counts results and rate limits", async () => {
   const { relayReport } = await import("./task-inbox.js");
   const r = relayReport([
