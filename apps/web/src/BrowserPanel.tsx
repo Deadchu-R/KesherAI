@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { api, isRemote, withToken } from "./api";
 import { desktop } from "./library";
 import { getLocale, he$ } from "./i18n";
 import { SaveToCourse, type WebClip } from "./SaveToCourse";
 import { BrowserDebug } from "./BrowserDebug";
-import { RemoteBrowserView } from "./RemoteBrowserView";
 import { InstanceChip, InstanceSheet, TabIcon, type InstanceAction, type PaneInstances } from "./BrowserInstances";
+
+/** The phone's live view loads only when it is opened (scan 29.11: it was in every chat page's bundle). */
+const RemoteBrowserView = lazy(() => import("./RemoteBrowserView").then((m) => ({ default: m.RemoteBrowserView })));
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -296,7 +298,11 @@ export function BrowserPanel() {
       {isRemote() && (
         <button type="button" className="browser-remote-open" onClick={() => setRemoteOpen(true)}>🖥 {L("פתח את הדפדפן של המחשב", "Open the PC's browser")}</button>
       )}
-      {remoteOpen && <RemoteBrowserView onEnd={() => setRemoteOpen(false)} />}
+      {remoteOpen && (
+        <Suspense fallback={null}>
+          <RemoteBrowserView onEnd={() => setRemoteOpen(false)} />
+        </Suspense>
+      )}
       {instOpen && st.instances && <InstanceSheet instances={st.instances} onAction={(a: InstanceAction) => void cmd("instance", a)} onClose={() => setInstOpen(false)} />}
       {st.notice && (
         <p className="muted small browser-notice">

@@ -13,6 +13,7 @@ export { modelReviewer, parseReview, reviewPrompt, REVIEW_SYSTEM, type Reviewer,
 export { resolveInWorkspace, displayPath, globToRegExp, IGNORED_DIRS } from "./workspace.js";
 export { buildSystemPrompt, readProjectGuide, splitPrompt, CHAT_CONTEXT_MARK, type PromptOptions } from "./prompt.js";
 export * from "./system-tools.js";
+export { assertPublicUrl, fetchPublic, privateAddress } from "./public-url.js";
 export * from "./search-query.js";
 export * from "./answer-links.js";
 export { checkBackends, lastBackendCheck, searchCooldowns, SearchFailedError, setSearchEngine, setSearchKeys, type BackendCheck, type SearchEngineChoice, type SearchKeys } from "./web-search.js";

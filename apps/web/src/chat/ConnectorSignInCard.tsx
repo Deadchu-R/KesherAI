@@ -54,7 +54,8 @@ export function ConnectorSignInCard() {
     let alive = true;
     const load = () => void api<{ servers: ConnectorLike[] }>("/api/mcp").then((r) => alive && setServers(r.servers), () => undefined);
     load();
-    const t = setInterval(load, 8000);
+    // Not while the page is hidden (scan 29.11: a phone left on a chat asked the PC every 8 s over its link).
+    const t = setInterval(() => !document.hidden && load(), 8000);
     return () => {
       alive = false;
       clearInterval(t);

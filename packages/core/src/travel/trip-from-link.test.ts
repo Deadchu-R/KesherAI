@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tripFromLink, tripFromLinkText, MODEL_TEXT_CHARS } from "./trip-from-link.js";
+import { publicHttp, readCapped, tripFromLink, tripFromLinkText, MODEL_TEXT_CHARS } from "./trip-from-link.js";
 import type { AskJson } from "../tool-router.js";
 import type { HttpFetch, HttpInit } from "./types.js";
 
@@ -132,4 +132,17 @@ test("trip_from_link: refuses a YouTube video with no captions, and a caption tr
 test("trip_from_link: refuses a page that returns HTTP 403", async () => {
   const { http } = fakeHttp([["example.com/no", () => ({ status: 403, body: "forbidden" })]]);
   await assert.rejects(tripFromLink("https://example.com/no", { http }), /refused \(HTTP 403\)/);
+});
+
+test("trip_from_link: the real fetch opens only public pages and caps the body (scan 29.11)", async () => {
+  for (const url of ["http://127.0.0.1:8787/api/settings", "http://router/", "http://[::ffff:7f00:1]/", "http://100.100.1.2/"]) {
+    await assert.rejects(publicHttp(url), /public web pages/);
+  }
+  const big = new Response(new ReadableStream({
+    pull(c) {
+      c.enqueue(new Uint8Array(64 * 1024).fill(97));
+    },
+  }));
+  const text = await readCapped(big, 100_000);
+  assert.equal(text.length, 100_000);
 });

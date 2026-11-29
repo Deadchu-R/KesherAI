@@ -9,7 +9,7 @@ import { cleanFlightQuery, cleanStayQuery, NO_KEY_TEXT, type TravelService } fro
 import { cleanStaySearch, type StaySearchService, type StaysResult } from "./stays.js";
 import { cleanTourSearch, type TourSearchService, type ToursResult } from "./tours.js";
 import { isGateCall } from "../gate/gate-turn.js";
-import { tripFromLink, tripFromLinkText } from "./trip-from-link.js";
+import { publicHttp, tripFromLink, tripFromLinkText } from "./trip-from-link.js";
 import { TravelError, type FlightQuery, type HttpFetch, type StayQuery } from "./types.js";
 import { MAX_POLLS_PER_DAY, MAX_WATCHES, watchLabel, type TravelWatches, type Watch } from "./watches.js";
 
@@ -543,7 +543,7 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
       async run(input, ctx) {
         const url = String(input.url ?? "").trim();
         if (!url) return { output: "Error: url is required." };
-        const http: HttpFetch = d.http ?? ((u, init) => fetch(u, { ...init, signal: init?.signal ?? AbortSignal.timeout(30_000) }));
+        const http: HttpFetch = d.http ?? publicHttp;
         try {
           // Called by the gate (its call ids start with GATE_CALL_PREFIX): the small CPU model reads the page, so the big
           // model is not loaded for it; else the loaded chat model, as before.

@@ -13,7 +13,7 @@ test("the excerpt is about 120 characters, cut at a word with an ellipsis", () =
 });
 
 test("the excerpt hides keys, tokens, passwords and file paths, and flattens markdown", () => {
-  const x = resultExcerpt("**Done.** Used key sk-abcdef1234567890 and password=hunter2hunter in C:\\Users\\roee\\game\\a.txt and /home/roee/x/y.ts\n\n```\nsecret code\n```\nAll good");
+  const x = resultExcerpt("**Done.** Used key sk-abcdef1234567890 and password=hunter2hunter in C:\\Users\\someone\\game\\a.txt and /home/someone/x/y.ts\n\n```\nsecret code\n```\nAll good");
   assert.doesNotMatch(x, /sk-abcdef|hunter2|roee|a\.txt|secret code|\*\*/);
   assert.match(x, /Done\./);
   assert.match(x, /All good/);

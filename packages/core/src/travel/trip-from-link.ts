@@ -8,9 +8,10 @@
  * Limits: transcript ≤ 200 KB, page ≤ 2 MB, 15 s per fetch, text given to the model ≤ {@link MODEL_TEXT_CHARS} chars.
  */
 
+import { fetchPublic } from "@kesher/agent";
 import { askJson } from "../ask-json.js";
 import type { AskJson } from "../tool-router.js";
-import type { HttpFetch } from "./types.js";
+import type { HttpFetch, HttpResponse } from "./types.js";
 
 /** One place found in the link. */
 export interface TripPlace {
@@ -52,6 +53,46 @@ export const MODEL_TEXT_CHARS = 12_000;
 /** The excerpt kept for the fallback answer. */
 const EXCERPT_CHARS = 1_500;
 const MAX_PLACES = 30;
+
+/**
+ * The fetch the tool uses for a pasted link (security scan 29.11): only public pages, checked again after the DNS
+ * lookup and on every redirect (`fetchPublic`: a public page that redirects to the router or to KesherAI's own port is
+ * refused), and the body read only up to {@link MAX_PAGE_BYTES} (a huge page is cut off, not held in memory whole).
+ *
+ * @param url - The address.
+ * @param init - Method, headers and the cancel signal.
+ * @returns The response, with `text()` capped.
+ */
+export const publicHttp: HttpFetch = async (url, init) => {
+  const { res } = await fetchPublic(new URL(url), { ...init, signal: init?.signal ?? AbortSignal.timeout(30_000) });
+  const capped = () => readCapped(res, MAX_PAGE_BYTES + 1);
+  const out: HttpResponse = { ok: res.ok, status: res.status, headers: res.headers, text: capped, json: async () => JSON.parse(await capped()) as unknown };
+  return out;
+};
+
+/**
+ * Reads a body as text, stopping after `limit` bytes (the caller sees a longer-than-allowed text and refuses it).
+ *
+ * @param res - The response.
+ * @param limit - The most bytes read.
+ */
+export async function readCapped(res: Pick<Response, "body">, limit: number): Promise<string> {
+  if (!res.body) return "";
+  const reader = res.body.getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (size < limit) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      parts.push(value);
+      size += value.byteLength;
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+  return new TextDecoder().decode(Buffer.concat(parts).subarray(0, limit));
+}
 
 /** @returns Whether a URL is http or https (no file:, ftp:, javascript:, etc.). */
 function isHttp(url: string): boolean {
