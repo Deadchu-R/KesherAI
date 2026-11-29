@@ -6,7 +6,7 @@ import { agoParts, hasTrialData, trialVerdict } from "./ghostcli-trial.js";
 const NOW = 1_800_000_000_000;
 const MIN = 60_000;
 const run = (status: RelayRun["status"], minsAgo: number): RelayRun => ({ at: NOW - minsAgo * MIN, id: "t", model: "m", status, ms: MIN });
-const report = (over: Partial<RelayReport>): RelayReport => ({ probes: 0, probesOk: 0, runs: 0, done: 0, partial: 0, failed: 0, handedOff: 0, rateLimited: 0, recent: [], ...over });
+const report = (over: Partial<RelayReport>): RelayReport => ({ probes: 0, probesOk: 0, runs: 0, done: 0, partial: 0, failed: 0, handedOff: 0, rateLimited: 0, recent: [], byHour: [], ...over });
 const health = (ok: boolean, minsAgo: number) => ({ at: NOW - minsAgo * MIN, ok, ms: 900, model: "m", note: "" });
 
 test("a fresh answered check is working, counted from the check", () => {
