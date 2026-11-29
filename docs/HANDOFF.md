@@ -186,3 +186,4 @@ Every chat Claude (or a chat check) opens on the PC for testing gets a test name
 - Unreal S6 runs on a new empty test project (Blank, no Starter Content), deleted in the morning.
 - Downloads at night: only Unity/Unreal packages for the test projects (no programs, no new models).
 - Stop at 70% of Claude usage.
+- Claude is expected to delete what it created and no longer needs on the PC (test chats, test Unity/Unreal projects, temp files) so the disk does not fill (Roee, 29.11 23:59). Save tokens.
