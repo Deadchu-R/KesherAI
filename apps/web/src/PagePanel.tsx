@@ -17,6 +17,13 @@ const APP_VIEW = {
   "task-inbox": lazy(() => import("./pages/TaskInboxPage").then((m) => ({ default: m.TaskInboxPage }))),
   // The agents' runs, grouped by state; a run's transcript opens as its own page inside the panel (narrow).
   runs: lazy(() => import("./pages/RunsPage").then((m) => ({ default: m.RunsPage }))),
+  // Group 1: tasks, self-work, scheduled, archived chats, chat reports and the day view open in the chat as their pages.
+  tasks: lazy(() => import("./pages/TasksPage").then((m) => ({ default: m.TasksPage }))),
+  "self-work": lazy(() => import("./pages/SelfWorkPage").then((m) => ({ default: m.SelfWorkPage }))),
+  scheduled: lazy(() => import("./chat/ScheduledList").then((m) => ({ default: m.ScheduledPage }))),
+  archived: lazy(() => import("./pages/ArchivedPage").then((m) => ({ default: m.ArchivedPage }))),
+  "chat-reports": lazy(() => import("./pages/ChatReportsPage").then((m) => ({ default: m.ChatReportsPage }))),
+  day: lazy(() => import("./pages/Day").then((m) => ({ default: m.DayPage }))),
   // Group 3, editable lists: the same pages; on the phone they keep their search and view.
   memory: lazy(() => import("./pages/MemoryPage").then((m) => ({ default: m.MemoryPage }))),
   knowledge: lazy(() => import("./pages/Knowledge").then((m) => ({ default: m.KnowledgePage }))),
