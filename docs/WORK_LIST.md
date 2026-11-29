@@ -140,6 +140,10 @@ connected from a KesherAI chat — sign in, list tools, run kesher_tasks.
   the chat; the KesherAI connector test end to end (desktop + phone); `.mcpb` install; Claude Code plugin loader
   (skills → our skills, commands → slash commands, agents → sub-agents, hooks → our tool hooks, plugin MCP servers);
   a "from Claude" import page; checks per connector/plugin (works / partly / not, why).
+- Research 29.11 (docs/research/r-20261129-26.md, Gemini) → tasks T1–T12 there: ⬜ T1 OAuth 2.1 client (PKCE, RFC 9728/8414/7591/8707,
+  loopback redirect, refresh, sealed tokens); ⬜ T2–T3 .mcpb parse + install; ⬜ T4–T9 Claude Code plugin loader (plugin.json, skills,
+  commands with $ARGUMENTS, agents, hooks with timeouts + allowlist, plugin MCP with CLAUDE_PLUGIN_ROOT); ⬜ T10 marketplace sync;
+  ⬜ T11 import from Claude Desktop / ~/.claude/plugins; ⬜ T12 test matrix.
 
 ## Processor: watch, guard and a small-model team (Roee 29.11 13:34)
 Already built: CPU pool (cpu-pool.ts: watchdog, translator, embeddings, hub chat slot, priority queue, pause in games,
@@ -587,6 +591,9 @@ Every area below is its own `## Backlog:` section (one line per feature; ✅ = a
 - 🔨 Unreal: inspect_level and apply_material tools; profiling against the chosen target phones (c9be703 inspect_level and apply_material built; missing: profiling against the chosen target phones)
 - 🔨 Unreal: code views for C++ and Verse; Blueprint to Verse; prepare for UE6 (cf6bace Source view, blueprint-code.ts) missing: UE6 preparation
 - ⬜ Specialised engine agents: materials, Niagara and VFX, level design not built
+  - Research 29.11 (docs/research/r-20261129-01.md, GhostCLI): three agents, one contract {job, engine, constraints} → {artifacts, verification, diffs};
+    the chat routes, never edits; per-agent prompt + tool allowlist; a verifier step (read-back, compile, screenshot) returns failures to the same agent.
+    ⬜ M registry + router; ⬜ M material agent; ⬜ M level agent (Godot GridMap/CSG first); ⬜ S Niagara spike; ⬜ S verifier; ⬜ S Qwen 27B harness.
 - ✅ Unity package 0.2.12 installs on 2021.3, 2022.3 and Unity 6 (Pipeline and Visual Scripting parts by versionDefines; docs/UNITY.md)
 - ✅ Unreal plugin 0.1.27: "Install in all projects" with each project's engine version and result; current ones skipped; 5.8+ MCP offer per project
 - ✅ "Convert with AI" for an unsupported engine version or a compile failure: warning (he/en), a task-inbox task for Antigravity or the local model, a copy only, its own branch (engine-support.ts)
