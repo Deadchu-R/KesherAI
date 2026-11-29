@@ -48,7 +48,9 @@ without his Run tap) with the board list, the scenario file to copy and the rend
 doc. A Claude helper writes boards only when a board is part of its own code task and tiny (one board next to the code).
 
 ## More token savings (Roee, 2026-11-29 06:44, from the night of 28→29.11)
-1. Helpers were the biggest cost (~17 Claude helpers, ~2.4M tokens in one night). Small code tasks without private data
+1. Helpers were the biggest cost (~17 Claude helpers one after another, ~2.4M tokens in one night). The "at most 2"
+   rule is for helpers running at the same time; it does not limit the total, and the total is what costs. Count the
+   Claude helpers of each night and give the number (and their tokens) in the night report. Small code tasks without private data
    or security go to the PC agents (OpenCode Go / GhostCLI / local) through the task inbox; Claude helpers only for big or
    risky code; the lead reviews what comes back.
 2. Before handing out any WORK_LIST item: one grep / git log for it in the code (two helpers rebuilt finished work).
