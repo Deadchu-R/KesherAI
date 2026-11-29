@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { findMcpServers, importMcpServer, mcpSources, serversIn } from "./mcp-import.js";
+import { findMcpServers, importMcpServer, mcpSources, remoteBridge, serversIn } from "./mcp-import.js";
 
 test("Claude Desktop/Cursor (mcpServers) and VS Code (servers) configs are read; http servers by url/serverUrl/httpUrl", () => {
   assert.deepEqual(serversIn({ mcpServers: { fs: { command: "npx", args: ["-y", "@modelcontextprotocol/server-filesystem", "C:/x"] } } }).map((s) => s.name), ["fs"]);
@@ -46,4 +46,24 @@ test("Claude Desktop from the Microsoft Store is found in its package folder", a
   const s = await storeAppSources(home, {});
   assert.equal(s.length, 1);
   assert.match(s[0]!.file, /Claude_pzs8sxrjxfjjc[\\/]LocalCache[\\/]Roaming[\\/]Claude[\\/]claude_desktop_config\.json$/);
+});
+
+test("Claude Desktop's remote connectors (npx mcp-remote <url>) import as online connectors that sign in through KesherAI", async () => {
+  assert.deepEqual(remoteBridge("npx", ["-y", "mcp-remote", "https://mcp.example.com/mcp", "--header", "X-Team: core"]), { url: "https://mcp.example.com/mcp", headers: { "X-Team": "core" }, via: "mcp-remote" });
+  assert.equal(remoteBridge("npx.cmd", ["mcp-remote@0.1.29", "https://a.dev/mcp"])?.url, "https://a.dev/mcp");
+  assert.deepEqual(remoteBridge("npx", ["mcp-remote", "https://a.dev/mcp", "--header", "Authorization:${AUTH}"])?.headers, {}, "env placeholders are not copied");
+  assert.equal(remoteBridge("npx", ["mcp-remote", "https://a.dev/sse"]), undefined, "SSE-only stays a program");
+  assert.equal(remoteBridge("npx", ["-y", "@modelcontextprotocol/server-filesystem", "C:/x"]), undefined);
+  assert.equal(remoteBridge("npx", ["mcp-remote", "file:///etc/passwd"]), undefined);
+
+  const home = await mkdtemp(join(tmpdir(), "kesher-mcpimp-"));
+  const appData = join(home, "AppData", "Roaming");
+  await mkdir(join(appData, "Claude"), { recursive: true });
+  await writeFile(join(appData, "Claude", "claude_desktop_config.json"), JSON.stringify({ mcpServers: { Hub: { command: "npx", args: ["-y", "mcp-remote", "https://hub.example.com/mcp"] } } }));
+  const sources = mcpSources(home, { APPDATA: appData });
+  const [found] = await findMcpServers(sources);
+  assert.equal(found!.transport, "http");
+  assert.equal(found!.via, "mcp-remote");
+  const cfg = await importMcpServer("Claude Desktop", "Hub", false, new Set(), sources);
+  assert.deepEqual(cfg, { id: "hub", name: "Hub (Claude Desktop)", transport: "http", url: "https://hub.example.com/mcp", enabled: false });
 });

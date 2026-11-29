@@ -24,6 +24,7 @@ import { dayBreaks, dayLabel } from "../chat-archive";
 import { deleteChatForever, setArchived } from "./ArchivedPage";
 import { TurnDoneLine, TurnStatusLine } from "../chat/TurnStatusLine";
 import { RunGuardLine } from "../chat/RunGuardLine";
+import { ConnectorSignInCard } from "../chat/ConnectorSignInCard";
 import { currentGuardAdvice } from "../chat/run-guard-line";
 import { TodoCard } from "../chat/TodoCard";
 import { GateAckLine, GateInputToggle, GatePlanCard, QuickAnswerBar, TranslatedText } from "../chat/GateCards";
@@ -1373,6 +1374,8 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                 }
               }}
             />
+            {/* A connector that is on but needs a sign-in: sign in here (the PC) or from the PC's browser (the phone). */}
+            <ConnectorSignInCard />
             {/* Messages typed while it works: chips to edit, send now or remove, and the Queue / Steer switch. */}
             <QueueChips convId={id} queued={info?.queued ?? []} {...(info?.queuePaused ? { paused: true } : {})} busy={busy} typing={!!input.trim()} mode={qMode} onMode={setQMode} {...(info?.canSteer === false ? { canSteer: false } : {})} asking={stopAsk && busy && stopAsks(info?.queued.length ?? 0, info?.queuePaused)} onStop={(after) => (after ? stopTurn(after) : setStopAsk(false))} />
             {pluginUi.composerActions.length > 0 && (

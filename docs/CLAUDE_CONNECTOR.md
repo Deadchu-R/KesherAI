@@ -71,3 +71,23 @@ or gemini.google.com/devmode; web app in English, then it shows on the phone too
 .googleusercontent.com/r|a/<id>`, exact, normalized, no query) and the CLI loopback `/oauth/callback`; approval is still
 only by the signed-in owner on `/connect`, which now carries on by itself once the owner signs in elsewhere. MCP Apps
 views (ui://kesher/*) may not render in Gemini; every tool also answers in text.
+
+## KesherAI's own hub as a connector in KesherAI (sign-in test, 29.11)
+
+The first real test of KesherAI's connector sign-in (`packages/core/src/mcp-oauth.ts`): KesherAI signs in to its own hub
+the way Claude does. Run it through KesherAI on the PC:
+
+1. Connections › Tools from other apps › **Add a connector by URL**. Name: `KesherAI hub`, URL: the hub's `/mcp` address
+   (the same one Claude uses above). Leave the advanced settings empty (KesherAI registers itself).
+2. KesherAI connects, gets 401, and opens the hub's consent page in the system browser. Approve. The browser shows
+   "Signed in" from `127.0.0.1:<random port>/callback` and the listener closes.
+3. The row shows "Signed in … · renews by itself" and its tools (`kesher_tasks`, …). Turn on "Claude connector may read and
+   run" if the tools answer that it is off.
+4. In a new KesherAI chat: "Run kesher_tasks and list my open tasks". Approve the call if asked; the answer lists the board.
+5. Phone check (remote): turn the connector off and on, or Sign out, so it needs a sign-in; open a chat on the phone. The
+   card says "Signing in happens on the PC" with **Open the PC's browser**: it opens the consent page in KesherAI's browser on
+   the PC and shows it on the phone (#/browser). Approve there; the card goes away.
+6. Check that nothing leaked: `mcp-auth.json` in the data folder holds `{"v":2,"sealed":"enc:v1:…"}` (no token text), and the
+   server log has no `access_token`.
+
+The same flow is covered without the network by `mcp-oauth.test.ts` (fake authorization server + MCP server).

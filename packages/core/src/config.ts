@@ -893,6 +893,36 @@ export function useSecretBox(box: SecretBox | undefined): void {
   secretBox = box;
 }
 
+/**
+ * Seals one secret text with the system's protection (used for files outside the config, e.g. connector sign-ins).
+ *
+ * @param text - The secret.
+ * @returns The sealed text, or the text unchanged when this run has no box (a run without the desktop app).
+ */
+export function sealText(text: string): string {
+  if (!secretBox) return text;
+  try {
+    return SEALED + secretBox.seal(text);
+  } catch {
+    return text;
+  }
+}
+
+/**
+ * Reads a text written by {@link sealText}.
+ *
+ * @param text - The saved text.
+ * @returns The secret, or undefined when it was sealed on another computer or account (or no box is set).
+ */
+export function unsealText(text: string): string | undefined {
+  if (!text.startsWith(SEALED)) return text;
+  try {
+    return secretBox ? secretBox.unseal(text.slice(SEALED.length)) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Encrypted secrets this run could not read, kept as they were so a save does not lose them (by slot). */
 const unreadable = new Map<string, string>();
 

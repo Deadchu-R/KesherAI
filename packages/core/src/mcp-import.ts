@@ -31,6 +31,39 @@ export interface FoundMcpServer {
   envNames: string[];
   /** Names of its HTTP headers (values are not shown). */
   headerNames: string[];
+  /** A program that only bridges to an online connector (`mcp-remote`): imported as that online connector. */
+  via?: string;
+}
+
+/**
+ * The online connector behind a bridge program: Claude Desktop reaches remote connectors through
+ * `npx -y mcp-remote <url> [--header "Name: value"]…`. KesherAI signs in to them itself (mcp-oauth.ts), so it adds
+ * the URL directly: no Node.js, and the sign-in is KesherAI's own and sealed. An old SSE-only address (`…/sse`) stays
+ * a program, since KesherAI speaks Streamable HTTP.
+ *
+ * @param command - The program.
+ * @param args - Its arguments.
+ * @returns The address and the headers it passes, or undefined when it is not such a bridge.
+ */
+export function remoteBridge(command: string, args: readonly string[]): { url: string; headers: Record<string, string>; via: string } | undefined {
+  const prog = command.replace(/\.(cmd|exe)$/i, "").split(/[\\/]/).pop()!.toLowerCase();
+  const rest = ["npx", "pnpx", "bunx"].includes(prog) ? args.filter((a) => a !== "-y" && a !== "--yes") : prog === "mcp-remote" ? ["mcp-remote", ...args] : [];
+  if (!/^mcp-remote(@[\w.^~-]+)?$/.test(rest[0] ?? "")) return undefined;
+  const url = rest[1];
+  if (!url || !/^https?:\/\//i.test(url)) return undefined;
+  try {
+    if (new URL(url).pathname.replace(/\/+$/, "").endsWith("/sse")) return undefined;
+  } catch {
+    return undefined;
+  }
+  const headers: Record<string, string> = {};
+  for (let i = 2; i < rest.length - 1; i++) {
+    if (rest[i] !== "--header") continue;
+    const m = /^([^:\s]+):\s*(.*)$/.exec(rest[i + 1]!);
+    // mcp-remote passes values like "Authorization:${AUTH_HEADER}" from env; only literal values are kept.
+    if (m && !/\$\{/.test(m[2]!)) headers[m[1]!] = m[2]!;
+  }
+  return { url, headers, via: "mcp-remote" };
 }
 
 /**
@@ -105,6 +138,8 @@ export function serversIn(json: unknown): Array<{ name: string; entry: Entry }> 
 }
 
 function describe(app: string, file: string, name: string, e: Entry): FoundMcpServer {
+  const bridge = typeof e.command === "string" ? remoteBridge(e.command, strings(e.args)) : undefined;
+  if (bridge) return { app, file, name, transport: "http", url: bridge.url, envNames: Object.keys(record(e.env)), headerNames: Object.keys(bridge.headers), via: bridge.via };
   const url = [e.url, e.serverUrl, e.httpUrl].find((u): u is string => typeof u === "string");
   return {
     app,
@@ -165,6 +200,8 @@ export async function importMcpServer(app: string, name: string, withSecrets: bo
     const env = record(e.env);
     const headers = record(e.headers);
     const url = [e.url, e.serverUrl, e.httpUrl].find((u): u is string => typeof u === "string");
+    const bridge = typeof e.command === "string" ? remoteBridge(e.command, strings(e.args)) : undefined;
+    if (bridge) return { id, name: `${name} (${app})`, transport: "http", url: bridge.url, ...(withSecrets && Object.keys(bridge.headers).length ? { headers: bridge.headers } : {}), enabled: false };
     if (typeof e.command !== "string" && !(url && /^https?:\/\//i.test(url))) return undefined;
     return typeof e.command === "string"
       ? { id, name: `${name} (${app})`, transport: "stdio", command: e.command, args: strings(e.args), ...(withSecrets && Object.keys(env).length ? { env } : {}), enabled: false }

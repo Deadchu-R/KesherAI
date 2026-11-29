@@ -1,0 +1,86 @@
+/**
+ * Connector sign-in, the logic only (no React, no network), so it is tested on its own. Used by the sign-in card in the
+ * chat (ConnectorSignInCard.tsx) and the connectors list (McpSection.tsx).
+ *
+ * The browser's answer goes to a listener on the PC (core mcp-oauth.ts), so the consent page must open on the PC:
+ * - on the PC: the system browser opens it;
+ * - on the phone or another screen (remote): "Sign in at the PC", or "Open the PC's browser", which opens the page in
+ *   KesherAI's own browser on the PC and shows it on the phone to drive (#/browser). Tokens never reach the phone.
+ */
+
+/** What the server says about a connector's sign-in (core McpSignInInfo): never a token. */
+export interface SignInInfo {
+  issuer?: string;
+  account?: string;
+  expiresAt?: number;
+  canRefresh: boolean;
+  since?: number;
+}
+
+/** The part of a connector the card needs. */
+export interface ConnectorLike {
+  id: string;
+  name: string;
+  enabled: boolean;
+  transport: "stdio" | "http";
+  status: { state: string };
+}
+
+/**
+ * The connectors the chat's sign-in card asks about: on, online, waiting for a sign-in, and not put aside this session.
+ *
+ * @param servers - The connectors list.
+ * @param dismissed - Ids the user closed the card for.
+ */
+export function needingSignIn<T extends ConnectorLike>(servers: readonly T[], dismissed: ReadonlySet<string>): T[] {
+  return servers.filter((s) => s.enabled && s.transport === "http" && s.status.state === "needs-sign-in" && !dismissed.has(s.id));
+}
+
+/**
+ * The status line under a signed-in connector: who, where, and until when.
+ *
+ * @param info - The sign-in.
+ * @param he - Hebrew.
+ * @param now - The time now (tests).
+ * @returns e.g. "Signed in as Dana · mcp.notion.com · renews by itself".
+ */
+export function signInLine(info: SignInInfo, he: boolean, now = Date.now()): string {
+  const who = info.account ? (he ? `מחובר בתור ${info.account}` : `Signed in as ${info.account}`) : he ? "מחובר" : "Signed in";
+  const parts = [who];
+  if (info.issuer) parts.push(info.issuer);
+  if (info.canRefresh) parts.push(he ? "מתחדש לבד" : "renews by itself");
+  else if (info.expiresAt) {
+    const mins = Math.round((info.expiresAt - now) / 60_000);
+    parts.push(mins <= 0 ? (he ? "פג תוקף — התחבר שוב" : "expired — sign in again") : mins < 120 ? (he ? `בתוקף עוד ${mins} דק׳` : `valid for ${mins} min`) : he ? `בתוקף עד ${new Date(info.expiresAt).toLocaleString("he-IL", { dateStyle: "short", timeStyle: "short" })}` : `valid until ${new Date(info.expiresAt).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" })}`);
+  }
+  return parts.join(" · ");
+}
+
+/**
+ * Turns a name into a connector id (lowercase letters, digits and dashes, at most 30).
+ *
+ * @param name - The name the user typed, or the URL's host when there is no name.
+ */
+export function connectorId(name: string): string {
+  return name.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30) || "connector";
+}
+
+/**
+ * Checks an "Add a connector by URL" address: https (http only for this computer), no user name or password.
+ *
+ * @param url - What the user typed.
+ * @returns The address, or an error key: "empty", "bad" or "insecure".
+ */
+export function checkConnectorUrl(url: string): { url: string } | { error: "empty" | "bad" | "insecure" } {
+  const v = url.trim();
+  if (!v) return { error: "empty" };
+  let u: URL;
+  try {
+    u = new URL(v);
+  } catch {
+    return { error: "bad" };
+  }
+  if (u.username || u.password || !/^https?:$/.test(u.protocol)) return { error: "bad" };
+  if (u.protocol === "http:" && !["127.0.0.1", "localhost", "[::1]"].includes(u.hostname)) return { error: "insecure" };
+  return { url: u.href };
+}

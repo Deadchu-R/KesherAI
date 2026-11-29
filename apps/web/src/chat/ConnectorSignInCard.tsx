@@ -1,0 +1,93 @@
+import { useEffect, useState } from "react";
+import { api, isRemote } from "../api";
+import { getLocale, he$ } from "../i18n";
+import { toast } from "../library";
+import { needingSignIn, type ConnectorLike } from "./connector-sign-in";
+
+const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
+
+/** Connectors whose card the user closed, for this session (shared by every chat). */
+const DISMISSED_KEY = "kesher.connectorSignIn.dismissed";
+
+function readDismissed(): Set<string> {
+  try {
+    return new Set(JSON.parse(sessionStorage.getItem(DISMISSED_KEY) ?? "[]") as string[]);
+  } catch {
+    return new Set();
+  }
+}
+
+/**
+ * Starts a connector's sign-in from this screen.
+ * - On the PC: the consent page opens in the system browser; the PC takes the answer by itself.
+ * - On the phone (remote) with `pcBrowser`: the page opens in KesherAI's browser on the PC and the phone shows it
+ *   (#/browser) to finish there. The phone never gets the address or a token.
+ *
+ * @param id - The connector.
+ * @param pcBrowser - From the phone: open the PC's browser.
+ */
+export async function signInConnector(id: string, pcBrowser = false): Promise<void> {
+  try {
+    if (pcBrowser) {
+      await api(`/api/mcp/servers/${encodeURIComponent(id)}/sign-in`, { method: "POST", body: { where: "pc-browser" } });
+      location.hash = "#/browser";
+      return;
+    }
+    const { url } = await api<{ url: string }>(`/api/mcp/servers/${encodeURIComponent(id)}/sign-in`, { method: "POST" });
+    window.open(url, "_blank", "noopener,noreferrer");
+    toast(L("דף ההתחברות נפתח בדפדפן. חזור לכאן כשתסיים.", "The sign-in page opened in your browser. Come back here when you're done."));
+  } catch (e) {
+    toast((e as Error).message);
+  }
+}
+
+/**
+ * The sign-in card in the chat (like Claude's "Connect" prompt): a connector that is on but needs a sign-in shows here
+ * with "Sign in" (the PC) or "Sign in at the PC" / "Open the PC's browser" (the phone), and "Not now" (hidden for
+ * this session). Its tools reach the chat by themselves once the sign-in is done.
+ */
+export function ConnectorSignInCard() {
+  const [servers, setServers] = useState<ConnectorLike[]>([]);
+  const [dismissed, setDismissed] = useState(readDismissed);
+  const remote = isRemote();
+  useEffect(() => {
+    let alive = true;
+    const load = () => void api<{ servers: ConnectorLike[] }>("/api/mcp").then((r) => alive && setServers(r.servers), () => undefined);
+    load();
+    const t = setInterval(load, 8000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, []);
+  const waiting = needingSignIn(servers, dismissed);
+  if (!waiting.length) return null;
+  const hide = (id: string) => {
+    const next = new Set(dismissed).add(id);
+    setDismissed(next);
+    try {
+      sessionStorage.setItem(DISMISSED_KEY, JSON.stringify([...next]));
+    } catch {
+      /* private mode */
+    }
+  };
+  return (
+    <div className="connector-signin-list">
+      {waiting.map((s) => (
+        <div key={s.id} className="connector-signin" role="status">
+          <span className="connector-signin-text" dir="auto">
+            🔑 <strong>{s.name}</strong> — {remote ? L("צריך להתחבר. ההתחברות נעשית במחשב.", "needs a sign-in. Signing in happens on the PC.") : L("צריך להתחבר כדי שהכלים שלו יעבדו בצ׳אט.", "needs a sign-in for its tools to work in the chat.")}
+          </span>
+          <span className="connector-signin-actions">
+            {remote ? (
+              <button type="button" className="primary" dir="auto" onClick={() => void signInConnector(s.id, true)}>{L("פתח את הדפדפן של המחשב", "Open the PC's browser")}</button>
+            ) : (
+              <button type="button" className="primary" dir="auto" onClick={() => void signInConnector(s.id)}>{L("התחבר", "Sign in")}</button>
+            )}
+            <button type="button" dir="auto" onClick={() => hide(s.id)}>{L("לא עכשיו", "Not now")}</button>
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}

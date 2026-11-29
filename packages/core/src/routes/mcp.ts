@@ -1,16 +1,9 @@
 import type { FastifyInstance } from "fastify";
-import { branding } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
 import { MCP_PRESETS, type McpServerConfig } from "../mcp.js";
 import { findMcpServers, importMcpServer, type FoundMcpServer } from "../mcp-import.js";
-
-function page(title: string, text: string): string {
-  const esc = (v: string) => v.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
-  return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${esc(title)}</title>
-<body style="font-family:system-ui;background:#121213;color:#ededee;display:grid;place-items:center;min-height:100vh;margin:0">
-<main style="max-width:420px;text-align:center"><h1 style="font-size:22px">${esc(title)}</h1><p style="color:#94949c">${esc(text)}</p></main>`;
-}
+import { remoteBrowserOwner } from "./remote-browser.js";
 
 /**
  * MCP servers: list, add (by hand, from the catalog, or by pasting a Claude
@@ -116,11 +109,22 @@ export async function mcpRoutes(app: FastifyInstance, s: KesherServices): Promis
     }
   });
 
-  /** Returns the service's consent page to open in the browser. */
-  app.post<{ Params: { id: string } }>("/api/mcp/servers/:id/sign-in", async (req, reply) => {
-    if (!isLocalRequest(req)) return reply.code(403).send({ error: "Sign in from the computer that runs KesherAI." });
+  /**
+   * Starts a connector's sign-in. The browser's answer comes to a one-shot listener on this computer (mcp-oauth.ts),
+   * so the consent page must open in a browser on this computer:
+   * - this computer asks: the consent page's address comes back, and the page opens it in the system browser;
+   * - the owner's phone asks with `where: "pc-browser"`: the page opens in KesherAI's own browser on the PC, which the
+   *   phone then drives (#/browser). The address never goes to the phone, and tokens never leave the PC.
+   */
+  app.post<{ Params: { id: string }; Body: { where?: string } }>("/api/mcp/servers/:id/sign-in", async (req, reply) => {
+    const onPc = req.body?.where === "pc-browser";
+    if (!isLocalRequest(req) && !(onPc && remoteBrowserOwner(req))) return reply.code(403).send({ error: "Sign in from the computer that runs KesherAI, or open the PC's browser from the phone." });
     try {
-      return { url: await s.mcp.signInUrl(req.params.id, `http://127.0.0.1:${s.config.port}/api/mcp/callback`) };
+      const { url, done } = await s.mcp.startSignIn(req.params.id);
+      void done.catch(() => undefined); // the connectors list shows the result
+      if (!onPc) return { url };
+      await openInPane(s, url);
+      return { opened: "pc-browser" };
     } catch (err) {
       return reply.code(400).send({ error: (err as Error).message });
     }
@@ -141,18 +145,19 @@ export async function mcpRoutes(app: FastifyInstance, s: KesherServices): Promis
     void s.runtimes.install(tool).then(() => s.mcp.retryFailed(), () => undefined);
     return reply.code(202).send({ ok: true });
   });
+}
 
-  /** Where the service sends the browser back after consent. */
-  app.get<{ Querystring: { code?: string; state?: string; error?: string; error_description?: string } }>("/api/mcp/callback", async (req, reply) => {
-    reply.type("text/html; charset=utf-8");
-    if (req.query.error || !req.query.code || !req.query.state) {
-      return page("Not connected", req.query.error === "access_denied" ? "You cancelled. You can try again from KesherAI." : (req.query.error_description ?? "Something went wrong. Try again from KesherAI."));
-    }
-    try {
-      const name = await s.mcp.finishSignIn(req.query.state, req.query.code);
-      return page(`${branding.productName} is connected to ${name}`, "Its tools are now available in your chats. You can close this window.");
-    } catch (err) {
-      return page("Not connected", (err as Error).message);
-    }
-  });
+/**
+ * Opens an address in a new tab of KesherAI's own browser pane on the PC (the one the phone can drive).
+ *
+ * @param s - Services.
+ * @param url - The address.
+ */
+async function openInPane(s: KesherServices, url: string): Promise<void> {
+  await s.browser.paneCall("pane-new");
+  const { tabs } = await s.browser.paneCall<{ tabs: Array<{ id: number; active: boolean }> }>("pane-state");
+  const tab = tabs.find((t) => t.active) ?? tabs[tabs.length - 1];
+  if (!tab) throw new Error("KesherAI's browser is not open on the PC.");
+  await s.browser.paneCall("pane-select", { id: tab.id });
+  await s.browser.paneCall("pane-go", { url });
 }

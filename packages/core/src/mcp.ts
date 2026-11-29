@@ -1,9 +1,12 @@
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, posix, win32 } from "node:path";
 import { homedir } from "node:os";
 import type { ToolSpec } from "@kesher/shared";
 import { HttpTransport, McpNeedsSignIn, PROTOCOL, presetHelp, StdioTransport, type Json, type Transport } from "./mcp-transports.js";
+import { authorizeUrl, discoverAuth, exchangeCode, pkcePair, refreshTokens, registerClient, startLoopback, TokenError, type AuthChallenge, type OAuthClient } from "./mcp-oauth.js";
+import { sealText, unsealText } from "./config.js";
+import { remoteBridge } from "./mcp-import.js";
 
 export { McpNeedsSignIn, missingTool, presetHelp, rpcFromSse } from "./mcp-transports.js";
 
@@ -15,9 +18,10 @@ export { McpNeedsSignIn, missingTool, presetHelp, rpcFromSse } from "./mcp-trans
  * - **Program** (stdio): KesherAI starts a command (`npx -y …`, `uvx …`) and
  *   talks to it over stdin/stdout.
  * - **Online** (Streamable HTTP): a URL. When it asks for sign-in (401),
- *   KesherAI does the MCP OAuth flow: it discovers the sign-in server,
- *   registers itself, and opens the browser on the service's own consent
- *   page; KesherAI never sees a password.
+ *   KesherAI does the MCP OAuth flow (mcp-oauth.ts): it discovers the
+ *   sign-in server, registers itself, opens the browser on the service's own
+ *   consent page and takes the answer on a one-shot 127.0.0.1 listener;
+ *   KesherAI never sees a password. Sign-ins are sealed on this computer.
  *
  * Small and dependency-free: JSON-RPC 2.0 over newline-delimited stdio, or
  * over HTTP POST with a JSON or SSE answer.
@@ -41,6 +45,12 @@ export interface McpServerConfig {
   /** http: extra headers, e.g. `Authorization: Bearer …` for services that take a token. */
   headers?: Record<string, string>;
   enabled: boolean;
+  /**
+   * http: the OAuth client to use instead of registering one (for a service without dynamic registration, like
+   * Claude's "OAuth Client ID" advanced setting). A `clientSecret` sent here is moved into the sealed sign-in file and
+   * never kept in `mcp.json`.
+   */
+  oauth?: { clientId: string; scope?: string; clientSecret?: string };
   /** Which catalog entry it came from. */
   preset?: string;
   /** Tools the user turned off for this server. */
@@ -98,20 +108,8 @@ export interface McpServerStatus {
   server?: string;
 }
 
-/** A sign-in that is waiting for the browser to come back. */
-interface PendingAuth {
-  serverId: string;
-  verifier: string;
-  redirectUri: string;
-  tokenEndpoint: string;
-  clientId: string;
-  clientSecret?: string;
-  resource: string;
-  at: number;
-}
-
-/** Saved sign-in for one online server. */
-interface SavedAuth {
+/** Saved sign-in for one online server (sealed on disk, never sent to a screen). */
+export interface SavedAuth {
   accessToken: string;
   refreshToken?: string;
   expiresAt?: number;
@@ -119,10 +117,30 @@ interface SavedAuth {
   clientId: string;
   clientSecret?: string;
   resource: string;
+  issuer?: string;
+  /** A display name for the account, when the service sent one. */
+  account?: string;
+  scope?: string;
+  /** When the sign-in was made (ms). */
+  at?: number;
 }
 
+/** What the connectors list shows about a sign-in: who, where and until when; never a token. */
+export interface McpSignInInfo {
+  /** The sign-in server's address (host), e.g. `mcp.notion.com`. */
+  issuer?: string;
+  account?: string;
+  /** When the current access token ends (it renews by itself while `canRefresh`). */
+  expiresAt?: number;
+  canRefresh: boolean;
+  since?: number;
+}
 
-
+/** The sign-in file: every server's sign-in and the client secrets the user entered. */
+export interface AuthStore {
+  signIns: Record<string, SavedAuth>;
+  clientSecrets: Record<string, string>;
+}
 
 /**
  * Turns a server id and tool name into a tool name models accept
@@ -156,20 +174,22 @@ export function mcpResultText(r: McpCallResult): { text: string; images: Array<{
   return { text: parts.join("\n\n") || (images.length ? "(an image)" : "(no output)"), images };
 }
 
-const b64url = (b: Buffer) => b.toString("base64url");
-
 /** Runs the configured MCP servers and their sign-ins. */
 export class McpManager {
   private servers: McpServerConfig[] = [];
   private live = new Map<string, { t: Transport; status: McpServerStatus }>();
   private connecting = new Map<string, Promise<void>>();
   private auth: Record<string, SavedAuth> = {};
-  private pending = new Map<string, PendingAuth>();
+  private clientSecrets: Record<string, string> = {};
+  /** Sign-ins waiting for the browser, by server: closes that one's listener. */
+  private signingIn = new Map<string, () => void>();
+  /** Refreshes in flight, by server (two at once would spend a rotated refresh token twice). */
+  private refreshing = new Map<string, Promise<boolean>>();
   private loaded?: Promise<void>;
 
   /**
    * @param file - Where the server list is saved (`mcp.json`).
-   * @param authFile - Where sign-ins are saved (`mcp-auth.json`, kept on this computer).
+   * @param authFile - Where sign-ins are saved (`mcp-auth.json`, sealed, kept on this computer).
    */
   constructor(
     private readonly file: string,
@@ -188,11 +208,9 @@ export class McpManager {
       } catch {
         this.servers = [];
       }
-      try {
-        this.auth = JSON.parse(await readFile(this.authFile, "utf8")) as Record<string, SavedAuth>;
-      } catch {
-        this.auth = {};
-      }
+      const store = readAuthStore(await readFile(this.authFile, "utf8").catch(() => ""));
+      this.auth = store.signIns;
+      this.clientSecrets = store.clientSecrets;
       for (const s of this.servers) if (s.enabled) void this.connect(s.id).catch(() => undefined);
     })();
     return this.loaded;
@@ -205,19 +223,41 @@ export class McpManager {
 
   private async saveAuth() {
     await mkdir(dirname(this.authFile), { recursive: true });
-    await writeFile(this.authFile, JSON.stringify(this.auth, null, 2), { mode: 0o600 });
+    await writeFile(this.authFile, writeAuthStore({ signIns: this.auth, clientSecrets: this.clientSecrets }), { mode: 0o600 });
   }
 
   /** @returns The servers, with secrets hidden. */
-  list(): Array<McpServerConfig & { status: McpServerStatus; signedIn: boolean }> {
+  list(): Array<McpServerConfig & { status: McpServerStatus; signedIn: boolean; signIn?: McpSignInInfo; hasClientSecret?: boolean }> {
     const hide = (o?: Record<string, string>) => (o ? Object.fromEntries(Object.keys(o).map((k) => [k, o[k] ? "••••" : ""])) : undefined);
-    return this.servers.map((s) => ({
-      ...s,
-      ...(s.env ? { env: hide(s.env) } : {}),
-      ...(s.headers ? { headers: hide(s.headers) } : {}),
-      status: this.statusOf(s.id),
-      signedIn: !!this.auth[s.id],
-    }));
+    return this.servers.map((s) => {
+      const info = this.signInInfo(s.id);
+      return {
+        ...s,
+        ...(s.env ? { env: hide(s.env) } : {}),
+        ...(s.headers ? { headers: hide(s.headers) } : {}),
+        status: this.statusOf(s.id),
+        signedIn: !!info,
+        ...(info ? { signIn: info } : {}),
+        ...(this.clientSecrets[s.id] ? { hasClientSecret: true } : {}),
+      };
+    });
+  }
+
+  /**
+   * What a screen may know about a server's sign-in (the phone too): no token, no client secret.
+   *
+   * @param id - The server.
+   */
+  signInInfo(id: string): McpSignInInfo | undefined {
+    const a = this.auth[id];
+    if (!a) return undefined;
+    let issuer: string | undefined;
+    try {
+      issuer = new URL(a.issuer ?? a.tokenEndpoint).host;
+    } catch {
+      issuer = undefined;
+    }
+    return { ...(issuer ? { issuer } : {}), ...(a.account ? { account: a.account } : {}), ...(a.expiresAt ? { expiresAt: a.expiresAt } : {}), canRefresh: !!a.refreshToken, ...(a.at ? { since: a.at } : {}) };
   }
 
   /** @returns The status of one server. */
@@ -246,11 +286,17 @@ export class McpManager {
       transport: cfg.transport,
       enabled: cfg.enabled !== false,
       ...(cfg.transport === "stdio" ? { command: cfg.command!.trim(), args: cfg.args ?? [], env: keep(cfg.env, old?.env) ?? {} } : { url: cfg.url!.trim(), headers: keep(cfg.headers, old?.headers) ?? {} }),
+      ...(cfg.transport === "http" && cfg.oauth?.clientId?.trim() ? { oauth: { clientId: cfg.oauth.clientId.trim().slice(0, 200), ...(cfg.oauth.scope?.trim() ? { scope: cfg.oauth.scope.trim().slice(0, 500) } : {}) } } : {}),
       ...(cfg.preset ? { preset: cfg.preset } : {}),
       ...(cfg.disabledTools?.length ? { disabledTools: cfg.disabledTools } : {}),
     };
     this.servers = old ? this.servers.map((s) => (s.id === cfg.id ? merged : s)) : [...this.servers, merged];
-    await this.save();
+    // The client secret goes to the sealed file: not sent or "••••" keeps the saved one, "" removes it, and a server
+    // without a client id keeps none.
+    const secret = cfg.oauth?.clientSecret?.trim();
+    if (!merged.oauth || secret === "") delete this.clientSecrets[cfg.id];
+    else if (secret && secret !== "••••") this.clientSecrets[cfg.id] = secret.slice(0, 500);
+    await Promise.all([this.save(), this.saveAuth()]);
     this.disconnect(cfg.id);
     if (merged.enabled) void this.connect(cfg.id).catch(() => undefined);
     return merged;
@@ -261,7 +307,9 @@ export class McpManager {
     await this.load();
     this.disconnect(id);
     this.servers = this.servers.filter((s) => s.id !== id);
+    this.signingIn.get(id)?.();
     delete this.auth[id];
+    delete this.clientSecrets[id];
     await Promise.all([this.save(), this.saveAuth()]);
   }
 
@@ -367,6 +415,7 @@ export class McpManager {
       return (await entry!.t.request("tools/call", { name: tool, arguments: args }, signal)) as McpCallResult;
     } catch (e) {
       // The program may have restarted or the online session expired: reconnect once.
+      if (e instanceof McpNeedsSignIn) this.setStatus(serverId, { state: "needs-sign-in", tools: [] });
       if (signal?.aborted || e instanceof McpNeedsSignIn) throw e;
       await this.connect(serverId);
       return (await this.live.get(serverId)!.t.request("tools/call", { name: tool, arguments: args }, signal)) as McpCallResult;
@@ -406,131 +455,113 @@ export class McpManager {
     return this.live.get(serverId)?.status.tools.find((t) => t.name === name);
   }
 
-  // ---------- sign-in for online servers (MCP authorization: OAuth 2.1 + PKCE, dynamic registration) ----------
+  // ---------- sign-in for online servers (MCP authorization: OAuth 2.1 + PKCE; the steps are in mcp-oauth.ts) ----------
 
   private async tokenFor(id: string): Promise<string | undefined> {
     const a = this.auth[id];
     if (!a) return undefined;
-    if (a.expiresAt && a.expiresAt < Date.now() + 30_000 && a.refreshToken) await this.refreshToken(id);
+    // Renew a minute before it ends, so a long tool call does not start with a token about to expire.
+    if (a.expiresAt && a.expiresAt < Date.now() + 60_000 && a.refreshToken) await this.refreshToken(id);
     return this.auth[id]?.accessToken;
   }
 
-  private async refreshToken(id: string): Promise<boolean> {
+  /** Renews a server's access token (one at a time per server); false when it could not. */
+  private refreshToken(id: string): Promise<boolean> {
+    const running = this.refreshing.get(id);
+    if (running) return running;
+    const p = this.doRefresh(id).finally(() => this.refreshing.delete(id));
+    this.refreshing.set(id, p);
+    return p;
+  }
+
+  private async doRefresh(id: string): Promise<boolean> {
     const a = this.auth[id];
     if (!a?.refreshToken) return false;
-    const res = await fetch(a.tokenEndpoint, {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
-      body: new URLSearchParams({ grant_type: "refresh_token", refresh_token: a.refreshToken, client_id: a.clientId, resource: a.resource, ...(a.clientSecret ? { client_secret: a.clientSecret } : {}) }),
-    }).catch(() => undefined);
-    if (!res?.ok) return false;
-    const j = (await res.json()) as { access_token: string; refresh_token?: string; expires_in?: number };
-    this.auth[id] = { ...a, accessToken: j.access_token, refreshToken: j.refresh_token ?? a.refreshToken, ...(j.expires_in ? { expiresAt: Date.now() + j.expires_in * 1000 } : {}) };
-    await this.saveAuth();
-    return true;
+    try {
+      const t = await refreshTokens(a.tokenEndpoint, { clientId: a.clientId, ...(a.clientSecret ? { clientSecret: a.clientSecret } : {}) }, a.refreshToken, a.resource);
+      const { expiresAt: _old, ...rest } = a;
+      // Rotation: a new refresh token replaces the old one; the old one is kept only when none came.
+      this.auth[id] = { ...rest, accessToken: t.accessToken, refreshToken: t.refreshToken ?? a.refreshToken, ...(t.expiresAt ? { expiresAt: t.expiresAt } : {}), ...(t.scope ? { scope: t.scope } : {}) };
+      await this.saveAuth();
+      return true;
+    } catch (e) {
+      // The service no longer takes this refresh token: forget the sign-in, so the screens ask to sign in again.
+      if (e instanceof TokenError && e.invalid && this.auth[id] === a) {
+        delete this.auth[id];
+        await this.saveAuth();
+      }
+      return false;
+    }
   }
 
   /**
-   * Starts signing in to an online server.
+   * Starts signing in to an online server: discovery, registration (unless the server has its own client id), PKCE,
+   * and a one-shot listener on 127.0.0.1 for the browser's answer. Starting again closes an earlier wait.
    *
    * @param id - The server.
-   * @param redirectUri - KesherAI's callback on this computer.
-   * @returns The service's consent page to open in the browser.
+   * @param opts.waitMs - How long to wait for the browser (tests).
+   * @returns The consent page to open in a browser on this computer, and `done`: the server's name once signed in
+   *   (rejects when the user cancels, the answer is refused or the time runs out).
    */
-  async signInUrl(id: string, redirectUri: string): Promise<string> {
+  async startSignIn(id: string, opts: { waitMs?: number } = {}): Promise<{ url: string; done: Promise<string> }> {
+    await this.load();
     const cfg = this.servers.find((s) => s.id === id);
     if (!cfg?.url) throw new Error("Only online servers sign in.");
-    const url = new URL(cfg.url);
-    // 1. Where does this server send people to sign in?
-    let metaUrl: string | undefined;
+    // 1. Ask without a token: the 401 says where the sign-in details are.
+    let challenge: AuthChallenge = {};
     try {
       await new HttpTransport({ ...cfg, headers: {} }, async () => undefined, async () => false).request("initialize", { protocolVersion: PROTOCOL, capabilities: {}, clientInfo: CLIENT });
     } catch (e) {
-      if (e instanceof McpNeedsSignIn) metaUrl = e.resourceMetadata;
+      if (e instanceof McpNeedsSignIn) challenge = { ...(e.resourceMetadata ? { resourceMetadata: e.resourceMetadata } : {}), ...(e.scope ? { scope: e.scope } : {}) };
     }
-    const getJson = async (u: string) => {
-      const r = await fetch(u, { headers: { accept: "application/json", "mcp-protocol-version": PROTOCOL } }).catch(() => undefined);
-      return r?.ok ? ((await r.json()) as Json) : undefined;
+    const d = await discoverAuth(cfg.url, { ...challenge, ...(cfg.oauth?.scope ? { scope: cfg.oauth.scope } : {}) });
+    // 2. The listener the browser comes back to, then the client and the consent page.
+    this.signingIn.get(id)?.();
+    const state = randomBytes(16).toString("base64url");
+    const lb = await startLoopback({ state, ...(d.issInResponse ? { issuer: d.issuer } : {}), ...(opts.waitMs ? { waitMs: opts.waitMs } : {}) });
+    this.signingIn.set(id, lb.close);
+    const forget = () => {
+      lb.close();
+      if (this.signingIn.get(id) === lb.close) this.signingIn.delete(id);
     };
-    const resourceMeta =
-      (metaUrl ? await getJson(metaUrl) : undefined) ??
-      (await getJson(`${url.origin}/.well-known/oauth-protected-resource${url.pathname === "/" ? "" : url.pathname}`)) ??
-      (await getJson(`${url.origin}/.well-known/oauth-protected-resource`));
-    const issuer = String((resourceMeta?.authorization_servers as string[] | undefined)?.[0] ?? url.origin).replace(/\/$/, "");
-    const iu = new URL(issuer);
-    const path = iu.pathname === "/" ? "" : iu.pathname;
-    const as =
-      (await getJson(`${iu.origin}/.well-known/oauth-authorization-server${path}`)) ??
-      (await getJson(`${iu.origin}/.well-known/openid-configuration${path}`)) ??
-      (await getJson(`${issuer}/.well-known/openid-configuration`));
-    if (!as?.authorization_endpoint || !as.token_endpoint) throw new Error("This service does not say how to sign in. If it gives you a token, add it as a header (Authorization: Bearer …) instead.");
-    // 2. Register KesherAI with the service (dynamic client registration).
-    let clientId: string;
-    let clientSecret: string | undefined;
-    if (as.registration_endpoint) {
-      const r = await fetch(String(as.registration_endpoint), {
-        method: "POST",
-        headers: { "content-type": "application/json", accept: "application/json" },
-        body: JSON.stringify({ client_name: "KesherAI", redirect_uris: [redirectUri], grant_types: ["authorization_code", "refresh_token"], response_types: ["code"], token_endpoint_auth_method: "none" }),
-      });
-      if (!r.ok) throw new Error(`The service refused to register KesherAI (${r.status}).`);
-      const j = (await r.json()) as { client_id: string; client_secret?: string };
-      clientId = j.client_id;
-      clientSecret = j.client_secret;
-    } else {
-      throw new Error("This service needs an app registration KesherAI cannot do by itself. If it gives you a token, add it as a header (Authorization: Bearer …).");
+    let client: OAuthClient;
+    try {
+      const secret = this.clientSecrets[id];
+      client = cfg.oauth?.clientId ? { clientId: cfg.oauth.clientId, ...(secret ? { clientSecret: secret } : {}) } : await registerClient(d, lb.redirectUri);
+    } catch (e) {
+      forget();
+      throw e;
     }
-    // 3. The consent page, with PKCE.
-    const verifier = b64url(randomBytes(32));
-    const state = b64url(randomBytes(16));
-    const scopes = (resourceMeta?.scopes_supported as string[] | undefined) ?? undefined;
-    const auth = new URL(String(as.authorization_endpoint));
-    auth.search = new URLSearchParams({
-      response_type: "code",
-      client_id: clientId,
-      redirect_uri: redirectUri,
-      state,
-      code_challenge: b64url(createHash("sha256").update(verifier).digest()),
-      code_challenge_method: "S256",
-      resource: cfg.url,
-      ...(scopes?.length ? { scope: scopes.join(" ") } : {}),
-    }).toString();
-    for (const [k, v] of this.pending) if (Date.now() - v.at > 15 * 60_000) this.pending.delete(k);
-    this.pending.set(state, { serverId: id, verifier, redirectUri, tokenEndpoint: String(as.token_endpoint), clientId, ...(clientSecret ? { clientSecret } : {}), resource: cfg.url, at: Date.now() });
-    return auth.toString();
-  }
-
-  /**
-   * Finishes a sign-in when the browser comes back.
-   *
-   * @param state - The `state` the service echoed.
-   * @param code - The one-time code.
-   * @returns The server's name.
-   */
-  async finishSignIn(state: string, code: string): Promise<string> {
-    const p = this.pending.get(state);
-    if (!p) throw new Error("This sign-in expired or was not started here. Start it again from KesherAI.");
-    this.pending.delete(state);
-    const res = await fetch(p.tokenEndpoint, {
-      method: "POST",
-      headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" },
-      body: new URLSearchParams({ grant_type: "authorization_code", code, redirect_uri: p.redirectUri, client_id: p.clientId, code_verifier: p.verifier, resource: p.resource, ...(p.clientSecret ? { client_secret: p.clientSecret } : {}) }),
-    });
-    if (!res.ok) throw new Error(`The service refused the sign-in (${res.status}): ${(await res.text()).slice(0, 200)}`);
-    const j = (await res.json()) as { access_token: string; refresh_token?: string; expires_in?: number };
-    this.auth[p.serverId] = {
-      accessToken: j.access_token,
-      ...(j.refresh_token ? { refreshToken: j.refresh_token } : {}),
-      ...(j.expires_in ? { expiresAt: Date.now() + j.expires_in * 1000 } : {}),
-      tokenEndpoint: p.tokenEndpoint,
-      clientId: p.clientId,
-      ...(p.clientSecret ? { clientSecret: p.clientSecret } : {}),
-      resource: p.resource,
-    };
-    await this.saveAuth();
-    this.disconnect(p.serverId);
-    void this.connect(p.serverId).catch(() => undefined);
-    return this.servers.find((s) => s.id === p.serverId)?.name ?? p.serverId;
+    const pkce = pkcePair();
+    const url = authorizeUrl(d, client, { redirectUri: lb.redirectUri, state, challenge: pkce.challenge });
+    // 3. The browser's answer: the code for tokens, saved sealed, then reconnect.
+    const done = (async () => {
+      try {
+        const code = await lb.code;
+        const t = await exchangeCode(d.tokenEndpoint, client, { code, verifier: pkce.verifier, redirectUri: lb.redirectUri, resource: d.resource });
+        this.auth[id] = {
+          accessToken: t.accessToken,
+          ...(t.refreshToken ? { refreshToken: t.refreshToken } : {}),
+          ...(t.expiresAt ? { expiresAt: t.expiresAt } : {}),
+          tokenEndpoint: d.tokenEndpoint,
+          clientId: client.clientId,
+          ...(client.clientSecret ? { clientSecret: client.clientSecret } : {}),
+          resource: d.resource,
+          issuer: d.issuer,
+          ...(t.account ? { account: t.account } : {}),
+          ...(t.scope ? { scope: t.scope } : {}),
+          at: Date.now(),
+        };
+        await this.saveAuth();
+        this.disconnect(id);
+        void this.connect(id).catch(() => undefined);
+        return cfg.name;
+      } finally {
+        forget();
+      }
+    })();
+    done.catch(() => undefined);
+    return { url, done };
   }
 
   /**
@@ -552,10 +583,12 @@ export class McpManager {
     const added: string[] = [];
     for (const [name, v] of entries) {
       const id = name.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30) || `server-${added.length + 1}`;
-      const url = (v.url ?? v.serverUrl) as string | undefined;
+      // A Claude Desktop remote connector through `mcp-remote` becomes the online connector itself (mcp-import.ts).
+      const bridge = typeof v.command === "string" && Array.isArray(v.args) ? remoteBridge(v.command, v.args.filter((x): x is string => typeof x === "string")) : undefined;
+      const url = bridge?.url ?? ((v.url ?? v.serverUrl) as string | undefined);
       await this.upsert(
         url
-          ? { id, name, transport: "http", url, headers: (v.headers as Record<string, string>) ?? {}, enabled: true }
+          ? { id, name, transport: "http", url, headers: bridge?.headers ?? (v.headers as Record<string, string>) ?? {}, enabled: true }
           : { id, name, transport: "stdio", command: String(v.command ?? ""), args: (v.args as string[]) ?? [], env: (v.env as Record<string, string>) ?? {}, enabled: true },
       );
       added.push(id);
@@ -645,3 +678,46 @@ export const MCP_PRESETS: McpPreset[] = [
   { id: "filesystem", name: "Files", he: "גישה לתיקייה שתבחר במחשב.", en: "Access to a folder you choose on this computer.", transport: "stdio", command: "npx", args: ["-y", "@modelcontextprotocol/server-filesystem"], needs: "node", fields: [{ key: "folder", label: "Folder", target: "arg" }] },
   { id: "memory", name: "Memory graph", he: "זיכרון ארוך-טווח למודלים (גרף של עובדות).", en: "Long-term memory for models (a graph of facts).", transport: "stdio", command: "npx", args: ["-y", "@modelcontextprotocol/server-memory"], needs: "node" },
 ];
+
+/**
+ * Reads the sign-in file: sealed (`{v: 2, sealed}`), plain when this run has no system protection (`{v: 2, plain}`),
+ * or the older plain map of sign-ins. A file sealed on another computer reads as empty (sign in again).
+ *
+ * @param text - The file's text ("" when there is none).
+ */
+export function readAuthStore(text: string): AuthStore {
+  const empty: AuthStore = { signIns: {}, clientSecrets: {} };
+  let j: unknown;
+  try {
+    j = JSON.parse(text);
+  } catch {
+    return empty;
+  }
+  if (!j || typeof j !== "object") return empty;
+  const o = j as { v?: unknown; sealed?: unknown; plain?: unknown };
+  let store: unknown = o;
+  if (o.v === 2) {
+    if (typeof o.sealed === "string") {
+      const open = unsealText(o.sealed);
+      try {
+        store = open ? JSON.parse(open) : undefined;
+      } catch {
+        store = undefined;
+      }
+    } else store = o.plain;
+    const s = store as Partial<AuthStore> | undefined;
+    return { signIns: s?.signIns && typeof s.signIns === "object" ? s.signIns : {}, clientSecrets: s?.clientSecrets && typeof s.clientSecrets === "object" ? s.clientSecrets : {} };
+  }
+  return { signIns: store as Record<string, SavedAuth>, clientSecrets: {} };
+}
+
+/**
+ * The sign-in file's text: sealed with the system's protection when this run has it.
+ *
+ * @param store - The sign-ins and client secrets.
+ */
+export function writeAuthStore(store: AuthStore): string {
+  const body = JSON.stringify(store);
+  const sealed = sealText(body);
+  return JSON.stringify(sealed !== body ? { v: 2, sealed } : { v: 2, plain: store });
+}

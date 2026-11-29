@@ -5,13 +5,17 @@
 
 import { spawn, type ChildProcess } from "node:child_process";
 import type { McpServerConfig } from "./mcp.js";
+import { parseChallenge } from "./mcp-oauth.js";
 
 export const PROTOCOL = "2025-06-18";
 
 /** Thrown when an online server needs the user to sign in first. */
 export class McpNeedsSignIn extends Error {
-  /** @param resourceMetadata - Where the server said its sign-in details are, if it said. */
-  constructor(readonly resourceMetadata?: string) {
+  /**
+   * @param resourceMetadata - Where the server said its sign-in details are, if it said.
+   * @param scope - The scopes the server said the request needs, if it said.
+   */
+  constructor(readonly resourceMetadata?: string, readonly scope?: string) {
     super("This service needs you to sign in first.");
   }
 }
@@ -223,8 +227,8 @@ export class HttpTransport implements Transport {
     });
     if (res.status === 401) {
       if (!retried && tok && (await this.refresh())) return this.post(body, signal, true);
-      const meta = /resource_metadata="([^"]+)"/.exec(res.headers.get("www-authenticate") ?? "")?.[1];
-      throw new McpNeedsSignIn(meta);
+      const c = parseChallenge(res.headers.get("www-authenticate"));
+      throw new McpNeedsSignIn(c.resourceMetadata, c.scope);
     }
     const sid = res.headers.get("mcp-session-id");
     if (sid) this.session = sid;

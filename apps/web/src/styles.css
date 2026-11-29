@@ -4892,6 +4892,12 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 @keyframes turn-pulse { 50% { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { .turn-dot { animation: none; } }
 /* The run guard's "may be stuck" line under the live turn (chat/RunGuardLine.tsx); buttons at thumb size on the phone. */
+/* Connector sign-in card in the chat (chat/ConnectorSignInCard.tsx): wraps on a 390 px phone. */
+.connector-signin-list { display: flex; flex-direction: column; gap: 6px; margin: 2px 0 6px; }
+.connector-signin { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px; border-radius: calc(10px * var(--r-scale, 1)); background: color-mix(in srgb, var(--accent) 8%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); font-size: 13px; max-width: 100%; box-sizing: border-box; }
+.connector-signin-text { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
+.connector-signin-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-inline-start: auto; }
+.mcp-signin-line { overflow-wrap: anywhere; }
 .run-guard-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 2px 0 6px; padding: 6px 10px; border-radius: calc(10px * var(--r-scale, 1)); background: color-mix(in srgb, var(--warn) 10%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); font-size: 13px; max-width: 100%; box-sizing: border-box; }
 .run-guard-text { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
 .run-guard-actions { display: flex; gap: 6px; flex: none; }

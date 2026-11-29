@@ -1,0 +1,422 @@
+{
+ "group": "מחברים · Connectors",
+ "now": "2026-11-29T10:05:00Z",
+ "mocks": [
+  {
+   "url": "**/api/github",
+   "json": {
+    "configured": false,
+    "connected": false,
+    "login": null
+   }
+  },
+  {
+   "url": "**/api/mcp/found",
+   "json": {
+    "found": [
+     {
+      "app": "Claude Desktop",
+      "name": "Linear",
+      "transport": "http",
+      "url": "https://mcp.linear.app/mcp",
+      "envNames": [],
+      "headerNames": [],
+      "via": "mcp-remote",
+      "have": true
+     }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "ChatConnectorSignIn",
+   "title": "צ'אט: כרטיס התחברות למחבר (OAuth) — במחשב \"התחבר\" פותח את הדפדפן; בטלפון \"פתח את הדפדפן של המחשב\"",
+   "route": "#/c/oc1",
+   "height": {
+    "desktop": 900,
+    "phone": 1300
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/oc1",
+     "json": {
+      "id": "oc1",
+      "projectId": null,
+      "title": "משימות להיום",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "10m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "oc1",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "מה פתוח אצלי ב-Notion היום?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "כדי לקרוא מ-Notion צריך קודם להתחבר אליו. לחץ \"התחבר\" בכרטיס למטה, ואחרי ההתחברות אמשיך."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/oc1/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/oc1/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/mcp",
+     "json": {
+      "servers": [
+       {
+        "id": "kesherai-hub",
+        "name": "KesherAI hub",
+        "transport": "http",
+        "url": "https://hub.kesher.example/mcp",
+        "headers": {},
+        "enabled": true,
+        "signedIn": true,
+        "signIn": {
+         "issuer": "hub.kesher.example",
+         "account": "Roee",
+         "canRefresh": true,
+         "since": 1764400000000
+        },
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "kesher_tasks",
+           "annotations": {
+            "readOnlyHint": true
+           }
+          },
+          {
+           "name": "kesher_add_task"
+          },
+          {
+           "name": "kesher_quotas",
+           "annotations": {
+            "readOnlyHint": true
+           }
+          }
+         ],
+         "server": "KesherAI 0.6"
+        }
+       },
+       {
+        "id": "notion",
+        "name": "Notion",
+        "preset": "notion",
+        "transport": "http",
+        "url": "https://mcp.notion.com/mcp",
+        "headers": {},
+        "enabled": true,
+        "signedIn": false,
+        "status": {
+         "state": "needs-sign-in",
+         "tools": []
+        }
+       }
+      ],
+      "presets": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".connector-signin"
+    }
+   ]
+  },
+  {
+   "id": "ConnectorsListStatus",
+   "title": "חיבורים › מחברים: סטטוס התחברות (מחובר בתור…, שרת, תוקף), התחבר / התנתק; בטלפון ההתחברות דרך הדפדפן של המחשב",
+   "route": "#/connections",
+   "height": {
+    "desktop": 1500,
+    "phone": 2600
+   },
+   "mocks": [
+    {
+     "url": "**/api/mcp",
+     "json": {
+      "servers": [
+       {
+        "id": "kesherai-hub",
+        "name": "KesherAI hub",
+        "transport": "http",
+        "url": "https://hub.kesher.example/mcp",
+        "headers": {},
+        "enabled": true,
+        "signedIn": true,
+        "signIn": {
+         "issuer": "hub.kesher.example",
+         "account": "Roee",
+         "canRefresh": true,
+         "since": 1764400000000
+        },
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "kesher_tasks",
+           "annotations": {
+            "readOnlyHint": true
+           }
+          },
+          {
+           "name": "kesher_add_task"
+          },
+          {
+           "name": "kesher_quotas",
+           "annotations": {
+            "readOnlyHint": true
+           }
+          }
+         ],
+         "server": "KesherAI 0.6"
+        }
+       },
+       {
+        "id": "notion",
+        "name": "Notion",
+        "preset": "notion",
+        "transport": "http",
+        "url": "https://mcp.notion.com/mcp",
+        "headers": {},
+        "enabled": true,
+        "signedIn": false,
+        "status": {
+         "state": "needs-sign-in",
+         "tools": []
+        }
+       },
+       {
+        "id": "linear",
+        "name": "Linear (Claude Desktop)",
+        "transport": "http",
+        "url": "https://mcp.linear.app/mcp",
+        "headers": {},
+        "enabled": true,
+        "signedIn": true,
+        "signIn": {
+         "issuer": "mcp.linear.app",
+         "canRefresh": false,
+         "expiresAt": 1764424800000
+        },
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "list_issues"
+          }
+         ]
+        }
+       },
+       {
+        "id": "filesystem",
+        "name": "Files",
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+         "-y",
+         "@modelcontextprotocol/server-filesystem",
+         "D:/Projects"
+        ],
+        "env": {},
+        "enabled": true,
+        "signedIn": false,
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "read_file"
+          }
+         ]
+        }
+       }
+      ],
+      "presets": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".mcp-signin-line"
+    },
+    {
+     "top": ".mcp-list"
+    }
+   ]
+  },
+  {
+   "id": "ConnectorAddByUrl",
+   "title": "חיבורים › הוסף מחבר לפי כתובת (כמו ב-Claude): שם, כתובת, הגדרות מתקדמות (OAuth Client ID / Secret)",
+   "route": "#/connections",
+   "height": {
+    "desktop": 1100,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/mcp",
+     "json": {
+      "servers": [
+       {
+        "id": "kesherai-hub",
+        "name": "KesherAI hub",
+        "transport": "http",
+        "url": "https://hub.kesher.example/mcp",
+        "headers": {},
+        "enabled": true,
+        "signedIn": true,
+        "signIn": {
+         "issuer": "hub.kesher.example",
+         "account": "Roee",
+         "canRefresh": true,
+         "since": 1764400000000
+        },
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "kesher_tasks",
+           "annotations": {
+            "readOnlyHint": true
+           }
+          },
+          {
+           "name": "kesher_add_task"
+          },
+          {
+           "name": "kesher_quotas",
+           "annotations": {
+            "readOnlyHint": true
+           }
+          }
+         ],
+         "server": "KesherAI 0.6"
+        }
+       },
+       {
+        "id": "notion",
+        "name": "Notion",
+        "preset": "notion",
+        "transport": "http",
+        "url": "https://mcp.notion.com/mcp",
+        "headers": {},
+        "enabled": true,
+        "signedIn": false,
+        "status": {
+         "state": "needs-sign-in",
+         "tools": []
+        }
+       },
+       {
+        "id": "linear",
+        "name": "Linear (Claude Desktop)",
+        "transport": "http",
+        "url": "https://mcp.linear.app/mcp",
+        "headers": {},
+        "enabled": true,
+        "signedIn": true,
+        "signIn": {
+         "issuer": "mcp.linear.app",
+         "canRefresh": false,
+         "expiresAt": 1764424800000
+        },
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "list_issues"
+          }
+         ]
+        }
+       },
+       {
+        "id": "filesystem",
+        "name": "Files",
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+         "-y",
+         "@modelcontextprotocol/server-filesystem",
+         "D:/Projects"
+        ],
+        "env": {},
+        "enabled": true,
+        "signedIn": false,
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "read_file"
+          }
+         ]
+        }
+       }
+      ],
+      "presets": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".mcp-add-url"
+    },
+    {
+     "click": ".mcp-add-url"
+    },
+    {
+     "wait": "[role=dialog]"
+    },
+    {
+     "fill": "[role=dialog] input:not([type])",
+     "value": "KesherAI hub"
+    },
+    {
+     "fill": "[role=dialog] input[placeholder^='https']",
+     "value": "https://hub.kesher.example/mcp"
+    },
+    {
+     "click": "[role=dialog] details summary"
+    }
+   ]
+  }
+ ]
+}

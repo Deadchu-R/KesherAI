@@ -176,9 +176,8 @@ Tools from MCP servers (Notion, GitHub, Linear, Jira, Unity, any server) join ev
 | `POST /api/mcp/import` | `{ json }`: a Claude Desktop / Cursor `mcpServers` config. Returns `{ added }` |
 | `DELETE /api/mcp/servers/:id` | Removes the server and its sign-in |
 | `POST /api/mcp/servers/:id/reconnect` | Returns its status |
-| `POST /api/mcp/servers/:id/sign-in` | Only from this computer. Returns `{ url }`, the service's consent page (MCP OAuth with PKCE and dynamic registration) |
+| `POST /api/mcp/servers/:id/sign-in` | From this computer: returns `{ url }`, the service's consent page (MCP OAuth 2.1: RFC 9728/8414 discovery, dynamic registration, PKCE S256, `resource`). The answer comes to a one-shot listener on 127.0.0.1 at a random port (mcp-oauth.ts). From the owner's phone with `{ where: "pc-browser" }`: opens the page in KesherAI's browser on the PC and returns `{ opened }` (no address, no token) |
 | `POST /api/mcp/servers/:id/sign-out` | Forgets the sign-in |
-| `GET /api/mcp/callback` | Where the service sends the browser back |
 
 ## Conversation files
 

@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
-import { api } from "./api";
+import { api, isRemote } from "./api";
 import { getLocale, t, he$ } from "./i18n";
 import { toast } from "./library";
+import { signInConnector } from "./chat/ConnectorSignInCard";
+import { checkConnectorUrl, connectorId, signInLine, type SignInInfo } from "./chat/connector-sign-in";
+
+const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 interface Tool { name: string; description?: string; annotations?: { readOnlyHint?: boolean; title?: string }; _meta?: { ui?: { resourceUri?: string } } }
 interface Server {
   id: string; name: string; transport: "stdio" | "http"; command?: string; args?: string[]; url?: string;
   env?: Record<string, string>; headers?: Record<string, string>; enabled: boolean; preset?: string; disabledTools?: string[];
-  signedIn: boolean;
+  signedIn: boolean; signIn?: SignInInfo; oauth?: { clientId: string; scope?: string }; hasClientSecret?: boolean;
   status: { state: "off" | "connecting" | "ready" | "needs-sign-in" | "error"; error?: string; tools: Tool[]; server?: string };
 }
 interface Field { key: string; label: string; secret?: boolean; target: string; help?: string; prefix?: string }
@@ -42,17 +46,11 @@ export function McpSection() {
     return () => clearInterval(id);
   }, []);
 
-  const signIn = async (id: string) => {
-    try {
-      const { url } = await api<{ url: string }>(`/api/mcp/servers/${id}/sign-in`, { method: "POST" });
-      window.open(url, "_blank", "noopener");
-      toast(t("mcpSignInOpened"));
-    } catch (e) {
-      toast((e as Error).message);
-    }
-  };
+  const remote = isRemote();
+  /** On the PC: the system browser. On the phone: the PC's browser, shown here to drive (the answer stays on the PC). */
+  const signIn = (id: string) => signInConnector(id, remote);
   const save = async (s: Partial<Server> & { id: string }) => {
-    const { status: _s, signedIn: _i, ...cfg } = s as Server;
+    const { status: _s, signedIn: _i, signIn: _si, hasClientSecret: _h, ...cfg } = s as Server;
     await api("/api/mcp/servers", { method: "PUT", body: cfg }).catch((e: Error) => toast(e.message));
     await load();
   };
@@ -72,10 +70,12 @@ export function McpSection() {
                 <span className={`pill ${STATE_CLASS[s.status.state]}`} title={s.status.error}>{t(`mcpState_${s.status.state.replace(/-/g, "_")}` as "mcpState_ready", { n: String(s.status.tools.length) })}</span>
               </div>
               <span className="mono muted small" dir="ltr">{s.transport === "http" ? s.url : [s.command, ...(s.args ?? [])].join(" ")}</span>
+              {s.signIn && <span className="muted small mcp-signin-line" dir="auto">{signInLine(s.signIn, getLocale() === "he")}</span>}
+              {s.status.state === "needs-sign-in" && remote && <span className="muted small" dir="auto">{L("ההתחברות נעשית במחשב: התחבר שם, או פתח מכאן את הדפדפן של המחשב.", "Signing in happens on the PC: sign in there, or open the PC's browser from here.")}</span>}
               {s.status.error && <p className="error small">{s.status.error}</p>}
               {s.status.error && /needs (Node\.js|uv)/.test(s.status.error) && <InstallRuntime tool={/needs uv/.test(s.status.error) ? "uv" : "node"} onDone={load} />}
               <div className="row wrap">
-                {s.status.state === "needs-sign-in" && <button type="button" className="primary" onClick={() => void signIn(s.id)}>{t("mcpSignIn")}</button>}
+                {s.status.state === "needs-sign-in" && <button type="button" className="primary" onClick={() => void signIn(s.id)}>{remote ? L("פתח את הדפדפן של המחשב", "Open the PC's browser") : t("mcpSignIn")}</button>}
                 <label className="row small"><input type="checkbox" checked={s.enabled} onChange={(e) => void save({ ...s, enabled: e.target.checked })} />{t("mcpOn")}</label>
                 {s.status.tools.length > 0 && <button type="button" className="link-btn" onClick={() => setOpen(open === s.id ? null : s.id)}>{open === s.id ? t("mcpHideTools") : t("mcpShowTools")}</button>}
                 <span className="grow" />
@@ -117,7 +117,7 @@ export function McpSection() {
         </div>
       )}
       <div className="row">
-        <button type="button" onClick={() => setAdding("custom")}>{t("mcpAddCustom")}</button>
+        <button type="button" className="mcp-add-url" onClick={() => setAdding("custom")}>{L("הוסף מחבר לפי כתובת", "Add a connector by URL")}</button>
         <button type="button" onClick={() => setAdding("import")}>{t("mcpImport")}</button>
       </div>
       <FoundInOtherApps onAdded={load} />
@@ -132,15 +132,31 @@ export function McpSection() {
           }}
         />
       )}
-      {adding && <AddDialog what={adding} onClose={() => setAdding(null)} onDone={async (id, signInNow) => { setAdding(null); await load(); if (signInNow) void signIn(id); }} />}
+      {adding && (
+        <AddDialog
+          what={adding}
+          onClose={() => setAdding(null)}
+          onDone={async (id, signInNow) => {
+            setAdding(null);
+            await load();
+            if (signInNow === true) void signIn(id);
+            // Added by URL: connect once, and sign in right away when the connector asks for it (like Claude).
+            if (signInNow === "if-asked") {
+              const st = await api<{ state: string }>(`/api/mcp/servers/${encodeURIComponent(id)}/reconnect`, { method: "POST" }).catch(() => undefined);
+              await load();
+              if (st?.state === "needs-sign-in") void signIn(id);
+            }
+          }}
+        />
+      )}
     </section>
   );
 }
 
-function AddDialog({ what, onClose, onDone }: { what: Preset | "custom" | "import"; onClose: () => void; onDone: (id: string, signIn: boolean) => Promise<void> }) {
+function AddDialog({ what, onClose, onDone }: { what: Preset | "custom" | "import"; onClose: () => void; onDone: (id: string, signIn: boolean | "if-asked") => Promise<void> }) {
   const preset = typeof what === "object" ? what : undefined;
   const [vals, setVals] = useState<Record<string, string>>({});
-  const [custom, setCustom] = useState({ id: "", name: "", transport: "http" as "http" | "stdio", url: "", command: "", args: "", token: "" });
+  const [custom, setCustom] = useState({ id: "", name: "", transport: "http" as "http" | "stdio", url: "", command: "", args: "", token: "", clientId: "", clientSecret: "" });
   const [json, setJson] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -169,13 +185,19 @@ function AddDialog({ what, onClose, onDone }: { what: Preset | "custom" | "impor
         }
         cfg = { id: preset.id, name: preset.name, preset: preset.id, transport: preset.transport, enabled: true, ...(preset.transport === "http" ? { url: preset.url, headers } : { command: preset.command, args, env }) };
       } else {
-        const id = (custom.id || custom.name).toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30);
+        let url = "";
+        if (custom.transport === "http") {
+          const checked = checkConnectorUrl(custom.url);
+          if ("error" in checked) throw new Error(checked.error === "insecure" ? L("הכתובת צריכה להיות https (http רק למחשב הזה).", "The address must be https (http only for this computer).") : L("זו לא כתובת תקינה.", "That is not a valid address."));
+          url = checked.url;
+        }
+        const id = connectorId(custom.id || custom.name || (url ? new URL(url).hostname : ""));
         cfg = custom.transport === "http"
-          ? { id, name: custom.name || id, transport: "http", url: custom.url, headers: custom.token ? { Authorization: `Bearer ${custom.token}` } : {}, enabled: true }
+          ? { id, name: custom.name || id, transport: "http", url, headers: custom.token ? { Authorization: `Bearer ${custom.token}` } : {}, enabled: true, ...(custom.clientId.trim() ? { oauth: { clientId: custom.clientId.trim(), ...(custom.clientSecret ? { clientSecret: custom.clientSecret } : {}) } } : {}) }
           : { id, name: custom.name || id, transport: "stdio", command: custom.command, args: custom.args.match(/"[^"]*"|\S+/g)?.map((a) => a.replace(/^"|"$/g, "")) ?? [], env: {}, enabled: true };
       }
       await api("/api/mcp/servers", { method: "PUT", body: cfg });
-      await onDone(String(cfg.id), !!preset?.signIn);
+      await onDone(String(cfg.id), preset ? !!preset.signIn : custom.transport === "http" && !custom.token ? "if-asked" : false);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -186,7 +208,7 @@ function AddDialog({ what, onClose, onDone }: { what: Preset | "custom" | "impor
   return (
     <div className="dialog-backdrop" role="presentation" onClick={onClose}>
       <form className="dialog card stack" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-        <strong>{preset ? t("mcpAddNamed", { name: preset.name }) : what === "import" ? t("mcpImport") : t("mcpAddCustom")}</strong>
+        <strong>{preset ? t("mcpAddNamed", { name: preset.name }) : what === "import" ? t("mcpImport") : L("הוסף מחבר לפי כתובת", "Add a connector by URL")}</strong>
         {preset && <p className="muted small">{getLocale() === "he" ? preset.he : preset.en}</p>}
         {preset?.signIn && <p className="small">{t("mcpWillSignIn")}</p>}
         {preset?.needs && <p className="muted small">{t(preset.needs === "uv" ? "mcpNeedsUv" : "mcpNeedsNode")}</p>}
@@ -207,7 +229,14 @@ function AddDialog({ what, onClose, onDone }: { what: Preset | "custom" | "impor
             {custom.transport === "http" ? (
               <>
                 <label className="stack"><span>{t("mcpUrl")}</span><input dir="ltr" required placeholder="https://…/mcp" value={custom.url} onChange={(e) => setCustom({ ...custom, url: e.target.value })} /></label>
-                <label className="stack"><span>{t("mcpToken")}</span><input dir="ltr" type="password" autoComplete="off" value={custom.token} onChange={(e) => setCustom({ ...custom, token: e.target.value })} /></label>
+                <p className="muted small" dir="auto">{L("אם השירות מבקש התחברות, KesherAI יפתח את דף ההתחברות שלו (OAuth) — בלי סיסמה ב-KesherAI.", "If the service asks you to sign in, KesherAI opens its sign-in page (OAuth) — no password in KesherAI.")}</p>
+                <details className="stack">
+                  <summary className="small">{L("הגדרות מתקדמות", "Advanced settings")}</summary>
+                  <label className="stack"><span>{L("מזהה לקוח OAuth (לא חובה)", "OAuth Client ID (optional)")}</span><input dir="ltr" autoComplete="off" value={custom.clientId} onChange={(e) => setCustom({ ...custom, clientId: e.target.value })} /></label>
+                  <label className="stack"><span>{L("סוד לקוח OAuth (לא חובה)", "OAuth Client Secret (optional)")}</span><input dir="ltr" type="password" autoComplete="off" value={custom.clientSecret} onChange={(e) => setCustom({ ...custom, clientSecret: e.target.value })} /></label>
+                  <span className="muted small" dir="auto">{L("כתובת החזרה לרישום: http://127.0.0.1/callback (כל פורט).", "Redirect to register: http://127.0.0.1/callback (any port).")}</span>
+                  <label className="stack"><span>{t("mcpToken")}</span><input dir="ltr" type="password" autoComplete="off" value={custom.token} onChange={(e) => setCustom({ ...custom, token: e.target.value })} /></label>
+                </details>
               </>
             ) : (
               <>

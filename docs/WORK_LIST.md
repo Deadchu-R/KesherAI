@@ -148,10 +148,13 @@ connected from a KesherAI chat — sign in, list tools, run kesher_tasks.
   the chat; the KesherAI connector test end to end (desktop + phone); `.mcpb` install; Claude Code plugin loader
   (skills → our skills, commands → slash commands, agents → sub-agents, hooks → our tool hooks, plugin MCP servers);
   a "from Claude" import page; checks per connector/plugin (works / partly / not, why).
-- Research 29.11 (docs/research/r-20261129-26.md, Gemini) → tasks T1–T12 there: ⬜ T1 OAuth 2.1 client (PKCE, RFC 9728/8414/7591/8707,
-  loopback redirect, refresh, sealed tokens); ⬜ T2–T3 .mcpb parse + install; ⬜ T4–T9 Claude Code plugin loader (plugin.json, skills,
+- Research 29.11 (docs/research/r-20261129-26.md, Gemini) → tasks T1–T12 there: ✅ T1 OAuth 2.1 client (PKCE, RFC 9728/8414/7591/8707,
+  loopback redirect, refresh, sealed tokens; mcp-oauth.ts, mcp.ts startSignIn, routes/mcp.ts, chat/ConnectorSignInCard.tsx,
+  McpSection.tsx add-by-URL + status, board connectors-oauth.json); ⬜ T2–T3 .mcpb parse + install; ⬜ T4–T9 Claude Code plugin loader (plugin.json, skills,
   commands with $ARGUMENTS, agents, hooks with timeouts + allowlist, plugin MCP with CLAUDE_PLUGIN_ROOT); ⬜ T10 marketplace sync;
-  ⬜ T11 import from Claude Desktop / ~/.claude/plugins; ⬜ T12 test matrix.
+  ⬜ T11 import from Claude Desktop / ~/.claude/plugins (✅ connectors part: mcp-remote bridges → online connectors,
+  mcp-import.ts remoteBridge; plugins ⬜); ⬜ T12 test matrix (✅ connectors part: mcp-oauth.test.ts fake OAuth + MCP end to
+  end; hub check on the PC: docs/CLAUDE_CONNECTOR.md "KesherAI's own hub as a connector in KesherAI" ⬜ run on the PC).
 
 ## Processor: watch, guard and a small-model team (Roee 29.11 13:34)
 Already built: CPU pool (cpu-pool.ts: watchdog, translator, embeddings, hub chat slot, priority queue, pause in games,
