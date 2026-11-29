@@ -5043,7 +5043,7 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .code-sf-body { flex: 1; min-width: 0; overflow: auto; background: var(--bg); }
 .code-sf-pre { margin: 0; padding: 6px 0; font: 12.5px/1.55 ui-monospace, "Cascadia Code", Menlo, Consolas, monospace; color: var(--text); }
 .code-row { display: flex; content-visibility: auto; contain-intrinsic-size: auto 19px; }
-.code-ln { flex: none; width: 3.6em; padding-inline-end: 12px; text-align: end; color: var(--muted); user-select: none; }
+.code-ln { flex: none; width: 3.6em; padding-inline-end: 12px; text-align: right; color: var(--muted); user-select: none; }
 .code-tx { white-space: pre; padding-inline-end: 16px; }
 .code-flash { background: var(--accent-soft); }
 .tk-c { color: #7f8c8d; font-style: italic; } .tk-s { color: #8fd18a; } .tk-n { color: #f2b66d; } .tk-k { color: #98a3ff; } .tk-t { color: #6fd3c8; }
