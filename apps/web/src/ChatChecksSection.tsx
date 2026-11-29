@@ -6,13 +6,14 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 /** One scenario's outcome (packages/core/src/chat-checks/runner.ts). */
 interface CheckResult {
-  id: string;
-  he: string;
-  en: string;
-  state: "pending" | "running" | "pass" | "fail" | "skip";
-  check?: string;
-  reason?: string;
-  ms?: number;
+ id: string;
+ he: string;
+ en: string;
+ state: "pending" | "running" | "pass" | "fail" | "skip";
+ check?: string;
+ reason?: string;
+ ms?: number;
+ busy?: string;
 }
 
 /** One run of the chat checks. */
@@ -118,11 +119,16 @@ export function ChatChecksSection() {
                 <span className="grow" style={{ minWidth: 0 }}>
                   <span dir="auto">{getLocale() === "he" ? r.he : r.en}</span>
                   {r.reason && (
-                    <span className="muted small" style={{ display: "block", overflowWrap: "anywhere" }} dir="ltr">
-                      {r.check ? `${r.check}: ` : ""}
-                      {r.reason}
-                    </span>
-                  )}
+                                        <span className="muted small" style={{ display: "block", overflowWrap: "anywhere" }} dir="ltr">
+                                          {r.check ? `${r.check}: ` : ""}
+                                          {r.reason}
+                                        </span>
+                                      )}
+                                      {r.busy && (
+                                        <span className="muted small" style={{ display: "block", overflowWrap: "anywhere" }} dir="auto">
+                                          {L("הכרטיס היה תפוס: ", "GPU was shared: ")}{r.busy}
+                                        </span>
+                                      )}
                 </span>
                 <span className="muted small" style={{ whiteSpace: "nowrap" }}>{secs(r.ms)}</span>
               </li>

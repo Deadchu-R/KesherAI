@@ -46,6 +46,8 @@ export interface ChatCheckResult {
   reason?: string;
   /** How long it took, in milliseconds. */
   ms?: number;
+  /** Set when the GPU was shared with other local-model work during this scenario (rescue hints or other chats). */
+  busy?: string;
 }
 
 /** One run of the chat checks. */
@@ -78,6 +80,10 @@ export class ChatChecks {
   private runs: ChatCheckRun[] = [];
   private loaded = false;
   private current: { run: ChatCheckRun; stop: boolean } | undefined;
+  /** True while a chat-checks job is running; rescue hints should skip the local model during this window. */
+  private busyFlag = false;
+  /** Count of local-model calls (rescue hints or other chats) that overlapped with the current job. */
+  private localOverlaps = 0;
 
   /**
    * @param host - KesherAI's chats.
@@ -168,9 +174,21 @@ export class ChatChecks {
     return run.id;
   }
 
+  /** Records that a local-model call (rescue hint or other chat turn) happened while checks are running. */
+  recordLocalOverlap(): void {
+    if (this.busyFlag) this.localOverlaps++;
+  }
+
+  /** @returns Whether a chat-checks job is running now (rescue hints should skip the local model). */
+  isBusy(): boolean {
+    return this.busyFlag;
+  }
+
   /** Runs the scenarios one after another. */
   private async go(run: ChatCheckRun, scenarios: Scenario[]): Promise<void> {
     let server: FixtureServer | undefined;
+    this.busyFlag = true;
+    this.localOverlaps = 0;
     try {
       if (scenarios.some((s) => s.web)) server = await this.startServer();
       for (const [i, s] of scenarios.entries()) {
@@ -180,8 +198,12 @@ export class ChatChecks {
           continue;
         }
         result.state = "running";
+        const overlapsBefore = this.localOverlaps;
         const t0 = Date.now();
         Object.assign(result, await this.one(s, run.model, server).catch((e: Error) => ({ state: "fail" as const, check: "run", reason: e.message })), { ms: Date.now() - t0 });
+        if (this.localOverlaps > overlapsBefore) {
+          result.busy = `GPU shared with ${this.localOverlaps - overlapsBefore} local-model call${this.localOverlaps - overlapsBefore === 1 ? "" : "s"}`;
+        }
         await this.save();
       }
       run.state = "done";
@@ -193,6 +215,7 @@ export class ChatChecks {
       run.finishedAt = new Date().toISOString();
       await this.save();
       this.current = undefined;
+      this.busyFlag = false;
     }
   }
 
