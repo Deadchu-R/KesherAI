@@ -225,10 +225,22 @@ export class ToolRouter {
     // A repeat is asked for: the timers group comes along even when no group word matched (e.g. "each night").
     const recurring = asksRecurring(text) && !off.includes("timers");
     if (recurring && !groups.includes("timers")) groups.push("timers");
-    const tools = available.filter((n) => { const g = groupOfTool(n); return !!g && groups.includes(g); }).sort();
+    // Alphabetical, except the tools a request is opened with: the session loads them in this order (first = newest) and
+    // a local engine's capped list keeps only the first few extra tools, so "open this page" must not lose browser_open
+    // to browser_back or browser_click.
+    const tools = available.filter((n) => { const g = groupOfTool(n); return !!g && groups.includes(g); }).sort((a, b) => leadRank(a) - leadRank(b) || (a < b ? -1 : a > b ? 1 : 0));
     return { groups, tools, missing, ...(intent ? { intent } : {}), ...(music ? { music } : {}), ...(noSearch ? { noSearch } : {}), ...(recurring ? { recurring } : {}) };
   }
 }
+
+/** The tools that come first in a routed group, in order (the rest follow alphabetically). */
+const LEAD_TOOLS = ["browser_open", "browser_navigate", "browser_read", "browser_snapshot", "browser_click", "browser_type"];
+
+/** A tool's place among {@link LEAD_TOOLS} (after all of them when it is not one). */
+const leadRank = (name: string): number => {
+  const i = LEAD_TOOLS.indexOf(name);
+  return i < 0 ? LEAD_TOOLS.length : i;
+};
 
 /**
  * The line the model reads when a request needs something that is not installed.

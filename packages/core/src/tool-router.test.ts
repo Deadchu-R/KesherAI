@@ -167,3 +167,10 @@ test("the travel group loads for a Hebrew flight request (the exact message from
   assert.deepEqual(r.tools.filter((t) => t !== "web_search"), ["flight_prices", "travel_search"]);
   for (const t of ["לוח מחירים לרומא", "הוסטל בברלין", "טיול לאיטליה", "טיסות לאתונה"]) assert.ok(groupsByWords(t).includes("travel"), t);
 });
+
+test("a browser request leads with browser_open and browser_navigate, the rest alphabetical (a capped list keeps the first)", async () => {
+  const names = ["browser_back", "browser_click", "browser_navigate", "browser_open", "browser_read", "browser_screenshot", "browser_zoom", "read_file"];
+  const r = await new ToolRouter().route("Open http://127.0.0.1:1/article and tell me who wrote it", names, [], false);
+  assert.deepEqual(r.tools.slice(0, 4), ["browser_open", "browser_navigate", "browser_read", "browser_click"]);
+  assert.deepEqual(r.tools.slice(4), ["browser_back", "browser_screenshot", "browser_zoom"]);
+});

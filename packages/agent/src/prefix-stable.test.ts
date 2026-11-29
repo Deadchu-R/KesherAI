@@ -195,3 +195,28 @@ test("the gate's quick answer is offered only its light tools", async () => {
   assert.deepEqual(offered, ["core_03", "extra_5"]);
   assert.equal(seen.length, 0, "the big model was not asked");
 });
+
+test("a browser request loads the browser tools at the end of the list: browser_open is in the first call, the core part is unchanged", async () => {
+  const stub = (name: string): AgentTool => ({ spec: { name, description: `${name}.`, inputSchema: { type: "object", properties: {} } }, risk: "read", run: async () => ({ output: "ok" }) } as AgentTool);
+  // Twenty browser tools, in the order the router gives them (browser_open first).
+  const browser = ["browser_open", "browser_navigate", "browser_read", ...Array.from({ length: 20 }, (_, i) => `browser_x${String(i).padStart(2, "0")}`)];
+  const workspace = await mkdtemp(join(tmpdir(), "kesher-prefix-"));
+  const seen: Array<Parameters<ModelTurn>[0]> = [];
+  const model: ModelTurn = async (req, _signal, onText) => {
+    seen.push(structuredClone(req));
+    onText("ok");
+    return { text: "ok", toolCalls: [] };
+  };
+  const session = new AgentSession({
+    id: "br", modelId: "m", model, mode: "auto", workspace, tools: [...CODE_TOOLS, ...browser.map(stub)],
+    systemPrompt: "sys", toolSearch: () => CORE, stablePrefix: () => true,
+    route: async () => ({ tools: browser }),
+  });
+  session.send("Open http://127.0.0.1:1/article and tell me who wrote it");
+  await new Promise<void>((resolve) => session.on("event", (e: { type: string }) => e.type === "assistant" && resolve()));
+  const names = seen[0]!.tools.map((t) => t.name);
+  const firstBrowser = names.findIndex((n) => n.startsWith("browser_"));
+  assert.ok(names.includes("browser_open") && names.includes("browser_navigate"), "browser_open and browser_navigate are in the first call");
+  assert.ok(names.slice(0, firstBrowser).every((n) => n === "ask_user" || n === "request_access" || CORE.includes(n) || n === "more_tools" || n === "todo" || n === "update_todo" || !n.startsWith("browser_")), "only core tools come before the browser tools");
+  assert.ok(names.slice(firstBrowser).filter((n) => CORE.includes(n)).length === 0, "no core tool comes after the browser tools");
+});
