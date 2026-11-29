@@ -236,7 +236,7 @@ test("the guard tells the processor stage at every check, and a cheap reader is 
   let temp = 70;
   let asked = 0;
   const reader = Object.assign(async () => (asked++, temp), { cheap: true });
-  const g = new GpuGuard(() => ({ ...GUARD_DEFAULTS }), async () => { throw new Error("no card"); }, () => undefined, reader, () => ({ used: 0, total: 1 }));
+  const g = new GpuGuard(() => ({ ...GUARD_DEFAULTS, maxCpuPercent: 0 }), async () => { throw new Error("no card"); }, () => undefined, reader, () => ({ used: 0, total: 1 }));
   g.onCpuStage = (s) => void stages.push(s);
   await g.check();
   temp = 87;
@@ -250,7 +250,7 @@ test("the guard tells the processor stage at every check, and a cheap reader is 
 });
 
 test("game hold: new local work waits while the full game mode is on, and goes on when it ends", async () => {
-  const g = new GpuGuard(() => ({ ...GUARD_DEFAULTS }), async () => { throw new Error("no card"); }, () => undefined, async () => undefined, () => ({ used: 0, total: 1 }));
+  const g = new GpuGuard(() => ({ ...GUARD_DEFAULTS, maxCpuPercent: 0 }), async () => { throw new Error("no card"); }, () => undefined, async () => undefined, () => ({ used: 0, total: 1 }));
   g.holdForGame(true);
   let ran = false;
   const started = g.before("local").then(() => (ran = true));

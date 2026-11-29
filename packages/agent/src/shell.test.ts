@@ -95,7 +95,7 @@ test("a command silent after a question is stopped early with a clear reason", a
   const t0 = Date.now();
   // A program that ignores the closed stdin and keeps waiting (as one that opens the console itself).
   const r = await runShell(`node -e "process.stdout.write('Continue? [Y/n] '); setInterval(() => {}, 1000)"`, process.cwd(), 30_000, new AbortController().signal, undefined, {}, undefined, 400);
-  assert.equal(r.code, null);
+  assert.notEqual(r.code, 0, "stopped, not finished (null on POSIX, 1 after taskkill on Windows)");
   assert.match(r.status, /waited for keyboard input/);
   assert.ok(Date.now() - t0 < 10_000, `took ${Date.now() - t0} ms`);
 });
