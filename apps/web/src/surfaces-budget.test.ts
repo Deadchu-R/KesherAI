@@ -23,6 +23,7 @@ const BUDGET_KB: Record<string, number> = {
   control: 2,
   word: 51,
   page: 3,
+  flights: 10,
   "image-editor": 3,
   "video-editor": 3,
   "sound-editor": 3,

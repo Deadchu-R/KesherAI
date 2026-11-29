@@ -1,0 +1,366 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { api } from "./api";
+import { closePanel, openSurface } from "./ArtifactPanel";
+import {
+  OPTION_KINDS,
+  calendarPrices,
+  cheapestDay,
+  cheapestDirect,
+  filterOptions,
+  heatStep,
+  kindCounts,
+  legUrl,
+  monthGrid,
+  optionPath,
+  parseFlightData,
+  priceText,
+  searchUrl,
+  shiftMonth,
+  type CurrencyMode,
+  type FlightData,
+  type FlightOption,
+  type OptionKind,
+} from "./flights-surface";
+import { getLocale, he$ } from "./i18n";
+import { toast } from "./library";
+import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import "./flights.css";
+
+/**
+ * The flights chat surface (design boards TravelFlightsCalendar desktop + phone, TravelSelfTransferWarning): a card in
+ * the message (route, month, cheapest day and price), the panel with the month heat-map calendar, the filter chips, the
+ * ranked options and the self-transfer warning sheet (a bottom sheet on the phone). The logic is in flights-surface.ts.
+ */
+
+const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
+
+/**
+ * Whether KesherAI's browser can open a page in a private session (no cookies, no history). Not yet: the buttons open
+ * the page normally, in a new tab, and say "Open on the site". TODO(WORK_LIST travel T7): the private session.
+ */
+const PRIVATE_BROWSER = false;
+
+/** @returns The button text that opens a fare's page. */
+const openLabel = () => (PRIVATE_BROWSER ? L("פתח באינקוגניטו", "Open incognito") : L("פתח באתר", "Open on the site"));
+
+/**
+ * Opens a fare's page for the user to book himself (never with his details: KesherAI does not book or pay).
+ *
+ * @param url - An Aviasales address checked by `legUrl` / `searchUrl`.
+ */
+function openFare(url: string | undefined): void {
+  if (!url) return void toast(L("אין קישור לכרטיס הזה.", "This ticket has no link."));
+  window.open(url, "_blank", "noopener,noreferrer");
+}
+
+/** The words of each filter chip / option kind. */
+const KIND_TEXT: Record<OptionKind, () => string> = {
+  direct: () => L("ישירה", "Direct"),
+  "round-trip": () => L("הלוך-חזור", "Round trip"),
+  "one-ways": () => L("שני כיווני-הלוך נפרדים", "Separate one-ways"),
+  connection: () => L("קונקשן", "Connection"),
+  "self-transfer": () => L("קונקשן מפוצל בימים", "Split connection"),
+};
+
+/** @returns "9 Mar" / "9 במרץ" for "YYYY-MM-DD" in the interface language. */
+function dayText(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) ? date : d.toLocaleDateString(getLocale() === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+}
+
+/** @returns "March 2027" / "מרץ 2027" for "YYYY-MM". */
+function monthText(month: string): string {
+  return new Date(`${month}-01T00:00:00Z`).toLocaleDateString(getLocale() === "he" ? "he-IL" : "en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+}
+
+/** @returns "12 min ago" in the interface language. */
+function agoText(ms: number): string {
+  const min = Math.max(0, Math.round((Date.now() - ms) / 60_000));
+  const rt = new Intl.RelativeTimeFormat(getLocale() === "he" ? "he" : "en", { numeric: "auto" });
+  return min < 60 ? rt.format(-min, "minute") : min < 48 * 60 ? rt.format(-Math.round(min / 60), "hour") : rt.format(-Math.round(min / 1440), "day");
+}
+
+/** @returns The data an item keeps, parsed and checked once (undefined: not flight data). */
+function useData(data: string | undefined): FlightData | undefined {
+  return useMemo(() => {
+    try {
+      return data ? parseFlightData(JSON.parse(data)) : undefined;
+    } catch {
+      return undefined;
+    }
+  }, [data]);
+}
+
+/** A price with its second currency small beside it, each isolated for right-to-left text. */
+function Price({ usd, mode, d, compact }: { usd: number; mode: CurrencyMode; d: FlightData; compact?: boolean }) {
+  const p = priceText(usd, mode, d.second, getLocale(), compact);
+  return <><b><bdi>{p.main}</bdi></b>{p.sub && <small className="fl-sub"><bdi>{p.sub}</bdi></small>}</>;
+}
+
+/**
+ * The card in the message: route, month, the cheapest day and its price (and the cheapest direct one), Open.
+ *
+ * @param props - `item`: the flights item (its data is the tool's price data).
+ */
+export function FlightsCard({ item }: SurfaceCardProps) {
+  const d = useData(item.data);
+  if (!d) return null;
+  const low = cheapestDay(d.calendar.out);
+  const direct = cheapestDirect(d.calendar.out);
+  const mode: CurrencyMode = d.second ? "both" : "usd";
+  return (
+    <button type="button" className="item-card fl-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("טיסות", "Flights")} ${d.from} ${d.to}`}>
+      <span className="item-card-icon" aria-hidden="true">✈</span>
+      <span className="item-card-text" dir="auto">
+        <strong><bdi dir="ltr">{d.from} {d.returnMonth ? "⇄" : "→"} {d.to}</bdi> · <bdi>{monthText(d.month)}</bdi></strong>
+        {low ? (
+          <small>
+            {L("יום הכי זול", "Cheapest day")}: <bdi>{dayText(low.date)}</bdi> · <Price usd={low.price} mode={mode} d={d} />
+            {direct && direct.date !== low.date && <> · {L("ישירה", "direct")} <Price usd={direct.price} mode={mode} d={d} /></>}
+          </small>
+        ) : (
+          <small className="muted">{L("לא נמצאו מחירים לחודש הזה.", "No prices found for this month.")}</small>
+        )}
+      </span>
+      <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
+    </button>
+  );
+}
+
+/** The month calendar: 7 columns from Sunday, each day coloured cheapest green → most expensive red. */
+function Calendar({ d, prices, mode, day, onDay }: { d: FlightData; prices: Map<string, number>; mode: CurrencyMode; day?: string; onDay: (date?: string) => void }) {
+  const { lead, days } = monthGrid(d.month);
+  const vals = [...prices.values()];
+  const lo = vals.length ? Math.min(...vals) : 0;
+  const hi = vals.length ? Math.max(...vals) : 0;
+  const loc = getLocale() === "he" ? "he-IL" : "en-US";
+  // 2027-03-07 was a Sunday: the 7 weekday names in the interface language.
+  const names = Array.from({ length: 7 }, (_, i) => new Date(Date.UTC(2027, 2, 7 + i)).toLocaleDateString(loc, { weekday: "narrow", timeZone: "UTC" }));
+  return (
+    <div className="fl-cal" role="group" aria-label={L("מחיר לכל יום יציאה", "Price per departure day")}>
+      {names.map((n, i) => <div key={`w${i}`} className="fl-dw" aria-hidden="true">{n}</div>)}
+      {Array.from({ length: lead }, (_, i) => <div key={`e${i}`} className="fl-day empty" aria-hidden="true" />)}
+      {days.map((date) => {
+        const p = prices.get(date);
+        const n = Number(date.slice(8));
+        if (p === undefined) return <div key={date} className="fl-day none"><small>{n}</small><span aria-label={L("אין מחיר", "no price")}>–</span></div>;
+        const t = priceText(p, mode, d.second, getLocale(), true);
+        const min = p === lo;
+        return (
+          <button key={date} type="button" className={`fl-day fl-h${heatStep(p, lo, hi)}${min ? " min" : ""}${day === date ? " on" : ""}`} aria-pressed={day === date} onClick={() => onDay(day === date ? undefined : date)} aria-label={`${dayText(date)}: ${t.main}${t.sub ? ` (${t.sub})` : ""}${min ? `, ${L("הכי זול", "cheapest")}` : ""}`}>
+            <small>{n}</small>
+            <b><bdi>{t.main}</bdi></b>
+            {t.sub && <u><bdi>{t.sub}</bdi></u>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** @returns The small line under an option's title: tickets, the connection, the wait in the hub. */
+function optionNote(o: FlightOption): string {
+  const hub = o.hub ? ` ${o.hub}` : "";
+  switch (o.kind) {
+    case "self-transfer": {
+      const wait = o.gapDays ? L(`${o.gapDays} ימים ב${hub}`, `${o.gapDays} day(s) in${hub}`) : o.gapHours !== undefined ? L(`${o.gapHours} שעות ב${hub}`, `${o.gapHours} h in${hub}`) : "";
+      return [L("שני כרטיסים נפרדים", "Two separate tickets"), wait].filter(Boolean).join(" · ");
+    }
+    case "connection": return L(`כרטיס אחד · ${o.legs[0]?.transfers ?? 1} עצירות`, `One ticket · ${o.legs[0]?.transfers ?? 1} stop(s)`);
+    case "one-ways": return L("שני כרטיסים בכיוון אחד", "Two one-way tickets");
+    case "round-trip": return L("כרטיס הלוך-חזור אחד", "One return ticket");
+    default: return L("טיסה ישירה", "Direct flight");
+  }
+}
+
+/** One ranked option: dates, cities, price, its chips and the buttons that open its pages. */
+function OptionRow({ o, d, mode, onWarn }: { o: FlightOption; d: FlightData; mode: CurrencyMode; onWarn: (o: FlightOption) => void }) {
+  const first = o.legs[0]!;
+  const last = o.legs[o.legs.length - 1]!;
+  const end = first.returnDate ?? (o.kind === "one-ways" ? last.date : undefined);
+  const self = o.kind === "self-transfer";
+  return (
+    <div className={`fl-opt${self ? " st" : ""}`}>
+      <div className="fl-row">
+        <div className="fl-grow" dir="auto">
+          <b><bdi>{dayText(first.date)}{end ? ` – ${dayText(end)}` : ""}</bdi></b> · <bdi dir="ltr">{optionPath(o)}</bdi>
+          <div className="small muted">{optionNote(o)}</div>
+        </div>
+        <div className="fl-pr"><Price usd={o.total} mode={mode} d={d} /></div>
+      </div>
+      <div className="fl-row">
+        {self
+          ? <span className="fl-chip bad">⚠ {L("ללא אחריות על חיבור · בדקו ויזה ומזוודות", "No connection protection · check visa and bags")}</span>
+          : <span className="fl-chip good">{o.direct ? L("ישירה", "Direct") : o.kind === "one-ways" ? L("שני כרטיסים", "Two tickets") : L("כרטיס אחד · מוגן בחיבור", "One ticket · connection protected")}</span>}
+        <span className="fl-chip">{KIND_TEXT[o.kind]()}</span>
+      </div>
+      <div className="fl-row">
+        {self ? (
+          <>
+            <button type="button" className="fl-grow" onClick={() => onWarn(o)}>{openLabel()}</button>
+            <button type="button" onClick={() => onWarn(o)}>⚠ {L("מה צריך לבדוק", "What to check")}</button>
+          </>
+        ) : o.legs.length > 1 ? (
+          o.legs.map((l, i) => <button key={i} type="button" className="fl-grow" onClick={() => openFare(legUrl(l))}>{openLabel()} · <bdi dir="ltr">{l.from} → {l.to}</bdi></button>)
+        ) : (
+          <button type="button" className="fl-grow" onClick={() => openFare(legUrl(first))}>{openLabel()}</button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The lines of the warning sheet, one per warning the option carries (split-search.ts `SplitWarning`). */
+const WARNING_TEXT: Record<string, { icon: string; title: () => string; text: (o: FlightOption) => string }> = {
+  "self-transfer": { icon: "⏰", title: () => L("חיבור שהוחמץ", "Missed connection"), text: () => L("אם טיסה א׳ מתעכבת או מתבטלת, אין החזר ואין טיסה חלופית בחינם בכרטיס ב׳.", "If flight 1 is late or cancelled, ticket 2 gives no refund and no free new flight.") },
+  "check-visa": { icon: "🛂", title: () => L("ויזה ואישור כניסה", "Visa and entry"), text: () => L("יוצאים מאזור הטרמינל ונכנסים למדינה. בדקו לפי הדרכון אם צריך ויזת מעבר או אישור כניסה.", "You leave the terminal and enter the country. Check for your passport whether you need a transit visa or entry permit.") },
+  "recheck-bags": { icon: "🧳", title: () => L("מזוודות", "Bags"), text: () => L("צריך לאסוף מזוודות ולהפקיד מחדש. בדקו את כללי הכבודה והמחיר בכל כרטיס בנפרד.", "You collect your bags and check them in again. Check the bag rules and price of each ticket.") },
+  "min-connection": { icon: "🕒", title: () => L("זמן בין הטיסות", "Time between flights"), text: () => L("באותו יום: לפחות 3 שעות, ועדיף לילה.", "On the same day: at least 3 hours; a night is better.") },
+};
+
+/**
+ * The self-transfer warning (a bottom sheet on the phone, a dialog on the computer): the two tickets, the time between
+ * them, every risk, and "I read" before the buttons that open the tickets' pages.
+ */
+function WarningSheet({ o, d, mode, onClose }: { o: FlightOption; d: FlightData; mode: CurrencyMode; onClose: () => void }) {
+  const [read, setRead] = useState(false);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  useEffect(() => {
+    // Focus moves into the sheet once; Escape closes it.
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCloseRef.current();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const he = getLocale() === "he";
+  const ticket = (i: number) => (he ? ["כרטיס א׳", "כרטיס ב׳", "כרטיס ג׳"][i] ?? `כרטיס ${i + 1}` : `Ticket ${String.fromCharCode(65 + i)}`);
+  const gap = o.gapDays ? L(`${o.gapDays} ימים`, `${o.gapDays} day(s)`) : o.gapHours !== undefined ? L(`${o.gapHours} שעות`, `${o.gapHours} h`) : "";
+  return (
+    <div className="fl-sheet-bg" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="fl-sheet" role="dialog" aria-modal="true" aria-labelledby="fl-sheet-title" dir="auto">
+        <div className="fl-grab" aria-hidden="true" />
+        <div className="fl-row">
+          <h2 id="fl-sheet-title" className="fl-grow">⚠ {L("חיבור עצמי · שני כרטיסים נפרדים", "Self-transfer · two separate tickets")}</h2>
+          <button ref={closeRef} type="button" className="ghost" aria-label={L("סגור", "Close")} onClick={onClose}>✕</button>
+        </div>
+        <p className="small">{L("כאן אתם מחברים בעצמכם שני כרטיסים. חברת התעופה השנייה לא אחראית אם הראשונה מתעכבת.", "Here you connect two tickets yourself. The second airline is not responsible if the first is late.")}</p>
+        {o.legs.map((l, i) => (
+          <div key={i}>
+            {i > 0 && gap && <div className="small fl-good">⏱ {L("זמן בין הטיסות", "Time between flights")}: <bdi>{gap}</bdi>{o.hub ? <> · <bdi dir="ltr">{o.hub}</bdi></> : null}</div>}
+            <div className="fl-leg">
+              <span className="fl-chip acc">{ticket(i)}</span>
+              <div className="fl-grow">
+                <b><bdi dir="ltr">{l.from} → {l.to}</bdi></b>
+                <div className="small muted"><bdi>{dayText(l.date)}</bdi>{l.departAt ? <> · <bdi dir="ltr">{l.departAt.slice(11, 16)}</bdi></> : null}{l.airline ? <> · <bdi dir="ltr">{l.airline}{l.flightNumber ? ` ${l.flightNumber}` : ""}</bdi></> : null}</div>
+              </div>
+              <span className="fl-pr"><Price usd={l.price} mode={mode} d={d} /></span>
+            </div>
+          </div>
+        ))}
+        <ul className="fl-warns">
+          {o.warnings.map((w) => WARNING_TEXT[w]).filter((w) => !!w).map((w) => (
+            <li key={w.icon}><span aria-hidden="true">{w.icon}</span><div><b>{w.title()}</b><div className="small muted">{w.text(o)}</div></div></li>
+          ))}
+        </ul>
+        <label className="fl-read">
+          <input type="checkbox" checked={read} onChange={(e) => setRead(e.target.checked)} />
+          <span>{L("קראתי. אני מבין שאין אחריות על החיבור וההזמנה בידיים שלי.", "I read this. I understand the connection is not protected and the booking is mine.")}</span>
+        </label>
+        <div className="fl-row">
+          {o.legs.map((l, i) => (
+            <button key={i} type="button" className={`fl-grow${i === 0 ? " primary" : ""}`} disabled={!read} onClick={() => openFare(legUrl(l))}>{openLabel()} · {ticket(i)}</button>
+          ))}
+        </div>
+        <p className="small muted">{L("KesherAI לא מזמין ולא מקליד פרטי תשלום.", "KesherAI never books or types payment details.")}</p>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The panel: the heat-map calendar for the month (tap a day for its options and its search page), the currency toggle,
+ * the filter chips, the ranked options, and the warning sheet of a self-transfer. ‹ › ask the chat for the month before
+ * or after (the phone does the same: view + ask).
+ *
+ * @param props - `item`: the flights item; `full` / `onFull`: full screen.
+ */
+export function FlightsPanel({ item, full, onFull }: SurfacePanelProps) {
+  const d = useData(item.data);
+  const [mode, setMode] = useState<CurrencyMode>(d?.second ? "both" : "usd");
+  const [on, setOn] = useState<ReadonlySet<OptionKind>>(new Set());
+  const [day, setDay] = useState<string>();
+  const [warn, setWarn] = useState<FlightOption>();
+  const counts = useMemo(() => kindCounts(d?.options ?? []), [d]);
+  const prices = useMemo(() => (d ? calendarPrices(d, on) : new Map<string, number>()), [d, on]);
+  const list = useMemo(() => filterOptions(d?.options ?? [], on, day), [d, on, day]);
+  if (!d) return <p className="muted small fl-body">{L("אין נתוני טיסות להצגה.", "No flight data to show.")}</p>;
+  const toggle = (k: OptionKind) => setOn((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
+  const askMonth = async (by: number) => {
+    if (!item.convId) return;
+    const m = shiftMonth(d.month, by);
+    const text = getLocale() === "he" ? `הראה מחירי טיסות ${d.from}→${d.to} לחודש ${m}${d.returnMonth ? ` (חזרה ${shiftMonth(d.returnMonth, by)})` : ""}` : `Show flight prices ${d.from}→${d.to} for ${m}${d.returnMonth ? ` (back ${shiftMonth(d.returnMonth, by)})` : ""}`;
+    try {
+      await api(`/api/conversations/${encodeURIComponent(item.convId)}/messages`, { method: "POST", body: { text } });
+      toast(L("נשלח לצ'אט", "Sent to the chat"));
+      if (matchMedia("(max-width: 700px)").matches) closePanel();
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
+  const s = d.second;
+  return (
+    <div className="fl-sf">
+      <div className="artifact-bar">
+        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <strong className="grow" dir="auto">✈ {L("טיסות", "Flights")} · <bdi>{monthText(d.month)}</bdi></strong>
+        <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
+        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+      </div>
+      <div className="fl-body" dir="auto">
+        <h2><bdi dir="ltr">{d.from} {d.returnMonth ? "⇄" : "→"} {d.to}</bdi> · <bdi>{monthText(d.month)}</bdi>{d.returnMonth && d.returnMonth !== d.month ? <> · {L("חזרה", "back")} <bdi>{monthText(d.returnMonth)}</bdi></> : null}</h2>
+        <div className="fl-row">
+          <span className="fl-seg">
+            <button type="button" disabled={!item.convId} onClick={() => void askMonth(-1)} aria-label={L("החודש הקודם", "Previous month")}>‹</button>
+            <span className="on"><bdi>{monthText(d.month)}</bdi></span>
+            <button type="button" disabled={!item.convId} onClick={() => void askMonth(1)} aria-label={L("החודש הבא", "Next month")}>›</button>
+          </span>
+          <span className="fl-grow" />
+          {s && (
+            <span className="fl-seg" role="group" aria-label={L("מטבע", "Currency")}>
+              {(["usd", "both", "second"] as const).map((m) => (
+                <button key={m} type="button" className={mode === m ? "on" : ""} aria-pressed={mode === m} onClick={() => setMode(m)}><bdi>{m === "usd" ? "USD" : m === "second" ? s.currency : `USD + ${s.currency}`}</bdi></button>
+              ))}
+            </span>
+          )}
+        </div>
+        <div className="fl-row" role="group" aria-label={L("סינון", "Filter")}>
+          {OPTION_KINDS.map((k) => (
+            <button key={k} type="button" className={`fl-chip${on.has(k) ? " on" : ""}`} aria-pressed={on.has(k)} disabled={!counts[k] && !on.has(k)} onClick={() => toggle(k)}>{KIND_TEXT[k]()} <bdi>{counts[k]}</bdi></button>
+          ))}
+        </div>
+        <div className="fl-legend" aria-hidden="true"><span>{L("זול", "cheap")}</span><i /><span>{L("יקר", "expensive")}</span></div>
+        <Calendar d={d} prices={prices} mode={mode} day={day} onDay={setDay} />
+        <p className="small muted">{L("המחיר הזול ביותר ליום יציאה. ★ = היום הזול ביותר. הקשה על יום מציגה את האפשרויות שלו.", "The cheapest price per departure day. ★ = the cheapest day. Tap a day for its options.")}</p>
+        {day && (
+          <div className="fl-row fl-dayline">
+            <b className="fl-grow">{L("אפשרויות ב-", "Options on ")}<bdi>{dayText(day)}</bdi></b>
+            <button type="button" onClick={() => openFare(searchUrl(d.from, d.to, day))}>{openLabel()}</button>
+            <button type="button" className="ghost" onClick={() => setDay(undefined)}>{L("הכל", "Show all")}</button>
+          </div>
+        )}
+        <h3>{L("האפשרויות הזולות ביותר", "Cheapest options")}</h3>
+        {list.length ? list.map((o, i) => <OptionRow key={`${o.kind}:${i}:${o.legs.map((l) => l.date).join()}`} o={o} d={d} mode={mode} onWarn={setWarn} />) : <p className="muted small">{L("אין אפשרויות לסינון הזה.", "No options for this filter.")}</p>}
+        <p className="fl-note small">{L("KesherAI לא מזמין ולא מקליד פרטי תשלום. הכפתור פותח את דף הטיסה באתר, וההזמנה אצלכם.", "KesherAI never books or types payment details. The button opens the flight's page on the site; the booking is yours.")}</p>
+        <div className="fl-src small muted">
+          <span>{L("מחירים", "Prices")}: <bdi dir="ltr">{d.source || "Travelpayouts"}</bdi>{d.fetchedAt ? <> · <bdi>{agoText(d.fetchedAt)}</bdi></> : null}{d.stale ? ` · ${L("חלק מהמחירים ישנים", "some prices are old")}` : ""}</span>
+          {s ? <span><bdi dir="ltr">1 USD = {s.rate.toFixed(2)} {s.currency}</bdi> · ECB <bdi dir="ltr">{s.date}</bdi>{s.stale ? ` · ${L("שער ישן", "old rate")}` : ""}</span> : s === null ? <span>{L("אין שער למטבע השני כרגע: רק דולרים.", "No rate for the second currency now: USD only.")}</span> : null}
+          {d.errors.length > 0 && <span>{L("לא נמצא", "Not found")}: <bdi dir="ltr">{d.errors.join("; ")}</bdi></span>}
+          <span>{L("המחירים הם הערכה (תעריפים מ-48 השעות האחרונות); המחיר האמיתי באתר.", "Prices are a guide (fares from the last 48 h); the site has the real price.")}</span>
+        </div>
+      </div>
+      {warn && <WarningSheet o={warn} d={d} mode={mode} onClose={() => setWarn(undefined)} />}
+    </div>
+  );
+}

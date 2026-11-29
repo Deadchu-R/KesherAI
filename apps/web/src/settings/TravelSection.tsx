@@ -25,7 +25,7 @@ interface WatchRow {
 
 /** Everything Settings › Travel shows (never a key, only whether it is set). */
 interface TravelState {
-  keys: { amadeus: boolean; duffel: boolean };
+  keys: { amadeus: boolean; duffel: boolean; travelpayouts?: boolean };
   amadeusHost: "test" | "production";
   origin: string;
   everyHours: number;
@@ -76,6 +76,7 @@ export function TravelSection() {
   const [st, setSt] = useState<TravelState | null>(null);
   const [draft, setDraft] = useState({ amadeusKey: "", amadeusSecret: "", duffelToken: "" });
   const [sure, setSure] = useState<string>();
+  const [tpKey, setTpKey] = useState("");
   const load = useCallback(() => void api<TravelState>("/api/travel").then(setSt, () => undefined), []);
   useEffect(() => {
     load();
@@ -85,6 +86,9 @@ export function TravelSection() {
   if (!st) return <section className="card travel-page"><h3>{L("טיסות ומלונות", "Travel")}</h3><p className="muted">…</p></section>;
   const put = (body: Record<string, unknown>, clear?: string[]) =>
     void api("/api/travel", { method: "PUT", body }).then(() => (setDraft((d) => ({ ...d, ...Object.fromEntries((clear ?? []).map((k) => [k, ""])) })), toast(L("נשמר.", "Saved.")), load()), (e: Error) => toast(e.message));
+  /** Sets (or with null clears) the Travelpayouts token for the month price calendar; the answer is only "set" or not. */
+  const putTp = (key: string | null) =>
+    void api("/api/travel/key", { method: "PUT", body: { provider: "travelpayouts", key } }).then(() => (setTpKey(""), toast(L("נשמר.", "Saved.")), load()), (e: Error) => toast(e.message));
   const watchAct = (id: string, action: "pause" | "resume" | "delete") =>
     void (action === "delete" ? api(`/api/travel/watches/${encodeURIComponent(id)}`, { method: "DELETE" }) : api(`/api/travel/watches/${encodeURIComponent(id)}/${action}`, { method: "POST" })).then(load, (e: Error) => toast(e.message));
   return (
@@ -110,7 +114,20 @@ export function TravelSection() {
           )}
         </div>
       ))}
-      {!st.keys.amadeus && !st.keys.duffel && <p className="small travel-nokey">{L("אין עדיין מפתח: הוסף מפתח חינמי כדי לחפש טיסות.", "No key yet: add a free key to search flights.")}</p>}
+      <div className="stack small travel-key">
+        <span><b>Travelpayouts</b> · {st.keys.travelpayouts ? L("מוגדר ✓", "set ✓") : L("לא מוגדר", "not set")} <span className="muted">({L("לוח מחירים חודשי לטיסות", "month flight price calendar")})</span></span>
+        <span className="muted">{L("מפתח חינמי: נרשמים ב-travelpayouts.com ומעתיקים את ה-API token מהפרופיל.", "Free key: sign up at travelpayouts.com and copy the API token from your profile.")}</span>
+        {remote ? (
+          <span className="muted">{L("את המפתח מגדירים במחשב.", "Set it on the PC.")}</span>
+        ) : (
+          <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
+            <input dir="ltr" type="password" autoComplete="off" style={{ flex: "1 1 160px", minWidth: 0 }} value={tpKey} onChange={(e) => setTpKey(e.target.value)} placeholder="API token" aria-label={L("מפתח Travelpayouts", "Travelpayouts token")} />
+            <button type="button" disabled={!tpKey.trim()} onClick={() => putTp(tpKey.trim())}>{L("שמור", "Save")}</button>
+            {st.keys.travelpayouts && <button type="button" onClick={() => putTp(null)}>{L("הסר", "Remove")}</button>}
+          </div>
+        )}
+      </div>
+      {!st.keys.amadeus && !st.keys.duffel && !st.keys.travelpayouts && <p className="small travel-nokey">{L("אין עדיין מפתח: הוסף מפתח חינמי כדי לחפש טיסות.", "No key yet: add a free key to search flights.")}</p>}
       <label className="row small" style={{ gap: 8, alignItems: "center" }}>
         {L("שרת Amadeus", "Amadeus host")}
         <select disabled={remote} value={st.amadeusHost} onChange={(e) => put({ amadeusHost: e.target.value })}>

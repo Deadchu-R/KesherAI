@@ -38,6 +38,7 @@ import { soundSurface, videoSurface } from "./media-surface";
 import { controlSurface } from "./control-surface";
 import { pluginSurface, type PluginSurfaceDecl } from "./plugin-surfaces";
 import { PAGE_SURFACE } from "./page-surface";
+import { flightsSurface } from "./flights-surface";
 
 /** What a surface lets the phone do: edit there, view and ask the model, or only "Open on the PC". */
 export type SurfacePhone = "edit" | "view+ask" | "open-on-pc";
@@ -47,6 +48,8 @@ export interface ResultExtra {
   assetIds?: readonly string[];
   videoIds?: readonly string[];
   audioIds?: readonly string[];
+  /** Data a tool made for one of KesherAI's own surfaces (`kind` names it, e.g. `flight-prices`: the price calendar). */
+  surface?: { kind: string; data: unknown };
 }
 
 /** One item open in a surface: which surface, its kind and id, the chat, a title, and a chat file when it is one. */
@@ -311,6 +314,8 @@ export const BUILT_IN: readonly ChatSurface[] = [
   controlSurface,
   WORD_SURFACE,
   PAGE_SURFACE,
+  // Flight prices (flight_prices): the month heat-map calendar and the ranked options (FlightsSurface.tsx).
+  flightsSurface,
   ...(Object.keys(EDITOR_SURFACE) as EditorId[]).map(editorSurface),
 ];
 
@@ -371,8 +376,8 @@ export function itemFromResult(list: readonly ChatSurface[], tool: string, ok: b
 /**
  * The made-media ids of a tool step's result, in the shape `fromResult` takes (undefined when it made none).
  *
- * @param r - The step's result (`assetIds`, `videoIds`, `audioIds`).
- * @returns The ids it made, or undefined.
+ * @param r - The step's result (`assetIds`, `videoIds`, `audioIds`, and a tool's `surface` data).
+ * @returns The ids it made (and its surface data), or undefined.
  */
 export function resultExtra(r?: ResultExtra): ResultExtra | undefined {
   if (!r) return undefined;
@@ -380,6 +385,7 @@ export function resultExtra(r?: ResultExtra): ResultExtra | undefined {
     ...(r.assetIds?.length ? { assetIds: r.assetIds } : {}),
     ...(r.videoIds?.length ? { videoIds: r.videoIds } : {}),
     ...(r.audioIds?.length ? { audioIds: r.audioIds } : {}),
+    ...(r.surface && typeof r.surface.kind === "string" ? { surface: r.surface } : {}),
   };
   return Object.keys(out).length ? out : undefined;
 }

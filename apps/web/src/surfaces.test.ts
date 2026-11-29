@@ -1,17 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { itemFromResult as docFromResult } from "./doc-items.js";
-import { BUILT_IN, buildSurfaces, itemFromResult, openTarget, openedFile } from "./surfaces.js";
+import { BUILT_IN, buildSurfaces, itemFromResult, openTarget, openedFile, resultExtra } from "./surfaces.js";
 
 const ids = (l: ReadonlyArray<{ id: string }>) => l.map((s) => s.id);
 const nothing = { parts: [], pluginPages: [] };
 
 test("the registry is built from what is installed: an off part or an unloaded plugin is not registered", () => {
-  assert.deepEqual(ids(buildSurfaces(BUILT_IN, nothing)), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "word", "page"]);
+  assert.deepEqual(ids(buildSurfaces(BUILT_IN, nothing)), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "word", "page", "flights"]);
   const on = buildSurfaces(BUILT_IN, { parts: [{ id: "image-editor", on: true }, { id: "model-editor", on: false }], pluginPages: [{ pluginId: "image-editor" }, { pluginId: "model-editor" }] });
-  assert.deepEqual(ids(on), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "word", "page", "image-editor"]);
+  assert.deepEqual(ids(on), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "word", "page", "flights", "image-editor"]);
   // A part the server does not list counts as on (as partOn does), but its plugin page must be loaded.
-  assert.deepEqual(ids(buildSurfaces(BUILT_IN, { parts: [], pluginPages: [{ pluginId: "sound-editor" }] })), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "word", "page", "sound-editor"]);
+  assert.deepEqual(ids(buildSurfaces(BUILT_IN, { parts: [], pluginPages: [{ pluginId: "sound-editor" }] })), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "word", "page", "flights", "sound-editor"]);
 });
 
 test("the surface contract: every surface has an id, kinds, a lazy panel, tools, phone and versions", () => {
@@ -106,4 +106,15 @@ test("blueprint surface: graph write results make a card, Shader Graph / Godot f
   // Unity Shader Graph and Godot visual-shader files in the chat open it; other files do not.
   assert.ok(bp.fileTypes?.test("Water.shadergraph") && bp.fileTypes.test("water.tres"));
   assert.ok(!bp.fileTypes?.test("notes.txt"));
+});
+
+test("flights surface: a flight_prices step with price data makes the flights card; the phone views and asks", () => {
+  const list = buildSurfaces(BUILT_IN, nothing);
+  const data = { from: "TLV", to: "FCO", month: "2027-03", calendar: { out: [{ date: "2027-03-09", price: 41, direct: null, airline: "W6", transfers: 1 }] }, options: [], hubs: [], fetchedAt: 5, stale: false, errors: [], source: "Travelpayouts" };
+  const extra = resultExtra({ surface: { kind: "flight-prices", data } });
+  const it = itemFromResult(list, "flight_prices", true, "Flight prices TLV→FCO 2027-03 (USD).", extra);
+  assert.equal(it?.surface, "flights");
+  assert.equal(it?.id, "TLV-FCO-2027-03-5");
+  assert.equal(itemFromResult(list, "flight_prices", true, "Error: no key"), undefined);
+  assert.equal(BUILT_IN.find((s) => s.id === "flights")!.phone, "view+ask");
 });

@@ -1,0 +1,76 @@
+/* The flights chat surface (FlightsSurface.tsx; boards TravelFlightsCalendar, TravelSelfTransferWarning). At 390 px the
+   calendar keeps 7 columns with no sideways scroll, and the self-transfer warning is a bottom sheet. */
+.fl-card .item-card-text small { display: block; overflow-wrap: anywhere; }
+.fl-sub { font-size: 0.78em; color: var(--muted); margin-inline-start: 4px; font-weight: 400; }
+.fl-sf { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.fl-body { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 12px 14px 20px; display: flex; flex-direction: column; gap: 10px; }
+.fl-body h2 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.fl-body h3 { margin: 4px 0 0; font-size: 14.5px; }
+.fl-body p { margin: 0; }
+.fl-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fl-grow { flex: 1 1 auto; min-width: 0; }
+.fl-good { color: var(--good); }
+.fl-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; min-height: 30px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--panel-2); color: var(--text-2); font-size: 12.5px; line-height: 1.3; }
+button.fl-chip { cursor: pointer; }
+button.fl-chip:disabled { opacity: 0.45; cursor: default; }
+.fl-chip.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.fl-chip.good { color: var(--good); border-color: rgb(111 211 165 / 0.35); }
+.fl-chip.bad { color: var(--bad); border-color: rgb(240 138 138 / 0.35); background: rgb(240 138 138 / 0.07); }
+.fl-chip.acc { color: var(--accent); border-color: var(--accent); }
+.fl-seg { display: inline-flex; align-items: stretch; border: 1px solid var(--border-strong); border-radius: 10px; overflow: hidden; }
+.fl-seg > button, .fl-seg > span { border: 0; border-radius: 0; background: var(--panel-2); color: var(--text-2); padding: 4px 10px; min-height: 34px; font-size: 13px; display: inline-flex; align-items: center; }
+.fl-seg > .on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.fl-legend { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.fl-legend i { flex: 1; height: 8px; border-radius: 99px; background: linear-gradient(90deg, hsl(145 50% 32%), hsl(70 55% 32%), hsl(0 55% 36%)); }
+[dir="rtl"] .fl-legend i { background: linear-gradient(270deg, hsl(145 50% 32%), hsl(70 55% 32%), hsl(0 55% 36%)); }
+.fl-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.fl-dw { font-size: 11.5px; color: var(--muted); text-align: center; }
+.fl-day { min-width: 0; min-height: 56px; padding: 3px 1px; border-radius: 9px; border: 1px solid transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.2; color: #f4f4f5; position: relative; font: inherit; overflow: hidden; }
+.fl-day small { font-size: 10px; opacity: 0.75; }
+.fl-day b { font-size: 13px; white-space: nowrap; }
+.fl-day u { text-decoration: none; font-size: 10px; opacity: 0.85; white-space: nowrap; }
+.fl-day.empty { background: transparent; }
+.fl-day.none { background: var(--panel-2); color: var(--muted); }
+.fl-h0 { background: hsl(145 50% 30%); }
+.fl-h1 { background: hsl(105 45% 29%); }
+.fl-h2 { background: hsl(70 50% 28%); }
+.fl-h3 { background: hsl(35 55% 31%); }
+.fl-h4 { background: hsl(0 55% 35%); }
+button.fl-day { cursor: pointer; }
+button.fl-day:hover { border-color: rgb(255 255 255 / 0.35); }
+.fl-day.on { border-color: #fff; }
+.fl-day.min { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fl-day.min::after { content: "★"; position: absolute; top: 1px; inset-inline-end: 3px; font-size: 9px; color: var(--accent); }
+.fl-dayline { padding: 6px 10px; border: 1px solid var(--border); border-radius: 10px; }
+.fl-opt { border: 1px solid var(--border); border-radius: 14px; background: var(--panel-2); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.fl-opt.st { border-color: rgb(242 182 109 / 0.45); }
+.fl-opt button { min-height: 36px; white-space: normal; }
+.fl-pr { text-align: end; white-space: nowrap; display: flex; flex-direction: column; align-items: flex-end; }
+.fl-pr b { font-size: 17px; line-height: 1.15; }
+.fl-pr .fl-sub { margin: 0; }
+.fl-note { border-inline-start: 3px solid var(--warn); padding-inline-start: 8px; color: var(--text-2); }
+.fl-src { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--border); padding-top: 8px; overflow-wrap: anywhere; }
+/* The self-transfer warning: a dialog in the middle on the computer, a bottom sheet on the phone. */
+.fl-sheet-bg { position: fixed; inset: 0; z-index: 90; background: rgb(0 0 0 / 0.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.fl-sheet { width: min(520px, 100%); max-height: 88vh; overflow-y: auto; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 18px; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; box-shadow: var(--shadow-2); }
+.fl-sheet h2 { margin: 0; font-size: 16px; }
+.fl-sheet p { margin: 0; }
+.fl-grab { display: none; width: 40px; height: 4px; border-radius: 99px; background: var(--border-strong); align-self: center; }
+.fl-leg { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 12px; background: var(--panel-2); }
+.fl-warns { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.fl-warns li { display: flex; gap: 10px; align-items: flex-start; }
+.fl-warns li > span { font-size: 18px; line-height: 1.3; }
+.fl-read { display: flex; flex-direction: row; flex-wrap: nowrap; gap: 8px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: 10px; cursor: pointer; line-height: 1.4; }
+.fl-read input { width: auto; margin-top: 3px; flex: none; }
+.fl-read span { flex: 1; min-width: 0; }
+.fl-sheet button { min-height: 40px; white-space: normal; }
+@media (max-width: 700px) {
+  .fl-body { padding: 10px 10px 18px; }
+  .fl-cal { gap: 3px; }
+  .fl-day { min-height: 50px; border-radius: 7px; }
+  .fl-day b { font-size: 12px; }
+  .fl-day u { font-size: 9px; }
+  .fl-sheet-bg { align-items: flex-end; padding: 0; }
+  .fl-sheet { width: 100%; max-height: 90vh; border-radius: 20px 20px 0 0; border-bottom: 0; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+  .fl-grab { display: block; }
+}
