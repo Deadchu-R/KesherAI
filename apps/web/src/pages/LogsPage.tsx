@@ -3,7 +3,7 @@ import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { RichText } from "../RichText";
-import { ago, LEVELS, linkedSource, logQuery, RANGES, sizeText, trendPath, type LogFilters, type LogLevel, type LogRange } from "../logs-view";
+import { ago, LEVELS, linkedSource, loadSavedFilters, logQuery, matchesPatterns, patternFromLine, RANGES, saveSavedFilters, sizeText, trendPath, type LogFilters, type LogLevel, type LogRange, type SavedLogFilter } from "../logs-view";
 import type { ModelInfo, ModelListing } from "../api";
 import "./logs-page.css";
 
@@ -82,13 +82,20 @@ export function LogsPage() {
   const [model, setModel] = useState("");
   const [models, setModels] = useState<ModelInfo[] | null>(null);
   const [addPath, setAddPath] = useState("");
+  const [include, setInclude] = useState<string[]>([]);
+  const [exclude, setExclude] = useState<string[]>([]);
+  const [savedFilters, setSavedFilters] = useState<SavedLogFilter[]>([]);
+  const [saveName, setSaveName] = useState("");
 
   const loadSources = () =>
-    void api<{ sources: Source[] }>("/api/logs/sources").then((r) => {
-      setSources(r.sources);
-      setSource((cur) => (cur && r.sources.some((s) => s.id === cur) ? cur : (linkedSource(location.hash, r.sources) ?? r.sources[0]?.id ?? "")));
-    }, (e: Error) => toast(e.message));
-  useEffect(loadSources, []);
+        void api<{ sources: Source[] }>("/api/logs/sources").then((r) => {
+          setSources(r.sources);
+          setSource((cur) => (cur && r.sources.some((s) => s.id === cur) ? cur : (linkedSource(location.hash, r.sources) ?? r.sources[0]?.id ?? "")));
+        }, (e: Error) => toast(e.message));
+      useEffect(loadSources, []);
+      useEffect(() => {
+  setSavedFilters(loadSavedFilters());
+}, []);
 
   // The search box waits for a pause in typing.
   useEffect(() => {
@@ -114,10 +121,44 @@ export function LogsPage() {
 
   const current = sources?.find((s) => s.id === source);
   const shown = useMemo(() => {
-    const list = patterns?.patterns ?? [];
-    const q = f.q.trim().toLowerCase();
-    return list.filter((p) => (showIgnored || p.label !== "ignore") && (!f.cat || p.cat === f.cat) && (!q || p.template.toLowerCase().includes(q) || p.sample.toLowerCase().includes(q)));
-  }, [patterns, showIgnored, f.q, f.cat]);
+        const list = patterns?.patterns ?? [];
+        const q = f.q.trim().toLowerCase();
+        return list.filter((p) => (showIgnored || p.label !== "ignore") && (!f.cat || p.cat === f.cat) && (!q || p.template.toLowerCase().includes(q) || p.sample.toLowerCase().includes(q)));
+      }, [patterns, showIgnored, f.q, f.cat]);
+      const filteredHits = useMemo(() => {
+        if (!found) return null;
+        if (!include.length && !exclude.length) return found.hits;
+        return found.hits.filter((h) => matchesPatterns(h.entry.msg, include, exclude));
+      }, [found, include, exclude]);
+      const addInclude = (msg: string) => {
+        const p = patternFromLine(msg);
+        if (!p) return;
+        setInclude((xs) => (xs.includes(p) ? xs : [...xs, p]));
+      };
+      const addExclude = (msg: string) => {
+        const p = patternFromLine(msg);
+        if (!p) return;
+        setExclude((xs) => (xs.includes(p) ? xs : [...xs, p]));
+      };
+      const removeInclude = (p: string) => setInclude((xs) => xs.filter((x) => x !== p));
+      const removeExclude = (p: string) => setExclude((xs) => xs.filter((x) => x !== p));
+      const applySaved = (sf: SavedLogFilter) => {
+        setInclude([...sf.include]);
+        setExclude([...sf.exclude]);
+      };
+      const saveCurrent = () => {
+        const name = saveName.trim();
+        if (!name || (!include.length && !exclude.length)) return;
+        const next = [...savedFilters.filter((s) => s.name !== name), { name, include, exclude }];
+        setSavedFilters(next);
+        saveSavedFilters(next);
+        setSaveName("");
+      };
+      const deleteSaved = (name: string) => {
+        const next = savedFilters.filter((s) => s.name !== name);
+        setSavedFilters(next);
+        saveSavedFilters(next);
+      };
   const ignored = (patterns?.patterns ?? []).filter((p) => p.label === "ignore").length;
   const cats = useMemo(() => [...new Set([...(found?.cats ?? []), ...(patterns?.patterns ?? []).map((p) => p.cat).filter((c): c is string => !!c)])].sort(), [found, patterns]);
 
@@ -258,8 +299,51 @@ export function LogsPage() {
                 </select>
                 {models?.find((m) => m.id === model)?.location === "cloud" && <span className="small logs-cloud-note">{L("⚠ שורות היומן יישלחו לשירות ענן; מפתחות, סיסמאות, מיילים ונתיבים אישיים יוסתרו קודם.", "⚠ The log lines will go to a cloud service; keys, passwords, emails and personal paths are hidden first.")}</span>}
               </details>
-            </div>
-          </div>
+                            </div>
+                            {(include.length > 0 || exclude.length > 0) && (
+                              <div className="row logs-chips" dir="auto">
+                                {include.map((p) => (
+                                  <button key={`i-${p}`} type="button" className="chip-text log-filter-chip include" onClick={() => removeInclude(p)} aria-label={L(`הסר סינון: ${p}`, `Remove filter: ${p}`)}>
+                                    <span>{L("רק זה", "Only this")}</span>
+                                    <code dir="ltr">{p}</code>
+                                    <span aria-hidden>✕</span>
+                                  </button>
+                                ))}
+                                {exclude.map((p) => (
+                                  <button key={`e-${p}`} type="button" className="chip-text log-filter-chip exclude" onClick={() => removeExclude(p)} aria-label={L(`הסר החסרה: ${p}`, `Remove exclusion: ${p}`)}>
+                                    <span>{L("בלי זה", "Hide this")}</span>
+                                    <code dir="ltr">{p}</code>
+                                    <span aria-hidden>✕</span>
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                            <div className="row logs-saved-filters" dir="auto">
+                              <input
+                                className="grow"
+                                value={saveName}
+                                onChange={(e) => setSaveName(e.target.value)}
+                                placeholder={L("שם למסנן", "Filter name")}
+                                aria-label={L("שם למסנן", "Filter name")}
+                                disabled={!include.length && !exclude.length}
+                              />
+                              <button type="button" className="chip-text" disabled={!saveName.trim() || (!include.length && !exclude.length)} onClick={saveCurrent}>
+                                {L("שמור כמסנן", "Save as filter")}
+                              </button>
+                            </div>
+                            {savedFilters.length > 0 && (
+                              <div className="row logs-chips" dir="auto">
+                                {savedFilters.map((sf) => (
+                                  <div key={sf.name} className="log-saved-chip">
+                                    <button type="button" className="chip-text" onClick={() => applySaved(sf)} aria-label={L(`החל מסנן: ${sf.name}`, `Apply filter: ${sf.name}`)}>
+                                      {sf.name}
+                                    </button>
+                                    <button type="button" className="chip" aria-label={L(`מחק מסנן: ${sf.name}`, `Delete filter: ${sf.name}`)} onClick={() => deleteSaved(sf.name)}>✕</button>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
 
           {busy && !patterns && !found && <p className="muted">{L("קורא…", "Reading…")}</p>}
 
@@ -315,25 +399,31 @@ export function LogsPage() {
             </>
           )}
 
-          {tab === "lines" && found && (
-            <>
-              <p className="muted small">
-                {L(`${found.matched} שורות מתאימות מתוך ${found.total}`, `${found.matched} matching lines of ${found.total}`)}
-                {found.truncated ? L(` · מוצגות ${found.hits.length} האחרונות`, ` · showing the last ${found.hits.length}`) : ""}
-                {found.readTruncated ? L(" · נקראו רק 16 MB האחרונים", " · only the last 16 MB were read") : ""}
-              </p>
-              <div className="log-lines card">
-                {found.hits.map((h) => (
-                  <div key={h.entry.n} className="log-hit">
-                    {h.before.map((e) => <EntryLine key={`b${e.n}`} e={e} dim />)}
-                    <EntryLine e={h.entry} />
-                    {h.after.map((e) => <EntryLine key={`a${e.n}`} e={e} dim />)}
-                  </div>
-                ))}
-                {!found.hits.length && <p className="muted">{L("לא נמצא.", "Nothing found.")}</p>}
-              </div>
-            </>
-          )}
+          {tab === "lines" && found && filteredHits && (
+                        <>
+                          <p className="muted small">
+                            {L(`${filteredHits.length} שורות מתאימות מתוך ${found.total}`, `${filteredHits.length} matching lines of ${found.total}`)}
+                            {found.truncated ? L(` · מוצגות ${filteredHits.length} האחרונות`, ` · showing the last ${filteredHits.length}`) : ""}
+                            {found.readTruncated ? L(" · נקראו רק 16 MB האחרונים", " · only the last 16 MB were read") : ""}
+                          </p>
+                          <div className="log-lines card">
+                            {filteredHits.map((h) => (
+                              <div key={h.entry.n} className="log-hit">
+                                {h.before.map((e) => <EntryLine key={`b${e.n}`} e={e} dim />)}
+                                <div className="log-line-row">
+                                  <EntryLine e={h.entry} />
+                                  <div className="log-line-actions">
+                                    <button type="button" className="chip-text" onClick={() => addInclude(h.entry.msg)} aria-label={L("רק זה", "Only this")}>{L("רק זה", "Only this")}</button>
+                                    <button type="button" className="chip-text" onClick={() => addExclude(h.entry.msg)} aria-label={L("בלי זה", "Hide this")}>{L("בלי זה", "Hide this")}</button>
+                                  </div>
+                                </div>
+                                {h.after.map((e) => <EntryLine key={`a${e.n}`} e={e} dim />)}
+                              </div>
+                            ))}
+                            {!filteredHits.length && <p className="muted">{L("לא נמצא.", "Nothing found.")}</p>}
+                          </div>
+                        </>
+                      )}
         </section>
       </div>
     </div>

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ago, linkedSource, logQuery, sizeText, trendPath } from "./logs-view";
+import { ago, linkedSource, loadSavedFilters, logQuery, matchesPatterns, patternFromLine, saveSavedFilters, sizeText, trendPath } from "./logs-view";
 
 test("logQuery: only what is set; all four levels is no filter; the range becomes since", () => {
   assert.equal(logQuery("kesher-main", {}), "source=kesher-main");
@@ -28,4 +28,28 @@ test("ago, sizeText and links to a source", () => {
   assert.equal(linkedSource("#/logs?unreal=Shooter", list), "unreal-ab");
   assert.equal(linkedSource("#/logs?source=gone", list), undefined);
   assert.equal(linkedSource("#/logs", list), undefined);
+});
+
+test("patternFromLine replaces numbers, UUIDs, IPs, ISO times and hex ids with *", () => {
+  assert.equal(patternFromLine("User 123 failed at 2026-11-29T11:00:00Z"), "User * failed at *");
+  assert.equal(patternFromLine("req id a1b2c3d4-e5f6-7890-abcd-ef1234567890 from 10.0.0.5:8080"), "req id * from *");
+  assert.equal(patternFromLine("addr 0xDEADbeef took 42 ms"), "addr * took * ms");
+  assert.equal(patternFromLine("  spaced   out  "), "spaced out");
+});
+
+test("matchesPatterns requires every include and rejects any exclude, case-insensitive", () => {
+  assert.equal(matchesPatterns("User alice logged in", [], []), true);
+  assert.equal(matchesPatterns("User alice logged in", ["alice"], []), true);
+  assert.equal(matchesPatterns("User alice logged in", ["ALICE"], []), true);
+  assert.equal(matchesPatterns("User alice logged in", ["bob"], []), false);
+  assert.equal(matchesPatterns("User alice logged in", [], ["alice"]), false);
+  assert.equal(matchesPatterns("User alice logged in", ["user"], ["logged"]), false);
+  assert.equal(matchesPatterns("User alice logged in", ["user", "alice"], []), true);
+});
+
+test("loadSavedFilters returns [] when localStorage is absent or holds bad data; saveSavedFilters does not throw", () => {
+  // In node:test there is no localStorage by default: load should fall back to [].
+  assert.deepEqual(loadSavedFilters(), []);
+  // Saving without localStorage must not throw.
+  assert.doesNotThrow(() => saveSavedFilters([{ name: "x", include: ["a"], exclude: [] }]));
 });

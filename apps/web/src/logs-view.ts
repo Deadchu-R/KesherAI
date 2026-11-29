@@ -81,6 +81,83 @@ export function ago(t: number | undefined, he: boolean, now = Date.now()): strin
   return he ? `לפני ${d} ימים` : `${d} days ago`;
 }
 
+/**
+ * Turn a log line's message into a reusable pattern: numbers, hex ids, UUIDs, IP addresses and ISO times become `*`,
+ * so "User 123 failed at 2026-11-29T11:00:00Z" becomes "User * failed at *". Used by "Only this" / "Hide this".
+ *
+ * @param msg - The raw message text.
+ */
+export function patternFromLine(msg: string): string {
+  return msg
+    .replace(/\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b/g, "*")
+    .replace(/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b/g, "*")
+    .replace(/\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2})?(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?\b/g, "*")
+    .replace(/\b0x[0-9a-fA-F]+\b/g, "*")
+    .replace(/\b\d+\b/g, "*")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Does a log message match a set of include/exclude patterns? A line matches when it contains every include pattern
+ * as a substring (case-insensitive) and none of the exclude patterns. Empty lists mean "no constraint".
+ *
+ * @param msg - The raw message text.
+ * @param include - Patterns that must all appear.
+ * @param exclude - Patterns that must not appear.
+ */
+export function matchesPatterns(msg: string, include: readonly string[], exclude: readonly string[]): boolean {
+  const lower = msg.toLowerCase();
+  if (include.some((p) => !lower.includes(p.toLowerCase()))) return false;
+  if (exclude.some((p) => lower.includes(p.toLowerCase()))) return false;
+  return true;
+}
+
+const SAVED_FILTERS_KEY = "kesher.logs.savedFilters";
+
+/** One saved filter: its name and the include/exclude patterns it holds. */
+export interface SavedLogFilter {
+  name: string;
+  include: readonly string[];
+  exclude: readonly string[];
+}
+
+/**
+ * Read the user's saved log filters from localStorage. Returns [] on any failure (private mode, corrupt value,
+ * quota) so the page keeps working without them.
+ */
+export function loadSavedFilters(): SavedLogFilter[] {
+  try {
+    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(SAVED_FILTERS_KEY) : null;
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((f): f is SavedLogFilter =>
+      typeof f === "object" && f !== null &&
+      typeof (f as SavedLogFilter).name === "string" &&
+      Array.isArray((f as SavedLogFilter).include) &&
+      Array.isArray((f as SavedLogFilter).exclude),
+    );
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Persist the user's saved log filters. Silently drops the write on any failure so the page never breaks because
+ * of storage.
+ *
+ * @param filters - The full list to save (replaces what was there).
+ */
+export function saveSavedFilters(filters: readonly SavedLogFilter[]): void {
+  try {
+    if (typeof localStorage === "undefined") return;
+    localStorage.setItem(SAVED_FILTERS_KEY, JSON.stringify(filters));
+  } catch {
+    // Ignore: private mode, quota, or a blocked origin should not crash the page.
+  }
+}
+
 /** A file size in short words (KB, MB). */
 export function sizeText(bytes: number | undefined): string {
   if (bytes === undefined) return "";
