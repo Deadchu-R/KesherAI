@@ -27,7 +27,7 @@ const BUDGET_KB: Record<string, number> = {
   stays: 8, // 2026-11-29: StaysSurface.tsx + stays-surface.ts + the shared travel-ui measured 5.7 KB
   "travel-compare": 10, // 2026-11-29: TravelCompare.tsx + travel-saved.ts measured 7.0 KB
   tours: 7, // 2026-11-29: ToursSurface.tsx + tours-surface.ts measured 5.3 KB
-  "research-reader": 5, // 2026-11-29: ResearchReaderSurface.tsx + GeminiReaderCard.tsx + research-reader-surface.ts measured 3.7 KB
+  "research-reader": 6, // 2026-11-30: + GeminiConnectorCard 5.2 KB; 2026-11-29: ResearchReaderSurface.tsx + GeminiReaderCard.tsx + research-reader-surface.ts measured 3.7 KB
   "engine-agent": 4, // 2026-11-29: EngineAgentCard.tsx + engine-agent-surface.ts measured 2 KB
   "image-editor": 3,
   "video-editor": 3,

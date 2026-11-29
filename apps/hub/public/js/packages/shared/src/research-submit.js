@@ -1,0 +1,218 @@
+/**
+ * Research results that Gemini sends to KesherAI through the hub's submit-only connector (docs/GEMINI_MCP.md).
+ *
+ * The flow: a Gemini research chat calls the MCP tool `kesher_submit_research` on the hub's Gemini address. The hub
+ * checks the arguments here ({@link parseResearchSubmission}), packs them ({@link packResearch}: JSON, gzip, base64url,
+ * cut into parts that fit one sealed envelope each), seals every part to the PC that made the address and queues them.
+ * The PC opens the parts, puts them together ({@link unpackResearch}), checks them again with the same parser and runs
+ * the Gemini reader's own save pipeline. Everything in a submission is untrusted data: it only ever becomes text in
+ * files, never an instruction.
+ *
+ * Pure and runtime-neutral (Web Crypto, CompressionStream): the hub (a Cloudflare Worker) and the PC (Node) share it.
+ */
+/** Size limits of one submission (the tool's schema says the same numbers). */
+export const RESEARCH_LIMITS = {
+    /** The title. */
+    titleChars: 200,
+    /** The report, in Markdown (about 200 KB). */
+    reportChars: 200_000,
+    /** Sources, and each one's title and address. */
+    sources: 60,
+    sourceTitleChars: 300,
+    urlChars: 1000,
+    /** Tasks, and each one's text and "done when" check. */
+    tasks: 30,
+    taskChars: 500,
+    checkChars: 500,
+    /** The optional "Language and weight" part (docs/AGENTS.md, research rule). */
+    weightChars: 20_000,
+    /** The largest request body the hub reads on the Gemini address, in characters. */
+    bodyChars: 256 * 1024,
+    /** One packed part (base64url characters): sealed, it stays under the envelope's 16 K ciphertext limit. */
+    partChars: 9000,
+    /** The most parts one submission may take. */
+    parts: 40,
+};
+/** The MCP tool's input schema (JSON Schema), with the limits above. */
+export const RESEARCH_INPUT_SCHEMA = {
+    type: "object",
+    properties: {
+        title: { type: "string", description: `The research's title (up to ${RESEARCH_LIMITS.titleChars} characters).`, maxLength: RESEARCH_LIMITS.titleChars },
+        report_markdown: { type: "string", description: `The whole report in Markdown (up to ${RESEARCH_LIMITS.reportChars} characters).`, maxLength: RESEARCH_LIMITS.reportChars },
+        sources: {
+            type: "array",
+            description: "The public sources the report used.",
+            maxItems: RESEARCH_LIMITS.sources,
+            items: { type: "object", properties: { title: { type: "string", maxLength: RESEARCH_LIMITS.sourceTitleChars }, url: { type: "string", description: "An http(s) address.", maxLength: RESEARCH_LIMITS.urlChars } }, required: ["title", "url"], additionalProperties: false },
+        },
+        tasks: {
+            type: "array",
+            description: "Concrete, buildable tasks from the report: size S (an hour), M (a day) or L (several days), the task in one sentence, and how to check it is done.",
+            maxItems: RESEARCH_LIMITS.tasks,
+            items: {
+                type: "object",
+                properties: { size: { type: "string", enum: ["S", "M", "L"] }, task: { type: "string", maxLength: RESEARCH_LIMITS.taskChars }, done_check: { type: "string", maxLength: RESEARCH_LIMITS.checkChars } },
+                required: ["size", "task", "done_check"],
+                additionalProperties: false,
+            },
+        },
+        language_and_weight: { type: "string", description: "Optional: for each part, the language or runtime that runs fastest and lightest on the PC, the gain, the cost and what to measure first.", maxLength: RESEARCH_LIMITS.weightChars },
+    },
+    required: ["title", "report_markdown", "sources", "tasks"],
+    additionalProperties: false,
+};
+/** Control characters other than tab and new line (they never belong in a report). */
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f]/g;
+const line = (v) => v.replace(CONTROL, " ").replace(/\s+/g, " ").trim();
+/** A safe source address: http or https only, no credentials, at most {@link RESEARCH_LIMITS.urlChars}. */
+function cleanUrl(v) {
+    if (typeof v !== "string" || v.length > RESEARCH_LIMITS.urlChars)
+        return undefined;
+    try {
+        const u = new URL(v.trim());
+        if ((u.protocol !== "https:" && u.protocol !== "http:") || u.username || u.password)
+            return undefined;
+        return u.toString();
+    }
+    catch {
+        return undefined;
+    }
+}
+/**
+ * Checks a submission's arguments: the required fields, their types and every limit. Nothing is cut silently; a text
+ * that is too long is an error in words, so the model can shorten it and call again.
+ *
+ * @param x - The tool's arguments (untrusted).
+ * @returns The checked submission (one-line titles, control characters removed), or an error in words.
+ */
+export function parseResearchSubmission(x) {
+    const bad = (error) => ({ ok: false, error });
+    if (!x || typeof x !== "object" || Array.isArray(x))
+        return bad("The arguments must be an object.");
+    const a = x;
+    const known = new Set(["title", "report_markdown", "sources", "tasks", "language_and_weight"]);
+    const extra = Object.keys(a).find((k) => !known.has(k));
+    if (extra)
+        return bad(`Unknown field "${extra.slice(0, 40)}".`);
+    if (typeof a.title !== "string" || !line(a.title))
+        return bad("title is needed (a short text).");
+    if (a.title.length > RESEARCH_LIMITS.titleChars)
+        return bad(`title is longer than ${RESEARCH_LIMITS.titleChars} characters.`);
+    if (typeof a.report_markdown !== "string" || !a.report_markdown.trim())
+        return bad("report_markdown is needed (the whole report).");
+    if (a.report_markdown.length > RESEARCH_LIMITS.reportChars)
+        return bad(`report_markdown is longer than ${RESEARCH_LIMITS.reportChars} characters; shorten it and call again.`);
+    if (!Array.isArray(a.sources))
+        return bad("sources must be a list of {title, url} (it may be empty).");
+    if (a.sources.length > RESEARCH_LIMITS.sources)
+        return bad(`At most ${RESEARCH_LIMITS.sources} sources.`);
+    const sources = [];
+    for (const [i, s] of a.sources.entries()) {
+        const o = (s && typeof s === "object" ? s : {});
+        const url = cleanUrl(o.url);
+        if (!url)
+            return bad(`sources[${i}].url must be an http(s) address.`);
+        const title = typeof o.title === "string" ? line(o.title) : "";
+        if (title.length > RESEARCH_LIMITS.sourceTitleChars)
+            return bad(`sources[${i}].title is longer than ${RESEARCH_LIMITS.sourceTitleChars} characters.`);
+        sources.push({ title: title || url, url });
+    }
+    if (!Array.isArray(a.tasks))
+        return bad("tasks must be a list of {size, task, done_check} (it may be empty).");
+    if (a.tasks.length > RESEARCH_LIMITS.tasks)
+        return bad(`At most ${RESEARCH_LIMITS.tasks} tasks.`);
+    const tasks = [];
+    for (const [i, t] of a.tasks.entries()) {
+        const o = (t && typeof t === "object" ? t : {});
+        if (o.size !== "S" && o.size !== "M" && o.size !== "L")
+            return bad(`tasks[${i}].size must be S, M or L.`);
+        const task = typeof o.task === "string" ? line(o.task) : "";
+        const check = typeof o.done_check === "string" ? line(o.done_check) : "";
+        if (!task)
+            return bad(`tasks[${i}].task is needed.`);
+        if (task.length > RESEARCH_LIMITS.taskChars || check.length > RESEARCH_LIMITS.checkChars)
+            return bad(`tasks[${i}] is too long (task ${RESEARCH_LIMITS.taskChars}, done_check ${RESEARCH_LIMITS.checkChars} characters).`);
+        tasks.push({ size: o.size, task, done_check: check });
+    }
+    let weight;
+    if (a.language_and_weight !== undefined) {
+        if (typeof a.language_and_weight !== "string")
+            return bad("language_and_weight must be a text.");
+        if (a.language_and_weight.length > RESEARCH_LIMITS.weightChars)
+            return bad(`language_and_weight is longer than ${RESEARCH_LIMITS.weightChars} characters.`);
+        weight = a.language_and_weight.replace(CONTROL, " ").trim() || undefined;
+    }
+    return {
+        ok: true,
+        value: { title: line(a.title), report_markdown: a.report_markdown.replace(CONTROL, " ").trim(), sources, tasks, ...(weight ? { language_and_weight: weight } : {}) },
+    };
+}
+/**
+ * The key a submission is deduplicated by: SHA-256 of its title (lower case, one line) and its report.
+ *
+ * @param s - The checked submission.
+ * @returns 64 hex characters.
+ */
+export async function researchKey(s) {
+    const bytes = new TextEncoder().encode(`${s.title.toLowerCase()}\n${s.report_markdown}`);
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+    return Array.from(digest, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+function toB64url(bytes) {
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 0x8000)
+        bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function fromB64url(s) {
+    const bin = atob(s.replace(/-/g, "+").replace(/_/g, "/"));
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++)
+        out[i] = bin.charCodeAt(i);
+    return out;
+}
+async function through(bytes, stream) {
+    const source = new ReadableStream({
+        start(c) {
+            c.enqueue(bytes);
+            c.close();
+        },
+    });
+    const out = new Response(source.pipeThrough(stream));
+    return new Uint8Array(await out.arrayBuffer());
+}
+/**
+ * Packs a checked submission for sealing: JSON, gzip, base64url, cut into parts of {@link RESEARCH_LIMITS.partChars}.
+ *
+ * @param s - The checked submission.
+ * @returns The parts in order (at most {@link RESEARCH_LIMITS.parts}), or undefined when it would take more.
+ */
+export async function packResearch(s) {
+    const packed = toB64url(await through(new TextEncoder().encode(JSON.stringify(s)), new CompressionStream("gzip")));
+    const parts = [];
+    for (let i = 0; i < packed.length; i += RESEARCH_LIMITS.partChars)
+        parts.push(packed.slice(i, i + RESEARCH_LIMITS.partChars));
+    return parts.length <= RESEARCH_LIMITS.parts ? parts : undefined;
+}
+/**
+ * Puts packed parts together again and checks the result with {@link parseResearchSubmission}.
+ *
+ * @param parts - The parts in order.
+ * @returns The submission, or undefined when the parts are broken, too big or not a valid submission.
+ */
+export async function unpackResearch(parts) {
+    try {
+        if (!parts.length || parts.length > RESEARCH_LIMITS.parts || parts.some((p) => !/^[\w-]+$/.test(p) || p.length > RESEARCH_LIMITS.partChars))
+            return undefined;
+        const bytes = await through(fromB64url(parts.join("")), new DecompressionStream("gzip"));
+        // A gzip bomb stops here: the checked JSON is never bigger than the body the hub read.
+        if (bytes.length > RESEARCH_LIMITS.bodyChars * 4)
+            return undefined;
+        const r = parseResearchSubmission(JSON.parse(new TextDecoder().decode(bytes)));
+        return r.ok ? r.value : undefined;
+    }
+    catch {
+        return undefined;
+    }
+}

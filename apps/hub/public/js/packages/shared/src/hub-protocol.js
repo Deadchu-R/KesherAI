@@ -14,6 +14,7 @@ import { cleanTailscaleDirect } from "./direct-path.js";
 import { cleanRelayKeys } from "./relay-keys.js";
 import { cleanProviderQuotas } from "./provider-quotas.js";
 import { parseTaskChatAnswer, parseTaskChatAsk } from "./hub-task-chat.js";
+import { RESEARCH_LIMITS } from "./research-submit.js";
 import { parseConnectorAnswer, parseConnectorQuery } from "./hub-connector.js";
 /** The protocol version every frame and envelope carries. */
 export const HUB_PROTOCOL = 1;
@@ -83,7 +84,7 @@ export const HUB_LIMITS = {
 export function cleanDeviceKind(x) {
     return x === "phone" || x === "claude-chat" ? x : "pc";
 }
-const SEALED_KINDS = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "relays", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer"];
+const SEALED_KINDS = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "relays", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer", "research_part"];
 /** The opt-in a new PC starts with. */
 export const DEFAULT_OPT_IN = { appear: true, acceptTasks: false, acceptLocal: false, acceptAntigravity: false, reportLinks: false, reportActivity: false, reportFileNames: false, connector: false };
 const EXECUTORS = ["auto", "claude-cloud", "pc-local", "pc-antigravity", "pc-any"];
@@ -162,6 +163,7 @@ export const BODY_FOR_KIND = {
     connector_answer: "connector_answer",
     taskchat: "taskchat",
     taskchat_answer: "taskchat_answer",
+    research_part: "research_part",
 };
 const ID = /^[\w-]{1,64}$/;
 const B64URL = /^[A-Za-z0-9_-]+$/;
@@ -431,6 +433,17 @@ export function parseSealedBody(x, kind) {
             return Array.isArray(b.items) ? { type: "quotas", items: cleanProviderQuotas(b.items), at: num(b.at) } : null;
         case "claude_work":
             return Array.isArray(b.sessions) ? { type: "claude_work", sessions: b.sessions.slice(0, 30).map(cleanClaudeSession).filter((x) => !!x), running: cleanClaudeRunning(b.running), at: num(b.at) } : null;
+        case "research_part": {
+            const parts = b.parts;
+            const part = b.part;
+            if (!isHubId(b.subId) || typeof parts !== "number" || !Number.isInteger(parts) || parts < 1 || parts > RESEARCH_LIMITS.parts)
+                return null;
+            if (typeof part !== "number" || !Number.isInteger(part) || part < 0 || part >= parts)
+                return null;
+            if (typeof b.data !== "string" || !b.data || b.data.length > RESEARCH_LIMITS.partChars || !B64URL.test(b.data))
+                return null;
+            return { type: "research_part", subId: b.subId, part, parts, data: b.data };
+        }
         case "connector_query": {
             const q = parseConnectorQuery(b);
             return q ? { type: "connector_query", ...q } : null;
