@@ -33,17 +33,17 @@ What the lead Claude session needs after a compact, besides [WORK_LIST.md](WORK_
   not to a Claude agent. Claude agents only for work that needs Claude (design decisions, big builds, security review).
 - Broad research (competitors, market) goes to Gemini (docs/GEMINI_RESEARCH.md: Roee's Deep Research, or an inbox task
   for Antigravity); a Claude research agent only for the gap list against our code and decisions.
-- Builds: Opus. Research, docs, test fixing: Sonnet. Design boards: PC agents (see "Design boards go to the PC agents"). Lookups: Haiku. One agent per task, no
+- Builds: Opus. Research, docs, test fixing: Sonnet. Design boards: the other providers (see "Design boards go to the other models"). Lookups: Haiku. One agent per task, no
   follow-up rounds unless needed.
 - The lead does not read big files, logs or transcripts: grep -n with ranges, `tail -n 20`, agents report ≤12 lines.
 - Browser work only when there is no other way, and with text tools (find, get_page_text), not screenshots.
 - Batch steps; no polling; one background wait per release.
 - After each build, re-run docs/usage/track.py and compare; remind Roee to /compact after each build.
 
-## Design boards go to the PC agents (Roee, 2026-11-29 06:35)
+## Design boards go to the other models (Roee, 2026-11-29 06:35, widened 06:48)
 Writing design boards (scenario JSON in tools/design/scenarios + checking the renders) is not done by Claude helpers any
-more: it has no private data, so it goes to the task inbox (GhostCLI / OpenCode Go / the local model, never Antigravity
-without his Run tap) with the board list, the scenario file to copy and the render command. Claude only reviews the PNGs
+more: it has no private data, so any other provider may do it — through the task inbox (GhostCLI, OpenCode Go, Gemini,
+the free cloud models, the local model; Antigravity only with his Run tap), whichever has room with the board list, the scenario file to copy and the render command. Claude only reviews the PNGs
 (look at a few, fix rule mistakes in the mocks — e.g. a mock that picks Claude automatically) and publishes the design
 doc. A Claude helper writes boards only when a board is part of its own code task and tiny (one board next to the code).
 
