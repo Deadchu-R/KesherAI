@@ -102,7 +102,7 @@ export function RunsPage({ id }: { id?: string }) {
   return (
     <div className={`page stack runs${picked ? " runs-picked" : ""}`}>
       <div className="row wrap runs-head">
-        <h1 className="grow">🏃 {L("ריצות", "Runs")}</h1>
+        <h1 className="grow">▶ {L("ריצות", "Runs")}</h1>
         <a className="small" href="#/task-inbox">📥 {L("תיבת משימות", "Task inbox")}</a>
       </div>
       <p className="small muted runs-intro" dir="auto">{L("משימות שסוכנים מריצים לבד. הן לא נכנסות לרשימת הצ'אטים; ״המשך כצ'אט״ מעביר ריצה לשם.", "Tasks agents run on their own. They stay out of the chat list; \"Continue as a chat\" moves one there.")}</p>
