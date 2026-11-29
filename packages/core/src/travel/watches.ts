@@ -1,11 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { nextRun, parseSchedule, scheduleText } from "../chat-schedule.js";
 import type { FlightQuery, StayQuery } from "./types.js";
 
 /**
  * Price watches: a saved route (or stay) with dates and a highest price; KesherAI looks again every few hours
  * (within a budget), keeps the last 60 prices and tells the phone when the price drops. Stored in `travel-watches.json`.
+ * A watch made from a saved card ("track the price drop") has its own schedule ("every 6 hours", "daily 09:00", the
+ * grammar of chat-schedule.ts), an optional last day, an optional target and drop share; it shows in the unified
+ * Scheduled list (`/api/travel/scheduled`), where its time is changed, paused or cancelled without the chat.
  * Search only: nothing here books or pays.
  */
 
@@ -17,6 +21,8 @@ export const MAX_POLLS_PER_DAY = 4;
 export const MAX_HISTORY = 60;
 /** Default hours between polls. */
 export const DEFAULT_EVERY_HOURS = 6;
+/** Most polls in a day of a watch with its own schedule ("every 1 hours" is the most often). */
+export const MAX_SCHEDULED_POLLS_PER_DAY = 24;
 /** Default alert thresholds: a drop of 8 % or of 150 shekels. */
 export const DEFAULT_DROP = { percent: 8, shekel: 150 } as const;
 
@@ -48,8 +54,53 @@ export interface Watch {
   lastAlertDay?: string;
   /** The last problem (no key, search failed), cleared by the next good poll. */
   lastError?: string;
-  /** The trip is over: the watch stopped by itself. */
+  /** The trip is over (or its last day passed): the watch stopped by itself. */
   expired?: boolean;
+  /** Its own schedule ("every 6 hours", "daily 09:00", "weekdays 08:00", "weekly mon 18:00"); unset: the global wait. */
+  schedule?: string;
+  /** Next look of a scheduled watch (ms). */
+  nextAt?: number;
+  /** Stop looking after this day ("YYYY-MM-DD", inclusive). */
+  until?: string;
+  /** Tell me on a drop of this share (%), instead of the global rule. */
+  dropPercent?: number;
+  /** The saved card it watches (travel-saved.json). */
+  savedId?: string;
+  /** A name for the lists ("Wizz Air · TLV → FCO"). */
+  title?: string;
+}
+
+/** What a scheduled price tracking asks for (from a saved card). */
+export interface TrackInput {
+  kind: Watch["kind"];
+  query: FlightQuery | StayQuery;
+  /** The schedule text (repeating only). */
+  when: string;
+  until?: string;
+  maxIls?: number;
+  dropPercent?: number;
+  savedId?: string;
+  title?: string;
+}
+
+/**
+ * Reads a tracking schedule: a repeat of the chat-schedule grammar (a one-time date is refused: a watch repeats).
+ *
+ * @param when - The text.
+ * @param now - The time, ms.
+ * @returns The normalized text, or the reason it is refused.
+ */
+export function trackSchedule(when: unknown, now: number): { when: string } | { error: string } {
+  const sc = parseSchedule(when, now);
+  if (typeof sc === "string") return { error: sc };
+  if (sc.t === "once") return { error: 'A price tracking repeats: give "every N hours", "daily HH:MM", "weekdays HH:MM" or "weekly mon HH:MM".' };
+  return { when: scheduleText(sc) };
+}
+
+/** @returns The next look of a scheduled watch after `after` (ms). */
+export function nextLook(when: string, after: number): number {
+  const sc = parseSchedule(when, after);
+  return typeof sc === "string" ? after + 6 * 3600_000 : nextRun(sc, after);
 }
 
 /** Alert thresholds. */
@@ -81,6 +132,11 @@ export function isDue(w: Watch, now: number, everyHours: number): boolean {
   if (w.paused || w.expired) return false;
   if (startOf(w) < dayKey(now)) return false;
   const today = dayKey(now);
+  if (w.schedule) {
+    if (w.until && w.until < today) return false;
+    if (w.pollDay === today && w.pollsToday >= MAX_SCHEDULED_POLLS_PER_DAY) return false;
+    return now >= (w.nextAt ?? w.createdAt);
+  }
   if (w.pollDay === today && w.pollsToday >= MAX_POLLS_PER_DAY) return false;
   const wait = Math.max(1, everyHours) * 3600_000;
   return w.lastPollAt === undefined || now - w.lastPollAt >= wait;
@@ -98,10 +154,13 @@ export function isDue(w: Watch, now: number, everyHours: number): boolean {
  */
 export function detectDrop(w: Watch, ils: number, rule: DropRule, now: number): { reason: "drop" | "target"; from: number; drop: number } | undefined {
   const prev = w.history[w.history.length - 1];
-  if (!prev || ils >= prev.ils) return undefined;
   if (w.lastAlertDay === dayKey(now)) return undefined;
+  // A tracked card already under its target at the first look says so at once.
+  if (!prev && w.schedule && w.maxIls !== undefined && ils <= w.maxIls) return { reason: "target", from: ils, drop: 0 };
+  if (!prev || ils >= prev.ils) return undefined;
   const drop = prev.ils - ils;
-  if (drop >= rule.shekel || (drop / prev.ils) * 100 >= rule.percent) return { reason: "drop", from: prev.ils, drop };
+  const percent = w.dropPercent ?? rule.percent;
+  if ((w.dropPercent === undefined && drop >= rule.shekel) || (drop / prev.ils) * 100 >= percent) return { reason: "drop", from: prev.ils, drop };
   if (w.maxIls !== undefined && ils <= w.maxIls && prev.ils > w.maxIls) return { reason: "target", from: prev.ils, drop };
   return undefined;
 }
@@ -178,6 +237,74 @@ export class TravelWatches {
     return w;
   }
 
+  /**
+   * Starts a scheduled price tracking (a saved card's "track the price drop").
+   *
+   * @param t - What to track and when.
+   * @returns The watch, or why not (too many, a bad schedule or last day).
+   */
+  async track(t: TrackInput): Promise<Watch | string> {
+    await this.load();
+    const now = this.now();
+    const sc = trackSchedule(t.when, now);
+    if ("error" in sc) return sc.error;
+    if (t.until !== undefined && (!/^\d{4}-\d{2}-\d{2}$/.test(t.until) || t.until < dayKey(now))) return "The last day must be a date from today on (YYYY-MM-DD).";
+    if (this.list.filter((w) => !w.expired).length >= MAX_WATCHES) return `Up to ${MAX_WATCHES} price watches at once: delete one first.`;
+    const w: Watch = {
+      id: randomUUID().slice(0, 8), kind: t.kind, query: t.query, paused: false, createdAt: now, pollsToday: 0, history: [],
+      schedule: sc.when, nextAt: now,
+      ...(t.maxIls && t.maxIls > 0 ? { maxIls: Math.round(t.maxIls) } : {}),
+      ...(t.until ? { until: t.until } : {}),
+      ...(t.dropPercent && t.dropPercent > 0 && t.dropPercent < 100 ? { dropPercent: Math.round(t.dropPercent) } : {}),
+      ...(t.savedId ? { savedId: t.savedId } : {}),
+      ...(t.title ? { title: t.title.slice(0, 80) } : {}),
+    };
+    this.list.push(w);
+    await this.save();
+    return w;
+  }
+
+  /**
+   * Changes a watch's schedule (and its last day): a plain watch becomes a scheduled one.
+   *
+   * @param id - The watch.
+   * @param when - The new schedule text.
+   * @param until - The new last day ("" clears it; undefined keeps it).
+   * @returns The next look and the schedule, a reason it is refused, or undefined when the watch is gone.
+   */
+  async reschedule(id: string, when: unknown, until?: string): Promise<{ due: number; when: string } | string | undefined> {
+    await this.load();
+    const w = this.list.find((x) => x.id === id);
+    if (!w) return undefined;
+    const now = this.now();
+    const sc = trackSchedule(when, now);
+    if ("error" in sc) return sc.error;
+    if (until) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(until) || until < dayKey(now)) return "The last day must be a date from today on (YYYY-MM-DD).";
+      w.until = until;
+    } else if (until === "") delete w.until;
+    w.schedule = sc.when;
+    w.nextAt = nextLook(sc.when, now);
+    delete w.expired;
+    await this.save();
+    return { due: w.nextAt, when: sc.when };
+  }
+
+  /**
+   * Looks at one watch now (the Scheduled list's "Run now").
+   *
+   * @returns Whether the watch exists.
+   */
+  async runNow(id: string): Promise<boolean> {
+    await this.load();
+    const w = this.list.find((x) => x.id === id);
+    if (!w) return false;
+    if (w.schedule) w.nextAt = 0;
+    else delete w.lastPollAt;
+    await this.pollDue([id]);
+    return true;
+  }
+
   /** @returns Whether the watch existed (paused or resumed). */
   async setPaused(id: string, paused: boolean): Promise<boolean> {
     await this.load();
@@ -202,22 +329,25 @@ export class TravelWatches {
    * Looks at every watch that is due (one at a time, so the providers are not hit in a burst), records the price and
    * alerts the phone on a drop.
    *
+   * @param only - Look only at these watches (Run now).
    * @returns How many watches were polled.
    */
-  async pollDue(): Promise<number> {
+  async pollDue(only?: readonly string[]): Promise<number> {
     await this.load();
     if (this.busy) return 0;
     this.busy = true;
     let polled = 0;
     try {
       for (const w of this.list) {
+        if (only && !only.includes(w.id)) continue;
         const now = this.now();
         const rule = this.deps.rule();
-        if (!w.expired && startOf(w) < dayKey(now)) {
+        if (!w.expired && (startOf(w) < dayKey(now) || (w.until && w.until < dayKey(now)))) {
           w.expired = true;
           continue;
         }
         if (!isDue(w, now, rule.everyHours)) continue;
+        if (w.schedule) w.nextAt = nextLook(w.schedule, now);
         polled++;
         // The poll counts against the budget even when it fails, so a broken key is not retried in a loop.
         const day = dayKey(now);
@@ -235,7 +365,7 @@ export class TravelWatches {
         if (w.history.length > MAX_HISTORY) w.history.splice(0, w.history.length - MAX_HISTORY);
         if (hit) {
           w.lastAlertDay = day;
-          await this.deps.notify(`${watchLabel(w)}: ₪${r.ils.toLocaleString("en-US")}`, `${hit.reason === "target" ? "Now under your limit" : `Down ₪${hit.drop.toLocaleString("en-US")}`} (was ₪${hit.from.toLocaleString("en-US")}) · ${r.who}`).catch(() => undefined);
+          await this.deps.notify(`${w.title ?? watchLabel(w)}: ₪${r.ils.toLocaleString("en-US")}`, `${hit.reason === "target" ? "Now under your limit" : `Down ₪${hit.drop.toLocaleString("en-US")}`} (was ₪${hit.from.toLocaleString("en-US")}) · ${r.who}`).catch(() => undefined);
         }
       }
       await this.save();

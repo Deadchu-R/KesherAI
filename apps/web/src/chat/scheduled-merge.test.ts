@@ -73,3 +73,15 @@ test("plan steps from the plan card join the list: timed ones by time, 'when the
   assert.equal(rowBase({ source: "plan" }), "/api/gate/scheduled");
   assert.equal(rowBase({ source: "timer" }), "/api/timers");
 });
+
+test("scheduled: the Travel page's price trackings are repeating rows with their own route, paused ones last", () => {
+  const watches = [
+    { id: "w1", title: "Wizz Air · TLV → FCO", when: "every 6 hours", due: 5_000, paused: false, lastResult: "₪1,100 · W6", lastRun: 1_000 },
+    { id: "w2", title: "Hostel X · Rome", when: "daily 09:00", due: 1_000, paused: true },
+  ];
+  const rows = mergeScheduled([], [], "all", [], watches);
+  assert.deepEqual(rows.map((r) => [r.key, r.source, r.repeats, r.paused]), [["watch:w1", "watch", true, false], ["watch:w2", "watch", true, true]]);
+  assert.equal(rows[0]!.lastResult, "₪1,100 · W6");
+  assert.equal(rowBase(rows[0]!), "/api/travel/scheduled");
+  assert.deepEqual(filterCounts([], [], [], watches), { all: 2, repeating: 2, once: 0, paused: 1 });
+});

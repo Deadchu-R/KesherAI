@@ -1,7 +1,8 @@
 /**
  * The unified "Scheduled" list (Settings › Scheduled, the page in the chat, the phone): the repeating chat tasks
  * (`/api/scheduled`), the one-shot chat timers (`/api/timers`) and the gate's scheduled plan steps
- * (`/api/gate/scheduled`, a busy PC's "Schedule" on the plan card) merged into rows in time order, the filter chips, and
+ * (`/api/gate/scheduled`, a busy PC's "Schedule" on the plan card) and the Travel page's price trackings
+ * (`/api/travel/scheduled`, a saved card's "track the price drop") merged into rows in time order, the filter chips, and
  * the small pieces the "change time" editor needs (reading and writing the schedule grammar of
  * packages/core/src/chat-schedule.ts). Pure (no React, no clock), so it is tested on its own.
  *
@@ -47,6 +48,19 @@ export interface PlanItem {
   afterFree: boolean;
 }
 
+/** A price tracking from the Travel page, as `/api/travel/scheduled` lists it. */
+export interface WatchItem {
+  id: string;
+  title: string;
+  /** "every 6 hours" / "daily 09:00". */
+  when: string;
+  due: number;
+  paused: boolean;
+  until?: string;
+  lastRun?: number;
+  lastResult?: string;
+}
+
 /** The filter chips. */
 export type ScheduledFilter = "all" | "repeating" | "once" | "paused";
 
@@ -54,8 +68,8 @@ export type ScheduledFilter = "all" | "repeating" | "once" | "paused";
 export interface ScheduledRow {
   /** Unique across both sources. */
   key: string;
-  /** `task`: a scheduled chat task (can run now, pause); `timer`: a one-shot timer; `plan`: a plan step on hold for its time. */
-  source: "task" | "timer" | "plan";
+  /** `task`: a scheduled chat task (can run now, pause); `timer`: a one-shot timer; `plan`: a plan step on hold for its time; `watch`: a Travel price tracking (can run now, pause). */
+  source: "task" | "timer" | "plan" | "watch";
   id: string;
   /** What it does: the task's name, or the timer's first line. */
   title: string;
@@ -96,9 +110,10 @@ export function repeatsWhen(when: string): boolean {
  * @param timers - From `/api/timers` (a scheduled task listed there too is ignored).
  * @param filter - `repeating` (repeats), `once` (one time: a timer, a plan step or a one-date task), `paused`, or `all`.
  * @param plans - From `/api/gate/scheduled`.
+ * @param watches - From `/api/travel/scheduled` (the Travel page's price trackings; their link is the Travel page).
  * @returns The rows to show.
  */
-export function mergeScheduled(tasks: readonly TaskItem[], timers: readonly TimerItem[], filter: ScheduledFilter = "all", plans: readonly PlanItem[] = []): ScheduledRow[] {
+export function mergeScheduled(tasks: readonly TaskItem[], timers: readonly TimerItem[], filter: ScheduledFilter = "all", plans: readonly PlanItem[] = [], watches: readonly WatchItem[] = []): ScheduledRow[] {
   const rows: ScheduledRow[] = [
     ...tasks.map((t): ScheduledRow => ({
       key: `task:${t.id}`, source: "task", id: t.id, title: t.name, convId: t.convId, convTitle: t.convTitle, due: t.due, when: t.when,
@@ -113,14 +128,19 @@ export function mergeScheduled(tasks: readonly TaskItem[], timers: readonly Time
       key: `plan:${p.id}`, source: "plan", id: p.id, title: p.title, convId: p.convId, convTitle: p.convTitle, due: p.due ?? Number.MAX_SAFE_INTEGER,
       repeats: false, paused: false, checkback: false, newChat: false, ...(p.afterFree ? { afterFree: true } : {}),
     })),
+    ...watches.map((w): ScheduledRow => ({
+      key: `watch:${w.id}`, source: "watch", id: w.id, title: `🔔 ${w.title}`, convId: "", convTitle: "", due: w.due, when: w.when,
+      repeats: true, paused: w.paused, checkback: false, newChat: false,
+      ...(w.lastRun !== undefined ? { lastRun: w.lastRun } : {}), ...(w.lastResult !== undefined ? { lastResult: w.lastResult } : {}),
+    })),
   ];
   rows.sort((a, b) => Number(a.paused) - Number(b.paused) || a.due - b.due);
   return rows.filter((r) => filter === "all" || (filter === "repeating" ? r.repeats : filter === "once" ? !r.repeats : r.paused));
 }
 
 /** @returns How many rows each chip would show (for the numbers on the chips). */
-export function filterCounts(tasks: readonly TaskItem[], timers: readonly TimerItem[], plans: readonly PlanItem[] = []): Record<ScheduledFilter, number> {
-  const n = (f: ScheduledFilter) => mergeScheduled(tasks, timers, f, plans).length;
+export function filterCounts(tasks: readonly TaskItem[], timers: readonly TimerItem[], plans: readonly PlanItem[] = [], watches: readonly WatchItem[] = []): Record<ScheduledFilter, number> {
+  const n = (f: ScheduledFilter) => mergeScheduled(tasks, timers, f, plans, watches).length;
   return { all: n("all"), repeating: n("repeating"), once: n("once"), paused: n("paused") };
 }
 
@@ -128,10 +148,10 @@ export function filterCounts(tasks: readonly TaskItem[], timers: readonly TimerI
  * The route base of a row's actions (cancel, change time).
  *
  * @param r - The row.
- * @returns `/api/scheduled`, `/api/timers` or `/api/gate/scheduled`.
+ * @returns `/api/scheduled`, `/api/timers`, `/api/gate/scheduled` or `/api/travel/scheduled`.
  */
 export function rowBase(r: Pick<ScheduledRow, "source">): string {
-  return r.source === "task" ? "/api/scheduled" : r.source === "plan" ? "/api/gate/scheduled" : "/api/timers";
+  return r.source === "task" ? "/api/scheduled" : r.source === "plan" ? "/api/gate/scheduled" : r.source === "watch" ? "/api/travel/scheduled" : "/api/timers";
 }
 
 /** The repeat rules the editor offers (what the server's grammar can say). */

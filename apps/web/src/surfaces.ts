@@ -40,6 +40,7 @@ import { pluginSurface, type PluginSurfaceDecl } from "./plugin-surfaces";
 import { PAGE_SURFACE } from "./page-surface";
 import { flightsSurface } from "./flights-surface";
 import { staysSurface } from "./stays-surface";
+import { travelCompareSurface } from "./travel-compare-surface";
 import { toursSurface } from "./tours-surface";
 import { researchReaderSurface } from "./research-reader-surface";
 import { engineAgentSurface } from "./engine-agent-surface";
@@ -322,6 +323,7 @@ export const BUILT_IN: readonly ChatSurface[] = [
   flightsSurface,
   // Stays and tours (stay_search, tour_search): separate from flights, each its own lazy panel.
   staysSurface,
+  travelCompareSurface,
   toursSurface,
   researchReaderSurface,
   // A specialised engine agent's job (engine_agent): the step card with its verification (EngineAgentCard.tsx).

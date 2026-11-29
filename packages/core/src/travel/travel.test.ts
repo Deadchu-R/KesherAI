@@ -246,7 +246,7 @@ test("tools: search and watch end to end with a fake network; no key says where 
   let s = settings();
   const t = buildTravel(dir, () => s, async (title) => void sent.push(title), http);
   const tools = travelTools(t);
-  assert.deepEqual(tools.map((x) => x.spec.name), ["flight_prices", "stay_search", "tour_search", "travel_search_flights", "travel_search_stays", "travel_watch", "travel_watches", "trip_from_link"]);
+  assert.deepEqual(tools.map((x) => x.spec.name), ["flight_prices", "stay_search", "tour_search", "travel_search_flights", "travel_search_stays", "travel_watch", "travel_watches", "trip_from_link", "travel_compare"]);
   const run = (name: string, input: Record<string, unknown>) => tools.find((x) => x.spec.name === name)!.run(input, { signal: new AbortController().signal } as never);
   const future = `${new Date().getFullYear() + 1}-03-12`;
   const out = (await run("travel_search_flights", { to: "FCO", depart: future })).output;
@@ -259,6 +259,15 @@ test("tools: search and watch end to end with a fake network; no key says where 
   s = settings({ amadeusKey: undefined, amadeusSecret: undefined });
   assert.match((await run("travel_search_flights", { to: "FCO", depart: future })).output, /^Flight search needs a free Travelpayouts key/);
   assert.equal((await run("travel_watch", { kind: "flight", to: "FCO", depart: future })).output, NO_KEY_TEXT);
+  // travel_compare: the saved options side by side as the chat's compare card.
+  assert.match((await run("travel_compare", {})).output, /^Error: save at least two/);
+  const card = (name: string) => ({ kind: "flight", query: { from: "TLV", to: "FCO", depart: future }, card: { name, source: "google", price: 300, currency: "USD", ils: 1100, people: 1, out: { stops: 0 }, bags: true } });
+  await t.saved.add(card("Wizz Air"));
+  await t.saved.add(card("El Al"));
+  const cmp = await run("travel_compare", {});
+  assert.match(cmp.output, /Comparing 2 saved options/);
+  assert.equal(cmp.surface?.kind, "travel-compare");
+  assert.equal((cmp.surface?.data as { items: unknown[] }).items.length, 2);
 });
 
 test("tools: trip_from_link reads the article with the fake fetcher and the fake model", async () => {
@@ -305,4 +314,38 @@ test("providers: layovers (city and wait) and the checked bag come from the segm
   const d = await duffel({ token: "t", http: du.http }).searchFlights({ from: "TLV", to: "FCO", depart: "2027-03-12", adults: 1, cabin: "economy" });
   assert.deepEqual(d[0]!.out.layovers, [{ at: "BUD", minutes: 75 }]);
   assert.equal(d[0]!.checkedBags, false, "a segment without a checked bag means not included");
+});
+
+test("watches: a scheduled tracking polls on its own schedule, stops after its last day, alerts at target and on its own drop share", async () => {
+  const { TravelWatches, trackSchedule, nextLook } = await import("./watches.js");
+  assert.deepEqual(trackSchedule("every 3 hours", 0), { when: "every 3 hours" });
+  assert.ok("error" in trackSchedule("2030-01-01T09:00", 0), "a one-time date is not a tracking");
+  assert.equal(nextLook("every 3 hours", 1000), 1000 + 3 * 3600_000);
+  const dir = await mkdtemp(join(tmpdir(), "kesher-track-"));
+  let now = Date.parse("2027-01-10T08:00:00Z");
+  const prices = [1000, 950, 900];
+  const alerts: string[] = [];
+  const w = new TravelWatches(join(dir, "w.json"), { price: async () => ({ ils: prices.shift() ?? 900, who: "W6" }), notify: async (t) => void alerts.push(t), rule: () => ({ percent: 50, shekel: 5000, everyHours: 6 }), now: () => now });
+  const q = { from: "TLV", to: "FCO", depart: "2027-03-10", adults: 1, cabin: "economy" as const };
+  assert.match(String(await w.track({ kind: "flight", query: q, when: "daily 25:00" })), /not a time/);
+  assert.match(String(await w.track({ kind: "flight", query: q, when: "every 2 hours", until: "2020-01-01" })), /last day/);
+  const t = await w.track({ kind: "flight", query: q, when: "every 2 hours", until: "2027-01-11", maxIls: 1000, dropPercent: 5, title: "Wizz · TLV → FCO" });
+  assert.ok(typeof t !== "string");
+  assert.equal(await w.pollDue(), 1, "due at once");
+  assert.deepEqual(alerts, ["Wizz · TLV → FCO: ₪1,000"], "already at the target on the first look");
+  assert.equal(await w.pollDue(), 0, "not again before 2 hours");
+  now += 2 * 3600_000;
+  assert.equal(await w.pollDue(), 1);
+  // 950 is a 5 % drop (its own share, not the global 50 %), but one alert a day.
+  assert.equal(alerts.length, 1);
+  const r = await w.reschedule(t.id, "daily 09:30", "");
+  assert.ok(r && typeof r !== "string" && r.when === "daily 09:30");
+  assert.equal((await w.all())[0]!.until, undefined);
+  assert.equal(await w.reschedule("nope", "daily 09:30"), undefined);
+  assert.equal(await w.runNow(t.id), true);
+  assert.equal((await w.all())[0]!.history.length, 3, "run now looks at once");
+  await w.reschedule(t.id, "every 1 hours", "2027-01-11");
+  now = Date.parse("2027-01-12T10:00:00Z");
+  assert.equal(await w.pollDue(), 0);
+  assert.equal((await w.all())[0]!.expired, true, "its last day passed");
 });

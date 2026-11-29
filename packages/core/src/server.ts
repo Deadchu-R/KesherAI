@@ -573,7 +573,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   void background.start().catch(() => undefined);
   // Travel search and price watches (travel/): search only; a drop in a watched price tells the phone.
   // The stay and tour searches read one results page each in KesherAI's own browser pane (a fresh private tab), when there is one.
-  const travel = buildTravel(paths.root, () => config.travel, async (title, body) => void (await notifier.send({ title, body, path: "#/settings/travel", tags: ["airplane"] })), undefined, {
+  const travel = buildTravel(paths.root, () => config.travel, async (title, body) => void (await notifier.send({ title, body, path: "#/travel", tags: ["airplane"] })), undefined, {
     reader: () => (browser.status().pane ? (url, signal) => browser.call<PageRead | undefined>("private-read", { url }, signal) : undefined),
     log: (host, ok, note) => browser.log.add({ tool: "travel_search", site: host, ok, note }),
   });

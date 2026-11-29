@@ -6,6 +6,7 @@ import {
   type DayPart, type FlightCard, type FlightFilters, type FlightRowData, type FlightRowsData, type SortBy,
 } from "./flight-filters";
 import { L, dayText, openLabel, openPage } from "./travel-ui";
+import { SaveFlight } from "./SaveButton";
 import "./flights.css";
 import "./flight-offers.css";
 
@@ -120,6 +121,7 @@ function Sheet({ r, data, second, onClose }: { r: FlightRowData; data: FlightRow
         <ul className="fo-notes small muted">{d.notes.map((n) => <li key={n}>{NOTE[n]}</li>)}</ul>
         <div className="fl-row">
           {d.links.map((l) => <button key={l.url} type="button" className="fl-grow" onClick={() => openPage(l.url)}>{openLabel()} · <bdi>{l.label}</bdi></button>)}
+          <SaveFlight r={r} data={data} />
         </div>
       </div>
     </div>
@@ -228,7 +230,7 @@ export function FlightOffers({ data, second }: { data: FlightRowsData; second?: 
       {f.adventurer && <p className="small muted">{L("מצב הרפתקן: רק טיסות שהמקור אומר שיש בהן עצירה של 12–72 שעות בעיר אחת. עוד אפשרויות כאלה ב\"כרטיסים נפרדים\" למטה.", "Adventurer mode: only flights whose source says they stop 12–72 h in one city. More of these under \"Split tickets\" below.")}</p>}
       <p className="small muted" role="status" aria-live="polite"><bdi>{shown.length}</bdi> {L("מתוך", "of")} <bdi>{data.rows.length}</bdi> {L("אפשרויות", "options")}</p>
       {shown.length ? (
-        <div className="fo-list">{shown.map((r, i) => <Card key={r.id} r={r} adults={adults} second={second} tag={by === "best" && i === 0 ? L("הכי משתלם", "Best") : r.id === cheapest && by !== "cheapest" ? L("הכי זול", "Cheapest") : by === "cheapest" && i === 0 ? L("הכי זול", "Cheapest") : undefined} onOpen={() => setOpen(r.id)} />)}</div>
+        <div className="fo-list">{shown.map((r, i) => <div key={r.id} className="fo-item"><Card r={r} adults={adults} second={second} tag={by === "best" && i === 0 ? L("הכי משתלם", "Best") : r.id === cheapest && by !== "cheapest" ? L("הכי זול", "Cheapest") : by === "cheapest" && i === 0 ? L("הכי זול", "Cheapest") : undefined} onOpen={() => setOpen(r.id)} /><SaveFlight r={r} data={data} /></div>)}</div>
       ) : (
         <p className="muted small">{L("אין אפשרות שמתאימה לסינון הזה.", "No option matches these filters.")}</p>
       )}

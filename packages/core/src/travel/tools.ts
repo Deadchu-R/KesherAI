@@ -1,3 +1,4 @@
+import type { SavedItem, SavedTravel } from "./saved.js";
 import type { AgentTool } from "@kesher/agent";
 import type { AskJson } from "../tool-router.js";
 import type { Fare, FlightPricesQuery, FlightPricesResult, FlightPricesService } from "./flights.js";
@@ -38,6 +39,8 @@ export interface TravelToolDeps {
   http?: HttpFetch;
   /** The local model's JSON call for `trip_from_link`; without a model it returns the text excerpt only. */
   ask?: () => AskJson | undefined;
+  /** The saved options of the Travel page (saved.ts); without them there is no `travel_compare`. */
+  saved?: SavedTravel;
   /** The CPU pool's gate model's JSON call: `trip_from_link` uses it when the gate itself calls the tool (gate-turn.ts). */
   gateAsk?: () => AskJson | undefined;
 }
@@ -551,5 +554,34 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
         }
       },
     },
+    ...(d.saved ? [compareTool(d.saved)] : []),
   ];
+}
+
+/** Most saved options compared side by side. */
+export const COMPARE_MAX = 4;
+
+/**
+ * `travel_compare`: 2-4 saved options side by side as the chat's compare card (the same view as the Travel page's
+ * Saved tab). Reads only what the user saved; changes nothing.
+ *
+ * @param saved - The saved options.
+ */
+function compareTool(saved: SavedTravel): AgentTool {
+  return {
+    risk: "read",
+    spec: {
+      name: "travel_compare",
+      description: `Compare 2-${COMPARE_MAX} flight or stay options the user SAVED on the Travel page (☆ Save) side by side: total and per-person price, times, total travel time, connections and layover waits, bags, airline, source, weather. ids: the saved options' ids (default: the newest ${COMPARE_MAX}). The user sees the comparison card with the best value of each row marked.`,
+      inputSchema: { type: "object", properties: { ids: { type: "array", items: { type: "string" }, description: "Saved option ids (2-4)." } } },
+    },
+    async run(input) {
+      const all = await saved.all();
+      const ids = Array.isArray(input.ids) ? input.ids.filter((x): x is string => typeof x === "string").slice(0, COMPARE_MAX) : [];
+      const items = ids.length ? ids.map((id) => all.find((s) => s.id === id)).filter((s): s is SavedItem => !!s) : all.slice(0, COMPARE_MAX);
+      if (items.length < 2) return { output: "Error: save at least two options on the Travel page (☆ Save) to compare them." };
+      const line = (s: SavedItem) => `${s.id}: ${s.card.name || s.kind} · ${s.title} · ${s.card.ils !== undefined ? `₪${s.card.ils}` : `${s.card.price} ${s.card.currency}`}${s.card.out ? ` · ${s.card.out.stops === 0 ? "direct" : `${s.card.out.stops} stop(s)`}` : ""}${s.card.bags !== undefined ? ` · bag ${s.card.bags ? "included" : "not included"}` : ""}`;
+      return { output: [`Comparing ${items.length} saved options (the user sees the card):`, ...items.map(line)].join("\n"), surface: { kind: "travel-compare", data: { items } } };
+    },
+  };
 }

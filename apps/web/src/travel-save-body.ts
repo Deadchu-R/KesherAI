@@ -1,0 +1,40 @@
+/**
+ * What "☆ Save" sends for a flight or stay card (`POST /api/travel/saved`, core saved.ts checks it again). Pure and
+ * tiny, so the chat surfaces that show the button load almost nothing for it.
+ */
+import type { FlightRowData, FlightRowsData } from "./flight-filters";
+import type { StayCardData, StaysData } from "./stays-surface";
+
+/** The sources whose flight prices are per passenger (flight-filters.ts). */
+const PER_PERSON = new Set(["travelpayouts", "google", "skyscanner", "kayak"]);
+
+/**
+ * What "☆ Save" sends for a flight option.
+ *
+ * @param r - The row.
+ * @param data - The search it came from.
+ */
+export function flightSaveBody(r: FlightRowData, data: Pick<FlightRowsData, "query">): Record<string, unknown> {
+  const q = data.query;
+  return {
+    kind: "flight",
+    query: { from: q.from, to: q.to, depart: q.depart, ...(q.return ? { return: q.return } : {}), adults: q.adults, cabin: q.cabin },
+    card: { name: r.airline, source: r.source, price: r.price, currency: r.currency, ...(r.ils !== undefined ? { ils: r.ils } : {}), perPerson: PER_PERSON.has(r.source), people: q.adults, out: r.out, ...(r.back ? { back: r.back } : {}), ...(r.bags !== undefined ? { bags: r.bags } : {}), ...(r.url ? { url: r.url } : {}) },
+  };
+}
+
+/**
+ * What "☆ Save" sends for a stay (prices in USD for the whole stay).
+ *
+ * @param s - The stay.
+ * @param d - The search it came from.
+ */
+export function staySaveBody(s: StayCardData, d: Pick<StaysData, "query">): Record<string, unknown> | undefined {
+  const total = s.total ?? (s.perNight !== undefined ? s.perNight * d.query.nights : undefined);
+  if (total === undefined) return undefined;
+  return {
+    kind: "stay",
+    query: { city: d.query.city, checkin: d.query.checkin, checkout: d.query.checkout, guests: d.query.guests },
+    card: { name: s.name, source: s.site, price: Math.round(total * 100) / 100, currency: "USD", people: d.query.guests, nights: d.query.nights, ...(s.rating !== undefined ? { rating: s.rating } : {}), url: s.url },
+  };
+}

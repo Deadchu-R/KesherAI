@@ -9,6 +9,7 @@ import { NO_KEY_TEXT, TravelService, type TravelSettings } from "./service.js";
 import { TravelWatches, type Watch } from "./watches.js";
 import type { FlightQuery, HttpFetch, StayQuery } from "./types.js";
 import { TripWeather } from "./weather.js";
+import { SavedTravel } from "./saved.js";
 
 export { travelTools, TRAVEL_NOTE } from "./tools.js";
 export { TravelService, type TravelSettings } from "./service.js";
@@ -20,6 +21,7 @@ export { TourSearchService, type ToursResult } from "./tours.js";
 export { tripFromLink, tripFromLinkText, type TripFromLinkResult, type TripPlace } from "./trip-from-link.js";
 export type { PageRead, PrivateReader } from "./site-read.js";
 export { TripWeather } from "./weather.js";
+export { SavedTravel, type SavedItem } from "./saved.js";
 
 /** The real `fetch`, narrowed to what the adapters use. */
 export const realFetch: HttpFetch = (url, init) => fetch(url, { ...init, signal: init?.signal ?? AbortSignal.timeout(30_000) });
@@ -35,7 +37,8 @@ export const realFetch: HttpFetch = (url, init) => fetch(url, { ...init, signal:
  * @param notify - Sends a phone notification (title, body).
  * @param http - `fetch` (a fake in tests).
  * @param browser - The private browser the stay and tour searches read one results page with, and where it logs what it read (none: links only).
- * @returns The service, the watches, the month prices, the stay and tour searches, and the trip weather (Open-Meteo).
+ * @returns The service, the watches, the month prices, the stay and tour searches, the trip weather (Open-Meteo) and
+ *   the saved options (`travel-saved.json`).
  */
 export function buildTravel(
   dir: string,
@@ -43,7 +46,7 @@ export function buildTravel(
   notify: (title: string, body: string) => Promise<void>,
   http: HttpFetch = realFetch,
   browser: { reader: () => PrivateReader | undefined; log?: (host: string, ok: boolean, note: string) => void } = { reader: () => undefined },
-): { service: TravelService; watches: TravelWatches; flights: FlightPricesService; flightSites: FlightSiteSearch; stays: StaySearchService; tours: TourSearchService; weather: TripWeather } {
+): { service: TravelService; watches: TravelWatches; flights: FlightPricesService; flightSites: FlightSiteSearch; stays: StaySearchService; tours: TourSearchService; weather: TripWeather; saved: SavedTravel } {
   const service = new TravelService(settings, http, new IlsRates(http, join(dir, "travel-rates.json")));
   const watches = new TravelWatches(join(dir, "travel-watches.json"), {
     notify,
@@ -51,7 +54,7 @@ export function buildTravel(
       const s = settings();
       return { percent: s.dropPercent, shekel: s.dropShekel, everyHours: s.everyHours };
     },
-    price: (w: Watch) => cheapest(service, w),
+    price: (w: Watch) => cheapest(service, w, flights, ecb),
   });
   const ecb = new EcbRates(http, join(dir, "travel-ecb-rates.json"));
   const flights = new FlightPricesService(
@@ -65,14 +68,23 @@ export function buildTravel(
   const flightSites = new FlightSiteSearch({ reader: browser.reader, rates: ecb, log: browser.log });
   const stays = new StaySearchService({ reader: browser.reader, rates: ecb, log: browser.log });
   const tours = new TourSearchService({ reader: browser.reader, rates: ecb, log: browser.log });
-  return { service, watches, flights, flightSites, stays, tours, weather: new TripWeather(http) };
+  return { service, watches, flights, flightSites, stays, tours, weather: new TripWeather(http), saved: new SavedTravel(join(dir, "travel-saved.json")) };
 }
 
-/** The cheapest offer of a watch's search, in shekels, or why there is none. */
-async function cheapest(service: TravelService, w: Watch): Promise<{ ils: number; who: string } | { error: string }> {
+/**
+ * The cheapest offer of a watch's search, in shekels, or why there is none. A flight with no airline key (or no offer)
+ * falls back to Travelpayouts' price for those days when its key is set, at the ECB rate.
+ */
+async function cheapest(service: TravelService, w: Watch, flights?: FlightPricesService, ecb?: EcbRates): Promise<{ ils: number; who: string } | { error: string }> {
   const r = w.kind === "flight" ? await service.searchFlights(w.query as FlightQuery) : await service.searchStays(w.query as StayQuery);
+  const best = r.noKey ? undefined : r.offers.find((o) => o.ils !== undefined);
+  if (!best && w.kind === "flight" && flights?.hasKey()) {
+    const q = w.query as FlightQuery;
+    const fare = (await flights.exact({ from: q.from, to: q.to, depart: q.depart, ...(q.return ? { return: q.return } : {}) }).catch(() => []))[0];
+    const rate = fare ? await ecb?.usdTo("ILS").catch(() => undefined) : undefined;
+    if (fare && rate) return { ils: Math.round(fare.price * rate.rate * q.adults), who: `${fare.airline} (Travelpayouts)` };
+  }
   if (r.noKey) return { error: NO_KEY_TEXT };
-  const best = r.offers.find((o) => o.ils !== undefined);
   if (!best) return { error: r.errors[0] ?? "No price found." };
   const who = "airlineName" in best ? `${best.airlineName} ${best.airline}` : best.name;
   return { ils: best.ils!, who };

@@ -6,6 +6,8 @@
 .fo-slider input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent); }
 .fo-out { text-decoration: line-through; opacity: 0.8; }
 .fo-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.fo-item { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fo-item .ts-save { align-self: flex-end; }
 .fo-card { display: flex; flex-direction: column; gap: 8px; align-items: stretch; text-align: start; padding: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; font: inherit; color: inherit; cursor: pointer; min-width: 0; white-space: normal; height: auto; }
 .fo-card:hover { border-color: var(--border-strong); }
 .fo-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }

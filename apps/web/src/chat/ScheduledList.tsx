@@ -10,7 +10,7 @@ import { Menu, MenuItem, MenuLabel } from "../ui/Menu";
 import { LineIcon } from "../ui/Glyph";
 import {
   buildRepeat, filterCounts, fromLocalInput, mergeScheduled, parseRepeat, relativeParts, rowBase, toLocalInput, WEEK_DAYS,
-  type PlanItem, type RepeatKind, type RepeatParts, type ScheduledFilter, type ScheduledRow, type TaskItem, type TimerItem,
+  type PlanItem, type RepeatKind, type RepeatParts, type ScheduledFilter, type ScheduledRow, type TaskItem, type TimerItem, type WatchItem,
 } from "./scheduled-merge";
 import { bilingualError } from "./gate-view";
 
@@ -132,11 +132,14 @@ function useScheduledAll() {
   const [tasks, setTasks] = useState<TaskItem[] | undefined>();
   const [timers, setTimers] = useState<TimerItem[] | undefined>();
   const [plans, setPlans] = useState<PlanItem[]>([]);
+  const [watches, setWatches] = useState<WatchItem[]>([]);
   const load = useCallback(() => {
     void api<{ scheduled: TaskItem[] }>("/api/scheduled").then((r) => setTasks(r.scheduled), () => undefined);
     void api<{ timers: TimerItem[] }>("/api/timers").then((r) => setTimers(r.timers), () => undefined);
     // The gate's scheduled plan steps (an older computer without the route: none).
     void api<{ items: PlanItem[] }>("/api/gate/scheduled").then((r) => setPlans(r.items), () => setPlans([]));
+    // The Travel page's price trackings (an older computer without the route: none).
+    void api<{ items: WatchItem[] }>("/api/travel/scheduled").then((r) => setWatches(r.items), () => setWatches([]));
   }, []);
   useEffect(() => {
     const tick = () => !document.hidden && load();
@@ -160,7 +163,7 @@ function useScheduledAll() {
       () => (toast(L("הזמן עודכן", "Time changed")), load(), true),
       (e: Error) => (toast(errText(e)), false),
     );
-  return { tasks, timers, plans, act, change };
+  return { tasks, timers, plans, watches, act, change };
 }
 
 /** @returns "in 3 h" / "3 h ago" in the interface language. */
@@ -246,12 +249,12 @@ function ChangeTime({ row, onSave, onClose }: { row: ScheduledRow; onSave: (body
  * 390 px phone; remote uses the same routes.
  */
 export function ScheduledSection() {
-  const { tasks, timers, plans, act, change } = useScheduledAll();
+  const { tasks, timers, plans, watches, act, change } = useScheduledAll();
   const [filter, setFilter] = useState<ScheduledFilter>("all");
   const [sure, setSure] = useState<string>();
   const [editing, setEditing] = useState<string>();
-  const rows = tasks && timers ? mergeScheduled(tasks, timers, filter, plans) : undefined;
-  const counts = tasks && timers ? filterCounts(tasks, timers, plans) : undefined;
+  const rows = tasks && timers ? mergeScheduled(tasks, timers, filter, plans, watches) : undefined;
+  const counts = tasks && timers ? filterCounts(tasks, timers, plans, watches) : undefined;
   const CHIPS: Array<[ScheduledFilter, string]> = [["all", L("הכול", "All")], ["repeating", L("חוזרות", "Repeating")], ["once", L("חד-פעמיות", "One-time")], ["paused", L("מושהות", "Paused")]];
   return (
     <section className="card scheduled-page">
@@ -269,15 +272,15 @@ export function ScheduledSection() {
             <b dir="auto">{x.title}</b>
             <span className="muted small" dir="auto"> · {x.source === "plan" ? L("שלב בתוכנית", "plan step") : x.checkback ? L("חזרה לבדוק", "check-back") : x.repeats ? <bdi>{describeWhen(x.when ?? "")}</bdi> : L("חד-פעמי", "one time")}{x.newChat ? ` · ${L("צ'אט חדש בכל פעם", "new chat each time")}` : ""}</span>
             <div className="small muted" dir="auto">
-              <a href={`#/c/${x.convId}`}>{x.convTitle || L("צ'אט", "Chat")}</a>
+              {x.source === "watch" ? <a href="#/travel">{L("מעקב מחיר · טיולים", "Price tracking · Travel")}</a> : <a href={`#/c/${x.convId}`}>{x.convTitle || L("צ'אט", "Chat")}</a>}
               {" · "}
               {x.paused ? L("מושהה", "paused") : x.afterFree ? L("כשהמשחק או התוכנה הכבדה ייסגרו", "when the game or heavy app closes") : <>{L("הבא", "next")}: <bdi>{relative(x.due)}</bdi> (<bdi>{stamp(x.due)}</bdi>)</>}
-              {x.source === "task" && <>{" · "}{L("אחרון", "last")}: {resultText(x.lastResult)}{x.lastRun ? <> (<bdi>{stamp(x.lastRun)}</bdi>)</> : ""}</>}
+              {(x.source === "task" || (x.source === "watch" && x.lastResult)) && <>{" · "}{L("אחרון", "last")}: {x.source === "watch" ? <bdi>{x.lastResult}</bdi> : resultText(x.lastResult)}{x.lastRun ? <> (<bdi>{stamp(x.lastRun)}</bdi>)</> : ""}</>}
             </div>
           </div>
           <div className="scheduled-actions">
-            {x.source === "task" && <button type="button" onClick={() => act(x, x.paused ? "resume" : "pause")}>{x.paused ? L("המשך", "Resume") : L("השהיה", "Pause")}</button>}
-            {x.source === "task" && <button type="button" onClick={() => act(x, "run")}>{L("הרץ עכשיו", "Run now")}</button>}
+            {(x.source === "task" || x.source === "watch") && <button type="button" onClick={() => act(x, x.paused ? "resume" : "pause")}>{x.paused ? L("המשך", "Resume") : L("השהיה", "Pause")}</button>}
+            {(x.source === "task" || x.source === "watch") && <button type="button" onClick={() => act(x, "run")}>{L("הרץ עכשיו", "Run now")}</button>}
             <button type="button" aria-expanded={editing === x.key} onClick={() => setEditing(editing === x.key ? undefined : x.key)}>{L("שינוי זמן", "Change time")}</button>
             <button type="button" className="danger" onClick={() => (sure === x.key ? (setSure(undefined), act(x, "delete")) : setSure(x.key))}>
               {sure === x.key ? L("בטוח? ביטול", "Sure? Cancel it") : L("ביטול", "Cancel")}

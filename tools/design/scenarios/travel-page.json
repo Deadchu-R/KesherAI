@@ -8235,6 +8235,994 @@
      "top": ".app-tile-main[href='#/travel']"
     }
    ]
+  },
+  {
+   "id": "TravelSaved",
+   "title": "טיולים: לשונית \"שמורים\". כרטיסי טיסה ולינה ששמרתם (☆), מעקב מחיר עם גרף קטן, סימון להשוואה",
+   "titleEn": "Travel: the Saved tab. Flight and stay cards saved with ☆, price tracking with a small sparkline, ticks to compare",
+   "route": "#/travel",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1300,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/travel",
+     "method": "GET",
+     "json": {
+      "keys": {
+       "amadeus": true,
+       "duffel": false,
+       "travelpayouts": true
+      },
+      "amadeusHost": "production",
+      "origin": "TLV",
+      "everyHours": 6,
+      "dropPercent": 8,
+      "dropShekel": 150,
+      "maxWatches": 10,
+      "maxPollsPerDay": 6,
+      "rate": {
+       "USD": 3.62,
+       "EUR": 3.95,
+       "date": "2026-11-27",
+       "source": "Bank of Israel"
+      },
+      "watches": [
+       {
+        "id": "w1",
+        "kind": "flight",
+        "label": "TLV→ROM 2027-03-10",
+        "maxIls": 1200,
+        "paused": false,
+        "expired": false,
+        "lastIls": 1184,
+        "firstIls": 1290,
+        "lowestIls": 1184,
+        "carrier": "Wizz Air",
+        "lastPollAt": 1795965900000,
+        "pollsToday": 2,
+        "lastError": null,
+        "history": [
+         {
+          "at": 1795879500000,
+          "ils": 1290
+         },
+         {
+          "at": 1795965900000,
+          "ils": 1184
+         }
+        ]
+       },
+       {
+        "id": "w2",
+        "kind": "stay",
+        "label": "Rome 2027-03-10→13",
+        "maxIls": null,
+        "paused": true,
+        "expired": false,
+        "lastIls": 2280,
+        "firstIls": 2280,
+        "lowestIls": 2280,
+        "carrier": "",
+        "lastPollAt": 1795965900000,
+        "pollsToday": 0,
+        "lastError": null,
+        "history": [
+         {
+          "at": 1795965900000,
+          "ils": 2280
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/travel/saved",
+     "method": "GET",
+     "json": {
+      "saved": [
+       {
+        "id": "s1",
+        "kind": "flight",
+        "savedAt": 1795962300000,
+        "title": "TLV → FCO · 2027-03-10 – 2027-03-17",
+        "card": {
+         "name": "Wizz Air",
+         "source": "google",
+         "price": 318,
+         "currency": "USD",
+         "ils": 1150,
+         "people": 2,
+         "perPerson": true,
+         "out": {
+          "depart": "06:10",
+          "arrive": "09:05",
+          "stops": 0,
+          "minutes": 235
+         },
+         "back": {
+          "depart": "10:00",
+          "arrive": "14:50",
+          "stops": 0,
+          "minutes": 250
+         },
+         "bags": false
+        },
+        "tracking": {
+         "id": "w9",
+         "title": "Wizz Air · TLV → FCO",
+         "when": "every 6 hours",
+         "due": 1795976700000,
+         "paused": false,
+         "maxIls": 1100,
+         "dropPercent": 8,
+         "lastRun": 1795955100000,
+         "lastResult": "₪1,150 · Wizz Air",
+         "expired": false,
+         "history": [
+          {
+           "at": 1795836300000,
+           "ils": 1290
+          },
+          {
+           "at": 1795857900000,
+           "ils": 1260
+          },
+          {
+           "at": 1795879500000,
+           "ils": 1260
+          },
+          {
+           "at": 1795901100000,
+           "ils": 1210
+          },
+          {
+           "at": 1795922700000,
+           "ils": 1190
+          },
+          {
+           "at": 1795944300000,
+           "ils": 1150
+          }
+         ]
+        }
+       },
+       {
+        "id": "s2",
+        "kind": "flight",
+        "savedAt": 1795958700000,
+        "title": "TLV → FCO · 2027-03-10 – 2027-03-17",
+        "card": {
+         "name": "Aegean A3",
+         "source": "amadeus",
+         "price": 365,
+         "currency": "USD",
+         "ils": 1320,
+         "people": 2,
+         "perPerson": false,
+         "out": {
+          "depart": "05:30",
+          "arrive": "10:20",
+          "stops": 1,
+          "minutes": 350,
+          "layovers": [
+           {
+            "at": "ATH",
+            "minutes": 80
+           }
+          ]
+         },
+         "back": {
+          "depart": "11:30",
+          "arrive": "18:00",
+          "stops": 1,
+          "minutes": 330,
+          "layovers": [
+           {
+            "at": "ATH",
+            "minutes": 95
+           }
+          ]
+         },
+         "bags": true
+        }
+       },
+       {
+        "id": "s3",
+        "kind": "flight",
+        "savedAt": 1795955100000,
+        "title": "TLV → FCO · 2027-03-10 – 2027-03-17",
+        "card": {
+         "name": "Turkish Airlines TK",
+         "source": "amadeus",
+         "price": 343,
+         "currency": "USD",
+         "ils": 1240,
+         "people": 2,
+         "perPerson": false,
+         "out": {
+          "depart": "07:40",
+          "arrive": "12:30",
+          "stops": 1,
+          "minutes": 1730,
+          "layovers": [
+           {
+            "at": "IST",
+            "minutes": 1560
+           }
+          ]
+         },
+         "back": {
+          "depart": "10:00",
+          "arrive": "18:10",
+          "stops": 1,
+          "minutes": 430,
+          "layovers": [
+           {
+            "at": "IST",
+            "minutes": 95
+           }
+          ]
+         },
+         "bags": true
+        }
+       },
+       {
+        "id": "s4",
+        "kind": "stay",
+        "savedAt": 1795951500000,
+        "title": "Rome · 2027-03-10 – 2027-03-14",
+        "card": {
+         "name": "Generator Rome",
+         "source": "hostelworld",
+         "price": 265,
+         "currency": "USD",
+         "ils": 960,
+         "people": 2,
+         "perPerson": false,
+         "nights": 4,
+         "rating": 8.6
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".travel-tabs, [role=tablist]"
+    },
+    {
+     "click": "[role=tab]:has-text('Saved'), [role=tab]:has-text('שמורים')"
+    },
+    {
+     "wait": ".ts-list"
+    },
+    {
+     "top": ".ts"
+    }
+   ]
+  },
+  {
+   "id": "TravelSavedCompare",
+   "title": "טיולים: השוואה של 2–4 שמורים זה לצד זה: מחיר כולל ולאדם, שעות, זמן נסיעה, עצירות, המתנה, מזוודה, חברה ומקור; הכי טוב מסומן ★",
+   "titleEn": "Travel: compare 2–4 saved side by side: total and per-person price, times, travel time, stops, layovers, bags, airline, source; best marked ★",
+   "route": "#/travel",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1300,
+    "phone": 2200
+   },
+   "mocks": [
+    {
+     "url": "**/api/travel",
+     "method": "GET",
+     "json": {
+      "keys": {
+       "amadeus": true,
+       "duffel": false,
+       "travelpayouts": true
+      },
+      "amadeusHost": "production",
+      "origin": "TLV",
+      "everyHours": 6,
+      "dropPercent": 8,
+      "dropShekel": 150,
+      "maxWatches": 10,
+      "maxPollsPerDay": 6,
+      "rate": {
+       "USD": 3.62,
+       "EUR": 3.95,
+       "date": "2026-11-27",
+       "source": "Bank of Israel"
+      },
+      "watches": [
+       {
+        "id": "w1",
+        "kind": "flight",
+        "label": "TLV→ROM 2027-03-10",
+        "maxIls": 1200,
+        "paused": false,
+        "expired": false,
+        "lastIls": 1184,
+        "firstIls": 1290,
+        "lowestIls": 1184,
+        "carrier": "Wizz Air",
+        "lastPollAt": 1795965900000,
+        "pollsToday": 2,
+        "lastError": null,
+        "history": [
+         {
+          "at": 1795879500000,
+          "ils": 1290
+         },
+         {
+          "at": 1795965900000,
+          "ils": 1184
+         }
+        ]
+       },
+       {
+        "id": "w2",
+        "kind": "stay",
+        "label": "Rome 2027-03-10→13",
+        "maxIls": null,
+        "paused": true,
+        "expired": false,
+        "lastIls": 2280,
+        "firstIls": 2280,
+        "lowestIls": 2280,
+        "carrier": "",
+        "lastPollAt": 1795965900000,
+        "pollsToday": 0,
+        "lastError": null,
+        "history": [
+         {
+          "at": 1795965900000,
+          "ils": 2280
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/travel/saved",
+     "method": "GET",
+     "json": {
+      "saved": [
+       {
+        "id": "s1",
+        "kind": "flight",
+        "savedAt": 1795962300000,
+        "title": "TLV → FCO · 2027-03-10 – 2027-03-17",
+        "card": {
+         "name": "Wizz Air",
+         "source": "google",
+         "price": 318,
+         "currency": "USD",
+         "ils": 1150,
+         "people": 2,
+         "perPerson": true,
+         "out": {
+          "depart": "06:10",
+          "arrive": "09:05",
+          "stops": 0,
+          "minutes": 235
+         },
+         "back": {
+          "depart": "10:00",
+          "arrive": "14:50",
+          "stops": 0,
+          "minutes": 250
+         },
+         "bags": false
+        },
+        "tracking": {
+         "id": "w9",
+         "title": "Wizz Air · TLV → FCO",
+         "when": "every 6 hours",
+         "due": 1795976700000,
+         "paused": false,
+         "maxIls": 1100,
+         "dropPercent": 8,
+         "lastRun": 1795955100000,
+         "lastResult": "₪1,150 · Wizz Air",
+         "expired": false,
+         "history": [
+          {
+           "at": 1795836300000,
+           "ils": 1290
+          },
+          {
+           "at": 1795857900000,
+           "ils": 1260
+          },
+          {
+           "at": 1795879500000,
+           "ils": 1260
+          },
+          {
+           "at": 1795901100000,
+           "ils": 1210
+          },
+          {
+           "at": 1795922700000,
+           "ils": 1190
+          },
+          {
+           "at": 1795944300000,
+           "ils": 1150
+          }
+         ]
+        }
+       },
+       {
+        "id": "s2",
+        "kind": "flight",
+        "savedAt": 1795958700000,
+        "title": "TLV → FCO · 2027-03-10 – 2027-03-17",
+        "card": {
+         "name": "Aegean A3",
+         "source": "amadeus",
+         "price": 365,
+         "currency": "USD",
+         "ils": 1320,
+         "people": 2,
+         "perPerson": false,
+         "out": {
+          "depart": "05:30",
+          "arrive": "10:20",
+          "stops": 1,
+          "minutes": 350,
+          "layovers": [
+           {
+            "at": "ATH",
+            "minutes": 80
+           }
+          ]
+         },
+         "back": {
+          "depart": "11:30",
+          "arrive": "18:00",
+          "stops": 1,
+          "minutes": 330,
+          "layovers": [
+           {
+            "at": "ATH",
+            "minutes": 95
+           }
+          ]
+         },
+         "bags": true
+        }
+       },
+       {
+        "id": "s3",
+        "kind": "flight",
+        "savedAt": 1795955100000,
+        "title": "TLV → FCO · 2027-03-10 – 2027-03-17",
+        "card": {
+         "name": "Turkish Airlines TK",
+         "source": "amadeus",
+         "price": 343,
+         "currency": "USD",
+         "ils": 1240,
+         "people": 2,
+         "perPerson": false,
+         "out": {
+          "depart": "07:40",
+          "arrive": "12:30",
+          "stops": 1,
+          "minutes": 1730,
+          "layovers": [
+           {
+            "at": "IST",
+            "minutes": 1560
+           }
+          ]
+         },
+         "back": {
+          "depart": "10:00",
+          "arrive": "18:10",
+          "stops": 1,
+          "minutes": 430,
+          "layovers": [
+           {
+            "at": "IST",
+            "minutes": 95
+           }
+          ]
+         },
+         "bags": true
+        }
+       },
+       {
+        "id": "s4",
+        "kind": "stay",
+        "savedAt": 1795951500000,
+        "title": "Rome · 2027-03-10 – 2027-03-14",
+        "card": {
+         "name": "Generator Rome",
+         "source": "hostelworld",
+         "price": 265,
+         "currency": "USD",
+         "ils": 960,
+         "people": 2,
+         "perPerson": false,
+         "nights": 4,
+         "rating": 8.6
+        }
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".travel-tabs, [role=tablist]"
+    },
+    {
+     "click": "[role=tab]:has-text('Saved'), [role=tab]:has-text('שמורים')"
+    },
+    {
+     "wait": ".ts-list"
+    },
+    {
+     "click": ".ts-card >> nth=0 >> .ts-tick input"
+    },
+    {
+     "click": ".ts-card >> nth=1 >> .ts-tick input"
+    },
+    {
+     "click": ".ts-card >> nth=2 >> .ts-tick input"
+    },
+    {
+     "click": ".ts-bar .primary"
+    },
+    {
+     "wait": ".tc"
+    },
+    {
+     "top": ".ts"
+    }
+   ]
+  },
+  {
+   "id": "TravelSavedTrack",
+   "title": "טיולים: \"עקוב אחרי ירידת מחיר\" על כרטיס שמור: כל N שעות או פעם ביום, עד תאריך, מחיר יעד ואחוז ירידה; מופיע גם במתוזמנים",
+   "titleEn": "Travel: \"Track price drops\" on a saved card: every N hours or daily, until a date, a target and a drop share; also in Scheduled",
+   "route": "#/travel",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1300,
+    "phone": 2400
+   },
+   "mocks": [
+    {
+     "url": "**/api/travel",
+     "method": "GET",
+     "json": {
+      "keys": {
+       "amadeus": true,
+       "duffel": false,
+       "travelpayouts": true
+      },
+      "amadeusHost": "production",
+      "origin": "TLV",
+      "everyHours": 6,
+      "dropPercent": 8,
+      "dropShekel": 150,
+      "maxWatches": 10,
+      "maxPollsPerDay": 6,
+      "rate": {
+       "USD": 3.62,
+       "EUR": 3.95,
+       "date": "2026-11-27",
+       "source": "Bank of Israel"
+      },
+      "watches": [
+       {
+        "id": "w1",
+        "kind": "flight",
+        "label": "TLV→ROM 2027-03-10",
+        "maxIls": 1200,
+        "paused": false,
+        "expired": false,
+        "lastIls": 1184,
+        "firstIls": 1290,
+        "lowestIls": 1184,
+        "carrier": "Wizz Air",
+        "lastPollAt": 1795965900000,
+        "pollsToday": 2,
+        "lastError": null,
+        "history": [
+         {
+          "at": 1795879500000,
+          "ils": 1290
+         },
+         {
+          "at": 1795965900000,
+          "ils": 1184
+         }
+        ]
+       },
+       {
+        "id": "w2",
+        "kind": "stay",
+        "label": "Rome 2027-03-10→13",
+        "maxIls": null,
+        "paused": true,
+        "expired": false,
+        "lastIls": 2280,
+        "firstIls": 2280,
+        "lowestIls": 2280,
+        "carrier": "",
+        "lastPollAt": 1795965900000,
+        "pollsToday": 0,
+        "lastError": null,
+        "history": [
+         {
+          "at": 1795965900000,
+          "ils": 2280
+         }
+        ]
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/travel/saved",
+     "method": "GET",
+     "json": {
+      "saved": [
+       {
+        "id": "s1",
+        "kind": "flight",
+        "savedAt": 1795962300000,
+        "title": "TLV → FCO · 2027-03-10 – 2027-03-17",
+        "card": {
+         "name": "Wizz Air",
+         "source": "google",
+         "price": 318,
+         "currency": "USD",
+         "ils": 1150,
+         "people": 2,
+         "perPerson": true,
+         "out": {
+          "depart": "06:10",
+          "arrive": "09:05",
+          "stops": 0,
+          "minutes": 235
+         },
+         "back": {
+          "depart": "10:00",
+          "arrive": "14:50",
+          "stops": 0,
+          "minutes": 250
+         },
+         "bags": false
+        },
+        "tracking": {
+         "id": "w9",
+         "title": "Wizz Air · TLV → FCO",
+         "when": "every 6 hours",
+         "due": 1795976700000,
+         "paused": false,
+         "maxIls": 1100,
+         "dropPercent": 8,
+         "lastRun": 1795955100000,
+         "lastResult": "₪1,150 · Wizz Air",
+         "expired": false,
+         "history": [
+          {
+           "at": 1795836300000,
+           "ils": 1290
+          },
+          {
+           "at": 1795857900000,
+           "ils": 1260
+          },
+          {
+           "at": 1795879500000,
+           "ils": 1260
+          },
+          {
+           "at": 1795901100000,
+           "ils": 1210
+          },
+          {
+           "at": 1795922700000,
+           "ils": 1190
+          },
+          {
+           "at": 1795944300000,
+           "ils": 1150
+          }
+         ]
+        }
+       },
+       {
+        "id": "s2",
+        "kind": "flight",
+        "savedAt": 1795958700000,
+        "title": "TLV → FCO · 2027-03-10 – 2027-03-17",
+        "card": {
+         "name": "Aegean A3",
+         "source": "amadeus",
+         "price": 365,
+         "currency": "USD",
+         "ils": 1320,
+         "people": 2,
+         "perPerson": false,
+         "out": {
+          "depart": "05:30",
+          "arrive": "10:20",
+          "stops": 1,
+          "minutes": 350,
+          "layovers": [
+           {
+            "at": "ATH",
+            "minutes": 80
+           }
+          ]
+         },
+         "back": {
+          "depart": "11:30",
+          "arrive": "18:00",
+          "stops": 1,
+          "minutes": 330,
+          "layovers": [
+           {
+            "at": "ATH",
+            "minutes": 95
+           }
+          ]
+         },
+         "bags": true
+        }
+       },
+       {
+        "id": "s3",
+        "kind": "flight",
+        "savedAt": 1795955100000,
+        "title": "TLV → FCO · 2027-03-10 – 2027-03-17",
+        "card": {
+         "name": "Turkish Airlines TK",
+         "source": "amadeus",
+         "price": 343,
+         "currency": "USD",
+         "ils": 1240,
+         "people": 2,
+         "perPerson": false,
+         "out": {
+          "depart": "07:40",
+          "arrive": "12:30",
+          "stops": 1,
+          "minutes": 1730,
+          "layovers": [
+           {
+            "at": "IST",
+            "minutes": 1560
+           }
+          ]
+         },
+         "back": {
+          "depart": "10:00",
+          "arrive": "18:10",
+          "stops": 1,
+          "minutes": 430,
+          "layovers": [
+           {
+            "at": "IST",
+            "minutes": 95
+           }
+          ]
+         },
+         "bags": true
+        }
+       },
+       {
+        "id": "s4",
+        "kind": "stay",
+        "savedAt": 1795951500000,
+        "title": "Rome · 2027-03-10 – 2027-03-14",
+        "card": {
+         "name": "Generator Rome",
+         "source": "hostelworld",
+         "price": 265,
+         "currency": "USD",
+         "ils": 960,
+         "people": 2,
+         "perPerson": false,
+         "nights": 4,
+         "rating": 8.6
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/travel/saved/s2/track",
+     "method": "POST",
+     "json": {
+      "tracking": {
+       "id": "w10",
+       "title": "Aegean A3 · TLV → FCO",
+       "when": "every 6 hours",
+       "due": 1795976700000,
+       "paused": false,
+       "maxIls": 1100,
+       "dropPercent": 8,
+       "lastRun": 1795955100000,
+       "lastResult": "₪1,150 · Wizz Air",
+       "expired": false,
+       "history": []
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".travel-tabs, [role=tablist]"
+    },
+    {
+     "click": "[role=tab]:has-text('Saved'), [role=tab]:has-text('שמורים')"
+    },
+    {
+     "wait": ".ts-list"
+    },
+    {
+     "click": ".ts-card >> nth=1 >> button:has-text('Track price drops'), .ts-card >> nth=1 >> button:has-text('עקוב אחרי ירידת מחיר')"
+    },
+    {
+     "wait": ".ts-track"
+    },
+    {
+     "top": ".ts-card >> nth=1"
+    }
+   ]
+  },
+  {
+   "id": "ScheduledTravelWatch",
+   "title": "מתוזמן: מעקב מחיר מעמוד הטיולים כשורה ברשימה המאוחדת: שינוי זמן, השהיה, הרצה עכשיו וביטול, בלי צ'אט",
+   "titleEn": "Scheduled: a Travel price tracking as a row of the unified list: change time, pause, run now and cancel, no chat",
+   "route": "#/scheduled",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/scheduled",
+     "method": "GET",
+     "json": {
+      "scheduled": []
+     }
+    },
+    {
+     "url": "**/api/timers",
+     "method": "GET",
+     "json": {
+      "timers": []
+     }
+    },
+    {
+     "url": "**/api/gate/scheduled",
+     "method": "GET",
+     "json": {
+      "items": []
+     }
+    },
+    {
+     "url": "**/api/travel/scheduled",
+     "method": "GET",
+     "json": {
+      "items": [
+       {
+        "id": "w9",
+        "title": "Wizz Air · TLV → FCO",
+        "when": "every 6 hours",
+        "due": 1795976700000,
+        "paused": false,
+        "maxIls": 1100,
+        "dropPercent": 8,
+        "lastRun": 1795955100000,
+        "lastResult": "₪1,150 · Wizz Air",
+        "expired": false,
+        "history": [
+         {
+          "at": 1795836300000,
+          "ils": 1290
+         },
+         {
+          "at": 1795857900000,
+          "ils": 1260
+         },
+         {
+          "at": 1795879500000,
+          "ils": 1260
+         },
+         {
+          "at": 1795901100000,
+          "ils": 1210
+         },
+         {
+          "at": 1795922700000,
+          "ils": 1190
+         },
+         {
+          "at": 1795944300000,
+          "ils": 1150
+         }
+        ]
+       },
+       {
+        "id": "w11",
+        "title": "Generator Rome · Rome · 2027-03-10 – 2027-03-14",
+        "when": "daily 09:00",
+        "due": 1795976700000,
+        "paused": true,
+        "maxIls": 1100,
+        "dropPercent": 8,
+        "lastRun": 1795955100000,
+        "lastResult": "₪960 · Generator Rome",
+        "expired": false,
+        "history": [
+         {
+          "at": 1795836300000,
+          "ils": 1290
+         },
+         {
+          "at": 1795857900000,
+          "ils": 1260
+         },
+         {
+          "at": 1795879500000,
+          "ils": 1260
+         },
+         {
+          "at": 1795901100000,
+          "ils": 1210
+         },
+         {
+          "at": 1795922700000,
+          "ils": 1190
+         },
+         {
+          "at": 1795944300000,
+          "ils": 1150
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".scheduled-row"
+    },
+    {
+     "top": ".scheduled-page"
+    }
+   ]
   }
  ]
 }

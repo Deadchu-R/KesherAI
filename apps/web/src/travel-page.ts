@@ -5,8 +5,8 @@
  */
 
 /** The four tabs of the page. */
-export type TravelTab = "flights" | "stays" | "tours" | "link";
-export const TRAVEL_TABS: readonly TravelTab[] = ["flights", "stays", "tours", "link"];
+export type TravelTab = "flights" | "stays" | "tours" | "link" | "saved";
+export const TRAVEL_TABS: readonly TravelTab[] = ["flights", "stays", "tours", "link", "saved"];
 
 /** What can be wrong with a form (shown by the page in Hebrew or English). */
 export type TravelFormError = "from-to" | "same-airport" | "date-needed" | "month-needed" | "date-order" | "date-past" | "city-needed" | "url-invalid" | "hubs-many";
@@ -175,8 +175,8 @@ export const CHAT_CONTEXT_MAX = 6000;
  */
 export function chatContext(tab: TravelTab, output: string, he: boolean): string {
   const what = he
-    ? { flights: "חיפוש טיסות", stays: "חיפוש לינה", tours: "חיפוש סיורים", link: "טיול מקישור" }[tab]
-    : { flights: "a flights search", stays: "a stays search", tours: "a tours search", link: "a trip from a link" }[tab];
+    ? { flights: "חיפוש טיסות", stays: "חיפוש לינה", tours: "חיפוש סיורים", link: "טיול מקישור", saved: "האפשרויות השמורות" }[tab]
+    : { flights: "a flights search", stays: "a stays search", tours: "a tours search", link: "a trip from a link", saved: "the saved options" }[tab];
   const text = output.length > CHAT_CONTEXT_MAX ? `${output.slice(0, CHAT_CONTEXT_MAX)}…` : output;
   const ask = he ? "עזור לי לבחור ולתכנן מכאן. אתה רק מחפש: בלי הזמנה ובלי תשלום." : "Help me choose and plan from here. You only search: no booking and no payment.";
   return he ? `זו תוצאה של ${what} מדף הטיולים:\n\n${text}\n\n${ask}` : `This is the result of ${what} from the Travel page:\n\n${text}\n\n${ask}`;

@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Suspense, lazy, useMemo, useState } from "react";
 import { closePanel, openSurface } from "./ArtifactPanel";
 import { distanceLabel, filterStays, lowestNight, parseStaysData, safeSiteUrl, type StayCardData, type StayFilters, type StaysData } from "./stays-surface";
 import { getLocale } from "./i18n";
@@ -15,6 +15,9 @@ import "./travel-sites.css";
  */
 
 const SITE_NAME = { booking: "Booking", hostelworld: "Hostelworld" } as const;
+
+/** "☆ Save", loaded on first use so this surface stays one lazy chunk (the Travel page shares the button). */
+const SaveStay = lazy(() => import("./SaveButton").then((m) => ({ default: m.SaveStay })));
 
 /** @returns The stays data an item keeps, parsed and checked once (undefined: not stays data). */
 function useData(data: string | undefined): StaysData | undefined {
@@ -80,6 +83,7 @@ function StayRow({ s, d, pick }: { s: StayCardData; d: StaysData; pick?: "near" 
       </div>
       <div className="fl-row">
         <button type="button" className="fl-grow" onClick={() => openPage(safeSiteUrl(s.url, s.site))}>{openLabel()}</button>
+        <Suspense fallback={null}><SaveStay s={s} d={d} /></Suspense>
         <span className="small muted">{L("מקור", "Source")}: <bdi>{SITE_NAME[s.site]}</bdi></span>
       </div>
     </div>

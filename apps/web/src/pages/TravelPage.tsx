@@ -5,6 +5,7 @@ import { FlightOffers } from "../FlightOffers";
 import { parseFlightRows, secondFrom } from "../flight-filters";
 import { parseFlightData, parseGrid } from "../flights-surface";
 import { BestOption, SplitTickets } from "../TravelBest";
+import { SavedTab } from "../TravelSaved";
 import { StaysPanel } from "../StaysSurface";
 import { ToursPanel } from "../ToursSurface";
 import { createConversation, toast } from "../library";
@@ -368,6 +369,7 @@ const TAB_LABEL: Record<TravelTab, () => string> = {
   stays: () => `🛏 ${L("לינה", "Stays")}`,
   tours: () => `🏛 ${L("סיורים", "Tours")}`,
   link: () => `🔗 ${L("מקישור", "From a link")}`,
+  saved: () => `☆ ${L("שמורים", "Saved")}`,
 };
 
 /**
@@ -397,6 +399,7 @@ export function TravelPage() {
           {tab === "stays" && <StaysTab />}
           {tab === "tours" && <ToursTab />}
           {tab === "link" && <LinkTab />}
+          {tab === "saved" && <SavedTab />}
           <Watches st={st} reload={load} />
         </>
       )}
