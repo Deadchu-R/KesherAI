@@ -1,7 +1,7 @@
 import { BrandMark } from "./ui/BrandMark";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { askText } from "./ui/askText";
+import { askConfirm, askText } from "./ui/askText";
 import { splitArchived } from "./chat-archive";
 import { setArchived } from "./pages/ArchivedPage";
 import { branding, type ConversationSummary } from "@kesher/shared";
@@ -189,6 +189,9 @@ function ConversationLink({ c, active }: { c: ConversationSummary; active: boole
     if (!title || title === c.title) return;
     await api(`/api/conversations/${c.id}`, { method: "PATCH", body: { title } }).then(() => refreshLibrary(), (e: Error) => toast(e.message));
   };
+  /** Marks or unmarks the chat as a test (or pins it): one PATCH, then the lists are read again. */
+  const patch = (body: { test?: boolean; pinned?: boolean }) =>
+    void api(`/api/conversations/${c.id}`, { method: "PATCH", body }).then(() => refreshLibrary(), (e: Error) => toast(e.message));
   return (
     <div className="conv-row" {...peek.props}>
       <a href={`#/c/${c.id}`} className="nav-link conv-link" aria-current={active ? "page" : undefined} title={c.title}>
@@ -196,14 +199,78 @@ function ConversationLink({ c, active }: { c: ConversationSummary; active: boole
           {c.kind === "code" ? "</>" : "•"}
         </span>
         <span className="conv-title">{c.title}</span>
+        {c.test && c.pinned && <span className="conv-pin" aria-label={he ? "נעוץ" : "Pinned"} title={he ? "נעוץ: הניקוי לא ימחק אותו" : "Pinned: the cleanup keeps it"}>📌</span>}
         {state && <span className={`conv-live ${state}`} title={state === "running" ? t("convRunning") : t("convWaiting")} aria-label={state === "running" ? t("convRunning") : t("convWaiting")} />}
       </a>
       <Menu trigger="⋯" triggerClassName="icon-btn conv-more" aria-label={he ? `אפשרויות: ${c.title}` : `Options: ${c.title}`}>
         <MenuItem icon="✏" onSelect={() => void rename()}>{he ? "שינוי שם" : "Rename"}</MenuItem>
+        <MenuItem icon="🧪" onSelect={() => patch({ test: !c.test })}>{c.test ? (he ? "לא צ'אט בדיקה" : "Not a test chat") : (he ? "סימון כצ'אט בדיקה" : "Mark as a test chat")}</MenuItem>
+        {c.test && <MenuItem icon="📌" onSelect={() => patch({ pinned: !c.pinned })}>{c.pinned ? (he ? "ביטול נעיצה" : "Unpin") : (he ? "נעיצה (הניקוי לא ימחק)" : "Pin (the cleanup keeps it)")}</MenuItem>}
         <MenuSeparator />
         <MenuItem icon="🗄" onSelect={() => void archive()}>{he ? "העברה לארכיון" : "Archive"}</MenuItem>
       </Menu>
       {peek.view}
+    </div>
+  );
+}
+
+const TESTS_OPEN_KEY = "kesher.side.testsOpen";
+
+/**
+ * The sidebar's closed "Tests" section (Roee, 29.11): test chats (core test-chats.ts) stay out of the lists above and
+ * fold here, with a count. Open or closed is kept per device; "Clean tests" removes every unpinned test chat after the
+ * app's own confirm.
+ *
+ * @param props.chats - The test chats (not archived).
+ * @param props.activeId - The open chat, shown open when it is one of them.
+ */
+function TestChatsSection({ chats, activeId }: { chats: ConversationSummary[]; activeId: string }) {
+  const he = getLocale() === "he";
+  // Kept open or closed per device; never chosen yet: open only while one of its chats is the open one.
+  const [open, setOpenState] = useState<boolean | null>(() => {
+    try {
+      const v = localStorage.getItem(TESTS_OPEN_KEY);
+      return v === null ? null : v === "1";
+    } catch {
+      return null;
+    }
+  });
+  const shown = open ?? chats.some((c) => c.id === activeId);
+  const toggle = () => {
+    const next = !shown;
+    setOpenState(next);
+    try {
+      localStorage.setItem(TESTS_OPEN_KEY, next ? "1" : "0");
+    } catch {
+      // Private mode or a full storage: the section still opens, only not remembered.
+    }
+  };
+  const clean = async () => {
+    const kept = chats.filter((c) => c.pinned).length;
+    const q = he
+      ? `למחוק את צ'אטי הבדיקה (${chats.length - kept})?${kept ? `\nנעוצים (${kept}) יישארו.` : ""}`
+      : `Delete the test chats (${chats.length - kept})?${kept ? `\nPinned ones (${kept}) stay.` : ""}`;
+    if (!(await askConfirm(q, { yes: he ? "מחיקה" : "Delete", danger: true }))) return;
+    try {
+      const r = await api<{ removed: number }>("/api/conversations/cleanup-tests", { method: "POST", body: { olderThanHours: 0 } });
+      if (chats.some((c) => c.id === activeId && !c.pinned)) location.hash = "#/";
+      toast(he ? `נמחקו ${r.removed} צ'אטי בדיקה` : `${r.removed} test chats deleted`);
+    } catch (e) {
+      toast((e as Error).message);
+    }
+    void refreshLibrary();
+  };
+  return (
+    <div className={`side-tests${shown ? " open" : ""}`}>
+      <div className="section-head side-tests-head">
+        <button type="button" className="side-tests-toggle" aria-expanded={shown} onClick={toggle}>
+          <span aria-hidden="true">{shown ? "▾" : "▸"}</span> {he ? "בדיקות" : "Tests"} <span className="count-badge">{chats.length}</span>
+        </button>
+        {shown && chats.some((c) => !c.pinned) && (
+          <button type="button" className="link-btn side-tests-clean" onClick={() => void clean()}>{he ? "נקה בדיקות" : "Clean tests"}</button>
+        )}
+      </div>
+      {shown && chats.map((c) => <ConversationLink key={c.id} c={c} active={c.id === activeId} />)}
     </div>
   );
 }
@@ -427,7 +494,10 @@ export function Sidebar({ hash, online, open: menuOpen, onLocale }: { hash: stri
 
   // Chats that routines started keep to their own folded group, so they do not push the user's own chats down.
   // Archived chats stay out of the lists (one link to #/archived at the end).
-  const { active: listed, archived } = splitArchived(conversations);
+  // Test chats (core test-chats.ts) fold into their own closed section at the bottom.
+  const { active: notArchived, archived } = splitArchived(conversations);
+  const listed = notArchived.filter((c) => !c.test);
+  const tests = notArchived.filter((c) => c.test);
   const byRoutine = listed.filter((c) => !c.projectId && c.source === "routine");
   const loose = listed.filter((c) => !c.projectId && c.source !== "routine");
   // A newer version next to "Updates" (checked once when the app opens).
@@ -536,6 +606,7 @@ export function Sidebar({ hash, online, open: menuOpen, onLocale }: { hash: stri
             ))}
           </details>
         )}
+        {tests.length > 0 && <TestChatsSection chats={tests} activeId={activeId} />}
         {archived.length > 0 && (
           <a className="nav-link side-archived muted" href="#/archived" aria-current={hash === "#/archived" ? "page" : undefined}>
             🗄 {getLocale() === "he" ? `צ'אטים בארכיון (${archived.length})` : `Archived chats (${archived.length})`}

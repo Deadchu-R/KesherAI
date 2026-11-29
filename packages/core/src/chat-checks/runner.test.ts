@@ -11,6 +11,8 @@ type NewEvent = AgentEvent extends infer E ? (E extends AgentEvent ? Omit<E, "se
 /** A fake KesherAI: each chat "answers" with scripted events, and every call to the host is recorded. */
 function fakeHost(root: string) {
   const log: string[] = [];
+  /** Every createChat call's options (title and test mark). */
+  const created: Array<{ title: string; test: boolean }> = [];
   const listeners = new Map<string, (e: AgentEvent) => void>();
   const seqs = new Map<string, number>();
   let chats = 0;
@@ -29,6 +31,7 @@ function fakeHost(root: string) {
       const folder = join(root, id);
       await mkdir(folder, { recursive: true });
       log.push(`create ${id} ${o.model} ${o.incognito ? "incognito" : "normal"}`);
+      created.push({ title: o.title, test: o.test });
       return { id, folder };
     },
     hasTool: async (_id, tool, option) => tool === "run_command" && option !== "background",
@@ -73,7 +76,7 @@ function fakeHost(root: string) {
       return "seeded1";
     },
   };
-  return { host, log };
+  return { host, log, created };
 }
 
 /** Waits until the run is no longer going. */
@@ -84,7 +87,7 @@ async function finished(c: ChatChecks): Promise<void> {
 test("a run judges each scenario, answers approvals only for fixtures, skips missing tools and cleans up", async () => {
   const root = await mkdtemp(join(tmpdir(), "kesher-cc-run-"));
   try {
-    const { host, log } = fakeHost(root);
+    const { host, log, created } = fakeHost(root);
     const file = join(root, "chat-checks.json");
     const checks = new ChatChecks(host, file);
     const job = await checks.start({ ids: ["plain-math", "browser-open", "ask-first", "background-build", "hebrew-reply"] });
@@ -111,6 +114,8 @@ test("a run judges each scenario, answers approvals only for fixtures, skips mis
     assert.equal(log.filter((l) => l.startsWith("create")).length, 5);
     assert.ok(log.filter((l) => l.startsWith("create")).every((l) => l.endsWith("incognito")));
     for (let i = 1; i <= 5; i++) assert.ok(log.includes(`delete chat${i}`), `chat${i} deleted`);
+    // Every chat is a test chat named "בדיקה: <the check's Hebrew name>" (kept out of the sidebar's lists).
+    assert.ok(created.every((c) => c.test === true && c.title.startsWith("בדיקה: ") && c.title.length > "בדיקה: ".length));
     // Saved, and read back by a new runner.
     const saved = JSON.parse(await readFile(file, "utf8")) as { runs: Array<{ id: string }> };
     assert.equal(saved.runs[0]!.id, job);

@@ -87,6 +87,8 @@ export interface NewConversation {
   environment?: string;
   /** An agent run (the task inbox's): kept out of the chat list, shown on the Runs page (@kesher/shared runs.ts). */
   run?: RunMark;
+  /** A test chat: the sidebar keeps it in its own "Tests" section, and the test cleanup removes it (test-chats.ts). */
+  test?: boolean;
 }
 
 
@@ -851,6 +853,7 @@ export class ConversationManager {
       ...(opts.environment && this.namedEnvironment(opts.environment) ? { envId: opts.environment } : {}),
       ...(opts.incognito ? { incognito: true } : {}),
       ...(opts.run ? { run: opts.run } : {}),
+      ...(opts.test ? { test: true } : {}),
       // "Auto" (Settings › Models): a new chat with no model of its own starts on it.
       ...((opts.auto ?? (!opts.modelId && !persona?.modelId && this.deps.config.autoRoute.defaultAuto)) && opts.kind === "chat" ? { auto: true } : {}),
       // Gate mode (core gate/chat-gate.ts) for a new chat with no model of its own, only when Settings turned on
@@ -1816,11 +1819,11 @@ export class ConversationManager {
    * @param patch - Fields to change.
    * @returns The updated conversation.
    */
-  async update(id: string, patch: Partial<Pick<Conversation, "title" | "modelId" | "mode" | "projectId" | "team" | "group" | "prWatch" | "web" | "bar" | "toolsOff">> & { personaId?: string | null; thinking?: ThinkingLevel | null; archived?: boolean; auto?: boolean; gate?: boolean }): Promise<Conversation | undefined> {
+  async update(id: string, patch: Partial<Pick<Conversation, "title" | "modelId" | "mode" | "projectId" | "team" | "group" | "prWatch" | "web" | "bar" | "toolsOff">> & { personaId?: string | null; thinking?: ThinkingLevel | null; archived?: boolean; auto?: boolean; gate?: boolean; test?: boolean; pinned?: boolean }): Promise<Conversation | undefined> {
     const opened = await this.open(id);
     if (!opened) return undefined;
     const { session, conversation } = opened;
-    const { personaId, thinking, archived, auto, gate, ...rest } = patch;
+    const { personaId, thinking, archived, auto, gate, test, pinned, ...rest } = patch;
     let next: Conversation = { ...conversation, ...rest };
     // "Auto" on or off; off (the user picked a model) also forgets the choice kept for the task.
     if (auto !== undefined) {
@@ -1844,6 +1847,14 @@ export class ConversationManager {
     if (thinking !== undefined) {
       const { thinking: _t, ...without } = next;
       next = thinking ? { ...without, thinking } : without;
+    }
+    if (test !== undefined) {
+      const { test: _t, ...without } = next;
+      next = test ? { ...without, test: true } : without;
+    }
+    if (pinned !== undefined) {
+      const { pinned: _p, ...without } = next;
+      next = pinned ? { ...without, pinned: true } : without;
     }
     if (archived !== undefined) {
       const { archived: _a, ...without } = next;

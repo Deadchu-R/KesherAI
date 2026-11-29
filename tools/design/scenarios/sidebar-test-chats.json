@@ -1,0 +1,870 @@
+{
+ "group": "צ'אט · Chat",
+ "now": "2026-11-29T18:00:00Z",
+ "boards": [
+  {
+   "id": "SidebarTestsClosed",
+   "title": "סרגל צד: צ'אטי בדיקה בקטע \"בדיקות\" סגור בתחתית, עם מונה (דסקטופ)",
+   "titleEn": "Sidebar: test chats in a closed \"Tests\" section at the bottom, with a count (desktop)",
+   "route": "#/",
+   "height": {
+    "desktop": 900
+   },
+   "viewports": [
+    "desktop"
+   ],
+   "mocks": [
+    {
+     "url": "**/api/conversations",
+     "json": [
+      {
+       "id": "c1",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "5m"
+       },
+       "updatedAt": {
+        "$ago": "5m"
+       }
+      },
+      {
+       "id": "c2",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "2h"
+       },
+       "updatedAt": {
+        "$ago": "2h"
+       }
+      },
+      {
+       "id": "c3",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "1d"
+       },
+       "updatedAt": {
+        "$ago": "1d"
+       }
+      },
+      {
+       "id": "t1",
+       "projectId": null,
+       "title": "בדיקה: חיפוש באינטרנט",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "20m"
+       },
+       "updatedAt": {
+        "$ago": "20m"
+       },
+       "test": true
+      },
+      {
+       "id": "t2",
+       "projectId": null,
+       "title": "בדיקה: תשובה בעברית",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "21m"
+       },
+       "updatedAt": {
+        "$ago": "21m"
+       },
+       "test": true
+      },
+      {
+       "id": "t3",
+       "projectId": null,
+       "title": "בדיקה: שיחות קודמות",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "22m"
+       },
+       "updatedAt": {
+        "$ago": "22m"
+       },
+       "test": true,
+       "pinned": true
+      },
+      {
+       "id": "t4",
+       "projectId": null,
+       "title": "בדיקה: פקודה ברקע",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "23m"
+       },
+       "updatedAt": {
+        "$ago": "23m"
+       },
+       "test": true
+      }
+     ]
+    },
+    {
+     "url": "**/api/conversations/cleanup-tests",
+     "json": {
+      "removed": 3
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher.side.testsOpen",
+      "value": "0"
+     }
+    },
+    {
+     "wait": ".side-tests"
+    }
+   ]
+  },
+  {
+   "id": "SidebarTestsOpen",
+   "title": "סרגל צד: קטע \"בדיקות\" פתוח — צ'אטי הבדיקה, נעוץ עם 📌, וכפתור \"נקה בדיקות\" (דסקטופ)",
+   "titleEn": "Sidebar: the \"Tests\" section open — the test chats, a pinned one with 📌, and \"Clean tests\" (desktop)",
+   "route": "#/",
+   "height": {
+    "desktop": 900
+   },
+   "viewports": [
+    "desktop"
+   ],
+   "mocks": [
+    {
+     "url": "**/api/conversations",
+     "json": [
+      {
+       "id": "c1",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "5m"
+       },
+       "updatedAt": {
+        "$ago": "5m"
+       }
+      },
+      {
+       "id": "c2",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "2h"
+       },
+       "updatedAt": {
+        "$ago": "2h"
+       }
+      },
+      {
+       "id": "c3",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "1d"
+       },
+       "updatedAt": {
+        "$ago": "1d"
+       }
+      },
+      {
+       "id": "t1",
+       "projectId": null,
+       "title": "בדיקה: חיפוש באינטרנט",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "20m"
+       },
+       "updatedAt": {
+        "$ago": "20m"
+       },
+       "test": true
+      },
+      {
+       "id": "t2",
+       "projectId": null,
+       "title": "בדיקה: תשובה בעברית",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "21m"
+       },
+       "updatedAt": {
+        "$ago": "21m"
+       },
+       "test": true
+      },
+      {
+       "id": "t3",
+       "projectId": null,
+       "title": "בדיקה: שיחות קודמות",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "22m"
+       },
+       "updatedAt": {
+        "$ago": "22m"
+       },
+       "test": true,
+       "pinned": true
+      },
+      {
+       "id": "t4",
+       "projectId": null,
+       "title": "בדיקה: פקודה ברקע",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "23m"
+       },
+       "updatedAt": {
+        "$ago": "23m"
+       },
+       "test": true
+      }
+     ]
+    },
+    {
+     "url": "**/api/conversations/cleanup-tests",
+     "json": {
+      "removed": 3
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher.side.testsOpen",
+      "value": "1"
+     }
+    },
+    {
+     "wait": ".side-tests-clean"
+    }
+   ]
+  },
+  {
+   "id": "SidebarTestsClean",
+   "title": "סרגל צד: \"נקה בדיקות\" שואל באישור של האפליקציה לפני המחיקה (דסקטופ)",
+   "titleEn": "Sidebar: \"Clean tests\" asks with the app's own confirm before deleting (desktop)",
+   "route": "#/",
+   "height": {
+    "desktop": 900
+   },
+   "viewports": [
+    "desktop"
+   ],
+   "mocks": [
+    {
+     "url": "**/api/conversations",
+     "json": [
+      {
+       "id": "c1",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "5m"
+       },
+       "updatedAt": {
+        "$ago": "5m"
+       }
+      },
+      {
+       "id": "c2",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "2h"
+       },
+       "updatedAt": {
+        "$ago": "2h"
+       }
+      },
+      {
+       "id": "c3",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "1d"
+       },
+       "updatedAt": {
+        "$ago": "1d"
+       }
+      },
+      {
+       "id": "t1",
+       "projectId": null,
+       "title": "בדיקה: חיפוש באינטרנט",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "20m"
+       },
+       "updatedAt": {
+        "$ago": "20m"
+       },
+       "test": true
+      },
+      {
+       "id": "t2",
+       "projectId": null,
+       "title": "בדיקה: תשובה בעברית",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "21m"
+       },
+       "updatedAt": {
+        "$ago": "21m"
+       },
+       "test": true
+      },
+      {
+       "id": "t3",
+       "projectId": null,
+       "title": "בדיקה: שיחות קודמות",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "22m"
+       },
+       "updatedAt": {
+        "$ago": "22m"
+       },
+       "test": true,
+       "pinned": true
+      },
+      {
+       "id": "t4",
+       "projectId": null,
+       "title": "בדיקה: פקודה ברקע",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "23m"
+       },
+       "updatedAt": {
+        "$ago": "23m"
+       },
+       "test": true
+      }
+     ]
+    },
+    {
+     "url": "**/api/conversations/cleanup-tests",
+     "json": {
+      "removed": 3
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher.side.testsOpen",
+      "value": "1"
+     }
+    },
+    {
+     "wait": ".side-tests-clean"
+    },
+    {
+     "click": ".side-tests-clean"
+    },
+    {
+     "wait": ".ask-text"
+    }
+   ]
+  },
+  {
+   "id": "SidebarTestsPhone",
+   "title": "טלפון: רשימת הצ'אטים עם קטע \"בדיקות\" סגור, ואז פתוח",
+   "titleEn": "Phone: the chat list with the \"Tests\" section closed, then open",
+   "route": "#/",
+   "height": {
+    "phone": 1400
+   },
+   "viewports": [
+    "phone"
+   ],
+   "mocks": [
+    {
+     "url": "**/api/conversations",
+     "json": [
+      {
+       "id": "c1",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "5m"
+       },
+       "updatedAt": {
+        "$ago": "5m"
+       }
+      },
+      {
+       "id": "c2",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "2h"
+       },
+       "updatedAt": {
+        "$ago": "2h"
+       }
+      },
+      {
+       "id": "c3",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "1d"
+       },
+       "updatedAt": {
+        "$ago": "1d"
+       }
+      },
+      {
+       "id": "t1",
+       "projectId": null,
+       "title": "בדיקה: חיפוש באינטרנט",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "20m"
+       },
+       "updatedAt": {
+        "$ago": "20m"
+       },
+       "test": true
+      },
+      {
+       "id": "t2",
+       "projectId": null,
+       "title": "בדיקה: תשובה בעברית",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "21m"
+       },
+       "updatedAt": {
+        "$ago": "21m"
+       },
+       "test": true
+      },
+      {
+       "id": "t3",
+       "projectId": null,
+       "title": "בדיקה: שיחות קודמות",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "22m"
+       },
+       "updatedAt": {
+        "$ago": "22m"
+       },
+       "test": true,
+       "pinned": true
+      },
+      {
+       "id": "t4",
+       "projectId": null,
+       "title": "בדיקה: פקודה ברקע",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "23m"
+       },
+       "updatedAt": {
+        "$ago": "23m"
+       },
+       "test": true
+      }
+     ]
+    },
+    {
+     "url": "**/api/conversations/cleanup-tests",
+     "json": {
+      "removed": 3
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher.side.testsOpen",
+      "value": "0"
+     }
+    },
+    {
+     "wait": ".side-tests"
+    },
+    {
+     "click": "button.tab:has-text(\"צ'אטים\"), button.tab:has-text(\"Chats\")",
+     "optional": true
+    },
+    {
+     "wait": ".side-tests"
+    }
+   ]
+  },
+  {
+   "id": "SidebarTestsPhoneOpen",
+   "title": "טלפון: קטע \"בדיקות\" פתוח עם \"נקה בדיקות\" (390 פיקסלים)",
+   "titleEn": "Phone: the \"Tests\" section open with \"Clean tests\" (390 px)",
+   "route": "#/",
+   "height": {
+    "phone": 1400
+   },
+   "viewports": [
+    "phone"
+   ],
+   "mocks": [
+    {
+     "url": "**/api/conversations",
+     "json": [
+      {
+       "id": "c1",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "5m"
+       },
+       "updatedAt": {
+        "$ago": "5m"
+       }
+      },
+      {
+       "id": "c2",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "2h"
+       },
+       "updatedAt": {
+        "$ago": "2h"
+       }
+      },
+      {
+       "id": "c3",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "1d"
+       },
+       "updatedAt": {
+        "$ago": "1d"
+       }
+      },
+      {
+       "id": "t1",
+       "projectId": null,
+       "title": "בדיקה: חיפוש באינטרנט",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "20m"
+       },
+       "updatedAt": {
+        "$ago": "20m"
+       },
+       "test": true
+      },
+      {
+       "id": "t2",
+       "projectId": null,
+       "title": "בדיקה: תשובה בעברית",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "21m"
+       },
+       "updatedAt": {
+        "$ago": "21m"
+       },
+       "test": true
+      },
+      {
+       "id": "t3",
+       "projectId": null,
+       "title": "בדיקה: שיחות קודמות",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "22m"
+       },
+       "updatedAt": {
+        "$ago": "22m"
+       },
+       "test": true,
+       "pinned": true
+      },
+      {
+       "id": "t4",
+       "projectId": null,
+       "title": "בדיקה: פקודה ברקע",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "23m"
+       },
+       "updatedAt": {
+        "$ago": "23m"
+       },
+       "test": true
+      }
+     ]
+    },
+    {
+     "url": "**/api/conversations/cleanup-tests",
+     "json": {
+      "removed": 3
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher.side.testsOpen",
+      "value": "1"
+     }
+    },
+    {
+     "wait": ".side-tests-clean"
+    },
+    {
+     "click": "button.tab:has-text(\"צ'אטים\"), button.tab:has-text(\"Chats\")",
+     "optional": true
+    },
+    {
+     "wait": ".side-tests"
+    }
+   ]
+  },
+  {
+   "id": "SidebarTestsMenu",
+   "title": "תפריט צ'אט: \"סימון כצ'אט בדיקה\" / \"נעיצה (הניקוי לא ימחק)\"",
+   "titleEn": "Chat menu: \"Mark as a test chat\" / \"Pin (the cleanup keeps it)\"",
+   "route": "#/",
+   "height": {
+    "desktop": 900
+   },
+   "viewports": [
+    "desktop"
+   ],
+   "mocks": [
+    {
+     "url": "**/api/conversations",
+     "json": [
+      {
+       "id": "c1",
+       "projectId": null,
+       "title": "תוכנית לטיול ביוון",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "5m"
+       },
+       "updatedAt": {
+        "$ago": "5m"
+       }
+      },
+      {
+       "id": "c2",
+       "projectId": null,
+       "title": "סיכום הפגישה עם הצוות",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "2h"
+       },
+       "updatedAt": {
+        "$ago": "2h"
+       }
+      },
+      {
+       "id": "c3",
+       "projectId": null,
+       "title": "רעיונות לשלב הבא במשחק",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "1d"
+       },
+       "updatedAt": {
+        "$ago": "1d"
+       }
+      },
+      {
+       "id": "t1",
+       "projectId": null,
+       "title": "בדיקה: חיפוש באינטרנט",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "20m"
+       },
+       "updatedAt": {
+        "$ago": "20m"
+       },
+       "test": true
+      },
+      {
+       "id": "t2",
+       "projectId": null,
+       "title": "בדיקה: תשובה בעברית",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "21m"
+       },
+       "updatedAt": {
+        "$ago": "21m"
+       },
+       "test": true
+      },
+      {
+       "id": "t3",
+       "projectId": null,
+       "title": "בדיקה: שיחות קודמות",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "22m"
+       },
+       "updatedAt": {
+        "$ago": "22m"
+       },
+       "test": true,
+       "pinned": true
+      },
+      {
+       "id": "t4",
+       "projectId": null,
+       "title": "בדיקה: פקודה ברקע",
+       "kind": "chat",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "auto-edit",
+       "createdAt": {
+        "$ago": "23m"
+       },
+       "updatedAt": {
+        "$ago": "23m"
+       },
+       "test": true
+      }
+     ]
+    },
+    {
+     "url": "**/api/conversations/cleanup-tests",
+     "json": {
+      "removed": 3
+     }
+    }
+   ],
+   "steps": [
+    {
+     "local": {
+      "key": "kesher.side.testsOpen",
+      "value": "1"
+     }
+    },
+    {
+     "wait": ".side-tests-clean"
+    },
+    {
+     "hover": ".side-tests .conv-row"
+    },
+    {
+     "click": ".side-tests .conv-more",
+     "force": true
+    },
+    {
+     "wait": "[role=menu]"
+    }
+   ]
+  }
+ ]
+}

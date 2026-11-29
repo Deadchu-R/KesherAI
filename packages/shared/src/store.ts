@@ -109,6 +109,13 @@ export interface Conversation {
   thinking?: ThinkingLevel;
   /** Archived: out of the sidebar's lists and the palette, kept with everything in it (the Archived view restores it). */
   archived?: boolean;
+  /**
+   * A test chat (opened by KesherAI's chat checks, or by Claude or the user to try something): kept out of the
+   * sidebar's lists in its own closed "Tests" section, and removed by the test cleanup (core test-chats.ts).
+   */
+  test?: boolean;
+  /** Pinned: the test cleanup keeps this chat. */
+  pinned?: boolean;
   /** For a branch: the conversation and event it was branched from. */
   branchOf?: { id: string; seq: number; title: string };
   /** Where the chat is from: `telegram` chats ask before every change and get no computer or browser control; `routine` chats were started by a routine (the sidebar keeps them in their own group). */

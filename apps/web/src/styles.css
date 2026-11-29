@@ -2810,6 +2810,13 @@ html.handheld .palette-list button { min-height: 44px; }
 .side-routines > summary::-webkit-details-marker { display: none; }
 .side-routines > summary span::before { content: "▸ "; }
 .side-routines[open] > summary span::before { content: "▾ "; }
+/* The sidebar's closed "Tests" section (test chats, Sidebar.tsx TestChatsSection): a count, and "Clean tests" when open. */
+.side-tests { margin-block-start: 6px; border-block-start: 1px solid var(--border); }
+.side-tests-head { display: flex; align-items: center; gap: 6px; }
+.side-tests-toggle { flex: 1; min-height: 32px; display: flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.side-tests .count-badge { min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--surface-2, rgba(127,127,127,.18)); font-size: 11px; line-height: 18px; text-align: center; }
+.side-tests-clean { height: 28px; padding: 0 6px; white-space: nowrap; }
+.conv-pin { font-size: 11px; flex: none; }
 
 /* The graph's wire style menu (Electronic Nodes-like), under the toolbar. */
 .bp-wire-menu { inset-block-start: 56px; inset-inline-end: 8px; gap: 10px; padding: 12px; }

@@ -34,7 +34,7 @@ export function conversationHost(conversations: ConversationManager, timers: Cha
   return {
     defaultModel,
     async createChat(o) {
-      const c = await conversations.create({ kind: "chat", modelId: o.model, auto: false, title: o.title, ...(o.incognito ? { incognito: true } : {}) });
+      const c = await conversations.create({ kind: "chat", modelId: o.model, auto: false, title: o.title, test: o.test, ...(o.incognito ? { incognito: true } : {}) });
       const folder = conversations.workspaceOf(c)!;
       folders.set(c.id, folder);
       return { id: c.id, folder };

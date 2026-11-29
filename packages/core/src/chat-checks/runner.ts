@@ -13,13 +13,17 @@ import { judge } from "./checks.js";
 import { fixtureDecision, listFixtureFiles, startFixtureServer, writeFixtureFiles, type FixtureServer } from "./fixtures.js";
 import { pickScenarios, type Scenario } from "./scenarios.js";
 import { gpuShare } from "./gpu-share.js";
+import { testChatTitle } from "../test-chats.js";
 
 /** What the runner needs from KesherAI (the conversation manager in the app, a fake in tests). */
 export interface ChatCheckHost {
   /** The chat model used when the run names none (Settings › Models' default), or undefined when none is chosen. */
   defaultModel(): string | undefined;
-  /** Creates a temporary chat for one scenario. @returns Its id and its folder (where its files go). */
-  createChat(o: { title: string; model: string; incognito: boolean }): Promise<{ id: string; folder: string }>;
+  /**
+   * Creates a temporary chat for one scenario, marked as a test chat (kept out of the sidebar's lists, test-chats.ts).
+   * @returns Its id and its folder (where its files go).
+   */
+  createChat(o: { title: string; model: string; incognito: boolean; test: true }): Promise<{ id: string; folder: string }>;
   /** Whether the chat has `tool` (and, with `option`, that input option). */
   hasTool(chatId: string, tool: string, option?: string): Promise<boolean>;
   /** Follows the chat's events. @returns A function that stops following. */
@@ -223,7 +227,7 @@ export class ChatChecks {
   /** Runs one scenario in its own chat and judges it. */
   private async one(s: Scenario, model: string, server: FixtureServer | undefined): Promise<Pick<ChatCheckResult, "state" | "check" | "reason">> {
     const h = this.host;
-    const chat = await h.createChat({ title: `[Chat check] ${s.en}`, model, incognito: !s.pastChat && !s.normalChat });
+    const chat = await h.createChat({ title: testChatTitle(s.he), model, incognito: !s.pastChat && !s.normalChat, test: true });
     let seeded: string | undefined;
     let unwatch: (() => void) | undefined;
     try {
