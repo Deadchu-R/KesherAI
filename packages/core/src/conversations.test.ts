@@ -30,7 +30,7 @@ const scriptedFactory: ProviderFactory = {
         return { text: /Acme/.test(last.content) ? '{"add":[{"topic":"Work","fact":"Works at Acme"}],"forget":[]}' : '{"add":[],"forget":[]}', toolCalls: [] };
       }
       // The chat's own instructions ride in front of its first message on a local model (session.ts stabilize).
-      const said = last.content.replace(/^\[Instructions and context for this chat\][\s\S]*?\[End of the instructions and context\]\n\n/, "");
+      const said = last.content.replace(/^\[Instructions and context for this chat\][\s\S]*?\[End of the instructions and context\]\n\n/, "").replace(/\n*\[KesherAI\][^\n]*/g, "");
       if (last.role === "user" && /file/.test(said) && req.tools.some((t) => t.name === "write_file")) {
         // One short sentence first, like Claude (the session asks local models for it once otherwise).
         onText?.("I'll write the file.");
@@ -279,7 +279,7 @@ test("context explorer: shows the system prompt, tools and messages with sizes",
     assert.match(view.system.text, /KesherAI/);
     assert.ok(view.tools.some((t) => t.name === "write_file"));
     assert.deepEqual(view.messages.map((m) => m.role), ["user", "assistant"]);
-    assert.equal(view.messages[0]!.text, "hello there");
+    assert.match(view.messages[0]!.text, /^hello there(\n\n\[KesherAI\] Now: .*)?$/);
     assert.ok(view.totalTokens > view.system.tokens && view.windowTokens > 0);
     assert.equal((await app.inject({ method: "GET", url: "/api/conversations/nope/context" })).statusCode, 404);
   } finally {

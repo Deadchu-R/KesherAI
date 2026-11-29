@@ -54,7 +54,7 @@ test("a background helper is saved on each step and continues after a restart fr
     assert.equal(end!.restart, "resumed");
     assert.match(end!.report ?? "", /hello/);
     assert.ok(seen.some((m) => m.role === "tool" && m.content.includes("hello")), "its earlier tool result is in its context");
-    assert.equal(seen.at(-1)?.content, RESUME_NOTE);
+    assert.ok(seen.at(-1)?.content.startsWith(RESUME_NOTE));
     assert.equal(runs2.pending(id), true, "its report still has to reach the chat's model");
   } finally {
     await rm(dir, { recursive: true, force: true });

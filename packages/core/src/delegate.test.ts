@@ -267,7 +267,7 @@ test("steer and continue through the lead's tools: a note reaches the helper's n
   assert.equal(second.state, "done");
   assert.equal(second.continued, 1);
   const last = seen.at(-1)!;
-  assert.ok(last.some((c) => c === "find x"), "it keeps its first task");
+  assert.ok(last.some((c) => c.replace(/\n*\[KesherAI\][^\n]*/g, "") === "find x"), "it keeps its first task");
   assert.ok(last.some((c) => /continues your task[\s\S]*now look at c\.ts/.test(c)), "and gets the follow-up");
   await assert.rejects(byName("helper_continue").run({ id: "h-nope", text: "x" }, ctx), /No helper/);
 });
