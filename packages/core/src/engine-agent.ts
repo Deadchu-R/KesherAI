@@ -117,6 +117,23 @@ export function errorLines(text: string): string[] {
   return text.split("\n").map((l) => l.trim()).filter((l) => ERROR_LINE.test(l) && !NO_ERROR.test(l)).slice(0, 3);
 }
 
+/** Parse error lines and return a set of unique identifiers (message+file+line) for comparison. */
+function parseErrorIdentifiers(text: string): Set<string> {
+  const lines = errorLines(text);
+  const ids = new Set<string>();
+  for (const line of lines) {
+    // Extract file:line pattern like "Assets/X.cs(3,1)" or "Assets/X.cs(3,1): error CS1002"
+    const match = line.match(/([A-Za-z]:\\|[A-Za-z]\/)[^()]*\((\d+)(?:,\d+)?\)/);
+    if (match) {
+      ids.add(`${match[1] || "unknown"}:${match[2]}`);
+    } else {
+      // Fall back to the full line as identifier
+      ids.add(line);
+    }
+  }
+  return ids;
+}
+
 /** @returns The first tool of the list that is here and needs no input (the verifier calls it with `{}`). */
 function readTool(names: readonly string[], tools: AgentTool[]): AgentTool | undefined {
   for (const n of names) {
@@ -140,7 +157,7 @@ function readTool(names: readonly string[], tools: AgentTool[]): AgentTool | und
  * @param screenshot - The experimental picture check is on.
  * @returns The checks, and the picture when one was taken.
  */
-export async function verifyChanges(def: EngineAgentDef, log: readonly EngineChange[], tools: AgentTool[], ctx: ToolContext, screenshot: boolean): Promise<{ checks: VerifyCheck[]; images: NonNullable<ToolOutput["images"]> }> {
+export async function verifyChanges(def: EngineAgentDef, log: readonly EngineChange[], tools: AgentTool[], ctx: ToolContext, screenshot: boolean, baseline: string[] = []): Promise<{ checks: VerifyCheck[]; images: NonNullable<ToolOutput["images"]> }> {
   const checks: VerifyCheck[] = [];
   const images: NonNullable<ToolOutput["images"]> = [];
   const run = async (t: AgentTool) => t.run({}, ctx);
@@ -160,8 +177,13 @@ export async function verifyChanges(def: EngineAgentDef, log: readonly EngineCha
     if (!t) checks.push({ step: "compile", ok: true, skipped: true, detail: "No compile or log tool here." });
     else {
       const text = await run(t).then((r) => r.output, (e: Error) => `error: ${e.message}`);
-      const errs = errorLines(text);
-      checks.push({ step: "compile", ok: !errs.length, detail: errs.length ? `${t.spec.name}: ${errs.join(" | ").slice(0, 400)}` : `${t.spec.name}: no errors` });
+      const afterIds = parseErrorIdentifiers(text);
+      const beforeIds = new Set(baselineErrors.map((e) => parseErrorIdentifiers(e)).flatMap((s) => Array.from(s)));
+      const newIds = new Set([...afterIds].filter((id) => !beforeIds.has(id)));
+      const olderCount = afterIds.size - newIds.size;
+      const note = olderCount ? ` (${olderCount} older error(s) already there)` : "";
+      const failDetail = [...newIds].slice(0, 3).join(" | ").slice(0, 400);
+      checks.push({ step: "compile", ok: !newIds.size, detail: newIds.size ? `${t.spec.name}: ${failDetail}${note}` : `${t.spec.name}: no new errors${note}` });
     }
   }
   if (def.verify.includes("screenshot")) {
@@ -281,6 +303,15 @@ export function engineAgentTools(o: DelegateOptions, opts: EngineAgentOptions = 
           seen = all.length;
         };
         let images: NonNullable<ToolOutput["images"]> = [];
+        // Capture the engine's console/log errors BEFORE the step, so the compile check fails only on new ones.
+        const baseline: string[] = [];
+        if (def.verify.includes("compile")) {
+          const ct = readTool(def.compile, o.tools());
+          if (ct) {
+            const before = await ct.run({}, ctx).then((r) => r.output, () => "");
+            baseline.push(before);
+          }
+        }
         const result = await runVerified({
           run: async () => {
             const out = (await d.run({ parts: [{ agent: asked, task, title: job.split("\n")[0]!.slice(0, 80) }] }, ctx)).output;
@@ -299,7 +330,7 @@ export function engineAgentTools(o: DelegateOptions, opts: EngineAgentOptions = 
             return (await d.run({ parts: [{ agent: asked, task: `${task}\n\n${failure}`, title: job.split("\n")[0]!.slice(0, 80) }] }, ctx)).output;
           },
           verify: async () => {
-            const v = await verifyChanges(def, log, o.tools(), ctx, opts.screenshot?.() === true);
+            const v = await verifyChanges(def, log, o.tools(), ctx, opts.screenshot?.() === true, baseline);
             images = v.images;
             return v.checks;
           },
