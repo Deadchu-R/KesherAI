@@ -15,7 +15,7 @@ import path from "node:path";
 import { join } from "node:path";
 import { carriedTimes, parseLogAsync, type LogEntry, type LogLevel } from "./log-parse.js";
 import { groupPatterns, PATTERN_LABELS, templateMatches, type LogPattern, type PatternLabel } from "./log-patterns.js";
-import { searchEntries, type LogQuery, type LogSearchResult } from "./log-search.js";
+import { DEFAULT_HITS, MAX_HITS, searchEntries, type LogQuery, type LogSearchResult } from "./log-search.js";
 import { findProjectLog } from "./unreal-log.js";
 import { editorLogPath } from "./unity-compile.js";
 
@@ -444,6 +444,51 @@ export class LogReader {
     const { source, entries, truncated } = await this.entries(id);
     const cats = [...new Set(entries.map((e) => e.cat).filter((c): c is string => !!c))].sort().slice(0, 200);
     return { ...searchEntries(entries, q), source, total: entries.length, readTruncated: truncated, cats };
+  }
+
+  /**
+   * Several sources' lines merged into one list ordered by time (like lnav): every source is searched with the
+   * same query, the hits are merged k-way — ties keep the order the sources were given — and only the newest
+   * `limit` lines are kept. Reads go through each source's own parsed entries (no extra file reads).
+   *
+   * @param ids - The sources' ids (the route validates them against the sources list).
+   * @param q - The query every source is searched with (log-search.ts); `limit` caps the merged list.
+   * @returns The merged lines (oldest first) each tagged with its source, how many matched in all, whether
+   *   more matched than returned, and whether any source's read was cut short.
+   */
+  async mergedSearch(ids: readonly string[], q: LogQuery): Promise<{ lines: Array<{ source: string; entry: LogEntry }>; matched: number; truncated: boolean; readTruncated: boolean }> {
+    const limit = Math.min(MAX_HITS, Math.max(1, Math.floor(Number(q.limit) || DEFAULT_HITS)));
+    const parts = await Promise.all(ids.map(async (id) => {
+      const { entries, truncated } = await this.entries(id);
+      // A line without a time of its own takes the one before it, like the time filters do.
+      const times = carriedTimes(entries);
+      const at = new Map(entries.map((e, i) => [e, times[i] ?? Number.NEGATIVE_INFINITY]));
+      const { hits, matched } = searchEntries(entries, { ...q, limit, context: 0 });
+      return { id, hits, matched, at, truncated };
+    }));
+    // K-way merge from the newest end, so the limit keeps the newest lines in all; equal times are taken from
+    // the source given later first, so the flip below leaves them in the order the sources were given.
+    const pos = parts.map((p) => p.hits.length - 1);
+    const lines: Array<{ source: string; entry: LogEntry }> = [];
+    while (lines.length < limit) {
+      let pick = -1;
+      for (let i = 0; i < parts.length; i++) {
+        if (pos[i]! < 0) continue;
+        if (pick < 0) {
+          pick = i;
+          continue;
+        }
+        const t = parts[i]!.at.get(parts[i]!.hits[pos[i]!]!.entry) ?? Number.NEGATIVE_INFINITY;
+        const pt = parts[pick]!.at.get(parts[pick]!.hits[pos[pick]!]!.entry) ?? Number.NEGATIVE_INFINITY;
+        if (t > pt || (t === pt && i > pick)) pick = i;
+      }
+      if (pick < 0) break;
+      lines.push({ source: parts[pick]!.id, entry: parts[pick]!.hits[pos[pick]!]!.entry });
+      pos[pick]!--;
+    }
+    lines.reverse();
+    const matched = parts.reduce((n, p) => n + p.matched, 0);
+    return { lines, matched, truncated: matched > lines.length, readTruncated: parts.some((p) => p.truncated) };
   }
 
   /**

@@ -59,3 +59,49 @@ test("/api/logs: sources, search, patterns, labels; Explain needs a local model;
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("GET /api/logs/merged: merged by time, limited, refuses unknown sources", async () => {
+  const root = await mkdtemp(join(tmpdir(), "kesher-logs-merged-"));
+  const app = Fastify();
+  try {
+    await mkdir(join(root, "logs"), { recursive: true });
+    // Same string in both files and in both orders, so the merge's time order and its tie-break can both be checked.
+    await writeFile(join(root, "logs", "main.log"), "2026-11-24T10:00:00Z [ERROR] Hub answered 502\n2026-11-24T10:02:00Z [ERROR] Hub answered 504\n");
+    await writeFile(join(root, "logs", "faults.jsonl"), "{\"at\":\"2026-11-24T10:01:00.000Z\",\"level\":\"error\",\"kind\":\"server\",\"message\":\"Hub answered 503\"}\n");
+    const s = {
+      paths: { root },
+      engine: { status: () => ({ running: false, log: [], parallel: 1 }) },
+      comfy: { status: () => ({ log: [] }) },
+      sd: { logFile: join(root, "none.log") },
+      unreal: {},
+      registry: { resolve: () => { throw new Error("unknown model"); } },
+      config: { activeModels: {} },
+    } as unknown as KesherServices;
+    logRoutes(app, s);
+
+    const src = ((await app.inject({ url: "/api/logs/sources" })).json() as { sources: Array<{ id: string }> }).sources.map((y) => y.id);
+    const merged = await app.inject({ url: `/api/logs/merged?sources=${src.join(",")}&q=Hub` });
+    assert.equal(merged.statusCode, 200);
+    const body = merged.json() as { lines: Array<{ source: string; entry: { msg: string; t?: number } }>; matched: number; truncated: boolean };
+    assert.deepEqual(body.lines.map((l) => l.entry.msg), ["Hub answered 502", "Hub answered 503", "Hub answered 504"]);
+    assert.equal(body.matched, 3);
+    assert.equal(body.truncated, false);
+    // Each line says which log it came from.
+    assert.ok(body.lines.every((l) => src.includes(l.source)));
+
+    // A limit keeps the newest lines of all (and says more matched than shown).
+    const limited = await app.inject({ url: `/api/logs/merged?sources=${src.join(",")}&q=Hub&limit=2` });
+    const lb = limited.json() as { lines: Array<{ entry: { msg: string } }>; matched: number; truncated: boolean };
+    assert.deepEqual(lb.lines.map((l) => l.entry.msg), ["Hub answered 503", "Hub answered 504"]);
+    assert.equal(lb.matched, 3);
+    assert.equal(lb.truncated, true);
+
+    // Only real sources are read.
+    assert.equal((await app.inject({ url: "/api/logs/merged?sources=nope&q=x" })).statusCode, 404);
+    assert.equal((await app.inject({ url: "/api/logs/merged?q=x" })).statusCode, 400);
+    assert.equal((await app.inject({ url: `/api/logs/merged?sources=${Array.from({ length: 6 }, (_, i) => `s${i}`).join(",")}` })).statusCode, 400);
+  } finally {
+    await app.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});

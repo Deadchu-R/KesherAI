@@ -30,6 +30,7 @@ function fail(reply: FastifyReply, err: unknown, status = 400) {
  *
  * - GET /api/logs/sources
  * - GET /api/logs/search?source=&q=&regex=1&levels=error,warning&cats=&since=&until=&context=&limit=
+ * - GET /api/logs/merged?sources=a,b,c&q=&regex=1&levels=error&since=&limit= (1 to 5 sources, merged by time)
  * - GET /api/logs/patterns?source=&levels=&since=&look=0 · GET /api/logs/patterns/:id/lines?source=&limit=
  * - PUT /api/logs/patterns/:id/label { source, label: "bug" | "known" | "ignore" | null }
  * - POST /api/logs/explain { kind: "pattern" | "hour", source?, patternId?, modelId?, lang? }
@@ -61,6 +62,33 @@ export function logRoutes(app: FastifyInstance, s: KesherServices): void {
         ...(numOf(q.since) !== undefined ? { since: numOf(q.since)! } : {}),
         ...(numOf(q.until) !== undefined ? { until: numOf(q.until)! } : {}),
         ...(numOf(q.context) !== undefined ? { context: numOf(q.context)! } : {}),
+        ...(numOf(q.limit) !== undefined ? { limit: numOf(q.limit)! } : {}),
+      });
+    } catch (err) {
+      return fail(reply, err);
+    }
+  });
+
+  /**
+   * Several logs' lines merged into one list ordered by time (like lnav): the same query and filters as
+   * /api/logs/search over 1 to 5 sources from /api/logs/sources, whose hits are merged k-way by the reader.
+   * Reading needs no local request (like the other log routes); only adding or removing a file does.
+   */
+  app.get<{ Querystring: Record<string, string | undefined> }>("/api/logs/merged", async (req, reply) => {
+    const q = req.query;
+    const ids = [...new Set((q.sources ?? "").split(",").map((x) => x.trim()).filter(Boolean))];
+    if (!ids.length) return reply.code(400).send({ error: "Choose the logs to merge." });
+    if (ids.length > 5) return reply.code(400).send({ error: "Merge at most 5 logs at once." });
+    const known = new Set((await reader.list()).map((x) => x.id));
+    if (ids.some((id) => !known.has(id))) return reply.code(404).send({ error: "No such log source." });
+    try {
+      return await reader.mergedSearch(ids, {
+        ...(q.q ? { q: String(q.q) } : {}),
+        regex: q.regex === "1" || q.regex === "true",
+        ...(levelsOf(q.levels) ? { levels: levelsOf(q.levels)! } : {}),
+        ...(q.cats ? { cats: String(q.cats).split(",").slice(0, 50) } : {}),
+        ...(numOf(q.since) !== undefined ? { since: numOf(q.since)! } : {}),
+        ...(numOf(q.until) !== undefined ? { until: numOf(q.until)! } : {}),
         ...(numOf(q.limit) !== undefined ? { limit: numOf(q.limit)! } : {}),
       });
     } catch (err) {
