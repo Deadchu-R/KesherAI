@@ -825,6 +825,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
         click: (ref, s) => browser.call<PageRead | undefined>("reader-click", { tabId, ref }, s),
         scroll: (where, s) => browser.call<PageRead | undefined>("reader-scroll", { tabId, where }, s),
         read: (s) => browser.call<PageRead | undefined>("reader-read", { tabId }, s),
+        go: (u, s) => browser.call<PageRead | undefined>("reader-go", { tabId, url: u }, s),
         close: () => void browser.call("reader-close", { tabId }).catch(() => undefined),
       };
     },
@@ -836,6 +837,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     notify: (title, body) => void notifier.send({ title, body, path: "#/settings/task-inbox", tags: ["books"] }).catch(() => undefined),
     openGemini: async () => void (await browser.call("open", { url: "https://gemini.google.com/app" })),
     record: (i) => taskInbox.recordResearch(i),
+    unrecord: (sources) => taskInbox.dropResearch(sources),
     log: (line) => console.info(`[gemini-reader] ${line}`),
   });
   services.geminiReader = geminiReader;

@@ -750,7 +750,7 @@ export class BrowserPane {
    * scroll; it never types or sends. A forgotten tab is closed after ten minutes.
    *
    * @param action - reader-open {url}, reader-click {tabId, ref}, reader-scroll {tabId, where: "list" | "top"},
-   *   reader-read {tabId} or reader-close {tabId}.
+   *   reader-read {tabId}, reader-go {tabId, url} (a chat's own address) or reader-close {tabId}.
    * @param a - The action's arguments.
    * @returns The page read after the action ({tabId, page} for reader-open).
    */
@@ -805,6 +805,17 @@ export class BrowserPane {
       return read(t);
     }
     if (action === "reader-read") return read(t);
+    if (action === "reader-go") {
+      // A chat's own address in this tab, when clicking its entry did not show it: a fresh load, so no old conversation
+      // stays on the page. Gemini chats only.
+      const url = String(a.url ?? "");
+      if (!/^https:\/\/gemini\.google\.com\/app\/[\w-]{6,80}$/.test(url)) throw new Error("The research reader opens Gemini chats only.");
+      await t.view.webContents.loadURL(url).catch(() => undefined);
+      await this.settle(t, 20_000);
+      // The conversation fills in after the load event.
+      await new Promise((r) => setTimeout(r, 3000));
+      return read(t);
+    }
     throw new Error(`Unknown action ${action}`);
   }
 

@@ -1711,6 +1711,23 @@ export class TaskInbox {
   }
 
   /**
+   * Removes the done research items {@link recordResearch} made for these saved files (the Gemini reader's one-time
+   * clean-up of duplicate results). Only its own items: executor "gemini", kind "research", and a matching source.
+   *
+   * @param sources - The saved files' paths, as given to recordResearch.
+   * @returns How many items were removed.
+   */
+  async dropResearch(sources: readonly string[]): Promise<number> {
+    await this.load();
+    const gone = new Set(sources);
+    const before = this.saved.tasks.length;
+    this.saved.tasks = this.saved.tasks.filter((t) => !(t.executor === "gemini" && t.kind === "research" && t.source !== undefined && gone.has(t.source)));
+    const n = before - this.saved.tasks.length;
+    if (n) await this.save();
+    return n;
+  }
+
+  /**
    * Writes files to the inbox branch in its own worktree (`.kesher/worktrees/inbox`), commits them as KesherAI and
    * pushes that one branch. One writer per file (Claude writes tasks/, KesherAI results/), so a rebase never conflicts.
    */
