@@ -219,7 +219,8 @@ test("a browser approval: no note while a screen shows it, one naming the site w
   n.onConversationEvent("c1", () => "Mail", ev({ type: "approval_request", requestId: "r2", callId: "y", name: "browser_click", input: {}, preview: "Click", control }), () => undefined);
   await new Promise((r) => setTimeout(r, 30));
   assert.equal(posts.length, 1);
-  assert.match(posts[0]!, /mail\.example\.com.*5 minutes/);
+  // Hebrew by default (the phone did not say English): the site and the 5-minute rule are named.
+  assert.match(posts[0]!, /mail\.example\.com.*5 דקות/);
   n.close();
 });
 

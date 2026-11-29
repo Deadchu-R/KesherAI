@@ -329,11 +329,15 @@ export class Notifier {
         // The site or app and the target, only when notes may carry text (otherwise just "the browser" / "the computer").
         const where = control ? (s.includeText ? [control.verb, control.target, control.site ?? control.app].filter(Boolean).join(" · ").slice(0, 160) : control.kind === "browser" ? "the browser" : "the computer") : "";
         const lang = this.lang();
-                  void this.ask({
-                    kind: approval ? "approve" : "choose",
-                    title: `${askLine("waitingTitle", lang)}: ${title()}`,
-                    // A sub-agent's step names it (its own "waits for you" note is not sent for an approval: onHelperAsk).
-                    body: approval ? `${e.helper ? `The sub-agent "${e.helper.title}"` : "The agent"} needs your approval to go on (${control ? where : what}).${control ? " No answer in 5 minutes counts as denied." : ""}` : askLine("questionBody", lang),
+        void this.ask({
+          kind: approval ? "approve" : "choose",
+          title: `${askLine("waitingTitle", lang)}: ${title()}`,
+          // A sub-agent's step names it (its own "waits for you" note is not sent for an approval: onHelperAsk).
+          body: approval
+            ? lang === "en"
+              ? `${e.helper ? `The sub-agent "${e.helper.title}"` : "The agent"} needs your approval to go on (${control ? where : what}).${control ? " No answer in 5 minutes counts as denied." : ""}`
+              : `${e.helper ? `תת-הסוכן "${e.helper.title}"` : "הסוכן"} צריך את האישור שלך כדי להמשיך (${control ? where : what}).${control ? " בלי תשובה תוך 5 דקות זה נחשב סירוב." : ""}`
+            : askLine("questionBody", lang),
           // The question itself: the step's one-line purpose (a download's size, a command's why), or the asked question.
           question: approval ? `${e.name}: ${e.purpose || e.reason}` : e.question,
           // The chat itself: its card shows the whole step, in context (as Remote Control and Happy do).

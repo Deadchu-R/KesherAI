@@ -33,6 +33,7 @@ import { findGamesAndStoreApps } from "../pc-games.js";
 import { githubTokenEnv } from "../git-credential.js";
 import type { TaskBoard } from "../task-board.js";
 import { readAntigravityQuota } from "../antigravity-quota.js";
+import { gpuShare } from "../chat-checks/gpu-share.js";
 
 /** git commands that talk to the remote (the only ones given the GitHub token). */
 const NETWORK_GIT = new Set(["push", "fetch", "pull", "ls-remote"]);
@@ -221,14 +222,16 @@ export function inboxHelpers(p: { config: KesherConfig; registry: ProviderRegist
   return {
     ask: async (o) => {
       const local = p.localChat?.();
-      if (local && !p.checksBusy?.()) {
+      const checksBusy = p.checksBusy ? p.checksBusy() : gpuShare.checks;
+      if (local && !checksBusy) {
         try {
           return { text: await run(modelTurnFor(p.registry, local, { temperature: 0.2 }, "helper"), o), model: local };
         } catch {
           // Not loaded after all or busy: the free cloud helpers next.
         }
-      } else if (local && p.checksBusy?.()) {
-        p.onLocalOverlap?.();
+      } else if (local && checksBusy) {
+        if (p.onLocalOverlap) p.onLocalOverlap();
+        else gpuShare.overlaps++;
       }
       const pool = p.freeCloud;
       if (!pool?.candidates("background").length) return undefined;
