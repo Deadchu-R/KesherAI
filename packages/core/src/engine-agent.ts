@@ -117,21 +117,14 @@ export function errorLines(text: string): string[] {
   return text.split("\n").map((l) => l.trim()).filter((l) => ERROR_LINE.test(l) && !NO_ERROR.test(l)).slice(0, 3);
 }
 
-/** Parse error lines and return a set of unique identifiers (message+file+line) for comparison. */
+/**
+ * The engine's error lines as comparable ids (message + file + line, whitespace normalised), so an error that was
+ * already there before a step is not blamed on it.
+ *
+ * @param text - A compile/console tool's output.
+ */
 function parseErrorIdentifiers(text: string): Set<string> {
-  const lines = errorLines(text);
-  const ids = new Set<string>();
-  for (const line of lines) {
-    // Extract file:line pattern like "Assets/X.cs(3,1)" or "Assets/X.cs(3,1): error CS1002"
-    const match = line.match(/([A-Za-z]:\\|[A-Za-z]\/)[^()]*\((\d+)(?:,\d+)?\)/);
-    if (match) {
-      ids.add(`${match[1] || "unknown"}:${match[2]}`);
-    } else {
-      // Fall back to the full line as identifier
-      ids.add(line);
-    }
-  }
-  return ids;
+  return new Set(errorLines(text).map((l) => l.replace(/\s+/g, " ").trim()));
 }
 
 /** @returns The first tool of the list that is here and needs no input (the verifier calls it with `{}`). */
@@ -178,7 +171,7 @@ export async function verifyChanges(def: EngineAgentDef, log: readonly EngineCha
     else {
       const text = await run(t).then((r) => r.output, (e: Error) => `error: ${e.message}`);
       const afterIds = parseErrorIdentifiers(text);
-      const beforeIds = new Set(baselineErrors.map((e) => parseErrorIdentifiers(e)).flatMap((s) => Array.from(s)));
+      const beforeIds = new Set(baseline.flatMap((e: string) => [...parseErrorIdentifiers(e)]));
       const newIds = new Set([...afterIds].filter((id) => !beforeIds.has(id)));
       const olderCount = afterIds.size - newIds.size;
       const note = olderCount ? ` (${olderCount} older error(s) already there)` : "";

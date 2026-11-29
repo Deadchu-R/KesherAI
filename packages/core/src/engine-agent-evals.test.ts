@@ -17,7 +17,7 @@ test("the eval files: 5 jobs per agent, each valid", () => {
 
 test("the runner reports pass / fail and retries with a scripted model (no engine opened)", async () => {
   const jobs: EvalJob[] = [
-    { id: "ok", agent: "level", engine: "unity", job: "Block out a level with two rooms", expect: { calls: ["unity_blockout"], forbid: ["unity_vfx"] }, console: ["error CS1002", "0 errors"] },
+    { id: "ok", agent: "level", engine: "unity", job: "Block out a level with two rooms", expect: { calls: ["unity_blockout"], forbid: ["unity_vfx"] }, console: ["0 errors", "error CS1002", "0 errors"] },
     { id: "bad", agent: "level", engine: "unity", job: "Block out a corridor level", expect: { calls: ["unity_vfx"] } },
   ];
   // The model places a block-out whenever it is given work, then reports.

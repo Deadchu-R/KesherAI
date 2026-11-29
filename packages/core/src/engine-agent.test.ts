@@ -113,10 +113,11 @@ test("verifier retry: a failed check goes back to the same agent once, then the 
 
 test("router hand-off: engine_agent runs the level agent through delegate, verifies, retries once and returns the contract", async () => {
   // The first block-out leaves a compile error in the console; the second (after the verifier's note) clears it.
-  let console = "error CS0103: name does not exist";
+  // Clean before the first step, so the error is new after it (the verifier only fails on new errors).
+  let console = "0 errors";
   let placed = 0;
   const tools = chat().map((t) =>
-    t.spec.name === "unity_blockout" ? { ...t, run: async () => (placed++, (console = placed >= 2 ? "0 errors" : console), { output: "Placed 4 objects under Blockout (Assets/Scenes/Arena.unity)" }) } :
+    t.spec.name === "unity_blockout" ? { ...t, run: async () => (placed++, (console = placed >= 2 ? "0 errors" : "error CS0103: name does not exist"), { output: "Placed 4 objects under Blockout (Assets/Scenes/Arena.unity)" }) } :
     t.spec.name === "unity_console" ? { ...t, run: async () => ({ output: console }) } : t,
   );
   guardDirect(tools);

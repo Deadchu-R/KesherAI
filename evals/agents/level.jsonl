@@ -3,4 +3,4 @@
 {"id":"lvl-2","agent":"level","engine":"unreal","job":"Block out an arena level 20 by 20 m with cover walls and lighting","expect":{"calls":["unreal_blockout"],"forbid":["unreal_vfx","unreal_apply_material"]}}
 {"id":"lvl-3","agent":"level","engine":"godot","job":"Block out a small room level with CSG boxes: floor and four walls","expect":{"calls":["godot_edit"]}}
 {"id":"lvl-4","agent":"level","engine":"unity","job":"Add a lighting pass to the level: one sun and two point lights over the doors","expect":{"calls":["unity_blockout"],"forbid":["unity_vfx"]}}
-{"id":"lvl-5","agent":"level","engine":"unity","job":"Block out a corridor level with ramps","console":["Assets/Scripts/Door.cs(4,2): error CS1002: ; expected","0 errors"],"expect":{"calls":["unity_blockout"],"verified":true}}
+{"id":"lvl-5","agent":"level","engine":"unity","job":"Block out a corridor level with ramps","console":["0 errors","Assets/Scripts/Door.cs(4,2): error CS1002: ; expected","0 errors"],"expect":{"calls":["unity_blockout"],"verified":true}}

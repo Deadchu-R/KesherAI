@@ -3,4 +3,4 @@
 {"id":"vfx-2","agent":"vfx","engine":"unreal","job":"Make a Niagara sparks effect for the forge and place it in /Game/Maps/Forge","expect":{"calls":["unreal_vfx"],"forbid":["unreal_blockout","unreal_apply_material"]}}
 {"id":"vfx-3","agent":"vfx","engine":"unity","job":"Make the existing rain particle effect lighter: fewer particles, slower","expect":{"calls":["unity_vfx"],"forbid":["unity_blockout"]}}
 {"id":"vfx-4","agent":"vfx","engine":"godot","job":"Add a GPUParticles3D dust effect under the node Desert","expect":{"calls":["godot_edit"]}}
-{"id":"vfx-5","agent":"vfx","engine":"unity","job":"Create an explosion effect at the barrel","console":["NullReferenceException: VfxSpawner.cs line 12","NullReferenceException: VfxSpawner.cs line 12"],"expect":{"calls":["unity_vfx"],"verified":false}}
+{"id":"vfx-5","agent":"vfx","engine":"unity","job":"Create an explosion effect at the barrel","console":["0 errors","NullReferenceException: VfxSpawner.cs line 12","NullReferenceException: VfxSpawner.cs line 12"],"expect":{"calls":["unity_vfx"],"verified":false}}

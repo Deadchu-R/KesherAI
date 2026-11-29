@@ -31,7 +31,7 @@ export interface EvalJob {
     /** The final verification passes (default true). */
     verified?: boolean;
   };
-  /** What the fake engine's console says at each verification (the last one repeats): a retry case starts with an error. */
+  /** What the fake engine's console says at each read, in order (the last one repeats). Each step reads it twice: a baseline before the step and the check after it, so a retry case is ["0 errors", "error …", "0 errors"]. */
   console?: string[];
 }
 
