@@ -45,7 +45,8 @@ export function WebPlay({ project }: { project: { engine: string; path: string }
     }, (e: Error) => toast(e.message));
   const play = () =>
     void api<{ url: string }>("/api/games/web-builds", { method: "POST", body: { projectId: project.path, lang: getLocale() === "he" ? "he" : "en" } }).then(async (r) => {
-      if (!isRemote() && (await openInBrowser(`${location.origin}${r.url}`, { private: true }))) return;
+      // r.url is a full address on the game origin (its own port), never KesherAI's own: a game cannot reach the app.
+      if (!isRemote() && (await openInBrowser(r.url, { private: true }))) return;
       location.assign(r.url);
     }, (e: Error) => toast(e.message));
 

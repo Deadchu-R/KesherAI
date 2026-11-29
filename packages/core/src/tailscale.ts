@@ -155,6 +155,25 @@ export class Tailscale {
     await this.run(["funnel", "--https=443", "off"]).catch(() => undefined);
   }
 
+  /**
+   * The game origin (web-build-server.ts) on its own HTTPS port: `tailscale serve --bg --https=8443` (or `funnel` when
+   * the user allowed Funnel) → the game server only. KesherAI's own 443 route is not touched.
+   *
+   * @param port - The game server's port.
+   * @param target - Where Tailscale passes requests (127.0.0.1).
+   * @param funnel - Open to the internet (only when the user allowed Funnel for KesherAI itself).
+   * @throws When Tailscale refuses (the message says why, e.g. HTTPS not turned on for the tailnet).
+   */
+  async game(port: number, target: string, funnel: boolean): Promise<void> {
+    await this.run([funnel ? "funnel" : "serve", "--bg", "--https=8443", `http://${target}:${port}`]);
+  }
+
+  /** Turns the game origin's HTTPS port off. */
+  async gameOff(): Promise<void> {
+    await this.run(["serve", "--https=8443", "off"]).catch(() => undefined);
+    await this.run(["funnel", "--https=8443", "off"]).catch(() => undefined);
+  }
+
   /** Turns it off. */
   async disable(port: number): Promise<TailscaleHttps> {
     await this.run(["serve", "--https=443", "off"]).catch(() => undefined);

@@ -250,6 +250,8 @@ export interface KesherServices {
   translator?: import("./translate.js").Translator;
   /** "Access from anywhere" (Cloudflare tunnel). */
   tunnel: Tunnel;
+  /** The game origin: web builds served on their own port (web-build-server.ts), never on KesherAI's origin. */
+  webBuilds?: import("./web-build-server.js").WebBuildServer;
   /** Ids of providers found by auto-detection (not saved in the config file). */
   autodetected: Set<string>;
   /** Persists `config` to disk. */

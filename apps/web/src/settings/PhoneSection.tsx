@@ -13,6 +13,8 @@ const APK_URL = "https://github.com/Deadchu-R/KesherAI/releases/download/android
 
 interface Remote {
   enabled: boolean; keepAwake: boolean; anywhere: boolean; token: string; port: number;
+  /** The game origin's port (web builds play there, never on KesherAI's own port); 0 when it is not running. */
+  gamePort?: number;
   tunnel: TunnelInfo & { message?: string };
   addresses: Array<{ address: string; tailscale: boolean; mac: string; broadcast: string }>;
   /** The tailnet-only HTTPS address (tailscale serve), the phone's backup path when the hub is down. */
@@ -153,6 +155,7 @@ export function PhoneSection() {
       </div>
       {qr.length > 0 && <p className="muted">{t("phoneApp")}</p>}
       {qr.length > 0 && <p className="muted">{t("firewallHint")}</p>}
+      {qr.length > 0 && !!remote.gamePort && <GamePortLine port={remote.gamePort} />}
       {qr.length > 0 && apkQr && (
         <figure className="qr">
           <img src={apkQr} alt={t("installApp")} width={140} height={140} />
@@ -162,5 +165,26 @@ export function PhoneSection() {
       )}
       <SharesSection />
     </section>
+  );
+}
+
+/**
+ * The game origin's port (games from "Play on the phone" open on their own port, so a game cannot reach KesherAI's
+ * API or the phone's key), with the one-time Windows Firewall rule for it.
+ */
+function GamePortLine({ port }: { port: number }) {
+  const he = getLocale() === "he";
+  const [note, setNote] = useState("");
+  const allow = () =>
+    void api<{ firewall: string }>("/api/games/web-origin/firewall", { method: "POST" }).then(
+      (r) => setNote(r.firewall === "declined" ? (he ? "Windows לא אישר." : "Windows did not allow it.") : he ? "מוכן." : "Ready."),
+      (e: Error) => setNote(e.message),
+    );
+  return (
+    <p className="muted small row" style={{ flexWrap: "wrap", gap: 6 }}>
+      <span>{he ? "משחקי ווב נפתחים בפורט נפרד" : "Web games open on their own port"}: <bdi className="mono">{port}</bdi></span>
+      {!isRemote() && <button type="button" onClick={allow}>{he ? "אפשר משחקים בחומת האש" : "Allow games through the firewall"}</button>}
+      {note && <span role="status">{note}</span>}
+    </p>
   );
 }

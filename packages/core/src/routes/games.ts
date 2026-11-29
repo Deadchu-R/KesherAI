@@ -143,6 +143,7 @@ export async function gamesRoutes(app: FastifyInstance, s: KesherServices, unity
       run: (exe, args, ms) => new Promise((done) => execFile(exe, args, { timeout: ms, windowsHide: true, maxBuffer: 8_000_000 }, (err, stdout, stderr) => done({ code: err ? (typeof err.code === "number" ? err.code : 1) : 0, stdout, stderr }))),
     },
     async (path) => (await found()).find((p) => typeof path === "string" && sameFolder(p.path, path)),
+    s.webBuilds,
   );
   const valuesOf = (all: Awaited<ReturnType<ValueQueue["list"]>>, p: GameProject) => all.filter((v) => v.engine === p.kind && sameFolder(v.project, p.path));
 

@@ -192,6 +192,8 @@ export async function systemRoutes(app: FastifyInstance, s: KesherServices): Pro
         tunnel: s.tunnel.status(),
         token: s.config.remote.token,
         port: s.config.port,
+        // The game origin's port (web builds; 0 when it is not running): other devices need it open like the main one.
+        gamePort: s.webBuilds?.port ?? 0,
         addresses,
         allowFunnel: s.config.remote.allowFunnel,
         // For the pairing QR: the phone keeps the tailnet-only HTTPS address as its backup path (direct-path.ts).

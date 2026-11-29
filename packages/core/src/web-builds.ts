@@ -6,10 +6,11 @@ import { isAbsolute, join, relative, resolve } from "node:path";
  * Play a game's web build from KesherAI (RESEARCH_LOG "Play a web build on the phone", 2026-11-29).
  *
  * A project's web build folder (Unity "Web"/WebGL, Godot "Web") is registered, then served read-only under
- * `/games-web/<id>/` with the headers browsers need: `application/wasm` for streaming compilation, `Content-Encoding`
+ * `/<id>/` on the game origin (web-build-server.ts: its own port, never KesherAI's origin) with the headers browsers need: `application/wasm` for streaming compilation, `Content-Encoding`
  * for pre-compressed `.br`/`.gz` files, and cross-origin isolation (COOP/COEP) when the build uses threads.
  * This file holds the parts without a server: the registry, path containment, headers, ranges, the player page and
- * the build commands, so each can be tested alone. The routes are in routes/game-web.ts.
+ * the build commands, so each can be tested alone. The API routes are in routes/game-web.ts, the file server in
+ * web-build-server.ts.
  */
 
 /** One registered build folder. */
@@ -89,7 +90,7 @@ export class WebBuilds {
  * path (symlinks resolved) must stay inside the real root. A folder answers with its index.html, never a listing.
  *
  * @param root - The build's real folder.
- * @param rel - The path after `/games-web/<id>/`, already URL-decoded ("" is the page itself).
+ * @param rel - The path after `/<id>/`, already URL-decoded ("" is the page itself).
  * @returns The real file and its size, or undefined (not found or not allowed).
  */
 export async function resolveBuildFile(root: string, rel: string): Promise<{ file: string; size: number } | undefined> {
@@ -201,13 +202,14 @@ export function playerPage(id: string, lang: "he" | "en"): string {
 </style>
 </head>
 <body>
-<iframe id="game" src="/games-web/${id}/" allow="fullscreen; autoplay; gamepad; accelerometer; gyroscope; cross-origin-isolated" allowfullscreen></iframe>
+<iframe id="game" src="/${id}/" allow="fullscreen; autoplay; gamepad; accelerometer; gyroscope; cross-origin-isolated" allowfullscreen></iframe>
 <div class="bar">
   <button type="button" id="back" aria-label="${back}">&#8592; ${back}</button>
   <button type="button" id="reload" aria-label="${reload}">&#8635;</button>
 </div>
 <script>
-  document.getElementById("back").onclick = () => { if (history.length > 1) history.back(); else location.href = "/"; };
+  // The game origin has no home page: back goes to the app's page that opened this one, else the tab closes.
+  document.getElementById("back").onclick = () => { if (history.length > 1) history.back(); else window.close(); };
   document.getElementById("reload").onclick = () => { document.getElementById("game").contentWindow.location.reload(); };
 </script>
 </body>

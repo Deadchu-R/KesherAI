@@ -419,8 +419,90 @@ export class Tunnel {
     return url;
   }
 
-  /** Stops the tunnel. */
+  /** The game origin's own quick tunnel (web-build-server.ts), while one runs. */
+  private game?: { port: number; child?: ChildProcess; url: Promise<string> };
+
+  /**
+   * A Cloudflare quick tunnel to the game server's port only (the game origin, for a phone that reached KesherAI through
+   * a Cloudflare address: one address is one origin, so the game cannot share the app's). It is started on the first
+   * use, kept while KesherAI runs, and attached (not detached): it ends with KesherAI. It forwards nothing of the app:
+   * the game server has no API, no cookies and no tokens.
+   *
+   * @param port - The game server's port.
+   * @returns Its https origin.
+   */
+  startGame(port: number): Promise<string> {
+    if (this.game && this.game.port === port && (!this.game.child || this.game.child.exitCode === null)) return this.game.url;
+    this.stopGame();
+    const game: NonNullable<Tunnel["game"]> = { port, url: Promise.resolve("") };
+    game.url = (async () => {
+      await this.install();
+      const child = spawn(this.exe, ["tunnel", "--no-autoupdate", "--url", `http://127.0.0.1:${port}`], { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+      game.child = child;
+      return new Promise<string>((resolve, reject) => {
+        let out = "";
+        const timer = setTimeout(() => reject(new Error("Cloudflare did not give the game an address within a minute. Try again.")), 60_000);
+        const look = (d: Buffer) => {
+          out = (out + d.toString()).slice(-20_000);
+          const found = tunnelUrlFrom(out);
+          const failed = tunnelFailureFrom(out);
+          if (found || failed) {
+            clearTimeout(timer);
+            if (found) resolve(found);
+            else reject(new Error(failed));
+          }
+        };
+        child.stdout?.on("data", look);
+        child.stderr?.on("data", look);
+        child.on("error", (e) => (clearTimeout(timer), reject(e)));
+        child.on("exit", (code) => {
+          clearTimeout(timer);
+          reject(new Error(`cloudflared stopped (exit code ${code}).`));
+          if (this.game === game) this.game = undefined;
+        });
+      });
+    })();
+    // A failed start is forgotten, so the next tap tries again.
+    game.url.catch(() => {
+      if (this.game === game) this.stopGame();
+    });
+    this.game = game;
+    return game.url;
+  }
+
+  /** Ends the game origin's quick tunnel and its Tailscale route, if any. */
+  stopGame(): void {
+    const g = this.game;
+    this.game = undefined;
+    g?.child?.kill();
+    if (this.gameServe) {
+      this.gameServe = undefined;
+      void this.opts.tailscale?.gameOff().catch(() => undefined);
+    }
+  }
+
+  /** Set once Tailscale passes HTTPS port 8443 to the game server (the game origin through Tailscale). */
+  private gameServe?: Promise<void>;
+
+  /**
+   * Tailscale for the game origin: `serve` (tailnet only; Funnel only when the user allowed it for KesherAI) on HTTPS
+   * port 8443 → the game server's port on 127.0.0.1. KesherAI's own 443 route is left as it is.
+   *
+   * @param port - The game server's port.
+   */
+  startGameTailscale(port: number): Promise<void> {
+    const ts = this.opts.tailscale;
+    if (!ts) return Promise.reject(new Error("Tailscale is not available here."));
+    this.gameServe ??= ts.game(port, "127.0.0.1", this.opts.allowFunnel?.() === true).catch((e: Error) => {
+      this.gameServe = undefined;
+      throw e;
+    });
+    return this.gameServe;
+  }
+
+  /** Stops the tunnel (and the game origin's routes). */
   stop(): void {
+    this.stopGame();
     if (this.funnelOn) {
       this.funnelOn = false;
       // A Funnel is closed; tailnet-only serve stays on: it is private and it is the phone's backup path when the hub is down.
@@ -447,6 +529,8 @@ export class Tunnel {
    * the address stays the same, so the phone reconnects through it.
    */
   detach(): void {
+    // The game tunnel is not kept over a restart: the game server's port may change; the phone asks again on its next tap.
+    this.stopGame();
     this.child?.unref();
     this.child = undefined;
     if (this.adopted) clearInterval(this.adopted.watch);

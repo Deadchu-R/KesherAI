@@ -145,6 +145,7 @@ import { fallbackModelList } from "./self-work-fallback.js";
 import { buildGameEngines, buildJournal, buildPipelines, buildRoutines, buildSelfWork } from "./server/build-extras.js";
 import { Study } from "./study.js";
 import { VisionService, visionServiceOf } from "./vision-service.js";
+import { WebBuildServer } from "./web-build-server.js";
 import { buildNotifier, buildTelegram, buildTunnel, setupRemoteAccess, watchDisk } from "./server/build-remote.js";
 import { TailscaleWatch } from "./tailscale-watch.js";
 
@@ -440,6 +441,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // The engine's own arguments count too: a `--temp` there is the user's sampling choice for every model.
   onModelSettings((file) => ({ ...config.engines.modelSettings[file], extra: [...config.engines.llamaServerArgs, ...(config.engines.modelSettings[file]?.extra ?? [])] }));
   const { tunnel, tailscaleCli } = buildTunnel(paths, downloads, config, persist);
+  // Web builds on their own origin (a second port; web-build-server.ts): remote phones reach it through Tailscale's
+  // port 8443 or the game's own quick tunnel, never through KesherAI's address.
+  const webBuilds = new WebBuildServer(undefined, { tailscale: (port) => tunnel.startGameTailscale(port), tunnel: (port) => tunnel.startGame(port) });
   // Closes a Funnel the user did not choose and keeps the tailnet addresses for the phone's backup path (tailscale-watch.ts).
   const tailscaleWatch = new TailscaleWatch(tailscaleCli, { port: () => config.port, allowFunnel: () => config.remote.allowFunnel, remoteOn: () => config.remote.enabled, onChange: () => helloAgain?.sayHello() });
   let helloAgain: { sayHello(): void } | undefined;
@@ -711,6 +715,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     gameCheckpoints,
     sd,
     tunnel,
+    webBuilds,
     devices,
     autodetected,
     saveConfig: persist,
@@ -1290,6 +1295,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     async listen() {
       const host = features.remote && config.remote.enabled ? "0.0.0.0" : "127.0.0.1";
       await app.listen({ port: config.port, host });
+      // The game origin: bound like the main server, on the next port (or a free one); shown in Settings › Phone.
+      if (!options.worker) await webBuilds.listen(host, config.port + 1).catch((err: Error) => console.warn(`[games] web build server: ${err.message}`));
       // Kesher Cloud: a paired PC that was on connects again when the app starts (before 0.6.402 it waited for the
       // On switch, so the hub page showed it Off). The main app only, never a worker.
       helloAgain = hub;
@@ -1332,6 +1339,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       if (services.restarting) services.tunnel.detach();
       else services.tunnel.stop();
       services.externalAgents?.close();
+      await webBuilds.close();
       mcp.close();
       devices.close();
       journal.close();

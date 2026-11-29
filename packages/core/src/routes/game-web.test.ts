@@ -4,8 +4,9 @@ import Fastify from "fastify";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { registerRemoteAuth } from "../auth.js";
+import { allowedOrigin, registerRemoteAuth } from "../auth.js";
 import { gameWebRoutes, type WebPlayDeps } from "./game-web.js";
+import { WebBuildServer } from "../web-build-server.js";
 import type { GameProject } from "../game-projects.js";
 
 async function setup(kind: GameProject["kind"] = "unity", extra: Record<string, string> = {}) {
@@ -25,54 +26,65 @@ async function setup(kind: GameProject["kind"] = "unity", extra: Record<string, 
   const project: GameProject = { kind, name: "G", path: proj };
   const app = Fastify();
   registerRemoteAuth(app, () => "secret-token-123");
-  gameWebRoutes(app, deps, async (p) => (p === proj ? project : undefined));
+  const games = new WebBuildServer(undefined, { tunnel: async () => "https://game-x.trycloudflare.com" });
+  const port = await games.listen("127.0.0.1", 47_000 + Math.floor(Math.random() * 2000));
+  gameWebRoutes(app, deps, async (p) => (p === proj ? project : undefined), games);
   await app.ready();
-  return { app, proj, calls };
+  app.addHook("onClose", () => games.close());
+  return { app, proj, calls, games, port };
 }
 
 const REMOTE = { remoteAddress: "10.0.0.7" };
 const key = { authorization: "Bearer secret-token-123" };
 
-test("register, then serve with the right headers; Range works on a plain file", async () => {
-  const { app, proj } = await setup();
-  const r = (await app.inject({ method: "POST", url: "/api/games/web-builds", payload: { projectId: proj, lang: "en" } })).json() as { id: string; url: string; threads: boolean };
-  assert.match(r.url, new RegExp(`^/games-web/${r.id}/__player\\?lang=en$`));
-  const wasm = await app.inject({ url: `/games-web/${r.id}/Build/g.wasm.br` });
-  assert.equal(wasm.headers["content-type"], "application/wasm");
-  assert.equal(wasm.headers["content-encoding"], "br");
-  assert.equal(wasm.headers["cross-origin-embedder-policy"], undefined);
-  assert.equal((await app.inject({ url: `/games-web/${r.id}/` })).body, "<html>game</html>");
-  const part = await app.inject({ url: `/games-web/${r.id}/g.pck`, headers: { range: "bytes=2-4" } });
-  assert.equal(part.statusCode, 206);
-  assert.equal(part.body, "234");
-  assert.equal(part.headers["content-range"], "bytes 2-4/10");
-  assert.equal((await app.inject({ url: `/games-web/${r.id}/g.pck`, headers: { range: "bytes=50-" } })).statusCode, 416);
-  // A pre-compressed file is always whole.
-  assert.equal((await app.inject({ url: `/games-web/${r.id}/Build/g.wasm.br`, headers: { range: "bytes=0-0" } })).statusCode, 200);
-  assert.equal((await app.inject({ url: `/games-web/${r.id}/..%2f..%2fetc/passwd` })).statusCode, 404);
-  assert.equal((await app.inject({ url: `/games-web/${r.id}/Build` })).statusCode, 404);
+test("register: the player's address is on the game origin (its own port), never KesherAI's", async () => {
+  const { app, proj, port } = await setup();
+  try {
+    const r = (await app.inject({ method: "POST", url: "/api/games/web-builds", headers: { host: "127.0.0.1:8080" }, payload: { projectId: proj, lang: "en" } })).json() as { id: string; url: string };
+    assert.equal(r.url, `http://127.0.0.1:${port}/${r.id}/__player?lang=en`);
+    const page = await fetch(r.url);
+    assert.equal(page.status, 200);
+    assert.match(await page.text(), new RegExp(`src="/${r.id}/"`));
+    assert.equal((await fetch(`http://127.0.0.1:${port}/${r.id}/`)).status, 200);
+    // Through a Cloudflare address: the game's own tunnel, not the app's.
+    const t = (await app.inject({ method: "POST", url: "/api/games/web-builds", headers: { host: "abc-def.trycloudflare.com", ...key }, payload: { projectId: proj }, ...REMOTE })).json() as { url: string };
+    assert.match(t.url, /^https:\/\/game-x\.trycloudflare\.com\/[0-9a-f]{32}\/__player\?lang=he$/);
+  } finally {
+    await app.close();
+  }
 });
 
-test("a threaded build gets COOP/COEP on the files and the player page", async () => {
-  const { app, proj } = await setup();
-  const r = (await app.inject({ method: "POST", url: "/api/games/web-builds", payload: { projectId: proj, threads: true } })).json() as { id: string; url: string };
-  const f = await app.inject({ url: `/games-web/${r.id}/g.pck` });
-  assert.equal(f.headers["cross-origin-opener-policy"], "same-origin");
-  assert.equal(f.headers["cross-origin-embedder-policy"], "require-corp");
-  const page = await app.inject({ url: r.url });
-  assert.equal(page.headers["cross-origin-embedder-policy"], "require-corp");
-  assert.match(page.body, /חזרה/);
+test("the old same-origin addresses serve nothing: a known id is sent to the game origin, an unknown one is a 404", async () => {
+  const { app, proj, port } = await setup();
+  try {
+    const r = (await app.inject({ method: "POST", url: "/api/games/web-builds", headers: { host: "127.0.0.1:8080" }, payload: { projectId: proj } })).json() as { id: string };
+    const old = await app.inject({ url: `/games-web/${r.id}/Build/g.wasm.br`, headers: { host: "127.0.0.1:8080" } });
+    assert.equal(old.statusCode, 302);
+    assert.equal(old.headers.location, `http://127.0.0.1:${port}/${r.id}/Build/g.wasm.br`);
+    assert.equal(old.body.includes("BR"), false);
+    assert.equal((await app.inject({ url: `/games-web/${"0".repeat(32)}/` })).statusCode, 404);
+  } finally {
+    await app.close();
+  }
 });
 
-test("other devices: the API needs the key; a build address needs its random id", async () => {
+test("other devices: the API needs the key", async () => {
   const { app, proj } = await setup();
-  const body = { projectId: proj };
-  assert.equal((await app.inject({ method: "POST", url: "/api/games/web-builds", payload: body, ...REMOTE })).statusCode, 401);
-  assert.equal((await app.inject({ method: "POST", url: "/api/games/web-builds", payload: body, headers: { authorization: "Bearer wrong" }, ...REMOTE })).statusCode, 401);
-  const r = (await app.inject({ method: "POST", url: "/api/games/web-builds", payload: body, headers: key, ...REMOTE })).json() as { id: string };
-  assert.equal((await app.inject({ url: `/games-web/${r.id}/`, ...REMOTE })).statusCode, 200);
-  assert.equal((await app.inject({ url: `/games-web/${"0".repeat(32)}/`, ...REMOTE })).statusCode, 404);
-  assert.equal((await app.inject({ url: "/games-web/guess/", ...REMOTE })).statusCode, 404);
+  try {
+    const body = { projectId: proj };
+    assert.equal((await app.inject({ method: "POST", url: "/api/games/web-builds", payload: body, ...REMOTE })).statusCode, 401);
+    assert.equal((await app.inject({ method: "POST", url: "/api/games/web-builds", payload: body, headers: { authorization: "Bearer wrong" }, ...REMOTE })).statusCode, 401);
+    assert.equal((await app.inject({ method: "POST", url: "/api/games/web-origin/firewall", ...REMOTE, headers: key })).statusCode, 403, "a phone cannot change the firewall");
+  } finally {
+    await app.close();
+  }
+});
+
+test("KesherAI's API refuses a page from the game origin (another port is another origin)", () => {
+  assert.equal(allowedOrigin("http://127.0.0.1:8081", "127.0.0.1:8080", "/api/chat"), false);
+  assert.equal(allowedOrigin("http://localhost:8081", "localhost:8080", "/api/chat"), false);
+  assert.equal(allowedOrigin("http://192.168.1.5:8081", "192.168.1.5:8080", "/api/chat"), false);
+  assert.equal(allowedOrigin("http://127.0.0.1:8080", "127.0.0.1:8080", "/api/chat"), true);
 });
 
 test("only a project found on this computer, and only a folder inside it", async () => {

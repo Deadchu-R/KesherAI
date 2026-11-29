@@ -26,7 +26,7 @@ import { DEFAULT_TOOL_CAP } from "@kesher/agent";
 import { blockingChats, InstallWhenFree, type FreeState } from "../install-when-free.js";
 import { feedName, newestFeed, parseRange, safeFeedFile } from "../update-feed.js";
 import { compareVersions } from "../updates.js";
-import { allowThroughFirewall, type FirewallResult } from "../firewall.js";
+import { GAME_RULE, allowThroughFirewall, type FirewallResult } from "../firewall.js";
 import { readProject } from "../unreal-install.js";
 import { findGameProjects, findScripts } from "../game-projects.js";
 import { SideChats } from "../side-chat.js";
@@ -1093,6 +1093,8 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
       s.config.remote.enabled = b.remote.enabled;
       // Let the phone through Windows Firewall (Windows asks the user once).
       if (b.remote.enabled) firewall = await allowThroughFirewall(s.config.port).catch(() => undefined);
+      // The game origin's port too (web builds play on their own port), with its own rule and the same scope.
+      if (b.remote.enabled && firewall !== "declined" && s.webBuilds?.port) await allowThroughFirewall(s.webBuilds.port, GAME_RULE).catch(() => undefined);
     }
     if (typeof b.remote?.keepAwake === "boolean") s.config.remote.keepAwake = b.remote.keepAwake;
     if (b.activeModels) {

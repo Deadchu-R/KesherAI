@@ -162,7 +162,7 @@ export type FileManifest = Record<string, string>;
 
 /** A manifest path that is safe to use in the copy: relative, no `..`, no drive, no quotes or control characters. */
 export function safeManifestPath(rel: string): boolean {
-  return !!rel && rel.length <= 260 && !/[:\\"'`$\x00-\x1f]/.test(rel) && !rel.startsWith("/") && !rel.split("/").some((p) => p === ".." || p === "." || p === "");
+  return !!rel && rel.length <= 260 && !/[:\\"'`$]/.test(rel) && ![...rel].some((ch) => ch.charCodeAt(0) < 32) && !rel.startsWith("/") && !rel.split("/").some((p) => p === ".." || p === "." || p === "");
 }
 
 /**
