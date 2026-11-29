@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { PageRead } from "./travel/site-read.js";
 import type { AskJson } from "./tool-router.js";
-import { GeminiReader, GEMINI_HOME, addToWorkList, buildPrompt, chatKind, cleanSettings, hasPrefix, parseChats, pickAsk, planFileText, scrub, signedOut, topLinks, type ReaderDeps } from "./gemini-reader.js";
+import { GeminiReader, GEMINI_HOME, addToWorkList, buildPrompt, outputRuleFrom, chatKind, cleanSettings, hasPrefix, parseChats, pickAsk, planFileText, scrub, signedOut, topLinks, type ReaderDeps } from "./gemini-reader.js";
 
 const chatLink = (n: number, id: string, title: string) => `${n}: link "${title}" → https://gemini.google.com/app/${id}`;
 const home = (...chats: Array<[string, string]>): PageRead => ({ url: GEMINI_HOME, title: "Gemini", text: "", elements: chats.map(([id, t], i) => chatLink(i + 1, id, t)) });
@@ -252,4 +252,11 @@ test("gemini reader: a result is linked to the id that asked for it, and the req
   } finally {
     await rm(s.root, { recursive: true, force: true });
   }
+});
+
+test("gemini reader: the output rule is the quoted block under 'Common ending'; a plain file is used whole", () => {
+  const file = "# Prompts\n\nCommon ending (paste at the end):\n\n> Context: a local app.\n> Output: 1) a report; 2) tasks.\n\n1. **First prompt**\n   > not this one\n";
+  assert.equal(outputRuleFrom(file), "Context: a local app. Output: 1) a report; 2) tasks.");
+  assert.equal(outputRuleFrom("Always end with a Tasks line.\n"), "Always end with a Tasks line.");
+  assert.equal(outputRuleFrom(""), "");
 });

@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { BrowserPanel } from "../BrowserPanel";
 import { RemoteBrowserView } from "../RemoteBrowserView";
+import { BROWSER_START_EVENT, takeBrowserStart } from "../open-in-browser";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -12,7 +13,13 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
  * "Open the PC's browser", the live view of that pane (RemoteBrowserView), started only by the user's tap.
  */
 export function BrowserPage() {
-  const [live, setLive] = useState(false);
+  // Started by something the user just tapped elsewhere ("Open Gemini"): the live view opens without a second tap.
+  const [live, setLive] = useState(() => isRemote() && takeBrowserStart());
+  useEffect(() => {
+    const start = () => takeBrowserStart() && setLive(true);
+    window.addEventListener(BROWSER_START_EVENT, start);
+    return () => window.removeEventListener(BROWSER_START_EVENT, start);
+  }, []);
   if (!isRemote())
     return (
       <div className="page browser-page">

@@ -77,3 +77,33 @@ export async function openInBrowser(url: string, opts: { private?: boolean } = {
   window.open(href, "_blank", "noopener,noreferrer");
   return "plain";
 }
+
+/** Sent on `window` when the browser page is already open and should start its live view (see {@link showBrowserPage}). */
+export const BROWSER_START_EVENT = "kesher:browser-start";
+const START_KEY = "kesher:browser-start";
+
+/**
+ * Goes to the Browser page (`#/browser`) for something the user just asked to see there, e.g. "Open Gemini". On the phone
+ * the page starts its live view of the PC's browser at once (the user's tap was the start); the address the PC's pane is on
+ * is in the page's address bar. Call it after the PC's pane was sent to the address.
+ */
+export function showBrowserPage(): void {
+  try {
+    sessionStorage.setItem(START_KEY, "1");
+  } catch {
+    // Storage blocked: the page just opens and the phone taps its own start button.
+  }
+  if (location.hash === "#/browser") window.dispatchEvent(new Event(BROWSER_START_EVENT));
+  else location.hash = "#/browser";
+}
+
+/** @returns Whether {@link showBrowserPage} asked for a live start since the last call (read once). */
+export function takeBrowserStart(): boolean {
+  try {
+    const v = sessionStorage.getItem(START_KEY) === "1";
+    sessionStorage.removeItem(START_KEY);
+    return v;
+  } catch {
+    return false;
+  }
+}

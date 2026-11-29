@@ -5,10 +5,10 @@
  * goes through the PC's API, so it works the same from the phone in remote. The reader only reads Gemini; nothing is sent.
  */
 import { useCallback, useEffect, useState } from "react";
-import { api } from "../api";
+import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
-import { SHOW_BROWSER_EVENT } from "../open-in-browser";
+import { SHOW_BROWSER_EVENT, showBrowserPage } from "../open-in-browser";
 import { parseReader, statusText, type ReaderData, type ReaderSettingsData } from "../research-reader-surface";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -51,8 +51,10 @@ export function ResearchPrompt({ topic = "", refText, compact }: { topic?: strin
   const openGemini = async () => {
     try {
       await api("/api/gemini-reader/open", { method: "POST" });
-      window.dispatchEvent(new Event(SHOW_BROWSER_EVENT));
-      toast(L("Gemini נפתח בדפדפן של קשר. הדביקו את הכותרת ואת הפרומפט בצ'אט חדש.", "Gemini is open in KesherAI's browser. Paste the title and the prompt into a new chat."));
+      // The PC's pane is now on Gemini. On the phone, and on the computer outside a chat, the Browser page shows it; in a chat
+      // on the computer the pane opens beside the chat.
+      if (!isRemote() && location.hash.startsWith("#/c/")) window.dispatchEvent(new Event(SHOW_BROWSER_EVENT));
+      else showBrowserPage();
     } catch (e) {
       toast((e as Error).message);
     }

@@ -1,10 +1,12 @@
 import type { AgentTool } from "@kesher/agent";
+import type { AskJson } from "../tool-router.js";
 import type { FlightPricesQuery, FlightPricesResult, FlightPricesService } from "./flights.js";
 import { flightsText, staysText } from "./format.js";
 import { cleanFlightQuery, cleanStayQuery, NO_KEY_TEXT, type TravelService } from "./service.js";
 import { cleanStaySearch, type StaySearchService, type StaysResult } from "./stays.js";
 import { cleanTourSearch, type TourSearchService, type ToursResult } from "./tours.js";
-import { TravelError, type FlightQuery, type StayQuery } from "./types.js";
+import { tripFromLink, tripFromLinkText } from "./trip-from-link.js";
+import { TravelError, type FlightQuery, type HttpFetch, type StayQuery } from "./types.js";
 import { MAX_POLLS_PER_DAY, MAX_WATCHES, watchLabel, type TravelWatches, type Watch } from "./watches.js";
 
 /**
@@ -27,6 +29,10 @@ export interface TravelToolDeps {
   stays?: StaySearchService;
   /** Tour search the same way (tours.ts); without it there is no `tour_search`. */
   tours?: TourSearchService;
+  /** HTTP fetch for `trip_from_link` (a fake in tests; the real `fetch` by default). */
+  http?: HttpFetch;
+  /** The local model's JSON call for `trip_from_link`; without a model it returns the text excerpt only. */
+  ask?: () => AskJson | undefined;
 }
 
 /** What `flight_prices` says without a Travelpayouts token (Hebrew and English; never asks for the key in the chat). */
@@ -363,6 +369,24 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
         const ok = action === "delete" ? await d.watches.remove(id) : action === "pause" || action === "resume" ? await d.watches.setPaused(id, action === "pause") : undefined;
         if (ok === undefined) return { output: "Error: action must be list, pause, resume or delete." };
         return { output: ok ? `Done: ${action} ${id}.` : `Error: no watch with id "${id}".` };
+      },
+    },
+    {
+      risk: "read",
+      spec: {
+        name: "trip_from_link",
+        description: "Read a YouTube video (its public transcript) or an article link the user pasted and list the places, dates and prices in it for the trip, with the local model. Reads only that one page: http(s), no login, no cookies.",
+        inputSchema: { type: "object", properties: { url: { type: "string", description: "The YouTube or article link the user pasted." } }, required: ["url"] },
+      },
+      async run(input, ctx) {
+        const url = String(input.url ?? "").trim();
+        if (!url) return { output: "Error: url is required." };
+        const http: HttpFetch = d.http ?? ((u, init) => fetch(u, { ...init, signal: init?.signal ?? AbortSignal.timeout(30_000) }));
+        try {
+          return { output: tripFromLinkText(await tripFromLink(url, { http, ...(d.ask ? { ask: d.ask } : {}) }, ctx.signal)) };
+        } catch (e) {
+          return { output: `Error: ${e instanceof Error ? e.message : "could not read the link."}` };
+        }
       },
     },
   ];

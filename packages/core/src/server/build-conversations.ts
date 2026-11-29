@@ -353,7 +353,8 @@ export function buildConversations(p: ConversationParts): ConversationManager {
     // Past chats: the embeddings role of the CPU pool, when set, ranks by meaning; otherwise keywords.
     pastChatTools: (convId) => pastChatTools({ library, ...(p.embedder ? { embedder: p.embedder } : {}) }, () => (convId ? library.summary(convId) : undefined)),
     // Travel search and price watches (travel/): offered when the message is about flights, hotels or a trip.
-    travelTools: () => travelTools(travel),
+    // The link reader asks the loaded model for places, dates and prices (not in a self-work worker; none loaded: the text only).
+    travelTools: () => travelTools({ ...travel, ask: () => (worker ? undefined : engineAsk({ baseUrl: () => engine.baseUrl, apiKey: engine.apiKey, ready: () => engine.status().running && !!engine.status().modelPath, slots: () => engine.slots(), parallelChats: () => engine.parallelChats(), maxTokens: 1500 })) }),
     ...(p.readerTools ? { readerTools: p.readerTools } : {}),
     // None in an incognito chat: a timer is written to disk (scan 65).
     // The chat's canvas and its slide deck (design DeckEditor): none in an incognito chat.

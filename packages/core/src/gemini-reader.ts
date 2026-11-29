@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { appendFile, mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
-import { basename, isAbsolute, join } from "node:path";
+import { basename, dirname, isAbsolute, join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
 import { askJson } from "./ask-json.js";
 import { slugOf } from "./task-inbox.js";
@@ -393,6 +393,24 @@ export const DEFAULT_OUTPUT_RULE = "Answer as a report: what each competitor doe
 const KESHER_CONTEXT = "KesherAI is an open-source, local-first AI app for the computer and the phone (chat, images, video, audio, coding agents, a built-in browser). Its code and plans are public on GitHub.";
 
 /**
+ * The common output rule of docs/GEMINI_RESEARCH_PROMPTS.md: the quoted block under "Common ending" (its `>` marks removed).
+ * Without such a block the whole text is returned (and {@link buildPrompt} cuts it), without text the default rule is used.
+ *
+ * @param file - The text of GEMINI_RESEARCH_PROMPTS.md (or empty).
+ * @returns The rule text, or an empty string.
+ */
+export function outputRuleFrom(file: string): string {
+  const at = file.search(/common ending/i);
+  const lines = (at >= 0 ? file.slice(at) : "").split("\n").slice(1);
+  const quoted: string[] = [];
+  for (const l of lines) {
+    if (/^\s*>/.test(l)) quoted.push(l.replace(/^\s*>\s?/, ""));
+    else if (quoted.length) break;
+  }
+  return quoted.length ? quoted.join(" ").replace(/\s+/g, " ").trim() : file.trim();
+}
+
+/**
  * The text of a generated prompt and the chat's title.
  *
  * @param p.id - The prompt's number.
@@ -514,7 +532,7 @@ export class GeminiReader {
     if (kind === "research" && !topic) throw new Error("Say what to research.");
     const id = ++this.saved.counter;
     const lay = this.layout(await this.target());
-    const rule = await readFile(join(lay.research, "..", "GEMINI_RESEARCH_PROMPTS.md"), "utf8").catch(() => "");
+    const rule = outputRuleFrom(await readFile(join(dirname(lay.log), "GEMINI_RESEARCH_PROMPTS.md"), "utf8").catch(() => ""));
     const made = buildPrompt({ id, kind, topic, rule });
     const ref = oneLine(input.ref, 120);
     this.saved.requests[String(id)] = { id, kind, title: made.title, topic, ...(ref ? { ref } : {}), at: this.now(), status: "asked" };
