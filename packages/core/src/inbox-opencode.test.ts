@@ -782,7 +782,9 @@ test("ghostcli: a task given to GhostCLI runs on it as its own executor (own cou
   const { root, repo } = await setup({ "c-20261126-41": TASK("c-20261126-41", "opencode"), "c-20261126-42": TASK("c-20261126-42", "opencode").replace("Add a clear button", "Rotate the API token") });
   const { coder, runs } = fakeCoder({ listed: ["opencode-go/mimo-v2.6-flash"], free: { ghostcli: ["ghostcli/claude-opus-5-5"] } });
   // The quota failover is off here: this test gives the task to GhostCLI by hand (the failover test is further down).
-  const { inbox } = inboxFor(repo, root, coder, { opencode: { enabled: true, useRelay: false, dailyCap: 0 }, failover: { enabled: false } });
+  // GhostCLI tells its task's start and end even with "run finished" off: its end note carries no switch kind (29.11).
+  const told: Array<{ title: string; kind: unknown }> = [];
+  const { inbox } = inboxFor(repo, root, coder, { opencode: { enabled: true, useRelay: false, dailyCap: 0 }, failover: { enabled: false } }, () => Date.now(), { notify: (title, _b, o) => void told.push({ title, kind: (o as { kind?: unknown } | undefined)?.kind }) });
   try {
     await inbox.sync();
     await inbox.reassign("c-20261126-41", "ghostcli");
@@ -802,6 +804,10 @@ test("ghostcli: a task given to GhostCLI runs on it as its own executor (own cou
     const st = await inbox.state(true);
     assert.equal(st.ghostcli?.used, 1, "counted on GhostCLI");
     assert.equal(st.opencode?.used, 0, "not on OpenCode Go");
+    assert.ok(told.some((n) => /GhostCLI/.test(n.title) && /התחיל/.test(n.title)), "a start note");
+    const end = told.find((n) => n.title.includes("c-20261126-41"));
+    assert.ok(end, "an end note");
+    assert.equal(end.kind, undefined, "not held back by the run-finished switch");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -1775,7 +1775,7 @@ export class TaskInbox {
       this.saved.lastError = `Could not write the result: ${(e as Error).message.slice(0, 160)}`;
     });
     await this.save();
-    this.d.notify(`${endIcon(status)} ${t.id} ${endWord(t, status)}`, endBody(t, status), { path: `#/task-inbox/${t.id}`, kind: endKind(status) });
+    this.d.notify(`${endIcon(status)} ${t.id} ${endWord(t, status)}`, endBody(t, status), { path: `#/task-inbox/${t.id}`, kind: runEndKind(t, status) });
     rememberFail(t, status, this.now());
     await this.save();
     await this.retryLater(t);
@@ -2304,7 +2304,9 @@ export class TaskInbox {
           void this.pumpGhostcli();
           void this.pumpOpencode();
         }
-        if (was !== ok && (was !== undefined || ok)) this.d.notify(ok ? `✓ ${r.name} עונה` : `✕ ${r.name} לא עונה`, ok ? `${opencodeModelName(model)} answered in ${Math.round((this.now() - t0) / 1000)} s; heavy tasks go to it again.` : `${note}. No tasks go to it until it answers again (checked every 15 minutes until it answers).`, { path: "#/settings/task-inbox" });
+        // GhostCLI: the check runs and is logged (the GhostCLI card shows it) but never notifies; Roee gets only its
+        // tasks' start and end (29.11).
+        if (r.id !== "ghostcli" && was !== ok && (was !== undefined || ok)) this.d.notify(ok ? `✓ ${r.name} עונה` : `✕ ${r.name} לא עונה`, ok ? `${opencodeModelName(model)} answered in ${Math.round((this.now() - t0) / 1000)} s; heavy tasks go to it again.` : `${note}. No tasks go to it until it answers again (checked every 15 minutes until it answers).`, { path: "#/settings/task-inbox" });
       }
     } finally {
       this.probing = false;
@@ -4114,7 +4116,7 @@ export class TaskInbox {
     // An Antigravity task's end is told by the freed-slot notification (slotFreed), one per slot.
     if (t.runBy === "claude") this.d.notify(`${icon} Claude Code ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: endKind(status) });
     else if (t.runBy === "opencode") this.d.notify(`${icon} OpenCode Go ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: endKind(status) });
-    else if (t.runBy !== "antigravity") this.d.notify(`${icon} ${t.id} ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: endKind(status) });
+    else if (t.runBy !== "antigravity") this.d.notify(`${icon} ${t.id} ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: runEndKind(t, status) });
     rememberFail(t, status, this.now());
     await this.save();
     await this.retryLater(t);
@@ -4380,6 +4382,12 @@ export function requeueSearchFailures(tasks: InboxTaskView[], now: number): stri
 /** The icon of a task's end notice. */
 /** Which notification switch a run's end belongs to: a success is "done"; every other end (failed, partial, out of quota) is a failure. */
 const endKind = (status: InboxStatus): RunNoteKind => (status === "done" ? "run-done" : "run-failed");
+
+/**
+ * The notification kind for a task run's end. A GhostCLI task always tells when it ends, even with "run finished" off
+ * (Roee, 29.11: from GhostCLI he wants only "started" and "finished", no availability notes); others follow the switches.
+ */
+const runEndKind = (t: { runBy?: string }, status: InboxStatus): ReturnType<typeof endKind> | undefined => (t.runBy === "ghostcli" ? undefined : endKind(status));
 
 const endIcon = (status: InboxStatus): string => (status === "done" ? "✓" : status === "deferred-quota" ? "⏸" : status === "partial" ? "◐" : "✕");
 
