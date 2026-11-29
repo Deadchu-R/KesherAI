@@ -65,6 +65,9 @@ import { memoryRoutes } from "../routes/memory.js";
 import { healthRoutes } from "../routes/health.js";
 import { logRoutes } from "../routes/logs.js";
 import { travelRoutes } from "../routes/travel.js";
+import { travelPageRoutes } from "../routes/travel-page.js";
+import { engineAsk } from "../tool-router.js";
+import { travelTools } from "../travel/index.js";
 import { geminiReaderRoutes } from "../routes/gemini-reader.js";
 import type { buildTravel } from "../travel/index.js";
 import { webSearchCheckRoutes } from "../routes/web-search-check.js";
@@ -166,6 +169,8 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   logRoutes(app, services);
   await webSearchCheckRoutes(app, services);
   await travelRoutes(app, services, travel.watches, travel.service.rates);
+  // The Travel page's searches run the chat's own travel tools (same rules, same providers).
+  travelPageRoutes(app, () => travelTools({ ...travel, ask: () => (services.worker ? undefined : engineAsk({ baseUrl: () => services.engine.baseUrl, apiKey: services.engine.apiKey, ready: () => services.engine.status().running && !!services.engine.status().modelPath, slots: () => services.engine.slots(), parallelChats: () => services.engine.parallelChats(), maxTokens: 1500 })) }), () => travel.flights);
   if (services.geminiReader) await geminiReaderRoutes(app, services.geminiReader);
   await hfTokenRoutes(app, services);
   await freeCloudRoutes(app, services);

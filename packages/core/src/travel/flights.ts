@@ -1,4 +1,5 @@
 import { readFile, writeFile } from "node:fs/promises";
+import { buildGrid, gridAxes, monthsOf, type FlightGrid, type GridEntry } from "./flight-grid.js";
 import { monthCalendar, splitSearch, type CalendarDay, type FlightOption } from "./split-search.js";
 import { arr, obj, str, TravelError, type HttpFetch } from "./types.js";
 
@@ -65,6 +66,11 @@ export interface FlightPrices {
    * @throws TravelError "http" (with a message safe to show) or "rate-limited" (with `retryAfterMs`).
    */
   month(q: MonthQuery, signal?: AbortSignal): Promise<Fare[]>;
+  /**
+   * Every fare of the month pair with its return day (up to a thousand, cheapest first, not reduced to one per day):
+   * what the date grid is made of. Absent when the source cannot give them.
+   */
+  pairs?(q: MonthQuery, signal?: AbortSignal): Promise<Fare[]>;
 }
 
 /** A 429: when to ask again. */
@@ -168,18 +174,23 @@ export function parseTravelpayoutsFare(raw: unknown): Fare | undefined {
  */
 export function travelpayouts(o: { token: string; http: HttpFetch; now?: () => number }): FlightPrices {
   const now = o.now ?? Date.now;
+  /** One `prices_for_dates` request: the fares as the API gives them (cheapest first). */
+  const fares = async (q: MonthQuery, signal?: AbortSignal): Promise<Fare[]> => {
+    const p = new URLSearchParams({ origin: q.from, destination: q.to, departure_at: q.month, ...(q.returnMonth ? { return_at: q.returnMonth } : {}), one_way: q.returnMonth ? "false" : "true", direct: "false", sorting: "price", limit: "1000", page: "1", currency: q.currency.toLowerCase() });
+    const res = await o.http(`${TRAVELPAYOUTS_URL}?${p.toString()}`, { headers: { "X-Access-Token": o.token, Accept: "application/json" }, signal: timeoutSignal(signal) });
+    if (res.status === 429) throw new RateLimitedError(retryAfterMs(res.headers?.get("retry-after"), now()));
+    if (res.status === 401 || res.status === 403) throw new TravelError("http", "Travelpayouts refused the token (check it in Settings › Travel).");
+    if (!res.ok) throw new TravelError("http", `Travelpayouts: HTTP ${res.status}.`);
+    const body = obj(await res.json().catch(() => ({})));
+    if (body.success === false) throw new TravelError("http", `Travelpayouts: ${str(body.error).slice(0, 160) || "the search failed"}.`);
+    return arr(body.data).map(parseTravelpayoutsFare).filter((f): f is Fare => !!f);
+  };
   return {
     label: "Travelpayouts",
     async month(q, signal) {
-      const p = new URLSearchParams({ origin: q.from, destination: q.to, departure_at: q.month, ...(q.returnMonth ? { return_at: q.returnMonth } : {}), one_way: q.returnMonth ? "false" : "true", direct: "false", sorting: "price", limit: "1000", page: "1", currency: q.currency.toLowerCase() });
-      const res = await o.http(`${TRAVELPAYOUTS_URL}?${p.toString()}`, { headers: { "X-Access-Token": o.token, Accept: "application/json" }, signal: timeoutSignal(signal) });
-      if (res.status === 429) throw new RateLimitedError(retryAfterMs(res.headers?.get("retry-after"), now()));
-      if (res.status === 401 || res.status === 403) throw new TravelError("http", "Travelpayouts refused the token (check it in Settings › Travel).");
-      if (!res.ok) throw new TravelError("http", `Travelpayouts: HTTP ${res.status}.`);
-      const body = obj(await res.json().catch(() => ({})));
-      if (body.success === false) throw new TravelError("http", `Travelpayouts: ${str(body.error).slice(0, 160) || "the search failed"}.`);
-      return bestPerDay(arr(body.data).map(parseTravelpayoutsFare).filter((f): f is Fare => !!f));
+      return bestPerDay(await fares(q, signal));
     },
+    pairs: fares,
   };
 }
 
@@ -381,6 +392,10 @@ export interface FlightPricesQuery {
   currency2?: string;
   /** Hub cities for self-made connections (at most 3). */
   hubs?: string[];
+  /** Round trip with set days: the date grid is made around them (`spreadDays` each way, 1-7, default 3) instead of over the whole months. */
+  depart?: string;
+  back?: string;
+  spreadDays?: number;
 }
 
 /** The price calendar and the options, as the chat surface (T1) renders them. Prices are in `currency`. */
@@ -403,6 +418,8 @@ export interface FlightPricesResult {
   /** Cheapest first (split-search.ts). */
   options: FlightOption[];
   hubs: string[];
+  /** Return trips: the date grid (rows = departure days, columns = return days, cheapest round trip in each cell). */
+  grid?: FlightGrid;
   /** Oldest data used, ms. */
   fetchedAt: number;
   /** Some data were older than an hour (served while Travelpayouts asked to wait). */
@@ -450,6 +467,66 @@ export class FlightPricesService {
     return !!this.source();
   }
 
+  private readonly pairCache = new Map<string, { at: number; fares: Fare[] }>();
+
+  /** One month pair's fares with their return days, kept for an hour so a second look does not ask again. */
+  private async pairs(src: FlightPrices, q: MonthQuery, signal?: AbortSignal): Promise<Fare[]> {
+    const key = `${q.from}|${q.to}|${q.month}|${q.returnMonth ?? ""}`;
+    const hit = this.pairCache.get(key);
+    if (hit && Date.now() - hit.at < FLIGHTS_TTL_MS) return hit.fares;
+    const fares = await (src.pairs ?? src.month).call(src, q, signal);
+    if (this.pairCache.size >= 40) this.pairCache.delete(this.pairCache.keys().next().value as string);
+    this.pairCache.set(key, { at: Date.now(), fares });
+    return fares;
+  }
+
+  /**
+   * The fares of exact days (one way, or a return trip), cheapest first: what the flights search merges with the other
+   * sources (Travelpayouts' `prices_for_dates` for those days).
+   *
+   * @param q - The route and days.
+   * @param signal - Stops the request.
+   * @returns The fares (none when nobody searched that day lately).
+   * @throws TravelError "no-key" without a token; the source's errors.
+   */
+  async exact(q: { from: string; to: string; depart: string; return?: string }, signal?: AbortSignal): Promise<Fare[]> {
+    const src = this.source();
+    if (!src) throw new TravelError("no-key", "No Travelpayouts token is set.");
+    const fares = await this.pairs(src, { from: q.from, to: q.to, month: q.depart, ...(q.return ? { returnMonth: q.return } : {}), currency: "USD" }, signal);
+    return fares.filter((f) => f.date === q.depart && (!q.return || f.returnDate === q.return)).sort((a, b) => a.price - b.price);
+  }
+
+  /**
+   * The date grid of a return trip from Travelpayouts' fares: one request for each departure month against each return
+   * month on the axes (at most four).
+   *
+   * @param g - The route and either the chosen days with a spread or the two months.
+   * @param signal - Stops the requests.
+   * @param extra - Entries from other sources (the browser's pages) to put in the same grid.
+   * @returns The grid and the parts that failed.
+   * @throws TravelError "no-key" without a token; the first error when every request failed.
+   */
+  async grid(g: { from: string; to: string; currency2?: string } & ({ depart: string; back: string; spread?: number } | { month: string; returnMonth: string }), signal?: AbortSignal, extra: readonly GridEntry[] = []): Promise<{ grid: FlightGrid; errors: string[]; fetchedAt: number; second?: { currency: string; rate: number; date: string; stale: boolean } | null }> {
+    const src = this.source();
+    if (!src) throw new TravelError("no-key", "No Travelpayouts token is set.");
+    const today = new Date().toISOString().slice(0, 10);
+    const axes = gridAxes("depart" in g ? { depart: g.depart, back: g.back, spread: g.spread ?? 3, today } : { month: g.month, returnMonth: g.returnMonth, today });
+    const depMonths = monthsOf(axes.departDates);
+    const retMonths = monthsOf(axes.returnDates);
+    const jobs = depMonths.flatMap((dm) => retMonths.filter((rm) => rm >= dm).map((rm) => () => this.pairs(src, { from: g.from, to: g.to, month: dm, returnMonth: rm, currency: "USD" }, signal)));
+    const settled = await pool(jobs, 3);
+    const errors: string[] = [];
+    const entries: GridEntry[] = [...extra];
+    for (const r of settled) {
+      if (r.status === "rejected") errors.push(r.reason instanceof TravelError ? r.reason.message : "Travelpayouts: the grid prices failed.");
+      else for (const f of r.value) if (f.returnDate) entries.push({ depart: f.date, back: f.returnDate, price: f.price, source: "travelpayouts", transfers: f.transfers, airline: f.airline, ...(f.url ? { url: f.url } : {}) });
+    }
+    if (settled.length && settled.every((r) => r.status === "rejected")) throw (settled[0] as PromiseRejectedResult).reason;
+    const chosen = "depart" in g ? { depart: g.depart, back: g.back } : undefined;
+    const rate = g.currency2 && g.currency2 !== "USD" ? await this.rates.usdTo(g.currency2).catch(() => undefined) : undefined;
+    return { grid: buildGrid(axes, entries, chosen), errors: [...new Set(errors)], fetchedAt: Date.now(), ...(g.currency2 && g.currency2 !== "USD" ? { second: rate ? { currency: g.currency2, ...rate } : null } : {}) };
+  }
+
   /**
    * The calendar and the ranked options for a route and month.
    *
@@ -487,6 +564,17 @@ export class FlightPricesService {
       const i = main.length + k * 3;
       return { hub, first: take(i, `${q.from}→${hub}`), second: [...take(i + 1, `${hub}→${q.to}`), ...take(i + 2, `${hub}→${q.to} (${nextMonth(q.month)})`)] };
     });
+    // A return trip also gets its date grid (a failure here never fails the calendar).
+    let grid: FlightGrid | undefined;
+    if (back && src.pairs) {
+      try {
+        const g = await this.grid(q.depart && q.back ? { from: q.from, to: q.to, depart: q.depart, back: q.back, ...(q.spreadDays ? { spread: q.spreadDays } : {}) } : { from: q.from, to: q.to, month: q.month, returnMonth: back }, signal);
+        grid = g.grid;
+        errors.push(...g.errors);
+      } catch (e) {
+        errors.push(e instanceof TravelError ? e.message : "The date grid failed.");
+      }
+    }
     const options = splitSearch({ from: q.from, to: q.to, returnTrip: !!back, out, ...(backFares ? { back: backFares } : {}), ...(roundTrips ? { roundTrips } : {}), hubs: hubData });
     return {
       from: q.from,
@@ -498,6 +586,7 @@ export class FlightPricesService {
       calendar: { out: monthCalendar(out), ...(back ? { back: monthCalendar(backFares ?? []), roundTrip: monthCalendar(roundTrips ?? []) } : {}) },
       options,
       hubs,
+      ...(grid ? { grid } : {}),
       fetchedAt: Math.min(...used.map((u) => u.fetchedAt)),
       stale: used.some((u) => u.stale),
       errors,

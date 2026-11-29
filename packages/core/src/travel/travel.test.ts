@@ -256,7 +256,7 @@ test("tools: search and watch end to end with a fake network; no key says where 
   assert.match(w, /^Watching .* · flight · TLV → FCO/);
   assert.match((await run("travel_watches", {})).output, /under ₪1200/);
   s = settings({ amadeusKey: undefined, amadeusSecret: undefined });
-  assert.equal((await run("travel_search_flights", { to: "FCO", depart: future })).output, NO_KEY_TEXT);
+  assert.match((await run("travel_search_flights", { to: "FCO", depart: future })).output, /^Flight search needs a free Travelpayouts key/);
   assert.equal((await run("travel_watch", { kind: "flight", to: "FCO", depart: future })).output, NO_KEY_TEXT);
 });
 

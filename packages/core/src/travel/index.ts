@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { FlightSiteSearch } from "./flight-sites.js";
 import { EcbRates, FlightPriceStore, FlightPricesService, travelpayouts } from "./flights.js";
 import { IlsRates } from "./ils.js";
 import type { PrivateReader } from "./site-read.js";
@@ -12,6 +13,7 @@ export { travelTools, TRAVEL_NOTE } from "./tools.js";
 export { TravelService, type TravelSettings } from "./service.js";
 export { TravelWatches, type Watch } from "./watches.js";
 export { FlightPricesService, type FlightPricesResult } from "./flights.js";
+export { FlightSiteSearch, type FlightRowsResult } from "./flight-sites.js";
 export { StaySearchService, type StaysResult } from "./stays.js";
 export { TourSearchService, type ToursResult } from "./tours.js";
 export { tripFromLink, tripFromLinkText, type TripFromLinkResult, type TripPlace } from "./trip-from-link.js";
@@ -39,7 +41,7 @@ export function buildTravel(
   notify: (title: string, body: string) => Promise<void>,
   http: HttpFetch = realFetch,
   browser: { reader: () => PrivateReader | undefined; log?: (host: string, ok: boolean, note: string) => void } = { reader: () => undefined },
-): { service: TravelService; watches: TravelWatches; flights: FlightPricesService; stays: StaySearchService; tours: TourSearchService } {
+): { service: TravelService; watches: TravelWatches; flights: FlightPricesService; flightSites: FlightSiteSearch; stays: StaySearchService; tours: TourSearchService } {
   const service = new TravelService(settings, http, new IlsRates(http, join(dir, "travel-rates.json")));
   const watches = new TravelWatches(join(dir, "travel-watches.json"), {
     notify,
@@ -58,9 +60,10 @@ export function buildTravel(
     new FlightPriceStore(join(dir, "travel-flight-prices.json")),
     ecb,
   );
+  const flightSites = new FlightSiteSearch({ reader: browser.reader, rates: ecb, log: browser.log });
   const stays = new StaySearchService({ reader: browser.reader, rates: ecb, log: browser.log });
   const tours = new TourSearchService({ reader: browser.reader, rates: ecb, log: browser.log });
-  return { service, watches, flights, stays, tours };
+  return { service, watches, flights, flightSites, stays, tours };
 }
 
 /** The cheapest offer of a watch's search, in shekels, or why there is none. */

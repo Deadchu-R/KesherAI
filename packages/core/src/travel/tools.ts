@@ -1,6 +1,8 @@
 import type { AgentTool } from "@kesher/agent";
 import type { AskJson } from "../tool-router.js";
-import type { FlightPricesQuery, FlightPricesResult, FlightPricesService } from "./flights.js";
+import type { Fare, FlightPricesQuery, FlightPricesResult, FlightPricesService } from "./flights.js";
+import { buildGrid, gridAxes, type FlightGrid, type GridEntry } from "./flight-grid.js";
+import { FLIGHT_SITES, flightRowsText, flightSiteLinks, mergeFlightRows, rowFromOffer, type FlightRow, type FlightRowsResult, type FlightSiteSearch, type FlightSource } from "./flight-sites.js";
 import { flightsText, staysText } from "./format.js";
 import { cleanFlightQuery, cleanStayQuery, NO_KEY_TEXT, type TravelService } from "./service.js";
 import { cleanStaySearch, type StaySearchService, type StaysResult } from "./stays.js";
@@ -18,7 +20,7 @@ import { MAX_POLLS_PER_DAY, MAX_WATCHES, watchLabel, type TravelWatches, type Wa
 
 /** The one line the model gets when these tools are offered (the group's words decide when that is). */
 export const TRAVEL_NOTE =
-  "Travel: for the cheapest days of a month (price calendar, split tickets, self-transfer via a hub) use flight_prices; for flights or hotels on set dates use travel_search_flights / travel_search_stays (prices come back in shekels with the original currency; ★ marks El Al, Israir, Arkia); for where to sleep (hotel, hostel, dorm, apartment; near a place or the cheapest) use stay_search, and for organized tours and places to visit use tour_search: flights, stays and tours are three separate searches, run only the one the user asked for unless they ask for more; offer travel_watch for a price alert. You only search: never book, pay or enter card details, and say so if asked to.";
+  "Travel: for the cheapest days of a month (price calendar, split tickets, self-transfer via a hub) use flight_prices; for flights on set dates use travel_search_flights (merges the airline APIs, Travelpayouts and Google Flights / Skyscanner / Kayak read in the private browser, each row with its source; no key needed when the private browser is there; ★ marks El Al, Israir, Arkia) and for hotels travel_search_stays (prices in shekels with the original currency); for where to sleep (hotel, hostel, dorm, apartment; near a place or the cheapest) use stay_search, and for organized tours and places to visit use tour_search: flights, stays and tours are three separate searches, run only the one the user asked for unless they ask for more; offer travel_watch for a price alert. You only search: never book, pay or enter card details, and say so if asked to.";
 
 /** What the tools need. */
 export interface TravelToolDeps {
@@ -26,6 +28,8 @@ export interface TravelToolDeps {
   watches: TravelWatches;
   /** The month price calendar (flights.ts); without it there is no `flight_prices`. */
   flights?: FlightPricesService;
+  /** Flights read from Google Flights, Skyscanner and Kayak in the private browser (flight-sites.ts); without it only the keys' sources. */
+  flightSites?: FlightSiteSearch;
   /** Stay search by links and the private browser's first results page (stays.ts); without it there is no `stay_search`. */
   stays?: StaySearchService;
   /** Tour search the same way (tours.ts); without it there is no `tour_search`. */
@@ -41,6 +45,36 @@ export interface TravelToolDeps {
 /** What `flight_prices` says without a Travelpayouts token (Hebrew and English; never asks for the key in the chat). */
 export const FLIGHT_PRICES_NO_KEY =
   "לוח מחירי הטיסות צריך מפתח Travelpayouts חינמי: יש להוסיף אותו בהגדרות › נסיעות (לא בצ'אט). · The flight price calendar needs a free Travelpayouts key: add it in Settings › Travel (not in the chat).";
+
+/** The sources `travel_search_flights` may be told to use. */
+export const FLIGHT_SOURCE_NAMES = ["providers", "travelpayouts", ...FLIGHT_SITES] as const;
+type FlightSourceName = (typeof FLIGHT_SOURCE_NAMES)[number];
+
+/**
+ * Checks the `sources` of a flights search.
+ *
+ * @param raw - What the model gave (a list of source names); empty or absent means all of them.
+ * @returns The set of sources.
+ * @throws TravelError "bad-input" for a name that is not a source.
+ */
+export function cleanFlightSources(raw: unknown): ReadonlySet<FlightSourceName> {
+  if (raw === undefined || raw === null || (Array.isArray(raw) && raw.length === 0)) return new Set(FLIGHT_SOURCE_NAMES);
+  if (!Array.isArray(raw)) throw new TravelError("bad-input", `sources must be a list of: ${FLIGHT_SOURCE_NAMES.join(", ")}.`);
+  const out = new Set<FlightSourceName>();
+  for (const v of raw) {
+    const n = String(v).trim().toLowerCase() as FlightSourceName;
+    if (!FLIGHT_SOURCE_NAMES.includes(n)) throw new TravelError("bad-input", `sources must be a list of: ${FLIGHT_SOURCE_NAMES.join(", ")}.`);
+    out.add(n);
+  }
+  return out;
+}
+
+/**
+ * What `travel_search_flights` says when no source is available at all: no Travelpayouts key (the free one, named first),
+ * no airline key and no private browser on this computer. Never said when any source can answer.
+ */
+export const FLIGHTS_NO_SOURCE =
+  "Flight search needs a free Travelpayouts key: add it in Settings › Travel (not in the chat). An Amadeus or Duffel key works too, and so does KesherAI's private browser on the computer (Google Flights, Skyscanner, Kayak).";
 
 const CODE = /^[A-Z]{2,3}$/;
 const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -68,12 +102,34 @@ export function cleanFlightPricesQuery(raw: Record<string, unknown>, origin: str
   const from = code(raw.from || origin, "from");
   const to = code(raw.to, "to");
   if (from === to) throw new TravelError("bad-input", "from and to are the same.");
-  const m = month(raw.month, "month");
   const d = new Date(now);
   const thisMonth = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+  const day = (v: unknown, what: string) => {
+    const x = String(v ?? "").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(x) || Number.isNaN(Date.parse(`${x}T00:00:00Z`))) throw new TravelError("bad-input", `${what} must be a date, YYYY-MM-DD.`);
+    return x;
+  };
+  // Set days (with a return) make the date grid around them; otherwise the month decides.
+  let depart: string | undefined;
+  let back: string | undefined;
+  if (raw.depart) {
+    depart = day(raw.depart, "depart");
+    if (raw.return) {
+      back = day(raw.return, "return");
+      if (back <= depart) throw new TravelError("bad-input", "return is not after depart.");
+    }
+  }
+  const m = depart ? depart.slice(0, 7) : month(raw.month, "month");
   if (m < thisMonth) throw new TravelError("bad-input", `${m} is in the past.`);
   const q: FlightPricesQuery = { from, to, month: m };
-  if (raw.return_month) {
+  if (depart && back) {
+    q.depart = depart;
+    q.back = back;
+    q.returnMonth = back.slice(0, 7);
+    const spread = Math.round(Number(raw.spread_days ?? 3));
+    if (raw.spread_days !== undefined && !(spread >= 1 && spread <= 7)) throw new TravelError("bad-input", "spread_days must be 1 to 7.");
+    q.spreadDays = spread >= 1 && spread <= 7 ? spread : 3;
+  } else if (raw.return_month) {
     const r = month(raw.return_month, "return_month");
     if (r < m) throw new TravelError("bad-input", "return_month is before month.");
     q.returnMonth = r;
@@ -161,6 +217,58 @@ export function toursSearchText(r: ToursResult): string {
   return lines.join("\n");
 }
 
+/** @returns "HH:MM" from an ISO time with an offset ("2027-03-12T06:10:00+02:00"), else undefined. */
+const clockOf = (iso: string | undefined): string | undefined => (iso ? /T(\d{2}:\d{2})/.exec(iso)?.[1] : undefined);
+
+/**
+ * A Travelpayouts fare of the asked days as a row (its time is the departure's; it knows no arrival time).
+ *
+ * @param f - The fare (`prices_for_dates`).
+ */
+function rowFromFare(f: Fare): FlightRow {
+  const t = clockOf(f.departAt);
+  const tb = clockOf(f.returnAt);
+  return {
+    id: `travelpayouts-${f.date}-${f.returnDate ?? ""}-${f.flightNumber || f.airline}-${Math.round(f.price)}`,
+    source: "travelpayouts",
+    airline: f.airline,
+    out: { ...(t ? { depart: t } : {}), stops: f.transfers, ...(f.minutes !== undefined ? { minutes: f.minutes } : {}) },
+    ...(f.returnDate ? { back: { ...(tb ? { depart: tb } : {}), stops: f.returnTransfers ?? 0 } } : {}),
+    price: f.price,
+    currency: "USD",
+    ...(f.url ? { url: f.url } : {}),
+  };
+}
+
+/**
+ * The date grid of a return trip for the exact-dates search: Travelpayouts' prices around the days when its key is set
+ * (the sites' price for the asked pair joins it), otherwise just the asked pair from the sites, the rest empty.
+ *
+ * @param q - The flight query (with a return).
+ * @param flights - The month prices service.
+ * @param useTp - Travelpayouts is on for this search.
+ * @param siteRows - What the sites' pages gave.
+ * @param signal - Stops the requests.
+ * @param errors - Collects what failed.
+ * @returns The grid, or undefined when nothing priced a cell.
+ */
+async function gridFor(q: FlightQuery, flights: FlightPricesService | undefined, useTp: boolean, siteRows: readonly FlightRow[], signal: AbortSignal, errors: string[]): Promise<FlightGrid | undefined> {
+  const best = siteRows.filter((r) => r.currency === "USD").sort((a, b) => a.price - b.price)[0];
+  const extra: GridEntry[] = best && q.return ? [{ depart: q.depart, back: q.return, price: best.price, source: best.source, transfers: best.out.stops, ...(best.airline ? { airline: best.airline } : {}), ...(best.url ? { url: best.url } : {}) }] : [];
+  if (useTp && flights && q.return) {
+    try {
+      const g = await flights.grid({ from: q.from, to: q.to, depart: q.depart, back: q.return }, signal, extra);
+      errors.push(...g.errors);
+      return Object.keys(g.grid.cells).length ? g.grid : undefined;
+    } catch (e) {
+      errors.push(e instanceof TravelError ? e.message : "The date grid failed.");
+    }
+  }
+  if (!extra.length || !q.return) return undefined;
+  const today = new Date().toISOString().slice(0, 10);
+  return buildGrid(gridAxes({ depart: q.depart, back: q.return, spread: 3, today }), extra, { depart: q.depart, back: q.return });
+}
+
 /** @returns A model-facing error line for a thrown error. */
 function failure(e: unknown): { output: string } {
   if (e instanceof TravelError) return { output: e.code === "no-key" ? NO_KEY_TEXT : `Error: ${e.message}` };
@@ -202,18 +310,21 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
           risk: "read",
           spec: {
             name: "flight_prices",
-            description: "Month flight price calendar (search only, no booking): the cheapest price per day for a route and month (one-way, or return with return_month), and the cheapest ways to make the trip, ranked: direct, one ticket with a connection, return ticket, two separate one-ways, and self-made connections through hub cities split by 0-3 days (separate tickets: always tell the user the risks). Prices in USD, plus currency2 (e.g. ILS) beside them. Use for 'when is it cheapest in March' style questions; the user sees the calendar.",
+            description: "USE THIS for \"when is it cheapest\", flexible dates, a whole month or a date grid (search only, no booking). Gives the month price calendar (cheapest price per departure day), and for a return trip the DATE GRID (rows = departure days, columns = return days, the cheapest round trip in each cell, from Travelpayouts), plus the cheapest ways to make the trip ranked: direct, one ticket with a connection, return ticket, two separate one-ways, and self-made connections through hub cities split by 0-3 days (separate tickets: always tell the user the risks). Give `month` (+ `return_month`) for a whole month, or `depart` + `return` (YYYY-MM-DD) for a grid of ± `spread_days` around those days. Prices in USD, plus currency2 (e.g. ILS) beside them. Needs the free Travelpayouts key. The user sees the calendar and the grid, and moves between months in them by themselves. For flights on exact dates use travel_search_flights instead.",
             inputSchema: {
               type: "object",
               properties: {
                 from: { type: "string", description: "Departure IATA city or airport code. Default: the user's home airport (TLV)." },
                 to: { type: "string", description: "Arrival IATA city or airport code (ROM, FCO)." },
-                month: { type: "string", description: "Departure month, YYYY-MM." },
+                month: { type: "string", description: "Departure month, YYYY-MM (not needed when `depart` is given)." },
                 return_month: { type: "string", description: "Return month, YYYY-MM; leave out for one way." },
+                depart: { type: "string", description: "Departure day, YYYY-MM-DD: with `return`, a date grid around these days." },
+                return: { type: "string", description: "Return day, YYYY-MM-DD (with `depart`)." },
+                spread_days: { type: "integer", description: "Days each way around the chosen days in the grid, 1-7 (default 3)." },
                 currency2: { type: "string", description: "A second currency shown beside USD (ILS, EUR)." },
                 hubs: { type: "array", items: { type: "string" }, description: "Up to 3 hub city codes for self-transfer (e.g. ATH, IST, BUD)." },
               },
-              required: ["to", "month"],
+              required: ["to"],
             },
           },
           async run(input, ctx) {
@@ -305,13 +416,55 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
       risk: "read",
       spec: {
         name: "travel_search_flights",
-        description: "Search flights (search only, no booking). Returns a table with the price in shekels (Bank of Israel rate) and the airline's currency; Israeli airlines (El Al, Israir, Arkia) are marked ★. Needs the user's free key in Settings › Travel; without it the result says so. Use real dates (today's date is in the conversation).",
-        inputSchema: { type: "object", properties: flightProps, required: ["to", "depart"] },
+        description: "USE THIS ONLY for flights on EXACT dates (for \"when is it cheapest\" or flexible dates use flight_prices). Search only, no booking. Asks every source there is and merges them cheapest first, with the source of each row: the airlines' APIs (the user's free key in Settings › Travel; prices in shekels at the Bank of Israel rate, Israeli airlines El Al, Israir, Arkia marked ★), Travelpayouts' price for the day (its key), and Google Flights, Skyscanner and Kayak read in KesherAI's private browser (no key; one results page each, airline, times, stops, duration, price). Works with no key at all when the private browser is on this computer; otherwise it gives the sites' search links. `sources` narrows it. Use real dates (today's date is in the conversation).",
+        inputSchema: {
+          type: "object",
+          properties: {
+            ...flightProps,
+            sources: { type: "array", items: { type: "string", enum: [...FLIGHT_SOURCE_NAMES] }, description: "Which sources to ask: providers (airline APIs), travelpayouts, google, skyscanner, kayak. Default: all." },
+          },
+          required: ["to", "depart"],
+        },
       },
       async run(input, ctx) {
         try {
           const q = cleanFlightQuery(input, origin());
-          return { output: flightsText(q, await d.service.searchFlights(q, ctx.signal)) };
+          const sources = cleanFlightSources(input.sources);
+          const providers = sources.has("providers") && d.service.providers().length > 0;
+          const useTp = sources.has("travelpayouts") && !!d.flights?.hasKey();
+          const sites = d.flightSites?.canRead() ? FLIGHT_SITES.filter((x) => sources.has(x)) : [];
+          // Nothing can answer: say so once, naming the free Travelpayouts key first (and give the sites' own pages).
+          if (!providers && !useTp && !sites.length) {
+            if (!d.flightSites) return { output: flightsText(q, await d.service.searchFlights(q, ctx.signal)) };
+            const links = flightSiteLinks(q).map((l) => l.url).join("\n");
+            return { output: `${FLIGHTS_NO_SOURCE}\nMeanwhile the sites' own search pages:\n${links}` };
+          }
+          // Only the airline keys in play: the answer is the provider table as ever.
+          if (providers && !useTp && !sites.length) return { output: flightsText(q, await d.service.searchFlights(q, ctx.signal)) };
+          const [prov, tp, site, ilsPerUsd] = await Promise.all([
+            providers ? d.service.searchFlights(q, ctx.signal).catch(() => undefined) : undefined,
+            useTp ? d.flights!.exact(q, ctx.signal).catch(() => null) : undefined,
+            sites.length ? d.flightSites!.search(q, sites, ctx.signal) : undefined,
+            d.flightSites?.ilsPerUsd(),
+          ]);
+          const provRows = (prov?.offers ?? []).map(rowFromOffer);
+          const tpRows = (tp ?? []).map((f) => rowFromFare(f));
+          const siteRows = site?.rows ?? [];
+          const rows = mergeFlightRows([provRows, siteRows, tpRows], ilsPerUsd);
+          const errors = [...(prov?.errors ?? []), ...(useTp && tp === null ? ["Travelpayouts: the price lookup failed."] : [])];
+          // A return trip also gets its date grid: Travelpayouts' prices around the days, plus the asked pair from the sites.
+          const grid = q.return ? await gridFor(q, d.flights, useTp, siteRows, ctx.signal, errors) : undefined;
+          const result: FlightRowsResult = {
+            query: q,
+            rows,
+            links: site?.links ?? flightSiteLinks(q),
+            used: [...new Set(rows.map((r) => r.source))] as FlightSource[],
+            readNote: sites.length ? (site?.note ?? "") : d.flightSites ? "no-browser" : "",
+            errors,
+            fetchedAt: Date.now(),
+            ...(grid ? { grid } : {}),
+          };
+          return { output: flightRowsText(result), surface: { kind: "flight-offers", data: result } };
         } catch (e) {
           return failure(e);
         }
