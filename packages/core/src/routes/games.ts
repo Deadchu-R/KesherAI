@@ -13,6 +13,7 @@ import { graphDiff, opsSummary, type ClashChoice, type SyncReport } from "../gam
 import { sameFolder } from "../unity-cli.js";
 import { unityCapture } from "../unity-tools.js";
 import { isLocalRequest } from "../auth.js";
+import { frameWidth, phoneFrame } from "../phone-frame.js";
 import { editorOpen, runningUnity, type UnityProcesses } from "../unity-running.js";
 import type { BlueprintJson, QueuedEdit } from "../unreal-bridge.js";
 import { makeDiff } from "@kesher/agent";
@@ -216,8 +217,11 @@ export async function gamesRoutes(app: FastifyInstance, s: KesherServices, unity
    * Unity: the Game or Scene view through the Pipeline CLI). The whole screen only for a request from this computer:
    * from the phone the screen goes through Remote control and its PIN, never through here. `engineOnly: true` (the
    * live scene view) skips that fallback: no engine picture, no picture.
+   * Smaller frames for the phone (S5): `?w=` asks for a frame that fits that width (160-1920), written as a lighter
+   * JPEG (`?format=webp` for WebP); a remote request (hub, tunnel, phone) that names no width gets 960 px. A request
+   * from this computer with no `w` keeps the full-size PNG.
    */
-  app.post<{ Body: { engine?: string; project?: string; view?: string; engineOnly?: boolean } }>("/api/games/screenshot", async (req, reply) => {
+  app.post<{ Body: { engine?: string; project?: string; view?: string; engineOnly?: boolean }; Querystring: { w?: string; format?: string } }>("/api/games/screenshot", async (req, reply) => {
     const p = await findOne(req.body?.engine, req.body?.project);
     if (!p) return reply.code(400).send({ error: "Choose one of the projects found on this computer." });
     const view = req.body?.view === "scene" ? "scene" : "game";
@@ -238,6 +242,11 @@ export async function gamesRoutes(app: FastifyInstance, s: KesherServices, unity
     if (!png?.length) {
       const how = p.kind === "unreal" ? "Unreal gives no picture of its view to KesherAI yet" : `Open the project in ${p.kind === "unity" ? "Unity" : "Godot"} (with the KesherAI bridge) first`;
       return reply.code(409).send({ error: `${how}. On the phone, use Remote control's screen view and "Draw a change" there, or choose a photo.`, code: "no-shot" });
+    }
+    const width = frameWidth(req.query?.w, !isLocalRequest(req));
+    if (width !== undefined) {
+      const small = await phoneFrame(png, { width, format: req.query?.format === "webp" ? "webp" : "jpeg" }).catch(() => undefined);
+      if (small) return reply.type(small.mimeType).header("cache-control", "no-store").header("x-shot-source", source).send(small.data);
     }
     return reply.type("image/png").header("cache-control", "no-store").header("x-shot-source", source).send(png);
   });

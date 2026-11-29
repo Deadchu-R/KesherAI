@@ -20,7 +20,7 @@ Fast CPU model (gate) and the Gemini research reader turned on on the PC tonight
    navigation, browser flight sources, advanced filters + option cards (adventurer / long stopover / ±days / weather).
 3. ⬜ Long-turn speedups (helper): date in every message, run_command never waits for stdin, Hebrew per step,
    compaction from the real slot size; then re-run the Portugal trip question on the PC and compare (was 10 min).
-4. ⬜ Live scene view S5 (server downscale for the phone) — OpenCode; S6 measure on the PC with Unity, then Unreal.
+4. ⬜ Live scene view ✅ S5 (server downscale for the phone); S6 measure on the PC with Unity, then Unreal.
 5. ⬜ Engine agents on a real Unity project (material + level jobs) through KesherAI; Qwen eval harness run on the PC.
 6. ⬜ Connectors: KesherAI's own hub connector end-to-end from a KesherAI chat (docs/CLAUDE_CONNECTOR.md).
 7. ⬜ Gemini prompt-generator kinds "code" and "design" (no new research needed: internal).
@@ -102,7 +102,7 @@ Finish one category, release it as a set, then the next. PC agents take the smal
    - ✅ S2 "live view" switch in apps/web/src/SceneLive.tsx (stops polling when hidden/off/closed; on for desktop, off on the phone with a one-line reason; `engineOnly` on /api/games/screenshot never falls back to the whole screen).
    - ✅ S3 "model sees the view" switch: on for local, off for cloud, token cost shown; the newest frame (≤1024 px, JPEG) goes with the next message (scene-frame.ts, taken in pages/Conversation.tsx).
    - ⬜ S4 per-step image budget (one after-frame by default; before/after on request), logged per step.
-   - ⬜ S5 phone: still frames polled a few times a second first; H.264 only after measuring over Tailscale.
+   - ✅ S5 phone (29.11): the server shrinks each frame before sending — remote (hub/tunnel) or `?w=` gets a JPEG at that width (default 960 px, quality 60; `?format=webp`), this computer keeps the full PNG; `sharp` with a pure-JS fallback (packages/core/src/phone-frame.ts, /api/games/screenshot; tests phone-frame.test.ts, games.test.ts). H.264 only after measuring over Tailscale (S6).
    - ⬜ S6 capture benchmark in Unity/Unreal/Godot (fps, latency, CPU/GPU at 720p) on the PC through KesherAI.
    - ✅ (29.11) GhostCLI runs at its good hours: durable per-band stats (`relayHours`, decay 0.97/day, migrated from the log), good/weak/unknown rule, tasks wait or move elsewhere in a weak band, setting `ghostcli.goodHoursOnly` + manual `ghostcli.hours`, card section with 8 toggles (packages/shared/src/task-inbox.ts, packages/core/src/inbox-runner.ts, apps/web/src/settings/GhostCliHours.tsx; tests relay-hours.test.ts, inbox-ghostcli-hours.test.ts).
 5. **Task dispatcher on the CPU + its chat** (research r-20261128-06), with the phone model as the organizer.

@@ -11,6 +11,8 @@ import type { KesherServices } from "../services.js";
 import type { Note } from "../notify.js";
 import type { UnityProcesses } from "../unity-running.js";
 import { GameCheckpoints } from "../game-checkpoints.js";
+import { encodePng } from "../flat-image.js";
+import { imageSize } from "../image-ops.js";
 
 test("a sync note only for a failure or a clash", () => {
   assert.equal(syncNote({ engine: "unity", project: "/p/Game", applied: 3, failed: 0, clashes: 0 }), undefined);
@@ -134,6 +136,47 @@ test("Draw a change: the engine's view when it gives one; the whole screen only 
     assert.equal(phone.json().code, "no-shot");
     // Only projects found on this computer.
     assert.equal((await app.inject({ method: "POST", url: "/api/games/screenshot", payload: { engine: "unity", project: "/etc" } })).statusCode, 400);
+  } finally {
+    process.env.HOME = oldHome;
+    await app.close();
+  }
+});
+
+test("Live scene view: the phone gets a smaller JPEG frame, this computer the full-size PNG (S5)", async () => {
+  const home = await mkdtemp(join(tmpdir(), "kesher-games-frame-"));
+  const project = join(home, "Level");
+  await mkdir(project, { recursive: true });
+  await writeFile(join(project, "project.godot"), "config_version=5\n");
+  const width = 1920;
+  const height = 1080;
+  // A busy picture (like a real scene), so the size check means something.
+  const pixels = new Uint8Array(width * height * 4).map((_, i) => (i % 4 === 3 ? 255 : (i * 2654435761) >>> 24));
+  const png = encodePng({ width, height, data: pixels });
+  const godot = { status: () => ({ connected: true, latest: "", editor: { projectFile: join(project, "project.godot") } }), request: async () => ({ png: png.toString("base64") }) };
+  const config = { unity: { projects: [] } };
+  const unity = new UnityCli(config.unity, async () => undefined, async () => ({ code: 1, stdout: "", stderr: "" }), join(home, "data", "unity"));
+  const s = { unity, unreal: new UnrealBridge(join(home, "data", "unreal")), config, paths: { root: join(home, "data") }, godot, notifier: { send: async () => [] } } as unknown as KesherServices;
+  const oldHome = process.env.HOME;
+  process.env.HOME = home;
+  const app = Fastify();
+  try {
+    await gamesRoutes(app, s);
+    const payload = { engine: "godot", project, view: "scene", engineOnly: true };
+    const local = { host: "127.0.0.1:3000" };
+    const here = await app.inject({ method: "POST", url: "/api/games/screenshot", payload, headers: local });
+    assert.equal(here.headers["content-type"], "image/png");
+    assert.equal(here.rawPayload.length, png.length);
+    // Through the hub / a tunnel with no width: 960 px, JPEG, far lighter.
+    const phone = await app.inject({ method: "POST", url: "/api/games/screenshot", payload, headers: { ...local, "x-forwarded-for": "203.0.113.5" } });
+    assert.equal(phone.statusCode, 200);
+    assert.equal(phone.headers["content-type"], "image/jpeg");
+    assert.deepEqual(imageSize(phone.rawPayload), { width: 960, height: 540 });
+    assert.ok(phone.rawPayload.length < png.length / 4);
+    // The client's own width wins (also from this computer).
+    const asked = await app.inject({ method: "POST", url: "/api/games/screenshot?w=480", payload, headers: local });
+    assert.deepEqual(imageSize(asked.rawPayload), { width: 480, height: 270 });
+    const webp = await app.inject({ method: "POST", url: "/api/games/screenshot?w=480&format=webp", payload, headers: local });
+    assert.equal(webp.headers["content-type"], "image/webp");
   } finally {
     process.env.HOME = oldHome;
     await app.close();
