@@ -62,9 +62,9 @@ Finish one category, release it as a set, then the next. PC agents take the smal
    ✅ Research r-20261129-04 (Gemini, web, docs/research/r-20261129-04.md): image cost per provider (OpenAI 32 px patches,
    `detail` omitted = original on GPT-5.5 → send `high`; Anthropic ≈ w×h/750, long edge ≤2,576; Gemini 258 tokens per
    768 tile). Competitor UX and capture costs not found → measure ourselves. Tasks:
-   - ✅ S1 boards (SceneLiveViewDesktop, SceneLiveViewPhone, SceneLiveViewNoEditor, SceneLiveStepPair in tools/design/scenarios/scene-live.json; not published yet). ⬜ S1 next: the live view pane in the scenes chat panel (newest frame from the editor bridge; placeholder when none).
-   - ⬜ S2 "live view" switch (stops frame polling; on for desktop, off on the phone until measured).
-   - ⬜ S3 "model sees the view" switch: on for local, off for cloud, with the token cost shown; frames ≤1024 px long edge.
+   - ✅ S1 boards (SceneLiveViewDesktop, SceneLiveViewPhone, SceneLiveViewNoEditor, SceneLiveStepPair in tools/design/scenarios/scene-live.json; not published yet). ✅ S1 done: the live view pane at the top of the scenes panel (SceneLive.tsx, logic in scene-live.ts; "live · N fps" badge, no-editor placeholder).
+   - ✅ S2 "live view" switch in apps/web/src/SceneLive.tsx (stops polling when hidden/off/closed; on for desktop, off on the phone with a one-line reason; `engineOnly` on /api/games/screenshot never falls back to the whole screen).
+   - ✅ S3 "model sees the view" switch: on for local, off for cloud, token cost shown; the newest frame (≤1024 px, JPEG) goes with the next message (scene-frame.ts, taken in pages/Conversation.tsx).
    - ⬜ S4 per-step image budget (one after-frame by default; before/after on request), logged per step.
    - ⬜ S5 phone: still frames polled a few times a second first; H.264 only after measuring over Tailscale.
    - ⬜ S6 capture benchmark in Unity/Unreal/Godot (fps, latency, CPU/GPU at 720p) on the PC through KesherAI.

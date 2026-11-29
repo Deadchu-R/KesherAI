@@ -4,6 +4,7 @@ import { api } from "./api";
 import { closePanel, openSurface } from "./ArtifactPanel";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { SceneLive } from "./SceneLive";
 import { ENGINE_TITLE, changeMarks, objectAskMessage, sceneModel, sceneSummary, type HNode, type SceneEvent, type SceneModel } from "./scene-surface";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import "./scene-diff.css";
@@ -118,6 +119,7 @@ export function ScenesPanel({ item }: SurfacePanelProps) {
         <b>{L(t.he, t.en)}</b>{m?.scene && <code dir="ltr" className="muted small">{m.scene}</code>}
         {counts && <span className="muted small">{L(`${counts.objects} אובייקטים`, `${counts.objects} objects`)}</span>}
       </header>
+      <SceneLive conv={conv} engine={engine} />
       <div className="scenes-tabs" role="tablist">
         <button type="button" role="tab" aria-selected={tab === "tree"} className={tab === "tree" ? "on" : ""} onClick={() => setTab("tree")}>{L("היררכיה", "Hierarchy")}</button>
         <button type="button" role="tab" aria-selected={tab === "diff"} className={tab === "diff" ? "on" : ""} onClick={() => setTab("diff")}>

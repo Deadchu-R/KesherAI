@@ -54,6 +54,7 @@ import { StepsPanel, currentSteps } from "../StepsPanel";
 const Workspace = lazy(() => import("../ide/Workspace").then((m) => ({ default: m.Workspace })));
 import { ActivityGroup, groupSummary, type Step } from "../Activity";
 import { getLocale, t, he$ } from "../i18n";
+import { takeFrameLine } from "../scene-frame";
 import { BlueprintChatPanel, blueprintContext, chatBlueprint } from "../BlueprintChatPanel";
 import { useChatAttach } from "../ChatAttach";
 import { ComposerBar } from "../ComposerBar";
@@ -761,7 +762,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
     const steer = wantsSteer({ busy, mode: qMode, alt, ...(info?.canSteer === false ? { canSteer: false } : {}) });
     if (busy && (alt || qMode === "steer") && !steer) toast(L("את הסוכן הזה אי אפשר לכוון באמצע: ההודעה נכנסה לתור ותישלח אחרי התשובה.", "This agent can't be steered mid-answer: the message is queued and goes after the answer."));
     try {
-      await api(`/api/conversations/${id}/messages`, { method: "POST", body: { text: `${text}${blueprintContext(bpPath)}`, ...(web ? { web: true } : {}), ...(steer ? { steer: true } : {}) } });
+      await api(`/api/conversations/${id}/messages`, { method: "POST", body: { text: `${text}${blueprintContext(bpPath)}${await takeFrameLine(id)}`, ...(web ? { web: true } : {}), ...(steer ? { steer: true } : {}) } });
       void refreshLibrary().catch(() => undefined);
     } catch (e) {
       setError((e as Error).message);

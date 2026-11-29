@@ -202,9 +202,10 @@ export async function gamesRoutes(app: FastifyInstance, s: KesherServices, unity
    * "Draw a change" (Game projects, the phone too): a picture of the running game or editor view to mark up and send
    * as a change request. The engine's own view when it can give one (Godot: the editor's view through the bridge;
    * Unity: the Game or Scene view through the Pipeline CLI). The whole screen only for a request from this computer:
-   * from the phone the screen goes through Remote control and its PIN, never through here.
+   * from the phone the screen goes through Remote control and its PIN, never through here. `engineOnly: true` (the
+   * live scene view) skips that fallback: no engine picture, no picture.
    */
-  app.post<{ Body: { engine?: string; project?: string; view?: string } }>("/api/games/screenshot", async (req, reply) => {
+  app.post<{ Body: { engine?: string; project?: string; view?: string; engineOnly?: boolean } }>("/api/games/screenshot", async (req, reply) => {
     const p = await findOne(req.body?.engine, req.body?.project);
     if (!p) return reply.code(400).send({ error: "Choose one of the projects found on this computer." });
     const view = req.body?.view === "scene" ? "scene" : "game";
@@ -217,7 +218,8 @@ export async function gamesRoutes(app: FastifyInstance, s: KesherServices, unity
       await rm(dir, { recursive: true, force: true }).catch(() => undefined);
     }
     let source = "engine";
-    if (!png && isLocalRequest(req) && s.screen) {
+    // engineOnly (the live scene view polls often): never fall back to the whole screen.
+    if (!png && req.body?.engineOnly !== true && isLocalRequest(req) && s.screen) {
       png = await s.screen.shot().then((x) => x.png, () => undefined);
       source = "screen";
     }

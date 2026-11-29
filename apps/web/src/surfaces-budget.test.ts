@@ -17,7 +17,7 @@ const BUDGET_KB: Record<string, number> = {
   image: 11,
   blueprint: 5,
   model: 5,
-  scenes: 4,
+  scenes: 7, // 2026-11-29: live view pane (SceneLive.tsx + scene-live.ts) measured 5.3 KB
   video: 10,
   sound: 10,
   control: 2,
