@@ -362,7 +362,7 @@ export type AgentEvent = EventBase &
      * The gate's instant line (gate/chat-gate.ts): "got it — loading X (~N s)". Later events with the same `id` replace
      * the earlier one (the load's progress, then `ready` or `failed`).
      */
-    | { type: "gate_ack"; id: string; line: GateText; state: "loading" | "planning" | "ready" | "failed"; model?: string; loadSec?: number; elapsedSec?: number }
+    | { type: "gate_ack"; id: string; line: GateText; state: "loading" | "reading" | "planning" | "ready" | "failed"; model?: string; /** Seconds the load (or, for "reading", the prompt's reading) takes, about. */ loadSec?: number; elapsedSec?: number }
     /** A multi-model plan's progress (gate/plan-runner.ts); `line` is the plain line shown until the plan cards exist. */
     | ({ type: "gate_plan"; planId: string; line: GateText } & GatePlanUpdate)
     | { type: "tool_call"; callId: string; name: string; input: Record<string, unknown> }

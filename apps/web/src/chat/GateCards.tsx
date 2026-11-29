@@ -60,7 +60,8 @@ function LoadBar({ frac, label }: { frac: number | undefined; label: string }) {
  * @param props.ev - The newest event of this ack.
  */
 export function GateAckLine({ ev }: { ev: Extract<AgentEvent, { type: "gate_ack" }> }) {
-  const loading = ev.state === "loading";
+  // "reading": the model is loaded and reads the message and the chat (no word yet); the same counter and bar.
+  const loading = ev.state === "loading" || ev.state === "reading";
   const now = useTick(loading);
   // The server sends progress now and then; between its events the counter goes on from the last one's time.
   const since = (Date.parse(ev.at) || now) - (ev.elapsedSec ?? 0) * 1000;
@@ -72,7 +73,7 @@ export function GateAckLine({ ev }: { ev: Extract<AgentEvent, { type: "gate_ack"
         <span className="gate-ack-mark" aria-hidden="true">{mark}</span> {L(ev.line.he, ev.line.en)}
         {loading && <span className="muted gate-elapsed"> · <bdi>{L(`${elapsed} ש׳`, `${elapsed} s`)}</bdi></span>}
       </span>
-      {loading && <LoadBar frac={loadFraction(elapsed, ev.loadSec)} label={L("טעינת המודל", "Model load")} />}
+      {loading && <LoadBar frac={loadFraction(elapsed, ev.loadSec)} label={ev.state === "reading" ? L("קריאת ההודעה", "Reading the message") : L("טעינת המודל", "Model load")} />}
     </div>
   );
 }

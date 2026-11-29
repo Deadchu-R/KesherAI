@@ -36,7 +36,7 @@ import { unityTurns } from "./unity-turns.js";
 import { asksToBrowse, CHAT_TOOL_GROUPS, computerGroup, connectorKey, forTelegram, groupOfTool, withoutOff } from "./chat-tool-groups.js";
 import { mcpToolName } from "./mcp.js";
 import { intentNote, isSimpleTurn, missingNote, musicNote, scheduleNote, SEARCH_TOOLS, ToolRouter, type Route } from "./tool-router.js";
-import { ackLoading, ackProgress, type ChatGate, type PlanChat } from "./gate/chat-gate.js";
+import { READING_ACK_MIN_SEC, ackLoading, ackProgress, ackReading, readingSeconds, type ChatGate, type PlanChat } from "./gate/chat-gate.js";
 import { buildManifest, MEDIA_DEFAULTS } from "./gate/manifest.js";
 import { OFFER_INSTALL_TOOL, offerInstallTool } from "./installables.js";
 import { analyzeChatTool } from "./chat-stats.js";
@@ -1677,7 +1677,19 @@ export class ConversationManager {
     const session = this.sessions.get(id);
     if (!session) return;
     const row = (await this.auto.models()).find((r) => r.id === session.modelId);
-    if (!row?.path || row.where !== "local" || row.loaded) return;
+    if (!row?.path || row.where !== "local") return;
+    // After the load (or with the model already loaded) the wait is the reading of the prompt: say so when it is long.
+    const reading = (id: string): boolean => {
+      const tokens = session.contextView().totalTokens;
+      const sec = readingSeconds(tokens, this.deps.helperEngine?.loaded().promptTps);
+      if (sec === undefined || sec < READING_ACK_MIN_SEC || !session.busy) return false;
+      session.gateEvent({ type: "gate_ack", id, state: "reading", model: row.name, loadSec: sec, line: ackReading(tokens, sec) });
+      return true;
+    };
+    if (row.loaded) {
+      reading(`read-${Date.now().toString(36)}`);
+      return;
+    }
     const loadSec = row.loadSec ?? 20;
     const ackId = `load-${Date.now().toString(36)}`;
     const t0 = Date.now();
@@ -1687,6 +1699,7 @@ export class ConversationManager {
       const loaded = this.deps.helperEngine?.loaded();
       const elapsedSec = Math.round((Date.now() - t0) / 1000);
       if (loaded?.running && loaded.path === row.path) {
+        if (reading(ackId)) return;
         session.gateEvent({ type: "gate_ack", id: ackId, state: "ready", model: row.name, loadSec, elapsedSec, line: { he: `${row.name} נטען`, en: `${row.name} is loaded` } });
         return;
       }

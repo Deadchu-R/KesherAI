@@ -20,8 +20,8 @@ import { outsideAgent } from "./acp-chat.js";
 
 /** The built-in engine, as helpers need it (wired in server/build-conversations.ts). */
 export interface HelperEngine {
-  /** The main engine's loaded file. */
-  loaded(): { running: boolean; path?: string };
+  /** The main engine's loaded file, and its last measured prompt-reading speed (tokens a second). */
+  loaded(): { running: boolean; path?: string; promptTps?: number };
   /** The largest graphics card's memory, GiB (0 = none). */
   vramGiB(): Promise<number>;
   /** Chat model files (GGUF) on this computer. */

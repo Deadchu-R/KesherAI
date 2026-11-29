@@ -9,7 +9,7 @@ import { taskBoardTool } from "../task-board-tool.js";
 import { buildManifest, estimateVramMb, kindOfModel, preflight, quantFactor, type ManifestEntry } from "./manifest.js";
 import { askPlan, planOrder, validatePlan } from "./plan.js";
 import { PlanRunner, type PlanRunnerDeps } from "./plan-runner.js";
-import { ChatGate, ackLoading, planSummary } from "./chat-gate.js";
+import { ChatGate, READING_ACK_MIN_SEC, ackLoading, ackReading, planSummary, readingSeconds } from "./chat-gate.js";
 
 const GB = 1024 ** 3;
 
@@ -350,4 +350,13 @@ test("gate role in the CPU pool: interactive like chat, waits in the full game m
   await pool.setStopped(false);
   await job;
   assert.equal(ran, true);
+});
+
+test("the reading line says the wait is the prompt's reading, with its size and time", () => {
+  // The PC's first turn: 18.4K tokens at ~495 tokens a second.
+  const sec = readingSeconds(18_414, 495)!;
+  assert.equal(sec, 37);
+  assert.ok(sec >= READING_ACK_MIN_SEC);
+  assert.deepEqual(ackReading(18_414, sec), { he: "קורא את ההודעה ואת השיחה (כ-18K טוקנים, כ-37 שנ׳)", en: "Reading the message and the chat (~18K tokens, ~37 s)" });
+  assert.equal(readingSeconds(18_414, undefined), undefined, "no speed measured yet: no guess");
 });

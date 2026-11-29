@@ -612,7 +612,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     : {
         loaded: () => {
           const st = engine.status();
-          return { running: st.running, ...(st.modelPath ? { path: st.modelPath } : {}) };
+          return { running: st.running, ...(st.modelPath ? { path: st.modelPath } : {}), ...(st.promptTps !== undefined ? { promptTps: st.promptTps } : {}) };
         },
         vramGiB: async () => {
           const { detectHardwareCached } = await import("@kesher/downloads");

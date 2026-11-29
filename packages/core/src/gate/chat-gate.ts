@@ -138,6 +138,33 @@ interface Running {
   runner: PlanRunner;
 }
 
+/** Below this many seconds of prompt reading no "reading" line is shown (it would flash by). */
+export const READING_ACK_MIN_SEC = 8;
+
+/**
+ * About how long the engine takes to read a prompt before the first word.
+ *
+ * @param tokens - The prompt's size in tokens (estimated).
+ * @param tps - The engine's last measured reading speed (tokens a second).
+ * @returns Whole seconds, or undefined when the speed is unknown.
+ */
+export function readingSeconds(tokens: number, tps?: number): number | undefined {
+  return tps && tps > 0 ? Math.round(tokens / tps) : undefined;
+}
+
+/**
+ * The line while the loaded model reads the message and the chat before it (no word yet): it says the wait is the
+ * reading, not a load (PC, 0.6.526: 90 s with no word, partly a load and partly 18K tokens read at ~495 tokens a second).
+ *
+ * @param tokens - The prompt's size in tokens (estimated).
+ * @param sec - About how long the reading takes.
+ * @returns The line in both languages.
+ */
+export function ackReading(tokens: number, sec: number): GateText {
+  const k = tokens >= 1000 ? `${Math.round(tokens / 1000)}K` : String(tokens);
+  return { he: `קורא את ההודעה ואת השיחה (כ-${k} טוקנים, כ-${sec} שנ׳)`, en: `Reading the message and the chat (~${k} tokens, ~${sec} s)` };
+}
+
 /**
  * The instant line for a load: "got it — loading X (~N s)".
  *
