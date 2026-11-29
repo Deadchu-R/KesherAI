@@ -4740,6 +4740,10 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .games-side ul { margin: 4px 0 0; padding-inline-start: 16px; overflow-wrap: anywhere; }
 .games-side p { margin: 4px 0 0; }
 .games-waiting { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 4px; }
+/* Game project settings: "use a specialised agent" (engine/EngineAgentsSetting.tsx). */
+.games-agents { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; }
+.games-agents-row { align-items: center; gap: 10px; }
+.games-agents select { min-height: 36px; }
 .games-search-box { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; margin: 0 0 12px; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--bg); color: inherit; text-align: start; cursor: text; }
 .games-search input[type="search"] { width: 100%; min-height: 44px; box-sizing: border-box; }
 .games-kinds { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }

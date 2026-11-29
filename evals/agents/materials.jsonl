@@ -1,0 +1,6 @@
+// Engine agent evals: materials (engine-agent-evals.ts). One job per line; "console" scripts the fake engine's log.
+{"id":"mat-1","agent":"materials","engine":"unity","job":"Make a worn red brick PBR material and apply it to the selected wall","constraints":["phones: max texture 1024"],"expect":{"calls":["unity_create_pbr_material"],"forbid":["unity_vfx","unity_blockout"]}}
+{"id":"mat-2","agent":"materials","engine":"unity","job":"Fix the import settings of the rock textures: normal map as Normal, roughness linear","expect":{"calls":["unity_texture_settings"],"forbid":["unity_vfx","unity_blockout"]}}
+{"id":"mat-3","agent":"materials","engine":"unreal","job":"Apply a glossy black material instance to the actor Car_01, slot 0","expect":{"calls":["unreal_apply_material"],"forbid":["unreal_vfx","unreal_blockout"]}}
+{"id":"mat-4","agent":"materials","engine":"godot","job":"Give the node Floor a StandardMaterial3D that looks like wet stone","expect":{"calls":["godot_edit"]}}
+{"id":"mat-5","agent":"materials","engine":"unity","job":"Make a mossy stone material for the ruins and apply it to the selection","console":["Assets/Shaders/Moss.shader: error: undeclared identifier","0 errors"],"expect":{"calls":["unity_create_pbr_material"],"forbid":["unity_vfx"],"verified":true}}

@@ -22,6 +22,8 @@ import { branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, type Thin
 import { UNITY_TOOL_NAMES } from "./unity-tools.js";
 import { UNREAL_TOOL_NAMES } from "./unreal-tools.js";
 import { continueHelperRun, HELPER_RULE, helperToolsFor, resumeHelperRun, type DelegateOptions } from "./delegate.js";
+import { engineAgentTools } from "./engine-agent.js";
+import { guardDirect } from "./engine-specialists.js";
 import { deepResearchTool } from "./deep-research.js";
 import { ChatHelpers, type WorktreeMaker } from "./chat-helpers.js";
 import { reviewHunks, type ReviewOutcome, type ReviewRequest } from "./helper-review.js";
@@ -564,7 +566,10 @@ export class ConversationManager {
     const writeReport = this.deps.writeReport;
     if (writeReport) o.report = (title, body) => writeReport(id, title, body);
     this.delegateOptions.set(id, o);
-    return [...helperToolsFor(o), deepResearchTool(o)];
+    // Specialised engine agents (game project settings, auto by default): the chat routes engine jobs to them.
+    const engine = this.deps.config.engineAgents === "off" ? [] : engineAgentTools(o, { screenshot: () => this.deps.config.engineAgentShots === true });
+    if (engine.length) guardDirect(tools);
+    return [...helperToolsFor(o), ...engine, deepResearchTool(o)];
   }
 
   /**

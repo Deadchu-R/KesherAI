@@ -9,6 +9,7 @@ import { ProjectSaves } from "../engine/ProjectSaves";
 import { GameInspector } from "../engine/GameInspector";
 import { DrawChange } from "../DrawChange";
 import { NightBuilds } from "../engine/NightBuilds";
+import { EngineAgentsSetting } from "../engine/EngineAgentsSetting";
 import { WebPlay } from "../engine/WebPlay";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -154,6 +155,7 @@ export function GamesPage({ sync = false }: { sync?: boolean }) {
       )}
       <ProjectSaves />
       <NightBuilds />
+      <EngineAgentsSetting />
       {!list ? (
         <p className="muted">…</p>
       ) : !list.projects.length ? (

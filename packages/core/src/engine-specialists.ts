@@ -101,7 +101,78 @@ export function specialistInstructions(id: SpecialistId, unrealMcp = false): str
 export function specialistTools(id: SpecialistId, tools: AgentTool[]): AgentTool[] {
   const own = SPECIALIST_TOOLS[id];
   const mcp = tools.some((t) => UNREAL_MCP_READ.test(t.spec.name));
-  return tools.filter((t) => READS.test(t.spec.name) || own.test(t.spec.name) || (mcp && (UNREAL_MCP_READ.test(t.spec.name) || UNREAL_MCP_CALL.test(t.spec.name))));
+  return tools
+    .filter((t) => READS.test(t.spec.name) || own.test(t.spec.name) || (mcp && (UNREAL_MCP_READ.test(t.spec.name) || UNREAL_MCP_CALL.test(t.spec.name))))
+    .map((t) => unguard(t))
+    .map((t) => (UNREAL_MCP_CALL.test(t.spec.name) ? scopeMcpCall(id, t) : t));
+}
+
+/**
+ * Unreal MCP toolsets each role may not call (its allowlist on Unreal's own server, where one `call_tool` reaches
+ * every toolset): a level job cannot touch Niagara, a VFX job cannot rebuild the navmesh.
+ */
+export const MCP_DENY: Readonly<Record<SpecialistId, RegExp>> = {
+  materials: /niagara|navigation|navmesh|landscape|foliage/i,
+  vfx: /navigation|navmesh|landscape|foliage/i,
+  level: /niagara/i,
+};
+
+/**
+ * Wraps Unreal's `call_tool` for one role: a call into a toolset the role may not use is refused before it reaches
+ * the editor ({@link MCP_DENY}).
+ *
+ * @param id - The role.
+ * @param tool - The `call_tool` tool.
+ * @returns The scoped tool (same name, schema and risk).
+ */
+export function scopeMcpCall(id: SpecialistId, tool: AgentTool): AgentTool {
+  return {
+    ...tool,
+    run: async (input, ctx) => {
+      const target = `${String(input.toolset_name ?? "")} ${String(input.tool_name ?? "")}`;
+      if (MCP_DENY[id].test(target)) throw new Error(`The ${SPECIALISTS[id].en} agent may not use ${target.trim()}: it is outside its tools. Say in your report that another agent should do it.`);
+      return tool.run(input, ctx);
+    },
+  };
+}
+
+/** Where a guarded tool keeps the tool it wraps (see {@link guardDirect}). */
+const INNER = Symbol("engine-agent-inner");
+type Guarded = AgentTool & { [INNER]?: AgentTool };
+
+/** The engine tools that only a specialist uses when the specialised agents are on (the shared ones stay the chat's). */
+export const AGENT_ONLY = /^(unity_create_pbr_material|unity_texture_settings|unreal_apply_material|unity_vfx|unreal_vfx|unity_blockout|unreal_blockout|level_arrange)$/;
+
+/**
+ * "Use a specialised agent: auto" (game project settings): the chat's own copies of the agents' engine tools refuse
+ * a direct call and point to `engine_agent`, so the chat routes those jobs and never edits engine content itself.
+ * The agents get the real tools back ({@link specialistTools} unwraps them). Changes `tools` in place.
+ *
+ * @param tools - The chat's tools.
+ * @returns How many tools were guarded.
+ */
+export function guardDirect(tools: AgentTool[]): number {
+  let n = 0;
+  for (const [i, t] of tools.entries()) {
+    if (!AGENT_ONLY.test(t.spec.name) || (t as Guarded)[INNER]) continue;
+    // Read risk: the refusal comes at once, with no approval card for a call that will not run.
+    const g: Guarded = {
+      spec: t.spec,
+      risk: "read",
+      run: async () => {
+        throw new Error(`${t.spec.name} is done by a specialised engine agent here: call engine_agent with the job instead (the user set "use a specialised agent: auto").`);
+      },
+    };
+    g[INNER] = t;
+    tools[i] = g;
+    n++;
+  }
+  return n;
+}
+
+/** @returns The tool a guard wraps, or the tool itself. */
+export function unguard(t: AgentTool): AgentTool {
+  return (t as Guarded)[INNER] ?? t;
 }
 
 /**

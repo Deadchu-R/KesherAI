@@ -334,6 +334,16 @@ export async function gamesRoutes(app: FastifyInstance, s: KesherServices, unity
   });
 
   /** How long and how much the store keeps; saving prunes at once. */
+  /** Game project settings: "use a specialised agent" (auto / off) and the experimental screenshot check. */
+  app.get("/api/games/agents", async () => ({ mode: s.config.engineAgents, shots: s.config.engineAgentShots }));
+  app.put<{ Body: { mode?: string; shots?: boolean } }>("/api/games/agents", async (req) => {
+    const b = req.body ?? {};
+    if (b.mode === "auto" || b.mode === "off") s.config.engineAgents = b.mode;
+    if (typeof b.shots === "boolean") s.config.engineAgentShots = b.shots;
+    await s.saveConfig();
+    return { mode: s.config.engineAgents, shots: s.config.engineAgentShots };
+  });
+
   app.put<{ Body: { days?: number; maxMB?: number } }>("/api/games/checkpoints/settings", async (req, reply) => {
     const days = Math.round(Number(req.body?.days));
     const maxMB = Math.round(Number(req.body?.maxMB));

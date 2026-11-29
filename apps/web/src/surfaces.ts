@@ -42,6 +42,7 @@ import { flightsSurface } from "./flights-surface";
 import { staysSurface } from "./stays-surface";
 import { toursSurface } from "./tours-surface";
 import { researchReaderSurface } from "./research-reader-surface";
+import { engineAgentSurface } from "./engine-agent-surface";
 
 /** What a surface lets the phone do: edit there, view and ask the model, or only "Open on the PC". */
 export type SurfacePhone = "edit" | "view+ask" | "open-on-pc";
@@ -323,6 +324,8 @@ export const BUILT_IN: readonly ChatSurface[] = [
   staysSurface,
   toursSurface,
   researchReaderSurface,
+  // A specialised engine agent's job (engine_agent): the step card with its verification (EngineAgentCard.tsx).
+  engineAgentSurface,
   ...(Object.keys(EDITOR_SURFACE) as EditorId[]).map(editorSurface),
 ];
 

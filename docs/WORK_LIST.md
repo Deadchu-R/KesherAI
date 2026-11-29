@@ -605,10 +605,21 @@ Every area below is its own `## Backlog:` section (one line per feature; ✅ = a
 - ✅ Unreal: Test button that runs a Blueprint in Unreal, with gameplay input tests (MCP 5.9 toolsets) (blueprint-test.ts) (254b768)
 - 🔨 Unreal: inspect_level and apply_material tools; profiling against the chosen target phones (c9be703 inspect_level and apply_material built; missing: profiling against the chosen target phones)
 - 🔨 Unreal: code views for C++ and Verse; Blueprint to Verse; prepare for UE6 (cf6bace Source view, blueprint-code.ts) missing: UE6 preparation
-- ⬜ Specialised engine agents: materials, Niagara and VFX, level design not built
-  - Research 29.11 (docs/research/r-20261129-01.md, GhostCLI): three agents, one contract {job, engine, constraints} → {artifacts, verification, diffs};
-    the chat routes, never edits; per-agent prompt + tool allowlist; a verifier step (read-back, compile, screenshot) returns failures to the same agent.
-    ⬜ M registry + router; ⬜ M material agent; ⬜ M level agent (Godot GridMap/CSG first); ⬜ S Niagara spike; ⬜ S verifier; ⬜ S Qwen 27B harness.
+- ✅ Specialised engine agents: materials, VFX, level design — `engine_agent` routes a job {job, engine, constraints} → {artifacts, verification, diffs}
+  - Research 29.11 (docs/research/r-20261129-01.md, GhostCLI): three agents, one contract; the chat routes, never edits; per-agent prompt + tool allowlist; a verifier returns failures to the same agent.
+    ✅ M registry + router (packages/shared/src/engine-agents.ts, packages/core/src/engine-agent.ts; reuses the engine specialists through `delegate`, no second loop; "auto" guards the chat's own agent tools, engine-specialists.ts `guardDirect`);
+    ✅ allowlist enforced, also on Unreal's `call_tool` (engine-specialists.ts `MCP_DENY`: a level job cannot reach Niagara);
+    ✅ S verifier: read-back, compile/log errors, screenshot behind an experimental setting; a failure goes back to the same agent once, then reported as it is;
+    ✅ M material agent with the existing tools (make_pbr_texture, unity_create_pbr_material, unity_texture_settings, unreal_apply_material, godot_edit);
+    ✅ M level agent with what exists (unity_blockout, unreal_blockout, level_arrange, Godot CSG nodes through godot_edit);
+    ✅ step card in the chat, desktop + phone (apps/web/src/EngineAgentCard.tsx, engine-agent-surface.ts; board tools/design/scenarios/engine-agents.json);
+    ✅ "use a specialised agent: auto / off" + experimental picture check on the Games page (engine/EngineAgentsSetting.tsx, /api/games/agents; one setting for all game projects);
+    ✅ S Qwen 27B harness: evals/agents/{materials,vfx,level}.jsonl (5 jobs each) + evals/agents/run.ts (fake engine, PASS/FAIL + retries; run it on a real model through KesherAI);
+    ⬜ material_graph / shader-graph export as an agent tool (it lives in the 3D editor plugin's page only);
+    ⬜ S Niagara spike: modules/emitters beyond a template copy + user parameters (5.8 toolset names unverified);
+    ⬜ Godot GridMap cells, ParticleProcessMaterial and navmesh bake: no tool yet (marked "not supported yet" in the agents' definitions);
+    ⬜ Unity VFX Graph assets and ProBuilder: no tool yet (marked "not supported yet");
+    ⬜ verify the screenshot check and the compile read-back on real editors (Unity console may hold older errors).
 - ✅ Unity package 0.2.12 installs on 2021.3, 2022.3 and Unity 6 (Pipeline and Visual Scripting parts by versionDefines; docs/UNITY.md)
 - ✅ Unreal plugin 0.1.27: "Install in all projects" with each project's engine version and result; current ones skipped; 5.8+ MCP offer per project
 - ✅ "Convert with AI" for an unsupported engine version or a compile failure: warning (he/en), a task-inbox task for Antigravity or the local model, a copy only, its own branch (engine-support.ts)

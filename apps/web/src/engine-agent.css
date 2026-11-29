@@ -1,0 +1,28 @@
+/* The engine agent step card and panel (EngineAgentCard.tsx; board EngineAgentStepCard). One column; at 390 px nothing
+   scrolls sideways: long steps and paths wrap, diffs scroll inside their own box. */
+.ea-card { flex-direction: column; align-items: stretch; gap: 6px; width: min(100%, 520px); }
+.ea-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.ea-chip { font-size: 0.78em; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border-strong); color: var(--muted); }
+.ea-state { margin-inline-start: auto; font-size: 0.85em; font-weight: 600; }
+.ea-state.ok { color: var(--good, #3fb950); }
+.ea-state.bad { color: var(--bad, #f85149); }
+.ea-state.run { color: var(--muted); }
+.ea-job { margin: 0; font-size: 0.92em; overflow-wrap: anywhere; }
+.ea-steps { margin: 0; padding-inline-start: 22px; font-size: 0.82em; color: var(--muted); }
+.ea-steps li { overflow-wrap: anywhere; }
+.ea-checks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.ea-checks li { display: flex; gap: 8px; align-items: flex-start; font-size: 0.88em; }
+.ea-checks small { display: block; color: var(--muted); overflow-wrap: anywhere; }
+.ea-mark { width: 1.2em; flex: none; text-align: center; font-weight: 700; }
+.ea-checks li.ok .ea-mark { color: var(--good, #3fb950); }
+.ea-checks li.bad .ea-mark { color: var(--bad, #f85149); }
+.ea-checks li.skip .ea-mark { color: var(--muted); }
+.ea-check-text { min-width: 0; }
+.ea-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.ea-sf { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.ea-body { flex: 1; min-height: 0; padding: 12px; overflow: auto; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.ea-body h4 { margin: 8px 0 0; font-size: 0.9em; }
+.ea-artifacts { margin: 0; padding-inline-start: 18px; font-size: 0.85em; }
+.ea-artifacts code { overflow-wrap: anywhere; white-space: normal; }
+.ea-diff { margin: 0; max-height: 240px; overflow: auto; font-size: 0.8em; background: var(--panel); border: 1px solid var(--border-strong); border-radius: 8px; padding: 8px; }
+.ea-report { margin: 0; white-space: pre-wrap; font-size: 0.88em; overflow-wrap: anywhere; }

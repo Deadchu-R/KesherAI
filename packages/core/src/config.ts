@@ -708,6 +708,13 @@ export const KesherConfigSchema = z.object({
    */
   browserHelperAlways: z.boolean().default(false),
   /**
+   * Game project settings, "use a specialised agent" (engine-agent.ts): auto (the default) gives the chat the
+   * `engine_agent` tool and routes materials, VFX and level jobs to it; off leaves the chat's engine tools as they were.
+   */
+  engineAgents: z.enum(["auto", "off"]).default("auto"),
+  /** Experimental: the engine agents' verifier also takes a picture of the editor view. */
+  engineAgentShots: z.boolean().default(false),
+  /**
    * Safety v2 for browser and computer control (control-policy.ts, Settings → Browser and computer): the chat's mode
    * (manual: ask each action; auto: a local reviewer first; skip: no asking, only with `controlSkipAllowed`), the
    * helpers' mode (never skip), the JavaScript policy, the user's sensitive sites (always asked) and blocked sites.

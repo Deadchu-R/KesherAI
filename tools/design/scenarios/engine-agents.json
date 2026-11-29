@@ -323,6 +323,129 @@
      }
     ]
    }
+  },
+  {
+   "url": "**/api/conversations/c41",
+   "method": "GET",
+   "json": {
+    "id": "c41",
+    "projectId": null,
+    "title": "קיר לבנים",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "30m"
+    },
+    "updatedAt": {
+     "$ago": "2m"
+    },
+    "messageCount": 4,
+    "session": {
+     "id": "c41",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "10m"
+      },
+      "type": "user",
+      "text": "תעשה חומר של לבנים אדומות שחוקות ותחיל על הקיר שבחרתי"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "9m"
+      },
+      "type": "tool_call",
+      "callId": "e1",
+      "name": "engine_agent",
+      "input": {
+       "job": "Make a worn red brick PBR material and apply it to the selected wall",
+       "agent": "auto",
+       "engine": "unity"
+      }
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "4m"
+      },
+      "type": "tool_result",
+      "callId": "e1",
+      "name": "engine_agent",
+      "ok": true,
+      "output": "Engine agent Materials (unity): verification passed after one retry.",
+      "surface": {
+       "kind": "engine-agent",
+       "data": {
+        "agent": "materials",
+        "engine": "unity",
+        "job": "Make a worn red brick PBR material and apply it to the selected wall (phones: max 1024)",
+        "steps": [
+         "game_find: brick",
+         "make_pbr_texture: worn red brick",
+         "unity_texture_settings: T_Brick_N",
+         "unity_create_pbr_material: M_Brick",
+         "unity_create_pbr_material (after the check): M_Brick"
+        ],
+        "artifacts": [
+         "Assets/Materials/M_Brick.mat",
+         "Assets/Textures/T_Brick_D.png",
+         "Assets/Textures/T_Brick_N.png"
+        ],
+        "diffs": [
+         "~ Wall_North: material Default-Material → M_Brick\n~ Wall_South: material Default-Material → M_Brick"
+        ],
+        "verification": [
+         {
+          "step": "readback",
+          "ok": true,
+          "detail": "2 change(s) reported by the tools; level_describe: Wall_North, Wall_South use M_Brick"
+         },
+         {
+          "step": "compile",
+          "ok": true,
+          "detail": "unity_console: no errors"
+         },
+         {
+          "step": "screenshot",
+          "ok": true,
+          "skipped": true,
+          "detail": "Experimental: off in the game project settings."
+         }
+        ],
+        "retried": true,
+        "state": "done",
+        "report": "Made M_Brick (URP Lit) from three 1024 maps and applied it to Wall_North and Wall_South. The first try left a shader warning as an error; fixed after the check."
+       }
+      }
+     },
+     {
+      "seq": 4,
+      "at": {
+       "$ago": "3m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "סוכן החומרים יצר את M_Brick והחיל אותו על שני הקירות. הבדיקה עברה אחרי ניסיון אחד נוסף."
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/c41/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
   }
  ],
  "boards": [
@@ -376,6 +499,100 @@
     },
     {
      "wait": ".plan-check"
+    }
+   ]
+  },
+  {
+   "id": "EngineAgentStepCard",
+   "title": "סוכן מנוע מתמחה: כרטיס השלבים בצ'אט עם בדיקה ✓ (סוכן, מנוע, שלבים, אימות, שינויים)",
+   "titleEn": "Specialised engine agent: the step card in the chat with verification ✓ (agent, engine, steps, checks, diffs)",
+   "route": "#/c/c41",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 820,
+    "phone": 900
+   },
+   "steps": [
+    {
+     "wait": ".ea-card"
+    }
+   ]
+  },
+  {
+   "id": "EngineAgentDetails",
+   "title": "סוכן מנוע מתמחה: הפרטים (כל השלבים, מה נוצר, שינויים בסצנה, הדוח)",
+   "titleEn": "Specialised engine agent: details (all steps, what was made, scene diffs, the report)",
+   "route": "#/c/c41",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 820,
+    "phone": 1000
+   },
+   "steps": [
+    {
+     "wait": ".ea-card"
+    },
+    {
+     "click": ".ea-foot button"
+    },
+    {
+     "wait": ".ea-body"
+    }
+   ]
+  },
+  {
+   "id": "EngineAgentsSetting",
+   "title": "משחקים: הגדרה \"שימוש בסוכן מתמחה: אוטומטי / כבוי\" וצילום ניסיוני",
+   "titleEn": "Games: \"use a specialised agent: auto / off\" and the experimental picture check",
+   "route": "#/games",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 700,
+    "phone": 900
+   },
+   "mocks": [
+    {
+     "url": "**/api/games/agents",
+     "json": {
+      "mode": "auto",
+      "shots": false
+     }
+    },
+    {
+     "url": "**/api/games",
+     "json": {
+      "projects": [
+       {
+        "engine": "unity",
+        "name": "DungeonKeep",
+        "path": "D:/Games/DungeonKeep",
+        "version": "6000.0.32f1",
+        "open": true,
+        "pending": 0,
+        "clashes": 0,
+        "lastSync": {
+         "$ago": "40m"
+        },
+        "canSync": true,
+        "page": "#/unity"
+       }
+      ],
+      "clashes": 0
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".games-agents"
     }
    ]
   }
