@@ -329,6 +329,8 @@ const UNLIMITED_PATH = /^(\.?\/)?(\*|$)/;
  * @returns True when it is one.
  */
 export function isSecurityFile(path: string): boolean {
+  // Design boards are mock-up data, never security code (a board named cpu-gate.json was refused on "gate").
+  if (/^tools\/design\/scenarios\/[\w.-]+\.json$/.test(path)) return false;
   return SECURITY_PATH.test(path) || /^\.github(\/|$)|(^|\/)\.env/.test(path);
 }
 

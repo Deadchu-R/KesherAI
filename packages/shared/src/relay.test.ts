@@ -73,6 +73,8 @@ test("a wildcard at the top of a path limit is no limit: the relay and training 
 test("security files are found on the real changed paths", () => {
   assert.equal(isSecurityFile("packages/core/src/pairing.ts"), true);
   assert.equal(isSecurityFile(".github/workflows/release.yml"), true);
+  assert.equal(isSecurityFile("tools/design/scenarios/cpu-gate.json"), false, "a design board is never a security file");
+  assert.equal(isSecurityFile("packages/core/src/heavy-gate.ts"), true);
   assert.equal(isSecurityFile("apps/web/src/pages/TaskInboxPage.tsx"), false);
 });
 
