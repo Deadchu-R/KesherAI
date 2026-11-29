@@ -691,7 +691,13 @@ export class SelfWork {
           await this.save();
           await this.d.notify(`🤖 ${label.slice(0, 80)}`, `Self-work: item ${r.items.length}${sha ? ` (${sha})` : ""}. ${r.goal.slice(0, 80)}`, "#/self-work");
         }
-        if (out.kind === "all") return await this.end("done", out.text || "The goal is met.");
+        if (out.kind === "all") {
+          // "ALL DONE" after nothing was finished and items were skipped is not a met goal (29.11: 0 items, 2 stopped at
+          // the request budget, reported as "✅ The goal is met").
+          const skipped = r.skipped?.length ?? 0;
+          if (!r.items.length && skipped) return await this.end("failed", `Nothing was finished: ${skipped} item(s) were skipped (${r.skipped!.at(-1)!.why.slice(0, 120)}).`);
+          return await this.end("done", out.text || `The goal is met. ${r.items.length} item(s) done${skipped ? `, ${skipped} skipped` : ""}.`);
+        }
         await this.save();
         await this.d.between?.();
         await this.d.send(r.convId, "Checked. If that item is on the board and not marked done yet, mark it done now. Then take the next item from .kesher-self/plan.md, and end your turn after that one item with ITEM DONE / ALL DONE / BLOCKED.");
