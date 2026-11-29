@@ -142,6 +142,9 @@ optional pin to the non-X3D CCD), CPU % in the guard, `maxCpuPercent` / `maxCpuT
   time, weather, task status, open_in_chat, memory read); heavy tools (code edits, generation, commands) stay with the
   GPU model. Unsure → hand to the GPU model; an "answer with the big model" button on its replies. 4B if 2B's tool
   calls or Hebrew are weak (constrained JSON for tool calls).
+  The plan comes from the user's prompt (13:48): the small model reads the request, works out which models it needs
+  and in what order ("thumbnail + song + video" → image model, then music, then video; "fix this bug" → coder model),
+  shows the plan in the chat, then loads/unloads by it; the user can edit the order or skip a step.
 - ⬜ M: "conductor" chat model on the CPU (Qwen3.5 2B/4B): answers short things itself, loads the right GPU model for
   the real answer and writes a status line in the chat ("loading Qwen3.8 for code, ~40 s"); short context only.
 - ⬜ S: translator: Hebrew message → English for the model, answer → Hebrew (check Hebrew quality 2B vs 4B vs DictaLM 12B CPU speed).
