@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CpuTempSource, LHM_DOWNLOAD_PREFIX, LHM_PORT, LHM_TASK, chainedCpuTemp, elevatedCommand, elevatedSetupScript, lhmConfigXml, parseLhmCpuTemp, pickLhmAsset, verifyDownload, promptOutcome, RUN_TIMED_OUT, type Release } from "./cpu-temp.js";
+import { CpuTempSource, HASH_MISMATCH_EXIT, LHM_DOWNLOAD_PREFIX, LHM_PORT, LHM_TASK, chainedCpuTemp, defaultAdminDir, elevatedCommand, elevatedSetupScript, safeManifestPath, lhmConfigXml, parseLhmCpuTemp, pickLhmAsset, verifyDownload, promptOutcome, RUN_TIMED_OUT, type Release } from "./cpu-temp.js";
 
 /** A small synthetic `data.json` in LibreHardwareMonitor's shape: a Ryzen, a graphics card (ignored) and a drive. */
 const sensor = (Text: string, RawValue: number | null, Value = "") => ({ Text, Type: "Temperature", RawValue, Value, Children: [] });
@@ -94,6 +94,7 @@ async function rig(over: { digest?: string; platform?: NodeJS.Platform; task?: b
     dir,
     platform: over.platform ?? "win32",
     fetch: fakeFetch,
+    adminDir: "C:\\Program Files\\KesherAI\\LibreHardwareMonitor",
     extract: async (_zip, dest) => {
       await mkdir(join(dest, "LibreHardwareMonitor"), { recursive: true });
       await writeFile(join(dest, "LibreHardwareMonitor", "LibreHardwareMonitor.exe"), "exe");
@@ -150,7 +151,11 @@ test("start: one permission prompt creates a highest-rights task and starts it; 
     const script = Buffer.from(encoded, "base64").toString("utf16le");
     assert.match(args.join(" "), /-Verb RunAs/);
     assert.match(script, /\/RL HIGHEST/);
-    assert.match(script, /LibreHardwareMonitor\.exe/);
+    assert.ok(script.includes("/TR ('\"' + 'C:\\Program Files\\KesherAI\\LibreHardwareMonitor\\LibreHardwareMonitor.exe' + '\"')"), "the task starts the admin-folder copy");
+    assert.ok(script.includes(`'LibreHardwareMonitor.exe' = '${createHash("sha256").update("exe").digest("hex")}'`), "the copy is checked against the hash from install");
+    assert.match(script, /Get-FileHash/);
+    assert.match(script, new RegExp(`exit ${HASH_MISMATCH_EXIT}`));
+    assert.match(args.join(" "), /-PassThru/);
     assert.ok(script.includes(LHM_TASK));
     // A second start: the task, no PowerShell.
     r.ran.length = 0;
@@ -190,8 +195,9 @@ test("not Windows: unsupported, and nothing can be installed", async () => {
 });
 
 test("the elevated command carries the script encoded, with the exe path quoted safely", () => {
-  const script = elevatedSetupScript("C:\\Apps\\O'Neil\\LibreHardwareMonitor.exe");
+  const script = elevatedSetupScript("C:\\Users\\O'Neil\\app", "C:\\Program Files\\KesherAI\\LibreHardwareMonitor", { "LibreHardwareMonitor.exe": "a".repeat(64), "lib/x.dll": "b".repeat(64) });
   assert.match(script, /O''Neil/);
+  assert.ok(script.includes(`'lib\\x.dll' = '${"b".repeat(64)}'`));
   const cmd = elevatedCommand(script);
   assert.equal(cmd.file, "powershell.exe");
   assert.ok(!cmd.args.join(" ").includes("O'Neil"), "the script is encoded, not pasted into the command line");
@@ -254,5 +260,58 @@ test("start: no answer in time and a No are reported separately, and neither cre
     } finally {
       await r.cleanup();
     }
+  }
+});
+
+test("the file list: only safe relative paths; an unsafe list never becomes an elevated script", () => {
+  for (const ok of ["LibreHardwareMonitor.exe", "lib/x.dll", "a b/c.txt"]) assert.equal(safeManifestPath(ok), true, ok);
+  for (const bad of ["", "../x.dll", "a/../../x", "C:/x.dll", "/abs.dll", "a\\b.dll", "it's.dll", "$env.dll", "a//b"]) assert.equal(safeManifestPath(bad), false, bad);
+  assert.throws(() => elevatedSetupScript("C:\\s", "C:\\d", { "../evil.dll": "a".repeat(64), "LibreHardwareMonitor.exe": "a".repeat(64) }), /install it again/);
+  assert.throws(() => elevatedSetupScript("C:\\s", "C:\\d", { "x.dll": "a".repeat(64) }), /install it again/, "the exe must be in the list");
+  assert.throws(() => elevatedSetupScript("C:\\s", "C:\\d", { "LibreHardwareMonitor.exe": "nothex" }), /install it again/);
+  assert.equal(defaultAdminDir({ ProgramFiles: "D:\\PF" }), "D:\\PF\\KesherAI\\LibreHardwareMonitor");
+});
+
+test("start: a file swapped in KesherAI's folder after install fails before any prompt", async () => {
+  const r = await rig();
+  try {
+    await r.src.install();
+    await writeFile(join(r.dir, "app", "LibreHardwareMonitor", "LibreHardwareMonitor.exe"), "swapped");
+    const st = await r.src.start();
+    assert.match(st.error ?? "", /changed since they were installed/);
+    assert.equal(r.ran.length, 0, "no elevated run");
+    assert.equal(st.task, false);
+  } finally {
+    await r.cleanup();
+  }
+});
+
+test("start: a copy that fails the elevated hash check is reported and creates no task", async () => {
+  const r = await rig({ elevated: async () => HASH_MISMATCH_EXIT });
+  try {
+    await r.src.install();
+    const st = await r.src.start();
+    assert.match(st.error ?? "", /changed while it was copied/);
+    assert.equal(st.task, false);
+  } finally {
+    await r.cleanup();
+  }
+});
+
+test("start: a task made before the admin folder (or an install without a file list) goes through the checked elevated setup again", async () => {
+  const r = await rig();
+  try {
+    await r.src.install();
+    // The state an older KesherAI left: a task to the user-folder copy, no file list.
+    await writeFile(join(r.dir, "state.json"), JSON.stringify({ tag: "v1", exe: "app/LibreHardwareMonitor/LibreHardwareMonitor.exe", task: true }));
+    const again = new CpuTempSource({ ...(r.src as unknown as { d: ConstructorParameters<typeof CpuTempSource>[0] }).d });
+    const st = await again.start();
+    assert.equal(st.error, undefined);
+    assert.equal(r.ran.some(([, a]) => a[0] === "/Run"), false, "the old task is not run");
+    assert.ok(r.ran.some(([f, a]) => f === "powershell.exe" && a.join(" ").includes("-EncodedCommand")), "one prompt makes the task again");
+    const saved = JSON.parse(await readFile(join(r.dir, "state.json"), "utf8")) as { admin?: boolean; files?: Record<string, string>; task: boolean };
+    assert.deepEqual([saved.task, saved.admin, Object.keys(saved.files ?? {}).sort()], [true, true, ["LibreHardwareMonitor.config", "LibreHardwareMonitor.exe"]]);
+  } finally {
+    await r.cleanup();
   }
 });

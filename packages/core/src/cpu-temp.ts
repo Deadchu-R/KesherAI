@@ -3,8 +3,11 @@
  *
  * Why: Windows' own thermal-zone counters do not report a Ryzen's temperature, and reading it takes a kernel driver
  * (LibreHardwareMonitor brings and installs PawnIO for that) and administrator rights. So one small program is
- * installed from the project's official GitHub release, kept in KesherAI's own folder, and started with one Windows
- * permission prompt that the user answers on the computer. It runs only to read the temperature; its web server
+ * installed from the project's official GitHub release, unpacked into KesherAI's own folder, and started with one Windows
+ * permission prompt that the user answers on the computer. That elevated step copies the files listed at install (with
+ * their SHA-256) into an administrators-only folder under Program Files and checks every copy before the highest-rights
+ * task is pointed at it, so another program of the user cannot swap the exe (or a DLL beside it) in KesherAI's
+ * user-writable folder and get silent admin rights (scan 29.11). It runs only to read the temperature; its web server
  * listens on this computer only (127.0.0.1) and KesherAI reads `/data.json` with a plain HTTP request (no PowerShell
  * per reading).
  *
@@ -145,19 +148,94 @@ export function lhmConfigXml(port: number): string {
   return `<?xml version="1.0" encoding="utf-8"?>\n<configuration>\n  <appSettings>\n${kv.map(([k, v]) => `    <add key="${k}" value="${v}" />`).join("\n")}\n  </appSettings>\n</configuration>\n`;
 }
 
+/** The program's file name (the task starts this one, in the admin folder). */
+export const LHM_EXE = "LibreHardwareMonitor.exe";
+
+/** The elevated script's exit code when a copied file does not match the hash recorded at install. */
+export const HASH_MISMATCH_EXIT = 3;
+
+/** Most files the elevated copy takes (LibreHardwareMonitor ships a few dozen; the encoded script must fit a command line). */
+const MAX_FILES = 300;
+
+/** Files at install time: path inside the program's folder (forward slashes) → lowercase hex SHA-256. */
+export type FileManifest = Record<string, string>;
+
+/** A manifest path that is safe to use in the copy: relative, no `..`, no drive, no quotes or control characters. */
+export function safeManifestPath(rel: string): boolean {
+  return !!rel && rel.length <= 260 && !/[:\\"'`$\x00-\x1f]/.test(rel) && !rel.startsWith("/") && !rel.split("/").some((p) => p === ".." || p === "." || p === "");
+}
+
 /**
- * The PowerShell that creates the scheduled task (run with the highest rights, no further prompts) and starts it. Run once,
- * elevated; later starts are `schtasks /Run`.
+ * The PowerShell that installs the program for the highest-rights task, run once elevated (later starts are
+ * `schtasks /Run`): empties the admin folder, copies only the listed files from KesherAI's folder, checks each copy's
+ * SHA-256 against the list recorded at install (a mismatch removes the folder and exits {@link HASH_MISMATCH_EXIT}), then
+ * creates the task pointing at the admin copy and starts it.
  *
- * @param exe - The program's full path.
+ * @param src - The unpacked program folder in KesherAI's data folder.
+ * @param adminDir - The administrators-only folder (under Program Files).
+ * @param files - The manifest recorded at install.
+ * @throws When the manifest is empty, too long or has an unsafe path.
  */
-export function elevatedSetupScript(exe: string): string {
+export function elevatedSetupScript(src: string, adminDir: string, files: FileManifest): string {
   const q = (s: string) => s.replace(/'/g, "''");
+  const entries = Object.entries(files);
+  if (!entries.length || entries.length > MAX_FILES || !(LHM_EXE in files)) throw new Error("The reader's file list is not usable; install it again.");
+  for (const [rel, hex] of entries) if (!safeManifestPath(rel) || !/^[0-9a-f]{64}$/.test(hex)) throw new Error("The reader's file list is not usable; install it again.");
+  const win = (rel: string) => rel.split("/").join("\\");
+  const exe = `${adminDir}\\${LHM_EXE}`;
   return [
     `$ErrorActionPreference = 'Stop'`,
+    `$src = '${q(src)}'`,
+    `$dst = '${q(adminDir)}'`,
+    `$files = @{ ${entries.map(([rel, hex]) => `'${q(win(rel))}' = '${hex}'`).join("; ")} }`,
+    `if (Test-Path -LiteralPath $dst) { Remove-Item -LiteralPath $dst -Recurse -Force }`,
+    `New-Item -ItemType Directory -Force -Path $dst | Out-Null`,
+    `foreach ($k in $files.Keys) { $to = Join-Path $dst $k; New-Item -ItemType Directory -Force -Path (Split-Path -Parent $to) | Out-Null; Copy-Item -LiteralPath (Join-Path $src $k) -Destination $to -Force; if ((Get-FileHash -LiteralPath $to -Algorithm SHA256).Hash.ToLower() -ne $files[$k]) { Remove-Item -LiteralPath $dst -Recurse -Force; exit ${HASH_MISMATCH_EXIT} } }`,
     `schtasks /Create /TN '${q(LHM_TASK)}' /TR ('"' + '${q(exe)}' + '"') /SC ONCE /ST 00:00 /RL HIGHEST /F | Out-Null`,
     `schtasks /Run /TN '${q(LHM_TASK)}' | Out-Null`,
   ].join("; ");
+}
+
+/**
+ * The PowerShell that removes the task and the admin folder (elevated).
+ *
+ * @param adminDir - The administrators-only folder.
+ */
+export function elevatedRemoveScript(adminDir: string): string {
+  const q = (s: string) => s.replace(/'/g, "''");
+  return `schtasks /Delete /TN '${q(LHM_TASK)}' /F | Out-Null; if (Test-Path -LiteralPath '${q(adminDir)}') { Remove-Item -LiteralPath '${q(adminDir)}' -Recurse -Force }`;
+}
+
+/**
+ * The default administrators-only folder: `%ProgramFiles%\KesherAI\LibreHardwareMonitor` (Program Files is writable by
+ * administrators only, so a program of the user cannot change what the task starts).
+ *
+ * @param env - The environment (tests).
+ */
+export function defaultAdminDir(env: NodeJS.ProcessEnv = process.env): string {
+  return `${env.ProgramFiles || "C:\\Program Files"}\\KesherAI\\LibreHardwareMonitor`;
+}
+
+/**
+ * The SHA-256 of every file in a folder (at most {@link MAX_FILES}, two levels of folders below the program's).
+ *
+ * @param root - The program's folder.
+ * @returns Path (forward slashes) → hex.
+ */
+export async function hashFolder(root: string): Promise<FileManifest> {
+  const out: FileManifest = {};
+  const walk = async (dir: string, depth: number): Promise<void> => {
+    for (const e of await readdir(dir, { withFileTypes: true })) {
+      const full = join(dir, e.name);
+      if (e.isDirectory() && depth < 2) await walk(full, depth + 1);
+      else if (e.isFile()) {
+        if (Object.keys(out).length >= MAX_FILES) throw new Error("The download has too many files.");
+        out[relative(root, full).split(/[\\/]/).join("/")] = await sha256File(full);
+      }
+    }
+  };
+  await walk(root, 0);
+  return out;
 }
 
 /**
@@ -168,7 +246,8 @@ export function elevatedSetupScript(exe: string): string {
  */
 export function elevatedCommand(script: string): { file: string; args: string[] } {
   const encoded = Buffer.from(script, "utf16le").toString("base64");
-  return { file: "powershell.exe", args: ["-NoProfile", "-NonInteractive", "-Command", `Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -ArgumentList '-NoProfile','-EncodedCommand','${encoded}'`] };
+  // -PassThru + exit: the elevated script's own exit code comes back (a failed hash check is not "approved").
+  return { file: "powershell.exe", args: ["-NoProfile", "-NonInteractive", "-Command", `$p = Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -PassThru -ArgumentList '-NoProfile','-EncodedCommand','${encoded}'; exit $p.ExitCode`] };
 }
 
 /** How long Windows' permission prompt may stay open before we stop waiting (ms): a person may need to come to the screen. */
@@ -219,13 +298,20 @@ export interface CpuTempDeps {
   run?: (file: string, args: string[]) => Promise<number>;
   /** Unpacks a zip into a folder. */
   extract: (archive: string, dest: string) => Promise<void>;
+  /** The administrators-only folder the task starts the program from (default {@link defaultAdminDir}). */
+  adminDir?: string;
 }
 
 interface Saved {
   tag: string;
   /** The program's path inside `dir`, with forward slashes. */
   exe: string;
+  /** The task exists and starts the admin copy (a task made before 0.6.531 started the user-folder copy: not counted). */
   task: boolean;
+  /** Every file of the program's folder with its SHA-256, recorded at install from the checked download. */
+  files?: FileManifest;
+  /** The task points at the admin folder (set by the elevated setup of this version). */
+  admin?: boolean;
 }
 
 const runDefault = (file: string, args: string[]) => new Promise<number>((ok) => execFile(file, args, { windowsHide: true, timeout: PROMPT_WAIT_MS }, (e) => ok(e ? ((e as { killed?: boolean }).killed ? RUN_TIMED_OUT : typeof (e as { code?: unknown }).code === "number" ? (e as { code: number }).code : 1) : 0)));
@@ -257,7 +343,9 @@ export class CpuTempSource {
     const raw = await readFile(this.stateFile, "utf8").catch(() => "");
     try {
       const s = JSON.parse(raw) as Partial<Saved>;
-      if (typeof s.tag === "string" && typeof s.exe === "string" && !s.exe.includes("..")) this.saved = { tag: s.tag, exe: s.exe, task: s.task === true };
+      const files = s.files && typeof s.files === "object" && Object.entries(s.files).every(([k, v]) => safeManifestPath(k) && typeof v === "string" && /^[0-9a-f]{64}$/.test(v)) ? s.files : undefined;
+      // A task from before the admin folder started the user-folder copy: it is made again (one prompt) on the next start.
+      if (typeof s.tag === "string" && typeof s.exe === "string" && !s.exe.includes("..")) this.saved = { tag: s.tag, exe: s.exe, task: s.task === true && s.admin === true, ...(files ? { files } : {}), ...(s.admin === true ? { admin: true } : {}) };
     } catch {
       this.saved = undefined;
     }
@@ -270,6 +358,10 @@ export class CpuTempSource {
 
   private exePath(): string | undefined {
     return this.saved ? join(this.d.dir, ...this.saved.exe.split("/")) : undefined;
+  }
+
+  private get adminDir(): string {
+    return this.d.adminDir ?? defaultAdminDir();
   }
 
   /**
@@ -332,32 +424,36 @@ export class CpuTempSource {
    * @returns The status afterwards (its `error` says what failed).
    */
   install(): Promise<CpuTempStatus> {
-    return this.step("installing", async () => {
-      const f = this.d.fetch ?? fetch;
-      const rel = await f(LHM_RELEASE_API, { headers: { accept: "application/vnd.github+json", "user-agent": "KesherAI" }, signal: AbortSignal.timeout(20_000) });
-      if (!rel.ok) throw new Error(`GitHub answered ${rel.status}.`);
-      const asset = pickLhmAsset((await rel.json()) as Release);
-      if (!asset) throw new Error("No acceptable LibreHardwareMonitor download was found in the latest release.");
-      await mkdir(this.d.dir, { recursive: true });
-      const zip = join(this.d.dir, "download.zip");
-      const res = await f(asset.url, { headers: { "user-agent": "KesherAI" }, signal: AbortSignal.timeout(300_000) });
-      if (!res.ok || !res.url.startsWith("https://")) throw new Error(`The download failed (${res.status}).`);
-      const bytes = Buffer.from(await res.arrayBuffer());
-      await writeFile(zip, bytes);
-      try {
-        verifyDownload(asset, bytes.length, createHash("sha256").update(bytes).digest("hex"));
-        const into = join(this.d.dir, "app");
-        await rm(into, { recursive: true, force: true });
-        await this.d.extract(zip, into);
-        const exe = await findExe(into);
-        if (!exe) throw new Error("LibreHardwareMonitor.exe is not in the download.");
-        await writeFile(join(exe, "..", "LibreHardwareMonitor.config"), lhmConfigXml(LHM_PORT), "utf8");
-        this.saved = { tag: asset.tag, exe: relative(this.d.dir, exe).split(/[\\/]/).join("/"), task: false };
-        await this.save();
-      } finally {
-        await rm(zip, { force: true });
-      }
-    });
+    return this.step("installing", () => this.download());
+  }
+
+  /** The download, check and unpack of {@link install}; records every file's SHA-256 for the elevated copy. */
+  private async download(): Promise<void> {
+    const f = this.d.fetch ?? fetch;
+    const rel = await f(LHM_RELEASE_API, { headers: { accept: "application/vnd.github+json", "user-agent": "KesherAI" }, signal: AbortSignal.timeout(20_000) });
+    if (!rel.ok) throw new Error(`GitHub answered ${rel.status}.`);
+    const asset = pickLhmAsset((await rel.json()) as Release);
+    if (!asset) throw new Error("No acceptable LibreHardwareMonitor download was found in the latest release.");
+    await mkdir(this.d.dir, { recursive: true });
+    const zip = join(this.d.dir, "download.zip");
+    const res = await f(asset.url, { headers: { "user-agent": "KesherAI" }, signal: AbortSignal.timeout(300_000) });
+    if (!res.ok || !res.url.startsWith("https://")) throw new Error(`The download failed (${res.status}).`);
+    const bytes = Buffer.from(await res.arrayBuffer());
+    await writeFile(zip, bytes);
+    try {
+      verifyDownload(asset, bytes.length, createHash("sha256").update(bytes).digest("hex"));
+      const into = join(this.d.dir, "app");
+      await rm(into, { recursive: true, force: true });
+      await this.d.extract(zip, into);
+      const exe = await findExe(into);
+      if (!exe) throw new Error("LibreHardwareMonitor.exe is not in the download.");
+      await writeFile(join(exe, "..", "LibreHardwareMonitor.config"), lhmConfigXml(LHM_PORT), "utf8");
+      const files = await hashFolder(join(exe, ".."));
+      this.saved = { tag: asset.tag, exe: relative(this.d.dir, exe).split(/[\\/]/).join("/"), task: false, files };
+      await this.save();
+    } finally {
+      await rm(zip, { force: true });
+    }
   }
 
   /**
@@ -372,13 +468,26 @@ export class CpuTempSource {
       if (!this.saved || !exe || !existsSync(exe)) throw new Error("Install the processor temperature reader first.");
       const run = this.d.run ?? runDefault;
       if (this.saved.task && (await run("schtasks.exe", ["/Run", "/TN", LHM_TASK])) === 0) return;
-      const cmd = elevatedCommand(elevatedSetupScript(exe));
+      // An install from before the file list: download and check it again (nothing unchecked is ever elevated).
+      if (!this.saved.files) await this.download();
+      const files = this.saved!.files!;
+      const folder = join(this.exePath()!, "..");
+      // Checked here first (a changed file fails before any prompt), and again on each copy inside the elevated step.
+      const now = await hashFolder(folder).catch(() => ({}) as FileManifest);
+      if (Object.entries(files).some(([rel, hex]) => now[rel] !== hex)) throw new Error("The reader's files changed since they were installed. Remove it and install it again.");
+      const cmd = elevatedCommand(elevatedSetupScript(folder, this.adminDir, files));
       // The prompt stays open until someone answers it: wait (up to PROMPT_WAIT_MS), and tell "no answer" from "No".
       this.prompt = "waiting";
-      this.prompt = promptOutcome(await run(cmd.file, cmd.args));
+      const code = await run(cmd.file, cmd.args);
+      if (code === HASH_MISMATCH_EXIT) {
+        this.prompt = "approved";
+        throw new Error("A file changed while it was copied to the protected folder, so it was not started. Remove the reader and install it again.");
+      }
+      this.prompt = promptOutcome(code);
       if (this.prompt === "timeout") throw new Error("Nobody answered Windows' permission prompt in time. Try again and click Yes when it appears.");
       if (this.prompt === "declined") throw new Error("The permission prompt was declined or failed. Try again and click Yes.");
-      this.saved.task = true;
+      this.saved!.task = true;
+      this.saved!.admin = true;
       await this.save();
       // It needs a moment to open its web server.
       for (let i = 0; i < 10 && (await this.read()) === undefined; i++) await new Promise((r) => setTimeout(r, 1000));
@@ -402,10 +511,11 @@ export class CpuTempSource {
     return this.step("removing", async () => {
       const run = this.d.run ?? runDefault;
       await run("schtasks.exe", ["/End", "/TN", LHM_TASK]);
-      if (this.saved?.task && (await run("schtasks.exe", ["/Delete", "/TN", LHM_TASK, "/F"])) !== 0) {
-        // Deleting a task made with the highest rights may need the prompt again.
-        const cmd = elevatedCommand(`schtasks /Delete /TN '${LHM_TASK}' /F`);
-        if ((await run(cmd.file, cmd.args)) !== 0) throw new Error("The start-up task could not be removed (the permission prompt was declined).");
+      const taskGone = !this.saved?.task || (await run("schtasks.exe", ["/Delete", "/TN", LHM_TASK, "/F"])) === 0;
+      if (!taskGone || existsSync(this.adminDir)) {
+        // A highest-rights task and the Program Files copy may need the prompt again (one prompt for both).
+        const cmd = elevatedCommand(elevatedRemoveScript(this.adminDir));
+        if ((await run(cmd.file, cmd.args)) !== 0) throw new Error("The start-up task or its protected folder could not be removed (the permission prompt was declined).");
       }
       await rm(join(this.d.dir, "app"), { recursive: true, force: true });
       this.saved = undefined;
