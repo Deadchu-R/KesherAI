@@ -5,6 +5,7 @@ import { flightsText, staysText } from "./format.js";
 import { cleanFlightQuery, cleanStayQuery, NO_KEY_TEXT, type TravelService } from "./service.js";
 import { cleanStaySearch, type StaySearchService, type StaysResult } from "./stays.js";
 import { cleanTourSearch, type TourSearchService, type ToursResult } from "./tours.js";
+import { isGateCall } from "../gate/gate-turn.js";
 import { tripFromLink, tripFromLinkText } from "./trip-from-link.js";
 import { TravelError, type FlightQuery, type HttpFetch, type StayQuery } from "./types.js";
 import { MAX_POLLS_PER_DAY, MAX_WATCHES, watchLabel, type TravelWatches, type Watch } from "./watches.js";
@@ -33,6 +34,8 @@ export interface TravelToolDeps {
   http?: HttpFetch;
   /** The local model's JSON call for `trip_from_link`; without a model it returns the text excerpt only. */
   ask?: () => AskJson | undefined;
+  /** The CPU pool's gate model's JSON call: `trip_from_link` uses it when the gate itself calls the tool (gate-turn.ts). */
+  gateAsk?: () => AskJson | undefined;
 }
 
 /** What `flight_prices` says without a Travelpayouts token (Hebrew and English; never asks for the key in the chat). */
@@ -383,7 +386,10 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
         if (!url) return { output: "Error: url is required." };
         const http: HttpFetch = d.http ?? ((u, init) => fetch(u, { ...init, signal: init?.signal ?? AbortSignal.timeout(30_000) }));
         try {
-          return { output: tripFromLinkText(await tripFromLink(url, { http, ...(d.ask ? { ask: d.ask } : {}) }, ctx.signal)) };
+          // Called by the gate (its call ids start with GATE_CALL_PREFIX): the small CPU model reads the page, so the big
+          // model is not loaded for it; else the loaded chat model, as before.
+          const ask = isGateCall(ctx.callId) && d.gateAsk ? d.gateAsk : d.ask;
+          return { output: tripFromLinkText(await tripFromLink(url, { http, ...(ask ? { ask } : {}) }, ctx.signal)) };
         } catch (e) {
           return { output: `Error: ${e instanceof Error ? e.message : "could not read the link."}` };
         }

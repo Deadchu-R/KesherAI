@@ -1419,6 +1419,132 @@
      "waitMs": 400
     }
    ]
+  },
+  {
+   "id": "FastModelPicker",
+   "title": "בוחר המודל בצ'אט: ראשון \"⚡ מהיר על המעבד · מנתב\" (מומלץ), עם שם המודל והמצב; בלי מודל קטן — הסבר וקישור להגדרות",
+   "titleEn": "Chat model picker: first entry \"⚡ Fast (CPU) · routes\" (Recommended) with the model and its state; no small model: explains and links to Settings",
+   "route": "#/c/g2",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/g2",
+     "method": "GET",
+     "json": {
+      "id": "g2",
+      "projectId": null,
+      "title": "שאלות ותכנון",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.6-27B-Q4_K_M",
+      "auto": true,
+      "gate": true,
+      "mode": "auto-edit",
+      "createdAt": {
+       "$ago": "9m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "g2",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.6-27B-Q4_K_M",
+       "mode": "auto-edit",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "user",
+        "text": "מה השעה עכשיו בניו יורק?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "בניו יורק עכשיו 07:42 בבוקר (יום ראשון).",
+        "by": "gate"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/g2/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/g2/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    },
+    {
+     "url": "**/api/gate",
+     "method": "GET",
+     "json": {
+      "available": true,
+      "on": false,
+      "settings": {
+       "on": false,
+       "model": "",
+       "threads": 0,
+       "translate": false,
+       "defaultForNew": false
+      },
+      "status": {
+       "model": "Qwen3.5-2B-Q4_K_M",
+       "state": "ready"
+      },
+      "recent": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".model-chip:has(.model-chip-auto)"
+    },
+    {
+     "click": ".model-chip:has(.model-chip-auto)",
+     "force": true
+    },
+    {
+     "wait": ".model-gate-opt"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".model-chip:has(.model-chip-auto)"
+    },
+    {
+     "click": ".model-chip:has(.model-chip-auto)",
+     "force": true
+    },
+    {
+     "wait": ".model-gate-opt"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
   }
  ]
 }

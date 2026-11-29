@@ -74,6 +74,12 @@ export interface Conversation {
   modelId: string;
   /** "Auto" (model-router.ts): per message a router picks which of the user's models answers; `modelId` is the last pick. */
   auto?: boolean;
+  /**
+   * Gate mode (the picker's "Fast (CPU) · routes"): the chat's small CPU model (core gate/chat-gate.ts) looks at every
+   * message of this chat, whatever the global `gate.on` says; real questions go to the router's big model (so a gate
+   * chat is also `auto`). A flag, not a modelId: `modelId` stays a real model (the last pick) for the big model's turn.
+   */
+  gate?: boolean;
   mode: PermissionMode;
   /** For code conversations: the folder. Falls back to the project's. */
   workspace?: string;

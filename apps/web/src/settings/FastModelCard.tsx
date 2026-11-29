@@ -10,7 +10,7 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 interface GateView {
   available: boolean;
   on: boolean;
-  settings: { on: boolean; model: string; threads: number; translate: boolean };
+  settings: { on: boolean; model: string; threads: number; translate: boolean; defaultForNew: boolean };
 }
 
 /**
@@ -49,6 +49,7 @@ export function FastModelCard() {
           {[0, 2, 4, 6, 8, 12, 16].map((n) => <option key={n} value={n}>{n || L("אוטו", "auto")}</option>)}
         </select>
       </label>
+      <label className="row small"><input type="checkbox" checked={s.defaultForNew} onChange={(e) => put({ defaultForNew: e.target.checked })} /> <span className="grow">{L("מומלץ: מודל מהיר על המעבד — צ'אטים חדשים מתחילים ב\"מהיר על המעבד · מנתב\" (צ'אטים קיימים לא משתנים; גם כשהשער כבוי)", "Recommended: fast CPU model — new chats start on \"Fast (CPU) · routes\" (existing chats stay as they are; works even while the gate is off)")}</span></label>
       <label className="row small"><input type="checkbox" checked={s.translate} disabled={!s.on} onChange={(e) => put({ translate: e.target.checked })} /> <span className="grow">{L("לתרגם לעברית את תשובות המודל הגדול כשכותבים בעברית (המקור נשאר בלחיצה)", "Translate the big model's answers to Hebrew when you write Hebrew (the original stays one tap away)")}</span></label>
     </section>
   );

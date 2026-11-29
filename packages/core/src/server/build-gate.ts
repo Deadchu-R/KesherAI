@@ -49,7 +49,9 @@ export function buildGate(p: {
   const line = (he: string, en: string): GateText => ({ he, en });
   return new ChatGate({
     settings: () => p.config.gate,
-    ask: () => (p.config.gate.on && p.cpu.enabled() ? ask : undefined),
+    // `force`: a chat in gate mode asks while the global setting is off.
+    ask: (force) => ((force || p.config.gate.on) && p.cpu.enabled() ? ask : undefined),
+    modelName: async () => (await p.cpu.gateFile())?.replace(/\.gguf$/i, ""),
     modelId: () => `${CPU_PROVIDER}/gate`,
     store: new GateStore(p.scheduledFile),
     paused: () => {

@@ -563,6 +563,10 @@ html, body { overflow-x: hidden; }
 .model-pop-list .model-auto-opt { display: flex; align-items: center; gap: 8px; height: auto; padding: 8px 10px; border: 1px solid var(--border); border-radius: calc(8px * var(--r-scale, 1)); background: transparent; font-size: 13.5px; text-align: start; }
 .model-pop-list .model-auto-opt:hover, .model-pop-list .model-auto-opt.on { background: var(--raised); }
 .model-auto-hint { display: block; margin-top: 2px; }
+.model-gate-rec { display: inline-block; margin-inline-start: 6px; padding: 0 6px; border-radius: 999px; font-size: 11px; background: var(--accent, #4b8bf5); color: #fff; }
+.model-gate-state.paused, .model-gate-state.loading { color: var(--warn, #c9871b); }
+.model-pop-list .model-gate-opt { margin-bottom: 6px; }
+.model-pop-list .model-gate-opt.off { cursor: default; opacity: .95; }
 .model-chip-auto { flex: none; white-space: nowrap; }
 .routed-line { font-size: 12px; margin: 6px 0 2px; }
 /* Settings › Models › Auto: chips wrap on a 390 px phone. */

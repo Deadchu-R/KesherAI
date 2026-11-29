@@ -48,6 +48,8 @@ export interface GateSettings {
   threads: number;
   /** Put the big model's answer into Hebrew sentence by sentence when the user wrote Hebrew (off until measured). */
   translate: boolean;
+  /** New chats start in gate mode (the picker's "Fast (CPU) · routes"); off until measured. Existing chats are unchanged. */
+  defaultForNew: boolean;
 }
 
 /** What one chat gives the gate for a plan. */
@@ -74,8 +76,14 @@ export type GatePc = Pick<PlanRunnerDeps, "gate" | "busy" | "freeVramMb" | "ownV
 /** What the gate needs from the app. */
 export interface ChatGateDeps {
   settings(): GateSettings;
-  /** The gate model's JSON call; undefined while it has no model (or the CPU pool is off). */
-  ask(): AskJson | undefined;
+  /**
+   * The gate model's JSON call; undefined while it has no model (or the CPU pool is off).
+   *
+   * @param force - A chat in gate mode asks even while the global `gate.on` is off.
+   */
+  ask(force?: boolean): AskJson | undefined;
+  /** The gate model's short name for the picker (the settings' file, else the CPU pool's); undefined: none installed. */
+  modelName?(): string | undefined | Promise<string | undefined>;
   /** The gate model's id (for the usage records). */
   modelId(): string;
   /** True while the gate may not run (the full game mode, the processor at its limit). */
@@ -100,6 +108,12 @@ export interface ChatGateDeps {
 
 /** See {@link ChatGateDeps.modelState}. */
 export type GateModelState = "ready" | "busy" | "unloaded";
+
+/** The gate's model for the picker; see {@link ChatGate.status}. */
+export interface GateStatus {
+  model?: string;
+  state: GateModelState | "none" | "paused";
+}
 
 /** How many recent decisions the gate keeps for GET /api/gate. */
 export const RECENT_DECISIONS = 20;
@@ -158,9 +172,28 @@ export class ChatGate {
   /** @param deps - See {@link ChatGateDeps}. */
   constructor(private readonly deps: ChatGateDeps) {}
 
-  /** @returns Whether the gate is on (the setting) and has a model to ask. */
-  on(): boolean {
-    return this.deps.settings().on && !!this.deps.ask();
+  /**
+   * @param force - The chat is in gate mode (its own flag): the global setting does not matter for it.
+   * @returns Whether the gate is on (the setting, or `force`) and has a model to ask.
+   */
+  on(force = false): boolean {
+    return (force || this.deps.settings().on) && !!this.deps.ask(force);
+  }
+
+  /**
+   * What the chat's model picker shows on its "Fast (CPU) · routes" entry: the gate's model and its state.
+   * `none`: no small model is installed (or the CPU pool is off), so the entry sends the user to Settings › Computer;
+   * `paused`: the full game mode holds it; otherwise the model's own state (`ready`, `busy`, `unloaded` = not loaded
+   * or loading).
+   *
+   * @returns The model's short name (when there is one) and its state.
+   */
+  async status(): Promise<GateStatus> {
+    const model = await Promise.resolve(this.deps.modelName?.()).catch(() => undefined);
+    if (!this.deps.ask(true)) return { state: "none", ...(model ? { model } : {}) };
+    if (this.deps.paused()) return { state: "paused", ...(model ? { model } : {}) };
+    const state = await Promise.resolve(this.deps.modelState?.()).catch(() => "ready" as const);
+    return { state: state ?? "ready", ...(model ? { model } : {}) };
   }
 
   /**
@@ -168,19 +201,21 @@ export class ChatGate {
    *
    * @param text - The user's message.
    * @param signal - The user's Stop.
+   * @param force - The chat is in gate mode (works while the global `gate.on` is off).
+   * @param travel - The chat has the travel tools (a short travel request is then quick without asking the model).
    * @returns The decision.
    */
-  async decide(text: string, signal?: AbortSignal): Promise<GateDecision> {
-    const ask = this.deps.ask();
+  async decide(text: string, signal?: AbortSignal, force = false, travel = false): Promise<GateDecision> {
+    const ask = this.deps.ask(force);
     // Its model not loaded yet: loading it inside the sort's budget always ran out (the first message after turning
     // the gate on, found on the PC 29.11). The big model takes this message and the load starts for the next one.
     const state = ask ? await Promise.resolve(this.deps.modelState?.()).catch(() => "ready" as const) : undefined;
     let d: GateDecision;
     if (state === "unloaded") {
-      this.warm();
+      this.warm(force);
       d = { route: "big", fellBack: "unloaded", ms: 0 };
     } else if (state === "busy") d = { route: "big", fellBack: "busy", ms: 0 };
-    else d = await classifyMessage(text, { ask, paused: () => this.deps.paused() }, signal);
+    else d = await classifyMessage(text, { ask, paused: () => this.deps.paused(), travel }, signal);
     this.note(d.route, text.length, d.fellBack === "failed" ? d.why ?? "failed" : d.fellBack, d.ms);
     return d;
   }
@@ -205,9 +240,19 @@ export class ChatGate {
     return this.recentList.map((r) => ({ ...r }));
   }
 
+  /**
+   * The gate model's JSON call for a tool the gate itself runs (the link reader), unless the gate may not run now.
+   *
+   * @param force - The chat is in gate mode.
+   * @returns The call, or undefined (no model, or the full game mode).
+   */
+  askModel(force = false): AskJson | undefined {
+    return this.deps.paused() ? undefined : this.deps.ask(force);
+  }
+
   /** Loads the gate's model in the background while the gate is on (turned on, or the app started with it on). */
-  warm(): void {
-    if (!this.on() || !this.deps.warm) return;
+  warm(force = false): void {
+    if (!this.on(force) || !this.deps.warm) return;
     void this.deps.warm().then(
       () => this.deps.log?.("gate: its model is loaded"),
       (e: unknown) => this.deps.log?.(`gate: its model did not load: ${e instanceof Error ? e.message : String(e)}`),
@@ -218,10 +263,11 @@ export class ChatGate {
    * The gate's own turn for a quick message: its model with only the light tools the chat has.
    *
    * @param chatTools - The chat's tool names.
+   * @param force - The chat is in gate mode.
    * @returns The turn, or undefined when it has no model now.
    */
-  quickTurn(chatTools: Iterable<string>): GateTurn | undefined {
-    const ask = this.deps.ask();
+  quickTurn(chatTools: Iterable<string>, force = false): GateTurn | undefined {
+    const ask = this.deps.ask(force);
     if (!ask || this.deps.paused()) return undefined;
     const turn = gateModelTurn(ask);
     // How its answer went goes on this message's record, made by decide() just before (a failure hands the message to
@@ -246,11 +292,12 @@ export class ChatGate {
    * The live translator for an answer to this message, when `gate.translate` is on and the user wrote Hebrew.
    *
    * @param userText - The user's message.
+   * @param force - The chat is in gate mode (`gate.translate` still decides about translating).
    * @returns The sentence translator, or undefined.
    */
-  translatorFor(userText: string): ((sentence: string, signal: AbortSignal) => Promise<string>) | undefined {
+  translatorFor(userText: string, force = false): ((sentence: string, signal: AbortSignal) => Promise<string>) | undefined {
     const s = this.deps.settings();
-    return s.on && s.translate && this.deps.translate && hasHebrew(userText) ? (sentence, signal) => this.deps.translate!(sentence, signal) : undefined;
+    return (s.on || force) && s.translate && this.deps.translate && hasHebrew(userText) ? (sentence, signal) => this.deps.translate!(sentence, signal) : undefined;
   }
 
   /**
@@ -258,12 +305,13 @@ export class ChatGate {
    * it into English for the big model (translate-in.ts; code, paths and names kept as written).
    *
    * @param userText - The user's message.
+   * @param force - The chat is in gate mode.
    * @returns The translator (undefined English: send the message as written), or undefined.
    */
-  inputTranslatorFor(userText: string): ((signal: AbortSignal) => Promise<string | undefined>) | undefined {
+  inputTranslatorFor(userText: string, force = false): ((signal: AbortSignal) => Promise<string | undefined>) | undefined {
     const s = this.deps.settings();
-    const ask = this.deps.ask();
-    if (!s.on || !s.translate || !ask || this.deps.paused() || !hasHebrew(userText)) return undefined;
+    const ask = this.deps.ask(force);
+    if (!(s.on || force) || !s.translate || !ask || this.deps.paused() || !hasHebrew(userText)) return undefined;
     return (signal) => translateInput(ask, userText, signal);
   }
 
@@ -274,10 +322,11 @@ export class ChatGate {
    * @param text - The user's message.
    * @param chat - The chat's models, how to load one and run a step, and its event channel.
    * @param signal - The user's Stop (while planning).
+   * @param force - The chat is in gate mode.
    * @returns The gate turn with the plan's summary, or undefined when no valid plan came (the big model answers).
    */
-  async plan(text: string, chat: PlanChat, signal?: AbortSignal): Promise<GateTurn | undefined> {
-    const ask = this.deps.ask();
+  async plan(text: string, chat: PlanChat, signal?: AbortSignal, force = false): Promise<GateTurn | undefined> {
+    const ask = this.deps.ask(force);
     if (!ask || this.deps.paused()) return undefined;
     const models = await chat.manifest().catch(() => []);
     const check = await askPlan(ask, text, models, signal);

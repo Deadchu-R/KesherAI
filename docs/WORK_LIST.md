@@ -236,6 +236,7 @@ optional pin to the non-X3D CCD), CPU % in the guard, `maxCpuPercent` / `maxCpuT
   event; GateCards.tsx `GateInputToggle` "What the model got"; board FastInputTranslation); ⬜ check Hebrew quality 2B vs 4B vs DictaLM 12B CPU speed.
 - ⬜ S: task-watch model = the existing dispatcher/watchdog model (one 2B shared by router mode), not a third copy.
 - ⬜ S: benchmark the three together on the 9950X3D (RAM, tokens/s each, while the GPU model answers).
+- ✅ S: chat model picker: first entry "⚡ מהיר על המעבד · מנתב / Fast (CPU) · routes" (Recommended; shows the gate's model and state, or explains and links to Settings › Computer): the chat's `gate` flag puts every message of that chat through the gate whatever `gate.on` says (conversations.ts gateRoute, ChatGate `force`); optional "Recommended: fast CPU model" (`gate.defaultForNew`, off) makes new chats start there; the gate also runs the travel tools itself (flights, stays, tours, watches list, link reader) with schema-held calls, a failed call goes to the big model; board FastModelPicker; phone too.
 
 ## Task dispatcher on the CPU (Roee 28.11 10:32)
 KesherAI itself orders the task queue and starts tasks, picking the agent AND the model per task, with a dedicated chat

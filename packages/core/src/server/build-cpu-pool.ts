@@ -306,6 +306,8 @@ export interface CpuModels {
    * of the 2B serves both, as the WORK_LIST asks), else its own `gate` role. Undefined when it has no model here.
    */
   gateRole(): Promise<CpuRole | undefined>;
+  /** The gate model's GGUF file name (for the chat's model picker); undefined when it has no model here. */
+  gateFile(): Promise<string | undefined>;
   /** Embeddings through the pool's queue. */
   embed(input: string[], signal?: AbortSignal): Promise<number[][]>;
   /** The translator's model file the next translation loads (set by the translator). */
@@ -428,6 +430,7 @@ export async function buildCpuModels(p: {
       gateOnChat = gate.file === (await spec("chat"))?.file && !gate.threads;
       return gateOnChat ? "chat" : "gate";
     },
+    gateFile: async () => (await spec("gate"))?.file.split(/[\\/]/).pop(),
     useTranslator: (file) => void (translatorFile = file),
     translatorOnCpu: async (mainLoaded) => {
       const device = cfg().enabled ? cfg().translatorDevice : "gpu";

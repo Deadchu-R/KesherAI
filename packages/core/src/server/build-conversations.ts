@@ -189,7 +189,8 @@ export function buildConversations(p: ConversationParts): ConversationManager {
       if (engine.status().running) void fetch(`${comfy.status().url}/free`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ unload_models: true, free_memory: true }), signal: AbortSignal.timeout(10_000) }).catch(() => undefined);
     }
   };
-  return new ConversationManager({
+  // The gate's model call, for the link reader when the gate itself calls it (the manager gets its gate later).
+  const manager: ConversationManager = new ConversationManager({
     ...(p.freeCloud ? { freeCloud: p.freeCloud } : {}),
     board: taskBoard,
     registry,
@@ -354,7 +355,7 @@ export function buildConversations(p: ConversationParts): ConversationManager {
     pastChatTools: (convId) => pastChatTools({ library, ...(p.embedder ? { embedder: p.embedder } : {}) }, () => (convId ? library.summary(convId) : undefined)),
     // Travel search and price watches (travel/): offered when the message is about flights, hotels or a trip.
     // The link reader asks the loaded model for places, dates and prices (not in a self-work worker; none loaded: the text only).
-    travelTools: () => travelTools({ ...travel, ask: () => (worker ? undefined : engineAsk({ baseUrl: () => engine.baseUrl, apiKey: engine.apiKey, ready: () => engine.status().running && !!engine.status().modelPath, slots: () => engine.slots(), parallelChats: () => engine.parallelChats(), maxTokens: 1500 })) }),
+    travelTools: () => travelTools({ ...travel, gateAsk: () => manager.gate?.askModel(true), ask: () => (worker ? undefined : engineAsk({ baseUrl: () => engine.baseUrl, apiKey: engine.apiKey, ready: () => engine.status().running && !!engine.status().modelPath, slots: () => engine.slots(), parallelChats: () => engine.parallelChats(), maxTokens: 1500 })) }),
     ...(p.readerTools ? { readerTools: p.readerTools } : {}),
     // None in an incognito chat: a timer is written to disk (scan 65).
     // The chat's canvas and its slide deck (design DeckEditor): none in an incognito chat.
@@ -373,4 +374,5 @@ export function buildConversations(p: ConversationParts): ConversationManager {
     timerTools: (convId) => (library.summary(convId)?.incognito ? [] : [...timerTools(chatTimers, convId, (title, body) => notifier.send({ title, body, path: `#/c/${convId}`, tags: ["bell"] }).then(() => undefined)), ...scheduleTools(chatTimers, convId)]),
     memory,
   });
+  return manager;
 }

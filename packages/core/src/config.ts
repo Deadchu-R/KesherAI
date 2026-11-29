@@ -527,6 +527,8 @@ export const KesherConfigSchema = z.object({
       model: z.string().max(200).regex(/^[\w.+-]*$/).default(""),
       threads: z.number().int().min(0).max(64).default(0),
       translate: z.boolean().default(false),
+      /** New chats start in gate mode (the model picker's "Fast (CPU) · routes"); off until measured. Existing chats are unchanged. */
+      defaultForNew: z.boolean().default(false),
     })
     .prefault({}),
   /** Microsoft 365 Copilot (work or school account with a Copilot licence). */

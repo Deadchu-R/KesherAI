@@ -7,6 +7,7 @@ import { standbyText, useStandby } from "./standby";
 import { thinkingLevels, type ThinkingLevel } from "@kesher/shared";
 import { getLocale, he$, t } from "./i18n";
 import { TrainTag } from "./privacy";
+import { gateEntry, type GatePickView } from "./chat/gate-pick";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -51,12 +52,19 @@ export function shortModelName(id: string): string {
  *   only for local reasoning models (thinking.ts).
  * @param props.auto - "Auto" (model-router.ts): whether it is on and its setter; the menu offers it first, and the
  *   chip shows "Auto · the last pick". Choosing a model turns it off (the page sends both).
+ * @param props.gate - Gate mode (core gate/chat-gate.ts): whether this chat is in it and its setter. The menu offers
+ *   "Fast (CPU) · routes" at the very top, the recommended entry; it is on top of Auto (the page keeps `auto` on too).
  */
-export function ModelMenu({ models, value, onChange, thinking, auto }: { models: ModelInfo[]; value: string; onChange: (id: string) => void; thinking?: { value?: ThinkingLevel; onChange: (level: ThinkingLevel | null) => void }; auto?: { on: boolean; onChange: (on: boolean) => void } }) {
+export function ModelMenu({ models, value, onChange, thinking, auto, gate }: { models: ModelInfo[]; value: string; onChange: (id: string) => void; thinking?: { value?: ThinkingLevel; onChange: (level: ThinkingLevel | null) => void }; auto?: { on: boolean; onChange: (on: boolean) => void }; gate?: { on: boolean; onChange: (on: boolean) => void } }) {
   const [open, setOpen] = useState(false);
   const [finding, setFinding] = useState(false);
   const [findLine, setFindLine] = useState("");
   const [q, setQ] = useState("");
+  // The gate's model and state for its entry, read each time the menu opens (it may have loaded or paused meanwhile).
+  const [gateView, setGateView] = useState<GatePickView>();
+  useEffect(() => {
+    if (open && gate) void api<GatePickView>("/api/gate").then(setGateView, () => setGateView(undefined));
+  }, [open, !!gate]);
   const [names, setNames] = useState<Record<string, string>>(providerNames ?? {});
   const ref = useRef<HTMLDivElement>(null);
 
@@ -123,7 +131,7 @@ export function ModelMenu({ models, value, onChange, thinking, auto }: { models:
       <button type="button" data-slide-menu className="model-chip" aria-haspopup="listbox" aria-expanded={open} aria-label={t("pickModel")} {...(away ? { title: away } : {})} onClick={() => setOpen(!open)}>
         <span className={`where-dot ${current?.location ?? "local"}`} aria-hidden="true" />
         {onDevice && <span className="model-chip-device" title={t("runsOn", { name: deviceName(onDevice) })}>🖥 {deviceName(onDevice)} ·</span>}
-        {auto?.on && <span className="model-chip-auto">✨ {L("אוטומטי", "Auto")} ·</span>}
+        {gate?.on ? <span className="model-chip-auto">⚡ {L("מהיר · מנתב", "Fast · routes")} ·</span> : auto?.on && <span className="model-chip-auto">✨ {L("אוטומטי", "Auto")} ·</span>}
         <span className="model-chip-name" title={value || undefined}><bdi>{current?.name ?? (value ? shortModelName(value) : t("defaultModel"))}</bdi></span>
         {!auto?.on && <TrainTag modelId={value} short />}
         {levels.length > 0 && thinking?.value && levels.includes(thinking.value) && <span className="model-chip-think" title={L("רמת חשיבה", "Thinking level")}>· {levelName(thinking.value)}</span>}
@@ -154,10 +162,33 @@ export function ModelMenu({ models, value, onChange, thinking, auto }: { models:
           )}
           <input autoFocus placeholder={t("searchModels")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("searchModels")} />
           <div className="model-pop-list">
+            {gate && !q.trim() && (() => {
+              const e = gateEntry(gateView);
+              const name = e.model ? <bdi dir="ltr">{e.model}</bdi> : null;
+              return e.usable ? (
+                <button type="button" role="option" aria-selected={gate.on} className={`model-auto-opt model-gate-opt${gate.on ? " on" : ""}`} onClick={() => { setOpen(false); if (!gate.on) gate.onChange(true); }}>
+                  <span className="grow">
+                    ⚡ {L("מהיר על המעבד · מנתב", "Fast (CPU) · routes")} <span className="model-gate-rec">{L("מומלץ", "Recommended")}</span>
+                    <span className="muted small model-auto-hint">{L("עונה מהר על דברים פשוטים ומעביר את השאר למודל המתאים", "Answers simple things fast, hands the rest to the right model")}</span>
+                    <span className={`small model-auto-hint model-gate-state ${e.state}`}>{name}{name && " · "}{L(e.line.he, e.line.en)}</span>
+                  </span>
+                  {gate.on && <span aria-hidden="true">✓</span>}
+                </button>
+              ) : (
+                // Nothing to choose: say why and link to the card that fixes it (Settings › Computer, FastModelCard).
+                <div className="model-auto-opt model-gate-opt off" role="note">
+                  <span className="grow">
+                    ⚡ {L("מהיר על המעבד · מנתב", "Fast (CPU) · routes")} <span className="model-gate-rec">{L("מומלץ", "Recommended")}</span>
+                    <span className="muted small model-auto-hint">{L(e.line.he, e.line.en)}</span>
+                    <a className="small model-auto-hint" href="#/settings/computer" onClick={() => setOpen(false)}>{L("להגדרות › המחשב", "Open Settings › Computer")}</a>
+                  </span>
+                </div>
+              );
+            })()}
             {auto && !q.trim() && (
-              <button type="button" role="option" aria-selected={auto.on} className={`model-auto-opt${auto.on ? " on" : ""}`} onClick={() => { setOpen(false); if (!auto.on) auto.onChange(true); }}>
+              <button type="button" role="option" aria-selected={auto.on && !gate?.on} className={`model-auto-opt${auto.on && !gate?.on ? " on" : ""}`} onClick={() => { setOpen(false); if (!auto.on || gate?.on) auto.onChange(true); }}>
                 <span className="grow">✨ {L("אוטומטי", "Auto")}<span className="muted small model-auto-hint">{L("בוחר את המודל המתאים לכל הודעה", "Picks the right model for each message")}</span></span>
-                {auto.on && <span aria-hidden="true">✓</span>}
+                {auto.on && !gate?.on && <span aria-hidden="true">✓</span>}
               </button>
             )}
             {groups.length === 0 && <p className="muted small">{t("noModelsMatch")}</p>}

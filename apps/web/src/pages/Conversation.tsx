@@ -796,7 +796,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
       (e: Error) => setError(e.message),
     );
   };
-  const patch = async (body: Partial<{ title: string; modelId: string; mode: PermissionMode; team: Teammate[]; group: string[]; personaId: string | null; web: WebPrefs | null; bar: Record<string, boolean>; thinking: ThinkingLevel | null; auto: boolean }>) => {
+  const patch = async (body: Partial<{ title: string; modelId: string; mode: PermissionMode; team: Teammate[]; group: string[]; personaId: string | null; web: WebPrefs | null; bar: Record<string, boolean>; thinking: ThinkingLevel | null; auto: boolean; gate: boolean }>) => {
     await api(`/api/conversations/${id}`, { method: "PATCH", body }).catch((e: Error) => setError(e.message));
     const { personaId, web: webPrefs, thinking, ...rest } = body;
     const next = { ...conv, ...rest };
@@ -1404,7 +1404,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
               onWeb={setWeb}
               {...(voicePart ? { onDictate: (txt: string) => setInput((v) => (v ? `${v.trimEnd()} ${txt}` : txt)) } : {})}
               {...(conv.kind === "chat" ? { persona: { value: conv.personaId, onChange: (p: { id: string } | null) => void patch({ personaId: p?.id ?? null }) } } : {})}
-              model={{ models: modelOptions, value: conv.modelId, onChange: (mid) => void patch({ modelId: mid, ...(conv.auto ? { auto: false } : {}) }), ...(conv.kind === "chat" ? { auto: { on: !!conv.auto, onChange: (on: boolean) => void patch({ auto: on }) } } : {}), thinking: { ...(conv.thinking ? { value: conv.thinking } : {}), onChange: (level) => void patch({ thinking: level }) } }}
+              model={{ models: modelOptions, value: conv.modelId, onChange: (mid) => void patch({ modelId: mid, ...(conv.auto ? { auto: false } : {}), ...(conv.gate ? { gate: false } : {}) }), ...(conv.kind === "chat" ? { auto: { on: !!conv.auto, onChange: (on: boolean) => void patch({ auto: on, ...(conv.gate ? { gate: false } : {}) }) }, gate: { on: !!conv.gate, onChange: (on: boolean) => void patch({ gate: on }) } } : {}), thinking: { ...(conv.thinking ? { value: conv.thinking } : {}), onChange: (level) => void patch({ thinking: level }) } }}
               mode={{ value: info?.mode ?? conv.mode, onChange: (m) => void patch({ mode: m }) }}
               modeInMenu={conv.kind !== "code"}
               extra={

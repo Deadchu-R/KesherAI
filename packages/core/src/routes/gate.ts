@@ -7,6 +7,7 @@ interface GateBody {
   model?: unknown;
   threads?: unknown;
   translate?: unknown;
+  defaultForNew?: unknown;
 }
 
 /** A plan or step id as the gate makes them (letters, digits, `-`, `_`). */
@@ -40,7 +41,8 @@ export function readWhen(body: { at?: unknown; afterFree?: unknown } | null | un
  */
 export async function gateRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
   // `recent`: the last 20 messages' routes and why (never their text), to see why the small model did not answer.
-  const view = () => ({ available: !!s.conversations.gate, settings: s.config.gate, on: s.conversations.gate?.on() ?? false, recent: s.conversations.gate?.recent() ?? [] });
+  // `status`: the gate's model and state for the chat's model picker (loaded / loading / paused by the game mode / none).
+  const view = async () => ({ available: !!s.conversations.gate, settings: s.config.gate, on: s.conversations.gate?.on() ?? false, status: (await s.conversations.gate?.status()) ?? { state: "none" }, recent: s.conversations.gate?.recent() ?? [] });
 
   app.get("/api/gate", async () => view());
 
@@ -50,6 +52,7 @@ export async function gateRoutes(app: FastifyInstance, s: KesherServices): Promi
     if (b.model !== undefined && (typeof b.model !== "string" || !/^[\w.+-]{0,200}$/.test(b.model))) return reply.code(400).send({ error: "Bad model file name." });
     if (typeof b.on === "boolean") g.on = b.on;
     if (typeof b.translate === "boolean") g.translate = b.translate;
+    if (typeof b.defaultForNew === "boolean") g.defaultForNew = b.defaultForNew;
     if (typeof b.model === "string") g.model = b.model;
     if (typeof b.threads === "number" && Number.isFinite(b.threads)) g.threads = Math.min(64, Math.max(0, Math.round(b.threads)));
     await s.saveConfig();
