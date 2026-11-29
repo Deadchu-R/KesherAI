@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261129-31 | Gemini research: Public Transport MCP | [r-20261129-31.md](r-20261129-31.md) |
 | r-20261129-30 | Gemini research: GitHub sign-in from a desktop app's own browser | [r-20261129-30.md](r-20261129-30.md) |
 | r-20261129-29 | Gemini research: one Travelpayouts partner token for all users of an app | [r-20261129-29.md](r-20261129-29.md) |
 | r-20261129-26 | Research: Claude connectors, .mcpb extensions and Claude Code plugins in KesherAI | [r-20261129-26.md](r-20261129-26.md) |
