@@ -126,6 +126,20 @@ connected from a KesherAI chat — sign in, list tools, run kesher_tasks.
   (skills → our skills, commands → slash commands, agents → sub-agents, hooks → our tool hooks, plugin MCP servers);
   a "from Claude" import page; checks per connector/plugin (works / partly / not, why).
 
+## Processor: watch, guard and a small-model team (Roee 29.11 13:34)
+Already built: CPU pool (cpu-pool.ts: watchdog, translator, embeddings, hub chat slot, priority queue, pause in games,
+optional pin to the non-X3D CCD), CPU % in the guard, `maxCpuPercent` / `maxCpuTemp` limits (both 0 = off on the PC).
+- ⬜ S: CPU temperature is not read on the PC (guard `system` has no cpuTemp): find a Windows source that is right on
+  Ryzen (WMI thermal zone is often wrong on AMD; LibreHardwareMonitor lib or the AMD driver counter), measure its cost.
+- ⬜ S: processor card next to the graphics card one (temp, % busy, per-model share from the CPU models card), phone too.
+- ⬜ S: safe defaults: maxCpuTemp 90 °C (resume 80), maxCpuPercent 85, pool threads on the second CCD only (cores 8–15)
+  so games keep the X3D cache cores; slow down (fewer threads) before stopping.
+- ⬜ M: "conductor" chat model on the CPU (Qwen3.5 2B/4B): answers short things itself, loads the right GPU model for
+  the real answer and writes a status line in the chat ("loading Qwen3.8 for code, ~40 s"); short context only.
+- ⬜ S: translator: Hebrew message → English for the model, answer → Hebrew (check Hebrew quality 2B vs 4B vs DictaLM 12B CPU speed).
+- ⬜ S: task-watch model = the existing dispatcher/watchdog model (one 2B shared by router mode), not a third copy.
+- ⬜ S: benchmark the three together on the 9950X3D (RAM, tokens/s each, while the GPU model answers).
+
 ## Task dispatcher on the CPU (Roee 28.11 10:32)
 KesherAI itself orders the task queue and starts tasks, picking the agent AND the model per task, with a dedicated chat
 on the Tasks page (desktop and phone) — run by a SMALL model on the CPU so it never loads the PC (paused while a game
