@@ -52,6 +52,20 @@ const LABELS = {
   cancel: { he: "בטל", en: "Cancel" },
 } as const;
 
+/** Fixed lines of ask notifications, in Hebrew and English (the phone's language decides which one is shown). */
+export const ASK_LINES = {
+  waitingTitle: { he: "מחכה לך", en: "Waiting for you" },
+  questionBody: { he: "הסוכן שאל אותך שאלה.", en: "The agent asked you a question." },
+  needsApproval: { he: "צריך את האישור שלך", en: "Needs your approval" },
+  signInNeeded: { he: "צריך להתחבר", en: "Sign in needed" },
+  runTask: { he: "להריץ את המשימה?", en: "Run this task?" },
+} as const;
+
+/** One fixed line of an ask notification in the phone's language. */
+export function askLine(key: keyof typeof ASK_LINES, lang: AskLang | undefined): string {
+  return ASK_LINES[key][lang === "en" ? "en" : "he"];
+}
+
 /** The text a second tap on a used button gets back (the phone shows it as is). */
 export const ALREADY_ANSWERED = "כבר נענה / Already answered";
 

@@ -7,7 +7,7 @@ import { phoneMessage } from "./phone-push.js";
 import { controlNoteDelay } from "./control-live.js";
 import { resultExcerpt } from "./result-excerpt.js";
 import type { AskAction, AskKind, AskLang, AskRoute } from "./ask-note.js";
-import { AskCodes, MAX_ASK_BUTTONS, askButtonPath, askLabel, askQuestionLine } from "./ask-note.js";
+import { AskCodes, MAX_ASK_BUTTONS, askButtonPath, askLabel, askLine, askQuestionLine } from "./ask-note.js";
 
 /**
  * Notifications: on the phone (ntfy) and on this computer, when a long chat
@@ -328,11 +328,12 @@ export class Notifier {
         const what = approval ? (s.includeText && e.preview ? `${e.name}: ${e.preview.replace(/\s+/g, " ").slice(0, 160)}` : e.name) : "";
         // The site or app and the target, only when notes may carry text (otherwise just "the browser" / "the computer").
         const where = control ? (s.includeText ? [control.verb, control.target, control.site ?? control.app].filter(Boolean).join(" · ").slice(0, 160) : control.kind === "browser" ? "the browser" : "the computer") : "";
-        void this.ask({
-          kind: approval ? "approve" : "choose",
-          title: `Waiting for you: ${title()}`,
-          // A sub-agent's step names it (its own "waits for you" note is not sent for an approval: onHelperAsk).
-          body: approval ? `${e.helper ? `The sub-agent "${e.helper.title}"` : "The agent"} needs your approval to go on (${control ? where : what}).${control ? " No answer in 5 minutes counts as denied." : ""}` : "The agent asked you a question.",
+        const lang = this.lang();
+                  void this.ask({
+                    kind: approval ? "approve" : "choose",
+                    title: `${askLine("waitingTitle", lang)}: ${title()}`,
+                    // A sub-agent's step names it (its own "waits for you" note is not sent for an approval: onHelperAsk).
+                    body: approval ? `${e.helper ? `The sub-agent "${e.helper.title}"` : "The agent"} needs your approval to go on (${control ? where : what}).${control ? " No answer in 5 minutes counts as denied." : ""}` : askLine("questionBody", lang),
           // The question itself: the step's one-line purpose (a download's size, a command's why), or the asked question.
           question: approval ? `${e.name}: ${e.purpose || e.reason}` : e.question,
           // The chat itself: its card shows the whole step, in context (as Remote Control and Happy do).

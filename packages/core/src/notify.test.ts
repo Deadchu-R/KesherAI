@@ -116,12 +116,32 @@ test("the last notifications are kept in a file for the notifications page, with
   assert.equal(b.sent[0]?.title, "Done");
 });
 
+test("ask notifications follow the phone's language: Hebrew by default, English when the phone says so", async () => {
+  const he = new Notifier(() => ({ ...settings, waitingSeconds: 0, desktop: false }), { fetch: (async () => new Response("")) as unknown as typeof fetch });
+  he.onConversationEvent("c9", () => "x", ev({ type: "status", status: "running" }), () => undefined);
+  he.onConversationEvent("c9", () => "x", ev({ type: "question", questionId: "q1", question: "Pick?" }), () => undefined);
+  await new Promise((r) => setTimeout(r, 30));
+  const heWait = he.sent.find((s) => s.title.startsWith("מחכה לך"))!;
+  assert.equal(heWait.body, "הסוכן שאל אותך שאלה.");
+  he.close();
+  const en = new Notifier(
+    () => ({ ...settings, waitingSeconds: 0, desktop: false }),
+    { lang: () => "en", fetch: (async () => new Response("")) as unknown as typeof fetch },
+  );
+  en.onConversationEvent("c9", () => "x", ev({ type: "status", status: "running" }), () => undefined);
+  en.onConversationEvent("c9", () => "x", ev({ type: "question", questionId: "q1", question: "Pick?" }), () => undefined);
+  await new Promise((r) => setTimeout(r, 30));
+  const enWait = en.sent.find((s) => s.title.startsWith("Waiting for you"))!;
+  assert.equal(enWait.body, "The agent asked you a question.");
+  en.close();
+});
+
 test("a waiting note is marked answered, opens the chat, and a stopped run is not called Done", async () => {
   const n = new Notifier(() => ({ ...settings, waitingSeconds: 0, desktop: false }), { fetch: (async () => new Response("")) as unknown as typeof fetch });
   n.onConversationEvent("c9", () => "x", ev({ type: "status", status: "running" }), () => undefined);
   n.onConversationEvent("c9", () => "x", ev({ type: "approval_request", requestId: "r1", name: "run_command", preview: "git status" }), () => undefined);
   await new Promise((r) => setTimeout(r, 30));
-  const waiting = n.sent.find((s) => s.title.startsWith("Waiting for you"))!;
+  const waiting = n.sent.find((s) => s.title.startsWith("מחכה לך"))!;
   assert.equal(waiting.path, "#/c/c9", "the chat, where its card is");
   assert.equal(waiting.resolved, undefined);
   n.onConversationEvent("c9", () => "x", ev({ type: "approval_result", requestId: "r1", decision: "allow" }), () => undefined);
