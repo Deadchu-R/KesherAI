@@ -3,7 +3,7 @@ import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { RichText } from "../RichText";
-import { ago, LEVELS, linkedSource, logQuery, RANGES, sizeText, trendPath, type LogFilters, type LogLevel, type LogRange } from "../logs-view";
+import { ago, LEVELS, linkedSource, loadSavedFilters, logQuery, matchesIncludeExclude, patternFromLine, RANGES, saveSavedFilters, sizeText, trendPath, type LogFilters, type LogLevel, type LogRange, type SavedFilter } from "../logs-view";
 import type { ModelInfo, ModelListing } from "../api";
 import "./logs-page.css";
 
@@ -34,11 +34,17 @@ const nameOf = (s: Source) => (he() ? s.nameHe : s.name);
 const timeText = (t?: number) => (t ? new Date(t).toLocaleString([], { dateStyle: "short", timeStyle: "medium" }) : "");
 
 /** One entry: its level, time, category and message, and its stack trace folded. */
-function EntryLine({ e, dim }: { e: Entry; dim?: boolean }) {
+function EntryLine({ e, dim, onInclude, onExclude }: { e: Entry; dim?: boolean; onInclude?: (msg: string) => void; onExclude?: (msg: string) => void }) {
   return (
     <div className={`log-line lvl-${e.level}${dim ? " dim" : ""}`}>
       <span className="log-meta" dir="ltr">{e.t ? new Date(e.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : `#${e.n}`}{e.cat ? ` ${e.cat}` : ""}</span>
       <span className="log-msg" dir="auto">{e.msg}</span>
+      {!dim && onInclude && onExclude && (
+        <span className="log-line-actions">
+          <button type="button" className="chip-text log-line-btn" title={L("רק זה", "Only this")} aria-label={L("רק זה", "Only this")} onClick={() => onInclude(e.msg)}>+</button>
+          <button type="button" className="chip-text log-line-btn" title={L("בלי זה", "Hide this")} aria-label={L("בלי זה", "Hide this")} onClick={() => onExclude(e.msg)}>−</button>
+        </span>
+      )}
       {!!e.extra?.length && (
         <details className="log-extra">
           <summary>{L(`${e.extra.length} שורות נוספות`, `${e.extra.length} more lines`)}</summary>
@@ -82,6 +88,37 @@ export function LogsPage() {
   const [model, setModel] = useState("");
   const [models, setModels] = useState<ModelInfo[] | null>(null);
   const [addPath, setAddPath] = useState("");
+  const [savedFilters, setSavedFilters] = useState<SavedFilter[]>([]);
+  const [newFilterName, setNewFilterName] = useState("");
+
+  useEffect(() => {
+    setSavedFilters(loadSavedFilters());
+  }, []);
+
+  const addInclude = (msg: string) => {
+    const p = patternFromLine(msg);
+    setF((x) => ({ ...x, include: [...(x.include ?? []).filter((y) => y !== p), p] }));
+  };
+  const addExclude = (msg: string) => {
+    const p = patternFromLine(msg);
+    setF((x) => ({ ...x, exclude: [...(x.exclude ?? []).filter((y) => y !== p), p] }));
+  };
+  const removeInclude = (p: string) => setF((x) => ({ ...x, include: (x.include ?? []).filter((y) => y !== p) }));
+  const removeExclude = (p: string) => setF((x) => ({ ...x, exclude: (x.exclude ?? []).filter((y) => y !== p) }));
+  const applySaved = (sf: SavedFilter) => setF((x) => ({ ...x, include: [...sf.include], exclude: [...sf.exclude] }));
+  const saveCurrentFilter = () => {
+    const name = newFilterName.trim();
+    if (!name) return;
+    const list = [...savedFilters.filter((x) => x.name !== name), { name, include: f.include ?? [], exclude: f.exclude ?? [] }];
+    setSavedFilters(list);
+    saveSavedFilters(list);
+    setNewFilterName("");
+  };
+  const deleteSaved = (name: string) => {
+    const list = savedFilters.filter((x) => x.name !== name);
+    setSavedFilters(list);
+    saveSavedFilters(list);
+  };
 
   const loadSources = () =>
     void api<{ sources: Source[] }>("/api/logs/sources").then((r) => {
@@ -261,7 +298,38 @@ export function LogsPage() {
             </div>
           </div>
 
-          {busy && !patterns && !found && <p className="muted">{L("קורא…", "Reading…")}</p>}
+                      {(!!(f.include?.length || f.exclude?.length) || savedFilters.length > 0) && (
+                        <div className="logs-saved-filters row">
+                          {savedFilters.map((sf) => (
+                            <span key={sf.name} className="chip log-saved-chip" title={`${L("מסנן שמור", "Saved filter")}: ${sf.name}`}>
+                              <button type="button" className="chip-text" onClick={() => applySaved(sf)}>{sf.name}</button>
+                              <button type="button" className="chip-x" aria-label={L("מחק מסנן שמור", "Delete saved filter")} onClick={() => deleteSaved(sf.name)}>✕</button>
+                            </span>
+                          ))}
+                          <div className="row logs-save-row">
+                            <input className="logs-save-name" value={newFilterName} onChange={(e) => setNewFilterName(e.target.value)} placeholder={L("שם למסנן", "Filter name")} aria-label={L("שם למסנן חדש", "New filter name")} dir="auto" />
+                            <button type="button" className="chip-text" disabled={!newFilterName.trim() || !(f.include?.length || f.exclude?.length)} onClick={saveCurrentFilter}>{L("שמור כמסנן", "Save as filter")}</button>
+                          </div>
+                        </div>
+                      )}
+                      {!!(f.include?.length || f.exclude?.length) && (
+                        <div className="logs-active-filters row">
+                          {(f.include ?? []).map((p) => (
+                            <span key={`inc-${p}`} className="chip log-include-chip" title={L("רק זה", "Only this")}>
+                              <span className="chip-label" dir="ltr">{p}</span>
+                              <button type="button" className="chip-x" aria-label={L("הסר סינון", "Remove filter")} onClick={() => removeInclude(p)}>✕</button>
+                            </span>
+                          ))}
+                          {(f.exclude ?? []).map((p) => (
+                            <span key={`exc-${p}`} className="chip log-exclude-chip" title={L("בלי זה", "Hide this")}>
+                              <span className="chip-label" dir="ltr">{p}</span>
+                              <button type="button" className="chip-x" aria-label={L("הסר סינון", "Remove filter")} onClick={() => removeExclude(p)}>✕</button>
+                            </span>
+                          ))}
+                        </div>
+                      )}
+
+                      {busy && !patterns && !found && <p className="muted">{L("קורא…", "Reading…")}</p>}
 
           {tab === "patterns" && patterns && (
             <>
@@ -323,15 +391,15 @@ export function LogsPage() {
                 {found.readTruncated ? L(" · נקראו רק 16 MB האחרונים", " · only the last 16 MB were read") : ""}
               </p>
               <div className="log-lines card">
-                {found.hits.map((h) => (
-                  <div key={h.entry.n} className="log-hit">
-                    {h.before.map((e) => <EntryLine key={`b${e.n}`} e={e} dim />)}
-                    <EntryLine e={h.entry} />
-                    {h.after.map((e) => <EntryLine key={`a${e.n}`} e={e} dim />)}
-                  </div>
-                ))}
-                {!found.hits.length && <p className="muted">{L("לא נמצא.", "Nothing found.")}</p>}
-              </div>
+                                {found.hits.filter((h) => matchesIncludeExclude(h.entry.msg, f.include, f.exclude)).map((h) => (
+                                  <div key={h.entry.n} className="log-hit">
+                                    {h.before.map((e) => <EntryLine key={`b${e.n}`} e={e} dim />)}
+                                    <EntryLine e={h.entry} onInclude={addInclude} onExclude={addExclude} />
+                                    {h.after.map((e) => <EntryLine key={`a${e.n}`} e={e} dim />)}
+                                  </div>
+                                ))}
+                                {!found.hits.filter((h) => matchesIncludeExclude(h.entry.msg, f.include, f.exclude)).length && <p className="muted">{L("לא נמצא.", "Nothing found.")}</p>}
+                              </div>
             </>
           )}
         </section>

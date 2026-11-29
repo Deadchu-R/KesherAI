@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ago, linkedSource, logQuery, sizeText, trendPath } from "./logs-view";
+import { ago, linkedSource, logQuery, matchesIncludeExclude, patternFromLine, sizeText, trendPath } from "./logs-view";
 
 test("logQuery: only what is set; all four levels is no filter; the range becomes since", () => {
   assert.equal(logQuery("kesher-main", {}), "source=kesher-main");
@@ -27,5 +27,22 @@ test("ago, sizeText and links to a source", () => {
   assert.equal(linkedSource("#/logs?source=kesher-main", list), "kesher-main");
   assert.equal(linkedSource("#/logs?unreal=Shooter", list), "unreal-ab");
   assert.equal(linkedSource("#/logs?source=gone", list), undefined);
-  assert.equal(linkedSource("#/logs", list), undefined);
-});
+      assert.equal(linkedSource("#/logs", list), undefined);
+    });
+
+    test("patternFromLine replaces numbers, ids, times and IPs with *", () => {
+      assert.equal(patternFromLine("User 12345 logged in from 10.0.0.1"), "User * logged in from *");
+      assert.equal(patternFromLine("Request a1b2c3d4-e5f6-7890-abcd-ef1234567890 took 42ms"), "Request * took *ms");
+      assert.equal(patternFromLine("Saved at 2026-11-29T10:15:30Z ok"), "Saved at * ok");
+      assert.equal(patternFromLine("hex abc123def value"), "hex * value");
+    });
+
+    test("matchesIncludeExclude applies include (any) then exclude (any)", () => {
+      assert.equal(matchesIncludeExclude("hello world"), true);
+      assert.equal(matchesIncludeExclude("hello world", ["hello"]), true);
+      assert.equal(matchesIncludeExclude("hello world", ["goodbye"]), false);
+      assert.equal(matchesIncludeExclude("hello world", [], ["world"]), false);
+      assert.equal(matchesIncludeExclude("hello world", ["hello"], ["world"]), false);
+      assert.equal(matchesIncludeExclude("user * logged in", ["user * logged in"]), true);
+      assert.equal(matchesIncludeExclude("USER 123 LOGGED IN", ["user * logged in"]), true);
+    });

@@ -18,6 +18,77 @@ export interface LogFilters {
   levels: readonly LogLevel[];
   cat: string;
   range: LogRange;
+  /** Include patterns: only lines matching at least one are shown (when non-empty). */
+  include?: readonly string[];
+  /** Exclude patterns: lines matching any are hidden. */
+  exclude?: readonly string[];
+}
+
+/** A saved filter set, kept in localStorage under `kesher.logs.filters.<source>`. */
+export interface SavedFilter {
+  name: string;
+  include: readonly string[];
+  exclude: readonly string[];
+}
+
+/**
+ * Turn a log line's message into a pattern that matches similar lines: numbers, hex ids, UUIDs,
+ * timestamps and IP addresses become `*`. Used for "Only this" / "Hide this".
+ *
+ * @param msg - The line's message text.
+ */
+export function patternFromLine(msg: string): string {
+ return msg
+ .replace(/\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b/g, "*")
+ .replace(/\b[0-9a-fA-F]{6,}\b/g, "*")
+ .replace(/\b\d{1,3}(?:\.\d{1,3}){3}(?::\d+)?\b/g, "*")
+ .replace(/\b\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?\b/g, "*")
+ .replace(/\d+(?:\.\d+)?/g, "*")
+ .replace(/\s+/g, " ")
+ .trim();
+}
+
+/** Escape a string so it can be used inside a RegExp without matching anything special. */
+function escapeRe(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Whether a line's message passes the current include/exclude patterns. Patterns are plain
+ * substrings with `*` as a wildcard (matched as `.*`). An empty include list matches everything.
+ *
+ * @param msg - The line's message.
+ * @param include - Include patterns (all must match when non-empty).
+ * @param exclude - Exclude patterns (any match hides the line).
+ */
+export function matchesIncludeExclude(msg: string, include: readonly string[] = [], exclude: readonly string[] = []): boolean {
+ const test = (p: string) => new RegExp(escapeRe(p).replace(/\\\*/g, ".*"), "i").test(msg);
+ if (include.length && !include.some(test)) return false;
+ if (exclude.some(test)) return false;
+ return true;
+}
+
+const SAVED_KEY = "kesher.logs.savedFilters";
+
+/** Load saved filters from localStorage (safe: returns [] on any error). */
+export function loadSavedFilters(): SavedFilter[] {
+  try {
+    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(SAVED_KEY) : null;
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((x): x is SavedFilter => !!x && typeof x.name === "string" && Array.isArray(x.include) && Array.isArray(x.exclude)) : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Save the list of saved filters to localStorage (safe: swallows errors). */
+export function saveSavedFilters(list: SavedFilter[]): void {
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(SAVED_KEY, JSON.stringify(list));
+  } catch {
+    // ignore quota or privacy-mode errors
+  }
 }
 
 /**
