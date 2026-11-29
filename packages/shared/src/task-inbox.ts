@@ -800,7 +800,35 @@ export interface RelayReport {
   since?: number;
   /** The last attempts, newest first (up to 20). */
   recent: RelayRun[];
-}
+  /** The results by 3-hour band of the local day (0 = 00–03 … 7 = 21–24), always 8 bands. */
+  byHour: RelayHourBand[];
+  }
+
+  /** One 3-hour band of the user's local day in the relay report: how the probes and the runs in it ended. */
+  export interface RelayHourBand {
+  /** The band's index, 0 (00–03) to 7 (21–24). */
+  band: number;
+  /** Small availability checks in the band, and how many answered. */
+  probes: number;
+  probesOk: number;
+  /** Task runs in the band (`done` or `partial` count as ok). */
+  runs: number;
+  ok: number;
+  }
+
+  /**
+  * The 3-hour band (0–7) a time falls in, on the local day of a fixed timezone offset. No host timezone is read, so the
+  * result is the same on every machine.
+  *
+  * @param at - When it happened (ms).
+  * @param tzOffsetMinutes - The timezone offset as `Date.getTimezoneOffset()` returns it: minutes west of UTC (Israel
+  *   = -120).
+  * @returns 0 for 00–03, up to 7 for 21–24, in that timezone.
+  */
+  export function relayHourBand(at: number, tzOffsetMinutes: number): number {
+  const h = new Date(at - tzOffsetMinutes * 60_000).getUTCHours();
+  return Math.floor(h / 3);
+  }
 
 /** Relay task runs in a row that must fail before the 15-minute availability checks start again (Roee, 27.11). */
 export const RELAY_FAILS_BEFORE_PROBE = 3;
@@ -826,27 +854,41 @@ export function relayNeedsProbe(log: readonly RelayRun[], health: { ok: boolean;
  * Sums relay attempts into the trial report.
  *
  * @param log - The attempts, oldest first.
+ * @param tzOffsetMinutes - The viewer's timezone offset (minutes west of UTC, as `Date.getTimezoneOffset()`), for the
+ *   results by hour band; omitted = the host's own offset.
  * @returns The report.
  */
-export function relayReport(log: readonly RelayRun[]): RelayReport {
-  const probes = log.filter((r) => r.status === "probe-ok" || r.status === "probe-failed");
-  const tasks = log.filter((r) => r.status !== "probe-ok" && r.status !== "probe-failed");
-  const finished = tasks.filter((r) => r.status === "done" || r.status === "partial");
-  const limited = tasks.filter((r) => r.status === "rate-limited");
-  return {
-    probes: probes.length,
-    probesOk: probes.filter((r) => r.status === "probe-ok").length,
-    runs: tasks.length,
-    done: tasks.filter((r) => r.status === "done").length,
-    partial: tasks.filter((r) => r.status === "partial").length,
-    failed: tasks.filter((r) => r.status === "failed" || r.status === "declined").length,
-    handedOff: tasks.filter((r) => r.status === "handed-off").length,
-    rateLimited: limited.length,
-    ...(limited.length ? { lastRateLimitAt: limited[limited.length - 1]!.at } : {}),
-    ...(finished.length ? { avgMinutes: Math.round(finished.reduce((n, r) => n + r.ms, 0) / finished.length / 6_000) / 10 } : {}),
-    ...(tasks.length ? { since: tasks[0]!.at } : {}),
-    recent: tasks.slice(-20).reverse(),
-  };
+export function relayReport(log: readonly RelayRun[], tzOffsetMinutes = -new Date().getTimezoneOffset()): RelayReport {
+    const probes = log.filter((r) => r.status === "probe-ok" || r.status === "probe-failed");
+    const tasks = log.filter((r) => r.status !== "probe-ok" && r.status !== "probe-failed");
+    const finished = tasks.filter((r) => r.status === "done" || r.status === "partial");
+    const limited = tasks.filter((r) => r.status === "rate-limited");
+    const byHour: RelayHourBand[] = Array.from({ length: 8 }, (_, band) => ({ band, probes: 0, probesOk: 0, runs: 0, ok: 0 }));
+    for (const r of log) {
+        const b = byHour[relayHourBand(r.at, tzOffsetMinutes)]!;
+        if (r.status === "probe-ok" || r.status === "probe-failed") {
+            b.probes++;
+            if (r.status === "probe-ok") b.probesOk++;
+        } else {
+            b.runs++;
+            if (r.status === "done" || r.status === "partial") b.ok++;
+        }
+    }
+    return {
+        probes: probes.length,
+        probesOk: probes.filter((r) => r.status === "probe-ok").length,
+        runs: tasks.length,
+        done: tasks.filter((r) => r.status === "done").length,
+        partial: tasks.filter((r) => r.status === "partial").length,
+        failed: tasks.filter((r) => r.status === "failed" || r.status === "declined").length,
+        handedOff: tasks.filter((r) => r.status === "handed-off").length,
+        rateLimited: limited.length,
+        ...(limited.length ? { lastRateLimitAt: limited[limited.length - 1]!.at } : {}),
+        ...(finished.length ? { avgMinutes: Math.round(finished.reduce((n, r) => n + r.ms, 0) / finished.length / 6_000) / 10 } : {}),
+        ...(tasks.length ? { since: tasks[0]!.at } : {}),
+        recent: tasks.slice(-20).reverse(),
+        byHour,
+    };
 }
 
 /** `GET /api/task-inbox`: the queue and its state. */

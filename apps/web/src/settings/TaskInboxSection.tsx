@@ -275,7 +275,7 @@ export function TaskInboxSection() {
   const [s, setS] = useState<InboxState | null>(null);
   const [repo, setRepo] = useState("");
   const load = () =>
-    void api<InboxState>("/api/task-inbox").then((x) => {
+    void api<InboxState>(`/api/task-inbox?tz=${new Date().getTimezoneOffset()}`).then((x) => {
       setS(x);
       setRepo((r) => r || x.settings.repo || "");
     }, () => undefined);
