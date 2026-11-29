@@ -1,6 +1,6 @@
 import type { InboxState, RelayReport, RelayRun } from "@kesher/shared";
 import { getLocale, he$ } from "../i18n";
-import { agoParts, hasTrialData, trialVerdict } from "./ghostcli-trial";
+import { agoParts, hasTrialData, hourBandCell, hourBandLineParts, showHourBands, trialVerdict } from "./ghostcli-trial";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const locale = () => (getLocale() === "he" ? "he-IL" : "en-GB");
@@ -39,7 +39,8 @@ const minutes = (ms: number) => Math.round(ms / 6000) / 10;
 /**
  * Settings → Task inbox → GhostCLI trial: is the "unlimited" plan real (Roee, 25.11)? One headline (answering now, or
  * since when it does not), the counts of the attempts in the report, how many "too many requests" answers and when
- * the last one came, the average minutes, availability checks, the models that answered and the last 5 runs. Read-only,
+ * the last one came, the average minutes, availability checks, the models that answered, the last 5 runs and the
+ * results by 3-hour band of the day (8 coloured cells plus the best and weakest band). Read-only,
  * from `relay` in `GET /api/task-inbox`, so it shows the same on the phone in remote. Hidden before any run or check.
  *
  * @param p - The inbox's state.
@@ -101,6 +102,24 @@ export function GhostCliTrialCard({ s }: { s: InboxState }) {
             })}
           </ul>
         </>
+      )}
+      {showHourBands(r.byHour) && (
+        <div className="tinbox-trial-hours" dir="auto">
+          <div className="tinbox-trial-hourrow">
+            {r.byHour.map((b) => {
+              const c = hourBandCell(b);
+              return (
+                <div key={b.band} className="tinbox-trial-hour" style={{ background: c.color }}>
+                  <bdi dir="ltr" className="tinbox-trial-hourlabel">{c.label}</bdi>
+                  <span className="tinbox-trial-hourcount">{c.count}</span>
+                </div>
+              );
+            })}
+          </div>
+          <p className="small muted tinbox-trial-hourline" dir="auto">
+            {hourBandLineParts(r.byHour, L).map((p, i) => (p.band === undefined ? <span key={i}>{p.text}</span> : <bdi key={i} dir="ltr">{p.label}</bdi>))}
+          </p>
+        </div>
       )}
     </div>
   );
