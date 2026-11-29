@@ -26,6 +26,8 @@ import { TurnDoneLine, TurnStatusLine } from "../chat/TurnStatusLine";
 import { RunGuardLine } from "../chat/RunGuardLine";
 import { currentGuardAdvice } from "../chat/run-guard-line";
 import { TodoCard } from "../chat/TodoCard";
+import { GateAckLine, GatePlanCard, QuickAnswerBar, TranslatedText } from "../chat/GateCards";
+import { ackShows, bigAsked, foldAcks, foldPlans, gateHidden } from "../chat/gate-view";
 import { todoCount, todoView } from "../chat/todo-view";
 import { turnStatus, turnSummary } from "../turn-status";
 import { ChatLiveContext, mergeProgress } from "../chat/ChatLive";
@@ -135,6 +137,8 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
   }, [id]);
   const [info, setInfo] = useState<AgentSessionInfo | null>(null);
   const [streaming, setStreaming] = useState<Record<number, string>>({});
+  // The gate's live translation of each turn being written (`translated_delta`; not saved, the final answer has it).
+  const [translated, setTranslated] = useState<Record<number, string>>({});
   /** Live output of running tools (builds, commands), by call id. */
   const [liveOut, setLiveOut] = useState<Record<string, string>>({});
   // Running media jobs' progress (tool_progress: steps and preview frames), only while the page is open.
@@ -245,6 +249,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
       setEvents([]);
     }
     setStreaming({});
+    setTranslated({});
     setLiveOut({});
     setJobProgress({});
     setError("");
@@ -284,7 +289,14 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
             setStreaming((s) => ({ ...s, [e.turn]: (s[e.turn] ?? "") + e.text }));
             return;
           }
-          if (e.type === "assistant") setStreaming((s) => { const n = { ...s }; delete n[e.turn]; return n; });
+          if (e.type === "translated_delta") {
+            setTranslated((s) => ({ ...s, [e.turn]: (s[e.turn] ?? "") + e.text }));
+            return;
+          }
+          if (e.type === "assistant") {
+            setStreaming((s) => { const n = { ...s }; delete n[e.turn]; return n; });
+            setTranslated((s) => { const n = { ...s }; delete n[e.turn]; return n; });
+          }
           // "Read answers aloud": only answers that arrive now, not old ones replayed on opening.
           if (e.type === "assistant" && autoSpeak() && !voiceOn.current && Date.parse(e.at) > openedAt) void speak(e.text);
           if (e.type === "tool_call" && e.name.startsWith("browser_") && Date.parse(e.at) > openedAt) setBrowserOpen(true);
@@ -620,12 +632,11 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
     if (lastLook) appearanceChanged();
   }, [lastLook?.seq]);
   const answers = useMemo(() => new Map(events.filter((e): e is Ev<"answer"> => e.type === "answer").map((e) => [e.questionId, e])), [events]);
-  // The gate's status lines (gate/chat-gate.ts): only the newest line of each ack / plan is shown (a later one replaces
-  // it). A plain line until the plan cards come; the plan's steps are in its events' data.
-  const gateLatest = useMemo(() => {
-    const last = new Map<string, number>();
-    for (const e of events) if (e.type === "gate_ack" || e.type === "gate_plan") last.set(e.type === "gate_ack" ? `a:${e.id}` : `p:${e.planId}`, e.seq);
-    return new Set(last.values());
+  // The gate's cards (chat/gate-view.ts): each ack line and plan card sits at its first event with its newest state;
+  // the question re-sent by "answer with the big model" and the quick answer it replaced are not drawn.
+  const gate = useMemo(() => {
+    const acks = foldAcks(events);
+    return { acks, plans: foldPlans(events), hidden: gateHidden(events), asked: bigAsked(events), newestAck: [...acks.values()].at(-1)?.firstSeq };
   }, [events]);
 
   /** After adding an Unreal project that is not connected yet: offer the right way to connect it. */
@@ -1048,6 +1059,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
               );
             }
             const e = b.e;
+            if (gate.hidden.has(e.seq)) return null;
             switch (e.type) {
               case "user":
                 return editingSeq === e.seq ? (
@@ -1094,17 +1106,12 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                 return (
                   <div key={e.seq} className="msg">
                     <h2 className="sr-only">{L("תשובה", "Answer")}</h2>
-                    <RichText text={e.text} />
+                    {e.original ? <TranslatedText text={e.text} original={e.original} render={(text) => <RichText text={text} />} /> : <RichText text={e.text} />}
+                    {e.by === "gate" && <QuickAnswerBar convId={id} seq={e.seq} asked={gate.asked.has(e.seq)} busy={busy} />}
                     {(() => {
                       const docs = namedDocuments(e.text);
                       return docs.length ? <AttachmentChips convId={id} files={docs} /> : null;
                     })()}
-                    {e.original && (
-                      <details className="translated-note">
-                        <summary className="muted small">🗣️ {L("תורגם לשפה שלך. המקור של המודל", "Translated into your language. The model's own words")}</summary>
-                        <RichText text={e.original} />
-                      </details>
-                    )}
                     {voicePart && <SpeakButton text={e.text} />}
                     {!busy && <button type="button" className="say-btn branch-btn" title={t("branchHere")} aria-label={t("branchHere")} onClick={() => void branchAt(e.seq)}><LineIcon name="branch" size={15} /></button>}
                     {(() => {
@@ -1209,9 +1216,14 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                 );
               case "note":
                 return <p key={e.seq} className="muted note">{gateNoteText(e.text, L)}</p>;
-              case "gate_ack":
-              case "gate_plan":
-                return gateLatest.has(e.seq) ? <p key={e.seq} className="muted note routed-line" role="status" dir="auto"><span aria-hidden="true">⚡ </span>{L(e.line.he, e.line.en)}</p> : null;
+              case "gate_ack": {
+                const a = gate.acks.get(e.id);
+                return a && ackShows(a, events, Object.keys(streaming).length > 0, gate.newestAck === a.firstSeq) ? <GateAckLine key={e.seq} ev={a.ev} /> : null;
+              }
+              case "gate_plan": {
+                const v = gate.plans.get(e.planId);
+                return v ? <GatePlanCard key={e.seq} view={v} convId={id} /> : null;
+              }
               case "routed":
                 // "Auto" picked the model for the reply below, and why (model-router.ts); with loadSec it is loading.
                 return <p key={e.seq} className="muted note routed-line"><span aria-hidden="true">✨ </span><span dir="ltr">{routeName(e.modelId)}</span> — {routeWhy(e.why)}{e.loadSec ? ` · ${L(`טוען את המודל (כ-${e.loadSec} שניות)`, `loading the model (about ${e.loadSec} s)`)}` : ""}</p>;
@@ -1258,7 +1270,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
           })}
           </ChatLiveContext.Provider>
           {Object.entries(streaming).map(([turn, text]) => (
-            <div key={`s${turn}`} className="msg streaming"><RichText text={text} /></div>
+            <div key={`s${turn}`} className="msg streaming">{translated[Number(turn)] ? <TranslatedText streaming text={translated[Number(turn)]!} original={text} render={(x) => <RichText text={x} />} /> : <RichText text={text} />}</div>
           ))}
           {/* What the turn does now (a tool, an approval, thinking) and how long it has run (turn-status.ts). */}
           {todo?.current && <TodoCard view={todo} busy={busy} />}

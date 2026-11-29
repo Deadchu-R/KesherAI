@@ -17,6 +17,39 @@ const MESSAGE_MAX = 1500;
 const ANSWER_MAX = 1500;
 
 /**
+ * Light tools that can also write, as the gate may use them: read only. `spec` is what the small model is shown (no
+ * writing actions in the list or the description) and `args` is what any call of it becomes, whatever the model sent.
+ */
+const READ_ONLY: Record<string, { spec: (t: ToolSpec) => ToolSpec; args: (a: Record<string, unknown>) => Record<string, unknown> }> = {
+  task_board: {
+    spec: (t) => ({ ...t, description: "Read the task board: the tasks, who has each one and the latest notes. Read only.", inputSchema: { type: "object", properties: { action: { type: "string", enum: ["read"] } }, required: ["action"] } }),
+    args: () => ({ action: "read" }),
+  },
+};
+
+/**
+ * A light tool as the gate sees it: a tool that can write is shown with its read-only part only ({@link READ_ONLY}).
+ *
+ * @param t - The tool as the chat has it.
+ * @returns The spec the gate is given.
+ */
+export function gateToolSpec(t: ToolSpec): ToolSpec {
+  return READ_ONLY[t.name]?.spec(t) ?? t;
+}
+
+/**
+ * The arguments a gate tool call runs with: for a tool that can write, only its read action, so a confused or
+ * prompt-injected small model can never claim, finish or add a task (or write anything else).
+ *
+ * @param name - The tool.
+ * @param args - What the small model sent.
+ * @returns The arguments to run it with.
+ */
+export function gateToolArgs(name: string, args: Record<string, unknown>): Record<string, unknown> {
+  return READ_ONLY[name]?.args(args) ?? args;
+}
+
+/**
  * The gate's system prompt.
  *
  * @param now - The current time (it answers "what time is it" without a tool).
@@ -59,7 +92,7 @@ export function transcript(messages: readonly AgentMessage[]): string {
 export function gateModelTurn(ask: AskJson, now: () => Date = () => new Date()): ModelTurn {
   let n = 0;
   return async (request, signal, onText) => {
-    const tools = request.tools;
+    const tools = request.tools.map(gateToolSpec);
     const names = tools.map((t) => t.name);
     const schema = {
       type: "object",
@@ -81,7 +114,7 @@ export function gateModelTurn(ask: AskJson, now: () => Date = () => new Date()):
     }
     if (o.action === "tool" && typeof o.tool === "string" && names.includes(o.tool)) {
       const args = o.args && typeof o.args === "object" && !Array.isArray(o.args) ? (o.args as Record<string, unknown>) : {};
-      return { text: "", toolCalls: [{ id: `gate-${Date.now().toString(36)}-${n++}`, name: o.tool, arguments: args }] };
+      return { text: "", toolCalls: [{ id: `gate-${Date.now().toString(36)}-${n++}`, name: o.tool, arguments: gateToolArgs(o.tool, args) }] };
     }
     const text = typeof o.text === "string" ? o.text.trim().slice(0, ANSWER_MAX) : "";
     if (text) onText(text);

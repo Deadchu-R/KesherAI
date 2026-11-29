@@ -4,7 +4,8 @@ import type { GatePlanStep, GatePlanUpdate, GateStepResult, GateText } from "@ke
 import { HeavyGate } from "../heavy-gate.js";
 import { CpuPool, type PoolEngine } from "../cpu-pool.js";
 import { classifyMessage, LIGHT_TOOLS, lightTools } from "./classify.js";
-import { gateModelTurn, transcript } from "./gate-turn.js";
+import { gateModelTurn, gateToolArgs, gateToolSpec, transcript } from "./gate-turn.js";
+import { taskBoardTool } from "../task-board-tool.js";
 import { buildManifest, estimateVramMb, kindOfModel, preflight, quantFactor, type ManifestEntry } from "./manifest.js";
 import { askPlan, planOrder, validatePlan } from "./plan.js";
 import { PlanRunner, type PlanRunnerDeps } from "./plan-runner.js";
@@ -68,6 +69,18 @@ test("gate turn: a constrained tool call becomes a tool call, an answer becomes 
   let streamed = "";
   const r3 = await turn({ messages: [{ role: "user", content: "x" }], tools: [] }, new AbortController().signal, (t) => (streamed += t));
   assert.deepEqual([r3.text, streamed], ["Sunny.", "Sunny."]);
+});
+
+test("gate turn: the task board is read only for the gate (shown with 'read' only; any call becomes a read)", async () => {
+  const board = taskBoardTool({} as never).spec;
+  const seen: string[] = [];
+  const turn = gateModelTurn(async (sys, _user, _schema) => (seen.push(sys), '{"action":"tool","tool":"task_board","args":{"action":"claim","id":"t3"}}'), () => new Date(0));
+  const r = await turn({ messages: [{ role: "user", content: "take t3" }], tools: [board] }, new AbortController().signal, () => undefined);
+  assert.deepEqual(r.toolCalls[0]?.arguments, { action: "read" }, "a claim the model asked for runs as a read");
+  assert.doesNotMatch(seen[0]!, /claim|done|block|add/, "the prompt lists no writing action");
+  assert.deepEqual((gateToolSpec(board).inputSchema.properties as { action: { enum: string[] } }).action.enum, ["read"]);
+  for (const action of ["claim", "release", "done", "block", "note", "add"]) assert.deepEqual(gateToolArgs("task_board", { action, id: "t1", text: "x" }), { action: "read" });
+  assert.deepEqual(gateToolArgs("web_search", { query: "q" }), { query: "q" }, "other light tools keep their arguments");
 });
 
 test("gate turn: the transcript has no system turn and shows tool results", () => {

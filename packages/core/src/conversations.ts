@@ -1263,7 +1263,7 @@ export class ConversationManager {
    * @param text - Message.
    * @throws Error if the conversation does not exist or is busy.
    */
-  async send(id: string, text: string, opts: { web?: boolean; steer?: boolean; voice?: boolean; guest?: { name: string; tools: boolean } } = {}): Promise<{ queued?: number }> {
+  async send(id: string, text: string, opts: { web?: boolean; steer?: boolean; voice?: boolean; guest?: { name: string; tools: boolean }; bigFor?: number } = {}): Promise<{ queued?: number }> {
     const opened = await this.open(id);
     if (!opened) throw new Error("Conversation not found");
     // A new worktree's setup (npm install…) finishes before the model starts working in it.
@@ -1274,7 +1274,7 @@ export class ConversationManager {
       // Steer mode (chat-queue.ts): it joins the running turn at its next step instead of waiting for the answer.
       const { steer, ...data } = opts;
       // A guest's message never steers the owner's running turn: it waits for its own turn and rules.
-      session.queued.push({ id: randomUUID(), text, data, ...(steer && session.busy && session.canSteer && !opts.guest ? { steer: true } : {}) });
+      session.queued.push({ id: randomUUID(), text, data, ...(steer && session.busy && session.canSteer && !opts.guest && opts.bigFor === undefined ? { steer: true } : {}) });
       session.queuePaused = false;
       session.queueChanged();
       if (!session.busy) await this.drain(id);
@@ -1332,7 +1332,7 @@ export class ConversationManager {
     const next = session.queued.shift();
     if (!next) return;
     session.queueChanged();
-    await this.sendNow(id, next.text, (next.data as { web?: boolean; voice?: boolean; guest?: { name: string; tools: boolean } }) ?? {}).catch((err: Error) => {
+    await this.sendNow(id, next.text, (next.data as { web?: boolean; voice?: boolean; guest?: { name: string; tools: boolean }; bigFor?: number }) ?? {}).catch((err: Error) => {
       session.queued.unshift(next);
       session.queueChanged();
       console.warn(`[queue] ${id}: ${err.message}`);
@@ -1473,7 +1473,7 @@ export class ConversationManager {
     session.systemPrompt = await this.promptFor(conversation, notes);
   }
 
-  private async sendNow(id: string, text: string, opts: { web?: boolean; voice?: boolean; guest?: { name: string; tools: boolean } }): Promise<void> {
+  private async sendNow(id: string, text: string, opts: { web?: boolean; voice?: boolean; guest?: { name: string; tools: boolean }; bigFor?: number }): Promise<void> {
     const opened = await this.open(id);
     if (!opened) throw new Error("Conversation not found");
     const { session, conversation } = opened;
@@ -1592,7 +1592,7 @@ export class ConversationManager {
       const beforeSeq = (session.events.at(-1)?.seq ?? -1) + 1;
       session.viewMessages = (messages) => guestThread(session.events, messages, from, beforeSeq);
     } else session.viewMessages = undefined;
-    session.send(text, context, note, steps, att.images);
+    session.send(text, context, note, steps, att.images, opts.bigFor);
   }
 
   /**
@@ -1707,7 +1707,7 @@ export class ConversationManager {
 
   /**
    * "Answer with the big model" on one of the gate's answers: the user's message before it is sent again, and the gate
-   * stays out of that turn.
+   * stays out of that turn. The copy is marked `bigFor` so the chat shows the question once.
    *
    * @param id - The chat.
    * @param seq - The gate's answer (an `assistant` event with `by: "gate"`).
@@ -1722,7 +1722,7 @@ export class ConversationManager {
     const asked = events.slice(0, at).reverse().find((e) => e.type === "user");
     if (!asked || asked.type !== "user") throw new Error("No message to answer.");
     this.bigNext.add(id);
-    return this.send(id, asked.text);
+    return this.send(id, asked.text, { bigFor: seq });
   }
 
   /**

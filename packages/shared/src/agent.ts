@@ -308,8 +308,12 @@ export type RunGuardReason = "stall" | "repeat" | "budget" | "ceiling" | "stuck"
  */
 export type AgentEvent = EventBase &
   (
-    /** `steered`: sent while the agent worked and put into that turn at its next step (chat-queue.ts). */
-    | { type: "user"; text: string; steered?: boolean }
+    /**
+     * `steered`: sent while the agent worked and put into that turn at its next step (chat-queue.ts).
+     * `bigFor`: sent again by "answer with the big model" for the gate's answer with this seq; the chat hides this
+     * copy (the question already shows above) and, once the big answer lands, the quick answer it replaces.
+     */
+    | { type: "user"; text: string; steered?: boolean; bigFor?: number }
     | { type: "assistant_delta"; turn: number; text: string }
     | {
         type: "assistant";

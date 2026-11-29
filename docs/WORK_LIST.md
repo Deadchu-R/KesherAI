@@ -166,8 +166,15 @@ optional pin to the non-X3D CCD), CPU % in the guard, `maxCpuPercent` / `maxCpuT
     routes/gate.ts; `gate_plan` events, plain status line in Conversation.tsx until the cards; busy PC → `paused` + `onBusy` hook).
   - ✅ S (part): keep/unload rule: the main chat model keeps a long idle time (likely needed again); media models unload right
     after their step (plan-runner.ts; ComfyUI + image engine through the guard). ⬜ llama.cpp router `--models-max 1` for GPU models (CPU pool stays separate).
-  - ⬜ M: chat cards: plan (reorder, skip), running (step n/N, "loading X (~Y s)" from the manifest, cancel/skip,
-    each result shown when its step ends), done (collapses to a summary line, details kept in the run log).
+  - ✅ M: chat cards (apps/web/src/chat/GateCards.tsx, state folded in chat/gate-view.ts, wired in pages/Conversation.tsx):
+    ack line (⚡ "got it — loading X (~Y s)" with a live counter and thin bar → ✓/✗, gone when the answer starts); plan card
+    (steps with kind/model/estimate; waiting/loading bar/running n/N/done/failed with retry note/skipped; each result inline
+    through MediaView; GPU line from /api/guard; Skip step, Cancel; paused reason; done folds to one summary line + "show steps");
+    quick answers: "⚡ Fast model" tag + "Answer with the big model" (re-sent question marked `bigFor`, hidden; the big answer
+    replaces the quick one); translation: streamed `translated_delta` shown in Hebrew, each translated paragraph with its own
+    "Show original ⇄ Show translation" toggle; settings card "Fast CPU model" (settings/FastModelCard.tsx, Settings › Computer
+    and PC Health, phone too); gate's task_board read-only (gate/gate-turn.ts `gateToolArgs`). Boards: tools/design/scenarios/
+    fast-cpu-model.json (published: not yet). ⬜ plan reorder before start (needs a server route).
   - ✅ game mode teardown/resume (63dac14); ⬜ S: after the game, a short chat/status line "the models are back".
 - ✅ M (core, behind `gate.on`, off by default): "conductor" chat model on the CPU (Qwen3.5 2B/4B): answers short things itself, loads the right GPU model for
   the real answer and writes a status line in the chat ("loading Qwen3.8 for code, ~40 s"); short context only.

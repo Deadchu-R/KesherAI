@@ -84,3 +84,25 @@ test("gateView keeps the system turn and the last three user messages with what 
   for (let i = 0; i < 5; i++) m.push({ role: "user", content: `u${i}` }, { role: "assistant", content: `a${i}` });
   assert.deepEqual(gateView(m).map((x) => x.content), ["s", "u2", "a2", "u3", "a3", "u4", "a4"]);
 });
+
+test("answer with the big model: the re-sent message is marked bigFor (the chat shows the question once)", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "kesher-agent-gate-"));
+  const main: ModelTurn = async () => ({ text: "big answer", toolCalls: [] });
+  const session = new AgentSession({ id: "g3", modelId: "big", model: main, mode: "auto", workspace, tools: [...CODE_TOOLS], systemPrompt: "sys" });
+  const idle = new Promise<void>((resolve) => {
+    const on = (e: AgentEvent) => {
+      if (e.type === "status" && e.status === "idle") {
+        session.off("event", on);
+        resolve();
+      }
+    };
+    session.on("event", on);
+  });
+  session.send("weather?", undefined, undefined, [], undefined, 7);
+  await idle;
+  const users = session.events.filter((e) => e.type === "user");
+  assert.deepEqual(users.map((e) => (e.type === "user" ? e.bigFor : -1)), [7]);
+  await ask(session, "next");
+  const last = session.events.filter((e) => e.type === "user").at(-1);
+  assert.ok(last && last.type === "user" && last.bigFor === undefined, "a plain message has no mark");
+});

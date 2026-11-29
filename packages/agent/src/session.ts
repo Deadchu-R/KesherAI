@@ -671,9 +671,12 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
    * @param text - The message.
    * @param context - Extra material for the model only (web results), shown to it after the message.
    * @param note - A line for the user about it, e.g. "Searched the web".
+   * @param steps - Steps done for the message before the model starts, shown like its own.
+   * @param images - Attached pictures.
+   * @param bigFor - "Answer with the big model": the gate's answer this message is sent again for (the chat hides the copy).
    * @throws Error if the agent is still busy with the previous message.
    */
-  send(text: string, context?: string, note?: string, steps: NewEvent[] = [], images?: Array<{ mimeType: string; data: string }>): void {
+  send(text: string, context?: string, note?: string, steps: NewEvent[] = [], images?: Array<{ mimeType: string; data: string }>, bigFor?: number): void {
     if (this.busy) throw new Error("The agent is still working. Wait for it, or press Stop.");
     // `context` (e.g. web search results, an attached PDF's text) goes to the model with the message, not into the
     // user's bubble; `images` (attached pictures) go with it too.
@@ -688,7 +691,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     // (the end of the user's turn, so the prompt's start and its cache stay as they are).
     this.manySteps = !!this.shortAnswers?.() && asksManySteps(text) && offersTodo(this.specs().map((t) => t.name), false);
     if (this.manySteps) this.messages[this.messages.length - 1]!.content += `\n\n${STEPS_NOTE}`;
-    this.push({ type: "user", text });
+    this.push({ type: "user", text, ...(bigFor !== undefined ? { bigFor } : {}) });
     // Steps done for the message before the model starts (the search the globe button asked for), shown like its own.
     for (const st of steps) this.push(st);
     if (note) this.push({ type: "note", text: note });

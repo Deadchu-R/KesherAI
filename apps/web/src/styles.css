@@ -3462,9 +3462,37 @@ p.plugin-surface-body { padding: 16px; }
 .design-note { position: absolute; width: 44px; height: 44px; border-radius: 50% 50% 50% 0; background: #f0a830; color: #121213; display: grid; place-items: center; font-weight: 800; font-size: 20px; box-shadow: 0 4px 12px rgb(0 0 0 / .4); cursor: pointer; }
 .design-ask { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-top: 1px solid var(--border); flex-wrap: wrap; }
 .design-ask input { flex: 1; min-width: 180px; }
-.translated-note { margin: 2px 0 6px; }
-.translated-note > summary { cursor: pointer; list-style: none; display: inline-flex; padding: 2px 10px; border-radius: 999px; background: color-mix(in srgb, #3fbf7f 14%, transparent); color: #7fd8a8; }
-.translated-note[open] > .msg-text { margin-top: 6px; padding-inline-start: 10px; border-inline-start: 2px solid #3fbf7f55; opacity: .85; }
+/* A translated answer (chat/GateCards.tsx TranslatedText): each translated paragraph has its own Show original toggle. */
+.translated { display: grid; gap: 6px; }
+.translated-part.original > div { padding-inline-start: 10px; border-inline-start: 2px solid #3fbf7f55; opacity: .9; }
+.translated-toggle { justify-self: start; height: 24px; margin-top: 2px; padding: 0 10px; border: 0; border-radius: 999px; font-size: 12px; background: color-mix(in srgb, #3fbf7f 14%, transparent); color: #7fd8a8; cursor: pointer; }
+.translated-toggle.on { background: color-mix(in srgb, #3fbf7f 26%, transparent); }
+/* The chat gate (chat/GateCards.tsx): the ack line, the plan card, the quick answer's tag. Fits a 390 px phone. */
+.gate-ack { display: grid; gap: 4px; max-width: 420px; margin: 4px 0 2px; font-size: 12.5px; color: var(--text-2); }
+.gate-ack.ready .gate-ack-mark { color: #3fbf7f; }
+.gate-ack.failed .gate-ack-mark { color: var(--danger, #e5484d); }
+.gate-bar { display: block; block-size: 3px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.gate-bar > span { display: block; block-size: 100%; background: var(--accent); transition: inline-size .9s linear; }
+.gate-plan { margin: 8px 0; padding: 12px 14px; display: grid; gap: 8px; max-width: 640px; border-color: color-mix(in srgb, var(--accent) 40%, var(--border)); }
+.gate-plan.ended { padding-block: 8px; }
+.gate-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.gate-step { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border: 1px solid var(--border); border-radius: calc(10px * var(--r-scale, 1)); }
+.gate-step.loading, .gate-step.running { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.gate-step.skipped, .gate-step.waiting { opacity: .75; }
+.gate-step.failed { border-color: color-mix(in srgb, var(--danger, #e5484d) 55%, transparent); }
+.gate-kind { flex: none; inline-size: 22px; text-align: center; font-size: 16px; line-height: 1.4; }
+.gate-step-body { min-inline-size: 0; gap: 2px; }
+.gate-step-input { overflow-wrap: anywhere; }
+.gate-result { margin-top: 6px; max-inline-size: 100%; }
+.gate-result img, .gate-result video { max-inline-size: 100%; max-block-size: 260px; border-radius: calc(8px * var(--r-scale, 1)); }
+.gate-result-text { white-space: pre-wrap; margin: 0; }
+.gate-results { display: grid; gap: 6px; }
+.gate-actions { justify-content: flex-end; gap: 8px; }
+.gate-paused { margin: 0; padding: 6px 10px; border-radius: calc(8px * var(--r-scale, 1)); background: color-mix(in srgb, #f5a524 14%, transparent); }
+.gate-gpu { margin: 0; }
+.gate-quick { gap: 8px; align-items: center; margin-top: 4px; }
+.gate-tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 11.5px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--text-2); }
+@media (max-width: 480px) { .gate-step { padding: 7px 8px; gap: 8px; } .gate-actions > button { flex: 1; } }
 /* Study → Moodle (MoodleCard.tsx) */
 .moodle-logo { width: 34px; height: 34px; flex: none; border-radius: calc(10px * var(--r-scale, 1)); background: #f98012; color: #fff; font-weight: 800; display: grid; place-items: center; }
 .moodle-cols { display: grid; grid-template-columns: 1.2fr 1fr; gap: 14px; }

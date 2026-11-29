@@ -1,0 +1,1049 @@
+{
+ "group": "מודל מהיר על המעבד · Fast CPU model",
+ "mocks": [
+  {
+   "url": "**/api/models",
+   "method": "GET",
+   "json": {
+    "models": [
+     {
+      "id": "llamacpp/Qwen3.6-27B-Q4_K_M",
+      "providerId": "llamacpp",
+      "providerModelId": "Qwen3.6-27B-Q4_K_M",
+      "name": "Qwen3.6-27B-Q4_K_M",
+      "category": "chat",
+      "location": "local"
+     },
+     {
+      "id": "google/gemini-flash-latest",
+      "providerId": "google",
+      "providerModelId": "gemini-flash-latest",
+      "name": "Gemini Flash (latest)",
+      "category": "chat",
+      "location": "cloud"
+     }
+    ],
+    "errors": []
+   }
+  },
+  {
+   "url": "**/api/model-router",
+   "method": "GET",
+   "json": {
+    "defaultAuto": true,
+    "cloudKinds": [
+     "research"
+    ],
+    "labels": {
+     "tools": {
+      "he": "כלים",
+      "en": "tools"
+     },
+     "hebrew": {
+      "he": "כתיבה בעברית",
+      "en": "Hebrew writing"
+     },
+     "code": {
+      "he": "קוד",
+      "en": "code"
+     },
+     "research": {
+      "he": "מחקר ברשת",
+      "en": "web research"
+     },
+     "vision": {
+      "he": "תמונה",
+      "en": "a picture"
+     },
+     "fast": {
+      "he": "תשובה קצרה",
+      "en": "a short answer"
+     }
+    },
+    "models": [
+     {
+      "id": "llamacpp/Qwen3.6-27B-Q4_K_M",
+      "name": "Qwen3.6-27B",
+      "where": "local",
+      "strengths": [
+       "tools",
+       "code"
+      ],
+      "custom": false,
+      "loaded": true
+     },
+     {
+      "id": "llamacpp/DictaLM-3.0-24B-Q4_K_M",
+      "name": "DictaLM-3.0-24B",
+      "where": "local",
+      "strengths": [
+       "hebrew"
+      ],
+      "custom": false,
+      "loaded": false,
+      "loadSec": 16
+     },
+     {
+      "id": "google/gemini-flash-latest",
+      "name": "Gemini Flash (latest)",
+      "where": "cloud",
+      "strengths": [
+       "research",
+       "vision",
+       "fast"
+      ],
+      "custom": true,
+      "loaded": true
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/model-router/router",
+   "method": "GET",
+   "json": {
+    "model": {
+     "name": "Qwen3.5 2B",
+     "sizeGb": 1.3,
+     "note": {
+      "he": "נתב קטן ומהיר: בוחר את המודל המתאים לכל הודעה, ליד המודל הגדול.",
+      "en": "A small, fast router: picks the right model for each message, beside the big one."
+     }
+    },
+    "downloaded": false,
+    "beside": null
+   }
+  },
+  {
+   "url": "**/api/guard",
+   "method": "GET",
+   "json": {
+    "config": {
+     "enabled": true
+    },
+    "cards": [
+     {
+      "index": 0,
+      "name": "NVIDIA GeForce RTX 3090",
+      "temp": 61,
+      "util": 88,
+      "memUsed": 14388140441,
+      "memTotal": 25769803776
+     }
+    ],
+    "system": {
+     "cpu": 34,
+     "cpuTemp": 58
+    },
+    "cpuStage": "ok",
+    "paused": false,
+    "cooling": false,
+    "waiting": 0,
+    "running": 1,
+    "lastActive": "2026-11-29T12:00:00Z"
+   }
+  },
+  {
+   "url": "**/api/assets/a.thumb1*",
+   "bodyBase64": "iVBORw0KGgoAAAANSUhEUgAAAeAAAAEOCAIAAADe+FMwAAAaRElEQVR42u3de5Ad1X3g8d85p/veOyNpZvRgNBrNjISQhN6PkQTCEuYpZCC4ZAtZZIPJem3HWzFJXNkYEmMZB7Mm2Y2dtUus2apNUinvJouNwYiXMZh4DchCDzQavTUzegyDpJHmJWle93b36f1DskLYOJZg+t6+fb+fulRRNqVHd9/f/Pp3fr9zVMOsPxQAQPxoLgEAEKABAJfBEVFcBQCIY4BWxGcAEEocAABKHABQ/AGa+AwAQokDAHAZi4Sk0ABABg0AoAYNAHRxAAAiq0EDAIQaNADgMmrQ5NAAQAYNACBAA4AwqAIAoA8aAIQSBwCAQRUAACeqAIBQ4gAAUOIAADJoAABtdgAABlUAQChxAAAI0AAgbDcKAOBEFQAQShwAAAZVAAD0QQOAUOIAADCoAgCUOAAAQokDAEAXBwAwqAIAoAYNAJQ4AABRBmgAuDxheDn/Nc28BGgAEcn672/3qsj4lx5zfav6c+a9/71W4hrLhb2ERUK2GwXw/xnyTGCViGgdrpjao1V4MXdOO+F31uxxHSuXkkebsOXk6G+8cnXKCS4m1GeG3B0dledjdsqxaWNDrvi/+u4xa+kGrgJQ4sLz/yjJ+dqGyrPqviUddWMHw0C7xn5h5RHR/zKE+uYyfmkdynvzZR1295Z9f3u9a0Jxgs2tE/6pdULKsY62jgnP/zFIGwnQACTr61BkdCpwdJgN9NdWHZwxsT/w9JK6M6bck1AkVJIzI/y76lDc4Py/dHWNause5aT9TU21TzZNLkv5w54Z9ozRIWUQNWvp13hGgVIThGooZ86XL3yrNtx6aEbNOfF1Ju1fSJYDLfmpO+jwwu/o62HPSMp/rmnyk7smZ329o6PS0eGoVFC6AXr2MgI0UCp1jDAUpWQwZ+qrhu5Z8o4r6gsrDosJxddilSjJU1D+9f0eEooYK47t7i3//o56kfDxN6eFcmFRURGgASSPb5W1akzGzwX6oVsOXTO1Z/qkM2KV5OLaynW+DGLVzncrf9xU94Ndta4O+3NOytiLK5alEKAf5tkFku3MsDtt3MDMief+2117XBNmUr6oUIIi2SvNseLrYataTo35xs9m7j9ZcXbYKZG6h5p9DQEakERWNEIRP9BKyeeuPbpq5unF005L1v1V00YR0qGkgmd31r3ZNv4fmupGpQKtwmT3CROgAUlqQcNxwvUL3l2z6J3FdWckUEWTMv/bUkEw7OzorPjWazObj1dkA5Pgooeac83XeZoBSV5Bo/rct+/aXZHxxVjxk7XzuwrFWD8w+49XPPra1fs7E1v0MFdMvpEHGkgGL9BhqH5/xeEvrjjyhRta0kpJKGKTVwVQYrUWmVg5vG5Ze+3obEU62NFR5ehQq4Rl0NeSQQNFLxfonK8/s+zYmoUdi+r6klPQkEsterzdWfFXP7t6S/u4jBs4OkxMgP5zHm5AinnkZCDrzJ90ZvmUnq+t3isiSStoXGLRw7GDg6k/2LSw5dSYwz2jKjNeEv5acwnQgBRvTUPVjMl+cmHHvYveGV81NPIz2cVW+ZC0t/PwFa+2VP/N1qmm+Hs82G4UKEo2VDlfV5Z5T6x9e/aUHhl2Sj06i0goMuwuru9ZPO301HEDX3lxXigq4wRFfeSV4lkHii46pxy7YHLvV28+MLuuT4Zcrsk/C7QEet2SYyLqyab6XScq006xbrpkqutu4oYCxXWaiRfoR2/bu+HO5uryXClWnC8tTM+t7ftUY3vXubIdHWMdEyoCNIBI3+CtVUbLI6v33r30mGRdCXkD/jeul5JQXT+zs3cgs6+z0rfaFFt3h5q3/BvcR6Ao9Oeczyw5+sCqvRkdJrG7ObIGD1Hnss5nf7Ds7XfHlqeCyztQscAB+joCNFAEBnPm043Hvn777vzt1JwkxnYPpu7/0bJtHWPL3KJZNqR6BRRBZaM/59zb2L5h9W4JFNFZPlBJenx5buPd2xbX9g16pogy6Ee5d0Bs+3qzgR7yzGeXHXn4Y80SKIrOHy6PDoeyzn1PXvvWsfGj0378S9IOXXZAbA165rqG7o9OP/n5ZUeobIxEHq3K0v4Tn9j+v5sbnm5u6DyXdk2sr6mZWH8zdw2IZ3RurO3buHbbyhmd4hkuiIxQa0d5yr92xqnltX0vHKgd9oyJcaFXzf/If+aWAXGrbAx6ZnFt79+v31KW9iXgPTcCbrD3eNXv/XB591AqFdfjw1kkBGInG+jlDd3fu/stonOEPDO3tu/xtVtrxgz7ce1ZdIS7D8RsUHDIN7fOODm+ckiGmeGONkYvmtI1+4qz7X01o9N+LBcJidBAnAx4zueWHv6dpYeJznl5W3H/6rd29vxw+c7jY8vdIKTEAUB+/TTKfY1HNqxudminy1eT+aiM99/vfmtZXU8M+6MJ0ECMplF+Z/HRh27bxTSK5Lf3bnxZ9ruffGtxbW/cYrRasPIxbhBQ+Chh1foFxzas2iWWaRQp1AzLZ3+0vPnE2PgMsDg8CIAUfn9ncY396k17xDKNUrgZlrLcn96wb833b6hIe5Q4AFzYfd+3+qGb9oTGEp0LyTfTqvt+t/HwQM4JY3PkFTk0UNCzUYx9+NbmtYsPS44j6KSw6wCjjX34tiat5AfNU+JQ6KAPGiikrG8W1fasbWyTLE118djj36qv3rT76X311qqCb1VEiQOQAp7JXVWWffCGveKRO8cojw6NfejG3Z7VttCrtQyqAIURhGrSmOHvfnzLnNoeAnSsaKvubjystPzFPy3IBVqrkBIHUFoGss665cfm1HczMRhHOWft4rZn9zVse2dCpnAnsFDiAArx9Q/MvJq+j887Klly57jynAev35t2C3mGIV0cQCECtG+uqz89qXKA4obEeMFwbk3vnCvOvn18XKG26WBQBch/+qx/t7H1T2/eRXSO+/S9thvXbP7j56/d3jGhIHtGU4MG8k1rWTfvqCiGUmLP6nGVg7dcdeKtd64oSKikxAHk1dlh94vXHZhR28MpVsVh2P3txpYXD9XvOjEu4wQsEgKJ5Vs9dVz/R6cd15bEqGg4StbNO5J2Aro4AEn2lnWzJpxZMqVTAr56UkSFjk/OPVaR9vLfzuEUfpgRkFI5yyrl2Mdu2y45Gp+LbbXQCf5i9fb7nrqhMu2FZNCAJLG+sXbu0fK0x5Z1RZhEqysnnLl+Smc2v68+BGggT5SSdfOOGCfgUhRjlaOmqv/maceD/C4e0MUB5MPZrPvFa/fPmETzhhTv8bL3NB568VDDrpP5a+dwKEEDUfNDfeVYmjckEe0chw92V0q+EltKHIDkp3mjccpJmjekyAsdn5hztCKPqwiUOACJunmjIu19c9VWmjeS0M5hgr+8bet/eOaG/FQ5GPUGJA+bb7iF2MkBkQRNHXpWZ1RAiQMoekO+8+WVza5Ld50ko8oxc1LXunmHB/PyPsSJKoBEemxKfcXgNfWdWovQXydJ2IN0dDq3oqHz1dZ6z0Z+2AoZNBBl+uw598xvnVrdw/JgcuTc2+e2LZzU5VlNDRooYkaHokRCvmaSsELHhTur6OIAilM2MNfWn/r0kv30byRNYP7Lqi2r/9dvZT0T6SgJJ6oA0XZAO9qKZXowaVxj/UBHnUNTFwMkovbn0a73wIomsXzLEtgQ7breAyuaoi5DO8KsNxANY2TWhF4K0JLMc8vCWVf0WtGRHl3Gz3ZAIptPMR7psyR5jcGP+P7y9ACR8Kx+YMXbzKdIchs5rq7pWj+vdTjKo9kZVAEkmhq0njWhT+uQ+ZSkTqyMymSnVPbbUEcXRemDBiSiLUazAc0bCY/Rw4GxEmGWS4kDGHnDnrN+XsvVNadp4Ugyz1kzt2VhzenoVhoYVAEkgi04dENl/6hMVrIprkaCM+iaynNVmZwNtUSz1MCJKkBUi4Q02EkJHCZrQyUSVbsy71+ARLEFh6vZALokpByrFXtxAFI8W3DUdd7buIctOJIvcB67+c07/3HNcDSbcpBBAxF8r1TokEGXSAYd5Vk5tNkBIy36XSghMVopjPCmM6gCjHh8JkKX3B1X0SwTUuIAIjn9GdxuAjQgpVaXROncbrYbBUY4mRqT9h67+XXxHa5GKdzvdCr32C2vf/751RnH50QVIO4BWpNBl2QGTQ0akPh3cFCDLsGfyopBFaCoojRKrbNS0QcNEJ9RKs3vlDgAIKYYVAGiGFRBKc6qUOIAKHGAEgcAoKDo4gBIoRHTFJpBFYDwjJjuYEgNGiBCI6YRmhIHQIRGTCM0i4QAEFMEaGDkcWIst1tGZpGQ7UaBEWVFH+wZN3tC169OQ0Kib3eoDvWON1qiiKVk0ICMbCVywHO/vWW5mICrUQo8z/32luVuNLebAA2MfIxOEZ2lpPaDDhhUATjWG6V1xx1K0MAIf1kVB8mV4h3nRBWgOGgVCo0cQgsHJQ4gfvlUX7as82zlxLJBGjmSfrPDg90TglBHVeIgPgMjnFIZu/tU9aYDcz6/bIt4LhckyUzw11uvG/DctEMXB1AktA4dShxSKi0c0S05cKIKEMmrb9oEoojRyc+gHRVGtkZIBg1EIK3t5o76zrNVokOuRnKjs23qqD92psqoMLJFQhJoYMRfe53gzXcbjp+pmjiqX8RwQZJJB9vebTh6tqoinaWLAygaoUjK2FGux6VIMmVHpTytw+iiaFQnqoQX/gFnWZcoR4fPtcz60rgu8ueEps9h55mxmzsa0tqqKPugo5p81C5PZmkljTZgA4r3Bmi7qWXW/Ut/aYzPe2oi0+fjZ6s2d9RXprNhhAE6ig6RULRrltz/Ke0a8uiSSCYc6Tvauff7L2nX4Wpc/AaXOV7aCfgKJNWoVC7l2DDKuf4Iv07aNQTo0gnQ2vDC9H7DgXmuZdZdM/eJJYNOmiBwNrXMMhF36ehoF0r4lM4H76/yhdnAfaH1anF8roYkr6IXqudbZ0U9jhTVoAorRiW4Rhhdu36RMirMBm7nucqJGTblSNoWHC09410delaraDNoJVF9UII74vJ5z8c1dndXzQsH54lDv13SRlS+u23FgO8qFUb6CDFJCES772goYkmfkyWw2uh8LCxEN6jCE8m5EpBRrvd3zUs+Wn94xoRTErCOmgip7I+al209WV/ueFE/8FGdqMKJEpwkgovXZVPrnC+N7SY8J2M+5dTZqtc7rnS1zcPTTokDkKi3h36hbbaEmmaXZMynnO6v+OW7Dem8nAtMiQOUOCK/LI62Lb0TZo0/SS9HsbOhbuubkHGCMC+POhk0EHlD9IDnbtzxEXFpiJaib38O9Hd3rHBNnnb6ps0OdNpF/kkZe7C3+pXWueLmeEyKmOtv3PkRz+qou+sufhhUwQjPqnAd/tXl04FcZtvxho/Ut47SlkJHkQ6nnOqv2H6yIRStJG8ZNIDolbm5Z1vmtndXC2cVFmv6nP1J69wD3RPdPN5BAjSQtxjtb9y5IgwM7RxShIentHdPfLZl7ig3m8/f1hEaoTGyu3Hg104Vyv6eiQd7qmnnKDpW9M6T9ccHK/MwnPK+Z4Y1QrBGmI+PltCz5vGmlexvJ0XYvLGxaWW54+f9mQGQLyltD3VXv9o6j3aOYuL4jzet9AOj8l6bYlAFDKrktZ2j38tsO9lwXUML7RzF1bxhRef//BH6oEGBI6+fMjf3bNu89t5qMRQ6imNrpJ8cnnegZ6Jrgvw/LZQ4gHwrc/yNO68fHC6nnUNi37xxsLPuubZ8N29wogqiSKAZVLnEb13Y1Fn/6OaPffOWp8RLc0Ekvuda6Qd//om+bJmrg4KUBRxK0KAEnX9px289M6H55NQF1R3sEx3X9Nm+2DZ/wEu5edm4jkEVIC6Mtu3nxm15d5oYTsOK6dqgqHBT2/ysdQr5siWk0CCFLoQxqez/Odg4eUzfnTN3ipfigsQqOgcq/M7W2/Z316RNUMCn2okwPPNtLanIzI/lD3Lst/zXrbdKKHdObxZLoSMuglC+s+3Wp1sXlhf6tN8Ia9DWC0RYppZSWU0JrOJH8uVvFS1KPXd4/p0zdokKaYuWeHRuZLNlLx2dWxaD/bvVqvVPRvXXdMgISilEh2EYsE/bB5ELzMen7/6jpT81oSZGF/qlJugdLv/KLz5xsKfG0UHB/zgR1r8vZNAosSoHLlfKBM+0LFSh/OGSV0lqCtu2cXpw9COb79rbVZtxYrF4qxkt48PgaMFlHP/FI3OzXlo0aU0B02evve+K7Z0NZY4Xm5Z59ocEYvD64YfmT15f+83rn67KDNIZXZDo3NpV98iWO8ekvPhsl0wfNBCPXEkHe7tqN7yxpm+4jDw671ff29dV98Av1vZ7GRWnxgYCNCCx2aPDa+6qe+gXa4epdeQ3Oh/qqv3qG2v6hsucmF12dds9P+QGAfEx5LvzJxx/eMWPqzMDNHVEHwLtwZ5JX/7F3QN+2lFB/LZt4QEA4qTc9XZ21f/0yIJ75/9cvAwXJOIQmPverhvP5soyThxn7ilxALEz2sm+cGTBoa56cdipI9ro/GLr0pYz1em47s2tVv/2UxH90oNDPnOEiIlM2tG6mN4WfWvK3exff/TJq8Yfl8DlDo48N/diy5Jv7VhtVKBVGNcA/e+eimCoTBxH333HTGPI0BGD90QtP/2/R0+cGjCmqGJ0YCrTg99Y8fSc6mPipek2H8G6szi5l1uX/uX2j7k6UCq+eWRUk4TGqH//qbmK+Ix42LXvdMfJc8YUU3+xY4K+XPkjW9ZMrTz159c8n04Ns6HSCPVs1D3efFNrb7UT7+gc7Ykqg0NBOm1Cihwo+LusK9YW5YEvKW17hkef6B/7n14vf3TlU1XpQWL0h5xGaeuu/fLrnzqXK0tp36gw5u8lpLhAzLckteVudm/P5K9vXtubLac/+sNE531ddQ++sW7QS6eNF/PcmVO9IRw6XjRngTveru66DW+uG/bSYjxRvJleZtHZzR7qmfzwL+/uy5U7hTif+4N9OFEFHPgixbDhtmSMv6d78oNvrP/s/Nfmju00OmCM5RL3d+4bGt12ZuKj2+7q9zKFOv5VYneiChC/BLqolTvegd5J97/2mbXTt/3RkpckMHzVfnN0zpZ//a1P7jg1ZbSbdVWRFYgc7iAgRVWSHu0OP9O6VCv5vQWvpLWVkJWkX3PqaygDubINb67b2zO5wh0uxqqQE9W+eoyQI15fV3XhkwhlqdzzRxf9pH3B/QteuX36NvHS3OH3n/oqdmPTHT9pnx9YnXH8sDhfNfjZCxRlxcYoa0P1rZ23v9y2VNxhUZw39s9lDdH+xp23P3ukUSR0irnvhRIHUMRnzjoq2Ljr1peOzf/9ea9dNe6EkbCkKx46yFn9syOLXzi68EBvbcbkiv0vFOGgCt8fxCmWqWIcVJHfXJKWIHT2dDV86fVPT686+ch1P6gqP1OKe+ApK062rWvKg5vvGfTSucCkjZ+AFVSHLjvQZVfseXTa8UVkb0/do1vXLqtpWT9ji4iU0Myhk+sbrNp0cOXLRxeey5U5Ojh/QZLwN+NrCyRDmfGauxp2npr6xruz75zadHNDc0r7EurEFj10IKHKWvM/d97edPrKQ3015U7OSdakJYMqoBM6IUIRVweuDvb3TG47U/O3+258sPG5qyo7q0b3JK3ooaw4uWN9k3afnvrEnlt8a2yoRrvZ5EUehy470GWXMBnHD0Pp9zJ//Ma910w8vHTSofXTE1T0cHJ9A1Wbji16+ejiEwNVZU7OKOsk9CWBEgeQ0B9IElakhpu7G3aenvpmx5w7pjbd3LArpX1RItYU2Zi4sqKtWJ215m+a7mg6PfVQ36RyJ1fu5pJ9HylxgFVCSXzR40Dv5LazNX+3/8avLPmxVnbuuA7tZsVPFcdfwx3u6x/fPljVcfaK7+1ZleCCBhk0UIpSxheR/lzmT96817fmzqlvL64+fMvUt8UaCZyYRjplRftizZMHr99+YubWU9PTxnO1b5Q1JfNz1onwvpBDgzXCeNU9wrT20uK91L7o9ROzX35noavsVxp/7Ogg7eREW5GCVj/O1zFEJHCyoT7WN+mJvbcaZXeevtJoW5EaKsEtVhlUQWktE3IhRKTc8QJrdp2aJkrue/V+z5r/OO+VKZUnbeDOGddhUoMSKgncPPXn6UC0L8r29U9o7x9vnOzP2xe/1L7IUcGQnzq/F3bJdh5Q4gBKNJs+X/fIWlck/E7zHWGofGvuunJ7zageP3Dvmrq9alTvhRgdOB/6BTn8l/mbvXA0jPb3n5qxtfOqlJvd2Tl966npqfNFDB34oT7/JyxlBGig1Df0EJGU9kUkbbwXjy22obah2tI5Y0xqMAy1q4M/a3zGfe8AiJKUM3wZxSWrs35aXYzROjjaN/l/7F3l6kCUPd4/vr1/glHW1X6FO8RRMWw3itKscGgeS7mEHurz/9J2tiY8X4xWct/P/uC9GbOrgz9b/IyjL22zCx0cO1PzxN5VrrkY4sPAmqFf9ZAYbcekhn+VZnODOFEFrBFCfuOB4sHF2kTOuu/9v7KB++VffvrSfymtQlf7ueC9v0iYLvnyBSUOACOSbIXv+18yxpMP0pYNBlUAcmjQB018BoOEgHDkFQAwqMKgCpKaPTOoAkoclDhACRoQShwAQBcHKTRIoQEGVQDCM0ANGkRogBIHQIQGhEVCAGAvjt/AdbXDVh+Iy2Z25M4oxkXCyB7cPQd6XVeFbJCCgj/ljgwO+VorwjSKLLFY87mXI/qls7mA64uYcF2tic6gxHFROmW4vgAQwy4OAMCHrUFzEQBAaLMDAFDiAABGvQEAQokDADhRBQBABg0AoAYNAHRxAADieqIKAECoQQNAUmvQ5NAAQAYNACBAA4AwqAIAoA8aAIQSBwCAQRUAACeqAIBQ4gAAUOIAADJoAABtdgAABlUAQChxAAAI0AAgbDcKAOBEFQAQShwAAAZVAAD0QQOAUOIAADCoAgCUOAAAQokDAEAXBwAwqAIAoAYNAJQ4AADCIiEAEKABAHHw/wCvkVvfG95yMwAAAABJRU5ErkJggg==",
+   "contentType": "image/png"
+  },
+  {
+   "url": "**/api/assets/a.song1*",
+   "bodyBase64": "UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YUAGAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA",
+   "contentType": "audio/wav"
+  }
+ ],
+ "boards": [
+  {
+   "id": "FastQuickAnswer",
+   "title": "תשובה מהירה מהמודל שעל המעבד: תג ⚡ \"מודל מהיר\" וכפתור \"ענה עם המודל הגדול\"; מתחת לשאלה כבדה שורת ⚡ \"קיבלתי — טוען Qwen3.8 (~40 ש׳)\" עם מונה ופס דק",
+   "titleEn": "Fast CPU model's quick answer: ⚡ Fast model tag and Answer with the big model; under a heavy question the live ⚡ got-it line with a counter and a thin bar",
+   "route": "#/c/g1",
+   "height": {
+    "desktop": 900,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/g1",
+     "method": "GET",
+     "json": {
+      "id": "g1",
+      "projectId": null,
+      "title": "שאלות מהירות",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.6-27B-Q4_K_M",
+      "mode": "auto-edit",
+      "createdAt": {
+       "$ago": "9m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "g1",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.6-27B-Q4_K_M",
+       "mode": "auto-edit",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "user",
+        "text": "מה השעה עכשיו בניו יורק?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "בניו יורק עכשיו 07:42 בבוקר (יום ראשון).",
+        "by": "gate"
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "14s"
+        },
+        "type": "user",
+        "text": "תתקן את הבאג בפונקציה parseHeader בקובץ parser.ts"
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2s"
+        },
+        "type": "gate_ack",
+        "id": "ack-2",
+        "state": "loading",
+        "model": "Qwen3.8 32B",
+        "loadSec": 40,
+        "elapsedSec": 12,
+        "line": {
+         "he": "קיבלתי — טוען את Qwen3.8 32B לקוד (~40 ש׳)",
+         "en": "Got it — loading Qwen3.8 32B for code (~40 s)"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/g1/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/g1/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gate-tag"
+    },
+    {
+     "wait": ".gate-ack"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "FastPlanStart",
+   "title": "כרטיס תוכנית לפני ההתחלה: שלבים לפי הסדר עם סוג, מודל והערכת זמן, וכפתור ביטול",
+   "titleEn": "Plan card before it starts: steps in order with kind, model and estimate, and Cancel",
+   "route": "#/c/g2",
+   "height": {
+    "desktop": 900,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/g2",
+     "method": "GET",
+     "json": {
+      "id": "g2",
+      "projectId": null,
+      "title": "ערוץ KesherAI",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.6-27B-Q4_K_M",
+      "mode": "auto-edit",
+      "createdAt": {
+       "$ago": "9m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "g2",
+       "status": "running",
+       "modelId": "llamacpp/Qwen3.6-27B-Q4_K_M",
+       "mode": "auto-edit",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "תכין לי תמונה ממוזערת, שיר פתיחה קצר וסרטון של 5 שניות לערוץ של KesherAI"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "gate_ack",
+        "id": "plan-1",
+        "state": "planning",
+        "line": {
+         "he": "קיבלתי — מתכנן את השלבים…",
+         "en": "Got it — planning the steps…"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "gate_plan",
+        "planId": "p1",
+        "line": {
+         "he": "3 שלבים: תמונה, שיר, סרטון",
+         "en": "3 steps: image, song, video"
+        },
+        "phase": "start",
+        "steps": [
+         {
+          "id": "s1",
+          "kind": "image",
+          "model": "FLUX.2 Klein 4B",
+          "input": "תמונה ממוזערת לסרטון: מחשב עם כרטיס RTX 3090 ושקיעה",
+          "dependsOn": [],
+          "estSec": 35
+         },
+         {
+          "id": "s2",
+          "kind": "music",
+          "model": "ACE-Step 1.5",
+          "input": "שיר פתיחה קצר, 20 שניות, אלקטרוני ושמח",
+          "dependsOn": [],
+          "estSec": 60
+         },
+         {
+          "id": "s3",
+          "kind": "video",
+          "model": "Wan 2.2 5B",
+          "input": "סרטון של 5 שניות מהתמונה, עם השיר ברקע",
+          "dependsOn": [
+           "s1",
+           "s2"
+          ],
+          "estSec": 240
+         }
+        ]
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "gate_ack",
+        "id": "plan-1",
+        "state": "ready",
+        "line": {
+         "he": "התוכנית מוכנה",
+         "en": "The plan is ready"
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/g2/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/g2/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gate-plan"
+    },
+    {
+     "top": ".gate-plan"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "FastPlanRunning",
+   "title": "כרטיס תוכנית בריצה: שלב 1 הסתיים והתמונה מוצגת מיד, שלב 2 נטען עם פס, שורת כרטיס המסך (RTX 3090 · 13.4/24 GB), דלג על השלב וביטול",
+   "titleEn": "Plan card running: step 1 done with its picture inline, step 2 loading with a bar, the GPU line, Skip step and Cancel",
+   "route": "#/c/g3",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/g3",
+     "method": "GET",
+     "json": {
+      "id": "g3",
+      "projectId": null,
+      "title": "ערוץ KesherAI",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.6-27B-Q4_K_M",
+      "mode": "auto-edit",
+      "createdAt": {
+       "$ago": "9m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 8,
+      "session": {
+       "id": "g3",
+       "status": "running",
+       "modelId": "llamacpp/Qwen3.6-27B-Q4_K_M",
+       "mode": "auto-edit",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "תכין לי תמונה ממוזערת, שיר פתיחה קצר וסרטון של 5 שניות לערוץ של KesherAI"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "gate_ack",
+        "id": "plan-1",
+        "state": "planning",
+        "line": {
+         "he": "קיבלתי — מתכנן את השלבים…",
+         "en": "Got it — planning the steps…"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "gate_plan",
+        "planId": "p1",
+        "line": {
+         "he": "3 שלבים: תמונה, שיר, סרטון",
+         "en": "3 steps: image, song, video"
+        },
+        "phase": "start",
+        "steps": [
+         {
+          "id": "s1",
+          "kind": "image",
+          "model": "FLUX.2 Klein 4B",
+          "input": "תמונה ממוזערת לסרטון: מחשב עם כרטיס RTX 3090 ושקיעה",
+          "dependsOn": [],
+          "estSec": 35
+         },
+         {
+          "id": "s2",
+          "kind": "music",
+          "model": "ACE-Step 1.5",
+          "input": "שיר פתיחה קצר, 20 שניות, אלקטרוני ושמח",
+          "dependsOn": [],
+          "estSec": 60
+         },
+         {
+          "id": "s3",
+          "kind": "video",
+          "model": "Wan 2.2 5B",
+          "input": "סרטון של 5 שניות מהתמונה, עם השיר ברקע",
+          "dependsOn": [
+           "s1",
+           "s2"
+          ],
+          "estSec": 240
+         }
+        ]
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "gate_ack",
+        "id": "plan-1",
+        "state": "ready",
+        "line": {
+         "he": "התוכנית מוכנה",
+         "en": "The plan is ready"
+        }
+       },
+       {
+        "seq": 5,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "gate_plan",
+        "planId": "p1",
+        "line": {
+         "he": "טוען את FLUX.2 Klein 4B (~14 ש׳)",
+         "en": "Loading FLUX.2 Klein 4B (~14 s)"
+        },
+        "phase": "loading",
+        "stepId": "s1",
+        "model": "FLUX.2 Klein 4B",
+        "loadSec": 14
+       },
+       {
+        "seq": 6,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "gate_plan",
+        "planId": "p1",
+        "line": {
+         "he": "שלב 1 מתוך 3: תמונה",
+         "en": "Step 1 of 3: image"
+        },
+        "phase": "running",
+        "stepId": "s1",
+        "step": 1,
+        "total": 3
+       },
+       {
+        "seq": 7,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "gate_plan",
+        "planId": "p1",
+        "line": {
+         "he": "התמונה מוכנה",
+         "en": "The image is ready"
+        },
+        "phase": "stepDone",
+        "stepId": "s1",
+        "result": {
+         "ref": "a.thumb1",
+         "text": "made"
+        }
+       },
+       {
+        "seq": 8,
+        "at": {
+         "$ago": "9s"
+        },
+        "type": "gate_plan",
+        "planId": "p1",
+        "line": {
+         "he": "טוען את ACE-Step 1.5 (~20 ש׳)",
+         "en": "Loading ACE-Step 1.5 (~20 s)"
+        },
+        "phase": "loading",
+        "stepId": "s2",
+        "model": "ACE-Step 1.5",
+        "loadSec": 20
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/g3/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/g3/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gate-plan .gate-result img"
+    },
+    {
+     "top": ".gate-plan"
+    },
+    {
+     "waitMs": 1500
+    }
+   ]
+  },
+  {
+   "id": "FastPlanDone",
+   "title": "תוכנית שהסתיימה: שורת סיכום אחת (2/3 שלבים, 1 דולג) עם \"הצג שלבים\", והתוצאות נשארות גלויות",
+   "titleEn": "Finished plan: one summary line (2/3 steps, 1 skipped) with Show steps; the results stay visible",
+   "route": "#/c/g4",
+   "height": {
+    "desktop": 900,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/g4",
+     "method": "GET",
+     "json": {
+      "id": "g4",
+      "projectId": null,
+      "title": "ערוץ KesherAI",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.6-27B-Q4_K_M",
+      "mode": "auto-edit",
+      "createdAt": {
+       "$ago": "9m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 12,
+      "session": {
+       "id": "g4",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.6-27B-Q4_K_M",
+       "mode": "auto-edit",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "תכין לי תמונה ממוזערת, שיר פתיחה קצר וסרטון של 5 שניות לערוץ של KesherAI"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "gate_ack",
+        "id": "plan-1",
+        "state": "planning",
+        "line": {
+         "he": "קיבלתי — מתכנן את השלבים…",
+         "en": "Got it — planning the steps…"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "gate_plan",
+        "planId": "p1",
+        "line": {
+         "he": "3 שלבים: תמונה, שיר, סרטון",
+         "en": "3 steps: image, song, video"
+        },
+        "phase": "start",
+        "steps": [
+         {
+          "id": "s1",
+          "kind": "image",
+          "model": "FLUX.2 Klein 4B",
+          "input": "תמונה ממוזערת לסרטון: מחשב עם כרטיס RTX 3090 ושקיעה",
+          "dependsOn": [],
+          "estSec": 35
+         },
+         {
+          "id": "s2",
+          "kind": "music",
+          "model": "ACE-Step 1.5",
+          "input": "שיר פתיחה קצר, 20 שניות, אלקטרוני ושמח",
+          "dependsOn": [],
+          "estSec": 60
+         },
+         {
+          "id": "s3",
+          "kind": "video",
+          "model": "Wan 2.2 5B",
+          "input": "סרטון של 5 שניות מהתמונה, עם השיר ברקע",
+          "dependsOn": [
+           "s1",
+           "s2"
+          ],
+          "estSec": 240
+         }
+        ]
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "gate_ack",
+        "id": "plan-1",
+        "state": "ready",
+        "line": {
+         "he": "התוכנית מוכנה",
+         "en": "The plan is ready"
+        }
+       },
+       {
+        "seq": 5,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "gate_plan",
+        "planId": "p1",
+        "line": {
+         "he": "טוען את FLUX.2 Klein 4B (~14 ש׳)",
+         "en": "Loading FLUX.2 Klein 4B (~14 s)"
+        },
+        "phase": "loading",
+        "stepId": "s1",
+        "model": "FLUX.2 Klein 4B",
+        "loadSec": 14
+       },
+       {
+        "seq": 6,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "gate_plan",
+        "planId": "p1",
+        "line": {
+         "he": "שלב 1 מתוך 3: תמונה",
+         "en": "Step 1 of 3: image"
+        },
+        "phase": "running",
+        "stepId": "s1",
+        "step": 1,
+        "total": 3
+       },
+       {
+        "seq": 7,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "gate_plan",
+        "planId": "p1",
+        "line": {
+         "he": "התמונה מוכנה",
+         "en": "The image is ready"
+        },
+        "phase": "stepDone",
+        "stepId": "s1",
+        "result": {
+         "ref": "a.thumb1",
+         "text": "made"
+        }
+       },
+       {
+        "seq": 8,
+        "at": {
+         "$ago": "9s"
+        },
+        "type": "gate_plan",
+        "planId": "p1",
+        "line": {
+         "he": "טוען את ACE-Step 1.5 (~20 ש׳)",
+         "en": "Loading ACE-Step 1.5 (~20 s)"
+        },
+        "phase": "loading",
+        "stepId": "s2",
+        "model": "ACE-Step 1.5",
+        "loadSec": 20
+       },
+       {
+        "seq": 9,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "gate_plan",
+        "planId": "p1",
+        "line": {
+         "he": "שלב 2 מתוך 3: שיר",
+         "en": "Step 2 of 3: song"
+        },
+        "phase": "running",
+        "stepId": "s2",
+        "step": 2,
+        "total": 3
+       },
+       {
+        "seq": 10,
+        "at": {
+         "$ago": "40s"
+        },
+        "type": "gate_plan",
+        "planId": "p1",
+        "line": {
+         "he": "השיר מוכן",
+         "en": "The song is ready"
+        },
+        "phase": "stepDone",
+        "stepId": "s2",
+        "result": {
+         "ref": "a.song1",
+         "text": "made"
+        }
+       },
+       {
+        "seq": 11,
+        "at": {
+         "$ago": "35s"
+        },
+        "type": "gate_plan",
+        "planId": "p1",
+        "line": {
+         "he": "דילגת על הסרטון",
+         "en": "You skipped the video"
+        },
+        "phase": "skipped",
+        "stepId": "s3",
+        "why": "user"
+       },
+       {
+        "seq": 12,
+        "at": {
+         "$ago": "35s"
+        },
+        "type": "gate_plan",
+        "planId": "p1",
+        "line": {
+         "he": "התוכנית הסתיימה",
+         "en": "The plan finished"
+        },
+        "phase": "done",
+        "status": "done",
+        "results": {
+         "s1": {
+          "ref": "a.thumb1"
+         },
+         "s2": {
+          "ref": "a.song1"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/g4/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/g4/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gate-plan.ended .gate-result img"
+    },
+    {
+     "top": ".gate-plan"
+    },
+    {
+     "waitMs": 1500
+    }
+   ]
+  },
+  {
+   "id": "FastTranslation",
+   "title": "תשובה מתורגמת מאנגלית: כל פסקה בעברית עם כפתור משלה \"הצג מקור\" ⇄ \"הצג תרגום\" (בפסקה השנייה המקור פתוח)",
+   "titleEn": "Translated answer: each paragraph in Hebrew with its own Show original ⇄ Show translation (the second shows the original)",
+   "route": "#/c/g5",
+   "height": {
+    "desktop": 900,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/g5",
+     "method": "GET",
+     "json": {
+      "id": "g5",
+      "projectId": null,
+      "title": "ערוץ KesherAI",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.6-27B-Q4_K_M",
+      "mode": "auto-edit",
+      "createdAt": {
+       "$ago": "9m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "g5",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.6-27B-Q4_K_M",
+       "mode": "auto-edit",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "user",
+        "text": "האם ה-3090 שלי עדיין טוב למודלים מקומיים?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "כרטיס RTX 3090 עם 24 GB עדיין מתאים מאוד למודלים מקומיים: מודל של 27B בכימות Q4 נכנס כולו לזיכרון ומשאיר מקום להקשר ארוך.\n\nעם Ryzen 9 9950X3D אפשר להריץ במקביל את המודל המהיר על המעבד, על הליבות בלי המטמון הנוסף, כך שמשחקים לא נפגעים.",
+        "original": "An RTX 3090 with 24 GB is still a great fit for local models: a 27B model at Q4 fits fully in memory and leaves room for a long context.\n\nWith a Ryzen 9 9950X3D you can run the fast model on the processor at the same time, on the cores without the extra cache, so games are not affected."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/g5/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/g5/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".translated-toggle"
+    },
+    {
+     "click": ".translated-part:nth-child(2) .translated-toggle"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "FastModelSettings",
+   "title": "הגדרות › המחשב: כרטיס \"מודל מהיר על המעבד\" — הפעלה, קובץ המודל מרשימת המודלים, ליבות, תרגום, והסבר בשורה",
+   "titleEn": "Settings › Computer: the Fast CPU model card — on/off, model file, threads, translate, one-line explanation",
+   "route": "#/settings/computer",
+   "height": {
+    "desktop": 1100,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/gate",
+     "method": "GET",
+     "json": {
+      "available": true,
+      "on": true,
+      "settings": {
+       "on": true,
+       "model": "Qwen3.5-2B-Q4_K_M.gguf",
+       "threads": 4,
+       "translate": true
+      }
+     }
+    },
+    {
+     "url": "**/api/models/local",
+     "method": "GET",
+     "json": [
+      {
+       "path": "/models/Qwen3.5-2B-Q4_K_M.gguf",
+       "name": "Qwen3.5-2B-Q4_K_M.gguf",
+       "size": 1395864371,
+       "gguf": true,
+       "source": "KesherAI"
+      },
+      {
+       "path": "/models/Qwen3.5-4B-Q4_K_M.gguf",
+       "name": "Qwen3.5-4B-Q4_K_M.gguf",
+       "size": 2791728742,
+       "gguf": true,
+       "source": "KesherAI"
+      },
+      {
+       "path": "/models/Qwen3.6-27B-Q4_K_M.gguf",
+       "name": "Qwen3.6-27B-Q4_K_M.gguf",
+       "size": 17716740096,
+       "gguf": true,
+       "source": "KesherAI"
+      }
+     ]
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".fast-model"
+    },
+    {
+     "top": ".fast-model"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  }
+ ]
+}
