@@ -98,4 +98,13 @@ test("listAssets reuses a folder that did not change and sees a new file", async
   await writeFile(join(root, "Content", "M_Wood.uasset"), "x");
   const second = await listAssets(root);
   assert.deepEqual(second.map((a) => a.kind).sort(), ["Blueprint", "material"]);
+  // A file added in the same clock tick as the listing (coarse folder times on Windows; failed on CI 29.11) is still
+  // seen: the folder's time is set back to the first listing's, so only the "racy" rule can catch it.
+  const { utimes, stat: statOf } = await import("node:fs/promises");
+  const content = join(root, "Content");
+  const before = await statOf(content);
+  await writeFile(join(root, "Content", "T_Bark.uasset"), "x");
+  await utimes(content, before.atime, before.mtime);
+  const third = await listAssets(root);
+  assert.ok(third.some((a) => a.path.endsWith("T_Bark.uasset")));
 });

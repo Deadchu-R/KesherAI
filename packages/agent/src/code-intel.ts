@@ -232,8 +232,14 @@ export interface AssetEntry {
   kind: string;
 }
 
-/** Folders listed before, by path: their asset files and subfolders, reused while the folder's time is the same. */
-const dirCache = new Map<string, { mtime: number; files: AssetEntry[]; dirs: string[] }>();
+/**
+ * Folders listed before, by path: their asset files and subfolders, reused while the folder's time is the same.
+ * `racy`: the folder changed within {@link RACY_MS} of being listed, so a change in the same clock tick could hide
+ * behind an equal time (folder times are coarse on Windows; git calls this "racy"): such a listing is never reused.
+ */
+const dirCache = new Map<string, { mtime: number; racy: boolean; files: AssetEntry[]; dirs: string[] }>();
+/** How close to the listing a folder change makes its cached listing untrusted. */
+const RACY_MS = 2_000;
 
 /**
  * The project's assets (Unity Assets/, Unreal Content/, else the whole folder for Godot), at most 60,000 entries
@@ -253,7 +259,7 @@ export async function listAssets(root: string): Promise<AssetEntry[]> {
     const st = await stat(dir).catch(() => undefined);
     if (!st) continue;
     let hit = dirCache.get(dir);
-    if (!hit || hit.mtime !== st.mtimeMs) {
+    if (!hit || hit.racy || hit.mtime !== st.mtimeMs) {
       const files: AssetEntry[] = [];
       const dirs: string[] = [];
       for (const e of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
@@ -269,7 +275,7 @@ export async function listAssets(root: string): Promise<AssetEntry[]> {
         if (ext === ".uasset") kind = UE_PREFIX.find(([re]) => re.test(e.name))?.[1] ?? "asset";
         files.push({ path: displayPath(root, full), kind });
       }
-      hit = { mtime: st.mtimeMs, files, dirs };
+      hit = { mtime: st.mtimeMs, racy: Date.now() - st.mtimeMs < RACY_MS, files, dirs };
       dirCache.set(dir, hit);
     }
     seen += hit.files.length + hit.dirs.length;
