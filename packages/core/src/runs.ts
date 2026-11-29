@@ -150,6 +150,7 @@ export async function listRuns(src: RunSources, q: RunQuery = {}): Promise<RunVi
       ...(run.branch ? { branch: run.branch } : {}),
       state,
       startedAt: run.startedAt,
+      ...(run.archivedAt ? { archivedAt: run.archivedAt } : {}),
       ...(run.endedAt ? { endedAt: run.endedAt } : newest && task?.endedAt && state !== "working" && state !== "approval" ? { endedAt: task.endedAt } : {}),
       ...(last ? { lastStep: last } : {}),
       ...(newest && task?.failure && state === "failed" ? { failure: task.failure } : {}),
