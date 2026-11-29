@@ -504,6 +504,11 @@ Order (from the deep research c-20261121-38, RESEARCH_LOG 2026-11-21; S first):
 - 🔨 Computer control like Claude's computer use (screenshots, click/type, per-app access, tiers for browsers/terminals) and control of the computer's features (settings, files, apps) — through KesherAI, with approvals. Research first. missing: safety tiers and UIA tools not committed yet night run: phases 0-7 and vision done (480affc 201c542 295839f 2e6c0fa b0b2a5a 8184be2 9b98b80 c44b7fc); missing: computer control beyond Windows, extension 0.3.0 store release waits for Roee
 
 ## Waiting on Roee 👤
+- 👤 (29.11 17:07) Together with the Travelpayouts key: set up Gemini scheduled research tasks in KesherAI's built-in
+  browser, each named "KesherAI research: …" (Claude prepares the prompts by category order). Then KesherAI's
+  "Gemini research reader" (scheduled; reads only those chats, never sends prompts) saves each result to docs/research,
+  RESEARCH_LOG and work-list tasks with the local model; Claude gets only the summary. ⬜ M: build the reader
+  (category "task inbox and agents"; browser part reviewed by Claude).
 - 👤 When convenient: 🖌 paint a model (ComfyUI 0.46+; asks before downloading SD 1.5 + ControlNet depth, ~2.8 GB).
 - 👤 When convenient: a 3D model with colours (update ComfyUI to 0.34+; it asks before downloading TRELLIS.2, ~7.7 GB).
 - 👤 When convenient: try the 3D editor's "A model from words" (ComfyUI; asks before downloading Hunyuan3D 2, ~4.9 GB).
