@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261129-05 | Research: run every Claude connector and plugin in KesherAI (with web search) | [r-20261129-05.md](r-20261129-05.md) |
 | r-20261129-04 | Research: live scene view inside an AI chat (Unity/Unreal/Godot) (with web search) | [r-20261129-04.md](r-20261129-04.md) |
 | r-20261129-02 | Research: travel assistant in the chat — flight price calendar, stays, tours (Roee's spec) | [r-20261129-02.md](r-20261129-02.md) |
 | r-20261129-03 | Research: the phone's own on-device model (Gemini Nano via ML Kit Prompt API) as a KesherAI provider | [r-20261129-03.md](r-20261129-03.md) |
