@@ -38,7 +38,11 @@ export interface ReaderSettings {
   planOn: boolean;
   /** Chats whose title starts with this propose the order of the next tasks. */
   planPrefix: string;
-  /** The project folder the files go to; empty: the KesherAI source when present, else KesherAI's data folder. */
+  /**
+   * A project folder to write the files into (its docs/), as an explicit opt-in; empty (the default): KesherAI's own
+   * data folder (`gemini-research/`), so the files never become uncommitted changes in a project checkout that could
+   * end up in a commit (scan 29.11 follow-up).
+   */
   targetDir: string;
 }
 
@@ -755,8 +759,6 @@ export interface ReaderDeps {
   file: string;
   /** KesherAI's data folder (the place for files when there is no project). */
   dataDir: string;
-  /** The KesherAI source folder when it is on this computer (the default target). */
-  defaultTarget: () => string | undefined;
   /** Whether a browser pane is there to read with. */
   pane: () => boolean;
   /** Reads one Gemini address in a hidden tab of the signed-in profile, then closes it; undefined when that is not possible now. */
@@ -956,12 +958,13 @@ export class GeminiReader {
     await this.runNow();
   }
 
-  /** The folder the files go to: the setting, else the KesherAI source, else the data folder (`repo` false). */
+  /**
+   * The folder the files go to: the project chosen in the setting (only when it has a docs/ folder), else KesherAI's
+   * data folder (`repo` false). The task inbox's project is never used by itself (its checkout is the user's).
+   */
   private async target(): Promise<{ dir: string; repo: boolean }> {
-    const isDir = async (p: string | undefined): Promise<boolean> => !!p && (await stat(p).then((x) => x.isDirectory(), () => false));
-    for (const p of [this.saved.settings.targetDir || undefined, this.d.defaultTarget()]) {
-      if (p && (await isDir(join(p, "docs")))) return { dir: p, repo: true };
-    }
+    const p = this.saved.settings.targetDir;
+    if (p && (await stat(join(p, "docs")).then((x) => x.isDirectory(), () => false))) return { dir: p, repo: true };
     return { dir: join(this.d.dataDir, "gemini-research"), repo: false };
   }
 

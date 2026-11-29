@@ -20,7 +20,7 @@ const fakeAsk = (calls: string[] = []): AskJson => async (system, _user, schema)
     : JSON.stringify({ items: [{ title: "Sync first", category: "sync", size: "M", why: "Unblocks the phone" }, { title: "Then boards", category: "design", size: "S", why: "Cheap" }] });
 };
 
-async function setup(reads: Record<string, PageRead | undefined>, over: Partial<ReaderDeps> = {}) {
+async function setup(reads: Record<string, PageRead | undefined>, over: Partial<ReaderDeps> & { noTarget?: boolean } = {}) {
   const root = await mkdtemp(join(tmpdir(), "kesher-greader-"));
   const proj = join(root, "proj");
   await mkdir(join(proj, "docs"), { recursive: true });
@@ -30,12 +30,12 @@ async function setup(reads: Record<string, PageRead | undefined>, over: Partial<
   const urls: string[] = [];
   let now = Date.parse("2026-11-29T12:00:00Z");
   const reader = new GeminiReader({
-    file: join(root, "gemini-reader.json"), dataDir: root, defaultTarget: () => proj, pane: () => true,
+    file: join(root, "gemini-reader.json"), dataDir: root, pane: () => true,
     read: async (u) => (urls.push(u), reads[u]), probeDelayMs: 0, loadWaitMs: 0,
     cpuAsk: () => fakeAsk(), gpuAsk: () => undefined,
     notify: (t, b) => void notes.push(`${t}|${b}`), record: async (i) => void recorded.push(i), now: () => now, ...over,
   });
-  await reader.configure({ on: true });
+  await reader.configure({ on: true, ...(over.noTarget ? {} : { targetDir: proj }) });
   return { root, proj, reader, notes, recorded, urls, tick: (ms: number) => (now += ms) };
 }
 
@@ -116,7 +116,7 @@ test("gemini reader: signed out marks sign-in needed, notifies once and reads no
 });
 
 test("gemini reader: with no project folder the files go to the data folder; without a pane nothing is read", async () => {
-  const s = await setup({ [GEMINI_HOME]: home(["abc123", "KesherAI research: דוח"]), [`${GEMINI_HOME}/abc123`]: page(LONG) }, { defaultTarget: () => undefined });
+  const s = await setup({ [GEMINI_HOME]: home(["abc123", "KesherAI research: דוח"]), [`${GEMINI_HOME}/abc123`]: page(LONG) }, { noTarget: true });
   try {
     await s.reader.runNow();
     const dir = join(s.root, "gemini-research");
@@ -219,7 +219,7 @@ test("gemini reader: the prompt generator counts up, titles follow the format an
     assert.match(b.prompt, /docs\/WORK_LIST\.md[\s\S]*category/);
     await assert.rejects(s.reader.makePrompt({ topic: "  " }), /what to research/);
     // The counter is stored: a new reader on the same file goes on from it.
-    const again = new GeminiReader({ file: join(s.root, "gemini-reader.json"), dataDir: s.root, defaultTarget: () => s.proj, pane: () => true, read: async () => undefined, cpuAsk: () => undefined, gpuAsk: () => undefined, notify: () => undefined, record: async () => undefined });
+    const again = new GeminiReader({ file: join(s.root, "gemini-reader.json"), dataDir: s.root, pane: () => true, read: async () => undefined, cpuAsk: () => undefined, gpuAsk: () => undefined, notify: () => undefined, record: async () => undefined });
     assert.equal((await again.makePrompt({ topic: "next" })).id, 3);
     assert.equal(buildPrompt({ id: 4, kind: "research", topic: "A very long topic about many things that goes on and on forever" }).title, "KesherAI#4 A very long topic about many things…");
   } finally {
@@ -657,13 +657,13 @@ test("gemini reader: the one-time clean-up drops duplicate results with their lo
   await writeFile(join(proj, "docs", "WORK_LIST.md"), `# Work list\n\n## From Gemini research\n\n${task("one-travelpayouts")}\n${task("one-travelpayouts-2")}\n${task("github-sign-in")}\n${task("one-travelpayouts-3")}\n- ⬜ M: Keep me\n`);
   const result = (n: string, at: number) => ({ title: n, at, file: rel(n), tasks: 1 });
   await writeFile(join(root, "gemini-reader.json"), JSON.stringify({
-    settings: { on: true }, counter: 0, requests: {}, status: "signed-in",
+    settings: { on: true, targetDir: proj }, counter: 0, requests: {}, status: "signed-in",
     results: [result("one-travelpayouts", 1), result("github-sign-in", 2), result("one-travelpayouts-2", 3), result("unity-editor", 4), result("one-travelpayouts-3", 5)],
     chats: { real1: { title: "a", readAt: 1, hash: "H1" }, gh: { title: "b", readAt: 2, hash: "H2" }, lagoon: { title: "a", readAt: 3, hash: "H1" }, unity: { title: "u", readAt: 4, hash: "H1", lines: ["k1"] } },
     probed: { real1: { as: "KesherAI research: one Travelpayouts", at: 1 }, lagoon: { as: "KesherAI research: one Travelpayouts", at: 3 }, gh: { as: "KesherAI research: GitHub", at: 2 }, dinner: { at: 4 } },
   }));
   const unrecorded: string[] = [];
-  const mk = () => new GeminiReader({ file: join(root, "gemini-reader.json"), dataDir: root, defaultTarget: () => proj, pane: () => false, read: async () => undefined, cpuAsk: () => undefined, gpuAsk: () => undefined, notify: () => undefined, record: async () => undefined, unrecord: async (x) => (unrecorded.push(...x), x.length) });
+  const mk = () => new GeminiReader({ file: join(root, "gemini-reader.json"), dataDir: root, pane: () => false, read: async () => undefined, cpuAsk: () => undefined, gpuAsk: () => undefined, notify: () => undefined, record: async () => undefined, unrecord: async (x) => (unrecorded.push(...x), x.length) });
   try {
     const v = await mk().view();
     assert.deepEqual(v.results.map((r) => r.file), [rel("one-travelpayouts"), rel("github-sign-in")], "the two good results stay");

@@ -812,7 +812,6 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   const geminiReader = new GeminiReader({
     file: join(paths.root, "gemini-reader.json"),
     dataDir: paths.root,
-    defaultTarget: () => taskInbox.repoFolder(),
     pane: () => browser.status().pane,
     read: (url, signal) => browser.call<PageRead | undefined>("hidden-read", { url }, signal),
     // One driven tab per run (desktop browser-pane.ts readerTab): the chat list is opened and chats are clicked in it.

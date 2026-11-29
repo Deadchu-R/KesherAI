@@ -169,8 +169,9 @@ export function GeminiReaderCard({ initial }: { initial?: ReaderData }) {
       </label>
       <label className="stack small">
         <b>{L("תיקיית הפרויקט", "Project folder")}</b>
-        <input dir="ltr" value={dir} placeholder={L("ריק: קוד המקור של קשר, ואם אין אז תיקיית הנתונים", "Empty: KesherAI's source, else the data folder")} onChange={(e) => setDir(e.target.value)} onBlur={() => dir !== d.settings.targetDir && void put({ targetDir: dir })} />
+        <input dir="ltr" value={dir} placeholder={L("ריק: תיקיית הנתונים של קשר (מומלץ)", "Empty: KesherAI's data folder (recommended)")} onChange={(e) => setDir(e.target.value)} onBlur={() => dir !== d.settings.targetDir && void put({ targetDir: dir })} />
         <span className="muted">{L("עכשיו נשמר ב", "Saving to")}: <bdi>{d.targetName}</bdi></span>
+        <span className="muted">{L("פרויקט כאן יקבל קבצים לא שמורים ב-docs/ שעלולים להיכנס לקומיט.", "A project here gets uncommitted files in its docs/ that could end up in a commit.")}</span>
       </label>
       {d.plan && <p className="small">{L("הצעת סדר אחרונה", "Latest plan suggestion")}: <bdi>{d.plan.title}</bdi> · {d.plan.items} · {d.plan.model === "cpu" ? L("מודל המעבד", "CPU model") : L("מודל כרטיס המסך", "GPU model")} · <bdi>{d.plan.file}</bdi></p>}
       <ResearchPrompt />
