@@ -149,7 +149,7 @@ optional pin to the non-X3D CCD), CPU % in the guard, `maxCpuPercent` / `maxCpuT
   highest-rights scheduled task = ONE Windows permission prompt the first time, stop, remove), routes/cpu-temp.ts, wired into the
   guard in server.ts (`chainedCpuTemp`, the old reader stays as a rarely-asked fallback). ⬜ not yet tried on the PC (needs Roee's click).
 - ✅ S: processor card next to the graphics card (PC Health overview and Settings › Computer), phone too: apps/web/src/ProcessorCard.tsx
-  (temperature or "no reader — install", % busy, per-model thread share, limits, slow/hold state, install/start/stop/remove on the computer).
+  (temperature or "no reader — install" with a 3-step guided card, Windows prompt state live; % busy, per-model thread share, limits, slow/hold state, install/start/stop/remove on the computer).
 - ✅ S: safe defaults: `maxCpuPercent` 85, `maxCpuTemp` 90 (resume 80, `resumeCpuTemp`), slow-down before stopping (gpu-guard.ts `cpuStage`;
   cpu-pool.ts `setPressure`: half threads, then no new jobs); pool pinned to the plain CCD on two-CCD X3D chips by default
   (cpu-safety.ts `pinRange`, `pinCcd` automatic); saved "no limit" settings migrate once (`migrateCpuSafety` in config.ts).

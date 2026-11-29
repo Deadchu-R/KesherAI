@@ -171,6 +171,25 @@ export function elevatedCommand(script: string): { file: string; args: string[] 
   return { file: "powershell.exe", args: ["-NoProfile", "-NonInteractive", "-Command", `Start-Process powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -ArgumentList '-NoProfile','-EncodedCommand','${encoded}'`] };
 }
 
+/** How long Windows' permission prompt may stay open before we stop waiting (ms): a person may need to come to the screen. */
+export const PROMPT_WAIT_MS = 180_000;
+
+/** The exit code {@link runDefault} reports when the program was still running at the time limit (so: nobody answered). */
+export const RUN_TIMED_OUT = -2;
+
+/** Where the Windows permission prompt stands (the interface's step card follows it). */
+export type PromptState = "waiting" | "approved" | "declined" | "timeout";
+
+/**
+ * Tells what the elevated run's exit code means: 0 approved; {@link RUN_TIMED_OUT} nobody answered in time; anything else the
+ * person said No or Windows refused (PowerShell exits 1 when "Run as administrator" is cancelled).
+ *
+ * @param code - The exit code from the run.
+ */
+export function promptOutcome(code: number): Exclude<PromptState, "waiting"> {
+  return code === 0 ? "approved" : code === RUN_TIMED_OUT ? "timeout" : "declined";
+}
+
 /** What the interface shows. */
 export interface CpuTempStatus {
   /** Only Windows has this reader. */
@@ -186,6 +205,8 @@ export interface CpuTempStatus {
   busy?: "installing" | "starting" | "stopping" | "removing";
   /** The last problem, in words. */
   error?: string;
+  /** The permission prompt's state while or after "starting"; cleared when another step begins. */
+  prompt?: PromptState;
 }
 
 /** What {@link CpuTempSource} needs from outside (tests pass fakes). */
@@ -207,7 +228,7 @@ interface Saved {
   task: boolean;
 }
 
-const runDefault = (file: string, args: string[]) => new Promise<number>((ok) => execFile(file, args, { windowsHide: true, timeout: 120_000 }, (e) => ok(e ? ((e as { code?: number }).code ?? 1) : 0)));
+const runDefault = (file: string, args: string[]) => new Promise<number>((ok) => execFile(file, args, { windowsHide: true, timeout: PROMPT_WAIT_MS }, (e) => ok(e ? ((e as { killed?: boolean }).killed ? RUN_TIMED_OUT : typeof (e as { code?: unknown }).code === "number" ? (e as { code: number }).code : 1) : 0)));
 
 /** Installs, starts, stops and removes the reader, and reads the temperature from it. */
 export class CpuTempSource {
@@ -217,6 +238,7 @@ export class CpuTempSource {
   private loaded = false;
   private up = false;
   private upAt = 0;
+  private prompt?: PromptState;
 
   /** @param d - The folder and the outside pieces. */
   constructor(private readonly d: CpuTempDeps) {}
@@ -282,7 +304,7 @@ export class CpuTempSource {
     const installed = this.isInstalled();
     // A fresh answer at most every 3 s, however often the page asks.
     if (installed && Date.now() - this.upAt > 3000) await this.read();
-    return { supported: true, installed, running: installed && this.up, ...(this.saved ? { version: this.saved.tag } : {}), task: !!this.saved?.task, ...(this.busy ? { busy: this.busy } : {}), ...(this.error ? { error: this.error } : {}) };
+    return { supported: true, installed, running: installed && this.up, ...(this.saved ? { version: this.saved.tag } : {}), task: !!this.saved?.task, ...(this.busy ? { busy: this.busy } : {}), ...(this.error ? { error: this.error } : {}), ...(this.prompt ? { prompt: this.prompt } : {}) };
   }
 
   /** Runs one step with the busy mark; a failure becomes the status' error. */
@@ -292,6 +314,7 @@ export class CpuTempSource {
     await this.load();
     this.busy = name;
     this.error = undefined;
+    this.prompt = undefined;
     try {
       await fn();
     } catch (e) {
@@ -350,7 +373,11 @@ export class CpuTempSource {
       const run = this.d.run ?? runDefault;
       if (this.saved.task && (await run("schtasks.exe", ["/Run", "/TN", LHM_TASK])) === 0) return;
       const cmd = elevatedCommand(elevatedSetupScript(exe));
-      if ((await run(cmd.file, cmd.args)) !== 0) throw new Error("The permission prompt was declined or failed.");
+      // The prompt stays open until someone answers it: wait (up to PROMPT_WAIT_MS), and tell "no answer" from "No".
+      this.prompt = "waiting";
+      this.prompt = promptOutcome(await run(cmd.file, cmd.args));
+      if (this.prompt === "timeout") throw new Error("Nobody answered Windows' permission prompt in time. Try again and click Yes when it appears.");
+      if (this.prompt === "declined") throw new Error("The permission prompt was declined or failed. Try again and click Yes.");
       this.saved.task = true;
       await this.save();
       // It needs a moment to open its web server.

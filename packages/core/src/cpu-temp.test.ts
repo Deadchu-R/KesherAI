@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { CpuTempSource, LHM_DOWNLOAD_PREFIX, LHM_PORT, LHM_TASK, chainedCpuTemp, elevatedCommand, elevatedSetupScript, lhmConfigXml, parseLhmCpuTemp, pickLhmAsset, verifyDownload, type Release } from "./cpu-temp.js";
+import { CpuTempSource, LHM_DOWNLOAD_PREFIX, LHM_PORT, LHM_TASK, chainedCpuTemp, elevatedCommand, elevatedSetupScript, lhmConfigXml, parseLhmCpuTemp, pickLhmAsset, verifyDownload, promptOutcome, RUN_TIMED_OUT, type Release } from "./cpu-temp.js";
 
 /** A small synthetic `data.json` in LibreHardwareMonitor's shape: a Ryzen, a graphics card (ignored) and a drive. */
 const sensor = (Text: string, RawValue: number | null, Value = "") => ({ Text, Type: "Temperature", RawValue, Value, Children: [] });
@@ -76,7 +76,7 @@ test("the program's settings: web server on this computer only, hidden in the tr
 });
 
 /** A source on a temp folder with a fake network, unpacker and runner. */
-async function rig(over: { digest?: string; platform?: NodeJS.Platform; task?: boolean } = {}) {
+async function rig(over: { digest?: string; platform?: NodeJS.Platform; task?: boolean; elevated?: () => Promise<number> } = {}) {
   const dir = await mkdtemp(join(tmpdir(), "kesher-cputemp-"));
   const ran: Array<[string, string[]]> = [];
   let up = false;
@@ -100,6 +100,7 @@ async function rig(over: { digest?: string; platform?: NodeJS.Platform; task?: b
     },
     run: async (file, args) => {
       ran.push([file, args]);
+      if (over.elevated && file === "powershell.exe") return over.elevated();
       // The first successful start (task created, program up) or a run of the existing task brings the web server up.
       if ((file === "powershell.exe" && args.join(" ").includes("-EncodedCommand")) || args[0] === "/Run") up = true;
       if (args[0] === "/End") up = false;
@@ -216,4 +217,42 @@ test("the guard's reader: the installed program first; the old reader asked rare
   now += 600_001;
   await f();
   assert.equal(oldCalls, 2);
+});
+
+test("promptOutcome: 0 is approved, the time limit is a timeout, any other code is a No", () => {
+  assert.equal(promptOutcome(0), "approved");
+  assert.equal(promptOutcome(RUN_TIMED_OUT), "timeout");
+  assert.equal(promptOutcome(1), "declined");
+});
+
+test("start: while the prompt is open the status says waiting; approved afterwards", async () => {
+  let answer!: (code: number) => void;
+  const r = await rig({ elevated: () => new Promise<number>((ok) => (answer = ok)) });
+  try {
+    await r.src.install();
+    const pending = r.src.start();
+    await new Promise((ok) => setTimeout(ok, 10));
+    const mid = await r.src.status();
+    assert.deepEqual([mid.busy, mid.prompt], ["starting", "waiting"]);
+    answer(0);
+    const st = await pending;
+    assert.deepEqual([st.prompt, st.task, st.error], ["approved", true, undefined]);
+  } finally {
+    await r.cleanup();
+  }
+});
+
+test("start: no answer in time and a No are reported separately, and neither creates the task", async () => {
+  for (const [code, want, words] of [[RUN_TIMED_OUT, "timeout", /Nobody answered/], [1, "declined", /declined/]] as const) {
+    const r = await rig({ elevated: async () => code });
+    try {
+      await r.src.install();
+      const st = await r.src.start();
+      assert.equal(st.prompt, want);
+      assert.match(st.error ?? "", words);
+      assert.equal(st.task, false);
+    } finally {
+      await r.cleanup();
+    }
+  }
 });

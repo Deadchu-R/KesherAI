@@ -131,6 +131,452 @@
           "json": []
         }
       ]
+    },
+    {
+      "id": "ProcessorInstallSteps",
+      "title": "כרטיס מעבד: אין קורא — כרטיס ההתקנה בשלושה צעדים, Windows ממתין ללחיצה (עד 3 דקות) ורמז אם החלון לא הופיע",
+      "titleEn": "Processor card: no reader — the three-step install card while Windows waits for the click (up to 3 minutes), with the hint if the window did not appear",
+      "route": "#/health",
+      "height": {
+        "desktop": 1150
+      },
+      "viewports": [
+        "desktop"
+      ],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/pc-health*",
+          "json": {
+            "reading": {
+              "at": "2026-11-29T10:00:00Z",
+              "drives": [
+                {
+                  "name": "C:",
+                  "freeBytes": 214748364800,
+                  "totalBytes": 1099511627776
+                }
+              ],
+              "kesher": [
+                {
+                  "name": "models",
+                  "bytes": 34359738368
+                }
+              ],
+              "windowsOld": false,
+              "restartPending": false,
+              "startup": [],
+              "ram": {
+                "usedBytes": 34359738368,
+                "totalBytes": 103079215104
+              },
+              "cpu": {
+                "percent": 34
+              },
+              "gpus": [
+                {
+                  "name": "NVIDIA GeForce RTX 3090",
+                  "temp": 52,
+                  "memUsedBytes": 4294967296,
+                  "memTotalBytes": 25769803776
+                }
+              ],
+              "uptimeHours": 14.2
+            },
+            "items": []
+          }
+        },
+        {
+          "url": "**/api/guard",
+          "json": {
+            "config": {
+              "enabled": true,
+              "maxCpuPercent": 85,
+              "maxCpuTemp": 90,
+              "resumeCpuTemp": 80
+            },
+            "system": {
+              "cpu": 34
+            },
+            "cpuStage": "ok"
+          }
+        },
+        {
+          "url": "**/api/cpu-temp",
+          "json": {
+            "supported": true,
+            "installed": false,
+            "running": false,
+            "task": false
+          }
+        },
+        {
+          "url": "**/api/cpu-pool",
+          "json": {
+            "available": true,
+            "roles": [
+              {
+                "role": "watchdog",
+                "model": "Qwen3.5-2B-Q4_K_M",
+                "state": "loaded",
+                "threads": 4,
+                "queued": 0,
+                "ramMb": 1900
+              },
+              {
+                "role": "embeddings",
+                "model": "Qwen3-Embedding-0.6B-Q8_0",
+                "state": "loaded",
+                "threads": 2,
+                "queued": 0,
+                "ramMb": 700
+              }
+            ],
+            "threadsBudget": 14,
+            "throttle": "none",
+            "settings": {
+              "enabled": true,
+              "maxGenerating": 2,
+              "ramBudgetMb": 8192,
+              "idleWatchdog": 5,
+              "idleChat": 10,
+              "pinCcd": true,
+              "translatorDevice": "cpu"
+            },
+            "engine": "router",
+            "pinnable": true,
+            "running": 1,
+            "maxGenerating": 2,
+            "ramUsedMb": 2600,
+            "ramBudgetMb": 8192
+          }
+        },
+        {
+          "url": "**/api/faults",
+          "json": []
+        },
+        {
+          "url": "**/api/cpu-temp/*",
+          "json": {
+            "supported": true,
+            "installed": false,
+            "running": false,
+            "task": false,
+            "busy": "starting",
+            "prompt": "waiting"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".processor-card"
+        },
+        {
+          "click": ".processor-card button.primary"
+        },
+        {
+          "click": ".processor-card [role=group] button.primary"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
+      "id": "ProcessorInstallDeclined",
+      "title": "כרטיס מעבד: ההרשאה נדחתה או לא נענתה בזמן — הצעד הראשון מסומן ✕ וכפתור ניסיון נוסף",
+      "titleEn": "Processor card: the permission was declined or timed out — step 1 marked failed and a Try again button",
+      "route": "#/health",
+      "height": {
+        "desktop": 1150
+      },
+      "viewports": [
+        "desktop"
+      ],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/pc-health*",
+          "json": {
+            "reading": {
+              "at": "2026-11-29T10:00:00Z",
+              "drives": [
+                {
+                  "name": "C:",
+                  "freeBytes": 214748364800,
+                  "totalBytes": 1099511627776
+                }
+              ],
+              "kesher": [
+                {
+                  "name": "models",
+                  "bytes": 34359738368
+                }
+              ],
+              "windowsOld": false,
+              "restartPending": false,
+              "startup": [],
+              "ram": {
+                "usedBytes": 34359738368,
+                "totalBytes": 103079215104
+              },
+              "cpu": {
+                "percent": 34
+              },
+              "gpus": [
+                {
+                  "name": "NVIDIA GeForce RTX 3090",
+                  "temp": 52,
+                  "memUsedBytes": 4294967296,
+                  "memTotalBytes": 25769803776
+                }
+              ],
+              "uptimeHours": 14.2
+            },
+            "items": []
+          }
+        },
+        {
+          "url": "**/api/guard",
+          "json": {
+            "config": {
+              "enabled": true,
+              "maxCpuPercent": 85,
+              "maxCpuTemp": 90,
+              "resumeCpuTemp": 80
+            },
+            "system": {
+              "cpu": 34
+            },
+            "cpuStage": "ok"
+          }
+        },
+        {
+          "url": "**/api/cpu-temp",
+          "json": {
+            "supported": true,
+            "installed": true,
+            "running": false,
+            "task": false,
+            "prompt": "declined",
+            "error": "The permission prompt was declined or failed. Try again and click Yes."
+          }
+        },
+        {
+          "url": "**/api/cpu-pool",
+          "json": {
+            "available": true,
+            "roles": [
+              {
+                "role": "watchdog",
+                "model": "Qwen3.5-2B-Q4_K_M",
+                "state": "loaded",
+                "threads": 4,
+                "queued": 0,
+                "ramMb": 1900
+              },
+              {
+                "role": "embeddings",
+                "model": "Qwen3-Embedding-0.6B-Q8_0",
+                "state": "loaded",
+                "threads": 2,
+                "queued": 0,
+                "ramMb": 700
+              }
+            ],
+            "threadsBudget": 14,
+            "throttle": "none",
+            "settings": {
+              "enabled": true,
+              "maxGenerating": 2,
+              "ramBudgetMb": 8192,
+              "idleWatchdog": 5,
+              "idleChat": 10,
+              "pinCcd": true,
+              "translatorDevice": "cpu"
+            },
+            "engine": "router",
+            "pinnable": true,
+            "running": 1,
+            "maxGenerating": 2,
+            "ramUsedMb": 2600,
+            "ramBudgetMb": 8192
+          }
+        },
+        {
+          "url": "**/api/faults",
+          "json": []
+        },
+        {
+          "url": "**/api/cpu-temp/*",
+          "json": {
+            "supported": true,
+            "installed": true,
+            "running": false,
+            "task": false,
+            "prompt": "declined",
+            "error": "The permission prompt was declined or failed. Try again and click Yes."
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".processor-card"
+        },
+        {
+          "click": ".processor-card button.primary"
+        },
+        {
+          "click": ".processor-card [role=group] button.primary"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ProcessorInstallRemote",
+      "title": "כרטיס מעבד בטלפון (שלט מרחוק): שלושת הצעדים והסבר שההתקנה נעשית מול המחשב",
+      "titleEn": "Processor card on the phone (remote): the three steps and a note that installing is done at the computer",
+      "route": "#/health",
+      "height": {
+        "phone": 1500
+      },
+      "viewports": [
+        "phone"
+      ],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/pc-health*",
+          "json": {
+            "reading": {
+              "at": "2026-11-29T10:00:00Z",
+              "drives": [
+                {
+                  "name": "C:",
+                  "freeBytes": 214748364800,
+                  "totalBytes": 1099511627776
+                }
+              ],
+              "kesher": [
+                {
+                  "name": "models",
+                  "bytes": 34359738368
+                }
+              ],
+              "windowsOld": false,
+              "restartPending": false,
+              "startup": [],
+              "ram": {
+                "usedBytes": 34359738368,
+                "totalBytes": 103079215104
+              },
+              "cpu": {
+                "percent": 34
+              },
+              "gpus": [
+                {
+                  "name": "NVIDIA GeForce RTX 3090",
+                  "temp": 52,
+                  "memUsedBytes": 4294967296,
+                  "memTotalBytes": 25769803776
+                }
+              ],
+              "uptimeHours": 14.2
+            },
+            "items": []
+          }
+        },
+        {
+          "url": "**/api/guard",
+          "json": {
+            "config": {
+              "enabled": true,
+              "maxCpuPercent": 85,
+              "maxCpuTemp": 90,
+              "resumeCpuTemp": 80
+            },
+            "system": {
+              "cpu": 34
+            },
+            "cpuStage": "ok"
+          }
+        },
+        {
+          "url": "**/api/cpu-temp",
+          "json": {
+            "supported": true,
+            "installed": false,
+            "running": false,
+            "task": false
+          }
+        },
+        {
+          "url": "**/api/cpu-pool",
+          "json": {
+            "available": true,
+            "roles": [
+              {
+                "role": "watchdog",
+                "model": "Qwen3.5-2B-Q4_K_M",
+                "state": "loaded",
+                "threads": 4,
+                "queued": 0,
+                "ramMb": 1900
+              },
+              {
+                "role": "embeddings",
+                "model": "Qwen3-Embedding-0.6B-Q8_0",
+                "state": "loaded",
+                "threads": 2,
+                "queued": 0,
+                "ramMb": 700
+              }
+            ],
+            "threadsBudget": 14,
+            "throttle": "none",
+            "settings": {
+              "enabled": true,
+              "maxGenerating": 2,
+              "ramBudgetMb": 8192,
+              "idleWatchdog": 5,
+              "idleChat": 10,
+              "pinCcd": true,
+              "translatorDevice": "cpu"
+            },
+            "engine": "router",
+            "pinnable": true,
+            "running": 1,
+            "maxGenerating": 2,
+            "ramUsedMb": 2600,
+            "ramBudgetMb": 8192
+          }
+        },
+        {
+          "url": "**/api/faults",
+          "json": []
+        },
+        {
+          "url": "**/api/cpu-temp/*",
+          "json": {
+            "supported": true,
+            "installed": false,
+            "running": false,
+            "task": false,
+            "busy": "starting",
+            "prompt": "waiting"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".processor-card [role=group]"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
     }
   ]
 }

@@ -5189,3 +5189,9 @@ Tasks → WORK_LIST "Task dispatcher on the CPU".
 - Devin, Windsurf, Jules: no public docs found on run-vs-chat separation. Revisit when available.
 - Claude Code Projects phone UX: inferred from web docs; not tested on device.
 - Cursor Agents Window mobile: docs mention phone/web access but exact UI not verified.
+
+
+### 2026-11-29 - guiding the temperature reader install (LibreHardwareMonitor / PawnIO)
+- Comparable apps ship hardware-sensor access as a driver the user must approve once: Fan Control (Rem0o/FanControl.Releases, built on LibreHardwareMonitor), OpenRGB (its PawnIO driver, with user guides and issues about it: gitlab.com/CalcProgrammer1/OpenRGB issue 5283; lian-li.com/pawnio_guide) and HWiNFO-style tools; none avoids the Windows prompt, they explain it. Only search-result titles were read, not the pages: verify before quoting.
+- Decision (guided flow): a three-step card (click Yes on the Windows PowerShell window, maybe a second Yes for PawnIO, done) with a live state; the start now waits up to 3 minutes (the old 2-minute kill read as "declined") and reports timed out vs declined apart. Phone: explains it is done at the computer; no PC-activity notification hook exists in the code, so "remind me" is text only.
+- Decision (installer): the NSIS target is the default per-user, not elevated (no perMachine / requestedExecutionLevel in apps/desktop/package.json), so an installer checkbox cannot create the highest-rights task; skipped. Bundling stays off: LibreHardwareMonitor is MPL-2.0, downloaded from its official release (hash checked) when needed.

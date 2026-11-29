@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { stepView, type StepState } from "./cpu-temp-steps";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -14,6 +15,8 @@ interface TempStatus {
   task: boolean;
   busy?: "installing" | "starting" | "stopping" | "removing";
   error?: string;
+  /** The Windows permission prompt's state (waiting / approved / declined / timeout). */
+  prompt?: "waiting" | "approved" | "declined" | "timeout";
 }
 
 /** The parts of GET /api/guard the card uses. */
@@ -50,6 +53,51 @@ const BUSY: Record<string, () => string> = {
   removing: () => L("מסיר…", "Removing…"),
 };
 
+/** The three steps of the install card, in words. */
+const STEP_TEXT: Array<() => string> = [
+  () => L("Windows יבקש הרשאה (חלון בשם Windows PowerShell) — לחצו כן.", "Windows will ask for permission (a window named Windows PowerShell) — click Yes."),
+  () => L("חלון שני עשוי לבקש להתקין את מנהל ההתקן PawnIO — לחצו כן.", "A second window may ask to install the PawnIO driver — click Yes."),
+  () => L("זהו: הטמפרטורה מופיעה כאן.", "Done: the temperature appears here."),
+];
+
+const STEP_MARK: Record<StepState, string> = { todo: "○", active: "◐", done: "✓", failed: "✕" };
+
+/** The live line under the steps, by phase (cpu-temp-steps.ts). */
+const PHASE_TEXT: Record<string, () => string> = {
+  download: () => L("מוריד ובודק את הקורא…", "Downloading and checking the reader…"),
+  waiting: () => L("ממתין ללחיצה שלך… (עד 3 דקות)", "Waiting for your click… (up to 3 minutes)"),
+  approved: () => L("אושר. מפעיל את הקורא…", "Approved. Starting the reader…"),
+  declined: () => L("נדחה — נסו שוב ולחצו כן.", "Declined — try again and click Yes."),
+  timeout: () => L("לא נענה בזמן — נסו שוב ולחצו כן כשהחלון מופיע.", "Timed out, nobody answered — try again and click Yes when the window appears."),
+  done: () => L("מוכן.", "Done."),
+};
+
+/**
+ * The install step card: what Windows will ask, the live state, and the "window did not appear?" hint. On the phone (remote)
+ * it only explains: the prompt is answered at the computer.
+ *
+ * @param p - The status, whether this is the phone, and the button's action.
+ */
+function InstallSteps({ t, remote, onGo }: { t: TempStatus; remote: boolean; onGo: () => void }) {
+  const v = stepView(t);
+  return (
+    <div className="stack" role="group" aria-label={L("התקנת קורא הטמפרטורה", "Installing the temperature reader")}>
+      <ol className="stack small" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        {STEP_TEXT.map((text, i) => (
+          <li key={i} className="row" aria-current={v.steps[i] === "active" ? "step" : undefined}>
+            <span aria-hidden="true" dir="ltr">{STEP_MARK[v.steps[i]!]}</span>
+            <span className="grow" dir="auto">{i + 1}. {text()}</span>
+          </li>
+        ))}
+      </ol>
+      {remote && <p className="small" dir="auto"><b>{L("את ההתקנה עושים מול המחשב עצמו.", "This is done at the computer itself.")}</b> {L("תזכורת: כשתגיעו למחשב, פתחו כאן והתקינו.", "Reminder: when you are at the computer, open this card and install.")}</p>}
+      {PHASE_TEXT[v.phase] && <p className="small" role="status" dir="auto">{PHASE_TEXT[v.phase]!()}</p>}
+      {v.hint && !remote && <p className="muted small" dir="auto">{L("החלון לא הופיע? בדקו בשורת המשימות אם יש מגן מהבהב — ייתכן שהוא מאחורי חלונות אחרים.", "The window did not appear? Check the taskbar for a flashing shield; it may be behind other windows.")}</p>}
+      {!remote && (v.phase === "idle" || v.retry) && <button type="button" className="primary" onClick={onGo}>{v.retry ? L("ניסיון נוסף", "Try again") : L("מתחילים", "Start")}</button>}
+    </div>
+  );
+}
+
 /** The bar colour by how close the value is to its limit. */
 function level(v: number, max: number): "good" | "warn" | "bad" {
   return v >= max ? "bad" : v >= max - 8 ? "warn" : "good";
@@ -66,6 +114,7 @@ export function ProcessorCard() {
   const [pool, setPool] = useState<PoolView | null>(null);
   const [edit, setEdit] = useState(false);
   const remote = isRemote();
+  const [steps, setSteps] = useState(false);
   const load = () => {
     void api<GuardView>("/api/guard").then(setG, () => undefined);
     void api<TempStatus>("/api/cpu-temp").then(setT, () => undefined);
@@ -73,9 +122,10 @@ export function ProcessorCard() {
   };
   useEffect(() => {
     load();
-    const timer = setInterval(load, 5000);
+    // Faster while the install card is open: its live state follows the permission prompt.
+    const timer = setInterval(load, steps ? 1500 : 5000);
     return () => clearInterval(timer);
-  }, []);
+  }, [steps]);
   const act = (what: "install" | "start" | "stop" | "remove") => {
     // The answer comes when the step ends (the permission prompt can take a while); the status shows the busy line.
     setT((x) => (x ? { ...x, busy: what === "install" ? "installing" : what === "start" ? "starting" : what === "stop" ? "stopping" : "removing", error: undefined } : x));
@@ -124,17 +174,17 @@ export function ProcessorCard() {
           {t?.installed && !t.running && <p className="muted small" dir="auto">{L("הקורא מותקן אבל לא רץ.", "The reader is installed but not running.")}{t.task ? "" : L(" ההפעלה הראשונה מבקשת הרשאה אחת.", " The first start asks for one permission.")}</p>}
         </div>
       )}
-      {t?.busy && <p className="small" role="status" dir="auto">{BUSY[t.busy]!()}</p>}
+      {t?.supported && noReader && (steps || remote) && !t.running && <InstallSteps t={t} remote={remote} onGo={() => act(t.installed ? "start" : "install")} />}
+      {t?.busy && !steps && <p className="small" role="status" dir="auto">{BUSY[t.busy]!()}</p>}
       {t?.error && <p className="small error" dir="auto">{t.error}</p>}
       {t?.supported && !remote && (
         <div className="row wrap">
-          {!t.installed && <button type="button" className="primary" disabled={!!t.busy} onClick={() => act("install")}>{L("התקנת קורא טמפרטורת מעבד", "Install processor temperature reader")}</button>}
-          {t.installed && !t.running && <button type="button" className="primary" disabled={!!t.busy} onClick={() => act("start")}>{L("הפעלת הקורא", "Start the reader")}</button>}
+          {!t.installed && !steps && <button type="button" className="primary" disabled={!!t.busy} onClick={() => setSteps(true)}>{L("התקנת קורא טמפרטורת מעבד", "Install processor temperature reader")}</button>}
+          {t.installed && !t.running && !steps && <button type="button" className="primary" disabled={!!t.busy} onClick={() => setSteps(true)}>{L("הפעלת הקורא", "Start the reader")}</button>}
           {t.running && <button type="button" disabled={!!t.busy} onClick={() => act("stop")}>{L("עצירה", "Stop")}</button>}
           {t.installed && <button type="button" disabled={!!t.busy} onClick={() => act("remove")}>{L("הסרה", "Remove")}</button>}
         </div>
       )}
-      {t?.supported && remote && noReader && <p className="muted small" dir="auto">{L("ההתקנה נעשית במחשב עצמו.", "Installing is done on the computer itself.")}</p>}
 
       {share.length > 0 && (
         <ul className="cpu-roles">
