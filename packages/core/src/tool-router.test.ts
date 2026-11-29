@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { asksRecurring, scheduleNote, engineAsk, flowIntent, intentNote, isSimpleTurn, missingNote, musicNote, parseGroups, ToolRouter, type AskJson } from "./tool-router.js";
+import { groupsByWords } from "./chat-tool-groups.js";
 
 const available = ["browser_open", "document", "generate_image", "read_file", "unity_scene", "web_search"];
 
@@ -149,4 +150,11 @@ test("recurring asks: English and Hebrew phrases route to timers and schedule_ta
   const off = await router.route(repeats[0]!, tools, ["timers"], false);
   assert.ok(!off.tools.includes("schedule_task"));
   assert.equal(scheduleNote(off.recurring, off.tools), undefined);
+});
+
+test("the travel group loads for a Hebrew flight request (the exact message from the PC)", async () => {
+  const r = await new ToolRouter().route("מצא לי את הטיסה הכי זולה מתל אביב לרומא במרץ 2027, תראה לוח מחירים", ["flight_prices", "travel_search", "web_search"], [], false);
+  assert.ok(r.groups.includes("travel"));
+  assert.deepEqual(r.tools.filter((t) => t !== "web_search"), ["flight_prices", "travel_search"]);
+  for (const t of ["לוח מחירים לרומא", "הוסטל בברלין", "טיול לאיטליה", "טיסות לאתונה"]) assert.ok(groupsByWords(t).includes("travel"), t);
 });

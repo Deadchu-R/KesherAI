@@ -26,3 +26,8 @@ test("gate notes in the chat read in the user's language", () => {
   assert.equal(gateNoteText("✓ Approved by the reviewer: ls", en), "✓ Approved by the reviewer: ls");
   assert.equal(gateNoteText("Something else", he), "Something else");
 });
+
+test("the empty-answer notes read in Hebrew", () => {
+  assert.equal(gateNoteText("The model returned an empty answer — try again.", he), "המודל החזיר תשובה ריקה — נסו שוב.");
+  assert.equal(gateNoteText("The model returned an empty answer — try again.", en), "The model returned an empty answer — try again.");
+});

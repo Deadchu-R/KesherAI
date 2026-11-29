@@ -312,6 +312,11 @@ export class OpenAICompatibleProvider implements Provider {
     let truncated = false;
     // Thinking the model did (kept out of the answer); only used to tell "cut off while thinking" from "cut off".
     let thought = false;
+    // The thinking itself, kept (up to MAX_KEPT_REASONING) only to find a tool call a model wrote inside it.
+    let reasoning = "";
+    const keep = (part: string | null | undefined) => {
+      if (part && reasoning.length < MAX_KEPT_REASONING) reasoning += part;
+    };
     const split = new ThinkSplitter();
     for await (const data of readSSE(res.body)) {
       if (data === "[DONE]") break;
@@ -327,10 +332,16 @@ export class OpenAICompatibleProvider implements Provider {
       if (chunk.error) throw new Error(chunk.error.message ?? "Model server error");
       const delta = chunk.choices?.[0]?.delta;
       if (chunk.choices?.[0]?.finish_reason === "length") truncated = true;
-      if (delta?.reasoning_content || delta?.reasoning) thought = true;
+      if (delta?.reasoning_content || delta?.reasoning) {
+        thought = true;
+        keep(delta.reasoning_content ?? delta.reasoning);
+      }
       if (delta?.content) {
         const part = split.push(delta.content);
-        if (part.reasoning) thought = true;
+        if (part.reasoning) {
+          thought = true;
+          keep(part.reasoning);
+        }
         if (part.text) {
           text += part.text;
           if (!constrained) onText?.(part.text);
@@ -347,7 +358,10 @@ export class OpenAICompatibleProvider implements Provider {
       usage = readUsage(chunk, usage);
     }
     const rest = split.flush();
-    if (rest.reasoning) thought = true;
+    if (rest.reasoning) {
+      thought = true;
+      keep(rest.reasoning);
+    }
     if (rest.text) {
       text += rest.text;
       onText?.(rest.text);
@@ -364,6 +378,13 @@ export class OpenAICompatibleProvider implements Provider {
     if (!toolCalls.length && request.tools?.length) {
       const found = textToolCalls(text);
       if (found.calls.length) return { text: found.text, toolCalls: found.calls, ...(truncated ? { truncated } : {}), ...(usage ? { usage } : {}) };
+      // Nothing visible at all, but the call was written inside the thinking (seen with Qwen 3.6 on llama.cpp: 81
+      // tokens out, no answer, no call, and the chat stopped silently): run that call. Only when the turn would
+      // otherwise be empty, so planning text in a normal answer's thinking never turns into a call.
+      if (!text.trim() && reasoning) {
+        const inThinking = textToolCalls(reasoning);
+        if (inThinking.calls.length) return { text: "", toolCalls: inThinking.calls, ...(truncated ? { truncated } : {}), ...(usage ? { usage } : {}) };
+      }
     }
     return { text, toolCalls, ...(truncated ? { truncated } : {}), ...(usage ? { usage } : {}) };
   }
@@ -377,6 +398,9 @@ interface StreamDelta {
   /** The same under the name some other OpenAI-style servers use. */
   reasoning?: string | null;
 }
+
+/** The most thinking kept per answer to look for a tool call in it (characters; the rest is only counted). */
+const MAX_KEPT_REASONING = 32_000;
 
 /** Shown when a thinking model spent its whole token budget thinking and wrote no answer. */
 export const THINKING_BUDGET_MESSAGE = "The model used all its tokens thinking and wrote no answer. Turn thinking off for this model, or raise the token limit.";

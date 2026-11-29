@@ -65,13 +65,21 @@ export function reviewHeldText(review: string, L: Pick): string {
   return `${L("הבודק השאיר לך את ההחלטה", "The reviewer left it to you")}: ${review}`;
 }
 
+/** Other notes agent/session.ts writes in English (EMPTY_ANSWER_RETRY_NOTE, EMPTY_ANSWER_NOTE), in Hebrew. */
+const NOTE_HE: Record<string, string> = {
+  "The model returned an empty answer; it was asked again.": "המודל החזיר תשובה ריקה; הוא התבקש לענות שוב.",
+  "The model returned an empty answer — try again.": "המודל החזיר תשובה ריקה — נסו שוב.",
+};
+
 /**
- * A gate's note in the chat ("✓ Approved by the reviewer: …"), in the user's language; other notes as they are.
+ * A gate's note in the chat ("✓ Approved by the reviewer: …"), in the user's language, and the known notes in NOTE_HE; others as they are.
  *
  * @param text - The note from the server.
  * @param L - Picks Hebrew or English.
  */
 export function gateNoteText(text: string, L: Pick): string {
+  const known = NOTE_HE[text];
+  if (known) return L(known, text);
   const m = /^✓ Approved by the (local )?reviewer: ([\s\S]*)$/.exec(text);
   if (!m) return text;
   return `✓ ${m[1] ? L("הבודק המקומי אישר", "Approved by the local reviewer") : L("הבודק אישר", "Approved by the reviewer")}: ${m[2]}`;

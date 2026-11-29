@@ -282,6 +282,13 @@ const SIGN_IN_WAIT_MS = 10 * 60_000;
 
 /** The tool that loads the others when tool search is on (the per-turn cap's overflow is listed in it too). */
 export const FIND_TOOLS_TOOL = "more_tools";
+
+/** Sent once when a step showed nothing and called nothing (only thinking, or empty). */
+export const EMPTY_ANSWER_NUDGE = "[KesherAI] Your last reply was empty: nothing visible and no tool call (only thinking, or nothing). Answer the user now in visible text, or make the tool call you need.";
+/** The chat's note when the model is asked again after an empty step (the web app shows it in Hebrew too). */
+export const EMPTY_ANSWER_RETRY_NOTE = "The model returned an empty answer; it was asked again.";
+/** The chat's note when the second try is empty too, instead of ending the turn with nothing. */
+export const EMPTY_ANSWER_NOTE = "The model returned an empty answer — try again.";
 /** Its earlier name: still answered, for saved chats whose model learned it. */
 const OLD_FIND_TOOLS = "find_tools";
 
@@ -1534,6 +1541,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       let firstOutputSeen = false;
       // The says-first nudge (turn-shape.ts sayFirstNudge): asked at most once per message.
       let sayNudged = false;
+      // An empty step (only thinking, or nothing at all) is asked once for the answer (see EMPTY_ANSWER_NUDGE).
+      let emptyAsked = false;
       let reviews = 0;
       const team = this.team?.() ?? [];
       const planner = team.find((m) => m.role === "planner");
@@ -1635,6 +1644,20 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
           if (said) this.recordUsage(this.modelId, "main", conversation, said, { waitMs: Date.now() - sayAt, writeMs: 0 });
           const sentence = said ? cleanSaid(said.text) : undefined;
           if (sentence) result = { ...result, text: sentence };
+        }
+        // Nothing the user can see and no tool call (a step that was only thinking, or empty): the turn must never end
+        // silently (seen on the PC: a Hebrew request got 81 tokens out, no text, no call, and the chat went idle).
+        // Asked once more for the answer; still nothing → a clear note instead of silence.
+        if (!result.text.trim() && !result.toolCalls.length && !abort.signal.aborted) {
+          if (!emptyAsked) {
+            emptyAsked = true;
+            this.push({ type: "note", text: EMPTY_ANSWER_RETRY_NOTE });
+            this.messages.push({ role: "user", content: EMPTY_ANSWER_NUDGE });
+            continue;
+          }
+          this.push({ type: "note", text: EMPTY_ANSWER_NOTE });
+          this.setStatus("idle");
+          return;
         }
         if (!firstOutputSeen) {
           firstOutputSeen = true;
@@ -2074,7 +2097,11 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     }
 
     const tool = this.tools.get(call.name);
-    if (!tool) return fail(`There is no tool called "${call.name}".`);
+    // A name the model made up: say so plainly, so it answers with what it has instead of ending the turn.
+    if (!tool) return fail(`There is no tool called "${call.name}". Do not call it again: use one of your tools, or answer in words.`);
+    // A tool that exists but was not sent in full this turn (tool search): it runs, and is loaded so that its full
+    // description goes with the next step.
+    if (this.toolSearch?.()?.length && !this.toolSearch()!.includes(call.name) && !this.loadedTools.has(call.name)) this.loadTool(call.name);
     // With stablePrefix a held-back tool stays in the list (so the list reads the same in every chat) but is refused.
     if (this.stablePrefix?.() && this.hidden.has(call.name)) return fail(`${call.name} is not needed for this request: answer or make it directly, without looking things up.`);
     const step = this.readMemo.tick();

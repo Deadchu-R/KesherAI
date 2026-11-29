@@ -93,6 +93,24 @@ test("chatWithTools: cut off while thinking throws the clear message; thinking t
   } finally { t.close(); }
 });
 
+test("chatWithTools: a tool call written only inside the thinking runs when nothing else came out", async () => {
+  const tools = [{ name: "flight_prices", description: "d", parameters: { type: "object", properties: {} } }];
+  const call = '<tool_call>{"name": "flight_prices", "arguments": {"from": "TLV", "to": "FCO"}}</tool_call>';
+  const s = await fake([delta({ reasoning_content: `צריך לוח מחירים. ${call}` }), delta({}, "stop"), "[DONE]"]);
+  try {
+    const r = await s.llama.chatWithTools!({ ...req(), tools });
+    assert.equal(r.text, "");
+    assert.deepEqual(r.toolCalls.map((c) => [c.name, c.arguments]), [["flight_prices", { from: "TLV", to: "FCO" }]]);
+  } finally { s.close(); }
+  // With a visible answer, a call in the thinking is only planning: it does not run.
+  const t = await fake([delta({ reasoning_content: call }), delta({ content: "שלום" }), "[DONE]"]);
+  try {
+    const r = await t.llama.chatWithTools!({ ...req(), tools });
+    assert.equal(r.text, "שלום");
+    assert.equal(r.toolCalls.length, 0);
+  } finally { t.close(); }
+});
+
 test("withNoThink: only Nemotron on llama.cpp with thinking off; merges into an existing system message", () => {
   const msgs = [{ role: "system", content: "be brief" }, { role: "user", content: "x" }];
   assert.equal(withNoThink(msgs, "nemotron-nano", "high", true), msgs);

@@ -1276,3 +1276,41 @@ test("broken JSON that stays broken after the retry fails the call as before (on
   const res = session.events.find((e) => e.type === "tool_result");
   assert.ok(res?.type === "tool_result" && !res.ok && /not valid JSON/.test(res.output));
 });
+
+test("an unknown tool gets a clear tool result and the turn goes on to an answer", async () => {
+  const { session, seen } = await makeSession([{ text: "Looking.", calls: [{ name: "flight_magic", arguments: {} }] }, { text: "No such tool; here is what I know." }], "auto");
+  session.send("cheapest flight");
+  await waitFor(session, (e) => e.type === "status" && e.status === "idle");
+  assert.match(seen[1]!.messages.at(-1)!.content, /There is no tool called "flight_magic"\. Do not call it again/);
+  assert.ok(session.events.some((e) => e.type === "assistant" && e.text === "No such tool; here is what I know."));
+});
+
+test("a tool that exists but was not sent in full (tool search) runs and is loaded for the next step", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "kesher-agent-hid-"));
+  const { model, seen } = scripted([{ text: "Writing.", calls: [{ name: "write_file", arguments: { path: "a.txt", content: "hi" } }] }, { text: "done" }]);
+  const session = new AgentSession({ id: "h", modelId: "m", model, mode: "auto", workspace, tools: [...CODE_TOOLS], systemPrompt: "sys", toolSearch: () => ["read_file"] });
+  session.send("make a.txt");
+  await waitFor(session, (e) => e.type === "status" && e.status === "idle");
+  assert.ok(!seen[0]!.tools.some((t) => t.name === "write_file"), "not offered at first");
+  assert.equal(await readFile(join(workspace, "a.txt"), "utf8"), "hi");
+  assert.ok(seen[1]!.tools.some((t) => t.name === "write_file"), "loaded for the next step");
+});
+
+test("a step with only thinking (no text, no call) is asked once more for the answer", async () => {
+  const { session, seen } = await makeSession([{}, { text: "הנה התשובה." }], "auto-edit");
+  session.send("מצא לי את הטיסה הכי זולה מתל אביב לרומא במרץ 2027, תראה לוח מחירים");
+  await waitFor(session, (e) => e.type === "status" && e.status === "idle");
+  assert.equal(seen.length, 2);
+  assert.match(seen[1]!.messages.at(-1)!.content, /Your last reply was empty/);
+  assert.ok(session.events.some((e) => e.type === "note" && /asked again/.test(e.text)));
+  assert.ok(session.events.some((e) => e.type === "assistant" && e.text === "הנה התשובה."));
+});
+
+test("two empty steps in a row end with a clear note, never in silence", async () => {
+  const { session, seen } = await makeSession([{ text: "  " }, {}, { text: "never asked" }], "auto-edit");
+  session.send("hello");
+  await waitFor(session, (e) => e.type === "status" && e.status === "idle");
+  assert.equal(seen.length, 2, "asked once more, then stopped");
+  assert.ok(session.events.some((e) => e.type === "note" && e.text === "The model returned an empty answer — try again."));
+  assert.equal(session.events.some((e) => e.type === "assistant"), false);
+});

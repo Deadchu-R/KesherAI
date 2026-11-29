@@ -44,6 +44,9 @@ Finish one category, release it as a set, then the next. PC agents take the smal
 2. **Like Claude, finished**: open-todo check scenario, prompt budget + cache hit tracking, JSON-grammar retry, stop
    background commands on low memory, 27B-vs-MoE advice, audit the old gap rows (media view, download chip,
    "remembered" chip).
+   - ✅ (29.11) A chat never ends silently: a step with no text and no call (only thinking) is asked once more, then
+     shows "The model returned an empty answer — try again" (he/en); a tool call written inside the thinking runs; an
+     unknown tool gets a clear result; a not-yet-loaded tool runs and loads. Travel words + "לוח מחירים"/"הוסטל".
 3. **Tools in the chat, finished**: sound tools (Fade/Gain → Cut, Normalize, Silence, Speed) + sound mode in the phone
    editor, Text/Music in the phone video editor, control card for browser steps, Word layout warning + export of an
    older version, Study pages / whiteboard / plugin panels from a chat card, plugin `ui.surfaces`, Shader Graph and
