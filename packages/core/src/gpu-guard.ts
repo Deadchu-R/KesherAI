@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { cpus, freemem, setPriority, constants, totalmem } from "node:os";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { heavyGate } from "./heavy-gate.js";
 
 /**
@@ -113,6 +113,10 @@ export const realCpuTemp: CpuTempReader = async () => {
     return c > 5 && c < 130 ? Math.round(c) : undefined;
   }
   if (process.platform === "linux") {
+    // The processor's own sensor first (no install needed: the kernel ships the drivers): AMD k10temp / zenpower
+    // (Tctl/Tdie), Intel coretemp (Package id 0). Desktops often have no thermal zone for the processor at all.
+    const hw = await linuxHwmonCpuTemp();
+    if (hw !== undefined) return hw;
     let best: number | undefined;
     for (let i = 0; i < 12; i++) {
       const v = Number((await readFile(`/sys/class/thermal/thermal_zone${i}/temp`, "utf8").catch(() => "")).trim());
@@ -122,6 +126,40 @@ export const realCpuTemp: CpuTempReader = async () => {
   }
   return undefined;
 };
+
+/** The hwmon drivers that report the processor itself, best first. */
+const CPU_HWMON = ["k10temp", "zenpower", "coretemp", "cpu_thermal"];
+
+/**
+ * The processor temperature from Linux hwmon (/sys/class/hwmon/hwmonN): the package or Tctl/Tdie sensor of a known
+ * processor driver, in °C, or undefined when there is none.
+ *
+ * @param root - The hwmon folder (tests pass a fake tree).
+ */
+export async function linuxHwmonCpuTemp(root = "/sys/class/hwmon"): Promise<number | undefined> {
+  const dirs = await readdir(root).catch(() => [] as string[]);
+  const found: Array<{ rank: number; dir: string }> = [];
+  for (const d of dirs) {
+    const name = (await readFile(`${root}/${d}/name`, "utf8").catch(() => "")).trim();
+    const rank = CPU_HWMON.indexOf(name);
+    if (rank >= 0) found.push({ rank, dir: `${root}/${d}` });
+  }
+  found.sort((a, b) => a.rank - b.rank);
+  for (const { dir } of found) {
+    let pick: number | undefined;
+    for (let i = 1; i <= 16; i++) {
+      const raw = (await readFile(`${dir}/temp${i}_input`, "utf8").catch(() => "")).trim();
+      if (!raw) continue;
+      const label = (await readFile(`${dir}/temp${i}_label`, "utf8").catch(() => "")).trim();
+      const c = Math.round(Number(raw) / 1000);
+      if (!Number.isFinite(c) || c <= 5 || c >= 130) continue;
+      if (/^(Tctl|Tdie|Package id 0)$/i.test(label)) return c;
+      pick ??= c;
+    }
+    if (pick !== undefined) return pick;
+  }
+  return undefined;
+}
 
 /**
  * Why new work should wait because of the computer itself (not the graphics card), or nothing.

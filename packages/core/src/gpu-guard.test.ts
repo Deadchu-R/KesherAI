@@ -261,3 +261,21 @@ test("game hold: new local work waits while the full game mode is on, and goes o
   g.after();
   assert.equal(ran, true);
 });
+
+test("linuxHwmonCpuTemp: k10temp Tctl first, coretemp package next, nothing when no processor driver", async () => {
+  const { mkdtemp, mkdir, writeFile } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { linuxHwmonCpuTemp } = await import("./gpu-guard.js");
+  const root = await mkdtemp(join(tmpdir(), "hwmon-"));
+  const put = async (d: string, files: Record<string, string>) => {
+    await mkdir(join(root, d), { recursive: true });
+    for (const [f, v] of Object.entries(files)) await writeFile(join(root, d, f), v);
+  };
+  await put("hwmon0", { name: "nvme\n", temp1_input: "41000\n" });
+  assert.equal(await linuxHwmonCpuTemp(root), undefined, "a disk sensor is not the processor");
+  await put("hwmon1", { name: "coretemp\n", temp1_input: "55000\n", temp1_label: "Core 0\n", temp2_input: "61000\n", temp2_label: "Package id 0\n" });
+  assert.equal(await linuxHwmonCpuTemp(root), 61);
+  await put("hwmon2", { name: "k10temp\n", temp1_input: "67500\n", temp1_label: "Tctl\n", temp3_input: "50000\n", temp3_label: "Tccd1\n" });
+  assert.equal(await linuxHwmonCpuTemp(root), 68, "AMD Tctl wins");
+});
