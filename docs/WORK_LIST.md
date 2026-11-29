@@ -61,8 +61,16 @@ Finish one category, release it as a set, then the next. PC agents take the smal
 OnePlus 13 (and many recent Android phones) ship Gemini Nano through Android AICore; third-party apps reach it with
 the ML Kit GenAI Prompt API (on-device, offline, no cost per call; OnePlus 13/13s are on Google's supported list,
 nano-v2). The phone app is Capacitor (apps/android, plugins/), so this is a small native Kotlin plugin.
-- ⬜ Research first (short): Prompt API limits (context, speed, multimodal, Hebrew quality, ToS, alpha/beta status),
-  which phones, and the best uses for KesherAI.
+- ✅ Research (r-20261129-03, docs/research/r-20261129-03.md): ML Kit GenAI Prompt API `genai-prompt:1.0.0-beta4`
+  (beta, API 26+, Gemini Nano): checkStatus/download states, streaming, up to 10 images, Structured Output (JSON) for
+  the task actions, close() on destroy, prefix caching. Unverified: Hebrew quality, tokens/s, context, battery. Capawesome
+  already ships a Capacitor GenAI Prompt plugin (checkStatus/download/generateContent/stream) — wrap it, don't rewrite.
+  - ⬜ P1 design boards: phone model availability (downloading / ready / not supported) + "phone model" in the model menu.
+  - ⬜ P2 Capacitor plugin in apps/android (thin wrap of Capawesome's GenAI Prompt): status, download, prompt, stream, close.
+  - ⬜ P3 benchmark on Roee's OnePlus 13 through the app: first token, tokens/s, Hebrew answers, battery/heat.
+  - ⬜ P4 "Phone model" provider when the PC is offline (quick answers), setting "only when the PC is offline".
+  - ⬜ P5 Tasks chat on the phone model: Structured Output to the same fixed action list as the hub task chat; drafts sync when the PC is back.
+  - ⬜ P6 notification summaries/translation; P7 voice-note tidy-up (needs speech-to-text first; the Prompt API takes no audio).
 - ⬜ Then: a Capacitor plugin `OnDeviceModel` (available? download state, prompt with streaming) and a "Phone model"
   provider in the phone app, used when the PC is unreachable: quick chat answers, the Tasks-page chat (read-only
   questions, drafts of new tasks to send when the PC is back), summarize/translate notifications and messages,
@@ -669,7 +677,19 @@ Goal: the best for the request — usually the cheapest per category.
 
 ## Idea: travel skill — flights and stays, local and private (Roee, 27.11)
 Like Skyscanner, but on the PC and private ("like incognito"): the sites should not learn who searches, so prices do not climb.
-- ⬜ Research first (Gemini, with a "Language and weight" part): how Skyscanner, Google Flights, Kayak, Hopper, Kiwi search and show results; which open sources / APIs / scraping are allowed (Amadeus self-service, Kiwi Tequila, Duffel, fast-flights, SerpAPI, Booking/Hostelworld/Airbnb affiliate APIs); terms; how to stay private (no login, fresh browser profile, no cookies, no tracking; whether price tracking by cookies is real).
+- ✅ Research (r-20261129-02, GhostCLI, docs/research/r-20261129-02.md): Amadeus closed, Kiwi Tequila partners-only →
+  flights through Travelpayouts/Aviasales (month prices for the calendar), Duffel needs a commercial agreement; stays/tours
+  through affiliate APIs (Booking, GetYourGuide/Viator) and the user's own browser; Skyscanner month heat map + Google
+  Flights price history are the UI models; self-transfer needs clear missed-connection / visa / bag warnings (we don't book,
+  so no guarantee). Feasibility: stays/tours high, flights possible but the hardest. Its Python/Tauri advice does not fit:
+  stay TypeScript in core + chat surfaces. Tasks (each starts with design boards):
+  - ⬜ T1 boards: flight price calendar surface (month heat map, USD + second currency, direct/round/one-ways/connections/split filters), desktop + phone.
+  - ⬜ T2 boards: stay cards + side panel ("open in KesherAI's browser, incognito"); T3 boards: tours panel.
+  - ⬜ T4 Travelpayouts month-prices client in packages/core (key entered by Roee; cache 1 h; rate limits), behind a travel tool group.
+  - ⬜ T5 split/self-transfer search: combine one-ways and day-split connections from the month data; warning card (visa, bags, no guarantee).
+  - ⬜ T6 stays + tours search through their affiliate APIs where free; else read the page in the incognito browser session.
+  - ⬜ T7 incognito browser session per search (no cookies kept) opened from the cards; the user books himself.
+  - ⬜ T8 links from YouTube (transcript) and articles → places and dates into the trip context.
 - ⬜ Flights search with all of Skyscanner's parameters: from/to (incl. "anywhere", nearby airports), dates or flexible (whole month, cheapest day calendar), one way / return / multi-city, passengers and ages, cabin, stops, times, duration, airlines/alliances, bags, price; sort by price/time/best.
 - ⬜ Stays: Booking, Hostelworld (and Airbnb, Agoda, Hotels.com if possible): dates, guests, area on a map, price, rating, dorm/private, cancellation.
 - ⬜ A full view to compare and book: results list + price calendar + map + filters + search tools; booking happens on the site itself (KesherAI never pays or types card details).
