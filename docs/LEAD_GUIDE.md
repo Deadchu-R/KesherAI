@@ -47,6 +47,19 @@ without his Run tap) with the board list, the scenario file to copy and the rend
 (look at a few, fix rule mistakes in the mocks — e.g. a mock that picks Claude automatically) and publishes the design
 doc. A Claude helper writes boards only when a board is part of its own code task and tiny (one board next to the code).
 
+## More token savings (Roee, 2026-11-29 06:44, from the night of 28→29.11)
+1. Helpers were the biggest cost (~17 Claude helpers, ~2.4M tokens in one night). Small code tasks without private data
+   or security go to the PC agents (OpenCode Go / GhostCLI / local) through the task inbox; Claude helpers only for big or
+   risky code; the lead reviews what comes back.
+2. Before handing out any WORK_LIST item: one grep / git log for it in the code (two helpers rebuilt finished work).
+3. At most 3 releases a night; a fix for a test-only failure rides with the next set, not a re-release, unless the
+   installed version is broken.
+4. Never print a whole list into the lead's context (artifact file lists, model lists, the task inbox): filter in the
+   request (jq / JS map) and return only the needed lines.
+5. Fewer waiting calls: `gh run watch` (one call) for CI, one call that installs and starts the chat checks; each extra
+   call re-reads the whole chat context.
+6. Remind Roee to run /compact when the chat gets long (every call re-reads it).
+
 ## Show agents in the hub (tools/hub-report, details in its README)
 Roee sees this chat's helper agents live in the Kesher Cloud hub's Agents tab, group "Claude chat" / "צ׳אט Claude".
 Run from /home/claude/kesher; each call is one short connection and exits at once (exit 2 = not paired).
