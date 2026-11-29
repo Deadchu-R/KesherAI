@@ -256,6 +256,32 @@ test("session: the watchdog re-sends an unchanged picture; the phone can ask for
   await s.stop();
 });
 
+test("session: the pane skips encoding an unchanged page; keyframes and the watchdog force a fresh JPEG", async () => {
+  const forced: boolean[] = [];
+  let same = false;
+  const host = { ...fakeHost(), frame: async (_id: number, _w: number, force?: boolean) => (forced.push(force === true), same && !force ? { unchanged: true, width: 400, height: 800 } : { jpg: Buffer.from(`p${forced.length}`), width: 400, height: 800 }) };
+  const sink = fakeSink();
+  let now = 1000;
+  const s = new RemoteBrowserSession(host, 1, sink, { now: () => now, frameMs: 60_000 });
+  await s.start();
+  assert.equal(forced[0], true, "the first picture is a keyframe");
+  same = true;
+  now += 500;
+  await s.tick();
+  assert.equal(forced.at(-1), false, "a normal tick lets the pane skip");
+  assert.equal(sink.frames.length, 1, "nothing is sent for an unchanged page");
+  assert.ok(sink.messages.some((m) => m.type === "view"), "the status still updates");
+  now += KEYFRAME_MS;
+  await s.tick();
+  assert.equal(forced.at(-1), true, "the watchdog forces an encode");
+  assert.equal(sink.frames.length, 2);
+  await s.input({ type: "keyframe" });
+  await settle();
+  assert.equal(forced.at(-1), true, "the phone's keyframe forces an encode");
+  assert.equal(sink.frames.length, 3);
+  await s.stop();
+});
+
 test("session: an oversize frame is not sent; the next ones are captured narrower", async () => {
   const widths: number[] = [];
   const host = { ...fakeHost(), frame: async (_id: number, w: number) => (widths.push(w), { jpg: Buffer.alloc(w >= 700 ? MAX_FRAME_BYTES * 2 : 1000, w % 251), width: 400, height: 800 }) };

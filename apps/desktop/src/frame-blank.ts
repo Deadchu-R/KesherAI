@@ -31,3 +31,35 @@ export function isBlankBitmap(bitmap: Uint8Array, width: number, height: number)
   }
   return true;
 }
+
+/**
+ * The last raw picture of the tab the phone watches, so an unchanged page is not encoded again (scan 29.11: the pane
+ * encoded a JPEG every 100 ms even when nothing changed, and the core dropped it after encoding). The bitmaps are
+ * compared whole with `Buffer.equals` (a memcmp: about a millisecond for a phone-sized frame, far less than a JPEG
+ * encode), so a blinking caret or one changed pixel still counts as a change.
+ */
+export class FrameMemo {
+  private last?: { id: number; width: number; height: number; bitmap: Buffer; blank: boolean };
+
+  /**
+   * Whether this bitmap is the same picture as the last one of the same tab at the same size; it is kept either way.
+   *
+   * @param id - The tab.
+   * @param width - The bitmap's width in pixels.
+   * @param height - The bitmap's height in pixels.
+   * @param bitmap - The raw bitmap (`NativeImage.toBitmap()`).
+   * @returns `same`, and whether the picture is one flat colour (worked out only when it changed).
+   */
+  check(id: number, width: number, height: number, bitmap: Buffer): { same: boolean; blank: boolean } {
+    const l = this.last;
+    if (l && l.id === id && l.width === width && l.height === height && l.bitmap.equals(bitmap)) return { same: true, blank: l.blank };
+    const blank = isBlankBitmap(bitmap, width, height);
+    this.last = { id, width, height, bitmap, blank };
+    return { same: false, blank };
+  }
+
+  /** Forgets the last picture (the phone left, or a keyframe is due). */
+  clear(): void {
+    this.last = undefined;
+  }
+}

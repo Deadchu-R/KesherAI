@@ -29,7 +29,7 @@ import { randomBytes } from "node:crypto";
 import { chromeUserAgent, cleanClientHints, googleSignInUserAgent } from "./user-agent.js";
 import { DEFAULT_INSTANCE, InstanceStore, TabBook, instancePartition, isGoogleSignIn, mayAttachDebugger, type BrowserInstance, type TabOwner } from "./pane-tabs.js";
 import { PrivateSessions, isPrivatePartition, isThirdParty, privatePartition, privateUrl } from "./private-session.js";
-import { isBlankBitmap } from "./frame-blank.js";
+import { FrameMemo } from "./frame-blank.js";
 import { BackgroundHost, type HostMode, type HostSize } from "./background-host.js";
 
 /**
@@ -153,6 +153,8 @@ export class BrowserPane {
   private guarded = new Set<string>();
   /** The tab the phone looks at while it is not on the computer's screen (kept painted off screen), or 0. */
   private parkedId = 0;
+  /** The last picture sent to the phone's live view (an unchanged page is not encoded again). */
+  private readonly frameMemo = new FrameMemo();
   private bounds: Electron.Rectangle | null = null;
   private helpers: string | undefined;
   /** The research reader's driven tabs, each with the timer that closes it when forgotten. */
@@ -1013,10 +1015,12 @@ export class BrowserPane {
    *
    * @param id - The tab.
    * @param maxWidth - The phone's picture width in device pixels.
-   * @returns The JPEG, the page's viewport in CSS pixels and whether the picture is one flat colour (`blank`), or
-   *   undefined when the tab painted nothing.
+   * @param force - Encode even when the picture did not change (the core's keyframe/watchdog).
+   * @returns The JPEG, the page's viewport in CSS pixels and whether the picture is one flat colour (`blank`);
+   *   `unchanged` (no JPEG, nothing encoded) when the picture is the same as the last one; or undefined when the tab
+   *   painted nothing.
    */
-  async frame(id: number, maxWidth: number): Promise<{ jpg: Buffer; width: number; height: number; blank: boolean } | undefined> {
+  async frame(id: number, maxWidth: number, force = false): Promise<{ jpg?: Buffer; unchanged?: true; width: number; height: number; blank: boolean } | undefined> {
     const t = this.tabs.find((x) => x.id === id);
     if (!t) return undefined;
     if (this.parkedId !== id) this.park(id);
@@ -1039,7 +1043,10 @@ export class BrowserPane {
     if (!shown) this.host.gotPicture();
     if (img.getSize().width > maxWidth) img = img.resize({ width: Math.max(200, Math.round(maxWidth)), quality: "good" });
     const px = img.getSize();
-    return { jpg: img.toJPEG(60), width: size.width, height: size.height, blank: isBlankBitmap(img.toBitmap(), px.width, px.height) };
+    if (force) this.frameMemo.clear();
+    const seen = this.frameMemo.check(id, px.width, px.height, img.toBitmap());
+    if (seen.same) return { unchanged: true, width: size.width, height: size.height, blank: seen.blank };
+    return { jpg: img.toJPEG(60), width: size.width, height: size.height, blank: seen.blank };
   }
 
   /**

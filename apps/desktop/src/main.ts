@@ -536,7 +536,7 @@ function setupBrowserPane(): BrowserPane | undefined {
     if (action === "pane-close") return p.close(Number(a.id));
     if (action === "pane-new") return p.newTab(undefined, { instance: typeof a.instance === "string" ? a.instance : undefined }).id;
     if (action === "pane-user-tab") return p.userTab(typeof a.instance === "string" ? a.instance : undefined);
-    if (action === "pane-frame") return p.frame(Number(a.id), Number(a.width) || 780);
+    if (action === "pane-frame") return p.frame(Number(a.id), Number(a.width) || 780, a.force === true);
     if (action === "pane-input") return p.input(Number(a.id), (a.ev ?? {}) as Record<string, unknown>);
     if (action === "pane-park") return p.park(idOf(a.id) ?? 0);
     if (action === "pane-read") return p.readFront();

@@ -79,7 +79,7 @@ export async function remoteBrowserRoutes(app: FastifyInstance, browser: Browser
   let current: { session: RemoteBrowserSession; close: () => void } | undefined;
 
   const host: RemoteBrowserHost = {
-    frame: (tabId, maxWidth) => browser.paneCall("pane-frame", { id: tabId, width: maxWidth }),
+    frame: (tabId, maxWidth, force) => browser.paneCall("pane-frame", { id: tabId, width: maxWidth, force: force === true }),
     input: async (tabId, ev) => void (await browser.paneCall("pane-input", { id: tabId, ev })),
     go: async (tabId, url) => void (await browser.paneCall("pane-go", { id: tabId, url })),
     nav: async (tabId, what) => void (await browser.paneCall("pane-nav", { id: tabId, what })),

@@ -193,9 +193,13 @@ export type PaneInput =
   | { kind: "key"; key: string; shift?: boolean }
   | { kind: "text"; text: string };
 
-/** One picture of a tab, and the page's viewport in CSS pixels. `blank`: the picture is one flat colour. */
+/**
+ * One picture of a tab, and the page's viewport in CSS pixels. `blank`: the picture is one flat colour. `unchanged`:
+ * the pane saw the same picture as last time and encoded nothing (no `jpg`).
+ */
 export interface PaneFrame {
-  jpg: Buffer;
+  jpg?: Buffer;
+  unchanged?: boolean;
   width: number;
   height: number;
   blank?: boolean;
@@ -203,8 +207,11 @@ export interface PaneFrame {
 
 /** What a session needs from the pane (the route wires it to the browser bridge; tests use fakes). No CDP. */
 export interface RemoteBrowserHost {
-  /** A picture of the tab, at most `maxWidth` device pixels wide (undefined when the tab is gone or paints nothing). */
-  frame(tabId: number, maxWidth: number): Promise<PaneFrame | undefined>;
+  /**
+   * A picture of the tab, at most `maxWidth` device pixels wide (undefined when the tab is gone or paints nothing).
+   * Without `force` the pane may answer `unchanged` instead of encoding the same picture again.
+   */
+  frame(tabId: number, maxWidth: number, force?: boolean): Promise<PaneFrame | undefined>;
   /** Sends one input event to the tab (the app's own input, no debugger). */
   input(tabId: number, ev: PaneInput): Promise<void>;
   /** Opens an address in the tab (the pane's own checks: web pages only, never KesherAI itself or files). */
@@ -380,7 +387,8 @@ export class RemoteBrowserSession {
     const tab = this.tab;
     try {
       const width = this.width();
-      const f = await this.host.frame(tab, width);
+      // A keyframe is due (first picture, the watchdog, a reconnect): the pane must encode even an unchanged page.
+      const f = await this.host.frame(tab, width, this.last === undefined);
       if (this.stopped || !this.visible || tab !== this.tab) return;
       if (!f) {
         this.stats.empty++;
@@ -391,6 +399,10 @@ export class RemoteBrowserSession {
       if (f.width > 0 && f.height > 0 && (f.width !== this.view.width || f.height !== this.view.height)) {
         this.view = { width: f.width, height: f.height };
         this.sink.message({ type: "view", width: f.width, height: f.height });
+      }
+      if (f.unchanged || !f.jpg) {
+        this.setStatus(f.blank ? "blank" : "live");
+        return;
       }
       if (f.jpg.length > MAX_FRAME_BYTES && width > MIN_FRAME_WIDTH) {
         this.cap = Math.max(MIN_FRAME_WIDTH, Math.floor(width * Math.sqrt(MAX_FRAME_BYTES / f.jpg.length) * 0.9));
