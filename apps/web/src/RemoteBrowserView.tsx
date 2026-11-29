@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, withToken } from "./api";
 import { getLocale, he$ } from "./i18n";
+import { InstanceChip, InstanceSheet, TabSheet, type InstanceAction, type PaneInstances, type PaneTabInfo } from "./BrowserInstances";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -20,7 +21,9 @@ const SENTINEL = " ";
  * "Open the PC's browser" (Roee, 29.11): a full-screen live view of KesherAI's browser pane on the PC, driven from the
  * phone, e.g. to sign in to Google there. One WebSocket brings the picture and takes taps, swipes (scroll), text and
  * keys (core remote-browser.ts). Text goes through a hidden input, so the phone's own keyboard and IME (Hebrew) work;
- * what is typed is sent to the page and kept nowhere. While it is open the model cannot use the browser.
+ * what is typed is sent to the page and kept nowhere. The view is pinned to the user's own tab: the model goes on in its
+ * own tabs in the background (they show 🤖 in the tab sheet and can be watched, not driven). A tab button and an
+ * instance chip switch tabs and browser instances (own sign-ins each).
  *
  * Design board: tools/design/scenarios/remote-browser.json.
  *
@@ -41,6 +44,9 @@ export function RemoteBrowserView({ onEnd }: { onEnd: () => void }) {
   const [keyboard, setKeyboard] = useState(false);
   const [addr, setAddr] = useState("");
   const [editing, setEditing] = useState(false);
+  /** The PC browser's tabs and instances (the server's "tabs" message), the tab shown, and whether it is the model's. */
+  const [tabs, setTabs] = useState<{ tabs: PaneTabInfo[]; instances?: PaneInstances; current: number; watchOnly?: boolean }>({ tabs: [], current: 0 });
+  const [sheet, setSheet] = useState<"" | "tabs" | "instances">("");
 
   const send = (m: Record<string, unknown>) => ws.current?.readyState === WebSocket.OPEN && ws.current.send(JSON.stringify(m));
 
@@ -60,8 +66,9 @@ export function RemoteBrowserView({ onEnd }: { onEnd: () => void }) {
         last = next;
         return;
       }
-      const m = JSON.parse(e.data) as { type: string; error?: string; width?: number; height?: number };
-      if (m.type === "view") view.current = { width: Number(m.width), height: Number(m.height) };
+      const m = JSON.parse(e.data) as { type: string; error?: string; width?: number; height?: number; tabs?: PaneTabInfo[]; instances?: PaneInstances; current?: number; watchOnly?: boolean };
+      if (m.type === "tabs") setTabs({ tabs: m.tabs ?? [], instances: m.instances, current: Number(m.current), watchOnly: m.watchOnly });
+      else if (m.type === "view") view.current = { width: Number(m.width), height: Number(m.height) };
       else if (m.type === "started") setState("live");
       else if (m.type === "error") setError(m.error ?? "");
       else if (m.type === "ended") setState("ended");
@@ -76,14 +83,17 @@ export function RemoteBrowserView({ onEnd }: { onEnd: () => void }) {
     };
   }, []);
 
-  // The address of the tab, read every 3 seconds (only shown while the user is not typing a new one).
+  // The address of the tab shown (from the "tabs" messages; only while the user is not typing a new one).
+  const shown = tabs.tabs.find((t) => t.id === tabs.current);
   useEffect(() => {
-    if (state !== "live") return;
-    const read = () => void api<{ tabs: Array<{ url: string; active: boolean }> }>("/api/browser/pane").then((s) => !editing && setAddr(s.tabs.find((t) => t.active)?.url ?? ""), () => undefined);
-    read();
-    const id = setInterval(read, 3000);
-    return () => clearInterval(id);
-  }, [state, editing]);
+    if (!editing) setAddr(shown?.url && shown.url !== "about:blank" ? shown.url : "");
+  }, [shown?.url, editing]);
+
+  /** Instance changes: switching and editing go over the live connection; the model / reader / Google settings over HTTP. */
+  const instanceAction = (a: InstanceAction) => {
+    if (a.op === "for" || a.op === "google") void api("/api/browser/pane", { method: "POST", body: { cmd: "instance", ...a } }).catch((err: Error) => setError(err.message));
+    else send({ type: "instance", ...a });
+  };
 
   /** A point on the picture, measured against its box (so the zoom is already in it). */
   const at = (e: { clientX: number; clientY: number }) => {
@@ -150,6 +160,16 @@ export function RemoteBrowserView({ onEnd }: { onEnd: () => void }) {
         <span className="grow">🖥 {L("אתה שולט בדפדפן של המחשב", "You are controlling the PC's browser")}</span>
         <button type="button" className="danger" onClick={onEnd}>{L("סיום", "End")}</button>
       </div>
+      {/* Tabs and instances: a compact row at 390 px (the tab button opens the tab sheet, the chip the instance sheet). */}
+      <div className="rbrowser-tabs">
+        <InstanceChip instances={tabs.instances} onOpen={() => setSheet("instances")} />
+        <button type="button" className="rbrowser-tab-btn grow" onClick={() => setSheet("tabs")} aria-haspopup="dialog" title={L("לשוניות", "Tabs")}>
+          <span className="rbrowser-tab-count" aria-label={L(`${tabs.tabs.length} לשוניות`, `${tabs.tabs.length} tabs`)}>{tabs.tabs.length || 1}</span>
+          <span className="rbrowser-tab-title" dir="auto">{tabs.watchOnly ? "🤖 " : ""}{shown?.title || L("לשונית חדשה", "New tab")}</span>
+        </button>
+        <button type="button" className="icon-btn" aria-label={L("לשונית חדשה", "New tab")} title={L("לשונית חדשה", "New tab")} onClick={() => send({ type: "tab", op: "new" })}>＋</button>
+      </div>
+      {tabs.watchOnly && <p className="rbrowser-watch small" role="status" dir="auto">🤖 {L("זו לשונית של המודל: אפשר לצפות בה. כדי לגלוש, עברו ללשונית שלכם.", "This is the model's tab: you can watch it. To browse, switch to one of your own tabs.")}</p>}
       {/* Browser controls read left to right in every language, as in every browser. */}
       <form
         dir="ltr"
@@ -182,6 +202,10 @@ export function RemoteBrowserView({ onEnd }: { onEnd: () => void }) {
           <button type="button" className="link" onClick={() => (setKeyboard(false), keys.current?.blur())}>{L("סגור", "Close")}</button>
         </div>
       )}
+      {sheet === "tabs" && (
+        <TabSheet tabs={tabs.tabs} current={tabs.current} instances={tabs.instances} onSelect={(id) => send({ type: "tab", op: "select", id })} onClose={(id) => send({ type: "tab", op: "close", id })} onNew={() => send({ type: "tab", op: "new" })} onDone={() => setSheet("")} />
+      )}
+      {sheet === "instances" && tabs.instances && <InstanceSheet instances={tabs.instances} onAction={instanceAction} onClose={() => setSheet("")} />}
       {/* The phone's keyboard types here; each change is sent to the page at once and the input is emptied. */}
       <input
         ref={keys}

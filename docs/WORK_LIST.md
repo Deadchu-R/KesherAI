@@ -530,9 +530,13 @@ Order (from the deep research c-20261121-38, RESEARCH_LOG 2026-11-21; S first):
 - ✅ Browser control + debugging like Claude in Chrome, for the user's own Chrome (extension) AND KesherAI's built-in browser: open tabs, read the page as text/accessibility tree, click/type, console messages, network requests, run JS, screenshots/GIF; site permissions and the same safety rules (no passwords, ask before submitting). Research first (Claude in Chrome, Playwright MCP, Chrome DevTools MCP, browser-use). (480affc 201c542 295839f 2e6c0fa; extension store release held)
 - 🔨 Computer control like Claude's computer use (screenshots, click/type, per-app access, tiers for browsers/terminals) and control of the computer's features (settings, files, apps) — through KesherAI, with approvals. Research first. missing: safety tiers and UIA tools not committed yet night run: phases 0-7 and vision done (480affc 201c542 295839f 2e6c0fa b0b2a5a 8184be2 9b98b80 c44b7fc); missing: computer control beyond Windows, extension 0.3.0 store release waits for Roee
 
-- ⬜ M (Roee 29.11 18:17) Browser instances: several KesherAI browser profiles side by side (own cookies, storage and
+- ✅ M (Roee 29.11 18:17) Browser instances: several KesherAI browser profiles side by side (own cookies, storage and
   sign-ins each, e.g. two Google accounts), named and coloured; pick the instance in the pane, on the phone's remote
   browser and in the Gemini reader / agent browser tools (default instance); add / rename / delete (delete wipes it).
+  Done 29.11: desktop `pane-tabs.ts` (tabs per owner/instance, InstanceStore, debugger policy), `browser-pane.ts`,
+  `user-agent.ts` (Google sign-in fix), core `remote-browser.ts` + `routes/remote-browser.ts` (tabs/instances on the phone,
+  no CDP), `browser-bridge.ts` (no blanket block), web `BrowserInstances.tsx`, `BrowserPanel.tsx`, `RemoteBrowserView.tsx`;
+  boards in tools/design/scenarios/remote-browser.json.
 - ⬜ M (Roee 29.11 18:18) Gemini writes code: prompt-generator kind "code" ("KesherAI#<n> code: <task>") with the task, the
   relevant files (public repo on GitHub) and the code rules; the reader saves Gemini's answer as a patch proposal on a
   branch; an inbox executor (OpenCode / GhostCLI / local) adapts it to the real code, runs the tests and submits; Claude

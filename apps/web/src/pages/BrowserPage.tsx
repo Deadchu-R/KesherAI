@@ -33,7 +33,7 @@ export function BrowserPage() {
         <p className="muted">{L("הדפדפן של KesherAI רץ במחשב, עם ההתחברויות שלו. מכאן אפשר לראות אותו חי ולשלוט בו — למשל כדי להתחבר לחשבון גוגל בלי להיות ליד המחשב.", "KesherAI's browser runs on the computer, with its own sign-ins. From here you can see it live and control it, for example to sign in to a Google account without being at the computer.")}</p>
       </div>
       <button type="button" className="primary browser-remote-start" onClick={() => setLive(true)}>🖥 {L("פתח את הדפדפן של המחשב", "Open the PC's browser")}</button>
-      <p className="muted small">{L("מה שמקלידים נשלח לדף בלבד ולא נשמר בשום מקום. בזמן השליטה המודל לא משתמש בדפדפן.", "What you type goes to the page only and is kept nowhere. While you control it, the model does not use the browser.")}</p>
+      <p className="muted small">{L("מה שמקלידים נשלח לדף בלבד ולא נשמר בשום מקום. השליטה היא בלשונית שלכם; המודל ממשיך בלשוניות משלו ברקע ולא נוגע בה.", "What you type goes to the page only and is kept nowhere. You control your own tab; the model goes on in its own tabs in the background and never touches yours.")}</p>
       {live && <RemoteBrowserView onEnd={() => setLive(false)} />}
     </div>
   );

@@ -61,7 +61,7 @@ export interface PaneTab {
   owner: TabOwner;
   /** The browser instance (profile) the tab is in. */
   instance: string;
-  /** The page's icon (https only), if it has one. */
+  /** The page's icon (a small data: address), if it has one. */
   favicon?: string;
 }
 
@@ -359,10 +359,7 @@ export class BrowserPane {
     wc.on("will-navigate", guard);
     wc.on("will-redirect", guard);
     wc.on("will-attach-webview", (event) => event.preventDefault());
-    wc.on("page-favicon-updated", (_e, icons) => {
-      tab.favicon = icons.find((u) => /^https:\/\//.test(u) && u.length < 2000);
-      this.emit();
-    });
+    wc.on("page-favicon-updated", (_e, icons) => void this.loadFavicon(tab, icons));
     wc.on("did-navigate", (_e, to) => this.googleUserAgent(tab, to));
     for (const ev of ["did-start-loading", "did-stop-loading", "page-title-updated", "did-navigate", "did-navigate-in-page"] as const) wc.on(ev as "did-start-loading", () => this.emit());
     this.tabs.push(tab);
@@ -374,6 +371,29 @@ export class BrowserPane {
     if (url !== "about:blank") void wc.loadURL(url).catch(() => undefined);
     this.emit();
     return tab;
+  }
+
+  /**
+   * The page's icon as a small data: address (KesherAI's pages load no outside pictures): fetched in the tab's own
+   * session, https only, images only, at most 32 KB; no icon otherwise.
+   */
+  private async loadFavicon(tab: Tab, icons: string[]): Promise<void> {
+    const url = icons.find((u) => /^https:\/\//.test(u) && u.length < 2000);
+    let icon: string | undefined;
+    if (url) {
+      try {
+        const ses = tab.partition ? session.fromPartition(tab.partition, { cache: false }) : this.sessionOf(tab.instance);
+        const r = await ses.fetch(url, { credentials: "omit" } as RequestInit);
+        const type = (r.headers.get("content-type") ?? "").split(";")[0]!.trim();
+        const buf = Buffer.from(await r.arrayBuffer());
+        if (r.ok && /^image\/(png|x-icon|vnd\.microsoft\.icon|gif|jpeg|webp|svg\+xml)$/.test(type) && buf.length <= 32_768) icon = `data:${type};base64,${buf.toString("base64")}`;
+      } catch {
+        icon = undefined;
+      }
+    }
+    if (tab.view.webContents.isDestroyed()) return;
+    tab.favicon = icon;
+    this.emit();
   }
 
   /**

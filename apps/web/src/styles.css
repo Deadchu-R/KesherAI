@@ -5312,3 +5312,45 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .fail-exec { width: 100%; border-collapse: collapse; }
 .fail-exec th, .fail-exec td { text-align: start; padding: 3px 6px; vertical-align: top; }
 @media (max-width: 480px) { .fail-exec td:nth-child(3) { display: none; } }
+/* Browser tabs and instances (WORK_LIST "Browser instances", board remote-browser.json): the tab icon (the page's own or
+   its first letter, 🤖 on the model's tabs), each tab's instance colour on its edge, the instance chip and sheets. */
+.browser-tab { border-inline-start-width: 3px; }
+.browser-tab.agent { opacity: .82; border-style: dotted; }
+.btab-icon { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; }
+.btab-icon img { width: 14px; height: 14px; border-radius: 3px; }
+.btab-letter { width: 14px; height: 14px; border-radius: 3px; background: var(--raised, rgba(127,127,127,.25)); font-size: 9px; font-weight: 700; line-height: 14px; text-align: center; }
+.btab-agent { position: absolute; inset-inline-end: -6px; bottom: -5px; font-size: 9px; line-height: 1; }
+.binst-chip { flex: none; display: inline-flex; align-items: center; gap: 5px; max-width: 130px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); background: var(--panel, rgba(255,255,255,.06)); font-size: .8em; color: inherit; }
+.binst-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.binst-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.binst-backdrop { position: fixed; inset: 0; z-index: 1100; display: flex; align-items: flex-end; justify-content: center; background: rgba(0,0,0,.45); }
+.binst-sheet { width: min(440px, 100%); max-height: 82vh; overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px calc(14px + env(safe-area-inset-bottom)); border-radius: 14px 14px 0 0; background: var(--bg, #0f1420); border: 1px solid var(--border); }
+@media (min-width: 700px) { .binst-backdrop { align-items: center; } .binst-sheet { border-radius: 14px; } }
+.binst-head { display: flex; align-items: center; gap: 8px; }
+.binst-head .grow, .binst-use .grow, .btab-pick .grow { flex: 1; min-width: 0; }
+.binst-list, .btab-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.binst-list li, .btab-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px; border-radius: 10px; border: 1px solid transparent; }
+.binst-list li.on, .btab-list li.on { border-color: var(--accent, #9aa4ff); background: var(--panel, rgba(255,255,255,.06)); }
+.binst-use, .btab-pick { flex: 1; min-width: 0; display: flex; align-items: center; gap: 8px; padding: 8px; background: none; border: 0; color: inherit; text-align: start; min-height: 44px; }
+.binst-confirm { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; border-radius: 8px; background: rgba(229,72,77,.12); border: 1px solid rgba(229,72,77,.5); font-size: .88em; }
+.binst-confirm span { flex-basis: 100%; }
+.binst-edit { flex-basis: 100%; display: flex; flex-direction: column; gap: 8px; padding: 6px 4px; }
+.binst-edit input { font-size: 16px; padding: 8px 10px; }
+.binst-colors { display: flex; flex-wrap: wrap; gap: 8px; }
+.binst-swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid transparent; padding: 0; }
+.binst-swatch.on { border-color: var(--text, #fff); box-shadow: 0 0 0 2px var(--bg, #0f1420) inset; }
+.binst-edit-actions { display: flex; gap: 6px; }
+.binst-add { align-self: flex-start; }
+.binst-settings { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid var(--border); font-size: .88em; }
+.binst-for { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px; color: inherit; font-size: 1em; }
+.binst-for span { flex: 1 1 160px; min-width: 0; }
+.binst-for select { flex: none; width: auto; min-width: 120px; }
+.binst-google { display: flex; flex-direction: row; align-items: flex-start; gap: 8px; color: inherit; font-size: 1em; }
+.btab-text { display: flex; flex-direction: column; min-width: 0; }
+.btab-title, .btab-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.btab-list li.agent .btab-title { opacity: .85; }
+.rbrowser-tabs { display: flex; align-items: center; gap: 6px; padding: 6px 8px 0; }
+.rbrowser-tab-btn { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border); background: none; color: inherit; font-size: .85em; }
+.rbrowser-tab-count { flex: none; min-width: 20px; height: 20px; padding: 0 4px; border: 1.5px solid currentColor; border-radius: 5px; font-size: .8em; font-weight: 700; line-height: 17px; text-align: center; }
+.rbrowser-tab-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rbrowser-watch { margin: 4px 10px 0; padding: 6px 10px; border-radius: 8px; background: rgba(79,140,255,.14); border: 1px solid rgba(79,140,255,.5); }

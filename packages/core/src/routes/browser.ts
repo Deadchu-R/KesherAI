@@ -253,14 +253,14 @@ export async function browserRoutes(app: FastifyInstance, s: KesherServices): Pr
       return { url: String(r?.url ?? ""), title: String(r?.title ?? ""), text: String(r?.text ?? ""), ...(r?.selection ? { selection: String(r.selection) } : {}) };
     }),
   );
-  app.post<{ Body: { cmd?: string; x?: number; y?: number; url?: string; what?: string; id?: number | string; op?: string; name?: string; color?: string; kind?: string } }>("/api/browser/pane", (req, reply) => {
+  app.post<{ Body: { cmd?: string; x?: number; y?: number; url?: string; what?: string; id?: number | string; op?: string; name?: string; color?: string; kind?: string; on?: boolean } }>("/api/browser/pane", (req, reply) => {
     const b = req.body ?? {};
     const cmd = String(b.cmd ?? "");
     // Browser instances (own cookies and sign-ins each): only the owner (the computer or their paired phone) may
     // add, rename, delete (which wipes its sign-ins) or pick one; the checks of each field are the pane's.
     if (cmd === "instance") {
       if (!remoteBrowserOwner(req)) return reply.code(403).send({ error: "Only the owner can change KesherAI's browser instances." });
-      const args = { op: String(b.op ?? ""), id: String(b.id ?? ""), name: String(b.name ?? "").slice(0, 40), color: String(b.color ?? ""), kind: String(b.kind ?? "") };
+      const args = { op: String(b.op ?? ""), id: String(b.id ?? ""), name: String(b.name ?? "").slice(0, 40), color: String(b.color ?? ""), kind: String(b.kind ?? ""), on: b.on !== false };
       return pane(reply, async () => ({ ok: true, result: (await s.browser.paneCall("pane-instance", args)) ?? null }));
     }
     if (!["tap", "go", "nav", "select", "close", "new"].includes(cmd)) return reply.code(400).send({ error: "Unknown command." });

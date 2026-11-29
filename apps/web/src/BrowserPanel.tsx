@@ -5,6 +5,7 @@ import { getLocale, he$ } from "./i18n";
 import { SaveToCourse, type WebClip } from "./SaveToCourse";
 import { BrowserDebug } from "./BrowserDebug";
 import { RemoteBrowserView } from "./RemoteBrowserView";
+import { InstanceChip, InstanceSheet, TabIcon, type InstanceAction, type PaneInstances } from "./BrowserInstances";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -18,6 +19,12 @@ interface PaneTab {
   canForward: boolean;
   /** A private tab: an in-memory session, cleared when it closes (WORK_LIST travel T7). Missing before T7. */
   private?: boolean;
+  /** The model's tab (opened in the background, marked 🤖) or the user's. Missing before 0.6.527. */
+  owner?: "user" | "agent";
+  /** The browser instance (profile) the tab is in. */
+  instance?: string;
+  /** The page's icon, as a data: address. */
+  favicon?: string;
 }
 
 /** The "Private" mark of a private tab (design board BrowserPrivateBadge). */
@@ -80,6 +87,8 @@ interface PaneState {
   notice: string;
   /** The owner's phone drives the pane now ("Open the PC's browser", core remote-browser.ts). */
   remote?: { device: string; since: number };
+  /** The browser instances (own cookies and sign-ins each). Missing before 0.6.527. */
+  instances?: PaneInstances;
 }
 
 /**
@@ -114,6 +123,8 @@ export function BrowserPanel() {
   const [shot, setShot] = useState(0);
   // The Debug drawer, and its phone pick mode (the next tap on the picture inspects instead of clicking).
   const [debugOpen, setDebugOpen] = useState(false);
+  /** The instance sheet (switch, add, rename, delete; design board BrowserInstanceSheet). */
+  const [instOpen, setInstOpen] = useState(false);
   const [picking, setPicking] = useState(false);
   const [pickAt, setPickAt] = useState<{ fx: number; fy: number; n: number } | null>(null);
   const [noApp, setNoApp] = useState(false);
@@ -177,9 +188,10 @@ export function BrowserPanel() {
     if (!editing) setAddr(active?.url && active.url !== "about:blank" ? active.url : "");
   }, [active?.url, editing]);
 
-  // Desktop: the app lays the page over this area; it follows the area's size and place, and goes away with it.
+  // Desktop: the app lays the page over this area; it follows the area's size and place, and goes away with it
+  // (also while the instance sheet is open: the page is drawn above the interface and would hide the sheet).
   useEffect(() => {
-    if (!native || !area.current) return;
+    if (!native || !area.current || instOpen) return;
     const el = area.current;
     const send = () => {
       const r = el.getBoundingClientRect();
@@ -196,7 +208,7 @@ export function BrowserPanel() {
       removeEventListener("scroll", send, true);
       void native.call("bounds", null);
     };
-  }, [native, st.tabs.length > 0]);
+  }, [native, st.tabs.length > 0, instOpen]);
 
   const cmd = async (c: string, arg?: unknown) => {
     setError("");
@@ -209,6 +221,7 @@ export function BrowserPanel() {
         if (c === "go") body.url = arg;
         else if (c === "nav") body.what = arg;
         else if (c === "select" || c === "close") body.id = arg;
+        else if (c === "instance") Object.assign(body, arg as object);
         await api("/api/browser/pane", { method: "POST", body });
         setTimeout(() => setShot((n) => n + 1), 600);
       }
@@ -240,9 +253,16 @@ export function BrowserPanel() {
     <section className="browser-pane" aria-label={L("דפדפן", "Browser")}>
       <div className="browser-tabs" role="tablist">
         {st.tabs.map((t) => (
-          <div key={t.id} className={`browser-tab${t.active ? " on" : ""}${t.private ? " private" : ""}`} role="tab" aria-selected={t.active}>
+          <div
+            key={t.id}
+            className={`browser-tab${t.active ? " on" : ""}${t.private ? " private" : ""}${t.owner === "agent" ? " agent" : ""}`}
+            role="tab"
+            aria-selected={t.active}
+            style={{ borderInlineStartColor: st.instances?.list.find((i) => i.id === t.instance)?.color }}
+          >
             {t.private && <PrivateBadge />}
-            <button type="button" className="browser-tab-title" onClick={() => void cmd("select", t.id)} title={t.url}>
+            <TabIcon tab={t} />
+            <button type="button" className="browser-tab-title" onClick={() => void cmd("select", t.id)} title={t.owner === "agent" ? `${L("לשונית של המודל (נפתחה ברקע)", "The model's tab (opened in the background)")} · ${t.url}` : t.url}>
               {t.loading ? "⏳ " : ""}
               {t.title || L("לשונית חדשה", "New tab")}
             </button>
@@ -265,17 +285,19 @@ export function BrowserPanel() {
         <button type="button" className="icon-btn" disabled={!active?.canForward} aria-label={L("קדימה", "Forward")} onClick={() => void cmd("nav", "forward")}>›</button>
         <button type="button" className="icon-btn" disabled={!active} aria-label={active?.loading ? L("עצור", "Stop") : L("רענן", "Reload")} onClick={() => void cmd("nav", active?.loading ? "stop" : "reload")}>{active?.loading ? "✕" : "↻"}</button>
         {active?.private && <PrivateBadge />}
+        {st.instances && <InstanceChip instances={st.instances} onOpen={() => setInstOpen(true)} />}
         <input dir="ltr" value={addr} onFocus={() => setEditing(true)} onBlur={() => setEditing(false)} onChange={(e) => setAddr(e.target.value)} placeholder={L("כתובת או חיפוש", "Address or search")} aria-label={L("כתובת", "Address")} />
         <button type="button" className={`icon-btn${debugOpen ? " on" : ""}`} disabled={!active} aria-pressed={debugOpen} aria-label={L("ניפוי באגים: קונסול, רשת ורכיבים", "Debug: console, network and elements")} title={L("ניפוי באגים: קונסול, רשת ורכיבים", "Debug: console, network and elements")} onClick={() => setDebugOpen(!debugOpen)}>🐞</button>
         <button type="button" className="browser-to-course" disabled={!active} title={L("שמירת הדף, או מה שסימנת בו, לקורס", "Save the page, or what you selected on it, to a course")} onClick={() => void toCourse()}>🎓 {L("לקורס", "To course")}</button>
       </form>
       {st.remote && (
-        <p className="browser-remote-note small" role="status" dir="auto">📱 {L(`הטלפון (${st.remote.device}) שולט עכשיו בדפדפן הזה. המודל מחכה עד שהשליטה תסתיים.`, `The phone (${st.remote.device}) is controlling this browser now. The model waits until it ends.`)}</p>
+        <p className="browser-remote-note small" role="status" dir="auto">📱 {L(`הטלפון (${st.remote.device}) שולט עכשיו בלשונית שלך בדפדפן הזה. המודל ממשיך בלשוניות משלו ברקע.`, `The phone (${st.remote.device}) is controlling your tab in this browser now. The model goes on in its own tabs in the background.`)}</p>
       )}
       {isRemote() && (
         <button type="button" className="browser-remote-open" onClick={() => setRemoteOpen(true)}>🖥 {L("פתח את הדפדפן של המחשב", "Open the PC's browser")}</button>
       )}
       {remoteOpen && <RemoteBrowserView onEnd={() => setRemoteOpen(false)} />}
+      {instOpen && st.instances && <InstanceSheet instances={st.instances} onAction={(a: InstanceAction) => void cmd("instance", a)} onClose={() => setInstOpen(false)} />}
       {st.notice && (
         <p className="muted small browser-notice">
           {st.notice} <button type="button" className="link" onClick={() => void cmd("dismiss")}>{L("הבנתי", "OK")}</button>
