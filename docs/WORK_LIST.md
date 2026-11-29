@@ -683,8 +683,8 @@ Like Skyscanner, but on the PC and private ("like incognito"): the sites should 
   Flights price history are the UI models; self-transfer needs clear missed-connection / visa / bag warnings (we don't book,
   so no guarantee). Feasibility: stays/tours high, flights possible but the hardest. Its Python/Tauri advice does not fit:
   stay TypeScript in core + chat surfaces. Tasks (each starts with design boards):
-  - ⬜ T1 boards: flight price calendar surface (month heat map, USD + second currency, direct/round/one-ways/connections/split filters), desktop + phone.
-  - ⬜ T2 boards: stay cards + side panel ("open in KesherAI's browser, incognito"); T3 boards: tours panel.
+  - ✅ boards (travel.json, not published yet) T1: flight price calendar surface (TravelFlightsCalendar + Phone; month heat map, USD + second currency, direct/round/one-ways/connections/split filters) and the self-transfer warning sheet (TravelSelfTransferWarningPhone).
+  - ✅ boards (travel.json, not published yet) T2: stay cards (TravelStays + Phone); T3: tours and places from a link (TravelTours + Phone).
   - ⬜ T4 Travelpayouts month-prices client in packages/core (key entered by Roee; cache 1 h; rate limits), behind a travel tool group.
   - ⬜ T5 split/self-transfer search: combine one-ways and day-split connections from the month data; warning card (visa, bags, no guarantee).
   - ⬜ T6 stays + tours search through their affiliate APIs where free; else read the page in the incognito browser session.
