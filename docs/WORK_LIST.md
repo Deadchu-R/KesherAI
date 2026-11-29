@@ -521,6 +521,10 @@ Order (from the deep research c-20261121-38, RESEARCH_LOG 2026-11-21; S first):
 - ⬜ M (Roee 29.11 18:17) Browser instances: several KesherAI browser profiles side by side (own cookies, storage and
   sign-ins each, e.g. two Google accounts), named and coloured; pick the instance in the pane, on the phone's remote
   browser and in the Gemini reader / agent browser tools (default instance); add / rename / delete (delete wipes it).
+- ⬜ M (Roee 29.11 18:18) Gemini writes code: prompt-generator kind "code" ("KesherAI#<n> code: <task>") with the task, the
+  relevant files (public repo on GitHub) and the code rules; the reader saves Gemini's answer as a patch proposal on a
+  branch; an inbox executor (OpenCode / GhostCLI / local) adapts it to the real code, runs the tests and submits; Claude
+  reviews before merge. Only non-sensitive tasks (same rule as the other outside providers).
 ## Waiting on Roee 👤
 - ⬜ M (Roee 29.11 17:46) Gemini designs screens too: the prompt generator gets a "design" kind ("KesherAI#<n> design: <screen>")
   whose prompt carries KesherAI's design tokens (colours, fonts, radius, spacing from styles.css), the 390 px phone rule,
