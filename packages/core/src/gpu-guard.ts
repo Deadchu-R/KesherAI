@@ -589,6 +589,11 @@ export class GpuGuard {
     if (!on) this.release();
   }
 
+  /** @returns Whether the full game mode holds local work now (a game runs; heavy-app.ts). */
+  get gameMode(): boolean {
+    return this.gameHold;
+  }
+
   /**
    * Unloads every loaded engine that is not busy, for Play.
    *

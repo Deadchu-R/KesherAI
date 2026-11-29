@@ -4,7 +4,7 @@ import { Writable } from "node:stream";
 import Fastify from "fastify";
 import websocket from "@fastify/websocket";
 import { BrowserBridge, USER_DRIVING_MESSAGE } from "./browser-bridge.js";
-import { KEYFRAME_MS, MAX_FRAME_BYTES, MIN_FRAME_WIDTH, NO_VIEW_MESSAGE, RemoteBrowserSession, WAIT_MS, WATCH_ONLY_MESSAGE, mapTap, parseInput, safeLogText, type PaneInput, type RemoteBrowserHost, type RemoteBrowserSink } from "./remote-browser.js";
+import { GAME_FPS, KEYFRAME_MS, MAX_FRAME_BYTES, MIN_FRAME_WIDTH, NO_VIEW_MESSAGE, RemoteBrowserSession, WAIT_MS, WATCH_ONLY_MESSAGE, mapTap, parseInput, safeLogText, type PaneInput, type RemoteBrowserHost, type RemoteBrowserSink } from "./remote-browser.js";
 import { remoteBrowserRoutes, statsLine } from "./routes/remote-browser.js";
 import { markPairedDevice } from "./request-origin.js";
 
@@ -105,6 +105,29 @@ test("session: at most 10 frames a second, none while hidden, an unchanged pictu
   now += 1000;
   await s.tick();
   assert.deepEqual(sink.frames.map(String), ["f1", "f2", "f3"]);
+  await s.stop();
+});
+
+test("session: the game mode lowers the frame rate (the browser still works)", async () => {
+  const host = fakeHost();
+  const sink = fakeSink();
+  let now = 1000;
+  let game = true;
+  const s = new RemoteBrowserSession(host, 1, sink, { now: () => now, frameMs: 60_000, fps: () => (game ? GAME_FPS : 10) });
+  await s.start();
+  host.picture = "f2";
+  now += 150;
+  await s.tick(); // 150 ms: too soon at 3 fps
+  assert.deepEqual(sink.frames.map(String), ["f1"]);
+  now += 200;
+  await s.tick();
+  assert.deepEqual(sink.frames.map(String), ["f1", "f2"]);
+  game = false;
+  host.picture = "f3";
+  now += 120;
+  await s.tick(); // back to 10 fps
+  assert.deepEqual(sink.frames.map(String), ["f1", "f2", "f3"]);
+  assert.equal(new RemoteBrowserSession(host, 1, sink, { fps: () => 99 }).fps(), 10);
   await s.stop();
 });
 

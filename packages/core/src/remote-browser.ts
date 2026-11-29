@@ -21,6 +21,9 @@
 /** The most frames a second sent to the phone (enough to sign in; less over a phone's connection). */
 export const MAX_FPS = 10;
 
+/** The most frames a second while a game runs with the game mode: the browser still works, lighter on the PC. */
+export const GAME_FPS = 3;
+
 /** The longest text one message may insert (a pasted password or address is far shorter). */
 export const MAX_TEXT = 2000;
 
@@ -254,13 +257,13 @@ export class RemoteBrowserSession {
    * @param sink - The phone's connection.
    * @param opts - `width`: the phone's picture width in device pixels (capped at 1280); `now`: the clock and
    *   `frameMs`: how often a frame is tried (tests); `log`: a line for the main log (status changes, the first capture
-   *   error; never page content).
+   *   error; never page content); `fps`: the frame rate now (default {@link MAX_FPS}; lower in the game mode).
    */
   constructor(
     private host: RemoteBrowserHost,
     private tab: number,
     private sink: RemoteBrowserSink,
-    private opts: { width?: number; now?: () => number; frameMs?: number; log?: (line: string) => void } = {},
+    private opts: { width?: number; now?: () => number; frameMs?: number; log?: (line: string) => void; fps?: () => number } = {},
   ) {}
 
   private static zero(): FrameStats {
@@ -279,6 +282,12 @@ export class RemoteBrowserSession {
 
   private now(): number {
     return this.opts.now?.() ?? Date.now();
+  }
+
+  /** The frame rate now: {@link MAX_FPS}, or what `opts.fps` says (1..MAX_FPS). */
+  fps(): number {
+    const f = this.opts.fps?.() ?? MAX_FPS;
+    return Number.isFinite(f) ? Math.min(Math.max(f, 1), MAX_FPS) : MAX_FPS;
   }
 
   /** The width frames are asked for: the phone's (200..1280), narrower after an oversize frame. */
@@ -365,7 +374,7 @@ export class RemoteBrowserSession {
   async tick(): Promise<void> {
     if (this.stopped || !this.visible || this.busy || !this.sink.ready()) return;
     const now = this.now();
-    if (now - this.lastSent < 1000 / MAX_FPS) return;
+    if (now - this.lastSent < 1000 / this.fps()) return;
     if (now - this.lastFrameAt >= KEYFRAME_MS) this.last = undefined;
     this.busy = true;
     const tab = this.tab;

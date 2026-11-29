@@ -463,7 +463,12 @@ async function createWindow(url: string): Promise<void> {
   rememberWindow(win);
   // The browser pane is new: if it cannot start, the app still opens (the model uses the extension, if any).
   try {
-    setupBrowserPane(win);
+    paneWin = win;
+    setupBrowserPane()?.attachWindow(win);
+    win.on("closed", () => {
+      if (paneWin === win) paneWin = undefined;
+      pane?.detachWindow();
+    });
   } catch (err) {
     console.warn(`[browser pane] ${(err as Error).message}`);
   }
@@ -484,14 +489,25 @@ async function createWindow(url: string): Promise<void> {
 
 /** KesherAI's own browser pane in the app window (see browser-pane.ts). */
 let pane: BrowserPane | undefined;
+/** The app window the pane shows in (its tabs and state go to this window's web UI), while one is open. */
+let paneWin: BrowserWindow | undefined;
 
-function setupBrowserPane(win: BrowserWindow): void {
+/**
+ * Makes KesherAI's browser pane once, without a window (Roee, 29.11 22:52): the phone's remote browser and the model's
+ * browser tools work while the app runs in the tray, minimized or `--headless`; the app window attaches to it later
+ * (`attachWindow`) and shows the same tabs.
+ *
+ * @returns The pane, or undefined while the core is not running.
+ */
+function setupBrowserPane(): BrowserPane | undefined {
+  if (pane) return pane;
   const port = server?.services.config.port;
-  if (!server || !port) return;
+  if (!server || !port) return undefined;
   const bridge = server.services.browser;
   // `remote`: the owner's phone drives the pane now ("Open the PC's browser"); the pane shows a note.
   const send = () => {
-    if (!win.isDestroyed() && pane) win.webContents.send("kesher:browser-state", { ...pane.state(), remote: bridge.driving() });
+    const win = paneWin;
+    if (win && !win.isDestroyed() && pane) win.webContents.send("kesher:browser-state", { ...pane.state(), remote: bridge.driving() });
   };
   bridge.onDriving = send;
   // A switch that marks the app as automated (navigator.webdriver) would make sign-ins fail; KesherAI never sets one.
@@ -503,7 +519,9 @@ function setupBrowserPane(win: BrowserWindow): void {
     load: () => JSON.parse(readFileSync(instancesFile, "utf8")) as unknown,
     save: (data: unknown) => writeFileSync(instancesFile, JSON.stringify(data, null, 2)),
   };
-  pane = new BrowserPane(win, port, send, { attached: (id, t, painted) => bridge.attachCdpTab(id, t, painted), detached: (id) => bridge.detachCdpTab(id) }, file);
+  const log = (line: string) => console.log(`[remote-browser] ${line}`);
+  pane = new BrowserPane(undefined, port, send, { attached: (id, t, painted) => bridge.attachCdpTab(id, t, painted), detached: (id) => bridge.detachCdpTab(id) }, file, log);
+  log("browser pane ready in the background (no window needed)");
   const p = pane;
   const navWhat = (w: unknown) => (w === "forward" ? "forward" : w === "reload" ? "reload" : w === "stop" ? "stop" : "back");
   const idOf = (v: unknown) => (typeof v === "number" && Number.isInteger(v) ? v : undefined);
@@ -525,12 +543,7 @@ function setupBrowserPane(win: BrowserWindow): void {
     if (action === "pane-instance") return p.instanceOp(a);
     return p.run(action, a);
   });
-  win.on("closed", () => {
-    server?.services.browser.attachPane(undefined);
-    bridge.onDriving = () => undefined;
-    p.destroy();
-    pane = undefined;
-  });
+  return p;
 }
 
 let gameWin: BrowserWindow | undefined;
@@ -1100,6 +1113,11 @@ app.whenReady().then(async () => {
   }
   try {
     const coreUrl = await startCore();
+    try {
+      setupBrowserPane();
+    } catch (err) {
+      console.warn(`[browser pane] ${(err as Error).message}`);
+    }
     if (!headless) await createWindow(process.env.KESHER_DEV_URL ?? coreUrl);
     watchCore(coreUrl);
     setupTray(coreUrl);
@@ -1158,7 +1176,15 @@ async function rescue(err: unknown): Promise<void> {
   app.quit();
 }
 
-app.on("will-quit", () => globalShortcut.unregisterAll());
+app.on("will-quit", () => {
+  globalShortcut.unregisterAll();
+  // The browser pane outlives its window (it runs in the background for the phone): it closes with the app.
+  if (pane) {
+    server?.services.browser.attachPane(undefined);
+    pane.destroy();
+    pane = undefined;
+  }
+});
 
 // The window hides instead of closing (see createWindow), so the app keeps working until Quit.
 app.on("window-all-closed", () => {

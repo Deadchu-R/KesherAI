@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import "@fastify/websocket";
 import { isLocalRequest, pairedDeviceIdOf, pairedDeviceOf } from "../request-origin.js";
 import type { BrowserBridge } from "../browser-bridge.js";
-import { RemoteBrowserSession, parseInput, safeLogText, type FrameStats, type RemoteBrowserHost, type RemoteBrowserInput } from "../remote-browser.js";
+import { GAME_FPS, MAX_FPS, RemoteBrowserSession, parseInput, safeLogText, type FrameStats, type RemoteBrowserHost, type RemoteBrowserInput } from "../remote-browser.js";
 
 /** How often the main log gets a summary of a live session's frames. */
 export const STATS_MS = 30_000;
@@ -70,9 +70,12 @@ interface PaneState {
  * user types (a password while signing in) is written anywhere.
  *
  * @param app - The server.
- * @param browser - The browser bridge (KesherAI's own pane).
+ * @param browser - The browser bridge (KesherAI's own pane; the desktop app runs it in the background, so the phone
+ *   never needs the pane opened on the PC first).
+ * @param opts - `gameMode`: whether a game runs with the game mode now (frames drop to {@link GAME_FPS}, the browser
+ *   still works).
  */
-export async function remoteBrowserRoutes(app: FastifyInstance, browser: BrowserBridge): Promise<void> {
+export async function remoteBrowserRoutes(app: FastifyInstance, browser: BrowserBridge, opts: { gameMode?: () => boolean } = {}): Promise<void> {
   let current: { session: RemoteBrowserSession; close: () => void } | undefined;
 
   const host: RemoteBrowserHost = {
@@ -117,9 +120,9 @@ export async function remoteBrowserRoutes(app: FastifyInstance, browser: Browser
         host,
         tabId,
         { frame: (jpg) => socket.readyState === 1 && socket.send(jpg, sent), message: say, ready: () => socket.readyState === 1 && socket.bufferedAmount < 512 * 1024 },
-        { width: Number(req.query.w) || undefined, log: rbLog },
+        { width: Number(req.query.w) || undefined, log: rbLog, fps: () => (opts.gameMode?.() ? GAME_FPS : MAX_FPS) },
       );
-      rbLog(`session started (${kind}, tab ${tabId}, width ${session.width()})`);
+      rbLog(`session started (${kind}, tab ${tabId}, width ${session.width()}${opts.gameMode?.() ? `, game mode: ${GAME_FPS} fps` : ""})`);
       await session.start();
       if (socket.readyState !== 1) {
         // The phone left (or its link dropped) while the session started: nothing to drive.

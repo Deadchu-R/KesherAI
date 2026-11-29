@@ -16,6 +16,10 @@
  *   camera / microphone / location (refused).
  * - Private tabs (`openPrivate`): a fresh in-memory partition per private window, third-party cookies dropped, cleared
  *   when its last tab closes (private-session.ts); the web UI marks them "פרטי / Private".
+ * - The pane lives without the app window (Roee, 29.11 22:52): the phone's remote browser and the model's tools start
+ *   it on the PC in the background (`--headless`, the window in the tray or minimized, the pane never opened). Tabs not
+ *   on the computer's screen are painted in the background window (background-host.ts); the app window takes the same
+ *   tabs when it opens (`attachWindow`).
  */
 import { readFileSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
@@ -26,6 +30,7 @@ import { chromeUserAgent, cleanClientHints, googleSignInUserAgent } from "./user
 import { DEFAULT_INSTANCE, InstanceStore, TabBook, instancePartition, isGoogleSignIn, mayAttachDebugger, type BrowserInstance, type TabOwner } from "./pane-tabs.js";
 import { PrivateSessions, isPrivatePartition, isThirdParty, privatePartition, privateUrl } from "./private-session.js";
 import { isBlankBitmap } from "./frame-blank.js";
+import { BackgroundHost, type HostMode, type HostSize } from "./background-host.js";
 
 /**
  * Where each tab's Chrome DevTools Protocol connection goes (the core's browser bridge, cdp.ts): the model's
@@ -143,21 +148,31 @@ export class BrowserPane {
   private parkedId = 0;
   private bounds: Electron.Rectangle | null = null;
   private helpers: string | undefined;
+  /** The off-screen window that paints tabs not on the computer's screen (background-host.ts). */
+  private host: BackgroundHost<HostWin>;
 
   /**
-   * @param win - The app window the pane is drawn in.
+   * @param win - The app window the pane is drawn in (undefined: none yet; see `attachWindow`).
    * @param ownPort - KesherAI's own port (never opened in the pane).
    * @param changed - Called with the tabs whenever something changes (for the web UI).
    * @param cdp - Gets each tab's CDP connection (the model's snapshot, console and network tools; its tabs only).
    * @param file - Where the browser instances are kept.
+   * @param log - Lines for the main log (`[remote-browser]`: the background window's create and close).
    */
   constructor(
-    private win: BrowserWindow,
+    private win: BrowserWindow | undefined,
     private ownPort: number,
     private changed: (tabs: PaneTab[]) => void,
     private cdp?: PaneCdp,
     private file?: InstanceFile,
+    private log?: (line: string) => void,
   ) {
+    this.host = new BackgroundHost<HostWin>({
+      create: makeHostWindow,
+      viewing: () => this.parkedId !== 0,
+      log: (line) => this.log?.(line),
+      closed: () => this.idleClosed(),
+    });
     let saved: unknown;
     try {
       saved = file?.load();
@@ -293,26 +308,92 @@ export class BrowserPane {
     this.layout();
   }
 
+  /**
+   * Gives the pane the app window (made after the pane, or again): the tab in front shows there as soon as the web UI
+   * opens the pane; the phone's tab moves over from the background window then.
+   *
+   * @param win - The app window.
+   */
+  attachWindow(win: BrowserWindow): void {
+    this.win = win;
+    this.log?.("browser pane attached to the app window");
+    const relayout = () => this.layout();
+    // Minimized or in the tray, the app window paints nothing: the phone's tab goes to the background window.
+    win.on("hide", relayout);
+    win.on("show", relayout);
+    win.on("minimize", relayout);
+    win.on("restore", relayout);
+    this.layout();
+    this.emit();
+  }
+
+  /** The app window closed (the tabs stay, painted in the background window while the phone or the model uses them). */
+  detachWindow(): void {
+    const win = this.win;
+    this.win = undefined;
+    this.bounds = null;
+    if (win && !win.isDestroyed()) for (const t of this.tabs) if (win.contentView.children.includes(t.view)) win.contentView.removeChildView(t.view);
+    this.layout();
+  }
+
+  /** The app window, while it is open and on screen (not minimized, not in the tray). */
+  private shownWin(): BrowserWindow | undefined {
+    const w = this.win;
+    return w && !w.isDestroyed() && w.isVisible() && !w.isMinimized() ? w : undefined;
+  }
+
+  /** Whether a tab is shown in the app window now. */
+  private isShown(t: Tab): boolean {
+    const w = this.shownWin();
+    return !!w && !!this.bounds && t.id === this.active && w.contentView.children.includes(t.view);
+  }
+
+  /** Whether a tab is in the background window now. */
+  private inHost(t: Tab): boolean {
+    return !!this.host.current?.contentView.children.includes(t.view);
+  }
+
+  /** The background window's size: the pane's own while it has one, else {@link BACKGROUND}. */
+  private hostSize(): HostSize {
+    return this.bounds ? { width: this.bounds.width, height: this.bounds.height } : BACKGROUND;
+  }
+
   private layout(): void {
+    const win = this.win && !this.win.isDestroyed() ? this.win : undefined;
+    const onScreen = this.shownWin();
     for (const t of this.tabs) {
-      const show = !!this.bounds && t.id === this.active;
-      const inHelper = !!this.helper && !this.helper.isDestroyed() && this.helper.contentView.children.includes(t.view);
+      const show = !!onScreen && !!this.bounds && t.id === this.active;
+      const inHelper = this.inHost(t);
       if (show) {
-        if (inHelper) this.helper!.contentView.removeChildView(t.view);
-        if (!this.win.contentView.children.includes(t.view)) this.win.contentView.addChildView(t.view);
+        if (inHelper) this.host.current!.contentView.removeChildView(t.view);
+        if (!onScreen!.contentView.children.includes(t.view)) onScreen!.contentView.addChildView(t.view);
         t.view.setBounds(this.bounds!);
         t.view.setVisible(true);
         continue;
       }
-      if (this.win.contentView.children.includes(t.view)) this.win.contentView.removeChildView(t.view);
-      if (t.id === this.parkedId && !inHelper) {
-        // The tab the phone looks at stays painted in the off-screen window while it is not on the computer's screen.
-        const size = this.bounds ?? BACKGROUND;
-        this.helperWindow(size.width, size.height).contentView.addChildView(t.view);
-        t.view.setBounds({ x: 0, y: 0, width: size.width, height: size.height });
+      if (t.id === this.parkedId) {
+        if (inHelper) continue;
+        if (win?.contentView.children.includes(t.view)) win.contentView.removeChildView(t.view);
+        // The tab the phone looks at stays painted in the background window while it is not on the computer's screen.
+        const size = this.hostSize();
+        this.host.get(size).contentView.addChildView(t.view);
+        t.view.setBounds({ x: 0, y: 0, ...size });
         t.view.setVisible(true);
+        continue;
       }
+      if (win?.contentView.children.includes(t.view)) win.contentView.removeChildView(t.view);
     }
+  }
+
+  /**
+   * The background window closed for being idle: without the app window, the tabs close too (their pages would only
+   * use memory; the sign-ins stay in the instance's storage).
+   */
+  private idleClosed(): void {
+    if (this.win && !this.win.isDestroyed()) return;
+    const n = this.tabs.length;
+    for (const t of [...this.tabs]) this.close(t.id);
+    if (n) this.log?.(`closed ${n} background tab(s) (idle, the app window is not open)`);
   }
 
   /**
@@ -324,7 +405,7 @@ export class BrowserPane {
     const old = this.tabs.find((x) => x.id === this.parkedId);
     this.parkedId = id;
     if (old && old.id !== id) {
-      if (this.helper && !this.helper.isDestroyed() && this.helper.contentView.children.includes(old.view)) this.helper.contentView.removeChildView(old.view);
+      if (this.inHost(old)) this.host.current!.contentView.removeChildView(old.view);
       if (!old.view.webContents.isDestroyed()) old.view.webContents.setBackgroundThrottling(true);
     }
     const t = this.tabs.find((x) => x.id === id);
@@ -464,7 +545,8 @@ export class BrowserPane {
     const [t] = this.tabs.splice(i, 1);
     this.book.remove(id);
     if (this.parkedId === id) this.parkedId = 0;
-    if (this.win.contentView.children.includes(t!.view)) this.win.contentView.removeChildView(t!.view);
+    if (this.win && !this.win.isDestroyed() && this.win.contentView.children.includes(t!.view)) this.win.contentView.removeChildView(t!.view);
+    if (this.inHost(t!)) this.host.current!.contentView.removeChildView(t!.view);
     t!.view.webContents.close();
     // The last tab of a private session: its cookies, storage and cache are wiped and the session is no longer referenced.
     if (t!.partition && this.privates.release(t!.partition)) {
@@ -571,6 +653,8 @@ export class BrowserPane {
 
   /** One command from the model (the same commands as the browser extension). */
   async run(action: string, a: Record<string, unknown>): Promise<unknown> {
+    // The model's use keeps the background window (its screenshots are painted there) from closing as idle.
+    this.host.use();
     // The model sees every tab, its own marked `mine` (its current one `active`); it acts only on its own.
     if (action === "tabs") return this.list().map(({ id, title, url, owner }) => ({ id, title, url, active: id === this.book.agentCurrent, mine: owner === "agent" }));
     if (action === "open") {
@@ -776,9 +860,7 @@ export class BrowserPane {
    */
   private async picture(t: Tab): Promise<Electron.NativeImage> {
     const wc = t.view.webContents;
-    const shown = !!this.bounds && t.id === this.active && this.win.contentView.children.includes(t.view);
-    const parked = t.id === this.parkedId && !!this.helper && !this.helper.isDestroyed() && this.helper.contentView.children.includes(t.view);
-    if (shown || parked) return wc.capturePage();
+    if (this.isShown(t) || (t.id === this.parkedId && this.inHost(t))) return wc.capturePage();
     return this.painted(t, () => wc.capturePage(undefined, { stayHidden: true }));
   }
 
@@ -787,16 +869,13 @@ export class BrowserPane {
    * in the off-screen window below.
    */
   private async painted<T>(t: Tab, fn: () => Promise<T>): Promise<T> {
-    const shown = !!this.bounds && t.id === this.active && this.win.contentView.children.includes(t.view);
-    const parked = t.id === this.parkedId && !!this.helper && !this.helper.isDestroyed() && this.helper.contentView.children.includes(t.view);
-    if (shown || parked) return fn();
+    if (this.isShown(t) || (t.id === this.parkedId && this.inHost(t))) return fn();
     // Tested in Electron 33: a page outside the window or under KesherAI's page is clipped or shows over it, and a
     // hidden window paints nothing. A window placed off the screen (shown, never focused, not in the taskbar or
     // Alt+Tab) paints, so the tab is moved there for the picture and back again.
-    const width = this.bounds?.width ?? 1280;
-    const height = this.bounds?.height ?? 800;
-    const helper = this.helperWindow(width, height);
-    if (this.win.contentView.children.includes(t.view)) this.win.contentView.removeChildView(t.view);
+    const { width, height } = this.hostSize();
+    const helper = this.host.get({ width, height }, "model");
+    if (this.win && !this.win.isDestroyed() && this.win.contentView.children.includes(t.view)) this.win.contentView.removeChildView(t.view);
     helper.contentView.addChildView(t.view);
     t.view.setBounds({ x: 0, y: 0, width, height });
     t.view.setVisible(true);
@@ -809,15 +888,6 @@ export class BrowserPane {
     }
   }
 
-  private helper: BaseWindow | undefined;
-
-  private helperWindow(width: number, height: number): BaseWindow {
-    if (!this.helper || this.helper.isDestroyed()) {
-      this.helper = new BaseWindow({ show: false, x: -20000, y: -20000, width, height, frame: false, skipTaskbar: true, focusable: false, ...(process.platform === "win32" ? { type: "toolbar" } : {}) });
-      this.helper.showInactive();
-    } else this.helper.setBounds({ x: -20000, y: -20000, width, height });
-    return this.helper;
-  }
 
   /** A picture of the tab in front (for the phone), as JPEG. */
   async shot(): Promise<Buffer | null> {
@@ -851,8 +921,9 @@ export class BrowserPane {
     const t = this.tabs.find((x) => x.id === id);
     if (!t) return undefined;
     if (this.parkedId !== id) this.park(id);
-    const shown = !!this.bounds && t.id === this.active && this.win.contentView.children.includes(t.view);
-    const size = shown ? this.bounds! : (this.bounds ?? BACKGROUND);
+    this.host.use();
+    const shown = this.isShown(t);
+    const size = shown ? this.bounds! : this.hostSize();
     const wc = t.view.webContents;
     let img = await wc.capturePage();
     if (img.isEmpty()) {
@@ -860,8 +931,13 @@ export class BrowserPane {
       wc.invalidate();
       await new Promise((r) => setTimeout(r, 250));
       img = await wc.capturePage();
-      if (img.isEmpty()) return undefined;
+      if (img.isEmpty()) {
+        // Still nothing in the background window: after a few, it is made again the other painting way.
+        if (!shown && this.host.noPicture()) this.layout();
+        return undefined;
+      }
     }
+    if (!shown) this.host.gotPicture();
     if (img.getSize().width > maxWidth) img = img.resize({ width: Math.max(200, Math.round(maxWidth)), quality: "good" });
     const px = img.getSize();
     return { jpg: img.toJPEG(60), width: size.width, height: size.height, blank: isBlankBitmap(img.toBitmap(), px.width, px.height) };
@@ -939,6 +1015,42 @@ export class BrowserPane {
   /** Closes every tab (the app window is closing). */
   destroy(): void {
     for (const t of [...this.tabs]) this.close(t.id);
-    if (this.helper && !this.helper.isDestroyed()) this.helper.destroy();
+    this.host.dispose();
   }
+}
+
+/** The background window: an Electron `BaseWindow` the tabs are added to (background-host.ts `HostWindow`). */
+type HostWin = BaseWindow & { resize(size: HostSize): void };
+
+/** Far outside every screen, so the window is never seen even when shown. */
+const OFF_SCREEN = -20000;
+
+/**
+ * Makes the background window: never focused, not in the taskbar or Alt+Tab, outside every screen. `offscreen`
+ * shows it without focus (it paints); `hidden` never shows it (the parked tab paints with its throttling off).
+ *
+ * @param size - The page size.
+ * @param mode - The painting way (background-host.ts).
+ */
+function makeHostWindow(size: HostSize, mode: HostMode): HostWin {
+  const w = new BaseWindow({
+    show: false,
+    x: OFF_SCREEN,
+    y: OFF_SCREEN,
+    ...size,
+    frame: false,
+    skipTaskbar: true,
+    focusable: false,
+    ...(process.platform === "win32" ? { type: "toolbar" } : {}),
+  }) as HostWin;
+  w.resize = (s) => w.setBounds({ x: OFF_SCREEN, y: OFF_SCREEN, ...s });
+  // The tabs outlive the window: they are taken out first, so closing it never closes a page.
+  const destroy = w.destroy.bind(w);
+  w.destroy = () => {
+    for (const v of [...w.contentView.children]) w.contentView.removeChildView(v);
+    destroy();
+  };
+  // Shown without activation: never takes the focus from a game or another app.
+  if (mode === "offscreen") w.showInactive();
+  return w;
 }
