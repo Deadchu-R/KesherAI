@@ -225,7 +225,7 @@ const WARNING_TEXT: Record<string, { icon: string; title: () => string; text: (o
  * The self-transfer warning (a bottom sheet on the phone, a dialog on the computer): the two tickets, the time between
  * them, every risk, and "I read" before the buttons that open the tickets' pages.
  */
-function WarningSheet({ o, d, mode, onClose }: { o: FlightOption; d: FlightData; mode: CurrencyMode; onClose: () => void }) {
+export function WarningSheet({ o, d, mode, onClose }: { o: FlightOption; d: FlightData; mode: CurrencyMode; onClose: () => void }) {
   const [read, setRead] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
   const onCloseRef = useRef(onClose);

@@ -250,14 +250,15 @@ function rowFromFare(f: Fare): FlightRow {
  * @param siteRows - What the sites' pages gave.
  * @param signal - Stops the requests.
  * @param errors - Collects what failed.
+ * @param spread - Flexible dates: days each way around the asked pair (1-7, default 3), so cheaper nearby pairs show.
  * @returns The grid, or undefined when nothing priced a cell.
  */
-async function gridFor(q: FlightQuery, flights: FlightPricesService | undefined, useTp: boolean, siteRows: readonly FlightRow[], signal: AbortSignal, errors: string[]): Promise<FlightGrid | undefined> {
+async function gridFor(q: FlightQuery, flights: FlightPricesService | undefined, useTp: boolean, siteRows: readonly FlightRow[], signal: AbortSignal, errors: string[], spread = 3): Promise<FlightGrid | undefined> {
   const best = siteRows.filter((r) => r.currency === "USD").sort((a, b) => a.price - b.price)[0];
   const extra: GridEntry[] = best && q.return ? [{ depart: q.depart, back: q.return, price: best.price, source: best.source, transfers: best.out.stops, ...(best.airline ? { airline: best.airline } : {}), ...(best.url ? { url: best.url } : {}) }] : [];
   if (useTp && flights && q.return) {
     try {
-      const g = await flights.grid({ from: q.from, to: q.to, depart: q.depart, back: q.return }, signal, extra);
+      const g = await flights.grid({ from: q.from, to: q.to, depart: q.depart, back: q.return, spread }, signal, extra);
       errors.push(...g.errors);
       return Object.keys(g.grid.cells).length ? g.grid : undefined;
     } catch (e) {
@@ -266,7 +267,7 @@ async function gridFor(q: FlightQuery, flights: FlightPricesService | undefined,
   }
   if (!extra.length || !q.return) return undefined;
   const today = new Date().toISOString().slice(0, 10);
-  return buildGrid(gridAxes({ depart: q.depart, back: q.return, spread: 3, today }), extra, { depart: q.depart, back: q.return });
+  return buildGrid(gridAxes({ depart: q.depart, back: q.return, spread, today }), extra, { depart: q.depart, back: q.return });
 }
 
 /** @returns A model-facing error line for a thrown error. */
@@ -422,6 +423,7 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
           properties: {
             ...flightProps,
             sources: { type: "array", items: { type: "string", enum: [...FLIGHT_SOURCE_NAMES] }, description: "Which sources to ask: providers (airline APIs), travelpayouts, google, skyscanner, kayak. Default: all." },
+            spread_days: { type: "integer", minimum: 1, maximum: 7, description: "Flexible by ± this many days: the return trip's date grid covers them, so cheaper nearby pairs show (default 3)." },
           },
           required: ["to", "depart"],
         },
@@ -453,7 +455,8 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
           const rows = mergeFlightRows([provRows, siteRows, tpRows], ilsPerUsd);
           const errors = [...(prov?.errors ?? []), ...(useTp && tp === null ? ["Travelpayouts: the price lookup failed."] : [])];
           // A return trip also gets its date grid: Travelpayouts' prices around the days, plus the asked pair from the sites.
-          const grid = q.return ? await gridFor(q, d.flights, useTp, siteRows, ctx.signal, errors) : undefined;
+          const spread = Number.isInteger(input.spread_days) && (input.spread_days as number) >= 1 && (input.spread_days as number) <= 7 ? (input.spread_days as number) : 3;
+          const grid = q.return ? await gridFor(q, d.flights, useTp, siteRows, ctx.signal, errors, spread) : undefined;
           const result: FlightRowsResult = {
             query: q,
             rows,

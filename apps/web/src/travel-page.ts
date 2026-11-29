@@ -42,14 +42,21 @@ export interface FlightsForm {
   /** Flexible: the whole month, the cheapest days on a calendar, instead of one set date. */
   flexible: boolean;
   adults: number;
-  /** Self-transfer hubs for the calendar ("ATH, IST"); flexible only. */
+  /** Self-transfer hubs for the calendar ("ATH, IST"): flexible, or set days with `split`. */
   hubs: string;
+  /** Set days: also look for cheaper split tickets via a hub (the hubs above, or {@link DEFAULT_HUBS}). */
+  split?: boolean;
+  /** Set days, return trip: flexible by ± this many days (0 or unset: exactly; 1-7), so cheaper nearby pairs show. */
+  flex?: number;
   /** Sources to ask for the set-day search (providers, travelpayouts, google, skyscanner, kayak); empty = all. */
   sources?: string[];
 }
 
 /** Body of `/api/travel/search/flights` (the chat's `travel_search_flights`). */
-export interface FlightsExactBody { from: string; to: string; depart: string; return?: string; adults: number; sources?: string[] }
+export interface FlightsExactBody { from: string; to: string; depart: string; return?: string; adults: number; sources?: string[]; spread_days?: number }
+
+/** Hubs tried for split tickets when the user names none (common cheap self-transfer cities from Israel). */
+export const DEFAULT_HUBS: readonly string[] = ["ATH", "LCA", "IST"];
 /** Body of `/api/travel/search/flight-prices` (the chat's `flight_prices`). */
 export interface FlightsMonthBody { from: string; to: string; month: string; return_month?: string; currency2: "ILS"; hubs?: string[] }
 
@@ -73,6 +80,7 @@ export function buildFlights(f: FlightsForm, origin: string, now: number = Date.
   const day = today(now);
   const month: FlightsMonthBody = { from, to, month: "", currency2: "ILS" };
   if (uniq.length && f.flexible) month.hubs = uniq;
+  if (!f.flexible && f.split) month.hubs = (uniq.length ? uniq : DEFAULT_HUBS.filter((h) => h !== from && h !== to)).slice(0, 3);
   if (f.flexible) {
     if (!MONTH.test(f.depart)) return fail("month-needed");
     if (f.depart < day.slice(0, 7)) return fail("date-past");
@@ -89,6 +97,8 @@ export function buildFlights(f: FlightsForm, origin: string, now: number = Date.
   const exact: FlightsExactBody = { from, to, depart: f.depart, adults: Math.min(9, Math.max(1, Math.round(f.adults) || 1)) };
   if (f.back) exact.return = f.back;
   if (f.sources?.length) exact.sources = f.sources;
+  const flex = Math.round(f.flex ?? 0);
+  if (f.back && flex >= 1 && flex <= 7) exact.spread_days = flex;
   return { ok: true, body: { month, exact } };
 }
 

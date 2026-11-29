@@ -1,0 +1,19 @@
+/* "Best option" and "Split tickets" on the Travel page (TravelBest.tsx; boards TravelBestOption, TravelSplitTickets). */
+.tb { display: flex; flex-direction: column; gap: 10px; padding: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; min-width: 0; }
+.tb h3 { margin: 0; }
+.tb-open { align-self: flex-start; min-height: 44px; white-space: normal; height: auto; text-align: start; }
+.tb-add { align-items: flex-end; }
+.tb-add .travel-field { flex: 1 1 130px; }
+.tb-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.tb-card { display: flex; flex-direction: column; gap: 6px; padding: 12px; background: var(--bg); border: 1px solid var(--border); border-radius: 12px; min-width: 0; }
+.tb-card.top { border-color: var(--accent); }
+.tb-card.split { border-color: var(--warn, #c98a00); }
+.tb-rank { color: var(--accent); }
+.tb-score { margin-inline-start: auto; font-size: 13px; color: var(--text-2); }
+.tb-risk { color: var(--warn, #c98a00); border-color: var(--warn, #c98a00); font-size: 12px; }
+.tb-save { color: var(--ok, #2e9e5b); font-weight: 600; }
+.tb-credit { padding: 0; height: auto; }
+@media (max-width: 700px) {
+  .tb-list { grid-template-columns: 1fr; }
+  .tb-card button { min-height: 44px; }
+}

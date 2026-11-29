@@ -17,7 +17,7 @@
 import type { FlightGrid } from "./flight-grid.js";
 import type { EcbRates } from "./flights.js";
 import { moneyIn, onSite, pageLines, ReadCache, shortId, type PageRead, type PrivateReader } from "./site-read.js";
-import type { FlightOffer, FlightQuery } from "./types.js";
+import type { FlightOffer, FlightQuery, Layover } from "./types.js";
 
 /** The sites whose pages are read. */
 export type FlightSite = "google" | "skyscanner" | "kayak";
@@ -39,6 +39,8 @@ export interface RowLeg {
   /** Connections (0 = direct). */
   stops: number;
   minutes?: number;
+  /** Where each connection is and how long it waits (airline APIs give it; the sites' pages do not yet). */
+  layovers?: Layover[];
 }
 
 /** One flight option from any source. */
@@ -56,6 +58,8 @@ export interface FlightRow {
   currency: string;
   /** The same price in shekels, when a rate is known. */
   ils?: number;
+  /** A checked bag is included (true), not included (false); absent when the source does not say. */
+  bags?: boolean;
   /** A page to open (https, on the source's own site); never a booking made by KesherAI. */
   url?: string;
 }
@@ -294,8 +298,8 @@ const hhmm = (iso: string): string | undefined => /T(\d{2}:\d{2})/.exec(iso)?.[1
  * @param o - The provider's offer (the price for all passengers, in its currency, with the shekel price when known).
  */
 export function rowFromOffer(o: FlightOffer): FlightRow {
-  const leg = (l: FlightOffer["out"]): RowLeg => ({ ...(hhmm(l.departAt) ? { depart: hhmm(l.departAt)! } : {}), ...(hhmm(l.arriveAt) ? { arrive: hhmm(l.arriveAt)! } : {}), stops: l.stops, ...(l.minutes !== undefined ? { minutes: l.minutes } : {}) });
-  return { id: `${o.provider}-${o.id}`, source: o.provider, airline: `${o.airlineName} ${o.airline}`.trim(), ...(o.israeli ? { israeli: true } : {}), out: leg(o.out), ...(o.back ? { back: leg(o.back) } : {}), price: o.price, currency: o.currency, ...(o.ils !== undefined ? { ils: o.ils } : {}) };
+  const leg = (l: FlightOffer["out"]): RowLeg => ({ ...(hhmm(l.departAt) ? { depart: hhmm(l.departAt)! } : {}), ...(hhmm(l.arriveAt) ? { arrive: hhmm(l.arriveAt)! } : {}), stops: l.stops, ...(l.minutes !== undefined ? { minutes: l.minutes } : {}), ...(l.layovers?.length ? { layovers: l.layovers } : {}) });
+  return { id: `${o.provider}-${o.id}`, source: o.provider, airline: `${o.airlineName} ${o.airline}`.trim(), ...(o.israeli ? { israeli: true } : {}), out: leg(o.out), ...(o.back ? { back: leg(o.back) } : {}), price: o.price, currency: o.currency, ...(o.ils !== undefined ? { ils: o.ils } : {}), ...(o.checkedBags !== undefined ? { bags: o.checkedBags } : {}) };
 }
 
 /**

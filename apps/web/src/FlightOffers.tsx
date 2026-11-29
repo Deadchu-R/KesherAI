@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { getLocale } from "./i18n";
 import type { SecondCurrency } from "./flights-surface";
 import {
-  DAY_PARTS, SOURCE_NAMES, airlinesOf, amountText, applyFilters, cardOf, detailsOf, filtersOn, longestHours, noFilters, sortRows,
+  DAY_PARTS, SOURCE_NAMES, airlinesOf, layoverCitiesOf, amountText, applyFilters, cardOf, detailsOf, filtersOn, longestHours, noFilters, sortRows,
   type DayPart, type FlightCard, type FlightFilters, type FlightRowData, type FlightRowsData, type SortBy,
 } from "./flight-filters";
 import { L, dayText, openLabel, openPage } from "./travel-ui";
@@ -12,7 +12,8 @@ import "./flight-offers.css";
 /**
  * The flights found for set days, as cards with filters (design boards TravelFlightsFilters and TravelFlightCardDetails,
  * desktop + phone): chips and a slider that work with a thumb (direct only, up to N connections, longest total time,
- * parts of the day, airlines in and out, source), an order (best, cheapest, fastest, fewest connections), and for each
+ * parts of the day, airlines in and out, source, checked bag, layover length and city, the "adventurer" long-stopover
+ * mode), an order (best, cheapest, fastest, fewest connections), and for each
  * option a card (airline, times, connections, flying time, price per person and for the group, source) that opens a
  * details sheet (legs, what the source does not say, where to open it). All of it runs on the rows already fetched, so
  * nothing needs the chat or the server again. KesherAI never books: the sheet's buttons open the source's page.
@@ -55,7 +56,14 @@ function Card({ r, adults, second, tag, onOpen }: { r: FlightRowData; adults: nu
         <span className="fo-times" dir="ltr">{c.times || "—"}</span>
         <span className="small muted"><bdi>{stopsText(c.stops)}</bdi>{c.duration ? <> · <bdi dir="ltr">{c.duration}</bdi></> : null}</span>
         {c.backTimes && <span className="small muted">{L("חזרה", "Back")} <bdi dir="ltr">{c.backTimes}</bdi></span>}
+        {c.via && <span className="small muted">{L("חיבור", "Via")} <bdi dir="ltr">{c.via}</bdi></span>}
       </span>
+      {(c.stopover || c.bags !== undefined) && (
+        <span className="fl-row fo-badges">
+          {c.stopover && <span className="fl-chip acc">🏙 {L(`בונוס: ${c.stopover.hours} שעות ב-`, `Bonus: ${c.stopover.hours} h in `)}<bdi dir="ltr">{c.stopover.at}</bdi></span>}
+          {c.bags !== undefined && <span className={`fl-chip${c.bags ? "" : " fo-out"}`}>🧳 {c.bags ? L("מזוודה כלולה", "Checked bag") : L("בלי מזוודה", "No checked bag")}</span>}
+        </span>
+      )}
       <span className="fo-price">
         <span><Amt a={c.person} second={second} /> <small className="muted">{L("לנוסע", "per person")}</small></span>
         {adults > 1 && <span className="small muted">{L(`ל-${adults} נוסעים`, `for ${adults} passengers`)}: <Amt a={c.group} second={second} /></span>}
@@ -98,6 +106,7 @@ function Sheet({ r, data, second, onClose }: { r: FlightRowData; data: FlightRow
             <div className="fl-grow">
               <b dir="ltr">{l.depart ? (l.arrive ? `${l.depart} → ${l.arrive}` : l.depart) : "—"}</b>
               <div className="small muted"><bdi>{dayText(l.label === "out" ? data.query.depart : data.query.return ?? data.query.depart)}</bdi> · <bdi>{stopsText(l.stops)}</bdi>{l.duration ? <> · <bdi dir="ltr">{l.duration}</bdi></> : null}</div>
+              {l.via.length > 0 && <div className="small muted">{L("המתנה ב-", "Waits in")} <bdi dir="ltr">{l.via.join(" · ")}</bdi></div>}
             </div>
           </div>
         ))}
@@ -105,6 +114,8 @@ function Sheet({ r, data, second, onClose }: { r: FlightRowData; data: FlightRow
           <span><Amt a={d.card.person} second={second} /> <small className="muted">{L("לנוסע", "per person")}</small></span>
           {adults > 1 && <span><Amt a={d.card.group} second={second} /> <small className="muted">{L(`ל-${adults} נוסעים`, `for ${adults} passengers`)}</small></span>}
           <span className="small muted">{L("מקור", "Source")}: <bdi>{SOURCE_NAMES[d.card.source] ?? d.card.source}</bdi></span>
+          {d.card.bags !== undefined && <span className="small">🧳 {d.card.bags ? L("מזוודה לבטן כלולה לכל נוסע", "A checked bag is included for each passenger") : L("מזוודה לבטן לא כלולה", "No checked bag included")}</span>}
+          {d.card.stopover && <span className="small">🏙 {L(`עצירה ארוכה: ${d.card.stopover.hours} שעות ב-`, `Long stopover: ${d.card.stopover.hours} h in `)}<bdi dir="ltr">{d.card.stopover.at}</bdi>{L(" — אפשר לצאת לעיר (בדקו ויזה).", " — time to see the city (check the visa).")}</span>}
         </div>
         <ul className="fo-notes small muted">{d.notes.map((n) => <li key={n}>{NOTE[n]}</li>)}</ul>
         <div className="fl-row">
@@ -128,6 +139,8 @@ export function FlightOffers({ data, second }: { data: FlightRowsData; second?: 
   const adults = data.query.adults;
   const airlines = useMemo(() => airlinesOf(data.rows), [data.rows]);
   const top = useMemo(() => longestHours(data.rows), [data.rows]);
+  const cities = useMemo(() => layoverCitiesOf(data.rows), [data.rows]);
+  const hasBags = data.rows.some((r) => r.bags !== undefined);
   const shown = useMemo(() => sortRows(applyFilters(data.rows, f), by), [data.rows, f, by]);
   const cheapest = useMemo(() => sortRows(shown, "cheapest")[0]?.id, [shown]);
   const set = (p: Partial<FlightFilters>) => setF((x) => ({ ...x, ...p }));
@@ -138,6 +151,15 @@ export function FlightOffers({ data, second }: { data: FlightRowsData; second?: 
     const s = airlineState(name);
     set({ include: s === "off" ? [...f.include, name] : f.include.filter((x) => x !== name), exclude: s === "in" ? [...f.exclude, name] : f.exclude.filter((x) => x !== name) });
   };
+  /** A layover-city chip: off, connect only here, never here. */
+  const viaState = (at: string) => (f.viaIn?.includes(at) ? "in" : f.viaOut?.includes(at) ? "out" : "off");
+  const cycleVia = (at: string) => {
+    const s = viaState(at);
+    const inn = f.viaIn ?? [];
+    const out = f.viaOut ?? [];
+    set({ viaIn: s === "off" ? [...inn, at] : inn.filter((x) => x !== at), viaOut: s === "in" ? [...out, at] : out.filter((x) => x !== at) });
+  };
+  const hours = (v: string) => (v === "" ? undefined : Number(v));
   const sources = [...new Set(data.rows.map((r) => r.source))];
   const n = filtersOn(f);
   const sel = data.rows.find((r) => r.id === open);
@@ -151,6 +173,8 @@ export function FlightOffers({ data, second }: { data: FlightRowsData; second?: 
       <div className="fl-row" role="group" aria-label={L("סינון", "Filters")}>
         <button type="button" className={`fl-chip${f.direct ? " on" : ""}`} aria-pressed={f.direct} onClick={() => set({ direct: !f.direct })}>{L("ישירות בלבד", "Direct only")}</button>
         {([1, 2] as const).map((k) => <button key={k} type="button" className={`fl-chip${!f.direct && f.maxStops === k ? " on" : ""}`} aria-pressed={!f.direct && f.maxStops === k} disabled={f.direct} onClick={() => set({ maxStops: f.maxStops === k ? undefined : k })}>{L(`עד ${k} עצירות`, `Up to ${k} stop${k > 1 ? "s" : ""}`)}</button>)}
+        <button type="button" className={`fl-chip${f.adventurer ? " on" : ""}`} aria-pressed={!!f.adventurer} title={L("עצירה של 12–72 שעות בעיר אחת: ביקור בונוס", "A 12–72 h stopover in one city: a bonus visit")} onClick={() => set({ adventurer: !f.adventurer })}>🏙 {L("הרפתקן", "Adventurer")}</button>
+        <button type="button" className={`fl-chip${f.bags ? " on" : ""}`} aria-pressed={!!f.bags} title={hasBags ? undefined : L("המקורות כאן לא אומרים מה כלול", "These sources do not say what is included")} onClick={() => set({ bags: !f.bags })}>🧳 {L("מזוודה כלולה", "Checked bag")}</button>
         <button type="button" className={`fl-chip${more ? " on" : ""}`} aria-expanded={more} onClick={() => setMore(!more)}>{L("עוד סינונים", "More filters")}{n ? <> · <bdi>{n}</bdi></> : null}</button>
         {n > 0 && <button type="button" className="ghost" onClick={() => setF(noFilters())}>{L("נקה", "Clear")}</button>}
       </div>
@@ -170,6 +194,20 @@ export function FlightOffers({ data, second }: { data: FlightRowsData; second?: 
             <span className="small muted fo-lab">{L("נוחתת", "Arrives")}</span>
             {DAY_PARTS.map((p) => <button key={p} type="button" className={`fl-chip${f.arriveParts.includes(p) ? " on" : ""}`} aria-pressed={f.arriveParts.includes(p)} onClick={() => set({ arriveParts: toggle(f.arriveParts, p) })}>{PART_TEXT[p]()}</button>)}
           </div>
+          <div className="fl-row" role="group" aria-label={L("אורך ההמתנה בחיבור", "Layover length")}>
+            <span className="small muted fo-lab">{L("המתנה", "Layover")}</span>
+            <label className="small">{L("לפחות", "at least")} <select value={f.layoverMin ?? ""} onChange={(e) => set({ layoverMin: hours(e.target.value) })}><option value="">—</option>{[1, 2, 3, 6, 12].map((h) => <option key={h} value={h}>{h} {L("ש׳", "h")}</option>)}</select></label>
+            <label className="small">{L("לכל היותר", "at most")} <select value={f.layoverMax ?? ""} onChange={(e) => set({ layoverMax: hours(e.target.value) })}><option value="">—</option>{[2, 3, 4, 6, 12, 24].map((h) => <option key={h} value={h}>{h} {L("ש׳", "h")}</option>)}</select></label>
+          </div>
+          {cities.length > 0 && (
+            <div className="fl-row" role="group" aria-label={L("עיר החיבור", "Layover city")}>
+              <span className="small muted fo-lab">{L("דרך", "Via")}</span>
+              {cities.map((c) => {
+                const s = viaState(c.at);
+                return <button key={c.at} type="button" className={`fl-chip${s === "in" ? " on" : ""}${s === "out" ? " fo-out" : ""}`} aria-pressed={s !== "off"} title={L("הקשה: רק דרך העיר הזו, שוב: לא דרכה", "Tap: only via this city, again: never via it")} onClick={() => cycleVia(c.at)}>{s === "out" ? "⊘ " : ""}<bdi dir="ltr">{c.at}</bdi> <bdi>{c.count}</bdi></button>;
+              })}
+            </div>
+          )}
           {airlines.length > 1 && (
             <div className="fl-row" role="group" aria-label={L("חברות תעופה", "Airlines")}>
               <span className="small muted fo-lab">{L("חברות", "Airlines")}</span>
@@ -187,6 +225,7 @@ export function FlightOffers({ data, second }: { data: FlightRowsData; second?: 
           )}
         </div>
       )}
+      {f.adventurer && <p className="small muted">{L("מצב הרפתקן: רק טיסות שהמקור אומר שיש בהן עצירה של 12–72 שעות בעיר אחת. עוד אפשרויות כאלה ב\"כרטיסים נפרדים\" למטה.", "Adventurer mode: only flights whose source says they stop 12–72 h in one city. More of these under \"Split tickets\" below.")}</p>}
       <p className="small muted" role="status" aria-live="polite"><bdi>{shown.length}</bdi> {L("מתוך", "of")} <bdi>{data.rows.length}</bdi> {L("אפשרויות", "options")}</p>
       {shown.length ? (
         <div className="fo-list">{shown.map((r, i) => <Card key={r.id} r={r} adults={adults} second={second} tag={by === "best" && i === 0 ? L("הכי משתלם", "Best") : r.id === cheapest && by !== "cheapest" ? L("הכי זול", "Cheapest") : by === "cheapest" && i === 0 ? L("הכי זול", "Cheapest") : undefined} onOpen={() => setOpen(r.id)} />)}</div>

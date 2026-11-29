@@ -33,6 +33,14 @@ export interface Leg {
   stops: number;
   /** Flying time in minutes, when the provider says. */
   minutes?: number;
+  /** The connections in order (city or airport code and the wait), when the provider gives its segments. */
+  layovers?: Layover[];
+}
+
+/** One connection: where (IATA airport code) and how long the wait is, minutes (when both times are known). */
+export interface Layover {
+  at: string;
+  minutes?: number;
 }
 
 /** A flight offer as a provider gives it, with the price converted to shekels when a rate is known. */
@@ -51,6 +59,8 @@ export interface FlightOffer {
   ils?: number;
   out: Leg;
   back?: Leg;
+  /** True: a checked bag is included for every passenger on every flight; false: it is not; absent: the provider does not say. */
+  checkedBags?: boolean;
 }
 
 /** A stay offer (one hotel, total price for the whole stay). */
@@ -117,6 +127,30 @@ export function isoMinutes(d: unknown): number | undefined {
   const m = typeof d === "string" ? /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?$/.exec(d) : null;
   if (!m) return undefined;
   return Number(m[1] ?? 0) * 1440 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0);
+}
+
+/** @returns Minutes from one local ISO time to another at the same airport (the offset is ignored: both are local there). */
+export function localGapMinutes(from: string, to: string): number | undefined {
+  const t = (v: string) => (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(v) ? Date.parse(`${v.slice(0, 16)}:00Z`) : NaN);
+  const m = (t(to) - t(from)) / 60_000;
+  return Number.isFinite(m) && m >= 0 ? Math.round(m) : undefined;
+}
+
+/**
+ * The connections of a leg from its segments: where each segment lands (but the last) and the wait until the next one leaves.
+ *
+ * @param segs - The segments in order: the airport each lands at, its local arrival time and its local departure time.
+ * @returns The layovers (empty for a direct leg).
+ */
+export function layoversOf(segs: ReadonlyArray<{ lands: string; arriveAt: string; departAt: string }>): Layover[] {
+  const out: Layover[] = [];
+  for (let i = 0; i < segs.length - 1; i++) {
+    const at = segs[i]!.lands.toUpperCase();
+    if (!/^[A-Z]{3}$/.test(at)) continue;
+    const minutes = localGapMinutes(segs[i]!.arriveAt, segs[i + 1]!.departAt);
+    out.push({ at, ...(minutes !== undefined ? { minutes } : {}) });
+  }
+  return out;
 }
 
 /** @returns The value as an object, or an empty one (for reading provider JSON without trusting it). */

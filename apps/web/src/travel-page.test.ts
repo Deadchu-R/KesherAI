@@ -109,3 +109,20 @@ test("page registration: #/travel opens in the chat as an app page, named in bot
   assert.equal(parsePageRef("#/travel/x"), undefined);
   assert.equal(parsePageRef("#/travel?q=1"), undefined);
 });
+
+test("flights: ± days go to the set-date search as spread_days (return trips only); split tickets add hubs to the month search", () => {
+  const r = buildFlights(flights({ flex: 3, split: true }), "TLV", NOW);
+  assert.ok(r.ok);
+  assert.equal(r.body.exact?.spread_days, 3);
+  assert.deepEqual(r.body.month.hubs, ["ATH", "LCA", "IST"]);
+  const own = buildFlights(flights({ split: true, hubs: "vie, bud" }), "TLV", NOW);
+  assert.ok(own.ok);
+  assert.deepEqual(own.body.month.hubs, ["VIE", "BUD"]);
+  const oneWay = buildFlights(flights({ back: "", flex: 3 }), "TLV", NOW);
+  assert.ok(oneWay.ok);
+  assert.equal(oneWay.body.exact?.spread_days, undefined);
+  // Without split, set days never ask for hubs (even when the field has some).
+  const none = buildFlights(flights({ hubs: "ATH" }), "TLV", NOW);
+  assert.ok(none.ok);
+  assert.equal(none.body.month.hubs, undefined);
+});

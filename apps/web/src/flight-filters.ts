@@ -3,10 +3,17 @@
  * network, so every rule is tested alone. The rows come from `POST /api/travel/search/flights` (core `flight-sites.ts`
  * `FlightRowsResult`: airline APIs, Travelpayouts and the sites read in the private browser, each row with its source).
  * Filtering works on what a row says (times, stops, duration, airline); a row that does not say a thing (no duration)
- * is never hidden by a filter on it. Layover length, long stopovers, bags and weather are not in the rows yet (WORK_LIST).
+ * is never hidden by a filter on it, with one exception: the "adventurer" mode looks for long stopovers, so it shows
+ * only rows that say they have one. Layovers and bags come from the airline APIs; the sites' pages do not give them yet.
  * KesherAI never books: a card's buttons open the source's page.
  */
 import { priceText, safeFlightUrl, type SecondCurrency } from "./flights-surface";
+
+/** One connection: the airport code and the wait in minutes (when known). */
+export interface LayoverData {
+  at: string;
+  minutes?: number;
+}
 
 /** One direction of a row ("HH:MM" local times; unknown parts left out). */
 export interface RowLegData {
@@ -14,6 +21,8 @@ export interface RowLegData {
   arrive?: string;
   stops: number;
   minutes?: number;
+  /** The connections, when the source gives them. */
+  layovers?: LayoverData[];
 }
 
 /** One flight option from any source. */
@@ -27,6 +36,8 @@ export interface FlightRowData {
   price: number;
   currency: string;
   ils?: number;
+  /** A checked bag is included (true) or not (false); absent: the source does not say. */
+  bags?: boolean;
   url?: string;
 }
 
@@ -49,7 +60,8 @@ const TIME = /^\d{2}:\d{2}$/;
 /** @returns A leg with only the fields the page reads, or undefined. */
 function leg(v: unknown): RowLegData | undefined {
   if (!isObj(v) || !num(v.stops) || v.stops < 0) return undefined;
-  return { stops: Math.floor(v.stops), ...(typeof v.depart === "string" && TIME.test(v.depart) ? { depart: v.depart } : {}), ...(typeof v.arrive === "string" && TIME.test(v.arrive) ? { arrive: v.arrive } : {}), ...(num(v.minutes) && v.minutes > 0 ? { minutes: v.minutes } : {}) };
+  const lay = Array.isArray(v.layovers) ? v.layovers.filter((l): l is Record<string, unknown> => isObj(l) && typeof l.at === "string" && /^[A-Z]{3}$/.test(l.at)).slice(0, 4).map((l): LayoverData => ({ at: l.at as string, ...(num(l.minutes) && l.minutes >= 0 ? { minutes: l.minutes } : {}) })) : [];
+  return { ...(lay.length ? { layovers: lay } : {}), stops: Math.floor(v.stops), ...(typeof v.depart === "string" && TIME.test(v.depart) ? { depart: v.depart } : {}), ...(typeof v.arrive === "string" && TIME.test(v.arrive) ? { arrive: v.arrive } : {}), ...(num(v.minutes) && v.minutes > 0 ? { minutes: v.minutes } : {}) };
 }
 
 /**
@@ -67,7 +79,7 @@ export function parseFlightRows(raw: unknown): FlightRowsData | undefined {
     const out = leg(r.out);
     if (!out) continue;
     const back = leg(r.back);
-    rows.push({ id: r.id, source: r.source, airline: typeof r.airline === "string" ? r.airline : "", ...(r.israeli === true ? { israeli: true } : {}), out, ...(back ? { back } : {}), price: r.price, currency: r.currency, ...(num(r.ils) ? { ils: r.ils } : {}), ...(typeof r.url === "string" ? { url: r.url } : {}) });
+    rows.push({ id: r.id, source: r.source, airline: typeof r.airline === "string" ? r.airline : "", ...(r.israeli === true ? { israeli: true } : {}), out, ...(back ? { back } : {}), price: r.price, currency: r.currency, ...(num(r.ils) ? { ils: r.ils } : {}), ...(typeof r.bags === "boolean" ? { bags: r.bags } : {}), ...(typeof r.url === "string" ? { url: r.url } : {}) });
   }
   return {
     query: { from: q.from as string, to: q.to as string, depart: q.depart as string, ...(typeof q.return === "string" ? { return: q.return } : {}), adults: num(q.adults) ? q.adults : 1, cabin: typeof q.cabin === "string" ? q.cabin : "economy" },
@@ -118,10 +130,53 @@ export interface FlightFilters {
   exclude: string[];
   /** Only these sources (airline APIs, Travelpayouts, sites). */
   sources: string[];
+  /** A checked bag included (rows that say "not included" are hidden). */
+  bags?: boolean;
+  /** Every connection's wait at least / at most this many hours (when the row says). */
+  layoverMin?: number;
+  layoverMax?: number;
+  /** Connect in one of these airports (a row with connections elsewhere is hidden), and never in these. */
+  viaIn?: string[];
+  viaOut?: string[];
+  /** "Adventurer": only rows with a long stopover (12-72 h in one city), shown as a bonus city visit. */
+  adventurer?: boolean;
 }
+
+/** A stopover this long counts as a bonus city visit (hours, inclusive). */
+export const STOPOVER_MIN_H = 12;
+export const STOPOVER_MAX_H = 72;
 
 /** @returns No filter on. */
 export const noFilters = (): FlightFilters => ({ direct: false, departParts: [], arriveParts: [], include: [], exclude: [], sources: [] });
+
+/** @returns Every connection of a row, out then back (only what the source says). */
+export const layoversOf = (r: FlightRowData): LayoverData[] => [...(r.out.layovers ?? []), ...(r.back?.layovers ?? [])];
+
+/** @returns Whether the row's connections are all known (each leg lists one per stop). */
+const layoversKnown = (r: FlightRowData): boolean => (r.out.layovers?.length ?? 0) === r.out.stops && (!r.back || (r.back.layovers?.length ?? 0) === r.back.stops);
+
+/**
+ * The long stopover of a row: the longest connection of 12-72 h, a bonus visit to that city.
+ *
+ * @param r - The row.
+ * @returns The stopover, or undefined when there is none (or the source does not say).
+ */
+export function stopoverOf(r: FlightRowData): { at: string; hours: number } | undefined {
+  let best: { at: string; hours: number } | undefined;
+  for (const l of layoversOf(r)) {
+    if (l.minutes === undefined) continue;
+    const h = l.minutes / 60;
+    if (h >= STOPOVER_MIN_H && h <= STOPOVER_MAX_H && (!best || h > best.hours)) best = { at: l.at, hours: Math.round(h) };
+  }
+  return best;
+}
+
+/** @returns The airport codes the rows connect in, by how many rows (for the layover-city chips). */
+export function layoverCitiesOf(rows: readonly FlightRowData[]): Array<{ at: string; count: number }> {
+  const m = new Map<string, number>();
+  for (const r of rows) for (const at of new Set(layoversOf(r).map((l) => l.at))) m.set(at, (m.get(at) ?? 0) + 1);
+  return [...m].map(([at, count]) => ({ at, count })).sort((a, b) => b.count - a.count || a.at.localeCompare(b.at));
+}
 
 /** @returns The most connections of a row, either way. */
 export const stopsOf = (r: FlightRowData): number => Math.max(r.out.stops, r.back?.stops ?? 0);
@@ -155,13 +210,22 @@ export function applyFilters(rows: readonly FlightRowData[], f: FlightFilters): 
     if (f.include.length && !f.include.some((a) => sameAirline(r.airline, a))) return false;
     if (f.exclude.some((a) => sameAirline(r.airline, a))) return false;
     if (f.sources.length && !f.sources.includes(r.source)) return false;
+    if (f.bags && r.bags === false) return false;
+    const lays = layoversOf(r);
+    const waits = lays.map((l) => l.minutes).filter((m): m is number => m !== undefined);
+    if (f.layoverMin !== undefined && waits.some((m) => m < f.layoverMin! * 60)) return false;
+    if (f.layoverMax !== undefined && waits.some((m) => m > f.layoverMax! * 60)) return false;
+    if (f.viaOut?.length && lays.some((l) => f.viaOut!.includes(l.at))) return false;
+    // "Connect in": a row with connections must connect only there (when it says where); a direct row has none to break it.
+    if (f.viaIn?.length && stopsOf(r) > 0 && layoversKnown(r) && lays.some((l) => !f.viaIn!.includes(l.at))) return false;
+    if (f.adventurer && !stopoverOf(r)) return false;
     return true;
   });
 }
 
 /** @returns How many filters are on (for the "Clear" button and the badge). */
 export function filtersOn(f: FlightFilters): number {
-  return [f.direct, f.maxStops !== undefined && !f.direct, f.maxHours !== undefined, f.departParts.length > 0, f.arriveParts.length > 0, f.include.length > 0, f.exclude.length > 0, f.sources.length > 0].filter(Boolean).length;
+  return [f.direct, f.maxStops !== undefined && !f.direct, f.maxHours !== undefined, f.departParts.length > 0, f.arriveParts.length > 0, f.include.length > 0, f.exclude.length > 0, f.sources.length > 0, !!f.bags, f.layoverMin !== undefined || f.layoverMax !== undefined, !!f.viaIn?.length || !!f.viaOut?.length, !!f.adventurer].filter(Boolean).length;
 }
 
 /** @returns The airlines in the rows, by how many rows each has (names as the sources give them). */
@@ -252,13 +316,21 @@ export interface FlightCard {
   group: Amount;
   /** True when the group price is the person price times the passengers (a per-passenger source). */
   perPersonSource: boolean;
+  /** "ATH 2h10 · VIE 1h05" (the connections the source names), or "". */
+  via: string;
+  /** Checked bag included / not / unknown. */
+  bags?: boolean;
+  /** A long stopover (12-72 h): a bonus city visit. */
+  stopover?: { at: string; hours: number };
 }
 
 /** @returns The data of one card. */
 export function cardOf(r: FlightRowData, adults: number): FlightCard {
   const p = pricesOf(r, adults);
   const t = (l: RowLegData | undefined) => (l?.depart ? (l.arrive ? `${l.depart} → ${l.arrive}` : l.depart) : "");
-  return { id: r.id, airline: r.airline, israeli: !!r.israeli, source: r.source, times: t(r.out), backTimes: t(r.back), stops: stopsOf(r), duration: durationText(totalMinutes(r)), person: p.person, group: p.group, perPersonSource: PER_PERSON.has(r.source) };
+  const so = stopoverOf(r);
+  const via = layoversOf(r).map((l) => (l.minutes === undefined ? l.at : `${l.at} ${durationText(l.minutes)}`)).join(" · ");
+  return { id: r.id, airline: r.airline, israeli: !!r.israeli, source: r.source, times: t(r.out), backTimes: t(r.back), stops: stopsOf(r), duration: durationText(totalMinutes(r)), person: p.person, group: p.group, perPersonSource: PER_PERSON.has(r.source), via, ...(r.bags !== undefined ? { bags: r.bags } : {}), ...(so ? { stopover: so } : {}) };
 }
 
 /** One leg in the details sheet. */
@@ -268,6 +340,8 @@ export interface DetailLeg {
   arrive?: string;
   stops: number;
   duration: string;
+  /** "ATH 2h10" per connection, when the source names them. */
+  via: string[];
 }
 
 /** What the details sheet shows. */
@@ -289,11 +363,13 @@ export interface FlightDetails {
  */
 export function detailsOf(r: FlightRowData, data: Pick<FlightRowsData, "query" | "links">): FlightDetails {
   const card = cardOf(r, data.query.adults);
-  const legs: DetailLeg[] = [{ label: "out", ...(r.out.depart ? { depart: r.out.depart } : {}), ...(r.out.arrive ? { arrive: r.out.arrive } : {}), stops: r.out.stops, duration: durationText(r.out.minutes) }];
-  if (r.back) legs.push({ label: "back", ...(r.back.depart ? { depart: r.back.depart } : {}), ...(r.back.arrive ? { arrive: r.back.arrive } : {}), stops: r.back.stops, duration: durationText(r.back.minutes) });
+  const via = (l: RowLegData) => (l.layovers ?? []).map((x) => (x.minutes === undefined ? x.at : `${x.at} ${durationText(x.minutes)}`));
+  const legs: DetailLeg[] = [{ label: "out", ...(r.out.depart ? { depart: r.out.depart } : {}), ...(r.out.arrive ? { arrive: r.out.arrive } : {}), stops: r.out.stops, duration: durationText(r.out.minutes), via: via(r.out) }];
+  if (r.back) legs.push({ label: "back", ...(r.back.depart ? { depart: r.back.depart } : {}), ...(r.back.arrive ? { arrive: r.back.arrive } : {}), stops: r.back.stops, duration: durationText(r.back.minutes), via: via(r.back) });
   const notes: FlightDetails["notes"] = [];
-  if (card.stops > 0) notes.push("layover-unknown");
-  notes.push("bags-unknown", card.perPersonSource ? "per-person" : "group-total", "never-books");
+  if (card.stops > 0 && !layoversKnown(r)) notes.push("layover-unknown");
+  if (r.bags === undefined) notes.push("bags-unknown");
+  notes.push(card.perPersonSource ? "per-person" : "group-total", "never-books");
   const links: FlightDetails["links"] = [];
   const own = safeFlightUrl(r.url);
   if (own) links.push({ label: SOURCE_NAMES[r.source] ?? r.source, url: own });

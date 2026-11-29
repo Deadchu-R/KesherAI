@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { amadeus } from "./amadeus.js";
 import { duffel } from "./duffel.js";
+import { rowFromOffer } from "./flight-sites.js";
 import { flightsText } from "./format.js";
 import { IlsRates, parseBoi } from "./ils.js";
 import { buildTravel } from "./index.js";
@@ -276,4 +277,32 @@ test("tools: trip_from_link reads the article with the fake fetcher and the fake
   assert.match((await run({ ...t, http }, { url: "https://example.com/trip" })).output, /could not be extracted/);
   assert.match((await run({ ...t, http }, { url: "" })).output, /url is required/);
   assert.match((await run({ ...t, http }, { url: "file:///x" })).output, /^Error: Only http/);
+});
+
+test("providers: layovers (city and wait) and the checked bag come from the segments; unknown stays unknown", async () => {
+  const seg = (dep: string, arr: string, lands: string) => ({ departure: { at: dep }, arrival: { at: arr, iataCode: lands }, carrierCode: "A3" });
+  const am = fakeHttp([
+    ["/v1/security/oauth2/token", () => ({ access_token: "tok", expires_in: 1799 })],
+    ["/v2/shopping/flight-offers", () => ({ data: [
+      { id: "1", validatingAirlineCodes: ["A3"], price: { currency: "EUR", grandTotal: "200" }, itineraries: [{ duration: "PT30H", segments: [seg("2027-03-12T06:00:00", "2027-03-12T08:00:00", "ATH"), seg("2027-03-13T10:30:00", "2027-03-13T12:00:00", "FCO")] }], travelerPricings: [{ fareDetailsBySegment: [{ includedCheckedBags: { quantity: 1 } }, { includedCheckedBags: { weight: 23 } }] }] },
+      { id: "2", validatingAirlineCodes: ["A3"], price: { currency: "EUR", grandTotal: "150" }, itineraries: [{ segments: [seg("2027-03-12T06:00:00", "2027-03-12T08:00:00", "FCO")] }], travelerPricings: [{ fareDetailsBySegment: [{ includedCheckedBags: { quantity: 0 } }] }] },
+      { id: "3", validatingAirlineCodes: ["A3"], price: { currency: "EUR", grandTotal: "120" }, itineraries: [{ segments: [seg("2027-03-12T06:00:00", "2027-03-12T08:00:00", "FCO")] }] },
+    ] })],
+  ]);
+  const a = await amadeus({ key: "K", secret: "S", host: "test", http: am.http, now: () => NOW }).searchFlights({ from: "TLV", to: "FCO", depart: "2027-03-12", adults: 1, cabin: "economy" });
+  assert.deepEqual(a[0]!.out.layovers, [{ at: "ATH", minutes: 26 * 60 + 30 }]);
+  assert.deepEqual(a.map((o) => o.checkedBags), [true, false, undefined]);
+  assert.equal(a[1]!.out.layovers, undefined);
+  const row = rowFromOffer(a[0]!);
+  assert.equal(row.bags, true);
+  assert.deepEqual(row.out.layovers, [{ at: "ATH", minutes: 1590 }]);
+  const du = fakeHttp([["/air/offer_requests", () => ({ data: { offers: [
+    { id: "o1", total_amount: "300", total_currency: "USD", owner: { iata_code: "W6" }, slices: [{ segments: [
+      { departing_at: "2027-03-12T02:00:00", arriving_at: "2027-03-12T04:00:00", destination: { iata_code: "BUD" }, passengers: [{ baggages: [{ type: "checked", quantity: 1 }] }] },
+      { departing_at: "2027-03-12T05:15:00", arriving_at: "2027-03-12T07:00:00", destination: { iata_code: "FCO" }, passengers: [{ baggages: [{ type: "carry_on", quantity: 1 }] }] },
+    ] }] },
+  ] } })]]);
+  const d = await duffel({ token: "t", http: du.http }).searchFlights({ from: "TLV", to: "FCO", depart: "2027-03-12", adults: 1, cabin: "economy" });
+  assert.deepEqual(d[0]!.out.layovers, [{ at: "BUD", minutes: 75 }]);
+  assert.equal(d[0]!.checkedBags, false, "a segment without a checked bag means not included");
 });

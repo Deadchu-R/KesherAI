@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import {
-  gridLayout, gridKey, gridRange, gridRequest, heatStep, parseGrid, priceText, safeFlightUrl, searchUrl, shiftView, tripDays, viewOf, withAdults, withSpread, withTripLength,
+  cheaperNearby, gridLayout, gridKey, gridRange, gridRequest, heatStep, parseGrid, priceText, safeFlightUrl, searchUrl, shiftView, tripDays, viewOf, withAdults, withSpread, withTripLength,
   type CurrencyMode, type FlightGridData, type GridCellData, type GridView, type SecondCurrency,
 } from "./flights-surface";
 import { getLocale } from "./i18n";
@@ -117,6 +117,7 @@ export function FlightGridView({ grid, from, to, second, onPick }: { grid: Fligh
   const layout = gridLayout(g.returnDates.length, width);
   const price = (c: GridCellData, m: CurrencyMode = mode) => priceText(c.price * adults, m, sec, getLocale(), true);
   const cell = picked ? g.cells[gridKey(picked.depart, picked.back)] : undefined;
+  const nearby = view.mode === "around" ? cheaperNearby(g, adults) : [];
   const label = view.mode === "around" && view.depart && view.back ? `${dayText(view.depart)} – ${dayText(view.back)}` : monthLabel(view.month ?? "");
 
   return (
@@ -181,6 +182,12 @@ export function FlightGridView({ grid, from, to, second, onPick }: { grid: Fligh
           </table>
         </div>
       </div>
+      {nearby.length > 0 && (
+        <div className="fl-row fg-near" role="group" aria-label={L("זול יותר בתאריכים קרובים", "Cheaper on nearby days")}>
+          <span className="small muted">💡 {L("זול יותר בתאריכים קרובים", "Cheaper nearby")}</span>
+          {nearby.map((n) => <button key={`${n.depart}${n.back}`} type="button" className="fl-chip acc" onClick={() => setPicked({ depart: n.depart, back: n.back })}><bdi>{dayText(n.depart)}</bdi>→<bdi>{dayText(n.back)}</bdi> · −<bdi>{priceText(n.saving, mode, sec, getLocale(), true).main}</bdi></button>)}
+        </div>
+      )}
       <div className="fl-legend" aria-hidden="true"><span>{L("זול", "cheap")}</span><i /><span>{L("יקר", "expensive")}</span></div>
       <p className="small muted">{L("כל תא הוא הלוך-חזור הזול ביותר לזוג תאריכים. ★ = הזול ביותר, מסגרת = התאריכים שבחרת, — = אין מחיר. הקשה על תא מציגה אותו.", "Each cell is the cheapest round trip for a pair of days. ★ = cheapest, outline = the days you chose, — = no price. Tap a cell to see it.")}</p>
       {picked && cell && (

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { secondFrom, airlinesOf, applyFilters, cardOf, dayPartOf, detailsOf, durationText, filtersOn, longestHours, noFilters, parseFlightRows, pricesOf, sortRows, stopsOf, totalMinutes, type FlightFilters, type FlightRowData } from "./flight-filters";
+import { layoverCitiesOf, layoversOf, stopoverOf, secondFrom, airlinesOf, applyFilters, cardOf, dayPartOf, detailsOf, durationText, filtersOn, longestHours, noFilters, parseFlightRows, pricesOf, sortRows, stopsOf, totalMinutes, type FlightFilters, type FlightRowData } from "./flight-filters";
 
 const row = (id: string, over: Partial<FlightRowData> = {}): FlightRowData => ({ id, source: "google", airline: "Wizz Air", out: { depart: "06:10", arrive: "09:05", stops: 0, minutes: 235 }, price: 200, currency: "USD", ils: 720, ...over });
 const ROWS = [
@@ -104,4 +104,53 @@ test("second currency: the shekel rate the rows imply, from a USD row with both 
   assert.deepEqual(secondFrom([ROWS[2]!, ROWS[0]!]), { currency: "ILS", rate: 3.6, date: "", stale: false });
   assert.equal(secondFrom([ROWS[2]!]), undefined);
   assert.equal(secondFrom([]), undefined);
+});
+
+const LAY: FlightRowData[] = [
+  { id: "d", source: "amadeus", airline: "El Al", out: { stops: 0, minutes: 240 }, price: 400, currency: "USD", bags: true },
+  { id: "short", source: "amadeus", airline: "Aegean", out: { stops: 1, minutes: 400, layovers: [{ at: "ATH", minutes: 70 }] }, price: 250, currency: "USD", bags: false },
+  { id: "long", source: "duffel", airline: "Turkish", out: { stops: 1, minutes: 1900, layovers: [{ at: "IST", minutes: 26 * 60 }] }, back: { stops: 1, layovers: [{ at: "VIE", minutes: 120 }] }, price: 230, currency: "USD", bags: true },
+  { id: "site", source: "google", airline: "Wizz", out: { stops: 1, minutes: 500 }, price: 150, currency: "USD" },
+];
+const layIds = (f: Partial<FlightFilters>) => applyFilters(LAY, { ...noFilters(), ...f }).map((r) => r.id);
+
+test("flight filters: checked bag hides rows that say no bag, keeps the unknown ones", () => {
+  assert.deepEqual(layIds({ bags: true }), ["d", "long", "site"]);
+});
+
+test("flight filters: layover length min/max apply to every known wait; unknown waits are kept", () => {
+  assert.deepEqual(layIds({ layoverMin: 2 }), ["d", "long", "site"]);
+  assert.deepEqual(layIds({ layoverMax: 3 }), ["d", "short", "site"]);
+  assert.deepEqual(layIds({ layoverMin: 1.5, layoverMax: 30 }), ["d", "long", "site"]);
+});
+
+test("flight filters: layover city include / exclude", () => {
+  assert.deepEqual(layIds({ viaOut: ["IST"] }), ["d", "short", "site"]);
+  // Connect only in ATH: the IST/VIE row goes; direct and unknown-city rows stay.
+  assert.deepEqual(layIds({ viaIn: ["ATH"] }), ["d", "short", "site"]);
+  assert.deepEqual(layIds({ viaIn: ["IST", "VIE"] }), ["d", "long", "site"]);
+  assert.deepEqual(layoverCitiesOf(LAY), [{ at: "ATH", count: 1 }, { at: "IST", count: 1 }, { at: "VIE", count: 1 }]);
+});
+
+test("flight filters: adventurer shows only rows with a 12-72 h stopover, as a bonus city visit on the card", () => {
+  assert.deepEqual(layIds({ adventurer: true }), ["long"]);
+  assert.deepEqual(stopoverOf(LAY[2]!), { at: "IST", hours: 26 });
+  assert.equal(stopoverOf({ ...LAY[2]!, out: { stops: 1, layovers: [{ at: "IST", minutes: 80 * 60 }] }, back: undefined }), undefined);
+  const c = cardOf(LAY[2]!, 1);
+  assert.deepEqual(c.stopover, { at: "IST", hours: 26 });
+  assert.equal(c.via, "IST 26h00 · VIE 2h00");
+  assert.equal(c.bags, true);
+  assert.equal(layoversOf(LAY[0]!).length, 0);
+  assert.equal(filtersOn({ ...noFilters(), bags: true, layoverMax: 4, viaOut: ["IST"], adventurer: true }), 4);
+});
+
+test("flight details: known layovers and bags drop the 'unknown' notes and list the connections per leg", () => {
+  const d = detailsOf(LAY[2]!, { query: { from: "TLV", to: "FCO", depart: "2027-03-10", return: "2027-03-17", adults: 1, cabin: "economy" }, links: [] });
+  assert.deepEqual(d.notes, ["group-total", "never-books"]);
+  assert.deepEqual(d.legs.map((l) => l.via), [["IST 26h00"], ["VIE 2h00"]]);
+  assert.ok(detailsOf(LAY[3]!, { query: { from: "TLV", to: "FCO", depart: "2027-03-10", adults: 1, cabin: "economy" }, links: [] }).notes.includes("layover-unknown"));
+  // Layovers and bags survive the data check.
+  const p = parseFlightRows({ query: { from: "TLV", to: "FCO", depart: "2027-03-10" }, rows: [{ ...LAY[2], out: { ...LAY[2]!.out, layovers: [{ at: "IST", minutes: 1560 }, { at: "bad" }] } }] })!;
+  assert.deepEqual(p.rows[0]!.out.layovers, [{ at: "IST", minutes: 1560 }]);
+  assert.equal(p.rows[0]!.bags, true);
 });

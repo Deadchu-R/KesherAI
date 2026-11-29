@@ -3,14 +3,15 @@ import { api, ApiError } from "../api";
 import { FlightGridView } from "../FlightGridView";
 import { FlightOffers } from "../FlightOffers";
 import { parseFlightRows, secondFrom } from "../flight-filters";
-import { parseGrid } from "../flights-surface";
+import { parseFlightData, parseGrid } from "../flights-surface";
+import { BestOption, SplitTickets } from "../TravelBest";
 import { StaysPanel } from "../StaysSurface";
 import { ToursPanel } from "../ToursSurface";
 import { createConversation, toast } from "../library";
 import { getLocale } from "../i18n";
 import { L } from "../travel-ui";
 import {
-  FLIGHT_SOURCES, TRAVEL_TABS, buildFlights, buildLink, buildStays, buildTours, chatContext, panelItem, watchBody,
+  DEFAULT_HUBS, FLIGHT_SOURCES, TRAVEL_TABS, buildFlights, buildLink, buildStays, buildTours, chatContext, panelItem, watchBody,
   type Built, type FlightsForm, type FlightsExactBody, type StaysForm, type ToursForm, type TravelFormError, type TravelTab,
 } from "../travel-page";
 import "../flights.css";
@@ -146,7 +147,7 @@ function ExactResult({ found, onPick }: { found: Found; onPick: (depart: string,
 
 /** Tab 1: flights. Set dates give the airlines' offers (Amadeus or Duffel) and the month calendar (Travelpayouts). */
 function FlightsTab({ st, reload }: { st: TravelState; reload: () => void }) {
-  const [f, setF] = useState<FlightsForm>({ from: "", to: "", depart: "", back: "", flexible: false, adults: 1, hubs: "", sources: [] });
+  const [f, setF] = useState<FlightsForm>({ from: "", to: "", depart: "", back: "", flexible: false, adults: 1, hubs: "", sources: [], split: false, flex: 0 });
   const [month, goMonth, resetMonth] = useSearch();
   const [exact, goExact, resetExact] = useSearch();
   const [asked, setAsked] = useState<FlightsExactBody>();
@@ -180,6 +181,12 @@ function FlightsTab({ st, reload }: { st: TravelState; reload: () => void }) {
     setF(next);
     run(next);
   };
+  /** A trip from "best option": its destination and days, searched at once (no chat, no model). */
+  const pickTrip = (to: string, depart: string, back?: string) => {
+    const next = { ...f, flexible: false, to, depart, back: back ?? "" };
+    setF(next);
+    run(next);
+  };
   const addWatch = async () => {
     if (!asked) return;
     const found = await goWatch("watch", watchBody(asked, Number(limit)));
@@ -193,9 +200,18 @@ function FlightsTab({ st, reload }: { st: TravelState; reload: () => void }) {
         <Field label={f.flexible ? L("חודש יציאה", "Departure month") : L("יציאה", "Depart")}><input type={f.flexible ? "month" : "date"} min={f.flexible ? todayDate().slice(0, 7) : todayDate()} value={f.depart} onChange={(e) => set({ depart: e.target.value })} /></Field>
         <Field label={f.flexible ? L("חודש חזרה (לא חובה)", "Return month (optional)") : L("חזרה (לא חובה)", "Return (optional)")}><input type={f.flexible ? "month" : "date"} min={f.depart || undefined} value={f.back} onChange={(e) => set({ back: e.target.value })} /></Field>
         {!f.flexible && <Field label={L("נוסעים", "Passengers")}><input type="number" min={1} max={9} inputMode="numeric" value={f.adults} onChange={(e) => set({ adults: Number(e.target.value) })} /></Field>}
-        {f.flexible && <Field label={L("דרך ערים (חיבור עצמי, לא חובה)", "Via cities (self-transfer, optional)")} wide><input dir="ltr" value={f.hubs} placeholder="ATH, IST" onChange={(e) => set({ hubs: e.target.value })} /></Field>}
+        {!f.flexible && f.back && (
+          <Field label={L("גמישות בתאריכים", "Flexible dates")}>
+            <select value={f.flex ?? 0} onChange={(e) => set({ flex: Number(e.target.value) })}>
+              <option value={0}>{L("בדיוק", "Exact")}</option>
+              {[1, 2, 3, 5, 7].map((n) => <option key={n} value={n}>±{n} {L("ימים", "days")}</option>)}
+            </select>
+          </Field>
+        )}
+        {(f.flexible || f.split) && <Field label={L("דרך ערים (חיבור עצמי, לא חובה)", "Via cities (self-transfer, optional)")} wide><input dir="ltr" value={f.hubs} placeholder={f.flexible ? "ATH, IST" : DEFAULT_HUBS.join(", ")} onChange={(e) => set({ hubs: e.target.value })} /></Field>}
       </div>
       <label className="travel-check"><input type="checkbox" checked={f.flexible} onChange={(e) => set({ flexible: e.target.checked, depart: "", back: "" })} /> {L("גמיש: כל החודש, עם לוח מחירים", "Flexible: the whole month, with a price calendar")}</label>
+      {!f.flexible && <label className="travel-check"><input type="checkbox" checked={!!f.split} onChange={(e) => set({ split: e.target.checked })} /> {L("חפש גם כרטיסים נפרדים זולים יותר דרך עיר ביניים (עם הסיכון)", "Also look for cheaper split tickets via a hub (with the risk)")}</label>}
       {!f.flexible && (
         <div className="fl-row" role="group" aria-label={L("מקורות", "Sources")}>
           <span className="small muted">{L("מקורות", "Sources")}</span>
@@ -215,6 +231,11 @@ function FlightsTab({ st, reload }: { st: TravelState; reload: () => void }) {
             <>
               <h3>{L("הצעות לתאריכים שבחרת", "Offers for your dates")}</h3>
               <Result run={exact} keyName="Travelpayouts">{(r) => <ExactResult found={r} onPick={pick} />}</Result>
+              {asked && f.split && month.s === "done" && (() => {
+                const d = parseFlightData(month.found.surface?.data);
+                return d ? <SplitTickets data={d} depart={asked.depart} back={asked.return} flex={asked.spread_days ?? 0} /> : null;
+              })()}
+              {asked && <BestOption key={`${asked.to}${asked.depart}${asked.return ?? ""}`} from={asked.from} to={asked.to} depart={asked.depart} back={asked.return} adults={asked.adults} sources={asked.sources} onPick={pickTrip} />}
               {asked && hasOffers && (
                 <div className="fl-row travel-watch-add">
                   <Field label={L("להתריע גם כשהמחיר עד (₪)", "Also tell me at or under (₪)")}><input type="number" min={0} inputMode="numeric" dir="ltr" value={limit} onChange={(e) => setLimit(e.target.value)} /></Field>

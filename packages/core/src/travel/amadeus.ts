@@ -1,5 +1,5 @@
 import { airlineName, isIsraeli } from "./carriers.js";
-import { arr, isoMinutes, nightsBetween, obj, str, TravelError, type FlightOffer, type FlightQuery, type HttpFetch, type Leg, type StayOffer, type StayQuery, type TravelProvider } from "./types.js";
+import { arr, isoMinutes, layoversOf, nightsBetween, obj, str, TravelError, type FlightOffer, type FlightQuery, type HttpFetch, type Leg, type StayOffer, type StayQuery, type TravelProvider } from "./types.js";
 
 /**
  * Amadeus Self-Service (https://developers.amadeus.com): the user's own free key. OAuth2 client credentials; the test
@@ -73,7 +73,18 @@ export function amadeus(o: AmadeusOptions): TravelProvider {
     const first = obj(segs[0]?.departure);
     const last = obj(segs[segs.length - 1]?.arrival);
     const minutes = isoMinutes(obj(itin).duration);
-    return { departAt: str(first.at), arriveAt: str(last.at), stops: Math.max(0, segs.length - 1), ...(minutes !== undefined ? { minutes } : {}) };
+    const layovers = layoversOf(segs.map((s) => ({ lands: str(obj(s.arrival).iataCode), arriveAt: str(obj(s.arrival).at), departAt: str(obj(s.departure).at) })));
+    return { departAt: str(first.at), arriveAt: str(last.at), stops: Math.max(0, segs.length - 1), ...(minutes !== undefined ? { minutes } : {}), ...(layovers.length ? { layovers } : {}) };
+  }
+
+  /**
+   * Whether every traveller has a checked bag on every segment (`includedCheckedBags`: a quantity or a weight).
+   * @returns undefined when the offer does not say.
+   */
+  function checkedBags(offer: Record<string, unknown>): boolean | undefined {
+    const segs = arr(offer.travelerPricings).flatMap((t) => arr(obj(t).fareDetailsBySegment)).map(obj);
+    if (!segs.length || segs.some((s) => s.includedCheckedBags === undefined)) return undefined;
+    return segs.every((s) => Number(obj(s.includedCheckedBags).quantity ?? 0) > 0 || Number(obj(s.includedCheckedBags).weight ?? 0) > 0);
   }
 
   return {
@@ -91,6 +102,7 @@ export function amadeus(o: AmadeusOptions): TravelProvider {
         const price = Number(obj(d.price).grandTotal ?? obj(d.price).total);
         if (!itins.length || !(price > 0)) continue;
         const code = str(arr(d.validatingAirlineCodes)[0]) || str(obj(arr(obj(itins[0]).segments)[0]).carrierCode);
+        const bags = checkedBags(d);
         out.push({
           provider: "amadeus",
           id: str(d.id),
@@ -101,6 +113,7 @@ export function amadeus(o: AmadeusOptions): TravelProvider {
           currency: str(obj(d.price).currency) || "EUR",
           out: leg(itins[0]),
           ...(itins[1] ? { back: leg(itins[1]) } : {}),
+          ...(bags !== undefined ? { checkedBags: bags } : {}),
         });
       }
       return out;

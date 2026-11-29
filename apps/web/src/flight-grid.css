@@ -3,6 +3,8 @@
    steps of flights.css (.fl-h0 cheapest … .fl-h4 dearest). */
 .fg { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .fg-head { gap: 10px; }
+.fg-near { gap: 6px; }
+.fg-near .fl-chip { font-size: 12px; }
 .fg-busy { margin-inline-start: 4px; }
 .fg-step { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 .fg-step-l { color: var(--muted); }

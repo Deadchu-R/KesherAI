@@ -373,6 +373,26 @@ export function gridRange(g: FlightGridData, adults = 1): { lo: number; hi: numb
   return { lo: cheapest ? lo : 0, hi, ...(cheapest ? { cheapest } : {}) };
 }
 
+/**
+ * Flexible ± days: the date pairs on the grid that are cheaper than the pair the user chose, cheapest first, each with
+ * how much it saves (per the grid's price for one passenger, times `adults`).
+ *
+ * @param g - The grid (around mode, with `chosen`).
+ * @param adults - Passengers, 1-9.
+ * @param max - How many to return (default 3).
+ * @returns The cheaper pairs; empty when the chosen pair has no price or nothing is cheaper.
+ */
+export function cheaperNearby(g: FlightGridData, adults = 1, max = 3): Array<{ depart: string; back: string; price: number; saving: number }> {
+  const base = g.chosen ? g.cells[gridKey(g.chosen.depart, g.chosen.back)] : undefined;
+  if (!base) return [];
+  const out: Array<{ depart: string; back: string; price: number; saving: number }> = [];
+  for (const [k, c] of Object.entries(g.cells)) {
+    const [depart, back] = k.split("|") as [string, string];
+    if (c.price < base.price && back > depart) out.push({ depart, back, price: c.price * adults, saving: Math.round((base.price - c.price) * adults) });
+  }
+  return out.sort((a, b) => a.price - b.price || a.depart.localeCompare(b.depart)).slice(0, max);
+}
+
 /** Narrowest a cell may get, and the width of the sticky date column, in px (the phone scrolls sideways past these). */
 export const GRID_MIN_CELL = 62;
 export const GRID_HEAD = 76;

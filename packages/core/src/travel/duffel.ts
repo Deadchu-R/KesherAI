@@ -1,5 +1,5 @@
 import { airlineName, isIsraeli } from "./carriers.js";
-import { arr, isoMinutes, obj, str, TravelError, type FlightOffer, type FlightQuery, type HttpFetch, type Leg, type StayOffer, type TravelProvider } from "./types.js";
+import { arr, isoMinutes, layoversOf, obj, str, TravelError, type FlightOffer, type FlightQuery, type HttpFetch, type Leg, type StayOffer, type TravelProvider } from "./types.js";
 
 /**
  * Duffel (https://duffel.com), search only: the user's own access token (a "test" token gives sample data). KesherAI
@@ -22,7 +22,18 @@ export function duffel(o: { token: string; http: HttpFetch }): TravelProvider {
     const s = obj(slice);
     const segs = arr(s.segments).map(obj);
     const minutes = isoMinutes(s.duration);
-    return { departAt: str(segs[0]?.departing_at), arriveAt: str(segs[segs.length - 1]?.arriving_at), stops: Math.max(0, segs.length - 1), ...(minutes !== undefined ? { minutes } : {}) };
+    const layovers = layoversOf(segs.map((g) => ({ lands: str(obj(g.destination).iata_code), arriveAt: str(g.arriving_at), departAt: str(g.departing_at) })));
+    return { departAt: str(segs[0]?.departing_at), arriveAt: str(segs[segs.length - 1]?.arriving_at), stops: Math.max(0, segs.length - 1), ...(minutes !== undefined ? { minutes } : {}), ...(layovers.length ? { layovers } : {}) };
+  }
+
+  /**
+   * Whether every passenger has a checked bag on every segment (`segments[].passengers[].baggages`, type "checked").
+   * @returns undefined when the offer does not list the baggages.
+   */
+  function checkedBags(slices: unknown[]): boolean | undefined {
+    const pax = slices.flatMap((sl) => arr(obj(sl).segments)).flatMap((g) => arr(obj(g).passengers)).map(obj);
+    if (!pax.length || pax.some((p) => !Array.isArray(p.baggages))) return undefined;
+    return pax.every((p) => arr(p.baggages).some((b) => str(obj(b).type) === "checked" && Number(obj(b).quantity ?? 0) > 0));
   }
 
   return {
@@ -50,6 +61,7 @@ export function duffel(o: { token: string; http: HttpFetch }): TravelProvider {
         if (!slicesOut.length || !(price > 0)) continue;
         const owner = obj(d.owner);
         const code = str(owner.iata_code);
+        const bags = checkedBags(slicesOut);
         out.push({
           provider: "duffel",
           id: str(d.id),
@@ -60,6 +72,7 @@ export function duffel(o: { token: string; http: HttpFetch }): TravelProvider {
           currency: str(d.total_currency) || "USD",
           out: leg(slicesOut[0]),
           ...(slicesOut[1] ? { back: leg(slicesOut[1]) } : {}),
+          ...(bags !== undefined ? { checkedBags: bags } : {}),
         });
       }
       return out.sort((a, b) => a.price - b.price).slice(0, 20);

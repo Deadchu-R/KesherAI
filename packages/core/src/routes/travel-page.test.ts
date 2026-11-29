@@ -114,3 +114,38 @@ test("grid route: bad input is a 400, a missing key a 409 with code no-key, a se
   assert.equal(failed.statusCode, 502);
   assert.deepEqual(failed.json(), { error: "Travelpayouts: HTTP 500." });
 });
+
+test("travel page: best option searches each trip with the flights tool, adds the weather and ranks them", async () => {
+  const seen: Array<Record<string, unknown>> = [];
+  const rows = (to: string) => (to === "ATH" ? [{ id: "a", source: "google", airline: "Aegean", out: { stops: 0, minutes: 120 }, back: { stops: 0, minutes: 130 }, price: 200, currency: "USD", ils: 740 }] : to === "ROM" ? [{ id: "r", source: "google", airline: "Wizz", out: { stops: 1, minutes: 300 }, price: 180, currency: "USD", ils: 666 }] : []);
+  const flights = fake("travel_search_flights", (i) => ({ output: `Flights to ${String(i.to)}`, surface: { kind: "flight-offers", data: { query: i, rows: rows(String(i.to)) } } }), seen);
+  const weather = { place: async (code: string) => (code === "ATH" ? { lat: 1, lon: 2 } : undefined), forTrip: async () => ({ kind: "forecast" as const, score: 90, tempMax: 25, rainyDays: 0, days: 6 }) };
+  const a = Fastify();
+  travelPageRoutes(a, () => [flights], () => undefined, () => weather as never);
+  await a.ready();
+  const r = await a.inject({ method: "POST", url: "/api/travel/best", payload: { from: "tlv", adults: 2, options: [{ to: "ath", depart: "2027-05-01", return: "2027-05-06" }, { to: "ROM", depart: "2027-05-01" }, { to: "BCN", depart: "2027-05-02" }] } });
+  assert.equal(r.statusCode, 200);
+  const body = r.json() as { options: Array<{ to: string; rank: number; weather?: unknown; minutes?: number; reasons: string[] }>; errors: string[]; weatherCredit: string };
+  assert.deepEqual(seen.map((s) => [s.from, s.to, s.adults]), [["TLV", "ATH", 2], ["TLV", "ROM", 2], ["TLV", "BCN", 2]]);
+  // ROM is cheaper (price weighs 50 %); ATH is faster, direct, with a known weather.
+  assert.deepEqual(body.options.map((o) => o.to), ["ROM", "ATH", "BCN"]);
+  assert.equal(body.options[1]!.minutes, 250);
+  assert.ok(body.options[1]!.weather);
+  assert.ok(body.options[1]!.reasons.includes("fastest"));
+  assert.ok(body.options[0]!.reasons.includes("cheapest"));
+  assert.deepEqual(body.options[2]!.reasons, ["no-price", "weather-unknown"]);
+  assert.match(body.errors[0]!, /BCN 2027-05-02: no flights found/);
+  assert.match(body.weatherCredit, /Open-Meteo/);
+});
+
+test("travel page: best option refuses fewer than 2 or more than 6 trips, bad codes and a return before the departure", async () => {
+  const a = await app([fake("travel_search_flights", () => ({ output: "x" }))]);
+  const post = (payload: unknown) => a.inject({ method: "POST", url: "/api/travel/best", payload: payload as Record<string, unknown> });
+  assert.equal((await post({ options: [{ to: "ATH", depart: "2027-05-01" }] })).statusCode, 400);
+  assert.equal((await post({ options: Array.from({ length: 7 }, () => ({ to: "ATH", depart: "2027-05-01" })) })).statusCode, 400);
+  assert.equal((await post({ options: [{ to: "ATHX", depart: "2027-05-01" }, { to: "ROM", depart: "2027-05-01" }] })).statusCode, 400);
+  assert.equal((await post({ options: [{ to: "ATH", depart: "2027-05-05", return: "2027-05-01" }, { to: "ROM", depart: "2027-05-01" }] })).statusCode, 400);
+  // No flights tool: 404.
+  const none = await app([]);
+  assert.equal((await none.inject({ method: "POST", url: "/api/travel/best", payload: { options: [{ to: "ATH", depart: "2027-05-01" }, { to: "ROM", depart: "2027-05-01" }] } })).statusCode, 404);
+});

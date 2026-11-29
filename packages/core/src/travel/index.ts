@@ -8,6 +8,7 @@ import { TourSearchService } from "./tours.js";
 import { NO_KEY_TEXT, TravelService, type TravelSettings } from "./service.js";
 import { TravelWatches, type Watch } from "./watches.js";
 import type { FlightQuery, HttpFetch, StayQuery } from "./types.js";
+import { TripWeather } from "./weather.js";
 
 export { travelTools, TRAVEL_NOTE } from "./tools.js";
 export { TravelService, type TravelSettings } from "./service.js";
@@ -18,6 +19,7 @@ export { StaySearchService, type StaysResult } from "./stays.js";
 export { TourSearchService, type ToursResult } from "./tours.js";
 export { tripFromLink, tripFromLinkText, type TripFromLinkResult, type TripPlace } from "./trip-from-link.js";
 export type { PageRead, PrivateReader } from "./site-read.js";
+export { TripWeather } from "./weather.js";
 
 /** The real `fetch`, narrowed to what the adapters use. */
 export const realFetch: HttpFetch = (url, init) => fetch(url, { ...init, signal: init?.signal ?? AbortSignal.timeout(30_000) });
@@ -33,7 +35,7 @@ export const realFetch: HttpFetch = (url, init) => fetch(url, { ...init, signal:
  * @param notify - Sends a phone notification (title, body).
  * @param http - `fetch` (a fake in tests).
  * @param browser - The private browser the stay and tour searches read one results page with, and where it logs what it read (none: links only).
- * @returns The service, the watches, the month prices, and the stay and tour searches.
+ * @returns The service, the watches, the month prices, the stay and tour searches, and the trip weather (Open-Meteo).
  */
 export function buildTravel(
   dir: string,
@@ -41,7 +43,7 @@ export function buildTravel(
   notify: (title: string, body: string) => Promise<void>,
   http: HttpFetch = realFetch,
   browser: { reader: () => PrivateReader | undefined; log?: (host: string, ok: boolean, note: string) => void } = { reader: () => undefined },
-): { service: TravelService; watches: TravelWatches; flights: FlightPricesService; flightSites: FlightSiteSearch; stays: StaySearchService; tours: TourSearchService } {
+): { service: TravelService; watches: TravelWatches; flights: FlightPricesService; flightSites: FlightSiteSearch; stays: StaySearchService; tours: TourSearchService; weather: TripWeather } {
   const service = new TravelService(settings, http, new IlsRates(http, join(dir, "travel-rates.json")));
   const watches = new TravelWatches(join(dir, "travel-watches.json"), {
     notify,
@@ -63,7 +65,7 @@ export function buildTravel(
   const flightSites = new FlightSiteSearch({ reader: browser.reader, rates: ecb, log: browser.log });
   const stays = new StaySearchService({ reader: browser.reader, rates: ecb, log: browser.log });
   const tours = new TourSearchService({ reader: browser.reader, rates: ecb, log: browser.log });
-  return { service, watches, flights, flightSites, stays, tours };
+  return { service, watches, flights, flightSites, stays, tours, weather: new TripWeather(http) };
 }
 
 /** The cheapest offer of a watch's search, in shekels, or why there is none. */

@@ -214,3 +214,16 @@ test("opened pages: only Aviasales and the three flight sites, over https", () =
   assert.equal(safeFlightUrl("https://user:pw@www.kayak.com/x"), undefined);
   assert.equal(safeFlightUrl(undefined), undefined);
 });
+
+test("grid: cheaper nearby pairs than the chosen one, cheapest first, with the saving for the passengers", async () => {
+  const { cheaperNearby } = await import("./flights-surface");
+  const g = { mode: "around" as const, departDates: ["2027-03-09", "2027-03-10"], returnDates: ["2027-03-16", "2027-03-17"], sources: ["travelpayouts"], chosen: { depart: "2027-03-10", back: "2027-03-17" }, cells: {
+    "2027-03-10|2027-03-17": { price: 300, source: "travelpayouts" },
+    "2027-03-09|2027-03-16": { price: 220, source: "travelpayouts" },
+    "2027-03-09|2027-03-17": { price: 260, source: "travelpayouts" },
+    "2027-03-10|2027-03-16": { price: 320, source: "travelpayouts" },
+  } };
+  assert.deepEqual(cheaperNearby(g, 2), [{ depart: "2027-03-09", back: "2027-03-16", price: 440, saving: 160 }, { depart: "2027-03-09", back: "2027-03-17", price: 520, saving: 80 }]);
+  assert.deepEqual(cheaperNearby({ ...g, chosen: undefined }), []);
+  assert.deepEqual(cheaperNearby(g, 1, 1).length, 1);
+});

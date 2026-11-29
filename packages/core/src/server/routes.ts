@@ -170,7 +170,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await webSearchCheckRoutes(app, services);
   await travelRoutes(app, services, travel.watches, travel.service.rates);
   // The Travel page's searches run the chat's own travel tools (same rules, same providers).
-  travelPageRoutes(app, () => travelTools({ ...travel, ask: () => (services.worker ? undefined : engineAsk({ baseUrl: () => services.engine.baseUrl, apiKey: services.engine.apiKey, ready: () => services.engine.status().running && !!services.engine.status().modelPath, slots: () => services.engine.slots(), parallelChats: () => services.engine.parallelChats(), maxTokens: 1500 })) }), () => travel.flights);
+  travelPageRoutes(app, () => travelTools({ ...travel, ask: () => (services.worker ? undefined : engineAsk({ baseUrl: () => services.engine.baseUrl, apiKey: services.engine.apiKey, ready: () => services.engine.status().running && !!services.engine.status().modelPath, slots: () => services.engine.slots(), parallelChats: () => services.engine.parallelChats(), maxTokens: 1500 })) }), () => travel.flights, () => travel.weather);
   if (services.geminiReader) await geminiReaderRoutes(app, services.geminiReader);
   await hfTokenRoutes(app, services);
   await freeCloudRoutes(app, services);
