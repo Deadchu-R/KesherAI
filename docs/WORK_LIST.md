@@ -551,6 +551,10 @@ Order (from the deep research c-20261121-38, RESEARCH_LOG 2026-11-21; S first):
   cache per route/month, the token never leaves the service); a personal key stays optional and wins when set.
   First: research Travelpayouts' terms for showing data to all app users through one partner token (Gemini).
   Build it as an MCP server too (Roee 20:25), so Claude, Gemini and other MCP clients can search flights through it.
+- ⬜ M (Roee 29.11 20:31) Git / GitHub sign-in from KesherAI's own browser instead of a personal access token: OAuth
+  (GitHub device flow or web flow with a loopback redirect, like the connectors' OAuth in mcp-oauth.ts) in the built-in
+  browser; the token is stored sealed and used by KesherAI's git operations (push, PRs, the inbox runners); sign-out
+  revokes it; phone: sign in through the remote browser.
 ## Waiting on Roee 👤
 - ⬜ M (Roee 29.11 17:46) Gemini designs screens too: the prompt generator gets a "design" kind ("KesherAI#<n> design: <screen>")
   whose prompt carries KesherAI's design tokens (colours, fonts, radius, spacing from styles.css), the 390 px phone rule,
