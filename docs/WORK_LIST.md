@@ -620,8 +620,8 @@ KesherAI is for every user. Whatever is faster on another platform goes in, chos
 
 ## Research results 26.11 evening (Gemini) → tasks
 - r-20261126-06 (runs vs chats): runs live inside the task, not in the chat list (like Claude's background tasks, Cursor's Agents window, Codex cloud tasks).
-  - ⬜ Inbox runs stop creating chats: one Run per task, model attempts nested inside it.
-  - ⬜ A "Runs" section on the task page: attempts, model, steps, time, result.
+  - ✅ Inbox runs stop crowding the chat list (t-runs, 29.11: run mark + Runs page, c0676ff); ⬜ model attempts nested in one Run.
+  - ✅ Runs page + "Open run" on the task card (c0676ff, 29.11).
   - ⬜ "Continue as a chat" button: turns a run into a chat only when asked.
   - ⬜ Phone: one status pill per task, tap → the run view.
   - ⬜ Retention: keep a summary per attempt; prune raw run logs after 30 days.
