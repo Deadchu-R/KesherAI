@@ -1,0 +1,10 @@
+/* The stays and tours chat surfaces (StaysSurface.tsx, ToursSurface.tsx; boards TravelStays, TravelTours) build on the
+   flights surface's classes (flights.css). Only what they add is here. At 390 px everything wraps; nothing scrolls sideways. */
+.ts-stay { position: relative; }
+.ts-stay .fl-row { align-items: flex-start; }
+.ts-stay b { overflow-wrap: anywhere; }
+.ts-pick { border-color: var(--accent); }
+.ts-tag { align-self: flex-start; min-height: 24px; font-size: 12px; }
+@media (max-width: 700px) {
+  .ts-stay .fl-pr { align-items: flex-end; }
+}

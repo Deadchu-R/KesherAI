@@ -2,6 +2,8 @@ import type { AgentTool } from "@kesher/agent";
 import type { FlightPricesQuery, FlightPricesResult, FlightPricesService } from "./flights.js";
 import { flightsText, staysText } from "./format.js";
 import { cleanFlightQuery, cleanStayQuery, NO_KEY_TEXT, type TravelService } from "./service.js";
+import { cleanStaySearch, type StaySearchService, type StaysResult } from "./stays.js";
+import { cleanTourSearch, type TourSearchService, type ToursResult } from "./tours.js";
 import { TravelError, type FlightQuery, type StayQuery } from "./types.js";
 import { MAX_POLLS_PER_DAY, MAX_WATCHES, watchLabel, type TravelWatches, type Watch } from "./watches.js";
 
@@ -13,7 +15,7 @@ import { MAX_POLLS_PER_DAY, MAX_WATCHES, watchLabel, type TravelWatches, type Wa
 
 /** The one line the model gets when these tools are offered (the group's words decide when that is). */
 export const TRAVEL_NOTE =
-  "Travel: for the cheapest days of a month (price calendar, split tickets, self-transfer via a hub) use flight_prices; for flights or hotels on set dates use travel_search_flights / travel_search_stays (prices come back in shekels with the original currency; ★ marks El Al, Israir, Arkia); offer travel_watch for a price alert. You only search: never book, pay or enter card details, and say so if asked to.";
+  "Travel: for the cheapest days of a month (price calendar, split tickets, self-transfer via a hub) use flight_prices; for flights or hotels on set dates use travel_search_flights / travel_search_stays (prices come back in shekels with the original currency; ★ marks El Al, Israir, Arkia); for where to sleep (hotel, hostel, dorm, apartment; near a place or the cheapest) use stay_search, and for organized tours and places to visit use tour_search: flights, stays and tours are three separate searches, run only the one the user asked for unless they ask for more; offer travel_watch for a price alert. You only search: never book, pay or enter card details, and say so if asked to.";
 
 /** What the tools need. */
 export interface TravelToolDeps {
@@ -21,6 +23,10 @@ export interface TravelToolDeps {
   watches: TravelWatches;
   /** The month price calendar (flights.ts); without it there is no `flight_prices`. */
   flights?: FlightPricesService;
+  /** Stay search by links and the private browser's first results page (stays.ts); without it there is no `stay_search`. */
+  stays?: StaySearchService;
+  /** Tour search the same way (tours.ts); without it there is no `tour_search`. */
+  tours?: TourSearchService;
 }
 
 /** What `flight_prices` says without a Travelpayouts token (Hebrew and English; never asks for the key in the chat). */
@@ -111,6 +117,41 @@ export function flightPricesText(r: FlightPricesResult): string {
   return lines.join("\n");
 }
 
+/** What a reader-less or empty read says to the model (and so to the user), by `readNote`. */
+function readNoteText(note: string, what: string): string {
+  switch (note) {
+    case "no-browser": return `KesherAI's private browser is not available on this computer, so only the search links are given (the user opens them); ${what} could not be read here.`;
+    case "blocked": return `The site would not show its results page to the private browser (a robot check or an error), so only the links are given.`;
+    case "stopped": return "The user stopped the search.";
+    case "error": return "Reading the results page failed, so only the links are given.";
+    default: return `No ${what} could be read from the results page, so only the links are given.`;
+  }
+}
+
+/** @returns The summary of a stay search the model reads (the cards go to the chat surface as data). */
+export function staysSearchText(r: StaysResult): string {
+  const q = r.query;
+  const lines = [`Stays in ${q.city}${q.near ? ` near ${q.near}` : q.area ? `, ${q.area}` : ""}, ${q.checkin} to ${q.checkout} (${q.nights} nights, ${q.guests} guest(s), ${q.type}${q.maxPrice ? `, up to $${q.maxPrice}/night` : ""}). The user sees the cards and the search links; prices in USD per night.`];
+  if (!r.read) lines.push(readNoteText(r.readNote, "stays"));
+  r.stays.slice(0, 6).forEach((s, i) => {
+    const tag = r.picks.near === i ? " [nearest]" : r.picks.cheap === i ? " [cheapest]" : r.picks.balanced === i ? " [balanced]" : "";
+    lines.push(`${i + 1}. ${s.name} (${s.kind}, ${s.site})${tag}: ${s.perNight !== undefined ? `$${Math.round(s.perNight)}/night, $${Math.round(s.total ?? s.perNight * q.nights)} total` : "price not shown"}${s.rating !== undefined ? ` · ${s.rating}/10` : ""}${s.distanceText ? ` · ${s.distanceText}` : ""}${s.freeCancel ? " · free cancellation" : ""}`);
+  });
+  lines.push("Prices are read from the site's list and may differ on its page; the site has the real price. You only search: never book or pay.");
+  return lines.join("\n");
+}
+
+/** @returns The summary of a tour search the model reads. */
+export function toursSearchText(r: ToursResult): string {
+  const q = r.query;
+  const lines = [`Tours in ${q.city}${q.date ? ` on ${q.date}` : ""}${q.interests.length ? ` (${q.interests.join(", ")})` : ""}${q.maxPrice ? `, up to $${q.maxPrice} per person` : ""}. The user sees the cards, the places and the search links; prices in USD per person.`];
+  if (!r.read) lines.push(readNoteText(r.readNote, "tours"));
+  r.tours.slice(0, 6).forEach((t, i) => lines.push(`${i + 1}. ${t.name} (${t.site}): ${t.price !== undefined ? `$${Math.round(t.price)}` : "price not shown"}${t.durationH !== undefined ? ` · ${t.durationH} h` : ""}${t.rating !== undefined ? ` · ${t.rating}/5` : ""}${t.freeCancel === true ? " · free cancellation" : t.freeCancel === false ? " · no free cancellation" : ""}${t.meeting ? ` · meet: ${t.meeting}` : ""}`));
+  if (r.places.length) lines.push(`Places listed for the user: ${r.places.map((p) => p.name + (p.free ? " (free)" : "")).join("; ")}.`);
+  lines.push("You only search: never book or pay.");
+  return lines.join("\n");
+}
+
 /** @returns A model-facing error line for a thrown error. */
 function failure(e: unknown): { output: string } {
   if (e instanceof TravelError) return { output: e.code === "no-key" ? NO_KEY_TEXT : `Error: ${e.message}` };
@@ -179,8 +220,78 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
         },
       ]
     : [];
+  const stays = d.stays;
+  const tours = d.tours;
+  const stayTool: AgentTool[] = stays
+    ? [
+        {
+          risk: "read",
+          spec: {
+            name: "stay_search",
+            description: "Search places to stay (hotel, hostel, dorm, apartment; search only, never booking) on Booking.com and Hostelworld. Gives the search links with the dates, guests and filters, and, when KesherAI's private browser is on this computer, the first results page of each read in a fresh private session: cards with price per night and total, rating, distance and cancellation, ranked cheapest first or closest to `near`. The user sees the cards; this is separate from flights. Ask the user what they will do there (near which place, how much) before searching when it is not clear.",
+            inputSchema: {
+              type: "object",
+              properties: {
+                city: { type: "string", description: "City name." },
+                area: { type: "string", description: "A neighbourhood or area (Trastevere)." },
+                near: { type: "string", description: "A place the stay should be close to (Colosseum): the results are ranked by distance from it." },
+                checkin: { type: "string", description: "YYYY-MM-DD." },
+                checkout: { type: "string", description: "YYYY-MM-DD." },
+                guests: { type: "integer", description: "Guests, 1-9 (default 2)." },
+                type: { type: "string", enum: ["hotel", "hostel", "apartment", "any"], description: "Default any." },
+                maxPrice: { type: "number", description: "Highest price per night in USD." },
+                currency2: { type: "string", description: "A second currency shown beside USD (ILS, EUR)." },
+              },
+              required: ["city", "checkin", "checkout"],
+            },
+          },
+          async run(input, ctx) {
+            try {
+              const r = await stays.search(cleanStaySearch(input), ctx.signal);
+              return { output: staysSearchText(r), surface: { kind: "stays", data: r } };
+            } catch (e) {
+              return failure(e);
+            }
+          },
+        },
+      ]
+    : [];
+  const tourTool: AgentTool[] = tours
+    ? [
+        {
+          risk: "read",
+          spec: {
+            name: "tour_search",
+            description: "Search organized tours and places worth visiting (search only, never booking) on GetYourGuide and Viator: search links, and when KesherAI's private browser is on this computer the first results page of each read in a fresh private session (price per person, rating, duration, meeting point, cancellation). Pass `places` with the places the user asked for ('places to be', or taken from a link they sent), marking the free ones; the user sees them in a list with map links. Separate from flights and stays.",
+            inputSchema: {
+              type: "object",
+              properties: {
+                city: { type: "string", description: "City name." },
+                date: { type: "string", description: "YYYY-MM-DD, when the day is known." },
+                interests: { type: "array", items: { type: "string" }, description: "What the user likes (food, history)." },
+                maxPrice: { type: "number", description: "Highest price per person in USD." },
+                currency2: { type: "string", description: "A second currency shown beside USD (ILS, EUR)." },
+                places: { type: "array", items: { type: "object", properties: { name: { type: "string" }, note: { type: "string" }, free: { type: "boolean" } }, required: ["name"] }, description: "Places worth being in, up to 12." },
+              },
+              required: ["city"],
+            },
+          },
+          async run(input, ctx) {
+            try {
+              const { query, places } = cleanTourSearch(input);
+              const r = await tours.search(query, places, ctx.signal);
+              return { output: toursSearchText(r), surface: { kind: "tours", data: r } };
+            } catch (e) {
+              return failure(e);
+            }
+          },
+        },
+      ]
+    : [];
   return [
     ...monthTool,
+    ...stayTool,
+    ...tourTool,
     {
       risk: "read",
       spec: {

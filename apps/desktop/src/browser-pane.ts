@@ -355,6 +355,19 @@ export class BrowserPane {
       await this.settle(t, 20_000);
       return this.inPage(t, "readPage()");
     }
+    if (action === "private-read") {
+      // Stays and tours search (travel/stays.ts): one results page read in a fresh private session, then the tab is closed
+      // (which clears the session). The user sees the tab while it loads. No clicks, no typing, no second page.
+      const t = await this.openPrivate(a.url);
+      try {
+        await this.settle(t, 20_000);
+        // These pages fill in their list after the load event.
+        await new Promise((r) => setTimeout(r, 3000));
+        return await this.inPage(t, "readPage()");
+      } finally {
+        this.close(t.id);
+      }
+    }
     if (action === "fab-search") return this.fabSearch(String(a.path ?? ""));
     if (action === "moodle") return this.moodle(a);
     if (action === "stremio") return this.stremio(String(a.op ?? ""));

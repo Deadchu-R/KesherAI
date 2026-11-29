@@ -103,7 +103,7 @@ import { Speakers } from "./speakers.js";
 import { Kokoro } from "./kokoro.js";
 import { F5Hebrew, classifySpeechModels, vocabBeside } from "./hebrew-tts.js";
 import { speechModelsOnComputer } from "./routes/speech.js";
-import { buildTravel } from "./travel/index.js";
+import { buildTravel, type PageRead } from "./travel/index.js";
 import { ChatTimers } from "./chat-timers.js";
 import { BackgroundCommands } from "./background-commands.js";
 import { MemoryStore } from "./memory-store.js";
@@ -551,7 +551,11 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   });
   void background.start().catch(() => undefined);
   // Travel search and price watches (travel/): search only; a drop in a watched price tells the phone.
-  const travel = buildTravel(paths.root, () => config.travel, async (title, body) => void (await notifier.send({ title, body, path: "#/settings/travel", tags: ["airplane"] })));
+  // The stay and tour searches read one results page each in KesherAI's own browser pane (a fresh private tab), when there is one.
+  const travel = buildTravel(paths.root, () => config.travel, async (title, body) => void (await notifier.send({ title, body, path: "#/settings/travel", tags: ["airplane"] })), undefined, {
+    reader: () => (browser.status().pane ? (url, signal) => browser.call<PageRead | undefined>("private-read", { url }, signal) : undefined),
+    log: (host, ok, note) => browser.log.add({ tool: "travel_search", site: host, ok, note }),
+  });
   travel.watches.start();
   // While an update waits for a free moment no new agent run starts (inbox, work loop, routines): update-drain.ts.
   const updateDrain = new UpdateDrain();

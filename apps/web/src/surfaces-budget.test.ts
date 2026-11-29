@@ -24,6 +24,8 @@ const BUDGET_KB: Record<string, number> = {
   word: 51,
   page: 3,
   flights: 10,
+  stays: 8, // 2026-11-29: StaysSurface.tsx + stays-surface.ts + the shared travel-ui measured 5.7 KB
+  tours: 7, // 2026-11-29: ToursSurface.tsx + tours-surface.ts measured 5.3 KB
   "image-editor": 3,
   "video-editor": 3,
   "sound-editor": 3,

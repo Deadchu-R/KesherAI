@@ -39,6 +39,8 @@ import { controlSurface } from "./control-surface";
 import { pluginSurface, type PluginSurfaceDecl } from "./plugin-surfaces";
 import { PAGE_SURFACE } from "./page-surface";
 import { flightsSurface } from "./flights-surface";
+import { staysSurface } from "./stays-surface";
+import { toursSurface } from "./tours-surface";
 
 /** What a surface lets the phone do: edit there, view and ask the model, or only "Open on the PC". */
 export type SurfacePhone = "edit" | "view+ask" | "open-on-pc";
@@ -316,6 +318,9 @@ export const BUILT_IN: readonly ChatSurface[] = [
   PAGE_SURFACE,
   // Flight prices (flight_prices): the month heat-map calendar and the ranked options (FlightsSurface.tsx).
   flightsSurface,
+  // Stays and tours (stay_search, tour_search): separate from flights, each its own lazy panel.
+  staysSurface,
+  toursSurface,
   ...(Object.keys(EDITOR_SURFACE) as EditorId[]).map(editorSurface),
 ];
 

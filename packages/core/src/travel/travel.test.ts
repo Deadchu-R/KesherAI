@@ -245,7 +245,7 @@ test("tools: search and watch end to end with a fake network; no key says where 
   let s = settings();
   const t = buildTravel(dir, () => s, async (title) => void sent.push(title), http);
   const tools = travelTools(t);
-  assert.deepEqual(tools.map((x) => x.spec.name), ["flight_prices", "travel_search_flights", "travel_search_stays", "travel_watch", "travel_watches"]);
+  assert.deepEqual(tools.map((x) => x.spec.name), ["flight_prices", "stay_search", "tour_search", "travel_search_flights", "travel_search_stays", "travel_watch", "travel_watches"]);
   const run = (name: string, input: Record<string, unknown>) => tools.find((x) => x.spec.name === name)!.run(input, { signal: new AbortController().signal } as never);
   const future = `${new Date().getFullYear() + 1}-03-12`;
   const out = (await run("travel_search_flights", { to: "FCO", depart: future })).output;
