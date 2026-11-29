@@ -173,7 +173,7 @@ label { font-size: 12.5px; color: var(--muted); display: flex; flex-direction: c
 .workspace-bar { font-size: 12px; color: var(--muted); padding: 6px 28px; border-bottom: 1px solid var(--border); text-align: start; }
 .msg-text { white-space: pre-wrap; }
 .msg.streaming { opacity: 0.9; }
-.code { background: #0b101a; border: 1px solid var(--border); border-radius: calc(8px * var(--r-scale, 1)); padding: 10px 12px; overflow-x: auto; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12.5px; white-space: pre; text-align: left; margin: 8px 0; max-height: 420px; }
+.code { background: #0b101a; border: 1px solid var(--border); border-radius: calc(8px * var(--r-scale, 1)); padding: 10px 12px; overflow-x: auto; font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 12.5px; white-space: pre; direction: ltr; text-align: start; margin-block: 8px; margin-inline: 0; max-height: 420px; unicode-bidi: isolate; }
 .diff .add { color: #6ee7a8; background: rgba(110, 231, 168, 0.08); }
 .diff .del { color: var(--bad); background: rgba(252, 165, 165, 0.08); }
 .diff .hunk { color: #93c5fd; }
@@ -3385,7 +3385,7 @@ html.handheld .palette-list button { min-height: 44px; }
 .md-code { margin: 8px 0; border: 1px solid var(--border); border-radius: calc(12px * var(--r-scale, 1)); overflow: hidden; max-width: 100%; }
 .md-code-bar { display: flex; align-items: center; justify-content: space-between; padding-block: 4px; padding-inline: 12px 6px; background: var(--panel-2); border-bottom: 1px solid var(--border); }
 /* Code, formulas and the code block always read left to right, whatever the language around them. */
-.md-code pre, .md-code code, .md-katex .katex { direction: ltr; text-align: left; unicode-bidi: isolate; }
+.md-code pre, .md-code code, .md-katex .katex { direction: ltr; text-align: start; unicode-bidi: isolate; }
 .md-code > :last-child { margin: 0; border: none; border-radius: 0; }
 .md-katex { font-style: normal; font-family: inherit; }
 .md-katex .katex { font-size: 1.05em; }
@@ -5043,7 +5043,7 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .code-sf-body { flex: 1; min-width: 0; overflow: auto; background: var(--bg); }
 .code-sf-pre { margin: 0; padding: 6px 0; font: 12.5px/1.55 ui-monospace, "Cascadia Code", Menlo, Consolas, monospace; color: var(--text); }
 .code-row { display: flex; content-visibility: auto; contain-intrinsic-size: auto 19px; }
-.code-ln { flex: none; width: 3.6em; padding-inline-end: 12px; text-align: right; color: var(--muted); user-select: none; }
+.code-ln { flex: none; width: 3.6em; padding-inline-end: 12px; text-align: end; color: var(--muted); user-select: none; }
 .code-tx { white-space: pre; padding-inline-end: 16px; }
 .code-flash { background: var(--accent-soft); }
 .tk-c { color: #7f8c8d; font-style: italic; } .tk-s { color: #8fd18a; } .tk-n { color: #f2b66d; } .tk-k { color: #98a3ff; } .tk-t { color: #6fd3c8; }

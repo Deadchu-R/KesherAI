@@ -33,7 +33,12 @@ const TRAILING = /[.,;:'+-]+$/;
  * @example isolateRuns("הקובץ src/app.ts נשמר ב-85%.") → "הקובץ " | "src/app.ts" | " נשמר ב-" | "85%" | "."
  */
 export function isolateRuns(text: string): BidiRun[] {
-  if (!text || !hasRtl(text)) return [{ text, iso: false }];
+  if (!text) return [{ text, iso: false }];
+  // Only isolate LTR runs inside an RTL sentence. The base direction is decided by the
+  // first strong letter (like dir="auto"); in an LTR sentence the browser already lays
+  // out Hebrew words correctly, so wrapping English runs in <bdi> would be noise.
+  const firstStrong = /[A-Za-zÀ-ɏ֐-׿؀-ۿ]/.exec(text)?.[0];
+  if (!firstStrong || !/[֐-׿؀-ۿ]/.test(firstStrong)) return [{ text, iso: false }];
   const out: BidiRun[] = [];
   let last = 0;
   for (const m of text.matchAll(RUN)) {
