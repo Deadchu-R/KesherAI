@@ -25,7 +25,7 @@ export const INBOX_DEFAULTS: InboxSettings = {
   stallMinutes: 10,
   maxRequests: 80,
   model: "",
-  allowedPaths: ["apps/**", "packages/*/src/**", "plugins/**", "docs/**"],
+  allowedPaths: ["apps/**", "packages/*/src/**", "plugins/**", "docs/**", "tools/design/scenarios/**"],
   forbiddenPaths: [...ALWAYS_FORBIDDEN],
   commands: ["pnpm -s typecheck", "pnpm -s lint", "node --test", "node --conditions=source --import tsx --test", "git status", "git diff", "git log", "git show", "rg", "ls"],
   askBeforeNext: { antigravity: true, local: false },
