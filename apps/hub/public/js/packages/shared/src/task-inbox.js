@@ -1,8 +1,8 @@
 import { freeTierTrains } from "./training-risk.js";
 /** The connection id of the user's OpenCode Go plan (packages/providers/src/presets.ts). */
 export const OPENCODE_PROVIDER = "opencode-go";
-/** GhostCLI's defaults: on, 30 tasks a day, the relay's own best-first order. */
-export const GHOSTCLI_DEFAULTS = { enabled: true, dailyCap: 30, models: [] };
+/** GhostCLI's defaults: on, 30 tasks a day, the relay's own best-first order, only at its good hours. */
+export const GHOSTCLI_DEFAULTS = { enabled: true, dailyCap: 30, models: [], goodHoursOnly: true };
 /**
  * A task's executor read from older saved data and task files: a task given to GhostCLI used to be an OpenCode task
  * pinned to the relay (`executor: opencode` + `model: ghostcli/*` or a `ghostcli/<model>`); it is a GhostCLI task now.
@@ -296,6 +296,118 @@ export const INBOX_GIT_MISSING = "Git for Windows is not installed / not found: 
 export function relayHourBand(at, tzOffsetMinutes) {
     const h = new Date(at - tzOffsetMinutes * 60_000).getUTCHours();
     return Math.floor(h / 3);
+}
+/** Tries a band needs before it can be called good or weak (runs, or {@link WEAK_PROBES} probes when it has few runs). */
+export const HOUR_MIN_TRIES = 3;
+/** Probes a band without enough runs needs before it can be called weak. */
+export const WEAK_PROBES = 8;
+/** A band is weak below this success share, good from {@link GOOD_SHARE}. */
+export const WEAK_SHARE = 0.3;
+export const GOOD_SHARE = 0.5;
+/** Per day, every count is multiplied by this, so old weeks weigh less (Roee, 29.11). */
+export const HOUR_DECAY = 0.97;
+/**
+ * Whether a band works well, from its counts. The share is runs ok / runs when the band has at least
+ * {@link HOUR_MIN_TRIES} runs, else probes answered / probes. Weak: at least 3 runs (or, with fewer runs, 8 probes)
+ * and a share under 0.3. Good: at least 3 tries and a share of 0.5 or more. Anything else is unknown, and an unknown
+ * band is allowed, so it keeps learning.
+ *
+ * @param b - The band's counts (may be fractional after the daily decay).
+ */
+export function relayHourVerdict(b) {
+    const byRuns = b.runs >= HOUR_MIN_TRIES;
+    const n = byRuns ? b.runs : b.probes;
+    if (n < HOUR_MIN_TRIES)
+        return "unknown";
+    const share = (byRuns ? b.ok : b.probesOk) / n;
+    if (n >= (byRuns ? HOUR_MIN_TRIES : WEAK_PROBES) && share < WEAK_SHARE)
+        return "weak";
+    return share >= GOOD_SHARE ? "good" : "unknown";
+}
+/** Eight empty bands. */
+export function emptyRelayHours() {
+    return Array.from({ length: 8 }, (_, band) => ({ band, probes: 0, probesOk: 0, runs: 0, ok: 0 }));
+}
+/**
+ * The durable per-band counts: the report's bands from the attempts the log still holds (the one-time migration).
+ *
+ * @param log - The attempts, oldest first.
+ * @param tzOffsetMinutes - The PC's timezone offset (minutes west of UTC).
+ */
+export function relayHoursFromLog(log, tzOffsetMinutes) {
+    return relayReport(log, tzOffsetMinutes).byHour;
+}
+/**
+ * Adds one finished attempt to the bands (returns new bands).
+ *
+ * @param bands - The 8 bands.
+ * @param at - When it ended (ms).
+ * @param tzOffsetMinutes - The PC's timezone offset (minutes west of UTC).
+ * @param what - A probe (`probe`) or a task run, and whether it worked.
+ */
+export function addRelayHour(bands, at, tzOffsetMinutes, what) {
+    const i = relayHourBand(at, tzOffsetMinutes);
+    return bands.map((b) => {
+        if (b.band !== i)
+            return b;
+        return what.probe ? { ...b, probes: b.probes + 1, probesOk: b.probesOk + (what.ok ? 1 : 0) } : { ...b, runs: b.runs + 1, ok: b.ok + (what.ok ? 1 : 0) };
+    });
+}
+/** Every count times {@link HOUR_DECAY} to the power of `days` (the slow forgetting, one step per day). */
+export function decayRelayHours(bands, days = 1) {
+    const f = HOUR_DECAY ** Math.max(0, days);
+    return bands.map((b) => ({ band: b.band, probes: b.probes * f, probesOk: b.probesOk * f, runs: b.runs * f, ok: b.ok * f }));
+}
+/**
+ * Which bands GhostCLI may start tasks in. The manual list wins when it names any band; else the learned one (every
+ * band that is not weak); when the stats call every band weak it falls back to all bands, so it can keep learning.
+ *
+ * @param bands - The durable stats.
+ * @param manual - The manual list (0–7), if any.
+ */
+export function allowedRelayBands(bands, manual) {
+    const verdicts = Array.from({ length: 8 }, (_, i) => (bands[i] ? relayHourVerdict(bands[i]) : "unknown"));
+    const picked = [...new Set((manual ?? []).filter((n) => Number.isInteger(n) && n >= 0 && n < 8))];
+    if (picked.length)
+        return { allowed: Array.from({ length: 8 }, (_, i) => picked.includes(i)), source: "manual", verdicts };
+    const learned = verdicts.map((v) => v !== "weak");
+    return learned.some(Boolean) ? { allowed: learned, source: verdicts.includes("weak") ? "learned" : "all", verdicts } : { allowed: learned.map(() => true), source: "all", verdicts };
+}
+/**
+ * When the next allowed band starts, if the current one is not allowed.
+ *
+ * @param allowed - Per band, 8 entries.
+ * @param at - Now (ms).
+ * @param tzOffsetMinutes - The PC's timezone offset (minutes west of UTC).
+ * @returns Undefined when the current band is allowed (or none is); else the band and its start (ms).
+ */
+export function nextAllowedBand(allowed, at, tzOffsetMinutes) {
+    const cur = relayHourBand(at, tzOffsetMinutes);
+    if (allowed[cur] !== false || !allowed.some(Boolean))
+        return undefined;
+    const BAND = 3 * 3_600_000;
+    const intoBand = (((at - tzOffsetMinutes * 60_000) % BAND) + BAND) % BAND;
+    for (let i = 1; i <= 8; i++) {
+        const band = (cur + i) % 8;
+        if (allowed[band])
+            return { band, start: at - intoBand + i * BAND };
+    }
+    return undefined;
+}
+/** The allowed bands as ranges for the card: [true at 4,5,6,7] gives "12–24"; neighbours join, "18–21, 03–06" otherwise. */
+export function formatBandRanges(allowed) {
+    const hh = (h) => String(h).padStart(2, "0");
+    const out = [];
+    for (let i = 0; i < 8; i++) {
+        if (!allowed[i])
+            continue;
+        let j = i;
+        while (allowed[j + 1] && j < 7)
+            j++;
+        out.push(`${hh(i * 3)}–${hh((j + 1) * 3)}`);
+        i = j;
+    }
+    return out.join(", ");
 }
 /** Relay task runs in a row that must fail before the 15-minute availability checks start again (Roee, 27.11). */
 export const RELAY_FAILS_BEFORE_PROBE = 3;

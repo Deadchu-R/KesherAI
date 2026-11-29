@@ -301,6 +301,12 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
         const gc = { ...cur.ghostcli };
         if (typeof o.enabled === "boolean") gc.enabled = o.enabled;
         if (typeof o.takeHeavy === "boolean") gc.takeHeavy = o.takeHeavy;
+        if (typeof o.goodHoursOnly === "boolean") gc.goodHoursOnly = o.goodHoursOnly;
+        if (o.hours !== undefined) {
+          const list = Array.isArray(o.hours) ? o.hours.map(Number) : [];
+          if (list.length > 8 || list.some((n) => !Number.isInteger(n) || n < 0 || n > 7)) throw new Error("GhostCLI hours are bands 0–7.");
+          gc.hours = [...new Set(list)].sort((a, b) => a - b);
+        }
         if (o.dailyCap !== undefined) {
           const n = Number(o.dailyCap);
           if (!Number.isInteger(n) || n < 0 || n > 200) throw new Error("The GhostCLI daily limit must be 0–200.");

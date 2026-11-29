@@ -4535,6 +4535,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .tinbox-trial .good { color: var(--good); }
 .tinbox-trial .warn { color: var(--warn); }
 .tinbox-trial .bad { color: var(--bad); }
+.tinbox-gcli-hours .chip-text.on { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
 .tinbox-trial-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
 .tinbox-trial-counts > div { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: calc(12px * var(--r-scale, 1)); background: var(--panel-2); border: 1px solid var(--border); min-width: 0; }
 .tinbox-trial-counts b { font-size: 20px; font-variant-numeric: tabular-nums; }
