@@ -4539,6 +4539,13 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .tinbox-trial-counts { display: grid; grid-template-columns: repeat(auto-fit, minmax(92px, 1fr)); gap: 8px; }
 .tinbox-trial-counts > div { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: calc(12px * var(--r-scale, 1)); background: var(--panel-2); border: 1px solid var(--border); min-width: 0; }
 .tinbox-trial-counts b { font-size: 20px; font-variant-numeric: tabular-nums; }
+/* GhostCLI trial card: the 8 hour bands of the day, one coloured cell each (390 px phone: they shrink, no side scroll). */
+.tinbox-trial-hours { display: flex; flex-direction: column; gap: 6px; }
+.tinbox-trial-hourrow { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+.tinbox-trial-hour { display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; padding: 4px 1px; border-radius: calc(8px * var(--r-scale, 1)); background: var(--panel-2); border: 1px solid var(--border); color: #fff; font-size: 11px; font-variant-numeric: tabular-nums; }
+.tinbox-trial-hourlabel { line-height: 1.15; text-align: center; }
+.tinbox-trial-hourcount { font-weight: 700; }
+.tinbox-trial-hourline { margin: 0; }
 .tinbox-trial-facts, .tinbox-trial-runs { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
 .tinbox-trial-runs li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 6px 0; border-top: 1px solid var(--border); font-size: 13px; }
 .tinbox-trial-model { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
