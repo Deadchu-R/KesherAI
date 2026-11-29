@@ -30,7 +30,7 @@ const scriptedFactory: ProviderFactory = {
         return { text: /Acme/.test(last.content) ? '{"add":[{"topic":"Work","fact":"Works at Acme"}],"forget":[]}' : '{"add":[],"forget":[]}', toolCalls: [] };
       }
       // The chat's own instructions ride in front of its first message on a local model (session.ts stabilize).
-      const said = last.content.replace(/^\[Instructions and context for this chat\][\s\S]*?\[End of the instructions and context\]\n\n/, "").replace(/\n*\[KesherAI\][^\n]*/g, "");
+      const said = last.content.replace(/^\[Instructions and context for this chat\][\s\S]*?\[End of the instructions and context\]\n\n/, "").replace(/\n*\[KesherAI\][^\n]*/g, "").trimStart();
       if (last.role === "user" && /file/.test(said) && req.tools.some((t) => t.name === "write_file")) {
         // One short sentence first, like Claude (the session asks local models for it once otherwise).
         onText?.("I'll write the file.");

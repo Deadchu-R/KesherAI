@@ -129,9 +129,10 @@ function rawTurnFor(registry: ProviderRegistry, modelId: string, params?: Person
     const sampling = { ...(params?.temperature !== undefined ? { temperature: params.temperature } : {}), ...(params?.topP !== undefined ? { topP: params.topP } : {}), ...(params?.stop?.length ? { stop: params.stop } : {}) };
     if (provider.chatWithTools) {
       // A Hebrew answer from a local llama.cpp model: other alphabets made unlikely (language confusion).
-      const last = [...req.messages].reverse().find((m) => m.role === "user");
-      const he = (last?.content.match(/[\u0590-\u05FF]/g) ?? []).length;
-      const hebrew = provider.id === "llamacpp" && he >= 2 && he >= (last?.content.match(/[A-Za-z]/g) ?? []).length;
+      // KesherAI's own note lines (the date, the language reminder) are English and do not count (agent session.ts).
+      const said = ([...req.messages].reverse().find((m) => m.role === "user")?.content ?? "").replace(/\[KesherAI\][^\n]*/g, "");
+      const he = (said.match(/[\u0590-\u05FF]/g) ?? []).length;
+      const hebrew = provider.id === "llamacpp" && he >= 2 && he >= (said.match(/[A-Za-z]/g) ?? []).length;
       // Only for a local model the menu offers levels for (a cloud model or an unknown family is left as it is).
       const level = thinkingOf?.();
       const thinking = level && thinkingLevels(provider.id, providerModelId, provider.location).includes(level) ? level : undefined;

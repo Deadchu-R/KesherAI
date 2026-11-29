@@ -118,7 +118,7 @@ test("gate input translation: the big model reads the English, the chat keeps th
   };
   const session = new AgentSession({ id: "g-in", modelId: "big", model: main, mode: "auto", workspace, tools: [...CODE_TOOLS], systemPrompt: "sys", route: async () => ({ tools: [], input: "Fix the bug in src/app.ts" }) });
   await ask(session, "תקן את הבאג ב-src/app.ts");
-  assert.match(seen[0]!, /^Fix the bug in src\/app\.ts/);
+  assert.match(seen[0]!, /^(\[KesherAI\] Now: [^\n]*\n\n)?Fix the bug in src\/app\.ts/);
   assert.ok(!/תקן/.test(seen[0]!), "the model did not get the Hebrew");
   const user = session.events.find((e) => e.type === "user");
   assert.ok(user?.type === "user" && user.text === "תקן את הבאג ב-src/app.ts", "the chat shows the user's own words");

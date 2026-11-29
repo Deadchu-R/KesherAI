@@ -23,7 +23,7 @@ const scripted: ProviderFactory = {
     chatWithTools: async (req, _signal, onText) => {
       const last = req.messages.at(-1) as AgentMessage;
       if (last.role === "user" && /make a file/.test(last.content) && req.tools.some((t) => t.name === "write_file")) return { text: "I will make the file.", toolCalls: [{ id: `w${Date.now()}`, name: "write_file", arguments: { path: "out.txt", content: "x" } }] };
-      const text = `You said: ${String(last.content).replace(/\n*\[KesherAI\][^\n]*/g, "").slice(0, 80)}`;
+      const text = `You said: ${String(last.content).replace(/\n*\[KesherAI\][^\n]*/g, "").trimStart().slice(0, 80)}`;
       onText?.(text);
       return { text, toolCalls: [] };
     },
@@ -165,7 +165,7 @@ test("allow replies: a guest's turn sends the model none of the owner's memory, 
           await new Promise((r) => setTimeout(r, 400));
           return { text: "I will read the note.", toolCalls: [{ id: `s${Date.now()}`, name: "read_file", arguments: { path: "note.txt" } }] };
         }
-        const text = last.role === "tool" ? "Read it." : `You said: ${String(last.content).replace(/\n*\[KesherAI\][^\n]*/g, "").slice(0, 80)}`;
+        const text = last.role === "tool" ? "Read it." : `You said: ${String(last.content).replace(/\n*\[KesherAI\][^\n]*/g, "").trimStart().slice(0, 80)}`;
         onText?.(text);
         return { text, toolCalls: [] };
       },

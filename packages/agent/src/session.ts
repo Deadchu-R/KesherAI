@@ -51,6 +51,9 @@ export function chatContextLanguage(message: string): string {
   return named ? `${CHAT_CONTEXT_LANGUAGE} The user's message below is in ${named}: reply in ${named}.` : CHAT_CONTEXT_LANGUAGE;
 }
 
+/** The date line ({@link todayLine}) at the start of a user turn as the model reads it (see {@link dateFirst}). */
+const LEADING_DATE = /^\[KesherAI\] Now: [^\n]*\n\n/;
+
 /**
  * A user turn without KesherAI's own one-line notes after it (today's date, the language reminder, the steps note):
  * their English letters must not count as the user's language.
@@ -58,7 +61,20 @@ export function chatContextLanguage(message: string): string {
  * @param text - A user message as the model reads it.
  */
 export function withoutNotes(text: string): string {
-  return text.replace(/\n\n\[KesherAI\][^\n]*(?=\n\n|$)/g, "");
+  return text.replace(LEADING_DATE, "").replace(/\n\n\[KesherAI\][^\n]*(?=\n\n|$)/g, "");
+}
+
+/**
+ * A user turn as the model reads it: the date line moved from the end of the stored message to its start, so the
+ * turn ends with the user's words or KesherAI's instruction for them (the steps note, the router's note). The same
+ * stored message always gives the same text, so the prompt cache keeps it from step to step.
+ *
+ * @param content - A stored user message.
+ * @returns The text to send, unchanged when it has no date line.
+ */
+export function dateFirst(content: string): string {
+  const m = /\n\n(\[KesherAI\] Now: [^\n]*)(?=\n\n|$)/.exec(content);
+  return m ? `${m[1]}\n\n${content.slice(0, m.index)}${content.slice(m.index + m[0].length)}` : content;
 }
 
 /** Added to the system prompt in plan mode. */
@@ -1397,7 +1413,11 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     // tool result and every user turn ends with a short reminder. The same text on every message each time, so the
     // engine's prompt cache keeps it. Not while the live translator writes the user's language from English.
     const lang = this.liveTranslate ? undefined : scriptLanguage(typed);
-    return this.stabilize(lang ? withLanguageReminder(out, lang) : out);
+    // The date line leads each user turn, so the turn still ends with the user's words or KesherAI's instruction for
+    // them (the steps note, the router's note): sent last, the date made the model skip the task list and answer the
+    // date instead of the question (PC chat checks, 0.6.527). Stored messages keep it at the end (see send()).
+    const dated = out.map((m) => (m.role === "user" ? { ...m, content: dateFirst(m.content) } : m));
+    return this.stabilize(lang ? withLanguageReminder(dated, lang) : dated);
   }
 
   /**
@@ -1865,7 +1885,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
         // The final answer (no more tool calls) in the user's language, when the model wrote it in another one.
         if (!translated && !gated && result.toolCalls.length === 0 && shown.trim() && this.polishAnswer && !abort.signal.aborted) {
           const asked = [...this.messages].reverse().find((m) => m.role === "user");
-          const userText = typeof asked?.content === "string" ? asked.content : "";
+          const userText = typeof asked?.content === "string" ? withoutNotes(asked.content) : "";
           const better = await this.polishAnswer(shown, userText, abort.signal).catch(() => undefined);
           if (better) shown = better;
         }

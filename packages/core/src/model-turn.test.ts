@@ -89,3 +89,10 @@ test("cloud and other servers get no preset", async () => {
     assert.deepEqual(seen[0], {}, id);
   }
 });
+
+test("a short Hebrew message keeps the other-alphabets bias though KesherAI's English date and language lines ride with it", async () => {
+  const seen: Array<{ logitBias?: unknown }> = [];
+  const content = "[KesherAI] Now: Sunday, 2026-11-29 14:05 (Asia/Jerusalem).\n\nמה הבירה של צרפת?\n\n[KesherAI] Reply to the user in Hebrew.";
+  await modelTurnFor(llamaRegistry("Qwen3.5-9B", seen as Array<{ thinking?: string }>), "llamacpp/x")({ messages: [{ role: "user", content }], tools: [] }, new AbortController().signal, () => undefined);
+  assert.ok(seen[0]?.logitBias, "the bias is sent");
+});

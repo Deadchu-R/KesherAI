@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AgentEvent, ToolCall } from "@kesher/shared";
-import { AgentSession, sortSpecs, typedByUser, type ModelTurn } from "./session.js";
+import { AgentSession, sortSpecs, typedByUser, withoutNotes, type ModelTurn } from "./session.js";
 import { CODE_TOOLS, type AgentTool } from "./tools.js";
 import { dangerReason, decide } from "./permissions.js";
 import { globToRegExp, resolveInWorkspace } from "./workspace.js";
@@ -335,7 +335,8 @@ test("an agent that stops before building the requested .exe is sent back once",
     model: async ({ messages }) => {
       const last = messages.at(-1)!;
       seen.push(String(last.content).slice(0, 12));
-      if (String(last.content).startsWith("[KesherAI]")) return { text: "", toolCalls: [{ id: "b", name: "build_executable", arguments: { entry: "calc.py" } }] };
+      // A nudge starts with "[KesherAI]"; the user's own turn starts with the date line (session.ts dateFirst).
+      if (/^\[KesherAI\](?! Now:)/.test(String(last.content))) return { text: "", toolCalls: [{ id: "b", name: "build_executable", arguments: { entry: "calc.py" } }] };
       if (last.role === "tool") return { text: "Done: dist/calc.exe", toolCalls: [] };
       return { text: "Save the code as calc.py and run: python calc.py", toolCalls: [] };
     },
@@ -778,7 +779,7 @@ test("/compact: the earlier part becomes a summary the model reads, while the us
   const last = seen.at(-1)!;
   assert.match(String(last.messages[0]?.content), /Summary: they said hello twice\./);
   assert.ok(!last.messages.some((m) => m.role === "user" && m.content === "hello one"));
-  assert.ok(last.messages.some((m) => m.role === "user" && m.content.startsWith("hello three")));
+  assert.ok(last.messages.some((m) => m.role === "user" && withoutNotes(m.content).startsWith("hello three")));
 });
 
 test("/compact: a message someone else wrote (untrustedUser) goes into the summary's transcript marked, not as the user's", async () => {
@@ -1332,6 +1333,34 @@ test("every request carries today's date with the message, and the prompt's star
   assert.deepEqual(a.tools, b.tools);
   const { todayLine } = await import("./session.js");
   assert.match(todayLine(new Date("2026-11-29T12:05:00Z"), "No/Such_Zone"), /^\[KesherAI\] Now: \w+day, 2026-11-\d\d \d\d:\d\d \(.+\)\.$/, "an unknown zone falls back to the computer's");
+});
+
+test("the date line leads each user turn the model reads: the turn ends with the question or the steps note", async () => {
+  // PC chat checks, 0.6.527: with the date sent last, the local model answered the date instead of the question
+  // (english-reply), skipped the task list (todo-steps, todo-open-end) and the file card (summary-file).
+  const { STEPS_NOTE } = await import("./turn-shape.js");
+  const { dateFirst } = await import("./session.js");
+  const date = "[KesherAI] Now: Sunday, 2026-11-29 14:05 (Asia/Jerusalem).";
+  const run = async (text: string, turns: Parameters<typeof scripted>[0]) => {
+    const workspace = await mkdtemp(join(tmpdir(), "kesher-agent-"));
+    const { model, seen } = scripted(turns);
+    const session = new AgentSession({ id: "s", modelId: "m", model, mode: "auto", workspace, tools: [...CODE_TOOLS], systemPrompt: "sys", now: () => new Date("2026-11-29T12:05:00Z"), timeZone: "Asia/Jerusalem", shortAnswers: () => ({ maxLines: 25 }) });
+    session.send(text);
+    await waitFor(session, (e) => e.type === "status" && e.status === "idle");
+    return seen;
+  };
+  const plain = await run("In one line: what is the capital of Japan?", [{ text: "Tokyo." }]);
+  assert.equal(plain[0]!.messages.at(-1)!.content, `${date}\n\nIn one line: what is the capital of Japan?`);
+  const ask = 'Create three files: a.txt containing "one", b.txt containing "two", c.txt containing "three". Then write summary.md that lists the three files and what each contains.';
+  const steps = await run(ask, [{ text: "Listing the steps.", calls: [{ name: "list_files", arguments: { path: "." } }] }, { text: "Done." }]);
+  const user = steps[0]!.messages.find((m) => m.role === "user")!.content;
+  assert.ok(user.startsWith(`${date}\n\n${ask}`), "the date comes first");
+  assert.ok(user.endsWith(STEPS_NOTE), "the steps note is the last thing the model reads");
+  assert.equal(steps[1]!.messages.find((m) => m.role === "user")!.content, user, "the same text on the next step (prompt cache)");
+  // Unit: only the date line moves; a message without one is unchanged; the notes stripper reads both forms.
+  assert.equal(dateFirst(`hi\n\n${STEPS_NOTE}\n\n${date}\n\n[KesherAI] Use the weather tool.`), `${date}\n\nhi\n\n${STEPS_NOTE}\n\n[KesherAI] Use the weather tool.`);
+  assert.equal(dateFirst("hi\n\n[KesherAI] Use the weather tool."), "hi\n\n[KesherAI] Use the weather tool.");
+  assert.equal(withoutNotes(dateFirst(`שלום\n\n${date}`)), "שלום");
 });
 
 test("a Hebrew chat: every tool result and user turn ends with the language reminder, the same on every step", async () => {
