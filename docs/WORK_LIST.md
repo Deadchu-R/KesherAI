@@ -56,7 +56,7 @@ Finish one category, release it as a set, then the next. PC agents take the smal
    ✅ Research r-20261129-04 (Gemini, web, docs/research/r-20261129-04.md): image cost per provider (OpenAI 32 px patches,
    `detail` omitted = original on GPT-5.5 → send `high`; Anthropic ≈ w×h/750, long edge ≤2,576; Gemini 258 tokens per
    768 tile). Competitor UX and capture costs not found → measure ourselves. Tasks:
-   - ⬜ S1 boards, then a live view pane in the scenes chat panel (newest frame from the editor bridge; placeholder when none).
+   - ✅ S1 boards (SceneLiveViewDesktop, SceneLiveViewPhone, SceneLiveViewNoEditor, SceneLiveStepPair in tools/design/scenarios/scene-live.json; not published yet). ⬜ S1 next: the live view pane in the scenes chat panel (newest frame from the editor bridge; placeholder when none).
    - ⬜ S2 "live view" switch (stops frame polling; on for desktop, off on the phone until measured).
    - ⬜ S3 "model sees the view" switch: on for local, off for cloud, with the token cost shown; frames ≤1024 px long edge.
    - ⬜ S4 per-step image budget (one after-frame by default; before/after on request), logged per step.
