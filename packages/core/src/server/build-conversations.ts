@@ -136,6 +136,8 @@ export interface ConversationParts {
   background: BackgroundCommands;
   /** Travel search and price watches (travel/). */
   travel: ReturnType<typeof buildTravel>;
+  /** The Gemini research reader's chat tools (gemini-reader.ts). */
+  readerTools?: () => AgentTool[];
   /** The worker's link to the main app (a window-less KesherAI that runs self-work), if this is the worker. */
   worker: { mainUrl: string; mainRoot: string; version: string } | undefined;
   /** The main app's context share, as the worker last read it. */
@@ -352,6 +354,7 @@ export function buildConversations(p: ConversationParts): ConversationManager {
     pastChatTools: (convId) => pastChatTools({ library, ...(p.embedder ? { embedder: p.embedder } : {}) }, () => (convId ? library.summary(convId) : undefined)),
     // Travel search and price watches (travel/): offered when the message is about flights, hotels or a trip.
     travelTools: () => travelTools(travel),
+    ...(p.readerTools ? { readerTools: p.readerTools } : {}),
     // None in an incognito chat: a timer is written to disk (scan 65).
     // The chat's canvas and its slide deck (design DeckEditor): none in an incognito chat.
     canvasTools: (convId) => (library.summary(convId)?.incognito ? [] : [...canvasTools(canvases, convId, () => library.summary(convId)?.title ?? ""), ...deckTools(deckStoreFor(join(paths.root, "decks")), convId, () => library.summary(convId)?.title ?? ""), ...docTools(docStoreFor(join(paths.root, "docs")), convId, () => library.summary(convId)?.title ?? "", { assets, ...(renderPdf ? { renderPdf } : {}) }), ...sheetTools(sheetStoreFor(join(paths.root, "sheets")), convId, () => library.summary(convId)?.title ?? ""), ...docxTools({ docs: docStoreFor(join(paths.root, "docs")), assets, roots: docxRoots })]),

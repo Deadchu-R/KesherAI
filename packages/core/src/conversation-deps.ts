@@ -91,6 +91,8 @@ export interface ConversationDeps {
   pastChatTools?(convId?: string): AgentTool[];
   /** Travel search and price watches (travel/tools.ts); the group's words decide when a message gets them. */
   travelTools?(): AgentTool[];
+  /** The Gemini research reader's status tool (gemini-reader.ts): its page in the chat. */
+  readerTools?(): AgentTool[];
   /** set_timer and notify_user for a chat (chat-timers.ts). */
   timerTools?(convId: string): AgentTool[];
   /** Background commands (background-commands.ts): their tools for a chat, `run_command` made able to start one, and cleanup. */

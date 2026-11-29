@@ -236,6 +236,8 @@ export interface KesherServices {
   semantic: Semantic;
   /** The pool of small models on the processor (watchdog, translator, embeddings): server/build-cpu-pool.ts. */
   cpuModels?: import("./server/build-cpu-pool.js").CpuModels;
+  /** Reads Gemini's scheduled research chats and saves them (gemini-reader.ts). */
+  geminiReader?: import("./gemini-reader.js").GeminiReader;
   /** The processor temperature reader the user may install (cpu-temp.ts; Windows). */
   cpuTemp: import("./cpu-temp.js").CpuTempSource;
   /** The automatic light profile (heavy-app.ts), started with the engines. */

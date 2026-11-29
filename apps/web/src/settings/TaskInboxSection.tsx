@@ -5,6 +5,7 @@ import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { DispatcherCard } from "./DispatcherCard";
+import { GeminiReaderCard } from "./GeminiReaderCard";
 import { GhostCliHours } from "./GhostCliHours";
 import { GhostCliTrialCard } from "./GhostCliTrialCard";
 
@@ -346,6 +347,7 @@ export function TaskInboxSection() {
       <ClaudeSettingsCard s={s} put={put} />
 
       <DispatcherCard s={s} put={put} />
+      <GeminiReaderCard />
       <FailoverSettingsCard s={s} put={put} />
 
       <h3>{L("מבצע לכל סוג משימה", "Who does each kind of task")}</h3>

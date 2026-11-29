@@ -1,0 +1,61 @@
+import { closePanel, openSurface } from "./ArtifactPanel";
+import { getLocale } from "./i18n";
+import { parseReader, statusText } from "./research-reader-surface";
+import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import { GeminiReaderCard } from "./settings/GeminiReaderCard";
+
+const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
+
+/**
+ * The reader's chat surface (design boards GeminiResearchReader): a card in the message with the status and the last
+ * result, and the panel with the same page as Settings (status, Read now, the settings, the latest results). The logic is
+ * in research-reader-surface.ts.
+ *
+ * @param props - `item`: the reader item the status tool made.
+ */
+export function ReaderCard({ item }: SurfaceCardProps) {
+  const d = parseReader(safe(item.data));
+  if (!d) return null;
+  const st = statusText(d);
+  const last = d.results.at(-1);
+  return (
+    <button type="button" className="item-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("קורא מחקרי Gemini", "Gemini research reader")}`}>
+      <span className="item-card-icon" aria-hidden="true">✦</span>
+      <span className="item-card-text" dir="auto">
+        <strong>{L("קורא מחקרי Gemini", "Gemini research reader")}</strong>
+        <small>{L(st.he, st.en)}{last ? <> · <bdi>{last.title}</bdi></> : null}</small>
+      </span>
+      <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
+    </button>
+  );
+}
+
+/**
+ * The panel: the same card as in Settings, which asks the PC for its live state.
+ *
+ * @param props - `item`: the reader item (its saved state shows until the first answer); `full` / `onFull`: full screen.
+ */
+export function ReaderPanel({ item, full, onFull }: SurfacePanelProps) {
+  return (
+    <div className="fl-sf">
+      <div className="artifact-bar">
+        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <strong className="grow" dir="auto">✦ {L("קורא מחקרי Gemini", "Gemini research reader")}</strong>
+        <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
+        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+      </div>
+      <div className="fl-body">
+        <GeminiReaderCard {...(parseReader(safe(item.data)) ? { initial: parseReader(safe(item.data))! } : {})} />
+      </div>
+    </div>
+  );
+}
+
+/** @returns The parsed JSON of an item's data, or undefined. */
+function safe(data: unknown): unknown {
+  try {
+    return typeof data === "string" ? JSON.parse(data) : data;
+  } catch {
+    return undefined;
+  }
+}

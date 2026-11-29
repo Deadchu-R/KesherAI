@@ -524,8 +524,7 @@ Order (from the deep research c-20261121-38, RESEARCH_LOG 2026-11-21; S first):
 - 👤 (29.11 17:07) Together with the Travelpayouts key: set up Gemini scheduled research tasks in KesherAI's built-in
   browser, each named "KesherAI research: …" (Claude prepares the prompts by category order). Then KesherAI's
   "Gemini research reader" (scheduled; reads only those chats, never sends prompts) saves each result to docs/research,
-  RESEARCH_LOG and work-list tasks with the local model; Claude gets only the summary. ⬜ M: build the reader
-  (category "task inbox and agents"; browser part reviewed by Claude).
+  RESEARCH_LOG and work-list tasks with the local model; Claude gets only the summary. ✅ M: the reader is built (29.11): packages/core/src/gemini-reader.ts (+ .test.ts, routes/gemini-reader.ts, pane action "hidden-read" in apps/desktop/src/browser-pane.ts, `TaskInbox.recordResearch`), settings card + chat page apps/web/src/settings/GeminiReaderCard.tsx, ResearchReaderSurface.tsx, research-reader-surface.ts; prompt generator "KesherAI#<n>" (also on work-list rows); plan chats write docs/PLAN_SUGGESTIONS.md; free Gemini key takes small low-risk code tasks (task-inbox.ts); board tools/design/scenarios/gemini-research-reader.json. Left: the browser part is untested on a real Gemini page (browser part reviewed by Claude).
 - 👤 When convenient: 🖌 paint a model (ComfyUI 0.46+; asks before downloading SD 1.5 + ControlNet depth, ~2.8 GB).
 - 👤 When convenient: a 3D model with colours (update ComfyUI to 0.34+; it asks before downloading TRELLIS.2, ~7.7 GB).
 - 👤 When convenient: try the 3D editor's "A model from words" (ComfyUI; asks before downloading Hunyuan3D 2, ~4.9 GB).

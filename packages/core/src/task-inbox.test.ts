@@ -159,7 +159,26 @@ test("inbox: a research task is forced to one report file, no check, and round-t
   const code = parseTaskFile(FILE, "c-20261119-04", defaults);
   assert.ok("spec" in code && code.spec.kind === undefined && !taskFileText(code.spec).includes("kind:"));
   assert.match((parseTaskFile(RESEARCH.replace("kind: research", "kind: poem"), "r-20261121-01", defaults) as { error: string }).error, /kind must be/);
-  assert.match((parseTaskFile(FILE.replace("executor: antigravity", "executor: gemini"), "c-20261119-04", defaults) as { error: string }).error, /only for kind: research/);
+  // Gemini's free key takes a code task only when it is small, low-risk and not about security (next test).
+  assert.match((parseTaskFile(FILE.replace("executor: antigravity", "executor: gemini"), "c-20261119-04", defaults) as { error: string }).error, /small, low-risk/);
+});
+
+test("inbox: the free Gemini key takes small low-risk non-security code tasks, and the privacy rules still apply", () => {
+  const defaults = { maxMinutes: 15, allowedPaths: INBOX_DEFAULTS.allowedPaths, forbiddenPaths: INBOX_DEFAULTS.forbiddenPaths };
+  const small = FILE.replace("executor: antigravity", "executor: gemini").replace("max_files: 8", "max_files: 2\nsize: S");
+  const err = (text: string) => (parseTaskFile(text, "c-20261119-04", defaults) as { error?: string }).error;
+  // Small, low-risk, limited paths, no security words: accepted, and the coder lane (free services first) runs it.
+  const ok = parseTaskFile(small, "c-20261119-04", defaults);
+  assert.ok("spec" in ok && ok.spec.executor === "gemini");
+  assert.equal(routeTask({ ...(ok as { spec: Parameters<typeof routeTask>[0] }).spec }), "opencode");
+  // Medium risk, a middle size, a security path or word, an unlimited path: refused with the reason.
+  assert.match(err(small.replace("risk: low", "risk: medium")) ?? "", /low-risk/);
+  assert.match(err(small.replace("size: S", "size: M")) ?? "", /small \(S\)/);
+  assert.match(err(small.replace("apps/web/src/settings/**", "packages/core/src/auth/**")) ?? "", /sensitive/);
+  assert.match(err(small.replace("A search field", "A password field")) ?? "", /security/);
+  assert.match(err(small.replace("[apps/web/src/settings/**, apps/web/src/i18n.ts]", "[\"**\"]")) ?? "", /sensitive or unlimited/);
+  // Research still goes to Gemini by routing; a code task with another executor is untouched.
+  assert.ok("spec" in (parseTaskFile(small.replace("executor: gemini", "executor: local"), "c-20261119-04", defaults)));
 });
 
 test("inbox: research routing — auto research goes to free Gemini; explicit executors stay", () => {

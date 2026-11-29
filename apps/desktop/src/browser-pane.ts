@@ -371,6 +371,25 @@ export class BrowserPane {
         this.close(t.id);
       }
     }
+    if (action === "hidden-read") {
+      // The Gemini research reader (packages/core/src/gemini-reader.ts): one Gemini page read in the signed-in profile, in a tab
+      // that never takes the front and is closed after. No click, no typing: a chat is opened by its address. Only gemini.google.com.
+      const url = String(a.url ?? "");
+      if (!/^https:\/\/gemini\.google\.com\/app(\/[\w-]{1,80})?$/.test(url)) throw new Error("The research reader opens Gemini pages only.");
+      const front = this.active;
+      const t = this.newTab(url);
+      t.view.setBounds({ x: 0, y: 0, width: 1280, height: 900 });
+      this.active = front;
+      this.layout();
+      try {
+        await this.settle(t, 20_000);
+        // The chat list and the answer fill in after the load event.
+        await new Promise((r) => setTimeout(r, 4000));
+        return await this.inPage(t, "readPage()");
+      } finally {
+        this.close(t.id);
+      }
+    }
     if (action === "fab-search") return this.fabSearch(String(a.path ?? ""));
     if (action === "moodle") return this.moodle(a);
     if (action === "stremio") return this.stremio(String(a.op ?? ""));

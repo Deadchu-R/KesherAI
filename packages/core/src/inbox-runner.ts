@@ -1423,6 +1423,11 @@ export class TaskInbox {
     return b;
   }
 
+  /** The project folder the inbox is set to, when it has one (the research reader's default target). */
+  repoFolder(): string | undefined {
+    return this.s.repo || undefined;
+  }
+
   /** The project folder, checked. */
   private repo(): string {
     const r = this.s.repo;
@@ -1674,6 +1679,34 @@ export class TaskInbox {
     if (s.enabled && s.repo) await this.commitToInbox([[`tasks/${spec.id}.md`, taskFileText(parsed.spec)]], `inbox: task ${spec.id}`).catch((e) => {
       this.saved.lastError = `Could not write the task to ${s.branch}: ${(e as Error).message.slice(0, 160)}`;
     });
+    return t;
+  }
+
+  /**
+   * Records a research that already happened outside the inbox (the Gemini research reader, gemini-reader.ts) as a done
+   * "research" item, so Claude sees it through `kesher_tasks` without reading files. It is never queued, routed, put on
+   * the board or written to the inbox branch (nothing runs, nothing leaves this computer).
+   *
+   * @param input - The title, a short summary (the card's report) and the saved file's path (`source`).
+   * @returns The new done task.
+   */
+  async recordResearch(input: { title: string; summary: string; source?: string }): Promise<InboxTaskView> {
+    await this.load();
+    const day = new Date(this.now()).toISOString().slice(0, 10).replace(/-/g, "");
+    let n = 1;
+    while (this.saved.tasks.some((t) => t.id === `r-${day}-${String(n).padStart(2, "0")}`)) n++;
+    const id = `r-${day}-${String(n).padStart(2, "0")}`;
+    const summary = String(input.summary ?? "").trim().slice(0, 2000);
+    const t: InboxTaskView = {
+      id, title: String(input.title ?? "").trim().slice(0, 200) || id, executor: "gemini", kind: "research", size: "S", risk: "low", from: "self-work", base: "origin/main",
+      allowedPaths: [], forbiddenPaths: [], check: "", maxMinutes: 0, maxFiles: 1, goal: "Gemini scheduled research (read by KesherAI's research reader).",
+      ...(input.source && /^[\w./-]{1,200}$/.test(input.source) && !input.source.includes("..") ? { source: input.source } : {}),
+      status: "done", runBy: "gemini", branch: "", addedAt: this.now(), startedAt: this.now(), endedAt: this.now(), summary, researchReport: summary,
+      note: "Read from Gemini's scheduled research; nothing ran here.", resultWritten: true,
+    };
+    this.saved.tasks.push(t);
+    if (this.saved.tasks.length > 300) this.saved.tasks = this.saved.tasks.slice(-300);
+    await this.save();
     return t;
   }
 

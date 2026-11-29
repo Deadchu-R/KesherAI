@@ -7,6 +7,7 @@
  * page; at 390 px the table becomes cards.
  */
 import { useEffect, useState } from "react";
+import { ResearchPrompt } from "../settings/GeminiReaderCard";
 import { BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, defaultFamilyFor, type InboxModel, type ModelFamily, estimateTaskSteps, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxState, type InboxStatus, type InboxTaskView, type AntigravityQuota } from "@kesher/shared";
 import { api } from "../api";
 import { LocalAgentNotice } from "../LocalAgentNotice";
@@ -404,6 +405,7 @@ function WorkListSend({ onSent }: { onSent: () => void }) {
               <span className="small muted">{i.section} · </span>
               {i.title}
             </div>
+            <ResearchPrompt topic={i.title} refText={`${i.section}: ${i.title}`.slice(0, 120)} compact />
             <AssignPicker id={i.id} label={L("שלח לסוכן", "Send to an agent")} onDone={onSent} />
           </div>
         ))}

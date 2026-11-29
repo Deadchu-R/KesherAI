@@ -106,6 +106,8 @@ import { Kokoro } from "./kokoro.js";
 import { F5Hebrew, classifySpeechModels, vocabBeside } from "./hebrew-tts.js";
 import { speechModelsOnComputer } from "./routes/speech.js";
 import { buildTravel, type PageRead } from "./travel/index.js";
+import { GeminiReader, readerTools } from "./gemini-reader.js";
+import { engineAsk } from "./tool-router.js";
 import { ChatTimers } from "./chat-timers.js";
 import { BackgroundCommands } from "./background-commands.js";
 import { MemoryStore } from "./memory-store.js";
@@ -629,7 +631,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     engine,
     library,
     projectFacts,
-    conversations: buildConversations({ freeCloud, taskBoard, registry, library, embedder: () => semantic?.embedder(), assets, plugins, config, paths, personas, skills, projectFacts, engine, browser, tor, faults, updater, guard, sd, notifier, telegram, downloads, computer, google, knowledge, whisper, mcp, unityCli, unrealBridge, gameCheckpoints, godot, comfy, coach, memory, canvases, chatTimers, background, travel, worker, persist, mainSlot: () => mainSlot, translator, ...(helperEngine ? { helperEngine } : {}), ...(options.renderPdf ? { renderPdf: options.renderPdf } : {}) }),
+    conversations: buildConversations({ freeCloud, taskBoard, registry, library, embedder: () => semantic?.embedder(), assets, plugins, config, paths, personas, skills, projectFacts, engine, browser, tor, faults, updater, guard, sd, notifier, telegram, downloads, computer, google, knowledge, whisper, mcp, unityCli, unrealBridge, gameCheckpoints, godot, comfy, coach, memory, canvases, chatTimers, background, travel, readerTools: () => (services.geminiReader ? readerTools(services.geminiReader) : []), worker, persist, mainSlot: () => mainSlot, translator, ...(helperEngine ? { helperEngine } : {}), ...(options.renderPdf ? { renderPdf: options.renderPdf } : {}) }),
     coach,
     memory,
     computer,
@@ -788,6 +790,26 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     },
   });
   services.taskInbox = taskInbox;
+  // The Gemini research reader (gemini-reader.ts): reads the scheduled research chats of the signed-in Gemini page in a hidden
+  // tab of the built-in browser, every few hours. Off until the user turns it on; the small jobs use the CPU pool first.
+  const geminiReader = new GeminiReader({
+    file: join(paths.root, "gemini-reader.json"),
+    dataDir: paths.root,
+    defaultTarget: () => taskInbox.repoFolder(),
+    pane: () => browser.status().pane,
+    read: (url, signal) => browser.call<PageRead | undefined>("hidden-read", { url }, signal),
+    cpuAsk: () => {
+      const cpu = services.cpuModels;
+      return cpu?.enabled() ? (system, user, schema, signal) => cpu.complete("chat", [{ role: "system", content: system }, { role: "user", content: user }], { temperature: 0, maxTokens: 1500, schema }, signal) : undefined;
+    },
+    gpuAsk: () => engineAsk({ baseUrl: () => engine.baseUrl, apiKey: engine.apiKey, ready: () => engine.status().running && !!engine.status().modelPath, maxTokens: 1500 }),
+    notify: (title, body) => void notifier.send({ title, body, path: "#/settings/task-inbox", tags: ["books"] }).catch(() => undefined),
+    openGemini: async () => void (await browser.call("open", { url: "https://gemini.google.com/app" })),
+    record: (i) => taskInbox.recordResearch(i),
+    log: (line) => console.info(`[gemini-reader] ${line}`),
+  });
+  services.geminiReader = geminiReader;
+  geminiReader.start();
   // Runs (runs.ts). Once: the run chats the task inbox made before runs had a mark leave the chat list for the Runs page
   // (only chats whose folder is a worktree of a task the inbox knows). Then, at start and every 24 hours: finished runs
   // older than 30 days are archived and the worktrees the inbox left behind are swept (clean and pushed ones only).

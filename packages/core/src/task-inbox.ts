@@ -1,4 +1,4 @@
-import { RELAY_PIN, ghostcliCompat, handoffPromptHead, type InboxHandoff, type InboxExecutor, type InboxFrom, type InboxKind, type InboxRisk, type InboxSettings, type InboxSize, type InboxStatus, type InboxTaskSpec, type InboxTaskView } from "@kesher/shared";
+import { RELAY_PIN, ghostcliCompat, safeForTrainingProvider, handoffPromptHead, type InboxHandoff, type InboxExecutor, type InboxFrom, type InboxKind, type InboxRisk, type InboxSettings, type InboxSize, type InboxStatus, type InboxTaskSpec, type InboxTaskView } from "@kesher/shared";
 
 /**
  * The task inbox's files and rules (docs/RESEARCH_LOG.md, "A task inbox"; docs/INBOX.md has the template Claude
@@ -160,6 +160,9 @@ const SENSITIVE = /secur|auth|token|password|secret|share.?link|updater|release|
  * @returns Its executor.
  */
 export function routeTask(spec: Pick<InboxTaskSpec, "executor" | "risk" | "title" | "goal" | "check" | "acceptance" | "maxFiles"> & { kind?: InboxKind }): Exclude<InboxExecutor, "auto"> {
+  // The free Gemini key as a coder (small, low-risk, non-security code tasks only: checked when the file is read): the
+  // coder lane runs it, which tries the free services first and applies the same privacy checks again at run time.
+  if (spec.executor === "gemini" && spec.kind !== "research") return "opencode";
   if (spec.executor !== "auto") return spec.executor;
   // Roee, 26.11: what runs by itself goes to an automatic executor; Antigravity (needs a Run tap) only when chosen.
   if (spec.kind === "research") return "gemini";
@@ -233,7 +236,8 @@ export function parseTaskFile(text: string, fileId: string, defaults: Pick<Inbox
   if (!EXECUTORS.has(executor)) return { error: "executor must be auto, antigravity, local, opus, gemini, opencode, ghostcli or claude." };
   const kind = (str("kind", 10) || "code") as InboxKind;
   if (kind !== "code" && kind !== "research") return { error: "kind must be code or research." };
-  if (executor === "gemini" && kind !== "research") return { error: "executor gemini is only for kind: research." };
+  // Gemini's free key may train on prompts: a code task goes there only when it is small, low-risk and not security
+  // (checked below, once the whole spec is known).
   // GhostCLI takes code and research (Roee, 27.11); OpenCode Go only code.
   if (executor === "opencode" && kind !== "code") return { error: "executor opencode is only for code tasks." };
   const size = str("size", 2).toUpperCase();
@@ -306,6 +310,12 @@ export function parseTaskFile(text: string, fileId: string, defaults: Pick<Inbox
     ...(sec("report") ? { report: sec("report")! } : {}),
     ...(str("source", 200) ? { source: str("source", 200)! } : {}),
   };
+  if (executor === "gemini" && kind !== "research") {
+    // Roee, 29.11: the free Gemini key also takes small low-risk code tasks (docs, boards, tests, UI text); the privacy
+    // scan and the security-word checks of safeForTrainingProvider still apply.
+    const ok = safeForTrainingProvider({ ...spec, size: taskSize(spec) });
+    if (!ok.ok) return { error: `executor gemini takes a code task only when it is small, low-risk and not about security: ${ok.why}.` };
+  }
   return { spec };
 }
 

@@ -65,6 +65,7 @@ import { memoryRoutes } from "../routes/memory.js";
 import { healthRoutes } from "../routes/health.js";
 import { logRoutes } from "../routes/logs.js";
 import { travelRoutes } from "../routes/travel.js";
+import { geminiReaderRoutes } from "../routes/gemini-reader.js";
 import type { buildTravel } from "../travel/index.js";
 import { webSearchCheckRoutes } from "../routes/web-search-check.js";
 import { hfTokenRoutes } from "../routes/hf-token.js";
@@ -164,6 +165,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   logRoutes(app, services);
   await webSearchCheckRoutes(app, services);
   await travelRoutes(app, services, travel.watches, travel.service.rates);
+  if (services.geminiReader) await geminiReaderRoutes(app, services.geminiReader);
   await hfTokenRoutes(app, services);
   await freeCloudRoutes(app, services);
   await storageRoutes(app, services);
