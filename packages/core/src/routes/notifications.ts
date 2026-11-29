@@ -23,7 +23,7 @@ export async function notificationRoutes(app: FastifyInstance, s: KesherServices
     return { ...n, subscribeUrl: `${n.ntfy.server.replace(/\/$/, "")}/${topic}`, recent: s.notifier.sent.slice(-10).reverse() };
   };
   app.get("/api/notifications", { preHandler: local }, async () => view());
-  app.put<{ Body: { ntfy?: { enabled?: boolean; server?: string }; desktop?: boolean; minSeconds?: number; includeText?: boolean; waiting?: boolean; agents?: boolean; approveButtons?: boolean; waitingSeconds?: number; newTopic?: boolean } }>(
+  app.put<{ Body: { ntfy?: { enabled?: boolean; server?: string }; desktop?: boolean; minSeconds?: number; includeText?: boolean; waiting?: boolean; agents?: boolean; approveButtons?: boolean; runDone?: boolean; runFailed?: boolean; runApproval?: boolean; waitingSeconds?: number; newTopic?: boolean } }>(
     "/api/notifications",
     { preHandler: local },
     async (req, reply) => {
@@ -43,6 +43,9 @@ export async function notificationRoutes(app: FastifyInstance, s: KesherServices
       if (b.includeText !== undefined) n.includeText = !!b.includeText;
       if (b.waiting !== undefined) n.waiting = !!b.waiting;
       if (b.agents !== undefined) n.agents = !!b.agents;
+      if (b.runDone !== undefined) n.runDone = !!b.runDone;
+      if (b.runFailed !== undefined) n.runFailed = !!b.runFailed;
+      if (b.runApproval !== undefined) n.runApproval = !!b.runApproval;
       if (b.approveButtons !== undefined) n.approveButtons = !!b.approveButtons;
       if (b.waitingSeconds !== undefined) n.waitingSeconds = Math.min(3600, Math.max(0, Math.round(Number(b.waitingSeconds) || 0)));
       if (b.minSeconds !== undefined) n.minSeconds = Math.min(3600, Math.max(0, Math.round(Number(b.minSeconds) || 0)));

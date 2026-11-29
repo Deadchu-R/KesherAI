@@ -15,14 +15,15 @@ export async function runsRoutes(app: FastifyInstance, s: KesherServices): Promi
     approvals: () => new Set(s.conversations.pendingApprovals().map((a) => a.conversationId)),
     tasks: async () => (s.taskInbox ? s.taskInbox.list() : []),
   };
-  const one = async (id: string) => (await listRuns(src, { limit: 200 })).find((r) => r.id === id);
+  const one = async (id: string) => (await listRuns(src, { limit: 200 })).find((r) => r.id === id) ?? (await listRuns(src, { limit: 200, archived: true })).find((r) => r.id === id);
 
-  /** The runs, newest first: `status` (comma-separated states), `taskId`, `limit` (1-200, default 50). */
-  app.get<{ Querystring: { status?: string; taskId?: string; limit?: string } }>("/api/runs", async (req) => {
+  /** The runs, newest first: `status` (comma-separated states), `taskId`, `limit` (1-200, default 50), `archived=1` (the archived runs instead). */
+  app.get<{ Querystring: { status?: string; taskId?: string; limit?: string; archived?: string } }>("/api/runs", async (req) => {
     const limit = Number(req.query.limit);
     return listRuns(src, {
       states: parseRunStates(req.query.status),
       ...(req.query.taskId ? { taskId: req.query.taskId.slice(0, 80) } : {}),
+      ...(req.query.archived === "1" ? { archived: true } : {}),
       ...(Number.isFinite(limit) && limit > 0 ? { limit } : {}),
     });
   });

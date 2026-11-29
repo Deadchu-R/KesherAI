@@ -18,6 +18,9 @@ interface Settings {
   waiting: boolean;
   agents?: boolean;
   approveButtons?: boolean;
+  runDone?: boolean;
+  runFailed?: boolean;
+  runApproval?: boolean;
   waitingSeconds?: number;
   subscribeUrl: string;
   recent: Array<{ title: string; at: number; channels: string[] }>;
@@ -81,6 +84,9 @@ export function NotificationsSection() {
           <label className="check" style={{ paddingInlineStart: 26 }}><input type="checkbox" checked={s.approveButtons ?? true} onChange={(e) => void put({ approveButtons: e.target.checked })} /> {L("כפתורי אשר / דחה בהתראה, גם בשעון חכם (צריך גישה \"מכל מקום\")", "Approve / Deny buttons on the notification, on a smartwatch too (needs \"Access from anywhere\")")}</label>
         </>
       )}
+      <label className="check"><input type="checkbox" checked={s.runApproval ?? true} onChange={(e) => void put({ runApproval: e.target.checked })} /> {L("ריצות: כשריצה של תיבת המשימות מחכה לאישור", "Task runs: when a run waits for an approval")}</label>
+      <label className="check"><input type="checkbox" checked={s.runFailed ?? true} onChange={(e) => void put({ runFailed: e.target.checked })} /> {L("ריצות: כשריצה נכשלת או נעצרת באמצע", "Task runs: when a run fails or stops short")}</label>
+      <label className="check"><input type="checkbox" checked={s.runDone ?? false} onChange={(e) => void put({ runDone: e.target.checked })} /> {L("ריצות: גם כשריצה מסתיימת בהצלחה", "Task runs: also when a run finishes well")}</label>
       <label className="check"><input type="checkbox" checked={s.agents ?? true} onChange={(e) => void put({ agents: e.target.checked })} /> {L("סוכנים: כשסוכן משנה ברקע מסיים או נכשל, או מחכה לתשובה שלכם", "Agents: when a background sub-agent finishes or fails, or waits for your answer")}</label>
       <label className="check"><input type="checkbox" checked={s.includeText} onChange={(e) => void put({ includeText: e.target.checked })} /> {L("לכלול את תחילת התשובה בהתראה (עוברת דרך שרת ntfy)", "Include the start of the answer (it passes through the ntfy server)")}</label>
       <label className="row notify-min">

@@ -85,8 +85,11 @@ function parseRow(line: string): DispatchRunRow | undefined {
  */
 export class CappedJsonl<T> {
   private writing: Promise<void> = Promise.resolve();
-  /** Rows in the file, once known (counted on the first write). */
-  private count: number | undefined;
+  /**
+   * The newest `cap` rows, oldest first: read from the file once, then kept in step with every append, so reads (the
+   * Tasks page polls) never touch the file. KesherAI's data folder has one writer, this process.
+   */
+  private cache: T[] | undefined;
 
   /**
    * @param file - The JSONL file (in KesherAI's data folder).
@@ -103,24 +106,29 @@ export class CappedJsonl<T> {
   append(row: T): Promise<void> {
     this.writing = this.writing.then(async () => {
       await mkdir(dirname(this.file), { recursive: true });
-      if (this.count === undefined) this.count = (await this.read()).length;
+      const rows = await this.load();
       await appendFile(this.file, `${JSON.stringify(row)}\n`);
-      this.count++;
-      if (this.count > this.cap * 1.25) {
-        const keep = (await this.read()).slice(-this.cap);
+      rows.push(row);
+      if (rows.length > this.cap * 1.25) {
+        const keep = rows.slice(-this.cap);
         const tmp = `${this.file}.${process.pid}.tmp`;
         await writeFile(tmp, keep.map((r) => JSON.stringify(r)).join("\n") + "\n");
         await rename(tmp, this.file);
-        this.count = keep.length;
+        this.cache = keep;
       }
     }).catch(() => undefined);
     return this.writing;
   }
 
-  /** Every row kept, oldest first, after pending writes (none when there is no file yet). */
+  /** Every row kept (at most `cap`), oldest first, after pending writes (none when there is no file yet). */
   async rows(): Promise<T[]> {
     await this.writing;
-    return this.read();
+    return (await this.load()).slice(-this.cap);
+  }
+
+  /** The rows in memory: read from the file on first use. */
+  private async load(): Promise<T[]> {
+    return (this.cache ??= await this.read());
   }
 
   /** The file's rows, at most `cap`, oldest first. */

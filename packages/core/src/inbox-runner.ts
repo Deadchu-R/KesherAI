@@ -11,6 +11,7 @@ import { isPrivacySkip } from "./privacy-guard.js";
 import { DispatchAsk, measureDispatch, type DispatchMeasure } from "./dispatch-ask.js";
 import { DispatchLog, DispatchRuns, runRowOf } from "./dispatch-runs.js";
 import type { AskJson } from "./tool-router.js";
+import type { RunNoteKind } from "./run-notify.js";
 import { createSessionWorktree, excludeWorktrees, runBaseCommit, sweepWorktrees, tidyWorktreesRoot, worktreeFolder, type Git } from "./session-worktrees.js";
 import { heavyGate } from "./heavy-gate.js";
 import { UsageLog, baselineOf, overBaseline, type UsageEntry } from "./usage-log.js";
@@ -68,7 +69,7 @@ export interface TaskInboxDeps {
   startAgent: (cwd: string, h: AcpHandlers) => Promise<AcpAgent>;
   board?: TaskBoard;
   /** Tells the user (PC and phone); `path` is where a tap on it goes in the app (default Settings). */
-  notify: (title: string, body: string, opts?: { path?: string; actions?: Array<{ label: string; path: string }>; ref?: string }) => void;
+  notify: (title: string, body: string, opts?: { path?: string; actions?: Array<{ label: string; path: string }>; ref?: string; kind?: RunNoteKind }) => void;
   /**
    * The live progress notification of a running Antigravity task, to the phone app only (inbox-progress.ts); the same
    * `ref` as the task's started and freed-slot notifications, so each one replaces the last. Absent: none.
@@ -1736,7 +1737,7 @@ export class TaskInbox {
       this.saved.lastError = `Could not write the result: ${(e as Error).message.slice(0, 160)}`;
     });
     await this.save();
-    this.d.notify(`${endIcon(status)} ${t.id} ${endWord(t, status)}`, endBody(t, status), { path: `#/task-inbox/${t.id}` });
+    this.d.notify(`${endIcon(status)} ${t.id} ${endWord(t, status)}`, endBody(t, status), { path: `#/task-inbox/${t.id}`, kind: endKind(status) });
     rememberFail(t, status, this.now());
     await this.save();
     await this.retryLater(t);
@@ -3262,7 +3263,7 @@ export class TaskInbox {
     t.pending = pending;
     t.status = "needs-approval";
     await this.save();
-    this.d.notify("🔔 Antigravity asks", `${t.id}: ${v.what}`);
+    this.d.notify("🔔 Antigravity asks", `${t.id}: ${v.what}`, { kind: "run-approval" });
     const answer = await new Promise<"allow" | "deny" | "timeout">((resolve) => {
       const timer = setTimeout(() => resolve("timeout"), ms);
       a.answer = (d) => {
@@ -3542,7 +3543,7 @@ export class TaskInbox {
     // The phone app's notification gets a Run button (it POSTs to this computer, also from anywhere): one code, one task, this slot.
     const run = target && target.status === "waiting" ? this.quickRunCode(target.id) : undefined;
     // The same id as the ended task's progress notification: this one replaces it on the phone.
-    this.d.notify(n.title, n.body, { path: target ? `#/task-inbox/${target.id}` : "#/task-inbox", ...(run ? { actions: [{ label: "▶ Run", path: `api/quick-run/${run}` }] } : {}), ref: progressRef(ended.id) });
+    this.d.notify(n.title, n.body, { path: target ? `#/task-inbox/${target.id}` : "#/task-inbox", kind: endKind(ended.status), ...(run ? { actions: [{ label: "▶ Run", path: `api/quick-run/${run}` }] } : {}), ref: progressRef(ended.id) });
   }
 
   /**
@@ -4106,9 +4107,9 @@ export class TaskInbox {
     const icon = endIcon(status);
     const body = endBody(t, status);
     // An Antigravity task's end is told by the freed-slot notification (slotFreed), one per slot.
-    if (t.runBy === "claude") this.d.notify(`${icon} Claude Code ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}` });
-    else if (t.runBy === "opencode") this.d.notify(`${icon} OpenCode Go ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}` });
-    else if (t.runBy !== "antigravity") this.d.notify(`${icon} ${t.id} ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}` });
+    if (t.runBy === "claude") this.d.notify(`${icon} Claude Code ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: endKind(status) });
+    else if (t.runBy === "opencode") this.d.notify(`${icon} OpenCode Go ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: endKind(status) });
+    else if (t.runBy !== "antigravity") this.d.notify(`${icon} ${t.id} ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: endKind(status) });
     rememberFail(t, status, this.now());
     await this.save();
     await this.retryLater(t);
@@ -4372,6 +4373,9 @@ export function requeueSearchFailures(tasks: InboxTaskView[], now: number): stri
 }
 
 /** The icon of a task's end notice. */
+/** Which notification switch a run's end belongs to: a success is "done"; every other end (failed, partial, out of quota) is a failure. */
+const endKind = (status: InboxStatus): RunNoteKind => (status === "done" ? "run-done" : "run-failed");
+
 const endIcon = (status: InboxStatus): string => (status === "done" ? "✓" : status === "deferred-quota" ? "⏸" : status === "partial" ? "◐" : "✕");
 
 /** Keeps why a run did not succeed on the task (its box shows it even after it goes back to the queue); a done run clears it. */

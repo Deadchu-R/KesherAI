@@ -5,25 +5,42 @@
  */
 import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
-import { oldRunTitle, runState, RUN_STATES, type AgentEvent, type Conversation, type ConversationSummary, type InboxTaskView, type RunLine, type RunState, type RunView } from "@kesher/shared";
+import { oldRunTitle, runState, RUN_ARCHIVE_DAYS, RUN_STATES, type AgentEvent, type Conversation, type ConversationSummary, type InboxTaskView, type RunLine, type RunState, type RunView } from "@kesher/shared";
 import type { Library } from "./library.js";
 
 /**
+ * Whether a chat was made by the task inbox: its folder is a worktree the inbox named `ocgo-<task id>-<attempt>` or
+ * `gcli-<task id>-<attempt>` (inbox-runner.ts) for a task the inbox still knows. A chat the user opened and only gave
+ * a title that looks like a run's has no such folder, so it is never taken for a run.
+ *
+ * @param workspace - The conversation's folder (`workspace`, or its worktree's path).
+ * @param taskIds - The ids of the inbox's saved tasks.
+ * @returns true when the inbox made it.
+ */
+export function madeByInbox(workspace: string | undefined, taskIds: ReadonlySet<string>): boolean {
+  const m = /(?:^|[\\/])(?:ocgo|gcli)-(.+)-\d+$/.exec((workspace ?? "").replace(/[\\/]+$/, ""));
+  return !!m && taskIds.has(m[1]!);
+}
+
+/**
  * Marks the run chats from before the run mark ("◈ OpenCode Go · <task>", "👻 GhostCLI · <task>") as runs, once: the
- * marker file says it was done, so a chat the user later continued (mark taken off) is never marked again.
+ * marker file says it was done, so a chat the user later continued (mark taken off) is never marked again. Only a chat
+ * the inbox made counts ({@link madeByInbox}); the title alone is not enough.
  *
  * @param library - The loaded library.
  * @param markerFile - The file that records that the migration ran (in the app's data folder).
+ * @param taskIds - The ids of the inbox's saved tasks, or undefined when the inbox is not running (nothing is marked and
+ *   the marker is not written, so the migration runs at a later start).
  * @returns How many conversations were marked.
  */
-export async function markOldRunChats(library: Library, markerFile: string): Promise<number> {
-  if (existsSync(markerFile)) return 0;
+export async function markOldRunChats(library: Library, markerFile: string, taskIds: ReadonlySet<string> | undefined): Promise<number> {
+  if (existsSync(markerFile) || !taskIds) return 0;
   let marked = 0;
   for (const s of library.listConversations()) {
     const old = s.run ? undefined : oldRunTitle(s.title);
     if (!old) continue;
     const c = await library.getConversation(s.id);
-    if (!c) continue;
+    if (!c || !madeByInbox(c.worktree?.path ?? c.workspace, taskIds)) continue;
     await library.saveConversation({
       ...c,
       run: {
@@ -40,6 +57,29 @@ export async function markOldRunChats(library: Library, markerFile: string): Pro
   }
   await writeFile(markerFile, JSON.stringify({ at: new Date().toISOString(), marked }));
   return marked;
+}
+
+/**
+ * Archives finished runs (done or failed) that ended more than {@link RUN_ARCHIVE_DAYS} days ago: they get `archivedAt`
+ * and leave the Runs list (GET /api/runs?archived=1 still lists them). The conversation itself is never deleted.
+ *
+ * @param library - The loaded library.
+ * @param setRun - Patches a run's mark (ConversationManager.setRun).
+ * @param now - The time (ms).
+ * @returns The folders of the archived runs' chats, for the worktree sweep.
+ */
+export async function archiveOldRuns(library: Pick<Library, "listConversations">, setRun: (id: string, patch: { archivedAt: number }) => Promise<unknown>, now = Date.now()): Promise<string[]> {
+  const limit = now - RUN_ARCHIVE_DAYS * 86_400_000;
+  const folders: string[] = [];
+  for (const c of library.listConversations()) {
+    const r = c.run;
+    if (!r || r.archivedAt || (r.status !== "done" && r.status !== "failed")) continue;
+    if ((r.endedAt || r.startedAt) >= limit) continue;
+    await setRun(c.id, { archivedAt: now });
+    const dir = c.worktree?.path ?? c.workspace;
+    if (dir) folders.push(dir);
+  }
+  return folders;
 }
 
 /** What the run list needs from the rest of the app. */
@@ -59,6 +99,8 @@ export interface RunQuery {
   taskId?: string;
   /** At most this many, newest first (default 50, at most 200). */
   limit?: number;
+  /** Archived runs (see {@link archiveOldRuns}) instead of the others. */
+  archived?: boolean;
 }
 
 /**
@@ -89,6 +131,7 @@ export async function listRuns(src: RunSources, q: RunQuery = {}): Promise<RunVi
   const out: RunView[] = [];
   for (const c of marked) {
     const { run } = c;
+    if (!!run.archivedAt !== !!q.archived) continue;
     const task = run.taskId ? tasks.get(run.taskId) : undefined;
     // Only the newest run of a task speaks for the task (the list is newest first).
     const newest = !!run.taskId && !seen.has(run.taskId);

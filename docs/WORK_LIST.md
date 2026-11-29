@@ -27,9 +27,11 @@ Longer-term plans are in [FUTURE_FEATURES.md](FUTURE_FEATURES.md); research in [
 5. ⬜ Releases in sets (~every 3 h): ✅ 0.6.517 (28.11 ~23:50), 0.6.518 by morning; security scan after 5 releases (next at 0.6.519).
    ✅ Security/performance scan after 0.6.519 (29.11, SECURITY_REVIEW.md): Word lossy scan ReDoS + zip cap, dispatcher
    engine leak on concurrent model switch, one measure at a time, run guard 26 → 3.7 ms per 1 MB step.
-   ⬜ (low, from the scan) keep the dispatcher's run-results and decision rows in memory (`CappedJsonl`), not read from
-   disk on every Tasks page poll and queue pass (3 ms, 440 KB at the cap).
-   ⬜ (low, from the scan) `markOldRunChats`: match old run chats by their task id / executor mark, not only the title.
+   ✅ (low, from the scan, 29.11) the dispatcher's run-results and decision rows are kept in memory (`CappedJsonl`,
+   packages/core/src/dispatch-runs.ts): loaded once, appended in memory and on disk, same cap; test in dispatch-runs.test.ts.
+   ✅ (low, from the scan, 29.11) `markOldRunChats` (packages/core/src/runs.ts, wired in server.ts) marks a chat only when
+   its title matches AND its folder is the inbox's `ocgo-/gcli-<task id>-<n>` worktree of a task the inbox still saved
+   (`madeByInbox`); no tasks known = nothing marked and no marker, so it retries at the next start. Test in runs.test.ts.
 6. ⬜ When research comes back: insights to Roee, tasks in WORK_LIST, design boards rendered (published at 07:00).
 7. ⬜ 07:00: design doc + full night report.
 8. ⬜ Everything above done → keep going down the category order (4: task inbox and agents on the PC incl. the
@@ -585,8 +587,12 @@ Not a fit (pay-per-use only): Runware, ElevenLabs API, Meta Muse Ember ($0.10/$0
     read-only beside the list / as its own page on the phone, "המשך כצ'אט / Continue as a chat"; in the chat (page-surface.ts,
     PagePanel.tsx, send-file.ts open_in_chat), side nav 🏃 (Sidebar.tsx, nav-icons.ts). Boards: tools/design/scenarios/runs.json
     (rendered, not published yet).
-  - ⬜ t-runs-4: archive finished runs after 30 days and prune their worktrees.
-  - ⬜ t-runs-5: notify only for runs that need approval or failed (Settings › Notifications toggles).
+  - ✅ t-runs-4 (29.11): finished runs (done/failed) over 30 days get `archivedAt` (RunMark in shared/src/runs.ts) and leave
+    GET /api/runs unless `?archived=1`; `archiveOldRuns` (packages/core/src/runs.ts) runs at start and every 24 h from
+    server.ts, then the inbox's worktree sweep removes their clean, pushed worktrees (unpushed work stays). The chat is never deleted.
+  - ✅ t-runs-5 (29.11): `notifications.runDone` (default off), `runFailed`, `runApproval` (default on) in config.ts; the
+    inbox's end notes carry a kind (run-notify.ts, gated in server/build-inbox.ts); toggles in Settings › Notifications
+    (apps/web/src/NotificationsSection.tsx, routes/notifications.ts), he/en. Test: run-notify.test.ts.
   - ✅ t-runs-6 (29.11): the task card and task page show `RunWidget` (status dot + "פתח ריצה / Open run"), TaskInboxPage.tsx.
     The hub shows no chat link for tasks, so nothing changed there.
 - ✅ Research r-20261126-01 (Gemini, 26.11): a persistent Kaggle worker is against Kaggle's rules (server farming) per community reports — the exact AUP clause is still to be quoted; short scheduled batch jobs are fine. P100 retired 15.9.2026; T4x2 ~30 h/week; 12 h sessions; 20–60 min idle timeout; scheduled runs and `kaggle kernels push` exist.

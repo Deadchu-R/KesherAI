@@ -2217,7 +2217,7 @@ dispatcher's model (`dispatch-ask.ts`) and the scorer's hard rules.
   `someone`/`example.com` test data). `pnpm audit --prod --audit-level high`: no known vulnerabilities.
 - **Left (low, listed in WORK_LIST):** the run-results and decision files are read from disk on every Tasks page poll
   and queue pass (3 ms and 440 KB at the 2,500-row cap): keep the rows in memory. `markOldRunChats` moves any chat
-  whose title looks like an old run title to the Runs page (it can be continued as a chat from there).
+  whose title looks like an old run title to the Runs page (it can be continued as a chat from there). Both fixed on 29.11 (rows in memory; the migration also needs the inbox's own worktree folder of a saved task).
 
 ### Performance
 - **Fixed: the chat run guard took 26 ms per 1 MB step.** `stepLine` collapsed the spaces of the whole argument text

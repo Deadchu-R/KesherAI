@@ -30,7 +30,7 @@ import { PluginHost } from "./plugins.js";
 import { InstallRequests } from "./plugin-store.js";
 import { findMmproj } from "./llamacpp.js";
 import { Library } from "./library.js";
-import { markOldRunChats } from "./runs.js";
+import { archiveOldRuns, markOldRunChats } from "./runs.js";
 import { modelTurnFor, onModelSettings, onModelSpeed } from "./conversations.js";
 import { Speeds } from "./speeds.js";
 import { noteRunVersion, Updater } from "./updates.js";
@@ -216,8 +216,6 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     console.warn(`[library] sync folder unavailable: ${(err as Error).message}`);
   }
   await library.load();
-  // Once: the run chats the task inbox made before runs had a mark leave the chat list for the Runs page (runs.ts).
-  await markOldRunChats(library, join(paths.root, "runs-migrated.json")).catch((e: Error) => console.warn(`[runs] could not mark old run chats: ${e.message}`));
 
   // When each model was last loaded (PC Health's "Fix it for me": models nobody used for 30 days).
   const modelUse = new ModelUse(join(paths.root, "model-use.json"));
@@ -768,6 +766,15 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     },
   });
   services.taskInbox = taskInbox;
+  // Runs (runs.ts). Once: the run chats the task inbox made before runs had a mark leave the chat list for the Runs page
+  // (only chats whose folder is a worktree of a task the inbox knows). Then, at start and every 24 hours: finished runs
+  // older than 30 days are archived and the worktrees the inbox left behind are swept (clean and pushed ones only).
+  const runsHousekeeping = async (): Promise<void> => {
+    const folders = await archiveOldRuns(library, (id, patch) => services.conversations.setRun(id, patch));
+    if (folders.length) await taskInbox.sweepWorktreesOnce();
+  };
+  void taskInbox.list().then((tasks) => markOldRunChats(library, join(paths.root, "runs-migrated.json"), tasks.length ? new Set(tasks.map((t) => t.id)) : undefined)).catch((e: Error) => console.warn(`[runs] could not mark old run chats: ${e.message}`)).finally(() => void runsHousekeeping().catch((e: Error) => console.warn(`[runs] archive failed: ${e.message}`)));
+  setInterval(() => void runsHousekeeping().catch(() => undefined), 24 * 3600_000).unref?.();
   services.updateDrain = updateDrain;
   // "Continue what was running" after a restart (resume-board.ts): the main app only; a worker has no card.
   if (!options.worker) services.resume = buildResume(paths.root, services);

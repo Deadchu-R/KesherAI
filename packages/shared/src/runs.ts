@@ -31,7 +31,12 @@ export interface RunMark {
   branch?: string;
   startedAt: number;
   endedAt?: number;
+  /** When it was archived (a finished run older than {@link RUN_ARCHIVE_DAYS}); archived runs are left out of the Runs list. */
+  archivedAt?: number;
 }
+
+/** A finished run is archived once it ended this many days ago. */
+export const RUN_ARCHIVE_DAYS = 30;
 
 /** One run as GET /api/runs lists it. The run's id is its conversation's id. */
 export interface RunView {

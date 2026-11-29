@@ -60,3 +60,19 @@ test("DispatchLog: newest first, limit 1 to the cap, never more than the cap kep
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("DispatchRuns: reads come from memory after the first load (a file edit behind its back is not re-read), appends reach the file", async () => {
+  const { mkdtemp, readFile, writeFile } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const file = join(await mkdtemp(join(tmpdir(), "kesher-dr-")), "runs.jsonl");
+  const row = (id: string) => ({ at: 1, id, executor: "opencode", model: "m", kind: "code", cls: "code", risk: "low", ok: true, status: "done", minutes: 1 }) as never;
+  const runs = new DispatchRuns(file, 3);
+  for (const id of ["a", "b", "c", "d"]) await runs.append(row(id));
+  assert.deepEqual((await runs.rows()).map((r) => r.id), ["b", "c", "d"]);
+  await writeFile(file, "");
+  assert.equal((await runs.rows()).length, 3);
+  await runs.append(row("e"));
+  assert.deepEqual((await runs.rows()).map((r) => r.id), ["c", "d", "e"]);
+  assert.match(await readFile(file, "utf8"), /"id":"e"/);
+});

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Conversation, InboxTaskView, RunView } from "@kesher/shared";
 import { Library } from "./library.js";
-import { listRuns, markOldRunChats, parseRunStates, transcriptOf } from "./runs.js";
+import { archiveOldRuns, listRuns, markOldRunChats, parseRunStates, transcriptOf } from "./runs.js";
 import { createKesherServer } from "./server.js";
 
 const at = "2026-11-20T10:00:00.000Z";
@@ -15,21 +15,52 @@ test("the one-time migration marks the inbox's old run chats, and only once", as
   const dir = await mkdtemp(join(tmpdir(), "kesher-runs-"));
   const lib = new Library(join(dir, "library"), () => undefined);
   await lib.load();
-  await lib.saveConversation(conv("a", "◈ OpenCode Go · Fix the login", { worktree: { repo: "r", path: "p", branch: "ocgo/t-1", base: "main" } }));
-  await lib.saveConversation(conv("b", "👻 GhostCLI · Write tests"));
+  await lib.saveConversation(conv("a", "◈ OpenCode Go · Fix the login", { worktree: { repo: "r", path: "/wt/proj/ocgo-t-1-1", branch: "ocgo/t-1", base: "main" } }));
+  await lib.saveConversation(conv("b", "👻 GhostCLI · Write tests", { workspace: "C:\\wt\\proj\\gcli-t-2-3" }));
+  // A chat the user opened and titled like a run (no inbox folder) stays a chat.
+  await lib.saveConversation(conv("d", "◈ OpenCode Go · my notes", { workspace: "/home/me/notes" }));
+  await lib.saveConversation(conv("e", "◈ OpenCode Go · forgotten task", { workspace: "/wt/proj/ocgo-t-99-1" }));
   await lib.saveConversation(conv("c", "My own chat about ◈ symbols"));
   const marker = join(dir, "runs-migrated.json");
   // Its end is when it was last saved before the migration (saving sets the time).
   const last = Date.parse(lib.summary("a")!.updatedAt);
-  assert.equal(await markOldRunChats(lib, marker), 2);
+  assert.equal(await markOldRunChats(lib, marker, new Set(["t-1", "t-2"])), 2);
   assert.deepEqual((await lib.getConversation("a"))?.run, { executor: "opencode", model: "opencode-go/mimo", status: "done", branch: "ocgo/t-1", startedAt: Date.parse(at), endedAt: last });
   assert.equal((await lib.getConversation("b"))?.run?.executor, "ghostcli");
-  assert.equal(lib.summary("c")?.run, undefined);
+  for (const id of ["c", "d", "e"]) assert.equal(lib.summary(id)?.run, undefined, id);
+  assert.equal(lib.listConversations().filter((x) => !x.run).length, 3);
   // A run the user continued as a chat (mark off) is not marked again on the next start.
   const { run: _r, ...a } = (await lib.getConversation("a"))!;
   await lib.saveConversation(a);
-  assert.equal(await markOldRunChats(lib, marker), 0);
+  assert.equal(await markOldRunChats(lib, marker, new Set(["t-1", "t-2"])), 0);
   assert.equal(lib.summary("a")?.run, undefined);
+});
+
+test("the migration waits (no marker) while the inbox's tasks are unknown", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-runs-"));
+  const lib = new Library(join(dir, "library"), () => undefined);
+  await lib.load();
+  await lib.saveConversation(conv("a", "◈ OpenCode Go · Fix", { workspace: "/wt/p/ocgo-t-1-1" }));
+  const marker = join(dir, "runs-migrated.json");
+  assert.equal(await markOldRunChats(lib, marker, undefined), 0);
+  assert.equal(await markOldRunChats(lib, marker, new Set(["t-1"])), 1);
+});
+
+test("archiveOldRuns: finished runs over 30 days get archivedAt, the rest stay; archived ones leave the list", async () => {
+  const day = 86_400_000;
+  const now = 100 * day;
+  const run = (id: string, status: "working" | "done" | "failed", endedAt: number, extra = {}) => ({ ...conv(id, "x", { workspace: `/wt/${id}` }), run: { executor: "opencode", model: "m", status, startedAt: endedAt - 1000, endedAt, ...extra } });
+  const sums = [run("old-done", "done", now - 31 * day), run("old-failed", "failed", now - 40 * day), run("fresh", "done", now - 29 * day), run("stale-working", "working", now - 60 * day), run("again", "done", now - 50 * day, { archivedAt: 5 })];
+  const patched: string[] = [];
+  const folders = await archiveOldRuns({ listConversations: () => sums }, async (id, patch) => {
+    patched.push(id);
+    sums.find((x) => x.id === id)!.run.archivedAt = patch.archivedAt;
+  }, now);
+  assert.deepEqual(patched, ["old-done", "old-failed"]);
+  assert.deepEqual(folders, ["/wt/old-done", "/wt/old-failed"]);
+  const src = { library: { listConversations: () => sums }, approvals: () => new Set<string>(), tasks: async () => [] };
+  assert.deepEqual((await listRuns(src)).map((r) => r.id).sort(), ["fresh", "stale-working"]);
+  assert.deepEqual((await listRuns(src, { archived: true })).map((r) => r.id).sort(), ["again", "old-done", "old-failed"]);
 });
 
 test("runs list newest first; the newest run of a task takes its status and last step; filters work", async () => {

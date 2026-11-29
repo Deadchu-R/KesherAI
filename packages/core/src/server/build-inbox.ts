@@ -1,3 +1,4 @@
+import { runNoteAllowed } from "../run-notify.js";
 import { spawn } from "node:child_process";
 import { stat } from "node:fs/promises";
 import { homedir, setPriority, userInfo } from "node:os";
@@ -390,7 +391,7 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
     usage: new UsageLog(join(p.root, "usage-log")),
     helpers: inboxHelpers({ config: p.config, registry: p.registry, ...(p.freeCloud ? { freeCloud: p.freeCloud } : {}), ...(p.localChat ? { localChat: p.localChat } : {}), ...(p.watchdog ? { watchdog: p.watchdog } : {}) }),
     board: p.board,
-    notify: (title, body, opts) => void p.notifier.send({ title, body, path: opts?.path ?? "#/task-inbox", tags: ["inbox_tray"], ...(opts?.actions ? { actions: opts.actions } : {}), ...(opts?.ref ? { ref: opts.ref } : {}) }).catch(() => undefined),
+    notify: (title, body, opts) => !runNoteAllowed(opts?.kind, p.config.notifications) ? undefined : void p.notifier.send({ title, body, path: opts?.path ?? "#/task-inbox", tags: ["inbox_tray"], ...(opts?.actions ? { actions: opts.actions } : {}), ...(opts?.ref ? { ref: opts.ref } : {}) }).catch(() => undefined),
     // A running Antigravity task's live progress: the phone app only (one notification per task, updated in place).
     progress: (n) => void p.notifier.phone({ title: n.title, body: n.body, ref: n.ref, path: `#/task-inbox/${n.taskId}`, tags: ["inbox_tray"], progress: n.progress }).catch(() => undefined),
     busy,

@@ -758,6 +758,12 @@ export const KesherConfigSchema = z.object({
       bigDownloads: z.boolean().default(true),
       /** Tell when a chat's helper (sub-agent) ends or fails in the background, or waits for an answer. */
       agents: z.boolean().default(true),
+      /** Tell when a task-inbox run finished well (off: only a failed run or one waiting for an approval tells). */
+      runDone: z.boolean().default(false),
+      /** Tell when a task-inbox run failed (or stopped short). */
+      runFailed: z.boolean().default(true),
+      /** Tell when a task-inbox run waits for an approval. */
+      runApproval: z.boolean().default(true),
       /** Approve and Deny buttons on that notification (on the phone and a watch), with "Access from anywhere" on. */
       approveButtons: z.boolean().default(true),
       /** Seconds an agent waits for an approval before the phone is told. */
