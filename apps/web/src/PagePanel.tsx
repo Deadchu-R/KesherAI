@@ -1,7 +1,8 @@
 import { lazy, Suspense, useState, type MouseEvent } from "react";
 import { closePanel, openSurface } from "./ArtifactPanel";
 import { getLocale, he$ } from "./i18n";
-import { pageTitle, parsePageRef, type PageKind } from "./page-surface";
+import { isRemote } from "./api";
+import { PC_ONLY_ON_PHONE, pageTitle, parsePageRef, phoneDecision, type PageKind } from "./page-surface";
 import { PluginFrame, usePluginUi } from "./plugins";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 
@@ -40,7 +41,25 @@ const APP_VIEW = {
   lens: lazy(() => import("./pages/LensPage").then((m) => ({ default: m.LensPage }))),
   ideas: lazy(() => import("./pages/IdeasPage").then((m) => ({ default: m.IdeasPage }))),
   design: lazy(() => import("./pages/DesignPage").then((m) => ({ default: m.DesignPage }))),
+  // Group 2, settings pages: the same pages (Customize reads its tab from the address, Settings from `section`).
+  models: lazy(() => import("./pages/Models").then((m) => ({ default: m.ModelsPage }))),
+  parts: lazy(() => import("./pages/Customize").then((m) => ({ default: () => <m.CustomizePage hash="#/parts" /> }))),
+  connections: lazy(() => import("./pages/Customize").then((m) => ({ default: () => <m.CustomizePage hash="#/connections" /> }))),
+  plugins: lazy(() => import("./pages/Customize").then((m) => ({ default: () => <m.CustomizePage hash="#/plugins" /> }))),
+  remote: lazy(() => import("./pages/RemotePage").then((m) => ({ default: m.RemotePage }))),
+  // Group 5, PC-only or platform pages (on the phone the PC-only ones are a card, see PcOnlyCard).
+  games: lazy(() => import("./pages/GamesPage").then((m) => ({ default: () => <m.GamesPage /> }))),
+  stremio: lazy(() => import("./pages/StremioPage").then((m) => ({ default: m.StremioPage }))),
+  unreal: lazy(() => import("./pages/UnrealPage").then((m) => ({ default: () => <m.UnrealPage /> }))),
+  unity: lazy(() => import("./pages/UnrealPage").then((m) => ({ default: () => <m.UnrealPage kind="unity" /> }))),
+  godot: lazy(() => import("./pages/GodotPage").then((m) => ({ default: m.GodotPage }))),
+  training: lazy(() => import("./pages/TrainingPage").then((m) => ({ default: m.TrainingPage }))),
+  community: lazy(() => import("./pages/Community").then((m) => ({ default: m.CommunityPage }))),
+  apps: lazy(() => import("./pages/AppsPage").then((m) => ({ default: m.AppsPage }))),
+  watch: lazy(() => import("./pages/InboxPage").then((m) => ({ default: () => <m.InboxPage tab="screen" /> }))),
+  inbox: lazy(() => import("./pages/InboxPage").then((m) => ({ default: () => <m.InboxPage /> }))),
 } as const;
+const SettingsPage = lazy(() => import("./pages/Settings").then((m) => ({ default: m.SettingsPage })));
 const PluginPage = lazy(() => import("./pages/PluginPage").then((m) => ({ default: m.PluginPage })));
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -60,6 +79,19 @@ export function PageCard({ item }: SurfaceCardProps) {
   );
 }
 
+/** What a PC-only page is, and "open on the PC" (the phone's panel for it: the page would only fail there). */
+function PcOnlyCard({ route, title }: { route: string; title: string }) {
+  const what = PC_ONLY_ON_PHONE[route];
+  return (
+    <section className="card" role="status">
+      <h2 dir="auto">{title}</h2>
+      {what && <p dir="auto">{getLocale() === "he" ? what.he : what.en}</p>}
+      <p className="muted small" dir="auto">{L("העמוד הזה עובד רק במחשב. פתח אותו שם, או בקש מהסוכן לעשות את זה בשבילך.", "This page works only on the PC. Open it there, or ask the agent to do it for you.")}</p>
+      <strong>{L("פתח במחשב", "Open on the PC")}</strong>
+    </section>
+  );
+}
+
 /**
  * A page inside the chat's side panel: the Study page, the Canvas board, or a plugin's page or panel, the same
  * component as its full page (so it is never a second copy to keep in step). Links to other Study pages stay in the
@@ -72,11 +104,12 @@ export function PagePanel({ item, full, onFull }: SurfacePanelProps) {
   const page = parsePageRef(ref);
   const { panels } = usePluginUi();
   const title = item.title || (page ? pageTitle(page.kind, page.ref, getLocale() === "he" ? "he" : "en") : item.id);
-  // A link to another Study page opens in the panel instead of leaving the chat.
+  // A link to another Study page (or Settings section) opens in the panel instead of leaving the chat.
   const keep = (e: MouseEvent) => {
     const a = (e.target as HTMLElement).closest("a");
     const href = a?.getAttribute("href") ?? "";
-    if (page?.kind === "study" && !e.defaultPrevented && /^#\/study(\/|$)/.test(href) && parsePageRef(href.split("?")[0]!)) {
+    const keepable = page?.kind === "study" ? /^#\/study(\/|$)/ : page?.ref.startsWith("#/settings") ? /^#\/settings\// : undefined;
+    if (keepable?.test(href) && !e.defaultPrevented && parsePageRef(href.split("?")[0]!)) {
       e.preventDefault();
       setRef(href.split("?")[0]!);
     }
@@ -96,7 +129,14 @@ export function PagePanel({ item, full, onFull }: SurfacePanelProps) {
         <Suspense fallback={<p className="muted small">…</p>}>
           {page?.kind === "study" && <StudyPage key={page.ref} hash={page.ref} />}
           {page?.kind === "canvas" && <CanvasPage key={page.ref} id={parts[0]!} />}
-          {page?.kind === "app" && (() => { const View = APP_VIEW[page.ref.slice(2) as keyof typeof APP_VIEW]; return View ? <View /> : null; })()}
+          {page?.kind === "app" && (() => {
+            const route = page.ref.slice(2).split("/")[0]!;
+            if (phoneDecision(page.ref, isRemote()) === "open-on-pc") return <PcOnlyCard route={route} title={title} />;
+            // Settings opens one section (`#/settings/<section>`); its own links are kept in the panel below.
+            if (route === "settings") return <SettingsPage key={page.ref} section={parts[0] ?? "general"} />;
+            const View = APP_VIEW[route as keyof typeof APP_VIEW];
+            return View ? <View /> : null;
+          })()}
           {page?.kind === "plugin-page" && <PluginPage key={page.ref} route={parts.join("/")} />}
           {page?.kind === "plugin-panel" && (panel ? <PluginFrame pluginId={panel.pluginId} file={panel.file} title={panel.title} {...(item.convId ? { conversationId: item.convId } : {})} uses={panel.uses ?? []} /> : <p className="muted small" role="status">{L("התוסף עוד לא נטען…", "The plugin is not loaded yet…")}</p>)}
           {!page && <p className="muted small" role="status">{L("אי אפשר לפתוח את העמוד הזה כאן.", "This page cannot open here.")}</p>}

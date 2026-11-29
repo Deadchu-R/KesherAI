@@ -83,5 +83,14 @@ test("open_in_chat: the editable-list and tool pages open by their address; a su
     assert.match((await openInChatTool.run({ item: `#/${route}` }, ctx())).output, new RegExp(`^Opened in the chat: #/${route}$`, "m"));
     await assert.rejects(openInChatTool.run({ item: `#/${route}/x` }, ctx()), /item must be/);
   }
-  await assert.rejects(openInChatTool.run({ item: "#/settings" }, ctx()), /item must be/);
+  await assert.rejects(openInChatTool.run({ item: "#/nope" }, ctx()), /item must be/);
+});
+
+test("open_in_chat: settings, connections and the platform pages open; one Settings section opens, an unknown one does not", async () => {
+  const { ctx } = await setup();
+  for (const route of ["models", "parts", "connections", "plugins", "remote", "settings", "games", "stremio", "unreal", "unity", "godot", "training", "community", "apps", "watch", "inbox", "settings/phone"]) {
+    assert.match((await openInChatTool.run({ item: `#/${route}` }, ctx())).output, new RegExp(`^Opened in the chat: #/${route}$`, "m"));
+  }
+  for (const bad of ["#/settings/nope", "#/settings/phone/x", "#/games/x", "#/unreal?x=1", "#/models/x"]) await assert.rejects(openInChatTool.run({ item: bad }, ctx()), /item must be/);
+  assert.match(openInChatTool.spec.description + JSON.stringify(openInChatTool.spec.inputSchema), /#\/games/);
 });

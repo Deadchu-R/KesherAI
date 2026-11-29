@@ -32,6 +32,63 @@ const TOOL_PAGES: Readonly<Record<string, { he: string; en: string }>> = {
   design: { he: "עיצוב", en: "Design" },
 };
 
+// --- Group 2: settings-type pages. They open as their page; a PC-only action inside one is hidden or explained by the page
+// itself on the phone (isRemote), so none of them fails there. Settings also opens one section: #/settings/<section>. ---
+const SETTINGS_PAGES: Readonly<Record<string, { he: string; en: string }>> = {
+  models: { he: "מודלים", en: "Models" },
+  parts: { he: "חלקי KesherAI", en: "Parts" },
+  connections: { he: "חיבורים", en: "Connections" },
+  plugins: { he: "תוספים", en: "Plugins" },
+  settings: { he: "הגדרות", en: "Settings" },
+  remote: { he: "שלט מרחוק", en: "Remote" },
+};
+
+/** The sections of Settings that may be named after `#/settings/` (the ids in pages/Settings.tsx; a test keeps them equal). */
+export const SETTINGS_SECTIONS: readonly string[] = [
+  "general", "chats", "agents", "approvals", "inbox", "study", "scheduled", "travel", "notifications", "appearance",
+  "keyboard", "computer", "privacy", "phone", "accounts", "business", "developers",
+];
+
+// --- Group 5: PC-only or platform pages. `PC_ONLY_ON_PHONE` says which of them become a card on the phone. ---
+const PLATFORM_PAGES: Readonly<Record<string, { he: string; en: string }>> = {
+  games: { he: "משחקים", en: "Games" },
+  stremio: { he: "Stremio", en: "Stremio" },
+  unreal: { he: "Unreal", en: "Unreal" },
+  unity: { he: "Unity", en: "Unity" },
+  godot: { he: "Godot", en: "Godot" },
+  training: { he: "אימון", en: "Training" },
+  community: { he: "קהילה", en: "Community" },
+  apps: { he: "אפליקציות", en: "Apps" },
+  watch: { he: "מסך חי", en: "Watch" },
+  inbox: { he: "תיבת התראות", en: "Inbox" },
+};
+
+/**
+ * The pages that only work on the PC itself (they run an editor, a game or a trainer there), each with what it is, in
+ * one line. Over remote (the phone) their chat panel is a small card with "open on the PC" instead of a page that
+ * fails. Not here, because the page itself already works over remote: Stremio (opens the web player), Godot (its
+ * remote view), Apps (a launcher) and Inbox (approvals, the phone's own tab).
+ */
+export const PC_ONLY_ON_PHONE: Readonly<Record<string, { he: string; en: string }>> = {
+  games: { he: "פרויקטי המשחקים במחשב: עורך פתוח או סגור, סנכרון והתנגשויות.", en: "The game projects on the PC: editor open or closed, sync and conflicts." },
+  unreal: { he: "ה-Blueprints של Unreal, דרך העורך שפתוח במחשב.", en: "Unreal Blueprints, through the editor open on the PC." },
+  unity: { he: "פרויקטי Unity, דרך העורך שפתוח במחשב.", en: "Unity projects, through the editor open on the PC." },
+  training: { he: "אימון LoRA מהתמונות שלך, על כרטיס המסך של המחשב.", en: "Training a LoRA from your pictures, on the PC's graphics card." },
+  community: { he: "חנות הקהילה: התקנה של תוספים וחלקים במחשב.", en: "The community store: installing plugins and parts on the PC." },
+  watch: { he: "המסך של המחשב בזמן אמת, ומה שהסוכן עושה בו.", en: "The PC's screen live, and what the agent does on it." },
+};
+
+/**
+ * What the chat panel shows for an app page on this device.
+ *
+ * @param ref - The page address (`#/games`).
+ * @param remote - The page is open from another device (the phone), not on the PC itself.
+ * @returns "open-on-pc" for a PC-only page over remote, otherwise "page".
+ */
+export function phoneDecision(ref: string, remote: boolean): "page" | "open-on-pc" {
+  return remote && Object.hasOwn(PC_ONLY_ON_PHONE, ref.replace(/^#\//, "").split("/")[0]!) ? "open-on-pc" : "page";
+}
+
 /**
  * Read-only app pages that open in the chat as they are (no props, nothing to edit): their address and name. The
  * pages with their own editing (Models, Memory, Settings, Tasks…) are not here; see WORK_LIST "Every page in the chat".
@@ -50,6 +107,8 @@ export const APP_PAGES: Readonly<Record<string, { he: string; en: string }>> = {
   archived: { he: "ארכיון", en: "Archived" },
   "chat-reports": { he: "דוחות צ'אט", en: "Chat reports" },
   day: { he: "יום", en: "Day" },
+  ...SETTINGS_PAGES,
+  ...PLATFORM_PAGES,
   ...LIST_PAGES,
   ...TOOL_PAGES,
 };
@@ -72,7 +131,11 @@ export function parsePageRef(ref: string): { kind: PageKind; ref: string } | und
   const m = REF.exec(ref.trim());
   if (!m) return undefined;
   const n = (m[2] ?? "").split("/").length - 1;
-  if (m[1]! in APP_PAGES) return n === 0 ? { kind: "app", ref: ref.trim() } : undefined;
+  if (m[1]! in APP_PAGES) {
+    if (n === 0) return { kind: "app", ref: ref.trim() };
+    // Settings alone may name one known section; every other app page has no sub-route.
+    return m[1] === "settings" && n === 1 && SETTINGS_SECTIONS.includes(m[2]!.slice(1)) ? { kind: "app", ref: ref.trim() } : undefined;
+  }
   if (m[1] === "study") return { kind: "study", ref: ref.trim() };
   if (m[1] === "canvas" && n === 1) return { kind: "canvas", ref: ref.trim() };
   if (m[1] === "p" && n === 2) return { kind: "plugin-page", ref: ref.trim() };
@@ -106,7 +169,7 @@ export function pageFromResult(tool: string, ok: boolean, output: string): { kin
  */
 export function pageTitle(kind: PageKind, ref: string, lang: "he" | "en"): string {
   const parts = ref.split("/").slice(2);
-  if (kind === "app") return APP_PAGES[parts.length ? "" : ref.slice(2)]?.[lang] ?? ref;
+  if (kind === "app") return APP_PAGES[ref.slice(2).split("/")[0]!]?.[lang] ?? ref;
   if (kind === "study") return lang === "he" ? "לימוד" : "Study";
   if (kind === "canvas") return lang === "he" ? "קנבס" : "Canvas";
   return `${parts[0] ?? ""} / ${parts[1] ?? ""}`;

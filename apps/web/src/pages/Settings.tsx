@@ -91,20 +91,26 @@ const SETTINGS_CATS: Array<{ id: string; icon: string; en: string; he: string; w
 /** Old links keep working after the reorganisation. */
 const MOVED: Record<string, string> = { accessibility: "appearance" };
 
-/** Settings: categories on the side (chips on a phone), `#/settings/<category>`, and a search over all of them. */
-export function SettingsPage() {
+/**
+ * Settings: categories on the side (chips on a phone), `#/settings/<category>`, and a search over all of them.
+ *
+ * @param props.section - Set when the page is inside the chat's panel: the category to show. The page then ignores
+ *   the browser address (that one is the chat's), and the panel keeps the category links.
+ */
+export function SettingsPage({ section }: { section?: string }) {
   const he = getLocale() === "he";
   const fromHash = () => {
-    const id = location.hash.replace(/^#\/settings\/?/, "").split(/[/?#]/)[0] || "general";
+    const id = section ?? (location.hash.replace(/^#\/settings\/?/, "").split(/[/?#]/)[0] || "general");
     return MOVED[id] ?? id;
   };
   const [cat, setCat] = useState(fromHash);
   const [q, setQ] = useState("");
   useEffect(() => {
+    if (section) return;
     const on = () => setCat(fromHash());
     addEventListener("hashchange", on);
     return () => removeEventListener("hashchange", on);
-  }, []);
+  }, [section]);
   const current = SETTINGS_CATS.find((c) => c.id === cat) ?? SETTINGS_CATS[0]!;
   // Every word typed must appear in a category's name or words (Hebrew or English).
   const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean);

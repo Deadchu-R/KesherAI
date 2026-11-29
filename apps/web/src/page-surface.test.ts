@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { PAGE_SURFACE, pageFromResult, pageTitle, parsePageRef } from "./page-surface.js";
+import { readFileSync } from "node:fs";
+import { PAGE_SURFACE, PC_ONLY_ON_PHONE, SETTINGS_SECTIONS, pageFromResult, pageTitle, parsePageRef, phoneDecision } from "./page-surface.js";
 import { BUILT_IN, buildSurfaces, itemFromResult } from "./surfaces.js";
 
 test("only a Study page, one canvas, a plugin page or a plugin panel is an address; queries and other routes are not", () => {
@@ -11,7 +12,7 @@ test("only a Study page, one canvas, a plugin page or a plugin panel is an addre
   assert.equal(parsePageRef("#/p/image-editor/editor")?.kind, "plugin-page");
   assert.equal(parsePageRef("#/p/image-editor/editor?c=1&f=../x"), undefined, "a link cannot hand a page a file");
   assert.equal(parsePageRef("#/panel/example-notes/summary")?.kind, "plugin-panel");
-  assert.equal(parsePageRef("#/settings"), undefined);
+  assert.equal(parsePageRef("#/nope"), undefined);
   assert.equal(parsePageRef("#/study/../../x"), undefined);
 });
 
@@ -36,8 +37,7 @@ test("the page surface is registered with a lazy card and panel, and works on th
 test("the read-only app pages open as they are; one with a sub-path or an editing page does not", () => {
   assert.deepEqual(parsePageRef("#/usage"), { kind: "app", ref: "#/usage" });
   assert.equal(parsePageRef("#/logs/x"), undefined);
-  assert.equal(parsePageRef("#/settings"), undefined);
-  assert.equal(parsePageRef("#/models"), undefined);
+  assert.equal(parsePageRef("#/settings/nope"), undefined);
   assert.equal(pageTitle("app", "#/usage", "he"), "שימוש");
   assert.equal(pageFromResult("open_in_chat", true, "Opened in the chat: #/health")?.kind, "app");
   // The task inbox with the dispatcher opens in the chat too (every page also lives in the chat).
@@ -90,3 +90,50 @@ for (const [route, he, en] of LIST_AND_TOOL_PAGES) {
     assert.equal(pageFromResult("web_fetch", true, `see #/${route}`), undefined);
   });
 }
+
+// Groups 2 and 5: settings pages and the PC-only or platform pages.
+const GROUP_2_AND_5_PAGES: Array<[string, string, string]> = [
+  ["models", "מודלים", "Models"], ["parts", "חלקי KesherAI", "Parts"], ["connections", "חיבורים", "Connections"], ["plugins", "תוספים", "Plugins"],
+  ["settings", "הגדרות", "Settings"], ["remote", "שלט מרחוק", "Remote"],
+  ["games", "משחקים", "Games"], ["stremio", "Stremio", "Stremio"], ["unreal", "Unreal", "Unreal"], ["unity", "Unity", "Unity"], ["godot", "Godot", "Godot"],
+  ["training", "אימון", "Training"], ["community", "קהילה", "Community"], ["apps", "אפליקציות", "Apps"], ["watch", "מסך חי", "Watch"], ["inbox", "תיבת התראות", "Inbox"],
+];
+
+for (const [route, he, en] of GROUP_2_AND_5_PAGES) {
+  test(`#/${route} opens in the chat as an app page, named in both languages; a query or a stray sub-path does not`, () => {
+    assert.deepEqual(parsePageRef(`#/${route}`), { kind: "app", ref: `#/${route}` });
+    assert.equal(pageTitle("app", `#/${route}`, "he"), he);
+    assert.equal(pageTitle("app", `#/${route}`, "en"), en);
+    assert.equal(parsePageRef(`#/${route}/x/y`), undefined);
+    assert.equal(parsePageRef(`#/${route}?ask=1`), undefined);
+    assert.equal(pageFromResult("open_in_chat", true, `Opened in the chat: #/${route}`)?.id, `#/${route}`);
+    assert.equal(pageFromResult("web_fetch", true, `see #/${route}`), undefined);
+  });
+}
+
+test("Settings opens one known section in the chat; an unknown or deeper sub-route is refused", () => {
+  assert.deepEqual(parsePageRef("#/settings/phone"), { kind: "app", ref: "#/settings/phone" });
+  assert.equal(pageTitle("app", "#/settings/phone", "he"), "הגדרות");
+  assert.equal(parsePageRef("#/settings/nope"), undefined);
+  assert.equal(parsePageRef("#/settings/phone/x"), undefined);
+  assert.equal(parsePageRef("#/settings/../models"), undefined);
+  assert.equal(parsePageRef("#/models/phone"), undefined, "only Settings has sections");
+  assert.equal(pageFromResult("open_in_chat", true, "Opened in the chat: #/settings/privacy")?.id, "#/settings/privacy");
+});
+
+test("the section list equals the categories in pages/Settings.tsx", () => {
+  const src = readFileSync(new URL("./pages/Settings.tsx", import.meta.url), "utf8");
+  const ids = [...src.matchAll(/^ {2}\{ id: "([a-z]+)", icon:/gm)].map((m) => m[1]);
+  assert.deepEqual([...SETTINGS_SECTIONS].sort(), ids.sort());
+});
+
+test("over remote a PC-only page becomes the 'open on the PC' card; on the PC, and for pages that work over remote, it is the page", () => {
+  for (const route of Object.keys(PC_ONLY_ON_PHONE)) {
+    assert.equal(phoneDecision(`#/${route}`, true), "open-on-pc", route);
+    assert.equal(phoneDecision(`#/${route}`, false), "page", route);
+    assert.ok(PC_ONLY_ON_PHONE[route]!.he && PC_ONLY_ON_PHONE[route]!.en);
+    assert.ok(parsePageRef(`#/${route}`), `${route} has a route`);
+  }
+  for (const route of ["stremio", "godot", "apps", "inbox", "settings", "models", "usage"]) assert.equal(phoneDecision(`#/${route}`, true), "page", route);
+  assert.equal(phoneDecision("#/settings/phone", true), "page");
+});
