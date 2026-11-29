@@ -1,0 +1,170 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-11-29T10:00:00Z",
+ "boards": [
+  {
+   "id": "FailureChips",
+   "title": "כישלונות בתיבת המשימות: שלושה צ'יפים (אצלנו/נתיב לא מותר, אצל הספק/שגיאת ספק, המודל/בלי תוצאה)",
+   "titleEn": "Failures in the task inbox: three chips (ours/path-not-allowed, provider/provider-error, model/no-output)",
+   "route": "#/task-inbox",
+   "height": { "desktop": 720, "phone": 900 },
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/task-inbox*",
+     "json": {
+      "tasks": [
+       {
+        "id": "t-fail-1",
+        "title": "עדכון קובץ הגדרות מחוץ לנתיבים המותרים",
+        "status": "failed",
+        "runBy": "self-work",
+        "failure": {
+         "side": "ours",
+         "code": "path-not-allowed",
+         "detail": "tools/design/x.json",
+         "hint": { "he": "המשימה ניסתה לכתוב מחוץ לנתיבים המותרים שלה. הוסיפו את הנתיב ל-allowedPaths ותנו לה לרוץ שוב.", "en": "The task tried to write outside its allowed paths. Add the path to allowedPaths and run it again." },
+         "at": 1732874400000
+        }
+       },
+       {
+        "id": "t-fail-2",
+        "title": "ריצה שנכשלה בשגיאת ספק 502",
+        "status": "failed",
+        "runBy": "gemini-2.5-pro",
+        "failure": {
+         "side": "provider",
+         "code": "provider-error",
+         "detail": "HTTP 502",
+         "hint": { "he": "שגיאה אצל הספק (שרת או מודל לא זמין). נסו שוב מאוחר יותר או העבירו לספק אחר.", "en": "An error on the provider's side (a server or model that is not available). Try again later or move it to another provider." },
+         "at": 1732870800000
+        }
+       },
+       {
+        "id": "t-fail-3",
+        "title": "משימה שהסתיימה בלי שינוי ובלי ענף",
+        "status": "failed",
+        "runBy": "claude-sonnet",
+        "failure": {
+         "side": "model",
+         "code": "no-output",
+         "hint": { "he": "הריצה הסתיימה בלי שינוי ובלי ענף. המודל לא כתב כלום; נסחו את המשימה ברור יותר או נסו מודל אחר.", "en": "The run ended with no change and no branch. The model wrote nothing; make the task clearer or try another model." },
+         "at": 1732867200000
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/task-inbox/failures*",
+     "json": {
+      "days": 7,
+      "total": 3,
+      "bySide": { "ours": 1, "provider": 1, "model": 1, "user": 0, "unknown": 0 },
+      "byCode": [
+       { "code": "path-not-allowed", "side": "ours", "count": 1, "example": { "id": "t-fail-1", "title": "עדכון קובץ הגדרות מחוץ לנתיבים המותרים", "executor": "self-work", "detail": "tools/design/x.json" } },
+       { "code": "provider-error", "side": "provider", "count": 1, "example": { "id": "t-fail-2", "title": "ריצה שנכשלה בשגיאת ספק 502", "executor": "gemini-2.5-pro", "detail": "HTTP 502" } },
+       { "code": "no-output", "side": "model", "count": 1, "example": { "id": "t-fail-3", "title": "משימה שהסתיימה בלי שינוי ובלי ענף", "executor": "claude-sonnet" } }
+      ],
+      "top": [
+       { "code": "path-not-allowed", "side": "ours", "count": 1, "example": { "id": "t-fail-1", "title": "עדכון קובץ הגדרות מחוץ לנתיבים המותרים", "executor": "self-work", "detail": "tools/design/x.json" } },
+       { "code": "provider-error", "side": "provider", "count": 1, "example": { "id": "t-fail-2", "title": "ריצה שנכשלה בשגיאת ספק 502", "executor": "gemini-2.5-pro", "detail": "HTTP 502" } },
+       { "code": "no-output", "side": "model", "count": 1, "example": { "id": "t-fail-3", "title": "משימה שהסתיימה בלי שינוי ובלי ענף", "executor": "claude-sonnet" } }
+      ],
+      "byExecutor": [
+       { "executor": "self-work", "total": 1, "bySide": { "ours": 1, "provider": 0, "model": 0, "user": 0, "unknown": 0 }, "topCode": "path-not-allowed" },
+       { "executor": "gemini-2.5-pro", "total": 1, "bySide": { "ours": 0, "provider": 1, "model": 0, "user": 0, "unknown": 0 }, "topCode": "provider-error" },
+       { "executor": "claude-sonnet", "total": 1, "bySide": { "ours": 0, "provider": 0, "model": 1, "user": 0, "unknown": 0 }, "topCode": "no-output" }
+      ]
+     }
+    }
+   ]
+  },
+  {
+   "id": "WhyTasksFail",
+   "title": "פאנל \"למה נכשלו\": ספירת 7 ימים לפי צד וסוג, ולפי מבצע",
+   "titleEn": "\"Why tasks fail\" panel: 7-day counts by side and code, and per executor",
+   "route": "#/task-inbox",
+   "height": { "desktop": 720, "phone": 900 },
+   "viewports": ["desktop", "phone"],
+   "locale": "he",
+   "steps": [
+    { "wait": ".fail-panel" }
+   ],
+   "phoneSteps": [
+    { "wait": ".fail-panel" }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/task-inbox*",
+     "json": {
+      "tasks": [
+       {
+        "id": "t-fail-1",
+        "title": "עדכון קובץ הגדרות מחוץ לנתיבים המותרים",
+        "status": "failed",
+        "runBy": "self-work",
+        "failure": {
+         "side": "ours",
+         "code": "path-not-allowed",
+         "detail": "tools/design/x.json",
+         "hint": { "he": "המשימה ניסתה לכתוב מחוץ לנתיבים המותרים שלה. הוסיפו את הנתיב ל-allowedPaths ותנו לה לרוץ שוב.", "en": "The task tried to write outside its allowed paths. Add the path to allowedPaths and run it again." },
+         "at": 1732874400000
+        }
+       },
+       {
+        "id": "t-fail-2",
+        "title": "ריצה שנכשלה בשגיאת ספק 502",
+        "status": "failed",
+        "runBy": "gemini-2.5-pro",
+        "failure": {
+         "side": "provider",
+         "code": "provider-error",
+         "detail": "HTTP 502",
+         "hint": { "he": "שגיאה אצל הספק (שרת או מודל לא זמין). נסו שוב מאוחר יותר או העבירו לספק אחר.", "en": "An error on the provider's side (a server or model that is not available). Try again later or move it to another provider." },
+         "at": 1732870800000
+        }
+       },
+       {
+        "id": "t-fail-3",
+        "title": "משימה שהסתיימה בלי שינוי ובלי ענף",
+        "status": "failed",
+        "runBy": "claude-sonnet",
+        "failure": {
+         "side": "model",
+         "code": "no-output",
+         "hint": { "he": "הריצה הסתיימה בלי שינוי ובלי ענף. המודל לא כתב כלום; נסחו את המשימה ברור יותר או נסו מודל אחר.", "en": "The run ended with no change and no branch. The model wrote nothing; make the task clearer or try another model." },
+         "at": 1732867200000
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/task-inbox/failures*",
+     "json": {
+      "days": 7,
+      "total": 3,
+      "bySide": { "ours": 1, "provider": 1, "model": 1, "user": 0, "unknown": 0 },
+      "byCode": [
+       { "code": "path-not-allowed", "side": "ours", "count": 1, "example": { "id": "t-fail-1", "title": "עדכון קובץ הגדרות מחוץ לנתיבים המותרים", "executor": "self-work", "detail": "tools/design/x.json" } },
+       { "code": "provider-error", "side": "provider", "count": 1, "example": { "id": "t-fail-2", "title": "ריצה שנכשלה בשגיאת ספק 502", "executor": "gemini-2.5-pro", "detail": "HTTP 502" } },
+       { "code": "no-output", "side": "model", "count": 1, "example": { "id": "t-fail-3", "title": "משימה שהסתיימה בלי שינוי ובלי ענף", "executor": "claude-sonnet" } }
+      ],
+      "top": [
+       { "code": "path-not-allowed", "side": "ours", "count": 1, "example": { "id": "t-fail-1", "title": "עדכון קובץ הגדרות מחוץ לנתיבים המותרים", "executor": "self-work", "detail": "tools/design/x.json" } },
+       { "code": "provider-error", "side": "provider", "count": 1, "example": { "id": "t-fail-2", "title": "ריצה שנכשלה בשגיאת ספק 502", "executor": "gemini-2.5-pro", "detail": "HTTP 502" } },
+       { "code": "no-output", "side": "model", "count": 1, "example": { "id": "t-fail-3", "title": "משימה שהסתיימה בלי שינוי ובלי ענף", "executor": "claude-sonnet" } }
+      ],
+      "byExecutor": [
+       { "executor": "self-work", "total": 1, "bySide": { "ours": 1, "provider": 0, "model": 0, "user": 0, "unknown": 0 }, "topCode": "path-not-allowed" },
+       { "executor": "gemini-2.5-pro", "total": 1, "bySide": { "ours": 0, "provider": 1, "model": 0, "user": 0, "unknown": 0 }, "topCode": "provider-error" },
+       { "executor": "claude-sonnet", "total": 1, "bySide": { "ours": 0, "provider": 0, "model": 1, "user": 0, "unknown": 0 }, "topCode": "no-output" }
+      ]
+     }
+    }
+   ]
+  }
+ ]
+}
