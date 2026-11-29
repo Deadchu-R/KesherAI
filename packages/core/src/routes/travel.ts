@@ -21,7 +21,7 @@ export async function travelRoutes(app: FastifyInstance, s: KesherServices, watc
     const cur = await rates.current();
     const all = await watches.all();
     return {
-      keys: { amadeus: !!(t.amadeusKey && t.amadeusSecret), duffel: !!t.duffelToken },
+      keys: { amadeus: !!(t.amadeusKey && t.amadeusSecret), duffel: !!t.duffelToken, travelpayouts: !!t.travelpayoutsToken },
       amadeusHost: t.amadeusHost,
       origin: t.origin,
       everyHours: t.everyHours,
@@ -71,6 +71,25 @@ export async function travelRoutes(app: FastifyInstance, s: KesherServices, watc
     s.config.travel = next;
     await s.saveConfig();
     return { ok: true };
+  });
+
+  /**
+   * The Travelpayouts token for the month price calendar (this computer only, like the other keys): `{ provider:
+   * "travelpayouts", key }` sets it (sealed in the config), `key: null` or "" clears it. The answer says only whether a
+   * key is set, never the key.
+   */
+  app.put<{ Body: { provider?: unknown; key?: unknown } }>("/api/travel/key", async (req, reply) => {
+    if (!isLocalRequest(req)) return reply.code(403).send({ error: "Travel keys are changed on the computer that runs KesherAI." });
+    const b = req.body ?? {};
+    if (b.provider !== "travelpayouts") return reply.code(400).send({ error: "Unknown provider." });
+    const key = typeof b.key === "string" ? b.key.trim() : b.key === null ? "" : undefined;
+    if (key === undefined || (key && !/^[A-Za-z0-9_-]{8,128}$/.test(key))) return reply.code(400).send({ error: "That does not look like a Travelpayouts token." });
+    const next = { ...s.config.travel };
+    if (key) next.travelpayoutsToken = key;
+    else delete next.travelpayoutsToken;
+    s.config.travel = next;
+    await s.saveConfig();
+    return { ok: true, set: !!key };
   });
 
   app.post<{ Params: { id: string; action: string } }>("/api/travel/watches/:id/:action", async (req, reply) => {

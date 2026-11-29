@@ -73,6 +73,8 @@ export interface HttpResponse {
   status: number;
   json(): Promise<unknown>;
   text(): Promise<string>;
+  /** Response headers (real `fetch` has them; fakes may leave them out). Used for `Retry-After`. */
+  headers?: { get(name: string): string | null };
 }
 
 /** The request options the adapters use. */
@@ -102,7 +104,7 @@ export class TravelError extends Error {
    * @param message - What to tell the user.
    */
   constructor(
-    public readonly code: "no-key" | "bad-input" | "unsupported" | "http",
+    public readonly code: "no-key" | "bad-input" | "unsupported" | "http" | "rate-limited",
     message: string,
   ) {
     super(message);

@@ -724,6 +724,8 @@ export const KesherConfigSchema = z.object({
       amadeusSecret: z.string().max(200).optional(),
       amadeusHost: z.enum(["test", "production"]).default("test"),
       duffelToken: z.string().max(300).optional(),
+      /** Travelpayouts (Aviasales Data API) token for the month price calendar (travel/flights.ts). */
+      travelpayoutsToken: z.string().max(200).optional(),
       origin: z.string().regex(/^[A-Z]{3}$/).default("TLV"),
       everyHours: z.number().int().min(1).max(24).default(6),
       dropPercent: z.number().min(1).max(90).default(8),
@@ -895,8 +897,8 @@ function secretSlots(c: Record<string, unknown>): Array<{ obj: Record<string, un
     slots.push({ obj: r, key: "token", slot: "remote:token" });
     if (r.guestGoogle && typeof r.guestGoogle === "object") slots.push({ obj: r.guestGoogle as Record<string, unknown>, key: "clientSecret", slot: "remote:guestGoogle:clientSecret" });
   }
-  // Travel search keys (Amadeus key and secret, Duffel token).
-  if (c.travel && typeof c.travel === "object") for (const k of ["amadeusKey", "amadeusSecret", "duffelToken"]) slots.push({ obj: c.travel as Record<string, unknown>, key: k, slot: `travel:${k}` });
+  // Travel search keys (Amadeus key and secret, Duffel token, Travelpayouts token).
+  if (c.travel && typeof c.travel === "object") for (const k of ["amadeusKey", "amadeusSecret", "duffelToken", "travelpayoutsToken"]) slots.push({ obj: c.travel as Record<string, unknown>, key: k, slot: `travel:${k}` });
   slots.push({ obj: c, key: "browserKey", slot: "browserKey" });
   return slots;
 }

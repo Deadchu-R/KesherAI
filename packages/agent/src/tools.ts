@@ -36,6 +36,8 @@ export interface ToolOutput {
   images?: Array<{ mimeType: string; data: string }>;
   /** An MCP App: the tool's own view, shown under the result (the model does not see it). */
   app?: McpAppRef;
+  /** Data for one of KesherAI's own chat surfaces (e.g. `flight-prices`, the price calendar); the model does not see it. */
+  surface?: { kind: string; data: unknown };
 }
 
 /** What a tool can use while running. */

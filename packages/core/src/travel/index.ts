@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { EcbRates, FlightPriceStore, FlightPricesService, travelpayouts } from "./flights.js";
 import { IlsRates } from "./ils.js";
 import { NO_KEY_TEXT, TravelService, type TravelSettings } from "./service.js";
 import { TravelWatches, type Watch } from "./watches.js";
@@ -7,21 +8,24 @@ import type { FlightQuery, HttpFetch, StayQuery } from "./types.js";
 export { travelTools, TRAVEL_NOTE } from "./tools.js";
 export { TravelService, type TravelSettings } from "./service.js";
 export { TravelWatches, type Watch } from "./watches.js";
+export { FlightPricesService, type FlightPricesResult } from "./flights.js";
 
 /** The real `fetch`, narrowed to what the adapters use. */
 export const realFetch: HttpFetch = (url, init) => fetch(url, { ...init, signal: init?.signal ?? AbortSignal.timeout(30_000) });
 
 /**
  * Puts the travel parts together: the search service (with the shekel rates cached in `travel-rates.json`) and the
- * price watches (in `travel-watches.json`), whose price lookup is the cheapest offer of the watch's own search.
+ * price watches (in `travel-watches.json`), whose price lookup is the cheapest offer of the watch's own search, and the
+ * month price calendar (Travelpayouts with the user's token; cached in `travel-flight-prices.json`, the ECB rates for
+ * the second currency in `travel-ecb-rates.json`).
  *
  * @param dir - KesherAI's data folder.
  * @param settings - The current settings (read each time).
  * @param notify - Sends a phone notification (title, body).
  * @param http - `fetch` (a fake in tests).
- * @returns The service and the watches.
+ * @returns The service, the watches and the month prices.
  */
-export function buildTravel(dir: string, settings: () => TravelSettings, notify: (title: string, body: string) => Promise<void>, http: HttpFetch = realFetch): { service: TravelService; watches: TravelWatches } {
+export function buildTravel(dir: string, settings: () => TravelSettings, notify: (title: string, body: string) => Promise<void>, http: HttpFetch = realFetch): { service: TravelService; watches: TravelWatches; flights: FlightPricesService } {
   const service = new TravelService(settings, http, new IlsRates(http, join(dir, "travel-rates.json")));
   const watches = new TravelWatches(join(dir, "travel-watches.json"), {
     notify,
@@ -31,7 +35,15 @@ export function buildTravel(dir: string, settings: () => TravelSettings, notify:
     },
     price: (w: Watch) => cheapest(service, w),
   });
-  return { service, watches };
+  const flights = new FlightPricesService(
+    () => {
+      const token = settings().travelpayoutsToken;
+      return token ? travelpayouts({ token, http }) : undefined;
+    },
+    new FlightPriceStore(join(dir, "travel-flight-prices.json")),
+    new EcbRates(http, join(dir, "travel-ecb-rates.json")),
+  );
+  return { service, watches, flights };
 }
 
 /** The cheapest offer of a watch's search, in shekels, or why there is none. */

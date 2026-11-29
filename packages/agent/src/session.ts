@@ -2225,6 +2225,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
         ...(out.files?.length ? { files: out.files } : {}),
         ...(out.cards?.length ? { cards: out.cards } : {}),
         ...(out.app ? { app: out.app } : {}),
+        ...(out.surface ? { surface: out.surface } : {}),
       });
       return output;
     } catch (err) {

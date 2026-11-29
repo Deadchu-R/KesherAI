@@ -361,6 +361,8 @@ export type AgentEvent = EventBase &
         cards?: import("./file-card.js").FileCardInfo[];
         /** An MCP App: the tool's own view (a `ui://` resource on that server), with the call's input and result. */
         app?: McpAppRef;
+        /** Data for one of KesherAI's own chat surfaces (`kind` names it, e.g. `flight-prices`). */
+        surface?: { kind: string; data: unknown };
       }
     | { type: "undo"; path: string; restored: "previous" | "deleted" }
     /** The chat's helper runs changed (not saved; `GET /api/conversations/:id/helpers` has them too). */

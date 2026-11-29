@@ -9,6 +9,8 @@ export interface TravelSettings {
   amadeusSecret?: string | undefined;
   amadeusHost: "test" | "production";
   duffelToken?: string | undefined;
+  /** Travelpayouts (Aviasales Data API) token, for the month price calendar (flights.ts). */
+  travelpayoutsToken?: string | undefined;
   /** Default departure airport. */
   origin: string;
   /** Hours between polls of a price watch. */
