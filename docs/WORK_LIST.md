@@ -1071,3 +1071,5 @@ Every installed tool opens, edits and creates inside the chat, like Claude's art
 - ⬜ E3 Write scripts with write_file straight into Assets/ (allowed path for the open project) — no cmd/PowerShell copy and quoting trouble.
 - ⬜ E4 Package install (Pipeline/URP) through one tool that waits for the domain reload.
 - ⬜ E5 Re-run the same task after E1–E4 and compare time and tool calls (target < 8 min, < 25 calls).
+
+- ⬜ Phone: read Gemini notifications (Android NotificationListenerService, Gemini package only, title only) → tell the PC through the hub → the Gemini reader runs at once; also a phone notice "research read, N tasks". Needs notification access + battery exemption; the 3-hourly run stays as backup (Roee, 29.11 23:54).
