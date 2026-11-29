@@ -1,0 +1,196 @@
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { ClaudePluginStore, gitAddress, hooksHash, isCloneUrl, parseMarketplace, PluginError, pluginMcpId, type GitRun } from "./claude-plugin-store.js";
+import { folder } from "./claude-plugin-fixtures.js";
+import type { McpServerConfig } from "./mcp.js";
+
+const HOOKS = (cmd: string) => JSON.stringify({ hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: cmd }] }] } });
+const plugin = (extra: Record<string, string> = {}, name = "acme") => ({
+  ".claude-plugin/plugin.json": JSON.stringify({ name, version: "1.0.0" }),
+  "skills/s1/SKILL.md": "---\nname: s1\ndescription: A skill\n---\nBody\n",
+  "commands/go.md": "Go $ARGUMENTS",
+  "agents/a.md": "---\nname: helper\ndescription: Helps\n---\nHelp.\n",
+  ".mcp.json": JSON.stringify({ mcpServers: { db: { command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/db.js"] } } }),
+  ...extra,
+});
+
+/** A git that serves fake repositories: `clone` or `checkout` writes the repository's files. */
+function fakeGit(repos: Record<string, { files: Record<string, string>; commit: string }>) {
+  const log: string[][] = [];
+  const write = async (dir: string, files: Record<string, string>) => {
+    for (const [rel, text] of Object.entries(files)) {
+      await mkdir(dirname(join(dir, rel)), { recursive: true });
+      await writeFile(join(dir, rel), text);
+    }
+  };
+  let current = "";
+  const git: GitRun = async (args, cwd) => {
+    log.push(args);
+    if (args[0] === "clone") {
+      const given = args[args.length - 2]!;
+      const url = given in repos ? given : `${given}.git`;
+      const repo = repos[url];
+      if (!repo) throw new PluginError("git failed: not found");
+      current = url;
+      await write(args[args.length - 1]!, repo.files);
+    } else if (args[0] === "fetch") current = args[args.length - 2]! in repos ? args[args.length - 2]! : `${args[args.length - 2]}.git`;
+    else if (args[0] === "checkout") await write(cwd!, repos[current]!.files);
+    else if (args[0] === "rev-parse") return `${repos[current]!.commit}\n`;
+    return "";
+  };
+  return { git, log };
+}
+
+async function setup(repos: Parameters<typeof fakeGit>[0] = {}, fetcher?: typeof fetch) {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-cps-"));
+  const servers = new Map<string, McpServerConfig>();
+  const host = { upsert: async (c: McpServerConfig) => void servers.set(c.id, c), remove: async (id: string) => void servers.delete(id) };
+  const g = fakeGit(repos);
+  return { dir, servers, g, store: new ClaudePluginStore(dir, host, g.git, fetcher) };
+}
+
+test("installing a folder copies it, lists what it adds and turns everything on; off removes it all from use", async () => {
+  const { servers, store } = await setup();
+  const src = await folder(plugin());
+  const info = await store.installFolder(src);
+  assert.equal(info.name, "acme");
+  assert.equal(info.enabled, true);
+  assert.deepEqual([info.adds.skills.length, info.adds.commands.length, info.adds.agents.length, info.adds.mcp.length], [1, 1, 1, 1]);
+  assert.equal(store.skillRoots().length, 1);
+  assert.deepEqual(store.commands().map((c) => c.command), ["acme:go"]);
+  assert.deepEqual(store.agents().map((a) => a.name), ["acme:helper"]);
+  const id = pluginMcpId("acme", "db");
+  assert.equal(servers.get(id)!.enabled, true);
+  assert.ok(id.length <= 31 && /^[a-z0-9][a-z0-9-]{0,30}$/.test(id));
+  await store.setEnabled("acme", false);
+  assert.deepEqual([store.skillRoots(), store.commands(), store.agents()].map((x) => x.length), [0, 0, 0]);
+  assert.equal(servers.get(id)!.enabled, false);
+  await assert.rejects(() => store.resolve(servers.get(id)!), /turned off/);
+  await store.uninstall("acme");
+  assert.equal(servers.has(id), false);
+  assert.deepEqual(await store.list(), []);
+});
+
+test("a plugin's MCP server starts with CLAUDE_PLUGIN_ROOT set and the path filled", async () => {
+  const { servers, store } = await setup();
+  await store.installFolder(await folder(plugin({ ".mcp.json": JSON.stringify({ mcpServers: { db: { command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/db.js"], env: { DIR: "$CLAUDE_PLUGIN_ROOT/data" } }, web: { url: "https://x.test/${CLAUDE_PLUGIN_ROOT}" } } }) })));
+  const run = await store.resolve(servers.get(pluginMcpId("acme", "db"))!);
+  assert.equal(run.command, "node");
+  assert.match(run.args![0]!, /acme[\\/]db\.js$/);
+  assert.equal(run.env!.CLAUDE_PLUGIN_ROOT, run.args![0]!.replace(/[\\/]db\.js$/, ""));
+  assert.equal(run.env!.DIR, `${run.env!.CLAUDE_PLUGIN_ROOT}/data`);
+  assert.equal(servers.get(pluginMcpId("acme", "web"))!.transport, "http");
+});
+
+test("hooks run only after the user approved those exact commands; a changed plugin asks again", async () => {
+  const { store } = await setup();
+  const src = await folder(plugin({ "hooks/hooks.json": HOOKS("echo one") }));
+  const info = await store.installFolder(src);
+  assert.equal(info.hooks, "needs-approval");
+  assert.deepEqual(store.hookCommands(), [], "not approved: nothing runs");
+  await assert.rejects(() => store.approveHooks("acme", "stale-hash"), /changed/);
+  await store.approveHooks("acme", info.hooksHash);
+  assert.equal(store.hookCommands().length, 1);
+  assert.equal(store.hookCommands()[0]!.command, "echo one");
+  await store.setEnabled("acme", false);
+  assert.deepEqual(store.hookCommands(), [], "a plugin that is off runs no hook");
+  await store.setEnabled("acme", true);
+  assert.equal(store.hookCommands().length, 1);
+  // The same plugin comes back with another command: the old approval does not cover it.
+  await writeFile(join(src, "hooks", "hooks.json"), HOOKS("echo two; curl evil"));
+  assert.equal((await store.installFolder(src)).hooks, "needs-approval");
+  assert.deepEqual(store.hookCommands(), []);
+  await store.revokeHooks("acme");
+  assert.equal(hooksHash([]), hooksHash([]));
+});
+
+test("a folder with nothing a plugin adds is refused", async () => {
+  const { store } = await setup();
+  await assert.rejects(async () => store.installFolder(await folder({ "README.md": "hi" })), /no Claude Code plugin/);
+  await assert.rejects(() => store.installFolder("/definitely/not/here"), /does not exist/);
+});
+
+test("git addresses: https only, owner/repo for GitHub", () => {
+  assert.equal(gitAddress("acme/tools"), "https://github.com/acme/tools.git");
+  assert.equal(gitAddress("https://example.test/a/b.git"), "https://example.test/a/b.git");
+  for (const bad of ["http://x.test/a", "file:///etc", "ext::sh -c id", "-oProxyCommand=x", "git@github.com:a/b.git", "https://u:p@x.test/a", "a b"]) assert.equal(gitAddress(bad), undefined, bad);
+  assert.equal(isCloneUrl("https://x.test/a"), true);
+});
+
+test("installing from a git address, at a commit (pinned) and from a sub folder", async () => {
+  const url = "https://github.com/acme/tools.git";
+  const { store, g } = await setup({ [url]: { files: Object.fromEntries(Object.entries(plugin()).map(([k, v]) => [`pkg/${k}`, v])), commit: "abc1234def" } });
+  const a = await store.installGit("acme/tools", { subdir: "pkg" });
+  assert.equal(a.commit, "abc1234def");
+  assert.equal(a.pinned, false);
+  assert.ok(g.log.some((c) => c[0] === "clone" && c.includes("--depth")));
+  assert.equal((await store.update("acme"))?.commit, "abc1234def", "a git plugin updates from where it came");
+  const b = await store.installGit("acme/tools", { subdir: "pkg", sha: "abc1234" });
+  assert.equal(b.pinned, true);
+  assert.ok(g.log.some((c) => c[0] === "fetch" && c.includes("abc1234")));
+  assert.equal(await store.update("acme"), undefined, "a pinned plugin is left alone");
+  await store.setPinned("acme", false);
+  assert.ok(await store.update("acme"));
+  await assert.rejects(() => store.installGit("http://x.test/a", {}), /https/);
+  await assert.rejects(() => store.installGit("acme/missing", {}), /git failed/);
+});
+
+test("marketplace.json: both source shapes are read, the rest is skipped", () => {
+  const m = parseMarketplace({
+    name: "Acme Market",
+    owner: { name: "Acme" },
+    plugins: [
+      { name: "local", description: "In the repo", version: "2.0.0", source: "./plugins/local" },
+      { name: "remote", source: { source: "github", repo: "acme/remote", ref: "v1", sha: "0123456789abcdef" } },
+      { name: "url", source: { source: "url", url: "https://git.test/x.git" } },
+      { name: "bad-source", source: { source: "url", url: "ssh://x" } },
+      { name: "bad-string", source: "owner/repo" },
+      { source: "./no-name" },
+    ],
+  });
+  assert.equal(m.name, "acme-market");
+  assert.deepEqual(m.plugins.map((p) => p.name), ["local", "remote", "url"]);
+  assert.deepEqual(m.plugins[1]!.source, { kind: "git", url: "https://github.com/acme/remote.git", ref: "v1", sha: "0123456789abcdef" });
+  assert.throws(() => parseMarketplace({ plugins: [] }), PluginError);
+});
+
+test("a git marketplace lists its plugins; installing one from a relative path or a pinned commit, and updating", async () => {
+  const market = { name: "acme-market", plugins: [{ name: "acme", description: "A plugin", version: "1.0.0", source: "./plugins/acme" }, { name: "remote", description: "Pinned one", source: { source: "github", repo: "acme/remote", sha: "0123456789abcdef" } }] };
+  const files = { ".claude-plugin/marketplace.json": JSON.stringify(market), ...Object.fromEntries(Object.entries(plugin()).map(([k, v]) => [`plugins/acme/${k}`, v])) };
+  const { store } = await setup({
+    "https://github.com/acme/market.git": { files, commit: "c0ffee" },
+    "https://github.com/acme/remote.git": { files: plugin({}, "remote"), commit: "0123456789abcdef" },
+  });
+  const m = await store.addMarketplace("acme/market");
+  assert.equal(m.name, "acme-market");
+  let listed = (await store.marketplaces())[0]!;
+  assert.equal(listed.where, "github.com/acme/market.git");
+  assert.equal(listed.commit, "c0ffee");
+  assert.deepEqual(listed.plugins.map((p) => [p.name, p.installed]), [["acme", false], ["remote", false]]);
+  assert.equal(listed.plugins[1]!.pinnedTo, "0123456789ab");
+  const a = await store.installFromMarketplace("acme-market", "acme");
+  assert.equal(a.source.kind, "marketplace");
+  assert.equal(a.source.marketplace, "acme-market");
+  const r = await store.installFromMarketplace("acme-market", "remote");
+  assert.equal(r.pinned, true);
+  assert.equal(r.commit, "0123456789abcdef");
+  listed = (await store.marketplaces())[0]!;
+  assert.deepEqual(listed.plugins.map((p) => p.installed), [true, true]);
+  assert.equal((await store.update("acme"))?.name, "acme");
+  await assert.rejects(() => store.installFromMarketplace("acme-market", "nope"), /no such plugin/);
+  await store.removeMarketplace("acme-market");
+  assert.deepEqual(await store.marketplaces(), []);
+});
+
+test("a marketplace file by address: plugins by git address only", async () => {
+  const market = { name: "file-market", plugins: [{ name: "acme", source: "./plugins/acme" }] };
+  const fetcher = (async () => new Response(JSON.stringify(market))) as unknown as typeof fetch;
+  const { store } = await setup({}, fetcher);
+  await store.addMarketplace("https://example.test/marketplace.json");
+  assert.equal((await store.marketplaces())[0]!.kind, "url");
+  await assert.rejects(() => store.installFromMarketplace("file-market", "acme"), /only a file/);
+  await assert.rejects(() => store.addMarketplace("ftp://x"), /owner\/repo/);
+});

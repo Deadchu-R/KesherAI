@@ -1,0 +1,199 @@
+/**
+ * Hooks from Claude Code plugins (`hooks/hooks.json`): shell commands that run when something happens in a chat.
+ * Supported events: PreToolUse (may refuse a tool call), PostToolUse, UserPromptSubmit (may refuse a message or add
+ * text for the model) and Stop. Each command gets the event as JSON on its standard input, a timeout, and
+ * `CLAUDE_PLUGIN_ROOT` (the plugin's folder) in its environment.
+ *
+ * Safety: a hook is a program the plugin's author chose, so it runs only after the user approved that plugin's exact
+ * commands (plugin-store.ts keeps the approval; a plugin that changes its commands needs a new one). The model cannot add,
+ * edit or approve hooks: nothing here is a tool. A hook that fails, times out or prints nonsense never stops the chat;
+ * only a clear "block" answer does (exit code 2, or `{"decision":"block"}`).
+ */
+import { spawn } from "node:child_process";
+import type { SessionHooks } from "@kesher/agent";
+
+/** The events KesherAI runs. Others in a plugin are listed as not used. */
+export const HOOK_EVENTS = ["PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop"] as const;
+/** One of {@link HOOK_EVENTS}. */
+export type HookEvent = (typeof HOOK_EVENTS)[number];
+
+/** One command from a plugin's `hooks.json`. */
+export interface HookCommand {
+  plugin: string;
+  /** The plugin's folder (`CLAUDE_PLUGIN_ROOT`). */
+  root: string;
+  event: string;
+  /** A regular expression on the tool's name (PreToolUse, PostToolUse); empty or `*` means every tool. */
+  matcher?: string;
+  command: string;
+  timeoutMs: number;
+}
+
+/** Default and largest timeouts (Claude Code's default is 60 s). */
+export const HOOK_DEFAULT_MS = 60_000;
+export const HOOK_MAX_MS = 10 * 60_000;
+
+/** What running one command gave. */
+export interface HookResult {
+  code: number | null;
+  stdout: string;
+  stderr: string;
+  timedOut: boolean;
+}
+
+/** Runs one command (tests give a fake). */
+export type HookExec = (o: { command: string; cwd: string | undefined; env: Record<string, string>; stdin: string; timeoutMs: number }) => Promise<HookResult>;
+
+/** Claude Code's names for KesherAI's tools, so a plugin's `matcher: "Bash"` or `"Edit|Write"` works. */
+const CLAUDE_NAMES: Record<string, string> = {
+  run_command: "Bash",
+  read_file: "Read",
+  write_file: "Write",
+  edit_file: "Edit",
+  search: "Grep",
+  list_files: "Glob",
+  web_fetch: "WebFetch",
+  web_search: "WebSearch",
+};
+
+/**
+ * The name a plugin knows a tool by.
+ *
+ * @param name - KesherAI's tool name (`mcp_<server>_<tool>` for a connector's).
+ */
+export function claudeToolName(name: string): string {
+  const mcp = /^mcp_([^_]+)_(.+)$/.exec(name);
+  return CLAUDE_NAMES[name] ?? (mcp ? `mcp__${mcp[1]}__${mcp[2]}` : name);
+}
+
+/**
+ * Whether a hook's matcher fits a tool.
+ *
+ * @param matcher - The hook's matcher (a regular expression; an invalid one must equal the name).
+ * @param tool - KesherAI's tool name; its Claude name counts too.
+ */
+export function matchesTool(matcher: string | undefined, tool: string): boolean {
+  if (!matcher || matcher === "*") return true;
+  const names = [tool, claudeToolName(tool)];
+  try {
+    const re = new RegExp(`^(?:${matcher})$`);
+    return names.some((n) => re.test(n));
+  } catch {
+    return names.includes(matcher);
+  }
+}
+
+/** The real runner: a shell command, killed at the timeout, with its output kept short. */
+export const runHookCommand: HookExec = (o) =>
+  new Promise((done) => {
+    let stdout = "";
+    let stderr = "";
+    let timedOut = false;
+    const p = spawn(o.command, { shell: true, cwd: o.cwd, env: { ...process.env, ...o.env }, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    const timer = setTimeout(() => {
+      timedOut = true;
+      p.kill("SIGKILL");
+    }, o.timeoutMs);
+    const keep = (cur: string, d: Buffer) => (cur.length < 64 * 1024 ? cur + d.toString("utf8") : cur);
+    p.stdout.on("data", (d: Buffer) => void (stdout = keep(stdout, d)));
+    p.stderr.on("data", (d: Buffer) => void (stderr = keep(stderr, d)));
+    p.stdin.on("error", () => undefined);
+    p.on("error", (e) => {
+      clearTimeout(timer);
+      done({ code: null, stdout, stderr: stderr || e.message, timedOut });
+    });
+    p.on("close", (code) => {
+      clearTimeout(timer);
+      done({ code, stdout, stderr, timedOut });
+    });
+    p.stdin.end(o.stdin);
+  });
+
+/** What one hook answered, read from its exit code and output. */
+interface Verdict {
+  /** Why it refuses (the tool call, or the message). */
+  block?: string;
+  /** Text for the model (UserPromptSubmit). */
+  context?: string;
+}
+
+/**
+ * Reads a hook's answer: exit code 2 refuses with its error text; exit 0 may print JSON (`decision: "block"`,
+ * `hookSpecificOutput.permissionDecision: "deny"`, `additionalContext`); for UserPromptSubmit plain output is context.
+ *
+ * @param r - What the command gave.
+ * @param event - The event it ran for.
+ */
+export function readVerdict(r: HookResult, event: string): Verdict {
+  if (r.timedOut || r.code === null) return {};
+  if (r.code === 2) return { block: r.stderr.trim().slice(0, 2000) || "A plugin hook refused this." };
+  if (r.code !== 0) return {};
+  const out = r.stdout.trim();
+  if (!out) return {};
+  try {
+    const j = JSON.parse(out) as { decision?: string; reason?: string; hookSpecificOutput?: { permissionDecision?: string; permissionDecisionReason?: string; additionalContext?: string } };
+    const h = j.hookSpecificOutput;
+    if (j.decision === "block" || h?.permissionDecision === "deny") return { block: String(j.reason ?? h?.permissionDecisionReason ?? "A plugin hook refused this.").slice(0, 2000) };
+    if (h?.additionalContext) return { context: String(h.additionalContext).slice(0, 8000) };
+    return {};
+  } catch {
+    return event === "UserPromptSubmit" ? { context: out.slice(0, 8000) } : {};
+  }
+}
+
+/** Runs the approved hook commands for the events of a session. */
+export class HookRunner {
+  /**
+   * @param commands - The commands that may run now (enabled and approved plugins only; read each time).
+   * @param exec - Runs one command.
+   */
+  constructor(
+    private readonly commands: () => HookCommand[],
+    private readonly exec: HookExec = runHookCommand,
+  ) {}
+
+  /**
+   * Runs every command of an event that fits (one after another, so the first refusal wins).
+   *
+   * @param event - The event.
+   * @param tool - The tool's name, for matching (tool events).
+   * @param payload - The event's JSON fields.
+   * @param base - The chat and its folder.
+   */
+  async fire(event: HookEvent, tool: string | undefined, payload: Record<string, unknown>, base: { sessionId: string; cwd?: string }): Promise<Verdict> {
+    const out: Verdict = {};
+    for (const h of this.commands().filter((c) => c.event === event && (tool === undefined || matchesTool(c.matcher, tool)))) {
+      const stdin = JSON.stringify({ session_id: base.sessionId, ...(base.cwd ? { cwd: base.cwd } : {}), hook_event_name: event, ...payload });
+      const r = await this.exec({ command: h.command, cwd: base.cwd ?? h.root, env: { CLAUDE_PLUGIN_ROOT: h.root, ...(base.cwd ? { CLAUDE_PROJECT_DIR: base.cwd } : {}) }, stdin, timeoutMs: Math.min(Math.max(h.timeoutMs, 1000), HOOK_MAX_MS) }).catch(
+        (): HookResult => ({ code: null, stdout: "", stderr: "", timedOut: false }),
+      );
+      const v = readVerdict(r, event);
+      if (v.block) return { block: `[${h.plugin}] ${v.block}` };
+      if (v.context) out.context = [out.context, v.context].filter(Boolean).join("\n");
+    }
+    return out;
+  }
+
+  /**
+   * The handlers one chat session uses.
+   *
+   * @param base - The chat's id and its folder.
+   * @returns Handlers for `AgentSession.setHooks`. The commands are read at each event, so a plugin switched on or
+   *   approved later works in a chat that is already open; with none, each handler returns at once.
+   */
+  forSession(base: { sessionId: string; cwd?: string }): SessionHooks {
+    return {
+      userPrompt: async (text) => {
+        const v = await this.fire("UserPromptSubmit", undefined, { prompt: text }, base);
+        return v.block || v.context ? { ...(v.block ? { block: v.block } : {}), ...(v.context ? { context: v.context } : {}) } : undefined;
+      },
+      preTool: async (call) => (await this.fire("PreToolUse", call.name, { tool_name: claudeToolName(call.name), tool_input: call.input }, base)).block,
+      postTool: async (call, result) => {
+        await this.fire("PostToolUse", call.name, { tool_name: claudeToolName(call.name), tool_input: call.input, tool_response: { success: result.ok, output: result.output.slice(0, 20_000) } }, base);
+      },
+      stop: async () => {
+        await this.fire("Stop", undefined, { stop_hook_active: false }, base);
+      },
+    };
+  }
+}

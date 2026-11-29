@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { t } from "../i18n";
 import { McpSection } from "../McpSection";
+import { ClaudeExtensions } from "../ClaudeExtensions";
 import { DevicesSection } from "../DevicesSection";
 import { ClaudeCodeCard } from "../ClaudeCodeCard";
 import { GitHubCard } from "../GitHubCard";
@@ -111,6 +112,7 @@ export function ConnectionsPage() {
       <GitHubCard />
 
       <McpSection />
+      <ClaudeExtensions />
 
       <section className="card">
         <h2>{t("plugins")}</h2>

@@ -1,0 +1,1010 @@
+{
+ "group": "ייבוא מ-Claude והרחבות · Import from Claude and extensions",
+ "now": "2026-11-29T10:05:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "id": "ClaudeImportChecklist",
+   "title": "ייבוא מ-Claude › רשימת סימון של מה שנמצא במחשב, מה שכבר קיים מסומן, צפוי \"חלקית\" עם סיבה (נפתח גם בצ'אט)",
+   "route": "#/claude-import",
+   "height": {
+    "desktop": 1250,
+    "phone": 2300
+   },
+   "mocks": [
+    {
+     "url": "**/api/claude-import",
+     "method": "GET",
+     "json": {
+      "items": [
+       {
+        "id": "connector:linear",
+        "kind": "connector",
+        "name": "linear",
+        "detail": "mcp.linear.app",
+        "have": true,
+        "expect": "works"
+       },
+       {
+        "id": "connector:notes",
+        "kind": "connector",
+        "name": "notes",
+        "detail": "node",
+        "have": false,
+        "expect": "partly",
+        "why": "Keys are not copied: add them in the connector's settings."
+       },
+       {
+        "id": "extension:ext1",
+        "kind": "extension",
+        "name": "Notes",
+        "detail": "0.3.0",
+        "have": false,
+        "expect": "partly",
+        "why": "Its secret settings are in the system keychain: enter them again."
+       },
+       {
+        "id": "extension:ext2",
+        "kind": "extension",
+        "name": "Filesystem",
+        "detail": "1.1.0",
+        "have": false,
+        "expect": "works"
+       },
+       {
+        "id": "marketplace:market",
+        "kind": "marketplace",
+        "name": "market",
+        "detail": "github.com/acme/market.git",
+        "have": false,
+        "expect": "works"
+       },
+       {
+        "id": "plugin:acme",
+        "kind": "plugin",
+        "name": "acme",
+        "detail": "1.0.0 · market",
+        "have": false,
+        "expect": "works"
+       },
+       {
+        "id": "plugin:review-tools",
+        "kind": "plugin",
+        "name": "review-tools",
+        "detail": "0.4.2 · market",
+        "have": false,
+        "expect": "works"
+       },
+       {
+        "id": "skill:pdf-fill",
+        "kind": "skill",
+        "name": "pdf-fill",
+        "have": true,
+        "expect": "works"
+       },
+       {
+        "id": "skill:broken",
+        "kind": "skill",
+        "name": "broken",
+        "have": false,
+        "expect": "works"
+       },
+       {
+        "id": "command:review",
+        "kind": "command",
+        "name": "/review",
+        "have": false,
+        "expect": "works"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".claude-import-row"
+    }
+   ]
+  },
+  {
+   "id": "ClaudeImportResults",
+   "title": "ייבוא מ-Claude › אחרי הייבוא: תוצאה לכל פריט (עובד / חלקית / לא יובא) עם הסיבה; ייבוא רק במחשב, בטלפון רשימה לצפייה",
+   "route": "#/claude-import",
+   "height": {
+    "desktop": 1250,
+    "phone": 2300
+   },
+   "mocks": [
+    {
+     "url": "**/api/claude-import",
+     "method": "POST",
+     "json": {
+      "results": [
+       {
+        "id": "connector:notes",
+        "status": "partly",
+        "why": "Added turned off; add its keys, then turn it on."
+       },
+       {
+        "id": "extension:ext1",
+        "status": "partly",
+        "why": "Installed, but it stays off until you fill in its settings (secret ones are not copied)."
+       },
+       {
+        "id": "extension:ext2",
+        "status": "works"
+       },
+       {
+        "id": "marketplace:market",
+        "status": "works"
+       },
+       {
+        "id": "plugin:acme",
+        "status": "partly",
+        "why": "Installed. Its hooks do not run until you approve them."
+       },
+       {
+        "id": "plugin:review-tools",
+        "status": "works"
+       },
+       {
+        "id": "skill:broken",
+        "status": "not",
+        "why": "It has no SKILL.md with a description."
+       },
+       {
+        "id": "command:review",
+        "status": "works"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/claude-import",
+     "method": "GET",
+     "json": {
+      "items": [
+       {
+        "id": "connector:linear",
+        "kind": "connector",
+        "name": "linear",
+        "detail": "mcp.linear.app",
+        "have": true,
+        "expect": "works"
+       },
+       {
+        "id": "connector:notes",
+        "kind": "connector",
+        "name": "notes",
+        "detail": "node",
+        "have": false,
+        "expect": "partly",
+        "why": "Keys are not copied: add them in the connector's settings."
+       },
+       {
+        "id": "extension:ext1",
+        "kind": "extension",
+        "name": "Notes",
+        "detail": "0.3.0",
+        "have": false,
+        "expect": "partly",
+        "why": "Its secret settings are in the system keychain: enter them again."
+       },
+       {
+        "id": "extension:ext2",
+        "kind": "extension",
+        "name": "Filesystem",
+        "detail": "1.1.0",
+        "have": false,
+        "expect": "works"
+       },
+       {
+        "id": "marketplace:market",
+        "kind": "marketplace",
+        "name": "market",
+        "detail": "github.com/acme/market.git",
+        "have": false,
+        "expect": "works"
+       },
+       {
+        "id": "plugin:acme",
+        "kind": "plugin",
+        "name": "acme",
+        "detail": "1.0.0 · market",
+        "have": false,
+        "expect": "works"
+       },
+       {
+        "id": "plugin:review-tools",
+        "kind": "plugin",
+        "name": "review-tools",
+        "detail": "0.4.2 · market",
+        "have": false,
+        "expect": "works"
+       },
+       {
+        "id": "skill:pdf-fill",
+        "kind": "skill",
+        "name": "pdf-fill",
+        "have": true,
+        "expect": "works"
+       },
+       {
+        "id": "skill:broken",
+        "kind": "skill",
+        "name": "broken",
+        "have": false,
+        "expect": "works"
+       },
+       {
+        "id": "command:review",
+        "kind": "command",
+        "name": "/review",
+        "have": false,
+        "expect": "works"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".claude-import-row"
+    },
+    {
+     "click": ".claude-import-bar .primary",
+     "optional": true
+    },
+    {
+     "waitMs": 900
+    },
+    {
+     "top": ".claude-import h1"
+    }
+   ]
+  },
+  {
+   "id": "ClaudePluginAdds",
+   "title": "חיבורים › תוסף Claude Code › \"מה התוסף מוסיף\" ופקודות ה-hooks המדויקות עם אישור חד-פעמי",
+   "route": "#/connections",
+   "height": {
+    "desktop": 1500,
+    "phone": 2900
+   },
+   "mocks": [
+    {
+     "url": "**/api/github",
+     "json": {
+      "configured": false,
+      "connected": false,
+      "login": null
+     }
+    },
+    {
+     "url": "**/api/mcp/found",
+     "json": {
+      "found": []
+     }
+    },
+    {
+     "url": "**/api/extensions",
+     "method": "GET",
+     "json": {
+      "extensions": [
+       {
+        "id": "ext-notes",
+        "name": "notes",
+        "displayName": "Notes",
+        "version": "0.3.0",
+        "description": "Search and edit your notes from the chat.",
+        "author": "Acme",
+        "type": "node",
+        "runtimes": {
+         "node": ">=18"
+        },
+        "tools": [
+         {
+          "name": "search_notes",
+          "description": "Search"
+         }
+        ],
+        "fields": [
+         {
+          "key": "token",
+          "type": "string",
+          "title": "API token",
+          "description": "From your account settings.",
+          "required": true,
+          "sensitive": true,
+          "multiple": false,
+          "has": false
+         },
+         {
+          "key": "folder",
+          "type": "directory",
+          "title": "Notes folder",
+          "required": false,
+          "sensitive": false,
+          "multiple": false,
+          "has": true,
+          "value": "/notes"
+         },
+         {
+          "key": "limit",
+          "type": "number",
+          "title": "Results per search",
+          "required": false,
+          "sensitive": false,
+          "multiple": false,
+          "has": true,
+          "value": 10
+         }
+        ],
+        "ready": false,
+        "installedAt": "2026-11-29T09:00:00Z"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/claude-plugins",
+     "method": "GET",
+     "json": {
+      "plugins": [
+       {
+        "name": "acme",
+        "version": "1.0.0",
+        "description": "Code review helpers: skills, commands and a reviewer agent.",
+        "enabled": true,
+        "source": {
+         "kind": "marketplace",
+         "where": "market/acme",
+         "marketplace": "market"
+        },
+        "commit": "c0ffee1234",
+        "pinned": false,
+        "installedAt": "2026-11-29T09:00:00Z",
+        "adds": {
+         "skills": [
+          {
+           "name": "pdf-fill",
+           "description": "Fill in PDF forms step by step"
+          }
+         ],
+         "commands": [
+          {
+           "command": "acme:review",
+           "title": "Review a file",
+           "hint": "<file>"
+          },
+          {
+           "command": "acme:ship",
+           "title": "Ship the change"
+          }
+         ],
+         "agents": [
+          {
+           "name": "acme:reviewer",
+           "description": "Reviews code for bugs and risks"
+          }
+         ],
+         "mcp": [
+          {
+           "name": "db",
+           "transport": "stdio",
+           "target": "node ${CLAUDE_PLUGIN_ROOT}/db.js"
+          }
+         ],
+         "hooks": [
+          {
+           "event": "PreToolUse",
+           "matcher": "Bash",
+           "command": "${CLAUDE_PLUGIN_ROOT}/scripts/check-command.sh",
+           "timeoutMs": 10000,
+           "used": true
+          },
+          {
+           "event": "PostToolUse",
+           "matcher": "Edit|Write",
+           "command": "prettier --write \"$CLAUDE_FILE\"",
+           "timeoutMs": 30000,
+           "used": true
+          },
+          {
+           "event": "SessionStart",
+           "command": "echo hello",
+           "timeoutMs": 60000,
+           "used": false
+          }
+         ]
+        },
+        "hooks": "needs-approval",
+        "hooksHash": "h1",
+        "warnings": [
+         "The SessionStart hook is not used by KesherAI."
+        ]
+       }
+      ],
+      "marketplaces": [
+       {
+        "name": "market",
+        "owner": "Acme",
+        "kind": "git",
+        "where": "github.com/acme/market.git",
+        "commit": "c0ffee1",
+        "plugins": [
+         {
+          "name": "acme",
+          "description": "Code review helpers",
+          "version": "1.0.0",
+          "installed": true,
+          "installedVersion": "1.0.0",
+          "update": false,
+          "source": {
+           "kind": "path",
+           "path": "./acme"
+          }
+         },
+         {
+          "name": "deploy-kit",
+          "description": "Deploy helpers (pinned to a commit)",
+          "version": "2.1.0",
+          "installed": false,
+          "update": false,
+          "pinnedTo": "0123456789ab",
+          "source": {
+           "kind": "git"
+          }
+         },
+         {
+          "name": "review-tools",
+          "description": "More review tools",
+          "version": "0.5.0",
+          "installed": true,
+          "installedVersion": "0.4.2",
+          "update": true,
+          "source": {
+           "kind": "path",
+           "path": "./rt"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".claude-adds-btn"
+    },
+    {
+     "click": ".claude-adds-btn"
+    },
+    {
+     "wait": ".claude-hooks"
+    }
+   ]
+  },
+  {
+   "id": "ClaudeExtensionConfig",
+   "title": "חיבורים › הרחבת Claude Desktop (.mcpb) › טופס הגדרות עם שדה סודי מוצפן; ההגדרות במחשב, בטלפון הסטטוס בלבד",
+   "route": "#/connections",
+   "height": {
+    "desktop": 1300,
+    "phone": 2000
+   },
+   "mocks": [
+    {
+     "url": "**/api/github",
+     "json": {
+      "configured": false,
+      "connected": false,
+      "login": null
+     }
+    },
+    {
+     "url": "**/api/mcp/found",
+     "json": {
+      "found": []
+     }
+    },
+    {
+     "url": "**/api/extensions",
+     "method": "GET",
+     "json": {
+      "extensions": [
+       {
+        "id": "ext-notes",
+        "name": "notes",
+        "displayName": "Notes",
+        "version": "0.3.0",
+        "description": "Search and edit your notes from the chat.",
+        "author": "Acme",
+        "type": "node",
+        "runtimes": {
+         "node": ">=18"
+        },
+        "tools": [
+         {
+          "name": "search_notes",
+          "description": "Search"
+         }
+        ],
+        "fields": [
+         {
+          "key": "token",
+          "type": "string",
+          "title": "API token",
+          "description": "From your account settings.",
+          "required": true,
+          "sensitive": true,
+          "multiple": false,
+          "has": false
+         },
+         {
+          "key": "folder",
+          "type": "directory",
+          "title": "Notes folder",
+          "required": false,
+          "sensitive": false,
+          "multiple": false,
+          "has": true,
+          "value": "/notes"
+         },
+         {
+          "key": "limit",
+          "type": "number",
+          "title": "Results per search",
+          "required": false,
+          "sensitive": false,
+          "multiple": false,
+          "has": true,
+          "value": 10
+         }
+        ],
+        "ready": false,
+        "installedAt": "2026-11-29T09:00:00Z"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/claude-plugins",
+     "method": "GET",
+     "json": {
+      "plugins": [
+       {
+        "name": "acme",
+        "version": "1.0.0",
+        "description": "Code review helpers: skills, commands and a reviewer agent.",
+        "enabled": true,
+        "source": {
+         "kind": "marketplace",
+         "where": "market/acme",
+         "marketplace": "market"
+        },
+        "commit": "c0ffee1234",
+        "pinned": false,
+        "installedAt": "2026-11-29T09:00:00Z",
+        "adds": {
+         "skills": [
+          {
+           "name": "pdf-fill",
+           "description": "Fill in PDF forms step by step"
+          }
+         ],
+         "commands": [
+          {
+           "command": "acme:review",
+           "title": "Review a file",
+           "hint": "<file>"
+          },
+          {
+           "command": "acme:ship",
+           "title": "Ship the change"
+          }
+         ],
+         "agents": [
+          {
+           "name": "acme:reviewer",
+           "description": "Reviews code for bugs and risks"
+          }
+         ],
+         "mcp": [
+          {
+           "name": "db",
+           "transport": "stdio",
+           "target": "node ${CLAUDE_PLUGIN_ROOT}/db.js"
+          }
+         ],
+         "hooks": [
+          {
+           "event": "PreToolUse",
+           "matcher": "Bash",
+           "command": "${CLAUDE_PLUGIN_ROOT}/scripts/check-command.sh",
+           "timeoutMs": 10000,
+           "used": true
+          },
+          {
+           "event": "PostToolUse",
+           "matcher": "Edit|Write",
+           "command": "prettier --write \"$CLAUDE_FILE\"",
+           "timeoutMs": 30000,
+           "used": true
+          },
+          {
+           "event": "SessionStart",
+           "command": "echo hello",
+           "timeoutMs": 60000,
+           "used": false
+          }
+         ]
+        },
+        "hooks": "approved",
+        "hooksHash": "h1",
+        "warnings": [
+         "The SessionStart hook is not used by KesherAI."
+        ]
+       }
+      ],
+      "marketplaces": [
+       {
+        "name": "market",
+        "owner": "Acme",
+        "kind": "git",
+        "where": "github.com/acme/market.git",
+        "commit": "c0ffee1",
+        "plugins": [
+         {
+          "name": "acme",
+          "description": "Code review helpers",
+          "version": "1.0.0",
+          "installed": true,
+          "installedVersion": "1.0.0",
+          "update": false,
+          "source": {
+           "kind": "path",
+           "path": "./acme"
+          }
+         },
+         {
+          "name": "deploy-kit",
+          "description": "Deploy helpers (pinned to a commit)",
+          "version": "2.1.0",
+          "installed": false,
+          "update": false,
+          "pinnedTo": "0123456789ab",
+          "source": {
+           "kind": "git"
+          }
+         },
+         {
+          "name": "review-tools",
+          "description": "More review tools",
+          "version": "0.5.0",
+          "installed": true,
+          "installedVersion": "0.4.2",
+          "update": true,
+          "source": {
+           "kind": "path",
+           "path": "./rt"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".claude-settings-btn, .claude-ext .mcp-row"
+    },
+    {
+     "click": ".claude-settings-btn",
+     "optional": true
+    },
+    {
+     "waitMs": 900
+    }
+   ]
+  },
+  {
+   "id": "ClaudeExtensionsList",
+   "title": "חיבורים › הרחבות ותוספים של Claude: גרירת .mcpb, תוספים עם הפעלה/כיבוי, חנויות עם נעיצה; בטלפון לצפייה",
+   "route": "#/connections",
+   "height": {
+    "desktop": 1500,
+    "phone": 3000
+   },
+   "mocks": [
+    {
+     "url": "**/api/github",
+     "json": {
+      "configured": false,
+      "connected": false,
+      "login": null
+     }
+    },
+    {
+     "url": "**/api/mcp/found",
+     "json": {
+      "found": []
+     }
+    },
+    {
+     "url": "**/api/extensions",
+     "method": "GET",
+     "json": {
+      "extensions": [
+       {
+        "id": "ext-notes",
+        "name": "notes",
+        "displayName": "Notes",
+        "version": "0.3.0",
+        "description": "Search and edit your notes from the chat.",
+        "author": "Acme",
+        "type": "node",
+        "runtimes": {
+         "node": ">=18"
+        },
+        "tools": [
+         {
+          "name": "search_notes",
+          "description": "Search"
+         }
+        ],
+        "fields": [
+         {
+          "key": "token",
+          "type": "string",
+          "title": "API token",
+          "description": "From your account settings.",
+          "required": true,
+          "sensitive": true,
+          "multiple": false,
+          "has": true
+         },
+         {
+          "key": "folder",
+          "type": "directory",
+          "title": "Notes folder",
+          "required": false,
+          "sensitive": false,
+          "multiple": false,
+          "has": true,
+          "value": "/notes"
+         },
+         {
+          "key": "limit",
+          "type": "number",
+          "title": "Results per search",
+          "required": false,
+          "sensitive": false,
+          "multiple": false,
+          "has": true,
+          "value": 10
+         }
+        ],
+        "ready": true,
+        "installedAt": "2026-11-29T09:00:00Z"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/claude-plugins",
+     "method": "GET",
+     "json": {
+      "plugins": [
+       {
+        "name": "acme",
+        "version": "1.0.0",
+        "description": "Code review helpers: skills, commands and a reviewer agent.",
+        "enabled": true,
+        "source": {
+         "kind": "marketplace",
+         "where": "market/acme",
+         "marketplace": "market"
+        },
+        "commit": "c0ffee1234",
+        "pinned": false,
+        "installedAt": "2026-11-29T09:00:00Z",
+        "adds": {
+         "skills": [
+          {
+           "name": "pdf-fill",
+           "description": "Fill in PDF forms step by step"
+          }
+         ],
+         "commands": [
+          {
+           "command": "acme:review",
+           "title": "Review a file",
+           "hint": "<file>"
+          },
+          {
+           "command": "acme:ship",
+           "title": "Ship the change"
+          }
+         ],
+         "agents": [
+          {
+           "name": "acme:reviewer",
+           "description": "Reviews code for bugs and risks"
+          }
+         ],
+         "mcp": [
+          {
+           "name": "db",
+           "transport": "stdio",
+           "target": "node ${CLAUDE_PLUGIN_ROOT}/db.js"
+          }
+         ],
+         "hooks": [
+          {
+           "event": "PreToolUse",
+           "matcher": "Bash",
+           "command": "${CLAUDE_PLUGIN_ROOT}/scripts/check-command.sh",
+           "timeoutMs": 10000,
+           "used": true
+          },
+          {
+           "event": "PostToolUse",
+           "matcher": "Edit|Write",
+           "command": "prettier --write \"$CLAUDE_FILE\"",
+           "timeoutMs": 30000,
+           "used": true
+          },
+          {
+           "event": "SessionStart",
+           "command": "echo hello",
+           "timeoutMs": 60000,
+           "used": false
+          }
+         ]
+        },
+        "hooks": "approved",
+        "hooksHash": "h1",
+        "warnings": [
+         "The SessionStart hook is not used by KesherAI."
+        ]
+       },
+       {
+        "name": "review-tools",
+        "version": "1.0.0",
+        "description": "Code review helpers: skills, commands and a reviewer agent.",
+        "enabled": false,
+        "source": {
+         "kind": "marketplace",
+         "where": "market/acme",
+         "marketplace": "market"
+        },
+        "commit": "c0ffee1234",
+        "pinned": true,
+        "installedAt": "2026-11-29T09:00:00Z",
+        "adds": {
+         "skills": [
+          {
+           "name": "pdf-fill",
+           "description": "Fill in PDF forms step by step"
+          }
+         ],
+         "commands": [
+          {
+           "command": "acme:review",
+           "title": "Review a file",
+           "hint": "<file>"
+          },
+          {
+           "command": "acme:ship",
+           "title": "Ship the change"
+          }
+         ],
+         "agents": [
+          {
+           "name": "acme:reviewer",
+           "description": "Reviews code for bugs and risks"
+          }
+         ],
+         "mcp": [
+          {
+           "name": "db",
+           "transport": "stdio",
+           "target": "node ${CLAUDE_PLUGIN_ROOT}/db.js"
+          }
+         ],
+         "hooks": [
+          {
+           "event": "PreToolUse",
+           "matcher": "Bash",
+           "command": "${CLAUDE_PLUGIN_ROOT}/scripts/check-command.sh",
+           "timeoutMs": 10000,
+           "used": true
+          },
+          {
+           "event": "PostToolUse",
+           "matcher": "Edit|Write",
+           "command": "prettier --write \"$CLAUDE_FILE\"",
+           "timeoutMs": 30000,
+           "used": true
+          },
+          {
+           "event": "SessionStart",
+           "command": "echo hello",
+           "timeoutMs": 60000,
+           "used": false
+          }
+         ]
+        },
+        "hooks": "needs-approval",
+        "hooksHash": "h1",
+        "warnings": [
+         "The SessionStart hook is not used by KesherAI."
+        ]
+       }
+      ],
+      "marketplaces": [
+       {
+        "name": "market",
+        "owner": "Acme",
+        "kind": "git",
+        "where": "github.com/acme/market.git",
+        "commit": "c0ffee1",
+        "plugins": [
+         {
+          "name": "acme",
+          "description": "Code review helpers",
+          "version": "1.0.0",
+          "installed": true,
+          "installedVersion": "1.0.0",
+          "update": false,
+          "source": {
+           "kind": "path",
+           "path": "./acme"
+          }
+         },
+         {
+          "name": "deploy-kit",
+          "description": "Deploy helpers (pinned to a commit)",
+          "version": "2.1.0",
+          "installed": false,
+          "update": false,
+          "pinnedTo": "0123456789ab",
+          "source": {
+           "kind": "git"
+          }
+         },
+         {
+          "name": "review-tools",
+          "description": "More review tools",
+          "version": "0.5.0",
+          "installed": true,
+          "installedVersion": "0.4.2",
+          "update": true,
+          "source": {
+           "kind": "path",
+           "path": "./rt"
+          }
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".claude-ext .mcp-row"
+    },
+    {
+     "click": ".claude-ext details summary"
+    },
+    {
+     "top": ".claude-ext"
+    }
+   ]
+  }
+ ]
+}

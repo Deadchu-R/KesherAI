@@ -1,0 +1,314 @@
+import { useEffect, useRef, useState } from "react";
+import { api, isRemote, withToken } from "./api";
+import { getLocale, he$ } from "./i18n";
+import { toast } from "./library";
+
+const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
+
+/** One setting of an extension, as the server describes it (a secret one never has a value). */
+export interface ExtField {
+  key: string;
+  type: "string" | "number" | "boolean" | "directory" | "file";
+  title: string;
+  description?: string;
+  required: boolean;
+  sensitive: boolean;
+  multiple: boolean;
+  value?: string | number | boolean | string[];
+  has: boolean;
+}
+
+/** An installed Claude Desktop extension. */
+export interface Ext {
+  id: string;
+  displayName: string;
+  version: string;
+  description: string;
+  author?: string;
+  type: string;
+  runtimes: Record<string, string>;
+  tools: Array<{ name: string; description: string }>;
+  fields: ExtField[];
+  ready: boolean;
+}
+
+/** An installed Claude Code plugin. */
+export interface Plug {
+  name: string;
+  version?: string;
+  description?: string;
+  author?: string;
+  enabled: boolean;
+  source: { kind: "folder" | "git" | "marketplace"; where: string; marketplace?: string };
+  commit?: string;
+  pinned: boolean;
+  adds: {
+    skills: Array<{ name: string; description: string }>;
+    commands: Array<{ command: string; title: string; hint?: string }>;
+    agents: Array<{ name: string; description: string }>;
+    mcp: Array<{ name: string; transport: string; target: string }>;
+    hooks: Array<{ event: string; matcher?: string; command: string; timeoutMs: number; used: boolean }>;
+  };
+  hooks: "none" | "needs-approval" | "approved";
+  hooksHash: string;
+  warnings: string[];
+}
+
+/** A marketplace with its plugins. */
+export interface Market {
+  name: string;
+  owner?: string;
+  kind: "git" | "url";
+  where: string;
+  commit?: string;
+  plugins: Array<{ name: string; description: string; version?: string; installed: boolean; installedVersion?: string; update: boolean; pinnedTo?: string; source: { kind: string; url?: string; path?: string } }>;
+}
+
+/**
+ * Claude Desktop extensions (`.mcpb`) and Claude Code plugins, on the Connections page: install by picking or dropping a
+ * file, fill in an extension's settings (secret ones are stored sealed and never shown again), switch a plugin on or off,
+ * see what it adds (and approve its hooks once), and add marketplaces. Looking works from the phone; installing and
+ * changing happen on the PC, which the page says there.
+ */
+export function ClaudeExtensions() {
+  const remote = isRemote();
+  const [exts, setExts] = useState<Ext[]>([]);
+  const [plugins, setPlugins] = useState<Plug[]>([]);
+  const [markets, setMarkets] = useState<Market[]>([]);
+  const [busy, setBusy] = useState("");
+  const [form, setForm] = useState<Ext | null>(null);
+  const [view, setView] = useState<Plug | null>(null);
+  const [drag, setDrag] = useState(false);
+  const [source, setSource] = useState("");
+  const [market, setMarket] = useState("");
+  const file = useRef<HTMLInputElement>(null);
+
+  const load = async () => {
+    const [e, p] = await Promise.all([api<{ extensions: Ext[] }>("/api/extensions"), api<{ plugins: Plug[]; marketplaces: Market[] }>("/api/claude-plugins")]).catch(() => [undefined, undefined] as const);
+    if (e) setExts(e.extensions);
+    if (p) {
+      setPlugins(p.plugins);
+      setMarkets(p.marketplaces);
+      setView((v) => (v ? (p.plugins.find((x) => x.name === v.name) ?? null) : v));
+    }
+  };
+  useEffect(() => void load(), []);
+
+  /** Runs an action with a busy label and a toast for its error. */
+  const act = async (label: string, run: () => Promise<unknown>, done?: string) => {
+    setBusy(label);
+    try {
+      await run();
+      if (done) toast(done);
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy("");
+      await load();
+    }
+  };
+
+  /** Sends the picked or dropped file as it is (the server checks it before it unpacks anything). */
+  const install = (f: File | undefined) => {
+    if (!f) return;
+    if (!/\.(mcpb|dxt)$/i.test(f.name)) return toast(L("זה לא קובץ .mcpb או .dxt.", "That is not a .mcpb or .dxt file."));
+    void act("install", async () => {
+      const res = await fetch(withToken("/api/extensions/install"), { method: "POST", headers: { "content-type": "application/x-mcpb" }, body: f });
+      const j = (await res.json().catch(() => ({}))) as { extension?: Ext; error?: string };
+      if (!res.ok || !j.extension) throw new Error(j.error ?? L("ההתקנה נכשלה.", "The install failed."));
+      toast(j.extension.ready ? L(`${j.extension.displayName} הותקן.`, `${j.extension.displayName} installed.`) : L(`${j.extension.displayName} הותקן: מלאו את ההגדרות כדי להפעיל.`, `${j.extension.displayName} installed: fill in its settings to turn it on.`));
+      if (!j.extension.ready) setForm(j.extension);
+    });
+  };
+
+  return (
+    <section className="card stack claude-ext" aria-label={L("תוספים של Claude", "Claude extensions and plugins")}>
+      <h2>{L("הרחבות ותוספים של Claude", "Claude extensions and plugins")}</h2>
+      <p className="muted small">{L("הרחבות של Claude Desktop (.mcpb) ותוספים של Claude Code (כישורים, פקודות, סוכנים, hooks ושרתי MCP).", "Claude Desktop extensions (.mcpb) and Claude Code plugins (skills, commands, agents, hooks and MCP servers).")}</p>
+      {remote && <p className="muted small" dir="auto">{L("אפשר לראות את הסטטוס מכאן. התקנה ושינוי נעשים במחשב.", "You can see the status here. Installing and changing happen on the PC.")}</p>}
+
+      <h3>{L("הרחבות (.mcpb)", "Extensions (.mcpb)")}</h3>
+      {!remote && (
+        <button type="button" className={`claude-drop${drag ? " on" : ""}`} disabled={busy === "install"} onClick={() => file.current?.click()} onDragOver={(e) => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={(e) => { e.preventDefault(); setDrag(false); install(e.dataTransfer.files[0]); }}>
+          {busy === "install" ? L("מתקין…", "Installing…") : L("גררו קובץ .mcpb לכאן, או לחצו לבחירה", "Drop a .mcpb file here, or tap to pick one")}
+        </button>
+      )}
+      <input ref={file} type="file" accept=".mcpb,.dxt" hidden onChange={(e) => { install(e.target.files?.[0]); e.target.value = ""; }} />
+      {exts.length === 0 && <p className="muted small">{L("עוד לא הותקנו הרחבות.", "No extensions installed yet.")}</p>}
+      {exts.map((x) => (
+        <div key={x.id} className="mcp-row">
+          <div className="row">
+            <strong className="grow" dir="auto">{x.displayName} <span className="muted small mono">v{x.version}</span></strong>
+            <span className={`pill ${x.ready ? "good" : "warn"}`}>{x.ready ? L("מוכן", "Ready") : L("חסרות הגדרות", "Needs settings")}</span>
+          </div>
+          <p className="muted small" dir="auto">{x.description}</p>
+          {!remote && (
+            <div className="row">
+              {x.fields.length > 0 && <button type="button" className="claude-settings-btn" onClick={() => setForm(x)}>{L("הגדרות", "Settings")}</button>}
+              <button type="button" disabled={!!busy} onClick={() => { if (confirm(L(`להסיר את ${x.displayName}?`, `Remove ${x.displayName}?`))) void act("rm", () => api(`/api/extensions/${x.id}`, { method: "DELETE" })); }}>{L("הסרה", "Remove")}</button>
+            </div>
+          )}
+        </div>
+      ))}
+
+      <h3>{L("תוספים של Claude Code", "Claude Code plugins")}</h3>
+      {plugins.length === 0 && <p className="muted small">{L("עוד לא הותקנו תוספים.", "No plugins installed yet.")}</p>}
+      {plugins.map((p) => (
+        <div key={p.name} className="mcp-row">
+          <div className="row">
+            <strong className="grow" dir="auto">{p.name} {p.version && <span className="muted small mono">v{p.version}</span>}</strong>
+            {p.hooks === "needs-approval" && <span className="pill warn">{L("hooks מחכים לאישור", "Hooks need approval")}</span>}
+            <label className="row small">
+              <input type="checkbox" checked={p.enabled} disabled={remote || !!busy} onChange={(e) => void act("en", () => api(`/api/claude-plugins/${p.name}/enable`, { method: "POST", body: { enabled: e.target.checked } }))} />
+              {p.enabled ? L("פעיל", "On") : L("כבוי", "Off")}
+            </label>
+          </div>
+          {p.description && <p className="muted small" dir="auto">{p.description}</p>}
+          <p className="muted small" dir="ltr">{p.source.where}{p.commit ? ` @ ${p.commit.slice(0, 7)}` : ""}{p.pinned ? ` · ${L("נעוץ", "pinned")}` : ""}</p>
+          <div className="row">
+            <button type="button" className="claude-adds-btn" onClick={() => setView(p)}>{L("מה התוסף מוסיף", "What it adds")}</button>
+            {!remote && p.source.kind !== "folder" && !p.pinned && <button type="button" disabled={!!busy} onClick={() => void act("up", () => api(`/api/claude-plugins/${p.name}/update`, { method: "POST" }), L("נבדק עדכון.", "Checked for an update."))}>{L("עדכון", "Update")}</button>}
+            {!remote && <button type="button" disabled={!!busy} onClick={() => { if (confirm(L(`להסיר את ${p.name}?`, `Remove ${p.name}?`))) void act("rm", () => api(`/api/claude-plugins/${p.name}`, { method: "DELETE" })); }}>{L("הסרה", "Remove")}</button>}
+          </div>
+        </div>
+      ))}
+      {!remote && (
+        <form className="row" onSubmit={(e) => { e.preventDefault(); const s = source.trim(); if (s) void act("inst", () => api("/api/claude-plugins/install", { method: "POST", body: /^(https:\/\/|[\w.-]+\/[\w.-]+$)/.test(s) ? { git: s } : { folder: s } }), L("התוסף הותקן.", "Plugin installed.")).then(() => setSource("")); }}>
+          <input className="grow" dir="ltr" value={source} placeholder={L("תיקייה במחשב, owner/repo או כתובת git (https)", "Folder on this PC, owner/repo or a git address (https)")} onChange={(e) => setSource(e.target.value)} />
+          <button type="submit" className="primary" disabled={!source.trim() || !!busy}>{L("התקן תוסף", "Install plugin")}</button>
+        </form>
+      )}
+
+      <h3>{L("חנויות תוספים", "Marketplaces")}</h3>
+      {markets.map((m) => (
+        <details key={m.name} className="mcp-row">
+          <summary><strong>{m.name}</strong> <span className="muted small" dir="ltr">{m.where}{m.commit ? ` @ ${m.commit.slice(0, 7)}` : ""}</span></summary>
+          {m.plugins.map((p) => (
+            <div key={p.name} className="row claude-market-plugin">
+              <span className="grow" dir="auto"><strong>{p.name}</strong> {p.version && <span className="muted small mono">v{p.version}</span>} {p.pinnedTo && <span className="pill" dir="ltr">{L("נעוץ", "pinned")} {p.pinnedTo}</span>}<br /><span className="muted small">{p.description}</span></span>
+              {!remote && (p.installed ? (p.update ? <button type="button" disabled={!!busy} onClick={() => void act("up", () => api(`/api/claude-plugins/marketplaces/${m.name}/install`, { method: "POST", body: { plugin: p.name } }))}>{L("עדכון", "Update")}</button> : <span className="pill good">{L("מותקן", "Installed")}</span>) : <button type="button" disabled={!!busy} onClick={() => void act("inst", () => api(`/api/claude-plugins/marketplaces/${m.name}/install`, { method: "POST", body: { plugin: p.name } }), L("התוסף הותקן.", "Plugin installed."))}>{L("התקנה", "Install")}</button>)}
+            </div>
+          ))}
+          {!remote && (
+            <div className="row">
+              <button type="button" disabled={!!busy} onClick={() => void act("mk", () => api(`/api/claude-plugins/marketplaces/${m.name}/refresh`, { method: "POST" }))}>{L("רענון", "Refresh")}</button>
+              <button type="button" disabled={!!busy} onClick={() => void act("mk", () => api(`/api/claude-plugins/marketplaces/${m.name}`, { method: "DELETE" }))}>{L("הסרת החנות", "Remove marketplace")}</button>
+            </div>
+          )}
+        </details>
+      ))}
+      {!remote && (
+        <form className="row" onSubmit={(e) => { e.preventDefault(); const s = market.trim(); if (s) void act("mk", () => api("/api/claude-plugins/marketplaces", { method: "POST", body: { source: s } })).then(() => setMarket("")); }}>
+          <input className="grow" dir="ltr" value={market} placeholder={L("owner/repo, כתובת git או marketplace.json", "owner/repo, a git address or a marketplace.json")} onChange={(e) => setMarket(e.target.value)} />
+          <button type="submit" disabled={!market.trim() || !!busy}>{L("הוסף חנות", "Add marketplace")}</button>
+        </form>
+      )}
+      <a className="small" href="#/claude-import">{L("ייבוא מ-Claude: הרחבות, תוספים, כישורים ופקודות שכבר יש לכם", "Import from Claude: the extensions, plugins, skills and commands you already have")}</a>
+
+      {form && <ExtensionForm ext={form} onClose={() => setForm(null)} onSaved={async () => { setForm(null); await load(); }} />}
+      {view && <PluginView plugin={view} remote={remote} onClose={() => setView(null)} onChanged={load} />}
+    </section>
+  );
+}
+
+/** The settings form of one extension: a field per `user_config` entry; a secret field is a password box that is never filled in. */
+function ExtensionForm({ ext, onClose, onSaved }: { ext: Ext; onClose: () => void; onSaved: () => Promise<void> }) {
+  const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(ext.fields.filter((f) => !f.sensitive && f.value !== undefined).map((f) => [f.key, Array.isArray(f.value) ? f.value.join("\n") : String(f.value)])));
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    setBusy(true);
+    try {
+      const values: Record<string, unknown> = {};
+      for (const f of ext.fields) {
+        const v = vals[f.key];
+        if (v === undefined || (v === "" && f.sensitive)) continue;
+        values[f.key] = f.multiple ? v.split(/\r?\n/).map((x) => x.trim()).filter(Boolean) : f.type === "boolean" ? v === "true" : v;
+      }
+      const r = await api<{ errors: Record<string, string> }>(`/api/extensions/${ext.id}/config`, { method: "PUT", body: { values } });
+      setErrors(r.errors);
+      if (!Object.keys(r.errors).length) await onSaved();
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const why = (e: string) => (e === "range" ? L("מחוץ לטווח", "Out of range") : e === "number" ? L("צריך מספר", "Needs a number") : L("חובה", "Required"));
+  return (
+    <div className="dialog-backdrop" role="presentation" onClick={onClose}>
+      <form className="dialog card stack" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()} onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+        <strong dir="auto">{L(`הגדרות: ${ext.displayName}`, `Settings: ${ext.displayName}`)}</strong>
+        <p className="muted small">{L("ערכים סודיים נשמרים מוצפנים ואינם מוצגים שוב.", "Secret values are stored sealed and are not shown again.")}</p>
+        {ext.fields.map((f) => (
+          <label key={f.key} className="stack">
+            <span dir="auto">{f.title}{f.required ? " *" : ""}{f.sensitive && f.has ? ` · ${L("שמור", "saved")}` : ""}</span>
+            {f.type === "boolean" ? (
+              <input type="checkbox" checked={vals[f.key] === "true"} onChange={(e) => setVals({ ...vals, [f.key]: String(e.target.checked) })} />
+            ) : f.multiple ? (
+              <textarea dir="ltr" rows={3} value={vals[f.key] ?? ""} onChange={(e) => setVals({ ...vals, [f.key]: e.target.value })} />
+            ) : (
+              <input dir="ltr" type={f.sensitive ? "password" : f.type === "number" ? "number" : "text"} autoComplete="off" placeholder={f.sensitive && f.has ? "••••" : ""} value={vals[f.key] ?? ""} onChange={(e) => setVals({ ...vals, [f.key]: e.target.value })} />
+            )}
+            {f.description && <span className="muted small" dir="auto">{f.description}</span>}
+            {errors[f.key] && <span className="error small">{why(errors[f.key]!)}</span>}
+          </label>
+        ))}
+        <div className="row" style={{ justifyContent: "flex-end" }}>
+          <button type="button" onClick={onClose}>{L("ביטול", "Cancel")}</button>
+          <button type="submit" className="primary" disabled={busy}>{L("שמירה", "Save")}</button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+/** "What this plugin adds": every part, and the exact hook commands with the one-time approval. */
+function PluginView({ plugin: p, remote, onClose, onChanged }: { plugin: Plug; remote: boolean; onClose: () => void; onChanged: () => Promise<void> }) {
+  const hooks = p.adds.hooks;
+  const used = hooks.filter((h) => h.used);
+  const call = async (body: { approve: boolean; hash?: string }) => {
+    try {
+      await api(`/api/claude-plugins/${p.name}/hooks`, { method: "POST", body });
+      await onChanged();
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  };
+  const part = (title: string, rows: Array<[string, string]>) => rows.length > 0 && (
+    <div className="stack">
+      <strong>{title} · {rows.length}</strong>
+      <ul className="list small">{rows.map(([a, b]) => <li key={a} dir="auto"><code dir="ltr">{a}</code> <span className="muted">{b}</span></li>)}</ul>
+    </div>
+  );
+  return (
+    <div className="dialog-backdrop" role="presentation" onClick={onClose}>
+      <div className="dialog card stack claude-adds" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        <strong dir="auto">{L(`מה ${p.name} מוסיף`, `What ${p.name} adds`)}</strong>
+        {part(L("כישורים", "Skills"), p.adds.skills.map((s) => [s.name, s.description]))}
+        {part(L("פקודות", "Commands"), p.adds.commands.map((c) => [`/${c.command}${c.hint ? ` ${c.hint}` : ""}`, c.title]))}
+        {part(L("סוכנים", "Agents"), p.adds.agents.map((a) => [`@${a.name}`, a.description]))}
+        {part(L("שרתי MCP", "MCP servers"), p.adds.mcp.map((m) => [m.name, m.target]))}
+        {hooks.length > 0 && (
+          <div className="stack claude-hooks">
+            <strong>{L("Hooks", "Hooks")} · {hooks.length}</strong>
+            <p className="small" dir="auto">{L("Hook הוא פקודה שרצה במחשב בזמן עבודה בצ'אט. הוא ירוץ רק אחרי שתאשרו בדיוק את הפקודות האלה.", "A hook is a command that runs on this computer while you chat. It runs only after you approve exactly these commands.")}</p>
+            <ul className="list">
+              {hooks.map((h, i) => (
+                <li key={i}>
+                  <span className="pill">{h.event}{h.matcher ? ` · ${h.matcher}` : ""}</span> <span className="muted small">{h.used ? `${Math.round(h.timeoutMs / 1000)}s` : L("לא בשימוש ב-KesherAI", "not used by KesherAI")}</span>
+                  <code className="small mcp-found-cmd" dir="ltr">{h.command}</code>
+                </li>
+              ))}
+            </ul>
+            {used.length > 0 && p.hooks === "approved" && <div className="row"><span className="pill good">{L("אושרו", "Approved")}</span>{!remote && <button type="button" onClick={() => void call({ approve: false })}>{L("בטל אישור", "Withdraw approval")}</button>}</div>}
+            {used.length > 0 && p.hooks === "needs-approval" && (remote ? <p className="muted small">{L("האישור נעשה במחשב.", "Approval happens on the PC.")}</p> : <div className="row"><button type="button" className="primary" onClick={() => void call({ approve: true, hash: p.hooksHash })}>{L("אשר הרצה של הפקודות האלה", "Approve running these commands")}</button></div>)}
+          </div>
+        )}
+        {p.warnings.length > 0 && <ul className="list small muted">{p.warnings.map((w) => <li key={w} dir="ltr">{w}</li>)}</ul>}
+        {!remote && <label className="row small"><input type="checkbox" checked={p.pinned} onChange={(e) => void api(`/api/claude-plugins/${p.name}/pin`, { method: "POST", body: { pinned: e.target.checked } }).then(onChanged)} />{L("נעץ בגרסה הזו (בלי עדכונים)", "Pin to this version (no updates)")}</label>}
+        <div className="row" style={{ justifyContent: "flex-end" }}><button type="button" onClick={onClose}>{L("סגירה", "Close")}</button></div>
+      </div>
+    </div>
+  );
+}

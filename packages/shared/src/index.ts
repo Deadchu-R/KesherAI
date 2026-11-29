@@ -10,6 +10,7 @@ export * from "./model-fit.js";
 export * from "./model-args.js";
 export * from "./sampling-presets.js";
 export * from "./prompt-fields.js";
+export * from "./command-args.js";
 export * from "./chat.js";
 export * from "./media.js";
 export * from "./media-edit.js";

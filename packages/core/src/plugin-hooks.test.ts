@@ -1,0 +1,76 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { claudeToolName, HookRunner, matchesTool, readVerdict, runHookCommand, type HookCommand, type HookExec, type HookResult } from "./plugin-hooks.js";
+
+const hook = (over: Partial<HookCommand> = {}): HookCommand => ({ plugin: "acme", root: "/p/acme", event: "PreToolUse", command: "check", timeoutMs: 5000, ...over });
+const result = (over: Partial<HookResult> = {}): HookResult => ({ code: 0, stdout: "", stderr: "", timedOut: false, ...over });
+
+test("tool names: Claude's names and matchers", () => {
+  assert.equal(claudeToolName("run_command"), "Bash");
+  assert.equal(claudeToolName("mcp_github_create_issue"), "mcp__github__create_issue");
+  assert.ok(matchesTool("Bash", "run_command"));
+  assert.ok(matchesTool("Edit|Write", "write_file"));
+  assert.ok(matchesTool("run_command", "run_command"), "KesherAI's own name works too");
+  assert.ok(matchesTool("*", "anything") && matchesTool("", "anything") && matchesTool(undefined, "anything"));
+  assert.ok(!matchesTool("Bash", "read_file"));
+  assert.ok(matchesTool("mcp__github__.*", "mcp_github_x"));
+  assert.ok(!matchesTool("(", "x"), "an invalid pattern only matches itself");
+});
+
+test("a verdict: exit 2 refuses with stderr, JSON can refuse or add context, anything else is ignored", () => {
+  assert.deepEqual(readVerdict(result({ code: 2, stderr: "no rm here" }), "PreToolUse"), { block: "no rm here" });
+  assert.deepEqual(readVerdict(result({ stdout: '{"decision":"block","reason":"policy"}' }), "PreToolUse"), { block: "policy" });
+  assert.deepEqual(readVerdict(result({ stdout: '{"hookSpecificOutput":{"permissionDecision":"deny","permissionDecisionReason":"nope"}}' }), "PreToolUse"), { block: "nope" });
+  assert.deepEqual(readVerdict(result({ stdout: '{"hookSpecificOutput":{"additionalContext":"hint"}}' }), "UserPromptSubmit"), { context: "hint" });
+  assert.deepEqual(readVerdict(result({ stdout: "plain text" }), "UserPromptSubmit"), { context: "plain text" });
+  assert.deepEqual(readVerdict(result({ stdout: "plain text" }), "PreToolUse"), {});
+  assert.deepEqual(readVerdict(result({ code: 1, stderr: "crash" }), "PreToolUse"), {});
+  assert.deepEqual(readVerdict(result({ code: 2, timedOut: true }), "PreToolUse"), {});
+});
+
+test("the runner sends JSON on stdin, sets CLAUDE_PLUGIN_ROOT, matches the tool and stops at the first refusal", async () => {
+  const calls: Array<Parameters<HookExec>[0]> = [];
+  const exec: HookExec = async (o) => {
+    calls.push(o);
+    return o.command === "deny" ? result({ code: 2, stderr: "denied" }) : result();
+  };
+  const r = new HookRunner(() => [hook({ matcher: "Bash", command: "first" }), hook({ matcher: "Read", command: "never" }), hook({ command: "deny" }), hook({ command: "after" }), hook({ event: "PostToolUse", command: "post" })], exec);
+  const hooks = r.forSession({ sessionId: "chat1", cwd: "/work" });
+  const out = await hooks.preTool!({ name: "run_command", input: { command: "ls" } });
+  assert.equal(out, "[acme] denied");
+  assert.deepEqual(calls.map((c) => c.command), ["first", "deny"]);
+  const sent = JSON.parse(calls[0]!.stdin) as Record<string, unknown>;
+  assert.equal(sent.hook_event_name, "PreToolUse");
+  assert.equal(sent.tool_name, "Bash");
+  assert.deepEqual(sent.tool_input, { command: "ls" });
+  assert.equal(sent.session_id, "chat1");
+  assert.equal(calls[0]!.env.CLAUDE_PLUGIN_ROOT, "/p/acme");
+  assert.equal(calls[0]!.cwd, "/work");
+});
+
+test("UserPromptSubmit adds context or refuses; with no approved commands nothing runs", async () => {
+  let ran = 0;
+  const exec: HookExec = async () => (ran++, result({ stdout: "Today is Monday." }));
+  const none = new HookRunner(() => [], exec).forSession({ sessionId: "c" });
+  assert.equal(await none.userPrompt!("hi"), undefined);
+  assert.equal(await none.preTool!({ name: "read_file", input: {} }), undefined);
+  assert.equal(ran, 0);
+  const ctx = new HookRunner(() => [hook({ event: "UserPromptSubmit" })], exec).forSession({ sessionId: "c" });
+  assert.deepEqual(await ctx.userPrompt!("hi"), { context: "Today is Monday." });
+});
+
+test("a hook that throws never stops the chat", async () => {
+  const r = new HookRunner(() => [hook()], async () => {
+    throw new Error("boom");
+  });
+  assert.equal(await r.forSession({ sessionId: "c" }).preTool!({ name: "read_file", input: {} }), undefined);
+});
+
+test("a real command gets the event on stdin, and is killed at its timeout", async () => {
+  const node = `"${process.execPath}"`;
+  const echo = await runHookCommand({ command: `${node} -e "process.stdin.on('data',d=>process.stdout.write(String(d.length)+':'+process.env.CLAUDE_PLUGIN_ROOT))"`, cwd: undefined, env: { CLAUDE_PLUGIN_ROOT: "ROOT" }, stdin: '{"a":1}', timeoutMs: 20_000 });
+  assert.equal(echo.code, 0);
+  assert.equal(echo.stdout, "7:ROOT");
+  const slow = await runHookCommand({ command: `${node} -e "setTimeout(()=>{},20000)"`, cwd: undefined, env: {}, stdin: "{}", timeoutMs: 300 });
+  assert.equal(slow.timedOut, true);
+});

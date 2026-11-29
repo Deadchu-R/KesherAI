@@ -127,7 +127,10 @@ import { CanvasStore } from "./canvas.js";
 import { GitHubAuth } from "./github.js";
 import { Runtimes } from "./runtimes.js";
 import { Devices } from "./devices.js";
-import { McpManager } from "./mcp.js";
+import { McpManager, type McpServerConfig } from "./mcp.js";
+import { ExtensionStore } from "./mcpb.js";
+import { ClaudePluginStore } from "./claude-plugin-store.js";
+import { HookRunner } from "./plugin-hooks.js";
 import { allowedOrigin, isLocalRequest } from "./auth.js";
 import type { KesherServices } from "./services.js";
 import { TERMINATED_FILE } from "./routes/system.js";
@@ -243,6 +246,15 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   const runtimes = new Runtimes(join(paths.engines, "runtimes"), downloads);
   const mcp = new McpManager(join(paths.root, "mcp.json"), join(paths.root, "mcp-auth.json"), (cfg) => (cfg.preset === "github" || /api\.githubcopilot\.com/.test(cfg.url ?? "") ? github.getToken() : undefined), (env) => runtimes.env(env));
   void mcp.load();
+  // Claude Desktop extensions (.mcpb) and Claude Code plugins: both add servers to the MCP list, started with their
+  // real command only when they connect (so a key the user typed stays sealed), and plugins add skills, commands,
+  // sub-agents and (approved) hooks.
+  const mcpHost = { upsert: (cfg: McpServerConfig) => mcp.upsert(cfg), remove: (id: string) => mcp.remove(id) };
+  const extensions = new ExtensionStore(join(paths.root, "extensions"), mcpHost);
+  const claudePlugins = new ClaudePluginStore(join(paths.root, "claude-plugins"), mcpHost);
+  mcp.setResolver((cfg) => (cfg.managed?.kind === "extension" ? extensions.resolve(cfg) : claudePlugins.resolve(cfg)));
+  const pluginHooks = new HookRunner(() => claudePlugins.hookCommands());
+  void claudePlugins.load().then(() => undefined, () => undefined);
   const journal = buildJournal(paths, config, registry, options.screen);
   // Study (students): courses, lectures, flashcards and quizzes, with the active chat model.
   const lipSync = new LipSync(
@@ -377,6 +389,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     return [join(src, "Engine", "Classes"), join(src, "CoreUObject", "Public", "UObject"), join(src, "InputCore", "Classes"), join(src, "UMG", "Public")];
   });
   const { personas, skills } = openPersonasAndSkills(paths);
+  skills.setExtraRoots(() => claudePlugins.skillRoots());
   const persist = () => saveConfig(paths, config);
   // The project's own OAuth client (branding.config.ts) is used unless the user set another.
   // The project's Google client: from the release build, or — for a copy run from the source — a
@@ -636,6 +649,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     memory,
     computer,
     mcp,
+    extensions,
+    claudePlugins,
     speeds,
     runtimes,
     github,
@@ -706,6 +721,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       }
     },
   };
+  services.conversations.plugins = { agents: () => claudePlugins.agents(), hooks: pluginHooks };
   chatsBusy = () => Object.values(services.conversations.activity()).includes("running");
   stopConversation = (id) => services.conversations.stop(id);
   // Self-work: KesherAI works on a git project by itself, on its own branch, item by item.

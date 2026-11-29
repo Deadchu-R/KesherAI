@@ -80,7 +80,7 @@ export function McpSection() {
                 {s.status.tools.length > 0 && <button type="button" className="link-btn" onClick={() => setOpen(open === s.id ? null : s.id)}>{open === s.id ? t("mcpHideTools") : t("mcpShowTools")}</button>}
                 <span className="grow" />
                 <button type="button" onClick={() => void api(`/api/mcp/servers/${s.id}/reconnect`, { method: "POST" }).then(load)}>{t("mcpReconnect")}</button>
-                {s.signedIn && <button type="button" onClick={() => void api(`/api/mcp/servers/${s.id}/sign-out`, { method: "POST" }).then(load)}>{t("mcpSignOut")}</button>}
+                {s.signedIn && <button type="button" onClick={() => void api<{ tokens?: string }>(`/api/mcp/servers/${s.id}/sign-out`, { method: "POST" }).then((r) => { toast(r.tokens === "revoked" ? L("התנתקתם, והשירות ביטל את ההרשאה.", "Signed out, and the service cancelled the access.") : L("התנתקתם. השירות לא מציע ביטול מרחוק, אז ההרשאה נשכחה רק כאן.", "Signed out. The service has no remote revoke, so the access was only forgotten here.")); return load(); })}>{t("mcpSignOut")}</button>}
                 <button type="button" onClick={() => void api(`/api/mcp/servers/${s.id}`, { method: "DELETE" }).then(load)}>{t("remove")}</button>
               </div>
               {open === s.id && (
@@ -221,9 +221,10 @@ function AddDialog({ what, onClose, onDone }: { what: Preset | "custom" | "impor
         {preset?.link && <a className="small" href={preset.link} target="_blank" rel="noreferrer">{t("mcpDocs")}</a>}
         {what === "custom" && (
           <>
+            {isRemote() && <p className="muted small" dir="auto">{L("הבקשה נשלחת למחשב. ההתחברות תיפתח שם, בדפדפן של המחשב.", "The request goes to the PC. Signing in opens there, in the PC's browser.")}</p>}
             <div className="row">
               <label className="row small"><input type="radio" checked={custom.transport === "http"} onChange={() => setCustom({ ...custom, transport: "http" })} />{t("mcpOnline")}</label>
-              <label className="row small"><input type="radio" checked={custom.transport === "stdio"} onChange={() => setCustom({ ...custom, transport: "stdio" })} />{t("mcpProgram")}</label>
+              {!isRemote() && <label className="row small"><input type="radio" checked={custom.transport === "stdio"} onChange={() => setCustom({ ...custom, transport: "stdio" })} />{t("mcpProgram")}</label>}
             </div>
             <label className="stack"><span>{t("name")}</span><input required value={custom.name} onChange={(e) => setCustom({ ...custom, name: e.target.value })} /></label>
             {custom.transport === "http" ? (

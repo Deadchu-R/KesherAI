@@ -10,7 +10,12 @@ import { modelTurnFor } from "../conversations.js";
  * @param s - Services.
  */
 export async function promptRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
-  app.get("/api/prompts", async () => ({ prompts: await s.prompts.list(), templates: PROMPT_TEMPLATES }));
+  // The saved prompts, then the enabled Claude Code plugins' commands (`/plugin:command`; read-only).
+  app.get("/api/prompts", async () => {
+    await s.claudePlugins.load();
+    const fromPlugins: SavedPrompt[] = s.claudePlugins.commands().map((c) => ({ id: `plugin:${c.command}`, command: c.command, title: c.title, text: c.text, updatedAt: "", plugin: c.command.split(":")[0]! }));
+    return { prompts: [...(await s.prompts.list()), ...fromPlugins], templates: PROMPT_TEMPLATES };
+  });
   app.post<{ Body: Partial<SavedPrompt> }>("/api/prompts", async (req, reply) => {
     const b = req.body ?? {};
     try {

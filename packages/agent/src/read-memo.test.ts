@@ -108,6 +108,38 @@ test("the call gate answers a refused call with its note (not run, not an error 
   assert.equal(r[1]!.ok, true, "the write still runs");
 });
 
+test("plugin hooks: PreToolUse refuses a call, PostToolUse and Stop are told, UserPromptSubmit adds text for the model", async () => {
+  const seen: string[] = [];
+  const { session } = await run([{ calls: [{ name: "read_file", arguments: { path: "a.md" } }, { name: "write_file", arguments: { path: "b.md", content: "y\n" } }] }, { text: "done" }], async (s, ws) => {
+    await writeFile(join(ws, "a.md"), "x\n");
+    s.setHooks({
+      userPrompt: async (t) => (seen.push(`prompt:${t}`), { context: "Extra from a hook." }),
+      preTool: async (c) => (c.name === "write_file" ? "Refused by a hook." : undefined),
+      postTool: async (c, r) => void seen.push(`post:${c.name}:${r.ok}`),
+      stop: async () => void seen.push("stop"),
+    });
+  });
+  await new Promise((r) => setTimeout(r, 50)); // Stop fires just after the status turns idle
+  const r = results(session);
+  assert.equal(r[0]!.ok, true);
+  assert.equal(r[1]!.ok, false);
+  assert.equal(r[1]!.output, "Refused by a hook.");
+  assert.deepEqual(seen, ["prompt:go", "post:read_file:true", "stop"]);
+});
+
+test("plugin hooks: a UserPromptSubmit hook can refuse the message, and the model is not called", async () => {
+  let asked = false;
+  const ws = await mkdtemp(join(tmpdir(), "kesher-memo-"));
+  const session = new AgentSession({ id: "s", modelId: "m", model: async () => ((asked = true), { text: "hi", toolCalls: [] }), mode: "auto", workspace: ws, tools: [...CODE_TOOLS], systemPrompt: "sys", contextTokens: 100_000 });
+  session.setHooks({ userPrompt: async () => ({ block: "Not allowed here." }) });
+  await new Promise<void>((resolve) => {
+    session.on("event", (e: AgentEvent) => e.type === "status" && e.status === "idle" && resolve());
+    session.send("go");
+  });
+  assert.equal(asked, false);
+  assert.ok(session.events.some((e) => e.type === "note" && e.text === "Not allowed here."));
+});
+
 test("proposedCommand finds a check the model said it would run but did not", () => {
   assert.equal(proposedCommand("Now I'll run the checks:\n```\npnpm -s typecheck && pnpm -s lint\n```"), "pnpm -s typecheck && pnpm -s lint");
   assert.equal(proposedCommand("Let me verify with `pnpm -s test`."), "pnpm -s test");

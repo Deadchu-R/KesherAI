@@ -133,9 +133,9 @@ export function pkceChallenge(verifier: string): string {
 }
 
 /** Fetches JSON metadata; undefined when it is missing, not JSON or not an object. */
-async function getJson(url: string): Promise<Record<string, unknown> | undefined> {
+async function getJson(url: string, fetcher: typeof fetch = fetch): Promise<Record<string, unknown> | undefined> {
   if (!isSafeAuthUrl(url)) return undefined;
-  const r = await fetch(url, { headers: { accept: "application/json", "mcp-protocol-version": MCP_VERSION }, signal: AbortSignal.timeout(REQUEST_MS) }).catch(() => undefined);
+  const r = await fetcher(url, { headers: { accept: "application/json", "mcp-protocol-version": MCP_VERSION }, signal: AbortSignal.timeout(REQUEST_MS) }).catch(() => undefined);
   if (!r?.ok || !isSafeAuthUrl(r.url || url)) return undefined;
   const text = await r.text().catch(() => "");
   if (text.length > 256 * 1024) return undefined;
@@ -421,4 +421,33 @@ export async function startLoopback(p: { state: string; issuer?: string; waitMs?
   });
   const port = (server.address() as AddressInfo).port;
   return { redirectUri: `http://127.0.0.1:${port}/callback`, code: result, close };
+}
+
+/** How a sign-out went at the service: it took the token back, has no way to (it was only forgotten here), or failed. */
+export type RevokeResult = "revoked" | "no-endpoint" | "failed";
+
+/**
+ * Asks the sign-in server to cancel a sign-in's tokens (RFC 7009), when its metadata names a revocation endpoint. The
+ * refresh token is revoked first (the server then cancels the access token too); a server that has no refresh token
+ * gets the access token. Never throws: a sign-out must work offline too, and the caller forgets the tokens anyway.
+ *
+ * @param a - The saved sign-in.
+ * @param fetcher - For tests.
+ */
+export async function revokeSignIn(a: { issuer?: string; tokenEndpoint: string; clientId: string; clientSecret?: string; accessToken: string; refreshToken?: string }, fetcher: typeof fetch = fetch): Promise<RevokeResult> {
+  try {
+    const issuer = a.issuer ?? new URL(a.tokenEndpoint).origin;
+    if (!isSafeAuthUrl(issuer)) return "failed";
+    let meta: Record<string, unknown> | undefined;
+    for (const u of asMetadataUrls(issuer)) if ((meta = await getJson(u, fetcher))) break;
+    const endpoint = typeof meta?.revocation_endpoint === "string" ? meta.revocation_endpoint : undefined;
+    if (!endpoint) return "no-endpoint";
+    if (!isSafeAuthUrl(endpoint)) return "failed";
+    const body = new URLSearchParams({ token: a.refreshToken ?? a.accessToken, token_type_hint: a.refreshToken ? "refresh_token" : "access_token", client_id: a.clientId });
+    if (a.clientSecret) body.set("client_secret", a.clientSecret);
+    const r = await fetcher(endpoint, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json" }, body, redirect: "error", signal: AbortSignal.timeout(10_000) });
+    return r.ok ? "revoked" : "failed";
+  } catch {
+    return "failed";
+  }
 }

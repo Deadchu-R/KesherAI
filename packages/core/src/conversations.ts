@@ -16,7 +16,7 @@ import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, parse as parsePath, resolve as resolvePath } from "node:path";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { AgentSession, CODE_TOOLS, modelReviewer, buildSystemPrompt, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type ModelTurn, type TeamMember } from "@kesher/agent";
+import { AgentSession, CODE_TOOLS, modelReviewer, buildSystemPrompt, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type TeamMember } from "@kesher/agent";
 import { detectHardwareCached } from "@kesher/downloads";
 import { branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, type ThinkingLevel, type AgentEvent, type AgentMessage, type Conversation, type ConversationKind, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark } from "@kesher/shared";
 import { UNITY_TOOL_NAMES } from "./unity-tools.js";
@@ -143,6 +143,11 @@ function steerImagesToEngine(tool: AgentTool): AgentTool {
  * tools) and saves them as they change.
  */
 export class ConversationManager {
+  /**
+   * Claude Code plugins' sub-agents and hooks (set by the server once the plugin store exists). The hooks are the user's
+   * approved ones only; they reach each chat session below.
+   */
+  plugins?: { agents(): AgentDef[]; hooks: { forSession(base: { sessionId: string; cwd?: string }): SessionHooks | undefined } };
   /** The message each conversation is sending right now (read by unityInChat before it becomes an event). */
   private readonly incoming = new Map<string, string>();
   /** Outside agents (their CLI processes) of open conversations. */
@@ -471,6 +476,7 @@ export class ConversationManager {
     return [
       ...(this.deps.personas?.now() ?? []).filter((p) => p.agentWhen).map((p): AgentDef => ({ name: p.name, description: p.agentWhen!, instructions: p.instructions, ...(p.modelId ? { model: p.modelId } : {}), ...(p.agentWrite ? { write: true } : {}), source: "persona" })),
       ...projectAgents(this.sessions.get(id)?.workspace),
+      ...(this.plugins?.agents() ?? []),
     ];
   }
 
@@ -1082,6 +1088,7 @@ export class ConversationManager {
         if (addSite(this.deps.config, site, Date.now())) void Promise.resolve(this.deps.saveConfig?.()).catch(() => undefined);
       },
     });
+    session.setHooks(this.plugins?.hooks.forSession({ sessionId: id, ...(workspace ? { cwd: workspace } : {}) }));
     // Guests' messages (shared-chat.ts) go marked as untrusted, with their speaker, into summaries and the reviewer's brief.
     session.untrustedUser = guestUntrusted;
     this.sessions.set(id, session);

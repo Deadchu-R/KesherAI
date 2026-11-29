@@ -144,6 +144,10 @@ export interface KesherServices {
   memory: MemoryStore;
   /** MCP servers and their tools. */
   mcp: McpManager;
+  /** Claude Desktop extensions (`.mcpb`) installed in KesherAI. */
+  extensions: import("./mcpb.js").ExtensionStore;
+  /** Claude Code plugins installed in KesherAI (skills, commands, agents, hooks, MCP servers) and their marketplaces. */
+  claudePlugins: import("./claude-plugin-store.js").ClaudePluginStore;
   /** Node.js and uv for MCP servers, installed by KesherAI on request. */
   runtimes: Runtimes;
   /** Measured writing speed per model on this computer. */

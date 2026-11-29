@@ -28,6 +28,7 @@ const TOOL_PAGES: Readonly<Record<string, { he: string; en: string }>> = {
   nodes: { he: "צמתים", en: "Nodes" },
   batch: { he: "תמונות באצווה", en: "Batch images" },
   bank: { he: "בנק", en: "Bank" },
+  "claude-import": { he: "ייבוא מ-Claude", en: "Import from Claude" },
   lens: { he: "עדשה", en: "Lens" },
   ideas: { he: "רעיונות", en: "Ideas" },
   design: { he: "עיצוב", en: "Design" },

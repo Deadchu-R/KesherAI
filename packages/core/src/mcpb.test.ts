@@ -1,0 +1,157 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { strToU8, zipSync } from "fflate";
+import { checkUserConfig, defaultPaths, ExtensionStore, McpbError, parseManifest, startCommand, type McpbManifest } from "./mcpb.js";
+import type { McpServerConfig } from "./mcp.js";
+
+const manifestJson = (over: Record<string, unknown> = {}) =>
+  JSON.stringify({
+    manifest_version: "0.2",
+    name: "My Tool",
+    display_name: "My Tool",
+    version: "1.2.0",
+    description: "Does a thing.",
+    author: { name: "Someone" },
+    server: {
+      type: "node",
+      entry_point: "server/index.js",
+      mcp_config: {
+        command: "node",
+        args: ["${__dirname}/server/index.js", "${user_config.mode}", "${user_config.dirs}"],
+        env: { API_KEY: "${user_config.api_key}", HOME_DIR: "${HOME}", EMPTY: "${user_config.nothing}" },
+        platform_overrides: { win32: { command: "node.exe", env: { WIN: "1" } } },
+      },
+    },
+    tools: [{ name: "do_it", description: "Does it" }],
+    user_config: {
+      api_key: { type: "string", title: "API key", sensitive: true, required: true },
+      mode: { type: "string", title: "Mode", default: "fast" },
+      dirs: { type: "directory", title: "Folders", multiple: true },
+      nothing: { type: "string", title: "Nothing" },
+      limit: { type: "number", title: "Limit", min: 1, max: 10 },
+    },
+    compatibility: { platforms: ["darwin", "win32", "linux"], runtimes: { node: ">=18" } },
+    ...over,
+  });
+
+const bundle = (m = manifestJson()) => zipSync({ "manifest.json": strToU8(m), "server/index.js": strToU8("// server") });
+
+test("a manifest with manifest_version or the old dxt_version is accepted; the rest is checked", () => {
+  assert.equal(parseManifest(manifestJson(), "linux").displayName, "My Tool");
+  const old = JSON.parse(manifestJson()) as Record<string, unknown>;
+  delete old.manifest_version;
+  old.dxt_version = "0.1";
+  assert.equal(parseManifest(JSON.stringify(old), "linux").spec, "0.1");
+  delete old.dxt_version;
+  assert.throws(() => parseManifest(JSON.stringify(old)), /manifest_version/);
+  assert.throws(() => parseManifest("{nope"), /not valid JSON/);
+  assert.throws(() => parseManifest(manifestJson({ server: { type: "ruby", entry_point: "a" } })), /server.type/);
+  assert.throws(() => parseManifest(manifestJson({ server: { type: "node", entry_point: "../x.js" } })), /entry_point/);
+  assert.throws(() => parseManifest(manifestJson({ user_config: { k: { type: "color" } } })), /unknown type/);
+  assert.throws(() => parseManifest(manifestJson({ compatibility: { platforms: ["darwin"] } }), "linux"), /not for this computer/);
+});
+
+test("a server without mcp_config starts from its type", () => {
+  const m = parseManifest(manifestJson({ server: { type: "python", entry_point: "main.py" } }), "linux");
+  assert.deepEqual(startCommand(m, "/ext/app", {}, { platform: "linux", paths: defaultPaths("/h") }), { command: "python", args: ["/ext/app/main.py"], env: {} });
+  const b = parseManifest(manifestJson({ server: { type: "binary", entry_point: "bin/tool" } }), "linux");
+  assert.equal(startCommand(b, "/ext/app", {}, { platform: "linux" }).command, "/ext/app/bin/tool");
+});
+
+test("user_config: defaults, required, ranges, lists", () => {
+  const m = parseManifest(manifestJson(), "linux");
+  const bad = checkUserConfig(m.userConfig, { limit: 99 });
+  assert.equal(bad.errors.api_key, "required");
+  assert.equal(bad.errors.limit, "range");
+  const ok = checkUserConfig(m.userConfig, { api_key: "k", dirs: ["/a", "/b"], limit: "3" });
+  assert.deepEqual(ok.errors, {});
+  assert.deepEqual(ok.values, { api_key: "k", mode: "fast", dirs: ["/a", "/b"], limit: 3 });
+});
+
+test("startCommand fills the placeholders, spreads a list, drops what is empty and applies the platform override", () => {
+  const m = parseManifest(manifestJson(), "linux") as McpbManifest;
+  const values = { api_key: "k", mode: "fast", dirs: ["/a", "/b"] };
+  const paths = defaultPaths("/home/u");
+  const linux = startCommand(m, "/ext/app", values, { platform: "linux", paths });
+  assert.equal(linux.command, "node");
+  assert.deepEqual(linux.args, ["/ext/app/server/index.js", "fast", "/a", "/b"]);
+  assert.deepEqual(linux.env, { API_KEY: "k", HOME_DIR: "/home/u" });
+  const win = startCommand(m, "C:/ext", values, { platform: "win32", paths });
+  assert.equal(win.command, "node.exe");
+  assert.equal(win.env.WIN, "1");
+  // An optional list nobody filled in leaves no argument at all.
+  assert.deepEqual(startCommand(m, "/x", { api_key: "k" }, { platform: "linux", paths }).args, ["/x/server/index.js"]);
+});
+
+/** A store with a fake MCP list and a fake seal (reversible, so a test can see whether a value was sealed). */
+async function store() {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-ext-"));
+  const servers = new Map<string, McpServerConfig>();
+  const host = { upsert: async (c: McpServerConfig) => void servers.set(c.id, c), remove: async (id: string) => void servers.delete(id) };
+  const seal = { seal: (t: string) => `sealed:${Buffer.from(t).toString("base64")}`, unseal: (t: string) => (t.startsWith("sealed:") ? Buffer.from(t.slice(7), "base64").toString() : undefined) };
+  return { dir, servers, store: new ExtensionStore(dir, host, seal, defaultPaths("/home/u")) };
+}
+
+test("install unpacks the bundle, adds a server that stays off until required settings are filled", async () => {
+  const { dir, servers, store: s } = await store();
+  const info = await s.install(bundle());
+  assert.equal(info.id, "ext-my-tool");
+  assert.equal(info.ready, false);
+  assert.equal(await readFile(join(dir, info.id, "app", "server", "index.js"), "utf8"), "// server");
+  const entry = servers.get(info.id)!;
+  assert.equal(entry.enabled, false);
+  assert.deepEqual(entry.managed, { kind: "extension", id: info.id });
+  await assert.rejects(() => s.resolve(entry), /Fill in the settings first: API key/);
+});
+
+test("a sensitive setting is stored sealed, never shown again, and reaches the server only when it starts", async () => {
+  const { dir, servers, store: s } = await store();
+  const { id } = await s.install(bundle());
+  const r = await s.configure(id, { api_key: "SECRET-123", mode: "slow", dirs: ["/d"] });
+  assert.deepEqual(r.errors, {});
+  assert.equal(r.info.ready, true);
+  const field = r.info.fields.find((f) => f.key === "api_key")!;
+  assert.equal(field.has, true);
+  assert.equal(field.value, undefined);
+  assert.equal(JSON.stringify(r.info).includes("SECRET-123"), false);
+  const onDisk = await readFile(join(dir, id, "extension.json"), "utf8");
+  assert.equal(onDisk.includes("SECRET-123"), false, "not written in plain");
+  assert.match(onDisk, /sealed:/);
+  const listed = servers.get(id)!;
+  assert.equal(listed.enabled, true);
+  assert.equal(JSON.stringify(listed).includes("SECRET-123"), false, "not in the MCP list either");
+  const run = await s.resolve(listed);
+  assert.equal(run.env!.API_KEY, "SECRET-123");
+  assert.match(run.args![0]!, /app[\\/]server[\\/]index\.js$/);
+  assert.deepEqual(run.args!.slice(1), ["slow", "/d"]);
+  // Saving the form again with the placeholder keeps the secret.
+  await s.configure(id, { api_key: "••••", mode: "fast" });
+  assert.equal((await s.resolve(servers.get(id)!)).env!.API_KEY, "SECRET-123");
+});
+
+test("a value out of range is refused and nothing is saved; an update keeps the settings; uninstall removes everything", async () => {
+  const { dir, servers, store: s } = await store();
+  const { id } = await s.install(bundle());
+  await s.configure(id, { api_key: "k", limit: 5 });
+  const bad = await s.configure(id, { api_key: "k", limit: 50 });
+  assert.equal(bad.errors.limit, "range");
+  assert.equal((await s.list())[0]!.fields.find((f) => f.key === "limit")!.value, 5);
+  const again = await s.install(bundle(manifestJson({ version: "1.3.0" })));
+  assert.equal(again.version, "1.3.0");
+  assert.equal(again.ready, true, "the saved key survived the update");
+  await s.uninstall(id);
+  assert.equal(servers.has(id), false);
+  assert.deepEqual(await s.list(), []);
+  void dir;
+});
+
+test("a bad bundle is refused with a readable message", async () => {
+  const { store: s } = await store();
+  await assert.rejects(() => s.install(zipSync({ "server/index.js": strToU8("x") })), /no manifest.json/);
+  await assert.rejects(() => s.install(zipSync({ "manifest.json": strToU8(manifestJson()) })), /entry point/);
+  await assert.rejects(() => s.install(zipSync({ "../manifest.json": strToU8(manifestJson()) })), McpbError);
+  await assert.rejects(() => s.install(strToU8("plain text")), McpbError);
+});

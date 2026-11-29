@@ -121,6 +121,18 @@ export interface ExternalAgent {
 /** Tools that only look (no change, no command, no approval): one step with several of them runs side by side. */
 export const READ_ONLY_TOOLS: ReadonlySet<string> = new Set(["read_file", "list_files", "search", "code_map", "find_symbol", "find_assets", "web_search", "web_fetch", "search_chats", "recent_chats", "read_chat"]);
 
+/** What plugin hooks can do in a session (see {@link AgentSession.setHooks}). Handlers never throw. */
+export interface SessionHooks {
+  /** The user sent a message: may refuse it (`block` is shown as a note) or add `context` for the model. */
+  userPrompt?(text: string): Promise<{ block?: string; context?: string } | undefined>;
+  /** A tool is about to run: returns why it is refused, or undefined to let it run. */
+  preTool?(call: { name: string; input: Record<string, unknown> }): Promise<string | undefined>;
+  /** A tool ran. */
+  postTool?(call: { name: string; input: Record<string, unknown> }, result: { ok: boolean; output: string }): Promise<void>;
+  /** The agent finished answering. */
+  stop?(): Promise<void>;
+}
+
 /** How a session is set up. */
 export interface AgentSessionOptions {
   id: string;
@@ -514,6 +526,18 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
    */
   setCallGate(gate: ((call: { name: string; risk: string; path?: string }) => string | undefined) | undefined): void {
     this.callGate = gate;
+  }
+
+  private hooks?: SessionHooks;
+
+  /**
+   * Plugin hooks for this session (Claude Code's UserPromptSubmit, PreToolUse, PostToolUse and Stop; plugin-hooks.ts in
+   * core). Only the app sets them, from hooks the user approved: no tool and no model can add one.
+   *
+   * @param hooks - The handlers, or undefined for none.
+   */
+  setHooks(hooks: SessionHooks | undefined): void {
+    this.hooks = hooks;
   }
 
   /** Pictures the tool that just ran returned, for its tool message. */
@@ -1638,6 +1662,18 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.setStatus("running");
     const stats = { steps: 0, calls: 0, parallel: 0, from: Date.now() };
     try {
+      // UserPromptSubmit hooks: one may refuse the message, or add text for the model to see with it.
+      const typed = typedByUser([...this.messages].reverse().find((m) => m.role === "user")?.content ?? "");
+      const submitted = typed && this.hooks?.userPrompt ? await this.hooks.userPrompt(typed) : undefined;
+      if (submitted?.block) {
+        this.push({ type: "note", text: submitted.block });
+        this.setStatus("idle");
+        return;
+      }
+      if (submitted?.context) {
+        const last = this.messages[this.messages.length - 1];
+        if (last?.role === "user") last.content += `\n\n${submitted.context}`;
+      }
       let nudges = 0;
       // A turn cut off at the token limit gets one nudge to answer briefly (see `truncated` below).
       let cutNudged = false;
@@ -1907,6 +1943,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       if (this.abort === abort) this.abort = undefined;
       this.debugOf?.(`turn ${this.id}: ${stats.steps} steps, ${stats.calls} tool calls (${stats.parallel} steps run side by side), ${((Date.now() - stats.from) / 1000).toFixed(1)} s`);
       await this.receipt(changedFrom).catch(() => undefined);
+      if (!abort.signal.aborted) await this.hooks?.stop?.().catch(() => undefined);
       this.onChange?.(this);
     }
   }
@@ -2237,6 +2274,11 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       this.push({ type: "tool_result", callId: call.id, name: call.name, ok: false, output: gated });
       return gated;
     }
+    const hooked = await this.hooks?.preTool?.({ name: call.name, input: call.arguments });
+    if (hooked) {
+      this.push({ type: "tool_result", callId: call.id, name: call.name, ok: false, output: hooked });
+      return hooked;
+    }
     const step = this.readMemo.tick();
     // A write outside what this run may change is refused now, with what it may change (not found only at commit time).
     if (this.writeGuard && tool.risk === "write" && typeof call.arguments.path === "string") {
@@ -2401,6 +2443,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
         ...(out.app ? { app: out.app } : {}),
         ...(out.surface ? { surface: out.surface } : {}),
       });
+      await this.hooks?.postTool?.({ name: call.name, input: call.arguments }, { ok: true, output });
       return output;
     } catch (err) {
       if (signal.aborted) throw err;

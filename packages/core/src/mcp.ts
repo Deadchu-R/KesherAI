@@ -4,7 +4,7 @@ import { dirname, posix, win32 } from "node:path";
 import { homedir } from "node:os";
 import type { ToolSpec } from "@kesher/shared";
 import { HttpTransport, McpNeedsSignIn, PROTOCOL, presetHelp, StdioTransport, type Json, type Transport } from "./mcp-transports.js";
-import { authorizeUrl, discoverAuth, exchangeCode, pkcePair, refreshTokens, registerClient, startLoopback, TokenError, type AuthChallenge, type OAuthClient } from "./mcp-oauth.js";
+import { authorizeUrl, discoverAuth, exchangeCode, pkcePair, refreshTokens, registerClient, revokeSignIn, startLoopback, TokenError, type AuthChallenge, type OAuthClient } from "./mcp-oauth.js";
 import { sealText, unsealText } from "./config.js";
 import { remoteBridge } from "./mcp-import.js";
 
@@ -55,6 +55,11 @@ export interface McpServerConfig {
   preset?: string;
   /** Tools the user turned off for this server. */
   disabledTools?: string[];
+  /**
+   * The server belongs to an installed Claude Desktop extension or a Claude Code plugin: its real command is worked out
+   * when it starts ({@link McpManager.setResolver}), so keys the user typed are not kept in `mcp.json`.
+   */
+  managed?: { kind: "extension" | "plugin"; id: string };
 }
 
 /** A tool an MCP server offers. */
@@ -198,7 +203,20 @@ export class McpManager {
     private readonly presetToken: (cfg: McpServerConfig) => string | undefined | Promise<string | undefined> = () => undefined,
     /** The environment for server programs (adds KesherAI's own Node.js and uv to PATH). */
     private readonly spawnEnv: (env: NodeJS.ProcessEnv) => Promise<NodeJS.ProcessEnv> = async (env) => env,
+    /** For the service calls a sign-out makes (tests give a fake). */
+    private readonly fetcher: typeof fetch = fetch,
   ) {}
+
+  private resolver?: (cfg: McpServerConfig) => Promise<McpServerConfig>;
+
+  /**
+   * Sets how a managed server (an extension's or a plugin's) gets its real command when it starts.
+   *
+   * @param resolve - Takes the listed server, returns the one to start; throws a readable message when it cannot start.
+   */
+  setResolver(resolve: ((cfg: McpServerConfig) => Promise<McpServerConfig>) | undefined): void {
+    this.resolver = resolve;
+  }
 
   /** Loads the saved list and connects the enabled servers in the background. */
   load(): Promise<void> {
@@ -289,6 +307,7 @@ export class McpManager {
       ...(cfg.transport === "http" && cfg.oauth?.clientId?.trim() ? { oauth: { clientId: cfg.oauth.clientId.trim().slice(0, 200), ...(cfg.oauth.scope?.trim() ? { scope: cfg.oauth.scope.trim().slice(0, 500) } : {}) } } : {}),
       ...(cfg.preset ? { preset: cfg.preset } : {}),
       ...(cfg.disabledTools?.length ? { disabledTools: cfg.disabledTools } : {}),
+      ...(cfg.managed ? { managed: cfg.managed } : {}),
     };
     this.servers = old ? this.servers.map((s) => (s.id === cfg.id ? merged : s)) : [...this.servers, merged];
     // The client secret goes to the sealed file: not sent or "••••" keeps the saved one, "" removes it, and a server
@@ -308,17 +327,30 @@ export class McpManager {
     this.disconnect(id);
     this.servers = this.servers.filter((s) => s.id !== id);
     this.signingIn.get(id)?.();
+    const saved = this.auth[id];
     delete this.auth[id];
     delete this.clientSecrets[id];
     await Promise.all([this.save(), this.saveAuth()]);
+    // Removing a connector also cancels its sign-in at the service, when the service allows it (best effort).
+    if (saved) void revokeSignIn(saved, this.fetcher);
   }
 
-  /** Forgets a server's sign-in. */
-  async signOut(id: string): Promise<void> {
+  /**
+   * Signs out of a server: the sign-in is forgotten here, and when the service advertises a revocation endpoint
+   * (RFC 7009) its tokens are cancelled there too.
+   *
+   * @returns `revoked` (cancelled at the service), `forgotten` (the service has no way to; only forgotten here) or
+   *   `failed` (the service did not answer; forgotten here anyway).
+   */
+  async signOut(id: string): Promise<"revoked" | "forgotten" | "failed"> {
+    const saved = this.auth[id];
     delete this.auth[id];
     await this.saveAuth();
     this.disconnect(id);
     if (this.servers.find((s) => s.id === id)?.enabled) void this.connect(id).catch(() => undefined);
+    if (!saved) return "forgotten";
+    const r = await revokeSignIn({ ...saved, ...(this.clientSecrets[id] && !saved.clientSecret ? { clientSecret: this.clientSecrets[id]! } : {}) }, this.fetcher);
+    return r === "revoked" ? "revoked" : r === "failed" ? "failed" : "forgotten";
   }
 
   private disconnect(id: string) {
@@ -337,10 +369,19 @@ export class McpManager {
     const existing = this.connecting.get(id);
     if (existing) return existing;
     const p = (async () => {
-      const cfg = this.servers.find((s) => s.id === id);
-      if (!cfg) throw new Error("No such server.");
+      const stored = this.servers.find((s) => s.id === id);
+      if (!stored) throw new Error("No such server.");
       this.live.get(id)?.t.close();
       this.setStatus(id, { state: "connecting", tools: [] });
+      let cfg = stored;
+      if (stored.managed && this.resolver) {
+        try {
+          cfg = await this.resolver(stored);
+        } catch (e) {
+          this.setStatus(id, { state: "error", error: (e as Error).message, tools: [] });
+          throw e;
+        }
+      }
       const baseEnv = cfg.transport === "stdio" ? await this.spawnEnv(process.env) : process.env;
       const t: Transport =
         cfg.transport === "stdio"

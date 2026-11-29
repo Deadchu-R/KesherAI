@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { fillCommandArgs, usesCommandArgs } from "@kesher/shared";
 
 /**
  * The prompt library: saved prompts the user runs by typing `/name` in any
@@ -16,6 +17,8 @@ export interface SavedPrompt {
   title: string;
   text: string;
   updatedAt: string;
+  /** From a Claude Code plugin (this plugin's name): read-only, and `$ARGUMENTS` / `$1` instead of `{{input}}`. */
+  plugin?: string;
 }
 
 /** Prompts the user can add with one click. */
@@ -47,6 +50,7 @@ export function commandName(s: string): string {
  */
 export function fillPrompt(text: string, input: string): string {
   const rest = input.trim();
+  if (usesCommandArgs(text)) return fillCommandArgs(text, rest);
   if (text.includes("{{input}}")) return text.replaceAll("{{input}}", rest).trim();
   return rest ? `${text.trim()}\n\n${rest}` : text.trim();
 }

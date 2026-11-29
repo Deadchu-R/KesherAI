@@ -42,8 +42,20 @@ export class SkillStore {
     private readonly fetcher: typeof fetch = fetch,
   ) {}
 
+  private extra: () => string[] = () => [];
+
+  /**
+   * Adds skill folders that are not KesherAI's own (the enabled Claude Code plugins' `skills/`); they come after the
+   * user's own and the project's, so those win on a name clash.
+   *
+   * @param roots - Gives the folders, read each time.
+   */
+  setExtraRoots(roots: () => string[]): void {
+    this.extra = roots;
+  }
+
   private roots(workspace?: string): string[] {
-    return [this.dir, ...(workspace ? [join(workspace, ".kesher", "skills"), join(workspace, ".claude", "skills")] : [])];
+    return [this.dir, ...(workspace ? [join(workspace, ".kesher", "skills"), join(workspace, ".claude", "skills")] : []), ...this.extra()];
   }
 
   /**

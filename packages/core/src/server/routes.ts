@@ -86,6 +86,7 @@ import { computerRoutes } from "../routes/computer.js";
 import { controlTaskRoutes } from "../routes/control-tasks.js";
 import { visionRoutes } from "../routes/vision.js";
 import { mcpRoutes } from "../routes/mcp.js";
+import { extensionRoutes } from "../routes/extensions.js";
 import { journalRoutes } from "../routes/journal.js";
 import { gameRoutes } from "../routes/game.js";
 import { timerRoutes } from "../routes/timers.js";
@@ -178,6 +179,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await visionRoutes(app, services);
   await speechRoutes(app, services);
   await mcpRoutes(app, services);
+  await extensionRoutes(app, services);
   await journalRoutes(app, services);
   await gameRoutes(app, services);
   await textHelperRoutes(app, services);

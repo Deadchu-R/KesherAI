@@ -1,0 +1,82 @@
+import assert from "node:assert/strict";
+import { symlink } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "node:test";
+import { folder } from "./claude-plugin-fixtures.js";
+import { insidePlugin, loadPlugin, parseHooks, parseMcpServers, withPluginRoot } from "./claude-plugin.js";
+
+const SKILL = "---\nname: pdf-fill\ndescription: Fill in PDF forms\n---\nSteps here.\n";
+const AGENT = "---\nname: reviewer\ndescription: Reviews code\ntools: Read, Grep\nmodel: sonnet\n---\nYou review code.\n";
+
+test("a plugin with only the standard folders loads every part", async () => {
+  const root = await folder({
+    ".claude-plugin/plugin.json": JSON.stringify({ name: "Acme Tools", version: "1.0.0", description: "Tools", author: { name: "Acme" } }),
+    "skills/pdf-fill/SKILL.md": SKILL,
+    "commands/review.md": "---\ndescription: Review a file\nargument-hint: <file>\n---\nReview $ARGUMENTS carefully.\n",
+    "commands/team/ship.md": "Ship it: $1 then $2\n",
+    "agents/reviewer.md": AGENT,
+    "hooks/hooks.json": JSON.stringify({ hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "${CLAUDE_PLUGIN_ROOT}/check.sh", timeout: 5 }] }], SessionStart: [{ hooks: [{ type: "command", command: "x" }] }] } }),
+    ".mcp.json": JSON.stringify({ mcpServers: { db: { command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/db.js"], env: { A: "1" } }, web: { type: "http", url: "https://example.test/mcp" } } }),
+  });
+  const p = await loadPlugin(root);
+  assert.equal(p.name, "acme-tools");
+  assert.equal(p.author, "Acme");
+  assert.deepEqual(p.skills.map((s) => s.name), ["pdf-fill"]);
+  assert.deepEqual(p.commands.map((c) => c.command), ["acme-tools:review", "acme-tools:team:ship"]);
+  assert.equal(p.commands[0]!.title, "Review a file");
+  assert.equal(p.commands[0]!.hint, "<file>");
+  assert.equal(p.commands[0]!.text, "Review $ARGUMENTS carefully.");
+  assert.equal(p.agents[0]!.name, "acme-tools:reviewer");
+  assert.ok(p.agents[0]!.tools!.includes("read_file") && p.agents[0]!.tools!.includes("search"));
+  assert.equal(p.hooks.length, 1);
+  assert.equal(p.hooks[0]!.timeoutMs, 5000);
+  assert.ok(p.warnings.some((w) => /SessionStart hook is not used/.test(w)));
+  assert.deepEqual(Object.keys(p.mcpServers).sort(), ["db", "web"]);
+  assert.equal(p.mcpServers.web!.transport, "http");
+});
+
+test("a plugin without plugin.json is named by its folder; paths from the manifest are honoured and contained", async () => {
+  const root = await folder({
+    ".claude-plugin/plugin.json": JSON.stringify({ name: "p", commands: ["./extra/a.md", "../outside.md"], agents: "./bots", skills: ["./more-skills"], hooks: { Stop: [{ hooks: [{ type: "command", command: "echo done", timeoutMs: 2500 }] }] }, mcpServers: { s: { command: "x" } } }),
+    "extra/a.md": "Do A $ARGUMENTS",
+    "bots/b.md": AGENT,
+    "more-skills/s1/SKILL.md": SKILL,
+  });
+  const p = await loadPlugin(root);
+  assert.deepEqual(p.commands.map((c) => c.command), ["p:a"]);
+  assert.equal(p.agents.length, 1);
+  assert.equal(p.skills.length, 1);
+  assert.equal(p.hooks[0]!.timeoutMs, 2500);
+  assert.ok(p.warnings.some((w) => /leaves the plugin folder/.test(w)));
+  const bare = await folder({ "commands/x.md": "X" });
+  assert.match((await loadPlugin(bare, "fallback")).name, /fallback/);
+});
+
+test("insidePlugin refuses what leaves the folder", () => {
+  assert.ok(insidePlugin("/p", "./a/b.md"));
+  for (const bad of ["../x", "a/../../x", "/etc/x", "C:\\x", ""]) assert.equal(insidePlugin("/p", bad), undefined, bad);
+});
+
+test("a symbolic link and a huge file are skipped with a warning", async (t) => {
+  const root = await folder({ ".claude-plugin/plugin.json": JSON.stringify({ name: "p" }), "commands/ok.md": "OK", "commands/big.md": "x".repeat(300 * 1024) });
+  try {
+    await symlink("/etc/hostname", join(root, "commands", "link.md"));
+  } catch {
+    t.diagnostic("no symlink support here");
+  }
+  const p = await loadPlugin(root);
+  assert.deepEqual(p.commands.map((c) => c.command), ["p:ok"]);
+  assert.ok(p.warnings.some((w) => /bigger than 256 KB/.test(w)));
+});
+
+test("parseHooks and parseMcpServers read both file shapes and skip what they cannot use", () => {
+  const warns: string[] = [];
+  const hooks = parseHooks({ PostToolUse: [{ matcher: "Edit|Write", hooks: [{ type: "command", command: "fmt" }, { type: "prompt", prompt: "hi" }] }] }, "p", "/p", (w) => warns.push(w));
+  assert.equal(hooks.length, 1);
+  assert.equal(hooks[0]!.timeoutMs, 60_000, "Claude Code's default");
+  assert.equal(hooks[0]!.matcher, "Edit|Write");
+  assert.equal(warns.length, 1);
+  const servers = parseMcpServers({ a: { command: "node" }, b: { url: "ftp://x" }, c: { url: "https://x.test/mcp", headers: { A: "b" } } }, (w) => warns.push(w));
+  assert.deepEqual(Object.keys(servers), ["a", "c"]);
+  assert.equal(withPluginRoot("${CLAUDE_PLUGIN_ROOT}/a $CLAUDE_PLUGIN_ROOT/b", "/r"), "/r/a /r/b");
+});

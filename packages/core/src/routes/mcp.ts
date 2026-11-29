@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
-import { isLocalRequest } from "../auth.js";
+import { isLocalRequest, pairedDeviceOf } from "../auth.js";
 import { MCP_PRESETS, type McpServerConfig } from "../mcp.js";
 import { findMcpServers, importMcpServer, type FoundMcpServer } from "../mcp-import.js";
 import { remoteBrowserOwner } from "./remote-browser.js";
@@ -21,8 +21,12 @@ export async function mcpRoutes(app: FastifyInstance, s: KesherServices): Promis
     return { servers: s.mcp.list(), presets: MCP_PRESETS };
   });
 
+  // An online connector (an address; no program starts on this computer) may also be added by the owner's paired phone:
+  // the request goes to this PC, which signs in later in its own browser. A program server stays this computer's own.
   app.put<{ Body: McpServerConfig }>("/api/mcp/servers", async (req, reply) => {
-    if (!isLocalRequest(req)) return reply.code(403).send({ error: localOnly });
+    const onlineFromPhone = !!pairedDeviceOf(req) && req.body?.transport === "http" && !req.body?.command && !req.body?.managed;
+    if (!isLocalRequest(req) && !onlineFromPhone) return reply.code(403).send({ error: localOnly });
+    if (!isLocalRequest(req) && req.body?.id && s.mcp.list().some((m) => m.id === req.body.id)) return reply.code(403).send({ error: localOnly });
     try {
       return await s.mcp.upsert(req.body);
     } catch (err) {
@@ -131,8 +135,8 @@ export async function mcpRoutes(app: FastifyInstance, s: KesherServices): Promis
   });
 
   app.post<{ Params: { id: string } }>("/api/mcp/servers/:id/sign-out", async (req) => {
-    await s.mcp.signOut(req.params.id);
-    return { ok: true };
+    // `revoked`: the service cancelled the tokens; `forgotten`: it has no way to, so they were only forgotten here.
+    return { ok: true, tokens: await s.mcp.signOut(req.params.id) };
   });
 
   /** Node.js and uv for program servers: installed by KesherAI into its own folder. */

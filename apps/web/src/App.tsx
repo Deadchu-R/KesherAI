@@ -94,6 +94,7 @@ const DocsPage = lazy(() => import("./pages/DocsPage").then((m) => ({ default: m
 const SlidesPage = lazy(() => import("./pages/SlidesPage").then((m) => ({ default: m.SlidesPage })));
 const DesignPage = lazy(() => import("./pages/DesignPage").then((m) => ({ default: m.DesignPage })));
 const IdeasPage = lazy(() => import("./pages/IdeasPage").then((m) => ({ default: m.IdeasPage })));
+const ClaudeImportPage = lazy(() => import("./pages/ClaudeImport").then((m) => ({ default: m.ClaudeImportPage })));
 const BankPage = lazy(() => import("./pages/BankPage").then((m) => ({ default: m.BankPage })));
 const ChatReportsPage = lazy(() => import("./pages/ChatReportsPage").then((m) => ({ default: m.ChatReportsPage })));
 const GodotPage = lazy(() => import("./pages/GodotPage").then((m) => ({ default: m.GodotPage })));
@@ -357,6 +358,7 @@ export function App() {
   else if (hash.split("?")[0] === "#/games") page = <GamesPage key="games" sync={/[?&]sync=1/.test(hash)} />;
   else if (hash === "#/stremio") page = <StremioPage />;
   else if (hash === "#/chat-reports") page = <ChatReportsPage />;
+  else if (hash === "#/claude-import") page = <ClaudeImportPage />;
   else if (hash === "#/bank") page = <BankPage />;
   else if (hash === "#/ideas") page = <IdeasPage />;
   else if (hash === "#/design") page = <DesignPage />;

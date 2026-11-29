@@ -1,0 +1,136 @@
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { KesherServices } from "../services.js";
+import { isLocalRequest } from "../auth.js";
+import { McpbError } from "../mcpb.js";
+import { PluginError } from "../claude-plugin-store.js";
+import { importFromClaude, scanClaude } from "../claude-import.js";
+
+/**
+ * Claude Desktop extensions (`.mcpb`), Claude Code plugins with their marketplaces, and "Import from Claude". Everyone
+ * with access (the owner's phone too) may look; installing, changing and importing start or enable programs on this
+ * computer, so only this computer may do them (as the MCP server list does).
+ *
+ * @param app - Fastify instance.
+ * @param s - Services.
+ */
+export async function extensionRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
+  const localOnly = "Install and change extensions and plugins from the computer that runs KesherAI.";
+  const refuse = (req: FastifyRequest) => !isLocalRequest(req);
+  /** Runs an action, turning the stores' own errors into a 400 with their message. */
+  const guarded = async <T>(reply: { code(n: number): { send(b: unknown): unknown } }, run: () => Promise<T>): Promise<T | unknown> => {
+    try {
+      return await run();
+    } catch (e) {
+      if (e instanceof McpbError || e instanceof PluginError) return reply.code(400).send({ error: e.message });
+      throw e;
+    }
+  };
+
+  // --- Claude Desktop extensions (.mcpb / .dxt) ---
+  app.get("/api/extensions", async () => ({ extensions: await s.extensions.list() }));
+
+  // The file itself is the body (the page sends the picked or dropped file as it is).
+  app.addContentTypeParser("application/x-mcpb", { parseAs: "buffer", bodyLimit: 200 * 1024 * 1024 }, (_req, body, done) => done(null, body));
+  app.post<{ Body: Buffer }>("/api/extensions/install", async (req, reply) => {
+    if (refuse(req)) return reply.code(403).send({ error: localOnly });
+    if (!Buffer.isBuffer(req.body)) return reply.code(400).send({ error: "Send the .mcpb file." });
+    return guarded(reply, async () => ({ extension: await s.extensions.install(new Uint8Array(req.body)) }));
+  });
+
+  app.put<{ Params: { id: string }; Body: { values?: Record<string, unknown> } }>("/api/extensions/:id/config", async (req, reply) => {
+    if (refuse(req)) return reply.code(403).send({ error: localOnly });
+    return guarded(reply, async () => {
+      const r = await s.extensions.configure(req.params.id, req.body?.values ?? {});
+      if (r.info.ready) void s.mcp.connect(req.params.id).catch(() => undefined);
+      return { extension: r.info, errors: r.errors };
+    });
+  });
+
+  app.delete<{ Params: { id: string } }>("/api/extensions/:id", async (req, reply) => {
+    if (refuse(req)) return reply.code(403).send({ error: localOnly });
+    return guarded(reply, async () => {
+      await s.extensions.uninstall(req.params.id);
+      return { ok: true };
+    });
+  });
+
+  // --- Claude Code plugins ---
+  app.get("/api/claude-plugins", async () => ({ plugins: await s.claudePlugins.list(), marketplaces: await s.claudePlugins.marketplaces() }));
+
+  app.post<{ Body: { folder?: string; git?: string; ref?: string } }>("/api/claude-plugins/install", async (req, reply) => {
+    if (refuse(req)) return reply.code(403).send({ error: localOnly });
+    const b = req.body ?? {};
+    return guarded(reply, async () => {
+      if (typeof b.git === "string" && b.git.trim()) return { plugin: await s.claudePlugins.installGit(b.git, b.ref ? { ref: String(b.ref).slice(0, 100) } : {}) };
+      if (typeof b.folder === "string" && b.folder.trim()) return { plugin: await s.claudePlugins.installFolder(b.folder.trim()) };
+      throw new PluginError("Give a folder on this computer, or a git address.");
+    });
+  });
+
+  app.post<{ Params: { name: string }; Body: { enabled?: boolean } }>("/api/claude-plugins/:name/enable", async (req, reply) => {
+    if (refuse(req)) return reply.code(403).send({ error: localOnly });
+    return guarded(reply, async () => {
+      await s.claudePlugins.setEnabled(req.params.name, req.body?.enabled !== false);
+      return { ok: true };
+    });
+  });
+
+  // Hooks run only after this: the page shows the exact commands, and sends back the hash of what was shown.
+  app.post<{ Params: { name: string }; Body: { approve?: boolean; hash?: string } }>("/api/claude-plugins/:name/hooks", async (req, reply) => {
+    if (refuse(req)) return reply.code(403).send({ error: localOnly });
+    return guarded(reply, async () => {
+      if (req.body?.approve === false) await s.claudePlugins.revokeHooks(req.params.name);
+      else await s.claudePlugins.approveHooks(req.params.name, String(req.body?.hash ?? ""));
+      return { ok: true };
+    });
+  });
+
+  app.post<{ Params: { name: string }; Body: { pinned?: boolean } }>("/api/claude-plugins/:name/pin", async (req, reply) => {
+    if (refuse(req)) return reply.code(403).send({ error: localOnly });
+    return guarded(reply, async () => {
+      await s.claudePlugins.setPinned(req.params.name, req.body?.pinned !== false);
+      return { ok: true };
+    });
+  });
+
+  app.post<{ Params: { name: string } }>("/api/claude-plugins/:name/update", async (req, reply) => {
+    if (refuse(req)) return reply.code(403).send({ error: localOnly });
+    return guarded(reply, async () => ({ plugin: (await s.claudePlugins.update(req.params.name)) ?? null }));
+  });
+
+  app.delete<{ Params: { name: string } }>("/api/claude-plugins/:name", async (req, reply) => {
+    if (refuse(req)) return reply.code(403).send({ error: localOnly });
+    return guarded(reply, async () => {
+      await s.claudePlugins.uninstall(req.params.name);
+      return { ok: true };
+    });
+  });
+
+  // --- Marketplaces ---
+  app.post<{ Body: { source?: string } }>("/api/claude-plugins/marketplaces", async (req, reply) => {
+    if (refuse(req)) return reply.code(403).send({ error: localOnly });
+    return guarded(reply, async () => ({ marketplace: await s.claudePlugins.addMarketplace(String(req.body?.source ?? "")) }));
+  });
+  app.post<{ Params: { name: string } }>("/api/claude-plugins/marketplaces/:name/refresh", async (req, reply) => {
+    if (refuse(req)) return reply.code(403).send({ error: localOnly });
+    return guarded(reply, async () => ({ marketplace: await s.claudePlugins.refreshMarketplace(req.params.name) }));
+  });
+  app.delete<{ Params: { name: string } }>("/api/claude-plugins/marketplaces/:name", async (req, reply) => {
+    if (refuse(req)) return reply.code(403).send({ error: localOnly });
+    await s.claudePlugins.removeMarketplace(req.params.name);
+    return { ok: true };
+  });
+  app.post<{ Params: { name: string }; Body: { plugin?: string } }>("/api/claude-plugins/marketplaces/:name/install", async (req, reply) => {
+    if (refuse(req)) return reply.code(403).send({ error: localOnly });
+    return guarded(reply, async () => ({ plugin: await s.claudePlugins.installFromMarketplace(req.params.name, String(req.body?.plugin ?? "")) }));
+  });
+
+  // --- Import from Claude ---
+  const importDeps = () => ({ extensions: s.extensions, plugins: s.claudePlugins, mcp: s.mcp, prompts: s.prompts, skillsDir: s.paths.skills });
+  app.get("/api/claude-import", async () => ({ items: await scanClaude(importDeps()) }));
+  app.post<{ Body: { ids?: string[] } }>("/api/claude-import", async (req, reply) => {
+    if (refuse(req)) return reply.code(403).send({ error: localOnly });
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter((x): x is string => typeof x === "string") : [];
+    return { results: await importFromClaude(importDeps(), ids) };
+  });
+}

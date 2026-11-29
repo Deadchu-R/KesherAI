@@ -10,7 +10,7 @@ const HE_TITLES: Record<string, string> = { summarize: "סיכום", translate: 
 
 /** The prompt library: prompts run with `/command` in any message box. */
 export function PromptsPage() {
-  const prompts = usePrompts();
+  const prompts = usePrompts().filter((p) => !p.plugin);
   const [templates, setTemplates] = useState<Draft[]>([]);
   const [draft, setDraft] = useState<Draft | null>(null);
   useEffect(() => {

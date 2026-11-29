@@ -1,12 +1,12 @@
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type TextareaHTMLAttributes } from "react";
 import { api } from "./api";
-import { fillPromptFields, promptFields, type PromptField } from "@kesher/shared";
+import { fillCommandArgs, fillPromptFields, promptFields, usesCommandArgs, type PromptField } from "@kesher/shared";
 import { getLocale, he$ } from "./i18n";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 /** A saved prompt, as the server returns it. */
-export interface SavedPrompt { id: string; command: string; title: string; text: string }
+export interface SavedPrompt { id: string; command: string; title: string; text: string; /** From a Claude Code plugin: read-only; uses `$ARGUMENTS`. */ plugin?: string }
 
 let cache: SavedPrompt[] | null = null;
 const listeners = new Set<(p: SavedPrompt[]) => void>();
@@ -42,6 +42,7 @@ export function expandSlash(text: string): string {
   const p = m && cache?.find((x) => x.command === m[1]!.toLowerCase());
   if (!p) return text;
   const rest = (m[2] ?? "").trim();
+  if (p.plugin || usesCommandArgs(p.text)) return fillCommandArgs(p.text, rest);
   return p.text.includes("{{input}}") ? p.text.replaceAll("{{input}}", rest).trim() : rest ? `${p.text.trim()}\n\n${rest}` : p.text.trim();
 }
 

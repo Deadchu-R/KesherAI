@@ -150,10 +150,22 @@ connected from a KesherAI chat — sign in, list tools, run kesher_tasks.
   a "from Claude" import page; checks per connector/plugin (works / partly / not, why).
 - Research 29.11 (docs/research/r-20261129-26.md, Gemini) → tasks T1–T12 there: ✅ T1 OAuth 2.1 client (PKCE, RFC 9728/8414/7591/8707,
   loopback redirect, refresh, sealed tokens; mcp-oauth.ts, mcp.ts startSignIn, routes/mcp.ts, chat/ConnectorSignInCard.tsx,
-  McpSection.tsx add-by-URL + status, board connectors-oauth.json); ⬜ T2–T3 .mcpb parse + install; ⬜ T4–T9 Claude Code plugin loader (plugin.json, skills,
-  commands with $ARGUMENTS, agents, hooks with timeouts + allowlist, plugin MCP with CLAUDE_PLUGIN_ROOT); ⬜ T10 marketplace sync;
-  ⬜ T11 import from Claude Desktop / ~/.claude/plugins (✅ connectors part: mcp-remote bridges → online connectors,
-  mcp-import.ts remoteBridge; plugins ⬜); ⬜ T12 test matrix (✅ connectors part: mcp-oauth.test.ts fake OAuth + MCP end to
+  McpSection.tsx add-by-URL + status, board connectors-oauth.json); ✅ T2–T3 .mcpb / .dxt install (safe-zip.ts: size caps, no `..`/absolute/backslash names, no symlinks; mcpb.ts: manifest
+  validation, `${__dirname}`/`${user_config.x}`/platform overrides, settings form with sealed `sensitive` values, server added to the MCP list and
+  started with its real command only on connect via `McpManager.setResolver`; routes/extensions.ts; ClaudeExtensions.tsx file pick + drop on
+  Connections; partly: the server starts when KesherAI connects it, not lazily on first tool use; no signature check; python/binary
+  servers need their runtime on the PC); ✅ T4–T9 Claude Code plugin loader (claude-plugin.ts, claude-plugin-store.ts: skills → SkillStore extra roots,
+  commands → `/plugin:command` with `$ARGUMENTS`/`$1..` (shared command-args.ts, also for imported commands), agents → `@plugin:name`, hooks
+  (plugin-hooks.ts: PreToolUse/PostToolUse/UserPromptSubmit/Stop, JSON on stdin, timeout, only after the user approves the exact commands, model cannot add
+  hooks; `AgentSession.setHooks`), MCP with CLAUDE_PLUGIN_ROOT, per-plugin on/off and "what it adds"; partly: plugin `userConfig` is not filled in
+  yet, other events (SessionStart, Notification, PreCompact) are listed as not used, hooks of type prompt/agent are skipped, a hook can refuse but not
+  rewrite a tool call); ✅ T10 marketplaces (marketplace.json by git / owner/repo / file URL, list, install, update, pin by commit or version,
+  source shown; partly: no `sha256` archive check since plugins come from git, no auto-update timer); ✅ T11 plugins part: "Import from Claude" page
+  (`#/claude-import`, claude-import.ts: connectors, Claude Desktop extensions, ~/.claude/plugins + marketplaces, skills, commands; checklist + a
+  result per item; partly: secret settings of an extension are not copied, agents/settings.json hooks of ~/.claude are not imported) (✅ connectors part: mcp-remote bridges → online connectors,
+  mcp-import.ts remoteBridge); also ✅ sign-out revokes the token at the server's revocation endpoint (RFC 7009, mcp-oauth.ts revokeSignIn) else only
+  forgets it, and the phone can add an online connector (the request goes to the PC; programs stay PC-only). Board claude-import.json (5 boards).
+  Installing/changing/importing stays PC-only (the phone sees status and results); ⬜ run on the PC with 5 real .mcpb, 3 real plugins; ⬜ T12 test matrix (✅ connectors part: mcp-oauth.test.ts fake OAuth + MCP end to
   end; hub check on the PC: docs/CLAUDE_CONNECTOR.md "KesherAI's own hub as a connector in KesherAI" ⬜ run on the PC).
 
 ## Processor: watch, guard and a small-model team (Roee 29.11 13:34)

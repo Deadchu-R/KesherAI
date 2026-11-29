@@ -38,6 +38,7 @@ const APP_VIEW = {
   pipelines: lazy(() => import("./pages/PipelinesPage").then((m) => ({ default: m.PipelinesPage }))),
   nodes: lazy(() => import("./pages/NodesPage").then((m) => ({ default: m.NodesPage }))),
   batch: lazy(() => import("./pages/BatchImages").then((m) => ({ default: m.BatchImagesPage }))),
+  "claude-import": lazy(() => import("./pages/ClaudeImport").then((m) => ({ default: m.ClaudeImportPage }))),
   bank: lazy(() => import("./pages/BankPage").then((m) => ({ default: m.BankPage }))),
   lens: lazy(() => import("./pages/LensPage").then((m) => ({ default: m.LensPage }))),
   ideas: lazy(() => import("./pages/IdeasPage").then((m) => ({ default: m.IdeasPage }))),
