@@ -3,6 +3,7 @@
  * call, one small formula. It is a guide for the progress line ("step 4 of ~11"), not a promise: the real count is
  * whatever the agent does, and the line keeps counting past the estimate.
  */
+import { classifyStepError } from "./task-failure.js";
 /** The free-Gemini route plans at most this many parts (the same limit as the research runner). */
 export const GEMINI_MAX_PARTS = 3;
 /** A big research task (Antigravity, Claude) is counted up to this many parts. */
@@ -70,7 +71,7 @@ function pick(args, keys) {
  * @param tool - The tool's name.
  * @param args - Its arguments (an object or a string).
  * @param at - When (ms).
- * @param error - It failed.
+ * @param error - It failed (true), or the error text, which is kept as a short reason.
  * @returns The note.
  */
 export function stepNote(tool, args, at, error = false) {
@@ -81,7 +82,9 @@ export function stepNote(tool, args, at, error = false) {
         const a = args;
         target = pick(a, CMD_KEYS) ?? pick(a, PATH_KEYS) ?? pick(a, QUERY_KEYS) ?? pick(a, URL_KEYS);
     }
-    return { tool, ...(target ? { target: tidy(target) } : {}), at, ...(error ? { error: true } : {}) };
+    // A failed step keeps why (a string error is classified: whose side, which code).
+    const why = typeof error === "string" && error.trim() ? classifyStepError(error) : undefined;
+    return { tool, ...(target ? { target: tidy(target) } : {}), at, ...(error ? { error: true } : {}), ...(why ? { reason: why.reason, fail: why.fail } : {}) };
 }
 /**
  * A step in plain words.
