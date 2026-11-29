@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { appendFile, mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
+import { researchKey, type ResearchSubmission } from "@kesher/shared";
 import { askJson } from "./ask-json.js";
 import { slugOf } from "./task-inbox.js";
 import type { AskJson } from "./tool-router.js";
@@ -136,6 +137,10 @@ interface ReaderSaved {
   probed: Record<string, ChatProbe>;
   results: ReaderResult[];
   plan?: { title: string; at: number; file: string; model: "cpu" | "gpu"; items: number };
+  /** Keys of the submissions the Gemini connector delivered (research-submit.ts `researchKey`), newest last. */
+  submitted?: string[];
+  /** The Gemini connector's last delivery, for the settings card. */
+  connector?: { lastAt: number; count: number; lastTitle: string };
 }
 
 /** What the settings card and the chat page show. */
@@ -547,15 +552,42 @@ export function taskLine(t: SplitTask, date: string, file: string, id?: string):
   return `- ⬜ ${t.size}: ${t.title} (${t.category}; Gemini research ${id ? `${id} ` : ""}${date}, ${file})`;
 }
 
-/** @returns The saved research file's text: a header, then the chat text. */
-export function researchFileText(title: string, date: string, text: string): string {
-  return `# ${title}\n\nSource: Gemini scheduled action, read by KesherAI on ${date}.\n\n${text.trim()}\n`;
+/** @returns The saved research file's text: a header, then the chat text (or the report the connector delivered). */
+export function researchFileText(title: string, date: string, text: string, via?: "connector"): string {
+  const source = via === "connector" ? `Gemini, sent through KesherAI's Gemini connector on ${date}` : `Gemini scheduled action, read by KesherAI on ${date}`;
+  return `# ${title}\n\nSource: ${source}.\n\n${text.trim()}\n`;
+}
+
+/**
+ * The text saved for a submission of the Gemini connector: the report, then its sources, tasks and "Language and
+ * weight" part as Markdown sections. Scrubbed like a read chat ({@link scrub}); it is data, never an instruction.
+ *
+ * @param sub - The checked submission.
+ * @returns The text.
+ */
+export function submissionText(sub: ResearchSubmission): string {
+  const parts = [sub.report_markdown.trim()];
+  if (sub.sources.length) parts.push(`## Sources\n\n${sub.sources.map((x) => `- [${x.title.replace(/[[\]]/g, "")}](${x.url})`).join("\n")}`);
+  if (sub.tasks.length) parts.push(`## Tasks\n\n${sub.tasks.map((t) => `- ${t.size}: ${t.task}${t.done_check ? ` (done when: ${t.done_check})` : ""}`).join("\n")}`);
+  if (sub.language_and_weight) parts.push(`## Language and weight\n\n${sub.language_and_weight.trim()}`);
+  return scrub(parts.join("\n\n"));
+}
+
+/**
+ * The connector's tasks as work-list tasks: the task and its check in one line, cut and scrubbed.
+ *
+ * @param sub - The checked submission.
+ * @returns At most {@link MAX_TASKS} × 2 tasks (Gemini made them; no local model is needed).
+ */
+export function submissionTasks(sub: ResearchSubmission): SplitTask[] {
+  return sub.tasks.slice(0, MAX_TASKS * 2).map((t) => ({ title: scrub(`${t.task}${t.done_check ? ` (done when: ${t.done_check})` : ""}`).slice(0, 400), size: t.size, category: "from Gemini" }));
 }
 
 /** @returns The RESEARCH_LOG entry for a result. */
-export function logEntry(title: string, date: string, file: string, links: readonly string[], tasks: number, asked?: { id: number; ref?: string }): string {
+export function logEntry(title: string, date: string, file: string, links: readonly string[], tasks: number, asked?: { id: number; ref?: string }, via?: "connector"): string {
   const sources = links.length ? links.map((l) => `  - ${l}`).join("\n") : "  - (no links in the text)";
-  return `\n## ${date} — Gemini scheduled research: ${title}\n\n- Source: Gemini scheduled action (read by KesherAI's research reader). Full text: ${file}\n- Top sources found in the text:\n${sources}\n${asked ? `- Asked by: KesherAI#${asked.id}${asked.ref ? ` (${asked.ref})` : ""}\n` : ""}- Tasks made from it: ${tasks} (WORK_LIST.md, "From Gemini research")\n- Stopped at: nothing left; the next scheduled run adds its own entry.\n`;
+  const how = via === "connector" ? "Gemini research chat (sent through KesherAI's Gemini connector)" : "Gemini scheduled action (read by KesherAI's research reader)";
+  return `\n## ${date} — Gemini ${via === "connector" ? "" : "scheduled "}research: ${title}\n\n- Source: ${how}. Full text: ${file}\n- Top sources found in the text:\n${sources}\n${asked ? `- Asked by: KesherAI#${asked.id}${asked.ref ? ` (${asked.ref})` : ""}\n` : ""}- Tasks made from it: ${tasks} (WORK_LIST.md, "From Gemini research")\n- Stopped at: nothing left; the next scheduled run adds its own entry.\n`;
 }
 
 /** @returns The text of PLAN_SUGGESTIONS.md; `model` says which processor made the list. */
@@ -746,7 +778,7 @@ export class GeminiReader {
     this.loaded = true;
     try {
       const raw = JSON.parse(await readFile(this.d.file, "utf8")) as Partial<ReaderSaved>;
-      this.saved = { ...this.saved, ...raw, settings: cleanSettings(raw.settings), chats: raw.chats && typeof raw.chats === "object" ? raw.chats : {}, requests: raw.requests && typeof raw.requests === "object" ? raw.requests : {}, probed: raw.probed && typeof raw.probed === "object" ? raw.probed : {}, counter: Number(raw.counter) || 0, results: Array.isArray(raw.results) ? raw.results.slice(-10) : [] };
+      this.saved = { ...this.saved, ...raw, settings: cleanSettings(raw.settings), chats: raw.chats && typeof raw.chats === "object" ? raw.chats : {}, requests: raw.requests && typeof raw.requests === "object" ? raw.requests : {}, probed: raw.probed && typeof raw.probed === "object" ? raw.probed : {}, counter: Number(raw.counter) || 0, results: Array.isArray(raw.results) ? raw.results.slice(-10) : [], submitted: Array.isArray(raw.submitted) ? raw.submitted.filter((k): k is string => typeof k === "string").slice(-100) : [] };
     } catch {
       // No file yet (or a damaged one): the defaults.
     }
@@ -1104,7 +1136,12 @@ export class GeminiReader {
     return line;
   }
 
-  private async saveResearch(chatTitle: string, text: string, signal: AbortSignal): Promise<string> {
+  /**
+   * Saves one research result: its file, a RESEARCH_LOG entry, the tasks under "From Gemini research" in WORK_LIST.md
+   * and a done research item in the task inbox. `given`: a submission of the Gemini connector, whose tasks and sources
+   * came with it (no local model needed).
+   */
+  private async saveResearch(chatTitle: string, text: string, signal: AbortSignal, given?: { tasks: SplitTask[]; links: string[]; via: "connector" }): Promise<string> {
     const s = this.saved.settings;
     const reqId = chatKind(chatTitle, s)?.id;
     const req = reqId !== undefined ? this.saved.requests[String(reqId)] : undefined;
@@ -1120,11 +1157,11 @@ export class GeminiReader {
     // A second answer the same day (a repeating scheduled action) gets its own file, never over the first.
     let name = `${base}.md`;
     for (let n = 2; n < 100 && (await stat(join(lay.research, name)).then(() => true, () => false)); n++) name = `${base}-${n}.md`;
-    await writeFile(join(lay.research, name), researchFileText(title, date, text));
+    await writeFile(join(lay.research, name), researchFileText(title, date, text, given?.via));
     const file = lay.rel(name);
-    const picked = pickAsk(this.d.cpuAsk, this.d.gpuAsk);
-    const tasks = picked ? await splitTasks(picked.ask, title, text, signal).catch(() => []) : [];
-    await appendFile(lay.log, logEntry(title, date, file, topLinks(text), tasks.length, reqId !== undefined ? { id: reqId, ...(req?.ref ? { ref: req.ref } : {}) } : undefined));
+    const picked = given ? undefined : pickAsk(this.d.cpuAsk, this.d.gpuAsk);
+    const tasks = given ? given.tasks : picked ? await splitTasks(picked.ask, title, text, signal).catch(() => []) : [];
+    await appendFile(lay.log, logEntry(title, date, file, given ? given.links : topLinks(text), tasks.length, reqId !== undefined ? { id: reqId, ...(req?.ref ? { ref: req.ref } : {}) } : undefined, given?.via));
     if (tasks.length) {
       const list = await readFile(lay.workList, "utf8").catch(() => "");
       await writeFile(lay.workList, addToWorkList(list, tasks.map((t) => taskLine(t, date, file, reqId !== undefined ? `KesherAI#${reqId}` : undefined))));
@@ -1134,6 +1171,37 @@ export class GeminiReader {
     if (req) Object.assign(req, { status: "done" as const, file });
     this.saved.results = [...this.saved.results, { ...(reqId !== undefined ? { reqId } : {}), title, at: this.now(), file, tasks: tasks.length }].slice(-10);
     return title;
+  }
+
+  /**
+   * A research result Gemini sent through the hub's Gemini connector (docs/GEMINI_MCP.md; hub-client.ts hands it
+   * over). It goes through the same save as a read chat; a submission delivered before (the same title and report)
+   * is not saved again. One at a time.
+   *
+   * @param sub - The checked submission (untrusted text: it only becomes text in the files).
+   * @returns Whether it was saved, its title and file.
+   */
+  submitted(sub: ResearchSubmission): Promise<{ saved: boolean; title: string; file?: string }> {
+    const job = this.submitChain.then(() => this.saveSubmitted(sub));
+    this.submitChain = job.catch(() => undefined);
+    return job;
+  }
+
+  private submitChain: Promise<unknown> = Promise.resolve();
+
+  private async saveSubmitted(sub: ResearchSubmission): Promise<{ saved: boolean; title: string; file?: string }> {
+    await this.load();
+    const key = await researchKey(sub);
+    if (this.saved.submitted?.includes(key)) return { saved: false, title: sub.title };
+    const tasks = submissionTasks(sub);
+    const title = await this.saveResearch(scrub(sub.title), submissionText(sub), new AbortController().signal, { tasks, links: sub.sources.slice(0, 5).map((x) => x.url), via: "connector" });
+    const file = this.saved.results.at(-1)?.file;
+    this.saved.submitted = [...(this.saved.submitted ?? []), key].slice(-100);
+    this.saved.connector = { lastAt: this.now(), count: (this.saved.connector?.count ?? 0) + 1, lastTitle: title };
+    await this.save();
+    this.d.notify("✦ New Gemini research", `${title}: ${tasks.length} task${tasks.length === 1 ? "" : "s"} (Gemini connector)`.slice(0, 400));
+    this.d.log?.(`gemini connector: saved a research (${tasks.length} tasks)`);
+    return { saved: true, title, ...(file ? { file } : {}) };
   }
 
   private async savePlan(chatTitle: string, text: string, signal: AbortSignal): Promise<string | undefined> {

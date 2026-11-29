@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, appHome } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { GeminiConnectorCard } from "./GeminiConnectorCard";
 import { BackupRelays, type RelaysLive, type RelaysStatus } from "./BackupRelays";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -194,6 +195,7 @@ export function CloudHubSection() {
           {opt("connector", "מחבר Claude רשאי לקרוא ולהפעיל (משימות, מכסות וסוכנים; הוספת משימה, הפעלה, תור, העברה ועצירה)", "Claude connector may read and run (tasks, quotas and agents; add, Run, queue, assign and stop a task)")}
           <small className="muted">{L("כבוי: Claude ב-claude.ai רואה רק מה שהמרכז עצמו יודע. דלוק: המרכז שואל את המחשב בהצפנה, והתשובה נפתחת אצלו רק לאותה בקשה, בלי לשמור.", "Off: Claude in claude.ai sees only what the hub itself knows. On: the hub asks this PC, sealed, and opens the answer only for that one request, never stored.")}</small>
           <small className="muted">{L("מחשב חדש לא מקבל משימות עד שמסמנים כאן.", "A new PC takes no tasks until you tick it here.")}</small>
+          <GeminiConnectorCard />
           {s.relays && <BackupRelays relays={s.relays} live={s} onSaved={load} />}
           {s.devices.length > 0 && (
             <>

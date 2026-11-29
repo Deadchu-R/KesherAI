@@ -9,6 +9,7 @@ import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { SHOW_BROWSER_EVENT, showBrowserPage } from "../open-in-browser";
+import { GeminiConnectorCard } from "./GeminiConnectorCard";
 import { parseReader, statusText, type ReaderData, type ReaderSettingsData } from "../research-reader-surface";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -181,6 +182,7 @@ export function GeminiReaderCard({ initial }: { initial?: ReaderData }) {
           <div className="muted" dir="ltr"><bdi>{r.file}</bdi></div>
         </div>
       ))}
+      <GeminiConnectorCard />
       {err && <p className="small danger">{err}</p>}
     </div>
   );

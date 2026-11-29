@@ -71,6 +71,8 @@ import {
   type TailscaleDirect,
   type TaskChatAnswer,
   type TaskChatAsk,
+  unpackResearch,
+  type ResearchSubmission,
 } from "@kesher/shared";
 import { inboxRunId, type ActivityBatch, type AgentActivity } from "./agent-activity.js";
 import type { KesherConfig } from "./config.js";
@@ -197,6 +199,11 @@ export interface HubClientDeps {
   allowApprovals?: () => boolean;
   /** One line to the app's log (the Claude connector notes each request here: op, task id, outcome). */
   log?: (line: string) => void;
+  /**
+   * A research result Gemini sent through the hub's submit-only connector (docs/GEMINI_MCP.md), put together and
+   * checked again: it goes through the Gemini reader's save pipeline (gemini-reader.ts `submitted`). Untrusted text.
+   */
+  research?: (sub: ResearchSubmission) => Promise<unknown>;
   /**
    * The hub's diagnostics (`GET /api/diag`), fetched after a failed connect and every 10 minutes while connected;
    * the app saves them to `logs/hub-diag.json` and the newest error to `main.log` (hub-diag.ts).
@@ -437,6 +444,11 @@ export class HubClient {
   private hubKey = "";
   private key?: Promise<{ privateKey: HubCryptoKey; publicKey: string }>;
   private readonly replay = new ReplayGuard();
+  /**
+   * Research parts waiting for the rest of their submission, by `subId`. Their envelopes are acked only once the whole
+   * submission is saved: a PC that stops halfway gets every part again from the hub's queue when it reconnects.
+   */
+  private readonly researchParts = new Map<string, { parts: string[]; ids: string[]; at: number }>();
   /** The failover between the hub and the backup relays (relay-failover.ts). */
   private readonly router: RelayRouter;
   /** The backup relays' transports (one per configured relay, in failover order) and the keys they were made with. */
@@ -1372,7 +1384,9 @@ export class HubClient {
       this.fail("dropped", "A message from the hub could not be opened and was dropped.");
       return ack();
     }
-    if (!this.replay.first(env.id, env.ttl)) return ack();
+    // A research part seen before was not acked yet (see takeResearchPart): taken again, so a submission whose save
+    // failed is put together and tried again when the hub sends it again. Its save is deduplicated by the reader.
+    if (!this.replay.first(env.id, env.ttl) && body.type !== "research_part") return ack();
     switch (body.type) {
       case "task":
         await this.takeTask(env.from, body);
@@ -1391,6 +1405,10 @@ export class HubClient {
         void this.sendApprovals().catch(() => undefined);
         return ack();
       }
+      case "research_part":
+        // Only the hub seals these (the Gemini connector); a relay never carries them.
+        if (env.from !== "hub" || !fromHub) return ack();
+        return this.takeResearchPart(env.id, body);
       case "connector_query": {
         // Only the hub's own key opens this kind, and only through the hub's socket (a relay never carries it). The
         // desk refuses it while "Claude connector may read and run" is off; the answer goes to the hub only.
@@ -1444,6 +1462,56 @@ export class HubClient {
       default:
         return ack();
     }
+  }
+
+  /**
+   * One part of a Gemini research submission. When the last part arrives the parts are put together, checked again
+   * and handed to {@link HubClientDeps.research}; then all their envelopes are acked. A broken submission is dropped
+   * (acked, logged), never acted on.
+   */
+  private async takeResearchPart(envId: string, p: { subId: string; part: number; parts: number; data: string }): Promise<void> {
+    const t = (this.deps.now ?? Date.now)();
+    // Halves older than 8 days (past the hub's 7-day queue) and more than 8 waiting submissions are dropped.
+    for (const [k, v] of this.researchParts) if (t - v.at > 8 * 86_400_000) this.researchParts.delete(k);
+    let entry = this.researchParts.get(p.subId);
+    if (!entry || entry.parts.length !== p.parts) {
+      if (!entry && this.researchParts.size >= 8) this.researchParts.delete(this.researchParts.keys().next().value!);
+      entry = { parts: new Array<string>(p.parts).fill(""), ids: [], at: t };
+      this.researchParts.set(p.subId, entry);
+    }
+    entry.parts[p.part] = p.data;
+    if (!entry.ids.includes(envId)) entry.ids.push(envId);
+    if (entry.parts.some((x) => !x)) return;
+    this.researchParts.delete(p.subId);
+    const sub = await unpackResearch(entry.parts);
+    if (!sub) this.deps.log?.("hub: a Gemini research submission could not be read and was dropped");
+    else {
+      try {
+        await this.deps.research?.(sub);
+      } catch (e) {
+        // Not acked: the hub sends it again on the next connect.
+        this.deps.log?.(`hub: saving a Gemini research submission failed: ${(e as Error).message}`);
+        return;
+      }
+    }
+    for (const id of entry.ids) this.send({ t: "ack", id });
+  }
+
+  /**
+   * Makes, revokes or reads this PC's Gemini connector on the hub (Settings › Kesher Cloud › "Connect Gemini").
+   *
+   * @param action - create (a new address; the old one stops), revoke, or status.
+   * @returns The status; after create also the address to paste into Gemini (shown once). An error in words when the
+   *   PC is not paired or the hub refused.
+   */
+  async geminiConnector(action: "create" | "revoke" | "status"): Promise<{ on: boolean; mine: boolean; createdAt?: number; lastAt?: number; submissions: number; url?: string } | { error: string }> {
+    if (!this.s.token || !this.s.url) return { error: "Pair this PC with Kesher Cloud first." };
+    const r = await this.post("/api/gemini-connector", { action }, this.s.token).catch((e: Error) => ({ status: 0, data: { error: e.message } as Record<string, unknown> }));
+    if (r.status !== 200) return { error: typeof r.data.error === "string" ? r.data.error.slice(0, 200) : `The hub answered ${r.status}.` };
+    const d = r.data;
+    const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
+    const url = typeof d.url === "string" && /^https:\/\/[^\s]+\/mcp\/gemini\/[\w-]+$/.test(d.url) ? d.url : undefined;
+    return { on: d.on === true, mine: d.mine === true, ...(num(d.createdAt) ? { createdAt: num(d.createdAt) } : {}), ...(num(d.lastAt) ? { lastAt: num(d.lastAt) } : {}), submissions: num(d.submissions) ?? 0, ...(url ? { url } : {}) };
   }
 
   /** A task from the hub becomes a board item (once per task id), stored before the ack. */

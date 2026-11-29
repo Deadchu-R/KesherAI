@@ -10,7 +10,8 @@
  */
 import { json, readJson } from "./http.js";
 import type { Hub } from "./hub.js";
-import { handleRpc, MCP_VERSIONS } from "./mcp.js";
+import { handleResearchRpc, handleRpc, MCP_VERSIONS } from "./mcp.js";
+import { RESEARCH_LIMITS } from "../../../packages/shared/src/research-submit.js";
 import { CONNECTOR, isOauthError, type AuthorizeParams } from "./oauth.js";
 import { LIMITS } from "./rate-limit.js";
 
@@ -31,7 +32,31 @@ export function connectorUrls(origin: string): { resource: string; metadata: str
  * @returns True for `/mcp`, `/oauth/*` and `/.well-known/oauth-*`.
  */
 export function isConnectorPath(path: string): boolean {
-  return path === "/mcp" || path.startsWith("/oauth/") || path.startsWith("/.well-known/oauth-");
+  return path === "/mcp" || path === GEMINI_PATH || path.startsWith(`${GEMINI_PATH}/`) || path.startsWith("/oauth/") || path.startsWith("/.well-known/oauth-");
+}
+
+/**
+ * The Gemini connector's address (docs/GEMINI_MCP.md): `/mcp/gemini/<secret>`, or `/mcp/gemini` with
+ * `Authorization: Bearer <secret>`. It is not an OAuth resource: the secret only opens `kesher_submit_research`.
+ */
+export const GEMINI_PATH = "/mcp/gemini";
+
+/**
+ * Reads a JSON body of up to {@link RESEARCH_LIMITS.bodyChars} (a research report is bigger than other requests).
+ *
+ * @param req - The request.
+ * @returns The object, or undefined when it is too big or not a JSON object.
+ */
+async function readBigJson(req: Request): Promise<Record<string, unknown> | undefined> {
+  if (Number(req.headers.get("content-length") ?? 0) > RESEARCH_LIMITS.bodyChars) return undefined;
+  const text = await req.text();
+  if (text.length > RESEARCH_LIMITS.bodyChars) return undefined;
+  try {
+    const x = JSON.parse(text || "{}") as unknown;
+    return x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** The authorization request's parameters the approval page passes on (nothing else is read). */
@@ -102,6 +127,22 @@ export async function connectorRoute(req: Request, hub: Hub, ipHash: string): Pr
     if (text.length > 4096) return json({ error: "invalid_request", error_description: "Too big." }, 400);
     const r = await hub.connector.token(new URLSearchParams(text));
     return isOauthError(r) ? json({ error: r.error, error_description: r.error_description }, r.status) : json(r, 200, { pragma: "no-cache" });
+  }
+  if (path === GEMINI_PATH || path.startsWith(`${GEMINI_PATH}/`)) {
+    const from = req.headers.get("origin");
+    if (from && from !== origin) return json({ error: "Not allowed." }, 403);
+    if (!hub.limits.take(`mcp:${ipHash}`, LIMITS.mcp)) return json({ error: "Too many requests." }, 429, { "retry-after": "30" });
+    const auth = req.headers.get("authorization") ?? "";
+    const secret = path.length > GEMINI_PATH.length + 1 ? path.slice(GEMINI_PATH.length + 1) : auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+    // No OAuth here: a wrong or revoked secret is a plain 404 (nothing to sign in to, nothing to learn).
+    if (!secret || !(await hub.geminiVerify(secret))) return json({ error: "Not found." }, 404);
+    if (req.method !== "POST") return json({ error: "Only POST (this server sends no event stream)." }, 405, { allow: "POST" });
+    const version = req.headers.get("mcp-protocol-version");
+    if (version && !(MCP_VERSIONS as readonly string[]).includes(version)) return json({ error: "Unsupported MCP-Protocol-Version." }, 400);
+    const body = await readBigJson(req);
+    if (!body) return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: `A JSON object (at most ${RESEARCH_LIMITS.bodyChars / 1024} KB) is needed.` } }, 400);
+    const answer = await handleResearchRpc(hub, body);
+    return answer ? json(answer) : new Response(null, { status: 202 });
   }
   if (path === "/mcp") {
     // DNS-rebinding guard (MCP transport spec): a browser page elsewhere never gets an answer.

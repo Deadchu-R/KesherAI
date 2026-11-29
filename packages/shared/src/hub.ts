@@ -13,3 +13,4 @@ export * from "./hub-route.js";
 export * from "./hub-agents.js";
 export * from "./hub-sync.js";
 export * from "./hub-work.js";
+export * from "./research-submit.js";

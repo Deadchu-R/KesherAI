@@ -7,6 +7,7 @@
  * - Device token (Bearer): `POST /api/ticket`, `POST /api/rotate`, `GET /api/agents?since=…` (activity catch-up),
  *   `POST /api/push/subscribe` `{endpoint, keys, lang}` and `POST /api/push/unsubscribe` (this device's notifications).
  *   `POST /api/answer` `{env}`: one sealed `approval_answer` from a phone's notification (its service worker).
+ *   `POST /api/gemini-connector` `{action: create|revoke|status}`: a PC's Gemini connector (docs/GEMINI_MCP.md).
  *   Socket: `GET /ws/device?ticket=…`.
  * - Signed-in owner (session cookie + same Origin for changes): `GET /api/state`, `POST /api/signout`,
  *   `POST /api/pair/check`, `POST /api/pair/approve`, `POST /api/devices/:id/revoke`, `POST /api/kill`.
@@ -23,7 +24,7 @@
 import { cleanDeviceKind, cleanOptIn, type HubFrame } from "../../../packages/shared/src/hub.js";
 import { CachedStore } from "./cached-store.js";
 import { fireClaudeTask } from "./claude-cloud.js";
-import { connectorOwnerRoute, connectorRoute, isConnectorPath } from "./connector.js";
+import { connectorOwnerRoute, connectorRoute, GEMINI_PATH, isConnectorPath } from "./connector.js";
 import { cfGlobals, upgradeResponse, type CfWebSocket, type DurableObjectState, type HubEnvBindings } from "./cf.js";
 import { DiagRing, diagPath } from "./diag.js";
 import { googleKeys, verifyGoogleIdToken } from "./google.js";
@@ -216,6 +217,11 @@ export class HubObject {
     if (req.method === "POST" && path === "/api/rotate") return answer(await this.hub.rotateToken(bearer(req)));
     if (req.method === "POST" && path === "/api/push/subscribe") return answer(await this.hub.pushSubscribe(bearer(req), await readJson(req)));
     if (req.method === "POST" && path === "/api/answer") return answer(await this.hub.answerByHttp(bearer(req), await readJson(req)));
+    if (req.method === "POST" && path === "/api/gemini-connector") {
+      const r = await this.hub.geminiConnector(bearer(req), await readJson(req));
+      // The address is built here, on the hub's own origin; the secret is in it and is shown to the PC once.
+      return answer(!isHubError(r) && r.secret ? { ...r, url: `${url.origin}${GEMINI_PATH}/${r.secret}` } : r);
+    }
     if (req.method === "POST" && path === "/api/push/unsubscribe") return answer(await this.hub.pushUnsubscribe(bearer(req)));
     if (req.method === "GET" && path === "/api/agents") return answer(await this.hub.agentsSince(bearer(req), url.searchParams.get("since")));
 

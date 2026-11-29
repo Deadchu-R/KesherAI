@@ -14,6 +14,7 @@ import { cleanTailscaleDirect, type TailscaleDirect } from "./direct-path.js";
 import { cleanRelayKeys, type RelayKeys } from "./relay-keys.js";
 import { cleanProviderQuotas, type ProviderQuota } from "./provider-quotas.js";
 import { parseTaskChatAnswer, parseTaskChatAsk, type TaskChatAnswer, type TaskChatAsk } from "./hub-task-chat.js";
+import { RESEARCH_LIMITS } from "./research-submit.js";
 import { parseConnectorAnswer, parseConnectorQuery, type ConnectorAnswer, type ConnectorQuery } from "./hub-connector.js";
 
 /** The protocol version every frame and envelope carries. */
@@ -94,9 +95,9 @@ export function cleanDeviceKind(x: unknown): HubDeviceKind {
 }
 
 /** What a sealed envelope carries (the hub routes by this; the content stays sealed). */
-export type SealedKind = "task" | "progress" | "result" | "cancel" | "approval_request" | "approval_answer" | "cloud" | "cloud_started" | "agent_event" | "inbox_task" | "approvals" | "command" | "command_result" | "ask_note" | "board" | "relays" | "quotas" | "claude_work" | "connector_query" | "connector_answer" | "taskchat" | "taskchat_answer";
+export type SealedKind = "task" | "progress" | "result" | "cancel" | "approval_request" | "approval_answer" | "cloud" | "cloud_started" | "agent_event" | "inbox_task" | "approvals" | "command" | "command_result" | "ask_note" | "board" | "relays" | "quotas" | "claude_work" | "connector_query" | "connector_answer" | "taskchat" | "taskchat_answer" | "research_part";
 
-const SEALED_KINDS: readonly SealedKind[] = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "relays", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer"];
+const SEALED_KINDS: readonly SealedKind[] = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "relays", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer", "research_part"];
 
 /** A message the hub relays without reading: `ct` is AES-GCM under a key only the two devices can derive. */
 export interface SealedEnvelope {
@@ -291,7 +292,12 @@ export type SealedBody =
   /** The owner's page to a PC: a message to the hub's task chat, or Apply / Cancel of a proposal (hub-task-chat.ts). Sealed; the hub never reads it. */
   | ({ type: "taskchat" } & TaskChatAsk)
   /** The PC's answer to the task chat (a reply with a proposal, the result of Apply, or why not), sealed to the page. */
-  | ({ type: "taskchat_answer" } & TaskChatAnswer);
+  | ({ type: "taskchat_answer" } & TaskChatAnswer)
+  /**
+   * Hub to the PC that made the Gemini connector address: one part of a research submission (research-submit.ts),
+   * packed and cut so each part fits one envelope. `subId` ties the parts together; `part` counts from 0.
+   */
+  | { type: "research_part"; subId: string; part: number; parts: number; data: string };
 
 /**
  * One ask as the phone's notification shows it, with the answer it needs: Run / Not now (`run`, an Antigravity Run
@@ -553,6 +559,7 @@ export const BODY_FOR_KIND: Record<SealedKind, SealedBody["type"]> = {
   connector_answer: "connector_answer",
   taskchat: "taskchat",
   taskchat_answer: "taskchat_answer",
+  research_part: "research_part",
 };
 
 const ID = /^[\w-]{1,64}$/;
@@ -802,6 +809,14 @@ export function parseSealedBody(x: unknown, kind: SealedKind): SealedBody | null
       return Array.isArray(b.items) ? { type: "quotas", items: cleanProviderQuotas(b.items), at: num(b.at) } : null;
     case "claude_work":
       return Array.isArray(b.sessions) ? { type: "claude_work", sessions: b.sessions.slice(0, 30).map(cleanClaudeSession).filter((x): x is HubClaudeSession => !!x), running: cleanClaudeRunning(b.running), at: num(b.at) } : null;
+    case "research_part": {
+      const parts = b.parts;
+      const part = b.part;
+      if (!isHubId(b.subId) || typeof parts !== "number" || !Number.isInteger(parts) || parts < 1 || parts > RESEARCH_LIMITS.parts) return null;
+      if (typeof part !== "number" || !Number.isInteger(part) || part < 0 || part >= parts) return null;
+      if (typeof b.data !== "string" || !b.data || b.data.length > RESEARCH_LIMITS.partChars || !B64URL.test(b.data)) return null;
+      return { type: "research_part", subId: b.subId, part, parts, data: b.data };
+    }
     case "connector_query": {
       const q = parseConnectorQuery(b);
       return q ? { type: "connector_query", ...q } : null;

@@ -1040,6 +1040,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     },
     // The Claude connector's "+ Task" (only while Settings › Kesher Cloud › "Claude connector may read and run" is on).
     // Gemini takes only research, so a connector task sent to it is a research task (the connector has no kind field).
+    // A research result Gemini sent through the hub's submit-only connector: the reader's own save pipeline.
+    research: (sub) => geminiReader.submitted(sub),
     addTask: (t) => taskInbox.add(t.executor === "gemini" ? { ...t, kind: "research" } : t),
     // The connector's approval cards also need "let the connected app answer approval cards" (Settings › MCP server).
     allowApprovals: () => config.mcpServer.allowApprovals === true,

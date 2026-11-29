@@ -2,7 +2,8 @@
 
 Each one is a Gemini scheduled action. The title MUST start with `KesherAI research:` (KesherAI's research reader reads
 only those chats). Suggested schedule: once, or weekly for the "what's new" ones. Every prompt ends with the same
-output rule so the reader can split it into tasks.
+output rule so the reader can split it into tasks. Its last line sends the result to KesherAI through the Gemini
+connector (docs/GEMINI_MCP.md); without the connector the reader still reads the chat.
 
 Common ending (paste at the end of every prompt):
 
@@ -11,6 +12,7 @@ Common ending (paste at the end of every prompt):
 > Output: 1) a short report with sources (links); 2) a "Language and weight" part: for each part, the language/runtime
 > that runs fastest and lightest on a PC, and what to measure first; 3) a list of concrete tasks, each "S/M/L — task —
 > how to check it is done".
+> When done, call the KesherAI connector tool kesher_submit_research with the title, the report, the sources and the tasks.
 
 1. **KesherAI research: game engines — a Unity-like workspace inside an AI app**
    How do Unity, Unreal, Godot and AI tools (Unity Muse/AI, Cursor, Copilot in editors, Bezi, Rosebud) let a user edit

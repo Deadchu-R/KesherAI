@@ -1,0 +1,107 @@
+/**
+ * The Gemini connector's card (docs/GEMINI_MCP.md): Gemini's research chats send their results to KesherAI through a
+ * submit-only MCP address on the Kesher Cloud hub. Shows whether it is connected, the last submission, "Connect
+ * Gemini" (a new address, shown once, to paste into Gemini › Connectors) and Revoke. In Settings › Kesher Cloud and in
+ * the Gemini research reader's card (also the chat's side panel). Everything goes through the PC's API, so it works the
+ * same from the phone in remote.
+ */
+import { useCallback, useEffect, useState } from "react";
+import { api } from "../api";
+import { getLocale, he$ } from "../i18n";
+import { toast } from "../library";
+
+const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
+const when = (ms?: number) => (ms ? new Date(ms).toLocaleString(getLocale() === "he" ? "he-IL" : "en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) : "—");
+
+/** The hub's view of the connector, or why it could not be asked. */
+type HubStatus = { on: boolean; mine: boolean; createdAt?: number; lastAt?: number; submissions: number } | { error: string };
+
+/** What `GET /api/gemini-connector` answers. */
+interface ConnectorData {
+  hub: HubStatus;
+  saved: { lastAt: number; count: number; lastTitle: string } | null;
+}
+
+/** The one line to end every research prompt with (docs/GEMINI_RESEARCH_PROMPTS.md). */
+export const SUBMIT_LINE = "When done, call the KesherAI connector tool kesher_submit_research with the title, the report, the sources and the tasks.";
+
+/** @returns The card: status, the last submission, Connect Gemini (the address once) and Revoke. */
+export function GeminiConnectorCard() {
+  const [d, setD] = useState<ConnectorData | undefined>();
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = useCallback(async () => {
+    try {
+      setD(await api<ConnectorData>("/api/gemini-connector"));
+    } catch (e) {
+      setD({ hub: { error: (e as Error).message }, saved: null });
+    }
+  }, []);
+  useEffect(() => void load(), [load]);
+
+  const act = async (action: "create" | "revoke") => {
+    setBusy(true);
+    try {
+      const r = await api<{ url?: string }>("/api/gemini-connector", { method: "POST", body: { action } });
+      setUrl(action === "create" ? (r.url ?? "") : "");
+      await load();
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const copy = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(L("הועתק", "Copied"));
+    } catch {
+      toast(L("ההעתקה נחסמה: סמנו את הטקסט והעתיקו ידנית.", "Copying was blocked: select the text and copy it by hand."));
+    }
+  };
+
+  if (!d) return null;
+  const hub = d.hub;
+  const off = "error" in hub;
+  const on = !off && hub.on;
+  const last = Math.max((!off && hub.lastAt) || 0, d.saved?.lastAt ?? 0) || undefined;
+  const state = off ? L("לא זמין: ", "Not available: ") + hub.error : !on ? L("לא מחובר", "Not connected") : hub.mine ? L("מחובר", "Connected") : L("מחובר למחשב אחר", "Connected to another PC");
+
+  return (
+    <div className="stack gemini-connector" dir="auto">
+      <h3>✦ {L("מחבר Gemini (שליחת מחקרים)", "Gemini connector (research inbox)")}</h3>
+      <p className="small muted">{L("צ'אט מחקר ב-Gemini שולח את התוצאה ישר לקשר: דוח, מקורות ומשימות. לכתובת יש כלי אחד בלבד, kesher_submit_research: היא לא יכולה לקרוא, להפעיל או לאשר כלום.", "A Gemini research chat sends its result straight to KesherAI: report, sources and tasks. The address has one tool only, kesher_submit_research: it cannot read, run or approve anything.")}</p>
+      <div className="row wrap small" role="status">
+        <span className={`dot ${on ? "on" : "off"}`} aria-hidden="true" />
+        <b className={off ? "danger" : ""}><bdi>{state}</bdi></b>
+        {on && <span className="muted">· {L("נשלחו", "Received")}: {Math.max(hub.submissions, d.saved?.count ?? 0)}</span>}
+        {last && <span className="muted">· {L("אחרון", "Last")}: <bdi>{when(last)}</bdi></span>}
+      </div>
+      {d.saved?.lastTitle && <p className="small">{L("המחקר האחרון", "Latest research")}: <bdi>{d.saved.lastTitle}</bdi></p>}
+      {url && (
+        <div className="stack small gemini-connector-url">
+          <b>{L("הכתובת להדבקה ב-Gemini (מוצגת פעם אחת):", "The address to paste into Gemini (shown once):")}</b>
+          <div className="row">
+            <input className="grow" readOnly dir="ltr" value={url} aria-label={L("כתובת המחבר", "Connector address")} onFocus={(e) => e.currentTarget.select()} />
+            <button type="button" onClick={() => void copy(url)}>{L("העתק", "Copy")}</button>
+          </div>
+          <span className="muted">{L("ב-Gemini: הגדרות › מחברים › \"התחברות לשרת MCP\" › הדביקו את הכתובת, בלי הגדרות נוספות. שמרו אותה כמו סיסמה; \"בטל\" עוצר אותה מיד.", "In Gemini: Settings › Connectors › \"Connect to an MCP server\" › paste the address, no additional settings. Keep it like a password; Revoke stops it at once.")}</span>
+          <div className="row wrap">
+            <span className="muted grow">{L("שורת הסיום לכל פרומפט מחקר:", "The last line of every research prompt:")}</span>
+            <button type="button" className="ghost small" onClick={() => void copy(SUBMIT_LINE)}>{L("העתק שורה", "Copy line")}</button>
+          </div>
+        </div>
+      )}
+      <div className="row wrap">
+        <button type="button" className={on ? "" : "primary"} disabled={busy || off} onClick={() => (!on || confirm(L("ליצור כתובת חדשה? הכתובת הקודמת תפסיק לעבוד, וצריך להדביק את החדשה ב-Gemini.", "Make a new address? The old one stops working and the new one must be pasted into Gemini."))) && void act("create")}>
+          {on ? L("כתובת חדשה", "New address") : L("חבר את Gemini", "Connect Gemini")}
+        </button>
+        {on && (
+          <button type="button" className="danger" disabled={busy} onClick={() => confirm(L("לבטל את מחבר Gemini? Gemini לא יוכל לשלוח יותר מחקרים עד שתחברו מחדש.", "Revoke the Gemini connector? Gemini can no longer send research until you connect again.")) && void act("revoke")}>
+            {L("בטל", "Revoke")}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}

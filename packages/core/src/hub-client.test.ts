@@ -848,3 +848,48 @@ test("three relays: the hub first; a silent hub fails over to Ably on the pair's
   r.events().message('{"t":"pong"}');
   assert.equal(r.client.status().path, "hub");
 });
+
+test("Gemini research parts from the hub: put together, handed to the reader once, acked only after it is saved", async (t) => {
+  const got: Array<{ title: string }> = [];
+  let fail = true;
+  const r = await rig({ research: async (sub) => {
+    if (fail) throw new Error("disk full");
+    got.push(sub);
+  } });
+  t.after(() => {
+    r.client.stop();
+    return r.done();
+  });
+  const shared = await import("@kesher/shared");
+  const pcKeys = await generateHubKeys(true);
+  Object.assign(r.s, { token: "kh_secret_token", deviceId: "dpc", key: await shared.exportPrivateJwk(pcKeys.privateKey) });
+  r.client.start();
+  for (let i = 0; i < 50 && !r.client.status().connected; i++) await wait(20);
+  const hub = await generateHubKeys(true);
+  const pcPub = pcKeys.publicKey;
+  await r.client.onMessage(JSON.stringify({ t: "welcome", deviceId: "dpc", hubKey: hub.publicKey, paused: false, rotateDue: false, presence: [] }));
+  const sub = { title: "Voice", report_markdown: Array.from({ length: 3000 }, (_, i) => `Note ${i} ${Math.tan(i).toString(36)}`).join("\n"), sources: [], tasks: [] };
+  const parts = (await shared.packResearch(sub))!;
+  assert.ok(parts.length > 1);
+  const envs = await Promise.all(parts.map((data, part) => sealMessage({ from: "hub", to: "dpc", kind: "research_part" }, { type: "research_part", subId: "sub1", part, parts: parts.length, data }, hub.privateKey, pcPub)));
+  const deliver = (env: SealedEnvelope) => r.client.onMessage(JSON.stringify({ t: "deliver", env }));
+  const acked = () => r.sent.filter((f) => f.t === "ack").map((f) => f.id);
+
+  // Saving fails: nothing acked (the hub sends it all again on the next connect).
+  for (const e of [...envs].reverse()) await deliver(e);
+  assert.equal(got.length, 0);
+  assert.ok(!envs.some((e) => acked().includes(e.id)));
+
+  // Delivered again (same envelopes, the replay memory already saw them): saved once, then every part acked.
+  fail = false;
+  for (const e of envs) await deliver(e);
+  assert.equal(got.length, 1);
+  assert.equal(got[0]!.title, "Voice");
+  assert.ok(envs.every((e) => acked().includes(e.id)));
+
+  // A part sealed by a paired device (not the hub) is never acted on.
+  const phone = await generateHubKeys(false);
+  const forged = await sealMessage({ from: "dphone", to: "dpc", kind: "research_part" }, { type: "research_part", subId: "sub2", part: 0, parts: 1, data: parts[0]! }, phone.privateKey, pcPub);
+  await deliver(forged);
+  assert.equal(got.length, 1);
+});

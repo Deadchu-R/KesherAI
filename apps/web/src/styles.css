@@ -1674,6 +1674,9 @@ body[style*="gradient"] .sidebar { background: color-mix(in srgb, var(--bg) 55%,
 .tasks-sync-wl { align-items: flex-start; gap: 8px; } .tasks-sync-wl input { margin-top: 3px; flex: none; }
 .cloud-hub-url { display: flex; flex-direction: column; gap: 6px; }
 .cloud-hub-url input { min-width: 0; }
+/* The Gemini connector card (GeminiConnectorCard.tsx): the long address shrinks and scrolls inside its box on a phone. */
+.gemini-connector { border-top: 1px solid var(--border); padding-top: 10px; }
+.gemini-connector-url input { min-width: 0; font-family: ui-monospace, monospace; font-size: 12px; }
 .tg-steps { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 4px; }
 .tg-pair { display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: var(--radius); background: var(--accent-soft); }
 .tg-code { align-self: flex-start; font-size: 20px; padding: 6px 12px; border-radius: var(--radius-sm); background: var(--panel); letter-spacing: 0.04em; user-select: all; }
@@ -1778,7 +1781,7 @@ body[style*="gradient"] .sidebar { background: color-mix(in srgb, var(--bg) 55%,
 .lib-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .lib-card { gap: 6px; }
 .add-pop { min-width: 260px; max-height: min(70vh, 560px); overflow: auto; gap: 1px; }
-.add-pop hr { border: 0; border-top: 1px solid var(--border, rgba(127,127,127,.25)); margin: 4px 6px; }
+.add-pop hr { border: 0; border-top: 1px solid var(--border); margin: 4px 6px; }
 .add-pop > a { display: block; padding: 8px 10px; border-radius: 8px; color: inherit; text-decoration: none; }
 .add-pop > a:hover { background: var(--hover, rgba(127,127,127,.12)); }
 .add-pop .sub-arrow { float: inline-end; opacity: .6; }
@@ -1959,7 +1962,7 @@ body[style*="gradient"] .sidebar { background: color-mix(in srgb, var(--bg) 55%,
 .vars-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--mono, monospace); font-size: 13px; }
 .vars-type { font-size: 12px; white-space: nowrap; max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
 .vars-eye { background: none; border: 0; padding: 4px 6px; min-width: 32px; }
-.vars-form { border-top: 1px solid var(--border, rgba(127,127,127,.25)); padding-top: 8px; }
+.vars-form { border-top: 1px solid var(--border); padding-top: 8px; }
 .vars-form input:not([type="checkbox"]), .vars-form select { width: 100%; }
 .vars-check { gap: 6px; align-items: center; flex-wrap: nowrap; }
 .vars-check > span { flex: 1; min-width: 0; }

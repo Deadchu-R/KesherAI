@@ -5,12 +5,32 @@
  */
 import type { FastifyInstance } from "fastify";
 import type { GeminiReader } from "../gemini-reader.js";
+import type { HubClient } from "../hub-client.js";
 
 /**
  * @param app - Fastify instance.
  * @param reader - The reader.
+ * @param hub - The Kesher Cloud client, for the Gemini connector (docs/GEMINI_MCP.md); undefined when it is off.
  */
-export async function geminiReaderRoutes(app: FastifyInstance, reader: GeminiReader): Promise<void> {
+export async function geminiReaderRoutes(app: FastifyInstance, reader: GeminiReader, hub: () => HubClient | undefined = () => undefined): Promise<void> {
+  // The Gemini connector (Settings › Kesher Cloud): the hub's status plus what this PC saved from it. "create" answers
+  // with the address to paste into Gemini, once; "revoke" stops it at once.
+  app.get("/api/gemini-connector", async () => {
+    const v = await reader.view();
+    const h = hub();
+    const status = h ? await h.geminiConnector("status").catch((e: Error) => ({ error: e.message })) : { error: "Kesher Cloud is off." };
+    return { hub: status, saved: v.connector ?? null };
+  });
+  app.post<{ Body: { action?: unknown } }>("/api/gemini-connector", async (req, reply) => {
+    const action = req.body?.action;
+    if (action !== "create" && action !== "revoke") return reply.code(400).send({ error: "action must be create or revoke." });
+    const h = hub();
+    if (!h) return reply.code(409).send({ error: "Turn on Kesher Cloud first (Settings › Kesher Cloud)." });
+    const r = await h.geminiConnector(action);
+    if ("error" in r) return reply.code(502).send(r);
+    reply.header("cache-control", "no-store");
+    return r;
+  });
   app.get("/api/gemini-reader", async () => reader.view());
   app.put<{ Body: unknown }>("/api/gemini-reader", async (req) => reader.configure(req.body));
   // A prompt and a title with the next id for a new Gemini chat ("Research prompt" on a work-list item, and the card).

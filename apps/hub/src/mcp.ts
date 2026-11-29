@@ -8,6 +8,7 @@
  * {@link Hub.sendConnectorTask}). Every call is written to the hub's activity log (tool name and connection only).
  */
 import { CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, mapConnectorText, redactLeaks, type ConnectorAnswer } from "../../../packages/shared/src/hub.js";
+import { parseResearchSubmission, RESEARCH_INPUT_SCHEMA } from "../../../packages/shared/src/research-submit.js";
 import { agentsText, approvalsText, quotasText, taskText, tasksText } from "../../../packages/shared/src/connector-text.js";
 import { MCP_APP_MIME, VIEW_URIS, VIEWS } from "./connector-views.js";
 import { scrubSecrets } from "./diag.js";
@@ -353,6 +354,68 @@ export async function handleRpc(hub: Hub, msg: unknown, hubUrl: string, grantId:
       hub.noteToolCall(tool.name, grantId);
       if (hub.paused) return ok(toolError("The hub is paused (hub page › Settings)."));
       return ok(await callTool(hub, tool.name, args, hubUrl, grantId));
+    }
+    default:
+      return rpcError(id, -32601, "Method not found.");
+  }
+}
+
+// ---- the Gemini connector: one tool, nothing else (docs/GEMINI_MCP.md) ----
+
+/** The Gemini connector's only tool. Its address cannot list, read, run or approve anything. */
+export const RESEARCH_TOOLS = [
+  {
+    name: "kesher_submit_research",
+    title: "Send research to KesherAI",
+    description:
+      "Sends a finished research report to the owner's KesherAI: the title, the whole report in Markdown, its sources and the concrete tasks from it (size S/M/L, the task, how to check it is done), and optionally the \"Language and weight\" part. KesherAI saves it to its research log and adds the tasks to its work list. Call it once, when the research is done. This connector can only send research; it cannot read or run anything.",
+    inputSchema: RESEARCH_INPUT_SCHEMA,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+] as const;
+
+/**
+ * One JSON-RPC message on the Gemini connector's address. Only `initialize`, `ping`, `tools/list` (one tool) and
+ * `tools/call` of `kesher_submit_research`; every other tool name is "Unknown tool" and every other method "Method
+ * not found", so this credential can never reach the hub's other tools.
+ *
+ * @param hub - The hub.
+ * @param msg - The parsed body.
+ * @returns The answer, or undefined for a notification.
+ */
+export async function handleResearchRpc(hub: Hub, msg: unknown): Promise<RpcAnswer | undefined> {
+  if (!msg || typeof msg !== "object" || Array.isArray(msg)) return rpcError(null, -32600, "One JSON-RPC request per POST.");
+  const m = msg as { jsonrpc?: unknown; id?: unknown; method?: unknown; params?: unknown };
+  const id = typeof m.id === "string" || typeof m.id === "number" ? m.id : null;
+  if (m.jsonrpc !== "2.0" || typeof m.method !== "string") return rpcError(id, -32600, "Not a JSON-RPC 2.0 request.");
+  if (m.id === undefined) return undefined;
+  const params = m.params && typeof m.params === "object" && !Array.isArray(m.params) ? (m.params as Record<string, unknown>) : {};
+  const ok = (result: unknown): RpcAnswer => ({ jsonrpc: "2.0", id, result });
+  switch (m.method) {
+    case "initialize": {
+      const asked = typeof params.protocolVersion === "string" ? params.protocolVersion : "";
+      return ok({
+        protocolVersion: (MCP_VERSIONS as readonly string[]).includes(asked) ? asked : MCP_VERSIONS[0],
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: { name: "kesher-research", title: "KesherAI research inbox", version: "1.0.0" },
+        instructions: "KesherAI's research inbox. When a research is done, call kesher_submit_research once with the title, the whole report, the sources and the tasks. Nothing else is possible here.",
+      });
+    }
+    case "ping":
+      return ok({});
+    case "tools/list":
+      return ok({ tools: RESEARCH_TOOLS });
+    case "tools/call": {
+      if (params.name !== "kesher_submit_research") return rpcError(id, -32602, "Unknown tool.");
+      if (hub.paused) return ok(toolError("The hub is paused (hub page › Settings)."));
+      const checked = parseResearchSubmission(params.arguments ?? {});
+      if (!checked.ok) return ok(toolError(checked.error));
+      const r = await hub.submitResearch(checked.value);
+      if ("error" in r) return ok(toolError(r.error));
+      const text = r.duplicate
+        ? `Already received: "${checked.value.title}" reached KesherAI before; nothing was sent again.`
+        : `Sent to KesherAI on "${r.pc}" (${r.delivered ? "delivered now" : "it is off; delivered when it is on, within 7 days"}): "${checked.value.title}", ${checked.value.tasks.length} task${checked.value.tasks.length === 1 ? "" : "s"}.`;
+      return ok(toolResult({ ok: true, duplicate: r.duplicate, delivered: r.delivered, pc: r.pc, text }));
     }
     default:
       return rpcError(id, -32601, "Method not found.");

@@ -72,6 +72,9 @@ or gemini.google.com/devmode; web app in English, then it shows on the phone too
 only by the signed-in owner on `/connect`, which now carries on by itself once the owner signs in elsewhere. MCP Apps
 views (ui://kesher/*) may not render in Gemini; every tool also answers in text.
 
+Research results only: the **Gemini connector** (docs/GEMINI_MCP.md, 30.11) is a separate, submit-only address
+(`/mcp/gemini/<secret>`, one tool `kesher_submit_research`), made and revoked from KesherAI's settings.
+
 ## KesherAI's own hub as a connector in KesherAI (sign-in test, 29.11)
 
 The first real test of KesherAI's connector sign-in (`packages/core/src/mcp-oauth.ts`): KesherAI signs in to its own hub

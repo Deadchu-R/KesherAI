@@ -24,6 +24,9 @@ import {
   randomB64url,
   sealMessage,
   sha256Hex,
+  packResearch,
+  researchKey,
+  type ResearchSubmission,
   toB64url,
   fromB64url,
   type HubCryptoKey,
@@ -199,6 +202,33 @@ function waitingKey(deviceId: string): string {
 
 /** Tasks the Claude connector sent (ids, target and time only; never the text), newest last. */
 const CONNECTOR_TASKS = "connectorTasks";
+
+/** The Gemini connector's row (docs/GEMINI_MCP.md): the hash of its secret address, never the secret itself. */
+const GEMINI_CONNECTOR = "geminiConnector";
+
+/** The last research keys seen (SHA-256 of title and report), to answer a repeated submission without sending it again. */
+const RESEARCH_SEEN = "researchSeen";
+
+/** The Gemini connector as the hub keeps it: who made it and when it was last used (counts and times only). */
+export interface GeminiConnectorRow {
+  /** SHA-256 of the secret in the address. */
+  hash: string;
+  /** The PC that made it: every submission is sealed to this PC. */
+  deviceId: string;
+  createdAt: number;
+  lastAt?: number;
+  submissions: number;
+}
+
+/** What a PC sees of its Gemini connector (no secret: it is shown once, when made). */
+export interface GeminiConnectorStatus {
+  on: boolean;
+  /** Whether this PC made it (another PC's connector sends its results there). */
+  mine: boolean;
+  createdAt?: number;
+  lastAt?: number;
+  submissions: number;
+}
 
 /** One task the Claude connector sent, as the hub remembers it. */
 export interface ConnectorTaskRow {
@@ -755,6 +785,7 @@ export class Hub {
     this.noteRevoked([deviceId]);
     this.store.setSetting(pushKey(deviceId), undefined);
     this.store.setSetting(waitingKey(deviceId), undefined);
+    if (this.geminiRow()?.deviceId === deviceId) this.store.setSetting(GEMINI_CONNECTOR, undefined);
     this.store.dropQueueFor(deviceId);
     this.dropPending(deviceId);
     for (const list of this.pending.values()) list.splice(0, list.length, ...list.filter((q) => q.from !== deviceId));
@@ -827,6 +858,7 @@ export class Hub {
     this.pending.clear();
     this.live.clear();
     this.connector.revokeAll();
+    this.store.setSetting(GEMINI_CONNECTOR, undefined);
     this.store.setSetting(CONNECTOR_TASKS, undefined);
     this.store.dropQueue();
     this.store.dropAgentEvents();
@@ -1534,6 +1566,107 @@ export class Hub {
    */
   noteToolCall(tool: string, grantId: string): void {
     this.audit(`mcp-${tool}`, { deviceId: grantId });
+  }
+
+  // ---- the Gemini connector (submit-only; docs/GEMINI_MCP.md) ----
+
+  private geminiRow(): GeminiConnectorRow | undefined {
+    try {
+      const x = JSON.parse(this.store.getSetting(GEMINI_CONNECTOR) ?? "null") as GeminiConnectorRow | null;
+      return x && typeof x.hash === "string" && typeof x.deviceId === "string" ? x : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /**
+   * A PC makes, revokes or looks at the Gemini connector (Settings › Kesher Cloud › "Connect Gemini"). Making one
+   * replaces the last (its old address stops at once). The secret is returned once and only its hash is kept.
+   *
+   * @param bearer - The PC's device token.
+   * @param body - `{ action: "create" | "revoke" | "status" }`.
+   * @returns The status, plus the new secret after "create"; or an error.
+   */
+  async geminiConnector(bearer: string | undefined, body: unknown): Promise<(GeminiConnectorStatus & { secret?: string }) | HubError> {
+    const d = await this.deviceForToken(bearer);
+    if (!d) return fail(401, "Unknown device.");
+    if (d.kind !== "pc") return fail(403, "Only a PC makes the Gemini connector.");
+    const action = body && typeof body === "object" ? (body as Record<string, unknown>).action : undefined;
+    if (action === "create") {
+      if (!this.limits.take(`gemini:${d.id}`, LIMITS.pairStart)) return fail(429, "Too many tries.");
+      const secret = randomB64url(32);
+      const row: GeminiConnectorRow = { hash: await sha256Hex(secret), deviceId: d.id, createdAt: this.now(), submissions: 0 };
+      this.store.setSetting(GEMINI_CONNECTOR, JSON.stringify(row));
+      this.audit("gemini-on", { deviceId: d.id });
+      return { ...this.geminiStatus(d.id), secret };
+    }
+    if (action === "revoke") {
+      if (this.geminiRow()) this.audit("gemini-off", { deviceId: d.id });
+      this.store.setSetting(GEMINI_CONNECTOR, undefined);
+      return this.geminiStatus(d.id);
+    }
+    if (action === "status") return this.geminiStatus(d.id);
+    return fail(400, "action must be create, revoke or status.");
+  }
+
+  private geminiStatus(deviceId: string): GeminiConnectorStatus {
+    const r = this.geminiRow();
+    if (!r) return { on: false, mine: false, submissions: 0 };
+    return { on: true, mine: r.deviceId === deviceId, createdAt: r.createdAt, ...(r.lastAt ? { lastAt: r.lastAt } : {}), submissions: r.submissions };
+  }
+
+  /**
+   * Whether a secret from a Gemini connector address is the current one (compared by hash).
+   *
+   * @param secret - The secret from the address or the `Authorization` header.
+   * @returns True when it opens the Gemini connector.
+   */
+  async geminiVerify(secret: string): Promise<boolean> {
+    const r = this.geminiRow();
+    if (!r || !/^[\w-]{20,100}$/.test(secret)) return false;
+    return (await sha256Hex(secret)) === r.hash;
+  }
+
+  /**
+   * The Gemini connector's `kesher_submit_research`: a checked submission is packed, cut into parts, each part sealed
+   * with the hub's own key to the PC that made the connector, queued (kept up to 7 days while that PC is off) and
+   * delivered at once when it is on. The text is in plain form here, in memory, for this call only; the hub keeps its
+   * key (a hash) to answer a repeat, and a count and time for the PC's status card.
+   *
+   * @param sub - The checked submission (research-submit.ts `parseResearchSubmission`).
+   * @returns Where it went and whether it was delivered now (or was a repeat), or an error in words.
+   */
+  async submitResearch(sub: ResearchSubmission): Promise<{ subId: string; pc: string; delivered: boolean; parts: number; duplicate: boolean } | { error: string }> {
+    if (this.paused) return { error: "The hub is paused." };
+    const row = this.geminiRow();
+    const pc = row ? this.store.device(row.deviceId) : undefined;
+    if (!row || !pc) return { error: "The Gemini connector is not set up (KesherAI › Settings › Kesher Cloud › Connect Gemini)." };
+    const key = await researchKey(sub);
+    let seen: string[] = [];
+    try {
+      const x = JSON.parse(this.store.getSetting(RESEARCH_SEEN) ?? "[]") as unknown;
+      if (Array.isArray(x)) seen = x.filter((k): k is string => typeof k === "string");
+    } catch {
+      /* a broken list starts again */
+    }
+    if (seen.includes(key)) return { subId: key.slice(0, 16), pc: pc.name, delivered: false, parts: 0, duplicate: true };
+    if (!this.limits.take(`research:${row.deviceId}`, LIMITS.task)) return { error: "Too many research results in an hour; try again later." };
+    const parts = await packResearch(sub);
+    if (!parts) return { error: "The submission is too big even packed; shorten the report." };
+    const hubKey = await this.ownKey();
+    if (!hubKey) return { error: "The hub has no key yet." };
+    const subId = randomB64url(12);
+    const t = this.now();
+    let delivered = true;
+    for (const [part, data] of parts.entries()) {
+      const env = await sealMessage({ from: "hub", to: pc.id, kind: "research_part" }, { type: "research_part", subId, part, parts: parts.length, data }, hubKey.privateKey, pc.publicKey);
+      this.store.enqueue({ id: env.id, to: pc.id, from: "hub", kind: "research_part", expiresAt: t + env.ttl * 1000, env: JSON.stringify(env), createdAt: t + part });
+      delivered = this.sockets.send(pc.id, { t: "deliver", env }) && delivered;
+    }
+    this.store.setSetting(RESEARCH_SEEN, JSON.stringify([...seen, key].slice(-50)));
+    this.store.setSetting(GEMINI_CONNECTOR, JSON.stringify({ ...row, lastAt: t, submissions: row.submissions + 1 }));
+    this.audit("mcp-kesher_submit_research", { deviceId: pc.id });
+    return { subId, pc: pc.name, delivered, parts: parts.length, duplicate: false };
   }
 
   // ---- upkeep ----
