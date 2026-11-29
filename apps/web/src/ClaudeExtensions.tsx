@@ -51,6 +51,9 @@ export interface Plug {
   };
   hooks: "none" | "needs-approval" | "approved";
   hooksHash: string;
+  /** The plugin's MCP servers stay off until approved on the same card as the hooks. */
+  mcp: "none" | "needs-approval" | "approved";
+  mcpHash: string;
   warnings: string[];
 }
 
@@ -157,7 +160,7 @@ export function ClaudeExtensions() {
         <div key={p.name} className="mcp-row">
           <div className="row">
             <strong className="grow" dir="auto">{p.name} {p.version && <span className="muted small mono">v{p.version}</span>}</strong>
-            {p.hooks === "needs-approval" && <span className="pill warn">{L("hooks מחכים לאישור", "Hooks need approval")}</span>}
+            {(p.hooks === "needs-approval" || p.mcp === "needs-approval") && <span className="pill warn">{p.hooks === "needs-approval" ? L("hooks מחכים לאישור", "Hooks need approval") : L("שרתי MCP מחכים לאישור", "MCP servers need approval")}</span>}
             <label className="row small">
               <input type="checkbox" checked={p.enabled} disabled={remote || !!busy} onChange={(e) => void act("en", () => api(`/api/claude-plugins/${p.name}/enable`, { method: "POST", body: { enabled: e.target.checked } }))} />
               {p.enabled ? L("פעיל", "On") : L("כבוי", "Off")}
@@ -267,7 +270,9 @@ function ExtensionForm({ ext, onClose, onSaved }: { ext: Ext; onClose: () => voi
 function PluginView({ plugin: p, remote, onClose, onChanged }: { plugin: Plug; remote: boolean; onClose: () => void; onChanged: () => Promise<void> }) {
   const hooks = p.adds.hooks;
   const used = hooks.filter((h) => h.used);
-  const call = async (body: { approve: boolean; hash?: string }) => {
+  const needs = (used.length > 0 && p.hooks === "needs-approval") || p.mcp === "needs-approval";
+  const approved = !needs && ((used.length > 0 && p.hooks === "approved") || p.mcp === "approved");
+  const call = async (body: { approve: boolean; hash?: string; mcpHash?: string }) => {
     try {
       await api(`/api/claude-plugins/${p.name}/hooks`, { method: "POST", body });
       await onChanged();
@@ -288,21 +293,38 @@ function PluginView({ plugin: p, remote, onClose, onChanged }: { plugin: Plug; r
         {part(L("כישורים", "Skills"), p.adds.skills.map((s) => [s.name, s.description]))}
         {part(L("פקודות", "Commands"), p.adds.commands.map((c) => [`/${c.command}${c.hint ? ` ${c.hint}` : ""}`, c.title]))}
         {part(L("סוכנים", "Agents"), p.adds.agents.map((a) => [`@${a.name}`, a.description]))}
-        {part(L("שרתי MCP", "MCP servers"), p.adds.mcp.map((m) => [m.name, m.target]))}
-        {hooks.length > 0 && (
+        {(hooks.length > 0 || p.adds.mcp.length > 0) && (
           <div className="stack claude-hooks">
-            <strong>{L("Hooks", "Hooks")} · {hooks.length}</strong>
-            <p className="small" dir="auto">{L("Hook הוא פקודה שרצה במחשב בזמן עבודה בצ'אט. הוא ירוץ רק אחרי שתאשרו בדיוק את הפקודות האלה.", "A hook is a command that runs on this computer while you chat. It runs only after you approve exactly these commands.")}</p>
-            <ul className="list">
-              {hooks.map((h, i) => (
-                <li key={i}>
-                  <span className="pill">{h.event}{h.matcher ? ` · ${h.matcher}` : ""}</span> <span className="muted small">{h.used ? `${Math.round(h.timeoutMs / 1000)}s` : L("לא בשימוש ב-KesherAI", "not used by KesherAI")}</span>
-                  <code className="small mcp-found-cmd" dir="ltr">{h.command}</code>
-                </li>
-              ))}
-            </ul>
-            {used.length > 0 && p.hooks === "approved" && <div className="row"><span className="pill good">{L("אושרו", "Approved")}</span>{!remote && <button type="button" onClick={() => void call({ approve: false })}>{L("בטל אישור", "Withdraw approval")}</button>}</div>}
-            {used.length > 0 && p.hooks === "needs-approval" && (remote ? <p className="muted small">{L("האישור נעשה במחשב.", "Approval happens on the PC.")}</p> : <div className="row"><button type="button" className="primary" onClick={() => void call({ approve: true, hash: p.hooksHash })}>{L("אשר הרצה של הפקודות האלה", "Approve running these commands")}</button></div>)}
+            {p.adds.mcp.length > 0 && (
+              <>
+                <strong>{L("שרתי MCP", "MCP servers")} · {p.adds.mcp.length}</strong>
+                <p className="small" dir="auto">{L("שרת MCP הוא תוכנה שרצה במחשב (או כתובת שמתחברים אליה). הוא יופעל רק אחרי שתאשרו בדיוק את השרתים האלה.", "An MCP server is a program that runs on this computer (or an address it connects to). It starts only after you approve exactly these servers.")}</p>
+                <ul className="list">
+                  {p.adds.mcp.map((m) => (
+                    <li key={m.name}>
+                      <span className="pill">{m.name}</span> <span className="muted small">{m.transport}</span>
+                      <code className="small mcp-found-cmd" dir="ltr">{m.target}</code>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {hooks.length > 0 && (
+              <>
+                <strong>{L("Hooks", "Hooks")} · {hooks.length}</strong>
+                <p className="small" dir="auto">{L("Hook הוא פקודה שרצה במחשב בזמן עבודה בצ'אט. הוא ירוץ רק אחרי שתאשרו בדיוק את הפקודות האלה.", "A hook is a command that runs on this computer while you chat. It runs only after you approve exactly these commands.")}</p>
+                <ul className="list">
+                  {hooks.map((h, i) => (
+                    <li key={i}>
+                      <span className="pill">{h.event}{h.matcher ? ` · ${h.matcher}` : ""}</span> <span className="muted small">{h.used ? `${Math.round(h.timeoutMs / 1000)}s` : L("לא בשימוש ב-KesherAI", "not used by KesherAI")}</span>
+                      <code className="small mcp-found-cmd" dir="ltr">{h.command}</code>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            {approved && <div className="row"><span className="pill good">{L("אושרו", "Approved")}</span>{!remote && <button type="button" onClick={() => void call({ approve: false })}>{L("בטל אישור", "Withdraw approval")}</button>}</div>}
+            {needs && (remote ? <p className="muted small">{L("האישור נעשה במחשב.", "Approval happens on the PC.")}</p> : <div className="row"><button type="button" className="primary" onClick={() => void call({ approve: true, ...(used.length > 0 ? { hash: p.hooksHash } : {}), ...(p.mcp !== "none" ? { mcpHash: p.mcpHash } : {}) })}>{L("אשר הרצה של מה שמופיע כאן", "Approve running what is shown here")}</button></div>)}
           </div>
         )}
         {p.warnings.length > 0 && <ul className="list small muted">{p.warnings.map((w) => <li key={w} dir="ltr">{w}</li>)}</ul>}

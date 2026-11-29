@@ -84,7 +84,7 @@ test("importing the chosen items gives a result for each: works, partly (with wh
   assert.equal(extServers.get("ext-notes-ext")!.enabled, false);
   assert.equal(results["marketplace:market"]!.status, "works");
   assert.equal(results["plugin:acme"]!.status, "partly");
-  assert.match(results["plugin:acme"]!.why!, /hooks do not run until you approve/);
+  assert.match(results["plugin:acme"]!.why!, /hooks and MCP servers do not run until you approve/);
   assert.equal(results["skill:pdf-fill"]!.status, "works");
   assert.equal(results["skill:broken"]!.status, "not");
   assert.equal(results["skill:ghost"]!.status, "not");

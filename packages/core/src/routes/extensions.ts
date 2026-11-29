@@ -76,11 +76,17 @@ export async function extensionRoutes(app: FastifyInstance, s: KesherServices): 
   });
 
   // Hooks run only after this: the page shows the exact commands, and sends back the hash of what was shown.
-  app.post<{ Params: { name: string }; Body: { approve?: boolean; hash?: string } }>("/api/claude-plugins/:name/hooks", async (req, reply) => {
+  // One approval card for what a plugin runs on this computer: its hooks (`hash`) and its MCP servers (`mcpHash`).
+  app.post<{ Params: { name: string }; Body: { approve?: boolean; hash?: string; mcpHash?: string } }>("/api/claude-plugins/:name/hooks", async (req, reply) => {
     if (refuse(req)) return reply.code(403).send({ error: localOnly });
     return guarded(reply, async () => {
-      if (req.body?.approve === false) await s.claudePlugins.revokeHooks(req.params.name);
-      else await s.claudePlugins.approveHooks(req.params.name, String(req.body?.hash ?? ""));
+      if (req.body?.approve === false) {
+        await s.claudePlugins.revokeHooks(req.params.name);
+        await s.claudePlugins.revokeMcp(req.params.name);
+        return { ok: true };
+      }
+      if (typeof req.body?.hash === "string") await s.claudePlugins.approveHooks(req.params.name, req.body.hash);
+      if (typeof req.body?.mcpHash === "string") await s.claudePlugins.approveMcp(req.params.name, req.body.mcpHash);
       return { ok: true };
     });
   });

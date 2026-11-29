@@ -275,7 +275,8 @@ export async function importFromClaude(d: ImportDeps, ids: string[]): Promise<Im
     if (!has(id)) continue;
     try {
       const info = await d.plugins.installFolder(p.dir);
-      done(id, info.hooks === "needs-approval" ? "partly" : "works", info.hooks === "needs-approval" ? "Installed. Its hooks do not run until you approve them." : undefined);
+      const waits = info.hooks === "needs-approval" || info.mcp === "needs-approval";
+      done(id, waits ? "partly" : "works", waits ? "Installed. Its hooks and MCP servers do not run until you approve them." : undefined);
     } catch (err) {
       done(id, "not", err instanceof PluginError ? err.message : (err as Error).message);
     }

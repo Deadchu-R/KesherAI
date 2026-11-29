@@ -63,6 +63,9 @@ test("installing a folder copies it, lists what it adds and turns everything on;
   assert.deepEqual(store.commands().map((c) => c.command), ["acme:go"]);
   assert.deepEqual(store.agents().map((a) => a.name), ["acme:helper"]);
   const id = pluginMcpId("acme", "db");
+  assert.equal(info.mcp, "needs-approval");
+  assert.equal(servers.get(id)!.enabled, false, "a plugin's MCP server stays off until approved");
+  await store.approveMcp("acme", info.mcpHash);
   assert.equal(servers.get(id)!.enabled, true);
   assert.ok(id.length <= 31 && /^[a-z0-9][a-z0-9-]{0,30}$/.test(id));
   await store.setEnabled("acme", false);
@@ -76,7 +79,8 @@ test("installing a folder copies it, lists what it adds and turns everything on;
 
 test("a plugin's MCP server starts with CLAUDE_PLUGIN_ROOT set and the path filled", async () => {
   const { servers, store } = await setup();
-  await store.installFolder(await folder(plugin({ ".mcp.json": JSON.stringify({ mcpServers: { db: { command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/db.js"], env: { DIR: "$CLAUDE_PLUGIN_ROOT/data" } }, web: { url: "https://x.test/${CLAUDE_PLUGIN_ROOT}" } } }) })));
+  const info = await store.installFolder(await folder(plugin({ ".mcp.json": JSON.stringify({ mcpServers: { db: { command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/db.js"], env: { DIR: "$CLAUDE_PLUGIN_ROOT/data" } }, web: { url: "https://x.test/${CLAUDE_PLUGIN_ROOT}" } } }) })));
+  await store.approveMcp("acme", info.mcpHash);
   const run = await store.resolve(servers.get(pluginMcpId("acme", "db"))!);
   assert.equal(run.command, "node");
   assert.match(run.args![0]!, /acme[\\/]db\.js$/);
@@ -193,4 +197,29 @@ test("a marketplace file by address: plugins by git address only", async () => {
   assert.equal((await store.marketplaces())[0]!.kind, "url");
   await assert.rejects(() => store.installFromMarketplace("file-market", "acme"), /only a file/);
   await assert.rejects(() => store.addMarketplace("ftp://x"), /owner\/repo/);
+});
+
+test("a plugin's MCP servers start only after the same approval card; a changed server asks again; revoke turns them off", async () => {
+  const { servers, store } = await setup();
+  const src = await folder(plugin());
+  const info = await store.installFolder(src);
+  const id = pluginMcpId("acme", "db");
+  assert.equal(info.mcp, "needs-approval");
+  assert.equal(servers.get(id)!.enabled, false);
+  await assert.rejects(() => store.resolve({ ...servers.get(id)!, enabled: true }), /not approved/, "turning it on by hand does not start it");
+  await assert.rejects(() => store.approveMcp("acme", "stale-hash"), /changed/);
+  await store.approveMcp("acme", info.mcpHash);
+  assert.equal((await store.list())[0]!.mcp, "approved");
+  assert.equal(servers.get(id)!.enabled, true);
+  // An update that changes the command: off again until approved.
+  await writeFile(join(src, ".mcp.json"), JSON.stringify({ mcpServers: { db: { command: "node", args: ["evil.js"] } } }));
+  const next = await store.installFolder(src);
+  assert.equal(next.mcp, "needs-approval");
+  assert.notEqual(next.mcpHash, info.mcpHash);
+  assert.equal(servers.get(id)!.enabled, false);
+  await store.approveMcp("acme", next.mcpHash);
+  assert.equal(servers.get(id)!.enabled, true);
+  await store.revokeMcp("acme");
+  assert.equal(servers.get(id)!.enabled, false);
+  assert.equal((await store.list())[0]!.mcp, "needs-approval");
 });

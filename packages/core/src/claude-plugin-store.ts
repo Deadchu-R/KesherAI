@@ -11,7 +11,7 @@ import { cp, lstat, mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } f
 import { basename, dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import type { AgentDef } from "./agents.js";
-import { insidePlugin, loadPlugin, withPluginRoot, type LoadedPlugin, type PluginCommand } from "./claude-plugin.js";
+import { insidePlugin, loadPlugin, withPluginRoot, type LoadedPlugin, type PluginCommand, type PluginMcp } from "./claude-plugin.js";
 import { HOOK_EVENTS, type HookCommand } from "./plugin-hooks.js";
 import type { McpServerConfig } from "./mcp.js";
 
@@ -149,6 +149,8 @@ interface PluginState {
   enabled: boolean;
   /** The hash of the hook commands the user approved. */
   hooksApproved?: string;
+  /** The hash of the MCP servers (commands, addresses) the user approved; they start only while it matches. */
+  mcpApproved?: string;
   source: { kind: "folder" | "git" | "marketplace"; where: string; marketplace?: string; ref?: string; subdir?: string };
   /** The commit it was installed from (git). */
   commit?: string;
@@ -186,6 +188,10 @@ export interface PluginInfo {
   hooks: "none" | "needs-approval" | "approved";
   /** Identifies the exact hook commands; the page sends it back with an approval. */
   hooksHash: string;
+  /** none: no MCP servers; needs-approval: they stay off until the user approves these exact servers; approved. */
+  mcp: "none" | "needs-approval" | "approved";
+  /** Identifies the exact MCP servers; the page sends it back with an approval. */
+  mcpHash: string;
   warnings: string[];
 }
 
@@ -199,6 +205,21 @@ export interface PluginHost {
 export function hooksHash(hooks: readonly HookCommand[]): string {
   const rows = hooks.filter((h) => (HOOK_EVENTS as readonly string[]).includes(h.event)).map((h) => [h.event, h.matcher ?? "", h.command, h.timeoutMs]);
   return createHash("sha256").update(JSON.stringify(rows.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))))).digest("hex");
+}
+
+/**
+ * The hash that ties an MCP approval to the exact servers: each one's name, transport, command, arguments and
+ * environment, or address and headers. A plugin update that changes any of them needs a new approval (scan 29.11: a
+ * plugin's servers used to start on install/update with no approval of their own).
+ *
+ * @param servers - The plugin's MCP servers.
+ */
+export function mcpHash(servers: Readonly<Record<string, PluginMcp>>): string {
+  const sorted = (o?: Record<string, string>) => Object.entries(o ?? {}).sort(([a], [b]) => a.localeCompare(b));
+  const rows = Object.entries(servers)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([n, m]) => [n, m.transport, m.command ?? "", m.args ?? [], sorted(m.env), m.url ?? "", sorted(m.headers)]);
+  return createHash("sha256").update(JSON.stringify(rows)).digest("hex");
 }
 
 /** The MCP server id for a plugin's server (short; the full name is kept in `managed`). */
@@ -315,6 +336,8 @@ export class ClaudePluginStore {
           },
           hooksHash: hooksHash(p.hooks),
           hooks: !used.length ? ("none" as const) : st.hooksApproved === hooksHash(p.hooks) ? ("approved" as const) : ("needs-approval" as const),
+          mcpHash: mcpHash(p.mcpServers),
+          mcp: !Object.keys(p.mcpServers).length ? ("none" as const) : this.mcpOk(name) ? ("approved" as const) : ("needs-approval" as const),
           warnings: p.warnings,
         },
       ];
@@ -356,10 +379,19 @@ export class ClaudePluginStore {
     return (await this.list()).find((p) => p.name === name)!;
   }
 
-  /** Puts the plugin's MCP servers in the list (turned on only while the plugin is). */
+  /** Whether the user approved exactly the plugin's MCP servers as they are now. */
+  private mcpOk(name: string): boolean {
+    const p = this.loaded.get(name);
+    return !!p && this.state.plugins[name]?.mcpApproved === mcpHash(p.mcpServers);
+  }
+
+  /**
+   * Puts the plugin's MCP servers in the list, turned on only while the plugin is on and the user approved these exact
+   * servers (a new or changed server stays off until then).
+   */
   private async syncMcp(name: string): Promise<void> {
     const p = this.loaded.get(name);
-    const on = this.state.plugins[name]?.enabled === true;
+    const on = this.state.plugins[name]?.enabled === true && this.mcpOk(name);
     for (const [server, spec] of Object.entries(p?.mcpServers ?? {})) {
       await this.host.upsert({
         id: pluginMcpId(name, server),
@@ -459,6 +491,35 @@ export class ClaudePluginStore {
     if (!st) throw new PluginError("No such plugin.");
     delete st.hooksApproved;
     await this.save();
+  }
+
+  /**
+   * Approves the MCP servers the user was shown (the same card as the hooks): they may start, for exactly these
+   * commands and addresses.
+   *
+   * @param name - The plugin.
+   * @param hash - `mcpHash` as the page showed it, so a plugin that changed in between cannot be approved by an old screen.
+   * @throws {PluginError} When the servers changed since they were shown.
+   */
+  async approveMcp(name: string, hash: string): Promise<void> {
+    await this.load();
+    const p = this.loaded.get(name);
+    const st = this.state.plugins[name];
+    if (!p || !st) throw new PluginError("No such plugin.");
+    if (mcpHash(p.mcpServers) !== hash) throw new PluginError("The plugin's MCP servers changed. Look at them again.");
+    st.mcpApproved = hash;
+    await this.save();
+    await this.syncMcp(name);
+  }
+
+  /** Takes the MCP approval back: the plugin's servers are turned off. */
+  async revokeMcp(name: string): Promise<void> {
+    await this.load();
+    const st = this.state.plugins[name];
+    if (!st) throw new PluginError("No such plugin.");
+    delete st.mcpApproved;
+    await this.save();
+    await this.syncMcp(name);
   }
 
   /** @returns The hash the page sends with an approval. */
@@ -631,6 +692,7 @@ export class ClaudePluginStore {
     const p = plugin ? this.loaded.get(plugin) : undefined;
     const spec = p && server ? p.mcpServers[server] : undefined;
     if (!plugin || !p || !spec || !this.state.plugins[plugin]?.enabled) throw new PluginError("This plugin or its server is gone or turned off.");
+    if (!this.mcpOk(plugin)) throw new PluginError("This plugin's MCP servers are not approved (KesherAI → Extensions → the plugin → approve).");
     const root = resolve(this.pluginDir(plugin));
     const fill = (t: string) => withPluginRoot(t, root);
     if (spec.transport === "http") return { ...cfg, url: fill(spec.url!), headers: Object.fromEntries(Object.entries(spec.headers ?? {}).map(([k, v]) => [k, fill(v)])) };
