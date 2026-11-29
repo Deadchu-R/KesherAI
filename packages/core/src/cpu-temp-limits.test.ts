@@ -9,16 +9,16 @@ const pick = (name: string) => {
 };
 
 test("known desktop processors: stop 10 under Tjmax, slow 15 under, resume 20 under", () => {
-  assert.deepEqual(pick("AMD Ryzen 9 9950X3D 16-Core Processor"), [95, 80, 85, 75, "table"]);
-  assert.deepEqual(pick("AMD Ryzen 9 7950X3D 16-Core Processor"), [89, 74, 79, 69, "table"]);
-  assert.deepEqual(pick("AMD Ryzen 7 9700X 8-Core Processor"), [95, 80, 85, 75, "table"]);
-  assert.deepEqual(pick("AMD Ryzen 7 5800X3D 8-Core Processor"), [90, 75, 80, 70, "table"]);
-  assert.deepEqual(pick("Intel(R) Core(TM) i9-14900K"), [100, 85, 90, 80, "table"]);
-  assert.deepEqual(pick("Intel(R) Core(TM) Ultra 9 285K"), [100, 85, 90, 80, "table"]);
+  assert.deepEqual(pick("AMD Ryzen 9 9950X3D 16-Core Processor"), [95, 80, 84, 75, "table"]);
+  assert.deepEqual(pick("AMD Ryzen 9 7950X3D 16-Core Processor"), [89, 74, 78, 69, "table"]);
+  assert.deepEqual(pick("AMD Ryzen 7 9700X 8-Core Processor"), [95, 80, 84, 75, "table"]);
+  assert.deepEqual(pick("AMD Ryzen 7 5800X3D 8-Core Processor"), [90, 75, 79, 70, "table"]);
+  assert.deepEqual(pick("Intel(R) Core(TM) i9-14900K"), [100, 85, 89, 80, "table"]);
+  assert.deepEqual(pick("Intel(R) Core(TM) Ultra 9 285K"), [100, 85, 89, 80, "table"]);
 });
 
 test("laptops and unknown processors get the conservative default", () => {
-  const dflt = [undefined, 80, 85, 75, "default"];
+  const dflt = [undefined, 80, 84, 75, "default"];
   assert.deepEqual(pick("AMD Ryzen AI 9 HX 370 w/ Radeon 890M"), dflt);
   assert.deepEqual(pick("AMD Ryzen 9 7945HX3D 16-Core Processor"), dflt);
   assert.deepEqual(pick("Intel(R) Core(TM) i7-13700H"), dflt);
@@ -32,12 +32,12 @@ test("auto uses the spec's limits and slow point; manual keeps the numbers", () 
   const manual: GuardConfig = { ...GUARD_DEFAULTS, maxCpuPercent: 0, maxCpuTemp: 90, resumeCpuTemp: 80 };
   const lim = cpuTempLimits("AMD Ryzen 9 9950X3D 16-Core Processor");
   const auto = withAutoCpuTemp({ ...manual, cpuTempAuto: true }, lim);
-  assert.deepEqual([auto.maxCpuTemp, auto.resumeCpuTemp, auto.slowCpuTemp], [85, 75, 80]);
+  assert.deepEqual([auto.maxCpuTemp, auto.resumeCpuTemp, auto.slowCpuTemp], [84, 75, 80]);
   assert.equal(withAutoCpuTemp(manual, lim), manual, "auto off: untouched");
-  // 82 °C: manual is still ok, automatic is already slowing; 85 stops (manual stops at 90).
+  // 82 °C: manual is still ok, automatic is already slowing; 84 stops (manual stops at 90).
   assert.equal(cpuStage({ ...read, cpuTemp: 82 }, manual), "ok");
   assert.equal(cpuStage({ ...read, cpuTemp: 82 }, auto), "slow");
-  assert.equal(cpuStage({ ...read, cpuTemp: 85 }, auto), "hold");
+  assert.equal(cpuStage({ ...read, cpuTemp: 84 }, auto), "hold");
   assert.equal(cpuStage({ ...read, cpuTemp: 79 }, auto, "hold"), "hold");
   assert.equal(cpuStage({ ...read, cpuTemp: 74 }, auto, "hold"), "ok");
   assert.ok(systemHold({ ...read, cpuTemp: 86 }, auto));
@@ -48,7 +48,7 @@ test("the guard applies the automatic limits for its own processor", async () =>
   let temp = 82;
   const mk = (auto: boolean) => new GpuGuard(() => ({ ...GUARD_DEFAULTS, maxCpuPercent: 0, cpuTempAuto: auto }), async () => { throw new Error("no card"); }, () => undefined, Object.assign(async () => temp, { cheap: true }), undefined, "Intel(R) Core(TM) i9-14900K");
   const g = mk(true);
-  assert.deepEqual([g.status().cpuLimits.stopAt, g.status().cpuLimits.source], [90, "table"]);
+  assert.deepEqual([g.status().cpuLimits.stopAt, g.status().cpuLimits.source], [89, "table"]);
   await g.check();
   assert.equal(g.status().cpuStage, "ok", "82 °C is under slow 85 for Intel desktop");
   temp = 86;

@@ -4,7 +4,7 @@
  *
  * Sources: AMD product pages (amd.com, "Max. Operating Temperature": Ryzen 5000 90 °C, Ryzen 7000 X3D 89 °C, other Ryzen
  * 7000 and all Ryzen 9000 95 °C) and Intel ARK (TJUNCTION 100 °C for Core 12th-14th gen and Core Ultra desktop). Zen 5
- * boosts toward Tjmax, so 85-90 °C sustained under full load is normal there; that is why the stop point is 10 °C under it, which also leaves headroom for the user's own work.
+ * boosts toward Tjmax, so 85-90 °C sustained under full load is normal there; that is why the stop point is 11 °C under it (Roee 29.11: never past 84 °C on his 9950X3D), which also leaves headroom for the user's own work.
  */
 
 /** The limits the guard uses (°C). */
@@ -22,7 +22,7 @@ export interface CpuTempLimits {
 }
 
 /** For an unknown processor, and for laptops (their Tjmax often differs): conservative values (slow 80, stop 85, resume 75). */
-const FALLBACK: CpuTempLimits = { slowAt: 80, stopAt: 85, resumeAt: 75, source: "default" };
+const FALLBACK: CpuTempLimits = { slowAt: 80, stopAt: 84, resumeAt: 75, source: "default" };
 
 /** Laptop (mobile) model names: "Ryzen AI", Ryzen 4-digit numbers ending U/H/HS/HX/HX3D/C, Intel numbers ending U/H/HX/HK/HS/P/V/Y/G#. */
 const MOBILE = /Ryzen\s+AI\b|Ryzen\s+[3579]\s+\d{4}(?:U|H|HS|HX|HX3D|C)\b|(?:i[3579]-\d{4,5}|Ultra\s+[3579]\s+\d{3})(?:U|H|HX|HK|HS|P|V|Y|G\d)\b/i;
@@ -49,8 +49,8 @@ function tjmaxOf(name: string): number | undefined {
 }
 
 /**
- * The temperature limits for a processor: from the table when it is a known desktop model (stop 10 °C under Tjmax,
- * slow 15 under, resume 20 under), else the safe default (slow 80, stop 85, resume 75).
+ * The temperature limits for a processor: from the table when it is a known desktop model (stop 11 °C under Tjmax,
+ * slow 15 under, resume 20 under), else the safe default (slow 80, stop 84, resume 75).
  *
  * @param cpuName - `os.cpus()[0].model`.
  */
@@ -59,5 +59,5 @@ export function cpuTempLimits(cpuName: string): CpuTempLimits {
   if (MOBILE.test(name)) return FALLBACK;
   const tjmax = tjmaxOf(name);
   if (tjmax === undefined) return FALLBACK;
-  return { tjmax, slowAt: tjmax - 15, stopAt: tjmax - 10, resumeAt: tjmax - 20, source: "table" };
+  return { tjmax, slowAt: tjmax - 15, stopAt: tjmax - 11, resumeAt: tjmax - 20, source: "table" };
 }
