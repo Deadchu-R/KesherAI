@@ -10,6 +10,7 @@ import { Tailscale } from "../tailscale.js";
 import { isLocalRequest } from "../auth.js";
 import { currentBusy } from "../busy.js";
 import { heavyGate } from "../heavy-gate.js";
+import { ALREADY_ANSWERED } from "../ask-note.js";
 
 /** Left by Terminate in the data folder: the next start loads no model and starts no ComfyUI (once). */
 export const TERMINATED_FILE = "terminated";
@@ -53,13 +54,22 @@ export async function systemRoutes(app: FastifyInstance, s: KesherServices): Pro
    * Restarts KesherAI on this computer (also from the phone), installing a
    * downloaded update first. The interface then waits for it and reconnects.
    */
-  /** The Approve / Deny buttons on a phone or watch notification (no token: the one-time code is the key). */
-  app.post<{ Params: { code: string }; Querystring: { d?: string } }>("/api/quick-approve/:code", async (req, reply) => {
-    const d = req.query.d === "allow" ? "allow" : req.query.d === "deny" ? "deny" : undefined;
-    if (!d) return reply.code(400).send({ error: "d must be allow or deny" });
-    if (!(await s.notifier.quickDecide(req.params.code, d))) return reply.code(410).send({ error: "This button no longer works: the request was answered or is too old." });
-    return { ok: true };
-  });
+  /**
+   * The buttons of an ask notification on the phone or a watch (ask-note.ts; no token: the one-time code is the key):
+   * Approve / Deny an approval card, Run / Not now an inbox ask (through the inbox's answerRun, as the hub's button),
+   * and an ask_user option. Each code works once, only on its own route, for 15 minutes; a second tap, or a tap after
+   * the ask was answered elsewhere, gets 410 "כבר נענה / Already answered".
+   */
+  for (const route of ["quick-approve", "quick-run", "quick-cancel", "quick-answer"] as const) {
+    app.post<{ Params: { code: string }; Querystring: { d?: string } }>(`/api/${route}/:code`, async (req, reply) => {
+      const d = req.query.d;
+      if (route === "quick-approve" && d !== "allow" && d !== "deny") return reply.code(400).send({ error: "d must be allow or deny" });
+      const r = await s.notifier.quickAsk(route, req.params.code, d);
+      if (r === "answered") return reply.code(410).send({ error: ALREADY_ANSWERED, answered: true });
+      if (r === "gone") return reply.code(410).send({ error: "This button no longer works: the request was answered or is too old." });
+      return { ok: true };
+    });
+  }
 
   /**
    * How loaded the computer is, for watching it from the phone: processor %, memory, each graphics card (load,

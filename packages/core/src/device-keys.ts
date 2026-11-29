@@ -21,6 +21,8 @@ export interface DeviceKey {
   scope?: string;
   /** A guest who signed in with Google: their verified email (guests.ts). */
   email?: string;
+  /** The phone app's language (it says so when it opens), for the notification buttons' labels. */
+  lang?: "he" | "en";
   /** The phone app's UnifiedPush address and Web Push keys (see phone-push.ts). Removed with the device. */
   push?: { endpoint: string; p256dh: string; auth: string };
 }

@@ -50,6 +50,19 @@ export type RunCmd = (cwd: string, args: string[], timeoutMs?: number) => Promis
 /** What a task kept for Claude's own Opus agent shows: it does not run by itself. */
 export const OPUS_WAIT_NOTE = "Waiting for Claude: Claude's own agent takes it (it never runs by itself here).";
 
+/**
+ * A notification that asks to Run a task (an ask notification, ask-note.ts): the phone shows the task's title as the
+ * question with "▶ Run" and "Not now", both answered through {@link TaskInbox.answerRun} (or answerMessage).
+ */
+export interface InboxAskNote {
+  /** The ask's request id (its buttons answer exactly this ask). */
+  requestId: string;
+  /** The question line: the task's title. */
+  question: string;
+  /** When the ask ends (its buttons stop then, or at 15 minutes). */
+  until: number;
+}
+
 /** What the inbox needs from KesherAI (injected, so it can be tested with a local bare repo and a fake agent). */
 export interface TaskInboxDeps {
   /** Settings > Task inbox (already filled with defaults). */
@@ -69,7 +82,12 @@ export interface TaskInboxDeps {
   startAgent: (cwd: string, h: AcpHandlers) => Promise<AcpAgent>;
   board?: TaskBoard;
   /** Tells the user (PC and phone); `path` is where a tap on it goes in the app (default Settings). */
-  notify: (title: string, body: string, opts?: { path?: string; actions?: Array<{ label: string; path: string }>; ref?: string; kind?: RunNoteKind }) => void;
+  notify: (title: string, body: string, opts?: { path?: string; actions?: Array<{ label: string; path: string }>; ref?: string; kind?: RunNoteKind; ask?: InboxAskNote }) => void;
+  /**
+   * Asks that ended since the last save (answered on any device, run, expired, withdrawn): their request ids, so their
+   * notifications are cleared on the phone and their buttons stop working. Absent: nothing is told.
+   */
+  asksClosed?: (requestIds: string[]) => void;
   /**
    * The live progress notification of a running Antigravity task, to the phone app only (inbox-progress.ts); the same
    * `ref` as the task's started and freed-slot notifications, so each one replaces the last. Absent: none.
@@ -392,10 +410,8 @@ export class TaskInbox {
   /** The title of the task that just ended, per executor, until its next queued task was asked about or started. */
   private readonly pendingDone: Partial<Record<QueueExecutor, string>> = {};
   private queueTimer?: ReturnType<typeof setInterval>;
-  /** Counts how often the Antigravity slot was taken: a freed-slot Run button is only good for the slot it was made for. */
-  private slotEpoch = 0;
-  /** The freed-slot notification's one-time Run codes: the task, the slot it belongs to and when it expires. */
-  private readonly quickRuns = new Map<string, { id: string; epoch: number; expires: number }>();
+  /** The asks open at the last save (their request ids), to tell {@link TaskInboxDeps.asksClosed} which ones ended. */
+  private openAskIds = new Set<string>();
   private timer?: ReturnType<typeof setInterval>;
   /** The work loop's one light timer (every {@link LOOP_TICK_MS}): feeds the lines, the standing task, the summary. */
   private loopTimer?: ReturnType<typeof setInterval>;
@@ -1091,6 +1107,7 @@ export class TaskInbox {
   private save(): Promise<void> {
     for (const cb of this.listeners) cb();
     this.noteRunEnds();
+    this.noteClosedAsks();
     const body = JSON.stringify(this.saved, null, 1);
     this.saving = this.saving.then(async () => {
       await mkdir(dirname(this.d.file), { recursive: true });
@@ -1099,6 +1116,27 @@ export class TaskInbox {
       await rename(tmp, this.d.file);
     }).catch(() => undefined);
     return this.saving;
+  }
+
+  /**
+   * Tells which asks ended since the last save (every path that ends an ask saves, or ends a message ask), so their
+   * phone notifications are cleared and their buttons say "Already answered".
+   */
+  private noteClosedAsks(): void {
+    const open = new Set([...this.saved.tasks.flatMap((t) => (t.runAsk ? [t.runAsk.requestId] : [])), ...this.messageAsks.keys()]);
+    const closed = [...this.openAskIds].filter((id) => !open.has(id));
+    this.openAskIds = open;
+    if (closed.length) this.d.asksClosed?.(closed);
+  }
+
+  /**
+   * The phone notification's ask for a task's open run ask (see {@link InboxAskNote}).
+   *
+   * @param t - The task (its `runAsk` must be set).
+   * @returns The ask, or undefined when the task has none.
+   */
+  private askNote(t: InboxTaskView): InboxAskNote | undefined {
+    return t.runAsk ? { requestId: t.runAsk.requestId, question: t.title, until: t.runAsk.until } : undefined;
   }
 
   /**
@@ -2765,11 +2803,14 @@ export class TaskInbox {
     const now = this.now();
     const left = t.runBy === "claude" ? this.cs.dailyCap - this.claudeToday().used : this.s.dailyCap - this.today().used;
     t.runAsk = { requestId: randomBytes(12).toString("hex"), at: now, until: now + (this.d.approvalMs ?? 30 * 60_000), left: Math.max(0, left), ...(next ? { next } : {}) };
+    // Every ask's notification shows the task's title with "▶ Run" / "Not now" (answered through answerRun). A quiet
+    // one (after a task ended) is told by the freed-slot notification instead, with the same buttons.
+    const ask = this.askNote(t);
     if (next) {
-      if (!quiet) this.d.notify("✦ Next in line — Start?", nextInLineTitle(next.done, t.title));
+      if (!quiet) this.d.notify("✦ Next in line — Start?", nextInLineTitle(next.done, t.title), { path: `#/task-inbox/${t.id}`, ...(ask ? { ask } : {}) });
     }
-    else if (t.runBy === "claude") this.d.notify("✳ Run this task in Claude Code?", `${t.id}: ${t.title} · ${t.runAsk.left} left today · uses your Claude limits`, { path: `#/task-inbox/${t.id}` });
-    else this.d.notify("✦ Run this task in Antigravity?", `${t.id}: ${t.title} · ${t.runAsk.left} left today`);
+    else if (t.runBy === "claude") this.d.notify("✳ Run this task in Claude Code?", `${t.id}: ${t.title} · ${t.runAsk.left} left today · uses your Claude limits`, { path: `#/task-inbox/${t.id}`, ...(ask ? { ask } : {}) });
+    else this.d.notify("✦ Run this task in Antigravity?", `${t.id}: ${t.title} · ${t.runAsk.left} left today`, { path: `#/task-inbox/${t.id}`, ...(ask ? { ask } : {}) });
     return true;
   }
 
@@ -2819,10 +2860,14 @@ export class TaskInbox {
     const done = (a: "allow" | "deny" | "timeout") => {
       if (!this.messageAsks.delete(ask.requestId)) return;
       clearTimeout(timer);
+      // Its phone notification is cleared (a message ask is not saved, so it is told here).
+      this.openAskIds.delete(ask.requestId);
+      this.d.asksClosed?.([ask.requestId]);
       finish(a);
     };
     this.messageAsks.set(ask.requestId, { ask, info: { title: info.title.slice(0, 200), text: info.text.slice(0, 2000), where: info.where.slice(0, 200) }, done });
-    this.d.notify("✦ Run this in Antigravity?", `${info.title.slice(0, 120)} · ${ask.left} left today`);
+    this.openAskIds.add(ask.requestId);
+    this.d.notify("✦ Run this in Antigravity?", `${info.title.slice(0, 120)} · ${ask.left} left today`, { ask: { requestId: ask.requestId, question: info.title, until: ask.until } });
     return { ask, answer, cancel: () => done("deny") };
   }
 
@@ -2927,8 +2972,6 @@ export class TaskInbox {
     let end!: () => void;
     const active: Active = { id, ...("approvedBy" in how && how.approvedBy === "queue" ? { quiet: true } : {}), done: new Promise<void>((r) => (end = r)) };
     this.active = active;
-    this.slotEpoch++;
-    this.quickRuns.clear();
     await this.save();
     try {
       return await this.begin(t, active, end);
@@ -3540,49 +3583,11 @@ export class TaskInbox {
     }
     const n = freedSlotNote({ ended: { title: ended.title, ok: ended.status === "done" }, ...(r.started ? { started: r.started } : {}), ...(r.asked ? { asked: r.asked } : {}), ...(waiting ? { waiting: waiting.title } : {}) });
     const target = r.asked ? this.saved.tasks.find((x) => x.runAsk?.next && x.title === r.asked) : waiting;
-    // The phone app's notification gets a Run button (it POSTs to this computer, also from anywhere): one code, one task, this slot.
-    const run = target && target.status === "waiting" ? this.quickRunCode(target.id) : undefined;
+    // The phone's notification gets "▶ Run" / "Not now" for that task's ask (answered through answerRun, as the hub's
+    // button; starting any task drops the ask, so a late tap starts nothing and is told "Already answered").
+    const ask = target && target.status === "waiting" ? this.askNote(target) : undefined;
     // The same id as the ended task's progress notification: this one replaces it on the phone.
-    this.d.notify(n.title, n.body, { path: target ? `#/task-inbox/${target.id}` : "#/task-inbox", kind: endKind(ended.status), ...(run ? { actions: [{ label: "▶ Run", path: `api/quick-run/${run}` }] } : {}), ref: progressRef(ended.id) });
-  }
-
-  /**
-   * A one-time code for the freed-slot notification's Run button. It works once, for this task, while this slot stays
-   * free (starting any task voids it) and for 30 minutes at most.
-   *
-   * @param id - The task the button starts.
-   * @returns The code (32 URL-safe characters).
-   */
-  private quickRunCode(id: string): string {
-    const now = this.now();
-    for (const [k, v] of this.quickRuns) if (v.expires < now) this.quickRuns.delete(k);
-    const code = randomBytes(24).toString("base64url");
-    this.quickRuns.set(code, { id, epoch: this.slotEpoch, expires: now + 30 * 60_000 });
-    return code;
-  }
-
-  /**
-   * The freed-slot notification's Run button: starts the next Antigravity task, as the user's own tap, once. The phone
-   * then gets a follow-up notification "<task> started" or why not (e.g. a task is running).
-   *
-   * @param code - The button's code.
-   * @returns Whether the task was started.
-   */
-  async quickRun(code: string): Promise<boolean> {
-    await this.load();
-    const q = this.quickRuns.get(code);
-    this.quickRuns.delete(code);
-    if (!q || q.expires < this.now() || q.epoch !== this.slotEpoch) return false;
-    const t = this.saved.tasks.find((x) => x.id === q.id);
-    if (!t) return false;
-    try {
-      await this.run(q.id, { approvedBy: "notification" });
-      this.d.notify(`🟢 ${t.title.slice(0, 80)} התחילה`, "Antigravity started.", { path: `#/task-inbox/${t.id}` });
-      return true;
-    } catch (e) {
-      this.d.notify("✕ ההרצה לא התחילה", `${(e as Error).message}`.slice(0, 200), { path: `#/task-inbox/${t.id}` });
-      return false;
-    }
+    this.d.notify(n.title, n.body, { path: target ? `#/task-inbox/${target.id}` : "#/task-inbox", kind: endKind(ended.status), ...(ask ? { ask } : {}), ref: progressRef(ended.id) });
   }
 
   /**

@@ -26,6 +26,8 @@ import { busyPrograms, gameFoldersForBusy, inboxBusy, runningPrograms } from "..
 import { TaskInbox, isQuotaError, type RunCmd, type TaskInboxDeps } from "../inbox-runner.js";
 import { writeGuardFor } from "../inbox-policy.js";
 import type { Notifier } from "../notify.js";
+import { inboxAskButtons } from "../notify.js";
+import { inboxRunAnswer } from "../ask-note.js";
 import { commandPlan, findGit, gitPlan, startErrorText } from "../inbox-spawn.js";
 import { findGamesAndStoreApps } from "../pc-games.js";
 import { githubTokenEnv } from "../git-credential.js";
@@ -391,8 +393,13 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
     usage: new UsageLog(join(p.root, "usage-log")),
     helpers: inboxHelpers({ config: p.config, registry: p.registry, ...(p.freeCloud ? { freeCloud: p.freeCloud } : {}), ...(p.localChat ? { localChat: p.localChat } : {}), ...(p.watchdog ? { watchdog: p.watchdog } : {}) }),
     board: p.board,
-    notify: (title, body, opts) => !runNoteAllowed(opts?.kind, p.config.notifications) ? undefined : void p.notifier.send({ title, body, path: opts?.path ?? "#/task-inbox", tags: ["inbox_tray"], ...(opts?.actions ? { actions: opts.actions } : {}), ...(opts?.ref ? { ref: opts.ref } : {}) }).catch(() => undefined),
+    // A note that asks to Run a task is an ask notification (ask-note.ts): the task's title with "▶ Run" / "Not now".
+    // It is sent even when its end-of-run kind is off (it waits for the user's answer, like an approval).
+    notify: (title, body, opts) => opts?.ask ? void p.notifier.ask({ kind: "run", ref: opts.ref ?? `ask-${opts.ask.requestId}`, group: opts.ask.requestId, title, body, question: opts.ask.question, path: opts.path ?? "#/task-inbox", ms: opts.ask.until - Date.now(), buttons: inboxAskButtons(opts.ask.requestId, p.notifier.lang()) }).catch(() => undefined)
+      : !runNoteAllowed(opts?.kind, p.config.notifications) ? undefined : void p.notifier.send({ title, body, path: opts?.path ?? "#/task-inbox", tags: ["inbox_tray"], ...(opts?.actions ? { actions: opts.actions } : {}), ...(opts?.ref ? { ref: opts.ref } : {}) }).catch(() => undefined),
     // A running Antigravity task's live progress: the phone app only (one notification per task, updated in place).
+    // An ask ended (answered anywhere, run, expired): its phone notification is cleared and its buttons stop.
+    asksClosed: (ids) => ids.forEach((id) => p.notifier.askAnswered(id)),
     progress: (n) => void p.notifier.phone({ title: n.title, body: n.body, ref: n.ref, path: `#/task-inbox/${n.taskId}`, tags: ["inbox_tray"], progress: n.progress }).catch(() => undefined),
     busy,
     ...(p.selfWorkDown ? { selfWorkDown: p.selfWorkDown } : {}),
@@ -405,5 +412,7 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
     })(), home: homedir() },
   });
   inbox.start();
+  // The notification's Run / Not now: the same answerRun as the hub's button (a message ask first, as the hub does).
+  p.notifier.runAnswer = inboxRunAnswer(inbox, (why) => void p.notifier.send({ title: "✕ ההרצה לא התחילה / Run did not start", body: why, path: "#/task-inbox", tags: ["warning"] }).catch(() => undefined));
   return inbox;
 }

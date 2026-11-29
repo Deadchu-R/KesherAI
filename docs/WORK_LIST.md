@@ -70,6 +70,15 @@ Finish one category, release it as a set, then the next. PC agents take the smal
    first test with KesherAI's own Claude connector.
    Research r-20261129-05 (Gemini, 29.11) came back thin (no tasks, weak sources): redo on Antigravity with Roee's Run tap,
    or split it into 3 small asks (remote MCP OAuth for a desktop client; .mcpb; Claude Code plugin layout).
+9. **Phone & hub**
+   - ✅ (29.11) Every ask reaches the phone with THE QUESTION and answer buttons (one-time codes, 15 min, single use,
+     phone unlocked): Antigravity / Claude Code waiting for Run → "▶ הרץ / Not now" through answerRun (also the first
+     wait, not only next-in-line); approvals (commands, downloads, consent) → Approve / Deny; ask_user (≤3 options) and
+     sign-in cards → their options; answered elsewhere → cleared on the phone, a late tap says "כבר נענה"; labels in the
+     phone app's language (fallback he); ntfy keeps no text without includeText. `packages/core/src/ask-note.ts`,
+     `notify.ts`, `inbox-runner.ts`, `routes/system.ts`, `server/build-inbox.ts`, `server/build-remote.ts`, `auth.ts`,
+     `routes/notifications.ts`, `apps/web/src/phoneNotify.ts`, Android `ActionReceiver.java`; tests `ask-note.test.ts`.
+   - ⬜ Check on Roee's phone after he updates the app (Run / Not now, Approve / Deny, an ask_user choice, clear on answer).
 
 ## The phone's own on-device model (Roee 28.11 10:56)
 OnePlus 13 (and many recent Android phones) ship Gemini Nano through Android AICore; third-party apps reach it with

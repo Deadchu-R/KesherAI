@@ -6,6 +6,8 @@ import type { PhoneMessage } from "./phone-push.js";
 import { phoneMessage } from "./phone-push.js";
 import { controlNoteDelay } from "./control-live.js";
 import { resultExcerpt } from "./result-excerpt.js";
+import type { AskAction, AskKind, AskLang, AskRoute } from "./ask-note.js";
+import { AskCodes, MAX_ASK_BUTTONS, askButtonPath, askLabel, askQuestionLine } from "./ask-note.js";
 
 /**
  * Notifications: on the phone (ntfy) and on this computer, when a long chat
@@ -38,7 +40,36 @@ export interface Note {
   computerOnly?: boolean;
   /** A progress bar for the phone app (see PhoneMessage `pg`); sent with {@link Notifier.phone}. */
   progress?: { v: number; max: number };
+  /**
+   * An ask's question line (already made safe by askQuestionLine): shown on the user's own devices (the phone app and
+   * this computer) always, and through ntfy (a public server) only with "include text" on. Never kept in the history file.
+   */
+  question?: string;
+  /** False: ntfy gets no buttons (an ask with "Approve / Deny buttons" off); the phone app still gets them. */
+  ntfyButtons?: boolean;
 }
+
+/** One ask notification (see ask-note.ts and {@link Notifier.ask}). */
+export interface AskSpec {
+  kind: AskKind;
+  /** The notification's id on the phone (a chat, or an inbox ask). */
+  ref: string;
+  /** The ask's id for its buttons (default `ref`): {@link Notifier.askAnswered} with it clears the notification. */
+  group?: string;
+  title: string;
+  body: string;
+  /** The raw question (made safe here). */
+  question: string;
+  /** Where a tap on the notification opens. */
+  path: string;
+  /** Up to 3 buttons; none when the matching answer path is missing or buttons are off. */
+  buttons: Array<{ label: string; action: AskAction }>;
+  /** How long the buttons work (at most 15 minutes). */
+  ms?: number;
+}
+
+/** What a button's code did: answered now, already answered (or answered elsewhere), or unknown / too old. */
+export type QuickResult = "ok" | "answered" | "gone";
 
 /** Downloads smaller than this (200 MB) end quietly: a notification is only worth it for a long wait. */
 export const BIG_DOWNLOAD_BYTES = 200 * 1024 ** 2;
@@ -78,17 +109,21 @@ export function downloadNote(job: DownloadEnd): Note | undefined {
   return { title: `ההורדה נכשלה / Download failed: ${name}${cause ? ` — ${cause}` : ""}`, body: (job.error ?? "").slice(0, 200) || "פתחו את KesherAI כדי לנסות שוב / Open KesherAI to try again.", path: "#/models", tags: ["warning"], priority: 4 };
 }
 
-/** How long an Approve / Deny button works. */
-const QUICK_MS = 15 * 60_000;
-
 type Settings = KesherConfig["notifications"];
 
 /** Sends notifications and decides when work is worth one. */
 export class Notifier {
   private started = new Map<string, number>();
   private waiting = new Map<string, NodeJS.Timeout>();
-  /** One-time codes behind the Approve / Deny buttons. */
-  private quick = new Map<string, { convId: string; requestId: string; expires: number }>();
+  /** One-time codes behind every ask's buttons (Approve / Deny, Run / Not now, an ask_user option). */
+  private readonly codes = new AskCodes();
+  /** An ask's group → its notification's id on the phone (to clear it when the ask is answered elsewhere). */
+  private readonly askRefs = new Map<string, string>();
+  /**
+   * Answers an inbox ask from a notification's Run / Not now (set by build-inbox.ts: the inbox's answerRun or
+   * answerMessage, the same path as the hub's Run button). `by` names the notification as the answerer.
+   */
+  runAnswer?: (requestId: string, decision: "allow" | "deny", by: string) => Promise<boolean>;
   /** Last notifications, newest last (for tests and the settings page). */
   readonly sent: Array<Note & { at: number; channels: string[] }> = [];
   /** Chats the user stopped, until their run's end is seen. */
@@ -107,6 +142,10 @@ export class Notifier {
       publicUrl?: () => string | undefined;
       /** Answers an approval request (the Approve / Deny buttons). */
       decide?: (convId: string, requestId: string, decision: "allow" | "deny") => Promise<boolean>;
+      /** Answers a chat's ask_user question (an option button, or a sign-in card's continue / cancel). */
+      answer?: (convId: string, questionId: string, text: string) => Promise<boolean>;
+      /** The phone app's language (as it told this computer), for the buttons' labels; absent: Hebrew. */
+      lang?: () => AskLang | undefined;
       fetch?: typeof fetch;
       /** Keeps the last notifications in this file, so the notifications page still lists them after a restart. */
       history?: string;
@@ -168,38 +207,42 @@ export class Notifier {
     const channels: string[] = [];
     const jobs: Array<Promise<unknown>> = [];
     if (s.desktop && this.opts.desktop) {
-      jobs.push(Promise.resolve(this.opts.desktop(n)).then((shown) => shown && channels.push("desktop"), () => undefined));
+      jobs.push(Promise.resolve(this.opts.desktop(n.question ? { ...n, body: n.body ? `${n.question}\n${n.body}` : n.question } : n)).then((shown) => shown && channels.push("desktop"), () => undefined));
     }
     // The phone app first: when it got the note, ntfy is not sent too (one notification, not two).
-    const inApp = this.opts.app && !n.computerOnly ? await this.opts.app.deliver(phoneMessage(n)).catch(() => false) : false;
+    // The question line goes to the user's own devices; through ntfy only with "include text" on.
+    const own: Note = n.question ? { ...n, body: n.body ? `${n.question}\n${n.body}` : n.question } : n;
+    const pub: Note = s.includeText ? own : n;
+    const inApp = this.opts.app && !n.computerOnly ? await this.opts.app.deliver(phoneMessage(own)).catch(() => false) : false;
     if (inApp) channels.push("app");
     // ntfy only when it is on, and only when the phone app did not get the note (a test follows the same rule:
     // it used to go through ntfy even with ntfy off, which looked as if the app's own notifications did not work).
     if (s.ntfy.enabled && s.ntfy.topic && !inApp && !n.computerOnly) {
       const base = this.opts.publicUrl?.();
+      const actions = n.ntfyButtons === false ? undefined : n.actions;
       const headers: Record<string, string> = { Title: ascii(n.title), Priority: String(n.priority ?? 3) };
       if (n.tags?.length) headers.Tags = n.tags.join(",");
       if (base && n.path) headers.Click = `${base.replace(/\/$/, "")}/${n.path.replace(/^\//, "")}`;
       const server = s.ntfy.server.replace(/\/$/, "");
       const url = `${server}/${encodeURIComponent(s.ntfy.topic)}`;
       // With buttons: ntfy's JSON form (its headers cannot carry the buttons' addresses well).
-      const json = !!base && !!n.actions?.length;
+      const json = !!base && !!actions?.length;
       const request: RequestInit =
-        json && base && n.actions
+        json && base && actions
           ? {
               method: "POST",
               headers: { "content-type": "application/json" },
               body: JSON.stringify({
                 topic: s.ntfy.topic,
                 title: n.title,
-                message: n.body,
+                message: pub.body,
                 priority: n.priority ?? 3,
                 ...(n.tags?.length ? { tags: n.tags } : {}),
                 ...(headers.Click ? { click: headers.Click } : {}),
-                actions: n.actions.map((a) => ({ action: "http", label: a.label, url: `${base.replace(/\/$/, "")}/${a.path.replace(/^\//, "")}`, method: "POST", clear: true })),
+                actions: actions.map((a) => ({ action: "http", label: a.label, url: `${base.replace(/\/$/, "")}/${a.path.replace(/^\//, "")}`, method: "POST", clear: true })),
               }),
             }
-          : { method: "POST", headers, body: n.body };
+          : { method: "POST", headers, body: pub.body };
       jobs.push(
         (this.opts.fetch ?? fetch)(json ? server : url, { ...request, signal: AbortSignal.timeout(15_000) }).then(
           (r) => {
@@ -282,22 +325,20 @@ export class Notifier {
         this.waiting.delete(convId);
         if (control && this.opts.watching?.(convId)) return;
         const approval = e.type === "approval_request";
-        // The phone app sends its buttons to this computer itself, so it needs no internet link.
-        const buttons = approval && s.approveButtons && !!this.opts.decide && (!!this.opts.publicUrl?.() || !!this.opts.app?.hasReceivers());
-        const code = buttons ? this.quickCode(convId, e.requestId) : undefined;
         const what = approval ? (s.includeText && e.preview ? `${e.name}: ${e.preview.replace(/\s+/g, " ").slice(0, 160)}` : e.name) : "";
         // The site or app and the target, only when notes may carry text (otherwise just "the browser" / "the computer").
         const where = control ? (s.includeText ? [control.verb, control.target, control.site ?? control.app].filter(Boolean).join(" · ").slice(0, 160) : control.kind === "browser" ? "the browser" : "the computer") : "";
-        void this.send({
+        void this.ask({
+          kind: approval ? "approve" : "choose",
           title: `Waiting for you: ${title()}`,
           // A sub-agent's step names it (its own "waits for you" note is not sent for an approval: onHelperAsk).
           body: approval ? `${e.helper ? `The sub-agent "${e.helper.title}"` : "The agent"} needs your approval to go on (${control ? where : what}).${control ? " No answer in 5 minutes counts as denied." : ""}` : "The agent asked you a question.",
+          // The question itself: the step's one-line purpose (a download's size, a command's why), or the asked question.
+          question: approval ? `${e.name}: ${e.purpose || e.reason}` : e.question,
           // The chat itself: its card shows the whole step, in context (as Remote Control and Happy do).
           path: `#/c/${convId}`,
           ref: convId,
-          tags: ["raised_hand"],
-          priority: 4,
-          ...(code ? { actions: [{ label: "Approve", path: `api/quick-approve/${code}?d=allow` }, { label: "Deny", path: `api/quick-approve/${code}?d=deny` }] } : {}),
+          buttons: chatAskButtons(convId, e, this.lang()),
         }).catch(() => undefined);
       }, (control ? controlNoteDelay(s.waitingSeconds) : s.waitingSeconds) * 1000);
       t.unref?.();
@@ -413,6 +454,8 @@ export class Notifier {
 
   /** Marks a chat's open "waiting" notes as ended, so the list and the 🔔 do not keep asking. */
   private resolve(convId: string, how: string): void {
+    // Its buttons stop working: a late tap is told "Already answered".
+    this.codes.close(convId);
     let changed = false;
     for (const n of this.sent) {
       if (n.ref !== convId || n.resolved) continue;
@@ -436,27 +479,95 @@ export class Notifier {
     if (note) void this.send(note).catch(() => undefined);
   }
 
-  private quickCode(convId: string, requestId: string): string {
-    const now = Date.now();
-    for (const [k, v] of this.quick) if (v.expires < now) this.quick.delete(k);
-    const code = randomBytes(24).toString("base64url");
-    this.quick.set(code, { convId, requestId, expires: now + QUICK_MS });
-    return code;
+  /**
+   * Sends an ask notification: the question line (made safe by askQuestionLine) and up to 3 one-time buttons. Buttons
+   * are left out when no phone can press them (no phone app connected and no internet link), when an answer path is
+   * missing, and for Approve / Deny when "Approve / Deny buttons" is off; ntfy gets buttons only with that setting on.
+   *
+   * @param a - The ask.
+   * @returns The channels it went to.
+   */
+  async ask(a: AskSpec): Promise<string[]> {
+    const s = this.settings();
+    const group = a.group ?? a.ref;
+    // The phone app sends its buttons to this computer itself, so it needs no internet link.
+    const reach = !!this.opts.publicUrl?.() || !!this.opts.app?.hasReceivers();
+    const allowed = reach && (a.kind !== "approve" || s.approveButtons) && a.buttons.length <= MAX_ASK_BUTTONS && a.buttons.every((b) => this.canAnswer(b.action));
+    let actions: Note["actions"];
+    if (allowed && a.buttons.length) {
+      const codes = this.codes.issue(group, a.buttons.map((b) => b.action), a.ms);
+      actions = a.buttons.map((b, i) => ({ label: b.label, path: askButtonPath(b.action, codes[i]!) }));
+    } else this.codes.close(group);
+    if (group !== a.ref) this.askRefs.set(group, a.ref);
+    const question = askQuestionLine(a.question);
+    return this.send({
+      title: a.title,
+      body: a.body,
+      path: a.path,
+      ref: a.ref,
+      tags: ["raised_hand"],
+      priority: 4,
+      ...(question ? { question } : {}),
+      ...(actions ? { actions, ntfyButtons: s.approveButtons } : {}),
+    });
   }
 
   /**
-   * Answers an approval from a notification's button. Each code works once,
-   * for one request, for 15 minutes.
+   * An ask was answered (here, on the hub, on the PC) or ended: its buttons stop working and its notification is
+   * cleared on the phone.
+   *
+   * @param group - The ask's group (see {@link AskSpec.group}).
+   * @param how - How it ended, for the notifications list.
+   */
+  askAnswered(group: string, how = "answered"): void {
+    this.codes.close(group);
+    const ref = this.askRefs.get(group) ?? group;
+    this.askRefs.delete(group);
+    this.resolve(ref, how);
+  }
+
+  /** @returns The phone app's language for button labels (Hebrew unless the phone said English). */
+  lang(): AskLang {
+    return this.opts.lang?.() === "en" ? "en" : "he";
+  }
+
+  /** Whether this computer can carry out a button's action. */
+  private canAnswer(a: AskAction): boolean {
+    if (a.route === "quick-approve") return !!this.opts.decide;
+    if (a.route === "quick-answer") return !!this.opts.answer;
+    return !!this.runAnswer;
+  }
+
+  /**
+   * A notification's button was pressed: uses its one-time code (once, on its own route, within 15 minutes) and
+   * answers through the same path as the card on screen (an approval, an ask_user answer, the inbox's answerRun).
+   *
+   * @param route - The route the press came in on.
+   * @param code - The button's code.
+   * @param decision - quick-approve's `?d=` (must match the code).
+   * @returns "ok", "answered" (used before or answered elsewhere: the phone is told "Already answered"), or "gone".
+   */
+  async quickAsk(route: AskRoute, code: string, decision?: string): Promise<QuickResult> {
+    const t = this.codes.take(code, route, decision);
+    if (typeof t === "string") return t;
+    const a = t.action;
+    let ok = false;
+    if (a.route === "quick-approve") ok = !!(await this.opts.decide?.(a.convId, a.requestId, a.decision).catch(() => false));
+    else if (a.route === "quick-answer") ok = !!(await this.opts.answer?.(a.convId, a.questionId, a.text).catch(() => false));
+    else ok = !!(await this.runAnswer?.(a.requestId, a.route === "quick-run" ? "allow" : "deny", "notification").catch(() => false));
+    // Nothing waited any more: it was answered or ended elsewhere a moment ago.
+    return ok ? "ok" : "answered";
+  }
+
+  /**
+   * Answers an approval from a notification's button. Each code works once, for one request, for 15 minutes.
    *
    * @param code - The button's code.
-   * @param decision - Approve or deny.
+   * @param decision - Approve or deny (must be the button's own).
    * @returns Whether a waiting request was answered.
    */
   async quickDecide(code: string, decision: "allow" | "deny"): Promise<boolean> {
-    const q = this.quick.get(code);
-    this.quick.delete(code);
-    if (!q || q.expires < Date.now() || !this.opts.decide) return false;
-    return this.opts.decide(q.convId, q.requestId, decision);
+    return (await this.quickAsk("quick-approve", code, decision)) === "ok";
   }
 
   private clearWaiting(convId: string) {
@@ -505,4 +616,46 @@ function ascii(s: string): string {
  */
 export function isInboxRunTitle(title: string): boolean {
   return /^◈ OpenCode Go · /.test(title);
+}
+
+/** A chat event that waits for the user: an approval card or an ask_user question. */
+type ChatAsk = Extract<AgentEvent, { type: "approval_request" }> | Extract<AgentEvent, { type: "question" }>;
+
+/**
+ * The buttons of a chat's ask: Approve / Deny for an approval card; Continue / Cancel for a sign-in card; the options of
+ * an ask_user question when there are 1 to 3 of them (more, a multi-question card or a folder-access ask: none, the
+ * tap opens the chat, where the whole card is).
+ *
+ * @param convId - The chat.
+ * @param e - Its waiting event.
+ * @param lang - The phone's language for the labels.
+ * @returns The buttons.
+ */
+export function chatAskButtons(convId: string, e: ChatAsk, lang: AskLang | undefined): AskSpec["buttons"] {
+  if (e.type === "approval_request") {
+    return [
+      { label: askLabel("approve", lang), action: { route: "quick-approve", convId, requestId: e.requestId, decision: "allow" } },
+      { label: askLabel("deny", lang), action: { route: "quick-approve", convId, requestId: e.requestId, decision: "deny" } },
+    ];
+  }
+  const answer = (text: string, label: string) => ({ label, action: { route: "quick-answer" as const, convId, questionId: e.questionId, text } });
+  if (e.kind === "signin") return [answer("continue", askLabel("continue", lang)), answer("cancel", askLabel("cancel", lang))];
+  if (e.kind || e.items?.length || !e.options?.length || e.options.length > MAX_ASK_BUTTONS) return [];
+  // The label is made safe like the question (the answer sent back is the option itself, never shown elsewhere).
+  return e.options.map((o) => answer(o, askQuestionLine(o).slice(0, 40) || "…"));
+}
+
+/**
+ * The buttons of an inbox ask (an Antigravity or Claude Code task waiting for Run, or a chat's message to Antigravity):
+ * "▶ Run" and "Not now", both for exactly this ask.
+ *
+ * @param requestId - The ask.
+ * @param lang - The phone's language for the labels.
+ * @returns The buttons.
+ */
+export function inboxAskButtons(requestId: string, lang: AskLang | undefined): AskSpec["buttons"] {
+  return [
+    { label: askLabel("run", lang), action: { route: "quick-run", requestId } },
+    { label: askLabel("notNow", lang), action: { route: "quick-cancel", requestId } },
+  ];
 }

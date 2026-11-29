@@ -165,10 +165,9 @@ export function registerRemoteAuth(
     if (!path.startsWith("/api/") && path !== "/api" && !apiPath) return;
     // Pairing a phone found on the network: it asks, and the user allows it on this computer.
     if (path === "/api/hello") return;
-    // The Approve / Deny buttons on a phone or watch notification: a one-time code for one request.
-    if (request.method === "POST" && /^\/api\/quick-approve\/[\w-]{32}$/.test(path)) return;
-    // The freed-slot notification's Run button: a one-time code for one task and one free slot (inbox-runner.ts quickRun).
-    if (request.method === "POST" && /^\/api\/quick-run\/[\w-]{32}$/.test(path)) return;
+    // An ask notification's buttons (ask-note.ts): Approve / Deny, Run / Not now, an ask_user option. Each is a
+    // one-time code for one ask, single use, 15 minutes.
+    if (request.method === "POST" && /^\/api\/quick-(approve|run|cancel|answer)\/[\w-]{32}$/.test(path)) return;
     // The long-wait update notification's Install now button (update-drain.ts): a one-time code.
     if (request.method === "POST" && /^\/api\/quick-install\/[\w-]{32}$/.test(path)) return;
     // The owner's Allow / Deny buttons for a phone asking to control this computer (the one-time code is the key).

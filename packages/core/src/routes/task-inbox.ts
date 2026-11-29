@@ -114,15 +114,6 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
   });
   app.post<{ Params: { id: string } }>("/api/task-inbox/tasks/:id/unqueue", async (req, reply) => inbox.queueRemove(req.params.id).catch((e) => failed(reply, e)));
 
-  /**
-   * The freed-slot notification's Run button (no token: the one-time code is the key, as for quick-approve): starts the
-   * next Antigravity task once, if the slot is still free. The phone app sends it from anywhere, also remotely.
-   */
-  app.post<{ Params: { code: string } }>("/api/quick-run/:code", async (req, reply) => {
-    if (!(await inbox.quickRun(req.params.code))) return reply.code(410).send({ error: "This button no longer works: the slot was taken, the task started, or it is too old." });
-    return { ok: true };
-  });
-
   /** Asks again "Run this task in Antigravity?" (after the last ask expired or got "Not now"). */
   app.post<{ Params: { id: string } }>("/api/task-inbox/tasks/:id/ask", async (req, reply) => inbox.askRun(req.params.id).catch((e) => failed(reply, e)));
 

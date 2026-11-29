@@ -78,8 +78,14 @@ export async function notificationRoutes(app: FastifyInstance, s: KesherServices
     s.phonePush.attach(device(req)!.id, reply.raw);
   });
   /** The phone app reports its own notification state when it opens (PhonePush.hello). */
-  app.post<{ Body: { plugin?: boolean; permission?: boolean; live?: boolean; error?: string } }>("/api/phone-push/hello", { preHandler: deviceOnly }, async (req) => {
+  app.post<{ Body: { plugin?: boolean; permission?: boolean; live?: boolean; error?: string; lang?: string } }>("/api/phone-push/hello", { preHandler: deviceOnly }, async (req) => {
     const b = req.body ?? {};
+    // Its language, for the notification buttons' labels (kept with the device; saved only when it changed).
+    const d = device(req)!;
+    if ((b.lang === "he" || b.lang === "en") && d.lang !== b.lang) {
+      d.lang = b.lang;
+      await s.saveConfig().catch(() => undefined);
+    }
     s.phonePush.hello(device(req)!.id, { plugin: b.plugin === true, ...(typeof b.permission === "boolean" ? { permission: b.permission } : {}), ...(typeof b.live === "boolean" ? { live: b.live } : {}), ...(typeof b.error === "string" ? { error: b.error } : {}) });
     return { ok: true };
   });

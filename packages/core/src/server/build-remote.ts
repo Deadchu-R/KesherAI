@@ -111,6 +111,10 @@ export function buildNotifier(p: { config: KesherConfig; phonePush: PhonePush; w
     publicUrl: () => tunnel.status().url,
     // The Approve / Deny buttons on the phone's (and watch's) notification.
     decide: async (convId, requestId, decision) => !!(await chats().open(convId))?.session.approve(requestId, decision),
+    // An ask_user option (or a sign-in card's continue / cancel) from the notification, as the card's own answer.
+    answer: async (convId, questionId, text) => !!(await chats().open(convId))?.session.answer(questionId, text),
+    // The buttons' language: the phone app's own (it says so when it opens); Hebrew until it has.
+    lang: () => config.remote.devices.find((d) => d.push && d.lang)?.lang ?? config.remote.devices.find((d) => d.lang)?.lang,
     // The notifications page lists them after a restart too (only the main app; the worker sends through it).
     ...(worker ? {} : { history: join(paths.root, "notifications.json") }),
   });

@@ -60,7 +60,7 @@ test("an approval waiting: Approve / Deny buttons that work once", async () => {
   assert.equal(j.topic, "kesher-abc");
   assert.match(j.message, /run_command/);
   assert.doesNotMatch(j.message, /rm -rf/);
-  assert.deepEqual(j.actions.map((a) => [a.label, a.method]), [["Approve", "POST"], ["Deny", "POST"]]);
+  assert.deepEqual(j.actions.map((a) => [a.label, a.method]), [["אשר", "POST"], ["דחה", "POST"]], "Hebrew unless the phone said English");
   const code = /quick-approve\/([\w-]{32})\?d=allow$/.exec(j.actions[0]!.url)![1]!;
   assert.equal(await n.quickDecide(code, "allow"), true);
   assert.deepEqual(decided, ["c1/r1/allow"]);
@@ -80,6 +80,12 @@ test("the button's address needs no token, only a code that is waiting", async (
     const app = server.app;
     const bad = await app.inject({ method: "POST", url: `/api/quick-approve/${"a".repeat(32)}?d=allow`, remoteAddress: "192.168.1.9" });
     assert.equal(bad.statusCode, 410);
+    // Every ask button's route is open the same way (the code is the key), and only with a code's form.
+    for (const route of ["quick-run", "quick-cancel", "quick-answer"]) {
+      const r = await app.inject({ method: "POST", url: `/api/${route}/${"a".repeat(32)}`, remoteAddress: "192.168.1.9" });
+      assert.equal(r.statusCode, 410, route);
+      assert.equal((await app.inject({ method: "POST", url: `/api/${route}/short`, remoteAddress: "192.168.1.9" })).statusCode, 401, `${route} needs a code's form`);
+    }
     const get = await app.inject({ method: "GET", url: `/api/quick-approve/${"a".repeat(32)}?d=allow`, remoteAddress: "192.168.1.9" });
     assert.equal(get.statusCode, 401, "only POST is open");
     const other = await app.inject({ method: "POST", url: "/api/system/restart", remoteAddress: "192.168.1.9" });

@@ -11,6 +11,12 @@ import { modelAgent } from "./acp-models.test.js";
 import { TaskInbox, isQuotaError, rememberFail, nextInLineTitle, quotaUntil, requeueSearchFailures, searchRetryDue, SEARCH_RETRY_MS, type RunCmd } from "./inbox-runner.js";
 import { DispatchLog, DispatchRuns } from "./dispatch-runs.js";
 import { TaskBoard } from "./task-board.js";
+import { Notifier, inboxAskButtons } from "./notify.js";
+import { inboxRunAnswer } from "./ask-note.js";
+import { KesherConfigSchema } from "./config.js";
+
+/** Notification settings as a fresh config has them. */
+const NOTE_SETTINGS = KesherConfigSchema.parse({}).notifications;
 
 // The tester's own git identity, as a user's global config would have it: the inbox must never commit with it.
 const gitConfig = join(mkdtempSync(join(tmpdir(), "kesher-gitcfg-")), "gitconfig");
@@ -109,7 +115,8 @@ let heavyNow: string | undefined;
 
 async function inboxFor(repo: string, root: string, write: Record<string, string>, seen: { prompts: number; push?: string; install?: string; mode?: string }, now = () => Date.now(), approvalMs = 300) {
   const notes: string[] = [];
-  const noteOpts: Array<{ path?: string; actions?: Array<{ label: string; path: string }> } | undefined> = [];
+  const noteOpts: Array<{ path?: string; actions?: Array<{ label: string; path: string }>; ask?: { requestId: string; question: string; until: number } } | undefined> = [];
+  const closed: string[] = [];
   const board = new TaskBoard(join(root, "board.json"));
   const settings: Record<string, unknown> = { enabled: true, repo, branch: "kesher-inbox", dailyCap: 2, askSteps: true };
   const inbox = new TaskInbox({
@@ -120,6 +127,7 @@ async function inboxFor(repo: string, root: string, write: Record<string, string
     startAgent: (_cwd, h) => AcpAgent.connect(fakeAgy(write, seen), h),
     board,
     notify: (t, b, o) => void (notes.push(`${t} ${b}`), noteOpts.push(o)),
+    asksClosed: (ids) => void closed.push(...ids),
     // A game is running: Antigravity runs in the cloud, so Run still goes ahead.
     busy: async () => ({ free: false, reasons: ["game: Elden Ring"] }),
     me: { username: "someone", home: join(root, "home", "someone") },
@@ -127,7 +135,7 @@ async function inboxFor(repo: string, root: string, write: Record<string, string
     heavy: () => heavyNow,
     approvalMs,
   });
-  return { inbox, notes, noteOpts, board, settings };
+  return { inbox, notes, noteOpts, board, settings, closed };
 }
 
 const settle = async (inbox: TaskInbox, id: string) => {
@@ -916,29 +924,42 @@ test("standing task: a fresh copy of the template appears when Antigravity is id
   }
 });
 
-test("inbox queue: the freed-slot note's Run button starts the next task once; a taken slot voids it", async () => {
+test("inbox queue: the freed-slot note's Run button goes through answerRun once; the ask's notification is then cleared", async () => {
   const ids = ["c-20261122-41", "c-20261122-42", "c-20261122-43"];
   const { root, repo } = await setup(Object.fromEntries(ids.map((id) => [id, TASK(id)])));
   const seen = { prompts: 0 };
   const h = await inboxFor(repo, root, { "apps/a.ts": "export const a = 5;\n" }, seen);
   h.settings.dailyCap = 9;
+  // The phone app's notifications, through the real notifier and its one-time codes.
+  const shown: Array<{ t: string; id: string; body?: string; actions?: Array<{ label: string; path: string }> }> = [];
+  const notifier = new Notifier(() => NOTE_SETTINGS, { app: { deliver: async (m) => (shown.push(m), true), hasReceivers: () => true } });
+  const answered: string[] = [];
+  notifier.runAnswer = inboxRunAnswer({ answerMessage: (r, d, by) => h.inbox.answerMessage(r, d, by), answerRun: (r, d, by) => (answered.push(`${d}:${by}`), h.inbox.answerRun(r, d, by)) }, () => undefined);
   try {
     await h.inbox.sync();
     await h.inbox.run(ids[0]!, { here: true });
     await h.inbox.idle();
-    const freed = h.noteOpts.filter((o, i) => h.notes[i]!.startsWith("🟢 אנטיגרוויטי פנוי") && o?.actions?.length);
-    assert.equal(freed.length, 1, "one note with a Run button per freed slot");
-    const code = /quick-run\/([\w-]{32})$/.exec(freed[0]!.actions![0]!.path)![1]!;
-    assert.equal(await h.inbox.quickRun("x".repeat(32)), false, "an unknown code does nothing");
-    assert.equal(await h.inbox.quickRun(code), true);
-    assert.equal(await h.inbox.quickRun(code), false, "one-time");
+    const freed = h.noteOpts.filter((o, i) => h.notes[i]!.startsWith("🟢 אנטיגרוויטי פנוי") && o?.ask);
+    assert.equal(freed.length, 1, "one note with Run / Not now per freed slot");
+    const ask = freed[0]!.ask!;
+    assert.equal(ask.question, (await h.inbox.list()).find((t) => t.runAsk?.requestId === ask.requestId)?.title, "the question is the waiting task's title");
+    await notifier.ask({ kind: "run", ref: "ref-1", group: ask.requestId, title: "next", body: "", question: ask.question, path: "#/task-inbox", buttons: inboxAskButtons(ask.requestId, "en") });
+    const note = shown.find((m) => m.t === "show")!;
+    assert.deepEqual(note.actions!.map((a) => a.label), ["▶ Run", "Not now"]);
+    assert.ok(note.body!.startsWith(ask.question), "the question itself is on the phone");
+    const code = /quick-run\/([\w-]{32})$/.exec(note.actions![0]!.path)![1]!;
+    assert.equal(await notifier.quickAsk("quick-run", "x".repeat(32)), "gone", "an unknown code does nothing");
+    assert.equal(await notifier.quickAsk("quick-cancel", code), "gone", "a Run code works only as Run");
+    assert.equal(await notifier.quickAsk("quick-run", code), "ok");
+    assert.deepEqual(answered, ["allow:notification"], "through answerRun, as the notification's own press");
+    assert.equal(await notifier.quickAsk("quick-run", code), "answered", "one-time: a second tap is told it was answered");
     await h.inbox.idle();
     assert.equal(seen.prompts, 2);
-    assert.ok(h.notes.some((n) => /התחילה Antigravity started/.test(n)), "a follow-up note says it started");
-    // The slot freed again: a new code. Starting another task by hand voids the old buttons.
-    const next = h.inbox.queues();
-    assert.deepEqual(next.antigravity, []);
+    assert.ok(h.closed.includes(ask.requestId), "the ask is reported closed");
+    notifier.askAnswered(ask.requestId);
+    assert.ok(shown.some((m) => m.t === "clear" && m.id === "ref-1"), "and its notification is cleared on the phone");
   } finally {
+    notifier.close();
     rmSync(root, { recursive: true, force: true });
   }
 });

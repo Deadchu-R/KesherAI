@@ -1,4 +1,5 @@
 import { api, deviceKey } from "./api";
+import { getLocale } from "./i18n";
 
 /**
  * The Android app's own notifications (the KesherNotify native plugin): the live connection to the
@@ -58,7 +59,8 @@ export async function setPhoneNotify(live: boolean, push: boolean): Promise<Phon
 
 /** Tells the computer how this phone's notifications are set (shown in the computer's settings). */
 function hello(info: { plugin: boolean; permission?: boolean; live?: boolean; error?: string }): void {
-  if (deviceKey()) void api("/api/phone-push/hello", { method: "POST", body: info }).catch(() => undefined);
+  // With the app's language: the computer writes the notification buttons' labels in it.
+  if (deviceKey()) void api("/api/phone-push/hello", { method: "POST", body: { ...info, lang: getLocale() === "en" ? "en" : "he" } }).catch(() => undefined);
 }
 
 const ASKED = "kesher.notify.asked";
