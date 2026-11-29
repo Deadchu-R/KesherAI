@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { SceneEngine } from "@kesher/shared";
 import { api, isRemote, withToken } from "./api";
 import { getLocale, he$ } from "./i18n";
-import { setPendingFrame } from "./scene-frame";
-import { FRAME_LONG_EDGE, frameDownscale, imageCostText, imageTokens, isLocalLocation, liveViewDefault, modelSeesDefault, tokenProvider, type FrameSize } from "./scene-live";
+import { framePair, onFrameSend, setPendingFrame, setFramePair } from "./scene-frame";
+import { FRAME_LONG_EDGE, frameDownscale, imageCostText, imageTokens, isLocalLocation, liveViewDefault, modelSeesDefault, stepBudget, tokenProvider, type FrameSize } from "./scene-live";
 import { useModels } from "./useModels";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -13,6 +13,9 @@ const POLL_MS = 300;
 const RETRY_MS = 4000;
 const KEY_VIEW = "kesher.sceneLive.view";
 const KEY_SEES = "kesher.sceneLive.sees";
+const KEY_PAIR = "kesher.sceneLive.pair";
+/** The width `?w=` asks the server for (S5): the remote phone gets a downscaled frame from the server. */
+const REMOTE_W = 960;
 
 /** A switch the user chose before ("1" / "0"), or undefined for "follow the default". */
 const stored = (key: string): boolean | undefined => {
@@ -65,7 +68,7 @@ function useFrames(engine: SceneEngine, active: boolean, onFrame: (jpeg: Blob) =
         const list = await api<{ projects: { engine: string; path: string }[] }>("/api/games");
         const project = list.projects.find((p) => p.engine === engine);
         if (!project) throw new Error("no project");
-        const res = await fetch(withToken("/api/games/screenshot"), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ engine, project: project.path, view: "scene", engineOnly: true }) });
+        const res = await fetch(withToken(`/api/games/screenshot${isRemote() ? `?w=${REMOTE_W}` : ""}`), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ engine, project: project.path, view: "scene", engineOnly: true }) });
         if (!res.ok) throw new Error(String(res.status));
         const frame = await toJpeg(await res.blob());
         if (!alive) return;
@@ -128,6 +131,8 @@ export function SceneLive({ conv, engine }: { conv: string; engine: SceneEngine 
   const phone = onPhone();
   const [viewPref, setViewPref] = useState(() => stored(KEY_VIEW));
   const [seesPref, setSeesPref] = useState(() => stored(KEY_SEES));
+  const [pairPref, setPairPref] = useState(() => stored(KEY_PAIR));
+  const [sent, setSent] = useState(0);
   const [modelId, setModelId] = useState("");
   const { models } = useModels("chat");
   const box = useRef<HTMLDivElement>(null);
@@ -140,6 +145,10 @@ export function SceneLive({ conv, engine }: { conv: string; engine: SceneEngine 
   const seesOn = seesPref ?? modelSeesDefault(location);
   const active = viewOn && visible && open;
   const feed = useFrames(engine, active, (jpeg) => { if (seesOn) setPendingFrame(conv, jpeg); });
+  // S4: the per-step image budget and the log of what the last step sent.
+  const pairOn = pairPref ?? false;
+  useEffect(() => { setFramePair(conv, pairOn && seesOn); }, [conv, pairOn, seesOn]);
+  useEffect(() => onFrameSend((s) => { if (s.conv === conv) setSent(s.images); }), [conv]);
   // Nothing goes to the model when the switch is off, the pane is hidden or the panel closes.
   useEffect(() => { if (!seesOn || !active) setPendingFrame(conv); }, [conv, seesOn, active]);
   useEffect(() => () => setPendingFrame(conv), [conv]);
