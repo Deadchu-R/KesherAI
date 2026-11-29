@@ -94,12 +94,15 @@ export class WebBuilds {
  */
 export async function resolveBuildFile(root: string, rel: string): Promise<{ file: string; size: number } | undefined> {
   if (rel.includes("\0") || rel.includes("\\") || rel.split("/").some((p) => p === ".." || p === ".")) return undefined;
-  let file = await realpath(join(root, rel)).catch(() => undefined);
-  if (!file || !isInside(root, file)) return undefined;
+  // Compare real paths on both sides: on Windows a temp folder can be a short 8.3 name (RUNNER~1) while realpath()
+  // gives the long one, so the containment check must use the root's real path too.
+  const base = await realpath(root).catch(() => root);
+  let file = await realpath(join(base, rel)).catch(() => undefined);
+  if (!file || !isInside(base, file)) return undefined;
   let st = await stat(file).catch(() => undefined);
   if (st?.isDirectory()) {
     file = await realpath(join(file, "index.html")).catch(() => undefined);
-    if (!file || !isInside(root, file)) return undefined;
+    if (!file || !isInside(base, file)) return undefined;
     st = await stat(file).catch(() => undefined);
   }
   return st?.isFile() ? { file, size: st.size } : undefined;

@@ -755,6 +755,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // The chat role (hub task chat): the chosen file, else the router's small model (one 2B serves both roles).
   const chatRoleFile = async () => (config.cpuPool.chatModel ? await modelFileNamed(config.cpuPool.chatModel) : undefined) ?? (await routerFile());
   // The small models on the processor share one pool (cpu-pool.ts): the watchdog, the translator and embeddings.
+  let gateRestore: Promise<unknown> = Promise.resolve();
   if (!worker) {
     const cpuModels = await buildCpuModels({
       config,
@@ -773,7 +774,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     // The chat gate (gate/chat-gate.ts) on the pool's gate role; nothing changes in a chat until `gate.on`.
     services.conversations.gate = buildGate({ config, cpu: cpuModels, guard, engine: () => engine.status(), lightProfile: () => services.lightProfile, translator: () => services.translator, scheduledFile: join(paths.root, "gate-scheduled.json"), log: (line) => console.info(`[gate] ${line}`) });
     // Plan steps scheduled for later come back with the app (and show in the Scheduled list again).
-    void services.conversations.restoreGatePlans();
+    gateRestore = services.conversations.restoreGatePlans().catch(() => undefined);
     // Started with the gate on: its model loads in the background (only while it is on).
     services.conversations.gate.warm();
   }
@@ -1218,6 +1219,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // The Claude plan's usage (Roee 27.11): checked every 30 minutes when Claude Code is installed and signed in.
   const claudeUsage = new ClaudeUsageWatch({ root: paths.root, log: (l) => app.log.info(l) });
   claudeUsage.start();
+  // Background work started before the app existed: the reader's timer stops, and the gate's plan restore is awaited,
+  // so nothing touches the data folder after close (tests remove it right after; Windows refused while it was open).
+  app.addHook("onClose", async () => { services.geminiReader?.stop(); await gateRestore; });
   app.addHook("onClose", async () => claudeUsage.stop());
   app.addHook("onClose", async () => services.cpuModels?.stop());
   app.addHook("onClose", async () => dispatchEngine.stop());
