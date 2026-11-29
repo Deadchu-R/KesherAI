@@ -83,6 +83,28 @@ describe("list_files in a granted folder", () => {
   });
 });
 
+describe("search tool: whole-file prefilter", () => {
+  it("finds the same lines as a per-line test, including ^, $, case and CRLF", async () => {
+    const { mkdtemp, writeFile: wf, rm } = await import("node:fs/promises");
+    const { tmpdir } = await import("node:os");
+    const { join: j } = await import("node:path");
+    const { CODE_TOOLS } = await import("./tools.js");
+    const dir = await mkdtemp(j(tmpdir(), "kesher-search-"));
+    try {
+      await wf(j(dir, "a.txt"), "first\r\nsecond line\r\nTHIRD end\r\n");
+      await wf(j(dir, "b.txt"), "nothing here\n");
+      const search = CODE_TOOLS.find((x) => x.spec.name === "search")!;
+      const ctx = { workspace: dir, signal: new AbortController().signal } as unknown as Parameters<typeof search.run>[1];
+      assert.match((await search.run({ pattern: "^second" }, ctx)).output, /a\.txt:2: second line/);
+      assert.match((await search.run({ pattern: "first$" }, ctx)).output, /a\.txt:1: first/);
+      assert.match((await search.run({ pattern: "third END$" }, ctx)).output, /a\.txt:3:/);
+      assert.equal((await search.run({ pattern: "absent" }, ctx)).output, "No matches.");
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+});
+
 describe("read_file on long lines", () => {
   it("returns whole lines up to the budget and says where to read on, never cutting the middle out", async () => {
     const { mkdtemp, writeFile: wf, rm } = await import("node:fs/promises");

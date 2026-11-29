@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { carriedTimes, levelOf, parseLog } from "./log-parse.js";
+import { carriedTimes, levelOf, parseLog, parseLogAsync } from "./log-parse.js";
 
 test("Unreal lines: time (UTC), category, verbosity and message", () => {
   const [a, b, c] = parseLog(
@@ -78,4 +78,23 @@ test("carriedTimes gives untimed entries the time before them", () => {
   const t = carriedTimes(e);
   assert.equal(t[0], undefined);
   assert.equal(t[2], Date.parse("2026-11-24T10:00:00Z"));
+});
+
+test("parseLogAsync gives parseLog's entries, cut into slices at timed lines (traces stay with their entry)", async () => {
+  const lines: string[] = [];
+  for (let i = 0; i < 40; i++) {
+    lines.push(`[2026.11.24-10.00.${String(i).padStart(2, "0")}:000][ ${i}]LogGame: ${i % 3 === 0 ? "Error: " : ""}step ${i}`);
+    if (i % 7 === 0) lines.push("    at Game.Update (Game.cs:12)", "    at Engine.Tick (Engine.cs:99)");
+  }
+  const text = `${lines.join("\n")}\n`;
+  const want = parseLog(text);
+  // Tiny slices: many cuts, each at a timed line; the first line number carries over.
+  assert.deepEqual(await parseLogAsync(text, { chunkChars: 50 }), want);
+  assert.deepEqual(await parseLogAsync(text), want);
+  assert.deepEqual(await parseLogAsync(text, { chunkChars: 50, firstLine: 10 }), parseLog(text, { firstLine: 10 }));
+  assert.deepEqual(await parseLogAsync(text, { chunkChars: 50, maxEntries: 5 }), want.slice(-5));
+  assert.deepEqual(await parseLogAsync(""), []);
+  // Lines without times are one slice (nothing safe to cut at), still the same result.
+  const plain = Array.from({ length: 30 }, (_, i) => `ERROR thing ${i}`).join("\r\n");
+  assert.deepEqual(await parseLogAsync(plain, { chunkChars: 10 }), parseLog(plain));
 });

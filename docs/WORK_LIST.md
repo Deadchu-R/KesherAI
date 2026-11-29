@@ -602,8 +602,8 @@ Not a fit (pay-per-use only): Runware, ElevenLabs API, Meta Muse Ember ($0.10/$0
 
 ## Research results 26.11 (Gemini) → tasks
 - r-20261126-02 (Tauri / Rust engines): stay on Electron (node-pty and the Fastify server make Tauri costly); keep llama.cpp as the only engine (mistral.rs/Candle don't beat it on a 3090); speed up hot spots with napi-rs Rust modules.
-  - ⬜ Measure log search and file indexing on a big workspace (baseline).
-  - ⬜ napi-rs prototype package for log filtering; adopt only if the baseline shows it is slow.
+  - ✅ Measure log search and file indexing on a big workspace (baseline): `pnpm bench:search` (scripts/bench-search.mjs; `--full` = 50,000 files / 1.95 GB and a 10M-line / 669 MB Unreal-style log; temp dir removed after). Before the fixes, full size, this machine (warm disk cache): log cold read+parse 277 ms (loop stalled 263 ms); log search rare / common / regex+since 32 / 27 / 34 ms (the reader keeps the last 16 MB parsed and cached, so a search never scans the 669 MB); first code index 6.9 s (stall 68 ms, capped at 5,000 files, 576 MB RSS); re-index after 100 changed files 163 ms; file-content search for a rare word over all 50k files 11.5 s (stall 8 ms). After: cold parse stall 47-59 ms (parseLogAsync, 1 MB slices), content search 3.4 s (whole-file prefilter before splitting lines, 32 files read at once), the rest unchanged.
+  - ✅ napi-rs prototype for log filtering: not needed (numbers): searches take about 30 ms, no step blocks the loop over 60 ms, and the one slow step (a worst-case content search over 2 GB, 3.4 s) is disk reads, not matching. Revisit only if a real project shows a stall.
   - ⬜ Tune llama.cpp settings for the RTX 3090 / 9950X3D (context, batch, flash attention, threads).
 - r-20261126-04 (updates in parts): static Electron shell + signed, separately versioned bundles for the server and the web UI (≈2–15 MB instead of 121 MB), Turborepo-style build of only what changed, staged swap with rollback. Native modules stay in the shell.
   - ⬜ CI publishes core/ui bundles + a signed (Ed25519) manifest next to the installer.
@@ -628,7 +628,7 @@ KesherAI is for every user. Whatever is faster on another platform goes in, chos
 - r-20261126-07 (what to make faster first), ranked:
   - ✅ 1. Idle unload of the local llama.cpp model: already built (Settings › graphics card guard: unloads after 20 min idle on Roee's PC; measured 26.11: model unloaded, 2.7 GB VRAM used = the desktop only).
   - ✅ 2. Lazy-load the web UI's heavy pages: 39 were already lazy; Study, Task inbox, Tasks, Code home and Self-work now too — the first bundle went from 1,852 KB to 1,362 KB (−26%) (0.6.486).
-  - ⬜ 3. napi-rs Rust module for log search / file indexing (only if the baseline shows stutter).
+  - ✅ 3. napi-rs Rust module for log search / file indexing: not needed, the baseline shows no stutter (numbers above).
   - ⬜ 4. Electron window show on ready-to-show; defer background jobs after first paint.
 - r-20261126-08 (engine per platform): llama.cpp CUDA on NVIDIA; MLX on Apple Silicon (≈20–30% faster than llama.cpp Metal); llama.cpp Vulkan for AMD/Intel; CPU builds otherwise. Report was thin on auto-pick.
   - ⬜ Hardware detection → pick the engine build (CUDA / Vulkan / Metal / CPU), MLX as an option on Apple Silicon.

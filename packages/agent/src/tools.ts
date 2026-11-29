@@ -327,6 +327,11 @@ const readFileTool: AgentTool = {
   },
 };
 
+/** The most lines the search tool returns. */
+const SEARCH_HITS = 300;
+/** Files the search tool reads at once. */
+const SEARCH_PARALLEL = 32;
+
 const searchTool: AgentTool = {
   risk: "read",
   spec: {
@@ -350,6 +355,10 @@ const searchTool: AgentTool = {
     } catch (err) {
       throw new Error(`Invalid regular expression: ${(err as Error).message}`);
     }
+    // One test over a whole file tells which files have no match at all, so only the few that do are split into
+    // lines (50,000 files took 11 s when every file was split; scripts/bench-search.mjs). The `m` flag keeps ^ and $
+    // meaning a line's ends, so a line that matches always makes the whole text match.
+    const quick = new RegExp(re.source, "im");
     const globRe = str(input, "glob", false) ? globToRegExp(str(input, "glob")) : undefined;
     // Like list_files: a granted folder is searched by its own paths (a plain chat with the board's project).
     const dir = await resolveForTool(ctx.workspace, ctx.extraRoots ?? [], str(input, "path", false) || ".");
@@ -358,20 +367,33 @@ const searchTool: AgentTool = {
     const inside = !rd.startsWith("..") && !isAbsolute(rd);
     const grants = (ctx.extraRoots ?? []).filter((g) => g !== dir);
     const hits: string[] = [];
+    // One file's matching lines: its size, its text, then a whole-file test before any line is split.
+    const scan = async (f: string, rel: string): Promise<string[]> => {
+      const info = await stat(f).catch(() => undefined);
+      if (!info || info.size > 1024 * 1024) return [];
+      const text = await readFile(f, "utf8").catch(() => "");
+      if (text.includes("\u0000") || !quick.test(text)) return [];
+      const found: string[] = [];
+      text.split(/\r?\n/).forEach((line, i) => {
+        if (found.length < SEARCH_HITS && re.test(line)) found.push(`${rel}:${i + 1}: ${line.trim().slice(0, 240)}`);
+      });
+      return found;
+    };
+    // Files are read a few at a time (disk reads wait; the batch's hits still come in file order), stopping at the limit.
+    let batch: Array<Promise<string[]>> = [];
+    const flush = async () => {
+      for (const found of await Promise.all(batch)) for (const h of found) if (hits.length < SEARCH_HITS) hits.push(h);
+      batch = [];
+    };
     for await (const f of walk(root, dir)) {
       ctx.signal.throwIfAborted();
       const own = inside ? displayPath(root, f) : relative(dir, f).split(sep).join("/");
-      const rel = inside ? own : f;
       if (globRe && !globRe.test(own)) continue;
-      const info = await stat(f).catch(() => undefined);
-      if (!info || info.size > 1024 * 1024) continue;
-      const text = await readFile(f, "utf8").catch(() => "");
-      if (text.includes("\u0000")) continue;
-      text.split(/\r?\n/).forEach((line, i) => {
-        if (hits.length < 300 && re.test(line)) hits.push(`${rel}:${i + 1}: ${line.trim().slice(0, 240)}`);
-      });
-      if (hits.length >= 300) break;
+      batch.push(scan(f, inside ? own : f));
+      if (batch.length >= SEARCH_PARALLEL) await flush();
+      if (hits.length >= SEARCH_HITS) break;
     }
+    await flush();
     if (!hits.length && inside && grants.length) return { output: `No matches in your own folder. You can also search: ${grants.join(", ")} (pass it as path).` };
     return { output: hits.length ? hits.join("\n") : "No matches." };
   },

@@ -176,6 +176,49 @@ export function parseLog(text: string, opts: { firstLine?: number; maxEntries?: 
   return out.length > max ? out.slice(-max) : out;
 }
 
+/** Text parsed between two turns of the event loop by {@link parseLogAsync} (about 20 ms of work). */
+export const PARSE_CHUNK_CHARS = 1_000_000;
+
+/** Whether a line starts a timed entry on its own (so parsing can start fresh at it: it never continues the entry above). */
+function startsTimedEntry(line: string): boolean {
+  if (UNREAL_TIMED.test(line)) return true;
+  const iso = ISO_TIME.exec(line);
+  return !!iso && timeOf(iso[1]!) !== undefined;
+}
+
+/**
+ * {@link parseLog} for big logs without freezing the server: the text is cut at lines that start a timed entry and
+ * parsed a slice at a time, giving the event loop a turn between slices (a 16 MB tail took ~300 ms in one go, measured
+ * by scripts/bench-search.mjs). The result is the same as parseLog's. A log with no timed lines is one slice.
+ *
+ * @param text - The text read, as for parseLog.
+ * @param opts - As for parseLog, and `chunkChars` (slice size, for tests).
+ */
+export async function parseLogAsync(text: string, opts: { firstLine?: number; maxEntries?: number; chunkChars?: number } = {}): Promise<LogEntry[]> {
+  const size = Math.max(1, opts.chunkChars ?? PARSE_CHUNK_CHARS);
+  const out: LogEntry[] = [];
+  let from = 0;
+  let line = opts.firstLine ?? 1;
+  while (from < text.length) {
+    // The slice ends before the first timed line after `size` characters.
+    let to = text.length;
+    for (let at = text.indexOf("\n", from + size); at !== -1 && at + 1 < text.length; at = text.indexOf("\n", at + 1)) {
+      const next = text.indexOf("\n", at + 1);
+      if (startsTimedEntry(text.slice(at + 1, next === -1 ? text.length : next).replace(/\r$/, ""))) {
+        to = at + 1;
+        break;
+      }
+    }
+    const part = text.slice(from, to);
+    for (const e of parseLog(part, { firstLine: line, maxEntries: Infinity })) out.push(e);
+    for (let i = part.indexOf("\n"); i !== -1; i = part.indexOf("\n", i + 1)) line++;
+    from = to;
+    if (from < text.length) await new Promise<void>((r) => setImmediate(r));
+  }
+  const max = opts.maxEntries ?? 200_000;
+  return out.length > max ? out.slice(-max) : out;
+}
+
 /**
  * The time each entry is taken to have for filters: its own, else the one before it (lines without a time between
  * timed lines were written then).

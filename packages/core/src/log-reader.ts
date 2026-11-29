@@ -13,7 +13,7 @@ import { mkdir, open, readdir, readFile, realpath, stat, writeFile } from "node:
 import { homedir } from "node:os";
 import path from "node:path";
 import { join } from "node:path";
-import { carriedTimes, parseLog, type LogEntry, type LogLevel } from "./log-parse.js";
+import { carriedTimes, parseLogAsync, type LogEntry, type LogLevel } from "./log-parse.js";
 import { groupPatterns, PATTERN_LABELS, templateMatches, type LogPattern, type PatternLabel } from "./log-patterns.js";
 import { searchEntries, type LogQuery, type LogSearchResult } from "./log-search.js";
 import { findProjectLog } from "./unreal-log.js";
@@ -426,7 +426,7 @@ export class LogReader {
     const hit = this.cache.get(id);
     if (hit && hit.version === version) return { source: s.info, entries: hit.entries, truncated: hit.truncated };
     const text = await s.read();
-    const entries = text ? parseLog(text.text) : [];
+    const entries = text ? await parseLogAsync(text.text) : [];
     const truncated = !!text?.truncated;
     this.cache.delete(id);
     this.cache.set(id, { version, entries, truncated });
