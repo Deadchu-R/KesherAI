@@ -1063,3 +1063,11 @@ Every installed tool opens, edits and creates inside the chat, like Claude's art
 - ⬜ Perf, small: the remote browser encodes a JPEG every 100 ms even when the page did not change (dropped after encoding); compare the bitmap first. Flight grid client cache has no cap (small entries).
 
 - ⬜ 30.11 from ~08:00: Antigravity is free again (Roee, 29.11 21:12) — hand it the big tasks waiting for it, starting at 08:00.
+
+### Engine agents on a real Unity project (PC, 29.11 night, Unity 6000.6.8f1, test chat e7d85517)
+✅ Done end to end by KesherAI with the local model: new project KesherEngineTest, RotateCube.cs, compile with no errors, scene saved, Scene view screenshot sent as a card, Unity closed. Took ~30 min and 110 tool calls: run_command 55, unity_status 29 (polling), computer_wait 14, the specialised tools almost unused (unity_scene 1, write_file 1).
+- ⬜ E1 `unity_create_project` tool (Editor CLI -createProject, template choice incl. URP when the template exists) instead of hand-made commands.
+- ⬜ E2 `unity_wait_ready` (one call that blocks until the editor/bridge answers or a timeout, with progress) instead of unity_status/computer_wait polling.
+- ⬜ E3 Write scripts with write_file straight into Assets/ (allowed path for the open project) — no cmd/PowerShell copy and quoting trouble.
+- ⬜ E4 Package install (Pipeline/URP) through one tool that waits for the domain reload.
+- ⬜ E5 Re-run the same task after E1–E4 and compare time and tool calls (target < 8 min, < 25 calls).
