@@ -56,3 +56,7 @@ Common ending (paste at the end of every prompt):
     Do Travelpayouts' partner terms allow an app to serve flight-price data to all its users through one partner token
     via the partner's own server (proxy + cache)? Rate limits per token/marker, attribution and link rules, caching
     rules, and what happens to affiliate commission; examples of apps that do it.
+
+11. **KesherAI research: Python scripts and tools that save Claude tokens** (Roee, 29.11 23:12)
+    Which "Python script that saves Claude tokens" tools people share; what each does, measured savings, risks
+    (terms, quality, security), and which ideas KesherAI could use for its users and cloud models.
