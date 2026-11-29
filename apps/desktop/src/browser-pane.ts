@@ -25,6 +25,7 @@ import { randomBytes } from "node:crypto";
 import { chromeUserAgent, cleanClientHints, googleSignInUserAgent } from "./user-agent.js";
 import { DEFAULT_INSTANCE, InstanceStore, TabBook, instancePartition, isGoogleSignIn, mayAttachDebugger, type BrowserInstance, type TabOwner } from "./pane-tabs.js";
 import { PrivateSessions, isPrivatePartition, isThirdParty, privatePartition, privateUrl } from "./private-session.js";
+import { isBlankBitmap } from "./frame-blank.js";
 
 /**
  * Where each tab's Chrome DevTools Protocol connection goes (the core's browser bridge, cdp.ts): the model's
@@ -322,7 +323,15 @@ export class BrowserPane {
   park(id = 0): void {
     const old = this.tabs.find((x) => x.id === this.parkedId);
     this.parkedId = id;
-    if (old && old.id !== id && this.helper && !this.helper.isDestroyed() && this.helper.contentView.children.includes(old.view)) this.helper.contentView.removeChildView(old.view);
+    if (old && old.id !== id) {
+      if (this.helper && !this.helper.isDestroyed() && this.helper.contentView.children.includes(old.view)) this.helper.contentView.removeChildView(old.view);
+      if (!old.view.webContents.isDestroyed()) old.view.webContents.setBackgroundThrottling(true);
+    }
+    const t = this.tabs.find((x) => x.id === id);
+    // The off-screen window counts as hidden to Chromium (window occlusion), and a hidden page stops painting: its
+    // captures came back empty, so the phone waited forever ("connecting…", 29.11). With throttling off the page
+    // stays visible and keeps painting while the phone looks at it (no debugger needed, invisible to the page).
+    if (t && !t.view.webContents.isDestroyed()) t.view.webContents.setBackgroundThrottling(false);
     this.layout();
   }
 
@@ -835,18 +844,27 @@ export class BrowserPane {
    *
    * @param id - The tab.
    * @param maxWidth - The phone's picture width in device pixels.
-   * @returns The JPEG and the page's viewport in CSS pixels, or undefined.
+   * @returns The JPEG, the page's viewport in CSS pixels and whether the picture is one flat colour (`blank`), or
+   *   undefined when the tab painted nothing.
    */
-  async frame(id: number, maxWidth: number): Promise<{ jpg: Buffer; width: number; height: number } | undefined> {
+  async frame(id: number, maxWidth: number): Promise<{ jpg: Buffer; width: number; height: number; blank: boolean } | undefined> {
     const t = this.tabs.find((x) => x.id === id);
     if (!t) return undefined;
     if (this.parkedId !== id) this.park(id);
     const shown = !!this.bounds && t.id === this.active && this.win.contentView.children.includes(t.view);
     const size = shown ? this.bounds! : (this.bounds ?? BACKGROUND);
-    let img = await t.view.webContents.capturePage();
-    if (img.isEmpty()) return undefined;
+    const wc = t.view.webContents;
+    let img = await wc.capturePage();
+    if (img.isEmpty()) {
+      // Not painted yet (just parked, or the window was hidden): ask for a paint and try once more.
+      wc.invalidate();
+      await new Promise((r) => setTimeout(r, 250));
+      img = await wc.capturePage();
+      if (img.isEmpty()) return undefined;
+    }
     if (img.getSize().width > maxWidth) img = img.resize({ width: Math.max(200, Math.round(maxWidth)), quality: "good" });
-    return { jpg: img.toJPEG(60), width: size.width, height: size.height };
+    const px = img.getSize();
+    return { jpg: img.toJPEG(60), width: size.width, height: size.height, blank: isBlankBitmap(img.toBitmap(), px.width, px.height) };
   }
 
   /**

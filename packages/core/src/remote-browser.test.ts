@@ -4,8 +4,8 @@ import { Writable } from "node:stream";
 import Fastify from "fastify";
 import websocket from "@fastify/websocket";
 import { BrowserBridge, USER_DRIVING_MESSAGE } from "./browser-bridge.js";
-import { RemoteBrowserSession, WATCH_ONLY_MESSAGE, mapTap, parseInput, type PaneInput, type RemoteBrowserHost, type RemoteBrowserSink } from "./remote-browser.js";
-import { remoteBrowserRoutes } from "./routes/remote-browser.js";
+import { KEYFRAME_MS, MAX_FRAME_BYTES, MIN_FRAME_WIDTH, NO_VIEW_MESSAGE, RemoteBrowserSession, WAIT_MS, WATCH_ONLY_MESSAGE, mapTap, parseInput, safeLogText, type PaneInput, type RemoteBrowserHost, type RemoteBrowserSink } from "./remote-browser.js";
+import { remoteBrowserRoutes, statsLine } from "./routes/remote-browser.js";
 import { markPairedDevice } from "./request-origin.js";
 
 /** A fake pane host: records every input event (no CDP anywhere) and gives pictures the test chooses. */
@@ -139,7 +139,7 @@ async function server() {
     if (action === "pane-state") return { tabs: pane.tabs, instances: { list: [{ id: "default", name: "", color: "#4f8cff" }], current: "default" } };
     if (action === "pane-user-tab") return 7;
     if (action === "pane-new") return (pane.tabs.push({ id: 9, active: true, owner: "user", instance: "default" }), 9);
-    if (action === "pane-frame") return { jpg: Buffer.from("pic"), width: 400, height: 800 };
+    if (action === "pane-frame") return { jpg: Buffer.from(`pic${a.id}`), width: 400, height: 800 };
     return true;
   });
   await remoteBrowserRoutes(app, b);
@@ -150,12 +150,17 @@ async function server() {
 /** Opens the live view and collects its JSON messages. */
 async function open(app: Awaited<ReturnType<typeof server>>["app"], headers: Record<string, string>) {
   const msgs: Array<Record<string, unknown>> = [];
-  const ws = await app.injectWS("/api/browser/remote?w=780", { headers }, { onInit: (w) => void w.on("message", (d: Buffer, bin: boolean) => !bin && msgs.push(JSON.parse(String(d)))) });
+  const frames: string[] = [];
+  const ws = await app.injectWS("/api/browser/remote?w=780", { headers }, { onInit: (w) => void w.on("message", (d: Buffer, bin: boolean) => (bin ? frames.push(String(d)) : msgs.push(JSON.parse(String(d))))) });
   const until = async (type: string) => {
     for (let i = 0; i < 100 && !msgs.some((m) => m.type === type); i++) await new Promise((r) => setTimeout(r, 10));
     return msgs.find((m) => m.type === type);
   };
-  return { ws, msgs, until };
+  const frame = async (want: string) => {
+    for (let i = 0; i < 100 && !frames.includes(want); i++) await new Promise((r) => setTimeout(r, 10));
+    return frames.includes(want);
+  };
+  return { ws, msgs, frames, until, frame };
 }
 
 test("route: only the owner's paired phone may drive the pane; what it types is never logged", async () => {
@@ -188,4 +193,127 @@ test("route: only the owner's paired phone may drive the pane; what it types is 
   const everything = logged.join("\n") + JSON.stringify(b.log.last(300));
   assert.ok(!everything.includes(secret) && !everything.includes("hunter2"));
   await app.close();
+});
+
+/** Lets the session's own background ticks (keyframe after a switch or reconnect) finish. */
+const settle = () => new Promise((r) => setImmediate(r));
+
+test("session: a tab switch sends a fresh picture of the new tab at once; input reaches the new tab", async () => {
+  const pictures: Record<number, string> = { 1: "tab1", 2: "tab2" };
+  const host = { ...fakeHost(), frame: async (id: number) => ({ jpg: Buffer.from(pictures[id] ?? ""), width: 400, height: 800 }) };
+  const sink = fakeSink();
+  let now = 1000;
+  const s = new RemoteBrowserSession(host, 1, sink, { now: () => now, frameMs: 60_000 });
+  await s.start();
+  now += 20; // sooner than 1/MAX_FPS: the switch still gets its picture at once
+  s.switchTo(2);
+  await settle();
+  assert.deepEqual(sink.frames.map(String), ["tab1", "tab2"]);
+  // A tap right after the switch is not lost (the page's size is kept) and goes to tab 2.
+  await s.input({ type: "tap", x: 195, y: 390, w: 390, h: 780 });
+  assert.deepEqual(host.inputs.at(-1), { tabId: 2, ev: { kind: "tap", x: 200, y: 400 } });
+  await s.stop();
+});
+
+test("session: the watchdog re-sends an unchanged picture; the phone can ask for a keyframe", async () => {
+  const host = fakeHost();
+  const sink = fakeSink();
+  let now = 1000;
+  const s = new RemoteBrowserSession(host, 1, sink, { now: () => now, frameMs: 60_000 });
+  await s.start();
+  now += 500;
+  await s.tick();
+  assert.equal(sink.frames.length, 1);
+  now += KEYFRAME_MS;
+  await s.tick();
+  assert.equal(sink.frames.length, 2);
+  await s.input({ type: "keyframe" });
+  await settle();
+  assert.equal(sink.frames.length, 3);
+  await s.stop();
+});
+
+test("session: an oversize frame is not sent; the next ones are captured narrower", async () => {
+  const widths: number[] = [];
+  const host = { ...fakeHost(), frame: async (_id: number, w: number) => (widths.push(w), { jpg: Buffer.alloc(w >= 700 ? MAX_FRAME_BYTES * 2 : 1000, w % 251), width: 400, height: 800 }) };
+  const sink = fakeSink();
+  let now = 1000;
+  const s = new RemoteBrowserSession(host, 1, sink, { now: () => now, frameMs: 60_000, width: 1000 });
+  await s.start();
+  assert.equal(sink.frames.length, 0);
+  now += 200;
+  await s.tick();
+  assert.equal(sink.frames.length, 1);
+  assert.ok(sink.frames[0]!.length <= MAX_FRAME_BYTES);
+  assert.ok(widths[1]! < 1000 && widths[1]! >= MIN_FRAME_WIDTH);
+  assert.equal(s.takeStats().shrunk, 1);
+  await s.stop();
+});
+
+test("session: a blank or missing picture tells the phone (never a silent white screen); a tap with no picture says so", async () => {
+  let blank = true;
+  let none = false;
+  const host = { ...fakeHost(), frame: async () => (none ? undefined : { jpg: Buffer.from(blank ? "white" : "page"), width: 400, height: 800, blank }) };
+  const sink = fakeSink();
+  const logs: string[] = [];
+  let now = 1000;
+  const s = new RemoteBrowserSession(host, 1, sink, { now: () => now, frameMs: 60_000, log: (l) => logs.push(l) });
+  await s.start();
+  assert.deepEqual(sink.messages.filter((m) => m.type === "status"), [{ type: "status", status: "blank" }]);
+  blank = false;
+  now += 200;
+  await s.tick();
+  assert.equal(sink.messages.filter((m) => m.type === "status").at(-1)?.status, "live");
+  // A new session whose tab never paints: "waiting" after WAIT_MS, and a tap is refused with a message.
+  none = true;
+  const sink2 = fakeSink();
+  const s2 = new RemoteBrowserSession(host, 3, sink2, { now: () => now, frameMs: 60_000, log: (l) => logs.push(l) });
+  await s2.start();
+  await assert.rejects(s2.input({ type: "tap", x: 1, y: 1, w: 390, h: 780 }), (e: Error) => e.message === NO_VIEW_MESSAGE);
+  now += WAIT_MS + 200;
+  await s2.tick();
+  assert.equal(sink2.messages.filter((m) => m.type === "status").at(-1)?.status, "waiting");
+  assert.ok(logs.some((l) => l.includes("waiting")));
+  await s.stop();
+  await s2.stop();
+});
+
+test("safeLogText: addresses keep only their origin; statsLine sums up sizes only", () => {
+  assert.equal(safeLogText("Could not open https://accounts.google.com/signin?code=abc#x now"), "Could not open https://accounts.google.com now");
+  assert.equal(safeLogText("a\nb"), "a b");
+  const line = statsLine({ frames: 30, bytes: 30 * 40 * 1024, maxBytes: 80 * 1024, empty: 1, captureErrors: 0, shrunk: 0, width: 780, status: "live" }, 30_000, 2);
+  assert.match(line, /30 frames \(1\.0\/s, avg 40 KB, max 80 KB\), width 780, status live/);
+  assert.match(line, /send errors 2/);
+});
+
+test("route (simulated remote session): frames after a tab switch, input to the right tab, a reconnect gets a keyframe, the main log has it", async () => {
+  const lines: string[] = [];
+  const orig = console.log;
+  console.log = (...a: unknown[]) => void lines.push(a.map(String).join(" "));
+  try {
+    const { app, pane } = await server();
+    const phone = await open(app, { "x-forwarded-for": "203.0.113.9", "x-test-device": "1" });
+    assert.ok(await phone.frame("pic7"), "the first picture comes at once");
+    phone.ws.send(JSON.stringify({ type: "tab", op: "new" }));
+    assert.ok(await phone.frame("pic9"), "the new tab's picture comes right after the switch");
+    phone.ws.send(JSON.stringify({ type: "tap", x: 195, y: 390, w: 390, h: 780 }));
+    const tap = () => pane.calls.find((c) => c.action === "pane-input" && (c.a.ev as PaneInput).kind === "tap");
+    for (let i = 0; i < 100 && !tap(); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.deepEqual(tap()?.a, { id: 9, ev: { kind: "tap", x: 200, y: 400 } });
+    // The phone's link dropped and it reconnects: the old one is ended, the new one gets a picture at once.
+    const again = await open(app, { "x-forwarded-for": "203.0.113.9", "x-test-device": "1" });
+    assert.equal((await phone.until("ended"))?.reason, "replaced");
+    assert.ok(await again.frame("pic7"));
+    again.ws.terminate();
+    for (let i = 0; i < 100 && !lines.some((l) => l.includes("session ended (closed")); i++) await new Promise((r) => setTimeout(r, 10));
+    const log = lines.filter((l) => l.startsWith("[remote-browser]")).join("\n");
+    assert.match(log, /session started \(paired phone, tab 7, width 780\)/);
+    assert.match(log, /switched to tab 9/);
+    assert.match(log, /session ended \(replaced by a newer connection\)/);
+    assert.match(log, /session ended \(closed, code \d+\) after \d+ s; last: \d+ frames/);
+    assert.ok(!log.includes("My phone"), "the device's name stays out of the log");
+    await app.close();
+  } finally {
+    console.log = orig;
+  }
 });

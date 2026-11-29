@@ -2,7 +2,37 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import "@fastify/websocket";
 import { isLocalRequest, pairedDeviceIdOf, pairedDeviceOf } from "../request-origin.js";
 import type { BrowserBridge } from "../browser-bridge.js";
-import { RemoteBrowserSession, parseInput, type RemoteBrowserHost, type RemoteBrowserInput } from "../remote-browser.js";
+import { RemoteBrowserSession, parseInput, safeLogText, type FrameStats, type RemoteBrowserHost, type RemoteBrowserInput } from "../remote-browser.js";
+
+/** How often the main log gets a summary of a live session's frames. */
+export const STATS_MS = 30_000;
+
+/** How often the PC pings the phone's WebSocket (keeps tunnels and phone networks from dropping a quiet link). */
+export const PING_MS = 20_000;
+
+/**
+ * One line for the main log (source kesher-main) about the remote browser. Only counts, sizes, tab numbers and
+ * cleaned error texts: never an address with its path or query, the page's text or what the user typed.
+ *
+ * @param line - The line (without the tag).
+ */
+export function rbLog(line: string): void {
+  console.log(`[remote-browser] ${line}`);
+}
+
+/**
+ * The 30 s summary of a session's frames, for the main log.
+ *
+ * @param s - The counters (RemoteBrowserSession.takeStats).
+ * @param ms - The time they cover.
+ * @param sendErrors - Frames or messages the connection refused meanwhile.
+ * @returns The line.
+ */
+export function statsLine(s: FrameStats, ms: number, sendErrors = 0): string {
+  const kb = (n: number) => Math.round(n / 1024);
+  const fps = s.frames / Math.max(1, ms / 1000);
+  return `${s.frames} frames (${fps.toFixed(1)}/s, avg ${s.frames ? kb(s.bytes / s.frames) : 0} KB, max ${kb(s.maxBytes)} KB), width ${s.width}, status ${s.status || "none"}, empty ${s.empty}, capture errors ${s.captureErrors}, shrunk ${s.shrunk}, send errors ${sendErrors}`;
+}
 
 /**
  * Who may drive the pane from afar: the owner's paired phone (its own device key; guest and connector keys never get
@@ -57,25 +87,52 @@ export async function remoteBrowserRoutes(app: FastifyInstance, browser: Browser
   const userTab = (instance?: string) => browser.paneCall<number>("pane-user-tab", instance ? { instance } : {});
 
   app.get<{ Querystring: { w?: string } }>("/api/browser/remote", { websocket: true, logLevel: "silent" }, async (socket, req) => {
-    const say = (m: Record<string, unknown>) => socket.readyState === 1 && socket.send(JSON.stringify(m));
     const device = remoteBrowserOwner(req);
     if (!device) {
-      say({ type: "error", error: "Only your own paired phone can control KesherAI's browser." });
+      rbLog("refused: not the owner's paired phone");
+      if (socket.readyState === 1) socket.send(JSON.stringify({ type: "error", error: "Only your own paired phone can control KesherAI's browser." }));
       socket.close(4403);
       return;
     }
-    // One phone at a time: a newer one takes over (the older view is told and closed).
+    // One phone at a time: a newer one takes over (the older view is told and closed). The phone itself reconnects
+    // after a dropped link, so this is also how a half-dead older connection is cleaned up.
     current?.close();
     let session: RemoteBrowserSession;
     const who = device.slice(0, 60);
+    /** For the log: the kind of caller only (a device's name may be personal). */
+    const kind = pairedDeviceIdOf(req) ? "paired phone" : "this computer";
+    const startedAt = Date.now();
+    let sendErrors = 0;
+    let loggedSend = false;
+    const sent = (err?: Error) => {
+      if (!err) return;
+      sendErrors++;
+      if (!loggedSend) rbLog(`send failed: ${safeLogText(err.message)}`);
+      loggedSend = true;
+    };
+    const say = (m: Record<string, unknown>) => socket.readyState === 1 && (socket.send(JSON.stringify(m), sent), true);
     try {
       const tabId = await userTab();
-      session = new RemoteBrowserSession(host, tabId, { frame: (jpg) => socket.readyState === 1 && socket.send(jpg), message: say, ready: () => socket.bufferedAmount < 512 * 1024 }, { width: Number(req.query.w) || undefined });
+      session = new RemoteBrowserSession(
+        host,
+        tabId,
+        { frame: (jpg) => socket.readyState === 1 && socket.send(jpg, sent), message: say, ready: () => socket.readyState === 1 && socket.bufferedAmount < 512 * 1024 },
+        { width: Number(req.query.w) || undefined, log: rbLog },
+      );
+      rbLog(`session started (${kind}, tab ${tabId}, width ${session.width()})`);
       await session.start();
+      if (socket.readyState !== 1) {
+        // The phone left (or its link dropped) while the session started: nothing to drive.
+        void session.stop();
+        rbLog("session ended (the phone left while it started)");
+        return;
+      }
       browser.setDriving({ device: who, tabId });
     } catch (err) {
+      rbLog(`session could not start: ${safeLogText((err as Error).message)}`);
       say({ type: "error", error: (err as Error).message });
-      socket.close();
+      // 1011: a passing problem on the PC (the pane not ready yet): the phone tries again by itself.
+      socket.close(1011);
       return;
     }
     /** The tabs and instances, sent to the phone when they changed (read every 1.5 s and after each change). */
@@ -84,7 +141,10 @@ export async function remoteBrowserRoutes(app: FastifyInstance, browser: Browser
       const st = await state().catch(() => undefined);
       if (!st) return;
       // The phone's tab may have been closed on the computer: back to the user's own tab.
-      if (!st.tabs.some((t) => t.id === session.tabId)) await show(await userTab(st.instances?.current));
+      if (!st.tabs.some((t) => t.id === session.tabId)) {
+        rbLog(`tab ${session.tabId} closed on the computer: back to the user's tab`);
+        await show(await userTab(st.instances?.current));
+      }
       const m = { type: "tabs", tabs: st.tabs, instances: st.instances, current: session.tabId, watchOnly: session.watchOnly };
       const key = JSON.stringify(m);
       if (key !== lastState) say(m);
@@ -93,6 +153,7 @@ export async function remoteBrowserRoutes(app: FastifyInstance, browser: Browser
     /** Shows a tab on the phone: the user's own tabs come to the front on the computer too; the model's are only watched. */
     const show = async (tabId: number, agent = false) => {
       if (!agent) await browser.paneCall("pane-select", { id: tabId });
+      if (tabId !== session.tabId || agent !== session.watchOnly) rbLog(`switched to tab ${tabId}${agent ? " (model's tab, watch only)" : ""}`);
       session.switchTo(tabId, agent);
       browser.setDriving({ device: who, tabId: agent ? -1 : tabId });
     };
@@ -107,22 +168,37 @@ export async function remoteBrowserRoutes(app: FastifyInstance, browser: Browser
       if (t.id === session.tabId) await show(await userTab(t.instance));
     };
     const instanceOp = async (m: Extract<RemoteBrowserInput, { type: "instance" }>) => {
+      rbLog(`instance ${m.op}`);
       if (m.op === "use") return show(await userTab(m.id));
       const r = await browser.paneCall<{ id?: string }>("pane-instance", { ...m });
       if (m.op === "add" && r?.id) await show(await userTab(r.id));
     };
-    const end = () => {
+    const end = (reason: string) => {
       if (current?.session !== session) return;
       current = undefined;
       clearInterval(poll);
+      clearInterval(stats);
+      clearInterval(ping);
+      const left = session.takeStats();
+      rbLog(`session ended (${reason}) after ${Math.round((Date.now() - startedAt) / 1000)} s; last: ${statsLine(left, Date.now() - lastStats, sendErrors)}`);
       void session.stop();
       browser.setDriving(undefined);
       void browser.paneCall("pane-park", {}).catch(() => undefined);
     };
-    current = { session, close: () => (say({ type: "ended", reason: "replaced" }), end(), socket.close()) };
+    current = { session, close: () => (say({ type: "ended", reason: "replaced" }), end("replaced by a newer connection"), socket.close()) };
     say({ type: "started", tabId: session.tabId });
     const poll = setInterval(() => void sendState(), 1500);
     poll.unref?.();
+    let lastStats = Date.now();
+    const stats = setInterval(() => {
+      const now = Date.now();
+      rbLog(statsLine(session.takeStats(), now - lastStats, sendErrors));
+      sendErrors = 0;
+      lastStats = now;
+    }, STATS_MS);
+    stats.unref?.();
+    const ping = setInterval(() => socket.readyState === 1 && socket.ping(), PING_MS);
+    ping.unref?.();
     void sendState();
     socket.on("message", (data: Buffer, isBinary: boolean) => {
       if (isBinary || data.length > 16_384) return;
@@ -133,12 +209,21 @@ export async function remoteBrowserRoutes(app: FastifyInstance, browser: Browser
         return;
       }
       if (!m) return;
-      // Errors go back to the phone only; the message itself (maybe a password) is never logged or kept.
-      const fail = (err: Error) => say({ type: "error", error: err.message });
+      // Errors go back to the phone; the log gets the kind of input and a cleaned error, never the message itself
+      // (maybe a password).
+      const kindOf = m.type;
+      const fail = (err: Error) => {
+        rbLog(`${kindOf} failed on tab ${session.tabId}: ${safeLogText(err.message)}`);
+        say({ type: "error", error: err.message });
+      };
       if (m.type === "tab") void tabOp(m).then(sendState, fail);
       else if (m.type === "instance") void instanceOp(m).then(sendState, fail);
       else session.input(m).catch(fail);
     });
-    socket.on("close", end);
+    socket.on("close", (code: number) => end(`closed, code ${code}`));
+    socket.on("error", (err: Error) => {
+      rbLog(`connection error: ${safeLogText(err.message)}`);
+      end("connection error");
+    });
   });
 }

@@ -14,6 +14,13 @@ const KEY_ROW: Array<[string, string, string]> = [
   ["Enter", "⏎", "Enter"],
 ];
 
+/** No message from the PC for this long on an open connection: it is treated as dropped and opened again. */
+const SILENT_MS = 25_000;
+/** Still no picture this long after the view opened or reconnected: "connecting" turns into an error with a retry. */
+const CONNECT_TIMEOUT_MS = 15_000;
+/** Reconnect waits (ms), growing; the last one repeats. */
+const RETRY_MS = [1000, 2000, 4000, 8000];
+
 /** The hidden input keeps one space, so a Backspace on it shows as an empty value (phone keyboards send no key codes). */
 const SENTINEL = " ";
 
@@ -38,7 +45,15 @@ export function RemoteBrowserView({ onEnd }: { onEnd: () => void }) {
   const view = useRef({ width: 0, height: 0 });
   const drag = useRef<{ x: number; y: number; moved: boolean; sent: number; dy: number; dx: number } | null>(null);
   const [src, setSrc] = useState("");
-  const [state, setState] = useState<"connecting" | "live" | "ended">("connecting");
+  /**
+   * The connection: `connecting` (first time), `live`, `reconnecting` (the link dropped: the phone opens it again by
+   * itself), `stuck` (no picture after {@link CONNECT_TIMEOUT_MS}), `ended` (the user, the PC or a newer phone ended it).
+   */
+  const [state, setState] = useState<"connecting" | "live" | "reconnecting" | "stuck" | "ended">("connecting");
+  /** The picture's status from the PC (core remote-browser.ts FrameStatus). */
+  const [status, setStatus] = useState<"" | "live" | "blank" | "waiting">("");
+  /** Bumped by "Try again" to open a new connection. */
+  const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState("");
   const [zoom, setZoom] = useState(1);
   const [keyboard, setKeyboard] = useState(false);
@@ -48,40 +63,106 @@ export function RemoteBrowserView({ onEnd }: { onEnd: () => void }) {
   const [tabs, setTabs] = useState<{ tabs: PaneTabInfo[]; instances?: PaneInstances; current: number; watchOnly?: boolean }>({ tabs: [], current: 0 });
   const [sheet, setSheet] = useState<"" | "tabs" | "instances">("");
 
-  const send = (m: Record<string, unknown>) => ws.current?.readyState === WebSocket.OPEN && ws.current.send(JSON.stringify(m));
+  /** Sends one message to the PC; while the link is down, says so instead of dropping the tap or text silently. */
+  const send = (m: Record<string, unknown>) => {
+    if (ws.current?.readyState === WebSocket.OPEN) return ws.current.send(JSON.stringify(m));
+    setError(L("אין חיבור למחשב כרגע — מתחבר מחדש…", "Not connected to the PC right now — reconnecting…"));
+  };
 
-  // The live connection: opened once when the view opens (the user's explicit start), closed when it closes.
+  // The live connection: opened when the view opens (the user's explicit start) and again by itself after a drop
+  // (a tunnel or phone network cuts a link now and then); closed when the view closes. Every (re)connect gets a fresh
+  // picture from the PC at once, and a picture that never comes turns into an error with "Try again", not a spinner.
   useEffect(() => {
     const width = Math.min(1280, Math.round(window.innerWidth * (window.devicePixelRatio || 1)));
-    const url = new URL(withToken(`/api/browser/remote?w=${width}`), location.href);
-    url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-    const sock = new WebSocket(url);
-    ws.current = sock;
+    let sock: WebSocket | null = null;
+    let closed = false;
+    let retries = 0;
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let lastMsg = Date.now();
+    let gotFrame = false;
+    let openedAt = Date.now();
     let last = "";
-    sock.onmessage = (e) => {
-      if (typeof e.data !== "string") {
-        const next = URL.createObjectURL(e.data as Blob);
-        setSrc(next);
-        if (last) URL.revokeObjectURL(last);
-        last = next;
-        return;
-      }
-      const m = JSON.parse(e.data) as { type: string; error?: string; width?: number; height?: number; tabs?: PaneTabInfo[]; instances?: PaneInstances; current?: number; watchOnly?: boolean };
-      if (m.type === "tabs") setTabs({ tabs: m.tabs ?? [], instances: m.instances, current: Number(m.current), watchOnly: m.watchOnly });
-      else if (m.type === "view") view.current = { width: Number(m.width), height: Number(m.height) };
-      else if (m.type === "started") setState("live");
-      else if (m.type === "error") setError(m.error ?? "");
-      else if (m.type === "ended") setState("ended");
+    setState("connecting");
+    setStatus("");
+    const connect = () => {
+      const url = new URL(withToken(`/api/browser/remote?w=${width}`), location.href);
+      url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+      const s = new WebSocket(url);
+      sock = s;
+      ws.current = s;
+      openedAt = Date.now();
+      lastMsg = Date.now();
+      gotFrame = false;
+      s.onopen = () => {
+        retries = 0;
+        if (document.hidden) s.send(JSON.stringify({ type: "visible", on: false }));
+      };
+      s.onmessage = (e) => {
+        if (s !== sock) return;
+        lastMsg = Date.now();
+        if (typeof e.data !== "string") {
+          gotFrame = true;
+          const next = URL.createObjectURL(e.data as Blob);
+          setSrc(next);
+          if (last) URL.revokeObjectURL(last);
+          last = next;
+          setState("live");
+          return;
+        }
+        const m = JSON.parse(e.data) as { type: string; error?: string; status?: string; width?: number; height?: number; tabs?: PaneTabInfo[]; instances?: PaneInstances; current?: number; watchOnly?: boolean; reason?: string };
+        if (m.type === "tabs") setTabs({ tabs: m.tabs ?? [], instances: m.instances, current: Number(m.current), watchOnly: m.watchOnly });
+        else if (m.type === "view") view.current = { width: Number(m.width), height: Number(m.height) };
+        else if (m.type === "status" && (m.status === "live" || m.status === "blank" || m.status === "waiting")) setStatus(m.status);
+        else if (m.type === "started") {
+          setError("");
+          setState((st) => (st === "stuck" ? st : "live"));
+        } else if (m.type === "error") setError(m.error ?? "");
+        else if (m.type === "ended") {
+          closed = true;
+          setState("ended");
+        }
+      };
+      s.onclose = (e) => {
+        if (s !== sock) return;
+        // 4403: not allowed; "ended": the PC or a newer phone ended it. Anything else is a drop: reconnect.
+        if (closed || e.code === 4403) return setState("ended");
+        setState("reconnecting");
+        retryTimer = setTimeout(connect, RETRY_MS[Math.min(retries++, RETRY_MS.length - 1)]);
+      };
     };
-    sock.onclose = () => setState("ended");
-    const vis = () => send({ type: "visible", on: !document.hidden });
+    connect();
+    // Liveness: the PC sends at least a picture every few seconds; silence means the link is dead (its close may never
+    // arrive on a phone network), so it is closed and opened again. No picture at all for long: an error with a retry.
+    const watch = setInterval(() => {
+      if (!sock || closed) return;
+      if (sock.readyState === WebSocket.OPEN && !document.hidden && Date.now() - lastMsg > SILENT_MS) sock.close();
+      if (!gotFrame && Date.now() - openedAt > CONNECT_TIMEOUT_MS) setState((st) => (st === "connecting" || st === "reconnecting" ? "stuck" : st));
+    }, 2000);
+    const vis = () => {
+      if (!sock) return;
+      if (sock.readyState === WebSocket.OPEN) sock.send(JSON.stringify({ type: "visible", on: !document.hidden }));
+      else if (!document.hidden && !closed && sock.readyState === WebSocket.CLOSED) {
+        // Back from the background with a dead link: reconnect now instead of waiting for the timer.
+        clearTimeout(retryTimer);
+        connect();
+      }
+    };
     document.addEventListener("visibilitychange", vis);
     return () => {
+      closed = true;
+      clearTimeout(retryTimer);
+      clearInterval(watch);
       document.removeEventListener("visibilitychange", vis);
-      sock.close();
+      sock?.close();
       if (last) URL.revokeObjectURL(last);
     };
-  }, []);
+  }, [attempt]);
+
+  /** Reload the page on the PC and ask for a fresh picture (the blank / waiting overlays). */
+  const reloadPage = () => {
+    send({ type: "nav", what: "reload" });
+    send({ type: "keyframe" });
+  };
 
   // The address of the tab shown (from the "tabs" messages; only while the user is not typing a new one).
   const shown = tabs.tabs.find((t) => t.id === tabs.current);
@@ -154,6 +235,23 @@ export function RemoteBrowserView({ onEnd }: { onEnd: () => void }) {
     }
   };
 
+  /** What covers the picture instead of a white screen: the connection's state first, then the picture's. */
+  const retry = () => (setError(""), setAttempt((n) => n + 1));
+  const overlay: { text: string; action?: [string, () => void] } | undefined =
+    state === "ended"
+      ? { text: L("השליטה הסתיימה.", "Control ended."), action: [L("התחבר שוב", "Connect again"), retry] }
+      : state === "stuck"
+        ? { text: L("התמונה מהמחשב לא מגיעה. ודאו ש־KesherAI פתוח במחשב.", "The picture from the PC is not arriving. Check that KesherAI is open on the PC."), action: [L("נסה שוב", "Try again"), retry] }
+        : state === "reconnecting"
+          ? { text: L("מתחבר מחדש…", "Reconnecting…") }
+          : !src
+            ? { text: status === "waiting" ? L("ממתין לתמונה מהמחשב…", "Waiting for the picture from the PC…") : L("מתחבר לדפדפן של המחשב…", "Connecting to the PC's browser…"), ...(status === "waiting" ? { action: [L("רענן", "Reload"), reloadPage] as [string, () => void] } : {}) }
+            : status === "blank"
+              ? { text: L("הדף ריק — רענן", "The page is empty — reload"), action: [L("רענן", "Reload"), reloadPage] }
+              : status === "waiting"
+                ? { text: L("התמונה לא מתעדכנת…", "The picture is not updating…"), action: [L("רענן", "Reload"), reloadPage] }
+                : undefined;
+
   return (
     <div className="rbrowser" role="dialog" aria-modal="true" aria-label={L("הדפדפן של המחשב", "The PC's browser")}>
       <div className="rbrowser-banner" role="status">
@@ -187,11 +285,15 @@ export function RemoteBrowserView({ onEnd }: { onEnd: () => void }) {
         <button type="button" className={`icon-btn${keyboard ? " on" : ""}`} aria-pressed={keyboard} aria-label={L("מקלדת", "Keyboard")} title={L("מקלדת: מקלידים לשדה שנלחץ בדף", "Keyboard: types into the field you tapped on the page")} onClick={openKeyboard}>⌨</button>
       </form>
       {error && <p className="error small rbrowser-error" dir="auto">{error}</p>}
-      <div className={`rbrowser-view${zoom !== 1 ? " zoomed" : ""}`}>
-        {src ? (
+      <div className={`rbrowser-view${zoom !== 1 ? " zoomed" : ""}${src ? "" : " empty"}`}>
+        {src && (
           <img ref={img} src={src} alt={L("הדף בדפדפן של המחשב", "The page in the PC's browser")} draggable={false} style={{ width: `${zoom * 100}%` }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={() => (drag.current = null)} />
-        ) : (
-          <p className="muted small rbrowser-wait">{state === "ended" ? L("השליטה הסתיימה.", "Control ended.") : L("מתחבר לדפדפן של המחשב…", "Connecting to the PC's browser…")}</p>
+        )}
+        {overlay && (
+          <div className="rbrowser-overlay" role="status" dir="auto">
+            <p>{overlay.text}</p>
+            {overlay.action && <button type="button" className="primary" onClick={overlay.action[1]}>{overlay.action[0]}</button>}
+          </div>
         )}
       </div>
       {keyboard && (

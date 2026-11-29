@@ -2456,10 +2456,14 @@ main h1[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
 .rbrowser-bar input { flex: 1; min-width: 0; font-size: 16px; padding: 6px 10px; border-radius: 999px; }
 .rbrowser-bar .icon-btn.on { background: var(--raised); color: var(--text); }
 .rbrowser-error { margin: 4px 10px; }
-.rbrowser-view { flex: 1; min-height: 0; overflow: auto; background: #fff; }
+.rbrowser-view { position: relative; flex: 1; min-height: 0; overflow: auto; background: #fff; }
+.rbrowser-view.empty { background: var(--bg, #0f1420); }
+/* Instead of a white screen: the connection's or the picture's state over the view (only its box takes taps). */
+.rbrowser-overlay { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; pointer-events: none; }
+.rbrowser-overlay p { margin: 0; max-width: 320px; padding: 10px 14px; border-radius: 10px; background: rgba(15,20,32,.88); color: #fff; text-align: center; font-size: .92em; }
+.rbrowser-overlay button { pointer-events: auto; min-height: 40px; padding: 8px 18px; }
 .rbrowser-view img { display: block; max-width: none; height: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
 .rbrowser-view.zoomed img { touch-action: pan-x pan-y; }
-.rbrowser-wait { padding: 16px; color: #555; }
 .rbrowser-keys { display: flex; gap: 4px; padding: 6px 8px; border-top: 1px solid var(--border); background: var(--panel, rgba(255,255,255,.06)); }
 .rbrowser-keys button { flex: 1; min-width: 0; padding: 8px 0; font-size: 1.05em; }
 .rbrowser-keys .link { flex: none; padding: 8px 6px; font-size: .85em; }

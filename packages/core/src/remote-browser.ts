@@ -24,6 +24,55 @@ export const MAX_FPS = 10;
 /** The longest text one message may insert (a pasted password or address is far shorter). */
 export const MAX_TEXT = 2000;
 
+/**
+ * Watchdog: when no frame went to the phone for this long (an unchanged page), the picture is sent again anyway. It
+ * heals a phone that missed a frame, and keeps the connection busy so a tunnel (Cloudflare closes a WebSocket after
+ * ~100 s of silence) does not drop it.
+ */
+export const KEYFRAME_MS = 8000;
+
+/** After a start or a tab switch, how long the phone may go without a picture before it is told "waiting". */
+export const WAIT_MS = 3000;
+
+/**
+ * The largest frame sent as it is. A bigger one makes the next frames narrower (a phone's connection, and a tunnel or
+ * relay with a message limit, cope badly with half-megabyte frames); a frame already at {@link MIN_FRAME_WIDTH} is
+ * sent anyway.
+ */
+export const MAX_FRAME_BYTES = 350 * 1024;
+
+/** The narrowest picture a frame is shrunk to. */
+export const MIN_FRAME_WIDTH = 360;
+
+/**
+ * What the phone sees: `live` (a normal picture), `blank` (the page paints one flat colour: an empty tab, a page still
+ * loading, or a tab the computer did not paint) or `waiting` (no picture came for {@link WAIT_MS}).
+ */
+export type FrameStatus = "live" | "blank" | "waiting";
+
+/** Counters for the main log's summary (sizes only: never what the page shows or what the user typed). */
+export interface FrameStats {
+  frames: number;
+  bytes: number;
+  maxBytes: number;
+  empty: number;
+  captureErrors: number;
+  shrunk: number;
+  width: number;
+  status: FrameStatus | "";
+}
+
+/**
+ * Makes an error or address safe for the main log: addresses keep only their origin (no path, query or fragment, which
+ * can carry sign-in codes or personal data), and the text is cut short.
+ *
+ * @param text - The text (usually an error message).
+ * @returns The text for the log.
+ */
+export function safeLogText(text: string): string {
+  return text.replace(/\b([a-z][\w+.-]*:\/\/[^\s/?#]+)[^\s]*/gi, "$1").replace(/[\r\n]+/g, " ").slice(0, 200);
+}
+
 /** The page's viewport in CSS pixels, from the screencast's metadata. */
 export interface PageView {
   width: number;
@@ -77,6 +126,7 @@ export type RemoteBrowserInput =
   | { type: "nav"; what: "back" | "forward" | "reload" }
   | { type: "go"; url: string }
   | { type: "visible"; on: boolean }
+  | { type: "keyframe" }
   | { type: "tab"; op: "new" | "select" | "close"; id?: number }
   | { type: "instance"; op: "use" | "add" | "rename" | "delete"; id?: string; name?: string; color?: string };
 
@@ -113,6 +163,8 @@ export function parseInput(raw: unknown): RemoteBrowserInput | undefined {
       return typeof m.url === "string" && m.url.trim() ? { type: "go", url: m.url.trim().slice(0, 4000) } : undefined;
     case "visible":
       return typeof m.on === "boolean" ? { type: "visible", on: m.on } : undefined;
+    case "keyframe":
+      return { type: "keyframe" };
     case "tab": {
       const id = Number.isInteger(m.id) && (m.id as number) > 0 ? (m.id as number) : undefined;
       if (m.op === "new") return { type: "tab", op: "new" };
@@ -138,11 +190,12 @@ export type PaneInput =
   | { kind: "key"; key: string; shift?: boolean }
   | { kind: "text"; text: string };
 
-/** One picture of a tab, and the page's viewport in CSS pixels. */
+/** One picture of a tab, and the page's viewport in CSS pixels. `blank`: the picture is one flat colour. */
 export interface PaneFrame {
   jpg: Buffer;
   width: number;
   height: number;
+  blank?: boolean;
 }
 
 /** What a session needs from the pane (the route wires it to the browser bridge; tests use fakes). No CDP. */
@@ -161,7 +214,7 @@ export interface RemoteBrowserHost {
 export interface RemoteBrowserSink {
   /** A JPEG frame. */
   frame(jpg: Buffer): void;
-  /** A small JSON message: the page's size, an error, the end. */
+  /** A small JSON message: the page's size, the picture's status, an error, the end. */
   message(m: Record<string, unknown>): void;
   /** Whether the connection can take another frame now (false while earlier frames are still being sent). */
   ready(): boolean;
@@ -169,6 +222,9 @@ export interface RemoteBrowserSink {
 
 /** The message when the phone tries to act on a tab the model uses. */
 export const WATCH_ONLY_MESSAGE = "This is the model's tab: you can watch it here. Switch to one of your own tabs to use the browser.";
+
+/** The message when a tap comes before the page's first picture (its size is not known yet). */
+export const NO_VIEW_MESSAGE = "The page's picture has not arrived yet: try again in a moment.";
 
 /**
  * One phone driving one tab of the pane (the user's own tab; it can switch to another tab or instance).
@@ -178,24 +234,38 @@ export class RemoteBrowserSession {
   private stopped = false;
   private busy = false;
   private lastSent = 0;
+  /** When a frame last went to the phone (the watchdog's clock). */
+  private lastFrameAt = 0;
+  /** When the session started or last switched tabs (for the "waiting" status). */
+  private since = 0;
   private last: Buffer | undefined;
   private view: PageView = { width: 0, height: 0 };
   private timer: ReturnType<typeof setInterval> | undefined;
   private watching = false;
+  /** The width the frames are shrunk to after an oversize frame (0: the phone's own width). */
+  private cap = 0;
+  private status: FrameStatus | "" = "";
+  private loggedError = false;
+  private stats = RemoteBrowserSession.zero();
 
   /**
    * @param host - The pane.
    * @param tabId - The user's tab the phone drives.
    * @param sink - The phone's connection.
    * @param opts - `width`: the phone's picture width in device pixels (capped at 1280); `now`: the clock and
-   *   `frameMs`: how often a frame is tried (tests).
+   *   `frameMs`: how often a frame is tried (tests); `log`: a line for the main log (status changes, the first capture
+   *   error; never page content).
    */
   constructor(
     private host: RemoteBrowserHost,
     private tab: number,
     private sink: RemoteBrowserSink,
-    private opts: { width?: number; now?: () => number; frameMs?: number } = {},
+    private opts: { width?: number; now?: () => number; frameMs?: number; log?: (line: string) => void } = {},
   ) {}
+
+  private static zero(): FrameStats {
+    return { frames: 0, bytes: 0, maxBytes: 0, empty: 0, captureErrors: 0, shrunk: 0, width: 0, status: "" };
+  }
 
   /** @returns The tab the phone shows now. */
   get tabId(): number {
@@ -211,12 +281,15 @@ export class RemoteBrowserSession {
     return this.opts.now?.() ?? Date.now();
   }
 
-  private width(): number {
-    return Math.min(Math.max(Math.round(this.opts.width ?? 780), 200), 1280);
+  /** The width frames are asked for: the phone's (200..1280), narrower after an oversize frame. */
+  width(): number {
+    const own = Math.min(Math.max(Math.round(this.opts.width ?? 780), 200), 1280);
+    return this.cap ? Math.min(own, this.cap) : own;
   }
 
-  /** Starts the frames. */
+  /** Starts the frames (the first one at once). */
   async start(): Promise<void> {
+    this.since = this.now();
     this.timer = setInterval(() => void this.tick(), this.opts.frameMs ?? 1000 / MAX_FPS);
     this.timer.unref?.();
     await this.tick();
@@ -229,7 +302,18 @@ export class RemoteBrowserSession {
   }
 
   /**
-   * Shows another tab (the user switched tabs or instances).
+   * Sends a fresh picture at the next chance even if the page did not change (a reconnect, a tab switch, the phone's
+   * view shown again, or the phone asking after a white or missing picture).
+   */
+  keyframe(): void {
+    this.last = undefined;
+    this.lastSent = 0;
+    void this.tick();
+  }
+
+  /**
+   * Shows another tab (the user switched tabs or instances). The page's size is kept until the new tab's first frame
+   * (all tabs share the pane's size), so a tap right after the switch is not lost.
    *
    * @param tabId - The tab.
    * @param watchOnly - True for one of the model's tabs: shown, but the phone's input is refused there.
@@ -237,45 +321,87 @@ export class RemoteBrowserSession {
   switchTo(tabId: number, watchOnly = false): void {
     this.tab = tabId;
     this.watching = watchOnly;
-    this.last = undefined;
-    this.view = { width: 0, height: 0 };
-    this.lastSent = 0;
+    this.since = this.now();
+    this.keyframe();
   }
 
   /**
    * The phone's view was hidden or shown (the app went to the background, the screen locked): no frames while hidden,
-   * so nothing is captured or sent for a view no one sees.
+   * so nothing is captured or sent for a view no one sees. Shown again: a fresh picture at once.
    *
    * @param on - Whether the view is visible.
    */
   setVisible(on: boolean): void {
     this.visible = on;
-    if (on) this.last = undefined;
+    if (on) {
+      this.since = this.now();
+      this.keyframe();
+    }
+  }
+
+  private setStatus(s: FrameStatus): void {
+    if (s === this.status) return;
+    this.status = s;
+    this.sink.message({ type: "status", status: s });
+    if (s !== "live") this.opts.log?.(`tab ${this.tab}: picture ${s}`);
+  }
+
+  /**
+   * The counters since the last call (for the 30 s summary in the main log), then starts new ones.
+   *
+   * @returns Frames and bytes sent, the largest frame, empty captures, capture errors, shrinks, the width and status.
+   */
+  takeStats(): FrameStats {
+    const out = { ...this.stats, width: this.width(), status: this.status };
+    this.stats = RemoteBrowserSession.zero();
+    return out;
   }
 
   /**
    * One frame, when its turn comes: the view visible, the connection free, the last one older than 1/MAX_FPS s and
-   * no capture already running. An unchanged picture is not sent again.
+   * no capture already running. An unchanged picture is not sent again, except by the watchdog ({@link KEYFRAME_MS}).
+   * An oversize frame is not sent: the next ones are captured narrower.
    */
   async tick(): Promise<void> {
     if (this.stopped || !this.visible || this.busy || !this.sink.ready()) return;
     const now = this.now();
     if (now - this.lastSent < 1000 / MAX_FPS) return;
+    if (now - this.lastFrameAt >= KEYFRAME_MS) this.last = undefined;
     this.busy = true;
     const tab = this.tab;
     try {
-      const f = await this.host.frame(tab, this.width());
-      if (!f || this.stopped || !this.visible || tab !== this.tab) return;
+      const width = this.width();
+      const f = await this.host.frame(tab, width);
+      if (this.stopped || !this.visible || tab !== this.tab) return;
+      if (!f) {
+        this.stats.empty++;
+        if (now - this.since >= WAIT_MS && now - this.lastFrameAt >= WAIT_MS) this.setStatus("waiting");
+        return;
+      }
       this.lastSent = now;
       if (f.width > 0 && f.height > 0 && (f.width !== this.view.width || f.height !== this.view.height)) {
         this.view = { width: f.width, height: f.height };
         this.sink.message({ type: "view", width: f.width, height: f.height });
       }
+      if (f.jpg.length > MAX_FRAME_BYTES && width > MIN_FRAME_WIDTH) {
+        this.cap = Math.max(MIN_FRAME_WIDTH, Math.floor(width * Math.sqrt(MAX_FRAME_BYTES / f.jpg.length) * 0.9));
+        this.stats.shrunk++;
+        this.lastSent = 0;
+        return;
+      }
+      this.setStatus(f.blank ? "blank" : "live");
       if (this.last?.equals(f.jpg)) return;
       this.last = f.jpg;
+      this.lastFrameAt = now;
+      this.stats.frames++;
+      this.stats.bytes += f.jpg.length;
+      this.stats.maxBytes = Math.max(this.stats.maxBytes, f.jpg.length);
       this.sink.frame(f.jpg);
-    } catch {
-      // The next tick tries again; a lasting problem shows in the phone's input errors.
+    } catch (err) {
+      this.stats.captureErrors++;
+      if (!this.loggedError) this.opts.log?.(`capture failed on tab ${tab}: ${safeLogText((err as Error).message ?? String(err))}`);
+      this.loggedError = true;
+      if (now - this.since >= WAIT_MS && now - this.lastFrameAt >= WAIT_MS) this.setStatus("waiting");
     } finally {
       this.busy = false;
     }
@@ -295,13 +421,22 @@ export class RemoteBrowserSession {
   async input(m: RemoteBrowserInput): Promise<void> {
     if (this.stopped || m.type === "tab" || m.type === "instance") return;
     if (m.type === "visible") return this.setVisible(m.on);
+    if (m.type === "keyframe") return this.keyframe();
     if (this.watching) throw new Error(WATCH_ONLY_MESSAGE);
-    if (m.type === "go") return this.host.go(this.tab, m.url);
-    if (m.type === "nav") return this.host.nav(this.tab, m.what);
+    if (m.type === "go" || m.type === "nav") {
+      await (m.type === "go" ? this.host.go(this.tab, m.url) : this.host.nav(this.tab, m.what));
+      // A new page: a fresh picture as soon as it paints.
+      this.since = this.now();
+      return this.keyframe();
+    }
     if (m.type === "text") return this.host.input(this.tab, { kind: "text", text: m.text });
     if (m.type === "key") return this.host.input(this.tab, { kind: "key", key: m.key, ...(m.shift ? { shift: true } : {}) });
     const at = mapTap(m, this.view);
-    if (!at) return;
+    if (!at) {
+      // No picture yet, so no page size to map the tap to: say so and ask for one (never drop it silently).
+      this.keyframe();
+      throw new Error(NO_VIEW_MESSAGE);
+    }
     if (m.type === "scroll") return this.host.input(this.tab, { kind: "wheel", ...at, dx: m.dx, dy: m.dy });
     return this.host.input(this.tab, { kind: "tap", ...at });
   }
