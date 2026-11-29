@@ -9,6 +9,29 @@ import type { ChatSurface } from "./surfaces";
 /** The kinds of page the surface opens. */
 export type PageKind = "study" | "canvas" | "plugin-page" | "plugin-panel" | "app";
 
+// --- Group 3: editable lists (Memory, Knowledge, Libraries, Personas, Prompts). The page opens as it is, with its search and
+// view on the phone; what needs the PC stays as the page already does it. ---
+const LIST_PAGES: Readonly<Record<string, { he: string; en: string }>> = {
+  memory: { he: "זיכרון", en: "Memory" },
+  knowledge: { he: "ידע", en: "Knowledge" },
+  libraries: { he: "ספריות", en: "Libraries" },
+  personas: { he: "פרסונות", en: "Personas" },
+  prompts: { he: "פרומפטים", en: "Prompts" },
+};
+
+// --- Group 4: tools with their own editing. Each page loads lazily, only when its card is opened (PagePanel.tsx). ---
+const TOOL_PAGES: Readonly<Record<string, { he: string; en: string }>> = {
+  translate: { he: "תרגום", en: "Translate" },
+  compare: { he: "השוואה", en: "Compare" },
+  pipelines: { he: "צינורות", en: "Pipelines" },
+  nodes: { he: "צמתים", en: "Nodes" },
+  batch: { he: "תמונות באצווה", en: "Batch images" },
+  bank: { he: "בנק", en: "Bank" },
+  lens: { he: "עדשה", en: "Lens" },
+  ideas: { he: "רעיונות", en: "Ideas" },
+  design: { he: "עיצוב", en: "Design" },
+};
+
 /**
  * Read-only app pages that open in the chat as they are (no props, nothing to edit): their address and name. The
  * pages with their own editing (Models, Memory, Settings, Tasks…) are not here; see WORK_LIST "Every page in the chat".
@@ -21,12 +44,17 @@ export const APP_PAGES: Readonly<Record<string, { he: string; en: string }>> = {
   downloads: { he: "הורדות", en: "Downloads" },
   "task-inbox": { he: "תיבת משימות", en: "Task inbox" },
   runs: { he: "ריצות", en: "Runs" },
+  ...LIST_PAGES,
+  ...TOOL_PAGES,
 };
 
+/** The app pages' routes as a regex alternative (every key of APP_PAGES, so a new page needs no regex edit). */
+const APP_ROUTES = Object.keys(APP_PAGES).join("|");
+
 /** What is allowed after `#/study`, `#/canvas`, `#/p` and `#/panel`: path pieces only (no query, so a link cannot hand a page a file). */
-const REF = /^#\/(study|canvas|p|panel|usage|health|logs|updates|downloads|task-inbox|runs)((?:\/[\w-](?:[\w.-]{0,78}[\w-])?){0,4})$/;
+const REF = new RegExp(`^#\\/(study|canvas|p|panel|${APP_ROUTES})((?:\\/[\\w-](?:[\\w.-]{0,78}[\\w-])?){0,4})$`);
 /** The lines of a result that name an address to show: "Opened in the chat: <ref>" and "The user sees it at <ref>". */
-const NAMED = /(?:Opened in the chat: |sees it at )(#\/(?:study|canvas|p|panel|usage|health|logs|updates|downloads|task-inbox|runs)(?:\/[\w-](?:[\w.-]{0,78}[\w-])?){0,4})(?![\w/.-])/;
+const NAMED = new RegExp(`(?:Opened in the chat: |sees it at )(#\\/(?:study|canvas|p|panel|${APP_ROUTES})(?:\\/[\\w-](?:[\\w.-]{0,78}[\\w-])?){0,4})(?![\\w/.-])`);
 
 /**
  * Which page an address opens.
@@ -46,6 +74,9 @@ export function parsePageRef(ref: string): { kind: PageKind; ref: string } | und
   return undefined;
 }
 
+/** A result that says where the user sees a page. */
+const SEES_IT = new RegExp(`sees it at #\\/(study|canvas|p|panel|${APP_ROUTES})\\b`);
+
 /**
  * The page a tool step opened or named, from its result.
  *
@@ -55,7 +86,7 @@ export function parsePageRef(ref: string): { kind: PageKind; ref: string } | und
  * @returns The item without its surface (the card and panel name it in the user's language), or undefined.
  */
 export function pageFromResult(tool: string, ok: boolean, output: string): { kind: PageKind; id: string } | undefined {
-  if (!ok || (tool !== "open_in_chat" && !/sees it at #\/(study|canvas|p|panel|usage|health|logs|updates|downloads|task-inbox|runs)\b/.test(output))) return undefined;
+  if (!ok || (tool !== "open_in_chat" && !SEES_IT.test(output))) return undefined;
   const ref = NAMED.exec(output)?.[1];
   const page = ref ? parsePageRef(ref) : undefined;
   return page ? { kind: page.kind, id: page.ref } : undefined;

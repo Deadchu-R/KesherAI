@@ -79,7 +79,7 @@ export const sendFileTool: AgentTool = {
 };
 
 /** A document, sheet or deck the agent may open by its page address. */
-const ITEM_REF = /^(#\/(docs|sheets|slides)\/[\w-]{1,80}|#\/study(\/[\w-](?:[\w.-]{0,78}[\w-])?){0,4}|#\/canvas\/[\w-]{1,80}|#\/(usage|health|logs|updates|downloads|task-inbox|runs)|#\/(p|panel)\/[a-z0-9-]{1,60}\/[a-z0-9-]{1,60}|#\/s\/[a-z0-9-]{1,60}\/[a-z0-9-]{1,60}\/[\w-](?:[\w.-]{0,78}[\w-])?)$/;
+const ITEM_REF = /^(#\/(docs|sheets|slides)\/[\w-]{1,80}|#\/study(\/[\w-](?:[\w.-]{0,78}[\w-])?){0,4}|#\/canvas\/[\w-]{1,80}|#\/(usage|health|logs|updates|downloads|task-inbox|runs|memory|knowledge|libraries|personas|prompts|translate|compare|pipelines|nodes|batch|bank|lens|ideas|design)|#\/(p|panel)\/[a-z0-9-]{1,60}\/[a-z0-9-]{1,60}|#\/s\/[a-z0-9-]{1,60}\/[a-z0-9-]{1,60}\/[\w-](?:[\w.-]{0,78}[\w-])?)$/;
 
 /**
  * Opens a chat file or a document, sheet or deck in the chat's side panel (full screen on the phone), in the
@@ -96,7 +96,7 @@ export const openInChatTool: AgentTool = {
       type: "object",
       properties: {
         path: { type: "string", description: "A file, relative to the project folder." },
-        item: { type: "string", description: "A document, sheet or deck address (#/docs/<id>, #/sheets/<id>, #/slides/<id>), a page (#/study/<course>, #/canvas/<id>, #/p/<plugin>/<page>, #/panel/<plugin>/<panel>, or #/usage, #/health, #/logs, #/updates, #/downloads, #/task-inbox, #/runs) or a plugin item (#/s/<plugin>/<surface>/<item>)." },
+        item: { type: "string", description: "A document, sheet or deck address (#/docs/<id>, #/sheets/<id>, #/slides/<id>), a page (#/study/<course>, #/canvas/<id>, #/p/<plugin>/<page>, #/panel/<plugin>/<panel>, or #/usage, #/health, #/logs, #/updates, #/downloads, #/task-inbox, #/runs, #/memory, #/knowledge, #/libraries, #/personas, #/prompts, #/translate, #/compare, #/pipelines, #/nodes, #/batch, #/bank, #/lens, #/ideas, #/design) or a plugin item (#/s/<plugin>/<surface>/<item>)." },
       },
     },
   },

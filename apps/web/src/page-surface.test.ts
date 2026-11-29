@@ -53,3 +53,22 @@ test("the Runs page opens in the chat as an app page (#/runs); a run's own addre
   assert.equal(parsePageRef("#/runs/abc"), undefined);
   assert.equal(pageFromResult("open_in_chat", true, "Opened in the chat: #/runs")?.id, "#/runs");
 });
+
+// Groups 3 and 4: editable lists and the tools with their own editing open in the chat as their pages.
+const LIST_AND_TOOL_PAGES: Array<[string, string, string]> = [
+  ["memory", "זיכרון", "Memory"], ["knowledge", "ידע", "Knowledge"], ["libraries", "ספריות", "Libraries"], ["personas", "פרסונות", "Personas"], ["prompts", "פרומפטים", "Prompts"],
+  ["translate", "תרגום", "Translate"], ["compare", "השוואה", "Compare"], ["pipelines", "צינורות", "Pipelines"], ["nodes", "צמתים", "Nodes"],
+  ["batch", "תמונות באצווה", "Batch images"], ["bank", "בנק", "Bank"], ["lens", "עדשה", "Lens"], ["ideas", "רעיונות", "Ideas"], ["design", "עיצוב", "Design"],
+];
+
+for (const [route, he, en] of LIST_AND_TOOL_PAGES) {
+  test(`#/${route} opens in the chat as an app page, named in both languages; a sub-path or a query does not`, () => {
+    assert.deepEqual(parsePageRef(`#/${route}`), { kind: "app", ref: `#/${route}` });
+    assert.equal(pageTitle("app", `#/${route}`, "he"), he);
+    assert.equal(pageTitle("app", `#/${route}`, "en"), en);
+    assert.equal(parsePageRef(`#/${route}/x`), undefined);
+    assert.equal(parsePageRef(`#/${route}?ask=1`), undefined);
+    assert.equal(pageFromResult("open_in_chat", true, `Opened in the chat: #/${route}`)?.id, `#/${route}`);
+    assert.equal(pageFromResult("web_fetch", true, `see #/${route}`), undefined);
+  });
+}

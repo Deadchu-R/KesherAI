@@ -1,0 +1,192 @@
+{
+ "group": "צ'אט · Chat",
+ "mocks": [
+  {
+   "url": "**/api/conversations/c22",
+   "method": "GET",
+   "json": {
+    "id": "c22",
+    "projectId": null,
+    "title": "זיכרון ותרגום",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "30m"
+    },
+    "updatedAt": {
+     "$ago": "2m"
+    },
+    "messageCount": 6,
+    "session": {
+     "id": "c21",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "10m"
+      },
+      "type": "user",
+      "text": "תראה לי מה שמור בזיכרון, ותפתח את התרגום"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "9m"
+      },
+      "type": "tool_call",
+      "callId": "c22k0",
+      "name": "open_in_chat",
+      "input": {
+       "item": "#/memory"
+      }
+     },
+     {
+      "seq": 3,
+      "at": {
+       "$ago": "8m"
+      },
+      "type": "tool_result",
+      "callId": "c22k0",
+      "name": "open_in_chat",
+      "ok": true,
+      "output": "Opened in the chat: #/memory\nThe user sees it in the side panel."
+     },
+     {
+      "seq": 4,
+      "at": {
+       "$ago": "9m"
+      },
+      "type": "tool_call",
+      "callId": "c22k1",
+      "name": "open_in_chat",
+      "input": {
+       "item": "#/translate"
+      }
+     },
+     {
+      "seq": 5,
+      "at": {
+       "$ago": "8m"
+      },
+      "type": "tool_result",
+      "callId": "c22k1",
+      "name": "open_in_chat",
+      "ok": true,
+      "output": "Opened in the chat: #/translate\nThe user sees it in the side panel."
+     },
+     {
+      "seq": 6,
+      "at": {
+       "$ago": "7m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "הזיכרון נפתח בצד, והתרגום בכרטיס השני."
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/c21/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
+  },
+  {
+   "url": "**/api/parts",
+   "json": {
+    "simple": false,
+    "parts": []
+   }
+  },
+  {
+   "url": "**/api/plugins/ui",
+   "json": {
+    "pages": [],
+    "panels": [],
+    "surfaces": [],
+    "styles": [],
+    "composerActions": []
+   }
+  },
+  {
+   "url": "**/api/memory",
+   "method": "GET",
+   "json": {
+    "topics": [
+     {
+      "id": "t1",
+      "title": "עליך",
+      "updatedAt": "2026-11-29T08:00:00Z",
+      "facts": [
+       {
+        "text": "מפתח משחקים, כותב בעברית",
+        "at": "2026-11-28T08:00:00Z",
+        "source": "you"
+       },
+       {
+        "text": "מעדיף תשובות קצרות",
+        "at": "2026-11-28T08:00:00Z",
+        "source": "you"
+       }
+      ]
+     },
+     {
+      "id": "t2",
+      "title": "פרויקטים",
+      "updatedAt": "2026-11-29T08:00:00Z",
+      "facts": [
+       {
+        "text": "KesherAI: אפליקציה מקומית",
+        "at": "2026-11-28T08:00:00Z",
+        "source": "you"
+       }
+      ]
+     }
+    ],
+    "paused": false,
+    "auto": true,
+    "recap": false,
+    "isolated": [],
+    "projects": {},
+    "recapItems": []
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "ChatPageCardLists",
+   "title": "עמודים בצ'אט: זיכרון, ידע, ספריות, פרסונות, פרומפטים וכלי העריכה (תרגום, השוואה, צינורות, צמתים ועוד) כרטיס שנפתח בפאנל, גם בטלפון",
+   "titleEn": "Pages in chat: Memory, Knowledge, Libraries, Personas, Prompts and the editing tools (Translate, Compare, Pipelines…) open from a card, on the phone too",
+   "route": "#/c/c22",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 820,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".page-panel-body"
+    }
+   ]
+  }
+ ]
+}

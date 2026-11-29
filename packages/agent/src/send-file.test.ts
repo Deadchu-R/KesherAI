@@ -76,3 +76,12 @@ test("open_in_chat: a chat file or a doc/sheet/deck address, one of them, with t
   await assert.rejects(openInChatTool.run({}, ctx()), /either/);
   await assert.rejects(openInChatTool.run({ path: "../secret/key.txt" }, ctx()), /outside|folders/);
 });
+
+test("open_in_chat: the editable-list and tool pages open by their address; a sub-path or an unknown page does not", async () => {
+  const { ctx } = await setup();
+  for (const route of ["memory", "knowledge", "libraries", "personas", "prompts", "translate", "compare", "pipelines", "nodes", "batch", "bank", "lens", "ideas", "design"]) {
+    assert.match((await openInChatTool.run({ item: `#/${route}` }, ctx())).output, new RegExp(`^Opened in the chat: #/${route}$`, "m"));
+    await assert.rejects(openInChatTool.run({ item: `#/${route}/x` }, ctx()), /item must be/);
+  }
+  await assert.rejects(openInChatTool.run({ item: "#/settings" }, ctx()), /item must be/);
+});

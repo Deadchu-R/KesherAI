@@ -17,6 +17,22 @@ const APP_VIEW = {
   "task-inbox": lazy(() => import("./pages/TaskInboxPage").then((m) => ({ default: m.TaskInboxPage }))),
   // The agents' runs, grouped by state; a run's transcript opens as its own page inside the panel (narrow).
   runs: lazy(() => import("./pages/RunsPage").then((m) => ({ default: m.RunsPage }))),
+  // Group 3, editable lists: the same pages; on the phone they keep their search and view.
+  memory: lazy(() => import("./pages/MemoryPage").then((m) => ({ default: m.MemoryPage }))),
+  knowledge: lazy(() => import("./pages/Knowledge").then((m) => ({ default: m.KnowledgePage }))),
+  libraries: lazy(() => import("./pages/Libraries").then((m) => ({ default: m.LibrariesPage }))),
+  personas: lazy(() => import("./pages/PersonasPage").then((m) => ({ default: m.PersonasPage }))),
+  prompts: lazy(() => import("./pages/PromptsPage").then((m) => ({ default: m.PromptsPage }))),
+  // Group 4, tools with their own editing: each page stays lazy, so none of them is in the chat's bundle.
+  translate: lazy(() => import("./pages/TranslatePage").then((m) => ({ default: m.TranslatePage }))),
+  compare: lazy(() => import("./pages/ComparePage").then((m) => ({ default: m.ComparePage }))),
+  pipelines: lazy(() => import("./pages/PipelinesPage").then((m) => ({ default: m.PipelinesPage }))),
+  nodes: lazy(() => import("./pages/NodesPage").then((m) => ({ default: m.NodesPage }))),
+  batch: lazy(() => import("./pages/BatchImages").then((m) => ({ default: m.BatchImagesPage }))),
+  bank: lazy(() => import("./pages/BankPage").then((m) => ({ default: m.BankPage }))),
+  lens: lazy(() => import("./pages/LensPage").then((m) => ({ default: m.LensPage }))),
+  ideas: lazy(() => import("./pages/IdeasPage").then((m) => ({ default: m.IdeasPage }))),
+  design: lazy(() => import("./pages/DesignPage").then((m) => ({ default: m.DesignPage }))),
 } as const;
 const PluginPage = lazy(() => import("./pages/PluginPage").then((m) => ({ default: m.PluginPage })));
 
