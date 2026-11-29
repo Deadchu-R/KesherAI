@@ -196,3 +196,14 @@ test("speedArgs: host-RAM prompt cache of 20 GB on a 64 GB computer, on builds t
   assert.deepEqual(LlamaEngine.speedArgs(["-md", "small.gguf"], "b12110").features, ["prompt reuse"]);
   assert.deepEqual(LlamaEngine.speedArgs(["--cache-reuse", "0"], "b12110").features, ["lookup decoding"]);
 });
+
+test("the slot's context is read from old and new llama-server logs, and from its arguments", () => {
+  assert.deepEqual(LlamaEngine.slotFromLog("slot   load_model: id  0 | task -1 | new slot n_ctx_slot = 49152"), { tokens: 49152, slot: true });
+  assert.deepEqual(LlamaEngine.slotFromLog("slot   load_model: id  0 | task -1 | new slot, n_ctx = 49152"), { tokens: 49152, slot: true });
+  assert.deepEqual(LlamaEngine.slotFromLog("llama_context: n_ctx_seq     = 49152"), { tokens: 49152, slot: false });
+  assert.equal(LlamaEngine.slotFromLog("llama_context: n_batch       = 2048"), undefined);
+  assert.equal(LlamaEngine.slotFromArgs(["-c", "49152"]), 49152);
+  assert.equal(LlamaEngine.slotFromArgs(["--ctx-size", "65536", "-np", "2"]), 32768);
+  assert.equal(LlamaEngine.slotFromArgs(["-c", "0"]), undefined, "0 is the model's own size, unknown here");
+  assert.equal(LlamaEngine.slotFromArgs([]), undefined);
+});

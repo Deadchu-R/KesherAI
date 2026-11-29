@@ -93,11 +93,14 @@ export function spawnShell(command: string, cwd: string, extraEnv: Record<string
   const wsl = process.platform === "win32" ? wslTarget(cwd) : undefined;
   // A project on another computer (SSHFS-Win's path): the command runs there over ssh, in the project's folder.
   const ssh = wsl ? undefined : sshTarget(cwd);
+  // No keyboard: stdin is closed (EOF), so a command that asks for input ends at once instead of waiting until its
+  // timeout (found on the PC: `date` in cmd asked "Enter the new date:" and held the chat for 120 s).
+  const stdio: ["ignore", "pipe", "pipe"] = ["ignore", "pipe", "pipe"];
   return wsl
-    ? spawn("wsl.exe", ["-d", wsl.distro, "--cd", wsl.dir, "--", "bash", "-lc", command], { windowsHide: true, env })
+    ? spawn("wsl.exe", ["-d", wsl.distro, "--cd", wsl.dir, "--", "bash", "-lc", command], { windowsHide: true, env, stdio })
     : ssh
-      ? spawn("ssh", sshArgs(ssh, command), { windowsHide: true, env })
-      : spawn(command, { cwd, shell: true, windowsHide: true, env });
+      ? spawn("ssh", sshArgs(ssh, command), { windowsHide: true, env, stdio })
+      : spawn(command, { cwd, shell: true, windowsHide: true, env, stdio });
 }
 
 /**
@@ -118,6 +121,24 @@ export function killTree(pid: number | undefined, child?: ChildProcess): void {
   }
 }
 
+/** How long a command may sit silent after printing a question before it is stopped (see {@link waitsForInput}). */
+export const INPUT_WAIT_MS = 30_000;
+
+/**
+ * Whether the end of a command's output reads as a question waiting for an answer from the keyboard ("Enter the new
+ * date:", "Password:", "Continue? [Y/n]", "Overwrite (y/n)?"). Commands get no keyboard (stdin is closed), so most
+ * end by themselves; this catches programs that wait anyway (they open the console directly).
+ *
+ * @param output - What the command printed so far.
+ * @returns True when its last line looks like a prompt.
+ */
+export function waitsForInput(output: string): boolean {
+  const last = (output.replace(/\s+$/, "").split(/\r?\n/).at(-1) ?? "").trim();
+  if (!last || last.length > 200) return false;
+  // Only clear questions: a build that printed "Compiling:" and works quietly must not be stopped.
+  return /[[(](?:y\/n|yes\/no)[\])]\s*\??$/i.test(last) || /\b(password|passphrase)\b.*:$/i.test(last) || /\bpress (any key|enter)\b/i.test(last) || /^(enter|type|choose|select)\b[^.!]*[:?>]/i.test(last) || /\?$/.test(last);
+}
+
 /**
  * Runs a shell command (cmd on Windows, sh elsewhere), collecting its output.
  * Stopped on timeout or when `signal` aborts, with its child processes.
@@ -130,14 +151,17 @@ export function killTree(pid: number | undefined, child?: ChildProcess): void {
  * @param extraEnv - More variables (the project's environment).
  * @param detach - When given, a command that reaches the timeout (or is handed over by the user) moves to the
  *   background instead of being stopped; the user's Stop (`signal`) still stops it before that.
+ * @param inputWaitMs - Silence after a prompt-like last line before the command is stopped as waiting for input.
  * @returns Output and exit code.
  */
-export function runShell(command: string, cwd: string, timeoutMs: number, signal: AbortSignal, onOutput?: (text: string) => void, extraEnv: Record<string, string> = {}, detach?: ShellDetach): Promise<ShellResult> {
+export function runShell(command: string, cwd: string, timeoutMs: number, signal: AbortSignal, onOutput?: (text: string) => void, extraEnv: Record<string, string> = {}, detach?: ShellDetach, inputWaitMs = INPUT_WAIT_MS): Promise<ShellResult> {
   return new Promise<ShellResult>((resolvePromise) => {
     const child = spawnShell(command, cwd, extraEnv);
     let out = "";
+    let lastOutputAt = Date.now();
     const onData = (b: Buffer) => {
       const text = b.toString();
+      lastOutputAt = Date.now();
       out += text;
       onOutput?.(text);
       if (out.length > MAX_OUTPUT * 4) out = out.slice(-MAX_OUTPUT * 2);
@@ -146,8 +170,17 @@ export function runShell(command: string, cwd: string, timeoutMs: number, signal
     child.stderr?.on("data", onData);
     let timedOut = false;
     let stopped = false;
+    let waiting = false;
     let done = false;
     const kill = () => killTree(child.pid, child);
+    // A command silent for inputWaitMs after printing a question is waiting for a keyboard it does not have: stop it
+    // early with a clear reason instead of letting it run into the timeout.
+    const watch = setInterval(() => {
+      if (done || timedOut || stopped || Date.now() - lastOutputAt < inputWaitMs || !waitsForInput(out)) return;
+      waiting = true;
+      kill();
+    }, Math.min(1000, Math.max(50, Math.floor(inputWaitMs / 4))));
+    watch.unref?.();
     // Hands the running process to the background registry; if that refuses (limit), it is stopped as at a timeout.
     const handoff = () => {
       if (done) return;
@@ -159,6 +192,7 @@ export function runShell(command: string, cwd: string, timeoutMs: number, signal
       }
       done = true;
       clearTimeout(timer);
+      clearInterval(watch);
       signal.removeEventListener("abort", onAbort);
       child.stdout?.off("data", onData);
       child.stderr?.off("data", onData);
@@ -179,10 +213,13 @@ export function runShell(command: string, cwd: string, timeoutMs: number, signal
       if (done) return;
       done = true;
       clearTimeout(timer);
+      clearInterval(watch);
       signal.removeEventListener("abort", onAbort);
       const status = error
         ? `Could not start: ${error.message} Exit code unknown.`
-        : timedOut
+        : waiting
+          ? `Stopped: it waited for keyboard input for ${Math.round(inputWaitMs / 1000)} s with no new output. Commands run without a keyboard: pass the answer in the command instead (a flag such as --yes or /y, or a non-interactive form such as \`date /t\` on Windows, \`echo y | …\`). Exit code unknown.`
+          : timedOut
           ? `Killed by timeout after ${timeoutMs / 1000} s. Exit code unknown.`
           : stopped
             ? `Killed by stop. Exit code ${code ?? "unknown"}.`

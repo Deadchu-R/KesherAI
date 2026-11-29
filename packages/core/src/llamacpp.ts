@@ -414,9 +414,40 @@ export class LlamaEngine {
     return Number.isFinite(n) && n >= 1 ? n : 1;
   }
 
-  /** @returns The context each chat gets on the running server, if it said. */
+  /** @returns The context each chat gets on the running server: what it said, else its `-c` split over its slots. */
   slotContext(): number | undefined {
-    return this.proc && this.proc.exitCode === null ? this.slotTokens : undefined;
+    return this.proc && this.proc.exitCode === null ? (this.slotTokens ?? this.argSlotTokens) : undefined;
+  }
+
+  /** The slot size from the server's arguments (`-c N` over `-np`), when the log did not say it. */
+  private argSlotTokens?: number;
+
+  /**
+   * The context of one slot in a llama-server log line. Builds word it differently: `new slot n_ctx_slot = 49152`
+   * (older), `new slot, n_ctx = 49152` (newer), and `n_ctx_seq = 49152` from the context set-up (the first one is the
+   * main model's). A missed line left the chat at a 22K default and compacted a 48K slot's chat at 22K (PC, 0.6.526).
+   *
+   * @param line - One line of output.
+   * @returns Tokens and whether the line is the slot's own (it wins over `n_ctx_seq`), or undefined.
+   */
+  static slotFromLog(line: string): { tokens: number; slot: boolean } | undefined {
+    const own = /n_ctx_slot = (\d+)|new slot,? n_ctx = (\d+)/.exec(line);
+    if (own) return { tokens: Number(own[1] ?? own[2]), slot: true };
+    const seq = /n_ctx_seq\s*=\s*(\d+)/.exec(line);
+    return seq ? { tokens: Number(seq[1]), slot: false } : undefined;
+  }
+
+  /**
+   * The slot size from llama-server's arguments: its `-c`/`--ctx-size` over its slots (0 means the model's own size,
+   * unknown here).
+   *
+   * @param args - The server's arguments.
+   * @returns Tokens per slot, or undefined.
+   */
+  static slotFromArgs(args: string[]): number | undefined {
+    const i = args.findIndex((a) => a === "-c" || a === "--ctx-size");
+    const ctx = i >= 0 ? Math.round(Number(args[i + 1])) : 0;
+    return Number.isFinite(ctx) && ctx > 0 ? Math.floor(ctx / LlamaEngine.slotsIn(args)) : undefined;
   }
 
   /** The last prompt-reading speed llama-server reported (see {@link LlamaEngine.promptSpeed}). */
@@ -1035,18 +1066,27 @@ export class LlamaEngine {
     this.modelPath = modelPath;
     this.promptTps = undefined;
     this.slotTokens = undefined;
-    const onData = (buf: Buffer) => {
-      const lines = buf.toString().split(/\r?\n/).filter(Boolean);
+    this.argSlotTokens = LlamaEngine.slotFromArgs(args);
+    let fromSlotLine = false;
+    // A line can arrive in two pieces: the unfinished end waits for the next piece (per stream).
+    const carry = { out: "", err: "" };
+    const onData = (which: "out" | "err") => (buf: Buffer) => {
+      const parts = (carry[which] + buf.toString()).split(/\r?\n/);
+      carry[which] = (parts.pop() ?? "").slice(-4000);
+      const lines = parts.filter(Boolean);
       for (const l of lines) {
         this.promptTps = LlamaEngine.promptSpeed(l) ?? this.promptTps;
-        const slot = /n_ctx_slot = (\d+)/.exec(l)?.[1];
-        if (slot) this.slotTokens = Number(slot);
+        const slot = LlamaEngine.slotFromLog(l);
+        if (slot && (slot.slot || (!fromSlotLine && this.slotTokens === undefined))) {
+          this.slotTokens = slot.tokens;
+          fromSlotLine ||= slot.slot;
+        }
       }
       this.log.push(...lines);
       if (this.log.length > 300) this.log.splice(0, this.log.length - 300);
     };
-    proc.stdout?.on("data", onData);
-    proc.stderr?.on("data", onData);
+    proc.stdout?.on("data", onData("out"));
+    proc.stderr?.on("data", onData("err"));
     // Say when it ends, and why if KesherAI ended it (the status shows the log): a silent stop looked like a crash.
     proc.once("exit", (code, signal) => this.log.push(`KesherAI: llama-server ended (${signal ? `stopped: ${this.stopReason ?? signal}` : `exit code ${code}`}).`));
     const spawnError = new Promise<never>((_, reject) => proc.once("error", reject));
@@ -1066,12 +1106,27 @@ export class LlamaEngine {
         fetch(`http://127.0.0.1:${this.opts.port}/health`).then((r) => r.ok).catch(() => false),
         spawnError,
       ]);
-      if (ok) return;
+      if (ok) {
+        if (!fromSlotLine) await this.readSlotProps();
+        return;
+      }
       await new Promise((r) => setTimeout(r, 500));
     }
     const last = this.log.slice(-2).join(" | ");
     await this.stop();
     throw new Error(`llama-server did not become ready in ${Math.round(timeoutMs / 60_000)} minutes${last ? `; it last said: ${last}` : ""}`);
+  }
+
+  /**
+   * Asks the running server for its slot size (`/props`: default_generation_settings.n_ctx) when its log did not say
+   * it. Errors leave the earlier value.
+   */
+  private async readSlotProps(): Promise<void> {
+    const props = await fetch(`http://127.0.0.1:${this.opts.port}/props`, { headers: { authorization: `Bearer ${this.apiKey}` }, signal: AbortSignal.timeout(3000) })
+      .then((r) => (r.ok ? (r.json() as Promise<{ default_generation_settings?: { n_ctx?: number } }>) : undefined))
+      .catch(() => undefined);
+    const n = props?.default_generation_settings?.n_ctx;
+    if (typeof n === "number" && n > 0) this.slotTokens = n;
   }
 
   /** Why the server was last stopped (shown in its log). */

@@ -778,7 +778,7 @@ test("/compact: the earlier part becomes a summary the model reads, while the us
   const last = seen.at(-1)!;
   assert.match(String(last.messages[0]?.content), /Summary: they said hello twice\./);
   assert.ok(!last.messages.some((m) => m.role === "user" && m.content === "hello one"));
-  assert.ok(last.messages.some((m) => m.role === "user" && m.content === "hello three"));
+  assert.ok(last.messages.some((m) => m.role === "user" && m.content.startsWith("hello three")));
 });
 
 test("/compact: a message someone else wrote (untrustedUser) goes into the summary's transcript marked, not as the user's", async () => {
@@ -1313,4 +1313,77 @@ test("two empty steps in a row end with a clear note, never in silence", async (
   assert.equal(seen.length, 2, "asked once more, then stopped");
   assert.ok(session.events.some((e) => e.type === "note" && e.text === "The model returned an empty answer — try again."));
   assert.equal(session.events.some((e) => e.type === "assistant"), false);
+});
+
+test("every request carries today's date with the message, and the prompt's start stays the same across days", async () => {
+  const ask = async (day: string) => {
+    const workspace = await mkdtemp(join(tmpdir(), "kesher-agent-"));
+    const { model, seen } = scripted([{ text: "ok" }]);
+    const session = new AgentSession({ id: "s", modelId: "m", model, mode: "ask", workspace, tools: [...CODE_TOOLS], systemPrompt: "sys", now: () => new Date(day), timeZone: "Asia/Jerusalem" });
+    session.send("plan a trip");
+    await waitFor(session, (e) => e.type === "status" && e.status === "idle");
+    return seen[0]!;
+  };
+  const a = await ask("2026-11-29T12:05:00Z");
+  const b = await ask("2026-12-03T08:00:00Z");
+  assert.match(String(a.messages.at(-1)?.content), /\[KesherAI\] Now: Sunday, 2026-11-29 14:05 \(Asia\/Jerusalem\)\./);
+  assert.match(String(b.messages.at(-1)?.content), /2026-12-03 10:00/);
+  assert.equal(a.messages[0]?.content, b.messages[0]?.content, "the system turn does not hold the date");
+  assert.deepEqual(a.tools, b.tools);
+  const { todayLine } = await import("./session.js");
+  assert.match(todayLine(new Date("2026-11-29T12:05:00Z"), "No/Such_Zone"), /^\[KesherAI\] Now: \w+day, 2026-11-\d\d \d\d:\d\d \(.+\)\.$/, "an unknown zone falls back to the computer's");
+});
+
+test("a Hebrew chat: every tool result and user turn ends with the language reminder, the same on every step", async () => {
+  const { session, seen } = await makeSession([
+    { text: "", calls: [{ name: "list_files", arguments: { path: "." } }] },
+    { text: "", calls: [{ name: "list_files", arguments: { path: "." } }] },
+    { text: "סיימתי." },
+  ], "auto");
+  session.send("תכנן לי טיול לפורטוגל לארבעה אנשים");
+  await waitFor(session, (e) => e.type === "status" && e.status === "idle");
+  assert.equal(seen.length, 3);
+  for (const req of seen) {
+    const last = req.messages.at(-1)!;
+    assert.match(String(last.content), /\[KesherAI\] Reply to the user in Hebrew\.$/, `step ends with the reminder (${last.role})`);
+  }
+  // Step 3 reads step 2's messages exactly as step 2 sent them (prompt cache).
+  assert.deepEqual(seen[2]!.messages.slice(0, seen[1]!.messages.length), seen[1]!.messages);
+  const english = await makeSession([{ text: "ok" }]);
+  english.session.send("plan a trip to Portugal");
+  await waitFor(english.session, (e) => e.type === "status" && e.status === "idle");
+  assert.ok(!JSON.stringify(english.seen[0]!.messages).includes("Reply to the user in"), "no reminder for English");
+  const { chatContextLanguage, withoutNotes } = await import("./session.js");
+  assert.match(chatContextLanguage("תכנן טיול\n\n[KesherAI] Now: Sunday, 2026-11-29 14:05 (Asia/Jerusalem)."), /in Hebrew/, "the date line does not hide the user's language");
+  assert.equal(withoutNotes("שלום\n\n---\nctx\n\n[KesherAI] Now: x."), "שלום\n\n---\nctx");
+});
+
+test("the Hebrew rewrite of an answer makes no summary call when shortened outputs fit", async () => {
+  const { sizeOf } = await import("./context.js");
+  const english = "Here is the plan for Portugal with flights, stays and weather for every day of the trip. ".repeat(10);
+  const turns = () => [
+    { text: "קורא את ההערות.", calls: [{ name: "read_file", arguments: { path: "big.txt" } }] },
+    { text: english },
+    { text: "הנה התוכנית." },
+  ];
+  const run = async (contextTokens: number) => {
+    const workspace = await mkdtemp(join(tmpdir(), "kesher-agent-"));
+    await writeFile(join(workspace, "big.txt"), Array.from({ length: 130 }, (_, i) => `line ${i} of the notes`).join("\n"));
+    const { model, seen } = scripted(turns());
+    const session = new AgentSession({ id: "s", modelId: "m", model, mode: "auto", workspace, tools: [...CODE_TOOLS], systemPrompt: "sys", contextTokens, shortAnswers: () => ({ maxLines: 25 }) });
+    session.send("תכנן לי טיול לפורטוגל");
+    await waitFor(session, (e) => e.type === "status" && e.status === "idle");
+    return { session, seen };
+  };
+  // A roomy run measures the two steps; then a window between them: the rewrite step alone goes over.
+  const roomy = await run(1_000_000);
+  assert.ok(roomy.session.events.some((e) => e.type === "note" && /not in Hebrew/.test(e.text)));
+  const fixed = 3 + JSON.stringify(roomy.seen[0]!.tools).length + 2000;
+  const before = sizeOf(roomy.seen[1]!.messages.slice(1));
+  const after = sizeOf(roomy.seen[2]!.messages.slice(1));
+  assert.ok(after > before + 500);
+  const tight = await run(Math.ceil((fixed + before + 200) / 4));
+  assert.equal(tight.seen.length, 3, "no extra model call for a summary");
+  assert.ok(!tight.session.events.some((e) => e.type === "compacted"));
+  assert.match(String(tight.seen[2]!.messages.find((m) => m.role === "tool")?.content), /shortened to save space/);
 });

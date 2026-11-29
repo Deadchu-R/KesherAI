@@ -81,3 +81,27 @@ test("a command's status always ends with its exit code, and says when it was ki
   const stopped = await runShell("sleep 20", process.cwd(), 30_000, ctl.signal);
   assert.match(stopped.status, /^Killed by stop\. Exit code /);
 });
+
+test("a command that reads the keyboard gets end-of-input at once instead of hanging", async () => {
+  const t0 = Date.now();
+  // Like cmd's `date` without /t: it asks and reads stdin; with stdin closed it sees the end and exits.
+  const r = await runShell(`node -e "process.stdout.write('Enter the new date: '); process.stdin.resume(); process.stdin.on('end', () => { console.log('eof'); process.exit(3); })"`, process.cwd(), 30_000, new AbortController().signal);
+  assert.match(r.output, /eof/);
+  assert.equal(r.code, 3);
+  assert.ok(Date.now() - t0 < 10_000, `took ${Date.now() - t0} ms`);
+});
+
+test("a command silent after a question is stopped early with a clear reason", async () => {
+  const t0 = Date.now();
+  // A program that ignores the closed stdin and keeps waiting (as one that opens the console itself).
+  const r = await runShell(`node -e "process.stdout.write('Continue? [Y/n] '); setInterval(() => {}, 1000)"`, process.cwd(), 30_000, new AbortController().signal, undefined, {}, undefined, 400);
+  assert.equal(r.code, null);
+  assert.match(r.status, /waited for keyboard input/);
+  assert.ok(Date.now() - t0 < 10_000, `took ${Date.now() - t0} ms`);
+});
+
+test("what reads as a keyboard prompt, and what does not", async () => {
+  const { waitsForInput } = await import("./shell.js");
+  for (const s of ["The current date is: Sun 11/29/2026\nEnter the new date: (mm-dd-yy) ", "Password: ", "Overwrite file? (y/n)", "Proceed [Y/n]? ", "Press any key to continue . . ."]) assert.equal(waitsForInput(s), true, s);
+  for (const s of ["Compiling:", "Building the project...", "src/a.ts:12: error", ""]) assert.equal(waitsForInput(s), false, s);
+});

@@ -44,10 +44,21 @@ const CHAT_CONTEXT_LANGUAGE = "Reply in the language of the user's message that 
  * @param message - The user's message that follows the block.
  */
 export function chatContextLanguage(message: string): string {
+  message = withoutNotes(message);
   const hebrew = (message.match(/[\u0590-\u05FF]/g) ?? []).length;
   const latin = (message.match(/[A-Za-z]/g) ?? []).length;
   const named = hebrew === 0 && latin >= 8 ? "English" : latin === 0 && hebrew >= 4 ? "Hebrew" : "";
   return named ? `${CHAT_CONTEXT_LANGUAGE} The user's message below is in ${named}: reply in ${named}.` : CHAT_CONTEXT_LANGUAGE;
+}
+
+/**
+ * A user turn without KesherAI's own one-line notes after it (today's date, the language reminder, the steps note):
+ * their English letters must not count as the user's language.
+ *
+ * @param text - A user message as the model reads it.
+ */
+export function withoutNotes(text: string): string {
+  return text.replace(/\n\n\[KesherAI\][^\n]*(?=\n\n|$)/g, "");
 }
 
 /** Added to the system prompt in plan mode. */
@@ -210,6 +221,10 @@ export interface AgentSessionOptions {
   viaTor?(): ((url: string, signal: AbortSignal) => Promise<{ url: string; status: number; type: string; body: string }>) | undefined;
   /** How many tokens the model can read (default 12 000, which fits a 16k-context local model). */
   contextTokens?: number;
+  /** The clock for the "today is" line each user message carries (tests set it; default the computer's). */
+  now?: () => Date;
+  /** The user's time zone (IANA name) for that line; default the computer's own. */
+  timeZone?: string;
   /** Models that plan before and review after the main one (multi-model chat). Read on every request. */
   team?: () => TeamMember[];
   /**
@@ -451,6 +466,12 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   private gateTurn?: { modelId: string; model: ModelTurn; tools: ReadonlySet<string> };
   /** The live translator for this message's answer, when the gate's translator is on and the user wrote Hebrew. */
   private liveTranslate?: (sentence: string, signal: AbortSignal) => Promise<string>;
+  /** See {@link AgentSessionOptions.now}. */
+  private readonly now: () => Date;
+  /** See {@link AgentSessionOptions.timeZone}. */
+  private readonly timeZone?: string;
+  /** This step asks the model to rewrite its answer (turn-shape): no summary call is made for it while shortening fits. */
+  private rewriteStep = false;
   /** Characters of tool instructions the per-turn cap left out of the last request. */
   private lastCappedChars = 0;
 
@@ -576,6 +597,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.warnOf = opts.warn;
     this.torOf = opts.viaTor;
     this.contextTokens = opts.contextTokens ?? 12_000;
+    this.now = opts.now ?? (() => new Date());
+    this.timeZone = opts.timeZone;
     this.team = opts.team;
     if (opts.undoStore) this.undoStore = opts.undoStore;
     this.toolSearch = opts.toolSearch;
@@ -720,6 +743,9 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     // (the end of the user's turn, so the prompt's start and its cache stay as they are).
     this.manySteps = !!this.shortAnswers?.() && asksManySteps(text) && offersTodo(this.specs().map((t) => t.name), false);
     if (this.manySteps) this.messages[this.messages.length - 1]!.content += `\n\n${STEPS_NOTE}`;
+    // Today's date rides with each message, not in the system prompt: the prompt's start stays the same every day
+    // (prompt cache), and the model still knows the date (PC, 0.6.526: a flight search for a date "in the past").
+    this.messages[this.messages.length - 1]!.content += `\n\n${todayLine(this.now(), this.timeZone)}`;
     this.push({ type: "user", text, ...(bigFor !== undefined ? { bigFor } : {}) });
     // Steps done for the message before the model starts (the search the globe button asked for), shown like its own.
     for (const st of steps) this.push(st);
@@ -809,7 +835,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     const out: string[] = [];
     for (const m of this.messages) {
       if (m.role !== "user" || typeof m.content !== "string" || this.untrustedUser?.(m.content) !== undefined) continue;
-      const typed = typedByUser(m.content);
+      const typed = typedByUser(withoutNotes(m.content));
       if (typed !== undefined) out.push(typed.split("\n\n---\n")[0]!.trim());
     }
     return out.slice(-3);
@@ -1362,9 +1388,16 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     const stored = new Map(this.messages.filter((m) => m.role === "tool" && m.toolCallId).map((m) => [m.toolCallId!, m.content]));
     this.sentInFull = new Set(out.filter((m) => m.role === "tool" && m.toolCallId && stored.get(m.toolCallId) === m.content).map((m) => m.toolCallId!));
     // Local models drift into English after long tool runs: say the user's language again, last thing in the instructions.
-    const note = languageNote([...this.messages].reverse().find((m) => m.role === "user")?.content ?? "");
+    // By the user's own words (a user event), not the model's copy: the gate may have put that copy into English.
+    const typed = [...this.events].reverse().find((e): e is Extract<AgentEvent, { type: "user" }> => e.type === "user")?.text ?? [...this.messages].reverse().find((m) => m.role === "user")?.content ?? "";
+    const note = languageNote(typed);
     if (note && out[0]?.role === "system") out[0] = { ...out[0], content: `${out[0].content}\n\n${note}` };
-    return this.stabilize(out);
+    // The system note moves to the top with the chat's context (stabilize), far from the newest step, and steps after
+    // English tool results drifted into English (PC, 0.6.526: an English answer, a rewrite and a compaction). So every
+    // tool result and every user turn ends with a short reminder. The same text on every message each time, so the
+    // engine's prompt cache keeps it. Not while the live translator writes the user's language from English.
+    const lang = this.liveTranslate ? undefined : scriptLanguage(typed);
+    return this.stabilize(lang ? withLanguageReminder(out, lang) : out);
   }
 
   /**
@@ -1448,6 +1481,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     // A long run inside one message (self-work, a big task) cannot be cut at a user message: shorten all but the last
     // tool output instead.
     const tight = shortenOldToolOutputs(msgs, 1);
+    // A rewrite of the answer just written needs no summary (a whole extra model pass): shortened outputs do.
+    if (this.rewriteStep && sizeOf(tight) <= budget) return [system, ...tight];
     const cut = cutPoint(msgs, Math.floor(budget * 0.6));
     if (cut <= 0) return [system, ...(sizeOf(msgs) > budget ? tight : msgs)];
     const last = [...this.events].reverse().find((e): e is Extract<AgentEvent, { type: "compacted" }> => e.type === "compacted");
@@ -1606,7 +1641,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     const turn = ++this.turn;
     let text = "";
     const seen = new Set<string>();
-    const request = [...this.messages].reverse().find((m) => m.role === "user")?.content;
+    // The outside agent gets the user's words without KesherAI's notes (it has its own clock and language handling).
+    const request = withoutNotes([...this.messages].reverse().find((m) => m.role === "user")?.content ?? "");
     const io: ExternalIO = {
       text: (d) => {
         if (!d) return;
@@ -1635,7 +1671,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       },
     };
     try {
-      await ext.turn(typeof request === "string" ? request : "", io, abort.signal);
+      await ext.turn(request, io, abort.signal);
       if (text) {
         this.push({ type: "assistant", turn, text });
         this.messages.push({ role: "assistant", content: text });
@@ -1663,7 +1699,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     const stats = { steps: 0, calls: 0, parallel: 0, from: Date.now() };
     try {
       // UserPromptSubmit hooks: one may refuse the message, or add text for the model to see with it.
-      const typed = typedByUser([...this.messages].reverse().find((m) => m.role === "user")?.content ?? "");
+      const typed = typedByUser(withoutNotes([...this.messages].reverse().find((m) => m.role === "user")?.content ?? ""));
       const submitted = typed && this.hooks?.userPrompt ? await this.hooks.userPrompt(typed) : undefined;
       if (submitted?.block) {
         this.push({ type: "note", text: submitted.block });
@@ -1710,6 +1746,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
         const lastStep = this.finalStepReport && step === this.maxSteps - 1;
         if (lastStep) this.messages.push({ role: "user", content: "[KesherAI] This is your last step: no more tools. Write your report now, from what you found." });
         const conversation = await this.fitContext(abort.signal);
+        this.rewriteStep = false;
         let result: Awaited<ReturnType<ModelTurn>>;
         // Reading (until the first word) and writing are timed apart: a long prompt on a big model can take half a
         // minute to read and then write fast, and one number for both made a 47 tokens/s model show "2.3 tok/s".
@@ -1859,7 +1896,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
             const asked = [...this.messages].reverse().find((m) => m.role === "user" && !(typeof m.content === "string" && m.content.startsWith("[KesherAI]")));
             const finish = finishFollowUp({
               answer: shown,
-              userText: typeof asked?.content === "string" ? asked.content : "",
+              userText: typeof asked?.content === "string" ? withoutNotes(asked.content) : "",
               todo: latestTodo(this.events),
               askedUser: this.events.some((e) => e.type === "tool_call" && e.name === ASK_USER_TOOL && e.seq > (lastUser?.seq ?? -1)),
               used: finishUsed,
@@ -1879,9 +1916,10 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
           }
           if (shape) {
             const asked = [...this.messages].reverse().find((m) => m.role === "user" && !(typeof m.content === "string" && m.content.startsWith("[KesherAI]")));
-            const fix = shapeFollowUp(shown, typeof asked?.content === "string" ? asked.content : "", shape.maxLines);
+            const fix = shapeFollowUp(shown, typeof asked?.content === "string" ? withoutNotes(asked.content) : "", shape.maxLines);
             if (fix) {
               reshaped = true;
+              this.rewriteStep = true;
               this.push({ type: "note", text: fix.kind === "hebrew" ? "The answer was not in Hebrew: asked to rewrite it once." : "The answer was long and listed its steps: asked to shorten it once." });
               this.messages.push({ role: "user", content: fix.message });
               continue;
@@ -2492,6 +2530,17 @@ export function proposedCommand(text: string): string | undefined {
  * @returns The line for the instructions, or "" for English and other Latin-script text.
  */
 export function languageNote(text: string): string {
+  const name = scriptLanguage(text);
+  return name ? `The user writes in ${name}: write everything you say to them in ${name} (code, commands, file names and tool arguments stay as they are).` : "";
+}
+
+/**
+ * The language of a message by its script, when it is not a Latin-script one (see {@link languageNote}).
+ *
+ * @param text - The user's message.
+ * @returns The language's name, or undefined for English and other Latin-script text.
+ */
+export function scriptLanguage(text: string): string | undefined {
   const scripts: Array<[RegExp, string]> = [
     [/\p{Script=Hebrew}/u, "Hebrew"],
     [/\p{Script=Arabic}/u, "Arabic"],
@@ -2506,9 +2555,49 @@ export function languageNote(text: string): string {
   const letters = text.replace(/```[\s\S]*?```|`[^`]*`|\[[^\]]*\]/g, "");
   for (const [re, name] of scripts) {
     const count = (letters.match(new RegExp(re.source, "gu")) ?? []).length;
-    if (count >= 3) return `The user writes in ${name}: write everything you say to them in ${name} (code, commands, file names and tool arguments stay as they are).`;
+    if (count >= 3) return name;
   }
-  return "";
+  return undefined;
+}
+
+/**
+ * The reminder at the end of each tool result and user turn the model reads (see fitContext).
+ *
+ * @param language - The user's language, e.g. "Hebrew".
+ */
+export function languageReminder(language: string): string {
+  return `[KesherAI] Reply to the user in ${language.replace(/ \(.*\)$/, "")}.`;
+}
+
+/**
+ * Copies of the messages with {@link languageReminder} at the end of every tool result and user message (the stored
+ * conversation is not changed). The same text each time, so earlier messages read the same from step to step.
+ *
+ * @param messages - The messages to send.
+ * @param language - The user's language.
+ */
+export function withLanguageReminder(messages: AgentMessage[], language: string): AgentMessage[] {
+  const line = languageReminder(language);
+  return messages.map((m) => (m.role === "tool" || m.role === "user" ? { ...m, content: `${m.content}\n\n${line}` } : m));
+}
+
+/**
+ * Today's date and time for the model, one short line (it rides with each user message; see send()).
+ *
+ * @param now - The moment.
+ * @param timeZone - The user's time zone (IANA name); the computer's own when absent or unknown.
+ * @returns E.g. "[KesherAI] Now: Sunday, 2026-11-29 14:05 (Asia/Jerusalem)."
+ */
+export function todayLine(now: Date, timeZone?: string): string {
+  const fmt = (tz: string | undefined) => new Intl.DateTimeFormat("en-US", { timeZone: tz, weekday: "long", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  let f: Intl.DateTimeFormat;
+  try {
+    f = fmt(timeZone);
+  } catch {
+    f = fmt(undefined);
+  }
+  const p = Object.fromEntries(f.formatToParts(now).map((x) => [x.type, x.value]));
+  return `[KesherAI] Now: ${p.weekday}, ${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute} (${f.resolvedOptions().timeZone}).`;
 }
 
 /**
