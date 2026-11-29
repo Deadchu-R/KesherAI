@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { PageRead } from "./travel/site-read.js";
 import type { AskJson } from "./tool-router.js";
-import { GeminiReader, GEMINI_HOME, addToWorkList, buildPrompt, outputRuleFrom, chatKind, cleanSettings, hasPrefix, parseChats, pickAsk, planFileText, scrub, signedOut, topLinks, type ReaderDeps } from "./gemini-reader.js";
+import { GeminiReader, GEMINI_HOME, MENU_BUTTON, accountSeen, chatLinkRef, findButton, type ReaderTab, MAX_PLAIN_PROBES_PER_RUN, MAX_PROBES_PER_RUN, addToWorkList, buildPrompt, outputRuleFrom, chatKind, cleanSettings, hasPrefix, latestAnswer, messageKind, newLines, parseChats, scheduleConfirmation, stillWriting, pickAsk, planFileText, scrub, signedOut, topLinks, type ReaderDeps } from "./gemini-reader.js";
 
 const chatLink = (n: number, id: string, title: string) => `${n}: link "${title}" → https://gemini.google.com/app/${id}`;
 const home = (...chats: Array<[string, string]>): PageRead => ({ url: GEMINI_HOME, title: "Gemini", text: "", elements: chats.map(([id, t], i) => chatLink(i + 1, id, t)) });
@@ -31,7 +31,7 @@ async function setup(reads: Record<string, PageRead | undefined>, over: Partial<
   let now = Date.parse("2026-11-29T12:00:00Z");
   const reader = new GeminiReader({
     file: join(root, "gemini-reader.json"), dataDir: root, defaultTarget: () => proj, pane: () => true,
-    read: async (u) => (urls.push(u), reads[u]),
+    read: async (u) => (urls.push(u), reads[u]), probeDelayMs: 0,
     cpuAsk: () => fakeAsk(), gpuAsk: () => undefined,
     notify: (t, b) => void notes.push(`${t}|${b}`), record: async (i) => void recorded.push(i), now: () => now, ...over,
   });
@@ -60,7 +60,8 @@ test("gemini reader: signed-out detection by address or by a sign-in control wit
 });
 
 test("gemini reader: a run saves the file, the log entry, the tasks, the inbox item and the notice; last-read bookkeeping skips unchanged chats", async () => {
-  const s = await setup({ [GEMINI_HOME]: home(["abc123", "KesherAI research: Local sync"], ["zzz999", "Other chat"]), [`${GEMINI_HOME}/abc123`]: page(LONG) });
+  const reads: Record<string, PageRead | undefined> = { [GEMINI_HOME]: home(["abc123", "KesherAI research: Local sync"], ["zzz999", "Other chat"]), [`${GEMINI_HOME}/abc123`]: page(LONG), [`${GEMINI_HOME}/zzz999`]: page("Just a normal chat about dinner plans for the week.") };
+  const s = await setup(reads);
   try {
     const v = await s.reader.runNow();
     assert.equal(v.status, "signed-in");
@@ -73,9 +74,11 @@ test("gemini reader: a run saves the file, the log entry, the tasks, the inbox i
     assert.equal(s.recorded.length, 1);
     assert.equal(s.recorded[0]!.source, "docs/research/gemini-2026-11-29-local-sync.md");
     assert.equal(s.notes.length, 1);
-    assert.ok(!s.urls.includes(`${GEMINI_HOME}/zzz999`), "a chat without the prefix is never opened");
+    assert.equal(s.urls.filter((u) => u === `${GEMINI_HOME}/zzz999`).length, 1, "a chat without the prefix is opened once for its first message");
     // Same text again: read, but nothing saved twice.
+    reads[`${GEMINI_HOME}/zzz999`] = page("Just a normal chat about dinner plans for the week.");
     await s.reader.runNow();
+    assert.equal(s.urls.filter((u) => u === `${GEMINI_HOME}/zzz999`).length, 1, "and not again once it was read");
     assert.equal(s.recorded.length, 1);
     assert.equal(v.results.length, 1);
   } finally {
@@ -171,10 +174,13 @@ test("gemini reader: plan chats off, or a plan prefix that is also the research 
   try {
     await s.reader.configure({ planOn: false });
     await s.reader.runNow();
-    assert.ok(!s.urls.includes(`${GEMINI_HOME}/pln111`));
+    // "KesherAI" in the title: opened once for its first message, which is no plan either.
+    assert.equal(s.urls.filter((u) => u === `${GEMINI_HOME}/pln111`).length, 1);
     await s.reader.configure({ planOn: true, planPrefix: "KesherAI research:" });
     await s.reader.runNow();
-    assert.ok(!s.urls.includes(`${GEMINI_HOME}/pln111`));
+    assert.equal(s.urls.filter((u) => u === `${GEMINI_HOME}/pln111`).length, 1);
+    await assert.rejects(readFile(join(s.proj, "docs", "PLAN_SUGGESTIONS.md"), "utf8"));
+    assert.equal(s.recorded.length, 0);
   } finally {
     await rm(s.root, { recursive: true, force: true });
   }
@@ -209,7 +215,7 @@ test("gemini reader: the prompt generator counts up, titles follow the format an
     assert.deepEqual([a.id, b.id], [1, 2]);
     assert.equal(a.title, "KesherAI#1 How do others sync notes offline?");
     assert.equal(b.title, "KesherAI#2 plan");
-    assert.match(a.prompt, /^Research topic: How do others sync notes offline\?\n\nContext: KesherAI is[\s\S]*Output rule: Always end with a Tasks line\.$/);
+    assert.match(a.prompt, /^KesherAI#1 How do others sync notes offline\?\n\nResearch topic: How do others sync notes offline\?\n\nContext: KesherAI is[\s\S]*Output rule: Always end with a Tasks line\.$/);
     assert.match(b.prompt, /docs\/WORK_LIST\.md[\s\S]*category/);
     await assert.rejects(s.reader.makePrompt({ topic: "  " }), /what to research/);
     // The counter is stored: a new reader on the same file goes on from it.
@@ -248,7 +254,6 @@ test("gemini reader: a result is linked to the id that asked for it, and the req
     assert.equal(v.results[0]!.reqId, 1);
     assert.match(await readFile(join(s.proj, "docs", "RESEARCH_LOG.md"), "utf8"), /Asked by: KesherAI#1 \(Sync category\)/);
     assert.match(await readFile(join(s.proj, "docs", "WORK_LIST.md"), "utf8"), /Gemini research KesherAI#1 2026-11-29/);
-    assert.ok(!s.urls.includes(`${GEMINI_HOME}/zzz999`));
   } finally {
     await rm(s.root, { recursive: true, force: true });
   }
@@ -259,4 +264,226 @@ test("gemini reader: the output rule is the quoted block under 'Common ending'; 
   assert.equal(outputRuleFrom(file), "Context: a local app. Output: 1) a report; 2) tasks.");
   assert.equal(outputRuleFrom("Always end with a Tasks line.\n"), "Always end with a Tasks line.");
   assert.equal(outputRuleFrom(""), "");
+});
+
+const SET = { prefix: "KesherAI research:", planOn: true, planPrefix: "KesherAI plan:" };
+/** A Gemini chat page: the sidebar's titles as links and text, then the user message after "You said", then the answer. */
+const chatPage = (msg: string, answer = LONG, sidebar: Array<[string, string]> = []): PageRead => ({
+  url: `${GEMINI_HOME}/x`, title: "Gemini",
+  text: `Gemini\nNew chat\nRecent\n${sidebar.map(([, t]) => t).join("\n")}\nYou said\n${msg}\nGemini said\n${answer}\nGemini can make mistakes, so double-check it`,
+  elements: sidebar.map(([id, t], i) => chatLink(i + 1, id, t)),
+});
+
+test("gemini reader: a chat is matched by the first lines of its first message, after a schedule line", () => {
+  assert.deepEqual(messageKind(chatPage("KesherAI research: Unity editor automation\nFind tools."), SET), { kind: "research", title: "KesherAI research: Unity editor automation" });
+  assert.deepEqual(messageKind(chatPage("Schedule this task: every day at 9:00\nKesherAI research: Sync\nmore"), SET), { kind: "research", title: "KesherAI research: Sync" });
+  assert.deepEqual(messageKind(chatPage("Schedule this task: daily. KesherAI#7 Sync notes"), SET), { kind: "research", id: 7, title: "KesherAI#7 Sync notes" });
+  assert.deepEqual(messageKind(chatPage("KesherAI#3 plan\n\nKesherAI is…"), SET), { kind: "plan", id: 3, title: "KesherAI#3 plan" });
+  assert.equal(messageKind(chatPage("KesherAI#3 plan"), { ...SET, planOn: false }), undefined);
+  // Only the first three lines of the message count, and the answer never does.
+  assert.equal(messageKind(chatPage("one\ntwo\nthree\nKesherAI research: late"), SET), undefined);
+  assert.equal(messageKind(chatPage("What is for dinner?", "KesherAI research: quoted in the answer"), SET), undefined);
+  // Without the "You said" label: the first matching line that is not a sidebar title.
+  const bare: PageRead = { url: `${GEMINI_HOME}/x`, title: "Gemini", text: "KesherAI research: Other chat\nSchedule this task: weekly\nKesherAI research: Mine\nAnswer", elements: [chatLink(1, "abc123", "KesherAI research: Other chat")] };
+  assert.equal(messageKind(bare, SET)?.title, "KesherAI research: Mine");
+  assert.ok(stillWriting({ ...bare, elements: ['4: button "Stop response"'] }));
+  assert.ok(!stillWriting(bare));
+});
+
+test("gemini reader: new lines only, for an answer added in the same chat", () => {
+  const a = newLines("one\ntwo", undefined);
+  assert.equal(a.text, "one\ntwo");
+  const b = newLines("one\ntwo\nthree\n\nfour", a.lines);
+  assert.equal(b.text, "three\nfour");
+  assert.equal(b.lines.length, 4);
+});
+
+test("gemini reader: an auto-titled chat is found by its first message, opened once, and a repeated scheduled answer saves only its new part", async () => {
+  const side: Array<[string, string]> = [["auto11", "Unity Editor Automation for AI Agents"], ["dinner", "Dinner ideas"]];
+  const msg = "Schedule this task: every day at 9:00\nKesherAI research: Unity editor automation";
+  const reads: Record<string, PageRead | undefined> = { [GEMINI_HOME]: home(...side), [`${GEMINI_HOME}/auto11`]: chatPage(msg, LONG, side), [`${GEMINI_HOME}/dinner`]: chatPage("What should I cook?", "Pasta.", side) };
+  const lines: string[] = [];
+  const s = await setup(reads, { log: (l) => void lines.push(l) });
+  const opens = (id: string) => s.urls.filter((u) => u === `${GEMINI_HOME}/${id}`).length;
+  try {
+    let v = await s.reader.runNow();
+    assert.equal(opens("auto11"), 1, "the page read for the first message is the one saved");
+    const file = join(s.proj, "docs", "research", "gemini-2026-11-29-unity-editor-automation.md");
+    assert.match(await readFile(file, "utf8"), /^# Unity editor automation\n/);
+    assert.deepEqual(v.seen, [{ title: "Unity Editor Automation for AI Agents", effectiveTitle: "KesherAI research: Unity editor automation", matched: true, why: "first message" }, { title: "Dinner ideas", matched: false, why: "no match" }]);
+    assert.deepEqual(lines, ["sidebar open=yes, 2 chats, 2 opened, 1 matched"]);
+    // Next run: the research chat is read again (it may have a new answer), the other chat is not opened again.
+    v = await s.reader.runNow();
+    assert.deepEqual([opens("auto11"), opens("dinner")], [2, 1]);
+    assert.equal(v.seen[1]!.why, "seen before");
+    assert.equal(s.recorded.length, 1);
+    // The scheduled action answered again in the same chat: only the new answer is saved, in a file of its own.
+    const next = "Second day: new findings about editor scripting. ".repeat(6);
+    reads[`${GEMINI_HOME}/auto11`] = chatPage(msg, `${LONG}\nYou said\n${msg}\nGemini said\n${next}`, side);
+    await s.reader.runNow();
+    assert.equal(s.recorded.length, 2);
+    const second = await readFile(file.replace(/\.md$/, "-2.md"), "utf8");
+    assert.ok(second.includes(next.trim()) && !second.includes("local-first sync"), "only the new answer");
+    assert.match(await readFile(file, "utf8"), /local-first sync/, "the first file is kept");
+  } finally {
+    await rm(s.root, { recursive: true, force: true });
+  }
+});
+
+test("gemini reader: a chat still being written is opened again; the probes per run are capped", async () => {
+  const writing: PageRead = { ...chatPage("What should I cook?", "Thinking about pasta and other things"), elements: ['1: button "Stop response"'] };
+  const many = Array.from({ length: MAX_PROBES_PER_RUN + 2 }, (_, i): [string, string] => [`chat${String(i).padStart(3, "0")}`, `KesherAI chat ${i}`]);
+  const reads: Record<string, PageRead | undefined> = { [GEMINI_HOME]: home(...many) };
+  for (const [id] of many) reads[`${GEMINI_HOME}/${id}`] = chatPage("Hello there", "General answer text here.");
+  reads[`${GEMINI_HOME}/chat000`] = writing;
+  const s = await setup(reads);
+  try {
+    const v = await s.reader.runNow();
+    assert.equal(s.urls.length - 1, MAX_PROBES_PER_RUN);
+    assert.equal(v.seen.at(-1)!.why, "not opened (limit, next run)");
+    assert.equal(v.seen[0]!.why, "no match (still writing)");
+    await s.reader.runNow();
+    assert.equal(s.urls.filter((u) => u.endsWith("/chat000")).length, 2, "the chat being written is opened again");
+    assert.equal(s.urls.filter((u) => u.endsWith("/chat016")).length, 1, "the one over the cap waits for the next run");
+  } finally {
+    await rm(s.root, { recursive: true, force: true });
+  }
+});
+
+test("gemini reader: Roee's real auto titles: KesherAI titles are opened, personal chats mostly not, schedule confirmations wait for the report", async () => {
+  const titles = ["Unity Editor Automation Fast Path", "Weekly PC Research Task Scheduling", "KesherAI Daily Planning Task Scheduling", "Daily Competitor Review Schedule", "KesherAI Weekly Research Schedule", "Schedule KesherAI Token Research", "Schedule Game Engines Research Task", "KesherAI Llama.cpp Research Schedule", "KesherAI Hebrew Model Research", "KesherAI Travelpayouts Research Sche…", "GitHub Sign-In Research Scheduled", "KesherAI GitHub Authentication & Git …", "טיול משפחתי ליוון", "Birthday gift ideas"];
+  const side = titles.map((t, i): [string, string] => [`real${String(i).padStart(3, "0")}`, t]);
+  const url = (i: number) => `${GEMINI_HOME}/${side[i]![0]}`;
+  const confirm = "Got it. I've scheduled this task to run every week on Sunday at 9:00. You'll get the results here.";
+  const reads: Record<string, PageRead | undefined> = { [GEMINI_HOME]: home(...side) };
+  side.forEach((_, i) => (reads[url(i)] = chatPage(`Schedule this task: every week\nKesherAI research: Topic ${i}`, confirm, side)));
+  reads[url(0)] = chatPage("KesherAI research: Unity editor automation\nFind the fastest path.", LONG, side);
+  reads[url(8)] = chatPage("KesherAI plan: next tasks", "1. Sync first", side);
+  reads[url(12)] = chatPage("תכנן לי טיול ליוון", "יום 1: אתונה", side);
+  reads[url(13)] = chatPage("Gift ideas?", "A book.", side);
+  const s = await setup(reads, { cpuAsk: () => undefined });
+  try {
+    const v = await s.reader.runNow();
+    // All eight KesherAI titles are opened; of the others only the newest five unseen ones (the personal chats wait).
+    for (const i of [2, 4, 5, 7, 8, 9, 11]) assert.ok(s.urls.includes(url(i)), titles[i]);
+    assert.deepEqual([0, 1, 3, 6, 10].filter((i) => s.urls.includes(url(i))).length, MAX_PLAIN_PROBES_PER_RUN);
+    assert.ok(!s.urls.includes(url(12)) && !s.urls.includes(url(13)), "personal chats over the limit are not opened");
+    // Only the real report is saved, under the title of its first message; the confirmations wait.
+    assert.equal(s.recorded.length, 1);
+    assert.equal(s.recorded[0]!.title, "Gemini research: Unity editor automation");
+    assert.equal(v.seen.find((x) => x.title === titles[8])?.why, "first message");
+    // Next run: the personal chats, older than chats already looked at, stay unopened; nothing of them is stored.
+    const v2 = await s.reader.runNow();
+    assert.ok(!s.urls.includes(url(12)) && !s.urls.includes(url(13)));
+    assert.equal(v2.seen.at(-1)!.why, "not opened (older than seen chats)");
+    const file = await readFile(join(s.root, "gemini-reader.json"), "utf8");
+    assert.ok(!file.includes("טיול") && !file.includes("Birthday") && !file.includes("Gift"), "no personal title or text in the file");
+    // The report arrives in the same chat as the confirmation: saved, without the confirmation.
+    reads[url(4)] = chatPage("Schedule this task: every week\nKesherAI research: Topic 4", `${confirm}\nYou said\nrun\nGemini said\n${LONG}`, side);
+    await s.reader.runNow();
+    assert.equal(s.recorded.length, 2);
+    assert.equal(s.recorded[1]!.title, "Gemini research: Topic 4");
+    const saved = await readFile(join(s.proj, "docs", "research", "gemini-2026-11-29-topic-4.md"), "utf8");
+    assert.ok(saved.includes("local-first sync") && !saved.includes("I've scheduled"));
+  } finally {
+    await rm(s.root, { recursive: true, force: true });
+  }
+});
+
+test("gemini reader: a schedule confirmation is told from a report", () => {
+  const p = chatPage("KesherAI research: x", "Done! I've scheduled this to run daily at 9:00.");
+  assert.equal(latestAnswer(p), "Done! I've scheduled this to run daily at 9:00.\nGemini can make mistakes, so double-check it");
+  assert.ok(scheduleConfirmation(latestAnswer(p)));
+  assert.ok(scheduleConfirmation("סיימתי: המשימה תוזמנה לכל יום ראשון."));
+  assert.ok(!scheduleConfirmation(`## Findings\nThe schedule view in X…\nTasks: S: add it`));
+  assert.ok(!scheduleConfirmation(LONG));
+});
+
+/**
+ * A fake driven tab: Gemini's home with the sidebar collapsed (only the menu button and the account chip) until the menu
+ * is clicked; then the list and its chats, each opened by clicking its entry.
+ */
+function fakeTab(chats: Array<[string, string]>, bodies: Record<string, PageRead>, o: { menu?: boolean; writingOnce?: string } = {}) {
+  const clicks: string[] = [];
+  const list = chats.map(([id, t], i) => chatLink(i + 10, id, t));
+  const account = '2: link "Google Account: Someone (someone@example.com)" → https://accounts.google.com/SignOutOptions';
+  const collapsed: PageRead = { url: GEMINI_HOME, title: "Gemini", text: "Where should we start?", elements: [...(o.menu === false ? [] : ['1: button "Main menu"']), account, '3: text box "Enter a prompt here"', '4: button "Send message"'] };
+  let open = false;
+  let cur = collapsed;
+  let waited = false;
+  const withList = (p: PageRead): PageRead => ({ ...p, elements: ['1: button "Main menu"', account, ...list, ...p.elements] });
+  const tab: ReaderTab = {
+    page: collapsed,
+    click: async (ref) => {
+      const line = cur.elements.find((l) => l.startsWith(`${ref}: `)) ?? "";
+      clicks.push(line.replace(/^\d+: /, ""));
+      // The test fails on any click the browser would refuse: the prompt box or a send button.
+      assert.ok(!/text box|send/i.test(line), `never ${line}`);
+      if (/button "Main menu"/.test(line)) open = true;
+      const id = / → https:\/\/gemini\.google\.com\/app\/([\w-]+)$/.exec(line)?.[1];
+      if (id && bodies[id]) {
+        const b = bodies[id]!;
+        const writing = o.writingOnce === id && !waited;
+        cur = withList({ ...b, url: `${GEMINI_HOME}/${id}`, elements: writing ? ['5: button "Stop response"'] : [] });
+      } else if (open) cur = withList({ ...collapsed, elements: [] });
+      return cur;
+    },
+    scroll: async () => cur,
+    read: async () => {
+      waited = true;
+      const id = /\/app\/([\w-]+)$/.exec(cur.url)?.[1];
+      if (id && bodies[id]) cur = withList({ ...bodies[id]!, url: cur.url, elements: [] });
+      return cur;
+    },
+    close: () => void clicks.push("closed"),
+  };
+  return { tab, clicks };
+}
+
+test("gemini reader: page helpers find the menu, a chat's entry and the account chip by name", () => {
+  const p: PageRead = { url: GEMINI_HOME, title: "", text: "", elements: ['1: button "תפריט ראשי"', chatLink(2, "abc123", "x"), '3: link "Google Account: A" → https://accounts.google.com/x', chatLink(4, "scheduled", "Scheduled")] };
+  assert.equal(findButton(p, MENU_BUTTON), 1);
+  assert.equal(chatLinkRef(p, "abc123"), 2);
+  assert.ok(accountSeen(p));
+  assert.deepEqual(parseChats(p).map((c) => c.id), ["abc123"], "Gemini's Scheduled page is not a chat");
+});
+
+test("gemini reader: a collapsed sidebar is opened with its menu, chats are clicked and matched by their first message; a personal chat keeps nothing", async () => {
+  const side: Array<[string, string]> = [["auto11", "Unity Editor Automation Fast Path"], ["home22", "Trip to Greece"]];
+  const bodies = { auto11: chatPage("KesherAI research: Unity editor automation\nFind the fastest path."), home22: chatPage("Plan a family trip to Greece", "Day 1: Athens, the Acropolis and the old town, then dinner in Plaka.") };
+  const f = fakeTab(side, bodies, { writingOnce: "auto11" });
+  const lines: string[] = [];
+  const s = await setup({}, { open: async () => f.tab, log: (l) => void lines.push(l), answerWaitMs: 0 });
+  try {
+    const v = await s.reader.runNow();
+    assert.equal(v.status, "signed-in");
+    assert.equal(f.clicks[0], 'button "Main menu"', "the menu is clicked first");
+    assert.ok(f.clicks.some((c) => c.startsWith('link "Unity Editor')) && f.clicks.some((c) => c.startsWith('link "Trip')), "chats are clicked, not opened by address");
+    assert.equal(f.clicks.at(-1), "closed");
+    assert.deepEqual(s.urls, [], "nothing read by address");
+    assert.equal(s.recorded.length, 1);
+    assert.equal(s.recorded[0]!.title, "Gemini research: Unity editor automation");
+    assert.deepEqual(v.seen.map((x) => [x.title, x.effectiveTitle, x.matched]), [["Unity Editor Automation Fast Path", "KesherAI research: Unity editor automation", true], ["Trip to Greece", undefined, false]]);
+    assert.deepEqual(lines, ["sidebar open=yes (menu clicked), 2 chats, 2 opened, 1 matched"]);
+    const file = await readFile(join(s.root, "gemini-reader.json"), "utf8");
+    assert.ok(!/Greece|Athens|someone@/.test(file), "no personal title, text or account in the file");
+    assert.deepEqual(Object.keys((JSON.parse(file) as { probed: object }).probed["home22" as never] ?? {}), ["at"], "only the id and the time");
+  } finally {
+    await rm(s.root, { recursive: true, force: true });
+  }
+});
+
+test("gemini reader: signed in but the chat list stays hidden is its own status", async () => {
+  const f = fakeTab([["auto11", "X"]], {}, { menu: false });
+  const lines: string[] = [];
+  const s = await setup({}, { open: async () => f.tab, log: (l) => void lines.push(l) });
+  try {
+    const v = await s.reader.runNow();
+    assert.equal(v.status, "chats-hidden");
+    assert.match(v.lastNote ?? "", /Signed in, but Gemini's chat list stayed hidden/);
+    assert.deepEqual(lines, ["sidebar open=no, 0 chats, 0 opened, 0 matched"]);
+    assert.equal(f.clicks.at(-1), "closed");
+  } finally {
+    await rm(s.root, { recursive: true, force: true });
+  }
 });

@@ -6,7 +6,7 @@
 import type { ChatSurface, ResultExtra } from "./surfaces";
 
 /** Where the reader stands (the server's `ReaderStatus`). */
-export type ReaderStatus = "unknown" | "signed-in" | "sign-in-needed" | "error";
+export type ReaderStatus = "unknown" | "signed-in" | "sign-in-needed" | "chats-hidden" | "error";
 
 /** The reader's settings (the server's `ReaderSettings`). */
 export interface ReaderSettingsData {
@@ -35,7 +35,7 @@ export interface ReaderData {
 export const READER_DATA_KIND = "research-reader";
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
-const STATUSES: readonly string[] = ["unknown", "signed-in", "sign-in-needed", "error"];
+const STATUSES: readonly string[] = ["unknown", "signed-in", "sign-in-needed", "chats-hidden", "error"];
 
 /**
  * Checks the reader's state before anything shows it.
@@ -68,6 +68,7 @@ export function statusText(r: Pick<ReaderData, "status" | "settings" | "pane" | 
   if (!r.pane) return { he: "דורש את הדפדפן של אפליקציית המחשב", en: "Needs the desktop app's browser" };
   if (r.status === "sign-in-needed") return { he: "צריך להתחבר ל-Gemini", en: "Sign-in needed" };
   if (r.status === "signed-in") return { he: r.settings.on ? "מחובר, קורא לפי הלו\"ז" : "מחובר (כבוי)", en: r.settings.on ? "Signed in, reading on schedule" : "Signed in (off)" };
+  if (r.status === "chats-hidden") return { he: "רשימת הצ'אטים של Gemini לא נראתה", en: "Gemini's chat list was not visible" };
   if (r.status === "error") return { he: "הקריאה האחרונה נכשלה", en: "The last read failed" };
   return { he: "עוד לא נקרא", en: "Not read yet" };
 }

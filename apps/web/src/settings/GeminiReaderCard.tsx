@@ -137,14 +137,14 @@ export function GeminiReaderCard({ initial }: { initial?: ReaderData }) {
   };
   if (!d) return <p className="small muted">{err || L("טוען…", "Loading…")}</p>;
   const st = statusText(d);
-  const bad = d.status === "sign-in-needed" || d.status === "error";
+  const bad = d.status === "sign-in-needed" || d.status === "chats-hidden" || d.status === "error";
   return (
     <div className="stack gread" dir="auto">
       <div className="row wrap">
         <h3 className="grow">✦ {L("קורא מחקרי Gemini", "Gemini research reader")}</h3>
         <label className="row small"><input type="checkbox" role="switch" checked={d.settings.on} onChange={(e) => void put({ on: e.target.checked })} /> {L("פעיל", "On")}</label>
       </div>
-      <p className="small muted">{L("קורא רק צ'אטים מתוזמנים של Gemini שהכותרת שלהם מתחילה בקידומת, בדפדפן של קשר. לא כותב ולא שולח כלום ל-Gemini, ושום דבר לא יוצא מהמחשב.", "Reads only scheduled Gemini chats whose title starts with the prefix, in KesherAI's browser. It never writes or sends anything to Gemini, and nothing leaves this computer.")}</p>
+      <p className="small muted">{L("פותח את רשימת הצ'אטים של Gemini בדפדפן של קשר וקורא רק צ'אטים שההודעה הראשונה שלהם (או הכותרת) מתחילה בקידומת. רק לוחץ וקורא: לא כותב ולא שולח כלום ל-Gemini, ושום דבר לא יוצא מהמחשב.", "Opens Gemini's chat list in KesherAI's browser and reads only chats whose first message (or title) starts with the prefix. It only clicks and reads: it never writes or sends anything to Gemini, and nothing leaves this computer.")}</p>
       <div className="row wrap small" role="status">
         <b className={bad ? "danger" : ""}>{L(st.he, st.en)}</b>
         <span className="muted">· {L("נקרא לאחרונה", "Last read")}: <bdi>{when(d.lastRunAt)}</bdi></span>

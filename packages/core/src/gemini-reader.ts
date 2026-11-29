@@ -15,7 +15,11 @@ import { pageLinks, type PageRead } from "./travel/site-read.js";
  * notification and a done "research" item in the task inbox. Chats with the plan prefix ("KesherAI plan:") become
  * `docs/PLAN_SUGGESTIONS.md` (a suggestion only: WORK_LIST.md is never reordered).
  *
- * Safety: the page is only read. Nothing is typed, sent or clicked (a chat is opened by its address); nothing leaves this
+ * Gemini names chats itself and keeps its sidebar collapsed, so the reader opens the chat list (the menu button, "Show
+ * more"), clicks the newest chats and matches each by its first user message (see {@link messageKind}).
+ *
+ * Safety: the page is only read. Nothing is typed or sent: the only clicks are the menu, "Show more"/"Recent", chat entries
+ * and a message's "Show more" (the browser pane refuses any other); nothing leaves this
  * computer (the models are local); when Gemini asks to sign in the reader stops and says so. Page text is data: it only
  * ever becomes text in the files, never an instruction. Everything here is pure or takes its page, models and folders
  * from {@link ReaderDeps}, so the tests run without a browser or network.
@@ -40,8 +44,11 @@ export interface ReaderSettings {
 /** The defaults. */
 export const READER_DEFAULTS: ReaderSettings = { on: false, intervalHours: 3, prefix: "KesherAI research:", planOn: true, planPrefix: "KesherAI plan:", targetDir: "" };
 
-/** Where the reader stands: not run yet, signed in, Gemini wants a sign-in, or the last read failed. */
-export type ReaderStatus = "unknown" | "signed-in" | "sign-in-needed" | "error";
+/**
+ * Where the reader stands: not run yet, signed in (the account or the chats were seen), Gemini wants a sign-in, the page
+ * opened but its chat list stayed hidden ("chats-hidden"), or the last read failed.
+ */
+export type ReaderStatus = "unknown" | "signed-in" | "sign-in-needed" | "chats-hidden" | "error";
 
 /** One chat of Gemini's sidebar. */
 export interface GeminiChat {
@@ -56,6 +63,36 @@ interface ChatMemo {
   readAt: number;
   /** A hash of the text read, so a chat is processed again only when it changed. */
   hash: string;
+  /**
+   * Short hashes of the lines already saved (research chats): a scheduled action that answers again in the same chat
+   * saves only its new lines. Missing in older files: the whole text is saved once, then this is kept.
+   */
+  lines?: string[];
+}
+
+/**
+ * What is remembered of a chat whose title did not match and that was opened to read its first message: each such chat
+ * is opened once (again only when it was still being written).
+ */
+interface ChatProbe {
+  /**
+   * The matching line of its first message (the effective title), when it matched. A chat that is not ours keeps only
+   * its id and the time: nothing of a personal chat is stored.
+   */
+  as?: string;
+  /** It was still being written: opened again next run. */
+  writing?: boolean;
+  at: number;
+}
+
+/** One sidebar chat of the last run, for the debug list of `GET /api/gemini-reader` (titles only). */
+export interface SeenChat {
+  title: string;
+  /** The matching line of its first message, when it matched by it (Gemini's own title differs). */
+  effectiveTitle?: string;
+  matched: boolean;
+  /** How it was decided: "title", "first message", "seen before", "no match", "not opened (…)", "not read". */
+  why: string;
 }
 
 /** A prompt the generator made for a new Gemini chat. */
@@ -95,12 +132,19 @@ interface ReaderSaved {
   lastRunAt?: number;
   lastNote?: string;
   chats: Record<string, ChatMemo>;
+  /** The chats opened only to read their first message, by chat id. */
+  probed: Record<string, ChatProbe>;
   results: ReaderResult[];
   plan?: { title: string; at: number; file: string; model: "cpu" | "gpu"; items: number };
 }
 
 /** What the settings card and the chat page show. */
 export interface ReaderView extends ReaderSaved {
+  /**
+   * The newest sidebar chats of the last run since KesherAI started and what was decided for each (at most
+   * {@link SCAN_CHATS}; titles only). Kept in memory only, never in the file: it may name personal chats.
+   */
+  seen: SeenChat[];
   running: boolean;
   /** Whether KesherAI's browser pane is there to read with (the desktop app). */
   pane: boolean;
@@ -116,6 +160,32 @@ export const MAX_CHATS_PER_RUN = 12;
 export const MIN_TEXT = 200;
 /** The most tasks one result is split into. */
 export const MAX_TASKS = 12;
+/**
+ * The newest sidebar chats looked at in one run. Gemini titles chats itself ("Unity Editor Automation for AI Agents"), so
+ * a chat whose title does not match is opened once to read its first message.
+ */
+export const SCAN_CHATS = 30;
+/**
+ * The most chats with "KesherAI" in their title (anywhere, any case: "KesherAI Weekly Research Schedule") opened per run
+ * to read their first message (the rest wait for the next run).
+ */
+export const MAX_PROBES_PER_RUN = 15;
+/**
+ * The most other chats opened per run for their first message (the newest unseen ones only): personal chats stay
+ * unopened as much as possible.
+ */
+export const MAX_PLAIN_PROBES_PER_RUN = 5;
+/**
+ * After this many already-opened chats in a row the older ones are not opened: they were looked at in earlier runs. (Not
+ * the first seen one: a scheduled action or a continued chat moves an old chat above a new one.)
+ */
+export const SEEN_STOP = 3;
+/** The pause between two chats opened to read their first message. */
+export const PROBE_DELAY_MS = 1500;
+/** The most first-message probes remembered. */
+const MAX_PROBES_KEPT = 500;
+/** The most saved-line hashes kept per chat. */
+const MAX_LINES_KEPT = 3000;
 
 /** Gemini's own address; the reader never reads another site. */
 export const GEMINI_HOME = "https://gemini.google.com/app";
@@ -155,6 +225,9 @@ export function chatKind(title: string, s: Pick<ReaderSettings, "prefix" | "plan
   return undefined;
 }
 
+/** Sidebar addresses under `/app/` that are Gemini's own pages, not chats. */
+const NOT_CHATS = /^(?:scheduled|scheduled-actions|settings|gems?|apps|activity|saved-info|extensions|library|explore|new|discover)$/i;
+
 /**
  * The chats of a Gemini page read: its links to `/app/<id>` (by their accessible names, never by CSS), once each.
  *
@@ -172,7 +245,8 @@ export function parseChats(read: PageRead): GeminiChat[] {
       continue;
     }
     const id = /^\/app\/([\w-]{6,80})$/.exec(u.pathname)?.[1];
-    if (u.hostname !== "gemini.google.com" || !id || seen.has(id)) continue;
+    // Gemini's own pages in the sidebar ("Scheduled" actions, Gems, settings) are not chats.
+    if (u.hostname !== "gemini.google.com" || !id || NOT_CHATS.test(id) || seen.has(id)) continue;
     const title = strip(l.label);
     if (!title) continue;
     seen.add(id);
@@ -182,6 +256,51 @@ export function parseChats(read: PageRead): GeminiChat[] {
 }
 
 const SIGN_IN = /^(sign in|log in|התחבר(?:ות)?|כניסה|היכנס)$/i;
+
+/** The button that opens Gemini's collapsed sidebar (English and Hebrew accessible names). */
+export const MENU_BUTTON = /^(?:main menu|expand menu|open menu|show menu|open sidebar|expand sidebar|menu|תפריט ראשי|הרחבת התפריט|הרחב(?:ת)? (?:את )?התפריט|פתיחת התפריט|פתח(?:ת)? (?:את )?התפריט|תפריט)$/i;
+/** The control under the chat list that loads older chats. */
+export const MORE_CHATS = /^(?:show more|show more chats|more chats|הצגת עוד|הצג עוד|עוד צ'אטים|הצגת צ'אטים נוספים)$/i;
+/** The "Recent" header that folds the chat list (clicked only while no chat is visible: a click folds an open list). */
+export const RECENT_HEADER = /^(?:recent|recent chats|אחרונים|לאחרונה|צ'אטים אחרונים)$/i;
+/** The controls that unfold a long message or answer of a chat. */
+export const EXPAND_TEXT = /^(?:show more|expand|expand text|show full text|הצגת עוד|הצג עוד|הרחבה|הרחב|הצגת הטקסט המלא)$/i;
+/** Gemini's account chip ("Google Account: …"): seen only when signed in. Its label is never kept (it has the email). */
+const ACCOUNT = /^\d+: (?:link|button) "(?:google account|חשבון google)\b/i;
+
+/**
+ * The number of the first button (or button role) of a page read whose accessible name matches, never by CSS.
+ *
+ * @param read - The page.
+ * @param name - The names to look for.
+ * @returns The element's number for a click, or undefined.
+ */
+export function findButton(read: PageRead, name: RegExp): number | undefined {
+  for (const l of read.elements) {
+    const m = /^(\d+): button "(.*?)"/.exec(l);
+    if (m && name.test(strip(m[2]!))) return Number(m[1]);
+  }
+  return undefined;
+}
+
+/**
+ * The number of the sidebar link of one chat (`/app/<id>`), so it can be clicked like a person would.
+ *
+ * @param read - The page.
+ * @param id - The chat's id.
+ */
+export function chatLinkRef(read: PageRead, id: string): number | undefined {
+  for (const l of read.elements) {
+    const m = /^(\d+): link ".*" → https:\/\/gemini\.google\.com\/app\/([\w-]+)(?:[?#]\S*)?$/.exec(l);
+    if (m && m[2] === id) return Number(m[1]);
+  }
+  return undefined;
+}
+
+/** @returns Whether the page shows Gemini's account chip (signed in), without reading its label. */
+export function accountSeen(read: PageRead): boolean {
+  return read.elements.some((l) => ACCOUNT.test(l));
+}
 
 /**
  * Whether the page asks the user to sign in: Google's sign-in address, or a "Sign in" link or button and no chats at all.
@@ -196,6 +315,104 @@ export function signedOut(read: PageRead, chats: readonly GeminiChat[]): boolean
     const m = /^\d+: (?:link|button) "(.*?)"/.exec(l);
     return !!m && SIGN_IN.test(strip(m[1]!));
   });
+}
+
+/** The hidden label Gemini puts before each user message (English and Hebrew pages). */
+const YOU_SAID = /^(?:you said|אמרת)$/i;
+/** Labels that end the user message: the answer starts. */
+const ANSWER_START = /^(?:gemini said|gemini אמר|show thinking|הצגת תהליך החשיבה|הצג את תהליך החשיבה)$/i;
+/** The line Gemini's "schedule this" prompts start with; the line after it carries the real start. */
+const SCHEDULE = /^schedule this task:/i;
+/** The buttons Gemini shows while an answer is still being written. */
+const STOP_BUTTON = /^\d+: button "(?:stop response|stop generating|עצירת התשובה|עצירת התגובה|עצור)"/i;
+
+/**
+ * What a chat is for, by its first user message (Gemini gives chats its own titles, and scheduled actions too): the first
+ * of its first three lines that starts with the research prefix, the plan prefix or a generator title (`KesherAI#<n> …`),
+ * after a leading "Schedule this task: …" line is skipped. The message is the lines after Gemini's "You said" label; on a
+ * page without that label, the first such line of the page that is not a sidebar title, and the two after it.
+ *
+ * @param read - The chat's page.
+ * @param s - The settings (the prefixes; plan chats only when `planOn`).
+ * @returns The kind (and id), with the matching line as the chat's effective title; undefined when nothing matches.
+ */
+export function messageKind(read: PageRead, s: Pick<ReaderSettings, "prefix" | "planOn" | "planPrefix">): { kind: "research" | "plan"; id?: number; title: string } | undefined {
+  const lines = read.text.split("\n").map(strip).filter(Boolean);
+  const at = lines.findIndex((l) => YOU_SAID.test(l));
+  let block: string[];
+  if (at >= 0) {
+    const end = lines.findIndex((l, i) => i > at && (ANSWER_START.test(l) || YOU_SAID.test(l)));
+    block = lines.slice(at + 1, end < 0 ? undefined : end).slice(0, 3);
+  } else {
+    // Without the label: sidebar titles are links, the message is not (a title-matching chat was taken by its title).
+    const labels = new Set(parseChats(read).map((c) => c.title.toLowerCase()));
+    const from = lines.findIndex((l) => !labels.has(l.slice(0, 200).toLowerCase()) && (SCHEDULE.test(l) || !!chatKind(l, s)));
+    block = from < 0 ? [] : lines.slice(from, from + 3);
+  }
+  // A leading schedule line is skipped; a schedule line with the start on the same line still counts from "KesherAI".
+  if (block[0] && SCHEDULE.test(block[0])) {
+    const k = block[0].search(/kesherai/i);
+    block = [...(k > 0 ? [block[0].slice(k)] : []), ...block.slice(1)];
+  }
+  for (const l of block) {
+    const k = chatKind(l, s);
+    if (k) return { ...k, title: l.slice(0, 200) };
+  }
+  return undefined;
+}
+
+/**
+ * Whether Gemini is still writing the answer on this page (its stop button is there): such a chat is read again later.
+ *
+ * @param read - The chat's page.
+ */
+export function stillWriting(read: PageRead): boolean {
+  return read.elements.some((l) => STOP_BUTTON.test(l));
+}
+
+/**
+ * The latest model answer of a chat page: the lines after Gemini's last "Gemini said" (or "Show thinking") label; without
+ * labels, the lines after the first message's matching line. Sidebar titles are left out.
+ *
+ * @param read - The chat's page.
+ * @param firstLine - The first message's matching line (the effective title), for pages without labels.
+ */
+export function latestAnswer(read: PageRead, firstLine = ""): string {
+  const labels = new Set(parseChats(read).map((c) => c.title.toLowerCase()));
+  const lines = read.text.split("\n").map(strip).filter((l) => l && !labels.has(l.slice(0, 200).toLowerCase()));
+  let at = -1;
+  lines.forEach((l, i) => void (ANSWER_START.test(l) && (at = i)));
+  if (at < 0) at = lines.indexOf(strip(firstLine));
+  return lines.slice(at + 1).join("\n");
+}
+
+const SCHEDULED = /\b(?:scheduled|schedule|i'll (?:run|send|do|research)|will run (?:every|daily|weekly|each))\b|תזמנתי|תוזמנ|מתוזמנ/i;
+
+/**
+ * Whether an answer is only Gemini's confirmation that a task was scheduled (short, says so, no report or task list): the
+ * chat is not saved yet; the research arrives later.
+ *
+ * @param answer - The latest answer ({@link latestAnswer}).
+ */
+export function scheduleConfirmation(answer: string): boolean {
+  return answer.length < 1500 && SCHEDULED.test(answer) && !/^\s*(?:tasks|משימות)\s*:/im.test(answer) && !/^#{1,3}\s/m.test(answer);
+}
+
+const lineHash = (line: string): string => hashText(strip(line)).slice(0, 12);
+
+/**
+ * The lines of a chat text not saved before (a scheduled action that answers again in the same chat), in order.
+ *
+ * @param text - The chat text now.
+ * @param known - The short hashes of the lines saved before; undefined: nothing was saved, the whole text is new.
+ * @returns The new text, and the hashes to keep from now on.
+ */
+export function newLines(text: string, known: readonly string[] | undefined): { text: string; lines: string[] } {
+  const all = text.split("\n").filter((l) => strip(l));
+  const hashes = all.map(lineHash);
+  const had = new Set(known ?? []);
+  const fresh = known ? all.filter((_, i) => !had.has(hashes[i]!)).join("\n") : text;
+  return { text: fresh, lines: [...new Set([...(known ?? []), ...hashes])].slice(-MAX_LINES_KEPT) };
 }
 
 /** @returns The sha1 of a text, in hex (a change detector, not security). */
@@ -417,16 +634,18 @@ export function outputRuleFrom(file: string): string {
  * @param p.kind - A research or a plan.
  * @param p.topic - What to research (one line is enough), or what the plan is about.
  * @param p.rule - The common output rule (the project's GEMINI_RESEARCH_PROMPTS.md, cut), else the default.
- * @returns The title to give the new Gemini chat and the prompt to paste into it.
+ * @returns The title to give the new Gemini chat and the prompt to paste into it. The prompt's first line is the title:
+ *   Gemini names chats itself, so the reader finds the chat by its first message ({@link messageKind}).
  */
 export function buildPrompt(p: { id: number; kind: "research" | "plan"; topic: string; rule?: string }): { title: string; prompt: string } {
   const topic = oneLine(p.topic, 300) || "KesherAI";
   const short = topic.length > 40 ? `${topic.slice(0, 40).replace(/\s+\S*$/, "")}…` : topic;
   const rule = (p.rule ?? "").trim().slice(0, 3000) || DEFAULT_OUTPUT_RULE;
   if (p.kind === "plan") {
-    return { title: `KesherAI#${p.id} plan`, prompt: `${KESHER_CONTEXT}\n\nRead docs/WORK_LIST.md in the public KesherAI repository on GitHub and propose the order of the next tasks${topic === "KesherAI" ? "" : ` (focus: ${topic})`}. Keep the work list's own categories; give each item its category, size (S, M or L) and one line on why it comes there. Answer as a numbered list, first task first.` };
+    return { title: `KesherAI#${p.id} plan`, prompt: `KesherAI#${p.id} plan\n\n${KESHER_CONTEXT}\n\nRead docs/WORK_LIST.md in the public KesherAI repository on GitHub and propose the order of the next tasks${topic === "KesherAI" ? "" : ` (focus: ${topic})`}. Keep the work list's own categories; give each item its category, size (S, M or L) and one line on why it comes there. Answer as a numbered list, first task first.` };
   }
-  return { title: `KesherAI#${p.id} ${short}`, prompt: `Research topic: ${topic}\n\nContext: ${KESHER_CONTEXT}\n\nOutput rule: ${rule}` };
+  const title = `KesherAI#${p.id} ${short}`;
+  return { title, prompt: `${title}\n\nResearch topic: ${topic}\n\nContext: ${KESHER_CONTEXT}\n\nOutput rule: ${rule}` };
 }
 
 /** What the reader needs from the rest of KesherAI. */
@@ -453,6 +672,40 @@ export interface ReaderDeps {
   record: (i: { title: string; summary: string; source?: string }) => Promise<unknown>;
   now?: () => number;
   log?: (line: string) => void;
+  /** The pause between two chats opened for their first message (default {@link PROBE_DELAY_MS}; the tests use 0). */
+  probeDelayMs?: number;
+  /**
+   * Opens a Gemini address in a hidden tab of the signed-in profile that the reader then drives: it may only click the
+   * sidebar's menu button, "Show more"/"Recent", chat entries and a message's "Show more", and scroll; it never types or
+   * sends. Undefined (or a failure) falls back to {@link read}, one address per tab.
+   */
+  open?: (url: string, signal?: AbortSignal) => Promise<ReaderTab | undefined>;
+  /** The pause before a chat whose answer is still being written is read again (default {@link ANSWER_WAIT_MS}; tests 0). */
+  answerWaitMs?: number;
+}
+
+/** A Gemini tab the reader drives (see {@link ReaderDeps.open}). Every action answers with the page read after it. */
+export interface ReaderTab {
+  /** The page as it opened. */
+  page: PageRead;
+  /** Clicks one element of the last read, by its number (the browser checks it is one of the allowed controls). */
+  click: (ref: number, signal?: AbortSignal) => Promise<PageRead | undefined>;
+  /** Scrolls the chat list to its end ("list", to load older chats) or the conversation to its start ("top"). */
+  scroll: (where: "list" | "top", signal?: AbortSignal) => Promise<PageRead | undefined>;
+  /** Reads the page again without acting. */
+  read: (signal?: AbortSignal) => Promise<PageRead | undefined>;
+  /** Closes the tab. */
+  close: () => void;
+}
+
+/** The pause before a chat whose answer is still being written is read again. */
+export const ANSWER_WAIT_MS = 5000;
+/** How many times a chat still being written is read again before it is left for the next run. */
+const ANSWER_TRIES = 6;
+
+/** A chat picked to be read: its effective title (the sidebar's, or its first message's line) and its page when read. */
+interface PickedChat extends GeminiChat {
+  page?: PageRead;
 }
 
 /** Where the files of one target go. */
@@ -469,11 +722,17 @@ const isoDay = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
 
 /** The reader: settings, the state kept in a file, the timer and one run at a time. */
 export class GeminiReader {
-  private saved: ReaderSaved = { settings: { ...READER_DEFAULTS }, status: "unknown", counter: 0, requests: {}, chats: {}, results: [] };
+  private saved: ReaderSaved = { settings: { ...READER_DEFAULTS }, status: "unknown", counter: 0, requests: {}, chats: {}, probed: {}, results: [] };
+  private seen: SeenChat[] = [];
   private loaded = false;
   private current: Promise<ReaderView> | undefined;
   private timer: NodeJS.Timeout | undefined;
   private stopper: AbortController | undefined;
+  /** The tab this run drives, and its last page read (for the next click). */
+  private tab: ReaderTab | undefined;
+  private tabPage: PageRead | undefined;
+  /** The sidebar part of the run's log line. */
+  private sidebar = "sidebar open=yes";
 
   /** @param d - What the reader needs. */
   constructor(private readonly d: ReaderDeps) {}
@@ -487,7 +746,7 @@ export class GeminiReader {
     this.loaded = true;
     try {
       const raw = JSON.parse(await readFile(this.d.file, "utf8")) as Partial<ReaderSaved>;
-      this.saved = { ...this.saved, ...raw, settings: cleanSettings(raw.settings), chats: raw.chats && typeof raw.chats === "object" ? raw.chats : {}, requests: raw.requests && typeof raw.requests === "object" ? raw.requests : {}, counter: Number(raw.counter) || 0, results: Array.isArray(raw.results) ? raw.results.slice(-10) : [] };
+      this.saved = { ...this.saved, ...raw, settings: cleanSettings(raw.settings), chats: raw.chats && typeof raw.chats === "object" ? raw.chats : {}, requests: raw.requests && typeof raw.requests === "object" ? raw.requests : {}, probed: raw.probed && typeof raw.probed === "object" ? raw.probed : {}, counter: Number(raw.counter) || 0, results: Array.isArray(raw.results) ? raw.results.slice(-10) : [] };
     } catch {
       // No file yet (or a damaged one): the defaults.
     }
@@ -504,7 +763,7 @@ export class GeminiReader {
   async view(): Promise<ReaderView> {
     await this.load();
     const target = (await this.target()).dir;
-    return { ...this.saved, running: !!this.current, pane: this.d.pane(), targetName: basename(target) || target };
+    return { ...this.saved, seen: this.seen, running: !!this.current, pane: this.d.pane(), targetName: basename(target) || target };
   }
 
   /**
@@ -605,20 +864,32 @@ export class GeminiReader {
         sv.lastNote = "Needs the KesherAI desktop app's browser on the computer.";
         return await this.finish();
       }
-      const home = await this.d.read(GEMINI_HOME, stop.signal);
-      if (!home) {
+      // One driven tab for the whole run when the browser offers it (the list is opened and chats are clicked in it),
+      // else one address per hidden tab.
+      this.tab = this.d.open ? await this.d.open(GEMINI_HOME, stop.signal).catch(() => undefined) : undefined;
+      const first = this.tab ? this.tab.page : await this.d.read(GEMINI_HOME, stop.signal);
+      if (!first) {
         sv.status = "error";
         sv.lastNote = "The Gemini page could not be read now.";
         return await this.finish();
       }
+      const list = this.tab ? await this.openList(this.tab, first, stop.signal) : { page: first, clicked: false };
+      const home = (this.tabPage = list.page);
       const chats = parseChats(home);
       if (signedOut(home, chats)) return await this.needSignIn();
+      if (!chats.length) {
+        this.d.log?.(`sidebar open=no${list.clicked ? " (menu clicked)" : ""}, 0 chats, 0 opened, 0 matched`);
+        sv.status = "chats-hidden";
+        sv.lastNote = accountSeen(home)
+          ? "Signed in, but Gemini's chat list stayed hidden (the menu could not be opened): no chats visible."
+          : "Gemini opened, but neither the account nor any chat was visible.";
+        return await this.finish();
+      }
       sv.status = "signed-in";
-      const s = sv.settings;
-      const kinds = chats.map((c) => ({ c, k: chatKind(c.title, s) }));
-      const research = kinds.filter((x) => x.k?.kind === "research").map((x) => x.c).slice(0, MAX_CHATS_PER_RUN);
-      // The newest plan chat only (the sidebar lists the newest first).
-      const plan = kinds.find((x) => x.k?.kind === "plan")?.c;
+      this.sidebar = `sidebar open=yes${list.clicked ? " (menu clicked)" : ""}`;
+      const picked = await this.pickChats(chats, stop.signal);
+      if (picked === "signed-out") return await this.needSignIn();
+      const { research, plan } = picked;
       const made: string[] = [];
       for (const c of research) {
         if (stop.signal.aborted) break;
@@ -640,7 +911,146 @@ export class GeminiReader {
       return await this.finish();
     } finally {
       this.stopper = undefined;
+      this.tab?.close();
+      this.tab = this.tabPage = undefined;
     }
+  }
+
+  /**
+   * Opens Gemini's chat list in the reader's tab when it is collapsed: the menu button (by its accessible name), the
+   * "Recent" header only while still no chat shows, then "Show more" (or a scroll of the list) until about
+   * {@link SCAN_CHATS} chats show. Only these clicks; nothing is typed.
+   *
+   * @param tab - The reader's tab.
+   * @param page - The page as it opened.
+   * @param signal - Stops it.
+   * @returns The page with the list, and whether the menu had to be clicked.
+   */
+  private async openList(tab: ReaderTab, page: PageRead, signal: AbortSignal): Promise<{ page: PageRead; clicked: boolean }> {
+    let p = page;
+    let clicked = false;
+    const act = async (run: Promise<PageRead | undefined>): Promise<void> => void (p = (await run.catch(() => undefined)) ?? p);
+    if (!parseChats(p).length && !signedOut(p, [])) {
+      const menu = findButton(p, MENU_BUTTON);
+      if (menu !== undefined) {
+        await act(tab.click(menu, signal));
+        clicked = true;
+      }
+      const recent = parseChats(p).length ? undefined : findButton(p, RECENT_HEADER);
+      if (recent !== undefined) await act(tab.click(recent, signal));
+    }
+    for (let i = 0; i < 4 && !signal.aborted; i++) {
+      const n = parseChats(p).length;
+      if (!n || n >= SCAN_CHATS) break;
+      const more = findButton(p, MORE_CHATS);
+      await act(more !== undefined ? tab.click(more, signal) : tab.scroll("list", signal));
+      if (parseChats(p).length <= n) break;
+    }
+    return { page: p, clicked };
+  }
+
+  /**
+   * Opens one chat: in the reader's tab by clicking its sidebar entry (then it waits for the answer to finish, scrolls to the
+   * conversation's start and unfolds collapsed parts); else by its address in a hidden tab.
+   *
+   * @param c - The chat.
+   * @param signal - Stops it.
+   * @returns The chat's page, or undefined when it could not be read.
+   */
+  private async openChat(c: GeminiChat, signal: AbortSignal): Promise<PageRead | undefined> {
+    const tab = this.tab;
+    const ref = tab && this.tabPage ? chatLinkRef(this.tabPage, c.id) : undefined;
+    if (!tab || ref === undefined) return this.d.read(c.url, signal);
+    let p = await tab.click(ref, signal).catch(() => undefined);
+    // Not the chat that was asked for (the list moved): its address instead.
+    if (!p || !p.url.includes(`/app/${c.id}`)) return this.d.read(c.url, signal);
+    const wait = this.d.answerWaitMs ?? ANSWER_WAIT_MS;
+    for (let i = 0; i < ANSWER_TRIES && stillWriting(p) && !signal.aborted; i++) {
+      await new Promise((r) => setTimeout(r, wait));
+      p = (await tab.read(signal).catch(() => undefined)) ?? p;
+    }
+    p = (await tab.scroll("top", signal).catch(() => undefined)) ?? p;
+    for (let i = 0; i < 3 && !signal.aborted; i++) {
+      const more = findButton(p, EXPAND_TEXT);
+      if (more === undefined) break;
+      const next = await tab.click(more, signal).catch(() => undefined);
+      if (!next) break;
+      p = next;
+    }
+    this.tabPage = p;
+    return p;
+  }
+
+  /**
+   * Picks the chats to read among the newest {@link SCAN_CHATS} of the sidebar: by title, else by the first user message
+   * (each chat opened once for it, again only while it was still being written; a pause between two). Fills `seen` for the
+   * debug view and logs one line.
+   *
+   * @param chats - The sidebar's chats, newest first.
+   * @param signal - Stops it.
+   * @returns The research chats (at most {@link MAX_CHATS_PER_RUN}) and the newest plan chat, each with its effective
+   *   title and the page when it was already read; or "signed-out".
+   */
+  private async pickChats(chats: readonly GeminiChat[], signal: AbortSignal): Promise<{ research: PickedChat[]; plan?: PickedChat } | "signed-out"> {
+    const sv = this.saved;
+    const s = sv.settings;
+    const research: PickedChat[] = [];
+    let plan: PickedChat | undefined;
+    const take = (c: GeminiChat, kind: "research" | "plan", title: string, page?: PageRead): void => {
+      if (kind === "research" && research.length < MAX_CHATS_PER_RUN) research.push({ ...c, title, ...(page ? { page } : {}) });
+      // The newest plan chat only (the sidebar lists the newest first).
+      if (kind === "plan") plan ??= { ...c, title, ...(page ? { page } : {}) };
+    };
+    const seen: SeenChat[] = [];
+    let opened = 0;
+    let plainOpened = 0;
+    let seenInRow = 0;
+    for (const c of chats.slice(0, SCAN_CHATS)) {
+      const row = (matched: boolean, why: string, effectiveTitle?: string): number => seen.push({ title: c.title, ...(effectiveTitle ? { effectiveTitle } : {}), matched, why });
+      const k = chatKind(c.title, s);
+      if (k) {
+        take(c, k.kind, c.title);
+        row(true, "title");
+        seenInRow = 0;
+        continue;
+      }
+      const p = sv.probed[c.id];
+      if (p && !p.writing) {
+        seenInRow++;
+        const pk = p.as ? chatKind(p.as, s) : undefined;
+        if (pk) take(c, pk.kind, p.as!);
+        row(!!pk, pk ? "first message (seen before)" : "seen before", pk ? p.as : undefined);
+        continue;
+      }
+      // A cheap filter first: "KesherAI" anywhere in the title is opened; other chats only the newest few unseen ones.
+      const ours = /kesherai/i.test(c.title);
+      const full = ours ? opened - plainOpened >= MAX_PROBES_PER_RUN : plainOpened >= MAX_PLAIN_PROBES_PER_RUN;
+      if (signal.aborted || full || (!ours && seenInRow >= SEEN_STOP)) {
+        row(false, full ? "not opened (limit, next run)" : "not opened (older than seen chats)");
+        continue;
+      }
+      if (opened) await new Promise((r) => setTimeout(r, this.d.probeDelayMs ?? PROBE_DELAY_MS));
+      opened++;
+      if (!ours) plainOpened++;
+      const page = await this.openChat(c, signal);
+      // A page that did not load (or loaded empty) is not remembered: tried again next run.
+      if (!page || strip(page.text).length < 20) {
+        row(false, "not read");
+        continue;
+      }
+      if (signedOut(page, parseChats(page))) return "signed-out";
+      seenInRow = 0;
+      const m = messageKind(page, s);
+      const writing = stillWriting(page);
+      sv.probed[c.id] = { ...(m ? { as: m.title } : {}), ...(writing ? { writing: true } : {}), at: this.now() };
+      if (m) take(c, m.kind, m.title, page);
+      row(!!m, m ? "first message" : writing ? "no match (still writing)" : "no match", m?.title);
+    }
+    const ids = Object.keys(sv.probed);
+    if (ids.length > MAX_PROBES_KEPT) for (const id of ids.sort((a, b) => sv.probed[a]!.at - sv.probed[b]!.at).slice(0, ids.length - MAX_PROBES_KEPT)) delete sv.probed[id];
+    this.seen = seen;
+    this.d.log?.(`${this.sidebar}, ${chats.length} chats, ${opened} opened, ${seen.filter((x) => x.matched).length} matched`);
+    return { research, ...(plan ? { plan } : {}) };
   }
 
   private async needSignIn(): Promise<ReaderView> {
@@ -657,23 +1067,40 @@ export class GeminiReader {
   }
 
   /**
-   * Reads one chat (its address only: no click, no typing) and saves it when it is new or changed.
+   * Reads one chat (its address only: no click, no typing) and saves it when it is new or changed. A research chat that
+   * was saved before saves only its new lines (a scheduled action answering again in the same chat).
    *
-   * @param c - The chat.
+   * @param c - The chat, with its effective title (and its page when it was already read for its first message).
    * @param signal - Stops it.
    * @param isPlan - A plan chat (a suggestions file) and not a research.
    * @returns A short line for the notification, "signed-out", or undefined when nothing was saved.
    */
-  private async readChat(c: GeminiChat, signal: AbortSignal, isPlan = false): Promise<string | "signed-out" | undefined> {
-    const page = await this.d.read(c.url, signal);
+  private async readChat(c: PickedChat, signal: AbortSignal, isPlan = false): Promise<string | "signed-out" | undefined> {
+    const page = c.page ?? (await this.openChat(c, signal));
     if (!page) return undefined;
     if (signedOut(page, parseChats(page))) return "signed-out";
+    // Still being written: read again next run.
+    if (stillWriting(page)) return undefined;
     const text = scrub(page.text).slice(0, MAX_TEXT);
     const hash = hashText(text);
-    if (text.length < MIN_TEXT || this.saved.chats[c.id]?.hash === hash) return undefined;
-    const line = isPlan ? await this.savePlan(c.title, text, signal) : await this.saveResearch(c.title, text, signal);
-    // Remembered only once saved: a failure (no model for a plan) is tried again next time.
-    if (line !== undefined) this.saved.chats[c.id] = { title: c.title, readAt: this.now(), hash };
+    const memo = this.saved.chats[c.id];
+    if (text.length < MIN_TEXT || memo?.hash === hash) return undefined;
+    // Gemini's "I scheduled it" answer, the report comes later (here or in a new chat): remembered, so only what comes
+    // after it is saved; looked at again each run (the chat's hash changes when an answer is added).
+    if (scheduleConfirmation(latestAnswer(page, c.title))) {
+      this.saved.chats[c.id] = { title: c.title, readAt: this.now(), hash, ...(isPlan ? {} : { lines: newLines(text, memo?.lines).lines }) };
+      return undefined;
+    }
+    if (isPlan) {
+      const line = await this.savePlan(c.title, text, signal);
+      // Remembered only once saved: a failure (no model for a plan) is tried again next time.
+      if (line !== undefined) this.saved.chats[c.id] = { title: c.title, readAt: this.now(), hash };
+      return line;
+    }
+    const fresh = newLines(text, memo?.lines);
+    // Only the sidebar or the page's frame changed: nothing new to save.
+    const line = fresh.text.length < MIN_TEXT ? undefined : await this.saveResearch(c.title, fresh.text, signal);
+    if (line !== undefined || memo) this.saved.chats[c.id] = { title: c.title, readAt: this.now(), hash, lines: fresh.lines };
     return line;
   }
 
@@ -688,8 +1115,11 @@ export class GeminiReader {
     const lay = this.layout(await this.target());
     // A Hebrew-only title has no letters for a slug: a short hash of it names the file instead.
     const slug = slugOf(title);
-    const name = `gemini-${date}-${slug === "task" ? hashText(title).slice(0, 6) : slug}.md`;
+    const base = `gemini-${date}-${slug === "task" ? hashText(title).slice(0, 6) : slug}`;
     await mkdir(lay.research, { recursive: true });
+    // A second answer the same day (a repeating scheduled action) gets its own file, never over the first.
+    let name = `${base}.md`;
+    for (let n = 2; n < 100 && (await stat(join(lay.research, name)).then(() => true, () => false)); n++) name = `${base}-${n}.md`;
     await writeFile(join(lay.research, name), researchFileText(title, date, text));
     const file = lay.rel(name);
     const picked = pickAsk(this.d.cpuAsk, this.d.gpuAsk);

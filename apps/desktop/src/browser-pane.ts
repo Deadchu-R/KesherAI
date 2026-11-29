@@ -97,6 +97,13 @@ export interface InstanceFile {
 /** Electron's `sendInputEvent` names of the keys the phone sends (core remote-browser.ts KEYS). */
 const INPUT_KEYS: Record<string, string> = { Enter: "Enter", Backspace: "Backspace", Tab: "Tab", Escape: "Escape", Delete: "Delete", ArrowLeft: "Left", ArrowUp: "Up", ArrowRight: "Right", ArrowDown: "Down" };
 
+/**
+ * The only controls the Gemini research reader may click besides a chat entry, by accessible name (English and Hebrew):
+ * the sidebar's menu, "Show more"/"Recent" and a message's "Show more"/"Expand". The same names as core's gemini-reader.ts
+ * (MENU_BUTTON, MORE_CHATS, RECENT_HEADER, EXPAND_TEXT). Never the prompt box or a send button.
+ */
+const READER_CLICKS = String(/^(?:main menu|expand menu|open menu|show menu|open sidebar|expand sidebar|menu|תפריט ראשי|הרחבת התפריט|הרחב(?:ת)? (?:את )?התפריט|פתיחת התפריט|פתח(?:ת)? (?:את )?התפריט|תפריט|show more|show more chats|more chats|הצגת עוד|הצג עוד|עוד צ'אטים|הצגת צ'אטים נוספים|recent|recent chats|אחרונים|לאחרונה|צ'אטים אחרונים|expand|expand text|show full text|הרחבה|הרחב|הצגת הטקסט המלא)$/i);
+
 /** The size a background tab (the model's, or one the phone looks at) is laid out at. */
 const BACKGROUND = { width: 1280, height: 800 };
 
@@ -148,6 +155,8 @@ export class BrowserPane {
   private parkedId = 0;
   private bounds: Electron.Rectangle | null = null;
   private helpers: string | undefined;
+  /** The research reader's driven tabs, each with the timer that closes it when forgotten. */
+  private readonly readerTabs = new Map<number, NodeJS.Timeout>();
   /** The off-screen window that paints tabs not on the computer's screen (background-host.ts). */
   private host: BackgroundHost<HostWin>;
 
@@ -683,7 +692,7 @@ export class BrowserPane {
       if (!/^https:\/\/gemini\.google\.com\/app(\/[\w-]{1,80})?$/.test(url)) throw new Error("The research reader opens Gemini pages only.");
       // In the instance picked for the reader (its Google sign-in), as one of the model's background tabs.
       const t = this.newTab(url, { owner: "agent", instance: this.instances.usedBy("reader") });
-      t.view.setBounds({ x: 0, y: 0, width: 1280, height: 900 });
+      this.desktopSize(t);
       try {
         await this.settle(t, 20_000);
         // The chat list and the answer fill in after the load event.
@@ -693,6 +702,7 @@ export class BrowserPane {
         this.close(t.id);
       }
     }
+    if (action.startsWith("reader-")) return this.readerTab(action, a);
     if (action === "fab-search") return this.fabSearch(String(a.path ?? ""));
     if (action === "moodle") return this.moodle(a);
     if (action === "stremio") return this.stremio(String(a.op ?? ""));
@@ -717,6 +727,84 @@ export class BrowserPane {
       if (img.isEmpty()) throw new Error("The page could not be pictured; open the Browser pane beside the chat and try again.");
       return { dataUrl: img.toDataURL() };
     }
+    throw new Error(`Unknown action ${action}`);
+  }
+
+  /**
+   * Lays a background tab out at a desktop size (1280×900) inside the off-screen background window: a view outside any
+   * window, or a narrow one, gets Gemini's phone layout with the chat list folded away.
+   *
+   * @param t - The tab (the research reader's).
+   */
+  private desktopSize(t: Tab): void {
+    const helper = this.host.get(this.hostSize(), "model");
+    if (!helper.contentView.children.includes(t.view)) helper.contentView.addChildView(t.view);
+    t.view.setBounds({ x: 0, y: 0, width: 1280, height: 900 });
+    t.view.setVisible(true);
+  }
+
+  /**
+   * The Gemini research reader's driven tab (packages/core/src/gemini-reader.ts): one hidden tab of the signed-in profile per
+   * run, on gemini.google.com only. It may click only the sidebar's menu button, "Show more"/"Recent", a chat entry
+   * (`/app/<id>`) and a message's "Show more" (checked here, in the page, by the element's accessible name or address), and
+   * scroll; it never types or sends. A forgotten tab is closed after ten minutes.
+   *
+   * @param action - reader-open {url}, reader-click {tabId, ref}, reader-scroll {tabId, where: "list" | "top"},
+   *   reader-read {tabId} or reader-close {tabId}.
+   * @param a - The action's arguments.
+   * @returns The page read after the action ({tabId, page} for reader-open).
+   */
+  private async readerTab(action: string, a: Record<string, unknown>): Promise<unknown> {
+    // The conversation's own text (the page's main landmark, not the sidebar), longer than readPage's cut.
+    const read = (t: Tab) => this.inPage(t, `Object.assign(readPage(), { text: ((document.querySelector("main") || document.body).innerText || "").replace(/\\n{3,}/g, "\\n\\n").slice(0, 60000) })`);
+    if (action === "reader-open") {
+      const url = String(a.url ?? "");
+      if (!/^https:\/\/gemini\.google\.com\/app(\/[\w-]{1,80})?$/.test(url)) throw new Error("The research reader opens Gemini pages only.");
+      const t = this.newTab(url, { owner: "agent", instance: this.instances.usedBy("reader") });
+      this.desktopSize(t);
+      const timer = setTimeout(() => (this.readerTabs.delete(t.id), this.close(t.id)), 10 * 60_000);
+      timer.unref?.();
+      this.readerTabs.set(t.id, timer);
+      await this.settle(t, 20_000);
+      // The chat list and the answer fill in after the load event.
+      await new Promise((r) => setTimeout(r, 4000));
+      return { tabId: t.id, page: await read(t) };
+    }
+    const id = Number(a.tabId);
+    const t = this.tabs.find((x) => x.id === id);
+    if (!t || !this.readerTabs.has(id)) throw new Error("That is not the research reader's tab.");
+    if (action === "reader-close") {
+      clearTimeout(this.readerTabs.get(id));
+      this.readerTabs.delete(id);
+      this.close(id);
+      return true;
+    }
+    if (!/^https:\/\/gemini\.google\.com\//.test(t.view.webContents.getURL())) throw new Error("The research reader's tab left Gemini.");
+    if (action === "reader-click") {
+      const ok = await this.inPage(t, `(() => {
+        const el = document.querySelector('[data-kesher-ref="${Number(a.ref) | 0}"]');
+        if (!el) return { error: "That element is gone; read the page again." };
+        const label = (el.getAttribute("aria-label") || el.innerText || el.getAttribute("title") || "").replace(/\\s+/g, " ").trim();
+        const chat = el.tagName === "A" && /^https:\\/\\/gemini\\.google\\.com\\/app\\/[\\w-]{6,80}$/.test(el.href);
+        if (!chat && !${READER_CLICKS}.test(label)) return { error: "The research reader may click only the chat list and chats." };
+        return clickRef(${Number(a.ref) | 0});
+      })()`);
+      if (ok !== true) throw new Error("The click was refused.");
+      await new Promise((r) => setTimeout(r, 1500));
+      await this.settle(t, 10_000);
+      await new Promise((r) => setTimeout(r, 1500));
+      return read(t);
+    }
+    if (action === "reader-scroll") {
+      // "list": the last chat entry into view (its list loads older chats); "top": every scrolled box of the conversation to
+      // its start (earlier turns load). By the page's structure, never by CSS classes.
+      await this.inPage(t, a.where === "top"
+        ? `(() => { const m = document.querySelector("main") || document.body; for (const el of [m, ...m.querySelectorAll("*")].slice(0, 5000)) if (el.scrollHeight > el.clientHeight + 10 && el.scrollTop > 0) el.scrollTop = 0; return true; })()`
+        : `(() => { const l = [...document.querySelectorAll('a[href*="/app/"]')].at(-1); if (l) l.scrollIntoView({ block: "end" }); return true; })()`);
+      await new Promise((r) => setTimeout(r, 2000));
+      return read(t);
+    }
+    if (action === "reader-read") return read(t);
     throw new Error(`Unknown action ${action}`);
   }
 

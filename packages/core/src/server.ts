@@ -815,6 +815,19 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     defaultTarget: () => taskInbox.repoFolder(),
     pane: () => browser.status().pane,
     read: (url, signal) => browser.call<PageRead | undefined>("hidden-read", { url }, signal),
+    // One driven tab per run (desktop browser-pane.ts readerTab): the chat list is opened and chats are clicked in it.
+    open: async (url, signal) => {
+      const r = await browser.call<{ tabId: number; page: PageRead } | undefined>("reader-open", { url }, signal);
+      if (!r || typeof r.tabId !== "number" || !r.page) return undefined;
+      const tabId = r.tabId;
+      return {
+        page: r.page,
+        click: (ref, s) => browser.call<PageRead | undefined>("reader-click", { tabId, ref }, s),
+        scroll: (where, s) => browser.call<PageRead | undefined>("reader-scroll", { tabId, where }, s),
+        read: (s) => browser.call<PageRead | undefined>("reader-read", { tabId }, s),
+        close: () => void browser.call("reader-close", { tabId }).catch(() => undefined),
+      };
+    },
     cpuAsk: () => {
       const cpu = services.cpuModels;
       return cpu?.enabled() ? (system, user, schema, signal) => cpu.complete("chat", [{ role: "system", content: system }, { role: "user", content: user }], { temperature: 0, maxTokens: 1500, schema }, signal) : undefined;
