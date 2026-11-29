@@ -8,6 +8,7 @@
 import type { GatePlanStep, GateStepKind } from "@kesher/shared";
 import type { AskJson } from "../tool-router.js";
 import { MODEL_KINDS, type ManifestEntry } from "./manifest.js";
+import { askJson } from "../ask-json.js";
 
 /** The most steps one plan may have. */
 export const MAX_STEPS = 8;
@@ -149,14 +150,11 @@ export async function askPlan(ask: AskJson, request: string, models: readonly Ma
   const timer = setTimeout(stop, budgetMs);
   try {
     const out = new Promise<undefined>((resolve) => ctl.signal.addEventListener("abort", () => resolve(undefined), { once: true }));
-    const text = await Promise.race([ask(SYSTEM, `Models:\n${list}\n\nRequest:\n${request.slice(0, 2000)}`, schema, ctl.signal).catch(() => undefined), out]);
-    if (text === undefined) return { ok: false, error: "The planner did not answer in time." };
-    let raw: unknown;
-    try {
-      raw = JSON.parse(text);
-    } catch {
-      return { ok: false, error: "The planner's answer was not JSON." };
-    }
+    // One grammar-forced retry when the answer does not parse (askJson).
+    let answered = false;
+    const counted: AskJson = (...a) => ask(...a).then((r) => ((answered = true), r));
+    const raw = await Promise.race([askJson(counted, SYSTEM, `Models:\n${list}\n\nRequest:\n${request.slice(0, 2000)}`, schema, ctl.signal), out]);
+    if (raw === undefined) return { ok: false, error: answered ? "The planner's answer was not JSON." : "The planner did not answer in time." };
     return validatePlan(raw, models);
   } finally {
     clearTimeout(timer);

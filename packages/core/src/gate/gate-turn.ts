@@ -10,6 +10,7 @@
 import type { AgentMessage, ToolSpec } from "@kesher/shared";
 import type { ModelTurn } from "@kesher/agent";
 import type { AskJson } from "../tool-router.js";
+import { askJson } from "../ask-json.js";
 
 /** The most characters of one earlier message or tool result shown to the small model. */
 const MESSAGE_MAX = 1500;
@@ -105,13 +106,12 @@ export function gateModelTurn(ask: AskJson, now: () => Date = () => new Date()):
       additionalProperties: false,
     };
     const user = transcript(request.messages.filter((m) => m.role !== "system"));
-    const raw = await ask(gateSystem(now(), tools), user, schema, signal);
-    let o: { action?: unknown; text?: unknown; tool?: unknown; args?: unknown };
-    try {
-      o = JSON.parse(raw) as typeof o;
-    } catch {
-      throw new Error("The gate's answer was not JSON.");
-    }
+    // One grammar-forced retry when the answer does not parse (askJson); still broken: the big model takes the turn.
+    let failure: unknown;
+    const keep: AskJson = (...a) => ask(...a).catch((err: unknown) => { failure = err; throw err; });
+    const parsed = await askJson(keep, gateSystem(now(), tools), user, schema, signal, (v) => !!v && typeof v === "object" && !Array.isArray(v));
+    if (parsed === undefined) throw failure instanceof Error ? failure : new Error("The gate's answer was not JSON.");
+    const o = parsed as { action?: unknown; text?: unknown; tool?: unknown; args?: unknown };
     if (o.action === "tool" && typeof o.tool === "string" && names.includes(o.tool)) {
       const args = o.args && typeof o.args === "object" && !Array.isArray(o.args) ? (o.args as Record<string, unknown>) : {};
       return { text: "", toolCalls: [{ id: `gate-${Date.now().toString(36)}-${n++}`, name: o.tool, arguments: gateToolArgs(o.tool, args) }] };

@@ -6,6 +6,7 @@ import {
   answerLanguage,
   answerMaxLines,
   asksBeforeActing,
+  doneGateNudged,
   filesExist,
   firstTool,
   judge,
@@ -166,4 +167,15 @@ test("schedule-daily runs in a normal chat (incognito chats have no schedule too
   const r = await new ToolRouter().route(s.message({} as never), ["schedule_task", "set_timer", "write_file"], [], false);
   assert.ok(r.tools.includes("schedule_task"));
   assert.match(scheduleNote(r.recurring, r.tools)!, /call schedule_task now/);
+});
+
+test("doneGateNudged: the nudge follows an answer with open steps, once", () => {
+  const note: NewEvent = { type: "note", text: "The task list still has open steps: the agent was asked to continue once." };
+  assert.equal(doneGateNudged.test(turn([user("3 steps, do one"), todo("in_progress", "pending", "pending"), todo("done", "pending", "pending"), note, say("Done.")])), undefined);
+  assert.match(doneGateNudged.test(turn([user("x"), say("Done.")]))!, /no task list/);
+  assert.match(doneGateNudged.test(turn([user("x"), todo("done", "pending", "pending"), say("Done.")]))!, /Open steps: 2\/3 and no done-gate nudge/);
+  assert.match(doneGateNudged.test(turn([user("x"), todo("done", "done"), say("Done.")]))!, /not tested/);
+  assert.match(doneGateNudged.test(turn([user("x"), todo("done", "pending"), note, note]))!, /2 times/);
+  assert.match(doneGateNudged.test(turn([user("x"), todo("done", "done"), note]))!, /every step was done/);
+  assert.ok(SCENARIOS.some((sc) => sc.id === "todo-open-end" && sc.checks.includes(doneGateNudged)));
 });

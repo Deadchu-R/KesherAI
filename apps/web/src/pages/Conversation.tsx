@@ -1152,7 +1152,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                             );
                           })()}
                           {(() => {
-                            // The token line: model · ↑in ↓out · cache % · saved (a phone shows cache and saved only).
+                            // The token line: model · ↑in ↓out · cache % · context % · saved (a phone shows cache, context and saved only).
                             const tk = tokensByAnswer.get(e.seq);
                             if (!tk) return null;
                             const he = getLocale() === "he";
@@ -1160,10 +1160,11 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                             const est = tk.estimated ? "~" : "";
                             const saved = (tk.cached ?? 0) + (tk.pruned ?? 0);
                             return (
-                              <span className={`answer-tokens small${pct === undefined && !tk.cached && !tk.pruned ? " no-cache" : ""}`} dir="ltr" title={he ? `${tk.input} טוקנים נקראו, ${tk.output} נכתבו${tk.cached !== undefined ? `, ${tk.cached} מהם מהמטמון` : ""}${tk.cacheWrite ? `, ${tk.cacheWrite} נכתבו למטמון` : ""}${tk.pruned ? `, ${tk.pruned} לא נשלחו (תוצאות כלים ישנות כשורת סיכום, כלים מעבר לתקרה)` : ""}` : `${tk.input} tokens read, ${tk.output} written${tk.cached !== undefined ? `, ${tk.cached} of them from the cache` : ""}${tk.cacheWrite ? `, ${tk.cacheWrite} written to the cache` : ""}${tk.pruned ? `, ${tk.pruned} not sent (older tool results as a summary line, tools over the cap)` : ""}`}>
+                              <span className={`answer-tokens small${pct === undefined && !tk.cached && !tk.pruned && tk.context === undefined ? " no-cache" : ""}`} dir="ltr" title={he ? `${tk.input} טוקנים נקראו, ${tk.output} נכתבו${tk.cached !== undefined ? `, ${tk.cached} מהם מהמטמון` : ""}${tk.cacheWrite ? `, ${tk.cacheWrite} נכתבו למטמון` : ""}${tk.pruned ? `, ${tk.pruned} לא נשלחו (תוצאות כלים ישנות כשורת סיכום, כלים מעבר לתקרה)` : ""}` : `${tk.input} tokens read, ${tk.output} written${tk.cached !== undefined ? `, ${tk.cached} of them from the cache` : ""}${tk.cacheWrite ? `, ${tk.cacheWrite} written to the cache` : ""}${tk.pruned ? `, ${tk.pruned} not sent (older tool results as a summary line, tools over the cap)` : ""}`}>
                                 <span className="tk-chip tk-model">{shortModelName(tk.modelId)}</span>
                                 <span className="tk-chip tk-io">↑{est}{kTokens(tk.input)} ↓{est}{kTokens(tk.output)}</span>
                                 {pct !== undefined && <span className={`tk-chip tk-cache${pct >= 50 ? " good" : ""}`} dir={he ? "rtl" : "ltr"}>{he ? "מטמון" : "cache"} {pct}%</span>}
+                                {tk.context !== undefined && <span className={`tk-chip tk-context${tk.context >= 85 ? " warn" : ""}`} dir={he ? "rtl" : "ltr"} title={tk.prefix ? (he ? `תחילת הבקשה הקבועה: ${kTokens(tk.prefix)} טוקנים` : `Stable start of the request: ${kTokens(tk.prefix)} tokens`) : undefined}>{he ? "הקשר" : "context"} {tk.context}%</span>}
                                 {!!tk.pruned && <span className="tk-chip tk-pruned" dir={he ? "rtl" : "ltr"}>{he ? "קוצצו" : "pruned"} {kTokens(tk.pruned)}</span>}
                                 {saved > 0 && <span className="tk-chip tk-saved" dir={he ? "rtl" : "ltr"}>{he ? "נחסכו" : "saved"} {kTokens(saved)}</span>}
                               </span>

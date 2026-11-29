@@ -483,6 +483,13 @@ export type AgentEvent = EventBase &
          * one summary line, and tool instructions over the per-turn cap. Estimated from the text.
          */
         pruned?: number;
+        /**
+         * Main model's own calls: the stable start of the request (system turn and tool list) in tokens, estimated;
+         * the engine's prompt cache can always cover at least this much while it stays the same.
+         */
+        prefix?: number;
+        /** Main model's own calls: the tokens the model can read (its context window as the chat uses it). */
+        window?: number;
       }
     | {
         /** A teammate model's contribution: a plan before the work, or a review after it. */

@@ -38,3 +38,19 @@ test("cache writes (Anthropic) are summed per answer, only when any", () => {
   assert.equal(m.get(4)!.cacheWrite, 1090);
   assert.equal(m.get(4)!.cached, 990);
 });
+
+test("context %: the answer's last main call with its window; prefix kept", () => {
+  const m = answerTokens([
+    ev(1, { type: "user", text: "q" }),
+    use(2, { input: 4000, window: 10000, prefix: 1500 }),
+    use(3, { input: 7100, window: 10000, prefix: 1500 }),
+    use(4, { role: "reviewer", input: 9900, window: 10000 }),
+    ev(5, { type: "assistant", text: "a" }),
+    ev(6, { type: "user", text: "q2" }),
+    use(7, { input: 100 }),
+    ev(8, { type: "assistant", text: "b" }),
+  ]);
+  assert.equal(m.get(5)!.context, 71);
+  assert.equal(m.get(5)!.prefix, 1500);
+  assert.equal(m.get(8)!.context, undefined);
+});

@@ -1,5 +1,6 @@
 import { TASK_CLASSES, type DispatchPick, type DispatchRanking, type DispatchText, type TaskClass } from "@kesher/shared";
 import type { AskJson } from "./tool-router.js";
+import { askJson } from "./ask-json.js";
 
 /**
  * The small model's part in the task dispatcher (D3): a 1-4B model on the processor that does ONLY three things, each
@@ -81,15 +82,8 @@ function reasonOf(o: Record<string, unknown>): DispatchText | undefined {
   return he && en ? { he, en } : undefined;
 }
 
-/** Parses a model answer to a JSON object, or undefined. */
-function objectOf(text: string): Record<string, unknown> | undefined {
-  try {
-    const v: unknown = JSON.parse(text);
-    return v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : undefined;
-  } catch {
-    return undefined;
-  }
-}
+/** Whether a parsed answer is a JSON object (not an array or a plain value). */
+const isObject = (v: unknown): boolean => !!v && typeof v === "object" && !Array.isArray(v);
 
 const REASON_PROPS = { he: { type: "string", maxLength: REASON_MAX }, en: { type: "string", maxLength: REASON_MAX } } as const;
 
@@ -179,8 +173,9 @@ export class DispatchAsk {
     if (signal.aborted) return undefined;
     this.counts.calls++;
     const out = new Promise<undefined>((resolve) => signal.addEventListener("abort", () => resolve(undefined), { once: true }));
-    const text = await Promise.race([ask(system, user, schema, signal).catch(() => undefined), out]);
-    const o = text === undefined ? undefined : objectOf(text);
+    // One grammar-forced retry when the answer does not parse (askJson), then the scorer's answer.
+    const v = await Promise.race([askJson(ask, system, user, schema, signal, isObject), out]);
+    const o = v === undefined ? undefined : (v as Record<string, unknown>);
     if (o) this.counts.parsed++;
     return o;
   }

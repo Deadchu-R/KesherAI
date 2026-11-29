@@ -4,7 +4,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AgentEvent } from "@kesher/shared";
-import { Coach, parseCoachJson, requestStats } from "./coach.js";
+import { Coach, cacheByModel, parseCoachJson, requestStats } from "./coach.js";
 
 const ev = (e: Record<string, unknown>, seq: number) => ({ seq, at: "2026-11-07T10:00:00Z", ...e }) as AgentEvent;
 
@@ -76,4 +76,10 @@ test("the coach reads a guest's request as untrusted and learns nothing from its
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
+});
+
+test("cacheByModel: per-model cache hits since a time, only from calls that reported the cache", () => {
+  const u = (seq: number, at: string, modelId: string, input: number, cached?: number) => ({ seq, at, type: "usage", modelId, role: "main", input, output: 1, estimated: false, tools: [], ...(cached !== undefined ? { cached } : {}) }) as AgentEvent;
+  const events = [u(1, "2026-11-28T09:00:00Z", "a", 1000, 900), u(2, "2026-11-29T09:00:00Z", "a", 1000, 800), u(3, "2026-11-29T09:00:00Z", "a", 500), u(4, "2026-11-29T10:00:00Z", "b", 200, 500)];
+  assert.deepEqual(cacheByModel(events, "2026-11-29T00:00:00Z"), { a: { input: 1000, cached: 800 }, b: { input: 200, cached: 200 } });
 });

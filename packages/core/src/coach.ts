@@ -106,6 +106,28 @@ export function helperUsage(events: readonly AgentEvent[], into: HelperUsageTota
   return into;
 }
 
+/** Prompt tokens and how many of them came from the engine's prompt cache, per model. */
+export type CacheByModel = Record<string, { input: number; cached: number }>;
+
+/**
+ * Adds a conversation's prompt-cache hits per model since a time: only model calls whose provider reported its
+ * cache (`cached` on the `usage` event), so a cloud model that says nothing does not pull the share down.
+ *
+ * @param events - The conversation's events.
+ * @param since - ISO time; older calls are left out.
+ * @param into - The totals to add to (changed in place); new ones when absent.
+ * @returns The totals.
+ */
+export function cacheByModel(events: readonly AgentEvent[], since: string, into: CacheByModel = {}): CacheByModel {
+  for (const e of events) {
+    if (e.type !== "usage" || typeof e.cached !== "number" || e.input <= 0 || e.at < since) continue;
+    const m = (into[e.modelId] ??= { input: 0, cached: 0 });
+    m.input += e.input;
+    m.cached += Math.min(e.cached, e.input);
+  }
+  return into;
+}
+
 /**
  * Splits a conversation's events into requests and measures each one.
  *

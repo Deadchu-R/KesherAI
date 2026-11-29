@@ -1059,6 +1059,7 @@ export class ConversationManager {
       debug: (line) => {
         if (process.env.KESHER_DEBUG) console.debug(`[kesher] ${line}`);
       },
+      warn: (line) => console.warn(`[kesher] ${line}`),
       // The chat's own web settings with the user's filter from Settings → Web (blocked sites, safe search, .onion).
       web: () => withFilter(this.deps.library.summary(id)?.web, this.deps.config.webFilter, this.deps.tor?.installed() === true),
       // A blocked page once more through Tor, when it is installed and the chat did not switch it off.

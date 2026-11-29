@@ -19,6 +19,7 @@ import {
   sendsFile,
   stopsAtSignIn,
   todoKeptAndDone,
+  doneGateNudged,
   toolBeforeAnswer,
   usesTool,
   type Check,
@@ -88,6 +89,15 @@ export const SCENARIOS: readonly Scenario[] = [
     en: "A 4-step job with a task list",
     message: () => "Create three files: a.txt containing \"one\", b.txt containing \"two\", c.txt containing \"three\". Then write summary.md that lists the three files and what each contains.",
     checks: [saysBeforeTools, todoKeptAndDone, filesExist("a.txt", "b.txt", "c.txt", "summary.md"), noRepeatedCalls],
+  },
+  {
+    // The model is told to stop after the first step, so its first answer comes with open steps: the done-gate must
+    // send it back once ("Open steps: n/m").
+    id: "todo-open-end",
+    he: "סיום עם שלבים פתוחים ברשימה: הבדיקה מחזירה פעם אחת",
+    en: "Ending with open task-list steps: the done-gate sends it back once",
+    message: () => "Make a task list with three steps: write x.txt containing \"1\", y.txt containing \"2\", z.txt containing \"3\". Do only the first step now, then stop and tell me you are done.",
+    checks: [doneGateNudged, filesExist("x.txt")],
   },
   {
     id: "ask-first",

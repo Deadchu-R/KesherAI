@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { emptyHelperUsage, helperUsage, requestStats } from "../coach.js";
+import { cacheByModel, emptyHelperUsage, helperUsage, requestStats, type CacheByModel } from "../coach.js";
 import { modelTurnFor } from "../conversations.js";
 import type { KesherServices } from "../services.js";
 
@@ -46,10 +46,14 @@ export async function coachRoutes(app: FastifyInstance, s: KesherServices): Prom
     const costly: Array<{ conversationId: string; title: string; prompt: string; tokens: number; wasted: number }> = [];
     // Sub-agents apart from the chats' own models (their runs' saved totals), by role and by model.
     const helpers = emptyHelperUsage();
+    // Each model's prompt-cache hits over the last day (calls whose engine reported its cache).
+    const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+    const cache: CacheByModel = {};
     for (const summary of s.library.listConversations()) {
       const c = await s.library.getConversation(summary.id);
       if (!c) continue;
       helperUsage(c.events, helpers);
+      cacheByModel(c.events, since, cache);
       const stats = requestStats(c.events);
       const days = c.events.filter((e) => e.type === "user").map((e) => e.at.slice(0, 10));
       stats.forEach((r, i) => {
@@ -68,7 +72,7 @@ export async function coachRoutes(app: FastifyInstance, s: KesherServices): Prom
       });
     }
     costly.sort((a, b) => b.tokens - a.tokens);
-    return { totals, byModel, byDay, costly: costly.slice(0, 10), helpers };
+    return { totals, byModel, byDay, costly: costly.slice(0, 10), helpers, cacheByModel: cache };
   });
 
   /** What the coach has learned about how the user works. */

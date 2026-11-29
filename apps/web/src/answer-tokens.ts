@@ -15,6 +15,9 @@ interface UsageLike {
   cached?: number;
   cacheWrite?: number;
   pruned?: number;
+  /** Main model's own calls: the request's stable start (tokens) and the model's window (tokens). */
+  prefix?: number;
+  window?: number;
 }
 
 /** One answer's tokens, summed over every model call between the question (or the answer before) and it. */
@@ -33,6 +36,10 @@ export interface AnswerTokens {
   pruned?: number;
   /** True when any count was estimated from the text instead of reported by the provider. */
   estimated: boolean;
+  /** How full the model's window was on the answer's last main call, 0-100 (only when the call said its window). */
+  context?: number;
+  /** The stable prefix's size in tokens on that call (the part the prompt cache can always keep). */
+  prefix?: number;
 }
 
 /**
@@ -62,6 +69,10 @@ export function answerTokens(events: ReadonlyArray<{ type: string; seq: number }
       if (u.role === "main") mainSeen = true;
       if (typeof u.cacheWrite === "number" && u.cacheWrite > 0) cur.cacheWrite = (cur.cacheWrite ?? 0) + u.cacheWrite;
       if (typeof u.pruned === "number" && u.pruned > 0) cur.pruned = (cur.pruned ?? 0) + u.pruned;
+      if (u.role === "main" && typeof u.window === "number" && u.window > 0) {
+        cur.context = Math.min(100, Math.round((u.input / u.window) * 100));
+        if (typeof u.prefix === "number") cur.prefix = u.prefix;
+      }
       if (typeof u.cached === "number") {
         cur.cached = (cur.cached ?? 0) + Math.min(u.cached, u.input);
         cur.cacheBase = (cur.cacheBase ?? 0) + u.input;

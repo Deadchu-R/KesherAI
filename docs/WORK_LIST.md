@@ -50,6 +50,18 @@ Finish one category, release it as a set, then the next. PC agents take the smal
 2. **Like Claude, finished**: open-todo check scenario, prompt budget + cache hit tracking, JSON-grammar retry, stop
    background commands on low memory, 27B-vs-MoE advice, audit the old gap rows (media view, download chip,
    "remembered" chip).
+   - ✅ (29.11) Prompt budget + cache hits: the answer's token line shows "cache n%" and now "context n%" (phone
+     too); each main call records the stable-prefix size and window (usage event `prefix`/`window`); the log warns once
+     per chat which prefix block changed (agent/prefix-watch.ts, session.ts watchPrefix); Usage page: prompt cache per
+     model over 24 h (coach.ts cacheByModel, routes/coach.ts, Usage.tsx CacheCard). Parsing of the three shapes was
+     already there (openai-compatible.ts readUsage, anthropic.ts).
+   - ✅ (29.11) JSON-grammar retry: one shared helper core/ask-json.ts (one retry with `json_schema` forced and a
+     repair note, then the old fallback), used by gate/classify.ts, gate/plan.ts, gate/gate-turn.ts, dispatch-ask.ts;
+     tool-call arguments already had theirs (session.ts repairBrokenArguments).
+   - ✅ Stop background commands on low memory: already built (core/background-commands.ts watchMemory /
+     stopForMemory: newest first, the chat is told; only the agent's own background commands are in that list, so
+     engines are never touched; tested in background-commands.test.ts).
+   - ✅ (29.11) Open-todo check scenario: `todo-open-end` with the `doneGateNudged` check (chat-checks/).
    - ✅ (29.11) A chat never ends silently: a step with no text and no call (only thinking) is asked once more, then
      shows "The model returned an empty answer — try again" (he/en); a tool call written inside the thinking runs; an
      unknown tool gets a clear result; a not-yet-loaded tool runs and loads. Travel words + "לוח מחירים"/"הוסטל".

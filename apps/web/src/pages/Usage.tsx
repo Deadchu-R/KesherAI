@@ -14,6 +14,8 @@ interface UsageReport {
   costly: Array<{ conversationId: string; title: string; prompt: string; tokens: number; wasted: number }>;
   /** Sub-agents, apart from the chats' own models (older servers leave it out). */
   helpers?: { runs: number; calls: number; inputTokens: number; outputTokens: number; cachedTokens: number; estimated: boolean; byRole: Record<string, { runs: number; tokens: number }>; byModel: Record<string, number> };
+  /** Each model's prompt-cache hits over the last day: prompt tokens and those read from the cache (older servers leave it out). */
+  cacheByModel?: Record<string, { input: number; cached: number }>;
 }
 
 interface Profile {
@@ -73,6 +75,8 @@ export function UsagePage() {
           </ul>
         </section>
       )}
+
+      {Object.keys(u?.cacheByModel ?? {}).length > 0 && <CacheCard byModel={u!.cacheByModel!} />}
 
       {!!u?.helpers?.runs && <HelperUsageCard h={u.helpers} />}
 
@@ -178,6 +182,33 @@ export function UsageHeatmap({ byDay }: { byDay: Record<string, number> }) {
         <span className="grow" />
         <span className="heat-legend muted" aria-hidden="true">{he ? "פחות" : "Less"} <span className="heat l0" /><span className="heat l1" /><span className="heat l2" /><span className="heat l3" /><span className="heat l4" /> {he ? "יותר" : "More"}</span>
       </div>
+    </section>
+  );
+}
+
+/**
+ * How much of each model's prompts came from the engine's prompt cache over the last day (only calls whose engine
+ * reported it). A low share on a local model means the start of its requests keeps changing.
+ *
+ * @param p.byModel - Prompt tokens and cached tokens per model, from `GET /api/usage`.
+ */
+function CacheCard({ byModel }: { byModel: Record<string, { input: number; cached: number }> }) {
+  const rows = Object.entries(byModel).filter(([, m]) => m.input > 0).sort((a, b) => b[1].input - a[1].input);
+  return (
+    <section className="card usage-cache">
+      <h2>{L("מטמון הפרומפט (24 שעות)", "Prompt cache (24 hours)")}</h2>
+      <ul className="hbars">
+        {rows.map(([id, m]) => {
+          const pct = Math.round((m.cached / m.input) * 100);
+          return (
+            <li key={id}>
+              <span dir="auto" className="hbar-label" title={id}>{shortModelName(id)}</span>
+              <span className="hbar"><span style={{ width: `${pct}%` }} /></span>
+              <span className="muted small">{pct}% · {tokens(m.input)}</span>
+            </li>
+          );
+        })}
+      </ul>
     </section>
   );
 }

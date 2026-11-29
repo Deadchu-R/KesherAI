@@ -10,6 +10,7 @@
  * only be one of the three words).
  */
 import type { AskJson } from "../tool-router.js";
+import { askJson } from "../ask-json.js";
 
 /** The three ways a message can go. */
 export const GATE_ROUTES = ["quick", "big", "plan"] as const;
@@ -90,7 +91,8 @@ export async function classifyMessage(text: string, d: ClassifyDeps, signal?: Ab
   try {
     // Raced against the budget, so an engine that ignores the signal cannot hold the message.
     const out = new Promise<undefined>((resolve) => ctl.signal.addEventListener("abort", () => resolve(undefined), { once: true }));
-    const answer = await Promise.race([d.ask(SYSTEM, `Message:\n${t.slice(0, QUICK_MAX_CHARS * 3)}`, SCHEMA, ctl.signal).catch(() => undefined), out]);
+    // One grammar-forced retry when the answer is broken (askJson); then the big model, as before.
+    const answer = await Promise.race([askJson(d.ask, SYSTEM, `Message:\n${t.slice(0, QUICK_MAX_CHARS * 3)}`, SCHEMA, ctl.signal, (v) => routeOf(v) !== undefined), out]);
     const route = routeOf(answer);
     if (!route) return done("big", "failed");
     // A long message is never answered by the small model itself.
@@ -102,13 +104,8 @@ export async function classifyMessage(text: string, d: ClassifyDeps, signal?: Ab
   }
 }
 
-/** The route in a model answer, or undefined when it is not valid JSON with one of the three. */
-function routeOf(answer: string | undefined): GateRoute | undefined {
-  if (!answer) return undefined;
-  try {
-    const r = (JSON.parse(answer) as { route?: unknown }).route;
-    return typeof r === "string" && (GATE_ROUTES as readonly string[]).includes(r) ? (r as GateRoute) : undefined;
-  } catch {
-    return undefined;
-  }
+/** The route in a parsed model answer, or undefined when it is not an object with one of the three. */
+function routeOf(answer: unknown): GateRoute | undefined {
+  const r = answer && typeof answer === "object" ? (answer as { route?: unknown }).route : undefined;
+  return typeof r === "string" && (GATE_ROUTES as readonly string[]).includes(r) ? (r as GateRoute) : undefined;
 }

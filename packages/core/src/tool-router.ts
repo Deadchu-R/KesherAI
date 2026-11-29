@@ -24,7 +24,12 @@ import { asksForMusic, asksToBrowse, asksToCreate, CHAT_TOOL_GROUPS, groupOfTool
  * @param signal - Stops the call (the router's timeout).
  * @returns The model's raw answer.
  */
-export type AskJson = (system: string, user: string, schema: Record<string, unknown>, signal: AbortSignal) => Promise<string>;
+/**
+ * `opts.strict`: the retry after a broken answer (see askJson in ask-json.ts); a llama.cpp call then also sends the
+ * schema as its own `json_schema` field, so the server's grammar holds the answer even where `response_format` is
+ * not read. Calls that always constrain may ignore it.
+ */
+export type AskJson = (system: string, user: string, schema: Record<string, unknown>, signal: AbortSignal, opts?: { strict?: boolean }) => Promise<string>;
 
 /** What the router decided for one message. */
 export interface Route {
@@ -269,7 +274,7 @@ export function isSimpleTurn(text: string, groups: readonly string[]): boolean {
  */
 export function engineAsk(e: { baseUrl: () => string; apiKey: string; ready: () => boolean; slots?: () => number; parallelChats?: () => number; maxTokens?: number }): AskJson | undefined {
   if (!e.ready()) return undefined;
-  return async (system, user, schema, signal) => {
+  return async (system, user, schema, signal, opts) => {
     const res = await fetch(`${e.baseUrl()}/chat/completions`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${e.apiKey}` },
@@ -280,6 +285,7 @@ export function engineAsk(e: { baseUrl: () => string; apiKey: string; ready: () 
         ...llamaCppFields("other", e.slots?.() ?? 0, e.parallelChats?.() ?? 1),
         chat_template_kwargs: { enable_thinking: false },
         response_format: { type: "json_schema", json_schema: { name: "route", schema } },
+        ...(opts?.strict ? { json_schema: schema } : {}),
       }),
       signal,
     });

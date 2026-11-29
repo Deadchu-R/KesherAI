@@ -27,6 +27,7 @@ import { DEFAULT_TOOL_CAP, OPEN_CHARS, PRUNED_MARK, SUPERSEDED_MARK, TOOL_OUTPUT
 import { ASK_USER_TOOL, TODO_TOOL, offersTodo, todoSpec, makeDiff, undoHunk, PRESENT_PLAN_TOOL, REQUEST_ACCESS_TOOL, askUserSpec, presentPlanSpec, requestAccessSpec, truncate, type AgentTool, type GateResult, type ToolContext } from "./tools.js";
 
 import { splitPrompt } from "./prompt.js";
+import { PrefixWatch, prefixTokens } from "./prefix-watch.js";
 
 /** Around the chat's own part of the prompt when it rides in front of the first user message (see stabilize). */
 const CHAT_CONTEXT_OPEN = "[Instructions and context for this chat]";
@@ -127,6 +128,8 @@ export interface AgentSessionOptions {
   parallelReads?: () => number;
   /** Gets one line per finished turn: steps, tool calls, parallel steps, seconds (to compare before and after). */
   debug?: (line: string) => void;
+  /** Gets a warning line for the log (always shown, unlike `debug`): e.g. the stable prefix changed between turns. */
+  warn?: (line: string) => void;
   /**
    * The model team's language layer (core answer-language.ts): the final answer in the user's language when the model
    * answered in another one or mixed alphabets. Undefined leaves the answer as it is.
@@ -399,6 +402,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   private readonly envOf?: () => Record<string, string>;
   private readonly parallelOf?: () => number;
   private readonly debugOf?: (line: string) => void;
+  private readonly warnOf?: (line: string) => void;
   /** Events of the calls running side by side are held here (by call id) and pushed in call order afterwards. */
   private held?: Map<string, Array<[NewEvent, boolean]>>;
   private readonly webOf?: () => import("@kesher/shared").WebPrefs | undefined;
@@ -545,6 +549,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.webOf = opts.web;
     this.parallelOf = opts.parallelReads;
     this.debugOf = opts.debug;
+    this.warnOf = opts.warn;
     this.torOf = opts.viaTor;
     this.contextTokens = opts.contextTokens ?? 12_000;
     this.team = opts.team;
@@ -1130,8 +1135,9 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
    * @param sent - Messages sent.
    * @param result - What came back.
    * @param timing - How long until the first word, and how long the writing took (the main model's calls).
+   * @param prefix - The stable prefix's size in tokens (the main model's own calls; see watchPrefix).
    */
-  private recordUsage(modelId: string, role: "main" | TeamRole, sent: AgentMessage[], result: Awaited<ReturnType<ModelTurn>>, timing?: { waitMs: number; writeMs: number }): void {
+  private recordUsage(modelId: string, role: "main" | TeamRole, sent: AgentMessage[], result: Awaited<ReturnType<ModelTurn>>, timing?: { waitMs: number; writeMs: number }, prefix?: number): void {
     // What the model really counted: code and Hebrew have fewer characters per token than English prose, so the
     // window is measured with this model's own ratio from now on.
     if (role === "main" && modelId === this.modelId && (result.usage?.inputTokens ?? 0) > 500) this.learnRatio(sizeOf(sent) + JSON.stringify(this.specs()).length, result.usage!.inputTokens!);
@@ -1146,7 +1152,24 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.debugOf?.(`step ${this.id} ${role} ${modelId}: input ${input}, cached ${cached ?? "?"}${cachedShare !== undefined ? ` (${Math.round(cachedShare * 100)}%)` : ""}, output ${output}${timing ? `, wait ${timing.waitMs} ms, write ${timing.writeMs} ms` : ""}`);
     const pruned = role === "main" ? Math.round((this.lastPrunedChars + this.lastCappedChars) / this.charsPerToken) : 0;
     this.savedTokens += pruned;
-    this.push({ type: "usage", modelId, role, input, output, estimated: !reported, tools: result.toolCalls.map((c) => c.name), ...(timing ? { waitMs: timing.waitMs, writeMs: timing.writeMs } : {}), ...(typeof cached === "number" && cached >= 0 ? { cached: Math.min(cached, input) } : {}), ...(cachedShare !== undefined ? { cachedShare } : {}), ...(typeof cacheWrite === "number" && cacheWrite > 0 ? { cacheWrite: Math.min(cacheWrite, input) } : {}), ...(pruned > 0 ? { pruned } : {}) });
+    this.push({ type: "usage", modelId, role, input, output, estimated: !reported, tools: result.toolCalls.map((c) => c.name), ...(timing ? { waitMs: timing.waitMs, writeMs: timing.writeMs } : {}), ...(typeof cached === "number" && cached >= 0 ? { cached: Math.min(cached, input) } : {}), ...(cachedShare !== undefined ? { cachedShare } : {}), ...(typeof cacheWrite === "number" && cacheWrite > 0 ? { cacheWrite: Math.min(cacheWrite, input) } : {}), ...(pruned > 0 ? { pruned } : {}), ...(prefix !== undefined ? { prefix, window: this.contextTokens } : {}) });
+  }
+
+  /** The stable start of this chat's requests, from the last turn (see PrefixWatch). */
+  private readonly prefixWatch = new PrefixWatch();
+
+  /**
+   * Checks the stable prefix of a main-model request (the system turn, then the tool list) against the last turn's,
+   * and warns the log once per chat when a block changed: the engine's prompt cache is lost from that block on.
+   *
+   * @param sent - The messages about to be (or just) sent.
+   * @returns The prefix's size in tokens (estimated).
+   */
+  private watchPrefix(sent: AgentMessage[]): number {
+    const blocks = { "system prompt": sent[0]?.role === "system" ? sent[0].content : "", tools: JSON.stringify(this.specs()) };
+    const changed = this.prefixWatch.check(blocks);
+    if (changed.length) this.warnOf?.(`chat ${this.id}: the start of the request changed since the last turn (${changed.join(", ")}), so the prompt cache was read again from there`);
+    return prefixTokens(blocks, this.charsPerToken);
   }
 
   /** Tokens the token budget left out of all main-model calls of this conversation (the usage events' `pruned`). */
@@ -1700,7 +1723,9 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
           } else throw err;
         }
         result = await this.repairBrokenArguments(result, conversation, abort.signal, onText);
-        this.recordUsage(quick && small ? small.modelId : gated && gate ? gate.modelId : this.modelId, "main", conversation, result, firstAt ? { waitMs: firstAt - askedAt, writeMs: Date.now() - firstAt } : undefined);
+        // The main model's own call (not the quick or gate model, not the tool-less last step): watch its stable prefix.
+        const prefix = !quick && !gated && !lastStep ? this.watchPrefix(conversation) : undefined;
+        this.recordUsage(quick && small ? small.modelId : gated && gate ? gate.modelId : this.modelId, "main", conversation, result, firstAt ? { waitMs: firstAt - askedAt, writeMs: Date.now() - firstAt } : undefined, prefix);
         // The turn hit the token limit (a thinking model that reasoned without end): its tool call, if any, is cut
         // off. Ask once for a brief answer or the next step instead of running a broken call.
         if (result.truncated && !cutNudged && !abort.signal.aborted) {

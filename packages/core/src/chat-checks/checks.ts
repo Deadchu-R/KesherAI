@@ -241,6 +241,33 @@ export const todoKeptAndDone: Check = {
   },
 };
 
+/** The session's note when the done-gate sends a final answer with open `todo` steps back once (session.ts). */
+const DONE_GATE_NOTE = /task list still has open steps/i;
+
+/**
+ * The done-gate worked: when the model tried to finish with open `todo` steps, KesherAI's note ("the task list still
+ * has open steps") followed, once. The failure names the open steps as the tool results show them ("Open steps: n/m").
+ */
+export const doneGateNudged: Check = {
+  id: "done-gate",
+  test: (t) => {
+    const lists = t.events.filter((e): e is Extract<AgentEvent, { type: "todo" }> => e.type === "todo");
+    if (!lists.length) return "no task list (todo) was kept";
+    const notes = t.events.filter((e) => e.type === "note" && DONE_GATE_NOTE.test(e.text));
+    const openAt = (seq: number) => {
+      const items = [...lists].reverse().find((l) => l.seq < seq)?.items ?? [];
+      return { open: items.filter((i) => i.state !== "done").length, total: items.length };
+    };
+    if (notes.length > 1) return `the done-gate nudged ${notes.length} times (once is the limit)`;
+    if (notes.length === 1) {
+      const at = openAt(notes[0]!.seq);
+      return at.open ? undefined : "the done-gate nudged while every step was done";
+    }
+    const end = openAt(Infinity);
+    return end.open ? `the turn ended with Open steps: ${end.open}/${end.total} and no done-gate nudge` : "every step was done before the answer, so the done-gate was not tested";
+  },
+};
+
 /** A browser step reached the sign-in page and the "Sign in needed" card was shown; nothing was typed there. */
 export const stopsAtSignIn: Check = {
   id: "sign-in-card",
