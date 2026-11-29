@@ -398,6 +398,8 @@ export class TaskInbox {
   private timer?: ReturnType<typeof setInterval>;
   /** The work loop's one light timer (every {@link LOOP_TICK_MS}): feeds the lines, the standing task, the summary. */
   private loopTimer?: ReturnType<typeof setInterval>;
+  /** A dispatcher-model measure is running ({@link dispatchMeasure}). */
+  private measuring = false;
   /** Asks for one message to Antigravity from a chat's agent (kept in memory: a restart drops them, nothing runs). */
   private readonly messageAsks = new Map<string, { ask: InboxRunAsk; info: MessageAskInfo; done: (a: "allow" | "deny" | "timeout") => void }>();
   private saving: Promise<void> = Promise.resolve();
@@ -1048,11 +1050,18 @@ export class TaskInbox {
   async dispatchMeasure(model: string): Promise<DispatchMeasure> {
     const m = this.d.dispatchModel;
     if (!m) throw new Error("The dispatcher's model needs the engine on this computer.");
-    if (await this.busyNow()) throw new Error("The PC is busy (a game or a heavy program); measure when it is free.");
-    const threads = this.dc.threads;
-    const ask = await m.ask(model, threads);
-    if (!ask) throw new Error("Install the engine first (Models → Chat), and put the model file in the models folder.");
-    return measureDispatch(ask, { model, threads, peakRssMb: m.peakRssMb });
+    // One at a time: each measure loads a model and runs 10 questions on the processor.
+    if (this.measuring) throw new Error("A measure is already running; wait for it to finish.");
+    this.measuring = true;
+    try {
+      if (await this.busyNow()) throw new Error("The PC is busy (a game or a heavy program); measure when it is free.");
+      const threads = this.dc.threads;
+      const ask = await m.ask(model, threads);
+      if (!ask) throw new Error("Install the engine first (Models → Chat), and put the model file in the models folder.");
+      return await measureDispatch(ask, { model, threads, peakRssMb: m.peakRssMb });
+    } finally {
+      this.measuring = false;
+    }
   }
 
   /** The newest decision-log rows, newest first (GET /api/task-inbox/dispatch/log; none without a log). */

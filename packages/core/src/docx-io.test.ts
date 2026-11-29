@@ -197,3 +197,15 @@ test("docxLossyFeatures: finds underline and colour; a plain file returns none",
   const mixed = new D.Document({ sections: [{ children: [new D.Paragraph({ children: [new D.TextRun({ text: "a", color: "auto" }), new D.TextRun({ text: "b", color: "00AA00" })] })] }] });
   assert.ok((await docxLossyFeatures(new Uint8Array(await D.Packer.toBuffer(mixed)))).includes("colour"));
 });
+
+test("docxLossyFeatures: a hostile document.xml (tags with no end) is scanned in linear time", async () => {
+  const { zipSync, strToU8 } = await import("fflate");
+  // 600 KB of "<w:u <w:br …" with no ">": the old `[^>]*` patterns took over a minute on this.
+  const xml = "<w:u <w:color <w:jc <w:br <w:rFonts ".repeat(16_000);
+  const data = zipSync({ "word/document.xml": strToU8(xml) });
+  const t = Date.now();
+  assert.deepEqual(await docxLossyFeatures(data), []);
+  assert.ok(Date.now() - t < 1000, `took ${Date.now() - t} ms`);
+  // Real tags are still found.
+  assert.deepEqual(await docxLossyFeatures(zipSync({ "word/document.xml": strToU8('<w:r><w:u w:val="single"/><w:br w:type="page"/></w:r>') })), ["underline", "page break"]);
+});

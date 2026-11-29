@@ -83,10 +83,18 @@ export function stepKey(tool: string, args?: unknown): string {
   return `${tool}:${createHash("sha1").update(text).digest("hex").slice(0, 10)}`;
 }
 
-/** A step as one short line for a model to read. */
+/** How much of a step's text {@link stepLine} tidies (enough for 120 characters unless it is mostly spaces). */
+const LINE_SOURCE_CHARS = 2000;
+
+/**
+ * A step as one short line for a model to read.
+ * Only the start is tidied (the line keeps 120 characters): collapsing the spaces of a whole 1 MB write_file first took
+ * most of the guard's 26 ms per step (scan 29.11).
+ */
 export function stepLine(s: AgentStep): string {
   const a = typeof s.args === "string" ? s.args : s.args === undefined ? "" : JSON.stringify(s.args);
-  return `${s.tool}${a ? ` ${a.replace(/\s+/g, " ").slice(0, 120)}` : ""}${s.error ? ` ERROR: ${s.error.replace(/\s+/g, " ").slice(0, 120)}` : ""}`;
+  const short = (x: string) => x.slice(0, LINE_SOURCE_CHARS).replace(/\s+/g, " ").slice(0, 120);
+  return `${s.tool}${a ? ` ${short(a)}` : ""}${s.error ? ` ERROR: ${short(s.error)}` : ""}`;
 }
 
 /** The English note for a stop (shown on the task). */

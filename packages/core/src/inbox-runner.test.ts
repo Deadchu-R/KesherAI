@@ -1257,10 +1257,15 @@ test("dispatcher model (D3): the measure route's result has the documented shape
   const fake = fakeDispatchModel((system) => (system.startsWith("You sort") ? "{\"cls\":\"code\"}" : JSON.stringify({ pick: "ghostcli", he: "א", en: "a" })));
   const t = await dispatchInbox({ "r-20261128-81": DISPATCH_TASK("r-20261128-81") }, { threads: 3 }, { dispatchModel: fake.dep });
   try {
-    const m = await t.inbox.dispatchMeasure("Gemma-3-1B.gguf");
-    assert.deepEqual(Object.keys(m).sort(), ["calls", "model", "ms", "parsed", "peakRssMb", "samples", "threads", "withinBudget"]);
-    assert.deepEqual([m.model, m.threads, m.samples, m.peakRssMb, m.parsed === m.calls], ["Gemma-3-1B.gguf", 3, 10, 1800, true]);
-    assert.deepEqual(Object.keys(m.ms), ["p50", "p95"]);
+    // A second measure while one runs is refused (each loads a model and takes the processor).
+    const [m, second] = await Promise.allSettled([t.inbox.dispatchMeasure("Gemma-3-1B.gguf"), t.inbox.dispatchMeasure("Gemma-3-1B.gguf")]);
+    assert.match(String(second.status === "rejected" ? second.reason : ""), /already running/);
+    assert.ok(m.status === "fulfilled");
+    const again = await t.inbox.dispatchMeasure("Gemma-3-1B.gguf");
+    assert.equal(again.samples, 10, "the next measure runs once the first is done");
+    assert.deepEqual(Object.keys(m.value).sort(), ["calls", "model", "ms", "parsed", "peakRssMb", "samples", "threads", "withinBudget"]);
+    assert.deepEqual([m.value.model, m.value.threads, m.value.samples, m.value.peakRssMb, m.value.parsed === m.value.calls], ["Gemma-3-1B.gguf", 3, 10, 1800, true]);
+    assert.deepEqual(Object.keys(m.value.ms), ["p50", "p95"]);
   } finally {
     rmSync(t.root, { recursive: true, force: true });
   }

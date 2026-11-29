@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { limitsFor, parseReview, parseWatchVerdict, REPEAT_LIMIT, RunGuard, RunWatch, stepKey, stopNote, type GuardHooks, type StopReason } from "./agent-watch.js";
+import { limitsFor, parseReview, parseWatchVerdict, REPEAT_LIMIT, RunGuard, RunWatch, stepKey, stepLine, stopNote, type GuardHooks, type StopReason } from "./agent-watch.js";
 
 /** A fake clock the tests move by hand. */
 function clock() {
@@ -201,4 +201,14 @@ test("a new attempt gets its own request budget", async () => {
   assert.equal(w.step({ tool: "read", args: 3 }), undefined);
   assert.equal(w.step({ tool: "read", args: 4 }), undefined);
   assert.equal(w.step({ tool: "read", args: 5 }), "budget");
+});
+
+test("stepLine: a huge step becomes one short line quickly", () => {
+  const big = { path: "a.ts", content: "const x = 1;\n    ".repeat(60_000) };
+  const t = Date.now();
+  const line = stepLine({ tool: "write_file", args: big, error: "bad\n\n  thing ".repeat(50_000) });
+  assert.ok(Date.now() - t < 50, `took ${Date.now() - t} ms`);
+  assert.ok(line.startsWith(`write_file {"path":"a.ts","content":"const x = 1;\\n const`), line.slice(0, 80));
+  assert.ok(line.length < 300);
+  assert.ok(!/\s{2}/.test(line));
 });

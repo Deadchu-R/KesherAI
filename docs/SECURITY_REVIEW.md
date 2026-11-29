@@ -2175,3 +2175,58 @@ Helper pass over the non-test, non-doc diff (about 120 files). Measured on a san
 - **Per turn:** the keyword route is 0.7 ms for a 1,760-character message (the model route is cached); the fixed prompt is
   about 5,950 characters (about 1,650 tokens) and the chat's part 810; `read_file` stops at 2,000 lines or the output
   budget and refuses over 5 MB.
+
+## After 0.6.519 (29.11, 0.6.515–0.6.519, since e3d2b6e)
+
+Scope: 159 files (+10,760 / −437). Read the diffs of the new and changed routes and of everything that touches the
+network, files, processes or secrets: `/api/task-inbox/dispatch/{stats,log,measure}`, `/api/task-inbox/chat`,
+`/api/runs*`, `/api/conversations?runs=1`, `/api/docs/import-docx` (lossy scan) and `export.docx?version=`,
+`/api/media/export` texts and `/api/media/trim` ops, plugin `ui.surfaces`, page surfaces (`open_in_chat` refs), the chat
+run guard, the dispatcher's CPU engine (`build-dispatch-engine.ts`), the run-results and decision JSONL files, the
+dispatcher's model (`dispatch-ask.ts`) and the scorer's hard rules.
+- **Fixed (medium): the Word lossy-layout scan could hang the whole server.** `hasTag` and the page-break check matched
+  attributes with `[^>]*`, which is quadratic on tags with no `>`: 200 KB of `<w:u <w:u …` took 2.7 s per pattern, so a
+  1 MB `document.xml` (a small hostile .docx) blocked the event loop for minutes. Now `[^<>]*` (XML has no raw `<` in a
+  tag): 0 ms. The scan also unpacks `word/document.xml` only when the zip declares at most 64 MB (zip bomb). Test in
+  `docx-io.test.ts` (600 KB hostile file under 1 s; real tags still found).
+- **Fixed (medium, memory): two dispatcher-model questions at once left a llama-server running.** `ask` dropped the old
+  engine and made a new one across awaits; a measure for model B while a task's pick asked model A made two engines and
+  only the second was ever stopped (GBs held until KesherAI closed). Model switches now run one at a time. Test in
+  `server/build-dispatch-engine.test.ts`.
+- **Fixed (low): `/api/task-inbox/dispatch/measure` ran any number of measures at once** (each loads a model and runs
+  10 questions on the processor). A second one is refused until the first ends. Test in `inbox-runner.test.ts`.
+- **Checked, fine:** every new route sits behind the server-wide auth hook (deny by default: phone tokens and device
+  keys pass, guest keys open only `/api/guest/`, MCP keys only `/mcp`, cross-site origins refused). `/api/runs` clamps
+  `limit` to 1-200 and `taskId` to 80 characters; the transcript is plain text with per-line caps (React escapes it).
+  The measure and settings routes take a model only as a file name (`[\w.+-]{1,200}`) that must match a GGUF already
+  in the models folder; threads 1-16; llama-server gets an argument list (no shell), `-ngl 0`, a free port, `--ctx-size
+  4096`; `peakRssOf` takes only a positive whole pid. The dispatcher's model only sees the task's title and goal on
+  this PC, may only choose one of the scorer's allowed top two, and its reason lines are cleaned (control characters,
+  160 chars). Hard rules hold through the dispatcher and failover: Claude never auto-picked, `sensitive` tasks only to
+  Antigravity, relay and training rooms need `relayOk`/`trainOk` (`failoverBlock`), and the run path checks again. The
+  task chat uses the CPU pool's local chat model, proposals only, rate-limited. Run-results failure reasons go through
+  `redactLeaks`, `redactReport`, email and path masks, 160 chars; the files are capped (2,000 / 1,000 rows).
+  `docxLossyFeatures` reads only a file the import already checked. Video texts: hostile strings (`'`, `:`, `,`, `;`,
+  `[`, `]`, `\`, `%{…}`, `movie=/etc/passwd`, Hebrew) all parse and render through real FFmpeg 6.1 (no injected filter) (the three
+  escape levels hold); 20 texts of 120 characters, control characters dropped. Sound ops reuse `checkMediaEdit`
+  (ranges, speed 0.5-2, 200 ops). Plugin surfaces: manifest ids and file types are fixed patterns, pages run in the
+  sandboxed frame without `allow-same-origin`; page refs accept only fixed routes and path pieces (no query).
+  New regexes `REF`, `NAMED`, `ADDRESS` are bounded (`{0,78}`, at most 4 pieces, anchored). No
+  `dangerouslySetInnerHTML` in the new views; links are fixed `#/` routes with encoded ids.
+- **Checked, fine:** `git log -p e3d2b6e..origin/main` has no personal path, email or key (only made-up
+  `someone`/`example.com` test data). `pnpm audit --prod --audit-level high`: no known vulnerabilities.
+- **Left (low, listed in WORK_LIST):** the run-results and decision files are read from disk on every Tasks page poll
+  and queue pass (3 ms and 440 KB at the 2,500-row cap): keep the rows in memory. `markOldRunChats` moves any chat
+  whose title looks like an old run title to the Runs page (it can be continued as a chat from there).
+
+### Performance
+- **Fixed: the chat run guard took 26 ms per 1 MB step.** `stepLine` collapsed the spaces of the whole argument text
+  before keeping 120 characters; it now tidies only the first 2,000: 3.7 ms per 1 MB `write_file` step (the rest is
+  the step key's hash), 0.01 ms per ordinary step. Test in `agent-watch.test.ts`.
+- **Dispatcher per tick:** `scoreExecutors` over the waiting tasks is pure and small; the stats read is the 3 ms above.
+- **Chat list:** `?runs` filter is one pass over the summaries (no file reads).
+- **Web bundle (`pnpm measure:surfaces`, gzip):** entry `index` 438 KB (461 at the last scan); chat page with its chunk
+  500 KB; doc/sheet/deck 36, word 39, image 8.3, video/sound 7.1, code 4.6, blueprint 3.3, model 3.1, scenes 2.8,
+  page 2.0, editors 2.1, control 1.0. Every surface is lazy.
+- Checks: typecheck, lint, packages and web build, the changed tests (docx-io, build-dispatch-engine, inbox-runner
+  dispatcher, agent-watch, routes/docx, chat-run-guard, self-work-guard), e2e 79/79.

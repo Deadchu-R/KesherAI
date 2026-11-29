@@ -228,12 +228,19 @@ export async function docxToMarkdown(data: Uint8Array, saveImage: SaveImage): Pr
   return blocksMd(parseHtml(html).kids).join("\n\n");
 }
 
+/** The largest `word/document.xml` the lossy-layout scan unpacks (a 30 MB .docx of plain text is far below it). */
+const MAX_DOCUMENT_XML = 64 * 1024 * 1024;
+
 /** Values of a Word tag that mean "nothing special" (no underline, the automatic colour). */
 const PLAIN_VALUE: Record<string, RegExp> = { u: /^(?:0|false|none)$/, color: /^(?:auto|000000)$/ };
 
-/** Whether `xml` has the tag `w:<tag>` with any value other than the plain ones (or with no value at all). */
+/**
+ * Whether `xml` has the tag `w:<tag>` with any value other than the plain ones (or with no value at all).
+ * The attributes are matched with `[^<>]*`, never `[^>]*`: XML has no raw `<` inside a tag, and stopping there keeps the
+ * scan linear (with `[^>]*`, a file of "<w:u <w:u …" with no `>` took 2.7 s per 200 KB, growing with the square).
+ */
 function hasTag(xml: string, tag: string, plain?: RegExp): boolean {
-  for (const m of xml.matchAll(new RegExp(`<w:${tag}(?=[\\s/>])([^>]*)>`, "g"))) {
+  for (const m of xml.matchAll(new RegExp(`<w:${tag}(?=[\\s/>])([^<>]*)>`, "g"))) {
     const val = /w:val="([^"]*)"/.exec(m[1] ?? "")?.[1];
     if (!plain || val === undefined || !plain.test(val)) return true;
   }
@@ -252,7 +259,8 @@ export async function docxLossyFeatures(data: Uint8Array): Promise<string[]> {
   let xml: string;
   try {
     const { unzipSync, strFromU8 } = await import("fflate");
-    const entry = unzipSync(data, { filter: (f) => f.name === "word/document.xml" })["word/document.xml"];
+    // The size the zip declares is capped, so a small file that unpacks to gigabytes is not unpacked at all.
+    const entry = unzipSync(data, { filter: (f) => f.name === "word/document.xml" && f.originalSize <= MAX_DOCUMENT_XML })["word/document.xml"];
     if (!entry) return [];
     xml = strFromU8(entry);
   } catch {
@@ -262,7 +270,7 @@ export async function docxLossyFeatures(data: Uint8Array): Promise<string[]> {
   if (hasTag(xml, "u", PLAIN_VALUE.u)) found.push("underline");
   if (hasTag(xml, "color", PLAIN_VALUE.color)) found.push("colour");
   if (hasTag(xml, "jc", /^(?:left|start|both)$/)) found.push("alignment");
-  if (/<w:br\s[^>]*w:type="page"/.test(xml)) found.push("page break");
+  if (/<w:br\s[^<>]*w:type="page"/.test(xml)) found.push("page break");
   if (hasTag(xml, "rFonts")) found.push("fonts");
   return found;
 }

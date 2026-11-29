@@ -64,9 +64,14 @@ export async function peakRssOf(pid: number): Promise<number | undefined> {
  * @param p.binary - The main engine's llama-server (undefined until installed).
  * @param p.resolve - A model file name to its path on this computer.
  * @param p.log - Logs a line.
+ * @param p.make - Makes the engine (tests; default a real CPU-only llama-server on a free port).
  */
-export function buildDispatchEngine(p: { dir: string; config: KesherConfig; binary: () => string | undefined; resolve: (model: string) => Promise<string | undefined>; log: (line: string) => void }): DispatchEngine {
+export function buildDispatchEngine(p: { dir: string; config: KesherConfig; binary: () => string | undefined; resolve: (model: string) => Promise<string | undefined>; log: (line: string) => void; make?: (binaryPath: string, threads: number) => Promise<LlamaEngine> }): DispatchEngine {
+  const make = p.make ?? (async (binaryPath: string, threads: number) => new LlamaEngine({ dir: p.dir, binaryPath, ...(p.config.engines.llamaVersion ? { version: p.config.engines.llamaVersion } : {}), port: await freePort(), args: ["-ngl", "0", "--threads", String(threads), "--ctx-size", String(DISPATCH_CTX)], parallel: 1 }));
   let cur: { key: string; engine: LlamaEngine; loading: Promise<void>; idle?: NodeJS.Timeout } | undefined;
+  // One model switch at a time: two questions for different models at once (a measure while a task is assigned) each
+  // started an engine, and the first was never stopped (a llama-server left holding gigabytes until KesherAI closed).
+  let switching: Promise<void> = Promise.resolve();
   const drop = async (): Promise<void> => {
     const c = cur;
     cur = undefined;
@@ -84,18 +89,27 @@ export function buildDispatchEngine(p: { dir: string; config: KesherConfig; bina
       const file = binaryPath ? await p.resolve(model) : undefined;
       if (!binaryPath || !file) return undefined;
       const key = `${file}|${threads}`;
-      if (cur?.key !== key) {
-        await drop();
-        const engine = new LlamaEngine({ dir: p.dir, binaryPath, ...(p.config.engines.llamaVersion ? { version: p.config.engines.llamaVersion } : {}), port: await freePort(), args: ["-ngl", "0", "--threads", String(threads), "--ctx-size", String(DISPATCH_CTX)], parallel: 1 });
-        const loading = engine.load(file).catch((e) => {
-          p.log(`dispatcher model: ${e instanceof Error ? e.message : String(e)}`);
-          if (cur?.engine === engine) cur = undefined;
-          throw e;
-        });
-        loading.catch(() => undefined);
-        cur = { key, engine, loading };
+      const before = switching;
+      let release!: () => void;
+      switching = new Promise<void>((r) => (release = r));
+      let c: NonNullable<typeof cur>;
+      try {
+        await before;
+        if (cur?.key !== key) {
+          await drop();
+          const engine = await make(binaryPath, threads);
+          const loading = engine.load(file).catch((e) => {
+            p.log(`dispatcher model: ${e instanceof Error ? e.message : String(e)}`);
+            if (cur?.engine === engine) cur = undefined;
+            throw e;
+          });
+          loading.catch(() => undefined);
+          cur = { key, engine, loading };
+        }
+        c = cur!;
+      } finally {
+        release();
       }
-      const c = cur!;
       return async (system, user, schema, signal) => {
         // The first question waits for the model to load, but never past its own budget (the caller falls back).
         await Promise.race([c.loading, new Promise<never>((_, no) => (signal.aborted ? no(new Error("aborted")) : signal.addEventListener("abort", () => no(new Error("aborted")), { once: true })))]);

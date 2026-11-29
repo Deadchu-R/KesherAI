@@ -25,6 +25,11 @@ Longer-term plans are in [FUTURE_FEATURES.md](FUTURE_FEATURES.md); research in [
    ✅ plugin `ui.surfaces` + notes example; ✅ Study / whiteboard / plugin panels from a chat card; Word export
    ✅ Word export of an older version (`export.docx?version=`, 28.11); ✅ Blueprint: Unity Shader Graph + Godot graphs (28.11); ✅ size measure of every surface (`scripts/measure-surfaces.mjs`, `pnpm measure:surfaces`; budget test `surfaces-budget.test.ts`; gzip beyond the chat page, 28.11: chat page 499 KB, doc/sheet/deck 36, word 39, image 8.3, video/sound 7, code 4.6, blueprint 3.3, model 3.1, scenes 2.8, page 1.9, editors 2.1, control 1.0; the doc surface was in the chat bundle and is lazy now)
 5. ⬜ Releases in sets (~every 3 h): ✅ 0.6.517 (28.11 ~23:50), 0.6.518 by morning; security scan after 5 releases (next at 0.6.519).
+   ✅ Security/performance scan after 0.6.519 (29.11, SECURITY_REVIEW.md): Word lossy scan ReDoS + zip cap, dispatcher
+   engine leak on concurrent model switch, one measure at a time, run guard 26 → 3.7 ms per 1 MB step.
+   ⬜ (low, from the scan) keep the dispatcher's run-results and decision rows in memory (`CappedJsonl`), not read from
+   disk on every Tasks page poll and queue pass (3 ms, 440 KB at the cap).
+   ⬜ (low, from the scan) `markOldRunChats`: match old run chats by their task id / executor mark, not only the title.
 6. ⬜ When research comes back: insights to Roee, tasks in WORK_LIST, design boards rendered (published at 07:00).
 7. ⬜ 07:00: design doc + full night report.
 8. ⬜ Everything above done → keep going down the category order (4: task inbox and agents on the PC incl. the
