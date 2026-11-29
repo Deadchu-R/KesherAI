@@ -4,19 +4,20 @@
  *
  * - One session at a time, for one tab of the pane, started explicitly from the phone (the route in
  *   routes/remote-browser.ts checks that the caller is the owner's paired phone).
- * - Frames: CDP `Page.startScreencast` (JPEG, scaled to the phone's width), sent at most {@link MAX_FPS} times a second
- *   and only while the phone's view is visible; when the tab does not paint (the window is hidden) a slow
- *   `Page.captureScreenshot` fallback keeps a picture coming.
- * - Input: taps and scrolls (phone pixels mapped to the page's CSS pixels), text with `Input.insertText` (Hebrew and
- *   any IME work; this is the human typing, so password fields ARE allowed here, unlike the model's tools), keys,
- *   back / forward / reload and the address bar.
+ * - No debugger on the user's tab (Roee 29.11 19:41: Google's sign-in refused a tab with DevTools attached). Frames
+ *   are the app's own captures (`webContents.capturePage`, JPEG scaled to the phone's width), at most {@link MAX_FPS}
+ *   a second, only while the phone's view is visible and the connection is free, and only when the picture changed.
+ *   Input is the app's own `sendInputEvent` / `insertText`. CDP stays for the model's own (agent) tabs.
+ * - Input: taps and scrolls (phone pixels mapped to the page's CSS pixels), text (Hebrew and any IME work; this is the
+ *   human typing, so password fields ARE allowed here, unlike the model's tools), keys, back / forward / reload and the
+ *   address bar. Tabs (new, switch, close) and browser instances (switch, add, rename, delete) from the phone too.
  * - Nothing the user types is logged or stored: input never goes to the browser log, the access log or the disk.
- * - While a session runs, the model's browser tools are refused on the pane (browser-bridge.ts `setDriving`).
+ * - The session is pinned to the user's own tab: the model keeps working in its own agent tabs in the background
+ *   (browser-bridge.ts refuses only the user's tab), and an agent tab never takes the phone's view. The user may watch
+ *   an agent tab (read only).
  *
  * Research: docs/RESEARCH_LOG.md "2026-11-29 — remote browser from the phone".
  */
-import type { CdpTransport } from "./cdp.js";
-
 /** The most frames a second sent to the phone (enough to sign in; less over a phone's connection). */
 export const MAX_FPS = 10;
 
@@ -51,18 +52,21 @@ export function mapTap(p: PhonePoint, view: PageView): { x: number; y: number } 
   return { x: Math.round(clamp((p.x / p.w) * view.width, view.width)), y: Math.round(clamp((p.y / p.h) * view.height, view.height)) };
 }
 
-/** The keys the phone's key row sends, with what `Input.dispatchKeyEvent` needs for each. */
-export const KEYS: Record<string, { code: string; keyCode: number; text?: string }> = {
-  Enter: { code: "Enter", keyCode: 13, text: "\r" },
-  Backspace: { code: "Backspace", keyCode: 8 },
-  Tab: { code: "Tab", keyCode: 9 },
-  Escape: { code: "Escape", keyCode: 27 },
-  Delete: { code: "Delete", keyCode: 46 },
-  ArrowLeft: { code: "ArrowLeft", keyCode: 37 },
-  ArrowUp: { code: "ArrowUp", keyCode: 38 },
-  ArrowRight: { code: "ArrowRight", keyCode: 39 },
-  ArrowDown: { code: "ArrowDown", keyCode: 40 },
+/** The keys the phone's key row sends, with Electron's `sendInputEvent` key name for each. */
+export const KEYS: Record<string, { accel: string; char?: string }> = {
+  Enter: { accel: "Enter", char: "\r" },
+  Backspace: { accel: "Backspace" },
+  Tab: { accel: "Tab" },
+  Escape: { accel: "Escape" },
+  Delete: { accel: "Delete" },
+  ArrowLeft: { accel: "Left" },
+  ArrowUp: { accel: "Up" },
+  ArrowRight: { accel: "Right" },
+  ArrowDown: { accel: "Down" },
 };
+
+/** The colours a browser instance may have (the phone and the pane offer these). */
+export const INSTANCE_COLORS = ["#4f8cff", "#2fbf71", "#f5a524", "#e5484d", "#a46bf5", "#14b8a6", "#ec4899", "#8b95a5"] as const;
 
 /** One message from the phone. */
 export type RemoteBrowserInput =
@@ -72,7 +76,12 @@ export type RemoteBrowserInput =
   | { type: "key"; key: string; shift?: boolean }
   | { type: "nav"; what: "back" | "forward" | "reload" }
   | { type: "go"; url: string }
-  | { type: "visible"; on: boolean };
+  | { type: "visible"; on: boolean }
+  | { type: "tab"; op: "new" | "select" | "close"; id?: number }
+  | { type: "instance"; op: "use" | "add" | "rename" | "delete"; id?: string; name?: string; color?: string };
+
+/** An instance id as the pane makes them ("default", or 8 hex digits). */
+const INSTANCE_ID = /^(default|[0-9a-f]{8})$/;
 
 /**
  * Checks one message from the phone (it comes over the network, so nothing is trusted).
@@ -104,17 +113,44 @@ export function parseInput(raw: unknown): RemoteBrowserInput | undefined {
       return typeof m.url === "string" && m.url.trim() ? { type: "go", url: m.url.trim().slice(0, 4000) } : undefined;
     case "visible":
       return typeof m.on === "boolean" ? { type: "visible", on: m.on } : undefined;
+    case "tab": {
+      const id = Number.isInteger(m.id) && (m.id as number) > 0 ? (m.id as number) : undefined;
+      if (m.op === "new") return { type: "tab", op: "new" };
+      return (m.op === "select" || m.op === "close") && id ? { type: "tab", op: m.op, id } : undefined;
+    }
+    case "instance": {
+      const id = typeof m.id === "string" && INSTANCE_ID.test(m.id) ? m.id : undefined;
+      const name = typeof m.name === "string" ? m.name.trim().slice(0, 40) : "";
+      const color = typeof m.color === "string" && (INSTANCE_COLORS as readonly string[]).includes(m.color) ? m.color : undefined;
+      if (m.op === "add") return name ? { type: "instance", op: "add", name, ...(color ? { color } : {}) } : undefined;
+      if (m.op === "rename") return id && (name || color) ? { type: "instance", op: "rename", id, ...(name ? { name } : {}), ...(color ? { color } : {}) } : undefined;
+      return (m.op === "use" || m.op === "delete") && id ? { type: "instance", op: m.op, id } : undefined;
+    }
     default:
       return undefined;
   }
 }
 
-/** What a session needs from the pane (the route wires it to the browser bridge; tests use fakes). */
+/** One input event for a tab, in the page's CSS pixels (the pane turns it into Electron's `sendInputEvent`). */
+export type PaneInput =
+  | { kind: "tap"; x: number; y: number }
+  | { kind: "wheel"; x: number; y: number; dx: number; dy: number }
+  | { kind: "key"; key: string; shift?: boolean }
+  | { kind: "text"; text: string };
+
+/** One picture of a tab, and the page's viewport in CSS pixels. */
+export interface PaneFrame {
+  jpg: Buffer;
+  width: number;
+  height: number;
+}
+
+/** What a session needs from the pane (the route wires it to the browser bridge; tests use fakes). No CDP. */
 export interface RemoteBrowserHost {
-  /** The tab's CDP connection (undefined while its developer tools are open). */
-  transport(tabId: number): CdpTransport | undefined;
-  /** Runs a capture while the tab is painted (a hidden tab is moved where it paints). */
-  painted<T>(tabId: number, fn: () => Promise<T>): Promise<T>;
+  /** A picture of the tab, at most `maxWidth` device pixels wide (undefined when the tab is gone or paints nothing). */
+  frame(tabId: number, maxWidth: number): Promise<PaneFrame | undefined>;
+  /** Sends one input event to the tab (the app's own input, no debugger). */
+  input(tabId: number, ev: PaneInput): Promise<void>;
   /** Opens an address in the tab (the pane's own checks: web pages only, never KesherAI itself or files). */
   go(tabId: number, url: string): Promise<void>;
   /** Back, forward or reload in the tab. */
@@ -131,61 +167,79 @@ export interface RemoteBrowserSink {
   ready(): boolean;
 }
 
+/** The message when the phone tries to act on a tab the model uses. */
+export const WATCH_ONLY_MESSAGE = "This is the model's tab: you can watch it here. Switch to one of your own tabs to use the browser.";
+
 /**
- * One phone driving one tab of the pane.
+ * One phone driving one tab of the pane (the user's own tab; it can switch to another tab or instance).
  */
 export class RemoteBrowserSession {
   private visible = true;
-  private casting = false;
   private stopped = false;
+  private busy = false;
   private lastSent = 0;
-  private lastFrame = 0;
+  private last: Buffer | undefined;
   private view: PageView = { width: 0, height: 0 };
-  private offEvents: (() => void) | undefined;
-  private fallback: ReturnType<typeof setInterval> | undefined;
+  private timer: ReturnType<typeof setInterval> | undefined;
+  private watching = false;
 
   /**
    * @param host - The pane.
-   * @param tabId - The tab the phone drives.
+   * @param tabId - The user's tab the phone drives.
    * @param sink - The phone's connection.
-   * @param opts - `width`: the phone's picture width in device pixels (capped at 1280); `now`: the clock (tests).
+   * @param opts - `width`: the phone's picture width in device pixels (capped at 1280); `now`: the clock and
+   *   `frameMs`: how often a frame is tried (tests).
    */
   constructor(
     private host: RemoteBrowserHost,
-    readonly tabId: number,
+    private tab: number,
     private sink: RemoteBrowserSink,
-    private opts: { width?: number; now?: () => number; fallbackMs?: number } = {},
+    private opts: { width?: number; now?: () => number; frameMs?: number } = {},
   ) {}
+
+  /** @returns The tab the phone shows now. */
+  get tabId(): number {
+    return this.tab;
+  }
+
+  /** @returns Whether the phone only watches its tab (one of the model's). */
+  get watchOnly(): boolean {
+    return this.watching;
+  }
 
   private now(): number {
     return this.opts.now?.() ?? Date.now();
   }
 
-  private cdp(): CdpTransport {
-    const t = this.host.transport(this.tabId);
-    if (!t) throw new Error("KesherAI cannot reach this tab now (are its developer tools open on the computer? close them and try again).");
-    return t;
+  private width(): number {
+    return Math.min(Math.max(Math.round(this.opts.width ?? 780), 200), 1280);
   }
 
-  /** Starts the frames (and the fallback for a tab that does not paint). */
+  /** Starts the frames. */
   async start(): Promise<void> {
-    const t = this.cdp();
-    this.offEvents = t.onEvent((method, params) => {
-      if (method === "Page.screencastFrame") void this.onFrame(params);
-    });
-    await this.setCasting(true);
-    const every = this.opts.fallbackMs ?? 700;
-    this.fallback = setInterval(() => void this.poll(), every);
-    this.fallback.unref?.();
+    this.timer = setInterval(() => void this.tick(), this.opts.frameMs ?? 1000 / MAX_FPS);
+    this.timer.unref?.();
+    await this.tick();
   }
 
-  /** Ends the session: stops the frames and lets go of the tab. */
+  /** Ends the session: no more frames. */
   async stop(): Promise<void> {
-    if (this.stopped) return;
     this.stopped = true;
-    clearInterval(this.fallback);
-    this.offEvents?.();
-    await this.setCasting(false);
+    clearInterval(this.timer);
+  }
+
+  /**
+   * Shows another tab (the user switched tabs or instances).
+   *
+   * @param tabId - The tab.
+   * @param watchOnly - True for one of the model's tabs: shown, but the phone's input is refused there.
+   */
+  switchTo(tabId: number, watchOnly = false): void {
+    this.tab = tabId;
+    this.watching = watchOnly;
+    this.last = undefined;
+    this.view = { width: 0, height: 0 };
+    this.lastSent = 0;
   }
 
   /**
@@ -194,56 +248,37 @@ export class RemoteBrowserSession {
    *
    * @param on - Whether the view is visible.
    */
-  async setVisible(on: boolean): Promise<void> {
+  setVisible(on: boolean): void {
     this.visible = on;
-    await this.setCasting(on);
+    if (on) this.last = undefined;
   }
 
-  private async setCasting(on: boolean): Promise<void> {
-    if (on === this.casting || (on && this.stopped)) return;
-    this.casting = on;
-    const t = this.host.transport(this.tabId);
-    if (!t) return;
-    const width = Math.min(Math.max(Math.round(this.opts.width ?? 780), 200), 1280);
-    await t.send(on ? "Page.startScreencast" : "Page.stopScreencast", on ? { format: "jpeg", quality: 60, maxWidth: width, maxHeight: width * 3, everyNthFrame: 1 } : {}).catch(() => undefined);
-  }
-
-  /** One screencast frame: always acknowledged (Chromium sends the next one only then), sent when its turn comes. */
-  private async onFrame(p: Record<string, unknown>): Promise<void> {
-    const t = this.host.transport(this.tabId);
-    void t?.send("Page.screencastFrameAck", { sessionId: p.sessionId }).catch(() => undefined);
-    this.lastFrame = this.now();
-    const meta = (p.metadata ?? {}) as { deviceWidth?: number; deviceHeight?: number };
-    if (typeof p.data === "string") this.send(Buffer.from(p.data, "base64"), { width: Number(meta.deviceWidth), height: Number(meta.deviceHeight) });
-  }
-
-  /** The fallback: when no screencast frame came for a while (the tab does not paint), one capture. */
-  private async poll(): Promise<void> {
-    if (this.stopped || !this.visible || this.now() - this.lastFrame < 1500 || !this.sink.ready()) return;
-    try {
-      const t = this.cdp();
-      const shot = await this.host.painted(this.tabId, async () => {
-        const m = (await t.send("Page.getLayoutMetrics")) as { cssLayoutViewport?: { clientWidth: number; clientHeight: number } };
-        const r = (await t.send("Page.captureScreenshot", { format: "jpeg", quality: 55 })) as { data?: string };
-        return { m, data: r.data };
-      });
-      if (shot.data) this.send(Buffer.from(shot.data, "base64"), { width: Number(shot.m.cssLayoutViewport?.clientWidth), height: Number(shot.m.cssLayoutViewport?.clientHeight) });
-    } catch {
-      // The next poll tries again; a lasting problem shows in the phone's input errors.
-    }
-  }
-
-  /** Sends a frame if the view is visible, the connection is free and the last frame is older than 1/MAX_FPS s. */
-  private send(jpg: Buffer, view: PageView): void {
-    if (this.stopped || !this.visible || !this.sink.ready()) return;
+  /**
+   * One frame, when its turn comes: the view visible, the connection free, the last one older than 1/MAX_FPS s and
+   * no capture already running. An unchanged picture is not sent again.
+   */
+  async tick(): Promise<void> {
+    if (this.stopped || !this.visible || this.busy || !this.sink.ready()) return;
     const now = this.now();
     if (now - this.lastSent < 1000 / MAX_FPS) return;
-    this.lastSent = now;
-    if (view.width > 0 && view.height > 0 && (view.width !== this.view.width || view.height !== this.view.height)) {
-      this.view = view;
-      this.sink.message({ type: "view", width: view.width, height: view.height });
+    this.busy = true;
+    const tab = this.tab;
+    try {
+      const f = await this.host.frame(tab, this.width());
+      if (!f || this.stopped || !this.visible || tab !== this.tab) return;
+      this.lastSent = now;
+      if (f.width > 0 && f.height > 0 && (f.width !== this.view.width || f.height !== this.view.height)) {
+        this.view = { width: f.width, height: f.height };
+        this.sink.message({ type: "view", width: f.width, height: f.height });
+      }
+      if (this.last?.equals(f.jpg)) return;
+      this.last = f.jpg;
+      this.sink.frame(f.jpg);
+    } catch {
+      // The next tick tries again; a lasting problem shows in the phone's input errors.
+    } finally {
+      this.busy = false;
     }
-    this.sink.frame(jpg);
   }
 
   /** @returns The page's viewport as last seen (CSS pixels). */
@@ -253,34 +288,21 @@ export class RemoteBrowserSession {
 
   /**
    * Carries out one message from the phone. Text is passed to the page and forgotten: never logged or kept.
+   * Tab and instance messages are the route's (routes/remote-browser.ts), not the session's.
    *
    * @param m - The checked message.
    */
   async input(m: RemoteBrowserInput): Promise<void> {
-    if (this.stopped) return;
+    if (this.stopped || m.type === "tab" || m.type === "instance") return;
     if (m.type === "visible") return this.setVisible(m.on);
-    if (m.type === "go") return this.host.go(this.tabId, m.url);
-    if (m.type === "nav") return this.host.nav(this.tabId, m.what);
-    const t = this.cdp();
-    if (m.type === "text") {
-      await t.send("Input.insertText", { text: m.text });
-      return;
-    }
-    if (m.type === "key") {
-      const k = KEYS[m.key]!;
-      const base = { key: m.key, code: k.code, windowsVirtualKeyCode: k.keyCode, nativeVirtualKeyCode: k.keyCode, modifiers: m.shift ? 8 : 0 };
-      await t.send("Input.dispatchKeyEvent", { ...base, type: k.text ? "keyDown" : "rawKeyDown", ...(k.text ? { text: k.text, unmodifiedText: k.text } : {}) });
-      await t.send("Input.dispatchKeyEvent", { ...base, type: "keyUp" });
-      return;
-    }
+    if (this.watching) throw new Error(WATCH_ONLY_MESSAGE);
+    if (m.type === "go") return this.host.go(this.tab, m.url);
+    if (m.type === "nav") return this.host.nav(this.tab, m.what);
+    if (m.type === "text") return this.host.input(this.tab, { kind: "text", text: m.text });
+    if (m.type === "key") return this.host.input(this.tab, { kind: "key", key: m.key, ...(m.shift ? { shift: true } : {}) });
     const at = mapTap(m, this.view);
     if (!at) return;
-    if (m.type === "scroll") {
-      await t.send("Input.dispatchMouseEvent", { type: "mouseWheel", ...at, deltaX: m.dx, deltaY: m.dy });
-      return;
-    }
-    await t.send("Input.dispatchMouseEvent", { type: "mouseMoved", ...at });
-    await t.send("Input.dispatchMouseEvent", { type: "mousePressed", ...at, button: "left", buttons: 1, clickCount: 1 });
-    await t.send("Input.dispatchMouseEvent", { type: "mouseReleased", ...at, button: "left", buttons: 0, clickCount: 1 });
+    if (m.type === "scroll") return this.host.input(this.tab, { kind: "wheel", ...at, dx: m.dx, dy: m.dy });
+    return this.host.input(this.tab, { kind: "tap", ...at });
   }
 }

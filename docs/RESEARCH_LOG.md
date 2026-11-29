@@ -5222,3 +5222,39 @@ Tasks → WORK_LIST "Task dispatcher on the CPU".
 **Tasks:** (1) built: core `remote-browser.ts`, route, phone `RemoteBrowserView`, Tools tile, UA fix; (2) ⬜ check Google sign-in on Roee's PC from the phone (record whether the debugger is flagged); (3) ⬜ pinch-zoom (now a 2× toggle); (4) ⬜ an entry in Settings → Remote.
 
 Stopped at: done (build shipped in the same task).
+
+## 2026-11-29 — Google sign-in in KesherAI's browser pane ("This browser or app may not be secure")
+
+**Problem (Roee 19:41 / 19:48, 0.6.526):** Google refused to sign in, in the pane on the PC and from the phone, even
+with the plain Chrome user agent. Every pane tab had the Electron debugger (CDP) attached from its first page, and the
+phone's live view drove the tab over CDP (screencast, `Input.*`). Google's sign-in detects attached DevTools /
+automation; [Google's guidance](https://developers.googleblog.com/2020/08/guidance-for-our-effort-to-block-less-secure-browser-and-apps.html)
+names embedded and automated browsers as what it blocks.
+
+**What others do:** Ferdium (the Franz/Ferdi fork), `src/models/UserAgent.ts` (github.com/ferdium/ferdium-app,
+`develop`): on `did-navigate` to a URL starting with `https://accounts.google.com` it sets the "chromeless" agent
+(`Chrome/<version>` → `Chrome`, `userAgentWithoutChromeVersion`), and back to the normal agent elsewhere; set only after
+the navigation, never during a redirect (Electron cancels a navigation whose agent changes mid-way, which breaks SAML
+form posts). Ferdium attaches no debugger to its service tabs.
+
+**Taken:** (1) no debugger on the user's tabs at all; CDP only on the model's own tabs, and detached before any
+`accounts.google.com` page (`did-start-navigation`), attached again after; (2) the phone's live view uses the app's own
+`capturePage` + `sendInputEvent` / `insertText` (no CDP); (3) client hints: any Electron brand is removed from
+`Sec-CH-UA*` (Chromium sends only Chromium + GREASE, which matches `navigator.userAgentData`; adding a "Google Chrome"
+brand would make the header and the JS disagree, so it is not added); (4) Ferdium's chromeless agent on Google's sign-in
+pages, after navigation, on by default with an opt-out ("Google sign-in compatibility" in the pane's instance sheet);
+(5) `navigator.webdriver` stays false: KesherAI never starts with `enable-automation` / `remote-debugging-*`, and the
+pane logs a warning if one is set (`automationSwitches`).
+
+**Could not test here:** a real Google sign-in (no Electron display or Google account in the build container); unit tests
+cover the policy (no debugger on user tabs, detach on accounts.google.com, UA / client-hints consistency).
+
+**Language and weight:** Electron-native capture and input in the main process replace CDP for the phone (no new
+process or dependency); `capturePage` + JPEG at most 10 a second, an unchanged picture is not sent again.
+
+**Tasks:** (1) ✅ built (desktop `pane-tabs.ts`, `browser-pane.ts`, `user-agent.ts`; core `remote-browser.ts`);
+(2) ⬜ Roee: sign in to Google in the pane on the PC and from the phone on the next build, and say whether it passes;
+(3) ⬜ if it still fails: try the chromeless agent from the first request (`onBeforeSendHeaders` for accounts.google.com)
+and record the result here.
+
+Stopped at: done.

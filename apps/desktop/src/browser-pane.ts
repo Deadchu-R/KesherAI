@@ -2,8 +2,12 @@
  * KesherAI's own browser pane: real web pages shown inside the app window, next to a chat, that the
  * model can read and act on while the user watches (like Claude's browser pane).
  *
- * - Each tab is a `WebContentsView` in its own storage ("persist:kesher-browser"): it never shares
- *   cookies or storage with KesherAI's own pages, and has no preload, no Node, sandboxed.
+ * - Each tab is a `WebContentsView` in the storage of its browser instance (pane-tabs.ts: the default instance is
+ *   "persist:kesher-browser", others "persist:kesher-browser-<id>", each with its own cookies and sign-ins): it never
+ *   shares cookies or storage with KesherAI's own pages, and has no preload, no Node, sandboxed.
+ * - Tabs are the user's or the model's (pane-tabs.ts). The model's open in the background, its commands act only on
+ *   its own tabs, and only its tabs get a debugger (never on Google's sign-in pages). The user's tabs get none, so a
+ *   sign-in there looks like a plain browser; the phone's live view uses the app's own captures and input.
  * - The web UI draws the address bar and tabs, and tells this file where the page area is
  *   (`setBounds`); the view is laid over that area. Nothing is shown while the area is hidden.
  * - The model's commands (tabs, open, read, click, type, screenshot) are the same as the browser
@@ -17,7 +21,9 @@ import { readFileSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { BaseWindow, type BrowserWindow, WebContentsView, session, shell } from "electron";
 import type { CdpTransport } from "@kesher/core";
-import { chromeUserAgent } from "./user-agent.js";
+import { randomBytes } from "node:crypto";
+import { chromeUserAgent, cleanClientHints, googleSignInUserAgent } from "./user-agent.js";
+import { DEFAULT_INSTANCE, InstanceStore, TabBook, instancePartition, isGoogleSignIn, mayAttachDebugger, type BrowserInstance, type TabOwner } from "./pane-tabs.js";
 import { PrivateSessions, isPrivatePartition, isThirdParty, privatePartition, privateUrl } from "./private-session.js";
 
 /**
@@ -51,16 +57,42 @@ export interface PaneTab {
   canForward: boolean;
   /** In a private (in-memory, cleared on close) session. */
   private: boolean;
+  /** The user's tab, or the model's (opened in the background, marked 🤖). */
+  owner: TabOwner;
+  /** The browser instance (profile) the tab is in. */
+  instance: string;
+  /** The page's icon (https only), if it has one. */
+  favicon?: string;
+}
+
+/** The pane's state for the web UI and the phone: the tabs and the browser instances. */
+export interface PaneState {
+  tabs: PaneTab[];
+  notice: string;
+  instances: { list: BrowserInstance[]; current: string; model: string; reader: string; googleCompat: boolean };
 }
 
 interface Tab {
   id: number;
   view: WebContentsView;
-  /** The private partition the tab is in; undefined for the normal pane storage. */
+  owner: TabOwner;
+  instance: string;
+  /** The private partition the tab is in; undefined for its instance's storage. */
   partition?: string;
+  favicon?: string;
 }
 
-const PARTITION = "persist:kesher-browser";
+/** Where the browser instances are kept (main.ts: a file in the app's data folder). */
+export interface InstanceFile {
+  load(): unknown;
+  save(data: unknown): void;
+}
+
+/** Electron's `sendInputEvent` names of the keys the phone sends (core remote-browser.ts KEYS). */
+const INPUT_KEYS: Record<string, string> = { Enter: "Enter", Backspace: "Backspace", Tab: "Tab", Escape: "Escape", Delete: "Delete", ArrowLeft: "Left", ArrowUp: "Up", ArrowRight: "Right", ArrowDown: "Down" };
+
+/** The size a background tab (the model's, or one the phone looks at) is laid out at. */
+const BACKGROUND = { width: 1280, height: 800 };
 
 /** The page helpers shared with the extension (readPage, clickRef, typeRef), as source text. */
 function pageHelpers(): string {
@@ -99,8 +131,15 @@ export function addressFrom(text: string): string {
 /** The browser pane of one window: its tabs, where they are drawn, and the model's commands (see the top of this file). */
 export class BrowserPane {
   private tabs: Tab[] = [];
-  private active = 0;
-  private nextId = 1;
+  /** Who each tab is for, which one is in front and the model's current tab (pane-tabs.ts). */
+  private book = new TabBook();
+  /** The instance new user tabs open in when no tab is in front. */
+  private chosen = DEFAULT_INSTANCE;
+  private instances: InstanceStore;
+  /** The sessions already given the pane's rules, by partition. */
+  private guarded = new Set<string>();
+  /** The tab the phone looks at while it is not on the computer's screen (kept painted off screen), or 0. */
+  private parkedId = 0;
   private bounds: Electron.Rectangle | null = null;
   private helpers: string | undefined;
 
@@ -108,24 +147,64 @@ export class BrowserPane {
    * @param win - The app window the pane is drawn in.
    * @param ownPort - KesherAI's own port (never opened in the pane).
    * @param changed - Called with the tabs whenever something changes (for the web UI).
-   * @param cdp - Gets each tab's CDP connection (the model's snapshot, console and network tools).
+   * @param cdp - Gets each tab's CDP connection (the model's snapshot, console and network tools; its tabs only).
+   * @param file - Where the browser instances are kept.
    */
   constructor(
     private win: BrowserWindow,
     private ownPort: number,
     private changed: (tabs: PaneTab[]) => void,
     private cdp?: PaneCdp,
+    private file?: InstanceFile,
   ) {
-    this.guardSession(session.fromPartition(PARTITION));
+    let saved: unknown;
+    try {
+      saved = file?.load();
+    } catch {
+      saved = undefined;
+    }
+    this.instances = InstanceStore.load(saved);
+    this.sessionOf(DEFAULT_INSTANCE);
+  }
+
+  /** The active tab (the one in front). */
+  private get active(): number {
+    return this.book.active;
+  }
+
+  /** An instance's session, with the pane's rules (given once). */
+  private sessionOf(instance: string): Electron.Session {
+    const partition = instancePartition(this.instances.has(instance) ? instance : DEFAULT_INSTANCE);
+    const ses = session.fromPartition(partition);
+    if (!this.guarded.has(partition)) {
+      this.guarded.add(partition);
+      this.guardSession(ses);
+    }
+    return ses;
   }
 
   /** The open private partitions, to clear each one when its last tab closes. */
   private privates = new PrivateSessions();
 
-  /** The same rules in every session of the pane: a Chrome user agent, no permissions, no downloads (the user is told). */
-  private guardSession(ses: Electron.Session): void {
+  /** The plain Chrome user agent of this Chromium (user-agent.ts), the same in every instance. */
+  private chromeUa = "";
+
+  /**
+   * The same rules in every session of the pane: a Chrome user agent with client hints that match it, no permissions,
+   * no downloads (the user is told).
+   *
+   * @param thirdParty - For a private session: whether a request is third-party (its cookies are neither sent nor kept).
+   */
+  private guardSession(ses: Electron.Session, thirdParty?: (d: { url: string; resourceType: string; webContents?: Electron.WebContents }) => boolean): void {
     // A plain Chrome user agent (no "Electron/…"), so Google and similar sites let the user sign in (user-agent.ts).
-    ses.setUserAgent(chromeUserAgent(ses.getUserAgent()));
+    this.chromeUa ||= chromeUserAgent(ses.getUserAgent());
+    ses.setUserAgent(this.chromeUa);
+    // One listener per session (Electron keeps only the last): the client hints, and a private session's cookies.
+    ses.webRequest.onBeforeSendHeaders((d, callback) => {
+      let headers = cleanClientHints(d.requestHeaders);
+      if (thirdParty?.(d)) headers = Object.fromEntries(Object.entries(headers).filter(([k]) => k.toLowerCase() !== "cookie"));
+      callback(headers === d.requestHeaders ? {} : { requestHeaders: headers });
+    });
     ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
     ses.setPermissionCheckHandler(() => false);
     ses.on("will-download", (event, item) => {
@@ -142,14 +221,9 @@ export class BrowserPane {
   private privateSession(): string {
     const partition = privatePartition();
     const ses = session.fromPartition(partition, { cache: false });
-    this.guardSession(ses);
     const third = (d: { url: string; resourceType: string; webContents?: Electron.WebContents }) =>
       d.resourceType !== "mainFrame" && isThirdParty(d.url, d.webContents && !d.webContents.isDestroyed() ? d.webContents.getURL() : undefined);
-    ses.webRequest.onBeforeSendHeaders((d, callback) => {
-      if (!third(d)) return callback({});
-      const headers = Object.fromEntries(Object.entries(d.requestHeaders).filter(([k]) => k.toLowerCase() !== "cookie"));
-      callback({ requestHeaders: headers });
-    });
+    this.guardSession(ses, third);
     ses.webRequest.onHeadersReceived((d, callback) => {
       if (!third(d) || !d.responseHeaders) return callback({});
       callback({ responseHeaders: Object.fromEntries(Object.entries(d.responseHeaders).filter(([k]) => k.toLowerCase() !== "set-cookie")) });
@@ -160,11 +234,14 @@ export class BrowserPane {
   /** A short message for the web UI (a stopped download). */
   notice = "";
 
-  /** The tabs, for the web UI and the model. */
+  /** The tabs, for the web UI and the phone. */
   list(): PaneTab[] {
     return this.tabs.map((t) => {
       const wc = t.view.webContents;
       return {
+        owner: t.owner,
+        instance: t.instance,
+        ...(t.favicon ? { favicon: t.favicon } : {}),
         id: t.id,
         title: wc.getTitle() || "New tab",
         url: wc.getURL(),
@@ -177,6 +254,21 @@ export class BrowserPane {
     });
   }
 
+  /** The tabs and the browser instances, for the web UI and the phone. */
+  state(): PaneState {
+    return {
+      tabs: this.list(),
+      notice: this.notice,
+      instances: { list: this.instances.list(), current: this.currentInstance(), model: this.instances.usedBy("model"), reader: this.instances.usedBy("reader"), googleCompat: this.instances.googleCompat },
+    };
+  }
+
+  /** The instance of the tab in front (new user tabs open there), or the one last chosen. */
+  currentInstance(): string {
+    const front = this.tabs.find((x) => x.id === this.active);
+    return front && !front.partition ? front.instance : this.instances.has(this.chosen) ? this.chosen : DEFAULT_INSTANCE;
+  }
+
   private emit(): void {
     this.changed(this.list());
   }
@@ -185,6 +277,13 @@ export class BrowserPane {
     const t = typeof id === "number" ? this.tabs.find((x) => x.id === id) : this.tabs.find((x) => x.id === this.active);
     if (!t) throw new Error(typeof id === "number" ? `There is no tab ${id}.` : "No tab is open in KesherAI's browser.");
     return t;
+  }
+
+  /** The model's tab a command means (pane-tabs.ts `agentTarget`): one of its own, never the user's. */
+  private agentTab(id?: unknown): Tab {
+    const target = this.book.agentTarget(typeof id === "number" ? id : undefined);
+    if (target === undefined) throw new Error("You have no tab open in KesherAI's browser yet: open a page with browser_open (it opens in your own tab, in the background).");
+    return this.tab(target);
   }
 
   /** Where the web UI shows the page (window coordinates), or null to hide it. */
@@ -196,32 +295,61 @@ export class BrowserPane {
   private layout(): void {
     for (const t of this.tabs) {
       const show = !!this.bounds && t.id === this.active;
+      const inHelper = !!this.helper && !this.helper.isDestroyed() && this.helper.contentView.children.includes(t.view);
       if (show) {
+        if (inHelper) this.helper!.contentView.removeChildView(t.view);
         if (!this.win.contentView.children.includes(t.view)) this.win.contentView.addChildView(t.view);
         t.view.setBounds(this.bounds!);
         t.view.setVisible(true);
-      } else if (this.win.contentView.children.includes(t.view)) {
-        this.win.contentView.removeChildView(t.view);
+        continue;
+      }
+      if (this.win.contentView.children.includes(t.view)) this.win.contentView.removeChildView(t.view);
+      if (t.id === this.parkedId && !inHelper) {
+        // The tab the phone looks at stays painted in the off-screen window while it is not on the computer's screen.
+        const size = this.bounds ?? BACKGROUND;
+        this.helperWindow(size.width, size.height).contentView.addChildView(t.view);
+        t.view.setBounds({ x: 0, y: 0, width: size.width, height: size.height });
+        t.view.setVisible(true);
       }
     }
   }
 
   /**
-   * Opens a new tab (in front) at an address.
+   * Keeps a tab painted for the phone's live view, also while it is not on the computer's screen (or none: 0).
    *
-   * @param partition - A private partition from `privateSession` (the tab is counted in it); the normal storage when absent.
+   * @param id - The tab, or 0 to let go.
    */
-  newTab(url = "about:blank", partition?: string): Tab {
-    const priv = isPrivatePartition(partition) ? partition : undefined;
+  park(id = 0): void {
+    const old = this.tabs.find((x) => x.id === this.parkedId);
+    this.parkedId = id;
+    if (old && old.id !== id && this.helper && !this.helper.isDestroyed() && this.helper.contentView.children.includes(old.view)) this.helper.contentView.removeChildView(old.view);
+    this.layout();
+  }
+
+  /**
+   * Opens a new tab at an address: a user's tab in front, a model's tab in the background.
+   *
+   * @param url - The address (about:blank for an empty tab).
+   * @param opts - `owner` (user by default); `instance` (the current one by default; the model's own for its tabs);
+   *   `partition`: a private partition from `privateSession` (the tab is counted in it).
+   */
+  newTab(url = "about:blank", opts: { owner?: TabOwner; instance?: string; partition?: string } = {}): Tab {
+    const owner = opts.owner ?? "user";
+    const priv = isPrivatePartition(opts.partition) ? opts.partition : undefined;
+    const want = opts.instance ?? (owner === "agent" ? this.instances.usedBy("model") : this.currentInstance());
+    const instance = this.instances.has(want) ? want : DEFAULT_INSTANCE;
+    if (!priv) this.sessionOf(instance);
     const view = new WebContentsView({
-      webPreferences: { partition: priv ?? PARTITION, contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false, safeDialogs: true },
+      webPreferences: { partition: priv ?? instancePartition(instance), contextIsolation: true, sandbox: true, nodeIntegration: false, webviewTag: false, safeDialogs: true },
     });
-    const tab: Tab = { id: this.nextId++, view, partition: priv };
+    const { tab: info, evicted } = this.book.add(owner, instance, !!priv);
+    const tab: Tab = { id: info.id, view, owner, instance, partition: priv };
     if (priv) this.privates.add(priv);
+    if (owner === "user" && !priv) this.chosen = instance;
     const wc = view.webContents;
-    // Links that open a new window open a new tab here instead (a private tab's stay in its session); other schemes (mailto:) go to the system.
+    // Links that open a new window open a new tab here instead (the same owner and session); other schemes (mailto:) go to the system.
     wc.setWindowOpenHandler(({ url: to }) => {
-      if (paneAllows(to, this.ownPort)) void this.open(to, undefined, true, priv);
+      if (paneAllows(to, this.ownPort)) void this.open(to, undefined, true, priv, owner, instance);
       else if (/^mailto:/i.test(to)) void shell.openExternal(to);
       return { action: "deny" };
     });
@@ -231,14 +359,32 @@ export class BrowserPane {
     wc.on("will-navigate", guard);
     wc.on("will-redirect", guard);
     wc.on("will-attach-webview", (event) => event.preventDefault());
+    wc.on("page-favicon-updated", (_e, icons) => {
+      tab.favicon = icons.find((u) => /^https:\/\//.test(u) && u.length < 2000);
+      this.emit();
+    });
+    wc.on("did-navigate", (_e, to) => this.googleUserAgent(tab, to));
     for (const ev of ["did-start-loading", "did-stop-loading", "page-title-updated", "did-navigate", "did-navigate-in-page"] as const) wc.on(ev as "did-start-loading", () => this.emit());
     this.tabs.push(tab);
+    // Background tabs get a size of their own, so their pages lay out as in a window.
+    if (owner === "agent") view.setBounds({ x: 0, y: 0, ...BACKGROUND });
     this.attachDebugger(tab);
-    this.active = tab.id;
+    for (const id of evicted) this.close(id);
     this.layout();
     if (url !== "about:blank") void wc.loadURL(url).catch(() => undefined);
     this.emit();
     return tab;
+  }
+
+  /**
+   * Google sign-in compatibility (user-agent.ts `googleSignInUserAgent`, on unless turned off): on Google's sign-in
+   * pages the tab shows the Chrome agent without its version, elsewhere the plain Chrome agent. Set after the page
+   * navigated (never during a redirect, which Electron would cancel), as Ferdium does.
+   */
+  private googleUserAgent(tab: Tab, url: string): void {
+    const wc = tab.view.webContents;
+    const ua = this.instances.googleCompat && isGoogleSignIn(url) ? googleSignInUserAgent(this.chromeUa) : this.chromeUa;
+    if (ua && wc.getUserAgent() !== ua) wc.setUserAgent(ua);
   }
 
   /**
@@ -247,10 +393,11 @@ export class BrowserPane {
    */
   private attachDebugger(tab: Tab): void {
     const cdp = this.cdp;
-    if (!cdp) return;
+    // The user's tabs never get a debugger (pane-tabs.ts `mayAttachDebugger`).
+    if (!cdp || tab.owner !== "agent") return;
     const wc = tab.view.webContents;
     const attach = () => {
-      if (wc.isDestroyed() || wc.debugger.isAttached()) return;
+      if (wc.isDestroyed() || wc.debugger.isAttached() || !mayAttachDebugger(tab.owner, wc.getURL())) return;
       try {
         wc.debugger.attach("1.3");
       } catch {
@@ -260,14 +407,23 @@ export class BrowserPane {
     };
     wc.debugger.on("detach", () => cdp.detached(tab.id));
     wc.on("devtools-closed", () => setTimeout(attach, 300));
+    // Off before a Google sign-in page loads (Google refuses a sign-in with DevTools attached), back on after it.
+    wc.on("did-start-navigation", (details) => {
+      if (!details.isMainFrame || mayAttachDebugger(tab.owner, details.url) || !wc.debugger.isAttached()) return;
+      try {
+        wc.debugger.detach();
+      } catch {
+        // Already gone.
+      }
+    });
+    wc.on("did-navigate", () => attach());
     wc.on("destroyed", () => cdp.detached(tab.id));
     attach();
   }
 
   /** Brings a tab to the front. */
   select(id: number): void {
-    this.tab(id);
-    this.active = id;
+    this.book.select(this.tab(id).id);
     this.layout();
     this.emit();
   }
@@ -277,6 +433,8 @@ export class BrowserPane {
     const i = this.tabs.findIndex((t) => t.id === id);
     if (i < 0) return;
     const [t] = this.tabs.splice(i, 1);
+    this.book.remove(id);
+    if (this.parkedId === id) this.parkedId = 0;
     if (this.win.contentView.children.includes(t!.view)) this.win.contentView.removeChildView(t!.view);
     t!.view.webContents.close();
     // The last tab of a private session: its cookies, storage and cache are wiped and the session is no longer referenced.
@@ -284,14 +442,17 @@ export class BrowserPane {
       const ses = session.fromPartition(t!.partition, { cache: false });
       void ses.clearStorageData().then(() => ses.clearCache()).catch(() => undefined);
     }
-    if (this.active === id) this.active = this.tabs[Math.max(0, i - 1)]?.id ?? 0;
     this.layout();
     this.emit();
   }
 
-  /** Back, forward, reload or stop in the tab in front. */
-  nav(what: "back" | "forward" | "reload" | "stop"): void {
-    const t = this.tabs.find((x) => x.id === this.active);
+  /**
+   * Back, forward, reload or stop.
+   *
+   * @param id - The tab (the one in front when absent).
+   */
+  nav(what: "back" | "forward" | "reload" | "stop", id?: number): void {
+    const t = this.tabs.find((x) => x.id === (id ?? this.active));
     if (!t) return;
     const wc = t.view.webContents;
     if (what === "back") wc.navigationHistory.goBack();
@@ -303,14 +464,17 @@ export class BrowserPane {
   /**
    * Opens an address (what the user typed, or the model's), in a tab or a new one.
    *
+   * @param tabId - The tab (the one in front when absent).
    * @param partition - For a new tab: the private session it opens in (links from a private tab).
+   * @param owner - For a new tab: who it is for (a user's tab comes to the front, a model's stays behind).
+   * @param instance - For a new tab: its instance.
    * @returns The tab it opened in.
    */
-  async open(text: string, tabId?: number, newTab = false, partition?: string): Promise<Tab> {
+  async open(text: string, tabId?: number, newTab = false, partition?: string, owner: TabOwner = "user", instance?: string): Promise<Tab> {
     const url = addressFrom(text);
     if (!paneAllows(url, this.ownPort)) throw new Error("KesherAI's browser opens web pages only (http and https), not KesherAI itself or files.");
-    const t = newTab || !this.tabs.length ? this.newTab(undefined, partition) : this.tab(tabId);
-    this.active = t.id;
+    const t = newTab || !this.tabs.length ? this.newTab(undefined, { partition, owner, instance }) : this.tab(tabId);
+    if (t.owner === "user") this.book.select(t.id);
     this.layout();
     await t.view.webContents.loadURL(url).catch(() => undefined);
     this.emit();
@@ -318,15 +482,41 @@ export class BrowserPane {
   }
 
   /**
+   * The address bar (the computer's or the phone's): in the user's tab in front, or a new user tab when the one in
+   * front is the model's (the model's tab is never navigated by the user's address bar either).
+   *
+   * @param text - What the user typed.
+   * @param tabId - The user's tab (the phone's), else the one in front.
+   */
+  async userOpen(text: string, tabId?: number): Promise<void> {
+    const t = this.tabs.find((x) => x.id === (tabId ?? this.active));
+    await this.open(text, t?.id, !t || t.owner !== "user");
+  }
+
+  /**
+   * The user's own tab of an instance (the one in front, their latest there, or a new one), brought to the front.
+   *
+   * @param instance - The instance (the current one when absent).
+   * @returns The tab id.
+   */
+  userTab(instance?: string): number {
+    const inst = instance && this.instances.has(instance) ? instance : instance ? DEFAULT_INSTANCE : undefined;
+    const id = this.book.userTab(inst) ?? this.newTab(undefined, { instance: inst ?? this.currentInstance() }).id;
+    this.select(id);
+    return id;
+  }
+
+  /**
    * Opens a web page in a new private window: a new tab in a fresh in-memory session (see the top of this file).
    *
    * @param url - An http(s) address only (never file:, javascript:, data: or KesherAI itself).
+   * @param owner - Who the tab is for (the model's private reads stay in the background).
    * @returns The tab it opened in.
    */
-  async openPrivate(url: unknown): Promise<Tab> {
+  async openPrivate(url: unknown, owner: TabOwner = "user"): Promise<Tab> {
     const href = privateUrl(url);
     if (!href || !paneAllows(href, this.ownPort)) throw new Error("A private tab opens web pages only (http and https).");
-    return this.open(href, undefined, true, this.privateSession());
+    return this.open(href, undefined, true, this.privateSession(), owner);
   }
 
   private async inPage(t: Tab, call: string): Promise<unknown> {
@@ -352,16 +542,18 @@ export class BrowserPane {
 
   /** One command from the model (the same commands as the browser extension). */
   async run(action: string, a: Record<string, unknown>): Promise<unknown> {
-    if (action === "tabs") return this.list().map(({ id, title, url, active }) => ({ id, title, url, active }));
+    // The model sees every tab, its own marked `mine` (its current one `active`); it acts only on its own.
+    if (action === "tabs") return this.list().map(({ id, title, url, owner }) => ({ id, title, url, active: id === this.book.agentCurrent, mine: owner === "agent" }));
     if (action === "open") {
-      const t = await this.open(String(a.url ?? ""), typeof a.tabId === "number" ? a.tabId : undefined, typeof a.tabId !== "number");
+      const own = typeof a.tabId === "number" ? this.agentTab(a.tabId).id : undefined;
+      const t = await this.open(String(a.url ?? ""), own, own === undefined, undefined, "agent");
       await this.settle(t, 20_000);
       return this.inPage(t, "readPage()");
     }
     if (action === "private-read") {
       // Stays and tours search (travel/stays.ts): one results page read in a fresh private session, then the tab is closed
       // (which clears the session). The user sees the tab while it loads. No clicks, no typing, no second page.
-      const t = await this.openPrivate(a.url);
+      const t = await this.openPrivate(a.url, "agent");
       try {
         await this.settle(t, 20_000);
         // These pages fill in their list after the load event.
@@ -376,11 +568,9 @@ export class BrowserPane {
       // that never takes the front and is closed after. No click, no typing: a chat is opened by its address. Only gemini.google.com.
       const url = String(a.url ?? "");
       if (!/^https:\/\/gemini\.google\.com\/app(\/[\w-]{1,80})?$/.test(url)) throw new Error("The research reader opens Gemini pages only.");
-      const front = this.active;
-      const t = this.newTab(url);
+      // In the instance picked for the reader (its Google sign-in), as one of the model's background tabs.
+      const t = this.newTab(url, { owner: "agent", instance: this.instances.usedBy("reader") });
       t.view.setBounds({ x: 0, y: 0, width: 1280, height: 900 });
-      this.active = front;
-      this.layout();
       try {
         await this.settle(t, 20_000);
         // The chat list and the answer fill in after the load event.
@@ -394,7 +584,7 @@ export class BrowserPane {
     if (action === "moodle") return this.moodle(a);
     if (action === "stremio") return this.stremio(String(a.op ?? ""));
     if (action === "site-cookies") return this.siteCookies(String(a.url ?? ""));
-    const t = this.tab(a.tabId);
+    const t = this.agentTab(a.tabId);
     if (action === "read") return this.inPage(t, "readPage()");
     if (action === "click") {
       await this.inPage(t, `clickRef(${JSON.stringify(Number(a.ref))})`);
@@ -409,7 +599,7 @@ export class BrowserPane {
       return this.inPage(t, "readPage()");
     }
     if (action === "screenshot") {
-      if (t.id !== this.active) this.select(t.id);
+      // Pictured where it is (off screen for a background tab); the model's tab never takes the front.
       const img = await this.picture(t);
       if (img.isEmpty()) throw new Error("The page could not be pictured; open the Browser pane beside the chat and try again.");
       return { dataUrl: img.toDataURL() };
@@ -431,9 +621,11 @@ export class BrowserPane {
     if (!/^https:\/\/[\w.-]+(:\d+)?(\/[\w.-]+)*$/.test(base)) throw new Error("A Moodle address like https://moodle.university.ac.il");
     const op = String(a.op ?? "");
     const host = new URL(base).host;
-    let t = this.tabs.find((x) => { if (x.partition) return false; try { return new URL(x.view.webContents.getURL()).host === host; } catch { return false; } });
+    const inst = this.instances.usedBy("model");
+    let t = this.tabs.find((x) => { if (x.partition || x.instance !== inst) return false; try { return new URL(x.view.webContents.getURL()).host === host; } catch { return false; } });
     if (!t || op === "signin") {
-      t = await this.open(`${base}/my/`, undefined, true);
+      // Signing in is the user's to do (a tab in front); reading is the model's (a tab in the background).
+      t = await this.open(`${base}/my/`, undefined, true, undefined, op === "signin" ? "user" : "agent", inst);
       await this.settle(t, 20_000);
       if (op === "signin") return { opened: true };
     }
@@ -490,7 +682,7 @@ export class BrowserPane {
     // The site's registrable part (panopto.tau.ac.il → tau.ac.il keeps its sign-in cookies, which often sit on the university's domain).
     const parts = u.hostname.split(".");
     const base = parts.slice(-(parts.at(-2)!.length <= 3 && parts.length > 2 ? 3 : 2)).join(".");
-    const all = await session.fromPartition(PARTITION).cookies.get({});
+    const all = await this.sessionOf(this.instances.usedBy("model")).cookies.get({});
     const mine = all.filter((c) => {
       const d = (c.domain ?? "").replace(/^\./, "");
       return d === u.hostname || u.hostname.endsWith(`.${d}`) || d.endsWith(`.${base}`) || d === base;
@@ -504,8 +696,9 @@ export class BrowserPane {
    * of the page is read, and nothing is typed or clicked.
    */
   private async stremio(op: string): Promise<{ opened?: boolean; key?: string | null }> {
+    const inst = this.instances.usedBy("model");
     const isStremio = (x: Tab) => {
-      if (x.partition) return false;
+      if (x.partition || x.instance !== inst) return false;
       try {
         return new URL(x.view.webContents.getURL()).origin === "https://web.stremio.com";
       } catch {
@@ -513,7 +706,7 @@ export class BrowserPane {
       }
     };
     if (op === "signin") {
-      await this.open("https://web.stremio.com/#/intro?form=login", undefined, true);
+      await this.open("https://web.stremio.com/#/intro?form=login", undefined, true, undefined, "user", inst);
       return { opened: true };
     }
     const t = this.tabs.find(isStremio);
@@ -529,9 +722,10 @@ export class BrowserPane {
 
   private async fabSearch(path: string): Promise<{ status: number; json?: unknown }> {
     if (!/^\/i\/listings\/search\?[\w%.=&+-]*$/.test(path)) throw new Error("Only Fab's listing search.");
-    let t = this.tabs.find((x) => !x.partition && /^https:\/\/www\.fab\.com\//.test(x.view.webContents.getURL()));
+    const inst = this.instances.usedBy("model");
+    let t = this.tabs.find((x) => !x.partition && x.instance === inst && /^https:\/\/www\.fab\.com\//.test(x.view.webContents.getURL()));
     if (!t) {
-      t = await this.open("https://www.fab.com/", undefined, true);
+      t = await this.open("https://www.fab.com/", undefined, true, undefined, "agent", inst);
       this.fabTab = t.id;
       await this.settle(t, 20_000);
     }
@@ -554,7 +748,8 @@ export class BrowserPane {
   private async picture(t: Tab): Promise<Electron.NativeImage> {
     const wc = t.view.webContents;
     const shown = !!this.bounds && t.id === this.active && this.win.contentView.children.includes(t.view);
-    if (shown) return wc.capturePage();
+    const parked = t.id === this.parkedId && !!this.helper && !this.helper.isDestroyed() && this.helper.contentView.children.includes(t.view);
+    if (shown || parked) return wc.capturePage();
     return this.painted(t, () => wc.capturePage(undefined, { stayHidden: true }));
   }
 
@@ -564,7 +759,8 @@ export class BrowserPane {
    */
   private async painted<T>(t: Tab, fn: () => Promise<T>): Promise<T> {
     const shown = !!this.bounds && t.id === this.active && this.win.contentView.children.includes(t.view);
-    if (shown) return fn();
+    const parked = t.id === this.parkedId && !!this.helper && !this.helper.isDestroyed() && this.helper.contentView.children.includes(t.view);
+    if (shown || parked) return fn();
     // Tested in Electron 33: a page outside the window or under KesherAI's page is clipped or shows over it, and a
     // hidden window paints nothing. A window placed off the screen (shown, never focused, not in the taskbar or
     // Alt+Tab) paints, so the tab is moved there for the picture and back again.
@@ -611,6 +807,95 @@ export class BrowserPane {
     const y = Math.round(Math.min(1, Math.max(0, fy)) * h);
     t.view.webContents.sendInputEvent({ type: "mouseDown", x, y, button: "left", clickCount: 1 });
     t.view.webContents.sendInputEvent({ type: "mouseUp", x, y, button: "left", clickCount: 1 });
+  }
+
+  /**
+   * One picture of a tab for the phone's live view, with the app's own capture (no debugger). A tab that is not on
+   * the computer's screen is kept painted off screen while the phone looks at it (`park`).
+   *
+   * @param id - The tab.
+   * @param maxWidth - The phone's picture width in device pixels.
+   * @returns The JPEG and the page's viewport in CSS pixels, or undefined.
+   */
+  async frame(id: number, maxWidth: number): Promise<{ jpg: Buffer; width: number; height: number } | undefined> {
+    const t = this.tabs.find((x) => x.id === id);
+    if (!t) return undefined;
+    if (this.parkedId !== id) this.park(id);
+    const shown = !!this.bounds && t.id === this.active && this.win.contentView.children.includes(t.view);
+    const size = shown ? this.bounds! : (this.bounds ?? BACKGROUND);
+    let img = await t.view.webContents.capturePage();
+    if (img.isEmpty()) return undefined;
+    if (img.getSize().width > maxWidth) img = img.resize({ width: Math.max(200, Math.round(maxWidth)), quality: "good" });
+    return { jpg: img.toJPEG(60), width: size.width, height: size.height };
+  }
+
+  /**
+   * One input event from the phone, with the app's own input (no debugger): a tap, a scroll, a key or text.
+   *
+   * @param id - The tab (the user's own: the phone's session never sends input to the model's tabs).
+   * @param ev - The event, in the page's CSS pixels (core remote-browser.ts `PaneInput`).
+   */
+  async input(id: number, ev: { kind?: unknown; x?: unknown; y?: unknown; dx?: unknown; dy?: unknown; key?: unknown; shift?: unknown; text?: unknown }): Promise<void> {
+    const t = this.tab(id);
+    if (t.owner !== "user") throw new Error("The phone controls the user's own tabs only.");
+    const wc = t.view.webContents;
+    const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v) : 0);
+    if (ev.kind === "tap") {
+      const at = { x: n(ev.x), y: n(ev.y) };
+      wc.sendInputEvent({ type: "mouseMove", ...at });
+      wc.sendInputEvent({ type: "mouseDown", ...at, button: "left", clickCount: 1 });
+      wc.sendInputEvent({ type: "mouseUp", ...at, button: "left", clickCount: 1 });
+    } else if (ev.kind === "wheel") {
+      // Electron's wheel deltas point the other way from the phone's scroll (positive scrolls up).
+      wc.sendInputEvent({ type: "mouseWheel", x: n(ev.x), y: n(ev.y), deltaX: -n(ev.dx), deltaY: -n(ev.dy), canScroll: true });
+    } else if (ev.kind === "key" && typeof ev.key === "string" && INPUT_KEYS[ev.key]) {
+      const keyCode = INPUT_KEYS[ev.key]!;
+      const modifiers: Array<"shift"> = ev.shift === true ? ["shift"] : [];
+      wc.sendInputEvent({ type: "keyDown", keyCode, modifiers });
+      if (ev.key === "Enter") wc.sendInputEvent({ type: "char", keyCode: "\r", modifiers });
+      wc.sendInputEvent({ type: "keyUp", keyCode, modifiers });
+    } else if (ev.kind === "text" && typeof ev.text === "string" && ev.text.length <= 2000) {
+      await wc.insertText(ev.text);
+    }
+  }
+
+  /** The page in front (its text and selection), for "To course": the tab the user looks at. */
+  async readFront(): Promise<unknown> {
+    return this.inPage(this.tab(), "readPage()");
+  }
+
+  /**
+   * Changes the browser instances (the pane's sheet and the phone's): add, rename, delete (its tabs close and its
+   * cookies, storage and cache are wiped), pick the one the model or the reader uses, Google sign-in compatibility.
+   *
+   * @param a - `op` and its fields (`id`, `name`, `color`, `kind`, `on`), checked here.
+   * @returns The new instance's id for `add`.
+   */
+  async instanceOp(a: Record<string, unknown>): Promise<{ id?: string }> {
+    const id = typeof a.id === "string" ? a.id : "";
+    const op = String(a.op ?? "");
+    let out: { id?: string } = {};
+    if (op === "add") out = { id: this.instances.add(String(a.name ?? ""), typeof a.color === "string" ? a.color : undefined, () => randomBytes(4).toString("hex")).id };
+    else if (op === "rename") this.instances.rename(id, { name: typeof a.name === "string" ? a.name : undefined, color: typeof a.color === "string" ? a.color : undefined });
+    else if (op === "delete") {
+      if (!this.instances.has(id)) throw new Error("There is no such instance.");
+      const partition = instancePartition(id);
+      this.instances.remove(id);
+      for (const tabId of this.book.inInstance(id)) this.close(tabId);
+      const ses = session.fromPartition(partition);
+      await ses.clearStorageData().then(() => ses.clearCache()).catch(() => undefined);
+      this.guarded.delete(partition);
+      if (this.chosen === id) this.chosen = DEFAULT_INSTANCE;
+    } else if (op === "use") {
+      if (!this.instances.has(id)) throw new Error("There is no such instance.");
+      this.chosen = id;
+      this.userTab(id);
+    } else if (op === "for") this.instances.use(a.kind === "reader" ? "reader" : "model", id);
+    else if (op === "google") this.instances.googleCompat = a.on !== false;
+    else throw new Error("Unknown instance step.");
+    this.file?.save(this.instances.toJSON());
+    this.emit();
+    return out;
   }
 
   /** Closes every tab (the app window is closing). */

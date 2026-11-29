@@ -12,7 +12,7 @@ import { isLocalRequest } from "../auth.js";
 import { builtInSensitiveHosts } from "../control-policy.js";
 import { addSite, listSites, removeSite, validateSiteHost } from "../site-permissions.js";
 import { browserDebugRoutes } from "./browser-debug.js";
-import { remoteBrowserRoutes } from "./remote-browser.js";
+import { remoteBrowserOwner, remoteBrowserRoutes } from "./remote-browser.js";
 
 /** Where the browser extension's files are: next to the installed app, or in the source tree. */
 export function extensionFolder(): string | undefined {
@@ -248,15 +248,23 @@ export async function browserRoutes(app: FastifyInstance, s: KesherServices): Pr
   /** The page in front in KesherAI's browser (its address, title, text and any selection), to save it to a course. */
   app.get("/api/browser/pane/page", (_req, reply) =>
     pane(reply, async () => {
-      const r = await s.browser.paneCall<{ url?: string; title?: string; text?: string; selection?: string }>("read");
+      // The user's tab in front (pane-read), not the model's own tab.
+      const r = await s.browser.paneCall<{ url?: string; title?: string; text?: string; selection?: string }>("pane-read");
       return { url: String(r?.url ?? ""), title: String(r?.title ?? ""), text: String(r?.text ?? ""), ...(r?.selection ? { selection: String(r.selection) } : {}) };
     }),
   );
-  app.post<{ Body: { cmd?: string; x?: number; y?: number; url?: string; what?: string; id?: number } }>("/api/browser/pane", (req, reply) => {
+  app.post<{ Body: { cmd?: string; x?: number; y?: number; url?: string; what?: string; id?: number | string; op?: string; name?: string; color?: string; kind?: string } }>("/api/browser/pane", (req, reply) => {
     const b = req.body ?? {};
     const cmd = String(b.cmd ?? "");
+    // Browser instances (own cookies and sign-ins each): only the owner (the computer or their paired phone) may
+    // add, rename, delete (which wipes its sign-ins) or pick one; the checks of each field are the pane's.
+    if (cmd === "instance") {
+      if (!remoteBrowserOwner(req)) return reply.code(403).send({ error: "Only the owner can change KesherAI's browser instances." });
+      const args = { op: String(b.op ?? ""), id: String(b.id ?? ""), name: String(b.name ?? "").slice(0, 40), color: String(b.color ?? ""), kind: String(b.kind ?? "") };
+      return pane(reply, async () => ({ ok: true, result: (await s.browser.paneCall("pane-instance", args)) ?? null }));
+    }
     if (!["tap", "go", "nav", "select", "close", "new"].includes(cmd)) return reply.code(400).send({ error: "Unknown command." });
-    const args = cmd === "tap" ? { x: Number(b.x), y: Number(b.y) } : cmd === "go" ? { url: String(b.url ?? "").slice(0, 4000) } : cmd === "nav" ? { what: String(b.what ?? "") } : { id: Number(b.id) };
+    const args = cmd === "tap" ? { x: Number(b.x), y: Number(b.y) } : cmd === "go" ? { url: String(b.url ?? "").slice(0, 4000) } : cmd === "nav" ? { what: String(b.what ?? "") } : cmd === "new" ? {} : { id: Number(b.id) };
     return pane(reply, async () => ({ ok: true, result: (await s.browser.paneCall(`pane-${cmd}`, args)) ?? null }));
   });
 

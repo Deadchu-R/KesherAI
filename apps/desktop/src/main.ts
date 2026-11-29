@@ -14,12 +14,13 @@ import { virtualCamera } from "./virtual-camera.js";
 import { app, BrowserWindow, shell, dialog, ipcMain, powerSaveBlocker, globalShortcut, Tray, Menu, Notification, nativeImage, desktopCapturer, powerMonitor, safeStorage, screen as displays } from "electron";
 import { join, resolve, sep } from "node:path";
 import { chmod, copyFile, readFile, rename, stat, writeFile } from "node:fs/promises";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { totalmem } from "node:os";
 import type { KesherServer } from "@kesher/core";
 import { SHORTCUTS, branding, shortcutKey, toAccelerator, type ShortcutMap } from "@kesher/shared";
 import { BrowserPane } from "./browser-pane.js";
+import { automationSwitches } from "./user-agent.js";
 import { connectComputer, forgetComputer, listComputers, openComputer } from "./computers.js";
 import { WORKER_PORT, workerHost } from "./worker.js";
 import { pasteText, readSelection } from "./text-keys.js";
@@ -490,21 +491,38 @@ function setupBrowserPane(win: BrowserWindow): void {
   const bridge = server.services.browser;
   // `remote`: the owner's phone drives the pane now ("Open the PC's browser"); the pane shows a note.
   const send = () => {
-    if (!win.isDestroyed() && pane) win.webContents.send("kesher:browser-state", { tabs: pane.list(), notice: pane.notice, remote: bridge.driving() });
+    if (!win.isDestroyed() && pane) win.webContents.send("kesher:browser-state", { ...pane.state(), remote: bridge.driving() });
   };
   bridge.onDriving = send;
-  pane = new BrowserPane(win, port, send, { attached: (id, t, painted) => bridge.attachCdpTab(id, t, painted), detached: (id) => bridge.detachCdpTab(id) });
+  // A switch that marks the app as automated (navigator.webdriver) would make sign-ins fail; KesherAI never sets one.
+  const automated = automationSwitches((n) => app.commandLine.hasSwitch(n));
+  if (automated.length) mainLog?.(`browser pane: started with ${automated.join(", ")}; web sites can tell the browser is automated`);
+  // The browser instances (names, colours, which one the model and the reader use) are kept next to the window state.
+  const instancesFile = join(app.getPath("userData"), "browser-instances.json");
+  const file = {
+    load: () => JSON.parse(readFileSync(instancesFile, "utf8")) as unknown,
+    save: (data: unknown) => writeFileSync(instancesFile, JSON.stringify(data, null, 2)),
+  };
+  pane = new BrowserPane(win, port, send, { attached: (id, t, painted) => bridge.attachCdpTab(id, t, painted), detached: (id) => bridge.detachCdpTab(id) }, file);
   const p = pane;
+  const navWhat = (w: unknown) => (w === "forward" ? "forward" : w === "reload" ? "reload" : w === "stop" ? "stop" : "back");
+  const idOf = (v: unknown) => (typeof v === "number" && Number.isInteger(v) ? v : undefined);
   // The model's browser tools and the phone's view of the pane go through the core's browser bridge.
   server.services.browser.attachPane(async (action, a) => {
-    if (action === "pane-state") return { tabs: p.list(), notice: p.notice, remote: bridge.driving() };
+    if (action === "pane-state") return { ...p.state(), remote: bridge.driving() };
     if (action === "pane-shot") return p.shot();
     if (action === "pane-tap") return p.tap(Number(a.x), Number(a.y));
-    if (action === "pane-go") return (await p.open(String(a.url ?? ""), undefined, !p.list().length), true);
-    if (action === "pane-nav") return p.nav(a.what === "forward" ? "forward" : a.what === "reload" ? "reload" : a.what === "stop" ? "stop" : "back");
+    if (action === "pane-go") return (await p.userOpen(String(a.url ?? ""), idOf(a.id)), true);
+    if (action === "pane-nav") return p.nav(navWhat(a.what), idOf(a.id));
     if (action === "pane-select") return p.select(Number(a.id));
     if (action === "pane-close") return p.close(Number(a.id));
-    if (action === "pane-new") return (p.newTab(), true);
+    if (action === "pane-new") return p.newTab(undefined, { instance: typeof a.instance === "string" ? a.instance : undefined }).id;
+    if (action === "pane-user-tab") return p.userTab(typeof a.instance === "string" ? a.instance : undefined);
+    if (action === "pane-frame") return p.frame(Number(a.id), Number(a.width) || 780);
+    if (action === "pane-input") return p.input(Number(a.id), (a.ev ?? {}) as Record<string, unknown>);
+    if (action === "pane-park") return p.park(idOf(a.id) ?? 0);
+    if (action === "pane-read") return p.readFront();
+    if (action === "pane-instance") return p.instanceOp(a);
     return p.run(action, a);
   });
   win.on("closed", () => {
@@ -799,13 +817,13 @@ ipcMain.handle("kesher:text-paste", async (event, text: unknown) => {
 ipcMain.handle("kesher:browser", async (event, cmd: unknown, arg: unknown) => {
   if (!fromApp(event) || !pane) return { error: "Not allowed." };
   try {
-    if (cmd === "state") return { tabs: pane.list(), notice: pane.notice };
+    if (cmd === "state") return pane.state();
     if (cmd === "bounds") {
       const b = arg as { x?: unknown; y?: unknown; width?: unknown; height?: unknown } | null;
       pane.setBounds(b && [b.x, b.y, b.width, b.height].every((v) => typeof v === "number" && Number.isFinite(v)) ? { x: b.x as number, y: b.y as number, width: b.width as number, height: b.height as number } : null);
       return true;
     }
-    if (cmd === "go" && typeof arg === "string" && arg.length < 4000) return (await pane.open(arg, undefined, !pane.list().length), true);
+    if (cmd === "go" && typeof arg === "string" && arg.length < 4000) return (await pane.userOpen(arg), true);
     if (cmd === "nav" && (arg === "back" || arg === "forward" || arg === "reload" || arg === "stop")) return pane.nav(arg);
     if (cmd === "select" && typeof arg === "number") return pane.select(arg);
     if (cmd === "close" && typeof arg === "number") return pane.close(arg);
@@ -813,6 +831,8 @@ ipcMain.handle("kesher:browser", async (event, cmd: unknown, arg: unknown) => {
     // A page in a new private tab (fresh in-memory session, cleared on close); http(s) only, checked in the pane.
     if (cmd === "private") return (await pane.openPrivate(arg), true);
     if (cmd === "dismiss") return ((pane.notice = ""), true);
+    // Browser instances: add, rename, delete (wipes its sign-ins), use, pick for the model or the reader, Google compatibility.
+    if (cmd === "instance" && arg && typeof arg === "object") return await pane.instanceOp(arg as Record<string, unknown>);
     return { error: "Unknown command." };
   } catch (err) {
     return { error: (err as Error).message };
