@@ -47,6 +47,9 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
   return Promise.race([p, new Promise<never>((_, reject) => (t = setTimeout(() => reject(new Error("timed out")), ms)))]).finally(() => clearTimeout(t));
 }
 
+/** The model's answer while the owner drives the pane from their phone (remote-browser.ts). */
+export const USER_DRIVING_MESSAGE = "The user is using this tab: they are controlling KesherAI's browser from their phone right now. Do not use the browser until they end it; tell the user what you need and wait.";
+
 /** Sends the agent's browser commands to KesherAI's own pane or to the user's browser (the extension). */
 export class BrowserBridge {
   private socket: BridgeSocket | undefined;
@@ -207,6 +210,7 @@ export class BrowserBridge {
     this.cdpTabs.get(tabId)?.dispose();
     const page = new CdpPage(transport, painted);
     this.cdpTabs.set(tabId, page);
+    this.cdpRaw.set(tabId, { transport, painted: painted ?? ((fn) => fn()) });
     void page.enable();
   }
 
@@ -214,6 +218,41 @@ export class BrowserBridge {
   detachCdpTab(tabId: number): void {
     this.cdpTabs.get(tabId)?.dispose();
     this.cdpTabs.delete(tabId);
+    this.cdpRaw.delete(tabId);
+  }
+
+  /** Each pane tab's own CDP connection and capture helper, for the phone's live view (remote-browser.ts). */
+  private cdpRaw = new Map<number, { transport: CdpTransport; painted: <T>(fn: () => Promise<T>) => Promise<T> }>();
+
+  /**
+   * A pane tab's CDP connection, for the user's own live view from the phone (never for the model's tools).
+   *
+   * @param tabId - The pane's tab id.
+   * @returns The connection and its capture helper, or undefined while the tab has no debugger.
+   */
+  paneCdp(tabId: number): { transport: CdpTransport; painted: <T>(fn: () => Promise<T>) => Promise<T> } | undefined {
+    return this.cdpRaw.get(tabId);
+  }
+
+  /** Who drives the pane from their phone now ("Open the PC's browser"), or undefined. */
+  private drivingNow: { device: string; tabId: number; since: number } | undefined;
+  /** Called when that changes (the desktop app shows its note on the pane). */
+  onDriving: () => void = () => undefined;
+
+  /**
+   * The owner's phone started or ended driving the pane: while it does, the model's browser tools are refused on the
+   * pane ({@link USER_DRIVING_MESSAGE}), so the two never act on the same page at once.
+   *
+   * @param d - The phone's name and the tab, or undefined when it ends.
+   */
+  setDriving(d: { device: string; tabId: number } | undefined): void {
+    this.drivingNow = d ? { ...d, since: Date.now() } : undefined;
+    this.onDriving();
+  }
+
+  /** @returns Who drives the pane from their phone now, or undefined. */
+  driving(): { device: string; tabId: number; since: number } | undefined {
+    return this.drivingNow;
   }
 
   /** The pane's tab a call means: its `tabId`, or the one in front. */
@@ -257,6 +296,7 @@ export class BrowserBridge {
       return this.guarded("cdp", () => fn(p, tabId), signal);
     }
     if (!this.pane) throw new Error("This tool needs KesherAI's own browser, which runs in the desktop app.");
+    if (this.drivingNow) throw new Error(USER_DRIVING_MESSAGE);
     const tabId = await this.paneTabId(input, signal);
     const page = this.cdpTabs.get(tabId);
     if (!page) throw new Error("KesherAI cannot inspect this tab now (are its developer tools open? close them and try again).");
@@ -451,6 +491,7 @@ export class BrowserBridge {
     // KesherAI's own pane first (the user watches it there); the user's browser when asked for, or without a pane.
     const pane = this.pane;
     if (pane && (args.browser !== "chrome" || !this.socket)) {
+      if (this.drivingNow) return Promise.reject(new Error(USER_DRIVING_MESSAGE));
       const { browser: _b, ...rest } = args;
       return this.guarded(action, () => pane(action, rest) as Promise<T>, signal);
     }

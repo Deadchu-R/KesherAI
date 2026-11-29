@@ -2425,6 +2425,29 @@ main h1[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
 .browser-area img { display: block; width: 100%; height: auto; cursor: pointer; touch-action: manipulation; }
 .browser-empty { padding: 10px 4px; line-height: 1.5; }
 .browser-notice { margin: 0; }
+/* "Open the PC's browser" (core remote-browser.ts, board remote-browser.json): the phone's entry, the desktop's note while
+   the phone drives the pane, and the phone's full-screen live view with its banner, bar, picture and key row. */
+.browser-remote-open { align-self: flex-start; font-size: .85em; }
+.browser-remote-note { margin: 0; padding: 6px 10px; border-radius: 8px; background: rgba(217,162,27,.14); border: 1px solid rgba(217,162,27,.55); }
+.browser-page { display: flex; flex-direction: column; gap: 10px; min-height: 0; height: 100%; }
+.browser-page > .browser-pane { flex: 1 1 auto; }
+.browser-remote-start { align-self: flex-start; font-size: 1em; padding: 10px 16px; }
+.rbrowser { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: var(--bg, #0f1420); padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+.rbrowser-banner { display: flex; align-items: center; gap: 8px; padding: 8px 10px; background: rgba(217,162,27,.18); border-bottom: 1px solid rgba(217,162,27,.6); font-size: .9em; font-weight: 600; }
+.rbrowser-banner .grow { flex: 1; min-width: 0; }
+.rbrowser-bar { display: flex; align-items: center; gap: 4px; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+.rbrowser-bar input { flex: 1; min-width: 0; font-size: 16px; padding: 6px 10px; border-radius: 999px; }
+.rbrowser-bar .icon-btn.on { background: var(--raised); color: var(--text); }
+.rbrowser-error { margin: 4px 10px; }
+.rbrowser-view { flex: 1; min-height: 0; overflow: auto; background: #fff; }
+.rbrowser-view img { display: block; max-width: none; height: auto; touch-action: none; user-select: none; -webkit-user-select: none; }
+.rbrowser-view.zoomed img { touch-action: pan-x pan-y; }
+.rbrowser-wait { padding: 16px; color: #555; }
+.rbrowser-keys { display: flex; gap: 4px; padding: 6px 8px; border-top: 1px solid var(--border); background: var(--panel, rgba(255,255,255,.06)); }
+.rbrowser-keys button { flex: 1; min-width: 0; padding: 8px 0; font-size: 1.05em; }
+.rbrowser-keys .link { flex: none; padding: 8px 6px; font-size: .85em; }
+/* The phone's keyboard types into this; it must stay in the viewport and focusable (iOS), just not seen. */
+.rbrowser-input { position: fixed; bottom: 0; left: 0; width: 1px; height: 1px; opacity: 0; border: 0; padding: 0; font-size: 16px; }
 /* The model's browser actions: the "doing now" strip with Stop, and its log (wraps on a 390 px phone, never cut). */
 .browser-activity { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 8px; background: var(--panel-2, rgba(127,127,127,.12)); font-size: .85em; }
 .browser-activity.on { outline: 1px solid var(--accent, #4a8); }

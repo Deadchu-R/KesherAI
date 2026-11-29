@@ -109,7 +109,7 @@ interface PwPage {
   route(url: string, h: (r: PwRoute) => Promise<void>): Promise<void>;
   addInitScript(fn: string | ((a: { locale: string; phone: boolean }) => void), arg?: { locale: string; phone: boolean }): Promise<void>;
   evaluate(expression: string): Promise<unknown>;
-  routeWebSocket(url: RegExp, handler: (ws: { send(message: string): void }) => void): Promise<void>;
+  routeWebSocket(url: RegExp, handler: (ws: { send(message: string | Buffer): void }) => void): Promise<void>;
   goto(url: string, o?: { waitUntil?: string; timeout?: number }): Promise<unknown>;
   waitForTimeout(ms: number): Promise<void>;
   locator(sel: string): { first(): PwLocator };
@@ -254,6 +254,11 @@ async function shoot(browser: PwBrowser, base: string, job: DesignJob, hubBase?:
     }
     // Playwright tries the route added last first: the file's mocks go in first so a board's own win.
     await addMocks(page, job.mocks);
+    // Live sockets (the phone's view of the PC's browser): answered with the board's messages as soon as they open.
+    for (const w of job.ws ?? [])
+      await page.routeWebSocket(new RegExp(`${w.path.replace(/[/-]/g, "\\$&")}(\\?|$)`), (ws) => {
+        for (const m of w.messages) ws.send("json" in m ? JSON.stringify(m.json) : Buffer.from(m.base64, "base64"));
+      });
     await page.goto(`${hub ? hubBase : base}/${hub && job.route.startsWith("/") ? job.route.slice(1) : job.route}`, { waitUntil: "load", timeout: 30_000 });
     await page.waitForTimeout(1200);
     for (const s of job.steps) await runStep(page, s);

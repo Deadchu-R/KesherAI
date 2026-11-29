@@ -17,6 +17,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { BaseWindow, type BrowserWindow, WebContentsView, session, shell } from "electron";
 import type { CdpTransport } from "@kesher/core";
+import { chromeUserAgent } from "./user-agent.js";
 import { PrivateSessions, isPrivatePartition, isThirdParty, privatePartition, privateUrl } from "./private-session.js";
 
 /**
@@ -121,8 +122,10 @@ export class BrowserPane {
   /** The open private partitions, to clear each one when its last tab closes. */
   private privates = new PrivateSessions();
 
-  /** The same rules in every session of the pane: no permissions, no downloads (the user is told). */
+  /** The same rules in every session of the pane: a Chrome user agent, no permissions, no downloads (the user is told). */
   private guardSession(ses: Electron.Session): void {
+    // A plain Chrome user agent (no "Electron/…"), so Google and similar sites let the user sign in (user-agent.ts).
+    ses.setUserAgent(chromeUserAgent(ses.getUserAgent()));
     ses.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
     ses.setPermissionCheckHandler(() => false);
     ses.on("will-download", (event, item) => {

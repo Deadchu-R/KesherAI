@@ -21,6 +21,7 @@ const LIST_PAGES: Readonly<Record<string, { he: string; en: string }>> = {
 
 // --- Group 4: tools with their own editing. Each page loads lazily, only when its card is opened (PagePanel.tsx). ---
 const TOOL_PAGES: Readonly<Record<string, { he: string; en: string }>> = {
+  browser: { he: "דפדפן", en: "Browser" },
   translate: { he: "תרגום", en: "Translate" },
   compare: { he: "השוואה", en: "Compare" },
   pipelines: { he: "צינורות", en: "Pipelines" },

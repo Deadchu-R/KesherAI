@@ -119,6 +119,14 @@ const boardSchema = z.object({
   steps: z.array(stepSchema).max(60).default([]),
   phoneSteps: z.array(stepSchema).max(60).optional(),
   nativeRec: nativeRecSchema.optional(),
+  /**
+   * A live WebSocket the page opens, answered with these messages in order (the phone's live view of the PC's browser:
+   * `json` is sent as text, `base64` as a binary frame such as a JPEG).
+   */
+  ws: z.array(z.object({
+    path: z.string().regex(/^\/api\/[\w/-]{1,100}$/),
+    messages: z.array(z.union([z.object({ json: z.record(z.string(), z.unknown()) }).strict(), z.object({ base64: z.string().max(300_000).regex(/^[A-Za-z0-9+/=]*$/) }).strict()])).max(10),
+  }).strict()).max(4).optional(),
 });
 const fileSchema = z.object({
   group: z.string().min(1).max(80),
@@ -163,6 +171,8 @@ export interface DesignJob {
   hub?: HubSeed;
   /** The phone app's native recorder, faked for the page (phone boards of a background recording). */
   nativeRec?: DesignNativeRec;
+  /** Live WebSockets answered with fixed messages (see the board schema's `ws`). */
+  ws?: Array<{ path: string; messages: Array<{ json: Record<string, unknown> } | { base64: string }> }>;
 }
 
 /** The element a board shoots alone at this size (`shot` is one selector, or one per size), if any. */
@@ -241,6 +251,7 @@ export function parseScenarioFile(text: string, file: string): DesignJob[] {
         target,
         ...(target === "hub" ? { hub: hubSeedSchema.parse(resolveTimes(b.hub ?? f.hub ?? {}, now)) } : {}),
         ...(b.nativeRec ? { nativeRec: b.nativeRec } : {}),
+        ...(b.ws ? { ws: b.ws } : {}),
       });
     }
   }

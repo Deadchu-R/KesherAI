@@ -12,6 +12,7 @@ import { isLocalRequest } from "../auth.js";
 import { builtInSensitiveHosts } from "../control-policy.js";
 import { addSite, listSites, removeSite, validateSiteHost } from "../site-permissions.js";
 import { browserDebugRoutes } from "./browser-debug.js";
+import { remoteBrowserRoutes } from "./remote-browser.js";
 
 /** Where the browser extension's files are: next to the installed app, or in the source tree. */
 export function extensionFolder(): string | undefined {
@@ -261,6 +262,9 @@ export async function browserRoutes(app: FastifyInstance, s: KesherServices): Pr
 
   // The pane's Debug drawer: console, network, elements, view, "Try my change", recordings.
   await browserDebugRoutes(app, s);
+
+  // "Open the PC's browser": the owner's phone drives the pane live (remote-browser.ts).
+  await remoteBrowserRoutes(app, s.browser);
 
   app.get<{ Querystring: { key?: string; browser?: string; version?: string; features?: string } }>("/api/browser/connect", { websocket: true }, (socket, req) => {
     const origin = String(req.headers.origin ?? "");

@@ -4,6 +4,7 @@ import { desktop } from "./library";
 import { getLocale, he$ } from "./i18n";
 import { SaveToCourse, type WebClip } from "./SaveToCourse";
 import { BrowserDebug } from "./BrowserDebug";
+import { RemoteBrowserView } from "./RemoteBrowserView";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -77,6 +78,8 @@ export function actionWord(tool: string): string {
 interface PaneState {
   tabs: PaneTab[];
   notice: string;
+  /** The owner's phone drives the pane now ("Open the PC's browser", core remote-browser.ts). */
+  remote?: { device: string; since: number };
 }
 
 /**
@@ -89,6 +92,8 @@ interface PaneState {
 export function BrowserPanel() {
   // The pane is the computer's own app window; another computer's window or the phone sees pictures of it.
   const native = isRemote() ? undefined : desktop()?.browser;
+  /** The phone's full-screen live view of the pane (RemoteBrowserView). */
+  const [remoteOpen, setRemoteOpen] = useState(false);
   const [st, setSt] = useState<PaneState>({ tabs: [], notice: "" });
   const [error, setError] = useState("");
   const [clip, setClip] = useState<WebClip | null>(null);
@@ -264,6 +269,13 @@ export function BrowserPanel() {
         <button type="button" className={`icon-btn${debugOpen ? " on" : ""}`} disabled={!active} aria-pressed={debugOpen} aria-label={L("ניפוי באגים: קונסול, רשת ורכיבים", "Debug: console, network and elements")} title={L("ניפוי באגים: קונסול, רשת ורכיבים", "Debug: console, network and elements")} onClick={() => setDebugOpen(!debugOpen)}>🐞</button>
         <button type="button" className="browser-to-course" disabled={!active} title={L("שמירת הדף, או מה שסימנת בו, לקורס", "Save the page, or what you selected on it, to a course")} onClick={() => void toCourse()}>🎓 {L("לקורס", "To course")}</button>
       </form>
+      {st.remote && (
+        <p className="browser-remote-note small" role="status" dir="auto">📱 {L(`הטלפון (${st.remote.device}) שולט עכשיו בדפדפן הזה. המודל מחכה עד שהשליטה תסתיים.`, `The phone (${st.remote.device}) is controlling this browser now. The model waits until it ends.`)}</p>
+      )}
+      {isRemote() && (
+        <button type="button" className="browser-remote-open" onClick={() => setRemoteOpen(true)}>🖥 {L("פתח את הדפדפן של המחשב", "Open the PC's browser")}</button>
+      )}
+      {remoteOpen && <RemoteBrowserView onEnd={() => setRemoteOpen(false)} />}
       {st.notice && (
         <p className="muted small browser-notice">
           {st.notice} <button type="button" className="link" onClick={() => void cmd("dismiss")}>{L("הבנתי", "OK")}</button>

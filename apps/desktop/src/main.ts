@@ -487,15 +487,17 @@ let pane: BrowserPane | undefined;
 function setupBrowserPane(win: BrowserWindow): void {
   const port = server?.services.config.port;
   if (!server || !port) return;
-  const send = () => {
-    if (!win.isDestroyed() && pane) win.webContents.send("kesher:browser-state", { tabs: pane.list(), notice: pane.notice });
-  };
   const bridge = server.services.browser;
+  // `remote`: the owner's phone drives the pane now ("Open the PC's browser"); the pane shows a note.
+  const send = () => {
+    if (!win.isDestroyed() && pane) win.webContents.send("kesher:browser-state", { tabs: pane.list(), notice: pane.notice, remote: bridge.driving() });
+  };
+  bridge.onDriving = send;
   pane = new BrowserPane(win, port, send, { attached: (id, t, painted) => bridge.attachCdpTab(id, t, painted), detached: (id) => bridge.detachCdpTab(id) });
   const p = pane;
   // The model's browser tools and the phone's view of the pane go through the core's browser bridge.
   server.services.browser.attachPane(async (action, a) => {
-    if (action === "pane-state") return { tabs: p.list(), notice: p.notice };
+    if (action === "pane-state") return { tabs: p.list(), notice: p.notice, remote: bridge.driving() };
     if (action === "pane-shot") return p.shot();
     if (action === "pane-tap") return p.tap(Number(a.x), Number(a.y));
     if (action === "pane-go") return (await p.open(String(a.url ?? ""), undefined, !p.list().length), true);
@@ -507,6 +509,7 @@ function setupBrowserPane(win: BrowserWindow): void {
   });
   win.on("closed", () => {
     server?.services.browser.attachPane(undefined);
+    bridge.onDriving = () => undefined;
     p.destroy();
     pane = undefined;
   });

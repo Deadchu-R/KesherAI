@@ -93,6 +93,14 @@ Finish one category, release it as a set, then the next. PC agents take the smal
    Research r-20261129-05 (Gemini, 29.11) came back thin (no tasks, weak sources): redo on Antigravity with Roee's Run tap,
    or split it into 3 small asks (remote MCP OAuth for a desktop client; .mcpb; Claude Code plugin layout).
 9. **Phone & hub**
+   - ✅ (29.11) "פתח את הדפדפן של המחשב / Open the PC's browser": the owner's paired phone drives KesherAI's browser pane
+     live (CDP screencast ≤10 fps, only while visible; taps, swipes, text via insertText incl. Hebrew, keys, address,
+     back/reload, 2× zoom), never logged; the model's browser tools wait while it does; the desktop pane shows a note;
+     Chrome user agent without "Electron" so Google sign-in works; Browser tile in All tools (#/browser, also in the chat).
+     `packages/core/src/remote-browser.ts`, `routes/remote-browser.ts`, `browser-bridge.ts`, `apps/desktop/src/user-agent.ts`,
+     `browser-pane.ts`, `main.ts`, `apps/web/src/RemoteBrowserView.tsx`, `pages/BrowserPage.tsx`, `BrowserPanel.tsx`;
+     tests `remote-browser.test.ts`, `user-agent.test.ts`; board `tools/design/scenarios/remote-browser.json`.
+   - ⬜ Check on Roee's phone: sign in to Google in the pane from the phone (Hebrew keyboard, 2FA prompt).
    - ✅ (29.11) Every ask reaches the phone with THE QUESTION and answer buttons (one-time codes, 15 min, single use,
      phone unlocked): Antigravity / Claude Code waiting for Run → "▶ הרץ / Not now" through answerRun (also the first
      wait, not only next-in-line); approvals (commands, downloads, consent) → Approve / Deny; ask_user (≤3 options) and
