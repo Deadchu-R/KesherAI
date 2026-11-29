@@ -37,7 +37,7 @@ Longer-term plans are in [FUTURE_FEATURES.md](FUTURE_FEATURES.md); research in [
 8. ⬜ Everything above done → keep going down the category order (4: task inbox and agents on the PC incl. the
    dispatcher, 5: live scene view, 6: game engines, 7: travel, …) without stopping (Roee 21:54).
 
-- ⬜ Chat checks share the GPU with the run guard's rescue hints (29.11: 15/15 but 374 s vs 181 s — two OpenCode Go
+- ✅ Chat checks share the GPU with the run guard's rescue hints (29.11: 15/15 but 374 s vs 181 s — two OpenCode Go
   tasks were being rescued by the local Qwen at the same time; 55-62 tok/s, so the engine itself was fine). While checks
   run: hold rescues (or send them to the free cloud models), and record "the card was busy" on the result when it was.
 - ⬜ GhostCLI paid month until ~mid-January (not a trial). Success by hour so far (42 tries, Israel time): 18-21 best

@@ -212,7 +212,7 @@ export function opencodeCoder(p: { config: KesherConfig; registry: ProviderRegis
  *
  * @param p - The config, the providers, the free cloud pool, which local chat model is loaded now and the watchdog's model.
  */
-export function inboxHelpers(p: { config: KesherConfig; registry: ProviderRegistry; freeCloud?: FreeCloudPool; localChat?: () => string | undefined; watchdog?: WatchdogModel }): NonNullable<TaskInboxDeps["helpers"]> {
+export function inboxHelpers(p: { config: KesherConfig; registry: ProviderRegistry; freeCloud?: FreeCloudPool; localChat?: () => string | undefined; watchdog?: WatchdogModel; checksBusy?: () => boolean; onLocalOverlap?: () => void }): NonNullable<TaskInboxDeps["helpers"]> {
   const run = async (turn: ModelTurn, o: { system: string; prompt: string; signal: AbortSignal }): Promise<string> => {
     const signal = AbortSignal.any([o.signal, AbortSignal.timeout(60_000)]);
     const r = await turn({ messages: [{ role: "system", content: o.system }, { role: "user", content: o.prompt }], tools: [] }, signal, () => undefined);
@@ -221,12 +221,14 @@ export function inboxHelpers(p: { config: KesherConfig; registry: ProviderRegist
   return {
     ask: async (o) => {
       const local = p.localChat?.();
-      if (local) {
+      if (local && !p.checksBusy?.()) {
         try {
           return { text: await run(modelTurnFor(p.registry, local, { temperature: 0.2 }, "helper"), o), model: local };
         } catch {
           // Not loaded after all or busy: the free cloud helpers next.
         }
+      } else if (local && p.checksBusy?.()) {
+        p.onLocalOverlap?.();
       }
       const pool = p.freeCloud;
       if (!pool?.candidates("background").length) return undefined;
