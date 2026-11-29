@@ -3,6 +3,10 @@ import assert from "node:assert/strict";
 import { ProviderRegistry } from "@kesher/providers";
 import { GpuGuard, GUARD_DEFAULTS, parseSmi, shouldCool, type GuardConfig } from "./gpu-guard.js";
 
+// These tests are about the graphics card: the processor limits (on by default since 29.11) are off, so the test
+// machine's own load or temperature can never hold a request and hang the file (CI timed out on it).
+const NO_CPU: GuardConfig = { ...GUARD_DEFAULTS, maxCpuPercent: 0, maxCpuTemp: 0 };
+
 const SMI = "0, NVIDIA GeForce RTX 3090, 71, 98, 20480, 24576, 310.52, 350.00\n1, NVIDIA GeForce RTX 4070, 55, 3, 900, 12282, [N/A], [N/A]\n";
 
 test("parseSmi reads every card, and leaves out power a card does not report", () => {
@@ -25,7 +29,7 @@ test("shouldCool starts at the limit and ends only under the resume temperature"
 
 test("hot card holds new work until it cools; pause holds it too", async () => {
   let temp = 90;
-  const cfg: GuardConfig = { ...GUARD_DEFAULTS, unloadAfterMinutes: 0 };
+  const cfg: GuardConfig = { ...NO_CPU, unloadAfterMinutes: 0 };
   const notes: string[] = [];
   const guard = new GpuGuard(() => cfg, async () => `0, RTX, ${temp}, 50, 1000, 24000, 200, 350`, (t) => notes.push(t));
   await guard.check();
@@ -59,7 +63,7 @@ test("hot card holds new work until it cools; pause holds it too", async () => {
 test("an idle model is unloaded and comes back by itself on the next request", async () => {
   let loaded = true;
   let reloads = 0;
-  const cfg: GuardConfig = { ...GUARD_DEFAULTS, unloadAfterMinutes: 1 };
+  const cfg: GuardConfig = { ...NO_CPU, unloadAfterMinutes: 1 };
   const guard = new GpuGuard(() => cfg, async () => { throw new Error("no nvidia-smi"); });
   guard.add({ name: "chat model", providers: ["llamacpp"], loaded: () => loaded, unload: async () => void (loaded = false), reload: async () => void ((loaded = true), reloads++), pids: () => [] });
   await guard.check();
@@ -84,7 +88,7 @@ function ago(guard: GpuGuard, ms: number): void {
 }
 
 test("load on demand: each engine has its own idle time, 0 keeps it, and busy or running work is never unloaded", async () => {
-  const cfg: GuardConfig = { ...GUARD_DEFAULTS, enabled: false, unloadAfterMinutes: 10 };
+  const cfg: GuardConfig = { ...NO_CPU, enabled: false, unloadAfterMinutes: 10 };
   const guard = new GpuGuard(() => cfg, async () => { throw new Error("no nvidia-smi"); });
   const state = { chat: true, embed: true, comfy: true, keep: true };
   let embedBusy = true;
@@ -161,7 +165,7 @@ test("memory, processor and processor temperature limits hold new work, with roo
   assert.equal(systemHold({ ramUsed: 4 * GB, ramTotal: 16 * GB, cpu: 10, cpuTemp: 77 }, cfg, "was"), undefined);
   let mem = { used: 15.5 * GB, total: 16 * GB };
   const notes: string[] = [];
-  const g = new GpuGuard(() => ({ ...GUARD_DEFAULTS, maxRamPercent: 90 }), async () => { throw new Error("no card"); }, (t) => notes.push(t), async () => undefined, () => mem);
+  const g = new GpuGuard(() => ({ ...NO_CPU, maxRamPercent: 90 }), async () => { throw new Error("no card"); }, (t) => notes.push(t), async () => undefined, () => mem);
   await g.check();
   assert.match(g.status().systemHold ?? "", /memory/);
   const started = g.before("local");
@@ -179,7 +183,7 @@ test("memory, processor and processor temperature limits hold new work, with roo
 
 test("othersBusy: the card working hard with none of our work running means another program uses it", async () => {
   let util = 90;
-  const g = new GpuGuard(() => ({ ...GUARD_DEFAULTS }), async () => `0, RTX, 60, ${util}, 1000, 24000, 200, 350`);
+  const g = new GpuGuard(() => ({ ...NO_CPU }), async () => `0, RTX, 60, ${util}, 1000, 24000, 200, 350`);
   await g.check();
   assert.equal(g.othersBusy(), true);
   util = 10;
@@ -188,7 +192,7 @@ test("othersBusy: the card working hard with none of our work running means anot
 });
 
 test("load on demand: work that starts while an earlier engine unloads keeps the next one loaded (scan 171)", async () => {
-  const cfg: GuardConfig = { ...GUARD_DEFAULTS, enabled: false };
+  const cfg: GuardConfig = { ...NO_CPU, enabled: false };
   const guard = new GpuGuard(() => cfg, async () => { throw new Error("no nvidia-smi"); });
   const state = { comfy: true, embed: true };
   let embedBusy = false;
