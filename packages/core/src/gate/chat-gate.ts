@@ -17,7 +17,25 @@ import { classifyMessage, lightTools, type GateDecision } from "./classify.js";
 import { gateModelTurn } from "./gate-turn.js";
 import { MEDIA_KINDS, type ManifestEntry } from "./manifest.js";
 import { askPlan, planOrder, type GatePlan } from "./plan.js";
-import { PlanRunner, type PlanRunnerDeps } from "./plan-runner.js";
+import { PlanRunner, type GateActionResult, type PlanRunnerDeps } from "./plan-runner.js";
+import { translateInput } from "./translate-in.js";
+
+/** Seconds a new plan waits before its first step, so its order can still be changed on the card. */
+export const PLAN_START_DELAY_MS = 8000;
+
+/** A plan step scheduled for later (the unified Scheduled list, apps/web chat/ScheduledList.tsx). */
+export interface GateScheduled {
+  /** The plan's id (one waiting step per plan). */
+  id: string;
+  chatId: string;
+  stepId: string;
+  /** What the step makes. */
+  title: string;
+  kind: GatePlanStep["kind"];
+  /** When it starts (ms since 1970); none for "when the game / heavy app closes". */
+  due?: number;
+  afterFree: boolean;
+}
 
 /** The gate's settings (config `gate`). */
 export interface GateSettings {
@@ -65,6 +83,8 @@ export interface ChatGateDeps {
   pc: GatePc;
   /** Translates one sentence into Hebrew (the translator), when there is one. */
   translate?(sentence: string, signal: AbortSignal): Promise<string>;
+  /** Time before a plan's first step (ms; default {@link PLAN_START_DELAY_MS}; tests pass 0). */
+  planStartDelayMs?: number;
   log?(line: string): void;
 }
 
@@ -149,6 +169,20 @@ export class ChatGate {
   }
 
   /**
+   * The input translator for a message, when `gate.translate` is on and the user wrote Hebrew: the gate's model puts
+   * it into English for the big model (translate-in.ts; code, paths and names kept as written).
+   *
+   * @param userText - The user's message.
+   * @returns The translator (undefined English: send the message as written), or undefined.
+   */
+  inputTranslatorFor(userText: string): ((signal: AbortSignal) => Promise<string | undefined>) | undefined {
+    const s = this.deps.settings();
+    const ask = this.deps.ask();
+    if (!s.on || !s.translate || !ask || this.deps.paused() || !hasHebrew(userText)) return undefined;
+    return (signal) => translateInput(ask, userText, signal);
+  }
+
+  /**
    * Plans a multi-model job and starts it: the planner writes the plan, the runner goes step by step in the
    * background, and the returned turn is the chat's answer now (the plan in a few lines, marked as the gate's).
    *
@@ -176,9 +210,13 @@ export class ChatGate {
       unload: (entry) => (MEDIA_KINDS.has(entry.kind) ? unloadMedia() : unloadMain()),
       run: (step, inputs, sig) => chat.runStep(step, inputs, sig),
       emit: (update, line) => chat.emit(planId, update, line),
+      models: () => models,
+      // In the chat a busy PC waits for the user's choice (smaller model / wait / schedule) instead of starting alone.
+      holdWhenBusy: true,
+      startDelayMs: this.deps.planStartDelayMs ?? PLAN_START_DELAY_MS,
     });
     this.plans.set(planId, { chatId: chat.chatId, runner });
-    // It runs after this turn's answer is posted; the chat stays free meanwhile.
+    // It runs after this turn's answer is posted (its first step after a short delay, for reordering); the chat stays free.
     setTimeout(() => {
       void runner.start().catch((e: Error) => this.deps.log?.(`gate: plan ${planId} failed: ${e.message}`)).finally(() => this.plans.delete(planId));
     }, 0);
@@ -212,11 +250,90 @@ export class ChatGate {
     return !!p && p.chatId === chatId && p.runner.skip(stepId);
   }
 
+  /** A running plan of a chat, or undefined. */
+  private runner(chatId: string, planId: string): PlanRunner | undefined {
+    const p = this.plans.get(planId);
+    return p && p.chatId === chatId ? p.runner : undefined;
+  }
+
+  /**
+   * Changes the order of a plan's steps before it starts.
+   *
+   * @returns Done, or why not (the plan started, a step would come before one it uses, no such plan).
+   */
+  reorder(chatId: string, planId: string, order: readonly string[]): GateActionResult {
+    return this.runner(chatId, planId)?.reorder(order) ?? { ok: false, error: NO_PLAN };
+  }
+
+  /**
+   * "Smaller model" for a plan's waiting step.
+   *
+   * @returns The model, or why not.
+   */
+  smaller(chatId: string, planId: string): GateActionResult {
+    return this.runner(chatId, planId)?.useSmaller() ?? { ok: false, error: NO_PLAN };
+  }
+
+  /**
+   * "Wait until free" for a plan's waiting step.
+   *
+   * @returns Whether a step was waiting.
+   */
+  waitFree(chatId: string, planId: string): boolean {
+    return !!this.runner(chatId, planId)?.waitUntilFree();
+  }
+
+  /**
+   * "Schedule" (or change the time of) a plan's waiting step.
+   *
+   * @param when - A time (ms since 1970) or `free` (when the game / heavy app closes).
+   * @returns Whether a step was waiting.
+   */
+  schedule(chatId: string, planId: string, when: number | "free"): boolean {
+    return !!this.runner(chatId, planId)?.schedule(when);
+  }
+
+  /**
+   * Cancels a scheduled step (the plan is on hold again, waiting for a choice).
+   *
+   * @param planId - The plan (the scheduled item's id).
+   * @returns Whether it was scheduled.
+   */
+  unschedule(planId: string): boolean {
+    return !!this.plans.get(planId)?.runner.unschedule();
+  }
+
+  /**
+   * Reschedules a scheduled step from the Scheduled list (which does not know the chat).
+   *
+   * @returns Whether it was scheduled.
+   */
+  reschedule(planId: string, when: number | "free"): boolean {
+    const p = this.plans.get(planId);
+    return !!p && p.runner.wait()?.choices.mode === "scheduled" && p.runner.schedule(when);
+  }
+
+  /** @returns Every scheduled plan step, for the unified Scheduled list. */
+  scheduled(): GateScheduled[] {
+    const out: GateScheduled[] = [];
+    for (const [planId, p] of this.plans) {
+      const w = p.runner.wait();
+      if (w?.choices.mode !== "scheduled") continue;
+      const step = p.runner.plan.steps.find((s) => s.id === w.stepId);
+      if (!step) continue;
+      out.push({ id: planId, chatId: p.chatId, stepId: step.id, title: step.input.slice(0, 120), kind: step.kind, ...(w.choices.at !== undefined ? { due: w.choices.at } : {}), afterFree: !!w.choices.afterFree });
+    }
+    return out;
+  }
+
   /** @returns The running plans of a chat with each step's state. */
   running(chatId: string): Array<{ planId: string; states: Record<string, string> }> {
     return [...this.plans].filter(([, p]) => p.chatId === chatId).map(([planId, p]) => ({ planId, states: p.runner.states() }));
   }
 }
+
+/** The answer when a chat has no such running plan. */
+const NO_PLAN: GateText = { he: "התוכנית הזאת כבר לא רצה", en: "That plan is no longer running" };
 
 /**
  * The plan in a few lines, as the gate's answer in the chat.
@@ -230,6 +347,6 @@ export function planSummary(plan: GatePlan, he: boolean): string {
   const total = order.reduce((s, x) => s + x.estSec, 0);
   const lines = order.map((s, i) => `${i + 1}. ${s.kind} — ${s.model} (${he ? "כ-" : "~"}${s.estSec} ${he ? "שנ׳" : "s"}): ${s.input.slice(0, 120)}`);
   const head = he ? `התוכנית (${order.length} שלבים, כ-${Math.ceil(total / 60)} דק׳), אחד אחרי השני:` : `The plan (${order.length} steps, about ${Math.ceil(total / 60)} min), one after another:`;
-  const tail = he ? "כל תוצאה תופיע כאן כשהשלב שלה מסתיים. אפשר לבטל או לדלג על שלב." : "Each result shows up here when its step ends. You can cancel or skip a step.";
+  const tail = he ? "כל תוצאה תופיע כאן כשהשלב שלה מסתיים. אפשר לשנות את הסדר לפני ההתחלה, לבטל או לדלג על שלב." : "Each result shows up here when its step ends. You can change the order before it starts, cancel or skip a step.";
   return `${head}\n${lines.join("\n")}\n\n${tail}`;
 }

@@ -26,8 +26,8 @@ import { TurnDoneLine, TurnStatusLine } from "../chat/TurnStatusLine";
 import { RunGuardLine } from "../chat/RunGuardLine";
 import { currentGuardAdvice } from "../chat/run-guard-line";
 import { TodoCard } from "../chat/TodoCard";
-import { GateAckLine, GatePlanCard, QuickAnswerBar, TranslatedText } from "../chat/GateCards";
-import { ackShows, bigAsked, foldAcks, foldPlans, gateHidden } from "../chat/gate-view";
+import { GateAckLine, GateInputToggle, GatePlanCard, QuickAnswerBar, TranslatedText } from "../chat/GateCards";
+import { ackShows, bigAsked, foldAcks, foldPlans, gateHidden, gateInputs } from "../chat/gate-view";
 import { todoCount, todoView } from "../chat/todo-view";
 import { turnStatus, turnSummary } from "../turn-status";
 import { ChatLiveContext, mergeProgress } from "../chat/ChatLive";
@@ -636,7 +636,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
   // the question re-sent by "answer with the big model" and the quick answer it replaced are not drawn.
   const gate = useMemo(() => {
     const acks = foldAcks(events);
-    return { acks, plans: foldPlans(events), hidden: gateHidden(events), asked: bigAsked(events), newestAck: [...acks.values()].at(-1)?.firstSeq };
+    return { acks, plans: foldPlans(events), hidden: gateHidden(events), asked: bigAsked(events), inputs: gateInputs(events), newestAck: [...acks.values()].at(-1)?.firstSeq };
   }, [events]);
 
   /** After adding an Unreal project that is not connected yet: offer the right way to connect it. */
@@ -1087,6 +1087,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                       const { body, files } = splitAttachments(e.text.replace(GUEST_LABEL, ""));
                       return files.length ? <>{body}<AttachmentChips convId={id} files={files} /></> : e.text.replace(GUEST_LABEL, "");
                     })()}
+                    {gate.inputs.has(e.seq) && <GateInputToggle text={gate.inputs.get(e.seq)!} />}
                     {(() => {
                       // Edited versions of this message (each edit is a branch chat): ‹ n/m › switches in place.
                       const v = messageVersions(conv, e.seq, conversations);

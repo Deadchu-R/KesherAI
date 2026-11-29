@@ -1044,6 +1044,381 @@
      "waitMs": 500
     }
    ]
+  },
+  {
+   "id": "FastPlanBusy",
+   "title": "המחשב עסוק: הכרטיס מראה למה ושלוש אפשרויות — מודל קטן יותר, חכה שיתפנה (מתחיל לבד), תזמן (אחרי המשחק או בזמן מסוים; ברשימת המתוזמנים)",
+   "titleEn": "Busy PC: the card says why and offers Smaller model, Wait until free (starts by itself) and Schedule (after the game or at a time; in the Scheduled list)",
+   "route": "#/c/g5",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/g5",
+     "method": "GET",
+     "json": {
+      "id": "g5",
+      "projectId": null,
+      "title": "ערוץ KesherAI",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.6-27B-Q4_K_M",
+      "mode": "auto-edit",
+      "createdAt": {
+       "$ago": "9m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 4,
+      "session": {
+       "id": "g5",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.6-27B-Q4_K_M",
+       "mode": "auto-edit",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "תכין לי תמונה ממוזערת, שיר פתיחה קצר וסרטון של 5 שניות לערוץ של KesherAI"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "gate_plan",
+        "planId": "p1",
+        "line": {
+         "he": "תוכנית ב-3 שלבים: image ← music ← video",
+         "en": "A plan in 3 steps: image → music → video"
+        },
+        "phase": "start",
+        "steps": [
+         {
+          "id": "s1",
+          "kind": "image",
+          "model": "FLUX.2 Klein 4B",
+          "input": "תמונה ממוזערת לסרטון: מחשב עם כרטיס RTX 3090 ושקיעה",
+          "dependsOn": [],
+          "estSec": 35
+         },
+         {
+          "id": "s2",
+          "kind": "music",
+          "model": "ACE-Step 1.5",
+          "input": "שיר פתיחה קצר, 20 שניות, אלקטרוני ושמח",
+          "dependsOn": [],
+          "estSec": 60
+         },
+         {
+          "id": "s3",
+          "kind": "video",
+          "model": "Wan 2.2 14B",
+          "input": "סרטון של 5 שניות מהתמונה, עם השיר ברקע",
+          "dependsOn": [
+           "s1",
+           "s2"
+          ],
+          "estSec": 300
+         }
+        ]
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "by": "gate",
+        "text": "התוכנית (3 שלבים, כ-7 דק׳), אחד אחרי השני:\n1. image — FLUX.2 Klein 4B\n2. music — ACE-Step 1.5\n3. video — Wan 2.2 14B\n\nכל תוצאה תופיע כאן כשהשלב שלה מסתיים. אפשר לשנות את הסדר לפני ההתחלה, לבטל או לדלג על שלב."
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "40s"
+        },
+        "type": "gate_plan",
+        "planId": "p1",
+        "line": {
+         "he": "ממתין: Cyberpunk 2077 פועל",
+         "en": "Waiting: Cyberpunk 2077 is running"
+        },
+        "phase": "paused",
+        "stepId": "s1",
+        "reason": {
+         "he": "Cyberpunk 2077 פועל",
+         "en": "Cyberpunk 2077 is running"
+        },
+        "choices": {
+         "mode": "hold",
+         "smaller": "FLUX.2 Klein 4B Q4",
+         "since": {
+          "$agoMs": "40s"
+         }
+        }
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/g5/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/g5/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gate-busy"
+    },
+    {
+     "click": ".gate-busy-actions > button:nth-child(3)"
+    },
+    {
+     "wait": ".gate-schedule"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "FastPlanReorder",
+   "title": "שינוי סדר השלבים לפני ההתחלה: ידית גרירה ולמעלה/למטה בכל שלב (מקלדת ומגע); סדר ששובר תלות נדחה עם הסבר",
+   "titleEn": "Reorder steps before the start: drag handle and up/down on each step (keyboard, touch); an order that breaks a dependency is refused with the reason",
+   "route": "#/c/g6",
+   "height": {
+    "desktop": 1000,
+    "phone": 1700
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/g6",
+     "method": "GET",
+     "json": {
+      "id": "g6",
+      "projectId": null,
+      "title": "ערוץ KesherAI",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.6-27B-Q4_K_M",
+      "mode": "auto-edit",
+      "createdAt": {
+       "$ago": "9m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "g6",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.6-27B-Q4_K_M",
+       "mode": "auto-edit",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "תכין לי תמונה ממוזערת, שיר פתיחה קצר וסרטון של 5 שניות לערוץ של KesherAI"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "gate_plan",
+        "planId": "p1",
+        "line": {
+         "he": "תוכנית ב-3 שלבים: image ← music ← video",
+         "en": "A plan in 3 steps: image → music → video"
+        },
+        "phase": "start",
+        "steps": [
+         {
+          "id": "s1",
+          "kind": "image",
+          "model": "FLUX.2 Klein 4B",
+          "input": "תמונה ממוזערת לסרטון: מחשב עם כרטיס RTX 3090 ושקיעה",
+          "dependsOn": [],
+          "estSec": 35
+         },
+         {
+          "id": "s2",
+          "kind": "music",
+          "model": "ACE-Step 1.5",
+          "input": "שיר פתיחה קצר, 20 שניות, אלקטרוני ושמח",
+          "dependsOn": [],
+          "estSec": 60
+         },
+         {
+          "id": "s3",
+          "kind": "video",
+          "model": "Wan 2.2 14B",
+          "input": "סרטון של 5 שניות מהתמונה, עם השיר ברקע",
+          "dependsOn": [
+           "s1",
+           "s2"
+          ],
+          "estSec": 300
+         }
+        ]
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "by": "gate",
+        "text": "התוכנית (3 שלבים, כ-7 דק׳), אחד אחרי השני:\n1. image — FLUX.2 Klein 4B\n2. music — ACE-Step 1.5\n3. video — Wan 2.2 14B\n\nכל תוצאה תופיע כאן כשהשלב שלה מסתיים. אפשר לשנות את הסדר לפני ההתחלה, לבטל או לדלג על שלב."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/g6/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/g6/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gate-reorder"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "FastInputTranslation",
+   "title": "ההודעה בעברית נשלחת למודל הגדול באנגלית: הצ'אט מראה את העברית, ו\"מה נשלח למודל\" פותח את האנגלית (קוד, נתיבים ושמות כמו שנכתבו)",
+   "titleEn": "The Hebrew message goes to the big model in English: the chat keeps the Hebrew; \"What the model got\" opens the English (code, paths, names as written)",
+   "route": "#/c/g7",
+   "height": {
+    "desktop": 900,
+    "phone": 1400
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/g7",
+     "method": "GET",
+     "json": {
+      "id": "g7",
+      "projectId": null,
+      "title": "תיקון באג",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.6-27B-Q4_K_M",
+      "mode": "auto-edit",
+      "createdAt": {
+       "$ago": "9m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "g7",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.6-27B-Q4_K_M",
+       "mode": "auto-edit",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "user",
+        "text": "תתקן את הבאג בפונקציה parseHeader בקובץ src/parser.ts — היא נופלת כשאין כותרת Content-Type"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "gate_input",
+        "text": "Fix the bug in the parseHeader function in src/parser.ts — it crashes when there is no Content-Type header"
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "התיקון: `parseHeader` בודקת עכשיו אם הכותרת קיימת לפני הקריאה ל-`split`, ומחזירה `undefined` כשאין `Content-Type`.",
+        "original": "The fix: `parseHeader` now checks that the header exists before calling `split`, and returns `undefined` when there is no `Content-Type`."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/g7/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/g7/events*",
+     "body": ": hi\n\n",
+     "contentType": "text/event-stream"
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gate-input"
+    },
+    {
+     "click": ".gate-input .translated-toggle"
+    },
+    {
+     "wait": ".gate-input-sent"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
   }
  ]
 }

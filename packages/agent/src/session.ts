@@ -223,7 +223,7 @@ export interface AgentSessionOptions {
    * tiny model call) are loaded, and `note` (e.g. "an image model is not installed") goes to the model with it.
    * Read once per message; a failure or no answer leaves the message as it was.
    */
-  route?: (text: string, signal: AbortSignal) => Promise<{ tools: readonly string[]; note?: string; /** Tools held back for this message (a pure create request needs no web search). */ hide?: readonly string[]; /** A smaller model for a simple turn (see SMALL_TURN_CHARS). */ small?: { modelId: string; model: ModelTurn }; /** The gate (core gate/chat-gate.ts): its small model answers this message itself, with only these (light) tools; the main model takes over when it fails. */ gate?: GateTurn; /** Puts the answer into the user's language sentence by sentence while it is written (the gate's live translator). */ translate?: (sentence: string, signal: AbortSignal) => Promise<string> } | undefined>;
+  route?: (text: string, signal: AbortSignal) => Promise<{ tools: readonly string[]; note?: string; /** Tools held back for this message (a pure create request needs no web search). */ hide?: readonly string[]; /** A smaller model for a simple turn (see SMALL_TURN_CHARS). */ small?: { modelId: string; model: ModelTurn }; /** The gate (core gate/chat-gate.ts): its small model answers this message itself, with only these (light) tools; the main model takes over when it fails. */ gate?: GateTurn; /** Puts the answer into the user's language sentence by sentence while it is written (the gate's live translator). */ translate?: (sentence: string, signal: AbortSignal) => Promise<string>; /** The gate's English for the user's Hebrew message: the model gets it in place of the message (the chat keeps the user's words; a `gate_input` event keeps what was sent). */ input?: string } | undefined>;
   /**
    * Keeps each run's files from before it (for "Undo all" on its receipt, after a restart too). Without it they are
    * kept in memory only.
@@ -1522,6 +1522,12 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.gateTurn = r?.gate ? { modelId: r.gate.modelId, model: r.gate.model, tools: new Set(r.gate.tools) } : undefined;
     this.liveTranslate = r?.translate;
     if (!r) return;
+    // The gate's translation: the model reads the English in place of the user's words (the context after them stays).
+    const msg = this.messages.at(-1);
+    if (r.input && msg?.role === "user" && typeof msg.content === "string" && msg.content.startsWith(text)) {
+      msg.content = r.input + msg.content.slice(text.length);
+      this.push({ type: "gate_input", text: r.input });
+    }
     // The router's first pick ranks highest (loaded last). The gate's light tools are loaded too, so it is offered them.
     for (const name of [...r.tools].reverse()) if (this.tools.has(name)) this.loadTool(name);
     for (const name of r.gate?.tools ?? []) if (this.tools.has(name)) this.loadTool(name);

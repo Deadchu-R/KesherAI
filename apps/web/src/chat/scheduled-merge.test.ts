@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildRepeat, filterCounts, fromLocalInput, mergeScheduled, parseRepeat, relativeParts, toLocalInput, type TaskItem, type TimerItem } from "./scheduled-merge";
+import { buildRepeat, filterCounts, fromLocalInput, mergeScheduled, parseRepeat, relativeParts, rowBase, toLocalInput, type PlanItem, type TaskItem, type TimerItem } from "./scheduled-merge";
 
 const NOW = Date.parse("2026-11-29T12:00:00Z");
 const task = (id: string, when: string, due: number, over: Partial<TaskItem> = {}): TaskItem => ({ id, convId: "c1", convTitle: "Chat", name: `Task ${id}`, when, due, ...over });
@@ -57,4 +57,19 @@ test("relative time: minutes, hours, days, never zero, and late", () => {
   assert.deepEqual(relativeParts(NOW + 5 * 3_600_000, NOW), { n: 5, unit: "h", late: false });
   assert.deepEqual(relativeParts(NOW + 3 * 86_400_000, NOW), { n: 3, unit: "d", late: false });
   assert.equal(relativeParts(NOW - 60_000, NOW).late, true);
+});
+
+test("plan steps from the plan card join the list: timed ones by time, 'when the game closes' after them; their own routes", () => {
+  const plans: PlanItem[] = [
+    { id: "p1", convId: "c3", convTitle: "Plan chat", title: "make a video", due: NOW + 2 * 3_600_000, afterFree: false },
+    { id: "p2", convId: "c3", convTitle: "Plan chat", title: "make a song", afterFree: true },
+  ];
+  const rows = mergeScheduled(TASKS, TIMERS, "all", plans);
+  const keys = rows.map((r) => r.key);
+  assert.ok(keys.indexOf("plan:p1") > keys.indexOf("timer:x") && keys.indexOf("plan:p1") < keys.indexOf("task:a"));
+  assert.ok(keys.indexOf("plan:p2") > keys.indexOf("task:c") && keys.indexOf("plan:p2") < keys.indexOf("task:b"), "after the timed rows, before paused ones");
+  assert.equal(rows.find((r) => r.key === "plan:p2")!.afterFree, true);
+  assert.equal(filterCounts(TASKS, TIMERS, plans).once, filterCounts(TASKS, TIMERS).once + 2);
+  assert.equal(rowBase({ source: "plan" }), "/api/gate/scheduled");
+  assert.equal(rowBase({ source: "timer" }), "/api/timers");
 });

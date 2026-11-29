@@ -1,19 +1,35 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AgentEvent, GateStepKind } from "@kesher/shared";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { MediaView, fileUrl } from "../MediaView";
 import type { MediaKind } from "./chat-inline";
-import { activeStep, loadFraction, planCounts, translatedParts, type GatePlanView, type GateStepView, type TranslatedPart } from "./gate-view";
+import { activeStep, bilingualError, canReorder, loadFraction, moveStep, orderProblem, planCounts, suggestScheduleAt, translatedParts, type GatePlanView, type GateStepView, type TranslatedPart } from "./gate-view";
+import { fromLocalInput, toLocalInput } from "./scheduled-merge";
 
 /*
  * The chat gate's cards (core gate/chat-gate.ts, plan-runner.ts; state folded in gate-view.ts): the live "got it —
- * loading X" line under the user's message, the multi-model plan card, the quick answer's tag and "answer with the big
- * model", and the translated answer's toggle. Everything goes through the server's routes, so it works from the phone.
+ * loading X" line under the user's message, the multi-model plan card (with reordering before it starts and the busy-PC
+ * choices: smaller model / wait until free / schedule), the quick answer's tag and "answer with the big model", the
+ * translated answer's toggle and "what the model got" under a translated message. Everything goes through the
+ * server's routes, so it works from the phone.
  */
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
+
+/** Shows a server error in the interface language. */
+const fail = (e: unknown) => {
+  const t = bilingualError(e);
+  toast(L(t.he, t.en));
+};
+
+/** "12:30" or "Mon 12:30" for a time this week, else the date too. */
+function whenText(ms: number): string {
+  const d = new Date(ms);
+  const sameDay = d.toDateString() === new Date().toDateString();
+  return d.toLocaleString(getLocale() === "he" ? "he-IL" : undefined, sameDay ? { hour: "2-digit", minute: "2-digit" } : { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
 
 /** Seconds that tick while the page is open (for a load's elapsed counter); stops when `on` is false. */
 function useTick(on: boolean): number {
@@ -126,6 +142,136 @@ function GpuLine({ model }: { model: string }) {
 }
 
 /**
+ * The busy-PC choices under the paused reason (Roee 29.11 14:09): "Smaller model" (disabled with the reason when none
+ * fits), "Wait until free" (then a live line; "Start now" once the PC is free) and "Schedule" (after the game / heavy
+ * app closes by default, or a date and time; the step then shows in the Scheduled list with change time / cancel).
+ *
+ * @param props.view - The paused plan.
+ * @param props.base - The plan's route base.
+ */
+function BusyChoices({ view, base }: { view: GatePlanView; base: string }) {
+  const c = view.choices!;
+  const now = useTick(c.mode === "wait");
+  const [picking, setPicking] = useState(false);
+  const [afterFree, setAfterFree] = useState(true);
+  const [at, setAt] = useState(() => toLocalInput(suggestScheduleAt(Date.now())));
+  const [err, setErr] = useState<string>();
+  const post = (path: string, body?: unknown) => api(`${base}/${path}`, { method: "POST", ...(body ? { body } : {}) });
+  const smaller = () => void post("smaller").then((r) => toast(L(`עובר ל-${(r as { model?: string }).model ?? ""}`, `Switching to ${(r as { model?: string }).model ?? ""}`)), fail);
+  const wait = () => void post("wait").catch(fail);
+  const unschedule = () => void api(`/api/gate/scheduled/${encodeURIComponent(view.planId)}`, { method: "DELETE" }).catch(fail);
+  const schedule = () => {
+    let body: { at: string } | { afterFree: true } = { afterFree: true };
+    if (!afterFree) {
+      const b = fromLocalInput(at, Date.now());
+      if ("error" in b) return setErr(b.error === "past" ? L("הזמן חייב להיות לפחות 30 שניות קדימה", "The time must be at least 30 seconds ahead") : L("בחר תאריך ושעה", "Pick a date and time"));
+      body = b;
+    }
+    setErr(undefined);
+    void post("schedule", body).then(() => setPicking(false), fail);
+  };
+  const waited = Math.max(0, Math.round((now - c.since) / 60_000));
+  const live =
+    c.mode === "wait"
+      ? L(`⏳ ממתין שהמחשב יתפנה · ${waited} דק׳ · יתחיל לבד`, `⏳ Waiting for the PC to be free · ${waited} min · starts by itself`)
+      : c.mode === "scheduled"
+        ? c.afterFree
+          ? L("🗓 מתוזמן: כשהמשחק או התוכנה הכבדה ייסגרו", "🗓 Scheduled: when the game or heavy app closes")
+          : L(`🗓 מתוזמן ל-${whenText(c.at ?? 0)}`, `🗓 Scheduled for ${whenText(c.at ?? 0)}`)
+        : c.free
+          ? L("המחשב פנוי עכשיו. איך להמשיך?", "The PC is free now. How to go on?")
+          : L("איך להמשיך?", "How to go on?");
+  return (
+    <div className="gate-busy" role="group" aria-label={L("המחשב עסוק", "The PC is busy")}>
+      <p className="small gate-busy-live" role="status" dir="auto">{live}</p>
+      <div className="row wrap gate-busy-actions">
+        <button type="button" disabled={!c.smaller} title={c.smaller ? undefined : c.smallerWhy ? L(c.smallerWhy.he, c.smallerWhy.en) : undefined} onClick={smaller}>
+          {L("מודל קטן יותר", "Smaller model")}{c.smaller && <> · <bdi dir="ltr">{c.smaller}</bdi></>}
+        </button>
+        <button type="button" aria-pressed={c.mode === "wait"} disabled={c.mode === "wait"} onClick={wait}>
+          {c.free ? L("התחל עכשיו", "Start now") : L("חכה שיתפנה", "Wait until free")}
+        </button>
+        {c.mode === "scheduled" ? (
+          <>
+            <button type="button" aria-expanded={picking} onClick={() => setPicking((p) => !p)}>{L("שינוי זמן", "Change time")}</button>
+            <button type="button" onClick={unschedule}>{L("ביטול התזמון", "Cancel schedule")}</button>
+          </>
+        ) : (
+          <button type="button" aria-expanded={picking} onClick={() => setPicking((p) => !p)}>{L("תזמן", "Schedule")}</button>
+        )}
+      </div>
+      {!c.smaller && c.smallerWhy && <p className="muted small gate-busy-why" dir="auto">{L(c.smallerWhy.he, c.smallerWhy.en)}</p>}
+      {picking && (
+        <div className="gate-schedule" role="group" aria-label={L("תזמון", "Schedule")}>
+          <label className="small gate-when"><input type="radio" name={`when-${view.planId}`} checked={afterFree} onChange={() => setAfterFree(true)} /> {L("אחרי שהמשחק או התוכנה ייסגרו", "After the game or app closes")}</label>
+          <label className="small gate-when"><input type="radio" name={`when-${view.planId}`} checked={!afterFree} onChange={() => setAfterFree(false)} /> {L("בזמן מסוים", "At a time")}</label>
+          {!afterFree && <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} aria-label={L("תאריך ושעה", "Date and time")} />}
+          <div className="row wrap">
+            <button type="button" className="primary" onClick={schedule}>{L("שמירה", "Save")}</button>
+            <button type="button" onClick={() => setPicking(false)}>{L("ביטול", "Cancel")}</button>
+          </div>
+          {err && <span className="small bad" role="alert">{err}</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The order of a plan's steps while it can still change: the server's order, or the one just asked for until the
+ * server's `reordered` event (or its refusal) comes back.
+ *
+ * @param view - The plan.
+ * @param base - The plan's route base.
+ * @returns The steps to draw and `move(from, to)`.
+ */
+function useStepOrder(view: GatePlanView, base: string) {
+  const [asked, setAsked] = useState<string[]>();
+  const serverIds = view.steps.map((s) => s.step.id).join(",");
+  useEffect(() => {
+    setAsked(undefined);
+  }, [serverIds]);
+  const steps = asked ? asked.map((id) => view.steps.find((s) => s.step.id === id)!).filter(Boolean) : view.steps;
+  const move = (from: number, to: number) => {
+    const ids = moveStep(steps.map((s) => s.step.id), from, to);
+    if (ids.join(",") === steps.map((s) => s.step.id).join(",")) return;
+    const bad = orderProblem(view.steps.map((s) => s.step), ids);
+    if (bad) return toast(L(`השלב ${bad.step.kind} משתמש בתוצאה של ${bad.needs.kind}, אז הוא חייב לבוא אחריו`, `The ${bad.step.kind} step uses the ${bad.needs.kind} step's result, so it must come after it`));
+    setAsked(ids);
+    void api(`${base}/reorder`, { method: "POST", body: { order: ids } }).catch((e) => (setAsked(undefined), fail(e)));
+  };
+  return { steps, move };
+}
+
+/**
+ * A step's reorder controls: a drag handle (mouse, touch and pen through pointer events; ↑/↓ keys on it too) and up and
+ * down buttons, each at least 32 px for a finger on a 390 px phone.
+ */
+function ReorderControls({ i, n, label, move, onDrag }: { i: number; n: number; label: string; move: (from: number, to: number) => void; onDrag: (e: React.PointerEvent, i: number) => void }) {
+  return (
+    <span className="gate-reorder">
+      <button
+        type="button"
+        className="gate-handle"
+        aria-label={L(`גרור כדי להזיז את ${label} (או חצים למעלה/למטה)`, `Drag to move ${label} (or arrow up/down)`)}
+        title={L("גרירה או חצים", "Drag or arrow keys")}
+        onPointerDown={(e) => onDrag(e, i)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+            e.preventDefault();
+            move(i, i + (e.key === "ArrowUp" ? -1 : 1));
+          }
+        }}
+      >
+        ⠿
+      </button>
+      <button type="button" className="gate-move" disabled={i === 0} aria-label={L(`הזז את ${label} למעלה`, `Move ${label} up`)} onClick={() => move(i, i - 1)}>▲</button>
+      <button type="button" className="gate-move" disabled={i === n - 1} aria-label={L(`הזז את ${label} למטה`, `Move ${label} down`)} onClick={() => move(i, i + 1)}>▼</button>
+    </span>
+  );
+}
+
+/**
  * The plan card: the gate's multi-model plan ("thumbnail + song + video") with each step's kind, model and estimate;
  * while it runs, each step's state, its result as soon as it lands, the GPU line, Cancel and Skip step; paused shows
  * why; when it ends it folds into one summary line with "show steps".
@@ -143,10 +289,40 @@ export function GatePlanCard({ view, convId }: { view: GatePlanView; convId: str
   const skip = (stepId: string) => void api(`${base}/skip`, { method: "POST", body: { stepId } }).catch((e: Error) => toast(e.message));
   const c = planCounts(view);
   const totalSec = view.steps.reduce((n, s) => n + s.step.estSec, 0);
+  const reorder = canReorder(view);
+  const order = useStepOrder(view, base);
+  const list = useRef<HTMLOListElement>(null);
+  const [dragging, setDragging] = useState<number>();
+  /** Drag by the handle: the step goes where the pointer is let go (the row under it). */
+  const onDrag = (e: React.PointerEvent, from: number) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    setDragging(from);
+    const target = (y: number) => {
+      const rows = [...(list.current?.querySelectorAll<HTMLElement>(":scope > li") ?? [])];
+      const at = rows.findIndex((r) => y < r.getBoundingClientRect().bottom);
+      return at < 0 ? rows.length - 1 : at;
+    };
+    const up = (ev: PointerEvent) => {
+      removeEventListener("pointerup", up);
+      removeEventListener("pointercancel", cancel);
+      setDragging(undefined);
+      order.move(from, target(ev.clientY));
+    };
+    const cancel = () => {
+      removeEventListener("pointerup", up);
+      removeEventListener("pointercancel", cancel);
+      setDragging(undefined);
+    };
+    addEventListener("pointerup", up);
+    addEventListener("pointercancel", cancel);
+  };
+  const shown = reorder ? order.steps : view.steps;
   const steps = (
-    <ol className="gate-steps">
-      {view.steps.map((s) => (
-        <li key={s.step.id} className={`gate-step ${s.state}`}>
+    <ol className="gate-steps" ref={list}>
+      {shown.map((s, i) => (
+        <li key={s.step.id} className={`gate-step ${s.state}${dragging === i ? " dragging" : ""}`}>
+          {reorder && <ReorderControls i={i} n={shown.length} label={s.step.kind} move={order.move} onDrag={onDrag} />}
           <span className="gate-kind" aria-hidden="true">{KIND_ICON[s.step.kind]}</span>
           <div className="stack grow gate-step-body">
             <span dir="auto" className="gate-step-input">{s.step.input}</span>
@@ -183,13 +359,51 @@ export function GatePlanCard({ view, convId }: { view: GatePlanView; convId: str
       </div>
       <p className="muted small" dir="auto" role="status">{L(view.line.he, view.line.en)}</p>
       {view.status === "paused" && view.paused && <p className="small gate-paused" role="alert" dir="auto">⏸ {L(view.paused.he, view.paused.en)}</p>}
+      {view.status === "paused" && view.choices && <BusyChoices view={view} base={base} />}
+      {reorder && <p className="muted small gate-reorder-hint">{L("אפשר לשנות את הסדר לפני שהשלב הראשון מתחיל", "You can change the order before the first step starts")}</p>}
       {steps}
+      {view.reload && <ReloadLine r={view.reload} />}
       {active && <GpuLine model={active.step.model} />}
       <div className="row wrap gate-actions">
         {active && <button type="button" onClick={() => skip(active.step.id)}>{L("דלג על השלב", "Skip step")}</button>}
         <button type="button" className="danger" onClick={cancel}>{L("ביטול", "Cancel")}</button>
       </div>
     </section>
+  );
+}
+
+/** "Loading the chat model again (~N s)" after a plan that unloaded it for a media step; ✓ or ✗ when it ends. */
+function ReloadLine({ r }: { r: NonNullable<GatePlanView["reload"]> }) {
+  const loading = r.state === "loading";
+  const now = useTick(loading);
+  const elapsed = Math.max(0, Math.round((now - r.since) / 1000));
+  return (
+    <div className={`gate-ack ${r.state}`} role="status" dir="auto">
+      <span className="gate-ack-text">
+        <span className="gate-ack-mark" aria-hidden="true">{loading ? "⚡" : r.state === "ready" ? "✓" : "✗"}</span>{" "}
+        {loading ? L(`טוען שוב את `, "Loading ") : ""}<bdi>{r.model}</bdi>{loading ? L(" (אחרי התוכנית)", " again (after the plan)") : r.state === "ready" ? L(" נטען שוב", " is loaded again") : L(" לא נטען; ייטען בהודעה הבאה", " did not load; it loads with the next message")}
+        {loading && <span className="muted gate-elapsed"> · <bdi>{L(`${elapsed} ש׳`, `${elapsed} s`)}</bdi></span>}
+      </span>
+      {loading && <LoadBar frac={loadFraction(elapsed, r.loadSec)} label={L("טעינת המודל", "Model load")} />}
+    </div>
+  );
+}
+
+/**
+ * Under a Hebrew message the gate put into English for the big model: "What the model got" opens the English that
+ * was sent (code, paths and names as written). The bubble itself keeps the user's words.
+ *
+ * @param props.text - The English the model got.
+ */
+export function GateInputToggle({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="gate-input">
+      <button type="button" className={`translated-toggle${open ? " on" : ""}`} aria-expanded={open} title={L("ההודעה תורגמה לאנגלית בשביל המודל הגדול", "The message was put into English for the big model")} onClick={() => setOpen((o) => !o)}>
+        🗣️ {open ? L("הסתר מה נשלח", "Hide what was sent") : L("מה נשלח למודל", "What the model got")}
+      </button>
+      {open && <div className="gate-input-sent small" dir="ltr" lang="en">{text}</div>}
+    </div>
   );
 }
 

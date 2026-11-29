@@ -5,7 +5,7 @@
  * known kinds, models from the manifest that do that kind of work, known dependencies, no cycles, at most
  * {@link MAX_STEPS} steps. {@link planOrder} gives the order the runner goes in.
  */
-import type { GatePlanStep, GateStepKind } from "@kesher/shared";
+import type { GatePlanStep, GateStepKind, GateText } from "@kesher/shared";
 import type { AskJson } from "../tool-router.js";
 import { MODEL_KINDS, type ManifestEntry } from "./manifest.js";
 import { askJson } from "../ask-json.js";
@@ -97,6 +97,35 @@ export function planOrder(steps: readonly GatePlanStep[]): GatePlanStep[] | unde
     out.push(next);
   }
   return out;
+}
+
+/** {@link checkOrder}'s answer: the steps in the new order, or why the order was refused (both languages). */
+export type OrderCheck = { ok: true; steps: GatePlanStep[] } | { ok: false; error: GateText };
+
+/**
+ * Checks an order the user asked for (drag or up/down on the plan card): every step exactly once, and each step after
+ * the steps it uses ("the video needs the picture first").
+ *
+ * @param steps - The plan's steps.
+ * @param order - Step ids in the new order.
+ * @returns The reordered steps, or why not.
+ */
+export function checkOrder(steps: readonly GatePlanStep[], order: readonly string[]): OrderCheck {
+  const byId = new Map(steps.map((s) => [s.id, s]));
+  if (order.length !== steps.length || new Set(order).size !== order.length || order.some((id) => !byId.has(id))) {
+    return { ok: false, error: { he: "הסדר חייב לכלול כל שלב פעם אחת", en: "The order must list every step once" } };
+  }
+  const seen = new Set<string>();
+  for (const id of order) {
+    const s = byId.get(id)!;
+    const missing = s.dependsOn.find((d) => !seen.has(d));
+    if (missing) {
+      const need = byId.get(missing)!;
+      return { ok: false, error: { he: `השלב ${s.kind} משתמש בתוצאה של ${need.kind}, אז הוא חייב לבוא אחריו`, en: `The ${s.kind} step uses the ${need.kind} step's result, so it must come after it` } };
+    }
+    seen.add(id);
+  }
+  return { ok: true, steps: order.map((id) => byId.get(id)!) };
 }
 
 const SYSTEM = [

@@ -6,7 +6,7 @@
  * The memory figure is a deliberately simple estimate (documented below), good enough to say "will not fit"; it is not
  * a promise. Load times are the ones measured on this computer when there are any (auto-model.ts), else an estimate.
  */
-import type { GateStepKind } from "@kesher/shared";
+import type { GateStepKind, GateText } from "@kesher/shared";
 import { loadSeconds } from "../helper-model.js";
 
 /** The kinds a model can have (the same as a plan step's kinds). */
@@ -160,4 +160,26 @@ export function preflight(entry: Pick<ManifestEntry, "vramMb">, freeMb: number |
   const freeAfterMb = freeMb + Math.max(0, ownMb);
   if (freeMb >= needMb) return { ok: true, needMb, freeMb, freeAfterMb, unloadFirst: false };
   return { ok: freeAfterMb >= needMb, needMb, freeMb, freeAfterMb, unloadFirst: freeAfterMb >= needMb };
+}
+
+/**
+ * The "smaller model" choice of a busy PC (Roee 29.11 14:09): the next smaller model of the same kind that fits the
+ * free graphics memory (KesherAI's own loaded models counted as free, they are unloaded first). The biggest one that
+ * fits is taken: the least quality given up. With no memory reading every smaller one "fits".
+ *
+ * @param entry - The step's model now.
+ * @param models - The manifest.
+ * @param freeMb - Free graphics memory now (MB), or undefined.
+ * @param ownMb - KesherAI's own loaded models (MB).
+ * @returns The model, or why there is none (both languages).
+ */
+export function pickSmaller(entry: ManifestEntry, models: readonly ManifestEntry[], freeMb: number | undefined, ownMb = 0): { entry: ManifestEntry } | { why: GateText } {
+  const smaller = models.filter((m) => m.kind === entry.kind && m.name !== entry.name && m.vramMb < entry.vramMb).sort((a, b) => b.vramMb - a.vramMb);
+  if (!smaller.length) return { why: { he: `אין במחשב מודל ${entry.kind} קטן יותר`, en: `No smaller ${entry.kind} model on this PC` } };
+  const fits = smaller.find((m) => preflight(m, freeMb, ownMb).ok);
+  if (fits) return { entry: fits };
+  const least = smaller.at(-1)!;
+  const gb = (mb: number) => `${(Math.max(0, mb) / 1024).toFixed(1)} GB`;
+  const pf = preflight(least, freeMb, ownMb);
+  return { why: { he: `גם הקטן ביותר (${least.name}) צריך ${gb(pf.needMb)}; פנוי ${gb(pf.freeAfterMb)}`, en: `Even the smallest (${least.name}) needs ${gb(pf.needMb)}; ${gb(pf.freeAfterMb)} free` } };
 }

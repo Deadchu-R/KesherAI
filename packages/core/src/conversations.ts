@@ -1607,7 +1607,7 @@ export class ConversationManager {
    * @param signal - The user's Stop.
    * @returns The gate's turn and/or translator for the router's answer, or undefined.
    */
-  private async gateRoute(id: string, text: string, signal: AbortSignal): Promise<{ gate?: GateTurn; translate?: (sentence: string, signal: AbortSignal) => Promise<string> } | undefined> {
+  private async gateRoute(id: string, text: string, signal: AbortSignal): Promise<{ gate?: GateTurn; translate?: (sentence: string, signal: AbortSignal) => Promise<string>; input?: string } | undefined> {
     const big = this.bigNext.delete(id);
     const g = this.gate;
     const session = this.sessions.get(id);
@@ -1615,21 +1615,27 @@ export class ConversationManager {
     const kind = this.deps.library.summary(id)?.kind ?? "chat";
     if (kind !== "chat" || this.guestTurns.has(id)) return undefined;
     const translate = g.translatorFor(text);
-    const plain = translate ? { translate } : undefined;
-    if (big || session.messages.at(-1)?.images?.length) return plain;
+    // The Hebrew message → English for the big model (gate.translate), only when the big model answers (the gate's
+    // own answers and plans read the Hebrew). After the classifier, not beside it: both use the one CPU model.
+    const toEnglish = g.inputTranslatorFor(text);
+    const forBig = async () => {
+      const input = toEnglish ? await toEnglish(signal).catch(() => undefined) : undefined;
+      return translate || input ? { ...(translate ? { translate } : {}), ...(input ? { input } : {}) } : undefined;
+    };
+    if (big || session.messages.at(-1)?.images?.length) return forBig();
     const d = await g.decide(text, signal);
     if (d.route === "quick") {
       const t = g.quickTurn(session.toolNames());
-      return t ? { gate: t } : plain;
+      return t ? { gate: t } : forBig();
     }
     if (d.route === "plan") {
       const ackId = `plan-${Date.now().toString(36)}`;
       session.gateEvent({ type: "gate_ack", id: ackId, state: "planning", line: { he: "קיבלתי — מתכנן את השלבים…", en: "Got it — planning the steps…" } });
       const t = await g.plan(text, this.planChat(id), signal);
       session.gateEvent({ type: "gate_ack", id: ackId, state: t ? "ready" : "failed", line: t ? { he: "התוכנית מוכנה", en: "The plan is ready" } : { he: "לא יצאה תוכנית; המודל הגדול עונה", en: "No plan came out; the big model answers" } });
-      return t ? { gate: t } : plain;
+      return t ? { gate: t } : forBig();
     }
-    return plain;
+    return forBig();
   }
 
   /**

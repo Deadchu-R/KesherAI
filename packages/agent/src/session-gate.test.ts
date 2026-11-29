@@ -106,3 +106,22 @@ test("answer with the big model: the re-sent message is marked bigFor (the chat 
   const last = session.events.filter((e) => e.type === "user").at(-1);
   assert.ok(last && last.type === "user" && last.bigFor === undefined, "a plain message has no mark");
 });
+
+test("gate input translation: the big model reads the English, the chat keeps the Hebrew, the English is kept on the turn", async () => {
+  const workspace = await mkdtemp(join(tmpdir(), "kesher-agent-gate-"));
+  const seen: string[] = [];
+  const main: ModelTurn = async (req, _s, onText) => {
+    const last = req.messages.filter((m: AgentMessage) => m.role === "user").at(-1);
+    seen.push(typeof last?.content === "string" ? last.content : "");
+    onText("Done.");
+    return { text: "Done.", toolCalls: [] };
+  };
+  const session = new AgentSession({ id: "g-in", modelId: "big", model: main, mode: "auto", workspace, tools: [...CODE_TOOLS], systemPrompt: "sys", route: async () => ({ tools: [], input: "Fix the bug in src/app.ts" }) });
+  await ask(session, "תקן את הבאג ב-src/app.ts");
+  assert.match(seen[0]!, /^Fix the bug in src\/app\.ts/);
+  assert.ok(!/תקן/.test(seen[0]!), "the model did not get the Hebrew");
+  const user = session.events.find((e) => e.type === "user");
+  assert.ok(user?.type === "user" && user.text === "תקן את הבאג ב-src/app.ts", "the chat shows the user's own words");
+  const sent = session.events.find((e) => e.type === "gate_input");
+  assert.ok(sent?.type === "gate_input" && sent.text === "Fix the bug in src/app.ts");
+});

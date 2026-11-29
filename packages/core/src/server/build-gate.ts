@@ -61,7 +61,8 @@ export function buildGate(p: {
       gate: heavyGate,
       busy: async () => {
         const apps = p.lightProfile()?.pausesInbox() ?? [];
-        if (apps.length) return line(`${apps.join(", ")} פועל`, `${apps.join(", ")} is running`);
+        // A game or heavy app is "soft": a smaller model that fits the free memory may still go beside it.
+        if (apps.length) return { ...line(`${apps.join(", ")} פועל`, `${apps.join(", ")} is running`), soft: true };
         const g = p.guard.status();
         if (g.standby) return line("העורך במצב Play", "the editor is in Play");
         if (g.cooling) return line("כרטיס המסך חם מדי", "the graphics card is too hot");

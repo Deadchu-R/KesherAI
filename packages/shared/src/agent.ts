@@ -54,6 +54,27 @@ export interface GateStepResult {
   text?: string;
 }
 
+/**
+ * What the plan card offers while a heavy step cannot start (Roee 29.11 14:09): a smaller model of the same kind,
+ * waiting until the PC is free (it starts by itself), or a scheduled time. `mode` is the choice in force.
+ */
+export interface GateBusyChoices {
+  /** `hold`: no choice yet (nothing starts by itself); `wait`: starts when the PC is free; `scheduled`: at `at`, or when free (`afterFree`). */
+  mode: "hold" | "wait" | "scheduled";
+  /** The next smaller model of the step's kind that fits the free graphics memory now. */
+  smaller?: string;
+  /** Why there is no smaller model (shown on the disabled button). */
+  smallerWhy?: GateText;
+  /** Scheduled time (ms since 1970). */
+  at?: number;
+  /** Scheduled for "when the game / heavy app closes". */
+  afterFree?: boolean;
+  /** The PC is free now (a plan on hold says so; "wait" then starts at once). */
+  free?: boolean;
+  /** When this wait began (ms since 1970), for the live line. */
+  since: number;
+}
+
 /** One change in a running plan (the `phase` names the event the plan card reacts to). */
 export type GatePlanUpdate =
   | { phase: "start"; steps: GatePlanStep[] }
@@ -62,7 +83,13 @@ export type GatePlanUpdate =
   | { phase: "stepDone"; stepId: string; result: GateStepResult }
   | { phase: "failed"; stepId: string; error: string; willRetry: boolean }
   | { phase: "skipped"; stepId: string; why: "user" | "dependency" }
-  | { phase: "paused"; stepId: string; reason: GateText }
+  | { phase: "paused"; stepId: string; reason: GateText; choices?: GateBusyChoices }
+  /** The user picked a smaller model for a step. */
+  | { phase: "model"; stepId: string; model: string; estSec: number }
+  /** The user changed the order of the steps before the plan started (`order`: every step id). */
+  | { phase: "reordered"; order: string[] }
+  /** The chat model the plan unloaded to make room is loaded again after the plan. */
+  | { phase: "reload"; model: string; state: "loading" | "ready" | "failed"; loadSec?: number }
   | { phase: "done"; status: "done" | "stopped" | "cancelled"; results: Record<string, GateStepResult> };
 
 /** A tool call a model asked for. */
@@ -324,6 +351,11 @@ export type AgentEvent = EventBase &
         /** `gate`: the small model on the processor answered itself (the chat shows ⚡ and "answer with the big model"). */
         by?: "gate";
       }
+    /**
+     * The gate's translation of the user's Hebrew message above it: what the big model got (code, paths and names kept
+     * as written). The chat keeps showing the user's own words, with a "what the model got" toggle.
+     */
+    | { type: "gate_input"; text: string }
     /** A translated piece of the answer being written (the gate's live translator; the final `assistant` has it whole). */
     | { type: "translated_delta"; turn: number; text: string }
     /**

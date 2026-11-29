@@ -1,4 +1,4 @@
-import type { AgentEvent, GatePlanStep, GateStepResult, GateText } from "@kesher/shared";
+import type { AgentEvent, GateBusyChoices, GatePlanStep, GateStepResult, GateText } from "@kesher/shared";
 
 /*
  * The chat gate's cards (gate/chat-gate.ts, plan-runner.ts), folded from the chat's events: the instant "got it —
@@ -41,6 +41,10 @@ export interface GatePlanView {
   status: "running" | "paused" | "done" | "stopped" | "cancelled";
   /** While paused: why (the guard found too little room, a game runs…). */
   paused?: GateText;
+  /** While paused: the busy-PC choices (smaller model / wait / schedule) and the one in force. */
+  choices?: GateBusyChoices;
+  /** The chat model the plan unloaded, being loaded again after it. */
+  reload?: { model: string; state: "loading" | "ready" | "failed"; loadSec?: number; since: number };
 }
 
 /** The newest state of one ack line, drawn where its first event was. */
@@ -56,6 +60,7 @@ function resume(v: GatePlanView): void {
   if (v.status !== "paused") return;
   v.status = "running";
   delete v.paused;
+  delete v.choices;
 }
 
 /**
@@ -116,11 +121,28 @@ function applyPlan(v: GatePlanView, e: Ev<"gate_plan">): void {
       if (s && s.state !== "done") s.state = "paused";
       v.status = "paused";
       v.paused = e.reason;
+      if (e.choices) v.choices = e.choices;
+      else delete v.choices;
       return;
     }
+    case "model": {
+      const s = step(e.stepId);
+      if (!s) return;
+      s.step = { ...s.step, model: e.model, estSec: e.estSec };
+      return;
+    }
+    case "reordered": {
+      const at = new Map(e.order.map((id, i) => [id, i]));
+      v.steps.sort((a, b) => (at.get(a.step.id) ?? 99) - (at.get(b.step.id) ?? 99));
+      return;
+    }
+    case "reload":
+      v.reload = { model: e.model, state: e.state, ...(e.loadSec !== undefined ? { loadSec: e.loadSec } : {}), since: v.reload?.state === "loading" && e.state !== "loading" ? v.reload.since : atMs(e) };
+      return;
     case "done":
       v.status = e.status;
       delete v.paused;
+      delete v.choices;
       for (const s of v.steps) {
         const r = e.results[s.step.id];
         if (r && s.state !== "done") {
@@ -191,6 +213,11 @@ export function gateHidden(events: readonly AgentEvent[]): Set<number> {
   const hide = new Set<number>();
   const first = new Map<string, number>();
   for (const e of events) {
+    // The gate's English for a message is shown inside that message's bubble (gateInputs), not on its own.
+    if (e.type === "gate_input") {
+      hide.add(e.seq);
+      continue;
+    }
     if (e.type !== "gate_ack" && e.type !== "gate_plan") continue;
     const key = e.type === "gate_ack" ? `a:${e.id}` : `p:${e.planId}`;
     if (first.has(key)) hide.add(e.seq);
@@ -203,6 +230,83 @@ export function gateHidden(events: readonly AgentEvent[]): Set<number> {
     if (big?.type === "assistant" && big.by !== "gate") hide.add(e.bigFor);
   });
   return hide;
+}
+
+/**
+ * What the big model got for each translated user message (`gate_input` follows its message): the user's bubble keeps
+ * their own words with a "what the model got" toggle.
+ *
+ * @param events - The chat's events.
+ * @returns The English by the user message's seq.
+ */
+export function gateInputs(events: readonly AgentEvent[]): Map<number, string> {
+  const out = new Map<number, string>();
+  let user: number | undefined;
+  for (const e of events) {
+    if (e.type === "user") user = e.seq;
+    else if (e.type === "gate_input" && user !== undefined) out.set(user, e.text);
+  }
+  return out;
+}
+
+/**
+ * Whether the steps can still be reordered: the plan is live and no step has begun (the server says the last word).
+ *
+ * @param v - The plan.
+ */
+export function canReorder(v: GatePlanView): boolean {
+  return (v.status === "running" || v.status === "paused") && v.steps.length > 1 && v.steps.every((s) => s.state === "waiting" || s.state === "paused" || s.state === "skipped");
+}
+
+/**
+ * The step ids after moving one step (drag, or up/down by one).
+ *
+ * @param ids - The order now.
+ * @param from - The moved step's index.
+ * @param to - Its new index (clamped).
+ * @returns The new order (the same array content when nothing moves).
+ */
+export function moveStep(ids: readonly string[], from: number, to: number): string[] {
+  const out = [...ids];
+  const t = Math.max(0, Math.min(out.length - 1, to));
+  if (from < 0 || from >= out.length || t === from) return out;
+  const [x] = out.splice(from, 1);
+  out.splice(t, 0, x!);
+  return out;
+}
+
+/**
+ * Whether an order puts a step before a step it uses (checked on the card before asking the server, so the drag
+ * snaps back at once with the reason).
+ *
+ * @param steps - The plan's steps.
+ * @param order - The new order.
+ * @returns The step and the one it needs, or undefined when the order is fine.
+ */
+export function orderProblem(steps: readonly GatePlanStep[], order: readonly string[]): { step: GatePlanStep; needs: GatePlanStep } | undefined {
+  const byId = new Map(steps.map((s) => [s.id, s]));
+  const seen = new Set<string>();
+  for (const id of order) {
+    const s = byId.get(id);
+    if (!s) continue;
+    const missing = s.dependsOn.find((d) => !seen.has(d));
+    if (missing && byId.has(missing)) return { step: s, needs: byId.get(missing)! };
+    seen.add(id);
+  }
+  return undefined;
+}
+
+/**
+ * The default time offered by "Schedule" when there is no "after the game" option to pick: the next full hour at least
+ * 30 minutes away.
+ *
+ * @param now - The time now (ms).
+ * @returns A time (ms).
+ */
+export function suggestScheduleAt(now: number): number {
+  const d = new Date(now + 30 * 60_000);
+  d.setMinutes(0, 0, 0);
+  return d.getTime() + 3_600_000;
 }
 
 /**
@@ -300,4 +404,16 @@ export function gateModelChoices(rows: Array<{ name: string; size: number; gguf?
       return true;
     })
     .sort((a, b) => a.gb - b.gb);
+}
+
+/**
+ * A server error in both languages: the gate's routes send `he` beside `error`, so the card speaks the user's language.
+ *
+ * @param e - The thrown error (api.ts ApiError keeps the answer's body).
+ * @returns The message in both languages (English for both when the server sent no Hebrew).
+ */
+export function bilingualError(e: unknown): GateText {
+  const en = e instanceof Error ? e.message : String(e);
+  const he = (e as { body?: { he?: unknown } } | undefined)?.body?.he;
+  return { he: typeof he === "string" && he ? he : en, en };
 }

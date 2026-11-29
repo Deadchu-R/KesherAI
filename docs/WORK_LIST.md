@@ -168,9 +168,12 @@ optional pin to the non-X3D CCD), CPU % in the guard, `maxCpuPercent` / `maxCpuT
   The plan comes from the user's prompt (13:48): the small model reads the request, works out which models it needs
   and in what order ("thumbnail + song + video" → image model, then music, then video; "fix this bug" → coder model),
   shows the plan in the chat, then loads/unloads by it; the user can edit the order or skip a step.
-- ⬜ M (later, Roee 29.11 14:09): the gate reads the PC's load (GPU/CPU/RAM, heavy app or game running) before a heavy
+- ✅ M (Roee 29.11 14:09): the gate reads the PC's load (GPU/CPU/RAM, heavy app or game running) before a heavy
   step; when there is not enough room it says so in the chat and offers: use a smaller model for this step, wait until
   the current use ends (auto-start), or schedule it for later with a time picker (default: after the game / heavy app).
+  (gate/plan-runner.ts `useSmaller`/`waitUntilFree`/`schedule`, manifest.ts `pickSmaller`, chat-gate.ts `scheduled`;
+  routes/gate.ts …/smaller|wait|schedule + /api/gate/scheduled; GateCards.tsx `BusyChoices`; ScheduledList.tsx +
+  scheduled-merge.ts `plan` rows; board FastPlanBusy.)
 - Research 29.11 (docs/research/r-20261129-21.md Gemini, r-20261129-19.md GhostCLI) → gate build tasks:
   - ✅ S: model manifest: per model VRAM (from file size + ctx + quant) and measured load time (model-router `loadSec`
     already exists) + kind (chat/code/image/music/video); preflight check against free VRAM before each load
@@ -180,7 +183,10 @@ optional pin to the non-X3D CCD), CPU % in the guard, `maxCpuPercent` / `maxCpuT
     with the finished steps kept (gate/plan.ts `askPlan`/`validatePlan`/`planOrder`, gate/plan-runner.ts; cancel/skip routes in
     routes/gate.ts; `gate_plan` events, plain status line in Conversation.tsx until the cards; busy PC → `paused` + `onBusy` hook).
   - ✅ S (part): keep/unload rule: the main chat model keeps a long idle time (likely needed again); media models unload right
-    after their step (plan-runner.ts; ComfyUI + image engine through the guard). ⬜ llama.cpp router `--models-max 1` for GPU models (CPU pool stays separate).
+    after their step (plan-runner.ts; ComfyUI + image engine through the guard). ✅ one GPU model at a time: the main GPU
+    llama.cpp server is one model per process (no router mode on the GPU, so no `--models-max`); the planner unloads the
+    chat model when a step's model does not fit and loads it back after the plan with a `reload` line (plan-runner.ts
+    `freeOwnFor`/`reloadMain`, GateCards.tsx `ReloadLine`).
   - ✅ M: chat cards (apps/web/src/chat/GateCards.tsx, state folded in chat/gate-view.ts, wired in pages/Conversation.tsx):
     ack line (⚡ "got it — loading X (~Y s)" with a live counter and thin bar → ✓/✗, gone when the answer starts); plan card
     (steps with kind/model/estimate; waiting/loading bar/running n/N/done/failed with retry note/skipped; each result inline
@@ -189,7 +195,8 @@ optional pin to the non-X3D CCD), CPU % in the guard, `maxCpuPercent` / `maxCpuT
     replaces the quick one); translation: streamed `translated_delta` shown in Hebrew, each translated paragraph with its own
     "Show original ⇄ Show translation" toggle; settings card "Fast CPU model" (settings/FastModelCard.tsx, Settings › Computer
     and PC Health, phone too); gate's task_board read-only (gate/gate-turn.ts `gateToolArgs`). Boards: tools/design/scenarios/
-    fast-cpu-model.json (published: not yet). ⬜ plan reorder before start (needs a server route).
+    fast-cpu-model.json (published: not yet). ✅ plan reorder before start (plan.ts `checkOrder`, plan-runner.ts `reorder`,
+    8 s start delay in chat-gate.ts; POST …/reorder; drag handle + up/down on the card; board FastPlanReorder).
   - ✅ game mode teardown/resume (63dac14); ⬜ S: after the game, a short chat/status line "the models are back".
 - ✅ M (core, behind `gate.on`, off by default): "conductor" chat model on the CPU (Qwen3.5 2B/4B): answers short things itself, loads the right GPU model for
   the real answer and writes a status line in the chat ("loading Qwen3.8 for code, ~40 s"); short context only.
@@ -197,8 +204,9 @@ optional pin to the non-X3D CCD), CPU % in the guard, `maxCpuPercent` / `maxCpuT
   1.5 s, else big), gate/gate-turn.ts (constrained-JSON light tools), agent session.ts `gate` turn (`by: "gate"`), `gate_ack`
   lines (conversations.ts `gateAck`), POST /api/conversations/:id/gate/big, GET/PUT /api/gate. ⬜ measure on the PC (2B vs 4B quality, p95).
 - ✅ S (code, `gate.translate` off until measured): answer → Hebrew sentence by sentence while it is written (shared sentence-stream.ts,
-  session.ts live translation, `translated_delta` events, English kept as `original`; KesherAI's translator). ⬜ Hebrew message → English
-  for the model; ⬜ check Hebrew quality 2B vs 4B vs DictaLM 12B CPU speed.
+  session.ts live translation, `translated_delta` events, English kept as `original`; KesherAI's translator). ✅ Hebrew message → English
+  for the model (gate/translate-in.ts with the gate's own CPU model, code/paths/names kept; session.ts `input` + `gate_input`
+  event; GateCards.tsx `GateInputToggle` "What the model got"; board FastInputTranslation); ⬜ check Hebrew quality 2B vs 4B vs DictaLM 12B CPU speed.
 - ⬜ S: task-watch model = the existing dispatcher/watchdog model (one 2B shared by router mode), not a third copy.
 - ⬜ S: benchmark the three together on the 9950X3D (RAM, tokens/s each, while the GPU model answers).
 

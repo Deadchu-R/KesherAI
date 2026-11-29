@@ -9,11 +9,21 @@ import { toast } from "../library";
 import { Menu, MenuItem, MenuLabel } from "../ui/Menu";
 import { LineIcon } from "../ui/Glyph";
 import {
-  buildRepeat, filterCounts, fromLocalInput, mergeScheduled, parseRepeat, relativeParts, toLocalInput, WEEK_DAYS,
-  type RepeatKind, type RepeatParts, type ScheduledFilter, type ScheduledRow, type TaskItem, type TimerItem,
+  buildRepeat, filterCounts, fromLocalInput, mergeScheduled, parseRepeat, relativeParts, rowBase, toLocalInput, WEEK_DAYS,
+  type PlanItem, type RepeatKind, type RepeatParts, type ScheduledFilter, type ScheduledRow, type TaskItem, type TimerItem,
 } from "./scheduled-merge";
+import { bilingualError } from "./gate-view";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
+
+/** A server error in the interface language (the gate's routes send Hebrew too). */
+const errText = (e: unknown) => {
+  const t = bilingualError(e);
+  return L(t.he, t.en);
+};
+
+/** What "change time" sends: a time, a repeat rule, or (a plan step) "when the game / heavy app closes". */
+type TimeBody = { at: string } | { when: string } | { afterFree: true };
 
 /** One scheduled task as the computer lists it. */
 export interface ScheduledItem {
@@ -117,13 +127,16 @@ export function ScheduledButton({ convId }: { convId: string }) {
   );
 }
 
-/** Both sources of the unified list, kept fresh, with the actions of every row (computer and phone alike). */
+/** The sources of the unified list, kept fresh, with the actions of every row (computer and phone alike). */
 function useScheduledAll() {
   const [tasks, setTasks] = useState<TaskItem[] | undefined>();
   const [timers, setTimers] = useState<TimerItem[] | undefined>();
+  const [plans, setPlans] = useState<PlanItem[]>([]);
   const load = useCallback(() => {
     void api<{ scheduled: TaskItem[] }>("/api/scheduled").then((r) => setTasks(r.scheduled), () => undefined);
     void api<{ timers: TimerItem[] }>("/api/timers").then((r) => setTimers(r.timers), () => undefined);
+    // The gate's scheduled plan steps (an older computer without the route: none).
+    void api<{ items: PlanItem[] }>("/api/gate/scheduled").then((r) => setPlans(r.items), () => setPlans([]));
   }, []);
   useEffect(() => {
     const tick = () => !document.hidden && load();
@@ -135,19 +148,19 @@ function useScheduledAll() {
   /** Pause, resume, run now or cancel one row; then look again. */
   const act = (r: ScheduledRow, action: "pause" | "resume" | "run" | "delete") => {
     const id = encodeURIComponent(r.id);
-    const base = r.source === "task" ? "/api/scheduled" : "/api/timers";
+    const base = rowBase(r);
     void (action === "delete" ? api(`${base}/${id}`, { method: "DELETE" }) : api(`${base}/${id}/${action}`, { method: "POST" })).then(
       () => (action === "run" && toast(L("רץ עכשיו", "Running now")), load()),
       (e: Error) => toast(e.message),
     );
   };
   /** Sends a new time (`{at}`) or schedule (`{when}`); the server's 400 says what to fix. @returns Whether it was saved. */
-  const change = (r: ScheduledRow, body: { at: string } | { when: string }) =>
-    api(`${r.source === "task" ? "/api/scheduled" : "/api/timers"}/${encodeURIComponent(r.id)}/reschedule`, { method: "POST", body }).then(
+  const change = (r: ScheduledRow, body: TimeBody) =>
+    api(`${rowBase(r)}/${encodeURIComponent(r.id)}/reschedule`, { method: "POST", body }).then(
       () => (toast(L("הזמן עודכן", "Time changed")), load(), true),
-      (e: Error) => (toast(e.message), false),
+      (e: Error) => (toast(errText(e)), false),
     );
-  return { tasks, timers, act, change };
+  return { tasks, timers, plans, act, change };
 }
 
 /** @returns "in 3 h" / "3 h ago" in the interface language. */
@@ -162,14 +175,17 @@ function relative(due: number): string {
  * weekdays / one weekday at HH:MM, or every N hours) for a repeating task. Saves through the server, whose message
  * says what is wrong (a time in the past, an hour outside 1 to 168).
  */
-function ChangeTime({ row, onSave, onClose }: { row: ScheduledRow; onSave: (body: { at: string } | { when: string }) => Promise<boolean>; onClose: () => void }) {
+function ChangeTime({ row, onSave, onClose }: { row: ScheduledRow; onSave: (body: TimeBody) => Promise<boolean>; onClose: () => void }) {
   const rule = row.repeats && row.when ? parseRepeat(row.when) : undefined;
   const [parts, setParts] = useState<RepeatParts>(rule ?? { kind: "daily", time: "09:00", day: "mon", hours: 6 });
-  const [at, setAt] = useState(toLocalInput(Math.max(row.due, Date.now() + 3_600_000)));
+  const [at, setAt] = useState(toLocalInput(row.afterFree ? Date.now() + 3_600_000 : Math.max(row.due, Date.now() + 3_600_000)));
+  // A plan step may also start "when the game / heavy app closes" instead of at a time.
+  const [afterFree, setAfterFree] = useState(!!row.afterFree);
   const [err, setErr] = useState<string>();
   const save = async () => {
-    let body: { at: string } | { when: string };
-    if (row.repeats) {
+    let body: TimeBody;
+    if (row.source === "plan" && afterFree) body = { afterFree: true };
+    else if (row.repeats) {
       const b = buildRepeat(parts);
       if ("error" in b) return setErr(b.error === "hours" ? L("שעות: מספר שלם בין 1 ל-168", "Hours: a whole number from 1 to 168") : L("בחר שעה", "Pick a time"));
       body = { when: b.when };
@@ -205,7 +221,15 @@ function ChangeTime({ row, onSave, onClose }: { row: ScheduledRow; onSave: (body
           )}
         </>
       ) : (
-        <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} aria-label={L("תאריך ושעה", "Date and time")} />
+        <>
+          {row.source === "plan" && (
+            <select value={afterFree ? "free" : "at"} onChange={(e) => setAfterFree(e.target.value === "free")} aria-label={L("מתי", "When")}>
+              <option value="free">{L("כשהמשחק או התוכנה ייסגרו", "When the game or app closes")}</option>
+              <option value="at">{L("בזמן מסוים", "At a time")}</option>
+            </select>
+          )}
+          {!(row.source === "plan" && afterFree) && <input type="datetime-local" value={at} onChange={(e) => setAt(e.target.value)} aria-label={L("תאריך ושעה", "Date and time")} />}
+        </>
       )}
       <button type="button" className="primary" onClick={() => void save()}>{L("שמירה", "Save")}</button>
       <button type="button" onClick={onClose}>{L("ביטול", "Cancel")}</button>
@@ -222,12 +246,12 @@ function ChangeTime({ row, onSave, onClose }: { row: ScheduledRow; onSave: (body
  * 390 px phone; remote uses the same routes.
  */
 export function ScheduledSection() {
-  const { tasks, timers, act, change } = useScheduledAll();
+  const { tasks, timers, plans, act, change } = useScheduledAll();
   const [filter, setFilter] = useState<ScheduledFilter>("all");
   const [sure, setSure] = useState<string>();
   const [editing, setEditing] = useState<string>();
-  const rows = tasks && timers ? mergeScheduled(tasks, timers, filter) : undefined;
-  const counts = tasks && timers ? filterCounts(tasks, timers) : undefined;
+  const rows = tasks && timers ? mergeScheduled(tasks, timers, filter, plans) : undefined;
+  const counts = tasks && timers ? filterCounts(tasks, timers, plans) : undefined;
   const CHIPS: Array<[ScheduledFilter, string]> = [["all", L("הכול", "All")], ["repeating", L("חוזרות", "Repeating")], ["once", L("חד-פעמיות", "One-time")], ["paused", L("מושהות", "Paused")]];
   return (
     <section className="card scheduled-page">
@@ -243,11 +267,11 @@ export function ScheduledSection() {
         <div key={x.key} className="scheduled-row" data-paused={x.paused ? "1" : undefined}>
           <div className="scheduled-main">
             <b dir="auto">{x.title}</b>
-            <span className="muted small" dir="auto"> · {x.checkback ? L("חזרה לבדוק", "check-back") : x.repeats ? <bdi>{describeWhen(x.when ?? "")}</bdi> : L("חד-פעמי", "one time")}{x.newChat ? ` · ${L("צ'אט חדש בכל פעם", "new chat each time")}` : ""}</span>
+            <span className="muted small" dir="auto"> · {x.source === "plan" ? L("שלב בתוכנית", "plan step") : x.checkback ? L("חזרה לבדוק", "check-back") : x.repeats ? <bdi>{describeWhen(x.when ?? "")}</bdi> : L("חד-פעמי", "one time")}{x.newChat ? ` · ${L("צ'אט חדש בכל פעם", "new chat each time")}` : ""}</span>
             <div className="small muted" dir="auto">
               <a href={`#/c/${x.convId}`}>{x.convTitle || L("צ'אט", "Chat")}</a>
               {" · "}
-              {x.paused ? L("מושהה", "paused") : <>{L("הבא", "next")}: <bdi>{relative(x.due)}</bdi> (<bdi>{stamp(x.due)}</bdi>)</>}
+              {x.paused ? L("מושהה", "paused") : x.afterFree ? L("כשהמשחק או התוכנה הכבדה ייסגרו", "when the game or heavy app closes") : <>{L("הבא", "next")}: <bdi>{relative(x.due)}</bdi> (<bdi>{stamp(x.due)}</bdi>)</>}
               {x.source === "task" && <>{" · "}{L("אחרון", "last")}: {resultText(x.lastResult)}{x.lastRun ? <> (<bdi>{stamp(x.lastRun)}</bdi>)</> : ""}</>}
             </div>
           </div>

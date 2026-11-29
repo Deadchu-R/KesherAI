@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AgentEvent, GatePlanStep } from "@kesher/shared";
-import { ackShows, activeStep, bigAsked, foldAcks, foldPlans, gateHidden, gateModelChoices, loadFraction, planCounts, translatedParts } from "./gate-view";
+import { ackShows, activeStep, bigAsked, bilingualError, canReorder, foldAcks, foldPlans, gateHidden, gateInputs, gateModelChoices, loadFraction, moveStep, orderProblem, planCounts, suggestScheduleAt, translatedParts } from "./gate-view";
 
 const line = { he: "שורה", en: "line" };
 let seq = 0;
@@ -127,4 +127,52 @@ test("fast model choices: small GGUF file names only, no projectors or duplicate
     { name: "Qwen3.6-27B-Q4_K_M.gguf", size: 16 * G, gguf: true },
     { name: "flux.safetensors", size: 1 * G, gguf: false },
   ]), [{ file: "Qwen3.5-2B-Q4_K_M.gguf", gb: 1.3 }, { file: "Qwen3.5-4B-Q4_K_M.gguf", gb: 2.6 }]);
+});
+
+test("busy choices: paused carries them; a smaller model updates its step; going on clears them", () => {
+  seq = 0;
+  const choices = { mode: "hold", smallerWhy: { he: "אין", en: "No smaller image model" }, since: 1 };
+  const events = [plan({ phase: "start", steps }), plan({ phase: "paused", stepId: "s1", reason: { he: "משחק", en: "a game" }, choices })];
+  let v = foldPlans(events).get("p1")!;
+  assert.deepEqual([v.status, v.choices?.mode, v.choices?.smallerWhy?.en], ["paused", "hold", "No smaller image model"]);
+  events.push(plan({ phase: "model", stepId: "s1", model: "FLUX small", estSec: 25 }), plan({ phase: "loading", stepId: "s1", model: "FLUX small", loadSec: 10 }));
+  v = foldPlans(events).get("p1")!;
+  assert.deepEqual([v.steps[0]!.step.model, v.steps[0]!.step.estSec, v.status, v.choices], ["FLUX small", 25, "running", undefined]);
+});
+
+test("reorder: the card follows `reordered`; allowed only before a step began; moves and dependency problems", () => {
+  seq = 0;
+  const events = [plan({ phase: "start", steps }), plan({ phase: "reordered", order: ["s2", "s1", "s3"] })];
+  let v = foldPlans(events).get("p1")!;
+  assert.deepEqual(v.steps.map((s) => s.step.id), ["s2", "s1", "s3"]);
+  assert.equal(canReorder(v), true);
+  events.push(plan({ phase: "loading", stepId: "s2", model: "ACE-Step" }));
+  v = foldPlans(events).get("p1")!;
+  assert.equal(canReorder(v), false, "a step began");
+  assert.deepEqual(moveStep(["a", "b", "c"], 2, 0), ["c", "a", "b"]);
+  assert.deepEqual(moveStep(["a", "b", "c"], 0, -1), ["a", "b", "c"], "clamped: nothing moves");
+  assert.deepEqual(orderProblem(steps, ["s3", "s1", "s2"])?.needs.id, "s1");
+  assert.equal(orderProblem(steps, ["s2", "s1", "s3"]), undefined);
+});
+
+test("reload line and what the model got: folded from their events; gate_input is hidden as its own row", () => {
+  seq = 0;
+  const events = [
+    ev({ type: "user", text: "תקן את src/a.ts" }),
+    ev({ type: "gate_input", text: "Fix src/a.ts" }),
+    plan({ phase: "start", steps }),
+    plan({ phase: "reload", model: "Qwen3.8", state: "loading", loadSec: 30 }),
+    plan({ phase: "reload", model: "Qwen3.8", state: "ready" }),
+  ];
+  assert.deepEqual([...gateInputs(events)], [[1, "Fix src/a.ts"]]);
+  assert.ok(gateHidden(events).has(2));
+  assert.deepEqual(foldPlans(events).get("p1")!.reload?.state, "ready");
+});
+
+test("schedule suggestion and errors in both languages", () => {
+  const now = new Date(2026, 10, 29, 14, 40).getTime();
+  assert.equal(new Date(suggestScheduleAt(now)).getHours(), 16, "next full hour at least 30 min away");
+  const e = Object.assign(new Error("Bad order."), { body: { he: "סדר לא תקין." } });
+  assert.deepEqual(bilingualError(e), { he: "סדר לא תקין.", en: "Bad order." });
+  assert.deepEqual(bilingualError(new Error("x")), { he: "x", en: "x" });
 });

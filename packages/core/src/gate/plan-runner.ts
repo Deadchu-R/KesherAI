@@ -9,13 +9,25 @@
  * - Cancel stops the whole plan; skip drops one step (a running one is aborted); steps that needed a skipped or
  *   failed step are skipped too.
  * - A busy PC (a game, a heavy app, the card too hot, not enough graphics memory even after unloading KesherAI's own
- *   models): the plan pauses with the reason. {@link PlanRunnerDeps.onBusy} is the hook for the later "smaller model /
- *   wait / schedule" choices; without it the plan waits and checks again.
+ *   models): the plan pauses with the reason and the three choices (Roee 29.11 14:09): a smaller model of the same
+ *   kind that fits ({@link PlanRunner.useSmaller}), wait until the PC is free and start by itself
+ *   ({@link PlanRunner.waitUntilFree}), or a scheduled time ({@link PlanRunner.schedule}). With `holdWhenBusy` (the
+ *   chat) nothing starts by itself until one is chosen; without it the plan waits and checks again.
+ * - Before the first step starts the user may change the order ({@link PlanRunner.reorder}); an order that puts a step
+ *   before a step it uses is refused.
+ * - One GPU model at a time: when a step's model fits only after unloading KesherAI's own models (the chat model),
+ *   they are unloaded first, and the chat model is loaded again when the plan ends (a `reload` line on the card).
  */
-import type { GatePlanStep, GatePlanUpdate, GateStepResult, GateText } from "@kesher/shared";
+import type { GateBusyChoices, GatePlanStep, GatePlanUpdate, GateStepResult, GateText } from "@kesher/shared";
 import type { HeavyLabel } from "../heavy-gate.js";
-import { MEDIA_KINDS, preflight, type ManifestEntry } from "./manifest.js";
-import { planOrder, type GatePlan } from "./plan.js";
+import { MEDIA_KINDS, pickSmaller, preflight, type ManifestEntry } from "./manifest.js";
+import { checkOrder, planOrder, type GatePlan } from "./plan.js";
+
+/** Why the PC cannot take a heavy step; `soft` when it is a game or heavy app (a smaller model that fits may still go). */
+export type GateBusy = GateText & { soft?: boolean };
+
+/** A user action's answer: done, or why not (both languages, for the card's message). */
+export type GateActionResult = { ok: true; model?: string } | { ok: false; error: GateText };
 
 /** How often a paused plan checks the PC again (ms). */
 export const BUSY_RECHECK_MS = 15_000;
@@ -33,7 +45,7 @@ export interface PlanRunnerDeps {
   /** Runs one step with the results of the steps it depends on. */
   run(step: GatePlanStep, inputs: Record<string, GateStepResult>, signal: AbortSignal): Promise<GateStepResult>;
   /** Why the PC cannot take a heavy step now (a game, a heavy app, a hot card), or undefined when it can. */
-  busy(): Promise<GateText | undefined>;
+  busy(): Promise<GateBusy | undefined>;
   /** Free graphics memory now (MB); undefined when unknown (the load is let through). */
   freeVramMb(): Promise<number | undefined>;
   /** Graphics memory KesherAI's own loaded models take and may unload (MB). */
@@ -49,6 +61,30 @@ export interface PlanRunnerDeps {
   onBusy?(step: GatePlanStep, reason: GateText): Promise<"wait" | "stop">;
   /** Waits (tests pass a fast one). */
   sleep?(ms: number, signal: AbortSignal): Promise<void>;
+  /** The whole manifest (for the "smaller model" choice and the chat model to load again after the plan). */
+  models?(): readonly ManifestEntry[];
+  /** On a busy PC nothing starts by itself until the user picks a choice (the chat's plans); default: wait and go on. */
+  holdWhenBusy?: boolean;
+  /** A short time before the first step, so the order can still be changed on the card (ms; default 0). */
+  startDelayMs?: number;
+  /** The time now (tests pass a fake clock). */
+  now?(): number;
+}
+
+/** The busy choice in force for the step that waits (`auto`: the runner's default without `holdWhenBusy`). */
+interface BusyMode {
+  stepId: string;
+  kind: "auto" | "hold" | "wait" | "scheduled";
+  at?: number;
+  afterFree?: boolean;
+  since: number;
+}
+
+/** What the runner says while a step waits for room: the step and the choices shown on the card. */
+export interface PlanWait {
+  stepId: string;
+  reason: GateText;
+  choices: GateBusyChoices;
 }
 
 type StepState = "pending" | "running" | "done" | "failed" | "skipped";
@@ -73,6 +109,18 @@ export class PlanRunner {
   private readonly whole = new AbortController();
   private readonly stepCtl = new Map<string, AbortController>();
   private finished?: Promise<"done" | "stopped" | "cancelled">;
+  /** True once a step got its room (loading or running): the order is fixed from then on. */
+  private begun = false;
+  /** Grows with each reorder, so a step waiting for room gives its place to the new first step. */
+  private orderRev = 0;
+  /** Steps the user moved to a smaller model (such a step may run beside a game when it fits). */
+  private readonly smallerFor = new Set<string>();
+  private mode?: BusyMode;
+  private waiting?: PlanWait;
+  /** Ends the current pause early (a choice was made, the order changed). */
+  private wake?: () => void;
+  /** The chat model unloaded to make room for a step, loaded again when the plan ends. */
+  private freedMain?: ManifestEntry;
 
   /**
    * @param plan - A checked plan (plan.ts validatePlan).
@@ -119,16 +167,138 @@ export class PlanRunner {
     return true;
   }
 
+  /** @returns Whether the plan has begun (a step got its room); the order is fixed from then on. */
+  started(): boolean {
+    return this.begun;
+  }
+
+  /** @returns The step waiting for room with its reason and choices, or undefined. */
+  wait(): PlanWait | undefined {
+    return this.waiting;
+  }
+
+  /**
+   * Changes the order of the steps before the plan starts (the plan card's drag handles and up/down buttons).
+   *
+   * @param order - Every step id in the new order.
+   * @returns Done, or why not: the plan already started, or a step would come before a step it uses.
+   */
+  reorder(order: readonly string[]): GateActionResult {
+    if (this.begun || this.whole.signal.aborted) return { ok: false, error: line("התוכנית כבר התחילה; אי אפשר לשנות את הסדר", "The plan has already started; the order can no longer change") };
+    const c = checkOrder(this.plan.steps, order);
+    if (!c.ok) return c;
+    this.plan.steps = c.steps;
+    this.orderRev++;
+    this.deps.emit({ phase: "reordered", order: c.steps.map((s) => s.id) }, line(`הסדר עודכן: ${c.steps.map((s) => s.kind).join(" ← ")}`, `New order: ${c.steps.map((s) => s.kind).join(" → ")}`));
+    this.wake?.();
+    return { ok: true };
+  }
+
+  /**
+   * "Smaller model": the waiting step moves to the next smaller model of its kind that fits now.
+   *
+   * @returns The model's name, or why not.
+   */
+  useSmaller(): GateActionResult {
+    const w = this.waiting;
+    if (!w) return { ok: false, error: NOT_WAITING };
+    if (!w.choices.smaller) return { ok: false, error: w.choices.smallerWhy ?? line("אין מודל קטן יותר", "No smaller model") };
+    const step = this.plan.steps.find((s) => s.id === w.stepId);
+    const from = step && this.deps.model(step.model);
+    const to = this.deps.model(w.choices.smaller);
+    if (!step || !from || !to) return { ok: false, error: NOT_WAITING };
+    step.model = to.name;
+    step.estSec = Math.max(1, step.estSec - from.loadSec + to.loadSec);
+    this.smallerFor.add(step.id);
+    // Picking it means "go with it": it starts as soon as it fits.
+    if (this.mode) this.mode = { stepId: this.mode.stepId, kind: "wait", since: this.mode.since };
+    this.deps.emit({ phase: "model", stepId: step.id, model: to.name, estSec: step.estSec }, line(`השלב ${step.kind} יעבור עם ${to.name} הקטן יותר`, `The ${step.kind} step will use the smaller ${to.name}`));
+    this.wake?.();
+    return { ok: true, model: to.name };
+  }
+
+  /**
+   * "Wait until free": the waiting step starts by itself as soon as the PC is free (at once when it already is).
+   *
+   * @returns Whether a step was waiting.
+   */
+  waitUntilFree(): boolean {
+    if (!this.waiting || !this.mode) return false;
+    this.mode = { stepId: this.mode.stepId, kind: "wait", since: this.mode.since };
+    this.showMode();
+    return true;
+  }
+
+  /**
+   * "Schedule": the waiting step starts at a time (or when the game / heavy app closes); if the PC is still busy then,
+   * it starts as soon as it is free.
+   *
+   * @param when - A time (ms since 1970) or `free`.
+   * @returns Whether a step was waiting.
+   */
+  schedule(when: number | "free"): boolean {
+    if (!this.waiting || !this.mode) return false;
+    this.mode = { stepId: this.mode.stepId, kind: "scheduled", since: this.mode.since, ...(when === "free" ? { afterFree: true } : { at: when }) };
+    this.showMode();
+    return true;
+  }
+
+  /**
+   * Cancels a scheduled start: the step is on hold again, waiting for a choice.
+   *
+   * @returns Whether it was scheduled.
+   */
+  unschedule(): boolean {
+    if (this.mode?.kind !== "scheduled") return false;
+    this.mode = { stepId: this.mode.stepId, kind: "hold", since: this.mode.since };
+    this.showMode();
+    return true;
+  }
+
+  /** Puts the choice just made into the waiting state at once (the Scheduled list reads it) and wakes the wait. */
+  private showMode(): void {
+    const m = this.mode;
+    if (m && this.waiting) {
+      const { at: _at, afterFree: _af, ...rest } = this.waiting.choices;
+      this.waiting = { ...this.waiting, choices: { ...rest, mode: m.kind === "auto" ? "wait" : m.kind, ...(m.at !== undefined ? { at: m.at } : {}), ...(m.afterFree ? { afterFree: true } : {}) } };
+    }
+    this.wake?.();
+  }
+
+  private now(): number {
+    return this.deps.now?.() ?? Date.now();
+  }
+
+  /** Waits `ms`, ending early on cancel or {@link wake}. */
+  private async nap(ms: number): Promise<void> {
+    const ctl = new AbortController();
+    const stop = () => ctl.abort();
+    this.whole.signal.addEventListener("abort", stop, { once: true });
+    this.wake = stop;
+    try {
+      await (this.deps.sleep ?? pause)(ms, ctl.signal);
+    } finally {
+      this.whole.signal.removeEventListener("abort", stop);
+      if (this.wake === stop) this.wake = undefined;
+    }
+  }
+
   private async go(): Promise<"done" | "stopped" | "cancelled"> {
-    const order = planOrder(this.plan.steps) ?? [];
-    const total = order.length;
-    this.deps.emit({ phase: "start", steps: this.plan.steps }, line(`תוכנית ב-${total} שלבים: ${order.map((s) => s.kind).join(" ← ")}`, `A plan in ${total} steps: ${order.map((s) => s.kind).join(" → ")}`));
+    const total = this.plan.steps.length;
+    const first = planOrder(this.plan.steps) ?? [];
+    this.deps.emit({ phase: "start", steps: this.plan.steps }, line(`תוכנית ב-${total} שלבים: ${first.map((s) => s.kind).join(" ← ")}`, `A plan in ${total} steps: ${first.map((s) => s.kind).join(" → ")}`));
+    if (this.deps.startDelayMs) await this.nap(this.deps.startDelayMs);
     let status: "done" | "stopped" | "cancelled" = "done";
-    for (const [i, step] of order.entries()) {
+    // The next step is picked again each time: the order may change while the first step waits for room.
+    const visited = new Set<string>();
+    for (;;) {
       if (this.whole.signal.aborted) {
         status = "cancelled";
         break;
       }
+      const step = (planOrder(this.plan.steps) ?? []).find((s) => !visited.has(s.id));
+      if (!step) break;
+      visited.add(step.id);
       if (this.state.get(step.id) === "skipped") {
         this.deps.emit({ phase: "skipped", stepId: step.id, why: "user" }, line(`דילגתי על ${step.kind}`, `Skipped ${step.kind}`));
         continue;
@@ -138,7 +308,11 @@ export class PlanRunner {
         this.deps.emit({ phase: "skipped", stepId: step.id, why: "dependency" }, line(`דילגתי על ${step.kind}: שלב שהוא צריך לא הסתיים`, `Skipped ${step.kind}: a step it needs did not finish`));
         continue;
       }
-      const ok = await this.runStep(step, i + 1, total);
+      const ok = await this.runStep(step, visited.size, total);
+      if (ok === "requeue") {
+        visited.delete(step.id);
+        continue;
+      }
       if (ok === "cancelled") {
         status = "cancelled";
         break;
@@ -148,6 +322,8 @@ export class PlanRunner {
         break;
       }
     }
+    this.waiting = undefined;
+    await this.reloadMain();
     const n = Object.keys(this.results).length;
     const text =
       status === "done"
@@ -160,15 +336,22 @@ export class PlanRunner {
   }
 
   /** Runs one step with its checks and its one retry. */
-  private async runStep(step: GatePlanStep, n: number, total: number): Promise<"ok" | "next" | "stopped" | "cancelled"> {
-    const entry = this.deps.model(step.model);
-    if (!entry) {
-      this.state.set(step.id, "failed");
-      this.deps.emit({ phase: "failed", stepId: step.id, error: `Unknown model ${step.model}`, willRetry: false }, line(`אין מודל ${step.model}`, `No model ${step.model}`));
-      return "stopped";
+  private async runStep(step: GatePlanStep, n: number, total: number): Promise<"ok" | "next" | "stopped" | "cancelled" | "requeue"> {
+    let entry: ManifestEntry | undefined;
+    for (;;) {
+      entry = this.deps.model(step.model);
+      if (!entry) {
+        this.state.set(step.id, "failed");
+        this.deps.emit({ phase: "failed", stepId: step.id, error: `Unknown model ${step.model}`, willRetry: false }, line(`אין מודל ${step.model}`, `No model ${step.model}`));
+        return "stopped";
+      }
+      const room = await this.waitForRoom(step, entry);
+      if (room === "model") continue; // the user picked a smaller model: check again with it
+      if (room !== "ok") return room;
+      break;
     }
-    const room = await this.waitForRoom(step, entry);
-    if (room !== "ok") return room;
+    // A chat/code step loads its own model as the chat's model: nothing to load back after the plan.
+    if (entry.path && !MEDIA_KINDS.has(entry.kind)) this.freedMain = undefined;
     for (let attempt = 0; attempt < 2; attempt++) {
       const ctl = new AbortController();
       const onWhole = () => ctl.abort();
@@ -224,27 +407,97 @@ export class PlanRunner {
     return "stopped";
   }
 
-  /** Waits until the PC can take the step and its model fits; "stopped" when the busy hook says so. */
-  private async waitForRoom(step: GatePlanStep, entry: ManifestEntry): Promise<"ok" | "stopped" | "cancelled"> {
+  /**
+   * Waits until the PC can take the step and its model fits. While it waits the card gets the reason and the choices
+   * (a change is said once). Returns `requeue` when the order changed (another step may now be first), `model` when
+   * the user picked a smaller model, `stopped` when the busy hook says so.
+   */
+  private async waitForRoom(step: GatePlanStep, entry: ManifestEntry): Promise<"ok" | "stopped" | "cancelled" | "requeue" | "model"> {
+    const rev = this.orderRev;
+    const model = step.model;
+    if (this.mode?.stepId !== step.id) this.mode = undefined; // each step's wait starts without a choice
     let said = "";
     for (;;) {
       if (this.whole.signal.aborted) return "cancelled";
-      let reason = await this.deps.busy().catch(() => undefined);
+      if (this.orderRev !== rev) return "requeue";
+      if (step.model !== model) return "model";
+      let reason: GateBusy | undefined = await this.deps.busy().catch(() => undefined);
+      // A smaller model the user picked may run beside a game or heavy app, as long as it fits the free memory.
+      if (reason?.soft && this.smallerFor.has(step.id)) reason = undefined;
+      let free: number | undefined;
+      let own = 0;
+      let unloadFirst = false;
       if (!reason && !entry.loaded) {
-        const free = await this.deps.freeVramMb().catch(() => undefined);
-        const own = (await this.deps.ownVramMb?.().catch(() => 0)) ?? 0;
+        free = await this.deps.freeVramMb().catch(() => undefined);
+        own = (await this.deps.ownVramMb?.().catch(() => 0)) ?? 0;
         const pf = preflight(entry, free, own);
-        if (pf.ok && pf.unloadFirst) await this.deps.freeOwn?.().catch(() => undefined);
+        unloadFirst = pf.ok && pf.unloadFirst;
         if (!pf.ok) reason = line(`אין מספיק זיכרון גרפי ל-${entry.name}: צריך ${gb(pf.needMb)}, פנוי ${gb(pf.freeAfterMb)}`, `Not enough graphics memory for ${entry.name}: needs ${gb(pf.needMb)}, ${gb(pf.freeAfterMb)} free`);
       }
-      if (!reason) return "ok";
-      if (reason.en !== said) {
-        said = reason.en;
-        this.deps.emit({ phase: "paused", stepId: step.id, reason }, line(`ממתין: ${reason.he}`, `Waiting: ${reason.en}`));
+      const now = this.now();
+      let m = this.mode;
+      // A scheduled time that came: start as soon as the PC is free.
+      if (m?.kind === "scheduled" && m.at !== undefined && now >= m.at) m = this.mode = { stepId: m.stepId, kind: "wait", since: m.since };
+      const holding = !reason && !!m && (m.kind === "hold" || (m.kind === "scheduled" && m.at !== undefined));
+      if (!reason && !holding) {
+        if (unloadFirst) await this.freeOwnFor();
+        this.waiting = undefined;
+        this.mode = undefined;
+        this.begun = true;
+        return "ok";
       }
-      const choice = (await this.deps.onBusy?.(step, reason).catch(() => "wait" as const)) ?? "wait";
-      if (choice === "stop") return "stopped";
-      await (this.deps.sleep ?? pause)(BUSY_RECHECK_MS, this.whole.signal);
+      m ??= this.mode = { stepId: step.id, kind: this.deps.holdWhenBusy ? "hold" : "auto", since: now };
+      if (reason && free === undefined) {
+        free = await this.deps.freeVramMb().catch(() => undefined);
+        own = (await this.deps.ownVramMb?.().catch(() => 0)) ?? 0;
+      }
+      const shown: GateText = reason ?? (m.kind === "scheduled" ? line("מתוזמן", "Scheduled") : line("המחשב פנוי עכשיו", "The PC is free now"));
+      const pick = pickSmaller(entry, this.deps.models?.() ?? [], free, own);
+      const choices: GateBusyChoices = {
+        mode: m.kind === "auto" ? "wait" : m.kind,
+        ...("entry" in pick ? { smaller: pick.entry.name } : { smallerWhy: pick.why }),
+        ...(m.at !== undefined ? { at: m.at } : {}),
+        ...(m.afterFree ? { afterFree: true } : {}),
+        ...(!reason ? { free: true } : {}),
+        since: m.since,
+      };
+      this.waiting = { stepId: step.id, reason: shown, choices };
+      const key = JSON.stringify([shown.en, choices]);
+      if (key !== said) {
+        said = key;
+        this.deps.emit({ phase: "paused", stepId: step.id, reason: shown, choices }, line(`ממתין: ${shown.he}`, `Waiting: ${shown.en}`));
+      }
+      if (reason) {
+        const choice = (await this.deps.onBusy?.(step, reason).catch(() => "wait" as const)) ?? "wait";
+        if (choice === "stop") {
+          this.waiting = undefined;
+          return "stopped";
+        }
+      }
+      await this.nap(BUSY_RECHECK_MS);
+    }
+  }
+
+  /** Unloads KesherAI's own models to make room, remembering the chat model to load it back after the plan. */
+  private async freeOwnFor(): Promise<void> {
+    const main = (this.deps.models?.() ?? []).find((m) => m.path && m.loaded && !MEDIA_KINDS.has(m.kind));
+    await this.deps.freeOwn?.().catch(() => undefined);
+    for (const m of this.deps.models?.() ?? []) if (m.path) m.loaded = false;
+    if (main) this.freedMain ??= main;
+  }
+
+  /** Loads back the chat model unloaded for a step, when no chat model is loaded now (with its own line on the card). */
+  private async reloadMain(): Promise<void> {
+    const main = this.freedMain;
+    this.freedMain = undefined;
+    if (!main || (this.deps.models?.() ?? []).some((m) => m.path && m.loaded)) return;
+    this.deps.emit({ phase: "reload", model: main.name, state: "loading", loadSec: main.loadSec }, line(`טוען שוב את ${main.name} (כ-${main.loadSec} שנ׳)`, `Loading ${main.name} again (~${main.loadSec} s)`));
+    try {
+      await this.deps.gate.run({ en: `Load ${main.name} again`, he: `טעינה חוזרת של ${main.name}` }, () => this.deps.load(main, new AbortController().signal));
+      main.loaded = true;
+      this.deps.emit({ phase: "reload", model: main.name, state: "ready" }, line(`${main.name} נטען שוב`, `${main.name} is loaded again`));
+    } catch {
+      this.deps.emit({ phase: "reload", model: main.name, state: "failed" }, line(`לא הצלחתי לטעון שוב את ${main.name}; הוא ייטען בהודעה הבאה`, `Could not load ${main.name} again; it loads with the next message`));
     }
   }
 
@@ -253,6 +506,9 @@ export class PlanRunner {
     return Object.fromEntries(step.dependsOn.filter((d) => this.results[d]).map((d) => [d, this.results[d]!]));
   }
 }
+
+/** The answer to a choice when no step waits for room. */
+const NOT_WAITING: GateText = { he: "אין שלב שממתין עכשיו", en: "No step is waiting now" };
 
 /** A line in both languages. */
 function line(he: string, en: string): GateText {

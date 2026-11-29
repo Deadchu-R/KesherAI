@@ -294,7 +294,7 @@ test("gate: off by default does nothing; plan turns the prompt into a summary an
   const answers: Record<string, string> = { route: '{"route":"plan"}', plan: JSON.stringify({ steps: [step("s1", "image", "image")] }) };
   const ask = async (system: string) => (/route one chat message/.test(system) ? answers.route! : answers.plan!);
   const pc = { gate: new HeavyGate(), busy: async () => undefined, freeVramMb: async () => 24_000, unloadMedia: async () => undefined, unloadMain: async () => undefined };
-  const g = new ChatGate({ settings: () => settings, ask: () => (settings.on ? ask : undefined), modelId: () => "llamacpp-cpu/gate", paused: () => false, pc });
+  const g = new ChatGate({ settings: () => settings, ask: () => (settings.on ? ask : undefined), modelId: () => "llamacpp-cpu/gate", paused: () => false, pc, planStartDelayMs: 0 });
   assert.equal(g.on(), false);
   settings.on = true;
   assert.equal((await g.decide("make a thumbnail and a song")).route, "plan");
