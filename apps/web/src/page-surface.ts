@@ -44,6 +44,12 @@ export const APP_PAGES: Readonly<Record<string, { he: string; en: string }>> = {
   downloads: { he: "הורדות", en: "Downloads" },
   "task-inbox": { he: "תיבת משימות", en: "Task inbox" },
   runs: { he: "ריצות", en: "Runs" },
+  tasks: { he: "משימות", en: "Tasks" },
+  "self-work": { he: "עבודה עצמית", en: "Self-work" },
+  scheduled: { he: "מתוזמנים", en: "Scheduled" },
+  archived: { he: "ארכיון", en: "Archived" },
+  "chat-reports": { he: "דוחות צ'אט", en: "Chat reports" },
+  day: { he: "יום", en: "Day" },
   ...LIST_PAGES,
   ...TOOL_PAGES,
 };
