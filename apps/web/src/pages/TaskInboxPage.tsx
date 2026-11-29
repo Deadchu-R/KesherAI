@@ -19,6 +19,7 @@ import { DispatchBar, DispatchChat, PausedStrip, RankBadge, WhyButton } from "./
 import { orderLine, rankSlots } from "../dispatch-view";
 import { ClaudeQuotaLine } from "../ClaudeCodeCard";
 import { RunWidget, useTaskRuns } from "./RunsPage";
+import { FailureChip, SIDE_TEXT, WhyTasksFail } from "../FailureViews";
 import type { RunView } from "@kesher/shared";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -281,6 +282,7 @@ export function TaskInboxPage({ id }: { id?: string }) {
       </div>
       <DispatchBar s={s} put={put} onChat={() => setChat(true)} />
       <PausedStrip s={s} put={put} />
+      {s.tasks.some((x) => x.failure) && <WhyTasksFail />}
 
       <div className="row wrap small tinbox-status">
         <span className={`tinbox-chip ${s.busy.free ? "good" : "warn"}`}>● {s.busy.free ? L("המחשב פנוי", "The PC is free") : L("המחשב עסוק", "The PC is busy")}{s.busy.reasons.length ? `: ${s.busy.reasons.join(", ")}` : s.busy.gpu !== undefined ? `: GPU ${s.busy.gpu}%` : ""}{!s.busy.free && L(" · Antigravity רץ בכל זאת (בענן)", " · Antigravity still runs (in the cloud)")}</span>
@@ -517,6 +519,7 @@ function QueueRow({ t, run, state, act, busy, onAssigned, busyRun, clearBusy }: 
         )}
         {t.status === "running" && !!t.stepLog?.length && <div className="small muted" dir="auto">{describeStep(t.stepLog[t.stepLog.length - 1]!, getLocale() === "he")}</div>}
         {failLine(t) && <div className="small tinbox-err" dir="auto">{failLine(t)}</div>}
+        {t.failure && t.status !== "done" && t.status !== "running" && <FailureChip f={t.failure} />}
         <RunWidget run={run} />
       </div>
       <span><span className={`tinbox-ex ${ex.cls}`}>{ex.text}{t.executor === "auto" && <span className="tinbox-auto" title={L("המתזמן בחר", "Picked by the dispatcher")}>{L("אוטו", "auto")}</span>}</span>{modelProp(t, state).model ? <ModelPick id={t.id} label={t.model ?? null} model={modelProp(t, state).model!} onDone={onAssigned} /> : modelLine(t) && <span className="small muted tinbox-model" dir="ltr" title={t.modelFallback}>{modelLine(t)}</span>}</span>
@@ -678,6 +681,7 @@ function TaskPage({ id, state, act, busy, run }: { id: string; state: InboxState
       )}
       {t.runAsk && <RunAsk t={t} state={state} act={act} busy={busy} />}
       {t.note && <p className="small tinbox-err">{t.note}</p>}
+      {t.failure && t.status !== "done" && t.status !== "running" && <FailureChip f={t.failure} />}
       {!!t.stepLog?.length && (
         <section className="card stack tinbox-doing">
           <b>{t.status === "running" ? L("מה הוא עושה עכשיו", "What it is doing") : L("הצעדים האחרונים", "The last steps")}</b>
@@ -689,8 +693,17 @@ function TaskPage({ id, state, act, busy, run }: { id: string; state: InboxState
           <ol className="small tinbox-doing-list">
             {[...t.stepLog].reverse().map((s, i) => (
               <li key={`${s.at}-${i}`} className={`${i === 0 && t.status === "running" ? "now" : "muted"}${s.error ? " err" : ""}`} dir="auto">
-                {describeStep(s, getLocale() === "he")}
-                <span className="muted"> · {ago(Date.now() - s.at)}</span>
+                {s.reason ? (
+                  <details>
+                    <summary>{describeStep(s, getLocale() === "he")}<span className="muted"> · {ago(Date.now() - s.at)}</span></summary>
+                    <span className="small" dir="auto">{s.fail ? `${L(SIDE_TEXT[s.fail.side].he, SIDE_TEXT[s.fail.side].en)}: ` : ""}{s.reason}</span>
+                  </details>
+                ) : (
+                  <>
+                    {describeStep(s, getLocale() === "he")}
+                    <span className="muted"> · {ago(Date.now() - s.at)}</span>
+                  </>
+                )}
               </li>
             ))}
           </ol>

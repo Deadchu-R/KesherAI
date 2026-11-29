@@ -3,6 +3,7 @@
  * call, one small formula. It is a guide for the progress line ("step 4 of ~11"), not a promise: the real count is
  * whatever the agent does, and the line keeps counting past the estimate.
  */
+import { classifyStepError } from "./task-failure.js";
 
 /** What the estimate needs from a task (a subset of an inbox task, so the hub page and the PC card share it). */
 export interface StepEstimateInput {
@@ -71,6 +72,10 @@ export interface StepNote {
   at: number;
   /** The step failed. */
   error?: boolean;
+  /** Why it failed, short and cleaned ("path not allowed: tools/x.json"); shown when the step is tapped. */
+  reason?: string;
+  /** Whose side the failed step was on, and its code (task-failure.ts). */
+  fail?: { side: import("./task-failure.js").FailureSide; code: import("./task-failure.js").FailureCode };
 }
 
 const PATH_KEYS = ["path", "file_path", "filePath", "file", "filename", "target_file", "dir", "directory", "cwd"];
@@ -102,17 +107,19 @@ function pick(args: Record<string, unknown>, keys: readonly string[]): string | 
  * @param tool - The tool's name.
  * @param args - Its arguments (an object or a string).
  * @param at - When (ms).
- * @param error - It failed.
+ * @param error - It failed (true), or the error text, which is kept as a short reason.
  * @returns The note.
  */
-export function stepNote(tool: string, args: unknown, at: number, error = false): StepNote {
+export function stepNote(tool: string, args: unknown, at: number, error: boolean | string = false): StepNote {
   let target: string | undefined;
   if (typeof args === "string") target = args;
   else if (args && typeof args === "object") {
     const a = args as Record<string, unknown>;
     target = pick(a, CMD_KEYS) ?? pick(a, PATH_KEYS) ?? pick(a, QUERY_KEYS) ?? pick(a, URL_KEYS);
   }
-  return { tool, ...(target ? { target: tidy(target) } : {}), at, ...(error ? { error: true } : {}) };
+  // A failed step keeps why (a string error is classified: whose side, which code).
+  const why = typeof error === "string" && error.trim() ? classifyStepError(error) : undefined;
+  return { tool, ...(target ? { target: tidy(target) } : {}), at, ...(error ? { error: true } : {}), ...(why ? { reason: why.reason, fail: why.fail } : {}) };
 }
 
 /**

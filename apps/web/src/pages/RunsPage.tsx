@@ -13,6 +13,7 @@ import { describeStep, EXECUTOR_NAMES, RUN_STATES, type RunLine, type RunState, 
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { FailureChip, WhyTasksFail } from "../FailureViews";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -106,6 +107,7 @@ export function RunsPage({ id }: { id?: string }) {
         <a className="small" href="#/task-inbox">📥 {L("תיבת משימות", "Task inbox")}</a>
       </div>
       <p className="small muted runs-intro" dir="auto">{L("משימות שסוכנים מריצים לבד. הן לא נכנסות לרשימת הצ'אטים; ״המשך כצ'אט״ מעביר ריצה לשם.", "Tasks agents run on their own. They stay out of the chat list; \"Continue as a chat\" moves one there.")}</p>
+      {!!runs?.some((r) => r.state === "failed") && <WhyTasksFail />}
       {failed && !runs && <p className="small warn" role="alert">{L("אין חיבור למחשב. מנסה שוב…", "Cannot reach the PC. Trying again…")}</p>}
       {!runs && !failed && <p className="muted small" role="status">…</p>}
       {runs && (
@@ -125,6 +127,7 @@ export function RunsPage({ id }: { id?: string }) {
                         <span className="small muted runs-time">{elapsed(r, now)}</span>
                       </span>
                       <span className="small muted runs-who" dir="ltr">{agentName(r.executor)} · {modelName(r.model)}</span>
+                      {r.failure && <FailureChip f={r.failure} flat />}
                       {r.lastStep && <span className="small runs-last" dir="auto">{describeStep(r.lastStep, getLocale() === "he")}</span>}
                       {r.branch && <span className="small muted runs-branch" dir="ltr">⎇ {r.branch}</span>}
                     </button>
@@ -186,6 +189,7 @@ function RunTranscript({ run, onBack, onContinued }: { run: RunView; onBack: () 
         <button type="button" className="primary" disabled={busy} onClick={promote} title={L("הריצה תופיע ברשימת הצ'אטים ואפשר להמשיך לכתוב בה", "The run joins the chat list and you can keep writing in it")}>💬 {L("המשך כצ'אט", "Continue as a chat")}</button>
         {run.taskId && <a className="small" href={`#/task-inbox/${encodeURIComponent(run.taskId)}`}>📥 {L("המשימה", "The task")}</a>}
       </div>
+      {run.failure && <FailureChip f={run.failure} />}
       <p className="small muted">🔒 {L("לקריאה בלבד", "Read-only")}</p>
       <ol className="runs-lines" aria-live={live ? "polite" : "off"}>
         {!lines && <li className="muted small" role="status">…</li>}

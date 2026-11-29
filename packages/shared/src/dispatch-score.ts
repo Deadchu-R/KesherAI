@@ -71,6 +71,9 @@ export interface DispatchRunRow {
   /** It succeeded (status `done`). */
   ok: boolean;
   status: DispatchRunStatus;
+  /** For a run that did not succeed: whose side and why (task-failure.ts). */
+  side?: import("./task-failure.js").FailureSide;
+  code?: import("./task-failure.js").FailureCode;
   /** How long it ran, in minutes (one decimal). */
   minutes: number;
   /** Tokens used, when the executor reported them. */

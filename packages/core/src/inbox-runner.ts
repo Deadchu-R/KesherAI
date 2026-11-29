@@ -3,7 +3,7 @@ import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { failoverBlock, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput } from "@kesher/shared";
+import { failoverBlock, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
 import type { AcpAgent, AcpHandlers, AcpPermission } from "./acp.js";
 import { optionFor } from "./acp-chat.js";
 import { changesVersion, checkPaths, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
@@ -428,6 +428,8 @@ export class TaskInbox {
   private syncing?: Promise<void>;
   /** The free-Gemini research loop (one task at a time) and the stop for its current model call. */
   private geminiRun?: Promise<void>;
+  /** Tasks the user stopped while they ran: their end is final (no automatic retry). */
+  private readonly userStops = new Set<string>();
   private geminiStop?: AbortController;
   /** The OpenCode Go loop (one task at a time) and the stop for its running task. */
   private opencodeRun?: Promise<void>;
@@ -968,6 +970,8 @@ export class TaskInbox {
     }
     // Research that failed only because the web search found nothing (before the search retry): back once, by itself.
     requeueSearchFailures(this.saved.tasks, this.now());
+    // Tasks that ended before failures were tracked: classified once from their notes, so the panel is not empty.
+    backfillFailures(this.saved.tasks, this.now());
     // Runs that ended before this start are already in the run-results store (or predate it).
     for (const t of this.saved.tasks) if (isEnded(t.status) && t.startedAt !== undefined) this.runSeen.set(t.id, t.startedAt);
   }
@@ -1205,11 +1209,23 @@ export class TaskInbox {
     if (!store) return;
     for (const t of this.saved.tasks) {
       if (t.startedAt === undefined || this.runSeen.get(t.id) === t.startedAt) continue;
+      stampFailure(t, t.endedAt ?? this.now());
       const row = runRowOf(t, this.now(), this.d.me);
       if (!row) continue;
       this.runSeen.set(t.id, t.startedAt);
       void store.append(row);
     }
+  }
+
+  /**
+   * The "Why tasks fail" panel's data: failures of the last `days` days by side, by code and per executor, for
+   * GET /api/task-inbox/failures.
+   *
+   * @param days - The window in days (7 or 30).
+   */
+  async failures(days: number): Promise<FailureSummary> {
+    await this.load();
+    return summarizeFailures(this.saved.tasks, days, this.now());
   }
 
   /** The run-results summary per (executor, model, task class), for GET /api/task-inbox/dispatch/stats (none without a store). */
@@ -1968,7 +1984,7 @@ export class TaskInbox {
     const ok = safeForRelay(t).ok && !scanDiff(researchQuestion(t).split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length;
     const order = ok ? await this.ghostcliOrder(c, t.model) : [];
     if (!order.length) {
-      Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now(), note: ok ? "GhostCLI has no model to offer now (check its key in Settings > Connections)." : "Not sent to GhostCLI: the task's text looks sensitive." });
+      Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now(), note: ok ? "GhostCLI has no model to offer now (check its key in Settings > Connections)." : `Not sent to GhostCLI: the task's text looks sensitive${relayRuleMark(t, researchQuestion(t), this.d.me)}.` });
       rememberFail(t, "failed", this.now());
       await this.save();
       return;
@@ -2039,7 +2055,7 @@ export class TaskInbox {
       order = relayOk ? await this.ghostcliOrder(c, t.model) : [];
       if (!order.length) {
         // GhostCLI cannot take it: its prompt holds sensitive content, or no GhostCLI key or model is there.
-        t.note = relayOk ? "GhostCLI has no model to offer now (check its key in Settings > Connections)." : "Not sent to GhostCLI: the task's text looks sensitive (the privacy scan found something).";
+        t.note = relayOk ? "GhostCLI has no model to offer now (check its key in Settings > Connections)." : `Not sent to GhostCLI: the task's text looks sensitive (the privacy scan found something)${relayRuleMark(t, prompt, this.d.me)}.`;
         t.status = "failed";
         t.endedAt = this.now();
         rememberFail(t, "failed", this.now());
@@ -2164,7 +2180,7 @@ export class TaskInbox {
               onStep: (n, step) => {
                 t.steps = n;
                 // The card's "what it does": the last 12 steps in short (task-steps.ts).
-                if (step) t.stepLog = [...(t.stepLog ?? []), stepNote(step.tool, step.args, this.now(), !!step.error)].slice(-12);
+                if (step) t.stepLog = [...(t.stepLog ?? []), stepNote(step.tool, step.args, this.now(), step.error || false)].slice(-12);
                 if (attemptFree) this.freeDay(attemptFree.id).used += Math.max(0, n - attemptSteps);
                 // Each new step goes to the guard: the real one when the coder says it, else a step that is never a repeat.
                 for (let i = attemptSteps; i < n; i++) guard.step(i === n - 1 && step ? step : { tool: "step", args: ++seq });
@@ -2844,7 +2860,7 @@ export class TaskInbox {
     if (s.paused) return { msg: "The inbox is paused.", code: 409 };
     if (viaQueue && t.runBy === "local") return RUNNABLE.has(t.status) ? undefined : { msg: "This task cannot be run now.", code: 409 };
     if (t.runBy === "claude") return RUNNABLE.has(t.status) ? this.claudeBlocked() : { msg: "This task cannot be run now.", code: 409 };
-    if (t.runBy !== "antigravity") return { msg: t.runBy === "local" ? "Self-work runs this task from the board." : t.runBy === "gemini" ? "This research runs by itself with the free Gemini key." : "Claude runs this task.", code: 409 };
+    if (t.runBy !== "antigravity") return { msg: t.runBy === "local" ? "Self-work runs this task from the board." : t.runBy === "gemini" ? "This research runs by itself with the free Gemini key." : t.runBy === "opencode" || t.runBy === "ghostcli" ? `${EXECUTOR_NAMES[t.runBy]} starts this task by itself, in its own line; use "Add to queue" to move it up.` : "Claude runs this task.", code: 409 };
     if (this.active && !ignoreActive) return { msg: BUSY_RUN_TEXT.he, code: 409 };
     if (!RUNNABLE.has(t.status)) return { msg: "This task cannot be run now.", code: 409 };
     if (this.saved.quota && this.saved.quota.until > this.now()) return { msg: `Antigravity's quota ran out; it can run again at ${new Date(this.saved.quota.until).toISOString()}.`, code: 429 };
@@ -3410,6 +3426,9 @@ export class TaskInbox {
   /** Stops a running task: the agent's turn is cancelled, the work so far is kept as a `-partial` branch. */
   async stop(id: string): Promise<boolean> {
     await this.load();
+    const task = this.saved.tasks.find((x) => x.id === id);
+    // A user's stop is final for this attempt: the end of the run does not send it back to the queue (retryLater).
+    if (task && (task.status === "running" || task.status === "needs-approval")) this.userStops.add(id);
     const cl = this.claudeStop;
     if (cl?.id === id) {
       cl.why = "stop";
@@ -3432,11 +3451,43 @@ export class TaskInbox {
       return true;
     }
     const a = this.active;
-    if (!a || a.id !== id) return false;
-    a.why = "stop";
-    a.answer?.("deny");
-    await a.agent?.cancel().catch(() => undefined);
-    await a.done;
+    if (a && a.id === id) {
+      a.why = "stop";
+      a.answer?.("deny");
+      await a.agent?.cancel().catch(() => undefined);
+      await a.done;
+      return true;
+    }
+    if (task?.runBy === "gemini" && task.status === "running" && this.geminiStop) {
+      this.geminiStop.abort();
+      await this.geminiRun;
+      return true;
+    }
+    return this.settleStale(task);
+  }
+
+  /**
+   * A stop that found no process to stop. When the task still says "running" (or "needs approval") its process is gone
+   * (a restart, a crash): it leaves that state, with the reason on the task and in its failure, instead of staying
+   * "running" until something restarts it. A task the board runs (self-work) is not a process of this server: left alone.
+   *
+   * @param t - The task, when it exists.
+   * @returns True when the task was settled; false when it was not running (nothing to stop).
+   */
+  private async settleStale(t: InboxTaskView | undefined): Promise<boolean> {
+    if (!t || (t.status !== "running" && t.status !== "needs-approval") || t.runBy === "local") {
+      if (t) this.userStops.delete(t.id);
+      return false;
+    }
+    Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now(), note: "The task's process was gone (stale state), so it was marked ended after your stop; run it again when you want." });
+    delete t.pending;
+    delete t.runAsk;
+    delete t.failure;
+    this.lines.remove(t.id);
+    this.log(t, "run-end", "warning", { requests: t.steps ?? 0 }, "stale state: stop found no process");
+    rememberFail(t, "failed", this.now());
+    this.userStops.delete(t.id);
+    await this.save();
     return true;
   }
 
@@ -4148,6 +4199,7 @@ export class TaskInbox {
     }
     t.status = status;
     t.endedAt = this.now();
+    stampFailure(t, t.endedAt);
     // The chain of runs (the task page shows it once there was a handoff); the last handoff's note is used up.
     const free = t.runBy === "opencode" && this.paidRuns.get(t.id) === false;
     if (status === "done" || status === "partial" || status === "failed") t.chain = [...(t.chain ?? []), { by: t.runBy, ...(free ? { free: true } : {}), status, files: files.length, at: t.endedAt }].slice(-8);
@@ -4248,6 +4300,7 @@ export class TaskInbox {
    * @param t - The task that just ended.
    */
   private async retryLater(t: InboxTaskView): Promise<void> {
+    if (this.userStops.delete(t.id)) return;
     // A research whose search found nothing has its own one retry after the search cooldown (searchRetry), never at once.
     if (t.status !== "failed" || (t.autoRetries ?? 0) >= AUTO_RETRIES || !retryable(t.note) || t.note?.includes(NO_SEARCH_START)) return;
     t.autoRetries = (t.autoRetries ?? 0) + 1;
@@ -4399,7 +4452,7 @@ const AUTO_RETRIES = 2;
  * @param note - Why it failed.
  */
 export function retryable(note?: string): boolean {
-  return !/privacy guard|may not use|outside the allowed paths|personal path|user name|declined|security|forbidden/i.test(note ?? "");
+  return !/^\s*stopped by you|privacy guard|may not use|outside the allowed paths|personal path|user name|declined|security|forbidden/i.test(note ?? "");
 }
 
 /** How long a research whose web search found nothing waits before its one retry (the engines' block cooldown). */
@@ -4459,10 +4512,64 @@ const runEndKind = (t: { runBy?: string }, status: InboxStatus): ReturnType<type
 
 const endIcon = (status: InboxStatus): string => (status === "done" ? "✓" : status === "deferred-quota" ? "⏸" : status === "partial" ? "◐" : "✕");
 
+/**
+ * Which privacy rule kept a task from the relay, as a short mark for its note (` [rule: scan:email address]`): the rule's
+ * name only, never the text that matched, so a false positive can be found and fixed. Empty when no rule is found.
+ *
+ * @param t - The task (its fields are checked by `safeForRelay`).
+ * @param prompt - The text that would be sent (checked by the privacy scan).
+ * @param me - This computer's user name and home folder.
+ */
+export function relayRuleMark(t: Parameters<typeof safeForRelay>[0], prompt: string, me: { username?: string; home?: string } = {}): string {
+  const safe = safeForRelay(t);
+  if (!safe.ok) {
+    const why = safe.why ?? "";
+    const id = /high-risk/.test(why) ? "high-risk" : /no path limit/.test(why) ? "no-path-limit" : /sensitive or unlimited/.test(why) ? "sensitive-path" : /security topic/.test(why) ? "security-words" : "relay";
+    return ` [rule: relay:${id}]`;
+  }
+  const hit = scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), me)[0];
+  return hit ? ` [rule: scan:${hit.kind.replace(/[^\w .:/-]/g, "").slice(0, 40)}]` : "";
+}
+
 /** Keeps why a run did not succeed on the task (its box shows it even after it goes back to the queue); a done run clears it. */
 export function rememberFail(t: InboxTaskView, status: InboxStatus, at: number): void {
   if (status === "done") delete t.lastFail;
   else t.lastFail = { at, status, note: (t.note ?? "").slice(0, 400) || status };
+  stampFailure(t, at);
+}
+
+/**
+ * Records why a run did not succeed and on whose side (`t.failure`, task-failure.ts); a done run clears it. A failure
+ * already recorded for this run is kept (a later note such as "Handed on from..." must not replace the real cause).
+ *
+ * @param t - The task, in its end status.
+ * @param at - When it ended (ms).
+ */
+export function stampFailure(t: InboxTaskView, at: number): void {
+  if (t.status === "done") {
+    delete t.failure;
+    return;
+  }
+  if (!isFailureStatus(t.status) || (t.failure && t.failure.at >= (t.startedAt ?? 0))) return;
+  const f = classifyFailure({ status: t.status, runBy: t.runBy, ...(t.note ? { note: t.note } : {}), ...(t.stepLog ? { stepLog: t.stepLog } : {}), ...(t.checks ? { checks: t.checks } : {}), ...(t.files ? { files: t.files } : {}), ...(t.pushed !== undefined ? { pushed: t.pushed } : {}), ...(t.kind ? { kind: t.kind } : {}) }, at);
+  if (f) t.failure = f;
+}
+
+/**
+ * Classifies the failures of tasks saved before failures were tracked, once, from their saved notes.
+ *
+ * @param tasks - The saved tasks.
+ * @param now - The time now (ms), for a task with no end time.
+ * @returns How many tasks got a failure.
+ */
+export function backfillFailures(tasks: InboxTaskView[], now: number): number {
+  let n = 0;
+  for (const t of tasks) {
+    if (t.failure || !isFailureStatus(t.status)) continue;
+    stampFailure(t, t.endedAt ?? t.lastFail?.at ?? now);
+    if (t.failure) n++;
+  }
+  return n;
 }
 
 /**

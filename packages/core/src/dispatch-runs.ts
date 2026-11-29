@@ -65,6 +65,7 @@ export function runRowOf(t: InboxTaskView, now: number, me: { username?: string;
     status: t.status as DispatchRunStatus,
     minutes: Math.max(0, Math.round((at - t.startedAt) / 6_000) / 10),
     ...(why ? { why } : {}),
+    ...(!ok && t.failure ? { side: t.failure.side, code: t.failure.code } : {}),
   };
 }
 

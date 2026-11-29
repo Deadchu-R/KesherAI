@@ -53,6 +53,8 @@ export interface RunView {
   endedAt?: number;
   /** The last thing it did (from its task's step log), when known. */
   lastStep?: StepNote;
+  /** Why the newest run of its task did not succeed and on whose side (task-failure.ts), when known. */
+  failure?: import("./task-failure.js").TaskFailure;
   updatedAt: string;
 }
 

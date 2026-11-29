@@ -152,6 +152,7 @@ export async function listRuns(src: RunSources, q: RunQuery = {}): Promise<RunVi
       startedAt: run.startedAt,
       ...(run.endedAt ? { endedAt: run.endedAt } : newest && task?.endedAt && state !== "working" && state !== "approval" ? { endedAt: task.endedAt } : {}),
       ...(last ? { lastStep: last } : {}),
+      ...(newest && task?.failure && state === "failed" ? { failure: task.failure } : {}),
       updatedAt: c.updatedAt,
     });
     if (out.length >= limit) break;

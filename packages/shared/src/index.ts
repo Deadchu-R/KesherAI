@@ -72,6 +72,7 @@ export * from "./dispatch-order.js";
 export * from "./task-handoff.js";
 export * from "./inbox-models.js";
 export * from "./task-steps.js";
+export * from "./task-failure.js";
 export * from "./diff-review.js";
 export * from "./scene-diff.js";
 export * from "./chat-queue.js";

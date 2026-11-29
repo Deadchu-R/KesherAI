@@ -5202,3 +5202,21 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .plugin-card-frame .plugin-frame { width: 100%; height: 100%; border: 0; }
 .page-panel-body { flex: 1; min-height: 0; overflow: auto; }
 .page-panel-body .plugin-page, .page-panel-body .plugin-frame { height: 100%; }
+
+/* Why tasks fail (FailureViews.tsx): the side chip on a failed task and the panel. */
+.fail-chip { display: inline-block; border: 1px solid var(--border, #444); border-radius: 999px; padding: 1px 10px; font-size: 12px; max-width: 100%; }
+.fail-chip summary { cursor: pointer; list-style: none; }
+.fail-chip summary::-webkit-details-marker { display: none; }
+.fail-chip[open] { display: block; border-radius: 10px; }
+.fail-chip.ours { color: #ffb86b; border-color: rgba(255, 184, 107, 0.45); }
+.fail-chip.provider { color: #ff8f8f; border-color: rgba(255, 143, 143, 0.45); }
+.fail-chip.model { color: var(--accent); border-color: rgba(152, 163, 255, 0.45); }
+.fail-chip.user { color: var(--good); border-color: rgba(111, 211, 165, 0.35); }
+.fail-chip.unknown { color: var(--muted, #9aa); }
+.fail-panel .fail-sides { gap: 6px; }
+.fail-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.fail-dot.ours { color: #ffb86b; } .fail-dot.provider { color: #ff8f8f; } .fail-dot.model { color: var(--accent); } .fail-dot.user { color: var(--good); } .fail-dot.unknown { color: #9aa; }
+.fail-top { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 6px; }
+.fail-exec { width: 100%; border-collapse: collapse; }
+.fail-exec th, .fail-exec td { text-align: start; padding: 3px 6px; vertical-align: top; }
+@media (max-width: 480px) { .fail-exec td:nth-child(3) { display: none; } }
