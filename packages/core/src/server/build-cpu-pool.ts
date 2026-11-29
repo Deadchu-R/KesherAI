@@ -27,7 +27,7 @@ export const ROUTER_BUILD = 7400;
 export const CPU_PROVIDER = "llamacpp-cpu";
 
 /** Context per role (tokens): short checks and translations; embeddings read whole passages in one batch. */
-const CTX: Record<CpuRole, number> = { chat: 8192, watchdog: 4096, translator: 4096, embeddings: 8192 };
+const CTX: Record<CpuRole, number> = { gate: 8192, chat: 8192, watchdog: 4096, translator: 4096, embeddings: 8192 };
 
 /** A chat message for {@link CpuModels.complete}. */
 export interface CpuMessage {
@@ -299,8 +299,13 @@ export interface CpuModels {
   kind(): "router" | "instances";
   /** Whether the pool is on (Settings). */
   enabled(): boolean;
-  /** A chat completion on a role's model through the pool's queue; the answer text. */
-  complete(role: CpuRole, messages: CpuMessage[], o: { maxTokens?: number; temperature?: number }, signal?: AbortSignal): Promise<string>;
+  /** A chat completion on a role's model through the pool's queue; the answer text. With `schema`, held to that JSON schema. */
+  complete(role: CpuRole, messages: CpuMessage[], o: { maxTokens?: number; temperature?: number; schema?: Record<string, unknown> }, signal?: AbortSignal): Promise<string>;
+  /**
+   * The role the chat gate's jobs run on: `chat` when the gate's model is the same file as the chat role's (one copy
+   * of the 2B serves both, as the WORK_LIST asks), else its own `gate` role. Undefined when it has no model here.
+   */
+  gateRole(): Promise<CpuRole | undefined>;
   /** Embeddings through the pool's queue. */
   embed(input: string[], signal?: AbortSignal): Promise<number[][]>;
   /** The translator's model file the next translation loads (set by the translator). */
@@ -341,12 +346,14 @@ export async function buildCpuModels(p: {
     if (!file || !existsSync(file)) return undefined;
     // The file is mapped into memory whole, plus its context and buffers (measured on the PC: a 2B Q4 at 4K ≈ +300 MB).
     const mb = statSync(file).size / 1024 ** 2;
-    return { file, ramMb: Math.round(mb * 1.1 + (CTX[role] >= 8192 ? 500 : 300)), ...(role === "embeddings" ? { embeddings: true } : {}) };
+    const threads = role === "gate" ? p.config.gate.threads : 0;
+    return { file, ramMb: Math.round(mb * 1.1 + (CTX[role] >= 8192 ? 500 : 300)), ...(role === "embeddings" ? { embeddings: true } : {}), ...(threads > 0 ? { threads } : {}) };
   };
   const settings = (): PoolSettings => ({
     maxGenerating: cfg().maxGenerating,
     ramBudgetMb: cfg().ramBudgetMb || Math.round(totalmem() / 1024 ** 2 / 4),
-    idleMinutes: { chat: cfg().idleChat, watchdog: cfg().idleWatchdog, translator: p.config.guard.idleTranslator ?? 5, embeddings: p.config.guard.idleEmbeddings ?? 5 },
+    // The gate stays loaded while it is on (Roee: "always on"); the full game mode still unloads it.
+    idleMinutes: { gate: p.config.gate.on ? 0 : 1, chat: cfg().idleChat, watchdog: cfg().idleWatchdog, translator: p.config.guard.idleTranslator ?? 5, embeddings: p.config.guard.idleEmbeddings ?? 5 },
   });
   // Pinned to the plain CCD: the budget is that CCD's cores (the game keeps the cache CCD).
   const cores = () => (cpuRange() ? Math.floor(physical / 2) + 1 : physical);
@@ -399,7 +406,7 @@ export async function buildCpuModels(p: {
     kind: () => backend.kind,
     enabled: () => cfg().enabled,
     complete: (role, messages, o, signal) =>
-      call(role, "/chat/completions", { messages, temperature: o.temperature ?? 0.2, ...(o.maxTokens ? { max_tokens: o.maxTokens } : {}), chat_template_kwargs: { enable_thinking: false } }, signal, (json, report) => {
+      call(role, "/chat/completions", { messages, temperature: o.temperature ?? 0.2, ...(o.maxTokens ? { max_tokens: o.maxTokens } : {}), chat_template_kwargs: { enable_thinking: false }, ...(o.schema ? { response_format: { type: "json_schema", json_schema: { name: "answer", schema: o.schema } } } : {}) }, signal, (json, report) => {
         const j = json as { choices?: Array<{ message?: { content?: string } }>; usage?: { completion_tokens?: number } };
         if (j.usage?.completion_tokens) report(j.usage.completion_tokens);
         return j.choices?.[0]?.message?.content ?? "";
@@ -412,6 +419,12 @@ export async function buildCpuModels(p: {
         if (data.length !== input.length) throw new Error(`The embedding model returned ${data.length} vectors for ${input.length} texts.`);
         return data.map((d) => d.embedding);
       }),
+    gateRole: async () => {
+      const gate = await spec("gate");
+      if (!gate) return undefined;
+      // The same file as the chat role's, with no thread cap of its own: one copy serves both.
+      return gate.file === (await spec("chat"))?.file && !gate.threads ? "chat" : "gate";
+    },
     useTranslator: (file) => void (translatorFile = file),
     translatorOnCpu: async (mainLoaded) => {
       const device = cfg().enabled ? cfg().translatorDevice : "gpu";

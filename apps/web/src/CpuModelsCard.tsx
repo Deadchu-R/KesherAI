@@ -5,7 +5,7 @@ import { toast } from "./library";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
-type Role = "chat" | "watchdog" | "translator" | "embeddings";
+type Role = "gate" | "chat" | "watchdog" | "translator" | "embeddings";
 
 /** What GET /api/cpu-pool answers (routes/cpu-pool.ts). */
 interface PoolView {
@@ -26,6 +26,7 @@ interface PoolView {
 
 /** Each role's name on the card. */
 const ROLE_NAME: Record<Role, () => string> = {
+  gate: () => L("השער (מודל מהיר)", "Gate (quick model)"),
   chat: () => L("צ'אט משימות (בקרוב)", "Task chat (later)"),
   watchdog: () => L("שומר הריצה", "Run watchdog"),
   translator: () => L("מתרגם", "Translator"),
@@ -119,7 +120,7 @@ export function CpuModelsCard() {
           {v.pinnable && (
             <label className="row small"><input type="checkbox" checked={s.pinCcd ?? true} onChange={(e) => put({ pinCcd: e.target.checked })} /> <span className="grow">{L("רק על הליבות בלי המטמון הנוסף (X3D, ליבות 8–15), כדי שהמשחקים יקבלו את ליבות המטמון", "Only on the cores without the extra cache (X3D, cores 8–15), so games keep the cache cores")}</span></label>
           )}
-          <p className="muted small">{L(`עד ⁦${v.threadsBudget ?? 0}⁩ ליבות לכולם, בעדיפות נמוכה. צ'אט › שומר › מתרגם › חיפוש. מנוע: ${v.engine === "router" ? "llama.cpp במצב נתב" : "llama.cpp לכל מודל"}.`, `Up to ${v.threadsBudget ?? 0} threads for all, at low priority. Chat › watchdog › translator › search. Engine: ${v.engine === "router" ? "llama.cpp router mode" : "one llama.cpp per model"}.`)}</p>
+          <p className="muted small">{L(`עד ⁦${v.threadsBudget ?? 0}⁩ ליבות לכולם, בעדיפות נמוכה. שער › צ'אט › שומר › מתרגם › חיפוש. מנוע: ${v.engine === "router" ? "llama.cpp במצב נתב" : "llama.cpp לכל מודל"}.`, `Up to ${v.threadsBudget ?? 0} threads for all, at low priority. Gate › chat › watchdog › translator › search. Engine: ${v.engine === "router" ? "llama.cpp router mode" : "one llama.cpp per model"}.`)}</p>
         </div>
       </details>
     </section>

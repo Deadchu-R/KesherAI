@@ -620,6 +620,13 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
     if (lastLook) appearanceChanged();
   }, [lastLook?.seq]);
   const answers = useMemo(() => new Map(events.filter((e): e is Ev<"answer"> => e.type === "answer").map((e) => [e.questionId, e])), [events]);
+  // The gate's status lines (gate/chat-gate.ts): only the newest line of each ack / plan is shown (a later one replaces
+  // it). A plain line until the plan cards come; the plan's steps are in its events' data.
+  const gateLatest = useMemo(() => {
+    const last = new Map<string, number>();
+    for (const e of events) if (e.type === "gate_ack" || e.type === "gate_plan") last.set(e.type === "gate_ack" ? `a:${e.id}` : `p:${e.planId}`, e.seq);
+    return new Set(last.values());
+  }, [events]);
 
   /** After adding an Unreal project that is not connected yet: offer the right way to connect it. */
   const [unrealSetup, setUnrealSetup] = useState<{ path: string; engine: string; msg?: string } | null>(null);
@@ -1202,6 +1209,9 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
                 );
               case "note":
                 return <p key={e.seq} className="muted note">{gateNoteText(e.text, L)}</p>;
+              case "gate_ack":
+              case "gate_plan":
+                return gateLatest.has(e.seq) ? <p key={e.seq} className="muted note routed-line" role="status" dir="auto"><span aria-hidden="true">⚡ </span>{L(e.line.he, e.line.en)}</p> : null;
               case "routed":
                 // "Auto" picked the model for the reply below, and why (model-router.ts); with loadSec it is loading.
                 return <p key={e.seq} className="muted note routed-line"><span aria-hidden="true">✨ </span><span dir="ltr">{routeName(e.modelId)}</span> — {routeWhy(e.why)}{e.loadSec ? ` · ${L(`טוען את המודל (כ-${e.loadSec} שניות)`, `loading the model (about ${e.loadSec} s)`)}` : ""}</p>;

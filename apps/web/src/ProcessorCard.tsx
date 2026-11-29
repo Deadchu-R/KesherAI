@@ -27,13 +27,14 @@ interface GuardView {
 /** The parts of GET /api/cpu-pool the card uses. */
 interface PoolView {
   available: boolean;
-  roles?: Array<{ role: "chat" | "watchdog" | "translator" | "embeddings"; model?: string; state: string; threads?: number }>;
+  roles?: Array<{ role: "gate" | "chat" | "watchdog" | "translator" | "embeddings"; model?: string; state: string; threads?: number }>;
   threadsBudget?: number;
   throttle?: "none" | "half" | "pause";
   stopped?: boolean;
 }
 
 const ROLE: Record<string, () => string> = {
+  gate: () => L("השער", "Gate"),
   chat: () => L("צ'אט משימות", "Task chat"),
   watchdog: () => L("שומר הריצה", "Run watchdog"),
   translator: () => L("מתרגם", "Translator"),

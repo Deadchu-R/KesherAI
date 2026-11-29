@@ -16,7 +16,7 @@ import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, parse as parsePath, resolve as resolvePath } from "node:path";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { AgentSession, CODE_TOOLS, modelReviewer, buildSystemPrompt, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type ModelTurn, type TeamMember } from "@kesher/agent";
+import { AgentSession, CODE_TOOLS, modelReviewer, buildSystemPrompt, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type ModelTurn, type TeamMember } from "@kesher/agent";
 import { detectHardwareCached } from "@kesher/downloads";
 import { branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, type ThinkingLevel, type AgentEvent, type AgentMessage, type Conversation, type ConversationKind, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark } from "@kesher/shared";
 import { UNITY_TOOL_NAMES } from "./unity-tools.js";
@@ -34,6 +34,8 @@ import { unityTurns } from "./unity-turns.js";
 import { asksToBrowse, CHAT_TOOL_GROUPS, computerGroup, connectorKey, forTelegram, groupOfTool, withoutOff } from "./chat-tool-groups.js";
 import { mcpToolName } from "./mcp.js";
 import { intentNote, isSimpleTurn, missingNote, musicNote, scheduleNote, SEARCH_TOOLS, ToolRouter, type Route } from "./tool-router.js";
+import { ackLoading, ackProgress, type ChatGate, type PlanChat } from "./gate/chat-gate.js";
+import { buildManifest, MEDIA_DEFAULTS } from "./gate/manifest.js";
 import { OFFER_INSTALL_TOOL, offerInstallTool } from "./installables.js";
 import { analyzeChatTool } from "./chat-stats.js";
 import { taskBoardTool } from "./task-board-tool.js";
@@ -422,6 +424,11 @@ export class ConversationManager {
 
   /** The chats' helpers: the queue, their models, the strip's events (chat-helpers.ts). */
   readonly helpers: ChatHelpers;
+
+  /** The chat gate (gate/chat-gate.ts), set by the server once the CPU pool is up; it acts only while `gate.on`. */
+  gate?: ChatGate;
+  /** Chats whose next message goes to the big model whatever the gate thinks ("answer with the big model"). */
+  private readonly bigNext = new Set<string>();
 
   /**
    * A worker's own copy of the project: a worktree from the folder's last commit, its changes as a diff. Only in a
@@ -1003,15 +1010,18 @@ export class ConversationManager {
       // Routing by meaning (tool-router.ts): the tools a message points at, and a note when what it needs is not installed.
       route: async (text, signal) => {
         const r = await this.router.route(text, this.sessions.get(id)?.toolNames() ?? [], this.deps.library.summary(id)?.toolsOff ?? [], !!toolSearch()?.length, signal);
+        // The gate looks first (quick: it answers itself, plan: it runs the models one by one); off: nothing changes.
+        const gated = await this.gateRoute(id, text, signal).catch(() => undefined);
         // "Auto": the router picks this message's model first (a swap of the big local model when clearly better).
-        if (this.deps.library.summary(id)?.auto && (this.deps.library.summary(id)?.kind ?? conversation.kind) === "chat") await this.autoRoute(id, text, r, signal).catch(() => undefined);
+        if (!gated?.gate && this.deps.library.summary(id)?.auto && (this.deps.library.summary(id)?.kind ?? conversation.kind) === "chat") await this.autoRoute(id, text, r, signal).catch(() => undefined);
+        if (!gated?.gate && this.gate?.on()) void this.gateAck(id, signal).catch(() => undefined);
         const missing = missingNote(r.missing);
         const note = [missing, intentNote(r.intent, r.tools), musicNote(r.music, r.tools), scheduleNote(r.recurring, r.tools)].filter(Boolean).join("\n") || undefined;
         // Model size per turn: a simple message on a local chat goes to the small model loaded beside the main one.
         const kind = this.deps.library.summary(id)?.kind ?? conversation.kind;
         const small = this.deps.config.smallTurns !== false && kind !== "code" && toolSearch() && isSimpleTurn(text, r.groups) ? this.deps.smallModel?.() : undefined;
         const main = this.deps.library.summary(id)?.modelId ?? conversation.modelId;
-        return { tools: missing ? [...r.tools, OFFER_INSTALL_TOOL] : r.tools, ...(r.noSearch ? { hide: SEARCH_TOOLS } : {}), ...(note ? { note } : {}), ...(small && small !== main ? { small: { modelId: small, model: modelTurnFor(this.deps.registry, small, undefined, "other") } } : {}) };
+        return { tools: missing ? [...r.tools, OFFER_INSTALL_TOOL] : r.tools, ...(r.noSearch ? { hide: SEARCH_TOOLS } : {}), ...(note ? { note } : {}), ...(small && small !== main && !gated?.gate ? { small: { modelId: small, model: modelTurnFor(this.deps.registry, small, undefined, "other") } } : {}), ...(gated?.gate ? { gate: gated.gate } : {}), ...(gated?.translate ? { translate: gated.translate } : {}) };
       },
       // A link to a file id the app does not have is taken out of the answer (agent/answer-links.ts).
       assetExists: async (assetId) => !!(await this.deps.assets.get(assetId).catch(() => undefined)),
@@ -1583,6 +1593,136 @@ export class ConversationManager {
       session.viewMessages = (messages) => guestThread(session.events, messages, from, beforeSeq);
     } else session.viewMessages = undefined;
     session.send(text, context, note, steps, att.images);
+  }
+
+  /**
+   * The gate for one message (gate/chat-gate.ts), only while `gate.on`, in a plain chat (not a code chat), for the
+   * owner (never a guest), without a picture: quick → its own turn with the light tools; plan → the plan's summary as
+   * the answer while the steps run; big → nothing here (the ack comes after Auto). The live translator comes with a
+   * big answer when `gate.translate` is on and the user wrote Hebrew.
+   *
+   * @param id - The chat.
+   * @param text - The user's message.
+   * @param signal - The user's Stop.
+   * @returns The gate's turn and/or translator for the router's answer, or undefined.
+   */
+  private async gateRoute(id: string, text: string, signal: AbortSignal): Promise<{ gate?: GateTurn; translate?: (sentence: string, signal: AbortSignal) => Promise<string> } | undefined> {
+    const big = this.bigNext.delete(id);
+    const g = this.gate;
+    const session = this.sessions.get(id);
+    if (!g?.on() || !session) return undefined;
+    const kind = this.deps.library.summary(id)?.kind ?? "chat";
+    if (kind !== "chat" || this.guestTurns.has(id)) return undefined;
+    const translate = g.translatorFor(text);
+    const plain = translate ? { translate } : undefined;
+    if (big || session.messages.at(-1)?.images?.length) return plain;
+    const d = await g.decide(text, signal);
+    if (d.route === "quick") {
+      const t = g.quickTurn(session.toolNames());
+      return t ? { gate: t } : plain;
+    }
+    if (d.route === "plan") {
+      const ackId = `plan-${Date.now().toString(36)}`;
+      session.gateEvent({ type: "gate_ack", id: ackId, state: "planning", line: { he: "קיבלתי — מתכנן את השלבים…", en: "Got it — planning the steps…" } });
+      const t = await g.plan(text, this.planChat(id), signal);
+      session.gateEvent({ type: "gate_ack", id: ackId, state: t ? "ready" : "failed", line: t ? { he: "התוכנית מוכנה", en: "The plan is ready" } : { he: "לא יצאה תוכנית; המודל הגדול עונה", en: "No plan came out; the big model answers" } });
+      return t ? { gate: t } : plain;
+    }
+    return plain;
+  }
+
+  /**
+   * The instant "got it — loading X (~N s)" line when the chat's model is a local file that is not loaded, then its
+   * progress every 10 seconds (at most 12 times) until the engine has it loaded.
+   *
+   * @param id - The chat.
+   * @param signal - The user's Stop (ends the updates).
+   */
+  private async gateAck(id: string, signal: AbortSignal): Promise<void> {
+    const session = this.sessions.get(id);
+    if (!session) return;
+    const row = (await this.auto.models()).find((r) => r.id === session.modelId);
+    if (!row?.path || row.where !== "local" || row.loaded) return;
+    const loadSec = row.loadSec ?? 20;
+    const ackId = `load-${Date.now().toString(36)}`;
+    const t0 = Date.now();
+    session.gateEvent({ type: "gate_ack", id: ackId, state: "loading", model: row.name, loadSec, line: ackLoading(row.name, loadSec) });
+    for (let i = 0; i < 12 && !signal.aborted; i++) {
+      await new Promise((r) => setTimeout(r, 10_000));
+      const loaded = this.deps.helperEngine?.loaded();
+      const elapsedSec = Math.round((Date.now() - t0) / 1000);
+      if (loaded?.running && loaded.path === row.path) {
+        session.gateEvent({ type: "gate_ack", id: ackId, state: "ready", model: row.name, loadSec, elapsedSec, line: { he: `${row.name} נטען`, en: `${row.name} is loaded` } });
+        return;
+      }
+      if (!session.busy) return;
+      session.gateEvent({ type: "gate_ack", id: ackId, state: "loading", model: row.name, loadSec, elapsedSec, line: ackProgress(row.name, elapsedSec, loadSec) });
+    }
+  }
+
+  /**
+   * What a plan needs from one chat: its models (local chat files with their measured load times, and the media tools
+   * it has), loading a file as the main model, running a step, and posting the plan's events.
+   *
+   * @param id - The chat.
+   * @returns The chat's side of the plan.
+   */
+  private planChat(id: string): PlanChat {
+    const loadedIds = new Map<string, string>();
+    const chatTools = () => this.toolsFor(this.deps.library.summary(id)?.kind ?? "chat", id).tools;
+    return {
+      chatId: id,
+      manifest: async () => {
+        const rows = await this.auto.models();
+        const files = (await this.deps.helperEngine?.localModels().catch(() => [])) ?? [];
+        const local = rows.filter((r) => r.path).map((r) => {
+          const f = files.find((x) => x.path === r.path);
+          return { name: r.name, path: r.path!, sizeBytes: (f?.sizeGiB ?? 0) * 1024 ** 3, ...(r.loadSec ? { loadSec: r.loadSec } : {}), loaded: r.loaded };
+        });
+        return buildManifest(local, chatTools().map((t) => t.spec.name), this.contextFor(this.sessions.get(id)?.modelId ?? ""));
+      },
+      loadModel: async (entry) => {
+        loadedIds.set(entry.name, await this.auto.load(entry.path!, this.deps.library.summary(id)?.title ?? "plan"));
+      },
+      runStep: async (step, inputs, signal) => {
+        const before = Object.entries(inputs).map(([k, v]) => `${k}: ${v.text ?? v.ref}`).join("\n");
+        const media = step.kind === "image" || step.kind === "music" || step.kind === "video" ? MEDIA_DEFAULTS[step.kind].tool : undefined;
+        if (media) {
+          const tool = chatTools().find((t) => t.spec.name === media);
+          if (!tool) throw new Error(`This chat has no ${media}.`);
+          const out = await tool.run({ prompt: step.input }, { signal, recordChange: () => undefined, lastUser: step.input });
+          const ref = out.assetIds?.[0] ?? out.videoIds?.[0] ?? out.audioIds?.[0] ?? "";
+          if (!ref) throw new Error(out.output.slice(0, 300));
+          return { ref, text: out.output.slice(0, 300) };
+        }
+        // A chat/code step: one turn on its model (loaded by the runner), with the earlier steps' results.
+        const modelId = loadedIds.get(step.model) ?? this.sessions.get(id)?.modelId ?? this.deps.config.activeModels.chat ?? "";
+        const turn = modelTurnFor(this.deps.registry, modelId, undefined, "helper");
+        const r = await turn({ messages: [{ role: "user", content: before ? `${step.input}\n\nResults of the earlier steps:\n${before}` : step.input }], tools: [] }, signal, () => undefined);
+        return { ref: "", text: r.text.slice(0, 4000) };
+      },
+      emit: (planId, update, text) => this.sessions.get(id)?.gateEvent({ type: "gate_plan", planId, line: text, ...update }),
+    };
+  }
+
+  /**
+   * "Answer with the big model" on one of the gate's answers: the user's message before it is sent again, and the gate
+   * stays out of that turn.
+   *
+   * @param id - The chat.
+   * @param seq - The gate's answer (an `assistant` event with `by: "gate"`).
+   */
+  async answerWithBig(id: string, seq: number): Promise<{ queued?: number }> {
+    const opened = await this.open(id);
+    if (!opened) throw new Error("Conversation not found");
+    const events = opened.session.events;
+    const at = events.findIndex((e) => e.seq === seq);
+    const answer = events[at];
+    if (!answer || answer.type !== "assistant" || answer.by !== "gate") throw new Error("That is not an answer of the gate.");
+    const asked = events.slice(0, at).reverse().find((e) => e.type === "user");
+    if (!asked || asked.type !== "user") throw new Error("No message to answer.");
+    this.bigNext.add(id);
+    return this.send(id, asked.text);
   }
 
   /**

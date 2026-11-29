@@ -18,7 +18,7 @@ import type {
   QueuedMessage,
   SignInInfo,
 } from "@kesher/shared";
-import { applyTodo, latestTodo, takeSteers, todoOpenLine, todoProgress, todoReply } from "@kesher/shared";
+import { applyTodo, latestTodo, LiveTranslation, takeSteers, todoOpenLine, todoProgress, todoReply } from "@kesher/shared";
 import { dangerReason, decide } from "./permissions.js";
 import type { Reviewer } from "./reviewer.js";
 import { CHARS_PER_TOKEN, SUMMARY_PROMPT, cutPoint, shortenOldToolOutputs, sizeOf, transcript } from "./context.js";
@@ -220,7 +220,7 @@ export interface AgentSessionOptions {
    * tiny model call) are loaded, and `note` (e.g. "an image model is not installed") goes to the model with it.
    * Read once per message; a failure or no answer leaves the message as it was.
    */
-  route?: (text: string, signal: AbortSignal) => Promise<{ tools: readonly string[]; note?: string; /** Tools held back for this message (a pure create request needs no web search). */ hide?: readonly string[]; /** A smaller model for a simple turn (see SMALL_TURN_CHARS). */ small?: { modelId: string; model: ModelTurn } } | undefined>;
+  route?: (text: string, signal: AbortSignal) => Promise<{ tools: readonly string[]; note?: string; /** Tools held back for this message (a pure create request needs no web search). */ hide?: readonly string[]; /** A smaller model for a simple turn (see SMALL_TURN_CHARS). */ small?: { modelId: string; model: ModelTurn }; /** The gate (core gate/chat-gate.ts): its small model answers this message itself, with only these (light) tools; the main model takes over when it fails. */ gate?: GateTurn; /** Puts the answer into the user's language sentence by sentence while it is written (the gate's live translator). */ translate?: (sentence: string, signal: AbortSignal) => Promise<string> } | undefined>;
   /**
    * Keeps each run's files from before it (for "Undo all" on its receipt, after a restart too). Without it they are
    * kept in memory only.
@@ -277,6 +277,32 @@ const toolOutputSpec: ToolSpec = {
  * while the conversation is this short (characters), since the small model reads it all without a warm cache.
  */
 const SMALL_TURN_CHARS = 16_000;
+
+/** The most steps (model calls) the gate's small model may take for one message before the main model takes over. */
+export const GATE_MAX_STEPS = 4;
+/** The user messages of history the gate's model sees (its context is short): the last few exchanges only. */
+const GATE_HISTORY_TURNS = 3;
+
+/** The gate's model for one message (core gate/chat-gate.ts gives it through the router's answer). */
+export interface GateTurn {
+  modelId: string;
+  model: ModelTurn;
+  /** The only tools it may call (the light ones: search, fetch, weather…). */
+  tools: readonly string[];
+}
+
+/**
+ * The part of a conversation the gate's small model sees: the system turn and the messages from the
+ * {@link GATE_HISTORY_TURNS}th-last user message on (so a tool result never loses the call it answers).
+ *
+ * @param messages - The whole conversation as the main model would get it.
+ * @returns The shorter list.
+ */
+export function gateView(messages: readonly AgentMessage[]): AgentMessage[] {
+  const users = messages.flatMap((m, i) => (m.role === "user" ? [i] : []));
+  const from = users.length > GATE_HISTORY_TURNS ? users[users.length - GATE_HISTORY_TURNS]! : 0;
+  return [...messages.slice(0, from).filter((m) => m.role === "system"), ...messages.slice(from)];
+}
 /** How long a "Sign in needed" card waits for the user before the browser step gives up (10 minutes). */
 const SIGN_IN_WAIT_MS = 10 * 60_000;
 
@@ -405,6 +431,10 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   private rankSince = 0;
   /** The smaller model for this message's first step, when the router found it simple. */
   private smallTurn?: { modelId: string; model: ModelTurn };
+  /** The gate's model for this message (all its steps, up to {@link GATE_MAX_STEPS}), when the gate took it. */
+  private gateTurn?: { modelId: string; model: ModelTurn; tools: ReadonlySet<string> };
+  /** The live translator for this message's answer, when the gate's translator is on and the user wrote Hebrew. */
+  private liveTranslate?: (sentence: string, signal: AbortSignal) => Promise<string>;
   /** Characters of tool instructions the per-turn cap left out of the last request. */
   private lastCappedChars = 0;
 
@@ -889,6 +919,15 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
    */
   routed(modelId: string, why: string, loadSec?: number): void {
     this.push({ type: "routed", modelId, why, ...(loadSec ? { loadSec } : {}) });
+  }
+
+  /**
+   * Posts one of the gate's status lines (an instant "got it, loading …" or a plan's progress) into the chat.
+   *
+   * @param e - The event (saved with the chat).
+   */
+  gateEvent(e: Extract<NewEvent, { type: "gate_ack" | "gate_plan" }>): void {
+    this.push(e);
   }
 
   /**
@@ -1429,18 +1468,37 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   }
 
   /**
+   * One step of the gate's model: only its own tools are offered, and its answer counts only when it said something or
+   * called one of them.
+   *
+   * @returns The answer, or undefined when the main model should take over.
+   */
+  private async askGate(gate: { model: ModelTurn; tools: ReadonlySet<string> }, conversation: AgentMessage[], signal: AbortSignal, onText: (text: string) => void): Promise<Awaited<ReturnType<ModelTurn>> | undefined> {
+    const tools = this.specs().filter((t) => gate.tools.has(t.name));
+    const r = await gate.model({ messages: gateView(conversation), tools }, signal, onText).catch(() => undefined);
+    if (!r || signal.aborted) return undefined;
+    if (!r.text.trim() && !r.toolCalls.length) return undefined;
+    return r.toolCalls.every((c) => gate.tools.has(c.name) && tools.some((t) => t.name === c.name)) ? r : undefined;
+  }
+
+  /**
    * Routing by meaning ({@link AgentSessionOptions.route}) for the message send() just added: its tools are loaded,
    * and the router's note joins that message for the model.
    */
   private async routeMessage(signal: AbortSignal): Promise<void> {
     const text = this.routeText;
     this.routeText = undefined;
+    this.gateTurn = undefined;
+    this.liveTranslate = undefined;
     if (text === undefined || !this.route) return;
     const r = await this.route(text, signal).catch(() => undefined);
     this.hidden = new Set(r?.hide ?? []);
+    this.gateTurn = r?.gate ? { modelId: r.gate.modelId, model: r.gate.model, tools: new Set(r.gate.tools) } : undefined;
+    this.liveTranslate = r?.translate;
     if (!r) return;
-    // The router's first pick ranks highest (loaded last).
+    // The router's first pick ranks highest (loaded last). The gate's light tools are loaded too, so it is offered them.
     for (const name of [...r.tools].reverse()) if (this.tools.has(name)) this.loadTool(name);
+    for (const name of r.gate?.tools ?? []) if (this.tools.has(name)) this.loadTool(name);
     if (r.small && sizeOf(this.messages) <= SMALL_TURN_CHARS && !this.messages.at(-1)?.images?.length) this.smallTurn = r.small;
     const last = this.messages.at(-1);
     if (r.note && last?.role === "user") last.content += `\n\n${r.note}`;
@@ -1591,8 +1649,17 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
         const small = step === 0 && !lastStep ? this.smallTurn : undefined;
         this.smallTurn = undefined;
         const quick = small ? await small.model({ messages: conversation, tools: [] }, abort.signal, onText).then((r) => (r.text.trim() && !r.toolCalls.length ? r : undefined), () => undefined) : undefined;
+        // The gate's turn: its small model with only its light tools; anything else (a failure, nothing said, a tool
+        // outside its set, too many steps) hands the rest of the message to the main model.
+        const gate = !quick && !lastStep && step < GATE_MAX_STEPS ? this.gateTurn : undefined;
+        if (this.gateTurn && !gate) this.gateTurn = undefined;
+        const gated = gate ? await this.askGate(gate, conversation, abort.signal, onText) : undefined;
+        if (gate && !gated) this.gateTurn = undefined;
+        // The live translator: each finished sentence of the main model's answer, put into the user's language now.
+        const live = !quick && !gated && this.liveTranslate ? new LiveTranslation(this.liveTranslate, (text) => this.push({ type: "translated_delta", turn, text }, false), abort.signal) : undefined;
+        const write = live ? (text: string) => (onText(text), live.push(text)) : onText;
         try {
-          result = quick ?? (await this.model({ messages: conversation, tools: lastStep ? [] : this.specs() }, abort.signal, onText));
+          result = quick ?? gated ?? (await this.model({ messages: conversation, tools: lastStep ? [] : this.specs() }, abort.signal, write));
         } catch (err) {
           // Too long for the model after all (the estimate is in characters; a local server may share its context between
           // chats): take the server's own numbers, make the window smaller and send a shorter conversation once.
@@ -1630,7 +1697,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
           } else throw err;
         }
         result = await this.repairBrokenArguments(result, conversation, abort.signal, onText);
-        this.recordUsage(quick && small ? small.modelId : this.modelId, "main", conversation, result, firstAt ? { waitMs: firstAt - askedAt, writeMs: Date.now() - firstAt } : undefined);
+        this.recordUsage(quick && small ? small.modelId : gated && gate ? gate.modelId : this.modelId, "main", conversation, result, firstAt ? { waitMs: firstAt - askedAt, writeMs: Date.now() - firstAt } : undefined);
         // The turn hit the token limit (a thinking model that reasoned without end): its tool call, if any, is cut
         // off. Ask once for a brief answer or the next step instead of running a broken call.
         if (result.truncated && !cutNudged && !abort.signal.aborted) {
@@ -1642,7 +1709,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
         }
         // "One short sentence before the first tool" (turn-shape.ts): a local model that starts with a bare tool call is
         // asked once more, before the call runs. Only the first step, only when "Keep answers short like Claude" applies.
-        if (!firstOutputSeen && !sayNudged && step === 0 && !quick && !lastStep && !abort.signal.aborted && this.shortAnswers?.() && needsSayFirst(result.text, result.toolCalls.map((c) => c.name))) {
+        if (!firstOutputSeen && !sayNudged && step === 0 && !quick && !gated && !lastStep && !abort.signal.aborted && this.shortAnswers?.() && needsSayFirst(result.text, result.toolCalls.map((c) => c.name))) {
           sayNudged = true;
           // A job in several steps that did not start with the list is asked again whole (the list comes first). Any
           // other first step keeps its tool calls: a short side question gets the sentence, the calls then run (no
@@ -1679,16 +1746,25 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
         let shown = result.text;
         // The final answer without links the app cannot open (invented players and file addresses).
         if (result.toolCalls.length === 0 && shown) shown = await neutralizeLinks(shown, this.assetExists);
+        // The live translation of the final answer (the English original stays attached); a failed one falls back to polishAnswer.
+        const translated = live && result.toolCalls.length === 0 && shown.trim() && !abort.signal.aborted ? await live.finish().catch(() => undefined) : undefined;
+        if (translated) shown = translated;
         // The final answer (no more tool calls) in the user's language, when the model wrote it in another one.
-        if (result.toolCalls.length === 0 && shown.trim() && this.polishAnswer && !abort.signal.aborted) {
+        if (!translated && !gated && result.toolCalls.length === 0 && shown.trim() && this.polishAnswer && !abort.signal.aborted) {
           const asked = [...this.messages].reverse().find((m) => m.role === "user");
           const userText = typeof asked?.content === "string" ? asked.content : "";
           const better = await this.polishAnswer(shown, userText, abort.signal).catch(() => undefined);
           if (better) shown = better;
         }
-        if (shown) this.push({ type: "assistant", turn, text: shown, ...(shown !== result.text ? { original: result.text } : {}) });
+        if (shown) this.push({ type: "assistant", turn, text: shown, ...(shown !== result.text ? { original: result.text } : {}), ...(gated ? { by: "gate" as const } : {}) });
         this.lastSaid = result.text.trim();
         this.messages.push({ role: "assistant", content: result.text, ...(result.toolCalls.length ? { toolCalls: result.toolCalls } : {}) });
+        // The gate's final answer stands as it is: no nudges, rewrites or review (they are for the main model's work).
+        if (result.toolCalls.length === 0 && gated) {
+          this.gateTurn = undefined;
+          this.setStatus("idle");
+          return;
+        }
         if (result.toolCalls.length === 0) {
           const nudge = nudges >= 3 ? undefined : this.unfinished(result.text, nudges);
           if (nudge) {

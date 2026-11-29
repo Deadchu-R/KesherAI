@@ -23,6 +23,48 @@ export interface JobProgress {
   preview?: string;
 }
 
+/** A line in both languages (the gate's status lines). */
+export interface GateText {
+  he: string;
+  en: string;
+}
+
+/** The kinds of work a plan step does (gate/manifest.ts). */
+export type GateStepKind = "chat" | "code" | "image" | "music" | "video" | "vision";
+
+/** One step of a gate plan. */
+export interface GatePlanStep {
+  id: string;
+  kind: GateStepKind;
+  /** The model (manifest name) that runs it. */
+  model: string;
+  /** What the step makes, in the user's words. */
+  input: string;
+  /** Steps that must finish first. */
+  dependsOn: string[];
+  /** About how long it takes, load included (seconds). */
+  estSec: number;
+}
+
+/** What a step left: an asset id or a short text. */
+export interface GateStepResult {
+  /** A reference the chat can show: an asset id (`a.…`), a file name, or empty. */
+  ref: string;
+  /** A short text (a code step's answer, a tool's output line). */
+  text?: string;
+}
+
+/** One change in a running plan (the `phase` names the event the plan card reacts to). */
+export type GatePlanUpdate =
+  | { phase: "start"; steps: GatePlanStep[] }
+  | { phase: "loading"; stepId: string; model: string; loadSec?: number }
+  | { phase: "running"; stepId: string; step: number; total: number }
+  | { phase: "stepDone"; stepId: string; result: GateStepResult }
+  | { phase: "failed"; stepId: string; error: string; willRetry: boolean }
+  | { phase: "skipped"; stepId: string; why: "user" | "dependency" }
+  | { phase: "paused"; stepId: string; reason: GateText }
+  | { phase: "done"; status: "done" | "stopped" | "cancelled"; results: Record<string, GateStepResult> };
+
 /** A tool call a model asked for. */
 export interface ToolCall {
   /** Id from the model, echoed back with the result. */
@@ -269,7 +311,24 @@ export type AgentEvent = EventBase &
     /** `steered`: sent while the agent worked and put into that turn at its next step (chat-queue.ts). */
     | { type: "user"; text: string; steered?: boolean }
     | { type: "assistant_delta"; turn: number; text: string }
-    | { type: "assistant"; turn: number; text: string; /** The model's own words, when the model team's translator put them into the user's language. */ original?: string }
+    | {
+        type: "assistant";
+        turn: number;
+        text: string;
+        /** The model's own words, when the model team's translator put them into the user's language. */
+        original?: string;
+        /** `gate`: the small model on the processor answered itself (the chat shows ⚡ and "answer with the big model"). */
+        by?: "gate";
+      }
+    /** A translated piece of the answer being written (the gate's live translator; the final `assistant` has it whole). */
+    | { type: "translated_delta"; turn: number; text: string }
+    /**
+     * The gate's instant line (gate/chat-gate.ts): "got it — loading X (~N s)". Later events with the same `id` replace
+     * the earlier one (the load's progress, then `ready` or `failed`).
+     */
+    | { type: "gate_ack"; id: string; line: GateText; state: "loading" | "planning" | "ready" | "failed"; model?: string; loadSec?: number; elapsedSec?: number }
+    /** A multi-model plan's progress (gate/plan-runner.ts); `line` is the plain line shown until the plan cards exist. */
+    | ({ type: "gate_plan"; planId: string; line: GateText } & GatePlanUpdate)
     | { type: "tool_call"; callId: string; name: string; input: Record<string, unknown> }
     /**
      * Live output of a tool that is still running (a build, a command), as it comes. Not saved: the

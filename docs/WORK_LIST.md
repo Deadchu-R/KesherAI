@@ -157,19 +157,26 @@ optional pin to the non-X3D CCD), CPU % in the guard, `maxCpuPercent` / `maxCpuT
   step; when there is not enough room it says so in the chat and offers: use a smaller model for this step, wait until
   the current use ends (auto-start), or schedule it for later with a time picker (default: after the game / heavy app).
 - Research 29.11 (docs/research/r-20261129-21.md Gemini, r-20261129-19.md GhostCLI) → gate build tasks:
-  - ⬜ S: model manifest: per model VRAM (from file size + ctx + quant) and measured load time (model-router `loadSec`
-    already exists) + kind (chat/code/image/music/video); preflight check against free VRAM before each load.
-  - ⬜ M: planner: the small model turns the prompt into a JSON step plan with dependencies (constrained JSON), shown
-    as a plan card; steps run one at a time through heavy-gate.ts; a failed step: free memory, one retry, then stop
-    with the finished steps kept and shown.
-  - ⬜ S: keep/unload rule: the main chat model keeps a long idle time (likely needed again); media models unload right
-    after their step; llama.cpp router `--models-max 1` for GPU models (CPU pool stays separate).
+  - ✅ S: model manifest: per model VRAM (from file size + ctx + quant) and measured load time (model-router `loadSec`
+    already exists) + kind (chat/code/image/music/video); preflight check against free VRAM before each load
+    (packages/core/src/gate/manifest.ts `estimateVramMb`, `buildManifest`, `preflight`; the guard's free VRAM in server/build-gate.ts).
+  - ✅ M (core; the plan card is the cards line below): planner: the small model turns the prompt into a JSON step plan with
+    dependencies (constrained JSON); steps run one at a time through heavy-gate.ts; a failed step: free memory, one retry, then stop
+    with the finished steps kept (gate/plan.ts `askPlan`/`validatePlan`/`planOrder`, gate/plan-runner.ts; cancel/skip routes in
+    routes/gate.ts; `gate_plan` events, plain status line in Conversation.tsx until the cards; busy PC → `paused` + `onBusy` hook).
+  - ✅ S (part): keep/unload rule: the main chat model keeps a long idle time (likely needed again); media models unload right
+    after their step (plan-runner.ts; ComfyUI + image engine through the guard). ⬜ llama.cpp router `--models-max 1` for GPU models (CPU pool stays separate).
   - ⬜ M: chat cards: plan (reorder, skip), running (step n/N, "loading X (~Y s)" from the manifest, cancel/skip,
     each result shown when its step ends), done (collapses to a summary line, details kept in the run log).
   - ✅ game mode teardown/resume (63dac14); ⬜ S: after the game, a short chat/status line "the models are back".
-- ⬜ M: "conductor" chat model on the CPU (Qwen3.5 2B/4B): answers short things itself, loads the right GPU model for
+- ✅ M (core, behind `gate.on`, off by default): "conductor" chat model on the CPU (Qwen3.5 2B/4B): answers short things itself, loads the right GPU model for
   the real answer and writes a status line in the chat ("loading Qwen3.8 for code, ~40 s"); short context only.
-- ⬜ S: translator: Hebrew message → English for the model, answer → Hebrew (check Hebrew quality 2B vs 4B vs DictaLM 12B CPU speed).
+  CPU pool `gate` role (cpu-pool.ts; one copy with the chat role when it is the same file), gate/classify.ts (quick/big/plan,
+  1.5 s, else big), gate/gate-turn.ts (constrained-JSON light tools), agent session.ts `gate` turn (`by: "gate"`), `gate_ack`
+  lines (conversations.ts `gateAck`), POST /api/conversations/:id/gate/big, GET/PUT /api/gate. ⬜ measure on the PC (2B vs 4B quality, p95).
+- ✅ S (code, `gate.translate` off until measured): answer → Hebrew sentence by sentence while it is written (shared sentence-stream.ts,
+  session.ts live translation, `translated_delta` events, English kept as `original`; KesherAI's translator). ⬜ Hebrew message → English
+  for the model; ⬜ check Hebrew quality 2B vs 4B vs DictaLM 12B CPU speed.
 - ⬜ S: task-watch model = the existing dispatcher/watchdog model (one 2B shared by router mode), not a third copy.
 - ⬜ S: benchmark the three together on the 9950X3D (RAM, tokens/s each, while the GPU model answers).
 

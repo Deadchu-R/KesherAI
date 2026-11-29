@@ -15,13 +15,16 @@
  */
 import { basename } from "node:path";
 
-/** The jobs the pool runs, highest priority first. */
-export const CPU_ROLES = ["chat", "watchdog", "translator", "embeddings"] as const;
+/**
+ * The jobs the pool runs, highest priority first. `gate` is the chat gate's small model (gate/chat-gate.ts): it sorts
+ * each chat message and answers quick ones, so the user waits on it first of all.
+ */
+export const CPU_ROLES = ["gate", "chat", "watchdog", "translator", "embeddings"] as const;
 /** One of {@link CPU_ROLES}. */
 export type CpuRole = (typeof CPU_ROLES)[number];
 
 /** Roles the user waits on; all others are background work and wait while a game runs. */
-const INTERACTIVE = new Set<CpuRole>(["chat"]);
+const INTERACTIVE = new Set<CpuRole>(["gate", "chat"]);
 
 /** What a role loads. */
 export interface RoleSpec {
@@ -31,6 +34,8 @@ export interface RoleSpec {
   ramMb: number;
   /** An embedding model (the engine starts it with `--embedding`). */
   embeddings?: boolean;
+  /** The most threads it may use (a role's own setting, e.g. `gate.threads`); the pool's share when unset. */
+  threads?: number;
 }
 
 /** What the pool needs from the engine that runs the models. */
@@ -149,7 +154,9 @@ export class CpuPool {
   threadsFor(role: CpuRole): number {
     const each = Math.max(1, Math.floor(this.threadsBudget / Math.max(1, this.max())));
     const half = this.pressure !== "none" || (this.playing && INTERACTIVE.has(role));
-    return half ? Math.max(1, Math.floor(each / 2)) : each;
+    const n = half ? Math.max(1, Math.floor(each / 2)) : each;
+    const cap = this.known.get(role)?.threads;
+    return cap && cap > 0 ? Math.max(1, Math.min(cap, n)) : n;
   }
 
   /** Whether no job may start now (the full game mode, or the processor at its limit). */

@@ -78,6 +78,7 @@ import { buildTaskInbox, inboxHelpers } from "./server/build-inbox.js";
 import { resolveWorktreesDir, setWorktreesRoot } from "./session-worktrees.js";
 import { buildWatchdog } from "./server/build-watchdog.js";
 import { buildCpuModels } from "./server/build-cpu-pool.js";
+import { buildGate } from "./server/build-gate.js";
 import { GameWatch } from "./game-watch.js";
 import { FreeCloudPool, FreeCloudPoolProvider, FREE_POOL_PROVIDER, freeCloudFactory } from "./free-cloud.js";
 import { FREE_PROVIDER_IDS, freeProvider } from "./free-cloud-catalog.js";
@@ -731,6 +732,10 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // The task inbox: Claude's tasks from the kesher-inbox branch; Antigravity runs only on the user's own Run.
   // The run guard's helpers: the loaded chat model (rescue, review) and the small router model on loan, CPU only (watchdog).
   const routerFile = async () => matchRecommended(await modelsOnComputer(services).catch(() => []), ROUTER_MODEL.repo, ROUTER_MODEL.filePattern)?.path;
+  // A model file in the models folder by its file name.
+  const modelFileNamed = async (name: string) => (await modelsOnComputer(services).catch(() => [])).find((m) => m.path.replace(/\\/g, "/").endsWith(`/${name}`))?.path;
+  // The chat role (hub task chat): the chosen file, else the router's small model (one 2B serves both roles).
+  const chatRoleFile = async () => (config.cpuPool.chatModel ? await modelFileNamed(config.cpuPool.chatModel) : undefined) ?? (await routerFile());
   // The small models on the processor share one pool (cpu-pool.ts): the watchdog, the translator and embeddings.
   if (!worker) {
     const cpuModels = await buildCpuModels({
@@ -738,7 +743,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       enginesDir: paths.engines,
       binary: () => engine.status().binaryPath,
       // The chat role (hub task chat): the chosen file, else the router's small model (one 2B serves both roles).
-      files: { chat: async () => (config.cpuPool.chatModel ? (await modelsOnComputer(services).catch(() => [])).find((m) => m.path.replace(/\\/g, "/").endsWith(`/${config.cpuPool.chatModel}`))?.path : undefined) ?? (await routerFile()), watchdog: routerFile, translator: () => findTranslationFile(config, paths.models), embeddings: () => config.engines.embedModel },
+      files: { gate: async () => (config.gate.model ? await modelFileNamed(config.gate.model) : undefined) ?? (await chatRoleFile()), chat: chatRoleFile, watchdog: routerFile, translator: () => findTranslationFile(config, paths.models), embeddings: () => config.engines.embedModel },
       // The light profile can hold the pool too ("keep the CPU pool running" off), as a game does.
       games: (() => {
         const watch = new GameWatch();
@@ -747,6 +752,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       log: (line) => console.info(`[cpu-pool] ${line}`),
     });
     services.cpuModels = cpuModels;
+    // The chat gate (gate/chat-gate.ts) on the pool's gate role; nothing changes in a chat until `gate.on`.
+    services.conversations.gate = buildGate({ config, cpu: cpuModels, guard, engine: () => engine.status(), lightProfile: () => services.lightProfile, translator: () => services.translator, log: (line) => console.info(`[gate] ${line}`) });
   }
   const watchdog = buildWatchdog({
     paths,

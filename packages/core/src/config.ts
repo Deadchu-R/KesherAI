@@ -513,6 +513,20 @@ export const KesherConfigSchema = z.object({
       chatModel: z.string().max(200).regex(/^[\w.+-]*$/).default(""),
     })
     .prefault({}),
+  /**
+   * The chat gate (gate/chat-gate.ts): a small model on the processor that looks at each chat message first — answers
+   * quick ones itself, says "loading X (~N s)" at once for big ones, and plans multi-model jobs. Off until Roee turns it
+   * on. `model`: its GGUF by file name in the models folder (empty: the router's small model already in the CPU pool);
+   * `threads` 0: the pool's share; `translate`: the big model's answer into Hebrew sentence by sentence (off until measured).
+   */
+  gate: z
+    .object({
+      on: z.boolean().default(false),
+      model: z.string().max(200).regex(/^[\w.+-]*$/).default(""),
+      threads: z.number().int().min(0).max(64).default(0),
+      translate: z.boolean().default(false),
+    })
+    .prefault({}),
   /** Microsoft 365 Copilot (work or school account with a Copilot licence). */
   copilot: z
     .object({

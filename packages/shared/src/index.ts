@@ -69,6 +69,7 @@ export * from "./connector-text.js";
 export * from "./quota-failover.js";
 export * from "./dispatch-score.js";
 export * from "./dispatch-order.js";
+export * from "./sentence-stream.js";
 export * from "./task-handoff.js";
 export * from "./inbox-models.js";
 export * from "./task-steps.js";
