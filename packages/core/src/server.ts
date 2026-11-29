@@ -970,7 +970,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       hasModel: () => services.cpuModels?.enabled() === true,
     },
     // The Claude connector's "+ Task" (only while Settings › Kesher Cloud › "Claude connector may read and run" is on).
-    addTask: (t) => taskInbox.add(t),
+    // Gemini takes only research, so a connector task sent to it is a research task (the connector has no kind field).
+    addTask: (t) => taskInbox.add(t.executor === "gemini" ? { ...t, kind: "research" } : t),
     // The connector's approval cards also need "let the connected app answer approval cards" (Settings › MCP server).
     allowApprovals: () => config.mcpServer.allowApprovals === true,
     // Each connector request goes to the app's log (op, task id, outcome; never a title or text).
