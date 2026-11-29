@@ -50,6 +50,22 @@
 .log-extra { flex-basis: 100%; }
 .log-extra summary { cursor: pointer; color: var(--muted); }
 .log-extra pre { margin: 4px 0 0; white-space: pre; overflow-x: auto; }
+.logs-saved-filters { flex-wrap: wrap; gap: 6px; align-items: center; }
+.log-saved-chip { display: inline-flex; align-items: center; gap: 2px; padding-inline-end: 2px; }
+.log-saved-chip .chip-text { border: 0; background: transparent; padding: 0 6px; height: auto; font-size: 12.5px; }
+.chip-x { border: 0; background: transparent; color: var(--muted); padding: 0 4px; cursor: pointer; font-size: 12px; line-height: 1; }
+.chip-x:hover { color: var(--text); }
+.logs-save-row { gap: 4px; flex: 1 1 200px; min-width: 0; }
+.logs-save-name { flex: 1 1 120px; min-width: 0; height: 28px; font-size: 12.5px; }
+.logs-active-filters { flex-wrap: wrap; gap: 6px; }
+.log-include-chip, .log-exclude-chip { display: inline-flex; align-items: center; gap: 2px; padding-inline-end: 2px; }
+.log-include-chip { border-color: var(--accent); color: var(--accent); }
+.log-exclude-chip { border-color: var(--bad); color: var(--bad); }
+.chip-label { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; padding: 0 6px; }
+.log-line-actions { display: inline-flex; gap: 2px; margin-inline-start: 4px; opacity: 0; transition: opacity .1s; }
+.log-line:hover .log-line-actions, .log-line:focus-within .log-line-actions { opacity: 1; }
+.log-line-btn { border: 0; background: transparent; color: var(--muted); padding: 0 4px; font-size: 12px; line-height: 1; cursor: pointer; }
+.log-line-btn:hover { color: var(--text); }
 @media (max-width: 760px) {
   .logs-body { grid-template-columns: minmax(0, 1fr); }
   .logs-sources { display: none; }
