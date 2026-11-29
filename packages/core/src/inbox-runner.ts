@@ -1032,6 +1032,7 @@ export class TaskInbox {
     const view: InboxTaskView = { ...spec, runBy: routed, branch: branchFor(spec, routed), status: "waiting" };
     const fo: FailoverSettings = { ...FAILOVER_DEFAULTS, ...this.s.failover };
     const stats = await this.dispatchStats().catch(() => [] as DispatchStat[]);
+    const hours = await this.dispatchHours().catch(() => [] as DispatchHourStat[]);
     const rooms = this.failoverRooms(view);
     const score = (cls: ReturnType<typeof taskClassOf>) => scoreExecutors({ ...this.failoverTask(view), cls }, stats, rooms, fo, { explore: this.dc.exploration }, hours);
     // The small CPU model (D3), only when the setting names one: it can classify, break a near-tie among the scorer's
@@ -1159,7 +1160,7 @@ export class TaskInbox {
 
   /** The run-results summary per (executor, model, task class), for GET /api/task-inbox/dispatch/stats (none without a store). */
   async dispatchStats(): Promise<DispatchStat[]> {
-      return this.d.runs ? this.d.runs.summary() : [];
+    return this.d.runs ? this.d.runs.summary() : [];
   }
 
   /**
@@ -1167,7 +1168,7 @@ export class TaskInbox {
    * without a run store).
    */
   async dispatchHours(): Promise<DispatchHourStat[]> {
-      return this.d.runs ? summarizeHourBand(await this.d.runs.rows()) : [];
+    return this.d.runs ? summarizeHourBand(await this.d.runs.rows()) : [];
   }
 
   /**
@@ -1209,7 +1210,7 @@ export class TaskInbox {
    * @param here - The request comes from this computer itself (Run works only then).
    * @param tzOffsetMinutes - The viewer's timezone offset (minutes west of UTC), for the relay report's hour bands.
    */
-   async state(here: boolean, tzOffsetMinutes?: number): Promise<InboxState> {
+  async state(here: boolean, tzOffsetMinutes?: number): Promise<InboxState> {
     await this.load();
     const busy = await this.d.busy().catch(() => ({ free: true, reasons: [] }) as InboxBusy);
     const quota = this.saved.quota && this.saved.quota.until > this.now() ? this.saved.quota : undefined;

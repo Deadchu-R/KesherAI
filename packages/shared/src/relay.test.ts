@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isSecurityFile, safeForRelay, safeForTrainingProvider } from "./task-inbox.js";
+import { isSecurityFile, relayHourBand, relayReport, safeForRelay, safeForTrainingProvider } from "./task-inbox.js";
+import { summarizeHourBand } from "./dispatch-score.js";
 
 /** A time in a day for the byHour tests: 2024-01-01 UTC at `hour` o'clock. */
 const at = (hour: number) => Date.UTC(2024, 0, 1, hour, 30);
@@ -10,8 +11,10 @@ test("the relay report splits the day into 8 three-hour bands in the viewer's ti
   // Israel is UTC+2 in winter (getTimezoneOffset() = -120), so 10:30 UTC is 12:30 local -> band 4 (12-15).
   assert.equal(relayHourBand(at(10), -120), 4);
   assert.equal(relayHourBand(at(10), 0), 3);
-  assert.equal(relayHourBand(at(0), -120), 1);
-  assert.equal(relayHourBand(at(22), -120), 7);
+  assert.equal(relayHourBand(at(0), -120), 0); // 02:30 local
+  assert.equal(relayHourBand(at(2), -120), 1); // 04:30 local
+  assert.equal(relayHourBand(at(22), -120), 0); // 00:30 local: past midnight
+  assert.equal(relayHourBand(at(20), -120), 7); // 22:30 local
   assert.equal(relayHourBand(at(1), -60), 0);
 
   const r = relayReport([
@@ -93,4 +96,12 @@ test("touchesSecurity reads the text even without a path limit (a research task)
   assert.equal(touchesSecurity({ risk: "high", title: "x" }), true);
   assert.equal(touchesSecurity({ allowedPaths: ["packages/core/src/auth/**"], title: "x" }), true);
   assert.equal(touchesSecurity({ title: "Research: how competitors design a timeline editor", goal: "layout and gestures" }), false);
+});
+
+test("hour bands: Israel's offset (getTimezoneOffset() = -120) puts 23:30 UTC in the 00–03 band, and the reports agree", () => {
+  const at = Date.UTC(2026, 10, 28, 23, 30); // 01:30 in Israel
+  assert.equal(relayHourBand(at, -120), 0);
+  const r = relayReport([{ at, id: "x", model: "ghostcli/m", status: "done", ms: 60_000 }], -120);
+  assert.equal(r.byHour[0]!.ok, 1);
+  assert.equal(summarizeHourBand([{ at, executor: "ghostcli", ok: true, status: "done", cls: "code", minutes: 1 } as never], -120, 0)[0]?.ok, 1);
 });

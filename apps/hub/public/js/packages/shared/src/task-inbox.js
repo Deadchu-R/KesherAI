@@ -284,6 +284,19 @@ export const opencodeModelName = (id) => id.replace(new RegExp(`^(${OPENCODE_PRO
  * own Hebrew and English text for it instead of the raw system message (on Windows, cmd.exe's "is not recognized").
  */
 export const INBOX_GIT_MISSING = "Git for Windows is not installed / not found: install it from git-scm.com (or `winget install Git.Git`) and restart KesherAI.";
+/**
+ * The 3-hour band (0–7) a time falls in, on the local day of a fixed timezone offset. No host timezone is read, so the
+ * result is the same on every machine.
+ *
+ * @param at - When it happened (ms).
+ * @param tzOffsetMinutes - The timezone offset as `Date.getTimezoneOffset()` returns it: minutes west of UTC (Israel
+ *   in winter = -120).
+ * @returns 0 for 00–03, up to 7 for 21–24, in that timezone.
+ */
+export function relayHourBand(at, tzOffsetMinutes) {
+    const h = new Date(at - tzOffsetMinutes * 60_000).getUTCHours();
+    return Math.floor(h / 3);
+}
 /** Relay task runs in a row that must fail before the 15-minute availability checks start again (Roee, 27.11). */
 export const RELAY_FAILS_BEFORE_PROBE = 3;
 /**
@@ -307,13 +320,29 @@ export function relayNeedsProbe(log, health) {
  * Sums relay attempts into the trial report.
  *
  * @param log - The attempts, oldest first.
+ * @param tzOffsetMinutes - The viewer's timezone offset (minutes west of UTC, as `Date.getTimezoneOffset()`), for the
+ *   results by hour band; omitted = the host's own offset.
  * @returns The report.
  */
-export function relayReport(log) {
+export function relayReport(log, tzOffsetMinutes = new Date().getTimezoneOffset()) {
     const probes = log.filter((r) => r.status === "probe-ok" || r.status === "probe-failed");
     const tasks = log.filter((r) => r.status !== "probe-ok" && r.status !== "probe-failed");
     const finished = tasks.filter((r) => r.status === "done" || r.status === "partial");
     const limited = tasks.filter((r) => r.status === "rate-limited");
+    const byHour = Array.from({ length: 8 }, (_, band) => ({ band, probes: 0, probesOk: 0, runs: 0, ok: 0 }));
+    for (const r of log) {
+        const b = byHour[relayHourBand(r.at, tzOffsetMinutes)];
+        if (r.status === "probe-ok" || r.status === "probe-failed") {
+            b.probes++;
+            if (r.status === "probe-ok")
+                b.probesOk++;
+        }
+        else {
+            b.runs++;
+            if (r.status === "done" || r.status === "partial")
+                b.ok++;
+        }
+    }
     return {
         probes: probes.length,
         probesOk: probes.filter((r) => r.status === "probe-ok").length,
@@ -327,6 +356,7 @@ export function relayReport(log) {
         ...(finished.length ? { avgMinutes: Math.round(finished.reduce((n, r) => n + r.ms, 0) / finished.length / 6_000) / 10 } : {}),
         ...(tasks.length ? { since: tasks[0].at } : {}),
         recent: tasks.slice(-20).reverse(),
+        byHour,
     };
 }
 /** What the PC answers (HTTP 409) when Run is pressed on an Antigravity task while another one runs. */

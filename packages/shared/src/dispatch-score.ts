@@ -200,7 +200,7 @@ export interface DispatchHourStat {
  * @param band - Which 3-hour band; default the one the current time is in.
  * @returns The executors with runs in the band, best first.
  */
-export function summarizeHourBand(rows: readonly DispatchRunRow[], tzOffsetMinutes = -new Date().getTimezoneOffset(), band = relayHourBand(Date.now(), tzOffsetMinutes)): DispatchHourStat[] {
+export function summarizeHourBand(rows: readonly DispatchRunRow[], tzOffsetMinutes = new Date().getTimezoneOffset(), band = relayHourBand(Date.now(), tzOffsetMinutes)): DispatchHourStat[] {
   const by = new Map<FailoverTarget, DispatchHourStat>();
   for (const r of rows) {
     if (r.status === "deferred-quota" || relayHourBand(r.at, tzOffsetMinutes) !== band) continue;
