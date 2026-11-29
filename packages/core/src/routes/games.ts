@@ -18,6 +18,8 @@ import type { BlueprintJson, QueuedEdit } from "../unreal-bridge.js";
 import { makeDiff } from "@kesher/agent";
 import type { GameCheckpoint } from "../game-checkpoints.js";
 import { ValueQueue } from "../game-inspector.js";
+import { gameWebRoutes } from "./game-web.js";
+import { execFile } from "node:child_process";
 import { gameInspectorRoutes, syncValues, valueClashLines } from "./game-inspector.js";
 
 /**
@@ -131,6 +133,16 @@ export async function gamesRoutes(app: FastifyInstance, s: KesherServices, unity
   // The inspector with the engine closed (step 6): values queued here, written at the next sync.
   const values = new ValueQueue(s.paths.root);
   gameInspectorRoutes(app, s, findOne, values);
+  // Play a web build on the phone: build (Unity / Godot), register the folder, serve it (routes/game-web.ts).
+  gameWebRoutes(
+    app,
+    {
+      cliRaw: (args, ms) => s.unity.cliRaw(args, ms),
+      godotExe: async () => (await s.godot.findGodot())[0]?.path,
+      run: (exe, args, ms) => new Promise((done) => execFile(exe, args, { timeout: ms, windowsHide: true, maxBuffer: 8_000_000 }, (err, stdout, stderr) => done({ code: err ? (typeof err.code === "number" ? err.code : 1) : 0, stdout, stderr }))),
+    },
+    async (path) => (await found()).find((p) => typeof path === "string" && sameFolder(p.path, path)),
+  );
   const valuesOf = (all: Awaited<ReturnType<ValueQueue["list"]>>, p: GameProject) => all.filter((v) => v.engine === p.kind && sameFolder(v.project, p.path));
 
   // Unreal projects' index passes started by the list (at most one per project every few minutes), so the card can

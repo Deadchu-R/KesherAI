@@ -1,0 +1,139 @@
+{
+  "group": "משחקים · Games",
+  "mocks": [
+    {
+      "url": "**/api/games",
+      "json": {
+        "projects": [
+          {
+            "engine": "unity",
+            "name": "DungeonKeep",
+            "path": "D:/Games/DungeonKeep",
+            "version": "6000.0.32f1",
+            "open": false,
+            "pending": 0,
+            "clashes": 0,
+            "lastSync": {
+              "$ago": "40m"
+            },
+            "canSync": true,
+            "page": "#/unity"
+          },
+          {
+            "engine": "godot",
+            "name": "Platformer",
+            "path": "D:/Games/PlatformerGodot",
+            "version": "4.4",
+            "open": false,
+            "pending": 0,
+            "clashes": 0,
+            "lastSync": {
+              "$ago": "40m"
+            },
+            "canSync": false,
+            "page": "#/godot"
+          },
+          {
+            "engine": "unreal",
+            "name": "SkyHarbor",
+            "path": "D:/Games/SkyHarbor/SkyHarbor.uproject",
+            "version": "5.5",
+            "open": false,
+            "pending": 0,
+            "clashes": 0,
+            "lastSync": {
+              "$ago": "40m"
+            },
+            "canSync": true,
+            "page": "#/unreal"
+          }
+        ],
+        "clashes": 0
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "GamesWebPlayCard",
+      "title": "משחקים: שחק בטלפון (כפתורי הכרטיס)",
+      "route": "#/games",
+      "height": {
+        "desktop": 760,
+        "phone": 1100
+      },
+      "mocks": [
+        {
+          "url": "**/api/games/web-builds?projectId=*DungeonKeep",
+          "json": {
+            "engine": "unity",
+            "folder": "D:/Games/DungeonKeep/Builds/Web",
+            "ready": true,
+            "canBuild": true
+          }
+        },
+        {
+          "url": "**/api/games/web-builds?projectId=*PlatformerGodot",
+          "json": {
+            "engine": "godot",
+            "folder": "D:/Games/PlatformerGodot/Builds/Web",
+            "ready": false,
+            "canBuild": false,
+            "note": {
+              "he": "אין ב-Godot פריסט ייצוא בשם \"Web\". הוסף אחד ב-Project > Export.",
+              "en": "This Godot project has no \"Web\" export preset. Add one in Project > Export."
+            }
+          }
+        },
+        {
+          "url": "**/api/games/web-builds?projectId=*SkyHarbor*",
+          "json": {
+            "engine": "unreal",
+            "folder": "D:/Games/SkyHarbor/Builds/Web",
+            "ready": false,
+            "canBuild": false,
+            "note": {
+              "he": "ל-Unreal Engine אין ייצוא רשמי לדפדפן (תמיכת HTML5 הוסרה בגרסה 4.24). אפשר לשדר את המשחק מהמחשב עם Pixel Streaming, או להשתמש בתוסף צד שלישי (WebGPU); KesherAI לא בונה את זה בשבילך.",
+              "en": "Unreal Engine has no official web export (HTML5 support was removed in 4.24). You can stream the game from the PC with Pixel Streaming or use a third-party WebGPU plugin; KesherAI does not build that for you."
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".games-card"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "GamesWebPlayer",
+      "title": "משחקים: המשחק במסך מלא עם חזרה וטעינה מחדש (העמוד שהליבה מגישה)",
+      "route": "#/games",
+      "viewports": [
+        "phone"
+      ],
+      "mocks": [
+        {
+          "url": "**/games-web/*/",
+          "body": "<!doctype html><meta name=viewport content=\"width=device-width,initial-scale=1\"><body style=\"margin:0;height:100vh;background:linear-gradient(#7ec8ff 0 55%,#3a7d3a 55%);font:16px system-ui;color:#fff\"><div style=\"position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center\"><div style=\"width:64px;height:64px;margin:0 auto;border-radius:12px;background:#ffcc33;box-shadow:0 8px 0 #0004\"></div><p style=\"text-shadow:0 2px 4px #0008\">DungeonKeep</p></div><div style=\"position:absolute;bottom:40px;inset-inline:24px;display:flex;justify-content:space-between\"><div style=\"width:96px;height:96px;border-radius:50%;background:#fff3;border:2px solid #fff6\"></div><div style=\"width:72px;height:72px;border-radius:50%;background:#fff3;border:2px solid #fff6\"></div></div>",
+          "contentType": "text/html; charset=utf-8"
+        },
+        {
+          "url": "**/",
+          "body": "<!doctype html>\n<html lang=\"he\" dir=\"rtl\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover\">\n<title>משחק</title>\n<style>\n  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; }\n  iframe { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }\n  .bar { position: fixed; top: max(8px, env(safe-area-inset-top)); inset-inline-start: 8px; display: flex; gap: 6px; z-index: 2; opacity: .55; }\n  .bar:hover, .bar:focus-within { opacity: 1; }\n  button { min-width: 44px; min-height: 44px; border: 0; border-radius: 22px; padding: 0 14px; background: #000a; color: #fff; font: 15px system-ui, sans-serif; }\n</style>\n</head>\n<body>\n<iframe id=\"game\" src=\"/games-web/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/\" allow=\"fullscreen; autoplay; gamepad; accelerometer; gyroscope; cross-origin-isolated\" allowfullscreen></iframe>\n<div class=\"bar\">\n  <button type=\"button\" id=\"back\" aria-label=\"חזרה\">&#8592; חזרה</button>\n  <button type=\"button\" id=\"reload\" aria-label=\"טען מחדש\">&#8635;</button>\n</div>\n<script>\n  document.getElementById(\"back\").onclick = () => { if (history.length > 1) history.back(); else location.href = \"/\"; };\n  document.getElementById(\"reload\").onclick = () => { document.getElementById(\"game\").contentWindow.location.reload(); };\n</script>\n</body>\n</html>\n",
+          "contentType": "text/html; charset=utf-8"
+        }
+      ],
+      "steps": [
+        {
+          "wait": "#back"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    }
+  ]
+}

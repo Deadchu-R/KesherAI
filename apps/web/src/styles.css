@@ -4709,6 +4709,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .games-sub, .games-problem { margin: 0; }
 .games-problem { color: var(--bad); }
 .games-actions button, .games-actions .button, .games-choices button { min-height: 40px; }
+.games-actions p { flex-basis: 100%; margin: 0; }
 .games-clash-banner { display: flex; align-items: center; gap: 10px; width: 100%; margin: 0 0 12px; padding: 10px 14px; border-radius: 12px; border: 1px solid rgb(240 179 126 / .5); background: rgb(240 179 126 / .1); color: inherit; text-align: start; cursor: pointer; }
 .games-clash { border: 1px solid var(--border); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .games-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }

@@ -9,6 +9,7 @@ import { ProjectSaves } from "../engine/ProjectSaves";
 import { GameInspector } from "../engine/GameInspector";
 import { DrawChange } from "../DrawChange";
 import { NightBuilds } from "../engine/NightBuilds";
+import { WebPlay } from "../engine/WebPlay";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -191,6 +192,7 @@ export function GamesPage({ sync = false }: { sync?: boolean }) {
                 <button type="button" onClick={() => setSearch({ project: p, q: "" })} aria-label={L(`חיפוש ב-${p.name}`, `Search ${p.name}`)}>🔍 {L("חיפוש", "Search")}</button>
                 <button type="button" onClick={() => setCps({ project: p })} aria-label={L(`נקודות שחזור של ${p.name}`, `Checkpoints of ${p.name}`)}>↺ {L("שחזור", "Restore")}</button>
                 <button type="button" onClick={() => setDraw(p)} aria-label={L(`לצייר שינוי ב-${p.name}`, `Draw a change in ${p.name}`)}>✎ {L("לצייר שינוי", "Draw a change")}</button>
+                <WebPlay project={p} />
                 <a className="button" href={p.page}>{L("לעמוד הפרויקט", "Project page")}</a>
               </div>
             </section>

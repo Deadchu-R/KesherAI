@@ -595,7 +595,7 @@ Every area below is its own `## Backlog:` section (one line per feature; ✅ = a
 - ✅ Install an AI-converted plugin copy (1b6a3a4) after review (the conversion task only makes the branch)
 - ⬜ A Unity-like workspace inside KesherAI: code, animation, materials, Visual Scripting not built
 - ✅ Draw on a screenshot from the phone and send it as a change request to the engine (Annotator.tsx) (fadc4d4)
-- ⬜ Play a web build on the phone (UE 5.9 Web, Unity WASM64) not built
+- ✅ Play a web build on the phone (Unity and Godot Web; Unreal shows why not): packages/core/src/web-builds.ts, routes/game-web.ts, apps/web/src/engine/WebPlay.tsx, tools/design/scenarios/games-web-play.json
 - ✅ Godot support: bridge addon, scenes, nodes, scripts, run and log (FUTURE_FEATURES)
 - ✅ Minecraft and Roblox modding (mod_new, mod_build) and UEFN / Verse files (FUTURE_FEATURES)
 - ✅ Fab search, installed Unreal plugins list and rebuild for another engine version (FUTURE_FEATURES)
