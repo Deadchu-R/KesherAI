@@ -65,10 +65,33 @@ export interface FlightData {
   calendar: { out: CalendarDay[]; back?: CalendarDay[]; roundTrip?: CalendarDay[] };
   options: FlightOption[];
   hubs: string[];
+  /** A return trip: the date grid, shown next to the month calendar. */
+  grid?: FlightGridData;
   fetchedAt: number;
   stale: boolean;
   errors: string[];
   source: string;
+}
+
+/** One cell of the date grid: the cheapest round trip for a departure day and a return day (USD, one passenger). */
+export interface GridCellData {
+  price: number;
+  /** Where the price came from: travelpayouts, google, skyscanner, kayak, amadeus or duffel. */
+  source: string;
+  transfers?: number;
+  airline?: string;
+  url?: string;
+}
+
+/** The date grid (core `flight-grid.ts` `FlightGrid`): rows = departure days, columns = return days. */
+export interface FlightGridData {
+  mode: "around" | "month";
+  departDates: string[];
+  returnDates: string[];
+  /** `"<depart>|<back>"` → cell; a pair nobody priced is absent (shown as "—"). */
+  cells: Record<string, GridCellData>;
+  sources: string[];
+  chosen?: { depart: string; back: string };
 }
 
 /** The surface data kind the tool sets. */
@@ -83,6 +106,35 @@ const num = (v: unknown): v is number => typeof v === "number" && Number.isFinit
 /** @returns The days that have a date and a price (anything else dropped). */
 function days(v: unknown): CalendarDay[] {
   return Array.isArray(v) ? v.filter((d): d is CalendarDay => isObj(d) && typeof d.date === "string" && DAY.test(d.date) && num(d.price)) : [];
+}
+
+/**
+ * Checks a date grid: day lists, and only cells with a price on a pair that is on the axes.
+ *
+ * @param raw - The grid as the server sent it.
+ * @returns The grid, or undefined when it is not one (or has no days).
+ */
+export function parseGrid(raw: unknown): FlightGridData | undefined {
+  if (!isObj(raw) || (raw.mode !== "around" && raw.mode !== "month")) return undefined;
+  const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((d): d is string => typeof d === "string" && DAY.test(d)).slice(0, 31) : []);
+  const departDates = list(raw.departDates);
+  const returnDates = list(raw.returnDates);
+  if (!departDates.length || !returnDates.length || !isObj(raw.cells)) return undefined;
+  const cells: Record<string, GridCellData> = {};
+  for (const [k, c] of Object.entries(raw.cells)) {
+    const [a, b] = k.split("|");
+    if (!a || !b || !departDates.includes(a) || !returnDates.includes(b) || !isObj(c) || !num(c.price) || !(c.price > 0) || typeof c.source !== "string") continue;
+    cells[k] = { price: c.price, source: c.source, ...(num(c.transfers) ? { transfers: c.transfers } : {}), ...(typeof c.airline === "string" ? { airline: c.airline } : {}), ...(typeof c.url === "string" ? { url: c.url } : {}) };
+  }
+  const ch = raw.chosen;
+  return {
+    mode: raw.mode,
+    departDates,
+    returnDates,
+    cells,
+    sources: Array.isArray(raw.sources) ? raw.sources.filter((x): x is string => typeof x === "string") : [],
+    ...(isObj(ch) && typeof ch.depart === "string" && typeof ch.back === "string" && DAY.test(ch.depart) && DAY.test(ch.back) ? { chosen: { depart: ch.depart, back: ch.back } } : {}),
+  };
 }
 
 /**
@@ -111,6 +163,7 @@ export function parseFlightData(raw: unknown): FlightData | undefined {
     calendar: { out: days(cal.out), ...(Array.isArray(cal.back) ? { back: days(cal.back) } : {}), ...(Array.isArray(cal.roundTrip) ? { roundTrip: days(cal.roundTrip) } : {}) },
     options,
     hubs: Array.isArray(raw.hubs) ? raw.hubs.filter((h): h is string => typeof h === "string") : [],
+    ...(parseGrid(raw.grid) ? { grid: parseGrid(raw.grid)! } : {}),
     fetchedAt: num(raw.fetchedAt) ? raw.fetchedAt : 0,
     stale: raw.stale === true,
     errors: Array.isArray(raw.errors) ? raw.errors.filter((e): e is string => typeof e === "string") : [],
@@ -286,6 +339,174 @@ export function cheapestDirect(list: readonly CalendarDay[]): { date: string; pr
   let best: { date: string; price: number } | undefined;
   for (const d of list) if (d.direct !== null && num(d.direct) && (!best || d.direct < best.price)) best = { date: d.date, price: d.direct };
   return best;
+}
+
+// --- The date grid: heat, layout and the surface's own navigation (no chat, no model turn). ---
+
+/** @returns The key of a date pair in {@link FlightGridData.cells}. */
+export const gridKey = (depart: string, back: string): string => `${depart}|${back}`;
+
+/**
+ * The prices on the grid for `adults` passengers (the server's prices are for one), lowest and highest, and the
+ * cheapest pair (first of equals, by row then column).
+ *
+ * @param g - The grid.
+ * @param adults - Passengers, 1-9.
+ * @returns `lo` and `hi` (0 when the grid has no price) and `cheapest`.
+ */
+export function gridRange(g: FlightGridData, adults = 1): { lo: number; hi: number; cheapest?: { depart: string; back: string; price: number } } {
+  let lo = Infinity;
+  let hi = 0;
+  let cheapest: { depart: string; back: string; price: number } | undefined;
+  for (const d of g.departDates) {
+    for (const r of g.returnDates) {
+      const c = g.cells[gridKey(d, r)];
+      if (!c) continue;
+      const p = c.price * adults;
+      if (p > hi) hi = p;
+      if (p < lo) {
+        lo = p;
+        cheapest = { depart: d, back: r, price: p };
+      }
+    }
+  }
+  return { lo: cheapest ? lo : 0, hi, ...(cheapest ? { cheapest } : {}) };
+}
+
+/** Narrowest a cell may get, and the width of the sticky date column, in px (the phone scrolls sideways past these). */
+export const GRID_MIN_CELL = 62;
+export const GRID_HEAD = 76;
+export const GRID_MAX_CELL = 96;
+
+/**
+ * How wide the cells are and whether the grid scrolls sideways: with room the cells grow (up to {@link GRID_MAX_CELL}) to
+ * fill the width; when {@link GRID_MIN_CELL} each does not fit (a 390 px phone with 7 or more columns) they keep that
+ * width, the sticky headers stay in view and the grid scrolls.
+ *
+ * @param cols - Return-day columns.
+ * @param width - The width the grid has, px.
+ */
+export function gridLayout(cols: number, width: number): { cell: number; scroll: boolean } {
+  const room = Math.floor((width - GRID_HEAD) / Math.max(1, cols));
+  return room >= GRID_MIN_CELL ? { cell: Math.min(GRID_MAX_CELL, room), scroll: false } : { cell: GRID_MIN_CELL, scroll: true };
+}
+
+/** What the grid keeps to ask again by itself: the route, the days or months, the spread and the passengers. */
+export interface GridView {
+  from: string;
+  to: string;
+  mode: "around" | "month";
+  /** Month mode: the departure and return months. */
+  month?: string;
+  returnMonth?: string;
+  /** Around mode: the chosen days and the spread each way. */
+  depart?: string;
+  back?: string;
+  spread: number;
+  adults: number;
+  /** The second currency to ask for ("ILS"). */
+  currency2?: string;
+}
+
+/** @returns The view a grid was made for (its axes tell the months, the chosen days and the spread). */
+export function viewOf(g: FlightGridData, from: string, to: string, over: Partial<GridView> = {}): GridView {
+  const dep = g.departDates;
+  const ret = g.returnDates;
+  const base: GridView = g.mode === "around" && g.chosen
+    ? { from, to, mode: "around", depart: g.chosen.depart, back: g.chosen.back, spread: Math.min(7, Math.max(1, Math.floor((dep.length - 1) / 2) || 3)), adults: 1 }
+    : { from, to, mode: "month", month: dep[0]!.slice(0, 7), returnMonth: ret[0]!.slice(0, 7), spread: 3, adults: 1 };
+  return { ...base, ...over };
+}
+
+/**
+ * The server route that gives the grid for a view: the surface asks it itself, never the chat.
+ *
+ * @param v - The view.
+ * @returns The path with its query (`GET`).
+ */
+export function gridRequest(v: GridView): string {
+  const p = new URLSearchParams({ from: v.from, to: v.to });
+  if (v.mode === "around" && v.depart && v.back) {
+    p.set("depart", v.depart);
+    p.set("back", v.back);
+    p.set("spread", String(v.spread));
+  } else {
+    p.set("month", v.month ?? "");
+    p.set("returnMonth", v.returnMonth ?? v.month ?? "");
+  }
+  if (v.currency2) p.set("currency2", v.currency2);
+  return `/api/travel/flights/grid?${p.toString()}`;
+}
+
+/** @returns `date` moved by `days` (UTC, so a time zone never moves a day). */
+export function addDays(date: string, days: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** @returns The days between two dates (back minus depart). */
+export function tripDays(depart: string, back: string): number {
+  return Math.round((Date.parse(`${back}T00:00:00Z`) - Date.parse(`${depart}T00:00:00Z`)) / 86_400_000);
+}
+
+/**
+ * The view after ‹ (by -1) or › (by +1): a month grid moves both months by one; a grid around days moves both days by
+ * the week.
+ */
+export function shiftView(v: GridView, by: -1 | 1): GridView {
+  if (v.mode === "around" && v.depart && v.back) return { ...v, depart: addDays(v.depart, 7 * by), back: addDays(v.back, 7 * by) };
+  return { ...v, month: shiftMonth(v.month ?? "", by), returnMonth: shiftMonth(v.returnMonth ?? v.month ?? "", by) };
+}
+
+/** @returns The view with another trip length (days between the two chosen days, 1-60); a month grid is unchanged. */
+export function withTripLength(v: GridView, days: number): GridView {
+  if (v.mode !== "around" || !v.depart) return v;
+  return { ...v, back: addDays(v.depart, Math.min(60, Math.max(1, Math.round(days)))) };
+}
+
+/** @returns The view with another spread (1-7 days each way) or passengers (1-9). */
+export function withSpread(v: GridView, spread: number): GridView {
+  return { ...v, spread: Math.min(7, Math.max(1, Math.round(spread) || 3)) };
+}
+/** @returns The view with another number of passengers (1-9). */
+export function withAdults(v: GridView, adults: number): GridView {
+  return { ...v, adults: Math.min(9, Math.max(1, Math.round(adults) || 1)) };
+}
+
+/**
+ * The request the month calendar's ‹ › sends: the month's prices straight from the server (the same tool the chat uses,
+ * called by the surface), not a message to the chat.
+ *
+ * @param d - The data now shown.
+ * @param by - -1 or +1 month.
+ * @returns The path and the body (`POST`), with the second currency kept.
+ */
+export function monthRequest(d: Pick<FlightData, "from" | "to" | "month" | "returnMonth" | "second">, by: number): { path: string; body: Record<string, unknown> } {
+  return {
+    path: "/api/travel/search/flight-prices",
+    body: {
+      from: d.from,
+      to: d.to,
+      month: shiftMonth(d.month, by),
+      ...(d.returnMonth ? { return_month: shiftMonth(d.returnMonth, by) } : {}),
+      ...(d.second ? { currency2: d.second.currency } : {}),
+    },
+  };
+}
+
+/** @returns The address when it is an https page on one of the flight sites KesherAI reads or on Aviasales, else undefined. */
+export function safeFlightUrl(url: string | undefined): string | undefined {
+  if (!url) return undefined;
+  const fare = safeFareUrl(url);
+  if (fare) return fare;
+  try {
+    const u = new URL(url);
+    const ok = ["google.com", "skyscanner.com", "skyscanner.net", "kayak.com"].some((h) => u.hostname === h || u.hostname.endsWith(`.${h}`));
+    return u.protocol === "https:" && ok && !u.username && !u.password ? u.href : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** The flights surface: a small card in the message and the calendar panel; the phone sees it all and asks the chat. */

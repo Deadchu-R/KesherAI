@@ -1,0 +1,24 @@
+/* The flight cards and their filters (FlightOffers.tsx; boards TravelFlightsFilters, TravelFlightCardDetails). */
+.fo { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.fo-more { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; }
+.fo-lab { min-width: 52px; }
+.fo-slider { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--text-2); }
+.fo-slider input[type="range"] { width: 100%; min-height: 32px; accent-color: var(--accent); }
+.fo-out { text-decoration: line-through; opacity: 0.8; }
+.fo-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+.fo-card { display: flex; flex-direction: column; gap: 8px; align-items: stretch; text-align: start; padding: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; font: inherit; color: inherit; cursor: pointer; min-width: 0; white-space: normal; height: auto; }
+.fo-card:hover { border-color: var(--border-strong); }
+.fo-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.fo-air { overflow-wrap: anywhere; }
+.fo-src { margin-inline-start: auto; }
+.fo-tag { font-size: 11px; }
+.fo-mid { display: flex; flex-direction: column; gap: 2px; }
+.fo-times { font-size: 17px; font-weight: 600; text-align: start; }
+.fo-price { display: flex; flex-direction: column; gap: 2px; font-size: 15px; }
+.fo-leg { display: flex; align-items: center; gap: 10px; }
+.fo-prices { display: flex; flex-direction: column; gap: 2px; font-size: 15px; }
+.fo-notes { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 3px; }
+@media (max-width: 700px) {
+  .fo-list { grid-template-columns: 1fr; }
+  .fo-card { min-height: 44px; }
+}

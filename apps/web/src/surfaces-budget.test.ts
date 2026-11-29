@@ -23,7 +23,7 @@ const BUDGET_KB: Record<string, number> = {
   control: 2,
   word: 51,
   page: 5, // 3.7 KB measured 2026-11-29: the in-chat page map (about 60 settings, tool, list and app pages with Hebrew and English titles)
-  flights: 10,
+  flights: 14, // 2026-11-29: +date grid (FlightGridView) measured 12.7 KB
   stays: 8, // 2026-11-29: StaysSurface.tsx + stays-surface.ts + the shared travel-ui measured 5.7 KB
   tours: 7, // 2026-11-29: ToursSurface.tsx + tours-surface.ts measured 5.3 KB
   "research-reader": 5, // 2026-11-29: ResearchReaderSurface.tsx + GeminiReaderCard.tsx + research-reader-surface.ts measured 3.7 KB

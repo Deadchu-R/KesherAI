@@ -70,6 +70,7 @@ const LibrariesPage = lazy(() => import("./pages/Libraries").then((m) => ({ defa
 const PersonasPage = lazy(() => import("./pages/PersonasPage").then((m) => ({ default: m.PersonasPage })));
 const PromptsPage = lazy(() => import("./pages/PromptsPage").then((m) => ({ default: m.PromptsPage })));
 const BrowserPage = lazy(() => import("./pages/BrowserPage").then((m) => ({ default: m.BrowserPage })));
+const TravelPage = lazy(() => import("./pages/TravelPage").then((m) => ({ default: m.TravelPage })));
 const TranslatePage = lazy(() => import("./pages/TranslatePage").then((m) => ({ default: m.TranslatePage })));
 const PipelinesPage = lazy(() => import("./pages/PipelinesPage").then((m) => ({ default: m.PipelinesPage })));
 const ComparePage = lazy(() => import("./pages/ComparePage").then((m) => ({ default: m.ComparePage })));
@@ -383,6 +384,7 @@ export function App() {
   else if (hash === "#/prompts") page = <PromptsPage />;
   else if (hash === "#/translate") page = <TranslatePage />;
   else if (hash === "#/browser") page = <BrowserPage />;
+  else if (hash === "#/travel") page = <TravelPage />;
   else if (hash === "#/watch") page = <InboxPage tab="screen" />;
   else if (hash === "#/inbox") page = <InboxPage />;
   else if (hash === "#/pipelines") page = <PipelinesPage />;

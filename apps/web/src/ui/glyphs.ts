@@ -82,6 +82,7 @@ export const GLYPHS: Record<string, string[]> = {
   branch: [circle(6, 5.5, 2.2), circle(6, 18.5, 2.2), circle(18, 8, 2.2), "M6 7.7v8.6M18 10.2c0 4.3-5 4.8-10.4 6.6"],
   speaker: ["M4 9.5h3.5L12 5.5v13l-4.5-4H4z", "M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"],
   stop: [rect(6.5, 6.5, 11, 11, 2)],
+  plane: ["M21 15.5 13.5 11V5.5a1.5 1.5 0 0 0-3 0V11L3 15.5V17l7.5-2.2V19l-2 1.5V22l3.5-1 3.5 1v-1.5l-2-1.5v-4.2L21 17z"],
   keyboard: [rect(2.5, 6, 19, 12, 2), "M6 10h.01M9.5 10h.01M13 10h.01M16.5 10h.01M6 13.5h.01M18 13.5h.01M8.5 14.5h7"],
 };
 
@@ -89,7 +90,7 @@ export const GLYPHS: Record<string, string[]> = {
 const FROM_TEXT: Record<string, string> = {
   "+": "plus", "＋": "plus", "</>": "code", "▦": "grid", "⚙": "gear", "⚙️": "gear", "🔗": "link", "🎮": "gamepad", "🕹": "joystick", "🧠": "layers",
   "📁": "folder", "💬": "chat", "🎨": "palette", "✏": "pencil", "✏️": "pencil", "✎": "pencil", "🤖": "bot", "🛡": "shield", "🛡️": "shield", "🗑": "trash", "🗑️": "trash",
-  "🖥": "monitor", "🖥️": "monitor", "📎": "paperclip", "🌐": "globe", "🧭": "compass", "⬇": "download", "⟳": "refresh", "↻": "refresh", "🧩": "nodes", "🖍": "crayon", "🔬": "microscope",
+  "🖥": "monitor", "🖥️": "monitor", "📎": "paperclip", "🌐": "globe", "🧭": "compass", "✈": "plane", "✈️": "plane", "⬇": "download", "⟳": "refresh", "↻": "refresh", "🧩": "nodes", "🖍": "crayon", "🔬": "microscope",
   "🔧": "wrench", "🔔": "bell", "🔌": "plug", "📷": "camera", "📱": "phone", "📲": "phone", "📦": "box", "📜": "scroll", "📚": "book", "📋": "clipboard", "📄": "page", "📝": "page", "📑": "chart", "🔍": "microscope",
   "🏢": "building", "🌙": "moon", "⭐": "star", "✨": "sparkle", "✦": "sparkle", "✕": "close", "✅": "check", "☁": "cloud", "☁️": "cloud", "◐": "half", "▶": "play", "⇄": "swap", "⌨": "keyboard", "⑂": "branch", "🔊": "speaker", "■": "stop", "⌨️": "keyboard",
   "🖼": "image", "🖼️": "image", "🗂": "stack", "🗂️": "stack", "🏋": "dumbbell", "🏋️": "dumbbell", "📅": "calendar", "⚖": "compare", "⚖️": "compare", "⛓": "flow", "⛓️": "flow",

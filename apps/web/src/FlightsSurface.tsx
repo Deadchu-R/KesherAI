@@ -14,13 +14,14 @@ import {
   optionPath,
   parseFlightData,
   priceText,
+  monthRequest,
   searchUrl,
-  shiftMonth,
   type CurrencyMode,
   type FlightData,
   type FlightOption,
   type OptionKind,
 } from "./flights-surface";
+import { FlightGridView } from "./FlightGridView";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { openInBrowser, privateChoice } from "./open-in-browser";
@@ -289,7 +290,13 @@ function WarningSheet({ o, d, mode, onClose }: { o: FlightOption; d: FlightData;
  * @param props - `item`: the flights item; `full` / `onFull`: full screen.
  */
 export function FlightsPanel({ item, full, onFull }: SurfacePanelProps) {
-  const d = useData(item.data);
+  const first = useData(item.data);
+  // ‹ › load the other month straight from the server (the same tool the chat uses): no chat message, no model turn.
+  const [live, setLive] = useState<FlightData>();
+  const [busy, setBusy] = useState(false);
+  const [view, setView] = useState<"calendar" | "grid">("calendar");
+  const seen = useRef(new Map<string, FlightData>());
+  const d = live ?? first;
   const [mode, setMode] = useState<CurrencyMode>(d?.second ? "both" : "usd");
   const [on, setOn] = useState<ReadonlySet<OptionKind>>(new Set());
   const [day, setDay] = useState<string>();
@@ -300,15 +307,26 @@ export function FlightsPanel({ item, full, onFull }: SurfacePanelProps) {
   if (!d) return <p className="muted small fl-body">{L("אין נתוני טיסות להצגה.", "No flight data to show.")}</p>;
   const toggle = (k: OptionKind) => setOn((s) => { const n = new Set(s); if (n.has(k)) n.delete(k); else n.add(k); return n; });
   const askMonth = async (by: number) => {
-    if (!item.convId) return;
-    const m = shiftMonth(d.month, by);
-    const text = getLocale() === "he" ? `הראה מחירי טיסות ${d.from}→${d.to} לחודש ${m}${d.returnMonth ? ` (חזרה ${shiftMonth(d.returnMonth, by)})` : ""}` : `Show flight prices ${d.from}→${d.to} for ${m}${d.returnMonth ? ` (back ${shiftMonth(d.returnMonth, by)})` : ""}`;
+    const req = monthRequest(d, by);
+    const key = JSON.stringify(req.body);
+    const hit = seen.current.get(key);
+    if (hit) {
+      setLive(hit);
+      setDay(undefined);
+      return;
+    }
+    setBusy(true);
     try {
-      await api(`/api/conversations/${encodeURIComponent(item.convId)}/messages`, { method: "POST", body: { text } });
-      toast(L("נשלח לצ'אט", "Sent to the chat"));
-      if (matchMedia("(max-width: 700px)").matches) closePanel();
+      const r = await api<{ surface?: { data: unknown } }>(req.path, { method: "POST", body: req.body });
+      const next = parseFlightData(r.surface?.data);
+      if (!next) throw new Error(L("אין מחירים לחודש הזה.", "No prices for that month."));
+      seen.current.set(key, next);
+      setLive(next);
+      setDay(undefined);
     } catch (e) {
       toast((e as Error).message);
+    } finally {
+      setBusy(false);
     }
   };
   const s = d.second;
@@ -324,9 +342,9 @@ export function FlightsPanel({ item, full, onFull }: SurfacePanelProps) {
         <h2><bdi dir="ltr">{d.from} {d.returnMonth ? "⇄" : "→"} {d.to}</bdi> · <bdi>{monthText(d.month)}</bdi>{d.returnMonth && d.returnMonth !== d.month ? <> · {L("חזרה", "back")} <bdi>{monthText(d.returnMonth)}</bdi></> : null}</h2>
         <div className="fl-row">
           <span className="fl-seg">
-            <button type="button" disabled={!item.convId} onClick={() => void askMonth(-1)} aria-label={L("החודש הקודם", "Previous month")}>‹</button>
+            <button type="button" disabled={busy} onClick={() => void askMonth(-1)} aria-label={L("החודש הקודם", "Previous month")}>‹</button>
             <span className="on"><bdi>{monthText(d.month)}</bdi></span>
-            <button type="button" disabled={!item.convId} onClick={() => void askMonth(1)} aria-label={L("החודש הבא", "Next month")}>›</button>
+            <button type="button" disabled={busy} onClick={() => void askMonth(1)} aria-label={L("החודש הבא", "Next month")}>›</button>
           </span>
           <span className="fl-grow" />
           {s && (
@@ -337,13 +355,22 @@ export function FlightsPanel({ item, full, onFull }: SurfacePanelProps) {
             </span>
           )}
         </div>
+        {d.grid && (
+          <div className="fl-row">
+            <span className="fl-seg" role="group" aria-label={L("תצוגה", "View")}>
+              <button type="button" className={view === "calendar" ? "on" : ""} aria-pressed={view === "calendar"} onClick={() => setView("calendar")}>{L("לוח חודשי", "Month calendar")}</button>
+              <button type="button" className={view === "grid" ? "on" : ""} aria-pressed={view === "grid"} onClick={() => setView("grid")}>{L("טבלת תאריכים", "Date grid")}</button>
+            </span>
+          </div>
+        )}
+        {view === "grid" && d.grid && <FlightGridView key={`${d.from}${d.to}${d.month}${d.returnMonth ?? ""}`} grid={d.grid} from={d.from} to={d.to} second={d.second} />}
         <div className="fl-row" role="group" aria-label={L("סינון", "Filter")}>
           {OPTION_KINDS.map((k) => (
             <button key={k} type="button" className={`fl-chip${on.has(k) ? " on" : ""}`} aria-pressed={on.has(k)} disabled={!counts[k] && !on.has(k)} onClick={() => toggle(k)}>{KIND_TEXT[k]()} <bdi>{counts[k]}</bdi></button>
           ))}
         </div>
-        <div className="fl-legend" aria-hidden="true"><span>{L("זול", "cheap")}</span><i /><span>{L("יקר", "expensive")}</span></div>
-        <Calendar d={d} prices={prices} mode={mode} day={day} onDay={setDay} />
+        {view === "calendar" && <div className="fl-legend" aria-hidden="true"><span>{L("זול", "cheap")}</span><i /><span>{L("יקר", "expensive")}</span></div>}
+        {view === "calendar" && <Calendar d={d} prices={prices} mode={mode} day={day} onDay={setDay} />}
         <p className="small muted">{L("המחיר הזול ביותר ליום יציאה. ★ = היום הזול ביותר. הקשה על יום מציגה את האפשרויות שלו.", "The cheapest price per departure day. ★ = the cheapest day. Tap a day for its options.")}</p>
         {day && (
           <div className="fl-row fl-dayline">

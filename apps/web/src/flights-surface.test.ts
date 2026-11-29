@@ -121,3 +121,96 @@ test("only Aviasales pages open; a day's search page is built from the route", (
   assert.equal(optionPath(options[0]!), "TLV → BUD → FCO");
   assert.equal(optionPath(options[2]!), "TLV → FCO");
 });
+
+// --- The date grid -------------------------------------------------------------------------------------------------
+
+import { GRID_HEAD, GRID_MAX_CELL, GRID_MIN_CELL, addDays as addDay, gridKey, gridLayout, gridRange, gridRequest, monthRequest, parseGrid, safeFlightUrl, shiftView, tripDays, viewOf, withAdults, withSpread, withTripLength, type FlightGridData } from "./flights-surface";
+
+const GRID: FlightGridData = {
+  mode: "around",
+  departDates: ["2027-03-09", "2027-03-10", "2027-03-11"],
+  returnDates: ["2027-03-16", "2027-03-17", "2027-03-18"],
+  cells: {
+    "2027-03-09|2027-03-16": { price: 300, source: "travelpayouts", transfers: 0, airline: "W6" },
+    "2027-03-10|2027-03-17": { price: 240, source: "google" },
+    "2027-03-11|2027-03-18": { price: 480, source: "travelpayouts" },
+  },
+  sources: ["travelpayouts", "google"],
+  chosen: { depart: "2027-03-10", back: "2027-03-17" },
+};
+
+test("grid data: cells off the axes or without a price are dropped; a grid with no days is not a grid", () => {
+  const g = parseGrid({ ...GRID, cells: { ...GRID.cells, "2027-04-01|2027-04-09": { price: 10, source: "x" }, "2027-03-09|2027-03-17": { price: 0, source: "x" }, "2027-03-09|2027-03-18": { source: "x" } } });
+  assert.deepEqual(Object.keys(g!.cells).sort(), Object.keys(GRID.cells).sort());
+  assert.equal(parseGrid({ ...GRID, departDates: [] }), undefined);
+  assert.equal(parseGrid({ ...GRID, mode: "week" }), undefined);
+  assert.equal(parseGrid(null), undefined);
+  assert.deepEqual(parseGrid(GRID)!.chosen, GRID.chosen);
+});
+
+test("grid heat: the cheapest cell and the range follow the passengers; an empty grid has no cheapest", () => {
+  assert.deepEqual(gridRange(GRID), { lo: 240, hi: 480, cheapest: { depart: "2027-03-10", back: "2027-03-17", price: 240 } });
+  assert.deepEqual(gridRange(GRID, 3).cheapest, { depart: "2027-03-10", back: "2027-03-17", price: 720 });
+  assert.deepEqual(gridRange({ ...GRID, cells: {} }), { lo: 0, hi: 0 });
+  // The step of each cell uses the same heat steps as the month calendar: cheapest green, dearest red.
+  const { lo, hi } = gridRange(GRID);
+  assert.deepEqual([240, 300, 480].map((p) => heatStep(p, lo, hi)), [0, 1, 4]);
+});
+
+test("phone layout: wide room grows the cells to the cap, a 390 px phone keeps a minimum width and scrolls sideways", () => {
+  assert.deepEqual(gridLayout(7, 1000), { cell: Math.min(GRID_MAX_CELL, Math.floor((1000 - GRID_HEAD) / 7)), scroll: false });
+  assert.deepEqual(gridLayout(3, 390), { cell: Math.min(GRID_MAX_CELL, Math.floor((390 - GRID_HEAD) / 3)), scroll: false });
+  assert.deepEqual(gridLayout(7, 390), { cell: GRID_MIN_CELL, scroll: true });
+  assert.deepEqual(gridLayout(31, 390), { cell: GRID_MIN_CELL, scroll: true });
+  assert.equal(gridLayout(0, 390).scroll, false);
+});
+
+test("navigation: ‹ › move a month grid by a month and a grid around days by a week; the request is the route, never the chat", () => {
+  const month = viewOf({ ...GRID, mode: "month", chosen: undefined, departDates: ["2027-03-01"], returnDates: ["2027-04-01"] }, "TLV", "ROM", { currency2: "ILS" });
+  assert.deepEqual([month.mode, month.month, month.returnMonth], ["month", "2027-03", "2027-04"]);
+  assert.equal(gridRequest(month), "/api/travel/flights/grid?from=TLV&to=ROM&month=2027-03&returnMonth=2027-04&currency2=ILS");
+  const next = shiftView(month, 1);
+  assert.deepEqual([next.month, next.returnMonth], ["2027-04", "2027-05"]);
+  assert.deepEqual([shiftView(month, -1).month, shiftView({ ...month, month: "2027-01", returnMonth: "2027-01" }, -1).month], ["2027-02", "2026-12"]);
+  const around = viewOf(GRID, "TLV", "ROM");
+  assert.deepEqual([around.mode, around.depart, around.back, around.spread], ["around", "2027-03-10", "2027-03-17", 1]);
+  assert.equal(gridRequest(around), "/api/travel/flights/grid?from=TLV&to=ROM&depart=2027-03-10&back=2027-03-17&spread=1");
+  const moved = shiftView(around, 1);
+  assert.deepEqual([moved.depart, moved.back], ["2027-03-17", "2027-03-24"]);
+  for (const v of [month, next, around, moved]) {
+    assert.ok(gridRequest(v).startsWith("/api/travel/flights/grid?"));
+    assert.ok(!gridRequest(v).includes("/api/conversations"));
+  }
+});
+
+test("navigation: the month calendar's ‹ › call the prices route with the same query, and keep the second currency; no chat message", () => {
+  const r = monthRequest({ from: "TLV", to: "ROM", month: "2027-03", returnMonth: "2027-03", second: { currency: "ILS", rate: 3.6, date: "2026-11-27", stale: false } }, 1);
+  assert.equal(r.path, "/api/travel/search/flight-prices");
+  assert.deepEqual(r.body, { from: "TLV", to: "ROM", month: "2027-04", return_month: "2027-04", currency2: "ILS" });
+  assert.ok(!r.path.includes("conversations"));
+  assert.deepEqual(monthRequest({ from: "TLV", to: "ROM", month: "2027-12" }, 1).body, { from: "TLV", to: "ROM", month: "2028-01" });
+});
+
+test("grid header: trip length, spread and passengers stay in range and keep the rest of the view", () => {
+  const v = viewOf(GRID, "TLV", "ROM", { spread: 3 });
+  assert.equal(tripDays(v.depart!, v.back!), 7);
+  assert.equal(withTripLength(v, 10).back, "2027-03-20");
+  assert.equal(withTripLength(v, 0).back, "2027-03-11");
+  assert.equal(withTripLength(v, 99).back, addDay("2027-03-10", 60));
+  assert.equal(withTripLength({ ...v, mode: "month" }, 10).back, v.back);
+  assert.equal(withSpread(v, 20).spread, 7);
+  assert.equal(withSpread(v, 0).spread, 3);
+  assert.equal(withAdults(v, 12).adults, 9);
+  assert.equal(withAdults(v, -1).adults, 1);
+  assert.equal(gridKey("a", "b"), "a|b");
+});
+
+test("opened pages: only Aviasales and the three flight sites, over https", () => {
+  assert.ok(safeFlightUrl("https://www.aviasales.com/search/TLV1003FCO1"));
+  assert.ok(safeFlightUrl("https://www.google.com/travel/flights?q=x"));
+  assert.ok(safeFlightUrl("https://www.kayak.com/flights/TLV-FCO/2027-03-10"));
+  assert.equal(safeFlightUrl("http://www.kayak.com/x"), undefined);
+  assert.equal(safeFlightUrl("https://kayak.com.evil.example/x"), undefined);
+  assert.equal(safeFlightUrl("https://user:pw@www.kayak.com/x"), undefined);
+  assert.equal(safeFlightUrl(undefined), undefined);
+});

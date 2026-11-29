@@ -23,7 +23,7 @@ export const TOOL_CATEGORIES: ToolCategory[] = [
   { id: "study", icon: "🎓", title: { en: "Study", he: "לימודים" }, pages: ["#/study", "#/ideas"] },
   { id: "writing", icon: "✍️", title: { en: "Writing and creating", he: "כתיבה ויצירה" }, pages: ["#/docs", "#/slides", "#/sheets", "#/prompts", "#/personas"] },
   { id: "research", icon: "🔬", title: { en: "Research and knowledge", he: "מחקר וידע" }, pages: ["#/knowledge", "#/libraries", "#/browser", "#/compare", "#/chat-reports"] },
-  { id: "everyday", icon: "☀️", title: { en: "Everyday", he: "יומיומי" }, pages: ["#/day", "#/inbox", "#/memory", "#/community", "#/stremio", "#/usage"] },
+  { id: "everyday", icon: "☀️", title: { en: "Everyday", he: "יומיומי" }, pages: ["#/day", "#/travel", "#/inbox", "#/memory", "#/community", "#/stremio", "#/usage"] },
   { id: "system", icon: "⚙", title: { en: "System", he: "מערכת" }, pages: ["#/models", "#/connections", "#/health", "#/remote", "#/updates", "#/settings"] },
 ];
 

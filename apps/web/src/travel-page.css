@@ -1,0 +1,24 @@
+/* The Travel page (pages/TravelPage.tsx; boards TravelPageDesktop / TravelPagePhone). The search results are the chat's
+   own panels (flights.css, travel-sites.css); here only their header bar is hidden, since the page is not a panel. */
+.travel-page { max-width: 900px; }
+.travel-page .artifact-bar { display: none; }
+.travel-page .fl-sf { display: block; flex: none; }
+.travel-page .fl-body { overflow: visible; padding: 4px 0 8px; }
+.travel-form { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.travel-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.travel-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 13px; color: var(--text-2); }
+.travel-field.wide { grid-column: 1 / -1; }
+.travel-field input, .travel-field select { width: 100%; min-width: 0; box-sizing: border-box; }
+.travel-check { flex-direction: row; align-items: center; gap: 8px; font-size: 14px; color: var(--text); }
+.travel-check input { width: auto; flex: none; }
+.travel-go { align-self: flex-start; min-height: 44px; }
+.travel-chat { align-self: flex-start; margin-top: 8px; }
+.travel-results, .travel-result { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.travel-plain { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; padding: 10px 12px; background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius-sm); font: inherit; font-size: 13.5px; }
+.travel-watch-add { align-items: flex-end; }
+.travel-watches { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.travel-watches h2 { font-size: 16px; margin: 0; }
+@media (max-width: 700px) {
+  .travel-go { align-self: stretch; }
+  .travel-grid { grid-template-columns: 1fr 1fr; }
+}

@@ -96,7 +96,7 @@ export const openInChatTool: AgentTool = {
       type: "object",
       properties: {
         path: { type: "string", description: "A file, relative to the project folder." },
-        item: { type: "string", description: "A document, sheet or deck address (#/docs/<id>, #/sheets/<id>, #/slides/<id>), a page (#/study/<course>, #/canvas/<id>, #/p/<plugin>/<page>, #/panel/<plugin>/<panel>, or #/usage, #/health, #/logs, #/updates, #/downloads, #/task-inbox, #/runs, #/tasks, #/self-work, #/scheduled, #/archived, #/chat-reports, #/day, #/memory, #/knowledge, #/libraries, #/personas, #/prompts, #/translate, #/compare, #/pipelines, #/nodes, #/batch, #/bank, #/lens, #/ideas, #/design, #/models, #/parts, #/connections, #/plugins, #/remote, #/settings or #/settings/<section>, #/games, #/stremio, #/unreal, #/unity, #/godot, #/training, #/community, #/apps, #/watch, #/inbox) or a plugin item (#/s/<plugin>/<surface>/<item>)." },
+        item: { type: "string", description: "A document, sheet or deck address (#/docs/<id>, #/sheets/<id>, #/slides/<id>), a page (#/study/<course>, #/canvas/<id>, #/p/<plugin>/<page>, #/panel/<plugin>/<panel>, or #/usage, #/health, #/logs, #/updates, #/downloads, #/task-inbox, #/runs, #/tasks, #/self-work, #/scheduled, #/archived, #/chat-reports, #/day, #/memory, #/knowledge, #/libraries, #/personas, #/prompts, #/translate, #/travel, #/compare, #/pipelines, #/nodes, #/batch, #/bank, #/lens, #/ideas, #/design, #/models, #/parts, #/connections, #/plugins, #/remote, #/settings or #/settings/<section>, #/games, #/stremio, #/unreal, #/unity, #/godot, #/training, #/community, #/apps, #/watch, #/inbox) or a plugin item (#/s/<plugin>/<surface>/<item>)." },
       },
     },
   },
