@@ -9,6 +9,27 @@ Longer-term plans are in [FUTURE_FEATURES.md](FUTURE_FEATURES.md); research in [
 ## E2E flakiness (28.11)
 - ✅ (28.11) e2e flakiness: the first answer is held by the fake model (`arm()`/`release()`) so the live line and the queue are seen on any machine, every element wait has a 3x ceiling (`T()`), the fixed 1.5 s sleeps wait on the page instead, and a 502 from `/api/hub/` (no internet) is a note, not a failure. Ran 3 times in a row.
 
+## Night 29→30.11 plan (Roee 20:39; until 07:00)
+Rules for tonight (Roee): research ONLY through Gemini (KesherAI# chats + the research reader); a task whose research is
+missing is skipped until morning. At most 2 Claude helpers at a time. One release in the morning (~07:00), plus a test
+build only if a fix must be checked on the PC. May open Unity / Unreal through KesherAI for tests and must close them.
+Fast CPU model (gate) and the Gemini research reader turned on on the PC tonight. No artifact updates 00:00–10:00
+(last design-doc publish before midnight).
+1. ⬜ 21:00 release 0.6.527 (in progress) → install → chat checks → Roee tries Google sign-in in the pane.
+2. ⬜ Travel tool finish (helper, spec ready): "needs a key" bug, Travel page tabs, depart×return grid with direct month
+   navigation, browser flight sources, advanced filters + option cards (adventurer / long stopover / ±days / weather).
+3. ⬜ Long-turn speedups (helper): date in every message, run_command never waits for stdin, Hebrew per step,
+   compaction from the real slot size; then re-run the Portugal trip question on the PC and compare (was 10 min).
+4. ⬜ Live scene view S5 (server downscale for the phone) — OpenCode; S6 measure on the PC with Unity, then Unreal.
+5. ⬜ Engine agents on a real Unity project (material + level jobs) through KesherAI; Qwen eval harness run on the PC.
+6. ⬜ Connectors: KesherAI's own hub connector end-to-end from a KesherAI chat (docs/CLAUDE_CONNECTOR.md).
+7. ⬜ Gemini prompt-generator kinds "code" and "design" (no new research needed: internal).
+8. ⬜ KesherAI ships a release itself — trial on the morning release (Claude watches every step).
+9. ⬜ Security + performance scan (due after the 5 releases since the last scan).
+10. ⬜ Morning: design-doc publish ~10:00 with tonight's boards; morning report.
+Skipped until their Gemini research arrives: GitHub sign-in from the browser (OAuth device flow), shared travel key
+service (Travelpayouts terms), Unity-like workspace, phone's own model, models as a team, ideal local model.
+
 ## Night 28→29.11 plan (Roee 21:47; artifact next at 07:00)
 1. ✅ Release 0.6.516 installed; chat checks 14/15 (english-reply answered in Hebrew). ⬜ re-queue the failed research
    (r-05 scene view, r-07 connectors: deferred on a DuckDuckGo block).

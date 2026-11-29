@@ -44,3 +44,15 @@ Common ending (paste at the end of every prompt):
 8. **KesherAI research: daily competitor review** — daily
    Compare KesherAI's features with LM Studio, Ollama, LobeHub, Open WebUI, Jan, ComfyUI, Cursor, Claude Desktop:
    what they shipped, what they do better, what is missing here.
+
+## Added 29.11 evening (needed before tonight's skipped tasks can start)
+
+9. **KesherAI research: GitHub sign-in from a desktop app's own browser**
+   GitHub OAuth device flow vs web flow with a loopback redirect for a desktop app (Electron) that runs git push/PRs;
+   scopes needed, token lifetime/refresh (GitHub Apps user tokens vs OAuth apps), revoking on sign-out, how VS Code,
+   GitHub Desktop, GitKraken and Cursor do it; storing the token safely.
+
+10. **KesherAI research: one Travelpayouts partner token for all users of an app**
+    Do Travelpayouts' partner terms allow an app to serve flight-price data to all its users through one partner token
+    via the partner's own server (proxy + cache)? Rate limits per token/marker, attribution and link rules, caching
+    rules, and what happens to affiliate commission; examples of apps that do it.
