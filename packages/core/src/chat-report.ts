@@ -735,8 +735,10 @@ export class ChatReports {
    * @returns The report, with its chapters.
    */
   async fullReport(id: string, ask: Ask): Promise<StoredReport> {
-    if (this.running.has(id)) throw Object.assign(new Error("The report is still being written."), { statusCode: 409 });
     const r = await this.get(id);
+    // The writer saves "done" (or "error") a moment before its running mark is removed, so a report whose saved status
+    // already says it ended is not still being written (an add right after the report finished was refused; CI 29.11).
+    if (this.running.has(id) && r.status !== "done" && r.status !== "error") throw Object.assign(new Error("The report is still being written."), { statusCode: 409 });
     if (r.status !== "done" || !r.report) throw Object.assign(new Error("Only a finished report has a full report to write."), { statusCode: 400 });
     const cached = JSON.parse(await readFile(join(this.folder(id), "notes.json"), "utf8").catch(() => "{}")) as { notes?: string[] };
     const chat = r.hasChat === false ? undefined : await this.chat(id).catch(() => undefined);
@@ -787,8 +789,10 @@ export class ChatReports {
     // A report that just failed saves its error a moment before its run ends: give that moment (up to 2 s) before
     // answering "still being written" (25.11, seen on the slow Windows runner).
     for (let i = 0; i < 100 && this.running.has(id); i++) await new Promise((ok) => setTimeout(ok, 20));
-    if (this.running.has(id)) throw Object.assign(new Error("The report is still being written."), { statusCode: 409 });
     const r = await this.get(id);
+    // The writer saves "done" (or "error") a moment before its running mark is removed, so a report whose saved status
+    // already says it ended is not still being written (an add right after the report finished was refused; CI 29.11).
+    if (this.running.has(id) && r.status !== "done" && r.status !== "error") throw Object.assign(new Error("The report is still being written."), { statusCode: 409 });
     if (r.status !== "error") throw Object.assign(new Error("Only a report that failed can be tried again."), { statusCode: 400 });
     const chat = r.hasChat === false ? undefined : await this.chat(id);
     if (!chat) throw Object.assign(new Error("This report has no chat to read; add its export."), { statusCode: 400 });
@@ -806,8 +810,10 @@ export class ChatReports {
    * imported report) is kept and the report is written again as the next version.
    */
   async add(id: string, a: { text?: string; chat?: PeopleChat; names?: Record<string, string> }, ask: Ask): Promise<StoredReport> {
-    if (this.running.has(id)) throw Object.assign(new Error("The report is still being written."), { statusCode: 409 });
     const r = await this.get(id);
+    // The writer saves "done" (or "error") a moment before its running mark is removed, so a report whose saved status
+    // already says it ended is not still being written (an add right after the report finished was refused; CI 29.11).
+    if (this.running.has(id) && r.status !== "done" && r.status !== "error") throw Object.assign(new Error("The report is still being written."), { statusCode: 409 });
     const text = String(a.text ?? "").trim().slice(0, 2000);
     let chat = r.hasChat === false ? undefined : await this.chat(id);
     if (a.chat) chat = chat ? mergeChats(chat, renamed(a.chat, a.names)) : renamed(a.chat, a.names);
