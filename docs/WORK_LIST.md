@@ -53,12 +53,23 @@ Finish one category, release it as a set, then the next. PC agents take the smal
    Godot graphs in the Blueprint surface, the size/speed measure.
 4. **Live scene view in the chat** (research r-20261128-05): live picture from the engine, "live view" and "model sees
    the view" switches.
+   ✅ Research r-20261129-04 (Gemini, web, docs/research/r-20261129-04.md): image cost per provider (OpenAI 32 px patches,
+   `detail` omitted = original on GPT-5.5 → send `high`; Anthropic ≈ w×h/750, long edge ≤2,576; Gemini 258 tokens per
+   768 tile). Competitor UX and capture costs not found → measure ourselves. Tasks:
+   - ⬜ S1 boards, then a live view pane in the scenes chat panel (newest frame from the editor bridge; placeholder when none).
+   - ⬜ S2 "live view" switch (stops frame polling; on for desktop, off on the phone until measured).
+   - ⬜ S3 "model sees the view" switch: on for local, off for cloud, with the token cost shown; frames ≤1024 px long edge.
+   - ⬜ S4 per-step image budget (one after-frame by default; before/after on request), logged per step.
+   - ⬜ S5 phone: still frames polled a few times a second first; H.264 only after measuring over Tailscale.
+   - ⬜ S6 capture benchmark in Unity/Unreal/Godot (fps, latency, CPU/GPU at 720p) on the PC through KesherAI.
 5. **Task dispatcher on the CPU + its chat** (research r-20261128-06), with the phone model as the organizer.
 6. **The phone's own model** (Gemini Nano / LiteRT) as a provider when the PC is offline.
 7. **Travel assistant** (Roee moved it up 28.11 11:57): flights price calendar, stays and tours as three separate chat
    systems (spec in "Travel assistant — Roee's spec").
 8. **Every Claude connector and plugin** (research r-20261128-07): remote MCP with OAuth, .mcpb, Claude Code plugins,
    first test with KesherAI's own Claude connector.
+   Research r-20261129-05 (Gemini, 29.11) came back thin (no tasks, weak sources): redo on Antigravity with Roee's Run tap,
+   or split it into 3 small asks (remote MCP OAuth for a desktop client; .mcpb; Claude Code plugin layout).
 
 ## The phone's own on-device model (Roee 28.11 10:56)
 OnePlus 13 (and many recent Android phones) ship Gemini Nano through Android AICore; third-party apps reach it with
