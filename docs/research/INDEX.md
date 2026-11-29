@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261129-19 | Research: model conductor — load models one after another on one GPU, with chat progress | [r-20261129-19.md](r-20261129-19.md) |
 | r-20261129-21 | Research: model conductor — load models one after another on one GPU, with chat progress | [r-20261129-21.md](r-20261129-21.md) |
 | c-20261122-45 | Cheap subscriptions for everyday coding (no pay-per-use) — check Roee's 8 links | [c-20261122-45.md](c-20261122-45.md) |
 | r-20261129-05 | Research: run every Claude connector and plugin in KesherAI (with web search) | [r-20261129-05.md](r-20261129-05.md) |
