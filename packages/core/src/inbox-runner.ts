@@ -26,6 +26,7 @@ import { REPORT_INCOMPLETE } from "./deep-research.js";
 import { goalFor, nextForExecutor, parseResearchTasks, sameTask, type ResearchTask } from "./research-tasks.js";
 import { publishResearch } from "./research-publish.js";
 import { DRAIN_NOTE } from "./update-drain.js";
+import { NotifyBurst } from "./inbox-burst.js";
 import { NO_SEARCH_START } from "./research-search.js";
 import { dailySummary, LINE_TARGET, localDay, LOOP_TICK_MS, loopState, standingDue, STANDING_LOOP_NOTE, summaryDue, type LoopState } from "./work-loop.js";
 import type { TaskBoard } from "./task-board.js";
@@ -169,6 +170,10 @@ export interface TaskInboxDeps {
   heavy?: () => string | undefined;
   /** How long an asked step waits before it is denied (default 30 minutes). */
   approvalMs?: number;
+  /** How long after the first new task the "new task" pushes are collected into one digest (absent or 0: each goes at once). */
+  burstMs?: number;
+  /** The least time between two such pushes (default 15 minutes). */
+  burstGapMs?: number;
 }
 
 /** The commit author for everything the inbox commits (never the user's own name or email). */
@@ -449,7 +454,13 @@ export class TaskInbox {
   private orderLogged = new Map<string, number>();
 
   /** @param d - What it needs from KesherAI. */
-  constructor(private readonly d: TaskInboxDeps) {}
+  /** One digest push per burst of new tasks (a research report adds several at once). */
+  private readonly burst: NotifyBurst;
+
+  /** @param d - What the inbox needs from KesherAI. */
+  constructor(private readonly d: TaskInboxDeps) {
+    this.burst = new NotifyBurst((n) => d.notify(n.title, n.body, { path: n.path }), d.burstMs ?? 0, d.burstGapMs ?? 15 * 60_000, () => this.now());
+  }
 
   private now(): number {
     return this.d.now?.() ?? Date.now();
@@ -1589,7 +1600,11 @@ export class TaskInbox {
     if (this.saved.tasks.length > 300) this.saved.tasks = this.saved.tasks.slice(-300);
     // An Antigravity task: the PC asks right away (on the PC and the phone); it starts only on the user's tap.
     // (A task the work loop makes is offered later, one ask at a time: see offerWaiting.)
-    if (!this.feeding && ((runBy !== "antigravity" && !(runBy === "claude" && this.cs.askRun)) || !this.makeAsk(t))) this.d.notify("📥 A new task in the inbox", `${spec.id}: ${spec.title}`);
+    if (!this.feeding) {
+      // Several tasks at once (a research report) are told as one digest push (inbox-burst.ts); the asks stay in the app.
+      const asked = runBy === "antigravity" && this.makeAsk(t, undefined, false, true);
+      if (!asked && !(runBy === "claude" && this.cs.askRun && this.makeAsk(t))) this.burst.add({ id: spec.id, title: spec.title, kind: "auto", single: () => this.d.notify("📥 A new task in the inbox", `${spec.id}: ${spec.title}`) });
+    }
     if (runBy === "claude" && !this.cs.askRun) void this.pumpClaude().catch(() => undefined);
     return t;
   }
@@ -2997,7 +3012,7 @@ export class TaskInbox {
    * @param t - The task.
    * @param next - For the ask after a finished task: its title and how many more are in line.
    */
-  private makeAsk(t: InboxTaskView, next?: { done: string; more: number }, quiet = false): boolean {
+  private makeAsk(t: InboxTaskView, next?: { done: string; more: number }, quiet = false, burst = false): boolean {
     if (this.cannotRun(t, false, !!next)) return false;
     const now = this.now();
     const left = t.runBy === "claude" ? this.cs.dailyCap - this.claudeToday().used : this.s.dailyCap - this.today().used;
@@ -3009,6 +3024,13 @@ export class TaskInbox {
       if (!quiet) this.d.notify("✦ Next in line — Start?", nextInLineTitle(next.done, t.title), { path: `#/task-inbox/${t.id}`, ...(ask ? { ask } : {}) });
     }
     else if (t.runBy === "claude") this.d.notify("✳ Run this task in Claude Code?", `${t.id}: ${t.title} · ${t.runAsk.left} left today · uses your Claude limits`, { path: `#/task-inbox/${t.id}`, ...(ask ? { ask } : {}) });
+    else if (burst) {
+      // A new task: the push joins the burst's digest (or goes alone with its Run buttons when it is the only one).
+      this.burst.add({ id: t.id, title: t.title, kind: "ask", single: () => {
+        const now = this.askNote(t);
+        if (now && t.runAsk && t.runAsk.until > this.now()) this.d.notify("✦ Run this task in Antigravity?", `${t.id}: ${t.title} · ${t.runAsk.left} left today`, { path: `#/task-inbox/${t.id}`, ask: now });
+      } });
+    }
     else this.d.notify("✦ Run this task in Antigravity?", `${t.id}: ${t.title} · ${t.runAsk.left} left today`, { path: `#/task-inbox/${t.id}`, ...(ask ? { ask } : {}) });
     return true;
   }
