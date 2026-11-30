@@ -313,3 +313,13 @@ test("token: Google's client sends its id by HTTP Basic (and a JSON body works t
   const r = await call(hub, "POST", "/oauth/token", { body, headers: { "content-type": "application/x-www-form-urlencoded", authorization: `Basic ${btoa(`${reg}:`)}` } });
   assert.equal(typeof r.data.access_token, "string", JSON.stringify(r.data));
 });
+
+test("refresh: a Gemini connection keeps its refresh token (Google's Persistent Linking), with a new access token", async () => {
+  const { hub } = setup();
+  const g = await connectGemini(hub);
+  const a = await call(hub, "POST", "/oauth/token", form({ grant_type: "refresh_token", refresh_token: g.refresh, client_id: g.clientId }));
+  assert.equal(a.data.refresh_token, g.refresh);
+  const b = await call(hub, "POST", "/oauth/token", form({ grant_type: "refresh_token", refresh_token: g.refresh, client_id: g.clientId }));
+  assert.equal(b.data.refresh_token, g.refresh);
+  assert.notEqual(a.data.access_token, b.data.access_token);
+});

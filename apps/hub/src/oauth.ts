@@ -410,7 +410,8 @@ export class ConnectorAuth {
     this.store.pruneOauthCodes(t);
     this.store.putOauthCode({ hash: await sha256Hex(code), clientId: c.client.id, redirectUri: c.redirectUri, challenge: c.challenge, expiresAt: t + CONNECTOR.code });
     this.audit(c.audience === "gemini" ? "mcp-approved-gemini" : "mcp-approved");
-    return { redirect: withParams(c.redirectUri, { code, state: c.state, iss: new URL(resource).origin }) };
+    // Google's account-linking relay documents only code (+ state); `iss` (RFC 9207) goes to other clients only.
+    return { redirect: withParams(c.redirectUri, c.audience === "gemini" ? { code, state: c.state } : { code, state: c.state, iss: new URL(resource).origin }) };
   }
 
   /**
@@ -467,7 +468,7 @@ export class ConnectorAuth {
         this.audit("mcp-refresh-reused", g.id);
         return oerr(400, "invalid_grant", "This refresh token was already used; connect again.");
       }
-      return (await this.issue(g, g.refreshHash)) ?? oerr(400, "invalid_grant", "This refresh token was just used; use the newest one.");
+      return (await this.issue(g, g.refreshHash, grantAudience(g) === "gemini" ? refresh : undefined)) ?? oerr(400, "invalid_grant", "This refresh token was just used; use the newest one.");
     }
     return oerr(400, "unsupported_grant_type", "Only authorization_code and refresh_token.");
   }
@@ -481,9 +482,11 @@ export class ConnectorAuth {
    *   live token pairs (security scan 169).
    * @returns The tokens, or undefined when the connection changed meanwhile.
    */
-  private async issue(g: Pick<OauthGrantRow, "id" | "clientId" | "name" | "createdAt" | "lastUsed" | "scope">, prev: string | undefined): Promise<TokenAnswer | undefined> {
+  private async issue(g: Pick<OauthGrantRow, "id" | "clientId" | "name" | "createdAt" | "lastUsed" | "scope">, prev: string | undefined, keep?: string): Promise<TokenAnswer | undefined> {
     const access = `kc_${randomB64url(32)}`;
-    const refresh = `kr_${randomB64url(32)}`;
+    // Google's account linking breaks when the refresh token rotates ("Persistent Linking"): a Gemini connection
+    // keeps the refresh token it sent (`keep`) and only gets a new access token and a later expiry.
+    const refresh = keep ?? `kr_${randomB64url(32)}`;
     const accessHash = await sha256Hex(access);
     const refreshHash = await sha256Hex(refresh);
     // From here to putGrant nothing awaits, so the check and the write happen together.
