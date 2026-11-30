@@ -1,6 +1,6 @@
 {
   "name": "@kesher/core",
-  "version": "0.6.540",
+  "version": "0.6.541",
   "description": "The local KesherAI server: model registry, chat and image routes, downloads, plugins, skills, remote access and an OpenAI-compatible API.",
   "license": "Apache-2.0",
   "type": "module",
