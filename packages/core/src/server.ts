@@ -1296,6 +1296,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   app.addHook("onClose", async () => claudeUsage.stop());
   app.addHook("onClose", async () => services.cpuModels?.stop());
   app.addHook("onClose", async () => dispatchEngine.stop());
+  app.addHook("onClose", async () => services.autonomy?.stop());
   await claudeUsageRoutes(app, claudeUsage);
   await resetRoutes(app, { root: paths.root, justReset: resetBackup, restartApp: options.restartApp, canReinstall: !!options.updates, reinstall: () => updater.reinstall() });
   const { accessLog, deviceKeys } = setupRemoteAccess(app, { paths, config, persist, notifier, apiKeys });

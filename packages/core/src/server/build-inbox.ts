@@ -461,8 +461,6 @@ export function buildAutonomy(p: { config: KesherConfig; root: string; inbox: Ta
       }
     })(),
   });
-  setInterval(() => {
-    if (p.config.taskInbox.enabled && !p.config.taskInbox.paused) void loop.tick().catch(() => undefined);
-  }, 5 * 60_000).unref();
+  loop.start(5 * 60_000, () => !!p.config.taskInbox.enabled && !p.config.taskInbox.paused);
   return loop;
 }

@@ -69,12 +69,21 @@ export function autoMergeWhy(c: ChangeFacts, s: Pick<AutonomySettings, "autoMerg
   if (lines > s.maxLines) why.push(`${lines} lines (more than ${s.maxLines})`);
   const sensitive = c.files.map((f) => f.path).filter(isSecurityFile);
   if (sensitive.length) why.push(`security-sensitive: ${sensitive.slice(0, 3).join(", ")}`);
+  const owner = c.files.map((f) => f.path).filter((p) => OWNER_REVIEW_PATH.test(p));
+  if (owner.length) why.push(`needs Roee's review: ${owner.slice(0, 3).join(", ")}`);
   const outside = checkPaths(c.files.map((f) => f.path), { allowedPaths: c.allowedPaths, forbiddenPaths: c.forbiddenPaths, maxFiles: 10_000 }).outside;
   if (outside.length) why.push(`outside the allowed paths: ${outside.slice(0, 3).join(", ")}`);
   if (!c.checksOk) why.push("its own checks did not all pass");
   if (c.review !== "ok") why.push(c.review ? `reviewer: ${c.review}` : "no review");
   return why;
 }
+
+/**
+ * Files that never merge by themselves even when small (security scan 30.11): dependencies and their lock file (a new
+ * package runs code at install), build and release scripts, the hub, the server's routes and entry points, and the
+ * desktop app's main process and preload: what other devices or the internet reach, or what runs with full rights.
+ */
+const OWNER_REVIEW_PATH = /(^|\/)(package\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|\.npmrc|\.yarnrc\.yml)$|^scripts\/|^apps\/hub\/src\/|^apps\/android\/plugins\/|(^|\/)src\/routes\/|(^|\/)src\/(server|main|preload)\.c?ts$|(^|\/)(oauth|mcp|tunnel|firewall|guests?|remote-[\w-]+|privacy-[\w-]+|web-build-server)\.ts$/;
 
 /** Lines added + removed. */
 export function linesOf(files: ReadonlyArray<{ added: number; removed: number }>): number {
@@ -287,8 +296,29 @@ export class AutonomyLoop {
   private st?: State;
   private busy = false;
 
+  private timer?: ReturnType<typeof setInterval>;
+
   /** @param d - What the loop needs from KesherAI (GitHub, git, the inbox, a cheap model, the notifier). */
   constructor(private readonly d: AutonomyDeps) {}
+
+  /**
+   * Ticks every `ms` while `on()` says so (build-inbox.ts); {@link stop} ends it when the server closes.
+   *
+   * @param ms - The gap between ticks.
+   * @param on - Whether a tick runs now (the task inbox on and not paused).
+   */
+  start(ms: number, on: () => boolean): void {
+    this.timer ??= setInterval(() => {
+      if (on()) void this.tick().catch(() => undefined);
+    }, ms);
+    this.timer.unref?.();
+  }
+
+  /** Stops the ticks (the server closed: nothing may touch the data folder after that). */
+  stop(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = undefined;
+  }
 
   private now(): number {
     return this.d.now?.() ?? Date.now();

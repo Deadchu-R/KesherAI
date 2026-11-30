@@ -22,20 +22,25 @@ test("autoMergeWhy: a small, reviewed change inside the paths may merge; each ru
   assert.match(autoMergeWhy({ size: "S", files: small, ...PATHS, checksOk: true, review: "doubtful" }, S).join(), /reviewer: doubtful/);
   assert.match(autoMergeWhy({ size: "S", files: small, ...PATHS, checksOk: true }, S).join(), /no review/);
   assert.match(autoMergeWhy({ size: "S", files: small, ...PATHS, checksOk: true, review: "ok" }, { ...S, autoMerge: false }).join(), /auto-merge is off/);
+  // Scan 30.11: dependencies, the server's routes, the hub and the desktop's main process wait for Roee.
+  for (const path of ["apps/web/package.json", "pnpm-lock.yaml", "packages/core/src/routes/travel.ts", "apps/hub/src/hub.ts", "apps/desktop/src/main.ts", "packages/core/src/server.ts", "packages/core/src/remote-browser.ts", "apps/android/plugins/llm/index.js"]) {
+    assert.match(autoMergeWhy({ size: "S", files: [{ path, added: 1, removed: 0 }], allowedPaths: ["**"], forbiddenPaths: [], checksOk: true, review: "ok" }, S).join(), /needs Roee's review/, path);
+  }
+  assert.deepEqual(autoMergeWhy({ size: "S", files: [{ path: "apps/web/src/pages/TravelPage.tsx", added: 1, removed: 0 }], ...PATHS, checksOk: true, review: "ok" }, S), []);
 });
 
 test("prText: goal, how to check, results and stats; emails, user names and home paths are scrubbed", () => {
   const { title, body } = prText(
-    { id: "a-1", title: "Fix the list", goal: "Mail roee.k@gmail.com about C:\\Users\\roeeuser\\secret.txt", check: "pnpm -s test", executor: "opencode", checks: [{ name: "paths", ok: true, note: "1 file" }], files: small },
+    { id: "a-1", title: "Fix the list", goal: "Mail someone.k@gmail.com about C:\\Users\\someuser\\secret.txt", check: "pnpm -s test", executor: "opencode", checks: [{ name: "paths", ok: true, note: "1 file" }], files: small },
     [],
-    { username: "roeeuser", home: "C:\\Users\\roeeuser" },
+    { username: "someuser", home: "C:\\Users\\someuser" },
   );
   assert.equal(title, "Fix the list");
   assert.match(body, /## How to check\npnpm -s test/);
   assert.match(body, /✅ paths/);
   assert.match(body, /1 file, \+10 −2/);
   assert.match(body, /Merges by itself once CI is green/);
-  assert.doesNotMatch(body, /gmail\.com|roeeuser/);
+  assert.doesNotMatch(body, /gmail\.com|someuser/);
 });
 
 test("versions, slugs, push rules and the release timing", () => {
@@ -78,7 +83,7 @@ function fakeGitHub() {
     },
     pr: async (_s, n) => prs.get(n)!,
     checks: async (_s, sha) => ci.get(sha) ?? { state: "pending", runs: [] },
-    failedLogs: async () => "## Lint, typecheck, test\nerror TS2345 in apps/web/src/a.ts (user roee.k@gmail.com)",
+    failedLogs: async () => "## Lint, typecheck, test\nerror TS2345 in apps/web/src/a.ts (user someone.k@gmail.com)",
     merge: async (_s, n) => {
       prs.get(n)!.state = "merged";
       calls.push(`merge ${n}`);
@@ -134,7 +139,7 @@ async function setup(o: { tasks: InboxTaskView[]; settings?: Partial<AutonomySet
     },
     ask: async (p) => (/Hebrew/.test(p.system) ? "Desktop-he: שיפורים\nPhone-he: שיפורים בטלפון" : o.review ?? '{"verdict":"ok","reasons":[]}'),
     notify: (n) => void notes.push(n.title),
-    me: { username: "roeeuser" },
+    me: { username: "someuser" },
     now: () => now,
   });
   return { loop, f, git, notes, fixes, setNow: (n: number) => (now = n), dir };
