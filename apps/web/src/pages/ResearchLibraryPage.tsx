@@ -12,10 +12,58 @@ import { RichText } from "../RichText";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
-interface Entry { id: string; title: string; date: string; source: "reader" | "connector"; tasks: number; summary: string }
+interface Entry { id: string; title: string; date: string; source: "reader" | "connector"; tasks: number; summary: string; queued?: number; open?: number; needsRoee?: number }
+/** One inbox task a report made (research-status.ts `linkedTasks`). */
+export interface MadeTask { id: string; title: string; status: string }
 /** One task line of the report and where it stands in the task inbox (research-status.ts `tasksInInbox`). */
 interface ReportTask { size: "S" | "M" | "L"; title: string; check: string; state: "task" | "listed" | "saved" | "none"; status?: string; inboxId?: string }
-interface Full extends Entry { text: string; prompt?: string; report?: string; taskList?: ReportTask[]; prompts: number[] }
+interface Full extends Omit<Entry, "needsRoee"> { text: string; prompt?: string; report?: string; taskList?: ReportTask[]; prompts: number[]; created?: MadeTask[]; needsRoee?: string[] }
+
+const STATUS_WORDS: Record<string, [string, string]> = {
+  waiting: ["ממתינה", "Waiting"], queued: ["בתור", "Queued"], running: ["רצה", "Running"], "needs-approval": ["מחכה לאישור", "Needs approval"],
+  done: ["הושלמה", "Done"], partial: ["חלקית", "Partial"], failed: ["נכשלה", "Failed"], declined: ["נדחתה", "Declined"],
+  "deferred-quota": ["נדחתה למכסה", "Waiting for quota"], skipped: ["דולגה", "Skipped"], gone: ["הוסרה מהתיבה", "Removed from the inbox"],
+};
+
+/**
+ * The words for an inbox task's status.
+ *
+ * @param status - The status ("gone" when the task left the inbox).
+ */
+export function statusWord(status: string): string {
+  const w = STATUS_WORDS[status];
+  return w ? L(...w) : status;
+}
+
+/**
+ * The inbox tasks a report made (each opens its task) and the tasks only Roee can do (an account, a purchase).
+ * Shared by the library's report view and the research tab's done prompts.
+ */
+export function MadeTasks({ tasks, needsRoee }: { tasks?: readonly MadeTask[]; needsRoee?: readonly string[] }) {
+  if (!tasks?.length && !needsRoee?.length) return null;
+  return (
+    <div className="stack research-made">
+      {!!tasks?.length && (
+        <>
+          <b className="small">{L(`משימות שנוצרו בתיבה (${tasks.length})`, `Tasks made in the inbox (${tasks.length})`)}</b>
+          {tasks.map((t) => (
+            <a key={t.id} className="row wrap small research-made-task" href={`#/task-inbox/${encodeURIComponent(t.id)}`}>
+              <span className={`tinbox-chip research-made-${t.status}`}>{statusWord(t.status)}</span>
+              <span className="grow">{t.title}</span>
+              <span className="muted" dir="ltr">{t.id}</span>
+            </a>
+          ))}
+        </>
+      )}
+      {!!needsRoee?.length && (
+        <>
+          <b className="small">{L(`צריך את רועי (${needsRoee.length})`, `Needs Roee (${needsRoee.length})`)}</b>
+          {needsRoee.map((t, i) => <span key={i} className="small">👤 {t}</span>)}
+        </>
+      )}
+    </div>
+  );
+}
 
 /**
  * The words for a task's inbox state.
@@ -57,6 +105,7 @@ function ReportView({ id }: { id: string }) {
         {r.prompts.map((p) => <span key={p}>· KesherAI#{p}</span>)}
         <a href="#/task-inbox">· {L("משימות בתיבה", "Tasks in the inbox")}</a>
       </div>
+      {(!!r.created?.length || !!r.needsRoee?.length) && <div className="card"><MadeTasks tasks={r.created} needsRoee={r.needsRoee} /></div>}
       {!!r.taskList?.length && (
         <div className="card stack research-tasks">
           <b>{L(`משימות מהדוח (${r.taskList.length})`, `Tasks from the report (${r.taskList.length})`)}</b>
@@ -103,7 +152,11 @@ export function ResearchLibraryPage({ id }: { id?: string }) {
           {items?.filter((e) => entryMatches(e, q)).map((e) => (
             <a key={e.id} className="card stack research-item" href={`#/research/${encodeURIComponent(e.id)}`}>
               <b>{e.title}</b>
-              <span className="small muted">{e.date} · {L(...SOURCE[e.source])} · {L(`${e.tasks} משימות`, `${e.tasks} tasks`)}</span>
+              <span className="small muted">
+                {e.date} · {L(...SOURCE[e.source])} · {L(`${e.tasks} משימות`, `${e.tasks} tasks`)}
+                {e.queued ? ` · ${L(`${e.queued} בתיבה (${e.open ?? 0} פתוחות)`, `${e.queued} in the inbox (${e.open ?? 0} open)`)}` : ""}
+                {e.needsRoee ? ` · ${L(`${e.needsRoee} לרועי`, `${e.needsRoee} for Roee`)}` : ""}
+              </span>
               {e.summary && <span className="small">{e.summary}</span>}
             </a>
           ))}

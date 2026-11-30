@@ -856,3 +856,33 @@ test("gemini reader: the reset drops everything the reader saved from chats, kee
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("research tasks: every report adds its tasks to the inbox (deduped, owner tasks apart), and old reports are backfilled once", async (t) => {
+  const queued: Array<{ items: Array<{ title: string; executor: string; size: string; goal: string }>; source?: string }> = [];
+  let n = 0;
+  const queue: NonNullable<ReaderDeps["queue"]> = async (items, source) => (queued.push({ items: [...items], ...(source ? { source } : {}) }), items.map(() => `r-${++n}`));
+  const s = await setup({}, { queue, inboxTitles: async () => ["Add the push to talk button"] });
+  t.after(() => rm(s.root, { recursive: true, force: true }));
+  const r = await s.reader.submitted({
+    title: "Voice", report_markdown: "# Voice\n\nFindings.", sources: [],
+    tasks: [
+      { size: "S", task: "Add the push-to-talk button", done_check: "Space records" },
+      { size: "M", task: "Voice mode screen with waveform", done_check: "It opens from the chat" },
+      { size: "S", task: "Sign up for an ElevenLabs account", done_check: "" },
+    ],
+  });
+  assert.equal(queued.length, 1);
+  assert.deepEqual(queued[0]!.items.map((i) => [i.title, i.executor, i.size]), [["Voice mode screen with waveform", "antigravity", "M"]], "the inbox's twin is skipped, the account is for Roee");
+  assert.match(queued[0]!.items[0]!.goal, /How to check: It opens from the chat[\s\S]*From research: Voice \(#\/research\/gemini-2026-11-29-voice\)/);
+  assert.equal(queued[0]!.source, r.file);
+  const links = await s.reader.reportLinks("gemini-2026-11-29-voice");
+  assert.deepEqual(links?.ids, ["r-1"]);
+  assert.deepEqual(links?.needsRoee, ["Sign up for an ElevenLabs account"]);
+
+  // A report saved before this change (no links yet) gets its tasks once; a second pass does nothing.
+  await writeFile(join(s.proj, "docs", "research", "gemini-2026-11-20-old.md"), "# Old one\n\nSource: Gemini scheduled action, read by KesherAI on 2026-11-20.\n\nGemini said\n\nText.\n\n- S — Add a retry button to the card — How to check: it retries\n");
+  assert.equal(await s.reader.backfillTasks(), 1);
+  assert.deepEqual(queued.at(-1)!.items.map((i) => [i.title, i.executor]), [["Add a retry button to the card", "local"]]);
+  assert.equal(queued.length, 2, "the voice report already had its tasks");
+  assert.equal(await s.reader.backfillTasks(), 0);
+});

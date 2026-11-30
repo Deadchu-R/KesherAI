@@ -38,6 +38,13 @@ needed), a done research item in the task inbox and a notification. A title that
 the prompt that asked for it, like a read chat. The same title and report twice is saved once (the hub answers
 "already received"; the PC checks too).
 
+Every saved report (connector or reader) also turns its tasks into **runnable inbox work** (Roee, 30.11): each task
+becomes a queued inbox task (S → self-work on the board, M/L → Antigravity, waiting for Run; research → the free
+research lane; never Claude), with "How to check" and a link back to `#/research/<id>`. Tasks already in the inbox are
+skipped (fuzzy title match), at most 8 per report; tasks only Roee can do (an account, a purchase, a sign-up) go to a
+"needs Roee" list on the report instead. The library and the research tab show each report's tasks with their status.
+Reports saved before this were backfilled once (`queue-report-tasks-1`).
+
 ## Safety
 
 - **Scope:** the Gemini address lists one tool; any other tool name is "Unknown tool" and any other method "Method not

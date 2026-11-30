@@ -299,3 +299,87 @@ export function tasksInInbox(tasks: readonly ReportTask[], items: readonly Inbox
 
 /** A file name the library may open: a saved Gemini report (`gemini-…`) or a research id, no folders. */
 export const LIBRARY_ID = /^[\w][\w.-]{0,120}$/;
+
+/** A report task only the owner can do (an account, a purchase, a sign-up): it goes to "needs Roee", never the inbox. */
+const FOR_OWNER = /\b(?:sign(?:ing)?[\s-]?up|register(?:ing)? (?:for|with|at|on)\b|register (?:an? |the )?(?:account|domain|developer)|creat(?:e|ing) (?:an? |your )?(?:\w+ )?account|open (?:an? )?(?:\w+ )?account|buy|purchas(?:e|ing)|subscrib(?:e|ing) to|pay (?:for|a)|apply for|request (?:api )?access|get (?:an? )?(?:paid )?api key)\b|הרשמ|להירשם|לקנות|רכיש|לרכוש|מנוי|פתיחת חשבון|ליצור חשבון|לפתוח חשבון/i;
+
+/**
+ * Whether a report task is for the owner himself (register an account, buy, sign up), not for an agent.
+ *
+ * @param title - The task's text.
+ */
+export function forOwner(title: string): boolean {
+  return FOR_OWNER.test(title);
+}
+
+/** A task that is research or a comparison, not code (the inbox's `research` kind: free Gemini or GhostCLI writes it). */
+const RESEARCH_TASK = /^(?:research|investigate|compare|survey|evaluate|benchmark|study|explore|look into|find out)\b|^(?:מחקר|לחקור|חקר|השוואה|להשוות|לבדוק אילו)/i;
+
+/** One inbox task to make from a report task ({@link researchQueuePlan}). */
+export interface QueuePlanItem {
+  /** The task's text, at most 100 characters. */
+  title: string;
+  /** The task, "How to check: …" and "From research: <title> (#/research/<id>)". */
+  goal: string;
+  /** How to check it is done ("" when the report does not say): the task's acceptance. */
+  check: string;
+  size: "S" | "M" | "L";
+  kind: "code" | "research";
+  /**
+   * The inbox's routing defaults for research tasks (never Claude): S → the local model (self-work), M/L → Antigravity
+   * (it starts only on the owner's Run tap); a research task → auto (free Gemini, else GhostCLI).
+   */
+  executor: "local" | "antigravity" | "auto";
+}
+
+/**
+ * Which of a report's tasks become queued inbox work, and which only the owner can do. A task already in the inbox (the
+ * same title, {@link sameTask}) or picked earlier in the same report is skipped; at most `max` are queued.
+ *
+ * @param tasks - The report's tasks ({@link reportTasks}, or the connector's own list).
+ * @param existing - The titles already in the task inbox.
+ * @param report - The report's title and its library id (the file's name without `.md`).
+ * @param max - The most tasks queued from one report (8).
+ * @returns The tasks to queue, and the ones for the owner ("needs Roee").
+ */
+export function researchQueuePlan(tasks: readonly ReportTask[], existing: readonly string[], report: { title: string; id: string }, max = 8): { queue: QueuePlanItem[]; needsRoee: ReportTask[] } {
+  const queue: QueuePlanItem[] = [];
+  const needsRoee: ReportTask[] = [];
+  const known = [...existing];
+  for (const t of tasks) {
+    const text = t.title.replace(/\s+/g, " ").trim();
+    if (text.length < 4) continue;
+    if (forOwner(text)) { if (!needsRoee.some((n) => sameTask(n.title, text))) needsRoee.push(t); continue; }
+    if (queue.length >= max || known.some((k) => k.toLowerCase() === text.toLowerCase() || sameTask(k, text))) continue;
+    known.push(text);
+    const title = text.length > 100 ? `${text.slice(0, 99).replace(/\s+\S*$/, "")}…` : text;
+    const kind = RESEARCH_TASK.test(text) ? "research" : "code";
+    const check = t.check.trim();
+    const goal = `${text}\n\nHow to check: ${check || "the change works as the task says, and typecheck, lint and its tests pass."}\n\nFrom research: ${report.title} (#/research/${report.id})`;
+    queue.push({ title, goal, check, size: t.size, kind, executor: kind === "research" ? "auto" : t.size === "S" ? "local" : "antigravity" });
+  }
+  return { queue, needsRoee };
+}
+
+/** The inbox tasks a saved report made, and its tasks for the owner (kept by the Gemini reader, by report id). */
+export interface ReportLinks {
+  /** The inbox tasks made from it, in the report's order. */
+  ids: string[];
+  /** The tasks only the owner can do (their text). */
+  needsRoee: string[];
+  /** When they were made (ms). */
+  at: number;
+}
+
+/**
+ * A report's made tasks with their inbox status (a task removed from the inbox shows as "gone").
+ *
+ * @param links - What the reader kept for the report, if anything.
+ * @param items - The task inbox's items.
+ */
+export function linkedTasks(links: ReportLinks | undefined, items: readonly InboxLite[]): Array<{ id: string; title: string; status: string }> {
+  return (links?.ids ?? []).map((id) => {
+    const i = items.find((x) => x.id === id);
+    return { id, title: i?.title ?? id, status: i?.status ?? "gone" };
+  });
+}

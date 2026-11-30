@@ -9,7 +9,7 @@ import type { HubClient } from "../hub-client.js";
 import { isLocalRequest } from "../auth.js";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { LIBRARY_ID, libraryEntry, reportParts, reportTasks, tasksInInbox, type InboxLite, type LibraryEntry } from "../research-status.js";
+import { LIBRARY_ID, libraryEntry, linkedTasks, reportParts, reportTasks, tasksInInbox, type InboxLite, type LibraryEntry } from "../research-status.js";
 
 /** Files in the research folder that are not reports. */
 const NOT_REPORTS = /^(?:RESEARCH_LOG|WORK_LIST|PLAN_SUGGESTIONS|GEMINI_RESEARCH_PROMPTS|BACKLOG|README)\.md$/i;
@@ -73,7 +73,19 @@ export async function geminiReaderRoutes(app: FastifyInstance, reader: GeminiRea
   });
   // The research tab (Tasks › Research): prompts with their full text and status, a new one, the recognised chats with
   // delete suggestions (KesherAI never deletes in Gemini; the owner deletes by hand and marks it here).
-  app.get("/api/gemini-reader/prompts", async () => reader.promptList());
+  // Each done prompt also carries the inbox tasks its report made (with their status) and its tasks for the owner.
+  app.get("/api/gemini-reader/prompts", async () => {
+    const list = await reader.promptList();
+    const links = await reader.allReportLinks();
+    const items = inbox ? await inbox().catch(() => [] as InboxLite[]) : [];
+    return {
+      ...list,
+      prompts: list.prompts.map((p) => {
+        const l = p.file ? links[p.file.replace(/^.*\//, "").replace(/\.md$/, "")] : undefined;
+        return l ? { ...p, tasks: linkedTasks(l, items), needsRoee: l.needsRoee } : p;
+      }),
+    };
+  });
   app.post<{ Body: { topic?: unknown; ref?: unknown } }>("/api/gemini-reader/prompts", async (req, reply) => {
     try {
       return await reader.makePrompt({ topic: req.body?.topic, ...(req.body?.ref !== undefined ? { ref: req.body.ref } : {}) });
@@ -104,7 +116,16 @@ export async function geminiReaderRoutes(app: FastifyInstance, reader: GeminiRea
       libraryCache.set(n, { mtime, entry });
       items.push(entry);
     }
-    return { items: items.sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)) };
+    // How many inbox tasks each report made, how many are still open, and its tasks for the owner.
+    const links = await reader.allReportLinks();
+    const inboxItems = inbox ? await inbox().catch(() => [] as InboxLite[]) : [];
+    const withLinks = items.map((e) => {
+      const l = links[e.id];
+      if (!l) return e;
+      const made = linkedTasks(l, inboxItems);
+      return { ...e, queued: made.length, open: made.filter((t) => !["done", "gone", "skipped", "declined"].includes(t.status)).length, needsRoee: l.needsRoee.length };
+    });
+    return { items: withLinks.sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)) };
   });
   app.get<{ Params: { id: string } }>("/api/research/:id", async (req, reply) => {
     const id = req.params.id;
@@ -116,8 +137,11 @@ export async function geminiReaderRoutes(app: FastifyInstance, reader: GeminiRea
     // The report and the prompt apart (the page shows the prompt only on request), and each task with its inbox state.
     const parts = reportParts(text.slice(0, 200_000));
     const tasks = reportTasks(parts.report);
-    const states = tasksInInbox(tasks, inbox ? await inbox().catch(() => []) : [], id);
-    return { ...libraryEntry(id, text), text: text.slice(0, 200_000), header: parts.header, prompt: parts.prompt, report: parts.report, taskList: tasks.map((t, i) => ({ ...t, ...states[i] })), prompts };
+    const items = inbox ? await inbox().catch(() => [] as InboxLite[]) : [];
+    const states = tasksInInbox(tasks, items, id);
+    const links = await reader.reportLinks(id);
+    const created = linkedTasks(links, items);
+    return { ...libraryEntry(id, text), text: text.slice(0, 200_000), header: parts.header, prompt: parts.prompt, report: parts.report, taskList: tasks.map((t, i) => ({ ...t, ...states[i] })), prompts, created, needsRoee: links?.needsRoee ?? [] };
   });
   // Starts the read and answers at once; the card polls the state (a read takes a minute).
   app.post("/api/gemini-reader/run", async () => {

@@ -1711,6 +1711,52 @@ export class TaskInbox {
   }
 
   /**
+   * Adds the tasks of one saved research report as runnable inbox work (Roee, 30.11: every research turns into tasks).
+   * Each is checked like a task file, routed by its explicit executor (local → the task board for self-work; Antigravity
+   * → waits, and starts only on the owner's Run tap; auto research → free Gemini or GhostCLI; never Claude), and all are
+   * written to the inbox branch in one commit. One notification for the set, not an ask per task.
+   *
+   * @param items - The tasks (research-status.ts `researchQueuePlan`).
+   * @param source - The saved report's path (`docs/research/<file>.md`), kept as each task's source.
+   * @returns The new tasks, in order (a task the checks refuse is left out).
+   */
+  async addResearchTasks(items: ReadonlyArray<{ title: string; goal: string; check: string; size: "S" | "M" | "L"; kind: "code" | "research"; executor: "local" | "antigravity" | "auto" }>, source?: string): Promise<InboxTaskView[]> {
+    await this.load();
+    const s = this.s;
+    const day = new Date(this.now()).toISOString().slice(0, 10).replace(/-/g, "");
+    const out: InboxTaskView[] = [];
+    const files: Array<[string, string]> = [];
+    const src = source && /^[\w./-]{1,200}$/.test(source) && !source.includes("..") ? { source } : {};
+    this.feeding = true;
+    try {
+      for (const it of items.slice(0, 8)) {
+        let n = 1;
+        while (this.saved.tasks.some((t) => t.id === `r-${day}-${String(n).padStart(2, "0")}`)) n++;
+        const spec: InboxTaskSpec = {
+          id: `r-${day}-${String(n).padStart(2, "0")}`, title: it.title.trim().slice(0, 200), executor: it.executor, risk: it.size === "S" ? "low" : "medium", from: "self-work", base: "origin/main",
+          allowedPaths: [...s.allowedPaths], forbiddenPaths: [...s.forbiddenPaths], check: "", maxMinutes: s.maxMinutes, maxFiles: it.size === "S" ? 3 : it.size === "M" ? 15 : 30,
+          goal: it.goal.trim().slice(0, 6000), size: it.size, ...(it.kind === "research" ? { kind: "research" as const } : {}), ...(it.check.trim() ? { acceptance: it.check.trim().slice(0, 3000) } : {}), ...src,
+        };
+        const parsed = parseTaskFile(taskFileText(spec), spec.id, s);
+        if ("error" in parsed) { console.warn(`[inbox] research task refused: ${parsed.error}`); continue; }
+        out.push(await this.enqueue(parsed.spec));
+        files.push([`tasks/${spec.id}.md`, taskFileText(parsed.spec)]);
+      }
+    } finally {
+      this.feeding = false;
+    }
+    if (!out.length) return out;
+    await this.save();
+    this.d.notify("📥 New tasks from research", `${out.length} task${out.length === 1 ? "" : "s"}: ${out.map((t) => t.title).join("; ")}`.slice(0, 300));
+    void this.pumpGemini().catch(() => undefined);
+    void this.pumpGhostcli().catch(() => undefined);
+    if (s.enabled && s.repo) await this.commitToInbox(files, `inbox: ${out.length} task${out.length === 1 ? "" : "s"} from research`).catch((e) => {
+      this.saved.lastError = `Could not write the tasks to ${s.branch}: ${(e as Error).message.slice(0, 160)}`;
+    });
+    return out;
+  }
+
+  /**
    * Removes the done research items {@link recordResearch} made for these saved files (the Gemini reader's one-time
    * clean-ups). Only its own items: executor "gemini", kind "research", and a matching source (or, without one, the file
    * its summary names).

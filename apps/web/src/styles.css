@@ -5395,5 +5395,10 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .research-prompt, .research-task { overflow-wrap: anywhere; }
 .research-task { gap: 2px; padding-block: 6px; border-top: 1px solid var(--border); }
 .research-task .chip { align-self: flex-start; text-decoration: none; }
+.research-made { gap: 4px; overflow-wrap: anywhere; }
+.research-made-task { gap: 6px; padding-block: 4px; border-top: 1px solid var(--border); color: inherit; text-decoration: none; min-width: 0; }
+.research-made-task .grow { min-width: 0; }
+.research-made-done { opacity: .75; }
+.research-made-failed, .research-made-gone { color: var(--danger, #c33); }
 .research-task-task { color: var(--accent); }
 .research-st-done { color: var(--ok, #3fb950); }

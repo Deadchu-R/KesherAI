@@ -1312,3 +1312,23 @@ test("inbox: the Gemini reader's research items go by their file, also when the 
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("task inbox: a report's tasks become runnable work by size (S → self-work queued, M → Antigravity waiting, research → free lane), never Claude", async () => {
+  const root = mkdtempSync(join(tmpdir(), "kesher-inbox-rtasks-"));
+  const noGit: RunCmd = async () => ({ code: -1, out: INBOX_GIT_MISSING });
+  const notes: string[] = [];
+  const inbox = new TaskInbox({ settings: () => ({ enabled: false, repo: root, branch: "kesher-inbox" }), file: join(root, "inbox.json"), git: noGit, run: noGit, startAgent: () => Promise.reject(new Error("no")), notify: (t) => void notes.push(t), busy: async () => ({ free: true, reasons: [] }) });
+  try {
+    const made = await inbox.addResearchTasks([
+      { title: "Add a copy button", goal: "Add a copy button\n\nHow to check: it copies\n\nFrom research: R (#/research/g)", check: "it copies", size: "S", kind: "code", executor: "local" },
+      { title: "Voice mode screen", goal: "Voice mode screen\n\nHow to check: opens\n\nFrom research: R (#/research/g)", check: "opens", size: "M", kind: "code", executor: "antigravity" },
+      { title: "Compare TTS engines", goal: "Compare TTS engines\n\nFrom research: R (#/research/g)", check: "", size: "L", kind: "research", executor: "auto" },
+    ], "docs/research/g.md");
+    assert.deepEqual(made.map((t) => [t.runBy, t.status, t.from, t.source]), [["local", "queued", "self-work", "docs/research/g.md"], ["antigravity", "waiting", "self-work", "docs/research/g.md"], [made[2]!.runBy, "waiting", "self-work", "docs/research/g.md"]]);
+    assert.ok(made.every((t) => t.runBy !== "claude" && t.runBy !== "opus"));
+    assert.equal(made[1]!.acceptance, "opens");
+    assert.equal(notes.length, 1, "one notification for the set, no ask per task");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

@@ -5,7 +5,7 @@ import type { AgentTool } from "@kesher/agent";
 import { researchKey, type ResearchSubmission } from "@kesher/shared";
 import { askJson } from "./ask-json.js";
 import { slugOf } from "./task-inbox.js";
-import { deleteHints, nextPrompt, promptIdOf, promptStatus, reportParts, reportTasks, type ChatRecord, type DeleteHint, type PromptStatus } from "./research-status.js";
+import { deleteHints, libraryEntry, nextPrompt, promptIdOf, promptStatus, reportParts, reportTasks, researchQueuePlan, type ChatRecord, type DeleteHint, type PromptStatus, type QueuePlanItem, type ReportLinks, type ReportTask } from "./research-status.js";
 import type { AskJson } from "./tool-router.js";
 import { pageLinks, type PageRead } from "./travel/site-read.js";
 
@@ -161,6 +161,8 @@ interface ReaderSaved {
   marks?: Record<string, "deleted" | "keep">;
   /** Hashes of the last 20 saved reports (the content check: a report saved before is never saved again for another chat). */
   reportHashes?: string[];
+  /** The inbox tasks each saved report made and its tasks for the owner, by report id (the file's name without `.md`). */
+  links?: Record<string, ReportLinks>;
 }
 
 /** What the settings card and the chat page show. */
@@ -214,6 +216,10 @@ export const LOAD_WAIT_MS = 1000;
 const LOAD_TRIES = 10;
 /** The one-time clean-up of what the stale-page bug of 0.6.530 saved (see GeminiReader.dropStaleDuplicates). */
 const STALE_FIX = "stale-duplicates-1";
+/** The one-time pass that queues the tasks of reports saved before every report made inbox tasks (Roee, 30.11). */
+const TASKS_BACKFILL = "queue-report-tasks-1";
+/** Saved reports' file names that are not reports. */
+const NOT_REPORT_FILE = /^(?:RESEARCH_LOG|WORK_LIST|PLAN_SUGGESTIONS|GEMINI_RESEARCH_PROMPTS|BACKLOG|README)\.md$/i;
 /** The one-time reset of everything the reader saved before its reads were scoped to the chat's own conversation. */
 const RESET_FIX = "reader-reset-2";
 /** The header line of a file the reader saved from a chat (a connector submission says "sent through" instead). */
@@ -975,6 +981,13 @@ export interface ReaderDeps {
    * duplicates); answers how many went.
    */
   unrecord?: (sources: readonly string[]) => Promise<number>;
+  /**
+   * Adds a report's tasks to the task inbox as runnable work (inbox-runner.ts `addResearchTasks`); answers the new
+   * tasks' ids. Undefined: reports make no inbox tasks (the work list still gets them).
+   */
+  queue?: (items: readonly QueuePlanItem[], source?: string) => Promise<string[]>;
+  /** The titles already in the task inbox (for the fuzzy de-duplication). */
+  inboxTitles?: () => Promise<string[]>;
 }
 
 /** A Gemini tab the reader drives (see {@link ReaderDeps.open}). Every action answers with the page read after it. */
@@ -1229,6 +1242,72 @@ export class GeminiReader {
   start(): void {
     this.timer ??= setInterval(() => void this.due().catch(() => undefined), 10 * 60_000);
     this.timer.unref?.();
+    // Once, a minute after start: the reports saved before every report made inbox tasks get theirs.
+    setTimeout(() => void this.backfillTasks().catch((e) => this.d.log?.(`task backfill failed: ${(e as Error).message}`)), 60_000).unref?.();
+  }
+
+  /**
+   * Queues a saved report's tasks in the task inbox ({@link researchQueuePlan}: de-duplicated against the inbox, at most
+   * 8, the owner's own tasks kept apart as "needs Roee") and remembers which tasks it made.
+   *
+   * @param id - The report's id (its file's name without `.md`).
+   * @param title - The report's title.
+   * @param file - Its path as the work list names it.
+   * @param tasks - Its tasks.
+   */
+  private async queueTasks(id: string, title: string, file: string, tasks: readonly ReportTask[]): Promise<ReportLinks | undefined> {
+    if (!this.d.queue) return undefined;
+    const titles = (await this.d.inboxTitles?.().catch(() => [] as string[])) ?? [];
+    const plan = researchQueuePlan(tasks, titles, { title, id });
+    const ids = plan.queue.length ? await this.d.queue(plan.queue, /^docs\/research\/[\w./-]+$/.test(file) ? file : undefined) : [];
+    const links: ReportLinks = { ids, needsRoee: plan.needsRoee.map((t) => t.title), at: this.now() };
+    const all = { ...(this.saved.links ?? {}), [id]: links };
+    // The newest 300 reports are kept (older ones fall back to the library's title match).
+    this.saved.links = Object.fromEntries(Object.entries(all).sort((a, b) => a[1].at - b[1].at).slice(-300));
+    if (ids.length || links.needsRoee.length) this.d.log?.(`report ${id}: ${ids.length} inbox task${ids.length === 1 ? "" : "s"}, ${links.needsRoee.length} for the owner`);
+    return links;
+  }
+
+  /**
+   * The inbox tasks a saved report made and its tasks for the owner.
+   *
+   * @param id - The report's id (its file's name without `.md`).
+   */
+  async reportLinks(id: string): Promise<ReportLinks | undefined> {
+    await this.load();
+    return this.saved.links?.[id];
+  }
+
+  /** @returns Every saved report's made tasks and owner tasks, by report id. */
+  async allReportLinks(): Promise<Record<string, ReportLinks>> {
+    await this.load();
+    return { ...(this.saved.links ?? {}) };
+  }
+
+  /**
+   * The one-time pass ({@link TASKS_BACKFILL}): every saved report in the research folder that made no inbox tasks yet
+   * gets them now, from its report's own task lines. Done once; a report without task lines is only marked.
+   *
+   * @returns How many reports made tasks.
+   */
+  async backfillTasks(): Promise<number> {
+    await this.load();
+    if (!this.d.queue || this.saved.fixes?.includes(TASKS_BACKFILL)) return 0;
+    const lay = this.layout(await this.target());
+    const names = (await readdir(lay.research).catch(() => [] as string[])).filter((n) => n.endsWith(".md") && !NOT_REPORT_FILE.test(n)).sort();
+    let made = 0;
+    for (const n of names) {
+      const id = n.slice(0, -3);
+      if (this.saved.links?.[id]) continue;
+      const text = await readFile(join(lay.research, n), "utf8").catch(() => "");
+      const tasks = reportTasks(reportParts(text).report);
+      const links = await this.queueTasks(id, libraryEntry(id, text).title, lay.rel(n), tasks);
+      if (links?.ids.length) made++;
+    }
+    this.saved.fixes = [...new Set([...(this.saved.fixes ?? []), TASKS_BACKFILL])];
+    await this.save();
+    if (made) this.d.log?.(`task backfill: ${made} report${made === 1 ? "" : "s"} made inbox tasks`);
+    return made;
   }
 
   /** Stops the timer and any read in progress. */
@@ -1776,11 +1855,11 @@ export class GeminiReader {
   }
 
   /**
-   * Saves one research result: its file, a RESEARCH_LOG entry, the tasks under "From Gemini research" in WORK_LIST.md
-   * and a done research item in the task inbox. `given`: a submission of the Gemini connector, whose tasks and sources
+   * Saves one research result: its file, a RESEARCH_LOG entry, the tasks under "From Gemini research" in WORK_LIST.md,
+   * a done research item in the task inbox, and its tasks as queued inbox work ({@link queueTasks}). `given`: a submission of the Gemini connector, whose tasks and sources
    * came with it (no local model needed).
    */
-  private async saveResearch(chatTitle: string, text: string, signal: AbortSignal, given?: { tasks: SplitTask[]; links: string[]; via: "connector" }): Promise<string> {
+  private async saveResearch(chatTitle: string, text: string, signal: AbortSignal, given?: { tasks: SplitTask[]; raw: ReportTask[]; links: string[]; via: "connector" }): Promise<string> {
     const s = this.saved.settings;
     const reqId = chatKind(chatTitle, s)?.id;
     const req = reqId !== undefined ? this.saved.requests[String(reqId)] : undefined;
@@ -1800,7 +1879,8 @@ export class GeminiReader {
     const file = lay.rel(name);
     // The report's own "S — task — how to check" lines first (the same parser the library counts with; the prompt part
     // asks for that format, so only the report is read); the local model splits the text only when it has none.
-    const lined = given ? [] : reportTasks(reportParts(text).report).slice(0, MAX_TASKS * 2).map((t): SplitTask => ({ title: scrub(`${t.title}${t.check ? ` (done when: ${t.check})` : ""}`).slice(0, 400), size: t.size, category: "from Gemini" }));
+    const own = given ? given.raw : reportTasks(reportParts(text).report).slice(0, MAX_TASKS * 2);
+    const lined = given ? [] : own.map((t): SplitTask => ({ title: scrub(`${t.title}${t.check ? ` (done when: ${t.check})` : ""}`).slice(0, 400), size: t.size, category: "from Gemini" }));
     const picked = given || lined.length ? undefined : pickAsk(this.d.cpuAsk, this.d.gpuAsk);
     const tasks = given ? given.tasks : lined.length ? lined : picked ? await splitTasks(picked.ask, title, text, signal).catch(() => []) : [];
     await appendFile(lay.log, logEntry(title, date, file, given ? given.links : topLinks(text), tasks.length, reqId !== undefined ? { id: reqId, ...(req?.ref ? { ref: req.ref } : {}) } : undefined, given?.via));
@@ -1810,6 +1890,9 @@ export class GeminiReader {
     }
     const summary = `${title}: saved to ${file}; ${tasks.length} task${tasks.length === 1 ? "" : "s"}${tasks.length ? ` (${tasks.slice(0, 3).map((t) => t.title).join("; ").slice(0, 300)})` : ""}.`;
     await this.d.record({ title: `Gemini research: ${title}`, summary, ...(/^docs\/research\/[\w./-]+$/.test(file) ? { source: file } : {}) }).catch((e) => this.d.log?.(`inbox item failed: ${(e as Error).message}`));
+    // Every report turns into runnable inbox work (Roee, 30.11): its own task lines, else the model's split.
+    const queueList = own.length ? own : tasks.map((t): ReportTask => ({ size: t.size, title: t.title.slice(0, 300), check: "" }));
+    await this.queueTasks(name.slice(0, -3), title, file, queueList).catch((e) => this.d.log?.(`inbox tasks failed: ${(e as Error).message}`));
     if (req) Object.assign(req, { status: "done" as const, file });
     this.saved.results = [...this.saved.results, { ...(reqId !== undefined ? { reqId } : {}), title, at: this.now(), file, tasks: tasks.length }].slice(-10);
     return title;
@@ -1836,7 +1919,7 @@ export class GeminiReader {
     const key = await researchKey(sub);
     if (this.saved.submitted?.includes(key)) return { saved: false, title: sub.title };
     const tasks = submissionTasks(sub);
-    const title = await this.saveResearch(scrub(sub.title), submissionText(sub), new AbortController().signal, { tasks, links: sub.sources.slice(0, 5).map((x) => x.url), via: "connector" });
+    const title = await this.saveResearch(scrub(sub.title), submissionText(sub), new AbortController().signal, { tasks, raw: sub.tasks.map((t): ReportTask => ({ size: t.size, title: scrub(t.task).slice(0, 300), check: scrub(t.done_check).slice(0, 300) })), links: sub.sources.slice(0, 5).map((x) => x.url), via: "connector" });
     const file = this.saved.results.at(-1)?.file;
     this.saved.submitted = [...(this.saved.submitted ?? []), key].slice(-100);
     this.saved.connector = { lastAt: this.now(), count: (this.saved.connector?.count ?? 0) + 1, lastTitle: title };

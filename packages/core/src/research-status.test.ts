@@ -102,3 +102,25 @@ test("tasks in the inbox: own task by title, listed in the research item, or onl
   assert.deepEqual(states[2], { state: "saved", inboxId: "r-1" });
   assert.deepEqual(tasksInInbox(tasks.slice(0, 1), [], "x"), [{ state: "none" }]);
 });
+
+test("queue plan: sizes route without Claude, research kind, cap of 8, owner tasks apart, fuzzy dedupe", async () => {
+  const { researchQueuePlan, forOwner, linkedTasks } = await import("./research-status.js");
+  assert.ok(forOwner("Register for a Hugging Face token") && forOwner("Buy a code-signing certificate") && forOwner("להירשם ל-OpenRouter"));
+  assert.ok(!forOwner("Register the research page as a chat surface"));
+  const many = ["timeline", "layers", "brushes", "filters", "export", "history", "masks", "presets", "shortcuts", "rulers"].map((w) => ({ size: "M" as const, title: `Build the ${w} panel`, check: "" }));
+  const plan = researchQueuePlan([
+    { size: "S", title: "Add a copy button", check: "it copies" },
+    { size: "L", title: "Compare local TTS engines on CPU", check: "" },
+    { size: "S", title: "Create an account on the store", check: "" },
+    ...many,
+  ], ["Add the copy button"], { title: "R", id: "gemini-x" });
+  assert.equal(plan.queue.length, 8);
+  assert.equal(plan.queue[0]!.title, "Compare local TTS engines on CPU");
+  assert.equal(plan.queue[0]!.kind, "research");
+  assert.equal(plan.queue[0]!.executor, "auto");
+  assert.equal(plan.queue[1]!.executor, "antigravity");
+  assert.ok(plan.queue.every((q) => (q.executor as string) !== "claude" && q.title.length <= 100));
+  assert.deepEqual(plan.needsRoee.map((t) => t.title), ["Create an account on the store"]);
+  assert.equal(researchQueuePlan([{ size: "S", title: "x".repeat(150), check: "" }], [], { title: "R", id: "g" }).queue[0]!.title.length <= 100, true);
+  assert.deepEqual(linkedTasks({ ids: ["a", "b"], needsRoee: [], at: 1 }, [{ id: "a", title: "A", status: "queued" }]), [{ id: "a", title: "A", status: "queued" }, { id: "b", title: "b", status: "gone" }]);
+});

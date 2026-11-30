@@ -10,11 +10,12 @@ import { api } from "../api";
 import { getLocale } from "../i18n";
 import { toast } from "../library";
 import { openInBrowser } from "../open-in-browser";
+import { MadeTasks, type MadeTask } from "./ResearchLibraryPage";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
 type PromptStatus = "not-sent" | "sent" | "scheduled" | "done";
-interface PromptItem { id: number; kind: "research" | "plan"; title: string; topic: string; ref?: string; at: number; prompt: string; status: PromptStatus; file?: string }
+interface PromptItem { id: number; kind: "research" | "plan"; title: string; topic: string; ref?: string; at: number; prompt: string; status: PromptStatus; file?: string; tasks?: MadeTask[]; needsRoee?: string[] }
 interface ChatItem { id: string; title: string; reqId?: number; at: number; scheduled?: boolean; file?: string; mark?: "deleted" | "keep"; status: PromptStatus; hint?: "saved-old" | "duplicate" | "schedule-done-elsewhere" }
 
 const STATUS: Record<PromptStatus, [string, string]> = { "not-sent": ["לא נשלח", "Not sent"], sent: ["נשלח", "Sent"], scheduled: ["מתוזמן", "Scheduled"], done: ["הושלם", "Done"] };
@@ -56,6 +57,7 @@ function PromptCard({ p, next }: { p: PromptItem; next: boolean }) {
         </label>
         {p.status === "done" && p.file && <a className="button" href={`#/research/${encodeURIComponent(reportId(p.file))}`}>📚 {L("לדוח", "Report")}</a>}
       </div>
+      {p.status === "done" && <MadeTasks tasks={p.tasks} needsRoee={p.needsRoee} />}
     </div>
   );
 }

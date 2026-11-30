@@ -842,6 +842,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     openGemini: async () => void (await browser.call("open", { url: "https://gemini.google.com/app" })),
     record: (i) => taskInbox.recordResearch(i),
     unrecord: (sources) => taskInbox.dropResearch(sources),
+    queue: async (items, source) => (await taskInbox.addResearchTasks(items, source)).map((t) => t.id),
+    inboxTitles: async () => (await taskInbox.list()).filter((t) => t.kind !== "research" || t.status !== "done").map((t) => t.title),
     log: (line) => console.info(`[gemini-reader] ${line}`),
   });
   services.geminiReader = geminiReader;
