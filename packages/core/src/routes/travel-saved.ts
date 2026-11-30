@@ -1,10 +1,12 @@
 import type { FastifyInstance } from "fastify";
 import type { SavedTravel, SavedItem } from "../travel/saved.js";
-import { watchLabel, type TravelWatches, type Watch } from "../travel/watches.js";
+import type { FlightQuery, StayQuery } from "../travel/types.js";
+import { watchLabel, type CheckLog, type TravelWatches, type Watch } from "../travel/watches.js";
 
 /**
  * The Travel page's Saved tab and its price trackings, every action a direct call (computer and phone, never the chat):
  * - `GET/POST /api/travel/saved`, `DELETE /api/travel/saved/:id`: the saved options, each with its tracking (if any).
+ * - `PATCH /api/travel/saved/:id` `{ label }`: renames one (its tracking's name follows).
  * - `POST /api/travel/saved/:id/track`: a scheduled price tracking of one option (`{ when, until?, maxIls?, dropPercent? }`).
  * - `GET /api/travel/scheduled` and `…/:id/reschedule|pause|resume|run`, `DELETE …/:id`: the trackings as rows of the
  *   unified Scheduled list (Settings › Scheduled, apps/web/src/chat/scheduled-merge.ts `watch` rows).
@@ -28,6 +30,8 @@ export interface TrackingView {
   expired: boolean;
   /** The last 30 prices (for the sparkline). */
   history: Array<{ at: number; ils: number }>;
+  /** The last looks, newest first (time, price or error, and whether it alerted). */
+  checks: CheckLog[];
 }
 
 /**
@@ -52,7 +56,14 @@ export function trackingView(w: Watch, everyHours: number): TrackingView {
     ...(w.lastPollAt !== undefined ? { lastRun: w.lastPollAt } : {}),
     ...(w.lastError ? { lastResult: w.lastError } : last ? { lastResult: `₪${last.ils.toLocaleString("en-US")}${last.who ? ` · ${last.who}` : ""}` } : {}),
     history: w.history.slice(-30).map((p) => ({ at: p.at, ils: p.ils })),
+    checks: [...(w.checks ?? [])].reverse(),
   };
+}
+
+/** @returns The name of a saved option's tracking: "Rome with the kids · TLV → FCO · …" or "Wizz Air · TLV → FCO · …". */
+export function trackTitle(s: Pick<SavedItem, "label" | "title" | "card">): string {
+  const name = s.label || s.card.name;
+  return `${name ? `${name} · ` : ""}${s.title}`;
 }
 
 /**
@@ -82,21 +93,29 @@ export function travelSavedRoutes(app: FastifyInstance, saved: SavedTravel, watc
     for (const w of await watches.all()) if (w.savedId === req.params.id) await watches.remove(w.id);
     return { ok: true };
   });
+  app.patch<{ Params: { id: string }; Body: { label?: unknown } | null }>("/api/travel/saved/:id", async (req, reply) => {
+    const s = await saved.rename(req.params.id, req.body?.label);
+    if (!s) return reply.code(404).send({ error: "This saved option is gone." });
+    for (const w of await watches.all()) if (w.savedId === s.id) await watches.setTitle(w.id, trackTitle(s));
+    return { saved: s };
+  });
   app.post<{ Params: { id: string }; Body: Record<string, unknown> | null }>("/api/travel/saved/:id/track", async (req, reply) => {
     const s = await saved.get(req.params.id);
     if (!s) return reply.code(404).send({ error: "This saved option is gone." });
+    // A tour's price comes from one read of its site's page, which the scheduled looks do not repeat.
+    if (s.kind === "tour") return reply.code(400).send({ error: "Tours are saved and compared, not price-tracked." });
     const b = req.body ?? {};
     // One tracking per saved option: a new one replaces the old.
     for (const w of await watches.all()) if (w.savedId === s.id) await watches.remove(w.id);
     const r = await watches.track({
       kind: s.kind,
-      query: s.query,
+      query: s.query as FlightQuery | StayQuery,
       when: typeof b.when === "string" ? b.when : "",
       ...(typeof b.until === "string" && b.until ? { until: b.until } : {}),
       ...(typeof b.maxIls === "number" ? { maxIls: b.maxIls } : {}),
       ...(typeof b.dropPercent === "number" ? { dropPercent: b.dropPercent } : {}),
       savedId: s.id,
-      title: `${s.card.name ? `${s.card.name} · ` : ""}${s.title}`,
+      title: trackTitle(s),
     });
     return typeof r === "string" ? reply.code(400).send({ error: r }) : { tracking: trackingView(r, everyHours()) };
   });

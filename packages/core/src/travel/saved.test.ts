@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { MAX_SAVED, SavedTravel, cleanSaved } from "./saved.js";
+import { MAX_LABEL, MAX_SAVED, SavedTravel, cleanSaved } from "./saved.js";
 
 const FLIGHT = { kind: "flight", query: { from: "tlv", to: "FCO", depart: "2027-03-10", return: "2027-03-17", adults: 2 }, card: { name: "Wizz Air", source: "google", price: 327, currency: "USD", ils: 1184, perPerson: true, people: 2, out: { depart: "06:10", arrive: "09:05", stops: 1, minutes: 295, layovers: [{ at: "ATH", minutes: 70 }, { at: "bad" }] }, bags: false, url: "https://www.google.com/travel/flights?q=x" } };
 
@@ -38,4 +38,17 @@ test("saved: on disk (private file), newest first, the same card once, remove, a
   assert.equal(await s.remove(b.id), false);
   for (let i = 0; i < MAX_SAVED - 1; i++) await s.add({ ...FLIGHT, card: { ...FLIGHT.card, name: `A${i}` } });
   assert.match(String(await s.add({ ...FLIGHT, card: { ...FLIGHT.card, name: "one too many" } })), /Up to 50/);
+});
+
+test("saved: a tour card (city and day, hours) and the user's own name (cut, cleared back)", async () => {
+  const tour = cleanSaved({ kind: "tour", query: { city: "Rome", date: "2027-03-11" }, card: { name: "Colosseum tour", source: "getyourguide", price: 59, currency: "USD", perPerson: true, people: 1, rating: 9.4, hours: 2.75 } });
+  assert.ok(!("error" in tour) && tour.title === "Rome · 2027-03-11" && tour.card.hours === 2.8);
+  assert.ok("error" in cleanSaved({ kind: "tour", query: {}, card: { price: 1, currency: "USD" } }));
+  const s = new SavedTravel(join(await mkdtemp(join(tmpdir(), "kesher-saved-")), "travel-saved.json"));
+  const a = await s.add(FLIGHT);
+  assert.ok(typeof a !== "string");
+  assert.equal((await s.rename(a.id, "  Rome\u0007 with the kids  "))?.label, "Rome with the kids");
+  assert.equal((await s.rename(a.id, "x".repeat(200)))?.label?.length, MAX_LABEL);
+  assert.equal((await s.rename(a.id, ""))?.label, undefined);
+  assert.equal(await s.rename("nope", "x"), undefined);
 });

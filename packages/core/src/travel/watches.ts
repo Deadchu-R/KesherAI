@@ -25,6 +25,8 @@ export const DEFAULT_EVERY_HOURS = 6;
 export const MAX_SCHEDULED_POLLS_PER_DAY = 24;
 /** Default alert thresholds: a drop of 8 % or of 150 shekels. */
 export const DEFAULT_DROP = { percent: 8, shekel: 150 } as const;
+/** How many looks a watch keeps in its "last checks" log (failed ones included). */
+export const MAX_CHECKS = 10;
 
 /** One price seen. */
 export interface PricePoint {
@@ -34,6 +36,19 @@ export interface PricePoint {
   ils: number;
   /** Who offers it ("Israir 6H", a hotel's name). */
   who?: string;
+}
+
+/** One look of a watch, good or not (the "last checks" list of a saved card). */
+export interface CheckLog {
+  /** When (ms). */
+  at: number;
+  /** The cheapest price found, in shekels. */
+  ils?: number;
+  who?: string;
+  /** Why the look failed (no key, search failed). */
+  error?: string;
+  /** This look sent a phone alert: the price went under the target, or dropped. */
+  alert?: "drop" | "target";
 }
 
 /** A saved watch. */
@@ -68,6 +83,8 @@ export interface Watch {
   savedId?: string;
   /** A name for the lists ("Wizz Air · TLV → FCO"). */
   title?: string;
+  /** The last {@link MAX_CHECKS} looks, oldest first. */
+  checks?: CheckLog[];
 }
 
 /** What a scheduled price tracking asks for (from a saved card). */
@@ -217,7 +234,23 @@ export class TravelWatches {
   /** @returns All watches (a copy). */
   async all(): Promise<Watch[]> {
     await this.load();
-    return this.list.map((w) => ({ ...w, history: [...w.history] }));
+    return this.list.map((w) => ({ ...w, history: [...w.history], ...(w.checks ? { checks: [...w.checks] } : {}) }));
+  }
+
+  /**
+   * Renames a watch (its saved card was renamed): the lists and the phone alert use the new name.
+   *
+   * @returns Whether the watch exists.
+   */
+  async setTitle(id: string, title: string): Promise<boolean> {
+    await this.load();
+    const w = this.list.find((x) => x.id === id);
+    if (!w) return false;
+    const t = title.trim().slice(0, 80);
+    if (t) w.title = t;
+    else delete w.title;
+    await this.save();
+    return true;
   }
 
   /**
@@ -357,12 +390,14 @@ export class TravelWatches {
         const r = await this.deps.price(w).catch((e: unknown) => ({ error: e instanceof Error ? e.message : "search failed" }));
         if ("error" in r) {
           w.lastError = r.error.slice(0, 200);
+          logCheck(w, { at: now, error: w.lastError });
           continue;
         }
         delete w.lastError;
         const hit = detectDrop(w, r.ils, rule, now);
         w.history.push({ at: now, ils: r.ils, who: r.who });
         if (w.history.length > MAX_HISTORY) w.history.splice(0, w.history.length - MAX_HISTORY);
+        logCheck(w, { at: now, ils: r.ils, ...(r.who ? { who: r.who } : {}), ...(hit ? { alert: hit.reason } : {}) });
         if (hit) {
           w.lastAlertDay = day;
           await this.deps.notify(`${w.title ?? watchLabel(w)}: ₪${r.ils.toLocaleString("en-US")}`, `${hit.reason === "target" ? "Now under your limit" : `Down ₪${hit.drop.toLocaleString("en-US")}`} (was ₪${hit.from.toLocaleString("en-US")}) · ${r.who}`).catch(() => undefined);
@@ -387,6 +422,12 @@ export class TravelWatches {
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
   }
+}
+
+/** Adds a look to a watch's "last checks" log, keeping the newest {@link MAX_CHECKS}. */
+function logCheck(w: Watch, c: CheckLog): void {
+  (w.checks ??= []).push(c);
+  if (w.checks.length > MAX_CHECKS) w.checks.splice(0, w.checks.length - MAX_CHECKS);
 }
 
 /** @returns A short name for a watch: "TLV → FCO · 2027-03-12". */

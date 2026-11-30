@@ -42,23 +42,37 @@ export interface SavedCard {
   back?: SavedLeg;
   /** Checked bag included (flights). */
   bags?: boolean;
-  /** Stays: nights and the rating out of 10. */
+  /** Stays: nights and the rating out of 10 (tours: their sites' 0-5 stars, doubled to the same scale). */
   nights?: number;
   rating?: number;
+  /** Tours: how long it lasts, hours. */
+  hours?: number;
   /** A weather score 0-100 when the page knew one (best option). */
   weather?: number;
   url?: string;
 }
 
+/** The search of a saved tour (tours are saved and compared, not price-tracked). */
+export interface SavedTourQuery {
+  city: string;
+  /** "YYYY-MM-DD", when the search had a day. */
+  date?: string;
+}
+
+/** The longest name the user can give a saved option. */
+export const MAX_LABEL = 60;
+
 /** One saved option. */
 export interface SavedItem {
   id: string;
-  kind: "flight" | "stay";
+  kind: "flight" | "stay" | "tour";
   savedAt: number;
-  /** "TLV → FCO · 2027-03-10 – 2027-03-17" or "Rome · 2027-03-10 – 2027-03-14". */
+  /** "TLV → FCO · 2027-03-10 – 2027-03-17", "Rome · 2027-03-10 – 2027-03-14" or "Rome · 2027-03-11". */
   title: string;
+  /** The user's own name for it ("Rome with the kids"), shown instead of the airline / place. */
+  label?: string;
   /** The search, so a price tracking can look again. */
-  query: FlightQuery | StayQuery;
+  query: FlightQuery | StayQuery | SavedTourQuery;
   card: SavedCard;
 }
 
@@ -94,10 +108,10 @@ function cleanLeg(v: unknown): SavedLeg | undefined {
  */
 export function cleanSaved(body: unknown): Omit<SavedItem, "id" | "savedAt"> | { error: string } {
   const b = isObj(body) ? body : {};
-  const kind = b.kind === "flight" || b.kind === "stay" ? b.kind : undefined;
-  if (!kind) return { error: "kind must be flight or stay." };
+  const kind = b.kind === "flight" || b.kind === "stay" || b.kind === "tour" ? b.kind : undefined;
+  if (!kind) return { error: "kind must be flight, stay or tour." };
   const q = isObj(b.query) ? b.query : {};
-  let query: FlightQuery | StayQuery;
+  let query: SavedItem["query"];
   let title: string;
   if (kind === "flight") {
     const from = typeof q.from === "string" ? q.from.toUpperCase() : "";
@@ -107,6 +121,12 @@ export function cleanSaved(body: unknown): Omit<SavedItem, "id" | "savedAt"> | {
     if (!CODE.test(from) || !CODE.test(to) || !depart) return { error: "A saved flight needs from, to and the departure day." };
     query = { from, to, depart, ...(ret ? { return: ret } : {}), adults: Math.round(num(q.adults, 1, 9) ?? 1), cabin: CABINS.includes(q.cabin as Cabin) ? (q.cabin as Cabin) : "economy" };
     title = `${from} → ${to} · ${depart}${ret ? ` – ${ret}` : ""}`;
+  } else if (kind === "tour") {
+    const city = text(q.city, 60);
+    const date = typeof q.date === "string" && DAY.test(q.date) ? q.date : undefined;
+    if (!city) return { error: "A saved tour needs the city." };
+    query = { city, ...(date ? { date } : {}) };
+    title = `${city}${date ? ` · ${date}` : ""}`;
   } else {
     const city = text(q.city, 60);
     const checkin = typeof q.checkin === "string" && DAY.test(q.checkin) ? q.checkin : "";
@@ -140,6 +160,7 @@ export function cleanSaved(body: unknown): Omit<SavedItem, "id" | "savedAt"> | {
     ...(typeof c.bags === "boolean" ? { bags: c.bags } : {}),
     ...(num(c.nights, 1, 60) !== undefined ? { nights: Math.round(c.nights as number) } : {}),
     ...(num(c.rating, 0, 10) !== undefined ? { rating: c.rating as number } : {}),
+    ...(num(c.hours, 0.1, 240) !== undefined ? { hours: Math.round((c.hours as number) * 10) / 10 } : {}),
     ...(num(c.weather, 0, 100) !== undefined ? { weather: Math.round(c.weather as number) } : {}),
     ...(url ? { url } : {}),
   };
@@ -209,6 +230,24 @@ export class SavedTravel {
     this.list.push(item);
     await this.save();
     return structuredClone(item);
+  }
+
+  /**
+   * Gives a saved option the user's own name (an empty name goes back to the airline / place).
+   *
+   * @param id - The option.
+   * @param label - The name; control characters are dropped and it is cut to {@link MAX_LABEL}.
+   * @returns The renamed option, or undefined when it is gone.
+   */
+  async rename(id: string, label: unknown): Promise<SavedItem | undefined> {
+    await this.load();
+    const x = this.list.find((s) => s.id === id);
+    if (!x) return undefined;
+    const t = text(label, MAX_LABEL);
+    if (t) x.label = t;
+    else delete x.label;
+    await this.save();
+    return structuredClone(x);
   }
 
   /** @returns Whether the option existed (removed). */

@@ -580,7 +580,7 @@ function compareTool(saved: SavedTravel): AgentTool {
       const ids = Array.isArray(input.ids) ? input.ids.filter((x): x is string => typeof x === "string").slice(0, COMPARE_MAX) : [];
       const items = ids.length ? ids.map((id) => all.find((s) => s.id === id)).filter((s): s is SavedItem => !!s) : all.slice(0, COMPARE_MAX);
       if (items.length < 2) return { output: "Error: save at least two options on the Travel page (☆ Save) to compare them." };
-      const line = (s: SavedItem) => `${s.id}: ${s.card.name || s.kind} · ${s.title} · ${s.card.ils !== undefined ? `₪${s.card.ils}` : `${s.card.price} ${s.card.currency}`}${s.card.out ? ` · ${s.card.out.stops === 0 ? "direct" : `${s.card.out.stops} stop(s)`}` : ""}${s.card.bags !== undefined ? ` · bag ${s.card.bags ? "included" : "not included"}` : ""}`;
+      const line = (s: SavedItem) => `${s.id}: ${s.label || s.card.name || s.kind} · ${s.title} · ${s.card.ils !== undefined ? `₪${s.card.ils}` : `${s.card.price} ${s.card.currency}`}${s.card.out ? ` · ${s.card.out.stops === 0 ? "direct" : `${s.card.out.stops} stop(s)`}` : ""}${s.card.bags !== undefined ? ` · bag ${s.card.bags ? "included" : "not included"}` : ""}`;
       return { output: [`Comparing ${items.length} saved options (the user sees the card):`, ...items.map(line)].join("\n"), surface: { kind: "travel-compare", data: { items } } };
     },
   };
