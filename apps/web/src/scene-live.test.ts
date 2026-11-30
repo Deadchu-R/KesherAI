@@ -7,6 +7,8 @@ import {
   imageTokens,
   liveViewDefault,
   modelSeesDefault,
+  stepBudget,
+  stepImageLog,
   tokenProvider,
 } from "./scene-live";
 
@@ -58,4 +60,33 @@ test("defaults: model sees the view on for a local model, off for a cloud one", 
   assert.equal(modelSeesDefault("local"), true);
   assert.equal(modelSeesDefault("server"), true);
   assert.equal(modelSeesDefault("cloud"), false);
+});
+
+test("budget: by default a step sends only the frame after it", () => {
+  // One after-frame whether or not a before-frame is around (S4: "before + after" only on request).
+  assert.equal(stepBudget(false, true), 1);
+  assert.equal(stepBudget(false, false), 1);
+});
+
+test("budget: with the before+after toggle on a step sends both frames", () => {
+  assert.equal(stepBudget(true, true), 2);
+  // The first step has no "before" yet — only its after-frame goes.
+  assert.equal(stepBudget(true, false), 1);
+});
+
+test("step log: the last step's image count and its token estimate", () => {
+  // Before the first send there is nothing to log.
+  assert.equal(stepImageLog(0, 0).en, "No image sent with a step yet");
+  const one = stepImageLog(1600, 1);
+  assert.match(one.en, /sent 1 image/);
+  assert.match(one.en, /1,600 tokens/);
+  assert.match(one.he, /תמונה אחת/);
+  const both = stepImageLog(258, 2);
+  assert.match(both.en, /sent 2 images/);
+  assert.match(both.en, /516 tokens/);
+  assert.match(both.he, /2 תמונות/);
+  // An unpriced provider (or no frame size): the count alone, never "0 tokens".
+  const unpriced = stepImageLog(0, 1);
+  assert.equal(unpriced.en, "The last step sent 1 image");
+  assert.doesNotMatch(unpriced.he, /טוקנים/);
 });

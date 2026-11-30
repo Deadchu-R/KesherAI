@@ -3,7 +3,7 @@ import type { SceneEngine } from "@kesher/shared";
 import { api, isRemote, withToken } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { onFrameSend, setPendingFrame, setFramePair } from "./scene-frame";
-import { FRAME_LONG_EDGE, frameDownscale, imageCostText, imageTokens, isLocalLocation, liveViewDefault, modelSeesDefault, stepBudget, tokenProvider, type FrameSize } from "./scene-live";
+import { FRAME_LONG_EDGE, frameDownscale, imageCostText, imageTokens, isLocalLocation, liveViewDefault, modelSeesDefault, stepImageLog, tokenProvider, type FrameSize } from "./scene-live";
 import { useModels } from "./useModels";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -156,6 +156,8 @@ export function SceneLive({ conv, engine }: { conv: string; engine: SceneEngine 
   const engineName = engine === "unity" ? "Unity" : engine === "unreal" ? "Unreal" : "Godot";
   const local = isLocalLocation(location);
   const cost = feed.size ? imageCostText(tokenProvider(modelId), imageTokens(tokenProvider(modelId), feed.size)) : { he: "", en: "" };
+  // The per-step log (S4): what the last step sent and what it is estimated to cost in tokens.
+  const log = stepImageLog(feed.size ? imageTokens(tokenProvider(modelId), feed.size) : 0, sent);
 
   return (
     <section className="scenes-live" ref={box} aria-label={L("תצוגה חיה", "Live view")}>
@@ -181,7 +183,7 @@ export function SceneLive({ conv, engine }: { conv: string; engine: SceneEngine 
             note={seesOn && viewOn ? L(`התמונה האחרונה (עד ${FRAME_LONG_EDGE} px) נשלחת עם ההודעה הבאה`, `The newest frame (up to ${FRAME_LONG_EDGE} px) goes with your next message`) : undefined} />
           {seesOn ? (
             <Toggle on={pairOn} label={L("לפני ואחרי בכל שלב", "Before and after each step")} onChange={(v) => { setPairPref(v); remember(KEY_PAIR, v); }}
-              note={L(`השלב האחרון שלח ${stepBudget(pairOn, sent > 1)}/${sent || 0} תמונות`, `The last step sent ${sent || 0} image(s) (budget ${stepBudget(pairOn, true)})`)} />
+              note={L(log.he, log.en)} />
           ) : null}
           <p className="scenes-live-cost small" dir="auto">
             {local ? <b>{L("חינם (מקומי)", "Free (local)")}</b> : cost.en ? <b><bdi>{L(cost.he, cost.en)}</bdi></b> : <span className="muted">{L("עלות התמונה תוצג כשתהיה תמונה", "The frame's cost shows once there is a frame")}</span>}

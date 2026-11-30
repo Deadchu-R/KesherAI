@@ -113,3 +113,24 @@ export function imageCostText(provider: "anthropic" | "gemini" | "openai" | "oth
   if (provider === "other") return { he: "", en: "" };
   return { he: `כ-${tokens.toLocaleString("he-IL")} טוקנים לתמונה`, en: `≈${tokens.toLocaleString("en-US")} tokens per frame` };
 }
+
+/**
+ * The pane's log line for the last model step (S4): how many images went with it and the step's token estimate —
+ * `perImage` (from {@link imageTokens}) for every image the step sent.
+ *
+ * @param perImage - The estimated tokens of one frame (0 when unknown or the provider is not priced here).
+ * @param images - How many images the last step sent (0 before the first send).
+ * @returns Hebrew and English text for the pane.
+ */
+export function stepImageLog(perImage: number, images: number): { he: string; en: string } {
+  if (!images) return { he: "עדיין לא נשלחה תמונה עם שלב", en: "No image sent with a step yet" };
+  const heCount = images === 1 ? "תמונה אחת" : `${images} תמונות`;
+  const enCount = images === 1 ? "1 image" : `${images} images`;
+  if (!perImage) return { he: `השלב האחרון שלח ${heCount}`, en: `The last step sent ${enCount}` };
+  const heTokens = (perImage * images).toLocaleString("he-IL");
+  const enTokens = (perImage * images).toLocaleString("en-US");
+  return {
+    he: `השלב האחרון שלח ${heCount} · ~${heTokens} טוקנים`,
+    en: `The last step sent ${enCount} · ≈${enTokens} tokens`,
+  };
+}
