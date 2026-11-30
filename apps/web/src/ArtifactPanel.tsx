@@ -5,6 +5,7 @@ import type { PanelItem } from "./doc-items";
 import { findSurface, type SurfaceItem, type SurfacePanelProps } from "./surfaces";
 import type { CanvasItem } from "./chat/canvas-items";
 import { getLocale, he$ } from "./i18n";
+import { noteOpen, noteShown, timedLoader } from "./surface-timing";
 
 const DesignBoard = lazy(() => import("./DesignBoard").then((m) => ({ default: m.DesignBoard })));
 // A surface's panel (documents, sheets, decks, editors…; surfaces.ts), loaded the first time that surface opens.
@@ -12,13 +13,21 @@ const panels = new Map<string, LazyExoticComponent<ComponentType<SurfacePanelPro
 function surfacePanel(id: string): { Panel: LazyExoticComponent<ComponentType<SurfacePanelProps>>; className: string } | undefined {
   const s = findSurface(id);
   if (!s) return undefined;
-  if (!panels.has(id)) panels.set(id, lazy(s.panel));
+  if (!panels.has(id)) panels.set(id, lazy(timedLoader(id, s.panel)));
   return { Panel: panels.get(id)!, className: s.panelClass ?? "" };
 }
 // Pictures, PBR map sets and code diffs (CanvasPanel.tsx, design ChatCanvas), loaded when first opened.
 const CanvasPanel = lazy(() => import("./CanvasPanel").then((m) => ({ default: m.CanvasPanel })));
 // "Edit with AI" on a selection in the code (SpanEdit.tsx), loaded when first used.
 const SpanEdit = lazy(() => import("./SpanEdit").then((m) => ({ default: m.SpanEdit })));
+
+/** Renders nothing; mounts together with a surface's panel (same Suspense), so its time to open is noted then (surface-timing.ts). */
+function ShownMark({ id }: { id: string }) {
+  useEffect(() => {
+    noteShown(id);
+  }, [id]);
+  return null;
+}
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -89,6 +98,7 @@ export function openItem(p: PanelItem): void {
  * @param p - The item and the surface that shows it.
  */
 export function openSurface(p: SurfaceItem): void {
+  noteOpen(p.surface);
   item = p;
   media = null;
   versions = [];
@@ -240,7 +250,7 @@ export function ArtifactPanel() {
     return (
       <aside className={`artifact-panel ${className}${full ? " full" : ""}`} aria-label={item.title || L("פריט מהצ'אט", "An item from the chat")}>
         <ResizeEdge />
-        <Suspense fallback={<p className="muted small">…</p>}><Panel key={`${item.surface}:${item.id}`} item={item} full={full} onFull={() => setFull((f) => !f)} /></Suspense>
+        <Suspense fallback={<p className="muted small">…</p>}><Panel key={`${item.surface}:${item.id}`} item={item} full={full} onFull={() => setFull((f) => !f)} /><ShownMark id={item.surface} /></Suspense>
       </aside>
     );
   }

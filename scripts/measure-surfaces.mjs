@@ -8,8 +8,13 @@
 //
 // A surface whose module is not its own lazy chunk (it was imported statically by the chat page, so it sits in the
 // main bundle) is reported `lazy: false`; apps/web/src/surfaces-budget.test.ts fails on that and on a gzip budget.
+// It also measures the surface registry itself (surfaces.ts and the small `*-surface.ts` files it imports, which every
+// chat page loads whatever parts are on): bundled alone with esbuild, packages and import() left out, minified + gzip.
+// It needs no build. Parts that are off change nothing in the cold bytes (they only drop entries from the list), so
+// "all parts off vs on" is the same chat page; what a part adds is its surface's lazy chunk, measured above.
 // Output: a table on stdout and `surface-sizes.json` in the build directory. Nothing is sent anywhere.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { gzipSync } from "node:zlib";
@@ -118,15 +123,34 @@ export async function measureSurfaces() {
   return { chat: total(main), surfaces };
 }
 
+/**
+ * The size of the surface registry as the chat page carries it: apps/web/src/surfaces.ts and its static imports,
+ * bundled alone (esbuild, the one tsx already brings), with npm packages and every `import()` left out, minified.
+ *
+ * @returns {Promise<{ raw: number, gzip: number, modules: Array<{ path: string, bytes: number }> }>} Sizes and each module's minified bytes.
+ */
+export async function measureRegistry() {
+  const esbuild = createRequire(createRequire(import.meta.url).resolve("tsx/package.json"))("esbuild");
+  const lazyOut = { name: "lazy-out", setup: (b) => b.onResolve({ filter: /.*/ }, (a) => (a.kind === "dynamic-import" ? { path: a.path, external: true } : undefined)) };
+  const out = await esbuild.build({ entryPoints: [join(ROOT, "apps/web/src/surfaces.ts")], absWorkingDir: ROOT, bundle: true, write: false, minify: true, format: "esm", packages: "external", metafile: true, logLevel: "silent", plugins: [lazyOut] });
+  const code = out.outputFiles[0].contents;
+  const inputs = Object.values(out.metafile.outputs)[0].inputs;
+  const modules = Object.entries(inputs).map(([path, v]) => ({ path, bytes: v.bytesInOutput })).sort((a, b) => b.bytes - a.bytes);
+  return { raw: code.length, gzip: gzipSync(code).length, modules };
+}
+
 /** @param {number} n @returns {string} Bytes as KB with one decimal. */
 const kb = (n) => (n / 1024).toFixed(1).padStart(8);
 
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
+  const reg = await measureRegistry();
+  console.log(`surface registry (every chat page): ${kb(reg.raw).trim()} KB raw, ${kb(reg.gzip).trim()} KB gzip (target under 5 KB)`);
+  for (const m of reg.modules.slice(0, 6)) console.log(`  ${m.path.padEnd(44)}${kb(m.bytes)}`);
   if (!hasBuild()) {
     console.error("No build output: run `pnpm -s build` first (apps/web/dist/.vite/manifest.json is missing).");
     process.exit(1);
   }
-  const r = await measureSurfaces();
+  const r = { ...(await measureSurfaces()), registry: reg };
   writeFileSync(REPORT, JSON.stringify(r, null, 2) + "\n");
   console.log(`${"surface".padEnd(14)}${"files".padStart(6)}${"raw KB".padStart(9)}${"gzip KB".padStart(9)}  lazy`);
   console.log(`${"chat page".padEnd(14)}${String(r.chat.files).padStart(6)}${kb(r.chat.raw)}${kb(r.chat.gzip)}  -`);

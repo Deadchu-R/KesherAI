@@ -59,3 +59,18 @@ test("every budget belongs to a surface", { skip }, async () => {
   const ids = new Set((await lib.measureSurfaces()).surfaces.map((s: { id: string }) => s.id));
   for (const id of Object.keys(BUDGET_KB)) assert.ok(ids.has(id), `budget for unknown surface "${id}"`);
 });
+
+/**
+ * Gzip budget in KB of the surface registry every chat page carries (surfaces.ts and its `*-surface.ts` imports),
+ * whatever parts are on. Measured 10.2 KB on 2026-11-30; the goal is under 5 KB (WORK_LIST "Tools inside the chat"),
+ * so this only stops it growing until the registry is slimmed.
+ */
+const REGISTRY_BUDGET_KB = 11;
+
+test("the surface registry stays within its gzip budget (needs no build)", async () => {
+  const r = await lib.measureRegistry();
+  const top = r.modules.slice(0, 3).map((m: { path: string; bytes: number }) => `${m.path} ${(m.bytes / 1024).toFixed(1)} KB`).join(", ");
+  assert.ok(r.gzip <= REGISTRY_BUDGET_KB * 1024, `surface registry is ${(r.gzip / 1024).toFixed(1)} KB gzip, budget ${REGISTRY_BUDGET_KB} (largest: ${top})`);
+  // Nothing a surface loads with import() may be pulled into the registry: no React component file is in it.
+  assert.ok(r.modules.every((m: { path: string }) => !m.path.endsWith(".tsx")), "a .tsx file is in the surface registry: load it with import()");
+});
