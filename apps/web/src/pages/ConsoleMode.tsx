@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { createConversation, toast } from "../library";
@@ -6,7 +6,8 @@ import { openWithVoice } from "../phone";
 import { startGamepad } from "../gamepad";
 import { LineIcon } from "../ui/Glyph";
 import { CONSOLE_TILES, consoleOn, gamePrompt, gridCols, gridMove, setConsoleOn, type ConsoleTile, type GameAsk, type PadDir } from "../console-mode";
-import { ConversationPage } from "./Conversation";
+// The chat loads when the console's game chat opens (this module stays in the first paint for PadHints' helpers).
+const ConversationPage = lazy(() => import("./Conversation").then((m) => ({ default: m.ConversationPage })));
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -264,7 +265,7 @@ function ConsoleGame() {
         ))}
         {shot && chat && <img className="console-shot" src={`/api/game-helper/${encodeURIComponent(chat.chatId)}/shot/${encodeURIComponent(shot)}`} alt={L("התמונה מהמשחק שתישלח עם השאלה", "The picture of the game sent with the question")} />}
       </div>
-      <div className="console-chat game-chat">{chat && <ConversationPage id={chat.chatId} />}</div>
+      <div className="console-chat game-chat">{chat && <Suspense fallback={null}><ConversationPage id={chat.chatId} /></Suspense>}</div>
       <footer className="console-hints" role="note" aria-label={L("כפתורי השלט", "Controller buttons")}>
         <Hint b="X" cls="x" text={L("טיפ", "Tip")} />
         <Hint b="Y" cls="y" text={L("תמונה", "Picture")} />

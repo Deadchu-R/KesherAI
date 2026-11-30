@@ -1,19 +1,21 @@
 import type React from "react";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { CodeView } from "./ide/CodeView";
 import { getLocale, he$ } from "./i18n";
 import { withToken } from "./api";
 import { AssetEmbed } from "./MediaView";
 import { assetIdOf } from "./chat/chat-inline";
-import { ChartView } from "./ChartView";
 import { MathView, MermaidView } from "./MathMermaid";
-import { FunctionGraph } from "./FunctionGraph";
 import { artifactKey, isArtifact, openArtifact, openSurface } from "./ArtifactPanel";
 import { pageLinkItem } from "./page-surface";
 import { SurfaceCard } from "./chat/surface-ui";
 import { parseChart } from "./chart";
 import { parseGraph } from "@kesher/shared";
 import { isolateRuns, textDir } from "./bidi";
+
+// A chart or a function graph in a message loads the first time one shows (most messages have none).
+const ChartView = lazy(() => import("./ChartView").then((m) => ({ default: m.ChartView })));
+const FunctionGraph = lazy(() => import("./FunctionGraph").then((m) => ({ default: m.FunctionGraph })));
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -256,7 +258,7 @@ export function RichText({ text }: { text: string }) {
       const chart = parts[i + 1] === "chart" ? parseChart(parts[i + 2]!) : undefined;
       const graph = parts[i + 1] === "graph" || parts[i + 1] === "plot" ? parseGraph(parts[i + 2]!) : undefined;
       const code = <CodeBlock key={`c${i}`} code={parts[i + 2]!} language={parts[i + 1] || undefined} />;
-      out.push(graph ? <FunctionGraph key={`c${i}`} spec={graph} /> : chart ? <ChartView key={`c${i}`} spec={chart} /> : parts[i + 1] === "mermaid" ? <MermaidView key={`c${i}`} code={parts[i + 2]!} fallback={code} /> : code);
+      out.push(graph ? <Suspense key={`c${i}`} fallback={null}><FunctionGraph spec={graph} /></Suspense> : chart ? <Suspense key={`c${i}`} fallback={null}><ChartView spec={chart} /></Suspense> : parts[i + 1] === "mermaid" ? <MermaidView key={`c${i}`} code={parts[i + 2]!} fallback={code} /> : code);
     }
   }
   return <div className="msg-text">{out}</div>;

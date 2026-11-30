@@ -1,26 +1,14 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { BlueprintCanvas, type GNode } from "./BlueprintCanvas";
+// The chat's connected Blueprint (and its message line) live in blueprint-chat.ts, so the chat page reads them without this panel.
+import { chatBlueprint } from "./blueprint-chat";
 import { getLocale, he$ } from "./i18n";
 import { Select } from "./ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 type Graph = { path: string; name: string; parent?: string; graphs: Array<{ name: string; nodes: GNode[] }> };
-
-/** The Blueprint connected to a chat (remembered per chat on this device). */
-export function chatBlueprint(convId: string): string {
-  try {
-    return localStorage.getItem(`kesher.chat.bp.${convId}`) ?? "";
-  } catch {
-    return "";
-  }
-}
-
-/** The line added to each message while a Blueprint is connected, so the agent knows what "it" is. */
-export function blueprintContext(path: string): string {
-  return path ? `\n\n[Connected Unreal Blueprint: ${path}. Use unreal_read_graph, unreal_change_graph and unreal_test_blueprint on it.]` : "";
-}
 
 /**
  * The Unreal Blueprint panel of a regular chat: pick a Blueprint to connect,

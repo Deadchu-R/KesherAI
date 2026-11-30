@@ -47,15 +47,17 @@ import { ResumeCard } from "./ResumeCard";
 import { PhoneUpdateBanner } from "./pages/UpdatesPage";
 import { useParts } from "./parts";
 import { ArchivedPage } from "./pages/ArchivedPage";
-import { AvatarFeed } from "./pages/AvatarCamera";
 import { PadHints } from "./PadHints";
-import { GameHelper } from "./pages/GameHelper";
 import { ConsoleMode } from "./pages/ConsoleMode";
-import { TextHelper } from "./pages/TextHelper";
-import { Dictate } from "./pages/Dictate";
 
 /* Pages load only when opened, so starting KesherAI (and a part that is off) costs nothing. */
 // Loaded when first opened (research r-20261126-07: a smaller first bundle, a faster window at start).
+// Full-window pages with no menus (the Game Helper over a game, the text helper, dictation, the OBS avatar feed):
+// loaded only when opened, so they (and the chat page the Game Helper embeds) stay out of the first paint.
+const GameHelper = lazy(() => import("./pages/GameHelper").then((m) => ({ default: m.GameHelper })));
+const TextHelper = lazy(() => import("./pages/TextHelper").then((m) => ({ default: m.TextHelper })));
+const Dictate = lazy(() => import("./pages/Dictate").then((m) => ({ default: m.Dictate })));
+const AvatarFeed = lazy(() => import("./pages/AvatarCamera").then((m) => ({ default: m.AvatarFeed })));
 const CodeHome = lazy(() => import("./pages/CodeHome").then((m) => ({ default: m.CodeHome })));
 const SelfWorkPage = lazy(() => import("./pages/SelfWorkPage").then((m) => ({ default: m.SelfWorkPage })));
 const TaskInboxPage = lazy(() => import("./pages/TaskInboxPage").then((m) => ({ default: m.TaskInboxPage })));
@@ -290,6 +292,17 @@ export function App() {
     const timer = window.setTimeout(() => focusMain(), 150);
     return () => window.clearTimeout(timer);
   }, [hash]);
+  // The chat page is its own chunk (kept out of the first paint); fetch it once the app is idle so opening a chat
+  // stays as quick as when it was in the main bundle (Safari has no requestIdleCallback: a short timer instead).
+  useEffect(() => {
+    const load = () => void import("./pages/Conversation").catch(() => undefined);
+    if (typeof requestIdleCallback === "function") {
+      const id = requestIdleCallback(load, { timeout: 4000 });
+      return () => cancelIdleCallback(id);
+    }
+    const timer = window.setTimeout(load, 1500);
+    return () => window.clearTimeout(timer);
+  }, []);
   const [, rerender] = useState(0);
   const [online, setOnline] = useState<boolean | null>(null);
   const narrow = () => matchMedia("(max-width: 760px)").matches;
@@ -408,15 +421,15 @@ export function App() {
   }
 
   // The Game Helper's window over a game: only the helper, no menus.
-  if (hash.startsWith("#/game/")) return <GameHelper hash={hash} />;
+  if (hash.startsWith("#/game/")) return <Suspense fallback={null}><GameHelper hash={hash} /></Suspense>;
   // Console mode (a handheld or a TV): its own full-screen home and game helper, no menus.
   if (hash === "#/console" || hash.startsWith("#/console/")) return <ConsoleMode hash={hash} />;
-  if (hash.startsWith("#/text/")) return <TextHelper hash={hash} />;
-  if (hash === "#/dictate") return <Dictate />;
+  if (hash.startsWith("#/text/")) return <Suspense fallback={null}><TextHelper hash={hash} /></Suspense>;
+  if (hash === "#/dictate") return <Suspense fallback={null}><Dictate /></Suspense>;
   // The screen lens: the frozen screen (its own window) or a chosen picture, nothing else on the page.
   if (hash === "#/lens" || hash.startsWith("#/lens/") || hash.startsWith("#/lens?")) { const lid = /^#\/lens\/([\w-]+)/.exec(hash)?.[1]; return <Suspense fallback={null}><LensPage key={lid ?? "pick"} {...(lid ? { id: lid } : {})} /></Suspense>; }
   // The avatar camera for OBS: only the video.
-  if (hash === "#/avatar-feed") return <AvatarFeed />;
+  if (hash === "#/avatar-feed") return <Suspense fallback={null}><AvatarFeed /></Suspense>;
   return (
     <div className={`app${sidebarHidden ? " sidebar-hidden" : ""}`}>
       <a className="skip-link" href="#main-content" onClick={(e) => { e.preventDefault(); focusMain(); }}>{getLocale() === "he" ? "דילוג לתוכן" : "Skip to content"}</a>

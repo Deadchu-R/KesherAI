@@ -5,7 +5,6 @@ import { Menu, MenuItem, MenuSeparator } from "../ui/Menu";
 import { appearanceChanged } from "../appearance";
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { PermissionsSection } from "../settings/PermissionsSection";
 import { ReportDialog } from "../ReportDialog";
 import { ChatBarButton, barShows, useBarDefaults } from "../ChatBar";
 import type { AgentEvent, AgentSessionInfo, ConversationSummary, JobProgress, ModelInfo, PermissionMode, QueueMode, Teammate, ThinkingLevel, WebPrefs } from "@kesher/shared";
@@ -15,7 +14,6 @@ import { desktop, refreshLibrary, toast, useActivity, useLibrary } from "../libr
 import { chatStatus, contextShare, kTokens } from "../chat-status";
 import { useModels } from "../useModels";
 import { RichText } from "../RichText";
-import { ContextPanel } from "../ContextPanel";
 import { PromptTextarea, expandSlash, type SlashCommand } from "../SlashMenu";
 import { SideChat } from "../chat/SideChat";
 import { QueueChips, queueMode } from "../chat/QueueChips";
@@ -39,13 +37,11 @@ import { CoachPanel } from "../CoachPanel";
 import { useWebSearch } from "../WebToggle";
 import { UnityChip } from "../UnityChip";
 import { ComfyChip } from "../ComfyChip";
-import { VoiceMode } from "../VoiceMode";
 import { useParts } from "../parts";
 import { takeOpening } from "../phone";
 import { SpeakButton, autoSpeak, speak } from "../Speak";
 import { PluginFrame, usePluginUi } from "../plugins";
 import { FilesPanel } from "../FilesPanel";
-import { BrowserPanel } from "../BrowserPanel";
 import { SHOW_BROWSER_EVENT } from "../open-in-browser";
 import { clampPaneWidth, expandedPaneWidth, initialPaneWidth } from "../paneWidth";
 import { SourcesPanel } from "../SourcesPanel";
@@ -56,10 +52,17 @@ import { SessionEnvBar } from "../CodeEnvironment";
 import { StepsPanel, currentSteps } from "../StepsPanel";
 // The editor and terminal are big; load them only when the IDE panel opens.
 const Workspace = lazy(() => import("../ide/Workspace").then((m) => ({ default: m.Workspace })));
+// Panels a chat opens on a tap (not needed for its first paint): the Blueprint graph, the browser, voice mode, the
+// context view and the approvals dialog. Each loads the first time it opens.
+const BlueprintChatPanel = lazy(() => import("../BlueprintChatPanel").then((m) => ({ default: m.BlueprintChatPanel })));
+const BrowserPanel = lazy(() => import("../BrowserPanel").then((m) => ({ default: m.BrowserPanel })));
+const VoiceMode = lazy(() => import("../VoiceMode").then((m) => ({ default: m.VoiceMode })));
+const ContextPanel = lazy(() => import("../ContextPanel").then((m) => ({ default: m.ContextPanel })));
+const PermissionsSection = lazy(() => import("../settings/PermissionsSection").then((m) => ({ default: m.PermissionsSection })));
 import { ActivityGroup, groupSummary, type Step } from "../Activity";
 import { getLocale, t, he$ } from "../i18n";
 import { takeFrameLine } from "../scene-frame";
-import { BlueprintChatPanel, blueprintContext, chatBlueprint } from "../BlueprintChatPanel";
+import { blueprintContext, chatBlueprint } from "../blueprint-chat";
 import { useChatAttach } from "../ChatAttach";
 import { ComposerBar } from "../ComposerBar";
 import { ApprovalCard, QuestionCard, ToolCard } from "../ChatCards";
@@ -851,6 +854,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
       )}
       {attachments.elements}
       {voice && (
+        <Suspense fallback={null}>
         <VoiceMode
           chatId={id}
           busy={busy}
@@ -866,13 +870,14 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
           }}
           onClose={() => setVoice(false)}
         />
+        </Suspense>
       )}
       {reportOpen && <ReportDialog chat={id} onClose={() => setReportOpen(false)} />}
       {approvalsOpen &&
         createPortal(
           <div className="dialog-backdrop" role="presentation" onClick={() => setApprovalsOpen(false)}>
             <div className="dialog card stack" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
-              <PermissionsSection conversationId={conv.id} modelId={conv.modelId} />
+              <Suspense fallback={<div className="page-loading" aria-busy="true" />}><PermissionsSection conversationId={conv.id} modelId={conv.modelId} /></Suspense>
               <button type="button" style={{ alignSelf: "end" }} onClick={() => setApprovalsOpen(false)}>{getLocale() === "he" ? "סגור" : "Close"}</button>
             </div>
           </div>,
@@ -992,6 +997,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
         return panel ? <div className="plugin-panel"><PluginFrame pluginId={panel.pluginId} file={panel.file} title={panel.title} conversationId={id} onInsertPrompt={setInput} uses={panel.uses ?? []} /></div> : null;
       })()}
       {bpOpen && (
+        <Suspense fallback={null}>
         <BlueprintChatPanel
           convId={id}
           busy={busy}
@@ -999,6 +1005,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
           onChange={setBpPath}
           onSend={(text) => void api(`/api/conversations/${id}/messages`, { method: "POST", body: { text: `${text}${blueprintContext(bpPath)}` } }).catch((e: Error) => setError(e.message))}
         />
+        </Suspense>
       )}
 
       <div className={`conv-split ${showIde ? "with-ide" : ""}`}>
@@ -1482,10 +1489,10 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
           </div>
           <div className="conv-panes-body">
             {sourcesFor !== null && sources.get(sourcesFor) && <SourcesPanel data={sources.get(sourcesFor)!} onClose={() => setSourcesFor(null)} />}
-            {browserOpen && <BrowserPanel />}
+            {browserOpen && <Suspense fallback={null}><BrowserPanel /></Suspense>}
             {stepsOpen && <StepsPanel steps={taskSteps.steps} busy={busy} fallback={stepsFallback} onClose={() => setStepsOpen(false)} />}
             {filesOpen && <FilesPanel convId={id} refresh={toolResults} onCount={(n) => setFileCount(n)} />}
-            {contextOpen && <ContextPanel convId={id} refresh={busy ? -1 : events.length} lastCall={lastMainCall} />}
+            {contextOpen && <Suspense fallback={null}><ContextPanel convId={id} refresh={busy ? -1 : events.length} lastCall={lastMainCall} /></Suspense>}
             {coachOpen && <CoachPanel convId={id} refresh={events.length} onUsePrompt={(text) => setInput(text)} />}
           </div>
         </aside>

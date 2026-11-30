@@ -20,12 +20,12 @@ const BUDGET_KB: Record<string, number> = {
   deck: 48,
   code: 10,
   image: 11,
-  blueprint: 8,
+  blueprint: 37, // 2026-11-30: + BlueprintCanvas, which left the chat page (lazy Blueprint chat panel)
   model: 5,
   scenes: 10, // 2026-11-29: live view pane (SceneLive.tsx + scene-live.ts) measured 5.3 KB
   video: 10,
   sound: 10,
-  control: 2,
+  control: 23, // 2026-11-30: + ControlLive and the browser panel, which left the chat page
   word: 51,
   page: 8, // 3.7 KB measured 2026-11-29: the in-chat page map (about 60 settings, tool, list and app pages with Hebrew and English titles)
   flights: 21, // 2026-11-29: +date grid (FlightGridView) measured 12.7 KB
@@ -39,8 +39,13 @@ const BUDGET_KB: Record<string, number> = {
   "sound-editor": 3,
   "model-editor": 3,
 };
-/** Gzip budget in KB of the chat page itself (JS + CSS it loads at start). */
-const CHAT_BUDGET_KB = 649;
+/**
+ * Gzip budget in KB of the app's first paint (the entry's JS + CSS) and of the chat page (that plus its own chunk,
+ * pages/Conversation.tsx). 2026-11-30: first paint 531.4 -> 357.0 KB once the chat page, the full-window helpers and
+ * the chat's tap-to-open panels became lazy; chat page 467.6 KB.
+ */
+const FIRST_PAINT_BUDGET_KB = 400;
+const CHAT_BUDGET_KB = 540;
 
 // A variable path keeps tsc from type-checking the plain .mjs script.
 const script = "../../../scripts/measure-surfaces.mjs";
@@ -51,7 +56,9 @@ const skip = built ? false : "web build output missing: run `pnpm -s build` firs
 test("every surface is its own lazy chunk and within its gzip budget", { skip }, async () => {
   const r = await lib.measureSurfaces();
   const kb = (n: number) => Math.round((n / 1024) * 10) / 10;
+  assert.ok(r.first.gzip <= FIRST_PAINT_BUDGET_KB * 1024, `first paint is ${kb(r.first.gzip)} KB gzip, budget ${FIRST_PAINT_BUDGET_KB}`);
   assert.ok(r.chat.gzip <= CHAT_BUDGET_KB * 1024, `chat page is ${kb(r.chat.gzip)} KB gzip, budget ${CHAT_BUDGET_KB}`);
+  assert.ok(r.chat.files > r.first.files, "the chat page is not its own lazy chunk: something imports pages/Conversation.tsx statically");
   for (const s of r.surfaces as Array<{ id: string; lazy: boolean; gzip: number }>) {
     assert.ok(s.lazy, `surface "${s.id}" is in the chat bundle: load its panel and card with import() (surfaces.ts "How to add a surface")`);
     const budget = BUDGET_KB[s.id];

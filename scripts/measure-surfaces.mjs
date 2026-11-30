@@ -3,7 +3,7 @@
 // Run `pnpm -s build` first, then `pnpm measure:surfaces`. For each surface in BUILT_IN (apps/web/src/surfaces.ts) it
 // reads the vite build manifest (apps/web/dist/.vite/manifest.json) and sums the JS + CSS that opening the surface
 // loads *beyond the chat page itself*: the static-import closure of its card and panel modules, minus the closure of
-// the entry chunk. Heavy libraries a panel itself loads later with import() (Monaco, three.js...) are separate lazy
+// the entry chunk and of the chat page's own chunk (pages/Conversation.tsx). Heavy libraries a panel itself loads later with import() (Monaco, three.js...) are separate lazy
 // chunks and are not counted here, so the numbers are the cost of the first open.
 //
 // A surface whose module is not its own lazy chunk (it was imported statically by the chat page, so it sits in the
@@ -25,6 +25,8 @@ export const DIST = join(ROOT, "apps/web/dist");
 const MANIFEST = join(DIST, ".vite/manifest.json");
 /** Where the JSON report goes. */
 export const REPORT = join(DIST, "surface-sizes.json");
+/** The chat page's own chunk (App.tsx loads it with import()). */
+const CHAT_PAGE = "src/pages/Conversation.tsx";
 
 /** @returns {boolean} Whether the web app was built (the manifest exists). */
 export function hasBuild() {
@@ -101,13 +103,18 @@ function total(files) {
 /**
  * Measure the chat page and every built-in surface from the build output.
  *
- * @returns {Promise<{ chat: { files: number, raw: number, gzip: number }, surfaces: Array<{ id: string, modules: string[], lazy: boolean, files: number, raw: number, gzip: number }> }>} The sizes.
+ * @returns {Promise<{ first: { files: number, raw: number, gzip: number }, chat: { files: number, raw: number, gzip: number }, surfaces: Array<{ id: string, modules: string[], lazy: boolean, files: number, raw: number, gzip: number }> }>} The sizes.
  */
 export async function measureSurfaces() {
   const manifest = JSON.parse(readFileSync(MANIFEST, "utf8"));
   const entry = Object.keys(manifest).find((k) => manifest[k].isEntry);
   if (!entry) throw new Error("no entry chunk in the vite manifest");
-  const main = closure(manifest, entry);
+  // The app's first paint is the entry's closure; the chat page adds its own lazy chunk (pages/Conversation.tsx, split
+  // out on 2026-11-30 and fetched when the app is idle). A surface's cost is what it loads beyond both.
+  const first = closure(manifest, entry);
+  // Rollup names the chunk after the module when several pages share it (`_Conversation-<hash>.js`).
+  const chatKey = manifest[CHAT_PAGE] ? CHAT_PAGE : Object.keys(manifest).find((k) => manifest[k].isDynamicEntry && manifest[k].name === "Conversation");
+  const main = chatKey ? closure(manifest, chatKey, new Set(first)) : new Set(first);
   // surfaces.ts imports TypeScript: run this script through tsx (the `measure:surfaces` script does).
   const { BUILT_IN } = await import(pathToFileURL(join(ROOT, "apps/web/src/surfaces.ts")).href);
   const surfaces = BUILT_IN.map((s) => {
@@ -120,7 +127,7 @@ export async function measureSurfaces() {
     const lazy = modules.length > 0 && keys.every((k) => k && !main.has(manifest[k].file));
     return { id: s.id, modules, lazy, ...total(loaded) };
   });
-  return { chat: total(main), surfaces };
+  return { first: total(first), chat: total(main), surfaces };
 }
 
 /**
@@ -153,6 +160,7 @@ if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.m
   const r = { ...(await measureSurfaces()), registry: reg };
   writeFileSync(REPORT, JSON.stringify(r, null, 2) + "\n");
   console.log(`${"surface".padEnd(14)}${"files".padStart(6)}${"raw KB".padStart(9)}${"gzip KB".padStart(9)}  lazy`);
+  console.log(`${"first paint".padEnd(14)}${String(r.first.files).padStart(6)}${kb(r.first.raw)}${kb(r.first.gzip)}  -`);
   console.log(`${"chat page".padEnd(14)}${String(r.chat.files).padStart(6)}${kb(r.chat.raw)}${kb(r.chat.gzip)}  -`);
   for (const s of r.surfaces) console.log(`${s.id.padEnd(14)}${String(s.files).padStart(6)}${kb(s.raw)}${kb(s.gzip)}  ${s.lazy ? "yes" : "NO (in the chat bundle)"}`);
   console.log(`\nWritten: ${REPORT}`);

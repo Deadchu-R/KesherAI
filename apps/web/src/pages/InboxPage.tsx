@@ -1,12 +1,15 @@
 import { previewText } from "@kesher/shared";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { BarPopover } from "../ui/BarPopover";
 import { groupNotes } from "../note-groups";
 import { noteTitle } from "../note-text";
-import { ControlLive } from "../ControlLive";
+
+// The live screen view (its own tab, with the browser panel and approvals) loads when that tab opens: the bell in
+// the app bar keeps this module in the first paint.
+const ControlLive = lazy(() => import("../ControlLive").then((m) => ({ default: m.ControlLive })));
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -283,7 +286,7 @@ export function InboxPage({ tab: first }: { tab?: InboxTab }) {
         <p className="muted small"><a href="#/settings/notifications">{L("הגדרות התראות (טלפון ומחשב)", "Notification settings (phone and computer)")}</a></p>
       </section>
       )}
-      {tab === "screen" && <ControlLive />}
+      {tab === "screen" && <Suspense fallback={<div className="page-loading" aria-busy="true" />}><ControlLive /></Suspense>}
     </div>
   );
 }
