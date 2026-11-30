@@ -4,7 +4,7 @@
  * Up to 8 recurring Gemini scheduled chats ("KesherAI agent A" …) each pull their next prompt from KesherAI's queue with
  * the connector's `kesher_next_research`, research it and send it back. This card shows each agent's fixed scheduled-
  * action prompt to copy once, the slots (idle / working on <title> since / last submitted), the agents' settings (on,
- * how many, lease hours, how often) and the queue, which the owner reorders, pauses or removes items from. Every action
+ * how many, lease hours) and the queue, which the owner reorders, pauses or removes items from. Every action
  * is the page's own API call (routes/gemini-reader.ts); nothing goes through the chat.
  */
 import { useEffect, useState } from "react";
@@ -47,8 +47,8 @@ export function ResearchAgents() {
           <span className={`tinbox-chip${v.on ? " research-st-done" : ""}`}>{v.on ? L(`פועלים · ${working}/${v.agents} בעבודה`, `On · ${working}/${v.agents} working`) : L("כבויים", "Off")}</span>
         </summary>
         <p className="small muted">{L(
-          "כל סוכן הוא פעולה מתוזמנת חוזרת ב-Gemini: היא מבקשת מ-KesherAI את המחקר הבא בתור, חוקרת, שולחת חזרה ועוצרת. מעתיקים פעם אחת לכל סוכן לצ'אט Gemini חדש עם המחבר KesherAI פעיל.",
-          "Each agent is a recurring Gemini scheduled action: it asks KesherAI for the next research in the queue, researches it, sends it back and stops. Copy it once per agent into a new Gemini chat with the KesherAI connector on.",
+          "כל סוכן הוא פעולה מתוזמנת חוזרת ב-Gemini: היא מבקשת מ-KesherAI את המחקר הבא בתור, חוקרת, שולחת חזרה ועוצרת. היא רצה פעם ביום (A ב-02:00, B ב-08:00, C ב-14:00, D ב-20:00) וחוזרת עד 3 פעמים בריצה, ועוצרת מוקדם כשהתור ריק. מעתיקים פעם אחת לכל סוכן לצ'אט Gemini חדש עם המחבר KesherAI פעיל.",
+          "Each agent is a recurring Gemini scheduled action: it asks KesherAI for the next research in the queue, researches it, sends it back and stops. It runs once a day (A 02:00, B 08:00, C 14:00, D 20:00), repeating up to 3 times per run and stopping early when the queue is empty. Copy it once per agent into a new Gemini chat with the KesherAI connector on.",
         )}</p>
         <div className="row wrap research-agents-settings">
           <label className="row small">
@@ -58,10 +58,6 @@ export function ResearchAgents() {
           <label className="row small">
             <span>{L("סוכנים", "Agents")}</span>
             <input type="number" min={1} max={8} value={v.agents} onChange={(e) => put({ agents: Number(e.target.value) })} style={{ width: "4em" }} />
-          </label>
-          <label className="row small">
-            <span>{L("כל כמה שעות", "Every (hours)")}</span>
-            <input type="number" min={1} max={24} value={v.everyHours} onChange={(e) => put({ everyHours: Number(e.target.value) })} style={{ width: "4em" }} />
           </label>
           <label className="row small">
             <span>{L("שמירה לסוכן (שעות)", "Lease (hours)")}</span>

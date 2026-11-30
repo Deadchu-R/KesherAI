@@ -51,8 +51,11 @@ test("agentOf, lease events and the scheduled-action prompt", () => {
   assert.equal(agentOf("E", 4), undefined);
   assert.equal(agentOf("AB", 8), undefined);
   assert.deepEqual(parseLeaseEvents([{ event: "leased", agent: "A", at: 1, id: "1", until: 2 }, { event: "hack", agent: "A", at: 1 }, { event: "done", agent: "A", at: 1 }, { event: "idle", agent: "Z", at: 1 }]).map((e) => e.event), ["leased"]);
-  const p = schedulePrompt("C", 2);
-  assert.match(p, /every 2 hours \(Israel time\)\. Title each chat exactly: KesherAI agent C\..*kesher_next_research with agent "C".*kesher_submit_research.*reply only "idle"/);
+  const p = schedulePrompt("C");
+  assert.match(schedulePrompt("A"), /every day at 02:00 /);
+  assert.match(schedulePrompt("B"), /every day at 08:00 /);
+  assert.match(schedulePrompt("D"), /every day at 20:00 /);
+  assert.match(p, /every day at 14:00 \(Israel time\)\. Title each chat exactly: KesherAI agent C\..*up to 3 times.*kesher_next_research with agent "C".*kesher_submit_research.*reply only "idle"/);
 });
 
 test("submissions take research_id and agent; sealed bodies for the outbox and leases are checked", () => {

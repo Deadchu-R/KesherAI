@@ -94,11 +94,13 @@ from Roee: every run calls `kesher_next_research({agent})`, researches the promp
 `kesher_submit_research` (with its `research_id` and `agent`) and stops. KesherAI keeps the queue.
 
 **Set up (once):** Tasks › Research › **Gemini research agents** (סוכני מחקר ב-Gemini): tick "Hand research to the
-agents", pick how many agents, how often they run and the lease hours. For each agent press **Copy scheduled action**
-and paste it into a new Gemini chat with the KesherAI connector on (it says: "Schedule this task: run it every 2 hours
-(Israel time). Title each chat exactly: KesherAI agent A. Then: call the KesherAI connector tool kesher_next_research
-with agent "A". If it returns a prompt, do that research fully and submit it with kesher_submit_research (with its
-research_id and agent "A"). If it returns idle, reply only "idle"."). The connector must be refreshed in Gemini's
+agents", pick how many agents, and the lease hours. For each agent press **Copy scheduled action**
+and paste it into a new Gemini chat with the KesherAI connector on (it says: "Schedule this task: run it every day at 02:00
+(Israel time). Title each chat exactly: KesherAI agent A. Each run repeats up to 3 times: call the KesherAI connector
+tool kesher_next_research with agent "A". If it returns a prompt, do that research fully and submit it with
+kesher_submit_research (with its research_id and agent "A"), then repeat. If it returns idle (the queue is empty), stop
+at once and reply only "idle".") Gemini allows a scheduled action at most once a day, so the agents run daily at A 02:00,
+B 08:00, C 14:00, D 20:00. The connector must be refreshed in Gemini's
 settings once so "Available actions" shows the third tool.
 
 **The queue (תור למחקר):** every waiting research prompt of the Research tab ("New research", a work-list item's

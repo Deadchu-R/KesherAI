@@ -2236,7 +2236,7 @@ export class GeminiReader {
         return { id: w.id, title: w.title, topic: w.topic, state, ...(state === "working" && l ? { agent: l.agent, since: l.at, until: l.until } : {}) };
       }),
       removed: waiting.filter((w) => removed.has(w.id)).map((w) => ({ id: w.id, title: w.title })),
-      prompts: agentLetters(q.agents).map((agent) => ({ agent, prompt: schedulePrompt(agent, q.everyHours) })),
+      prompts: agentLetters(q.agents).map((agent) => ({ agent, prompt: schedulePrompt(agent) })),
     };
   }
 
