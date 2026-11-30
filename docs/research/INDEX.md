@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261130-23 | Benchmark CPU gate latency and routing accuracy on Ryzen 9 9950X3D | [r-20261130-23.md](r-20261130-23.md) |
 | r-20261128-07 | Research: run every Claude connector and plugin in KesherAI | [r-20261128-07.md](r-20261128-07.md) |
 | r-20261127-03 | Research (short): a private, local flights-and-stays search like Skyscanner | [r-20261127-03.md](r-20261127-03.md) |
 | c-20261121-19 | Weekly what's new — models, Unreal, Unity, ComfyUI, Antigravity | [c-20261121-19.md](c-20261121-19.md) |
