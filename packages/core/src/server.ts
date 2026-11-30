@@ -107,6 +107,8 @@ import { F5Hebrew, classifySpeechModels, vocabBeside } from "./hebrew-tts.js";
 import { speechModelsOnComputer } from "./routes/speech.js";
 import { buildTravel, type PageRead } from "./travel/index.js";
 import { GeminiReader, readerTools } from "./gemini-reader.js";
+import { DesignProposals, playwrightShooter } from "./design-proposals.js";
+import { findDesignRepo } from "./design-render.js";
 import { engineAsk } from "./tool-router.js";
 import { ChatTimers } from "./chat-timers.js";
 import { BackgroundCommands } from "./background-commands.js";
@@ -848,6 +850,13 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   });
   services.geminiReader = geminiReader;
   geminiReader.start();
+  // Screen designs from Gemini's connector (kesher_submit_design): saved, rendered locked down, reviewed on #/research/designs.
+  services.designProposals = new DesignProposals({
+    dir: join(paths.root, "design-proposals"),
+    shoot: playwrightShooter([findDesignRepo([config.taskInbox?.repo])]),
+    addTask: (t) => taskInbox.add(t),
+    notify: (title, body) => void notifier.send({ title, body, path: "#/research/designs", tags: ["art"] }).catch(() => undefined),
+  });
   // Runs (runs.ts). Once: the run chats the task inbox made before runs had a mark leave the chat list for the Runs page
   // (only chats whose folder is a worktree of a task the inbox knows). Then, at start and every 24 hours: finished runs
   // older than 30 days are archived and the worktrees the inbox left behind are swept (clean and pushed ones only).
@@ -1050,6 +1059,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     // Gemini takes only research, so a connector task sent to it is a research task (the connector has no kind field).
     // A research result Gemini sent through the hub's submit-only connector: the reader's own save pipeline.
     research: (sub) => geminiReader.submitted(sub),
+    // A screen design Gemini sent (kesher_submit_design): saved under design-proposals/ and rendered for review.
+    design: async (d) => services.designProposals?.add(d),
     addTask: (t) => taskInbox.add(t.executor === "gemini" ? { ...t, kind: "research" } : t),
     // The connector's approval cards also need "let the connected app answer approval cards" (Settings › MCP server).
     allowApprovals: () => config.mcpServer.allowApprovals === true,

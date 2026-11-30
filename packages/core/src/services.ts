@@ -242,6 +242,8 @@ export interface KesherServices {
   cpuModels?: import("./server/build-cpu-pool.js").CpuModels;
   /** Reads Gemini's scheduled research chats and saves them (gemini-reader.ts). */
   geminiReader?: import("./gemini-reader.js").GeminiReader;
+  /** Screen designs Gemini sent through its connector, rendered for review (design-proposals.ts). */
+  designProposals?: import("./design-proposals.js").DesignProposals;
   /** The processor temperature reader the user may install (cpu-temp.ts; Windows). */
   cpuTemp: import("./cpu-temp.js").CpuTempSource;
   /** The automatic light profile (heavy-app.ts), started with the engines. */

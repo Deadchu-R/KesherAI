@@ -71,7 +71,8 @@ import {
   type TailscaleDirect,
   type TaskChatAnswer,
   type TaskChatAsk,
-  unpackResearch,
+  unpackGeminiSubmission,
+  type DesignSubmission,
   type ResearchSubmission,
 } from "@kesher/shared";
 import { inboxRunId, type ActivityBatch, type AgentActivity } from "./agent-activity.js";
@@ -204,6 +205,11 @@ export interface HubClientDeps {
    * checked again: it goes through the Gemini reader's save pipeline (gemini-reader.ts `submitted`). Untrusted text.
    */
   research?: (sub: ResearchSubmission) => Promise<unknown>;
+  /**
+   * A screen design Gemini sent with `kesher_submit_design` (docs/GEMINI_MCP.md, "Designs"), put together, checked and
+   * sanitized again: saved under the data folder's design-proposals/ and rendered for review (design-proposals.ts).
+   */
+  design?: (d: DesignSubmission) => Promise<unknown>;
   /**
    * The hub's diagnostics (`GET /api/diag`), fetched after a failed connect and every 10 minutes while connected;
    * the app saves them to `logs/hub-diag.json` and the newest error to `main.log` (hub-diag.ts).
@@ -1465,8 +1471,8 @@ export class HubClient {
   }
 
   /**
-   * One part of a Gemini research submission. When the last part arrives the parts are put together, checked again
-   * and handed to {@link HubClientDeps.research}; then all their envelopes are acked. A broken submission is dropped
+   * One part of a Gemini submission (research or a design). When the last part arrives the parts are put together, checked again
+   * and handed to {@link HubClientDeps.research} or {@link HubClientDeps.design}; then all their envelopes are acked. A broken submission is dropped
    * (acked, logged), never acted on.
    */
   private async takeResearchPart(envId: string, p: { subId: string; part: number; parts: number; data: string }): Promise<void> {
@@ -1483,14 +1489,16 @@ export class HubClient {
     if (!entry.ids.includes(envId)) entry.ids.push(envId);
     if (entry.parts.some((x) => !x)) return;
     this.researchParts.delete(p.subId);
-    const sub = await unpackResearch(entry.parts);
-    if (!sub) this.deps.log?.("hub: a Gemini research submission could not be read and was dropped");
+    // Research and designs share the parts; the packed JSON says which it is (design-submit.ts).
+    const sub = await unpackGeminiSubmission(entry.parts);
+    if (!sub) this.deps.log?.("hub: a Gemini submission could not be read and was dropped");
     else {
       try {
-        await this.deps.research?.(sub);
+        if (sub.kind === "design") await this.deps.design?.(sub.value);
+        else await this.deps.research?.(sub.value);
       } catch (e) {
         // Not acked: the hub sends it again on the next connect.
-        this.deps.log?.(`hub: saving a Gemini research submission failed: ${(e as Error).message}`);
+        this.deps.log?.(`hub: saving a Gemini ${sub.kind} submission failed: ${(e as Error).message}`);
         return;
       }
     }

@@ -1,0 +1,379 @@
+/**
+ * Screen designs from Gemini, on the PC (docs/GEMINI_MCP.md, "Designs").
+ *
+ * A design arrives through the hub's submit-only Gemini connector (`kesher_submit_design`, hub-client.ts `design`),
+ * already checked and sanitized twice (design-submit.ts). Here it is saved under the data folder's `design-proposals/`
+ * (one folder per page: `proposal.json`, `page.html`, and after rendering `desktop.png` / `phone.png`), rendered by
+ * Playwright in a locked-down page (JavaScript off, every request aborted, offline, a CSP that loads nothing) at 1280
+ * and 390 px, and listed on the research library's "עיצובים מ-Gemini" view (#/research/designs) for Accept / Reject /
+ * Needs changes.
+ *
+ * An accepted design becomes a design-doc candidate: `design-proposals/candidates/` has the same layout as a design
+ * render's output (`state.json`, `project/<Board>.dc.html`, `shots/`), so the lead merges it into the night's publish
+ * with tools/design/night_merge.py `--render <that folder>`. Optionally an inbox task "build this screen" is added.
+ */
+import { randomBytes, createHash } from "node:crypto";
+import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { lockedPage, designKey, type DesignSubmission } from "@kesher/shared";
+import { BOARD_WIDTH, boardHtml } from "./design-canvas.js";
+
+/** Where a proposal stands. "changes" = Roee asked for changes (with a note). */
+export type ProposalState = "new" | "accepted" | "rejected" | "changes";
+/** Where its pictures stand. "no-browser" = no Playwright on this PC (the interface shows a sandboxed live preview). */
+export type RenderState = "waiting" | "done" | "failed" | "no-browser";
+
+/** One proposal page (a design, or one variant of it). */
+export interface DesignProposal {
+  id: string;
+  /** Pages sent in the same call share a group. */
+  group: string;
+  title: string;
+  screen: string;
+  kind: "new" | "change";
+  notes: string;
+  /** The variant's label, when the call had variants ("A" for the main page then). */
+  variant?: string;
+  receivedAt: string;
+  state: ProposalState;
+  /** Roee's note (needed for "changes"). */
+  note?: string;
+  decidedAt?: string;
+  render: RenderState;
+  renderError?: string;
+  /** Picture sizes in pixels, once rendered. */
+  sizes?: { desktop?: { w: number; h: number }; phone?: { w: number; h: number } };
+  /** The inbox task made on accept, if any. */
+  task?: string;
+}
+
+/** The two widths every design is rendered at. */
+export const RENDER_WIDTHS = { desktop: 1280, phone: 390 } as const;
+/** The design-doc area accepted designs go to (night_merge.py groups boards by it). */
+export const CANDIDATE_GROUP = "עיצוב · Gemini";
+const ID = /^d-\d{8}-[0-9a-f]{6}$/;
+const SEEN_KEEP = 200;
+
+/** Renders one locked-down page to a PNG at a width (injected in tests). */
+export type ShotFn = (html: string, width: number) => Promise<Buffer>;
+
+/** What the store needs from the app. */
+export interface DesignProposalDeps {
+  /** The data folder's `design-proposals/`. */
+  dir: string;
+  /** The renderer; undefined (or one that throws "no-browser") when this PC has no Playwright. */
+  shoot?: ShotFn;
+  /** Adds an inbox task (accept with "also add a task"). */
+  addTask?: (t: { title: string; goal: string; check?: string; kind?: string; source?: string; size?: string }) => Promise<{ id: string }>;
+  /** A notification on the PC and the phone. */
+  notify?: (title: string, body: string) => void;
+  now?: () => number;
+}
+
+/** A PNG's width and height (its IHDR). */
+function pngSize(png: Buffer): { w: number; h: number } {
+  return png.length > 24 ? { w: png.readUInt32BE(16), h: png.readUInt32BE(20) } : { w: 0, h: 0 };
+}
+
+async function writeAtomic(file: string, data: string | Buffer): Promise<void> {
+  const tmp = `${file}.${randomBytes(4).toString("hex")}.tmp`;
+  await writeFile(tmp, data);
+  await rename(tmp, file);
+}
+
+/** The design-doc board name of a proposal (BOARD_NAME in design-render.ts accepts it). */
+export function boardName(id: string, viewport: "desktop" | "phone"): string {
+  return `Gemini-${id}${viewport === "phone" ? "Phone" : ""}.dc.html`;
+}
+
+/**
+ * The store of Gemini design proposals: save, render, list, decide. One render at a time, in arrival order.
+ */
+export class DesignProposals {
+  private queue: Promise<void> = Promise.resolve();
+  private readonly now: () => number;
+
+  /**
+   * @param deps - The folder, the renderer, and the app's task inbox and notifications.
+   */
+  constructor(private readonly deps: DesignProposalDeps) {
+    this.now = deps.now ?? Date.now;
+  }
+
+  private folder(id: string): string {
+    if (!ID.test(id)) throw Object.assign(new Error("No such design."), { statusCode: 404 });
+    return join(this.deps.dir, id);
+  }
+
+  /** The candidates folder (accepted designs, in a design render's layout) for night_merge.py. */
+  get candidatesDir(): string {
+    return join(this.deps.dir, "candidates");
+  }
+
+  /**
+   * Saves a design that arrived from Gemini: one proposal per page (the main page and each variant), then queues their
+   * render. A design already received (same title and page) is not saved again.
+   *
+   * @param d - The checked and sanitized submission.
+   * @returns The new proposals' ids (empty for a repeat).
+   */
+  async add(d: DesignSubmission): Promise<string[]> {
+    await mkdir(this.deps.dir, { recursive: true });
+    const key = await designKey(d);
+    const seenFile = join(this.deps.dir, "seen.json");
+    const seen = await readFile(seenFile, "utf8").then((t) => JSON.parse(t) as unknown, () => []);
+    const list = Array.isArray(seen) ? seen.filter((k): k is string => typeof k === "string") : [];
+    if (list.includes(key)) return [];
+    const t = this.now();
+    const day = new Date(t).toISOString().slice(0, 10).replace(/-/g, "");
+    const group = `g-${day}-${randomBytes(3).toString("hex")}`;
+    const pages = [{ label: d.variants?.length ? "A" : undefined, html: d.html, notes: d.notes }, ...(d.variants ?? []).map((v) => ({ label: v.label, html: v.html, notes: v.notes ?? d.notes }))];
+    const ids: string[] = [];
+    for (const p of pages) {
+      const id = `d-${day}-${randomBytes(3).toString("hex")}`;
+      const dir = join(this.deps.dir, id);
+      await mkdir(dir, { recursive: true });
+      const meta: DesignProposal = {
+        id, group, title: d.title, screen: d.screen, kind: d.kind, notes: p.notes, ...(p.label ? { variant: p.label } : {}),
+        receivedAt: new Date(t).toISOString(), state: "new", render: "waiting",
+      };
+      await writeAtomic(join(dir, "page.html"), p.html);
+      await writeAtomic(join(dir, "proposal.json"), JSON.stringify(meta, null, 1));
+      ids.push(id);
+    }
+    await writeAtomic(seenFile, JSON.stringify([...list, key].slice(-SEEN_KEEP)));
+    for (const id of ids) void this.render(id);
+    this.deps.notify?.("עיצוב חדש מ-Gemini · New Gemini design", `${d.title} (${ids.length})`);
+    return ids;
+  }
+
+  /**
+   * Renders a proposal's page at both widths (queued: one render at a time). The page is wrapped by `lockedPage`
+   * (a CSP that loads nothing) and the renderer runs it with JavaScript off and the network blocked.
+   *
+   * @param id - The proposal.
+   * @returns When done (never throws; the state says what happened).
+   */
+  render(id: string): Promise<void> {
+    const run = async () => {
+      const dir = this.folder(id);
+      const meta = await this.read(id);
+      if (!meta) return;
+      const html = lockedPage(await readFile(join(dir, "page.html"), "utf8"));
+      if (!this.deps.shoot) {
+        await this.save({ ...meta, render: "no-browser" });
+        return;
+      }
+      try {
+        const sizes: NonNullable<DesignProposal["sizes"]> = {};
+        for (const vp of ["desktop", "phone"] as const) {
+          const png = await this.deps.shoot(html, RENDER_WIDTHS[vp]);
+          await writeAtomic(join(dir, `${vp}.png`), png);
+          sizes[vp] = pngSize(png);
+        }
+        const rest: DesignProposal = { ...meta };
+        delete rest.renderError;
+        await this.save({ ...rest, render: "done", sizes });
+        // A design accepted before its pictures existed gets its boards now.
+        if (meta.state === "accepted") await this.writeCandidate({ ...rest, render: "done", sizes });
+      } catch (e) {
+        const msg = (e as Error).message ?? String(e);
+        await this.save({ ...meta, render: msg === "no-browser" ? "no-browser" : "failed", ...(msg === "no-browser" ? {} : { renderError: msg.split("\n")[0]!.slice(0, 300) }) });
+      }
+    };
+    this.queue = this.queue.then(run, run).catch(() => undefined);
+    return this.queue;
+  }
+
+  /** Resolves when every queued render is done (tests, shutdown). */
+  idle(): Promise<void> {
+    return this.queue;
+  }
+
+  /** One proposal's meta, or undefined. */
+  async read(id: string): Promise<DesignProposal | undefined> {
+    const text = await readFile(join(this.folder(id), "proposal.json"), "utf8").catch(() => "");
+    try {
+      return text ? (JSON.parse(text) as DesignProposal) : undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  private async save(meta: DesignProposal): Promise<void> {
+    await writeAtomic(join(this.folder(meta.id), "proposal.json"), JSON.stringify(meta, null, 1));
+  }
+
+  /**
+   * Every proposal, newest first.
+   *
+   * @returns The proposals' metas.
+   */
+  async list(): Promise<DesignProposal[]> {
+    const names = await readdir(this.deps.dir).catch(() => [] as string[]);
+    const all = await Promise.all(names.filter((n) => ID.test(n)).map((n) => this.read(n)));
+    return all.filter((p): p is DesignProposal => !!p).sort((a, b) => b.receivedAt.localeCompare(a.receivedAt) || a.id.localeCompare(b.id));
+  }
+
+  /**
+   * A proposal's sanitized page (for the interface's sandboxed preview, already wrapped by `lockedPage`).
+   *
+   * @param id - The proposal.
+   */
+  async page(id: string): Promise<string | undefined> {
+    const html = await readFile(join(this.folder(id), "page.html"), "utf8").catch(() => undefined);
+    return html === undefined ? undefined : lockedPage(html);
+  }
+
+  /**
+   * A proposal's picture.
+   *
+   * @param id - The proposal.
+   * @param viewport - desktop or phone.
+   */
+  async shot(id: string, viewport: "desktop" | "phone"): Promise<Buffer | undefined> {
+    return readFile(join(this.folder(id), `${viewport}.png`)).catch(() => undefined);
+  }
+
+  /**
+   * Accept, reject or ask for changes. Accepting writes the design-doc candidate boards (and, with `task`, adds an inbox
+   * task to build the screen); rejecting or asking for changes after an accept removes its boards again.
+   *
+   * @param id - The proposal.
+   * @param state - The decision.
+   * @param o - The note (needed for "changes") and whether to add a build task on accept.
+   * @returns The updated proposal.
+   * @throws With statusCode 400/404 for a bad decision or an unknown id.
+   */
+  async decide(id: string, state: ProposalState, o: { note?: string; task?: boolean } = {}): Promise<DesignProposal> {
+    const meta = await this.read(id);
+    if (!meta) throw Object.assign(new Error("No such design."), { statusCode: 404 });
+    if (!["new", "accepted", "rejected", "changes"].includes(state)) throw Object.assign(new Error("state must be accepted, rejected, changes or new."), { statusCode: 400 });
+    const note = String(o.note ?? "").replace(/\s+/g, " ").trim().slice(0, 1000);
+    if (state === "changes" && !note) throw Object.assign(new Error("Write what to change."), { statusCode: 400 });
+    let next: DesignProposal = { ...meta, state, decidedAt: new Date(this.now()).toISOString() };
+    if (note) next.note = note;
+    else delete next.note;
+    if (state === "accepted") {
+      if (o.task && !meta.task && this.deps.addTask) {
+        const dir = this.folder(id);
+        const t = await this.deps.addTask({
+          title: `Build screen: ${meta.screen}`.slice(0, 200),
+          goal: [
+            `Build the ${meta.kind === "change" ? "new look of the existing screen" : "new screen"} "${meta.screen}" from the accepted Gemini design "${meta.title}"${meta.variant ? ` (variant ${meta.variant})` : ""}.`,
+            `The design: ${join(dir, "page.html")} (pictures: desktop.png, phone.png in the same folder).`,
+            `Designer's notes: ${meta.notes || "-"}`,
+            ...(note ? [`Roee's note: ${note}`] : []),
+            "Use the existing components and the tokens in apps/web/src/styles.css (do not copy the design's CSS); Hebrew and English; 390 px phone; also in the chat (surfaces.ts); a design scenario for the screen.",
+          ].join("\n"),
+          check: "The screen looks like the accepted design at 1280 and 390 px, with its design board rendered.",
+          kind: "code",
+          source: "gemini-design",
+          size: "M",
+        });
+        next = { ...next, task: t.id };
+      }
+      await this.writeCandidate(next);
+    } else await this.removeCandidate(id);
+    await this.save(next);
+    return next;
+  }
+
+  /** The candidates folder's state.json (a design render's layout). */
+  private async readState(): Promise<{ boards: Record<string, unknown>; pending: string[]; base: string }> {
+    const text = await readFile(join(this.candidatesDir, "state.json"), "utf8").catch(() => "");
+    try {
+      const s = JSON.parse(text) as { boards?: Record<string, unknown>; pending?: string[] };
+      return { boards: s.boards ?? {}, pending: Array.isArray(s.pending) ? s.pending : [], base: "" };
+    } catch {
+      return { boards: {}, pending: [], base: "" };
+    }
+  }
+
+  /** Writes an accepted, rendered proposal's two boards into the candidates folder. */
+  private async writeCandidate(meta: DesignProposal): Promise<void> {
+    if (meta.render !== "done") return;
+    const out = this.candidatesDir;
+    await mkdir(join(out, "project"), { recursive: true });
+    await mkdir(join(out, "shots"), { recursive: true });
+    const state = await this.readState();
+    const title = `Gemini: ${meta.title}${meta.variant && !meta.title.includes(meta.variant) ? ` (${meta.variant})` : ""}`.slice(0, 160);
+    for (const vp of ["desktop", "phone"] as const) {
+      const png = await this.shot(meta.id, vp);
+      if (!png) continue;
+      const size = pngSize(png);
+      const name = boardName(meta.id, vp);
+      const w = BOARD_WIDTH[vp];
+      const h = Math.round((size.h * w) / Math.max(1, size.w));
+      await writeAtomic(join(out, "shots", name.replace(/\.dc\.html$/, ".png")), png);
+      await writeAtomic(join(out, "project", name), boardHtml(title, w, h, png.toString("base64"), "he"));
+      state.boards[name] = { title, group: CANDIDATE_GROUP, viewport: vp, w, h, hash: createHash("sha256").update(png).digest("hex"), changedAt: new Date(this.now()).toISOString() };
+      if (!state.pending.includes(name)) state.pending.push(name);
+    }
+    await writeAtomic(join(out, "state.json"), JSON.stringify(state, null, 1));
+  }
+
+  /** Removes a proposal's boards from the candidates folder. */
+  private async removeCandidate(id: string): Promise<void> {
+    const out = this.candidatesDir;
+    const state = await this.readState();
+    let changed = false;
+    for (const vp of ["desktop", "phone"] as const) {
+      const name = boardName(id, vp);
+      if (!(name in state.boards)) continue;
+      delete state.boards[name];
+      state.pending = state.pending.filter((n) => n !== name);
+      await rm(join(out, "project", name), { force: true });
+      await rm(join(out, "shots", name.replace(/\.dc\.html$/, ".png")), { force: true });
+      changed = true;
+    }
+    if (changed) await writeAtomic(join(out, "state.json"), JSON.stringify(state, null, 1));
+  }
+}
+
+/** Minimal Playwright shapes the renderer uses (loaded at run time). */
+interface PwContext {
+  route(url: string, h: (r: { abort(): Promise<void> }) => Promise<void>): Promise<void>;
+  newPage(): Promise<{ setContent(html: string, o: Record<string, unknown>): Promise<void>; screenshot(o: Record<string, unknown>): Promise<Buffer> }>;
+  close(): Promise<void>;
+}
+interface PwBrowser {
+  newContext(o: Record<string, unknown>): Promise<PwContext>;
+  close(): Promise<void>;
+}
+
+/**
+ * The real renderer: Playwright's Chromium (from the KesherAI source folder, or this app's own install; KESHER_CHROME
+ * for an installed Chrome), a fresh context per shot with JavaScript disabled, offline, service workers blocked and
+ * every request aborted, so the page can only draw what is inside it. Throws "no-browser" when there is no Playwright.
+ *
+ * @param repos - Folders whose package.json may resolve Playwright (the source folder first).
+ * @returns The shot function.
+ */
+export function playwrightShooter(repos: Array<string | undefined>): ShotFn {
+  return async (html, width) => {
+    let pw: { chromium: { launch(o?: Record<string, unknown>): Promise<PwBrowser> } } | undefined;
+    for (const r of [...repos.filter((x): x is string => !!x).map((x) => join(x, "package.json")), import.meta.url]) {
+      try {
+        pw = createRequire(r)("playwright") as typeof pw;
+        break;
+      } catch {
+        /* the next place */
+      }
+    }
+    if (!pw) throw new Error("no-browser");
+    const browser = await pw.chromium.launch(process.env.KESHER_CHROME ? { executablePath: process.env.KESHER_CHROME } : {});
+    try {
+      const ctx = await browser.newContext({ javaScriptEnabled: false, offline: true, serviceWorkers: "block", viewport: { width, height: 900 }, deviceScaleFactor: 1, locale: "he-IL", colorScheme: "dark" });
+      await ctx.route("**/*", (r) => r.abort());
+      const page = await ctx.newPage();
+      await page.setContent(html, { waitUntil: "load", timeout: 15_000 });
+      const png = await page.screenshot({ fullPage: true, type: "png", animations: "disabled", timeout: 20_000 });
+      await ctx.close();
+      return png;
+    } finally {
+      await browser.close();
+    }
+  };
+}

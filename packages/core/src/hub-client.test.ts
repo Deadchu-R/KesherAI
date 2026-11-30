@@ -851,11 +851,12 @@ test("three relays: the hub first; a silent hub fails over to Ably on the pair's
 
 test("Gemini research parts from the hub: put together, handed to the reader once, acked only after it is saved", async (t) => {
   const got: Array<{ title: string }> = [];
+  const designs: Array<{ title: string; html: string }> = [];
   let fail = true;
   const r = await rig({ research: async (sub) => {
     if (fail) throw new Error("disk full");
     got.push(sub);
-  } });
+  }, design: async (d) => void designs.push(d) });
   t.after(() => {
     r.client.stop();
     return r.done();
@@ -892,4 +893,13 @@ test("Gemini research parts from the hub: put together, handed to the reader onc
   const forged = await sealMessage({ from: "dphone", to: "dpc", kind: "research_part" }, { type: "research_part", subId: "sub2", part: 0, parts: 1, data: parts[0]! }, phone.privateKey, pcPub);
   await deliver(forged);
   assert.equal(got.length, 1);
+
+  // A design rides the same parts: it goes to the design store (sanitized again), not to the research reader.
+  const dparts = (await shared.packDesign({ title: "Tab A", screen: "Tab", kind: "new", html: "<main>x</main><script>y</script>", notes: "" }))!;
+  const denv = await sealMessage({ from: "hub", to: "dpc", kind: "research_part" }, { type: "research_part", subId: "sub3", part: 0, parts: dparts.length, data: dparts[0]! }, hub.privateKey, pcPub);
+  assert.equal(dparts.length, 1);
+  await deliver(denv);
+  assert.deepEqual(designs.map((d) => [d.title, d.html]), [["Tab A", "<main>x</main>"]]);
+  assert.equal(got.length, 1);
+  assert.ok(acked().includes(denv.id));
 });

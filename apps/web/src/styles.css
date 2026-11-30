@@ -5404,6 +5404,19 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .research-made { gap: 4px; overflow-wrap: anywhere; }
 .research-made-task { gap: 6px; padding-block: 4px; border-top: 1px solid var(--border); color: inherit; text-decoration: none; min-width: 0; }
 .research-made-task .grow { min-width: 0; }
+/* Designs from Gemini (GeminiDesigns.tsx, #/research/designs) and Research › Design prompt: fit a 390 px phone. */
+.gdesign-card { min-width: 0; overflow-wrap: anywhere; }
+.gdesign-accepted { border-inline-start: 3px solid var(--good); }
+.gdesign-changes { border-inline-start: 3px solid var(--warn); }
+.gdesign-vp button.on { border-color: var(--accent); }
+.gdesign-shot { max-height: 70vh; overflow: auto; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--bg); }
+.gdesign-img { display: block; max-width: 100%; height: auto; margin-inline: auto; }
+.gdesign-img-phone { width: min(100%, 390px); }
+.gdesign-frame { display: block; height: 60vh; border: 0; margin-inline: auto; background: var(--bg); }
+.gdesign-notes { white-space: pre-wrap; margin: 0; }
+.design-prompt > summary { cursor: pointer; font-weight: 600; }
+.design-prompt input:not([type]), .design-prompt textarea { width: 100%; }
+.design-prompt input[type=radio] { width: 18px; height: 18px; margin: 0; }
 .research-made-done { opacity: .75; }
 .research-made-failed, .research-made-gone { color: var(--danger, #c33); }
 .research-task-task { color: var(--accent); }

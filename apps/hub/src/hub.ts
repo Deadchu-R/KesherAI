@@ -27,6 +27,9 @@ import {
   packResearch,
   researchKey,
   type ResearchSubmission,
+  packDesign,
+  designKey,
+  type DesignSubmission,
   toB64url,
   fromB64url,
   type HubCryptoKey,
@@ -207,6 +210,8 @@ const CONNECTOR_TASKS = "connectorTasks";
 const GEMINI_CONNECTOR = "geminiConnector";
 
 /** The last research keys seen (SHA-256 of title and report), to answer a repeated submission without sending it again. */
+/** What a Gemini connector submission did: where it went, or an error in words. */
+export type GeminiSubmitResult = { subId: string; pc: string; delivered: boolean; parts: number; duplicate: boolean } | { error: string };
 const RESEARCH_SEEN = "researchSeen";
 
 /** The Gemini connector as the hub keeps it: who made it and when it was last used (counts and times only). */
@@ -1636,12 +1641,28 @@ export class Hub {
    * @param sub - The checked submission (research-submit.ts `parseResearchSubmission`).
    * @returns Where it went and whether it was delivered now (or was a repeat), or an error in words.
    */
-  async submitResearch(sub: ResearchSubmission): Promise<{ subId: string; pc: string; delivered: boolean; parts: number; duplicate: boolean } | { error: string }> {
+  async submitResearch(sub: ResearchSubmission): Promise<GeminiSubmitResult> {
+    return this.sealToGeminiPc("research", await researchKey(sub), () => packResearch(sub), "The submission is too big even packed; shorten the report.");
+  }
+
+  /**
+   * The Gemini connector's `kesher_submit_design` (docs/GEMINI_MCP.md, "Designs"): the same path as
+   * {@link submitResearch} (sealed parts to the PC, queued while it is off, a repeat answered without sending), for a
+   * checked and sanitized design (design-submit.ts `parseDesignSubmission`). The PC tells it from research by its mark.
+   *
+   * @param d - The checked design.
+   * @returns Where it went and whether it was delivered now (or was a repeat), or an error in words.
+   */
+  async submitDesign(d: DesignSubmission): Promise<GeminiSubmitResult> {
+    return this.sealToGeminiPc("design", await designKey(d), () => packDesign(d), "The design is too big even packed; use fewer inline images or send the variants in separate calls.");
+  }
+
+  /** Seals packed parts to the Gemini connector's PC (see {@link submitResearch}); `what` names the rate limit and audit line. */
+  private async sealToGeminiPc(what: "research" | "design", key: string, pack: () => Promise<string[] | undefined>, tooBig: string): Promise<GeminiSubmitResult> {
     if (this.paused) return { error: "The hub is paused." };
     const row = this.geminiRow();
     const pc = row ? this.store.device(row.deviceId) : undefined;
     if (!row || !pc) return { error: "The Gemini connector is not set up (KesherAI › Settings › Kesher Cloud › Connect Gemini)." };
-    const key = await researchKey(sub);
     let seen: string[] = [];
     try {
       const x = JSON.parse(this.store.getSetting(RESEARCH_SEEN) ?? "[]") as unknown;
@@ -1650,22 +1671,23 @@ export class Hub {
       /* a broken list starts again */
     }
     if (seen.includes(key)) return { subId: key.slice(0, 16), pc: pc.name, delivered: false, parts: 0, duplicate: true };
-    if (!this.limits.take(`research:${row.deviceId}`, LIMITS.task)) return { error: "Too many research results in an hour; try again later." };
-    const parts = await packResearch(sub);
-    if (!parts) return { error: "The submission is too big even packed; shorten the report." };
+    if (!this.limits.take(`${what}:${row.deviceId}`, LIMITS.task)) return { error: `Too many ${what} submissions in an hour; try again later.` };
+    const parts = await pack();
+    if (!parts) return { error: tooBig };
     const hubKey = await this.ownKey();
     if (!hubKey) return { error: "The hub has no key yet." };
     const subId = randomB64url(12);
     const t = this.now();
     let delivered = true;
     for (const [part, data] of parts.entries()) {
+      // Designs ride the same sealed kind: the PC tells them apart by the mark inside the packed JSON.
       const env = await sealMessage({ from: "hub", to: pc.id, kind: "research_part" }, { type: "research_part", subId, part, parts: parts.length, data }, hubKey.privateKey, pc.publicKey);
       this.store.enqueue({ id: env.id, to: pc.id, from: "hub", kind: "research_part", expiresAt: t + env.ttl * 1000, env: JSON.stringify(env), createdAt: t + part });
       delivered = this.sockets.send(pc.id, { t: "deliver", env }) && delivered;
     }
     this.store.setSetting(RESEARCH_SEEN, JSON.stringify([...seen, key].slice(-50)));
     this.store.setSetting(GEMINI_CONNECTOR, JSON.stringify({ ...row, lastAt: t, submissions: row.submissions + 1 }));
-    this.audit("mcp-kesher_submit_research", { deviceId: pc.id });
+    this.audit(`mcp-kesher_submit_${what}`, { deviceId: pc.id });
     return { subId, pc: pc.name, delivered, parts: parts.length, duplicate: false };
   }
 

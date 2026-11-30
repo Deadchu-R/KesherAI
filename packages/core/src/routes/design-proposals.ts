@@ -1,0 +1,70 @@
+/**
+ * The routes of Gemini's screen designs (design-proposals.ts; docs/GEMINI_MCP.md, "Designs"): the list for the research
+ * library's "עיצובים מ-Gemini" view, each design's pictures and sanitized page, Accept / Reject / Needs changes, render
+ * again, and the design prompt for Research › Design prompt. Ids are checked by the store; nothing here takes a path.
+ */
+import type { FastifyInstance } from "fastify";
+import { designPrompt } from "@kesher/shared";
+import type { DesignProposals, ProposalState } from "../design-proposals.js";
+
+type Id = { Params: { id: string } };
+
+/**
+ * @param app - Fastify instance.
+ * @param store - The design proposals.
+ */
+export async function designProposalRoutes(app: FastifyInstance, store: DesignProposals): Promise<void> {
+  const fail = (reply: { code(n: number): { send(b: unknown): unknown } }, e: unknown) => reply.code((e as { statusCode?: number }).statusCode ?? 500).send({ error: (e as Error).message });
+
+  app.get("/api/design-proposals", async () => ({ items: await store.list(), candidates: store.candidatesDir }));
+
+  // The page as JSON (never served as a page on this origin): the interface shows it only in a sandboxed frame.
+  app.get<Id>("/api/design-proposals/:id/page", async (req, reply) => {
+    try {
+      const html = await store.page(req.params.id);
+      if (html === undefined) return reply.code(404).send({ error: "not found" });
+      return reply.header("cache-control", "no-store").send({ html });
+    } catch (e) {
+      return fail(reply, e);
+    }
+  });
+
+  app.get<{ Params: { id: string; vp: string } }>("/api/design-proposals/:id/shot/:vp", async (req, reply) => {
+    if (req.params.vp !== "desktop" && req.params.vp !== "phone") return reply.code(404).send({ error: "not found" });
+    try {
+      const png = await store.shot(req.params.id, req.params.vp);
+      if (!png) return reply.code(404).send({ error: "not found" });
+      return reply.type("image/png").header("cache-control", "private, max-age=3600").send(png);
+    } catch (e) {
+      return fail(reply, e);
+    }
+  });
+
+  app.post<Id & { Body: { state?: unknown; note?: unknown; task?: unknown } | null }>("/api/design-proposals/:id/decide", async (req, reply) => {
+    try {
+      const b = req.body ?? {};
+      return await store.decide(req.params.id, String(b.state ?? "") as ProposalState, { note: typeof b.note === "string" ? b.note : "", task: b.task === true });
+    } catch (e) {
+      return fail(reply, e);
+    }
+  });
+
+  app.post<Id>("/api/design-proposals/:id/render", async (req, reply) => {
+    try {
+      if (!(await store.read(req.params.id))) return reply.code(404).send({ error: "not found" });
+      void store.render(req.params.id);
+      return reply.code(202).send({ started: true });
+    } catch (e) {
+      return fail(reply, e);
+    }
+  });
+
+  // Research › Design prompt: the prompt to paste into Gemini (KesherAI's design rules, two variants, kesher_submit_design).
+  app.post<{ Body: { screen?: unknown; kind?: unknown; goal?: unknown; current?: unknown } | null }>("/api/design-proposals/prompt", async (req, reply) => {
+    const b = req.body ?? {};
+    const screen = typeof b.screen === "string" ? b.screen.trim() : "";
+    if (!screen) return reply.code(400).send({ error: "Name the screen or feature." });
+    const kind = b.kind === "change" ? "change" : "new";
+    return { prompt: designPrompt({ screen, kind, ...(typeof b.goal === "string" && b.goal.trim() ? { goal: b.goal } : {}), ...(kind === "change" && typeof b.current === "string" && b.current.trim() ? { current: b.current } : {}) }) };
+  });
+}

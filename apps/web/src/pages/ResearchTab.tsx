@@ -9,6 +9,8 @@
  * section is read as its own research). Settings: the research notifications toggle, the standing chats (any number,
  * picked from the recognised chats; each read by its new parts only, with "Read from here"), and how many of a standing
  * chat's last prompts are read per run.
+ *
+ * Design prompt (30.11): a prompt for a Gemini screen design with KesherAI's design rules (GeminiDesigns.tsx).
  */
 import { useEffect, useState } from "react";
 import { api } from "../api";
@@ -17,6 +19,7 @@ import { toast } from "../library";
 import { openInBrowser } from "../open-in-browser";
 import { refreshResearchWaiting } from "../research-waiting";
 import { MadeTasks, type MadeTask } from "./ResearchLibraryPage";
+import { DesignPromptCard } from "./GeminiDesigns";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -183,6 +186,8 @@ export function ResearchTab() {
         <button type="button" onClick={check}>🔄 {L("בדוק עכשיו", "Check now")}</button>
         <a className="button" href="#/research">📚 {L("ספריית מחקרים", "Research library")}</a>
       </div>
+
+      <DesignPromptCard />
 
       <h2>{L("ממתינים למחקר", "Waiting for research")} ({waiting.length})</h2>
       {!prompts && <p className="muted">{L("טוען…", "Loading…")}</p>}

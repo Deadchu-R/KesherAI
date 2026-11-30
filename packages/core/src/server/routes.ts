@@ -70,6 +70,7 @@ import { travelSavedRoutes } from "../routes/travel-saved.js";
 import { engineAsk } from "../tool-router.js";
 import { travelTools } from "../travel/index.js";
 import { geminiReaderRoutes } from "../routes/gemini-reader.js";
+import { designProposalRoutes } from "../routes/design-proposals.js";
 import type { buildTravel } from "../travel/index.js";
 import { webSearchCheckRoutes } from "../routes/web-search-check.js";
 import { hfTokenRoutes } from "../routes/hf-token.js";
@@ -205,6 +206,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await studyPlanRoutes(app, services);
   await ideasRoutes(app, services);
   await designRoutes(app, services);
+  if (services.designProposals) await designProposalRoutes(app, services.designProposals);
   await canvasRoutes(app, canvases, (convId) => library.summary(convId)?.title);
   await deckRoutes(app, deckStoreFor(join(paths.root, "decks")));
   {

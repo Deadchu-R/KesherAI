@@ -188,16 +188,45 @@ async function through(bytes: Uint8Array, stream: CompressionStream | Decompress
 }
 
 /**
- * Packs a checked submission for sealing: JSON, gzip, base64url, cut into parts of {@link RESEARCH_LIMITS.partChars}.
+ * Packs any JSON value for sealing: JSON, gzip, base64url, cut into parts of {@link RESEARCH_LIMITS.partChars}. The
+ * Gemini connector's two tools (research here, designs in design-submit.ts) share it.
+ *
+ * @param value - The value (a checked submission).
+ * @returns The parts in order (at most {@link RESEARCH_LIMITS.parts}), or undefined when it would take more.
+ */
+export async function packJson(value: unknown): Promise<string[] | undefined> {
+  const packed = toB64url(await through(new TextEncoder().encode(JSON.stringify(value)), new CompressionStream("gzip")));
+  const parts: string[] = [];
+  for (let i = 0; i < packed.length; i += RESEARCH_LIMITS.partChars) parts.push(packed.slice(i, i + RESEARCH_LIMITS.partChars));
+  return parts.length <= RESEARCH_LIMITS.parts ? parts : undefined;
+}
+
+/**
+ * Puts packed parts together again and parses the JSON (not checked: the caller runs its own parser on it).
+ *
+ * @param parts - The parts in order.
+ * @param maxBytes - The most bytes the unpacked JSON may have (a gzip bomb stops here).
+ * @returns The parsed value, or undefined when the parts are broken or too big.
+ */
+export async function unpackJson(parts: readonly string[], maxBytes: number): Promise<unknown> {
+  try {
+    if (!parts.length || parts.length > RESEARCH_LIMITS.parts || parts.some((p) => !/^[\w-]+$/.test(p) || p.length > RESEARCH_LIMITS.partChars)) return undefined;
+    const bytes = await through(fromB64url(parts.join("")), new DecompressionStream("gzip"));
+    if (bytes.length > maxBytes) return undefined;
+    return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Packs a checked submission for sealing ({@link packJson}).
  *
  * @param s - The checked submission.
  * @returns The parts in order (at most {@link RESEARCH_LIMITS.parts}), or undefined when it would take more.
  */
 export async function packResearch(s: ResearchSubmission): Promise<string[] | undefined> {
-  const packed = toB64url(await through(new TextEncoder().encode(JSON.stringify(s)), new CompressionStream("gzip")));
-  const parts: string[] = [];
-  for (let i = 0; i < packed.length; i += RESEARCH_LIMITS.partChars) parts.push(packed.slice(i, i + RESEARCH_LIMITS.partChars));
-  return parts.length <= RESEARCH_LIMITS.parts ? parts : undefined;
+  return packJson(s);
 }
 
 /**
@@ -207,14 +236,9 @@ export async function packResearch(s: ResearchSubmission): Promise<string[] | un
  * @returns The submission, or undefined when the parts are broken, too big or not a valid submission.
  */
 export async function unpackResearch(parts: readonly string[]): Promise<ResearchSubmission | undefined> {
-  try {
-    if (!parts.length || parts.length > RESEARCH_LIMITS.parts || parts.some((p) => !/^[\w-]+$/.test(p) || p.length > RESEARCH_LIMITS.partChars)) return undefined;
-    const bytes = await through(fromB64url(parts.join("")), new DecompressionStream("gzip"));
-    // A gzip bomb stops here: the checked JSON is never bigger than the body the hub read.
-    if (bytes.length > RESEARCH_LIMITS.bodyChars * 4) return undefined;
-    const r = parseResearchSubmission(JSON.parse(new TextDecoder().decode(bytes)));
-    return r.ok ? r.value : undefined;
-  } catch {
-    return undefined;
-  }
+  // A gzip bomb stops at four times the body the hub read: the checked JSON is never bigger.
+  const x = await unpackJson(parts, RESEARCH_LIMITS.bodyChars * 4);
+  if (x === undefined) return undefined;
+  const r = parseResearchSubmission(x);
+  return r.ok ? r.value : undefined;
 }

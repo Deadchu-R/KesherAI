@@ -4,11 +4,13 @@
  * short summary (the report's first paragraph, never the prompt); search; and the full report with its tasks and where
  * each stands in the task inbox; the prompt KesherAI sent stays hidden until "Show the prompt". Reads `GET /api/research` and
  * `GET /api/research/:id` (routes/gemini-reader.ts). Also opens inside the chat as an app page (page-surface.ts).
+ * `#/research/designs` is the "עיצובים מ-Gemini" view (GeminiDesigns.tsx): screen designs sent with kesher_submit_design.
  */
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale } from "../i18n";
 import { RichText } from "../RichText";
+import { GeminiDesigns } from "./GeminiDesigns";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -141,11 +143,12 @@ export function ResearchLibraryPage({ id }: { id?: string }) {
   return (
     <div className="page stack research-lib">
       <h1>📚 {L("מחקרים", "Research")}</h1>
-      {id ? <ReportView id={id} /> : (
+      {id === "designs" ? <GeminiDesigns /> : id ? <ReportView id={id} /> : (
         <>
           <div className="row wrap">
             <input className="grow" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={L("חיפוש…", "Search…")} aria-label={L("חיפוש מחקרים", "Search research")} />
             <a className="button" href="#/task-inbox">🔬 {L("בקשות מחקר", "Research prompts")}</a>
+            <a className="button" href="#/research/designs">🎨 {L("עיצובים מ-Gemini", "Designs from Gemini")}</a>
           </div>
           {!items && <p className="muted">{L("טוען…", "Loading…")}</p>}
           {items && !items.length && <p className="muted">{L("עוד אין מחקרים שמורים.", "No saved research yet.")}</p>}

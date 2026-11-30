@@ -1,0 +1,103 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { DESIGN_LIMITS, DESIGN_TOKENS, designPrompt, lockedPage, packDesign, parseDesignSubmission, sanitizeCss, sanitizeDesignHtml, unpackGeminiSubmission } from "./design-submit.js";
+import { packResearch } from "./research-submit.js";
+
+const design = (over: Record<string, unknown> = {}) => ({ title: "Research tab — variant A", screen: "Research tab", kind: "new", html: "<!doctype html><html dir=rtl><head><style>body{background:#121213}</style></head><body><main class=card>שלום</main></body></html>", notes: "Cards in a column.", ...over });
+
+test("sanitizer: scripts, frames and objects go with their content", () => {
+  const { html, removed } = sanitizeDesignHtml(`<p>a</p><script>alert(1)</script><SCRIPT src=x></SCRIPT ><iframe src="https://e.com"></iframe><object data=x>in</object><embed src=y><noscript><img src=x></noscript><template><b>t</b></template><p>b</p>`);
+  assert.equal(html, "<p>a</p><p>b</p>");
+  assert.equal(removed.scripts, 2);
+  assert.ok(removed.embeds >= 4);
+  // An unclosed script swallows the rest (nothing after it can run either).
+  assert.equal(sanitizeDesignHtml("<p>x</p><script>never closed <p>y</p>").html, "<p>x</p>");
+  // Broken nesting cannot rebuild a script tag.
+  assert.doesNotMatch(sanitizeDesignHtml("<scr<script>ipt>alert(1)</scr</script>ipt>").html, /<script/i);
+  assert.doesNotMatch(sanitizeDesignHtml("<svg><script>alert(1)</script><circle r=4 /></svg>").html, /script/i);
+});
+
+test("sanitizer: every on* attribute and javascript: address is removed, quotes cannot smuggle a tag", () => {
+  const { html, removed } = sanitizeDesignHtml(`<img src="data:image/png;base64,AAAA" onerror="alert(1)" ONLOAD=x/onclick=y><div onmouseover = 'z' title="a > b">t</div><a href="javascript:alert(1)">x</a><a href="&#106;avascript:alert(1)">y</a><svg><animate attributeName=href to="javascript:alert(1)"/></svg><button formaction="https://e.com">b</button>`);
+  assert.doesNotMatch(html, /\son\w+=/i);
+  assert.doesNotMatch(html, /javascript/i);
+  assert.doesNotMatch(html, /formaction/i);
+  assert.match(html, /<img src="data:image\/png;base64,AAAA">/);
+  assert.match(html, /<div title="a > b">t<\/div>/);
+  assert.ok(removed.handlers >= 3 && removed.scripts >= 3);
+  // The value stays inside one attribute even with quotes in it.
+  assert.equal(sanitizeDesignHtml(`<p title='x" onclick="alert(1)'>t</p>`).html, `<p title="x&quot; onclick=&quot;alert(1)">t</p>`);
+});
+
+test("sanitizer: remote addresses, links, meta refresh, base and CSS loads are removed; inline data images and # stay", () => {
+  const { html, removed } = sanitizeDesignHtml(`<link rel=stylesheet href="https://cdn.example/x.css"><meta http-equiv=refresh content="0;url=https://e.com"><base href="https://e.com/"><img src="https://e.com/a.png" srcset="https://e.com/b.png 2x"><img src="//e.com/c.png"><a href="#top">top</a><a href="https://e.com">out</a><video poster="http://e.com/p.jpg"></video><div style="background:url(https://e.com/bg.png);color:red">s</div><style>@import url("https://fonts.example/f.css");@font-face{src:url(https://e.com/f.woff2)}.a{background-image:image-set("https://e.com/x.png" 1x)}.b{background:u\\72l(https://e.com/y.png)}.c{background:url(data:image/png;base64,AAAA)}.i::before{content:"\\e900"}</style>`);
+  assert.doesNotMatch(html, /https?:|\/\/e\.com|<link|<meta|<base/i);
+  assert.match(html, /<a href="#top">/);
+  assert.match(html, /url\(data:image\/png;base64,AAAA\)/);
+  assert.match(html, /content:"\\e900"/, "icon escapes are kept");
+  assert.match(html, /color:red/);
+  assert.ok(removed.remote >= 9);
+  assert.equal(sanitizeCss("a{background:url('x.png')}"), "a{background:none}");
+});
+
+test("sanitizer: comments go, text and RTL Hebrew stay, stray < is escaped", () => {
+  const { html } = sanitizeDesignHtml(`<!-- <script>x</script> --><p dir="rtl">שלום 1 < 2</p><![CDATA[x]]>`);
+  assert.equal(html, `<p dir="rtl">שלום 1 &lt; 2</p>`);
+});
+
+test("lockedPage: the CSP that loads nothing goes first in the head", () => {
+  for (const page of ["<p>x</p>", "<html><body>x</body></html>", "<html><head><title>t</title></head><body>x</body></html>"]) {
+    const out = lockedPage(page);
+    assert.match(out, /http-equiv="Content-Security-Policy" content="default-src 'none';/);
+    assert.ok(out.indexOf("Content-Security-Policy") < (out.indexOf("<title>") < 0 ? Infinity : out.indexOf("<title>")));
+  }
+});
+
+test("parse: fields and limits are checked, pages sanitized, nothing cut silently", () => {
+  const ok = parseDesignSubmission(design({ html: "<main onclick=x>a</main><script>y</script>", variants: [{ label: "B", html: "<div>b<iframe></iframe></div>" }] }));
+  assert.ok(ok.ok);
+  assert.equal(ok.value.html, "<main>a</main>");
+  assert.equal(ok.value.variants?.[0]?.html, "<div>b</div>");
+  assert.equal(ok.removed.scripts, 1);
+  assert.equal(ok.removed.handlers, 1);
+  const bad = (over: Record<string, unknown>) => {
+    const r = parseDesignSubmission(design(over));
+    assert.ok(!r.ok, JSON.stringify(over).slice(0, 80));
+    return r.error;
+  };
+  assert.match(bad({ kind: "other" }), /kind/);
+  assert.match(bad({ extra: 1 }), /Unknown field/);
+  assert.match(bad({ title: "x".repeat(DESIGN_LIMITS.titleChars + 1) }), /title/);
+  assert.match(bad({ html: "x".repeat(DESIGN_LIMITS.htmlBytes + 1) }), /KB/);
+  assert.match(bad({ variants: [{ label: "B", html: "a" }, { label: "C", html: "a" }, { label: "D", html: "a" }] }), /At most/);
+  assert.match(bad({ html: "<script>only</script>" }), /nothing to show/);
+  assert.match(bad({ notes: undefined }), /notes/);
+});
+
+test("pack: a design and a research result share the parts and are told apart on the PC (checked again)", async () => {
+  const d = parseDesignSubmission(design());
+  assert.ok(d.ok);
+  const parts = await packDesign(d.value);
+  assert.ok(parts);
+  const back = await unpackGeminiSubmission(parts);
+  assert.equal(back?.kind, "design");
+  assert.deepEqual(back?.value, d.value);
+  const r = await packResearch({ title: "T", report_markdown: "R", sources: [], tasks: [] });
+  assert.equal((await unpackGeminiSubmission(r!))?.kind, "research");
+  assert.equal(await unpackGeminiSubmission(["!!"]), undefined);
+});
+
+test("design prompt: KesherAI's rules, RTL, both widths, two variants, ends with kesher_submit_design", () => {
+  const p = designPrompt({ screen: "Research tab", kind: "change", goal: "Show designs", current: "A list of prompts" });
+  for (const want of ["--bg: #121213", "--accent: #98a3ff", "dir=\"rtl\"", "390px", "1280px", "no orange glow", "2 variants", "A list of prompts", "16px", "999px"]) assert.ok(p.includes(want), want);
+  assert.match(p.trim().split("\n").pop()!, /^When done, call kesher_submit_design for each variant/);
+  assert.doesNotMatch(designPrompt({ screen: "X", kind: "new" }), /as it is now/);
+});
+
+test("design tokens: the prompt's colours are still apps/web/src/styles.css's :root tokens", () => {
+  const css = readFileSync(join(import.meta.dirname, "../../../apps/web/src/styles.css"), "utf8");
+  const root = css.slice(css.indexOf(":root {"), css.indexOf("}", css.indexOf(":root {")));
+  for (const [k, v] of Object.entries(DESIGN_TOKENS)) assert.ok(root.includes(`${k}: ${v};`), `${k} changed in styles.css: update DESIGN_TOKENS`);
+});

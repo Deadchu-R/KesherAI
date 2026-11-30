@@ -70,7 +70,7 @@ export function GeminiConnectorCard() {
   return (
     <div className="stack gemini-connector" dir="auto">
       <h3>✦ {L("מחבר Gemini (שליחת מחקרים)", "Gemini connector (research inbox)")}</h3>
-      <p className="small muted">{L("צ'אט מחקר ב-Gemini שולח את התוצאה ישר לקשר: דוח, מקורות ומשימות. לכתובת יש כלי אחד בלבד, kesher_submit_research: היא לא יכולה לקרוא, להפעיל או לאשר כלום.", "A Gemini research chat sends its result straight to KesherAI: report, sources and tasks. The address has one tool only, kesher_submit_research: it cannot read, run or approve anything.")}</p>
+      <p className="small muted">{L("צ'אט מחקר ב-Gemini שולח את התוצאה ישר לקשר: דוח, מקורות ומשימות. גם עיצובי מסכים נשלחים כך לבדיקה. לכתובת יש רק שני כלי שליחה, kesher_submit_research ו-kesher_submit_design: היא לא יכולה לקרוא, להפעיל או לאשר כלום.", "A Gemini research chat sends its result straight to KesherAI: report, sources and tasks. Screen designs come the same way for review. The address has only two send tools, kesher_submit_research and kesher_submit_design: it cannot read, run or approve anything.")}</p>
       <div className="row wrap small" role="status">
         <span className={`dot ${on ? "on" : "off"}`} aria-hidden="true" />
         <b className={off ? "danger" : ""}><bdi>{state}</bdi></b>

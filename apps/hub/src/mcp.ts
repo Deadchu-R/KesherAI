@@ -9,6 +9,7 @@
  */
 import { CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, mapConnectorText, redactLeaks, type ConnectorAnswer } from "../../../packages/shared/src/hub.js";
 import { parseResearchSubmission, RESEARCH_INPUT_SCHEMA } from "../../../packages/shared/src/research-submit.js";
+import { DESIGN_INPUT_SCHEMA, parseDesignSubmission, removedWords } from "../../../packages/shared/src/design-submit.js";
 import { agentsText, approvalsText, quotasText, taskText, tasksText } from "../../../packages/shared/src/connector-text.js";
 import { MCP_APP_MIME, VIEW_URIS, VIEWS } from "./connector-views.js";
 import { scrubSecrets } from "./diag.js";
@@ -360,9 +361,9 @@ export async function handleRpc(hub: Hub, msg: unknown, hubUrl: string, grantId:
   }
 }
 
-// ---- the Gemini connector: one tool, nothing else (docs/GEMINI_MCP.md) ----
+// ---- the Gemini connector: two submit-only tools, nothing else (docs/GEMINI_MCP.md) ----
 
-/** The Gemini connector's only tool. Its address cannot list, read, run or approve anything. */
+/** The Gemini connector's tools: send research, send a screen design. Its address cannot list, read, run or approve anything. */
 export const RESEARCH_TOOLS = [
   {
     name: "kesher_submit_research",
@@ -372,12 +373,20 @@ export const RESEARCH_TOOLS = [
     inputSchema: RESEARCH_INPUT_SCHEMA,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
+  {
+    name: "kesher_submit_design",
+    title: "Send a screen design to KesherAI",
+    description:
+      "Sends one screen design to the owner's KesherAI for review: a title, which screen it is for, new or change, one self-contained HTML page (inline CSS only; scripts, event handlers, frames and external URLs are removed), notes, and optionally more variants. KesherAI renders it to pictures (desktop and phone) and the owner accepts, rejects or asks for changes. Call it once per variant. This connector can only send; it cannot read or run anything.",
+    inputSchema: DESIGN_INPUT_SCHEMA,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
 ] as const;
 
 /**
- * One JSON-RPC message on the Gemini connector's address. Only `initialize`, `ping`, `tools/list` (one tool) and
- * `tools/call` of `kesher_submit_research`; every other tool name is "Unknown tool" and every other method "Method
- * not found", so this credential can never reach the hub's other tools.
+ * One JSON-RPC message on the Gemini connector's address. Only `initialize`, `ping`, `tools/list` (two tools) and
+ * `tools/call` of `kesher_submit_research` or `kesher_submit_design`; every other tool name is "Unknown tool" and every
+ * other method "Method not found", so this credential can never reach the hub's other tools.
  *
  * @param hub - The hub.
  * @param msg - The parsed body.
@@ -398,7 +407,7 @@ export async function handleResearchRpc(hub: Hub, msg: unknown): Promise<RpcAnsw
         protocolVersion: (MCP_VERSIONS as readonly string[]).includes(asked) ? asked : MCP_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "kesher-research", title: "KesherAI research inbox", version: "1.0.0" },
-        instructions: "KesherAI's research inbox. When a research is done, call kesher_submit_research once with the title, the whole report, the sources and the tasks. Nothing else is possible here.",
+        instructions: "KesherAI's research and design inbox. When a research is done, call kesher_submit_research once with the title, the whole report, the sources and the tasks. For a screen design, call kesher_submit_design once per variant with one self-contained HTML page. Nothing else is possible here.",
       });
     }
     case "ping":
@@ -406,8 +415,20 @@ export async function handleResearchRpc(hub: Hub, msg: unknown): Promise<RpcAnsw
     case "tools/list":
       return ok({ tools: RESEARCH_TOOLS });
     case "tools/call": {
-      if (params.name !== "kesher_submit_research") return rpcError(id, -32602, "Unknown tool.");
+      if (params.name !== "kesher_submit_research" && params.name !== "kesher_submit_design") return rpcError(id, -32602, "Unknown tool.");
       if (hub.paused) return ok(toolError("The hub is paused (hub page › Settings)."));
+      if (params.name === "kesher_submit_design") {
+        const d = parseDesignSubmission(params.arguments ?? {});
+        if (!d.ok) return ok(toolError(d.error));
+        const r = await hub.submitDesign(d.value);
+        if ("error" in r) return ok(toolError(r.error));
+        const removed = removedWords(d.removed);
+        const pages = 1 + (d.value.variants?.length ?? 0);
+        const text = r.duplicate
+          ? `Already received: "${d.value.title}" reached KesherAI before; nothing was sent again.`
+          : `Sent to KesherAI on "${r.pc}" (${r.delivered ? "delivered now" : "it is off; delivered when it is on, within 7 days"}): "${d.value.title}", ${pages} page${pages === 1 ? "" : "s"} for review.${removed ? ` Removed (not allowed): ${removed}.` : ""}`;
+        return ok(toolResult({ ok: true, duplicate: r.duplicate, delivered: r.delivered, pc: r.pc, text }));
+      }
       const checked = parseResearchSubmission(params.arguments ?? {});
       if (!checked.ok) return ok(toolError(checked.error));
       const r = await hub.submitResearch(checked.value);

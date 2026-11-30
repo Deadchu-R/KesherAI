@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { generateHubKeys, openEnvelope, unpackResearch, type HubFrame, type HubKeyPair, type SealedEnvelope } from "../../../packages/shared/src/hub.js";
+import { generateHubKeys, openEnvelope, unpackGeminiSubmission, unpackResearch, type HubFrame, type HubKeyPair, type SealedEnvelope } from "../../../packages/shared/src/hub.js";
 import { connectorRoute, GEMINI_PATH } from "./connector.js";
 import { Hub, isHubError, type DeviceSockets } from "./hub.js";
 import { MemoryStore } from "./store.js";
@@ -71,14 +71,14 @@ test("Gemini connector: only a PC makes it; the secret is shown once and only it
   assert.ok(!isHubError(status) && !("secret" in status));
 });
 
-test("scope: the Gemini address lists one tool and refuses every other tool and method; its secret opens nothing on /mcp", async () => {
+test("scope: the Gemini address lists its two submit tools and refuses every other tool and method; its secret opens nothing on /mcp", async () => {
   const { hub, pair } = await setup();
   const pc = await pair("pc", "Desk");
   const made = await hub.geminiConnector(pc.token, { action: "create" });
   assert.ok(!isHubError(made) && made.secret);
   const path = `${GEMINI_PATH}/${made.secret}`;
   const list = await rpc(hub, path, "tools/list");
-  assert.deepEqual(((list.data.result as { tools: Array<{ name: string }> }).tools).map((t) => t.name), ["kesher_submit_research"]);
+  assert.deepEqual(((list.data.result as { tools: Array<{ name: string }> }).tools).map((t) => t.name), ["kesher_submit_research", "kesher_submit_design"]);
   for (const name of ["kesher_tasks", "kesher_add_task", "kesher_task_action", "kesher_approve", "send_task", "list_devices"]) {
     const r = await rpc(hub, path, "tools/call", { name, arguments: {} });
     assert.equal((r.data.error as { message: string }).message, "Unknown tool.", name);
@@ -139,6 +139,37 @@ test("submit: validated, sealed to the PC in parts, queued while it is off, a re
   // Revoke: the address is gone at once.
   await hub.geminiConnector(pc.token, { action: "revoke" });
   assert.equal((await call(submission({ title: "Late" }))).status, 404);
+});
+
+test("design: checked and sanitized on the hub, sealed to the PC as parts it tells from research; a repeat is not sent again", async () => {
+  const { hub, store, pair } = await setup();
+  const pc = await pair("pc", "Desk");
+  const made = await hub.geminiConnector(pc.token, { action: "create" });
+  assert.ok(!isHubError(made) && made.secret);
+  const path = `${GEMINI_PATH}/${made.secret}`;
+  const call = (args: Record<string, unknown>) => rpc(hub, path, "tools/call", { name: "kesher_submit_design", arguments: args });
+  const design = { title: "Research tab — variant A", screen: "Research tab", kind: "new", notes: "Cards.", html: `<main onclick="steal()">שלום<img src="https://evil.example/t.png"></main><script>fetch("https://evil.example")</script>` };
+
+  const bad = await call({ ...design, kind: "maybe" });
+  assert.equal((bad.data.result as { isError: boolean }).isError, true);
+  assert.equal(store.queued(pc.id).length, 0);
+
+  const first = await call(design);
+  const res = first.data.result as { isError?: boolean; structuredContent: { delivered: boolean; text: string } };
+  assert.ok(!res.isError);
+  assert.match(res.structuredContent.text, /Removed \(not allowed\): 1 script, 1 event handler, 1 external address/);
+  const queued = store.queued(pc.id);
+  assert.ok(queued.length >= 1 && queued.every((q) => q.kind === "research_part"));
+  assert.ok(!JSON.stringify(queued).includes("Research tab"), "sealed");
+  const bodies = await Promise.all(queued.map((q) => openEnvelope(JSON.parse(q.env) as SealedEnvelope, pc.keys.privateKey, pc.hubKey)));
+  const parts = bodies.map((b) => (b.type === "research_part" ? b : undefined)).sort((a, b) => a!.part - b!.part);
+  const back = await unpackGeminiSubmission(parts.map((p) => p!.data));
+  assert.equal(back?.kind, "design");
+  assert.ok(back?.kind === "design" && back.value.html === "<main>שלום<img></main>");
+
+  const again = await call(design);
+  assert.equal((again.data.result as { structuredContent: { duplicate: boolean } }).structuredContent.duplicate, true);
+  assert.equal(store.queued(pc.id).length, queued.length);
 });
 
 test("revoking the PC also ends its Gemini connector", async () => {

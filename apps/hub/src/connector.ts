@@ -12,6 +12,7 @@ import { json, readJson } from "./http.js";
 import type { Hub } from "./hub.js";
 import { handleResearchRpc, handleRpc, MCP_VERSIONS } from "./mcp.js";
 import { RESEARCH_LIMITS } from "../../../packages/shared/src/research-submit.js";
+import { DESIGN_LIMITS } from "../../../packages/shared/src/design-submit.js";
 import { CONNECTOR, isOauthError, type AuthorizeParams } from "./oauth.js";
 import { LIMITS } from "./rate-limit.js";
 
@@ -37,20 +38,24 @@ export function isConnectorPath(path: string): boolean {
 
 /**
  * The Gemini connector's address (docs/GEMINI_MCP.md): `/mcp/gemini/<secret>`, or `/mcp/gemini` with
- * `Authorization: Bearer <secret>`. It is not an OAuth resource: the secret only opens `kesher_submit_research`.
+ * `Authorization: Bearer <secret>`. It is not an OAuth resource: the secret only opens `kesher_submit_research` and
+ * `kesher_submit_design`.
  */
 export const GEMINI_PATH = "/mcp/gemini";
 
+/** The largest body on the Gemini address: a design (its HTML) or a research report, whichever limit is higher. */
+const GEMINI_BODY = Math.max(RESEARCH_LIMITS.bodyChars, DESIGN_LIMITS.bodyChars);
+
 /**
- * Reads a JSON body of up to {@link RESEARCH_LIMITS.bodyChars} (a research report is bigger than other requests).
+ * Reads a JSON body of up to {@link GEMINI_BODY} (a research report or a design is bigger than other requests).
  *
  * @param req - The request.
  * @returns The object, or undefined when it is too big or not a JSON object.
  */
 async function readBigJson(req: Request): Promise<Record<string, unknown> | undefined> {
-  if (Number(req.headers.get("content-length") ?? 0) > RESEARCH_LIMITS.bodyChars) return undefined;
+  if (Number(req.headers.get("content-length") ?? 0) > GEMINI_BODY) return undefined;
   const text = await req.text();
-  if (text.length > RESEARCH_LIMITS.bodyChars) return undefined;
+  if (text.length > GEMINI_BODY) return undefined;
   try {
     const x = JSON.parse(text || "{}") as unknown;
     return x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : undefined;
@@ -140,7 +145,7 @@ export async function connectorRoute(req: Request, hub: Hub, ipHash: string): Pr
     const version = req.headers.get("mcp-protocol-version");
     if (version && !(MCP_VERSIONS as readonly string[]).includes(version)) return json({ error: "Unsupported MCP-Protocol-Version." }, 400);
     const body = await readBigJson(req);
-    if (!body) return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: `A JSON object (at most ${RESEARCH_LIMITS.bodyChars / 1024} KB) is needed.` } }, 400);
+    if (!body) return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: `A JSON object (at most ${GEMINI_BODY / 1024} KB) is needed.` } }, 400);
     const answer = await handleResearchRpc(hub, body);
     return answer ? json(answer) : new Response(null, { status: 202 });
   }

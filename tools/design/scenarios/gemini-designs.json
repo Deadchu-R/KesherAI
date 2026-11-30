@@ -1,0 +1,171 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-11-30T05:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/design-proposals",
+   "method": "GET",
+   "json": {
+    "items": [
+     {
+      "id": "d-20261130-a1b2c3",
+      "group": "g-20261130-0f0f0f",
+      "title": "לשונית מחקרים — וריאנט A",
+      "screen": "לשונית מחקרים",
+      "kind": "change",
+      "notes": "רשת כרטיסים: כל מחקר בכרטיס עם סטטוס, תאריך ומספר משימות.\nבטלפון עמודה אחת.",
+      "variant": "A",
+      "receivedAt": "2026-11-30T04:40:00Z",
+      "state": "new",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      }
+     },
+     {
+      "id": "d-20261130-d4e5f6",
+      "group": "g-20261130-0f0f0f",
+      "title": "לשונית מחקרים — וריאנט B",
+      "screen": "לשונית מחקרים",
+      "kind": "change",
+      "notes": "רשימה צפופה עם כפתור ראשי למעלה. נבנה בלי דפדפן ציור: תצוגה חיה מבודדת.",
+      "variant": "B",
+      "receivedAt": "2026-11-30T04:40:00Z",
+      "state": "changes",
+      "note": "הכפתורים קטנים מדי בטלפון",
+      "render": "no-browser"
+     },
+     {
+      "id": "d-20261129-0a0b0c",
+      "group": "g-20261129-1a1a1a",
+      "title": "מסך ספקים — וריאנט A",
+      "screen": "ספקים",
+      "kind": "new",
+      "notes": "טבלת מכסות.",
+      "variant": "A",
+      "receivedAt": "2026-11-29T18:00:00Z",
+      "state": "accepted",
+      "render": "done",
+      "task": "r-20261129-04"
+     }
+    ],
+    "candidates": "design-proposals/candidates"
+   }
+  },
+  {
+   "url": "**/api/design-proposals/d-20261130-d4e5f6/page",
+   "method": "GET",
+   "json": {
+    "html": "<!DOCTYPE html><html dir=\"rtl\" lang=\"he\"><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:\"><style>:root{--bg:#121213;--panel:#18181a;--panel-2:#1f1f22;--border:rgb(255 255 255/.07);--border-strong:rgb(255 255 255/.12);--text:#ededee;--muted:#94949c;--accent:#98a3ff;--accent-ink:#121213;--good:#6fd3a5}body{margin:0;padding:16px;background:var(--bg);color:var(--text);font:15px/1.5 Heebo,Rubik,system-ui,sans-serif}.bar{display:flex;gap:8px;align-items:center;margin-bottom:12px}.bar h1{font-size:18px;margin:0;flex:1}.btn{height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--border-strong);background:var(--panel-2);color:var(--text);display:inline-flex;align-items:center}.btn.p{background:var(--accent);color:var(--accent-ink);border:0;font-weight:600}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}.card{background:var(--panel);border:1px solid var(--border);border-radius:16px;padding:18px}.pill{display:inline-flex;padding:3px 10px;border-radius:999px;border:1px solid var(--border-strong);background:var(--panel-2);font-size:12.5px;color:var(--good)}.m{color:var(--muted);font-size:13px}</style></head><body><div class=\"bar\"><h1>מחקרים</h1><span class=\"btn p\">＋ מחקר חדש</span></div><div class=\"grid\"><div class=\"card\"><span class=\"pill\">הושלם</span><h3>שיבוט קול ל-TTS מקומי</h3><p class=\"m\">29.11 · 6 משימות · Gemini MCP</p><span class=\"btn\">לדוח</span></div><div class=\"card\"><span class=\"pill\">הושלם</span><h3>עלות תמונה לכל ספק</h3><p class=\"m\">28.11 · 4 משימות</p><span class=\"btn\">לדוח</span></div><div class=\"card\"><span class=\"pill\">הושלם</span><h3>זרימת התחברות של GitHub</h3><p class=\"m\">27.11 · 3 משימות</p><span class=\"btn\">לדוח</span></div></div></body></html>"
+   }
+  },
+  {
+   "url": "**/api/design-proposals/*/shot/desktop*",
+   "method": "GET",
+   "bodyBase64": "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",
+   "contentType": "image/png"
+  },
+  {
+   "url": "**/api/design-proposals/*/shot/phone*",
+   "method": "GET",
+   "bodyBase64": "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",
+   "contentType": "image/png"
+  },
+  {
+   "url": "**/api/design-proposals/prompt",
+   "method": "POST",
+   "json": {
+    "prompt": "KesherAI design: לשונית מחקרים\n\nDesign a new look for an existing KesherAI screen: \"לשונית מחקרים\"...\n\nDesign rules (follow them exactly; it must look like the rest of KesherAI):\n- Dark theme only. Use these CSS variables in :root and only these colours:\n  --bg: #121213;\n  --panel: #18181a;\n  --accent: #98a3ff;\n...\nMake 2 variants that differ in layout (not only colours): A and B.\n\nWhen done, call kesher_submit_design for each variant (title \"לשונית מחקרים — variant A\" / \"— variant B\", screen \"לשונית מחקרים\", kind \"change\", html, notes)."
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "ResearchGeminiDesigns",
+   "title": "מחקרים › עיצובים מ-Gemini: תמונת מחשב/טלפון לכל עיצוב, הערות, אשר / צריך שינויים / דחה, ומשימת בנייה",
+   "route": "#/research/designs",
+   "height": {
+    "desktop": 1900,
+    "phone": 2600
+   },
+   "steps": [
+    {
+     "wait": ".gdesign-card"
+    },
+    {
+     "waitMs": 800
+    }
+   ]
+  },
+  {
+   "id": "ResearchGeminiDesignsDecided",
+   "title": "מחקרים › עיצובים מ-Gemini: עיצובים שהוחלטו, מאושר עם משימת בנייה ותיקיית המועמדים למסמך העיצוב",
+   "route": "#/research/designs",
+   "height": {
+    "desktop": 1300,
+    "phone": 1700
+   },
+   "steps": [
+    {
+     "wait": ".gdesign-card"
+    },
+    {
+     "click": ".gdesigns > .row > button:nth-of-type(2)"
+    },
+    {
+     "wait": ".gdesign-accepted"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "ResearchDesignPrompt",
+   "title": "משימות › מחקרים: בקשת עיצוב ל-Gemini עם כללי העיצוב של KesherAI, שני וריאנטים ושליחה עם kesher_submit_design",
+   "route": "#/task-inbox?research",
+   "height": {
+    "desktop": 1400,
+    "phone": 2000
+   },
+   "steps": [
+    {
+     "wait": ".design-prompt"
+    },
+    {
+     "click": ".design-prompt summary"
+    },
+    {
+     "fill": ".design-prompt input:not([type])",
+     "value": "לשונית מחקרים"
+    },
+    {
+     "click": ".design-prompt label:nth-of-type(2) input"
+    },
+    {
+     "fill": ".design-prompt textarea >> nth=1",
+     "value": "שורת חיפוש, רשימת בקשות ממתינות, צ'אטים של Gemini"
+    },
+    {
+     "click": ".design-prompt button.primary"
+    },
+    {
+     "wait": ".design-prompt pre"
+    },
+    {
+     "top": ".design-prompt"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  }
+ ]
+}
