@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261130-73 | Gemini research: Remote MCP servers with full OAuth 2.1… | [r-20261130-73.md](r-20261130-73.md) |
 | r-20261130-70 | Gemini research: What to research next — pick the next… | [r-20261130-70.md](r-20261130-70.md) |
 | r-20261130-57 | Gemini research: Approvals from a Wear OS watch for a… | [r-20261130-57.md](r-20261130-57.md) |
 | r-20261130-51 | Gemini research: Remote control of a PC with several… | [r-20261130-51.md](r-20261130-51.md) |
