@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { lstat, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { DataPaths, KesherConfig } from "../config.js";
 import { ComponentUpdates, type PluginProject } from "../component-updates.js";
@@ -83,7 +83,12 @@ export function buildComponents(p: { config: KesherConfig; appVersion: () => str
       const src = linkSourceFile();
       if (!src) return;
       const text = await readFile(src, "utf8");
-      for (const x of list) await writeFile(join(x.path, LINK_IN_PROJECT), text);
+      for (const x of list) {
+        // Only the plain file KesherAI put there: a link would make this write land outside the project (scan 30.11).
+        const target = join(x.path, LINK_IN_PROJECT);
+        if (!(await lstat(target).catch(() => undefined))?.isFile()) throw new Error(`${x.name}: KesherLink.cs is not a plain file; not updated.`);
+        await writeFile(target, text);
+      }
     },
   });
   // Godot: the addon's plugin.cfg carries its version; any Godot editor running (or connected) waits.

@@ -6,7 +6,8 @@
  * it through the device link (with that computer's token) and check the sha512
  * as they do for GitHub.
  */
-import { existsSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { createReadStream, existsSync, readFileSync } from "node:fs";
 import { copyFile, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 
@@ -103,22 +104,33 @@ export async function keepPrevious(feedDir: string, prevDir: string, running: st
   await mkdir(prevDir, { recursive: true });
   for (const f of await readdir(prevDir)) if (f !== file.name) await rm(join(prevDir, f), { force: true });
   await copyFile(join(feedDir, file.name), join(prevDir, file.name));
-  await writeFile(join(prevDir, "previous.json"), JSON.stringify({ version: feed.version, name: file.name }));
+  // The feed's sha512 goes with it: the rollback runs the file only when it still matches (security scan 30.11).
+  await writeFile(join(prevDir, "previous.json"), JSON.stringify({ version: feed.version, name: file.name, ...(file.sha512 ? { sha512: file.sha512 } : {}) }));
   return true;
+}
+
+/** The sha512 of a file, base64 (as electron-builder's feeds write it), read in pieces. */
+async function sha512Of(file: string): Promise<string> {
+  const h = createHash("sha512");
+  for await (const chunk of createReadStream(file)) h.update(chunk as Buffer);
+  return h.digest("base64");
 }
 
 /**
  * The previous installer kept by {@link keepPrevious}.
  *
  * @param prevDir - Where it is kept.
- * @returns Its version and full path, or undefined when none is kept.
+ * @returns Its version and full path, or undefined when none is kept (or it no longer matches its sha512).
  */
 export async function readPrevious(prevDir: string): Promise<{ version: string; file: string } | undefined> {
   try {
-    const p = JSON.parse(await readFile(join(prevDir, "previous.json"), "utf8")) as { version?: unknown; name?: unknown };
+    const p = JSON.parse(await readFile(join(prevDir, "previous.json"), "utf8")) as { version?: unknown; name?: unknown; sha512?: unknown };
     if (typeof p.version !== "string" || typeof p.name !== "string" || !safeFeedFile(p.name)) return undefined;
     const file = join(prevDir, p.name);
-    return existsSync(file) ? { version: p.version, file } : undefined;
+    if (!existsSync(file)) return undefined;
+    // A kept installer that no longer matches its release's fingerprint is never run (copies kept before 30.11 have none).
+    if (typeof p.sha512 === "string" && (await sha512Of(file)) !== p.sha512) return undefined;
+    return { version: p.version, file };
   } catch {
     return undefined;
   }
