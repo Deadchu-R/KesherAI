@@ -9,6 +9,7 @@ import { RECOMMENDED_MODELS, ROUTER_MODEL, checkLoadSettings, samplingSummary, s
 import { detectHardware, detectHardwareCached, estimatePerformance, listHubFiles } from "@kesher/downloads";
 import type { KesherServices } from "../services.js";
 import { enginePlatform, findLlamaRelease, vulkanIcds, waitForDownload, type LoadKind, type LoadReason } from "../llamacpp.js";
+import { LLAMA_PROFILES, healthStatus, nvidiaVram, profileStatuses, startProfile, type LlamaProfile, type RunningProfile } from "../llama-profiles.js";
 import { insideAny, looksLikeGguf, matchRecommended, scanComputer, scanFolder, type FoundModel } from "../model-scan.js";
 import { bySpeed, planGpus, type Gpu } from "../gpus.js";
 import { RECOMMENDED_VIDEO_MODEL, comfyWanStatus, ensureImageModel, ensureVideoModel, setupComfyWan, videoStatus } from "../sdcpp.js";
@@ -187,6 +188,58 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
   });
 
   app.get("/api/engines/llamacpp", async () => ({ ...s.engine.status(), fitTargetMiB: s.config.engines.fitTargetMiB ?? 2048, lastModel: s.config.engines.lastModel ? basename(s.config.engines.lastModel) : null }));
+
+  /**
+   * The two provisioned llama-server profiles (docs/llama-profiles.md): a GPU server on 8080 (FlashAttention, all
+   * layers on the card, q8_0 KV cache) and a CPU gate on 8081 (no layers, 12 threads), each with its own `/health`
+   * while the other runs. They are started by hand from here, never by the chat.
+   */
+  const running: Partial<Record<LlamaProfile["id"], RunningProfile>> = {};
+  const profileModel: Partial<Record<LlamaProfile["id"], string>> = {};
+  const stopProfile = (id: LlamaProfile["id"]) => {
+    running[id]?.stop();
+    delete running[id];
+  };
+  app.addHook("onClose", async () => LLAMA_PROFILES.forEach((p) => stopProfile(p.id)));
+  /** Both profiles' state now: their `/health` answers and the card's memory (nvidia-smi). */
+  const profileState = async () => ({
+    profiles: await Promise.all(
+      LLAMA_PROFILES.map(async (p) => ({
+        id: p.id,
+        port: p.port,
+        role: p.role,
+        args: [...p.args],
+        modelPath: profileModel[p.id] ?? null,
+        running: !!running[p.id],
+        health: await healthStatus(p.port),
+      })),
+    ),
+    vram: (await nvidiaVram()) ?? null,
+  });
+  app.get("/api/engines/llama-profiles", async () => profileState());
+  app.post<{ Params: { id: LlamaProfile["id"] }, Body: { modelPath: string } }>("/api/engines/llama-profiles/:id/start", async (req, reply) => {
+    const profile = LLAMA_PROFILES.find((p) => p.id === req.params.id);
+    if (!profile) return reply.code(404).send({ error: `There is no ${req.params.id} profile` });
+    if (running[profile.id]) return reply.code(409).send({ error: `The ${profile.id} profile is already running on port ${profile.port}.` });
+    const binary = s.engine.status().binaryPath;
+    if (!binary) return reply.code(409).send({ error: "Install the engine first (Models → Chat)." });
+    const path = req.body?.modelPath ?? "";
+    if (!allowedModelPath(s, path)) return reply.code(400).send({ error: "Only models in KesherAI's models folder or a folder you added can be loaded" });
+    if (!(await looksLikeGguf(path))) return reply.code(400).send({ error: "Only GGUF files load in the engine" });
+    const started = await startProfile(profile, binary, path);
+    if (started instanceof Error) return reply.code(500).send({ error: started.message });
+    running[profile.id] = started;
+    profileModel[profile.id] = path;
+    return profileState();
+  });
+  app.post<{ Params: { id: LlamaProfile["id"] } }>("/api/engines/llama-profiles/:id/stop", async (req, reply) => {
+    if (!LLAMA_PROFILES.some((p) => p.id === req.params.id)) return reply.code(404).send({ error: `There is no ${req.params.id} profile` });
+    stopProfile(req.params.id);
+    return profileState();
+  });
+  /** Both `/health` answers at once: 200 and 200 means the two servers run side by side. */
+  app.get("/api/engines/llama-profiles/health", async () => ({ statuses: await profileStatuses() }));
+
 
   /**
    * "Check the graphics card": what KesherAI sees and which engine build it uses, in one place, to read out or
