@@ -58,6 +58,7 @@ import { deriveHmacKey, issueDeviceToken, SIGNED_TOKEN_PREFIX, verifyDeviceToken
 import { ownerCheck, type GoogleClaims } from "./google.js";
 import { ConnectorAuth } from "./oauth.js";
 import { LIMITS, RateLimiter } from "./rate-limit.js";
+import { GeminiTrace, type GeminiTraceEntry } from "./gemini-trace.js";
 import { HubStorageError, storageCode } from "./storage-guard.js";
 import { MemoryStore, type AuditRow, type DeviceRow, type HubStore, type QueuedRow } from "./store.js";
 import { cleanPushSub, PUSH, sendPush, type StoredPushSub, type VapidKeys } from "./web-push.js";
@@ -252,6 +253,8 @@ export interface GeminiConnectorStatus {
   createdAt?: number;
   lastAt?: number;
   submissions: number;
+  /** Gemini's last connection attempts (shapes only; only in the `status` answer to the connector's PC). */
+  trace?: GeminiTraceEntry[];
 }
 
 /** One task the Claude connector sent, as the hub remembers it. */
@@ -285,6 +288,8 @@ export class Hub {
   private ownJwk?: string;
   /** The Claude connector's OAuth (oauth.ts): registered clients, codes and "Connected apps". */
   readonly connector: ConnectorAuth;
+  /** Gemini's last connection attempts, as shapes only (gemini-trace.ts); shown to the Gemini connector's PC. */
+  readonly geminiTrace: GeminiTrace;
   private readonly schedule: (fn: () => void, ms: number) => void;
   /**
    * Live agent activity, in memory only (see {@link WRITE_PACE}). Order numbers start at the wake-up time in ms, so a
@@ -337,6 +342,7 @@ export class Hub {
       });
     this.agentRing = new MemoryStore(this.now());
     this.connector = new ConnectorAuth(this.store, this.now, (action, grantId) => this.audit(action, grantId ? { deviceId: grantId } : {}));
+    this.geminiTrace = new GeminiTrace(this.store, this.now);
     this.migrateOnce();
   }
 
@@ -1656,7 +1662,11 @@ export class Hub {
       this.store.setSetting(RESEARCH_AGENTS, undefined);
       return this.geminiStatus(d.id);
     }
-    if (action === "status") return this.geminiStatus(d.id);
+    if (action === "status") {
+      // Gemini's last attempts go to the connector's PC (or any PC while there is none): shapes only, no secrets.
+      const row = this.geminiRow();
+      return { ...this.geminiStatus(d.id), ...(!row || row.deviceId === d.id ? { trace: this.geminiTrace.list() } : {}) };
+    }
     return fail(400, "action must be create, revoke or status.");
   }
 

@@ -497,6 +497,30 @@ export class ConnectorAuth {
   }
 
   /**
+   * The audience of an access token's connection, also when the token expired (for the Gemini trace: which requests
+   * are Gemini's). Nothing is written.
+   *
+   * @param bearer - The `Authorization: Bearer` value.
+   * @returns Its audience, or undefined for an unknown or revoked token.
+   */
+  async tokenAudience(bearer: string): Promise<Audience | undefined> {
+    if (!bearer.startsWith("kc_") || bearer.length > 100) return undefined;
+    const g = this.store.grantByAccess(await sha256Hex(bearer));
+    return g ? grantAudience(g) : undefined;
+  }
+
+  /**
+   * A registered client's audience, for the Gemini trace.
+   *
+   * @param id - The client id.
+   * @returns Its audience, or undefined when it is unknown.
+   */
+  clientAudienceOf(id: string): Audience | undefined {
+    const c = id && id.length <= 100 ? this.store.oauthClient(id) : undefined;
+    return c ? clientAudience(c) : undefined;
+  }
+
+  /**
    * The connection an access token belongs to, unless it expired, was revoked or is for the other audience (checked
    * on every MCP request: a Gemini token is refused on `/mcp`, a full-connector token on `/mcp/gemini`).
    *

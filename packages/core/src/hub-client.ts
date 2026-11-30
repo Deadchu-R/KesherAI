@@ -1527,14 +1527,15 @@ export class HubClient {
    * @returns The status; after create also the address to paste into Gemini (shown once). An error in words when the
    *   PC is not paired or the hub refused.
    */
-  async geminiConnector(action: "create" | "revoke" | "status"): Promise<{ on: boolean; mine: boolean; createdAt?: number; lastAt?: number; submissions: number; url?: string } | { error: string }> {
+  async geminiConnector(action: "create" | "revoke" | "status"): Promise<{ on: boolean; mine: boolean; createdAt?: number; lastAt?: number; submissions: number; url?: string; trace?: GeminiTraceRow[] } | { error: string }> {
     if (!this.s.token || !this.s.url) return { error: "Pair this PC with Kesher Cloud first." };
     const r = await this.post("/api/gemini-connector", { action }, this.s.token).catch((e: Error) => ({ status: 0, data: { error: e.message } as Record<string, unknown> }));
     if (r.status !== 200) return { error: typeof r.data.error === "string" ? r.data.error.slice(0, 200) : `The hub answered ${r.status}.` };
     const d = r.data;
     const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
     const url = typeof d.url === "string" && /^https:\/\/[^\s]+\/mcp\/gemini\/[\w-]+$/.test(d.url) ? d.url : undefined;
-    return { on: d.on === true, mine: d.mine === true, ...(num(d.createdAt) ? { createdAt: num(d.createdAt) } : {}), ...(num(d.lastAt) ? { lastAt: num(d.lastAt) } : {}), submissions: num(d.submissions) ?? 0, ...(url ? { url } : {}) };
+    const trace = geminiTrace(d.trace);
+    return { on: d.on === true, mine: d.mine === true, ...(num(d.createdAt) ? { createdAt: num(d.createdAt) } : {}), ...(num(d.lastAt) ? { lastAt: num(d.lastAt) } : {}), submissions: num(d.submissions) ?? 0, ...(url ? { url } : {}), ...(trace ? { trace } : {}) };
   }
 
   /** The last outbox published (its content without rev and time), so an unchanged one is not sent again. */
@@ -1885,4 +1886,29 @@ export function askNoteOf(pending: readonly PendingApproval[], now: number): Hub
 export function toHubApproval(a: PendingApproval): HubApproval {
   const at = a.at ? Date.parse(a.at) : NaN;
   return { requestId: a.requestId, conversationId: a.conversationId, title: a.title, tool: a.tool, ...(a.who ? { who: a.who } : {}), reason: a.reason, preview: a.preview, kind: a.kind ?? "tool", forWhile: a.forWhile === true, at: Number.isFinite(at) ? at : 0 };
+}
+
+/** One of Gemini's last connection attempts as the hub traced it (apps/hub/src/gemini-trace.ts): shapes only. */
+export type GeminiTraceRow = Record<string, string | number | boolean>;
+
+/**
+ * Checks the hub's Gemini trace before it is shown: at most 30 rows, plain fields only, short texts.
+ *
+ * @param v - The hub's `trace` field.
+ * @returns The rows, or undefined when there is none.
+ */
+export function geminiTrace(v: unknown): GeminiTraceRow[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const rows: GeminiTraceRow[] = [];
+  for (const x of v.slice(-30)) {
+    if (!x || typeof x !== "object") continue;
+    const row: GeminiTraceRow = {};
+    for (const [k, val] of Object.entries(x as Record<string, unknown>).slice(0, 30)) {
+      if (!/^[a-zA-Z]{1,20}$/.test(k)) continue;
+      if (typeof val === "string") row[k] = val.slice(0, 200);
+      else if ((typeof val === "number" && Number.isFinite(val)) || typeof val === "boolean") row[k] = val;
+    }
+    rows.push(row);
+  }
+  return rows;
 }

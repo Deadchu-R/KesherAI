@@ -14,7 +14,62 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const when = (ms?: number) => (ms ? new Date(ms).toLocaleString(getLocale() === "he" ? "he-IL" : "en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) : "—");
 
 /** The hub's view of the connector, or why it could not be asked. */
-type HubStatus = { on: boolean; mine: boolean; createdAt?: number; lastAt?: number; submissions: number } | { error: string };
+type HubStatus = { on: boolean; mine: boolean; createdAt?: number; lastAt?: number; submissions: number; trace?: TraceRow[] } | { error: string };
+
+/** One of Gemini's last connection attempts as the hub traced it (apps/hub/src/gemini-trace.ts): shapes only. */
+type TraceRow = Partial<Record<"step" | "method" | "path" | "error" | "reason" | "wwwAuth" | "redirect" | "auth" | "accept" | "contentType" | "mcpVersion" | "originHost" | "ua" | "rpc" | "tool" | "params" | "why", string>> & { at?: number; status?: number; session?: boolean };
+
+/** The technical details of one attempt, in one line (left to right). */
+function traceDetails(t: TraceRow): string {
+  const parts = [
+    t.rpc && `rpc=${t.rpc}${t.tool ? `(${t.tool})` : ""}`,
+    t.params,
+    t.auth && `auth=${t.auth}`,
+    t.wwwAuth && `www-auth=${t.wwwAuth}`,
+    t.redirect && `→ ${t.redirect}`,
+    t.mcpVersion && `mcp-version=${t.mcpVersion}`,
+    t.session && "session-id",
+    t.accept && `accept=${t.accept}`,
+    t.contentType && `type=${t.contentType}`,
+    t.originHost && `origin=${t.originHost}`,
+    t.ua && `ua=${t.ua}`,
+    t.why && `(${t.why})`,
+  ];
+  return parts.filter(Boolean).join(" · ");
+}
+
+/** Gemini's last connection attempts, newest first, folded by default (works the same on the phone). */
+function TraceList({ rows }: { rows: TraceRow[] }) {
+  const list = [...rows].reverse();
+  return (
+    <details className="gemini-trace">
+      <summary className="muted small">{L("ניסיונות חיבור אחרונים", "Recent connection attempts")} ({rows.length})</summary>
+      {list.length === 0 ? (
+        <p className="small muted">{L("עוד לא נרשם ניסיון חיבור של Gemini.", "No Gemini connection attempt was recorded yet.")}</p>
+      ) : (
+        <ol className="gemini-trace-list small">
+          {list.map((t, i) => {
+            const bad = typeof t.status === "number" && (t.status < 200 || t.status >= 400);
+            return (
+              <li key={`${t.at ?? 0}-${i}`} dir="ltr">
+                <div className="row wrap">
+                  <bdi className="muted">{when(t.at)}</bdi>
+                  <b>{t.step ?? "?"}</b>
+                  <bdi>{t.method} {t.path}</bdi>
+                  <b className={bad ? "danger" : ""}>{t.status ?? "?"}</b>
+                  {t.error && <bdi className="danger">{t.error}</bdi>}
+                </div>
+                {t.reason && <div><bdi>{t.reason}</bdi></div>}
+                <div className="muted gemini-trace-details">{traceDetails(t)}</div>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      <p className="small muted">{L("רק צורת הבקשות נשמרת (בלי טוקנים, קודים, כתובת סודית או IP), 30 האחרונות.", "Only the requests' shape is kept (no tokens, codes, secret address or IP), the last 30.")}</p>
+    </details>
+  );
+}
 
 /** What `GET /api/gemini-connector` answers. */
 interface ConnectorData {
@@ -92,6 +147,7 @@ export function GeminiConnectorCard() {
           </div>
         </div>
       )}
+      {!off && hub.trace && <TraceList rows={hub.trace} />}
       <div className="row wrap">
         <button type="button" className={on ? "" : "primary"} disabled={busy || off} onClick={() => (!on || confirm(L("ליצור כתובת חדשה? הכתובת הקודמת תפסיק לעבוד, וצריך להדביק את החדשה ב-Gemini.", "Make a new address? The old one stops working and the new one must be pasted into Gemini."))) && void act("create")}>
           {on ? L("כתובת חדשה", "New address") : L("חבר את Gemini", "Connect Gemini")}

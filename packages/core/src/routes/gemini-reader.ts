@@ -31,6 +31,16 @@ export async function geminiReaderRoutes(app: FastifyInstance, reader: GeminiRea
     const status = h ? await h.geminiConnector("status").catch((e: Error) => ({ error: e.message })) : { error: "Kesher Cloud is off." };
     return { hub: status, saved: v.connector ?? null };
   });
+  // Gemini's last connection attempts on the hub (shapes only, no secrets), for debugging from this computer.
+  app.get("/api/gemini-connector/trace", async (req, reply) => {
+    if (!isLocalRequest(req)) return reply.code(403).send({ error: "Read the Gemini trace from the computer that runs KesherAI." });
+    const h = hub();
+    if (!h) return reply.code(409).send({ error: "Kesher Cloud is off." });
+    const r = await h.geminiConnector("status").catch((e: Error) => ({ error: e.message }));
+    if ("error" in r) return reply.code(502).send(r);
+    reply.header("cache-control", "no-store");
+    return { trace: r.trace ?? [] };
+  });
   app.post<{ Body: { action?: unknown } }>("/api/gemini-connector", async (req, reply) => {
     const action = req.body?.action;
     if (action !== "create" && action !== "revoke") return reply.code(400).send({ error: "action must be create or revoke." });

@@ -24,6 +24,7 @@
 import { cleanDeviceKind, cleanOptIn, type HubFrame } from "../../../packages/shared/src/hub.js";
 import { CachedStore } from "./cached-store.js";
 import { fireClaudeTask } from "./claude-cloud.js";
+import type { TraceLookup } from "./gemini-trace.js";
 import { connectorOwnerRoute, connectorRoute, GEMINI_PATH, isConnectorPath } from "./connector.js";
 import { cfGlobals, upgradeResponse, type CfWebSocket, type DurableObjectState, type HubEnvBindings } from "./cf.js";
 import { DiagRing, diagPath } from "./diag.js";
@@ -162,6 +163,12 @@ export class HubObject {
     return json({ ...this.diag.snapshot(), usage: this.usage.snapshot() });
   }
 
+  /** What the Gemini trace asks the hub: a client's and a token's audience. */
+  private readonly traceLookup: TraceLookup = {
+    clientAudience: (id) => this.hub.connector.clientAudienceOf(id),
+    tokenAudience: (bearer) => this.hub.connector.tokenAudience(bearer),
+  };
+
   /** {@link fetch}'s routing (storage errors are turned into 503 answers there). */
   private async route(req: Request): Promise<Response> {
     const url = new URL(req.url);
@@ -209,7 +216,11 @@ export class HubObject {
       return upgradeResponse(pair[0]);
     }
 
-    if (isConnectorPath(path)) return (await connectorRoute(req, this.hub, await this.hub.ipHash(ip))) ?? json({ error: "Not found." }, 404);
+    if (isConnectorPath(path)) {
+      // Gemini's requests leave their shape (never a secret) in the trace its PC can read (gemini-trace.ts).
+      const ipHash = await this.hub.ipHash(ip);
+      return this.hub.geminiTrace.around(req, this.traceLookup, async () => (await connectorRoute(req, this.hub, ipHash)) ?? json({ error: "Not found." }, 404));
+    }
 
     if (req.method === "POST" && path === "/api/pair/start") return answer(await this.hub.pairStart(ip, (await readJson(req)) ?? {}));
     if (req.method === "POST" && path === "/api/pair/poll") return answer(await this.hub.pairPoll(ip, (await readJson(req))?.pollSecret));
@@ -247,7 +258,8 @@ export class HubObject {
     }
     if (path === "/api/pair/check") return answer(await this.hub.pairPeek(body.code));
     if (path === "/api/pair/approve") return answer(await this.hub.pairApprove(body.code, body.name));
-    const conn = await connectorOwnerRoute(path, body, this.hub, url.origin);
+    // The consent of a Gemini client is a step of Gemini's trace (shapes only).
+    const conn = path === "/api/oauth/decide" ? await this.hub.geminiTrace.around(req, this.traceLookup, async () => (await connectorOwnerRoute(path, body, this.hub, url.origin))!, body) : await connectorOwnerRoute(path, body, this.hub, url.origin);
     if (conn) return conn;
     const revoke = /^\/api\/devices\/([\w-]{1,64})\/revoke$/.exec(path);
     if (revoke) return this.hub.revoke(revoke[1]!) ? json({ ok: true }) : json({ error: "No such device." }, 404);

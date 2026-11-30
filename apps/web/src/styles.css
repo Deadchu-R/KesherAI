@@ -1677,6 +1677,9 @@ body[style*="gradient"] .sidebar { background: color-mix(in srgb, var(--bg) 55%,
 /* The Gemini connector card (GeminiConnectorCard.tsx): the long address shrinks and scrolls inside its box on a phone. */
 .gemini-connector { border-top: 1px solid var(--border); padding-top: 10px; }
 .gemini-connector-url input { min-width: 0; font-family: ui-monospace, monospace; font-size: 12px; }
+.gemini-trace-list { margin: 6px 0; padding-inline-start: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow-y: auto; }
+.gemini-trace-list li { border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; text-align: left; overflow-wrap: anywhere; }
+.gemini-trace-details { font-family: ui-monospace, monospace; font-size: 11px; }
 .tg-steps { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 4px; }
 .tg-pair { display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: var(--radius); background: var(--accent-soft); }
 .tg-code { align-self: flex-start; font-size: 20px; padding: 6px 12px; border-radius: var(--radius-sm); background: var(--panel); letter-spacing: 0.04em; user-select: all; }
