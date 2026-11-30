@@ -133,7 +133,36 @@ report itself arrives as any submission does; its `research_id` marks its prompt
 **Limits:** agent letters A–H within the configured count (anything else is a tool error), only the `agent` field,
 30 pulls an hour for all agents together, outbox at most 10 prompts of 6,000 characters and an ending of 4,000.
 
-**Fallback (not built):** if Gemini's scheduled actions cannot call custom MCP tools, the queue can be a Google Drive
+**Scheduled runs have no tools (found 30.11): the plain-text pull address.** Gemini's scheduled actions run without
+custom MCP apps ("The KesherAI connector tools … are not available in this session"); manual chats do have them. So
+the scheduled action does not call a tool. It opens the agent's own link and writes the report in its chat, and the
+PC's Gemini reader reads it from there:
+
+- **Hub:** `GET https://<hub>/g/<secret>/<agent>` (long form `https://<hub>/mcp/gemini/<secret>/next/<agent>`), the same
+  secret as the connector's address, answers `text/plain` (`Cache-Control: no-store`, `X-Robots-Tag: noindex`): the
+  agent's next prompt from the same `pullNext` lease as `kesher_next_research` (the same prompt again until it is done,
+  one lease per agent), with the first line `KESHER-RESEARCH-ID: <id>` and how to answer: the whole report in the chat,
+  starting with the line `KesherAI#<n> <title>` and the id line, ending with the Tasks section (shared
+  research-agents.ts `agentTextPrompt`). Idle (or the hub paused, or an error in words): `idle: … Reply only "idle".`
+  A wrong secret is a plain 404; `HEAD` takes no lease; the address's rate limit and the 30 pulls an hour apply; the
+  trace keeps only `/g/<secret>`.
+- **PC:** the reader opens the newest chats titled "KesherAI agent A" … "H" (at most 8 a run, read-only, like a
+  standing chat's tail; one still being written waits) and finds each report by its `KESHER-RESEARCH-ID: <id>` line or
+  a line that starts with `KesherAI#<n>` (gemini-agent-chats.ts `agentReports`). A report of a queue prompt not saved
+  before is saved as research (library source "Research agent (read from its chat)", RESEARCH_LOG, its tasks and inbox
+  work, like a connector submission), its prompt marked done, the queue's lease closed ("Research agent B finished"),
+  and its id goes in the next outbox's `done` list: the hub closes the lease and marks it done as
+  `kesher_submit_research` with a `research_id` does, so the next pull moves on. A report for an id this PC never made
+  is ignored.
+- **Research tab:** each agent's **Copy scheduled action** is now the no-tools one ("Schedule this task: run it every
+  day at 02:00 (Israel time). Title each chat exactly: KesherAI agent A. Open this link: https://<hub>/g/<secret>/A .
+  Do the research it describes now, thoroughly (many searches, at least 15 sources), and write the WHOLE report here in
+  this chat, following its format exactly, starting with the line it gives. If the link says idle, reply only "idle".
+  Then do it again up to 3 times (open the link again for the next one)."). **Manual chat (with the KesherAI app)**
+  copies the tool-based prompt above. The link needs the connector's address on the PC: it is kept when **Connect
+  Gemini** makes it (and forgotten on Revoke); an address made before that is pasted once on the card (or make a new one).
+
+**Older fallback idea (not built):** if Gemini's scheduled actions cannot call custom MCP tools, the queue can be a Google Drive
 file instead: the PC writes the outbox as a Doc in the owner's Drive (drive-sync.ts already syncs there), each agent's
 scheduled prompt says "open the KesherAI research queue doc, take the first line not marked taken, mark it 'taken by
 agent A <time>', research it", and the report still comes back through `kesher_submit_research` or the reader. Leases
@@ -144,8 +173,9 @@ Code: packages/shared/src/research-agents.ts (outbox, leases, prompts), hub-prot
 (`kesher_next_research`); packages/core/src/research-queue.ts (queue order, actions, outbox, lease events, slots),
 gemini-reader.ts (`agentQueue`, `configureAgents`, `queueAction`, `researchOutbox`, `leaseEvents`), hub-client.ts
 (`pushResearchOutbox`), routes/gemini-reader.ts (`/api/gemini-reader/agents`, `/api/gemini-reader/queue`);
-apps/web/src/pages/ResearchAgents.tsx. Tests: shared research-agents.test.ts, core research-queue.test.ts, the agent
-cases in apps/hub/src/gemini-connector.test.ts. Boards: tools/design/scenarios/research-tab.json (TasksResearchAgents,
+apps/web/src/pages/ResearchAgents.tsx; the pull address: apps/hub/src/connector.ts (`agentPull`), core
+gemini-agent-chats.ts and gemini-reader.ts (`readAgentChat`). Tests: shared research-agents.test.ts, core
+research-queue.test.ts and gemini-agent-chats.test.ts, the agent and pull-address cases in apps/hub/src/gemini-connector.test.ts. Boards: tools/design/scenarios/research-tab.json (TasksResearchAgents,
 TasksResearchAgentsOff).
 
 ## Safety

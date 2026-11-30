@@ -109,6 +109,7 @@ export function pathKind(path: string): string {
   if (path === wk || path === `${wk}/mcp` || path === `${wk}/mcp/gemini` || path === "/.well-known/oauth-authorization-server") return path;
   if (path.startsWith("/.well-known/")) return "/.well-known/<other>";
   if (path.startsWith("/mcp/gemini/")) return "/mcp/gemini/<secret>";
+  if (path.startsWith("/g/")) return "/g/<secret>";
   if (path === "/mcp" || path === "/mcp/gemini" || path === "/oauth/register" || path === "/oauth/authorize" || path === "/oauth/token" || path === "/api/oauth/decide") return path;
   return "<other>";
 }
@@ -120,7 +121,7 @@ function stepOf(path: string, grantType: string | null): TraceStep {
   if (path === "/oauth/authorize") return "authorize";
   if (path === "/api/oauth/decide") return "consent";
   if (path === "/oauth/token") return grantType === "refresh_token" ? "refresh" : "token";
-  if (path === "/mcp" || path.startsWith("/mcp/gemini")) return "mcp";
+  if (path === "/mcp" || path.startsWith("/mcp/gemini") || path.startsWith("/g/")) return "mcp";
   return "other";
 }
 

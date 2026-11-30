@@ -41,6 +41,7 @@ import {
   type AgentHubState,
   type LeaseEvent,
   type PullAnswer,
+  type PullFormat,
   toB64url,
   fromB64url,
   type HubCryptoKey,
@@ -1832,9 +1833,11 @@ export class Hub {
    * it already holds), or `{idle: true}`. Rate limited (30 an hour, all agents); every lease change is sealed to the PC.
    *
    * @param agentArg - The `agent` argument (one letter of the agents in use).
+   * @param format - "text" for the plain-text pull address (`GET /g/<secret>/<agent>`; the report goes into the chat),
+   *   else the tool's prompt. The lease is the same either way.
    * @returns The answer, or an error in words.
    */
-  async nextResearch(agentArg: unknown): Promise<PullAnswer | { error: string }> {
+  async nextResearch(agentArg: unknown, format: PullFormat = "tool"): Promise<PullAnswer | { error: string }> {
     if (this.paused) return { error: "The hub is paused." };
     const row = this.geminiRow();
     if (!row || !this.store.device(row.deviceId)) return { error: "The Gemini connector is not set up (KesherAI › Settings › Kesher Cloud › Connect Gemini)." };
@@ -1843,10 +1846,10 @@ export class Hub {
     const agent = agentOf(agentArg, count);
     if (!agent) return { error: `agent must be one letter from A to ${String.fromCharCode(64 + count)} (KesherAI › Tasks › Research › Agents).` };
     if (!this.limits.take(`researchPull:${row.deviceId}`, LIMITS.researchPull)) return { error: "Too many kesher_next_research calls in an hour; try again later." };
-    const r = pullNext(st, agent, this.now());
+    const r = pullNext(st, agent, this.now(), format);
     this.saveAgentState(r.state);
     await this.sealLeaseEvents(r.events);
-    this.audit("mcp-kesher_next_research", { deviceId: row.deviceId });
+    this.audit(format === "text" ? "gemini-pull-text" : "mcp-kesher_next_research", { deviceId: row.deviceId });
     return r.answer;
   }
 

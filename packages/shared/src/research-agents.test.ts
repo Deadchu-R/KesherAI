@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentOf, closeLease, parseLeaseEvents, parseOutbox, pullNext, schedulePrompt, type AgentHubState } from "./research-agents.js";
+import { agentChatLetter, agentOf, applyOutbox, closeLease, parseLeaseEvents, parseOutbox, pullNext, pullUrl, schedulePrompt, type AgentHubState } from "./research-agents.js";
 import { parseResearchSubmission } from "./research-submit.js";
 import { parseSealedBody } from "./hub-protocol.js";
 
@@ -68,4 +68,22 @@ test("submissions take research_id and agent; sealed bodies for the outbox and l
   assert.equal(parseSealedBody({ type: "research_outbox", rev: "r1", part: 0, parts: 99, data: "abc" }, "research_outbox"), null);
   const lease = parseSealedBody({ type: "research_lease", events: [{ event: "idle", agent: "A", at: 1 }] }, "research_lease");
   assert.ok(lease && lease.type === "research_lease" && lease.events.length === 1);
+});
+
+test("no-tools pull: the pull address, the agent chats' titles, the text prompt and the PC's done list", () => {
+  const secret = "a".repeat(43);
+  assert.equal(pullUrl(`https://hub.example/mcp/gemini/${secret}`, "C"), `https://hub.example/g/${secret}/C`);
+  assert.equal(pullUrl("https://hub.example/mcp/other", "A"), undefined);
+  assert.equal(pullUrl(`https://hub.example/mcp/gemini/${secret}`, "Z"), undefined);
+  assert.equal(agentChatLetter(" KesherAI  agent b "), "B");
+  assert.equal(agentChatLetter("KesherAI agent I"), undefined);
+  const ob = parseOutbox({ rev: "r", agents: 2, leaseHours: 3, ending: "E", items: [{ id: "5", title: "KesherAI#5 X", prompt: "P" }], done: ["4", "bad id!", "4"] })!;
+  assert.deepEqual(ob.done, ["4"]);
+  const s: AgentHubState = { leases: {}, done: [] };
+  const r = pullNext({ ...s, outbox: ob }, "A", 0, "text");
+  assert.ok(!("idle" in r.answer));
+  assert.match((r.answer as { prompt: string }).prompt, /^KESHER-RESEARCH-ID: 5\n\n.*Start the report with this line exactly:\nKesherAI#5 X\n/);
+  const closed = applyOutbox(r.state, { ...ob, done: ["5"] });
+  assert.deepEqual([Object.keys(closed.leases), closed.done], [[], ["5"]]);
+  assert.ok("idle" in pullNext(closed, "A", 1).answer);
 });

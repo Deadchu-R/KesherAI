@@ -48,6 +48,8 @@ export async function geminiReaderRoutes(app: FastifyInstance, reader: GeminiRea
     if (!h) return reply.code(409).send({ error: "Turn on Kesher Cloud first (Settings › Kesher Cloud)." });
     const r = await h.geminiConnector(action);
     if ("error" in r) return reply.code(502).send(r);
+    // The research agents' pull addresses are made from it (a new address replaces the old; revoke forgets it).
+    if (action === "revoke" || r.url) await reader.connectorAddress(action === "revoke" ? undefined : r.url).catch(() => undefined);
     reply.header("cache-control", "no-store");
     return r;
   });
@@ -116,7 +118,14 @@ export async function geminiReaderRoutes(app: FastifyInstance, reader: GeminiRea
   });
   // The research queue and its agents (docs/GEMINI_MCP.md, "Research agents"): the "Agents" card and "תור למחקר".
   app.get("/api/gemini-reader/agents", async () => reader.agentQueue());
-  app.put<{ Body: unknown }>("/api/gemini-reader/agents", async (req) => reader.configureAgents(req.body));
+  app.put<{ Body: unknown }>("/api/gemini-reader/agents", async (req, reply) => {
+    try {
+      return await reader.configureAgents(req.body);
+    } catch (e) {
+      // A pasted address that is not the connector's.
+      return reply.code(400).send({ error: (e as Error).message });
+    }
+  });
   app.post<{ Body: { id?: unknown; action?: unknown } }>("/api/gemini-reader/queue", async (req, reply) => {
     try {
       return await reader.queueAction(req.body?.id, req.body?.action);

@@ -14,7 +14,7 @@ import { GeminiDesigns } from "./GeminiDesigns";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
-interface Entry { id: string; title: string; date: string; source: "reader" | "connector"; tasks: number; summary: string; queued?: number; open?: number; needsRoee?: number }
+interface Entry { id: string; title: string; date: string; source: "reader" | "connector" | "reader-agent"; tasks: number; summary: string; queued?: number; open?: number; needsRoee?: number }
 /** One inbox task a report made (research-status.ts `linkedTasks`). */
 export interface MadeTask { id: string; title: string; status: string }
 /** One task line of the report and where it stands in the task inbox (research-status.ts `tasksInInbox`). */
@@ -79,7 +79,7 @@ export function inboxLabel(t: Pick<ReportTask, "state" | "status">): string {
   return L("לא בתיבה", "Not in the inbox");
 }
 
-const SOURCE: Record<Entry["source"], [string, string]> = { reader: ["קורא Gemini", "Gemini reader"], connector: ["Gemini MCP", "Gemini MCP"] };
+const SOURCE: Record<Entry["source"], [string, string]> = { reader: ["קורא Gemini", "Gemini reader"], connector: ["Gemini MCP", "Gemini MCP"], "reader-agent": ["סוכן מחקר (נקרא מהצ'אט)", "Research agent (read from its chat)"] };
 
 /**
  * Whether an entry matches a search (title, summary or date; any case).

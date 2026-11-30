@@ -8,10 +8,12 @@
  *   (form-encoded, rate limited).
  * - Access token (`Authorization: Bearer kc_…`): `POST /mcp` (JSON-RPC; `401` + `WWW-Authenticate` starts sign-in).
  *   A Gemini connection's token works only on `POST /mcp/gemini` (and the secret address), never on `/mcp`.
+ * - Plain text for Gemini's scheduled research agents (no tools there): `GET /g/<secret>/<agent>` (or
+ *   `/mcp/gemini/<secret>/next/<agent>`), the agent's next research prompt ({@link agentPull}).
  * - Signed-in owner (session cookie + same Origin, checked by the Durable Object before these): `POST /api/oauth/check`
  *   `{params}`, `POST /api/oauth/decide` `{params, allow}`, `POST /api/connections/:id/revoke`.
  */
-import { json, readJson } from "./http.js";
+import { json, readJson, SECURITY_HEADERS } from "./http.js";
 import type { Hub } from "./hub.js";
 import { handleResearchRpc, handleRpc, MCP_VERSIONS } from "./mcp.js";
 import { RESEARCH_LIMITS } from "../../../packages/shared/src/research-submit.js";
@@ -36,7 +38,7 @@ export function connectorUrls(origin: string): { resource: string; metadata: str
  * @returns True for `/mcp`, `/oauth/*` and `/.well-known/oauth-*`.
  */
 export function isConnectorPath(path: string): boolean {
-  return path === "/mcp" || path === GEMINI_PATH || path.startsWith(`${GEMINI_PATH}/`) || path.startsWith("/oauth/") || path.startsWith("/.well-known/oauth-");
+  return path.startsWith(`${PULL_PATH}/`) || path === "/mcp" || path === GEMINI_PATH || path.startsWith(`${GEMINI_PATH}/`) || path.startsWith("/oauth/") || path.startsWith("/.well-known/oauth-");
 }
 
 /**
@@ -45,6 +47,52 @@ export function isConnectorPath(path: string): boolean {
  * way it only opens `kesher_submit_research`, `kesher_next_research` and `kesher_submit_design`.
  */
 export const GEMINI_PATH = "/mcp/gemini";
+
+/** The short form of a research agent's plain-text pull address: `/g/<secret>/<agent>`. */
+export const PULL_PATH = "/g";
+
+/**
+ * A research agent's plain-text pull address (docs/GEMINI_MCP.md, "Research agents"): `/g/<secret>/<agent>` or
+ * `/mcp/gemini/<secret>/next/<agent>`. Gemini's scheduled actions cannot call custom tools, so they open this link.
+ *
+ * @param path - The request's path.
+ * @returns The secret and the agent letter (upper case), or undefined when the path is not one.
+ */
+export function agentPullPath(path: string): { secret: string; agent: string } | undefined {
+  const m = /^\/g\/([\w-]{20,100})\/([A-Ha-h])$/.exec(path) ?? /^\/mcp\/gemini\/([\w-]{20,100})\/next\/([A-Ha-h])$/.exec(path);
+  return m ? { secret: m[1]!, agent: m[2]!.toUpperCase() } : undefined;
+}
+
+/** A plain-text answer of the pull address: never cached, never indexed, the hub's security headers. */
+function pullText(body: string, status = 200, extra: Record<string, string> = {}): Response {
+  return new Response(body, { status, headers: { ...SECURITY_HEADERS, "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex, nofollow, noarchive", ...extra } });
+}
+
+/** What the pull address says when there is nothing to do (or it cannot answer now): the agent stops. */
+const PULL_IDLE = 'idle: nothing waits in KesherAI\'s research queue. Reply only "idle".';
+
+/**
+ * `GET /g/<secret>/<agent>`: the agent's next research prompt as plain text, exactly as `kesher_next_research` leases
+ * it (the same lease, the same prompt again until it is done), with the id line first and how to write the report in
+ * the chat. The secret is checked like the secret address (a wrong one is a plain 404); the same rate limits apply
+ * (the address's, then 30 pulls an hour for all agents). `HEAD` answers without taking a lease.
+ *
+ * @param req - The request.
+ * @param hub - The hub.
+ * @param ipHash - The caller's salted IP hash.
+ * @param pull - The secret and agent from the path.
+ */
+async function agentPull(req: Request, hub: Hub, ipHash: string, pull: { secret: string; agent: string }): Promise<Response> {
+  if (req.method !== "GET" && req.method !== "HEAD") return pullText("Only GET.", 405, { allow: "GET, HEAD" });
+  if (!hub.limits.take(`mcp:${ipHash}`, LIMITS.mcp)) return pullText("Too many requests.", 429, { "retry-after": "30" });
+  if (!(await hub.geminiVerify(pull.secret))) return pullText("Not found.", 404);
+  if (req.method === "HEAD") return pullText("");
+  if (hub.paused) return pullText(PULL_IDLE);
+  const r = await hub.nextResearch(pull.agent, "text");
+  if ("error" in r) return pullText(`${r.error}\n\n${PULL_IDLE}`, /Too many/.test(r.error) ? 429 : 400);
+  if ("idle" in r) return pullText(PULL_IDLE);
+  return pullText(r.prompt);
+}
 
 /** Whether an MCP-Protocol-Version header is one we can answer: ours, or any newer dated one (we answer in ours). */
 function versionOk(v: string): boolean {
@@ -202,6 +250,9 @@ export async function connectorRoute(req: Request, hub: Hub, ipHash: string): Pr
     const r = await hub.connector.token(form, urls.resource);
     return isOauthError(r) ? json({ error: r.error, error_description: r.error_description }, r.status) : json(r, 200, { pragma: "no-cache" });
   }
+  const pull = agentPullPath(path);
+  if (pull) return agentPull(req, hub, ipHash, pull);
+  if (path.startsWith(`${PULL_PATH}/`)) return pullText("Not found.", 404);
   if (path === GEMINI_PATH || path.startsWith(`${GEMINI_PATH}/`)) {
     // Gemini's servers may send their own Origin (e.g. gemini.google.com): only a browser page elsewhere with no
     // credential is refused (DNS-rebinding guard); a bearer or the secret address is the credential here.

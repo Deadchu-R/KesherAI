@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { appendFile, mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
-import { agentLetters, findLeaks, looksFakeKey, parseLeaseEvents, randomB64url, researchKey, schedulePrompt, type ResearchOutbox, type ResearchSubmission } from "@kesher/shared";
+import { agentChatLetter, agentLetters, AGENT_LIMITS, findLeaks, looksFakeKey, parseLeaseEvents, pullUrl, randomB64url, researchKey, schedulePrompt, schedulePullPrompt, type ResearchOutbox, type ResearchSubmission } from "@kesher/shared";
+import { agentReports } from "./gemini-agent-chats.js";
 import { agentSlots, applyLeaseEvents, buildOutbox, cleanQueue, itemState, queueAct, queueOrder, QUEUE_DEFAULTS, type AgentSlot, type QueueAction, type QueueItemState, type QueueSaved, type WaitingPrompt } from "./research-queue.js";
 import { askJson } from "./ask-json.js";
 import { sameTask } from "./research-tasks.js";
@@ -191,6 +192,16 @@ interface ReaderSaved {
   links?: Record<string, ReportLinks>;
   /** The standing (mega) chats' read state, by chat id (gemini-mega.ts). `"from-here"`: the next read only marks the page read. */
   mega?: Record<string, MegaMemo | "from-here">;
+  /**
+   * Research ids saved from the research agents' scheduled chats (gemini-agent-chats.ts), newest last: never saved
+   * twice, and sent in the outbox's `done` so the hub closes their leases.
+   */
+  agentDone?: number[];
+  /**
+   * The Gemini connector's address (`https://<hub>/mcp/gemini/<secret>`), kept on this PC (like its hub token) so the
+   * research tab can show each agent's pull address. Set when the connector is made here or pasted in the research tab.
+   */
+  agentAddress?: string;
   /** What the research notifications already told (research-notify.ts). */
   notes?: NoteState;
   /** The research queue and its agents (research-queue.ts; docs/GEMINI_MCP.md, "Research agents"). */
@@ -225,6 +236,9 @@ export const MAX_DOC_TEXT = 150_000;
 export const MATCHER_VERSION = 2;
 /** The most chats read in one run (a hidden tab each; one after another). */
 export const MAX_CHATS_PER_RUN = 12;
+
+/** The research agents' scheduled chats read per run (the newest; each run of an agent may make a new chat). */
+export const MAX_AGENT_CHATS = 8;
 /** A chat text shorter than this is a chat still being written (or empty), not a result. */
 export const MIN_TEXT = 200;
 /** The most tasks one result is split into. */
@@ -925,9 +939,12 @@ export function taskLine(t: SplitTask, date: string, file: string, id?: string):
   return `- ⬜ ${t.size}: ${t.title} (${t.category}; Gemini research ${id ? `${id} ` : ""}${date}, ${file})`;
 }
 
+/** How a saved research came: the Gemini connector, a research agent's chat read by the reader, or (unset) any read chat. */
+export type SaveVia = "connector" | "reader-agent";
+
 /** @returns The saved research file's text: a header, then the chat text (or the report the connector delivered). */
-export function researchFileText(title: string, date: string, text: string, via?: "connector"): string {
-  const source = via === "connector" ? `Gemini, sent through KesherAI's Gemini connector on ${date}` : `Gemini scheduled action, read by KesherAI on ${date}`;
+export function researchFileText(title: string, date: string, text: string, via?: SaveVia): string {
+  const source = via === "connector" ? `Gemini, sent through KesherAI's Gemini connector on ${date}` : via === "reader-agent" ? `Gemini research agent's scheduled chat, read by KesherAI on ${date}` : `Gemini scheduled action, read by KesherAI on ${date}`;
   return `# ${title}\n\nSource: ${source}.\n\n${text.trim()}\n`;
 }
 
@@ -957,9 +974,9 @@ export function submissionTasks(sub: ResearchSubmission): SplitTask[] {
 }
 
 /** @returns The RESEARCH_LOG entry for a result. */
-export function logEntry(title: string, date: string, file: string, links: readonly string[], tasks: number, asked?: { id: number; ref?: string }, via?: "connector"): string {
+export function logEntry(title: string, date: string, file: string, links: readonly string[], tasks: number, asked?: { id: number; ref?: string }, via?: SaveVia): string {
   const sources = links.length ? links.map((l) => `  - ${l}`).join("\n") : "  - (no links in the text)";
-  const how = via === "connector" ? "Gemini research chat (sent through KesherAI's Gemini connector)" : "Gemini scheduled action (read by KesherAI's research reader)";
+  const how = via === "connector" ? "Gemini research chat (sent through KesherAI's Gemini connector)" : via === "reader-agent" ? "Gemini research agent's scheduled chat (read by KesherAI's research reader)" : "Gemini scheduled action (read by KesherAI's research reader)";
   return `\n## ${date} — Gemini ${via === "connector" ? "" : "scheduled "}research: ${title}\n\n- Source: ${how}. Full text: ${file}\n- Top sources found in the text:\n${sources}\n${asked ? `- Asked by: KesherAI#${asked.id}${asked.ref ? ` (${asked.ref})` : ""}\n` : ""}- Tasks made from it: ${tasks} (WORK_LIST.md, "From Gemini research")\n- Stopped at: nothing left; the next scheduled run adds its own entry.\n`;
 }
 
@@ -1127,8 +1144,14 @@ export interface AgentQueueView {
   queue: Array<{ id: number; title: string; topic: string; state: QueueItemState; agent?: string; since?: number; until?: number }>;
   /** Prompts the owner removed from the queue (they can be put back). */
   removed: Array<{ id: number; title: string }>;
-  /** Each agent's fixed scheduled-action prompt, to paste into Gemini once. */
-  prompts: Array<{ agent: string; prompt: string }>;
+  /**
+   * Each agent's fixed prompts, to paste into Gemini once: `prompt` the scheduled action without tools (it opens the
+   * agent's pull address; only when the connector's address is known here), `manual` the tool-based one for a manual
+   * chat with the KesherAI connector on.
+   */
+  prompts: Array<{ agent: string; prompt?: string; manual: string }>;
+  /** Whether this PC knows the Gemini connector's address (else the tab asks to paste it, or to make a new one). */
+  addressKnown: boolean;
   /** "Fill the research queue by itself" (research-refill.ts): on, new prompts today of the daily cap, the next check. */
   refill: { on: boolean; addedToday: number; dailyCap: number; low: number; fill: number; nextAt: number };
 }
@@ -1549,7 +1572,7 @@ export class GeminiReader {
       this.sidebar = `sidebar open=yes${list.clicked ? " (menu clicked)" : ""}`;
       const picked = await this.pickChats(chats, stop.signal);
       if (picked === "signed-out") return await this.needSignIn();
-      const { research, plan, mega } = picked;
+      const { research, plan, mega, agents } = picked;
       const made: string[] = [];
       const resultsBefore = new Set(sv.results);
       const planBefore = sv.plan;
@@ -1567,6 +1590,12 @@ export class GeminiReader {
       for (const c of mega) {
         if (stop.signal.aborted) break;
         const done = await this.readMega(c, stop.signal).catch((e) => (this.skipped(c, e), [] as string[]));
+        if (done === "signed-out") return await this.needSignIn();
+        made.push(...done);
+      }
+      for (const c of agents) {
+        if (stop.signal.aborted) break;
+        const done = await this.readAgentChat(c, stop.signal).catch((e) => (this.skipped(c, e), [] as string[]));
         if (done === "signed-out") return await this.needSignIn();
         made.push(...done);
       }
@@ -1728,7 +1757,7 @@ export class GeminiReader {
    * @returns The research chats (at most {@link MAX_CHATS_PER_RUN}) and the newest plan chat, each with its effective
    *   title and the page when it was already read; or "signed-out".
    */
-  private async pickChats(chats: readonly GeminiChat[], signal: AbortSignal): Promise<{ research: PickedChat[]; plan?: PickedChat; mega: GeminiChat[] } | "signed-out"> {
+  private async pickChats(chats: readonly GeminiChat[], signal: AbortSignal): Promise<{ research: PickedChat[]; plan?: PickedChat; mega: GeminiChat[]; agents: GeminiChat[] } | "signed-out"> {
     const sv = this.saved;
     const s = sv.settings;
     const research: PickedChat[] = [];
@@ -1751,6 +1780,8 @@ export class GeminiReader {
     const seen: SeenChat[] = [];
     // The standing (mega) chats: read by their new parts only (readMega), never as one result.
     const mega: GeminiChat[] = [];
+    // The research agents' scheduled chats ("KesherAI agent A" …): their reports are found by id (readAgentChat).
+    const agents: GeminiChat[] = [];
     let opened = 0;
     let oursOpened = 0;
     let reserved = 0;
@@ -1761,6 +1792,12 @@ export class GeminiReader {
       if (isMegaChat(c, s.megaChatIds)) {
         mega.push(c);
         row(true, "standing chat");
+        continue;
+      }
+      if (agentChatLetter(strip(c.title))) {
+        // The newest few only (the sidebar lists the newest first; an agent's chat that ran again moves up).
+        if (agents.length < MAX_AGENT_CHATS) agents.push(c);
+        row(agents.includes(c), agents.includes(c) ? "research agent chat" : "not opened (older agent chat)");
         continue;
       }
       const k = chatKind(c.title, s);
@@ -1819,7 +1856,7 @@ export class GeminiReader {
     if (ids.length > MAX_PROBES_KEPT) for (const id of ids.sort((a, b) => sv.probed[a]!.at - sv.probed[b]!.at).slice(0, ids.length - MAX_PROBES_KEPT)) delete sv.probed[id];
     this.seen = seen;
     this.d.log?.(`${this.sidebar}, ${chats.length} chats, ${opened} opened, ${seen.filter((x) => x.matched).length} matched`);
-    return { research, ...(plan ? { plan } : {}), mega };
+    return { research, ...(plan ? { plan } : {}), mega, agents };
   }
 
   /**
@@ -2073,7 +2110,7 @@ export class GeminiReader {
    * a done research item in the task inbox, and its tasks as queued inbox work ({@link queueTasks}). `given`: a submission of the Gemini connector, whose tasks and sources
    * came with it (no local model needed).
    */
-  private async saveResearch(chatTitle: string, text: string, signal: AbortSignal, given?: { tasks: SplitTask[]; raw: ReportTask[]; links: string[]; via: "connector" }): Promise<string> {
+  private async saveResearch(chatTitle: string, text: string, signal: AbortSignal, given?: { tasks: SplitTask[]; raw: ReportTask[]; links: string[]; via: "connector" }, readVia?: "reader-agent"): Promise<string> {
     const s = this.saved.settings;
     const reqId = chatKind(chatTitle, s)?.id;
     const req = reqId !== undefined ? this.saved.requests[String(reqId)] : undefined;
@@ -2089,7 +2126,7 @@ export class GeminiReader {
     // A second answer the same day (a repeating scheduled action) gets its own file, never over the first.
     let name = `${base}.md`;
     for (let n = 2; n < 100 && (await stat(join(lay.research, name)).then(() => true, () => false)); n++) name = `${base}-${n}.md`;
-    await writeFile(join(lay.research, name), researchFileText(title, date, text, given?.via));
+    await writeFile(join(lay.research, name), researchFileText(title, date, text, given?.via ?? readVia));
     const file = lay.rel(name);
     // The report's own "S — task — how to check" lines first (the same parser the library counts with; the prompt part
     // asks for that format, so only the report is read); the local model splits the text only when it has none.
@@ -2097,7 +2134,7 @@ export class GeminiReader {
     const lined = given ? [] : own.map((t): SplitTask => ({ title: scrub(`${t.title}${t.check ? ` (done when: ${t.check})` : ""}`).slice(0, 400), size: t.size, category: "from Gemini" }));
     const picked = given || lined.length ? undefined : pickAsk(this.d.cpuAsk, this.d.gpuAsk);
     const tasks = given ? given.tasks : lined.length ? lined : picked ? await splitTasks(picked.ask, title, text, signal).catch(() => []) : [];
-    await appendFile(lay.log, logEntry(title, date, file, given ? given.links : topLinks(text), tasks.length, reqId !== undefined ? { id: reqId, ...(req?.ref ? { ref: req.ref } : {}) } : undefined, given?.via));
+    await appendFile(lay.log, logEntry(title, date, file, given ? given.links : topLinks(text), tasks.length, reqId !== undefined ? { id: reqId, ...(req?.ref ? { ref: req.ref } : {}) } : undefined, given?.via ?? readVia));
     if (tasks.length) {
       const list = await readFile(lay.workList, "utf8").catch(() => "");
       await writeFile(lay.workList, addToWorkList(list, tasks.map((t) => taskLine(t, date, file, reqId !== undefined ? `KesherAI#${reqId}` : undefined))));
@@ -2325,7 +2362,13 @@ export class GeminiReader {
         return { id: w.id, title: w.title, topic: w.topic, state, ...(state === "working" && l ? { agent: l.agent, since: l.at, until: l.until } : {}) };
       }),
       removed: waiting.filter((w) => removed.has(w.id)).map((w) => ({ id: w.id, title: w.title })),
-      prompts: agentLetters(q.agents).map((agent) => ({ agent, prompt: schedulePrompt(agent) })),
+      // The scheduled action without tools (Gemini's scheduled runs have no custom connectors): it opens the agent's
+      // pull address. The tool-based one stays for a manual chat with the KesherAI connector on.
+      prompts: agentLetters(q.agents).map((agent) => {
+        const url = this.saved.agentAddress ? pullUrl(this.saved.agentAddress, agent) : undefined;
+        return { agent, ...(url ? { prompt: schedulePullPrompt(agent, url) } : {}), manual: schedulePrompt(agent) };
+      }),
+      addressKnown: !!this.saved.agentAddress,
       refill: (() => {
         const r = this.refillState();
         return { on: r.on, addedToday: r.day === dayOf(now) ? r.addedToday : 0, dailyCap: REFILL.dailyCap, low: REFILL.low, fill: REFILL.fill, nextAt: (r.lastCheckAt ?? now) + (r.lastCheckAt === undefined ? 0 : REFILL.everyMs) };
@@ -2344,11 +2387,40 @@ export class GeminiReader {
     const q = this.queueState();
     this.saved.queue = cleanQueue({ ...q, ...(typeof o.on === "boolean" ? { on: o.on } : {}), ...(o.agents !== undefined ? { agents: Number(o.agents) } : {}), ...(o.leaseHours !== undefined ? { leaseHours: Number(o.leaseHours) } : {}), ...(o.everyHours !== undefined ? { everyHours: Number(o.everyHours) } : {}) });
     if (typeof o.refill === "boolean") this.saved.refill = { ...this.refillState(), on: o.refill };
+    if (o.address !== undefined) this.setAgentAddress(o.address);
     await this.save();
     // Turned on (the refill or the agents): fill the queue now, not at the next hourly check.
     if (o.refill === true || o.on === true) await this.refill().catch((e) => this.d.log?.(`research refill failed: ${(e as Error).message}`));
     this.d.agentsChanged?.();
     return this.agentQueue();
+  }
+
+  /**
+   * Keeps (or forgets, with null or "") the Gemini connector's address, for the agents' pull addresses.
+   *
+   * @param address - `https://<hub>/mcp/gemini/<secret>`, or null / "" to forget it.
+   * @throws When it is not a connector address.
+   */
+  private setAgentAddress(address: unknown): void {
+    if (address === null || address === "") {
+      delete this.saved.agentAddress;
+      return;
+    }
+    const a = typeof address === "string" ? address.trim() : "";
+    if (!pullUrl(a, "A")) throw new Error("Paste the Gemini connector address: https://<hub>/mcp/gemini/<secret> (Settings › Kesher Cloud › Gemini connector).");
+    this.saved.agentAddress = a;
+  }
+
+  /**
+   * The Gemini connector was made here (its address, shown once) or revoked: keeps or forgets the address the
+   * agents' pull addresses are made from.
+   *
+   * @param address - The new address, or undefined when the connector was revoked.
+   */
+  async connectorAddress(address: string | undefined): Promise<void> {
+    await this.load();
+    this.setAgentAddress(address ?? null);
+    await this.save();
   }
 
   /**
@@ -2381,7 +2453,9 @@ export class GeminiReader {
     const queue = queueOrder(q, await this.waitingPrompts());
     const r = buildOutbox(q, queue, `Output rule: ${await this.outputRule()}`, (t) => this.leaks(t), randomB64url(9), this.now());
     if (r.held.length) this.d.log?.(`research agents: ${r.held.length} prompt(s) held back by the privacy scan`);
-    return r.outbox;
+    // Reports read from the agents' chats: the hub closes their leases (as kesher_submit_research does).
+    const done = (this.saved.agentDone ?? []).map(String);
+    return done.length ? { ...r.outbox, done } : r.outbox;
   }
 
   /**
@@ -2490,6 +2564,58 @@ export class GeminiReader {
     mega[c.id] = nextMegaMemo(memo, segs, handled, pending, now);
     this.d.log?.(`standing chat: ${segs.length} segments in the tail, ${handled.length} new, ${made.length} saved, ${pending.length} waiting`);
     return made;
+  }
+
+  /**
+   * Reads one research agent's scheduled chat ("KesherAI agent A" …; gemini-agent-chats.ts): each report in it that
+   * names a queue prompt (`KESHER-RESEARCH-ID: <n>` or a first line `KesherAI#<n> …`) and was not saved before is saved
+   * like a connector submission (the library's source "research agent", its tasks, the inbox work), its prompt marked
+   * done, and its id sent in the next outbox so the hub closes the lease and the agent's next pull moves on. Read-only:
+   * nothing is typed into Gemini. A chat still being written is read again next run.
+   *
+   * @param c - The chat.
+   * @param signal - Stops it.
+   * @returns The titles saved, or "signed-out".
+   */
+  private async readAgentChat(c: GeminiChat, signal: AbortSignal): Promise<string[] | "signed-out"> {
+    const agent = agentChatLetter(strip(c.title)) ?? "?";
+    const page = await this.openChat(c, signal, "KesherAI", true);
+    if (!page) return [];
+    if (signedOut(page, parseChats(page))) return "signed-out";
+    if (stillWriting(page)) return [];
+    const labels = new Set(parseChats(page).map((x) => x.title.toLowerCase()));
+    const made: string[] = [];
+    for (const r of agentReports(megaText(scrub(page.text), MEGA_MAX_TEXT), labels)) {
+      if (signal.aborted) break;
+      const req = this.saved.requests[String(r.id)];
+      // Only a prompt of this PC's queue, once: a report the connector (or an earlier read) saved is not saved again.
+      if (!req || req.kind !== "research" || req.status === "done" || this.saved.agentDone?.includes(r.id) || r.report.length < MIN_TEXT) continue;
+      const rh = hashText(strip(r.report));
+      if (this.runReports.has(rh) || this.saved.reportHashes?.includes(rh)) continue;
+      const title = r.title.toLowerCase().startsWith(`kesherai#${r.id}`) ? r.title : req.title;
+      made.push(await this.saveResearch(title, r.report.slice(0, MAX_TEXT), signal, undefined, "reader-agent"));
+      this.runReports.add(rh);
+      this.saved.reportHashes = [...(this.saved.reportHashes ?? []), rh].slice(-20);
+      this.saved.agentDone = [...(this.saved.agentDone ?? []).filter((x) => x !== r.id), r.id].slice(-AGENT_LIMITS.outboxDone);
+      // The same "done" the hub sends for kesher_submit_research: the lease leaves, the slot shows its last report.
+      await this.markAgentDone(agent, r.id, req.title);
+    }
+    if (made.length) {
+      await this.save();
+      this.d.agentsChanged?.();
+    }
+    this.d.log?.(`research agent chat: ${made.length} report(s) saved`);
+    return made;
+  }
+
+  /** Marks a research done in the queue as a hub `done` lease event would (the lease, the slot's log, the notes). */
+  private async markAgentDone(agent: string, id: number, title: string): Promise<void> {
+    const waiting = await this.waitingPrompts();
+    const now = this.now();
+    const left = (q: QueueSaved) => queueOrder(q, waiting).filter((w) => w.id !== id && !q.paused.includes(w.id) && !((q.leases[String(w.id)]?.until ?? 0) > now)).length;
+    const r = applyLeaseEvents(this.queueState(), [{ event: "done", agent: /^[A-H]$/.test(agent) ? agent : "?", id: String(id), title, at: now }], left);
+    this.saved.queue = r.queue;
+    for (const n of r.notes) this.tell(n);
   }
 
   /**

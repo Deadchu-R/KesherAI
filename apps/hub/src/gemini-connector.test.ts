@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generateHubKeys, openEnvelope, packJson, sealMessage, unpackGeminiSubmission, unpackResearch, type HubFrame, type HubKeyPair, type LeaseEvent, type SealedEnvelope } from "../../../packages/shared/src/hub.js";
-import { connectorRoute, GEMINI_PATH } from "./connector.js";
+import { agentPullPath, connectorRoute, GEMINI_PATH, isConnectorPath } from "./connector.js";
 import { Hub, isHubError, type DeviceSockets } from "./hub.js";
 import { MemoryStore } from "./store.js";
 
@@ -278,4 +278,79 @@ test("agents: only the connector's PC may set the outbox; pulls are rate limited
   assert.ok(!isHubError(again) && again.secret);
   assert.equal((await hub.nextResearch("A") as { idle?: boolean }).idle, undefined, "still rate limited");
   assert.equal(store.getSetting("researchAgents"), undefined, "the outbox and leases were cleared");
+});
+
+// ---- the plain-text pull address (Gemini's scheduled actions have no custom tools, 30.11) ----
+
+/** One GET of a pull address: status, headers and text. */
+async function pullGet(hub: Hub, path: string, method = "GET"): Promise<{ status: number; headers: Headers; text: string }> {
+  const r = await connectorRoute(new Request(`${ORIGIN}${path}`, { method }), hub, "iphash");
+  assert.ok(r);
+  return { status: r.status, headers: r.headers, text: await r.text() };
+}
+
+test("pull address: the paths it takes, and only those", () => {
+  const s = "a".repeat(43);
+  assert.deepEqual(agentPullPath(`/g/${s}/b`), { secret: s, agent: "B" });
+  assert.deepEqual(agentPullPath(`/mcp/gemini/${s}/next/A`), { secret: s, agent: "A" });
+  assert.equal(agentPullPath(`/g/${s}/I`), undefined);
+  assert.equal(agentPullPath(`/g/short/A`), undefined);
+  assert.equal(agentPullPath(`/g/${s}/A/x`), undefined);
+  assert.ok(isConnectorPath(`/g/${s}/A`));
+});
+
+test("pull address: plain text with the id line, the same lease as kesher_next_research, idle when empty, never cached", async () => {
+  const { hub, store, pair } = await setup();
+  const pc = await pair("pc", "Desk");
+  const made = await hub.geminiConnector(pc.token, { action: "create" });
+  assert.ok(!isHubError(made) && made.secret);
+
+  // A wrong secret is a plain 404; an unknown method is refused.
+  assert.equal((await pullGet(hub, `/g/${"x".repeat(43)}/A`)).status, 404);
+  assert.equal((await pullGet(hub, `/g/${made.secret}/A`, "POST")).status, 405);
+  // No outbox yet: idle, as text, not cached, not indexed.
+  const idle = await pullGet(hub, `/g/${made.secret}/A`);
+  assert.equal(idle.status, 200);
+  assert.match(idle.text, /^idle: .*Reply only "idle"\.$/);
+  assert.match(idle.headers.get("content-type") ?? "", /^text\/plain/);
+  assert.equal(idle.headers.get("cache-control"), "no-store");
+  assert.match(idle.headers.get("x-robots-tag") ?? "", /noindex/);
+
+  await sendOutbox(hub, pc, outbox());
+  // HEAD takes no lease.
+  assert.equal((await pullGet(hub, `/g/${made.secret}/A`, "HEAD")).status, 200);
+  const a = await pullGet(hub, `/g/${made.secret}/A`);
+  assert.equal(a.status, 200);
+  const lines = a.text.split("\n");
+  assert.equal(lines[0], "KESHER-RESEARCH-ID: 12");
+  assert.match(a.text, /write the WHOLE report in this chat/);
+  assert.match(a.text, /Start the report with this line exactly:\nKesherAI#12 Voice\n/);
+  assert.match(a.text, /Research topic: Voice[\s\S]*Output rule: a report\./);
+  assert.doesNotMatch(a.text, /kesher_submit_research/);
+  // The long form is the same lease: agent A gets 12 again; the tool gives B the next one.
+  assert.equal((await pullGet(hub, `${GEMINI_PATH}/${made.secret}/next/A`)).text.split("\n")[0], "KESHER-RESEARCH-ID: 12");
+  const b = (await rpc(hub, `${GEMINI_PATH}/${made.secret}`, "tools/call", { name: "kesher_next_research", arguments: { agent: "B" } })).data.result as { structuredContent: Record<string, unknown> };
+  assert.equal(b.structuredContent.id, "13");
+  // Agent C is outside the agents in use: an error in words, and the agent stops.
+  const c = await pullGet(hub, `/g/${made.secret}/C`);
+  assert.equal(c.status, 400);
+  assert.match(c.text, /Reply only "idle"/);
+  const events = await leaseEvents(store, pc);
+  assert.deepEqual(events.map((e) => [e.event, e.agent, e.id]), [["idle", "A", undefined], ["leased", "A", "12"], ["leased", "B", "13"]]);
+  // Revoked: the address stops at once.
+  assert.ok(!isHubError(await hub.geminiConnector(pc.token, { action: "revoke" })));
+  assert.equal((await pullGet(hub, `/g/${made.secret}/A`)).status, 404);
+});
+
+test("pull address: the PC's reader marks a research done through its outbox; the lease closes and the next pull moves on", async () => {
+  const { hub, pair } = await setup();
+  const pc = await pair("pc", "Desk");
+  const made = await hub.geminiConnector(pc.token, { action: "create" });
+  assert.ok(!isHubError(made) && made.secret);
+  await sendOutbox(hub, pc, outbox());
+  assert.equal((await pullGet(hub, `/g/${made.secret}/A`)).text.split("\n")[0], "KESHER-RESEARCH-ID: 12");
+  // The PC read agent A's report from its chat: a new outbox reports 12 done (and the stale one still lists it).
+  await sendOutbox(hub, pc, outbox({ rev: "r2", done: ["12"] }));
+  assert.equal((await pullGet(hub, `/g/${made.secret}/A`)).text.split("\n")[0], "KESHER-RESEARCH-ID: 13");
+  assert.match((await pullGet(hub, `/g/${made.secret}/B`)).text, /^idle: /, "done is not handed out again");
 });

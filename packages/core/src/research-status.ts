@@ -113,7 +113,7 @@ export interface LibraryEntry {
   title: string;
   /** The day it was saved (YYYY-MM-DD). */
   date: string;
-  source: "reader" | "connector";
+  source: "reader" | "connector" | "reader-agent";
   tasks: number;
   summary: string;
 }
@@ -276,7 +276,7 @@ export function libraryEntry(id: string, text: string): LibraryEntry {
   const lines = text.split("\n");
   const title = (lines.find((l) => l.startsWith("# ")) ?? `# ${id}`).slice(2).trim().slice(0, 200);
   const date = /(\d{4}-\d{2}-\d{2})/.exec(id)?.[1] ?? "";
-  const source = /^Source:.*(?:connector|kesher_submit_research)/im.test(text) ? "connector" : "reader";
+  const source = /^Source:.*(?:connector|kesher_submit_research)/im.test(text) ? "connector" : /^Source:.*research agent/im.test(text) ? "reader-agent" : "reader";
   const { report } = reportParts(text);
   const rl = report.split("\n");
   const tasksAt = rl.findIndex((l) => /^\s*(?:#+\s*)?(?:\*\*)?tasks:?(?:\*\*)?\s*:?\s*$/i.test(l));
