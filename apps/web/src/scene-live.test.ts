@@ -7,6 +7,9 @@ import {
   imageTokens,
   liveViewDefault,
   modelSeesDefault,
+  stepBudget,
+  stepLog,
+  stepTokens,
   tokenProvider,
 } from "./scene-live";
 
@@ -58,4 +61,35 @@ test("defaults: model sees the view on for a local model, off for a cloud one", 
   assert.equal(modelSeesDefault("local"), true);
   assert.equal(modelSeesDefault("server"), true);
   assert.equal(modelSeesDefault("cloud"), false);
+});
+
+test("S4 budget: one after-frame by default; before + after only when the switch is on", () => {
+  // Default: the newest frame after the step, never a before-frame.
+  assert.equal(stepBudget(false, false), 1);
+  assert.equal(stepBudget(false, true), 1);
+  // Switch on: two frames — but the first step after it goes on has no before-frame yet.
+  assert.equal(stepBudget(true, false), 1);
+  assert.equal(stepBudget(true, true), 2);
+});
+
+test("S4 log: the step's tokens are the frame's estimate times the frames sent", () => {
+  // 1024x576 at Gemini's 258 per 768 tile = 2 x 1 tiles = 516 a frame.
+  assert.equal(stepTokens("gemini", { w: 1024, h: 576 }, 1), 516);
+  assert.equal(stepTokens("gemini", { w: 1024, h: 576 }, 2), 1032);
+  // No estimate for an unknown provider or an empty frame.
+  assert.equal(stepTokens("other", { w: 1024, h: 576 }, 2), 0);
+  assert.equal(stepTokens("anthropic", { w: 0, h: 0 }, 1), 0);
+});
+
+test("S4 log: the per-step line says how many frames went and their estimate", () => {
+  const one = stepLog(1, 516, 1);
+  assert.match(one.en, /sent 1 image/);
+  assert.match(one.en, /516/);
+  assert.match(one.he, /1 תמונות/);
+  const two = stepLog(2, 1032, 2);
+  assert.match(two.en, /sent 2 image/);
+  assert.match(two.en, /1,032/);
+  // No frame, no line.
+  assert.equal(stepLog(0, 0, 1).en, "");
+  assert.equal(stepLog(0, 0, 1).he, "");
 });

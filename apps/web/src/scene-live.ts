@@ -103,6 +103,38 @@ export function stepBudget(pair: boolean, hasBefore: boolean): number {
 }
 
 /**
+ * S4's per-step token estimate: the frame's own estimate ({@link imageTokens}) times how many frames the step sent
+ * ({@link stepBudget} — one by default, a before + after pair when the switch is on).
+ *
+ * @param provider - The chat's model provider.
+ * @param size - One frame's size after downscaling ({@link frameDownscale}).
+ * @param images - How many frames this step sent to the model.
+ * @returns The estimated tokens (0 for an unknown provider or an empty frame).
+ */
+export function stepTokens(provider: "anthropic" | "gemini" | "openai" | "other", size: FrameSize, images: number): number {
+  return imageTokens(provider, size) * Math.max(0, images);
+}
+
+/**
+ * S4's per-step log line: how many frames went to the model, the budget they came from, and their token estimate
+ * (the pane's note under the switches).
+ *
+ * @param images - How many frames this step sent.
+ * @param tokens - The step's estimated tokens ({@link stepTokens}).
+ * @param budget - The step's budget ({@link stepBudget}).
+ * @returns Hebrew and English text (both empty when the step sent no frame).
+ */
+export function stepLog(images: number, tokens: number, budget: number): { he: string; en: string } {
+  if (images <= 0) return { he: "", en: "" };
+  const costHe = tokens > 0 ? `, ≈${tokens.toLocaleString("he-IL")} טוקנים` : "";
+  const costEn = tokens > 0 ? `, ≈${tokens.toLocaleString("en-US")} tokens` : "";
+  return {
+    he: `השלב האחרון שלח ${images} תמונות (תקציב ${budget})${costHe}`,
+    en: `The last step sent ${images} image(s) (budget ${budget})${costEn}`,
+  };
+}
+
+/**
  * One line for the switch: the frame's cost per model step, next to it.
  *
  * @param provider - The provider kind from {@link tokenProvider}.
