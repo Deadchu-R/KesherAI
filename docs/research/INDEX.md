@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261130-67 | Gemini research: Unreal Engine 5.x editor automation for… | [r-20261130-67.md](r-20261130-67.md) |
 | r-20261130-66 | Gemini research: the phone's own model when the PC is… | [r-20261130-66.md](r-20261130-66.md) |
 | c-20261121-31 | Deep research 2/4 — AI tools for Unity and Unreal at maximum usability | [c-20261121-31.md](c-20261121-31.md) |
 | c-20261121-30 | Deep research 1/4 — main chat usability like Claude (Hebrew + English, tools, speed, clarity) | [c-20261121-30.md](c-20261121-30.md) |
