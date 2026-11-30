@@ -168,6 +168,8 @@ export interface KesherServices {
   virtualCamera?: import("./server/options.js").VirtualCamera;
   /** The screen, from the desktop app (the Game Helper's picture); absent without it. */
   screen?: ScreenSource;
+  /** The monitors and their pictures, from the desktop app (remote control with several monitors); absent without it. */
+  displays?: import("./displays.js").DisplaySource;
   /** Knowledge bases: folders and web pages the models search, with sources. */
   knowledge: Knowledge;
   /** The library store: documentation downloaded once for offline work (each one a knowledge base). */

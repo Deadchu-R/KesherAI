@@ -1,0 +1,80 @@
+/**
+ * The computer's monitors, for remote control from the phone (several monitors: pick one, switch, drive it).
+ *
+ * The desktop app gives the list and the pictures (Electron's `screen` and `desktopCapturer`, see
+ * apps/desktop/src/displays.ts); the core only maps a tap on a monitor's picture to the desktop. Research:
+ * docs/research/gemini/gemini-2026-11-30-remote-control-of-a-pc-with-se.md (one monitor at a time on the phone, like
+ * RustDesk and Parsec; the phone sends a point on the picture plus the monitor, never desktop pixels).
+ */
+import { createHash } from "node:crypto";
+
+/** A rectangle on the desktop. A monitor left of or above the main one has a negative x or y. */
+export interface Rect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** One monitor. */
+export interface DisplayInfo {
+  /** The system's id for it (Electron's display id), as text. */
+  id: string;
+  /** 1, 2, 3…: left to right, then top to bottom (what the phone shows on the monitor's button). */
+  index: number;
+  /** A short name, e.g. "2560×1440". */
+  label: string;
+  /** Where it is, in the system's logical units (DIP). */
+  bounds: Rect;
+  /** Where it is in the units the input code uses (physical pixels on Windows, points on macOS). */
+  input: Rect;
+  /** Its DPI scale (1.5 for 150 %). */
+  scaleFactor: number;
+  primary: boolean;
+}
+
+/** One monitor's picture. */
+export interface DisplayShot {
+  id: string;
+  image: Buffer;
+  type: "image/jpeg" | "image/png";
+  width: number;
+  height: number;
+}
+
+/** The monitors, from the desktop app. */
+export interface DisplaySource {
+  /** The monitors now (read on each call, so a monitor plugged in or moved shows at once). */
+  list(): DisplayInfo[];
+  /**
+   * Pictures of monitors, each at most `maxWidth` wide.
+   *
+   * @param ids - Only these monitors (all when absent).
+   */
+  capture(maxWidth: number, ids?: string[]): Promise<DisplayShot[]>;
+}
+
+/**
+ * A short key that changes whenever a monitor is added, removed, moved, resized or rescaled (the phone compares it
+ * with the one it has and asks for the list again).
+ */
+export function topologyKey(list: DisplayInfo[]): string {
+  const text = list.map((d) => `${d.id}:${d.bounds.x},${d.bounds.y},${d.bounds.width},${d.bounds.height},${d.input.x},${d.input.y},${d.input.width},${d.input.height},${d.scaleFactor},${d.primary ? 1 : 0}`).join("|");
+  return createHash("sha1").update(text).digest("hex").slice(0, 12);
+}
+
+/**
+ * A point on a monitor's picture to the desktop point for the input code: (x / picture width) of the monitor's
+ * width from its left edge (negative edges included), kept inside the monitor.
+ *
+ * @param rect - The monitor in the input code's units (`DisplayInfo.input`).
+ * @param picW - The picture's width the point was taken on.
+ * @param picH - The picture's height.
+ */
+export function pictureToDesktop(rect: Rect, picW: number, picH: number, x: number, y: number): [number, number] {
+  const u = Math.min(1, Math.max(0, picW > 0 ? x / picW : 0));
+  const v = Math.min(1, Math.max(0, picH > 0 ? y / picH : 0));
+  const right = rect.x + Math.max(0, rect.width - 1);
+  const bottom = rect.y + Math.max(0, rect.height - 1);
+  return [Math.min(right, Math.round(rect.x + u * rect.width)), Math.min(bottom, Math.round(rect.y + v * rect.height))];
+}

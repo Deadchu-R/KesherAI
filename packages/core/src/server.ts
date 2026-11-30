@@ -670,6 +670,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     lipSync,
     ...(options.virtualCamera ? { virtualCamera: options.virtualCamera } : {}),
     ...(options.screen ? { screen: options.screen } : {}),
+    ...(options.displays ? { displays: options.displays } : {}),
     knowledge,
     libraries,
     personas,

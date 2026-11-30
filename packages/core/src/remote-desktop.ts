@@ -10,6 +10,7 @@
  */
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { screenControl, type Backend } from "./computer.js";
+import { pictureToDesktop, topologyKey, type DisplayInfo, type DisplaySource } from "./displays.js";
 
 /** What is kept in the config. */
 export interface RemoteDesktopSettings {
@@ -41,11 +42,23 @@ export function pinMatches(pin: string, kept: string | undefined): boolean {
   return want.length === got.length && timingSafeEqual(got, want);
 }
 
+/**
+ * Which monitor a point was taken on, and the picture's size there (several monitors). Without it the point is on
+ * the last whole-desktop picture.
+ */
+export interface OnDisplay {
+  /** The monitor's id (`DisplayInfo.id`). */
+  d?: string;
+  /** The picture's width and height the point was taken on. */
+  pw?: number;
+  ph?: number;
+}
+
 /** One input from the phone, in the picture's pixels. */
 export type RemoteInput =
-  | { kind: "click" | "double" | "right"; x: number; y: number }
-  | { kind: "move"; x: number; y: number }
-  | { kind: "scroll"; x: number; y: number; amount: number }
+  | ({ kind: "click" | "double" | "right"; x: number; y: number } & OnDisplay)
+  | ({ kind: "move"; x: number; y: number } & OnDisplay)
+  | ({ kind: "scroll"; x: number; y: number; amount: number } & OnDisplay)
   | { kind: "type"; text: string }
   | { kind: "key"; combo: string };
 
@@ -53,25 +66,27 @@ const IDLE_MS = 15 * 60_000;
 
 /** The remote session: PIN check, pictures, input. */
 export class RemoteDesktop {
-  private session: { token: string; at: number; started: number; device: string } | undefined;
+  private session: { token: string; at: number; started: number; device: string; display?: string } | undefined;
   private wrong = 0;
   private lockedUntil = 0;
   /** Phones asking for control without the PIN, until the owner answers (5 minutes). */
   private requests = new Map<string, { code: string; device: string; deviceId: string; at: number; state: "waiting" | "approved" | "denied"; token?: string }>();
-  /** How the last picture maps to the desktop. */
+  /** How the last whole-desktop picture maps to the desktop (scale = picture pixels per desktop unit). */
   private map = { scale: 1, left: 0, top: 0 };
 
   /**
    * @param settings - The config's settings (read each time).
    * @param be - The screen and input (the real one; a test gives its own).
+   * @param screens - The monitors, from the desktop app (absent without it: the whole desktop as one picture).
    */
-  constructor(private settings: () => RemoteDesktopSettings, private be: () => Backend = screenControl) {}
+  constructor(private settings: () => RemoteDesktopSettings, private be: () => Backend = screenControl, private screens: () => DisplaySource | undefined = () => undefined) {}
 
-  /** For the computer's banner and Settings. */
-  status(): { enabled: boolean; hasPin: boolean; active: boolean; since?: string; device?: string; locked: boolean } {
+  /** For the computer's banner and Settings; `display` is the monitor the phone is on ("all" or absent: all). */
+  status(): { enabled: boolean; hasPin: boolean; active: boolean; since?: string; device?: string; display?: string; locked: boolean } {
     this.expire();
     const s = this.settings();
-    return { enabled: s.enabled, hasPin: !!s.pinHash, active: !!this.session, ...(this.session ? { since: new Date(this.session.started).toISOString(), device: this.session.device } : {}), locked: Date.now() < this.lockedUntil };
+    const on = this.session;
+    return { enabled: s.enabled, hasPin: !!s.pinHash, active: !!on, ...(on ? { since: new Date(on.started).toISOString(), device: on.device, ...(on.display ? { display: on.display } : {}) } : {}), locked: Date.now() < this.lockedUntil };
   }
 
   private expire() {
@@ -166,39 +181,99 @@ export class RemoteDesktop {
     s.at = Date.now();
   }
 
-  /** A picture of the screen, at most `maxWidth` wide. */
-  async frame(token: string, maxWidth: number): Promise<{ png: Buffer; width: number; height: number }> {
-    this.check(token);
-    const shot = await this.be().screenshot(Math.min(1920, Math.max(320, Math.round(maxWidth) || 1280)));
-    this.map = { scale: shot.scale, left: shot.left ?? 0, top: shot.top ?? 0 };
-    return { png: shot.png, width: shot.width, height: shot.height };
+  /** The monitors now (empty without the desktop app). */
+  private monitors(): DisplayInfo[] {
+    try {
+      return this.screens()?.list() ?? [];
+    } catch {
+      return [];
+    }
   }
 
-  /** Carries out one tap, key or scroll (picture pixels to the desktop's). */
-  async input(token: string, i: RemoteInput): Promise<void> {
+  /**
+   * The monitors, for the phone's picker. `key` changes when a monitor is added, removed or moved (each picture
+   * carries it too, so the phone asks again).
+   */
+  displays(token: string): { key: string; displays: Array<{ id: string; index: number; label: string; x: number; y: number; width: number; height: number; scaleFactor: number; primary: boolean }> } {
+    this.check(token);
+    const list = this.monitors();
+    return { key: topologyKey(list), displays: list.map((d) => ({ id: d.id, index: d.index, label: d.label, ...d.bounds, scaleFactor: d.scaleFactor, primary: d.primary })) };
+  }
+
+  /** Small pictures of every monitor (160 px wide), for the picker. */
+  async thumbs(token: string): Promise<Array<{ id: string; src: string }>> {
+    this.check(token);
+    const src = this.screens();
+    if (!src || this.monitors().length < 2) return [];
+    const shots = await src.capture(160);
+    return shots.map((t) => ({ id: t.id, src: `data:${t.type};base64,${t.image.toString("base64")}` }));
+  }
+
+  /**
+   * A picture of the screen, at most `maxWidth` wide: one monitor (`display` = its id), or the whole desktop
+   * ("all", or no monitor list). A monitor that is gone falls back to the main one; `display` says which was taken.
+   * Pictures are never kept or written anywhere.
+   */
+  async frame(token: string, maxWidth: number, display?: string): Promise<{ image: Buffer; type: string; width: number; height: number; display: string; key: string }> {
+    this.check(token);
+    const w = Math.min(1920, Math.max(320, Math.round(maxWidth) || 1280));
+    const list = this.monitors();
+    const key = topologyKey(list);
+    const src = this.screens();
+    if (src && list.length && display !== "all") {
+      const d = list.find((x) => x.id === display) ?? list.find((x) => x.primary) ?? list[0]!;
+      const [shot] = await src.capture(w, [d.id]);
+      if (shot) {
+        this.session!.display = d.id;
+        return { image: shot.image, type: shot.type, width: shot.width, height: shot.height, display: d.id, key };
+      }
+    }
+    const shot = await this.be().screenshot(w);
+    this.map = { scale: shot.scale || 1, left: shot.left ?? 0, top: shot.top ?? 0 };
+    if (this.session) this.session.display = "all";
+    return { image: shot.png, type: "image/png", width: shot.width, height: shot.height, display: "all", key };
+  }
+
+  /**
+   * Carries out one tap, key or scroll (picture pixels to the desktop's).
+   *
+   * @returns false when the point is on a monitor that is not connected any more (nothing is done: a tap must
+   *   never land somewhere else).
+   */
+  async input(token: string, i: RemoteInput): Promise<boolean> {
     this.check(token);
     const be = this.be();
-    const px = (x: number, y: number): [number, number] => [this.map.left + x * this.map.scale, this.map.top + y * this.map.scale];
+    const on = "d" in i && i.d && i.d !== "all" ? this.monitors().find((d) => d.id === i.d) : undefined;
+    if ("d" in i && i.d && i.d !== "all" && !on) return false;
+    // On a monitor: its share of the picture to its place on the desktop. On the whole desktop: the last picture's
+    // scale (picture pixels per desktop unit) and where it starts.
+    const px = (x: number, y: number): [number, number] =>
+      on ? pictureToDesktop(on.input, Number((i as OnDisplay).pw) || 0, Number((i as OnDisplay).ph) || 0, x, y) : [this.map.left + x / this.map.scale, this.map.top + y / this.map.scale];
     switch (i.kind) {
       case "click":
       case "double":
       case "right": {
         const [x, y] = px(i.x, i.y);
-        return be.click(x, y, i.kind === "right" ? "right" : "left", i.kind === "double");
+        await be.click(x, y, i.kind === "right" ? "right" : "left", i.kind === "double");
+        return true;
       }
       case "move": {
         const [x, y] = px(i.x, i.y);
-        return be.move(x, y);
+        await be.move(x, y);
+        return true;
       }
       case "scroll": {
         const [x, y] = px(i.x, i.y);
-        return be.scroll(x, y, Math.max(-20, Math.min(20, Math.round(i.amount))));
+        await be.scroll(x, y, Math.max(-20, Math.min(20, Math.round(i.amount))));
+        return true;
       }
       case "type":
-        return be.type(String(i.text).slice(0, 500));
+        await be.type(String(i.text).slice(0, 500));
+        return true;
       case "key":
         if (!/^[\w+ -]{1,40}$/.test(i.combo)) throw new Error("Unknown key.");
-        return be.key(i.combo);
+        await be.key(i.combo);
+        return true;
     }
   }
 }

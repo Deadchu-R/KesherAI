@@ -8,7 +8,7 @@ import { RemoteDesktop, hashPin, type RemoteInput } from "../remote-desktop.js";
  * the screen and input. See remote-desktop.ts for the safety rules.
  */
 export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
-  const rd = new RemoteDesktop(() => s.config.remoteDesktop);
+  const rd = new RemoteDesktop(() => s.config.remoteDesktop, undefined, () => s.displays);
   // The waiting requests' codes and the trusted phones only on the computer itself (scan 55: a phone that could
   // read a waiting code could approve its own request).
   app.get("/api/remote-desktop", async (req) => ({ ...rd.status(), ...(isLocalRequest(req) ? { waiting: rd.waiting(), trusted: (s.config.remoteDesktop.trusted ?? []).map((t) => ({ name: t.name, at: t.at, id: t.id })) } : {}) }));
@@ -70,10 +70,28 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
       return reply.code(403).send({ error: (err as Error).message });
     }
   });
-  app.get<{ Querystring: { s?: string; w?: string } }>("/api/remote-desktop/frame", async (req, reply) => {
+  // The monitors (several monitors: the phone's picker) and their small pictures.
+  app.get<{ Querystring: { s?: string } }>("/api/remote-desktop/displays", async (req, reply) => {
     try {
-      const f = await rd.frame(String(req.query.s ?? ""), Number(req.query.w));
-      return reply.type("image/png").header("cache-control", "no-store").header("x-width", String(f.width)).header("x-height", String(f.height)).send(f.png);
+      return rd.displays(String(req.query.s ?? ""));
+    } catch (err) {
+      return reply.code(403).send({ error: (err as Error).message });
+    }
+  });
+  app.get<{ Querystring: { s?: string } }>("/api/remote-desktop/thumbs", async (req, reply) => {
+    try {
+      return reply.header("cache-control", "no-store").send({ thumbs: await rd.thumbs(String(req.query.s ?? "")) });
+    } catch (err) {
+      return reply.code(403).send({ error: (err as Error).message });
+    }
+  });
+  // One picture: d = a monitor's id or "all". x-display says which was taken; x-displays changes when monitors do.
+  app.get<{ Querystring: { s?: string; w?: string; d?: string } }>("/api/remote-desktop/frame", async (req, reply) => {
+    const d = req.query.d === undefined || req.query.d === "all" || /^[\w.-]{1,40}$/.test(req.query.d) ? req.query.d : null;
+    if (d === null) return reply.code(400).send({ error: "Unknown monitor." });
+    try {
+      const f = await rd.frame(String(req.query.s ?? ""), Number(req.query.w), d);
+      return reply.type(f.type).header("cache-control", "no-store").header("x-width", String(f.width)).header("x-height", String(f.height)).header("x-display", f.display).header("x-displays", f.key).send(f.image);
     } catch (err) {
       return reply.code(403).send({ error: (err as Error).message });
     }
@@ -81,9 +99,11 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
   app.post<{ Body: { s?: string; input?: RemoteInput } }>("/api/remote-desktop/input", async (req, reply) => {
     const i = req.body?.input;
     if (!i || typeof i !== "object" || !["click", "double", "right", "move", "scroll", "type", "key"].includes((i as { kind?: string }).kind ?? "")) return reply.code(400).send({ error: "Unknown input." });
+    const on = (i as { d?: unknown }).d;
+    if (on !== undefined && (typeof on !== "string" || !/^[\w.-]{1,40}$/.test(on))) return reply.code(400).send({ error: "Unknown monitor." });
     try {
-      await rd.input(String(req.body?.s ?? ""), i);
-      return { ok: true };
+      // ok false: that monitor is gone (nothing was done); the phone asks for the monitors again.
+      return { ok: await rd.input(String(req.body?.s ?? ""), i) };
     } catch (err) {
       return reply.code(403).send({ error: (err as Error).message });
     }

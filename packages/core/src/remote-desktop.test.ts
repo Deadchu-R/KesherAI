@@ -21,7 +21,7 @@ test("off, or no PIN: no session", () => {
 test("a session maps taps from the picture to the desktop, and ends", async () => {
   const done: string[] = [];
   const be = {
-    screenshot: async () => ({ png: Buffer.from("x"), scale: 2, width: 960, height: 540, left: -1920, top: 0 }),
+    screenshot: async () => ({ png: Buffer.from("x"), scale: 0.5, width: 960, height: 540, left: -1920, top: 0 }),
     click: async (x: number, y: number, b: string, d: boolean) => void done.push(`${b}${d ? "2" : ""} ${x},${y}`),
     type: async (t: string) => void done.push(`type ${t}`),
     key: async (k: string) => void done.push(`key ${k}`),
@@ -62,4 +62,46 @@ test("without the PIN: the owner allows once or always; an allowed phone starts 
   assert.equal(rd.poll(other.id, "zzzzzzzzzzzzzzzzzzzz").state, "denied");
   settings.enabled = false;
   assert.throws(() => rd.request("Android", phone), /off/);
+});
+
+test("several monitors: a tap on a monitor's picture lands on that monitor (negative and mixed-DPI offsets)", async () => {
+  const done: string[] = [];
+  const be = { click: async (x: number, y: number) => void done.push(`${x},${y}`), screenshot: async () => ({ png: Buffer.from("all"), scale: 0.25, width: 1120, height: 360, left: -1920, top: 0 }) } as unknown as Backend;
+  const list = [
+    { id: "2", index: 1, label: "left", bounds: { x: -1920, y: 240, width: 1920, height: 1200 }, input: { x: -1920, y: 240, width: 1920, height: 1200 }, scaleFactor: 1, primary: false },
+    { id: "1", index: 2, label: "main", bounds: { x: 0, y: 0, width: 1707, height: 960 }, input: { x: 0, y: 0, width: 2560, height: 1440 }, scaleFactor: 1.5, primary: true },
+  ];
+  const captured: string[][] = [];
+  const screens = {
+    list: () => list,
+    capture: async (w: number, ids?: string[]) => {
+      captured.push(ids ?? []);
+      return (ids ?? list.map((d) => d.id)).map((id) => ({ id, image: Buffer.from(id), type: "image/jpeg" as const, width: w, height: Math.round(w / 2) }));
+    },
+  };
+  const rd = new RemoteDesktop(() => ({ enabled: true, pinHash: hashPin("246810") }), () => be, () => screens);
+  const s = rd.start("246810", "phone");
+  const ds = rd.displays(s);
+  assert.equal(ds.displays.length, 2);
+  assert.ok(ds.key);
+  // No monitor asked for: the main one; a gone one: the main one too.
+  assert.equal((await rd.frame(s, 800)).display, "1");
+  assert.equal((await rd.frame(s, 800, "9")).display, "1");
+  const f = await rd.frame(s, 800, "2");
+  assert.equal(f.display, "2");
+  assert.equal(f.key, ds.key);
+  assert.equal(rd.status().display, "2", "the computer's bar knows which monitor");
+  assert.deepEqual(captured.at(-1), ["2"], "only the chosen monitor is captured");
+  // Middle of the left monitor's picture → middle of that monitor (negative x).
+  assert.equal(await rd.input(s, { kind: "click", x: 400, y: 200, d: "2", pw: 800, ph: 400 }), true);
+  // Bottom-right corner of the 150 % monitor → its last physical pixel, never past it.
+  await rd.input(s, { kind: "click", x: 9999, y: 9999, d: "1", pw: 800, ph: 450 });
+  assert.equal(await rd.input(s, { kind: "click", x: 1, y: 1, d: "7", pw: 800, ph: 400 }), false, "a gone monitor: nothing is done");
+  // "All": the whole desktop as before.
+  assert.equal((await rd.frame(s, 1120, "all")).display, "all");
+  await rd.input(s, { kind: "click", x: 100, y: 40 });
+  assert.deepEqual(done, ["-960,840", "2559,1439", "-1520,160"]);
+  // The key changes when a monitor moves.
+  list[0]!.bounds = { ...list[0]!.bounds, y: 0 };
+  assert.notEqual(rd.displays(s).key, ds.key);
 });

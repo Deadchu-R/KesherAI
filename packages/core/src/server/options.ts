@@ -34,6 +34,8 @@ export interface KesherServerOptions {
   updates?: PackagedUpdates;
   /** The desktop app's screen capture for "My day" (no PowerShell, which antivirus programs block). */
   screen?: ScreenSource;
+  /** The desktop app's monitors and their pictures, for remote control of a computer with several monitors. */
+  displays?: import("../displays.js").DisplaySource;
   /** kesher_lipsync.py, shipped with the desktop app (the avatar camera's optional lip sync). */
   lipsyncScript?: string;
   /** The avatar camera without OBS (the Windows desktop app: softcam). */

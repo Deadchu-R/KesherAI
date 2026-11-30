@@ -20,6 +20,8 @@ import { totalmem } from "node:os";
 import type { KesherServer } from "@kesher/core";
 import { SHORTCUTS, branding, shortcutKey, toAccelerator, type ShortcutMap } from "@kesher/shared";
 import { BrowserPane } from "./browser-pane.js";
+import { displaySource } from "./displays.js";
+import { controlBar } from "./control-bar.js";
 import { automationSwitches } from "./user-agent.js";
 import { connectComputer, forgetComputer, listComputers, openComputer } from "./computers.js";
 import { WORKER_PORT, workerHost } from "./worker.js";
@@ -109,6 +111,8 @@ async function startCore(): Promise<string> {
         return { png: img.toPNG(), jpeg: small.toJPEG(55), tiny: img.resize({ width: 32, height: 18 }).toBitmap() };
       },
     },
+    // Remote control with several monitors: the list and one picture per monitor (Electron's capture).
+    displays: displaySource(displays, (o) => desktopCapturer.getSources(o), process.platform),
     // Keys at rest (S2): connection keys and tokens in config.json are encrypted with Windows' own protection (DPAPI).
     ...(secretBox() ? { secrets: secretBox()! } : {}),
     // Self-work runs in the worker (an installed copy only), so an update never stops it.
@@ -959,12 +963,17 @@ function setupTray(coreUrl: string): void {
       downloading = active;
       const [day, rd] = await Promise.all([
         fetch(`${base}/api/journal`).then((r) => (r.ok ? (r.json() as Promise<{ settings: { enabled: boolean; pausedUntil?: number } }>) : null)).catch(() => null),
-        fetch(`${base}/api/remote-desktop`).then((r) => (r.ok ? (r.json() as Promise<{ active: boolean }>) : null)).catch(() => null),
+        fetch(`${base}/api/remote-desktop`).then((r) => (r.ok ? (r.json() as Promise<{ active: boolean; display?: string }>) : null)).catch(() => null),
       ]);
       recording = !!day?.settings.enabled && !(day.settings.pausedUntil && day.settings.pausedUntil > Date.now());
       const nowControl = !!rd?.active;
       if (nowControl && !phoneInControl && Notification.isSupported()) new Notification({ title: branding.productName, body: "Your phone is now controlling this computer. Disconnect from the tray icon." }).show();
       phoneInControl = nowControl;
+      // Always on top, on the monitor the phone is on (seen even when KesherAI's window is closed).
+      controlBar(nowControl, rd?.display, () => {
+        post("/api/remote-desktop/end");
+        controlBar(false, undefined, () => undefined);
+      });
       const n = Object.keys(activity).length;
       status = [n ? `${n} chat${n > 1 ? "s" : ""} working` : "", active.size ? `${active.size} download${active.size > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");
       tray?.setToolTip([branding.productName, status, recording ? "● recording My day" : "", phoneInControl ? "📱 phone in control" : ""].filter(Boolean).join(" · "));
