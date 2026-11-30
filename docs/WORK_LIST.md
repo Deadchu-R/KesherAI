@@ -208,6 +208,7 @@ connected from a KesherAI chat — sign in, list tools, run kesher_tasks.
   end; hub check on the PC: docs/CLAUDE_CONNECTOR.md "KesherAI's own hub as a connector in KesherAI" ⬜ run on the PC).
 
 ## Processor: watch, guard and a small-model team (Roee 29.11 13:34)
+- ✅ (30.11 23:22, 0.6.543, PC) Three small models together on the 9950X3D: conductor 28.7 → 20.1 tok/s together (first 648 ms), translator 13.9 → 8.8 (first 3.2 s), task-watch 28.0 → 18.4 (first 1.7 s); RAM used 4.5 GB, pool 6.8 GB, 49.6 GB stayed free; whole run 38 s.
 Already built: CPU pool (cpu-pool.ts: watchdog, translator, embeddings, hub chat slot, priority queue, pause in games,
 optional pin to the non-X3D CCD), CPU % in the guard, `maxCpuPercent` / `maxCpuTemp` limits (both 0 = off on the PC).
 - ✅ S: CPU temperature on Windows: LibreHardwareMonitor (official GitHub release, web server on 127.0.0.1 only, read as plain
