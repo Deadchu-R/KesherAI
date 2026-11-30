@@ -26,7 +26,67 @@ function deviceId(): string {
 export function decideRemote(code: string, d: "once" | "always" | "deny"): Promise<unknown> {
   return api(`/api/remote-desktop/decide/${code}?d=${d}`, { method: "POST" });
 }
-type Input = { kind: "click" | "double" | "right"; x: number; y: number } | { kind: "scroll"; x: number; y: number; amount: number } | { kind: "type"; text: string } | { kind: "key"; combo: string };
+/** Which monitor a point is on, and the picture's size there (several monitors). */
+type On = { d?: string; pw?: number; ph?: number };
+type Input = ({ kind: "click" | "double" | "right"; x: number; y: number } & On) | ({ kind: "scroll"; x: number; y: number; amount: number } & On) | { kind: "type"; text: string } | { kind: "key"; combo: string };
+
+/** One of the computer's monitors, as the phone's picker shows it. */
+interface Monitor { id: string; index: number; label: string; width: number; height: number; scaleFactor: number; primary: boolean }
+
+/** The monitor chosen on this phone ("all" = the whole desktop), kept for this tab. */
+function savedMonitor(): string {
+  try {
+    return sessionStorage.getItem("kesher.remoteMonitor") ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * The monitor picker (several monitors): a numbered button per monitor and "All"; ▦ opens small live pictures of
+ * each one (every 3 seconds, only while open). Switching changes the picture at once.
+ */
+function MonitorPicker({ token, monitors, current, onPick }: { token: string; monitors: Monitor[]; current: string; onPick: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [thumbs, setThumbs] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    const load = () => void api<{ thumbs: Array<{ id: string; src: string }> }>(`/api/remote-desktop/thumbs?s=${token}`).then((r) => { if (live) setThumbs(Object.fromEntries(r.thumbs.map((t) => [t.id, t.src]))); }, () => undefined);
+    load();
+    const timer = setInterval(load, 3000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [open, token]);
+  const pick = (id: string) => {
+    onPick(id);
+    setOpen(false);
+  };
+  const name = (m: Monitor) => `${m.index}${m.primary ? " ★" : ""}`;
+  return (
+    <div className="remote-mons">
+      <div className="row" role="tablist" aria-label={L("מסכים", "Monitors")}>
+        {monitors.map((m) => (
+          <button key={m.id} type="button" role="tab" aria-selected={current === m.id} className={current === m.id ? "primary" : ""} title={m.label} aria-label={L(`מסך ${m.index}`, `Monitor ${m.index}`)} onClick={() => pick(m.id)}>{name(m)}</button>
+        ))}
+        <button type="button" role="tab" aria-selected={current === "all"} className={current === "all" ? "primary" : ""} onClick={() => pick("all")}>{L("הכל", "All")}</button>
+        <button type="button" className="ghost" aria-expanded={open} aria-label={L("תמונות של המסכים", "Pictures of the monitors")} onClick={() => setOpen(!open)}>▦</button>
+      </div>
+      {open && (
+        <div className="remote-mon-grid">
+          {monitors.map((m) => (
+            <button key={m.id} type="button" className={current === m.id ? "on" : ""} onClick={() => pick(m.id)}>
+              {thumbs[m.id] ? <img src={thumbs[m.id]} alt="" /> : <span className="remote-mon-empty" style={{ aspectRatio: `${m.width} / ${m.height}` }} />}
+              <span className="small">{L(`מסך ${name(m)}`, `Monitor ${name(m)}`)} · <bdi>{m.label}</bdi></span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 /**
  * "Control the computer" (like Chrome Remote Desktop). On the computer: switch it on and set a PIN. On the phone:
@@ -131,6 +191,26 @@ function RemoteControl() {
   };
   const [src, setSrc] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
+  // Several monitors: the list, the one chosen, and the one the picture on screen was taken of.
+  const [monitors, setMonitors] = useState<Monitor[]>([]);
+  const [mon, setMon] = useState(savedMonitor);
+  const shown = useRef({ display: "all", key: "" });
+  const loadMonitors = (t: string) =>
+    void api<{ key: string; displays: Monitor[] }>(`/api/remote-desktop/displays?s=${t}`).then((r) => {
+      shown.current.key = r.key;
+      setMonitors(r.displays);
+    }, () => undefined);
+  const pickMonitor = (id: string) => {
+    setMon(id);
+    try {
+      sessionStorage.setItem("kesher.remoteMonitor", id);
+    } catch {
+      // only this page
+    }
+  };
+  useEffect(() => {
+    if (token) loadMonitors(token);
+  }, [token]);
   // "Draw a change": the frame on screen now, copied (the live one is freed when the next arrives) and marked up.
   const [frozen, setFrozen] = useState<string | null>(null);
   const drawChange = async () => {
@@ -167,12 +247,18 @@ function RemoteControl() {
       while (live) {
         const started = Date.now();
         try {
-          const res = await fetch(withToken(`/api/remote-desktop/frame?s=${token}&w=${Math.round(Math.min(1920, innerWidth * devicePixelRatio * zoom))}`));
+          const res = await fetch(withToken(`/api/remote-desktop/frame?s=${token}&w=${Math.round(Math.min(1920, innerWidth * devicePixelRatio * zoom))}${mon ? `&d=${encodeURIComponent(mon)}` : ""}`));
           if (!res.ok) {
             stop(((await res.json().catch(() => ({}))) as { error?: string }).error ?? L("הסשן נגמר.", "The session ended."));
             return;
           }
-          const next = URL.createObjectURL(await res.blob());
+          const blob = await res.blob();
+          if (!live) return;
+          // Monitors added, removed or moved: ask for the list again. Taps go to the monitor this picture is of.
+          const key = res.headers.get("x-displays") ?? "";
+          if (key && key !== shown.current.key) loadMonitors(token);
+          shown.current.display = res.headers.get("x-display") ?? "all";
+          const next = URL.createObjectURL(blob);
           if (url) URL.revokeObjectURL(url);
           url = next;
           setSrc(next);
@@ -187,13 +273,23 @@ function RemoteControl() {
       live = false;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [token, zoom]);
+  }, [token, zoom, mon]);
 
   const send = (input: Input) =>
-    void api("/api/remote-desktop/input", { method: "POST", body: { s: token, input } }).catch((e: Error) => stop(e.message));
+    void api<{ ok: boolean }>("/api/remote-desktop/input", { method: "POST", body: { s: token, input } }).then((r) => {
+      if (r.ok === false && token) {
+        toast(L("המסך הזה כבר לא מחובר.", "That monitor is not connected any more."));
+        loadMonitors(token);
+      }
+    }, (e: Error) => stop(e.message));
+  /** The monitor of the picture on screen and its size, for a point on it. */
+  const on = (): On => {
+    const d = shown.current.display;
+    return d === "all" ? {} : { d, pw: img.current?.naturalWidth ?? 0, ph: img.current?.naturalHeight ?? 0 };
+  };
   const at = (e: React.PointerEvent) => {
     const r = img.current!.getBoundingClientRect();
-    return { x: Math.round(((e.clientX - r.left) / r.width) * img.current!.naturalWidth), y: Math.round(((e.clientY - r.top) / r.height) * img.current!.naturalHeight) };
+    return { x: Math.round(((e.clientX - r.left) / r.width) * img.current!.naturalWidth), y: Math.round(((e.clientY - r.top) / r.height) * img.current!.naturalHeight), ...on() };
   };
 
   if (!token)
@@ -214,6 +310,7 @@ function RemoteControl() {
 
   return (
     <div className="remote-desk">
+      {monitors.length > 1 && <MonitorPicker token={token} monitors={monitors} current={mon && (mon === "all" || monitors.some((m) => m.id === mon)) ? mon : shown.current.display} onPick={pickMonitor} />}
       <div className="remote-screen" style={{ overflow: zoom > 1 ? "auto" : "hidden" }}>
         {src ? (
           <img
@@ -261,8 +358,8 @@ function RemoteControl() {
         {[["Enter", "enter"], ["⌫", "backspace"], ["Esc", "escape"], ["Tab", "tab"], ["Ctrl+C", "ctrl+c"], ["Ctrl+V", "ctrl+v"], ["Ctrl+Z", "ctrl+z"]].map(([label, combo]) => (
           <button key={combo} type="button" onClick={() => send({ kind: "key", combo: combo! })}>{label}</button>
         ))}
-        <button type="button" aria-label={L("גלול למעלה", "Scroll up")} onClick={() => send({ kind: "scroll", x: (img.current?.naturalWidth ?? 0) / 2, y: (img.current?.naturalHeight ?? 0) / 2, amount: -5 })}>▲</button>
-        <button type="button" aria-label={L("גלול למטה", "Scroll down")} onClick={() => send({ kind: "scroll", x: (img.current?.naturalWidth ?? 0) / 2, y: (img.current?.naturalHeight ?? 0) / 2, amount: 5 })}>▼</button>
+        <button type="button" aria-label={L("גלול למעלה", "Scroll up")} onClick={() => send({ kind: "scroll", x: (img.current?.naturalWidth ?? 0) / 2, y: (img.current?.naturalHeight ?? 0) / 2, amount: -5, ...on() })}>▲</button>
+        <button type="button" aria-label={L("גלול למטה", "Scroll down")} onClick={() => send({ kind: "scroll", x: (img.current?.naturalWidth ?? 0) / 2, y: (img.current?.naturalHeight ?? 0) / 2, amount: 5, ...on() })}>▼</button>
         <button type="button" disabled={!src} onClick={() => void drawChange()}>✎ {L("לצייר שינוי", "Draw a change")}</button>
         <button type="button" onClick={() => setZoom(zoom === 1 ? 2 : 1)}>{zoom === 1 ? "🔍 ×2" : "🔍 ×1"}</button>
         <button type="button" className="danger" onClick={() => void api("/api/remote-desktop/end", { method: "POST" }).finally(() => stop())}>{L("נתק", "Disconnect")}</button>

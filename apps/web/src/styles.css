@@ -2620,6 +2620,15 @@ main h1[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
 .remote-screen img { display: block; max-width: none; touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; }
 .remote-keys { padding: 6px; gap: 6px; border-top: 1px solid var(--border); }
 .remote-keys button { min-height: 36px; padding: 0 10px; }
+/* Several monitors: numbered buttons above the picture; ▦ opens small live pictures of each monitor. */
+.remote-mons { padding: 6px; border-bottom: 1px solid var(--border); }
+.remote-mons > .row { gap: 6px; overflow-x: auto; flex-wrap: nowrap; }
+.remote-mons > .row button { min-height: 36px; min-width: 44px; padding: 0 10px; flex: none; }
+.remote-mon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; padding-top: 8px; max-height: 40dvh; overflow-y: auto; }
+.remote-mon-grid button { display: flex; flex-direction: column; gap: 4px; padding: 4px; text-align: start; border: 2px solid var(--border); border-radius: 8px; background: none; }
+.remote-mon-grid button.on { border-color: var(--accent); }
+.remote-mon-grid img, .remote-mon-empty { display: block; width: 100%; border-radius: 4px; background: #000; }
+.remote-mon-grid .small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .remote-banner { position: sticky; top: 0; z-index: 70; background: var(--danger, #c0392b); color: #fff; padding: 6px 12px; display: flex; gap: 10px; align-items: center; }
 .remote-banner button { background: #fff; color: #000; }
 /* Storage (PC Health) */

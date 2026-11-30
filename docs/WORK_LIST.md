@@ -70,6 +70,19 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
     self-release from dry-run to real, GitHub sign-in on the PC so PRs/auto-merge run (blocked: "No GitHub account is
     connected" — Roee signs in once in Settings › GitHub), Deep Research reports read from the chat, visible agent overlay.
 0b. **Remote control of the PC with several monitors** (was far future): pick a monitor, switch, the phone sees and drives it.
+   - ✅ Monitor list (Electron screen: bounds, DPI scale, primary, numbered left→right), live: a key on each picture
+     changes when monitors are added/moved/rescaled and the phone reloads the list (apps/desktop/src/displays.ts).
+   - ✅ Per-monitor capture (desktopCapturer, JPEG, only the chosen monitor sent) and "All" (the whole desktop).
+   - ✅ Taps per monitor: (x/w, y/h) of that monitor, negative offsets and mixed DPI (Windows dipToScreenRect); a tap on a
+     gone monitor does nothing. Fixed: whole-desktop taps multiplied by the picture scale instead of dividing.
+   - ✅ Phone picker: 1 2 3 ★ + All above the picture, ▦ small live pictures (3 s, only while open); boards in
+     tools/design/scenarios/remote-monitors.json (not rendered yet).
+   - ✅ PC bar "📱 Controlled from the phone · Disconnect", always on top on the controlled monitor, out of the pictures.
+   - ⬜ Real-device check on Roee's PC + phone: 2+ monitors, a monitor left of the main one, 150 % + 100 % mix.
+   - ⬜ Trackpad mode (relative cursor, default in the research) next to direct touch; pinch-zoom with inverse mapping.
+   - ⬜ "Pull the focused window here", follow-the-cursor switching, virtual display when monitors are off.
+   - ⬜ Native capture + hardware H.264 over WebRTC (Rust napi-rs addon; research L task) when JPEG pictures are too slow.
+   - ⬜ Remote control as a chat surface (every page inside the chat).
 0c. **Approvals from a watch** (Wear OS, was far future): approve / deny / run from the watch.
    - ✅ Light path (30.11, research docs/research/gemini/gemini-2026-11-30-approvals-from-a-wear-os-watch.md): the
      phone's ask notifications bridge to a Wear OS watch with no watch app: inline one-tap buttons (WearableExtender),
