@@ -1,0 +1,236 @@
+/**
+ * Research agents (docs/GEMINI_MCP.md, "Research agents"; Roee, 30.11): up to 8 recurring Gemini scheduled chats
+ * ("KesherAI agent A" … "H") each call the Gemini connector's `kesher_next_research({agent})`, research the prompt they
+ * get, send it back with `kesher_submit_research` (with its `research_id`) and stop. KesherAI keeps the queue.
+ *
+ * The hub cannot read the PC's queue (everything between them is sealed end to end), so the PC publishes a small
+ * **outbox**: the next prompts it chose to share (at most {@link AGENT_LIMITS.outboxItems}, privacy-scanned, sealed to the
+ * hub's own key). The hub hands them out one per call and **leases** each to the agent that took it for a few hours
+ * (default 3); an expired lease returns the prompt to the queue. Every lease change goes back to the PC as a sealed
+ * `research_lease` event, so the Research tab shows who works on what.
+ *
+ * Pure and runtime-neutral: the hub (a Cloudflare Worker) and the PC (Node) share it.
+ */
+/** Limits of the agents, the outbox and the pull tool. */
+export const AGENT_LIMITS = {
+    /** Agent slots: at least 1, at most 8 (letters A–H). */
+    agentsMin: 1,
+    agentsMax: 8,
+    agentsDefault: 4,
+    /** Prompts one outbox may hold. */
+    outboxItems: 10,
+    /** One prompt's own text (the common ending is sent once, in `ending`). */
+    promptChars: 6000,
+    /** The common ending (the output rule) shared by every prompt. */
+    endingChars: 4000,
+    titleChars: 200,
+    /** How long a pulled prompt stays with its agent. */
+    leaseHoursDefault: 3,
+    leaseHoursMax: 24,
+    /** `kesher_next_research` calls an hour (all agents together). */
+    pullsPerHour: 30,
+    /** The hub remembers this many finished research ids (so a stale outbox never hands one out again). */
+    doneKept: 100,
+    /** The most bytes an unpacked outbox may have (a gzip bomb stops here). */
+    outboxBytes: 200_000,
+};
+const LETTERS = "ABCDEFGH";
+const ID = /^[\w-]{1,64}$/;
+// eslint-disable-next-line no-control-regex
+const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
+/**
+ * The agent letters in use.
+ *
+ * @param count - How many agents (clamped to 1–8).
+ * @returns "A", "B", … in order.
+ */
+export function agentLetters(count) {
+    return LETTERS.slice(0, clampAgents(count)).split("");
+}
+/** @returns `n` as a whole number of agents between 1 and 8 (the default for anything else). */
+export function clampAgents(n) {
+    return typeof n === "number" && Number.isFinite(n) ? Math.min(AGENT_LIMITS.agentsMax, Math.max(AGENT_LIMITS.agentsMin, Math.round(n))) : AGENT_LIMITS.agentsDefault;
+}
+/** @returns `n` as lease hours between 1 and 24 (the default for anything else). */
+export function clampLeaseHours(n) {
+    return typeof n === "number" && Number.isFinite(n) ? Math.min(AGENT_LIMITS.leaseHoursMax, Math.max(1, Math.round(n))) : AGENT_LIMITS.leaseHoursDefault;
+}
+/**
+ * Whether `x` names one of the agents in use ("a" counts as "A").
+ *
+ * @param x - The `agent` argument.
+ * @param count - How many agents are in use.
+ * @returns The letter, or undefined.
+ */
+export function agentOf(x, count) {
+    if (typeof x !== "string")
+        return undefined;
+    const a = x.trim().toUpperCase();
+    return a.length === 1 && agentLetters(count).includes(a) ? a : undefined;
+}
+const text = (v, max) => (typeof v === "string" ? v.replace(CONTROL, " ").trim().slice(0, max) : "");
+/**
+ * Checks an outbox (the hub runs it on what the PC sealed; the PC on what it builds).
+ *
+ * @param x - The unpacked JSON.
+ * @returns The outbox (items cut to the limits, broken or repeated items dropped), or undefined when it is not one.
+ */
+export function parseOutbox(x) {
+    if (!x || typeof x !== "object" || Array.isArray(x))
+        return undefined;
+    const o = x;
+    if (typeof o.rev !== "string" || !ID.test(o.rev) || !Array.isArray(o.items))
+        return undefined;
+    const seen = new Set();
+    const items = [];
+    for (const i of o.items.slice(0, AGENT_LIMITS.outboxItems)) {
+        if (!i || typeof i !== "object")
+            continue;
+        const r = i;
+        const id = typeof r.id === "string" && ID.test(r.id) ? r.id : undefined;
+        const title = text(r.title, AGENT_LIMITS.titleChars);
+        const prompt = text(r.prompt, AGENT_LIMITS.promptChars);
+        if (!id || !title || !prompt || seen.has(id))
+            continue;
+        seen.add(id);
+        items.push({ id, title, prompt });
+    }
+    return { rev: o.rev, at: typeof o.at === "number" && Number.isFinite(o.at) ? o.at : 0, agents: clampAgents(o.agents), leaseHours: clampLeaseHours(o.leaseHours), ending: text(o.ending, AGENT_LIMITS.endingChars), items };
+}
+/**
+ * The prompt an agent gets: the prompt, the common ending and how to send it back.
+ *
+ * @param item - The outbox item.
+ * @param ending - The common ending.
+ * @param agent - The agent's letter.
+ */
+export function agentPrompt(item, ending, agent) {
+    return [
+        item.prompt,
+        ending,
+        `When done, call the KesherAI connector tool kesher_submit_research once with the title exactly "${item.title}", the report, the sources, the tasks, research_id "${item.id}" and agent "${agent}". Then stop.`,
+    ].filter(Boolean).join("\n\n");
+}
+/**
+ * Returns expired leases to the queue.
+ *
+ * @param s - The hub's agent state.
+ * @param now - Now (ms).
+ * @returns The state without them and an `expired` event for each.
+ */
+export function expireLeases(s, now) {
+    const leases = {};
+    const events = [];
+    for (const [id, l] of Object.entries(s.leases)) {
+        if (l.until > now)
+            leases[id] = l;
+        else
+            events.push({ event: "expired", agent: l.agent, id, title: l.title, at: now });
+    }
+    return { state: { ...s, leases }, events };
+}
+/**
+ * One `kesher_next_research` call. An agent that already holds a live lease gets the same prompt again (it cannot hold
+ * two); otherwise it gets the first prompt of the outbox that is neither leased nor done, leased to it for the
+ * outbox's lease hours. `{idle: true}` when nothing waits.
+ *
+ * @param s - The hub's agent state.
+ * @param agent - The checked agent letter ({@link agentOf}).
+ * @param now - Now (ms).
+ * @returns The new state, the answer and the lease events for the PC.
+ */
+export function pullNext(s, agent, now) {
+    const ex = expireLeases(s, now);
+    const st = ex.state;
+    const events = [...ex.events];
+    const ob = st.outbox;
+    const held = Object.entries(st.leases).find(([, l]) => l.agent === agent);
+    if (held && ob) {
+        const item = ob.items.find((i) => i.id === held[0]);
+        if (item)
+            return { state: st, answer: { id: item.id, title: item.title, prompt: agentPrompt(item, ob.ending, agent), until: held[1].until }, events };
+    }
+    const done = new Set(st.done);
+    const item = ob?.items.find((i) => !st.leases[i.id] && !done.has(i.id));
+    if (!ob || !item)
+        return { state: st, answer: { idle: true }, events: [...events, { event: "idle", agent, at: now }] };
+    const until = now + ob.leaseHours * 3_600_000;
+    const leases = { ...st.leases };
+    // A lease of this agent on a prompt no longer in the outbox is let go: one agent, one lease.
+    if (held)
+        delete leases[held[0]];
+    leases[item.id] = { agent, title: item.title, at: now, until };
+    return { state: { ...st, leases }, answer: { id: item.id, title: item.title, prompt: agentPrompt(item, ob.ending, agent), until }, events: [...events, { event: "leased", agent, id: item.id, title: item.title, at: now, until }] };
+}
+/**
+ * `kesher_submit_research` with a `research_id`: closes the lease and marks the research done. A lease held by another
+ * agent cannot be closed (no stealing across agents); a submission for a leased prompt must name its agent.
+ *
+ * @param s - The hub's agent state.
+ * @param id - The research id.
+ * @param agent - The checked agent letter, if the call named one.
+ * @param now - Now (ms).
+ * @returns The new state and a `done` event, or an error in words (the submission is then not sent).
+ */
+export function closeLease(s, id, agent, now) {
+    const l = s.leases[id];
+    if (l && l.until > now && l.agent !== agent)
+        return { error: agent ? `research_id "${id}" is leased to agent ${l.agent}, not ${agent}.` : `research_id "${id}" is leased to agent ${l.agent}; pass agent "${l.agent}".` };
+    const leases = { ...s.leases };
+    delete leases[id];
+    const title = l?.title ?? s.outbox?.items.find((i) => i.id === id)?.title;
+    const done = [...s.done.filter((d) => d !== id), id].slice(-AGENT_LIMITS.doneKept);
+    return { state: { ...s, leases, done }, events: [{ event: "done", agent: agent ?? l?.agent ?? "?", id, at: now, ...(title ? { title } : {}) }] };
+}
+/**
+ * A new outbox from the PC replaces the last. Leases stay (an agent keeps working on a prompt the owner removed; it
+ * just is not handed out again), and ids the PC no longer lists leave the done list once they are old.
+ *
+ * @param s - The hub's agent state.
+ * @param ob - The checked outbox.
+ */
+export function applyOutbox(s, ob) {
+    return { ...s, outbox: ob };
+}
+/**
+ * Checks lease events (the PC runs it on what the hub sealed).
+ *
+ * @param x - The events.
+ * @returns The valid ones (at most 50).
+ */
+export function parseLeaseEvents(x) {
+    if (!Array.isArray(x))
+        return [];
+    const out = [];
+    for (const e of x.slice(0, 50)) {
+        if (!e || typeof e !== "object")
+            continue;
+        const r = e;
+        if (r.event !== "leased" && r.event !== "expired" && r.event !== "done" && r.event !== "idle")
+            continue;
+        const agent = typeof r.agent === "string" && /^[A-H?]$/.test(r.agent) ? r.agent : undefined;
+        if (!agent || typeof r.at !== "number" || !Number.isFinite(r.at))
+            continue;
+        const id = typeof r.id === "string" && ID.test(r.id) ? r.id : undefined;
+        if (r.event !== "idle" && !id)
+            continue;
+        const title = text(r.title, AGENT_LIMITS.titleChars);
+        out.push({ event: r.event, agent, at: r.at, ...(id ? { id } : {}), ...(title ? { title } : {}), ...(typeof r.until === "number" && Number.isFinite(r.until) ? { until: r.until } : {}) });
+    }
+    return out;
+}
+/**
+ * The fixed prompt of one agent's recurring Gemini scheduled action (the Research tab's "Agents" card copies it).
+ *
+ * @param agent - The agent's letter.
+ * @param everyHours - How often it runs (1–24, default 2).
+ */
+export function schedulePrompt(agent, everyHours = 2) {
+    const h = Math.min(24, Math.max(1, Math.round(everyHours)));
+    return [
+        `Schedule this task: run it every ${h === 1 ? "hour" : `${h} hours`} (Israel time). Title each chat exactly: KesherAI agent ${agent}.`,
+        `Then: call the KesherAI connector tool kesher_next_research with agent "${agent}".`,
+        `If it returns a prompt, do that research fully and submit it with kesher_submit_research (with its research_id and agent "${agent}").`,
+        `If it returns idle, reply only "idle".`,
+    ].join(" ");
+}
