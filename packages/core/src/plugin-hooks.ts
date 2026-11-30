@@ -11,6 +11,7 @@
  */
 import { spawn } from "node:child_process";
 import type { SessionHooks } from "@kesher/agent";
+import { childEnv } from "./child-env.js";
 
 /** The events KesherAI runs. Others in a plugin are listed as not used. */
 export const HOOK_EVENTS = ["PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop"] as const;
@@ -89,7 +90,7 @@ export const runHookCommand: HookExec = (o) =>
     let stdout = "";
     let stderr = "";
     let timedOut = false;
-    const p = spawn(o.command, { shell: true, cwd: o.cwd, env: { ...process.env, ...o.env }, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    const p = spawn(o.command, { shell: true, cwd: o.cwd, env: childEnv(process.env, o.env), stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
     const timer = setTimeout(() => {
       timedOut = true;
       p.kill("SIGKILL");

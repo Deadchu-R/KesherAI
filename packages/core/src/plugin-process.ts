@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import type { CategoryDefinition } from "@kesher/shared";
 import type { ProviderFactory, Provider, ProviderConfig } from "@kesher/providers";
 import type { KesherTool } from "@kesher/plugin-sdk";
+import { childEnv } from "./child-env.js";
 
 type Msg = Record<string, unknown> & { t: string };
 
@@ -53,8 +54,7 @@ function outOfArchive(js: string): string {
 /** Node (or Electron as Node) with the flags the runner needs. */
 function nodeCommand(extra: string[], ts: boolean): { cmd: string; args: string[]; env: NodeJS.ProcessEnv } {
   // Only what a program needs to run (scan 62: KesherAI's whole environment, keys included, went to every plugin).
-  const KEEP = /^(PATH|PATHEXT|SYSTEMROOT|SYSTEMDRIVE|WINDIR|COMSPEC|TEMP|TMP|TMPDIR|HOME|USERPROFILE|APPDATA|LOCALAPPDATA|PROGRAMDATA|LANG|LC_ALL|TZ|XDG_RUNTIME_DIR|NODE_OPTIONS)$/i;
-  const env: NodeJS.ProcessEnv = Object.fromEntries(Object.entries(process.env).filter(([k]) => KEEP.test(k)));
+  const env: NodeJS.ProcessEnv = childEnv(process.env, process.env.NODE_OPTIONS ? { NODE_OPTIONS: process.env.NODE_OPTIONS } : {});
   if (process.versions.electron) env.ELECTRON_RUN_AS_NODE = "1";
   // Run through tsx only for the source (tests); the installed app runs the built file.
   // A bare loader name ("--import tsx") is found from the working folder, which is the plugin's: made absolute here.

@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, posix, win32 } from "node:path";
 import { homedir } from "node:os";
 import type { ToolSpec } from "@kesher/shared";
+import { childEnv } from "./child-env.js";
 import { HttpTransport, McpNeedsSignIn, PROTOCOL, presetHelp, StdioTransport, type Json, type Transport } from "./mcp-transports.js";
 import { authorizeUrl, discoverAuth, exchangeCode, pkcePair, refreshTokens, registerClient, revokeSignIn, startLoopback, TokenError, type AuthChallenge, type OAuthClient } from "./mcp-oauth.js";
 import { sealText, unsealText } from "./config.js";
@@ -382,7 +383,9 @@ export class McpManager {
           throw e;
         }
       }
-      const baseEnv = cfg.transport === "stdio" ? await this.spawnEnv(process.env) : process.env;
+      // A packaged server (an extension's or a plugin's) gets only what a program needs, never KesherAI's keys.
+      const shellEnv = cfg.transport === "stdio" ? await this.spawnEnv(process.env) : process.env;
+      const baseEnv = stored.managed ? childEnv(shellEnv) : shellEnv;
       const t: Transport =
         cfg.transport === "stdio"
           ? new StdioTransport(cfg, (why) => {

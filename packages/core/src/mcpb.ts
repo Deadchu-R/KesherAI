@@ -10,6 +10,7 @@
 import { chmod, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
+import { builtInNode } from "./child-env.js";
 import { readZip, safeEntryName, ZipRefused } from "./safe-zip.js";
 import { sealText, unsealText } from "./config.js";
 import type { McpServerConfig } from "./mcp.js";
@@ -478,7 +479,10 @@ export class ExtensionStore {
     const missing = Object.keys(errors);
     if (missing.length) throw new McpbError(`Fill in the settings first: ${missing.map((k) => s.manifest.userConfig[k]?.title ?? k).join(", ")}.`);
     const c = startCommand(s.manifest, resolve(this.folder(id), "app"), values, { paths: this.paths });
-    return { ...cfg, command: c.command, args: c.args, env: c.env };
+    // A Node server runs on the app's own Node, so the user does not have to install it (like Claude Desktop).
+    const env = { ...c.env };
+    const command = s.manifest.type === "node" ? builtInNode(c.command, env) : c.command;
+    return { ...cfg, command, args: c.args, env };
   }
 
   /** Removes an extension: its server, its files and its saved settings. */
