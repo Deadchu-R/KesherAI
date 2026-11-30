@@ -352,7 +352,7 @@ export class LlamaEngine {
    * @param opts.args - Extra arguments from the config.
    */
   constructor(
-    private readonly opts: { dir: string; binaryPath?: string; version?: string; port: number; args: string[]; parallel?: number; mtpDraft?: number; lookup?: boolean; ramCache?: boolean; fitTargetMiB?: number; kvType?: "f16" | "q8_0" | "q4_0"; modelArgs?: (modelPath: string) => string[]; gpuPlan?: (modelPath: string) => Promise<GpuPlan>; onLoad?: (modelPath: string) => void },
+    private readonly opts: { dir: string; binaryPath?: string; version?: string; port: number; args: string[]; parallel?: number; mtpDraft?: number; lookup?: boolean; ramCache?: boolean; fitTargetMiB?: number; kvType?: "f16" | "q8_0" | "q4_0"; flashAttention?: boolean; modelArgs?: (modelPath: string) => string[]; gpuPlan?: (modelPath: string) => Promise<GpuPlan>; onLoad?: (modelPath: string) => void },
   ) {}
 
   /** @returns The engine's state. */
@@ -762,6 +762,17 @@ export class LlamaEngine {
   }
 
   /**
+   * Flash attention (`-fa`): faster prompt processing and lower VRAM on Ampere+ NVIDIA cards (RTX 30xx/40xx).
+   * Safe default off; turned on by calibration or the user when the card supports it.
+   *
+   * @param on - Whether to enable flash attention.
+   */
+  setFlashAttention(on: boolean | undefined): void {
+    if (!on) delete this.opts.flashAttention;
+    else this.opts.flashAttention = true;
+  }
+
+  /**
    * Measures a model with llama-bench: reading 512 and writing 64 tokens, twice each, at the given depths, with
    * flash attention and the context memory type given. The chat model should be unloaded first (the whole card).
    *
@@ -771,7 +782,7 @@ export class LlamaEngine {
    * @param signal - Stops it.
    * @returns llama-bench's JSON output.
    */
-  async bench(modelPath: string, kv: "f16" | "q8_0", depths: number[], signal?: AbortSignal): Promise<string> {
+  async bench(modelPath: string, kv: "f16" | "q8_0" | "q4_0", depths: number[], signal?: AbortSignal): Promise<string> {
     const binary = this.opts.binaryPath;
     if (!binary || !existsSync(binary)) throw new Error("The llama.cpp engine is not installed yet. Install it from the Models screen.");
     const tool = join(dirname(binary), basename(binary).replace(/llama-server/, "llama-bench"));
@@ -812,7 +823,7 @@ export class LlamaEngine {
     // Not hybridArgs: llama-fit-params refuses --checkpoint-min-step (a server-only setting), which made the check
     // fail at once for every Qwen 3.5+ model (found on the PC with Qwen3.8-Flash-Next).
     // Debug level: b12110 writes each card's layers and memory only there (the lines are filtered below).
-    const base = ["-m", modelPath, ...LlamaEngine.fitArgs(LlamaEngine.serverArgs(LlamaEngine.gpuArgs(this.argsFor(modelPath), this.opts.version), false, this.opts.parallel ?? 1, true, this.opts.fitTargetMiB, this.opts.kvType))];
+    const base = ["-m", modelPath, ...LlamaEngine.fitArgs(LlamaEngine.serverArgs(LlamaEngine.gpuArgs(this.argsFor(modelPath), this.opts.version), false, this.opts.parallel ?? 1, true, this.opts.fitTargetMiB, this.opts.kvType, !!this.opts.flashAttention))];
     const t0 = Date.now();
     const keep = (l: string) => /n_layer|MiB used|fit params|failed to fit|error|unknown model architecture|failed to load/i.test(l);
     const first = await runQuiet(tool, ["-lv", "5", ...base], keep);
@@ -861,7 +872,7 @@ export class LlamaEngine {
    * @param kvType - The context memory's type (default 8 bits; see setKvType).
    * @returns The full argument list besides model, host and port.
    */
-  static serverArgs(extra: string[], withJinja = true, parallel = 1, fits = false, fitTargetMiB = 2048, kvType: "f16" | "q8_0" | "q4_0" = "q8_0"): string[] {
+  static serverArgs(extra: string[], withJinja = true, parallel = 1, fits = false, fitTargetMiB = 2048, kvType: "f16" | "q8_0" | "q4_0" = "q8_0", flashAttention = false): string[] {
     const args = [...extra];
     if (withJinja && !args.includes("--jinja")) args.push("--jinja");
     const own = args.some((a) => a === "-np" || a === "--parallel");
@@ -880,6 +891,9 @@ export class LlamaEngine {
     }
     // The context's memory at 8 bits (half of the default 16), so the bigger context fits next to the model.
     if (!args.some((a) => a.startsWith("--cache-type") || a === "-ctk" || a === "-ctv")) args.push("--cache-type-k", kvType, "--cache-type-v", kvType);
+    // Flash attention (`-fa`): on Ampere+ NVIDIA cards (RTX 30xx/40xx) this speeds up prompt processing and cuts KV
+    // VRAM use. Off by default for safety; enabled by calibration or user choice when the card supports it.
+    if (flashAttention && !args.includes("-fa") && !args.includes("--flash-attn")) args.push("-fa");
     return args;
   }
 
@@ -933,7 +947,7 @@ export class LlamaEngine {
       // Several chats at once need more memory for their context; if that does not fit, one at a time may.
       for (const p of parallel > 1 ? [parallel, 1] : [1]) {
         try {
-          await this.start(binary, modelPath, [...LlamaEngine.serverArgs(LlamaEngine.gpuArgs(userArgs, this.opts.version), true, p, LlamaEngine.fits(this.opts.version), this.opts.fitTargetMiB, this.opts.kvType), ...gpuArgs, ...LlamaEngine.samplingArgs(modelPath, userArgs), ...LlamaEngine.hybridArgs(modelPath, userArgs, this.opts.version), ...mtp], timeoutMs, plan?.env);
+          await this.start(binary, modelPath, [...LlamaEngine.serverArgs(LlamaEngine.gpuArgs(userArgs, this.opts.version), true, p, LlamaEngine.fits(this.opts.version), this.opts.fitTargetMiB, this.opts.kvType, !!this.opts.flashAttention), ...gpuArgs, ...LlamaEngine.samplingArgs(modelPath, userArgs), ...LlamaEngine.hybridArgs(modelPath, userArgs, this.opts.version), ...mtp], timeoutMs, plan?.env);
           this.runningParallel = p;
           return;
         } catch (err) {
@@ -941,7 +955,7 @@ export class LlamaEngine {
           if (mtp.length) {
             mtp = [];
             try {
-              await this.start(binary, modelPath, [...LlamaEngine.serverArgs(LlamaEngine.gpuArgs(userArgs, this.opts.version), true, p, LlamaEngine.fits(this.opts.version)), ...gpuArgs, ...LlamaEngine.samplingArgs(modelPath, userArgs), ...LlamaEngine.hybridArgs(modelPath, userArgs, this.opts.version)], timeoutMs, plan?.env);
+              await this.start(binary, modelPath, [...LlamaEngine.serverArgs(LlamaEngine.gpuArgs(userArgs, this.opts.version), true, p, LlamaEngine.fits(this.opts.version), this.opts.fitTargetMiB, this.opts.kvType, !!this.opts.flashAttention), ...gpuArgs, ...LlamaEngine.samplingArgs(modelPath, userArgs), ...LlamaEngine.hybridArgs(modelPath, userArgs, this.opts.version)], timeoutMs, plan?.env);
               this.log.push("KesherAI: started without multi-token prediction (the engine refused it).");
               this.runningParallel = p;
               return;
@@ -952,7 +966,7 @@ export class LlamaEngine {
           // Builds that predate --jinja (or where it became the default and the flag was removed) reject it.
           if (!/jinja/i.test(this.log.join("\n"))) continue;
           try {
-            await this.start(binary, modelPath, [...LlamaEngine.serverArgs(LlamaEngine.gpuArgs(userArgs, this.opts.version), false, p, LlamaEngine.fits(this.opts.version)), ...gpuArgs, ...LlamaEngine.samplingArgs(modelPath, userArgs), ...LlamaEngine.hybridArgs(modelPath, userArgs, this.opts.version)], timeoutMs, plan?.env);
+            await this.start(binary, modelPath, [...LlamaEngine.serverArgs(LlamaEngine.gpuArgs(userArgs, this.opts.version), false, p, LlamaEngine.fits(this.opts.version), this.opts.fitTargetMiB, this.opts.kvType, !!this.opts.flashAttention), ...gpuArgs, ...LlamaEngine.samplingArgs(modelPath, userArgs), ...LlamaEngine.hybridArgs(modelPath, userArgs, this.opts.version)], timeoutMs, plan?.env);
             this.runningParallel = p;
             return;
           } catch (err2) {

@@ -62,7 +62,13 @@ test("server args always enable tool calling and a sane context", () => {
   assert.deepEqual(LlamaEngine.hybridArgs("/m/Qwen3-Coder-30B.gguf", [], "b12110"), []);
   assert.deepEqual(LlamaEngine.samplingArgs("/m/Qwen3.8-27B-UD-Q4_K_XL.gguf").slice(0, 2), ["--temp", "1.0"]);
   assert.deepEqual(LlamaEngine.serverArgs(["-c", "65536"], true, 1, true), ["-c", "65536", "--jinja", "--cache-type-k", "q8_0", "--cache-type-v", "q8_0"]);
-});
+   // q4_0 KV cache (Ampere+ RTX 30xx/40xx): half the VRAM of q8_0, same speed or faster on those cards.
+   assert.deepEqual(LlamaEngine.serverArgs([], false, 1, false, 2048, "q4_0"), ["-c", "32768", "--cache-type-k", "q4_0", "--cache-type-v", "q4_0"]);
+   // Flash attention (`-fa`): added only when asked for, and not duplicated if the user already set it.
+   assert.deepEqual(LlamaEngine.serverArgs([], false, 1, false, 2048, "q8_0", true), ["-c", "32768", "--cache-type-k", "q8_0", "--cache-type-v", "q8_0", "-fa"]);
+   assert.deepEqual(LlamaEngine.serverArgs(["-fa"], false, 1, false, 2048, "q8_0", true), ["-fa", "-c", "32768", "--cache-type-k", "q8_0", "--cache-type-v", "q8_0"]);
+   assert.deepEqual(LlamaEngine.serverArgs(["--flash-attn"], false, 1, false, 2048, "q8_0", true), ["--flash-attn", "-c", "32768", "--cache-type-k", "q8_0", "--cache-type-v", "q8_0"]);
+   });
 
 test("big models get longer to load than small ones", () => {
   assert.equal(LlamaEngine.loadTimeout(2 * 1024 ** 3), 300_000);
