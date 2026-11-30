@@ -78,21 +78,47 @@ test("recording: every change of the agent's own tools is logged with its artifa
 });
 
 test("verifier: read-back, compile errors from the console, screenshot only when the experimental setting is on", async () => {
-  const shot = { mimeType: "image/png", data: "AAAA" };
-  const tools = chat().map((t) => (t.spec.name === "unity_console" ? { ...t, run: async () => ({ output: "Assets/X.cs(3,1): error CS1002: ; expected\n0 warnings" }) } : t.spec.name === "unity_screenshot" ? { ...t, run: async () => ({ output: "shot", images: [shot] }) } : t));
-  const ok: EngineChange[] = [{ tool: "unity_blockout", input: {}, ok: true, output: "Placed 4" }];
-  let v = await verifyChanges(ENGINE_AGENT_DEFS.level, ok, tools, ctx(), false);
-  assert.deepEqual(v.checks.map((c) => [c.step, c.ok, !!c.skipped]), [["readback", true, false], ["compile", false, false], ["screenshot", true, true]]);
-  assert.match(v.checks[0]!.detail, /level_describe/);
-  assert.match(v.checks[1]!.detail, /CS1002/);
-  v = await verifyChanges(ENGINE_AGENT_DEFS.level, ok, tools, ctx(), true);
-  assert.deepEqual(v.images, [shot]);
-  v = await verifyChanges(ENGINE_AGENT_DEFS.level, [], chat(), ctx(), false);
-  assert.equal(v.checks[0]!.ok, false, "no change is a failed read-back");
-  v = await verifyChanges(ENGINE_AGENT_DEFS.level, [{ tool: "unity_blockout", input: {}, ok: false, output: "Unity is closed" }], chat(), ctx(), false);
-  assert.match(v.checks[0]!.detail, /1 change\(s\) failed: unity_blockout: Unity is closed/);
-  assert.deepEqual(errorLines("Build ok, 0 errors\nNullReferenceException at Foo"), ["NullReferenceException at Foo"]);
-});
+    const shot = { mimeType: "image/png", data: "AAAA" };
+    const tools = chat().map((t) => (t.spec.name === "unity_console" ? { ...t, run: async () => ({ output: "Assets/X.cs(3,1): error CS1002: ; expected\n0 warnings" }) } : t.spec.name === "unity_screenshot" ? { ...t, run: async () => ({ output: "shot", images: [shot] }) } : t));
+    const ok: EngineChange[] = [{ tool: "unity_blockout", input: {}, ok: true, output: "Placed 4" }];
+    let v = await verifyChanges(ENGINE_AGENT_DEFS.level, ok, tools, ctx(), false);
+    assert.deepEqual(v.checks.map((c) => [c.step, c.ok, !!c.skipped]), [["readback", true, false], ["compile", false, false], ["screenshot", true, true]]);
+    assert.match(v.checks[0]!.detail, /level_describe/);
+    assert.match(v.checks[1]!.detail, /CS1002/);
+    v = await verifyChanges(ENGINE_AGENT_DEFS.level, ok, tools, ctx(), true);
+    assert.deepEqual(v.images, [shot]);
+    v = await verifyChanges(ENGINE_AGENT_DEFS.level, [], chat(), ctx(), false);
+    assert.equal(v.checks[0]!.ok, false, "no change is a failed read-back");
+    v = await verifyChanges(ENGINE_AGENT_DEFS.level, [{ tool: "unity_blockout", input: {}, ok: false, output: "Unity is closed" }], chat(), ctx(), false);
+    assert.match(v.checks[0]!.detail, /1 change\(s\) failed: unity_blockout: Unity is closed/);
+    assert.deepEqual(errorLines("Build ok, 0 errors\nNullReferenceException at Foo"), ["NullReferenceException at Foo"]);
+  });
+
+  test("verifier compile baseline: old errors are ignored, new ones fail, duplicates are not new", async () => {
+    const ok: EngineChange[] = [{ tool: "unity_blockout", input: {}, ok: true, output: "Placed 4" }];
+    const oldErr = "Assets/Old.cs(5,1): error CS1002: ; expected";
+    // Old errors only → pass with the older-errors note.
+    const oldOnly = chat().map((t) => (t.spec.name === "unity_console" ? { ...t, run: async () => ({ output: `${oldErr}\n0 warnings` }) } : t));
+    let v = await verifyChanges(ENGINE_AGENT_DEFS.level, ok, oldOnly, ctx(), false, [oldErr]);
+    const compileOld = v.checks.find((c) => c.step === "compile")!;
+    assert.equal(compileOld.ok, true, "errors already present before the step do not fail verification");
+    assert.match(compileOld.detail, /older error\(s\) already there/);
+    assert.match(compileOld.detail, /no new errors/);
+    // A brand-new error → fail, and the older count is still reported.
+    const newErr = "Assets/New.cs(8,1): error CS0103: name does not exist";
+    const mixed = chat().map((t) => (t.spec.name === "unity_console" ? { ...t, run: async () => ({ output: `${oldErr}\n${newErr}` }) } : t));
+    v = await verifyChanges(ENGINE_AGENT_DEFS.level, ok, mixed, ctx(), false, [oldErr]);
+    const compileMixed = v.checks.find((c) => c.step === "compile")!;
+    assert.equal(compileMixed.ok, false, "a new error after the step fails verification");
+    assert.match(compileMixed.detail, /CS0103/);
+    assert.match(compileMixed.detail, /older error\(s\) already there/);
+    // The same message appearing twice after the step is still one known error, not new.
+    const dup = chat().map((t) => (t.spec.name === "unity_console" ? { ...t, run: async () => ({ output: `${oldErr}\n${oldErr}` }) } : t));
+    v = await verifyChanges(ENGINE_AGENT_DEFS.level, ok, dup, ctx(), false, [oldErr]);
+    const compileDup = v.checks.find((c) => c.step === "compile")!;
+    assert.equal(compileDup.ok, true, "duplicates of a baseline error are not treated as new");
+    assert.match(compileDup.detail, /no new errors/);
+  });
 
 test("verifier retry: a failed check goes back to the same agent once, then the result is reported as it is", async () => {
   const bad: VerifyCheck[] = [{ step: "compile", ok: false, detail: "error CS1002" }];
