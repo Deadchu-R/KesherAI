@@ -390,7 +390,8 @@ export function messageKind(read: PageRead, s: Pick<ReaderSettings, "prefix" | "
   let block: string[];
   if (at >= 0) {
     const end = lines.findIndex((l, i) => i > at && (ANSWER_START.test(l) || YOU_SAID.test(l)));
-    block = lines.slice(at + 1, end < 0 ? undefined : end).slice(0, 3);
+    // Gemini sometimes repeats its label inside the message ("You said KesherAI research: …"): drop that echo.
+    block = lines.slice(at + 1, end < 0 ? undefined : end).slice(0, 3).map((l) => strip(l.replace(/^(you said|אמרת)\s*:?\s+/i, "")));
     if (o.strict) {
       let first = block[0] ?? "";
       if (SCHEDULE.test(first)) {

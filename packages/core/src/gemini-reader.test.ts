@@ -886,3 +886,11 @@ test("research tasks: every report adds its tasks to the inbox (deduped, owner t
   assert.equal(queued.length, 2, "the voice report already had its tasks");
   assert.equal(await s.reader.backfillTasks(), 0);
 });
+
+test("strict match: a first line that repeats Gemini's label still counts", async () => {
+  const { messageKind, READER_DEFAULTS } = await import("./gemini-reader.js");
+  const text = "You said\nYou said KesherAI research: how competitors orchestrate models — small router vs one big model How do current…\nKesherAI research: how competitors orchestrate models — small router vs one big model\nGemini said\nReport";
+  const k = messageKind({ url: "https://gemini.google.com/app/x", text, elements: [] } as never, READER_DEFAULTS, { strict: true });
+  assert.equal(k?.kind, "research");
+  assert.match(k!.title, /^KesherAI research: how competitors/);
+});
