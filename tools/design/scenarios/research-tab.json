@@ -121,6 +121,42 @@
      38
     ]
    }
+  },
+  {
+   "url": "**/api/gemini-reader/waiting",
+   "method": "GET",
+   "json": {
+    "waiting": 3
+   }
+  },
+  {
+   "url": "**/api/gemini-reader",
+   "method": "GET",
+   "json": {
+    "settings": {
+     "on": true,
+     "intervalHours": 3,
+     "prefix": "KesherAI research:",
+     "planOn": true,
+     "planPrefix": "KesherAI plan:",
+     "targetDir": "",
+     "notifyOn": true,
+     "megaChatIds": [
+      "a1b2c3d4e5"
+     ],
+     "megaTail": 10
+    },
+    "status": "signed-in",
+    "counter": 41,
+    "requests": {},
+    "chats": {},
+    "probed": {},
+    "results": [],
+    "seen": [],
+    "running": false,
+    "pane": true,
+    "targetName": "gemini-research"
+   }
   }
  ],
  "boards": [
@@ -135,6 +171,48 @@
    "steps": [
     {
      "wait": ".research-tab"
+    },
+    {
+     "waitMs": 800
+    }
+   ]
+  },
+  {
+   "id": "TasksResearchBatch",
+   "title": "משימות › מחקרים: בחירת כמה בקשות → העתק כאצווה אחת (גם עם תזמון), והגדרות: התראות מחקר, צ'אטים קבועים, קרא מכאן",
+   "route": "#/task-inbox?research",
+   "height": {
+    "desktop": 1900,
+    "phone": 2900
+   },
+   "steps": [
+    {
+     "wait": ".research-tab"
+    },
+    {
+     "click": ".research-prompt:not(:has(input:checked)) input[type=checkbox]"
+    },
+    {
+     "click": ".research-prompt:not(:has(input:checked)) input[type=checkbox]"
+    },
+    {
+     "click": ".research-settings summary"
+    },
+    {
+     "wait": ".research-batch"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "ToolsResearchEntry",
+   "title": "כלים: אריח \"מחקרים\" עם מונה הבקשות שמחכות ל-Gemini (גם בתפריט הצד), נפתח ישר על תצוגת המחקרים",
+   "route": "#/apps",
+   "steps": [
+    {
+     "wait": ".app-tile"
     },
     {
      "waitMs": 800

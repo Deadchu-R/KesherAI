@@ -40,3 +40,21 @@ after 2 failed bug fixes, and before finishing a large feature; or a Node script
   the design question in the task file; Roee's Run; the answer comes back on agy/*). Only for the cases above, not every task.
 - If Roee adds the hosts to the environment's allowlist: try `gemini` with NO_BROWSER sign-in (he signs in himself);
   the sign-in lives only in that cloud session and must be repeated in each new chat.
+
+## Standing chats, batches and research notifications (Roee, 2026-11-30)
+
+- **Standing chats** (`packages/core/src/gemini-mega.ts`): one or more Gemini chats where many prompts are pasted and
+  scheduled actions run. Picked in Tasks › Research › Research settings (any number), or titled "KesherAI hub…". Each
+  user message with a `KesherAI research:` / `KesherAI plan:` / `KesherAI#n` line, with the answers after it, is one
+  result. Only segments after the last one read are processed (its hash, the handled hashes, the prompts still waiting
+  for their report); the reader scrolls to the bottom and reads only the tail (last 10 prompts by default, ~150 KB at
+  most; a speed limit set in the tab). "Read from here" marks everything now on the page as read.
+- **Batches** (`packages/core/src/research-batch.ts`): tick waiting prompts → "Copy as one batch" (with or without a
+  schedule). Gemini answers each under `## KesherAI research: <title>` and ends with `KesherAI batch end`. The split is
+  by those headings; only when they are missing does the small CPU model name each section's first line (in parts of
+  ~20K characters, one call each). Without the CPU model the batch waits for the next run. Each section is saved like a
+  single research; a missing section's prompt stays "sent" and can go into the next batch.
+- **Notifications** (`packages/core/src/research-notify.ts`): prompts waiting (at most once a day unless the count
+  grows), "Gemini finished: <title> — N tasks added", and a scheduled research overdue by more than 2 hours. Title prefix
+  "🔬 מחקר:", the Android channel "מחקרים" (its own icon, teal colour and group), the research icon on the PC; a tap
+  opens `#/task-inbox?research`. Toggle in the Research settings.

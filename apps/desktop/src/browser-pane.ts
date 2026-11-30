@@ -796,7 +796,7 @@ export class BrowserPane {
    * It may click only the sidebar's menu button, "Show more"/"Recent", a chat entry (`/app/<id>`) and a message's "Show more" (checked here, in the page, by the element's accessible name or address), and
    * scroll; it never types or sends. A forgotten tab is closed after ten minutes.
    *
-   * @param action - reader-open {url}, reader-click {tabId, ref}, reader-scroll {tabId, where: "list" | "top"},
+   * @param action - reader-open {url}, reader-click {tabId, ref}, reader-scroll {tabId, where: "list" | "top" | "bottom"},
    *   reader-read {tabId}, reader-go {tabId, url} (a chat's own address) or reader-close {tabId}.
    * @param a - The action's arguments.
    * @returns The page read after the action ({tabId, page} for reader-open).
@@ -851,9 +851,12 @@ export class BrowserPane {
     }
     if (action === "reader-scroll") {
       // "list": the last chat entry into view (its list loads older chats); "top": every scrolled box of the conversation to
-      // its start (earlier turns load). By the page's structure, never by CSS classes.
+      // its start (earlier turns load); "bottom": every scrolled box to its end (a standing chat's tail, the newest turns).
+      // By the page's structure, never by CSS classes.
       await this.inPage(t, a.where === "top"
         ? `(() => { const m = document.querySelector("main") || document.body; for (const el of [m, ...m.querySelectorAll("*")].slice(0, 5000)) if (el.scrollHeight > el.clientHeight + 10 && el.scrollTop > 0) el.scrollTop = 0; return true; })()`
+        : a.where === "bottom"
+        ? `(() => { const m = document.querySelector("main") || document.body; for (const el of [m, ...m.querySelectorAll("*")].slice(0, 5000)) if (el.scrollHeight > el.clientHeight + 10) el.scrollTop = el.scrollHeight; return true; })()`
         : `(() => { const l = [...document.querySelectorAll('a[href*="/app/"]')].at(-1); if (l) l.scrollIntoView({ block: "end" }); return true; })()`);
       await new Promise((r) => setTimeout(r, 2000));
       return read(t);

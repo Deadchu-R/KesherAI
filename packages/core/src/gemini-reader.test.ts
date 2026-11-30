@@ -558,7 +558,7 @@ test("gemini connector: a submission goes through the reader's save (file, log, 
   assert.match(list, /## From Gemini research[\s\S]*- ⬜ S: Add push-to-talk \(done when: Holding Space records\) \(from Gemini;[\s\S]*- ⬜ L: Voice mode screen/);
   assert.equal(s.recorded.length, 1);
   assert.match(s.recorded[0]!.title, /Gemini research: Voice modes/);
-  assert.ok(s.notes.some((n) => n.includes("Gemini connector")));
+  assert.ok(s.notes.some((n) => n.startsWith("🔬 מחקר: Gemini סיים / Gemini finished: Voice modes") && n.includes("2 tasks added")));
   assert.equal((await s.reader.view()).connector?.count, 1);
 
   // The same title and report again (a redelivery): not saved twice.

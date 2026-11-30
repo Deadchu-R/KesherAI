@@ -60,6 +60,10 @@ test("one phone notification per chat, in the right channel", () => {
   assert.equal(done.id, "abc");
   assert.equal(done.ch, "done");
   assert.equal(phoneMessage({ title: "Downloaded: m", body: "", path: "#/models", tags: ["inbox_tray"] }).ch, "downloads");
+  // Research notes: their own channel (icon, colour and group on Android), opening the Research view.
+  const research = phoneMessage({ title: "🔬 מחקר: Gemini finished: X", body: "b", path: "#/task-inbox?research", kind: "research" });
+  assert.equal(research.ch, "research");
+  assert.equal(research.path, "#/task-inbox?research");
   const big = phoneMessage({ title: "t", body: "x".repeat(10_000) });
   assert.ok(Buffer.byteLength(JSON.stringify(big)) <= 3900);
 });

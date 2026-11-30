@@ -9,6 +9,7 @@ import { orderGroups, useAppearance } from "../appearance";
 import { ToolIcon } from "../ToolIcon";
 import { Glyph } from "../ui/Glyph";
 import { useRoleIds } from "../Welcome";
+import { RESEARCH_HREF, useResearchWaiting } from "../research-waiting";
 
 const pick = <T,>(v: { en: T; he: T }) => (getLocale() === "he" ? v.he : v.en);
 
@@ -23,6 +24,7 @@ const PAGE_LINES: Record<string, { he: string; en: string }> = {
   "#/personas": { he: "דמויות עם הוראות, מודל וסגנון משלהן.", en: "Characters with their own instructions, model and style." },
   "#/memory": { he: "מה שהמודלים זוכרים עליך, לקריאה ולעריכה.", en: "What the models remember about you, to read and edit." },
   "#/prompts": { he: "בקשות שמורות לשימוש חוזר, עם פקודת /.", en: "Saved requests to use again, with a / command." },
+  "#/task-inbox?research": { he: "בקשות המחקר ל-Gemini: להעתיק, לשלוח באצווה, ולראות מה חזר.", en: "Research prompts for Gemini: copy, send as a batch, and see what came back." },
   "#/browser": { he: "הדפדפן של KesherAI: גלישה, והתחברות לחשבונות. מהטלפון — שליטה חיה בדפדפן של המחשב.", en: "KesherAI's browser: browse and sign in to accounts. From the phone, control the PC's browser live." },
   "#/travel": { he: "טיסות, לינה, סיורים וטיול מקישור, בלי צ'אט: חיפוש בלבד, בלי הזמנה ובלי תשלום.", en: "Flights, stays, tours and a trip from a link, without a chat: search only, no booking and no payment." },
   "#/translate": { he: "תרגום עברית ⇄ אנגלית של כל טקסט, עם המודל הזול שזמין.", en: "Translate any text Hebrew ⇄ English, with the cheapest model available." },
@@ -47,6 +49,7 @@ const PAGE_LINES: Record<string, { he: string; en: string }> = {
  * wait behind "Show all" (a search always looks everywhere). Nothing is removed.
  */
 export function AppsPage() {
+  const waiting = useResearchWaiting();
   const [q, setQ] = useState("");
   const [pins, togglePin] = usePins();
   const { parts } = useParts();
@@ -105,7 +108,7 @@ export function AppsPage() {
                   <a href={off ? undefined : i.href} className="app-tile-main" aria-disabled={off || undefined} onClick={(e) => off && e.preventDefault()}>
                     <span className="app-tile-icon" aria-hidden="true"><ToolIcon href={i.href} fallback={i.icon} /></span>
                     <span className="app-tile-text">
-                      <b>{i.label}</b>
+                      <b>{i.label}{i.href === RESEARCH_HREF && waiting > 0 && <span className="nav-count" aria-label={getLocale() === "he" ? `${waiting} מחקרים מחכים ל-Gemini` : `${waiting} prompts waiting for Gemini`}>{waiting}</span>}</b>
                       {i.desc && <small>{i.desc}</small>}
                     </span>
                   </a>

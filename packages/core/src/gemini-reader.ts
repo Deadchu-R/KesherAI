@@ -5,7 +5,10 @@ import type { AgentTool } from "@kesher/agent";
 import { researchKey, type ResearchSubmission } from "@kesher/shared";
 import { askJson } from "./ask-json.js";
 import { slugOf } from "./task-inbox.js";
-import { deleteHints, libraryEntry, nextPrompt, promptIdOf, promptStatus, reportParts, reportTasks, researchQueuePlan, type ChatRecord, type DeleteHint, type PromptStatus, type QueuePlanItem, type ReportLinks, type ReportTask } from "./research-status.js";
+import { deleteHints, libraryEntry, nextPrompt, promptIdOf, promptStatus, reportParts, reportTasks, researchQueuePlan, withSchedule, type ChatRecord, type DeleteHint, type PromptStatus, type QueuePlanItem, type ReportLinks, type ReportTask } from "./research-status.js";
+import { isMegaChat, MAX_MEGA_CHATS, MEGA_MAX_TEXT, MEGA_TAIL, megaFromHere, megaPending, megaSegments, megaTail, megaText, newMegaSegments, nextMegaMemo, segmentText, type MegaMemo, type MegaSegment } from "./gemini-mega.js";
+import { batchIds, buildBatchPrompt, MAX_BATCH, splitBatch, splitBatchWithModel, type BatchItem } from "./research-batch.js";
+import { finishedNote, overdueNote, scheduledDue, waitingNote, type NoteState, type ResearchNote } from "./research-notify.js";
 import type { AskJson } from "./tool-router.js";
 import { pageLinks, type PageRead } from "./travel/site-read.js";
 
@@ -45,10 +48,19 @@ export interface ReaderSettings {
    * end up in a commit (scan 29.11 follow-up).
    */
   targetDir: string;
+  /** The research notifications (research-notify.ts): prompts waiting, Gemini finished, a scheduled one overdue. */
+  notifyOn: boolean;
+  /**
+   * The standing research chats (gemini-mega.ts, any number), by chat id, picked from the recognised chats: many prompts
+   * in one chat, read by their new parts only. A chat titled "KesherAI hub…" is one too.
+   */
+  megaChatIds: string[];
+  /** How many of a standing chat's last prompts are read per run (a speed limit, 2 to 50; default {@link MEGA_TAIL}). */
+  megaTail: number;
 }
 
 /** The defaults. */
-export const READER_DEFAULTS: ReaderSettings = { on: false, intervalHours: 3, prefix: "KesherAI research:", planOn: true, planPrefix: "KesherAI plan:", targetDir: "" };
+export const READER_DEFAULTS: ReaderSettings = { on: false, intervalHours: 3, prefix: "KesherAI research:", planOn: true, planPrefix: "KesherAI plan:", targetDir: "", notifyOn: true, megaChatIds: [], megaTail: MEGA_TAIL };
 
 /**
  * Where the reader stands: not run yet, signed in (the account or the chats were seen), Gemini wants a sign-in, the page
@@ -76,6 +88,8 @@ interface ChatMemo {
   lines?: string[];
   /** Only Gemini's scheduling confirmation was read so far (the research tab's "scheduled"). */
   scheduled?: boolean;
+  /** When the scheduled research is due (research-notify.ts `scheduledDue`), for the "hasn't answered" notification. */
+  dueAt?: number;
   /** The report file saved from it (the research tab's "done" and its link to the library). */
   file?: string;
 }
@@ -123,6 +137,8 @@ export interface ResearchRequest {
   status: "asked" | "done";
   /** The saved result's file, once it is done. */
   file?: string;
+  /** When it was last copied as part of a batch (research-batch.ts): "sent" until its section is read. */
+  batchAt?: number;
 }
 
 /** One saved result, for the card. */
@@ -163,6 +179,10 @@ interface ReaderSaved {
   reportHashes?: string[];
   /** The inbox tasks each saved report made and its tasks for the owner, by report id (the file's name without `.md`). */
   links?: Record<string, ReportLinks>;
+  /** The standing (mega) chats' read state, by chat id (gemini-mega.ts). `"from-here"`: the next read only marks the page read. */
+  mega?: Record<string, MegaMemo | "from-here">;
+  /** What the research notifications already told (research-notify.ts). */
+  notes?: NoteState;
 }
 
 /** What the settings card and the chat page show. */
@@ -894,6 +914,9 @@ export function cleanSettings(raw: unknown, base: ReaderSettings = READER_DEFAUL
     prefix: text("prefix", 60, base.prefix),
     planOn: typeof o.planOn === "boolean" ? o.planOn : base.planOn,
     planPrefix: text("planPrefix", 60, base.planPrefix),
+    notifyOn: typeof o.notifyOn === "boolean" ? o.notifyOn : base.notifyOn,
+    megaChatIds: Array.isArray(o.megaChatIds) ? [...new Set(o.megaChatIds.filter((x): x is string => typeof x === "string" && /^[\w-]{1,64}$/.test(x)))].slice(0, MAX_MEGA_CHATS) : [...base.megaChatIds],
+    megaTail: Number.isFinite(Number(o.megaTail)) && Number(o.megaTail) > 0 ? Math.min(50, Math.max(2, Math.round(Number(o.megaTail)))) : base.megaTail,
     // A folder: absolute, no `..`, no control characters; empty means the default place.
     targetDir: !dir || (isAbsolute(dir) && !dir.split(/[\\/]/).includes("..") && ![...dir].some((ch) => ch.charCodeAt(0) < 32)) ? dir : base.targetDir,
   };
@@ -957,8 +980,11 @@ export interface ReaderDeps {
   cpuAsk: () => AskJson | undefined;
   /** The GPU chat model, when loaded. */
   gpuAsk: () => AskJson | undefined;
-  /** A notification on this computer and the phone. */
-  notify: (title: string, body: string) => void;
+  /**
+   * A notification on this computer and the phone. `o.path`: the page a tap opens; `o.research`: a research note (its
+   * own Android channel, icon, colour and group; research-notify.ts).
+   */
+  notify: (title: string, body: string, o?: { path?: string; research?: boolean }) => void;
   /** Opens Gemini in KesherAI's built-in browser (a visible tab, the signed-in profile). */
   openGemini?: () => Promise<void>;
   /** Puts a done research item into the task inbox. */
@@ -997,8 +1023,11 @@ export interface ReaderTab {
   page: PageRead;
   /** Clicks one element of the last read, by its number (the browser checks it is one of the allowed controls). */
   click: (ref: number, signal?: AbortSignal) => Promise<PageRead | undefined>;
-  /** Scrolls the chat list to its end ("list", to load older chats) or the conversation to its start ("top"). */
-  scroll: (where: "list" | "top", signal?: AbortSignal) => Promise<PageRead | undefined>;
+  /**
+   * Scrolls the chat list to its end ("list", to load older chats), the conversation to its start ("top") or to its end
+   * ("bottom", a standing chat's tail).
+   */
+  scroll: (where: "list" | "top" | "bottom", signal?: AbortSignal) => Promise<PageRead | undefined>;
   /** Reads the page again without acting. */
   read: (signal?: AbortSignal) => Promise<PageRead | undefined>;
   /** Loads a chat's own address (`https://gemini.google.com/app/<id>`) in this tab, when a click did not show it. */
@@ -1158,7 +1187,7 @@ export class GeminiReader {
     const lay = this.layout(await this.target());
     const rule = outputRuleFrom(await readFile(join(dirname(lay.log), "GEMINI_RESEARCH_PROMPTS.md"), "utf8").catch(() => ""));
     const prompts = Object.values(this.saved.requests).map((r) => {
-      const status = promptStatus(r, chats);
+      const status = this.statusOf(r, chats);
       const file = r.file ?? chats.find((c) => c.reqId === r.id && c.file)?.file;
       return { id: r.id, kind: r.kind, title: r.title, topic: r.topic, ...(r.ref ? { ref: r.ref } : {}), at: r.at, prompt: buildPrompt({ id: r.id, kind: r.kind, topic: r.topic, rule }).prompt, status, ...(file ? { file } : {}) };
     }).sort((a, b) => b.id - a.id);
@@ -1320,6 +1349,8 @@ export class GeminiReader {
 
   private async due(): Promise<void> {
     await this.load();
+    // The waiting and overdue notes are checked on every tick, also while reading is off (prompts still wait).
+    await this.checkNotes().then((told) => (told ? this.save() : undefined)).catch(() => undefined);
     const s = this.saved.settings;
     if (!s.on || !this.d.pane()) return;
     if (this.saved.lastRunAt !== undefined && this.now() - this.saved.lastRunAt < s.intervalHours * 3_600_000) return;
@@ -1393,8 +1424,10 @@ export class GeminiReader {
       this.sidebar = `sidebar open=yes${list.clicked ? " (menu clicked)" : ""}`;
       const picked = await this.pickChats(chats, stop.signal);
       if (picked === "signed-out") return await this.needSignIn();
-      const { research, plan } = picked;
+      const { research, plan, mega } = picked;
       const made: string[] = [];
+      const resultsBefore = new Set(sv.results);
+      const planBefore = sv.plan;
       for (const c of research) {
         if (stop.signal.aborted) break;
         const done = await this.readChat(c, stop.signal);
@@ -1406,8 +1439,17 @@ export class GeminiReader {
         if (done === "signed-out") return await this.needSignIn();
         if (done) made.push(done);
       }
+      for (const c of mega) {
+        if (stop.signal.aborted) break;
+        const done = await this.readMega(c, stop.signal);
+        if (done === "signed-out") return await this.needSignIn();
+        made.push(...done);
+      }
       sv.lastNote = made.length ? `Saved ${made.length}: ${made.join("; ").slice(0, 300)}` : `No new research (${research.length} matching chat${research.length === 1 ? "" : "s"}).`;
-      if (made.length) this.d.notify("✦ New Gemini research", made.join("\n").slice(0, 400));
+      // One "Gemini finished" note per saved report (and the plan), each with its tasks.
+      for (const r of sv.results.filter((x) => !resultsBefore.has(x))) this.tell(finishedNote(r.title, r.tasks));
+      if (sv.plan && sv.plan !== planBefore) this.tell(finishedNote(sv.plan.title, sv.plan.items));
+      await this.checkNotes().catch(() => undefined);
       return await this.finish();
     } catch (e) {
       sv.status = "error";
@@ -1467,7 +1509,7 @@ export class GeminiReader {
    * @returns The chat's page, or undefined when it could not be read or did not load in time (tried next run; never a
    *   stale page).
    */
-  private async openChat(c: GeminiChat, signal: AbortSignal, sidebarTitle = c.title): Promise<PageRead | undefined> {
+  private async openChat(c: GeminiChat, signal: AbortSignal, sidebarTitle = c.title, tail = false): Promise<PageRead | undefined> {
     if (!oursByTitle(sidebarTitle)) {
       if (this.plainOpens >= MAX_PLAIN_PROBES_PER_RUN) return undefined;
       this.plainOpens++;
@@ -1476,7 +1518,7 @@ export class GeminiReader {
     const tab = this.d.open ? await this.d.open(c.url, signal).catch(() => undefined) : undefined;
     if (!tab) return hidden();
     try {
-      const p = await this.readOpened(tab, c.id, signal);
+      const p = await this.readOpened(tab, c.id, signal, tail);
       this.d.log?.(`chat ${c.id}: ${tabWhere(tab.page, "open")}, ${p ? tabWhere(p, "read") : "read=none"}, user=${p ? lineHash(firstUserMessage(p).split("\n")[0] ?? "") : "-"}`);
       if (!p) this.d.log?.("a chat did not load in time (or showed another address): tried again next run");
       return p;
@@ -1492,9 +1534,10 @@ export class GeminiReader {
    * @param tab - The tab opened on the chat's address.
    * @param id - The chat's id.
    * @param signal - Stops it.
+   * @param tail - A standing chat: scrolls to the bottom instead (only its tail is read).
    * @returns The page, or undefined when it did not show the chat in time (or ended on another address).
    */
-  private async readOpened(tab: ReaderTab, id: string, signal: AbortSignal): Promise<PageRead | undefined> {
+  private async readOpened(tab: ReaderTab, id: string, signal: AbortSignal, tail = false): Promise<PageRead | undefined> {
     let p = await this.waitLoaded(tab, id, undefined, Promise.resolve(tab.page), signal);
     if (!p) return undefined;
     const wait = this.d.answerWaitMs ?? ANSWER_WAIT_MS;
@@ -1502,7 +1545,8 @@ export class GeminiReader {
       await new Promise((r) => setTimeout(r, wait));
       p = (await tab.read(signal).catch(() => undefined)) ?? p;
     }
-    p = (await tab.scroll("top", signal).catch(() => undefined)) ?? p;
+    // A standing chat is read from its end (its tail); any other chat from the conversation's start.
+    p = (await tab.scroll(tail ? "bottom" : "top", signal).catch(() => undefined)) ?? p;
     for (let i = 0; i < 3 && !signal.aborted; i++) {
       const more = findButton(p, EXPAND_TEXT);
       if (more === undefined) break;
@@ -1552,7 +1596,7 @@ export class GeminiReader {
    * @returns The research chats (at most {@link MAX_CHATS_PER_RUN}) and the newest plan chat, each with its effective
    *   title and the page when it was already read; or "signed-out".
    */
-  private async pickChats(chats: readonly GeminiChat[], signal: AbortSignal): Promise<{ research: PickedChat[]; plan?: PickedChat } | "signed-out"> {
+  private async pickChats(chats: readonly GeminiChat[], signal: AbortSignal): Promise<{ research: PickedChat[]; plan?: PickedChat; mega: GeminiChat[] } | "signed-out"> {
     const sv = this.saved;
     const s = sv.settings;
     const research: PickedChat[] = [];
@@ -1573,6 +1617,8 @@ export class GeminiReader {
       return true;
     };
     const seen: SeenChat[] = [];
+    // The standing (mega) chats: read by their new parts only (readMega), never as one result.
+    const mega: GeminiChat[] = [];
     let opened = 0;
     let oursOpened = 0;
     let reserved = 0;
@@ -1580,6 +1626,11 @@ export class GeminiReader {
     let stopOthers = false;
     for (const c of chats.slice(0, SCAN_CHATS)) {
       const row = (matched: boolean, why: string, effectiveTitle?: string): number => seen.push({ id: c.id, title: c.title, ...(effectiveTitle ? { effectiveTitle } : {}), matched, why });
+      if (isMegaChat(c, s.megaChatIds)) {
+        mega.push(c);
+        row(true, "standing chat");
+        continue;
+      }
       const k = chatKind(c.title, s);
       if (k) {
         take(c, k.kind, c.title);
@@ -1633,7 +1684,7 @@ export class GeminiReader {
     if (ids.length > MAX_PROBES_KEPT) for (const id of ids.sort((a, b) => sv.probed[a]!.at - sv.probed[b]!.at).slice(0, ids.length - MAX_PROBES_KEPT)) delete sv.probed[id];
     this.seen = seen;
     this.d.log?.(`${this.sidebar}, ${chats.length} chats, ${opened} opened, ${seen.filter((x) => x.matched).length} matched`);
-    return { research, ...(plan ? { plan } : {}) };
+    return { research, ...(plan ? { plan } : {}), mega };
   }
 
   /**
@@ -1822,7 +1873,8 @@ export class GeminiReader {
     // Gemini's "I scheduled it" answer, the report comes later (here or in a new chat): remembered, so only what comes
     // after it is saved; looked at again each run (the chat's hash changes when an answer is added).
     if (scheduleConfirmation(latestAnswer(page, c.title))) {
-      this.saved.chats[c.id] = { title: c.title, readAt: this.now(), hash, scheduled: true, ...(isPlan ? {} : { lines: newLines(text, memo?.lines).lines }) };
+      const dueAt = memo?.dueAt ?? scheduledDue(firstUserMessage(page), this.now());
+      this.saved.chats[c.id] = { title: c.title, readAt: this.now(), hash, scheduled: true, dueAt, ...(isPlan ? {} : { lines: newLines(text, memo?.lines).lines }) };
       return undefined;
     }
     if (isPlan) {
@@ -1841,6 +1893,14 @@ export class GeminiReader {
     // the page has one) and must not be a report already saved this run or among the last ones saved.
     const own = messageKind(page, this.saved.settings)?.title ?? c.title;
     const report = reportOf(page, own);
+    // A batch of several prompts (research-batch.ts): each section is saved as its own research.
+    const batch = batchIds(firstUserMessage(page));
+    if (batch) {
+      const b = await this.saveBatch(batch, report, signal);
+      // Without headings and without the CPU model the chat is not remembered: tried again when the model is there.
+      if (!b.later) this.saved.chats[c.id] = { title: c.title, readAt: this.now(), hash, lines: fresh.lines };
+      return b.made.length ? b.made.join("; ") : undefined;
+    }
     const rh = hashText(strip(scrub(report)));
     if (!report || !contentMatches(own, report, this.saved.settings.prefix) || this.runReports.has(rh) || this.saved.reportHashes?.includes(rh)) {
       this.note(c, "not saved: content mismatch");
@@ -1925,9 +1985,187 @@ export class GeminiReader {
     this.saved.submitted = [...(this.saved.submitted ?? []), key].slice(-100);
     this.saved.connector = { lastAt: this.now(), count: (this.saved.connector?.count ?? 0) + 1, lastTitle: title };
     await this.save();
-    this.d.notify("✦ New Gemini research", `${title}: ${tasks.length} task${tasks.length === 1 ? "" : "s"} (Gemini connector)`.slice(0, 400));
+    this.tell(finishedNote(title, tasks.length));
     this.d.log?.(`gemini connector: saved a research (${tasks.length} tasks)`);
     return { saved: true, title, ...(file ? { file } : {}) };
+  }
+
+  /**
+   * A prompt's status: as research-status.ts `promptStatus` sees it from the recognised chats, plus what only the reader
+   * knows: a prompt waiting for its report in a standing chat is "scheduled", one copied in a batch is "sent".
+   *
+   * @param r - The prompt.
+   * @param chats - The recognised chats ({@link chatRecords}).
+   */
+  private statusOf(r: ResearchRequest, chats: readonly ChatRecord[]): PromptStatus {
+    const st = promptStatus(r, chats);
+    if (st !== "not-sent") return st;
+    if (Object.values(this.saved.mega ?? {}).some((m) => m !== "from-here" && m.pending.some((p) => p.id === r.id))) return "scheduled";
+    return r.batchAt ? "sent" : st;
+  }
+
+  /** @returns How many prompts are waiting to be sent to Gemini (the Research entry's badge). */
+  async waitingCount(): Promise<number> {
+    await this.load();
+    const chats = await this.chatRecords();
+    return Object.values(this.saved.requests).filter((r) => this.statusOf(r, chats) === "not-sent").length;
+  }
+
+  /**
+   * "Copy as one batch": one prompt for several waiting research prompts (research-batch.ts), each marked "sent" until
+   * its section is read. Prompts already done are left out.
+   *
+   * @param input.ids - The prompt ids, in the order Gemini should answer them (at most {@link MAX_BATCH}).
+   * @param input.time - "HH:MM" for "Copy with schedule" (Israel time), else none.
+   * @returns The prompt to paste and the ids it holds.
+   */
+  async batch(input: { ids?: unknown; time?: unknown }): Promise<{ prompt: string; ids: number[] }> {
+    await this.load();
+    const ids = (Array.isArray(input.ids) ? input.ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0);
+    const items: BatchItem[] = [...new Set(ids)].map((id) => this.saved.requests[String(id)]).filter((r): r is ResearchRequest => !!r && r.kind === "research" && r.status !== "done").slice(0, MAX_BATCH).map((r) => ({ id: r.id, title: r.title, topic: r.topic }));
+    if (items.length < 2) throw new Error("Pick at least two waiting research prompts.");
+    const lay = this.layout(await this.target());
+    const rule = outputRuleFrom(await readFile(join(dirname(lay.log), "GEMINI_RESEARCH_PROMPTS.md"), "utf8").catch(() => "")) || DEFAULT_OUTPUT_RULE;
+    const text = buildBatchPrompt(items, { prefix: this.saved.settings.prefix, context: KESHER_CONTEXT, rule: rule.slice(0, 3000) });
+    const at = this.now();
+    for (const i of items) this.saved.requests[String(i.id)]!.batchAt = at;
+    await this.save();
+    return { prompt: typeof input.time === "string" ? withSchedule(text, input.time) : text, ids: items.map((i) => i.id) };
+  }
+
+  /**
+   * "Read from here" for one standing chat: its next read only marks everything on the page as read.
+   *
+   * @param id - The chat's id.
+   */
+  async megaReadFromHere(id: string): Promise<void> {
+    await this.load();
+    if (!/^[\w-]{1,64}$/.test(id)) throw new Error("No such chat.");
+    (this.saved.mega ??= {})[id] = "from-here";
+    await this.save();
+  }
+
+  /** Sends a research note, unless the research tab's toggle turned them off. */
+  private tell(n: ResearchNote): void {
+    if (this.saved.settings.notifyOn) this.d.notify(n.title, n.body, { path: n.path, research: true });
+  }
+
+  /**
+   * The "prompts waiting" and "scheduled research hasn't answered" notes (research-notify.ts), each told once.
+   *
+   * @returns Whether anything was told (the state changed and should be saved).
+   */
+  private async checkNotes(): Promise<boolean> {
+    if (!this.saved.settings.notifyOn) return false;
+    const before = JSON.stringify(this.saved.notes ?? {});
+    const now = this.now();
+    const day = new Date(now).toLocaleDateString("sv-SE");
+    const w = waitingNote(await this.waitingCount(), this.saved.notes ?? {}, day);
+    if (w.note) this.tell(w.note);
+    const scheduled: Array<{ key: string; title: string; dueAt: number }> = [];
+    for (const [id, m] of Object.entries(this.saved.chats)) if (m.scheduled && !m.file && m.dueAt) scheduled.push({ key: `chat:${id}`, title: m.title, dueAt: m.dueAt });
+    for (const [id, m] of Object.entries(this.saved.mega ?? {})) if (m !== "from-here") for (const p of m.pending) if (p.dueAt) scheduled.push({ key: `${id}:${p.key}`, title: p.title, dueAt: p.dueAt });
+    const o = overdueNote(scheduled, w.state, now);
+    if (o.note) this.tell(o.note);
+    this.saved.notes = o.state;
+    return JSON.stringify(o.state) !== before;
+  }
+
+  /**
+   * Reads one standing (mega) chat by its new parts only (gemini-mega.ts): scrolls to its end, reads at most
+   * {@link MEGA_MAX_TEXT} of its text and its last few prompt segments, and saves each new segment as its own result (a
+   * batch segment as one result per section). Old segments are never read again.
+   *
+   * @param c - The chat.
+   * @param signal - Stops it.
+   * @returns The titles saved, or "signed-out".
+   */
+  private async readMega(c: GeminiChat, signal: AbortSignal): Promise<string[] | "signed-out"> {
+    // "KesherAI" as the sidebar title: a standing chat the owner picked is opened even when its title does not say so.
+    const page = await this.openChat(c, signal, "KesherAI", true);
+    if (!page) return [];
+    if (signedOut(page, parseChats(page))) return "signed-out";
+    const s = this.saved.settings;
+    const labels = new Set(parseChats(page).map((x) => x.title.toLowerCase()));
+    const segs = megaTail(megaSegments({ text: megaText(scrub(page.text), MEGA_MAX_TEXT) }, (l) => chatKind(l, s), scheduleConfirmation, { labels, writing: stillWriting(page) }), s.megaTail);
+    const mega = (this.saved.mega ??= {});
+    const memo = mega[c.id];
+    const now = this.now();
+    if (memo === "from-here") {
+      mega[c.id] = megaFromHere(segs, now);
+      return [];
+    }
+    const handled: MegaSegment[] = [];
+    const made: string[] = [];
+    for (const seg of newMegaSegments(segs, memo)) {
+      if (signal.aborted) break;
+      const ids = seg.kind === "research" ? batchIds(seg.prompt) : undefined;
+      if (ids) {
+        const b = await this.saveBatch(ids, seg.report, signal);
+        made.push(...b.made);
+        // No headings and no CPU model now: read again next run (old segments stay unread until then).
+        if (!b.later) handled.push(seg);
+        continue;
+      }
+      if (seg.kind === "plan") {
+        const line = await this.savePlan(seg.title, segmentText(seg).slice(0, MAX_TEXT), signal);
+        // A plan with no model now is tried again next run.
+        if (line !== undefined) {
+          made.push(line);
+          handled.push(seg);
+        }
+        continue;
+      }
+      handled.push(seg);
+      const rh = hashText(strip(scrub(seg.report)));
+      if (seg.report.length < MIN_TEXT || !contentMatches(seg.title, seg.report, s.prefix) || this.runReports.has(rh) || this.saved.reportHashes?.includes(rh)) {
+        this.d.log?.("a standing chat's segment did not match its own prompt (or repeated another report): not saved");
+        continue;
+      }
+      made.push(await this.saveResearch(seg.title, segmentText(seg).slice(0, MAX_TEXT), signal));
+      this.runReports.add(rh);
+      this.saved.reportHashes = [...(this.saved.reportHashes ?? []), rh].slice(-20);
+    }
+    const pending = megaPending(segs, memo?.pending ?? [], new Set(handled.map((h) => h.promptKey)), now, (x) => scheduledDue(x.prompt, now));
+    mega[c.id] = nextMegaMemo(memo, segs, handled, pending, now);
+    this.d.log?.(`standing chat: ${segs.length} segments in the tail, ${handled.length} new, ${made.length} saved, ${pending.length} waiting`);
+    return made;
+  }
+
+  /**
+   * Saves a batch answer (research-batch.ts): split by its exact headings, else by the small CPU model's start lines;
+   * each section is saved as its own research (its prompt then done). A missing section's prompt stays "sent".
+   *
+   * @param ids - The batch's prompt ids, in order.
+   * @param answer - Gemini's answer.
+   * @param signal - Stops it.
+   * @returns The titles saved, and `later` when it could not be split now (no headings, no CPU model): read it again.
+   */
+  private async saveBatch(ids: readonly number[], answer: string, signal: AbortSignal): Promise<{ made: string[]; later: boolean }> {
+    const items: BatchItem[] = ids.map((id) => {
+      const r = this.saved.requests[String(id)];
+      return { id, title: r?.title ?? `KesherAI#${id}`, topic: r?.topic ?? "" };
+    });
+    const exact = splitBatch(answer, items);
+    // The small CPU model only when the headings are missing (chunked, one call per part of the answer).
+    const cpu = exact ? undefined : this.d.cpuAsk();
+    if (!exact && !cpu) {
+      this.d.log?.(`batch of ${items.length}: no headings and no CPU model now; read again later`);
+      return { made: [], later: true };
+    }
+    const sections = exact ?? (await splitBatchWithModel(cpu!, answer, items, signal).catch(() => []));
+    const made: string[] = [];
+    for (const sec of sections) {
+      if (signal.aborted) break;
+      if (this.saved.requests[String(sec.id)]?.status === "done") continue;
+      const rh = hashText(strip(scrub(sec.text)));
+      if (sec.text.length < MIN_TEXT || this.runReports.has(rh) || this.saved.reportHashes?.includes(rh)) continue;
+      made.push(await this.saveResearch(sec.title, `You said\n${sec.title}\nGemini said\n${sec.text}`.slice(0, MAX_TEXT), signal));
+      this.runReports.add(rh);
+      this.saved.reportHashes = [...(this.saved.reportHashes ?? []), rh].slice(-20);
+    }
+    this.d.log?.(`batch of ${items.length}: ${sections.length} sections found${exact ? "" : " (CPU model)"}, ${made.length} saved`);
+    return { made, later: false };
   }
 
   private async savePlan(chatTitle: string, text: string, signal: AbortSignal): Promise<string | undefined> {

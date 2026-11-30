@@ -93,6 +93,25 @@ export async function geminiReaderRoutes(app: FastifyInstance, reader: GeminiRea
       return reply.code(400).send({ error: (e as Error).message });
     }
   });
+  // The Research entry's badge (sidebar, Tools): prompts not sent to Gemini yet. Cheap: no prompt texts are built.
+  app.get("/api/gemini-reader/waiting", async () => ({ waiting: await reader.waitingCount() }));
+  // "Copy as one batch" (research-batch.ts): several waiting prompts as one prompt for a standing chat.
+  app.post<{ Body: { ids?: unknown; time?: unknown } }>("/api/gemini-reader/batch", async (req, reply) => {
+    try {
+      return await reader.batch({ ids: req.body?.ids, ...(req.body?.time !== undefined ? { time: req.body.time } : {}) });
+    } catch (e) {
+      return reply.code(400).send({ error: (e as Error).message });
+    }
+  });
+  // "Read from here" for one standing chat: the next read only marks its page read.
+  app.post<{ Params: { id: string } }>("/api/gemini-reader/standing/:id/from-here", async (req, reply) => {
+    try {
+      await reader.megaReadFromHere(req.params.id);
+      return { ok: true };
+    } catch (e) {
+      return reply.code(400).send({ error: (e as Error).message });
+    }
+  });
   app.get("/api/gemini-reader/chats", async () => ({ chats: await reader.chatList() }));
   app.post<{ Params: { id: string }; Body: { mark?: unknown } }>("/api/gemini-reader/chats/:id/mark", async (req, reply) => {
     try {

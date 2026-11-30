@@ -5402,3 +5402,8 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .research-made-failed, .research-made-gone { color: var(--danger, #c33); }
 .research-task-task { color: var(--accent); }
 .research-st-done { color: var(--ok, #3fb950); }
+/* Research tab: the batch bar and the standing-chat settings (ResearchTab.tsx). */
+.research-batch { position: sticky; top: 0; z-index: 2; gap: 8px; }
+.research-settings summary { cursor: pointer; font-weight: 600; }
+.research-standing { gap: 8px; }
+.research-standing span { overflow-wrap: anywhere; }

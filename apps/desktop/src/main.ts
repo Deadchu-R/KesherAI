@@ -79,6 +79,8 @@ async function startCore(): Promise<string> {
     pluginRoots: [join(root, "plugins")],
     // The chat's document tool exports a PDF by printing the document's page (renderPdf below).
     renderPdf: (html) => renderPdf(html),
+    // The research loop's notes (research-notify.ts) on this computer: their own icon; other notes keep their own path.
+    notify: (n) => researchNote(n),
     ...(await googleClient()),
     // "My day" takes its pictures with Electron's own screen capture (antivirus programs block a script doing it).
     focusApp: () => showWindow(),
@@ -867,6 +869,28 @@ function showWindow(): void {
   if (win.isMinimized()) win.restore();
   win.show();
   win.focus();
+}
+
+/**
+ * Shows a research notification of the core (Gemini research: prompts waiting, a report arrived, one overdue) on this
+ * computer, with the research icon; a tap opens the task inbox's Research view. Other notes are not shown here (the tray
+ * poll below shows the chat and download ones).
+ *
+ * @param n - The core's note.
+ * @returns Whether it was shown.
+ */
+function researchNote(n: { title: string; body: string; path?: string; kind?: string }): boolean {
+  if (n.kind !== "research" || !Notification.isSupported()) return false;
+  const dist = app.isPackaged ? join(resourcesDir(), "web") : join(resourcesDir(), "apps/web/dist");
+  const icon = nativeImage.createFromPath(join(dist, "research-note.png"));
+  const note = new Notification({ title: n.title, body: n.body, ...(icon.isEmpty() ? {} : { icon }) });
+  const path = n.path?.startsWith("#/") ? n.path : "#/task-inbox?research";
+  note.on("click", () => {
+    showWindow();
+    void BrowserWindow.getAllWindows()[0]?.loadURL(`http://127.0.0.1:${server?.services.config.port ?? branding.defaultPort}/${path}`);
+  });
+  note.show();
+  return true;
 }
 
 /**

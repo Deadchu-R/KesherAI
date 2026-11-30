@@ -27,7 +27,13 @@ public final class Notes {
     static final String DONE = "kesher-finished";
     static final String DOWNLOADS = "kesher-downloads";
     static final String CONNECTION = "kesher-connection";
+    /** The Gemini research loop's notes ("🔬 מחקר: …"): their own channel, icon, colour and group. */
+    static final String RESEARCH = "kesher-research";
     static final String GROUP = "dev.kesherai.NOTES";
+    static final String RESEARCH_GROUP = "research";
+    /** The research notes' accent colour (teal, unlike the app's other notes). */
+    static final int RESEARCH_COLOR = 0xFF14B8A6;
+    private static final int RESEARCH_SUMMARY_ID = 7422;
     static final String EXTRA_PATH = "kesherPath";
     private static final int SUMMARY_ID = 7421;
 
@@ -45,7 +51,6 @@ public final class Notes {
         return hebrew() ? he : en;
     }
 
-    /** Creates the four channels once (Android keeps the user's choices for each). */
     /**
      * KesherAI's own status-bar icon (ic_stat_kesher, from scripts/brand-icons.mjs), or Android's chat icon when the
      * app was built without it.
@@ -55,6 +60,7 @@ public final class Notes {
         return id != 0 ? id : android.R.drawable.stat_notify_chat;
     }
 
+    /** Creates the channels once (Android keeps the user's choices for each). */
     static void channels(Context c) {
         if (Build.VERSION.SDK_INT < 26) return;
         NotificationManager nm = c.getSystemService(NotificationManager.class);
@@ -66,6 +72,11 @@ public final class Notes {
         nm.createNotificationChannel(d);
         NotificationChannel dl = new NotificationChannel(DOWNLOADS, t("הורדות", "Downloads"), NotificationManager.IMPORTANCE_LOW);
         nm.createNotificationChannel(dl);
+        NotificationChannel r = new NotificationChannel(RESEARCH, t("מחקרים", "Research"), NotificationManager.IMPORTANCE_DEFAULT);
+        r.setDescription(t("מחקרי Gemini: בקשות שמחכות, דוח שהגיע, מחקר מתוזמן שלא ענה", "Gemini research: prompts waiting, a report arrived, a scheduled research that hasn't answered"));
+        r.enableLights(true);
+        r.setLightColor(RESEARCH_COLOR);
+        nm.createNotificationChannel(r);
         NotificationChannel con = new NotificationChannel(CONNECTION, t("חיבור למחשב", "Connection to the computer"), NotificationManager.IMPORTANCE_MIN);
         con.setDescription(t("ההודעה הקבועה שמחזיקה את החיבור הישיר; אפשר להסתיר אותה", "The fixed notification that keeps the direct connection; you can hide it"));
         con.setShowBadge(false);
@@ -98,7 +109,8 @@ public final class Notes {
         if (foreground && !"waiting".equals(ch)) return;
         if (!NotificationManagerCompat.from(c).areNotificationsEnabled()) return;
         channels(c);
-        String channel = "waiting".equals(ch) ? WAITING : "downloads".equals(ch) ? DOWNLOADS : DONE;
+        boolean research = "research".equals(ch);
+        String channel = "waiting".equals(ch) ? WAITING : "downloads".equals(ch) ? DOWNLOADS : research ? RESEARCH : DONE;
         String path = m.has("path") ? m.optString("path") : null;
         int code = id.hashCode();
         JSONObject pg = m.optJSONObject("pg");
@@ -109,10 +121,14 @@ public final class Notes {
             .setStyle(new NotificationCompat.BigTextStyle().bigText(m.optString("body", "")))
             .setAutoCancel(true)
             .setOnlyAlertOnce(false)
-            .setGroup(GROUP)
+            .setGroup(research ? RESEARCH_GROUP : GROUP)
             .setCategory("waiting".equals(ch) ? NotificationCompat.CATEGORY_REMINDER : NotificationCompat.CATEGORY_STATUS)
             .setPriority("waiting".equals(ch) ? NotificationCompat.PRIORITY_HIGH : "downloads".equals(ch) ? NotificationCompat.PRIORITY_LOW : NotificationCompat.PRIORITY_DEFAULT)
             .setContentIntent(open(c, path, code));
+        if (research) {
+            int icon = c.getResources().getIdentifier("kesher_ic_research", "drawable", c.getPackageName());
+            b.setSmallIcon(icon != 0 ? icon : brandIcon(c)).setColor(RESEARCH_COLOR);
+        }
         if (pg != null) {
             int max = Math.max(0, pg.optInt("max", 0));
             int v = Math.max(0, Math.min(pg.optInt("v", 0), max));
@@ -139,6 +155,10 @@ public final class Notes {
         try {
             if ("waiting".equals(ch)) {
                 nm.notify("w:" + id, 0, b.build());
+            } else if (research) {
+                nm.notify("r:" + id, 0, b.build());
+                researchSummary(c);
+                return;
             } else {
                 // Finished replaces the chat's "waiting" note: one notification per chat.
                 nm.cancel("w:" + id, 0);
@@ -155,7 +175,38 @@ public final class Notes {
         NotificationManagerCompat nm = NotificationManagerCompat.from(c);
         nm.cancel("w:" + id, 0);
         nm.cancel("n:" + id, 0);
+        nm.cancel("r:" + id, 0);
         summary(c);
+    }
+
+    /** With two or more research notes, one "מחקרים" summary groups them (their own group); with fewer, none. */
+    static void researchSummary(Context c) {
+        if (Build.VERSION.SDK_INT < 24) return;
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        int count = 0;
+        for (StatusBarNotification s : nm.getActiveNotifications()) {
+            if (s.getId() == 0 && s.getTag() != null && s.getTag().startsWith("r:")) count++;
+        }
+        if (count < 2) {
+            nm.cancel(RESEARCH_SUMMARY_ID);
+            return;
+        }
+        int icon = c.getResources().getIdentifier("kesher_ic_research", "drawable", c.getPackageName());
+        try {
+            NotificationManagerCompat.from(c).notify(RESEARCH_SUMMARY_ID, new NotificationCompat.Builder(c, RESEARCH)
+                .setSmallIcon(icon != 0 ? icon : brandIcon(c))
+                .setColor(RESEARCH_COLOR)
+                .setContentTitle(t("🔬 מחקרים", "🔬 Research"))
+                .setContentText(t(count + " עדכוני מחקר", count + " research updates"))
+                .setGroup(RESEARCH_GROUP)
+                .setGroupSummary(true)
+                .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+                .setAutoCancel(true)
+                .setContentIntent(open(c, "#/task-inbox?research", RESEARCH_SUMMARY_ID))
+                .build());
+        } catch (SecurityException e) {
+            // no permission: nothing to group
+        }
     }
 
     /** With two or more notes, one KesherAI summary groups them; with fewer, none. */

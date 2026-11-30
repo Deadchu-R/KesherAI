@@ -19,7 +19,7 @@ export interface ToolCategory {
 export const TOOL_CATEGORIES: ToolCategory[] = [
   { id: "games", icon: "🎮", title: { en: "Game development", he: "פיתוח משחקים" }, pages: ["#/unreal", "#/unity", "#/games", "#/godot", "#/nodes"] },
   { id: "art", icon: "🎨", title: { en: "Art and design", he: "אמנות ועיצוב" }, pages: ["#/images", "#/bank", "#/canvas", "#/lens", "#/batch", "#/training", "#/design"] },
-  { id: "code", icon: "💻", title: { en: "Code and automation", he: "קוד ואוטומציה" }, pages: ["#/self-work", "#/pipelines", "#/tasks", "#/task-inbox"] },
+  { id: "code", icon: "💻", title: { en: "Code and automation", he: "קוד ואוטומציה" }, pages: ["#/self-work", "#/pipelines", "#/tasks", "#/task-inbox", "#/task-inbox?research"] },
   { id: "study", icon: "🎓", title: { en: "Study", he: "לימודים" }, pages: ["#/study", "#/ideas"] },
   { id: "writing", icon: "✍️", title: { en: "Writing and creating", he: "כתיבה ויצירה" }, pages: ["#/docs", "#/slides", "#/sheets", "#/prompts", "#/personas"] },
   { id: "research", icon: "🔬", title: { en: "Research and knowledge", he: "מחקר וידע" }, pages: ["#/knowledge", "#/libraries", "#/browser", "#/compare", "#/chat-reports"] },

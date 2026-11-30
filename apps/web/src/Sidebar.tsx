@@ -21,6 +21,7 @@ import { usePluginUi } from "./plugins";
 import { pageHidden, simpleHidden } from "@kesher/shared";
 import { useParts } from "./parts";
 import { AccountButton } from "./AccountButton";
+import { RESEARCH_HREF, useResearchWaiting } from "./research-waiting";
 import { Select } from "./ui/Select";
 import { Menu, MenuItem, MenuSeparator } from "./ui/Menu";
 
@@ -279,7 +280,7 @@ function TestChatsSection({ chats, activeId }: { chats: ConversationSummary[]; a
 /** The menu's pages in groups (the sidebar, and the top bar's menu on a phone). Plugin pages join "create". */
 export const NAV_GROUPS: Array<{ id: string; icon: string; label: Parameters<typeof t>[0]; items: Array<[string, Parameters<typeof t>[0]]> }> = [
   { id: "create", icon: "🎨", label: "navCreate", items: [["#/images", "images"], ["#/bank", "bankNav"], ["#/canvas", "canvasNav"], ["#/slides", "slidesNav"], ["#/docs", "docsNav"], ["#/sheets", "sheetsNav"], ["#/lens", "lensNav"], ["#/batch", "batchNav"], ["#/nodes", "nodesNav"], ["#/games", "gamesNav"], ["#/unreal", "unrealNav"], ["#/unity", "unityNav"], ["#/godot", "godotNav"], ["#/training", "trainingNav"]] },
-  { id: "work", icon: "🧠", label: "navWork", items: [["#/study", "studyNav"], ["#/ideas", "ideasNav"], ["#/knowledge", "knowledgeNav"], ["#/libraries", "librariesNav"], ["#/day", "dayNav"], ["#/compare", "compareNav"], ["#/browser", "browserNav"], ["#/travel", "travelNav"], ["#/pipelines", "pipelinesNav"], ["#/inbox", "inboxNav"], ["#/tasks", "tasksNav"], ["#/task-inbox", "taskInboxNav"], ["#/research", "researchNav"], ["#/runs", "runsNav"], ["#/self-work", "selfWorkNav"], ["#/design", "designNav"]] },
+  { id: "work", icon: "🧠", label: "navWork", items: [["#/study", "studyNav"], ["#/ideas", "ideasNav"], ["#/knowledge", "knowledgeNav"], ["#/libraries", "librariesNav"], ["#/day", "dayNav"], ["#/compare", "compareNav"], ["#/browser", "browserNav"], ["#/travel", "travelNav"], ["#/pipelines", "pipelinesNav"], ["#/inbox", "inboxNav"], ["#/tasks", "tasksNav"], ["#/task-inbox", "taskInboxNav"], ["#/task-inbox?research", "researchPromptsNav"], ["#/research", "researchNav"], ["#/runs", "runsNav"], ["#/self-work", "selfWorkNav"], ["#/design", "designNav"]] },
   { id: "assistant", icon: "🤖", label: "navAssistant", items: [["#/personas", "personasNav"], ["#/chat-reports", "chatReportsNav"], ["#/stremio", "stremioNav"], ["#/memory", "memoryNav"], ["#/prompts", "promptsNav"], ["#/translate", "translateNav"], ["#/community", "communityNav"], ["#/usage", "usageNav"], ["#/scheduled", "scheduledNav"]] },
   { id: "system", icon: "⚙", label: "navSystem", items: [["#/models", "models"], ["#/downloads", "downloads"], ["#/connections", "customizeNav"], ["#/health", "healthNav"], ["#/logs", "logsNav"], ["#/remote", "remoteNav"], ["#/updates", "updatesNav"], ["#/settings", "settings"]] },
 ];
@@ -535,6 +536,7 @@ export function Sidebar({ hash, online, open: menuOpen, onLocale }: { hash: stri
             <a key={e.key} className={`nav-link${e.key === "new-chat" ? " new-chat" : ""}`} href={e.href} aria-current={hash === e.href ? "page" : undefined}>
               <span className={e.icon === "+" ? "plus" : "nav-ico"} aria-hidden="true"><Glyph of={e.icon} href={e.href} {...(e.icon === "+" ? { size: 15 } : {})} /></span> {e.label}
               {e.href === "#/tasks" && <RunningCount />}
+              {e.href === RESEARCH_HREF && <ResearchCount />}
             </a>
           ),
         )}
@@ -544,6 +546,7 @@ export function Sidebar({ hash, online, open: menuOpen, onLocale }: { hash: stri
               <a key={n.href} href={n.href} className={`nav-link nav-pin${pinDrag.dragging === n.href ? " dragging" : ""}`} aria-current={hash === n.href ? "page" : undefined} {...pinDrag.props(n.href)}>
                 {NAV_ICONS[n.href] && <span className="nav-ico" aria-hidden="true"><ToolIcon href={n.href} fallback={NAV_ICONS[n.href]!} /></span>} {n.label}
                 {n.href === "#/tasks" && <RunningCount />}
+                {n.href === RESEARCH_HREF && <ResearchCount />}
               </a>
             ))}
           </div>
@@ -745,6 +748,13 @@ function RunningCount() {
   const n = Object.keys(useActivity()).length;
   if (!n) return null;
   return <span className="nav-count" aria-label={getLocale() === "he" ? `${n} עובדים עכשיו` : `${n} working now`}>{n}</span>;
+}
+
+/** How many research prompts wait to be sent to Gemini, beside the Research entry (research-waiting.ts). */
+function ResearchCount() {
+  const n = useResearchWaiting();
+  if (!n) return null;
+  return <span className="nav-count" aria-label={getLocale() === "he" ? `${n} מחקרים מחכים ל-Gemini` : `${n} prompts waiting for Gemini`}>{n}</span>;
 }
 
 function SidebarGrip() {

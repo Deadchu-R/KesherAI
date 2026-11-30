@@ -838,7 +838,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       return cpu?.enabled() ? (system, user, schema, signal) => cpu.complete("chat", [{ role: "system", content: system }, { role: "user", content: user }], { temperature: 0, maxTokens: 1500, schema }, signal) : undefined;
     },
     gpuAsk: () => engineAsk({ baseUrl: () => engine.baseUrl, apiKey: engine.apiKey, ready: () => engine.status().running && !!engine.status().modelPath, maxTokens: 1500 }),
-    notify: (title, body) => void notifier.send({ title, body, path: "#/settings/task-inbox", tags: ["books"] }).catch(() => undefined),
+    notify: (title, body, o) => void notifier.send({ title, body, path: o?.path ?? "#/settings/task-inbox", tags: o?.research ? ["microscope"] : ["books"], ...(o?.research ? { kind: "research" as const } : {}) }).catch(() => undefined),
     openGemini: async () => void (await browser.call("open", { url: "https://gemini.google.com/app" })),
     record: (i) => taskInbox.recordResearch(i),
     unrecord: (sources) => taskInbox.dropResearch(sources),

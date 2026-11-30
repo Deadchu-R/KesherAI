@@ -4,18 +4,25 @@
  * the recognised Gemini chats with suggestions to delete them by hand. KesherAI never deletes in Gemini (the reader is
  * read-only): "Open" shows the chat in KesherAI's browser, and the owner marks it deleted or keep. Every action is the
  * page's own API call (routes/gemini-reader.ts).
+ *
+ * Research batches (30.11): tick several waiting prompts → "Copy as one batch" (one prompt for a standing chat; each
+ * section is read as its own research). Settings: the research notifications toggle, the standing chats (any number,
+ * picked from the recognised chats; each read by its new parts only, with "Read from here"), and how many of a standing
+ * chat's last prompts are read per run.
  */
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale } from "../i18n";
 import { toast } from "../library";
 import { openInBrowser } from "../open-in-browser";
+import { refreshResearchWaiting } from "../research-waiting";
 import { MadeTasks, type MadeTask } from "./ResearchLibraryPage";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
 type PromptStatus = "not-sent" | "sent" | "scheduled" | "done";
 interface PromptItem { id: number; kind: "research" | "plan"; title: string; topic: string; ref?: string; at: number; prompt: string; status: PromptStatus; file?: string; tasks?: MadeTask[]; needsRoee?: string[] }
+interface ReaderSettingsLite { notifyOn: boolean; megaChatIds: string[]; megaTail: number }
 interface ChatItem { id: string; title: string; reqId?: number; at: number; scheduled?: boolean; file?: string; mark?: "deleted" | "keep"; status: PromptStatus; hint?: "saved-old" | "duplicate" | "schedule-done-elsewhere" }
 
 const STATUS: Record<PromptStatus, [string, string]> = { "not-sent": ["לא נשלח", "Not sent"], sent: ["נשלח", "Sent"], scheduled: ["מתוזמן", "Scheduled"], done: ["הושלם", "Done"] };
@@ -37,12 +44,13 @@ export function withSchedule(prompt: string, time: string): string {
 const copy = (text: string) => void navigator.clipboard.writeText(text).then(() => toast(L("הועתק", "Copied")), () => toast(L("ההעתקה נכשלה", "Copy failed")));
 
 /** One prompt card: its status, the full text, Copy and Copy with schedule. */
-function PromptCard({ p, next }: { p: PromptItem; next: boolean }) {
+function PromptCard({ p, next, picked, onPick }: { p: PromptItem; next: boolean; picked?: boolean; onPick?: (on: boolean) => void }) {
   const [time, setTime] = useState("");
   const [open, setOpen] = useState(p.status === "not-sent");
   return (
     <div className={`card stack research-prompt${next ? " research-next" : ""}`}>
       <div className="row wrap">
+        {onPick && <input type="checkbox" checked={!!picked} onChange={(e) => onPick(e.target.checked)} aria-label={L("לצרף לאצווה", "Add to a batch")} title={L("לצרף לאצווה", "Add to a batch")} />}
         <b className="grow">{p.title}</b>
         <span className={`tinbox-chip research-st-${p.status}`}>{L(...STATUS[p.status])}</span>
         {next && <span className="tinbox-chip">▶ {L("הבא בתור", "Next")}</span>}
@@ -62,13 +70,82 @@ function PromptCard({ p, next }: { p: PromptItem; next: boolean }) {
   );
 }
 
+/** "Copy as one batch": the picked prompts as one prompt (the server builds it and marks each one sent). */
+function BatchBar({ ids, done }: { ids: number[]; done: () => void }) {
+  const [time, setTime] = useState("");
+  const [busy, setBusy] = useState(false);
+  const make = async (withTime: boolean) => {
+    setBusy(true);
+    try {
+      const r = await api<{ prompt: string; ids: number[] }>("/api/gemini-reader/batch", { method: "POST", body: { ids, ...(withTime ? { time } : {}) } });
+      copy(r.prompt);
+      done();
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="card row wrap research-batch">
+      <b className="grow">📦 {L(`${ids.length} נבחרו לאצווה`, `${ids.length} picked for a batch`)}</b>
+      <button type="button" className="primary" disabled={busy || ids.length < 2} onClick={() => void make(false)}>📋 {L("העתק כאצווה אחת", "Copy as one batch")}</button>
+      <label className="row small">
+        <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label={L("שעה לתזמון", "Time to schedule")} />
+        <button type="button" disabled={busy || !time || ids.length < 2} onClick={() => void make(true)}>⏰ {L("העתק עם תזמון", "Copy with schedule")}</button>
+      </label>
+      {ids.length < 2 && <span className="small muted">{L("בחרו לפחות שתיים", "Pick at least two")}</span>}
+    </div>
+  );
+}
+
+/** The research settings: notifications, the standing chats (with "Read from here"), how much of their tail is read. */
+function ResearchSettings({ chats }: { chats: ChatItem[] }) {
+  const [s, setS] = useState<ReaderSettingsLite | null>(null);
+  useEffect(() => {
+    void api<{ settings: ReaderSettingsLite }>("/api/gemini-reader").then((v) => setS(v.settings), () => undefined);
+  }, []);
+  const put = (patch: Partial<ReaderSettingsLite>) => void api<{ settings: ReaderSettingsLite }>("/api/gemini-reader", { method: "PUT", body: patch }).then((v) => setS(v.settings), (e) => toast((e as Error).message));
+  const fromHere = (id: string) => void api(`/api/gemini-reader/standing/${encodeURIComponent(id)}/from-here`, { method: "POST", body: {} }).then(() => toast(L("מהקריאה הבאה — רק מה שנוסף מעכשיו", "From the next read on: only what is added from now")), (e) => toast((e as Error).message));
+  if (!s) return null;
+  const standing = new Set(s.megaChatIds);
+  const shown = chats.filter((c) => c.mark !== "deleted" || standing.has(c.id));
+  return (
+    <details className="card stack research-settings">
+      <summary>⚙ {L("הגדרות מחקר", "Research settings")}</summary>
+      <label className="row">
+        <input type="checkbox" checked={s.notifyOn} onChange={(e) => put({ notifyOn: e.target.checked })} />
+        <span>🔔 {L("התראות מחקר (מחשב וטלפון): בקשות שמחכות, Gemini סיים, מחקר מתוזמן שלא ענה", "Research notifications (computer and phone): prompts waiting, Gemini finished, a scheduled research that hasn't answered")}</span>
+      </label>
+      <b>{L("צ'אטים קבועים למחקר", "Standing research chats")}</b>
+      <p className="small muted">{L("צ'אט Gemini אחד (או כמה) שמדביקים בו הרבה בקשות. KesherAI קורא בו רק את החלקים החדשים. צ'אט שכותרתו מתחילה ב-\"KesherAI hub\" נחשב קבוע גם בלי לבחור.", "One (or more) Gemini chats you paste many prompts into. KesherAI reads only their new parts. A chat titled \"KesherAI hub…\" counts as standing without picking it.")}</p>
+      {!shown.length && <p className="small muted">{L("עוד אין צ'אטים מזוהים.", "No recognised chats yet.")}</p>}
+      {shown.map((c) => (
+        <div key={c.id} className="row wrap research-standing">
+          <label className="row grow">
+            <input type="checkbox" checked={standing.has(c.id)} onChange={(e) => put({ megaChatIds: e.target.checked ? [...s.megaChatIds, c.id] : s.megaChatIds.filter((x) => x !== c.id) })} />
+            <span dir="auto">{c.title}</span>
+          </label>
+          {standing.has(c.id) && <button type="button" className="chip-text" onClick={() => fromHere(c.id)}>⤓ {L("קרא מכאן", "Read from here")}</button>}
+        </div>
+      ))}
+      <label className="row small">
+        <span>{L("כמה בקשות אחרונות לקרוא בכל פעם", "Last prompts read each time")}</span>
+        <input type="number" min={2} max={50} value={s.megaTail} onChange={(e) => put({ megaTail: Number(e.target.value) })} style={{ width: "5em" }} />
+      </label>
+    </details>
+  );
+}
+
 /** The research tab. */
 export function ResearchTab() {
   const [prompts, setPrompts] = useState<{ prompts: PromptItem[]; next?: number } | null>(null);
   const [chats, setChats] = useState<ChatItem[]>([]);
   const [topic, setTopic] = useState("");
   const [busy, setBusy] = useState(false);
+  const [picked, setPicked] = useState<number[]>([]);
   const load = () => {
+    refreshResearchWaiting();
     void api<{ prompts: PromptItem[]; next?: number }>("/api/gemini-reader/prompts").then(setPrompts, () => undefined);
     void api<{ chats: ChatItem[] }>("/api/gemini-reader/chats").then((r) => setChats(r.chats), () => undefined);
   };
@@ -110,7 +187,8 @@ export function ResearchTab() {
       <h2>{L("ממתינים למחקר", "Waiting for research")} ({waiting.length})</h2>
       {!prompts && <p className="muted">{L("טוען…", "Loading…")}</p>}
       {prompts && !waiting.length && <p className="muted">{L("אין בקשות שממתינות. כתבו נושא למעלה.", "Nothing waiting. Write a topic above.")}</p>}
-      {waiting.map((p) => <PromptCard key={p.id} p={p} next={p.id === prompts?.next} />)}
+      {picked.length > 0 && <BatchBar ids={picked} done={() => { setPicked([]); load(); }} />}
+      {waiting.map((p) => <PromptCard key={p.id} p={p} next={p.id === prompts?.next} {...(p.kind === "research" ? { picked: picked.includes(p.id), onPick: (on: boolean) => setPicked((x) => (on ? [...x, p.id].slice(0, 6) : x.filter((i) => i !== p.id))) } : {})} />)}
 
       {done.length > 0 && (
         <details>
@@ -118,6 +196,8 @@ export function ResearchTab() {
           <div className="stack">{done.map((p) => <PromptCard key={p.id} p={p} next={false} />)}</div>
         </details>
       )}
+
+      <ResearchSettings chats={chats} />
 
       <h2>{L("צ'אטים ב-Gemini", "Gemini chats")} ({shown.length})</h2>
       <p className="small muted">{L("רק צ'אטים ש-KesherAI זיהה כשלו. KesherAI לא מוחק ב-Gemini: פתחו ומחקו בעצמכם, ואז סמנו.", "Only chats KesherAI recognised as its own. KesherAI never deletes in Gemini: open, delete it yourself, then mark it.")}</p>
