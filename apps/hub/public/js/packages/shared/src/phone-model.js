@@ -1,0 +1,126 @@
+/**
+ * The phone's own on-device model (Roee 28.11; research r-20261129-03 and r-20261130-66): Gemini Nano through Android
+ * AICore and ML Kit's GenAI Prompt API, reached by the app's `OnDeviceModel` Capacitor plugin
+ * (apps/android/plugins/llm, OnDeviceModelPlugin.java + GeminiNano.kt).
+ *
+ * Plain data and helpers only (no Node or browser API), shared by the phone's own page (apps/android/www/local.html,
+ * through www/vendor/phone-model.js) and the hub's Tasks chat on the phone (apps/hub/page/task-chat.ts):
+ * - what the plugin's status means ({@link phoneModelState}) and when to use the model ({@link shouldUsePhoneModel}),
+ * - the Tasks chat on the phone model: the same fixed action list as the PC's task chat ({@link phoneTaskChat}),
+ *   kept as drafts that go to the PC (which decides) when it is back,
+ * - the measuring screen's numbers ({@link benchSummary}).
+ */
+import { boardContext, parseModelReply, TASK_CHAT_LIMITS, TASK_CHAT_SYSTEM } from "./hub-task-chat.js";
+/**
+ * Maps the plugin's `status()` answer to a state. Anything unknown (an older app, a browser) is "unsupported", so the
+ * page never offers a model it cannot reach.
+ *
+ * @param raw - `{ status }` from `OnDeviceModel.status()`, or anything else.
+ */
+export function phoneModelState(raw) {
+    const s = raw && typeof raw === "object" ? raw.status : undefined;
+    return s === "ready" || s === "downloadable" || s === "downloading" ? s : "unsupported";
+}
+/** The phone's setting key (localStorage) for {@link PhoneModelUse}. */
+export const PHONE_MODEL_USE_KEY = "kesherai-phone-model-use";
+/**
+ * Reads the setting; anything unknown is the default, "offline".
+ *
+ * @param v - The stored value.
+ */
+export function parsePhoneModelUse(v) {
+    return v === "off" || v === "always" ? v : "offline";
+}
+/**
+ * Whether a quick answer (the phone chat, the Tasks chat) goes to the phone model now.
+ *
+ * @param use - The setting.
+ * @param pcOn - Whether the PC can be reached.
+ * @param state - The phone model's state.
+ */
+export function shouldUsePhoneModel(use, pcOn, state) {
+    if (state !== "ready" || use === "off")
+        return false;
+    return use === "always" || !pcOn;
+}
+/** Gemini Nano's input window is under 4,000 tokens: the prompt is kept well under it (about 3 characters a token). */
+export const PHONE_MODEL_PROMPT_CHARS = 9000;
+/**
+ * One prompt for the Prompt API, which takes a single text: the instruction, the earlier turns (newest kept, cut to
+ * fit) and the new message.
+ *
+ * @param system - The instruction ("" for none).
+ * @param turns - Earlier turns, oldest first.
+ * @param text - The new message.
+ */
+export function phonePrompt(system, turns, text) {
+    const head = system.trim() ? `${system.trim()}\n\n` : "";
+    const tail = `User: ${text.trim()}\nAssistant:`;
+    let room = PHONE_MODEL_PROMPT_CHARS - head.length - tail.length;
+    const kept = [];
+    for (let i = turns.length - 1; i >= 0 && room > 0; i--) {
+        const t = turns[i];
+        const line = `${t.role === "assistant" ? "Assistant" : "User"}: ${t.text.trim()}\n`;
+        if (line.length > room)
+            break;
+        kept.unshift(line);
+        room -= line.length;
+    }
+    return (head + kept.join("") + tail).slice(-PHONE_MODEL_PROMPT_CHARS);
+}
+/**
+ * The Tasks chat on the phone model: the prompt (the same instruction and board lines as the PC's task chat) and
+ * the mapper of its answer to the same fixed action list, checked against the board it was shown.
+ *
+ * @param tasks - The last board the PC sent the phone, oldest first.
+ * @param text - What the owner wrote.
+ */
+export function phoneTaskChat(tasks, text) {
+    const ctx = boardContext(tasks, text);
+    const prompt = `${TASK_CHAT_SYSTEM}\n\nBoard (number | title | executor | state):\n${ctx.text}\n\nUser: ${text.trim().slice(0, TASK_CHAT_LIMITS.textChars)}\nJSON:`;
+    return {
+        prompt,
+        read: (raw) => {
+            const r = parseModelReply(raw, ctx.tasks);
+            return { reply: r.reply || (r.ok ? "" : raw.trim().slice(0, TASK_CHAT_LIMITS.replyChars)), actions: r.actions, refused: r.refused };
+        },
+    };
+}
+/**
+ * A task's state as the PC's task chat names it, from the state the hub page shows (the Tasks chat on the phone reads
+ * the last board the PC sent the phone).
+ *
+ * @param status - The page's task status (apps/hub/page/device.ts `TaskStatus`).
+ */
+export function boardStateOf(status) {
+    const map = { outbox: "waiting", sent: "waiting", "waiting-run": "waiting", deferred: "deferred-quota", blocked: "needs-approval", cancelled: "skipped" };
+    return map[status] ?? status;
+}
+/** The fixed questions of the measuring screen (P3): English and Hebrew, short answers. */
+export const BENCH_PROMPTS = [
+    { id: "count", lang: "en", text: "Count from 1 to 10, separated by commas. Only the numbers.", expect: /1\D{1,3}2\D{1,3}3\D{1,3}4/ },
+    { id: "he-fact", lang: "he", text: "מה עיר הבירה של צרפת? ענה במשפט אחד בעברית.", expect: /פריז/ },
+    { id: "he-task", lang: "he", text: "כתוב שלוש משימות קצרות לניקוי שולחן עבודה, ברשימה ממוספרת בעברית.", expect: /[֐-׿]{3}/ },
+];
+/**
+ * Sums up a measuring run.
+ *
+ * @param runs - The measured answers.
+ * @param before - Battery `{ tempC, percent }` before (KesherLlm.health()), when known.
+ * @param after - The same after.
+ */
+export function benchSummary(runs, before, after) {
+    const firsts = runs.map((r) => r.firstMs).sort((a, b) => a - b);
+    const mid = firsts[Math.floor((firsts.length - 1) / 2)] ?? 0;
+    const ms = runs.reduce((s, r) => s + r.totalMs, 0);
+    const chars = runs.reduce((s, r) => s + r.chars, 0);
+    const num = (v) => typeof v === "number" && Number.isFinite(v);
+    return {
+        runs: runs.length,
+        firstMs: Math.round(mid),
+        charsPerSec: ms > 0 ? Math.round((chars / (ms / 1000)) * 10) / 10 : 0,
+        ok: runs.filter((r) => r.ok).length,
+        ...(num(before?.tempC) && num(after?.tempC) ? { heatC: Math.round((after.tempC - before.tempC) * 10) / 10 } : {}),
+        ...(num(before?.percent) && num(after?.percent) ? { batteryPct: Math.max(0, before.percent - after.percent) } : {}),
+    };
+}

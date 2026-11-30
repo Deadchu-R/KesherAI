@@ -38,12 +38,14 @@ export const TASK_CHAT_LIMITS = {
 };
 /** The executors a new task or "Who does it" may name in this chat (a short list a small model can hold). */
 export const TASK_CHAT_EXECUTORS = ["auto", "antigravity", "local", "gemini", "opencode", "ghostcli", "opus"];
-/** Every action's `op`. */
-export const TASK_CHAT_OPS = ["add", "split", "assign", "queue", "unqueue", "skip"];
+/** Every action's `op`. `run` starts a task that has not started; `stop` stops a running one (its work so far is kept). */
+export const TASK_CHAT_OPS = ["add", "split", "assign", "queue", "unqueue", "skip", "run", "stop"];
 /** States a task may be skipped in (it has not started), and states "Who does it" / queue may touch. */
 const SKIPPABLE = new Set(["waiting", "queued", "needs-approval", "deferred-quota"]);
 const ASSIGNABLE = new Set(["waiting", "queued", "needs-approval", "deferred-quota", "failed", "partial"]);
 const QUEUABLE = new Set(["waiting", "deferred-quota"]);
+/** States a task may be started from the chat in (after Apply). */
+const RUNNABLE = new Set(["waiting", "queued", "needs-approval", "deferred-quota", "failed", "partial"]);
 /** The system prompt: short, Hebrew and English, the JSON shape and the few rules (a small model follows little). */
 export const TASK_CHAT_SYSTEM = [
     "You organise a task board. Reply with ONE JSON object only, no other text:",
@@ -53,18 +55,52 @@ export const TASK_CHAT_SYSTEM = [
     '{"op":"split","id":3,"parts":["step 1","step 2"]}  (new tasks replace task 3, which is skipped)',
     '{"op":"assign","id":3,"to":"local"}  to: antigravity, local, gemini, opencode, ghostcli, claude, claude-code',
     '{"op":"queue","id":3} {"op":"unqueue","id":3} {"op":"skip","id":3}  (skip = close a duplicate or unwanted task)',
+    '{"op":"run","id":3} (start it now) {"op":"stop","id":3} (stop a running task)',
+    "A question about the board (what runs, what waits, why): answer it in reply from the board, actions empty.",
     "id is the task's number in the board below. Never invent a number. Only change what the user asked. No code, no commands.",
     "אתה מארגן לוח משימות. ענה באובייקט JSON אחד בלבד, באותה שפה של המשתמש בשדה reply. אם אין שינוי, actions ריק.",
 ].join("\n");
 /**
+ * The JSON schema the model's answer is held to (llama.cpp turns it into a grammar, so a small model cannot answer
+ * outside the fixed action list). {@link parseModelReply} still checks every action against the board.
+ */
+export const TASK_CHAT_SCHEMA = {
+    type: "object",
+    properties: {
+        reply: { type: "string", maxLength: TASK_CHAT_LIMITS.replyChars },
+        actions: {
+            type: "array",
+            maxItems: TASK_CHAT_LIMITS.actions,
+            items: {
+                type: "object",
+                properties: {
+                    op: { type: "string", enum: [...TASK_CHAT_OPS] },
+                    id: { type: "integer", minimum: 1, maximum: TASK_CHAT_LIMITS.boardTasks },
+                    title: { type: "string", maxLength: TASK_CHAT_LIMITS.newTitleChars },
+                    executor: { type: "string", enum: [...TASK_CHAT_EXECUTORS] },
+                    to: { type: "string" },
+                    parts: { type: "array", maxItems: TASK_CHAT_LIMITS.parts, items: { type: "string", maxLength: TASK_CHAT_LIMITS.newTitleChars } },
+                },
+                required: ["op"],
+            },
+        },
+    },
+    required: ["reply", "actions"],
+};
+/**
  * The board as the model sees it: one line per task (`number | title | executor | state`), open tasks first, capped in
- * count and size. Returns the text and the ids by number (number 1 = `ids[0]`).
+ * count and size. Returns the text and the ids by number (number 1 = `ids[0]`). With the user's message, the tasks whose
+ * titles share a word with it come first, so a long board still shows the small model the tasks the message is about.
  *
  * @param tasks - The inbox's tasks, oldest first.
+ * @param query - The user's message (optional).
  */
-export function boardContext(tasks) {
+export function boardContext(tasks, query) {
     const open = (t) => !["done", "skipped", "declined"].includes(t.state);
-    const picked = [...tasks.filter(open), ...tasks.filter((t) => !open(t)).reverse()].slice(0, TASK_CHAT_LIMITS.boardTasks);
+    const words = wordsOf(query ?? "");
+    const hit = (t) => words.size > 0 && [...wordsOf(t.title)].some((w) => words.has(w));
+    const ordered = [...tasks.filter(open), ...tasks.filter((t) => !open(t)).reverse()];
+    const picked = [...ordered.filter(hit), ...ordered.filter((t) => !hit(t))].slice(0, TASK_CHAT_LIMITS.boardTasks);
     const lines = [];
     const kept = [];
     let size = 0;
@@ -77,6 +113,44 @@ export function boardContext(tasks) {
         kept.push(t);
     }
     return { text: lines.length ? lines.join("\n") : "(empty board)", ids: kept.map((t) => t.taskId), tasks: kept };
+}
+/**
+ * The words of a text that can tie a message to a task, lower case: Latin words of four letters or more (so "the",
+ * "and" tie nothing), other scripts (Hebrew) from three letters.
+ */
+function wordsOf(s) {
+    return new Set((s.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) ?? []).filter((w) => w.length >= 4 || /[^a-z0-9]/.test(w)).slice(0, 60));
+}
+/** How many tasks the status summary names per group before "and N more". */
+const STATUS_NAMES = 3;
+/**
+ * The fixed answer to the "What runs now?" chip (op `status`): counts and the first titles of what runs, what is in the
+ * queue, what waits for the owner and what failed. Built on the PC from the board, without the model.
+ *
+ * @param tasks - The inbox's tasks.
+ * @param he - Hebrew (else English).
+ * @returns One short paragraph.
+ */
+export function boardStatus(tasks, he) {
+    const groups = [
+        [["running"], "רצות עכשיו", "Running now"],
+        [["queued"], "בתור", "In the queue"],
+        [["needs-approval"], "מחכות לך", "Waiting for you"],
+        [["waiting", "deferred-quota"], "ממתינות", "Waiting"],
+        [["failed", "partial"], "נכשלו או חלקיות", "Failed or partial"],
+    ];
+    const lines = [];
+    for (const [states, h, e] of groups) {
+        const list = tasks.filter((t) => states.includes(t.state));
+        if (!list.length)
+            continue;
+        const names = list.slice(0, STATUS_NAMES).map((t) => `"${clean(t.title, 40)}"`).join(", ");
+        const more = list.length > STATUS_NAMES ? (he ? ` ועוד ${list.length - STATUS_NAMES}` : ` and ${list.length - STATUS_NAMES} more`) : "";
+        lines.push(`${he ? h : e} (${list.length}): ${names}${more}.`);
+    }
+    if (!lines.length)
+        return he ? "אין משימות פתוחות בלוח." : "No open tasks on the board.";
+    return lines.join("\n");
 }
 /** One line of text: control characters and runs of spaces collapsed, cut at `max`. */
 function clean(s, max) {
@@ -170,7 +244,7 @@ function mapAction(a, board) {
         const goal = clean(x.goal, TASK_CHAT_LIMITS.newGoalChars);
         return { op, title, ...(goal ? { goal } : {}), executor };
     }
-    if (op !== "split" && op !== "assign" && op !== "queue" && op !== "unqueue" && op !== "skip")
+    if (op !== "split" && op !== "assign" && op !== "queue" && op !== "unqueue" && op !== "skip" && op !== "run" && op !== "stop")
         return undefined;
     const n = typeof x.id === "number" ? x.id : typeof x.id === "string" && /^\d{1,3}$/.test(x.id) ? Number(x.id) : NaN;
     const t = Number.isInteger(n) ? board[n - 1] : undefined;
@@ -187,6 +261,10 @@ function mapAction(a, board) {
         return t.state === "queued" ? { op, taskId: t.taskId, title } : undefined;
     if (op === "skip")
         return SKIPPABLE.has(t.state) ? { op, taskId: t.taskId, title } : undefined;
+    if (op === "run")
+        return RUNNABLE.has(t.state) ? { op, taskId: t.taskId, title } : undefined;
+    if (op === "stop")
+        return t.state === "running" ? { op, taskId: t.taskId, title } : undefined;
     // split: two or more parts, each a title (or {title, goal}); the original must not have started.
     if (!SKIPPABLE.has(t.state) || !Array.isArray(x.parts))
         return undefined;
@@ -210,9 +288,11 @@ export function parseTaskChatAsk(x) {
     if (!x || typeof x !== "object")
         return undefined;
     const b = x;
-    if (typeof b.chatId !== "string" || !ID.test(b.chatId) || (b.op !== "say" && b.op !== "apply" && b.op !== "cancel"))
+    if (typeof b.chatId !== "string" || !ID.test(b.chatId) || (b.op !== "say" && b.op !== "apply" && b.op !== "cancel" && b.op !== "status"))
         return undefined;
     const at = typeof b.at === "number" && Number.isFinite(b.at) ? b.at : 0;
+    if (b.op === "status")
+        return { chatId: b.chatId, op: "status", lang: b.lang === "he" ? "he" : "en", at };
     if (b.op === "say") {
         const text = clean(b.text, TASK_CHAT_LIMITS.textChars);
         return text ? { chatId: b.chatId, op: "say", text, at } : undefined;

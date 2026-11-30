@@ -6,11 +6,18 @@
  * Everything is sealed between this page and the PC (kinds `taskchat` / `taskchat_answer`): the hub relays ciphertext
  * and never sees a message. The transcript (the newest {@link KEEP} messages) is kept in this browser only. When no
  * PC is on, the panel says "PC is off" and sends nothing.
+ *
+ * In the phone app, the phone's own model (Gemini Nano, the `OnDeviceModel` plugin; packages/shared/src/phone-model.ts)
+ * can answer instead: only while the PC is off (the default), always, or never. It reads the last board the PC sent
+ * this page, answers questions about it, and maps changes to the same fixed action list. Its changes are drafts: the
+ * phone never applies them. When the PC is on, each draft's message goes to the PC's own task chat, which proposes
+ * again under its own rules, and the owner presses Apply there.
  */
 import { randomB64url } from "../../../packages/shared/src/hub-crypto.js";
 import { ASSIGN_CHOICES } from "../../../packages/shared/src/task-assign.js";
-import { TASK_CHAT_LIMITS } from "../../../packages/shared/src/hub-task-chat.js";
-import { h, L } from "./dom.js";
+import { boardStatus, TASK_CHAT_LIMITS } from "../../../packages/shared/src/hub-task-chat.js";
+import { boardStateOf, parsePhoneModelUse, phoneModelState, phoneTaskChat, PHONE_MODEL_USE_KEY, shouldUsePhoneModel } from "../../../packages/shared/src/phone-model.js";
+import { getLocale, h, L } from "./dom.js";
 import { get, put } from "./device.js";
 /** Messages kept in this browser. */
 const KEEP = 30;
@@ -36,6 +43,87 @@ export function loadTaskChat(render) {
 function save() {
     chat.msgs = chat.msgs.slice(-KEEP);
     void put("taskchat", chat.msgs).catch(() => undefined);
+}
+function phonePlugin() {
+    return globalThis.Capacitor?.Plugins?.OnDeviceModel;
+}
+/** The phone model's state (asked once a page load) and the setting. */
+const phone = { asked: false };
+function phoneUse() {
+    try {
+        return parsePhoneModelUse(localStorage.getItem(PHONE_MODEL_USE_KEY));
+    }
+    catch {
+        return "offline";
+    }
+}
+/** Whether the phone model answers now (and asks the app once whether it has one). */
+function onPhone(v) {
+    const plugin = phonePlugin();
+    if (!plugin)
+        return false;
+    if (!phone.asked) {
+        phone.asked = true;
+        void plugin.status().then((r) => { phone.state = phoneModelState(r); v.render(); }).catch(() => { phone.state = "unsupported"; });
+    }
+    return shouldUsePhoneModel(phoneUse(), !!target(v.device), phone.state ?? "unsupported");
+}
+/** The last board the PC sent this page, as the task chat lists it. */
+function lastBoard(d) {
+    return d.tasks.filter((t) => t.inbox).map((t) => ({ taskId: t.taskId, title: t.title, state: boardStateOf(t.status), executor: t.inbox.executor }));
+}
+/** Answers on the phone's own model: a reply, and the changes it drafted (never applied here). */
+async function sayOnPhone(v) {
+    const text = chat.draft.trim().slice(0, TASK_CHAT_LIMITS.textChars);
+    const plugin = phonePlugin();
+    if (!text || !plugin)
+        return;
+    const id = randomB64url(9);
+    const ask = { id, who: "me", text, at: Date.now(), pending: true, onPhone: true };
+    chat.msgs.push(ask);
+    chat.draft = "";
+    save();
+    v.render();
+    const c = phoneTaskChat(lastBoard(v.device), text);
+    try {
+        const r = c.read((await plugin.generate({ prompt: c.prompt })).text ?? "");
+        ask.pending = false;
+        chat.msgs.push({
+            id: randomB64url(6),
+            who: "pc",
+            text: r.reply || L("הנה מה שהבנתי:", "Here is what I understood:"),
+            at: Date.now(),
+            ...(r.actions.length ? { draft: { text, actions: r.actions, state: "waiting" } } : {}),
+        });
+    }
+    catch {
+        ask.pending = false;
+        ask.failed = true;
+    }
+    save();
+    v.render();
+    syncDrafts(v);
+}
+/** When a PC is on: each waiting draft's message goes to the PC's own task chat (it proposes again; Apply is there). */
+function syncDrafts(v) {
+    const pc = target(v.device);
+    if (!pc)
+        return;
+    for (const m of chat.msgs) {
+        if (m.draft?.state !== "waiting")
+            continue;
+        m.draft.state = "sent";
+        const id = randomB64url(9);
+        chat.msgs.push({ id, who: "me", text: m.draft.text, at: Date.now(), pending: true });
+        save();
+        void v.device.sendTaskChat(pc, { type: "taskchat", chatId: id, op: "say", text: m.draft.text, at: Date.now() }).then((sent) => {
+            if (!sent)
+                fail(id, v.render);
+            else
+                setTimeout(() => fail(id, v.render), WAIT_MS);
+        });
+    }
+    v.render();
 }
 /** The PC the chat talks to: the first one that is on. */
 function target(d) {
@@ -80,6 +168,24 @@ async function say(v) {
     save();
     v.render();
     const sent = await v.device.sendTaskChat(pc, { type: "taskchat", chatId: id, op: "say", text, at: Date.now() });
+    if (!sent)
+        fail(id, v.render);
+    else
+        setTimeout(() => fail(id, v.render), WAIT_MS);
+}
+/**
+ * The "What runs now?" chip: the PC answers from the board without the model (op `status`), so it works even while the
+ * small model is busy or not on this PC.
+ */
+async function askStatus(v) {
+    const pc = target(v.device);
+    if (!pc)
+        return;
+    const id = randomB64url(9);
+    chat.msgs.push({ id, who: "me", text: L("מה רץ עכשיו?", "What runs now?"), at: Date.now(), pending: true });
+    save();
+    v.render();
+    const sent = await v.device.sendTaskChat(pc, { type: "taskchat", chatId: id, op: "status", lang: getLocale(), at: Date.now() });
     if (!sent)
         fail(id, v.render);
     else
@@ -141,6 +247,10 @@ export function actionText(a) {
             return L(`⏏ הוצאה מהתור: ${a.title}`, `⏏ Take out of the queue: ${a.title}`);
         case "skip":
             return L(`🗑 דילוג (סגירה): ${a.title}`, `🗑 Skip (close): ${a.title}`);
+        case "run":
+            return L(`▶ להריץ עכשיו: ${a.title}`, `▶ Run now: ${a.title}`);
+        case "stop":
+            return L(`■ עצירה (העבודה עד עכשיו נשמרת): ${a.title}`, `■ Stop (the work so far is kept): ${a.title}`);
     }
 }
 /** The proposal card: the changes, and Apply / Cancel while it is open. */
@@ -158,7 +268,32 @@ function proposalCard(v, m) {
 }
 /** One message bubble. */
 function bubble(v, m) {
-    return h("div", { class: `tc-msg ${m.who === "me" ? "tc-me" : "tc-pc"}${m.failed ? " tc-bad" : ""}` }, h("div", { class: "tc-text sm", dir: "auto" }, m.text), m.pending ? h("div", { class: "xs mut", role: "status" }, L("חושב במעבד של המחשב…", "Thinking on the PC's processor…")) : null, m.who === "me" && m.failed ? h("div", { class: "xs tc-err" }, L("אין תשובה מהמחשב. נסו שוב.", "No answer from the PC. Try again.")) : null, m.proposal ? proposalCard(v, m) : null);
+    return h("div", { class: `tc-msg ${m.who === "me" ? "tc-me" : "tc-pc"}${m.failed ? " tc-bad" : ""}` }, h("div", { class: "tc-text sm", dir: "auto" }, m.text), m.pending ? h("div", { class: "xs mut", role: "status" }, m.onPhone ? L("חושב בטלפון…", "Thinking on the phone…") : L("חושב במעבד של המחשב…", "Thinking on the PC's processor…")) : null, m.who === "me" && m.failed ? h("div", { class: "xs tc-err" }, L("אין תשובה מהמחשב. נסו שוב.", "No answer from the PC. Try again.")) : null, m.proposal ? proposalCard(v, m) : null, m.draft ? draftCard(v, m) : null);
+}
+/** The changes the phone model drafted: shown, never applied here; they go to the PC when it is on. */
+function draftCard(v, m) {
+    const d = m.draft;
+    const tag = { waiting: ["ממתין למחשב", "Waiting for the PC"], sent: ["נשלח למחשב", "Sent to the PC"], dropped: ["בוטל", "Dropped"] };
+    return h("div", { class: "tc-prop", role: "group", "aria-label": L("טיוטת שינויים", "Draft changes") }, h("div", { class: "row wrap" }, h("b", { class: "sm grow" }, `📱 ${L("טיוטה מהטלפון", "Draft from the phone")}`), h("span", { class: `tag ${d.state === "sent" ? "t-ok" : "t-off"}` }, L(...tag[d.state]))), h("ul", { class: "tc-acts sm" }, d.actions.map((a) => h("li", { dir: "auto" }, actionText(a)))), d.state === "waiting"
+        ? h("div", { class: "row wrap" }, h("span", { class: "xs mut grow" }, L("כשהמחשב יידלק הוא יציע את זה שוב, ותחליטו שם", "When the PC is on it proposes this again, and you decide there")), h("button", { type: "button", class: "btn xs", onclick: () => { d.state = "dropped"; save(); v.render(); } }, L("בטל", "Drop")))
+        : null);
+}
+/** "What runs now?" while the PC is off: the same fixed summary, from the last board the PC sent (no model). */
+function statusOnPhone(v) {
+    const at = Date.now();
+    chat.msgs.push({ id: randomB64url(9), who: "me", text: L("מה רץ עכשיו?", "What runs now?"), at, onPhone: true });
+    chat.msgs.push({ id: randomB64url(6), who: "pc", text: boardStatus(lastBoard(v.device), getLocale() === "he"), at });
+    save();
+    v.render();
+}
+/** The phone model's setting: only while the PC is off (default), always, or never. Kept in this browser. */
+function phoneUseSelect(v) {
+    const sel = h("select", { class: "inp xs", "aria-label": L("מתי מודל הטלפון עונה", "When the phone model answers"), onchange: (e) => { try {
+            localStorage.setItem(PHONE_MODEL_USE_KEY, e.target.value);
+        }
+        catch { /* private mode */ } v.render(); } }, h("option", { value: "offline" }, L("מודל הטלפון: רק כשהמחשב כבוי", "Phone model: only when the PC is off")), h("option", { value: "always" }, L("מודל הטלפון: תמיד", "Phone model: always")), h("option", { value: "off" }, L("מודל הטלפון: אף פעם", "Phone model: never")));
+    sel.value = phoneUse();
+    return sel;
 }
 /**
  * The panel on the Tasks page: a header that folds it, the messages, and the input.
@@ -173,19 +308,23 @@ export function taskChatPanel(v) {
     }
     loadTaskChat(v.render);
     const pc = target(v.device);
+    const usePhone = onPhone(v);
+    if (pc && chat.msgs.some((m) => m.draft?.state === "waiting"))
+        queueMicrotask(() => syncDrafts(v));
     const open = chat.open ?? chat.msgs.length > 0;
     const toggle = h("button", { type: "button", class: "btn grow tc-head", "aria-expanded": String(open), onclick: () => { chat.open = !open; v.render(); } }, h("span", null, `💬 ${L("צ'אט משימות", "Task chat")}`), h("span", { class: "mut xs" }, open ? "▾" : "▸"));
     if (!open)
         return h("section", { class: "card tchat" }, h("div", { class: "row wrap" }, toggle, !pc ? h("span", { class: "tag t-off" }, L("המחשב כבוי", "PC is off")) : null));
-    const send = () => void say(v);
+    const send = () => void (usePhone ? sayOnPhone(v) : say(v));
+    const can = !!pc || usePhone;
     const input = h("textarea", {
         class: "inp area tc-input",
         rows: 2,
         maxlength: TASK_CHAT_LIMITS.textChars,
         dir: "auto",
-        placeholder: pc ? L("למשל: פצל את המשימה הגדולה, או סגור כפילויות", "e.g. split the big task, or close duplicates") : L("המחשב כבוי", "PC is off"),
+        placeholder: can ? L("למשל: פצל את המשימה הגדולה, או סגור כפילויות", "e.g. split the big task, or close duplicates") : L("המחשב כבוי", "PC is off"),
         "aria-label": L("הודעה לצ'אט המשימות", "Message to the task chat"),
-        disabled: !pc,
+        disabled: !can,
         oninput: (e) => { chat.draft = e.target.value; },
         onkeydown: (e) => { const k = e; if (k.key === "Enter" && (k.ctrlKey || k.metaKey)) {
             k.preventDefault();
@@ -193,5 +332,7 @@ export function taskChatPanel(v) {
         } },
     });
     input.value = chat.draft;
-    return h("section", { class: "card tchat" }, h("div", { class: "row wrap" }, toggle, pc ? h("span", { class: "tag t-ok" }, pc.name) : h("span", { class: "tag t-off" }, L("המחשב כבוי", "PC is off"))), h("div", { class: "xs mut tc-note" }, L("מודל קטן על המעבד של המחשב מארגן את הלוח. ההודעות מוצפנות בינך לבין המחשב; המרכז לא רואה אותן.", "A small model on the PC's processor organises the board. Messages are sealed between you and the PC; the hub never sees them.")), !pc ? h("div", { class: "tc-off sm", role: "status" }, L("המחשב כבוי. הצ'אט יחזור כשיידלק.", "The PC is off. The chat is back when it is on.")) : null, h("div", { class: "tc-list", role: "log", "aria-live": "polite" }, chat.msgs.length ? chat.msgs.map((m) => bubble(v, m)) : h("div", { class: "mut sm" }, L("עוד אין הודעות. אפשר לבקש: להוסיף משימה, לפצל, להעביר למבצע אחר, להוסיף לתור או לסגור כפילות.", "No messages yet. Ask it to add a task, split one, give one to another executor, queue it or close a duplicate."))), h("div", { class: "row tc-send" }, input, h("button", { type: "button", class: "btn pri", disabled: !pc, onclick: send }, L("שלח", "Send"))), chat.msgs.length ? h("button", { type: "button", class: "btn xs tc-clear", onclick: () => { chat.msgs = []; save(); v.render(); } }, L("נקה שיחה", "Clear chat")) : null);
+    return h("section", { class: "card tchat" }, h("div", { class: "row wrap" }, toggle, pc ? h("span", { class: "tag t-ok" }, pc.name) : h("span", { class: "tag t-off" }, L("המחשב כבוי", "PC is off")), usePhone ? h("span", { class: "tag" }, `📱 ${L("מודל הטלפון", "Phone model")}`) : null), h("div", { class: "xs mut tc-note" }, usePhone
+        ? L("המודל של הטלפון (Gemini Nano) עונה מהלוח האחרון שהמחשב שלח, בלי אינטרנט. שינויים נשמרים כטיוטות ועוברים למחשב כשהוא נדלק; ההחלה שם.", "The phone's own model (Gemini Nano) answers from the last board the PC sent, offline. Changes are kept as drafts and go to the PC when it is on; you Apply them there.")
+        : L("מודל קטן על המעבד של המחשב מארגן את הלוח. ההודעות מוצפנות בינך לבין המחשב; המרכז לא רואה אותן.", "A small model on the PC's processor organises the board. Messages are sealed between you and the PC; the hub never sees them.")), !pc && !usePhone ? h("div", { class: "tc-off sm", role: "status" }, L("המחשב כבוי. הצ'אט יחזור כשיידלק.", "The PC is off. The chat is back when it is on.")) : null, h("div", { class: "tc-list", role: "log", "aria-live": "polite" }, chat.msgs.length ? chat.msgs.map((m) => bubble(v, m)) : h("div", { class: "mut sm" }, L("עוד אין הודעות. אפשר לבקש: להוסיף משימה, לפצל, להעביר למבצע אחר, להוסיף לתור, להריץ או לעצור, או לסגור כפילות.", "No messages yet. Ask it to add a task, split one, give one to another executor, queue, run or stop one, or close a duplicate."))), h("div", { class: "row wrap" }, h("button", { type: "button", class: "btn xs", disabled: !can, title: L("עונה מהלוח, בלי המודל", "Answered from the board, without the model"), onclick: () => (pc ? void askStatus(v) : statusOnPhone(v)) }, L("מה רץ עכשיו?", "What runs now?")), phonePlugin() && phone.state && phone.state !== "unsupported" ? phoneUseSelect(v) : null), h("div", { class: "row tc-send" }, input, h("button", { type: "button", class: "btn pri", disabled: !can, onclick: send }, L("שלח", "Send"))), chat.msgs.length ? h("button", { type: "button", class: "btn xs tc-clear", onclick: () => { chat.msgs = []; save(); v.render(); } }, L("נקה שיחה", "Clear chat")) : null);
 }
