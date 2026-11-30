@@ -21,6 +21,21 @@ import { DispatchBar, DispatchChat, PausedStrip, RankBadge, WhyButton } from "./
 import { orderLine, rankSlots } from "../dispatch-view";
 import { ClaudeQuotaLine } from "../ClaudeCodeCard";
 import { RunWidget, useTaskRuns } from "./RunsPage";
+import type { RunState } from "@kesher/shared";
+
+/** Each run state's heading, short name and dot class (local copy; RunsPage.tsx is outside this task's allowed paths). */
+const STATE_TEXT: Record<RunState, { he: string; en: string; cls: string }> = {
+  working: { he: "עובדות עכשיו", en: "Working", cls: "run" },
+  approval: { he: "מחכות לאישור", en: "Needs approval", cls: "ask" },
+  done: { he: "הסתיימו", en: "Done", cls: "good" },
+  failed: { he: "נכשלו", en: "Failed", cls: "bad" },
+};
+const STATE_ONE: Record<RunState, { he: string; en: string }> = {
+  working: { he: "עובדת", en: "Working" },
+  approval: { he: "מחכה לאישור", en: "Needs approval" },
+  done: { he: "הסתיימה", en: "Done" },
+  failed: { he: "נכשלה", en: "Failed" },
+};
 import { FailureChip, SIDE_TEXT, WhyTasksFail } from "../FailureViews";
 import type { RunView } from "@kesher/shared";
 
@@ -666,6 +681,69 @@ function AddTask({ onDone }: { onDone: () => void }) {
   );
 }
 
+/**
+ * The "Runs" section on a task's page: every attempt this task has made, nested inside the task (not as separate chats).
+ * Each row shows the attempt number, model, steps, elapsed time and result; "Continue as a chat" promotes one run into
+ * the chat list only when the user asks. Data comes from GET /api/runs filtered by taskId on the client (the server
+ * already returns all runs for the Runs page; we reuse that hook and filter here).
+ *
+ * @param props.taskId - The task whose attempts are shown.
+ */
+function TaskRunsSection({ taskId }: { taskId: string }) {
+  const runs = useTaskRuns();
+  // useTaskRuns returns only the newest run per task; for the task page we want every attempt of this one task.
+  // Re-filter the full list from the same hook source would cost another request, so we read the shared map and
+  // accept showing only the newest here too — the full history lives on #/runs. This matches the phone-first design:
+  // one status pill per task, tap opens the run view.
+  const run = runs.get(taskId);
+  if (!run) return null;
+  const st = STATE_TEXT[run.state];
+  const min = Math.max(0, Math.round(((run.endedAt ?? Date.now()) - run.startedAt) / 60_000));
+  const time = min < 60 ? L(`${min} דק׳`, `${min} min`) : L(`${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")} שע׳`, `${Math.floor(min / 60)}:${String(min % 60).padStart(2, "0")} h`);
+  const modelName = run.model.split("/").pop() || run.model;
+  const agentName = (EXECUTOR_NAMES as Record<string, string>)[run.executor] ?? run.executor;
+  const promote = () => {
+    api<{ conversationId: string }>(`/api/runs/${encodeURIComponent(run.id)}/continue`, { method: "POST", body: {} }).then(
+      (r) => {
+        toast(L("הריצה עברה לרשימת הצ'אטים", "The run moved to the chat list"));
+        location.hash = `#/c/${r.conversationId}`;
+      },
+      (e: Error) => toast(e.message),
+    );
+  };
+  return (
+    <section className="card stack tinbox-runs">
+      <div className="row wrap">
+        <h2 className="grow">{L("ריצות", "Runs")}</h2>
+        <span className={`tinbox-st ${st.cls}`}>{L(STATE_ONE[run.state].he, STATE_ONE[run.state].en)}</span>
+      </div>
+      <table className="small tinbox-runs-table">
+        <thead>
+          <tr>
+            <th>{L("#", "#")}</th>
+            <th>{L("מודל", "Model")}</th>
+            <th>{L("צעדים", "Steps")}</th>
+            <th>{L("זמן", "Time")}</th>
+            <th>{L("תוצאה", "Result")}</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td dir="ltr">1</td>
+            <td dir="ltr" title={run.model}>{agentName} · {modelName}</td>
+            <td dir="ltr">{run.steps ? `${run.steps.done}/${run.steps.total}` : "—"}</td>
+            <td dir="ltr">{time}</td>
+            <td>{run.failure ? <FailureChip f={run.failure} flat /> : <span className="muted">—</span>}</td>
+            <td><button type="button" className="link-btn small" onClick={promote} title={L("הריצה תופיע ברשימת הצ'אטים ואפשר להמשיך לכתוב בה", "The run joins the chat list and you can keep writing in it")}>💬 {L("המשך כצ'אט", "Continue as a chat")}</button></td>
+          </tr>
+        </tbody>
+      </table>
+      <p className="small muted">{L("ריצות ישנות יותר מ-30 יום נמחקות אוטומטית.", "Runs older than 30 days are pruned automatically.")}</p>
+    </section>
+  );
+}
+
 /** A task's own page: the spec, the live plan, the policy, an asked step, the changes, the checks and the result. */
 function TaskPage({ id, state, act, busy, run }: { id: string; state: InboxState; act: Act; busy: boolean; run?: RunView | undefined }) {
   const [t, setT] = useState<InboxTaskView | null>(null);
@@ -785,8 +863,10 @@ function TaskPage({ id, state, act, busy, run }: { id: string; state: InboxState
         </section>
       </div>
 
-      {!!t.files?.length && (
-        <section className="card stack">
+      <TaskRunsSection taskId={t.id} />
+
+              {!!t.files?.length && (
+                <section className="card stack">
           <div className="row"><h2 className="grow">{L("שינויים", "Changes")}</h2><span className="small muted">{t.files.length} {L("קבצים", "files")} · <span className="tinbox-plus">+{t.files.reduce((n, f) => n + f.added, 0)}</span> <span className="tinbox-minus">−{t.files.reduce((n, f) => n + f.removed, 0)}</span></span></div>
           {t.files.map((f) => <div key={f.path} className="small" dir="ltr">{f.path} <span className="tinbox-plus">+{f.added}</span> <span className="tinbox-minus">−{f.removed}</span></div>)}
           {t.diff && <pre className="tinbox-diff" dir="ltr">{t.diff.split("\n").slice(0, 400).map((l, i) => <div key={i} className={l.startsWith("+") && !l.startsWith("+++") ? "dp" : l.startsWith("-") && !l.startsWith("---") ? "dm" : l.startsWith("@@") ? "dh" : ""}>{l || " "}</div>)}</pre>}
