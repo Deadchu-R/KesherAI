@@ -9,6 +9,7 @@ import { knownIssues, preflight } from "./known-issues.js";
 import type { Phone } from "./phones.js";
 import { compileErrors, describePlugins, installBuiltPlugin, listPlugins, readPlugin } from "./unreal-plugins.js";
 import { lintUnrealSource, shortErrors } from "./unreal-lint.js";
+import { UBT_MSBUILD_FLAGS, formatUbtDiagnostics, parseUbtDiagnostics } from "./unreal-build-errors.js";
 import { projectPath } from "./unity-tools.js";
 import type { JobStore } from "./jobs.js";
 
@@ -418,10 +419,12 @@ export function unrealTools(state: { project?: string }, logsDir: string, jobs?:
         await mkdir(logsDir, { recursive: true });
         const log = join(logsDir, "unreal-build.log");
         await writeFile(log, `> Build.bat ${name}Editor Win64 Development\n`);
-        const r = await longRun(`unreal-compile:${p.file}`, join(e.path, "Engine", "Build", "BatchFiles", "Build.bat"), [`${name}Editor`, "Win64", "Development", `-Project=${p.file}`, "-WaitMutex", "-NoHotReload"], { timeoutMs: 3_600_000, log, signal: ctx?.signal, progress: ctx?.progress });
+        const r = await longRun(`unreal-compile:${p.file}`, join(e.path, "Engine", "Build", "BatchFiles", "Build.bat"), [`${name}Editor`, "Win64", "Development", `-Project=${p.file}`, "-WaitMutex", "-NoHotReload", ...UBT_MSBUILD_FLAGS], { timeoutMs: 3_600_000, log, signal: ctx?.signal, progress: ctx?.progress });
         if (r.code === 0) return { output: `${r.note}Compiled with no errors.\n${cut(r.out.split("\n").filter((l) => /warning/i.test(l)).join("\n"))}` };
         // Each distinct error once, short paths: a broken header repeats the same error in every file including it.
-        const short = shortErrors(r.out);
+        // MSBuild-style diagnostics (-FromMsBuild) as file(line,col) CODE: message, errors first; the plain filter is the fallback.
+        const diag = formatUbtDiagnostics(parseUbtDiagnostics(r.out).filter((d) => d.severity === "error"));
+        const short = diag.length ? { lines: diag, total: diag.length } : shortErrors(r.out);
         const errors = short.lines;
         const why = /SDK validation failed|Sdk: not found/i.test(r.out)
           ? "The Windows SDK is missing (not a problem in the code). STOP and ask the user to install it: Visual Studio Installer → Modify → 'Game development with C++' and a Windows 11 SDK. Do not install it yourself.\n"
