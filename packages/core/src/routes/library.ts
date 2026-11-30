@@ -24,6 +24,7 @@ import { assertWritableFolder } from "../library.js";
 import { isLocalRequest } from "../auth.js";
 import { DEFAULT_TOOL_CAP } from "@kesher/agent";
 import { blockingChats, InstallWhenFree, type FreeState } from "../install-when-free.js";
+import { unityCompilingCount } from "../unity-fast.js";
 import { feedName, newestFeed, parseRange, safeFeedFile } from "../update-feed.js";
 import { compareVersions } from "../updates.js";
 import { GAME_RULE, allowThroughFirewall, type FirewallResult } from "../firewall.js";
@@ -1190,6 +1191,8 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
       updating: s.updater.status().running,
       study: s.studyBusy?.() ?? 0,
       ...(s.taskInbox?.runningTask() ? { agentTask: s.taskInbox.runningTask()!.title } : {}),
+      gameMode: s.guard.gameMode,
+      engineBusy: unityCompilingCount() + (await s.conversations.jobs().running().catch(() => [])).filter((j) => /^unreal-compile:/.test(j.key)).length,
     };
   };
   /** What the update waits for, by name (working chats and the running agent task). */
@@ -1198,10 +1201,22 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     ...(s.taskInbox?.runningTask() ? [s.taskInbox.runningTask()!.title] : []),
   ].slice(0, 5);
   const drain = s.updateDrain;
+  /** The version the automatic update would install (noted for the self-check after the restart). */
+  let offered: string | undefined;
   const whenFree = new InstallWhenFree({
     state: freeState,
-    available: async () => (await s.updater.check()).newCommits.length > 0,
-    beforeApply: async () => s.resume?.save("update"),
+    // A version that failed its self-check here before is skipped (update-guard.ts); "Update now" still installs it.
+    available: async () => {
+      const c = await s.updater.check();
+      offered = c.latestVersion;
+      return c.newCommits.length > 0 && !s.updateGuard?.isBad(c.latestVersion);
+    },
+    beforeApply: async () => {
+      await s.updateGuard?.beforeInstall(offered).catch(() => undefined);
+      return s.resume?.save("update");
+    },
+    // A free moment with no app update: the engine plugins in the user's projects update (component-updates.ts).
+    ...(s.components ? { onFree: () => s.components!.runIdle() } : {}),
     apply: () => s.updater.apply(),
     ...(drain
       ? {
@@ -1220,7 +1235,13 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   app.addHook("onClose", async () => whenFree.stop());
   // On by default (Roee 2026-11-22): every start waits for a free moment again, so updates keep coming by themselves.
   if (s.config.taskInbox?.enabled && s.config.taskInbox.installWhenFree !== false) whenFree.set(true);
-  app.get("/api/updates/ready", async () => ({ ...(await freeState()), whenFree: whenFree.on }));
+  app.get("/api/updates/ready", async () => ({ ...(await freeState()), whenFree: whenFree.on, wait: whenFree.status(), guard: s.updateGuard?.view() ?? null }));
+  /** Per-component versions (the app and the engine plugins in the user's projects) and the plugins' last idle run. */
+  app.get("/api/updates/components", async () => ({
+    app: (await s.updater.version()).version,
+    plugins: (await s.components?.view().catch(() => [])) ?? [],
+    last: s.components?.last ?? null,
+  }));
   app.post<{ Body: { on?: boolean } | undefined }>("/api/updates/when-free", async (req) => {
     whenFree.set(req.body?.on === true);
     // Remembered across restarts (the install itself restarts KesherAI).
@@ -1262,6 +1283,8 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     try {
       // The record of what runs now, so nothing the update cuts off is lost (the card after the start lists it).
       await s.resume?.save("update").catch(() => undefined);
+      // The self-check after the restart covers a manual update too (update-guard.ts).
+      await s.updateGuard?.beforeInstall((await s.updater.check().catch(() => undefined))?.latestVersion).catch(() => undefined);
       return await s.updater.apply();
     } catch (err) {
       return reply.code(409).send({ error: (err as Error).message });

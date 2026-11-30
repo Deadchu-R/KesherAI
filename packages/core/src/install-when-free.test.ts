@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { InstallWhenFree, isFree, type FreeState } from "./install-when-free.js";
+import { busyReasons, InstallWhenFree, isFree, nextDay, waitStep, type FreeState, type WaitMemory } from "./install-when-free.js";
 
 const idle: FreeState = { chats: 0, selfWork: false, downloads: 0, updating: false };
 
@@ -60,5 +60,53 @@ test("a check that never answers does not stop later looks", async () => {
   await new Promise((r) => setTimeout(r, 60));
   assert.equal(await w.tick(), true);
   assert.equal(applied, 1);
+  w.stop();
+});
+
+test("idle gate: game mode and a compiling editor hold the install back", () => {
+  const idle: FreeState = { chats: 0, selfWork: false, downloads: 0, updating: false };
+  assert.equal(isFree({ ...idle, gameMode: true }), false);
+  assert.equal(isFree({ ...idle, engineBusy: 1 }), false);
+  assert.deepEqual(busyReasons({ ...idle, gameMode: true, engineBusy: 2, agentTask: "x" }), ["agent", "game", "engine"]);
+});
+
+test("waitStep: waits, gives up for the day after 6 h, then tries again the next day", () => {
+  const m: WaitMemory = {};
+  const h = 3_600_000;
+  const t0 = new Date(2026, 10, 30, 9, 0).getTime();
+  assert.equal(waitStep(m, t0, false, true), "idle");
+  assert.equal(waitStep(m, t0, true, false), "wait");
+  assert.equal(waitStep(m, t0 + 5 * h, true, false), "wait");
+  assert.equal(waitStep(m, t0 + 6 * h, true, false), "give-up");
+  assert.equal(m.gaveUpUntil, nextDay(t0));
+  assert.equal(waitStep(m, t0 + 7 * h, true, true), "paused");
+  assert.equal(waitStep(m, nextDay(t0) + 1, true, true), "install");
+});
+
+test("a waiter that gave up ends the drain and reports it; a free moment with no update runs onFree", async () => {
+  let now = 0;
+  let busy = true;
+  let freeRuns = 0;
+  const w = new InstallWhenFree({
+    state: async () => ({ chats: busy ? 1 : 0, selfWork: false, downloads: 0, updating: false }),
+    available: async () => !!busy,
+    apply: async () => undefined,
+    onFree: async () => void freeRuns++,
+    everyMs: 3_600_000,
+    giveUpMs: 1000,
+    checkEveryMs: -1,
+    now: () => now,
+  });
+  w.set(true);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.ok(w.status().waitingSince !== undefined);
+  assert.deepEqual(w.status().blockedBy, ["chat"]);
+  now = 2000;
+  await w.tick();
+  assert.ok(w.status().gaveUpUntil);
+  busy = false;
+  now = nextDay(2000) + 1;
+  await w.tick();
+  assert.equal(freeRuns, 1);
   w.stop();
 });

@@ -5,9 +5,9 @@ import { execFile, spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
-import { feedName, keepForFeed, parseFeed } from "./update-feed.js";
+import { feedName, keepForFeed, keepPrevious, parseFeed } from "./update-feed.js";
 
 const exec = promisify(execFile);
 
@@ -508,7 +508,11 @@ export class Updater {
           }
           line("Checked the installer's sha512 against the release: it matches");
           // Keep a copy to pass on to the user's other computers (updates without GitHub).
-          if (installer.feedDir) await keepForFeed(installer.feedDir, file, yml).catch(() => undefined);
+          if (installer.feedDir) {
+            // The running version's installer first moves aside, so a failed update can go back to it (update-guard.ts).
+            await keepPrevious(installer.feedDir, join(dirname(installer.feedDir), "update-previous"), installer.version).catch(() => false);
+            await keepForFeed(installer.feedDir, file, yml).catch(() => undefined);
+          }
         } else {
           // No fingerprint to check against (the feed did not load, or it is for another file): never run an
           // installer unchecked (audit 2026-11, S1).
@@ -571,6 +575,21 @@ export class Updater {
     if (info.install === "git") throw new Error("This copy runs from the source code: use git to get a fresh copy.");
     await this.checkRelease(info, true);
     return this.applyRelease();
+  }
+
+  /**
+   * Runs an installer that is already on this computer (the update guard's rollback to the previous version, kept by
+   * update-feed.ts `keepPrevious`). Installed copies only; the installer restarts KesherAI.
+   *
+   * @param file - The kept installer.
+   * @throws Error when this copy cannot run installers or one is already running.
+   */
+  async runKeptInstaller(file: string): Promise<void> {
+    if (!this.packaged || existsSync(join(this.root, ".git"))) throw new Error("This copy cannot run installers.");
+    if (this.installBusy) throw new Error("An update is being installed.");
+    await this.packaged.install(file);
+    this.installerStartedAt = Date.now();
+    this.installerEndedAt = undefined;
   }
 
   /**

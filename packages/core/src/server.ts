@@ -53,6 +53,7 @@ import { partSegRoutes } from "./routes/part-seg.js";
 import { BgRemover } from "./bg-remove.js";
 import { bgRemoveRoutes } from "./routes/bg-remove.js";
 import { localCall } from "./local-call.js";
+import { buildComponents, buildUpdateGuard } from "./server/build-update-guard.js";
 import { buildResume } from "./server/build-resume.js";
 import { matchRecommended, scanComputer, scanFolder } from "./model-scan.js";
 import { Prompts } from "./prompts.js";
@@ -465,7 +466,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   const phonePush = new PhonePush(() => config.remote.devices, persist);
   const notifier = buildNotifier({ config, phonePush, watching: (c) => controlWatchers.watching(c), ...(options.notify ? { desktop: options.notify } : {}), tunnel, chats: () => services.conversations, worker, paths });
   // Updates on the phone (a-20261122-04): "KesherAI updated to X" once after an update, and an install that failed.
-  updater.onInstallFailed = (error) => void notifier.send({ title: "✕ העדכון של KesherAI נכשל", body: `${error}\nThe update did not install. Open Updates to try again.`, path: "#/updates" }).catch(() => undefined);
+  updater.onInstallFailed = (error) => void notifier.send({ phone: true, title: "✕ העדכון של KesherAI נכשל", body: `${error}\nThe update did not install. Open Updates to try again.`, path: "#/updates" }).catch(() => undefined);
   void updater
     .version()
     .then(async ({ version }) => {
@@ -580,7 +581,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   void background.start().catch(() => undefined);
   // Travel search and price watches (travel/): search only; a drop in a watched price tells the phone.
   // The stay and tour searches read one results page each in KesherAI's own browser pane (a fresh private tab), when there is one.
-  const travel = buildTravel(paths.root, () => config.travel, async (title, body) => void (await notifier.send({ title, body, path: "#/travel", tags: ["airplane"] })), undefined, {
+  const travel = buildTravel(paths.root, () => config.travel, async (title, body) => void (await notifier.send({ title, body, path: "#/travel", tags: ["airplane"], phone: true })), undefined, {
     reader: () => (browser.status().pane ? (url, signal) => browser.call<PageRead | undefined>("private-read", { url }, signal) : undefined),
     log: (host, ok, note) => browser.log.add({ tool: "travel_search", site: host, ok, note }),
   });
@@ -820,6 +821,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     config, root: paths.root, inbox: taskInbox, notifier, registry, freeCloud, github,
     githubToken: () => github.pushToken(),
     selfWork: () => services.selfWork?.current,
+    releaseHold: () => services.updateGuard?.releaseHoldNow(),
     localChat: () => {
       const st = engine.status();
       return st.running && st.modelPath && !st.job ? `llamacpp/${basename(st.modelPath).replace(/\.gguf$/i, "").replace(/[\s/]+/g, "-")}` : undefined;
@@ -1139,6 +1141,13 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   });
   services.hub = hub;
   hubRef.client = hub;
+  // Autonomy loop 4/5: the self-check and rollback after an update, and the engine plugins updated at free moments.
+  if (!options.worker) {
+    services.updateGuard = buildUpdateGuard({ paths, config, updater, hub, notifier, webDir: options.webDir });
+    let appVersion = "0.0.0";
+    void updater.version().then((v) => (appVersion = v.version), () => undefined);
+    services.components = buildComponents({ config, appVersion: () => appVersion, godot });
+  }
   // The hub page's "Shared board" follows the board: reported on change only, sealed to the phones (hub-client.ts).
   taskBoard.onChange(() => hub.scheduleBoard());
   // Tasks on all your devices: the inbox's tasks as sealed records in the user's Google Drive (off until turned on).
@@ -1327,6 +1336,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     async listen() {
       const host = features.remote && config.remote.enabled ? "0.0.0.0" : "127.0.0.1";
       await app.listen({ port: config.port, host });
+      // After an update: the self-check within 3 minutes, and the rollback when it fails (update-guard.ts).
+      if (!options.worker) void services.updateGuard?.onStart().catch((err: Error) => console.warn(`[update-guard] ${err.message}`));
       // The game origin: bound like the main server, on the next port (or a free one); shown in Settings › Phone.
       if (!options.worker) await webBuilds.listen(host, config.port + 1).catch((err: Error) => console.warn(`[games] web build server: ${err.message}`));
       // Kesher Cloud: a paired PC that was on connects again when the app starts (before 0.6.402 it waited for the

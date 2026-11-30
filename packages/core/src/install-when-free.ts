@@ -45,6 +45,76 @@ export interface FreeState {
   study?: number;
   /** An inbox agent task (Antigravity / local) is running. */
   agentTask?: string;
+  /** Game mode holds local work (a game runs; heavy-app.ts). */
+  gameMode?: boolean;
+  /** Engine editors compiling now (Unity's KesherLink says "compiling"/"reloading", an Unreal compile job runs). */
+  engineBusy?: number;
+}
+
+/** A ready update that found no free moment this long gives up until the next day (the drain ends, work goes on). */
+export const GIVE_UP_MS = 6 * 3_600_000;
+
+/**
+ * What holds the install back, as short keys for the Updates card (chat, self-work, download, update, study, agent,
+ * game, engine).
+ *
+ * @param s - What is busy now.
+ */
+export function busyReasons(s: FreeState): string[] {
+  return [
+    ...(s.chats > 0 ? ["chat"] : []),
+    ...(s.selfWork ? ["self-work"] : []),
+    ...(s.downloads > 0 ? ["download"] : []),
+    ...(s.updating ? ["update"] : []),
+    ...(s.study ? ["study"] : []),
+    ...(s.agentTask ? ["agent"] : []),
+    ...(s.gameMode ? ["game"] : []),
+    ...(s.engineBusy ? ["engine"] : []),
+  ];
+}
+
+/**
+ * The next local midnight after `now` (a give-up lasts until then).
+ *
+ * @param now - The time now (ms).
+ */
+export function nextDay(now: number): number {
+  const d = new Date(now);
+  d.setHours(24, 0, 0, 0);
+  return d.getTime();
+}
+
+/** The waiter's memory of one wait: when it started, and until when it gave up. */
+export interface WaitMemory {
+  waitingSince?: number | undefined;
+  gaveUpUntil?: number | undefined;
+}
+
+/**
+ * One look's decision (pure, for the tests): install, keep waiting, give up for the day, or nothing to do.
+ *
+ * @param m - The wait so far (changed in place: the start of the wait, the give-up time).
+ * @param now - The time now (ms).
+ * @param ready - A version is ready.
+ * @param free - The computer is free.
+ * @param giveUpMs - How long a wait may last.
+ */
+export function waitStep(m: WaitMemory, now: number, ready: boolean, free: boolean, giveUpMs = GIVE_UP_MS): "idle" | "install" | "wait" | "give-up" | "paused" {
+  if (m.gaveUpUntil !== undefined && now < m.gaveUpUntil) return "paused";
+  m.gaveUpUntil = undefined;
+  if (!ready) {
+    m.waitingSince = undefined;
+    return "idle";
+  }
+  if (free) {
+    m.waitingSince = undefined;
+    return "install";
+  }
+  m.waitingSince ??= now;
+  if (now - m.waitingSince < giveUpMs) return "wait";
+  m.waitingSince = undefined;
+  m.gaveUpUntil = nextDay(now);
+  return "give-up";
 }
 
 /** The longest one look may wait on a check; a hung check must never stop every later look. */
@@ -70,7 +140,7 @@ function within<T>(work: Promise<T>, ms: number): Promise<T> {
  * @param s - What is busy now.
  */
 export function isFree(s: FreeState): boolean {
-  return s.chats === 0 && !s.selfWork && s.downloads === 0 && !s.updating && !s.study && !s.agentTask;
+  return busyReasons(s).length === 0;
 }
 
 /** What the waiter needs from KesherAI. */
@@ -99,6 +169,27 @@ export interface InstallWhenFreeDeps {
   drain?: UpdateDrain;
   /** Called once when the drain lasted long (the phone gets "Update waiting for ..." with an "Install now" button). */
   onLongDrain?: () => Promise<unknown> | unknown;
+  /**
+   * Called at a free moment when no app update is ready (at most every {@link freeEveryMs}): the engine plugins in the
+   * user's projects update then (component-updates.ts).
+   */
+  onFree?: () => Promise<unknown>;
+  /** How often {@link onFree} may run (default 1 h). */
+  freeEveryMs?: number;
+  /** How long a wait may last before it gives up for the day (default {@link GIVE_UP_MS}). */
+  giveUpMs?: number;
+  now?: () => number;
+}
+
+/** The waiter's state for the Updates card. */
+export interface WhenFreeStatus {
+  on: boolean;
+  /** A version is ready and waits for a free moment since then (ms). */
+  waitingSince?: number;
+  /** It gave up for today; it tries again after this time (ms). */
+  gaveUpUntil?: number;
+  /** What held it back at the last look (busyReasons keys). */
+  blockedBy: string[];
 }
 
 /** Waits for a free moment and installs the ready update then. */
@@ -107,6 +198,9 @@ export class InstallWhenFree {
   private lastCheck = 0;
   private ready = false;
   private busy = false;
+  private readonly wait: WaitMemory = {};
+  private blockedBy: string[] = [];
+  private lastFree = 0;
   /**
    * @param deps - Reads what is busy, whether a version is ready, and installs it.
    */
@@ -129,6 +223,20 @@ export class InstallWhenFree {
     this.timer = setInterval(() => void this.tick(), this.deps.everyMs ?? 30_000);
     this.timer.unref?.();
     void this.tick();
+  }
+
+  /** @returns The state for the Updates card ("waiting for a free moment", "gave up for today"). */
+  status(): WhenFreeStatus {
+    return {
+      on: this.on,
+      ...(this.wait.waitingSince !== undefined ? { waitingSince: this.wait.waitingSince } : {}),
+      ...(this.wait.gaveUpUntil !== undefined && this.now() < this.wait.gaveUpUntil ? { gaveUpUntil: this.wait.gaveUpUntil } : {}),
+      blockedBy: [...this.blockedBy],
+    };
+  }
+
+  private now(): number {
+    return this.deps.now?.() ?? Date.now();
   }
 
   /** Stops waiting (and lets new runs start again). */
@@ -155,12 +263,20 @@ export class InstallWhenFree {
         this.ready = await within(this.deps.available(), this.deps.lookMs ?? LOOK_MS).catch(() => false);
       }
       const drain = this.deps.drain;
-      // A ready version drains: running work finishes, nothing new starts (so a free moment comes).
-      if (this.ready) drain?.begin();
+      const freeDue = !!this.deps.onFree && this.now() - this.lastFree >= (this.deps.freeEveryMs ?? 3_600_000);
+      // What is busy is read only when it matters (a ready version, or the plugins' turn), to keep the look light.
+      const paused = this.wait.gaveUpUntil !== undefined && this.now() < this.wait.gaveUpUntil;
+      this.blockedBy = (this.ready && !paused) || freeDue ? busyReasons(await within(this.deps.state(), this.deps.lookMs ?? LOOK_MS)) : [];
+      const step = waitStep(this.wait, this.now(), this.ready, this.blockedBy.length === 0, this.deps.giveUpMs);
+      // A ready version drains: running work finishes, nothing new starts (so a free moment comes). Gave up: work goes on.
+      if (step === "wait" || step === "install") drain?.begin();
       else drain?.end();
-      if (!this.ready) return false;
-      if (!isFree(await within(this.deps.state(), this.deps.lookMs ?? LOOK_MS))) {
-        if (drain?.takeLongNotice()) await Promise.resolve(this.deps.onLongDrain?.()).catch(() => undefined);
+      if (step === "idle" && freeDue && this.blockedBy.length === 0) {
+        this.lastFree = this.now();
+        await this.deps.onFree?.().catch(() => undefined);
+      }
+      if (step !== "install") {
+        if (step === "wait" && drain?.takeLongNotice()) await Promise.resolve(this.deps.onLongDrain?.()).catch(() => undefined);
         return false;
       }
       // The drain stays on until the restart: no run may slip in between this look and the install.

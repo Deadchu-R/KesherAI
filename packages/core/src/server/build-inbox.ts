@@ -407,7 +407,7 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
     // A note that asks to Run a task is an ask notification (ask-note.ts): the task's title with "▶ Run" / "Not now".
     // It is sent even when its end-of-run kind is off (it waits for the user's answer, like an approval).
     notify: (title, body, opts) => opts?.ask ? void p.notifier.ask({ kind: "run", ref: opts.ref ?? `ask-${opts.ask.requestId}`, group: opts.ask.requestId, title, body, question: opts.ask.question, path: opts.path ?? "#/task-inbox", ms: opts.ask.until - Date.now(), buttons: inboxAskButtons(opts.ask.requestId, p.notifier.lang()) }).catch(() => undefined)
-      : !runNoteAllowed(opts?.kind, p.config.notifications) ? undefined : void p.notifier.send({ title, body, path: opts?.path ?? "#/task-inbox", tags: ["inbox_tray"], ...(opts?.actions ? { actions: opts.actions } : {}), ...(opts?.ref ? { ref: opts.ref } : {}) }).catch(() => undefined),
+      : !runNoteAllowed(opts?.kind, p.config.notifications) ? undefined : void p.notifier.send({ title, body, path: opts?.path ?? "#/task-inbox", tags: ["inbox_tray"], ...(opts?.actions ? { actions: opts.actions } : {}), ...(opts?.ref ? { ref: opts.ref } : {}), ...(opts?.phone ? { phone: true } : {}) }).catch(() => undefined),
     // A running Antigravity task's live progress: the phone app only (one notification per task, updated in place).
     // An ask ended (answered anywhere, run, expired): its phone notification is cleared and its buttons stop.
     asksClosed: (ids) => ids.forEach((id) => p.notifier.askAnswered(id)),
@@ -436,7 +436,7 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
  *
  * @returns The loop (the routes read and act on it).
  */
-export function buildAutonomy(p: { config: KesherConfig; root: string; inbox: TaskInbox; notifier: Notifier; registry: ProviderRegistry; freeCloud?: FreeCloudPool; localChat?: () => string | undefined; githubToken?: () => string | undefined; github: { getToken: () => Promise<string | undefined>; connected: boolean }; selfWork?: () => SelfWorkState | undefined }): AutonomyLoop {
+export function buildAutonomy(p: { config: KesherConfig; root: string; inbox: TaskInbox; notifier: Notifier; registry: ProviderRegistry; freeCloud?: FreeCloudPool; localChat?: () => string | undefined; githubToken?: () => string | undefined; github: { getToken: () => Promise<string | undefined>; connected: boolean }; selfWork?: () => SelfWorkState | undefined; releaseHold?: () => string | undefined }): AutonomyLoop {
   const git = runner("git", false, (args) => {
     const token = NETWORK_GIT.has(args[0] ?? "") ? p.githubToken?.() : undefined;
     return token ? githubTokenEnv(token) : {};
@@ -448,6 +448,7 @@ export function buildAutonomy(p: { config: KesherConfig; root: string; inbox: Ta
     inbox: p.inbox,
     paths: () => ({ allowedPaths: [...(p.config.taskInbox.allowedPaths ?? INBOX_DEFAULTS.allowedPaths)], forbiddenPaths: [...(p.config.taskInbox.forbiddenPaths ?? INBOX_DEFAULTS.forbiddenPaths)] }),
     ...(p.selfWork ? { selfWork: p.selfWork } : {}),
+    ...(p.releaseHold ? { releaseHold: p.releaseHold } : {}),
     gh: new GitHubApi(() => p.github.getToken(), fetch, () => p.github.connected),
     git,
     ask: async (o) => (await helpers.ask({ ...o, signal: AbortSignal.timeout(90_000), canTrain: false }))?.text,

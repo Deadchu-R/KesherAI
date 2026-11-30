@@ -348,6 +348,11 @@ export function sceneActions(list: unknown): SceneAction[] {
 
 let shared: { fast: UnityFast; link: UnityLink } | undefined;
 
+/** @returns How many Unity editors linked to this KesherAI are compiling now (0 before the link started). */
+export function unityCompilingCount(): number {
+  return shared?.link.busyCount() ?? 0;
+}
+
 /**
  * The one fast-path service of this KesherAI process, with the real link, Hub editors and process start.
  *

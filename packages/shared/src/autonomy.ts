@@ -112,4 +112,6 @@ export interface AutonomyView {
   plan?: ReleasePlan;
   /** The release workflow being watched after a real release. */
   releaseWatch?: { sha: string; version: string; state: "pending" | "success" | "failure" };
+  /** Why the self-release waits now: an update was rolled back on this computer (update-guard.ts). */
+  releaseHold?: string;
 }

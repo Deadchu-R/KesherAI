@@ -20,6 +20,7 @@ import { projectPath } from "../unity-tools.js";
 import { connectUnityAssistant } from "../unity-assistant.js";
 import { applyCodeAnswer, codeEditPrompt, parseCodeErrors, type CodeError } from "../code-errors.js";
 import { BRIDGE_VERSION } from "../unreal-bridge.js";
+import { processRunning } from "../server/build-update-guard.js";
 import { editWidget, type WidgetNode } from "../widget-edit.js";
 import { figmaFrame, figmaNodeTree, parseFigmaLink } from "../figma.js";
 import { mkdir, stat, writeFile } from "node:fs/promises";
@@ -861,6 +862,23 @@ async function editorRoutes(app: FastifyInstance, s: KesherServices, kind: "unre
       );
   };
   app.get("/api/unreal/projects", async () => ({ latest: BRIDGE_VERSION, projects: await projectsWithPlugin() }));
+  // Updates by component (autonomy loop 4/5): the plugin in each project that has it updates at a free moment, never
+  // while an Unreal editor runs (unsaved changes cannot be told from outside). Windows only, like "Install in all".
+  if (process.platform === "win32")
+    s.components?.register({
+      engine: "unreal",
+      list: async () => {
+        const editor = await processRunning(/UnrealEditor|UE4Editor/i);
+        return (await projectsWithPlugin()).map((p) => ({ engine: "unreal" as const, name: p.name, path: p.path, have: p.plugin, latest: BRIDGE_VERSION, open: editor !== false }));
+      },
+      update: async (list) => {
+        const all = await projectsWithPlugin();
+        const batch = installer.installAll(all.filter((p) => list.some((x) => x.path === p.path)), BRIDGE_VERSION);
+        // One install after another; the idle run waits for the batch (a build per engine version takes minutes).
+        while (batch.running) await new Promise((r) => setTimeout(r, 5_000).unref?.());
+        if (batch.items.some((i) => i.state === "failed")) throw new Error("An Unreal plugin did not install.");
+      },
+    });
 
   // The end of a project's editor log (GET /api/unreal/log), for finding faults without opening Unreal.
   unrealLogRoute(app, unrealProjects);

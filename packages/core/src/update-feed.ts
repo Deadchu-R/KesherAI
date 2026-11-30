@@ -7,7 +7,7 @@
  * as they do for GitHub.
  */
 import { existsSync, readFileSync } from "node:fs";
-import { copyFile, mkdir, readdir, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 
 /** The feed file for a system. */
@@ -83,6 +83,45 @@ export async function keepForFeed(dir: string, installer: string, yml: string, p
   // Only the installer it has: the feed lists just that file.
   const own = feed.files.filter((f) => f.name === basename(installer));
   await writeFile(join(dir, feedName(platform)), `version: ${feed.version}\nfiles:\n${own.map((f) => `  - url: ${f.name}\n${f.sha512 ? `    sha512: ${f.sha512}\n` : ""}    size: ${f.size}\n`).join("")}`);
+}
+
+/**
+ * Keeps the installer of the version that runs now (it is in the feed folder from its own update) in a folder of its
+ * own, before the feed folder is replaced by the new one: the update guard (update-guard.ts) runs it again when the new
+ * version fails its self-check. Only one previous installer is kept.
+ *
+ * @param feedDir - The feed folder (this computer's copy of the last installer).
+ * @param prevDir - Where the previous installer is kept.
+ * @param running - The version that runs now.
+ * @param platform - The system the feed is for.
+ * @returns Whether an installer was kept.
+ */
+export async function keepPrevious(feedDir: string, prevDir: string, running: string, platform = process.platform): Promise<boolean> {
+  const feed = parseFeed(await readFile(join(feedDir, feedName(platform)), "utf8").catch(() => ""));
+  const file = feed?.version === running ? feed.files.find((f) => safeFeedFile(f.name) && existsSync(join(feedDir, f.name))) : undefined;
+  if (!feed || !file) return false;
+  await mkdir(prevDir, { recursive: true });
+  for (const f of await readdir(prevDir)) if (f !== file.name) await rm(join(prevDir, f), { force: true });
+  await copyFile(join(feedDir, file.name), join(prevDir, file.name));
+  await writeFile(join(prevDir, "previous.json"), JSON.stringify({ version: feed.version, name: file.name }));
+  return true;
+}
+
+/**
+ * The previous installer kept by {@link keepPrevious}.
+ *
+ * @param prevDir - Where it is kept.
+ * @returns Its version and full path, or undefined when none is kept.
+ */
+export async function readPrevious(prevDir: string): Promise<{ version: string; file: string } | undefined> {
+  try {
+    const p = JSON.parse(await readFile(join(prevDir, "previous.json"), "utf8")) as { version?: unknown; name?: unknown };
+    if (typeof p.version !== "string" || typeof p.name !== "string" || !safeFeedFile(p.name)) return undefined;
+    const file = join(prevDir, p.name);
+    return existsSync(file) ? { version: p.version, file } : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**

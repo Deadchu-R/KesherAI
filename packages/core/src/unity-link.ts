@@ -214,6 +214,11 @@ export class UnityLink {
     }
   }
 
+  /** @returns How many connected editors are compiling or reloading now (the update waits for them). */
+  busyCount(): number {
+    return [...this.links.values()].filter((l) => !!l.socket && (l.state === "compiling" || l.state === "reloading")).length;
+  }
+
   /** Whether the project's editor is connected now. */
   connected(project: string): boolean {
     return !!this.links.get(projectKey(project))?.socket;

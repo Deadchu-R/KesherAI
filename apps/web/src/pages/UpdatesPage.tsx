@@ -13,6 +13,7 @@ export function UpdatesPage() {
     <div className="page">
       <h1>{t("updatesNav")}</h1>
       <Updates />
+      <Components />
       <WhatsNew />
       <UpdateFeed />
       <PhoneAppUpdates />
@@ -119,7 +120,7 @@ function Updates() {
   };
 
   // Is the computer free for the restart, and is the install waiting for that.
-  const [ready, setReady] = useState<{ chats: number; selfWork: boolean; downloads: number; updating: boolean; study?: number; whenFree: boolean } | null>(null);
+  const [ready, setReady] = useState<ReadyState | null>(null);
   const loadReady = () => void api<NonNullable<typeof ready>>("/api/updates/ready").then(setReady, () => undefined);
   useEffect(loadReady, []);
   useEffect(() => {
@@ -149,7 +150,15 @@ function Updates() {
             <span className={ready.selfWork ? "busy" : "free"}>{ready.selfWork ? (he ? "עבודה עצמית רצה" : "Self-work running") : he ? "עבודה עצמית לא רצה" : "Self-work not running"}</span>
             <span className={ready.downloads ? "busy" : "free"}>{ready.downloads ? (he ? `${ready.downloads} הורדות` : `${ready.downloads} downloads`) : he ? "אין הורדה" : "No download"}</span>
             {!!ready.study && <span className="busy">{he ? "לימודים: המודל כותב סיכום או בוחן" : "Study: the model is writing a summary or quiz"}</span>}
+            {ready.agentTask && <span className="busy" dir="auto">{he ? `משימת סוכן: ${ready.agentTask}` : `Agent task: ${ready.agentTask}`}</span>}
+            <span className={ready.gameMode ? "busy" : "free"}>{ready.gameMode ? (he ? "מצב משחק פעיל" : "Game mode on") : he ? "מצב משחק כבוי" : "Game mode off"}</span>
+            {!!ready.engineBusy && <span className="busy">{he ? "עורך מנוע מקמפל" : "An engine editor is compiling"}</span>}
           </div>
+          {ready.wait?.gaveUpUntil ? (
+            <p className="small" style={{ color: "var(--warn)" }} role="status">{he ? `לא נמצא רגע פנוי במשך 6 שעות: העדכון האוטומטי ינסה שוב מחר (${clock(ready.wait.gaveUpUntil)}). "עדכן עכשיו" מתקין מיד.` : `No free moment for 6 hours: the automatic update tries again tomorrow (${clock(ready.wait.gaveUpUntil)}). "Update now" installs at once.`}</p>
+          ) : ready.wait?.waitingSince ? (
+            <p className="small" role="status">⏳ {he ? `ממתין לרגע פנוי (מאז ${clock(ready.wait.waitingSince)})` : `Waiting for a free moment (since ${clock(ready.wait.waitingSince)})`}</p>
+          ) : null}
           {ready.whenFree ? (
             <div className="row">
               <span className="grow small">{he ? "העדכון יותקן לבד כשכל אלה יתפנו." : "The update installs by itself once all of these are free."}</span>
@@ -195,6 +204,14 @@ function Updates() {
       {check?.building && (
         <p className="muted small">{getLocale() === "he" ? `גרסה ${check.building} עדיין נבנית למחשב הזה ב-GitHub. היא תופיע כאן כשתהיה מוכנה (בדרך כלל תוך כמה דקות).` : `Version ${check.building} is still being built for this computer on GitHub. It appears here when it is ready (usually within minutes).`}</p>
       )}
+      {ready?.guard?.lastRollback && Date.now() - ready.guard.lastRollback.at < 14 * 86_400_000 && (
+        <p className="error small" role="status" dir="auto">
+          ↩ {he
+            ? `העדכון ${ready.guard.lastRollback.from} בוטל (${clock(ready.guard.lastRollback.at)}): ${ready.guard.lastRollback.reason}. ${ready.guard.lastRollback.reinstalled ? `חזרה ל-${ready.guard.lastRollback.to}.` : "ההתקנה הקודמת לא נמצאה."} העדכון האוטומטי ידלג עליו.`
+            : `Update ${ready.guard.lastRollback.from} was rolled back (${clock(ready.guard.lastRollback.at)}): ${ready.guard.lastRollback.reason}. ${ready.guard.lastRollback.reinstalled ? `Back on ${ready.guard.lastRollback.to}.` : "The previous installer was not found."} The automatic update skips it.`}
+        </p>
+      )}
+      {ready?.guard?.checking === "running" && <p className="small muted" role="status">{he ? "בודק שהגרסה החדשה עובדת…" : "Checking that the new version works…"}</p>}
       {check?.lastAttempts?.[0] && !check.lastAttempts[0].ok && (
         <p className="error small" role="status">{getLocale() === "he" ? "ניסיון העדכון האחרון נכשל" : "Last update attempt failed"}: {check.lastAttempts[0].reason}</p>
       )}
@@ -222,6 +239,71 @@ function Updates() {
   );
 }
 
+
+/** GET /api/updates/ready: what holds the install back, the wait, and the update guard (update-guard.ts). */
+interface ReadyState {
+  chats: number;
+  selfWork: boolean;
+  downloads: number;
+  updating: boolean;
+  study?: number;
+  agentTask?: string;
+  gameMode?: boolean;
+  engineBusy?: number;
+  whenFree: boolean;
+  wait?: { waitingSince?: number; gaveUpUntil?: number; blockedBy: string[] };
+  guard?: { bad: string[]; lastRollback?: { from: string; to: string; at: number; reason: string; reinstalled: boolean }; checking: "idle" | "running" | "passed" | "failed" } | null;
+}
+
+/** A time as the clock shows it (with the day when it is not today). */
+function clock(ms: number): string {
+  const d = new Date(ms);
+  const today = d.toDateString() === new Date().toDateString();
+  return d.toLocaleString(getLocale() === "he" ? "he-IL" : "en-GB", today ? { hour: "2-digit", minute: "2-digit" } : { weekday: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+interface ComponentsState {
+  app: string;
+  plugins: Array<{ engine: "unity" | "unreal" | "godot"; name: string; have: string | null; latest: string; state: "current" | "older" | "waiting-editor" }>;
+  last: { at: number; updated: string[]; waiting: string[]; failed: string[] } | null;
+}
+
+/**
+ * Updates by component: the app's version and the KesherAI plugin in each of the user's engine projects. Older
+ * plugins update by themselves at a free moment, never while that engine's editor is open.
+ */
+function Components() {
+  const [c, setC] = useState<ComponentsState | null>(null);
+  useEffect(() => void api<ComponentsState>("/api/updates/components").then(setC, () => undefined), []);
+  if (!c || !c.plugins.length) return null;
+  const he = getLocale() === "he";
+  const engine = { unity: "Unity", unreal: "Unreal", godot: "Godot" } as const;
+  const state = (p: ComponentsState["plugins"][number]) =>
+    p.state === "current" ? (he ? "מעודכן" : "Up to date") : p.state === "older" ? (he ? `יתעדכן ל-${p.latest} ברגע פנוי` : `Updates to ${p.latest} at a free moment`) : he ? "ממתין שהעורך ייסגר" : "Waits for the editor to close";
+  return (
+    <section className="card stack">
+      <h2>{he ? "רכיבים" : "Components"}</h2>
+      <p className="small muted">{he ? "התוספים ש-KesherAI התקין בפרויקטים שלך מתעדכנים לבד כשהמחשב פנוי, אף פעם לא כשהעורך פתוח." : "The plugins KesherAI put in your projects update by themselves when the computer is free, never while their editor is open."}</p>
+      <ul className="small stack" style={{ listStyle: "none", padding: 0, margin: 0 }}>
+        <li className="row"><b className="grow">KesherAI</b><span className="mono">v{c.app}</span></li>
+        {c.plugins.map((p) => (
+          <li key={`${p.engine}:${p.name}`} className="row" style={{ flexWrap: "wrap" }}>
+            <span className="grow" dir="auto" style={{ minWidth: 0, overflowWrap: "anywhere" }}>{engine[p.engine]} · {p.name}</span>
+            <span className="mono">{p.engine === "unity" ? (p.state === "current" ? "✓" : "↑") : p.have ?? "—"}</span>
+            <span className={`pill ${p.state === "current" ? "good" : ""}`}>{state(p)}</span>
+          </li>
+        ))}
+      </ul>
+      {c.last && (c.last.updated.length > 0 || c.last.failed.length > 0) && (
+        <p className="small muted" dir="auto">
+          {he ? `עדכון אחרון (${clock(c.last.at)}): ` : `Last run (${clock(c.last.at)}): `}
+          {c.last.updated.length > 0 && (he ? `עודכנו ${c.last.updated.length}` : `${c.last.updated.length} updated`)}
+          {c.last.failed.length > 0 && <span className="error"> · {he ? `נכשלו ${c.last.failed.length}` : `${c.last.failed.length} failed`}</span>}
+        </p>
+      )}
+    </section>
+  );
+}
 
 /** What's new: the last releases and their notes, the installed one marked (as in the redesign). */
 function WhatsNew() {

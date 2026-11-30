@@ -208,6 +208,10 @@ export interface KesherServices {
   autonomy?: import("./autonomy.js").AutonomyLoop;
   /** Set while an update waits for a free moment: no new agent run starts (update-drain.ts). */
   updateDrain?: import("./update-drain.js").UpdateDrain;
+  /** The self-check and rollback after an update (update-guard.ts). */
+  updateGuard?: import("./update-guard.js").UpdateGuard;
+  /** The engine plugins in the user's projects, updated at free moments (component-updates.ts). */
+  components?: import("./component-updates.js").ComponentUpdates;
   /** Live notifications for outside Claude helpers (external-agents.ts; POST /api/agents/external). */
   externalAgents?: import("./external-agents.js").ExternalAgents;
   /** Claude's helper agents' commits of the last week (the Agents' work list). */

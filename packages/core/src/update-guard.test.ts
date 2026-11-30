@@ -1,0 +1,99 @@
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { healthFailure, isBadVersion, releaseHoldReason, startDecision, UpdateGuard, type HealthResults } from "./update-guard.js";
+
+const ok: HealthResults = { server: true, health: true, web: true, models: true };
+
+test("healthFailure: passes when all answer; the hub only counts when it was up", () => {
+  assert.equal(healthFailure(ok, false), undefined);
+  assert.equal(healthFailure({ ...ok, web: false }, false), "the web page did not load");
+  assert.equal(healthFailure({ ...ok, server: false, health: false }, false), "the server did not answer");
+  assert.equal(healthFailure(ok, true), "the hub link did not come back");
+  assert.equal(healthFailure({ ...ok, hub: true }, true), undefined);
+});
+
+test("startDecision and the bad-version skip", () => {
+  assert.equal(startDecision({ bad: [] }, "0.6.2"), "none");
+  assert.equal(startDecision({ bad: [], pending: { from: "0.6.1", to: "0.6.2", at: 0, hubUp: false } }, "0.6.2"), "check");
+  assert.equal(startDecision({ bad: [], pending: { from: "0.6.1", to: "0.6.2", at: 0, hubUp: false } }, "0.6.1"), "not-installed");
+  assert.equal(startDecision({ bad: ["0.6.2"], rollingBack: { from: "0.6.2", to: "0.6.1" } }, "0.6.1"), "rolled-back");
+  assert.equal(isBadVersion({ bad: ["0.6.2"] }, "0.6.2"), true);
+  assert.equal(isBadVersion({ bad: ["0.6.2"] }, "0.6.3"), false);
+  assert.equal(isBadVersion({ bad: [] }, undefined), false);
+});
+
+test("releaseHoldReason: held until a version newer than the bad one runs", () => {
+  assert.match(releaseHoldReason({ bad: ["0.6.10"] }, "0.6.9") ?? "", /0\.6\.10/);
+  assert.match(releaseHoldReason({ bad: ["0.6.10"] }, "0.6.10") ?? "", /rolled back/);
+  assert.equal(releaseHoldReason({ bad: ["0.6.10"] }, "0.6.11"), undefined);
+});
+
+test("UpdateGuard: a failed check marks the version bad, notifies once and runs the kept installer", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-guard-"));
+  try {
+    const installer = join(dir, "KesherAI-Setup-0.6.1.exe");
+    await writeFile(installer, "x");
+    let version = "0.6.1";
+    let t = 0;
+    const notes: string[] = [];
+    const ran: string[] = [];
+    const g = new UpdateGuard({
+      file: join(dir, "guard.json"),
+      version: async () => version,
+      hubUp: () => false,
+      probe: async () => ({ ...ok, models: false }),
+      previous: async () => ({ version: "0.6.1", file: installer }),
+      reinstall: async (f) => void ran.push(f),
+      notify: (n) => void notes.push(n.title),
+      now: () => t,
+      windowMs: 30_000,
+      sleep: async (ms) => void (t += ms),
+      everyMs: 10_000,
+    });
+    await g.beforeInstall("0.6.2");
+    version = "0.6.2";
+    assert.equal(await g.onStart(), "check");
+    assert.equal(g.isBad("0.6.2"), true);
+    assert.deepEqual(ran, [installer]);
+    assert.equal(notes.length, 1);
+    assert.match(notes[0]!, /Update 0\.6\.2 rolled back: the model list did not answer/);
+    assert.equal(g.view().lastRollback?.reinstalled, true);
+    assert.ok(g.releaseHoldNow());
+    // After the old version starts again, the rollback is finished and nothing more happens.
+    version = "0.6.1";
+    assert.equal(await g.onStart(), "rolled-back");
+    assert.equal(notes.length, 1);
+    assert.equal(JSON.parse(await readFile(join(dir, "guard.json"), "utf8")).rollingBack, undefined);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("UpdateGuard: a passing check keeps the version", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-guard-"));
+  try {
+    let version = "0.6.1";
+    let probes = 0;
+    const g = new UpdateGuard({
+      file: join(dir, "guard.json"),
+      version: async () => version,
+      hubUp: () => true,
+      probe: async () => (++probes < 3 ? { ...ok, hub: false } : { ...ok, hub: true }),
+      previous: async () => undefined,
+      reinstall: async () => assert.fail("no rollback"),
+      notify: () => assert.fail("no note"),
+      sleep: async () => undefined,
+    });
+    await g.beforeInstall("0.6.2");
+    version = "0.6.2";
+    await g.onStart();
+    assert.equal(g.checking, "passed");
+    assert.equal(g.isBad("0.6.2"), false);
+    assert.equal(probes, 3);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

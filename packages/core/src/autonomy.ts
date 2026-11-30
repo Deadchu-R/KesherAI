@@ -218,6 +218,8 @@ interface State {
   lastRelease?: { at: number; version: string };
   plan?: ReleasePlan;
   releaseWatch?: AutonomyView["releaseWatch"];
+  /** Why the self-release waits (a rolled-back update), noted once per reason. */
+  held?: string;
   /** The day ("YYYY-MM-DD") and count of the last "Needs Roee" note. */
   noteDay?: string;
   noteCount?: number;
@@ -250,6 +252,11 @@ export interface AutonomyDeps {
   paths: () => { allowedPaths: string[]; forbiddenPaths: string[] };
   /** The current or last self-work run (the local model), if any. */
   selfWork?: () => SelfWorkState | undefined;
+  /**
+   * Why the self-release must wait (update-guard.ts): an update was rolled back and no newer healthy version runs yet.
+   * Undefined: it may go on.
+   */
+  releaseHold?: () => string | undefined;
   gh: AutonomyGitHub;
   /** Runs git (no shell; the remote commands get the GitHub token). */
   git: (cwd: string, args: string[], timeoutMs?: number) => Promise<{ code: number; out: string }>;
@@ -331,6 +338,7 @@ export class AutonomyLoop {
       ...(st.lastRelease ? { lastRelease: st.lastRelease } : {}),
       ...(st.plan ? { plan: st.plan } : {}),
       ...(st.releaseWatch ? { releaseWatch: st.releaseWatch } : {}),
+      ...(this.d.releaseHold?.() ? { releaseHold: this.d.releaseHold()! } : {}),
     };
   }
 
@@ -539,6 +547,14 @@ export class AutonomyLoop {
    * force-update `release`. In dry-run mode it only writes the plan (once per set of merged PRs).
    */
   private async release(w: { repo: string; slug: string }, s: AutonomySettings, st: State): Promise<void> {
+    // A rolled-back update pauses the self-release until a newer version runs well (autonomy loop 4/5).
+    const hold = this.d.releaseHold?.();
+    if (hold) {
+      if (st.held !== hold) this.note("השחרור העצמי מושהה / Self-release paused", hold);
+      st.held = hold;
+      return;
+    }
+    delete st.held;
     const git = (args: string[], cwd = w.repo) => this.d.git(cwd, args, 5 * 60_000);
     if ((await git(["fetch", "--quiet", "origin", BASE])).code !== 0) return;
     const sha = (await git(["rev-parse", `origin/${BASE}`])).out.trim();
