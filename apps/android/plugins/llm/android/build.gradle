@@ -16,7 +16,7 @@ android {
     namespace = "dev.kesherai.llm"
     compileSdk = project.hasProperty('compileSdkVersion') ? rootProject.ext.compileSdkVersion : 36
     defaultConfig {
-        minSdkVersion project.hasProperty('minSdkVersion') ? rootProject.ext.minSdkVersion : 24
+        minSdkVersion project.hasProperty('minSdkVersion') ? rootProject.ext.minSdkVersion : 26
         targetSdkVersion project.hasProperty('targetSdkVersion') ? rootProject.ext.targetSdkVersion : 36
     }
     compileOptions {
@@ -39,5 +39,10 @@ dependencies {
     implementation "com.google.mediapipe:tasks-genai:0.10.24"
     // Google's newer runtime for .litertlm models (Gemma 4): GPU through OpenCL, CPU fallback.
     implementation "com.google.ai.edge.litertlm:litertlm-android:0.19.1"
+    // The phone's built-in Gemini Nano (Android AICore) through ML Kit's GenAI Prompt API (OnDeviceModelPlugin). Beta;
+    // needs Android 8 (API 26), so the app's minimum is raised to 26 in .github/workflows/android.yml.
+    implementation "com.google.mlkit:genai-prompt:1.0.0-beta4"
+    // Coroutines for GeminiNano.kt (ML Kit's Kotlin API is suspend functions and Flows).
+    implementation "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2"
     implementation "androidx.core:core:${project.hasProperty('androidxCoreVersion') ? rootProject.ext.androidxCoreVersion : '1.15.0'}"
 }

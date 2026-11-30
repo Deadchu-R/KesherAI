@@ -92,6 +92,9 @@ jobs:
           GSECRET: ${{ secrets.KESHER_GOOGLE_CLIENT_SECRET }}
         run: |
           npx cap add android
+          # The phone's built-in Gemini Nano (ML Kit GenAI Prompt API, plugins/llm) needs Android 8 (API 26) or newer.
+          sed -i -E 's/minSdkVersion = [0-9]+/minSdkVersion = 26/' android/variables.gradle
+          grep -n "minSdkVersion" android/variables.gradle
           # KesherAI's icon (scripts/brand-icons.mjs): the launcher icon in every density, adaptive with a themed layer.
           cp -r icon/res/. android/app/src/main/res/
           # The computer serves KesherAI over plain HTTP on the home network or Tailscale.
