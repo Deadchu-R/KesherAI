@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261127-01 | Research (short): a hub chat with a small CPU-only model that organizes, adds and splits tasks | [r-20261127-01.md](r-20261127-01.md) |
 | r-20261130-23 | Benchmark CPU gate latency and routing accuracy on Ryzen 9 9950X3D | [r-20261130-23.md](r-20261130-23.md) |
 | r-20261128-07 | Research: run every Claude connector and plugin in KesherAI | [r-20261128-07.md](r-20261128-07.md) |
 | r-20261127-03 | Research (short): a private, local flights-and-stays search like Skyscanner | [r-20261127-03.md](r-20261127-03.md) |
