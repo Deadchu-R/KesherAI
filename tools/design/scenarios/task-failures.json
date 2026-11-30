@@ -1,0 +1,364 @@
+{
+  "group": "סוכנים · Agents",
+  "now": "2026-11-30T11:00:00Z",
+  "boards": [
+    {
+      "id": "FailureChips",
+      "title": "תיבת משימות: שלושה כישלונות עם צ'יפים — אצלנו (נתיב לא מותר), אצל הספק (שגיאת ספק), המודל (בלי תוצאה)",
+      "titleEn": "Task inbox: three failures with chips — ours (path not allowed), provider (provider error), model (no output)",
+      "route": "#/task-inbox",
+      "height": {
+        "desktop": 720,
+        "phone": 900
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/task-inbox",
+          "json": {
+            "tasks": [
+              {
+                "id": "t-fail-ours",
+                "title": "עדכון קובץ הגדרות מחוץ לנתיבים המותרים",
+                "status": "failed",
+                "runBy": "claude",
+                "failure": {
+                  "side": "ours",
+                  "code": "path-not-allowed",
+                  "detail": "tools/design/x.json",
+                  "hint": {
+                    "he": "המשימה ניסתה לכתוב מחוץ לנתיבים המותרים שלה. הוסיפו את הנתיב ל-allowedPaths ותנו לה לרוץ שוב.",
+                    "en": "The task tried to write outside its allowed paths. Add the path to allowedPaths and run it again."
+                  },
+                  "at": 1732957200000
+                }
+              },
+              {
+                "id": "t-fail-provider",
+                "title": "ריצת מודל שנכשלה בצד הספק",
+                "status": "failed",
+                "runBy": "gemini",
+                "failure": {
+                  "side": "provider",
+                  "code": "provider-error",
+                  "detail": "HTTP 502",
+                  "hint": {
+                    "he": "שגיאה אצל הספק (שרת או מודל לא זמין). נסו שוב מאוחר יותר או העבירו לספק אחר.",
+                    "en": "An error on the provider's side (a server or model that is not available). Try again later or move it to another provider."
+                  },
+                  "at": 1732953600000
+                }
+              },
+              {
+                "id": "t-fail-model",
+                "title": "משימה שהסתיימה בלי שינוי ובלי ענף",
+                "status": "failed",
+                "runBy": "claude",
+                "failure": {
+                  "side": "model",
+                  "code": "no-output",
+                  "hint": {
+                    "he": "הריצה הסתיימה בלי שינוי ובלי ענף. המודל לא כתב כלום; נסחו את המשימה ברור יותר או נסו מודל אחר.",
+                    "en": "The run ended with no change and no branch. The model wrote nothing; make the task clearer or try another model."
+                  },
+                  "at": 1732950000000
+                }
+              }
+            ],
+            "settings": {
+              "enabled": true
+            }
+          }
+        },
+        {
+          "url": "**/api/task-inbox/failures*",
+          "json": {
+            "days": 7,
+            "total": 3,
+            "bySide": {
+              "ours": 1,
+              "provider": 1,
+              "model": 1,
+              "user": 0,
+              "unknown": 0
+            },
+            "byCode": [
+              {
+                "code": "path-not-allowed",
+                "side": "ours",
+                "count": 1,
+                "example": {
+                  "id": "t-fail-ours",
+                  "title": "עדכון קובץ הגדרות מחוץ לנתיבים המותרים",
+                  "executor": "claude",
+                  "detail": "tools/design/x.json"
+                }
+              },
+              {
+                "code": "provider-error",
+                "side": "provider",
+                "count": 1,
+                "example": {
+                  "id": "t-fail-provider",
+                  "title": "ריצת מודל שנכשלה בצד הספק",
+                  "executor": "gemini",
+                  "detail": "HTTP 502"
+                }
+              },
+              {
+                "code": "no-output",
+                "side": "model",
+                "count": 1,
+                "example": {
+                  "id": "t-fail-model",
+                  "title": "משימה שהסתיימה בלי שינוי ובלי ענף",
+                  "executor": "claude"
+                }
+              }
+            ],
+            "top": [
+              {
+                "code": "path-not-allowed",
+                "side": "ours",
+                "count": 1,
+                "example": {
+                  "id": "t-fail-ours",
+                  "title": "עדכון קובץ הגדרות מחוץ לנתיבים המותרים",
+                  "executor": "claude",
+                  "detail": "tools/design/x.json"
+                }
+              },
+              {
+                "code": "provider-error",
+                "side": "provider",
+                "count": 1,
+                "example": {
+                  "id": "t-fail-provider",
+                  "title": "ריצת מודל שנכשלה בצד הספק",
+                  "executor": "gemini",
+                  "detail": "HTTP 502"
+                }
+              },
+              {
+                "code": "no-output",
+                "side": "model",
+                "count": 1,
+                "example": {
+                  "id": "t-fail-model",
+                  "title": "משימה שהסתיימה בלי שינוי ובלי ענף",
+                  "executor": "claude"
+                }
+              }
+            ],
+            "byExecutor": [
+              {
+                "executor": "claude",
+                "total": 2,
+                "bySide": {
+                  "ours": 1,
+                  "provider": 0,
+                  "model": 1,
+                  "user": 0,
+                  "unknown": 0
+                },
+                "topCode": "path-not-allowed"
+              },
+              {
+                "executor": "gemini",
+                "total": 1,
+                "bySide": {
+                  "ours": 0,
+                  "provider": 1,
+                  "model": 0,
+                  "user": 0,
+                  "unknown": 0
+                },
+                "topCode": "provider-error"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "WhyTasksFail",
+      "title": "פאנל \"למה נכשלו\": ספירת 7 ימים לפי צד וסוג, עם דוגמאות ומבצע",
+      "titleEn": "\"Why tasks fail\" panel: 7-day counts by side and code, with examples and executor",
+      "route": "#/task-inbox",
+      "height": {
+        "desktop": 680,
+        "phone": 880
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/task-inbox",
+          "json": {
+            "tasks": [],
+            "settings": {
+              "enabled": true
+            }
+          }
+        },
+        {
+          "url": "**/api/task-inbox/failures*",
+          "json": {
+            "days": 7,
+            "total": 12,
+            "bySide": {
+              "ours": 4,
+              "provider": 3,
+              "model": 4,
+              "user": 1,
+              "unknown": 0
+            },
+            "byCode": [
+              {
+                "code": "path-not-allowed",
+                "side": "ours",
+                "count": 3,
+                "example": {
+                  "id": "t-fail-ours",
+                  "title": "עדכון קובץ הגדרות מחוץ לנתיבים המותרים",
+                  "executor": "claude",
+                  "detail": "tools/design/x.json"
+                }
+              },
+              {
+                "code": "no-output",
+                "side": "model",
+                "count": 3,
+                "example": {
+                  "id": "t-fail-model",
+                  "title": "משימה שהסתיימה בלי שינוי ובלי ענף",
+                  "executor": "claude"
+                }
+              },
+              {
+                "code": "provider-error",
+                "side": "provider",
+                "count": 2,
+                "example": {
+                  "id": "t-fail-provider",
+                  "title": "ריצת מודל שנכשלה בצד הספק",
+                  "executor": "gemini",
+                  "detail": "HTTP 502"
+                }
+              },
+              {
+                "code": "rate-limit",
+                "side": "provider",
+                "count": 1,
+                "example": {
+                  "id": "t-rate-limit",
+                  "title": "משימה שהוגבלה בקצב הבקשות",
+                  "executor": "claude",
+                  "detail": "HTTP 429"
+                }
+              },
+              {
+                "code": "stopped-by-user",
+                "side": "user",
+                "count": 1,
+                "example": {
+                  "id": "t-stopped",
+                  "title": "משימה שנעצרה ידנית",
+                  "executor": "claude"
+                }
+              }
+            ],
+            "top": [
+              {
+                "code": "path-not-allowed",
+                "side": "ours",
+                "count": 3,
+                "example": {
+                  "id": "t-fail-ours",
+                  "title": "עדכון קובץ הגדרות מחוץ לנתיבים המותרים",
+                  "executor": "claude",
+                  "detail": "tools/design/x.json"
+                }
+              },
+              {
+                "code": "no-output",
+                "side": "model",
+                "count": 3,
+                "example": {
+                  "id": "t-fail-model",
+                  "title": "משימה שהסתיימה בלי שינוי ובלי ענף",
+                  "executor": "claude"
+                }
+              },
+              {
+                "code": "provider-error",
+                "side": "provider",
+                "count": 2,
+                "example": {
+                  "id": "t-fail-provider",
+                  "title": "ריצת מודל שנכשלה בצד הספק",
+                  "executor": "gemini",
+                  "detail": "HTTP 502"
+                }
+              },
+              {
+                "code": "rate-limit",
+                "side": "provider",
+                "count": 1,
+                "example": {
+                  "id": "t-rate-limit",
+                  "title": "משימה שהוגבלה בקצב הבקשות",
+                  "executor": "claude",
+                  "detail": "HTTP 429"
+                }
+              },
+              {
+                "code": "stopped-by-user",
+                "side": "user",
+                "count": 1,
+                "example": {
+                  "id": "t-stopped",
+                  "title": "משימה שנעצרה ידנית",
+                  "executor": "claude"
+                }
+              }
+            ],
+            "byExecutor": [
+              {
+                "executor": "claude",
+                "total": 8,
+                "bySide": {
+                  "ours": 3,
+                  "provider": 1,
+                  "model": 3,
+                  "user": 1,
+                  "unknown": 0
+                },
+                "topCode": "path-not-allowed"
+              },
+              {
+                "executor": "gemini",
+                "total": 4,
+                "bySide": {
+                  "ours": 1,
+                  "provider": 2,
+                  "model": 1,
+                  "user": 0,
+                  "unknown": 0
+                },
+                "topCode": "provider-error"
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

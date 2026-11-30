@@ -574,9 +574,105 @@
           "wait": ".processor-card [role=group]"
         },
         {
-          "waitMs": 300
-        }
-      ]
-    }
-  ]
-}
+                    "waitMs": 300
+                  }
+                ]
+              },
+              {
+                "id": "ProcessorCardNoReader",
+                "title": "כרטיס מעבד בהגדרות › המחשב: אין קורא טמפרטורה — כפתור התקנה והסבר בשורה אחת",
+                "titleEn": "Processor card in Settings › Computer: no temperature reader — install button and a one-line reason",
+                "route": "#/settings/computer",
+                "height": {
+                  "desktop": 720,
+                  "phone": 900
+                },
+                "viewports": [
+                  "desktop",
+                  "phone"
+                ],
+                "locale": "he",
+                "mocks": [
+                  {
+                    "url": "**/api/guard",
+                    "json": {
+                      "config": {
+                        "enabled": true,
+                        "maxCpuPercent": 85,
+                        "maxCpuTemp": 90,
+                        "resumeCpuTemp": 80
+                      },
+                      "system": {
+                        "cpu": 12
+                      },
+                      "cpuStage": "ok"
+                    }
+                  },
+                  {
+                    "url": "**/api/cpu-temp",
+                    "json": {
+                      "supported": true,
+                      "installed": false,
+                      "running": false,
+                      "task": false
+                    }
+                  },
+                  {
+                    "url": "**/api/cpu-pool",
+                    "json": {
+                      "available": true,
+                      "roles": [],
+                      "threadsBudget": 14,
+                      "throttle": "none"
+                    }
+                  }
+                ]
+              },
+              {
+                "id": "GameModeStatus",
+                "title": "פרופיל קל בזמן משחק: הכל הוסר, עבודה מקומית ממתינה (3)",
+                "titleEn": "Light profile while a game runs: everything unloaded, local work waiting (3)",
+                "route": "#/settings/computer",
+                "height": {
+                  "desktop": 680,
+                  "phone": 880
+                },
+                "viewports": [
+                  "desktop",
+                  "phone"
+                ],
+                "locale": "he",
+                "mocks": [
+                  {
+                    "url": "**/api/light-profile",
+                    "json": {
+                      "on": true,
+                      "enabled": true,
+                      "apps": [
+                        "Slay the Spire 2"
+                      ],
+                      "unloaded": [
+                        "Qwen3.8-27B-Q4",
+                        "FLUX.1-dev-Q4"
+                      ],
+                      "freed": [
+                        "Qwen3.8-27B-Q4",
+                        "FLUX.1-dev-Q4"
+                      ],
+                      "waits": [
+                        "local-work"
+                      ],
+                      "settings": {
+                        "enabled": true,
+                        "unloadGpu": true,
+                        "keepCpuPool": false,
+                        "pauseInbox": true,
+                        "reloadWhenDone": true,
+                        "programs": {}
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
