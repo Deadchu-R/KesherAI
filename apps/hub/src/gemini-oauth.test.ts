@@ -154,7 +154,7 @@ test("DCR: Gemini's relays register for the Gemini scope only, cannot be mixed w
 test("audience: Gemini cannot ask for /mcp or the hub scope; Claude cannot ask for the Gemini resource", async () => {
   const { hub } = setup();
   const gem = String((await register(hub, [RELAY])).data.client_id);
-  for (const over of [{ scope: "hub" }, { resource: `${ORIGIN}/mcp/geminix` }, { resource: "https://other.example/mcp" }]) {
+  for (const over of [{ resource: `${ORIGIN}/mcp/geminix` }, { resource: "https://other.example/mcp" }]) {
     const r = await owner(hub, "/api/oauth/check", { params: await authParams(gem, over) });
     assert.equal(r.status, 400, JSON.stringify(over));
     const back = new URL(String(r.data.redirect));
@@ -181,8 +181,9 @@ test("defaults: a Google-redirect client with no resource, the bare origin or un
   // Gemini's app asks for /mcp itself: from a Google-redirect client that means the Gemini connector too.
   const mcp = await owner(hub, "/api/oauth/check", { params: await authParams(gem, { resource: `${ORIGIN}/mcp` }) });
   assert.equal(mcp.data.audience, "gemini");
+  // Gemini's app asks for the `hub` scope too: it still gets only the Gemini connector.
   const hubScope = await owner(hub, "/api/oauth/check", { params: { ...noResource, scope: "hub offline_access" } });
-  assert.equal(new URL(String(hubScope.data.redirect)).searchParams.get("error"), "invalid_scope");
+  assert.equal(hubScope.data.audience, "gemini");
   // The root metadata names the Gemini connector, so a client that reads only the root asks for the right resource.
   const root = await call(hub, "GET", "/.well-known/oauth-protected-resource");
   assert.equal(root.data.resource, `${ORIGIN}${GEMINI_PATH}`);

@@ -150,10 +150,6 @@ function targetKind(value: string | undefined, resource: string): string {
   }
 }
 
-/** Whether a Gemini client's `scope` explicitly asks for the full connector (other unknown scopes are ignored). */
-function asksHubScope(scope: unknown): boolean {
-  return typeof scope === "string" && scope.split(" ").includes(CONNECTOR.scope);
-}
 
 /**
  * The shape of an authorization request for the hub's log: which client kind and what kind of `resource` and
@@ -372,7 +368,8 @@ export class ConnectorAuth {
       // Gemini's relay: only the research inbox. No resource, the bare origin or an unknown scope all default to the
       // Gemini connector with GEMINI_SCOPE; only an explicit ask for /mcp (or another resource) or `hub` is refused.
       if (!geminiTargetOk(target, resource)) return back("invalid_target", `Gemini can connect only to the Gemini connector (/mcp/gemini), never to the full hub (asked: ${targetKind(target, resource)}).`);
-      if (asksHubScope(p.scope)) return back("invalid_scope", `Gemini's scopes are "${GEMINI_SCOPE}".`);
+      // Gemini's app also asks for the `hub` scope it reads from the server metadata (30.11): ignored — a Google
+      // client only ever gets GEMINI_SCOPE (the token endpoint sets it from the client, not from the request).
     } else {
       if (target !== undefined && target !== resource) return back("invalid_target", "This hub serves only its own /mcp resource.");
       if (typeof p.scope === "string" && p.scope.split(" ").some((s) => s && s !== CONNECTOR.scope && s !== "offline_access")) return back("invalid_scope", `The only scope is "${CONNECTOR.scope}".`);
