@@ -10,6 +10,8 @@ const StudyPage = lazy(() => import("./pages/StudyPage").then((m) => ({ default:
 const CanvasPage = lazy(() => import("./pages/CanvasPage").then((m) => ({ default: m.CanvasPage })));
 const APP_VIEW = {
   usage: lazy(() => import("./pages/Usage").then((m) => ({ default: m.UsagePage }))),
+  // The usage log with filters, highlighted errors, a totals row per day and the frequent-failure suggestions.
+  "usage-log": lazy(() => import("./pages/UsageLogPage").then((m) => ({ default: m.UsageLogPage }))),
   health: lazy(() => import("./pages/HealthPage").then((m) => ({ default: m.HealthPage }))),
   logs: lazy(() => import("./pages/LogsPage").then((m) => ({ default: m.LogsPage }))),
   updates: lazy(() => import("./pages/UpdatesPage").then((m) => ({ default: m.UpdatesPage }))),

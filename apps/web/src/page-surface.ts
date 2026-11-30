@@ -98,6 +98,7 @@ export function phoneDecision(ref: string, remote: boolean): "page" | "open-on-p
  */
 export const APP_PAGES: Readonly<Record<string, { he: string; en: string }>> = {
   usage: { he: "שימוש", en: "Usage" },
+  "usage-log": { he: "יומן שימוש", en: "Usage log" },
   health: { he: "בריאות המערכת", en: "Health" },
   logs: { he: "יומן", en: "Logs" },
   updates: { he: "עדכונים", en: "Updates" },

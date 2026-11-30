@@ -63,6 +63,7 @@ const RunsPage = lazy(() => import("./pages/RunsPage").then((m) => ({ default: m
 const TasksPage = lazy(() => import("./pages/TasksPage").then((m) => ({ default: m.TasksPage })));
 const StudyPage = lazy(() => import("./pages/StudyPage").then((m) => ({ default: m.StudyPage })));
 const UsagePage = lazy(() => import("./pages/Usage").then((m) => ({ default: m.UsagePage })));
+const UsageLogPage = lazy(() => import("./pages/UsageLogPage").then((m) => ({ default: m.UsageLogPage })));
 const ScheduledPage = lazy(() => import("./chat/ScheduledList").then((m) => ({ default: m.ScheduledPage })));
 const DayPage = lazy(() => import("./pages/Day").then((m) => ({ default: m.DayPage })));
 const KnowledgePage = lazy(() => import("./pages/Knowledge").then((m) => ({ default: m.KnowledgePage })));
@@ -376,6 +377,7 @@ export function App() {
   else if (hash === "#/downloads") page = <DownloadsPage />;
   else if (hash.startsWith("#/settings")) page = <SettingsPage />;
   else if (hash === "#/usage") page = <UsagePage />;
+else if (hash === "#/usage-log" || hash.startsWith("#/usage-log?")) page = <UsageLogPage />;
   else if (hash === "#/day") page = <DayPage />;
   else if (hash === "#/scheduled") page = <ScheduledPage />;
   else if (hash === "#/knowledge") page = <KnowledgePage />;

@@ -1,0 +1,34 @@
+/* The usage log page (pages/UsageLogPage.tsx): filters, highlighted lines, a totals row per day, suggestions. */
+.usage-log-head { align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.usage-log-head h1 { margin: 0; }
+.usage-log-suggest h2,
+.usage-log-days h2 { margin: 0 0 4px; font-size: 15px; }
+.usage-log-reasons { margin: 6px 0 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 4px; }
+.usage-log-reason-count { font-family: var(--mono, ui-monospace, monospace); font-weight: 600; }
+.usage-log-filter-row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; }
+.usage-log-filter { display: flex; flex-direction: column; gap: 3px; font-size: 12.5px; color: var(--muted, #888); min-width: 130px; flex: 1 1 130px; }
+.usage-log-filter input,
+.usage-log-filter select { height: 30px; font-size: 13px; }
+.usage-log-filter-text { flex: 2 1 200px; }
+.usage-log-lines { padding: 6px; }
+.usage-log-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; font-family: var(--mono, ui-monospace, monospace); font-size: 12px; }
+.usage-log-line { display: flex; flex-wrap: wrap; gap: 0 8px; padding: 3px 6px; border-inline-start: 2px solid transparent; background: transparent; align-items: baseline; }
+.usage-log-line.usage-log-warning { border-inline-start-color: var(--warn, #c90); background: color-mix(in srgb, var(--warn, #c90) 8%, transparent); }
+.usage-log-line.usage-log-error { border-inline-start-color: var(--err, #d33); background: color-mix(in srgb, var(--err, #d33) 10%, transparent); }
+.usage-log-level { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted, #888); }
+.usage-log-level-warning { color: var(--warn, #c90); font-weight: 600; }
+.usage-log-level-error { color: var(--err, #d33); font-weight: 600; }
+.usage-log-executor { font-weight: 600; }
+.usage-log-event { color: var(--text-2, #aaa); }
+.usage-log-why { overflow-wrap: anywhere; }
+.usage-log-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.usage-log-table th,
+.usage-log-table td { text-align: start; padding: 4px 6px; border-bottom: 1px solid var(--border, #333); }
+.usage-log-table th { color: var(--muted, #888); font-weight: 600; font-size: 12px; }
+@media (max-width: 760px) {
+  .usage-log-when { display: none; }
+  .usage-log-filter { min-width: 0; flex: 1 1 45%; }
+  .usage-log-filter-text { flex-basis: 100%; }
+  .usage-log-table th,
+  .usage-log-table td { padding: 3px 4px; font-size: 12px; }
+}

@@ -44,7 +44,15 @@ test("the read-only app pages open as they are; one with a sub-path or an editin
   assert.deepEqual(parsePageRef("#/task-inbox"), { kind: "app", ref: "#/task-inbox" });
   assert.equal(pageTitle("app", "#/task-inbox", "en"), "Task inbox");
   assert.equal(parsePageRef("#/task-inbox/r-1"), undefined);
-});
+  });
+
+  test("the usage log page opens in the chat as an app page (#/usage-log), named in both languages", () => {
+  assert.deepEqual(parsePageRef("#/usage-log"), { kind: "app", ref: "#/usage-log" });
+  assert.equal(pageTitle("app", "#/usage-log", "he"), "יומן שימוש");
+  assert.equal(pageTitle("app", "#/usage-log", "en"), "Usage log");
+  assert.equal(parsePageRef("#/usage-log/x"), undefined);
+  assert.equal(pageFromResult("open_in_chat", true, "Opened in the chat: #/usage-log")?.kind, "app");
+  });
 
 test("the Runs page opens in the chat as an app page (#/runs); a run's own address stays a full page", () => {
   assert.deepEqual(parsePageRef("#/runs"), { kind: "app", ref: "#/runs" });

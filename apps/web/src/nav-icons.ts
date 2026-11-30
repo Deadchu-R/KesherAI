@@ -2,6 +2,6 @@
 export const NAV_ICONS: Record<string, string> = {
   "#/images": "🖼", "#/canvas": "🎨", "#/batch": "🗂", "#/nodes": "🧩", "#/games": "🗃", "#/unreal": "🎮", "#/unity": "🕹", "#/training": "🏋",
   "#/pages": "📝", "#/knowledge": "📚", "#/libraries": "📦", "#/day": "📅", "#/compare": "⚖", "#/pipelines": "⛓", "#/watch": "🖥", "#/inbox": "🔔", "#/self-work": "🤖", "#/task-inbox": "📥", "#/runs": "▶", "#/design": "🎨", "#/tasks": "📋", "#/study": "🎓",
-  "#/personas": "🎭", "#/chat-reports": "💬", "#/bank": "🗂", "#/ideas": "🧠", "#/slides": "📑", "#/docs": "📝", "#/sheets": "📊", "#/lens": "🔍", "#/memory": "🧠", "#/translate": "🌐", "#/browser": "🧭", "#/travel": "✈", "#/prompts": "💬", "#/community": "👥", "#/usage": "📊",
+  "#/personas": "🎭", "#/chat-reports": "💬", "#/bank": "🗂", "#/ideas": "🧠", "#/slides": "📑", "#/docs": "📝", "#/sheets": "📊", "#/lens": "🔍", "#/memory": "🧠", "#/translate": "🌐", "#/browser": "🧭", "#/travel": "✈", "#/prompts": "💬", "#/community": "👥", "#/usage": "📊", "#/usage-log": "🧾",
   "#/models": "📦", "#/connections": "🔌", "#/plugins": "🧷", "#/parts": "🎛", "#/health": "🩺", "#/logs": "📜", "#/remote": "📲", "#/updates": "⬆", "#/settings": "⚙",
 };
