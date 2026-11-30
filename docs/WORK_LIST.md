@@ -251,7 +251,7 @@ optional pin to the non-X3D CCD), CPU % in the guard, `maxCpuPercent` / `maxCpuT
     and PC Health, phone too); gate's task_board read-only (gate/gate-turn.ts `gateToolArgs`). Boards: tools/design/scenarios/
     fast-cpu-model.json (published: not yet). ✅ plan reorder before start (plan.ts `checkOrder`, plan-runner.ts `reorder`,
     8 s start delay in chat-gate.ts; POST …/reorder; drag handle + up/down on the card; board FastPlanReorder).
-  - ✅ game mode teardown/resume (63dac14); ⬜ S: after the game, a short chat/status line "the models are back".
+  - ✅ game mode teardown/resume (63dac14); ✅ S (30.11): after the game, a short line "the game closed — the models are back (name)" in the chat (chat/ModelsBackLine.tsx: asks /api/light-profile on open and when the window is back in front, no polling; × closes it in every chat until the next game) and in Settings › Computer's status (heavy-app.ts `LightStatus.back`, set when the chat model has loaded back or at once when nothing reloads, shown 10 min; models-back.ts; board ChatModelsBack in tools/design/scenarios/models-back.json, not rendered).
 - ✅ M (core, behind `gate.on`, off by default): "conductor" chat model on the CPU (Qwen3.5 2B/4B): answers short things itself, loads the right GPU model for
   the real answer and writes a status line in the chat ("loading Qwen3.8 for code, ~40 s"); short context only.
   CPU pool `gate` role (cpu-pool.ts; one copy with the chat role when it is the same file), gate/classify.ts (quick/big/plan,

@@ -1,0 +1,125 @@
+{
+ "group": "מחשב · Computer",
+ "now": "2026-11-27T16:00:00Z",
+ "boards": [
+  {
+   "id": "ChatModelsBack",
+   "title": "צ'אט אחרי מצב משחק: שורה שקטה \"המשחק נסגר — המודלים חזרו\" עם סגירה (גם בטלפון, ובהגדרות › מחשב)",
+   "titleEn": "Chat after game mode: a quiet \"The game closed: the models are back\" line with close (phone too, and in Settings › Computer)",
+   "route": "#/c/c1",
+   "height": {
+    "desktop": 700,
+    "phone": 800
+   },
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "mocks": [
+    {
+     "url": "**/api/conversations/c1",
+     "json": {
+      "id": "c1",
+      "projectId": null,
+      "title": "עבודה אחרי משחק",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "4m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c1",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "40m"
+        },
+        "type": "user",
+        "text": "תסכם לי את המחקר על המתזמן"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "39m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "סיכום: המתזמן מדרג משימות לפי דחיפות, סיכוי הצלחה ומקום פנוי."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/timers*",
+     "json": {
+      "timers": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c1/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c1/events*",
+     "json": null
+    },
+    {
+     "url": "**/api/light-profile",
+     "json": {
+      "on": false,
+      "enabled": true,
+      "apps": [],
+      "unloaded": [],
+      "freed": [],
+      "waits": [],
+      "back": {
+       "at": {
+        "$agoMs": "2m"
+       },
+       "models": [
+        "Qwen3.8-27B"
+       ]
+      },
+      "settings": {
+       "enabled": true,
+       "unloadGpu": true,
+       "keepCpuPool": false,
+       "pauseInbox": true,
+       "reloadWhenDone": true,
+       "programs": {}
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".models-back-line"
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".models-back-line"
+    }
+   ]
+  }
+ ]
+}

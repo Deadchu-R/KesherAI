@@ -1,4 +1,5 @@
 import { usePersonas } from "../Personas";
+import { ModelsBackLine } from "../chat/ModelsBackLine";
 import { RunReceipt } from "../RunReceipt";
 import { Menu, MenuItem, MenuSeparator } from "../ui/Menu";
 import { appearanceChanged } from "../appearance";
@@ -1292,6 +1293,8 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
               />
             ) : null;
           })()}
+          {/* After the full game mode: "the models are back" (heavy-app.ts `back`), until closed. */}
+          {!busy && <ModelsBackLine />}
           {/* When the turn ends, the live line collapses to "Done in 0:42 · 38 tok/s" (turn-status.ts). */}
           {!busy && events.at(-1)?.type === "assistant" && (() => {
             const summary = turnSummary(events);

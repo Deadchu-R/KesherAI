@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
+import { modelsBackLine, type ModelsBack } from "./models-back";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 type Rule = "light" | "ignore";
 interface Settings { enabled: boolean; unloadGpu: boolean; keepCpuPool: boolean; pauseInbox: boolean; reloadWhenDone: boolean; programs: Record<string, Rule> }
-interface Info { on: boolean; enabled: boolean; apps: string[]; unloaded: string[]; freed?: string[]; waits?: Array<"local-work" | "cpu-models">; reloadAt?: number; settings: Settings }
+interface Info { on: boolean; enabled: boolean; apps: string[]; unloaded: string[]; freed?: string[]; waits?: Array<"local-work" | "cpu-models">; reloadAt?: number; back?: ModelsBack; settings: Settings }
 
 /**
  * The status line of the light profile ("Light profile: on (Slay the Spire 2)"), also shown on the phone.
@@ -26,13 +27,14 @@ export function lightLine(p: Pick<Info, "on" | "enabled" | "apps">): string {
  * @param now - The time now (ms), for the minute before the chat model returns.
  * @returns The line, or an empty string when nothing was freed and nothing waits.
  */
-export function lightDetail(p: Pick<Info, "on" | "unloaded" | "freed" | "waits" | "reloadAt">, now = Date.now()): string {
+export function lightDetail(p: Pick<Info, "on" | "unloaded" | "freed" | "waits" | "reloadAt" | "back">, now = Date.now()): string {
   const freed = p.freed ?? p.unloaded;
   const waits = [...(p.waits?.includes("local-work") ? [L("משימות ויצירות מקומיות", "local tasks and media jobs")] : []), ...(p.waits?.includes("cpu-models") ? [L("המודלים הקטנים על המעבד", "the small CPU models")] : [])];
   const parts = [
     freed.length ? L(`שוחררו: ${freed.join(", ")}`, `Freed: ${freed.join(", ")}`) : "",
     p.on && waits.length ? L(`ממתינים: ${waits.join(", ")} (משימות בענן ממשיכות)`, `Waiting: ${waits.join(", ")} (cloud tasks go on)`) : "",
     !p.on && p.reloadAt && p.reloadAt > now ? L("מודל הצ'אט חוזר בעוד דקה", "The chat model comes back in a minute") : "",
+    !p.on && p.back ? modelsBackLine(p.back, getLocale() === "he") : "",
   ];
   return parts.filter(Boolean).join(" · ");
 }

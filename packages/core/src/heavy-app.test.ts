@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HeavyAppDetector, LightProfile, LIGHT_DEFAULTS, LIGHT_DEFAULTS_V1, RELOAD_DELAY_MS, migrateGameMode, heavyHits, mergeLightSettings, parseGpuCounters, programKey, type HeavySnapshot, type LightProfileSettings } from "./heavy-app.js";
+import { BACK_SHOW_MS, HeavyAppDetector, LightProfile, LIGHT_DEFAULTS, LIGHT_DEFAULTS_V1, RELOAD_DELAY_MS, migrateGameMode, heavyHits, mergeLightSettings, parseGpuCounters, programKey, type HeavySnapshot, type LightProfileSettings } from "./heavy-app.js";
 
 const none: HeavySnapshot = { games: [] };
 
@@ -162,4 +162,40 @@ test("GPU counters: memory and 3D engine use are joined by process id", () => {
   );
   assert.deepEqual(out.find((p) => p.name === "game"), { name: "game", vramMb: 1024, gpuPct: 45.5 });
   assert.equal(out.length, 2);
+});
+
+test("after the game: \"the models are back\" once the chat model loaded back, gone after 10 minutes or a new game", async () => {
+  let now = 0;
+  const timers: Array<() => void> = [];
+  let snap: HeavySnapshot = { games: ["G"] };
+  const lp = new LightProfile({
+    settings: () => LIGHT_DEFAULTS,
+    now: () => now,
+    look: async () => snap,
+    schedule: (fn) => (timers.push(fn), () => void timers.splice(timers.indexOf(fn), 1)),
+    actions: { unloadGpu: async () => ["chat model"], reloadGpu: async () => undefined, stopCpu: async () => [], holdLocal: () => undefined },
+  });
+  await lp.tick(); await lp.tick();
+  snap = none;
+  await lp.tick();
+  now += 61_000;
+  const off = await lp.tick();
+  assert.equal(off.back, undefined, "not before the chat model is back");
+  assert.ok(off.reloadAt);
+  timers.shift()!();
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(lp.status().back, { at: now, models: ["chat model"] });
+  now += BACK_SHOW_MS + 1;
+  assert.equal(lp.status().back, undefined);
+  // Nothing to load back (reload off): the line comes at once; a new game clears it.
+  const quick = new LightProfile({ settings: () => ({ ...LIGHT_DEFAULTS, reloadWhenDone: false }), now: () => now, look: async () => snap, actions: { unloadGpu: async () => ["m"], reloadGpu: async () => undefined } });
+  snap = { games: ["G"] };
+  await quick.tick(); await quick.tick();
+  snap = none;
+  await quick.tick();
+  now += 61_000;
+  assert.deepEqual((await quick.tick()).back?.models, []);
+  snap = { games: ["G"] };
+  await quick.tick(); await quick.tick();
+  assert.equal(quick.status().back, undefined);
 });

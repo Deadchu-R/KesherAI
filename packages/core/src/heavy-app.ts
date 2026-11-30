@@ -234,7 +234,15 @@ export interface LightStatus {
   waits: Array<"local-work" | "cpu-models">;
   /** When the chat model loads back (ms since 1970), while that is scheduled. */
   reloadAt?: number;
+  /**
+   * "The models are back" after the game (shown for {@link BACK_SHOW_MS}): when, and the GPU models that loaded back
+   * (empty when only the CPU models and the local work came back).
+   */
+  back?: { at: number; models: string[] };
 }
+
+/** How long the "models are back" line stays in the status after the game. */
+export const BACK_SHOW_MS = 10 * 60_000;
 
 /** Runs the detector on a timer and applies the profile when it changes. */
 export class LightProfile {
@@ -249,6 +257,8 @@ export class LightProfile {
   private pending: string[] = [];
   private cancelReload?: () => void;
   private reloadAt?: number;
+  /** The last "models are back" moment (see {@link LightStatus.back}). */
+  private back?: { at: number; models: string[] };
   private timer?: ReturnType<typeof setInterval>;
   private busy = false;
 
@@ -285,6 +295,7 @@ export class LightProfile {
         this.d.log?.(`light profile on (${this.state.apps.slice(0, 3).join(", ")})`);
         // Back within the minute: the chat model that was waiting to come back stays on the list.
         this.cancelPendingReload();
+        this.back = undefined;
         const fresh = s.unloadGpu ? await this.d.actions.unloadGpu().catch(() => []) : [];
         this.unloaded = [...new Set([...this.pending, ...fresh])];
         this.pending = [];
@@ -327,20 +338,28 @@ export class LightProfile {
     this.cpuFreed = [];
     const names = this.unloaded;
     this.unloaded = [];
-    if (!s.reloadWhenDone || !names.length) return;
+    const now = this.d.now ?? Date.now;
+    // Nothing to load back: the CPU models and the local work are back now.
+    if (!s.reloadWhenDone || !names.length) {
+      this.back = { at: now(), models: [] };
+      return;
+    }
     this.pending = names;
     const later = this.d.schedule ?? ((fn, ms) => {
       const h = setTimeout(fn, ms);
       h.unref?.();
       return () => clearTimeout(h);
     });
-    this.reloadAt = (this.d.now ?? Date.now)() + RELOAD_DELAY_MS;
+    this.reloadAt = now() + RELOAD_DELAY_MS;
     this.cancelReload = later(() => {
       const list = this.pending;
       this.pending = [];
       this.cancelReload = undefined;
       this.reloadAt = undefined;
-      void this.d.actions.reloadGpu(list).catch(() => undefined);
+      void this.d.actions.reloadGpu(list).then(
+        () => void (this.back = { at: now(), models: list }),
+        () => void (this.back = { at: now(), models: [] }),
+      );
     }, RELOAD_DELAY_MS);
   }
 
@@ -369,6 +388,7 @@ export class LightProfile {
       freed: [...this.unloaded, ...this.cpuFreed],
       waits: this.state.heavy ? [...(this.localHeld ? (["local-work"] as const) : []), ...(this.cpuStopped ? (["cpu-models"] as const) : [])] : [],
       ...(this.reloadAt ? { reloadAt: this.reloadAt } : {}),
+      ...(!this.state.heavy && this.back && (this.d.now ?? Date.now)() - this.back.at < BACK_SHOW_MS ? { back: this.back } : {}),
     };
   }
 }

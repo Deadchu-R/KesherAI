@@ -1,0 +1,33 @@
+/**
+ * "The models are back" after the full game mode (core heavy-app.ts `LightStatus.back`): the words of the line and
+ * whether it shows. Plain functions (no React), shared by the chat line and Settings › Computer.
+ */
+
+/** The status field: when the models came back, and the GPU models loaded back (empty: only CPU models and local work). */
+export interface ModelsBack {
+  at: number;
+  models: string[];
+}
+
+/**
+ * The line's words.
+ *
+ * @param back - The status field.
+ * @param he - Hebrew (else English).
+ * @returns One short line.
+ */
+export function modelsBackLine(back: ModelsBack, he: boolean): string {
+  const names = back.models.slice(0, 2).join(", ");
+  if (he) return names ? `✓ המשחק נסגר — המודלים חזרו (${names}), והעבודה המקומית ממשיכה` : "✓ המשחק נסגר — המודלים על המעבד והעבודה המקומית חזרו";
+  return names ? `✓ The game closed: the models are back (${names}) and local work goes on` : "✓ The game closed: the CPU models and local work are back";
+}
+
+/**
+ * Whether the chat shows the line: there is one, and the user has not closed this one (closing is kept by its time).
+ *
+ * @param back - The status field, if any.
+ * @param closedAt - The `at` of the line the user closed last, if any.
+ */
+export function showModelsBack(back: ModelsBack | undefined, closedAt: number | undefined): back is ModelsBack {
+  return !!back && back.at !== closedAt;
+}

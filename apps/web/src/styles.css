@@ -4906,7 +4906,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .pbr-grid img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: calc(8px * var(--r-scale, 1)); display: block; }
 .pbr-grid figcaption { overflow-wrap: anywhere; }
 .canvas-diff-body { min-height: 0; overflow: auto; }
-.canvas-diff .diff-add { color: var(--good, #3fb950); }
+.canvas-diff .diff-add { color: var(--good); }
 .canvas-diff .diff-del { color: var(--bad, #f85149); }
 @media (max-width: 480px) { .pbr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .canvas-thumb { width: 56px; height: 56px; } }
 /* Hugging Face search: task, size and licence chips; the drive choice in the download box. */
@@ -4948,6 +4948,8 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .connector-signin-text { flex: 1 1 200px; min-width: 0; overflow-wrap: anywhere; }
 .connector-signin-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-inline-start: auto; }
 .mcp-signin-line { overflow-wrap: anywhere; }
+/* "The models are back" after the game (chat/ModelsBackLine.tsx): one quiet line, wraps on a 390 px phone. */
+.models-back-line { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px; padding: 6px 10px; border-radius: calc(10px * var(--r-scale, 1)); background: color-mix(in srgb, var(--good) 10%, transparent); border: 1px solid color-mix(in srgb, var(--good) 30%, transparent); font-size: 13px; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; }
 .run-guard-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 2px 0 6px; padding: 6px 10px; border-radius: calc(10px * var(--r-scale, 1)); background: color-mix(in srgb, var(--warn) 10%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); font-size: 13px; max-width: 100%; box-sizing: border-box; }
 .run-guard-text { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
 .run-guard-actions { display: flex; gap: 6px; flex: none; }
