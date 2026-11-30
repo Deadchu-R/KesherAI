@@ -665,14 +665,20 @@ export class LlamaEngine {
    * @param opts.ramGiB - The computer's RAM in GB (default: this computer's).
    * @returns The arguments to add and a short list of the features turned on (for the log).
    */
-  static speedArgs(args: readonly string[], version: string | undefined, opts: { lookup?: boolean; vision?: boolean; ramCache?: boolean; ramGiB?: number } = {}): { args: string[]; features: string[] } {
-    const build = Number(/^b(\d+)$/.exec(version ?? "")?.[1] ?? 0);
-    const add: string[] = [];
-    const features: string[] = [];
-    if (build >= 3000 && !opts.vision && !args.some((a) => a === "--cache-reuse")) {
-      add.push("--cache-reuse", "256");
-      features.push("prompt reuse");
-    }
+  static speedArgs(args: readonly string[], version: string | undefined, opts: { lookup?: boolean; vision?: boolean; ramCache?: boolean; ramGiB?: number; flashAttention?: boolean } = {}): { args: string[]; features: string[] } {
+        const build = Number(/^b(\d+)$/.exec(version ?? "")?.[1] ?? 0);
+        const add: string[] = [];
+        const features: string[] = [];
+        // Flash attention (-fa): faster on Ampere+ (RTX 30xx/40xx/50xx, A100/H100) and safe on all CUDA builds b3000+.
+        // Default on when not set explicitly; users can pass flashAttention: false to disable. Skipped when already set.
+        if (build >= 3000 && opts.flashAttention !== false && !args.some((a) => a === "-fa" || a === "--flash-attn")) {
+          add.push("-fa");
+          features.push("flash attention");
+        }
+        if (build >= 3000 && !opts.vision && !args.some((a) => a === "--cache-reuse")) {
+          add.push("--cache-reuse", "256");
+          features.push("prompt reuse");
+        }
     const spec = args.some((a) => a.startsWith("--spec") || a === "-md" || a === "--model-draft");
     if (build >= 12000 && opts.lookup !== false && !opts.vision && !spec) {
       add.push("--spec-type", "ngram-simple", "--spec-draft-n-max", "16");
@@ -771,7 +777,7 @@ export class LlamaEngine {
    * @param signal - Stops it.
    * @returns llama-bench's JSON output.
    */
-  async bench(modelPath: string, kv: "f16" | "q8_0", depths: number[], signal?: AbortSignal): Promise<string> {
+  async bench(modelPath: string, kv: "f16" | "q8_0" | "q4_0", depths: number[], signal?: AbortSignal): Promise<string> {
     const binary = this.opts.binaryPath;
     if (!binary || !existsSync(binary)) throw new Error("The llama.cpp engine is not installed yet. Install it from the Models screen.");
     const tool = join(dirname(binary), basename(binary).replace(/llama-server/, "llama-bench"));

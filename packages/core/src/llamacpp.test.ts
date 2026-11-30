@@ -121,6 +121,18 @@ test("the Vulkan install command fits the distribution (CachyOS, Ubuntu, Fedora)
   assert.match(vulkanInstallHint("amd", "ID=fedora"), /dnf/);
 });
 
+test("speedArgs adds flash attention on b3000+ unless disabled or already set", () => {
+  const fa = LlamaEngine.speedArgs([], "b12110");
+  assert.ok(fa.args.includes("-fa"), "flash attention on by default for new builds");
+  assert.ok(fa.features.includes("flash attention"));
+  const off = LlamaEngine.speedArgs([], "b12110", { flashAttention: false });
+  assert.ok(!off.args.includes("-fa"), "flash attention can be turned off");
+  const userSet = LlamaEngine.speedArgs(["-fa"], "b12110");
+  assert.equal(userSet.args.filter((a) => a === "-fa").length, 0, "not added twice when user sets it");
+  const oldBuild = LlamaEngine.speedArgs([], "b2900");
+  assert.ok(!oldBuild.args.includes("-fa"), "no flash attention on old builds");
+});
+
 test("the memory check gets the server's arguments without the server-only checkpoint setting", () => {
   assert.deepEqual(LlamaEngine.fitArgs(["-c", "32768", "--checkpoint-min-step", "1024", "-ngl", "99", "-cms", "512"]), ["-c", "32768", "-ngl", "99"]);
   assert.deepEqual(LlamaEngine.fitArgs(["-c", "8192"]), ["-c", "8192"]);
@@ -168,33 +180,34 @@ test("slots can be saved to disk unless the user set their own folder", () => {
 const small = { ramGiB: 32 };
 
 test("speedArgs: prompt reuse from b3000, lookup decoding from b12000, each only when nothing contradicts it", () => {
-  assert.deepEqual(LlamaEngine.speedArgs([], "b12110", small), { args: ["--cache-reuse", "256", "--spec-type", "ngram-simple", "--spec-draft-n-max", "16"], features: ["prompt reuse", "lookup decoding"] });
-  assert.deepEqual(LlamaEngine.speedArgs([], "b5000"), { args: ["--cache-reuse", "256"], features: ["prompt reuse"] });
+  assert.deepEqual(LlamaEngine.speedArgs([], "b12110", small), { args: ["-fa", "--cache-reuse", "256", "--spec-type", "ngram-simple", "--spec-draft-n-max", "16"], features: ["flash attention", "prompt reuse", "lookup decoding"] });
+  assert.deepEqual(LlamaEngine.speedArgs([], "b5000"), { args: ["-fa", "--cache-reuse", "256"], features: ["flash attention", "prompt reuse"] });
   assert.deepEqual(LlamaEngine.speedArgs([], "b2000"), { args: [], features: [] });
   assert.deepEqual(LlamaEngine.speedArgs([], undefined), { args: [], features: [] });
 });
 
 test("speedArgs: the setting, vision, multi-token prediction and the user's own arguments win", () => {
-  assert.deepEqual(LlamaEngine.speedArgs([], "b12110", { lookup: false, ...small }).features, ["prompt reuse"]);
-  assert.deepEqual(LlamaEngine.speedArgs([], "b12110", { vision: true, ...small }), { args: [], features: [] });
+ assert.deepEqual(LlamaEngine.speedArgs([], "b12110", { lookup: false, ...small }).features, ["flash attention", "prompt reuse"]);
+ assert.ok(LlamaEngine.speedArgs([], "b12110", { vision: true, ...small }).features.includes("flash attention"));
+ assert.ok(!LlamaEngine.speedArgs([], "b12110", { vision: true, ...small }).args.some((a) => a === "--cache-reuse"));
+ assert.deepEqual(LlamaEngine.speedArgs(["--spec-type", "draft-mtp"], "b12110", small).features, ["flash attention", "prompt reuse"]);
+ assert.deepEqual(LlamaEngine.speedArgs(["-md", "small.gguf"], "b12110").features, ["flash attention", "prompt reuse", "RAM prompt cache 20 GB"]);
+ assert.deepEqual(LlamaEngine.speedArgs(["--cache-reuse", "0"], "b12110").features, ["flash attention", "lookup decoding", "RAM prompt cache 20 GB"]);
+});
 
 test("speedArgs: host-RAM prompt cache of 20 GB on a 64 GB computer, on builds that have it; the setting turns it off", () => {
-  const big = { ramGiB: 63.7 };
-  const ram = (a: string[]) => a.slice(a.indexOf("--cache-ram"));
-  assert.deepEqual(ram(LlamaEngine.speedArgs([], "b12110", big).args.slice(-3)), ["--cache-ram", "20480", "--cache-idle-slots"]);
-  assert.ok(LlamaEngine.speedArgs([], "b12110", big).features.includes("RAM prompt cache 20 GB"));
-  // b6730 has --cache-ram but not --cache-idle-slots; b6710 has neither.
-  assert.deepEqual(ram(LlamaEngine.speedArgs([], "b8000", big).args), ["--cache-ram", "20480"]);
-  assert.equal(LlamaEngine.speedArgs([], "b6710", big).args.includes("--cache-ram"), false);
-  // Off: no host-RAM cache at all (also on a smaller computer).
-  assert.deepEqual(ram(LlamaEngine.speedArgs([], "b12110", { ramCache: false, ramGiB: 16 }).args), ["--cache-ram", "0"]);
-  // The user's own --cache-ram wins; vision files still get it (it is not about the picture path).
-  assert.equal(LlamaEngine.speedArgs(["-cram", "4096"], "b12110", big).args.includes("--cache-ram"), false);
-  assert.ok(LlamaEngine.speedArgs([], "b12110", { ...big, vision: true }).args.includes("--cache-ram"));
-});
-  assert.deepEqual(LlamaEngine.speedArgs(["--spec-type", "draft-mtp"], "b12110").features, ["prompt reuse"]);
-  assert.deepEqual(LlamaEngine.speedArgs(["-md", "small.gguf"], "b12110").features, ["prompt reuse"]);
-  assert.deepEqual(LlamaEngine.speedArgs(["--cache-reuse", "0"], "b12110").features, ["lookup decoding"]);
+ const big = { ramGiB: 63.7 };
+ const ram = (a: string[]) => a.slice(a.indexOf("--cache-ram"));
+ assert.deepEqual(ram(LlamaEngine.speedArgs([], "b12110", big).args.slice(-3)), ["--cache-ram", "20480", "--cache-idle-slots"]);
+ assert.ok(LlamaEngine.speedArgs([], "b12110", big).features.includes("RAM prompt cache 20 GB"));
+ // b6730 has --cache-ram but not --cache-idle-slots; b6710 has neither.
+ assert.deepEqual(ram(LlamaEngine.speedArgs([], "b8000", big).args), ["--cache-ram", "20480"]);
+ assert.equal(LlamaEngine.speedArgs([], "b6710", big).args.includes("--cache-ram"), false);
+ // Off: no host-RAM cache at all (also on a smaller computer).
+ assert.deepEqual(ram(LlamaEngine.speedArgs([], "b12110", { ramCache: false, ramGiB: 16 }).args), ["--cache-ram", "0"]);
+ // The user's own --cache-ram wins; vision files still get it (it is not about the picture path).
+ assert.equal(LlamaEngine.speedArgs(["-cram", "4096"], "b12110", big).args.includes("--cache-ram"), false);
+ assert.ok(LlamaEngine.speedArgs([], "b12110", { ...big, vision: true }).args.includes("--cache-ram"));
 });
 
 test("the slot's context is read from old and new llama-server logs, and from its arguments", () => {
