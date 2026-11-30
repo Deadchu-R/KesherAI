@@ -969,6 +969,8 @@ export class TaskInbox {
     }
     // Research that failed only because the web search found nothing (before the search retry): back once, by itself.
     requeueSearchFailures(this.saved.tasks, this.now());
+    // Starts that failed on a left-over branch (fixed 2026-11-30): back in their line once, by themselves.
+    this.branchRequeue = requeueBranchFailures(this.saved.tasks);
     // Tasks that ended before failures were tracked: classified once from their notes, so the panel is not empty.
     backfillFailures(this.saved.tasks, this.now());
     // Runs that ended before this start are already in the run-results store (or predate it).
@@ -1391,10 +1393,21 @@ export class TaskInbox {
     if (!this.sweptAtStart) {
       this.sweptAtStart = true;
       setTimeout(() => void this.sweepWorktreesOnce().catch(() => undefined), 60_000).unref?.();
+      void this.requeueBranchOnce().catch(() => undefined);
     }
   }
 
   private sweptAtStart = false;
+
+  /** Tasks {@link requeueBranchFailures} put back when the queue loaded; queued once the inbox has started. */
+  private branchRequeue: string[] = [];
+
+  /** Queues the tasks whose start failed on a left-over branch (once; a task that cannot be queued now stays waiting). */
+  private async requeueBranchOnce(): Promise<void> {
+    await this.load();
+    const ids = this.branchRequeue.splice(0);
+    for (const id of ids) await this.queueAdd(id, "KesherAI (one-time repair)").catch(() => undefined);
+  }
 
   /** Stops fetching (Off is the kill switch: it also stops a run). */
   async stopAll(): Promise<void> {
@@ -2206,11 +2219,11 @@ export class TaskInbox {
     // A partial attempt's pushed branch is where this one continues from (its work is kept, not redone).
     const resume = await this.resumeRef(repo, t);
     const base = resume ?? taskBase;
-    let attempt = t.startedAt ? Number(/-r(\d+)$/.exec(t.branch.replace(/-partial$/, ""))?.[1] ?? 1) + 1 : 1;
+    const attempt = t.startedAt ? Number(/-r(\d+)$/.exec(t.branch.replace(/-partial$/, ""))?.[1] ?? 1) + 1 : 1;
     const named = (n: number): string => `${branchFor(t, t.runBy)}${n > 1 ? `-r${n}` : ""}`;
     // A run that failed before saving its branch name left that branch behind (2026-11-23: "a branch named
-    // ocgo/…-r2 already exists" failed 12 tasks in a row): take the next free name; never delete the old branch.
-    for (let i = 0; i < 20 && (await this.d.git(repo, ["rev-parse", "--verify", "--quiet", `refs/heads/${named(attempt)}`])).code === 0; i++) attempt++;
+    // ocgo/…-r2 already exists" failed 12 tasks in a row): createSessionWorktree reuses it (its own commits continue)
+    // or moves it to the base when it has none; it never deletes a branch.
     const branch = named(attempt);
     let wt: Awaited<ReturnType<typeof createSessionWorktree>>;
     try {
@@ -2224,7 +2237,7 @@ export class TaskInbox {
     // The diff and the path check are against the task's own base, also when the work continues from a partial branch.
     const baseSha = await runBaseCommit(this.gitStrict, repo, base, taskBase).catch(() => wt.base);
     t.baseSha = baseSha;
-    Object.assign(t, { status: "running" as InboxStatus, branch, startedAt: this.now(), steps: 0, checks: [], files: [], pushed: false, resultWritten: false, modelUsed: modelLabel(model), ...(trainingRiskOf(model) ? { mayTrain: true } : {}) });
+    Object.assign(t, { status: "running" as InboxStatus, branch: wt.branch, startedAt: this.now(), steps: 0, checks: [], files: [], pushed: false, resultWritten: false, modelUsed: modelLabel(model), ...(trainingRiskOf(model) ? { mayTrain: true } : {}) });
     for (const k of ["endedAt", "note", "summary", "headSha", "diff", "modelFallback", "mayTrain", "retryAt", "plan", "decisions", "watchLog", "review"] as const) delete t[k];
     if (resume) t.note = `Continuing from the partial branch ${resume.replace(/^refs\/(heads|remotes\/origin)\//, "")}.`;
     await this.save();
@@ -2274,7 +2287,7 @@ export class TaskInbox {
               model,
               signal: run.ctl.signal,
               paths: { allowed: t.allowedPaths, forbidden: t.forbiddenPaths },
-              run: { executor: t.runBy, taskId: t.id, branch },
+              run: { executor: t.runBy, taskId: t.id, branch: wt.branch },
               attach: (fn) => {
                 send = fn;
               },
@@ -2648,10 +2661,9 @@ export class TaskInbox {
     const taskBase = t.base.startsWith("origin/") ? `refs/remotes/${t.base}` : t.base;
     const resume = await this.resumeRef(repo, t);
     const base = resume ?? taskBase;
-    let attempt = t.startedAt ? Number(/-r(\d+)$/.exec(t.branch.replace(/-partial$/, ""))?.[1] ?? 1) + 1 : 1;
+    const attempt = t.startedAt ? Number(/-r(\d+)$/.exec(t.branch.replace(/-partial$/, ""))?.[1] ?? 1) + 1 : 1;
     const named = (n: number): string => `${branchFor(t, "claude")}${n > 1 ? `-r${n}` : ""}`;
-    // A branch left by an earlier failed start: take the next free name; never delete the old branch.
-    for (let i = 0; i < 20 && (await this.d.git(repo, ["rev-parse", "--verify", "--quiet", `refs/heads/${named(attempt)}`])).code === 0; i++) attempt++;
+    // A branch left by an earlier failed start is reused or reset by createSessionWorktree (never deleted).
     const branch = named(attempt);
     let wt: Awaited<ReturnType<typeof createSessionWorktree>>;
     try {
@@ -2666,7 +2678,7 @@ export class TaskInbox {
     const baseSha = await runBaseCommit(this.gitStrict, repo, base, taskBase).catch(() => wt.base);
     t.baseSha = baseSha;
     const cs = this.cs;
-    Object.assign(t, { status: "running" as InboxStatus, branch, startedAt: this.now(), steps: 0, checks: [], files: [], pushed: false, resultWritten: false, modelUsed: `Claude Code${cs.model ? ` · ${cs.model}` : ""}` });
+    Object.assign(t, { status: "running" as InboxStatus, branch: wt.branch, startedAt: this.now(), steps: 0, checks: [], files: [], pushed: false, resultWritten: false, modelUsed: `Claude Code${cs.model ? ` · ${cs.model}` : ""}` });
     for (const k of ["endedAt", "note", "summary", "headSha", "diff", "modelFallback", "mayTrain", "retryAt", "plan", "decisions", "watchLog", "review"] as const) delete t[k];
     if (resume) t.note = `Continuing from the partial branch ${resume.replace(/^refs\/(heads|remotes\/origin)\//, "")}.`;
     // A started task counts toward today's cap (a failed one too: it used the limits).
@@ -2674,7 +2686,7 @@ export class TaskInbox {
     await this.save();
     this.d.notify("✳ Claude Code התחיל משימה", t.title, { path: `#/task-inbox/${t.id}` });
     if (existsSync(join(wt.path, "pnpm-lock.yaml"))) await this.d.run(wt.path, ["pnpm", "install", "--frozen-lockfile", "--prefer-offline", "--ignore-scripts"], 10 * 60_000).catch(() => undefined);
-    const prompt = agentPrompt(t, branch);
+    const prompt = agentPrompt(t, wt.branch);
     const canTrain = this.s.opencode?.freeTrainingOk !== false && safeForTrainingProvider({ ...t, size: taskSize(t) }).ok && scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
     let send: ((text: string) => Promise<void>) | undefined;
     const { guard, end } = this.startGuard(t, wt.path, {
@@ -3194,7 +3206,7 @@ export class TaskInbox {
     const wt = await createSessionWorktree(repo, `agy-${t.id}-${attempt}`.slice(0, 60), this.gitStrict, { branch, base, copyIncluded: false });
     const baseSha = await runBaseCommit(this.gitStrict, repo, base, taskBase).catch(() => wt.base);
     t.baseSha = baseSha;
-    Object.assign(t, { status: "running" as InboxStatus, branch, startedAt: now, plan: [], steps: 0, decisions: [], checks: [], files: [], pushed: false, resultWritten: false });
+    Object.assign(t, { status: "running" as InboxStatus, branch: wt.branch, startedAt: now, plan: [], steps: 0, decisions: [], checks: [], files: [], pushed: false, resultWritten: false });
     delete t.endedAt;
     delete t.watchLog;
     delete t.review;
@@ -4640,6 +4652,30 @@ export function requeueSearchFailures(tasks: InboxTaskView[], now: number): stri
     Object.assign(t, { status: "deferred-quota" as InboxStatus, searchRetry: "waiting" as const, retryAt: now, resultWritten: false });
     t.note = `Back in the queue once: ${(t.note ?? "").slice(0, 300)} (the web search, not the model).`;
     delete t.endedAt;
+    back.push(t.id);
+  }
+  return back;
+}
+
+/** The git error of a start that failed on a branch left by an earlier run (fixed in createSessionWorktree, 2026-11-30). */
+const BRANCH_EXISTS = /a branch named '[^']+' already exists/;
+
+/**
+ * Tasks whose start failed only because their branch was left by an earlier run (2026-11-30: "fatal: a branch named
+ * 'agy/…' already exists"): back to waiting once, marked so this happens only once. The caller puts them in their line.
+ *
+ * @param tasks - The saved tasks (changed in place).
+ * @returns The ids put back.
+ */
+export function requeueBranchFailures(tasks: InboxTaskView[]): string[] {
+  const back: string[] = [];
+  for (const t of tasks) {
+    if (t.branchRetried || !BRANCH_EXISTS.test(t.note ?? "") || !RUNNABLE.has(t.status)) continue;
+    if (t.status === "failed") t.status = "waiting";
+    t.branchRetried = true;
+    t.resultWritten = false;
+    delete t.endedAt;
+    t.note = "Back in the queue once: its start failed on a branch left by an earlier run (fixed).";
     back.push(t.id);
   }
   return back;

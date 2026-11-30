@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -67,6 +67,38 @@ test("a folder left by an earlier run is kept, and the new worktree takes the ne
   assert.notEqual(second.path, first.path);
   assert.ok(second.path.endsWith("gcli-o-1-2-2"));
   assert.ok(existsSync(join(first.path, "left.txt")), "the old folder and its work stay");
+});
+
+test("a branch left by an earlier run: reused with its own commits, reset without, a new name when busy with changes", async () => {
+  const repo = await mkdtemp(join(tmpdir(), "kesher-wt-"));
+  await git(repo, ["init", "-q", "-b", "main"]);
+  await writeFile(join(repo, "a.txt"), "a\n");
+  await git(repo, ["add", "."]);
+  await git(repo, ["commit", "-qm", "first"]);
+  // (c) The earlier run's folder is gone but git still has the worktree: pruned, then (b) reset to the base.
+  const gone = await createSessionWorktree(repo, "agy-t-1", git, { branch: "agy/t" });
+  await rm(gone.path, { recursive: true, force: true });
+  await writeFile(join(repo, "b.txt"), "b\n");
+  await git(repo, ["add", "."]);
+  await git(repo, ["commit", "-qm", "second"]);
+  const reset = await createSessionWorktree(repo, "agy-t-2", git, { branch: "agy/t", base: "main" });
+  assert.equal(reset.branch, "agy/t");
+  assert.equal((await git(repo, ["rev-parse", "agy/t"])).trim(), (await git(repo, ["rev-parse", "main"])).trim(), "no commits of its own: moved to the base");
+  // (a) Its own commit, in a clean folder of a finished run: that folder is freed and the work continues on the branch.
+  await writeFile(join(reset.path, "work.txt"), "work\n");
+  await git(reset.path, ["add", "."]);
+  await git(reset.path, ["commit", "-qm", "work"]);
+  const tip = (await git(repo, ["rev-parse", "agy/t"])).trim();
+  const again = await createSessionWorktree(repo, "agy-t-3", git, { branch: "agy/t", base: "main" });
+  assert.equal(again.branch, "agy/t");
+  assert.equal((await git(again.path, ["rev-parse", "HEAD"])).trim(), tip, "the earlier work is kept and continued");
+  assert.ok(!existsSync(reset.path), "the clean folder of the finished run was freed");
+  // Busy in a folder with uncommitted work: that folder and the branch stay, the new run takes another name.
+  await writeFile(join(again.path, "unsaved.txt"), "x\n");
+  const busy = await createSessionWorktree(repo, "agy-t-4", git, { branch: "agy/t", base: "main" });
+  assert.equal(busy.branch, "agy/t-2");
+  assert.ok(existsSync(join(again.path, "unsaved.txt")));
+  assert.equal((await git(repo, ["rev-parse", "agy/t"])).trim(), tip, "a branch with work is never moved");
 });
 
 test("the worktrees folder: the setting, else next to the models folder when on another drive than Windows", () => {

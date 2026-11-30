@@ -607,6 +607,8 @@ export interface InboxTaskView extends InboxTaskSpec {
    * cooldown: "waiting" until that run starts, then "used" (a second such failure ends it as failed).
    */
   searchRetry?: "waiting" | "used";
+  /** The one automatic re-queue after a start failed with "a branch named … already exists" was used (2026-11-30). */
+  branchRetried?: boolean;
   /** How many times a research's web search came back empty (blocked); each wait is twice the one before (30, 60, 120 minutes). */
   searchTries?: number;
   /** Whether the result file was written to the inbox branch. */

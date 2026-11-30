@@ -4,6 +4,7 @@ import { basename, dirname, join } from "node:path";
 import { createHash } from "node:crypto";
 import { limitsFor, rescuePrompt, RunGuard, RunWatch, stopNote, type AgentStep, type GuardHooks, type StopReason } from "./agent-watch.js";
 import { heavyGate } from "./heavy-gate.js";
+import { addWorktreeOnBranch } from "./session-worktrees.js";
 import { EXPLORE_STEPS, ExploreBudget, planFrom, withItemPlan, type GateCall } from "./explore-budget.js";
 
 /**
@@ -321,15 +322,22 @@ export class SelfWork {
     let stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "");
     const taken = await this.d.git(o.repo, ["rev-parse", "--verify", "--quiet", `refs/heads/kesher-self/${stamp}`]);
     if (taken.code === 0 && /^[0-9a-f]{40}/.test(taken.out.trim())) stamp += new Date().toISOString().slice(17, 19);
-    const branch = `kesher-self/${stamp}`;
+    const wanted = `kesher-self/${stamp}`;
     // A separate working folder next to the project: the user's checkout (and the running app) stay as they are.
     const worktree = o.worktrees ? join(o.worktrees, basename(o.repo), stamp) : join(dirname(o.repo), `${basename(o.repo)}-self-work`, stamp);
     // Start from the newest code on GitHub when there is one (fetch only reads; nothing is pushed), else from this copy's HEAD.
     await this.d.git(o.repo, ["fetch", "--quiet", "origin"]).catch(() => undefined);
     const remote = await this.d.git(o.repo, ["rev-parse", "--verify", "--quiet", "origin/main"]);
     const base = remote.code === 0 && remote.out.trim() ? "origin/main" : "HEAD";
-    const made = await this.d.git(o.repo, ["worktree", "add", "-b", branch, worktree, base]);
-    if (made.code !== 0) throw new Error(`Could not make the work folder for ${branch}: ${made.out.slice(0, 300)}`);
+    // A branch left by an earlier start is reused, reset or skipped the same way as the task inbox's (never deleted).
+    const strict = async (cwd: string, args: string[]) => {
+      const r = await this.d.git(cwd, args);
+      if (r.code !== 0) throw new Error(r.out.slice(0, 300));
+      return r.out;
+    };
+    const branch = await addWorktreeOnBranch(strict, o.repo, worktree, wanted, base).catch((e: Error) => {
+      throw new Error(`Could not make the work folder for ${wanted}: ${e.message}`);
+    });
     // A new worktree has the code but not its packages: install them the project's own way (from the package
     // manager's store, the lockfile as it is), so the check can build. Fixed commands only; a failure is left to the check to show.
     const install = existsSync(join(worktree, "pnpm-lock.yaml")) ? "pnpm install --frozen-lockfile --prefer-offline" : existsSync(join(worktree, "package-lock.json")) ? "npm ci --prefer-offline --no-audit --no-fund" : existsSync(join(worktree, "yarn.lock")) ? "yarn install --frozen-lockfile" : "";

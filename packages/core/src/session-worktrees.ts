@@ -121,6 +121,55 @@ export async function excludeWorktrees(repo: string, git: Git): Promise<void> {
 }
 
 /**
+ * Adds a worktree at `path` on `branch`, also when the branch is left over from an earlier run (2026-11-30: retried and
+ * re-queued Antigravity tasks failed at start with "a branch named 'agy/…' already exists", since a task's branch name
+ * is the same each time). A new branch starts at `base`. A branch that already exists:
+ * - checked out in a worktree whose folder is gone: that worktree is forgotten first (`git worktree prune`);
+ * - checked out in another worktree with nothing uncommitted (an earlier run of the task): that worktree is removed,
+ *   its commits stay on the branch; with uncommitted changes it is left alone and a new name (`<branch>-2`, …) is used;
+ * - with commits that `base` does not have: reused as it is, so the earlier work continues;
+ * - with no commits of its own (merged, or the same as `base`): moved to `base`, which loses nothing.
+ * A branch is never deleted, and a branch with commits of its own is never moved.
+ *
+ * @param git - Runs git (rejects on failure).
+ * @param repo - The repo root.
+ * @param path - The new worktree's folder (must not exist).
+ * @param branch - The branch name wanted.
+ * @param base - The commit a new branch starts from.
+ * @returns The branch the worktree is on (`branch`, or `<branch>-N` when it is busy in a worktree with changes).
+ */
+export async function addWorktreeOnBranch(git: Git, repo: string, path: string, branch: string, base: string): Promise<string> {
+  const exists = async (b: string) => /^[0-9a-f]{40}/.test((await git(repo, ["rev-parse", "--verify", "--quiet", `refs/heads/${b}^{commit}`]).catch(() => "")).trim());
+  if (!(await exists(branch))) {
+    await git(repo, ["worktree", "add", "-b", branch, path, base]);
+    return branch;
+  }
+  await git(repo, ["worktree", "prune"]).catch(() => "");
+  const holder = (await git(repo, ["worktree", "list", "--porcelain"]).catch(() => ""))
+    .split(/\r?\n\r?\n/)
+    .find((block) => /^branch refs\/heads\/(.+)$/m.exec(block)?.[1]?.trim() === branch);
+  const held = holder ? /^worktree (.+)$/m.exec(holder)?.[1]?.trim() : undefined;
+  if (held) {
+    const dirty = (await git(held, ["status", "--porcelain"]).catch(() => "?")).trim() !== "";
+    // `worktree remove` refuses a folder with changes or untracked files, so nothing unsaved can go.
+    const freed = !dirty && (await git(repo, ["worktree", "remove", held]).then(() => true, () => false));
+    if (!freed) {
+      for (let i = 2; i <= 20; i++) {
+        const other = `${branch}-${i}`;
+        if (await exists(other)) continue;
+        await git(repo, ["worktree", "add", "-b", other, path, base]);
+        return other;
+      }
+      throw new Error(`The branch ${branch} is in use by another work folder with changes, and every other name for it is taken.`);
+    }
+  }
+  const own = Number((await git(repo, ["rev-list", "--count", `${base}..refs/heads/${branch}`]).catch(() => "1")).trim()) || 0;
+  // Commits of its own: the earlier work continues there. None: start it again from the base (-B moves it).
+  await git(repo, own > 0 ? ["worktree", "add", path, branch] : ["worktree", "add", "-B", branch, path, base]);
+  return branch;
+}
+
+/**
  * Makes a session's worktree.
  *
  * @param folder - A folder inside the user's git checkout.
@@ -152,7 +201,7 @@ export async function createSessionWorktree(folder: string, name: string, git: G
   const branch = opts.branch ?? `kesher/${name}`;
   if (!worktreesRoot) await excludeWorktrees(repo, git);
   await mkdir(dirname(path), { recursive: true });
-  await git(repo, ["worktree", "add", "-b", branch, path, base]);
+  const onBranch = await addWorktreeOnBranch(git, repo, path, branch, base);
   // .worktreeinclude: ignored files (.env and the like) the new checkout needs.
   const want = opts.copyIncluded !== false && existsSync(join(repo, ".worktreeinclude")) ? await readFile(join(repo, ".worktreeinclude"), "utf8") : "";
   if (want.trim()) {
@@ -164,7 +213,7 @@ export async function createSessionWorktree(folder: string, name: string, git: G
       await copyFile(join(repo, f), to).catch(() => undefined);
     }
   }
-  return { repo, path, branch, base };
+  return { repo, path, branch: onBranch, base };
 }
 
 /** What a worktree holds that removing it would lose. */

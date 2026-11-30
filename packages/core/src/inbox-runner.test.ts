@@ -8,7 +8,7 @@ import { agent } from "@agentclientprotocol/sdk";
 import { INBOX_GIT_MISSING, type InboxTaskView } from "@kesher/shared";
 import { AcpAgent } from "./acp.js";
 import { modelAgent } from "./acp-models.test.js";
-import { TaskInbox, isQuotaError, rememberFail, nextInLineTitle, quotaUntil, requeueSearchFailures, searchRetryDue, SEARCH_RETRY_MS, type RunCmd } from "./inbox-runner.js";
+import { TaskInbox, isQuotaError, rememberFail, nextInLineTitle, quotaUntil, requeueBranchFailures, requeueSearchFailures, searchRetryDue, SEARCH_RETRY_MS, type RunCmd } from "./inbox-runner.js";
 import { DispatchLog, DispatchRuns } from "./dispatch-runs.js";
 import { TaskBoard } from "./task-board.js";
 import { Notifier, inboxAskButtons } from "./notify.js";
@@ -741,6 +741,21 @@ test("inbox: research that failed on an empty search before this update goes bac
   assert.deepEqual([tasks[0]!.status, tasks[0]!.retryAt, tasks[0]!.searchRetry, tasks[0]!.endedAt], ["deferred-quota", 99, "waiting", undefined]);
   assert.equal(searchRetryDue("Web search returned nothing (bing: x); no report written", undefined), true);
   assert.equal(searchRetryDue("429 RESOURCE_EXHAUSTED", undefined), false);
+});
+
+test("inbox: a start that failed on a left-over branch goes back in line once, by itself", () => {
+  const err = "Preparing worktree (new branch 'agy/c-1') fatal: a branch named 'agy/c-1' already exists";
+  const base = { title: "x", runBy: "antigravity", endedAt: 5 } as unknown as InboxTaskView;
+  const tasks = [
+    { ...base, id: "a", status: "waiting" as const, note: `Not started from the queue: ${err}` },
+    { ...base, id: "b", status: "failed" as const, runBy: "opencode" as const, note: `Could not make the work folder: ${err}` },
+    { ...base, id: "c", status: "waiting" as const, note: err, branchRetried: true },
+    { ...base, id: "d", status: "done" as const, note: err },
+    { ...base, id: "e", status: "failed" as const, note: "The agent changed no files." },
+  ];
+  assert.deepEqual(requeueBranchFailures(tasks), ["a", "b"]);
+  assert.deepEqual([tasks[1]!.status, tasks[1]!.branchRetried, tasks[1]!.endedAt], ["waiting", true, undefined]);
+  assert.deepEqual(requeueBranchFailures(tasks), [], "only once");
 });
 
 test("inbox: Gemini busy (503 overloaded) waits 15 minutes and tries once more, then succeeds", async () => {
