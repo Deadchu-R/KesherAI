@@ -83,6 +83,7 @@ const BatchImagesPage = lazy(() => import("./pages/BatchImages").then((m) => ({ 
 const MemoryPage = lazy(() => import("./pages/MemoryPage").then((m) => ({ default: m.MemoryPage })));
 const RemotePage = lazy(() => import("./pages/RemotePage").then((m) => ({ default: m.RemotePage })));
 const HealthPage = lazy(() => import("./pages/HealthPage").then((m) => ({ default: m.HealthPage })));
+const ResearchLibraryPage = lazy(() => import("./pages/ResearchLibraryPage").then((m) => ({ default: m.ResearchLibraryPage })));
 const LogsPage = lazy(() => import("./pages/LogsPage").then((m) => ({ default: m.LogsPage })));
 const CanvasPage = lazy(() => import("./pages/CanvasPage").then((m) => ({ default: m.CanvasPage })));
 const NodesPage = lazy(() => import("./pages/NodesPage").then((m) => ({ default: m.NodesPage })));
@@ -343,13 +344,14 @@ export function App() {
   else if (hash === "#/memory") page = <MemoryPage />;
   else if (hash === "#/health") page = <HealthPage />;
   else if (hash === "#/logs" || hash.startsWith("#/logs?")) page = <LogsPage />;
+  else if (hash === "#/research" || hash.startsWith("#/research/")) page = <ResearchLibraryPage key={hash} {...(hash.length > 11 ? { id: decodeURIComponent(hash.slice(11)) } : {})} />;
   else if (hash === "#/canvas" || hash.startsWith("#/canvas/")) page = <CanvasPage key={hash} {...(hash.length > 9 ? { id: hash.slice(9) } : {})} />;
   else if (hash === "#/remote") page = <RemotePage />;
   else if (hash === "#/nodes") page = <NodesPage />;
   else if (hash.split("?")[0] === "#/unreal") page = <UnrealPage key="unreal" />;
   else if (hash === "#/code") page = <CodeHome />;
   else if (hash === "#/self-work") page = <SelfWorkPage />;
-  else if (hash === "#/task-inbox" || hash.startsWith("#/task-inbox/")) page = <TaskInboxPage key={hash} {...(hash.length > 13 ? { id: decodeURIComponent(hash.slice(13)) } : {})} />;
+  else if (hash === "#/task-inbox" || hash === "#/task-inbox?research" || hash.startsWith("#/task-inbox/")) page = <TaskInboxPage key={hash} {...(hash.length > 13 ? { id: decodeURIComponent(hash.slice(13)) } : {})} />;
   else if (hash === "#/runs" || hash.startsWith("#/runs/")) page = <RunsPage {...(hash.length > 7 ? { id: decodeURIComponent(hash.slice(7)) } : {})} />;
   else if (hash === "#/tasks") page = <TasksPage />;
   else if (hash === "#/archived") page = <ArchivedPage />;

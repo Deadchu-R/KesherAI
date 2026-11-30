@@ -8,6 +8,7 @@
  */
 import { useEffect, useState } from "react";
 import { ResearchPrompt } from "../settings/GeminiReaderCard";
+import { ResearchTab } from "./ResearchTab";
 import { BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, defaultFamilyFor, type InboxModel, type ModelFamily, estimateTaskSteps, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxState, type InboxStatus, type InboxTaskView, type AntigravityQuota } from "@kesher/shared";
 import { api } from "../api";
 import { LocalAgentNotice } from "../LocalAgentNotice";
@@ -207,6 +208,8 @@ export function TaskInboxPage({ id }: { id?: string }) {
   const [s, setS] = useState<InboxState | null>(null);
   const [filter, setFilter] = useState<"all" | "open" | "waiting" | "running" | "ask" | "ended">("open");
   const [prov, setProv] = useState("");
+  /** Tasks or Research ("מחקרים": Gemini prompts to paste and their status, ResearchTab.tsx). */
+  const [view, setView] = useState<"tasks" | "research">(() => (location.hash.includes("research") ? "research" : "tasks"));
   const [adding, setAdding] = useState(false);
   const [chat, setChat] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -238,7 +241,14 @@ export function TaskInboxPage({ id }: { id?: string }) {
       load();
     }
   };
-  if (!s) return <div className="page"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1></div>;
+  const tabs = (
+    <div className="row wrap tinbox-views" role="tablist">
+      <button type="button" role="tab" aria-selected={view === "tasks"} className={`chip-text${view === "tasks" ? " on" : ""}`} onClick={() => setView("tasks")}>📥 {L("משימות", "Tasks")}</button>
+      <button type="button" role="tab" aria-selected={view === "research"} className={`chip-text${view === "research" ? " on" : ""}`} onClick={() => setView("research")}>🔬 {L("מחקרים", "Research")}</button>
+    </div>
+  );
+  if (view === "research") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<ResearchTab /></div>;
+  if (!s) return <div className="page"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}</div>;
   if (id) return <TaskPage id={id} state={s} act={act} busy={busy} run={runs.get(id)} />;
 
   // Open: everything not finished — waiting, queued, running, waiting for an answer, or put off until a model is free
@@ -281,6 +291,7 @@ export function TaskInboxPage({ id }: { id?: string }) {
         <button type="button" disabled={!s.settings.enabled} onClick={() => put({ paused: !s.settings.paused })}>{s.settings.paused ? L("▶ המשך", "▶ Resume") : L("⏸ השהה", "⏸ Pause")}</button>
         <button type="button" className="primary" onClick={() => setAdding(true)}>{L("＋ משימה", "＋ Task")}</button>
       </div>
+      {tabs}
       <DispatchBar s={s} put={put} onChat={() => setChat(true)} />
       <PausedStrip s={s} put={put} />
       {s.tasks.some((x) => x.failure) && <WhyTasksFail />}

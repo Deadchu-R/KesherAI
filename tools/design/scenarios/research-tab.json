@@ -1,0 +1,165 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-11-30T05:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/gemini-reader/prompts",
+   "method": "GET",
+   "json": {
+    "prompts": [
+     {
+      "id": 41,
+      "kind": "research",
+      "title": "KesherAI#41 Voice cloning for local TTS",
+      "topic": "Voice cloning for local TTS",
+      "ref": "t-voice",
+      "at": 1764475200000,
+      "prompt": "KesherAI#41 Voice cloning for local TTS\n\nResearch topic: Voice cloning for local TTS\n\nContext: KesherAI is an open-source, local-first AI app.\n\nOutput rule: Answer as a report... (kesher_submit_research)",
+      "status": "not-sent"
+     },
+     {
+      "id": 40,
+      "kind": "research",
+      "title": "KesherAI#40 GitHub OAuth device flow",
+      "topic": "GitHub OAuth device flow",
+      "at": 1764471600000,
+      "prompt": "KesherAI#40 GitHub OAuth device flow\n\nResearch topic: Voice cloning for local TTS\n\nContext: KesherAI is an open-source, local-first AI app.\n\nOutput rule: Answer as a report... (kesher_submit_research)",
+      "status": "scheduled"
+     },
+     {
+      "id": 39,
+      "kind": "research",
+      "title": "KesherAI#39 Shared travel key",
+      "topic": "Shared travel key",
+      "at": 1764468000000,
+      "prompt": "KesherAI#41 Voice cloning for local TTS\n\nResearch topic: Voice cloning for local TTS\n\nContext: KesherAI is an open-source, local-first AI app.\n\nOutput rule: Answer as a report... (kesher_submit_research)",
+      "status": "sent"
+     },
+     {
+      "id": 38,
+      "kind": "research",
+      "title": "KesherAI#38 Image cost per provider",
+      "topic": "Image cost per provider",
+      "at": 1764464400000,
+      "prompt": "KesherAI#41 Voice cloning for local TTS\n\nResearch topic: Voice cloning for local TTS\n\nContext: KesherAI is an open-source, local-first AI app.\n\nOutput rule: Answer as a report... (kesher_submit_research)",
+      "status": "done",
+      "file": "gemini-2026-11-29-image-cost.md"
+     }
+    ],
+    "next": 41
+   }
+  },
+  {
+   "url": "**/api/gemini-reader/chats",
+   "method": "GET",
+   "json": {
+    "chats": [
+     {
+      "id": "a1b2c3d4e5",
+      "title": "KesherAI#40 GitHub OAuth device flow",
+      "reqId": 40,
+      "at": 1764471600000,
+      "scheduled": true,
+      "status": "scheduled"
+     },
+     {
+      "id": "f6g7h8i9j0",
+      "title": "KesherAI#38 Image cost per provider",
+      "reqId": 38,
+      "at": 1763600000000,
+      "file": "gemini-2026-11-29-image-cost.md",
+      "status": "done",
+      "hint": "saved-old"
+     },
+     {
+      "id": "k1l2m3n4o5",
+      "title": "KesherAI#38 Image cost per provider",
+      "reqId": 38,
+      "at": 1763500000000,
+      "status": "done",
+      "hint": "duplicate"
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/research",
+   "method": "GET",
+   "json": {
+    "items": [
+     {
+      "id": "gemini-2026-11-29-image-cost",
+      "title": "Image cost per provider",
+      "date": "2026-11-29",
+      "source": "reader",
+      "tasks": 4,
+      "summary": "OpenAI bills 32 px patches, Gemini a flat token count per image; a cost table per provider and what KesherAI should show before sending."
+     },
+     {
+      "id": "gemini-2026-11-28-mcp-oauth",
+      "title": "Remote MCP with OAuth",
+      "date": "2026-11-28",
+      "source": "connector",
+      "tasks": 6,
+      "summary": "OAuth 2.1 with PKCE and dynamic client registration is what remote MCP servers expect; steps for KesherAI's connector."
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/research/gemini-2026-11-29-image-cost",
+   "method": "GET",
+   "json": {
+    "id": "gemini-2026-11-29-image-cost",
+    "title": "Image cost per provider",
+    "date": "2026-11-29",
+    "source": "reader",
+    "tasks": 4,
+    "summary": "OpenAI bills 32 px patches, Gemini a flat token count per image; a cost table per provider and what KesherAI should show before sending.",
+    "text": "# Image cost per provider\n\nSource: Gemini scheduled action, read by KesherAI on 2026-11-29.\n\nOpenAI bills 32 px patches ([docs](https://platform.openai.com/docs)).\n\nTasks:\n- S: show the cost before sending\n- M: per-provider table",
+    "prompts": [
+     38
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "TasksResearchTab",
+   "title": "משימות › מחקרים: בקשות להדבקה (העתק / עם תזמון), סטטוס לכל בקשה, צ'אטים של Gemini והמלצות מחיקה",
+   "route": "#/task-inbox?research",
+   "height": {
+    "desktop": 1700,
+    "phone": 2600
+   },
+   "steps": [
+    {
+     "wait": ".research-tab"
+    },
+    {
+     "waitMs": 800
+    }
+   ]
+  },
+  {
+   "id": "ResearchLibrary",
+   "title": "ספריית מחקרים: רשימה עם תאריך, מקור, משימות וסיכום, וחיפוש",
+   "route": "#/research",
+   "steps": [
+    {
+     "wait": ".research-item"
+    }
+   ]
+  },
+  {
+   "id": "ResearchReport",
+   "title": "ספריית מחקרים: דוח מלא עם מקורות כקישורים",
+   "route": "#/research/gemini-2026-11-29-image-cost",
+   "steps": [
+    {
+     "wait": ".research-body"
+    }
+   ]
+  }
+ ]
+}

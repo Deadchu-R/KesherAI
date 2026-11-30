@@ -5384,3 +5384,12 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .rbrowser-tab-count { flex: none; min-width: 20px; height: 20px; padding: 0 4px; border: 1.5px solid currentColor; border-radius: 5px; font-size: .8em; font-weight: 700; line-height: 17px; text-align: center; }
 .rbrowser-tab-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rbrowser-watch { margin: 4px 10px 0; padding: 6px 10px; border-radius: 8px; background: rgba(79,140,255,.14); border: 1px solid rgba(79,140,255,.5); }
+
+/* Tasks › Research and the research library (ResearchTab.tsx, ResearchLibraryPage.tsx): fits a 390 px phone. */
+.research-text { white-space: pre-wrap; word-break: break-word; max-height: 16rem; overflow: auto; font-size: 0.85em; margin: 0; }
+.research-next { outline: 2px solid var(--accent, #6aa0ff); }
+.research-del { border-inline-start: 3px solid var(--warn, #d9a400); }
+.research-hint { color: var(--warn, #d9a400); }
+.research-item { text-decoration: none; color: inherit; }
+.research-body { overflow-wrap: anywhere; }
+.research-st-done { color: var(--ok, #3fb950); }

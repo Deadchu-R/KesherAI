@@ -5,6 +5,7 @@ import type { AgentTool } from "@kesher/agent";
 import { researchKey, type ResearchSubmission } from "@kesher/shared";
 import { askJson } from "./ask-json.js";
 import { slugOf } from "./task-inbox.js";
+import { deleteHints, nextPrompt, promptIdOf, promptStatus, type ChatRecord, type DeleteHint, type PromptStatus } from "./research-status.js";
 import type { AskJson } from "./tool-router.js";
 import { pageLinks, type PageRead } from "./travel/site-read.js";
 
@@ -73,6 +74,10 @@ interface ChatMemo {
    * saves only its new lines. Missing in older files: the whole text is saved once, then this is kept.
    */
   lines?: string[];
+  /** Only Gemini's scheduling confirmation was read so far (the research tab's "scheduled"). */
+  scheduled?: boolean;
+  /** The report file saved from it (the research tab's "done" and its link to the library). */
+  file?: string;
 }
 
 /**
@@ -152,6 +157,8 @@ interface ReaderSaved {
   connector?: { lastAt: number; count: number; lastTitle: string };
   /** One-time clean-ups already done (e.g. {@link STALE_FIX}). */
   fixes?: string[];
+  /** The owner's marks on recognised chats (research tab): deleted by hand in Gemini, or keep. By chat id. */
+  marks?: Record<string, "deleted" | "keep">;
   /** Hashes of the last 20 saved reports (the content check: a report saved before is never saved again for another chat). */
   reportHashes?: string[];
 }
@@ -1110,6 +1117,80 @@ export class GeminiReader {
   }
 
   /**
+   * The recognised KesherAI chats (read ones and those matched by their first message): ids, effective titles and
+   * state only. Personal chats are never in it (the reader keeps only their id and time, without a title).
+   */
+  async chatRecords(): Promise<ChatRecord[]> {
+    await this.load();
+    const marks = this.saved.marks ?? {};
+    const out = new Map<string, ChatRecord>();
+    const add = (id: string, title: string, at: number, extra: Partial<ChatRecord> = {}) => {
+      const reqId = promptIdOf(title);
+      out.set(id, { id, title: title.slice(0, 200), at, ...(reqId !== undefined ? { reqId } : {}), ...extra, ...(marks[id] ? { mark: marks[id] } : {}) });
+    };
+    for (const [id, p] of Object.entries(this.saved.probed)) if (p.as) add(id, p.as, p.at);
+    for (const [id, m] of Object.entries(this.saved.chats)) add(id, m.title, m.readAt, { ...(m.scheduled && !m.file ? { scheduled: true } : {}), ...(m.file ? { file: m.file } : {}) });
+    return [...out.values()].sort((a, b) => b.at - a.at);
+  }
+
+  /**
+   * The research tab's prompts: every generated prompt with its full text (rebuilt from its id and topic) and status.
+   *
+   * @returns Newest first, with the next prompt to send after a done one.
+   */
+  async promptList(): Promise<{ prompts: Array<{ id: number; kind: "research" | "plan"; title: string; topic: string; ref?: string; at: number; prompt: string; status: PromptStatus; file?: string }>; next?: number }> {
+    await this.load();
+    const chats = await this.chatRecords();
+    const lay = this.layout(await this.target());
+    const rule = outputRuleFrom(await readFile(join(dirname(lay.log), "GEMINI_RESEARCH_PROMPTS.md"), "utf8").catch(() => ""));
+    const prompts = Object.values(this.saved.requests).map((r) => {
+      const status = promptStatus(r, chats);
+      const file = r.file ?? chats.find((c) => c.reqId === r.id && c.file)?.file;
+      return { id: r.id, kind: r.kind, title: r.title, topic: r.topic, ...(r.ref ? { ref: r.ref } : {}), at: r.at, prompt: buildPrompt({ id: r.id, kind: r.kind, topic: r.topic, rule }).prompt, status, ...(file ? { file } : {}) };
+    }).sort((a, b) => b.id - a.id);
+    const next = nextPrompt(prompts);
+    return { prompts, ...(next !== undefined ? { next } : {}) };
+  }
+
+  /**
+   * The recognised chats for the research tab, each with its prompt's status and a delete suggestion when there is one.
+   *
+   * @param days - How old a saved chat must be before it is suggested for deleting.
+   */
+  async chatList(days = 7): Promise<Array<ChatRecord & { status: PromptStatus; hint?: DeleteHint["reason"] }>> {
+    const chats = await this.chatRecords();
+    const done = new Set(Object.values(this.saved.requests).filter((r) => r.status === "done").map((r) => r.id));
+    for (const c of chats) if (c.file && c.reqId !== undefined) done.add(c.reqId);
+    const hints = new Map(deleteHints(chats, done, this.now(), days).map((h) => [h.id, h.reason]));
+    return chats.map((c) => {
+      const req = c.reqId !== undefined ? this.saved.requests[String(c.reqId)] : undefined;
+      const status: PromptStatus = c.file || (c.reqId !== undefined && done.has(c.reqId) && !c.scheduled) ? "done" : c.scheduled ? (req?.status === "done" ? "done" : "scheduled") : "sent";
+      const hint = hints.get(c.id);
+      return { ...c, status, ...(hint ? { hint } : {}) };
+    });
+  }
+
+  /**
+   * The owner's mark on a recognised chat: "deleted" (removed by hand in Gemini) or "keep" (no delete suggestion).
+   *
+   * @param id - The chat's id.
+   * @param mark - The mark.
+   */
+  async markChat(id: string, mark: unknown): Promise<void> {
+    await this.load();
+    if (mark !== "deleted" && mark !== "keep") throw new Error("mark must be deleted or keep.");
+    if (!(await this.chatRecords()).some((c) => c.id === id)) throw new Error("Not a recognised KesherAI chat.");
+    this.saved.marks = { ...(this.saved.marks ?? {}), [id]: mark };
+    await this.save();
+  }
+
+  /** The folder the saved reports are in (the library reads it). */
+  async researchDir(): Promise<string> {
+    await this.load();
+    return this.layout(await this.target()).research;
+  }
+
+  /**
    * Reads one chat the way a run does (its own tab, its address, the scoped conversation) and shows only its address,
    * the first two lines of its first message and one line per answer. Read-only: nothing is saved or remembered.
    *
@@ -1661,7 +1742,7 @@ export class GeminiReader {
     // Gemini's "I scheduled it" answer, the report comes later (here or in a new chat): remembered, so only what comes
     // after it is saved; looked at again each run (the chat's hash changes when an answer is added).
     if (scheduleConfirmation(latestAnswer(page, c.title))) {
-      this.saved.chats[c.id] = { title: c.title, readAt: this.now(), hash, ...(isPlan ? {} : { lines: newLines(text, memo?.lines).lines }) };
+      this.saved.chats[c.id] = { title: c.title, readAt: this.now(), hash, scheduled: true, ...(isPlan ? {} : { lines: newLines(text, memo?.lines).lines }) };
       return undefined;
     }
     if (isPlan) {
@@ -1689,7 +1770,8 @@ export class GeminiReader {
     const line = await this.saveResearch(c.title, fresh.text, signal);
     this.runReports.add(rh);
     this.saved.reportHashes = [...(this.saved.reportHashes ?? []), rh].slice(-20);
-    if (line !== undefined || memo) this.saved.chats[c.id] = { title: c.title, readAt: this.now(), hash, lines: fresh.lines };
+    const savedFile = this.saved.results.at(-1)?.file;
+    if (line !== undefined || memo) this.saved.chats[c.id] = { title: c.title, readAt: this.now(), hash, lines: fresh.lines, ...(savedFile ? { file: savedFile } : memo?.file ? { file: memo.file } : {}) };
     return line;
   }
 

@@ -7,6 +7,14 @@ import type { FastifyInstance } from "fastify";
 import type { GeminiReader } from "../gemini-reader.js";
 import type { HubClient } from "../hub-client.js";
 import { isLocalRequest } from "../auth.js";
+import { readdir, readFile, stat } from "node:fs/promises";
+import { join } from "node:path";
+import { LIBRARY_ID, libraryEntry, type LibraryEntry } from "../research-status.js";
+
+/** Files in the research folder that are not reports. */
+const NOT_REPORTS = /^(?:RESEARCH_LOG|WORK_LIST|PLAN_SUGGESTIONS|GEMINI_RESEARCH_PROMPTS|BACKLOG|README)\.md$/i;
+/** The library's entries, by file name and its change time (the summary is made once per version of a report). */
+const libraryCache = new Map<string, { mtime: number; entry: LibraryEntry }>();
 
 /**
  * @param app - Fastify instance.
@@ -61,6 +69,50 @@ export async function geminiReaderRoutes(app: FastifyInstance, reader: GeminiRea
     } catch (e) {
       return reply.code(400).send({ error: (e as Error).message });
     }
+  });
+  // The research tab (Tasks › Research): prompts with their full text and status, a new one, the recognised chats with
+  // delete suggestions (KesherAI never deletes in Gemini; the owner deletes by hand and marks it here).
+  app.get("/api/gemini-reader/prompts", async () => reader.promptList());
+  app.post<{ Body: { topic?: unknown; ref?: unknown } }>("/api/gemini-reader/prompts", async (req, reply) => {
+    try {
+      return await reader.makePrompt({ topic: req.body?.topic, ...(req.body?.ref !== undefined ? { ref: req.body.ref } : {}) });
+    } catch (e) {
+      return reply.code(400).send({ error: (e as Error).message });
+    }
+  });
+  app.get("/api/gemini-reader/chats", async () => ({ chats: await reader.chatList() }));
+  app.post<{ Params: { id: string }; Body: { mark?: unknown } }>("/api/gemini-reader/chats/:id/mark", async (req, reply) => {
+    try {
+      await reader.markChat(req.params.id, req.body?.mark);
+      return { ok: true };
+    } catch (e) {
+      return reply.code(400).send({ error: (e as Error).message });
+    }
+  });
+  // The research library (#/research): every saved report (read from Gemini or sent through the connector).
+  app.get("/api/research", async () => {
+    const dir = await reader.researchDir();
+    const names = (await readdir(dir).catch(() => [] as string[])).filter((n) => n.endsWith(".md") && !NOT_REPORTS.test(n) && LIBRARY_ID.test(n.slice(0, -3)));
+    const items: LibraryEntry[] = [];
+    for (const n of names.slice(-500)) {
+      const mtime = await stat(join(dir, n)).then((x) => x.mtimeMs, () => 0);
+      const hit = libraryCache.get(n);
+      if (hit && hit.mtime === mtime) { items.push(hit.entry); continue; }
+      const text = await readFile(join(dir, n), "utf8").catch(() => "");
+      const entry = libraryEntry(n.slice(0, -3), text);
+      libraryCache.set(n, { mtime, entry });
+      items.push(entry);
+    }
+    return { items: items.sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)) };
+  });
+  app.get<{ Params: { id: string } }>("/api/research/:id", async (req, reply) => {
+    const id = req.params.id;
+    if (!LIBRARY_ID.test(id) || id.includes("..")) return reply.code(400).send({ error: "Bad report id." });
+    const dir = await reader.researchDir();
+    const text = await readFile(join(dir, `${id}.md`), "utf8").catch(() => undefined);
+    if (text === undefined) return reply.code(404).send({ error: "No such report." });
+    const prompts = (await reader.promptList()).prompts.filter((p) => p.file && p.file.replace(/^.*\//, "").replace(/\.md$/, "") === id).map((p) => p.id);
+    return { ...libraryEntry(id, text), text: text.slice(0, 200_000), prompts };
   });
   // Starts the read and answers at once; the card polls the state (a read takes a minute).
   app.post("/api/gemini-reader/run", async () => {

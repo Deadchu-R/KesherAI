@@ -100,6 +100,7 @@ export const APP_PAGES: Readonly<Record<string, { he: string; en: string }>> = {
   usage: { he: "שימוש", en: "Usage" },
   health: { he: "בריאות המערכת", en: "Health" },
   logs: { he: "יומן", en: "Logs" },
+  research: { he: "מחקרים", en: "Research" },
   updates: { he: "עדכונים", en: "Updates" },
   downloads: { he: "הורדות", en: "Downloads" },
   "task-inbox": { he: "תיבת משימות", en: "Task inbox" },

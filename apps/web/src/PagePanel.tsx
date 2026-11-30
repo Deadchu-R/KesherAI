@@ -12,6 +12,8 @@ const APP_VIEW = {
   usage: lazy(() => import("./pages/Usage").then((m) => ({ default: m.UsagePage }))),
   health: lazy(() => import("./pages/HealthPage").then((m) => ({ default: m.HealthPage }))),
   logs: lazy(() => import("./pages/LogsPage").then((m) => ({ default: m.LogsPage }))),
+  // The research library (saved Gemini reports), the same page inside the chat.
+  research: lazy(() => import("./pages/ResearchLibraryPage").then((m) => ({ default: m.ResearchLibraryPage }))),
   updates: lazy(() => import("./pages/UpdatesPage").then((m) => ({ default: m.UpdatesPage }))),
   downloads: lazy(() => import("./pages/DownloadsPage").then((m) => ({ default: m.DownloadsPage }))),
   // The task inbox with the dispatcher (rank, reason, "why?", its chat): the same page, inside the chat.
