@@ -65,6 +65,12 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
   (7/9), 03-06 worst (0/5); availability ~61%, runs ~23% done. By-hour card + hour-aware dispatcher: r-20261129-07.
 
 ## Order of work by whole categories (Roee 28.11 11:42)
+**Roee 30.11 16:04 — moved to the top, before 1:**
+0a. **Autonomy** (most important): research queue fills itself (loop 5/5), updates install themselves by component (4/5),
+    self-release from dry-run to real, GitHub sign-in on the PC so PRs/auto-merge run (blocked: "No GitHub account is
+    connected" — Roee signs in once in Settings › GitHub), Deep Research reports read from the chat, visible agent overlay.
+0b. **Remote control of the PC with several monitors** (was far future): pick a monitor, switch, the phone sees and drives it.
+0c. **Approvals from a watch** (Wear OS, was far future): approve / deny / run from the watch.
 Finish one category, release it as a set, then the next. PC agents take the small items of the category in progress.
 1. **Check what shipped today** (0.6.511): chat checks re-run (was 11/15), web search re-timed (was 37 s / error),
    every in-chat tool tried on the real phone over remote, 3D part tap with a GPU, real video playback.
@@ -759,10 +765,10 @@ Every area below is its own `## Backlog:` section (one line per feature; ✅ = a
 - ✅ Project index: code_map, find_symbol, find_assets cached by file time (FUTURE_FEATURES)
 
 ## Backlog: Far future
-- ⬜ Remote control of the computer with several monitors, as a plugin (like Google Remote Desktop) not built
+- ⬜ Remote control of the computer with several monitors, as a plugin (like Google Remote Desktop) not built → moved up to 0b/0c (30.11)
 - ⬜ Anyone can host their own hub from KesherAI's hub builder, after the builder exists not built
 - ⬜ Live avatar instead of the camera in video calls, with a warning to the user not built
-- ⬜ Approvals from a Wear OS watch not built
+- ⬜ Approvals from a Wear OS watch not built → moved up to 0b/0c (30.11)
 - ⬜ Paid models fully supported for other users (not needed for himself) not built
 
 ### Roee's answers for the night of 2026-11-20 (22:46)
