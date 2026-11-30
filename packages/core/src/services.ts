@@ -246,6 +246,8 @@ export interface KesherServices {
   semantic: Semantic;
   /** The pool of small models on the processor (watchdog, translator, embeddings): server/build-cpu-pool.ts. */
   cpuModels?: import("./server/build-cpu-pool.js").CpuModels;
+  /** The benchmark of the small CPU models together, with the GPU model (cpu-bench.ts). */
+  cpuBench?: import("./server/build-cpu-bench.js").CpuBench;
   /** Reads Gemini's scheduled research chats and saves them (gemini-reader.ts). */
   geminiReader?: import("./gemini-reader.js").GeminiReader;
   /** Screen designs Gemini sent through its connector, rendered for review (design-proposals.ts). */

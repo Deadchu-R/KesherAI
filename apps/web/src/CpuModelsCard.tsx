@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { benchLines, type BenchView } from "./cpu-bench-view";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -89,6 +90,7 @@ export function CpuModelsCard() {
           </li>
         ))}
       </ul>
+      <CpuBench />
       <details>
         <summary>{L("הגדרות", "Settings")}</summary>
         <div className="stack cpu-settings">
@@ -124,5 +126,41 @@ export function CpuModelsCard() {
         </div>
       </details>
     </section>
+  );
+}
+
+/**
+ * "Measure the three together" (core cpu-bench.ts): the conductor, the translator and the task watch at once while the
+ * GPU model writes. A tap starts it (it loads the models, about a minute); the last result stays shown. Phone too.
+ */
+function CpuBench() {
+  const [res, setRes] = useState<BenchView | undefined>();
+  const [running, setRunning] = useState(false);
+  useEffect(() => {
+    void api<{ running: boolean; result?: BenchView }>("/api/cpu-pool/bench").then((b) => {
+      setRunning(b.running);
+      setRes(b.result);
+    }, () => undefined);
+  }, []);
+  const run = () => {
+    setRunning(true);
+    void api<{ result: BenchView }>("/api/cpu-pool/bench", { method: "POST" })
+      .then((b) => setRes(b.result), (e: Error) => toast(e.message))
+      .finally(() => setRunning(false));
+  };
+  const he = getLocale() === "he";
+  return (
+    <div className="stack cpu-bench">
+      <div className="row wrap">
+        <span className="grow small">{L("מדידה: שלושת המודלים הקטנים יחד, בזמן שמודל כרטיס המסך עונה", "Measure: the three small models together, while the GPU model answers")}</span>
+        <button type="button" className="small" disabled={running} onClick={run}>{running ? L("מודד… (כדקה)", "Measuring… (about a minute)") : L("למדוד", "Measure")}</button>
+      </div>
+      {res && (
+        <ul className="small muted cpu-bench-lines" aria-label={L("תוצאות המדידה", "Measurement results")}>
+          {benchLines(res, he).map((t, i) => <li key={i} dir="auto">{t}</li>)}
+          <li className="muted">{new Date(res.at).toLocaleString(he ? "he-IL" : "en-GB", { dateStyle: "short", timeStyle: "short" })}</li>
+        </ul>
+      )}
+    </div>
   );
 }

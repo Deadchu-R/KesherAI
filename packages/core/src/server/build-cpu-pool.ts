@@ -301,6 +301,8 @@ export interface CpuModels {
   enabled(): boolean;
   /** A chat completion on a role's model through the pool's queue; the answer text. With `schema`, held to that JSON schema. */
   complete(role: CpuRole, messages: CpuMessage[], o: { maxTokens?: number; temperature?: number; schema?: Record<string, unknown> }, signal?: AbortSignal): Promise<string>;
+  /** The same as {@link complete}, with the tokens written and the engine's own writing speed (for the benchmark). */
+  completeUsage(role: CpuRole, messages: CpuMessage[], o: { maxTokens?: number; temperature?: number; schema?: Record<string, unknown> }, signal?: AbortSignal): Promise<{ text: string; tokens: number; perSecond?: number }>;
   /**
    * The role the chat gate's jobs run on: `chat` when the gate's model is the same file as the chat role's (one copy
    * of the 2B serves both, as the WORK_LIST asks), else its own `gate` role. Undefined when it has no model here.
@@ -412,16 +414,19 @@ export async function buildCpuModels(p: {
       if (!res.ok) throw new Error(`The ${role} model answered ${res.status}`);
       return read(await res.json(), ctx.report);
     }, signal);
+  const completeUsage: CpuModels["completeUsage"] = (role, messages, o, signal) =>
+    call(role, "/chat/completions", { messages, temperature: o.temperature ?? 0.2, ...(o.maxTokens ? { max_tokens: o.maxTokens } : {}), chat_template_kwargs: { enable_thinking: false }, ...(o.schema ? { response_format: { type: "json_schema", json_schema: { name: "answer", schema: o.schema } } } : {}) }, signal, (json, report) => {
+      const j = json as { choices?: Array<{ message?: { content?: string } }>; usage?: { completion_tokens?: number }; timings?: { predicted_per_second?: number } };
+      if (j.usage?.completion_tokens) report(j.usage.completion_tokens);
+      const perSecond = j.timings?.predicted_per_second;
+      return { text: j.choices?.[0]?.message?.content ?? "", tokens: j.usage?.completion_tokens ?? 0, ...(perSecond ? { perSecond } : {}) };
+    });
   return {
     pool,
     kind: () => backend.kind,
     enabled: () => cfg().enabled,
-    complete: (role, messages, o, signal) =>
-      call(role, "/chat/completions", { messages, temperature: o.temperature ?? 0.2, ...(o.maxTokens ? { max_tokens: o.maxTokens } : {}), chat_template_kwargs: { enable_thinking: false }, ...(o.schema ? { response_format: { type: "json_schema", json_schema: { name: "answer", schema: o.schema } } } : {}) }, signal, (json, report) => {
-        const j = json as { choices?: Array<{ message?: { content?: string } }>; usage?: { completion_tokens?: number } };
-        if (j.usage?.completion_tokens) report(j.usage.completion_tokens);
-        return j.choices?.[0]?.message?.content ?? "";
-      }),
+    complete: (role, messages, o, signal) => completeUsage(role, messages, o, signal).then((r) => r.text),
+    completeUsage,
     embed: (input, signal) =>
       call("embeddings", "/embeddings", { input }, signal, (json, report) => {
         const j = json as { data?: Array<{ index?: number; embedding: number[] }>; usage?: { prompt_tokens?: number } };

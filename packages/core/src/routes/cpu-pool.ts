@@ -46,6 +46,21 @@ export async function cpuPoolRoutes(app: FastifyInstance, s: KesherServices): Pr
     return view();
   });
 
+  /**
+   * The benchmark of the three small CPU models together while the GPU model writes (cpu-bench.ts): tokens a second
+   * each alone and together, the GPU model's slow-down, and the memory they take. It loads models, so it is asked
+   * for by a tap (this computer or the paired phone), never by itself; GET gives the last result.
+   */
+  app.get("/api/cpu-pool/bench", async () => s.cpuBench?.last() ?? { running: false });
+  app.post("/api/cpu-pool/bench", async (_req, reply) => {
+    if (!s.cpuBench) return reply.code(503).send({ error: "The CPU models are not available here." });
+    try {
+      return { running: false, result: await s.cpuBench.run() };
+    } catch (e) {
+      return reply.code(409).send({ error: (e as Error).message });
+    }
+  });
+
   /** Unloads one role's model now (when it is not answering). */
   app.post<{ Body: { role?: string } }>("/api/cpu-pool/unload", async (req, reply) => {
     const role = req.body?.role as CpuRole;

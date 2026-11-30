@@ -1,0 +1,197 @@
+{
+ "group": "המחשב · Computer",
+ "now": "2026-11-29T10:00:00Z",
+ "boards": [
+  {
+   "id": "CpuBenchTogether",
+   "title": "מודלים על המעבד › למדוד: שלושת המודלים הקטנים יחד בזמן שמודל כרטיס המסך עונה — tok/s לבד וביחד, האטת כרטיס המסך וזיכרון (גם בטלפון)",
+   "titleEn": "CPU models › Measure: the three small models together while the GPU model answers — tok/s alone and together, the GPU slow-down and memory (phone too)",
+   "route": "#/health",
+   "height": {
+    "desktop": 1150,
+    "phone": 1500
+   },
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "mocks": [
+    {
+     "url": "**/api/pc-health*",
+     "json": {
+      "reading": {
+       "at": "2026-11-29T10:00:00Z",
+       "drives": [
+        {
+         "name": "C:",
+         "freeBytes": 214748364800,
+         "totalBytes": 1099511627776
+        }
+       ],
+       "kesher": [
+        {
+         "name": "models",
+         "bytes": 34359738368
+        }
+       ],
+       "windowsOld": false,
+       "restartPending": false,
+       "startup": [],
+       "ram": {
+        "usedBytes": 34359738368,
+        "totalBytes": 103079215104
+       },
+       "cpu": {
+        "percent": 34,
+        "temp": 71
+       },
+       "gpus": [
+        {
+         "name": "NVIDIA GeForce RTX 3090",
+         "temp": 52,
+         "memUsedBytes": 4294967296,
+         "memTotalBytes": 25769803776
+        }
+       ],
+       "uptimeHours": 14.2
+      },
+      "items": []
+     }
+    },
+    {
+     "url": "**/api/guard",
+     "json": {
+      "config": {
+       "enabled": true,
+       "maxCpuPercent": 85,
+       "maxCpuTemp": 90,
+       "resumeCpuTemp": 80
+      },
+      "system": {
+       "cpu": 34,
+       "cpuTemp": 71
+      },
+      "cpuStage": "ok"
+     }
+    },
+    {
+     "url": "**/api/cpu-temp",
+     "json": {
+      "supported": true,
+      "installed": true,
+      "running": true,
+      "version": "0.9.6",
+      "task": true
+     }
+    },
+    {
+     "url": "**/api/cpu-pool",
+     "json": {
+      "available": true,
+      "roles": [
+       {
+        "role": "watchdog",
+        "model": "Qwen3.5-2B-Q4_K_M",
+        "state": "loaded",
+        "threads": 4,
+        "queued": 0,
+        "ramMb": 1900
+       },
+       {
+        "role": "embeddings",
+        "model": "Qwen3-Embedding-0.6B-Q8_0",
+        "state": "loaded",
+        "threads": 2,
+        "queued": 0,
+        "ramMb": 700
+       }
+      ],
+      "threadsBudget": 14,
+      "throttle": "none",
+      "settings": {
+       "enabled": true,
+       "maxGenerating": 2,
+       "ramBudgetMb": 8192,
+       "idleWatchdog": 5,
+       "idleChat": 10,
+       "pinCcd": true,
+       "translatorDevice": "cpu"
+      },
+      "engine": "router",
+      "pinnable": true,
+      "running": 1,
+      "maxGenerating": 2,
+      "ramUsedMb": 2600,
+      "ramBudgetMb": 8192
+     }
+    },
+    {
+     "url": "**/api/faults",
+     "json": []
+    },
+    {
+     "url": "**/api/cpu-pool/bench",
+     "json": {
+      "running": false,
+      "result": {
+       "at": {
+        "$agoMs": "3m"
+       },
+       "ms": 74000,
+       "roles": [
+        {
+         "role": "chat",
+         "label": "conductor",
+         "firstMs": 2100,
+         "alone": 38.4,
+         "together": 21.7
+        },
+        {
+         "role": "translator",
+         "label": "translator",
+         "firstMs": 3400,
+         "alone": 19.2,
+         "together": 12.8
+        },
+        {
+         "role": "watchdog",
+         "label": "task-watch",
+         "firstMs": 300,
+         "alone": 41.0,
+         "together": 23.5
+        }
+       ],
+       "gpu": {
+        "alone": 62.3,
+        "together": 57.9
+       },
+       "ram": {
+        "freeBeforeMb": 41200,
+        "freeLowestMb": 35800,
+        "usedMb": 5400,
+        "poolMb": 5100
+       }
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".cpu-bench-lines"
+    },
+    {
+     "scroll": ".cpu-bench"
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".cpu-bench-lines"
+    },
+    {
+     "scroll": ".cpu-bench"
+    }
+   ]
+  }
+ ]
+}

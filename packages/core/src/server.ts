@@ -80,6 +80,7 @@ import { buildAutonomy, buildTaskInbox, inboxHelpers } from "./server/build-inbo
 import { resolveWorktreesDir, setWorktreesRoot } from "./session-worktrees.js";
 import { buildWatchdog } from "./server/build-watchdog.js";
 import { buildCpuModels } from "./server/build-cpu-pool.js";
+import { buildCpuBench } from "./server/build-cpu-bench.js";
 import type { CpuRole } from "./cpu-pool.js";
 import { buildGate } from "./server/build-gate.js";
 import { GameWatch } from "./game-watch.js";
@@ -781,6 +782,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       log: (line) => console.info(`[cpu-pool] ${line}`),
     });
     services.cpuModels = cpuModels;
+    // The three small CPU models together while the GPU model writes (PC Health › CPU models › Measure).
+    services.cpuBench = buildCpuBench({ cpu: () => services.cpuModels, engine });
     // The chat gate (gate/chat-gate.ts) on the pool's gate role; nothing changes in a chat until `gate.on`.
     services.conversations.gate = buildGate({ config, cpu: cpuModels, guard, engine: () => engine.status(), lightProfile: () => services.lightProfile, translator: () => services.translator, scheduledFile: join(paths.root, "gate-scheduled.json"), log: (line) => console.info(`[gate] ${line}`) });
     // Plan steps scheduled for later come back with the app (and show in the Scheduled list again).
