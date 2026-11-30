@@ -175,8 +175,14 @@ export class SavedTravel {
   /**
    * @param file - `travel-saved.json`.
    * @param now - The clock (tests).
+   * @param toIls - Converts a price to shekels (ECB rate), so cards saved in another currency compare in ₪; undefined
+   *   when the rate is not known (the card keeps its own currency).
    */
-  constructor(private readonly file: string, private readonly now: () => number = Date.now) {}
+  constructor(
+    private readonly file: string,
+    private readonly now: () => number = Date.now,
+    private readonly toIls?: (amount: number, currency: string) => Promise<number | undefined>,
+  ) {}
 
   private load(): Promise<void> {
     this.ready ??= readFile(this.file, "utf8").then(
@@ -218,6 +224,10 @@ export class SavedTravel {
   async add(body: unknown): Promise<SavedItem | string> {
     const c = cleanSaved(body);
     if ("error" in c) return c.error;
+    if (c.card.ils === undefined) {
+      const ils = c.card.currency === "ILS" ? c.card.price : await this.toIls?.(c.card.price, c.card.currency).catch(() => undefined);
+      if (ils !== undefined && Number.isFinite(ils) && ils > 0) c.card.ils = Math.round(ils);
+    }
     await this.load();
     const same = this.list.find((x) => x.kind === c.kind && x.title === c.title && x.card.name === c.card.name && x.card.source === c.card.source && x.card.out?.depart === c.card.out?.depart && x.card.back?.depart === c.card.back?.depart);
     if (same) {

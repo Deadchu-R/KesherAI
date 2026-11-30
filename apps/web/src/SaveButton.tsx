@@ -2,9 +2,10 @@ import { useState } from "react";
 import { api } from "./api";
 import { toast } from "./library";
 import { L } from "./travel-ui";
-import { flightSaveBody, staySaveBody } from "./travel-save-body";
+import { flightSaveBody, staySaveBody, tourSaveBody } from "./travel-save-body";
 import type { FlightRowData, FlightRowsData } from "./flight-filters";
 import type { StayCardData, StaysData } from "./stays-surface";
+import type { TourCardData, ToursData } from "./tours-surface";
 
 /**
  * "☆ Save" for a card: saves through `POST /api/travel/saved` (computer and phone, in the page and in the chat).
@@ -26,4 +27,9 @@ export function SaveFlight({ r, data }: { r: FlightRowData; data: Pick<FlightRow
 /** "☆ Save" for a stay (the stays panel, in the page and in the chat). */
 export function SaveStay({ s, d }: { s: StayCardData; d: Pick<StaysData, "query"> }) {
   return <SaveButton body={staySaveBody(s, d)} />;
+}
+
+/** "☆ Save" for a tour with a price (the tours panel, in the page and in the chat). */
+export function SaveTour({ t, d }: { t: TourCardData; d: Pick<ToursData, "query"> }) {
+  return <SaveButton body={tourSaveBody(t, d)} />;
 }

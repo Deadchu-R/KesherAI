@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { closePanel, openSurface } from "./ArtifactPanel";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { L } from "./travel-ui";
-import { compareSaved, parseSaved, type CompareKey, type SavedData, type SavedLayoverData } from "./travel-saved";
+import { compareSaved, parseSaved, savedName, type CompareKey, type SavedData, type SavedLayoverData } from "./travel-saved";
 import "./flights.css";
 import "./travel-saved.css";
 
@@ -20,9 +20,11 @@ const durationText = (min: number): string => `${Math.floor(min / 60)}h${String(
 const ROW_TEXT: Record<CompareKey, () => string> = {
   total: () => L("מחיר כולל", "Total price"),
   person: () => L("לאדם", "Per person"),
+  dates: () => L("תאריכים", "Dates"),
   out: () => L("הלוך", "Outbound"),
   back: () => L("חזור", "Return"),
   time: () => L("זמן נסיעה כולל", "Total travel time"),
+  hours: () => L("משך הסיור", "Tour length"),
   stops: () => L("עצירות", "Connections"),
   waits: () => L("המתנה בכל חיבור", "Wait per connection"),
   longest: () => L("ההמתנה הארוכה", "Longest layover"),
@@ -55,6 +57,8 @@ function cellText(key: CompareKey, v: unknown, items: readonly SavedData[], i: n
       return `${v as number}/100`;
     case "rating":
       return `${v as number}/10`;
+    case "hours":
+      return durationText(Math.round((v as number) * 60));
     default:
       return String(v);
   }
@@ -74,7 +78,7 @@ export function CompareTable({ items }: { items: readonly SavedData[] }) {
         <thead>
           <tr>
             <th scope="col"><span className="sr-only">{L("מדד", "Measure")}</span></th>
-            {shown.map((s) => <th key={s.id} scope="col" dir="auto"><bdi>{s.card.name || (s.kind === "flight" ? L("טיסה", "Flight") : L("לינה", "Stay"))}</bdi><small className="muted"><bdi>{s.title}</bdi></small></th>)}
+            {shown.map((s) => <th key={s.id} scope="col" dir="auto"><bdi>{savedName(s)}</bdi><small className="muted"><bdi>{s.title}</bdi></small></th>)}
           </tr>
         </thead>
         <tbody>
@@ -116,7 +120,7 @@ export function TravelCompareCard({ item }: SurfaceCardProps) {
       <span className="item-card-icon" aria-hidden="true">⚖</span>
       <span className="item-card-text" dir="auto">
         <strong>{L(`השוואה של ${items.length} אפשרויות`, `Comparing ${items.length} options`)}</strong>
-        <small>{best !== undefined ? <>{L("הכי זול", "Cheapest")}: <bdi>{items[best]!.card.name || items[best]!.title}</bdi></> : items.map((s) => s.card.name).join(" · ")}</small>
+        <small>{best !== undefined ? <>{L("הכי זול", "Cheapest")}: <bdi>{savedName(items[best]!)}</bdi></> : items.map(savedName).join(" · ")}</small>
       </span>
       <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
     </button>

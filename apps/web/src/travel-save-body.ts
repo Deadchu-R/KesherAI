@@ -4,6 +4,7 @@
  */
 import type { FlightRowData, FlightRowsData } from "./flight-filters";
 import type { StayCardData, StaysData } from "./stays-surface";
+import type { TourCardData, ToursData } from "./tours-surface";
 
 /** The sources whose flight prices are per passenger (flight-filters.ts). */
 const PER_PERSON = new Set(["travelpayouts", "google", "skyscanner", "kayak"]);
@@ -36,5 +37,21 @@ export function staySaveBody(s: StayCardData, d: Pick<StaysData, "query">): Reco
     kind: "stay",
     query: { city: d.query.city, checkin: d.query.checkin, checkout: d.query.checkout, guests: d.query.guests },
     card: { name: s.name, source: s.site, price: Math.round(total * 100) / 100, currency: "USD", people: d.query.guests, nights: d.query.nights, ...(s.rating !== undefined ? { rating: s.rating } : {}), url: s.url },
+  };
+}
+
+/**
+ * What "☆ Save" sends for a tour (USD per person; the sites' 0-5 stars doubled to the /10 scale of stays).
+ *
+ * @param t - The tour.
+ * @param d - The search it came from.
+ * @returns The body, or undefined when the tour has no price (nothing to compare).
+ */
+export function tourSaveBody(t: TourCardData, d: Pick<ToursData, "query">): Record<string, unknown> | undefined {
+  if (t.price === undefined) return undefined;
+  return {
+    kind: "tour",
+    query: { city: d.query.city, ...(d.query.date ? { date: d.query.date } : {}) },
+    card: { name: t.name, source: t.site, price: t.price, currency: "USD", perPerson: true, people: 1, ...(t.rating !== undefined ? { rating: Math.round(t.rating * 20) / 10 } : {}), ...(t.durationH !== undefined ? { hours: t.durationH } : {}), url: t.url },
   };
 }

@@ -3,15 +3,17 @@ import { api } from "./api";
 import { toast } from "./library";
 import { durationText } from "./flight-filters";
 import { L, dayText, openPage } from "./travel-ui";
-import { COMPARE_MAX, parseSaved, sparkPath, trackBody, type SavedData, type TrackForm, type TrackingData } from "./travel-saved";
+import { COMPARE_MAX, checkDeltas, parseSaved, savedName, sparkPath, trackBody, type SavedData, type TrackForm, type TrackingData } from "./travel-saved";
+import { getLocale } from "./i18n";
 import { today } from "./travel-page";
 import "./travel-saved.css";
 
 /**
  * The Travel page's "שמורים / Saved" tab (design boards TravelSaved, TravelSavedCompare, TravelSavedTrack; desktop +
- * phone): the options saved with ☆ (on the PC, `travel-saved.json`), ticks to compare 2-4 side by side, and on each
- * card a scheduled price tracking (every N hours or daily at a time, until a day, a target price and a drop share)
- * with its price sparkline. The tracking is a row of the unified Scheduled list too (change time, pause, cancel there).
+ * phone): the options saved with ☆ (flights, stays and tours; on the PC, `travel-saved.json`), a name of your own
+ * (✎), ticks to compare 2-4 side by side, and on each flight / stay card a scheduled price tracking (every N hours or
+ * daily at a time, until a day, a target price and a drop share) with its price sparkline, "Check now" and the last
+ * checks (time, price or error, the change, 🔔 when it alerted). The tracking is a row of the unified Scheduled list too (change time, pause, cancel there).
  * Every action is its own API call (`/api/travel/saved…`), never the chat.
  */
 
@@ -37,6 +39,46 @@ function Spark({ t }: { t: TrackingData }) {
     <svg className={`ts-spark${down ? " down" : ""}`} viewBox="0 0 80 24" width="80" height="24" role="img" aria-label={L(`היסטוריית מחיר: מ-₪${first} ל-₪${last}`, `Price history: ₪${first} to ₪${last}`)}>
       <path d={path} fill="none" strokeWidth="2" />
     </svg>
+  );
+}
+
+/** @returns "30.11 09:00" / "11/30 09:00" in the interface language. */
+const whenAt = (ms: number): string => new Date(ms).toLocaleString(getLocale() === "he" ? "he-IL" : "en-US", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" });
+
+/** The last looks of a tracking, newest first (folded under the status line). */
+function Checks({ t }: { t: TrackingData }) {
+  if (!t.checks.length) return null;
+  const deltas = checkDeltas(t.checks);
+  return (
+    <details className="ts-checks">
+      <summary className="small">{L(`בדיקות אחרונות (${t.checks.length})`, `Last checks (${t.checks.length})`)}</summary>
+      <ol className="small">
+        {t.checks.map((c, i) => {
+          const d = deltas[i];
+          return (
+            <li key={c.at} className={c.error ? "err" : d !== undefined && d < 0 ? "down" : undefined}>
+              <bdi className="muted">{whenAt(c.at)}</bdi>
+              {c.error ? <bdi dir="auto">⚠ {c.error}</bdi> : <><b><bdi>₪{c.ils!.toLocaleString("en-US")}</bdi></b>{c.who && <bdi className="muted" dir="auto">{c.who}</bdi>}</>}
+              {d !== undefined && d !== 0 && <bdi dir="ltr">{d < 0 ? "−" : "+"}₪{Math.abs(d).toLocaleString("en-US")}</bdi>}
+              {c.alert && <span title={L("נשלחה התראה", "Alert sent")}>🔔 {c.alert === "target" ? L("מתחת ליעד", "under target") : L("ירידה", "drop")}</span>}
+            </li>
+          );
+        })}
+      </ol>
+    </details>
+  );
+}
+
+/** The name row's editor: the user's own name for a saved option (empty = back to the airline / place). */
+function Rename({ s, onDone }: { s: SavedData; onDone: (changed: boolean) => void }) {
+  const [v, setV] = useState(s.label ?? "");
+  const save = () => void api(`/api/travel/saved/${encodeURIComponent(s.id)}`, { method: "PATCH", body: { label: v } }).then(() => onDone(true), (e: Error) => toast(e.message));
+  return (
+    <form className="fl-row ts-rename" onSubmit={(e) => (e.preventDefault(), save())}>
+      <input className="fl-grow" dir="auto" maxLength={60} value={v} placeholder={s.card.name || s.title} aria-label={L("שם לטיול", "Name for this trip")} autoFocus onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === "Escape" && onDone(false)} />
+      <button type="submit" className="primary">{L("שמור", "Save")}</button>
+      <button type="button" className="ghost" onClick={() => onDone(false)}>{L("ביטול", "Cancel")}</button>
+    </form>
   );
 }
 
@@ -92,6 +134,7 @@ function TrackEditor({ s, onDone }: { s: SavedData; onDone: () => void }) {
 function SavedCard({ s, ticked, canTick, onTick, reload }: { s: SavedData; ticked: boolean; canTick: boolean; onTick: () => void; reload: () => void }) {
   const [editing, setEditing] = useState(false);
   const [sure, setSure] = useState(false);
+  const [naming, setNaming] = useState(false);
   const c = s.card;
   const t = s.tracking;
   const price = c.ils !== undefined ? `₪${c.ils.toLocaleString("en-US")}` : `${c.price.toLocaleString("en-US")} ${c.currency}`;
@@ -100,13 +143,16 @@ function SavedCard({ s, ticked, canTick, onTick, reload }: { s: SavedData; ticke
     <li className={`ts-card${ticked ? " on" : ""}`}>
       <div className="fl-row">
         <label className="travel-check ts-tick"><input type="checkbox" checked={ticked} disabled={!ticked && !canTick} onChange={onTick} /> <span className="sr-only">{L("להשוואה", "Compare")}</span></label>
-        <span aria-hidden="true">{s.kind === "flight" ? "✈" : "🛏"}</span>
-        <b dir="auto" className="fl-grow"><bdi>{c.name || s.title}</bdi></b>
+        <span aria-hidden="true">{s.kind === "flight" ? "✈" : s.kind === "stay" ? "🛏" : "🏛"}</span>
+        <b dir="auto" className="fl-grow"><bdi>{savedName(s)}</bdi></b>
+        <button type="button" className="ghost ts-pen" title={L("שינוי שם", "Rename")} aria-label={`${L("שינוי שם", "Rename")}: ${savedName(s)}`} aria-expanded={naming} onClick={() => setNaming(!naming)}>✎</button>
         <b><bdi>{price}</bdi></b>
       </div>
-      <div className="small muted" dir="auto"><bdi>{s.title}</bdi> · <bdi>{c.source}</bdi></div>
+      {naming && <Rename s={s} onDone={(changed) => (setNaming(false), changed && reload())} />}
+      <div className="small muted" dir="auto">{s.label && c.name ? <><bdi>{c.name}</bdi> · </> : null}<bdi>{s.title}</bdi> · <bdi>{c.source}</bdi></div>
       {c.out && <div className="small" dir="ltr">{c.out.depart ?? "—"}{c.out.arrive ? ` → ${c.out.arrive}` : ""} · {c.out.stops === 0 ? L("ישירה", "Direct") : L(`${c.out.stops} עצירות`, `${c.out.stops} stop(s)`)}{c.out.minutes ? ` · ${durationText(c.out.minutes)}` : ""}{c.bags !== undefined ? ` · 🧳 ${c.bags ? "✓" : "✗"}` : ""}</div>}
       {c.nights !== undefined && <div className="small">{L(`${c.nights} לילות`, `${c.nights} nights`)}{c.rating !== undefined ? ` · ★ ${c.rating}` : ""}</div>}
+      {s.kind === "tour" && (c.hours !== undefined || c.rating !== undefined) && <div className="small">{c.hours !== undefined ? <>⏱ <bdi dir="ltr">{durationText(Math.round(c.hours * 60))}</bdi></> : null}{c.hours !== undefined && c.rating !== undefined ? " · " : ""}{c.rating !== undefined ? `★ ${c.rating}/10` : ""}</div>}
       {t && !t.expired && (
         <div className="ts-status">
           <Spark t={t} />
@@ -115,11 +161,13 @@ function SavedCard({ s, ticked, canTick, onTick, reload }: { s: SavedData; ticke
             {t.lastResult && <div className="muted"><bdi>{t.lastResult}</bdi></div>}
           </div>
           <button type="button" className="ghost" onClick={() => act(`/api/travel/scheduled/${encodeURIComponent(t.id)}/${t.paused ? "resume" : "pause"}`, "POST")}>{t.paused ? L("המשך", "Resume") : L("השהיה", "Pause")}</button>
+          <button type="button" className="ghost" onClick={() => (toast(L("בודק את המחיר…", "Checking the price…")), act(`/api/travel/scheduled/${encodeURIComponent(t.id)}/run`, "POST"))}>↻ {L("בדוק עכשיו", "Check now")}</button>
           <a className="small" href="#/scheduled">{L("במתוזמנים", "In Scheduled")}</a>
         </div>
       )}
+      {t && <Checks t={t} />}
       <div className="fl-row">
-        <button type="button" onClick={() => setEditing(!editing)} aria-expanded={editing}>🔔 {t && !t.expired ? L("שנה מעקב", "Change tracking") : L("עקוב אחרי ירידת מחיר", "Track price drops")}</button>
+        {s.kind !== "tour" && <button type="button" onClick={() => setEditing(!editing)} aria-expanded={editing}>🔔 {t && !t.expired ? L("שנה מעקב", "Change tracking") : L("עקוב אחרי ירידת מחיר", "Track price drops")}</button>}
         {c.url && <button type="button" className="ghost" onClick={() => openPage(c.url)}>{L("פתח באתר", "Open on the site")}</button>}
         <button type="button" className="ghost danger" onClick={() => (sure ? act(`/api/travel/saved/${encodeURIComponent(s.id)}`, "DELETE") : setSure(true))}>{sure ? L("בטוח? הסר", "Sure? Remove") : L("הסר", "Remove")}</button>
       </div>
@@ -136,7 +184,7 @@ export function SavedTab() {
   const load = useCallback(() => void api<{ saved: unknown }>("/api/travel/saved").then((r) => setList(parseSaved(r.saved)), (e: Error) => toast(e.message)), []);
   useEffect(load, [load]);
   if (!list) return <p className="muted small">{L("טוען…", "Loading…")}</p>;
-  if (!list.length) return <p className="muted">{L("עוד לא שמרתם אפשרויות. הקישו ☆ שמור על כרטיס טיסה או לינה.", "Nothing saved yet. Tap ☆ Save on a flight or stay card.")}</p>;
+  if (!list.length) return <p className="muted">{L("עוד לא שמרתם אפשרויות. הקישו ☆ שמור על כרטיס טיסה, לינה או סיור.", "Nothing saved yet. Tap ☆ Save on a flight, stay or tour card.")}</p>;
   const chosen = ticked.map((id) => list.find((s) => s.id === id)).filter((s): s is SavedData => !!s);
   const tick = (id: string) => setTicked((t) => (t.includes(id) ? t.filter((x) => x !== id) : t.length < COMPARE_MAX ? [...t, id] : t));
   return (

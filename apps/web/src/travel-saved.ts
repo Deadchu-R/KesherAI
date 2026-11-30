@@ -36,8 +36,19 @@ export interface SavedCardData {
   bags?: boolean;
   nights?: number;
   rating?: number;
+  /** Tours: how long, hours. */
+  hours?: number;
   weather?: number;
   url?: string;
+}
+
+/** One look of a tracking (core watches.ts `CheckLog`). */
+export interface CheckData {
+  at: number;
+  ils?: number;
+  who?: string;
+  error?: string;
+  alert?: "drop" | "target";
 }
 
 /** A price tracking as the server shows it (routes/travel-saved.ts `TrackingView`). */
@@ -54,14 +65,20 @@ export interface TrackingData {
   lastResult?: string;
   expired: boolean;
   history: Array<{ at: number; ils: number }>;
+  /** The last looks, newest first. */
+  checks: CheckData[];
 }
 
 /** One saved option. */
 export interface SavedData {
   id: string;
-  kind: "flight" | "stay";
+  kind: "flight" | "stay" | "tour";
   savedAt: number;
   title: string;
+  /** The user's own name for it. */
+  label?: string;
+  /** The trip's days from its search: "2027-03-10 – 2027-03-17" or one day. */
+  dates?: string;
   card: SavedCardData;
   tracking?: TrackingData;
 }
@@ -85,8 +102,21 @@ function tracking(v: unknown): TrackingData | undefined {
     ...(str(v.until) ? { until: str(v.until) } : {}), ...(num(v.maxIls) ? { maxIls: v.maxIls } : {}), ...(num(v.dropPercent) ? { dropPercent: v.dropPercent } : {}),
     ...(num(v.lastRun) ? { lastRun: v.lastRun } : {}), ...(str(v.lastResult) ? { lastResult: str(v.lastResult) } : {}),
     history: Array.isArray(v.history) ? v.history.filter((p): p is { at: number; ils: number } => isObj(p) && num(p.at) && num(p.ils)).slice(-60) : [],
+    checks: Array.isArray(v.checks) ? v.checks.filter((c): c is Record<string, unknown> & { at: number } => isObj(c) && num(c.at)).slice(0, 10).map((c) => ({ at: c.at, ...(num(c.ils) ? { ils: c.ils } : {}), ...(str(c.who) ? { who: str(c.who) } : {}), ...(str(c.error) ? { error: str(c.error) } : {}), ...(c.alert === "drop" || c.alert === "target" ? { alert: c.alert } : {}) })) : [],
   };
 }
+
+/** @returns The days of a saved option's search ("2027-03-10 – 2027-03-17", one day, or ""). */
+function datesOf(q: unknown): string {
+  if (!isObj(q)) return "";
+  const day = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : "");
+  const from = day(q.depart) || day(q.checkin) || day(q.date);
+  const to = day(q.return) || day(q.checkout);
+  return from ? (to ? `${from} – ${to}` : from) : "";
+}
+
+/** @returns The name a saved option is shown by: the user's own, else the airline / place, else its title. */
+export const savedName = (s: Pick<SavedData, "label" | "title" | "card">): string => s.label || s.card.name || s.title;
 
 /**
  * Checks saved options (the Saved tab's list, or the chat card's `items`).
@@ -98,18 +128,19 @@ export function parseSaved(raw: unknown): SavedData[] {
   if (!Array.isArray(raw)) return [];
   const out: SavedData[] = [];
   for (const s of raw) {
-    if (!isObj(s) || typeof s.id !== "string" || (s.kind !== "flight" && s.kind !== "stay") || !isObj(s.card)) continue;
+    if (!isObj(s) || typeof s.id !== "string" || (s.kind !== "flight" && s.kind !== "stay" && s.kind !== "tour") || !isObj(s.card)) continue;
     const c = s.card;
     if (!num(c.price) || typeof c.currency !== "string") continue;
     const o = leg(c.out);
     const b = leg(c.back);
     const t = tracking(s.tracking);
+    const dates = datesOf(s.query);
     out.push({
-      id: s.id, kind: s.kind, savedAt: num(s.savedAt) ? s.savedAt : 0, title: str(s.title),
+      id: s.id, kind: s.kind, savedAt: num(s.savedAt) ? s.savedAt : 0, title: str(s.title), ...(str(s.label) ? { label: str(s.label) } : {}), ...(dates ? { dates } : {}),
       card: {
         name: str(c.name), source: str(c.source), price: c.price, currency: c.currency, people: num(c.people) ? c.people : 1,
         ...(num(c.ils) ? { ils: c.ils } : {}), ...(c.perPerson === true ? { perPerson: true } : {}), ...(o ? { out: o } : {}), ...(b ? { back: b } : {}),
-        ...(typeof c.bags === "boolean" ? { bags: c.bags } : {}), ...(num(c.nights) ? { nights: c.nights } : {}), ...(num(c.rating) ? { rating: c.rating } : {}),
+        ...(typeof c.bags === "boolean" ? { bags: c.bags } : {}), ...(num(c.nights) ? { nights: c.nights } : {}), ...(num(c.rating) ? { rating: c.rating } : {}), ...(num(c.hours) ? { hours: c.hours } : {}),
         ...(num(c.weather) ? { weather: c.weather } : {}), ...(str(c.url) ? { url: str(c.url) } : {}),
       },
       ...(t ? { tracking: t } : {}),
@@ -134,7 +165,7 @@ export function travelMinutes(c: SavedCardData): number | undefined {
 const waitsOf = (c: SavedCardData): SavedLayoverData[] => [...(c.out?.layovers ?? []), ...(c.back?.layovers ?? [])];
 
 /** The rows of the comparison. */
-export type CompareKey = "total" | "person" | "out" | "back" | "time" | "stops" | "waits" | "longest" | "bags" | "airline" | "source" | "weather" | "rating";
+export type CompareKey = "total" | "person" | "dates" | "out" | "back" | "time" | "hours" | "stops" | "waits" | "longest" | "bags" | "airline" | "source" | "weather" | "rating";
 
 /** One row: a value per option (undefined: not known) and which options have the best value. */
 export interface CompareRow {
@@ -152,7 +183,8 @@ export interface CompareRow {
  * @returns The rows, in the order the view shows them.
  */
 export function compareSaved(items: readonly SavedData[]): CompareRow[] {
-  const list = items.slice(0, COMPARE_MAX).map((s) => s.card);
+  const shown = items.slice(0, COMPARE_MAX);
+  const list = shown.map((s) => s.card);
   const pick = (vals: Array<number | undefined>, better: "low" | "high"): number[] => {
     const known = vals.filter((v): v is number => v !== undefined);
     if (known.length < 2 || new Set(known).size < 2) return [];
@@ -173,9 +205,11 @@ export function compareSaved(items: readonly SavedData[]): CompareRow[] {
   const rows: CompareRow[] = [
     { key: "total", values: total, best: pick(total, "low") },
     { key: "person", values: person, best: pick(person, "low") },
+    { key: "dates", values: shown.map((s) => s.dates), best: [] },
     { key: "out", values: list.map((c) => times(c.out)), best: [] },
     { key: "back", values: list.map((c) => times(c.back)), best: [] },
     { key: "time", values: time, best: pick(time, "low") },
+    { key: "hours", values: list.map((c) => c.hours), best: [] },
     { key: "stops", values: stops, best: pick(stops, "low") },
     { key: "waits", values: list.map((c) => (waitsOf(c).length ? waitsOf(c) : undefined)), best: [] },
     { key: "longest", values: longest, best: pick(longest, "low") },
@@ -242,4 +276,18 @@ export function trackBody(f: TrackForm, today: string): { ok: true; body: Record
   const percent = f.percent.trim() === "" ? undefined : Number(f.percent);
   if (percent !== undefined && !(Number.isInteger(percent) && percent >= 1 && percent <= 90)) return { ok: false, error: "percent" };
   return { ok: true, body: { when, ...(f.until ? { until: f.until } : {}), ...(target !== undefined ? { maxIls: Math.round(target) } : {}), ...(percent !== undefined ? { dropPercent: percent } : {}) } };
+}
+
+/**
+ * The change of each look against the look before it that found a price (the "last checks" list: "−₪120").
+ *
+ * @param checks - The looks, newest first.
+ * @returns Per look, the shekel change, or undefined (a failed look, or no earlier price).
+ */
+export function checkDeltas(checks: readonly CheckData[]): Array<number | undefined> {
+  return checks.map((c, i) => {
+    if (c.ils === undefined) return undefined;
+    const prev = checks.slice(i + 1).find((x) => x.ils !== undefined);
+    return prev ? c.ils - prev.ils! : undefined;
+  });
 }

@@ -52,3 +52,12 @@ test("saved: a tour card (city and day, hours) and the user's own name (cut, cle
   assert.equal((await s.rename(a.id, ""))?.label, undefined);
   assert.equal(await s.rename("nope", "x"), undefined);
 });
+
+test("saved: a card in another currency gets its shekel price (ECB), an unknown rate keeps its own", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-saved-"));
+  const s = new SavedTravel(join(dir, "a.json"), Date.now, async (n, cur) => (cur === "USD" ? n * 3.7 : undefined));
+  const stay = { kind: "stay", query: { city: "Rome", checkin: "2027-03-10", checkout: "2027-03-14" }, card: { name: "Hostel X", source: "booking", price: 240, currency: "USD", people: 2 } };
+  assert.equal(((await s.add(stay)) as { card: { ils?: number } }).card.ils, 888);
+  assert.equal(((await s.add({ ...stay, card: { ...stay.card, name: "Y", currency: "GBP" } })) as { card: { ils?: number } }).card.ils, undefined);
+  assert.equal(((await s.add({ ...stay, card: { ...stay.card, name: "Z", currency: "ILS" } })) as { card: { ils?: number } }).card.ils, 240);
+});

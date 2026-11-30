@@ -68,7 +68,14 @@ export function buildTravel(
   const flightSites = new FlightSiteSearch({ reader: browser.reader, rates: ecb, log: browser.log });
   const stays = new StaySearchService({ reader: browser.reader, rates: ecb, log: browser.log });
   const tours = new TourSearchService({ reader: browser.reader, rates: ecb, log: browser.log });
-  return { service, watches, flights, flightSites, stays, tours, weather: new TripWeather(http), saved: new SavedTravel(join(dir, "travel-saved.json")) };
+  return { service, watches, flights, flightSites, stays, tours, weather: new TripWeather(http), saved: new SavedTravel(join(dir, "travel-saved.json"), Date.now, (amount, currency) => toIls(ecb, amount, currency)) };
+}
+
+/** @returns `amount` of `currency` in shekels at the ECB rate, or undefined when a rate is unknown. */
+async function toIls(ecb: EcbRates, amount: number, currency: string): Promise<number | undefined> {
+  const ils = await ecb.usdTo("ILS");
+  const from = currency === "USD" ? { rate: 1 } : await ecb.usdTo(currency);
+  return ils && from && from.rate > 0 ? (amount * ils.rate) / from.rate : undefined;
 }
 
 /**

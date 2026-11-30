@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { flightSaveBody, staySaveBody } from "./travel-save-body";
-import { compareSaved, parseSaved, sparkPath, totalOf, trackBody, travelMinutes, type SavedData } from "./travel-saved";
+import { flightSaveBody, staySaveBody, tourSaveBody } from "./travel-save-body";
+import { checkDeltas, compareSaved, parseSaved, savedName, sparkPath, totalOf, trackBody, travelMinutes, type SavedData } from "./travel-saved";
 import { compareFromResult } from "./travel-compare-surface";
 
 const s = (id: string, card: Partial<SavedData["card"]>, kind: SavedData["kind"] = "flight"): SavedData => ({ id, kind, savedAt: 0, title: `T${id}`, card: { name: id, source: "google", price: 100, currency: "USD", people: 1, ...card } });
@@ -80,4 +80,28 @@ test("compare surface: a travel_compare step with two or more items becomes the 
   assert.equal(compareFromResult("travel_compare", true, { surface: { kind: "travel-compare", data: { items: [{ id: "a" }] } } }), undefined);
   assert.equal(compareFromResult("stay_search", true, { surface: { kind: "travel-compare", data: { items: [{}, {}] } } }), undefined);
   assert.equal(compareFromResult("travel_compare", false, { surface: { kind: "travel-compare", data: { items: [{}, {}] } } }), undefined);
+});
+
+test("saved: tours, the user's name and the trip's dates; compare has a dates row and a tour length row", () => {
+  const body = tourSaveBody({ id: "t1", site: "viator", name: "Colosseum", rating: 4.7, durationH: 3, price: 55, url: "https://www.viator.com/x" }, { query: { city: "Rome", date: "2027-03-11", interests: [] } });
+  assert.deepEqual(body?.query, { city: "Rome", date: "2027-03-11" });
+  assert.equal((body?.card as { rating: number }).rating, 9.4);
+  assert.equal(tourSaveBody({ id: "t2", site: "viator", name: "No price", url: "https://www.viator.com/y" }, { query: { city: "Rome", interests: [] } }), undefined);
+  const list = parseSaved([
+    { id: "a", kind: "flight", title: "TLV → FCO", label: "Rome with the kids", query: { from: "TLV", to: "FCO", depart: "2027-03-10", return: "2027-03-17" }, card: { name: "Wizz", source: "google", price: 1000, currency: "ILS", ils: 1000, people: 1 } },
+    { id: "b", kind: "tour", title: "Rome · 2027-03-11", query: { city: "Rome", date: "2027-03-11" }, card: { name: "Colosseum", source: "viator", price: 55, currency: "USD", ils: 204, people: 1, hours: 3 } },
+  ]);
+  assert.equal(list.length, 2);
+  assert.equal(savedName(list[0]!), "Rome with the kids");
+  assert.equal(savedName(list[1]!), "Colosseum");
+  assert.equal(list[0]!.dates, "2027-03-10 – 2027-03-17");
+  const rows = compareSaved(list);
+  assert.deepEqual(rows.find((r) => r.key === "dates")?.values, ["2027-03-10 – 2027-03-17", "2027-03-11"]);
+  assert.deepEqual(rows.find((r) => r.key === "hours")?.values, [undefined, 3]);
+});
+
+test("last checks: each price's change against the look before it with a price; failed looks have none", () => {
+  assert.deepEqual(checkDeltas([{ at: 4, ils: 900 }, { at: 3, error: "x" }, { at: 2, ils: 1100 }, { at: 1, ils: 1100 }]), [-200, undefined, 0, undefined]);
+  const t = parseSaved([{ id: "a", kind: "stay", title: "x", card: { price: 1, currency: "USD" }, tracking: { id: "w", when: "every 6 hours", due: 1, history: [], checks: [{ at: 2, ils: 900, alert: "drop" }, { at: 1, error: "no key" }, { nope: 1 }] } }])[0]!.tracking!;
+  assert.deepEqual(t.checks, [{ at: 2, ils: 900, alert: "drop" }, { at: 1, error: "no key" }]);
 });

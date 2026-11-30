@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { Suspense, lazy, useMemo, useState } from "react";
 import { closePanel, openSurface } from "./ArtifactPanel";
 import { durationParts, filterTours, mapsUrl, parseToursData, type TourCardData, type TourFilters, type ToursData } from "./tours-surface";
 import { safeSiteUrl } from "./stays-surface";
@@ -7,6 +7,9 @@ import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { L, Price, agoText, dayText, openLabel, openPage, readNoteText } from "./travel-ui";
 import "./flights.css";
 import "./travel-sites.css";
+
+/** "☆ Save" (loaded on first use, like the stays panel's). */
+const SaveTour = lazy(() => import("./SaveButton").then((m) => ({ default: m.SaveTour })));
 
 /**
  * The tours chat surface (design boards TravelTours desktop + phone): a card in the message (city, number of tours, the
@@ -80,6 +83,7 @@ function TourRow({ t, d }: { t: TourCardData; d: ToursData }) {
       </div>
       <div className="fl-row">
         <button type="button" className="fl-grow" onClick={() => openPage(safeSiteUrl(t.url, t.site))}>{openLabel()}</button>
+        <Suspense fallback={null}><SaveTour t={t} d={d} /></Suspense>
         <span className="small muted">{L("מקור", "Source")}: <bdi>{SITE_NAME[t.site]}</bdi></span>
       </div>
     </div>
