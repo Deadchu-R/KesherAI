@@ -18,7 +18,7 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
       const r = rd.request(String(req.body?.device ?? ""), String(req.body?.deviceId ?? ""));
       if (r.code) {
         const base = `api/remote-desktop/decide/${r.code}`;
-        void s.notifier.send({ title: "📱 A phone asks to control this computer", body: `${String(req.body?.device ?? "A phone").slice(0, 60)} wants to control the computer. Allow only if it is yours or someone you trust.`, path: "#/remote", priority: 4, actions: [{ label: "Allow once", path: `${base}?d=once` }, { label: "Always", path: `${base}?d=always` }, { label: "Deny", path: `${base}?d=deny` }] }).catch(() => undefined);
+        void s.notifier.send({ phone: true, title: "📱 A phone asks to control this computer", body: `${String(req.body?.device ?? "A phone").slice(0, 60)} wants to control the computer. Allow only if it is yours or someone you trust.`, path: "#/remote", priority: 4, actions: [{ label: "Allow once", path: `${base}?d=once` }, { label: "Always", path: `${base}?d=always` }, { label: "Deny", path: `${base}?d=deny` }] }).catch(() => undefined);
       }
       return { id: r.id, ...(r.token ? { token: r.token } : {}) };
     } catch (err) {

@@ -44,6 +44,12 @@ export interface Note {
   test?: boolean;
   /** Only on this computer: not to the phone (the app or ntfy), e.g. a study reminder with phone reminders off. */
   computerOnly?: boolean;
+  /**
+   * Worth the phone (Roee 30.11): what needs his answer, tasks to run, big tasks starting and ending, reminders he set.
+   * Notes without it (and without buttons, a question or the research channel) stay on the computer's list only:
+   * background work such as hand-offs, quota, self-work steps and small tasks never buzzes the phone.
+   */
+  phone?: boolean;
   /** A progress bar for the phone app (see PhoneMessage `pg`); sent with {@link Notifier.phone}. */
   progress?: { v: number; max: number };
   /**
@@ -113,6 +119,17 @@ export function downloadNote(job: DownloadEnd): Note | undefined {
   if (job.status === "done") return { title: `ההורדה הסתיימה / Download finished: ${name}`, body: `${(((job.total ?? job.received)) / 1024 ** 3).toFixed(1)} GB`, path: "#/models", tags: ["inbox_tray"] };
   const cause = DOWNLOAD_CAUSE[job.errorKind ?? ""] ?? "";
   return { title: `ההורדה נכשלה / Download failed: ${name}${cause ? ` — ${cause}` : ""}`, body: (job.error ?? "").slice(0, 200) || "פתחו את KesherAI כדי לנסות שוב / Open KesherAI to try again.", path: "#/models", tags: ["warning"], priority: 4 };
+}
+
+/**
+ * Whether a note goes to the phone (Roee 30.11): asks with buttons or a question, the research channel, and notes
+ * marked `phone`. Everything else is background and stays on the computer.
+ *
+ * @param n - The note.
+ * @returns True when the phone should get it.
+ */
+export function phoneWorthy(n: Pick<Note, "phone" | "actions" | "question" | "kind">): boolean {
+  return !!n.phone || !!n.actions?.length || !!n.question || n.kind === "research";
 }
 
 type Settings = KesherConfig["notifications"];
@@ -209,6 +226,7 @@ export class Notifier {
    * @returns The channels it went to.
    */
   async send(n: Note, force = false): Promise<string[]> {
+    if (!force && !n.test && !n.computerOnly && !phoneWorthy(n)) n = { ...n, computerOnly: true };
     const s = this.settings();
     const channels: string[] = [];
     const jobs: Array<Promise<unknown>> = [];
@@ -315,6 +333,7 @@ export class Notifier {
       if (isInboxRunTitle(title())) return;
       const text = s.includeText ? resultExcerpt(lastAnswer(), scheduled ? undefined : 200) : "";
       void this.send({
+        phone: true,
         title: failed ? `Stopped with an error: ${title()}` : `Done: ${title()}`,
         body: text || (failed ? e.message ?? "Open KesherAI to see what happened." : `Finished after ${minutes(Date.now() - t0)}.`),
         path: `#/c/${convId}`,
@@ -410,6 +429,7 @@ export class Notifier {
       this.helperAsks.set(run.id, true);
       const he = isHebrew(`${chatTitle} ${run.title}`);
       void this.send({
+        phone: true,
         title: he ? `סוכן משנה מחכה לך: ${run.title}` : `A sub-agent waits for you: ${run.title}`,
         body: `${chatTitle} · ${he ? "ענו בכרטיס שלו בצ׳אט." : "Answer on its card in the chat."}`,
         path: helperPath(run),
@@ -487,7 +507,7 @@ export class Notifier {
   onDownload(job: DownloadEnd & { id: string }): void {
     if (this.settings().bigDownloads === false) return;
     const note = downloadNote(job);
-    if (note) void this.send(note).catch(() => undefined);
+    if (note) void this.send({ ...note, phone: true }).catch(() => undefined);
   }
 
   /**
@@ -512,6 +532,7 @@ export class Notifier {
     if (group !== a.ref) this.askRefs.set(group, a.ref);
     const question = askQuestionLine(a.question);
     return this.send({
+      phone: true,
       title: a.title,
       body: a.body,
       path: a.path,

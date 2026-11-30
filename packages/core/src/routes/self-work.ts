@@ -329,7 +329,7 @@ export async function selfWorkRoutes(app: FastifyInstance, s: KesherServices): P
         else throw new Error("Self-work is not available.");
       },
       handOff: (why) => inbox.releaseLocalQueue(why),
-      notify: (title, body) => void s.notifier.send({ title, body, path: "#/self-work", tags: ["robot"] }).catch(() => undefined),
+      notify: (title, body) => void s.notifier.send({ title, body, path: "#/self-work", tags: ["robot"], ...(title.startsWith("✋") ? { phone: true } : {}) }).catch(() => undefined),
     });
     dog.start();
     app.addHook("onClose", async () => dog.stop());

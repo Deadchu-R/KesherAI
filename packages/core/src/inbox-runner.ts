@@ -83,7 +83,7 @@ export interface TaskInboxDeps {
   startAgent: (cwd: string, h: AcpHandlers) => Promise<AcpAgent>;
   board?: TaskBoard;
   /** Tells the user (PC and phone); `path` is where a tap on it goes in the app (default Settings). */
-  notify: (title: string, body: string, opts?: { path?: string; actions?: Array<{ label: string; path: string }>; ref?: string; kind?: RunNoteKind; ask?: InboxAskNote }) => void;
+  notify: (title: string, body: string, opts?: { path?: string; actions?: Array<{ label: string; path: string }>; ref?: string; kind?: RunNoteKind; ask?: InboxAskNote; phone?: boolean }) => void;
   /**
    * Asks that ended since the last save (answered on any device, run, expired, withdrawn): their request ids, so their
    * notifications are cleared on the phone and their buttons stop working. Absent: nothing is told.
@@ -400,6 +400,16 @@ export function freshTaskId(ids: readonly string[], now = Date.now()): (id: stri
   };
 }
 
+/**
+ * A big task for the phone (Roee 30.11): one he runs himself (Antigravity, Claude Code) or sized L. Its start and end
+ * reach the phone; small and automatic tasks end quietly on the computer.
+ *
+ * @param t - The task.
+ * @returns True when it is big.
+ */
+function bigTask(t: Pick<InboxTaskSpec, "size" | "maxFiles" | "risk"> & { runBy?: string }): boolean {
+  return t.runBy === "antigravity" || t.runBy === "claude" || taskSize(t) === "L";
+}
 
 /** The queue, its runs and the inbox branch. */
 export class TaskInbox {
@@ -459,7 +469,7 @@ export class TaskInbox {
 
   /** @param d - What the inbox needs from KesherAI. */
   constructor(private readonly d: TaskInboxDeps) {
-    this.burst = new NotifyBurst((n) => d.notify(n.title, n.body, { path: n.path }), d.burstMs ?? 0, d.burstGapMs ?? 15 * 60_000, () => this.now());
+    this.burst = new NotifyBurst((n) => d.notify(n.title, n.body, { path: n.path, ...(n.phone ? { phone: true } : {}) }), d.burstMs ?? 0, d.burstGapMs ?? 15 * 60_000, () => this.now());
   }
 
   private now(): number {
@@ -892,7 +902,7 @@ export class TaskInbox {
       } else if (d.action === "ask" && (!t.quotaAskAt || this.now() - t.quotaAskAt > 6 * 3_600_000)) {
         t.quotaAskAt = this.now();
         t.note = `${EXECUTOR_NAMES[t.runBy]} is out of quota${d.back ? ` (back at ${hhmmUtc(d.back)})` : ""}; ${EXECUTOR_NAMES[d.to]} has quota: move it with "Who does it" (you picked this executor by hand).`;
-        this.d.notify(`↪ ${EXECUTOR_NAMES[t.runBy]} is out of quota`, `${t.id}: ${t.title} · move it to ${EXECUTOR_NAMES[d.to]}?`, { path: `#/task-inbox/${t.id}` });
+        this.d.notify(`↪ ${EXECUTOR_NAMES[t.runBy]} is out of quota`, `${t.id}: ${t.title} · move it to ${EXECUTOR_NAMES[d.to]}?`, { path: `#/task-inbox/${t.id}`, phone: true });
         changed = true;
       }
     }
@@ -1985,7 +1995,7 @@ export class TaskInbox {
       this.saved.lastError = `Could not write the result: ${(e as Error).message.slice(0, 160)}`;
     });
     await this.save();
-    this.d.notify(`${endIcon(status)} ${t.id} ${endWord(t, status)}`, endBody(t, status), { path: `#/task-inbox/${t.id}`, kind: runEndKind(t, status) });
+    this.d.notify(`${endIcon(status)} ${t.id} ${endWord(t, status)}`, endBody(t, status), { path: `#/task-inbox/${t.id}`, kind: runEndKind(t, status), phone: bigTask(t) });
     rememberFail(t, status, this.now());
     await this.save();
     await this.retryLater(t);
@@ -2699,7 +2709,7 @@ export class TaskInbox {
     // A started task counts toward today's cap (a failed one too: it used the limits).
     this.claudeToday().used++;
     await this.save();
-    this.d.notify("✳ Claude Code התחיל משימה", t.title, { path: `#/task-inbox/${t.id}` });
+    this.d.notify("✳ Claude Code התחיל משימה", t.title, { path: `#/task-inbox/${t.id}`, phone: true });
     if (existsSync(join(wt.path, "pnpm-lock.yaml"))) await this.d.run(wt.path, ["pnpm", "install", "--frozen-lockfile", "--prefer-offline", "--ignore-scripts"], 10 * 60_000).catch(() => undefined);
     const prompt = agentPrompt(t, wt.branch);
     const canTrain = this.s.opencode?.freeTrainingOk !== false && safeForTrainingProvider({ ...t, size: taskSize(t) }).ok && scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
@@ -3021,9 +3031,9 @@ export class TaskInbox {
     // one (after a task ended) is told by the freed-slot notification instead, with the same buttons.
     const ask = this.askNote(t);
     if (next) {
-      if (!quiet) this.d.notify("✦ Next in line — Start?", nextInLineTitle(next.done, t.title), { path: `#/task-inbox/${t.id}`, ...(ask ? { ask } : {}) });
+      if (!quiet) this.d.notify("✦ Next in line — Start?", nextInLineTitle(next.done, t.title), { path: `#/task-inbox/${t.id}`, ...(ask ? { ask } : {}), phone: true });
     }
-    else if (t.runBy === "claude") this.d.notify("✳ Run this task in Claude Code?", `${t.id}: ${t.title} · ${t.runAsk.left} left today · uses your Claude limits`, { path: `#/task-inbox/${t.id}`, ...(ask ? { ask } : {}) });
+    else if (t.runBy === "claude") this.d.notify("✳ Run this task in Claude Code?", `${t.id}: ${t.title} · ${t.runAsk.left} left today · uses your Claude limits`, { path: `#/task-inbox/${t.id}`, ...(ask ? { ask } : {}), phone: true });
     else if (burst) {
       // A new task: the push joins the burst's digest (or goes alone with its Run buttons when it is the only one).
       this.burst.add({ id: t.id, title: t.title, kind: "ask", single: () => {
@@ -3031,7 +3041,7 @@ export class TaskInbox {
         if (now && t.runAsk && t.runAsk.until > this.now()) this.d.notify("✦ Run this task in Antigravity?", `${t.id}: ${t.title} · ${t.runAsk.left} left today`, { path: `#/task-inbox/${t.id}`, ask: now });
       } });
     }
-    else this.d.notify("✦ Run this task in Antigravity?", `${t.id}: ${t.title} · ${t.runAsk.left} left today`, { path: `#/task-inbox/${t.id}`, ...(ask ? { ask } : {}) });
+    else this.d.notify("✦ Run this task in Antigravity?", `${t.id}: ${t.title} · ${t.runAsk.left} left today`, { path: `#/task-inbox/${t.id}`, ...(ask ? { ask } : {}), phone: true });
     return true;
   }
 
@@ -3239,7 +3249,7 @@ export class TaskInbox {
     delete t.diff;
     today.used++;
     await this.save();
-    if (!active.quiet) this.d.notify("✦ Antigravity started", `${t.id}: ${t.title}`, { path: `#/task-inbox/${t.id}`, ref: progressRef(t.id) });
+    if (!active.quiet) this.d.notify("✦ Antigravity started", `${t.id}: ${t.title}`, { path: `#/task-inbox/${t.id}`, ref: progressRef(t.id), phone: true });
     void this.work(t, active, wt.path, baseSha, repo).finally(async () => {
       this.active = undefined;
       // The next task of the line is asked about or started by the user's own queue tap (the ask is made before `idle` resolves).
@@ -3527,7 +3537,7 @@ export class TaskInbox {
     t.pending = pending;
     t.status = "needs-approval";
     await this.save();
-    this.d.notify("🔔 Antigravity asks", `${t.id}: ${v.what}`, { kind: "run-approval" });
+    this.d.notify("🔔 Antigravity asks", `${t.id}: ${v.what}`, { kind: "run-approval", phone: true });
     const answer = await new Promise<"allow" | "deny" | "timeout">((resolve) => {
       const timer = setTimeout(() => resolve("timeout"), ms);
       a.answer = (d) => {
@@ -3843,7 +3853,7 @@ export class TaskInbox {
     // button; starting any task drops the ask, so a late tap starts nothing and is told "Already answered").
     const ask = target && target.status === "waiting" ? this.askNote(target) : undefined;
     // The same id as the ended task's progress notification: this one replaces it on the phone.
-    this.d.notify(n.title, n.body, { path: target ? `#/task-inbox/${target.id}` : "#/task-inbox", kind: endKind(ended.status), ...(ask ? { ask } : {}), ref: progressRef(ended.id) });
+    this.d.notify(n.title, n.body, { path: target ? `#/task-inbox/${target.id}` : "#/task-inbox", kind: endKind(ended.status), ...(ask ? { ask } : {}), ref: progressRef(ended.id), phone: true });
   }
 
   /**
@@ -4369,9 +4379,9 @@ export class TaskInbox {
     const icon = endIcon(status);
     const body = endBody(t, status);
     // An Antigravity task's end is told by the freed-slot notification (slotFreed), one per slot.
-    if (t.runBy === "claude") this.d.notify(`${icon} Claude Code ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: endKind(status) });
-    else if (t.runBy === "opencode") this.d.notify(`${icon} OpenCode Go ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: endKind(status) });
-    else if (t.runBy !== "antigravity") this.d.notify(`${icon} ${t.id} ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: runEndKind(t, status) });
+    if (t.runBy === "claude") this.d.notify(`${icon} Claude Code ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: endKind(status), phone: true });
+    else if (t.runBy === "opencode") this.d.notify(`${icon} OpenCode Go ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: endKind(status), phone: bigTask(t) });
+    else if (t.runBy !== "antigravity") this.d.notify(`${icon} ${t.id} ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: runEndKind(t, status), phone: bigTask(t) });
     rememberFail(t, status, this.now());
     await this.save();
     await this.retryLater(t);

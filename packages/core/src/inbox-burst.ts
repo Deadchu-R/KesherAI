@@ -22,6 +22,8 @@ export interface BurstEvent {
 
 /** The digest's text. */
 export interface BurstDigest {
+  /** Some of the tasks wait for a Run tap: the digest is worth the phone; only automatic tasks stay on the computer. */
+  phone?: boolean;
   title: string;
   body: string;
   path: string;
@@ -39,7 +41,7 @@ export function digestOf(events: BurstEvent[]): BurstDigest {
   const counts = [ask ? `${ask} מחכות ל-Antigravity` : "", auto ? `${auto} אוטומטיות` : ""].filter(Boolean).join(" · ");
   const short = (s: string) => (s.length > 40 ? `${s.slice(0, 39)}…` : s);
   const names = events.slice(0, 2).map((e) => short(e.title)).join("; ");
-  return { title: `📥 ${events.length} משימות חדשות`, body: `${counts}\n${names}${events.length > 2 ? "…" : ""}`, path: "#/task-inbox" };
+  return { title: `📥 ${events.length} משימות חדשות`, body: `${counts}\n${names}${events.length > 2 ? "…" : ""}`, path: "#/task-inbox", ...(ask ? { phone: true } : {}) };
 }
 
 /** Collects events and sends one push per burst (see the file comment). */

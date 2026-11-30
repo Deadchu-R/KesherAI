@@ -281,3 +281,13 @@ test("a scheduled run's end tells the phone with a short redacted excerpt, howev
   assert.equal(ended.length, 1);
   n.close();
 });
+
+test("only what needs Roee reaches the phone: asks, research, marked notes; background work stays on the computer", async () => {
+  const { phoneWorthy } = await import("./notify.js");
+  assert.equal(phoneWorthy({}), false);
+  assert.equal(phoneWorthy({ phone: true }), true);
+  assert.equal(phoneWorthy({ question: "Run?" }), true);
+  assert.equal(phoneWorthy({ actions: [{ label: "▶", path: "x" }] }), true);
+  assert.equal(phoneWorthy({ kind: "research" }), true);
+  assert.equal(phoneWorthy({ kind: "code" }), false);
+});

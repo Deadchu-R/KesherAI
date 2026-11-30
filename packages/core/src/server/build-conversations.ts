@@ -371,7 +371,7 @@ export function buildConversations(p: ConversationParts): ConversationManager {
       return { id: saved.id, ver: versionNumber(saved) };
     },
     background: { tools: (convId) => background.tools(convId), wrap: (convId, tool) => background.wrap(convId, tool), forget: (convId) => background.forget(convId) },
-    timerTools: (convId) => (library.summary(convId)?.incognito ? [] : [...timerTools(chatTimers, convId, (title, body) => notifier.send({ title, body, path: `#/c/${convId}`, tags: ["bell"] }).then(() => undefined)), ...scheduleTools(chatTimers, convId)]),
+    timerTools: (convId) => (library.summary(convId)?.incognito ? [] : [...timerTools(chatTimers, convId, (title, body) => notifier.send({ title, body, phone: true, path: `#/c/${convId}`, tags: ["bell"] }).then(() => undefined)), ...scheduleTools(chatTimers, convId)]),
     memory,
   });
   return manager;

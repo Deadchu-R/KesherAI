@@ -152,7 +152,7 @@ export async function pluginRoutes(app: FastifyInstance, s: KesherServices): Pro
     if (!entry) return reply.code(404).send({ error: "That plugin is not in the store." });
     try {
       const request = s.pluginInstallRequests.create(entry.id);
-      void s.notifier.send({ title: "Plugin install request", body: `${entry.name.en}: approve at the computer`, path: "#/plugins", tags: ["package"] }).catch(() => undefined);
+      void s.notifier.send({ title: "Plugin install request", body: `${entry.name.en}: approve at the computer`, path: "#/plugins", tags: ["package"], phone: true }).catch(() => undefined);
       return { request, waiting: true };
     } catch (err) {
       return reply.code(429).send({ error: (err as Error).message });
