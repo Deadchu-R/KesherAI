@@ -55,6 +55,8 @@ export interface RunView {
   lastStep?: StepNote;
   /** Why the newest run of its task did not succeed and on whose side (task-failure.ts), when known. */
   failure?: import("./task-failure.js").TaskFailure;
+  /** When it was archived (only for `GET /api/runs?archived=1`): the Runs page's archived view marks these. */
+  archivedAt?: number;
   updatedAt: string;
 }
 

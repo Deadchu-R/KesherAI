@@ -35,6 +35,19 @@
 .runs-line.error { color: var(--bad); }
 .runs-widget { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 2px 10px; border: 1px solid var(--border); border-radius: calc(999px * var(--r-scale, 1)); text-decoration: none; color: inherit; background: var(--panel-2); }
 .runs-widget:hover { border-color: var(--accent); }
+/* The "Archived" toggle, and one task's attempts under its row (runs-group.ts). */
+.runs-toggle { min-height: 32px; padding: 4px 10px; border: 1px solid var(--border); border-radius: calc(999px * var(--r-scale, 1)); background: var(--panel-2); color: inherit; cursor: pointer; }
+.runs-toggle:hover, .runs-toggle.on { border-color: var(--accent); }
+.runs-toggle.on { background: var(--accent-soft); }
+.runs-item { display: flex; flex-direction: column; gap: 6px; }
+.runs-attempts { align-self: flex-start; min-height: 32px; padding: 4px 10px; border: 1px solid var(--border); border-radius: calc(999px * var(--r-scale, 1)); background: transparent; color: inherit; cursor: pointer; text-align: start; font-weight: 400; }
+.runs-attempts:hover, .runs-attempts.open { border-color: var(--accent); }
+.runs-attempts-list { list-style: none; margin: 0; display: flex; flex-direction: column; gap: 6px; padding: 0; padding-inline-start: 8px; border-inline-start: 2px solid var(--border); }
+.runs-attempt { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; width: 100%; min-height: 40px; padding: 8px 10px; font-weight: 400; text-align: start; background: var(--panel-2); border: 1px solid var(--border); border-radius: calc(8px * var(--r-scale, 1)); color: inherit; cursor: pointer; }
+.runs-attempt:hover { border-color: var(--accent); }
+.runs-attempt.on { border-color: var(--accent); background: var(--accent-soft); }
+.runs-attempt-state { display: inline-flex; align-items: center; gap: 6px; }
+.runs-archived { color: var(--text-2); }
 /* Narrow (phone, side panel): the list or the open run, one at a time. */
 @container (max-width: 760px) {
   .runs-picked .runs-body { grid-template-columns: minmax(0, 1fr); }
