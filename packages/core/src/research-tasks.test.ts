@@ -83,3 +83,21 @@ test("goalFor: names the report and the rules", () => {
   assert.match(g, /docs\/research\/S\.md \(GE-6\)/);
   assert.match(g, /already exists/);
 });
+
+test("parseResearchTasks: a size marker is never the title (T1 (S):, T2 (M):, **T3**)", () => {
+  const md = `## Tasks
+
+**T1 (S):** Implement live task list with collapsible steps. Build UI in the chat.
+
+- T2 (M): Add the export button. Writes a file.
+
+**T3 (L)** Voice mode screen. Needs the mic.
+`;
+  const t = parseResearchTasks(md, "r.md");
+  assert.deepEqual(t.map((x) => [x.key, x.title, x.size]), [
+    ["r.md#T1", "Implement live task list with collapsible steps.".replace(/\.$/, ""), "S"],
+    ["r.md#T2", "Add the export button", "M"],
+    ["r.md#T3", "Voice mode screen", "L"],
+  ]);
+  assert.ok(t[0]!.body.startsWith("Implement live task list"), "the text is the goal, not \": Implement\"");
+});

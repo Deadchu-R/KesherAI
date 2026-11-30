@@ -1347,3 +1347,25 @@ test("task inbox: a report's tasks become runnable work by size (S → self-work
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("task inbox: a report never adds the same task twice; a duplicate of an open task is noted, of a done or skipped one dropped", async () => {
+  const root = mkdtempSync(join(tmpdir(), "kesher-inbox-rdedupe-"));
+  const noGit: RunCmd = async () => ({ code: -1, out: INBOX_GIT_MISSING });
+  const inbox = new TaskInbox({ settings: () => ({ enabled: false, repo: root, branch: "kesher-inbox" }), file: join(root, "inbox.json"), git: noGit, run: noGit, startAgent: () => Promise.reject(new Error("no")), notify: () => undefined, busy: async () => ({ free: true, reasons: [] }) });
+  const item = (title: string) => ({ title, goal: `${title}\n\nFrom research: R`, check: "", size: "S" as const, kind: "code" as const, executor: "local" as const });
+  try {
+    const first = await inbox.addResearchTasks([item("Add a copy button"), item("Voice mode screen")], "docs/research/a.md");
+    assert.equal(first.length, 2);
+    // Re-import of the same report (also after the task list was trimmed): nothing new.
+    assert.equal((await inbox.addResearchTasks([item("Add a copy button"), item("Voice mode screen")], "docs/research/a.md")).length, 0);
+    // Another report, same task with other case/punctuation: not added; the open task gets a note.
+    assert.equal((await inbox.addResearchTasks([item("ADD A COPY BUTTON!")], "docs/research/b.md")).length, 0);
+    const open = (await inbox.state(true)).tasks.find((t) => t.id === first[0]!.id)!;
+    assert.match(open.note ?? "", /Also in docs\/research\/b\.md/);
+    // A done and a skipped task are not added again either.
+    await inbox.skip(first[1]!.id);
+    assert.equal((await inbox.addResearchTasks([item("Voice mode screen")], "docs/research/c.md")).length, 0);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

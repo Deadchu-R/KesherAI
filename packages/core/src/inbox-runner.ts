@@ -23,7 +23,7 @@ import { nextUtcMidnight, type FreeUsage } from "./openrouter-free.js";
 import { freedSlotNote, periodicDue, PERIODIC_STANDING, queueStep, standingId, standingPlan, STANDING_TEMPLATE_ID, TaskLines, QUEUE_EXECUTORS, type QueueExecutor } from "./inbox-queue.js";
 import { ProgressTicker, progressRef, type ProgressNote } from "./inbox-progress.js";
 import { REPORT_INCOMPLETE } from "./deep-research.js";
-import { goalFor, nextForExecutor, parseResearchTasks, sameTask, type ResearchTask } from "./research-tasks.js";
+import { goalFor, nextForExecutor, parseResearchTasks, sameTask, titleKey, type ResearchTask } from "./research-tasks.js";
 import { publishResearch } from "./research-publish.js";
 import { DRAIN_NOTE } from "./update-drain.js";
 import { NotifyBurst } from "./inbox-burst.js";
@@ -220,6 +220,11 @@ interface Saved {
   free?: Record<string, { date: string; used: number; limit?: number; until?: number }>;
   /** Research → tasks (research-tasks.ts): reports read (path → blob id), tasks not made yet, and the ones made. */
   research?: { seen: Record<string, string>; backlog: ResearchTask[]; made: string[]; at?: number };
+  /**
+   * Report tasks already made into inbox tasks by {@link TaskInbox.addResearchTasks}, as `<report file>#<title key>`
+   * (newest last, at most 3000). Kept apart from the task list, which is capped, so a report never adds a task twice.
+   */
+  researchMade?: string[];
   /** The work loop (work-loop.ts): the local day it last offered the standing task and sent the summary, and when. */
   loop?: { standingDay?: string; summaryDay?: string; summaryAt?: number; offer?: string[] };
 }
@@ -1791,9 +1796,32 @@ export class TaskInbox {
     const out: InboxTaskView[] = [];
     const files: Array<[string, string]> = [];
     const src = source && /^[\w./-]{1,200}$/.test(source) && !source.includes("..") ? { source } : {};
+    // Idempotent: a task the report already made (kept in `researchMade`, which outlives the capped task list), or one that
+    // matches an inbox task of any status by its title key, is not added again; a match on an open task gets a note.
+    const made = (this.saved.researchMade ??= []);
+    const madeSet = new Set(made);
+    const fresh: typeof items[number][] = [];
+    for (const it of items) {
+      const key = titleKey(it.title);
+      if (!key) continue;
+      const mark = `${source ?? ""}#${key}`;
+      if (madeSet.has(mark)) continue;
+      const same = this.saved.tasks.find((t) => !(t.kind === "research" && t.executor === "gemini") && titleKey(t.title) === key);
+      if (same) {
+        madeSet.add(mark); made.push(mark);
+        if (!["done", "skipped", "declined", "failed"].includes(same.status)) {
+          const more = `Also in ${source ?? "another report"}.`;
+          if (!(same.note ?? "").includes(more)) same.note = `${same.note ? `${same.note} ` : ""}${more}`.slice(0, 500);
+        }
+        continue;
+      }
+      if (fresh.some((f) => titleKey(f.title) === key)) continue;
+      fresh.push(it);
+    }
     this.feeding = true;
     try {
-      for (const it of items.slice(0, 8)) {
+      for (const it of fresh.slice(0, 8)) {
+        made.push(`${source ?? ""}#${titleKey(it.title)}`);
         let n = 1;
         while (this.saved.tasks.some((t) => t.id === `r-${day}-${String(n).padStart(2, "0")}`)) n++;
         const spec: InboxTaskSpec = {
@@ -1809,7 +1837,8 @@ export class TaskInbox {
     } finally {
       this.feeding = false;
     }
-    if (!out.length) return out;
+    if (made.length > 3000) this.saved.researchMade = made.slice(-3000);
+    if (!out.length) { await this.save(); return out; }
     await this.save();
     this.d.notify("📥 New tasks from research", `${out.length} task${out.length === 1 ? "" : "s"}: ${out.map((t) => t.title).join("; ")}`.slice(0, 300));
     void this.pumpGemini().catch(() => undefined);
@@ -3985,7 +4014,7 @@ export class TaskInbox {
       r.seen[m[2]!] = m[1]!;
       for (const t of parseResearchTasks(body.out, m[2]!.slice("docs/research/".length))) {
         if (t.status === "done" || r.made.includes(t.key) || r.backlog.some((b) => b.key === t.key || sameTask(b.title, t.title))) continue;
-        if (this.saved.tasks.some((x) => sameTask(x.title, t.title))) continue;
+        if (this.saved.tasks.some((x) => sameTask(x.title, t.title) || titleKey(x.title) === titleKey(t.title))) continue;
         r.backlog.push(t);
       }
     }

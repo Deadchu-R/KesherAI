@@ -867,7 +867,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     record: (i) => taskInbox.recordResearch(i),
     unrecord: (sources) => taskInbox.dropResearch(sources),
     queue: async (items, source) => (await taskInbox.addResearchTasks(items, source)).map((t) => t.id),
-    inboxTitles: async () => (await taskInbox.list()).filter((t) => t.kind !== "research" || t.status !== "done").map((t) => t.title),
+    inboxTitles: async () => (await taskInbox.list()).filter((t) => !(t.kind === "research" && t.executor === "gemini")).map((t) => t.title),
     // Open tasks skipped or waiting until their research arrives: the research queue's refill asks for that research.
     researchWaits: async () => (await taskInbox.list()).filter((t) => t.kind !== "research" && !["done", "partial", "failed", "declined"].includes(t.status) && /\b(?:wait|skip)\w*\b[^.]{0,40}\bresearch\b/i.test(t.note ?? "")).map((t) => t.title),
     // The research agents' outbox (docs/GEMINI_MCP.md, "Research agents"): published again when the queue changes, and

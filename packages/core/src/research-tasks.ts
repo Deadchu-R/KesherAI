@@ -6,6 +6,8 @@
  * this module builds (see inbox-runner.ts `importResearch` and `feedFromResearch`).
  */
 
+import { isJunkTitle, taskTitle } from "./research-status.js";
+
 /** Who runs a research task: the local model (self-work), Antigravity, or the lead (Claude/Roee decide; never run). */
 export type ResearchWho = "local" | "antigravity" | "lead";
 
@@ -30,7 +32,12 @@ const STARTS: RegExp[] = [
   /^#{3,4}\s+([A-Z]{1,4}-?\d{1,3}[a-z]?)\s*[.:—–-]+\s*(.+?)\s*$/,
   /^[-*]\s+\*\*([A-Z]{1,4}-?\d{1,3}[a-z]?)\*\*[.:]?\s*[—–-]?\s*(.+?)(?::\s+(.*))?$/,
   /^[-*]\s+([A-Z]{1,4}-?\d{1,3}[a-z]?)\s*[:—–]\s*(.+?)(?::\s+(.*))?$/,
+  // `**T1:** text` (the id alone in the bold): the text is the task, its first sentence the title.
+  /^\*\*([A-Z]{1,4}-?\d{1,3}[a-z]?)[.:]?\*\*\s*[:—–-]?\s*(.+)$/,
 ];
+
+/** `T1 (S)` / `**T1 (S):**` at a line's start: the id, then a size marker in brackets (removed from the line). */
+const SIZED_START = /^((?:[-*]\s+|#{3,4}\s+)?(?:\*\*)?[A-Z]{1,4}-?\d{1,3}[a-z]?)\s*\(([SML])\)/;
 
 /**
  * The tasks in one report. In a normal report only the `## Tasks` section is read; a synthesis file (bold
@@ -50,29 +57,42 @@ export function parseResearchTasks(md: string, source: string): ResearchTask[] {
   } else if (lines.some((l) => STARTS[0]!.test(l.trim()))) from = 0;
   else return [];
   const out: ResearchTask[] = [];
-  let cur: { id: string; title: string; text: string[] } | undefined;
+  let cur: { id: string; title: string; text: string[]; size?: "S" | "M" | "L" } | undefined;
   const flush = () => {
     if (!cur) return;
     const text = cur.text.join("\n").trim();
     const all = `${cur.title} ${text}`;
+    // A title that is only a marker or punctuation is replaced by the text's first sentence.
+    const title = (isJunkTitle(cur.title) ? taskTitle(text) : cur.title.replace(/[*`]/g, "").trim().slice(0, 180)) || cur.id;
+    const size = cur.size ?? sizeOf(all);
     out.push({
       key: `${source}#${cur.id}`,
-      title: cur.title.replace(/[*`]/g, "").trim().slice(0, 180),
+      title,
       body: text.slice(0, 3000),
-      size: sizeOf(all),
-      who: whoOf(all, sizeOf(all)),
+      size,
+      who: whoOf(all, size),
       status: /\bDONE\b/.test(text.slice(0, 40)) ? "done" : /\bPARTIAL\b/.test(text.slice(0, 40)) ? "partial" : "new",
       source,
     });
     cur = undefined;
   };
   for (let i = from; i < to; i++) {
-    const line = lines[i]!.trim();
+    let line = lines[i]!.trim();
     if (/^##\s+\S/.test(line)) { flush(); if (from > 0) break; continue; }
-    const m = STARTS.map((r) => r.exec(line)).find(Boolean);
+    // "T1 (S):" → the size is read here and the marker leaves the line, so it can never become the title.
+    const sized = SIZED_START.exec(line);
+    if (sized) line = `${sized[1]}${line.slice(sized[0].length)}`;
+    const at = STARTS.findIndex((r) => r.test(line));
+    const m = at >= 0 ? STARTS[at]!.exec(line) : null;
     if (m) {
       flush();
-      cur = { id: m[1]!, title: m[2]!, text: m[3] ? [m[3]] : [] };
+      // Pattern 4 (`**T1:** text`): the text is the task, its first sentence the title.
+      // Bullets (patterns 2, 3): the title is the first sentence; when that cut text off, the whole text stays in the body.
+      const short = at >= 2 ? taskTitle(m[2]!) : "";
+      cur = at === 4 ? { id: m[1]!, title: taskTitle(m[2]!), text: [m[2]!] }
+        : at >= 2 && short && short !== m[2] ? { id: m[1]!, title: short, text: [m[2]!, ...(m[3] ? [m[3]] : [])] }
+        : { id: m[1]!, title: m[2]!, text: m[3] ? [m[3]] : [] };
+      if (sized) cur.size = sized[2] as "S" | "M" | "L";
     } else if (cur && line) cur.text.push(line);
   }
   flush();
@@ -93,6 +113,16 @@ function whoOf(text: string, size: "S" | "M" | "L"): ResearchWho {
   if (w === "agy" || w === "antigravity") return "antigravity";
   if (w === "lead" || w === "claude") return "lead";
   return size === "S" ? "local" : size === "M" ? "antigravity" : "lead";
+}
+
+/**
+ * A task title's key for "is this the same task": lower case, letters and digits only, the first 60 characters.
+ * Case, punctuation and spacing never make two titles differ.
+ *
+ * @param title - A task title.
+ */
+export function titleKey(title: string): string {
+  return title.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "").slice(0, 60);
 }
 
 /**

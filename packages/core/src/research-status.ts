@@ -203,7 +203,10 @@ export interface ReportTask {
  * @returns The task, or undefined when the line is not one.
  */
 export function parseTaskLine(line: string): ReportTask | undefined {
-  const m = /^\s*(?:[-*•]\s+|\d+[.)]\s+)?(?:\*\*|__)?\[?([SML])\]?(?:\*\*|__)?\s*(?:[—–:]|-(?=\s)|\))\s*(.+)$/.exec(line);
+  // The size first (`S — task`, `**M** — …`, `- L: task`), or marked in brackets after an optional id
+  // (`**T1 (S):** task`, `- T2 (M): task`, `1. (L) task`, `**(S)** task`): the marker is never part of the title.
+  const m = /^\s*(?:[-*•]\s+|\d+[.)]\s+)?(?:\*\*|__)?\[?([SML])\]?(?:\*\*|__)?\s*(?:[—–:]|-(?=\s)|\))\s*(.+)$/.exec(line)
+    ?? /^\s*(?:[-*•]\s+|\d+[.)]\s+)?(?:\*\*|__)?(?:[A-Z]{1,4}-?\d{1,3}[a-z]?\s*)?[([]([SML])[)\]]\s*[:.—–-]?\s*(?:\*\*|__)?\s*[:.—–-]?\s*(.+)$/.exec(line);
   if (!m) return undefined;
   let rest = m[2]!.replace(/\*\*/g, "").trim();
   let check = "";
@@ -215,8 +218,34 @@ export function parseTaskLine(line: string): ReportTask | undefined {
     if (how) { check = how[1]!.replace(/^(?:how to check(?: it is done)?|done when)\s*:\s*/i, ""); rest = rest.slice(0, how.index); }
   }
   const title = rest.replace(/\s+/g, " ").replace(/[\s.;]+$/, "").trim();
-  if (title.length < 4) return undefined;
+  if (title.length < 4 || isJunkTitle(title)) return undefined;
   return { size: m[1] as ReportTask["size"], title: title.slice(0, 300), check: check.trim().slice(0, 300) };
+}
+
+/**
+ * Whether a title says nothing: only a size marker, an id or punctuation (`(S):`, `T1`, `**`), no real word.
+ *
+ * @param title - A task title.
+ */
+export function isJunkTitle(title: string): boolean {
+  const words = title.replace(/\b[A-Z]{1,4}-?\d{1,3}[a-z]?\b/g, " ").replace(/[()[\]]\s*[SML]\s*[()[\]]/g, " ").match(/\p{L}{2,}/gu);
+  return !words || words.length === 0;
+}
+
+/**
+ * A task's title from its text: the first sentence, cut at `max` characters on a word edge, no trailing dot. When the
+ * text starts with a size marker or id only, those are skipped.
+ *
+ * @param text - The task's text.
+ * @param max - The longest title (110).
+ * @returns The title, or "" when the text has no real words.
+ */
+export function taskTitle(text: string, max = 110): string {
+  const flat = text.replace(/\*\*|__|`/g, "").replace(/\s+/g, " ").replace(/^\s*(?:[A-Z]{1,4}-?\d{1,3}[a-z]?\s*)?[([][SML][)\]]\s*/, "").replace(/^[\s:.—–-]+/, "").trim();
+  if (isJunkTitle(flat)) return "";
+  const first = /^(.+?[.!?])(?:\s|$)/.exec(flat)?.[1] ?? flat;
+  const cut = first.length > max ? `${first.slice(0, max - 1).replace(/\s+\S*$/, "")}…` : first;
+  return cut.replace(/[\s.;:]+$/, "");
 }
 
 /**
@@ -317,7 +346,7 @@ const RESEARCH_TASK = /^(?:research|investigate|compare|survey|evaluate|benchmar
 
 /** One inbox task to make from a report task ({@link researchQueuePlan}). */
 export interface QueuePlanItem {
-  /** The task's text, at most 100 characters. */
+  /** The task's first sentence, at most 110 characters. */
   title: string;
   /** The task, "How to check: …" and "From research: <title> (#/research/<id>)". */
   goal: string;
@@ -352,7 +381,9 @@ export function researchQueuePlan(tasks: readonly ReportTask[], existing: readon
     if (forOwner(text)) { if (!needsRoee.some((n) => sameTask(n.title, text))) needsRoee.push(t); continue; }
     if (queue.length >= max || known.some((k) => k.toLowerCase() === text.toLowerCase() || sameTask(k, text))) continue;
     known.push(text);
-    const title = text.length > 100 ? `${text.slice(0, 99).replace(/\s+\S*$/, "")}…` : text;
+    // The first sentence is the title; a marker-only title falls back to the goal's first sentence (the text).
+    const title = taskTitle(t.title) || taskTitle(text);
+    if (!title) continue;
     const kind = RESEARCH_TASK.test(text) ? "research" : "code";
     const check = t.check.trim();
     const goal = `${text}\n\nHow to check: ${check || "the change works as the task says, and typecheck, lint and its tests pass."}\n\nFrom research: ${report.title} (#/research/${report.id})`;

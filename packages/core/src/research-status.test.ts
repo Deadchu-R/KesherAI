@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deleteHints, libraryEntry, nextPrompt, parseTaskLine, promptIdOf, promptStatus, reportParts, reportTasks, tasksInInbox, withSchedule, type ChatRecord } from "./research-status.js";
+import { deleteHints, libraryEntry, nextPrompt, parseTaskLine, promptIdOf, promptStatus, reportParts, reportTasks, researchQueuePlan, taskTitle, tasksInInbox, withSchedule, type ChatRecord } from "./research-status.js";
 import { UNITY_REPORT } from "./research-fixtures.js";
 
 const DAY = 86_400_000;
@@ -119,8 +119,26 @@ test("queue plan: sizes route without Claude, research kind, cap of 8, owner tas
   assert.equal(plan.queue[0]!.kind, "research");
   assert.equal(plan.queue[0]!.executor, "auto");
   assert.equal(plan.queue[1]!.executor, "antigravity");
-  assert.ok(plan.queue.every((q) => (q.executor as string) !== "claude" && q.title.length <= 100));
+  assert.ok(plan.queue.every((q) => (q.executor as string) !== "claude" && q.title.length <= 110));
   assert.deepEqual(plan.needsRoee.map((t) => t.title), ["Create an account on the store"]);
-  assert.equal(researchQueuePlan([{ size: "S", title: "x".repeat(150), check: "" }], [], { title: "R", id: "g" }).queue[0]!.title.length <= 100, true);
+  assert.equal(researchQueuePlan([{ size: "S", title: "x".repeat(150), check: "" }], [], { title: "R", id: "g" }).queue[0]!.title.length <= 110, true);
   assert.deepEqual(linkedTasks({ ids: ["a", "b"], needsRoee: [], at: 1 }, [{ id: "a", title: "A", status: "queued" }]), [{ id: "a", title: "A", status: "queued" }, { id: "b", title: "b", status: "gone" }]);
+});
+
+test("parseTaskLine: bracketed size variants give the task text, never the marker", () => {
+  for (const line of ["**T1 (S):** Implement live task list. Build UI.", "- T1 (S): Implement live task list. Build UI.", "1. (S) Implement live task list. Build UI.", "**(S)** Implement live task list. Build UI.", "[S] Implement live task list. Build UI."]) {
+    const t = parseTaskLine(line);
+    assert.equal(t?.size, "S", line);
+    assert.ok(t?.title.startsWith("Implement live task list"), `${line} -> ${t?.title}`);
+  }
+  assert.equal(parseTaskLine("**T1 (S):**"), undefined);
+  assert.equal(parseTaskLine("- (M): ..."), undefined);
+});
+
+test("taskTitle and researchQueuePlan: first sentence, at most 110 characters, never a marker", () => {
+  assert.equal(taskTitle("Implement live task list with collapsible steps. Build UI…"), "Implement live task list with collapsible steps");
+  assert.equal(taskTitle("(S):"), "");
+  assert.ok(taskTitle("word ".repeat(60)).length <= 110);
+  const plan = researchQueuePlan([{ size: "S", title: "(S): Implement the thing. More text.", check: "" }, { size: "S", title: "(S)", check: "" }], [], { title: "R", id: "r-1" });
+  assert.deepEqual(plan.queue.map((q) => q.title), ["Implement the thing"]);
 });
