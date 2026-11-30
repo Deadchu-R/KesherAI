@@ -1071,6 +1071,6 @@ Every installed tool opens, edits and creates inside the chat, like Claude's art
 - ✅ E3 Write scripts with write_file straight into Assets/ (allowed path for the open project) — no cmd/PowerShell copy and quoting trouble.
 - ✅ E4 Package install (Pipeline/URP) through one tool that waits for the domain reload.
 - ✅ Fast path built 30.11 (unity-hub.ts, unity-link.ts, unity-fast.ts, unity-fast-tools.ts, integrations/unity/KesherLink/KesherLink.cs): unity_create_project, unity_wait_ready, unity_add_package, unity_build_and_preview; RESEARCH_LOG "30.11 Unity fast path (Gemini)".
-- ⬜ E5 Re-run the same task after E1–E4 and compare time and tool calls (target < 8 min, < 25 calls).
+- ✅ E5 (30.11, 0.6.534): the same task took ~70 s and 3 tool calls (unity_create_project 57.7 s URP template + KesherLink, unity_build_and_preview 10.6 s: script, compile with no errors, cube, scene saved, picture) vs ~30 min / 110 calls. Was: Re-run the same task after E1–E4 and compare time and tool calls (target < 8 min, < 25 calls).
 
 - ⬜ Phone: read Gemini notifications (Android NotificationListenerService, Gemini package only, title only) → tell the PC through the hub → the Gemini reader runs at once; also a phone notice "research read, N tasks". Needs notification access + battery exemption; the 3-hourly run stays as backup (Roee, 29.11 23:54).
