@@ -262,7 +262,8 @@ export function buildConversations(p: ConversationParts): ConversationManager {
         risk: tool.annotations?.readOnlyHint && !tool.annotations.destructiveHint ? ("read" as const) : ("exec" as const),
         preview: async (input) => `${server.name} → ${tool.annotations?.title ?? tool.name}\n${JSON.stringify(input, null, 2)}`,
         run: async (input, ctx) => {
-          const r = await mcp.call(server.id, tool.name, input, ctx.signal);
+          // Needs a sign-in (or more access): waits for the card in the chat, then runs again by itself.
+          const r = await mcp.callAfterSignIn(server.id, tool.name, input, ctx.signal);
           const { text, images } = mcpResultText(r);
           if (r.isError) throw new Error(text);
           // An MCP App: its view shows under the result, given the input and the result (kept small in the chat).

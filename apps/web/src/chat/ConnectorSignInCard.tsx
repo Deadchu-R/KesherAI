@@ -77,7 +77,9 @@ export function ConnectorSignInCard() {
       {waiting.map((s) => (
         <div key={s.id} className="connector-signin" role="status">
           <span className="connector-signin-text" dir="auto">
-            🔑 <strong>{s.name}</strong> — {remote ? L("צריך להתחבר. ההתחברות נעשית במחשב.", "needs a sign-in. Signing in happens on the PC.") : L("צריך להתחבר כדי שהכלים שלו יעבדו בצ׳אט.", "needs a sign-in for its tools to work in the chat.")}
+            🔑 <strong>{s.name}</strong> — {s.status.needsScope !== undefined
+              ? L(`כלי ביקש יותר הרשאות (${s.status.needsScope}). התחברו שוב כדי לאשר; הבקשה תמשיך לבד.`, `a tool needs more access (${s.status.needsScope}). Sign in again to allow it; the request then goes on by itself.`)
+              : remote ? L("צריך להתחבר. ההתחברות נעשית במחשב.", "needs a sign-in. Signing in happens on the PC.") : L("צריך להתחבר כדי שהכלים שלו יעבדו בצ׳אט. בקשה שמחכה תמשיך לבד.", "needs a sign-in for its tools to work in the chat. A waiting request then goes on by itself.")}
           </span>
           <span className="connector-signin-actions">
             {remote ? (

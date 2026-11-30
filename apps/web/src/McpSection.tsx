@@ -12,7 +12,7 @@ interface Server {
   id: string; name: string; transport: "stdio" | "http"; command?: string; args?: string[]; url?: string;
   env?: Record<string, string>; headers?: Record<string, string>; enabled: boolean; preset?: string; disabledTools?: string[];
   signedIn: boolean; signIn?: SignInInfo; oauth?: { clientId: string; scope?: string }; hasClientSecret?: boolean;
-  status: { state: "off" | "connecting" | "ready" | "needs-sign-in" | "error"; error?: string; tools: Tool[]; server?: string };
+  status: { state: "off" | "connecting" | "ready" | "needs-sign-in" | "error"; error?: string; tools: Tool[]; server?: string; needsScope?: string };
 }
 interface Field { key: string; label: string; secret?: boolean; target: string; help?: string; prefix?: string }
 interface Preset { id: string; name: string; he: string; en: string; transport: "stdio" | "http"; url?: string; command?: string; args?: string[]; fields?: Field[]; signIn?: boolean; needs?: string; link?: string }
@@ -72,10 +72,11 @@ export function McpSection() {
               <span className="mono muted small" dir="ltr">{s.transport === "http" ? s.url : [s.command, ...(s.args ?? [])].join(" ")}</span>
               {s.signIn && <span className="muted small mcp-signin-line" dir="auto">{signInLine(s.signIn, getLocale() === "he")}</span>}
               {s.status.state === "needs-sign-in" && remote && <span className="muted small" dir="auto">{L("ההתחברות נעשית במחשב: התחבר שם, או פתח מכאן את הדפדפן של המחשב.", "Signing in happens on the PC: sign in there, or open the PC's browser from here.")}</span>}
+              {s.status.needsScope !== undefined && <span className="small" dir="auto">{L(`כלי ביקש יותר הרשאות: ${s.status.needsScope}. התחברו שוב כדי לאשר.`, `A tool needs more access: ${s.status.needsScope}. Sign in again to allow it.`)}</span>}
               {s.status.error && <p className="error small">{s.status.error}</p>}
               {s.status.error && /needs (Node\.js|uv)/.test(s.status.error) && <InstallRuntime tool={/needs uv/.test(s.status.error) ? "uv" : "node"} onDone={load} />}
               <div className="row wrap">
-                {s.status.state === "needs-sign-in" && <button type="button" className="primary" onClick={() => void signIn(s.id)}>{remote ? L("פתח את הדפדפן של המחשב", "Open the PC's browser") : t("mcpSignIn")}</button>}
+                {(s.status.state === "needs-sign-in" || s.status.needsScope !== undefined) && <button type="button" className="primary" onClick={() => void signIn(s.id)}>{remote ? L("פתח את הדפדפן של המחשב", "Open the PC's browser") : t("mcpSignIn")}</button>}
                 <label className="row small"><input type="checkbox" checked={s.enabled} onChange={(e) => void save({ ...s, enabled: e.target.checked })} />{t("mcpOn")}</label>
                 {s.status.tools.length > 0 && <button type="button" className="link-btn" onClick={() => setOpen(open === s.id ? null : s.id)}>{open === s.id ? t("mcpHideTools") : t("mcpShowTools")}</button>}
                 <span className="grow" />

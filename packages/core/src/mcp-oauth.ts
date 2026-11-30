@@ -18,7 +18,7 @@
  * function here logs anything, and errors carry only the service's `error` / `error_description`, never a token.
  */
 
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 
@@ -35,6 +35,8 @@ export interface AuthChallenge {
   resourceMetadata?: string;
   /** `scope`: the scopes this request needs. */
   scope?: string;
+  /** `error`: e.g. `insufficient_scope` on a 403 (the token is good but needs more access: sign in again for it). */
+  error?: string;
 }
 
 /** Everything discovery learned about where and how to sign in. */
@@ -100,17 +102,43 @@ export function isSafeAuthUrl(url: string): boolean {
  * Reads the `Bearer` challenge of a 401 (RFC 6750 §3, RFC 9728 §5.1).
  *
  * @param header - The `WWW-Authenticate` header.
- * @returns Its `resource_metadata` and `scope`, when present.
+ * @returns Its `resource_metadata`, `scope` and `error`, when present.
  */
 export function parseChallenge(header: string | null | undefined): AuthChallenge {
   const out: AuthChallenge = {};
   if (!header) return out;
-  for (const m of header.matchAll(/(resource_metadata|scope)\s*=\s*(?:"([^"]*)"|([^\s,]+))/g)) {
+  for (const m of header.matchAll(/(resource_metadata|scope|error)\s*=\s*(?:"([^"]*)"|([^\s,]+))/g)) {
     const v = m[2] ?? m[3] ?? "";
     if (m[1] === "resource_metadata" && v) out.resourceMetadata = v;
     if (m[1] === "scope" && v) out.scope = v;
+    if (m[1] === "error" && v) out.error = v.slice(0, 60);
   }
   return out;
+}
+
+/**
+ * Joins scope lists (space-separated, RFC 6749 §3.3) without repeats, in the order first seen. Used for a step-up
+ * sign-in: the new sign-in asks for what the old one had plus what the server now wants.
+ *
+ * @param lists - Scope strings; empty or undefined ones are skipped.
+ * @returns The joined list, or undefined when there is none.
+ */
+export function mergeScopes(...lists: Array<string | undefined>): string | undefined {
+  const all = new Set(lists.flatMap((l) => (l ?? "").split(/\s+/).filter(Boolean)));
+  return all.size ? [...all].join(" ") : undefined;
+}
+
+/**
+ * Compares the `state` that came back with the one sent, in constant time (no timing hint about how much matched).
+ *
+ * @param got - From the browser's answer.
+ * @param sent - The one KesherAI made.
+ */
+export function stateMatches(got: string | null, sent: string): boolean {
+  if (got === null) return false;
+  const a = Buffer.from(got);
+  const b = Buffer.from(sent);
+  return a.length === b.length && timingSafeEqual(a, b);
 }
 
 /**
@@ -370,8 +398,10 @@ function resultPage(ok: boolean, title: string, text: string): string {
  * @param p.state - The `state` sent with the consent page.
  * @param p.issuer - When the service sends `iss` back (RFC 9207), the issuer it must equal.
  * @param p.waitMs - How long to wait (default 10 minutes).
+ * @param p.port - A port to try first (the one a cached client was registered with); a busy one falls back to a random
+ *   port, and the caller then sees another `redirectUri` and registers again.
  */
-export async function startLoopback(p: { state: string; issuer?: string; waitMs?: number }): Promise<Loopback> {
+export async function startLoopback(p: { state: string; issuer?: string; waitMs?: number; port?: number }): Promise<Loopback> {
   let settle!: { ok: (code: string) => void; fail: (e: Error) => void };
   const result = new Promise<string>((ok, fail) => (settle = { ok, fail }));
   result.catch(() => undefined); // the caller may stop waiting; no unhandled rejection
@@ -390,7 +420,7 @@ export async function startLoopback(p: { state: string; issuer?: string; waitMs?
       res.end(resultPage(ok, title, text));
       close();
     };
-    if (q.get("state") !== p.state) {
+    if (!stateMatches(q.get("state"), p.state)) {
       return answer(false, "Not connected", "This sign-in did not come from KesherAI, so it was refused. Start it again from KesherAI.", () => settle.fail(new Error("The sign-in answer did not match (state), so it was refused.")));
     }
     if (p.issuer && q.get("iss") !== p.issuer) {
@@ -415,10 +445,16 @@ export async function startLoopback(p: { state: string; issuer?: string; waitMs?
     server.close();
     server.closeAllConnections?.();
   }
-  await new Promise<void>((ok, fail) => {
-    server.once("error", fail);
-    server.listen(0, "127.0.0.1", () => ok());
-  });
+  const listen = (port: number) =>
+    new Promise<void>((ok, fail) => {
+      server.once("error", fail);
+      server.listen(port, "127.0.0.1", () => {
+        server.off("error", fail);
+        ok();
+      });
+    });
+  if (p.port) await listen(p.port).catch(() => listen(0));
+  else await listen(0);
   const port = (server.address() as AddressInfo).port;
   return { redirectUri: `http://127.0.0.1:${port}/callback`, code: result, close };
 }

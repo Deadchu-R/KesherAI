@@ -23,17 +23,19 @@ export interface ConnectorLike {
   name: string;
   enabled: boolean;
   transport: "stdio" | "http";
-  status: { state: string };
+  /** `needsScope`: signed in, but a tool needed more access (step-up): sign in again for these scopes. */
+  status: { state: string; needsScope?: string };
 }
 
 /**
- * The connectors the chat's sign-in card asks about: on, online, waiting for a sign-in, and not put aside this session.
+ * The connectors the chat's sign-in card asks about: on, online, waiting for a sign-in (or for more access), and not
+ * put aside this session.
  *
  * @param servers - The connectors list.
  * @param dismissed - Ids the user closed the card for.
  */
 export function needingSignIn<T extends ConnectorLike>(servers: readonly T[], dismissed: ReadonlySet<string>): T[] {
-  return servers.filter((s) => s.enabled && s.transport === "http" && s.status.state === "needs-sign-in" && !dismissed.has(s.id));
+  return servers.filter((s) => s.enabled && s.transport === "http" && (s.status.state === "needs-sign-in" || s.status.needsScope !== undefined) && !dismissed.has(s.id));
 }
 
 /**

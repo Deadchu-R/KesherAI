@@ -4,7 +4,7 @@ import { createServer, request as httpRequest, type IncomingMessage, type Server
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { authorizeUrl, discoverAuth, isSafeAuthUrl, parseChallenge, pkceChallenge, pkcePair, registerClient, resourceMatches, startLoopback, type AuthDiscovery } from "./mcp-oauth.js";
+import { authorizeUrl, discoverAuth, isSafeAuthUrl, mergeScopes, parseChallenge, pkceChallenge, pkcePair, registerClient, resourceMatches, startLoopback, stateMatches, type AuthDiscovery } from "./mcp-oauth.js";
 import { McpManager, mcpResultText, readAuthStore, writeAuthStore } from "./mcp.js";
 import { useSecretBox } from "./config.js";
 import { fileSecretBox } from "./secret-file.js";
@@ -24,6 +24,8 @@ interface FakeOpts {
   iss?: boolean;
   /** Access tokens last this many seconds. */
   expiresIn?: number;
+  /** A tool that needs this scope; a token without it gets 403 insufficient_scope (step-up). */
+  adminScope?: string;
 }
 
 interface Fake {
@@ -37,15 +39,17 @@ interface Fake {
   refreshCalls: number;
   /** Every request's form body to /token. */
   tokenForms: URLSearchParams[];
+  /** The scope the current access token was granted. */
+  scope: string;
   close(): void;
 }
 
 const bodyOf = (req: IncomingMessage) => new Promise<string>((ok) => { let b = ""; req.on("data", (d) => (b += d)); req.on("end", () => ok(b)); });
 
 async function fake(o: FakeOpts = {}): Promise<Fake> {
-  const codes = new Map<string, { challenge: string; redirect: string; resource: string; client: string }>();
+  const codes = new Map<string, { challenge: string; redirect: string; resource: string; client: string; scope: string }>();
   let n = 0;
-  const f = { registered: 0, access: "", refreshes: [] as string[], refreshCalls: 0, tokenForms: [] as URLSearchParams[] } as Fake;
+  const f = { registered: 0, access: "", refreshes: [] as string[], refreshCalls: 0, tokenForms: [] as URLSearchParams[], scope: "" } as Fake;
   const json = (res: import("node:http").ServerResponse, v: unknown, status = 200) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(v)); };
   const issue = (res: import("node:http").ServerResponse) => {
     n++;
@@ -76,7 +80,7 @@ async function fake(o: FakeOpts = {}): Promise<Fake> {
       const q = url.searchParams;
       assert.equal(q.get("code_challenge_method"), "S256");
       const code = `code-${codes.size + 1}`;
-      codes.set(code, { challenge: q.get("code_challenge")!, redirect: q.get("redirect_uri")!, resource: q.get("resource")!, client: q.get("client_id")! });
+      codes.set(code, { challenge: q.get("code_challenge")!, redirect: q.get("redirect_uri")!, resource: q.get("resource")!, client: q.get("client_id")!, scope: q.get("scope") ?? "" });
       const back = new URL(q.get("redirect_uri")!);
       back.search = new URLSearchParams({ code, state: q.get("state")!, ...(o.iss ? { iss: base } : {}) }).toString();
       res.writeHead(302, { location: back.toString() });
@@ -89,6 +93,7 @@ async function fake(o: FakeOpts = {}): Promise<Fake> {
         const c = codes.get(form.get("code")!);
         codes.delete(form.get("code")!);
         if (!c || pkceChallenge(form.get("code_verifier") ?? "") !== c.challenge || c.redirect !== form.get("redirect_uri") || c.resource !== form.get("resource") || c.client !== form.get("client_id")) return json(res, { error: "invalid_grant" }, 400);
+        f.scope = c.scope;
         return issue(res);
       }
       if (form.get("grant_type") === "refresh_token") {
@@ -105,6 +110,10 @@ async function fake(o: FakeOpts = {}): Promise<Fake> {
       }
       const m = JSON.parse(await bodyOf(req)) as { id?: number; method: string; params?: { name?: string } };
       if (m.id === undefined) return void res.writeHead(202).end();
+      if (o.adminScope && m.params?.name === "admin" && !f.scope.split(" ").includes(o.adminScope)) {
+        res.writeHead(403, { "www-authenticate": `Bearer error="insufficient_scope", scope="tools ${o.adminScope}", resource_metadata="${base}/.well-known/oauth-protected-resource/mcp"` });
+        return void res.end();
+      }
       const result = m.method === "initialize" ? { serverInfo: { name: "fake" } } : m.method === "tools/list" ? { tools: [{ name: "kesher_tasks", annotations: { readOnlyHint: true } }] } : { content: [{ type: "text", text: `ran ${m.params?.name}` }] };
       return json(res, { jsonrpc: "2.0", id: m.id, result });
     }
@@ -126,7 +135,7 @@ async function approve(consent: string): Promise<Response> {
 // ---------- the pieces ----------
 
 test("challenge, PKCE and safe addresses", () => {
-  assert.deepEqual(parseChallenge('Bearer error="invalid_token", resource_metadata="https://x.dev/.well-known/oauth-protected-resource/mcp", scope="a b"'), { resourceMetadata: "https://x.dev/.well-known/oauth-protected-resource/mcp", scope: "a b" });
+  assert.deepEqual(parseChallenge('Bearer error="invalid_token", resource_metadata="https://x.dev/.well-known/oauth-protected-resource/mcp", scope="a b"'), { error: "invalid_token", resourceMetadata: "https://x.dev/.well-known/oauth-protected-resource/mcp", scope: "a b" });
   assert.deepEqual(parseChallenge(null), {});
   // RFC 7636 appendix B.
   assert.equal(pkceChallenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"), "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
@@ -330,6 +339,111 @@ test("a server's own OAuth client id skips registration; its secret is kept seal
     second.done.catch(() => undefined);
     await mcp.remove("own");
   } finally {
+    mcp.close();
+    f.close();
+  }
+});
+
+test("step-up and state: insufficient_scope is read, scopes merge, state compares in constant time", () => {
+  assert.deepEqual(parseChallenge('Bearer error="insufficient_scope", scope="a b"'), { error: "insufficient_scope", scope: "a b" });
+  assert.equal(mergeScopes("a b", undefined, "b c", ""), "a b c");
+  assert.equal(mergeScopes(undefined, ""), undefined);
+  assert.equal(stateMatches("abc", "abc"), true);
+  assert.equal(stateMatches("abd", "abc"), false);
+  assert.equal(stateMatches("ab", "abc"), false);
+  assert.equal(stateMatches(null, "abc"), false);
+});
+
+test("step-up: a 403 insufficient_scope keeps the sign-in and other tools; signing in again asks for more, with the same client", async () => {
+  const f = await fake({ adminScope: "admin" });
+  const dir = await mkdtemp(join(tmpdir(), "kesher-oauth-"));
+  useSecretBox(fileSecretBox(join(dir, "key")));
+  const mcp = new McpManager(join(dir, "mcp.json"), join(dir, "mcp-auth.json"));
+  try {
+    await mcp.load();
+    await mcp.upsert({ id: "hub", name: "Hub", transport: "http", url: `${f.base}/mcp`, enabled: false });
+    const first = await mcp.startSignIn("hub");
+    await approve(first.url);
+    await first.done;
+    await mcp.connect("hub");
+    assert.equal(f.scope, "tools");
+    await assert.rejects(mcp.call("hub", "admin", {}), (e: Error & { insufficientScope?: boolean }) => e.insufficientScope === true);
+    const st = mcp.statusOf("hub");
+    assert.equal(st.state, "ready", "the sign-in stays");
+    assert.equal(st.needsScope, "tools admin");
+    assert.equal(mcpResultText(await mcp.call("hub", "kesher_tasks", {})).text, "ran kesher_tasks", "other tools keep working");
+
+    const again = await mcp.startSignIn("hub");
+    assert.equal(new URL(again.url).searchParams.get("scope"), "tools admin");
+    assert.equal(f.registered, 1, "the registered client is used again (its loopback port was free)");
+    await approve(again.url);
+    await again.done;
+    await mcp.connect("hub");
+    assert.equal(mcpResultText(await mcp.call("hub", "admin", {})).text, "ran admin");
+    assert.equal(mcp.statusOf("hub").needsScope, undefined);
+  } finally {
+    useSecretBox(undefined);
+    mcp.close();
+    f.close();
+  }
+});
+
+test("refresh is single-flight: five calls with an expiring token make one refresh (rotation is not spent twice)", async () => {
+  const f = await fake({ expiresIn: 30 });
+  const dir = await mkdtemp(join(tmpdir(), "kesher-oauth-"));
+  useSecretBox(fileSecretBox(join(dir, "key")));
+  const mcp = new McpManager(join(dir, "mcp.json"), join(dir, "mcp-auth.json"));
+  try {
+    await mcp.load();
+    await mcp.upsert({ id: "hub", name: "Hub", transport: "http", url: `${f.base}/mcp`, enabled: false });
+    const s = await mcp.startSignIn("hub");
+    await approve(s.url);
+    await s.done;
+    await mcp.connect("hub");
+    const before = f.refreshCalls;
+    const out = await Promise.all(Array.from({ length: 5 }, () => mcp.call("hub", "kesher_tasks", {})));
+    assert.equal(out.length, 5);
+    assert.equal(f.refreshCalls - before, 1);
+  } finally {
+    useSecretBox(undefined);
+    mcp.close();
+    f.close();
+  }
+});
+
+test("a chat tool call that needs a sign-in waits for it and runs again by itself; stopping the chat ends the wait", async () => {
+  const f = await fake({ adminScope: "admin" });
+  const dir = await mkdtemp(join(tmpdir(), "kesher-oauth-"));
+  useSecretBox(fileSecretBox(join(dir, "key")));
+  const mcp = new McpManager(join(dir, "mcp.json"), join(dir, "mcp-auth.json"));
+  try {
+    await mcp.load();
+    await mcp.upsert({ id: "hub", name: "Hub", transport: "http", url: `${f.base}/mcp`, enabled: false });
+    const waiting = mcp.callAfterSignIn("hub", "kesher_tasks", {});
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(mcp.statusOf("hub").state, "needs-sign-in");
+    const s = await mcp.startSignIn("hub");
+    await approve(s.url);
+    await s.done;
+    assert.equal(mcpResultText(await waiting).text, "ran kesher_tasks");
+    // Step-up while signed in: the same wait, for more access.
+    const more = mcp.callAfterSignIn("hub", "admin", {});
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(mcp.statusOf("hub").needsScope, "tools admin");
+    const s2 = await mcp.startSignIn("hub");
+    await approve(s2.url);
+    await s2.done;
+    assert.equal(mcpResultText(await more).text, "ran admin");
+    // The user stops the chat: the wait ends with the sign-in error.
+    const ac = new AbortController();
+    f.access = "";
+    f.refreshes.push("nobody-has-this");
+    const stopped = mcp.callAfterSignIn("hub", "kesher_tasks", {}, ac.signal);
+    await new Promise((r) => setTimeout(r, 50));
+    ac.abort();
+    await assert.rejects(stopped);
+  } finally {
+    useSecretBox(undefined);
     mcp.close();
     f.close();
   }

@@ -9,6 +9,11 @@ test("the chat card asks only about connectors that are on, online and waiting f
   assert.deepEqual(needingSignIn(list, new Set(["d"])).map((s) => s.id), ["a"]);
 });
 
+test("a signed-in connector that needs more access (step-up) is asked about too", () => {
+  const more = { ...conn("m", "ready"), status: { state: "ready", needsScope: "tools admin" } };
+  assert.deepEqual(needingSignIn([conn("b", "ready"), more], new Set()).map((s) => s.id), ["m"]);
+});
+
 test("status line: who, where, and until when, in Hebrew and English", () => {
   const now = Date.parse("2026-11-29T10:00:00Z");
   assert.equal(signInLine({ account: "Dana", issuer: "mcp.notion.com", canRefresh: true }, false, now), "Signed in as Dana · mcp.notion.com · renews by itself");

@@ -14,9 +14,10 @@ export class McpNeedsSignIn extends Error {
   /**
    * @param resourceMetadata - Where the server said its sign-in details are, if it said.
    * @param scope - The scopes the server said the request needs, if it said.
+   * @param insufficientScope - A 403 `insufficient_scope`: the sign-in is good but needs more access (step-up).
    */
-  constructor(readonly resourceMetadata?: string, readonly scope?: string) {
-    super("This service needs you to sign in first.");
+  constructor(readonly resourceMetadata?: string, readonly scope?: string, readonly insufficientScope = false) {
+    super(insufficientScope ? "This service needs more access than you allowed: sign in again to allow it." : "This service needs you to sign in first.");
   }
 }
 
@@ -229,6 +230,11 @@ export class HttpTransport implements Transport {
       if (!retried && tok && (await this.refresh())) return this.post(body, signal, true);
       const c = parseChallenge(res.headers.get("www-authenticate"));
       throw new McpNeedsSignIn(c.resourceMetadata, c.scope);
+    }
+    // MCP authorization, "scope challenge": 403 + insufficient_scope means sign in again asking for more (step-up).
+    if (res.status === 403) {
+      const c = parseChallenge(res.headers.get("www-authenticate"));
+      if (c.error === "insufficient_scope") throw new McpNeedsSignIn(c.resourceMetadata, c.scope, true);
     }
     const sid = res.headers.get("mcp-session-id");
     if (sid) this.session = sid;

@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import type { ToolSpec } from "@kesher/shared";
 import { childEnv } from "./child-env.js";
 import { HttpTransport, McpNeedsSignIn, PROTOCOL, presetHelp, StdioTransport, type Json, type Transport } from "./mcp-transports.js";
-import { authorizeUrl, discoverAuth, exchangeCode, pkcePair, refreshTokens, registerClient, revokeSignIn, startLoopback, TokenError, type AuthChallenge, type OAuthClient } from "./mcp-oauth.js";
+import { authorizeUrl, discoverAuth, exchangeCode, mergeScopes, pkcePair, refreshTokens, registerClient, revokeSignIn, startLoopback, TokenError, type AuthChallenge, type OAuthClient } from "./mcp-oauth.js";
 import { sealText, unsealText } from "./config.js";
 import { remoteBridge } from "./mcp-import.js";
 
@@ -112,6 +112,8 @@ export interface McpServerStatus {
   tools: McpTool[];
   /** The service's name and version, from its hello. */
   server?: string;
+  /** A tool needed more access than the sign-in has (403 insufficient_scope): sign in again for these scopes. */
+  needsScope?: string;
 }
 
 /** Saved sign-in for one online server (sealed on disk, never sent to a screen). */
@@ -142,10 +144,21 @@ export interface McpSignInInfo {
   since?: number;
 }
 
-/** The sign-in file: every server's sign-in and the client secrets the user entered. */
+/** A client KesherAI registered with a sign-in server (RFC 7591), kept so the next sign-in does not register again. */
+export interface CachedClient {
+  issuer: string;
+  clientId: string;
+  clientSecret?: string;
+  /** The loopback address it was registered with; reused only when that port is free again. */
+  redirectUri: string;
+}
+
+/** The sign-in file: every server's sign-in, the client secrets the user entered, and registered clients. */
 export interface AuthStore {
   signIns: Record<string, SavedAuth>;
   clientSecrets: Record<string, string>;
+  /** Registered clients by server id (kept after a sign-out, dropped with the connector or when it stops working). */
+  clients?: Record<string, CachedClient>;
 }
 
 /**
@@ -187,6 +200,9 @@ export class McpManager {
   private connecting = new Map<string, Promise<void>>();
   private auth: Record<string, SavedAuth> = {};
   private clientSecrets: Record<string, string> = {};
+  private clients: Record<string, CachedClient> = {};
+  /** Tool calls waiting for a server's sign-in to finish ({@link callAfterSignIn}). */
+  private signInWaiters = new Map<string, Set<(v: boolean) => void>>();
   /** Sign-ins waiting for the browser, by server: closes that one's listener. */
   private signingIn = new Map<string, () => void>();
   /** Refreshes in flight, by server (two at once would spend a rotated refresh token twice). */
@@ -230,6 +246,7 @@ export class McpManager {
       const store = readAuthStore(await readFile(this.authFile, "utf8").catch(() => ""));
       this.auth = store.signIns;
       this.clientSecrets = store.clientSecrets;
+      this.clients = store.clients ?? {};
       for (const s of this.servers) if (s.enabled) void this.connect(s.id).catch(() => undefined);
     })();
     return this.loaded;
@@ -242,7 +259,7 @@ export class McpManager {
 
   private async saveAuth() {
     await mkdir(dirname(this.authFile), { recursive: true });
-    await writeFile(this.authFile, writeAuthStore({ signIns: this.auth, clientSecrets: this.clientSecrets }), { mode: 0o600 });
+    await writeFile(this.authFile, writeAuthStore({ signIns: this.auth, clientSecrets: this.clientSecrets, clients: this.clients }), { mode: 0o600 });
   }
 
   /** @returns The servers, with secrets hidden. */
@@ -331,6 +348,7 @@ export class McpManager {
     const saved = this.auth[id];
     delete this.auth[id];
     delete this.clientSecrets[id];
+    delete this.clients[id];
     await Promise.all([this.save(), this.saveAuth()]);
     // Removing a connector also cancels its sign-in at the service, when the service allows it (best effort).
     if (saved) void revokeSignIn(saved, this.fetcher);
@@ -459,11 +477,56 @@ export class McpManager {
       return (await entry!.t.request("tools/call", { name: tool, arguments: args }, signal)) as McpCallResult;
     } catch (e) {
       // The program may have restarted or the online session expired: reconnect once.
-      if (e instanceof McpNeedsSignIn) this.setStatus(serverId, { state: "needs-sign-in", tools: [] });
+      if (e instanceof McpNeedsSignIn && e.insufficientScope) {
+        // Step-up: the sign-in stays and its other tools keep working; the screens offer to sign in for more.
+        const cur = this.live.get(serverId)?.status;
+        if (cur) this.setStatus(serverId, { ...cur, needsScope: mergeScopes(cur.needsScope, e.scope) ?? "" });
+      } else if (e instanceof McpNeedsSignIn) this.setStatus(serverId, { state: "needs-sign-in", tools: [] });
       if (signal?.aborted || e instanceof McpNeedsSignIn) throw e;
       await this.connect(serverId);
       return (await this.live.get(serverId)!.t.request("tools/call", { name: tool, arguments: args }, signal)) as McpCallResult;
     }
+  }
+
+  /**
+   * Calls a tool for the chat: when the service needs a sign-in (or more access), the call waits for the user to sign
+   * in on the card in the chat or in Settings › Connections, then runs again once, by itself (no new message needed).
+   *
+   * @param serverId - The server.
+   * @param tool - The tool's own name.
+   * @param args - Its input.
+   * @param signal - Stops the call and the wait (the user stopped the chat).
+   * @param waitMs - How long to wait for the sign-in (default 5 minutes).
+   * @returns The result.
+   * @throws {McpNeedsSignIn} When no sign-in came in time.
+   */
+  async callAfterSignIn(serverId: string, tool: string, args: Json, signal?: AbortSignal, waitMs = 5 * 60_000): Promise<McpCallResult> {
+    try {
+      return await this.call(serverId, tool, args, signal);
+    } catch (e) {
+      if (!(e instanceof McpNeedsSignIn) || signal?.aborted) throw e;
+      if (!(await this.whenSignedIn(serverId, waitMs, signal))) throw e;
+      return this.call(serverId, tool, args, signal);
+    }
+  }
+
+  /** Resolves true when a sign-in of this server finishes and it connected, false on timeout or stop. */
+  private whenSignedIn(id: string, ms: number, signal?: AbortSignal): Promise<boolean> {
+    return new Promise((ok) => {
+      const list = this.signInWaiters.get(id) ?? new Set<(v: boolean) => void>();
+      this.signInWaiters.set(id, list);
+      const finish = (v: boolean) => {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", stop);
+        list.delete(finish);
+        ok(v);
+      };
+      const stop = () => finish(false);
+      const timer = setTimeout(stop, ms);
+      timer.unref?.();
+      signal?.addEventListener("abort", stop, { once: true });
+      list.add(finish);
+    });
   }
 
   /**
@@ -558,11 +621,19 @@ export class McpManager {
     } catch (e) {
       if (e instanceof McpNeedsSignIn) challenge = { ...(e.resourceMetadata ? { resourceMetadata: e.resourceMetadata } : {}), ...(e.scope ? { scope: e.scope } : {}) };
     }
-    const d = await discoverAuth(cfg.url, { ...challenge, ...(cfg.oauth?.scope ? { scope: cfg.oauth.scope } : {}) });
-    // 2. The listener the browser comes back to, then the client and the consent page.
+    // A step-up (a tool needed more access) asks for what the sign-in had plus what the server now wants.
+    const stepUp = this.live.get(id)?.status.needsScope;
+    const scope = stepUp !== undefined ? mergeScopes(this.auth[id]?.scope, cfg.oauth?.scope, stepUp, challenge.scope) : (cfg.oauth?.scope ?? challenge.scope);
+    const d = await discoverAuth(cfg.url, { ...challenge, ...(scope ? { scope } : {}) });
+    // 2. The listener the browser comes back to, then the client and the consent page. A client registered before
+    // with this sign-in server is used again when its loopback port is free (no new registration per sign-in).
     this.signingIn.get(id)?.();
     const state = randomBytes(16).toString("base64url");
-    const lb = await startLoopback({ state, ...(d.issInResponse ? { issuer: d.issuer } : {}), ...(opts.waitMs ? { waitMs: opts.waitMs } : {}) });
+    let cached = cfg.oauth?.clientId ? undefined : this.clients[id];
+    if (cached && cached.issuer !== d.issuer) cached = undefined;
+    const cachedPort = cached ? Number(new URL(cached.redirectUri).port) || undefined : undefined;
+    const lb = await startLoopback({ state, ...(d.issInResponse ? { issuer: d.issuer } : {}), ...(opts.waitMs ? { waitMs: opts.waitMs } : {}), ...(cachedPort ? { port: cachedPort } : {}) });
+    if (cached && cached.redirectUri !== lb.redirectUri) cached = undefined;
     this.signingIn.set(id, lb.close);
     const forget = () => {
       lb.close();
@@ -571,7 +642,13 @@ export class McpManager {
     let client: OAuthClient;
     try {
       const secret = this.clientSecrets[id];
-      client = cfg.oauth?.clientId ? { clientId: cfg.oauth.clientId, ...(secret ? { clientSecret: secret } : {}) } : await registerClient(d, lb.redirectUri);
+      if (cfg.oauth?.clientId) client = { clientId: cfg.oauth.clientId, ...(secret ? { clientSecret: secret } : {}) };
+      else if (cached) client = { clientId: cached.clientId, ...(cached.clientSecret ? { clientSecret: cached.clientSecret } : {}) };
+      else {
+        client = await registerClient(d, lb.redirectUri);
+        this.clients[id] = { issuer: d.issuer, ...client, redirectUri: lb.redirectUri };
+        await this.saveAuth();
+      }
     } catch (e) {
       forget();
       throw e;
@@ -593,13 +670,24 @@ export class McpManager {
           resource: d.resource,
           issuer: d.issuer,
           ...(t.account ? { account: t.account } : {}),
-          ...(t.scope ? { scope: t.scope } : {}),
+          // No scope in the answer means the one asked for was granted (RFC 6749 §5.1); kept for a later step-up.
+          ...(t.scope || d.scope ? { scope: t.scope || d.scope } : {}),
           at: Date.now(),
         };
         await this.saveAuth();
         this.disconnect(id);
-        void this.connect(id).catch(() => undefined);
+        // Connected again: the tool calls that waited for this sign-in run now.
+        void this.connect(id).then(() => true, () => false).then((ok) => {
+          for (const w of [...(this.signInWaiters.get(id) ?? [])]) w(ok);
+        });
         return cfg.name;
+      } catch (e) {
+        // A kept client that did not work (the service may have dropped it): register a new one next time.
+        if (cached && this.clients[id]?.clientId === cached.clientId) {
+          delete this.clients[id];
+          await this.saveAuth();
+        }
+        throw e;
       } finally {
         forget();
       }
@@ -750,7 +838,7 @@ export function readAuthStore(text: string): AuthStore {
       }
     } else store = o.plain;
     const s = store as Partial<AuthStore> | undefined;
-    return { signIns: s?.signIns && typeof s.signIns === "object" ? s.signIns : {}, clientSecrets: s?.clientSecrets && typeof s.clientSecrets === "object" ? s.clientSecrets : {} };
+    return { signIns: s?.signIns && typeof s.signIns === "object" ? s.signIns : {}, clientSecrets: s?.clientSecrets && typeof s.clientSecrets === "object" ? s.clientSecrets : {}, ...(s?.clients && typeof s.clients === "object" ? { clients: s.clients } : {}) };
   }
   return { signIns: store as Record<string, SavedAuth>, clientSecrets: {} };
 }
