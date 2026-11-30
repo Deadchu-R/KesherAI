@@ -193,7 +193,7 @@
      "wait": ".plugin-surface-body"
     },
     {
-     "fill": "iframe.plugin-frame >> internal:control=enter-frame >> textarea",
+     "fill": ".plugin-surface-body iframe.plugin-frame >> internal:control=enter-frame >> textarea",
      "value": "Milk, eggs, bread"
     },
     {

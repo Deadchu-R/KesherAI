@@ -80,7 +80,7 @@
         "callId": "t1",
         "name": "travel_search_flights",
         "ok": true,
-        "output": "Flights TLV -> FCO · 2027-03-12 to 2027-03-19 · 1 adult · economy · Amadeus (test data)\nPrices in ILS (Bank of Israel rate of 2026-11-28); the price in the airline's currency is in brackets. ★ = Israeli airline.\n| # | Airline | Out | Back | Stops | Price |\n| 1 | Israir 6H ★ | 12 Mar 06:10 → 09:05 | 19 Mar 10:00 → 14:50 | 0 | ₪1,380 ($382) |\n| 2 | El Al LY ★ | 12 Mar 07:30 → 10:25 | 19 Mar 11:40 → 16:30 | 0 | ₪1,520 (€385) |\n| 3 | Arkia IZ ★ | 12 Mar 13:00 → 15:55 | 19 Mar 17:10 → 22:00 | 0 | ₪1,590 ($440) |\n| 4 | ITA Airways AZ | 12 Mar 05:20 → 09:40 | 19 Mar 12:15 → 18:30 | 1 | ₪1,210 (€307) |\n| 5 | Wizz Air W6 | 12 Mar 02:05 → 05:00 | 19 Mar 06:30 → 11:20 | 0 | ₪1,150 (€292) |\nCheapest: ₪1,150 (Wizz Air, no checked bag). Search only: prices are not a booking."
+        "output": "Flights TLV -> FCO · 2027-03-12 to 2027-03-19 · 1 adult · economy · Amadeus (test data)\nPrices in ILS (Bank of Israel rate of 2026-11-28); the price in the airline's currency is in brackets. ★ = Israeli airline.\n| # | Airline | Out | Back | Stops | Price |\n| - | - | - | - | - | - |\n| 1 | Israir 6H ★ | 12 Mar 06:10 → 09:05 | 19 Mar 10:00 → 14:50 | 0 | ₪1,380 ($382) |\n| 2 | El Al LY ★ | 12 Mar 07:30 → 10:25 | 19 Mar 11:40 → 16:30 | 0 | ₪1,520 (€385) |\n| 3 | Arkia IZ ★ | 12 Mar 13:00 → 15:55 | 19 Mar 17:10 → 22:00 | 0 | ₪1,590 ($440) |\n| 4 | ITA Airways AZ | 12 Mar 05:20 → 09:40 | 19 Mar 12:15 → 18:30 | 1 | ₪1,210 (€307) |\n| 5 | Wizz Air W6 | 12 Mar 02:05 → 05:00 | 19 Mar 06:30 → 11:20 | 0 | ₪1,150 (€292) |\nCheapest: ₪1,150 (Wizz Air, no checked bag). Search only: prices are not a booking."
        },
        {
         "seq": 4,

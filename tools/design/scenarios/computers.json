@@ -295,8 +295,8 @@
     },
     {
       "id": "ComputersMenu",
-      "title": "תפריט מחשבים: זמין, בשינה (\"בשינה מאז 21:10 (הודיע) · 3 הורדות מושהות\"), כבוי (\"כבוי מאז 20:30 (הודיע)\") או לא זמין, גרסה, שימוש בכל הצ'אטים, מעבר וניתוק; מתעדכן כל 5 שניות",
-      "titleEn": "Computers menu: online, sleeping (\"Sleeping since 21:10 (said so) · 3 downloads paused\"), off (\"Off since 20:30 (said so)\") or offline, version, use for all chats, switch, disconnect; refreshed every 5 s",
+      "title": "תפריט מחשבים: זמין, בשינה (\"בשינה מאז 21:10 (הודיע)\"), כבוי (\"כבוי מאז 20:30 (הודיע)\") או לא זמין, גרסה, מעבר וניתוק",
+      "titleEn": "Computers menu: online, sleeping (\"Sleeping since 21:10 (said so)\"), off (\"Off since 20:30 (said so)\") or offline, version, switch, disconnect",
       "route": "#/",
       "viewports": [
         "phone",

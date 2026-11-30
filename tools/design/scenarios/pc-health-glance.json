@@ -5,7 +5,7 @@
     {
       "id": "PhoneHealthGlance",
       "title": "טלפון: \"המחשב עכשיו\" בראש בריאות המחשב — מעבד, כרטיס מסך (79°C בכתום), זיכרון, כל הכוננים (E: כמעט מלא באדום), מודלים טעונים, מה רץ עכשיו, ו\"שחרר זיכרון…\"",
-      "titleEn": "Phone: \"The PC now\" on top of PC Health — processor, graphics card (79 °C in amber), memory, every drive (E: nearly full in red), models loaded, running now, and Free memory…",
+      "titleEn": "Phone: \"The PC now\" on top of PC Health: processor, graphics card (79 °C amber), memory, every drive (E: nearly full, red), models, running now",
       "route": "#/health",
       "viewports": [
         "phone",
