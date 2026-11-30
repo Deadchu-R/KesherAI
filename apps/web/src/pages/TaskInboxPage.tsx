@@ -9,7 +9,7 @@
 import { useEffect, useState } from "react";
 import { ResearchPrompt } from "../settings/GeminiReaderCard";
 import { ResearchTab } from "./ResearchTab";
-import { BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, defaultFamilyFor, type InboxModel, type ModelFamily, estimateTaskSteps, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxState, type InboxStatus, type InboxTaskView, type AntigravityQuota } from "@kesher/shared";
+import { BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, taskProgress, defaultFamilyFor, type InboxModel, type ModelFamily, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxState, type InboxStatus, type InboxTaskView, type AntigravityQuota } from "@kesher/shared";
 import { api } from "../api";
 import { LocalAgentNotice } from "../LocalAgentNotice";
 import { getLocale, he$ } from "../i18n";
@@ -26,10 +26,6 @@ import type { RunView } from "@kesher/shared";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
-/**
- * The step line: "~N steps" from the estimate made when the task was queued (no model call), "step X of ~N" while it
- * runs. The count keeps going past the estimate. The free-Gemini route runs as one call, so it has no live count.
- */
 /** The model on a task's row: the one it ran on (with a fallback mark), or its pick before it runs. */
 function modelLine(t: InboxTaskView): string | null {
   // OpenCode Go: the runner and its model ("OpenCode Go · kimi-k3"), set when the task starts.
@@ -84,12 +80,40 @@ function providerName(p: string): string {
   return names[p] ? L(...names[p]!) : p;
 }
 
-function stepsText(t: InboxTaskView): string | null {
-  if (t.status === "skipped" || t.status === "declined") return null;
-  const est = estimateTaskSteps(t);
-  const done = t.steps ?? 0;
-  if (t.status === "running" && done > 0) return done > est ? L(`צעד ${done} (הערכה ~${est})`, `step ${done} (estimate ~${est})`) : L(`צעד ${done} מתוך ~${est}`, `step ${done} of ~${est}`);
-  return L(`~${est} צעדים`, `~${est} steps`);
+/**
+ * A task's steps meter (the queue row and the task's own page, on the PC, the phone in remote and inside the chat):
+ * "3/7 steps" from the agent's own step list in its newest run (as the chat's task list counts it), otherwise
+ * "2/~8 steps" against the estimate made when the task was queued; the bar; and the step in progress while it works.
+ * The numbers refresh with the run list and the task (polled every few seconds while a task works).
+ *
+ * @param props.t - The task.
+ * @param props.run - Its newest run, when it has one.
+ * @param props.card - Shown as its own card with a "Steps" heading (the task's page).
+ */
+function StepsMeter({ t, run, card }: { t: InboxTaskView; run?: RunView | undefined; card?: boolean }) {
+  const p = taskProgress(t, run, getLocale() === "he");
+  if (!p || (t.status === "done" && p.total === 0)) return null;
+  const count = p.exact ? `${p.done}/${p.total}` : p.done > 0 ? `${p.done}/~${p.total}` : `~${p.total}`;
+  const meter = (
+    <div className={`tinbox-meter${p.live ? " live" : ""}`}>
+      <div className="small muted tinbox-steps">
+        <bdi dir="ltr">{count}</bdi> {L("צעדים", "steps")}
+        {p.current && <> · <span dir="auto">{p.current}</span></>}
+      </div>
+      {(p.exact || p.live || p.pct > 0) && (
+        <div className="tinbox-bar" role="progressbar" aria-label={L("התקדמות הצעדים", "Steps progress")} aria-valuemin={0} aria-valuemax={p.total} aria-valuenow={p.done}>
+          <i style={{ width: `${p.pct}%` }} />
+        </div>
+      )}
+    </div>
+  );
+  if (!card) return meter;
+  return (
+    <section className="card stack tinbox-progress" aria-label={L("צעדים", "Steps")}>
+      <b>{L("צעדים", "Steps")}</b>
+      {meter}
+    </section>
+  );
 }
 
 /** A status's chip: its words and colour. */
@@ -524,13 +548,7 @@ function QueueRow({ t, run, state, act, busy, onAssigned, busyRun, clearBusy }: 
         <div className="small tinbox-from">{L("מאת", "From")} {fromName(t.from)}{t.source ? ` · ${L("מקור", "Source")}: ${t.source.replace(/^docs\/research\//, "").replace(/\.md$/, "")}` : ""}</div>
         <MovedLine t={t} />
         <HandoffLine t={t} />
-        {stepsText(t) && <div className="small muted tinbox-steps">{stepsText(t)}</div>}
-        {t.status === "running" && !!t.steps && (
-          <div className="tinbox-bar" role="progressbar" aria-valuemin={0} aria-valuemax={estimateTaskSteps(t)} aria-valuenow={Math.min(t.steps, estimateTaskSteps(t))}>
-            <i style={{ width: `${Math.min(95, Math.round((t.steps / estimateTaskSteps(t)) * 100))}%` }} />
-          </div>
-        )}
-        {t.status === "running" && !!t.stepLog?.length && <div className="small muted" dir="auto">{describeStep(t.stepLog[t.stepLog.length - 1]!, getLocale() === "he")}</div>}
+        <StepsMeter t={t} run={run} />
         {failLine(t) && <div className="small tinbox-err" dir="auto">{failLine(t)}</div>}
         {t.failure && t.status !== "done" && t.status !== "running" && <FailureChip f={t.failure} />}
         <RunWidget run={run} />
@@ -674,7 +692,6 @@ function TaskPage({ id, state, act, busy, run }: { id: string; state: InboxState
         <span className={`tinbox-ex ${ex.cls}`}>{ex.text}{t.modelUsed ? ` · ${t.modelUsed.replace(/^(OpenCode Go|Claude Code) · /, "")}` : ""}</span>
         {t.mayTrain && <span className="train-tag" title={L("השירות הזה עשוי להשתמש במה שנשלח אליו לאימון; מידע רגיש מוסתר לפני שליחה", "This service may use what it is sent for training; sensitive info is hidden before sending")}>⚠ {L("עשוי לאמן על המידע שלך", "may train on your data")}</span>}
         <span className={`tinbox-st ${st.cls}`}>{st.text}{minutes !== undefined ? ` · ${minutes} ${L("דק׳", "min")}` : ""}</span>
-        {stepsText(t) && <span className="small muted tinbox-steps">{stepsText(t)}</span>}
         <RunWidget run={run} />
         {(t.status === "running" || t.status === "needs-approval") && <button type="button" className="danger" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/stop`)}>■ {L("עצור", "Stop")}</button>}
         {t.status === "done" && <button type="button" onClick={copy}>📋 {L("העתק ל-Claude", "Copy for Claude")}</button>}
@@ -695,14 +712,10 @@ function TaskPage({ id, state, act, busy, run }: { id: string; state: InboxState
       {t.runAsk && <RunAsk t={t} state={state} act={act} busy={busy} />}
       {t.note && <p className="small tinbox-err">{t.note}</p>}
       {t.failure && t.status !== "done" && t.status !== "running" && <FailureChip f={t.failure} />}
+      <StepsMeter t={t} run={run} card />
       {!!t.stepLog?.length && (
         <section className="card stack tinbox-doing">
           <b>{t.status === "running" ? L("מה הוא עושה עכשיו", "What it is doing") : L("הצעדים האחרונים", "The last steps")}</b>
-          {t.status === "running" && !!t.steps && (
-            <div className="tinbox-bar" role="progressbar" aria-valuemin={0} aria-valuemax={estimateTaskSteps(t)} aria-valuenow={Math.min(t.steps, estimateTaskSteps(t))} title={stepsText(t) ?? ""}>
-              <i style={{ width: `${Math.min(95, Math.round((t.steps / estimateTaskSteps(t)) * 100))}%` }} />
-            </div>
-          )}
           <ol className="small tinbox-doing-list">
             {[...t.stepLog].reverse().map((s, i) => (
               <li key={`${s.at}-${i}`} className={`${i === 0 && t.status === "running" ? "now" : "muted"}${s.error ? " err" : ""}`} dir="auto">

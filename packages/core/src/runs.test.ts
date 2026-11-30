@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Conversation, InboxTaskView, RunView } from "@kesher/shared";
 import { Library } from "./library.js";
-import { archiveOldRuns, listRuns, markOldRunChats, parseRunStates, transcriptOf } from "./runs.js";
+import { archiveOldRuns, listRuns, markOldRunChats, parseRunStates, runStepsReader, transcriptOf } from "./runs.js";
 import { createKesherServer } from "./server.js";
 
 const at = "2026-11-20T10:00:00.000Z";
@@ -85,6 +85,28 @@ test("runs list newest first; the newest run of a task takes its status and last
   assert.deepEqual((await listRuns(src, { taskId: "t1" })).map((r) => r.id), ["new", "old"]);
   assert.equal((await listRuns(src, { limit: 1 })).length, 1);
   assert.deepEqual(parseRunStates("working, approval,bogus"), ["working", "approval"]);
+});
+
+test("runs list: the newest run of a task carries the agent's step list; the reader caches by updatedAt", async () => {
+  const sums = [
+    conv("old", "x", { run: { executor: "opencode", model: "m", taskId: "t1", status: "done", startedAt: 1 } }),
+    conv("new", "x", { run: { executor: "opencode", model: "m", taskId: "t1", status: "working", startedAt: 5 } }),
+  ];
+  const events: Record<string, unknown[]> = {
+    new: [{ type: "todo", items: [{ id: "1", title: "Read", state: "done" }, { id: "2", title: "Edit", state: "in_progress", activeForm: "Editing a.ts" }, { id: "3", title: "Test", state: "pending" }] }],
+    old: [{ type: "todo", items: [{ id: "1", title: "Read", state: "done" }] }],
+  };
+  let reads = 0;
+  const steps = runStepsReader({ getConversation: async (id: string) => (reads++, { events: events[id] }) as never });
+  const src = { library: { listConversations: () => sums }, approvals: () => new Set<string>(), tasks: async () => [], steps };
+  const all = await listRuns(src);
+  assert.deepEqual(all.find((r) => r.id === "new")!.steps, { done: 1, total: 3, current: "Editing a.ts" });
+  assert.equal(all.find((r) => r.id === "old")!.steps, undefined);
+  await listRuns(src);
+  assert.equal(reads, 1, "unchanged conversation is not read again");
+  sums[1]!.updatedAt = "later";
+  await listRuns(src);
+  assert.equal(reads, 2);
 });
 
 test("a run's transcript: messages, one line per tool step (its target only), errors", () => {

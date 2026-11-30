@@ -6,8 +6,9 @@
  *
  * Pure (no I/O): the types the server and the interface share, and the rules for a run's state.
  */
-import type { InboxStatus } from "./task-inbox.js";
-import type { StepNote } from "./task-steps.js";
+import type { InboxStatus, InboxTaskView } from "./task-inbox.js";
+import { describeStep, estimateTaskSteps, type StepEstimateInput, type StepNote } from "./task-steps.js";
+import { latestTodo, todoProgress } from "./todo-list.js";
 
 /** How a run ended, as saved on its mark ("working" until it ends). */
 export type RunStatus = "working" | "done" | "failed";
@@ -53,6 +54,8 @@ export interface RunView {
   endedAt?: number;
   /** The last thing it did (from its task's step log), when known. */
   lastStep?: StepNote;
+  /** The agent's own step list in the run (its newest `todo` list): done and total steps, the one in progress. Newest run of a task only. */
+  steps?: RunSteps;
   /** Why the newest run of its task did not succeed and on whose side (task-failure.ts), when known. */
   failure?: import("./task-failure.js").TaskFailure;
   updatedAt: string;
@@ -99,4 +102,76 @@ export function runState(mark: Pick<RunMark, "status">, live: { approval?: boole
   // Back in the queue after this run (a retry waits): this run did not finish the task.
   if (t === "waiting" && mark.status === "working") return "failed";
   return mark.status;
+}
+
+/** A run's step list, counted: what the task inbox's steps meter shows (the chat's TodoCard counts the same list). */
+export interface RunSteps {
+  done: number;
+  total: number;
+  /** The step in progress (its active form, "Writing the tests"), cut to {@link RUN_STEP_TEXT_MAX} characters. */
+  current?: string;
+}
+
+/** The longest step text a run view carries. */
+export const RUN_STEP_TEXT_MAX = 120;
+
+/**
+ * Counts a run's step list from its conversation's events: the agent's newest `todo` list.
+ *
+ * @param events - The run conversation's events.
+ * @returns Done/total and the step in progress, or undefined when the agent wrote no list (or cleared it).
+ */
+export function runStepsOf(events: readonly { type: string; items?: unknown }[]): RunSteps | undefined {
+  const items = latestTodo(events);
+  if (!items?.length) return undefined;
+  const p = todoProgress(items);
+  const current = (p.current?.activeForm || p.current?.title || "").trim().slice(0, RUN_STEP_TEXT_MAX);
+  return { done: p.done, total: p.total, ...(current ? { current } : {}) };
+}
+
+/** What a task's steps meter shows (TaskInboxPage: the queue row and the task's own page, on the PC and the phone). */
+export interface TaskProgress {
+  /** Steps done so far. */
+  done: number;
+  /** All the steps: the agent's own list when it wrote one, otherwise the estimate made when the task was queued. */
+  total: number;
+  /** True when `total` is the agent's own list; false for the estimate (shown as "~N"). */
+  exact: boolean;
+  /** The bar's fill, 0-100. An estimate stops at 95 until the task is done (the count can run past it). */
+  pct: number;
+  /** The step in progress, in words, while the task works. */
+  current?: string;
+  /** The task works now (running or waiting on an approval): the bar pulses and refreshes. */
+  live: boolean;
+}
+
+/** The task fields the meter reads (a subset of an inbox task, so the hub page and the PC page share it). */
+export type TaskProgressInput = StepEstimateInput & Pick<InboxTaskView, "status" | "steps" | "stepLog">;
+
+/**
+ * A task's steps meter: the agent's own step list from its newest run when there is one (exact), otherwise the count
+ * of tool steps against the estimate made when it was queued. Pure, so it is tested without a page.
+ *
+ * @param t - The task.
+ * @param run - Its newest run (absent for a task that has none, such as Antigravity or Claude Code).
+ * @param he - Hebrew words for the step in progress.
+ * @returns The meter, or undefined for a task that will not run (skipped or declined).
+ */
+export function taskProgress(t: TaskProgressInput, run: Pick<RunView, "steps"> | undefined, he: boolean): TaskProgress | undefined {
+  if (t.status === "skipped" || t.status === "declined") return undefined;
+  const live = t.status === "running" || t.status === "needs-approval";
+  const last = t.stepLog?.at(-1);
+  const lastText = live && last ? describeStep(last, he) : undefined;
+  const own = run?.steps;
+  if (own && own.total > 0) {
+    const done = Math.min(own.done, own.total);
+    const current = live ? own.current || lastText : undefined;
+    return { done, total: own.total, exact: true, pct: Math.round((done / own.total) * 100), ...(current ? { current } : {}), live };
+  }
+  const total = estimateTaskSteps(t);
+  const ran = t.steps ?? 0;
+  // Done without a list of its own: the steps it took are the whole count (0 when none were logged).
+  if (t.status === "done") return { done: ran, total: ran, exact: true, pct: 100, live: false };
+  const pct = ran > 0 ? Math.min(95, Math.round((ran / total) * 100)) : 0;
+  return { done: ran, total, exact: false, pct, ...(lastText ? { current: lastText } : {}), live };
 }

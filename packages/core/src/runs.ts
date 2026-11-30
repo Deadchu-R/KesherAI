@@ -5,7 +5,7 @@
  */
 import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
-import { oldRunTitle, runState, RUN_ARCHIVE_DAYS, RUN_STATES, type AgentEvent, type Conversation, type ConversationSummary, type InboxTaskView, type RunLine, type RunState, type RunView } from "@kesher/shared";
+import { oldRunTitle, runState, runStepsOf, RUN_ARCHIVE_DAYS, RUN_STATES, type AgentEvent, type RunSteps, type Conversation, type ConversationSummary, type InboxTaskView, type RunLine, type RunState, type RunView } from "@kesher/shared";
 import type { Library } from "./library.js";
 
 /**
@@ -89,6 +89,32 @@ export interface RunSources {
   approvals: () => ReadonlySet<string>;
   /** The task inbox's tasks (none when the inbox is off). */
   tasks: () => Promise<readonly InboxTaskView[]>;
+  /** The agent's step list in a run conversation (see {@link runStepsReader}); absent: runs carry no `steps`. */
+  steps?: (conversationId: string, updatedAt: string) => Promise<RunSteps | undefined>;
+}
+
+/** How many run conversations' step counts {@link runStepsReader} keeps. */
+const STEPS_CACHE_MAX = 300;
+
+/**
+ * Reads the agent's step list of run conversations for the run list, cached by the conversation's `updatedAt`, so a
+ * list polled every few seconds reads a conversation from disk only after it changed.
+ *
+ * @param library - The library to read conversations from.
+ * @returns The reader for {@link RunSources.steps}.
+ */
+export function runStepsReader(library: Pick<Library, "getConversation">): NonNullable<RunSources["steps"]> {
+  const cache = new Map<string, { at: string; steps: RunSteps | undefined }>();
+  return async (id, at) => {
+    const hit = cache.get(id);
+    if (hit && hit.at === at) return hit.steps;
+    const c = await library.getConversation(id).catch(() => undefined);
+    const steps = c ? runStepsOf(c.events) : undefined;
+    cache.delete(id);
+    cache.set(id, { at, steps });
+    if (cache.size > STEPS_CACHE_MAX) cache.delete(cache.keys().next().value!);
+    return steps;
+  };
 }
 
 /** The filters of GET /api/runs. */
@@ -140,6 +166,8 @@ export async function listRuns(src: RunSources, q: RunQuery = {}): Promise<RunVi
     const state = runState(run, { approval: approvals.has(c.id), ...(newest && task ? { task: task.status } : {}) });
     if (q.states?.length && !q.states.includes(state)) continue;
     const last = newest ? task?.stepLog?.at(-1) : undefined;
+    // The agent's own step list: the newest run of a task only (the one the task inbox shows).
+    const steps = newest && src.steps ? await src.steps(c.id, c.updatedAt) : undefined;
     out.push({
       id: c.id,
       conversationId: c.id,
@@ -152,6 +180,7 @@ export async function listRuns(src: RunSources, q: RunQuery = {}): Promise<RunVi
       startedAt: run.startedAt,
       ...(run.endedAt ? { endedAt: run.endedAt } : newest && task?.endedAt && state !== "working" && state !== "approval" ? { endedAt: task.endedAt } : {}),
       ...(last ? { lastStep: last } : {}),
+      ...(steps ? { steps } : {}),
       ...(newest && task?.failure && state === "failed" ? { failure: task.failure } : {}),
       updatedAt: c.updatedAt,
     });

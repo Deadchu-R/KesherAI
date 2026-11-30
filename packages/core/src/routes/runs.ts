@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
-import { listRuns, parseRunStates, transcriptOf, type RunSources } from "../runs.js";
+import { listRuns, parseRunStates, runStepsReader, transcriptOf, type RunSources } from "../runs.js";
 
 /**
  * Agent runs (runs.ts): the Runs page's list, one run, its read-only transcript, and "Continue as a chat" (the run's
@@ -14,6 +14,7 @@ export async function runsRoutes(app: FastifyInstance, s: KesherServices): Promi
     library: s.library,
     approvals: () => new Set(s.conversations.pendingApprovals().map((a) => a.conversationId)),
     tasks: async () => (s.taskInbox ? s.taskInbox.list() : []),
+    steps: runStepsReader(s.library),
   };
   const one = async (id: string) => (await listRuns(src, { limit: 200 })).find((r) => r.id === id) ?? (await listRuns(src, { limit: 200, archived: true })).find((r) => r.id === id);
 
