@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261130-51 | Gemini research: Remote control of a PC with several… | [r-20261130-51.md](r-20261130-51.md) |
 | r-20261130-44 | Gemini research: safe auto-merge for AI agent pull… | [r-20261130-44.md](r-20261130-44.md) |
 | r-20261130-22 | Gemini research: Godot 4.x editor automation for an AI… | [r-20261130-22.md](r-20261130-22.md) |
 | r-20261130-67 | Gemini research: Unreal Engine 5.x editor automation for… | [r-20261130-67.md](r-20261130-67.md) |
