@@ -23,6 +23,23 @@
 .runs-time { flex: none; }
 .runs-who, .runs-branch, .runs-last { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .runs-who, .runs-branch { text-align: start; }
+/* One row per task (runs-view.ts): the row, then "Attempts (n)" listing the task's attempts, newest first. */
+.runs-entry { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.runs-attempts { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding-inline-start: 14px; min-width: 0; }
+.runs-attempts-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 10px; border: 1px dashed var(--border); border-radius: calc(999px * var(--r-scale, 1)); background: transparent; color: var(--text-2); cursor: pointer; }
+.runs-attempts-toggle:hover, .runs-attempts-toggle[aria-expanded="true"] { border-color: var(--accent); color: var(--text); }
+.runs-attempts-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; width: 100%; min-width: 0; }
+.runs-attempt { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; width: 100%; min-height: 40px; padding: 8px 10px; text-align: start; background: var(--panel-2); border: 1px solid var(--border); border-radius: calc(8px * var(--r-scale, 1)); color: inherit; cursor: pointer; font-size: 13px; }
+.runs-attempt:hover { border-color: var(--accent); }
+.runs-attempt.on { border-color: var(--accent); background: var(--accent-soft); }
+.runs-attempt-who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1 1 auto; min-width: 0; }
+.runs-attempt-state { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.runs-attempt-time { margin-inline-start: auto; flex: none; }
+.runs-arch-mark { flex: none; }
+/* The archive toggle in the header: on (aria-pressed) = the archived list, read-only. */
+.runs-arch { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 4px 12px; border: 1px solid var(--border); border-radius: calc(999px * var(--r-scale, 1)); background: var(--panel-2); color: var(--text-2); cursor: pointer; font-size: 13px; }
+.runs-arch:hover { border-color: var(--accent); color: var(--text); }
+.runs-arch.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg, #fff); font-weight: 600; }
 .runs-side { min-width: 0; position: sticky; top: 8px; max-height: calc(100vh - 120px); overflow: auto; }
 .runs-side-head b { overflow-wrap: anywhere; }
 .runs-back { min-height: 44px; }
