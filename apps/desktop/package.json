@@ -79,6 +79,10 @@
         "to": "unity-package/com.kesherai.bridge"
       },
       {
+        "from": "../../integrations/unity/KesherLink",
+        "to": "unity-link"
+      },
+      {
         "from": "../../integrations/unreal/KesherAIBridge",
         "to": "unreal-plugin/KesherAIBridge",
         "filter": ["**/*", "!Binaries/**", "!Intermediate/**"]

@@ -13,6 +13,7 @@ import type { JobStore } from "./jobs.js";
 import { BUILD_RESEARCH_NOTE } from "./known-issues.js";
 import { chosenPhones, phoneNote, type Phone } from "./phones.js";
 import { UNITY_NOTE, unityTools } from "./unity-tools.js";
+import { sharedUnityFast } from "./unity-fast.js";
 import { unityTurns } from "./unity-turns.js";
 import { UNREAL_NOTE, unrealTools } from "./unreal-tools.js";
 import { GODOT_IDLE_NOTE, GODOT_NOTE, godotTools } from "./godot-tools.js";
@@ -45,7 +46,8 @@ export function gameTools(p: { deps: ConversationDeps; id?: string; unityInChat:
   // The phones the user builds for (Settings → For developers → Target phones).
   const phones = () => chosenPhones(deps.config.phones?.targets ?? [], (deps.config.phones?.custom ?? []) as Phone[]);
   // Unity through its CLI: when it is installed here, or a Unity project was added (then unity_status explains a missing CLI).
-  const unity = deps.unity && (deps.unity.cliKnown() || deps.unity.activeProject)
+  // (Or a Unity editor from Unity Hub: the fast path needs no CLI.)
+  const unity = deps.unity && (deps.unity.cliKnown() || deps.unity.activeProject || sharedUnityFast((f) => !!deps.unity?.hasProject(f)).editorFor())
     ? unityTools(deps.unity, join(deps.outputsDir, id ?? "unity"), async (data, mimeType) => (await deps.assets.save(data, mimeType, { meta: { use: "unity-screenshot" } })).id, phones, async (assetId) => {
         const got = await deps.assets.get(assetId);
         return got && got.asset.mimeType.startsWith("image/") ? { data: got.data, mimeType: got.asset.mimeType } : undefined;
@@ -54,7 +56,7 @@ export function gameTools(p: { deps: ConversationDeps; id?: string; unityInChat:
   // Fewer tokens: the long Unity guide and every Unity tool only while a Unity project is in use.
   if (unity.length && p.unityInChat) notes.push(UNITY_NOTE);
   else if (unity.length && deps.unity?.activeProject) notes.push(`The user's Unity project is ${basename(deps.unity.activeProject)}. For Unity work, load its tools with find_tools (unity_status first); their guide comes with them.`);
-  else if (unity.length) notes.push("Unity's CLI is installed here: for Unity work, ask the user to pick or create a Unity project (+ → Project, or the Unity page); unity_status shows what is ready.");
+  else if (unity.length) notes.push("Unity is installed here: for Unity work, make a new project with unity_create_project (seconds, URP by default), or ask the user to pick one (+ → Project, or the Unity page); unity_status shows what is ready.");
   // Graphs in words from any chat: Unity Script/State Graphs, and Unreal Blueprints (KesherAI Bridge plugin).
   if (unity.length && deps.unity?.activeProject) {
     tools.push(...graphTools("unity", deps.unity, deps.registry, p.chatModel));

@@ -5261,3 +5261,14 @@ Stopped at: done.
 
 ## 29.11 — Kimi K3 in C on 8 GB RAM (article Roee sent)
 An open-source C engine (kimi-k3-in-c, Apache-2.0) runs the 2.78T MoE Kimi K3 by streaming only the chosen experts from NVMe per token and loading the dense part layer by layer. Speed per its docs: ~26.5 s/token at 8 GB RAM, ~5.6 s/token at 128 GB+, 1.56 TB model file, CPU only, no tools or server. Verdict: not useful for KesherAI; the same idea (experts in RAM/disk, active part in memory) is already what llama.cpp's MoE expert offload gives us, much faster on 96 GB. No new tasks.
+
+## 30.11 Unity fast path (Gemini)
+Gemini research (read by KesherAI 30.11) on why the 29.11 PC run (new project, RotateCube.cs, compile, save, screenshot) took ~30 min and 110 tool calls (55 run_command, 29 unity_status polls, 14 computer_wait).
+1. Discovery: find Hub editors (`<Hub>\Editor\*\Editor\Unity.exe`, Hub's `secondaryInstallPath.json` / `editors-v2.json`) and templates (`<Editor>\Data\Resources\PackageManager\ProjectTemplates\*.tgz`, `%APPDATA%\UnityHub\Templates`) in Node; macOS/Linux equivalents.
+2. Create: `Unity -batchmode -nographics -quit -createProject <dir> -cloneFromTemplate <urp-blank.tgz> -logFile …` as an argument array (no trailing backslash before a quote); URP comes from the template, no pipeline setup.
+3. Bridge: an `[InitializeOnLoad]` editor script pushes compiling / reloading / ready + CompilerMessage errors to a loopback Node port with a session token (file fallback `Temp/kesher_ready.json`); commands run on `EditorApplication.update`.
+4. Packages: edit `Packages/manifest.json` before launch; while open, `Client.Add` through the bridge and wait for the reload + ready. Batch fallback parses `file(line,col): error CSxxxx: msg`.
+5. Preview: render SceneView/Main/a temp camera into a RenderTexture → PNG (batch mode without `-nographics`); one warm `-batchmode -projectPath` editor per project; one composite call returns {success, errors, screenshot}.
+6. Language and weight: all Node (no new process besides Unity) + one C# editor script; the gain is fewer model turns (target < 8 min, < 25 calls); measure on the PC first: create time, warm-editor boot, refresh→ready latency.
+**Tasks:** E1 ✅ `unity_create_project` (unity-hub.ts, unity-fast.ts); E2 ✅ KesherLink.cs + unity-link.ts + `unity_wait_ready`; E3 ✅ project folder granted to the chat (write_file into Assets/) + `unity_build_and_preview`; E4 ✅ `unity_add_package`; E5 ⬜ re-run the 29.11 task on the PC and compare.
+Stopped at: done (E5 waits for the PC).

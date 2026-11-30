@@ -995,7 +995,7 @@ export class ConversationManager {
       // Only in a chat that is about Unity: the project is chosen for the whole app, and every other chat paid
       // ~1,600 tokens of Unity tools plus its guide (found on the PC: 8,300 tokens before the first word).
       const unityHere = this.unityInChat(id);
-      return [...CORE_TOOLS, ...(unityHere ? UNITY_TOOL_NAMES : this.deps.unity?.activeProject ? ["unity_status"] : []), ...(this.unrealState.project || unityHere ? ["android_run_on_phone"] : []), ...(this.unrealState.project ? UNREAL_TOOL_NAMES : this.unrealEngines ? ["unreal_status", "unreal_create_project", "unreal_use_project"] : []), ...(this.deps.unreal?.available ? UNREAL_GRAPH_TOOLS : [])];
+      return [...CORE_TOOLS, ...(unityHere ? UNITY_TOOL_NAMES : this.deps.unity?.activeProject ? ["unity_status", "unity_create_project"] : this.deps.unity ? ["unity_create_project"] : []), ...(this.unrealState.project || unityHere ? ["android_run_on_phone"] : []), ...(this.unrealState.project ? UNREAL_TOOL_NAMES : this.unrealEngines ? ["unreal_status", "unreal_create_project", "unreal_use_project"] : []), ...(this.deps.unreal?.available ? UNREAL_GRAPH_TOOLS : [])];
     };
     const session = new AgentSession({
       id,
@@ -1547,6 +1547,9 @@ export class ConversationManager {
     // to the chat's file tools too, so list_files/read_file see it like the unity_* tools do.
     const unityHeader = /^\s*\[Unity project: [^\]\n]*? — ([^\]\n]+)\]/.exec(text);
     if (unityHeader && this.deps.unity?.hasProject(unityHeader[1]!.trim())) await session.grant(unityHeader[1]!.trim()).catch(() => undefined);
+    // A chat about the active Unity project gets its folder too (WORK_LIST E3): write_file goes straight into Assets/,
+    // with no cmd/PowerShell copy and its quoting trouble.
+    else if (this.deps.unity?.activeProject && this.unityInChat(id)) await session.grant(this.deps.unity.activeProject).catch(() => undefined);
     // A message about a project the user attached ("[Unity project: …]"): no search first — it fills a local
     // model's context with unrelated pages; the model can still search with its web_search tool when it needs to.
     const aboutProject = /^\s*\[[^\]\n]{0,40}project:/i.test(text);

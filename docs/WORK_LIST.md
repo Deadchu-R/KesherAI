@@ -1066,10 +1066,11 @@ Every installed tool opens, edits and creates inside the chat, like Claude's art
 
 ### Engine agents on a real Unity project (PC, 29.11 night, Unity 6000.6.8f1, test chat e7d85517)
 ✅ Done end to end by KesherAI with the local model: new project KesherEngineTest, RotateCube.cs, compile with no errors, scene saved, Scene view screenshot sent as a card, Unity closed. Took ~30 min and 110 tool calls: run_command 55, unity_status 29 (polling), computer_wait 14, the specialised tools almost unused (unity_scene 1, write_file 1).
-- ⬜ E1 `unity_create_project` tool (Editor CLI -createProject, template choice incl. URP when the template exists) instead of hand-made commands.
-- ⬜ E2 `unity_wait_ready` (one call that blocks until the editor/bridge answers or a timeout, with progress) instead of unity_status/computer_wait polling.
-- ⬜ E3 Write scripts with write_file straight into Assets/ (allowed path for the open project) — no cmd/PowerShell copy and quoting trouble.
-- ⬜ E4 Package install (Pipeline/URP) through one tool that waits for the domain reload.
+- ✅ E1 `unity_create_project` tool (Editor CLI -createProject, template choice incl. URP when the template exists) instead of hand-made commands.
+- ✅ E2 `unity_wait_ready` (one call that blocks until the editor/bridge answers or a timeout, with progress) instead of unity_status/computer_wait polling.
+- ✅ E3 Write scripts with write_file straight into Assets/ (allowed path for the open project) — no cmd/PowerShell copy and quoting trouble.
+- ✅ E4 Package install (Pipeline/URP) through one tool that waits for the domain reload.
+- ✅ Fast path built 30.11 (unity-hub.ts, unity-link.ts, unity-fast.ts, unity-fast-tools.ts, integrations/unity/KesherLink/KesherLink.cs): unity_create_project, unity_wait_ready, unity_add_package, unity_build_and_preview; RESEARCH_LOG "30.11 Unity fast path (Gemini)".
 - ⬜ E5 Re-run the same task after E1–E4 and compare time and tool calls (target < 8 min, < 25 calls).
 
 - ⬜ Phone: read Gemini notifications (Android NotificationListenerService, Gemini package only, title only) → tell the PC through the hub → the Gemini reader runs at once; also a phone notice "research read, N tasks". Needs notification access + battery exemption; the 3-hourly run stays as backup (Roee, 29.11 23:54).
