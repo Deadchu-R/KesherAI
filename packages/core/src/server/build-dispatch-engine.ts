@@ -3,6 +3,11 @@
  * (`-ngl 0`, like the run watchdog's) of a GGUF file the user chose, with the threads from Settings. It is started by the
  * first question (which then falls back to the plain scorer while it loads) and stopped after a few idle minutes, so it
  * costs nothing while the dispatcher does not use it. It never touches the main model or the GPU.
+ *
+ * One copy of the 2B (WORK_LIST "task-watch model = the dispatcher/watchdog model"): when the file the dispatcher names
+ * is the one the CPU pool already serves for a role (the run watchdog's router model, the task chat's or the gate's),
+ * its questions go through that role's copy in the pool (router mode) instead of a second llama-server holding the
+ * same gigabytes. Its own instance is only for a file no pool role uses.
  */
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
@@ -39,6 +44,24 @@ export interface DispatchEngine {
   peakRssMb(): Promise<number | undefined>;
   /** Unloads the model. */
   stop(): Promise<void>;
+  /** The pool role serving the dispatcher's questions now (shared copy), or undefined for its own instance / none. */
+  sharedRole(): string | undefined;
+}
+
+/** What the dispatcher needs from the CPU pool to share a role's copy of the same model file. */
+export interface SharedCpuModel {
+  /**
+   * The pool role whose model is this file, when the pool is on and serves it.
+   *
+   * @param file - The model's full path.
+   */
+  roleFor(file: string): Promise<string | undefined>;
+  /**
+   * A completion on that role through the pool's queue, held to the schema.
+   *
+   * @param role - A role from {@link roleFor}.
+   */
+  complete(role: string, messages: Array<{ role: "system" | "user"; content: string }>, o: { maxTokens: number; temperature: number; schema: Record<string, unknown> }, signal: AbortSignal): Promise<string>;
 }
 
 /**
@@ -65,10 +88,13 @@ export async function peakRssOf(pid: number): Promise<number | undefined> {
  * @param p.resolve - A model file name to its path on this computer.
  * @param p.log - Logs a line.
  * @param p.make - Makes the engine (tests; default a real CPU-only llama-server on a free port).
+ * @param p.shared - The CPU pool, to use a role's copy when it is the same file (see the file's note).
  */
-export function buildDispatchEngine(p: { dir: string; config: KesherConfig; binary: () => string | undefined; resolve: (model: string) => Promise<string | undefined>; log: (line: string) => void; make?: (binaryPath: string, threads: number) => Promise<LlamaEngine> }): DispatchEngine {
+export function buildDispatchEngine(p: { dir: string; config: KesherConfig; binary: () => string | undefined; resolve: (model: string) => Promise<string | undefined>; log: (line: string) => void; make?: (binaryPath: string, threads: number) => Promise<LlamaEngine>; shared?: () => SharedCpuModel | undefined }): DispatchEngine {
   const make = p.make ?? (async (binaryPath: string, threads: number) => new LlamaEngine({ dir: p.dir, binaryPath, ...(p.config.engines.llamaVersion ? { version: p.config.engines.llamaVersion } : {}), port: await freePort(), args: ["-ngl", "0", "--threads", String(threads), "--ctx-size", String(DISPATCH_CTX)], parallel: 1 }));
   let cur: { key: string; engine: LlamaEngine; loading: Promise<void>; idle?: NodeJS.Timeout } | undefined;
+  // The pool role answering now when the file is shared (for the measure's report and the settings card).
+  let sharedRole: string | undefined;
   // One model switch at a time: two questions for different models at once (a measure while a task is assigned) each
   // started an engine, and the first was never stopped (a llama-server left holding gigabytes until KesherAI closed).
   let switching: Promise<void> = Promise.resolve();
@@ -88,6 +114,17 @@ export function buildDispatchEngine(p: { dir: string; config: KesherConfig; bina
       const binaryPath = p.binary();
       const file = binaryPath ? await p.resolve(model) : undefined;
       if (!binaryPath || !file) return undefined;
+      const pool = p.shared?.();
+      const role = pool ? await pool.roleFor(file).catch(() => undefined) : undefined;
+      if (pool && role) {
+        // The pool already serves this file: no second copy (an own instance left from before is stopped).
+        if (sharedRole !== role) p.log(`dispatcher model: shared with the CPU pool's ${role} role`);
+        sharedRole = role;
+        await drop();
+        return (system, user, schema, signal) =>
+          pool.complete(role, [{ role: "system", content: system }, { role: "user", content: user }], { maxTokens: ANSWER_TOKENS, temperature: 0, schema }, signal);
+      }
+      sharedRole = undefined;
       const key = `${file}|${threads}`;
       const before = switching;
       let release!: () => void;
@@ -124,5 +161,6 @@ export function buildDispatchEngine(p: { dir: string; config: KesherConfig; bina
       return pid ? peakRssOf(pid).catch(() => undefined) : undefined;
     },
     stop: drop,
+    sharedRole: () => sharedRole,
   };
 }

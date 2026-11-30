@@ -308,6 +308,13 @@ export interface CpuModels {
   gateRole(): Promise<CpuRole | undefined>;
   /** The gate model's GGUF file name (for the chat's model picker); undefined when it has no model here. */
   gateFile(): Promise<string | undefined>;
+  /**
+   * The role whose model is this file (watchdog, then chat, then gate), so another user of the same small model (the
+   * task dispatcher) asks that copy instead of starting its own. Undefined when the pool is off or no role has it.
+   *
+   * @param file - A model's full path.
+   */
+  roleFor(file: string): Promise<CpuRole | undefined>;
   /** Embeddings through the pool's queue. */
   embed(input: string[], signal?: AbortSignal): Promise<number[][]>;
   /** The translator's model file the next translation loads (set by the translator). */
@@ -431,6 +438,16 @@ export async function buildCpuModels(p: {
       return gateOnChat ? "chat" : "gate";
     },
     gateFile: async () => (await spec("gate"))?.file.split(/[\\/]/).pop(),
+    roleFor: async (file) => {
+      if (!cfg().enabled) return undefined;
+      const same = (a: string) => a.replace(/\\/g, "/").toLowerCase() === file.replace(/\\/g, "/").toLowerCase();
+      for (const role of ["watchdog", "chat", "gate"] as const) {
+        const s = await spec(role);
+        // A gate on the chat role's file is found as `chat` first, so `gate` here is its own copy.
+        if (s && same(s.file)) return role;
+      }
+      return undefined;
+    },
     useTranslator: (file) => void (translatorFile = file),
     translatorOnCpu: async (mainLoaded) => {
       const device = cfg().enabled ? cfg().translatorDevice : "gpu";

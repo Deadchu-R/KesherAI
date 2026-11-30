@@ -261,7 +261,7 @@ optional pin to the non-X3D CCD), CPU % in the guard, `maxCpuPercent` / `maxCpuT
   session.ts live translation, `translated_delta` events, English kept as `original`; KesherAI's translator). ✅ Hebrew message → English
   for the model (gate/translate-in.ts with the gate's own CPU model, code/paths/names kept; session.ts `input` + `gate_input`
   event; GateCards.tsx `GateInputToggle` "What the model got"; board FastInputTranslation); ⬜ check Hebrew quality 2B vs 4B vs DictaLM 12B CPU speed.
-- ⬜ S: task-watch model = the existing dispatcher/watchdog model (one 2B shared by router mode), not a third copy.
+- ✅ S (30.11): task-watch model = the existing dispatcher/watchdog model: when the dispatcher's file is one the CPU pool already serves (watchdog's router 2B, then chat, then gate), its questions go through that role's copy (router mode; cpu `roleFor`, build-dispatch-engine.ts `shared`/`sharedRole`); its own CPU-only instance only for a file no role uses. ⬜ re-measure RAM on the PC.
 - ⬜ S: benchmark the three together on the 9950X3D (RAM, tokens/s each, while the GPU model answers).
 - ✅ S: chat model picker: first entry "⚡ מהיר על המעבד · מנתב / Fast (CPU) · routes" (Recommended; shows the gate's model and state, or explains and links to Settings › Computer): the chat's `gate` flag puts every message of that chat through the gate whatever `gate.on` says (conversations.ts gateRoute, ChatGate `force`); optional "Recommended: fast CPU model" (`gate.defaultForNew`, off) makes new chats start there; the gate also runs the travel tools itself (flights, stays, tours, watches list, link reader) with schema-held calls, a failed call goes to the big model; board FastModelPicker; phone too.
 

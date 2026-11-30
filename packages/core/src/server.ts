@@ -80,6 +80,7 @@ import { buildAutonomy, buildTaskInbox, inboxHelpers } from "./server/build-inbo
 import { resolveWorktreesDir, setWorktreesRoot } from "./session-worktrees.js";
 import { buildWatchdog } from "./server/build-watchdog.js";
 import { buildCpuModels } from "./server/build-cpu-pool.js";
+import type { CpuRole } from "./cpu-pool.js";
 import { buildGate } from "./server/build-gate.js";
 import { GameWatch } from "./game-watch.js";
 import { FreeCloudPool, FreeCloudPoolProvider, FREE_POOL_PROVIDER, freeCloudFactory } from "./free-cloud.js";
@@ -802,6 +803,11 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     dir: paths.engines, config, binary: () => engine.status().binaryPath,
     resolve: async (name) => (await modelsOnComputer(services).catch(() => [])).find((m) => m.path.replace(/\\/g, "/").endsWith(`/${name}`))?.path,
     log: (line) => console.info(`[task-inbox] ${line}`),
+    // The same 2B the pool already serves (the watchdog's router model by default): one copy, not a third.
+    shared: () => {
+      const cpu = services.cpuModels;
+      return cpu ? { roleFor: (file) => cpu.roleFor(file), complete: (role, messages, o, signal) => cpu.complete(role as CpuRole, messages, o, signal) } : undefined;
+    },
   });
   const taskInbox = buildTaskInbox({
     dispatchModel: { ask: (model, threads) => dispatchEngine.ask(model, threads), peakRssMb: () => dispatchEngine.peakRssMb() },
