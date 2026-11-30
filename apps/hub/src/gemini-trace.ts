@@ -331,7 +331,7 @@ export async function responseShape(res: Response): Promise<Pick<GeminiTraceEntr
   const where = (to: string) => {
     try {
       const u = new URL(to, "https://hub.invalid");
-      const names = [...new Set([...u.searchParams.keys()].map((k) => safeText(k, 20)))].slice(0, 8).join(",");
+      const names = [...new Set(Array.from(u.searchParams, ([k]) => safeText(k, 20)))].slice(0, 8).join(",");
       return `${u.host === "hub.invalid" ? u.pathname : u.host}${names ? ` ?${names}` : ""}`;
     } catch {
       return "invalid";
