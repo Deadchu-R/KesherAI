@@ -475,6 +475,337 @@
      "wait": ".travel-watch"
     }
    ]
+  },
+  {
+   "id": "ChatTravelCompare",
+   "title": "צ'אט: \"תשווה את הטיסות ששמרתי\": כרטיס השוואה, ובלחיצה טבלה זה לצד זה (מחיר כולל ₪, תאריכים, זמן נסיעה, המתנות, עצירות, מזוודה; ★ הכי טוב)",
+   "titleEn": "Chat: \"compare the flights I saved\": a compare card; tap opens the side-by-side table (total ₪, dates, travel time, waits, stops, bags; ★ best)",
+   "route": "#/c/c9",
+   "height": {
+    "desktop": 900,
+    "phone": 1700
+   },
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "mocks": [
+    {
+     "url": "**/api/conversations/c9",
+     "json": {
+      "id": "c9",
+      "projectId": null,
+      "title": "השוואת טיסות לרומא",
+      "kind": "chat",
+      "modelId": "llamacpp/Qwen3.8-27B-Q4",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "4m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 2,
+      "session": {
+       "id": "c9",
+       "status": "idle",
+       "modelId": "llamacpp/Qwen3.8-27B-Q4",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": [],
+       "contextTokens": 32768
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "50s"
+        },
+        "type": "user",
+        "text": "תשווה לי את שלוש הטיסות לרומא ששמרתי"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "46s"
+        },
+        "type": "tool_call",
+        "turn": 1,
+        "callId": "k1",
+        "name": "travel_compare",
+        "input": {
+         "ids": [
+          "s1",
+          "s2",
+          "s3"
+         ]
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "45s"
+        },
+        "type": "tool_result",
+        "callId": "k1",
+        "name": "travel_compare",
+        "ok": true,
+        "output": "Comparing 3 saved options (the user sees the card):\ns1: רומא עם הילדים · TLV → FCO · 2027-03-10 – 2027-03-17 · ₪1150 · direct · bag not included\ns2: Aegean A3 · ₪1320 · 1 stop(s) · bag included\ns3: Turkish Airlines TK · ₪1240 · 1 stop(s) · bag included",
+        "surface": {
+         "kind": "travel-compare",
+         "data": {
+          "items": [
+           {
+            "id": "s1",
+            "kind": "flight",
+            "savedAt": 1795962300000,
+            "title": "TLV → FCO · 2027-03-10 – 2027-03-17",
+            "card": {
+             "name": "Wizz Air",
+             "source": "google",
+             "price": 318,
+             "currency": "USD",
+             "ils": 1150,
+             "people": 2,
+             "perPerson": true,
+             "out": {
+              "depart": "06:10",
+              "arrive": "09:05",
+              "stops": 0,
+              "minutes": 235
+             },
+             "back": {
+              "depart": "10:00",
+              "arrive": "14:50",
+              "stops": 0,
+              "minutes": 250
+             },
+             "bags": false
+            },
+            "tracking": {
+             "id": "w9",
+             "title": "רומא עם הילדים · TLV → FCO · 2027-03-10 – 2027-03-17",
+             "when": "every 6 hours",
+             "due": 1795976700000,
+             "paused": false,
+             "maxIls": 1100,
+             "dropPercent": 8,
+             "lastRun": 1795955100000,
+             "lastResult": "₪1,150 · Wizz Air",
+             "expired": false,
+             "history": [
+              {
+               "at": 1795836300000,
+               "ils": 1290
+              },
+              {
+               "at": 1795857900000,
+               "ils": 1260
+              },
+              {
+               "at": 1795879500000,
+               "ils": 1260
+              },
+              {
+               "at": 1795901100000,
+               "ils": 1210
+              },
+              {
+               "at": 1795922700000,
+               "ils": 1190
+              },
+              {
+               "at": 1795944300000,
+               "ils": 1150
+              }
+             ],
+             "checks": [
+              {
+               "at": 1795965900000,
+               "ils": 1150,
+               "who": "Wizz Air",
+               "alert": "target"
+              },
+              {
+               "at": 1795944300000,
+               "ils": 1290,
+               "who": "Wizz Air"
+              },
+              {
+               "at": 1795922700000,
+               "error": "Travelpayouts: too many requests, trying again later"
+              },
+              {
+               "at": 1795901100000,
+               "ils": 1312,
+               "who": "ITA Airways"
+              },
+              {
+               "at": 1795879500000,
+               "ils": 1290,
+               "who": "Wizz Air"
+              }
+             ]
+            },
+            "query": {
+             "from": "TLV",
+             "to": "FCO",
+             "depart": "2027-03-10",
+             "return": "2027-03-17",
+             "adults": 2,
+             "cabin": "economy"
+            },
+            "label": "רומא עם הילדים"
+           },
+           {
+            "id": "s2",
+            "kind": "flight",
+            "savedAt": 1795958700000,
+            "title": "TLV → FCO · 2027-03-10 – 2027-03-17",
+            "card": {
+             "name": "Aegean A3",
+             "source": "amadeus",
+             "price": 365,
+             "currency": "USD",
+             "ils": 1320,
+             "people": 2,
+             "perPerson": false,
+             "out": {
+              "depart": "05:30",
+              "arrive": "10:20",
+              "stops": 1,
+              "minutes": 350,
+              "layovers": [
+               {
+                "at": "ATH",
+                "minutes": 80
+               }
+              ]
+             },
+             "back": {
+              "depart": "11:30",
+              "arrive": "18:00",
+              "stops": 1,
+              "minutes": 330,
+              "layovers": [
+               {
+                "at": "ATH",
+                "minutes": 95
+               }
+              ]
+             },
+             "bags": true
+            },
+            "query": {
+             "from": "TLV",
+             "to": "FCO",
+             "depart": "2027-03-10",
+             "return": "2027-03-17",
+             "adults": 2,
+             "cabin": "economy"
+            }
+           },
+           {
+            "id": "s3",
+            "kind": "flight",
+            "savedAt": 1795955100000,
+            "title": "TLV → FCO · 2027-03-10 – 2027-03-17",
+            "card": {
+             "name": "Turkish Airlines TK",
+             "source": "amadeus",
+             "price": 343,
+             "currency": "USD",
+             "ils": 1240,
+             "people": 2,
+             "perPerson": false,
+             "out": {
+              "depart": "07:40",
+              "arrive": "12:30",
+              "stops": 1,
+              "minutes": 1730,
+              "layovers": [
+               {
+                "at": "IST",
+                "minutes": 1560
+               }
+              ]
+             },
+             "back": {
+              "depart": "10:00",
+              "arrive": "18:10",
+              "stops": 1,
+              "minutes": 430,
+              "layovers": [
+               {
+                "at": "IST",
+                "minutes": 95
+               }
+              ]
+             },
+             "bags": true
+            },
+            "query": {
+             "from": "TLV",
+             "to": "FCO",
+             "depart": "2027-03-10",
+             "return": "2027-03-17",
+             "adults": 2,
+             "cabin": "economy"
+            }
+           }
+          ]
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "40s"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "הזולה היא Wizz Air (₪1,150 לשניכם, ישירה) אבל בלי מזוודה. Turkish זולה ב-₪80 מ-Aegean וכוללת מזוודה, אבל עם 26 שעות באיסטנבול; Aegean כוללת מזוודה וחיבור קצר באתונה. הטבלה המלאה בכרטיס."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c9/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/c9/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".tc"
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".tc"
+    }
+   ]
   }
  ]
 }
