@@ -4,6 +4,7 @@
  * sends file ids and the edit list only; the files are found on this PC.
  */
 import type { MediaGraph } from "@kesher/shared";
+import { encoderArgs, type VideoEncoder } from "./video-encoder.js";
 
 /** The export sizes (picture height), quality names and frame rates the sheet offers; anything else is refused. */
 export const EXPORT_SIZES = [720, 1080] as const;
@@ -41,14 +42,16 @@ const CRF = { low: 30, medium: 25, high: 20 } as const;
  * @param graph - From `mediaEditToFfmpeg`.
  * @param output - The file to write (`.mp4`, or `.m4a` when the graph has no picture).
  * @param look - The checked look.
+ * @param enc - The H.264 encoder (video-encoder.ts); x264 when not given.
  * @returns The arguments (progress goes to stdout as `key=value` lines).
  */
-export function exportArgs(graph: MediaGraph, output: string, look: ExportLook): string[] {
-  const args = ["-y", "-hide_banner", "-loglevel", "error", "-nostats", "-progress", "pipe:1"];
+export function exportArgs(graph: MediaGraph, output: string, look: ExportLook, enc: VideoEncoder = "libx264"): string[] {
+  const e = encoderArgs(enc, CRF[look.quality]);
+  const args = ["-y", "-hide_banner", "-loglevel", "error", "-nostats", "-progress", "pipe:1", ...(graph.video ? e.input : [])];
   for (const f of graph.inputs) args.push("-i", f);
-  const fit = graph.video ? `;${graph.video}scale=-2:'min(${look.height},ih)',fps=${look.fps},format=yuv420p[vfinal]` : "";
+  const fit = graph.video ? `;${graph.video}scale=-2:'min(${look.height},ih)',fps=${look.fps},format=yuv420p${e.filter}[vfinal]` : "";
   args.push("-filter_complex", graph.filter + fit);
-  if (graph.video) args.push("-map", "[vfinal]", "-c:v", "libx264", "-preset", "veryfast", "-crf", String(CRF[look.quality]));
+  if (graph.video) args.push("-map", "[vfinal]", ...e.codec);
   else args.push("-vn");
   if (graph.audio) args.push("-map", graph.audio, "-c:a", "aac", "-b:a", "160k");
   args.push("-movflags", "+faststart", output);

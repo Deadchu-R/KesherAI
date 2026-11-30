@@ -21,6 +21,12 @@ test("exportArgs: picture is fitted, never enlarged; a sound-only edit is an m4a
   const s = checkMediaEdit({ v: 1, video: [], lanes: [{ src: 0, start: 0, ops: [{ op: "trim", a: 1, b: 3 }] }] }, 1);
   const sa = exportArgs(mediaEditToFfmpeg(s, [{ file: "/a/in.mp3" }]), "/a/out.m4a", checkLook({}));
   assert.ok(sa.includes("-vn") && !sa.includes("libx264"));
+  // A card encoder: its codec options; VAAPI's device before the inputs and the upload at the end of the picture chain.
+  const n = exportArgs(g, "/a/out.mp4", { height: 720, fps: 30, quality: "high" }, "h264_nvenc");
+  assert.ok(n.includes("h264_nvenc") && n[n.indexOf("-cq") + 1] === "20" && !n.includes("libx264"));
+  const va = exportArgs(g, "/a/out.mp4", { height: 720, fps: 30, quality: "medium" }, "h264_vaapi");
+  assert.ok(va.indexOf("-vaapi_device") < va.indexOf("-i"));
+  assert.match(va[va.indexOf("-filter_complex") + 1]!, /format=yuv420p,format=nv12,hwupload\[vfinal\]$/);
 });
 
 test("progressOf reads the last out_time and clamps", () => {

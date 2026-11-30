@@ -1,0 +1,97 @@
+{
+  "group": "מחשב · Computer",
+  "boards": [
+    {
+      "id": "SettingsVideoEncoder",
+      "title": "הגדרות › מחשב: קידוד וידאו — אוטומטי (עכשיו: NVIDIA NVENC), רשימת המקודדים שנבדקו (NVENC ✓ · AMF ✗ · Quick Sync ✗) וכפתור \"בדוק שוב\"",
+      "titleEn": "Settings › Computer: video encoding — Automatic (now: NVIDIA NVENC), the encoders tried (NVENC ✓ · AMF ✗ · Quick Sync ✗) and \"Check again\"",
+      "route": "#/settings/computer",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "height": {
+        "desktop": 900,
+        "phone": 1300
+      },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/media/encoders*",
+          "json": {
+            "setting": "auto",
+            "picked": "h264_nvenc",
+            "tried": [
+              {
+                "id": "h264_nvenc",
+                "ok": true
+              },
+              {
+                "id": "h264_amf",
+                "ok": false
+              },
+              {
+                "id": "h264_qsv",
+                "ok": false
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".video-encoder"
+        },
+        {
+          "scroll": ".video-encoder"
+        },
+        {
+          "waitMs": 200
+        }
+      ]
+    },
+    {
+      "id": "SettingsVideoEncoderFallback",
+      "title": "הגדרות › מחשב: נבחר AMD AMF שלא עובד במחשב הזה — מסומן \"לא עובד\" ו\"הבחירה לא עובדת כאן, משתמשים במעבד\"",
+      "titleEn": "Settings › Computer: AMD AMF chosen but it does not work here — marked \"does not work\" and \"that choice does not work here; the processor is used\"",
+      "route": "#/settings/computer",
+      "viewports": [
+        "phone"
+      ],
+      "height": {
+        "phone": 1300
+      },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/media/encoders*",
+          "json": {
+            "setting": "h264_amf",
+            "picked": "libx264",
+            "tried": [
+              {
+                "id": "h264_nvenc",
+                "ok": true
+              },
+              {
+                "id": "h264_amf",
+                "ok": false
+              }
+            ]
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".video-encoder"
+        },
+        {
+          "scroll": ".video-encoder"
+        },
+        {
+          "waitMs": 200
+        }
+      ]
+    }
+  ]
+}

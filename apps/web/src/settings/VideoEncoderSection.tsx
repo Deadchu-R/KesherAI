@@ -1,0 +1,75 @@
+import { useEffect, useState } from "react";
+import { api } from "../api";
+import { getLocale, he$ } from "../i18n";
+import { toast } from "../library";
+
+const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
+
+/** What `GET /api/media/encoders` answers (core/video-encoder.ts). */
+interface Report {
+  setting: string;
+  tried: Array<{ id: string; ok: boolean }>;
+  picked: string;
+  noFfmpeg?: boolean;
+}
+
+/** Each encoder's name in the list. */
+const NAMES: Record<string, { he: string; en: string }> = {
+  libx264: { he: "המעבד (x264)", en: "Processor (x264)" },
+  h264_nvenc: { he: "NVIDIA ‏(NVENC)", en: "NVIDIA (NVENC)" },
+  h264_amf: { he: "AMD ‏(AMF)", en: "AMD (AMF)" },
+  h264_qsv: { he: "Intel ‏(Quick Sync)", en: "Intel (Quick Sync)" },
+  h264_videotoolbox: { he: "Mac ‏(VideoToolbox)", en: "Mac (VideoToolbox)" },
+  h264_vaapi: { he: "Linux ‏(VAAPI)", en: "Linux (VAAPI)" },
+};
+const nameOf = (id: string): string => (NAMES[id] ? L(NAMES[id].he, NAMES[id].en) : id);
+
+/**
+ * Settings › Computer: which encoder makes the phone editor's preview copies and exports. "Automatic" uses the
+ * graphics card's encoder when its test encode works here (the processor stays free while a game runs), else x264.
+ * Works from the phone too: it only changes how the PC encodes.
+ */
+export function VideoEncoderSection() {
+  const [r, setR] = useState<Report | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = (again = false) => {
+    setBusy(true);
+    void api<Report>(`/api/media/encoders${again ? "?again=1" : ""}`).then(setR, (e: Error) => toast(e.message)).finally(() => setBusy(false));
+  };
+  useEffect(() => {
+    load();
+  }, []);
+  if (!r) return null;
+  const choose = (encoder: string) => {
+    setBusy(true);
+    void api<Report>("/api/media/encoders", { method: "PUT", body: { encoder } }).then(setR, (e: Error) => toast(e.message)).finally(() => setBusy(false));
+  };
+  const works = new Set(r.tried.filter((t) => t.ok).map((t) => t.id));
+  const options = ["auto", "libx264", ...r.tried.map((t) => t.id)];
+  if (!options.includes(r.setting)) options.push(r.setting);
+  return (
+    <section className="card stack video-encoder">
+      <h2>{L("קידוד וידאו", "Video encoding")}</h2>
+      <p className="muted">{L("מה מכין את עותקי התצוגה והייצוא של עורך הווידאו (גם בטלפון). כרטיס המסך מהיר יותר ומשאיר את המעבד פנוי בזמן משחק; המעבד עובד בכל מחשב. אם הכרטיס נכשל, הקידוד חוזר למעבד לבד.", "What makes the video editor's preview copies and exports (the phone's too). The graphics card is faster and leaves the processor free while a game runs; the processor works on every computer. If the card fails, the encode goes back to the processor by itself.")}</p>
+      <label className="stack" style={{ gap: 4 }}>
+        <span className="small">{L("מקודד", "Encoder")}</span>
+        <select value={r.setting} disabled={busy} onChange={(e) => choose(e.target.value)} style={{ maxWidth: "100%" }}>
+          {options.map((id) => (
+            <option key={id} value={id}>
+              {id === "auto" ? L(`אוטומטי (עכשיו: ${nameOf(r.picked)})`, `Automatic (now: ${nameOf(r.picked)})`) : nameOf(id) + (id === "libx264" || works.has(id) ? "" : L(" — לא עובד במחשב הזה", " — does not work on this computer"))}
+            </option>
+          ))}
+        </select>
+      </label>
+      {r.noFfmpeg ? (
+        <p className="muted small">{L("FFmpeg עוד לא הותקן: הוא יורד בפעם הראשונה שפותחים וידאו בעורך, ואז אפשר לבדוק את הכרטיס.", "FFmpeg is not installed yet: it downloads the first time a video opens in the editor; then the card can be checked.")}</p>
+      ) : (
+        <p className="muted small">
+          {r.tried.length ? r.tried.map((t) => `${nameOf(t.id)} ${t.ok ? "✓" : "✗"}`).join(" · ") : L("לא נמצא מקודד של כרטיס מסך ב-FFmpeg הזה.", "This FFmpeg has no graphics-card encoder.")}
+          {r.setting !== "auto" && r.setting !== "libx264" && r.picked === "libx264" && L(" · הבחירה לא עובדת כאן, משתמשים במעבד.", " · That choice does not work here; the processor is used.")}
+        </p>
+      )}
+      {!r.noFfmpeg && <button type="button" style={{ alignSelf: "start" }} disabled={busy} onClick={() => load(true)}>{L("בדוק שוב (דרייבר או כרטיס חדש)", "Check again (new driver or card)")}</button>}
+    </section>
+  );
+}

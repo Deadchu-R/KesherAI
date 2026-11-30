@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { mkdir, open, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { probeText } from "./video-cut.js";
+import { encodeWithFallback, encoderArgs, type EncoderPicker, type VideoEncoder } from "./video-encoder.js";
 
 /**
  * Media prep: what the phone editor needs from a big video or sound that lives on the PC. The phone never gets the
@@ -38,6 +39,10 @@ export interface PrepStatus {
   sprite?: { cols: number; rows: number; w: number; h: number; every: number; count: number };
   /** The peaks' layout: unsigned 8-bit min,max pairs, one pair per `perColumn` samples at `rate` Hz. */
   peaks?: { rate: number; perColumn: number; columns: number };
+  /** The encoder the proxy was made with (a card encoder that failed leaves x264 here). */
+  encoder?: VideoEncoder;
+  /** Seconds each step took (to compare encoders on a real file). */
+  seconds?: Partial<Record<PrepStep, number>>;
 }
 
 /** The key of a file: a hash of its size, modified time, first and last megabyte (not all of a multi-gigabyte file). */
@@ -67,10 +72,20 @@ export function durationOf(text: string): number {
   return m ? Number(m[1]) * 3600 + Number(m[2]) * 60 + Number(m[3]) : 0;
 }
 
-/** The proxy: 480p (or smaller) H.264 with a key frame about every half second so a seek is quick, AAC 96 k. */
-export function proxyArgs(input: string, output: string, fps: number): string[] {
+/**
+ * The proxy: 480p (or smaller) H.264 with a key frame about every half second so a seek is quick, AAC 96 k.
+ *
+ * @param input - The original file.
+ * @param output - The proxy to write.
+ * @param fps - The original's frame rate (for the key frame interval).
+ * @param enc - The H.264 encoder (video-encoder.ts); x264 when not given.
+ */
+export function proxyArgs(input: string, output: string, fps: number, enc: VideoEncoder = "libx264"): string[] {
   const g = String(Math.max(1, Math.round((fps || 30) * 0.5)));
-  return ["-y", "-hide_banner", "-loglevel", "error", "-i", input, "-vf", "scale=-2:min(480\\,ih),format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "26", "-profile:v", "main", "-g", g, "-keyint_min", g, "-sc_threshold", "0", "-c:a", "aac", "-b:a", "96k", "-ac", "2", "-movflags", "+faststart", output];
+  const e = encoderArgs(enc, 26);
+  // x264 alone gets the scene-cut and minimum-interval options (the card encoders keep the fixed interval by `-g`).
+  const x264 = enc === "libx264" ? ["-keyint_min", g, "-sc_threshold", "0"] : [];
+  return ["-y", "-hide_banner", "-loglevel", "error", ...e.input, "-i", input, "-vf", `scale=-2:min(480\\,ih),format=yuv420p${e.filter}`, ...e.codec, "-profile:v", "main", "-g", g, ...x264, "-c:a", "aac", "-b:a", "96k", "-ac", "2", "-movflags", "+faststart", output];
 }
 
 /** A sound's proxy: AAC only. */
@@ -162,6 +177,15 @@ export function ffmpegRunner(ffmpeg: string): PrepRunner {
   };
 }
 
+/**
+ * Runs FFmpeg and resolves with its stdout (rejects when it fails or takes over 20 s): the encoder picker's probes.
+ *
+ * @param ffmpeg - The FFmpeg program.
+ */
+export function ffmpegExec(ffmpeg: string): (args: string[]) => Promise<string> {
+  return (args) => new Promise((resolve, reject) => execFile(ffmpeg, args, { timeout: 20_000, windowsHide: true, maxBuffer: 1 << 20 }, (err, out) => (err ? reject(err) : resolve(String(out)))));
+}
+
 const metaOf = (dir: string): string => join(dir, "status.json");
 
 /** The status kept in a prep folder, if a finished prep is there (a cache hit). */
@@ -183,9 +207,10 @@ export async function readDone(dir: string, id: string): Promise<PrepStatus | un
  * @param dir - The prep folder of this file.
  * @param id - The file's key.
  * @param onStatus - Called with the status as it changes.
+ * @param video - The proxy's encoder (x264 when not given) and the picker that hears when a card encoder fails.
  * @returns The finished status.
  */
-export async function prepare(r: PrepRunner, input: string, dir: string, id: string, onStatus: (s: PrepStatus) => void = () => undefined): Promise<PrepStatus> {
+export async function prepare(r: PrepRunner, input: string, dir: string, id: string, onStatus: (s: PrepStatus) => void = () => undefined, video: { encoder?: VideoEncoder; picker?: EncoderPicker } = {}): Promise<PrepStatus> {
   await mkdir(dir, { recursive: true });
   const text = await r.probe(input);
   const v = probeText(text);
@@ -196,9 +221,19 @@ export async function prepare(r: PrepRunner, input: string, dir: string, id: str
   const step = (s: PrepStep): void => onStatus({ ...st, step: s, ready: { ...st.ready } });
   const tmp = (name: string): string => join(dir, `.tmp-${name}`);
   const proxy = kind === "video" ? "proxy.mp4" : "proxy.m4a";
+  const seconds: Partial<Record<PrepStep, number>> = {};
+  st.seconds = seconds;
+  const timed = async (s: PrepStep, work: () => Promise<unknown>): Promise<void> => {
+    const t0 = performance.now();
+    await work();
+    seconds[s] = Math.round(performance.now() - t0) / 1000;
+  };
 
   step("proxy");
-  await r.run(kind === "video" ? proxyArgs(input, tmp(proxy), v.fps) : audioProxyArgs(input, tmp(proxy)));
+  await timed("proxy", async () => {
+    if (kind === "video") st.encoder = await encodeWithFallback(video.picker, video.encoder ?? "libx264", (e) => r.run(proxyArgs(input, tmp(proxy), v.fps, e)));
+    else await r.run(audioProxyArgs(input, tmp(proxy)));
+  });
   await rename(tmp(proxy), join(dir, proxy));
   st.ready.proxy = true;
 
@@ -207,7 +242,7 @@ export async function prepare(r: PrepRunner, input: string, dir: string, id: str
     const layout = spriteLayout(duration);
     // From the 480 p proxy just made, not the original: the same 160 px thumbnails, about 5 times faster (measured: a 2 min
     // 1080 p file, 9.0 s from the original, 1.8 s from the proxy).
-    await r.run(spriteArgs(join(dir, proxy), tmp("sprite.jpg"), layout));
+    await timed("sprite", () => r.run(spriteArgs(join(dir, proxy), tmp("sprite.jpg"), layout)));
     await rename(tmp("sprite.jpg"), join(dir, "sprite.jpg"));
     await writeFile(join(dir, "sprite.json"), JSON.stringify(layout));
     st.sprite = layout;
@@ -217,7 +252,7 @@ export async function prepare(r: PrepRunner, input: string, dir: string, id: str
   if (kind === "audio" || v.audio) {
     step("peaks");
     const b = new PeaksBuilder();
-    await r.stream(pcmArgs(input), (c) => b.push(c));
+    await timed("peaks", () => r.stream(pcmArgs(input), (c) => b.push(c)));
     const peaks = b.finish();
     await writeFile(tmp("peaks.bin"), peaks);
     await rename(tmp("peaks.bin"), join(dir, "peaks.bin"));

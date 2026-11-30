@@ -39,7 +39,9 @@ test("FFmpeg arguments: proxy key frames by frame rate, sprite grid, audio proxy
   const p = proxyArgs("in.mp4", "o.mp4", 30);
   assert.equal(p[p.indexOf("-g") + 1], "15");
   assert.equal(proxyArgs("in.mp4", "o.mp4", 60)[proxyArgs("in.mp4", "o.mp4", 60).indexOf("-g") + 1], "30");
-  assert.ok(p.includes("libx264") && p.join(" ").includes("min(480\\,ih)"));
+  assert.ok(p.includes("libx264") && p.join(" ").includes("min(480\\,ih)") && p.includes("-sc_threshold"));
+  const n = proxyArgs("in.mp4", "o.mp4", 30, "h264_nvenc");
+  assert.ok(n.includes("h264_nvenc") && !n.includes("-sc_threshold") && n[n.indexOf("-g") + 1] === "15");
   assert.deepEqual(spriteLayout(3.5), { cols: 20, rows: 1, w: 160, h: 90, every: 1, count: 4 });
   assert.equal(spriteLayout(7200).every, 3);
   assert.match(spriteArgs("in.mp4", "s.jpg", spriteLayout(100)).join(" "), /fps=1\/1,scale=160:90.*tile=20x5/);
@@ -88,6 +90,19 @@ test("prepare with a fake FFmpeg: video gets proxy, sprite and peaks; sound gets
     assert.equal(a.ready.sprite, false);
     assert.ok((await stat(join(dir, "a", "proxy.m4a"))).isFile());
     await assert.rejects(prepare(fake("nothing"), "x", join(dir, "n"), "c".repeat(40)), /no picture or sound/);
+    assert.equal(v.encoder, "libx264");
+    assert.ok(typeof v.seconds?.proxy === "number" && typeof v.seconds?.peaks === "number");
+    // A card encoder that fails: the proxy is made again with x264, and the status says so.
+    const tried: string[] = [];
+    const busy: PrepRunner = { ...fake(VIDEO), run: async (args) => {
+      const enc = args.includes("-c:v") ? args[args.indexOf("-c:v") + 1]! : "";
+      if (enc) tried.push(enc);
+      if (enc === "h264_nvenc") throw new Error("no card");
+      await writeFile(args.at(-1)!, "x");
+    } };
+    const h = await prepare(busy, "in.mp4", join(dir, "h"), "d".repeat(40), undefined, { encoder: "h264_nvenc" });
+    assert.deepEqual(tried, ["h264_nvenc", "libx264"]);
+    assert.equal(h.encoder, "libx264");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

@@ -510,6 +510,12 @@ export const KesherConfigSchema = z.object({
     })
     .prefault({}),
   /**
+   * The H.264 encoder for the phone editor's proxy and export (video-encoder.ts): "auto" uses the first graphics-card
+   * encoder that passes a test encode here (NVENC, AMF, Quick Sync, VideoToolbox, VAAPI), else x264 on the processor;
+   * a named one falls back to x264 when it does not work.
+   */
+  videoEncoder: z.enum(["auto", "libx264", "h264_nvenc", "h264_amf", "h264_qsv", "h264_videotoolbox", "h264_vaapi"]).default("auto"),
+  /**
    * The pool of small models on the processor (cpu-pool.ts): the watchdog, the translator and embeddings share one CPU
    * budget. `ramBudgetMb` 0 means a quarter of the RAM; `pinCcd` keeps them on the X3D chip's plain CCD (measure
    * first); `translatorDevice` runs TranslateGemma on the processor, the graphics card (beside the main model), or

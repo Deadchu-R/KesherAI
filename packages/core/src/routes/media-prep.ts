@@ -7,12 +7,13 @@ import { randomUUID } from "node:crypto";
 import { checkMediaEdit, mediaEditToFfmpeg, type MediaSource, type SoundOp } from "@kesher/shared";
 import { resolveInWorkspace } from "@kesher/agent";
 import type { KesherServices } from "../services.js";
-import { ensureFfmpeg } from "../ffmpeg.js";
+import { ensureFfmpeg, findFfmpeg } from "../ffmpeg.js";
 import { checkLook, exportArgs, progressOf } from "../media-export.js";
-import { ffmpegRunner, isPrepId, mediaKey, parseByteRange, prepare, readDone, type PrepRunner, type PrepStatus } from "../media-prep.js";
+import { ENCODER_SETTINGS, EncoderPicker, encodeWithFallback, type EncoderSetting, type VideoEncoder } from "../video-encoder.js";
+import { ffmpegExec, ffmpegRunner, isPrepId, mediaKey, parseByteRange, prepare, readDone, type PrepRunner, type PrepStatus } from "../media-prep.js";
 
-/** Tests put a fake FFmpeg here; nothing else touches it. */
-export const media: { runner?: PrepRunner } = {};
+/** Tests put a fake FFmpeg (and a fake encoder picker) here; nothing else touches it. With a fake runner and no picker, x264 is used. */
+export const media: { runner?: PrepRunner; picker?: EncoderPicker } = {};
 
 /** A font with Hebrew and Latin letters for the texts of an edit: the first of the usual system fonts that exists (none: FFmpeg's default). */
 function textFont(): string | undefined {
@@ -42,6 +43,36 @@ export async function mediaPrepRoutes(app: FastifyInstance, s: KesherServices): 
   /** One file at a time: FFmpeg already uses the whole machine. */
   let tail: Promise<unknown> = Promise.resolve();
   const dirOf = (id: string): string => join(root, id);
+  const ffmpeg = () => ensureFfmpeg({ dir: s.paths.engines, downloads: s.downloads });
+  let picker: EncoderPicker | undefined;
+  /** The encoder picker (made once, over the real FFmpeg; the test's fake when there is one). */
+  const pickerOf = async (): Promise<EncoderPicker | undefined> => media.picker ?? (media.runner ? undefined : (picker ??= new EncoderPicker(ffmpegExec(await ffmpeg()))));
+  /** The encoder for the next encode, from the setting. */
+  const encoderNow = async (): Promise<{ encoder: VideoEncoder; picker?: EncoderPicker }> => {
+    const p = await pickerOf();
+    return { encoder: p ? await p.pick(s.config.videoEncoder) : "libx264", picker: p };
+  };
+
+  /**
+   * `GET /api/media/encoders`: the encoder setting, the graphics-card encoders tried on this PC (each with whether its
+   * test encode worked) and the one in use. `?again=1` tries them again (a new driver or card). `PUT` `{ encoder }`
+   * changes the setting (any value of {@link ENCODER_SETTINGS}; it only changes how fast the PC encodes, so the phone may too).
+   */
+  app.get<{ Querystring: { again?: string } }>("/api/media/encoders", async (req) => {
+    // Settings must not start FFmpeg's download: with no FFmpeg yet, the answer says so.
+    const p = media.picker ?? (media.runner || (await findFfmpeg(s.paths.engines)) ? await pickerOf().catch(() => undefined) : undefined);
+    if (!p) return { setting: s.config.videoEncoder, tried: [], picked: "libx264", noFfmpeg: true };
+    if (req.query.again === "1") p.reset();
+    return p.report(s.config.videoEncoder);
+  });
+  app.put<{ Body: { encoder?: string } }>("/api/media/encoders", async (req, reply) => {
+    const want = req.body?.encoder as EncoderSetting;
+    if (!ENCODER_SETTINGS.includes(want)) return reply.code(400).send({ error: "Unknown encoder." });
+    s.config.videoEncoder = want;
+    await s.saveConfig();
+    const p = media.picker ?? ((await findFfmpeg(s.paths.engines)) ? await pickerOf().catch(() => undefined) : undefined);
+    return p ? p.report(want) : { setting: want, tried: [], picked: "libx264" };
+  });
 
   app.post<{ Body: { conversation?: string; path?: string; asset?: string } }>("/api/media/prep", async (req, reply) => {
     let full: string;
@@ -73,8 +104,8 @@ export async function mediaPrepRoutes(app: FastifyInstance, s: KesherServices): 
     jobs.set(id, first);
     tail = tail.then(async () => {
       try {
-        const r = media.runner ?? ffmpegRunner(await ensureFfmpeg({ dir: s.paths.engines, downloads: s.downloads }));
-        jobs.set(id, await prepare(r, full, dirOf(id), id, (st) => jobs.set(id, st)));
+        const r = media.runner ?? ffmpegRunner(await ffmpeg());
+        jobs.set(id, await prepare(r, full, dirOf(id), id, (st) => jobs.set(id, st), await encoderNow()));
       } catch (err) {
         jobs.set(id, { ...(jobs.get(id) ?? first), state: "error", error: (err as Error).message });
       }
@@ -105,7 +136,7 @@ export async function mediaPrepRoutes(app: FastifyInstance, s: KesherServices): 
   });
 
   /** The renders of the phone editor: one at a time (FFmpeg uses the whole machine), the last few kept for polling. */
-  const exports = new Map<string, { state: "running" | "done" | "error"; progress: number; path?: string; error?: string }>();
+  const exports = new Map<string, { state: "running" | "done" | "error"; progress: number; path?: string; error?: string; encoder?: VideoEncoder; seconds?: number }>();
   let exporting = false;
 
   /**
@@ -157,12 +188,18 @@ export async function mediaPrepRoutes(app: FastifyInstance, s: KesherServices): 
     const total = graph.duration || firstLength;
     void (async () => {
       try {
-        const r = media.runner ?? ffmpegRunner(await ensureFfmpeg({ dir: s.paths.engines, downloads: s.downloads }));
-        await r.stream(exportArgs(graph, out, checkLook(body)), (chunk) => {
-          const p = progressOf(Buffer.from(chunk).toString("utf8"), total);
-          if (p !== undefined) exports.set(job, { state: "running", progress: p });
+        const r = media.runner ?? ffmpegRunner(await ffmpeg());
+        const { encoder, picker: p } = graph.video ? await encoderNow() : { encoder: "libx264" as const, picker: undefined };
+        const t0 = performance.now();
+        // A card encoder that fails falls back to x264 once (the progress starts again from 0).
+        const used = await encodeWithFallback(p, encoder, (e) => {
+          exports.set(job, { state: "running", progress: 0 });
+          return r.stream(exportArgs(graph, out, checkLook(body), e), (chunk) => {
+            const pr = progressOf(Buffer.from(chunk).toString("utf8"), total);
+            if (pr !== undefined) exports.set(job, { state: "running", progress: pr });
+          });
         });
-        exports.set(job, { state: "done", progress: 1, path: relative(folder, out).split(sep).join("/") });
+        exports.set(job, { state: "done", progress: 1, path: relative(folder, out).split(sep).join("/"), ...(graph.video ? { encoder: used } : {}), seconds: Math.round(performance.now() - t0) / 1000 });
       } catch (err) {
         exports.set(job, { state: "error", progress: 0, error: (err as Error).message });
       } finally {
