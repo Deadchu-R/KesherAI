@@ -48,6 +48,16 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
 }
 
 /** The model's answer when it asks for the tab the owner drives from their phone (remote-browser.ts). */
+/**
+ * The time limit of one pane command. The Gemini research reader's commands wait for a chat to load and then read it in
+ * parts (browser-pane.ts), which takes longer on a big page (a Deep Research report): 3 minutes; any other command 60 s.
+ *
+ * @param action - The command.
+ */
+export function paneLimit(action: string): number {
+  return action === "hidden-read" || action.startsWith("reader-") ? 180_000 : 60_000;
+}
+
 export const USER_DRIVING_MESSAGE = "That tab is the user's: they are using it from their phone right now. Work in your own tab instead (browser_open opens a page in it); the user's tab stays theirs.";
 
 /** Sends the agent's browser commands to KesherAI's own pane or to the user's browser (the extension). */
@@ -494,7 +504,7 @@ export class BrowserBridge {
       // The tab the owner drives from the phone is theirs (the pane itself also keeps the model to its own tabs).
       if (typeof args.tabId === "number" && args.tabId === this.drivingNow?.tabId) return Promise.reject(new Error(USER_DRIVING_MESSAGE));
       const { browser: _b, ...rest } = args;
-      return this.guarded(action, () => pane(action, rest) as Promise<T>, signal);
+      return this.guarded(action, () => pane(action, rest) as Promise<T>, signal, undefined, paneLimit(action));
     }
     if (!this.socket) return Promise.reject(new Error("The KesherAI browser extension is not connected. Install it from Settings → Browser, and keep the browser open."));
     let id = "";

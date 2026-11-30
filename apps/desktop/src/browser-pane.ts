@@ -31,6 +31,7 @@ import { DEFAULT_INSTANCE, InstanceStore, TabBook, instancePartition, isGoogleSi
 import { PrivateSessions, isPrivatePartition, isThirdParty, privatePartition, privateUrl } from "./private-session.js";
 import { FrameMemo } from "./frame-blank.js";
 import { BackgroundHost, type HostMode, type HostSize } from "./background-host.js";
+import { readInParts } from "./reader-read.js";
 
 /**
  * Where each tab's Chrome DevTools Protocol connection goes (the core's browser bridge, cdp.ts): the model's
@@ -99,42 +100,14 @@ const INPUT_KEYS: Record<string, string> = { Enter: "Enter", Backspace: "Backspa
 
 /**
  * The only controls the Gemini research reader may click besides a chat entry, by accessible name (English and Hebrew):
- * the sidebar's menu, "Show more"/"Recent" and a message's "Show more"/"Expand". The same names as core's gemini-reader.ts
- * (MENU_BUTTON, MORE_CHATS, RECENT_HEADER, EXPAND_TEXT). Never the prompt box or a send button.
+ * the sidebar's menu, "Show more"/"Recent", a message's "Show more"/"Expand" and the "Open" of a finished Deep Research
+ * report (it only shows the report's panel). The same names as core's gemini-reader.ts (MENU_BUTTON, MORE_CHATS,
+ * RECENT_HEADER, EXPAND_TEXT, OPEN_REPORT). Never the prompt box, a send button, "Start research" or an export.
  */
-const READER_CLICKS = String(/^(?:main menu|expand menu|open menu|show menu|open sidebar|expand sidebar|menu|תפריט ראשי|הרחבת התפריט|הרחב(?:ת)? (?:את )?התפריט|פתיחת התפריט|פתח(?:ת)? (?:את )?התפריט|תפריט|show more|show more chats|more chats|הצגת עוד|הצג עוד|עוד צ'אטים|הצגת צ'אטים נוספים|recent|recent chats|אחרונים|לאחרונה|צ'אטים אחרונים|expand|expand text|show full text|הרחבה|הרחב|הצגת הטקסט המלא)$/i);
+const READER_CLICKS = String(/^(?:main menu|expand menu|open menu|show menu|open sidebar|expand sidebar|menu|תפריט ראשי|הרחבת התפריט|הרחב(?:ת)? (?:את )?התפריט|פתיחת התפריט|פתח(?:ת)? (?:את )?התפריט|תפריט|show more|show more chats|more chats|הצגת עוד|הצג עוד|עוד צ'אטים|הצגת צ'אטים נוספים|recent|recent chats|אחרונים|לאחרונה|צ'אטים אחרונים|expand|expand text|show full text|הרחבה|הרחב|הצגת הטקסט המלא|open|open report|open document|show report|view report|פתיחה|פתח|פתיחת הדוח|הצגת הדוח)$/i);
 
 /** The size a background tab (the model's, or one the phone looks at) is laid out at. */
 const BACKGROUND = { width: 1280, height: 800 };
-
-/**
- * The research reader's text of a Gemini page, as an in-page function's source: only the conversation on screen. Gemini's
- * single-page app can keep an earlier chat's turns in the page (laid out but off screen or see-through), so the whole
- * page's text mixed two chats. Its turns are its `user-query` and `model-response` elements (the page's own structure,
- * not CSS classes); only those that are visible and inside the conversation box that is on screen are read, each under
- * the label the reader parses ("You said" / "Gemini said"). A page without them (the home page, a changed layout): the
- * main landmark's visible text, as before.
- */
-const READER_SCOPED_TEXT = `() => {
-  const clean = (t) => (t || "").replace(/\\n{3,}/g, "\\n\\n").trim();
-  // A turn's own hidden label ("You said", "Gemini said") is left out: each turn gets one label below.
-  const body = (t) => clean(t).split("\\n").filter((l) => !/^(?:you said|אמרת|gemini said|gemini אמר)$/i.test(l.trim())).join("\\n");
-  const seen = (el) => {
-    if (el.checkVisibility && !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
-    const r = el.getBoundingClientRect();
-    return r.width > 0 && r.height > 0;
-  };
-  const onScreen = (el) => {
-    const r = el.getBoundingClientRect();
-    return r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight;
-  };
-  const box = (el) => el.closest("chat-window, infinite-scroller, [role=main], main") || document.body;
-  const turns = [...document.querySelectorAll("user-query, model-response")].filter(seen);
-  const boxes = [...new Set(turns.map(box))].filter((b) => seen(b) && onScreen(b));
-  const mine = turns.filter((t) => boxes.includes(box(t)));
-  if (!mine.length) return clean((document.querySelector("main") || document.body).innerText).slice(0, 60000);
-  return mine.map((t) => (t.tagName === "USER-QUERY" ? "You said\\n" : "Gemini said\\n") + body(t.innerText)).join("\\n\\n").slice(0, 60000);
-}`;
 
 /** The page helpers shared with the extension (readPage, clickRef, typeRef), as source text. */
 function pageHelpers(): string {
@@ -728,7 +701,7 @@ export class BrowserPane {
         await this.settle(t, 20_000);
         // The chat list and the answer fill in after the load event. Only the conversation on screen is read.
         await new Promise((r) => setTimeout(r, 4000));
-        return await this.inPage(t, `Object.assign(readPage(), { url: location.href, text: (${READER_SCOPED_TEXT})() })`);
+        return await this.readerRead(t);
       } finally {
         this.close(t.id);
       }
@@ -759,6 +732,17 @@ export class BrowserPane {
       return { dataUrl: img.toDataURL() };
     }
     throw new Error(`Unknown action ${action}`);
+  }
+
+  /**
+   * The research reader's read of a Gemini page, in parts (reader-read.ts `readInParts`): a big page (a long Deep
+   * Research report) never makes one long call.
+   *
+   * @param t - The reader's tab.
+   * @returns The page read: its controls, address and scoped text.
+   */
+  private async readerRead(t: Tab): Promise<Record<string, unknown>> {
+    return readInParts((code) => this.inPage(t, code));
   }
 
   /**
@@ -805,7 +789,7 @@ export class BrowserPane {
     // Only the conversation on screen (READER_SCOPED_TEXT), longer than readPage's cut; the address is the page's own.
     // Every answer names the tab and the webContents it was read from (the core logs them per chat; no content).
     const read = async (t: Tab) => ({
-      ...((await this.inPage(t, `Object.assign(readPage(), { url: location.href, text: (${READER_SCOPED_TEXT})() })`)) as object),
+      ...(await this.readerRead(t)),
       tabId: t.id,
       wc: t.view.webContents.id,
     });

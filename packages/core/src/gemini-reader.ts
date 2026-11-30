@@ -107,6 +107,11 @@ interface ChatProbe {
   as?: string;
   /** It was still being written: opened again next run. */
   writing?: boolean;
+  /**
+   * The matcher that decided it ({@link MATCHER_VERSION}). A "no match" from an older matcher (or none recorded) is opened
+   * once more after the matcher changes, so a chat that a fixed bug missed is not "seen before" for ever.
+   */
+  v?: number;
   at: number;
 }
 
@@ -204,6 +209,14 @@ export interface ReaderView extends ReaderSaved {
 
 /** The most chat text kept per result. */
 export const MAX_TEXT = 60_000;
+/** The most characters kept of a Deep Research report (its document panel; such reports are long). */
+export const MAX_DOC_TEXT = 150_000;
+/**
+ * The version of the first-message matcher ({@link messageKind}, {@link deepResearchPending}). Bump it whenever a fix
+ * could turn an earlier "no match" into a match: those chats are then opened once more. 2: Deep Research chats (their
+ * tool chip before the prompt) and the "You said" label echo (0.6.537).
+ */
+export const MATCHER_VERSION = 2;
 /** The most chats read in one run (a hidden tab each; one after another). */
 export const MAX_CHATS_PER_RUN = 12;
 /** A chat text shorter than this is a chat still being written (or empty), not a result. */
@@ -390,6 +403,20 @@ const YOU_SAID = /^(?:you said|אמרת)$/i;
 const ANSWER_START = /^(?:gemini said|gemini אמר|show thinking|הצגת תהליך החשיבה|הצג את תהליך החשיבה)$/i;
 /** The line Gemini's "schedule this" prompts start with; the line after it carries the real start. */
 const SCHEDULE = /^schedule this task:/i;
+/**
+ * The line the desktop puts before the text of a Deep Research report read from its document panel (browser-pane.ts
+ * READER_SCOPED_TEXT): everything after it is the report.
+ */
+export const RESEARCH_DOC = "[Research document]";
+/** A tool chip Gemini shows above a user message ("Deep Research", "Canvas"): not part of the message. */
+const TOOL_CHIP = /^(?:deep research|מחקר מעמיק|canvas|קנבס)$/i;
+/** Deep Research's plan step: its "Start research" control (a button, or the line it leaves in the text). */
+const START_RESEARCH = /^(?:start research|התחלת (?:ה)?מחקר|התחל(?:ת)? (?:את ה)?מחקר)$/i;
+/**
+ * The control that opens a finished Deep Research report in its panel (read-only; the same names as the desktop's
+ * READER_CLICKS). Never "Open in Docs" or an export: those make a file.
+ */
+export const OPEN_REPORT = /^(?:open|open report|open document|show report|view report|פתיחה|פתח|פתיחת הדוח|הצגת הדוח)$/i;
 /** The buttons Gemini shows while an answer is still being written. */
 const STOP_BUTTON = /^\d+: button "(?:stop response|stop generating|עצירת התשובה|עצירת התגובה|עצור)"/i;
 
@@ -412,9 +439,10 @@ export function messageKind(read: PageRead, s: Pick<ReaderSettings, "prefix" | "
   const at = lines.findIndex((l) => YOU_SAID.test(l));
   let block: string[];
   if (at >= 0) {
-    const end = lines.findIndex((l, i) => i > at && (ANSWER_START.test(l) || YOU_SAID.test(l)));
+    const end = lines.findIndex((l, i) => i > at && turnEnd(l));
     // Gemini sometimes repeats its label inside the message ("You said KesherAI research: …"): drop that echo.
-    block = lines.slice(at + 1, end < 0 ? undefined : end).slice(0, 3).map((l) => strip(l.replace(/^(you said|אמרת)\s*:?\s+/i, "")));
+    // A tool chip ("Deep Research") above the prompt is not one of its lines.
+    block = lines.slice(at + 1, end < 0 ? undefined : end).filter((l) => !TOOL_CHIP.test(l)).slice(0, 3).map((l) => strip(l.replace(/^(you said|אמרת)\s*:?\s+/i, "")));
     if (o.strict) {
       let first = block[0] ?? "";
       if (SCHEDULE.test(first)) {
@@ -453,6 +481,52 @@ export function stillWriting(read: PageRead): boolean {
   return read.elements.some((l) => STOP_BUTTON.test(l));
 }
 
+/** Whether a line ends a turn: the next turn's label, or the research document that follows the conversation. */
+const turnEnd = (l: string): boolean => ANSWER_START.test(l) || YOU_SAID.test(l) || l === RESEARCH_DOC;
+
+/**
+ * The Deep Research report of a chat page: the text after {@link RESEARCH_DOC} (the document panel the desktop read), or
+ * "" when the page has none.
+ *
+ * @param read - The chat's page.
+ */
+export function researchDocument(read: PageRead): string {
+  const lines = read.text.split("\n");
+  const at = lines.findIndex((l) => strip(l) === RESEARCH_DOC);
+  return at < 0 ? "" : lines.slice(at + 1).join("\n").trim();
+}
+
+/**
+ * Whether a chat is a Deep Research run: its plan step ("Start research") shows as a button or as a line of an answer.
+ *
+ * @param read - The chat's page.
+ */
+export function deepResearchSeen(read: PageRead): boolean {
+  return read.elements.some((l) => { const m = /^\d+: button "(.*?)"/.exec(l); return !!m && START_RESEARCH.test(strip(m[1]!)); }) || answerBlocks(read).some((a) => a.split("\n").some((l) => START_RESEARCH.test(l)));
+}
+
+/**
+ * Whether a Deep Research chat has no report to read yet (like {@link stillWriting}: read again later). Its plan and
+ * "Start research" step are not the answer; the report is the document panel ({@link researchDocument}). Without the
+ * panel, a long last answer that is not the plan counts as the report (a layout where it shows in the chat).
+ *
+ * @param read - The chat's page.
+ */
+export function deepResearchPending(read: PageRead): boolean {
+  if (!deepResearchSeen(read) || researchDocument(read).length >= MIN_TEXT) return false;
+  const last = answerBlocks(read).at(-1) ?? "";
+  return last.split("\n").some((l) => START_RESEARCH.test(l)) || last.length < 3000;
+}
+
+/**
+ * Whether a chat has nothing final to read yet: Gemini is still writing, or a Deep Research run has no report yet.
+ *
+ * @param read - The chat's page.
+ */
+export function notReadyYet(read: PageRead): boolean {
+  return stillWriting(read) || deepResearchPending(read);
+}
+
 /**
  * The first user message of a chat page (the lines under its first "You said" label, joined), or "" without the label.
  *
@@ -462,7 +536,7 @@ export function firstUserMessage(read: PageRead): string {
   const lines = read.text.split("\n").map(strip).filter(Boolean);
   const at = lines.findIndex((l) => YOU_SAID.test(l));
   if (at < 0) return "";
-  const end = lines.findIndex((l, i) => i > at && (ANSWER_START.test(l) || YOU_SAID.test(l)));
+  const end = lines.findIndex((l, i) => i > at && turnEnd(l));
   return lines.slice(at + 1, end < 0 ? undefined : end).join("\n");
 }
 
@@ -500,6 +574,8 @@ export function chatLoaded(p: PageRead, id: string, before?: PageRead): boolean 
  * @param firstLine - The first message's matching line (the effective title), for pages without labels.
  */
 export function latestAnswer(read: PageRead, firstLine = ""): string {
+  const doc = researchDocument(read);
+  if (doc) return doc;
   const labels = new Set(parseChats(read).map((c) => c.title.toLowerCase()));
   const lines = read.text.split("\n").map(strip).filter((l) => l && !labels.has(l.slice(0, 200).toLowerCase()));
   let at = -1;
@@ -547,7 +623,7 @@ export function userMessages(read: PageRead): string[] {
   const out: string[] = [];
   lines.forEach((l, i) => {
     if (!YOU_SAID.test(l)) return;
-    const end = lines.findIndex((x, j) => j > i && (ANSWER_START.test(x) || YOU_SAID.test(x)));
+    const end = lines.findIndex((x, j) => j > i && turnEnd(x));
     out.push(lines.slice(i + 1, end < 0 ? undefined : end).join("\n"));
   });
   return out;
@@ -581,6 +657,8 @@ export function answerBlocks(read: PageRead): string[] {
   const out: string[] = [];
   let cur: string[] | undefined;
   for (const l of lines) {
+    // The research document after the conversation is not one of its answers.
+    if (l === RESEARCH_DOC) break;
     if (YOU_SAID.test(l)) {
       if (cur?.length) out.push(cur.join("\n"));
       cur = undefined;
@@ -602,6 +680,9 @@ export function answerBlocks(read: PageRead): string[] {
  * @param firstLine - The first message's matching line, for a page without labels.
  */
 export function reportOf(read: PageRead, firstLine = ""): string {
+  // A Deep Research run: its report is the document, never the plan.
+  const doc = researchDocument(read);
+  if (doc) return doc;
   const blocks = answerBlocks(read);
   // A page without answer labels (an older layout): the text after the first message's line.
   if (!blocks.length) return scheduleConfirmation(latestAnswer(read, firstLine)) ? "" : latestAnswer(read, firstLine);
@@ -1271,6 +1352,8 @@ export class GeminiReader {
     const id = String(rawId ?? "").trim();
     if (!/^[\w-]{6,80}$/.test(id)) throw new Error("Give a Gemini chat id (the part after /app/).");
     if (!this.d.pane()) throw new Error("Needs the KesherAI desktop app's browser.");
+    // Never queued behind a run (its tabs keep Gemini's page busy): answered at once, try again after the run.
+    if (this.current) throw Object.assign(new Error("busy: the reader is running now; probe again when it ends."), { statusCode: 409 });
     const url = `${GEMINI_HOME}/${id}`;
     const signal = AbortSignal.timeout(90_000);
     const tab = this.d.open ? await this.d.open(url, signal).catch(() => undefined) : undefined;
@@ -1460,18 +1543,18 @@ export class GeminiReader {
       const planBefore = sv.plan;
       for (const c of research) {
         if (stop.signal.aborted) break;
-        const done = await this.readChat(c, stop.signal);
+        const done = await this.readChat(c, stop.signal).catch((e) => this.skipped(c, e));
         if (done === "signed-out") return await this.needSignIn();
         if (done) made.push(done);
       }
       if (plan && !stop.signal.aborted) {
-        const done = await this.readChat(plan, stop.signal, true);
+        const done = await this.readChat(plan, stop.signal, true).catch((e) => this.skipped(plan, e));
         if (done === "signed-out") return await this.needSignIn();
         if (done) made.push(done);
       }
       for (const c of mega) {
         if (stop.signal.aborted) break;
-        const done = await this.readMega(c, stop.signal);
+        const done = await this.readMega(c, stop.signal).catch((e) => (this.skipped(c, e), [] as string[]));
         if (done === "signed-out") return await this.needSignIn();
         made.push(...done);
       }
@@ -1544,7 +1627,8 @@ export class GeminiReader {
       if (this.plainOpens >= MAX_PLAIN_PROBES_PER_RUN) return undefined;
       this.plainOpens++;
     }
-    const hidden = () => this.d.read(c.url, signal).then((r) => (r && chatPathOk(r.url, c.id) ? r : undefined));
+    // A page too big to read in time (or any failure) skips this chat only; it is tried again next run.
+    const hidden = () => this.d.read(c.url, signal).then((r) => (r && chatPathOk(r.url, c.id) ? r : undefined), (e: Error) => (this.d.log?.(`chat ${c.id}: not read (${e.message.slice(0, 120)})`), undefined));
     const tab = this.d.open ? await this.d.open(c.url, signal).catch(() => undefined) : undefined;
     if (!tab) return hidden();
     try {
@@ -1583,6 +1667,12 @@ export class GeminiReader {
       const next = await tab.click(more, signal).catch(() => undefined);
       if (!next) break;
       p = next;
+    }
+    // A finished Deep Research run whose report panel is closed: open it (read-only) so its document is read.
+    if (!tail && !signal.aborted && !researchDocument(p) && deepResearchSeen(p)) {
+      const open = findButton(p, OPEN_REPORT);
+      const next = open === undefined ? undefined : await tab.click(open, signal).catch(() => undefined);
+      if (next) p = next;
     }
     // The last read must still be this chat's own address.
     return chatPathOk(p.url, id) ? p : undefined;
@@ -1670,7 +1760,9 @@ export class GeminiReader {
       }
       const ours = oursByTitle(c.title);
       const p = sv.probed[c.id];
-      if (p && !p.writing) {
+      // A "no match" from an older matcher is opened once more (a fixed matcher may match it now).
+      const recheck = !!p && !p.as && !p.writing && p.v !== MATCHER_VERSION;
+      if (p && !p.writing && !recheck) {
         // Three already-seen chats in a row: no other chat is opened this run (the older ones were looked at before).
         if (++seenInRow >= SEEN_STOP) stopOthers = true;
         const pk = p.as ? chatKind(p.as, s) : undefined;
@@ -1680,15 +1772,15 @@ export class GeminiReader {
       }
       // A cheap filter first: "KesherAI" anywhere in the title is opened; other chats only the newest few unseen ones.
       const full = ours ? oursOpened >= MAX_PROBES_PER_RUN : this.plainOpens + reserved >= MAX_PLAIN_PROBES_PER_RUN;
-      if (signal.aborted || full || (!ours && stopOthers)) {
+      if (signal.aborted || full || (!ours && stopOthers && !recheck)) {
         row(false, full ? "not opened (limit, next run)" : "not opened (older than seen chats)");
         continue;
       }
       if (opened) await new Promise((r) => setTimeout(r, this.d.probeDelayMs ?? PROBE_DELAY_MS));
       opened++;
       if (ours) oursOpened++;
-      const page = await this.openChat(c, signal);
-      // A page that did not load (or loaded empty) is not remembered: tried again next run.
+      const page = await this.openChat(c, signal).catch((e: Error) => (this.d.log?.(`chat ${c.id}: not read (${e.message.slice(0, 120)})`), undefined));
+      // A page that did not load (or loaded empty, or too big to read in time) is not remembered: tried again next run.
       if (!page || strip(page.text).length < 20) {
         row(false, "not read");
         continue;
@@ -1705,10 +1797,11 @@ export class GeminiReader {
       }
       seenInRow = 0;
       const m = messageKind(page, s, { strict: !ours });
-      const writing = stillWriting(page);
-      sv.probed[c.id] = { ...(m ? { as: m.title } : {}), ...(writing ? { writing: true } : {}), at: this.now() };
+      // Still being written, or a Deep Research run without its report yet: opened again next run.
+      const writing = notReadyYet(page);
+      sv.probed[c.id] = { ...(m ? { as: m.title } : {}), ...(writing ? { writing: true } : {}), v: MATCHER_VERSION, at: this.now() };
       if (m) take(c, m.kind, m.title, page);
-      row(!!m, m ? "first message" : writing ? "no match (still writing)" : "no match", m?.title);
+      row(!!m, m ? `first message${recheck ? " (re-checked)" : ""}` : writing ? "no match (still writing)" : "no match", m?.title);
     }
     const ids = Object.keys(sv.probed);
     if (ids.length > MAX_PROBES_KEPT) for (const id of ids.sort((a, b) => sv.probed[a]!.at - sv.probed[b]!.at).slice(0, ids.length - MAX_PROBES_KEPT)) delete sv.probed[id];
@@ -1741,6 +1834,22 @@ export class GeminiReader {
   private note(c: PickedChat, why: string): void {
     const row = this.seen.find((x) => x.title === c.sidebar);
     if (row) row.why = why;
+  }
+
+  /**
+   * One chat that failed to read (a page too big to read in time, a tab that did not answer): it is skipped with its
+   * reason in the debug list and the log, and the run goes on with the other chats. Tried again next run.
+   *
+   * @param c - The chat.
+   * @param e - What went wrong.
+   * @returns undefined (nothing saved).
+   */
+  private skipped(c: GeminiChat, e: unknown): undefined {
+    const why = `not read (${String((e as Error)?.message ?? e).slice(0, 120)})`;
+    const row = this.seen.find((x) => x.id === c.id);
+    if (row) row.why = why;
+    this.d.log?.(`chat ${c.id}: ${why}`);
+    return undefined;
   }
 
   private async needSignIn(): Promise<ReaderView> {
@@ -1880,8 +1989,8 @@ export class GeminiReader {
     const page = c.page ?? (await this.openChat(c, signal, c.sidebar));
     if (!page) return undefined;
     if (signedOut(page, parseChats(page))) return "signed-out";
-    // Still being written: read again next run.
-    if (stillWriting(page)) return undefined;
+    // Still being written (or a Deep Research run still researching): read again next run.
+    if (notReadyYet(page)) return undefined;
     if (this.staleRead(c.id, page)) {
       this.d.log?.("a chat showed the same page as another chat: not saved (stale)");
       return undefined;
@@ -1893,10 +2002,12 @@ export class GeminiReader {
     // A chat that may be personal (no "KesherAI" in its title) is saved only while its first message still starts with a
     // prefix on the page read now; otherwise it is forgotten as not ours.
     if (!oursByTitle(c.sidebar) && !messageKind(page, this.saved.settings, { strict: true })) {
-      this.saved.probed[c.id] = { at: this.now() };
+      this.saved.probed[c.id] = { v: MATCHER_VERSION, at: this.now() };
       return undefined;
     }
-    const text = scrub(page.text).slice(0, MAX_TEXT);
+    // A Deep Research report: the prompt and the document (longer than a chat page; the plan step is left out).
+    const doc = researchDocument(page);
+    const text = doc ? scrub(`You said\n${firstUserMessage(page)}\n\n${RESEARCH_DOC}\n${doc}`).slice(0, MAX_DOC_TEXT) : scrub(page.text).slice(0, MAX_TEXT);
     const hash = hashText(text);
     const memo = this.saved.chats[c.id];
     if (text.length < MIN_TEXT || memo?.hash === hash) return undefined;

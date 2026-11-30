@@ -5,7 +5,7 @@
 // Never types into password or card fields.
 
 // Runs inside the page: its text, and numbered elements the agent can use.
-function readPage() {
+function readPage(opts) {
   const visible = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.display !== "none"; };
   const els = [...document.querySelectorAll('a[href], button, input, textarea, select, [role="button"], [role="link"], [role="checkbox"], [role="tab"], [contenteditable="true"]')].filter(visible).slice(0, 300);
   let n = 0;
@@ -20,7 +20,9 @@ function readPage() {
     lines.push(`${n}: ${kind} "${type === "password" ? "password" : label}"${tag === "a" ? ` → ${el.href.slice(0, 120)}` : ""}`);
   }
   const selection = String(window.getSelection?.() || "").trim().slice(0, 20000);
-  return { url: location.href, title: document.title, text: (document.body?.innerText || "").replace(/\n{3,}/g, "\n\n").slice(0, 20000), elements: lines, ...(selection ? { selection } : {}) };
+  // `{ text: false }`: the controls only (a caller that reads the text its own way skips the whole page's layout text).
+  const text = opts && opts.text === false ? "" : (document.body?.innerText || "").replace(/\n{3,}/g, "\n\n").slice(0, 20000);
+  return { url: location.href, title: document.title, text, elements: lines, ...(selection ? { selection } : {}) };
 }
 
 function clickRef(ref) {

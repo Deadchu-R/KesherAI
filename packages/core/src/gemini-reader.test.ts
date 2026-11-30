@@ -513,7 +513,7 @@ test("gemini reader: a collapsed sidebar is opened with its menu, chats are open
     assert.deepEqual(lines.filter((l) => !l.startsWith("chat ")), ["sidebar open=yes (menu clicked), 2 chats, 2 opened, 1 matched"]);
     const file = await readFile(join(s.root, "gemini-reader.json"), "utf8");
     assert.ok(!/Greece|Athens|someone@/.test(file), "no personal title, text or account in the file");
-    assert.deepEqual(Object.keys((JSON.parse(file) as { probed: object }).probed["home22" as never] ?? {}), ["at"], "only the id and the time");
+    assert.deepEqual(Object.keys((JSON.parse(file) as { probed: object }).probed["home22" as never] ?? {}), ["v", "at"], "only the id, the matcher version and the time");
   } finally {
     await rm(s.root, { recursive: true, force: true });
   }
@@ -893,4 +893,123 @@ test("strict match: a first line that repeats Gemini's label still counts", asyn
   const k = messageKind({ url: "https://gemini.google.com/app/x", text, elements: [] } as never, READER_DEFAULTS, { strict: true });
   assert.equal(k?.kind, "research");
   assert.match(k!.title, /^KesherAI research: how competitors/);
+});
+
+const DR_PROMPT = "KesherAI research: streaming a PC app view to a phone, low latency, touch input";
+const DR_PLAN = `You said\nDeep Research\n${DR_PROMPT}\nGemini said\nHere's a research plan for that topic.\n(1) Find PC-to-phone streaming tools.\nEdit plan\nStart research`;
+const DR_DONE = `${DR_PLAN}\nYou said\nStart research\nGemini said\nI've completed your research. Feel free to ask me follow-up questions.\nPC-to-Phone App Streaming Comparison`;
+const DR_REPORT = `# PC-to-Phone App Streaming Comparison\nStreaming a PC app view to a phone: Moonlight, Parsec and Steam Link compared on latency and touch input. ${LONG}`;
+
+test("deep research: the prompt under its tool chip matches; the plan and its step are not the report; the document is", async () => {
+  const { RESEARCH_DOC, deepResearchPending, deepResearchSeen, researchDocument, notReadyYet, READER_DEFAULTS } = await import("./gemini-reader.js");
+  const plan = page(DR_PLAN);
+  assert.equal(messageKind(plan, READER_DEFAULTS, { strict: true })?.title, DR_PROMPT, "the chip line is skipped");
+  assert.ok(deepResearchSeen(plan) && deepResearchPending(plan) && notReadyYet(plan), "a plan only: read again later");
+  const closed = { ...page(DR_DONE), elements: ['7: button "Open"'] };
+  assert.ok(deepResearchPending(closed), "finished, but the report panel is closed: no report yet");
+  const done = page(`${DR_DONE}\n\n${RESEARCH_DOC}\n${DR_REPORT}`);
+  assert.equal(researchDocument(done), DR_REPORT);
+  assert.ok(!deepResearchPending(done) && !notReadyYet(done));
+  assert.equal(reportOf(done, DR_PROMPT), DR_REPORT, "the report is the document, never the plan");
+  assert.ok(contentMatches(DR_PROMPT, reportOf(done, DR_PROMPT)));
+  assert.ok(!mixedConversations(done, READER_DEFAULTS), "\"Start research\" is not a second conversation");
+  assert.ok(!deepResearchPending(page("You said\nKesherAI research: x\nGemini said\nA plain answer")), "not a Deep Research chat");
+});
+
+test("deep research: a run opens the closed report panel (read-only), saves the document, and waits while it researches", async () => {
+  const { RESEARCH_DOC } = await import("./gemini-reader.js");
+  const side: Array<[string, string]> = [["drchat1", "PC-to-Phone App Streaming Comparison"]];
+  let body = DR_PLAN;
+  const f = fakeTab(side, { drchat1: page(DR_PLAN) });
+  const clicks: string[] = [];
+  const open: ReaderDeps["open"] = async (u) => {
+    if (u === GEMINI_HOME) return f.open(u);
+    let cur: PageRead = { ...page(body), url: u, elements: body === DR_PLAN ? ['4: button "Start research"'] : ['7: button "Open"'] };
+    return {
+      page: cur,
+      click: async (ref) => (clicks.push(cur.elements.find((l) => l.startsWith(`${ref}: `)) ?? ""), (cur = { ...cur, text: `${body}\n\n${RESEARCH_DOC}\n${DR_REPORT}`, elements: [] })),
+      scroll: async () => cur,
+      read: async () => cur,
+      close: () => undefined,
+    };
+  };
+  const s = await setup({}, { open, answerWaitMs: 0 });
+  try {
+    let v = await s.reader.runNow();
+    assert.equal(s.recorded.length, 0, "still researching: nothing saved");
+    assert.deepEqual(clicks, [], "\"Start research\" is never clicked");
+    assert.equal(v.seen[0]!.why, "first message");
+    body = DR_DONE;
+    v = await s.reader.runNow();
+    assert.deepEqual(clicks, ['7: button "Open"'], "the report chip's Open, once");
+    assert.equal(s.recorded.length, 1);
+    assert.match(s.recorded[0]!.title, /streaming a PC app view/);
+    assert.match(v.lastNote ?? "", /^Saved 1/);
+  } finally {
+    await rm(s.root, { recursive: true, force: true });
+  }
+});
+
+test("big pages: a chat whose read times out is skipped with its reason and the run goes on", async () => {
+  const { paneLimit } = await import("./browser-bridge.js");
+  assert.equal(paneLimit("reader-open"), 180_000);
+  assert.equal(paneLimit("hidden-read"), 180_000);
+  assert.equal(paneLimit("read"), 60_000);
+  const reads: Record<string, PageRead | undefined> = { [GEMINI_HOME]: home(["big0001", "KesherAI research: Big one"], ["ok00001", "KesherAI research: Small one"]) };
+  reads[`${GEMINI_HOME}/ok00001`] = chatPage("KesherAI research: Small one", `Small one findings. ${LONG}`);
+  const lines: string[] = [];
+  const s = await setup(reads, { log: (l) => void lines.push(l) });
+  const plain = s.reader as unknown as { d: ReaderDeps };
+  const read = plain.d.read;
+  plain.d.read = async (u, sig) => (u.endsWith("/big0001") ? Promise.reject(new Error('The browser did not answer "hidden-read" in time.')) : read(u, sig));
+  try {
+    const v = await s.reader.runNow();
+    assert.notEqual(v.status, "error");
+    assert.doesNotMatch(v.lastNote ?? "", /Reading failed/);
+    assert.equal(s.recorded.length, 1, "the other chat is still saved");
+    assert.ok(lines.some((l) => /chat big0001: not read \(The browser did not answer/.test(l)));
+  } finally {
+    await rm(s.root, { recursive: true, force: true });
+  }
+});
+
+test("matcher version: a \"no match\" from an older matcher is opened once more; one from this matcher is not", async () => {
+  const { MATCHER_VERSION } = await import("./gemini-reader.js");
+  const reads: Record<string, PageRead | undefined> = { [GEMINI_HOME]: home(["seen001", "Seen A"], ["seen002", "Seen B"], ["seen003", "Seen C"], ["orch001", "AI Model Orchestration & Routing"]) };
+  for (const id of ["seen001", "seen002", "seen003"]) reads[`${GEMINI_HOME}/${id}`] = chatPage(`Personal ${id}`, "Personal answer.");
+  reads[`${GEMINI_HOME}/orch001`] = chatPage("You said KesherAI research: how competitors orchestrate models\nKesherAI research: how competitors orchestrate models", `How competitors orchestrate models: routers. ${LONG}`);
+  const s = await setup(reads);
+  const file = join(s.root, "gemini-reader.json");
+  const saved = JSON.parse(await readFile(file, "utf8")) as { probed: Record<string, object> };
+  const at = Date.parse("2026-11-28T00:00:00Z");
+  // Three personal chats seen by this matcher, then the one the old matcher missed (no version).
+  saved.probed = { seen001: { v: MATCHER_VERSION, at }, seen002: { v: MATCHER_VERSION, at }, seen003: { v: MATCHER_VERSION, at }, orch001: { at } };
+  await writeFile(file, JSON.stringify(saved));
+  const fresh = new GeminiReader({ ...(s.reader as unknown as { d: ReaderDeps }).d });
+  try {
+    let v = await fresh.runNow();
+    assert.deepEqual(v.seen.map((x) => x.why).slice(0, 3), ["seen before", "seen before", "seen before"]);
+    assert.ok(v.seen[3]!.matched, "re-checked even after three seen ones");
+    assert.equal(s.recorded.length, 1);
+    s.urls.length = 0;
+    v = await fresh.runNow();
+    assert.ok(!s.urls.some((u) => /seen00/.test(u)), "this matcher's no-match chats stay closed");
+    assert.equal((JSON.parse(await readFile(file, "utf8")) as { probed: Record<string, { v?: number }> }).probed.orch001!.v, MATCHER_VERSION);
+  } finally {
+    await rm(s.root, { recursive: true, force: true });
+  }
+});
+
+test("probe: answers busy at once while a run is going on", async () => {
+  let release: () => void = () => undefined;
+  const s = await setup({}, { read: () => new Promise((r) => (release = () => r(undefined))) });
+  try {
+    const run = s.reader.runNow();
+    await new Promise((r) => setTimeout(r, 10));
+    await assert.rejects(s.reader.probe("abc12345"), (e: Error & { statusCode?: number }) => e.statusCode === 409 && /^busy/.test(e.message));
+    release();
+    await run;
+  } finally {
+    await rm(s.root, { recursive: true, force: true });
+  }
 });

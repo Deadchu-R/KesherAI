@@ -68,7 +68,8 @@ export async function geminiReaderRoutes(app: FastifyInstance, reader: GeminiRea
       reply.header("cache-control", "no-store");
       return await reader.probe(req.body?.id);
     } catch (e) {
-      return reply.code(400).send({ error: (e as Error).message });
+      // 409: a run is going on (the probe never waits behind it).
+      return reply.code((e as { statusCode?: number }).statusCode === 409 ? 409 : 400).send({ error: (e as Error).message });
     }
   });
   // The research tab (Tasks › Research): prompts with their full text and status, a new one, the recognised chats with
