@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| c-20261122-07 | Live co-editing of one game scene (presence, live moves, locks) with the engine only on the main PC | [c-20261122-07.md](c-20261122-07.md) |
 | c-20261121-40 | What KesherAI's Downloads page can learn from the new Epic Games Launcher (preview) downloads page | [c-20261121-40.md](c-20261121-40.md) |
 | c-20261121-22 | Weekly what's new — models, Unreal, Unity, ComfyUI, Antigravity | [c-20261121-22.md](c-20261121-22.md) |
 | c-20261121-21 | Research before building — full design refresh (colour-coded, light theme, one unified menu) | [c-20261121-21.md](c-20261121-21.md) |
