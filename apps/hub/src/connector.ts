@@ -46,6 +46,11 @@ export function isConnectorPath(path: string): boolean {
  */
 export const GEMINI_PATH = "/mcp/gemini";
 
+/** Whether an MCP-Protocol-Version header is one we can answer: ours, or any newer dated one (we answer in ours). */
+function versionOk(v: string): boolean {
+  return (MCP_VERSIONS as readonly string[]).includes(v) || /^\d{4}-\d{2}-\d{2}$/.test(v);
+}
+
 /** The largest body on the Gemini address: a design (its HTML) or a research report, whichever limit is higher. */
 const GEMINI_BODY = Math.max(RESEARCH_LIMITS.bodyChars, DESIGN_LIMITS.bodyChars);
 
@@ -176,8 +181,10 @@ export async function connectorRoute(req: Request, hub: Hub, ipHash: string): Pr
     return isOauthError(r) ? json({ error: r.error, error_description: r.error_description }, r.status) : json(r, 200, { pragma: "no-cache" });
   }
   if (path === GEMINI_PATH || path.startsWith(`${GEMINI_PATH}/`)) {
+    // Gemini's servers may send their own Origin (e.g. gemini.google.com): only a browser page elsewhere with no
+    // credential is refused (DNS-rebinding guard); a bearer or the secret address is the credential here.
     const from = req.headers.get("origin");
-    if (from && from !== origin) return json({ error: "Not allowed." }, 403);
+    if (from && from !== origin && !/^https:\/\/([\w-]+\.)*google(usercontent)?\.com$/.test(from) && !req.headers.get("authorization") && !(path.length > GEMINI_PATH.length + 1)) return json({ error: "Not allowed." }, 403);
     if (!hub.limits.take(`mcp:${ipHash}`, LIMITS.mcp)) return json({ error: "Too many requests." }, 429, { "retry-after": "30" });
     const auth = req.headers.get("authorization") ?? "";
     const inPath = path.length > GEMINI_PATH.length + 1 ? path.slice(GEMINI_PATH.length + 1) : "";
@@ -201,16 +208,17 @@ export async function connectorRoute(req: Request, hub: Hub, ipHash: string): Pr
     }
     if (req.method !== "POST") return json({ error: "Only POST (this server sends no event stream)." }, 405, { allow: "POST" });
     const version = req.headers.get("mcp-protocol-version");
-    if (version && !(MCP_VERSIONS as readonly string[]).includes(version)) return json({ error: "Unsupported MCP-Protocol-Version." }, 400);
+    if (version && !versionOk(version)) return json({ error: "Unsupported MCP-Protocol-Version." }, 400);
     const body = await readBigJson(req);
     if (!body) return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: `A JSON object (at most ${GEMINI_BODY / 1024} KB) is needed.` } }, 400);
     const answer = await handleResearchRpc(hub, body, scopes);
     return answer ? json(answer) : new Response(null, { status: 202 });
   }
   if (path === "/mcp") {
-    // DNS-rebinding guard (MCP transport spec): a browser page elsewhere never gets an answer.
+    // DNS-rebinding guard (MCP transport spec): a browser page elsewhere never gets an answer. Gemini's servers
+    // (a Google origin) carry a bearer and are allowed.
     const from = req.headers.get("origin");
-    if (from && from !== origin) return json({ error: "Not allowed." }, 403);
+    if (from && from !== origin && !(/^https:\/\/([\w-]+\.)*google(usercontent)?\.com$/.test(from) && req.headers.get("authorization"))) return json({ error: "Not allowed." }, 403);
     if (!hub.limits.take(`mcp:${ipHash}`, LIMITS.mcp)) return json({ error: "Too many requests." }, 429, { "retry-after": "30" });
     const auth = req.headers.get("authorization") ?? "";
     if (!auth.startsWith("Bearer ")) return unauthorized(origin);
@@ -224,7 +232,7 @@ export async function connectorRoute(req: Request, hub: Hub, ipHash: string): Pr
       if (!hub.geminiOn()) return json({ error: "The Gemini connector is off. Turn it on in KesherAI › Settings › Kesher Cloud." }, 404);
       if (req.method !== "POST") return json({ error: "Only POST (this server sends no event stream)." }, 405, { allow: "POST" });
       const v = req.headers.get("mcp-protocol-version");
-      if (v && !(MCP_VERSIONS as readonly string[]).includes(v)) return json({ error: "Unsupported MCP-Protocol-Version." }, 400);
+      if (v && !versionOk(v)) return json({ error: "Unsupported MCP-Protocol-Version." }, 400);
       const b = await readBigJson(req);
       if (!b) return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: `A JSON object (at most ${GEMINI_BODY / 1024} KB) is needed.` } }, 400);
       const a = await handleResearchRpc(hub, b, new Set((gem.scope ?? "").split(" ").filter(Boolean)));
@@ -232,7 +240,7 @@ export async function connectorRoute(req: Request, hub: Hub, ipHash: string): Pr
     }
     if (req.method !== "POST") return json({ error: "Only POST (this server sends no event stream)." }, 405, { allow: "POST" });
     const version = req.headers.get("mcp-protocol-version");
-    if (version && !(MCP_VERSIONS as readonly string[]).includes(version)) return json({ error: "Unsupported MCP-Protocol-Version." }, 400);
+    if (version && !versionOk(version)) return json({ error: "Unsupported MCP-Protocol-Version." }, 400);
     const body = await readJson(req);
     if (!body) return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "A JSON object (at most 20 KB) is needed." } }, 400);
     const answer = await handleRpc(hub, body, origin, grant.id);
