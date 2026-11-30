@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261127-03 | Research (short): a private, local flights-and-stays search like Skyscanner | [r-20261127-03.md](r-20261127-03.md) |
 | c-20261121-19 | Weekly what's new — models, Unreal, Unity, ComfyUI, Antigravity | [c-20261121-19.md](c-20261121-19.md) |
 | c-20261122-08 | Free cloud AI model APIs KesherAI can connect, like the free Gemini key | [c-20261122-08.md](c-20261122-08.md) |
 | c-20261122-07 | Live co-editing of one game scene (presence, live moves, locks) with the engine only on the main PC | [c-20261122-07.md](c-20261122-07.md) |
