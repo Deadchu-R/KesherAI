@@ -1,0 +1,474 @@
+{
+  "group": "המחשב · Computer",
+  "now": "2026-11-29T10:00:00Z",
+  "boards": [
+    {
+      "id": "PhoneHealthGlance",
+      "title": "טלפון: \"המחשב עכשיו\" בראש בריאות המחשב — מעבד, כרטיס מסך (79°C בכתום), זיכרון, כל הכוננים (E: כמעט מלא באדום), מודלים טעונים, מה רץ עכשיו, ו\"שחרר זיכרון…\"",
+      "titleEn": "Phone: \"The PC now\" on top of PC Health — processor, graphics card (79 °C in amber), memory, every drive (E: nearly full in red), models loaded, running now, and Free memory…",
+      "route": "#/health",
+      "viewports": [
+        "phone",
+        "desktop"
+      ],
+      "height": {
+        "phone": 1200,
+        "desktop": 900
+      },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/pc-health*",
+          "json": {
+            "reading": {
+              "at": "2026-11-30T19:00:00Z",
+              "drives": [
+                {
+                  "name": "C:",
+                  "freeBytes": 229780750336,
+                  "totalBytes": 1099511627776
+                },
+                {
+                  "name": "D:",
+                  "freeBytes": 103079215104,
+                  "totalBytes": 2199023255552
+                },
+                {
+                  "name": "E:",
+                  "freeBytes": 32212254720,
+                  "totalBytes": 1099511627776
+                }
+              ],
+              "kesher": [],
+              "windowsOld": false,
+              "restartPending": false,
+              "startup": [],
+              "ram": {
+                "usedBytes": 40802189312,
+                "totalBytes": 103079215104
+              },
+              "cpu": {
+                "percent": 34,
+                "temp": 71
+              },
+              "gpus": [
+                {
+                  "name": "NVIDIA GeForce RTX 3090",
+                  "temp": 79,
+                  "memUsedBytes": 20401094656,
+                  "memTotalBytes": 25769803776
+                }
+              ],
+              "uptimeHours": 14
+            },
+            "items": [
+              {
+                "level": "warn",
+                "title": "כונן E: כמעט מלא",
+                "fix": "\"אחסון ותוכנות\" מראה מה תופס מקום."
+              }
+            ],
+            "live": {
+              "model": "qwen3-14b-q4.gguf",
+              "gpuApps": [
+                {
+                  "pid": 4120,
+                  "name": "llama-server.exe",
+                  "bytes": 9663676416,
+                  "own": true
+                },
+                {
+                  "pid": 5120,
+                  "name": "ollama.exe",
+                  "bytes": 6442450944,
+                  "own": false
+                },
+                {
+                  "pid": 988,
+                  "name": "chrome.exe",
+                  "bytes": 629145600,
+                  "own": false
+                }
+              ]
+            },
+            "heavy": {
+              "running": {
+                "he": "יצירת תמונה",
+                "en": "Making an image",
+                "since": 0
+              },
+              "waiting": []
+            },
+            "running": {
+              "downloads": 1,
+              "tasks": [
+                "תיקון סטטוס ההאב"
+              ],
+              "selfWork": true
+            }
+          }
+        },
+        {
+          "url": "**/api/guard",
+          "json": {
+            "config": {
+              "enabled": true,
+              "maxCpuPercent": 85,
+              "maxCpuTemp": 90,
+              "resumeCpuTemp": 80
+            },
+            "system": {
+              "cpu": 34,
+              "cpuTemp": 71
+            },
+            "cpuStage": "ok"
+          }
+        },
+        {
+          "url": "**/api/cpu-temp",
+          "json": {
+            "supported": true,
+            "installed": true,
+            "running": true,
+            "version": "0.9.6",
+            "task": true
+          }
+        },
+        {
+          "url": "**/api/cpu-pool",
+          "json": {
+            "available": true,
+            "roles": [
+              {
+                "role": "watchdog",
+                "model": "Qwen3.5-2B-Q4_K_M",
+                "state": "loaded",
+                "threads": 4,
+                "queued": 0,
+                "ramMb": 1900
+              },
+              {
+                "role": "embeddings",
+                "model": "Qwen3-Embedding-0.6B-Q8_0",
+                "state": "loaded",
+                "threads": 2,
+                "queued": 0,
+                "ramMb": 700
+              }
+            ],
+            "threadsBudget": 14,
+            "throttle": "none",
+            "settings": {
+              "enabled": true,
+              "maxGenerating": 2,
+              "ramBudgetMb": 8192,
+              "idleWatchdog": 5,
+              "idleChat": 10,
+              "pinCcd": true,
+              "translatorDevice": "cpu"
+            },
+            "engine": "router",
+            "pinnable": true,
+            "running": 1,
+            "maxGenerating": 2,
+            "ramUsedMb": 2600,
+            "ramBudgetMb": 8192
+          }
+        },
+        {
+          "url": "**/api/faults",
+          "json": []
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "wait": ".health-glance"
+        }
+      ]
+    },
+    {
+      "id": "ChatHealthCard",
+      "title": "צ'אט: כרטיס בריאות המחשב בהודעה — שורה אחת (מעבד, כרטיס, זיכרון), נקודה לפי המצב הגרוע, ופתיחה לעמוד המלא (במסך מלא בטלפון)",
+      "titleEn": "Chat: the PC Health card in the message — one line (processor, card, memory), a dot for the worst level, and Open to the full page (full screen on the phone)",
+      "route": "#/c/c41",
+      "viewports": [
+        "phone",
+        "desktop"
+      ],
+      "height": {
+        "phone": 844,
+        "desktop": 760
+      },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/conversations/c41",
+          "method": "GET",
+          "json": {
+            "id": "c41",
+            "projectId": null,
+            "title": "מה המצב של המחשב?",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": {
+              "$ago": "10m"
+            },
+            "updatedAt": {
+              "$ago": "1m"
+            },
+            "messageCount": 4,
+            "session": {
+              "id": "c41",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": {
+                  "$ago": "3m"
+                },
+                "type": "user",
+                "text": "מה המצב של המחשב?"
+              },
+              {
+                "seq": 2,
+                "at": {
+                  "$ago": "3m"
+                },
+                "type": "tool_call",
+                "callId": "c41k0",
+                "name": "open_in_chat",
+                "input": {
+                  "item": "#/health"
+                }
+              },
+              {
+                "seq": 3,
+                "at": {
+                  "$ago": "3m"
+                },
+                "type": "tool_result",
+                "callId": "c41k0",
+                "name": "open_in_chat",
+                "ok": true,
+                "output": "Opened in the chat: #/health\nThe user sees it in the side panel."
+              },
+              {
+                "seq": 4,
+                "at": {
+                  "$ago": "2m"
+                },
+                "type": "assistant",
+                "turn": 1,
+                "text": "הנה בריאות המחשב. כונן E: כמעט מלא, והכרטיס חם קצת (79°C)."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/conversations/c41/events*",
+          "body": ": hi\n\n",
+          "contentType": "text/event-stream"
+        },
+        {
+          "url": "**/api/pc-health*",
+          "json": {
+            "reading": {
+              "at": "2026-11-30T19:00:00Z",
+              "drives": [
+                {
+                  "name": "C:",
+                  "freeBytes": 229780750336,
+                  "totalBytes": 1099511627776
+                },
+                {
+                  "name": "D:",
+                  "freeBytes": 103079215104,
+                  "totalBytes": 2199023255552
+                },
+                {
+                  "name": "E:",
+                  "freeBytes": 32212254720,
+                  "totalBytes": 1099511627776
+                }
+              ],
+              "kesher": [],
+              "windowsOld": false,
+              "restartPending": false,
+              "startup": [],
+              "ram": {
+                "usedBytes": 40802189312,
+                "totalBytes": 103079215104
+              },
+              "cpu": {
+                "percent": 34,
+                "temp": 71
+              },
+              "gpus": [
+                {
+                  "name": "NVIDIA GeForce RTX 3090",
+                  "temp": 79,
+                  "memUsedBytes": 20401094656,
+                  "memTotalBytes": 25769803776
+                }
+              ],
+              "uptimeHours": 14
+            },
+            "items": [
+              {
+                "level": "warn",
+                "title": "כונן E: כמעט מלא",
+                "fix": "\"אחסון ותוכנות\" מראה מה תופס מקום."
+              }
+            ],
+            "live": {
+              "model": "qwen3-14b-q4.gguf",
+              "gpuApps": [
+                {
+                  "pid": 4120,
+                  "name": "llama-server.exe",
+                  "bytes": 9663676416,
+                  "own": true
+                },
+                {
+                  "pid": 5120,
+                  "name": "ollama.exe",
+                  "bytes": 6442450944,
+                  "own": false
+                },
+                {
+                  "pid": 988,
+                  "name": "chrome.exe",
+                  "bytes": 629145600,
+                  "own": false
+                }
+              ]
+            },
+            "heavy": {
+              "running": {
+                "he": "יצירת תמונה",
+                "en": "Making an image",
+                "since": 0
+              },
+              "waiting": []
+            },
+            "running": {
+              "downloads": 1,
+              "tasks": [
+                "תיקון סטטוס ההאב"
+              ],
+              "selfWork": true
+            }
+          }
+        },
+        {
+          "url": "**/api/guard",
+          "json": {
+            "config": {
+              "enabled": true,
+              "maxCpuPercent": 85,
+              "maxCpuTemp": 90,
+              "resumeCpuTemp": 80
+            },
+            "system": {
+              "cpu": 34,
+              "cpuTemp": 71
+            },
+            "cpuStage": "ok"
+          }
+        },
+        {
+          "url": "**/api/cpu-temp",
+          "json": {
+            "supported": true,
+            "installed": true,
+            "running": true,
+            "version": "0.9.6",
+            "task": true
+          }
+        },
+        {
+          "url": "**/api/cpu-pool",
+          "json": {
+            "available": true,
+            "roles": [
+              {
+                "role": "watchdog",
+                "model": "Qwen3.5-2B-Q4_K_M",
+                "state": "loaded",
+                "threads": 4,
+                "queued": 0,
+                "ramMb": 1900
+              },
+              {
+                "role": "embeddings",
+                "model": "Qwen3-Embedding-0.6B-Q8_0",
+                "state": "loaded",
+                "threads": 2,
+                "queued": 0,
+                "ramMb": 700
+              }
+            ],
+            "threadsBudget": 14,
+            "throttle": "none",
+            "settings": {
+              "enabled": true,
+              "maxGenerating": 2,
+              "ramBudgetMb": 8192,
+              "idleWatchdog": 5,
+              "idleChat": 10,
+              "pinCcd": true,
+              "translatorDevice": "cpu"
+            },
+            "engine": "router",
+            "pinnable": true,
+            "running": 1,
+            "maxGenerating": 2,
+            "ramUsedMb": 2600,
+            "ramBudgetMb": 8192
+          }
+        },
+        {
+          "url": "**/api/faults",
+          "json": []
+        },
+        {
+          "url": "**/api/parts",
+          "json": {
+            "simple": false,
+            "parts": []
+          }
+        },
+        {
+          "url": "**/api/plugins/ui",
+          "json": {
+            "pages": [],
+            "panels": [],
+            "surfaces": [],
+            "styles": [],
+            "composerActions": []
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".health-chat-card .glance-dot"
+        }
+      ]
+    }
+  ]
+}

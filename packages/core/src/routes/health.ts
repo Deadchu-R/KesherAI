@@ -13,6 +13,27 @@ import { installNoctaliaPlugin, noctaliaStatus } from "../noctalia.js";
 import { healthDigest, healthItems, healthPrompt, readHealth, type HealthReading } from "../pc-health.js";
 import { fixActions, liveUse, parseGpuApps, processParent, runFixes, type FixContext } from "../pc-fix.js";
 
+/** What runs on the PC now, for the health screen (the phone shows it): counts, and the running tasks' titles. */
+export interface RunningNow {
+  /** Downloads moving now (downloading or checking). */
+  downloads: number;
+  /** Task-inbox tasks running now: their titles (at most 5, each at most 80 characters). */
+  tasks: string[];
+  /** Self-work is running. */
+  selfWork: boolean;
+}
+
+/**
+ * Reads what runs on the PC now: downloads, running task-inbox tasks and self-work. Cheap (in-memory lists).
+ *
+ * @param s - Services.
+ */
+export async function runningNow(s: Pick<KesherServices, "downloads" | "taskInbox" | "selfWork">): Promise<RunningNow> {
+  const downloads = s.downloads.list().filter((j) => j.status === "downloading" || j.status === "verifying").length;
+  const tasks = s.taskInbox ? (await s.taskInbox.list().catch(() => [])).filter((t) => t.status === "running").slice(0, 5).map((t) => t.title.slice(0, 80)) : [];
+  return { downloads, tasks, selfWork: s.selfWork?.current?.status === "running" };
+}
+
 /**
  * The Health page: the computer's reading and what to do (fixed rules), and on request the chat model's short
  * list in plain words. Read only. The phone sees the computer's health too.
@@ -61,7 +82,8 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
     // The loaded model and what is on the card are live (not part of the cached reading); the phone shows them too.
     const live = liveUse(s.engine.status().modelPath, await gpuApps(), s.guard.ownPids());
     // How the last run ended, and what the heavy-job gate runs and holds back (the phone sees both).
-    return { reading: r, items: healthItems(r, req.query.lang === "he"), live, shutdown: await readShutdownInfo(s.paths.root), heavy: heavyGate.status() };
+    // What runs now (downloads, tasks, self-work): the phone's health screen and the chat's health card show it.
+    return { reading: r, items: healthItems(r, req.query.lang === "he"), live, shutdown: await readShutdownInfo(s.paths.root), heavy: heavyGate.status(), running: await runningNow(s) };
   });
 
   // "Fix it for me": what KesherAI can safely do itself, then the chosen ones (ids only; looked up again here).

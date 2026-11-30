@@ -1,10 +1,11 @@
 import { lazy, Suspense, useEffect, useState, type MouseEvent } from "react";
 import { closePanel, openSurface } from "./ArtifactPanel";
 import { getLocale, he$ } from "./i18n";
-import { isRemote } from "./api";
+import { api, isRemote } from "./api";
 import { PC_ONLY_ON_PHONE, pageTitle, parsePageRef, phoneDecision, type PageKind } from "./page-surface";
 import { PluginFrame, usePluginUi } from "./plugins";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
+import { glanceLevel, glanceLine, healthGlance, type HealthSnapshot } from "./health-glance";
 
 const StudyPage = lazy(() => import("./pages/StudyPage").then((m) => ({ default: m.StudyPage })));
 const CanvasPage = lazy(() => import("./pages/CanvasPage").then((m) => ({ default: m.CanvasPage })));
@@ -75,10 +76,42 @@ export function PageCard({ item }: SurfaceCardProps) {
   const page = parsePageRef(item.id);
   if (!page) return null;
   const title = item.title || pageTitle(page.kind, page.ref, getLocale() === "he" ? "he" : "en");
+  if (page.ref === "#/health") return <HealthChatCard title={title} onOpen={() => openSurface(item)} />;
   return (
     <button type="button" className="item-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${title}`}>
       <span className="item-card-icon" aria-hidden>{ICON[page.kind]}</span>
       <span className="item-card-text"><strong dir="auto">{title}</strong><small className="muted" dir="ltr">{page.ref}</small></span>
+      <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
+    </button>
+  );
+}
+
+/**
+ * The chat's card for PC Health: the numbers in one line ("Processor 34% · 62°C · RTX 3090 71°C · Memory 18/64 GB"),
+ * a dot for the worst level, and Open (the whole page, full screen on the phone). Read once when shown; over remote
+ * it asks the PC like the page does.
+ */
+function HealthChatCard({ title, onOpen }: { title: string; onOpen: () => void }) {
+  const [line, setLine] = useState<{ text: string; level: string } | null | "failed">(null);
+  useEffect(() => {
+    let alive = true;
+    void api<HealthSnapshot>(`/api/pc-health?lang=${getLocale()}`).then(
+      (d) => {
+        const g = healthGlance(d, getLocale() === "he");
+        if (alive) setLine({ text: glanceLine(g), level: glanceLevel(g) });
+      },
+      () => alive && setLine("failed"),
+    );
+    return () => {
+      alive = false;
+    };
+  }, []);
+  const sub = line === null ? L("בודק…", "Checking…") : line === "failed" ? L("המחשב לא ענה. פתח לנסות שוב.", "The PC did not answer. Open to try again.") : line.text;
+  return (
+    <button type="button" className="item-card health-chat-card" onClick={onOpen} aria-label={`${L("פתיחה", "Open")}: ${title}`}>
+      <span className="item-card-icon" aria-hidden>🩺</span>
+      <span className="item-card-text"><strong dir="auto">{title}</strong><small className="muted" dir="auto">{sub}</small></span>
+      {line && line !== "failed" && <span className={`health-dot glance-dot ${line.level}`} role="img" aria-label={line.level === "bad" ? L("דחוף", "Urgent") : line.level === "warn" ? L("כדאי לבדוק", "Worth a look") : L("תקין", "Fine")} />}
       <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
     </button>
   );

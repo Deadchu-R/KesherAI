@@ -5462,3 +5462,17 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .code-pr-why { color: var(--muted, #888); word-break: break-word; }
 .code-release-msg { white-space: pre-wrap; word-break: break-word; max-height: 12rem; overflow: auto; font-size: 0.85em; margin: 0; }
 .code-settings label { gap: 0.5rem; align-items: flex-start; }
+
+/* PC Health at a glance (HealthGlance.tsx): two tiles a row on a 390 px phone, more on a wide screen. */
+.health-glance .glance-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.glance-tile { display: grid; gap: 4px; padding: 8px 10px; border: 1px solid var(--border); border-radius: calc(10px * var(--r-scale, 1)); background: var(--raised); min-width: 0; }
+.glance-tile > span, .glance-tile > strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.glance-tile.warn { border-color: #e0a43a; }
+.glance-tile.bad { border-color: var(--danger, #e5534b); }
+.glance-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.glance-drive { display: grid; gap: 4px; }
+.glance-now .glance-chip { display: inline-block; margin: 2px 4px 2px 0; padding: 1px 8px; border-radius: 999px; background: var(--raised); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.health-chat-card .glance-dot { margin-top: 0; }
+.health-chat-card .glance-dot.warn { background: #e0a43a; }
+.health-chat-card .glance-dot.bad { background: var(--danger, #e5534b); }
+.health-page > .row { flex-wrap: wrap; }

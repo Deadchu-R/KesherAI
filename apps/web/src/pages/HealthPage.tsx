@@ -11,6 +11,9 @@ import { CpuModelsCard } from "../CpuModelsCard";
 import { ProcessorCard } from "../ProcessorCard";
 import { FastModelCard } from "../settings/FastModelCard";
 
+import { HealthGlance } from "../HealthGlance";
+import type { HealthSnapshot } from "../health-glance";
+
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const PHONE_VERSION_URL = "https://github.com/Deadchu-R/KesherAI/releases/download/android-latest/android-version.json";
 const GB = 1024 ** 3;
@@ -62,7 +65,7 @@ function Meter({ label, used, total, note }: { label: string; used: number; tota
  * reads; every fix is a step the user takes. Works from the phone too (it shows the computer).
  */
 export function HealthPage() {
-  const [data, setData] = useState<{ reading: Reading; items: Item[]; live?: Live; shutdown?: Shutdown; heavy?: Heavy } | null>(null);
+  const [data, setData] = useState<{ reading: Reading; items: Item[]; live?: Live; shutdown?: Shutdown; heavy?: Heavy; running?: HealthSnapshot["running"] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [advice, setAdvice] = useState<string | null>(null);
   const [thinking, setThinking] = useState(false);
@@ -144,6 +147,8 @@ export function HealthPage() {
         </nav>
       )}
       {device === "pc" && tab === "overview" && !data && <p className="muted">{L("בודק את המחשב…", "Checking the computer…")}</p>}
+      {/* At a glance first (built for the phone): temperatures, memory, every drive, models loaded, what runs now. */}
+      {device === "pc" && tab === "overview" && data && <HealthGlance data={data} onFix={() => setFixing(true)} />}
       {device === "pc" && tab === "overview" && data && (
         <section className="card stack">
           <h2>{L("מה לעשות", "What to do")}</h2>
