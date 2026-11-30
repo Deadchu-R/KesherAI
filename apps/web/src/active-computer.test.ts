@@ -2,6 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { activeComputer, computerLine, computerWhy, lastSeenText, setActiveComputer, sortComputers, startComputer } from "./active-computer.js";
 
+// The "since" clock is the screen's local time: pinned to UTC here.
+process.env.TZ = "UTC";
+
 /** A tiny localStorage for the test (node has none). */
 function fakeStorage(): void {
   const m = new Map<string, string>();
@@ -56,8 +59,8 @@ test("computer line: online, asleep (when and what was running), offline (last s
   const now = Date.parse("2026-11-21T12:00:00Z");
   const pc = { id: "a", name: "PC", me: false, online: false, version: "0.6.1" };
   assert.equal(computerLine({ ...pc, online: true }, false, now, false), "Online · v0.6.1");
-  assert.equal(computerLine({ ...pc, asleepSince: "2026-11-21T11:58:00Z", asleepNote: { downloads: 3 } }, false, now, false), "PC went to sleep · 2 min ago · 3 downloads paused · v0.6.1");
-  assert.equal(computerLine({ ...pc, asleepSince: "2026-11-21T11:58:00Z" }, false, now, true), "המחשב נכנס לשינה · לפני 2 דק' · v0.6.1");
+  assert.equal(computerLine({ ...pc, asleepSince: "2026-11-21T11:58:00Z", asleepNote: { downloads: 3 } }, false, now, false), "Sleeping since 11:58 (said so) · 3 downloads paused · v0.6.1");
+  assert.equal(computerLine({ ...pc, asleepSince: "2026-11-21T11:58:00Z" }, false, now, true), "בשינה מאז 11:58 (הודיע) · v0.6.1");
   assert.equal(computerLine({ ...pc, lastSeen: "2026-11-21T11:30:00Z" }, true, now, false), "Offline · seen 30 min ago · v0.6.1 · Used for all chats");
 });
 

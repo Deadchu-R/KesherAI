@@ -38,7 +38,9 @@ export function ComputersPanel() {
     let alive = true;
     const load = () => void api<{ devices: ComputerRow[] }>("/api/devices").then((r) => alive && setRows(r.devices), () => undefined);
     load();
-    const id = setInterval(load, 15_000);
+    // Every 5 s while the screen is on (a computer that wakes or goes to sleep shows within seconds; the computer
+    // already knows, as the others tell it at once); nothing while the app is in the background.
+    const id = setInterval(() => document.visibilityState === "visible" && load(), 5000);
     const sync = () => setActive(activeComputer());
     addEventListener(COMPUTERS_EVENT, load);
     addEventListener(ACTIVE_COMPUTER_EVENT, sync);

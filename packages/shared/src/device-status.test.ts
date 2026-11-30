@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agoText, awayText, cleanAwayNote, computerState } from "./device-status.js";
+import { agoText, awayText, cleanAwayNote, computerState, sinceClock } from "./device-status.js";
+
+// The clock in the lines is the screen's local time: pinned to UTC here.
+process.env.TZ = "UTC";
 
 const now = Date.parse("2026-11-21T12:00:00Z");
 
@@ -17,14 +20,28 @@ test("the away note keeps counts and the self-work flag only", () => {
   assert.deepEqual(cleanAwayNote(null), {});
 });
 
-test("the sleep line, Hebrew and English, with what was running", () => {
+test("the sleep line, Hebrew and English, with the clock time it said so and what was running", () => {
   const at = "2026-11-21T11:58:00Z";
-  assert.equal(awayText({ at }, now, false), "PC went to sleep · 2 min ago");
-  assert.equal(awayText({ at }, now, true), "המחשב נכנס לשינה · לפני 2 דק'");
-  assert.equal(awayText({ at, note: { downloads: 3 } }, now, false), "PC went to sleep · 2 min ago · 3 downloads paused");
-  assert.equal(awayText({ at, note: { downloads: 3, selfWork: true } }, now, true), "המחשב נכנס לשינה · לפני 2 דק' · 3 הורדות מושהות · עבודה עצמית נעצרה");
-  assert.equal(awayText({ at, note: { tasks: 1 } }, now, false), "PC went to sleep · 2 min ago · 1 task stopped");
-  assert.equal(awayText({}, now, false), "PC went to sleep");
+  assert.equal(awayText({ at }, now, false), "Sleeping since 11:58 (said so)");
+  assert.equal(awayText({ at }, now, true), "בשינה מאז 11:58 (הודיע)");
+  assert.equal(awayText({ at, note: { downloads: 3 } }, now, false), "Sleeping since 11:58 (said so) · 3 downloads paused");
+  assert.equal(awayText({ at, note: { downloads: 3, selfWork: true } }, now, true), "בשינה מאז 11:58 (הודיע) · 3 הורדות מושהות · עבודה עצמית נעצרה");
+  assert.equal(awayText({ at, note: { tasks: 1 } }, now, false), "Sleeping since 11:58 (said so) · 1 task stopped");
+  assert.equal(awayText({}, now, false), "Sleeping");
+});
+
+test("shut down, restarted or closed: Off since, not sleeping; an update wins over off", () => {
+  assert.deepEqual(cleanAwayNote({ off: true, tasks: 2 }), { tasks: 2, off: true });
+  assert.deepEqual(cleanAwayNote({ off: "yes" }), {});
+  assert.deepEqual(cleanAwayNote({ off: true, update: "0.6.500" }), { update: "0.6.500" });
+  assert.equal(awayText({ at: "2026-11-21T09:10:00Z", note: { off: true } }, now, false), "Off since 09:10 (said so)");
+  assert.equal(awayText({ at: "2026-11-21T09:10:00Z", note: { off: true } }, now, true), "כבוי מאז 09:10 (הודיע)");
+});
+
+test("since: the time today, the date and time on an earlier day", () => {
+  assert.equal(sinceClock("2026-11-21T21:10:00Z", Date.parse("2026-11-21T22:00:00Z")), "21:10");
+  assert.equal(sinceClock("2026-11-20T21:10:00Z", now), "20.11 21:10");
+  assert.equal(sinceClock("nope", now), "");
 });
 
 test("ago: minutes, hours, days", () => {

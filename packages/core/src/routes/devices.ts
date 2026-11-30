@@ -46,14 +46,17 @@ export async function deviceRoutes(app: FastifyInstance, s: KesherServices): Pro
   });
 
   /** This computer is going to sleep or shutting down (from the desktop app), or woke up: tell the others. Local only. */
-  app.post<{ Body: { state?: string; update?: string } }>("/api/devices/announce", async (req, reply) => {
+  app.post<{ Body: { state?: string; update?: string; off?: boolean } }>("/api/devices/announce", async (req, reply) => {
     if (!isLocalRequest(req)) return reply.code(403).send({ error: "Only this computer can say that." });
     const state = req.body?.state === "awake" ? "awake" : "asleep";
     // What is running here goes with "asleep" (counts only): "3 downloads paused" on the phone. Restarting for an
     // update adds the version, so the phone says "restarting for 0.6.N" instead of "asleep" (cleanAwayNote checks it).
-    const note: AwayNote = state === "asleep" ? cleanAwayNote({ ...(await awayNote(s)), update: req.body?.update }) : {};
+    // Shutting down, restarting, signing out or closing KesherAI adds "off": "Off since 21:10" instead of "Sleeping".
+    const note: AwayNote = state === "asleep" ? cleanAwayNote({ ...(await awayNote(s)), update: req.body?.update, off: req.body?.off === true }) : {};
     // The hub (a live link only, instant) and the user's other computers (Google devices), together.
     s.hub?.announceAway(state, note);
+    // Back from sleep: the hub link may be a dead socket from before; reconnect now, so the phone sees it at once.
+    if (state === "awake") s.hub?.woke();
     await s.devices.announce(state, true, note);
     return { ok: true };
   });

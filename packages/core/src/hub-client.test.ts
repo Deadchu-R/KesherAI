@@ -903,3 +903,27 @@ test("Gemini research parts from the hub: put together, handed to the reader onc
   assert.equal(got.length, 1);
   assert.ok(acked().includes(denv.id));
 });
+
+test("woke: a link that slept with the PC is closed to reconnect now; a live one sends a heartbeat", async (t) => {
+  let kills = 0;
+  const sent: Array<Record<string, unknown>> = [];
+  const r = await rig({
+    openSocket: (_url, on) => {
+      queueMicrotask(() => on.open());
+      return { send: (x) => sent.push(JSON.parse(x) as Record<string, unknown>), close: () => undefined, kill: () => void kills++ };
+    },
+  });
+  t.after(() => {
+    r.client.stop();
+    return r.done();
+  });
+  Object.assign(r.s, { token: "kh_secret_token", deviceId: "dpc" });
+  r.client.start();
+  for (let i = 0; i < 50 && !r.client.status().connected; i++) await wait(20);
+  r.client.woke();
+  assert.equal(kills, 0, "a link that just heard the hub stays");
+  assert.equal(sent.at(-1)?.t, "beat");
+  (r.client as unknown as { heardAt: number }).heardAt = Date.now() - 10 * 60_000;
+  r.client.woke();
+  assert.equal(kills, 1, "a link silent since before the sleep is closed");
+});

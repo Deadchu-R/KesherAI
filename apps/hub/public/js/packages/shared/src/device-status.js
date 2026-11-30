@@ -16,7 +16,7 @@ export function cleanAwayNote(x) {
     const downloads = count(n.downloads);
     const tasks = count(n.tasks);
     const update = typeof n.update === "string" && /^\d{1,4}\.\d{1,4}\.\d{1,6}$/.test(n.update) ? n.update : undefined;
-    return { ...(downloads ? { downloads } : {}), ...(tasks ? { tasks } : {}), ...(n.selfWork === true ? { selfWork: true } : {}), ...(update ? { update } : {}) };
+    return { ...(downloads ? { downloads } : {}), ...(tasks ? { tasks } : {}), ...(n.selfWork === true ? { selfWork: true } : {}), ...(update ? { update } : {}), ...(n.off === true && !update ? { off: true } : {}) };
 }
 /**
  * The status of a computer: answering is online; not answering but it said it was going to sleep is asleep; the
@@ -51,8 +51,24 @@ export function agoText(iso, now, he) {
     return he ? `לפני ${d} ימים` : `${d} days ago`;
 }
 /**
- * The line for a computer that went to sleep: "PC went to sleep · 2 min ago · 3 downloads paused" (or "PC restarting
- * for update 0.6.N · …" when it went away to install an update).
+ * "21:10" for a time today, "29.11 21:10" for an earlier day (local time of the screen that shows it).
+ *
+ * @param iso - The time.
+ * @param now - Now (ms).
+ * @returns The clock text, or "" when the time is unknown.
+ */
+export function sinceClock(iso, now) {
+    const at = iso ? new Date(iso) : undefined;
+    if (!at || Number.isNaN(at.getTime()))
+        return "";
+    const pad = (v) => String(v).padStart(2, "0");
+    const time = `${pad(at.getHours())}:${pad(at.getMinutes())}`;
+    return at.toDateString() === new Date(now).toDateString() ? time : `${at.getDate()}.${at.getMonth() + 1} ${time}`;
+}
+/**
+ * The line for a computer that said it went away: "Sleeping since 21:10 (said so) · 3 downloads paused", "Off since
+ * 21:10 (said so)" when it shut down, restarted or closed KesherAI, or "PC restarting for update 0.6.N · 2 min ago"
+ * when it went away to install an update. "(said so)" tells it apart from a computer that only stopped answering.
  *
  * @param away - When it said so, and what was running.
  * @param now - Now (ms).
@@ -60,9 +76,11 @@ export function agoText(iso, now, he) {
  */
 export function awayText(away, now, he) {
     const n = away.note ?? {};
+    const clock = sinceClock(away.at, now);
+    const said = (heWord, enWord) => (clock ? (he ? `${heWord} מאז ${clock} (הודיע)` : `${enWord} since ${clock} (said so)`) : he ? heWord : enWord);
     // Restarting for an update is not sleep: say so, with the version, so nobody waits for a wake-up.
-    const first = n.update ? (he ? `המחשב מופעל מחדש לעדכון ${n.update}` : `PC restarting for update ${n.update}`) : he ? "המחשב נכנס לשינה" : "PC went to sleep";
-    const parts = [first, agoText(away.at, now, he)];
+    const first = n.update ? (he ? `המחשב מופעל מחדש לעדכון ${n.update}` : `PC restarting for update ${n.update}`) : n.off ? said("כבוי", "Off") : said("בשינה", "Sleeping");
+    const parts = [first, n.update ? agoText(away.at, now, he) : ""];
     if (n.downloads)
         parts.push(he ? `${n.downloads} ${n.downloads === 1 ? "הורדה מושהית" : "הורדות מושהות"}` : `${n.downloads} download${n.downloads === 1 ? "" : "s"} paused`);
     if (n.tasks)

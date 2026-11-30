@@ -1255,6 +1255,24 @@ export class HubClient {
     if (this.connected) this.send({ t: "away", state, note: cleanAwayNote(note) });
   }
 
+  /**
+   * The PC woke up (from the desktop app's resume): report back to the hub at once instead of waiting for the next
+   * ping to find the old link dead. A link that heard nothing for longer than a ping slept with the PC: it is closed
+   * and reconnected from the shortest backoff (the hub's "hello" clears the away mark and tells the phone). A link
+   * waiting to retry tries now; a live one sends a heartbeat.
+   */
+  woke(): void {
+    if (this.stopped) return;
+    if (this.connected && this.socket && Date.now() - this.heardAt > PING_MS + 5000) {
+      this.retry = 0;
+      const s = this.socket;
+      (s.kill ?? s.close).call(s);
+      return;
+    }
+    if (this.connected) this.beat();
+    else this.start();
+  }
+
   /** The heartbeat: presence, then results and approvals to send. */
   beat(): void {
     if (!this.connected) return;

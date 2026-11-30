@@ -434,6 +434,9 @@ async function createWindow(url: string): Promise<void> {
     },
   });
   mainWin = win;
+  // Windows shutting down, restarting or signing out (powerMonitor's "shutdown" is Linux and macOS only): tell the
+  // phone and my other computers "off" before the session ends.
+  win.on("session-end", () => void announceAway?.());
 
   // Recording a meeting: KesherAI's own page asks for the screen's sound ("loopback": what the call
   // plays) without a picker; the page keeps only the audio. Only for KesherAI's own address.
@@ -1145,13 +1148,27 @@ app.whenReady().then(async () => {
     if (!headless) await createWindow(process.env.KESHER_DEV_URL ?? coreUrl);
     watchCore(coreUrl);
     setupTray(coreUrl);
-    // Going to sleep or shutting down: tell my other computers at once, so they stop waiting on this one; and when back.
-    // Going away to install an update says which version, so the phone and the hub show "restarting for 0.6.N".
-    const announce = (state: "asleep" | "awake") => fetch(`${coreUrl.replace(/\/$/, "")}/api/devices/announce`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ state, ...(state === "asleep" && updatingTo ? { update: updatingTo } : {}) }), signal: AbortSignal.timeout(3000) }).catch(() => undefined);
-    announceAway = () => announce("asleep");
+    // Going to sleep or shutting down: tell my other computers and the phone at once, so they show "Sleeping since
+    // 21:10" / "Off since 21:10" instead of guessing from a timeout; and when back. Going away to install an update
+    // says which version, so the phone and the hub show "restarting for 0.6.N".
+    const announce = (state: "asleep" | "awake", off = false) =>
+      fetch(`${coreUrl.replace(/\/$/, "")}/api/devices/announce`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ state, ...(state === "asleep" ? (updatingTo ? { update: updatingTo } : off ? { off: true } : {}) : {}) }),
+        signal: AbortSignal.timeout(3000),
+      }).catch(() => undefined);
+    // Quitting (closed, or Windows ending the session) and shutting down are "off"; sleep is "asleep".
+    announceAway = () => announce("asleep", true);
     powerMonitor.on("suspend", () => void announce("asleep"));
-    powerMonitor.on("shutdown", () => void announce("asleep"));
-    powerMonitor.on("resume", () => setTimeout(() => void announce("awake"), 5000));
+    // Linux and macOS; Windows sends the window's "session-end" instead (createWindow).
+    powerMonitor.on("shutdown", () => void announce("asleep", true));
+    // Back: at once (this computer's own server answers at once), and again a moment later for the computers and the
+    // hub that the network, still coming up, missed the first time.
+    powerMonitor.on("resume", () => {
+      void announce("awake");
+      setTimeout(() => void announce("awake"), 5000);
+    });
     // The global keys (stop computer control, Game / Text helper, dictation), from Settings → Keyboard.
     // Notes on the defaults: Ctrl+Alt+G, not Ctrl+Shift+G (VS Code's Source Control, scan 61); Ctrl+Alt+K, as
     // Cmd+Option+K is a browser's developer console on a Mac; Ctrl+Alt+D, not Alt+Z (NVIDIA's overlay).
@@ -1215,7 +1232,7 @@ app.on("window-all-closed", () => {
   if (quitting) app.quit();
 });
 
-/** Tells my other computers this one is going away (set once the server runs). */
+/** Tells my other computers and the phone this one is going away, as "off" (set once the server runs). */
 let announceAway: (() => Promise<unknown>) | undefined;
 
 app.on("before-quit", (event) => {
