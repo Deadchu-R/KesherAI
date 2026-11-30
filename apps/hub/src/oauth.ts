@@ -7,6 +7,10 @@
  *   hosted `https://claude.ai/api/mcp/auth_callback`, Gemini's custom apps (`https://oauth-redirect[-sandbox|-test]
  *   .googleusercontent.com/r|a/<id>`, the list Google's "OAuth 2.1 implementation guide" gives), or a CLI's loopback
  *   `http://localhost|127.0.0.1:<port>/callback` (Claude Code) or `/oauth/callback` (Gemini CLI).
+ * - Two audiences (RFC 8707), fixed by the client's redirect URIs: Gemini's relays get only the Gemini connector
+ *   (`/mcp/gemini`, scopes {@link GEMINI_SCOPES}: send research and designs, take queued research prompts); every other
+ *   client gets the full connector (`/mcp`, scope `hub`). A token of one audience is refused on the other's address.
+ * - `state` is sent back exactly as it came (Google's relay sends a long one), on success and on every error redirect.
  * - Authorization code + PKCE S256 only. The code is approved on the hub page by the signed-in owner (the one Google
  *   account in `ALLOWED_EMAIL`, pinned on first sign-in), so nobody else can connect, whatever client they register.
  * - Access tokens live 1 hour; refresh tokens rotate on each use, live 30 days, and a connection ends after 90 days. A
@@ -38,6 +42,21 @@ export const CONNECTOR = {
   scope: "hub",
 } as const;
 
+/**
+ * The Gemini connector's scopes: `kesher_submit_research`, `kesher_next_research`, `kesher_submit_design` (mcp.ts
+ * `handleResearchRpc`). A Gemini OAuth connection always gets these three and never `hub`.
+ */
+export const GEMINI_SCOPES = ["research:submit", "research:pull", "design:submit"] as const;
+
+/** The scope string a Gemini connection's tokens carry. */
+export const GEMINI_SCOPE = GEMINI_SCOPES.join(" ");
+
+/** Who a token is for: the full connector (`/mcp`) or the Gemini research inbox (`/mcp/gemini`). */
+export type Audience = "hub" | "gemini";
+
+/** The longest `state` taken (it is echoed whole, never cut; a longer one is refused on the hub page). */
+export const STATE_MAX = 4096;
+
 /** The hosted Claude apps' callback (claude.ai, Desktop, mobile, Cowork). */
 const CLAUDE_CALLBACKS = new Set(["https://claude.ai/api/mcp/auth_callback", "https://claude.com/api/mcp/auth_callback"]);
 
@@ -54,10 +73,46 @@ function geminiCallback(uri: string): boolean {
   }
 }
 
+/**
+ * The audience a client may get, from its registered redirect URIs: Gemini's relays → the Gemini connector only.
+ *
+ * @param client - The registered client.
+ * @returns Its audience.
+ */
+export function clientAudience(client: Pick<OauthClientRow, "redirectUris">): Audience {
+  return client.redirectUris.some(geminiCallback) ? "gemini" : "hub";
+}
+
+/**
+ * The audience of a connection's tokens (rows from before audiences have no scope and are the full connector's).
+ *
+ * @param grant - The connection.
+ * @returns Its audience.
+ */
+export function grantAudience(grant: Pick<OauthGrantRow, "scope">): Audience {
+  return (grant.scope ?? CONNECTOR.scope) === CONNECTOR.scope ? "hub" : "gemini";
+}
+
+/**
+ * The Gemini connector's resource URL on a hub, from its full connector's (`<origin>/mcp` → `<origin>/mcp/gemini`).
+ *
+ * @param resource - The hub's `/mcp` URL.
+ * @returns The Gemini resource URL.
+ */
+export function geminiResource(resource: string): string {
+  return `${resource}/gemini`;
+}
+
+/** Whether a `resource` names the Gemini connector: `/mcp/gemini` or the secret address `/mcp/gemini/<secret>`. */
+function isGeminiResource(value: string, resource: string): boolean {
+  const base = geminiResource(resource);
+  return value === base || (value.startsWith(`${base}/`) && /^[\w-]{1,100}$/.test(value.slice(base.length + 1)));
+}
+
 /** An OAuth error answer (RFC 6749 §5.2 names). */
 export interface OauthError {
   status: 400 | 401 | 403 | 404 | 429;
-  error: "invalid_request" | "invalid_client" | "invalid_grant" | "unsupported_grant_type" | "invalid_scope" | "invalid_redirect_uri" | "invalid_client_metadata" | "access_denied" | "unsupported_response_type" | "temporarily_unavailable";
+  error: "invalid_request" | "invalid_client" | "invalid_grant" | "unsupported_grant_type" | "invalid_scope" | "invalid_redirect_uri" | "invalid_client_metadata" | "access_denied" | "unsupported_response_type" | "invalid_target" | "temporarily_unavailable";
   error_description: string;
 }
 
@@ -137,6 +192,8 @@ export interface AuthorizeOk {
   redirectUri: string;
   challenge: string;
   state?: string;
+  /** What the approval gives: the full connector, or Gemini's research inbox only. */
+  audience: Audience;
 }
 
 /**
@@ -146,7 +203,7 @@ export interface AuthorizeOk {
  * @param params - What to add.
  * @returns The URL.
  */
-function withParams(uri: string, params: Record<string, string | undefined>): string {
+export function withParams(uri: string, params: Record<string, string | undefined>): string {
   const u = new URL(uri);
   for (const [k, v] of Object.entries(params)) if (v !== undefined) u.searchParams.set(k, v);
   return u.toString();
@@ -169,6 +226,8 @@ export interface ConnectionView {
   lastUsed: number;
   /** When it must be approved again at the latest. */
   endsAt: number;
+  /** The full connector, or Gemini's research inbox only. */
+  audience: Audience;
 }
 
 /** The connector's authorization server. One lives in the {@link Hub}. */
@@ -194,6 +253,8 @@ export class ConnectorAuth {
     if (!body) return oerr(400, "invalid_client_metadata", "A JSON body is needed.");
     const uris = body.redirect_uris;
     if (!Array.isArray(uris) || !uris.length || uris.length > 8 || !uris.every(allowedRedirect)) return oerr(400, "invalid_redirect_uri", "Only Claude's or Gemini's redirect URIs can be registered with this hub.");
+    // One audience per client: Gemini's relays cannot be mixed with Claude's callback or a loopback.
+    if (uris.some(geminiCallback) && !uris.every(geminiCallback)) return oerr(400, "invalid_redirect_uri", "Gemini's redirect URIs cannot be registered together with others.");
     const method = body.token_endpoint_auth_method ?? "none";
     if (method !== "none") return oerr(400, "invalid_client_metadata", "Only public clients (token_endpoint_auth_method none) are supported.");
     const grants = Array.isArray(body.grant_types) ? body.grant_types : ["authorization_code", "refresh_token"];
@@ -216,7 +277,7 @@ export class ConnectorAuth {
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],
       token_endpoint_auth_method: "none",
-      scope: CONNECTOR.scope,
+      scope: clientAudience(client) === "gemini" ? GEMINI_SCOPE : CONNECTOR.scope,
     };
   }
 
@@ -225,7 +286,8 @@ export class ConnectorAuth {
    * the hub (never a redirect, RFC 6749 §4.1.2.1); other problems are sent back to the client as `error=`.
    *
    * @param p - The request's parameters.
-   * @param resource - This hub's MCP URL (RFC 8707: a `resource` sent must equal it).
+   * @param resource - This hub's MCP URL (RFC 8707: a `resource` sent must be it, or for a Gemini client the Gemini
+   *   connector's URL).
    * @returns The checked request, or `{ error, redirect? }`.
    */
   check(p: AuthorizeParams, resource: string): AuthorizeOk | { error: string; redirect?: string } {
@@ -233,13 +295,23 @@ export class ConnectorAuth {
     if (!client) return { error: "This app is not registered with the hub. Add the connector in Claude again." };
     const redirectUri = typeof p.redirect_uri === "string" ? p.redirect_uri : client.redirectUris.length === 1 ? client.redirectUris[0]! : "";
     if (!redirectUri || !redirectMatches(client.redirectUris, redirectUri)) return { error: "The return address does not match the app's registration." };
-    const state = typeof p.state === "string" ? p.state.slice(0, 500) : undefined;
+    // `state` goes back exactly as it came: never cut, never dropped (Google's relay refuses an answer without it).
+    if (typeof p.state === "string" && p.state.length > STATE_MAX) return { error: "The app's state value is too long." };
+    const state = typeof p.state === "string" ? p.state : undefined;
     const back = (error: string, description: string) => ({ error: description, redirect: withParams(redirectUri, { error, error_description: description, state }) });
     if (p.response_type !== "code") return back("unsupported_response_type", "Only response_type=code.");
     if (p.code_challenge_method !== "S256" || typeof p.code_challenge !== "string" || !PKCE.test(p.code_challenge)) return back("invalid_request", "PKCE with S256 is required.");
-    if (p.resource !== undefined && p.resource !== "" && p.resource !== resource) return back("invalid_target", "This hub serves only its own /mcp resource.");
-    if (typeof p.scope === "string" && p.scope.split(" ").some((s) => s && s !== CONNECTOR.scope && s !== "offline_access")) return back("invalid_scope", `The only scope is "${CONNECTOR.scope}".`);
-    return { client, redirectUri, challenge: p.code_challenge, ...(state !== undefined ? { state } : {}) };
+    const audience = clientAudience(client);
+    const target = typeof p.resource === "string" && p.resource !== "" ? p.resource : undefined;
+    if (audience === "gemini") {
+      // Gemini's relay: only the research inbox, whatever resource or scope it asks for.
+      if (target !== undefined && !isGeminiResource(target, resource)) return back("invalid_target", "Gemini can connect only to the Gemini connector (/mcp/gemini), never to the full hub.");
+      if (typeof p.scope === "string" && p.scope.split(" ").some((s) => s && s !== "offline_access" && !(GEMINI_SCOPES as readonly string[]).includes(s))) return back("invalid_scope", `Gemini's scopes are "${GEMINI_SCOPE}".`);
+    } else {
+      if (target !== undefined && target !== resource) return back("invalid_target", "This hub serves only its own /mcp resource.");
+      if (typeof p.scope === "string" && p.scope.split(" ").some((s) => s && s !== CONNECTOR.scope && s !== "offline_access")) return back("invalid_scope", `The only scope is "${CONNECTOR.scope}".`);
+    }
+    return { client, redirectUri, challenge: p.code_challenge, audience, ...(state !== undefined ? { state } : {}) };
   }
 
   /**
@@ -261,17 +333,19 @@ export class ConnectorAuth {
     const t = this.now();
     this.store.pruneOauthCodes(t);
     this.store.putOauthCode({ hash: await sha256Hex(code), clientId: c.client.id, redirectUri: c.redirectUri, challenge: c.challenge, expiresAt: t + CONNECTOR.code });
-    this.audit("mcp-approved");
+    this.audit(c.audience === "gemini" ? "mcp-approved-gemini" : "mcp-approved");
     return { redirect: withParams(c.redirectUri, { code, state: c.state, iss: new URL(resource).origin }) };
   }
 
   /**
-   * The token endpoint (`POST /oauth/token`, form-encoded): code + PKCE verifier, or a refresh token (rotated).
+   * The token endpoint (`POST /oauth/token`, form-encoded): code + PKCE verifier, or a refresh token (rotated). The
+   * connection's audience (and scope) comes from its client: Gemini's relays get {@link GEMINI_SCOPE} only.
    *
    * @param form - The request's fields.
+   * @param resource - This hub's MCP URL (a `resource` field must name the client's audience).
    * @returns New tokens, or an error.
    */
-  async token(form: URLSearchParams): Promise<TokenAnswer | OauthError> {
+  async token(form: URLSearchParams, resource: string): Promise<TokenAnswer | OauthError> {
     const grantType = form.get("grant_type");
     const clientId = form.get("client_id") ?? "";
     if (grantType === "authorization_code") {
@@ -287,6 +361,9 @@ export class ConnectorAuth {
       if (!PKCE.test(verifier) || (await pkceS256(verifier)) !== row.challenge) return oerr(400, "invalid_grant", "The PKCE verifier does not match.");
       const client = this.store.oauthClient(clientId);
       if (!client) return oerr(400, "invalid_client", "Unknown client.");
+      const scope = clientAudience(client) === "gemini" ? GEMINI_SCOPE : CONNECTOR.scope;
+      const target = form.get("resource");
+      if (target && (scope === CONNECTOR.scope ? target !== resource : !isGeminiResource(target, resource))) return oerr(400, "invalid_target", "The resource is not the one this client may use.");
       // At most a few connections: approving one more ends the oldest.
       const all = this.store.grants();
       for (const old of all.slice(0, Math.max(0, all.length - CONNECTOR.maxGrants + 1))) {
@@ -294,7 +371,7 @@ export class ConnectorAuth {
         this.audit("mcp-revoked", old.id);
       }
       const id = `g${randomB64url(9)}`;
-      const answer = (await this.issue({ id, clientId, name: client.name, createdAt: t, lastUsed: t }, undefined))!;
+      const answer = (await this.issue({ id, clientId, name: client.name, createdAt: t, lastUsed: t, scope }, undefined))!;
       this.audit("mcp-connected", id);
       return answer;
     }
@@ -306,6 +383,8 @@ export class ConnectorAuth {
       const t = this.now();
       if (!g || g.refreshExpiresAt <= t) return oerr(400, "invalid_grant", "Unknown or expired refresh token.");
       if (g.clientId !== clientId) return oerr(400, "invalid_grant", "The token was issued to another client.");
+      const target = form.get("resource");
+      if (target && (grantAudience(g) === "hub" ? target !== resource : !isGeminiResource(target, resource))) return oerr(400, "invalid_target", "The resource is not this connection's.");
       if (g.refreshHash !== hash) {
         // An old refresh token came back: someone else may hold it. The whole connection ends (OAuth 2.1 §4.3.1).
         this.store.deleteGrant(g.id);
@@ -326,7 +405,7 @@ export class ConnectorAuth {
    *   live token pairs (security scan 169).
    * @returns The tokens, or undefined when the connection changed meanwhile.
    */
-  private async issue(g: Pick<OauthGrantRow, "id" | "clientId" | "name" | "createdAt" | "lastUsed">, prev: string | undefined): Promise<TokenAnswer | undefined> {
+  private async issue(g: Pick<OauthGrantRow, "id" | "clientId" | "name" | "createdAt" | "lastUsed" | "scope">, prev: string | undefined): Promise<TokenAnswer | undefined> {
     const access = `kc_${randomB64url(32)}`;
     const refresh = `kr_${randomB64url(32)}`;
     const accessHash = await sha256Hex(access);
@@ -339,20 +418,22 @@ export class ConnectorAuth {
     const t = this.now();
     const refreshExpiresAt = Math.min(t + CONNECTOR.refresh, g.createdAt + CONNECTOR.grantMax);
     this.store.putGrant({ ...g, accessHash, accessExpiresAt: t + CONNECTOR.access, refreshHash, ...(prev ? { prevRefreshHash: prev } : {}), refreshExpiresAt });
-    return { access_token: access, token_type: "Bearer", expires_in: Math.floor(CONNECTOR.access / 1000), refresh_token: refresh, scope: CONNECTOR.scope };
+    return { access_token: access, token_type: "Bearer", expires_in: Math.floor(CONNECTOR.access / 1000), refresh_token: refresh, scope: g.scope ?? CONNECTOR.scope };
   }
 
   /**
-   * The connection an access token belongs to, unless it expired or was revoked (checked on every MCP request).
+   * The connection an access token belongs to, unless it expired, was revoked or is for the other audience (checked
+   * on every MCP request: a Gemini token is refused on `/mcp`, a full-connector token on `/mcp/gemini`).
    *
    * @param bearer - The `Authorization: Bearer` value.
+   * @param audience - The address being called.
    * @returns The connection, or undefined.
    */
-  async verify(bearer: string | undefined): Promise<OauthGrantRow | undefined> {
+  async verify(bearer: string | undefined, audience: Audience): Promise<OauthGrantRow | undefined> {
     if (!bearer || !bearer.startsWith("kc_") || bearer.length > 100) return undefined;
     const g = this.store.grantByAccess(await sha256Hex(bearer));
     const t = this.now();
-    if (!g || g.accessExpiresAt <= t) return undefined;
+    if (!g || g.accessExpiresAt <= t || grantAudience(g) !== audience) return undefined;
     // Last used is written at most every 5 minutes (rows written are counted on the free plan).
     if (t - g.lastUsed > 5 * MIN) this.store.putGrant({ ...g, lastUsed: t });
     return g;
@@ -360,7 +441,7 @@ export class ConnectorAuth {
 
   /** The connections, oldest first, for "Connected apps". */
   list(): ConnectionView[] {
-    return this.store.grants().map((g) => ({ id: g.id, name: g.name, createdAt: g.createdAt, lastUsed: g.lastUsed, endsAt: g.createdAt + CONNECTOR.grantMax }));
+    return this.store.grants().map((g) => ({ id: g.id, name: g.name, createdAt: g.createdAt, lastUsed: g.lastUsed, endsAt: g.createdAt + CONNECTOR.grantMax, audience: grantAudience(g) }));
   }
 
   /**
@@ -373,6 +454,34 @@ export class ConnectorAuth {
     const ok = this.store.deleteGrant(id);
     if (ok) this.audit("mcp-revoked", id);
     return ok;
+  }
+
+  /**
+   * Ends every connection of one audience (the PC revoked the Gemini connector: Gemini's OAuth connections end too).
+   *
+   * @param audience - Which connections.
+   * @returns How many ended.
+   */
+  revokeAudience(audience: Audience): number {
+    let n = 0;
+    for (const g of this.store.grants()) if (grantAudience(g) === audience && this.revoke(g.id)) n++;
+    return n;
+  }
+
+  /**
+   * One-time fix (30.11): before audiences, a client registered with Gemini's relays got the full `hub` scope. Every
+   * such full-scope connection ends; the clients themselves now get the Gemini scope only.
+   *
+   * @returns How many connections ended.
+   */
+  revokeGeminiFullScope(): number {
+    let n = 0;
+    for (const g of this.store.grants()) {
+      if (grantAudience(g) !== "hub") continue;
+      const client = this.store.oauthClient(g.clientId);
+      if (client && clientAudience(client) === "gemini" && this.revoke(g.id)) n++;
+    }
+    return n;
   }
 
   /** Ends every connection (the hub's "disconnect everything"). */

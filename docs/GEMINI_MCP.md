@@ -12,9 +12,14 @@ chats that do not call the tool).
    › **Gemini connector** › **Connect Gemini** (חבר את Gemini). The same card is also in Settings › Task inbox › Gemini
    research reader. KesherAI shows the address once: `https://<your hub>/mcp/gemini/<secret>`. Press **Copy**.
 2. **In Gemini** (web, signed in to your Google account): Settings › Connectors (or gemini.google.com/devmode) › **Connect
-   to an MCP server** (Create new) › paste the address into **MCP Server URL**. Leave **Additional settings** empty:
-   no client id, no secret, no OAuth (the secret is inside the address). Next › accept › name it `KesherAI` › check
-   that "Available actions" shows `kesher_submit_research` and `kesher_submit_design` › Connect.
+   to an MCP server** (Create new) › paste the address into **MCP Server URL**. Leave **Additional settings** empty
+   (no client id, no secret). Next › accept › name it `KesherAI`.
+   - **If Gemini opens a KesherAI hub page** (it signs in with OAuth even on this address): the page must say
+     **"Gemini — send research and designs only"** (Gemini — שליחת מחקרים ועיצובים בלבד) and "Returns to:
+     oauth-redirect.googleusercontent.com". Sign in to the hub if it asks, press **Approve** (אשר); the browser goes
+     back to Gemini by itself. If the page says anything else (a full "asks to use your hub" page), press **Refuse**.
+   - Check that "Available actions" shows `kesher_submit_research`, `kesher_submit_design` and `kesher_next_research`
+     › Connect.
 3. In a research chat, turn the KesherAI connector on (the tools menu) and end the prompt with this line:
 
    > When done, call the KesherAI connector tool kesher_submit_research with the title, the report, the sources and the tasks.
@@ -146,8 +151,20 @@ TasksResearchAgentsOff).
 - **Scope:** the Gemini address lists its two submit tools and `kesher_next_research` (it only hands out prompt texts the
   PC published to its outbox); any other tool name is "Unknown tool" and any other method "Method not
   found". Its secret is not an OAuth token: on `/mcp` (Claude's connector) it gets 401. A wrong or revoked secret gets a
-  plain 404. (Gemini also supports OAuth with dynamic registration, but that would give the full `hub` scope; the
-  secret address is narrower and needs no sign-in.)
+  plain 404; `/mcp/gemini` with no credential gets a 401 that points at its own OAuth metadata.
+- **Gemini's OAuth (30.11):** Gemini runs OAuth discovery even on the secret address. The hub answers
+  `/.well-known/oauth-protected-resource/mcp/gemini[/<secret>]` with the same authorization server but only the scopes
+  `research:submit research:pull design:submit`. A client registered (DCR) with Gemini's relay redirect URIs
+  (`oauth-redirect[-sandbox|-test].googleusercontent.com/r|a/<id>`, never mixed with other URIs) can only get that
+  audience: asking for `/mcp` or the `hub` scope is `invalid_target` / `invalid_scope`, sent back with its `state`.
+  Its tokens (PKCE S256, 1 hour, rotating refresh) open only the three tools on `/mcp/gemini` and get 401 on `/mcp`;
+  a Claude token gets 401 on `/mcp/gemini`. `state` is sent back exactly (up to 4,096 characters; longer is refused
+  on the hub page, never cut). Revoking the connector (or its PC) also ends Gemini's OAuth connections; each one is
+  also in the hub's Connected apps as "research and designs only".
+- **What went wrong on 30.11:** the hub dropped a `state` longer than 1,000 characters (Google's relay sends a long
+  one), so Google answered "The parameter "state" must be set", and the Gemini client had registered for the full
+  scope. No token was issued (Google never exchanged the code), and a one-time fix on the next start
+  (`migrated:geminiOauthScope1`) ends any full-scope connection of a Gemini relay client (it logs only the count).
 - **The secret:** made by the hub (32 random bytes), shown to the PC once, kept only as a SHA-256 hash. Keep the address
   like a password. Who has it can only send research text and design pages (shown only as pictures or in a sandbox) and take the queued research prompts (30 an hour); New address / Revoke ends it at once.
 - **End to end:** the hub sees the submission in plain form only in memory, for that one call (as `send_task`). It packs

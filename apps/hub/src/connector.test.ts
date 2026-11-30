@@ -79,7 +79,7 @@ async function connect(hub: Hub): Promise<{ clientId: string; access: string; re
   assert.equal(auth.status, 302);
   assert.equal(auth.headers.get("location"), `/connect?${new URLSearchParams(params)}`);
   const check = await owner(hub, "/api/oauth/check", { params });
-  assert.deepEqual(check.data, { clientName: "Claude", redirectHost: "claude.ai", loopback: false });
+  assert.deepEqual(check.data, { clientName: "Claude", redirectHost: "claude.ai", loopback: false, audience: "hub" });
   const decide = await owner(hub, "/api/oauth/decide", { params, allow: true });
   const back = new URL(String(decide.data.redirect));
   assert.equal(`${back.origin}${back.pathname}`, CALLBACK);

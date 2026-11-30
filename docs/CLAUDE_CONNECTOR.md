@@ -65,11 +65,11 @@ behind its own switch. Not signed and no auto-update (re-download after an updat
 
 ## Gemini (27.11)
 
-The same `/mcp` address works as a Gemini custom app (gemini.google.com › Settings › Connected Apps › Add a custom app,
-or gemini.google.com/devmode; web app in English, then it shows on the phone too) and in Gemini CLI (`mcpServers` with
-`httpUrl`). The hub's dynamic registration accepts Google's relay callbacks (`https://oauth-redirect[-sandbox|-test]
-.googleusercontent.com/r|a/<id>`, exact, normalized, no query) and the CLI loopback `/oauth/callback`; approval is still
-only by the signed-in owner on `/connect`, which now carries on by itself once the owner signs in elsewhere. MCP Apps
+Gemini CLI (`mcpServers` with `httpUrl`, loopback `/oauth/callback`) can use the full `/mcp` address. The Gemini app
+(gemini.google.com) cannot since 30.11: a client registered with Google's relay callbacks
+(`https://oauth-redirect[-sandbox|-test].googleusercontent.com/r|a/<id>`) only ever gets the Gemini connector's
+research-only scopes (docs/GEMINI_MCP.md, "Gemini's OAuth"). Approval is only by the signed-in owner on `/connect`,
+which carries on by itself once the owner signs in elsewhere. MCP Apps
 views (ui://kesher/*) may not render in Gemini; every tool also answers in text.
 
 Research results only: the **Gemini connector** (docs/GEMINI_MCP.md, 30.11) is a separate, submit-only address

@@ -90,7 +90,8 @@ test("scope: the Gemini address lists its three tools and refuses every other to
   assert.equal((await rpc(hub, "/mcp", "tools/list", {}, { authorization: `Bearer ${made.secret}` })).status, 401);
   // A wrong secret: a plain 404.
   assert.equal((await rpc(hub, `${GEMINI_PATH}/${"x".repeat(43)}`, "tools/list")).status, 404);
-  assert.equal((await rpc(hub, GEMINI_PATH, "tools/list")).status, 404);
+  // No secret and no token: 401 pointing at the Gemini connector's own (research-only) OAuth metadata.
+  assert.equal((await rpc(hub, GEMINI_PATH, "tools/list")).status, 401);
 });
 
 test("submit: validated, sealed to the PC in parts, queued while it is off, a repeat is not sent again; revoke stops the address", async () => {

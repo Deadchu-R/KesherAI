@@ -1,10 +1,13 @@
 /**
  * HTTP routes of the Claude connector (oauth.ts + mcp.ts), as Claude's custom connectors call them:
  *
- * - Open: `GET /.well-known/oauth-protected-resource[/mcp]` (RFC 9728), `GET /.well-known/oauth-authorization-server`
- *   (RFC 8414), `POST /oauth/register` (RFC 7591, rate limited), `GET /oauth/authorize` (sends the browser to the hub's
- *   approval page, `/connect`), `POST /oauth/token` (form-encoded, rate limited).
+ * - Open: `GET /.well-known/oauth-protected-resource[/mcp]` (RFC 9728), the Gemini connector's
+ *   `GET /.well-known/oauth-protected-resource/mcp/gemini[/<secret>]`, `GET /.well-known/oauth-authorization-server`
+ *   (RFC 8414), `POST /oauth/register` (RFC 7591, rate limited), `GET|POST /oauth/authorize` (sends the browser to the
+ *   hub's approval page, `/connect`, with every parameter, `state` included, unchanged), `POST /oauth/token`
+ *   (form-encoded, rate limited).
  * - Access token (`Authorization: Bearer kc_…`): `POST /mcp` (JSON-RPC; `401` + `WWW-Authenticate` starts sign-in).
+ *   A Gemini connection's token works only on `POST /mcp/gemini` (and the secret address), never on `/mcp`.
  * - Signed-in owner (session cookie + same Origin, checked by the Durable Object before these): `POST /api/oauth/check`
  *   `{params}`, `POST /api/oauth/decide` `{params, allow}`, `POST /api/connections/:id/revoke`.
  */
@@ -13,7 +16,7 @@ import type { Hub } from "./hub.js";
 import { handleResearchRpc, handleRpc, MCP_VERSIONS } from "./mcp.js";
 import { RESEARCH_LIMITS } from "../../../packages/shared/src/research-submit.js";
 import { DESIGN_LIMITS } from "../../../packages/shared/src/design-submit.js";
-import { CONNECTOR, isOauthError, type AuthorizeParams } from "./oauth.js";
+import { CONNECTOR, GEMINI_SCOPE, GEMINI_SCOPES, grantAudience, isOauthError, STATE_MAX, type AuthorizeParams } from "./oauth.js";
 import { LIMITS } from "./rate-limit.js";
 
 /**
@@ -38,8 +41,8 @@ export function isConnectorPath(path: string): boolean {
 
 /**
  * The Gemini connector's address (docs/GEMINI_MCP.md): `/mcp/gemini/<secret>`, or `/mcp/gemini` with
- * `Authorization: Bearer <secret>`. It is not an OAuth resource: the secret only opens `kesher_submit_research` and
- * `kesher_submit_design`.
+ * `Authorization: Bearer <secret>`, or with a Gemini OAuth connection's token (scopes {@link GEMINI_SCOPES}). Either
+ * way it only opens `kesher_submit_research`, `kesher_next_research` and `kesher_submit_design`.
  */
 export const GEMINI_PATH = "/mcp/gemini";
 
@@ -67,12 +70,27 @@ async function readBigJson(req: Request): Promise<Record<string, unknown> | unde
 /** The authorization request's parameters the approval page passes on (nothing else is read). */
 const PARAM_KEYS = ["response_type", "client_id", "redirect_uri", "code_challenge", "code_challenge_method", "state", "scope", "resource"] as const;
 
-/** Only the known parameters, as short strings. */
+/**
+ * Only the known parameters, as strings. A too long value is kept (cut to just over its limit) so oauth.ts refuses it
+ * in words; dropping it would send `state` back missing, the bug Gemini hit on 30.11.
+ */
 function authorizeParams(x: unknown): AuthorizeParams {
   const src = x && typeof x === "object" ? (x as Record<string, unknown>) : {};
   const out: Record<string, string> = {};
-  for (const k of PARAM_KEYS) if (typeof src[k] === "string" && (src[k] as string).length <= 1000) out[k] = src[k] as string;
+  for (const k of PARAM_KEYS) if (typeof src[k] === "string") out[k] = (src[k] as string).slice(0, (k === "state" ? STATE_MAX : 1000) + 1);
   return out;
+}
+
+/** The Gemini connector's resource for a metadata path suffix (`/mcp/gemini` or `/mcp/gemini/<secret>`), or undefined. */
+function geminiMetadataResource(origin: string, suffix: string): string | undefined {
+  if (suffix === GEMINI_PATH) return `${origin}${GEMINI_PATH}`;
+  return suffix.startsWith(`${GEMINI_PATH}/`) && /^[\w-]{1,100}$/.test(suffix.slice(GEMINI_PATH.length + 1)) ? `${origin}${suffix}` : undefined;
+}
+
+/** The `401` that tells Gemini where to sign in for the research inbox only (RFC 9728 §5.1). */
+function geminiUnauthorized(origin: string, error?: string): Response {
+  const value = `Bearer resource_metadata="${origin}/.well-known/oauth-protected-resource${GEMINI_PATH}", scope="${GEMINI_SCOPE}"${error ? `, error="${error}"` : ""}`;
+  return json({ error: error ?? "unauthorized", error_description: "Use the Gemini connector address from KesherAI, or connect Gemini first." }, 401, { "www-authenticate": value });
 }
 
 /** The `401` that tells Claude where to sign in (RFC 9728 §5.1). */
@@ -99,13 +117,19 @@ export async function connectorRoute(req: Request, hub: Hub, ipHash: string): Pr
   if (req.method === "GET" && (path === "/.well-known/oauth-protected-resource" || path === "/.well-known/oauth-protected-resource/mcp")) {
     return json({ resource: urls.resource, authorization_servers: [urls.issuer], scopes_supported: [CONNECTOR.scope], bearer_methods_supported: ["header"], resource_name: "Kesher Cloud hub" });
   }
+  // The Gemini connector's own metadata (RFC 9728 path form; Gemini asks for it even on the secret address): the
+  // same authorization server, only the research scopes.
+  const geminiMeta = req.method === "GET" && path.startsWith("/.well-known/oauth-protected-resource/") ? geminiMetadataResource(origin, path.slice("/.well-known/oauth-protected-resource".length)) : undefined;
+  if (geminiMeta) {
+    return json({ resource: geminiMeta, authorization_servers: [urls.issuer], scopes_supported: [...GEMINI_SCOPES], bearer_methods_supported: ["header"], resource_name: "KesherAI research inbox (Gemini)" });
+  }
   if (req.method === "GET" && path === "/.well-known/oauth-authorization-server") {
     return json({
       issuer: urls.issuer,
       authorization_endpoint: `${origin}/oauth/authorize`,
       token_endpoint: `${origin}/oauth/token`,
       registration_endpoint: `${origin}/oauth/register`,
-      scopes_supported: [CONNECTOR.scope, "offline_access"],
+      scopes_supported: [CONNECTOR.scope, ...GEMINI_SCOPES, "offline_access"],
       response_types_supported: ["code"],
       grant_types_supported: ["authorization_code", "refresh_token"],
       token_endpoint_auth_methods_supported: ["none"],
@@ -119,10 +143,19 @@ export async function connectorRoute(req: Request, hub: Hub, ipHash: string): Pr
     const r = hub.connector.register(await readJson(req));
     return isOauthError(r) ? json({ error: r.error, error_description: r.error_description }, r.status) : json(r, 201);
   }
-  if (path === "/oauth/authorize" && req.method === "GET") {
+  if (path === "/oauth/authorize" && (req.method === "GET" || req.method === "POST")) {
     // The approval happens on the hub page, where the owner is signed in; the page sends the same query back.
     // `/connect` is public/connect.html (static assets' default html_handling serves it without the extension).
-    return new Response(null, { status: 302, headers: { location: `/connect${url.search}`, "cache-control": "no-store", "referrer-policy": "no-referrer" } });
+    // A form POST (RFC 6749 §3.1 allows it) goes on as the same query, so `state` and PKCE are never lost.
+    let search = url.search;
+    if (req.method === "POST") {
+      if (!(req.headers.get("content-type") ?? "").includes("application/x-www-form-urlencoded")) return json({ error: "invalid_request", error_description: "Send the form as application/x-www-form-urlencoded." }, 400);
+      const text = await req.text();
+      if (text.length > 16_384) return json({ error: "invalid_request", error_description: "Too big." }, 400);
+      const q = new URLSearchParams(text);
+      search = q.size ? `?${q.toString()}` : "";
+    }
+    return new Response(null, { status: req.method === "POST" ? 303 : 302, headers: { location: `/connect${search}`, "cache-control": "no-store", "referrer-policy": "no-referrer" } });
   }
   if (path === "/oauth/token") {
     if (req.method !== "POST") return json({ error: "Not found." }, 404);
@@ -130,7 +163,7 @@ export async function connectorRoute(req: Request, hub: Hub, ipHash: string): Pr
     if (!(req.headers.get("content-type") ?? "").includes("application/x-www-form-urlencoded")) return json({ error: "invalid_request", error_description: "Send the form as application/x-www-form-urlencoded." }, 400);
     const text = await req.text();
     if (text.length > 4096) return json({ error: "invalid_request", error_description: "Too big." }, 400);
-    const r = await hub.connector.token(new URLSearchParams(text));
+    const r = await hub.connector.token(new URLSearchParams(text), urls.resource);
     return isOauthError(r) ? json({ error: r.error, error_description: r.error_description }, r.status) : json(r, 200, { pragma: "no-cache" });
   }
   if (path === GEMINI_PATH || path.startsWith(`${GEMINI_PATH}/`)) {
@@ -138,15 +171,31 @@ export async function connectorRoute(req: Request, hub: Hub, ipHash: string): Pr
     if (from && from !== origin) return json({ error: "Not allowed." }, 403);
     if (!hub.limits.take(`mcp:${ipHash}`, LIMITS.mcp)) return json({ error: "Too many requests." }, 429, { "retry-after": "30" });
     const auth = req.headers.get("authorization") ?? "";
-    const secret = path.length > GEMINI_PATH.length + 1 ? path.slice(GEMINI_PATH.length + 1) : auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-    // No OAuth here: a wrong or revoked secret is a plain 404 (nothing to sign in to, nothing to learn).
-    if (!secret || !(await hub.geminiVerify(secret))) return json({ error: "Not found." }, 404);
+    const inPath = path.length > GEMINI_PATH.length + 1 ? path.slice(GEMINI_PATH.length + 1) : "";
+    const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+    // What the caller may do: everything here (the secret), or what its OAuth connection's scopes allow.
+    let scopes: ReadonlySet<string>;
+    if (inPath) {
+      // The secret address: a wrong or revoked secret is a plain 404 (nothing to learn), even with a token.
+      if (!(await hub.geminiVerify(inPath))) return json({ error: "Not found." }, 404);
+      scopes = new Set(GEMINI_SCOPES);
+    } else if (bearer.startsWith("kc_")) {
+      // A Gemini OAuth connection's token; a full-connector token (or any other) is refused here.
+      const grant = await hub.connector.verify(bearer, "gemini");
+      if (!grant || grantAudience(grant) !== "gemini") return geminiUnauthorized(origin, "invalid_token");
+      if (!hub.geminiOn()) return json({ error: "The Gemini connector is off. Turn it on in KesherAI › Settings › Kesher Cloud." }, 404);
+      scopes = new Set((grant.scope ?? "").split(" ").filter(Boolean));
+    } else if (bearer && (await hub.geminiVerify(bearer))) {
+      scopes = new Set(GEMINI_SCOPES);
+    } else {
+      return geminiUnauthorized(origin, bearer ? "invalid_token" : undefined);
+    }
     if (req.method !== "POST") return json({ error: "Only POST (this server sends no event stream)." }, 405, { allow: "POST" });
     const version = req.headers.get("mcp-protocol-version");
     if (version && !(MCP_VERSIONS as readonly string[]).includes(version)) return json({ error: "Unsupported MCP-Protocol-Version." }, 400);
     const body = await readBigJson(req);
     if (!body) return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: `A JSON object (at most ${GEMINI_BODY / 1024} KB) is needed.` } }, 400);
-    const answer = await handleResearchRpc(hub, body);
+    const answer = await handleResearchRpc(hub, body, scopes);
     return answer ? json(answer) : new Response(null, { status: 202 });
   }
   if (path === "/mcp") {
@@ -156,7 +205,8 @@ export async function connectorRoute(req: Request, hub: Hub, ipHash: string): Pr
     if (!hub.limits.take(`mcp:${ipHash}`, LIMITS.mcp)) return json({ error: "Too many requests." }, 429, { "retry-after": "30" });
     const auth = req.headers.get("authorization") ?? "";
     if (!auth.startsWith("Bearer ")) return unauthorized(origin);
-    const grant = await hub.connector.verify(auth.slice(7).trim());
+    // Only a full-connector token: a Gemini connection's token is for /mcp/gemini alone (RFC 8707 audience).
+    const grant = await hub.connector.verify(auth.slice(7).trim(), "hub");
     if (!grant) return unauthorized(origin, "invalid_token");
     if (req.method !== "POST") return json({ error: "Only POST (this server sends no event stream)." }, 405, { allow: "POST" });
     const version = req.headers.get("mcp-protocol-version");
@@ -184,7 +234,7 @@ export async function connectorOwnerRoute(path: string, body: Record<string, unk
     const c = hub.connector.check(authorizeParams(body.params), resource);
     if (!("client" in c)) return json({ error: c.error, ...(c.redirect ? { redirect: c.redirect } : {}) }, 400);
     const to = new URL(c.redirectUri);
-    return json({ clientName: c.client.name, redirectHost: to.host, loopback: to.protocol === "http:" });
+    return json({ clientName: c.client.name, redirectHost: to.host, loopback: to.protocol === "http:", audience: c.audience });
   }
   if (path === "/api/oauth/decide") {
     const r = await hub.connector.decide(authorizeParams(body.params), resource, body.allow === true);

@@ -49,6 +49,21 @@ function show(...children: Array<Node | string | null>): void {
   );
 }
 
+/**
+ * What a Gemini connection may do (scopes research:submit, research:pull, design:submit; never the full hub).
+ *
+ * @param host - Where the browser goes back to.
+ */
+function geminiCard(host: string): HTMLElement {
+  return h("div", { class: "card stack pad", style: "text-align:start" },
+    h("span", { class: "sm" }, L("חוזר אל: ", "Returns to: "), h("b", { class: "mono" }, host)),
+    h("span", { class: "warn sm" }, L("אשרו רק אם הדבקתם עכשיו בעצמכם את כתובת המחבר ב-Gemini. קיבלתם את הקישור ממישהו? סרבו.", "Approve only if you just pasted the connector address into Gemini yourself. Got this link from someone? Refuse.")),
+    h("span", { class: "mut sm" }, L("יוכל: לשלוח ל-KesherAI מחקרים ועיצובי מסכים, ולקחת בקשות מחקר מהתור.", "It can: send research and screen designs to KesherAI, and take research prompts from the queue.")),
+    h("span", { class: "mut sm" }, L("לא יוכל: לראות מכשירים או משימות, לשלוח משימות, לקרוא תוצאות או לאשר במקומך.", "It cannot: see devices or tasks, send tasks, read results or approve for you.")),
+    h("span", { class: "mut xs" }, L("אפשר לנתק בכל רגע: הגדרות › אפליקציות מחוברות, או ביטול מחבר Gemini ב-KesherAI.", "Revoke any time: Settings › Connected apps, or revoke the Gemini connector in KesherAI.")),
+  );
+}
+
 /** Re-checks while the owner signs in elsewhere (a new tab, or the same tab in in-app browsers that ignore target). */
 let recheck: ReturnType<typeof setInterval> | undefined;
 
@@ -76,14 +91,18 @@ async function start(): Promise<void> {
     return show(h("p", { class: "warn sm", role: "alert" }, String(r.data.error ?? L("הבקשה לא תקינה.", "The request is not valid."))), back ? h("button", { type: "button", class: "btn", onclick: () => go(back) }, L("חזרה לאפליקציה", "Back to the app")) : null);
   }
   const host = String(r.data.redirectHost ?? "");
+  // Gemini's relay gets the research inbox only (oauth.ts audiences): its own wording, so the owner sees the limit.
+  const gemini = r.data.audience === "gemini";
   const decide = async (allow: boolean) => {
     const d = await post("/api/oauth/decide", { params: p, allow }).catch(() => undefined);
     if (d?.status === 200) return go(d.data.redirect);
     show(h("p", { class: "warn sm", role: "alert" }, String(d?.data.error ?? L("לא הצליח.", "It did not work."))));
   };
   show(
-    h("p", { class: "sm" }, L(`"${String(r.data.clientName)}" מבקש גישה למרכז שלך.`, `"${String(r.data.clientName)}" asks to use your hub.`)),
-    h("div", { class: "card stack pad", style: "text-align:start" },
+    gemini
+      ? h("p", { class: "sm" }, h("b", null, L("Gemini — שליחת מחקרים ועיצובים בלבד", "Gemini — send research and designs only")))
+      : h("p", { class: "sm" }, L(`"${String(r.data.clientName)}" מבקש גישה למרכז שלך.`, `"${String(r.data.clientName)}" asks to use your hub.`)),
+    gemini ? geminiCard(host) : h("div", { class: "card stack pad", style: "text-align:start" },
       h("span", { class: "sm" }, L("חוזר אל: ", "Returns to: "), h("b", { class: "mono" }, host)),
       // Consent phishing: someone else can start a connection in their own Claude and send this link (scan 169).
       r.data.loopback ? null : h("span", { class: "warn sm" }, L("אשרו רק אם לחצתם עכשיו בעצמכם על Connect ב-Claude. קיבלתם את הקישור ממישהו? סרבו.", "Approve only if you just pressed Connect in Claude yourself. Got this link from someone? Refuse.")),

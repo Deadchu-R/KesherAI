@@ -124,6 +124,8 @@ export interface OauthGrantRow {
   refreshHash: string;
   prevRefreshHash?: string;
   refreshExpiresAt: number;
+  /** Its scope (oauth.ts): `hub` (the full connector; also when missing, rows from before 30.11) or the Gemini scopes. */
+  scope?: string;
 }
 
 /** The hub's storage. Synchronous, like the Durable Object's SQLite API. */

@@ -399,6 +399,13 @@ export const RESEARCH_TOOLS = [
   },
 ] as const;
 
+/** The OAuth scope each Gemini connector tool needs (oauth.ts `GEMINI_SCOPES`). */
+export const RESEARCH_TOOL_SCOPE: Record<(typeof RESEARCH_TOOLS)[number]["name"], string> = {
+  kesher_submit_research: "research:submit",
+  kesher_next_research: "research:pull",
+  kesher_submit_design: "design:submit",
+};
+
 /**
  * One JSON-RPC message on the Gemini connector's address. Only `initialize`, `ping`, `tools/list` (three tools) and
  * `tools/call` of `kesher_submit_research`, `kesher_submit_design` or `kesher_next_research`; every other tool name is "Unknown tool" and every
@@ -406,9 +413,11 @@ export const RESEARCH_TOOLS = [
  *
  * @param hub - The hub.
  * @param msg - The parsed body.
+ * @param scopes - What the caller may do (oauth.ts `GEMINI_SCOPES`): the secret address has all three; a Gemini OAuth
+ *   connection has its token's. A tool outside them is not listed and is "Unknown tool".
  * @returns The answer, or undefined for a notification.
  */
-export async function handleResearchRpc(hub: Hub, msg: unknown): Promise<RpcAnswer | undefined> {
+export async function handleResearchRpc(hub: Hub, msg: unknown, scopes: ReadonlySet<string> = new Set(Object.values(RESEARCH_TOOL_SCOPE))): Promise<RpcAnswer | undefined> {
   if (!msg || typeof msg !== "object" || Array.isArray(msg)) return rpcError(null, -32600, "One JSON-RPC request per POST.");
   const m = msg as { jsonrpc?: unknown; id?: unknown; method?: unknown; params?: unknown };
   const id = typeof m.id === "string" || typeof m.id === "number" ? m.id : null;
@@ -429,9 +438,10 @@ export async function handleResearchRpc(hub: Hub, msg: unknown): Promise<RpcAnsw
     case "ping":
       return ok({});
     case "tools/list":
-      return ok({ tools: RESEARCH_TOOLS });
+      return ok({ tools: RESEARCH_TOOLS.filter((t) => scopes.has(RESEARCH_TOOL_SCOPE[t.name])) });
     case "tools/call": {
       if (params.name !== "kesher_submit_research" && params.name !== "kesher_submit_design" && params.name !== "kesher_next_research") return rpcError(id, -32602, "Unknown tool.");
+      if (!scopes.has(RESEARCH_TOOL_SCOPE[params.name])) return rpcError(id, -32602, "Unknown tool.");
       if (hub.paused) return ok(toolError("The hub is paused (hub page › Settings)."));
       if (params.name === "kesher_next_research") {
         const a = (params.arguments ?? {}) as Record<string, unknown>;

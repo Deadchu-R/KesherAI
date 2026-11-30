@@ -36,6 +36,9 @@ CREATE TABLE IF NOT EXISTS oauth_grants (id TEXT PRIMARY KEY, client_id TEXT NOT
 CREATE INDEX IF NOT EXISTS oauth_grants_by_prev ON oauth_grants (prev_refresh_hash);
 `;
 
+/** Columns added to tables after they were first made (`ALTER TABLE … ADD COLUMN`; fails harmlessly once done). */
+const ADDED_COLUMNS = ["ALTER TABLE oauth_grants ADD COLUMN scope TEXT"];
+
 type Row = Record<string, string | number | null>;
 
 const num = (v: unknown): number => Number(v ?? 0);
@@ -77,7 +80,7 @@ const toClient = (r: Row): OauthClientRow => {
   }
   return { id: String(r.id), name: String(r.name), redirectUris: Array.isArray(uris) ? uris.filter((u): u is string => typeof u === "string") : [], createdAt: num(r.created_at) };
 };
-const toGrant = (r: Row): OauthGrantRow => ({ id: String(r.id), clientId: String(r.client_id), name: String(r.name), createdAt: num(r.created_at), lastUsed: num(r.last_used), accessHash: String(r.access_hash), accessExpiresAt: num(r.access_expires_at), refreshHash: String(r.refresh_hash), ...(r.prev_refresh_hash != null ? { prevRefreshHash: String(r.prev_refresh_hash) } : {}), refreshExpiresAt: num(r.refresh_expires_at) });
+const toGrant = (r: Row): OauthGrantRow => ({ id: String(r.id), clientId: String(r.client_id), name: String(r.name), createdAt: num(r.created_at), lastUsed: num(r.last_used), accessHash: String(r.access_hash), accessExpiresAt: num(r.access_expires_at), refreshHash: String(r.refresh_hash), ...(r.prev_refresh_hash != null ? { prevRefreshHash: String(r.prev_refresh_hash) } : {}), refreshExpiresAt: num(r.refresh_expires_at), ...(r.scope != null ? { scope: String(r.scope) } : {}) });
 const toQueued = (r: Row): QueuedRow => ({ id: String(r.id), to: String(r.recipient), from: String(r.sender), kind: String(r.kind) as SealedKind, expiresAt: num(r.expires_at), env: String(r.env), createdAt: num(r.created_at) });
 
 /** The hub's storage in the Durable Object's SQLite. */
@@ -94,6 +97,14 @@ export class SqlStore implements HubStore {
       this.meter?.add("schema", cur.rowsRead ?? 0, cur.rowsWritten ?? 0);
     } catch (e) {
       console.warn(`hub: schema check skipped (${e instanceof Error ? e.message : String(e)})`);
+    }
+    // Columns added after the first schema (30.11: a connection's scope). "duplicate column" once it exists.
+    for (const q of ADDED_COLUMNS) {
+      try {
+        this.sql.exec(q);
+      } catch {
+        // Already there (or storage refused writes today; the next start tries again).
+      }
     }
   }
 
@@ -341,8 +352,8 @@ export class SqlStore implements HubStore {
   /** @inheritdoc */
   putGrant(g: OauthGrantRow): void {
     this.exec("putGrant", 
-      "INSERT OR REPLACE INTO oauth_grants (id, client_id, name, created_at, last_used, access_hash, access_expires_at, refresh_hash, prev_refresh_hash, refresh_expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      g.id, g.clientId, g.name, g.createdAt, g.lastUsed, g.accessHash, g.accessExpiresAt, g.refreshHash, g.prevRefreshHash ?? null, g.refreshExpiresAt,
+      "INSERT OR REPLACE INTO oauth_grants (id, client_id, name, created_at, last_used, access_hash, access_expires_at, refresh_hash, prev_refresh_hash, refresh_expires_at, scope) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      g.id, g.clientId, g.name, g.createdAt, g.lastUsed, g.accessHash, g.accessExpiresAt, g.refreshHash, g.prevRefreshHash ?? null, g.refreshExpiresAt, g.scope ?? null,
     );
   }
   /** @inheritdoc */

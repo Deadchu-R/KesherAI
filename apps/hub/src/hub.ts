@@ -219,6 +219,8 @@ const CONNECTOR_TASKS = "connectorTasks";
 
 /** The Gemini connector's row (docs/GEMINI_MCP.md): the hash of its secret address, never the secret itself. */
 const GEMINI_CONNECTOR = "geminiConnector";
+/** Settings flag: the one-time cleanup of Gemini OAuth connections with the full scope ran (30.11). */
+const GEMINI_OAUTH_FIX = "migrated:geminiOauthScope1";
 
 /** The last research keys seen (SHA-256 of title and report), to answer a repeated submission without sending it again. */
 /** What a Gemini connector submission did: where it went, or an error in words. */
@@ -335,6 +337,24 @@ export class Hub {
       });
     this.agentRing = new MemoryStore(this.now());
     this.connector = new ConnectorAuth(this.store, this.now, (action, grantId) => this.audit(action, grantId ? { deviceId: grantId } : {}));
+    this.migrateOnce();
+  }
+
+  /**
+   * One-time fixes, each run once per hub (a settings flag), on the first start after a deploy. Never throws: a
+   * storage refusal (the daily write limit) only delays it to the next start.
+   */
+  private migrateOnce(): void {
+    try {
+      // 30.11: Gemini's OAuth clients got the full `hub` scope before audiences; such connections end (count only).
+      if (!this.store.getSetting(GEMINI_OAUTH_FIX)) {
+        const n = this.connector.revokeGeminiFullScope();
+        this.store.setSetting(GEMINI_OAUTH_FIX, String(this.now()));
+        console.log(`hub: Gemini full-scope OAuth cleanup ended ${n} connection(s)`);
+      }
+    } catch (e) {
+      console.warn(`hub: one-time fix skipped (${e instanceof Error ? e.message : String(e)})`);
+    }
   }
 
   // ---- audit and helpers ----
@@ -807,7 +827,10 @@ export class Hub {
     this.noteRevoked([deviceId]);
     this.store.setSetting(pushKey(deviceId), undefined);
     this.store.setSetting(waitingKey(deviceId), undefined);
-    if (this.geminiRow()?.deviceId === deviceId) this.store.setSetting(GEMINI_CONNECTOR, undefined);
+    if (this.geminiRow()?.deviceId === deviceId) {
+      this.store.setSetting(GEMINI_CONNECTOR, undefined);
+      this.connector.revokeAudience("gemini");
+    }
     this.store.dropQueueFor(deviceId);
     this.dropPending(deviceId);
     for (const list of this.pending.values()) list.splice(0, list.length, ...list.filter((q) => q.from !== deviceId));
@@ -1628,6 +1651,8 @@ export class Hub {
     if (action === "revoke") {
       if (this.geminiRow()) this.audit("gemini-off", { deviceId: d.id });
       this.store.setSetting(GEMINI_CONNECTOR, undefined);
+      // Gemini's OAuth connections (research only) end with it.
+      this.connector.revokeAudience("gemini");
       this.store.setSetting(RESEARCH_AGENTS, undefined);
       return this.geminiStatus(d.id);
     }
@@ -1639,6 +1664,11 @@ export class Hub {
     const r = this.geminiRow();
     if (!r) return { on: false, mine: false, submissions: 0 };
     return { on: true, mine: r.deviceId === deviceId, createdAt: r.createdAt, ...(r.lastAt ? { lastAt: r.lastAt } : {}), submissions: r.submissions };
+  }
+
+  /** Whether a PC made the Gemini connector (a Gemini OAuth connection only works while it is on). */
+  geminiOn(): boolean {
+    return !!this.geminiRow();
   }
 
   /**
