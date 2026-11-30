@@ -198,7 +198,8 @@ function cleanAttrs(attrs: Attr[], report: SanitizeReport): string {
         else report.remote++;
         continue;
       }
-      if (SCRIPT_URL.test(plain)) {
+      // Any piece of a list value counts (SVG <animate values="0;javascript:…"> sets an address from its second piece).
+      if (plain.split(/[;,]/).some((piece) => SCRIPT_URL.test(piece))) {
         report.scripts++;
         continue;
       }
@@ -289,7 +290,9 @@ export function sanitizeDesignHtml(html: string): { html: string; removed: Sanit
     if (name === "style") {
       const close = /<\/style[\s/>]/i.exec(s.slice(i));
       const cssEnd = close ? i + close.index : s.length;
-      out += sanitizeCss(s.slice(i, cssEnd), report).replace(/<\//g, "<\\/");
+      // No "<" at all in the style text (CSS needs none; "\3c " is the same character in a string): inside <svg> or
+      // <math> a <style> is parsed as markup, so "<img onerror=…>" there would have become a live tag (mXSS).
+      out += sanitizeCss(s.slice(i, cssEnd), report).replace(/</g, "\\3c ");
       i = cssEnd;
     }
   }
@@ -308,9 +311,12 @@ export const DESIGN_CSP = "default-src 'none'; style-src 'unsafe-inline'; img-sr
  */
 export function lockedPage(html: string): string {
   const head = `<meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${DESIGN_CSP}"><meta name="viewport" content="width=device-width, initial-scale=1">`;
-  if (/<head[\s>]/i.test(html)) return html.replace(/<head(\s[^>]*)?>/i, (m) => m + head);
-  if (/<html[\s>]/i.test(html)) return html.replace(/<html(\s[^>]*)?>/i, (m) => `${m}<head>${head}</head>`);
-  return `<!DOCTYPE html><html dir="rtl" lang="he"><head>${head}</head><body>${html}</body></html>`;
+  // Our head always comes first, before anything of the page: a "<head>" the page has inside <title> or <textarea>
+  // is text to the browser, and the policy put after it did not apply (security scan 30.11). The page's own
+  // <html>/<head>/<body> tags that follow are merged or ignored by the parser; its styles still apply.
+  const body = html.replace(/^\s*<!doctype[^>]*>/i, "");
+  const dir = /<html[\s>]/i.test(body) ? "" : ' dir="rtl" lang="he"';
+  return `<!DOCTYPE html><html${dir}><head>${head}</head>${body}`;
 }
 
 // ---- checking a submission ----

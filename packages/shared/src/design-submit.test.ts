@@ -47,6 +47,29 @@ test("sanitizer: comments go, text and RTL Hebrew stay, stray < is escaped", () 
   assert.equal(html, `<p dir="rtl">שלום 1 &lt; 2</p>`);
 });
 
+test("sanitizer (scan 30.11): a <style> in svg/math cannot become live markup, list values cannot carry javascript:", () => {
+  // In foreign content a <style> is parsed as markup: no "<" may stay in its text.
+  const svg = sanitizeDesignHtml(`<svg><style><img src=x onerror=alert(1)></style></svg><math><mtext><table><mglyph><style><img src=x onerror=alert(2)></style>`).html;
+  assert.doesNotMatch(svg, /<img/i);
+  assert.match(svg, /\\3c img/);
+  // CSS strings keep their meaning ("\\3c " is "<").
+  assert.match(sanitizeDesignHtml(`<style>.a::before{content:"<"}</style>`).html, /content:"\\3c "/);
+  // SVG animation lists: the second piece sets the address.
+  const anim = sanitizeDesignHtml(`<svg><a><animate attributeName=href values="#a;javascript:alert(1)"/><set attributeName=href to=" javascript:alert(1)"/><text>x</text></a></svg>`);
+  assert.doesNotMatch(anim.html, /javascript/i);
+  assert.ok(anim.removed.scripts >= 2);
+});
+
+test("lockedPage (scan 30.11): the policy comes before anything of the page, even a <head> written inside <title>", () => {
+  const out = lockedPage(sanitizeDesignHtml("<!doctype html><title><head></title><p>x</p>").html);
+  assert.ok(out.startsWith("<!DOCTYPE html><html"));
+  assert.ok(out.indexOf("Content-Security-Policy") < out.indexOf("<title>"));
+  assert.equal(out.match(/<!DOCTYPE/gi)?.length, 1);
+  // A page's own <html dir> is kept (the parser merges it); a fragment gets Hebrew right-to-left.
+  assert.match(lockedPage("<html dir=ltr><body>x</body></html>"), /^<!DOCTYPE html><html><head>.*<\/head><html dir=ltr>/);
+  assert.match(lockedPage("<p>x</p>"), /^<!DOCTYPE html><html dir="rtl" lang="he"><head>/);
+});
+
 test("lockedPage: the CSP that loads nothing goes first in the head", () => {
   for (const page of ["<p>x</p>", "<html><body>x</body></html>", "<html><head><title>t</title></head><body>x</body></html>"]) {
     const out = lockedPage(page);
