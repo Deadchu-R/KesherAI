@@ -156,12 +156,13 @@ nano-v2). The phone app is Capacitor (apps/android, plugins/), so this is a smal
   (beta, API 26+, Gemini Nano): checkStatus/download states, streaming, up to 10 images, Structured Output (JSON) for
   the task actions, close() on destroy, prefix caching. Unverified: Hebrew quality, tokens/s, context, battery. Capawesome
   already ships a Capacitor GenAI Prompt plugin (checkStatus/download/generateContent/stream) — wrap it, don't rewrite.
-  - ⬜ P1 design boards: phone model availability (downloading / ready / not supported) + "phone model" in the model menu.
-  - ⬜ P2 Capacitor plugin in apps/android (thin wrap of Capawesome's GenAI Prompt): status, download, prompt, stream, close.
-  - ⬜ P3 benchmark on Roee's OnePlus 13 through the app: first token, tokens/s, Hebrew answers, battery/heat.
-  - ⬜ P4 "Phone model" provider when the PC is offline (quick answers), setting "only when the PC is offline".
-  - ⬜ P5 Tasks chat on the phone model: Structured Output to the same fixed action list as the hub task chat; drafts sync when the PC is back.
-  - ⬜ P6 notification summaries/translation; P7 voice-note tidy-up (needs speech-to-text first; the Prompt API takes no audio).
+  - ✅ P1 (30.11) boards PhoneModelAvailability, PhoneModelChat, HubTaskChatPhoneModel in tools/design/scenarios/phone-model.json (not published yet).
+  - ✅ P2 (30.11) `OnDeviceModel` Capacitor plugin in apps/android/plugins/llm (OnDeviceModelPlugin.java + GeminiNano.kt, ML Kit `genai-prompt:1.0.0-beta4`, no new npm package): status, download (progress), generate with streaming (first-text ms), stop, close. App minSdk raised to 26 in the Android workflow (ML Kit needs it). Not yet built on CI: check the first APK build.
+  - ⬜ P3 benchmark on Roee's OnePlus 13 through the app: first token, tokens/s, Hebrew answers, battery/heat. ✅ (30.11) the measuring code: "Measure" on the Gemini Nano card in the phone's models (local.html; fixed en/he questions in BENCH_PROMPTS, benchSummary in packages/shared/src/phone-model.ts). Left: run it on the phone.
+  - ✅ P4 (30.11) Gemini Nano in the phone's own chat (local.html: card at the top of the models, `nano:gemini` chat, answers streamed; opens by itself when nothing else is usable), setting "when it answers": only when the computer is offline (default) / always / never (`shouldUsePhoneModel`).
+  - ✅ P5 (30.11) the hub's Tasks chat in the phone app runs on Gemini Nano while the PC is off (or always): same TASK_CHAT_SYSTEM + board lines, `parseModelReply` keeps only the fixed actions; changes are drafts (never applied on the phone) whose message goes to the PC's own task chat when it is on, so the PC proposes again and its rules decide; "What runs now?" from the last board without a model (apps/hub/page/task-chat.ts, phoneTaskChat in packages/shared/src/phone-model.ts). ML Kit's typed Structured Output not used (needs Kotlin types); later if Nano's JSON is weak.
+  - ⬜ P6 notification summaries/translation (not small: needs the notify plugin to hand notification text to the page; after P3 shows Nano is good enough); P7 voice-note tidy-up (needs speech-to-text first; the Prompt API takes no audio).
+  - Research r-20261130-66 (Gemini, 30.11) prefers llama.cpp + GGUF (Gemma-3-4B / Qwen2.5-3B) with a JNI bridge, a ModelRouter and GBNF tool calls: inbox tasks r-20261130-80..84. Gemini Nano went first (no download, no native build); the llama.cpp path stays for phones without AICore and for grammar-held JSON.
 - ⬜ Then: a Capacitor plugin `OnDeviceModel` (available? download state, prompt with streaming) and a "Phone model"
   provider in the phone app, used when the PC is unreachable: quick chat answers, the Tasks-page chat (read-only
   questions, drafts of new tasks to send when the PC is back), summarize/translate notifications and messages,
