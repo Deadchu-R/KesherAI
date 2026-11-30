@@ -257,6 +257,13 @@ function FailoverSettingsCard({ s, put }: { s: InboxState; put: (body: Record<st
       {order("code")}
       {order("research")}
       <p className="small muted">🔒 {L("תמיד: משימה עם מידע רגיש לא עוברת לריליי או לשירות שעשוי לאמן; משימת אבטחה רק ל-Antigravity; משימת L לא עוברת ל-OpenCode Go; שום מעבר לא עולה כסף מעבר למה שכבר משולם.", "Always: a task with sensitive content never moves to a relay or a service that may train; a security task only to Antigravity; an L task never to OpenCode Go; no move ever costs more than you already pay.")}</p>
+      <label className="row wrap small tinbox-stale-set">
+        <span className="grow">{L("להעביר משימות שמחכות ל-Run יותר מדי (שעות, 0 = כבוי)", "Move tasks that wait for Run too long (hours, 0 = off)")}</span>
+        <input type="number" inputMode="numeric" min={0} max={168} step={1} style={{ width: "5rem" }} defaultValue={s.settings.moveStaleHours ?? 12} key={s.settings.moveStaleHours ?? 12}
+          aria-label={L("שעות המתנה ל-Run", "Hours waiting for Run")}
+          onBlur={(e) => { const n = Math.min(168, Math.max(0, Math.floor(Number(e.target.value) || 0))); if (n !== (s.settings.moveStaleHours ?? 12)) put({ moveStaleHours: n }); }} />
+      </label>
+      <p className="small muted">{L("אחרי הזמן הזה משימה של Antigravity עוברת למבצע אוטומטי עם מכסה (בלי התראה). משימות עם מידע פרטי או אבטחה נשארות; Antigravity לא מתחיל בלי הלחיצה שלך.", "After this time an Antigravity task moves to an automatic executor with quota (no notification). Private and security tasks stay; Antigravity never starts without your tap.")}</p>
       <label className="row wrap small tinbox-handoff-set">
         <input type="checkbox" role="switch" checked={s.settings.handoff !== false} onChange={(e) => put({ handoff: e.target.checked })} />
         <span className="grow">{L("להעביר עבודה חלקית לסוכן הבא", "Hand partial work to the next agent")}</span>

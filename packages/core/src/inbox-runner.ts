@@ -3,7 +3,7 @@ import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { failoverBlock, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
+import { failoverBlock, pickStaleMove, staleRunHours, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
 import type { AcpAgent, AcpHandlers, AcpPermission } from "./acp.js";
 import { optionFor } from "./acp-chat.js";
 import { changesVersion, checkPaths, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
@@ -879,10 +879,11 @@ export class TaskInbox {
   private async quotaFailover(): Promise<void> {
     const s = this.s;
     const fo: FailoverSettings = { ...FAILOVER_DEFAULTS, ...s.failover };
-    if (!s.enabled || s.paused || !fo.enabled || this.failingOver) return;
+    if (!s.enabled || s.paused || this.failingOver) return;
     this.failingOver = true;
     try {
-      await this.failoverPass(fo);
+      if (fo.enabled) await this.failoverPass(fo);
+      await this.stalePass(fo);
     } finally {
       this.failingOver = false;
     }
@@ -910,6 +911,29 @@ export class TaskInbox {
   }
 
   /**
+   * Moves Antigravity tasks that wait too long for the user's Run tap (Settings > Task inbox > "Move tasks that wait for
+   * Run too long", default 12 h, 0 = off) to the next automatic executor with quota that may take them. Antigravity itself
+   * is never started here: only a task that still waits is moved, so a tap that came first changes nothing. Private and
+   * security tasks stay (see `pickStaleMove`). No notification: the task's note and history say it.
+   *
+   * @param fo - The failover settings (the order of executors).
+   */
+  private async stalePass(fo: FailoverSettings): Promise<void> {
+    const hours = staleRunHours(this.s.moveStaleHours);
+    if (hours <= 0) return;
+    const now = this.now();
+    for (const t of this.saved.tasks) {
+      if (t.runBy !== "antigravity" || t.status !== "waiting" || this.active?.id === t.id) continue;
+      // Waiting since the last time it (re)entered the line; unknown (old tasks without a date): never moved.
+      const since = Math.max(t.addedAt ?? 0, t.movedFrom?.at ?? 0, t.endedAt ?? 0, t.startedAt ?? 0);
+      if (!since) continue;
+      const d = pickStaleMove(this.failoverTask(t), this.failoverRooms(t), fo, now - since, hours);
+      if (d.action !== "move") continue;
+      await this.moveForQuota(t, d.to, undefined, undefined, { staleHours: hours });
+    }
+  }
+
+  /**
    * Moves one waiting task to another executor because its own is out of quota: like {@link reassign}, but the task's
    * own choice (`executor`) is kept, and `movedFrom` says where it came from and when that one is back. The usage log
    * gets a line, the board item a note.
@@ -918,7 +942,7 @@ export class TaskInbox {
    * @param to - The executor with quota left.
    * @param back - When the first executor is expected back (ms), when known.
    */
-  private async moveForQuota(t: InboxTaskView, to: FailoverTarget, back?: number, why?: string): Promise<void> {
+  private async moveForQuota(t: InboxTaskView, to: FailoverTarget, back?: number, why?: string, stale?: { staleHours: number }): Promise<void> {
     const from = t.runBy;
     const started = t.startedAt !== undefined && t.startedAt >= (t.movedFrom?.at ?? 0);
     t.moves = (started ? 0 : t.moves ?? 0) + 1;
@@ -930,9 +954,12 @@ export class TaskInbox {
     for (const k of ["retryAt", "autoRetried", "runAsk", "endedAt", "quotaAskAt", "searchRetry"] as const) delete t[k];
     t.status = to === "local" ? "queued" : "waiting";
     if (!(t.headSha && t.branch.endsWith("-partial") && to !== "gemini" && to !== "local")) t.branch = branchFor(t, to);
-    t.movedFrom = { from, at: this.now(), ...(back ? { back } : {}), ...(via.length ? { via } : {}) };
+    t.movedFrom = { from, at: this.now(), ...(back ? { back } : {}), ...(via.length ? { via } : {}), ...(stale ? { reason: "stale-run" as const, waitedHours: stale.staleHours } : {}) };
     t.resultWritten = false;
-    const line = why ? `Moved to ${EXECUTOR_NAMES[to]}: ${why}.` : `Moved from ${EXECUTOR_NAMES[from]}: quota${back ? `, back at ${hhmmUtc(back)}` : ""}.`;
+    // A stale-Run move (no quota involved): the history line says how long it waited and where it went.
+    const staleLine = stale ? `moved after ${stale.staleHours} h without Run → ${EXECUTOR_NAMES[to]}` : undefined;
+    if (staleLine) t.watchLog = [...(t.watchLog ?? []), { at: this.now(), text: staleLine }].slice(-30);
+    const line = staleLine ? `M${staleLine.slice(1)}.` : why ? `Moved to ${EXECUTOR_NAMES[to]}: ${why}.` : `Moved from ${EXECUTOR_NAMES[from]}: quota${back ? `, back at ${hhmmUtc(back)}` : ""}.`;
     t.note = `${line} ${to === "antigravity" ? "Antigravity runs it after your Run." : to === "local" ? "Self-work takes it from the task board." : `${EXECUTOR_NAMES[to]} runs it by itself.`}`;
     this.log(t, "quota", "info", back ? { backInMinutes: Math.max(0, Math.round((back - this.now()) / 60_000)) } : {}, `moved from ${from} to ${to}`);
     if (t.boardId) await this.d.board?.change("kesher", to === "local" ? [{ op: "reopen", id: t.boardId }, { op: "edit", id: t.boardId, size: "small", forKesher: true }] : [{ op: "note", text: line, task: t.boardId }]).catch(() => undefined);

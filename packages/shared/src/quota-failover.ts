@@ -188,6 +188,47 @@ export function pickFailover(t: FailoverTask, rooms: Partial<Record<Exclude<Inbo
   return { action: "stay", why: "no other executor has quota and may take it" };
 }
 
+/** Default hours an Antigravity task may wait for the user's Run tap before it moves to an automatic executor (Roee, 30.11). */
+export const STALE_RUN_DEFAULT_HOURS = 12;
+
+/**
+ * The hours setting as a number: absent = the default, 0 (or a bad value) = off, capped at one week.
+ *
+ * @param saved - `InboxSettings.moveStaleHours` as stored.
+ * @returns Hours, 0 meaning off.
+ */
+export function staleRunHours(saved: unknown): number {
+  if (saved === undefined || saved === null) return STALE_RUN_DEFAULT_HOURS;
+  const n = Number(saved);
+  return Number.isFinite(n) && n > 0 ? Math.min(168, n) : 0;
+}
+
+/**
+ * Decides whether an Antigravity task that waits for the user's Run tap has waited too long and moves to an executor
+ * that starts by itself. Antigravity must never start without the user's tap, so only the waiting is cut short, never
+ * the rule. Never for a private or security-restricted task (it keeps its restrictions), a hand-locked one ("only this
+ * executor"), or one that already moved too often; never to a target that itself needs a tap. Uses the same order, safety
+ * checks and ranking as {@link pickFailover}.
+ *
+ * @param t - The task.
+ * @param rooms - Each executor's room now.
+ * @param s - The failover settings (the order of executors).
+ * @param waitedMs - How long the task has waited for the tap (ms).
+ * @param hours - The threshold from {@link staleRunHours}; 0 = off.
+ * @returns `stay` (with why) or `move` to an executor.
+ */
+export function pickStaleMove(t: FailoverTask, rooms: Partial<Record<Exclude<InboxExecutor, "auto">, ExecutorRoom>>, s: FailoverSettings, waitedMs: number, hours: number): FailoverDecision {
+  if (hours <= 0) return { action: "stay", why: "moving stale tasks is off" };
+  if (t.runBy !== "antigravity" || t.status !== "waiting") return { action: "stay", why: "it is not an Antigravity task waiting for Run" };
+  if (waitedMs < hours * 3_600_000) return { action: "stay", why: "it has not waited long enough" };
+  if (t.onlyThis) return { action: "stay", why: "only this executor" };
+  if (t.sensitive || !t.relayOk || !t.trainOk) return { action: "stay", why: "private or security-restricted" };
+  if ((t.moves ?? 0) >= MAX_QUOTA_MOVES) return { action: "stay", why: "it already moved too many times without starting" };
+  const ok = failoverOrder(t, s).filter((to) => to !== "antigravity" && !rooms[to]?.needsTap && to !== t.movedFrom?.from && !t.movedFrom?.via?.includes(to) && !failoverBlock(t, to, rooms[to]));
+  const to = [...ok].sort((a, b) => (rooms[b]?.left ?? 0.5) - (rooms[a]?.left ?? 0.5))[0];
+  return to ? { action: "move", to } : { action: "stay", why: "no automatic executor has quota and may take it" };
+}
+
 /**
  * The reason line of a move, for the task's note: why the first executor cannot take it and what the new one has left
  * ("GhostCLI cooling down till 10:58, OpenCode Go has 47/60 left").

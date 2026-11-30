@@ -164,7 +164,7 @@ function MovedLine({ t }: { t: InboxTaskView }) {
   const m = t.movedFrom;
   if (m) {
     const back = m.back && m.back > Date.now() ? L(` · חוזר ב-${hhmm(m.back)}`, ` · back at ${hhmm(m.back)}`) : "";
-    return <div className="small tinbox-moved" dir="auto" title={L(`הועבר ב-${hhmm(m.at)}`, `Moved at ${hhmm(m.at)}`)}>↪ {L(`הועבר מ-${exName(m.from)} (מכסה)`, `moved from ${exName(m.from)} (quota)`)}{back}</div>;
+    return <div className="small tinbox-moved" dir="auto" title={L(`הועבר ב-${hhmm(m.at)}`, `Moved at ${hhmm(m.at)}`)}>↪ {m.reason === "stale-run" ? L(`הועברה אחרי ${m.waitedHours ?? 12} שעות בלי Run → ${exName(t.runBy)}`, `moved after ${m.waitedHours ?? 12} h without Run → ${exName(t.runBy)}`) : L(`הועבר מ-${exName(m.from)} (מכסה)`, `moved from ${exName(m.from)} (quota)`)}{back}</div>;
   }
   if (t.onlyThis && t.status === "deferred-quota") return <div className="small muted" dir="auto">📌 {L(`רק ${exName(t.runBy)}: מחכה לו`, `Only ${exName(t.runBy)}: waits for it`)}</div>;
   if (t.quotaAskAt && (t.status === "waiting" || t.status === "deferred-quota")) return <div className="small warn" dir="auto">↪ {L(`ל-${exName(t.runBy)} נגמרה המכסה: להעביר? (מי מבצע)`, `${exName(t.runBy)} is out of quota: move it? (Who does it)`)}</div>;

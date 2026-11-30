@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanFailoverOrder, failoverBlock, failoverOrder, failoverWhy, FAILOVER_DEFAULTS, MAX_QUOTA_MOVES, pickFailover, type ExecutorRoom, type FailoverTask } from "./quota-failover.js";
+import { cleanFailoverOrder, failoverBlock, failoverOrder, failoverWhy, FAILOVER_DEFAULTS, MAX_QUOTA_MOVES, pickFailover, pickStaleMove, staleRunHours, type ExecutorRoom, type FailoverTask } from "./quota-failover.js";
 
 const task = (o: Partial<FailoverTask> = {}): FailoverTask => ({ kind: "code", size: "M", risk: "low", status: "waiting", executor: "auto", runBy: "antigravity", relayOk: true, trainOk: false, sensitive: false, ...o });
 const open: ExecutorRoom = { open: true };
@@ -172,4 +172,26 @@ test("privacy rule: a task without security issues or private data may run on AN
   assert.equal((pickFailover(t, r, FAILOVER_DEFAULTS) as { to: string }).to, "gemini");
   assert.equal(pickFailover({ ...t, trainOk: false }, r, FAILOVER_DEFAULTS).action, "move", "flagged: only Antigravity is left");
   assert.equal((pickFailover({ ...t, trainOk: false, sensitive: true }, r, FAILOVER_DEFAULTS) as { to: string }).to, "antigravity");
+});
+
+test("stale Run: moves a waiting Antigravity task after the threshold to the roomiest automatic executor, never to a tap-only one", () => {
+  const h = 3_600_000;
+  const r = rooms({ antigravity: { open: true, needsTap: true }, ghostcli: { open: true, relay: true, left: 0.2 }, opencode: { open: true, left: 0.8 }, gemini: { open: false, training: true } });
+  assert.deepEqual(pickStaleMove(task({ trainOk: true }), r, FAILOVER_DEFAULTS, 12 * h, 12), { action: "move", to: "opencode" });
+  assert.equal(pickStaleMove(task({ trainOk: true }), r, FAILOVER_DEFAULTS, 12 * h - 1, 12).action, "stay", "not yet");
+  assert.equal(pickStaleMove(task({ trainOk: true }), rooms({ antigravity: { open: true, needsTap: true }, ghostcli: { open: false }, opencode: { open: false }, local: { open: true, needsTap: true } }), FAILOVER_DEFAULTS, 99 * h, 12).action, "stay", "only tap-only executors are open");
+});
+
+test("stale Run: off with 0, and private, security, hand-locked, running or over-moved tasks stay", () => {
+  const h = 3_600_000;
+  const r = rooms();
+  const t = task({ trainOk: true });
+  assert.equal(pickStaleMove(t, r, FAILOVER_DEFAULTS, 99 * h, 0).action, "stay");
+  for (const o of [{ sensitive: true }, { relayOk: false }, { trainOk: false }, { onlyThis: true }, { status: "running" as const }, { runBy: "opencode" as const }, { moves: MAX_QUOTA_MOVES }]) {
+    assert.equal(pickStaleMove({ ...t, ...o }, r, FAILOVER_DEFAULTS, 99 * h, 12).action, "stay", JSON.stringify(o));
+  }
+});
+
+test("staleRunHours: absent = 12, 0 or a bad value = off, capped at a week", () => {
+  assert.deepEqual([staleRunHours(undefined), staleRunHours(0), staleRunHours("x"), staleRunHours(-3), staleRunHours(6), staleRunHours(999)], [12, 0, 0, 0, 6, 168]);
 });

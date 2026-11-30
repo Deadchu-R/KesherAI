@@ -346,6 +346,8 @@ export const KesherConfigSchema = z.object({
         .optional(),
       // Hand partial work to the next agent (task-handoff.ts): on unless turned off.
       handoff: z.boolean().optional(),
+      // Hours an Antigravity task waits for the Run tap before it moves to an automatic executor (0 = off; absent: 12).
+      moveStaleHours: z.number().min(0).max(168).optional(),
       // The task dispatcher (dispatch-order.ts): queue order and "auto" routing; off = the order and routing from before it.
       dispatch: z
         .object({

@@ -298,6 +298,12 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
       }
       // Settings › Task inbox › "Hand partial work to the next agent" (task-handoff.ts; default on).
       if (typeof b.handoff === "boolean") cur.handoff = b.handoff;
+      // Settings › Task inbox › "Move tasks that wait for Run too long": hours (0 = off, at most one week).
+      if (b.moveStaleHours !== undefined) {
+        const n = Number(b.moveStaleHours);
+        if (!Number.isFinite(n) || n < 0 || n > 168) throw new Error("The wait before moving a task must be 0–168 hours (0 = off).");
+        cur.moveStaleHours = n;
+      }
       // GhostCLI (Settings › Task inbox card): on/off, the daily cap, the model order (only `ghostcli/…` ids), heavy tasks to it.
       if (b.ghostcli && typeof b.ghostcli === "object") {
         const o = b.ghostcli as Record<string, unknown>;

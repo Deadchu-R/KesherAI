@@ -669,6 +669,10 @@ export interface InboxMove {
   at: number;
   /** When the first executor is expected back (ms), when known. */
   back?: number;
+  /** Why it moved: absent = quota; `stale-run` = it waited too long for the user's Run tap. */
+  reason?: "stale-run";
+  /** With `stale-run`: the hours it had waited (the setting) when it moved. */
+  waitedHours?: number;
   /** Executors it was moved away from before `from` (it never moves back to any of them: no bouncing). */
   via?: Array<Exclude<InboxExecutor, "auto">>;
 }
@@ -710,6 +714,11 @@ export interface InboxSettings {
   failover?: Partial<import("./quota-failover.js").FailoverSettings>;
   /** Hand partial work to the next agent (task-handoff.ts; absent: on). */
   handoff?: boolean;
+  /**
+   * Hours an Antigravity task may wait for the user's Run tap before it moves to the next automatic executor (private
+   * and security tasks never move; absent: 12; 0: off). See `pickStaleMove` in quota-failover.ts.
+   */
+  moveStaleHours?: number;
   /** The task dispatcher: queue order and "auto" routing (dispatch-order.ts; absent: DISPATCH_CONFIG_DEFAULTS). */
   dispatch?: Partial<import("./dispatch-order.js").DispatchConfig>;
   /** Research → tasks loop: tasks from research reports fill the Antigravity and local lines by themselves (default on). */

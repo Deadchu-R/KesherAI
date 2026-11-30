@@ -1031,3 +1031,40 @@ test("CI fix (autonomy.ts): a done, pushed task goes back once to its executor w
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("stale Run: an Antigravity task that waits over 12 h for the Run tap moves to an automatic executor with a history line and no notice; private, early, hand-locked and 'off' ones stay", async () => {
+  const H = 3_600_000;
+  const tasks = { "c-20261130-01": TASK("c-20261130-01", "antigravity"), "c-20261130-02": TASK("c-20261130-02", "antigravity").replace("risk: medium", "risk: high"), "c-20261130-03": TASK("c-20261130-03", "antigravity", "only_this: true\n") };
+  const settings = { opencode: { enabled: true, useFree: false, useRelay: false, dailyCap: 60 } };
+  const cases: Array<{ name: string; extra: Record<string, unknown>; hours: number; moved: string[] }> = [
+    { name: "before the threshold", extra: {}, hours: 11, moved: [] },
+    { name: "after the threshold", extra: {}, hours: 13, moved: ["c-20261130-01"] },
+    { name: "off with 0", extra: { moveStaleHours: 0 }, hours: 40, moved: [] },
+    { name: "own threshold of 2 h", extra: { moveStaleHours: 2 }, hours: 3, moved: ["c-20261130-01"] },
+  ];
+  for (const c of cases) {
+    const { root, repo } = await setup(tasks);
+    const { coder } = fakeCoder({ listed: ["opencode-go/mimo-v2.6-pro"] });
+    let clock = Date.now();
+    const { inbox, notes } = inboxFor(repo, root, coder, { ...settings, ...c.extra }, () => clock);
+    try {
+      await inbox.sync();
+      clock += c.hours * H;
+      await inbox.sync();
+      await inbox.idle();
+      for (const id of Object.keys(tasks)) {
+        const t = await inbox.task(id);
+        const moved = t.movedFrom?.reason === "stale-run";
+        assert.equal(moved, c.moved.includes(id), `${c.name}: ${id}`);
+        if (moved) {
+          assert.equal(t.movedFrom?.from, "antigravity");
+          assert.notEqual(t.runBy, "antigravity");
+          assert.ok((t.movedFrom?.waitedHours ?? 0) > 0, "the page's history line (it outlives the run, unlike the watch log)");
+        } else assert.equal(t.runBy, "antigravity", `${c.name}: ${id} stays`);
+      }
+      assert.equal(notes.filter((n) => /moved/i.test(n)).length, 0, `${c.name}: no notice for a move`);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+});
