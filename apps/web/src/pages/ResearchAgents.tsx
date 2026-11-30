@@ -7,7 +7,9 @@
  * report from the chat; the tool-based prompt (`kesher_next_research`) stays for a manual chat with the connector on.
  * This card shows each agent's two prompts to copy once (the pull address needs the connector's address on this PC:
  * pasted here once when it is not known), the slots (idle / working on <title> since / last submitted), the agents' settings (on,
- * how many, lease hours) and the queue, which the owner reorders, pauses or removes items from. Every action
+ * how many, lease hours) and the queue, which the owner reorders, pauses or removes items from. Each agent also has
+ * batch versions of both prompts (3 researches in one chat: the link's `?n=3`, or one pull with count 3 and one submit
+ * with `reports`), so one Gemini chat does several researches with fewer approvals and pastes. Every action
  * is the page's own API call (routes/gemini-reader.ts); nothing goes through the chat.
  */
 import { useEffect, useState } from "react";
@@ -23,7 +25,7 @@ interface QueueItem { id: number; title: string; topic: string; state: ItemState
 /** What `GET /api/gemini-reader/agents` answers. */
 /** The queue's own refill (core research-refill.ts): when fewer than `low` wait, new research up to `fill`, `dailyCap` a day. */
 interface Refill { on: boolean; addedToday: number; dailyCap: number; low: number; fill: number; nextAt: number }
-export interface AgentQueueView { on: boolean; agents: number; leaseHours: number; everyHours: number; slots: Slot[]; queue: QueueItem[]; removed: Array<{ id: number; title: string }>; prompts: Array<{ agent: string; prompt?: string; manual: string }>; addressKnown: boolean; refill: Refill }
+export interface AgentQueueView { on: boolean; agents: number; leaseHours: number; everyHours: number; slots: Slot[]; queue: QueueItem[]; removed: Array<{ id: number; title: string }>; prompts: Array<{ agent: string; prompt?: string; manual: string; batch?: string; manualBatch?: string }>; addressKnown: boolean; refill: Refill }
 
 const STATE: Record<ItemState, [string, string]> = { waiting: ["ממתין", "Waiting"], paused: ["מושהה", "Paused"], working: ["בעבודה", "Working"], held: ["נעצר בבדיקת פרטיות", "Held by the privacy scan"] };
 
@@ -53,8 +55,8 @@ export function ResearchAgents() {
           <span className={`tinbox-chip${v.on ? " research-st-done" : ""}`}>{v.on ? L(`פועלים · ${working}/${v.agents} בעבודה`, `On · ${working}/${v.agents} working`) : L("כבויים", "Off")}</span>
         </summary>
         <p className="small muted">{L(
-          "כל סוכן הוא פעולה מתוזמנת חוזרת ב-Gemini: היא פותחת את הקישור של הסוכן, מקבלת את המחקר הבא בתור, חוקרת וכותבת את כל הדוח בצ'אט, ו-KesherAI קורא אותו משם (בלי לכתוב ל-Gemini). היא רצה פעם ביום (A ב-02:00, B ב-08:00, C ב-14:00, D ב-20:00) וחוזרת עד 3 פעמים בריצה, ועוצרת מוקדם כשהתור ריק. מעתיקים פעם אחת לכל סוכן לצ'אט Gemini חדש. בפעולות מתוזמנות אין ל-Gemini את המחבר KesherAI, ולכן הקישור; ההנחיה עם המחבר נשארת לצ'אט ידני.",
-          "Each agent is a recurring Gemini scheduled action: it opens the agent's link, gets the next research in the queue, researches it and writes the whole report in the chat, and KesherAI reads it from there (it never types into Gemini). It runs once a day (A 02:00, B 08:00, C 14:00, D 20:00), repeating up to 3 times per run and stopping early when the queue is empty. Copy it once per agent into a new Gemini chat. Scheduled runs have no KesherAI connector in Gemini, hence the link; the connector prompt stays for a manual chat.",
+          "כל סוכן הוא פעולה מתוזמנת חוזרת ב-Gemini: היא פותחת את הקישור של הסוכן, מקבלת את המחקר הבא בתור, חוקרת וכותבת את כל הדוח בצ'אט, ו-KesherAI קורא אותו משם (בלי לכתוב ל-Gemini). היא רצה פעם ביום (A ב-02:00, B ב-08:00, C ב-14:00, D ב-20:00) וחוזרת עד 3 פעמים בריצה, ועוצרת מוקדם כשהתור ריק. מעתיקים פעם אחת לכל סוכן לצ'אט Gemini חדש. בפעולות מתוזמנות אין ל-Gemini את המחבר KesherAI, ולכן הקישור; ההנחיה עם המחבר נשארת לצ'אט ידני. גרסאות האצווה עושות 3 מחקרים בצ'אט אחד (כל אחד דוח מלא משלו), ובצ'אט ידני שולחות את כולם פעם אחת בסוף.",
+          "Each agent is a recurring Gemini scheduled action: it opens the agent's link, gets the next research in the queue, researches it and writes the whole report in the chat, and KesherAI reads it from there (it never types into Gemini). It runs once a day (A 02:00, B 08:00, C 14:00, D 20:00), repeating up to 3 times per run and stopping early when the queue is empty. Copy it once per agent into a new Gemini chat. Scheduled runs have no KesherAI connector in Gemini, hence the link; the connector prompt stays for a manual chat. The batch versions do 3 researches in one chat (each its own full report), with one send at the end in a manual chat.",
         )}</p>
         <div className="row wrap research-agents-settings">
           <label className="row small">
@@ -118,6 +120,11 @@ export function ResearchAgents() {
                 <span className="small muted">{s.lastSubmitAt ? `${L("נשלח לאחרונה:", "Last submitted:")} ${time(s.lastSubmitAt)}${s.lastTitle ? ` · ${s.lastTitle}` : ""}` : L("עוד לא שלח מחקר", "No research sent yet")}</span>
                 <button type="button" disabled={!p?.prompt} onClick={() => p?.prompt && copy(p.prompt)} title={p?.prompt ? L("פעולה מתוזמנת בלי כלים: פותחת את הקישור של הסוכן וכותבת את הדוח בצ'אט", "Scheduled action without tools: opens the agent's link and writes the report in the chat") : L("הדביקו קודם את כתובת המחבר", "Paste the connector address first")}>📋 {L("העתק פעולה מתוזמנת", "Copy scheduled action")}</button>
                 <button type="button" className="chip-text small" onClick={() => p && copy(p.manual)} title={p?.manual}>{L("צ'אט ידני (עם האפליקציה KesherAI)", "Manual chat (with the KesherAI app)")}</button>
+                <div className="row wrap research-agent-batch">
+                  <span className="small muted">{L("כמה מחקרים בצ'אט אחד:", "Several researches in one chat:")}</span>
+                  <button type="button" className="chip-text small" disabled={!p?.batch} onClick={() => p?.batch && copy(p.batch)} title={p?.batch ?? L("הדביקו קודם את כתובת המחבר", "Paste the connector address first")}>📋 {L("מתוזמנת · 3 מחקרים", "Scheduled · 3 researches")}</button>
+                  <button type="button" className="chip-text small" disabled={!p?.manualBatch} onClick={() => p?.manualBatch && copy(p.manualBatch)} title={p?.manualBatch}>📋 {L("ידני · 3 מחקרים, שליחה אחת", "Manual · 3 researches, one send")}</button>
+                </div>
               </div>
             );
           })}

@@ -354,3 +354,91 @@ test("pull address: the PC's reader marks a research done through its outbox; th
   assert.equal((await pullGet(hub, `/g/${made.secret}/A`)).text.split("\n")[0], "KESHER-RESEARCH-ID: 13");
   assert.match((await pullGet(hub, `/g/${made.secret}/B`)).text, /^idle: /, "done is not handed out again");
 });
+
+const three = () => outbox({ agents: 2, items: [12, 13, 14].map((n) => ({ id: String(n), title: `KesherAI#${n} T${n}`, prompt: `KesherAI#${n} T${n}\n\nResearch topic: T${n}` })) });
+
+test("batch pull: count leases up to N to one agent, a repeat gives the same ones back first, bad counts are refused", async () => {
+  const { hub, store, pair } = await setup();
+  const pc = await pair("pc", "Desk");
+  const made = await hub.geminiConnector(pc.token, { action: "create" });
+  assert.ok(!isHubError(made) && made.secret);
+  const path = `${GEMINI_PATH}/${made.secret}`;
+  const next = async (args: Record<string, unknown>) => (await rpc(hub, path, "tools/call", { name: "kesher_next_research", arguments: args })).data.result as { isError?: boolean; structuredContent?: { items?: Array<{ id: string; prompt: string }>; id?: string; idle?: boolean; text?: string }; content: Array<{ text: string }> };
+  await sendOutbox(hub, pc, three());
+
+  const a = await next({ agent: "A", count: 2 });
+  assert.deepEqual(a.structuredContent?.items?.map((i) => i.id), ["12", "13"]);
+  assert.match(a.structuredContent?.text ?? "", /separate, complete report: no merging, no shortening[\s\S]*kesher_submit_research once with agent "A" and reports/);
+  assert.match(a.structuredContent!.items![0]!.prompt, /title exactly "KesherAI#12 T12" and research_id "12"/);
+  assert.doesNotMatch(a.structuredContent!.items![0]!.prompt, /Then stop/, "a batch item does not say submit now");
+  // Idempotent: the same call gives the same leases back; a larger count adds the next one after them.
+  assert.deepEqual((await next({ agent: "A", count: 2 })).structuredContent?.items?.map((i) => i.id), ["12", "13"]);
+  assert.deepEqual((await next({ agent: "A", count: 3 })).structuredContent?.items?.map((i) => i.id), ["12", "13", "14"]);
+  // A single pull keeps its old shape and gives A's oldest lease; B has nothing left.
+  assert.equal((await next({ agent: "A" })).structuredContent?.id, "12");
+  assert.equal((await next({ agent: "B", count: 3 })).structuredContent?.idle, true);
+  for (const count of [0, 6, 1.5, "x"]) assert.equal((await next({ agent: "A", count })).isError, true, `count ${String(count)}`);
+  const events = await leaseEvents(store, pc);
+  assert.deepEqual(events.map((e) => [e.event, e.agent, e.id]), [["leased", "A", "12"], ["leased", "A", "13"], ["leased", "A", "14"], ["idle", "B", undefined]]);
+});
+
+test("batch pull address: ?n=3 gives up to 3 prompts, each with its own id line, the same leases again; a bad n is refused", async () => {
+  const { hub, pair } = await setup();
+  const pc = await pair("pc", "Desk");
+  const made = await hub.geminiConnector(pc.token, { action: "create" });
+  assert.ok(!isHubError(made) && made.secret);
+  await sendOutbox(hub, pc, three());
+  const a = await pullGet(hub, `/g/${made.secret}/A?n=3`);
+  assert.equal(a.status, 200);
+  assert.match(a.text, /^KesherAI research batch for agent A: 3 researches\./);
+  assert.deepEqual(a.text.split("\n").filter((l) => l.startsWith("KESHER-RESEARCH-ID:")), ["KESHER-RESEARCH-ID: 12", "KESHER-RESEARCH-ID: 13", "KESHER-RESEARCH-ID: 14"]);
+  assert.match(a.text, /no merging, no shortening/);
+  assert.equal((await pullGet(hub, `/g/${made.secret}/A?n=3`)).text, a.text, "a repeat gives the same batch");
+  assert.match((await pullGet(hub, `/g/${made.secret}/B?n=3`)).text, /^idle: /);
+  assert.equal((await pullGet(hub, `/g/${made.secret}/A?n=9`)).status, 400);
+  // n=1 (or none) is the single prompt, without the batch header.
+  assert.equal((await pullGet(hub, `/g/${made.secret}/A?n=1`)).text.split("\n")[0], "KESHER-RESEARCH-ID: 12");
+});
+
+test("batch submit: reports in one call, each sent and leased on its own, per-item results, duplicates and bad entries in words", async () => {
+  const { hub, store, pair } = await setup();
+  const pc = await pair("pc", "Desk");
+  const made = await hub.geminiConnector(pc.token, { action: "create" });
+  assert.ok(!isHubError(made) && made.secret);
+  const path = `${GEMINI_PATH}/${made.secret}`;
+  await sendOutbox(hub, pc, three());
+  await rpc(hub, path, "tools/call", { name: "kesher_next_research", arguments: { agent: "A", count: 3 } });
+  const submit = async (args: Record<string, unknown>) => (await rpc(hub, path, "tools/call", { name: "kesher_submit_research", arguments: args })).data.result as { isError?: boolean; structuredContent?: { ok?: boolean; results?: Array<Record<string, unknown>> }; content: Array<{ text: string }> };
+  const report = (n: number, over: Record<string, unknown> = {}) => submission({ title: `KesherAI#${n} T${n}`, report_markdown: `# T${n}\n\nFindings ${n}.`, research_id: String(n), ...over });
+
+  // The whole call is refused: mixed with single fields, too many, or empty.
+  assert.equal((await submit({ ...submission(), reports: [report(12)] })).isError, true);
+  assert.match((await submit({ agent: "A", reports: [1, 2, 3, 4, 5, 6].map((n) => report(n)) })).content[0]!.text, /At most 5 reports/);
+  assert.equal((await submit({ reports: [] })).isError, true);
+
+  const r = await submit({ agent: "A", reports: [report(12), report(13, { sources: [{ title: "x", url: "ftp://bad" }] }), report(14), report(12)] });
+  assert.ok(!r.isError);
+  const res = r.structuredContent!.results!;
+  assert.deepEqual(res.map((x) => [x.research_id, x.ok, x.duplicate ?? null]), [["12", true, false], ["13", false, null], ["14", true, false], ["12", true, true]]);
+  assert.match(String(res[1]!.error), /^reports\[1\]: sources\[0\]\.url/);
+  assert.match(r.content[0]!.text, /^3 of 4 reports accepted\. Fix the ones not sent/);
+  assert.match(r.content[0]!.text, /4\. Already received/);
+  // Each report went to the PC on its own, with the agent from the top level; 13 is still leased to A.
+  const parts = await Promise.all(store.queued(pc.id).filter((q) => q.kind === "research_part").map((q) => openEnvelope(JSON.parse(q.env) as SealedEnvelope, pc.keys.privateKey, pc.hubKey)));
+  assert.equal(parts.length, 2);
+  const back = await unpackResearch(parts.slice(0, 1).map((p) => (p.type === "research_part" ? p.data : "")));
+  assert.deepEqual([back?.research_id, back?.agent], ["12", "A"]);
+  const events = await leaseEvents(store, pc);
+  assert.deepEqual(events.filter((e) => e.event === "done").map((e) => e.id), ["12", "14"]);
+  // The same batch again: every item "already received"; all failing is an error the model reads.
+  const again = await submit({ agent: "A", reports: [report(12), report(14)] });
+  assert.ok(!again.isError && again.content[0]!.text.includes("2 of 2 reports accepted"));
+  assert.deepEqual(again.structuredContent!.results!.map((x) => x.duplicate), [true, true]);
+  const bad = await submit({ agent: "B", reports: [report(13)] });
+  assert.equal(bad.isError, true);
+  assert.match(bad.content[0]!.text, /leased to agent A/);
+  // A batch body over the single limit (two reports near the per-report cap) still fits the batch limit.
+  const big = "x".repeat(190_000);
+  const ok = await submit({ agent: "A", reports: [report(13, { report_markdown: big }), report(15, { research_id: undefined, title: "Other", report_markdown: `${big}y` })] });
+  assert.ok(!ok.isError, ok.content[0]!.text);
+});

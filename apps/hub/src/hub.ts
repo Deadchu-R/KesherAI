@@ -33,7 +33,7 @@ import {
   unpackJson,
   parseOutbox,
   applyOutbox,
-  pullNext,
+  pullBatch,
   closeLease,
   agentOf,
   AGENT_LIMITS,
@@ -41,6 +41,7 @@ import {
   type AgentHubState,
   type LeaseEvent,
   type PullAnswer,
+  type PullItem,
   type PullFormat,
   toB64url,
   fromB64url,
@@ -1706,14 +1707,17 @@ export class Hub {
   async submitResearch(sub: ResearchSubmission): Promise<GeminiSubmitResult> {
     // A research agent's submission (research-agents.ts) closes its lease; a lease of another agent cannot be closed.
     let closed: { state: AgentHubState; events: LeaseEvent[] } | undefined;
+    let wasDone = false;
     if (sub.research_id) {
       const st = this.agentState();
+      wasDone = st.done.includes(sub.research_id) && !st.leases[sub.research_id];
       const c = closeLease(st, sub.research_id, agentOf(sub.agent, AGENT_LIMITS.agentsMax), this.now());
       if ("error" in c) return { error: c.error };
       closed = c;
     }
     const r = await this.sealToGeminiPc("research", await researchKey(sub), () => packResearch(sub), "The submission is too big even packed; shorten the report.");
-    if (closed && !("error" in r)) {
+    // A repeat of a research already done changes nothing (no second "finished" note on the PC).
+    if (closed && !("error" in r) && !(r.duplicate && wasDone)) {
       this.saveAgentState(closed.state);
       await this.sealLeaseEvents(closed.events);
     }
@@ -1830,27 +1834,42 @@ export class Hub {
 
   /**
    * The Gemini connector's `kesher_next_research`: the next prompt of the PC's outbox, leased to this agent (or the one
-   * it already holds), or `{idle: true}`. Rate limited (30 an hour, all agents); every lease change is sealed to the PC.
+   * it already holds), or `{idle: true}` ({@link nextResearchBatch} with a count of 1).
    *
    * @param agentArg - The `agent` argument (one letter of the agents in use).
-   * @param format - "text" for the plain-text pull address (`GET /g/<secret>/<agent>`; the report goes into the chat),
-   *   else the tool's prompt. The lease is the same either way.
+   * @param format - "text" for the plain-text pull address, else the tool's prompt.
    * @returns The answer, or an error in words.
    */
   async nextResearch(agentArg: unknown, format: PullFormat = "tool"): Promise<PullAnswer | { error: string }> {
+    const r = await this.nextResearchBatch(agentArg, format, 1);
+    return "items" in r ? r.items[0]! : r;
+  }
+
+  /**
+   * `kesher_next_research` with `count` (and the pull address's `?n=`): up to `count` prompts of the PC's outbox, leased
+   * to this agent; the ones it already holds come back first (research-agents.ts `pullBatch`). Rate limited per call
+   * (30 calls an hour, all agents); every lease change is sealed to the PC.
+   *
+   * @param agentArg - The `agent` argument (one letter of the agents in use).
+   * @param format - "text" for the plain-text pull address (`GET /g/<secret>/<agent>`; the reports go into the chat),
+   *   else the tool's prompts. The leases are the same either way.
+   * @param count - How many prompts at most (checked by the caller: 1 to 5).
+   * @returns The items (at least one), `{idle: true}`, or an error in words.
+   */
+  async nextResearchBatch(agentArg: unknown, format: PullFormat, count: number): Promise<{ items: PullItem[] } | { idle: true } | { error: string }> {
     if (this.paused) return { error: "The hub is paused." };
     const row = this.geminiRow();
     if (!row || !this.store.device(row.deviceId)) return { error: "The Gemini connector is not set up (KesherAI › Settings › Kesher Cloud › Connect Gemini)." };
     const st = this.agentState();
-    const count = st.outbox?.agents ?? AGENT_LIMITS.agentsDefault;
-    const agent = agentOf(agentArg, count);
-    if (!agent) return { error: `agent must be one letter from A to ${String.fromCharCode(64 + count)} (KesherAI › Tasks › Research › Agents).` };
+    const agents = st.outbox?.agents ?? AGENT_LIMITS.agentsDefault;
+    const agent = agentOf(agentArg, agents);
+    if (!agent) return { error: `agent must be one letter from A to ${String.fromCharCode(64 + agents)} (KesherAI › Tasks › Research › Agents).` };
     if (!this.limits.take(`researchPull:${row.deviceId}`, LIMITS.researchPull)) return { error: "Too many kesher_next_research calls in an hour; try again later." };
-    const r = pullNext(st, agent, this.now(), format);
+    const r = pullBatch(st, agent, this.now(), count, format);
     this.saveAgentState(r.state);
     await this.sealLeaseEvents(r.events);
     this.audit(format === "text" ? "gemini-pull-text" : "mcp-kesher_next_research", { deviceId: row.deviceId });
-    return r.answer;
+    return r.items.length ? { items: r.items } : { idle: true };
   }
 
   // ---- upkeep ----

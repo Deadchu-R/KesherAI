@@ -10,6 +10,35 @@ import { libraryEntry } from "./research-status.js";
 
 const body = (topic: string) => `What each competitor does for ${topic}, and the plan.\n${"More findings about the subject. ".repeat(8)}\nTasks\nS — Build the ${topic} part — How to check it is done: it works.`;
 
+test("agent chats: a batch answer (?n=3) with several reports is split into one report per id, each kept whole", () => {
+  const text = [
+    "KesherAI agent B",
+    "You said",
+    "Schedule this task: run it every day at 08:00 (Israel time). Title each chat exactly: KesherAI agent B. Open this link: https://hub.example/g/x/B?n=3 .",
+    "Gemini said",
+    "Here are the 3 researches, one after another.",
+    "KesherAI#21 Voice cloning",
+    "KESHER-RESEARCH-ID: 21",
+    body("voice"),
+    "==========",
+    "**KesherAI#22 Offline maps**",
+    "**KESHER-RESEARCH-ID: 22**",
+    body("maps"),
+    "---",
+    "### KesherAI#23 Model routing",
+    "`KESHER-RESEARCH-ID: 23`",
+    body("routing"),
+    "All three reports are complete.",
+  ].join("\n");
+  const r = agentReports(text);
+  assert.deepEqual(r.map((x) => [x.id, x.title]), [[21, "KesherAI#21 Voice cloning"], [22, "KesherAI#22 Offline maps"], [23, "KesherAI#23 Model routing"]]);
+  for (const [i, topic] of ["voice", "maps", "routing"].entries()) {
+    assert.match(r[i]!.report, new RegExp(`Build the ${topic} part`), `report ${i} is whole`);
+    for (const other of ["voice", "maps", "routing"].filter((t) => t !== topic)) assert.doesNotMatch(r[i]!.report, new RegExp(`Build the ${other} part`), `report ${i} holds only its own research`);
+  }
+  assert.doesNotMatch(r[0]!.report, /Here are the 3/, "the preface is not part of a report");
+});
+
 test("agent chats: reports are found by their title line or id line; a preface, the next run's prompt and sidebar titles are not reports", () => {
   const text = [
     "KesherAI agent A",
@@ -102,13 +131,39 @@ test("agent chats: the scheduled action opens the agent's pull address once the 
     assert.equal(v.addressKnown, false);
     assert.equal(v.prompts[0]!.prompt, undefined);
     assert.match(v.prompts[0]!.manual, /kesher_next_research with agent "A"/);
+    assert.equal(v.prompts[0]!.batch, undefined);
+    assert.match(v.prompts[0]!.manualBatch, /kesher_next_research with agent "A" and count 3\..*kesher_submit_research once with agent "A" and reports/);
     await assert.rejects(s.reader.configureAgents({ address: "https://evil.example/other" }), /connector address/);
     const secret = "s".repeat(43);
     v = await s.reader.configureAgents({ address: `https://hub.example/mcp/gemini/${secret}` });
     assert.equal(v.addressKnown, true);
     assert.match(v.prompts[1]!.prompt!, new RegExp(`Title each chat exactly: KesherAI agent B\\. Open this link: https://hub\\.example/g/${secret}/B \\. .*write the WHOLE report here in this chat.*If the link says idle, reply only "idle"\\. Then do it again up to 3 times`));
+    assert.match(v.prompts[1]!.batch!, new RegExp(`Open this link: https://hub\\.example/g/${secret}/B\\?n=3 \\. It gives up to 3 researches\\.`));
     await s.reader.connectorAddress(undefined);
     assert.equal((await s.reader.agentQueue()).addressKnown, false, "revoke forgets it");
+  } finally {
+    await rm(s.root, { recursive: true, force: true });
+  }
+});
+
+test("agent chats: a batch answer is saved as separate researches, each prompt done once", async () => {
+  const s = await setup();
+  try {
+    const ps = [await s.reader.makePrompt({ topic: "voice mode" }), await s.reader.makePrompt({ topic: "sync engine" }), await s.reader.makePrompt({ topic: "model routing" })];
+    await s.reader.configureAgents({ on: true, agents: 2, refill: false });
+    await s.reader.leaseEvents(ps.map((p) => ({ event: "leased" as const, agent: "B", id: String(p.id), title: p.title, at: 1, until: Date.parse("2026-11-30T15:00:00Z") })));
+    const topics = ["voice", "sync", "routing"];
+    s.chat(["You said", "Open this link: https://hub.example/g/x/B?n=3", "Gemini said", "Here are the 3 reports.", ...ps.flatMap((p, i) => [p.title, `KESHER-RESEARCH-ID: ${p.id}`, body(topics[i]!), "=========="])].join("\n"));
+    const v = await s.reader.runNow();
+    assert.equal(v.results.length, 3, v.lastNote);
+    for (const p of ps) assert.equal(v.requests[String(p.id)]!.status, "done");
+    const files = (await readdir(join(s.proj, "docs", "research"))).sort();
+    assert.equal(files.length, 3);
+    const texts = await Promise.all(files.map((f) => readFile(join(s.proj, "docs", "research", f), "utf8")));
+    for (const t of topics) assert.equal(texts.filter((x) => x.includes(`Build the ${t} part`)).length, 1, `${t} is in exactly one file`);
+    assert.deepEqual([...(await s.reader.researchOutbox()).done!].sort(), ps.map((p) => String(p.id)).sort());
+    await s.reader.runNow();
+    assert.equal((await readdir(join(s.proj, "docs", "research"))).length, 3, "read again: nothing saved twice");
   } finally {
     await rm(s.root, { recursive: true, force: true });
   }

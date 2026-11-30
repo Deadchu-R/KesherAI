@@ -27,8 +27,12 @@ export const RESEARCH_LIMITS = {
   checkChars: 500,
   /** The optional "Language and weight" part (docs/AGENTS.md, research rule). */
   weightChars: 20_000,
-  /** The largest request body the hub reads on the Gemini address, in characters. */
+  /** The largest body of one report's call, in characters (also bounds what one packed report may unpack to). */
   bodyChars: 256 * 1024,
+  /** Reports one batch call (`reports: […]`) may carry; each keeps the limits above. */
+  batchReports: 5,
+  /** The largest request body the hub reads on the Gemini address for a batch, in characters. */
+  batchBodyChars: 600 * 1024,
   /** One packed part (base64url characters): sealed, it stays under the envelope's 16 K ciphertext limit. */
   partChars: 9000,
   /** The most parts one submission may take. */
@@ -55,34 +59,52 @@ export interface ResearchSubmission {
   agent?: string;
 }
 
-/** The MCP tool's input schema (JSON Schema), with the limits above. */
+/** One report's fields (JSON Schema properties), with the limits above: the single call's and each batch entry's. */
+const REPORT_PROPERTIES = {
+  title: { type: "string", description: `The research's title (up to ${RESEARCH_LIMITS.titleChars} characters).`, maxLength: RESEARCH_LIMITS.titleChars },
+  report_markdown: { type: "string", description: `The whole report in Markdown (up to ${RESEARCH_LIMITS.reportChars} characters).`, maxLength: RESEARCH_LIMITS.reportChars },
+  sources: {
+    type: "array",
+    description: "The public sources the report used.",
+    maxItems: RESEARCH_LIMITS.sources,
+    items: { type: "object", properties: { title: { type: "string", maxLength: RESEARCH_LIMITS.sourceTitleChars }, url: { type: "string", description: "An http(s) address.", maxLength: RESEARCH_LIMITS.urlChars } }, required: ["title", "url"], additionalProperties: false },
+  },
+  tasks: {
+    type: "array",
+    description: "Concrete, buildable tasks from the report: size S (an hour), M (a day) or L (several days), the task in one sentence, and how to check it is done.",
+    maxItems: RESEARCH_LIMITS.tasks,
+    items: {
+      type: "object",
+      properties: { size: { type: "string", enum: ["S", "M", "L"] }, task: { type: "string", maxLength: RESEARCH_LIMITS.taskChars }, done_check: { type: "string", maxLength: RESEARCH_LIMITS.checkChars } },
+      required: ["size", "task", "done_check"],
+      additionalProperties: false,
+    },
+  },
+  language_and_weight: { type: "string", description: "Optional: for each part, the language or runtime that runs fastest and lightest on the PC, the gain, the cost and what to measure first.", maxLength: RESEARCH_LIMITS.weightChars },
+  research_id: { type: "string", description: "Only when kesher_next_research gave the prompt: its research_id.", maxLength: 64 },
+  agent: { type: "string", description: "Only when kesher_next_research gave the prompt: the agent letter (A-H) that asked for it.", maxLength: 1 },
+} as const;
+
+/** One report's required fields. */
+const REPORT_REQUIRED = ["title", "report_markdown", "sources", "tasks"] as const;
+
+/**
+ * The MCP tool's input schema (JSON Schema), with the limits above: one report's fields, or `reports` with up to
+ * {@link RESEARCH_LIMITS.batchReports} of them (a batch in one call, one approval). Which one is checked by
+ * {@link parseResearchCall} (no `anyOf`: not every MCP client reads it), so nothing is listed as required here.
+ */
 export const RESEARCH_INPUT_SCHEMA = {
   type: "object",
+  description: `Either one report (title, report_markdown, sources, tasks, …) or a batch: reports with up to ${RESEARCH_LIMITS.batchReports} full reports (and agent once). Not both.`,
   properties: {
-    title: { type: "string", description: `The research's title (up to ${RESEARCH_LIMITS.titleChars} characters).`, maxLength: RESEARCH_LIMITS.titleChars },
-    report_markdown: { type: "string", description: `The whole report in Markdown (up to ${RESEARCH_LIMITS.reportChars} characters).`, maxLength: RESEARCH_LIMITS.reportChars },
-    sources: {
+    ...REPORT_PROPERTIES,
+    reports: {
       type: "array",
-      description: "The public sources the report used.",
-      maxItems: RESEARCH_LIMITS.sources,
-      items: { type: "object", properties: { title: { type: "string", maxLength: RESEARCH_LIMITS.sourceTitleChars }, url: { type: "string", description: "An http(s) address.", maxLength: RESEARCH_LIMITS.urlChars } }, required: ["title", "url"], additionalProperties: false },
+      description: `A batch (kesher_next_research with count): one entry per research, each its own full report (no merging, no shortening), up to ${RESEARCH_LIMITS.batchReports}. Each entry has research_id, title, report_markdown, sources and tasks.`,
+      maxItems: RESEARCH_LIMITS.batchReports,
+      items: { type: "object", properties: REPORT_PROPERTIES, required: REPORT_REQUIRED, additionalProperties: false },
     },
-    tasks: {
-      type: "array",
-      description: "Concrete, buildable tasks from the report: size S (an hour), M (a day) or L (several days), the task in one sentence, and how to check it is done.",
-      maxItems: RESEARCH_LIMITS.tasks,
-      items: {
-        type: "object",
-        properties: { size: { type: "string", enum: ["S", "M", "L"] }, task: { type: "string", maxLength: RESEARCH_LIMITS.taskChars }, done_check: { type: "string", maxLength: RESEARCH_LIMITS.checkChars } },
-        required: ["size", "task", "done_check"],
-        additionalProperties: false,
-      },
-    },
-    language_and_weight: { type: "string", description: "Optional: for each part, the language or runtime that runs fastest and lightest on the PC, the gain, the cost and what to measure first.", maxLength: RESEARCH_LIMITS.weightChars },
-    research_id: { type: "string", description: "Only when kesher_next_research gave the prompt: its research_id.", maxLength: 64 },
-    agent: { type: "string", description: "Only when kesher_next_research gave the prompt: the agent letter (A-H) that asked for it.", maxLength: 1 },
   },
-  required: ["title", "report_markdown", "sources", "tasks"],
   additionalProperties: false,
 } as const;
 
@@ -158,6 +180,43 @@ export function parseResearchSubmission(x: unknown): { ok: true; value: Research
     ok: true,
     value: { title: line(a.title), report_markdown: a.report_markdown.replace(CONTROL, " ").trim(), sources, tasks, ...(weight ? { language_and_weight: weight } : {}), ...lease },
   };
+}
+
+/** A checked `kesher_submit_research` call: one report, or a batch with each entry checked on its own. */
+export type ResearchCall =
+  | { ok: true; single: ResearchSubmission }
+  | { ok: true; batch: Array<{ ok: true; value: ResearchSubmission } | { ok: false; error: string; research_id?: string; title?: string }> }
+  | { ok: false; error: string };
+
+/**
+ * Checks a `kesher_submit_research` call: today's single report ({@link parseResearchSubmission}), or `reports: […]`
+ * (up to {@link RESEARCH_LIMITS.batchReports}) with an optional top-level `agent` that each entry without its own
+ * takes. Each entry is checked on its own, with every per-report limit, so one bad entry does not stop the others.
+ *
+ * @param x - The tool's arguments (untrusted).
+ * @returns The single report, the batch's entries (each checked or an error in words), or an error for the whole call.
+ */
+export function parseResearchCall(x: unknown): ResearchCall {
+  if (!x || typeof x !== "object" || Array.isArray(x)) return { ok: false, error: "The arguments must be an object." };
+  const a = x as Record<string, unknown>;
+  if (!("reports" in a)) {
+    const one = parseResearchSubmission(a);
+    return one.ok ? { ok: true, single: one.value } : one;
+  }
+  const extra = Object.keys(a).find((k) => k !== "reports" && k !== "agent");
+  if (extra) return { ok: false, error: `Send either one report's fields or reports (with agent), not both: "${extra.slice(0, 40)}" is not allowed next to reports.` };
+  if (!Array.isArray(a.reports) || !a.reports.length) return { ok: false, error: "reports must be a list of reports (at least one)." };
+  if (a.reports.length > RESEARCH_LIMITS.batchReports) return { ok: false, error: `At most ${RESEARCH_LIMITS.batchReports} reports in one call; send the rest in another call.` };
+  if (a.agent !== undefined && (typeof a.agent !== "string" || !/^[A-Ha-h]$/.test(a.agent.trim()))) return { ok: false, error: "agent must be one letter, A to H." };
+  const batch = a.reports.map((r, i) => {
+    const o = r && typeof r === "object" && !Array.isArray(r) ? (r as Record<string, unknown>) : undefined;
+    const one = parseResearchSubmission(o && a.agent !== undefined && o.agent === undefined ? { ...o, agent: a.agent } : (o ?? r));
+    if (one.ok) return one;
+    const id = typeof o?.research_id === "string" && /^[\w-]{1,64}$/.test(o.research_id) ? o.research_id : undefined;
+    const title = typeof o?.title === "string" ? line(o.title).slice(0, RESEARCH_LIMITS.titleChars) : undefined;
+    return { ok: false as const, error: `reports[${i}]: ${one.error}`, ...(id ? { research_id: id } : {}), ...(title ? { title } : {}) };
+  });
+  return { ok: true, batch };
 }
 
 /**

@@ -5455,6 +5455,7 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .research-agent-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
 .research-agent { gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 .research-agent-working { border-inline-start: 3px solid var(--accent); }
+.research-agent-batch { gap: 2px 8px; border-top: 1px solid var(--border); padding-top: 4px; }
 .research-queue { list-style: none; margin: 0; padding: 0; gap: 6px; }
 .research-queue-item { gap: 6px; min-width: 0; overflow-wrap: anywhere; padding-block: 8px; }
 /* The title takes the row's remaining width (never squeezed to a sliver, which wrapped one letter per line on a phone):

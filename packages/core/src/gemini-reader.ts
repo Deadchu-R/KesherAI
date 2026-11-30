@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { appendFile, mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
-import { agentChatLetter, agentLetters, AGENT_LIMITS, findLeaks, looksFakeKey, parseLeaseEvents, pullUrl, randomB64url, researchKey, schedulePrompt, schedulePullPrompt, type ResearchOutbox, type ResearchSubmission } from "@kesher/shared";
+import { agentChatLetter, agentLetters, AGENT_LIMITS, findLeaks, looksFakeKey, manualBatchPrompt, parseLeaseEvents, pullUrl, randomB64url, researchKey, scheduleBatchPullPrompt, schedulePrompt, schedulePullPrompt, type ResearchOutbox, type ResearchSubmission } from "@kesher/shared";
 import { agentReports } from "./gemini-agent-chats.js";
 import { agentSlots, applyLeaseEvents, buildOutbox, cleanQueue, itemState, queueAct, queueOrder, QUEUE_DEFAULTS, type AgentSlot, type QueueAction, type QueueItemState, type QueueSaved, type WaitingPrompt } from "./research-queue.js";
 import { askJson } from "./ask-json.js";
@@ -1147,9 +1147,11 @@ export interface AgentQueueView {
   /**
    * Each agent's fixed prompts, to paste into Gemini once: `prompt` the scheduled action without tools (it opens the
    * agent's pull address; only when the connector's address is known here), `manual` the tool-based one for a manual
-   * chat with the KesherAI connector on.
+   * chat with the KesherAI connector on. The batch versions do several researches in one chat (Roee, 30.11):
+   * `batch` the scheduled action with the pull address's `?n=3`, `manualBatch` one `kesher_next_research` with count 3
+   * and one `kesher_submit_research` with `reports` at the end (one approval).
    */
-  prompts: Array<{ agent: string; prompt?: string; manual: string }>;
+  prompts: Array<{ agent: string; prompt?: string; manual: string; batch?: string; manualBatch: string }>;
   /** Whether this PC knows the Gemini connector's address (else the tab asks to paste it, or to make a new one). */
   addressKnown: boolean;
   /** "Fill the research queue by itself" (research-refill.ts): on, new prompts today of the daily cap, the next check. */
@@ -2366,7 +2368,7 @@ export class GeminiReader {
       // pull address. The tool-based one stays for a manual chat with the KesherAI connector on.
       prompts: agentLetters(q.agents).map((agent) => {
         const url = this.saved.agentAddress ? pullUrl(this.saved.agentAddress, agent) : undefined;
-        return { agent, ...(url ? { prompt: schedulePullPrompt(agent, url) } : {}), manual: schedulePrompt(agent) };
+        return { agent, ...(url ? { prompt: schedulePullPrompt(agent, url), batch: scheduleBatchPullPrompt(agent, url) } : {}), manual: schedulePrompt(agent), manualBatch: manualBatchPrompt(agent) };
       }),
       addressKnown: !!this.saved.agentAddress,
       refill: (() => {

@@ -8,7 +8,8 @@
  * {@link Hub.sendConnectorTask}). Every call is written to the hub's activity log (tool name and connection only).
  */
 import { CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, mapConnectorText, redactLeaks, type ConnectorAnswer } from "../../../packages/shared/src/hub.js";
-import { parseResearchSubmission, RESEARCH_INPUT_SCHEMA } from "../../../packages/shared/src/research-submit.js";
+import { parseResearchCall, RESEARCH_INPUT_SCHEMA, type ResearchSubmission } from "../../../packages/shared/src/research-submit.js";
+import { AGENT_LIMITS, batchCount, batchHowTo } from "../../../packages/shared/src/research-agents.js";
 import { DESIGN_INPUT_SCHEMA, parseDesignSubmission, removedWords } from "../../../packages/shared/src/design-submit.js";
 import { agentsText, approvalsText, quotasText, taskText, tasksText } from "../../../packages/shared/src/connector-text.js";
 import { MCP_APP_MIME, VIEW_URIS, VIEWS } from "./connector-views.js";
@@ -26,6 +27,13 @@ const rpcError = (id: string | number | null, code: number, message: string): Rp
 /** A tool's text and structured answer (MCP `CallToolResult`). */
 function toolResult(data: Record<string, unknown>): Record<string, unknown> {
   return { content: [{ type: "text", text: JSON.stringify(data, null, 1) }], structuredContent: data };
+}
+
+/** What one research submission's answer says: sent (and where) or already received. */
+function sentText(sub: ResearchSubmission, r: { duplicate: boolean; delivered: boolean; pc: string }): string {
+  return r.duplicate
+    ? `Already received: "${sub.title}" reached KesherAI before; nothing was sent again.`
+    : `Sent to KesherAI on "${r.pc}" (${r.delivered ? "delivered now" : "it is off; delivered when it is on, within 7 days"}): "${sub.title}", ${sub.tasks.length} task${sub.tasks.length === 1 ? "" : "s"}.`;
 }
 
 /** A tool's error in words (the model reads it and can try again; not a protocol error). */
@@ -372,7 +380,7 @@ export const RESEARCH_TOOLS = [
     name: "kesher_submit_research",
     title: "Send research to KesherAI",
     description:
-      "Sends a finished research report to the owner's KesherAI: the title, the whole report in Markdown, its sources and the concrete tasks from it (size S/M/L, the task, how to check it is done), and optionally the \"Language and weight\" part. KesherAI saves it to its research log and adds the tasks to its work list. Call it once, when the research is done. This connector can only send research; it cannot read or run anything.",
+      "Sends a finished research report to the owner's KesherAI: the title, the whole report in Markdown, its sources and the concrete tasks from it (size S/M/L, the task, how to check it is done), and optionally the \"Language and weight\" part. KesherAI saves it to its research log and adds the tasks to its work list. Call it once, when the research is done. For a batch (kesher_next_research with count), write each research as a separate full report (no merging, no shortening), then call this once with agent and reports: [{research_id, title, report_markdown, sources, tasks}, …] (up to 5); the answer gives each report's result. This connector can only send research; it cannot read or run anything.",
     inputSchema: RESEARCH_INPUT_SCHEMA,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
@@ -388,10 +396,13 @@ export const RESEARCH_TOOLS = [
     name: "kesher_next_research",
     title: "Get the next research prompt from KesherAI",
     description:
-      "For a KesherAI research agent (a scheduled chat titled \"KesherAI agent A\" … \"H\"): returns the next research prompt from the owner's KesherAI queue as {id, title, prompt}, reserved for this agent for a few hours, or {idle: true} when nothing waits. Do the research in the prompt fully, then call kesher_submit_research once with its research_id and agent. On idle, reply only \"idle\".",
+      "For a KesherAI research agent (a scheduled chat titled \"KesherAI agent A\" … \"H\"): returns the next research prompt from the owner's KesherAI queue as {id, title, prompt}, reserved for this agent for a few hours, or {idle: true} when nothing waits. Do the research in the prompt fully, then call kesher_submit_research once with its research_id and agent. With count (2 to 5) it returns a batch as {items: [{id, title, prompt}, …]}: write each as a separate full report (no merging, no shortening), then call kesher_submit_research once with agent and reports. Calling again gives the same reserved prompts back. On idle, reply only \"idle\".",
     inputSchema: {
       type: "object",
-      properties: { agent: { type: "string", description: "This agent's letter, A to H (from the chat's title).", enum: ["A", "B", "C", "D", "E", "F", "G", "H"] } },
+      properties: {
+        agent: { type: "string", description: "This agent's letter, A to H (from the chat's title).", enum: ["A", "B", "C", "D", "E", "F", "G", "H"] },
+        count: { type: "integer", description: `Optional: how many research prompts to get at once (1 to ${AGENT_LIMITS.batchMax}, default 1).`, minimum: 1, maximum: AGENT_LIMITS.batchMax },
+      },
       required: ["agent"],
       additionalProperties: false,
     },
@@ -447,12 +458,17 @@ export async function handleResearchRpc(hub: Hub, msg: unknown, scopes: Readonly
       if (hub.paused) return ok(toolError("The hub is paused (hub page › Settings)."));
       if (params.name === "kesher_next_research") {
         const a = (params.arguments ?? {}) as Record<string, unknown>;
-        const extra = Object.keys(a).find((k) => k !== "agent");
+        const extra = Object.keys(a).find((k) => k !== "agent" && k !== "count");
         if (extra) return ok(toolError(`Unknown field "${extra.slice(0, 40)}".`));
-        const r = await hub.nextResearch(a.agent);
+        const count = batchCount(a.count);
+        if (!count) return ok(toolError(`count must be a whole number from 1 to ${AGENT_LIMITS.batchMax}.`));
+        const r = await hub.nextResearchBatch(a.agent, "tool", count);
         if ("error" in r) return ok(toolError(r.error));
         if ("idle" in r) return ok(toolResult({ idle: true, text: "idle: nothing waits in KesherAI's research queue. Reply only \"idle\"." }));
-        return ok(toolResult({ id: r.id, title: r.title, prompt: r.prompt, until: new Date(r.until).toISOString(), text: `Research "${r.title}" (research_id ${r.id}), reserved for you until ${new Date(r.until).toISOString()}. Do it now, then submit it with kesher_submit_research.` }));
+        const items = r.items.map((i) => ({ id: i.id, title: i.title, prompt: i.prompt, until: new Date(i.until).toISOString() }));
+        // A single pull keeps its old shape (id, title, prompt at the top); a batch (count above 1) lists items.
+        if (count === 1) return ok(toolResult({ ...items[0]!, text: `Research "${items[0]!.title}" (research_id ${items[0]!.id}), reserved for you until ${items[0]!.until}. Do it now, then submit it with kesher_submit_research.` }));
+        return ok(toolResult({ items, text: `${batchHowTo(items.length, String(a.agent).trim().toUpperCase(), "tool")} Reserved for you until ${items[0]!.until}.` }));
       }
       if (params.name === "kesher_submit_design") {
         const d = parseDesignSubmission(params.arguments ?? {});
@@ -466,14 +482,31 @@ export async function handleResearchRpc(hub: Hub, msg: unknown, scopes: Readonly
           : `Sent to KesherAI on "${r.pc}" (${r.delivered ? "delivered now" : "it is off; delivered when it is on, within 7 days"}): "${d.value.title}", ${pages} page${pages === 1 ? "" : "s"} for review.${removed ? ` Removed (not allowed): ${removed}.` : ""}`;
         return ok(toolResult({ ok: true, duplicate: r.duplicate, delivered: r.delivered, pc: r.pc, text }));
       }
-      const checked = parseResearchSubmission(params.arguments ?? {});
+      const checked = parseResearchCall(params.arguments ?? {});
       if (!checked.ok) return ok(toolError(checked.error));
-      const r = await hub.submitResearch(checked.value);
-      if ("error" in r) return ok(toolError(r.error));
-      const text = r.duplicate
-        ? `Already received: "${checked.value.title}" reached KesherAI before; nothing was sent again.`
-        : `Sent to KesherAI on "${r.pc}" (${r.delivered ? "delivered now" : "it is off; delivered when it is on, within 7 days"}): "${checked.value.title}", ${checked.value.tasks.length} task${checked.value.tasks.length === 1 ? "" : "s"}.`;
-      return ok(toolResult({ ok: true, duplicate: r.duplicate, delivered: r.delivered, pc: r.pc, text }));
+      if ("single" in checked) {
+        const r = await hub.submitResearch(checked.single);
+        if ("error" in r) return ok(toolError(r.error));
+        return ok(toolResult({ ok: true, duplicate: r.duplicate, delivered: r.delivered, pc: r.pc, text: sentText(checked.single, r) }));
+      }
+      // A batch: each report goes its own way (its own sealed parts, lease and dedupe), one answer for all.
+      const results: Array<Record<string, unknown>> = [];
+      for (const [i, e] of checked.batch.entries()) {
+        const base = { index: i, ...(e.ok ? { title: e.value.title, ...(e.value.research_id ? { research_id: e.value.research_id } : {}) } : { ...(e.title ? { title: e.title } : {}), ...(e.research_id ? { research_id: e.research_id } : {}) }) };
+        if (!e.ok) {
+          results.push({ ...base, ok: false, error: e.error, text: `${i + 1}. Not sent: ${e.error}` });
+          continue;
+        }
+        const r = await hub.submitResearch(e.value);
+        if ("error" in r) results.push({ ...base, ok: false, error: r.error, text: `${i + 1}. Not sent: "${e.value.title}": ${r.error}` });
+        else results.push({ ...base, ok: true, duplicate: r.duplicate, delivered: r.delivered, pc: r.pc, text: `${i + 1}. ${sentText(e.value, r)}` });
+      }
+      const sent = results.filter((x) => x.ok).length;
+      const text = [`${sent} of ${results.length} report${results.length === 1 ? "" : "s"} accepted.${sent < results.length ? " Fix the ones not sent and send only them again." : ""}`, ...results.map((x) => x.text as string)].join("\n");
+      // Every report failed: an error, so the model fixes and calls again; otherwise the per-report results.
+      // The words first (the model reads them), the per-report results as structured content.
+      if (!sent) return ok({ ...toolError(text), structuredContent: { ok: false, results } });
+      return ok({ content: [{ type: "text", text }], structuredContent: { ok: sent === results.length, results, text } });
     }
     default:
       return rpcError(id, -32601, "Method not found.");

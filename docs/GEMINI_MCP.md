@@ -162,6 +162,34 @@ PC's Gemini reader reads it from there:
   copies the tool-based prompt above. The link needs the connector's address on the PC: it is kept when **Connect
   Gemini** makes it (and forgotten on Revoke); an address made before that is pasted once on the card (or make a new one).
 
+**Batches (Roee, 30.11): several researches in one Gemini chat, fewer approvals and pastes.**
+
+- **Pull:** `kesher_next_research({agent, count})` with `count` 1–5 (default 1; anything else is a tool error) returns up
+  to that many prompts as `{items: [{id, title, prompt, until}], text}` (research-agents.ts `pullBatch`). The same lease
+  rules: each is leased to the agent for the lease hours, and the agent's live leases come back first, so a repeat call
+  gives the same prompts (idempotent); it holds at most as many leases as it asks for. `count` 1 (or none) keeps the old
+  single shape. The text and each item say: write each as a separate full report (no merging, no shortening), then
+  submit once. One call counts once against the 30 pulls an hour.
+- **Submit:** `kesher_submit_research` takes either today's single report or `{agent?, reports: [...]}` with up to 5
+  entries, each `{research_id, title, report_markdown, sources, tasks, language_and_weight?, agent?}` (an entry without
+  its own `agent` takes the top-level one; research-submit.ts `parseResearchCall`). All in one call, so one approval.
+  Each entry is checked with the single report's limits and goes its own way (its own sealed parts, lease close and
+  dedupe); the answer lists each one's result (sent / already received / not sent and why) and says to resend only the
+  ones not sent. Mixing single-report fields with `reports`, more than 5, or an empty list refuses the whole call. The
+  Gemini address now reads bodies up to 600 KB (`RESEARCH_LIMITS.batchBodyChars`); each report keeps its 200,000
+  characters. A repeat of a research already done sends no second "finished" note to the PC.
+- **No-tools link:** `GET /g/<secret>/<agent>?n=3` (n 1–5; another n is a 400 that says idle) leases up to 3 prompts the
+  same way and answers a header ("write each as a separate, complete report … each starting with its own title line and
+  KESHER-RESEARCH-ID line") and then each prompt as before, every one starting with its own `KESHER-RESEARCH-ID:` line,
+  separated by a rule (`batchTextPrompt`). The PC's reader already splits an agent's chat by those lines
+  (gemini-agent-chats.ts `agentReports`): each report is saved as its own research, its prompt marked done.
+- **Research tab:** each agent card has **Scheduled · 3 researches** (the link with `?n=3`, one open per run:
+  `scheduleBatchPullPrompt`) and **Manual · 3 researches, one send** (`manualBatchPrompt`): "Call the KesherAI
+  connector tool kesher_next_research with agent "A" and count 3. Do every research it returns fully (many searches, at
+  least 15 sources each) and write each as a separate, complete report: no merging, no shortening. When all are done,
+  call kesher_submit_research once with agent "A" and reports: one entry per research with its research_id, the title
+  exactly as given, report_markdown, sources and tasks. If it returns idle, reply only "idle"."
+
 **Older fallback idea (not built):** if Gemini's scheduled actions cannot call custom MCP tools, the queue can be a Google Drive
 file instead: the PC writes the outbox as a Doc in the owner's Drive (drive-sync.ts already syncs there), each agent's
 scheduled prompt says "open the KesherAI research queue doc, take the first line not marked taken, mark it 'taken by
@@ -205,7 +233,8 @@ TasksResearchAgentsOff).
   The PC acks the parts only after the save, so a PC that stops halfway gets them all again.
 - **Untrusted text:** everything in a submission is data. It only becomes text in files (scrubbed like a read chat: e-mail
   addresses and home folders hidden); nothing in it is run or followed. Parts sealed by anyone but the hub are dropped.
-- Limits: 30 research and 30 design submissions an hour, a body of at most 400 KB, the hub's pause stops it.
+- Limits: 30 research and 30 design submissions an hour (each report of a batch counts), a body of at most 600 KB (a
+  batch of up to 5 reports; a design's 400 KB), the hub's pause stops it.
 
 Code: apps/hub/src/connector.ts (`/mcp/gemini` route), mcp.ts (`handleResearchRpc`), hub.ts (`geminiConnector`,
 `submitResearch`); packages/core/src/hub-client.ts (`research_part`, `geminiConnector`), routes/gemini-reader.ts

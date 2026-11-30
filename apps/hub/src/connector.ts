@@ -18,6 +18,7 @@ import type { Hub } from "./hub.js";
 import { handleResearchRpc, handleRpc, MCP_VERSIONS } from "./mcp.js";
 import { RESEARCH_LIMITS } from "../../../packages/shared/src/research-submit.js";
 import { DESIGN_LIMITS } from "../../../packages/shared/src/design-submit.js";
+import { AGENT_LIMITS, batchCount, batchTextPrompt } from "../../../packages/shared/src/research-agents.js";
 import { CONNECTOR, GEMINI_SCOPE, GEMINI_SCOPES, grantAudience, isOauthError, STATE_MAX, type AuthorizeParams } from "./oauth.js";
 import { LIMITS } from "./rate-limit.js";
 
@@ -75,7 +76,9 @@ const PULL_IDLE = 'idle: nothing waits in KesherAI\'s research queue. Reply only
  * `GET /g/<secret>/<agent>`: the agent's next research prompt as plain text, exactly as `kesher_next_research` leases
  * it (the same lease, the same prompt again until it is done), with the id line first and how to write the report in
  * the chat. The secret is checked like the secret address (a wrong one is a plain 404); the same rate limits apply
- * (the address's, then 30 pulls an hour for all agents). `HEAD` answers without taking a lease.
+ * (the address's, then 30 pulls an hour for all agents). `HEAD` answers without taking a lease. `?n=2…5` asks for a
+ * batch: up to n prompts leased to the agent (its held ones first), each starting with its own id line, after a header
+ * that says to write each as a separate full report (research-agents.ts `batchTextPrompt`).
  *
  * @param req - The request.
  * @param hub - The hub.
@@ -84,14 +87,16 @@ const PULL_IDLE = 'idle: nothing waits in KesherAI\'s research queue. Reply only
  */
 async function agentPull(req: Request, hub: Hub, ipHash: string, pull: { secret: string; agent: string }): Promise<Response> {
   if (req.method !== "GET" && req.method !== "HEAD") return pullText("Only GET.", 405, { allow: "GET, HEAD" });
+  const count = batchCount(new URL(req.url).searchParams.get("n") ?? undefined);
   if (!hub.limits.take(`mcp:${ipHash}`, LIMITS.mcp)) return pullText("Too many requests.", 429, { "retry-after": "30" });
   if (!(await hub.geminiVerify(pull.secret))) return pullText("Not found.", 404);
   if (req.method === "HEAD") return pullText("");
   if (hub.paused) return pullText(PULL_IDLE);
-  const r = await hub.nextResearch(pull.agent, "text");
+  if (!count) return pullText(`n must be a whole number from 1 to ${AGENT_LIMITS.batchMax}.\n\n${PULL_IDLE}`, 400);
+  const r = await hub.nextResearchBatch(pull.agent, "text", count);
   if ("error" in r) return pullText(`${r.error}\n\n${PULL_IDLE}`, /Too many/.test(r.error) ? 429 : 400);
   if ("idle" in r) return pullText(PULL_IDLE);
-  return pullText(r.prompt);
+  return pullText(batchTextPrompt(r.items, pull.agent));
 }
 
 /** Whether an MCP-Protocol-Version header is one we can answer: ours, or any newer dated one (we answer in ours). */
@@ -99,8 +104,8 @@ function versionOk(v: string): boolean {
   return (MCP_VERSIONS as readonly string[]).includes(v) || /^\d{4}-\d{2}-\d{2}$/.test(v);
 }
 
-/** The largest body on the Gemini address: a design (its HTML) or a research report, whichever limit is higher. */
-const GEMINI_BODY = Math.max(RESEARCH_LIMITS.bodyChars, DESIGN_LIMITS.bodyChars);
+/** The largest body on the Gemini address: a design (its HTML) or a research batch (up to 5 reports), whichever limit is higher. */
+const GEMINI_BODY = Math.max(RESEARCH_LIMITS.batchBodyChars, DESIGN_LIMITS.bodyChars);
 
 /**
  * Reads a JSON body of up to {@link GEMINI_BODY} (a research report or a design is bigger than other requests).
