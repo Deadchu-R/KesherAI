@@ -395,7 +395,9 @@ export const RESEARCH_TOOLS = [
       required: ["agent"],
       additionalProperties: false,
     },
-    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+    // Reads this agent's assignment: the same agent gets the same prompt again until it submits (pullNext), and the
+    // reservation is only the queue's bookkeeping. Marked read-only so Gemini's scheduled runs need no tap for it.
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
 ] as const;
 

@@ -211,6 +211,8 @@ export async function connectorRoute(req: Request, hub: Hub, ipHash: string): Pr
     const auth = req.headers.get("authorization") ?? "";
     const inPath = path.length > GEMINI_PATH.length + 1 ? path.slice(GEMINI_PATH.length + 1) : "";
     const bearer = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
+    // What the session id is derived from: the OAuth grant (stable across token refreshes), else the credential.
+    let sessionKey = inPath || bearer;
     // What the caller may do: everything here (the secret), or what its OAuth connection's scopes allow.
     let scopes: ReadonlySet<string>;
     if (inPath) {
@@ -223,6 +225,7 @@ export async function connectorRoute(req: Request, hub: Hub, ipHash: string): Pr
       if (!grant || grantAudience(grant) !== "gemini") return geminiUnauthorized(origin, "invalid_token");
       if (!hub.geminiOn()) return json({ error: "The Gemini connector is off. Turn it on in KesherAI › Settings › Kesher Cloud." }, 404);
       scopes = new Set((grant.scope ?? "").split(" ").filter(Boolean));
+      sessionKey = grant.id;
     } else if (bearer && (await hub.geminiVerify(bearer))) {
       scopes = new Set(GEMINI_SCOPES);
     } else {
@@ -234,7 +237,7 @@ export async function connectorRoute(req: Request, hub: Hub, ipHash: string): Pr
     const body = await readBigJson(req);
     if (!body) return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: `A JSON object (at most ${GEMINI_BODY / 1024} KB) is needed.` } }, 400);
     const answer = await handleResearchRpc(hub, body, scopes);
-    return answer ? json(answer) : new Response(null, { status: 202 });
+    return answer ? json(answer, 200, await geminiSession(body, sessionKey)) : new Response(null, { status: 202 });
   }
   if (path === "/mcp") {
     // DNS-rebinding guard (MCP transport spec): a browser page elsewhere never gets an answer. Gemini's servers
@@ -258,7 +261,7 @@ export async function connectorRoute(req: Request, hub: Hub, ipHash: string): Pr
       const b = await readBigJson(req);
       if (!b) return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: `A JSON object (at most ${GEMINI_BODY / 1024} KB) is needed.` } }, 400);
       const a = await handleResearchRpc(hub, b, new Set((gem.scope ?? "").split(" ").filter(Boolean)));
-      return a ? json(a) : new Response(null, { status: 202 });
+      return a ? json(a, 200, await geminiSession(b, gem.id)) : new Response(null, { status: 202 });
     }
     if (req.method !== "POST") return json({ error: "Only POST (this server sends no event stream)." }, 405, { allow: "POST" });
     const version = req.headers.get("mcp-protocol-version");
@@ -295,4 +298,19 @@ export async function connectorOwnerRoute(path: string, body: Record<string, unk
   const revoke = /^\/api\/connections\/([\w-]{1,64})\/revoke$/.exec(path);
   if (revoke) return hub.connector.revoke(revoke[1]!) ? json({ ok: true }) : json({ error: "No such connection." }, 404);
   return undefined;
+}
+
+/**
+ * A stable `Mcp-Session-Id` for a Gemini connection's `initialize` answer (Roee 30.11: Gemini opened a new session for
+ * every message and asked again for tools he had set to "Always allow"). Derived from the credential, so every reconnect
+ * of the same connection gets the same id; it carries no secret (a hash) and the server stays stateless.
+ *
+ * @param body - The JSON-RPC message.
+ * @param key - The grant id or bearer of this connection.
+ * @returns The header for an initialize answer, else nothing.
+ */
+async function geminiSession(body: unknown, key: string): Promise<Record<string, string> | undefined> {
+  if (!body || typeof body !== "object" || (body as { method?: unknown }).method !== "initialize") return undefined;
+  const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`kesher-gemini-session:${key}`)));
+  return { "mcp-session-id": `g-${Array.from(d.slice(0, 12), (b) => b.toString(16).padStart(2, "0")).join("")}` };
 }
