@@ -4417,6 +4417,50 @@ export class TaskInbox {
   }
 
   /**
+   * The autonomy loop's CI fix (autonomy.ts): a finished task whose pull request failed CI goes back once to the
+   * executor that did it, continuing from its own branch (renamed `-partial` so resumeRef picks it up), with the
+   * failing log excerpt at the top of its prompt.
+   *
+   * @param id - The task (done and pushed).
+   * @param note - The failing log excerpt, already through the leak guard (cut to 4000 characters here).
+   * @returns The task, waiting or queued again.
+   */
+  async ciFix(id: string, note: string): Promise<InboxTaskView> {
+    await this.load();
+    const t = this.find(id);
+    if (t.status !== "done" || !t.pushed) throw fail("Only a finished, pushed task goes back for a CI fix.", 409);
+    const to = t.runBy;
+    if (to === "claude") throw fail("This executor does not take CI fixes.", 409);
+    const repo = this.repoFolder();
+    let branch = t.branch;
+    if (repo && !branch.endsWith("-partial")) {
+      const partial = `${branch}-partial`;
+      if (validBranchName(partial) && (await this.d.git(repo, ["branch", "-m", branch, partial])).code === 0) {
+        try {
+          await pushRef(this.d.git, repo, partial, this.branch());
+          branch = partial;
+        } catch {
+          await this.d.git(repo, ["branch", "-m", partial, branch]);
+        }
+      }
+    }
+    this.lines.remove(t.id);
+    delete t.boardState;
+    for (const k of ["retryAt", "autoRetried", "runAsk", "endedAt", "quotaAskAt"] as const) delete t[k];
+    t.branch = branch;
+    t.status = to === "local" || to === "opus" ? "queued" : "waiting";
+    t.handoff = { from: to, to, at: this.now(), branch, note: `CI failed on the pull request. Fix only what the log shows, then run the check again.\n${note.slice(0, 4000)}` };
+    t.resultWritten = false;
+    t.note = `CI failed on its pull request: back to ${EXECUTOR_NAMES[to]} once to fix it (from ${branch}).`;
+    await this.save();
+    if (to === "antigravity") this.makeAsk(t);
+    else if (to === "opencode") void this.pumpOpencode().catch(() => undefined);
+    else if (to === "ghostcli") void this.pumpGhostcli().catch(() => undefined);
+    else if (to === "gemini") void this.pumpGemini().catch(() => undefined);
+    return t;
+  }
+
+  /**
    * Hands a task to another executor ("Who does it", and the quota card's "move to the local model" / "give back to
    * Claude"): it goes back in the queue for the new one, and its board item is opened again for it. A running task is
    * refused (the caller asks the user, then stops it first); a finished one only with `again` (the user said yes).

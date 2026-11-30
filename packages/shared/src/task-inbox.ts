@@ -712,6 +712,8 @@ export interface InboxSettings {
   dispatch?: Partial<import("./dispatch-order.js").DispatchConfig>;
   /** Research → tasks loop: tasks from research reports fill the Antigravity and local lines by themselves (default on). */
   loop?: boolean;
+  /** The autonomy loop's code half (autonomy.ts): PRs for agent work, auto-merge of small tasks, self-release. */
+  autonomy?: Partial<import("./autonomy.js").AutonomySettings>;
   /**
    * The safety ceiling in minutes (default 120): a run is stopped here whatever it does. The real stop is progress-based
    * (`stallMinutes`, `maxRequests`); a task's own `maxMinutes` counts too, the longer of the two wins.

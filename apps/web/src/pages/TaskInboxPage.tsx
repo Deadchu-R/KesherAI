@@ -9,6 +9,7 @@
 import { useEffect, useState } from "react";
 import { ResearchPrompt } from "../settings/GeminiReaderCard";
 import { ResearchTab } from "./ResearchTab";
+import { CodeTab } from "./CodeTab";
 import { BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, taskProgress, defaultFamilyFor, type InboxModel, type ModelFamily, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxState, type InboxStatus, type InboxTaskView, type AntigravityQuota } from "@kesher/shared";
 import { api } from "../api";
 import { LocalAgentNotice } from "../LocalAgentNotice";
@@ -232,8 +233,8 @@ export function TaskInboxPage({ id }: { id?: string }) {
   const [s, setS] = useState<InboxState | null>(null);
   const [filter, setFilter] = useState<"all" | "open" | "waiting" | "running" | "ask" | "ended">("open");
   const [prov, setProv] = useState("");
-  /** Tasks or Research ("מחקרים": Gemini prompts to paste and their status, ResearchTab.tsx). */
-  const [view, setView] = useState<"tasks" | "research">(() => (location.hash.includes("research") ? "research" : "tasks"));
+  /** Tasks, Research ("מחקרים": Gemini prompts to paste and their status, ResearchTab.tsx) or Code ("קוד": the PRs, CodeTab.tsx). */
+  const [view, setView] = useState<"tasks" | "research" | "code">(() => (location.hash.includes("research") ? "research" : location.hash.includes("?code") ? "code" : "tasks"));
   const [adding, setAdding] = useState(false);
   const [chat, setChat] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -269,9 +270,11 @@ export function TaskInboxPage({ id }: { id?: string }) {
     <div className="row wrap tinbox-views" role="tablist">
       <button type="button" role="tab" aria-selected={view === "tasks"} className={`chip-text${view === "tasks" ? " on" : ""}`} onClick={() => setView("tasks")}>📥 {L("משימות", "Tasks")}</button>
       <button type="button" role="tab" aria-selected={view === "research"} className={`chip-text${view === "research" ? " on" : ""}`} onClick={() => setView("research")}>🔬 {L("מחקרים", "Research")}</button>
+      <button type="button" role="tab" aria-selected={view === "code"} className={`chip-text${view === "code" ? " on" : ""}`} onClick={() => setView("code")}>🧩 {L("קוד", "Code")}</button>
     </div>
   );
   if (view === "research") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<ResearchTab /></div>;
+  if (view === "code") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<CodeTab /></div>;
   if (!s) return <div className="page"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}</div>;
   if (id) return <TaskPage id={id} state={s} act={act} busy={busy} run={runs.get(id)} />;
 

@@ -34,6 +34,10 @@ import { githubTokenEnv } from "../git-credential.js";
 import type { TaskBoard } from "../task-board.js";
 import { readAntigravityQuota } from "../antigravity-quota.js";
 import { gpuShare } from "../chat-checks/gpu-share.js";
+import { AutonomyLoop } from "../autonomy.js";
+import { INBOX_DEFAULTS } from "../task-inbox.js";
+import { GitHubApi } from "../github-pr.js";
+import type { SelfWorkState } from "../self-work.js";
 
 /** git commands that talk to the remote (the only ones given the GitHub token). */
 const NETWORK_GIT = new Set(["push", "fetch", "pull", "ls-remote"]);
@@ -420,4 +424,42 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
   // The notification's Run / Not now: the same answerRun as the hub's button (a message ask first, as the hub does).
   p.notifier.runAnswer = inboxRunAnswer(inbox, (why) => void p.notifier.send({ title: "✕ ההרצה לא התחילה / Run did not start", body: why, path: "#/task-inbox", tags: ["warning"] }).catch(() => undefined));
   return inbox;
+}
+
+/**
+ * The autonomy loop's code half (autonomy.ts): PRs for the agents' finished work, CI as the gate, auto-merge of small
+ * tasks and the self-release (dry run first). It passes every 5 minutes while the task inbox is on; its git commands
+ * get the GitHub token like the inbox's own (the remote ones only), and its model is the cheap inbox helper (the local
+ * model first), never told it may train on the diff.
+ *
+ * @returns The loop (the routes read and act on it).
+ */
+export function buildAutonomy(p: { config: KesherConfig; root: string; inbox: TaskInbox; notifier: Notifier; registry: ProviderRegistry; freeCloud?: FreeCloudPool; localChat?: () => string | undefined; githubToken?: () => string | undefined; github: { getToken: () => Promise<string | undefined>; connected: boolean }; selfWork?: () => SelfWorkState | undefined }): AutonomyLoop {
+  const git = runner("git", false, (args) => {
+    const token = NETWORK_GIT.has(args[0] ?? "") ? p.githubToken?.() : undefined;
+    return token ? githubTokenEnv(token) : {};
+  });
+  const helpers = inboxHelpers({ config: p.config, registry: p.registry, ...(p.freeCloud ? { freeCloud: p.freeCloud } : {}), ...(p.localChat ? { localChat: p.localChat } : {}) });
+  const loop = new AutonomyLoop({
+    file: join(p.root, "autonomy.json"),
+    settings: () => p.config.taskInbox.autonomy,
+    inbox: p.inbox,
+    paths: () => ({ allowedPaths: [...(p.config.taskInbox.allowedPaths ?? INBOX_DEFAULTS.allowedPaths)], forbiddenPaths: [...(p.config.taskInbox.forbiddenPaths ?? INBOX_DEFAULTS.forbiddenPaths)] }),
+    ...(p.selfWork ? { selfWork: p.selfWork } : {}),
+    gh: new GitHubApi(() => p.github.getToken(), fetch, () => p.github.connected),
+    git,
+    ask: async (o) => (await helpers.ask({ ...o, signal: AbortSignal.timeout(90_000), canTrain: false }))?.text,
+    notify: (n) => void p.notifier.send({ title: n.title, body: n.body, path: n.path, kind: "code" }).catch(() => undefined),
+    me: (() => {
+      try {
+        return { username: userInfo().username, home: homedir() };
+      } catch {
+        return { home: homedir() };
+      }
+    })(),
+  });
+  setInterval(() => {
+    if (p.config.taskInbox.enabled && !p.config.taskInbox.paused) void loop.tick().catch(() => undefined);
+  }, 5 * 60_000).unref();
+  return loop;
 }

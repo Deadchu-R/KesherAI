@@ -75,7 +75,7 @@ import { TaskBoard } from "./task-board.js";
 import { saveHubDiag } from "./hub-diag.js";
 import { HubClient } from "./hub-client.js";
 import { TasksSync } from "./tasks-sync.js";
-import { buildTaskInbox, inboxHelpers } from "./server/build-inbox.js";
+import { buildAutonomy, buildTaskInbox, inboxHelpers } from "./server/build-inbox.js";
 import { resolveWorktreesDir, setWorktreesRoot } from "./session-worktrees.js";
 import { buildWatchdog } from "./server/build-watchdog.js";
 import { buildCpuModels } from "./server/build-cpu-pool.js";
@@ -815,6 +815,16 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     },
   });
   services.taskInbox = taskInbox;
+  // The autonomy loop's code half (autonomy.ts): PRs for agent work, CI gate, auto-merge of small tasks, self-release.
+  services.autonomy = buildAutonomy({
+    config, root: paths.root, inbox: taskInbox, notifier, registry, freeCloud, github,
+    githubToken: () => github.pushToken(),
+    selfWork: () => services.selfWork?.current,
+    localChat: () => {
+      const st = engine.status();
+      return st.running && st.modelPath && !st.job ? `llamacpp/${basename(st.modelPath).replace(/\.gguf$/i, "").replace(/[\s/]+/g, "-")}` : undefined;
+    },
+  });
   // The Gemini research reader (gemini-reader.ts): reads the scheduled research chats of the signed-in Gemini page in a hidden
   // tab of the built-in browser, every few hours. Off until the user turns it on; the small jobs use the CPU pool first.
   const geminiReader = new GeminiReader({

@@ -29,6 +29,8 @@ public final class Notes {
     static final String CONNECTION = "kesher-connection";
     /** The Gemini research loop's notes ("🔬 מחקר: …"): their own channel, icon, colour and group. */
     static final String RESEARCH = "kesher-research";
+    /** The autonomy loop's notes ("🧩 קוד: …": PRs waiting for Roee, a release): their own channel. */
+    static final String CODE = "kesher-code";
     static final String GROUP = "dev.kesherai.NOTES";
     static final String RESEARCH_GROUP = "research";
     /** The research notes' accent colour (teal, unlike the app's other notes). */
@@ -77,6 +79,9 @@ public final class Notes {
         r.enableLights(true);
         r.setLightColor(RESEARCH_COLOR);
         nm.createNotificationChannel(r);
+        NotificationChannel code = new NotificationChannel(CODE, t("קוד", "Code"), NotificationManager.IMPORTANCE_DEFAULT);
+        code.setDescription(t("עבודת הסוכנים: בקשות מיזוג שמחכות לך, גרסה שיצאה", "Agent work: pull requests waiting for you, a release"));
+        nm.createNotificationChannel(code);
         NotificationChannel con = new NotificationChannel(CONNECTION, t("חיבור למחשב", "Connection to the computer"), NotificationManager.IMPORTANCE_MIN);
         con.setDescription(t("ההודעה הקבועה שמחזיקה את החיבור הישיר; אפשר להסתיר אותה", "The fixed notification that keeps the direct connection; you can hide it"));
         con.setShowBadge(false);
@@ -110,7 +115,7 @@ public final class Notes {
         if (!NotificationManagerCompat.from(c).areNotificationsEnabled()) return;
         channels(c);
         boolean research = "research".equals(ch);
-        String channel = "waiting".equals(ch) ? WAITING : "downloads".equals(ch) ? DOWNLOADS : research ? RESEARCH : DONE;
+        String channel = "waiting".equals(ch) ? WAITING : "downloads".equals(ch) ? DOWNLOADS : research ? RESEARCH : "code".equals(ch) ? CODE : DONE;
         String path = m.has("path") ? m.optString("path") : null;
         int code = id.hashCode();
         JSONObject pg = m.optJSONObject("pg");

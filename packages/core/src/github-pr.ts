@@ -114,6 +114,16 @@ export class GitHubApi {
     return parts.join("\n\n");
   }
 
+  /** One PR by its number. */
+  async pr(slug: string, n: number): Promise<PrInfo> {
+    return toPr(await this.call<RawPr>(`/repos/${slug}/pulls/${n}`));
+  }
+
+  /** Closes a PR without merging it. */
+  async close(slug: string, n: number): Promise<void> {
+    await this.call(`/repos/${slug}/pulls/${n}`, { method: "PATCH", body: { state: "closed" } });
+  }
+
   /** Merges a PR (squash by default). */
   async merge(slug: string, n: number, method: "squash" | "merge" | "rebase" = "squash"): Promise<void> {
     await this.call(`/repos/${slug}/pulls/${n}/merge`, { method: "PUT", body: { merge_method: method } });

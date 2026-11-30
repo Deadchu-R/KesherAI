@@ -1,0 +1,589 @@
+/**
+ * The code half of the autonomy loop (Roee, 30.11: "KesherAI works almost on its own so Claude spends almost no
+ * tokens"). Every few minutes ({@link AutonomyLoop.tick}):
+ *
+ * 1. Every finished code task of the PC agents becomes a pull request on its own branch: inbox tasks (Antigravity,
+ *    OpenCode Go, GhostCLI, Claude Code; already pushed by the inbox) and self-work runs (the local model; their
+ *    `kesher-self/*` branch is pushed here). Never main. The PR body has the goal, the "how to check" line, the test
+ *    results and the diff stats, through the leak guard (no emails, user names or personal paths).
+ * 2. CI is the gate: the repo's CI workflow runs on pull requests; the loop reads the head commit's checks.
+ * 3. A PR merges by itself (squash) only when all of {@link autoMergeWhy} holds and CI is green; everything else waits in
+ *    the "Needs Roee" list (a phone note once a day with the count, channel "קוד"), with Merge / Close from the phone.
+ * 4. Failed CI on an automatic PR: the task goes back to its executor once with the failing log; a second failure
+ *    goes to "Needs Roee".
+ * 5. Self-release ({@link releaseDue}): after K merges or H hours, with CI on main green, the version is bumped in the 5
+ *    package.json files, the release commit (Desktop-he / Phone-he from the local model) is pushed to main and the
+ *    `release` branch is force-updated (the project's release recipe; the only force push), then the Release workflow
+ *    is watched. Dry run first (default): it only writes what it would do.
+ *
+ * The state is a JSON file in KesherAI's data folder. Everything that talks to GitHub, git or a model is a dependency,
+ * so the tests run it against fakes.
+ */
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { autonomySettingsOf, isSecurityFile, redactLeaks, type AutonomyPr, type AutonomySettings, type AutonomyView, type InboxCheck, type InboxTaskView, type ReleasePlan } from "@kesher/shared";
+import { parseReview, reviewPrompt } from "./agent-watch.js";
+import type { Checks, PrInfo } from "./github-pr.js";
+import { checkPaths } from "./inbox-policy.js";
+import { pushAllowed, taskSize, validBranchName } from "./task-inbox.js";
+import type { SelfWorkState } from "./self-work.js";
+
+/** The title prefix of the loop's notes (like research's "🔬 מחקר:"). */
+export const CODE_PREFIX = "🧩 קוד:";
+
+/** Where the notes open: the task inbox's Code view (the "Needs Roee" list). */
+export const CODE_PATH = "#/task-inbox?code";
+
+/** The 5 package.json files a release bumps (the project's release recipe, AGENTS.md). */
+export const VERSION_FILES = ["package.json", "apps/desktop/package.json", "apps/web/package.json", "packages/agent/package.json", "packages/core/package.json"] as const;
+
+/** The base branch PRs go to. */
+const BASE = "main";
+
+/** What a change looks like for the policy. */
+export interface ChangeFacts {
+  size: "S" | "M" | "L";
+  files: ReadonlyArray<{ path: string; added: number; removed: number }>;
+  allowedPaths: string[];
+  forbiddenPaths: string[];
+  /** The task's own checks (the inbox's, self-work's) all passed. */
+  checksOk: boolean;
+  /** The second review pass ("ok" lets it merge; anything else, or none, keeps it for Roee). */
+  review?: "ok" | "doubtful" | "reject";
+}
+
+/**
+ * Why a change may not merge by itself (empty: it may, once CI is green). CI itself is checked by the loop.
+ *
+ * @param c - The change.
+ * @param s - The settings (the file and line limits, auto-merge on or off).
+ * @returns Short English reasons, for the review list.
+ */
+export function autoMergeWhy(c: ChangeFacts, s: Pick<AutonomySettings, "autoMerge" | "maxFiles" | "maxLines">): string[] {
+  const why: string[] = [];
+  if (!s.autoMerge) why.push("auto-merge is off");
+  if (c.size !== "S") why.push(`size ${c.size}, not S`);
+  if (c.files.length > s.maxFiles) why.push(`${c.files.length} files (more than ${s.maxFiles})`);
+  const lines = linesOf(c.files);
+  if (lines > s.maxLines) why.push(`${lines} lines (more than ${s.maxLines})`);
+  const sensitive = c.files.map((f) => f.path).filter(isSecurityFile);
+  if (sensitive.length) why.push(`security-sensitive: ${sensitive.slice(0, 3).join(", ")}`);
+  const outside = checkPaths(c.files.map((f) => f.path), { allowedPaths: c.allowedPaths, forbiddenPaths: c.forbiddenPaths, maxFiles: 10_000 }).outside;
+  if (outside.length) why.push(`outside the allowed paths: ${outside.slice(0, 3).join(", ")}`);
+  if (!c.checksOk) why.push("its own checks did not all pass");
+  if (c.review !== "ok") why.push(c.review ? `reviewer: ${c.review}` : "no review");
+  return why;
+}
+
+/** Lines added + removed. */
+export function linesOf(files: ReadonlyArray<{ added: number; removed: number }>): number {
+  return files.reduce((n, f) => n + f.added + f.removed, 0);
+}
+
+/**
+ * The GitHub "owner/repo" of a remote URL, or undefined when it is not a GitHub remote.
+ *
+ * @param url - `git remote get-url origin` (https or ssh form).
+ */
+export function githubSlug(url: string): string | undefined {
+  const m = /github\.com[:/]+([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?\s*$/.exec(url.trim());
+  return m ? `${m[1]}/${m[2]}` : undefined;
+}
+
+/**
+ * Whether the loop may push this branch: the inbox's agent branches, or a self-work run's `kesher-self/*`.
+ * Never main or release (the release has its own two pushes).
+ *
+ * @param ref - The branch.
+ */
+export function prPushAllowed(ref: string): boolean {
+  return pushAllowed(ref, "kesher-inbox") || (validBranchName(ref) && /^kesher-self\/[\w.-]+$/.test(ref));
+}
+
+/** What the PR text is made of. */
+export interface PrSource {
+  id: string;
+  title: string;
+  goal: string;
+  check: string;
+  executor: string;
+  checks: ReadonlyArray<Pick<InboxCheck, "name" | "ok" | "note">>;
+  files: ReadonlyArray<{ path: string; added: number; removed: number }>;
+}
+
+/**
+ * The PR's title and body, through the leak guard: no emails, no user name, no home folder or other personal paths.
+ *
+ * @param t - The task.
+ * @param why - Why it will not merge by itself (empty: it may once CI is green).
+ * @param me - This computer's user name and home folder (what the leak guard looks for in paths).
+ */
+export function prText(t: PrSource, why: readonly string[], me: { username?: string; home?: string }): { title: string; body: string } {
+  const added = t.files.reduce((n, f) => n + f.added, 0);
+  const removed = t.files.reduce((n, f) => n + f.removed, 0);
+  const body = [
+    "## Goal",
+    t.goal.trim().slice(0, 2000) || t.title,
+    "",
+    "## How to check",
+    t.check.trim().slice(0, 500) || "(none given)",
+    "",
+    "## Test results",
+    ...(t.checks.length ? t.checks.slice(0, 12).map((c) => `- ${c.ok ? "✅" : "❌"} ${c.name}: ${c.note.replace(/\s+/g, " ").slice(0, 160)}`) : ["- (no checks ran)"]),
+    "",
+    "## Diff",
+    `${t.files.length} file${t.files.length === 1 ? "" : "s"}, +${added} −${removed}`,
+    ...t.files.slice(0, 30).map((f) => `- \`${f.path}\` (+${f.added} −${f.removed})`),
+    ...(t.files.length > 30 ? [`- … and ${t.files.length - 30} more`] : []),
+    "",
+    "---",
+    `Opened by KesherAI's autonomy loop for ${t.id}, done by ${t.executor}.`,
+    why.length ? `Waits for a human review: ${why.join("; ")}.` : "Merges by itself once CI is green.",
+  ].join("\n");
+  const scrub = (s: string) => redactLeaks(s, me).text;
+  return { title: scrub(t.title.replace(/\s+/g, " ").trim()).slice(0, 120) || t.id, body: scrub(body).slice(0, 60_000) };
+}
+
+/**
+ * The next patch version: "0.6.538" → "0.6.539".
+ *
+ * @param v - The current version (x.y.z).
+ * @throws When it is not x.y.z.
+ */
+export function bumpVersion(v: string): string {
+  const m = /^(\d+)\.(\d+)\.(\d+)$/.exec(v.trim());
+  if (!m) throw new Error(`Not a version: ${v.slice(0, 30)}`);
+  return `${m[1]}.${m[2]}.${Number(m[3]) + 1}`;
+}
+
+/**
+ * A package.json's text with its own "version" changed (only the first one, the package's own; the rest stays byte
+ * for byte).
+ *
+ * @param text - The file.
+ * @param from - The version it has.
+ * @param to - The new one.
+ * @throws When the file does not have `from`.
+ */
+export function setVersion(text: string, from: string, to: string): string {
+  const re = /("version"\s*:\s*")([^"]+)(")/;
+  const m = re.exec(text);
+  if (!m || m[2] !== from) throw new Error(`The version is not ${from} (${m?.[2] ?? "none"}).`);
+  return text.replace(re, `$1${to}$3`);
+}
+
+/**
+ * Whether a release is due: K merges since the last one, or H hours with at least one merge.
+ *
+ * @param merged - PRs merged since the last release.
+ * @param lastAt - When the last release (or the loop's start) was.
+ * @param s - The settings.
+ * @param now - Now (ms).
+ */
+export function releaseDue(merged: number, lastAt: number, s: Pick<AutonomySettings, "release" | "releaseAfter" | "releaseHours">, now: number): boolean {
+  if (s.release === "off" || merged <= 0) return false;
+  return merged >= s.releaseAfter || now - lastAt >= s.releaseHours * 3_600_000;
+}
+
+/** What the local model is asked for the release's two Hebrew lines. */
+export function releaseNotesPrompt(titles: readonly string[]): { system: string; prompt: string } {
+  return {
+    system: "You write release notes in Hebrew for a desktop app with a phone companion. Answer with exactly two lines and nothing else:\nDesktop-he: <one short Hebrew sentence: what changed on the computer>\nPhone-he: <one short Hebrew sentence: what changed on the phone, or that nothing visible changed>",
+    prompt: `Merged changes:\n${titles.slice(0, 30).map((t) => `- ${t.slice(0, 160)}`).join("\n")}`,
+  };
+}
+
+/**
+ * The release commit's message.
+ *
+ * @param version - The new version.
+ * @param prs - The merged PRs it carries (number and title).
+ * @param said - The local model's answer (undefined: the plain fallback lines).
+ */
+export function releaseMessage(version: string, prs: ReadonlyArray<{ number: number; title: string }>, said?: string): string {
+  const pick = (k: string) => new RegExp(`^\\s*${k}:\\s*(.+)$`, "m").exec(said ?? "")?.[1]?.trim().replace(/\s+/g, " ").slice(0, 200);
+  const list = prs.map((p) => p.title).join("; ");
+  const desktop = pick("Desktop-he") || `עדכונים מעבודת הסוכנים: ${list}`.slice(0, 200);
+  const phone = pick("Phone-he") || "אותם עדכונים גם בטלפון.";
+  return [`${version}: ${list || "agent work"}`.slice(0, 100), "", "Released by KesherAI's autonomy loop. Merged PRs:", ...prs.map((p) => `- #${p.number} ${p.title}`), "", `Desktop-he: ${desktop}`, `Phone-he: ${phone}`].join("\n");
+}
+
+/** The kept state (autonomy.json). */
+interface State {
+  /** When the loop first ran: work finished before it is not turned into PRs. */
+  since: number;
+  prs: AutonomyPr[];
+  mergedSinceRelease: number;
+  lastRelease?: { at: number; version: string };
+  plan?: ReleasePlan;
+  releaseWatch?: AutonomyView["releaseWatch"];
+  /** The day ("YYYY-MM-DD") and count of the last "Needs Roee" note. */
+  noteDay?: string;
+  noteCount?: number;
+}
+
+/** GitHub as the loop uses it (github-pr.ts GitHubApi; a fake in tests). */
+export interface AutonomyGitHub {
+  readonly connected: boolean;
+  prFor(slug: string, branch: string): Promise<PrInfo | undefined>;
+  createPr(slug: string, o: { head: string; base: string; title: string; body: string }): Promise<PrInfo>;
+  pr(slug: string, n: number): Promise<PrInfo>;
+  checks(slug: string, sha: string): Promise<Checks>;
+  failedLogs(slug: string, runId: number, maxPerJob?: number): Promise<string>;
+  merge(slug: string, n: number, method?: "squash"): Promise<void>;
+  close(slug: string, n: number): Promise<void>;
+}
+
+/** What the loop needs from KesherAI. */
+export interface AutonomyDeps {
+  /** The state file. */
+  file: string;
+  settings: () => Partial<AutonomySettings> | undefined;
+  /** The inbox: its tasks, its project folder and paths, and the one CI fix. */
+  inbox: {
+    list(): Promise<InboxTaskView[]>;
+    repoFolder(): string | undefined;
+    ciFix(id: string, note: string): Promise<unknown>;
+  };
+  /** The inbox's allowed and forbidden paths (Settings › Task inbox). */
+  paths: () => { allowedPaths: string[]; forbiddenPaths: string[] };
+  /** The current or last self-work run (the local model), if any. */
+  selfWork?: () => SelfWorkState | undefined;
+  gh: AutonomyGitHub;
+  /** Runs git (no shell; the remote commands get the GitHub token). */
+  git: (cwd: string, args: string[], timeoutMs?: number) => Promise<{ code: number; out: string }>;
+  /** A cheap model (the local one first): the review pass and the release lines. Undefined when none answered. */
+  ask?: (o: { system: string; prompt: string }) => Promise<string | undefined>;
+  notify: (n: { title: string; body: string; path: string }) => void;
+  /** This computer's user name and home folder, for the leak guard. */
+  me: { username?: string; home?: string };
+  now?: () => number;
+}
+
+/** One finished piece of work that can become a PR. */
+interface Candidate extends PrSource {
+  key: string;
+  branch: string;
+  sha: string;
+  size: "S" | "M" | "L";
+  diff: string;
+  /** The branch still has to be pushed (self-work). */
+  push: boolean;
+  /** An inbox task (it can go back once for a CI fix). */
+  inbox: boolean;
+  review?: "ok" | "doubtful" | "reject";
+}
+
+/** The loop. One instance per KesherAI; {@link tick} is called by the inbox's work loop (every few minutes). */
+export class AutonomyLoop {
+  private st?: State;
+  private busy = false;
+
+  /** @param d - What the loop needs from KesherAI (GitHub, git, the inbox, a cheap model, the notifier). */
+  constructor(private readonly d: AutonomyDeps) {}
+
+  private now(): number {
+    return this.d.now?.() ?? Date.now();
+  }
+
+  private settings(): AutonomySettings {
+    return autonomySettingsOf(this.d.settings());
+  }
+
+  private async load(): Promise<State> {
+    if (this.st) return this.st;
+    try {
+      this.st = JSON.parse(await readFile(this.d.file, "utf8")) as State;
+    } catch {
+      this.st = { since: this.now(), prs: [], mergedSinceRelease: 0 };
+    }
+    return this.st;
+  }
+
+  private async save(): Promise<void> {
+    if (this.st) await writeFile(this.d.file, JSON.stringify(this.st, null, 1));
+  }
+
+  private note(title: string, body: string): void {
+    this.d.notify({ title: `${CODE_PREFIX} ${title}`.slice(0, 120), body: body.slice(0, 400), path: CODE_PATH });
+  }
+
+  /** The project and its GitHub "owner/repo", or why the loop cannot work. */
+  private async where(): Promise<{ repo: string; slug: string } | { blocked: string }> {
+    if (!this.d.gh.connected) return { blocked: "No GitHub account is connected (Settings › GitHub)." };
+    const repo = this.d.inbox.repoFolder();
+    if (!repo) return { blocked: "No project folder is chosen for the task inbox." };
+    const url = await this.d.git(repo, ["remote", "get-url", "origin"]);
+    const slug = url.code === 0 ? githubSlug(url.out) : undefined;
+    return slug ? { repo, slug } : { blocked: "The project's origin is not a GitHub repository." };
+  }
+
+  /** The review list, the settings and the release state (GET /api/autonomy). */
+  async view(): Promise<AutonomyView> {
+    const st = await this.load();
+    const w = await this.where().catch(() => ({ blocked: "The project could not be read." }));
+    return {
+      settings: this.settings(),
+      ...("blocked" in w ? { blocked: w.blocked } : {}),
+      prs: st.prs.slice(-60).reverse(),
+      mergedSinceRelease: st.mergedSinceRelease,
+      ...(st.lastRelease ? { lastRelease: st.lastRelease } : {}),
+      ...(st.plan ? { plan: st.plan } : {}),
+      ...(st.releaseWatch ? { releaseWatch: st.releaseWatch } : {}),
+    };
+  }
+
+  /**
+   * One pass: open PRs for new work, follow open PRs (merge, send back, or keep for Roee), the daily note, the release.
+   * Never runs twice at once; errors end the pass quietly (the next one tries again).
+   */
+  async tick(): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    try {
+      const s = this.settings();
+      const st = await this.load();
+      const w = await this.where();
+      if ("blocked" in w) return;
+      if (s.prs) await this.openNew(w, s, st);
+      await this.follow(w, s, st);
+      this.dailyNote(st);
+      await this.watchRelease(w.slug, st);
+      if (releaseDue(st.mergedSinceRelease, st.lastRelease?.at ?? st.since, s, this.now())) await this.release(w, s, st);
+      await this.save();
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** Finished work not yet in a PR (inbox tasks and the last self-work run), newest work only. */
+  private async candidates(repo: string, st: State): Promise<Candidate[]> {
+    const out: Candidate[] = [];
+    for (const t of await this.d.inbox.list()) {
+      if (t.kind === "research" || t.status !== "done" || !t.pushed || !t.headSha || !t.branch || (t.endedAt ?? 0) < st.since || !prPushAllowed(t.branch)) continue;
+      if (st.prs.some((p) => p.taskId === t.id && p.branch === t.branch && p.sha === t.headSha)) continue;
+      out.push({
+        key: t.id, id: t.id, title: t.title, goal: t.goal, check: t.check, executor: t.runBy, checks: t.checks ?? [], files: t.files ?? [],
+        branch: t.branch, sha: t.headSha, size: taskSize(t), diff: t.diff ?? "", push: false, inbox: true,
+        ...(t.review ? { review: t.review.verdict } : {}),
+      });
+    }
+    const sw = this.d.selfWork?.();
+    if (sw && (sw.status === "done" || sw.status === "stopped" || sw.status === "blocked") && sw.items.some((i) => i.commit) && sw.startedAt >= st.since && prPushAllowed(sw.branch)) {
+      const key = `self:${sw.id}`;
+      const sha = (await this.d.git(repo, ["rev-parse", `refs/heads/${sw.branch}`])).out.trim();
+      if (/^[0-9a-f]{40}$/.test(sha) && !st.prs.some((p) => p.taskId === key && p.sha === sha)) {
+        await this.d.git(repo, ["fetch", "--quiet", "origin", BASE]);
+        const numstat = (await this.d.git(repo, ["diff", "--numstat", `origin/${BASE}...${sw.branch}`])).out;
+        const files = numstat.split(/\r?\n/).filter((l) => l.trim()).map((l) => {
+          const [a, r, ...p] = l.split("\t");
+          return { path: p.join("\t"), added: Number(a) || 0, removed: Number(r) || 0 };
+        });
+        const diff = (await this.d.git(repo, ["diff", `origin/${BASE}...${sw.branch}`])).out.slice(0, 60_000);
+        const items = sw.items.filter((i) => i.commit).map((i) => i.text);
+        out.push({
+          key, id: key, title: items.length === 1 ? items[0]! : `Self-work: ${items.length} items`, goal: [sw.goal, "", ...items.map((i) => `- ${i}`)].join("\n"), check: sw.check,
+          executor: "local", checks: [{ name: "self-work check after every item", ok: true, note: sw.check || "the project's checks" }], files,
+          branch: sw.branch, sha, size: files.length <= 3 ? "S" : "M", diff, push: true, inbox: false,
+        });
+      }
+    }
+    return out;
+  }
+
+  /** The second review pass on the diff (the cheap reviewer); undefined when no model answered. */
+  private async reviewPass(c: Candidate): Promise<Candidate["review"]> {
+    if (!this.d.ask || !c.diff) return undefined;
+    const p = reviewPrompt({ goal: `${c.title}\n${c.goal}`, allowedPaths: this.d.paths().allowedPaths, diff: c.diff });
+    const text = await this.d.ask(p).catch(() => undefined);
+    return text ? parseReview(text)?.verdict : undefined;
+  }
+
+  private async openNew(w: { repo: string; slug: string }, s: AutonomySettings, st: State): Promise<void> {
+    for (const c of await this.candidates(w.repo, st)) {
+      // A CI fix that pushed to the same branch: the PR follows the new commit.
+      const same = st.prs.find((p) => p.taskId === c.key && p.branch === c.branch && (p.stage === "fixing" || p.stage === "watching"));
+      if (same) {
+        Object.assign(same, { sha: c.sha, ci: "pending", stage: "watching", files: c.files.length, lines: linesOf(c.files) });
+        continue;
+      }
+      const paths = this.d.paths();
+      let why = autoMergeWhy({ ...c, ...paths, checksOk: c.checks.every((k) => k.ok), review: "ok" }, s);
+      // The second review pass runs only when everything else allows an automatic merge (it costs a model turn).
+      if (!why.length) why = autoMergeWhy({ ...c, ...paths, checksOk: true, review: await this.reviewPass(c) }, s);
+      if (c.push) {
+        const r = await this.d.git(w.repo, ["push", "--no-verify", "origin", `refs/heads/${c.branch}:refs/heads/${c.branch}`]);
+        if (r.code !== 0) continue;
+      }
+      const { title, body } = prText(c, why, this.d.me);
+      const pr = (await this.d.gh.prFor(w.slug, c.branch).then((p) => (p?.state === "open" ? p : undefined))) ?? (await this.d.gh.createPr(w.slug, { head: c.branch, base: BASE, title, body }));
+      // A CI fix on a new branch replaces the old PR (closed, its fix count carried on).
+      const old = st.prs.find((p) => p.taskId === c.key && p.stage === "fixing");
+      if (old) {
+        await this.d.gh.close(w.slug, old.number).catch(() => undefined);
+        Object.assign(old, { stage: "closed", endedAt: this.now() });
+      }
+      st.prs.push({ taskId: c.key, number: pr.number, url: pr.url, title, branch: c.branch, sha: pr.sha || c.sha, executor: c.executor, size: c.size, files: c.files.length, lines: linesOf(c.files), ci: "pending", stage: why.length ? "needs-roee" : "watching", why, fixes: old?.fixes ?? 0, openedAt: this.now() });
+      st.prs = st.prs.slice(-200);
+    }
+  }
+
+  /** Follows every open PR: CI, merge, a CI fix, or "Needs Roee"; picks up what was merged or closed on GitHub. */
+  private async follow(w: { repo: string; slug: string }, s: AutonomySettings, st: State): Promise<void> {
+    for (const p of st.prs) {
+      if (p.stage === "merged" || p.stage === "closed" || p.stage === "fixing") continue;
+      const info = await this.d.gh.pr(w.slug, p.number).catch(() => undefined);
+      if (info && info.state !== "open") {
+        Object.assign(p, { stage: info.state === "merged" ? "merged" : "closed", endedAt: this.now() });
+        if (info.state === "merged") st.mergedSinceRelease++;
+        continue;
+      }
+      if (info?.sha) p.sha = info.sha;
+      const checks = await this.d.gh.checks(w.slug, p.sha).catch(() => undefined);
+      if (!checks) continue;
+      p.ci = checks.state;
+      if (p.stage !== "watching") continue;
+      if (checks.state === "success") {
+        // Merge only what is still allowed now (the settings may have changed since it opened).
+        if (!s.autoMerge || p.size !== "S" || p.files > s.maxFiles || p.lines > s.maxLines) {
+          p.stage = "needs-roee";
+          p.why = [...p.why, "the auto-merge settings changed"];
+          continue;
+        }
+        try {
+          await this.d.gh.merge(w.slug, p.number, "squash");
+          Object.assign(p, { stage: "merged", endedAt: this.now() });
+          st.mergedSinceRelease++;
+        } catch (e) {
+          p.stage = "needs-roee";
+          p.why = [...p.why, `the merge failed: ${(e as Error).message.slice(0, 120)}`];
+        }
+      } else if (checks.state === "failure") {
+        const inbox = !p.taskId.startsWith("self:");
+        if (inbox && p.fixes < 1) {
+          const run = checks.runs.find((r) => r.conclusion && !["success", "skipped", "neutral"].includes(r.conclusion));
+          const log = run ? await this.d.gh.failedLogs(w.slug, run.id, 3000).catch(() => "") : "";
+          try {
+            await this.d.inbox.ciFix(p.taskId, redactLeaks(log || "(the failing log could not be read)", this.d.me).text);
+            p.fixes++;
+            p.stage = "fixing";
+            continue;
+          } catch {
+            // The executor cannot take it: Roee decides.
+          }
+        }
+        p.stage = "needs-roee";
+        p.why = [...p.why, p.fixes ? "CI failed again after one fix" : "CI failed"];
+      }
+    }
+    // A fix run that did not finish: Roee decides.
+    const tasks = st.prs.some((p) => p.stage === "fixing") ? await this.d.inbox.list() : [];
+    for (const p of st.prs.filter((x) => x.stage === "fixing")) {
+      const t = tasks.find((x) => x.id === p.taskId);
+      if (t && (t.status === "failed" || t.status === "partial" || t.status === "skipped" || t.status === "declined")) {
+        p.stage = "needs-roee";
+        p.why = [...p.why, `the CI fix run ended ${t.status}`];
+      }
+    }
+  }
+
+  /** "N PRs wait for you": at most once a day, or sooner when the count grows. */
+  private dailyNote(st: State): void {
+    const n = st.prs.filter((p) => p.stage === "needs-roee").length;
+    const today = new Date(this.now()).toISOString().slice(0, 10);
+    if (!n) {
+      st.noteCount = 0;
+      return;
+    }
+    if (st.noteDay === today && n <= (st.noteCount ?? 0)) return;
+    st.noteDay = today;
+    st.noteCount = n;
+    this.note(n === 1 ? "בקשת מיזוג אחת מחכה לך / 1 PR waits for you" : `${n} בקשות מיזוג מחכות לך / ${n} PRs wait for you`, "Tap to Merge or Close them from here: no GitHub sign-in needed.");
+  }
+
+  /**
+   * Merge or Close from the review list (the phone's one tap, through the hub like every other page).
+   *
+   * @param n - The PR's number (one the loop opened).
+   * @param action - "merge" (squash) or "close".
+   */
+  async act(n: number, action: "merge" | "close"): Promise<AutonomyPr> {
+    const st = await this.load();
+    const p = st.prs.find((x) => x.number === n && (x.stage === "needs-roee" || x.stage === "watching" || x.stage === "fixing"));
+    if (!p) throw Object.assign(new Error("No such open PR in the list."), { code: 404 });
+    const w = await this.where();
+    if ("blocked" in w) throw Object.assign(new Error(w.blocked), { code: 409 });
+    if (action === "merge") {
+      await this.d.gh.merge(w.slug, n, "squash");
+      st.mergedSinceRelease++;
+    } else await this.d.gh.close(w.slug, n);
+    Object.assign(p, { stage: action === "merge" ? "merged" : "closed", endedAt: this.now() });
+    await this.save();
+    return p;
+  }
+
+  /** After a real release: tells when the Release workflow on the release commit ends. */
+  private async watchRelease(slug: string, st: State): Promise<void> {
+    const rw = st.releaseWatch;
+    if (!rw || rw.state !== "pending") return;
+    const checks = await this.d.gh.checks(slug, rw.sha).catch(() => undefined);
+    const run = checks?.runs.find((r) => /^release$/i.test(r.name));
+    if (!run || run.status !== "completed") return;
+    rw.state = run.conclusion === "success" ? "success" : "failure";
+    this.note(rw.state === "success" ? `גרסה ${rw.version} מוכנה / ${rw.version} is out` : `הבנייה של ${rw.version} נכשלה / ${rw.version} failed to build`, rw.state === "success" ? "The Release workflow finished; installed copies update from it." : `The Release workflow failed: ${run.url}`);
+  }
+
+  /**
+   * The self-release: CI on main must be green; bump the 5 versions, write the release commit, push main (never forced),
+   * force-update `release`. In dry-run mode it only writes the plan (once per set of merged PRs).
+   */
+  private async release(w: { repo: string; slug: string }, s: AutonomySettings, st: State): Promise<void> {
+    const git = (args: string[], cwd = w.repo) => this.d.git(cwd, args, 5 * 60_000);
+    if ((await git(["fetch", "--quiet", "origin", BASE])).code !== 0) return;
+    const sha = (await git(["rev-parse", `origin/${BASE}`])).out.trim();
+    const ci = await this.d.gh.checks(w.slug, sha).catch(() => undefined);
+    if (ci?.state !== "success") return;
+    const from = (JSON.parse((await git(["show", `origin/${BASE}:package.json`])).out || "{}") as { version?: string }).version ?? "";
+    const version = bumpVersion(from);
+    const since = st.lastRelease?.at ?? st.since;
+    const prs = st.prs.filter((p) => p.stage === "merged" && (p.endedAt ?? 0) >= since).map((p) => ({ number: p.number, title: p.title }));
+    if (s.release === "dry-run" && st.plan?.result === "dry-run" && st.plan.version === version && st.plan.prs.join() === prs.map((p) => p.number).join()) return;
+    const said = this.d.ask ? await this.d.ask(releaseNotesPrompt(prs.map((p) => p.title))).catch(() => undefined) : undefined;
+    const message = redactLeaks(releaseMessage(version, prs, said), this.d.me).text;
+    const plan: ReleasePlan = { at: this.now(), from, version, message, prs: prs.map((p) => p.number), result: "dry-run" };
+    if (s.release === "dry-run") {
+      st.plan = plan;
+      this.note(`גרסה ${version} מוכנה ליציאה (ניסיון) / ${version} would be released (dry run)`, `${prs.length} merged PR${prs.length === 1 ? "" : "s"}. Dry run: nothing was pushed. Turn the self-release on in Settings › Task inbox › Autonomy.`);
+      return;
+    }
+    const dir = await mkdtemp(join(tmpdir(), "kesher-release-"));
+    try {
+      if ((await git(["worktree", "add", "--detach", dir, sha])).code !== 0) throw new Error("could not make the release copy");
+      for (const f of VERSION_FILES) {
+        const file = join(dir, ...f.split("/"));
+        await writeFile(file, setVersion(await readFile(file, "utf8"), from, version));
+      }
+      if ((await git(["add", "--", ...VERSION_FILES], dir)).code !== 0) throw new Error("git add failed");
+      if ((await git(["commit", "--quiet", "--no-verify", "-m", message], dir)).code !== 0) throw new Error("git commit failed");
+      const head = (await git(["rev-parse", "HEAD"], dir)).out.trim();
+      // main: a plain push (refused if main moved on; the next pass tries again from the new main).
+      const main = await git(["push", "--no-verify", "origin", `HEAD:refs/heads/${BASE}`], dir);
+      if (main.code !== 0) throw new Error(`push to main refused: ${main.out.slice(0, 160)}`);
+      // release: the only branch that may be force-pushed (the project's release recipe).
+      const rel = await git(["push", "--no-verify", "--force", "origin", "HEAD:refs/heads/release"], dir);
+      if (rel.code !== 0) throw new Error(`push to release failed: ${rel.out.slice(0, 160)}`);
+      st.plan = { ...plan, result: "pushed" };
+      st.lastRelease = { at: this.now(), version };
+      st.mergedSinceRelease = 0;
+      st.releaseWatch = { sha: head, version, state: "pending" };
+      this.note(`גרסה ${version} נבנית ב-GitHub / ${version} is building`, `${prs.length} merged PR${prs.length === 1 ? "" : "s"}. You hear again when the build ends.`);
+    } catch (e) {
+      st.plan = { ...plan, result: "failed", note: redactLeaks((e as Error).message, this.d.me).text.slice(0, 300) };
+      this.note(`הגרסה לא יצאה / The release did not go out`, st.plan.note ?? "");
+    } finally {
+      await git(["worktree", "remove", "--force", dir]).catch(() => undefined);
+      await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+    }
+  }
+}

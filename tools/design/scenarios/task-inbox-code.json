@@ -1,0 +1,351 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-11-30T10:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "id": "TasksCodeNeedsRoee",
+   "title": "משימות › קוד: בקשות מיזוג שמחכות לרועי (למה לא מוזגו לבד, מיזוג / סגירה בנגיעה), בבדיקה, לאחרונה, וגרסה אוטומטית (ניסיון)",
+   "route": "#/task-inbox?code",
+   "height": {
+    "desktop": 1900,
+    "phone": 3000
+   },
+   "mocks": [
+    {
+     "url": "**/api/autonomy",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "prs": true,
+       "autoMerge": true,
+       "maxFiles": 8,
+       "maxLines": 300,
+       "release": "dry-run",
+       "releaseAfter": 5,
+       "releaseHours": 12
+      },
+      "prs": [
+       {
+        "taskId": "c-20261130-01",
+        "number": 44,
+        "url": "https://github.com/o/r/pull/41",
+        "title": "Settings: Hebrew labels for the GPU guard toggles",
+        "branch": "ocgo/c-20261130-01-x",
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "executor": "antigravity",
+        "size": "M",
+        "files": 11,
+        "lines": 420,
+        "ci": "success",
+        "stage": "needs-roee",
+        "why": [
+         "size M, not S",
+         "11 files (more than 8)",
+         "420 lines (more than 300)"
+        ],
+        "fixes": 0,
+        "openedAt": {
+         "$agoMs": "3h"
+        }
+       },
+       {
+        "taskId": "c-20261130-01",
+        "number": 43,
+        "url": "https://github.com/o/r/pull/41",
+        "title": "Task inbox: keep the filter after a refresh",
+        "branch": "ocgo/c-20261130-01-x",
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "executor": "ghostcli",
+        "size": "S",
+        "files": 2,
+        "lines": 38,
+        "ci": "failure",
+        "stage": "needs-roee",
+        "why": [
+         "CI failed again after one fix"
+        ],
+        "fixes": 1,
+        "openedAt": {
+         "$agoMs": "3h"
+        }
+       },
+       {
+        "taskId": "c-20261130-01",
+        "number": 42,
+        "url": "https://github.com/o/r/pull/41",
+        "title": "Auth: shorter pairing code lifetime",
+        "branch": "ocgo/c-20261130-01-x",
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "executor": "opencode",
+        "size": "S",
+        "files": 2,
+        "lines": 38,
+        "ci": "success",
+        "stage": "needs-roee",
+        "why": [
+         "security-sensitive: packages/core/src/pairing.ts"
+        ],
+        "fixes": 0,
+        "openedAt": {
+         "$agoMs": "3h"
+        }
+       },
+       {
+        "taskId": "c-20261130-01",
+        "number": 45,
+        "url": "https://github.com/o/r/pull/41",
+        "title": "Docs: fix two broken links in GITHUB.md",
+        "branch": "ocgo/c-20261130-01-x",
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "executor": "local",
+        "size": "S",
+        "files": 2,
+        "lines": 38,
+        "ci": "pending",
+        "stage": "watching",
+        "why": [],
+        "fixes": 0,
+        "openedAt": {
+         "$agoMs": "3h"
+        }
+       },
+       {
+        "taskId": "c-20261130-01",
+        "number": 46,
+        "url": "https://github.com/o/r/pull/41",
+        "title": "Models page: sort by size",
+        "branch": "ocgo/c-20261130-01-x",
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "executor": "opencode",
+        "size": "S",
+        "files": 2,
+        "lines": 38,
+        "ci": "failure",
+        "stage": "fixing",
+        "why": [],
+        "fixes": 1,
+        "openedAt": {
+         "$agoMs": "3h"
+        }
+       },
+       {
+        "taskId": "c-20261130-01",
+        "number": 40,
+        "url": "https://github.com/o/r/pull/41",
+        "title": "Chat: wrap long code lines on the phone",
+        "branch": "ocgo/c-20261130-01-x",
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "executor": "opencode",
+        "size": "S",
+        "files": 2,
+        "lines": 38,
+        "ci": "success",
+        "stage": "merged",
+        "why": [],
+        "fixes": 0,
+        "openedAt": {
+         "$agoMs": "3h"
+        },
+        "endedAt": {
+         "$agoMs": "5h"
+        }
+       },
+       {
+        "taskId": "c-20261130-01",
+        "number": 39,
+        "url": "https://github.com/o/r/pull/41",
+        "title": "Research tab: remember the open section",
+        "branch": "ocgo/c-20261130-01-x",
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "executor": "opencode",
+        "size": "S",
+        "files": 2,
+        "lines": 38,
+        "ci": "success",
+        "stage": "merged",
+        "why": [],
+        "fixes": 0,
+        "openedAt": {
+         "$agoMs": "3h"
+        },
+        "endedAt": {
+         "$agoMs": "8h"
+        }
+       },
+       {
+        "taskId": "c-20261130-01",
+        "number": 38,
+        "url": "https://github.com/o/r/pull/41",
+        "title": "Old experiment",
+        "branch": "ocgo/c-20261130-01-x",
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "executor": "antigravity",
+        "size": "S",
+        "files": 2,
+        "lines": 38,
+        "ci": "success",
+        "stage": "closed",
+        "why": [
+         "reviewer: reject"
+        ],
+        "fixes": 0,
+        "openedAt": {
+         "$agoMs": "3h"
+        }
+       }
+      ],
+      "mergedSinceRelease": 4,
+      "lastRelease": {
+       "at": {
+        "$agoMs": "20h"
+       },
+       "version": "0.6.538"
+      },
+      "plan": {
+       "at": {
+        "$agoMs": "1h"
+       },
+       "from": "0.6.538",
+       "version": "0.6.539",
+       "message": "0.6.539: Chat: wrap long code lines on the phone; Research tab: remember the open section\n\nReleased by KesherAI's autonomy loop. Merged PRs:\n- #40 Chat: wrap long code lines on the phone\n- #39 Research tab: remember the open section\n\nDesktop-he: שורות קוד ארוכות נשברות, ולשונית המחקרים זוכרת את הפרק הפתוח\nPhone-he: שורות קוד ארוכות נשברות גם בטלפון",
+       "prs": [
+        40,
+        39
+       ],
+       "result": "dry-run"
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".code-tab"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "TasksCodeEmpty",
+   "title": "משימות › קוד: אין בקשות שמחכות, אין חשבון GitHub מחובר, גרסה אוטומטית כבויה",
+   "route": "#/task-inbox?code",
+   "height": {
+    "desktop": 900,
+    "phone": 1200
+   },
+   "mocks": [
+    {
+     "url": "**/api/autonomy",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "prs": true,
+       "autoMerge": true,
+       "maxFiles": 8,
+       "maxLines": 300,
+       "release": "off",
+       "releaseAfter": 5,
+       "releaseHours": 12
+      },
+      "prs": [],
+      "mergedSinceRelease": 0,
+      "blocked": "No GitHub account is connected (Settings › GitHub)."
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".code-tab"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "TasksCodeReleased",
+   "title": "משימות › קוד: גרסה אוטומטית אמיתית — הגרסה נדחפה ל-main ול-release ונבנית ב-GitHub",
+   "route": "#/task-inbox?code",
+   "height": {
+    "desktop": 1100,
+    "phone": 1600
+   },
+   "mocks": [
+    {
+     "url": "**/api/autonomy",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "prs": true,
+       "autoMerge": true,
+       "maxFiles": 8,
+       "maxLines": 300,
+       "release": "on",
+       "releaseAfter": 5,
+       "releaseHours": 12
+      },
+      "prs": [
+       {
+        "taskId": "c-20261130-01",
+        "number": 47,
+        "url": "https://github.com/o/r/pull/41",
+        "title": "Inbox: show the PR link on the task card",
+        "branch": "ocgo/c-20261130-01-x",
+        "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "executor": "opencode",
+        "size": "S",
+        "files": 2,
+        "lines": 38,
+        "ci": "success",
+        "stage": "merged",
+        "why": [],
+        "fixes": 0,
+        "openedAt": {
+         "$agoMs": "3h"
+        },
+        "endedAt": {
+         "$agoMs": "40m"
+        }
+       }
+      ],
+      "mergedSinceRelease": 0,
+      "lastRelease": {
+       "at": {
+        "$agoMs": "10m"
+       },
+       "version": "0.6.539"
+      },
+      "plan": {
+       "at": {
+        "$agoMs": "10m"
+       },
+       "from": "0.6.538",
+       "version": "0.6.539",
+       "message": "0.6.539: Chat: wrap long code lines on the phone; Research tab: remember the open section\n\nReleased by KesherAI's autonomy loop. Merged PRs:\n- #40 Chat: wrap long code lines on the phone\n- #39 Research tab: remember the open section\n\nDesktop-he: שורות קוד ארוכות נשברות, ולשונית המחקרים זוכרת את הפרק הפתוח\nPhone-he: שורות קוד ארוכות נשברות גם בטלפון",
+       "prs": [
+        40,
+        39
+       ],
+       "result": "pushed"
+      },
+      "releaseWatch": {
+       "sha": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+       "version": "0.6.539",
+       "state": "pending"
+      }
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".code-tab"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  }
+ ]
+}

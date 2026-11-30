@@ -1000,3 +1000,34 @@ test("quota failover: OpenCode Go at its cap moves a waiting task to GhostCLI (n
     rmSync(two.root, { recursive: true, force: true });
   }
 });
+
+test("CI fix (autonomy.ts): a done, pushed task goes back once to its executor with the log, continuing from its own work", async () => {
+  const { root, repo } = await setup({ "c-20261130-01": TASK("c-20261130-01", "opencode", "size: S\n") });
+  const g = guardedCoder({ steps: [{ tool: "edit", args: "x" }], value: 5 });
+  const prompts: string[] = [];
+  const { inbox } = inboxFor(repo, root, g.coder);
+  try {
+    await syncAndRun(inbox);
+    const a = await inbox.task("c-20261130-01");
+    assert.equal(a.status, "done");
+    assert.equal(a.pushed, true);
+    const firstSha = a.headSha;
+    const t = await inbox.ciFix("c-20261130-01", "## CI\nerror TS2345 in a.ts");
+    assert.equal(t.status, "waiting");
+    assert.match(t.branch, /-partial$/);
+    assert.match(t.handoff?.note ?? "", /CI failed on the pull request[\s\S]*TS2345/);
+    assert.match(await sh(repo, "ls-remote", "origin", t.branch), new RegExp(firstSha!));
+    // It continues from its own commit.
+    const g2 = guardedCoder({ steps: [{ tool: "edit", args: "y" }], value: 6, onInject: (text) => void prompts.push(text) });
+    (inbox as unknown as { d: TaskInboxDeps }).d.coder = g2.coder;
+    await inbox.pumpOpencode();
+    await inbox.idle();
+    const b = await inbox.task("c-20261130-01");
+    assert.equal(b.status, "done");
+    assert.equal(await sh(repo, "rev-parse", `${b.branch}~1`), firstSha);
+    // Only done, pushed tasks; and not Claude Code's.
+    await assert.rejects(inbox.ciFix("nope", "x"));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

@@ -132,6 +132,7 @@ import { editorUploadRoutes } from "../routes/editor-upload.js";
 import { helperRoutes } from "../routes/helpers.js";
 import { resumeRoutes } from "../routes/resume.js";
 import { taskInboxRoutes } from "../routes/task-inbox.js";
+import { autonomyRoutes } from "../routes/autonomy.js";
 import { runsRoutes } from "../routes/runs.js";
 import { tasksSyncRoutes } from "../routes/tasks-sync.js";
 import { fileRoutes } from "../routes/files.js";
@@ -257,6 +258,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await helperRoutes(app, services);
   await resumeRoutes(app, services);
   if (services.taskInbox) await taskInboxRoutes(app, services, services.taskInbox);
+  if (services.autonomy) await autonomyRoutes(app, services, services.autonomy);
   await runsRoutes(app, services);
   if (services.tasksSync) await tasksSyncRoutes(app, services, services.tasksSync);
   await fileRoutes(app, services);

@@ -351,7 +351,7 @@ export function App() {
   else if (hash.split("?")[0] === "#/unreal") page = <UnrealPage key="unreal" />;
   else if (hash === "#/code") page = <CodeHome />;
   else if (hash === "#/self-work") page = <SelfWorkPage />;
-  else if (hash === "#/task-inbox" || hash === "#/task-inbox?research" || hash.startsWith("#/task-inbox/")) page = <TaskInboxPage key={hash} {...(hash.length > 13 ? { id: decodeURIComponent(hash.slice(13)) } : {})} />;
+  else if (hash === "#/task-inbox" || hash === "#/task-inbox?research" || hash === "#/task-inbox?code" || hash.startsWith("#/task-inbox/")) page = <TaskInboxPage key={hash} {...(hash.length > 13 ? { id: decodeURIComponent(hash.slice(13)) } : {})} />;
   else if (hash === "#/runs" || hash.startsWith("#/runs/")) page = <RunsPage {...(hash.length > 7 ? { id: decodeURIComponent(hash.slice(7)) } : {})} />;
   else if (hash === "#/tasks") page = <TasksPage />;
   else if (hash === "#/archived") page = <ArchivedPage />;

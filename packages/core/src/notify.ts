@@ -30,8 +30,9 @@ export interface Note {
   /**
    * "research": a note of the Gemini research loop (research-notify.ts): the phone app shows it in its own channel
    * ("מחקרים") with its own icon, colour and group; the desktop app with its own icon.
+   * "code": a note of the autonomy loop (autonomy.ts: PRs waiting for Roee, a release): its own channel ("קוד").
    */
-  kind?: "research";
+  kind?: "research" | "code";
   priority?: 1 | 2 | 3 | 4 | 5;
   /** Buttons on the phone's notification (and a watch's): each one POSTs to its path through "Access from anywhere". */
   actions?: Array<{ label: string; path: string }>;

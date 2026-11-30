@@ -1,0 +1,269 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, writeFile, mkdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { AUTONOMY_DEFAULTS, type AutonomySettings, type InboxTaskView } from "@kesher/shared";
+import { AutonomyLoop, autoMergeWhy, bumpVersion, githubSlug, prPushAllowed, prText, releaseDue, releaseMessage, setVersion, VERSION_FILES, type AutonomyGitHub } from "./autonomy.js";
+import type { Checks, PrInfo } from "./github-pr.js";
+
+const S = { autoMerge: true, maxFiles: 8, maxLines: 300 };
+const PATHS = { allowedPaths: ["apps/**", "packages/*/src/**"], forbiddenPaths: [] as string[] };
+const small = [{ path: "apps/web/src/a.ts", added: 10, removed: 2 }];
+
+test("autoMergeWhy: a small, reviewed change inside the paths may merge; each rule keeps one open", () => {
+  assert.deepEqual(autoMergeWhy({ size: "S", files: small, ...PATHS, checksOk: true, review: "ok" }, S), []);
+  assert.match(autoMergeWhy({ size: "M", files: small, ...PATHS, checksOk: true, review: "ok" }, S).join(), /size M/);
+  assert.match(autoMergeWhy({ size: "S", files: Array.from({ length: 9 }, (_, i) => ({ path: `apps/x${i}.ts`, added: 1, removed: 0 })), ...PATHS, checksOk: true, review: "ok" }, S).join(), /9 files/);
+  assert.match(autoMergeWhy({ size: "S", files: [{ path: "apps/a.ts", added: 290, removed: 20 }], ...PATHS, checksOk: true, review: "ok" }, S).join(), /310 lines/);
+  assert.match(autoMergeWhy({ size: "S", files: [{ path: "packages/core/src/auth.ts", added: 1, removed: 0 }], ...PATHS, checksOk: true, review: "ok" }, S).join(), /security-sensitive/);
+  assert.match(autoMergeWhy({ size: "S", files: [{ path: "scripts/x.mjs", added: 1, removed: 0 }], ...PATHS, checksOk: true, review: "ok" }, S).join(), /outside the allowed paths/);
+  assert.match(autoMergeWhy({ size: "S", files: small, ...PATHS, checksOk: false, review: "ok" }, S).join(), /own checks/);
+  assert.match(autoMergeWhy({ size: "S", files: small, ...PATHS, checksOk: true, review: "doubtful" }, S).join(), /reviewer: doubtful/);
+  assert.match(autoMergeWhy({ size: "S", files: small, ...PATHS, checksOk: true }, S).join(), /no review/);
+  assert.match(autoMergeWhy({ size: "S", files: small, ...PATHS, checksOk: true, review: "ok" }, { ...S, autoMerge: false }).join(), /auto-merge is off/);
+});
+
+test("prText: goal, how to check, results and stats; emails, user names and home paths are scrubbed", () => {
+  const { title, body } = prText(
+    { id: "a-1", title: "Fix the list", goal: "Mail roee.k@gmail.com about C:\\Users\\roeeuser\\secret.txt", check: "pnpm -s test", executor: "opencode", checks: [{ name: "paths", ok: true, note: "1 file" }], files: small },
+    [],
+    { username: "roeeuser", home: "C:\\Users\\roeeuser" },
+  );
+  assert.equal(title, "Fix the list");
+  assert.match(body, /## How to check\npnpm -s test/);
+  assert.match(body, /✅ paths/);
+  assert.match(body, /1 file, \+10 −2/);
+  assert.match(body, /Merges by itself once CI is green/);
+  assert.doesNotMatch(body, /gmail\.com|roeeuser/);
+});
+
+test("versions, slugs, push rules and the release timing", () => {
+  assert.equal(bumpVersion("0.6.538"), "0.6.539");
+  assert.throws(() => bumpVersion("x"));
+  const pkg = '{\n  "name": "a",\n  "version": "0.6.538",\n  "dependencies": { "b": "0.6.538" }\n}\n';
+  assert.equal(setVersion(pkg, "0.6.538", "0.6.539"), pkg.replace('"version": "0.6.538"', '"version": "0.6.539"'));
+  assert.throws(() => setVersion(pkg, "0.6.1", "0.6.2"));
+  assert.equal(githubSlug("https://github.com/Owner/Repo.git"), "Owner/Repo");
+  assert.equal(githubSlug("git@github.com:Owner/Repo.git\n"), "Owner/Repo");
+  assert.equal(githubSlug("https://gitlab.com/a/b"), undefined);
+  assert.ok(prPushAllowed("ocgo/a-1-fix") && prPushAllowed("kesher-self/2026-11-30-1010"));
+  assert.ok(!prPushAllowed("main") && !prPushAllowed("release") && !prPushAllowed("local/a-1"));
+  const s = { release: "dry-run" as const, releaseAfter: 5, releaseHours: 12 };
+  assert.ok(!releaseDue(0, 0, s, 1e12));
+  assert.ok(releaseDue(5, Date.now(), s, Date.now()));
+  assert.ok(!releaseDue(2, 0, s, 11 * 3_600_000));
+  assert.ok(releaseDue(2, 0, s, 12 * 3_600_000));
+  assert.ok(!releaseDue(9, 0, { ...s, release: "off" }, 1e12));
+  const msg = releaseMessage("0.6.539", [{ number: 3, title: "Fix the list" }], "Desktop-he: תיקון ברשימה\nPhone-he: אותו תיקון בטלפון");
+  assert.match(msg, /^0\.6\.539: Fix the list\n/);
+  assert.match(msg, /\nDesktop-he: תיקון ברשימה\nPhone-he: אותו תיקון בטלפון$/);
+  assert.match(releaseMessage("0.6.539", [{ number: 3, title: "A" }]), /Desktop-he: עדכונים מעבודת הסוכנים: A/);
+});
+
+/** A fake GitHub: PRs in memory, CI answers set per commit. */
+function fakeGitHub() {
+  const prs = new Map<number, PrInfo>();
+  const ci = new Map<string, Checks>();
+  const calls: string[] = [];
+  let next = 1;
+  const gh: AutonomyGitHub = {
+    connected: true,
+    prFor: async () => undefined,
+    createPr: async (_slug, o) => {
+      const p: PrInfo = { number: next++, url: `https://github.com/o/r/pull/${next - 1}`, title: o.title, state: "open", draft: false, head: o.head, base: o.base, sha: "" };
+      prs.set(p.number, p);
+      calls.push(`create ${o.head}`);
+      return p;
+    },
+    pr: async (_s, n) => prs.get(n)!,
+    checks: async (_s, sha) => ci.get(sha) ?? { state: "pending", runs: [] },
+    failedLogs: async () => "## Lint, typecheck, test\nerror TS2345 in apps/web/src/a.ts (user roee.k@gmail.com)",
+    merge: async (_s, n) => {
+      prs.get(n)!.state = "merged";
+      calls.push(`merge ${n}`);
+    },
+    close: async (_s, n) => {
+      prs.get(n)!.state = "closed";
+      calls.push(`close ${n}`);
+    },
+  };
+  const green = (sha: string, name = "CI"): Checks => ({ state: "success", runs: [{ id: 1, name, status: "completed", conclusion: "success", url: "" }] });
+  const red = (): Checks => ({ state: "failure", runs: [{ id: 9, name: "CI", status: "completed", conclusion: "failure", url: "" }] });
+  return { gh, prs, ci, calls, green, red };
+}
+
+function task(over: Partial<InboxTaskView> = {}): InboxTaskView {
+  return {
+    id: "a-1", title: "Fix the list", executor: "opencode", runBy: "opencode", risk: "low", size: "S", from: "drive", base: "origin/main",
+    allowedPaths: PATHS.allowedPaths, forbiddenPaths: [], check: "pnpm -s test", maxMinutes: 30, maxFiles: 3, goal: "Fix it",
+    status: "done", branch: "ocgo/a-1-fix", pushed: true, headSha: "a".repeat(40), files: small, diff: "diff --git a/apps/web/src/a.ts", endedAt: 2_000,
+    checks: [{ name: "paths", ok: true, note: "ok" }], ...over,
+  } as InboxTaskView;
+}
+
+async function setup(o: { tasks: InboxTaskView[]; settings?: Partial<AutonomySettings>; review?: string }) {
+  const dir = await mkdtemp(join(tmpdir(), "autonomy-"));
+  const f = fakeGitHub();
+  const git: string[][] = [];
+  const notes: string[] = [];
+  const fixes: Array<{ id: string; note: string }> = [];
+  let now = 1_000;
+  const loop = new AutonomyLoop({
+    file: join(dir, "autonomy.json"),
+    settings: () => o.settings,
+    inbox: { list: async () => o.tasks, repoFolder: () => dir, ciFix: async (id, note) => void fixes.push({ id, note }) },
+    paths: () => PATHS,
+    gh: f.gh,
+    git: async (cwd, args) => {
+      git.push(args);
+      if (args[0] === "remote") return { code: 0, out: "https://github.com/o/r.git\n" };
+      if (args[0] === "rev-parse") return { code: 0, out: "b".repeat(40) };
+      if (args[0] === "show") return { code: 0, out: '{"version":"0.6.538"}' };
+      if (args[0] === "worktree" && args[1] === "add") {
+        const wt = args[3]!;
+        for (const p of VERSION_FILES) {
+          await mkdir(join(wt, ...p.split("/").slice(0, -1)), { recursive: true });
+          await writeFile(join(wt, ...p.split("/")), '{\n  "version": "0.6.538"\n}\n');
+        }
+        const pkg = await readFile(join(wt, "apps/web/package.json"), "utf8");
+        assert.match(pkg, /0\.6\.538/);
+        void cwd;
+      }
+      return { code: 0, out: "" };
+    },
+    ask: async (p) => (/Hebrew/.test(p.system) ? "Desktop-he: שיפורים\nPhone-he: שיפורים בטלפון" : o.review ?? '{"verdict":"ok","reasons":[]}'),
+    notify: (n) => void notes.push(n.title),
+    me: { username: "roeeuser" },
+    now: () => now,
+  });
+  return { loop, f, git, notes, fixes, setNow: (n: number) => (now = n), dir };
+}
+
+test("a small task becomes a PR and merges by itself once CI is green; nothing is pushed to main", async () => {
+  const t = task();
+  const { loop, f, git } = await setup({ tasks: [t] });
+  await loop.tick();
+  let v = await loop.view();
+  assert.equal(v.prs.length, 1);
+  assert.equal(v.prs[0]!.stage, "watching");
+  assert.deepEqual(v.prs[0]!.why, []);
+  await loop.tick();
+  assert.equal((await loop.view()).prs[0]!.stage, "watching", "CI still pending");
+  f.ci.set(t.headSha!, f.green(t.headSha!));
+  await loop.tick();
+  v = await loop.view();
+  assert.equal(v.prs[0]!.stage, "merged");
+  assert.equal(v.mergedSinceRelease, 1);
+  assert.deepEqual(f.calls, ["create ocgo/a-1-fix", "merge 1"]);
+  assert.ok(!git.some((a) => a[0] === "push"), "an inbox branch is already pushed; main is never pushed here");
+  // The same task is not opened twice.
+  await loop.tick();
+  assert.equal((await loop.view()).prs.length, 1);
+});
+
+test("failed CI goes back to the executor once with the scrubbed log; a second failure waits for Roee", async () => {
+  const t = task();
+  const { loop, f, fixes, notes } = await setup({ tasks: [t] });
+  await loop.tick();
+  f.ci.set(t.headSha!, f.red());
+  await loop.tick();
+  assert.equal(fixes.length, 1);
+  assert.match(fixes[0]!.note, /TS2345/);
+  assert.doesNotMatch(fixes[0]!.note, /gmail\.com/);
+  assert.equal((await loop.view()).prs[0]!.stage, "fixing");
+  // The fix run pushed a new commit to the same branch: the PR follows it, and CI fails again.
+  t.headSha = "c".repeat(40);
+  f.prs.get(1)!.sha = t.headSha;
+  f.ci.set(t.headSha, f.red());
+  await loop.tick();
+  const p = (await loop.view()).prs[0]!;
+  assert.equal(p.stage, "needs-roee");
+  assert.equal(p.fixes, 1);
+  assert.match(p.why.join(), /CI failed again/);
+  assert.equal(fixes.length, 1, "only one fix");
+  assert.equal(notes.filter((n) => n.startsWith("🧩 קוד:") && /PR waits/.test(n)).length, 1, "the daily note");
+  await loop.tick();
+  assert.equal(notes.filter((n) => /PR waits/.test(n)).length, 1, "not twice a day");
+});
+
+test("a big or doubtful task waits for Roee; Merge and Close work from the list", async () => {
+  const big = task({ id: "a-2", size: "M", branch: "agy/a-2-big", headSha: "d".repeat(40) });
+  const doubt = task({ id: "a-3", branch: "gcli/a-3-x", headSha: "e".repeat(40) });
+  const { loop, f } = await setup({ tasks: [big, doubt], review: '{"verdict":"doubtful","reasons":["unclear"]}' });
+  await loop.tick();
+  const v = await loop.view();
+  assert.deepEqual(v.prs.map((p) => p.stage), ["needs-roee", "needs-roee"]);
+  assert.match(v.prs.find((p) => p.taskId === "a-2")!.why.join(), /size M/);
+  assert.match(v.prs.find((p) => p.taskId === "a-3")!.why.join(), /reviewer: doubtful/);
+  f.ci.set(big.headSha!, f.green(big.headSha!));
+  await loop.tick();
+  assert.ok(!f.calls.some((c) => c.startsWith("merge")), "never merged by itself");
+  const n2 = v.prs.find((p) => p.taskId === "a-2")!.number;
+  const n3 = v.prs.find((p) => p.taskId === "a-3")!.number;
+  assert.equal((await loop.act(n2, "merge")).stage, "merged");
+  assert.equal((await loop.act(n3, "close")).stage, "closed");
+  await assert.rejects(loop.act(n3, "merge"), /No such open PR/);
+  assert.equal((await loop.view()).mergedSinceRelease, 1);
+});
+
+test("old work from before the loop started is not turned into PRs", async () => {
+  const { loop } = await setup({ tasks: [task({ endedAt: 10 })] });
+  await loop.tick();
+  assert.equal((await loop.view()).prs.length, 0);
+});
+
+test("self-release: the dry run only writes the plan; on, it bumps 5 files, pushes main and force-pushes release only", async () => {
+  const tasks = [1, 2].map((i) => task({ id: `a-${i}`, branch: `ocgo/a-${i}-x`, headSha: String(i).repeat(40) }));
+  const env = await setup({ tasks, settings: { releaseAfter: 2 } });
+  await env.loop.tick();
+  for (const t of tasks) env.f.ci.set(t.headSha!, env.f.green(t.headSha!));
+  env.f.ci.set("b".repeat(40), env.f.green("b".repeat(40)));
+  await env.loop.tick();
+  let v = await env.loop.view();
+  assert.equal(v.mergedSinceRelease, 2);
+  await env.loop.tick();
+  v = await env.loop.view();
+  assert.equal(v.settings.release, AUTONOMY_DEFAULTS.release);
+  assert.equal(v.plan?.result, "dry-run");
+  assert.equal(v.plan?.version, "0.6.539");
+  assert.match(v.plan!.message, /^0\.6\.539: /);
+  assert.match(v.plan!.message, /Desktop-he: שיפורים\nPhone-he: שיפורים בטלפון/);
+  assert.ok(!env.git.some((a) => a[0] === "push"), "dry run pushes nothing");
+  const dryNotes = env.notes.length;
+  await env.loop.tick();
+  assert.equal(env.notes.length, dryNotes, "the same plan is not told twice");
+
+  // Now for real.
+  const real = await setup({ tasks, settings: { releaseAfter: 2, release: "on" } });
+  await real.loop.tick();
+  for (const t of tasks) real.f.ci.set(t.headSha!, real.f.green(t.headSha!));
+  real.f.ci.set("b".repeat(40), real.f.green("b".repeat(40)));
+  await real.loop.tick();
+  await real.loop.tick();
+  v = await real.loop.view();
+  assert.equal(v.plan?.result, "pushed");
+  assert.equal(v.mergedSinceRelease, 0);
+  assert.equal(v.lastRelease?.version, "0.6.539");
+  const pushes = real.git.filter((a) => a[0] === "push");
+  assert.deepEqual(pushes, [["push", "--no-verify", "origin", "HEAD:refs/heads/main"], ["push", "--no-verify", "--force", "origin", "HEAD:refs/heads/release"]]);
+  const added = real.git.find((a) => a[0] === "add")!;
+  assert.deepEqual(added.slice(2), [...VERSION_FILES]);
+  // The Release workflow is watched and told once.
+  real.f.ci.set("b".repeat(40), real.f.green("b".repeat(40), "Release"));
+  await real.loop.tick();
+  assert.equal((await real.loop.view()).releaseWatch?.state, "success");
+  assert.ok(real.notes.some((n) => /0\.6\.539 is out/.test(n)));
+});
+
+test("main CI red: no release", async () => {
+  const tasks = [task()];
+  const env = await setup({ tasks, settings: { releaseAfter: 1, release: "on" } });
+  await env.loop.tick();
+  env.f.ci.set(tasks[0]!.headSha!, env.f.green(tasks[0]!.headSha!));
+  env.f.ci.set("b".repeat(40), env.f.red());
+  await env.loop.tick();
+  await env.loop.tick();
+  assert.equal((await env.loop.view()).plan, undefined);
+  assert.ok(!env.git.some((a) => a[0] === "push"));
+});

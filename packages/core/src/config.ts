@@ -366,6 +366,18 @@ export const KesherConfigSchema = z.object({
       askBeforeNext: z.object({ antigravity: z.boolean().default(true), local: z.boolean().default(false) }).prefault({}),
       // Research → tasks loop (research-tasks.ts): on unless turned off.
       loop: z.boolean().optional(),
+      // The autonomy loop's code half (autonomy.ts): PRs, CI gate, auto-merge of small tasks, self-release (dry run first).
+      autonomy: z
+        .object({
+          prs: z.boolean().optional(),
+          autoMerge: z.boolean().optional(),
+          maxFiles: z.number().int().min(1).max(50).optional(),
+          maxLines: z.number().int().min(10).max(5000).optional(),
+          release: z.enum(["off", "dry-run", "on"]).optional(),
+          releaseAfter: z.number().int().min(1).max(50).optional(),
+          releaseHours: z.number().int().min(1).max(168).optional(),
+        })
+        .optional(),
       // Install a ready update by itself when nothing would be cut off (install-when-free.ts): on unless turned off.
       installWhenFree: z.boolean().optional(),
       // An AI-converted engine plugin installs by itself into matching projects (engine-conversion routes): on unless off.

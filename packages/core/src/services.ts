@@ -204,6 +204,8 @@ export interface KesherServices {
   agentLabels?: import("./agent-labels.js").AgentLabels;
   /** The task inbox (Claude's tasks on the kesher-inbox branch; Antigravity on the user's Run). */
   taskInbox?: import("./inbox-runner.js").TaskInbox;
+  /** The autonomy loop's code half (autonomy.ts). */
+  autonomy?: import("./autonomy.js").AutonomyLoop;
   /** Set while an update waits for a free moment: no new agent run starts (update-drain.ts). */
   updateDrain?: import("./update-drain.js").UpdateDrain;
   /** Live notifications for outside Claude helpers (external-agents.ts; POST /api/agents/external). */

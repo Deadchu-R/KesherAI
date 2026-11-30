@@ -5439,3 +5439,12 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .research-q-paused, .research-q-held { opacity: .7; }
 .research-q-working { border-inline-start: 3px solid var(--accent); }
 .research-q-chip-held { color: var(--warn, #d9a400); }
+
+/* Task inbox › Code (CodeTab.tsx): the autonomy loop's PR list. Long titles and messages wrap on a 390 px phone. */
+.code-tab h2 { font-size: 1rem; margin: 0.5rem 0 0; }
+.code-pr-title { font-weight: 600; word-break: break-word; min-width: 0; }
+.code-pr-needs-roee { border-inline-start: 3px solid var(--accent, #6366f1); }
+.code-pr-merged, .code-pr-closed { opacity: 0.75; }
+.code-pr-why { color: var(--muted, #888); word-break: break-word; }
+.code-release-msg { white-space: pre-wrap; word-break: break-word; max-height: 12rem; overflow: auto; font-size: 0.85em; margin: 0; }
+.code-settings label { gap: 0.5rem; align-items: flex-start; }
