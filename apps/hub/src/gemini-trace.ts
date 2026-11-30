@@ -16,7 +16,9 @@
  * Gemini-bound, or whose token is missing or unknown while the User-Agent or Origin looks like Google. Claude's own
  * connector traffic is never kept.
  *
- * Kept in the Durable Object's storage as one settings row (a ring of {@link TRACE_MAX}), written only on such a request.
+ * Kept in the Durable Object's storage as one settings row (a ring of {@link TRACE_MAX}), written only on such a request
+ * and at most once every {@link TRACE_WRITE_GAP_MS}: the root metadata is open to anyone, so a flood of requests must
+ * not use up the hub's daily row writes (security scan 30.11). Between writes the ring lives in memory.
  */
 import type { Audience } from "./oauth.js";
 import { clientAudience, GEMINI_SCOPES } from "./oauth.js";
@@ -24,6 +26,8 @@ import type { HubStore } from "./store.js";
 
 /** How many attempts the ring keeps. */
 export const TRACE_MAX = 30;
+/** The least time between two storage writes of the ring (the newest attempts in between are kept in memory). */
+export const TRACE_WRITE_GAP_MS = 10_000;
 /** The settings row the ring is kept in. */
 const TRACE_KEY = "geminiTrace";
 /** At most this much of a request body is read for its shape (a JSON-RPC method comes first in practice). */
@@ -390,6 +394,8 @@ export async function geminiWhy(probe: TraceProbe, lookup: TraceLookup): Promise
 /** The ring of Gemini's last attempts, kept in one settings row of the hub's storage. */
 export class GeminiTrace {
   private cache?: GeminiTraceEntry[];
+  /** When the ring was last written to storage. */
+  private wroteAt?: number;
 
   /**
    * @param store - The hub's storage.
@@ -419,14 +425,18 @@ export class GeminiTrace {
    * @param entry - The attempt without its time.
    */
   add(entry: Omit<GeminiTraceEntry, "at">): void {
-    const next = [...this.list(), { ...entry, at: this.now() } as GeminiTraceEntry].slice(-TRACE_MAX);
+    const t = this.now();
+    const next = [...this.list(), { ...entry, at: t } as GeminiTraceEntry].slice(-TRACE_MAX);
     this.cache = next;
+    if (this.wroteAt !== undefined && t - this.wroteAt < TRACE_WRITE_GAP_MS) return;
+    this.wroteAt = t;
     this.store.setSetting(TRACE_KEY, JSON.stringify(next));
   }
 
   /** Forgets every attempt (the PC revoked the connector). */
   clear(): void {
     this.cache = [];
+    this.wroteAt = undefined;
     this.store.setSetting(TRACE_KEY, undefined);
   }
 

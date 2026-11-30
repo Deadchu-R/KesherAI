@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { connectorOwnerRoute, connectorRoute } from "./connector.js";
-import { pathKind, safeText, TRACE_MAX, type TraceLookup } from "./gemini-trace.js";
+import { pathKind, safeText, TRACE_MAX, TRACE_WRITE_GAP_MS, type TraceLookup } from "./gemini-trace.js";
 import { Hub, type DeviceSockets } from "./hub.js";
 import { pkceS256 } from "./oauth.js";
 import { MemoryStore } from "./store.js";
@@ -28,7 +28,8 @@ class Sockets implements DeviceSockets {
 
 function setup() {
   const store = new MemoryStore();
-  const hub = new Hub({ store, sockets: new Sockets(), config: { allowedEmail: "owner@example.com" }, verifyIdToken: async () => Promise.reject(new Error("unused")), fireClaude: async () => ({ ok: true as const }), now: () => 5_000_000 });
+  const clock = { t: 5_000_000 };
+  const hub = new Hub({ store, sockets: new Sockets(), config: { allowedEmail: "owner@example.com" }, verifyIdToken: async () => Promise.reject(new Error("unused")), fireClaude: async () => ({ ok: true as const }), now: () => clock.t });
   const lookup: TraceLookup = { clientAudience: (id) => hub.connector.clientAudienceOf(id), tokenAudience: (b) => hub.connector.tokenAudience(b) };
   /** One connector request through the recorder, as the Durable Object routes it. */
   const call = async (method: string, path: string, init: { body?: string; headers?: Record<string, string> } = {}) => {
@@ -42,7 +43,7 @@ function setup() {
     const r = await hub.geminiTrace.around(req, lookup, async () => (await connectorOwnerRoute("/api/oauth/decide", body, hub, ORIGIN))!, body);
     return (await r.json()) as Record<string, unknown>;
   };
-  return { hub, store, call, decide };
+  return { hub, store, call, decide, clock };
 }
 
 const form = (fields: Record<string, string>) => ({ body: new URLSearchParams(fields).toString(), headers: { "content-type": "application/x-www-form-urlencoded" } });
@@ -100,9 +101,19 @@ test("Claude's connector traffic and unknown non-Google callers are not traced",
   assert.ok(!JSON.stringify(t).includes("not-the-secret"));
 });
 
-test("the ring keeps only the last TRACE_MAX attempts", async () => {
-  const { hub, store, call } = setup();
+test("the ring keeps only the last TRACE_MAX attempts, and a flood writes storage at most once per gap", async () => {
+  const { hub, store, call, clock } = setup();
+  let writes = 0;
+  const set = store.setSetting.bind(store);
+  store.setSetting = (k: string, v: string | undefined) => {
+    if (k === "geminiTrace") writes++;
+    set(k, v);
+  };
   for (let i = 0; i < TRACE_MAX + 5; i++) await call("GET", "/.well-known/oauth-protected-resource");
   assert.equal(hub.geminiTrace.list().length, TRACE_MAX);
+  assert.equal(writes, 1, "the open metadata path cannot use up the hub's row writes");
+  clock.t += TRACE_WRITE_GAP_MS;
+  await call("GET", "/.well-known/oauth-protected-resource");
+  assert.equal(writes, 2);
   assert.equal((JSON.parse(store.getSetting("geminiTrace")!) as unknown[]).length, TRACE_MAX);
 });
