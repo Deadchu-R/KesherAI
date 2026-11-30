@@ -108,7 +108,7 @@ test("watchdog: restarts once with one phone note, then hands the tasks on when 
   h.at(140);
   assert.equal((await h.dog.tick()).type, "handoff");
   assert.match(h.calls.at(-1)!, /^handoff self-work stayed down/);
-  assert.match(h.notes.at(-1)!, /3 task\(s\) moved/);
+  assert.ok(!h.notes.some((n) => /moved/.test(n)), "a hand-off is not announced");
 });
 
 test("watchdog: a restart that throws is counted and tried again after the next wait", async () => {

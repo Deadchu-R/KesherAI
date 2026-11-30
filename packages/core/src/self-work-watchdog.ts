@@ -158,8 +158,8 @@ export class SelfWorkWatchdog {
         const moved = await this.d.handOff(r.action.why);
         this.s.attempts = 0;
         delete this.s.lastAt;
-        if (moved) this.d.notify("Tasks handed on", `${moved} task(s) moved to another executor: ${r.action.why}`);
-        else r.action = { type: "none" };
+        // Moves are not announced (Roee, 30.11); the inbox notes say where each task went.
+        if (!moved) r.action = { type: "none" };
       }
       return r.action;
     } finally {

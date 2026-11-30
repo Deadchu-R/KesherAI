@@ -717,7 +717,7 @@ test("inbox: a blocked web search gives the research to Antigravity when it has 
     const moved = await inbox.task("r-20261128-05");
     assert.deepEqual([moved.runBy, moved.executor, moved.status, moved.movedFrom?.from, moved.moves], ["antigravity", "gemini", "waiting", "gemini", 1]);
     assert.match(moved.note ?? "", /^Moved to Antigravity: Gemini web search blocked till \d\d:\d\d UTC, Antigravity has /);
-    assert.equal(notes.filter((n) => n.startsWith("↪ r-20261128-05 moved to Antigravity")).length, 1, "notified once");
+    assert.equal(notes.filter((n) => n.includes("moved to")).length, 0, "a move is not announced");
     const kept = await inbox.task("r-20261128-06");
     assert.deepEqual([kept.runBy, kept.status, kept.onlyThis, kept.movedFrom], ["gemini", "deferred-quota", true, undefined]);
     // The switch off lets the next pass move it.

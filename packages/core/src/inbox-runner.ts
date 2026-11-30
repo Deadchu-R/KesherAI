@@ -916,8 +916,7 @@ export class TaskInbox {
     this.log(t, "quota", "info", back ? { backInMinutes: Math.max(0, Math.round((back - this.now()) / 60_000)) } : {}, `moved from ${from} to ${to}`);
     if (t.boardId) await this.d.board?.change("kesher", to === "local" ? [{ op: "reopen", id: t.boardId }, { op: "edit", id: t.boardId, size: "small", forKesher: true }] : [{ op: "note", text: line, task: t.boardId }]).catch(() => undefined);
     await this.save();
-    // One notice per move (a task moves at most three times before it starts).
-    this.d.notify(`↪ ${t.id} moved to ${EXECUTOR_NAMES[to]}`, `${t.title} · ${why ?? line}`, { path: `#/task-inbox/${t.id}` });
+    // No notice for a move (Roee, 30.11: moved tasks must not reach the phone); the task's note and log say it.
     if (to === "antigravity") this.makeAsk(t);
     else if (to === "gemini") void this.pumpGemini().catch(() => undefined);
     else if (to === "opencode") void this.pumpOpencode().catch(() => undefined);
