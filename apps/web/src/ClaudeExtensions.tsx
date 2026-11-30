@@ -30,6 +30,11 @@ export interface Ext {
   tools: Array<{ name: string; description: string }>;
   fields: ExtField[];
   ready: boolean;
+  /** What starts on the PC (shown on the approval card). */
+  runs: { command: string; args: string[] };
+  /** The approval is for this exact bundle. */
+  runHash: string;
+  approved: boolean;
 }
 
 /** An installed Claude Code plugin. */
@@ -119,7 +124,7 @@ export function ClaudeExtensions() {
       const res = await fetch(withToken("/api/extensions/install"), { method: "POST", headers: { "content-type": "application/x-mcpb" }, body: f });
       const j = (await res.json().catch(() => ({}))) as { extension?: Ext; error?: string };
       if (!res.ok || !j.extension) throw new Error(j.error ?? L("ההתקנה נכשלה.", "The install failed."));
-      toast(j.extension.ready ? L(`${j.extension.displayName} הותקן.`, `${j.extension.displayName} installed.`) : L(`${j.extension.displayName} הותקן: מלאו את ההגדרות כדי להפעיל.`, `${j.extension.displayName} installed: fill in its settings to turn it on.`));
+      toast(j.extension.ready ? L(`${j.extension.displayName} הותקן: אשרו את מה שהוא מריץ כדי להפעיל.`, `${j.extension.displayName} installed: approve what it runs to turn it on.`) : L(`${j.extension.displayName} הותקן: מלאו את ההגדרות ואשרו כדי להפעיל.`, `${j.extension.displayName} installed: fill in its settings and approve it to turn it on.`));
       if (!j.extension.ready) setForm(j.extension);
     });
   };
@@ -142,12 +147,23 @@ export function ClaudeExtensions() {
         <div key={x.id} className="mcp-row">
           <div className="row">
             <strong className="grow" dir="auto">{x.displayName} <span className="muted small mono">v{x.version}</span></strong>
-            <span className={`pill ${x.ready ? "good" : "warn"}`}>{x.ready ? L("מוכן", "Ready") : L("חסרות הגדרות", "Needs settings")}</span>
+            <span className={`pill ${x.ready && x.approved ? "good" : "warn"}`}>{!x.approved ? L("ממתין לאישור", "Needs approval") : x.ready ? L("מוכן", "Ready") : L("חסרות הגדרות", "Needs settings")}</span>
           </div>
           <p className="muted small" dir="auto">{x.description}</p>
+          {!x.approved && (
+            <div className="ext-approve stack">
+              <p className="small" dir="auto">{L("ההרחבה מפעילה תוכנה במחשב. היא תרוץ רק אחרי שתאשרו בדיוק את זה (בלי המפתחות של KesherAI):", "This extension runs a program on this computer. It runs only after you approve exactly this (without KesherAI's keys):")}</p>
+              <code className="mono small" dir="ltr">{[x.runs.command, ...x.runs.args].join(" ")}</code>
+              {x.tools.length > 0 && <p className="muted small" dir="auto">{L("כלים שהיא מצהירה עליהם: ", "Tools it says it has: ")}{x.tools.map((t) => t.name).join(", ")}</p>}
+              {remote ? <p className="muted small">{L("האישור נעשה במחשב.", "Approval happens on the PC.")}</p> : (
+                <div className="row"><button type="button" className="primary" disabled={!!busy} onClick={() => void act("ok", () => api(`/api/extensions/${x.id}/approve`, { method: "POST", body: { approve: true, hash: x.runHash } }), L("אושר.", "Approved."))}>{L("אשר הרצה", "Approve running it")}</button></div>
+              )}
+            </div>
+          )}
           {!remote && (
             <div className="row">
               {x.fields.length > 0 && <button type="button" className="claude-settings-btn" onClick={() => setForm(x)}>{L("הגדרות", "Settings")}</button>}
+              {x.approved && <button type="button" disabled={!!busy} onClick={() => void act("ok", () => api(`/api/extensions/${x.id}/approve`, { method: "POST", body: { approve: false } }))}>{L("בטל אישור", "Withdraw approval")}</button>}
               <button type="button" disabled={!!busy} onClick={() => { if (confirm(L(`להסיר את ${x.displayName}?`, `Remove ${x.displayName}?`))) void act("rm", () => api(`/api/extensions/${x.id}`, { method: "DELETE" })); }}>{L("הסרה", "Remove")}</button>
             </div>
           )}

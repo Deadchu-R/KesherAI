@@ -41,8 +41,20 @@ export async function extensionRoutes(app: FastifyInstance, s: KesherServices): 
     if (refuse(req)) return reply.code(403).send({ error: localOnly });
     return guarded(reply, async () => {
       const r = await s.extensions.configure(req.params.id, req.body?.values ?? {});
-      if (r.info.ready) void s.mcp.connect(req.params.id).catch(() => undefined);
+      if (r.info.ready && r.info.approved) void s.mcp.connect(req.params.id).catch(() => undefined);
       return { extension: r.info, errors: r.errors };
+    });
+  });
+
+  // Approval before the first run: the card shows what starts on this computer and sends back the hash it showed.
+  app.post<{ Params: { id: string }; Body: { approve?: boolean; hash?: string } }>("/api/extensions/:id/approve", async (req, reply) => {
+    if (refuse(req)) return reply.code(403).send({ error: localOnly });
+    const hash = req.body?.approve === false ? undefined : req.body?.hash;
+    if (req.body?.approve !== false && (typeof hash !== "string" || !/^[0-9a-f]{64}$/.test(hash))) return reply.code(400).send({ error: "Send the hash the card showed." });
+    return guarded(reply, async () => {
+      const info = await s.extensions.approve(req.params.id, hash);
+      if (info.ready && info.approved) void s.mcp.connect(req.params.id).catch(() => undefined);
+      return { extension: info };
     });
   });
 

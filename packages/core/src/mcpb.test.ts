@@ -104,12 +104,14 @@ test("install unpacks the bundle, adds a server that stays off until required se
   const entry = servers.get(info.id)!;
   assert.equal(entry.enabled, false);
   assert.deepEqual(entry.managed, { kind: "extension", id: info.id });
+  await s.approve(info.id, info.runHash);
   await assert.rejects(() => s.resolve(entry), /Fill in the settings first: API key/);
 });
 
 test("a sensitive setting is stored sealed, never shown again, and reaches the server only when it starts", async () => {
   const { dir, servers, store: s } = await store();
-  const { id } = await s.install(bundle());
+  const { id, runHash } = await s.install(bundle());
+  await s.approve(id, runHash);
   const r = await s.configure(id, { api_key: "SECRET-123", mode: "slow", dirs: ["/d"] });
   assert.deepEqual(r.errors, {});
   assert.equal(r.info.ready, true);
@@ -130,6 +132,39 @@ test("a sensitive setting is stored sealed, never shown again, and reaches the s
   // Saving the form again with the placeholder keeps the secret.
   await s.configure(id, { api_key: "••••", mode: "fast" });
   assert.equal((await s.resolve(servers.get(id)!)).env!.API_KEY, "SECRET-123");
+});
+
+test("nothing runs before the user approves this exact bundle; a new version asks again", async () => {
+  const { servers, store: s } = await store();
+  const first = await s.install(bundle());
+  await s.configure(first.id, { api_key: "k" });
+  assert.equal(servers.get(first.id)!.enabled, false, "ready but not approved: stays off");
+  await assert.rejects(() => s.resolve(servers.get(first.id)!), /Approve what this extension runs/);
+  assert.equal(first.approved, false);
+  assert.match(first.runs.command, /node/);
+  await assert.rejects(() => s.approve(first.id, "0".repeat(64)), /changed/);
+  assert.equal((await s.approve(first.id, first.runHash)).approved, true);
+  assert.equal(servers.get(first.id)!.enabled, true);
+  await s.resolve(servers.get(first.id)!);
+  // The same bundle installed again keeps its approval; another version needs a new one.
+  assert.equal((await s.install(bundle())).approved, true);
+  const next = await s.install(bundle(manifestJson({ version: "9.9.9" })));
+  assert.equal(next.approved, false);
+  assert.notEqual(next.runHash, first.runHash);
+  assert.equal(servers.get(first.id)!.enabled, false);
+  // Taking the approval back stops it.
+  await s.approve(first.id, next.runHash);
+  assert.equal((await s.approve(first.id, undefined)).approved, false);
+  assert.equal(servers.get(first.id)!.enabled, false);
+});
+
+test("bundleHash changes with any file's name or content", async () => {
+  const { bundleHash } = await import("./mcpb.js");
+  const a = new Map([["a.js", new Uint8Array([1])], ["b.js", new Uint8Array([2])]]);
+  const b = new Map([["b.js", new Uint8Array([2])], ["a.js", new Uint8Array([1])]]);
+  assert.equal(bundleHash(a), bundleHash(b), "order does not matter");
+  assert.notEqual(bundleHash(a), bundleHash(new Map([["a.js", new Uint8Array([9])], ["b.js", new Uint8Array([2])]])));
+  assert.notEqual(bundleHash(a), bundleHash(new Map([["c.js", new Uint8Array([1])], ["b.js", new Uint8Array([2])]])));
 });
 
 test("a value out of range is refused and nothing is saved; an update keeps the settings; uninstall removes everything", async () => {

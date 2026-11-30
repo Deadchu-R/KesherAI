@@ -7,6 +7,7 @@
  *
  * The bundle's files are only unpacked, never run during install; the server starts when KesherAI connects it.
  */
+import { createHash } from "node:crypto";
 import { chmod, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
@@ -269,6 +270,12 @@ export interface ExtensionInfo {
   fields: Array<McpbField & { key: string; value?: McpbValue; has: boolean }>;
   /** Every required setting has a value, so the server can start. */
   ready: boolean;
+  /** What starts on this computer (before settings are filled in): shown on the approval card. */
+  runs: { command: string; args: string[] };
+  /** The hash of this exact bundle and how it starts; the approval is for this hash only. */
+  runHash: string;
+  /** The user approved running this bundle (a new version or other files need a new approval). */
+  approved: boolean;
   installedAt: string;
 }
 
@@ -280,6 +287,26 @@ interface Saved {
   values: Record<string, McpbValue>;
   /** Sensitive settings, each sealed as JSON. */
   sealed: Record<string, string>;
+  /** SHA-256 over every file of the bundle (name and content); missing for extensions installed before 30.11. */
+  bundleHash?: string;
+  /** The `runHash` the user approved, so nothing runs before the user saw what it is. */
+  approved?: string;
+}
+
+/**
+ * The hash an approval is for: the bundle's files and how it starts. A new version, other files or another command
+ * give another hash, so the user is asked again (like a Claude Code plugin's hooks).
+ */
+function runHash(s: Saved): string {
+  const m = s.manifest;
+  return createHash("sha256").update(JSON.stringify({ name: m.name, version: m.version, type: m.type, entryPoint: m.entryPoint, config: m.config, overrides: m.overrides, bundle: s.bundleHash ?? "" })).digest("hex");
+}
+
+/** SHA-256 over the files of a bundle, in name order (each name and its content's own hash). */
+export function bundleHash(files: ReadonlyMap<string, Uint8Array>): string {
+  const h = createHash("sha256");
+  for (const name of [...files.keys()].sort()) h.update(`${name}\0${createHash("sha256").update(files.get(name)!).digest("hex")}\n`);
+  return h.digest("hex");
 }
 
 /** How the store tells the MCP list about the server. */
@@ -369,9 +396,11 @@ export class ExtensionStore {
     const saved: Saved = {
       manifest,
       installedAt: new Date().toISOString(),
+      bundleHash: bundleHash(files),
       values: Object.fromEntries(Object.entries(kept.values).filter(([k]) => manifest.userConfig[k] && !manifest.userConfig[k]!.sensitive)),
       sealed: Object.fromEntries(Object.entries(kept.sealed).filter(([k]) => manifest.userConfig[k]?.sensitive)),
     };
+    if (old?.approved && old.approved === runHash(saved)) saved.approved = old.approved;
     await this.write(id, saved);
     if (Object.keys(keep).length) {
       const { values } = checkUserConfig(manifest.userConfig, { ...this.valuesOf(saved), ...keep });
@@ -400,10 +429,10 @@ export class ExtensionStore {
     return out;
   }
 
-  /** Adds the server to the MCP list (turned on only when its required settings are filled). */
+  /** Adds the server to the MCP list (turned on only when its required settings are filled and the user approved it). */
   private async publish(id: string, s: Saved): Promise<ExtensionInfo> {
     const info = this.info(id, s);
-    await this.host.upsert({ id, name: s.manifest.displayName, transport: "stdio", command: "mcpb", args: [], env: {}, enabled: info.ready, managed: { kind: "extension", id } });
+    await this.host.upsert({ id, name: s.manifest.displayName, transport: "stdio", command: "mcpb", args: [], env: {}, enabled: info.ready && info.approved, managed: { kind: "extension", id } });
     return info;
   }
 
@@ -422,6 +451,9 @@ export class ExtensionStore {
       tools: s.manifest.tools,
       fields: Object.entries(s.manifest.userConfig).map(([key, f]) => ({ key, ...f, has: values[key] !== undefined, ...(!f.sensitive && values[key] !== undefined ? { value: values[key]! } : {}) })),
       ready: Object.keys(errors).length === 0,
+      runs: { command: s.manifest.overrides[process.platform as McpbPlatform]?.command ?? s.manifest.config.command, args: s.manifest.overrides[process.platform as McpbPlatform]?.args ?? s.manifest.config.args },
+      runHash: runHash(s),
+      approved: s.approved === runHash(s),
       installedAt: s.installedAt,
     };
   }
@@ -474,6 +506,7 @@ export class ExtensionStore {
     const id = cfg.managed?.id;
     const s = id ? await this.read(id) : undefined;
     if (!id || !s) throw new McpbError("This extension is not installed any more.");
+    if (s.approved !== runHash(s)) throw new McpbError("Approve what this extension runs first (Settings › Connections › Extensions).");
     const values = this.valuesOf(s);
     const { errors } = checkUserConfig(s.manifest.userConfig, values);
     const missing = Object.keys(errors);
@@ -483,6 +516,26 @@ export class ExtensionStore {
     const env = { ...c.env };
     const command = s.manifest.type === "node" ? builtInNode(c.command, env) : c.command;
     return { ...cfg, command, args: c.args, env };
+  }
+
+  /**
+   * Approves running an extension (or takes the approval back). Nothing of an extension runs before this.
+   *
+   * @param id - The extension.
+   * @param hash - `runHash` as the card showed it, so a bundle that changed in between cannot be approved by an old
+   *   screen; undefined takes the approval back (the server stops).
+   * @returns The extension.
+   * @throws {McpbError} When the extension is not installed or changed since the card was shown.
+   */
+  async approve(id: string, hash: string | undefined): Promise<ExtensionInfo> {
+    const s = await this.read(id);
+    if (!s) throw new McpbError("No such extension.");
+    if (hash !== undefined && hash !== runHash(s)) throw new McpbError("The extension changed. Look at it again.");
+    const next: Saved = { ...s };
+    if (hash === undefined) delete next.approved;
+    else next.approved = hash;
+    await this.write(id, next);
+    return this.publish(id, next);
   }
 
   /** Removes an extension: its server, its files and its saved settings. */

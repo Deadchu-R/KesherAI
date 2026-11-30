@@ -252,7 +252,9 @@ export async function importFromClaude(d: ImportDeps, ids: string[]): Promise<Im
       const fields = (e.manifest.user_config ?? {}) as Record<string, { sensitive?: boolean }>;
       const plain = Object.fromEntries(Object.entries(e.settings).filter(([k]) => !fields[k]?.sensitive)) as Record<string, McpbValue>;
       const info = await d.extensions.installFiles(await readFolder(e.dir), plain);
-      done(id, info.ready ? "works" : "partly", info.ready ? undefined : "Installed, but it stays off until you fill in its settings (secret ones are not copied).");
+      // Nothing runs before the user approves this bundle on the Extensions page (the import does not approve it).
+      const why = [info.approved ? "" : "approve what it runs", info.ready ? "" : "fill in its settings (secret ones are not copied)"].filter(Boolean).join(" and ");
+      done(id, why ? "partly" : "works", why ? `Installed, but it stays off until you ${why} on the Extensions page.` : undefined);
     } catch (err) {
       done(id, "not", err instanceof McpbError ? err.message : (err as Error).message);
     }

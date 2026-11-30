@@ -104,10 +104,15 @@ test("importing the chosen items gives a result for each: works, partly (with wh
   assert.equal(again.get("skill:broken"), false);
 });
 
-test("an extension without secrets comes in ready", async () => {
+test("an extension without secrets comes in ready, and runs only after the user approves it", async () => {
   const { deps, extServers } = await world({ folder: { type: "directory", title: "Folder" } });
   const [r] = await importFromClaude(deps, ["extension:ext1"]);
-  assert.deepEqual(r, { id: "extension:ext1", status: "works" });
+  assert.equal(r!.status, "partly");
+  assert.match(r!.why ?? "", /approve what it runs/);
+  assert.doesNotMatch(r!.why ?? "", /settings/);
+  assert.equal(extServers.get("ext-notes-ext")!.enabled, false);
+  const [ext] = await deps.extensions.list();
+  await deps.extensions.approve(ext!.id, ext!.runHash);
   assert.equal(extServers.get("ext-notes-ext")!.enabled, true);
 });
 
