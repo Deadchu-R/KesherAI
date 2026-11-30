@@ -327,6 +327,40 @@ const RAM_CACHE_MIB = 20_480;
 const RAM_CACHE_MIN_GIB = 63; // 64 GB sticks report a little under 64 GiB to the OS.
 
 /**
+ * One of the two fixed llama-server profiles KesherAI can run at once (dual-server setup): which port it serves on and
+ * the arguments that make its role — the GPU one loads the model fully onto the graphics card with flash attention and a
+ * quantized context cache; the CPU gate keeps every layer on the processor with fixed threads, so it never touches VRAM.
+ */
+export interface LlamaServerProfile {
+  /** What the profile is for (the UI shows it). */
+  role: "gpu" | "cpu-gate";
+  /** Port the server listens on (localhost only). */
+  port: number;
+  /** The role's fixed arguments. */
+  args: string[];
+}
+
+/**
+ * The two llama-server profiles of the dual-server setup. GPU: port 8080, all layers on the card (`-ngl 99`) with flash
+ * attention and an 8-bit KV cache so the big context fits in VRAM. CPU gate: port 8081, no GPU layers (`-ngl 0`) and 12
+ * threads, for the small router/gate model while the GPU server is busy.
+ */
+export const LLAMA_SERVER_PROFILES: readonly LlamaServerProfile[] = [
+  { role: "gpu", port: 8080, args: ["--flash-attn", "-ngl", "99", "--cache-type-k", "q8_0", "--cache-type-v", "q8_0"] },
+  { role: "cpu-gate", port: 8081, args: ["-ngl", "0", "-t", "12"] },
+];
+
+/**
+ * The `/health` address of a profile's server (no key needed, unlike the chat API).
+ *
+ * @param profile - One of {@link LLAMA_SERVER_PROFILES}.
+ * @returns The URL to poll, e.g. `http://127.0.0.1:8080/health`.
+ */
+export function profileHealthUrl(profile: LlamaServerProfile): string {
+  return `http://127.0.0.1:${profile.port}/health`;
+}
+
+/**
  * KesherAI's built-in local engine: installs llama.cpp's `llama-server`
  * from the official GitHub releases (no LM Studio or Ollama needed), then
  * starts and stops it for one GGUF model at a time. The running server is
