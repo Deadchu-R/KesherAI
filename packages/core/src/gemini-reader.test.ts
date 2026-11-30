@@ -312,7 +312,7 @@ test("gemini reader: an auto-titled chat is found by its first message, opened o
     assert.equal(opens("auto11"), 1, "the page read for the first message is the one saved");
     const file = join(s.proj, "docs", "research", "gemini-2026-11-29-unity-editor-automation.md");
     assert.match(await readFile(file, "utf8"), /^# Unity editor automation\n/);
-    assert.deepEqual(v.seen, [{ title: "Unity Editor Automation for AI Agents", effectiveTitle: "KesherAI research: Unity editor automation", matched: true, why: "first message" }, { title: "Dinner ideas", matched: false, why: "no match" }]);
+    assert.deepEqual(v.seen, [{ id: "auto11", title: "Unity Editor Automation for AI Agents", effectiveTitle: "KesherAI research: Unity editor automation", matched: true, why: "first message" }, { id: "dinner", title: "Dinner ideas", matched: false, why: "no match" }]);
     assert.deepEqual(lines, ["sidebar open=yes, 2 chats, 2 opened, 1 matched"]);
     // Next run: the research chat is read again (it may have a new answer), the other chat is not opened again.
     v = await s.reader.runNow();
@@ -404,6 +404,44 @@ test("gemini reader: a schedule confirmation is told from a report", () => {
 });
 
 /**
+ * A fake browser pane for the reader: Gemini's home opens in the list tab given; every chat address opens a fresh tab of
+ * its own whose reads answer only that tab's page (the list tab never shows a chat). Records the chat addresses opened,
+ * the tabs closed and the most tabs open at once.
+ *
+ * @param list - The list tab (Gemini's home).
+ * @param pageFor - The page a chat address shows (undefined: the tab does not open).
+ * @param o - `writingOnce`: that chat shows a "Stop response" button until it is read again.
+ */
+function fakePane(list: ReaderTab, pageFor: (u: string) => PageRead | undefined, o: { writingOnce?: string } = {}) {
+  const opened: string[] = [];
+  const closed: string[] = [];
+  let live = 0;
+  let most = 0;
+  const open = async (u: string): Promise<ReaderTab | undefined> => {
+    if (u === GEMINI_HOME) {
+      live++;
+      most = Math.max(most, live);
+      return { ...list, close: () => (live--, closed.push(u), list.close()) };
+    }
+    const first = pageFor(u);
+    if (!first) return undefined;
+    opened.push(u);
+    live++;
+    most = Math.max(most, live);
+    const writing = o.writingOnce !== undefined && u.endsWith(`/${o.writingOnce}`);
+    let cur: PageRead = writing ? { ...first, elements: ['5: button "Stop response"', ...first.elements] } : first;
+    return {
+      page: cur,
+      click: async () => cur,
+      scroll: async () => cur,
+      read: async () => (cur = first),
+      close: () => (live--, closed.push(u)),
+    };
+  };
+  return { open, opened, closed, most: () => most };
+}
+
+/**
  * A fake driven tab: Gemini's home with the sidebar collapsed (only the menu button and the account chip) until the menu
  * is clicked; then the list and its chats, each opened by clicking its entry.
  */
@@ -441,7 +479,11 @@ function fakeTab(chats: Array<[string, string]>, bodies: Record<string, PageRead
     },
     close: () => void clicks.push("closed"),
   };
-  return { tab, clicks };
+  const pane = fakePane(tab, (u) => {
+    const id = u.split("/").pop()!;
+    return bodies[id] ? withList({ ...bodies[id]!, url: u, elements: [] }) : undefined;
+  }, o);
+  return { tab, clicks, ...pane };
 }
 
 test("gemini reader: page helpers find the menu, a chat's entry and the account chip by name", () => {
@@ -452,23 +494,23 @@ test("gemini reader: page helpers find the menu, a chat's entry and the account 
   assert.deepEqual(parseChats(p).map((c) => c.id), ["abc123"], "Gemini's Scheduled page is not a chat");
 });
 
-test("gemini reader: a collapsed sidebar is opened with its menu, chats are clicked and matched by their first message; a personal chat keeps nothing", async () => {
+test("gemini reader: a collapsed sidebar is opened with its menu, chats are opened in fresh tabs and matched by their first message; a personal chat keeps nothing", async () => {
   const side: Array<[string, string]> = [["auto11", "Unity Editor Automation Fast Path"], ["home22", "Trip to Greece"]];
   const bodies = { auto11: chatPage("KesherAI research: Unity editor automation\nFind the fastest path."), home22: chatPage("Plan a family trip to Greece", "Day 1: Athens, the Acropolis and the old town, then dinner in Plaka.") };
   const f = fakeTab(side, bodies, { writingOnce: "auto11" });
   const lines: string[] = [];
-  const s = await setup({}, { open: async () => f.tab, log: (l) => void lines.push(l), answerWaitMs: 0 });
+  const s = await setup({}, { open: f.open, log: (l) => void lines.push(l), answerWaitMs: 0 });
   try {
     const v = await s.reader.runNow();
     assert.equal(v.status, "signed-in");
     assert.equal(f.clicks[0], 'button "Main menu"', "the menu is clicked first");
-    assert.ok(f.clicks.some((c) => c.startsWith('link "Unity Editor')) && f.clicks.some((c) => c.startsWith('link "Trip')), "chats are clicked, not opened by address");
-    assert.equal(f.clicks.at(-1), "closed");
-    assert.deepEqual(s.urls, [], "nothing read by address");
+    assert.deepEqual(f.opened, [`${GEMINI_HOME}/auto11`, `${GEMINI_HOME}/home22`], "each chat in a fresh tab on its own address");
+    assert.equal(f.clicks.at(-1), "closed", "the list tab is closed");
+    assert.deepEqual(s.urls, [], "nothing read by the hidden-tab fallback");
     assert.equal(s.recorded.length, 1);
     assert.equal(s.recorded[0]!.title, "Gemini research: Unity editor automation");
     assert.deepEqual(v.seen.map((x) => [x.title, x.effectiveTitle, x.matched]), [["Unity Editor Automation Fast Path", "KesherAI research: Unity editor automation", true], ["Trip to Greece", undefined, false]]);
-    assert.deepEqual(lines, ["sidebar open=yes (menu clicked), 2 chats, 2 opened, 1 matched"]);
+    assert.deepEqual(lines.filter((l) => !l.startsWith("chat ")), ["sidebar open=yes (menu clicked), 2 chats, 2 opened, 1 matched"]);
     const file = await readFile(join(s.root, "gemini-reader.json"), "utf8");
     assert.ok(!/Greece|Athens|someone@/.test(file), "no personal title, text or account in the file");
     assert.deepEqual(Object.keys((JSON.parse(file) as { probed: object }).probed["home22" as never] ?? {}), ["at"], "only the id and the time");
@@ -480,7 +522,7 @@ test("gemini reader: a collapsed sidebar is opened with its menu, chats are clic
 test("gemini reader: signed in but the chat list stays hidden is its own status", async () => {
   const f = fakeTab([["auto11", "X"]], {}, { menu: false });
   const lines: string[] = [];
-  const s = await setup({}, { open: async () => f.tab, log: (l) => void lines.push(l) });
+  const s = await setup({}, { open: f.open, log: (l) => void lines.push(l) });
   try {
     const v = await s.reader.runNow();
     assert.equal(v.status, "chats-hidden");
@@ -525,61 +567,39 @@ test("gemini connector: a submission goes through the reader's save (file, log, 
   assert.equal((await readFile(join(s.proj, "docs", "WORK_LIST.md"), "utf8")).match(/Add push-to-talk/g)?.length, 1);
 });
 
-/**
- * A driven tab whose clicks change the address but leave the first chat's conversation on the page (the bug of 0.6.530):
- * `stale` "url" keeps the old address too; `go` (a fresh load of the address) shows the real chat when given.
- */
-function staleTab(chats: Array<[string, string]>, bodies: Record<string, PageRead>, o: { stale: "text" | "url"; go?: boolean }) {
-  const list = chats.map(([id, t], i) => chatLink(i + 10, id, t));
-  const withList = (p: PageRead): PageRead => ({ ...p, elements: [...list, ...p.elements] });
-  let cur: PageRead = withList({ url: GEMINI_HOME, title: "Gemini", text: "Where should we start?", elements: [] });
-  const gone: string[] = [];
-  let shown: string | undefined;
-  const tab: ReaderTab = {
-    page: cur,
-    click: async (ref) => {
-      const id = new RegExp(`^${ref}: link .* → https://gemini\\.google\\.com/app/([\\w-]+)$`).exec(list.find((l) => l.startsWith(`${ref}: `)) ?? "")?.[1];
-      if (!id) return cur;
-      // The first chat loads; later clicks leave the conversation that is there on the page.
-      const url = o.stale === "url" && shown ? cur.url : `${GEMINI_HOME}/${id}`;
-      cur = withList({ ...(shown ? cur : bodies[id]!), url, elements: [] });
-      shown = id;
-      return cur;
-    },
-    scroll: async () => cur,
-    read: async () => cur,
-    ...(o.go ? { go: async (u: string) => (gone.push(u), (cur = withList({ ...bodies[u.split("/").pop()!]!, url: u, elements: [] }))) } : {}),
+test("gemini reader: each chat is read in a fresh tab of its own, never in the list tab that keeps one old chat (0.6.532)", async () => {
+  const side: Array<[string, string]> = [["kes001", "KesherAI Travelpayouts Research"], ["home02", "Trip to Iceland"], ["lla003", "KesherAI Llama.cpp Research Schedule"], ["kes004", "GitHub Sign-In Research"]];
+  const bodies: Record<string, PageRead> = {
+    kes001: chatPage("KesherAI research: one Travelpayouts token", `Travelpayouts findings: one token for flights. ${LONG}`),
+    home02: chatPage("Plan a trip to Iceland", "Day 1: Reykjavik and the Golden Circle, then a night in Vik."),
+    lla003: chatPage("Schedule this task: run it once tonight at 02:00\nKesherAI research: llama.cpp speed", LLAMA),
+    kes004: chatPage("KesherAI research: GitHub sign-in", `GitHub sign-in findings: the device flow. ${LONG}`),
+  };
+  // The list tab: once "navigated" anywhere it shows the llama.cpp chat on every read, whatever address it was given.
+  const list = side.map(([id, t], i) => chatLink(i + 10, id, t));
+  let stuck: PageRead = { url: GEMINI_HOME, title: "Gemini", text: "", elements: list };
+  const listTab: ReaderTab = {
+    page: stuck,
+    click: async () => stuck,
+    scroll: async () => stuck,
+    read: async () => stuck,
+    go: async (u: string) => (stuck = { ...bodies.lla003!, url: u, elements: list }),
     close: () => undefined,
   };
-  return { tab, gone };
-}
-
-test("gemini reader: a click that leaves the old chat on the page is never read; the chat's address is loaded instead", async () => {
-  const side: Array<[string, string]> = [["kes001", "KesherAI Travelpayouts Research"], ["home02", "Trip to Iceland"], ["kes003", "GitHub Sign-In Research"]];
-  const bodies = { kes001: chatPage("KesherAI research: one Travelpayouts token"), home02: chatPage("Plan a trip to Iceland", "Day 1: Reykjavik and the Golden Circle, then a night in Vik."), kes003: chatPage("KesherAI research: GitHub sign-in", `GitHub sign-in findings. ${LONG}`) };
-  for (const stale of ["text", "url"] as const) {
-    // Without a way to load the address in the tab: the hidden-tab read (nothing here), so not read and tried next run.
-    const f = staleTab(side, bodies, { stale });
-    const s = await setup({}, { open: async () => f.tab, answerWaitMs: 0 });
-    try {
-      const v = await s.reader.runNow();
-      assert.equal(s.recorded.length, 1, stale);
-      assert.equal(s.recorded[0]!.title, "Gemini research: one Travelpayouts token");
-      assert.deepEqual(v.seen.slice(1).map((x) => [x.matched, x.why]), [[false, "not read"], [false, "not read"]], stale);
-      const file = JSON.parse(await readFile(join(s.root, "gemini-reader.json"), "utf8")) as { probed: Record<string, unknown> };
-      assert.deepEqual(Object.keys(file.probed), ["kes001"], "the stale chats are not remembered");
-    } finally {
-      await rm(s.root, { recursive: true, force: true });
-    }
-  }
-  // With it: each chat is loaded by its address and read as itself; the personal chat is not matched.
-  const f = staleTab(side, bodies, { stale: "text", go: true });
-  const s = await setup({}, { open: async () => f.tab, answerWaitMs: 0 });
+  const f = fakePane(listTab, (u) => ({ ...bodies[u.split("/").pop()!]!, url: u, elements: list }));
+  const lines: string[] = [];
+  const s = await setup({}, { open: f.open, answerWaitMs: 0, log: (l) => void lines.push(l) });
   try {
     const v = await s.reader.runNow();
-    assert.deepEqual(f.gone, [`${GEMINI_HOME}/kes001`, `${GEMINI_HOME}/home02`, `${GEMINI_HOME}/kes003`], "every chat by its own address, never a click");
-    assert.deepEqual(s.recorded.map((r) => r.title), ["Gemini research: one Travelpayouts token", "Gemini research: GitHub sign-in"]);
-    assert.deepEqual(v.seen.map((x) => [x.matched, x.why]), [[true, "first message"], [false, "no match"], [true, "first message"]]);
+    assert.deepEqual(f.opened, side.map(([id]) => `${GEMINI_HOME}/${id}`), "every chat in a fresh tab on its own address");
+    assert.equal(f.most(), 1, "one tab open at a time (the list tab is closed first)");
+    assert.equal(f.closed[0], GEMINI_HOME);
+    assert.deepEqual(f.closed.slice(1), f.opened, "each chat's tab is closed after it is read");
+    assert.deepEqual(s.recorded.map((r) => r.title).sort(), ["Gemini research: GitHub sign-in", "Gemini research: llama.cpp speed", "Gemini research: one Travelpayouts token"]);
+    assert.ok(!v.seen.some((x) => /same page/.test(x.why)), "no stale read");
+    assert.deepEqual(v.seen.map((x) => x.id), side.map(([id]) => id), "each row names its chat for the probe");
+    assert.ok(lines.some((l) => /^chat kes004: open tab=\? wc=\? at=\/app\/kes004, read tab=\? wc=\? at=\/app\/kes004, user=[0-9a-f]{12}$/.test(l)), "a log line per chat, no content");
+    assert.ok(!lines.some((l) => /Iceland|Reykjavik/.test(l)), "no personal text in the log");
   } finally {
     await rm(s.root, { recursive: true, force: true });
   }
@@ -688,24 +708,25 @@ test("gemini reader: the one-time clean-up drops duplicate results with their lo
   }
 });
 
-/** A driven tab whose "go" answers each chat's address with the page given for it (the address as given, unless set). */
+/** A list tab and a fresh tab per chat address, showing the page given for it (the address as given, unless set). */
 function goTab(chats: Array<[string, string]>, bodies: Record<string, PageRead>) {
   const list = chats.map(([id, t], i) => chatLink(i + 10, id, t));
   const gone: string[] = [];
-  let cur: PageRead = { url: GEMINI_HOME, title: "Gemini", text: "", elements: list };
+  const cur: PageRead = { url: GEMINI_HOME, title: "Gemini", text: "", elements: list };
   const tab: ReaderTab = {
     page: cur,
     click: async () => cur,
     scroll: async () => cur,
     read: async () => cur,
-    go: async (u: string) => {
-      gone.push(u);
-      const b = bodies[u.split("/").pop()!]!;
-      return (cur = { ...b, url: b.url === `${GEMINI_HOME}/x` ? u : b.url, elements: list });
-    },
     close: () => undefined,
   };
-  return { tab, gone };
+  const pane = fakePane(tab, (u) => {
+    const b = bodies[u.split("/").pop()!];
+    if (!b) return undefined;
+    gone.push(u);
+    return { ...b, url: b.url === `${GEMINI_HOME}/x` ? u : b.url, elements: list };
+  });
+  return { tab, gone, ...pane };
 }
 
 const LLAMA = `Research report: llama.cpp speed on one RTX 3090\nConfigure KesherAI launcher with Ampere Flash Attention and VRAM limits.\n${LONG}`;
@@ -717,7 +738,7 @@ test("gemini reader: a page holding two conversations (an earlier chat kept on t
   assert.ok(!mixedConversations(chatPage("KesherAI research: Hebrew model", `${HEBREW}\nYou said\nrun again\nGemini said\n${HEBREW} more`), SET), "a second turn of the same chat is fine");
   const side: Array<[string, string]> = [["heb001", "KesherAI Hebrew Model Research"]];
   const f = goTab(side, { heb001: two });
-  const s = await setup({}, { open: async () => f.tab, answerWaitMs: 0 });
+  const s = await setup({}, { open: f.open, answerWaitMs: 0 });
   try {
     const v = await s.reader.runNow();
     assert.equal(s.recorded.length, 0);
@@ -735,7 +756,7 @@ test("gemini reader: a chat whose page shows another address is not read", async
   assert.ok(!chatPathOk(GEMINI_HOME, "abc123"));
   const side: Array<[string, string]> = [["eng001", "KesherAI research: game engines"]];
   const f = goTab(side, { eng001: { ...chatPage("KesherAI research: game engines", "Game engines report: embedding a Unity-like workspace."), url: `${GEMINI_HOME}/lla999` } });
-  const s = await setup({}, { open: async () => f.tab, answerWaitMs: 0 });
+  const s = await setup({}, { open: f.open, answerWaitMs: 0 });
   try {
     await s.reader.runNow();
     assert.deepEqual(f.gone, [`${GEMINI_HOME}/eng001`], "loaded by its own address");
@@ -764,7 +785,7 @@ test("gemini reader: the content check saves a report only under its own prompt,
     lla003: chatPage("Schedule this task: run it once tonight at 05:00\nKesherAI research: llama.cpp again", `${LLAMA}`),
   };
   const f = goTab(side, bodies);
-  const s = await setup({}, { open: async () => f.tab, answerWaitMs: 0 });
+  const s = await setup({}, { open: f.open, answerWaitMs: 0 });
   try {
     const v = await s.reader.runNow();
     assert.deepEqual(s.recorded.map((r) => r.title), ["Gemini research: llama.cpp speed"]);
@@ -779,7 +800,7 @@ test("gemini reader: the probe shows one chat's address, first lines and answers
   const body = chatPage("Schedule this task: run it once tonight at 02:00\nKesherAI research: Hebrew model\nMore detail", `${confirm}\nGemini said\n${HEBREW}`);
   assert.deepEqual(probeView({ ...body, url: `${GEMINI_HOME}/heb001` }).firstUserLines, ["Schedule this task: run it once tonight at 02:00", "KesherAI research: Hebrew model"]);
   const f = goTab([], { heb001: body });
-  const s = await setup({}, { open: async () => f.tab, answerWaitMs: 0 });
+  const s = await setup({}, { open: f.open, answerWaitMs: 0 });
   try {
     await assert.rejects(s.reader.probe("../etc"), /chat id/);
     const r = await s.reader.probe("heb001");

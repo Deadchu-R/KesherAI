@@ -90,8 +90,13 @@ interface ChatProbe {
   at: number;
 }
 
+/** A page read in a reader tab: the browser adds the tab id and the webContents id it read from (for the log). */
+export type ReaderPage = PageRead & { tabId?: number; wc?: number };
+
 /** One sidebar chat of the last run, for the debug list of `GET /api/gemini-reader` (titles only). */
 export interface SeenChat {
+  /** The chat's id (the part after `/app/`), for the probe. */
+  id: string;
   title: string;
   /** The matching line of its first message, when it matched by it (Gemini's own title differs). */
   effectiveTitle?: string;
@@ -633,6 +638,23 @@ export function probeView(read: PageRead): ProbeResult {
 const lineHash = (line: string): string => hashText(strip(line)).slice(0, 12);
 
 /**
+ * Where a reader tab's page came from, for the log: the browser's tab id and webContents id (when the browser gives them)
+ * and the page's path. No content.
+ *
+ * @param p - A page read in a reader tab.
+ * @param what - The step ("open" or "read").
+ */
+function tabWhere(p: ReaderPage, what: string): string {
+  let path = "?";
+  try {
+    path = new URL(p.url).pathname;
+  } catch {
+    // An address that does not parse stays "?".
+  }
+  return `${what} tab=${p.tabId ?? "?"} wc=${p.wc ?? "?"} at=${path}`;
+}
+
+/**
  * The lines of a chat text not saved before (a scheduled action that answers again in the same chat), in order.
  *
  * @param text - The chat text now.
@@ -1006,9 +1028,8 @@ export class GeminiReader {
   private current: Promise<ReaderView> | undefined;
   private timer: NodeJS.Timeout | undefined;
   private stopper: AbortController | undefined;
-  /** The tab this run drives, and its last page read (for the next click). */
+  /** The tab this run opens Gemini's chat list in (closed once the list is read). */
   private tab: ReaderTab | undefined;
-  private tabPage: PageRead | undefined;
   /** The sidebar part of the run's log line. */
   private sidebar = "sidebar open=yes";
   /** Chats without "KesherAI" in their title opened this run (at most {@link MAX_PLAIN_PROBES_PER_RUN}). */
@@ -1105,8 +1126,11 @@ export class GeminiReader {
     const tab = this.d.open ? await this.d.open(url, signal).catch(() => undefined) : undefined;
     try {
       let p: PageRead | undefined;
-      if (tab?.go) p = (await this.waitLoaded(tab, id, undefined, tab.go(url, signal), signal)) ?? (await tab.read(signal).catch(() => undefined));
-      else p = tab ? tab.page : await this.d.read(url, signal);
+      // The tab opened on the chat's own address, read until it shows it (the same path as a run).
+      if (tab) {
+        p = (await this.waitLoaded(tab, id, undefined, Promise.resolve(tab.page), signal)) ?? (await tab.read(signal).catch(() => undefined));
+        this.d.log?.(`probe ${id}: ${tabWhere(tab.page, "open")}, ${p ? tabWhere(p, "read") : "read=none"}`);
+      } else p = await this.d.read(url, signal);
       if (!p) throw new Error("The chat could not be read now.");
       return { ...probeView(p), loaded: chatLoaded(p, id) };
     } finally {
@@ -1190,7 +1214,10 @@ export class GeminiReader {
         return await this.finish();
       }
       const list = this.tab ? await this.openList(this.tab, first, stop.signal) : { page: first, clicked: false };
-      const home = (this.tabPage = list.page);
+      const home = list.page;
+      // The list tab is closed now: every chat is then opened in a fresh tab of its own (openChat), one at a time.
+      this.tab?.close();
+      this.tab = undefined;
       const chats = parseChats(home);
       if (signedOut(home, chats)) return await this.needSignIn();
       if (!chats.length) {
@@ -1228,7 +1255,7 @@ export class GeminiReader {
     } finally {
       this.stopper = undefined;
       this.tab?.close();
-      this.tab = this.tabPage = undefined;
+      this.tab = undefined;
     }
   }
 
@@ -1266,11 +1293,12 @@ export class GeminiReader {
   }
 
   /**
-   * Opens one chat: in the reader's tab by clicking its sidebar entry and waiting until the page really shows that chat
-   * ({@link chatLoaded}); when the click does not show it, by loading its address in the same tab. Then it waits for the
-   * answer to finish, scrolls to the conversation's start and unfolds collapsed parts. Without a driven tab: its address
-   * in a hidden tab. A chat without "KesherAI" in its sidebar title is opened at most {@link MAX_PLAIN_PROBES_PER_RUN}
-   * times per run in all.
+   * Opens one chat in a fresh hidden tab of its own (created on the chat's address, read, then closed; one at a time), so
+   * the read always comes from the very tab that loaded this chat: a reused tab kept showing one earlier conversation.
+   * It waits until the page shows the chat ({@link chatLoaded}), for the answer to finish, scrolls to the conversation's
+   * start and unfolds collapsed parts. Without a driven tab: its address in a hidden tab. A chat without "KesherAI" in its
+   * sidebar title is opened at most {@link MAX_PLAIN_PROBES_PER_RUN} times per run in all. Logs one line per chat (ids,
+   * addresses and a hash of the first user line only; no content).
    *
    * @param c - The chat.
    * @param signal - Stops it.
@@ -1283,24 +1311,31 @@ export class GeminiReader {
       if (this.plainOpens >= MAX_PLAIN_PROBES_PER_RUN) return undefined;
       this.plainOpens++;
     }
-    const tab = this.tab;
-    if (!tab) return this.d.read(c.url, signal).then((r) => (r && chatPathOk(r.url, c.id) ? r : undefined));
-    let p: PageRead | undefined;
-    if (tab.go) {
-      // A full load of the chat's own address in the reader's own tab (never a click: Gemini's single-page app kept the
-      // earlier conversation on the page), then the address is checked again on every read.
-      p = await this.waitLoaded(tab, c.id, undefined, tab.go(c.url, signal), signal);
-    } else {
-      // An older browser without "go": the sidebar entry, checked that the conversation really changed.
-      const before = this.tabPage;
-      const ref = before ? chatLinkRef(before, c.id) : undefined;
-      p = ref !== undefined ? await this.waitLoaded(tab, c.id, before, tab.click(ref, signal), signal) : undefined;
-      if (!p) return this.d.read(c.url, signal).then((r) => (r && chatPathOk(r.url, c.id) ? r : undefined));
+    const hidden = () => this.d.read(c.url, signal).then((r) => (r && chatPathOk(r.url, c.id) ? r : undefined));
+    const tab = this.d.open ? await this.d.open(c.url, signal).catch(() => undefined) : undefined;
+    if (!tab) return hidden();
+    try {
+      const p = await this.readOpened(tab, c.id, signal);
+      this.d.log?.(`chat ${c.id}: ${tabWhere(tab.page, "open")}, ${p ? tabWhere(p, "read") : "read=none"}, user=${p ? lineHash(firstUserMessage(p).split("\n")[0] ?? "") : "-"}`);
+      if (!p) this.d.log?.("a chat did not load in time (or showed another address): tried again next run");
+      return p;
+    } finally {
+      tab.close();
     }
-    if (!p) {
-      this.d.log?.("a chat did not load in time (or showed another address): tried again next run");
-      return undefined;
-    }
+  }
+
+  /**
+   * Reads a chat in the tab that was opened on its address: waits until it shows the chat, for the answer to finish, then
+   * scrolls to the conversation's start and unfolds collapsed parts. Every read is of this same tab.
+   *
+   * @param tab - The tab opened on the chat's address.
+   * @param id - The chat's id.
+   * @param signal - Stops it.
+   * @returns The page, or undefined when it did not show the chat in time (or ended on another address).
+   */
+  private async readOpened(tab: ReaderTab, id: string, signal: AbortSignal): Promise<PageRead | undefined> {
+    let p = await this.waitLoaded(tab, id, undefined, Promise.resolve(tab.page), signal);
+    if (!p) return undefined;
     const wait = this.d.answerWaitMs ?? ANSWER_WAIT_MS;
     for (let i = 0; i < ANSWER_TRIES && stillWriting(p) && !signal.aborted; i++) {
       await new Promise((r) => setTimeout(r, wait));
@@ -1314,9 +1349,8 @@ export class GeminiReader {
       if (!next) break;
       p = next;
     }
-    this.tabPage = p;
     // The last read must still be this chat's own address.
-    return chatPathOk(p.url, c.id) ? p : undefined;
+    return chatPathOk(p.url, id) ? p : undefined;
   }
 
   /**
@@ -1384,7 +1418,7 @@ export class GeminiReader {
     let seenInRow = 0;
     let stopOthers = false;
     for (const c of chats.slice(0, SCAN_CHATS)) {
-      const row = (matched: boolean, why: string, effectiveTitle?: string): number => seen.push({ title: c.title, ...(effectiveTitle ? { effectiveTitle } : {}), matched, why });
+      const row = (matched: boolean, why: string, effectiveTitle?: string): number => seen.push({ id: c.id, title: c.title, ...(effectiveTitle ? { effectiveTitle } : {}), matched, why });
       const k = chatKind(c.title, s);
       if (k) {
         take(c, k.kind, c.title);

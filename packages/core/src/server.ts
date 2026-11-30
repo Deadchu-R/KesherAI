@@ -819,7 +819,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     dataDir: paths.root,
     pane: () => browser.status().pane,
     read: (url, signal) => browser.call<PageRead | undefined>("hidden-read", { url }, signal),
-    // One driven tab per run (desktop browser-pane.ts readerTab): the chat list is opened and chats are clicked in it.
+    // Driven tabs (desktop browser-pane.ts readerTab): one for the chat list, then a fresh one per chat, each read itself.
     open: async (url, signal) => {
       const r = await browser.call<{ tabId: number; page: PageRead } | undefined>("reader-open", { url }, signal);
       if (!r || typeof r.tabId !== "number" || !r.page) return undefined;

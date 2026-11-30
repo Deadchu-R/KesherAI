@@ -775,9 +775,25 @@ export class BrowserPane {
   }
 
   /**
-   * The Gemini research reader's driven tab (packages/core/src/gemini-reader.ts): one hidden tab of the signed-in profile per
-   * run, on gemini.google.com only. It may click only the sidebar's menu button, "Show more"/"Recent", a chat entry
-   * (`/app/<id>`) and a message's "Show more" (checked here, in the page, by the element's accessible name or address), and
+   * Waits (up to 20 s) until a reader tab is on a chat's own address and a user message of it shows: Gemini fills the
+   * conversation in after the load event. The reader checks the address and the text again after.
+   *
+   * @param t - The reader tab that loaded the chat (the same one that is read after).
+   * @param url - The chat's address.
+   */
+  private async waitChat(t: Tab, url: string): Promise<void> {
+    const path = new URL(url).pathname;
+    for (let i = 0; i < 20; i++) {
+      await new Promise((r) => setTimeout(r, 1000));
+      const ready = await this.inPage(t, `(() => location.pathname.replace(/\\/+$/, "") === ${JSON.stringify(path)} && [...document.querySelectorAll("user-query")].some((e) => (e.innerText || "").trim()))()`).catch(() => false);
+      if (ready === true) return;
+    }
+  }
+
+  /**
+   * The Gemini research reader's driven tab (packages/core/src/gemini-reader.ts): hidden tabs of the signed-in
+   * profile (one for the chat list, then a fresh one per chat, opened on its address and read), on gemini.google.com only.
+   * It may click only the sidebar's menu button, "Show more"/"Recent", a chat entry (`/app/<id>`) and a message's "Show more" (checked here, in the page, by the element's accessible name or address), and
    * scroll; it never types or sends. A forgotten tab is closed after ten minutes.
    *
    * @param action - reader-open {url}, reader-click {tabId, ref}, reader-scroll {tabId, where: "list" | "top"},
@@ -787,7 +803,12 @@ export class BrowserPane {
    */
   private async readerTab(action: string, a: Record<string, unknown>): Promise<unknown> {
     // Only the conversation on screen (READER_SCOPED_TEXT), longer than readPage's cut; the address is the page's own.
-    const read = (t: Tab) => this.inPage(t, `Object.assign(readPage(), { url: location.href, text: (${READER_SCOPED_TEXT})() })`);
+    // Every answer names the tab and the webContents it was read from (the core logs them per chat; no content).
+    const read = async (t: Tab) => ({
+      ...((await this.inPage(t, `Object.assign(readPage(), { url: location.href, text: (${READER_SCOPED_TEXT})() })`)) as object),
+      tabId: t.id,
+      wc: t.view.webContents.id,
+    });
     if (action === "reader-open") {
       const url = String(a.url ?? "");
       if (!/^https:\/\/gemini\.google\.com\/app(\/[\w-]{1,80})?$/.test(url)) throw new Error("The research reader opens Gemini pages only.");
@@ -797,8 +818,10 @@ export class BrowserPane {
       timer.unref?.();
       this.readerTabs.set(t.id, timer);
       await this.settle(t, 20_000);
-      // The chat list and the answer fill in after the load event.
-      await new Promise((r) => setTimeout(r, 4000));
+      // A chat's own address: wait until this tab shows it (its user message); the home page: the list fills in after load.
+      if (/\/app\/[\w-]{6,80}$/.test(url)) await this.waitChat(t, url);
+      else await new Promise((r) => setTimeout(r, 4000));
+      console.info(`[gemini-reader] reader-open tab=${t.id} wc=${t.view.webContents.id} at=${new URL(t.view.webContents.getURL() || "about:blank").pathname}`);
       return { tabId: t.id, page: await read(t) };
     }
     const id = Number(a.tabId);
@@ -841,16 +864,11 @@ export class BrowserPane {
       // stays on the page. Gemini chats only.
       const url = String(a.url ?? "");
       if (!/^https:\/\/gemini\.google\.com\/app\/[\w-]{6,80}$/.test(url)) throw new Error("The research reader opens Gemini chats only.");
+      const before = t.view.webContents.getURL();
       await t.view.webContents.loadURL(url).catch(() => undefined);
       await this.settle(t, 20_000);
-      // The conversation fills in after the load event: wait (up to 20 s) until the page is on this chat's own address and
-      // a user message of it shows; the reader then checks the address and the text again.
-      const path = new URL(url).pathname;
-      for (let i = 0; i < 20; i++) {
-        await new Promise((r) => setTimeout(r, 1000));
-        const ready = await this.inPage(t, `(() => location.pathname.replace(/\\/+$/, "") === ${JSON.stringify(path)} && [...document.querySelectorAll("user-query")].some((e) => (e.innerText || "").trim()))()`).catch(() => false);
-        if (ready === true) break;
-      }
+      await this.waitChat(t, url);
+      console.info(`[gemini-reader] reader-go tab=${t.id} wc=${t.view.webContents.id} from=${new URL(before || "about:blank").pathname} to=${new URL(t.view.webContents.getURL() || "about:blank").pathname}`);
       return read(t);
     }
     throw new Error(`Unknown action ${action}`);
