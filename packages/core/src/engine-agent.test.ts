@@ -145,6 +145,30 @@ test("router hand-off: engine_agent runs the level agent through delegate, verif
   await assert.rejects(t!.run({ job: "write a poem" }, ctx()), /No agent fits/);
 });
 
+test("verifier compile check: old errors only → pass with note; new error → fail; same message repeated → not new", async () => {
+  const tools = chat().map((t) =>
+    t.spec.name === "unity_console" ? { ...t, run: async () => ({ output: "" }) } : t,
+  );
+  const ok: EngineChange[] = [{ tool: "unity_blockout", input: {}, ok: true, output: "Placed 4" }];
+
+  // Old errors only → pass with note
+  let v = await verifyChanges(ENGINE_AGENT_DEFS.level, ok, tools, ctx(), false, ["Assets/Old.cs(10,5): error CS0103: 'x' does not exist"]);
+  assert.equal(v.checks.find((c) => c.step === "compile")!.ok, true);
+  assert.match(v.checks.find((c) => c.step === "compile")!.detail, /older.*error/);
+
+  // New error → fail
+  tools[0] = { ...tools[0]!, run: async () => ({ output: "Assets/New.cs(20,3): error CS0168: unused variable" }) };
+  v = await verifyChanges(ENGINE_AGENT_DEFS.level, ok, tools, ctx(), false, ["Assets/Old.cs(10,5): error CS0103: 'x' does not exist"]);
+  assert.equal(v.checks.find((c) => c.step === "compile")!.ok, false);
+  assert.match(v.checks.find((c) => c.step === "compile")!.detail, /CS0168/);
+
+  // Same message repeated → not new
+  tools[0] = { ...tools[0]!, run: async () => ({ output: "Assets/Old.cs(10,5): error CS0103: 'x' does not exist" }) };
+  v = await verifyChanges(ENGINE_AGENT_DEFS.level, ok, tools, ctx(), false, ["Assets/Old.cs(10,5): error CS0103: 'x' does not exist"]);
+  assert.equal(v.checks.find((c) => c.step === "compile")!.ok, true);
+  assert.match(v.checks.find((c) => c.step === "compile")!.detail, /no new errors/);
+});
+
 test("no engine tools in the chat: no engine_agent tool", () => {
   assert.deepEqual(engineAgentTools({ tools: () => [tool("read_file", "read")], currentModel: () => "m", turnFor: () => (async () => ({ text: "", toolCalls: [] })) as ModelTurn, models: () => [] }), []);
 });
