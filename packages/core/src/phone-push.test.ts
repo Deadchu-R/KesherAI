@@ -114,7 +114,7 @@ test("the notifier sends to the phone app instead of ntfy, and clears an answere
     fetch: (async (url: string) => (ntfy.push(url), new Response(null, { status: 200 }))) as unknown as typeof fetch,
     decide: async () => true,
   });
-  const channels = await n.send({ title: "Done: X", body: "b", path: "#/c/x" });
+  const channels = await n.send({ title: "Done: X", body: "b", path: "#/c/x", phone: true });
   assert.deepEqual(channels, ["app"]);
   assert.equal(ntfy.length, 0);
   // Waiting for an approval: buttons even without the internet link (the app posts to the computer itself).
