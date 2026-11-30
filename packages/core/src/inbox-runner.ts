@@ -4421,7 +4421,7 @@ export class TaskInbox {
     t.note = `Handed on from ${EXECUTOR_NAMES[from]} (${what}) to ${EXECUTOR_NAMES[to]}${branch ? `; it continues from ${branch}` : ""}.`;
     if (t.boardId) await this.d.board?.change("kesher", [{ op: "reopen", id: t.boardId }, ...(to === "local" ? [{ op: "edit" as const, id: t.boardId, size: "small" as const, forKesher: true }] : []), { op: "note", text: t.note, task: t.boardId }]).catch(() => undefined);
     await this.save();
-    this.d.notify(`↪ ${t.id} ${EXECUTOR_NAMES[from]} → ${EXECUTOR_NAMES[to]}`, `${t.title} · ${what}`, { path: `#/task-inbox/${t.id}` });
+    // No phone push for a hand-off (Roee 30.11: no notifications for moved tasks); the task page and its note show it.
     if (to === "antigravity") this.makeAsk(t);
     else if (to === "gemini") void this.pumpGemini().catch(() => undefined);
     else if (to === "opencode") void this.pumpOpencode().catch(() => undefined);
