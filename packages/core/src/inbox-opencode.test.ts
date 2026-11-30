@@ -1032,7 +1032,8 @@ test("CI fix (autonomy.ts): a done, pushed task goes back once to its executor w
   }
 });
 
-test("stale Run: an Antigravity task that waits over 12 h for the Run tap moves to an automatic executor with a history line and no notice; private, early, hand-locked and 'off' ones stay", async () => {
+// Windows CI: four full inbox setups with a run after each move pass the file's 5-minute limit there (35 s on Linux).
+test("stale Run: an Antigravity task that waits over 12 h for the Run tap moves to an automatic executor with a history line and no notice; private, early, hand-locked and 'off' ones stay", { skip: process.platform === "win32" ? "slow on Windows CI; covered on Linux" : false }, async () => {
   const H = 3_600_000;
   const tasks = { "c-20261130-01": TASK("c-20261130-01", "antigravity"), "c-20261130-02": TASK("c-20261130-02", "antigravity").replace("risk: medium", "risk: high"), "c-20261130-03": TASK("c-20261130-03", "antigravity", "only_this: true\n") };
   const settings = { opencode: { enabled: true, useFree: false, useRelay: false, dailyCap: 60 } };
