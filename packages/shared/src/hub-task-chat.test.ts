@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { generateHubKeys, openEnvelope, sealMessage } from "./hub-crypto.js";
 import { parseEnvelope, parseSealedBody, ttlFor } from "./hub-protocol.js";
-import { TASK_CHAT_LIMITS, boardContext, parseModelReply, parseTaskChatAnswer, parseTaskChatAsk, taskChatStale, type ChatBoardTask } from "./hub-task-chat.js";
+import { TASK_CHAT_LIMITS, TASK_CHAT_OPS, TASK_CHAT_SCHEMA, boardContext, boardStatus, parseModelReply, parseTaskChatAnswer, parseTaskChatAsk, taskChatStale, type ChatBoardTask } from "./hub-task-chat.js";
 
 const BOARD: ChatBoardTask[] = [
   { taskId: "r-1", title: "Fix the hub page", state: "waiting", executor: "antigravity" },
@@ -70,4 +70,31 @@ test("sealing round trip: the chat's messages ride sealed, a kind cannot be swap
   assert.equal(parseSealedBody({ ...body }, "taskchat_answer"), null, "a kind cannot be swapped");
   assert.deepEqual(parseSealedBody({ type: "taskchat_answer", chatId: "c1", kind: "refused", text: "no" }, "taskchat_answer"), { type: "taskchat_answer", chatId: "c1", kind: "refused", text: "no" });
   assert.ok(ttlFor("taskchat", 999_999) <= 1800);
+});
+
+test("run and stop: run only before it started, stop only while running; the schema holds the same ops", () => {
+  const r = parseModelReply('{"reply":"ok","actions":[{"op":"run","id":1},{"op":"run","id":2},{"op":"stop","id":2},{"op":"stop","id":1},{"op":"run","id":4}]}', BOARD);
+  assert.deepEqual(r.actions.map((a) => [a.op, "taskId" in a ? a.taskId : ""]), [["run", "r-1"], ["stop", "r-2"]]);
+  assert.equal(r.refused, 3);
+  assert.deepEqual(TASK_CHAT_SCHEMA.properties.actions.items.properties.op.enum, [...TASK_CHAT_OPS]);
+  assert.equal(parseTaskChatAnswer({ chatId: "c", kind: "reply", text: "t", proposal: { id: "p1", actions: [{ op: "stop", taskId: "r-2", title: "Port" }] } })?.proposal?.actions[0]?.op, "stop");
+});
+
+test("board context: tasks named in the message come first", () => {
+  const c = boardContext(BOARD, "please queue the plugin port");
+  assert.equal(c.ids[0], "r-2");
+  assert.deepEqual(boardContext(BOARD, "").ids, boardContext(BOARD).ids);
+});
+
+test("status: a fixed summary without the model, Hebrew and English; the ask carries its language", () => {
+  const en = boardStatus(BOARD, false);
+  assert.match(en, /Running now \(1\): "Port plugin"/);
+  assert.match(en, /In the queue \(1\)/);
+  assert.doesNotMatch(en, /Old/);
+  assert.match(boardStatus(BOARD, true), /רצות עכשיו \(1\)/);
+  assert.equal(boardStatus([], false), "No open tasks on the board.");
+  const many = Array.from({ length: 5 }, (_, i) => ({ taskId: `t${i}`, title: `T${i}`, state: "waiting", executor: "auto" }));
+  assert.match(boardStatus(many, false), /and 2 more/);
+  assert.deepEqual(parseTaskChatAsk({ chatId: "c1", op: "status", lang: "he", at: 5 }), { chatId: "c1", op: "status", lang: "he", at: 5 });
+  assert.equal(parseTaskChatAsk({ chatId: "c1", op: "status", lang: "xx", at: 5 })?.lang, "en");
 });

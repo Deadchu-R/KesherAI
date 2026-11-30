@@ -196,7 +196,7 @@ export interface HubClientDeps {
    * this PC. Without it the chat answers "no small chat model on this PC".
    */
   taskChat?: {
-    complete: (messages: Array<{ role: "system" | "user" | "assistant"; content: string }>, o: { maxTokens: number; temperature: number }) => Promise<string>;
+    complete: (messages: Array<{ role: "system" | "user" | "assistant"; content: string }>, o: { maxTokens: number; temperature: number; schema?: Record<string, unknown> }) => Promise<string>;
     hasModel?: () => boolean;
   };
   /** Whether connected apps may answer approval cards (`mcpServer.allowApprovals`): the connector's `approve` needs it too. */

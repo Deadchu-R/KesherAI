@@ -12,8 +12,10 @@
 import { randomBytes } from "node:crypto";
 import {
   TASK_CHAT_LIMITS,
+  TASK_CHAT_SCHEMA,
   TASK_CHAT_SYSTEM,
   boardContext,
+  boardStatus,
   parseModelReply,
   taskChatStale,
   type AssignResult,
@@ -31,7 +33,7 @@ export interface TaskChatDeps {
   /** The task inbox's tasks (oldest first). */
   inboxTasks?: () => Promise<InboxTaskView[]>;
   /** A completion on the CPU pool's `chat` role; undefined when the pool is off or has no chat model on this PC. */
-  complete?: (messages: Array<{ role: "system" | "user" | "assistant"; content: string }>, o: { maxTokens: number; temperature: number }) => Promise<string>;
+  complete?: (messages: Array<{ role: "system" | "user" | "assistant"; content: string }>, o: { maxTokens: number; temperature: number; schema?: Record<string, unknown> }) => Promise<string>;
   /** Whether a chat model is on this PC (so the page can say so before the model loads). */
   hasModel?: () => boolean;
   /** "+ Task" (inbox-runner.ts `add`). */
@@ -50,8 +52,11 @@ interface Kept {
   at: number;
 }
 
-/** Skip is the inbox's cancel of a task that has not started (a running one is never stopped from the chat). */
-const COMMAND_OF: Record<"queue" | "unqueue" | "skip", HubCommandAction> = { queue: "inbox-queue", unqueue: "inbox-unqueue", skip: "inbox-cancel" };
+/**
+ * Skip is the inbox's cancel of a task that has not started; stop is the same cancel on a running task (the inbox then
+ * stops it and keeps its work so far). Run is the phone's Run. Each runs only after the owner pressed Apply.
+ */
+const COMMAND_OF: Record<"queue" | "unqueue" | "skip" | "run" | "stop", HubCommandAction> = { queue: "inbox-queue", unqueue: "inbox-unqueue", skip: "inbox-cancel", run: "inbox-run", stop: "inbox-cancel" };
 
 /** The sender as the inbox records it. */
 const FROM = { id: "task-chat", kind: "hub-chat" };
@@ -102,6 +107,7 @@ export class TaskChatDesk {
       return { chatId: ask.chatId, kind: "cancelled", text: "OK", ...(ask.proposalId ? { proposalId: ask.proposalId } : {}) };
     }
     if (ask.op === "apply") return this.apply(ask);
+    if (ask.op === "status") return this.status(ask);
     return this.say(ask);
   }
 
@@ -123,6 +129,13 @@ export class TaskChatDesk {
     return tasks.map((x) => ({ taskId: x.id, title: x.title, state: x.status === "waiting" && x.queued ? "queued" : x.status, executor: x.runBy }));
   }
 
+  /** The "What runs now?" chip: a fixed summary of the board, without the model (works while it is busy or off). */
+  private async status(ask: TaskChatAsk): Promise<TaskChatAnswer> {
+    if (!this.deps.inboxTasks) return this.no(ask, REASON.noInbox);
+    this.deps.log?.("Task chat: status");
+    return { chatId: ask.chatId, kind: "reply", text: boardStatus(await this.board(), ask.lang === "he") };
+  }
+
   /** A message: the model reads the board and the message, and its text becomes a reply with maybe a proposal. */
   private async say(ask: TaskChatAsk): Promise<TaskChatAnswer> {
     if (!this.deps.inboxTasks) return this.no(ask, REASON.noInbox);
@@ -130,7 +143,7 @@ export class TaskChatDesk {
     if (this.busy) return this.no(ask, REASON.busy);
     this.busy = true;
     try {
-      const ctx = boardContext(await this.board());
+      const ctx = boardContext(await this.board(), ask.text);
       let raw: string;
       try {
         raw = await this.deps.complete(
@@ -138,7 +151,7 @@ export class TaskChatDesk {
             { role: "system", content: `${TASK_CHAT_SYSTEM}\n\nBoard (number | title | executor | state):\n${ctx.text}` },
             { role: "user", content: ask.text ?? "" },
           ],
-          { maxTokens: TASK_CHAT_LIMITS.maxTokens, temperature: 0.2 },
+          { maxTokens: TASK_CHAT_LIMITS.maxTokens, temperature: 0.2, schema: TASK_CHAT_SCHEMA as unknown as Record<string, unknown> },
         );
       } catch {
         return this.no(ask, REASON.failed);
@@ -199,6 +212,7 @@ export class TaskChatDesk {
       }
       return this.deps.inboxCommand("inbox-cancel", a.taskId, FROM);
     }
+    if (a.op === "stop") return now.state === "running" ? this.deps.inboxCommand(COMMAND_OF.stop, a.taskId, FROM) : { ok: false, text: "It is not running now." };
     if (now.state === "running") return { ok: false, text: "It is running now." };
     return this.deps.inboxCommand(COMMAND_OF[a.op], a.taskId, FROM);
   }

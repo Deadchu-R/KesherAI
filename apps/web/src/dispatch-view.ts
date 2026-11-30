@@ -177,6 +177,10 @@ export function actionText(a: TaskChatAction, he: boolean): string {
       return he ? `להוציא מהתור: "${a.title}"` : `Take out of the queue: "${a.title}"`;
     case "skip":
       return he ? `לדלג על: "${a.title}"` : `Skip: "${a.title}"`;
+    case "run":
+      return he ? `להריץ עכשיו: "${a.title}"` : `Run now: "${a.title}"`;
+    case "stop":
+      return he ? `לעצור (העבודה עד עכשיו נשמרת): "${a.title}"` : `Stop (the work so far is kept): "${a.title}"`;
   }
 }
 

@@ -32,7 +32,7 @@ function setup(says: string | Error, over: Partial<TaskChatDeps> = {}) {
     ...over,
   };
   const desk = new TaskChatDesk(deps, () => now);
-  const ask = (op: "say" | "apply" | "cancel", extra: object = {}) => desk.handle({ chatId: "c1", op, at: now, ...extra });
+  const ask = (op: "say" | "apply" | "cancel" | "status", extra: object = {}) => desk.handle({ chatId: "c1", op, at: now, ...extra });
   return { desk, ask, did, prompts, tick: (ms: number) => (now += ms) };
 }
 
@@ -95,4 +95,24 @@ test("a proposal expires after 30 minutes", async () => {
   const p = (await s.ask("say", { text: "x" })).proposal!;
   s.tick(31 * 60_000);
   assert.equal((await s.ask("apply", { proposalId: p.id })).kind, "refused");
+});
+
+test("run and stop go through Apply; stop only while running; the model call is held to the schema", async () => {
+  let schema: unknown;
+  const t = setup(JSON.stringify({ reply: "ok", actions: [{ op: "stop", id: 2 }, { op: "run", id: 1 }] }), { complete: async (_m, o) => ((schema = o.schema), JSON.stringify({ reply: "ok", actions: [{ op: "stop", id: 2 }, { op: "run", id: 1 }] })) });
+  const p = (await t.ask("say", { text: "do it" })).proposal!;
+  assert.ok(schema && typeof schema === "object");
+  assert.deepEqual(t.did, [], "nothing before Apply");
+  const r = await t.ask("apply", { proposalId: p.id });
+  assert.deepEqual([r.done, r.failed], [2, 0]);
+  assert.deepEqual(t.did, ["inbox-cancel:r-2", "inbox-run:r-1"]);
+});
+
+test("status: answered from the board without the model, even with no model on this PC", async () => {
+  const s = setup(new Error("must not be called"), { complete: undefined });
+  const a = await s.ask("status", { lang: "en" });
+  assert.equal(a.kind, "reply");
+  assert.match(a.text, /Running now \(1\): "Port plugin"/);
+  assert.match(a.text, /In the queue \(1\)/);
+  assert.deepEqual(s.prompts, []);
 });

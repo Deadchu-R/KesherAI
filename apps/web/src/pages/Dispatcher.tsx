@@ -179,7 +179,7 @@ export function DispatchChat({ s, onClose, onChanged }: { s: InboxState; onClose
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: "end" });
   }, [lines]);
-  const ask = async (body: { op: "say" | "apply" | "cancel"; text?: string; proposalId?: string }) => {
+  const ask = async (body: { op: "say" | "apply" | "cancel" | "status"; text?: string; proposalId?: string; lang?: "he" | "en" }) => {
     setSending(true);
     try {
       const a = await api<TaskChatAnswer>("/api/task-inbox/chat", { method: "POST", body: { chatId: chatId(), at: Date.now(), ...body } });
@@ -233,6 +233,13 @@ export function DispatchChat({ s, onClose, onChanged }: { s: InboxState; onClose
         ))}
         {sending && <p className="small muted" role="status">{L("המודל עונה…", "The model is answering…")}</p>}
         <div ref={end} />
+      </div>
+      <div className="row wrap">
+        {/* Answered from the board on the PC, without the model (works while it is busy or paused for a game). */}
+        <button type="button" className="chip-text" disabled={sending} onClick={() => {
+          setLines((ls) => [...ls, { key: `me-${Date.now()}`, who: "me", text: L("מה רץ עכשיו?", "What runs now?") }]);
+          void ask({ op: "status", lang: he ? "he" : "en" });
+        }}>{L("מה רץ עכשיו?", "What runs now?")}</button>
       </div>
       <form className="row tinbox-chat-send" onSubmit={(e) => (e.preventDefault(), send())}>
         <textarea ref={input} className="grow" rows={1} dir="auto" value={text} maxLength={600} placeholder={L("שאלו או בקשו שינוי בתור…", "Ask, or ask for a change in the queue…")} aria-label={L("הודעה למתזמן", "Message to the dispatcher")}

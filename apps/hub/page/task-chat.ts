@@ -10,7 +10,7 @@
 import { randomB64url } from "../../../packages/shared/src/hub-crypto.js";
 import { ASSIGN_CHOICES } from "../../../packages/shared/src/task-assign.js";
 import { TASK_CHAT_LIMITS, type TaskChatAction, type TaskChatAnswer } from "../../../packages/shared/src/hub-task-chat.js";
-import { h, L } from "./dom.js";
+import { getLocale, h, L } from "./dom.js";
 import { get, put, type HubDevice } from "./device.js";
 
 /** Messages kept in this browser. */
@@ -105,6 +105,22 @@ async function say(v: TaskChatView): Promise<void> {
   else setTimeout(() => fail(id, v.render), WAIT_MS);
 }
 
+/**
+ * The "What runs now?" chip: the PC answers from the board without the model (op `status`), so it works even while the
+ * small model is busy or not on this PC.
+ */
+async function askStatus(v: TaskChatView): Promise<void> {
+  const pc = target(v.device);
+  if (!pc) return;
+  const id = randomB64url(9);
+  chat.msgs.push({ id, who: "me", text: L("מה רץ עכשיו?", "What runs now?"), at: Date.now(), pending: true });
+  save();
+  v.render();
+  const sent = await v.device.sendTaskChat(pc, { type: "taskchat", chatId: id, op: "status", lang: getLocale(), at: Date.now() });
+  if (!sent) fail(id, v.render);
+  else setTimeout(() => fail(id, v.render), WAIT_MS);
+}
+
 /** A message that got no answer in time is marked, once. */
 function fail(id: string, render: () => void): void {
   const m = chat.msgs.find((x) => x.id === id);
@@ -156,6 +172,10 @@ export function actionText(a: TaskChatAction): string {
       return L(`⏏ הוצאה מהתור: ${a.title}`, `⏏ Take out of the queue: ${a.title}`);
     case "skip":
       return L(`🗑 דילוג (סגירה): ${a.title}`, `🗑 Skip (close): ${a.title}`);
+    case "run":
+      return L(`▶ להריץ עכשיו: ${a.title}`, `▶ Run now: ${a.title}`);
+    case "stop":
+      return L(`■ עצירה (העבודה עד עכשיו נשמרת): ${a.title}`, `■ Stop (the work so far is kept): ${a.title}`);
   }
 }
 
@@ -233,7 +253,8 @@ export function taskChatPanel(v: TaskChatView): HTMLElement {
     h("div", { class: "row wrap" }, toggle, pc ? h("span", { class: "tag t-ok" }, pc.name) : h("span", { class: "tag t-off" }, L("המחשב כבוי", "PC is off"))),
     h("div", { class: "xs mut tc-note" }, L("מודל קטן על המעבד של המחשב מארגן את הלוח. ההודעות מוצפנות בינך לבין המחשב; המרכז לא רואה אותן.", "A small model on the PC's processor organises the board. Messages are sealed between you and the PC; the hub never sees them.")),
     !pc ? h("div", { class: "tc-off sm", role: "status" }, L("המחשב כבוי. הצ'אט יחזור כשיידלק.", "The PC is off. The chat is back when it is on.")) : null,
-    h("div", { class: "tc-list", role: "log", "aria-live": "polite" }, chat.msgs.length ? chat.msgs.map((m) => bubble(v, m)) : h("div", { class: "mut sm" }, L("עוד אין הודעות. אפשר לבקש: להוסיף משימה, לפצל, להעביר למבצע אחר, להוסיף לתור או לסגור כפילות.", "No messages yet. Ask it to add a task, split one, give one to another executor, queue it or close a duplicate."))),
+    h("div", { class: "tc-list", role: "log", "aria-live": "polite" }, chat.msgs.length ? chat.msgs.map((m) => bubble(v, m)) : h("div", { class: "mut sm" }, L("עוד אין הודעות. אפשר לבקש: להוסיף משימה, לפצל, להעביר למבצע אחר, להוסיף לתור, להריץ או לעצור, או לסגור כפילות.", "No messages yet. Ask it to add a task, split one, give one to another executor, queue, run or stop one, or close a duplicate."))),
+    h("div", { class: "row wrap" }, h("button", { type: "button", class: "btn xs", disabled: !pc, title: L("עונה מהלוח, בלי המודל", "Answered from the board, without the model"), onclick: () => void askStatus(v) }, L("מה רץ עכשיו?", "What runs now?"))),
     h("div", { class: "row tc-send" }, input, h("button", { type: "button", class: "btn pri", disabled: !pc, onclick: send }, L("שלח", "Send"))),
     chat.msgs.length ? h("button", { type: "button", class: "btn xs tc-clear", onclick: () => { chat.msgs = []; save(); v.render(); } }, L("נקה שיחה", "Clear chat")) : null,
   );
