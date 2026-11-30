@@ -5432,6 +5432,7 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 /* Research agents and the research queue (ResearchAgents.tsx): slots in a grid, one column on a 390 px phone. */
 .research-agents-card > summary { cursor: pointer; list-style: none; }
 .research-agents-settings { gap: 12px; }
+.research-agents-refill { gap: 4px 12px; }
 .research-agent-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
 .research-agent { gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 .research-agent-working { border-inline-start: 3px solid var(--accent); }

@@ -71,7 +71,7 @@ test("the reader keeps the queue: actions, the outbox (privacy-scanned), lease e
     assert.equal(v.prompts.length, 4);
     assert.match(v.prompts[0]!.prompt, /KesherAI agent A/);
     assert.deepEqual((await reader.researchOutbox()).items, [], "off: nothing is published");
-    v = await reader.configureAgents({ on: true, agents: 2, leaseHours: 5 });
+    v = await reader.configureAgents({ on: true, agents: 2, leaseHours: 5, refill: false });
     assert.deepEqual([v.agents, v.leaseHours, v.slots.length], [2, 5, 2]);
     v = await reader.queueAction(c.id, "top");
     assert.deepEqual(v.queue.map((x) => x.id), [c.id, a.id, b.id]);

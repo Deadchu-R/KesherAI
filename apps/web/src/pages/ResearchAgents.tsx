@@ -18,7 +18,9 @@ type ItemState = "waiting" | "paused" | "working" | "held";
 interface Slot { agent: string; state: "idle" | "working"; title?: string; id?: number; since?: number; until?: number; lastPullAt?: number; lastSubmitAt?: number; lastTitle?: string }
 interface QueueItem { id: number; title: string; topic: string; state: ItemState; agent?: string; since?: number; until?: number }
 /** What `GET /api/gemini-reader/agents` answers. */
-export interface AgentQueueView { on: boolean; agents: number; leaseHours: number; everyHours: number; slots: Slot[]; queue: QueueItem[]; removed: Array<{ id: number; title: string }>; prompts: Array<{ agent: string; prompt: string }> }
+/** The queue's own refill (core research-refill.ts): when fewer than `low` wait, new research up to `fill`, `dailyCap` a day. */
+interface Refill { on: boolean; addedToday: number; dailyCap: number; low: number; fill: number; nextAt: number }
+export interface AgentQueueView { on: boolean; agents: number; leaseHours: number; everyHours: number; slots: Slot[]; queue: QueueItem[]; removed: Array<{ id: number; title: string }>; prompts: Array<{ agent: string; prompt: string }>; refill: Refill }
 
 const STATE: Record<ItemState, [string, string]> = { waiting: ["ממתין", "Waiting"], paused: ["מושהה", "Paused"], working: ["בעבודה", "Working"], held: ["נעצר בבדיקת פרטיות", "Held by the privacy scan"] };
 
@@ -34,7 +36,7 @@ export function ResearchAgents() {
     const t = setInterval(load, 20_000);
     return () => clearInterval(t);
   }, []);
-  const put = (patch: Partial<Pick<AgentQueueView, "on" | "agents" | "leaseHours" | "everyHours">>) => void api<AgentQueueView>("/api/gemini-reader/agents", { method: "PUT", body: patch }).then(setV, (e) => toast((e as Error).message));
+  const put = (patch: Partial<Pick<AgentQueueView, "on" | "agents" | "leaseHours" | "everyHours">> & { refill?: boolean }) => void api<AgentQueueView>("/api/gemini-reader/agents", { method: "PUT", body: patch }).then(setV, (e) => toast((e as Error).message));
   const act = (id: number, action: string) => void api<AgentQueueView>("/api/gemini-reader/queue", { method: "POST", body: { id, action } }).then(setV, (e) => toast((e as Error).message));
   if (!v) return null;
   const working = v.slots.filter((s) => s.state === "working").length;
@@ -64,6 +66,23 @@ export function ResearchAgents() {
             <input type="number" min={1} max={24} value={v.leaseHours} onChange={(e) => put({ leaseHours: Number(e.target.value) })} style={{ width: "4em" }} />
           </label>
         </div>
+        {v.refill && (
+          <div className="row wrap research-agents-refill">
+            <label className="row small">
+              <input type="checkbox" checked={v.refill.on} onChange={(e) => put({ refill: e.target.checked })} />
+              <span>{L("למלא את תור המחקר לבד", "Fill the research queue by itself")}</span>
+            </label>
+            <span className="small muted" dir="auto">
+              {v.refill.on
+                ? L(`מילוי הבא: ${time(v.refill.nextAt)} · נוספו היום ${v.refill.addedToday}/${v.refill.dailyCap}`, `Next refill: ${time(v.refill.nextAt)} · added today ${v.refill.addedToday}/${v.refill.dailyCap}`)
+                : L(`כבוי · נוספו היום ${v.refill.addedToday}/${v.refill.dailyCap}`, `Off · added today ${v.refill.addedToday}/${v.refill.dailyCap}`)}
+            </span>
+            <span className="small muted">{L(
+              `כשממתינים פחות מ-${v.refill.low} מחקרים, KesherAI מוסיף מחקרים מרשימת העבודה (מה שחסר לו מחקר) עד ${v.refill.fill}.`,
+              `When fewer than ${v.refill.low} wait, KesherAI adds research from the work list (what still lacks research) up to ${v.refill.fill}.`,
+            )}</span>
+          </div>
+        )}
         <div className="research-agent-slots">
           {v.slots.map((s) => {
             const prompt = v.prompts.find((p) => p.agent === s.agent)?.prompt ?? "";

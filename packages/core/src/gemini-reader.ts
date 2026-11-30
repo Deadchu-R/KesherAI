@@ -5,6 +5,8 @@ import type { AgentTool } from "@kesher/agent";
 import { agentLetters, findLeaks, looksFakeKey, parseLeaseEvents, randomB64url, researchKey, schedulePrompt, type ResearchOutbox, type ResearchSubmission } from "@kesher/shared";
 import { agentSlots, applyLeaseEvents, buildOutbox, cleanQueue, itemState, queueAct, queueOrder, QUEUE_DEFAULTS, type AgentSlot, type QueueAction, type QueueItemState, type QueueSaved, type WaitingPrompt } from "./research-queue.js";
 import { askJson } from "./ask-json.js";
+import { sameTask } from "./research-tasks.js";
+import { categoryOrder, cleanRefill, cleanTopic, dayOf, NEXT_REF, nextTopicsPrompt, REFILL, REFILL_DEFAULTS, refillDue, refillPlan, skippedForResearch, workListResearch, type RefillCandidate, type RefillState, type TakenTopic } from "./research-refill.js";
 import { slugOf } from "./task-inbox.js";
 import { deleteHints, libraryEntry, nextPrompt, promptIdOf, promptStatus, reportParts, reportTasks, researchQueuePlan, withSchedule, type ChatRecord, type DeleteHint, type PromptStatus, type QueuePlanItem, type ReportLinks, type ReportTask } from "./research-status.js";
 import { isMegaChat, MAX_MEGA_CHATS, MEGA_MAX_TEXT, MEGA_TAIL, megaFromHere, megaPending, megaSegments, megaTail, megaText, newMegaSegments, nextMegaMemo, segmentText, type MegaMemo, type MegaSegment } from "./gemini-mega.js";
@@ -143,6 +145,8 @@ export interface ResearchRequest {
   status: "asked" | "done";
   /** The saved result's file, once it is done. */
   file?: string;
+  /** When its result came back (ms; the refill does not ask a topic done in the last 30 days again). */
+  doneAt?: number;
   /** When it was last copied as part of a batch (research-batch.ts): "sent" until its section is read. */
   batchAt?: number;
 }
@@ -191,6 +195,8 @@ interface ReaderSaved {
   notes?: NoteState;
   /** The research queue and its agents (research-queue.ts; docs/GEMINI_MCP.md, "Research agents"). */
   queue?: QueueSaved;
+  /** The research queue's own refill (research-refill.ts). */
+  refill?: RefillState;
 }
 
 /** What the settings card and the chat page show. */
@@ -1099,6 +1105,8 @@ export interface ReaderDeps {
   queue?: (items: readonly QueuePlanItem[], source?: string) => Promise<string[]>;
   /** The titles already in the task inbox (for the fuzzy de-duplication). */
   inboxTitles?: () => Promise<string[]>;
+  /** The titles of open task-inbox tasks waiting for their research (a refill source, research-refill.ts). */
+  researchWaits?: () => Promise<string[]>;
   /**
    * The research queue changed (a prompt made, done or moved, the agents' settings, a lease event): the hub client
    * publishes the outbox again ({@link GeminiReader.researchOutbox}) if it differs from the last one.
@@ -1121,6 +1129,8 @@ export interface AgentQueueView {
   removed: Array<{ id: number; title: string }>;
   /** Each agent's fixed scheduled-action prompt, to paste into Gemini once. */
   prompts: Array<{ agent: string; prompt: string }>;
+  /** "Fill the research queue by itself" (research-refill.ts): on, new prompts today of the daily cap, the next check. */
+  refill: { on: boolean; addedToday: number; dailyCap: number; low: number; fill: number; nextAt: number };
 }
 
 /** A Gemini tab the reader drives (see {@link ReaderDeps.open}). Every action answers with the page read after it. */
@@ -1207,7 +1217,7 @@ export class GeminiReader {
     this.loaded = true;
     try {
       const raw = JSON.parse(await readFile(this.d.file, "utf8")) as Partial<ReaderSaved>;
-      this.saved = { ...this.saved, ...raw, settings: cleanSettings(raw.settings), chats: raw.chats && typeof raw.chats === "object" ? raw.chats : {}, requests: raw.requests && typeof raw.requests === "object" ? raw.requests : {}, probed: raw.probed && typeof raw.probed === "object" ? raw.probed : {}, counter: Number(raw.counter) || 0, results: Array.isArray(raw.results) ? raw.results.slice(-10) : [], submitted: Array.isArray(raw.submitted) ? raw.submitted.filter((k): k is string => typeof k === "string").slice(-100) : [], reportHashes: Array.isArray(raw.reportHashes) ? raw.reportHashes.filter((k): k is string => typeof k === "string").slice(-20) : [], ...(raw.queue ? { queue: cleanQueue(raw.queue) } : {}) };
+      this.saved = { ...this.saved, ...raw, settings: cleanSettings(raw.settings), chats: raw.chats && typeof raw.chats === "object" ? raw.chats : {}, requests: raw.requests && typeof raw.requests === "object" ? raw.requests : {}, probed: raw.probed && typeof raw.probed === "object" ? raw.probed : {}, counter: Number(raw.counter) || 0, results: Array.isArray(raw.results) ? raw.results.slice(-10) : [], submitted: Array.isArray(raw.submitted) ? raw.submitted.filter((k): k is string => typeof k === "string").slice(-100) : [], reportHashes: Array.isArray(raw.reportHashes) ? raw.reportHashes.filter((k): k is string => typeof k === "string").slice(-20) : [], ...(raw.queue ? { queue: cleanQueue(raw.queue) } : {}), ...(raw.refill ? { refill: cleanRefill(raw.refill) } : {}) };
     } catch {
       // No file yet (or a damaged one): the defaults.
     }
@@ -1460,6 +1470,8 @@ export class GeminiReader {
     await this.load();
     // The waiting and overdue notes are checked on every tick, also while reading is off (prompts still wait).
     await this.checkNotes().then((told) => (told ? this.save() : undefined)).catch(() => undefined);
+    // The research queue refills itself once an hour (also while reading is off: the agents work through the hub).
+    if (refillDue(this.refillState(), this.now())) await this.refill().catch((e) => this.d.log?.(`research refill failed: ${(e as Error).message}`));
     const s = this.saved.settings;
     if (!s.on || !this.d.pane()) return;
     if (this.saved.lastRunAt !== undefined && this.now() - this.saved.lastRunAt < s.intervalHours * 3_600_000) return;
@@ -2095,7 +2107,7 @@ export class GeminiReader {
     // Every report turns into runnable inbox work (Roee, 30.11): its own task lines, else the model's split.
     const queueList = own.length ? own : tasks.map((t): ReportTask => ({ size: t.size, title: t.title.slice(0, 300), check: "" }));
     await this.queueTasks(name.slice(0, -3), title, file, queueList).catch((e) => this.d.log?.(`inbox tasks failed: ${(e as Error).message}`));
-    if (req) Object.assign(req, { status: "done" as const, file });
+    if (req) Object.assign(req, { status: "done" as const, file, doneAt: this.now() });
     this.saved.results = [...this.saved.results, { ...(reqId !== undefined ? { reqId } : {}), title, at: this.now(), file, tasks: tasks.length }].slice(-10);
     return title;
   }
@@ -2126,12 +2138,19 @@ export class GeminiReader {
     const file = this.saved.results.at(-1)?.file;
     // A research agent's report names its prompt by research_id too (even when Gemini changed the title).
     const req = sub.research_id && /^\d{1,9}$/.test(sub.research_id) ? this.saved.requests[sub.research_id] : undefined;
-    if (req && req.status !== "done") Object.assign(req, { status: "done" as const, ...(file ? { file } : {}) });
+    if (req && req.status !== "done") Object.assign(req, { status: "done" as const, doneAt: this.now(), ...(file ? { file } : {}) });
+    // A "what to research next" report: its tasks are the next research topics (the refill makes them prompts).
+    if (req?.ref === NEXT_REF) {
+      const r = this.refillState();
+      this.saved.refill = { ...r, next: [...r.next, ...sub.tasks.map((t) => scrub(t.task).slice(0, 300)).filter(Boolean)].slice(-20) };
+    }
     this.saved.submitted = [...(this.saved.submitted ?? []), key].slice(-100);
     this.saved.connector = { lastAt: this.now(), count: (this.saved.connector?.count ?? 0) + 1, lastTitle: title };
     await this.save();
     this.tell(finishedNote(title, tasks.length));
     this.d.log?.(`gemini connector: saved a research (${tasks.length} tasks)`);
+    // Right after a submission the queue may be low: refill now, not at the next hourly check.
+    await this.refill().catch((e) => this.d.log?.(`research refill failed: ${(e as Error).message}`));
     return { saved: true, title, ...(file ? { file } : {}) };
   }
 
@@ -2196,6 +2215,76 @@ export class GeminiReader {
     return this.saved.queue ?? cleanQueue(QUEUE_DEFAULTS);
   }
 
+  private refillState(): RefillState {
+    return this.saved.refill ?? cleanRefill(REFILL_DEFAULTS);
+  }
+
+  private refilling?: Promise<number>;
+
+  /**
+   * The research queue's refill (research-refill.ts): when fewer than 4 prompts wait, makes new research prompts from
+   * the work list, the work waiting for research and the proposed next topics, up to 6 waiting and 8 new a day. One
+   * at a time; the second caller gets the first one's answer.
+   *
+   * @returns How many prompts were made.
+   */
+  refill(): Promise<number> {
+    this.refilling ??= this.doRefill().finally(() => (this.refilling = undefined));
+    return this.refilling;
+  }
+
+  private async doRefill(): Promise<number> {
+    await this.load();
+    const now = this.now();
+    const q = this.queueState();
+    // Waiting = what an agent can still take: not paused, not held back by the privacy scan.
+    const waiting = queueOrder(q, await this.waitingPrompts()).filter((w) => !q.paused.includes(w.id) && !this.leaks(w.prompt));
+    const state = this.refillState();
+    if (!state.on || !q.on || waiting.length >= REFILL.low) {
+      this.saved.refill = refillPlan({ waiting: waiting.length, state, now, candidates: [], taken: [], queueOn: q.on }).state;
+      await this.save();
+      return 0;
+    }
+    const lay = this.layout(await this.target());
+    const list = await readFile(lay.workList, "utf8").catch(() => "");
+    const waits = ((await this.d.researchWaits?.().catch(() => [] as string[])) ?? []).map((t) => ({ topic: cleanTopic(t), ref: "inbox", source: "waiting" as const })).filter((c) => c.topic);
+    const candidates: RefillCandidate[] = [...workListResearch(list), ...skippedForResearch(list), ...waits, ...state.next.map((t) => ({ topic: cleanTopic(t), ref: "proposed next", source: "next" as const })).filter((c) => c.topic)];
+    // Nothing left to research from the lists: one "what to research next" prompt, unless one already waits.
+    const nextWaits = Object.values(this.saved.requests).some((r) => r.ref === NEXT_REF && r.status !== "done");
+    if (!nextWaits) candidates.push({ topic: nextTopicsPrompt(categoryOrder(list)), ref: NEXT_REF, source: "plan" });
+    const taken: TakenTopic[] = [
+      ...Object.values(this.saved.requests).filter((r) => r.kind === "research" && r.ref !== NEXT_REF).map((r) => (r.status === "done" ? { topic: r.topic, doneAt: r.doneAt ?? r.at } : { topic: r.topic })),
+      ...(await this.libraryTopics()),
+    ];
+    const plan = refillPlan({ waiting: waiting.length, state, now, candidates, taken, queueOn: q.on });
+    const made: string[] = [];
+    for (const c of plan.add) {
+      // The outbox's privacy scan runs again before anything leaves; a topic it would hold is not made at all.
+      if (this.leaks(c.topic)) continue;
+      await this.makePrompt({ topic: c.topic, ref: c.ref });
+      made.push(c.topic);
+    }
+    // Proposed topics made into prompts (or already taken) leave the list.
+    const left = state.next.filter((t) => {
+      const c = cleanTopic(t);
+      return !!c && !plan.add.some((a) => a.source === "next" && a.topic === c) && !taken.some((x) => sameTask(x.topic, c));
+    });
+    this.saved.refill = { ...plan.state, addedToday: plan.state.addedToday - (plan.add.length - made.length), next: left };
+    await this.save();
+    if (made.length) this.d.log?.(`research refill: ${made.length} new prompt(s)`);
+    return made.length;
+  }
+
+  /** The research library's report topics, by file name (dated names count as done that day; the refill's dedupe). */
+  private async libraryTopics(): Promise<TakenTopic[]> {
+    const names = await readdir(await this.researchDir()).catch(() => [] as string[]);
+    return names.filter((n) => n.endsWith(".md")).slice(-500).map((n) => {
+      const m = /^(?:gemini-)?(\d{4}-\d{2}-\d{2})-(.+)\.md$/.exec(n);
+      const at = m ? Date.parse(`${m[1]}T12:00:00`) : NaN;
+      return { topic: (m ? m[2]! : n.slice(0, -3)).replace(/[-_]+/g, " "), ...(Number.isFinite(at) ? { doneAt: at } : {}) };
+    });
+  }
+
   /** The common output rule every queued prompt ends with (the project's GEMINI_RESEARCH_PROMPTS.md, else the default). */
   private async outputRule(): Promise<string> {
     const lay = this.layout(await this.target());
@@ -2237,6 +2326,10 @@ export class GeminiReader {
       }),
       removed: waiting.filter((w) => removed.has(w.id)).map((w) => ({ id: w.id, title: w.title })),
       prompts: agentLetters(q.agents).map((agent) => ({ agent, prompt: schedulePrompt(agent) })),
+      refill: (() => {
+        const r = this.refillState();
+        return { on: r.on, addedToday: r.day === dayOf(now) ? r.addedToday : 0, dailyCap: REFILL.dailyCap, low: REFILL.low, fill: REFILL.fill, nextAt: (r.lastCheckAt ?? now) + (r.lastCheckAt === undefined ? 0 : REFILL.everyMs) };
+      })(),
     };
   }
 
@@ -2250,7 +2343,10 @@ export class GeminiReader {
     const o = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
     const q = this.queueState();
     this.saved.queue = cleanQueue({ ...q, ...(typeof o.on === "boolean" ? { on: o.on } : {}), ...(o.agents !== undefined ? { agents: Number(o.agents) } : {}), ...(o.leaseHours !== undefined ? { leaseHours: Number(o.leaseHours) } : {}), ...(o.everyHours !== undefined ? { everyHours: Number(o.everyHours) } : {}) });
+    if (typeof o.refill === "boolean") this.saved.refill = { ...this.refillState(), on: o.refill };
     await this.save();
+    // Turned on (the refill or the agents): fill the queue now, not at the next hourly check.
+    if (o.refill === true || o.on === true) await this.refill().catch((e) => this.d.log?.(`research refill failed: ${(e as Error).message}`));
     this.d.agentsChanged?.();
     return this.agentQueue();
   }
