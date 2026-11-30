@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261130-02 | Gemini research: Python scripts and tools that save Claude tokens | [r-20261130-02.md](r-20261130-02.md) |
 | r-20261130-01 | Gemini research: llama.cpp speed on one RTX 3090 | [r-20261130-01.md](r-20261130-01.md) |
 | r-20261129-38 | Gemini research: llama.cpp speed on one RTX 3090 | [r-20261129-38.md](r-20261129-38.md) |
 | r-20261129-37 | Gemini research: one Travelpayouts partner token for all users of an app | [r-20261129-37.md](r-20261129-37.md) |
