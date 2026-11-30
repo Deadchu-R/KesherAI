@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <script src="vendor/address.js"></script>
+  <script src="vendor/phone-model.js"></script>
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="theme-color" content="#121213" />
   <title>KesherAI · On this phone</title>
@@ -1087,6 +1088,10 @@
     sel.onchange = () => { localStorage.setItem("kesherai-phone-mode", sel.value); if (wllama.isModelLoaded()) { wllama.exit(); wllama.__url = ""; } renderList(); };
     if (!navigator.gpu) { sel.value = "cpu"; sel.disabled = true; modeRow.append(Object.assign(document.createElement("small"), { textContent: T(" (הטלפון לא מאפשר גישה לכרטיס הגרפי כאן)", " (this phone does not offer its graphics chip here)") })); }
     list.append(modeRow);
+    // The phone's built-in model (Gemini Nano) first: nothing to download from here, and it works offline.
+    const nanoSlot = document.createElement("div");
+    list.append(nanoSlot);
+    void nanoCard(nanoSlot);
 
     const rows = await Promise.all(CATALOG.map(async (item) => {
       try { return { item, file: await fileFor(item) }; } catch (e) { return { item, error: e }; }
@@ -1369,6 +1374,120 @@
     }
   }
 
+
+  // ---------- the phone's built-in model (Gemini Nano through Android AICore; plugins/llm OnDeviceModel) ----------
+  // Rules shared with the hub's Tasks chat on the phone: packages/shared/src/phone-model.ts (www/vendor/phone-model.js).
+  const NANO = window.Capacitor?.Plugins?.OnDeviceModel;
+  const PM = window.kesherPhoneModel;
+  const NANO_URL = "nano:gemini";
+  const NANO_ITEM = { name: "Gemini Nano", nano: true };
+  const NANO_BENCH = "kesherai-phone-nano-bench";
+  let nanoState = "unsupported";
+  /** When the phone model answers: "off", "offline" (only when the computer cannot be reached) or "always". */
+  const nanoUse = () => (PM ? PM.parsePhoneModelUse(localStorage.getItem(PM.PHONE_MODEL_USE_KEY)) : "off");
+  /** Asks Android whether Gemini Nano is ready, downloadable, downloading or not on this phone. */
+  async function nanoStatus() {
+    try { nanoState = NANO && PM ? PM.phoneModelState(await NANO.status()) : "unsupported"; } catch { nanoState = "unsupported"; }
+    return nanoState;
+  }
+  /** Answers with Gemini Nano, streaming; the Prompt API takes one text, so the turns are folded into it. */
+  async function nanoAnswer(msgs, signal, onText) {
+    const text = (m) => (typeof m.content === "string" ? m.content : m.content.map((p) => p.text ?? "").join(" "));
+    const sys = msgs[0]?.role === "system" ? text(msgs[0]) : "";
+    const turns = msgs.slice(sys ? 1 : 0, -1).map((m) => ({ role: m.role === "assistant" ? "assistant" : "user", text: text(m) }));
+    const prompt = PM.phonePrompt(sys, turns, text(msgs.at(-1)));
+    const sub = await NANO.addListener("token", (e) => onText(e.text));
+    const stop = () => NANO.stop();
+    signal.addEventListener("abort", stop, { once: true });
+    try {
+      const r = await NANO.generate({ prompt });
+      if (signal.aborted) throw new DOMException("stopped", "AbortError");
+      return r;
+    } finally {
+      sub.remove?.();
+      signal.removeEventListener("abort", stop);
+    }
+  }
+  /** The measuring screen (P3): fixed English and Hebrew questions, first-text time, speed, right answers, heat, battery. */
+  async function nanoBench(out, btn) {
+    btn.disabled = true;
+    const health = async () => { try { const h = await LLM?.health(); return { tempC: h?.batteryTempC, percent: h?.batteryPercent }; } catch { return {}; } };
+    const before = await health();
+    const runs = [];
+    for (const [i, q] of PM.BENCH_PROMPTS.entries()) {
+      out.textContent = T(`מודד ${i + 1}/${PM.BENCH_PROMPTS.length}…`, `Measuring ${i + 1}/${PM.BENCH_PROMPTS.length}…`);
+      try {
+        const r = await NANO.generate({ prompt: q.text });
+        runs.push({ id: q.id, firstMs: r.firstMs || r.ms, totalMs: r.ms, chars: r.text.length, ok: q.expect.test(r.text) });
+      } catch (e) {
+        runs.push({ id: q.id, firstMs: 0, totalMs: 0, chars: 0, ok: false });
+      }
+    }
+    const sum = PM.benchSummary(runs, before, await health());
+    localStorage.setItem(NANO_BENCH, JSON.stringify({ ...sum, at: Date.now() }));
+    out.textContent = nanoBenchText(sum);
+    btn.disabled = false;
+  }
+  const nanoBenchText = (b) => T(`מדידה: תחילת תשובה ${b.firstMs} מ״ש · ${b.charsPerSec} תווים לשנייה · ${b.ok}/${b.runs} נכונות`, `Measured: first text ${b.firstMs} ms · ${b.charsPerSec} chars/s · ${b.ok}/${b.runs} right`) + (b.heatC != null ? ` · ${b.heatC >= 0 ? "+" : ""}${b.heatC}°C` : "") + (b.batteryPct != null ? ` · ${b.batteryPct}% ${T("סוללה", "battery")}` : "");
+  /** The Gemini Nano card at the top of the phone's models: its state, download, open chat, measure, and when it answers. */
+  async function nanoCard(slot) {
+    const state = await nanoStatus();
+    if (!NANO || !PM) return;
+    const card = document.createElement("div");
+    card.className = "model";
+    card.innerHTML = `<div class="top"><strong></strong><span class="tag"></span></div><span class="rating"></span><p></p><div class="bar" hidden><span></span></div><div class="row"></div><p class="small"></p>`;
+    card.querySelector("strong").textContent = T("המודל המובנה של הטלפון", "The phone's built-in model");
+    card.querySelector(".tag").textContent = "Gemini Nano";
+    const badge = card.querySelector(".rating");
+    const LABEL = { ready: [T("מוכן · בלי אינטרנט", "Ready · works offline"), "good"], downloadable: [T("אפשר להוריד (אנדרואיד מוריד אותו)", "Can be downloaded (Android downloads it)"), "ok"], downloading: [T("אנדרואיד מוריד אותו…", "Android is downloading it…"), "slow"], unsupported: [T("לא קיים בטלפון הזה", "Not on this phone"), "bad"] };
+    badge.textContent = LABEL[state][0];
+    badge.className = `rating ${LABEL[state][1]}`;
+    card.querySelector("p").textContent = state === "unsupported"
+      ? T("הטלפון הזה לא מציע את Gemini Nano לאפליקציות (צריך AICore). אפשר להוריד מודל למטה.", "This phone does not offer Gemini Nano to apps (it needs AICore). You can download a model below.")
+      : T("מודל קטן של Google שכבר בתוך אנדרואיד: תשובות מהירות בלי מחשב ובלי אינטרנט. טקסט בלבד, עד כ-4,000 טוקנים.", "Google's small model built into Android: quick answers with no computer and no internet. Text only, up to about 4,000 tokens.");
+    const row = card.querySelector(".row");
+    const out = card.querySelector("p.small");
+    const btn = (label, cls, fn) => { const b = document.createElement("button"); b.type = "button"; b.textContent = label; if (cls) b.className = cls; b.onclick = fn; row.append(b); return b; };
+    if (state === "ready") {
+      btn(T("פתח צ'אט", "Open chat"), "primary", () => openChat(NANO_ITEM, NANO_URL));
+      const m = btn(T("מדוד", "Measure"), "", () => void nanoBench(out, m));
+      try { const b = JSON.parse(localStorage.getItem(NANO_BENCH) || "null"); if (b) out.textContent = nanoBenchText(b); } catch { /* none yet */ }
+    } else if (state === "downloadable" || state === "downloading") {
+      const dl = btn(state === "downloading" ? T("ממשיך להוריד", "Keep downloading") : T("הורד", "Download"), "primary", async () => {
+        dl.disabled = true;
+        const bar = card.querySelector(".bar");
+        bar.hidden = false;
+        const sub = await NANO.addListener("progress", (e) => { dl.textContent = `${T("מוריד", "Downloading")} ${gb(e.received)}`; });
+        try {
+          await NANO.download();
+          bar.firstElementChild.style.width = "100%";
+          doneNotice(T("ההורדה הסתיימה", "Download finished"), T("המודל המובנה של הטלפון מוכן", "The phone's built-in model is ready"));
+          renderList();
+        } catch (e) {
+          dl.disabled = false;
+          dl.textContent = T("נסה שוב", "Try again");
+          out.textContent = T("ההורדה נכשלה: ", "Download failed: ") + (e.message || e);
+        } finally {
+          sub.remove?.();
+        }
+      });
+    }
+    if (state !== "unsupported") {
+      const when = document.createElement("label");
+      when.className = "gpu-opt";
+      when.innerHTML = `<span></span><select><option value="offline"></option><option value="always"></option><option value="off"></option></select>`;
+      when.querySelector("span").textContent = T("מתי הוא עונה:", "When it answers:");
+      const sel = when.querySelector("select");
+      sel.options[0].textContent = T("רק כשהמחשב לא זמין (מומלץ)", "Only when the computer is offline (recommended)");
+      sel.options[1].textContent = T("תמיד בצ'אט בטלפון", "Always in the phone chat");
+      sel.options[2].textContent = T("אף פעם", "Never");
+      sel.value = nanoUse();
+      sel.onchange = () => localStorage.setItem(PM.PHONE_MODEL_USE_KEY, sel.value);
+      card.append(when);
+    }
+    slot.replaceChildren(card);
+  }
+
   // ---------- models over the internet (API keys), synced with the computer ----------
   const PRESETS = [
     { id: "anthropic", name: "Anthropic (Claude)", baseUrl: "https://api.anthropic.com/v1", type: "anthropic" },
@@ -1628,6 +1747,7 @@
     }
     show("chat");
     if (item.api) { $("status").textContent = T("מודל דרך האינטרנט", "A model over the internet"); return; }
+    if (item.nano) { $("status").textContent = T("המודל המובנה של הטלפון, בלי אינטרנט", "The phone's built-in model, offline"); return; }
     if (item.native) {
       $("status").textContent = T("טוען את המודל לכרטיס הגרפי…", "Loading the model on the graphics chip…");
       $("send").disabled = true;
@@ -1799,6 +1919,7 @@
     const signal = AbortSignal.timeout(600_000);
     if (item.api) await apiAnswer(item.api, msgs, signal, onText);
     else if (item.native) await nativeAnswer(item.native, msgs, signal, onText);
+    else if (item.nano) await nanoAnswer(msgs, signal, onText);
     else if (wllama.isModelLoaded()) {
       const r = await wllama.createChatCompletion({ messages: msgs, max_tokens: 1200, temperature: 0.3, temp: 0.3 });
       acc = r.choices?.[0]?.message?.content ?? "";
@@ -1812,6 +1933,7 @@
     const signal = AbortSignal.timeout(90_000);
     if (item.api) await apiAnswer(item.api, msgs, signal, onText);
     else if (item.native) await nativeAnswer(item.native, msgs, signal, onText);
+    else if (item.nano) await nanoAnswer(msgs, signal, onText);
     else if (wllama.isModelLoaded()) {
       const r = await wllama.createChatCompletion({ messages: msgs, max_tokens: 120, temperature: 0.3, temp: 0.3 });
       acc = r.choices?.[0]?.message?.content ?? "";
@@ -2330,7 +2452,7 @@
       abort = null;
       paintSend();
       // The chat model was moved out of memory for the picture: load it again for the next message.
-      if (current && !current.item.api && !current.item.native) openChat(current.item, current.url, { keep: true, quiet: true });
+      if (current && !current.item.api && !current.item.native && !current.item.nano) openChat(current.item, current.url, { keep: true, quiet: true });
     }
   }
 
@@ -2349,7 +2471,7 @@
     if (!typed && !queue.length && !attachments.length && SPEECH) { $("goLive").click(); return; }
     const text = typed || queue.shift() || (attachments.length ? T("מה רואים כאן?", "What is in this?") : "");
     if (typed === "" && text) paintQueue();
-    if (!text || (!current?.item.api && !current?.item.native && !wllama.isModelLoaded())) return;
+    if (!text || (!current?.item.api && !current?.item.native && !current?.item.nano && !wllama.isModelLoaded())) return;
     // "Draw …" / "צייר …": the picture is made on the phone, from a prompt the chat model writes in English.
     if (/^(\/draw\b|draw\b|paint\b|make (me )?(a |an )?(picture|image|drawing)|צייר|תצייר|ציירי|צור (לי )?תמונה|תיצור (לי )?תמונה|תעשה (לי )?תמונה)/i.test(text) && (await imageReady())) {
       $("input").value = "";
@@ -2409,6 +2531,11 @@
       };
       if (current.item.api) {
         await apiAnswer(current.item.api, [system, ...recent], abort.signal, onText);
+      } else if (current.item.nano) {
+        // Gemini Nano: a short instruction, the last few turns (its window is under 4,000 tokens), web results if any.
+        const nanoSystem = (hebrew ? "You are a helpful assistant. The user writes in Hebrew: answer in clear, correct Hebrew, briefly." : "You are a helpful assistant. Answer briefly, in the user's language.") + aboutMe() + (found ? `\n\nWeb results (today is ${new Date().toLocaleDateString("en-GB")}):\n${found.slice(0, 1500)}` : "");
+        const r = await nanoAnswer([{ role: "system", content: nanoSystem }, ...recent.slice(-6)], abort.signal, onText);
+        if (r?.firstMs) $("status").textContent = `${T("תחילת תשובה", "First text")} ${r.firstMs} ${T("מ״ש", "ms")} · Gemini Nano`;
       } else if (current.item.native) {
         // Small phone models: a short context works much better than a long one.
         // Small models follow the user's turn far better than the system part, so search results go there.
@@ -2575,13 +2702,17 @@
     .then(async () => {
       const q = new URLSearchParams(location.search);
       // Whether a chat can open with this model right now: an API, a native model, or a downloaded file.
-      const usable = (item, url) => !!item && (!!item.api || !!item.native || downloaded.some((m) => m.url === url && m.size > 0));
+      await nanoStatus();
+      const usable = (item, url) => !!item && (!!item.api || !!item.native || (!!item.nano && nanoState === "ready") || downloaded.some((m) => m.url === url && m.size > 0));
+      // This page opens when the computer cannot be reached: the built-in model answers then, if the setting allows.
+      const nanoFallback = () => PM?.shouldUsePhoneModel(nanoUse(), false, nanoState) ? openChat(NANO_ITEM, NANO_URL, { fresh: true }) : undefined;
       // Opened from the menu with nothing to chat with yet: say so above the models.
       const noModelYet = (text = T("כדי לפתוח צ'אט בטלפון, הורד מודל או חבר API כאן למטה.", "To chat on the phone, download a model or connect an API below.")) => {
         const p = Object.assign(document.createElement("p"), { className: "intro notice", textContent: text });
         $("modelList").prepend(p);
       };
       const itemFor = (url) => {
+        if (url === NANO_URL) return NANO_ITEM;
         if (url?.startsWith("native:")) {
           const file = url.slice(7);
           const fam = FAST.find((x) => JSON.parse(localStorage.getItem("kesherai-phone-fast:" + x.repo) || "{}").name === file);
@@ -2633,6 +2764,7 @@
       }
       // "New chat on this phone": with the last model used, if any.
       if (q.has("new")) {
+        if (nanoUse() === "always" && nanoState === "ready") return openChat(NANO_ITEM, NANO_URL, { fresh: true });
         const url = localStorage.getItem("kesherai-phone-model");
         const item = itemFor(url);
         if (usable(item, url)) {
@@ -2641,7 +2773,7 @@
           if (q.has("live")) $("goLive").click();
           return;
         }
-        return noModelYet();
+        return nanoFallback() ?? noModelYet();
       }
       // From the side menu ("Chat on this phone"): go straight back into the last chat.
       if (!q.has("chat")) return;
@@ -2652,7 +2784,7 @@
       const url = localStorage.getItem("kesherai-phone-model");
       const item = itemFor(url);
       if (usable(item, url)) return openChat(item, url);
-      noModelYet();
+      if (!nanoFallback()) noModelYet();
     })
     .catch((e) => { $("modelList").textContent = String(e.message || e); });
 </script>

@@ -66,4 +66,14 @@ esbuild.buildSync({
   outfile: join(www, "path.js"),
   logLevel: "warning",
 });
+// The phone's built-in model rules (Gemini Nano): when it answers, its prompts, the measuring screen (local.html).
+esbuild.buildSync({
+  entryPoints: [join(here, "..", "phone-model-core.ts")],
+  bundle: true,
+  format: "iife",
+  minify: true,
+  target: "es2020",
+  outfile: join(www, "phone-model.js"),
+  logLevel: "warning",
+});
 console.log("vendor files copied to www/vendor");

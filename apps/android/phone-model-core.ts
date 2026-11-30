@@ -1,0 +1,8 @@
+/**
+ * The phone's built-in model rules (packages/shared/src/phone-model.ts), bundled into www/vendor/phone-model.js by
+ * scripts/vendor.mjs. A classic script: it sets `kesherPhoneModel` on the page, so local.html decides when the phone
+ * model answers, builds its prompts and sums up the measuring screen exactly like the hub's Tasks chat does.
+ */
+import { BENCH_PROMPTS, benchSummary, parsePhoneModelUse, phoneModelState, phonePrompt, PHONE_MODEL_USE_KEY, shouldUsePhoneModel } from "../../packages/shared/src/phone-model.ts";
+
+(globalThis as unknown as { kesherPhoneModel: unknown }).kesherPhoneModel = { BENCH_PROMPTS, benchSummary, parsePhoneModelUse, phoneModelState, phonePrompt, PHONE_MODEL_USE_KEY, shouldUsePhoneModel };
