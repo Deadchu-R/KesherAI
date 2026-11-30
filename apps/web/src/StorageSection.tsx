@@ -12,7 +12,11 @@ const size = (b: number) => (b >= GB ? `${Math.round((b / GB) * 10) / 10} GB` : 
 type Kind = "video" | "image" | "audio" | "document" | "archive" | "other";
 /** A file from the scan; `inProject` files (inside an Unreal/Unity/Godot/code project) are never picked by Select all. */
 interface SFile { id: string; name: string; folder: string; bytes: number; kind: Kind; mtime: number; inProject?: boolean }
-interface Card { id: "large" | "old-downloads" | "installers" | "duplicates" | "screenshots" | "compress-videos"; files: SFile[]; bytes: number }
+interface Card { id: "large" | "old-downloads" | "installers" | "duplicates" | "screenshots" | "compress-videos" | "temp" | "caches" | "kesher-leftovers" | "kesher-models"; files: SFile[]; bytes: number }
+/** A drive; fixed drives are ticked by default, removable and network ones are not. `system` = Windows runs from it. */
+interface Drive { id: string; label?: string; kind: "fixed" | "removable" | "network"; totalBytes: number; freeBytes: number; system?: boolean }
+/** One drive's scan (a drive other than the one with the person's folders). */
+interface DriveScan { id: string; label?: string; kind: Drive["kind"]; totalBytes: number; freeBytes: number; folders: Array<{ name: string; bytes: number }>; top: SFile[]; cards: Card[]; partial: boolean; cancelled?: boolean }
 interface Scan { at: string; kinds: Record<Kind, number>; folders: Array<{ name: string; bytes: number }>; top: Record<Kind, SFile[]>; cards: Card[]; partial: boolean }
 interface App { id: string; name: string; publisher?: string; bytes?: number; installed?: string; canUninstall: boolean; source: string; uninstallUrl?: string; lastPlayed?: string; drive?: string }
 interface Game { name: string; source: "steam" | "epic" | "store" | "xbox"; bytes?: number; folder?: string; drive?: string; uninstallUrl?: string; lastPlayed?: string }
@@ -30,6 +34,10 @@ const cardText = (c: Card["id"]) =>
     duplicates: [L("כפולים", "Duplicates"), L("עותקים זהים; המקור (הישן ביותר) נשאר", "Identical copies; the original (the oldest) stays")],
     screenshots: [L("צילומי מסך ישנים", "Old screenshots"), L("צילומי מסך מלפני יותר מחודשיים", "Screenshots older than two months")],
     "compress-videos": [L("סרטונים שאפשר להקטין", "Videos that can be smaller"), L("כיווץ ל-H.265: בערך חצי עד שליש מהגודל, נראה אותו דבר", "Compress to H.265: about a half to a third of the size, looks the same")],
+    temp: [L("קבצים זמניים", "Temporary files"), L("בתיקיות Temp, מעל יום", "In Temp folders, older than a day")],
+    caches: [L("קאש של תוכנות ומשחקים", "Program and game caches"), L("נבנה מחדש לבד (למשל קאש שיידרים של Steam)", "Built again by itself (like Steam's shader cache)")],
+    "kesher-leftovers": [L("הורדות של KesherAI שלא הסתיימו", "Unfinished KesherAI downloads"), L("קבצי .part מלפני יותר מיומיים", ".part files older than two days")],
+    "kesher-models": [L("מודלים ישנים של KesherAI", "Old KesherAI models"), L("לא השתנו 3 חודשים; כל אחד נבחר ידנית", "Unchanged for 3 months; each one is ticked by hand")],
   })[c] as [string, string];
 
 /** A list of files to tick, then move to the bin (or make smaller). */
@@ -348,6 +356,56 @@ function AppsDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+const driveName = (d: { id: string; label?: string }) => (d.label && d.label !== d.id ? `${d.id} ${d.label}` : d.id);
+const kindTag = (k: Drive["kind"]) => (k === "removable" ? L("נשלף", "removable") : k === "network" ? L("רשת", "network") : "");
+
+/** A drive other than the system's: free space, its biggest folders, its biggest files and the cards that apply there. */
+function DriveView({ d, onOpen }: { d: DriveScan; onOpen: (o: { title: string; files: SFile[]; compress?: boolean }) => void }) {
+  const used = Math.max(0, d.totalBytes - d.freeBytes);
+  const max = d.folders[0]?.bytes || 1;
+  return (
+    <div className="stack drive-view">
+      {d.totalBytes > 0 && (
+        <>
+          <div className="storage-bar" role="img" aria-label={L(`תפוס ⁦${size(used)}⁩ מתוך ⁦${size(d.totalBytes)}⁩`, `${size(used)} used of ${size(d.totalBytes)}`)}>
+            <span className="seg other" style={{ flexGrow: used }} />
+            <span className="seg free" style={{ flexGrow: d.freeBytes }} />
+          </div>
+          <p className="muted small">{L(`פנוי ⁦${size(d.freeBytes)}⁩ מתוך ⁦${size(d.totalBytes)}⁩`, `${size(d.freeBytes)} free of ${size(d.totalBytes)}`)}{d.cancelled ? L(" · הסריקה בוטלה", " · scan cancelled") : d.partial ? L(" · הסריקה נעצרה מוקדם (כדי לא להעמיס)", " · the scan stopped early (to stay light)") : ""}</p>
+        </>
+      )}
+      {d.folders.length > 0 && (
+        <ul className="drive-folders">
+          {d.folders.map((f) => (
+            <li key={f.name || "/"} className="row">
+              <span className="grow storage-name" dir="auto">{f.name || L("קבצים בראש הכונן", "Files at the top")}</span>
+              <span className="drive-folder-bar" aria-hidden="true"><span style={{ width: `${Math.max(2, Math.round((f.bytes / max) * 100))}%` }} /></span>
+              <span className="muted small" dir="ltr">{size(f.bytes)}{d.partial ? "+" : ""}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {d.top.length > 0 && <button type="button" className="drive-top" onClick={() => onOpen({ title: L(`הקבצים הגדולים ב-${d.id}`, `Biggest files on ${d.id}`), files: d.top })}>{L("הקבצים הגדולים", "Biggest files")} ({d.top.length})</button>}
+      {d.cards.length === 0 ? (
+        <p className="muted">{L("אין הצעות לניקוי בכונן הזה.", "Nothing to clean on this drive.")}</p>
+      ) : (
+        <div className="storage-cards">
+          {d.cards.map((c) => {
+            const [title, detail] = cardText(c.id);
+            return (
+              <button key={c.id} type="button" className="storage-card" onClick={() => onOpen({ title: `${title} · ${d.id}`, files: c.files, compress: c.id === "compress-videos" })}>
+                <strong dir="auto">{title}</strong>
+                <span className="muted small" dir="auto">{detail}</span>
+                <span className="small">{L(`${c.files.length} קבצים · ⁦${size(c.bytes)}⁩`, `${c.files.length} files · ${size(c.bytes)}`)}</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /**
  * Storage, like Android's: what takes the space by kind, cards to clean in one press, the biggest files of each kind,
  * every program with its uninstaller, and making videos smaller. Deleting goes to the Recycle Bin.
@@ -367,6 +425,47 @@ export function StorageSection() {
   };
   const loadComp = () => void api<Compress>("/api/storage/compress").then(setComp, () => undefined);
   useEffect(loadComp, []);
+  // Every drive (not only C:): all fixed drives ticked by default; removable and network ones only when ticked.
+  const [drives, setDrives] = useState<Drive[]>([]);
+  const [home, setHome] = useState<string | undefined>();
+  const [pick, setPick] = useState<Set<string>>(new Set());
+  const [driveScans, setDriveScans] = useState<DriveScan[]>([]);
+  const [drivesBusy, setDrivesBusy] = useState(false);
+  const [tab, setTab] = useState<string | undefined>();
+  const loadDrives = (first: boolean) =>
+    void api<{ drives: Drive[]; home?: string; last?: DriveScan[] }>("/api/storage/drives").then((r) => {
+      setDrives(r.drives);
+      setHome(r.home);
+      if (r.last) setDriveScans(r.last);
+      if (first) setPick(new Set(r.drives.filter((d) => d.kind === "fixed").map((d) => d.id)));
+    }, () => undefined);
+  useEffect(() => {
+    loadDrives(true);
+  }, []);
+  /** The drive with the person's folders: scanned by the folders scan below; the others are walked. */
+  const homeId = home ?? drives.find((d) => d.system)?.id;
+  const others = drives.filter((d) => d.id !== homeId && pick.has(d.id)).map((d) => d.id);
+  const scanAll = () => {
+    if (!homeId || pick.has(homeId)) load(!!scan);
+    if (!others.length) return;
+    setDrivesBusy(true);
+    void api<{ drives: DriveScan[] }>("/api/storage/drives/scan", { method: "POST", body: { ids: others } })
+      .then((r) => {
+        setDriveScans(r.drives);
+        if (homeId && !pick.has(homeId)) setTab(r.drives[0]?.id);
+      }, (e: Error) => toast(e.message))
+      .finally(() => setDrivesBusy(false));
+  };
+  const cancelDrives = () => void api("/api/storage/drives/cancel", { method: "POST" }).catch(() => undefined);
+  const toggle = (id: string) => setPick((p) => {
+    const n = new Set(p);
+    if (n.has(id)) n.delete(id);
+    else n.add(id);
+    return n;
+  });
+  const tabs = [...(scan && homeId ? [homeId] : []), ...driveScans.map((d) => d.id)];
+  const shown = tab && tabs.includes(tab) ? tab : tabs[0];
+  const shownDrive = driveScans.find((d) => d.id === shown);
   useEffect(() => {
     if (!comp?.running && !comp?.queue.length && !comp?.checking) return;
     const t = setInterval(loadComp, 2000);
@@ -397,16 +496,28 @@ export function StorageSection() {
   };
   return (
     <section className="card stack">
-      {open && <FilesDialog {...open} onClose={() => setOpen(null)} onChanged={() => { load(false); loadComp(); }} />}
+      {open && <FilesDialog {...open} onClose={() => setOpen(null)} onChanged={() => { load(false); loadComp(); loadDrives(false); }} />}
       {apps && <AppsDialog onClose={() => setApps(false)} />}
       <div className="row wrap">
         <h2 className="grow">{L("אחסון", "Storage")}</h2>
         <button type="button" onClick={() => setApps(true)}>{L("תוכנות", "Programs")}</button>
-        <button type="button" className={scan ? "" : "primary"} disabled={busy} onClick={() => load(!!scan)}>{busy ? L("סורק…", "Scanning…") : scan ? L("סרוק שוב", "Scan again") : L("סרוק את הקבצים שלי", "Scan my files")}</button>
+        <button type="button" className={scan || driveScans.length ? "" : "primary"} disabled={busy || drivesBusy || (drives.length > 0 && pick.size === 0)} onClick={scanAll}>{busy || drivesBusy ? L("סורק…", "Scanning…") : scan || driveScans.length ? L("סרוק שוב", "Scan again") : L("סרוק את הקבצים שלי", "Scan my files")}</button>
+        {drivesBusy && <button type="button" onClick={cancelDrives}>{L("עצור", "Stop")}</button>}
       </div>
+      {drives.length > 1 && (
+        <div className="drive-pick" role="group" aria-label={L("כוננים לסריקה", "Drives to scan")}>
+          {drives.map((d) => (
+            <button key={d.id} type="button" className={`drive-chip${pick.has(d.id) ? " on" : ""}`} aria-pressed={pick.has(d.id)} onClick={() => toggle(d.id)} title={d.totalBytes ? L(`פנוי ${size(d.freeBytes)} מתוך ${size(d.totalBytes)}`, `${size(d.freeBytes)} free of ${size(d.totalBytes)}`) : undefined}>
+              <span dir="ltr">{pick.has(d.id) ? "✓ " : ""}{driveName(d)}</span>
+              {d.totalBytes > 0 && <span className="muted small" dir="ltr">{size(d.freeBytes)} / {size(d.totalBytes)}</span>}
+              {kindTag(d.kind) && <span className="storage-tag">{kindTag(d.kind)}</span>}
+            </button>
+          ))}
+        </div>
+      )}
       <SpeedUp />
       <Boost />
-      {!scan && !busy && <p className="muted small">{L("סריקה של התיקיות שלכם (מסמכים, הורדות, תמונות, סרטונים, מוזיקה, שולחן העבודה): מה תופס מקום, ומה אפשר לנקות בלחיצה. שום דבר לא נמחק בלי שתבחרו.", "A scan of your folders (Documents, Downloads, Pictures, Videos, Music, Desktop): what takes the space and what can be cleaned in one press. Nothing is deleted unless you choose it.")}</p>}
+      {!scan && !busy && !driveScans.length && <p className="muted small">{L("סריקה של התיקיות שלכם (מסמכים, הורדות, תמונות, סרטונים, מוזיקה, שולחן העבודה): מה תופס מקום, ומה אפשר לנקות בלחיצה. בכוננים הנוספים (D:, E:…): התיקיות והקבצים הגדולים, קבצים זמניים, קאש והורדות ישנות; תיקיות מערכת לא נסרקות. שום דבר לא נמחק בלי שתבחרו.", "A scan of your folders (Documents, Downloads, Pictures, Videos, Music, Desktop): what takes the space and what can be cleaned in one press. On your other drives (D:, E:…): the big folders and files, temporary files, caches and old downloads; system folders are never scanned. Nothing is deleted unless you choose it.")}</p>}
       {busy && !scan && <p className="muted small">{L("סורק… זה יכול לקחת עד דקה.", "Scanning… this can take up to a minute.")}</p>}
       {comp && (comp.running || comp.checking || comp.queue.length > 0 || comp.done.length > 0 || comp.failed.length > 0) && (
         <div className="stack storage-compress">
@@ -422,7 +533,15 @@ export function StorageSection() {
           {comp.failed.map((f, i) => <p key={i} className="small muted" dir="auto">⚠️ {f.name}: {f.error}</p>)}
         </div>
       )}
-      {scan && (
+      {tabs.length > 1 && (
+        <div className="drive-tabs" role="tablist" aria-label={L("תוצאות לפי כונן", "Results by drive")}>
+          {tabs.map((id) => (
+            <button key={id} type="button" role="tab" aria-selected={id === shown} className={id === shown ? "on" : ""} onClick={() => setTab(id)} dir="ltr">{id}</button>
+          ))}
+        </div>
+      )}
+      {shownDrive && <DriveView d={shownDrive} onOpen={setOpen} />}
+      {scan && !shownDrive && (
         <>
           <div className="storage-bar" role="img" aria-label={L("חלוקת המקום לפי סוג", "Space by kind")}>
             {KINDS.filter((k) => scan.kinds[k] > 0).map((k) => <span key={k} className={`seg ${k}`} style={{ flexGrow: scan.kinds[k] }} title={`${kindName(k)}: ${size(scan.kinds[k])}`} />)}

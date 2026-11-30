@@ -19,6 +19,8 @@ import { createReadStream, existsSync } from "node:fs";
 import { open, readdir, readFile, stat } from "node:fs/promises";
 import { homedir, platform } from "node:os";
 import { basename, dirname, extname, join, resolve, sep } from "node:path";
+import type { DriveKind, LocalDrive } from "./drives.js";
+import { walkDrive, type DriveFileTag } from "./drive-scan.js";
 
 /** What a file is. */
 export type FileKind = "video" | "image" | "audio" | "document" | "archive" | "other";
@@ -64,9 +66,26 @@ export function driveOf(path: string | undefined): string | undefined {
 
 /** A cleaning card. */
 export interface StorageCard {
-  id: "large" | "old-downloads" | "installers" | "duplicates" | "screenshots" | "compress-videos";
+  id: "large" | "old-downloads" | "installers" | "duplicates" | "screenshots" | "compress-videos" | "temp" | "caches" | "kesher-leftovers" | "kesher-models";
   files: StorageFile[];
   bytes: number;
+}
+
+/** One drive's scan (a drive other than the system's; the system drive's scan is the person's own folders). */
+export interface DriveScan {
+  id: string;
+  label?: string;
+  kind: DriveKind;
+  totalBytes: number;
+  freeBytes: number;
+  /** The biggest top folders ("" = files at the drive's top). */
+  folders: Array<{ name: string; bytes: number }>;
+  /** The biggest files. */
+  top: StorageFile[];
+  cards: StorageCard[];
+  /** The budget ran out or the scan was cancelled: sizes are at least these. */
+  partial: boolean;
+  cancelled?: true;
 }
 
 /** One scan's result. */
@@ -268,6 +287,11 @@ export class Storage {
   private apps = new Map<string, { app: InstalledApp; uninstall: { file: string; args: string[] } }>();
   private scanning: Promise<StorageScan> | undefined;
   last: StorageScan | undefined;
+  /** Files of the last drives scan, by id (kept apart: a new scan of the person's folders does not forget them). */
+  private driveFiles = new Map<string, string>();
+  private drivesAbort: AbortController | undefined;
+  /** The last drives scan. */
+  lastDrives: DriveScan[] | undefined;
 
   /** @param home - The home folder (a test gives its own). */
   constructor(private home = homedir()) {}
@@ -276,9 +300,9 @@ export class Storage {
     return path.startsWith(this.home) ? `~${path.slice(this.home.length)}` : path;
   }
 
-  private remember(path: string, bytes: number, mtime: number, inProject?: boolean): StorageFile {
+  private remember(path: string, bytes: number, mtime: number, inProject?: boolean, into = this.files): StorageFile {
     const id = createHash("sha1").update(path).digest("hex").slice(0, 16);
-    this.files.set(id, path);
+    into.set(id, path);
     return { id, name: basename(path), folder: this.short(dirname(path)), bytes, kind: fileKind(path), mtime, ...(inProject ? { inProject: true as const } : {}) };
   }
 
@@ -383,6 +407,61 @@ export class Storage {
   }
 
   /**
+   * Scans drives other than the system's, side by side (each its own disk), within each walk's budget. The files
+   * listed are remembered by id, so the page's existing "to the bin" (with its question) works for them too. A new
+   * call cancels the one running.
+   *
+   * @param drives - The drives to scan (from listDrives, matched by the route; never a path from the page).
+   * @param o.kesherDirs - KesherAI's folders (models, heavy data), for its leftovers' cards.
+   * @param o.allRoots - Every drive's root, so a drive mounted inside another is walked once.
+   */
+  async scanDrives(drives: LocalDrive[], o: { kesherDirs?: string[]; allRoots?: string[] } = {}): Promise<DriveScan[]> {
+    this.drivesAbort?.abort();
+    const ac = new AbortController();
+    this.drivesAbort = ac;
+    const files = new Map<string, string>();
+    const now = Date.now();
+    const result = await Promise.all(
+      drives.map(async (d): Promise<DriveScan> => {
+        const walk = await walkDrive(d.root, { signal: ac.signal, otherRoots: (o.allRoots ?? []).filter((r) => r !== d.root), kesherDirs: o.kesherDirs ?? [] });
+        const bySize = walk.files.sort((a, b) => b.bytes - a.bytes);
+        const pick = (list: typeof bySize) => list.slice(0, 200).map((f) => this.remember(f.path, f.bytes, f.mtime, f.protect, files));
+        const card = (id: StorageCard["id"], list: typeof bySize): StorageCard => {
+          const picked = pick(list);
+          return { id, files: picked, bytes: picked.reduce((n, f) => n + f.bytes, 0) };
+        };
+        const tagged = (t: DriveFileTag) => bySize.filter((f) => f.tag === t);
+        const cards = [
+          card("large", bySize.filter((f) => f.bytes >= 500 * MB)),
+          card("temp", tagged("temp")),
+          card("caches", tagged("caches")),
+          card("old-downloads", tagged("old-downloads")),
+          card("installers", tagged("installers")),
+          card("kesher-leftovers", tagged("kesher-leftovers")),
+          card("kesher-models", tagged("kesher-models")),
+          card("screenshots", bySize.filter((f) => fileKind(f.path) === "image" && SCREENSHOT.test(f.path) && now - f.mtime > 60 * DAY && !f.protect)),
+          card("compress-videos", bySize.filter((f) => fileKind(f.path) === "video" && f.bytes >= 300 * MB && !/\.compressed[.-]/i.test(f.path) && !f.protect)),
+        ].filter((c) => c.files.length > 0);
+        const folders = [...walk.folders].map(([name, bytes]) => ({ name, bytes })).sort((a, b) => b.bytes - a.bytes).slice(0, 15);
+        return { id: d.id, ...(d.label ? { label: d.label } : {}), kind: d.kind, totalBytes: d.totalBytes, freeBytes: d.freeBytes, folders, top: pick(bySize.slice(0, 100)), cards, partial: walk.partial, ...(ac.signal.aborted ? { cancelled: true as const } : {}) };
+      }),
+    );
+    // A newer scan took over: its files are the ones kept.
+    if (this.drivesAbort !== ac) return result;
+    this.drivesAbort = undefined;
+    this.driveFiles = files;
+    this.lastDrives = result;
+    return result;
+  }
+
+  /** Stops a drives scan that is running (it returns what it found so far). */
+  cancelDrives(): boolean {
+    const running = !!this.drivesAbort;
+    this.drivesAbort?.abort();
+    return running;
+  }
+
+  /**
    * Extra copies (the oldest of each group is kept and not listed); files of 1 MB and more. A file inside a
    * project is never listed: when a group has one, it is the copy kept, and only copies outside projects are extra.
    */
@@ -482,7 +561,7 @@ export class Storage {
 
   /** The path of a file from the last scan or a compressed video's original (undefined when it is neither). */
   pathOf(id: string): string | undefined {
-    return this.files.get(id) ?? this.compressed.get(id)?.original;
+    return this.files.get(id) ?? this.driveFiles.get(id) ?? this.compressed.get(id)?.original;
   }
 
   /**
@@ -506,6 +585,7 @@ export class Storage {
         freed += st.size;
         done.push(id);
         this.files.delete(id);
+        this.driveFiles.delete(id);
       } catch (err) {
         failed.push({ id, error: (err as Error).message });
       }
@@ -514,6 +594,11 @@ export class Storage {
       const gone = new Set(done);
       for (const k of Object.keys(this.last.top) as FileKind[]) this.last.top[k] = this.last.top[k].filter((f) => !gone.has(f.id));
       this.last.cards = this.last.cards.map((c) => ({ ...c, files: c.files.filter((f) => !gone.has(f.id)) })).map((c) => ({ ...c, bytes: c.files.reduce((n, f) => n + f.bytes, 0) })).filter((c) => c.files.length);
+    }
+    if (this.lastDrives) {
+      const gone = new Set(done);
+      const keep = (list: StorageFile[]) => list.filter((f) => !gone.has(f.id));
+      this.lastDrives = this.lastDrives.map((d) => ({ ...d, top: keep(d.top), cards: d.cards.map((c) => ({ ...c, files: keep(c.files) })).map((c) => ({ ...c, bytes: c.files.reduce((n, f) => n + f.bytes, 0) })).filter((c) => c.files.length) }));
     }
     return { done, failed, freed };
   }

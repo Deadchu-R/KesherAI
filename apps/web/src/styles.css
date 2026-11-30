@@ -2639,6 +2639,18 @@ main h1[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
 .seg.other, .dot.other { background: #8a8f98; }
 .storage-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 8px; }
 .storage-card { display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 4px; text-align: start; padding: 10px 12px; height: auto; min-height: 0; white-space: normal; line-height: 1.35; }
+.drive-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.drive-chip { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: 40px; height: auto; padding: 6px 10px; white-space: normal; text-align: start; }
+.drive-chip.on { border-color: var(--accent); }
+.drive-tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--border); }
+.drive-tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; min-height: 40px; padding: 6px 14px; }
+.drive-tabs button.on { border-bottom-color: var(--accent); font-weight: 600; }
+.drive-folders { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.drive-folders li { gap: 8px; min-width: 0; }
+.drive-folder-bar { flex: 0 0 min(30%, 140px); height: 6px; border-radius: 3px; background: var(--border); overflow: hidden; }
+.drive-folder-bar span { display: block; height: 100%; background: var(--accent); }
+.storage-bar .seg.free { background: transparent; }
+.drive-top { align-self: flex-start; }
 .storage-compress { border-top: 1px solid var(--border); padding-top: 8px; }
 
 /* Command palette (Ctrl+K): near the top like Claude's and Linear's, the list scrolls, full width on a phone. */

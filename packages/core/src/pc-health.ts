@@ -7,8 +7,9 @@
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readdir, stat, statfs } from "node:fs/promises";
-import { homedir, platform, tmpdir, totalmem, freemem, uptime } from "node:os";
+import { platform, tmpdir, totalmem, freemem, uptime } from "node:os";
 import { join } from "node:path";
+import { listDrives } from "./drives.js";
 
 /** One drive's space. */
 export interface DriveSpace {
@@ -93,20 +94,12 @@ export async function folderSize(name: string, path: string, maxEntries = 60_000
   return { name, path, bytes };
 }
 
-/** The drives (Windows: every letter that answers; elsewhere the root and the home folder). */
+/** The local fixed drives (all of them: C:, D:, E:…; elsewhere the system disk and other mounted disks). */
 async function drives(): Promise<DriveSpace[]> {
-  const roots = platform() === "win32" ? "CDEFGHIJKLMNOPQRSTUVWXYZ".split("").map((l) => `${l}:\\`).filter((r) => existsSync(r)) : [...new Set(["/", homedir()])];
-  const out: DriveSpace[] = [];
-  for (const r of roots) {
-    try {
-      const s = await statfs(r);
-      const d = { name: platform() === "win32" ? r.slice(0, 2) : r, freeBytes: s.bavail * s.bsize, totalBytes: s.blocks * s.bsize };
-      if (!out.some((x) => x.totalBytes === d.totalBytes && x.freeBytes === d.freeBytes)) out.push(d);
-    } catch {
-      /* not ready (an empty card reader): skipped */
-    }
-  }
-  return out;
+  const list = (await listDrives().catch(() => [])).filter((d) => d.kind === "fixed" && d.totalBytes > 0);
+  if (list.length) return list.map((d) => ({ name: d.id, freeBytes: d.freeBytes, totalBytes: d.totalBytes }));
+  const s = await statfs(platform() === "win32" ? "C:\\" : "/").catch(() => undefined);
+  return s ? [{ name: platform() === "win32" ? "C:" : "/", freeBytes: s.bavail * s.bsize, totalBytes: s.blocks * s.bsize }] : [];
 }
 
 /** Windows' startup programs (current user and all users), names only. */

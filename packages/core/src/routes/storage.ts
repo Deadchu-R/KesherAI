@@ -7,6 +7,7 @@ import { ensureFfmpeg } from "../ffmpeg.js";
 import { moveToTrash, parseDuration, playsToEnd, Storage, type CompressedOriginal, type StorageFile } from "../storage.js";
 import { findGamesAndStoreApps } from "../pc-games.js";
 import { cleanSpotsNow, measureSpots } from "../pc-clean.js";
+import { driveFor, listDrives } from "../drives.js";
 import { clearUpdateCache, closeProgram, emptyRecycleBin, memoryPrograms, recycleBin, startupPrograms, updateCacheBytes } from "../pc-boost.js";
 import { localCall } from "../local-call.js";
 
@@ -72,6 +73,26 @@ export async function storageRoutes(app: FastifyInstance, s: KesherServices): Pr
   };
 
   app.get<{ Querystring: { fresh?: string } }>("/api/storage", async (req) => (req.query.fresh === "1" || !storage.last ? scan() : storage.last));
+  /**
+   * Every drive: fixed ones ticked by default, removable and network ones listed unticked. `home` is the drive with
+   * the person's folders (its scan is GET /api/storage); the others are walked by POST /api/storage/drives/scan.
+   */
+  app.get("/api/storage/drives", async () => {
+    const drives = await listDrives();
+    const home = driveFor(drives)?.id;
+    return { drives, ...(home ? { home } : {}), ...(storage.lastDrives ? { last: storage.lastDrives } : {}) };
+  });
+  /** Scans the chosen drives (ids from the list above only; the drive with the person's folders is left to its own scan). */
+  app.post<{ Body: { ids?: unknown } }>("/api/storage/drives/scan", async (req, reply) => {
+    const ids = new Set(Array.isArray(req.body?.ids) ? (req.body.ids as unknown[]).map(String).slice(0, 30) : []);
+    const drives = await listDrives();
+    const home = driveFor(drives)?.id;
+    const chosen = drives.filter((d) => ids.has(d.id) && d.id !== home && !d.system);
+    if (!chosen.length) return reply.code(400).send({ error: "No drive chosen." });
+    const kesherDirs = [s.paths.models, ...(s.config.heavyDir ? [s.config.heavyDir] : [])];
+    return { drives: await storage.scanDrives(chosen, { kesherDirs, allRoots: drives.map((d) => d.root) }) };
+  });
+  app.post("/api/storage/drives/cancel", async () => ({ cancelled: storage.cancelDrives() }));
   app.post<{ Body: { ids?: unknown } }>("/api/storage/trash", async (req, reply) => {
     const ids = Array.isArray(req.body?.ids) ? (req.body.ids as unknown[]).map(String) : [];
     if (!ids.length) return reply.code(400).send({ error: "Nothing chosen." });
