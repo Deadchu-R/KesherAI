@@ -1,7 +1,8 @@
 /**
  * The research library ("מחקרים", #/research and #/research/<id>): every saved research report (read from Gemini by the
  * reader, or sent through the Gemini connector's kesher_submit_research) with its title, date, source, task count and a
- * short summary; search; and the full report rendered with its sources as links. Reads `GET /api/research` and
+ * short summary (the report's first paragraph, never the prompt); search; and the full report with its tasks and where
+ * each stands in the task inbox; the prompt KesherAI sent stays hidden until "Show the prompt". Reads `GET /api/research` and
  * `GET /api/research/:id` (routes/gemini-reader.ts). Also opens inside the chat as an app page (page-surface.ts).
  */
 import { useEffect, useState } from "react";
@@ -12,7 +13,21 @@ import { RichText } from "../RichText";
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
 interface Entry { id: string; title: string; date: string; source: "reader" | "connector"; tasks: number; summary: string }
-interface Full extends Entry { text: string; prompts: number[] }
+/** One task line of the report and where it stands in the task inbox (research-status.ts `tasksInInbox`). */
+interface ReportTask { size: "S" | "M" | "L"; title: string; check: string; state: "task" | "listed" | "saved" | "none"; status?: string; inboxId?: string }
+interface Full extends Entry { text: string; prompt?: string; report?: string; taskList?: ReportTask[]; prompts: number[] }
+
+/**
+ * The words for a task's inbox state.
+ *
+ * @param t - The task.
+ */
+export function inboxLabel(t: Pick<ReportTask, "state" | "status">): string {
+  if (t.state === "task") return L(`בתיבה: ${t.status ?? ""}`, `In the inbox: ${t.status ?? ""}`).trim();
+  if (t.state === "listed") return L("ברשימת המחקר בתיבה", "Listed in the inbox research item");
+  if (t.state === "saved") return L("ברשימת העבודה, לא משימה בתיבה", "In the work list, not an inbox task");
+  return L("לא בתיבה", "Not in the inbox");
+}
 
 const SOURCE: Record<Entry["source"], [string, string]> = { reader: ["קורא Gemini", "Gemini reader"], connector: ["Gemini MCP", "Gemini MCP"] };
 
@@ -30,6 +45,7 @@ export function entryMatches(e: Pick<Entry, "title" | "summary" | "date">, q: st
 /** One report, rendered whole. */
 function ReportView({ id }: { id: string }) {
   const [r, setR] = useState<Full | null | undefined>();
+  const [showPrompt, setShowPrompt] = useState(false);
   useEffect(() => void api<Full>(`/api/research/${encodeURIComponent(id)}`).then(setR, () => setR(null)), [id]);
   if (r === undefined) return <p className="muted">{L("טוען…", "Loading…")}</p>;
   if (r === null) return <p className="muted">{L("הדוח לא נמצא.", "Report not found.")}</p>;
@@ -41,7 +57,27 @@ function ReportView({ id }: { id: string }) {
         {r.prompts.map((p) => <span key={p}>· KesherAI#{p}</span>)}
         <a href="#/task-inbox">· {L("משימות בתיבה", "Tasks in the inbox")}</a>
       </div>
-      <div className="card research-body"><RichText text={r.text} /></div>
+      {!!r.taskList?.length && (
+        <div className="card stack research-tasks">
+          <b>{L(`משימות מהדוח (${r.taskList.length})`, `Tasks from the report (${r.taskList.length})`)}</b>
+          {r.taskList.map((t, i) => (
+            <div key={i} className="stack research-task">
+              <span><b>{t.size}</b> · {t.title}</span>
+              {t.check && <span className="small muted">{L("איך בודקים: ", "How to check: ")}{t.check}</span>}
+              <a className={`small chip research-task-${t.state}`} href="#/task-inbox">{inboxLabel(t)}</a>
+            </div>
+          ))}
+        </div>
+      )}
+      {!!r.prompt && (
+        <div className="stack">
+          <button type="button" className="ghost small" aria-expanded={showPrompt} onClick={() => setShowPrompt((v) => !v)}>
+            {showPrompt ? L("הסתר את הבקשה", "Hide the prompt") : L("הצג את הבקשה", "Show the prompt")}
+          </button>
+          {showPrompt && <div className="card muted research-prompt"><RichText text={r.prompt} /></div>}
+        </div>
+      )}
+      <div className="card research-body"><RichText text={r.report ?? r.text} /></div>
     </div>
   );
 }

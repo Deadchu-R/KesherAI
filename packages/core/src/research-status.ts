@@ -4,6 +4,8 @@
  * (gemini-reader.ts) feeds them its per-chat memory (ids and effective titles only, never a personal chat's text).
  */
 
+import { sameTask } from "./research-tasks.js";
+
 /** Where one generated prompt stands. */
 export type PromptStatus = "not-sent" | "sent" | "scheduled" | "done";
 
@@ -116,23 +118,183 @@ export interface LibraryEntry {
   summary: string;
 }
 
+/** Gemini's label before its answer on a saved chat page (English or Hebrew interface; "Show thinking" follows it). */
+const ANSWER_LABEL = /^(?:gemini said|gemini אמר|show thinking|הצגת תהליך החשיבה|הצג את תהליך החשיבה)$/i;
+/** Gemini's label before the user's message. */
+const PROMPT_LABEL = /^(?:you said|אמרת)$/i;
+
+/** A saved report split into its parts. */
+export interface ReportParts {
+  /** The file's own header (the `# ` title and the "Source:" line). */
+  header: string;
+  /** The message KesherAI sent (the text under "You said"); "" when the file has none (a connector report). */
+  prompt: string;
+  /** Gemini's report: the text after the last "Gemini said" label, or everything after the header without labels. */
+  report: string;
+}
+
+/**
+ * Splits a saved research file (researchFileText in gemini-reader.ts: a header, then the chat page's text with Gemini's
+ * "You said" / "Gemini said" labels, or a connector's report) into header, prompt and report.
+ *
+ * @param text - The file's text.
+ */
+export function reportParts(text: string): ReportParts {
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  const label = (re: RegExp) => (l: string) => re.test(l.trim());
+  const firstPrompt = lines.findIndex(label(PROMPT_LABEL));
+  let answer = -1;
+  lines.forEach((l, i) => void (ANSWER_LABEL.test(l.trim()) && (answer = i)));
+  let headEnd = 0;
+  while (headEnd < lines.length && (!lines[headEnd]!.trim() || lines[headEnd]!.startsWith("# ") || /^Source:/i.test(lines[headEnd]!))) headEnd++;
+  if (answer < 0) {
+    return { header: lines.slice(0, headEnd).join("\n").trim(), prompt: "", report: lines.slice(headEnd).join("\n").trim() };
+  }
+  // The prompt is the message right before the answer (a page can hold earlier turns too).
+  let promptAt = -1;
+  for (let i = answer - 1; i >= 0; i--) if (PROMPT_LABEL.test(lines[i]!.trim())) { promptAt = i; break; }
+  const firstAnswerLabel = (() => { let i = answer; while (i > 0 && ANSWER_LABEL.test(lines[i - 1]!.trim())) i--; return i; })();
+  const header = lines.slice(0, firstPrompt >= 0 ? Math.min(firstPrompt, headEnd) : headEnd).join("\n").trim();
+  const prompt = promptAt >= 0 ? lines.slice(promptAt + 1, firstAnswerLabel).join("\n").trim() : "";
+  return { header, prompt, report: lines.slice(answer + 1).join("\n").trim() };
+}
+
+/** A line that is a heading, not prose: Markdown `#`, a bold-only line, or a short line without a sentence's end. */
+function isHeadingLine(l: string): boolean {
+  const t = l.trim();
+  if (/^#{1,6}\s/.test(t) || /^\*\*[^*]+\*\*:?$/.test(t) || /^[|>]/.test(t) || /^[-=_*]{3,}$/.test(t)) return true;
+  const bare = t.replace(/[*_`]/g, "");
+  if (/^\d+(?:\.\d+)*[.)]?\s+\S/.test(bare) && bare.length <= 90 && !/[.!?]$/.test(bare)) return true;
+  return bare.length <= 60 && !/[.!?:;]$/.test(bare);
+}
+
+/**
+ * The first real paragraph of a report (headings, tables and task lines skipped), on one line, at most `max` characters.
+ *
+ * @param report - The report part ({@link reportParts}).
+ * @param max - The longest summary (280 by default).
+ */
+export function reportSummary(report: string, max = 280): string {
+  const paras: string[] = [];
+  let cur: string[] = [];
+  const end = () => { if (cur.length) paras.push(cur.join(" ")); cur = []; };
+  for (const l of report.split("\n")) {
+    if (!l.trim() || isHeadingLine(l) || parseTaskLine(l)) end();
+    else cur.push(l.trim().replace(/^[-*•]\s+/, ""));
+  }
+  end();
+  const p = (paras.find((x) => x.length > 40) ?? "").replace(/[*_`]+/g, "").replace(/\s+/g, " ").trim();
+  return p.length > max ? `${p.slice(0, max - 1).replace(/\s+\S*$/, "")}…` : p;
+}
+
+/** One task line of a report: its size, the task, and how to check it is done. */
+export interface ReportTask {
+  size: "S" | "M" | "L";
+  title: string;
+  /** How to check it is done ("" when the line does not say). */
+  check: string;
+}
+
+/**
+ * Reads one task line: `S — task — How to check it is done: …`, `**M** — …`, `- L: task (done when: …)`, numbered or
+ * bulleted, with an em/en dash, a hyphen or a colon after the size.
+ *
+ * @param line - One line of a report.
+ * @returns The task, or undefined when the line is not one.
+ */
+export function parseTaskLine(line: string): ReportTask | undefined {
+  const m = /^\s*(?:[-*•]\s+|\d+[.)]\s+)?(?:\*\*|__)?\[?([SML])\]?(?:\*\*|__)?\s*(?:[—–:]|-(?=\s)|\))\s*(.+)$/.exec(line);
+  if (!m) return undefined;
+  let rest = m[2]!.replace(/\*\*/g, "").trim();
+  let check = "";
+  const when = /\s*\((?:done when|how to check(?: it is done)?):\s*(.+)\)[.\s]*$/i.exec(rest);
+  if (when) { check = when[1]!; rest = rest.slice(0, when.index); }
+  else {
+    const how = /\s+[—–-]\s+(?:how to check(?: it is done)?|done when|check|איך לבדוק(?: שזה נעשה)?|בדיקה)\s*:\s*(.+)$/i.exec(rest)
+      ?? /\s+[—–]\s+(.+)$/.exec(rest);
+    if (how) { check = how[1]!.replace(/^(?:how to check(?: it is done)?|done when)\s*:\s*/i, ""); rest = rest.slice(0, how.index); }
+  }
+  const title = rest.replace(/\s+/g, " ").replace(/[\s.;]+$/, "").trim();
+  if (title.length < 4) return undefined;
+  return { size: m[1] as ReportTask["size"], title: title.slice(0, 300), check: check.trim().slice(0, 300) };
+}
+
+/**
+ * Every task line of a report ({@link parseTaskLine}), once each. The Gemini reader makes its work-list and inbox tasks
+ * from these when the report has them (no model needed), and the library counts and lists the same ones.
+ *
+ * @param report - The report part only ({@link reportParts}): the prompt asks for this format, so it must not be read.
+ */
+export function reportTasks(report: string): ReportTask[] {
+  const out: ReportTask[] = [];
+  for (const l of report.split("\n")) {
+    const t = parseTaskLine(l);
+    if (t && !out.some((o) => o.title.toLowerCase() === t.title.toLowerCase())) out.push(t);
+  }
+  return out;
+}
+
 /**
  * The library's line for one saved report file (researchFileText in gemini-reader.ts wrote it).
  *
  * @param id - The file's name without `.md`.
  * @param text - Its text.
  * @returns The entry: title from the `# ` line, date from the name, source from its "Source:" line, the task count from
- *   its "Tasks:" part, and the first real paragraph (cut to 300 characters) as the summary.
+ *   the report's task lines (or its "Tasks:" list), and the report's first real paragraph (≤ 280 characters) as the
+ *   summary; the prompt KesherAI sent is never read for either.
  */
 export function libraryEntry(id: string, text: string): LibraryEntry {
   const lines = text.split("\n");
   const title = (lines.find((l) => l.startsWith("# ")) ?? `# ${id}`).slice(2).trim().slice(0, 200);
   const date = /(\d{4}-\d{2}-\d{2})/.exec(id)?.[1] ?? "";
   const source = /^Source:.*(?:connector|kesher_submit_research)/im.test(text) ? "connector" : "reader";
-  const tasksAt = lines.findIndex((l) => /^\s*(?:#+\s*)?(?:\*\*)?tasks:?(?:\*\*)?\s*:?\s*$/i.test(l));
-  const tasks = tasksAt >= 0 ? lines.slice(tasksAt + 1).filter((l) => /^\s*(?:[-*]|\d+[.)])\s+\S/.test(l)).length : 0;
-  const summary = text.split(/\n\s*\n/).map((p) => p.trim()).find((p) => p && !p.startsWith("#") && !/^Source:/i.test(p) && !/^(?:you said|אמרת|kesherai#|kesherai research:)/i.test(p) && p.length > 40) ?? "";
-  return { id, title, date, source, tasks, summary: summary.replace(/\s+/g, " ").slice(0, 300) };
+  const { report } = reportParts(text);
+  const rl = report.split("\n");
+  const tasksAt = rl.findIndex((l) => /^\s*(?:#+\s*)?(?:\*\*)?tasks:?(?:\*\*)?\s*:?\s*$/i.test(l));
+  const listed = tasksAt >= 0 ? rl.slice(tasksAt + 1).filter((l) => /^\s*(?:[-*]|\d+[.)])\s+\S/.test(l)).length : 0;
+  const tasks = reportTasks(report).length || listed;
+  const summary = reportSummary(report.split("\n").filter((l) => !/^(?:kesherai#|kesherai research:)/i.test(l.trim())).join("\n"));
+  return { id, title, date, source, tasks, summary };
+}
+
+/** A task-inbox item, as much as the library needs. */
+export interface InboxLite {
+  id: string;
+  title: string;
+  status: string;
+  summary?: string;
+  source?: string;
+  kind?: string;
+}
+
+/** Where one report task stands in the task inbox. */
+export interface TaskInboxState {
+  /** "task": an inbox task of its own; "listed": named in the report's research item; "saved": the report has a research item that does not name it; "none": not in the inbox. */
+  state: "task" | "listed" | "saved" | "none";
+  /** The inbox item's status (for "task") and id. */
+  status?: string;
+  inboxId?: string;
+}
+
+/**
+ * Where each report task stands in the task inbox: an inbox task with the same title ({@link sameTask}), the report's
+ * research item naming it in its summary, or that research item only (matched by the saved file's name).
+ *
+ * @param tasks - The report's tasks ({@link reportTasks}).
+ * @param items - The task inbox's items.
+ * @param id - The report's id (its file name without `.md`).
+ */
+export function tasksInInbox(tasks: readonly ReportTask[], items: readonly InboxLite[], id: string): TaskInboxState[] {
+  const own = items.filter((i) => i.source && i.source.replace(/^.*\//, "").replace(/\.md$/, "") === id);
+  const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ");
+  return tasks.map((t) => {
+    const task = items.find((i) => i.kind !== "research" && sameTask(i.title, t.title));
+    if (task) return { state: "task", status: task.status, inboxId: task.id };
+    const head = norm(t.title).slice(0, 60);
+    const listed = own.find((i) => i.summary && norm(i.summary).includes(head));
+    if (listed) return { state: "listed", inboxId: listed.id };
+    return own[0] ? { state: "saved", inboxId: own[0].id } : { state: "none" };
+  });
 }
 
 /** A file name the library may open: a saved Gemini report (`gemini-…`) or a research id, no folders. */

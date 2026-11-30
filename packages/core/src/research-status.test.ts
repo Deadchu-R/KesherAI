@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deleteHints, libraryEntry, nextPrompt, promptIdOf, promptStatus, withSchedule, type ChatRecord } from "./research-status.js";
+import { deleteHints, libraryEntry, nextPrompt, parseTaskLine, promptIdOf, promptStatus, reportParts, reportTasks, tasksInInbox, withSchedule, type ChatRecord } from "./research-status.js";
+import { UNITY_REPORT } from "./research-fixtures.js";
 
 const DAY = 86_400_000;
 
@@ -54,4 +55,50 @@ test("library entry: title, date, source, tasks and the first paragraph", () => 
   assert.equal(e.tasks, 2);
   assert.match(e.summary, /^Voice cloning tools compared/);
   assert.equal(libraryEntry("x", "# T\n\nSource: Gemini connector (kesher_submit_research)\n").source, "connector");
+});
+
+test("library entry of a read chat: summary and tasks from the report, never the prompt", () => {
+  const e = libraryEntry("gemini-2026-11-30-unity-editor-automation", UNITY_REPORT);
+  assert.equal(e.title, "Unity editor automation");
+  assert.match(e.summary, /^Unity's own AI tools and third-party MCP servers/);
+  assert.ok(e.summary.length <= 280);
+  assert.doesNotMatch(e.summary, /An AI agent drives Unity 6/);
+  assert.equal(e.tasks, 5);
+});
+
+test("report parts: header, the prompt under You said, the report after Gemini said", () => {
+  const p = reportParts(UNITY_REPORT);
+  assert.match(p.header, /^# Unity editor automation/);
+  assert.match(p.prompt, /^KesherAI#12 Unity editor automation\nAn AI agent drives Unity 6/);
+  assert.match(p.prompt, /S — task — How to check it is done/);
+  assert.match(p.report, /^Unity Editor Automation for an AI Agent/);
+  assert.doesNotMatch(p.report, /Show thinking|You said/);
+  // A connector report has no labels: all after the header is the report.
+  const c = reportParts("# T\n\nSource: Gemini, sent through KesherAI's Gemini connector on 2026-11-30.\n\nThe report text here.\n\n## Tasks\n\n- S: do x (done when: y)\n");
+  assert.equal(c.prompt, "");
+  assert.match(c.report, /^The report text here\./);
+  assert.deepEqual(reportTasks(c.report), [{ size: "S", title: "do x", check: "y" }]);
+});
+
+test("task lines: dashes, bold, numbered, bulleted; prose is not a task", () => {
+  const t = reportTasks(reportParts(UNITY_REPORT).report);
+  assert.deepEqual(t.map((x) => x.size), ["S", "M", "L", "S", "S"]);
+  assert.equal(t[0]!.title, "Add a Unity version check that reads ProjectVersion.txt");
+  assert.equal(t[0]!.check, "the Unity page shows 6000.x for a test project.");
+  assert.equal(t[1]!.title, "Write the editor bridge package that listens on 127.0.0.1 only");
+  assert.equal(t[3]!.check, "no Unity process is left after the test");
+  assert.equal(parseTaskLine("Most competitors keep the editor open."), undefined);
+  assert.equal(parseTaskLine("2. Language and Weight"), undefined);
+});
+
+test("tasks in the inbox: own task by title, listed in the research item, or only saved", () => {
+  const tasks = reportTasks(reportParts(UNITY_REPORT).report);
+  const states = tasksInInbox(tasks, [
+    { id: "t1", title: "Add a Unity version check that reads ProjectVersion.txt (done when: the Unity page shows 6000.x)", status: "queued", kind: "code" },
+    { id: "r-1", title: "Gemini research: Unity editor automation", status: "done", kind: "research", source: "docs/research/gemini-2026-11-30-unity-editor-automation.md", summary: "Unity: saved; 5 tasks (Write the editor bridge package that listens on 127.0.0.1 only (done when: …))." },
+  ], "gemini-2026-11-30-unity-editor-automation");
+  assert.deepEqual(states[0], { state: "task", status: "queued", inboxId: "t1" });
+  assert.deepEqual(states[1], { state: "listed", inboxId: "r-1" });
+  assert.deepEqual(states[2], { state: "saved", inboxId: "r-1" });
+  assert.deepEqual(tasksInInbox(tasks.slice(0, 1), [], "x"), [{ state: "none" }]);
 });

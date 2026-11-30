@@ -9,7 +9,7 @@ import type { HubClient } from "../hub-client.js";
 import { isLocalRequest } from "../auth.js";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { LIBRARY_ID, libraryEntry, type LibraryEntry } from "../research-status.js";
+import { LIBRARY_ID, libraryEntry, reportParts, reportTasks, tasksInInbox, type InboxLite, type LibraryEntry } from "../research-status.js";
 
 /** Files in the research folder that are not reports. */
 const NOT_REPORTS = /^(?:RESEARCH_LOG|WORK_LIST|PLAN_SUGGESTIONS|GEMINI_RESEARCH_PROMPTS|BACKLOG|README)\.md$/i;
@@ -20,8 +20,9 @@ const libraryCache = new Map<string, { mtime: number; entry: LibraryEntry }>();
  * @param app - Fastify instance.
  * @param reader - The reader.
  * @param hub - The Kesher Cloud client, for the Gemini connector (docs/GEMINI_MCP.md); undefined when it is off.
+ * @param inbox - The task inbox's items, to show where each report task stands; undefined when the inbox is off.
  */
-export async function geminiReaderRoutes(app: FastifyInstance, reader: GeminiReader, hub: () => HubClient | undefined = () => undefined): Promise<void> {
+export async function geminiReaderRoutes(app: FastifyInstance, reader: GeminiReader, hub: () => HubClient | undefined = () => undefined, inbox?: () => Promise<readonly InboxLite[]>): Promise<void> {
   // The Gemini connector (Settings › Kesher Cloud): the hub's status plus what this PC saved from it. "create" answers
   // with the address to paste into Gemini, once; "revoke" stops it at once.
   app.get("/api/gemini-connector", async () => {
@@ -112,7 +113,11 @@ export async function geminiReaderRoutes(app: FastifyInstance, reader: GeminiRea
     const text = await readFile(join(dir, `${id}.md`), "utf8").catch(() => undefined);
     if (text === undefined) return reply.code(404).send({ error: "No such report." });
     const prompts = (await reader.promptList()).prompts.filter((p) => p.file && p.file.replace(/^.*\//, "").replace(/\.md$/, "") === id).map((p) => p.id);
-    return { ...libraryEntry(id, text), text: text.slice(0, 200_000), prompts };
+    // The report and the prompt apart (the page shows the prompt only on request), and each task with its inbox state.
+    const parts = reportParts(text.slice(0, 200_000));
+    const tasks = reportTasks(parts.report);
+    const states = tasksInInbox(tasks, inbox ? await inbox().catch(() => []) : [], id);
+    return { ...libraryEntry(id, text), text: text.slice(0, 200_000), header: parts.header, prompt: parts.prompt, report: parts.report, taskList: tasks.map((t, i) => ({ ...t, ...states[i] })), prompts };
   });
   // Starts the read and answers at once; the card polls the state (a read takes a minute).
   app.post("/api/gemini-reader/run", async () => {

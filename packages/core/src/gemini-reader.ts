@@ -5,7 +5,7 @@ import type { AgentTool } from "@kesher/agent";
 import { researchKey, type ResearchSubmission } from "@kesher/shared";
 import { askJson } from "./ask-json.js";
 import { slugOf } from "./task-inbox.js";
-import { deleteHints, nextPrompt, promptIdOf, promptStatus, type ChatRecord, type DeleteHint, type PromptStatus } from "./research-status.js";
+import { deleteHints, nextPrompt, promptIdOf, promptStatus, reportParts, reportTasks, type ChatRecord, type DeleteHint, type PromptStatus } from "./research-status.js";
 import type { AskJson } from "./tool-router.js";
 import { pageLinks, type PageRead } from "./travel/site-read.js";
 
@@ -1798,8 +1798,11 @@ export class GeminiReader {
     for (let n = 2; n < 100 && (await stat(join(lay.research, name)).then(() => true, () => false)); n++) name = `${base}-${n}.md`;
     await writeFile(join(lay.research, name), researchFileText(title, date, text, given?.via));
     const file = lay.rel(name);
-    const picked = given ? undefined : pickAsk(this.d.cpuAsk, this.d.gpuAsk);
-    const tasks = given ? given.tasks : picked ? await splitTasks(picked.ask, title, text, signal).catch(() => []) : [];
+    // The report's own "S — task — how to check" lines first (the same parser the library counts with; the prompt part
+    // asks for that format, so only the report is read); the local model splits the text only when it has none.
+    const lined = given ? [] : reportTasks(reportParts(text).report).slice(0, MAX_TASKS * 2).map((t): SplitTask => ({ title: scrub(`${t.title}${t.check ? ` (done when: ${t.check})` : ""}`).slice(0, 400), size: t.size, category: "from Gemini" }));
+    const picked = given || lined.length ? undefined : pickAsk(this.d.cpuAsk, this.d.gpuAsk);
+    const tasks = given ? given.tasks : lined.length ? lined : picked ? await splitTasks(picked.ask, title, text, signal).catch(() => []) : [];
     await appendFile(lay.log, logEntry(title, date, file, given ? given.links : topLinks(text), tasks.length, reqId !== undefined ? { id: reqId, ...(req?.ref ? { ref: req.ref } : {}) } : undefined, given?.via));
     if (tasks.length) {
       const list = await readFile(lay.workList, "utf8").catch(() => "");
