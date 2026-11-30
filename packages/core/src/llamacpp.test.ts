@@ -62,6 +62,20 @@ test("server args always enable tool calling and a sane context", () => {
   assert.deepEqual(LlamaEngine.hybridArgs("/m/Qwen3-Coder-30B.gguf", [], "b12110"), []);
   assert.deepEqual(LlamaEngine.samplingArgs("/m/Qwen3.8-27B-UD-Q4_K_XL.gguf").slice(0, 2), ["--temp", "1.0"]);
   assert.deepEqual(LlamaEngine.serverArgs(["-c", "65536"], true, 1, true), ["-c", "65536", "--jinja", "--cache-type-k", "q8_0", "--cache-type-v", "q8_0"]);
+  // Flash attention: opt-in via parameter; user-supplied -fa wins.
+  assert.deepEqual(LlamaEngine.serverArgs([], false, 1, false, 2048, "q8_0", true), ["-c", "32768", "--cache-type-k", "q8_0", "--cache-type-v", "q8_0", "-fa"]);
+  assert.deepEqual(LlamaEngine.serverArgs(["-fa"], false, 1, false, 2048, "q8_0", true), ["-fa", "-c", "32768", "--cache-type-k", "q8_0", "--cache-type-v", "q8_0"], "user -fa is not duplicated");
+  assert.deepEqual(LlamaEngine.serverArgs([], false, 1, false, 2048, "q8_0", false), ["-c", "32768", "--cache-type-k", "q8_0", "--cache-type-v", "q8_0"], "flash attention off when false");
+  // q4_0 KV cache: halves context memory vs q8_0, for VRAM-limited cards (RTX 3090: 24 GB).
+  assert.deepEqual(LlamaEngine.serverArgs([], false, 1, false, 2048, "q4_0"), ["-c", "32768", "--cache-type-k", "q4_0", "--cache-type-v", "q4_0"]);
+  assert.deepEqual(LlamaEngine.serverArgs([], false, 1, false, 2048, "q4_0", true), ["-c", "32768", "--cache-type-k", "q4_0", "--cache-type-v", "q4_0", "-fa"]);
+});
+
+test("flash attention defaults to on for builds b7000+, off for older", () => {
+  assert.equal(LlamaEngine.flashAttentionDefault("b12110"), true);
+  assert.equal(LlamaEngine.flashAttentionDefault("b7000"), true);
+  assert.equal(LlamaEngine.flashAttentionDefault("b6999"), false);
+  assert.equal(LlamaEngine.flashAttentionDefault(), false);
 });
 
 test("big models get longer to load than small ones", () => {
