@@ -73,7 +73,7 @@ test("a Gemini connection's steps are traced as shapes, with no secret values st
   assert.deepEqual(t.map((e) => e.step), ["register", "authorize", "consent", "token", "mcp"]);
   assert.equal(t[0]!.why, "gemini-client");
   assert.match(t[2]!.params!, /allow=yes/);
-  assert.match(t[2]!.redirect!, /^oauth-redirect\.googleusercontent\.com \?code,state,iss$/);
+  assert.match(t[2]!.redirect!, /^oauth-redirect\.googleusercontent\.com \?code,state$/);
   assert.match(t[3]!.params!, /grant_type=authorization_code .*code_verifier=yes .*resource=mcp-gemini/);
   assert.equal(t[3]!.status, 200);
   assert.equal(t[4]!.why, "gemini-token");

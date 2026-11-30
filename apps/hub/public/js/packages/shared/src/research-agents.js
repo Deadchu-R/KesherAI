@@ -219,18 +219,21 @@ export function parseLeaseEvents(x) {
     }
     return out;
 }
+/** Gemini allows a scheduled action at most once a day, so each agent runs daily at its own hour (Israel time): A 02:00, B 08:00, C 14:00, D 20:00 (E–H repeat the same hours). */
+export const AGENT_RUN_HOURS = ["02:00", "08:00", "14:00", "20:00"];
+/** Pulls one run makes at most (it stops early when the queue is empty). */
+export const AGENT_RUN_PULLS = 3;
 /**
- * The fixed prompt of one agent's recurring Gemini scheduled action (the Research tab's "Agents" card copies it).
+ * The fixed prompt of one agent's daily Gemini scheduled action (the Research tab's "Agents" card copies it).
  *
  * @param agent - The agent's letter.
- * @param everyHours - How often it runs (1–24, default 2).
  */
-export function schedulePrompt(agent, everyHours = 2) {
-    const h = Math.min(24, Math.max(1, Math.round(everyHours)));
+export function schedulePrompt(agent) {
+    const at = AGENT_RUN_HOURS[Math.max(0, LETTERS.indexOf(agent)) % AGENT_RUN_HOURS.length];
     return [
-        `Schedule this task: run it every ${h === 1 ? "hour" : `${h} hours`} (Israel time). Title each chat exactly: KesherAI agent ${agent}.`,
-        `Then: call the KesherAI connector tool kesher_next_research with agent "${agent}".`,
-        `If it returns a prompt, do that research fully and submit it with kesher_submit_research (with its research_id and agent "${agent}").`,
-        `If it returns idle, reply only "idle".`,
+        `Schedule this task: run it every day at ${at} (Israel time). Title each chat exactly: KesherAI agent ${agent}.`,
+        `Each run repeats up to ${AGENT_RUN_PULLS} times: call the KesherAI connector tool kesher_next_research with agent "${agent}".`,
+        `If it returns a prompt, do that research fully and submit it with kesher_submit_research (with its research_id and agent "${agent}"), then repeat.`,
+        `If it returns idle (the queue is empty), stop at once and reply only "idle".`,
     ].join(" ");
 }
