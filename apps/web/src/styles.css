@@ -5448,7 +5448,9 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .research-agent-working { border-inline-start: 3px solid var(--accent); }
 .research-queue { list-style: none; margin: 0; padding: 0; gap: 6px; }
 .research-queue-item { gap: 6px; min-width: 0; overflow-wrap: anywhere; padding-block: 8px; }
-.research-queue-item .grow { min-width: 0; }
+/* The title takes the row's remaining width (never squeezed to a sliver, which wrapped one letter per line on a phone):
+   it wraps by words, a long one is cut after 2 lines, and the chip and the buttons drop to the next line when they don't fit. */
+.research-queue-item .grow { flex: 1 1 140px; min-width: min(140px, 100%); overflow-wrap: break-word; word-break: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 .research-queue-actions { gap: 2px; margin-inline-start: auto; }
 .research-q-paused, .research-q-held { opacity: .7; }
 .research-q-working { border-inline-start: 3px solid var(--accent); }

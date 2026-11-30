@@ -17,7 +17,7 @@
 .ts-checks li { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline; }
 .ts-checks li.down b { color: var(--accent); }
 .ts-checks li.err { color: var(--text-2); }
-.tc-scroll { overflow-x: auto; max-width: 100%; border: 1px solid var(--border); border-radius: 12px; }
+.tc-scroll { overflow-x: auto; max-width: 100%; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; border: 1px solid var(--border); border-radius: 12px; }
 .tc { border-collapse: collapse; width: 100%; min-width: 420px; font-size: 13px; }
 .tc th, .tc td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: start; vertical-align: top; }
 .tc thead th { font-weight: 600; }
@@ -28,4 +28,9 @@
   .ts-list { grid-template-columns: 1fr; }
   .ts-card button { min-height: 44px; }
   .ts-checks summary { min-height: 44px; display: flex; align-items: center; }
+  /* Phone: a narrow table scrolls inside its own box with the first column pinned; the header shows only the name. */
+  .tc { min-width: 360px; font-size: 12px; }
+  .tc th, .tc td { padding: 6px 8px; }
+  .tc thead th small { display: none; }
+  .tc tbody th { max-width: 96px; white-space: normal; box-shadow: 1px 0 0 var(--border); }
 }
