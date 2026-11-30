@@ -4,6 +4,7 @@ import { dirname } from "node:path";
 import type { AgentTool } from "@kesher/agent";
 import { scenePreview } from "@kesher/shared";
 import type { GodotBridge } from "./godot-bridge.js";
+import { createGodotProject, formatGodotRun, runGodotScript } from "./godot-fast.js";
 import { godotEditDiff } from "./scene-diff-build.js";
 
 /** One short line while no Godot editor is connected (few tokens). */
@@ -54,6 +55,39 @@ export function godotTools(bridge: GodotBridge, saveImage: (png: Buffer) => Prom
         const child = spawn(ed.path, ["--editor", "--path", dir], { cwd: dirname(ed.path), detached: true, stdio: "ignore", windowsHide: false });
         child.unref();
         return { output: `The addon is in the project and Godot ${ed.version}${ed.csharp ? " (.NET)" : ""} is opening it. Wait a few seconds, then godot_status.` };
+      },
+    },
+    {
+      risk: "write",
+      spec: {
+        name: "godot_new_project",
+        description: "Make a NEW Godot 4 project (project.godot, .gitignore) in an empty folder and import it headless, no editor window, so scripts with class_name work at once. Then godot_connect to open it.",
+        inputSchema: { type: "object", properties: { folder: { type: "string", description: "Absolute folder; must not hold a project yet." }, name: { type: "string" } }, required: ["folder"] },
+      },
+      preview: async (input) => `Make a Godot project in ${String(input.folder)} and import it headless.`,
+      run: async (input) => {
+        const exe = (await bridge.findGodot()).find((g) => !g.csharp)?.path;
+        if (!exe) return { output: "No Godot 4 editor was found here: tell the user to install Godot 4.3 or newer. Do not install it yourself.", isError: true };
+        const folder = String(input.folder ?? "");
+        const r = await createGodotProject(exe, folder, String(input.name ?? "") || "KesherGame").catch((e: Error) => e);
+        if (r instanceof Error) return { output: r.message, isError: true };
+        return { output: `${r.ok ? `Made ${folder} and imported it.` : "The project was made but the import reported problems:"}\n${formatGodotRun(r)}`, ...(r.ok ? {} : { isError: true }) };
+      },
+    },
+    {
+      risk: "exec",
+      spec: {
+        name: "godot_run_script",
+        description: "Run a GDScript (extends SceneTree or MainLoop) in a project headless, or only check its syntax (check_only). Returns the errors with file and line, also when Godot exits with 0. Works with the editor closed.",
+        inputSchema: { type: "object", properties: { project: { type: "string" }, script: { type: "string", description: "res://….gd" }, check_only: { type: "boolean" } }, required: ["project", "script"] },
+      },
+      preview: async (input) => `${input.check_only ? "Check" : "Run"} ${String(input.script)} headless in ${String(input.project)}.`,
+      run: async (input) => {
+        const exe = (await bridge.findGodot()).find((g) => !g.csharp)?.path;
+        if (!exe) return { output: "No Godot 4 editor was found here.", isError: true };
+        const r = await runGodotScript(exe, String(input.project ?? "").replace(/[\\/]project\.godot$/i, ""), String(input.script ?? ""), { checkOnly: input.check_only === true }).catch((e: Error) => e);
+        if (r instanceof Error) return { output: r.message, isError: true };
+        return { output: cut(formatGodotRun(r)), ...(r.ok ? {} : { isError: true }) };
       },
     },
     {
