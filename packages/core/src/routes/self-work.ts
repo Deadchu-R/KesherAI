@@ -315,6 +315,15 @@ export async function selfWorkRoutes(app: FastifyInstance, s: KesherServices): P
       },
       busy: () => inbox.busyNow(),
       restart: async (why) => {
+        const r = await current();
+        if (r?.status === "done") {
+          // The goal was met but tasks wait for the local model: a new run with the same goal.
+          const again = { repo: r.repo, goal: r.goal, check: r.check, hours: 2, ...(r.modelId ? { modelId: r.modelId } : {}) };
+          if (host) await toWorker("/api/self-work/start", "POST", again, true);
+          else if (s.selfWork) await s.selfWork.start(again);
+          else throw new Error("Self-work is not available.");
+          return;
+        }
         if (host) await toWorker("/api/self-work/resume", "POST", { hours: 2 }, true);
         else if (s.selfWork) await s.selfWork.resume(2, `The watchdog restarted this run (${why.slice(0, 120)})`);
         else throw new Error("Self-work is not available.");

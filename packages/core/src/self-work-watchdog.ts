@@ -81,8 +81,9 @@ export function watchdogStep(s: WatchdogState, i: WatchdogInput): { state: Watch
   if (i.run?.status === "stopped" && USER_STOP.test(i.run.note ?? "")) {
     return since >= WATCHDOG_USER_GRACE_MIN * 60_000 ? { state, action: { type: "handoff", why: `self-work was stopped by you and ${i.localQueued} task(s) wait for it` } } : none;
   }
-  // A finished goal or no run cannot be resumed: wait the first backoff, then hand on.
-  const canResume = !!i.run && i.run.status !== "done";
+  // No run cannot be restarted: wait the first backoff, then hand on. A run that met its goal while tasks still wait for
+  // the local model is started again with the same goal (Roee 30.11: tasks were handed on only because the goal was met).
+  const canResume = !!i.run;
   if (!canResume || state.attempts >= WATCHDOG_BACKOFF_MIN.length || state.today >= WATCHDOG_DAILY_CAP) {
     const wait = (canResume ? WATCHDOG_BACKOFF_MIN[WATCHDOG_BACKOFF_MIN.length - 1]! : WATCHDOG_BACKOFF_MIN[0]!) * 60_000;
     return since >= wait ? { state, action: { type: "handoff", why: canResume ? `self-work stayed down (${why})` : `self-work is not running (${why})` } } : none;

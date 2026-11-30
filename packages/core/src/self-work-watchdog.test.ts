@@ -47,10 +47,10 @@ test("watchdog: a run the user stopped is not restarted; its tasks are handed on
   assert.equal(look(fresh(), T0 + 5 * MIN, { status: "stopped", endedAt: T0, note: "The time limit was reached." }).action.type, "restart");
 });
 
-test("watchdog: no run or a finished goal cannot be resumed: hand on after the first wait; the daily cap hands on too", () => {
+test("watchdog: no run cannot be restarted (hand on after the first wait); a met goal starts again; the daily cap hands on", () => {
   assert.equal(look(fresh(), T0 + 4 * MIN, undefined).action.type, "none");
   assert.equal(look({ ...fresh(), lastAt: T0 }, T0 + 5 * MIN, undefined).action.type, "handoff");
-  assert.equal(look(fresh(), T0 + 5 * MIN, { status: "done", endedAt: T0 }).action.type, "handoff");
+  assert.equal(look(fresh(), T0 + 5 * MIN, { status: "done", endedAt: T0 }).action.type, "restart");
   const capped = { attempts: 1, today: WATCHDOG_DAILY_CAP, day: "2026-11-28", lastAt: T0 };
   assert.equal(look(capped, T0 + 60 * MIN, failed()).action.type, "handoff");
   // A new day starts the count again.
