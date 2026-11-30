@@ -2418,6 +2418,7 @@ main h1[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
 .tk-cache { color: var(--text-2); }
 .tk-cache.good, .tk-saved { color: var(--good); border-color: color-mix(in srgb, var(--good) 35%, transparent); }
 .tk-pruned { color: var(--text-2); }
+.tk-images { color: var(--text-2); }
 .tk-context { color: var(--text-2); }
 .tk-context.warn { color: var(--warn, #c98a00); }
 @media (max-width: 480px) { .answer-tokens .tk-model, .answer-tokens .tk-io, .answer-tokens .tk-pruned { display: none; } .answer-tokens.no-cache { display: none; } }

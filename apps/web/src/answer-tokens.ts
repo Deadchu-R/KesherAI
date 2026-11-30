@@ -15,6 +15,7 @@ interface UsageLike {
   cached?: number;
   cacheWrite?: number;
   pruned?: number;
+  images?: number;
   /** Main model's own calls: the request's stable start (tokens) and the model's window (tokens). */
   prefix?: number;
   window?: number;
@@ -34,6 +35,11 @@ export interface AnswerTokens {
   cacheWrite?: number;
   /** Tokens the token budget did not send (pruned tool results, tools over the cap); only when any. */
   pruned?: number;
+  /**
+   * Pictures per model step (S4's per-step log): the most one call of this answer carried, and how many calls
+   * carried any. Only when any call carried a picture.
+   */
+  images?: { perStep: number; steps: number };
   /** True when any count was estimated from the text instead of reported by the provider. */
   estimated: boolean;
   /** How full the model's window was on the answer's last main call, 0-100 (only when the call said its window). */
@@ -69,6 +75,7 @@ export function answerTokens(events: ReadonlyArray<{ type: string; seq: number }
       if (u.role === "main") mainSeen = true;
       if (typeof u.cacheWrite === "number" && u.cacheWrite > 0) cur.cacheWrite = (cur.cacheWrite ?? 0) + u.cacheWrite;
       if (typeof u.pruned === "number" && u.pruned > 0) cur.pruned = (cur.pruned ?? 0) + u.pruned;
+      if (typeof u.images === "number" && u.images > 0) cur.images = { perStep: Math.max(cur.images?.perStep ?? 0, u.images), steps: (cur.images?.steps ?? 0) + 1 };
       if (u.role === "main" && typeof u.window === "number" && u.window > 0) {
         cur.context = Math.min(100, Math.round((u.input / u.window) * 100));
         if (typeof u.prefix === "number") cur.prefix = u.prefix;

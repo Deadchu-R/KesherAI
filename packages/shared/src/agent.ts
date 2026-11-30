@@ -516,6 +516,12 @@ export type AgentEvent = EventBase &
          */
         pruned?: number;
         /**
+         * Pictures this call carried (attached images, live scene view frames). The scene view's per-step budget is
+         * one frame after the step, or a before + after pair when the user asks (S4); logged per call so the answer's
+         * tokens line shows it.
+         */
+        images?: number;
+        /**
          * Main model's own calls: the stable start of the request (system turn and tool list) in tokens, estimated;
          * the engine's prompt cache can always cover at least this much while it stays the same.
          */

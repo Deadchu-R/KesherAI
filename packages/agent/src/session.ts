@@ -1218,7 +1218,11 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.debugOf?.(`step ${this.id} ${role} ${modelId}: input ${input}, cached ${cached ?? "?"}${cachedShare !== undefined ? ` (${Math.round(cachedShare * 100)}%)` : ""}, output ${output}${timing ? `, wait ${timing.waitMs} ms, write ${timing.writeMs} ms` : ""}`);
     const pruned = role === "main" ? Math.round((this.lastPrunedChars + this.lastCappedChars) / this.charsPerToken) : 0;
     this.savedTokens += pruned;
-    this.push({ type: "usage", modelId, role, input, output, estimated: !reported, tools: result.toolCalls.map((c) => c.name), ...(timing ? { waitMs: timing.waitMs, writeMs: timing.writeMs } : {}), ...(typeof cached === "number" && cached >= 0 ? { cached: Math.min(cached, input) } : {}), ...(cachedShare !== undefined ? { cachedShare } : {}), ...(typeof cacheWrite === "number" && cacheWrite > 0 ? { cacheWrite: Math.min(cacheWrite, input) } : {}), ...(pruned > 0 ? { pruned } : {}), ...(prefix !== undefined ? { prefix, window: this.contextTokens } : {}) });
+    // The pictures this call carried (S4, the live scene view's per-step image budget: one after-frame by default,
+    // a before + after pair on request; older pictures leave the history when new ones come, see send()).
+    const images = sent.reduce((n, m) => n + (m.images?.length ?? 0), 0);
+    if (images > 0) this.debugOf?.(`step ${this.id} ${role} ${modelId}: ${images} image(s)`);
+    this.push({ type: "usage", modelId, role, input, output, estimated: !reported, tools: result.toolCalls.map((c) => c.name), ...(timing ? { waitMs: timing.waitMs, writeMs: timing.writeMs } : {}), ...(typeof cached === "number" && cached >= 0 ? { cached: Math.min(cached, input) } : {}), ...(cachedShare !== undefined ? { cachedShare } : {}), ...(typeof cacheWrite === "number" && cacheWrite > 0 ? { cacheWrite: Math.min(cacheWrite, input) } : {}), ...(pruned > 0 ? { pruned } : {}), ...(images > 0 ? { images } : {}), ...(prefix !== undefined ? { prefix, window: this.contextTokens } : {}) });
   }
 
   /** The stable start of this chat's requests, from the last turn (see PrefixWatch). */

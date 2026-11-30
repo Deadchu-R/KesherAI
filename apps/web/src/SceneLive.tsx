@@ -181,7 +181,7 @@ export function SceneLive({ conv, engine }: { conv: string; engine: SceneEngine 
             note={seesOn && viewOn ? L(`התמונה האחרונה (עד ${FRAME_LONG_EDGE} px) נשלחת עם ההודעה הבאה`, `The newest frame (up to ${FRAME_LONG_EDGE} px) goes with your next message`) : undefined} />
           {seesOn ? (
             <Toggle on={pairOn} label={L("לפני ואחרי בכל שלב", "Before and after each step")} onChange={(v) => { setPairPref(v); remember(KEY_PAIR, v); }}
-              note={L(`השלב האחרון שלח ${stepBudget(pairOn, sent > 1)}/${sent || 0} תמונות`, `The last step sent ${sent || 0} image(s) (budget ${stepBudget(pairOn, true)})`)} />
+              note={sent ? L(`ההודעה האחרונה שלחה ${sent} תמונות (תקציב לשלב: ${stepBudget(pairOn, true)})`, `The last message sent ${sent} image(s) (budget per step: ${stepBudget(pairOn, true)})`) : L(`תקציב לשלב: ${stepBudget(pairOn, true)} ${pairOn ? "תמונות (לפני ואחרי)" : "תמונה (אחרי השלב)"}`, `Budget per step: ${stepBudget(pairOn, true)} ${pairOn ? "images (before and after)" : "image (after the step)"}`)} />
           ) : null}
           <p className="scenes-live-cost small" dir="auto">
             {local ? <b>{L("חינם (מקומי)", "Free (local)")}</b> : cost.en ? <b><bdi>{L(cost.he, cost.en)}</bdi></b> : <span className="muted">{L("עלות התמונה תוצג כשתהיה תמונה", "The frame's cost shows once there is a frame")}</span>}

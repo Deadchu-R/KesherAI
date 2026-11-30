@@ -54,3 +54,18 @@ test("context %: the answer's last main call with its window; prefix kept", () =
   assert.equal(m.get(5)!.prefix, 1500);
   assert.equal(m.get(8)!.context, undefined);
 });
+
+test("pictures per step (S4): the most one call carried and how many calls carried any", () => {
+  const m = answerTokens([
+    ev(1, { type: "user", text: "move the cube" }),
+    use(2, { input: 900, output: 30, images: 1 }),
+    use(3, { input: 950, output: 30 }),
+    use(4, { input: 990, output: 30, images: 2 }),
+    ev(5, { type: "assistant", text: "done" }),
+    ev(6, { type: "user", text: "thanks" }),
+    use(7, { input: 100, output: 5 }),
+    ev(8, { type: "assistant", text: "ok" }),
+  ]);
+  assert.deepEqual(m.get(5)?.images, { perStep: 2, steps: 2 });
+  assert.equal(m.get(8)?.images, undefined);
+});
