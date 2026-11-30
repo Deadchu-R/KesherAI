@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| c-20261121-01 | Daily review vs competitors — Game engines (Unity, Unreal, Godot) | [c-20261121-01.md](c-20261121-01.md) |
 | r-20261130-09 | Gemini research: daily competitor review | [r-20261130-09.md](r-20261130-09.md) |
 | r-20261130-08 | Gemini research: GitHub sign-in from a desktop app's own browser | [r-20261130-08.md](r-20261130-08.md) |
 | r-20261130-07 | Gemini research: Unity editor automation | [r-20261130-07.md](r-20261130-07.md) |
