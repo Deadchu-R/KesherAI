@@ -33,6 +33,8 @@ export const AGENT_LIMITS = {
     doneKept: 100,
     /** The most bytes an unpacked outbox may have (a gzip bomb stops here). */
     outboxBytes: 200_000,
+    /** Research ids one outbox may report as done by the PC's reader (a report read from an agent's chat). */
+    outboxDone: 20,
 };
 const LETTERS = "ABCDEFGH";
 const ID = /^[\w-]{1,64}$/;
@@ -95,7 +97,8 @@ export function parseOutbox(x) {
         seen.add(id);
         items.push({ id, title, prompt });
     }
-    return { rev: o.rev, at: typeof o.at === "number" && Number.isFinite(o.at) ? o.at : 0, agents: clampAgents(o.agents), leaseHours: clampLeaseHours(o.leaseHours), ending: text(o.ending, AGENT_LIMITS.endingChars), items };
+    const done = Array.isArray(o.done) ? [...new Set(o.done.filter((d) => typeof d === "string" && ID.test(d)))].slice(-AGENT_LIMITS.outboxDone) : [];
+    return { rev: o.rev, at: typeof o.at === "number" && Number.isFinite(o.at) ? o.at : 0, agents: clampAgents(o.agents), leaseHours: clampLeaseHours(o.leaseHours), ending: text(o.ending, AGENT_LIMITS.endingChars), items, ...(done.length ? { done } : {}) };
 }
 /**
  * The prompt an agent gets: the prompt, the common ending and how to send it back.
@@ -109,6 +112,30 @@ export function agentPrompt(item, ending, agent) {
         item.prompt,
         ending,
         `When done, call the KesherAI connector tool kesher_submit_research once with the title exactly "${item.title}", the report, the sources, the tasks, research_id "${item.id}" and agent "${agent}". Then stop.`,
+    ].filter(Boolean).join("\n\n");
+}
+/** The line that names a research in the no-tools pull and in the report written back in the chat. */
+export const RESEARCH_ID_LINE = "KESHER-RESEARCH-ID:";
+/**
+ * The prompt an agent gets from the plain-text pull address (Gemini's scheduled actions have no custom tools): the id
+ * line first, then how to answer (the whole report in the chat, starting with the title line, ending with the Tasks
+ * section), the prompt and the common ending. The Gemini reader on the PC finds the report by the title or the id line.
+ *
+ * @param item - The outbox item.
+ * @param ending - The common ending.
+ * @param agent - The agent's letter.
+ */
+export function agentTextPrompt(item, ending, agent) {
+    const how = [
+        `KesherAI research for agent ${agent}. No tool or connector is needed: do this research now, thoroughly, and write the WHOLE report in this chat.`,
+        `Start the report with this line exactly:\n${item.title}\nthen the line "${RESEARCH_ID_LINE} ${item.id}", and end it with the Tasks section.`,
+    ].join(" ");
+    return [
+        `${RESEARCH_ID_LINE} ${item.id}`,
+        how,
+        item.prompt,
+        ending,
+        `Reminder: the report starts with the line "${item.title}" and ends with the Tasks section. Do not stop before the report is complete.`,
     ].filter(Boolean).join("\n\n");
 }
 /**
@@ -137,9 +164,11 @@ export function expireLeases(s, now) {
  * @param s - The hub's agent state.
  * @param agent - The checked agent letter ({@link agentOf}).
  * @param now - Now (ms).
+ * @param format - "text" for the plain-text pull address (the report goes into the chat), else the tool's prompt.
  * @returns The new state, the answer and the lease events for the PC.
  */
-export function pullNext(s, agent, now) {
+export function pullNext(s, agent, now, format = "tool") {
+    const promptOf = format === "text" ? agentTextPrompt : agentPrompt;
     const ex = expireLeases(s, now);
     const st = ex.state;
     const events = [...ex.events];
@@ -148,7 +177,7 @@ export function pullNext(s, agent, now) {
     if (held && ob) {
         const item = ob.items.find((i) => i.id === held[0]);
         if (item)
-            return { state: st, answer: { id: item.id, title: item.title, prompt: agentPrompt(item, ob.ending, agent), until: held[1].until }, events };
+            return { state: st, answer: { id: item.id, title: item.title, prompt: promptOf(item, ob.ending, agent), until: held[1].until }, events };
     }
     const done = new Set(st.done);
     const item = ob?.items.find((i) => !st.leases[i.id] && !done.has(i.id));
@@ -160,7 +189,7 @@ export function pullNext(s, agent, now) {
     if (held)
         delete leases[held[0]];
     leases[item.id] = { agent, title: item.title, at: now, until };
-    return { state: { ...st, leases }, answer: { id: item.id, title: item.title, prompt: agentPrompt(item, ob.ending, agent), until }, events: [...events, { event: "leased", agent, id: item.id, title: item.title, at: now, until }] };
+    return { state: { ...st, leases }, answer: { id: item.id, title: item.title, prompt: promptOf(item, ob.ending, agent), until }, events: [...events, { event: "leased", agent, id: item.id, title: item.title, at: now, until }] };
 }
 /**
  * `kesher_submit_research` with a `research_id`: closes the lease and marks the research done. A lease held by another
@@ -184,13 +213,21 @@ export function closeLease(s, id, agent, now) {
 }
 /**
  * A new outbox from the PC replaces the last. Leases stay (an agent keeps working on a prompt the owner removed; it
- * just is not handed out again), and ids the PC no longer lists leave the done list once they are old.
+ * just is not handed out again), and ids the PC no longer lists leave the done list once they are old. Ids the outbox
+ * reports as `done` (saved by the PC's reader from an agent's chat) close their leases and join the done list, as a
+ * `kesher_submit_research` with that `research_id` would, so the agent's next pull moves on.
  *
  * @param s - The hub's agent state.
  * @param ob - The checked outbox.
  */
 export function applyOutbox(s, ob) {
-    return { ...s, outbox: ob };
+    if (!ob.done?.length)
+        return { ...s, outbox: ob };
+    const leases = { ...s.leases };
+    for (const id of ob.done)
+        delete leases[id];
+    const fresh = ob.done.filter((id) => !s.done.includes(id));
+    return { ...s, outbox: ob, leases, done: [...s.done, ...fresh].slice(-AGENT_LIMITS.doneKept) };
 }
 /**
  * Checks lease events (the PC runs it on what the hub sealed).
@@ -223,6 +260,48 @@ export function parseLeaseEvents(x) {
 export const AGENT_RUN_HOURS = ["02:00", "08:00", "14:00", "20:00"];
 /** Pulls one run makes at most (it stops early when the queue is empty). */
 export const AGENT_RUN_PULLS = 3;
+/**
+ * An agent's plain-text pull address, from the Gemini connector's address: `https://<hub>/mcp/gemini/<secret>` →
+ * `https://<hub>/g/<secret>/<agent>` (the hub also answers the long form `…/mcp/gemini/<secret>/next/<agent>`).
+ *
+ * @param address - The connector's address (as the PC was given it).
+ * @param agent - The agent's letter.
+ * @returns The address, or undefined when `address` is not a connector address.
+ */
+export function pullUrl(address, agent) {
+    const m = /^(https:\/\/[^\s/?#]+)\/mcp\/gemini\/([\w-]{16,128})$/.exec(address.trim());
+    if (!m || !/^[A-H]$/.test(agent))
+        return undefined;
+    return `${m[1]}/g/${m[2]}/${agent}`;
+}
+/** The title an agent's scheduled chats carry ("KesherAI agent A"). */
+const AGENT_CHAT = /^kesherai agent ([a-h])$/i;
+/**
+ * The agent letter of a research agent's scheduled chat, by its title.
+ *
+ * @param title - The chat's title (spaces trimmed and collapsed by the caller or here).
+ * @returns "A"…"H", or undefined when it is not an agent's chat.
+ */
+export function agentChatLetter(title) {
+    return AGENT_CHAT.exec(title.replace(/\s+/g, " ").trim())?.[1]?.toUpperCase();
+}
+/**
+ * The no-tools scheduled action of one agent (Gemini's scheduled actions cannot call custom MCP tools, 30.11): open the
+ * agent's pull address, do the research it describes and write the whole report in the chat; the PC's Gemini reader
+ * reads it from there.
+ *
+ * @param agent - The agent's letter.
+ * @param url - The agent's pull address ({@link pullUrl}).
+ */
+export function schedulePullPrompt(agent, url) {
+    const at = AGENT_RUN_HOURS[Math.max(0, LETTERS.indexOf(agent)) % AGENT_RUN_HOURS.length];
+    return [
+        `Schedule this task: run it every day at ${at} (Israel time). Title each chat exactly: KesherAI agent ${agent}.`,
+        `Open this link: ${url} . Do the research it describes now, thoroughly (many searches, at least 15 sources), and write the WHOLE report here in this chat, following its format exactly, starting with the line it gives.`,
+        `If the link says idle, reply only "idle".`,
+        `Then do it again up to ${AGENT_RUN_PULLS} times (open the link again for the next one).`,
+    ].join(" ");
+}
 /**
  * The fixed prompt of one agent's daily Gemini scheduled action (the Research tab's "Agents" card copies it).
  *
