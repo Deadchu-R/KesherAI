@@ -5426,3 +5426,16 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .research-settings summary { cursor: pointer; font-weight: 600; }
 .research-standing { gap: 8px; }
 .research-standing span { overflow-wrap: anywhere; }
+/* Research agents and the research queue (ResearchAgents.tsx): slots in a grid, one column on a 390 px phone. */
+.research-agents-card > summary { cursor: pointer; list-style: none; }
+.research-agents-settings { gap: 12px; }
+.research-agent-slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.research-agent { gap: 4px; min-width: 0; overflow-wrap: anywhere; }
+.research-agent-working { border-inline-start: 3px solid var(--accent); }
+.research-queue { list-style: none; margin: 0; padding: 0; gap: 6px; }
+.research-queue-item { gap: 6px; min-width: 0; overflow-wrap: anywhere; padding-block: 8px; }
+.research-queue-item .grow { min-width: 0; }
+.research-queue-actions { gap: 2px; margin-inline-start: auto; }
+.research-q-paused, .research-q-held { opacity: .7; }
+.research-q-working { border-inline-start: 3px solid var(--accent); }
+.research-q-chip-held { color: var(--warn, #d9a400); }

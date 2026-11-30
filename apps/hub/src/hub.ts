@@ -30,6 +30,17 @@ import {
   packDesign,
   designKey,
   type DesignSubmission,
+  unpackJson,
+  parseOutbox,
+  applyOutbox,
+  pullNext,
+  closeLease,
+  agentOf,
+  AGENT_LIMITS,
+  OUTBOX_PARTS,
+  type AgentHubState,
+  type LeaseEvent,
+  type PullAnswer,
   toB64url,
   fromB64url,
   type HubCryptoKey,
@@ -213,6 +224,12 @@ const GEMINI_CONNECTOR = "geminiConnector";
 /** What a Gemini connector submission did: where it went, or an error in words. */
 export type GeminiSubmitResult = { subId: string; pc: string; delivered: boolean; parts: number; duplicate: boolean } | { error: string };
 const RESEARCH_SEEN = "researchSeen";
+
+/**
+ * The research agents' state (research-agents.ts): the outbox the Gemini connector's PC shared (prompt texts it chose to
+ * publish, privacy-scanned there), the leases and the done ids. Cleared when the connector is made again or revoked.
+ */
+const RESEARCH_AGENTS = "researchAgents";
 
 /** The Gemini connector as the hub keeps it: who made it and when it was last used (counts and times only). */
 export interface GeminiConnectorRow {
@@ -1115,10 +1132,12 @@ export class Hub {
     if (env.to === "hub" && (env.kind === "progress" || env.kind === "result")) return void this.sockets.send(from.id, { t: "sent", id: env.id, queued: false });
     // A PC's answer to the connector's question: opened in memory for the waiting MCP call, never queued or kept.
     if (env.to === "hub" && env.kind === "connector_answer") return this.connectorAnswer(from, env, refuse);
+    // The Gemini connector's PC shares its research agents' outbox (research-agents.ts): opened and kept by the hub.
+    if (env.to === "hub" && env.kind === "research_outbox") return this.researchOutbox(from, env, refuse);
     if (env.to === "hub") return this.cloud(from, env, refuse);
     // An ask note only rides inside an `approvals` envelope (into the Web Push payload), never on its own. Only the hub
     // asks the connector's questions, and their answers go to the hub only.
-    if (env.kind === "cloud" || env.kind === "cloud_started" || env.kind === "ask_note" || env.kind === "connector_query" || env.kind === "connector_answer") return refuse("not-allowed", env.id);
+    if (env.kind === "cloud" || env.kind === "cloud_started" || env.kind === "ask_note" || env.kind === "connector_query" || env.kind === "connector_answer" || env.kind === "research_outbox" || env.kind === "research_lease") return refuse("not-allowed", env.id);
     const to = this.store.device(env.to);
     if (!to || to.id === from.id || !Hub.reachable(to)) return refuse("no-recipient", env.id);
     // The Claude chat only reports activity (`agents` frames): it neither sends nor gets relayed messages.
@@ -1602,12 +1621,14 @@ export class Hub {
       const secret = randomB64url(32);
       const row: GeminiConnectorRow = { hash: await sha256Hex(secret), deviceId: d.id, createdAt: this.now(), submissions: 0 };
       this.store.setSetting(GEMINI_CONNECTOR, JSON.stringify(row));
+      this.store.setSetting(RESEARCH_AGENTS, undefined);
       this.audit("gemini-on", { deviceId: d.id });
       return { ...this.geminiStatus(d.id), secret };
     }
     if (action === "revoke") {
       if (this.geminiRow()) this.audit("gemini-off", { deviceId: d.id });
       this.store.setSetting(GEMINI_CONNECTOR, undefined);
+      this.store.setSetting(RESEARCH_AGENTS, undefined);
       return this.geminiStatus(d.id);
     }
     if (action === "status") return this.geminiStatus(d.id);
@@ -1642,7 +1663,20 @@ export class Hub {
    * @returns Where it went and whether it was delivered now (or was a repeat), or an error in words.
    */
   async submitResearch(sub: ResearchSubmission): Promise<GeminiSubmitResult> {
-    return this.sealToGeminiPc("research", await researchKey(sub), () => packResearch(sub), "The submission is too big even packed; shorten the report.");
+    // A research agent's submission (research-agents.ts) closes its lease; a lease of another agent cannot be closed.
+    let closed: { state: AgentHubState; events: LeaseEvent[] } | undefined;
+    if (sub.research_id) {
+      const st = this.agentState();
+      const c = closeLease(st, sub.research_id, agentOf(sub.agent, AGENT_LIMITS.agentsMax), this.now());
+      if ("error" in c) return { error: c.error };
+      closed = c;
+    }
+    const r = await this.sealToGeminiPc("research", await researchKey(sub), () => packResearch(sub), "The submission is too big even packed; shorten the report.");
+    if (closed && !("error" in r)) {
+      this.saveAgentState(closed.state);
+      await this.sealLeaseEvents(closed.events);
+    }
+    return r;
   }
 
   /**
@@ -1689,6 +1723,91 @@ export class Hub {
     this.store.setSetting(GEMINI_CONNECTOR, JSON.stringify({ ...row, lastAt: t, submissions: row.submissions + 1 }));
     this.audit(`mcp-kesher_submit_${what}`, { deviceId: pc.id });
     return { subId, pc: pc.name, delivered, parts: parts.length, duplicate: false };
+  }
+
+  // ---- research agents (docs/GEMINI_MCP.md, "Research agents") ----
+
+  /** Outbox parts being put together, by rev (memory only; a half outbox is dropped after 10 minutes). */
+  private outboxParts = new Map<string, { from: string; parts: (string | undefined)[]; at: number }>();
+
+  private agentState(): AgentHubState {
+    try {
+      const x = JSON.parse(this.store.getSetting(RESEARCH_AGENTS) ?? "null") as AgentHubState | null;
+      if (x && typeof x === "object" && x.leases && typeof x.leases === "object" && Array.isArray(x.done)) return x;
+    } catch {
+      /* a broken row starts again */
+    }
+    return { leases: {}, done: [] };
+  }
+
+  private saveAgentState(s: AgentHubState): void {
+    this.store.setSetting(RESEARCH_AGENTS, JSON.stringify(s));
+  }
+
+  /** Seals lease events to the Gemini connector's PC, queued (kept while it is off) and delivered at once when it is on. */
+  private async sealLeaseEvents(events: LeaseEvent[]): Promise<void> {
+    const row = this.geminiRow();
+    const pc = row ? this.store.device(row.deviceId) : undefined;
+    const hubKey = await this.ownKey();
+    if (!events.length || !pc || !hubKey) return;
+    const t = this.now();
+    const env = await sealMessage({ from: "hub", to: pc.id, kind: "research_lease" }, { type: "research_lease", events }, hubKey.privateKey, pc.publicKey);
+    this.store.enqueue({ id: env.id, to: pc.id, from: "hub", kind: "research_lease", expiresAt: t + env.ttl * 1000, env: JSON.stringify(env), createdAt: t });
+    this.sockets.send(pc.id, { t: "deliver", env });
+  }
+
+  /**
+   * One sealed part of the research agents' outbox, only from the PC that made the Gemini connector. When all parts of
+   * a rev are in, it is unpacked, checked (research-agents.ts `parseOutbox`) and replaces the last outbox.
+   */
+  private async researchOutbox(from: DeviceRow, env: SealedEnvelope, refuse: (code: HubRefusal, id?: string) => void): Promise<void> {
+    const row = this.geminiRow();
+    if (from.kind !== "pc" || !row || row.deviceId !== from.id) return refuse("not-allowed", env.id);
+    const key = await this.ownKey();
+    if (!key) return refuse("cloud-off", env.id);
+    let body;
+    try {
+      body = await openEnvelope(env, key.privateKey, from.publicKey);
+    } catch {
+      return refuse("bad-frame", env.id);
+    }
+    this.sockets.send(from.id, { t: "sent", id: env.id, queued: false });
+    if (body.type !== "research_outbox") return;
+    const t = this.now();
+    for (const [rev, x] of this.outboxParts) if (x.at < t - 600_000 || rev !== body.rev) this.outboxParts.delete(rev);
+    const got = this.outboxParts.get(body.rev) ?? { from: from.id, parts: new Array<string | undefined>(body.parts).fill(undefined), at: t };
+    if (got.parts.length !== body.parts || body.parts > OUTBOX_PARTS) return;
+    got.parts[body.part] = body.data;
+    this.outboxParts.set(body.rev, got);
+    if (got.parts.some((p) => p === undefined)) return;
+    this.outboxParts.delete(body.rev);
+    const ob = parseOutbox(await unpackJson(got.parts as string[], AGENT_LIMITS.outboxBytes));
+    if (!ob || ob.rev !== body.rev) return;
+    this.saveAgentState(applyOutbox(this.agentState(), ob));
+    this.audit("research-outbox", { deviceId: from.id });
+  }
+
+  /**
+   * The Gemini connector's `kesher_next_research`: the next prompt of the PC's outbox, leased to this agent (or the one
+   * it already holds), or `{idle: true}`. Rate limited (30 an hour, all agents); every lease change is sealed to the PC.
+   *
+   * @param agentArg - The `agent` argument (one letter of the agents in use).
+   * @returns The answer, or an error in words.
+   */
+  async nextResearch(agentArg: unknown): Promise<PullAnswer | { error: string }> {
+    if (this.paused) return { error: "The hub is paused." };
+    const row = this.geminiRow();
+    if (!row || !this.store.device(row.deviceId)) return { error: "The Gemini connector is not set up (KesherAI › Settings › Kesher Cloud › Connect Gemini)." };
+    const st = this.agentState();
+    const count = st.outbox?.agents ?? AGENT_LIMITS.agentsDefault;
+    const agent = agentOf(agentArg, count);
+    if (!agent) return { error: `agent must be one letter from A to ${String.fromCharCode(64 + count)} (KesherAI › Tasks › Research › Agents).` };
+    if (!this.limits.take(`researchPull:${row.deviceId}`, LIMITS.researchPull)) return { error: "Too many kesher_next_research calls in an hour; try again later." };
+    const r = pullNext(st, agent, this.now());
+    this.saveAgentState(r.state);
+    await this.sealLeaseEvents(r.events);
+    this.audit("mcp-kesher_next_research", { deviceId: row.deviceId });
+    return r.answer;
   }
 
   // ---- upkeep ----

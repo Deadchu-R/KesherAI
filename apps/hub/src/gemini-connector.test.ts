@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { generateHubKeys, openEnvelope, unpackGeminiSubmission, unpackResearch, type HubFrame, type HubKeyPair, type SealedEnvelope } from "../../../packages/shared/src/hub.js";
+import { generateHubKeys, openEnvelope, packJson, sealMessage, unpackGeminiSubmission, unpackResearch, type HubFrame, type HubKeyPair, type LeaseEvent, type SealedEnvelope } from "../../../packages/shared/src/hub.js";
 import { connectorRoute, GEMINI_PATH } from "./connector.js";
 import { Hub, isHubError, type DeviceSockets } from "./hub.js";
 import { MemoryStore } from "./store.js";
@@ -29,7 +29,8 @@ class FakeSockets implements DeviceSockets {
 async function setup() {
   const store = new MemoryStore();
   const sockets = new FakeSockets();
-  const hub = new Hub({ store, sockets, config: { allowedEmail: "owner@example.com" }, verifyIdToken: async () => Promise.reject(new Error("unused")), fireClaude: async () => ({ ok: true as const }), now: () => 5_000_000 });
+  const clock = { t: 5_000_000 };
+  const hub = new Hub({ store, sockets, config: { allowedEmail: "owner@example.com" }, verifyIdToken: async () => Promise.reject(new Error("unused")), fireClaude: async () => ({ ok: true as const }), now: () => clock.t });
   const pair = async (kind: "pc" | "phone", name: string): Promise<{ id: string; token: string; keys: HubKeyPair; hubKey: string }> => {
     const keys = await generateHubKeys(true);
     const start = await hub.pairStart("1.2.3.4", { publicKey: keys.publicKey, kind, name });
@@ -39,7 +40,7 @@ async function setup() {
     assert.ok(!isHubError(done) && done.status === "paired");
     return { id: done.deviceId, token: done.token, keys, hubKey: done.hubKey };
   };
-  return { hub, store, sockets, pair };
+  return { hub, store, sockets, pair, clock };
 }
 
 /** One JSON-RPC call on a Gemini connector path. */
@@ -71,14 +72,14 @@ test("Gemini connector: only a PC makes it; the secret is shown once and only it
   assert.ok(!isHubError(status) && !("secret" in status));
 });
 
-test("scope: the Gemini address lists its two submit tools and refuses every other tool and method; its secret opens nothing on /mcp", async () => {
+test("scope: the Gemini address lists its three tools and refuses every other tool and method; its secret opens nothing on /mcp", async () => {
   const { hub, pair } = await setup();
   const pc = await pair("pc", "Desk");
   const made = await hub.geminiConnector(pc.token, { action: "create" });
   assert.ok(!isHubError(made) && made.secret);
   const path = `${GEMINI_PATH}/${made.secret}`;
   const list = await rpc(hub, path, "tools/list");
-  assert.deepEqual(((list.data.result as { tools: Array<{ name: string }> }).tools).map((t) => t.name), ["kesher_submit_research", "kesher_submit_design"]);
+  assert.deepEqual(((list.data.result as { tools: Array<{ name: string }> }).tools).map((t) => t.name), ["kesher_submit_research", "kesher_submit_design", "kesher_next_research"]);
   for (const name of ["kesher_tasks", "kesher_add_task", "kesher_task_action", "kesher_approve", "send_task", "list_devices"]) {
     const r = await rpc(hub, path, "tools/call", { name, arguments: {} });
     assert.equal((r.data.error as { message: string }).message, "Unknown tool.", name);
@@ -179,4 +180,101 @@ test("revoking the PC also ends its Gemini connector", async () => {
   assert.ok(!isHubError(made) && made.secret);
   hub.revoke(pc.id);
   assert.equal(await hub.geminiVerify(made.secret), false);
+});
+
+// ---- research agents (research-agents.ts; docs/GEMINI_MCP.md, "Research agents") ----
+
+/** The PC seals its outbox to the hub in parts and sends them on its socket. */
+async function sendOutbox(hub: Hub, pc: { id: string; keys: HubKeyPair; hubKey: string }, ob: Record<string, unknown>): Promise<void> {
+  const parts = (await packJson(ob))!;
+  for (const [part, data] of parts.entries()) {
+    const env = await sealMessage({ from: pc.id, to: "hub", kind: "research_outbox" }, { type: "research_outbox", rev: String(ob.rev), part, parts: parts.length, data }, pc.keys.privateKey, pc.hubKey);
+    await hub.onFrame(pc.id, JSON.stringify({ t: "send", env }));
+  }
+}
+
+/** The lease events the hub queued (sealed) for the PC. */
+async function leaseEvents(store: MemoryStore, pc: { id: string; keys: HubKeyPair; hubKey: string }): Promise<LeaseEvent[]> {
+  const out: LeaseEvent[] = [];
+  for (const q of store.queued(pc.id).filter((x) => x.kind === "research_lease")) {
+    const b = await openEnvelope(JSON.parse(q.env) as SealedEnvelope, pc.keys.privateKey, pc.hubKey);
+    if (b.type === "research_lease") out.push(...b.events);
+  }
+  return out;
+}
+
+const outbox = (over: Record<string, unknown> = {}) => ({ rev: "r1", at: 1, agents: 2, leaseHours: 3, ending: "Output rule: a report.", items: [{ id: "12", title: "KesherAI#12 Voice", prompt: "KesherAI#12 Voice\n\nResearch topic: Voice" }, { id: "13", title: "KesherAI#13 Maps", prompt: "KesherAI#13 Maps\n\nResearch topic: Maps" }], ...over });
+
+test("agents: the PC's sealed outbox is handed out one per call, leased per agent, idle when empty; events go back sealed", async () => {
+  const { hub, store, pair } = await setup();
+  const pc = await pair("pc", "Desk");
+  const made = await hub.geminiConnector(pc.token, { action: "create" });
+  assert.ok(!isHubError(made) && made.secret);
+  const path = `${GEMINI_PATH}/${made.secret}`;
+  const next = async (args: Record<string, unknown>) => (await rpc(hub, path, "tools/call", { name: "kesher_next_research", arguments: args })).data.result as { isError?: boolean; structuredContent?: Record<string, unknown>; content: Array<{ text: string }> };
+
+  // No outbox yet: idle.
+  assert.equal((await next({ agent: "A" })).structuredContent?.idle, true);
+  await sendOutbox(hub, pc, outbox());
+  const a = await next({ agent: "A" });
+  assert.equal(a.structuredContent?.id, "12");
+  assert.match(String(a.structuredContent?.prompt), /Research topic: Voice[\s\S]*Output rule: a report\.[\s\S]*research_id "12" and agent "A"/);
+  // The same agent gets the same prompt again; another agent gets the next one; then idle.
+  assert.equal((await next({ agent: "A" })).structuredContent?.id, "12");
+  assert.equal((await next({ agent: "b" })).structuredContent?.id, "13");
+  // Agent C is outside the 2 agents in use; extra fields are refused.
+  assert.equal((await next({ agent: "C" })).isError, true);
+  assert.equal((await next({ agent: "A", spec: "x" })).isError, true);
+  const events = await leaseEvents(store, pc);
+  assert.deepEqual(events.map((e) => [e.event, e.agent, e.id]), [["idle", "A", undefined], ["leased", "A", "12"], ["leased", "B", "13"]]);
+  assert.ok(!store.queued(pc.id).some((q) => q.env.includes("Voice")), "events are sealed");
+});
+
+test("agents: an expired lease returns to the queue; submit closes a lease, never another agent's; done is not handed out again", async () => {
+  const { hub, store, pair, clock } = await setup();
+  const pc = await pair("pc", "Desk");
+  const made = await hub.geminiConnector(pc.token, { action: "create" });
+  assert.ok(!isHubError(made) && made.secret);
+  const path = `${GEMINI_PATH}/${made.secret}`;
+  const next = async (agent: string) => ((await rpc(hub, path, "tools/call", { name: "kesher_next_research", arguments: { agent } })).data.result as { structuredContent: Record<string, unknown> }).structuredContent;
+  const submit = async (args: Record<string, unknown>) => (await rpc(hub, path, "tools/call", { name: "kesher_submit_research", arguments: submission(args) })).data.result as { isError?: boolean; content: Array<{ text: string }> };
+  await sendOutbox(hub, pc, outbox({ items: [outbox().items[0]] }));
+
+  assert.equal((await next("A")).id, "12");
+  assert.equal((await next("B")).idle, true);
+  // B cannot submit A's research, nor can a call without the agent.
+  assert.match((await submit({ title: "KesherAI#12 Voice", research_id: "12", agent: "B" })).content[0]!.text, /leased to agent A/);
+  assert.match((await submit({ title: "KesherAI#12 Voice", research_id: "12" })).content[0]!.text, /pass agent "A"/);
+  // 3 hours later the lease is gone: B takes it.
+  clock.t += 3 * 3_600_000 + 1;
+  assert.equal((await next("B")).id, "12");
+  const ok = await submit({ title: "KesherAI#12 Voice", research_id: "12", agent: "B" });
+  assert.ok(!ok.isError);
+  assert.equal((await next("A")).idle, true, "done is not handed out again, even with a stale outbox");
+  const events = await leaseEvents(store, pc);
+  assert.deepEqual(events.map((e) => [e.event, e.agent]), [["leased", "A"], ["idle", "B"], ["expired", "A"], ["leased", "B"], ["done", "B"], ["idle", "A"]]);
+  // The research itself still went to the PC, carrying its research_id.
+  const parts = await Promise.all(store.queued(pc.id).filter((q) => q.kind === "research_part").map((q) => openEnvelope(JSON.parse(q.env) as SealedEnvelope, pc.keys.privateKey, pc.hubKey)));
+  const back = await unpackResearch(parts.map((p) => (p.type === "research_part" ? p.data : "")));
+  assert.equal(back?.research_id, "12");
+});
+
+test("agents: only the connector's PC may set the outbox; pulls are rate limited; a new connector clears it", async () => {
+  const { hub, store, pair } = await setup();
+  const pc = await pair("pc", "Desk");
+  const other = await pair("pc", "Laptop");
+  const made = await hub.geminiConnector(pc.token, { action: "create" });
+  assert.ok(!isHubError(made) && made.secret);
+  const path = `${GEMINI_PATH}/${made.secret}`;
+  const next = async (agent: string) => (await rpc(hub, path, "tools/call", { name: "kesher_next_research", arguments: { agent } })).data.result as { isError?: boolean; structuredContent?: Record<string, unknown>; content: Array<{ text: string }> };
+  await sendOutbox(hub, other, outbox());
+  assert.equal((await next("A")).structuredContent?.idle, true, "another PC's outbox is refused");
+  await sendOutbox(hub, pc, outbox());
+  assert.equal((await next("A")).structuredContent?.id, "12");
+  for (let i = 0; i < 28; i++) await next("A");
+  assert.match((await next("A")).content[0]!.text, /Too many kesher_next_research calls/);
+  const again = await hub.geminiConnector(pc.token, { action: "create" });
+  assert.ok(!isHubError(again) && again.secret);
+  assert.equal((await hub.nextResearch("A") as { idle?: boolean }).idle, undefined, "still rate limited");
+  assert.equal(store.getSetting("researchAgents"), undefined, "the outbox and leases were cleared");
 });

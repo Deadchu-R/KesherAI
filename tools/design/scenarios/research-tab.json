@@ -157,6 +157,143 @@
     "pane": true,
     "targetName": "gemini-research"
    }
+  },
+  {
+   "url": "**/api/gemini-reader/agents",
+   "method": "GET",
+   "json": {
+    "on": true,
+    "agents": 4,
+    "leaseHours": 3,
+    "everyHours": 2,
+    "slots": [
+     {
+      "agent": "A",
+      "state": "working",
+      "id": 41,
+      "title": "KesherAI#41 Voice cloning for local TTS",
+      "since": {
+       "$agoMs": "40m"
+      },
+      "until": {
+       "$inMs": "140m"
+      },
+      "lastPullAt": {
+       "$agoMs": "40m"
+      },
+      "lastSubmitAt": {
+       "$agoMs": "3h"
+      },
+      "lastTitle": "KesherAI#37 Whisper turbo on CPU"
+     },
+     {
+      "agent": "B",
+      "state": "working",
+      "id": 43,
+      "title": "KesherAI#43 Offline maps for travel",
+      "since": {
+       "$agoMs": "15m"
+      },
+      "until": {
+       "$inMs": "165m"
+      },
+      "lastPullAt": {
+       "$agoMs": "15m"
+      }
+     },
+     {
+      "agent": "C",
+      "state": "idle",
+      "lastPullAt": {
+       "$agoMs": "1h"
+      },
+      "lastSubmitAt": {
+       "$agoMs": "1h"
+      },
+      "lastTitle": "KesherAI#38 Image cost per provider"
+     },
+     {
+      "agent": "D",
+      "state": "idle"
+     }
+    ],
+    "queue": [
+     {
+      "id": 41,
+      "title": "KesherAI#41 Voice cloning for local TTS",
+      "topic": "Voice cloning for local TTS",
+      "state": "working",
+      "agent": "A",
+      "since": {
+       "$agoMs": "40m"
+      },
+      "until": {
+       "$inMs": "140m"
+      }
+     },
+     {
+      "id": 43,
+      "title": "KesherAI#43 Offline maps for travel",
+      "topic": "Offline maps for travel",
+      "state": "working",
+      "agent": "B",
+      "since": {
+       "$agoMs": "15m"
+      },
+      "until": {
+       "$inMs": "165m"
+      }
+     },
+     {
+      "id": 44,
+      "title": "KesherAI#44 Godot export presets",
+      "topic": "Godot export presets",
+      "state": "waiting"
+     },
+     {
+      "id": 45,
+      "title": "KesherAI#45 Plugin store reviews",
+      "topic": "Plugin store reviews",
+      "state": "paused"
+     },
+     {
+      "id": 46,
+      "title": "KesherAI#46 Sync with a shared mailbox",
+      "topic": "Sync with a shared mailbox",
+      "state": "held"
+     },
+     {
+      "id": 47,
+      "title": "KesherAI#47 ComfyUI node packs",
+      "topic": "ComfyUI node packs",
+      "state": "waiting"
+     }
+    ],
+    "removed": [
+     {
+      "id": 42,
+      "title": "KesherAI#42 Old idea"
+     }
+    ],
+    "prompts": [
+     {
+      "agent": "A",
+      "prompt": "Schedule this task: run it every 2 hours (Israel time). Title each chat exactly: KesherAI agent A. Then: call the KesherAI connector tool kesher_next_research with agent \"A\". If it returns a prompt, do that research fully and submit it with kesher_submit_research (with its research_id and agent \"A\"). If it returns idle, reply only \"idle\"."
+     },
+     {
+      "agent": "B",
+      "prompt": "Schedule this task: run it every 2 hours (Israel time). Title each chat exactly: KesherAI agent B. Then: call the KesherAI connector tool kesher_next_research with agent \"B\". If it returns a prompt, do that research fully and submit it with kesher_submit_research (with its research_id and agent \"B\"). If it returns idle, reply only \"idle\"."
+     },
+     {
+      "agent": "C",
+      "prompt": "Schedule this task: run it every 2 hours (Israel time). Title each chat exactly: KesherAI agent C. Then: call the KesherAI connector tool kesher_next_research with agent \"C\". If it returns a prompt, do that research fully and submit it with kesher_submit_research (with its research_id and agent \"C\"). If it returns idle, reply only \"idle\"."
+     },
+     {
+      "agent": "D",
+      "prompt": "Schedule this task: run it every 2 hours (Israel time). Title each chat exactly: KesherAI agent D. Then: call the KesherAI connector tool kesher_next_research with agent \"D\". If it returns a prompt, do that research fully and submit it with kesher_submit_research (with its research_id and agent \"D\"). If it returns idle, reply only \"idle\"."
+     }
+    ]
+   }
   }
  ],
  "boards": [
@@ -203,6 +340,92 @@
     },
     {
      "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "TasksResearchAgents",
+   "title": "משימות › מחקרים: סוכני מחקר A–D (פנוי / בעבודה על… מאז / נשלח לאחרונה, העתק פעולה מתוזמנת) ותור למחקר עם סידור, השהיה והוצאה",
+   "route": "#/task-inbox?research",
+   "height": {
+    "desktop": 2300,
+    "phone": 3600
+   },
+   "steps": [
+    {
+     "wait": ".research-agents"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "shot": ".research-agents"
+  },
+  {
+   "id": "TasksResearchAgentsOff",
+   "title": "משימות › מחקרים: סוכני מחקר כבויים, התור ריק — מה רואים לפני ההפעלה",
+   "route": "#/task-inbox?research",
+   "height": {
+    "desktop": 1300,
+    "phone": 1900
+   },
+   "steps": [
+    {
+     "wait": ".research-agents"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "shot": ".research-agents",
+   "mocks": [
+    {
+     "url": "**/api/gemini-reader/agents",
+     "method": "GET",
+     "json": {
+      "on": false,
+      "agents": 4,
+      "leaseHours": 3,
+      "everyHours": 2,
+      "slots": [
+       {
+        "agent": "A",
+        "state": "idle"
+       },
+       {
+        "agent": "B",
+        "state": "idle"
+       },
+       {
+        "agent": "C",
+        "state": "idle"
+       },
+       {
+        "agent": "D",
+        "state": "idle"
+       }
+      ],
+      "queue": [],
+      "removed": [],
+      "prompts": [
+       {
+        "agent": "A",
+        "prompt": "Schedule this task: run it every 2 hours (Israel time). Title each chat exactly: KesherAI agent A. Then: call the KesherAI connector tool kesher_next_research with agent \"A\". If it returns a prompt, do that research fully and submit it with kesher_submit_research (with its research_id and agent \"A\"). If it returns idle, reply only \"idle\"."
+       },
+       {
+        "agent": "B",
+        "prompt": "Schedule this task: run it every 2 hours (Israel time). Title each chat exactly: KesherAI agent B. Then: call the KesherAI connector tool kesher_next_research with agent \"B\". If it returns a prompt, do that research fully and submit it with kesher_submit_research (with its research_id and agent \"B\"). If it returns idle, reply only \"idle\"."
+       },
+       {
+        "agent": "C",
+        "prompt": "Schedule this task: run it every 2 hours (Israel time). Title each chat exactly: KesherAI agent C. Then: call the KesherAI connector tool kesher_next_research with agent \"C\". If it returns a prompt, do that research fully and submit it with kesher_submit_research (with its research_id and agent \"C\"). If it returns idle, reply only \"idle\"."
+       },
+       {
+        "agent": "D",
+        "prompt": "Schedule this task: run it every 2 hours (Israel time). Title each chat exactly: KesherAI agent D. Then: call the KesherAI connector tool kesher_next_research with agent \"D\". If it returns a prompt, do that research fully and submit it with kesher_submit_research (with its research_id and agent \"D\"). If it returns idle, reply only \"idle\"."
+       }
+      ]
+     }
     }
    ]
   },

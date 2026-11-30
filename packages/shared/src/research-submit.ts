@@ -49,6 +49,10 @@ export interface ResearchSubmission {
   sources: Array<{ title: string; url: string }>;
   tasks: ResearchTaskIn[];
   language_and_weight?: string;
+  /** The research agents' prompt id (`kesher_next_research`), to close its lease (research-agents.ts). */
+  research_id?: string;
+  /** The research agent's letter (A–H) that pulled it. */
+  agent?: string;
 }
 
 /** The MCP tool's input schema (JSON Schema), with the limits above. */
@@ -75,6 +79,8 @@ export const RESEARCH_INPUT_SCHEMA = {
       },
     },
     language_and_weight: { type: "string", description: "Optional: for each part, the language or runtime that runs fastest and lightest on the PC, the gain, the cost and what to measure first.", maxLength: RESEARCH_LIMITS.weightChars },
+    research_id: { type: "string", description: "Only when kesher_next_research gave the prompt: its research_id.", maxLength: 64 },
+    agent: { type: "string", description: "Only when kesher_next_research gave the prompt: the agent letter (A-H) that asked for it.", maxLength: 1 },
   },
   required: ["title", "report_markdown", "sources", "tasks"],
   additionalProperties: false,
@@ -109,7 +115,7 @@ export function parseResearchSubmission(x: unknown): { ok: true; value: Research
   const bad = (error: string) => ({ ok: false as const, error });
   if (!x || typeof x !== "object" || Array.isArray(x)) return bad("The arguments must be an object.");
   const a = x as Record<string, unknown>;
-  const known = new Set(["title", "report_markdown", "sources", "tasks", "language_and_weight"]);
+  const known = new Set(["title", "report_markdown", "sources", "tasks", "language_and_weight", "research_id", "agent"]);
   const extra = Object.keys(a).find((k) => !known.has(k));
   if (extra) return bad(`Unknown field "${extra.slice(0, 40)}".`);
   if (typeof a.title !== "string" || !line(a.title)) return bad("title is needed (a short text).");
@@ -145,9 +151,12 @@ export function parseResearchSubmission(x: unknown): { ok: true; value: Research
     if (a.language_and_weight.length > RESEARCH_LIMITS.weightChars) return bad(`language_and_weight is longer than ${RESEARCH_LIMITS.weightChars} characters.`);
     weight = a.language_and_weight.replace(CONTROL, " ").trim() || undefined;
   }
+  if (a.research_id !== undefined && (typeof a.research_id !== "string" || !/^[\w-]{1,64}$/.test(a.research_id))) return bad("research_id must be the id kesher_next_research gave.");
+  if (a.agent !== undefined && (typeof a.agent !== "string" || !/^[A-Ha-h]$/.test(a.agent.trim()))) return bad("agent must be one letter, A to H.");
+  const lease = { ...(typeof a.research_id === "string" ? { research_id: a.research_id } : {}), ...(typeof a.agent === "string" ? { agent: a.agent.trim().toUpperCase() } : {}) };
   return {
     ok: true,
-    value: { title: line(a.title), report_markdown: a.report_markdown.replace(CONTROL, " ").trim(), sources, tasks, ...(weight ? { language_and_weight: weight } : {}) },
+    value: { title: line(a.title), report_markdown: a.report_markdown.replace(CONTROL, " ").trim(), sources, tasks, ...(weight ? { language_and_weight: weight } : {}), ...lease },
   };
 }
 

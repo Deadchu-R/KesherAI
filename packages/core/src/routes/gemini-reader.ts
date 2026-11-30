@@ -103,6 +103,16 @@ export async function geminiReaderRoutes(app: FastifyInstance, reader: GeminiRea
       return reply.code(400).send({ error: (e as Error).message });
     }
   });
+  // The research queue and its agents (docs/GEMINI_MCP.md, "Research agents"): the "Agents" card and "תור למחקר".
+  app.get("/api/gemini-reader/agents", async () => reader.agentQueue());
+  app.put<{ Body: unknown }>("/api/gemini-reader/agents", async (req) => reader.configureAgents(req.body));
+  app.post<{ Body: { id?: unknown; action?: unknown } }>("/api/gemini-reader/queue", async (req, reply) => {
+    try {
+      return await reader.queueAction(req.body?.id, req.body?.action);
+    } catch (e) {
+      return reply.code(400).send({ error: (e as Error).message });
+    }
+  });
   // "Read from here" for one standing chat: the next read only marks its page read.
   app.post<{ Params: { id: string } }>("/api/gemini-reader/standing/:id/from-here", async (req, reply) => {
     try {

@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { appendFile, mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
-import { researchKey, type ResearchSubmission } from "@kesher/shared";
+import { agentLetters, findLeaks, looksFakeKey, parseLeaseEvents, randomB64url, researchKey, schedulePrompt, type ResearchOutbox, type ResearchSubmission } from "@kesher/shared";
+import { agentSlots, applyLeaseEvents, buildOutbox, cleanQueue, itemState, queueAct, queueOrder, QUEUE_DEFAULTS, type AgentSlot, type QueueAction, type QueueItemState, type QueueSaved, type WaitingPrompt } from "./research-queue.js";
 import { askJson } from "./ask-json.js";
 import { slugOf } from "./task-inbox.js";
 import { deleteHints, libraryEntry, nextPrompt, promptIdOf, promptStatus, reportParts, reportTasks, researchQueuePlan, withSchedule, type ChatRecord, type DeleteHint, type PromptStatus, type QueuePlanItem, type ReportLinks, type ReportTask } from "./research-status.js";
@@ -183,6 +184,8 @@ interface ReaderSaved {
   mega?: Record<string, MegaMemo | "from-here">;
   /** What the research notifications already told (research-notify.ts). */
   notes?: NoteState;
+  /** The research queue and its agents (research-queue.ts; docs/GEMINI_MCP.md, "Research agents"). */
+  queue?: QueueSaved;
 }
 
 /** What the settings card and the chat page show. */
@@ -1015,6 +1018,28 @@ export interface ReaderDeps {
   queue?: (items: readonly QueuePlanItem[], source?: string) => Promise<string[]>;
   /** The titles already in the task inbox (for the fuzzy de-duplication). */
   inboxTitles?: () => Promise<string[]>;
+  /**
+   * The research queue changed (a prompt made, done or moved, the agents' settings, a lease event): the hub client
+   * publishes the outbox again ({@link GeminiReader.researchOutbox}) if it differs from the last one.
+   */
+  agentsChanged?: () => void;
+  /** The privacy scan for the outbox (true: the text holds something private). Default: shared `findLeaks` alone. */
+  leaks?: (text: string) => boolean;
+}
+
+/** What the research tab's "Agents" card and "תור למחקר" show. */
+export interface AgentQueueView {
+  on: boolean;
+  agents: number;
+  leaseHours: number;
+  everyHours: number;
+  slots: AgentSlot[];
+  /** The queue in order, with each item's state and its agent when one works on it. */
+  queue: Array<{ id: number; title: string; topic: string; state: QueueItemState; agent?: string; since?: number; until?: number }>;
+  /** Prompts the owner removed from the queue (they can be put back). */
+  removed: Array<{ id: number; title: string }>;
+  /** Each agent's fixed scheduled-action prompt, to paste into Gemini once. */
+  prompts: Array<{ agent: string; prompt: string }>;
 }
 
 /** A Gemini tab the reader drives (see {@link ReaderDeps.open}). Every action answers with the page read after it. */
@@ -1101,7 +1126,7 @@ export class GeminiReader {
     this.loaded = true;
     try {
       const raw = JSON.parse(await readFile(this.d.file, "utf8")) as Partial<ReaderSaved>;
-      this.saved = { ...this.saved, ...raw, settings: cleanSettings(raw.settings), chats: raw.chats && typeof raw.chats === "object" ? raw.chats : {}, requests: raw.requests && typeof raw.requests === "object" ? raw.requests : {}, probed: raw.probed && typeof raw.probed === "object" ? raw.probed : {}, counter: Number(raw.counter) || 0, results: Array.isArray(raw.results) ? raw.results.slice(-10) : [], submitted: Array.isArray(raw.submitted) ? raw.submitted.filter((k): k is string => typeof k === "string").slice(-100) : [], reportHashes: Array.isArray(raw.reportHashes) ? raw.reportHashes.filter((k): k is string => typeof k === "string").slice(-20) : [] };
+      this.saved = { ...this.saved, ...raw, settings: cleanSettings(raw.settings), chats: raw.chats && typeof raw.chats === "object" ? raw.chats : {}, requests: raw.requests && typeof raw.requests === "object" ? raw.requests : {}, probed: raw.probed && typeof raw.probed === "object" ? raw.probed : {}, counter: Number(raw.counter) || 0, results: Array.isArray(raw.results) ? raw.results.slice(-10) : [], submitted: Array.isArray(raw.submitted) ? raw.submitted.filter((k): k is string => typeof k === "string").slice(-100) : [], reportHashes: Array.isArray(raw.reportHashes) ? raw.reportHashes.filter((k): k is string => typeof k === "string").slice(-20) : [], ...(raw.queue ? { queue: cleanQueue(raw.queue) } : {}) };
     } catch {
       // No file yet (or a damaged one): the defaults.
     }
@@ -1156,6 +1181,7 @@ export class GeminiReader {
     // Done requests are forgotten after 200; the counter never goes back.
     if (ids.length > 200) for (const k of ids.filter((k) => this.saved.requests[k]!.status === "done").slice(0, ids.length - 200)) delete this.saved.requests[k];
     await this.save();
+    this.d.agentsChanged?.();
     return { id, ...made };
   }
 
@@ -1379,7 +1405,11 @@ export class GeminiReader {
    * @returns The state after the run.
    */
   runNow(): Promise<ReaderView> {
-    this.current ??= this.run().finally(() => (this.current = undefined));
+    this.current ??= this.run().finally(() => {
+      this.current = undefined;
+      // A read may have finished queued prompts: the agents' outbox follows.
+      this.d.agentsChanged?.();
+    });
     return this.current;
   }
 
@@ -1970,6 +2000,7 @@ export class GeminiReader {
   submitted(sub: ResearchSubmission): Promise<{ saved: boolean; title: string; file?: string }> {
     const job = this.submitChain.then(() => this.saveSubmitted(sub));
     this.submitChain = job.catch(() => undefined);
+    void job.then(() => this.d.agentsChanged?.(), () => undefined);
     return job;
   }
 
@@ -1982,6 +2013,9 @@ export class GeminiReader {
     const tasks = submissionTasks(sub);
     const title = await this.saveResearch(scrub(sub.title), submissionText(sub), new AbortController().signal, { tasks, raw: sub.tasks.map((t): ReportTask => ({ size: t.size, title: scrub(t.task).slice(0, 300), check: scrub(t.done_check).slice(0, 300) })), links: sub.sources.slice(0, 5).map((x) => x.url), via: "connector" });
     const file = this.saved.results.at(-1)?.file;
+    // A research agent's report names its prompt by research_id too (even when Gemini changed the title).
+    const req = sub.research_id && /^\d{1,9}$/.test(sub.research_id) ? this.saved.requests[sub.research_id] : undefined;
+    if (req && req.status !== "done") Object.assign(req, { status: "done" as const, ...(file ? { file } : {}) });
     this.saved.submitted = [...(this.saved.submitted ?? []), key].slice(-100);
     this.saved.connector = { lastAt: this.now(), count: (this.saved.connector?.count ?? 0) + 1, lastTitle: title };
     await this.save();
@@ -2043,6 +2077,125 @@ export class GeminiReader {
     if (!/^[\w-]{1,64}$/.test(id)) throw new Error("No such chat.");
     (this.saved.mega ??= {})[id] = "from-here";
     await this.save();
+  }
+
+  // ---- the research queue and its agents (research-queue.ts; docs/GEMINI_MCP.md, "Research agents") ----
+
+  private queueState(): QueueSaved {
+    return this.saved.queue ?? cleanQueue(QUEUE_DEFAULTS);
+  }
+
+  /** The common output rule every queued prompt ends with (the project's GEMINI_RESEARCH_PROMPTS.md, else the default). */
+  private async outputRule(): Promise<string> {
+    const lay = this.layout(await this.target());
+    return outputRuleFrom(await readFile(join(dirname(lay.log), "GEMINI_RESEARCH_PROMPTS.md"), "utf8").catch(() => "")).trim().slice(0, 3000) || DEFAULT_OUTPUT_RULE;
+  }
+
+  /** The waiting research prompts (not sent anywhere, not done), each with its own text (without the output rule). */
+  private async waitingPrompts(): Promise<Array<WaitingPrompt & { topic: string }>> {
+    const chats = await this.chatRecords();
+    return Object.values(this.saved.requests)
+      .filter((r) => r.kind === "research" && this.statusOf(r, chats) === "not-sent")
+      .map((r) => ({ id: r.id, title: r.title, topic: r.topic, prompt: `${r.title}\n\nResearch topic: ${r.topic}\n\nContext: ${KESHER_CONTEXT}` }));
+  }
+
+  private leaks(text: string): boolean {
+    if (this.d.leaks) return this.d.leaks(text);
+    return findLeaks(text).some((h) => !(h.kind === "key" && looksFakeKey(text.slice(h.start, h.end))));
+  }
+
+  /** @returns The research tab's "Agents" card and queue. */
+  async agentQueue(): Promise<AgentQueueView> {
+    await this.load();
+    const q = this.queueState();
+    const waiting = await this.waitingPrompts();
+    const queue = queueOrder(q, waiting);
+    const { held } = buildOutbox({ ...q, on: true }, queue, "", (t) => this.leaks(t), "x", this.now());
+    const now = this.now();
+    const removed = new Set(q.removed);
+    return {
+      on: q.on,
+      agents: q.agents,
+      leaseHours: q.leaseHours,
+      everyHours: q.everyHours,
+      slots: agentSlots(q, now),
+      queue: queue.map((w) => {
+        const l = q.leases[String(w.id)];
+        const state = itemState(q, w.id, held, now);
+        return { id: w.id, title: w.title, topic: w.topic, state, ...(state === "working" && l ? { agent: l.agent, since: l.at, until: l.until } : {}) };
+      }),
+      removed: waiting.filter((w) => removed.has(w.id)).map((w) => ({ id: w.id, title: w.title })),
+      prompts: agentLetters(q.agents).map((agent) => ({ agent, prompt: schedulePrompt(agent, q.everyHours) })),
+    };
+  }
+
+  /**
+   * The agents' settings: on/off, how many (1–8), lease hours (1–24), how often their scheduled actions run.
+   *
+   * @param input - The fields to change.
+   */
+  async configureAgents(input: unknown): Promise<AgentQueueView> {
+    await this.load();
+    const o = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
+    const q = this.queueState();
+    this.saved.queue = cleanQueue({ ...q, ...(typeof o.on === "boolean" ? { on: o.on } : {}), ...(o.agents !== undefined ? { agents: Number(o.agents) } : {}), ...(o.leaseHours !== undefined ? { leaseHours: Number(o.leaseHours) } : {}), ...(o.everyHours !== undefined ? { everyHours: Number(o.everyHours) } : {}) });
+    await this.save();
+    this.d.agentsChanged?.();
+    return this.agentQueue();
+  }
+
+  /**
+   * One queue action on a waiting prompt (move up/down/top, pause, resume, remove, restore).
+   *
+   * @param id - The prompt id.
+   * @param action - What to do.
+   */
+  async queueAction(id: unknown, action: unknown): Promise<AgentQueueView> {
+    await this.load();
+    const n = Number(id);
+    const acts: QueueAction[] = ["up", "down", "top", "pause", "resume", "remove", "restore"];
+    if (!acts.includes(action as QueueAction)) throw new Error(`action must be one of ${acts.join(", ")}.`);
+    if (!Number.isInteger(n) || !this.saved.requests[String(n)]) throw new Error("No such prompt.");
+    const q = this.queueState();
+    const current = queueOrder(q, await this.waitingPrompts()).map((w) => w.id);
+    this.saved.queue = queueAct(q, current, n, action as QueueAction);
+    await this.save();
+    this.d.agentsChanged?.();
+    return this.agentQueue();
+  }
+
+  /**
+   * The outbox to publish to the hub: the first unpaused queue items that pass the privacy scan (empty while the agents
+   * are off). The hub client sends it only when it differs from the last one.
+   */
+  async researchOutbox(): Promise<ResearchOutbox> {
+    await this.load();
+    const q = this.queueState();
+    const queue = queueOrder(q, await this.waitingPrompts());
+    const r = buildOutbox(q, queue, `Output rule: ${await this.outputRule()}`, (t) => this.leaks(t), randomB64url(9), this.now());
+    if (r.held.length) this.d.log?.(`research agents: ${r.held.length} prompt(s) held back by the privacy scan`);
+    return r.outbox;
+  }
+
+  /**
+   * The hub's lease events (sealed `research_lease`): who works on what, what was submitted; notes when an agent
+   * finished and when the queue is empty.
+   *
+   * @param raw - The events (checked here again).
+   */
+  async leaseEvents(raw: unknown): Promise<void> {
+    const events = parseLeaseEvents(raw);
+    if (!events.length) return;
+    await this.load();
+    const waiting = await this.waitingPrompts();
+    const now = this.now();
+    // Queue items an agent could still take: not paused, not leased now.
+    const left = (q: QueueSaved) => queueOrder(q, waiting).filter((w) => !q.paused.includes(w.id) && !((q.leases[String(w.id)]?.until ?? 0) > now)).length;
+    const r = applyLeaseEvents(this.queueState(), events, left);
+    this.saved.queue = r.queue;
+    await this.save();
+    for (const n of r.notes) this.tell(n);
+    if (events.some((e) => e.event === "done")) this.d.agentsChanged?.();
   }
 
   /** Sends a research note, unless the research tab's toggle turned them off. */

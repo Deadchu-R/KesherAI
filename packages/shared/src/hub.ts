@@ -15,3 +15,4 @@ export * from "./hub-sync.js";
 export * from "./hub-work.js";
 export * from "./research-submit.js";
 export * from "./design-submit.js";
+export * from "./research-agents.js";

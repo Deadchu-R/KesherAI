@@ -11,6 +11,8 @@
  * chat's last prompts are read per run.
  *
  * Design prompt (30.11): a prompt for a Gemini screen design with KesherAI's design rules (GeminiDesigns.tsx).
+ *
+ * Research agents and the research queue (30.11, ResearchAgents.tsx): recurring Gemini chats pull the queue's prompts.
  */
 import { useEffect, useState } from "react";
 import { api } from "../api";
@@ -20,6 +22,7 @@ import { openInBrowser } from "../open-in-browser";
 import { refreshResearchWaiting } from "../research-waiting";
 import { MadeTasks, type MadeTask } from "./ResearchLibraryPage";
 import { DesignPromptCard } from "./GeminiDesigns";
+import { ResearchAgents } from "./ResearchAgents";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -188,6 +191,8 @@ export function ResearchTab() {
       </div>
 
       <DesignPromptCard />
+
+      <ResearchAgents />
 
       <h2>{L("ממתינים למחקר", "Waiting for research")} ({waiting.length})</h2>
       {!prompts && <p className="muted">{L("טוען…", "Loading…")}</p>}

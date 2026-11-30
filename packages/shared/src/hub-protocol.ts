@@ -15,6 +15,10 @@ import { cleanRelayKeys, type RelayKeys } from "./relay-keys.js";
 import { cleanProviderQuotas, type ProviderQuota } from "./provider-quotas.js";
 import { parseTaskChatAnswer, parseTaskChatAsk, type TaskChatAnswer, type TaskChatAsk } from "./hub-task-chat.js";
 import { RESEARCH_LIMITS } from "./research-submit.js";
+import { parseLeaseEvents, type LeaseEvent } from "./research-agents.js";
+
+/** The most parts one research agents' outbox may take (research-agents.ts; 10 prompts fit in far fewer). */
+export const OUTBOX_PARTS = 8;
 import { parseConnectorAnswer, parseConnectorQuery, type ConnectorAnswer, type ConnectorQuery } from "./hub-connector.js";
 
 /** The protocol version every frame and envelope carries. */
@@ -95,9 +99,9 @@ export function cleanDeviceKind(x: unknown): HubDeviceKind {
 }
 
 /** What a sealed envelope carries (the hub routes by this; the content stays sealed). */
-export type SealedKind = "task" | "progress" | "result" | "cancel" | "approval_request" | "approval_answer" | "cloud" | "cloud_started" | "agent_event" | "inbox_task" | "approvals" | "command" | "command_result" | "ask_note" | "board" | "relays" | "quotas" | "claude_work" | "connector_query" | "connector_answer" | "taskchat" | "taskchat_answer" | "research_part";
+export type SealedKind = "task" | "progress" | "result" | "cancel" | "approval_request" | "approval_answer" | "cloud" | "cloud_started" | "agent_event" | "inbox_task" | "approvals" | "command" | "command_result" | "ask_note" | "board" | "relays" | "quotas" | "claude_work" | "connector_query" | "connector_answer" | "taskchat" | "taskchat_answer" | "research_part" | "research_outbox" | "research_lease";
 
-const SEALED_KINDS: readonly SealedKind[] = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "relays", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer", "research_part"];
+const SEALED_KINDS: readonly SealedKind[] = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "relays", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer", "research_part", "research_outbox", "research_lease"];
 
 /** A message the hub relays without reading: `ct` is AES-GCM under a key only the two devices can derive. */
 export interface SealedEnvelope {
@@ -297,7 +301,14 @@ export type SealedBody =
    * Hub to the PC that made the Gemini connector address: one part of a research submission (research-submit.ts),
    * packed and cut so each part fits one envelope. `subId` ties the parts together; `part` counts from 0.
    */
-  | { type: "research_part"; subId: string; part: number; parts: number; data: string };
+  | { type: "research_part"; subId: string; part: number; parts: number; data: string }
+  /**
+   * The PC that made the Gemini connector to the hub (sealed to the hub's own key): one part of its research agents'
+   * outbox (research-agents.ts: the next prompts it chose to share, packed like `research_part`). `rev` ties the parts.
+   */
+  | { type: "research_outbox"; rev: string; part: number; parts: number; data: string }
+  /** Hub to that PC: what the research agents did with the outbox (leased, expired, done, idle); queued while it is off. */
+  | { type: "research_lease"; events: LeaseEvent[] };
 
 /**
  * One ask as the phone's notification shows it, with the answer it needs: Run / Not now (`run`, an Antigravity Run
@@ -560,6 +571,8 @@ export const BODY_FOR_KIND: Record<SealedKind, SealedBody["type"]> = {
   taskchat: "taskchat",
   taskchat_answer: "taskchat_answer",
   research_part: "research_part",
+  research_outbox: "research_outbox",
+  research_lease: "research_lease",
 };
 
 const ID = /^[\w-]{1,64}$/;
@@ -817,6 +830,16 @@ export function parseSealedBody(x: unknown, kind: SealedKind): SealedBody | null
       if (typeof b.data !== "string" || !b.data || b.data.length > RESEARCH_LIMITS.partChars || !B64URL.test(b.data)) return null;
       return { type: "research_part", subId: b.subId, part, parts, data: b.data };
     }
+    case "research_outbox": {
+      const parts = b.parts;
+      const part = b.part;
+      if (!isHubId(b.rev) || typeof parts !== "number" || !Number.isInteger(parts) || parts < 1 || parts > OUTBOX_PARTS) return null;
+      if (typeof part !== "number" || !Number.isInteger(part) || part < 0 || part >= parts) return null;
+      if (typeof b.data !== "string" || !b.data || b.data.length > RESEARCH_LIMITS.partChars || !B64URL.test(b.data)) return null;
+      return { type: "research_outbox", rev: b.rev, part, parts, data: b.data };
+    }
+    case "research_lease":
+      return Array.isArray(b.events) ? { type: "research_lease", events: parseLeaseEvents(b.events) } : null;
     case "connector_query": {
       const q = parseConnectorQuery(b);
       return q ? { type: "connector_query", ...q } : null;

@@ -2,7 +2,7 @@
 
 Gemini (gemini.google.com) can use custom remote MCP servers ("Connect to an MCP server"). KesherAI's Kesher Cloud hub
 gives Gemini its own small address with **two submit-only tools**: `kesher_submit_research` and `kesher_submit_design`
-(screen designs, see "Designs" below). A Gemini research chat calls it when
+(screen designs, see "Designs" below), plus `kesher_next_research` for the research agents (see "Research agents"). A Gemini research chat calls it when
 it is done, and the result arrives on the PC: no more reading Gemini's page for it (the research reader still works for
 chats that do not call the tool).
 
@@ -82,14 +82,74 @@ Code: packages/shared/src/design-submit.ts (schema, sanitizer, packing, prompt),
 apps/web/src/pages/GeminiDesigns.tsx. Boards: tools/design/scenarios/gemini-designs.json. The hub must be deployed
 again for the new tool to appear in Gemini (if "Available actions" still shows one tool, refresh the connector in Gemini's settings).
 
+## Research agents (Gemini scheduled chats pull from KesherAI's queue, Roee 30.11)
+
+Up to 8 recurring Gemini scheduled actions ("KesherAI agent A" … "H", 4 by default) do the research with no input
+from Roee: every run calls `kesher_next_research({agent})`, researches the prompt it gets, sends it back with
+`kesher_submit_research` (with its `research_id` and `agent`) and stops. KesherAI keeps the queue.
+
+**Set up (once):** Tasks › Research › **Gemini research agents** (סוכני מחקר ב-Gemini): tick "Hand research to the
+agents", pick how many agents, how often they run and the lease hours. For each agent press **Copy scheduled action**
+and paste it into a new Gemini chat with the KesherAI connector on (it says: "Schedule this task: run it every 2 hours
+(Israel time). Title each chat exactly: KesherAI agent A. Then: call the KesherAI connector tool kesher_next_research
+with agent "A". If it returns a prompt, do that research fully and submit it with kesher_submit_research (with its
+research_id and agent "A"). If it returns idle, reply only "idle"."). The connector must be refreshed in Gemini's
+settings once so "Available actions" shows the third tool.
+
+**The queue (תור למחקר):** every waiting research prompt of the Research tab ("New research", a work-list item's
+"Research prompt") is in it: the owner's order first, the rest oldest first. ⤒ ▲ ▼ move, ⏸ pauses, ✕ removes (put back
+under "Removed from the queue"). A prompt copied by hand, scheduled, or copied in a batch is "sent" and leaves the queue
+(a standing chat answers it); a plan prompt never enters it. Each item shows waiting / paused / working (agent, until) /
+held by the privacy scan.
+
+**How it flows:** the hub cannot read the PC's queue (sealed end to end), so the PC publishes an **outbox**
+(research-queue.ts `buildOutbox`): the first 10 unpaused prompts, each one's own text plus the common output rule once,
+packed like a submission and sealed to the hub's own key (`research_outbox`, only from the PC that made the Gemini
+connector; another device's outbox is refused). Every prompt and the rule first pass the privacy scan (shared
+leak-guard.ts `findLeaks` with this computer's names and the "never send" list); a hit holds that prompt back. It is sent
+again when the queue changes (a new prompt, a move, a saved report, a lease event, the agents' settings) and on every new
+link. While the agents are off the outbox is empty, so every agent answers "idle". The hub keeps the outbox (the
+prompt texts KesherAI chose to publish; they come from the research tab, never from a chat), the leases and the last 100
+done ids; making the connector again or revoking it clears them.
+
+`kesher_next_research({agent})` (shared research-agents.ts `pullNext`) answers `{id, title, prompt, until}`: the prompt,
+the common ending, and "call kesher_submit_research once with the title exactly …, research_id … and agent …". The
+prompt is **leased** to that agent for the lease hours (default 3); the same agent gets the same prompt again until it
+submits (one lease per agent); an expired lease returns the prompt to the queue. `{idle: true}` when nothing waits.
+`kesher_submit_research` with `research_id` closes the lease (`closeLease`): a live lease of another agent cannot be
+closed ("leased to agent A"), and a leased prompt must name its agent. A done id is never handed out again, even before
+the PC's next outbox. Every change (leased, expired, done, idle) is sealed back to the PC as `research_lease` (queued
+while it is off); the PC shows each slot as idle / working on <title> since <time> / last submitted, and the research
+notifications tell "Research agent A finished" and "Research queue is empty" (once until something waits again). The
+report itself arrives as any submission does; its `research_id` marks its prompt done even if Gemini changed the title.
+
+**Limits:** agent letters A–H within the configured count (anything else is a tool error), only the `agent` field,
+30 pulls an hour for all agents together, outbox at most 10 prompts of 6,000 characters and an ending of 4,000.
+
+**Fallback (not built):** if Gemini's scheduled actions cannot call custom MCP tools, the queue can be a Google Drive
+file instead: the PC writes the outbox as a Doc in the owner's Drive (drive-sync.ts already syncs there), each agent's
+scheduled prompt says "open the KesherAI research queue doc, take the first line not marked taken, mark it 'taken by
+agent A <time>', research it", and the report still comes back through `kesher_submit_research` or the reader. Leases
+then live in the doc (weaker: no stealing protection, no rate limit).
+
+Code: packages/shared/src/research-agents.ts (outbox, leases, prompts), hub-protocol.ts (`research_outbox`,
+`research_lease`), apps/hub/src/hub.ts (`researchOutbox`, `nextResearch`, `submitResearch`), mcp.ts
+(`kesher_next_research`); packages/core/src/research-queue.ts (queue order, actions, outbox, lease events, slots),
+gemini-reader.ts (`agentQueue`, `configureAgents`, `queueAction`, `researchOutbox`, `leaseEvents`), hub-client.ts
+(`pushResearchOutbox`), routes/gemini-reader.ts (`/api/gemini-reader/agents`, `/api/gemini-reader/queue`);
+apps/web/src/pages/ResearchAgents.tsx. Tests: shared research-agents.test.ts, core research-queue.test.ts, the agent
+cases in apps/hub/src/gemini-connector.test.ts. Boards: tools/design/scenarios/research-tab.json (TasksResearchAgents,
+TasksResearchAgentsOff).
+
 ## Safety
 
-- **Scope:** the Gemini address lists its two submit tools; any other tool name is "Unknown tool" and any other method "Method not
+- **Scope:** the Gemini address lists its two submit tools and `kesher_next_research` (it only hands out prompt texts the
+  PC published to its outbox); any other tool name is "Unknown tool" and any other method "Method not
   found". Its secret is not an OAuth token: on `/mcp` (Claude's connector) it gets 401. A wrong or revoked secret gets a
   plain 404. (Gemini also supports OAuth with dynamic registration, but that would give the full `hub` scope; the
   secret address is narrower and needs no sign-in.)
 - **The secret:** made by the hub (32 random bytes), shown to the PC once, kept only as a SHA-256 hash. Keep the address
-  like a password. Who has it can only send research text and design pages (shown only as pictures or in a sandbox); New address / Revoke ends it at once.
+  like a password. Who has it can only send research text and design pages (shown only as pictures or in a sandbox) and take the queued research prompts (30 an hour); New address / Revoke ends it at once.
 - **End to end:** the hub sees the submission in plain form only in memory, for that one call (as `send_task`). It packs
   it (gzip), cuts it into parts and seals every part with its own key to the PC that made the address; the parts wait in
   the hub's queue up to 7 days while the PC is off. The hub keeps only a count, a time and the last 50 dedupe hashes.

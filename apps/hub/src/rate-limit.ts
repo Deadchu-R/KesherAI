@@ -31,6 +31,8 @@ export const LIMITS = {
   mcp: { burst: 120, perMs: 60_000 },
   /** The connector's sealed questions to a PC (hub-connector.ts), per connection: 30 a minute (the PC has its own 30). */
   connectorAsk: { burst: 30, perMs: 60_000 },
+  /** The Gemini connector's `kesher_next_research` (research agents, all together): 30 an hour. */
+  researchPull: { burst: 30, perMs: 3_600_000 },
 } as const satisfies Record<string, Limit>;
 
 /** Buckets by key ("signIn:<ip hash>", "task:<device id>"). */

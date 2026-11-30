@@ -22,8 +22,9 @@ import { readFile, writeFile } from "node:fs/promises";
 import { ensureMemoryWatchdog } from "./memory-watchdog.js";
 import { BUILT_IN_FACTORIES, ProviderRegistry } from "@kesher/providers";
 import { DownloadManager } from "@kesher/downloads";
-import { ASSIGN_CHOICES, beaconSecret, branding, buildProviderQuotas, features, helperHandoff, parseWorkList, ROUTER_MODEL } from "@kesher/shared";
+import { ASSIGN_CHOICES, beaconSecret, branding, buildProviderQuotas, features, findLeaks, looksFakeKey, helperHandoff, parseWorkList, ROUTER_MODEL } from "@kesher/shared";
 import type { HelperRunInfo } from "@kesher/shared";
+import { privacyContext } from "./privacy-guard.js";
 import { saveConfig } from "./config.js";
 import { AssetStore } from "./assets.js";
 import { PluginHost } from "./plugins.js";
@@ -846,6 +847,10 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     unrecord: (sources) => taskInbox.dropResearch(sources),
     queue: async (items, source) => (await taskInbox.addResearchTasks(items, source)).map((t) => t.id),
     inboxTitles: async () => (await taskInbox.list()).filter((t) => t.kind !== "research" || t.status !== "done").map((t) => t.title),
+    // The research agents' outbox (docs/GEMINI_MCP.md, "Research agents"): published again when the queue changes, and
+    // every prompt passes the privacy scan (with this computer's names and the "never send" list) before it goes.
+    agentsChanged: () => void services.hub?.pushResearchOutbox().catch(() => undefined),
+    leaks: (text) => findLeaks(text, privacyContext().ctx).some((h) => !(h.kind === "key" && looksFakeKey(text.slice(h.start, h.end)))),
     log: (line) => console.info(`[gemini-reader] ${line}`),
   });
   services.geminiReader = geminiReader;
@@ -1061,6 +1066,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     research: (sub) => geminiReader.submitted(sub),
     // A screen design Gemini sent (kesher_submit_design): saved under design-proposals/ and rendered for review.
     design: async (d) => services.designProposals?.add(d),
+    // The research agents: the outbox the hub hands out, and its lease events back (gemini-reader.ts).
+    researchAgents: { outbox: () => geminiReader.researchOutbox(), leases: (events) => geminiReader.leaseEvents(events) },
     addTask: (t) => taskInbox.add(t.executor === "gemini" ? { ...t, kind: "research" } : t),
     // The connector's approval cards also need "let the connected app answer approval cards" (Settings › MCP server).
     allowApprovals: () => config.mcpServer.allowApprovals === true,

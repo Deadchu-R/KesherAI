@@ -23,6 +23,9 @@ import {
   exportPrivateJwk,
   fitApprovals,
   HUB_LIMITS,
+  packJson,
+  OUTBOX_PARTS,
+  type ResearchOutbox,
   generateHubKeys,
   importPrivateJwk,
   keyFingerprint,
@@ -210,6 +213,11 @@ export interface HubClientDeps {
    * sanitized again: saved under the data folder's design-proposals/ and rendered for review (design-proposals.ts).
    */
   design?: (d: DesignSubmission) => Promise<unknown>;
+  /**
+   * The research agents (docs/GEMINI_MCP.md, "Research agents"): `outbox` builds what the hub may hand out (the Gemini
+   * reader's `researchOutbox`), `leases` takes the hub's lease events (its `leaseEvents`).
+   */
+  researchAgents?: { outbox: () => Promise<ResearchOutbox>; leases: (events: unknown) => Promise<unknown> };
   /**
    * The hub's diagnostics (`GET /api/diag`), fetched after a failed connect and every 10 minutes while connected;
    * the app saves them to `logs/hub-diag.json` and the newest error to `main.log` (hub-diag.ts).
@@ -1279,6 +1287,8 @@ export class HubClient {
         void this.reportBoard().catch(() => undefined);
         void this.reportQuotas().catch(() => undefined);
         void this.reportClaudeWork().catch(() => undefined);
+        // The hub may have restarted or the outbox changed while away: publish it again.
+        void this.pushResearchOutbox(true).catch(() => undefined);
         // Each new link sends the relay keys again to the phones that are on (in case one lost its storage).
         this.relaysSent.clear();
         void this.sendRelays().catch(() => undefined);
@@ -1415,6 +1425,11 @@ export class HubClient {
         // Only the hub seals these (the Gemini connector); a relay never carries them.
         if (env.from !== "hub" || !fromHub) return ack();
         return this.takeResearchPart(env.id, body);
+      case "research_lease":
+        // The research agents' lease events, from the hub only (research-agents.ts).
+        if (env.from !== "hub" || !fromHub) return ack();
+        await this.deps.researchAgents?.leases(body.events).catch(() => undefined);
+        return ack();
       case "connector_query": {
         // Only the hub's own key opens this kind, and only through the hub's socket (a relay never carries it). The
         // desk refuses it while "Claude connector may read and run" is off; the answer goes to the hub only.
@@ -1520,6 +1535,33 @@ export class HubClient {
     const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
     const url = typeof d.url === "string" && /^https:\/\/[^\s]+\/mcp\/gemini\/[\w-]+$/.test(d.url) ? d.url : undefined;
     return { on: d.on === true, mine: d.mine === true, ...(num(d.createdAt) ? { createdAt: num(d.createdAt) } : {}), ...(num(d.lastAt) ? { lastAt: num(d.lastAt) } : {}), submissions: num(d.submissions) ?? 0, ...(url ? { url } : {}) };
+  }
+
+  /** The last outbox published (its content without rev and time), so an unchanged one is not sent again. */
+  private outboxSent = "";
+
+  /**
+   * Publishes the research agents' outbox to the hub (docs/GEMINI_MCP.md, "Research agents"): packed and cut like a
+   * Gemini submission, each part sealed to the hub's own key (the hub hands the prompts out, so it opens them). Sent
+   * only when it changed since the last one, unless `force` (a new link). The hub takes it only from the PC that made
+   * the Gemini connector.
+   *
+   * @param force - Send even when it did not change.
+   * @returns Whether it was sent.
+   */
+  async pushResearchOutbox(force = false): Promise<boolean> {
+    const make = this.deps.researchAgents?.outbox;
+    if (!make || !this.hubKey || !this.s.deviceId) return false;
+    const ob = await make();
+    const { rev: _rev, at: _at, ...content } = ob;
+    const sig = JSON.stringify(content);
+    if (!force && sig === this.outboxSent) return false;
+    const parts = await packJson(ob);
+    if (!parts || parts.length > OUTBOX_PARTS) return false;
+    let ok = true;
+    for (const [part, data] of parts.entries()) ok = (await this.sendSealed("hub", "research_outbox", { type: "research_outbox", rev: ob.rev, part, parts: parts.length, data }, 600)) && ok;
+    if (ok) this.outboxSent = sig;
+    return ok;
   }
 
   /** A task from the hub becomes a board item (once per task id), stored before the ack. */
