@@ -121,8 +121,30 @@ function isGeminiResource(value: string, resource: string): boolean {
 function geminiTargetOk(value: string | undefined | null, resource: string): boolean {
   if (!value) return true;
   const origin = new URL(resource).origin;
-  const trimmed = value.length > 1 && value.endsWith("/") ? value.slice(0, -1) : value;
-  return trimmed === origin || isGeminiResource(trimmed, resource);
+  let u: URL;
+  try {
+    u = new URL(value);
+  } catch {
+    return false;
+  }
+  if (u.origin !== origin) return false;
+  // The bare origin, /mcp/gemini or the exact secret address Gemini was given (any secret, a query or a trailing
+  // slash) all mean the Gemini connector.
+  const path = u.pathname.replace(/\/+$/, "");
+  const gem = new URL(geminiResource(resource)).pathname;
+  return path === "" || path === gem || path.startsWith(`${gem}/`);
+}
+
+/** The kind of `resource` a refused Gemini request sent, for the refusal text (never the secret itself). */
+function targetKind(value: string | undefined, resource: string): string {
+  if (!value) return "none";
+  try {
+    const u = new URL(value);
+    if (u.origin !== new URL(resource).origin) return "another server";
+    return u.pathname.split("/").slice(0, 3).join("/") || "/";
+  } catch {
+    return "not a URL";
+  }
 }
 
 /** Whether a Gemini client's `scope` explicitly asks for the full connector (other unknown scopes are ignored). */
@@ -346,7 +368,7 @@ export class ConnectorAuth {
     if (audience === "gemini") {
       // Gemini's relay: only the research inbox. No resource, the bare origin or an unknown scope all default to the
       // Gemini connector with GEMINI_SCOPE; only an explicit ask for /mcp (or another resource) or `hub` is refused.
-      if (!geminiTargetOk(target, resource)) return back("invalid_target", "Gemini can connect only to the Gemini connector (/mcp/gemini), never to the full hub.");
+      if (!geminiTargetOk(target, resource)) return back("invalid_target", `Gemini can connect only to the Gemini connector (/mcp/gemini), never to the full hub (asked: ${targetKind(target, resource)}).`);
       if (asksHubScope(p.scope)) return back("invalid_scope", `Gemini's scopes are "${GEMINI_SCOPE}".`);
     } else {
       if (target !== undefined && target !== resource) return back("invalid_target", "This hub serves only its own /mcp resource.");

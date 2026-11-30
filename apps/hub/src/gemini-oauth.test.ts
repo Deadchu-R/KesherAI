@@ -281,3 +281,12 @@ test("cleanup: a full-scope connection of a Gemini relay client (from before aud
   setup(store);
   assert.ok(store.grants().some((g) => g.id === "gOld"));
 });
+
+test("defaults: the exact secret address with any secret, a query or a trailing slash means the Gemini connector", async () => {
+  const { hub } = setup();
+  const gem = String((await register(hub, [RELAY])).data.client_id);
+  for (const over of [{ resource: `${ORIGIN}/mcp/gemini/AbC.def~ghi_jkl-${"x".repeat(150)}` }, { resource: `${ORIGIN}/mcp/gemini/s3cr3t?x=1` }, { resource: `${ORIGIN}/mcp/gemini/` }]) {
+    const r = await owner(hub, "/api/oauth/check", { params: await authParams(gem, over) });
+    assert.equal(r.status, 200, JSON.stringify(over).slice(0, 80));
+  }
+});
