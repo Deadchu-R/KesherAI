@@ -17,8 +17,11 @@ test("a plugin with only the standard folders loads every part", async () => {
     "agents/reviewer.md": AGENT,
     "hooks/hooks.json": JSON.stringify({ hooks: { PreToolUse: [{ matcher: "Bash", hooks: [{ type: "command", command: "${CLAUDE_PLUGIN_ROOT}/check.sh", timeout: 5 }] }], SessionStart: [{ hooks: [{ type: "command", command: "x" }] }] } }),
     ".mcp.json": JSON.stringify({ mcpServers: { db: { command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/db.js"], env: { A: "1" } }, web: { type: "http", url: "https://example.test/mcp" } } }),
+    "output-styles/terse.md": "Be terse.\n",
   });
   const p = await loadPlugin(root);
+  assert.ok(p.warnings.some((w) => /Output styles \(output-styles\) are not used/.test(w)));
+  assert.ok(!p.warnings.some((w) => /LSP/.test(w)), "a part the plugin does not have is not listed");
   assert.equal(p.name, "acme-tools");
   assert.equal(p.author, "Acme");
   assert.deepEqual(p.skills.map((s) => s.name), ["pdf-fill"]);

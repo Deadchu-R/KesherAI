@@ -18,6 +18,12 @@ import { HOOK_DEFAULT_MS, HOOK_EVENTS, type HookCommand } from "./plugin-hooks.j
 /** The biggest file read from a plugin (Markdown, JSON). */
 const MAX_FILE = 256 * 1024;
 
+/** Claude Code plugin parts with no KesherAI equivalent yet: manifest key, default path, what they are. */
+const UNUSED_PARTS: ReadonlyArray<readonly [string, string, string]> = [
+  ["outputStyles", "output-styles", "Output styles"],
+  ["lspServers", ".lsp.json", "Language servers (LSP)"],
+];
+
 /** A slash command from `commands/*.md`. */
 export interface PluginCommand {
   /** `plugin:name`. */
@@ -274,5 +280,9 @@ export async function loadPlugin(root: string, fallbackName = basename(root)): P
     }
   }
   if (obj(man.userConfig)) warn("The plugin asks for settings (userConfig); KesherAI does not fill them in yet.");
+  // Parts KesherAI has no equivalent for: listed, so the user sees what of the plugin does not work here.
+  for (const [key, path, what] of UNUSED_PARTS) {
+    if (man[key] !== undefined || (await lstat(join(root, path)).then(() => true, () => false))) warn(`${what} (${path}) are not used by KesherAI.`);
+  }
   return { name, ...(str(man.version, 50) ? { version: str(man.version, 50)! } : {}), ...(str(man.description, 500) ? { description: str(man.description, 500)! } : {}), ...(author ? { author } : {}), ...(str(man.homepage, 200) ? { homepage: str(man.homepage, 200)! } : {}), skillRoots, skills, commands, agents, hooks, mcpServers, warnings };
 }

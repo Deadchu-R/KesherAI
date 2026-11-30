@@ -417,6 +417,142 @@
      "click": "[role=dialog] details summary"
     }
    ]
+  },
+  {
+   "id": "ConnectorStepUp",
+   "title": "חיבורים › מחבר מחובר שכלי שלו ביקש יותר הרשאות (403 insufficient_scope): \"כלי ביקש יותר הרשאות\" + \"התחבר\"; שאר הכלים ממשיכים לעבוד, והבקשה בצ'אט ממשיכה לבד אחרי ההתחברות",
+   "route": "#/connections",
+   "height": {
+    "desktop": 1100,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/mcp",
+     "json": {
+      "servers": [
+       {
+        "id": "kesherai-hub",
+        "name": "KesherAI hub",
+        "transport": "http",
+        "url": "https://hub.kesher.example/mcp",
+        "headers": {},
+        "enabled": true,
+        "signedIn": true,
+        "signIn": {
+         "issuer": "hub.kesher.example",
+         "account": "Roee",
+         "canRefresh": true,
+         "since": 1764400000000
+        },
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "kesher_tasks",
+           "annotations": {
+            "readOnlyHint": true
+           }
+          },
+          {
+           "name": "kesher_add_task"
+          },
+          {
+           "name": "kesher_quotas",
+           "annotations": {
+            "readOnlyHint": true
+           }
+          }
+         ],
+         "server": "KesherAI 0.6",
+         "needsScope": "tools admin"
+        }
+       },
+       {
+        "id": "notion",
+        "name": "Notion",
+        "preset": "notion",
+        "transport": "http",
+        "url": "https://mcp.notion.com/mcp",
+        "headers": {},
+        "enabled": true,
+        "signedIn": false,
+        "status": {
+         "state": "needs-sign-in",
+         "tools": []
+        }
+       },
+       {
+        "id": "linear",
+        "name": "Linear (Claude Desktop)",
+        "transport": "http",
+        "url": "https://mcp.linear.app/mcp",
+        "headers": {},
+        "enabled": true,
+        "signedIn": true,
+        "signIn": {
+         "issuer": "mcp.linear.app",
+         "canRefresh": false,
+         "expiresAt": 1764424800000
+        },
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "list_issues"
+          }
+         ]
+        }
+       },
+       {
+        "id": "filesystem",
+        "name": "Files",
+        "transport": "stdio",
+        "command": "npx",
+        "args": [
+         "-y",
+         "@modelcontextprotocol/server-filesystem",
+         "D:/Projects"
+        ],
+        "env": {},
+        "enabled": true,
+        "signedIn": false,
+        "status": {
+         "state": "ready",
+         "tools": [
+          {
+           "name": "read_file"
+          }
+         ]
+        }
+       }
+      ],
+      "presets": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".mcp-add-url"
+    },
+    {
+     "click": ".mcp-add-url"
+    },
+    {
+     "wait": "[role=dialog]"
+    },
+    {
+     "fill": "[role=dialog] input:not([type])",
+     "value": "KesherAI hub"
+    },
+    {
+     "fill": "[role=dialog] input[placeholder^='https']",
+     "value": "https://hub.kesher.example/mcp"
+    },
+    {
+     "click": "[role=dialog] details summary"
+    }
+   ]
   }
  ]
 }

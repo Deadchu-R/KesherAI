@@ -228,6 +228,22 @@ connected from a KesherAI chat — sign in, list tools, run kesher_tasks.
   forgets it, and the phone can add an online connector (the request goes to the PC; programs stay PC-only). Board claude-import.json (5 boards).
   Installing/changing/importing stays PC-only (the phone sees status and results); ⬜ run on the PC with 5 real .mcpb, 3 real plugins; ⬜ T12 test matrix (✅ connectors part: mcp-oauth.test.ts fake OAuth + MCP end to
   end; hub check on the PC: docs/CLAUDE_CONNECTOR.md "KesherAI's own hub as a connector in KesherAI" ⬜ run on the PC).
+- Research 30.11 (docs/research/gemini/gemini-2026-11-30-remote-mcp-servers-with-full-o.md and
+  gemini-2026-11-30-claude-mcpb-desktop-extensions.md), the gaps after T1–T12: ✅ packaged servers and hooks get a clean
+  environment (child-env.ts: .mcpb, plugin MCP servers, plugin hooks never see KesherAI's keys; servers added by hand
+  keep the full one) and `"type": "node"` extensions run on the app's own Node (ELECTRON_RUN_AS_NODE); ✅ .mcpb approval
+  before the first run (hash of the bundle's files + how it starts; a new version asks again; card on Connections ›
+  Extensions shows the command and tools; phone: "Needs approval", approval on the PC; "Import from Claude" leaves it
+  to the user); ✅ step-up sign-in (403 `insufficient_scope`: the sign-in and other tools stay, "needs more access" in
+  the chat card and Connections, next sign-in asks old + new scopes); ✅ a chat tool call that needs a sign-in waits
+  (5 min / until stopped) and runs again by itself (`McpManager.callAfterSignIn`); ✅ the registered OAuth client is kept
+  per connector and reused when its loopback port is free; ✅ `state` compared in constant time; ✅ Claude Code plugin
+  parts with no equivalent are listed (output styles, LSP servers). Boards: connectors-oauth.json ConnectorStepUp,
+  claude-import.json ClaudeExtensionApproval (not rendered yet).
+  ⬜ CIMD (Client ID Metadata Document: needs a public `client-metadata.json` on a KesherAI https address first);
+  ⬜ OS sandbox for packaged servers/hooks (bwrap on Linux, sandbox-exec on macOS, a restricted job/low-integrity token
+  on Windows); ⬜ plugin `userConfig` settings form; ⬜ SessionStart hooks; ⬜ `/plugin:command` from the phone (runs on
+  the PC); ⬜ real-server checks on the PC: a real online connector with step-up, 5 real .mcpb, 3 real plugins.
 
 ## Processor: watch, guard and a small-model team (Roee 29.11 13:34)
 - ✅ (30.11 23:22, 0.6.543, PC) Three small models together on the 9950X3D: conductor 28.7 → 20.1 tok/s together (first 648 ms), translator 13.9 → 8.8 (first 3.2 s), task-watch 28.0 → 18.4 (first 1.7 s); RAM used 4.5 GB, pool 6.8 GB, 49.6 GB stayed free; whole run 38 s.
