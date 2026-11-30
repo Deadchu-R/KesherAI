@@ -1,0 +1,29 @@
+{
+ "group": "האב · Hub",
+ "target": "hub",
+ "now": "2026-11-30T09:00:00Z",
+ "boards": [
+  {
+   "id": "WatchApprovals",
+   "title": "אישורים מהשעון (Wear OS): אשר / דחה, אישור מסוכן רק בטלפון, שאלה עם אפשרויות, כבר נענה",
+   "route": "/design/watch-approvals",
+   "hub": {},
+   "height": {
+    "desktop": 1250,
+    "phone": 1350
+   },
+   "steps": [
+    {
+     "wait": ".w"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/design/watch-approvals",
+     "body": "<!DOCTYPE html><html lang=\"he\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;background:linear-gradient(160deg,#1c2433,#0d0f14);font-family:Roboto,system-ui,sans-serif;color:#e8eaed;display:flex;justify-content:center}\n.shade{width:100%;max-width:420px;padding:18px 12px 30px}.lbl{font-size:12px;color:#9aa3b5;margin:18px 8px 8px;text-align:center}\n.w{width:240px;height:240px;margin:0 auto;border-radius:50%;background:#000;border:6px solid #2b2f38;box-shadow:0 0 0 2px #444a57;padding:30px 26px 18px;display:flex;flex-direction:column;align-items:center;text-align:center;overflow:hidden}\n.hd{display:flex;align-items:center;gap:6px;font-size:11px;color:#b9c0cf}.ic{width:16px;height:16px;border-radius:50%;background:#a5b4ff;color:#111;display:grid;place-items:center;font-size:9px;font-weight:700}\n.t{font-weight:600;font-size:13px;margin:6px 0 2px}.q{font-size:12px;color:#c9cdd6;line-height:1.35}\n.a{width:150px;text-align:center;background:#3a3f4b;border-radius:999px;padding:7px 0;font-size:13px;font-weight:600;color:#dfe3ff;margin-top:6px}.a.p{background:#a5b4ff;color:#111}.a.r{background:#5b2a2a;color:#ffd7d7}\n.note{font-size:12px;color:#9aa3b5;margin:8px 16px 0;text-align:center;line-height:1.4}</style></head><body><div class=\"shade\"><div class=\"lbl\">בקשת אישור רגילה: השאלה בשורה אחת, אשר / דחה בהקשה אחת (Approve / Deny, one tap)</div><div class=\"w\"><div class=\"hd\"><span class=\"ic\">K</span>KesherAI</div><div class=\"t\">מחכה לך: תיקון הבנייה</div><div class=\"q\">run_command: להריץ את הבדיקות</div><div class=\"a p\">✓ אשר</div><div class=\"a \">דחה</div></div><div class=\"note\">אותה התראה כמו בטלפון, מועברת לשעון בלי אפליקציה בשעון. נעלמת כשנענתה במקום אחר או כשהקוד פג (15 דק׳).</div><div class=\"lbl\">אישור מסוכן (מחיקה, push בכוח, אתר תשלום, שליטה במסך): אישור רק בטלפון (High risk: Approve on the phone only)</div><div class=\"w\"><div class=\"hd\"><span class=\"ic\">K</span>KesherAI</div><div class=\"t\">מחכה לך: ניקוי</div><div class=\"q\">run_command: למחוק את תיקיית הבנייה הישנה</div><div class=\"a r\">דחה</div><div class=\"a \">📱 פתח בטלפון</div></div><div class=\"note\">בשעון אין \"אשר\" להקשה אחת. \"פתח בטלפון\" פותח את כרטיס האישור המלא, שמבקש את נעילת הטלפון.</div><div class=\"lbl\">שאלה של הסוכן עם אפשרויות (ask_user, up to 3 options)</div><div class=\"w\"><div class=\"hd\"><span class=\"ic\">K</span>KesherAI</div><div class=\"t\">מחכה לך: עיצוב</div><div class=\"q\">איזה צבע לכפתור?</div><div class=\"a \">כחול</div><div class=\"a \">ירוק</div><div class=\"a \">אפור</div></div><div class=\"lbl\">הקשה מאוחרת: נענתה כבר במקום אחר (Already answered, closes by itself)</div><div class=\"w\"><div class=\"hd\"><span class=\"ic\">K</span>KesherAI</div><div class=\"t\">KesherAI</div><div class=\"q\">כבר נענה</div></div></div></body></html>",
+     "contentType": "text/html; charset=utf-8"
+    }
+   ]
+  }
+ ]
+}

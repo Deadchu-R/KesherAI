@@ -31,8 +31,17 @@ export interface PhoneMessage {
   body?: string;
   /** The app page it opens (#/…). */
   path?: string;
-  /** Buttons: each POSTs to its path on this computer. */
-  actions?: Array<{ label: string; path: string }>;
+  /** Buttons: each POSTs to its path on this computer. `watch: false`: shown on the phone only, not on a watch. */
+  actions?: Array<{ label: string; path: string; watch?: false }>;
+  /**
+   * An ask's question line alone (it is also the body's first line): the short text a collapsed notification and a
+   * paired watch show.
+   */
+  q?: string;
+  /** A high-risk ask: the watch gets "Open on phone" in place of the buttons kept off it. */
+  risk?: "high";
+  /** Ms until the buttons stop working: the notification (and a watch's copy) goes away then. */
+  ttl?: number;
   /**
    * A progress bar (a running Antigravity task): `v` of `max`, `max` 0 = going, length unknown. An app that knows it
    * draws Android's own bar and updates the notification quietly; an older app shows the text bar in `body`.
@@ -132,7 +141,7 @@ export function phoneMessage(n: Note): PhoneMessage {
   // sent with the app open looked as if nothing arrived.
   const id = n.ref ?? chat ?? (n.path === "#/models" ? "downloads" : `n-${n.title.slice(0, 40)}`);
   const ch = n.test || n.tags?.includes("raised_hand") || (n.priority ?? 3) >= 4 ? "waiting" : n.kind === "research" ? "research" : n.kind === "code" ? "code" : n.tags?.includes("inbox_tray") || n.path === "#/models" ? "downloads" : "done";
-  const m: PhoneMessage = { t: "show", id, ch, title: n.title.slice(0, 120), body: n.body.slice(0, 600), path: n.path?.startsWith("#/") ? n.path : "#/inbox", ...(n.actions?.length ? { actions: n.actions } : {}), ...(n.progress ? { pg: { v: Math.max(0, Math.round(n.progress.v)), max: Math.max(0, Math.round(n.progress.max)) } } : {}) };
+  const m: PhoneMessage = { t: "show", id, ch, title: n.title.slice(0, 120), body: n.body.slice(0, 600), path: n.path?.startsWith("#/") ? n.path : "#/inbox", ...(n.actions?.length ? { actions: n.actions } : {}), ...(n.question ? { q: n.question.slice(0, 120) } : {}), ...(n.risk ? { risk: n.risk } : {}), ...(n.ttl && n.actions?.length ? { ttl: n.ttl } : {}), ...(n.progress ? { pg: { v: Math.max(0, Math.round(n.progress.v)), max: Math.max(0, Math.round(n.progress.max)) } } : {}) };
   while (Buffer.byteLength(JSON.stringify(m)) > MAX_PLAIN && (m.body ?? "").length > 0) m.body = (m.body ?? "").slice(0, Math.floor((m.body ?? "").length / 2));
   return m;
 }

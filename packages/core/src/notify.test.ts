@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AgentEvent } from "@kesher/shared";
-import { Notifier, downloadNote } from "./notify.js";
+import { Notifier, askRisk, downloadNote } from "./notify.js";
+import type { PhoneMessage } from "./phone-push.js";
 
 const settings = { ntfy: { enabled: true, server: "https://ntfy.example", topic: "kesher-abc" }, desktop: true, minSeconds: 0, includeText: false, waiting: true, approveButtons: true, waitingSeconds: 60 };
 const ev = (e: Record<string, unknown>) => ({ seq: 1, at: "", ...e }) as AgentEvent;
@@ -114,6 +115,49 @@ test("the last notifications are kept in a file for the notifications page, with
   const b = new Notifier(() => settings as never, { history: file });
   await new Promise((r) => setTimeout(r, 50));
   assert.equal(b.sent[0]?.title, "Done");
+});
+
+test("watch approvals: a high-risk Approve stays on the phone, the watch gets the question line and the time limit", async () => {
+  const got: PhoneMessage[] = [];
+  const posts: string[] = [];
+  const n = new Notifier(() => ({ ...settings, waitingSeconds: 0, desktop: false, ntfy: { ...settings.ntfy, enabled: false } }), {
+    publicUrl: () => "https://abc.trycloudflare.com",
+    decide: async () => true,
+    app: { deliver: async (m) => (got.push(m), true), hasReceivers: () => true },
+    fetch: (async (_u: string, init: RequestInit) => (posts.push(String(init.body)), new Response("{}"))) as unknown as typeof fetch,
+  });
+  const danger = "This command deletes files outside the project folder, so it always needs your approval.";
+  n.onConversationEvent("c1", () => "Build", ev({ type: "approval_request", requestId: "r1", callId: "x", name: "run_command", input: {}, preview: "rm -rf ../x", reason: danger, purpose: "clean the old build" }), () => undefined);
+  n.onConversationEvent("c2", () => "Tests", ev({ type: "approval_request", requestId: "r2", callId: "y", name: "run_command", input: {}, preview: "npm test", reason: "Runs a command." }), () => undefined);
+  await new Promise((r) => setTimeout(r, 30));
+  const high = got.find((m) => m.id === "c1")!;
+  assert.equal(high.risk, "high");
+  assert.equal(high.q, "run_command: clean the old build", "the question line alone, for the collapsed note and the watch");
+  assert.equal(high.ttl, 15 * 60_000, "gone when its buttons stop working");
+  assert.deepEqual(high.actions!.map((a) => [a.label, a.watch]), [["אשר", false], ["דחה", undefined]], "Approve only on the phone");
+  const low = got.find((m) => m.id === "c2")!;
+  assert.equal(low.risk, undefined);
+  assert.ok(low.actions!.every((a) => a.watch === undefined), "an ordinary approval: one tap on the watch too");
+  n.close();
+  // ntfy's buttons reach a watch as they are: only Deny for a high-risk ask.
+  const viaNtfy = new Notifier(() => ({ ...settings, waitingSeconds: 0, desktop: false }), {
+    publicUrl: () => "https://abc.trycloudflare.com",
+    decide: async () => true,
+    fetch: (async (_u: string, init: RequestInit) => (posts.push(String(init.body)), new Response("{}"))) as unknown as typeof fetch,
+  });
+  viaNtfy.onConversationEvent("c1", () => "Build", ev({ type: "approval_request", requestId: "r1", callId: "x", name: "run_command", input: {}, preview: "rm -rf ../x", reason: danger }), () => undefined);
+  await new Promise((r) => setTimeout(r, 30));
+  assert.deepEqual((JSON.parse(posts.at(-1)!) as { actions: Array<{ label: string }> }).actions.map((a) => a.label), ["דחה"]);
+  viaNtfy.close();
+});
+
+test("askRisk: dangerous commands, sensitive steps and screen control are high; ordinary steps and questions are not", () => {
+  const ask = (e: Record<string, unknown>) => ev({ type: "approval_request", requestId: "r", callId: "c", name: "run_command", input: {}, preview: "", reason: "Runs a command.", ...e }) as Parameters<typeof askRisk>[0];
+  assert.equal(askRisk(ask({})), undefined);
+  assert.equal(askRisk(ask({ reason: "This command force-pushes, so it always needs your approval." })), "high");
+  assert.equal(askRisk(ask({ name: "computer_use_app" })), "high");
+  assert.equal(askRisk(ask({ name: "browser_click", control: { kind: "browser", why: [] } })), "high");
+  assert.equal(askRisk(ev({ type: "question", questionId: "q", question: "Pick?" }) as Parameters<typeof askRisk>[0]), undefined);
 });
 
 test("ask notifications follow the phone's language: Hebrew by default, English when the phone says so", async () => {

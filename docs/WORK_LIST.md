@@ -71,6 +71,15 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
     connected" — Roee signs in once in Settings › GitHub), Deep Research reports read from the chat, visible agent overlay.
 0b. **Remote control of the PC with several monitors** (was far future): pick a monitor, switch, the phone sees and drives it.
 0c. **Approvals from a watch** (Wear OS, was far future): approve / deny / run from the watch.
+   - ✅ Light path (30.11, research docs/research/gemini/gemini-2026-11-30-approvals-from-a-wear-os-watch.md): the
+     phone's ask notifications bridge to a Wear OS watch with no watch app: inline one-tap buttons (WearableExtender),
+     the question line as the short text, gone when the 15-min codes expire (ttl) or answered elsewhere; a high-risk
+     ask (askRisk: dangerous command, sensitive step, screen control) keeps Approve on the phone only — the watch gets
+     Deny + "Open on phone", ntfy gets Deny only; a late tap shows "Already answered" on the watch. Board: scenario
+     watch-approvals.json (not rendered yet). Needs a check on a real watch with the next phone build.
+   - ⬜ Native Wear OS app (research Tier B, [L]): kesher-wear module (Compose for Wear, Data Layer, hold-to-approve,
+     wrist-lock), then a Tile + complication with the pending count [S]. Needs the Android SDK build; not started.
+   - ⬜ Number match for high-risk asks (2-digit code shown on the PC) — after the native app.
 Finish one category, release it as a set, then the next. PC agents take the small items of the category in progress.
 1. **Check what shipped today** (0.6.511): chat checks re-run (was 11/15), web search re-timed (was 37 s / error),
    every in-chat tool tried on the real phone over remote, 3D part tap with a GPU, real video playback.

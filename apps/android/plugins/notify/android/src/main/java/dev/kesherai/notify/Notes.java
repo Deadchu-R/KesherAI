@@ -122,7 +122,8 @@ public final class Notes {
         NotificationCompat.Builder b = new NotificationCompat.Builder(c, channel)
             .setSmallIcon("downloads".equals(ch) ? android.R.drawable.stat_sys_download_done : brandIcon(c))
             .setContentTitle(m.optString("title", "KesherAI"))
-            .setContentText(m.optString("body", ""))
+            // An ask's question line alone when there is one: what a collapsed note and a paired watch show first.
+            .setContentText(m.has("q") ? m.optString("q") : m.optString("body", ""))
             .setStyle(new NotificationCompat.BigTextStyle().bigText(m.optString("body", "")))
             .setAutoCancel(true)
             .setOnlyAlertOnce(false)
@@ -142,6 +143,11 @@ public final class Notes {
                 .setSmallIcon(android.R.drawable.stat_sys_upload);
         }
         JSONArray actions = m.optJSONArray("actions");
+        // A paired Wear OS watch shows the buttons listed here instead of the phone's (docs/research/gemini/
+        // gemini-2026-11-30-approvals-from-a-wear-os-watch.md): one tap inline, except an Approve the computer kept
+        // off the watch (a high-risk ask: "watch": false), which becomes "Open on phone".
+        NotificationCompat.WearableExtender wear = new NotificationCompat.WearableExtender();
+        boolean phoneOnly = false;
         if (actions != null) {
             for (int k = 0; k < actions.length() && k < 3; k++) {
                 JSONObject a = actions.optJSONObject(k);
@@ -154,7 +160,24 @@ public final class Notes {
                 String shown = "Approve".equals(label) ? t("אשר", "Approve") : "Deny".equals(label) ? t("דחה", "Deny") : label;
                 // Approving from a locked phone in someone else's hand must not be possible (Android 12+).
                 b.addAction(new NotificationCompat.Action.Builder(0, shown, pi).setAuthenticationRequired(true).build());
+                if (a.optBoolean("watch", true)) {
+                    wear.addAction(new NotificationCompat.Action.Builder(0, shown, pi)
+                        .extend(new NotificationCompat.Action.WearableExtender().setHintDisplayActionInline(true))
+                        .build());
+                } else {
+                    phoneOnly = true;
+                }
             }
+            if (phoneOnly) {
+                // The chat opens on the phone, where its card shows the whole step (and asks for the phone's unlock).
+                wear.addAction(new NotificationCompat.Action.Builder(0, t("פתח בטלפון", "Open on phone"), open(c, path, code * 4))
+                    .extend(new NotificationCompat.Action.WearableExtender().setHintLaunchesActivity(true))
+                    .build());
+            }
+            b.extend(wear);
+            // The buttons' one-time codes stop working after ttl: the note (and the watch's copy) goes with them.
+            long ttl = m.optLong("ttl", 0);
+            if (ttl > 0) b.setTimeoutAfter(ttl);
         }
         NotificationManagerCompat nm = NotificationManagerCompat.from(c);
         try {
@@ -173,6 +196,30 @@ public final class Notes {
             return;
         }
         summary(c);
+    }
+
+    /**
+     * A short, quiet note in place of a pressed ask (a late tap: "Already answered", or the computer was not reached),
+     * so a paired watch, where the phone's toast is not seen, shows the outcome too. It goes away by itself.
+     *
+     * @param tag The ask's notification tag ("w:" + id); the note gets its own ("b:" + tag), so a new ask is never hidden.
+     * @param text The outcome, in the phone's language.
+     */
+    static void brief(Context c, String tag, String text) {
+        if (!NotificationManagerCompat.from(c).areNotificationsEnabled()) return;
+        channels(c);
+        try {
+            NotificationManagerCompat.from(c).notify("b:" + tag, 0, new NotificationCompat.Builder(c, DONE)
+                .setSmallIcon(brandIcon(c))
+                .setContentTitle("KesherAI")
+                .setContentText(text)
+                .setSilent(true)
+                .setAutoCancel(true)
+                .setTimeoutAfter(8000)
+                .build());
+        } catch (SecurityException e) {
+            // no permission: the toast on the phone is all
+        }
     }
 
     /** Removes everything shown for one chat (the app opened it). */

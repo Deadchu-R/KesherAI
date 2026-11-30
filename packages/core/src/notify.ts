@@ -7,7 +7,8 @@ import { phoneMessage } from "./phone-push.js";
 import { controlNoteDelay } from "./control-live.js";
 import { resultExcerpt } from "./result-excerpt.js";
 import type { AskAction, AskKind, AskLang, AskRoute } from "./ask-note.js";
-import { AskCodes, MAX_ASK_BUTTONS, askButtonPath, askLabel, askLine, askQuestionLine } from "./ask-note.js";
+import { ASK_CODE_MS, AskCodes, MAX_ASK_BUTTONS, askButtonPath, askLabel, askLine, askQuestionLine } from "./ask-note.js";
+import { userOnlyApproval } from "./hub-approvals.js";
 
 /**
  * Notifications: on the phone (ntfy) and on this computer, when a long chat
@@ -34,8 +35,15 @@ export interface Note {
    */
   kind?: "research" | "code";
   priority?: 1 | 2 | 3 | 4 | 5;
-  /** Buttons on the phone's notification (and a watch's): each one POSTs to its path through "Access from anywhere". */
-  actions?: Array<{ label: string; path: string }>;
+  /**
+   * Buttons on the phone's notification (and a watch's): each one POSTs to its path through "Access from anywhere".
+   * `watch: false`: not on a paired watch (Approve of a high-risk ask: the watch gets Deny and "Open on phone").
+   */
+  actions?: Array<{ label: string; path: string; watch?: false }>;
+  /** A high-risk ask (see {@link askRisk}): its Approve stays on the phone, never one tap on a watch. */
+  risk?: "high";
+  /** How long the buttons work (ms): the phone removes the notification (and the watch's copy) then. */
+  ttl?: number;
   /** A note about a chat waiting for the user: its conversation, so the note is marked answered when it is. */
   ref?: string;
   /** How a waiting note ended ("answered", "stopped"…): shown in the list, not counted as new. */
@@ -78,6 +86,8 @@ export interface AskSpec {
   buttons: Array<{ label: string; action: AskAction }>;
   /** How long the buttons work (at most 15 minutes). */
   ms?: number;
+  /** "high": Approve only on the phone (see {@link askRisk}); a watch gets Deny and "Open on phone". */
+  risk?: "high";
 }
 
 /** What a button's code did: answered now, already answered (or answered elsewhere), or unknown / too old. */
@@ -243,7 +253,8 @@ export class Notifier {
     // it used to go through ntfy even with ntfy off, which looked as if the app's own notifications did not work).
     if (s.ntfy.enabled && s.ntfy.topic && !inApp && !n.computerOnly) {
       const base = this.opts.publicUrl?.();
-      const actions = n.ntfyButtons === false ? undefined : n.actions;
+      // ntfy's buttons reach a paired watch as they are, so a high-risk Approve is left out there (the tap opens the chat).
+      const actions = n.ntfyButtons === false ? undefined : n.actions?.filter((a) => a.watch !== false);
       const headers: Record<string, string> = { Title: ascii(n.title), Priority: String(n.priority ?? 3) };
       if (n.tags?.length) headers.Tags = n.tags.join(",");
       if (base && n.path) headers.Click = `${base.replace(/\/$/, "")}/${n.path.replace(/^\//, "")}`;
@@ -369,6 +380,7 @@ export class Notifier {
           path: `#/c/${convId}`,
           ref: convId,
           buttons: chatAskButtons(convId, e, this.lang()),
+          ...(askRisk(e) ? { risk: "high" as const } : {}),
         }).catch(() => undefined);
       }, (control ? controlNoteDelay(s.waitingSeconds) : s.waitingSeconds) * 1000);
       t.unref?.();
@@ -527,7 +539,8 @@ export class Notifier {
     let actions: Note["actions"];
     if (allowed && a.buttons.length) {
       const codes = this.codes.issue(group, a.buttons.map((b) => b.action), a.ms);
-      actions = a.buttons.map((b, i) => ({ label: b.label, path: askButtonPath(b.action, codes[i]!) }));
+      // A high-risk Approve is never one tap on a wrist (a sleeve, a bump): the watch gets Deny and "Open on phone".
+      actions = a.buttons.map((b, i) => ({ label: b.label, path: askButtonPath(b.action, codes[i]!), ...(a.risk === "high" && watchHidden(b.action) ? { watch: false as const } : {}) }));
     } else this.codes.close(group);
     if (group !== a.ref) this.askRefs.set(group, a.ref);
     const question = askQuestionLine(a.question);
@@ -540,7 +553,8 @@ export class Notifier {
       tags: ["raised_hand"],
       priority: 4,
       ...(question ? { question } : {}),
-      ...(actions ? { actions, ntfyButtons: s.approveButtons } : {}),
+      ...(actions ? { actions, ntfyButtons: s.approveButtons, ttl: Math.max(0, Math.min(a.ms ?? ASK_CODE_MS, ASK_CODE_MS)) } : {}),
+      ...(a.risk ? { risk: a.risk } : {}),
     });
   }
 
@@ -675,6 +689,27 @@ export function chatAskButtons(convId: string, e: ChatAsk, lang: AskLang | undef
   if (e.kind || e.items?.length || !e.options?.length || e.options.length > MAX_ASK_BUTTONS) return [];
   // The label is made safe like the question (the answer sent back is the option itself, never shown elsewhere).
   return e.options.map((o) => answer(o, askQuestionLine(o).slice(0, 40) || "…"));
+}
+
+/**
+ * How risky an ask is to answer from a watch (research 2026-11-30, watch approvals): "high" for what only the user
+ * may approve (hub-approvals.ts userOnlyApproval: a dangerous command such as a delete or a force push, letting the
+ * model use an app, a bank, mail or payment site, an upload) and for every browser or computer step (its picture
+ * cannot be seen on a wrist). An ask_user question is never high.
+ *
+ * @param e - The chat's ask.
+ * @returns "high", or undefined.
+ */
+export function askRisk(e: ChatAsk): "high" | undefined {
+  if (e.type !== "approval_request") return undefined;
+  return e.control || userOnlyApproval({ tool: e.name, reason: e.reason }) ? "high" : undefined;
+}
+
+/** Whether a button stays off a watch for a high-risk ask: the ones that say yes (Approve, Run, Continue). */
+function watchHidden(a: AskAction): boolean {
+  if (a.route === "quick-approve") return a.decision === "allow";
+  if (a.route === "quick-answer") return a.text !== "cancel";
+  return a.route === "quick-run";
 }
 
 /**

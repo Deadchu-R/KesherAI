@@ -10,6 +10,8 @@ import androidx.core.app.NotificationManagerCompat;
 /**
  * A notification's button (an ask: Approve / Deny, Run / Not now, an ask_user option): posts its one-time code to the
  * computer, then removes the notification. The buttons need the phone unlocked (Notes sets setAuthenticationRequired).
+ * A tap from a paired watch comes here too (the watch's buttons run on the phone): when it did not go through, a short
+ * note says why, since the watch does not see the phone's toast.
  */
 public class ActionReceiver extends BroadcastReceiver {
     static final String EXTRA_POST = "post";
@@ -34,6 +36,7 @@ public class ActionReceiver extends BroadcastReceiver {
                     : status == 410 ? (he ? "כבר נענה" : "Already answered")
                     : (he ? "לא הצלחתי להגיע למחשב" : "Could not reach the computer");
                 Toast.makeText(app, text, Toast.LENGTH_SHORT).show();
+                if (tag != null && (status < 200 || status >= 300)) Notes.brief(app, tag, text);
                 done.finish();
             });
         }, "kesher-action").start();
