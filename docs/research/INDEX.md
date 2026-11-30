@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261130-09 | Gemini research: daily competitor review | [r-20261130-09.md](r-20261130-09.md) |
 | r-20261130-08 | Gemini research: GitHub sign-in from a desktop app's own browser | [r-20261130-08.md](r-20261130-08.md) |
 | r-20261130-07 | Gemini research: Unity editor automation | [r-20261130-07.md](r-20261130-07.md) |
 | r-20261130-06 | Gemini research: Public Transport MCP | [r-20261130-06.md](r-20261130-06.md) |
