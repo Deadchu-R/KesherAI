@@ -99,6 +99,17 @@ Finish one category, release it as a set, then the next. PC agents take the smal
    editor, Text/Music in the phone video editor, control card for browser steps, Word layout warning + export of an
    older version, Study pages / whiteboard / plugin panels from a chat card, plugin `ui.surfaces`, Shader Graph and
    Godot graphs in the Blueprint surface, the size/speed measure.
+   - ✅ (30.11 check) already built: sound Cut/Normalize/Silence/Speed + sound mode (`SoundEditor.tsx`), Text/Music in the
+     phone video editor (`MediaOverlays.tsx`), control card for browser steps (`BROWSER_LIVE_TOOLS` in control-surface.ts),
+     Word layout warning (`wordNeedsConfirm` in WordPanel) + older-version export, Study/whiteboard/plugin panels from a
+     card, plugin `ui.surfaces`, Shader Graph + Godot VisualShader in the Blueprint surface.
+   - ✅ (30.11) encoder switch (video-encoder.ts, Settings › Computer › Video encoding), size/speed measure (registry
+     10.2 KB gzip + budget test, `surface-timing.ts`), plugin `surface.selection`/`surface.saved`, model-written page
+     links open in the panel + Study buttons stay in it. Boards: SettingsVideoEncoder, SettingsVideoEncoderFallback,
+     ChatPluginSurfaceSaved, ChatStudyLinkCard (scenarios only, not rendered).
+   - ⬜ measure on device: encoders (proxy/export seconds, CPU % in a game), time to open each surface (PC, weak laptop,
+     phone over remote).
+   - ⬜ slim the surface registry under 5 KB; ⬜ live/static switch for plugin cards; ⬜ a plugin tool returning an address.
 4. **Live scene view in the chat** (research r-20261128-05): live picture from the engine, "live view" and "model sees
    the view" switches.
    ✅ Research r-20261129-04 (Gemini, web, docs/research/r-20261129-04.md): image cost per provider (OpenAI 32 px patches,
