@@ -123,7 +123,7 @@ test("discovery: protected resource and authorization server metadata; /mcp with
   const as = await call(hub, "GET", "/.well-known/oauth-authorization-server");
   assert.equal(as.data.issuer, ORIGIN);
   assert.deepEqual(as.data.code_challenge_methods_supported, ["S256"]);
-  assert.deepEqual(as.data.token_endpoint_auth_methods_supported, ["none"]);
+  assert.deepEqual(as.data.token_endpoint_auth_methods_supported, ["none", "client_secret_basic", "client_secret_post"]);
   assert.equal(as.data.registration_endpoint, `${ORIGIN}/oauth/register`);
   const r = await call(hub, "POST", "/mcp", { body: "{}" });
   assert.equal(r.status, 401);
@@ -149,7 +149,9 @@ test("registration: only Claude's callback or Claude Code's loopback; public cli
   assert.equal(redirectMatches(["http://localhost/callback"], "http://127.0.0.1:4000/callback"), false);
   const reg = (body: unknown) => call(hub, "POST", "/oauth/register", { body: JSON.stringify(body), headers: { "content-type": "application/json" } });
   assert.equal((await reg({ redirect_uris: ["https://evil.example/cb"] })).data.error, "invalid_redirect_uri");
-  assert.equal((await reg({ redirect_uris: [CALLBACK], token_endpoint_auth_method: "client_secret_basic" })).status, 400);
+  const basic = await reg({ redirect_uris: [CALLBACK], token_endpoint_auth_method: "client_secret_basic" });
+  assert.equal(basic.data.token_endpoint_auth_method, "none", "still a public client (PKCE)");
+  assert.equal((await reg({ redirect_uris: [CALLBACK], token_endpoint_auth_method: "private_key_jwt" })).status, 400);
   assert.equal((await reg({ redirect_uris: [CALLBACK], grant_types: ["client_credentials"] })).status, 400);
   const ok = await reg({ client_name: "Claude\u0007 Code", redirect_uris: ["http://localhost/callback"] });
   assert.equal(ok.status, 201);

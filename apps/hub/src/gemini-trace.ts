@@ -371,6 +371,10 @@ export async function geminiWhy(probe: TraceProbe, lookup: TraceLookup): Promise
   const p = probe.entry.path;
   if (p.startsWith("/mcp/gemini") || p === "/.well-known/oauth-protected-resource" || p.startsWith("/.well-known/oauth-protected-resource/mcp/gemini")) return "gemini-path";
   if (probe.registerAudience === "gemini") return "gemini-client";
+  // Every token request is kept when its client is Gemini's or unknown (Google may send the id by HTTP Basic).
+  if (probe.entry.step === "token" || probe.entry.step === "refresh") {
+    if (!probe.clientId || lookup.clientAudience(probe.clientId) !== "hub") return "gemini-client";
+  }
   if (probe.clientId && probe.clientId.length <= 100 && lookup.clientAudience(probe.clientId) === "gemini") return "gemini-client";
   if (probe.bearer?.startsWith("kc_")) {
     const a = await lookup.tokenAudience(probe.bearer);

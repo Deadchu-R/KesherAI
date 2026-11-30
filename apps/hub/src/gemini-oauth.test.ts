@@ -304,3 +304,12 @@ test("Gemini asking for /mcp gets the Gemini connector (research scopes), never 
   assert.equal(r.status, 200);
   assert.match(JSON.stringify(r.data), /gemini/i);
 });
+
+test("token: Google's client sends its id by HTTP Basic (and a JSON body works too)", async () => {
+  const { hub } = setup();
+  const reg = String((await register(hub, [RELAY])).data.client_id);
+  const back = new URL(String((await owner(hub, "/api/oauth/decide", { params: await authParams(reg), allow: true })).data.redirect));
+  const body = new URLSearchParams({ grant_type: "authorization_code", code: back.searchParams.get("code")!, redirect_uri: RELAY, code_verifier: VERIFIER }).toString();
+  const r = await call(hub, "POST", "/oauth/token", { body, headers: { "content-type": "application/x-www-form-urlencoded", authorization: `Basic ${btoa(`${reg}:`)}` } });
+  assert.equal(typeof r.data.access_token, "string", JSON.stringify(r.data));
+});

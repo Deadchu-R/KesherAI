@@ -142,7 +142,7 @@ export async function connectorRoute(req: Request, hub: Hub, ipHash: string): Pr
       scopes_supported: [CONNECTOR.scope, ...GEMINI_SCOPES, "offline_access"],
       response_types_supported: ["code"],
       grant_types_supported: ["authorization_code", "refresh_token"],
-      token_endpoint_auth_methods_supported: ["none"],
+      token_endpoint_auth_methods_supported: ["none", "client_secret_basic", "client_secret_post"],
       code_challenge_methods_supported: ["S256"],
       authorization_response_iss_parameter_supported: true,
     });
@@ -174,10 +174,32 @@ export async function connectorRoute(req: Request, hub: Hub, ipHash: string): Pr
   if (path === "/oauth/token") {
     if (req.method !== "POST") return json({ error: "Not found." }, 404);
     if (!hub.limits.take(`oauthToken:${ipHash}`, LIMITS.pairPoll)) return json({ error: "temporarily_unavailable", error_description: "Too many tries." }, 429);
-    if (!(req.headers.get("content-type") ?? "").includes("application/x-www-form-urlencoded")) return json({ error: "invalid_request", error_description: "Send the form as application/x-www-form-urlencoded." }, 400);
+    const ctype = req.headers.get("content-type") ?? "";
     const text = await req.text();
     if (text.length > 4096) return json({ error: "invalid_request", error_description: "Too big." }, 400);
-    const r = await hub.connector.token(new URLSearchParams(text), urls.resource);
+    let form: URLSearchParams;
+    if (ctype.includes("application/x-www-form-urlencoded")) form = new URLSearchParams(text);
+    else if (ctype.includes("application/json")) {
+      // Some OAuth libraries send the token request as JSON: accept its string fields.
+      try {
+        const o = JSON.parse(text) as Record<string, unknown>;
+        form = new URLSearchParams(Object.entries(o).filter(([, v]) => typeof v === "string") as Array<[string, string]>);
+      } catch {
+        return json({ error: "invalid_request", error_description: "A form or JSON body is needed." }, 400);
+      }
+    } else return json({ error: "invalid_request", error_description: "Send the form as application/x-www-form-urlencoded." }, 400);
+    // Google's OAuth client sends the client id with HTTP Basic (client_secret_basic, empty secret) even for a public
+    // client: take the id from there when the form has none. Our clients are public (PKCE), so the secret is unused.
+    const basic = /^Basic\s+([A-Za-z0-9+/=]+)$/.exec(req.headers.get("authorization") ?? "")?.[1];
+    if (basic && !form.get("client_id")) {
+      try {
+        const id = decodeURIComponent(atob(basic).split(":")[0] ?? "");
+        if (id) form.set("client_id", id);
+      } catch {
+        /* a bad header changes nothing */
+      }
+    }
+    const r = await hub.connector.token(form, urls.resource);
     return isOauthError(r) ? json({ error: r.error, error_description: r.error_description }, r.status) : json(r, 200, { pragma: "no-cache" });
   }
   if (path === GEMINI_PATH || path.startsWith(`${GEMINI_PATH}/`)) {

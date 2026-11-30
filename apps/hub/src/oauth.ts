@@ -317,7 +317,8 @@ export class ConnectorAuth {
     // One audience per client: Gemini's relays cannot be mixed with Claude's callback or a loopback.
     if (uris.some(geminiCallback) && !uris.every(geminiCallback)) return oerr(400, "invalid_redirect_uri", "Gemini's redirect URIs cannot be registered together with others.");
     const method = body.token_endpoint_auth_method ?? "none";
-    if (method !== "none") return oerr(400, "invalid_client_metadata", "Only public clients (token_endpoint_auth_method none) are supported.");
+    // Public clients only (PKCE); a client that asks for a secret method still gets a public registration ("none").
+    if (!["none", "client_secret_basic", "client_secret_post"].includes(String(method))) return oerr(400, "invalid_client_metadata", "Only public clients (token_endpoint_auth_method none) are supported.");
     const grants = Array.isArray(body.grant_types) ? body.grant_types : ["authorization_code", "refresh_token"];
     if (!grants.every((g) => g === "authorization_code" || g === "refresh_token")) return oerr(400, "invalid_client_metadata", "Only authorization_code and refresh_token.");
     const t = this.now();
