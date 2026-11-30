@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| c-20261121-31 | Deep research 2/4 — AI tools for Unity and Unreal at maximum usability | [c-20261121-31.md](c-20261121-31.md) |
 | c-20261121-30 | Deep research 1/4 — main chat usability like Claude (Hebrew + English, tools, speed, clarity) | [c-20261121-30.md](c-20261121-30.md) |
 | r-20261127-09 | Research: what makes Claude, ChatGPT agent and Gemini agent chats feel capable (for KesherAI's chat) | [r-20261127-09.md](r-20261127-09.md) |
 | r-20261127-01 | Research (short): a hub chat with a small CPU-only model that organizes, adds and splits tasks | [r-20261127-01.md](r-20261127-01.md) |
