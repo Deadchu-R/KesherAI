@@ -114,7 +114,12 @@ export async function connectorRoute(req: Request, hub: Hub, ipHash: string): Pr
   const origin = url.origin;
   const urls = connectorUrls(origin);
 
-  if (req.method === "GET" && (path === "/.well-known/oauth-protected-resource" || path === "/.well-known/oauth-protected-resource/mcp")) {
+  // The root metadata (RFC 9728 fallback) is the Gemini connector's: Claude follows its 401's path-form `/mcp`
+  // metadata, while Gemini's app reads the root and must learn the research-only resource there.
+  if (req.method === "GET" && path === "/.well-known/oauth-protected-resource") {
+    return json({ resource: `${origin}${GEMINI_PATH}`, authorization_servers: [urls.issuer], scopes_supported: [...GEMINI_SCOPES], bearer_methods_supported: ["header"], resource_name: "KesherAI research inbox (Gemini)" });
+  }
+  if (req.method === "GET" && path === "/.well-known/oauth-protected-resource/mcp") {
     return json({ resource: urls.resource, authorization_servers: [urls.issuer], scopes_supported: [CONNECTOR.scope], bearer_methods_supported: ["header"], resource_name: "Kesher Cloud hub" });
   }
   // The Gemini connector's own metadata (RFC 9728 path form; Gemini asks for it even on the secret address): the
@@ -148,13 +153,17 @@ export async function connectorRoute(req: Request, hub: Hub, ipHash: string): Pr
     // `/connect` is public/connect.html (static assets' default html_handling serves it without the extension).
     // A form POST (RFC 6749 §3.1 allows it) goes on as the same query, so `state` and PKCE are never lost.
     let search = url.search;
+    let params = url.searchParams;
     if (req.method === "POST") {
       if (!(req.headers.get("content-type") ?? "").includes("application/x-www-form-urlencoded")) return json({ error: "invalid_request", error_description: "Send the form as application/x-www-form-urlencoded." }, 400);
       const text = await req.text();
       if (text.length > 16_384) return json({ error: "invalid_request", error_description: "Too big." }, 400);
       const q = new URLSearchParams(text);
       search = q.size ? `?${q.toString()}` : "";
+      params = q;
     }
+    // Which of resource/scope a client sends (kinds only, no values): shows what Gemini's app asks for.
+    console.log(`hub: oauth authorize ${hub.connector.shape({ client_id: params.get("client_id") ?? undefined, resource: params.get("resource") ?? undefined, scope: params.get("scope") ?? undefined, state: params.get("state") ?? undefined }, urls.resource)}`);
     return new Response(null, { status: req.method === "POST" ? 303 : 302, headers: { location: `/connect${search}`, "cache-control": "no-store", "referrer-policy": "no-referrer" } });
   }
   if (path === "/oauth/token") {

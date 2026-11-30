@@ -109,6 +109,46 @@ function isGeminiResource(value: string, resource: string): boolean {
   return value === base || (value.startsWith(`${base}/`) && /^[\w-]{1,100}$/.test(value.slice(base.length + 1)));
 }
 
+/**
+ * What a Gemini client's `resource` means (RFC 8707). Gemini's app may send none, the hub's bare origin (from the
+ * root metadata) or a trailing slash: all of these mean the Gemini connector. Only a resource that names something
+ * else (the full connector `/mcp`, another path or another server) is refused.
+ *
+ * @param value - The `resource` sent, if any.
+ * @param resource - This hub's `/mcp` URL.
+ * @returns Whether the request may go on (and is bound to `/mcp/gemini`).
+ */
+function geminiTargetOk(value: string | undefined | null, resource: string): boolean {
+  if (!value) return true;
+  const origin = new URL(resource).origin;
+  const trimmed = value.length > 1 && value.endsWith("/") ? value.slice(0, -1) : value;
+  return trimmed === origin || isGeminiResource(trimmed, resource);
+}
+
+/** Whether a Gemini client's `scope` explicitly asks for the full connector (other unknown scopes are ignored). */
+function asksHubScope(scope: unknown): boolean {
+  return typeof scope === "string" && scope.split(" ").includes(CONNECTOR.scope);
+}
+
+/**
+ * The shape of an authorization request for the hub's log: which client kind and what kind of `resource` and
+ * `scope` came, never the values themselves (a secret Gemini address, `state` or PKCE stay out).
+ *
+ * @param p - The request's parameters.
+ * @param resource - This hub's `/mcp` URL.
+ * @param audience - The client's audience, or undefined for an unknown client.
+ * @returns One log line's text.
+ */
+export function authorizeShape(p: AuthorizeParams, resource: string, audience: Audience | undefined): string {
+  const r = typeof p.resource === "string" && p.resource !== "" ? p.resource : undefined;
+  const origin = new URL(resource).origin;
+  const kind = r === undefined ? "missing" : r === origin || r === `${origin}/` ? "origin" : r === resource || r === `${resource}/` ? "mcp" : r === geminiResource(resource) ? "gemini" : isGeminiResource(r, resource) ? "gemini-secret" : r.startsWith(`${origin}/`) ? "other-path" : "other-origin";
+  const known = new Set<string>([CONNECTOR.scope, ...GEMINI_SCOPES, "offline_access"]);
+  const scopes = typeof p.scope === "string" ? p.scope.split(" ").filter(Boolean) : undefined;
+  const scope = scopes === undefined ? "missing" : `[${scopes.filter((s) => known.has(s)).join(" ")}]${scopes.some((s) => !known.has(s)) ? ` +${scopes.filter((s) => !known.has(s)).length} unknown` : ""}`;
+  return `client=${audience ?? "unknown"} resource=${kind} scope=${scope} state=${typeof p.state === "string" ? "yes" : "no"}`;
+}
+
 /** An OAuth error answer (RFC 6749 §5.2 names). */
 export interface OauthError {
   status: 400 | 401 | 403 | 404 | 429;
@@ -304,14 +344,27 @@ export class ConnectorAuth {
     const audience = clientAudience(client);
     const target = typeof p.resource === "string" && p.resource !== "" ? p.resource : undefined;
     if (audience === "gemini") {
-      // Gemini's relay: only the research inbox, whatever resource or scope it asks for.
-      if (target !== undefined && !isGeminiResource(target, resource)) return back("invalid_target", "Gemini can connect only to the Gemini connector (/mcp/gemini), never to the full hub.");
-      if (typeof p.scope === "string" && p.scope.split(" ").some((s) => s && s !== "offline_access" && !(GEMINI_SCOPES as readonly string[]).includes(s))) return back("invalid_scope", `Gemini's scopes are "${GEMINI_SCOPE}".`);
+      // Gemini's relay: only the research inbox. No resource, the bare origin or an unknown scope all default to the
+      // Gemini connector with GEMINI_SCOPE; only an explicit ask for /mcp (or another resource) or `hub` is refused.
+      if (!geminiTargetOk(target, resource)) return back("invalid_target", "Gemini can connect only to the Gemini connector (/mcp/gemini), never to the full hub.");
+      if (asksHubScope(p.scope)) return back("invalid_scope", `Gemini's scopes are "${GEMINI_SCOPE}".`);
     } else {
       if (target !== undefined && target !== resource) return back("invalid_target", "This hub serves only its own /mcp resource.");
       if (typeof p.scope === "string" && p.scope.split(" ").some((s) => s && s !== CONNECTOR.scope && s !== "offline_access")) return back("invalid_scope", `The only scope is "${CONNECTOR.scope}".`);
     }
     return { client, redirectUri, challenge: p.code_challenge, audience, ...(state !== undefined ? { state } : {}) };
+  }
+
+  /**
+   * The log line for an incoming authorization request (see {@link authorizeShape}): no values, only their kinds.
+   *
+   * @param p - The request's parameters.
+   * @param resource - This hub's MCP URL.
+   * @returns The text.
+   */
+  shape(p: AuthorizeParams, resource: string): string {
+    const client = typeof p.client_id === "string" && p.client_id.length <= 64 ? this.store.oauthClient(p.client_id) : undefined;
+    return authorizeShape(p, resource, client ? clientAudience(client) : undefined);
   }
 
   /**
@@ -363,7 +416,7 @@ export class ConnectorAuth {
       if (!client) return oerr(400, "invalid_client", "Unknown client.");
       const scope = clientAudience(client) === "gemini" ? GEMINI_SCOPE : CONNECTOR.scope;
       const target = form.get("resource");
-      if (target && (scope === CONNECTOR.scope ? target !== resource : !isGeminiResource(target, resource))) return oerr(400, "invalid_target", "The resource is not the one this client may use.");
+      if (target && (scope === CONNECTOR.scope ? target !== resource : !geminiTargetOk(target, resource))) return oerr(400, "invalid_target", "The resource is not the one this client may use.");
       // At most a few connections: approving one more ends the oldest.
       const all = this.store.grants();
       for (const old of all.slice(0, Math.max(0, all.length - CONNECTOR.maxGrants + 1))) {
@@ -384,7 +437,7 @@ export class ConnectorAuth {
       if (!g || g.refreshExpiresAt <= t) return oerr(400, "invalid_grant", "Unknown or expired refresh token.");
       if (g.clientId !== clientId) return oerr(400, "invalid_grant", "The token was issued to another client.");
       const target = form.get("resource");
-      if (target && (grantAudience(g) === "hub" ? target !== resource : !isGeminiResource(target, resource))) return oerr(400, "invalid_target", "The resource is not this connection's.");
+      if (target && (grantAudience(g) === "hub" ? target !== resource : !geminiTargetOk(target, resource))) return oerr(400, "invalid_target", "The resource is not this connection's.");
       if (g.refreshHash !== hash) {
         // An old refresh token came back: someone else may hold it. The whole connection ends (OAuth 2.1 §4.3.1).
         this.store.deleteGrant(g.id);

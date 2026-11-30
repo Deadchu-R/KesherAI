@@ -169,6 +169,55 @@ test("audience: Gemini cannot ask for /mcp or the hub scope; Claude cannot ask f
   assert.equal(new URL(String(c.data.redirect)).searchParams.get("error"), "invalid_target");
 });
 
+test("defaults: a Google-redirect client with no resource, the bare origin or unknown scopes gets the Gemini consent, never a refusal", async () => {
+  const { hub } = setup();
+  const gem = String((await register(hub, [RELAY])).data.client_id);
+  const { resource: _r, ...noResource } = await authParams(gem);
+  for (const params of [noResource, await authParams(gem, { resource: ORIGIN }), await authParams(gem, { resource: `${ORIGIN}/` }), await authParams(gem, { resource: `${ORIGIN}${GEMINI_PATH}/` }), { ...noResource, scope: "openid email profile" }, { ...noResource, scope: "" }]) {
+    const r = await owner(hub, "/api/oauth/check", { params });
+    assert.equal(r.status, 200, JSON.stringify({ resource: params.resource, scope: params.scope, r: r.data }));
+    assert.equal(r.data.audience, "gemini");
+  }
+  // An explicit ask for the full connector is still refused.
+  const mcp = await owner(hub, "/api/oauth/check", { params: await authParams(gem, { resource: `${ORIGIN}/mcp` }) });
+  assert.equal(new URL(String(mcp.data.redirect)).searchParams.get("error"), "invalid_target");
+  const hubScope = await owner(hub, "/api/oauth/check", { params: { ...noResource, scope: "hub offline_access" } });
+  assert.equal(new URL(String(hubScope.data.redirect)).searchParams.get("error"), "invalid_scope");
+  // The root metadata names the Gemini connector, so a client that reads only the root asks for the right resource.
+  const root = await call(hub, "GET", "/.well-known/oauth-protected-resource");
+  assert.equal(root.data.resource, `${ORIGIN}${GEMINI_PATH}`);
+  assert.deepEqual(root.data.scopes_supported, GEMINI_SCOPE.split(" "));
+});
+
+test("defaults: a token asked without a resource is bound to /mcp/gemini and refused on /mcp", async () => {
+  const { hub } = setup();
+  await geminiOn(hub);
+  const gem = String((await register(hub, [RELAY])).data.client_id);
+  const { resource: _r, ...noResource } = await authParams(gem);
+  const back = new URL(String((await owner(hub, "/api/oauth/decide", { params: noResource, allow: true })).data.redirect));
+  const tok = await call(hub, "POST", "/oauth/token", form({ grant_type: "authorization_code", code: back.searchParams.get("code")!, client_id: gem, redirect_uri: RELAY, code_verifier: VERIFIER }));
+  assert.equal(tok.status, 200, JSON.stringify(tok.data));
+  assert.equal(tok.data.scope, GEMINI_SCOPE);
+  const bearer = String(tok.data.access_token);
+  assert.equal((await rpc(hub, "/mcp", "tools/list", {}, bearer)).status, 401);
+  assert.equal((await rpc(hub, GEMINI_PATH, "tools/list", {}, bearer)).status, 200);
+  // A refresh with the bare origin as resource stays the Gemini connection.
+  const again = await call(hub, "POST", "/oauth/token", form({ grant_type: "refresh_token", refresh_token: String(tok.data.refresh_token), client_id: gem, resource: ORIGIN }));
+  assert.equal(again.status, 200, JSON.stringify(again.data));
+  assert.equal(again.data.scope, GEMINI_SCOPE);
+});
+
+test("log: the authorize shape names kinds only, never the secret address or state", async () => {
+  const { hub } = setup();
+  const gem = String((await register(hub, [RELAY])).data.client_id);
+  const secret = "s".repeat(43);
+  const line = hub.connector.shape(await authParams(gem, { resource: `${ORIGIN}${GEMINI_PATH}/${secret}`, scope: "research:submit weird" }), `${ORIGIN}/mcp`);
+  assert.equal(line, "client=gemini resource=gemini-secret scope=[research:submit] +1 unknown state=yes");
+  assert.ok(!line.includes(secret) && !line.includes(LONG_STATE));
+  const { resource: _r, ...noResource } = await authParams("nobody");
+  assert.equal(hub.connector.shape(noResource, `${ORIGIN}/mcp`), "client=unknown resource=missing scope=missing state=yes");
+});
+
 test("tokens: a Gemini token is refused on /mcp and works on /mcp/gemini with only the three research tools; PKCE is required", async () => {
   const { hub } = setup();
   await geminiOn(hub);

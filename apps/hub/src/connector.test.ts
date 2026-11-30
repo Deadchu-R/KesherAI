@@ -118,7 +118,8 @@ test("discovery: protected resource and authorization server metadata; /mcp with
   const prm = await call(hub, "GET", "/.well-known/oauth-protected-resource/mcp");
   assert.equal(prm.data.resource, `${ORIGIN}/mcp`);
   assert.deepEqual(prm.data.authorization_servers, [ORIGIN]);
-  assert.deepEqual((await call(hub, "GET", "/.well-known/oauth-protected-resource")).data, prm.data);
+  // The root metadata is the Gemini connector's (Gemini's app reads the root; Claude follows the /mcp path form).
+  assert.equal((await call(hub, "GET", "/.well-known/oauth-protected-resource")).data.resource, `${ORIGIN}/mcp/gemini`);
   const as = await call(hub, "GET", "/.well-known/oauth-authorization-server");
   assert.equal(as.data.issuer, ORIGIN);
   assert.deepEqual(as.data.code_challenge_methods_supported, ["S256"]);
