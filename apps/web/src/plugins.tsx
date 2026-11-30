@@ -5,7 +5,7 @@ import { api, withToken } from "./api";
 import { projectAssetCall, type OpenedProject } from "./project-assets-host";
 import { createConversation, toast } from "./library";
 import { getLocale } from "./i18n";
-import { pluginAskMessage, type PluginSurfaceDecl } from "./plugin-surfaces";
+import { pluginAskMessage, surfaceFrameEvent, type PluginSurfaceDecl, type SurfaceFrameEvent } from "./plugin-surfaces";
 import { requestInstall } from "./InstallWindow";
 import { backHref, checkRequest, isEditor, openHref, runHandoff, ticketOf, type Capabilities, type EditorId, type HandoffDeps, type OpenRequest } from "./editor-handoff";
 
@@ -131,6 +131,8 @@ export interface SurfaceFrameItem {
   surfaceTitle: string;
   /** What the phone does with it (`edit`, `view+ask`, `open-on-pc`). */
   phone: string;
+  /** Hears the page's `surface.selection` and `surface.saved` (the panel's ask bar and "Saved" mark). */
+  onEvent?: (e: SurfaceFrameEvent) => void;
 }
 
 /** What active plugins add to the interface (from `/api/plugins/ui`). */
@@ -818,6 +820,14 @@ export function PluginFrame({ pluginId, file, title, conversationId, onInsertPro
           const instruction = String(p.instruction ?? "").slice(0, 2000);
           if (!instruction.trim()) throw new Error("Write what to ask.");
           await api(`/api/conversations/${encodeURIComponent(conversationId)}/messages`, { method: "POST", body: { text: pluginAskMessage({ surface: surfaceItem.surfaceTitle, ...(surfaceItem.title ? { title: surfaceItem.title } : {}), id: surfaceItem.id, selection: String(p.selection ?? ""), instruction, he: getLocale() === "he" }) } });
+          return true;
+        }
+        // The page tells the chat its selection (the panel shows an ask bar for it) or that it saved (a mark in the bar).
+        case "surface.selection":
+        case "surface.saved": {
+          if (!surfaceItem) throw new Error("This page was not opened as a chat surface.");
+          const e = surfaceFrameEvent(msg.method, p);
+          if (e) surfaceItem.onEvent?.(e);
           return true;
         }
         case "insertPrompt":

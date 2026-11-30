@@ -49,6 +49,23 @@ export function pluginAskMessage(p: { surface: string; title?: string; id: strin
   return p.he ? `על ${p.surface} "${name}" (${p.id}):\n"${sel}"\n\n${p.instruction}` : `About the ${p.surface} "${name}" (${p.id}):\n"${sel}"\n\n${p.instruction}`;
 }
 
+/** What a plugin surface's page tells the chat about itself: its selection (empty: none) or that it saved. */
+export type SurfaceFrameEvent = { type: "selection"; text: string } | { type: "saved"; label: string };
+
+/**
+ * Checks a page's `surface.selection` / `surface.saved` call (the page is untrusted): the selection is capped at
+ * 4,000 characters, the saved label (e.g. "v3") at 40 and kept to one line.
+ *
+ * @param method - The bridge method.
+ * @param p - What the page sent.
+ * @returns The event, or undefined for another method.
+ */
+export function surfaceFrameEvent(method: string, p: Record<string, unknown>): SurfaceFrameEvent | undefined {
+  if (method === "surface.selection") return { type: "selection", text: String(p.text ?? "").slice(0, 4000) };
+  if (method === "surface.saved") return { type: "saved", label: String(p.label ?? "").replace(/\s+/g, " ").trim().slice(0, 40) };
+  return undefined;
+}
+
 /**
  * The chat surface of one plugin declaration. Its `fromResult` takes any tool step whose result names an item of THIS
  * surface by address (a plugin cannot open an item in another plugin's surface); a card exists only when the plugin

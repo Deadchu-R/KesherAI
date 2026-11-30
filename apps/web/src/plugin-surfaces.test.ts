@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { BUILT_IN, buildSurfaces, findSurface, itemFromResult, openTarget } from "./surfaces.js";
-import { pluginAskMessage, pluginItemAddress, pluginSurface, pluginSurfaceId, type PluginSurfaceDecl } from "./plugin-surfaces.js";
+import { pluginAskMessage, pluginItemAddress, pluginSurface, pluginSurfaceId, surfaceFrameEvent, type PluginSurfaceDecl } from "./plugin-surfaces.js";
 
 const notes: PluginSurfaceDecl = { pluginId: "example-notes", id: "note", title: { he: "פתק", en: "Note" }, kinds: ["note"], fileTypes: ["md"], card: "ui/note-card.html", panel: "ui/note.html", phone: "edit" };
 const inst = { parts: [], pluginPages: [], pluginSurfaces: [notes] };
@@ -49,4 +49,13 @@ test("the ask message carries the item, the selected text (capped) and the quest
   assert.match(en, /^About the Note "Plan" \(n-1\):/);
   assert.ok(en.length < 4200 && en.endsWith("Shorter?"));
   assert.match(pluginAskMessage({ ...base, he: true }), /^על Note "Plan" \(n-1\)/);
+});
+
+test("surfaceFrameEvent: selection capped, saved label one short line, other methods ignored", () => {
+  assert.deepEqual(surfaceFrameEvent("surface.selection", { text: "abc" }), { type: "selection", text: "abc" });
+  assert.equal((surfaceFrameEvent("surface.selection", { text: "x".repeat(5000) }) as { text: string }).text.length, 4000);
+  assert.deepEqual(surfaceFrameEvent("surface.selection", {}), { type: "selection", text: "" });
+  assert.deepEqual(surfaceFrameEvent("surface.saved", { label: "  v3\n saved " }), { type: "saved", label: "v3 saved" });
+  assert.equal((surfaceFrameEvent("surface.saved", { label: "y".repeat(99) }) as { label: string }).label.length, 40);
+  assert.equal(surfaceFrameEvent("surface.ask", {}), undefined);
 });

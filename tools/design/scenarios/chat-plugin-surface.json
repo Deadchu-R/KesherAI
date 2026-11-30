@@ -168,6 +168,38 @@
      "wait": ".plugin-surface-body"
     }
    ]
+  },
+  {
+   "id": "ChatPluginSurfaceSaved",
+   "title": "תוסף בצ'אט: \"✓ נשמר\" בסרגל כשהדף שומר (surface.saved); בחירה בדף (surface.selection) פותחת מתחתיו \"לשאול על הבחירה…\" וכפתור שאל",
+   "titleEn": "Plugin in chat: \"✓ Saved\" in the bar when the page saves (surface.saved); a selection (surface.selection) opens \"Ask about the selection…\" under it",
+   "route": "#/c/c20",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 820,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".plugin-item-card"
+    },
+    {
+     "click": ".plugin-item-card .item-card-open"
+    },
+    {
+     "wait": ".plugin-surface-body"
+    },
+    {
+     "fill": "iframe.plugin-frame >> internal:control=enter-frame >> textarea",
+     "value": "Milk, eggs, bread"
+    },
+    {
+     "waitMs": 900
+    }
+   ]
   }
  ]
 }

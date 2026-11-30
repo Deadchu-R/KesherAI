@@ -17,7 +17,11 @@
       document.getElementById("title").textContent = i.title || i.id;
       text.value = (await kesher.call("storage.get", { key: "note:" + i.id })) || "";
     });
-    text.oninput = () => { clearTimeout(timer); timer = setTimeout(() => kesher.call("storage.set", { key: "note:" + item.id, value: text.value }).then(() => (status.textContent = "Saved")), 500); };
+    text.oninput = () => { clearTimeout(timer); timer = setTimeout(() => kesher.call("storage.set", { key: "note:" + item.id, value: text.value }).then(() => { status.textContent = "Saved"; kesher.call("surface.saved", {}); }), 500); };
+    // surface.selection: tells the chat what is selected, so the panel shows its own "ask about the selection" box.
+    const tellSelection = () => kesher.call("surface.selection", { text: text.value.slice(text.selectionStart, text.selectionEnd) });
+    text.onselect = tellSelection;
+    text.onkeyup = text.onmouseup = text.ontouchend = tellSelection;
     // surface.ask: sends the selected text (or the whole note) and a question to the chat the note was opened from.
     document.getElementById("ask").onclick = () => {
       const sel = text.value.slice(text.selectionStart, text.selectionEnd) || text.value;

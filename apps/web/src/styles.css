@@ -3488,8 +3488,14 @@ html.handheld .palette-list button { min-height: 44px; }
 }
 .artifact-panel.full .artifact-resize { display: none; }
 /* A chat surface from an editor plugin (chat/PluginSurface.tsx): its page fills the panel under the bar. */
-.plugin-surface-body { flex: 1; min-height: 0; display: flex; }
+.plugin-surface-body { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.plugin-surface-body > :first-child { flex: 1; min-height: 0; }
 p.plugin-surface-body { padding: 16px; }
+/* A plugin surface's selection (surface.selection): the quoted text and an ask box under the page; wraps on a phone. */
+.plugin-ask-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; border-top: 1px solid var(--border); flex: none; }
+.plugin-ask-sel { flex-basis: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plugin-ask-bar input { flex: 1; min-width: 0; }
+.plugin-saved { white-space: nowrap; }
 /* "Open in chat" chip and its card for a file the agent opened (chat/surface-ui.tsx). */
 .surface-open-card { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 /* Documents, sheets and decks in the panel (design DocPanel). */
