@@ -214,9 +214,22 @@ export async function connectorRoute(req: Request, hub: Hub, ipHash: string): Pr
     if (!hub.limits.take(`mcp:${ipHash}`, LIMITS.mcp)) return json({ error: "Too many requests." }, 429, { "retry-after": "30" });
     const auth = req.headers.get("authorization") ?? "";
     if (!auth.startsWith("Bearer ")) return unauthorized(origin);
-    // Only a full-connector token: a Gemini connection's token is for /mcp/gemini alone (RFC 8707 audience).
-    const grant = await hub.connector.verify(auth.slice(7).trim(), "hub");
-    if (!grant) return unauthorized(origin, "invalid_token");
+    // A full-connector token gets the full tools. Gemini's app calls the address it asked a token for (/mcp, 30.11):
+    // its Gemini-bound token here gets ONLY the research inbox's tools and scopes, exactly as on /mcp/gemini.
+    const token = auth.slice(7).trim();
+    const grant = await hub.connector.verify(token, "hub");
+    if (!grant) {
+      const gem = token.startsWith("kc_") ? await hub.connector.verify(token, "gemini") : undefined;
+      if (!gem || grantAudience(gem) !== "gemini") return unauthorized(origin, "invalid_token");
+      if (!hub.geminiOn()) return json({ error: "The Gemini connector is off. Turn it on in KesherAI › Settings › Kesher Cloud." }, 404);
+      if (req.method !== "POST") return json({ error: "Only POST (this server sends no event stream)." }, 405, { allow: "POST" });
+      const v = req.headers.get("mcp-protocol-version");
+      if (v && !(MCP_VERSIONS as readonly string[]).includes(v)) return json({ error: "Unsupported MCP-Protocol-Version." }, 400);
+      const b = await readBigJson(req);
+      if (!b) return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: `A JSON object (at most ${GEMINI_BODY / 1024} KB) is needed.` } }, 400);
+      const a = await handleResearchRpc(hub, b, new Set((gem.scope ?? "").split(" ").filter(Boolean)));
+      return a ? json(a) : new Response(null, { status: 202 });
+    }
     if (req.method !== "POST") return json({ error: "Only POST (this server sends no event stream)." }, 405, { allow: "POST" });
     const version = req.headers.get("mcp-protocol-version");
     if (version && !(MCP_VERSIONS as readonly string[]).includes(version)) return json({ error: "Unsupported MCP-Protocol-Version." }, 400);

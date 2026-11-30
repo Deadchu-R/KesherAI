@@ -200,7 +200,7 @@ test("defaults: a token asked without a resource is bound to /mcp/gemini and ref
   assert.equal(tok.status, 200, JSON.stringify(tok.data));
   assert.equal(tok.data.scope, GEMINI_SCOPE);
   const bearer = String(tok.data.access_token);
-  assert.equal((await rpc(hub, "/mcp", "tools/list", {}, bearer)).status, 401);
+  assert.ok(!/send_task|kesher_add_task/.test(JSON.stringify((await rpc(hub, "/mcp", "tools/list", {}, bearer)).data)), "only the research inbox on /mcp");
   assert.equal((await rpc(hub, GEMINI_PATH, "tools/list", {}, bearer)).status, 200);
   // A refresh with the bare origin as resource stays the Gemini connection.
   const again = await call(hub, "POST", "/oauth/token", form({ grant_type: "refresh_token", refresh_token: String(tok.data.refresh_token), client_id: gem, resource: ORIGIN }));
@@ -232,12 +232,15 @@ test("tokens: a Gemini token is refused on /mcp and works on /mcp/gemini with on
   const hubTarget = await call(hub, "POST", "/oauth/token", form({ grant_type: "authorization_code", code: back2.searchParams.get("code")!, client_id: reg, redirect_uri: RELAY, code_verifier: VERIFIER, resource: `${ORIGIN}/mcp` }));
   // Gemini's app asks for /mcp: it still gets only a Gemini-bound token, which /mcp refuses.
   assert.equal(typeof hubTarget.data.access_token, "string");
-  assert.equal((await rpc(hub, "/mcp", "tools/list", {}, String(hubTarget.data.access_token))).status, 401);
+  // On /mcp it gets only the research inbox's tools (Gemini's app calls the address it asked for).
+  const listed = await rpc(hub, "/mcp", "tools/list", {}, String(hubTarget.data.access_token));
+  const names = JSON.stringify(listed.data);
+  assert.ok(!/kesher_add_task|kesher_tasks|kesher_approve/.test(names), names.slice(0, 200));
 
   const g = await connectGemini(hub);
   assert.equal(g.scope, GEMINI_SCOPE);
   const onHub = await rpc(hub, "/mcp", "tools/list", {}, g.access);
-  assert.equal(onHub.status, 401, "a Gemini token never opens the full connector");
+  assert.deepEqual(((onHub.data.result as { tools: Array<{ name: string }> }).tools).map((t) => t.name).sort(), ["kesher_next_research", "kesher_submit_design", "kesher_submit_research"], "a Gemini token never opens the full connector: on /mcp it gets the research inbox only");
   const list = await rpc(hub, GEMINI_PATH, "tools/list", {}, g.access);
   assert.equal(list.status, 200);
   assert.deepEqual(((list.data.result as { tools: Array<{ name: string }> }).tools).map((t) => t.name).sort(), ["kesher_next_research", "kesher_submit_design", "kesher_submit_research"]);
@@ -246,7 +249,7 @@ test("tokens: a Gemini token is refused on /mcp and works on /mcp/gemini with on
   // The refreshed token keeps the scope and the audience.
   const ref = await call(hub, "POST", "/oauth/token", form({ grant_type: "refresh_token", refresh_token: g.refresh, client_id: g.clientId }));
   assert.equal(ref.data.scope, GEMINI_SCOPE);
-  assert.equal((await rpc(hub, "/mcp", "tools/list", {}, String(ref.data.access_token))).status, 401);
+  assert.ok(!/send_task|kesher_add_task/.test(JSON.stringify((await rpc(hub, "/mcp", "tools/list", {}, String(ref.data.access_token))).data)));
   assert.equal((await rpc(hub, GEMINI_PATH, "tools/list", {}, String(ref.data.access_token))).status, 200);
   assert.equal(hub.connector.list().at(-1)?.audience, "gemini");
 });
