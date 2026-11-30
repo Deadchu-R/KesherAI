@@ -8,7 +8,9 @@ import { assetIdOf } from "./chat/chat-inline";
 import { ChartView } from "./ChartView";
 import { MathView, MermaidView } from "./MathMermaid";
 import { FunctionGraph } from "./FunctionGraph";
-import { artifactKey, isArtifact, openArtifact } from "./ArtifactPanel";
+import { artifactKey, isArtifact, openArtifact, openSurface } from "./ArtifactPanel";
+import { pageLinkItem } from "./page-surface";
+import { SurfaceCard } from "./chat/surface-ui";
 import { parseChart } from "./chart";
 import { parseGraph } from "@kesher/shared";
 import { isolateRuns, textDir } from "./bidi";
@@ -55,7 +57,7 @@ function bidiText(text: string, key: string): React.ReactNode {
  */
 function inline(text: string, key: string): React.ReactNode[] {
   const out: React.ReactNode[] = [];
-  const re = /(\|\|[^|\s](?:[^|\n]*[^|\s])?\|\||\*\*[^*]+\*\*|`[^`]+`|~~[^~]+~~|!\[[^\]]*\]\([^)\s]+\)|\[[^\]]+\]\((?:https?:\/\/|\/api\/assets\/)[^)\s]+\)|\$[^$\s\d][^$\n]*?[=^_\\][^$\n]*?\$|https?:\/\/[^\s<>()"']+[^\s<>()"'.,;:!?]|\*[^*\s][^*]*\*)/g;
+  const re = /(\|\|[^|\s](?:[^|\n]*[^|\s])?\|\||\*\*[^*]+\*\*|`[^`]+`|~~[^~]+~~|!\[[^\]]*\]\([^)\s]+\)|\[[^\]]+\]\((?:https?:\/\/|\/api\/assets\/|#\/)[^)\s]+\)|\$[^$\s\d][^$\n]*?[=^_\\][^$\n]*?\$|https?:\/\/[^\s<>()"']+[^\s<>()"'.,;:!?]|\*[^*\s][^*]*\*)/g;
   let last = 0;
   let i = 0;
   for (const m of text.matchAll(re)) {
@@ -74,6 +76,12 @@ function inline(text: string, key: string): React.ReactNode[] {
     } else if (/^https?:/.test(tok)) out.push(<a key={k} href={tok} target="_blank" rel="noreferrer" dir="ltr">{tok}</a>);
     else if (tok.startsWith("[")) {
       const [, label, href] = /\[([^\]]+)\]\(([^)]+)\)/.exec(tok)!;
+      // A KesherAI page (`#/study/…`, `#/canvas/…`, Settings…): same tab; inside a chat it opens in the side panel.
+      if (href!.startsWith("#/")) {
+        out.push(<a key={k} href={href} onClick={(e) => openPageLink(e, href!)}>{bidiText(label!, k)}</a>);
+        last = m.index! + tok.length;
+        continue;
+      }
       // KesherAI's own file (inside a sentence): the link carries the token, so it opens from the phone too.
       out.push(<a key={k} href={assetIdOf(href!) ? withToken(`/api/assets/${assetIdOf(href!)}`) : href} target="_blank" rel="noreferrer">{bidiText(label!, k)}</a>);
     } else out.push(<em key={k}>{bidiText(tok.slice(1, -1), k)}</em>);
@@ -98,6 +106,20 @@ function Spoiler({ text }: { text: string }) {
 function cells(line: string): string[] {
   const t = line.trim().replace(/^\|/, "").replace(/\|$/, "");
   return t.split(/(?<!\\)\|/).map((c) => c.trim().replace(/\\\|/g, "|"));
+}
+
+/**
+ * A click on a link to a KesherAI page: inside a chat the page opens in the side panel (the chat stays); elsewhere
+ * the link works as usual.
+ *
+ * @param e - The click.
+ * @param href - The link's address (`#/…`).
+ */
+function openPageLink(e: React.MouseEvent, href: string): void {
+  const item = pageLinkItem(href, location.hash);
+  if (!item || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  openSurface(item);
 }
 
 /** Whether a line is a table's line under its header: "|---|:---:|--:|". */
@@ -191,6 +213,14 @@ export function RichText({ text }: { text: string }) {
         if (own && assetIdOf(own[2]!)) {
           flush(`l${k}`);
           out.push(<AssetEmbed key={k} href={own[2]!} label={own[1] || own[2]!} />);
+          return;
+        }
+        // A line that is only a link to a KesherAI page, inside a chat: the page's card (opens it in the side panel).
+        const pageLink = /^\s*\[([^\]]+)\]\((#\/[^)\s]+)\)\s*$/.exec(line);
+        const pageItem = pageLink ? pageLinkItem(pageLink[2]!, location.hash) : undefined;
+        if (pageItem) {
+          flush(`l${k}`);
+          out.push(<SurfaceCard key={k} item={{ ...pageItem, title: pageLink![1]! }} />);
           return;
         }
         // A line that is only a link: a card with the site's name.

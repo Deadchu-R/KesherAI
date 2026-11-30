@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { PAGE_SURFACE, PC_ONLY_ON_PHONE, SETTINGS_SECTIONS, pageFromResult, pageTitle, parsePageRef, phoneDecision } from "./page-surface.js";
+import { PAGE_SURFACE, PC_ONLY_ON_PHONE, SETTINGS_SECTIONS, pageFromResult, pageLinkItem, pageTitle, parsePageRef, phoneDecision } from "./page-surface.js";
 import { BUILT_IN, buildSurfaces, itemFromResult } from "./surfaces.js";
 
 test("only a Study page, one canvas, a plugin page or a plugin panel is an address; queries and other routes are not", () => {
@@ -136,4 +136,13 @@ test("over remote a PC-only page becomes the 'open on the PC' card; on the PC, a
   }
   for (const route of ["stremio", "godot", "apps", "inbox", "settings", "models", "usage"]) assert.equal(phoneDecision(`#/${route}`, true), "page", route);
   assert.equal(phoneDecision("#/settings/phone", true), "page");
+});
+
+test("pageLinkItem: a link the model wrote to a KesherAI page opens in the panel only inside a chat", () => {
+  assert.deepEqual(pageLinkItem("#/study/bio/l3", "#/c/c20"), { surface: "page", kind: "study", id: "#/study/bio/l3", convId: "c20" });
+  assert.deepEqual(pageLinkItem("#/settings/phone?x=1", "#/c/c20?file=a.ts"), { surface: "page", kind: "app", id: "#/settings/phone", convId: "c20" });
+  assert.equal(pageLinkItem("#/study/bio", "#/study"), undefined);
+  assert.equal(pageLinkItem("https://example.com", "#/c/c20"), undefined);
+  assert.equal(pageLinkItem("#/settings/nope", "#/c/c20"), undefined);
+  assert.equal(pageLinkItem("#/c/other", "#/c/c20"), undefined);
 });

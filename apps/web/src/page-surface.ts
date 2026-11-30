@@ -147,6 +147,21 @@ export function parsePageRef(ref: string): { kind: PageKind; ref: string } | und
   return undefined;
 }
 
+/**
+ * The page an in-app link names, when the model wrote the link in its own text (`[Lecture 3](#/study/bio/l3)`): the
+ * item that opens it in the chat's panel, or undefined for any other link (another route, a web address).
+ *
+ * @param href - The link's address.
+ * @param hash - The current address: only inside a chat (`#/c/<id>`) does a link open in the panel.
+ * @returns The item (with the chat's id), or undefined.
+ */
+export function pageLinkItem(href: string, hash: string): { surface: "page"; kind: PageKind; id: string; convId: string } | undefined {
+  const chat = /^#\/c\/([^/?#]+)/.exec(hash)?.[1];
+  if (!chat || !href.startsWith("#/")) return undefined;
+  const p = parsePageRef(href.split("?")[0]!);
+  return p ? { surface: "page", kind: p.kind, id: p.ref, convId: chat } : undefined;
+}
+
 /** A result that says where the user sees a page. */
 const SEES_IT = new RegExp(`sees it at #\\/(study|canvas|p|panel|${APP_ROUTES})\\b`);
 

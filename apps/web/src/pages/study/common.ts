@@ -18,7 +18,24 @@ export const FORMAT_NAME: Record<StudyFormat, [string, string]> = {
   explain: ["להסביר במילים שלי", "Explain it back"],
 };
 export const fmtName = (f: StudyFormat) => L(...FORMAT_NAME[f]);
-export const go = (h: string) => (location.hash = h);
+/** Set while a Study page is open in the chat's side panel (PagePanel.tsx): takes a Study address there and says so. */
+let panelGo: ((h: string) => boolean) | undefined;
+/**
+ * Lets the chat's side panel keep Study's own buttons inside it (each `go` to a Study page changes the panel, not the
+ * whole app). Returns the function that lets go again.
+ *
+ * @param f - Takes an address; true when it opened it in the panel.
+ */
+export function keepStudyIn(f: (h: string) => boolean): () => void {
+  panelGo = f;
+  return () => {
+    if (panelGo === f) panelGo = undefined;
+  };
+}
+/** Goes to an address: in the side panel when a Study page there takes it, else the whole app. */
+export const go = (h: string) => {
+  if (!panelGo?.(h)) location.hash = h;
+};
 /** Opens a new chat with the question ready in the box (the chat can search the web and give links). */
 export const askChat = (q: string) => go(`#/?ask=${encodeURIComponent(q)}`);
 

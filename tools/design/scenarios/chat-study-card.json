@@ -143,6 +143,60 @@
     "styles": [],
     "composerActions": []
    }
+  },
+  {
+   "url": "**/api/conversations/c22",
+   "method": "GET",
+   "json": {
+    "id": "c22",
+    "projectId": null,
+    "title": "קישור ללימוד בתשובה",
+    "kind": "chat",
+    "modelId": "qwen3",
+    "mode": "ask",
+    "createdAt": {
+     "$ago": "30m"
+    },
+    "updatedAt": {
+     "$ago": "2m"
+    },
+    "messageCount": 6,
+    "session": {
+     "id": "c22",
+     "status": "idle",
+     "modelId": "qwen3",
+     "mode": "ask",
+     "pendingApprovals": [],
+     "pendingQuestions": [],
+     "canUndo": false,
+     "grants": [],
+     "queued": []
+    },
+    "events": [
+     {
+      "seq": 1,
+      "at": {
+       "$ago": "6m"
+      },
+      "type": "user",
+      "text": "איפה אני עומד באנטומיה?"
+     },
+     {
+      "seq": 2,
+      "at": {
+       "$ago": "5m"
+      },
+      "type": "assistant",
+      "turn": 1,
+      "text": "נשארו לך 3 שיעורים לחזור עליהם לפני המבחן. אפשר להתחיל מכאן:\n\n[אנטומיה · הקורס](#/study/c1)\n\nאו לפתוח את [הכרטיסיות של היום](#/study/c1) ישר מהמשפט."
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/conversations/c22/events*",
+   "body": ": hi\n\n",
+   "contentType": "text/event-stream"
   }
  ],
  "boards": [
@@ -151,6 +205,31 @@
    "title": "עמודים בצ'אט: כרטיס לימוד וקנבס בהודעה, נפתח בפאנל (↗ עמוד מלא, ⛶ מסך מלא); אותו כרטיס לעמוד/פאנל של תוסף ולעמודי קריאה: שימוש, בריאות, יומן, עדכונים, הורדות",
    "titleEn": "Pages in chat: Study and Canvas cards open in the panel (full page, full screen); same card: plugin pages, read-only Usage, Health, Logs, Updates, Downloads",
    "route": "#/c/c21",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 820,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".page-panel-body"
+    }
+   ]
+  },
+  {
+   "id": "ChatStudyLinkCard",
+   "title": "קישור שהמודל כתב לעמוד לימוד (#/study/…) בשורה לבד הופך לכרטיס שנפתח בפאנל; קישור בתוך משפט נפתח בפאנל בלי לצאת מהצ'אט",
+   "titleEn": "A link the model wrote to a Study page (#/study/…) on its own line becomes a card that opens in the panel; a link inside a sentence opens the panel too",
+   "route": "#/c/c22",
    "viewports": [
     "desktop",
     "phone"

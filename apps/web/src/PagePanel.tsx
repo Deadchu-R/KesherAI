@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, type MouseEvent } from "react";
+import { lazy, Suspense, useEffect, useState, type MouseEvent } from "react";
 import { closePanel, openSurface } from "./ArtifactPanel";
 import { getLocale, he$ } from "./i18n";
 import { isRemote } from "./api";
@@ -119,6 +119,25 @@ export function PagePanel({ item, full, onFull }: SurfacePanelProps) {
       setRef(href.split("?")[0]!);
     }
   };
+  // Study's own buttons (`go()` in pages/study/common.ts) also stay in the panel while a Study page is shown.
+  const study = page?.kind === "study";
+  useEffect(() => {
+    if (!study) return undefined;
+    let release: (() => void) | undefined;
+    let gone = false;
+    void import("./pages/study/common").then((m) => {
+      if (!gone) release = m.keepStudyIn((h) => {
+        const to = parsePageRef(h.split("?")[0]!);
+        if (to?.kind !== "study") return false;
+        setRef(to.ref);
+        return true;
+      });
+    });
+    return () => {
+      gone = true;
+      release?.();
+    };
+  }, [study]);
   const parts = (page?.ref ?? "").split("/").slice(2);
   const panel = page?.kind === "plugin-panel" ? panels.find((p) => p.pluginId === parts[0] && p.id === parts[1]) : undefined;
   return (
