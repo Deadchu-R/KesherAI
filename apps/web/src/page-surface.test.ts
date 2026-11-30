@@ -1,8 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { PAGE_SURFACE, PC_ONLY_ON_PHONE, SETTINGS_SECTIONS, pageFromResult, pageLinkItem, pageTitle, parsePageRef, phoneDecision } from "./page-surface.js";
-import { BUILT_IN, buildSurfaces, itemFromResult } from "./surfaces.js";
+import { PC_ONLY_ON_PHONE, SETTINGS_SECTIONS, pageFromResult, pageLinkItem, pageTitle, parsePageRef, phoneDecision } from "./page-surface.js";
+import { BUILT_IN, buildSurfaces, findSurface, itemFromResult, loadSurfaceReaders } from "./surfaces.js";
+
+// The readers (what each tool step made) load on first use in the app; load them before the tests read results.
+await loadSurfaceReaders();
 
 test("only a Study page, one canvas, a plugin page or a plugin panel is an address; queries and other routes are not", () => {
   assert.deepEqual(parsePageRef("#/study"), { kind: "study", ref: "#/study" });
@@ -29,7 +32,8 @@ test("a result that opens or names such a page opens the page surface; reads and
 });
 
 test("the page surface is registered with a lazy card and panel, and works on the phone", () => {
-  assert.ok(BUILT_IN.includes(PAGE_SURFACE) && PAGE_SURFACE.card && PAGE_SURFACE.phone === "edit");
+  const page = findSurface("page");
+  assert.ok(page && BUILT_IN.includes(page) && page.card && page.phone === "edit");
   assert.equal(pageTitle("study", "#/study", "he"), "לימוד");
   assert.equal(pageTitle("plugin-page", "#/p/a/b", "en"), "a / b");
 });

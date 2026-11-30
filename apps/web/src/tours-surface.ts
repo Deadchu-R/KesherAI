@@ -6,7 +6,7 @@
  */
 import type { SecondCurrency } from "./flights-surface";
 import { safeSiteUrl } from "./stays-surface";
-import type { ChatSurface, ResultExtra } from "./surfaces";
+import type { ResultExtra } from "./surfaces";
 
 /** The sites a tour comes from. */
 export type TourSite = "getyourguide" | "viator";
@@ -109,17 +109,3 @@ export function mapsUrl(place: string, city: string): string {
 export function durationParts(h: number): { n: number; minutes: boolean } {
   return h < 1 ? { n: Math.round(h * 60), minutes: true } : { n: Math.round(h * 10) / 10, minutes: false };
 }
-
-/** The tours surface: a small card in the message and the tours and places panel; the phone sees it all and opens the site's page. */
-export const toursSurface: ChatSurface = {
-  id: "tours",
-  title: { he: "סיורים ומקומות", en: "Tours and places" },
-  kinds: ["tours"],
-  fromResult: (tool, ok, _output, extra) => toursFromResult(tool, ok, extra),
-  card: () => import("./ToursSurface").then((m) => ({ default: m.ToursCard })),
-  panel: () => import("./ToursSurface").then((m) => ({ default: m.ToursPanel })),
-  panelClass: "flights-panel",
-  tools: ["tour_search"],
-  phone: "view+ask",
-  versions: "none",
-};

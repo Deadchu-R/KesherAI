@@ -5,12 +5,10 @@
  */
 import { parseScenePreview, sceneCounts, type SceneDiff, type SceneEngine, type SceneObjectChange } from "@kesher/shared";
 
-/** The scene tools whose results open the surface (a tool of another engine never does). */
-export const SCENE_TOOLS: Record<string, SceneEngine> = {
-  unity_scene: "unity", unity_modify_scene: "unity", unity_create_gameobject: "unity", unity_add_component: "unity", unity_inspect_object: "unity", unity_blockout: "unity", unity_vfx: "unity",
-  godot_scene: "godot", godot_tree: "godot", godot_get: "godot", godot_edit: "godot",
-  unreal_inspect_level: "unreal", unreal_apply_material: "unreal", unreal_blockout: "unreal", unreal_vfx: "unreal", level_move: "unreal", level_arrange: "unreal", level_describe: "unreal", level_check: "unreal",
-};
+import { SCENE_TOOLS } from "./surface-files";
+
+/** The scene tools whose results open the surface, with their engine (defined in surface-files.ts for the small surface index). */
+export { SCENE_TOOLS };
 
 /** The engine's name for the card and panel. */
 export const ENGINE_TITLE: Record<SceneEngine, { he: string; en: string }> = {

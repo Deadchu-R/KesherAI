@@ -3,7 +3,7 @@
  * the state the server reports, how it is read safely, and the chat surface that shows the same card inside a chat. No
  * React and no network here.
  */
-import type { ChatSurface, ResultExtra } from "./surfaces";
+import type { ResultExtra } from "./surfaces";
 
 /** Where the reader stands (the server's `ReaderStatus`). */
 export type ReaderStatus = "unknown" | "signed-in" | "sign-in-needed" | "chats-hidden" | "error";
@@ -79,16 +79,3 @@ export function readerFromResult(tool: string, ok: boolean, extra?: ResultExtra)
   const d = parseReader(extra.surface.data);
   return d ? { kind: "research-reader", id: `reader-${d.lastRunAt ?? 0}`, title: "Gemini", data: JSON.stringify(d) } : undefined;
 }
-
-/** The chat surface: a small card in the message and the same page as in Settings, as the side panel (full screen on a phone). */
-export const researchReaderSurface: ChatSurface = {
-  id: "research-reader",
-  title: { he: "קורא מחקרי Gemini", en: "Gemini research reader" },
-  kinds: ["research-reader"],
-  fromResult: (tool, ok, _output, extra) => readerFromResult(tool, ok, extra),
-  card: () => import("./ResearchReaderSurface").then((m) => ({ default: m.ReaderCard })),
-  panel: () => import("./ResearchReaderSurface").then((m) => ({ default: m.ReaderPanel })),
-  tools: ["research_reader_status"],
-  phone: "view+ask",
-  versions: "none",
-};

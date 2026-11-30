@@ -7,8 +7,10 @@
 import { acceptedInput, changeLabel, GRAPH_FILES, isGraphFile, parseGraphChange, parseGraphFile, parseProposal, summarizeChange, type GraphChange, type Proposal } from "@kesher/shared";
 import type { GNode } from "./BlueprintCanvas";
 
-/** The agent tools whose results open the surface. */
-export const BLUEPRINT_TOOLS: readonly string[] = ["unreal_change_graph", "unity_change_graph"];
+import { BLUEPRINT_TOOLS } from "./surface-files";
+
+/** The agent tools whose results open the surface (defined in surface-files.ts for the small surface index). */
+export { BLUEPRINT_TOOLS };
 
 /** The engine a graph tool belongs to. */
 export const engineOf = (tool: string): "unreal" | "unity" => (tool.startsWith("unity") ? "unity" : "unreal");

@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BUILT_IN, buildSurfaces, findSurface, itemFromResult, openTarget } from "./surfaces.js";
+import { BUILT_IN, buildSurfaces, findSurface, itemFromResult, loadSurfaceReaders, openTarget } from "./surfaces.js";
+
+// The readers (what each tool step made) load on first use in the app; load them before the tests read results.
+await loadSurfaceReaders();
 import { pluginAskMessage, pluginItemAddress, pluginSurface, pluginSurfaceId, surfaceFrameEvent, type PluginSurfaceDecl } from "./plugin-surfaces.js";
 
 const notes: PluginSurfaceDecl = { pluginId: "example-notes", id: "note", title: { he: "פתק", en: "Note" }, kinds: ["note"], fileTypes: ["md"], card: "ui/note-card.html", panel: "ui/note.html", phone: "edit" };

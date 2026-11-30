@@ -4,7 +4,6 @@
  * which address a tool step or `open_in_chat` named, and what to call it. Over remote it is the same: the phone gets
  * the page from the PC and the panel is full screen there.
  */
-import type { ChatSurface } from "./surfaces";
 
 /** The kinds of page the surface opens. */
 export type PageKind = "study" | "canvas" | "plugin-page" | "plugin-panel" | "app";
@@ -193,18 +192,3 @@ export function pageTitle(kind: PageKind, ref: string, lang: "he" | "en"): strin
   if (kind === "canvas") return lang === "he" ? "קנבס" : "Canvas";
   return `${parts[0] ?? ""} / ${parts[1] ?? ""}`;
 }
-
-/** The surface for Study pages, the whiteboard and plugin pages and panels (PagePanel.tsx). */
-export const PAGE_SURFACE: ChatSurface = {
-  id: "page",
-  title: { he: "עמוד", en: "Page" },
-  kinds: ["study", "canvas", "plugin-page", "plugin-panel", "app"],
-  fromResult: (tool, ok, output) => pageFromResult(tool, ok, output),
-  card: () => import("./PagePanel").then((m) => ({ default: m.PageCard })),
-  panel: () => import("./PagePanel").then((m) => ({ default: m.PagePanel })),
-  panelClass: "page-panel",
-  tools: [],
-  // Study and the whiteboard are built for touch; a plugin page works as its manifest says (its own surface when it needs more).
-  phone: "edit",
-  versions: "none",
-};

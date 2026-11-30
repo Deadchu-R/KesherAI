@@ -6,7 +6,7 @@
  * the site.
  */
 import type { SecondCurrency } from "./flights-surface";
-import type { ChatSurface, ResultExtra } from "./surfaces";
+import type { ResultExtra } from "./surfaces";
 
 /** The sites a stay comes from. */
 export type StaySite = "booking" | "hostelworld";
@@ -142,17 +142,3 @@ export function distanceLabel(m: number): string {
 export function lowestNight(stays: readonly StayCardData[]): number | undefined {
   return stays.reduce<number | undefined>((a, s) => (s.perNight !== undefined && (a === undefined || s.perNight < a) ? s.perNight : a), undefined);
 }
-
-/** The stays surface: a small card in the message and the cards panel; the phone sees it all and opens the site's page. */
-export const staysSurface: ChatSurface = {
-  id: "stays",
-  title: { he: "לינה", en: "Stays" },
-  kinds: ["stays"],
-  fromResult: (tool, ok, _output, extra) => staysFromResult(tool, ok, extra),
-  card: () => import("./StaysSurface").then((m) => ({ default: m.StaysCard })),
-  panel: () => import("./StaysSurface").then((m) => ({ default: m.StaysPanel })),
-  panelClass: "flights-panel",
-  tools: ["stay_search"],
-  phone: "view+ask",
-  versions: "none",
-};

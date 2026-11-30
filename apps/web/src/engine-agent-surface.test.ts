@@ -1,8 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { reduceEngineAgent } from "@kesher/shared";
-import { cardState, checkMark, engineAgentFromResult, engineAgentSurface } from "./engine-agent-surface.js";
-import { BUILT_IN, itemFromResult, resultExtra } from "./surfaces.js";
+import { cardState, checkMark, engineAgentFromResult } from "./engine-agent-surface.js";
+import { BUILT_IN, findSurface, itemFromResult, loadSurfaceReaders, resultExtra } from "./surfaces.js";
+
+// The readers (what each tool step made) load on first use in the app; load them before the tests read results.
+await loadSurfaceReaders();
 
 const card = () => {
   let s = reduceEngineAgent(undefined, { type: "start", agent: "materials", engine: "godot", job: "Stone floor material" });
@@ -16,7 +19,7 @@ test("engine agent surface: an engine_agent step makes the step card; the phone 
   assert.equal(it?.kind, "engine-agent");
   assert.equal(engineAgentFromResult("engine_agent", false, extra), undefined);
   assert.equal(engineAgentFromResult("flight_prices", true, extra), undefined);
-  assert.equal(engineAgentSurface.phone, "view+ask");
+  assert.equal(findSurface("engine-agent")?.phone, "view+ask");
   assert.equal(itemFromResult(BUILT_IN, "engine_agent", true, "", resultExtra({ surface: extra.surface }))?.surface, "engine-agent");
 });
 

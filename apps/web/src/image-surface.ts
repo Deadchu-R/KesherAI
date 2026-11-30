@@ -4,8 +4,10 @@
  * a region. No React, so they run in `node:test`.
  */
 
-/** The chat files the image surface opens (its "Open in chat" chip). */
-export const IMAGE_FILES = /\.(png|jpe?g|webp|gif)$/i;
+import { IMAGE_FILES } from "./surface-files";
+
+/** The chat files the image surface opens (its "Open in chat" chip; defined in surface-files.ts for the small surface index). */
+export { IMAGE_FILES };
 
 /** The agent tools whose pictures open it. */
 export const IMAGE_TOOLS: readonly string[] = ["generate_image", "edit_image"];

@@ -13,37 +13,25 @@
  *    `import()`), never in this file.
  * 2. Add one entry to {@link BUILT_IN}: `id`, `title`, `kinds`, `fileTypes` (the files its "Open in chat" chip opens),
  *    `panel: () => import("./MyPanel").then((m) => ({ default: m.MyPanel }))`, the agent `tools` that make or change
- *    it, `phone` ("edit", "view+ask" or "open-on-pc"), `versions`, and when it applies `fromResult` (which tool step
- *    made which item), `card` (a small lazy preview in the message) and `selection` (the "ask about / change only
- *    this" message).
+ *    it, `phone` ("edit", "view+ask" or "open-on-pc"), `versions`, and when it applies `card` (a small lazy preview
+ *    in the message). This index is loaded by every chat page, so keep it to names and loaders: its `fromResult`
+ *    (which tool step made which item) and `selection` (the "ask about / change only this" message) go in
+ *    surface-readers.ts under the same id, loaded on first use; a file type or tool list it needs goes in
+ *    surface-files.ts (the budget test in surfaces-budget.test.ts keeps the index small).
  * 3. If it belongs to a part (Settings → Parts) set `part`, and `plugin` when its page comes from a plugin: while that
  *    part is off (or its plugin is not loaded) the surface is not registered, and its files show the install offer.
  * 4. Test it in surfaces.test.ts (registered from parts, `fromResult`, the file types), in Hebrew and English, on a
  *    390 px phone and over remote.
  *
- * No React or network here (only types), so the registry is tested on its own; chat/surface-ui.tsx wires it to the
+ * No React or network here (only types and `import()`), so the registry is tested on its own; chat/surface-ui.tsx wires it to the
  * parts and plugins the server reports (`/api/parts`, `/api/plugins/ui`).
  */
 import type { ComponentType } from "react";
-import { ITEM_KINDS, itemFromResult as docFromResult, selectionMessage, type ItemKind } from "./doc-items";
-import { CODE_FILES, askMessage, codeFileFromResult } from "./code-surface";
-import { EDITOR_FILES, EDITOR_NAMES, type EditorId } from "./editor-handoff";
-import { BLUEPRINT_TOOLS, blueprintFromResult, graphFileFromResult } from "./blueprint-surface";
 import { GRAPH_FILES } from "@kesher/shared";
-import { IMAGE_FILES, imageFromResult, parseRegionSelection, regionMessage } from "./image-surface";
-import { MODEL_FILES, modelFromResult, partAskMessage } from "./model-surface";
-import { wordFromResult } from "./word-file";
-import { ENGINE_TITLE, SCENE_TOOLS, objectAskMessage, sceneFromResult } from "./scene-surface";
-import { soundSurface, videoSurface } from "./media-surface";
-import { controlSurface } from "./control-surface";
+import { ITEM_KINDS, type ItemKind } from "./doc-items";
+import { EDITOR_FILES, EDITOR_NAMES, type EditorId } from "./editor-handoff";
+import { BLUEPRINT_TOOLS, CODE_FILES, COMPARE_DATA_KIND, IMAGE_FILES, MODEL_FILES, SCENE_TOOLS, SOUND_FILES, VIDEO_FILES } from "./surface-files";
 import { pluginSurface, type PluginSurfaceDecl } from "./plugin-surfaces";
-import { PAGE_SURFACE } from "./page-surface";
-import { flightsSurface } from "./flights-surface";
-import { staysSurface } from "./stays-surface";
-import { travelCompareSurface } from "./travel-compare-surface";
-import { toursSurface } from "./tours-surface";
-import { researchReaderSurface } from "./research-reader-surface";
-import { engineAgentSurface } from "./engine-agent-surface";
 
 /** What a surface lets the phone do: edit there, view and ask the model, or only "Open on the PC". */
 export type SurfacePhone = "edit" | "view+ask" | "open-on-pc";
@@ -117,7 +105,7 @@ export interface ChatSurface {
   part?: string;
   /** The plugin whose page it shows; registered only once that plugin's pages are loaded. */
   plugin?: string;
-  /** Which item a tool step made or opened, from its result. */
+  /** Which item a tool step made or opened, from its result (a built-in surface's is in surface-readers.ts). */
   fromResult?(tool: string, ok: boolean, output: string, extra?: ResultExtra): Omit<SurfaceItem, "surface"> | undefined;
   /** A small preview in the message (no heavy dependencies); none: the chat's plain card. */
   card?: SurfaceLoader<SurfaceCardProps>;
@@ -128,10 +116,23 @@ export interface ChatSurface {
   /** Agent tools that make or change its items (names only; the part registers them). */
   tools: readonly string[];
   phone: SurfacePhone;
-  /** The chat message for a part the user selected in the panel. */
+  /** The chat message for a part the user selected in the panel (a built-in surface's is in surface-readers.ts; see {@link surfaceSelection}). */
   selection?(p: SurfaceSelection): string;
   /** "server": every hand edit and ask-edit saves a new version on the server; "none": the file itself. */
   versions: "server" | "none";
+}
+
+/** What a surface reads from tool steps and sends for a selection; the built-in ones live in surface-readers.ts. */
+export type SurfaceReader = Pick<ChatSurface, "fromResult" | "selection">;
+
+/**
+ * A surface the phone views and asks about (`phone: "view+ask"`) whose item is the file or result itself (`versions: "none"`).
+ *
+ * @param s - The rest of the surface.
+ * @returns The surface.
+ */
+function viewSurface(s: Omit<ChatSurface, "phone" | "versions">): ChatSurface {
+  return { ...s, phone: "view+ask", versions: "none" };
 }
 
 /** A document, sheet or deck: the same panel and card as before the registry (DocPanel.tsx). */
@@ -140,142 +141,14 @@ function docSurface(kind: ItemKind, title: { he: string; en: string }): ChatSurf
     id: kind,
     title,
     kinds: [kind],
-    fromResult: (tool, ok, output) => {
-      const it = docFromResult(tool, ok, output);
-      return it?.kind === kind ? it : undefined;
-    },
     card: () => import("./DocPanel").then((m) => ({ default: m.ItemSurfaceCard })),
     panel: () => import("./DocPanel").then((m) => ({ default: m.ItemSurface })),
     panelClass: "doc-panel",
     tools: [ITEM_KINDS[kind].tool],
     phone: "edit",
-    selection: (p) => selectionMessage({ kind, id: p.item.id, title: p.title, selection: p.selection, instruction: p.instruction, change: p.change, he: p.he }),
     versions: "server",
   };
 }
-
-/** Code files: the agent's `write_file` / `edit_file` results and "Open in chat" on a source file open the code panel (CodePanel.tsx). */
-const CODE_SURFACE: ChatSurface = {
-  id: "code",
-  title: { he: "קוד", en: "Code" },
-  kinds: ["code"],
-  fileTypes: CODE_FILES,
-  fromResult: (tool, ok, output) => {
-    const path = codeFileFromResult(tool, ok, output);
-    return path ? { kind: "code", id: path, path, title: path.split("/").pop() ?? path } : undefined;
-  },
-  card: () => import("./CodePanel").then((m) => ({ default: m.CodeCard })),
-  panel: () => import("./CodePanel").then((m) => ({ default: m.CodePanel })),
-  panelClass: "code-panel",
-  tools: ["write_file", "edit_file"],
-  phone: "edit",
-  selection: (p) => askMessage({ path: p.item.path ?? p.item.id, selection: p.selection, from: 1, to: 1, instruction: p.instruction, change: p.change, he: p.he }),
-  versions: "none",
-};
-
-/**
- * Pictures: what `generate_image` / `edit_image` make and any chat picture file (ImagePanel.tsx: zoom, compare with the
- * previous version, crop, rotate, resize, change an area, variations, "Ask about this area"). Always there (its editors
- * are the panel itself); the image-editor plugin's page opens from it for the heavier work. Before the editor surfaces so
- * a picture file opens here first.
- */
-const IMAGE_SURFACE: ChatSurface = {
-  id: "image",
-  title: { he: "תמונה", en: "Picture" },
-  kinds: ["image"],
-  fileTypes: IMAGE_FILES,
-  fromResult: (tool, ok, output, extra) => {
-    const id = imageFromResult(tool, ok, output, extra?.assetIds);
-    return id ? { kind: "image", id } : undefined;
-  },
-  card: () => import("./ImagePanel").then((m) => ({ default: m.ImageCard })),
-  panel: () => import("./ImagePanel").then((m) => ({ default: m.ImagePanel })),
-  panelClass: "image-panel",
-  tools: ["generate_image", "edit_image"],
-  phone: "edit",
-  selection: (p) => {
-    const r = parseRegionSelection(p.selection);
-    return r ? regionMessage({ id: p.item.id, title: p.title, size: r.size, region: r.region, instruction: p.instruction, change: p.change, he: p.he }) : p.instruction;
-  },
-  versions: "server",
-};
-
-/**
- * Visual scripts: what `unreal_change_graph` / `unity_change_graph` change or propose (BlueprintPanel.tsx: the graph
- * with pan and zoom, the diff view, "Ask about this node", and a proposal reviewed change by change). The accepted
- * changes go back through the same write tool with its approval; the panel writes nothing. Blueprints and Script
- * Graphs are assets read through the editor bridge; the chat files Unity `.shadergraph` and Godot visual-shader `.tres`
- * open the same panel, read from the file (read only, with a diff against another version).
- */
-const BLUEPRINT_SURFACE: ChatSurface = {
-  id: "blueprint",
-  title: { he: "סקריפט חזותי", en: "Visual script" },
-  kinds: ["blueprint"],
-  fileTypes: GRAPH_FILES,
-  fromResult: (tool, ok, output) => blueprintFromResult(tool, ok, output) ?? graphFileFromResult(tool, ok, output),
-  card: () => import("./BlueprintPanel").then((m) => ({ default: m.BlueprintCard })),
-  panel: () => import("./BlueprintPanel").then((m) => ({ default: m.BlueprintPanel })),
-  panelClass: "blueprint-panel",
-  tools: BLUEPRINT_TOOLS,
-  phone: "view+ask",
-  versions: "none",
-};
-
-/** 3D models: .glb/.gltf/.fbx/.obj files and `make_3d` results open the viewer panel (ModelPanel.tsx); the 3D editor opens from it. */
-const MODEL_SURFACE: ChatSurface = {
-  id: "model",
-  title: { he: "מודל תלת ממד", en: "3D model" },
-  kinds: ["model"],
-  fileTypes: MODEL_FILES,
-  fromResult: (tool, ok, output) => {
-    const path = modelFromResult(tool, ok, output);
-    return path ? { kind: "model", id: path, path, title: path.split("/").pop() ?? path } : undefined;
-  },
-  card: () => import("./ModelPanel").then((m) => ({ default: m.ModelCard })),
-  panel: () => import("./ModelPanel").then((m) => ({ default: m.ModelPanel })),
-  panelClass: "model-panel",
-  tools: ["make_3d"],
-  phone: "view+ask",
-  selection: (p) => partAskMessage({ path: p.item.path ?? p.item.id, part: p.selection, instruction: p.instruction, he: p.he }),
-  versions: "none",
-};
-
-/** Unity, Unreal and Godot scenes: the engine's scene tools open the hierarchy and diff panel (ScenesPanel.tsx); one item per engine. */
-const SCENES_SURFACE: ChatSurface = {
-  id: "scenes",
-  title: { he: "סצנות", en: "Scenes" },
-  kinds: ["scene"],
-  fromResult: (tool, ok, output) => {
-    const engine = sceneFromResult(tool, ok, output);
-    return engine ? { kind: "scene", id: engine, title: ENGINE_TITLE[engine].en } : undefined;
-  },
-  card: () => import("./ScenesPanel").then((m) => ({ default: m.ScenesCard })),
-  panel: () => import("./ScenesPanel").then((m) => ({ default: m.ScenesPanel })),
-  panelClass: "scenes-panel",
-  tools: Object.keys(SCENE_TOOLS),
-  phone: "view+ask",
-  selection: (p) => objectAskMessage({ engine: p.item.id === "godot" || p.item.id === "unreal" ? p.item.id : "unity", object: p.selection, instruction: p.instruction, he: p.he }),
-  versions: "none",
-};
-
-/**
- * Word files: a `.docx` chat file ("Open in chat") and `docx_open` results open the KesherAI document editor under a
- * strip with the file's name, "Save to Word" and "Download .docx" (WordPanel.tsx). The server brings the file in
- * (`/api/docs/import-docx`) and writes it back (`save-docx`, one .bak); the phone sends file ids only.
- */
-const WORD_SURFACE: ChatSurface = {
-  id: "word",
-  title: { he: "קובץ Word", en: "Word file" },
-  kinds: ["word"],
-  fileTypes: /\.docx$/i,
-  fromResult: (tool, ok, output) => wordFromResult(tool, ok, output),
-  card: () => import("./WordPanel").then((m) => ({ default: m.WordCard })),
-  panel: () => import("./WordPanel").then((m) => ({ default: m.WordPanel })),
-  panelClass: "doc-panel word-panel",
-  tools: ["docx_open", "docx_save"],
-  phone: "edit",
-  versions: "server",
-};
 
 /** The item kind and agent tools of each editor. */
 const EDITOR_SURFACE: Record<EditorId, { kind: string; tools: readonly string[]; phone: SurfacePhone }> = {
@@ -303,31 +176,189 @@ function editorSurface(id: EditorId): ChatSurface {
   };
 }
 
-/** Every surface KesherAI knows, installed or not (the registry keeps the installed ones). */
+/**
+ * Every surface KesherAI knows, installed or not (the registry keeps the installed ones). Only what the chat needs
+ * before an item shows: what each tool step made is read by surface-readers.ts, loaded on first use.
+ */
 export const BUILT_IN: readonly ChatSurface[] = [
   docSurface("doc", { he: "מסמך", en: "Document" }),
   docSurface("sheet", { he: "גיליון", en: "Sheet" }),
   docSurface("deck", { he: "מצגת", en: "Slides" }),
-  CODE_SURFACE,
-  IMAGE_SURFACE,
-  BLUEPRINT_SURFACE,
-  MODEL_SURFACE,
-  SCENES_SURFACE,
-  // Video and sound open in their own surface (player, waveform, ask); the editor plugins are its "Full editor".
-  videoSurface,
-  soundSurface,
-  controlSurface,
-  WORD_SURFACE,
-  PAGE_SURFACE,
+  // Code files: `write_file` / `edit_file` results and "Open in chat" on a source file (CodePanel.tsx).
+  {
+    id: "code",
+    title: { he: "קוד", en: "Code" },
+    kinds: ["code"],
+    fileTypes: CODE_FILES,
+    card: () => import("./CodePanel").then((m) => ({ default: m.CodeCard })),
+    panel: () => import("./CodePanel").then((m) => ({ default: m.CodePanel })),
+    panelClass: "code-panel",
+    tools: ["write_file", "edit_file"],
+    phone: "edit",
+    versions: "none",
+  },
+  // Pictures: `generate_image` / `edit_image` and any chat picture file (ImagePanel.tsx: zoom, compare, crop, resize,
+  // change an area, "Ask about this area"). Before the editor surfaces so a picture file opens here first.
+  {
+    id: "image",
+    title: { he: "תמונה", en: "Picture" },
+    kinds: ["image"],
+    fileTypes: IMAGE_FILES,
+    card: () => import("./ImagePanel").then((m) => ({ default: m.ImageCard })),
+    panel: () => import("./ImagePanel").then((m) => ({ default: m.ImagePanel })),
+    panelClass: "image-panel",
+    tools: ["generate_image", "edit_image"],
+    phone: "edit",
+    versions: "server",
+  },
+  // Visual scripts: `unreal_change_graph` / `unity_change_graph` and the graph files (BlueprintPanel.tsx; the accepted
+  // changes go back through the same write tool with its approval).
+  viewSurface({
+    id: "blueprint",
+    title: { he: "סקריפט חזותי", en: "Visual script" },
+    kinds: ["blueprint"],
+    fileTypes: GRAPH_FILES,
+    card: () => import("./BlueprintPanel").then((m) => ({ default: m.BlueprintCard })),
+    panel: () => import("./BlueprintPanel").then((m) => ({ default: m.BlueprintPanel })),
+    panelClass: "blueprint-panel",
+    tools: BLUEPRINT_TOOLS,
+  }),
+  // 3D models: .glb/.gltf/.fbx/.obj files and `make_3d` results (ModelPanel.tsx); the 3D editor opens from it.
+  viewSurface({
+    id: "model",
+    title: { he: "מודל תלת ממד", en: "3D model" },
+    kinds: ["model"],
+    fileTypes: MODEL_FILES,
+    card: () => import("./ModelPanel").then((m) => ({ default: m.ModelCard })),
+    panel: () => import("./ModelPanel").then((m) => ({ default: m.ModelPanel })),
+    panelClass: "model-panel",
+    tools: ["make_3d"],
+  }),
+  // Unity, Unreal and Godot scenes: the hierarchy and diff panel, one item per engine (ScenesPanel.tsx).
+  viewSurface({
+    id: "scenes",
+    title: { he: "סצנות", en: "Scenes" },
+    kinds: ["scene"],
+    card: () => import("./ScenesPanel").then((m) => ({ default: m.ScenesCard })),
+    panel: () => import("./ScenesPanel").then((m) => ({ default: m.ScenesPanel })),
+    panelClass: "scenes-panel",
+    tools: Object.keys(SCENE_TOOLS),
+  }),
+  // Video and sound open in their own surface (player, waveform, ask); the editor plugins are its "Full editor". Each
+  // trim is a new file in the chat's shared/ folder (MediaSurface.tsx).
+  viewSurface({
+    id: "video",
+    title: { he: "וידאו", en: "Video" },
+    kinds: ["video"],
+    fileTypes: VIDEO_FILES,
+    card: () => import("./MediaSurface").then((m) => ({ default: m.VideoCard })),
+    panel: () => import("./MediaSurface").then((m) => ({ default: m.VideoPanel })),
+    panelClass: "media-panel",
+    tools: ["generate_video", "animate_picture", "media_range"],
+  }),
+  viewSurface({
+    id: "sound",
+    title: { he: "סאונד", en: "Sound" },
+    kinds: ["audio"],
+    fileTypes: SOUND_FILES,
+    card: () => import("./MediaSurface").then((m) => ({ default: m.SoundCard })),
+    panel: () => import("./MediaSurface").then((m) => ({ default: m.SoundPanel })),
+    panelClass: "media-panel",
+    tools: ["make_music", "make_sound", "speak_text", "media_range"],
+  }),
+  // Computer control: a small card and the live view; the phone watches and asks (ControlSurface.tsx).
+  viewSurface({
+    id: "control",
+    title: { he: "שליטה במחשב", en: "Computer control" },
+    kinds: ["control"],
+    card: () => import("./ControlSurface").then((m) => ({ default: m.ControlCard })),
+    panel: () => import("./ControlSurface").then((m) => ({ default: m.ControlPanel })),
+    panelClass: "control-panel",
+    tools: ["computer_screenshot", "computer_click", "computer_type", "computer_key", "computer_open_app"],
+  }),
+  // Word files: a `.docx` chat file and `docx_open` results open the document editor with "Save to Word" (WordPanel.tsx;
+  // the server brings the file in and writes it back, one .bak; the phone sends file ids only).
+  {
+    id: "word",
+    title: { he: "קובץ Word", en: "Word file" },
+    kinds: ["word"],
+    fileTypes: /\.docx$/i,
+    card: () => import("./WordPanel").then((m) => ({ default: m.WordCard })),
+    panel: () => import("./WordPanel").then((m) => ({ default: m.WordPanel })),
+    panelClass: "doc-panel word-panel",
+    tools: ["docx_open", "docx_save"],
+    phone: "edit",
+    versions: "server",
+  },
+  // Study pages, the whiteboard and plugin pages and panels (PagePanel.tsx); built for touch, so the phone edits.
+  {
+    id: "page",
+    title: { he: "עמוד", en: "Page" },
+    kinds: ["study", "canvas", "plugin-page", "plugin-panel", "app"],
+    card: () => import("./PagePanel").then((m) => ({ default: m.PageCard })),
+    panel: () => import("./PagePanel").then((m) => ({ default: m.PagePanel })),
+    panelClass: "page-panel",
+    tools: [],
+    phone: "edit",
+    versions: "none",
+  },
   // Flight prices (flight_prices): the month heat-map calendar and the ranked options (FlightsSurface.tsx).
-  flightsSurface,
-  // Stays and tours (stay_search, tour_search): separate from flights, each its own lazy panel.
-  staysSurface,
-  travelCompareSurface,
-  toursSurface,
-  researchReaderSurface,
+  viewSurface({
+    id: "flights",
+    title: { he: "טיסות", en: "Flights" },
+    kinds: ["flights"],
+    card: () => import("./FlightsSurface").then((m) => ({ default: m.FlightsCard })),
+    panel: () => import("./FlightsSurface").then((m) => ({ default: m.FlightsPanel })),
+    panelClass: "flights-panel",
+    tools: ["flight_prices"],
+  }),
+  // Stays and tours (stay_search, tour_search): separate from flights, each its own lazy panel; and the saved-options comparison.
+  viewSurface({
+    id: "stays",
+    title: { he: "לינה", en: "Stays" },
+    kinds: ["stays"],
+    card: () => import("./StaysSurface").then((m) => ({ default: m.StaysCard })),
+    panel: () => import("./StaysSurface").then((m) => ({ default: m.StaysPanel })),
+    panelClass: "flights-panel",
+    tools: ["stay_search"],
+  }),
+  viewSurface({
+    id: "travel-compare",
+    title: { he: "השוואת אפשרויות", en: "Compare options" },
+    kinds: [COMPARE_DATA_KIND],
+    card: () => import("./TravelCompare").then((m) => ({ default: m.TravelCompareCard })),
+    panel: () => import("./TravelCompare").then((m) => ({ default: m.TravelComparePanel })),
+    panelClass: "flights-panel",
+    tools: ["travel_compare"],
+  }),
+  viewSurface({
+    id: "tours",
+    title: { he: "סיורים ומקומות", en: "Tours and places" },
+    kinds: ["tours"],
+    card: () => import("./ToursSurface").then((m) => ({ default: m.ToursCard })),
+    panel: () => import("./ToursSurface").then((m) => ({ default: m.ToursPanel })),
+    panelClass: "flights-panel",
+    tools: ["tour_search"],
+  }),
+  // The Gemini research reader: the same page as in Settings, as the side panel (ResearchReaderSurface.tsx).
+  viewSurface({
+    id: "research-reader",
+    title: { he: "קורא מחקרי Gemini", en: "Gemini research reader" },
+    kinds: ["research-reader"],
+    card: () => import("./ResearchReaderSurface").then((m) => ({ default: m.ReaderCard })),
+    panel: () => import("./ResearchReaderSurface").then((m) => ({ default: m.ReaderPanel })),
+    tools: ["research_reader_status"],
+  }),
   // A specialised engine agent's job (engine_agent): the step card with its verification (EngineAgentCard.tsx).
-  engineAgentSurface,
+  viewSurface({
+    id: "engine-agent",
+    title: { he: "סוכן מנוע", en: "Engine agent" },
+    kinds: ["engine-agent"],
+    card: () => import("./EngineAgentCard").then((m) => ({ default: m.EngineAgentStepCard })),
+    panel: () => import("./EngineAgentCard").then((m) => ({ default: m.EngineAgentPanel })),
+    panelClass: "ea-panel",
+    tools: ["engine_agent"],
+  }),
   ...(Object.keys(EDITOR_SURFACE) as EditorId[]).map(editorSurface),
 ];
 
@@ -370,6 +401,57 @@ export function findSurface(id: string): ChatSurface | undefined {
   return BUILT_IN.find((s) => s.id === id) ?? pluginSurfaceList.find((s) => s.id === id);
 }
 
+/** The built-in surfaces' readers (surface-readers.ts) once loaded. */
+let readers: Readonly<Record<string, SurfaceReader>> | undefined;
+let loadingReaders: Promise<void> | undefined;
+const readerListeners = new Set<() => void>();
+
+/**
+ * Loads the built-in surfaces' readers (what each tool step made, the selection messages) on first use, once. A failed
+ * load (the phone lost the PC for a moment) is tried again on the next call.
+ *
+ * @returns Resolves when they are loaded.
+ */
+export function loadSurfaceReaders(): Promise<void> {
+  loadingReaders ??= import("./surface-readers").then(
+    (m) => {
+      readers = m.READERS;
+      for (const f of readerListeners) f();
+    },
+    (e: unknown) => {
+      loadingReaders = undefined;
+      throw e;
+    },
+  );
+  return loadingReaders;
+}
+
+/** @returns Whether the readers are loaded (until then {@link itemFromResult} finds nothing). */
+export function surfaceReadersReady(): boolean {
+  return readers !== undefined;
+}
+
+/**
+ * Hears when the readers have loaded (useSyncExternalStore's shape).
+ *
+ * @param f - Called once they are loaded.
+ * @returns Stops hearing.
+ */
+export function onSurfaceReaders(f: () => void): () => void {
+  readerListeners.add(f);
+  return () => readerListeners.delete(f);
+}
+
+/**
+ * The chat message for a part the user selected in a surface's panel.
+ *
+ * @param s - The surface; `p` the selection.
+ * @returns The message, or undefined when the surface has none or the readers are not loaded yet.
+ */
+export function surfaceSelection(s: ChatSurface, p: SurfaceSelection): string | undefined {
+  return (s.selection ?? readers?.[s.id]?.selection)?.(p);
+}
+
 /**
  * The item a tool step made or opened, by the first registered surface that recognises it.
  *
@@ -378,8 +460,14 @@ export function findSurface(id: string): ChatSurface | undefined {
  * @returns The item with its surface, or undefined.
  */
 export function itemFromResult(list: readonly ChatSurface[], tool: string, ok: boolean, output: string, extra?: ResultExtra): SurfaceItem | undefined {
+  // Until the built-in readers are loaded nothing is read (not even plugin surfaces), so the first match never
+  // depends on load timing; the load starts here and its listeners re-render the chat (useSurfaces).
+  if (!readers) {
+    void loadSurfaceReaders().catch(() => undefined);
+    return undefined;
+  }
   for (const s of list) {
-    const it = s.fromResult?.(tool, ok, output, extra);
+    const it = (s.fromResult ?? readers[s.id]?.fromResult)?.(tool, ok, output, extra);
     if (it) return { surface: s.id, ...it };
   }
   return undefined;

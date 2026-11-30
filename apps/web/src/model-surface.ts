@@ -4,8 +4,10 @@
  * presets, and the "Ask about this part" message. No React and no three.js, so they run in `node:test`.
  */
 
-/** The chat files the 3D surface opens. */
-export const MODEL_FILES = /\.(glb|gltf|fbx|obj)$/i;
+import { MODEL_FILES } from "./surface-files";
+
+/** The chat files the 3D surface opens (defined in surface-files.ts for the small surface index). */
+export { MODEL_FILES };
 
 /**
  * The 3D file a tool step made (`make_3d`: "Made the 3D model <path> (GLB, …)").

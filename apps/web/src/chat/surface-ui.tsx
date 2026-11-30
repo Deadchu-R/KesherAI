@@ -1,10 +1,10 @@
-import { lazy, Suspense, useEffect, type ComponentType, type LazyExoticComponent } from "react";
+import { lazy, Suspense, useEffect, useSyncExternalStore, type ComponentType, type LazyExoticComponent } from "react";
 import { openSurface } from "../ArtifactPanel";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { useParts } from "../parts";
 import { offerPart, usePluginUi } from "../plugins";
-import { BUILT_IN, buildSurfaces, findSurface, openTarget, type ChatSurface, type SurfaceCardProps, type SurfaceItem } from "../surfaces";
+import { BUILT_IN, buildSurfaces, findSurface, loadSurfaceReaders, onSurfaceReaders, openTarget, surfaceReadersReady, type ChatSurface, type SurfaceCardProps, type SurfaceItem } from "../surfaces";
 
 /*
  * The chat's side of the surfaces (surfaces.ts): the registry built from what is installed, a surface's card in the
@@ -14,10 +14,18 @@ import { BUILT_IN, buildSurfaces, findSurface, openTarget, type ChatSurface, typ
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
-/** @returns The registered surfaces: built from `/api/parts` and `/api/plugins/ui`; re-renders when they change. */
+/**
+ * @returns The registered surfaces: built from `/api/parts` and `/api/plugins/ui`; re-renders when they change, and
+ *   once the surfaces' readers (surface-readers.ts) have loaded. Their load starts when a chat first shows (alongside
+ *   its messages, not before the first paint), so the cards of its tool steps show as before.
+ */
 export function useSurfaces(): ChatSurface[] {
   const { parts } = useParts();
   const { pages, surfaces } = usePluginUi();
+  useSyncExternalStore(onSurfaceReaders, surfaceReadersReady);
+  useEffect(() => {
+    void loadSurfaceReaders().catch(() => undefined);
+  }, []);
   return buildSurfaces(BUILT_IN, { parts, pluginPages: pages, pluginSurfaces: surfaces });
 }
 

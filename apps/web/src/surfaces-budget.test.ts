@@ -8,26 +8,31 @@ import { test } from "node:test";
  * `pnpm measure:surfaces`, then set the budget to about 1.3 times what it shows, rounded up to a whole KB.
  */
 
-/** Gzip budget in KB of what opening each surface loads beyond the chat page (about 1.3 x the 2026-11-28 measure). */
+/**
+ * Gzip budget in KB of what opening each surface loads beyond the chat page (about 1.3 x the 2026-11-28 measure).
+ * 2026-11-30: code, blueprint, scenes, page and the travel and reader surfaces raised: their `*-surface.ts` logic left
+ * the chat page (the registry split, surface-readers.ts), so it is now counted with the surface that loads it
+ * (chat page 531.4 -> 516.7 KB gzip).
+ */
 const BUDGET_KB: Record<string, number> = {
   doc: 48,
   sheet: 48,
   deck: 48,
-  code: 6,
+  code: 10,
   image: 11,
-  blueprint: 5,
+  blueprint: 8,
   model: 5,
-  scenes: 7, // 2026-11-29: live view pane (SceneLive.tsx + scene-live.ts) measured 5.3 KB
+  scenes: 10, // 2026-11-29: live view pane (SceneLive.tsx + scene-live.ts) measured 5.3 KB
   video: 10,
   sound: 10,
   control: 2,
   word: 51,
-  page: 5, // 3.7 KB measured 2026-11-29: the in-chat page map (about 60 settings, tool, list and app pages with Hebrew and English titles)
-  flights: 14, // 2026-11-29: +date grid (FlightGridView) measured 12.7 KB
-  stays: 8, // 2026-11-29: StaysSurface.tsx + stays-surface.ts + the shared travel-ui measured 5.7 KB
-  "travel-compare": 10, // 2026-11-29: TravelCompare.tsx + travel-saved.ts measured 7.0 KB
-  tours: 7, // 2026-11-29: ToursSurface.tsx + tours-surface.ts measured 5.3 KB
-  "research-reader": 6, // 2026-11-30: + GeminiConnectorCard 5.2 KB; 2026-11-29: ResearchReaderSurface.tsx + GeminiReaderCard.tsx + research-reader-surface.ts measured 3.7 KB
+  page: 8, // 3.7 KB measured 2026-11-29: the in-chat page map (about 60 settings, tool, list and app pages with Hebrew and English titles)
+  flights: 21, // 2026-11-29: +date grid (FlightGridView) measured 12.7 KB
+  stays: 14, // 2026-11-29: StaysSurface.tsx + stays-surface.ts + the shared travel-ui measured 5.7 KB
+  "travel-compare": 14, // 2026-11-29: TravelCompare.tsx + travel-saved.ts measured 7.0 KB
+  tours: 15, // 2026-11-29: ToursSurface.tsx + tours-surface.ts measured 5.3 KB
+  "research-reader": 10, // 2026-11-30: + GeminiConnectorCard 5.2 KB; 2026-11-29: ResearchReaderSurface.tsx + GeminiReaderCard.tsx + research-reader-surface.ts measured 3.7 KB
   "engine-agent": 4, // 2026-11-29: EngineAgentCard.tsx + engine-agent-surface.ts measured 2 KB
   "image-editor": 3,
   "video-editor": 3,
@@ -61,11 +66,11 @@ test("every budget belongs to a surface", { skip }, async () => {
 });
 
 /**
- * Gzip budget in KB of the surface registry every chat page carries (surfaces.ts and its `*-surface.ts` imports),
- * whatever parts are on. Measured 10.2 KB on 2026-11-30; the goal is under 5 KB (WORK_LIST "Tools inside the chat"),
- * so this only stops it growing until the registry is slimmed.
+ * Gzip budget in KB of the surface index every chat page carries (surfaces.ts and its small static imports), whatever
+ * parts are on. 10.2 KB on 2026-11-30 before the split; 3.0 KB after it (the result readers moved to
+ * surface-readers.ts, loaded on first use). The goal is under 5 KB (WORK_LIST "Tools inside the chat").
  */
-const REGISTRY_BUDGET_KB = 11;
+const REGISTRY_BUDGET_KB = 5;
 
 test("the surface registry stays within its gzip budget (needs no build)", async () => {
   const r = await lib.measureRegistry();

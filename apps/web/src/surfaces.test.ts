@@ -1,7 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { itemFromResult as docFromResult } from "./doc-items.js";
-import { BUILT_IN, buildSurfaces, itemFromResult, openTarget, openedFile, resultExtra } from "./surfaces.js";
+import { BUILT_IN, buildSurfaces, itemFromResult, loadSurfaceReaders, openTarget, openedFile, resultExtra, surfaceSelection } from "./surfaces.js";
+
+// The readers (what each tool step made) load on first use in the app; load them before the tests read results.
+await loadSurfaceReaders();
 
 const ids = (l: ReadonlyArray<{ id: string }>) => l.map((s) => s.id);
 const nothing = { parts: [], pluginPages: [] };
@@ -47,8 +50,8 @@ test("doc, sheet and deck open through the registry exactly as before", () => {
   // The doc surfaces keep DocPanel's panel class and the selection message.
   const doc = list.find((s) => s.id === "doc")!;
   assert.equal(doc.panelClass, "doc-panel");
-  const msg = doc.selection!({ item: { surface: "doc", kind: "doc", id: "d1" }, title: "T", selection: "a", instruction: "why?", change: true, he: false });
-  assert.match(msg, /Use the document tool with id "d1"/);
+  const msg = surfaceSelection(doc, { item: { surface: "doc", kind: "doc", id: "d1" }, title: "T", selection: "a", instruction: "why?", change: true, he: false });
+  assert.match(msg ?? "", /Use the document tool with id "d1"/);
 });
 
 test("open_in_chat: an item address opens its doc surface; a file is mapped by its type", () => {
@@ -86,7 +89,7 @@ test("image surface: generate_image / edit_image results make a card, a picture 
   assert.equal(img.phone, "edit");
   assert.ok(["a.png", "b.jpg", "c.webp", "d.gif"].every((f) => img.fileTypes!.test(f)));
   const item = { surface: "image", kind: "image", id: A };
-  const msg = (he: boolean) => img.selection!({ item, title: "fox", selection: "10,20,100,50/400×200", instruction: "what is it?", change: false, he });
+  const msg = (he: boolean) => surfaceSelection(img, { item, title: "fox", selection: "10,20,100,50/400×200", instruction: "what is it?", change: false, he }) ?? "";
   assert.match(msg(false), /about this area: x=10, y=20, width=100, height=50 \(of 400×200/);
   assert.match(msg(true), /על האזור הזה/);
 });
@@ -117,4 +120,11 @@ test("flights surface: a flight_prices step with price data makes the flights ca
   assert.equal(it?.id, "TLV-FCO-2027-03-5");
   assert.equal(itemFromResult(list, "flight_prices", true, "Error: no key"), undefined);
   assert.equal(BUILT_IN.find((s) => s.id === "flights")!.phone, "view+ask");
+});
+
+test("every built-in surface's reader has an index entry, and the index carries no reader itself", async () => {
+  const { READERS } = await import("./surface-readers.js");
+  for (const id of Object.keys(READERS)) assert.ok(BUILT_IN.some((s) => s.id === id), `reader for unknown surface "${id}"`);
+  // Index entries carry no reader of their own: that half stays out of the index every chat page loads.
+  assert.ok(BUILT_IN.every((s) => !s.fromResult && !s.selection));
 });

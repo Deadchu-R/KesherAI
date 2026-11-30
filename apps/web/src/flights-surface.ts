@@ -4,7 +4,7 @@
  * tool puts in its result's `surface` field (`kind: "flight-prices"`, packages/core/src/travel/flights.ts): a month of
  * cheapest prices per day and the ranked ways to make the trip. KesherAI only searches; the user books on the site.
  */
-import type { ChatSurface, ResultExtra } from "./surfaces";
+import type { ResultExtra } from "./surfaces";
 
 /** The ways an option is made (split-search.ts `OptionKind`). */
 export type OptionKind = "direct" | "connection" | "round-trip" | "one-ways" | "self-transfer";
@@ -528,17 +528,3 @@ export function safeFlightUrl(url: string | undefined): string | undefined {
     return undefined;
   }
 }
-
-/** The flights surface: a small card in the message and the calendar panel; the phone sees it all and asks the chat. */
-export const flightsSurface: ChatSurface = {
-  id: "flights",
-  title: { he: "טיסות", en: "Flights" },
-  kinds: ["flights"],
-  fromResult: (tool, ok, _output, extra) => flightsFromResult(tool, ok, extra),
-  card: () => import("./FlightsSurface").then((m) => ({ default: m.FlightsCard })),
-  panel: () => import("./FlightsSurface").then((m) => ({ default: m.FlightsPanel })),
-  panelClass: "flights-panel",
-  tools: ["flight_prices"],
-  phone: "view+ask",
-  versions: "none",
-};

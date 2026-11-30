@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BUILT_IN, buildSurfaces, itemFromResult, openTarget } from "./surfaces.js";
+import { BUILT_IN, buildSurfaces, itemFromResult, loadSurfaceReaders, openTarget, surfaceSelection } from "./surfaces.js";
+
+// The readers (what each tool step made) load on first use in the app; load them before the tests read results.
+await loadSurfaceReaders();
 import { MODEL_FILES, chooseView, classifyGpu, detectGpu, modelFromResult, partAskMessage, partsFromGlb, partsFromGltf, partsFromObj, resetGpuDetection } from "./model-surface.js";
 
 const list = buildSurfaces(BUILT_IN, { parts: [], pluginPages: [] });
@@ -70,5 +73,5 @@ test("the surface is registered with its phone mode, tools and lazy parts", () =
   assert.equal(s.phone, "view+ask");
   assert.deepEqual(s.tools, ["make_3d"]);
   assert.ok(typeof s.card === "function" && typeof s.panel === "function");
-  assert.ok(s.selection?.({ item: { surface: "model", kind: "model", id: "a.glb" }, title: "", selection: "Tail", instruction: "why?", change: false, he: false }).includes('"Tail"'));
+  assert.ok(surfaceSelection(s, { item: { surface: "model", kind: "model", id: "a.glb" }, title: "", selection: "Tail", instruction: "why?", change: false, he: false })?.includes('"Tail"'));
 });

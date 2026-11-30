@@ -1,0 +1,85 @@
+/**
+ * What each built-in chat surface reads from a tool step (`fromResult`: which item it made or opened) and the message
+ * it sends for a selection (`selection`). This is the heavier half of the surfaces (the result parsers and message
+ * builders of every `*-surface.ts`), so it is not in the index every chat page loads (surfaces.ts): the index loads it
+ * with `import()` the first time a chat needs it ({@link loadSurfaceReaders} in surfaces.ts). Keyed by surface id; a
+ * surface that is missing here reads nothing (the editor plugins' surfaces).
+ */
+import { itemFromResult as docFromResult, selectionMessage, type ItemKind } from "./doc-items";
+import { askMessage, codeFileFromResult } from "./code-surface";
+import { blueprintFromResult, graphFileFromResult } from "./blueprint-surface";
+import { imageFromResult, parseRegionSelection, regionMessage } from "./image-surface";
+import { modelFromResult, partAskMessage } from "./model-surface";
+import { wordFromResult } from "./word-file";
+import { ENGINE_TITLE, objectAskMessage, sceneFromResult } from "./scene-surface";
+import { fromAssets } from "./media-surface";
+import { controlFromResult } from "./control-surface";
+import { pageFromResult } from "./page-surface";
+import { flightsFromResult } from "./flights-surface";
+import { staysFromResult } from "./stays-surface";
+import { compareFromResult } from "./travel-compare-surface";
+import { toursFromResult } from "./tours-surface";
+import { readerFromResult } from "./research-reader-surface";
+import { engineAgentFromResult } from "./engine-agent-surface";
+import type { SurfaceReader } from "./surfaces";
+
+/** A document, sheet or deck: its own tool's results and `open_in_chat` on its page; the selection asks or changes through that tool. */
+function docReader(kind: ItemKind): SurfaceReader {
+  return {
+    fromResult: (tool, ok, output) => {
+      const it = docFromResult(tool, ok, output);
+      return it?.kind === kind ? it : undefined;
+    },
+    selection: (p) => selectionMessage({ kind, id: p.item.id, title: p.title, selection: p.selection, instruction: p.instruction, change: p.change, he: p.he }),
+  };
+}
+
+/** The readers of the built-in surfaces, by surface id. */
+export const READERS: Readonly<Record<string, SurfaceReader>> = {
+  doc: docReader("doc"),
+  sheet: docReader("sheet"),
+  deck: docReader("deck"),
+  code: {
+    fromResult: (tool, ok, output) => {
+      const path = codeFileFromResult(tool, ok, output);
+      return path ? { kind: "code", id: path, path, title: path.split("/").pop() ?? path } : undefined;
+    },
+    selection: (p) => askMessage({ path: p.item.path ?? p.item.id, selection: p.selection, from: 1, to: 1, instruction: p.instruction, change: p.change, he: p.he }),
+  },
+  image: {
+    fromResult: (tool, ok, output, extra) => {
+      const id = imageFromResult(tool, ok, output, extra?.assetIds);
+      return id ? { kind: "image", id } : undefined;
+    },
+    selection: (p) => {
+      const r = parseRegionSelection(p.selection);
+      return r ? regionMessage({ id: p.item.id, title: p.title, size: r.size, region: r.region, instruction: p.instruction, change: p.change, he: p.he }) : p.instruction;
+    },
+  },
+  blueprint: { fromResult: (tool, ok, output) => blueprintFromResult(tool, ok, output) ?? graphFileFromResult(tool, ok, output) },
+  model: {
+    fromResult: (tool, ok, output) => {
+      const path = modelFromResult(tool, ok, output);
+      return path ? { kind: "model", id: path, path, title: path.split("/").pop() ?? path } : undefined;
+    },
+    selection: (p) => partAskMessage({ path: p.item.path ?? p.item.id, part: p.selection, instruction: p.instruction, he: p.he }),
+  },
+  scenes: {
+    fromResult: (tool, ok, output) => {
+      const engine = sceneFromResult(tool, ok, output);
+      return engine ? { kind: "scene", id: engine, title: ENGINE_TITLE[engine].en } : undefined;
+    },
+    selection: (p) => objectAskMessage({ engine: p.item.id === "godot" || p.item.id === "unreal" ? p.item.id : "unity", object: p.selection, instruction: p.instruction, he: p.he }),
+  },
+  video: { fromResult: fromAssets("video", /^(generate_video|animate_picture)$/) },
+  sound: { fromResult: fromAssets("audio", /^(make_music|make_sound|speak_text)$/) },
+  control: { fromResult: (tool, ok) => controlFromResult(tool, ok) },
+  word: { fromResult: (tool, ok, output) => wordFromResult(tool, ok, output) },
+  page: { fromResult: (tool, ok, output) => pageFromResult(tool, ok, output) },
+  flights: { fromResult: (tool, ok, _output, extra) => flightsFromResult(tool, ok, extra) },
+  stays: { fromResult: (tool, ok, _output, extra) => staysFromResult(tool, ok, extra) },
+  "travel-compare": { fromResult: (tool, ok, _output, extra) => compareFromResult(tool, ok, extra) },
+  tours: { fromResult: (tool, ok, _output, extra) => toursFromResult(tool, ok, extra) },
+  "research-reader": { fromResult: (tool, ok, _output, extra) => readerFromResult(tool, ok, extra) },
+  "engine-agent": { fromResult: (tool, ok, _output, extra) => engineAgentFromResult(tool, ok, extra) },
+};

@@ -3,7 +3,6 @@
  * React and no network so it is tested on its own. The panel is `ControlLive` (the live view, the steps list and Stop;
  * ControlLive.tsx); on the phone it is view + ask.
  */
-import type { ChatSurface } from "./surfaces";
 
 /** The agent tools that act on the computer. */
 export const CONTROL_TOOLS = /^computer_[a-z_]+$/;
@@ -39,17 +38,3 @@ export function controlAskMessage(question: string, he: boolean, goal?: string):
   const head = he ? `על מה שקורה עכשיו במחשב${g ? ` (המשימה: ${g})` : ""}:` : `About what is on the computer now${g ? ` (task: ${g})` : ""}:`;
   return `${head}\n\n${question.trim()}`;
 }
-
-/** The control surface: a small card in the message and a panel with the live view; the phone watches and asks. */
-export const controlSurface: ChatSurface = {
-  id: "control",
-  title: { he: "שליטה במחשב", en: "Computer control" },
-  kinds: ["control"],
-  fromResult: (tool, ok) => controlFromResult(tool, ok),
-  card: () => import("./ControlSurface").then((m) => ({ default: m.ControlCard })),
-  panel: () => import("./ControlSurface").then((m) => ({ default: m.ControlPanel })),
-  panelClass: "control-panel",
-  tools: ["computer_screenshot", "computer_click", "computer_type", "computer_key", "computer_open_app"],
-  phone: "view+ask",
-  versions: "none",
-};

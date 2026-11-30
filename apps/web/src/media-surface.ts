@@ -6,9 +6,10 @@
 import type { SoundOp } from "@kesher/shared";
 import type { ChatSurface, SurfaceItem } from "./surfaces";
 
-/** The video files and the sound files the surfaces open. */
-export const VIDEO_FILES = /\.(mp4|mov|webm|mkv)$/i;
-export const SOUND_FILES = /\.(mp3|wav|ogg|flac|m4a)$/i;
+import { SOUND_FILES, VIDEO_FILES } from "./surface-files";
+
+/** The video files and the sound files the surfaces open (defined in surface-files.ts for the small surface index). */
+export { SOUND_FILES, VIDEO_FILES };
 
 /** What the PC's media prep reports (the parts of packages/core `PrepStatus` the page uses). */
 export interface PrepInfo {
@@ -29,44 +30,12 @@ export interface PrepInfo {
  * @param tools - The tools that make it.
  * @returns The `fromResult` of a surface.
  */
-function fromAssets(kind: "video" | "audio", tools: RegExp): NonNullable<ChatSurface["fromResult"]> {
+export function fromAssets(kind: "video" | "audio", tools: RegExp): NonNullable<ChatSurface["fromResult"]> {
   return (tool, ok, _output, made) => {
     const id = (kind === "video" ? made?.videoIds : made?.audioIds)?.[0];
     return ok && id && tools.test(tool) ? { kind, id } : undefined;
   };
 }
-
-/** The video surface: a card with a poster and a player, and a panel with in/out marks and a trim. */
-export const videoSurface: ChatSurface = {
-  id: "video",
-  title: { he: "וידאו", en: "Video" },
-  kinds: ["video"],
-  fileTypes: VIDEO_FILES,
-  fromResult: fromAssets("video", /^(generate_video|animate_picture)$/),
-  card: () => import("./MediaSurface").then((m) => ({ default: m.VideoCard })),
-  panel: () => import("./MediaSurface").then((m) => ({ default: m.VideoPanel })),
-  panelClass: "media-panel",
-  tools: ["generate_video", "animate_picture", "media_range"],
-  phone: "view+ask",
-  // The file itself: each trim is a new file in the chat's shared/ folder, listed in the panel.
-  versions: "none",
-};
-
-/** The sound surface: a waveform card, and a panel with a range to select and play. */
-export const soundSurface: ChatSurface = {
-  id: "sound",
-  title: { he: "סאונד", en: "Sound" },
-  kinds: ["audio"],
-  fileTypes: SOUND_FILES,
-  fromResult: fromAssets("audio", /^(make_music|make_sound|speak_text)$/),
-  card: () => import("./MediaSurface").then((m) => ({ default: m.SoundCard })),
-  panel: () => import("./MediaSurface").then((m) => ({ default: m.SoundPanel })),
-  panelClass: "media-panel",
-  tools: ["make_music", "make_sound", "speak_text", "media_range"],
-  phone: "view+ask",
-  // The file itself: each trim is a new file in the chat's shared/ folder, listed in the panel.
-  versions: "none",
-};
 
 /**
  * Min and max per drawn column from the PC's 8-bit peaks (a min,max byte pair per source column; 128 is silence), so a

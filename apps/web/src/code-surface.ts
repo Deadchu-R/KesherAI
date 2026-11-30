@@ -4,8 +4,10 @@
  * `node:test`.
  */
 
-/** The chat files the code surface opens (its "Open in chat" chip). */
-export const CODE_FILES = /\.(tsx?|jsx?|mjs|cjs|mts|py|cs|cpp|cc|cxx|c|h|hpp|inl|java|go|rs|rb|php|kt|swift|lua|gd|sh|ps1|bat|sql|css|scss|less|html?|json|ya?ml|toml|xml|shader|hlsl|glsl|verse)$/i;
+import { CODE_FILES } from "./surface-files";
+
+/** The chat files the code surface opens (its "Open in chat" chip; defined in surface-files.ts for the small surface index). */
+export { CODE_FILES };
 
 /** The step results that write a file: "Created x (12 lines).", "Wrote x (3 lines).", "Edited x.". */
 const WROTE = /^(?:Created|Wrote|Edited) (.+?)(?: \(\d+ lines\))?\.?$/m;

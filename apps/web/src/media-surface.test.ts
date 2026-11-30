@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { BUILT_IN, buildSurfaces, itemFromResult, openTarget } from "./surfaces.js";
+import { BUILT_IN, buildSurfaces, itemFromResult, loadSurfaceReaders, openTarget } from "./surfaces.js";
+
+// The readers (what each tool step made) load on first use in the app; load them before the tests read results.
+await loadSurfaceReaders();
 import { clockText, fadeOps, fraction, gainOps, markRange, rangeAsk, rangeMessage, spriteCell, waveColumns } from "./media-surface.js";
 
 const list = buildSurfaces(BUILT_IN, { parts: [], pluginPages: [] });

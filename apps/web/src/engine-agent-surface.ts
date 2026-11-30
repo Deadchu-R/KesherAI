@@ -6,7 +6,7 @@
  * (✓ / ✗ / –) and the scene diffs. The phone sees the whole card and asks the chat; changes run on the PC.
  */
 import { ENGINE_AGENT_KIND, SPECIALISTS, parseEngineAgentCard, verifyPassed, type EngineAgentCard, type VerifyCheck, type VerifyStep } from "@kesher/shared";
-import type { ChatSurface, ResultExtra } from "./surfaces";
+import type { ResultExtra } from "./surfaces";
 
 /** The checks' names, in both languages. */
 export const CHECK_NAMES: Readonly<Record<VerifyStep, { he: string; en: string }>> = {
@@ -52,17 +52,3 @@ export function engineAgentFromResult(tool: string, ok: boolean, extra?: ResultE
   if (!d) return undefined;
   return { kind: "engine-agent", id: `${d.agent}-${d.job.slice(0, 40)}`, title: `${SPECIALISTS[d.agent].en}: ${d.job.split("\n")[0]!.slice(0, 60)}`, data: JSON.stringify(d) };
 }
-
-/** The engine agent surface: the step card in the message and its details panel; the phone views and asks. */
-export const engineAgentSurface: ChatSurface = {
-  id: "engine-agent",
-  title: { he: "סוכן מנוע", en: "Engine agent" },
-  kinds: ["engine-agent"],
-  fromResult: (tool, ok, _output, extra) => engineAgentFromResult(tool, ok, extra),
-  card: () => import("./EngineAgentCard").then((m) => ({ default: m.EngineAgentStepCard })),
-  panel: () => import("./EngineAgentCard").then((m) => ({ default: m.EngineAgentPanel })),
-  panelClass: "ea-panel",
-  tools: ["engine_agent"],
-  phone: "view+ask",
-  versions: "none",
-};
