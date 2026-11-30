@@ -132,7 +132,10 @@ function geminiTargetOk(value: string | undefined | null, resource: string): boo
   // slash) all mean the Gemini connector.
   const path = u.pathname.replace(/\/+$/, "");
   const gem = new URL(geminiResource(resource)).pathname;
-  return path === "" || path === gem || path.startsWith(`${gem}/`);
+  // Gemini's app asks for `/mcp` itself (seen on Roee's phone, 30.11): from a Google-redirect client that still means
+  // the Gemini connector. Safe: the token is bound to /mcp/gemini and its scopes, and /mcp refuses it.
+  const full = new URL(resource).pathname.replace(/\/+$/, "");
+  return path === "" || path === full || path === gem || path.startsWith(`${gem}/`);
 }
 
 /** The kind of `resource` a refused Gemini request sent, for the refusal text (never the secret itself). */
