@@ -52,13 +52,12 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 - Quality: readable, documented (TSDoc), efficient, secure code; Hebrew + English for every text; works at 390 px and in
   remote (phone ↔ PC); editors are independent plugins.
 - Tests: only for what changed while working; the full suite AND `pnpm -s lint` before each build (lint broke CI twice).
-  Security/performance scan every 5 builds (last: 27.11 after 0.6.497 + the connector → in 0.6.498; next scan after 0.6.502).
+  Security/performance scan every 5 builds (dated scans are listed in docs/SECURITY_REVIEW.md).
 - Research: never on Claude (Roee's subscription). Gemini first; GhostCLI and other providers are allowed too (Roee 27.11) as long as no private data leaves: the leak guard and safeForRelay apply, nothing personal or secret in the task text. Every research of a new feature has a "Language and weight" part and covers EVERY
   platform (Windows/macOS/Linux/Android, NVIDIA/AMD/Apple/CPU-only): KesherAI is for all users (Roee 25–26.11).
   Keep Gemini reports short ("under 1,200 words"): long ones came back cut off or empty.
 - Screens: design-doc board first (cloud doc for inbox/hub). Every report ends with what's next, then start it.
-- Releases: version in 5 package.json files, full checks, commit `0.6.NN: …` with Desktop-he/Phone-he lines, push main,
-  then `git push -qf origin HEAD:release`; one background wait; three updates (building / available / status).
+- Releases: follow the "Release recipe" section below; then three updates (building / available / status).
 - Testing on his PC: only through KesherAI itself; close what you open (Unreal etc.), leave KesherAI open.
 - Usage credits: he may spend credits already loaded, never reload or buy more; stop when they run out.
 
@@ -71,7 +70,7 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 - Publish each rendered board to the doc of its category (scenario group: Hub/Agents/Browser/Free cloud/Computers → cloud,
   Editors/Games → editors, Updates → general). A newer board of an existing screen replaces the old one in its place
   (Roee 2026-11-22); old boards are never deleted otherwise.
-- **Every night (Roee 2026-11-21): two design-doc updates — one at 21:00 and one at 07:00** (with the morning report). Schedule both as reminders into the running chat each evening (send_later), and send him the link after each.
+- **Every night (Roee 2026-11-27): two design-doc updates — one at 21:00 and one in the morning around 10:00.** No artifact updates between midnight and about 10:00 (artifacts need a special approval). Schedule both as reminders into the running chat each evening (send_later), and send him the link after each.
 - Every new or changed screen goes in before the build, in the interface's own style, desktop (1280) and phone (390);
   real Playwright screenshots of the built screen are preferred over mockups. No approval needed; open the doc for him
   after each publish.
@@ -104,10 +103,8 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 - Decisions: research merges itself into main (docs/research only); code goes through PRs Claude approves in batches;
   updates install by themselves when the PC is free, and KesherAI is split into components that update separately
   (agent host r-20261122-04, model runtimes) so an update never breaks a running task.
-- Built (0.6.448): research-tasks.ts + inbox-runner importResearch/feedFromResearch (backlog from every report and
-  SYNTHESIS-2026-11-22.md; S→local, M→Antigravity Opus, L→lead; GET /api/task-inbox/research).
 - Waiting in the inbox (kesher-inbox): a-20261122-01 research self-merge, -02 (partly done by 0.6.448), -03 PRs,
-  -04 auto-update by component, -05 loop scheduler. Antigravity's weekly quota is out until about 29.11 (all models).
+  -04 auto-update by component, -05 loop scheduler.
 
 ## Permissions Roee already gave (and limits)
 - Push to main; release by `git push -qf origin HEAD:release` (never force-push main). Commit without asking.
@@ -124,48 +121,31 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 
 ## The full wish list
 - docs/WORK_LIST.md (now / next / waiting on Roee) and docs/FUTURE_FEATURES.md (longer term).
-- Next focus (2026-11-20): finish the agents work in the hub (0.6.402), then focused usability from the Gemini research
-  (RESEARCH_LOG 2026-11-20): token routing + KV cache + footer; typed chat blocks; Unity core toolset at 100%;
-  ComfyUI → Unity demo. Start with a gap list against the code.
+
+## Release recipe
+- Version in the five package.json files (root, apps/desktop, apps/web, packages/agent, packages/core); commit `0.6.NN: …`
+  with the Desktop-he / Phone-he lines (AGENTS.md "Commits").
+- In a clean clone: pull --rebase → lint → build → hub build:page → full tests (NODE_OPTIONS=--max-old-space-size=4096)
+  → bump all package.json → commit with the repo's configured git identity (name and GitHub nickname only; no email)
+  → push main → `git push -qf origin HEAD:release`.
+- Then send_later ~20 min to check `gh run list -b release` and /api/version → updates 2/3, 3/3.
 
 ## State (update on each move)
-- **Chat 4, 2026-11-27 13:15 (this handoff).** Last release 0.6.493, installed on the PC. Claude usage back to 100% (Friday).
-  - Built 24–26.11 (0.6.468–0.6.493):
-    - Free cloud providers (/api/free-cloud): Cloudflare (Account ID set), Zhipu (global), NVIDIA (works), OpenRouter. Mistral disabled (asks to buy credits — never buy).
-    - GhostCLI relay (ghostcli preset, RELAY_PROVIDERS): only safe tasks (safeForRelay + privacy scan); a 15-min health probe; "👻 GhostCLI" in "Who does it" (RELAY_PIN `ghostcli/*` = OpenCode pinned to the relay). Third-party models may not change security files (checked on real files). **27.11: GhostCLI fixed on their side — Opus/Sonnet/GLM/DeepSeek all answer; a-20261122-02 finished on ghostcli/claude-opus-5-5 (review its ocgo/* branch).** Roee's trial month: he cancelled auto-renew; he wants it loaded with heavy, non-sensitive work while it works.
-    - Task inbox: readable steps + progress bar (task page, list, hub); filters Open (default)/All/Waiting/Running/Ask/Ended + provider; auto-retry ×2 back to the queue; "why it did not succeed" line kept on the box (lastFail); auto routing (research→gemini, ≤15 files→opencode, L/no coder→antigravity, small→local, risky/vague→opus).
-    - Antigravity: quota read locally from its own process (antigravity-quota.ts, any Antigravity process with a CSRF token; Windows has only ide.exe now) → per-model line on the tasks page + hub chip, real reset times, families reopened; its "⚠ Individual quota reached … Resets in" answer = quota (deferred), not failure; model chip on each Antigravity row opens the model list (Roee 26.11); a picked model is tried even if a family was only guessed out; model list kept as a union.
-    - OpenCode scratch files (*.log, prev_*, *.bak…) dropped from commits; tool_call_id fix; /api/models deadline; lazy pages (first bundle −26%).
-    - Research 26.11 (r-20261126-02…09) → tasks in WORK_LIST ("Research results 26.11"): stay on Electron + llama.cpp, napi-rs only where measured slow; updates in parts (signed core/ui bundles); runs out of the chat list (one Run per task, "continue as chat"); engine per platform.
-  - Open / next:
-    1. Review + merge a-20261122-02's branch (done on GhostCLI Opus); rerun a-20261122-03 (failed on OpenCode mimo — give it GhostCLI or Antigravity Opus).
-    2. Load GhostCLI with heavy safe tasks (Roee wants its "unlimited" tested); watch the relay report.
-    3. Design doc (cloud doc 1MJnsdiaPC1WWwNt75DS1G) owes boards: filters, fail line, Antigravity model button, quota line, GhostCLI in Who does it, progress bar/steps, hub chips. A Sonnet helper started 26.11 and stopped on the usage limit (nothing published) — redo.
-    4. Inbox runs flooding the chat list → build per r-20261126-06 (runs inside the task, "continue as chat").
-    5. Travel skill idea (WORK_LIST "Idea: travel skill"): research first (Gemini), then design boards.
-    6. Hub: Antigravity quota already on its chip; Kaggle batch worker follow-ups; updates in parts.
-  - Roee's answers 27.11: (a) GhostCLI: load it with EVERY safe (non-sensitive) code task, nonstop, during the trial;
-    (b) travel skill sources: official/free APIs + reading the sites as a guest in a fresh cookie-free browser + paid
-    services with a free tier — anything paid only as an OPTIONAL key he enters; (c) the next chat starts with the owed
-    design boards, then the queue (merge a-02, rerun a-03), then the travel research to Gemini.
-  - Antigravity quotas: a 5-hour window + a weekly one per group (Gemini / Claude+GPT); KesherAI shows them. Gemini 4 Carbon/Argon/Neon show 0% (not on his plan).
-  - PC API cheat sheet (built-in browser at http://127.0.0.1:7420): /api/task-inbox (state, tasks, agQuota, agQuotaWhy, relay), /tasks/:id (+/queue, /run, /skip, /reassign {to}, PUT /model {model}), /api/free-cloud, /api/chat (SSE), /api/logs/search?source=kesher-main&q=…, /api/version, /api/guard. Results of runs: branch kesher-inbox results/<id>.md.
-  - Release recipe: in a clean clone: pull --rebase → lint → build → hub build:page → full tests (NODE_OPTIONS=--max-old-space-size=4096) → bump all package.json → commit as Roee Tal <Deadchu-R@users.noreply.github.com> → push main → `git push -qf origin HEAD:release` → send_later ~20 min to check `gh run list -b release` and /api/version → updates 2/3, 3/3.
-- Chat 3, 2026-11-23 ~13:10: last release 0.6.463 (building; the PC is on 0.6.462). Done today:
-  - Unreal 4.27 bridge works in ForMigration; "open" status fixed with one path-compare helper (project-path.ts).
-  - OpenCode Go: per-model 429 cooldown + fallback; free models (beam-free, iceman-contributor-free) first, outside dailyCap (setting useFree).
-  - Every model category works on the PC (docs/MODEL_CATEGORIES.md "Sweep 23.11" + re-run): translator local, vision gemma-4-12b, thinking models no longer empty (reasoning events + thinking off for short calls), ComfyUI smoke runs (POST /api/comfy-ui/flows/:id/smoke + Test button) music 27 s, video 26 s, 3D 17 s.
-  - Security/performance scan 23.11 in docs/SECURITY_REVIEW.md (next one after 5 more releases: 0.6.468).
-  - Design boards published: ModelJobs* (general doc), InboxOpencodeCard (cloud doc), NodesFlowTest (editors doc).
-- Lesson: helpers' tests twice failed only on Windows CI (POSIX paths, case). Tell helpers: path tests must branch on process.platform.
-- Waiting on Roee (23.11): F5-TTS Hebrew voice (Settings › Speech › Hebrew voice › Set it up), UE4Editor firewall prompt, 3 relay keys, GitHub token (a-03), choice: limit phone's model delete / relay keys / hub address to the PC?
+- **Open / next (from Chat 4, 2026-11-27; still open):**
+  1. Review + merge a-20261122-02's branch (done on GhostCLI Opus); rerun a-20261122-03 (failed on OpenCode mimo — give it GhostCLI or Antigravity Opus).
+  2. Load GhostCLI with heavy safe tasks (Roee wants its "unlimited" tested); watch the relay report.
+  3. Design doc (cloud doc 1MJnsdiaPC1WWwNt75DS1G) owes boards: filters, fail line, Antigravity model button, quota line, GhostCLI in Who does it, progress bar/steps, hub chips. A Sonnet helper started 26.11 and stopped on the usage limit (nothing published) — redo.
+  4. Inbox runs flooding the chat list → build per r-20261126-06 (runs inside the task, "continue as chat").
+  5. Travel skill idea (WORK_LIST "Idea: travel skill"): research first (Gemini), then design boards.
+  6. Hub: Antigravity quota already on its chip; Kaggle batch worker follow-ups; updates in parts.
+- Roee's answers 27.11: (a) GhostCLI: load it with EVERY safe (non-sensitive) code task, nonstop, during the trial;
+  (b) travel skill sources: official/free APIs + reading the sites as a guest in a fresh cookie-free browser + paid
+  services with a free tier — anything paid only as an OPTIONAL key he enters.
+- Antigravity quotas: a 5-hour window + a weekly one per group (Gemini / Claude+GPT); KesherAI shows them. Gemini 4 Carbon/Argon/Neon show 0% (not on his plan).
+- PC API cheat sheet (built-in browser at http://127.0.0.1:7420): /api/task-inbox (state, tasks, agQuota, agQuotaWhy, relay), /tasks/:id (+/queue, /run, /skip, /reassign {to}, PUT /model {model}), /api/free-cloud, /api/chat (SSE), /api/logs/search?source=kesher-main&q=…, /api/version, /api/guard, POST /api/comfy-ui/flows/:id/smoke (ComfyUI smoke run; also the Test button). Results of runs: branch kesher-inbox results/<id>.md.
+- Lesson (gotcha, can recur): helpers' tests twice failed only on Windows CI (POSIX paths, case). Tell helpers: path tests must branch on process.platform.
 - Next: verify a task runs on beam-free; OpenCode queue s-20261122-01..05 (scene stats/previews); a-04, a-05, r-35/r-39 inject_input; token-savings deck + site chart.
-- Chat 3, morning 2026-11-22 07:00: last release 0.6.443 (installed on the PC). Night 21–22.11 summary in WORK_LIST "Night 21–22.11"; design doc night artifact updated at 07:00 (bcb0036a, 104 new + 55 updated boards). Unreal plugin 0.1.32 installed in all 5.x projects (5.4 needed __has_feature define + no shared PCH). Open: ArcadeSurvivorCPP needs Unreal 5.5; ForMigration 4.27 conversion (local agent blocked by 2 Windows test failures); Gemini research queue c-39/40/42 and c-20261122-01..06 waits for the free quota; local chat speed (A7) not measured yet.
-- Today (0.6.421–0.6.435): research tasks in the inbox (free Gemini automatic with model fallback + 503 retry; Antigravity one Run tap per task, unsure steps refused); no-payment guard; phone approval notifications with buttons (sealed); mic/camera permission on the phone; background recording on the phone with Resume (APK 0.6.428); Open mind live progress, implicit ideas, "Analyse again" by depth, "Start over", whisper-loop trimming, app-language + "My languages" auto-detect; web search fallbacks (DDG Lite works on the PC; Bing returns junk → relevance check) + default engine choice + optional Tavily/Brave keys; translator + Translate page; load on demand for every engine; engine plugins (Unity 2021.3+, Unreal install-all, Convert with AI); hub: Gemini tasks, step estimates, shared board, Ask again; songs → make_music with lyrics; no invented links; PDF export; "Auto" model routing.
-- PC models: main chat Qwen3.6-27B Q4_K_M (E:, loaded, active); DictaLM-3.0-24B kept for Hebrew writing; research helpers = gemini-flash-latest (free key, no billing); Qwen-Image; Qwen3 Embedding. Auto router small model (Qwen3.5 2B) recommended, not downloaded (needs Roee's yes).
-- Rules set today: at most 2 Claude helpers at a time; research never on Claude (Gemini/Antigravity); the Claude daily-review scheduled task is disabled; artifacts kept 1 day in CI (old ones deleted).
-- Waiting on Roee: update the phone app; open the hub app once (new service worker); $0 Actions budget on GitHub; real tests (computer control, Unreal install-all, Unity 2022.3 package, a song with lyrics, PDF export, Auto model); Chrome extension 0.3.0 approval; hub ↔ Claude connection (hub.roeetal.com blocked from chat 3's cloud; works from a new chat); Run taps for Antigravity tasks t176/t177; optional free Tavily key; privacy choice for cloud in Open mind/incognito (kept local for now).
-- Next for the new chat: security scan 172; Gemini research results c-20261121-20..22 (run after the quota reset ~10:00) → FEATURE_REVIEW + WORK_LIST; recurring research tasks in KesherAI (daily/weekly); research choice in the phone's "+ Task" + report on the task page; one design-doc publish of today's boards (tools/design/scenarios: ask-notify, hub, hub-board, engine-plugins, translate, ideas, web-search, speech-languages, browser, auto-model).
+- PC models (23.11): main chat Qwen3.6-27B Q4_K_M (E:, loaded, active); DictaLM-3.0-24B kept for Hebrew writing; research helpers = gemini-flash-latest (free key, no billing); Qwen-Image; Qwen3 Embedding. Auto router small model (Qwen3.5 2B) recommended, not downloaded (needs Roee's yes).
 
 ## Updating KesherAI on Roee's PC (2026-11-20)
 Use the Claude desktop app's built-in browser (remote-devices Claude_Browser tools) at http://127.0.0.1:7420/#/updates: "בדוק עדכונים" → "הורד והתקן", then poll /api/version. No computer-use approval needed (computer-use access expires after 30 min and blocks at night). Overnight runs: no design-doc publishes (prepare boards under tools/design/out/, publish once in the morning with Roee).
@@ -200,3 +180,14 @@ GitHub: KesherAI signed in through Git Credential Manager (Deadchu-R, 30.11 18:0
 - Waiting on Gemini research (top of queue, 0a): full disk manager in PC Health (WizTree-like, admin via one UAC, recommend + fix); "Kesher Companion" separate app (chat like with Claude, runs official Claude Code on his subscription, short sessions, can open/update/repair KesherAI even when it is closed); FreeLLMAPI as a free provider for non-private tasks.
 - Gemini agent C 14:00 scheduled run: no pull seen; asked Roee for a screenshot of the agent C chat.
 - Later (Roee asked 01.12): a slide deck of everything learned building KesherAI + a guide to writing future prompts (what works with Gemini agents, helpers, PC agents, token savings). Draft content via Gemini/PC agents to save Claude usage; Claude reviews and publishes as a Slides artifact.
+
+## History (summary)
+- 21–22.11: research tasks in the inbox, phone approvals and background recording, Open mind, web search fallbacks, translator, engine plugins, hub tasks (0.6.421–0.6.435).
+- 22.11: night summary (design doc 104 new + 55 updated boards); Unreal plugin 0.1.32 in all 5.x projects; release 0.6.443.
+- 22.11: autonomy loop built in 0.6.448 (research-tasks.ts, GET /api/task-inbox/research).
+- 23.11: release 0.6.463; OpenCode Go cooldown + fallback; all model categories checked on the PC; scan 23.11 in SECURITY_REVIEW.md.
+- 24–27.11: releases 0.6.468–0.6.497 (free cloud providers, GhostCLI relay, task inbox progress/filters, Antigravity quota); scans after 0.6.497 and 0.6.502.
+- 26.11: research r-20261126-02…09 turned into tasks in WORK_LIST; OpenCode scratch files dropped; lazy pages.
+- Expired: Antigravity quota out until 29.11; next-focus list of 20.11 (agents in hub, token routing, Unity toolset).
+- Earlier "next for the new chat" lists (22–23.11) and the 22.11 design-doc publish list are replaced by the State section above.
+- Duplicate rule lines (2-helper limit, research off Claude, daily review disabled) are kept once, at the top and in the rules sections.
