@@ -30,6 +30,7 @@ import { NotifyBurst } from "./inbox-burst.js";
 import { NO_SEARCH_START } from "./research-search.js";
 import { dailySummary, LINE_TARGET, localDay, LOOP_TICK_MS, loopState, standingDue, STANDING_LOOP_NOTE, summaryDue, type LoopState } from "./work-loop.js";
 import type { TaskBoard } from "./task-board.js";
+import { capTasks, isClosedStatus, parseResultFile, rememberClosed } from "./inbox-closed.js";
 import { agentPrompt, boardSizeFor, branchFor, checkParts, INBOX_DEFAULTS, parseTaskFile, priorityOf, pushRef, resultFileText, routeTask, slugOf, taskFileText, taskSize, validBranchName, validTaskId } from "./task-inbox.js";
 
 /**
@@ -225,6 +226,8 @@ interface Saved {
    * (newest last, at most 3000). Kept apart from the task list, which is capped, so a report never adds a task twice.
    */
   researchMade?: string[];
+  /** Ids of closed tasks (newest last, at most 5000): outlives the capped list, so a task dropped from it is never read from the branch as new. */
+  closedIds?: string[];
   /** The work loop (work-loop.ts): the local day it last offered the standing task and sent the summary, and when. */
   loop?: { standingDay?: string; summaryDay?: string; summaryAt?: number; offer?: string[] };
 }
@@ -998,7 +1001,7 @@ export class TaskInbox {
     this.loaded = true;
     try {
       const raw = JSON.parse(await readFile(this.d.file, "utf8")) as Saved;
-      this.saved = { tasks: Array.isArray(raw.tasks) ? raw.tasks : [], today: raw.today ?? { date: "", used: 0 }, ...(raw.quota ? { quota: raw.quota } : {}), ...(raw.geminiUntil ? { geminiUntil: raw.geminiUntil } : {}), ...(raw.searchUntil ? { searchUntil: raw.searchUntil } : {}), ...(raw.opencode ? { opencode: raw.opencode } : {}), ...(raw.ghostcli ? { ghostcli: raw.ghostcli } : {}), ...(raw.claude ? { claude: raw.claude } : {}), ...(raw.free ? { free: raw.free } : {}), ...(raw.lastFetch ? { lastFetch: raw.lastFetch } : {}), ...(Array.isArray(raw.relayLog) ? { relayLog: raw.relayLog } : {}), ...(raw.relayHealth ? { relayHealth: raw.relayHealth } : {}), ...(raw.relayHours?.bands?.length === 8 ? { relayHours: raw.relayHours } : {}) };
+      this.saved = { tasks: Array.isArray(raw.tasks) ? raw.tasks : [], today: raw.today ?? { date: "", used: 0 }, ...(raw.quota ? { quota: raw.quota } : {}), ...(raw.geminiUntil ? { geminiUntil: raw.geminiUntil } : {}), ...(raw.searchUntil ? { searchUntil: raw.searchUntil } : {}), ...(raw.opencode ? { opencode: raw.opencode } : {}), ...(raw.ghostcli ? { ghostcli: raw.ghostcli } : {}), ...(raw.claude ? { claude: raw.claude } : {}), ...(raw.free ? { free: raw.free } : {}), ...(raw.lastFetch ? { lastFetch: raw.lastFetch } : {}), ...(Array.isArray(raw.closedIds) ? { closedIds: raw.closedIds } : {}), ...(Array.isArray(raw.relayLog) ? { relayLog: raw.relayLog } : {}), ...(raw.relayHealth ? { relayHealth: raw.relayHealth } : {}), ...(raw.relayHours?.bands?.length === 8 ? { relayHours: raw.relayHours } : {}) };
     } catch {
       this.saved = { tasks: [], today: { date: "", used: 0 } };
     }
@@ -1589,7 +1592,14 @@ export class TaskInbox {
       const known = new Set(this.saved.tasks.map((t) => t.id));
       const all = ls.code === 0 ? ls.out.split(/\r?\n/).map((l) => l.trim()).filter((l) => /^tasks\/[a-z0-9-]+\.md$/.test(l)) : [];
       const fresh = freshTaskId(all.map((l) => l.slice(6, -3)), this.now());
-      const names = all.filter((l) => !known.has(l.slice(6, -3)) && fresh(l.slice(6, -3))).slice(0, 200);
+      // A task with a result file on the branch, or in the closed-ids ledger, is over: never added again (30.11: ~120
+      // skipped tasks, dropped by the 300 cap, came back as new). Only a successful listing counts; a failed one adds no task.
+      const rs = await this.d.git(repo, ["ls-tree", "--name-only", `refs/remotes/origin/${br}`, "results/"]);
+      const resulted = new Set(rs.code === 0 ? rs.out.split(/\r?\n/).map((l) => /^results\/([a-z0-9-]+)\.md$/.exec(l.trim())?.[1]).filter((x): x is string => !!x) : []);
+      this.saved.closedIds = rememberClosed(this.saved.closedIds, this.saved.tasks.filter((t) => isClosedStatus(t.status)).map((t) => t.id));
+      const ledger = new Set(this.saved.closedIds);
+      if (rs.code === 0) await this.repairReadded(repo, br, resulted);
+      const names = (ls.code === 0 && rs.code !== 0 ? [] : all).filter((l) => !known.has(l.slice(6, -3)) && !resulted.has(l.slice(6, -3)) && !ledger.has(l.slice(6, -3)) && fresh(l.slice(6, -3))).slice(0, 200);
       for (const name of names) {
         const id = name.slice(6, -3);
         if (!validTaskId(id)) continue;
@@ -1617,6 +1627,39 @@ export class TaskInbox {
       await this.save();
     } finally {
       this.wakePumps();
+    }
+  }
+
+  /** Keeps the list to its cap: closed tasks go first (their ids stay in the ledger), open ones never. */
+  private trimTasks(): void {
+    const { kept, dropped } = capTasks(this.saved.tasks);
+    if (!dropped.length) return;
+    this.saved.closedIds = rememberClosed(this.saved.closedIds, dropped.map((t) => t.id));
+    this.saved.tasks = kept;
+  }
+
+  /**
+   * Repair (30.11; runs on every look, but only a task that never started and has a result can match): a task that came back as new (waiting or queued, never started) although its result file is
+   * on the branch goes back to the status and the note of that result.
+   *
+   * @param repo - The project.
+   * @param br - The inbox branch.
+   * @param resulted - The ids that have a result file there.
+   */
+  private async repairReadded(repo: string, br: string, resulted: ReadonlySet<string>): Promise<void> {
+    for (const t of this.saved.tasks) {
+      if (!(t.status === "waiting" || t.status === "queued") || t.startedAt !== undefined || !resulted.has(t.id)) continue;
+      const body = await this.d.git(repo, ["show", `refs/remotes/origin/${br}:results/${t.id}.md`]);
+      const r = body.code === 0 ? parseResultFile(body.out) : undefined;
+      if (!r) continue;
+      t.status = r.status;
+      t.endedAt = this.now();
+      t.resultWritten = true;
+      if (r.note) t.note = r.note;
+      else delete t.note;
+      this.lines.remove(t.id);
+      delete t.runAsk;
+      if (t.boardId) await this.d.board?.change("roee", [{ op: "block", id: t.boardId, result: "Already closed in the task inbox." }]).catch(() => undefined);
     }
   }
 
@@ -1664,7 +1707,7 @@ export class TaskInbox {
       }
     }
     this.saved.tasks.push(t);
-    if (this.saved.tasks.length > 300) this.saved.tasks = this.saved.tasks.slice(-300);
+    this.trimTasks();
     // An Antigravity task: the PC asks right away (on the PC and the phone); it starts only on the user's tap.
     // (A task the work loop makes is offered later, one ask at a time: see offerWaiting.)
     if (!this.feeding) {
@@ -1799,7 +1842,7 @@ export class TaskInbox {
       note: "Read from Gemini's scheduled research; nothing ran here.", resultWritten: true,
     };
     this.saved.tasks.push(t);
-    if (this.saved.tasks.length > 300) this.saved.tasks = this.saved.tasks.slice(-300);
+    this.trimTasks();
     await this.save();
     return t;
   }

@@ -1369,3 +1369,44 @@ test("task inbox: a report never adds the same task twice; a duplicate of an ope
     rmSync(root, { recursive: true, force: true });
   }
 });
+
+test("inbox: tasks dropped by the 300 cap are not read again as new, and re-added ones are repaired once", async () => {
+  const ids = ["o-20261130-01", "o-20261130-02", "o-20261130-03"];
+  const { root, repo } = await setup(Object.fromEntries(ids.map((id) => [id, TASK(id)])));
+  // o-01 and o-02 have results on the branch (as after yesterday's skips) and are not in the PC's list.
+  const claude = join(root, "claude");
+  mkdirSync(join(claude, "results"), { recursive: true });
+  for (const id of ids.slice(0, 2)) writeFileSync(join(claude, "results", `${id}.md`), `---\nid: ${id}\nstatus: skipped\nexecutor: antigravity\n---\n\n## Summary\nSkipped by you.\n`);
+  await sh(claude, "add", "-A");
+  await sh(claude, "commit", "-q", "-m", "results");
+  await sh(claude, "push", "-q", "origin", "kesher-inbox");
+  const { inbox } = await inboxFor(repo, root, {}, { prompts: 0 });
+  await inbox.sync();
+  const list = await inbox.list();
+  // First look: o-03 comes (no result); o-01 and o-02 never come as new.
+  assert.deepEqual(list.map((t) => t.id).sort(), ["o-20261130-03"]);
+  assert.equal(list[0]!.status, "waiting");
+});
+
+test("inbox: a task that came back as waiting although its result is on the branch goes back to the result's status", async () => {
+  const id = "o-20261130-01";
+  const { root, repo } = await setup({ [id]: TASK(id) });
+  const h = await inboxFor(repo, root, {}, { prompts: 0 });
+  await h.inbox.sync();
+  assert.equal((await h.inbox.list())[0]!.status, "waiting");
+  // The result is pushed afterwards (as when the PC wrote it before the task was dropped and re-added).
+  const claude = join(root, "claude");
+  mkdirSync(join(claude, "results"), { recursive: true });
+  writeFileSync(join(claude, "results", `${id}.md`), `---\nid: ${id}\nstatus: skipped\nexecutor: antigravity\n---\n\n## Summary\nReplaced by o-9.\n`);
+  await sh(claude, "add", "-A");
+  await sh(claude, "commit", "-q", "-m", "results");
+  await sh(claude, "push", "-q", "origin", "kesher-inbox");
+  await h.inbox.sync();
+  const t = (await h.inbox.list())[0]!;
+  assert.equal(t.status, "skipped");
+  assert.equal(t.note, "Replaced by o-9.");
+  assert.equal(t.resultWritten, true);
+  // Looking again changes nothing and adds nothing.
+  await h.inbox.sync();
+  assert.equal((await h.inbox.list()).length, 1);
+});

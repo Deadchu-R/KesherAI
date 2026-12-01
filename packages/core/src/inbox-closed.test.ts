@@ -1,0 +1,32 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { InboxStatus, InboxTaskView } from "@kesher/shared";
+import { capTasks, MAX_CLOSED_IDS, parseResultFile, rememberClosed } from "./inbox-closed.js";
+
+const task = (id: string, status: InboxStatus) => ({ id, status }) as InboxTaskView;
+
+test("cap: the oldest closed tasks go first and an open task is never dropped", () => {
+  const list = [task("a", "waiting"), task("b", "skipped"), task("c", "done"), task("d", "running"), task("e", "skipped")];
+  const r = capTasks(list, 3);
+  assert.deepEqual(r.dropped.map((t) => t.id), ["b", "c"]);
+  assert.deepEqual(r.kept.map((t) => t.id), ["a", "d", "e"]);
+  // Everything open: the list stays over the cap rather than losing a task.
+  const open = [task("x", "waiting"), task("y", "queued"), task("z", "deferred-quota")];
+  assert.equal(capTasks(open, 1).kept.length, 3);
+  assert.equal(capTasks(list, 10).dropped.length, 0);
+});
+
+test("ledger: no repeats, newest last, bounded", () => {
+  assert.deepEqual(rememberClosed(["a", "b"], ["b", "c"]), ["a", "b", "c"]);
+  const big = rememberClosed(undefined, Array.from({ length: MAX_CLOSED_IDS + 5 }, (_, i) => `t-${i}`));
+  assert.equal(big.length, MAX_CLOSED_IDS);
+  assert.equal(big.at(-1), `t-${MAX_CLOSED_IDS + 4}`);
+});
+
+test("result file: status and note are read back", () => {
+  const text = "---\nid: o-1\nstatus: skipped\nexecutor: opus\n---\n\n## Summary\nReplaced by o-2.\n\n## Files\n(none)\n";
+  assert.deepEqual(parseResultFile(text), { status: "skipped", note: "Replaced by o-2." });
+  assert.deepEqual(parseResultFile("---\nstatus: done\n---\n\n## Summary\n(none)\n"), { status: "done" });
+  assert.equal(parseResultFile("---\nstatus: running\n---\n"), undefined);
+  assert.equal(parseResultFile("no frontmatter"), undefined);
+});
