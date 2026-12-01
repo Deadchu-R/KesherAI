@@ -23,19 +23,58 @@ export class McpNeedsSignIn extends Error {
 
 /** A JSON-RPC params or result object. */
 export type Json = Record<string, unknown>;
-/** One JSON-RPC message from a server. */
+/** One JSON-RPC message from a server (reply, request, or notification). */
 export interface RpcReply {
   id?: number | string;
   result?: unknown;
   error?: { code: number; message: string };
   method?: string;
+  params?: Record<string, unknown>;
+}
+
+/** Options for an MCP JSON-RPC request (cancellation and live progress streaming). */
+export interface RpcRequestOptions {
+  signal?: AbortSignal;
+  progressToken?: string;
+  onProgress?: (text: string) => void;
 }
 
 /** One live connection. */
 export interface Transport {
-  request(method: string, params?: Json, signal?: AbortSignal): Promise<unknown>;
+  request(method: string, params?: Json, opts?: AbortSignal | RpcRequestOptions): Promise<unknown>;
   notify(method: string, params?: Json): Promise<void>;
   close(): void;
+}
+
+function normalizeReqOpts(opts?: AbortSignal | RpcRequestOptions): RpcRequestOptions {
+  if (!opts) return {};
+  return "aborted" in opts ? { signal: opts } : opts;
+}
+
+/**
+ * Formats an MCP server notification (`notifications/progress` or `notifications/message`) as a live output line.
+ *
+ * @param msg - A JSON-RPC notification from an MCP server.
+ * @returns Formatted line ending with `\n`, or undefined for other notifications.
+ */
+export function formatMcpNotification(msg: RpcReply): string | undefined {
+  if (!msg.method || msg.id !== undefined) return undefined;
+  const p = msg.params ?? {};
+  if (msg.method === "notifications/progress") {
+    const progress = typeof p.progress === "number" ? p.progress : undefined;
+    const total = typeof p.total === "number" ? p.total : undefined;
+    const text = typeof p.message === "string" ? p.message.trim() : "";
+    const pct = progress !== undefined ? (total !== undefined && total > 0 ? `[${progress}/${total}]` : `[${progress}]`) : "";
+    const line = [pct, text].filter(Boolean).join(" ");
+    return line ? `${line}\n` : undefined;
+  }
+  if (msg.method === "notifications/message") {
+    const level = typeof p.level === "string" ? p.level : "";
+    const data = typeof p.data === "string" ? p.data.trim() : p.data !== undefined ? JSON.stringify(p.data) : "";
+    if (!data) return undefined;
+    return level ? `[${level}] ${data}\n` : `${data}\n`;
+  }
+  return undefined;
 }
 
 /**
@@ -74,7 +113,7 @@ export function missingTool(command: string, error: string): string | undefined 
 export class StdioTransport implements Transport {
   private proc: ChildProcess;
   private next = 1;
-  private waiting = new Map<number, { ok: (v: unknown) => void; fail: (e: Error) => void }>();
+  private waiting = new Map<number, { ok: (v: unknown) => void; fail: (e: Error) => void; progressToken?: string; onProgress?: (text: string) => void }>();
   private buf = "";
   private stderr = "";
   private closed = false;
@@ -110,7 +149,10 @@ export class StdioTransport implements Transport {
       }
     });
     this.proc.stderr!.setEncoding("utf8");
-    this.proc.stderr!.on("data", (d: string) => (this.stderr = (this.stderr + d).slice(-2000)));
+    this.proc.stderr!.on("data", (d: string) => {
+      this.stderr = (this.stderr + d).slice(-2000);
+      for (const w of this.waiting.values()) w.onProgress?.(d);
+    });
     const end = (why: string) => {
       if (this.closed) return;
       this.closed = true;
@@ -133,6 +175,15 @@ export class StdioTransport implements Transport {
       // A request from the server (ping, roots, sampling): answer what we can.
       const result = msg.method === "ping" ? {} : msg.method === "roots/list" ? { roots: [] } : undefined;
       this.write(result ? { jsonrpc: "2.0", id: msg.id, result } : { jsonrpc: "2.0", id: msg.id, error: { code: -32601, message: "Not supported" } });
+    } else if (msg.method && msg.id === undefined) {
+      const line = formatMcpNotification(msg);
+      if (!line) return;
+      const token = msg.params?.progressToken !== undefined ? String(msg.params.progressToken) : undefined;
+      for (const w of this.waiting.values()) {
+        if (!w.onProgress) continue;
+        if (token && w.progressToken && w.progressToken !== token) continue;
+        w.onProgress(line);
+      }
     }
   }
 
@@ -140,18 +191,24 @@ export class StdioTransport implements Transport {
     if (!this.closed) this.proc.stdin!.write(JSON.stringify(m) + "\n");
   }
 
-  /** Sends a request and waits for its answer. */
-  request(method: string, params?: Json, signal?: AbortSignal): Promise<unknown> {
+  /** Sends a request and waits for its answer (streaming progress/log notifications while it runs). */
+  request(method: string, params?: Json, optsOrSignal?: AbortSignal | RpcRequestOptions): Promise<unknown> {
     if (this.closed) return Promise.reject(new Error("The program is not running."));
+    const opts = normalizeReqOpts(optsOrSignal);
     const id = this.next++;
     return new Promise((ok, fail) => {
       const timer = setTimeout(() => {
         this.waiting.delete(id);
         fail(new Error(`${method} took too long.`));
       }, method === "tools/call" ? 300_000 : 60_000);
-      const done = { ok: (v: unknown) => (clearTimeout(timer), ok(v)), fail: (e: Error) => (clearTimeout(timer), fail(e)) };
+      const done = {
+        ok: (v: unknown) => (clearTimeout(timer), ok(v)),
+        fail: (e: Error) => (clearTimeout(timer), fail(e)),
+        ...(opts.progressToken ? { progressToken: opts.progressToken } : {}),
+        ...(opts.onProgress ? { onProgress: opts.onProgress } : {}),
+      };
       this.waiting.set(id, done);
-      signal?.addEventListener("abort", () => {
+      opts.signal?.addEventListener("abort", () => {
         this.waiting.delete(id);
         void this.notify("notifications/cancelled", { requestId: id, reason: "stopped" });
         done.fail(new Error("Stopped."));
