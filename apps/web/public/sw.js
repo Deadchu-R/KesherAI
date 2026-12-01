@@ -1,7 +1,7 @@
 // Service worker: makes KesherAI installable and lets the app shell open
 // instantly. It never caches the API — everything under /api and /v1 always
 // goes to the computer, so the phone never shows stale conversations.
-const CACHE = "kesherai-shell-v2";
+const CACHE = "kesherai-shell-v3";
 
 // When the computer is starting (after an update or a restart) the internet link answers
 // 502/503/504/530. Instead of that error page, show a short "starting" page that tries again.
@@ -26,7 +26,8 @@ self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET" || url.origin !== location.origin || url.pathname.startsWith("/api/") || url.pathname.startsWith("/v1/")) return;
   // Network first, so updates show up right away; the cache is the offline fallback.
   event.respondWith(
-    fetch(event.request)
+    // The page itself is always asked of the computer, never answered from the browser's own kept copy.
+    fetch(event.request.mode === "navigate" ? new Request(event.request, { cache: "no-cache" }) : event.request)
       .then((res) => {
         if (event.request.mode === "navigate" && DOWN.includes(res.status)) return new Response(WAITING, { status: 503, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
         if (res.ok) {
@@ -35,6 +36,6 @@ self.addEventListener("fetch", (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(event.request).then((hit) => hit || caches.match("./"))),
+      .catch(() => caches.match(event.request).then((hit) => hit || (event.request.mode === "navigate" ? caches.match("./") : Response.error()))),
   );
 });

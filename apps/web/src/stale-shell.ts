@@ -1,0 +1,111 @@
+import { api } from "./api";
+
+/** Where the page remembers when it last reloaded itself (one reload per window, never a loop). */
+const RELOADED_KEY = "kesher-reloaded";
+
+/** Reloading again sooner than this is a loop, so it is refused. */
+export const RELOAD_WINDOW_MS = 30_000;
+
+/** The least time between two version checks of the computer. */
+const CHECK_EVERY_MS = 15_000;
+
+/** The part of storage the guard needs (sessionStorage, or a stand-in in tests). */
+export interface FlagStore {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+/**
+ * Whether an error is a code file that could not load: after an update the new version's files have other names,
+ * so a page that still runs the old version asks for files that are gone.
+ * @param message - The error's message.
+ */
+export function isChunkError(message: string): boolean {
+  return /dynamically imported module|Importing a module script failed|Loading chunk|Loading CSS chunk|ChunkLoadError|error loading dynamically/i.test(message);
+}
+
+/**
+ * The reload guard: says yes once per {@link RELOAD_WINDOW_MS} and writes the time down, so a page that keeps
+ * failing reloads once and then shows its error instead of reloading forever.
+ * @param store - Where the last reload is kept (sessionStorage); missing or broken storage allows the reload.
+ * @param now - The time now, in milliseconds.
+ * @returns True when the page may reload now.
+ */
+export function reloadOnce(store: FlagStore | undefined, now = Date.now()): boolean {
+  try {
+    const last = Number(store?.getItem(RELOADED_KEY) ?? 0);
+    if (now - last < RELOAD_WINDOW_MS) return false;
+    store?.setItem(RELOADED_KEY, String(now));
+  } catch {
+    // no storage: reload anyway, once per error
+  }
+  return true;
+}
+
+/**
+ * Whether the computer runs another version than the one this page was built from.
+ * @param bundled - The version built into this page (empty in development: never differs).
+ * @param server - The version the computer reports (empty when it did not answer).
+ */
+export function versionChanged(bundled: string | undefined, server: string | undefined): boolean {
+  return !!bundled && !!server && bundled !== server;
+}
+
+/** Forgets the page's kept copies (the service worker's cache and the worker itself), so the next load is the computer's own. */
+export async function clearShell(): Promise<void> {
+  try {
+    if ("caches" in globalThis) await Promise.all((await caches.keys()).map((k) => caches.delete(k)));
+    if ("serviceWorker" in navigator) await Promise.all((await navigator.serviceWorker.getRegistrations()).map((r) => r.unregister()));
+  } catch {
+    // clearing is best effort; the reload still brings the new files
+  }
+}
+
+/**
+ * Clears the kept copies and loads the page again, once (see {@link reloadOnce}).
+ * @returns False when it already reloaded a moment ago and did nothing.
+ */
+export async function recoverFromStale(): Promise<boolean> {
+  let store: FlagStore | undefined;
+  try {
+    store = sessionStorage;
+  } catch {
+    store = undefined;
+  }
+  if (!reloadOnce(store)) return false;
+  await clearShell();
+  location.reload();
+  return true;
+}
+
+/**
+ * Tells the computer about an error that blanked a page, so it shows in the Health page's faults and the logs
+ * (the computer redacts secrets and paths). Never throws.
+ * @param error - What went wrong.
+ * @param where - The page (its address hash) it happened on.
+ */
+export function reportClientError(error: Error, where: string): void {
+  void api("/api/faults/phone", {
+    method: "POST",
+    body: { where: `page ${where}`.slice(0, 80), error: error.message, stack: error.stack ?? "", device: navigator.userAgent.slice(0, 80), at: Date.now() },
+  }).catch(() => undefined);
+}
+
+/**
+ * Watches the computer's version: when the phone comes back to the page, or the network returns, and the computer now
+ * runs another version, the kept copies are cleared and the page loads again (once).
+ * @param bundled - The version this page was built from.
+ */
+export function watchVersion(bundled: string | undefined): void {
+  if (!bundled) return;
+  let last = 0;
+  const check = async (): Promise<void> => {
+    if (document.hidden || Date.now() - last < CHECK_EVERY_MS) return;
+    last = Date.now();
+    const v = await api<{ version?: string }>("/api/version").catch(() => undefined);
+    if (versionChanged(bundled, v?.version)) void recoverFromStale();
+  };
+  document.addEventListener("visibilitychange", () => void check());
+  addEventListener("online", () => void check());
+  void check();
+}

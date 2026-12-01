@@ -20,6 +20,7 @@ import { startTabKeys, startTabSwipes } from "./ui/tabKeys";
 import { startPhoneNotify } from "./phoneNotify";
 import { startAppLock } from "./appLock";
 import { refocusAfterDialogs } from "./ui/refocus";
+import { recoverFromStale, watchVersion } from "./stale-shell";
 
 setLocale(getLocale());
 refocusAfterDialogs();
@@ -38,19 +39,15 @@ startTabKeys();
 startTabSwipes();
 
 // After an update the server has the new version's files while this page is still the old one:
-// a part that loads later is gone. Load the page again once (not in a loop) instead of showing an error.
+// a part that loads later is gone. Clear the kept copies and load the page again once (not in a loop)
+// instead of showing an error (stale-shell.ts).
 // eslint-disable-next-line no-restricted-syntax -- the page's entry, never loaded by tests
 window.addEventListener("vite:preloadError", (e) => {
-  try {
-    const last = Number(sessionStorage.getItem("kesher-reloaded") ?? 0);
-    if (Date.now() - last < 30_000) return;
-    sessionStorage.setItem("kesher-reloaded", String(Date.now()));
-  } catch {
-    // no storage: still load again once
-  }
   e.preventDefault();
-  location.reload();
+  void recoverFromStale();
 });
+// Back on the page (or the network) and the computer runs another version: the same.
+watchVersion(typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : undefined);
 
 // A phone with a mouse lays the page out as the computer does (desktop-view.ts).
 startDesktopView();

@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from "react";
 import { getLocale, he$ } from "./i18n";
+import { clearShell, isChunkError, recoverFromStale, reportClientError } from "./stale-shell";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -16,18 +17,12 @@ export class PageBoundary extends Component<{ children: ReactNode; page: string 
 
   /**
    * After an update the window may still run the old page, whose code files are gone ("Failed to fetch
-   * dynamically imported module", found on the PC): load the new version once instead of showing an error.
+   * dynamically imported module", found on the PC): clear the kept copies and load the new version once.
+   * Any other error is sent to the computer, so it shows in its faults and logs.
    */
   componentDidCatch(error: Error): void {
-    if (!/dynamically imported module|Importing a module script failed|Loading chunk|error loading dynamically/i.test(error.message)) return;
-    try {
-      const last = Number(sessionStorage.getItem("kesher-reloaded") ?? 0);
-      if (Date.now() - last < 30_000) return;
-      sessionStorage.setItem("kesher-reloaded", String(Date.now()));
-    } catch {
-      /* no storage: reload anyway, once per error */
-    }
-    location.reload();
+    if (isChunkError(error.message)) void recoverFromStale();
+    else reportClientError(error, this.props.page);
   }
 
   componentDidUpdate(prev: { page: string }): void {
@@ -38,10 +33,11 @@ export class PageBoundary extends Component<{ children: ReactNode; page: string 
     if (!this.state.error) return this.props.children;
     return (
       <div className="page">
-        <h1>{L("משהו השתבש בדף הזה", "Something went wrong on this page")}</h1>
+        <h1>{L("משהו השתבש", "Something went wrong")}</h1>
         <p className="muted" dir="ltr">{this.state.error.message}</p>
         <p className="row">
-          <button type="button" className="primary" onClick={() => (/dynamically imported module|Loading chunk/i.test(this.state.error?.message ?? "") ? location.reload() : this.setState({ error: undefined }))}>{L("נסה שוב", "Try again")}</button>
+          <button type="button" className="primary" onClick={() => void clearShell().then(() => location.reload())}>{L("טען מחדש", "Reload")}</button>
+          <button type="button" onClick={() => this.setState({ error: undefined })}>{L("נסה שוב", "Try again")}</button>
           <a href="#/">{L("לדף הבית", "Home")}</a>
         </p>
       </div>
