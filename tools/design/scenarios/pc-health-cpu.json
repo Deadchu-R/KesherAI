@@ -133,6 +133,238 @@
       ]
     },
     {
+      "id": "ProcessorCardNoReader",
+      "title": "הגדרות › המחשב: אין קורא טמפרטורה מותקן — כפתור ההתקנה של כרטיס המעבד ושורת הסיבה שמתחתיו",
+      "titleEn": "Settings › Computer: no temperature reader installed — the processor card's install button and its one-line reason",
+      "route": "#/settings/computer",
+      "height": {
+        "desktop": 700,
+        "phone": 820
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/guard",
+          "json": {
+            "config": {
+              "enabled": true,
+              "maxCpuPercent": 85,
+              "maxCpuTemp": 90,
+              "resumeCpuTemp": 80
+            },
+            "system": {
+              "cpu": 22
+            },
+            "cpuStage": "ok"
+          }
+        },
+        {
+          "url": "**/api/cpu-temp",
+          "json": {
+            "supported": true,
+            "installed": false,
+            "running": false,
+            "task": false
+          }
+        },
+        {
+          "url": "**/api/cpu-pool",
+          "json": {
+            "available": true,
+            "roles": [
+              {
+                "role": "watchdog",
+                "model": "Qwen3.5-2B-Q4_K_M",
+                "state": "loaded",
+                "threads": 4,
+                "queued": 0,
+                "ramMb": 1900
+              },
+              {
+                "role": "embeddings",
+                "model": "Qwen3-Embedding-0.6B-Q8_0",
+                "state": "loaded",
+                "threads": 2,
+                "queued": 0,
+                "ramMb": 700
+              }
+            ],
+            "threadsBudget": 14,
+            "throttle": "none",
+            "settings": {
+              "enabled": true,
+              "maxGenerating": 2,
+              "ramBudgetMb": 8192,
+              "idleWatchdog": 5,
+              "idleChat": 10,
+              "pinCcd": true,
+              "translatorDevice": "cpu"
+            },
+            "engine": "router",
+            "pinnable": true,
+            "running": 1,
+            "maxGenerating": 2,
+            "ramUsedMb": 2600,
+            "ramBudgetMb": 8192
+          }
+        },
+        {
+          "url": "**/api/light-profile",
+          "json": {
+            "on": false,
+            "enabled": true,
+            "apps": [],
+            "unloaded": [],
+            "settings": {
+              "enabled": true,
+              "unloadGpu": true,
+              "keepCpuPool": true,
+              "pauseInbox": true,
+              "reloadWhenDone": true,
+              "programs": {}
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".processor-card [role=group]"
+        },
+        {
+          "scroll": ".processor-card"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
+      "id": "GameModeStatus",
+      "title": "הגדרות › המחשב: מצב משחק — המודלים פורקו מהכרטיס, העבודה המקומית ממתינה, והמודלים יטענו חזרה אחרי שהמשחק ייסגר",
+      "titleEn": "Settings › Computer: game mode — the models are unloaded from the graphics card, local work waits, and the models load back after the game closes",
+      "route": "#/settings/computer",
+      "height": {
+        "desktop": 900,
+        "phone": 1300
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/light-profile",
+          "json": {
+            "on": true,
+            "enabled": true,
+            "apps": [
+              "Slay the Spire 2"
+            ],
+            "unloaded": [
+              "chat model",
+              "ComfyUI"
+            ],
+            "waits": [
+              "local-work"
+            ],
+            "settings": {
+              "enabled": true,
+              "unloadGpu": true,
+              "keepCpuPool": true,
+              "pauseInbox": true,
+              "reloadWhenDone": true,
+              "programs": {
+                "slay the spire 2": "light"
+              }
+            }
+          }
+        },
+        {
+          "url": "**/api/guard",
+          "json": {
+            "config": {
+              "enabled": true,
+              "maxCpuPercent": 85,
+              "maxCpuTemp": 90,
+              "resumeCpuTemp": 80
+            },
+            "system": {
+              "cpu": 41,
+              "cpuTemp": 66
+            },
+            "cpuStage": "ok"
+          }
+        },
+        {
+          "url": "**/api/cpu-temp",
+          "json": {
+            "supported": true,
+            "installed": true,
+            "running": true,
+            "version": "0.9.6",
+            "task": true
+          }
+        },
+        {
+          "url": "**/api/cpu-pool",
+          "json": {
+            "available": true,
+            "roles": [
+              {
+                "role": "watchdog",
+                "model": "Qwen3.5-2B-Q4_K_M",
+                "state": "loaded",
+                "threads": 4,
+                "queued": 0,
+                "ramMb": 1900
+              },
+              {
+                "role": "embeddings",
+                "model": "Qwen3-Embedding-0.6B-Q8_0",
+                "state": "loaded",
+                "threads": 2,
+                "queued": 0,
+                "ramMb": 700
+              }
+            ],
+            "threadsBudget": 14,
+            "throttle": "none",
+            "settings": {
+              "enabled": true,
+              "maxGenerating": 2,
+              "ramBudgetMb": 8192,
+              "idleWatchdog": 5,
+              "idleChat": 10,
+              "pinCcd": true,
+              "translatorDevice": "cpu"
+            },
+            "engine": "router",
+            "pinnable": true,
+            "running": 1,
+            "maxGenerating": 2,
+            "ramUsedMb": 2600,
+            "ramBudgetMb": 8192
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".light-profile"
+        },
+        {
+          "scroll": ".light-profile"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
       "id": "ProcessorInstallSteps",
       "title": "כרטיס מעבד: אין קורא — כרטיס ההתקנה בשלושה צעדים, Windows ממתין ללחיצה (עד 3 דקות) ורמז אם החלון לא הופיע",
       "titleEn": "Processor card: no reader — the three-step install card while Windows waits for the click (up to 3 minutes), with the hint if the window did not appear",
