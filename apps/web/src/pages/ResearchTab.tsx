@@ -180,6 +180,10 @@ export function ResearchTab() {
   const list = prompts?.prompts ?? [];
   const waiting = list.filter((p) => p.status !== "done");
   const done = list.filter((p) => p.status === "done");
+  const [filter, setFilter] = useState<"all" | "not-sent" | "sent" | "done">("all");
+  const inFilter = (p: PromptItem) => filter === "all" || (filter === "sent" ? p.status === "sent" || p.status === "scheduled" : p.status === filter);
+  const count = (f: "not-sent" | "sent" | "done") => list.filter((p) => (f === "sent" ? p.status === "sent" || p.status === "scheduled" : p.status === f)).length;
+  const FILTERS: Array<["all" | "not-sent" | "sent" | "done", string, string]> = [["all", "הכול", "All"], ["not-sent", "לא נשלח", "Not sent"], ["sent", "נשלח", "Sent"], ["done", "הושלם", "Done"]];
   const shown = chats.filter((c) => c.mark !== "deleted");
 
   return (
@@ -195,6 +199,20 @@ export function ResearchTab() {
 
       <ResearchAgents />
 
+      <div className="row wrap" role="group" aria-label={L("סינון לפי מצב", "Filter by status")}>
+        {FILTERS.map(([f, he, en]) => (
+          <button key={f} type="button" className={`chip-text${filter === f ? " on" : ""}`} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+            {L(he, en)}{f !== "all" ? ` (${count(f)})` : ` (${list.length})`}
+          </button>
+        ))}
+      </div>
+      {filter !== "all" && (
+        <div className="stack">
+          {list.filter(inFilter).map((p) => <PromptCard key={p.id} p={p} next={p.id === prompts?.next} />)}
+          {!list.some(inFilter) && <p className="muted">{L("אין בקשות במצב הזה.", "No prompts in this state.")}</p>}
+        </div>
+      )}
+      {filter === "all" && <>
       <h2>{L("ממתינים למחקר", "Waiting for research")} ({waiting.length})</h2>
       {!prompts && <p className="muted">{L("טוען…", "Loading…")}</p>}
       {prompts && !waiting.length && <p className="muted">{L("אין בקשות שממתינות. כתבו נושא למעלה.", "Nothing waiting. Write a topic above.")}</p>}
@@ -207,6 +225,7 @@ export function ResearchTab() {
           <div className="stack">{done.map((p) => <PromptCard key={p.id} p={p} next={false} />)}</div>
         </details>
       )}
+      </>}
 
       <ResearchSettings chats={chats} />
 
