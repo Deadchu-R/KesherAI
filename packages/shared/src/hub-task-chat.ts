@@ -71,7 +71,7 @@ export interface TaskChatAsk {
 }
 
 /** The executors a new task or "Who does it" may name in this chat (a short list a small model can hold). */
-export const TASK_CHAT_EXECUTORS = ["auto", "antigravity", "local", "gemini", "opencode", "ghostcli", "gemini-code", "opus"] as const;
+export const TASK_CHAT_EXECUTORS = ["auto", "antigravity", "local", "gemini", "opencode", "ghostcli", "gemini-code", "opus", "claude"] as const;
 /** One of {@link TASK_CHAT_EXECUTORS}. */
 export type TaskChatExecutor = (typeof TASK_CHAT_EXECUTORS)[number];
 
@@ -80,12 +80,19 @@ export type TaskChatExecutor = (typeof TASK_CHAT_EXECUTORS)[number];
  * `title` is the task's own title from the board, for the card). A split is "add each part, then skip the original".
  */
 export type TaskChatAction =
-  | { op: "add"; title: string; goal?: string; acceptance?: string; category?: TaskCategory; size?: "S" | "M" | "L"; executor: TaskChatExecutor }
+  | { op: "add"; title: string; goal?: string; acceptance?: string; category?: TaskCategory; size?: "S" | "M" | "L"; executor: TaskChatExecutor; kind?: "design" }
   | { op: "split"; taskId: string; title: string; parts: Array<{ title: string; goal?: string; after?: number }>; executor: TaskChatExecutor }
   | { op: "category"; taskId: string; title: string; category: TaskCategory }
   | { op: "priority"; taskId: string; title: string; priority: TaskChatPriority }
   | { op: "assign"; taskId: string; title: string; to: AssignTo }
-  | { op: "queue" | "unqueue" | "skip" | "run" | "stop"; taskId: string; title: string };
+  | { op: "queue" | "unqueue" | "skip" | "run" | "stop"; taskId: string; title: string }
+  /** Lead chat only (never proposed by the small model): a Gemini research prompt for the category-ordered queue. */
+  | { op: "research"; title: string; topic: string }
+  /** Lead chat only: a Kesher Companion command (open, update, repair, restart, stop). */
+  | { op: "companion"; title: string; command: "open" | "update" | "repair" | "restart" | "stop" };
+
+/** The ops only the lead chat makes (see {@link TaskChatAction}); the small model's schema does not list them. */
+export const LEAD_CHAT_OPS: readonly TaskChatAction["op"][] = ["research", "companion"];
 
 /** A task's weight in the dispatcher's order: `high` is "to the top". */
 export type TaskChatPriority = "high" | "normal" | "low";
@@ -118,6 +125,17 @@ export interface TaskChatAnswer {
   failed?: number;
   /** `log`: the changes of the last 24 hours, newest first. */
   log?: TaskChatLogRow[];
+  /** Lead chat: how the message was routed and who was called. */
+  lead?: TaskChatLead;
+}
+
+/** The lead chat's routing note on an answer: the route, the worker that was called and where to see its task or run. */
+export interface TaskChatLead {
+  route: string;
+  /** The worker's display name ("Gemini code", "Claude Code", "Local model", "Companion"…). */
+  worker: string;
+  /** A page of the app (`#/task-inbox`…) where the task or run shows. */
+  link?: string;
 }
 
 /** One row of the action log (every applied change, kept 24 hours so it can be undone). */
@@ -496,11 +514,16 @@ function cleanAction(a: unknown): TaskChatAction | undefined {
   if (!a || typeof a !== "object") return undefined;
   const x = a as Record<string, unknown>;
   const title = clean(x.title, TASK_CHAT_LIMITS.newTitleChars);
-  if (!title || !(TASK_CHAT_OPS as readonly unknown[]).includes(x.op)) return undefined;
+  if (!title || !(TASK_CHAT_OPS as readonly unknown[]).includes(x.op) && !(LEAD_CHAT_OPS as readonly unknown[]).includes(x.op)) return undefined;
+  if (x.op === "research") {
+    const topic = clean(x.topic, TASK_CHAT_LIMITS.newGoalChars);
+    return topic ? { op: "research", title, topic } : undefined;
+  }
+  if (x.op === "companion") return x.command === "open" || x.command === "update" || x.command === "repair" || x.command === "restart" || x.command === "stop" ? { op: "companion", title, command: x.command } : undefined;
   if (x.op === "add") {
     const executor = executorOf(x.executor);
     const size = x.size === "S" || x.size === "M" || x.size === "L" ? x.size : undefined;
-    return executor ? { op: "add", title, executor, ...(clean(x.goal, TASK_CHAT_LIMITS.newGoalChars) ? { goal: clean(x.goal, TASK_CHAT_LIMITS.newGoalChars) } : {}), ...(clean(x.acceptance, TASK_CHAT_LIMITS.newGoalChars) ? { acceptance: clean(x.acceptance, TASK_CHAT_LIMITS.newGoalChars) } : {}), ...(isTaskCategory(x.category) ? { category: x.category } : {}), ...(size ? { size } : {}) } : undefined;
+    return executor ? { op: "add", title, executor, ...(clean(x.goal, TASK_CHAT_LIMITS.newGoalChars) ? { goal: clean(x.goal, TASK_CHAT_LIMITS.newGoalChars) } : {}), ...(clean(x.acceptance, TASK_CHAT_LIMITS.newGoalChars) ? { acceptance: clean(x.acceptance, TASK_CHAT_LIMITS.newGoalChars) } : {}), ...(isTaskCategory(x.category) ? { category: x.category } : {}), ...(size ? { size } : {}), ...(x.kind === "design" ? { kind: "design" as const } : {}) } : undefined;
   }
   if (typeof x.taskId !== "string" || !ID.test(x.taskId)) return undefined;
   if (x.op === "category") return isTaskCategory(x.category) ? { op: "category", taskId: x.taskId, title, category: x.category } : undefined;
@@ -546,6 +569,8 @@ export function parseTaskChatAnswer(x: unknown): TaskChatAnswer | undefined {
     });
   }
   if (typeof b.proposalId === "string" && ID.test(b.proposalId)) out.proposalId = b.proposalId;
+  const l = b.lead && typeof b.lead === "object" ? (b.lead as Record<string, unknown>) : undefined;
+  if (l && typeof l.route === "string" && typeof l.worker === "string") out.lead = { route: clean(l.route, 20), worker: clean(l.worker, 40), ...(typeof l.link === "string" && /^#\/[\w?=&/-]{1,60}$/.test(l.link) ? { link: l.link } : {}) };
   if (typeof b.done === "number" && Number.isFinite(b.done)) out.done = Math.max(0, Math.min(99, Math.floor(b.done)));
   if (typeof b.failed === "number" && Number.isFinite(b.failed)) out.failed = Math.max(0, Math.min(99, Math.floor(b.failed)));
   return out;

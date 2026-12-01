@@ -25,6 +25,26 @@ export async function readCompanionInfo(root: string): Promise<CompanionInfo | u
 }
 
 /**
+ * Sends one command to Kesher Companion from inside KesherAI (the lead chat's "open / update / repair KesherAI").
+ *
+ * @param root - KesherAI's data folder.
+ * @param name - One of the Companion's own commands (it refuses any other).
+ * @param call - Sends a request (tests give their own).
+ * @returns Whether it worked, and the Companion's own words (English).
+ */
+export async function runCompanionCommand(root: string, name: string, call: typeof fetch = fetch): Promise<{ ok: boolean; text: string }> {
+  const info = await readCompanionInfo(root);
+  if (!info) return { ok: false, text: "Kesher Companion is not running on this PC." };
+  try {
+    const res = await call(`http://127.0.0.1:${info.port}/api/companion/command`, { method: "POST", headers: { authorization: `Bearer ${info.token}`, "content-type": "application/json" }, body: JSON.stringify({ name }), signal: AbortSignal.timeout(10 * 60_000) });
+    const j = (await res.json()) as { ok?: boolean; say?: { en?: string } };
+    return { ok: res.ok && j.ok === true, text: String(j.say?.en ?? (res.ok ? "done" : "failed")).slice(0, 200) };
+  } catch {
+    return { ok: false, text: "Kesher Companion did not answer." };
+  }
+}
+
+/**
  * Passes the phone's (and the page's) calls on to Kesher Companion, so "open / update / repair KesherAI" and the
  * Companion's status work through the same relay as everything else while KesherAI is up. (When KesherAI is down the
  * Companion answers on its own port; reaching it from the phone then is task 0a-hub in the work list.) The call

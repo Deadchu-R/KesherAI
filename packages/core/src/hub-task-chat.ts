@@ -48,7 +48,13 @@ export interface TaskChatDeps {
   /** Whether a chat model is on this PC (so the page can say so before the model loads). */
   hasModel?: () => boolean;
   /** "+ Task" (inbox-runner.ts `add`). */
-  addTask?: (t: { title: string; goal: string; executor: string; acceptance?: string; size?: string }) => Promise<InboxTaskView>;
+  addTask?: (t: { title: string; goal: string; executor: string; acceptance?: string; size?: string; kind?: string }) => Promise<InboxTaskView>;
+  /** Lead chat: a research prompt in the Gemini queue (gemini-reader.ts `makePrompt`); returns its id. */
+  addResearch?: (topic: string) => Promise<number>;
+  /** Lead chat: takes a research prompt out of the queue again (for Undo; gemini-reader.ts `queueAction` "remove"). */
+  removeResearch?: (id: number) => Promise<void>;
+  /** Lead chat: one Kesher Companion command (`/api/companion/command`). */
+  companion?: (command: "open" | "update" | "repair" | "restart" | "stop") => Promise<{ ok: boolean; text: string }>;
   /** A task's category by hand (inbox-runner.ts `setCategory`; "" goes back to the guess). */
   setCategory?: (taskId: string, category: string) => Promise<unknown>;
   /** A task's weight in the order (inbox-runner.ts `setPriority`; high = to the top). */
@@ -77,12 +83,22 @@ export function quotaLineOf(q: { name: string; state: QuotaLine["state"]; bars: 
   return { name: q.name, state: q.state, ...(shares.length ? { left: Math.min(...shares) } : {}) };
 }
 
+/**
+ * The inbox's tasks as the chat's context lists them (shared by the task chat and the lead chat).
+ *
+ * @param tasks - The inbox's tasks.
+ */
+export function boardTasksOf(tasks: readonly InboxTaskView[]): ChatBoardTask[] {
+  return tasks.map((x) => ({ taskId: x.id, title: x.title, state: x.status === "waiting" && x.queued ? "queued" : x.status, executor: x.runBy, ...(x.lastFail?.note ? { why: x.lastFail.note } : {}), ...(x.category ? { category: x.category } : {}), ...(x.priority ? { priority: x.priority } : {}), ...(x.addedAt ? { addedAt: x.addedAt } : {}) }));
+}
+
 /** One step that reverses a change (kept in the action log for 24 hours). */
 export type UndoStep =
   | { k: "skip" | "unskip" | "queue" | "unqueue"; taskId: string }
   | { k: "assign"; taskId: string; to: AssignTo }
   | { k: "category"; taskId: string; category: string }
-  | { k: "priority"; taskId: string; priority: TaskChatPriority };
+  | { k: "priority"; taskId: string; priority: TaskChatPriority }
+  | { k: "research"; id: number };
 
 /** A row of the action log with the steps that undo it (the page only gets the {@link TaskChatLogRow} part). */
 export interface TaskChatLogEntry extends Omit<TaskChatLogRow, "undoable"> {
@@ -148,6 +164,8 @@ function actionLabel(a: TaskChatAction): string {
     case "assign": return `${t} -> ${a.to}`;
     case "category": return `${t} category ${a.category}`;
     case "priority": return `${t} priority ${a.priority}`;
+    case "research": return `research ${t}`;
+    case "companion": return `companion ${a.command}`;
     default: return `${a.op} ${t}`;
   }
 }
@@ -208,8 +226,7 @@ export class TaskChatDesk {
 
   /** The inbox's tasks as the chat's context lists them. */
   private async board(): Promise<ChatBoardTask[]> {
-    const tasks = (await this.deps.inboxTasks?.()) ?? [];
-    return tasks.map((x) => ({ taskId: x.id, title: x.title, state: x.status === "waiting" && x.queued ? "queued" : x.status, executor: x.runBy, ...(x.lastFail?.note ? { why: x.lastFail.note } : {}), ...(x.category ? { category: x.category } : {}), ...(x.priority ? { priority: x.priority } : {}), ...(x.addedAt ? { addedAt: x.addedAt } : {}) }));
+    return boardTasksOf((await this.deps.inboxTasks?.()) ?? []);
   }
 
   /** Short Hebrew titles already made, by task id and title (kept for the session; at most {@link TITLE_CACHE} of them). */
@@ -297,6 +314,17 @@ export class TaskChatDesk {
     } finally {
       this.busy = false;
     }
+  }
+
+  /**
+   * Keeps a proposal the lead chat built (its own actions, shown as the same confirm card) and answers with it.
+   *
+   * @param ask - The ask it answers.
+   * @param text - The words above the card.
+   * @param actions - The changes to confirm.
+   */
+  proposeActions(ask: TaskChatAsk, text: string, actions: TaskChatAction[]): TaskChatAnswer {
+    return this.propose(ask, text, actions, false);
   }
 
   /** Keeps a proposal for Apply and answers with it. */
@@ -423,6 +451,10 @@ export class TaskChatDesk {
         if (!this.deps.setPriority) return false;
         await this.deps.setPriority(st.taskId, st.priority);
         return true;
+      case "research":
+        if (!this.deps.removeResearch) return false;
+        await this.deps.removeResearch(st.id);
+        return true;
     }
   }
 
@@ -463,8 +495,17 @@ export class TaskChatDesk {
 
   /** One action, after checking the task is still in a state it fits; with the steps that reverse it. */
   private async run(a: TaskChatAction): Promise<RunResult> {
+    if (a.op === "research") {
+      if (!this.deps.addResearch) return { ok: false, text: "This PC has no research queue." };
+      const id = await this.deps.addResearch(a.topic);
+      return { ok: true, text: "research", undo: [{ k: "research", id }] };
+    }
+    if (a.op === "companion") {
+      if (!this.deps.companion) return { ok: false, text: "Kesher Companion is not available on this PC." };
+      return this.deps.companion(a.command);
+    }
     if (a.op === "add") {
-      const r = await this.add(a.title, a.goal, a.executor, a.acceptance, a.size, a.category);
+      const r = await this.add(a.title, a.goal, a.executor, a.acceptance, a.size, a.category, a.kind);
       return r.ok && r.id ? { ok: true, text: r.text, undo: [{ k: "skip", taskId: r.id }] } : r;
     }
     const now = (await this.board()).find((t) => t.taskId === a.taskId);
@@ -513,9 +554,9 @@ export class TaskChatDesk {
   }
 
   /** A new task through the inbox's own "+ Task", then its category when one was chosen. */
-  private async add(title: string, goal: string | undefined, executor: string, acceptance?: string, size?: string, category?: string): Promise<RunResult & { id?: string }> {
+  private async add(title: string, goal: string | undefined, executor: string, acceptance?: string, size?: string, category?: string, kind?: string): Promise<RunResult & { id?: string }> {
     if (!this.deps.addTask) return { ok: false, text: REASON.noInbox };
-    const t = await this.deps.addTask({ title, goal: goal ?? title, executor, ...(acceptance ? { acceptance } : {}), ...(size ? { size } : {}) });
+    const t = await this.deps.addTask({ title, goal: goal ?? title, executor, ...(acceptance ? { acceptance } : {}), ...(size ? { size } : {}), ...(kind ? { kind } : {}) });
     if (category && this.deps.setCategory) await this.deps.setCategory(t.id, category).catch(() => undefined);
     return { ok: true, text: "added", ...(t.id ? { id: t.id } : {}) };
   }

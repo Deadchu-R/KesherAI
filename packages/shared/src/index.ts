@@ -97,3 +97,4 @@ export * from "./file-card.js";
 export * from "./claude-work.js";
 export * from "./claude-status.js";
 export * from "./overlay-state.js";
+export * from "./lead-chat.js";

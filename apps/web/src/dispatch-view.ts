@@ -187,6 +187,10 @@ export function actionText(a: TaskChatAction, he: boolean): string {
       return he ? `להריץ עכשיו: "${a.title}"` : `Run now: "${a.title}"`;
     case "stop":
       return he ? `לעצור (העבודה עד עכשיו נשמרת): "${a.title}"` : `Stop (the work so far is kept): "${a.title}"`;
+    case "research":
+      return he ? `מחקר חדש בתור של Gemini: "${a.title}"` : `New research prompt in the Gemini queue: "${a.title}"`;
+    case "companion":
+      return he ? `Companion: ${({ open: "לפתוח", update: "לעדכן", repair: "לתקן", restart: "להפעיל מחדש", stop: "לסגור" })[a.command]} את KesherAI` : `Companion: ${a.command} KesherAI`;
   }
 }
 

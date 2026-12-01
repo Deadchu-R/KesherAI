@@ -1646,21 +1646,37 @@ export class TaskInbox {
    * @returns The file's text, or undefined when there is no project, the fetch failed or the file is missing or over 512 KB.
    */
   async workList(): Promise<string | undefined> {
+    return (await this.docFiles(["WORK_LIST.md"]))["WORK_LIST.md"];
+  }
+
+  /**
+   * Some of the project's docs from `main` (one fetch, then each read through git): the lead chat's context pack takes
+   * `HANDOFF.md` and `WORK_LIST.md`. Only the names asked for under `docs/` are read, never a path from outside.
+   *
+   * @param names - File names under `docs/` (letters, digits, `_`, `-`, `.md`).
+   * @returns The text of each file that exists and is under 512 KB.
+   */
+  async docFiles(names: readonly string[]): Promise<Record<string, string>> {
     await this.load();
     let repo: string;
     try {
       repo = this.repo();
     } catch {
-      return undefined;
+      return {};
     }
     const ref = "refs/remotes/origin/main";
     const fetched = await fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin", `+refs/heads/main:${ref}`], repairLog);
     // Offline: the last fetched copy still counts (it is what the PC knew).
-    if (fetched.code !== 0 && (await this.d.git(repo, ["rev-parse", "--verify", "--quiet", ref])).code !== 0) return undefined;
-    const size = await this.d.git(repo, ["cat-file", "-s", `${ref}:docs/WORK_LIST.md`]);
-    if (size.code !== 0 || Number(size.out.trim()) > 512 * 1024) return undefined;
-    const body = await this.d.git(repo, ["show", `${ref}:docs/WORK_LIST.md`]);
-    return body.code === 0 ? body.out : undefined;
+    if (fetched.code !== 0 && (await this.d.git(repo, ["rev-parse", "--verify", "--quiet", ref])).code !== 0) return {};
+    const out: Record<string, string> = {};
+    for (const name of names) {
+      if (!/^[\w-]{1,40}\.md$/.test(name)) continue;
+      const size = await this.d.git(repo, ["cat-file", "-s", `${ref}:docs/${name}`]);
+      if (size.code !== 0 || Number(size.out.trim()) > 512 * 1024) continue;
+      const body = await this.d.git(repo, ["show", `${ref}:docs/${name}`]);
+      if (body.code === 0) out[name] = body.out;
+    }
+    return out;
   }
 
   private async doSync(): Promise<void> {

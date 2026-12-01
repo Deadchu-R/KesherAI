@@ -298,7 +298,8 @@ async function decide(v: TaskChatView, msg: ChatMsg, op: "apply" | "cancel"): Pr
 /** One proposed change, in words. */
 export function actionText(a: TaskChatAction): string {
   const who = (to: string) => {
-    const c = ASSIGN_CHOICES.find((x) => x.to === to);
+    // The inbox's "claude" executor is Claude Code on the PC (the assign list calls it "claude-code").
+    const c = ASSIGN_CHOICES.find((x) => x.to === (to === "claude" ? "claude-code" : to));
     return c ? L(c.he, c.en) : to;
   };
   switch (a.op) {
@@ -322,6 +323,10 @@ export function actionText(a: TaskChatAction): string {
       return L(`▶ להריץ עכשיו: ${a.title}`, `▶ Run now: ${a.title}`);
     case "stop":
       return L(`■ עצירה (העבודה עד עכשיו נשמרת): ${a.title}`, `■ Stop (the work so far is kept): ${a.title}`);
+    case "research":
+      return L(`🔎 מחקר חדש בתור של Gemini: ${a.title}`, `🔎 New research prompt in the Gemini queue: ${a.title}`);
+    case "companion":
+      return L(`🧭 Companion: ${({ open: "לפתוח", update: "לעדכן", repair: "לתקן", restart: "להפעיל מחדש", stop: "לסגור" })[a.command]} את KesherAI`, `🧭 Companion: ${a.command} KesherAI`);
   }
 }
 
@@ -441,7 +446,7 @@ export function taskChatPanel(v: TaskChatView): HTMLElement {
   const usePhone = onPhone(v);
   if (pc && chat.msgs.some((m) => m.draft?.state === "waiting")) queueMicrotask(() => syncDrafts(v));
   const open = chat.open ?? chat.msgs.length > 0;
-  const toggle = h("button", { type: "button", class: "btn grow tc-head", "aria-expanded": String(open), onclick: () => { chat.open = !open; v.render(); } }, h("span", null, `💬 ${L("צ'אט משימות", "Task chat")}`), h("span", { class: "mut xs" }, open ? "▾" : "▸"));
+  const toggle = h("button", { type: "button", class: "btn grow tc-head", "aria-expanded": String(open), onclick: () => { chat.open = !open; v.render(); } }, h("span", null, `🧭 ${L("שיחת ניהול (משימות, מחקר, עיצוב, קוד)", "Lead chat (tasks, research, design, code)")}`), h("span", { class: "mut xs" }, open ? "▾" : "▸"));
   if (!open) return h("section", { class: "card tchat" }, h("div", { class: "row wrap" }, toggle, !pc ? h("span", { class: "tag t-off" }, L("המחשב כבוי", "PC is off")) : null));
   const send = () => void (usePhone ? sayOnPhone(v) : say(v));
   const can = !!pc || usePhone;

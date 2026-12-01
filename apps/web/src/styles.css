@@ -4734,6 +4734,10 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .tinbox-proposal { margin-top: 8px; padding: 10px; border: 1px dashed var(--border-strong); border-radius: calc(10px * var(--r-scale, 1)); gap: 6px; }
 .tinbox-proposal ul { margin: 0; padding-inline-start: 18px; }
 .tinbox-chat-send textarea { resize: none; min-height: 40px; }
+/* The lead chat is a page, not a floating panel (Dispatcher.tsx `DispatchChat lead`). */
+.tinbox-chat.lead-chat { position: static; inset: auto; width: auto; max-width: 760px; min-height: min(70vh, 640px); box-shadow: none; }
+.lead-pin { font-weight: 600; }
+.lead-worker a { margin-inline-start: 4px; }
 .tinbox-dlog { list-style: none; margin: 0; padding: 0; }
 .tinbox-dlog li { gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); align-items: flex-start; }
 @media (max-width: 760px) {

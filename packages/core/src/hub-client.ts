@@ -82,7 +82,8 @@ import { inboxRunId, type ActivityBatch, type AgentActivity } from "./agent-acti
 import type { KesherConfig } from "./config.js";
 import { hubBoardSnapshot } from "./hub-board.js";
 import { ConnectorDesk } from "./hub-connector.js";
-import { TaskChatDesk, quotaLineOf, type TaskChatDeps } from "./hub-task-chat.js";
+import { TaskChatDesk, boardTasksOf, quotaLineOf, type TaskChatDeps } from "./hub-task-chat.js";
+import { LeadDesk } from "./lead-chat.js";
 import { parseHubDiag, type HubDiagSnapshot } from "./hub-diag.js";
 import { pickRelay, relayList, type RelayProvider } from "./relay.js";
 import type { TaskBoard } from "./task-board.js";
@@ -190,9 +191,18 @@ export interface HubClientDeps {
    * "+ Task" for the Claude connector (inbox-runner.ts `add`): only reached while the `connector` opt-in is on
    * (hub-connector.ts).
    */
-  addTask?: (t: { title: string; goal: string; executor: string; acceptance?: string; size?: string }) => Promise<InboxTaskView>;
+  addTask?: (t: { title: string; goal: string; executor: string; acceptance?: string; size?: string; kind?: string }) => Promise<InboxTaskView>;
   /** The Task chat's other changes (hub-task-chat.ts): category, the weight in the order, bringing a skipped task back, and its action log file. */
-  taskChatEdit?: Pick<TaskChatDeps, "setCategory" | "setPriority" | "unskip" | "logStore">;
+  taskChatEdit?: Pick<TaskChatDeps, "setCategory" | "setPriority" | "unskip" | "logStore" | "addResearch" | "removeResearch" | "companion">;
+  /**
+   * The lead chat's context (lead-chat.ts): the project's docs (cached by the caller), the waiting research prompts and
+   * the last Claude Code usage. Without it the lead chat still routes, with an empty context pack.
+   */
+  lead?: {
+    docs?: () => Promise<{ handoff?: string; workList?: string }>;
+    research?: () => Promise<string[]>;
+    claudeQuota?: () => Promise<import("@kesher/shared").ClaudeQuota | undefined>;
+  };
   /**
    * The hub's Task chat (hub-task-chat.ts): a completion on the CPU pool's `chat` role, and whether that model is on
    * this PC. Without it the chat answers "no small chat model on this PC".
@@ -546,7 +556,23 @@ export class HubClient {
       },
       deps.now ?? Date.now,
     );
+    this.lead = new LeadDesk(
+      {
+        tasks: this.chat,
+        gather: async () => {
+          const [docs, research, quotas, tasks] = await Promise.all([deps.lead?.docs?.().catch((): { handoff?: string; workList?: string } => ({})), deps.lead?.research?.().catch(() => []), deps.quotas?.().catch(() => []), deps.inboxTasks?.().catch(() => [])]);
+          return { ...(docs?.handoff ? { handoff: docs.handoff } : {}), ...(docs?.workList ? { workList: docs.workList } : {}), tasks: boardTasksOf(tasks ?? []), research: research ?? [], quotas: (quotas ?? []).map(quotaLineOf) };
+        },
+        ...(deps.lead?.claudeQuota ? { claudeQuota: deps.lead.claudeQuota } : {}),
+        ...(deps.taskChat ? { complete: deps.taskChat.complete, ...(deps.taskChat.hasModel ? { hasModel: deps.taskChat.hasModel } : {}) } : {}),
+        ...(deps.log ? { log: deps.log } : {}),
+      },
+      deps.now ?? Date.now,
+    );
   }
+
+  /** The lead chat (lead-chat.ts): the task chat plus routing to research, design, code and the Companion. */
+  private readonly lead: LeadDesk;
 
   /** The hub's Task chat (hub-task-chat.ts): sealed from the owner's page, answered with the CPU pool's chat model. */
   private readonly chat: TaskChatDesk;
@@ -561,6 +587,17 @@ export class HubClient {
    */
   taskChat(ask: TaskChatAsk): Promise<TaskChatAnswer> {
     return this.chat.handle(ask);
+  }
+
+  /**
+   * The lead chat "🧭 שיחת ניהול" for KesherAI's own page and a paired remote device: the same gates and confirm cards as
+   * {@link HubClient.taskChat}, with each message routed to who should do it (lead-chat.ts).
+   *
+   * @param ask - The page's ask (checked with `parseTaskChatAsk`).
+   * @returns The answer.
+   */
+  leadChat(ask: TaskChatAsk): Promise<TaskChatAnswer> {
+    return this.lead.handle(ask);
   }
 
   /**
@@ -1469,7 +1506,7 @@ export class HubClient {
         ack();
         if (kind !== "phone") return;
         const { type: _type, ...q } = body;
-        const a = await this.chat.handle(q);
+        const a = await this.lead.handle(q);
         await this.sendSealed(env.from, "taskchat_answer", { type: "taskchat_answer", ...a }, HUB_LIMITS.approvalTtl);
         return;
       }

@@ -106,6 +106,18 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     return s.hub.taskChat(ask);
   });
 
+  /**
+   * The lead chat "🧭 שיחת ניהול" (lead-chat.ts): the same ask and answer as the dispatcher chat above; each message is
+   * routed to the task board, research, design, code (Claude Code only past the owner's Run and the quota guard) or the
+   * Companion, and every change is a proposal the user confirms (and can undo) first.
+   */
+  app.post("/api/lead-chat", async (req, reply) => {
+    const ask = parseTaskChatAsk(req.body);
+    if (!ask) return reply.code(400).send({ error: "Write a message (or pick a proposal) first." });
+    if (!s.hub) return reply.code(503).send({ error: "The lead chat is not ready on this PC yet." });
+    return s.hub.leadChat(ask);
+  });
+
   app.post("/api/task-inbox/sync", async (_req, reply) => {
     try {
       await inbox.sync();

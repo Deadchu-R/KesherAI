@@ -6,11 +6,13 @@
  * - {@link RankBadge} and {@link WhyButton}: each waiting row's place in the order, and the "why?" popover (the score,
  *   and every agent a hard rule left out, with why), keyboard and screen-reader friendly.
  * - {@link DispatchChat}: the chat with the dispatcher (the hub's Task chat, hub-task-chat.ts, through
- *   POST /api/task-inbox/chat): the small model on the CPU proposes changes; nothing changes until Apply.
+ *   POST /api/task-inbox/chat): the small model on the CPU proposes changes; nothing changes until Apply. With `lead` it
+ *   is the lead chat "🧭 שיחת ניהול" (page `#/lead`, POST /api/lead-chat): the same chat, each message routed to who
+ *   should do it (lead-chat.ts), with a line naming the worker that was called.
  * Works the same on a 390 px phone and over remote (the phone app talks to the PC through the server).
  */
 import { useEffect, useId, useRef, useState } from "react";
-import type { InboxState, InboxTaskView, TaskChatAnswer, TaskChatLogRow, TaskChatProposal } from "@kesher/shared";
+import type { InboxState, InboxTaskView, TaskChatAnswer, TaskChatLead, TaskChatLogRow, TaskChatProposal } from "@kesher/shared";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
@@ -153,7 +155,12 @@ interface ChatLine {
   /** Whether the proposal was used (applied or cancelled), so its buttons go away. */
   used?: boolean;
   refused?: boolean;
+  /** The lead chat's routing note: who was called and where its task shows. */
+  lead?: TaskChatLead;
 }
+
+/** The lead chat's lines, kept while the app is open so leaving the page and coming back does not lose the thread. */
+const leadKept: ChatLine[] = [];
 
 /** A chat id the server accepts (`[\w-]{1,64}`). */
 const chatId = (): string => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`).replace(/[^\w-]/g, "");
@@ -163,36 +170,39 @@ const chatId = (): string => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()
  * Messages go to the CPU's small chat model (Settings › CPU models); a proposal shows its changes with Apply / Cancel.
  *
  * @param props.s - The inbox state (for the waiting count and the paused line).
- * @param props.onClose - Closes the panel.
+ * @param props.onClose - Closes the panel (absent on the lead chat's own page).
  * @param props.onChanged - Reloads the list after Apply.
+ * @param props.lead - The lead chat "🧭 שיחת ניהול": its own endpoint, chips and the worker line.
  */
-export function DispatchChat({ s, onClose, onChanged }: { s: InboxState; onClose: () => void; onChanged: () => void }) {
-  const [lines, setLines] = useState<ChatLine[]>([]);
+export function DispatchChat({ s, onClose, onChanged, lead = false }: { s?: InboxState; onClose?: () => void; onChanged?: () => void; lead?: boolean }) {
+  const [lines, setLines] = useState<ChatLine[]>(lead ? [...leadKept] : []);
+  const endpoint = lead ? "/api/lead-chat" : "/api/task-inbox/chat";
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const he = isHe();
-  const waiting = s.tasks.filter((t) => t.status === "waiting" || t.status === "queued").length;
-  const paused = pausingGames(s.busy).length > 0;
+  const waiting = s?.tasks.filter((t) => t.status === "waiting" || t.status === "queued").length ?? 0;
+  const paused = s ? pausingGames(s.busy).length > 0 : false;
   useEffect(() => {
     input.current?.focus();
   }, []);
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: "end" });
-  }, [lines]);
+    if (lead) leadKept.splice(0, leadKept.length, ...lines.slice(-60));
+  }, [lines, lead]);
   const ask = async (body: { op: "say" | "apply" | "cancel" | "status" | "summary" | "undo" | "log"; text?: string; proposalId?: string; confirmBulk?: boolean; logId?: string; lang?: "he" | "en" }) => {
     setSending(true);
     try {
-      const a = await api<TaskChatAnswer>("/api/task-inbox/chat", { method: "POST", body: { chatId: chatId(), at: Date.now(), ...body } });
+      const a = await api<TaskChatAnswer>(endpoint, { method: "POST", body: { chatId: chatId(), at: Date.now(), ...body } });
       setLines((ls) => [
         ...ls.map((l) => (l.proposal && (a.proposalId === l.proposal.id || body.proposalId === l.proposal.id) && a.kind !== "refused" ? { ...l, used: true } : l)),
-        { key: a.chatId, who: "pc", text: a.kind === "log" ? (a.log?.length ? L("השינויים ב-24 השעות האחרונות:", "Changes of the last 24 hours:") : L("עוד לא בוצעו שינויים.", "No changes yet.")) : a.kind === "undone" ? L(`בוטל (${a.text}).`, `Undone (${a.text}).`) : a.text, ...(a.proposal ? { proposal: a.proposal } : {}), ...(a.log?.length ? { log: a.log } : {}), ...(a.kind === "refused" ? { refused: true } : {}) },
+        { key: a.chatId, who: "pc", text: a.kind === "log" ? (a.log?.length ? L("השינויים ב-24 השעות האחרונות:", "Changes of the last 24 hours:") : L("עוד לא בוצעו שינויים.", "No changes yet.")) : a.kind === "undone" ? L(`בוטל (${a.text}).`, `Undone (${a.text}).`) : a.text, ...(a.proposal ? { proposal: a.proposal } : {}), ...(a.log?.length ? { log: a.log } : {}), ...(a.kind === "refused" ? { refused: true } : {}), ...(a.lead ? { lead: a.lead } : {}) },
       ]);
-      if (a.kind === "applied" || a.kind === "undone") onChanged();
+      if (a.kind === "applied" || a.kind === "undone") onChanged?.();
       // "What runs now?": the instant line is shown; the small model's short summary follows when it is free.
       if (body.op === "status" && a.kind === "reply") {
-        const f = await api<TaskChatAnswer>("/api/task-inbox/chat", { method: "POST", body: { chatId: chatId(), at: Date.now(), op: "summary", lang: body.lang } }).catch(() => undefined);
+        const f = await api<TaskChatAnswer>(endpoint, { method: "POST", body: { chatId: chatId(), at: Date.now(), op: "summary", lang: body.lang } }).catch(() => undefined);
         if (f?.kind === "reply") setLines((ls) => [...ls, { key: `${f.chatId}-s`, who: "pc", text: f.text }]);
       }
     } catch (e) {
@@ -209,18 +219,25 @@ export function DispatchChat({ s, onClose, onChanged }: { s: InboxState; onClose
     void ask({ op: "say", text: t });
   };
   return (
-    <aside className="card stack tinbox-chat" role="dialog" aria-label={L("שיחה עם המתזמן", "Chat with the dispatcher")} onKeyDown={(e) => e.key === "Escape" && onClose()}>
+    <aside className={`card stack tinbox-chat${lead ? " lead-chat" : ""}`} role={lead ? "region" : "dialog"} aria-label={lead ? L("שיחת ניהול", "Lead chat") : L("שיחה עם המתזמן", "Chat with the dispatcher")} onKeyDown={(e) => e.key === "Escape" && onClose?.()}>
       <div className="row">
-        <h2 className="grow">{L("שיחה עם המתזמן", "Chat with the dispatcher")}</h2>
-        <span className="tinbox-chip good">{L(`${waiting} ממתינות`, `${waiting} waiting`)}</span>
-        <button type="button" className="chip-text" aria-label={L("סגור", "Close")} onClick={onClose}>×</button>
+        <h2 className="grow">{lead ? L("🧭 שיחת ניהול", "🧭 Lead chat") : L("שיחה עם המתזמן", "Chat with the dispatcher")}</h2>
+        {s && <span className="tinbox-chip good">{L(`${waiting} ממתינות`, `${waiting} waiting`)}</span>}
+        {onClose && <button type="button" className="chip-text" aria-label={L("סגור", "Close")} onClick={onClose}>×</button>}
       </div>
       <span className={`tinbox-chip ${paused ? "warn" : ""}`}>◆ {L("מודל קטן על המעבד", "Small model on the CPU")}{paused ? L(" · מושהה בזמן משחק", " · paused while a game runs") : ""}</span>
       <div className="stack grow tinbox-chat-log" role="log" aria-live="polite">
-        {!lines.length && <p className="small muted">{L("בקשו שינוי: \"תוסיף משימה לתקן X\", \"העבר את משימות השעון לראש\", \"תן את X ל-Gemini קוד\", \"סגור כפילויות\". שום דבר לא משתנה לפני אישור, וכל שינוי ניתן לביטול עד 24 שעות.", "Ask for a change: \"add a task to fix X\", \"move the watch tasks to the top\", \"give X to Gemini code\", \"close duplicates\". Nothing changes before you confirm; every change can be undone for 24 hours.")}</p>}
+        {!lines.length && lead && <p className="small muted">{L("אני מכיר את הפרויקט ומעביר כל בקשה למי שצריך: \"מה המצב\", \"מה הבא\", \"תחקור X\" (תור המחקר של Gemini), \"עצב מסך X\" (לשונית העיצובים), \"תקן / תממש X\" (משימת קוד למבצע המתאים; Claude Code רק לעבודה גדולה, באישור הרצה), \"פתח / עדכן / תקן את KesherAI\". שום דבר לא משתנה לפני אישור, וכל שינוי ניתן לביטול עד 24 שעות.", "I know the project and send each request to whoever should do it: \"what is the status\", \"what is next\", \"research X\" (the Gemini research queue), \"design the X screen\" (the Designs tab), \"fix / implement X\" (a code task for the right executor; Claude Code only for big work, after your Run), \"open / update / repair KesherAI\". Nothing changes before you confirm; every change can be undone for 24 hours.")}</p>}
+        {!lines.length && !lead && <p className="small muted">{L("בקשו שינוי: \"תוסיף משימה לתקן X\", \"העבר את משימות השעון לראש\", \"תן את X ל-Gemini קוד\", \"סגור כפילויות\". שום דבר לא משתנה לפני אישור, וכל שינוי ניתן לביטול עד 24 שעות.", "Ask for a change: \"add a task to fix X\", \"move the watch tasks to the top\", \"give X to Gemini code\", \"close duplicates\". Nothing changes before you confirm; every change can be undone for 24 hours.")}</p>}
         {lines.map((l) => (
           <div key={l.key} className={`tinbox-chat-msg ${l.who}${l.refused ? " warn" : ""}`}>
             <p dir="auto">{l.text}</p>
+            {l.lead && (
+              <p className="small muted lead-worker">
+                🧭 {L("נשלח אל", "Sent to")}: <b dir="auto">{l.lead.worker}</b>
+                {l.lead.link && <> · <a href={l.lead.link}>{L("פתח", "Open")}</a></>}
+              </p>
+            )}
             {l.log && (
               <ul className="tinbox-log" aria-label={L("יומן שינויים", "Action log")}>
                 {l.log.map((r) => (
@@ -248,7 +265,7 @@ export function DispatchChat({ s, onClose, onChanged }: { s: InboxState; onClose
             )}
           </div>
         ))}
-        {sending && <p className="small muted" role="status">{L("המודל עונה…", "The model is answering…")}</p>}
+        {sending && <p className="small muted" role="status">{L("עובד על זה…", "Working on it…")}</p>}
         <div ref={end} />
       </div>
       <div className="row wrap">
@@ -259,6 +276,7 @@ export function DispatchChat({ s, onClose, onChanged }: { s: InboxState; onClose
         }}>{L("מה רץ עכשיו?", "What runs now?")}</button>
         {/* These sentences are read by rules on the PC (no model), so the chips work while it is busy or off. */}
         {([
+          ...(lead ? [[L("מה המצב?", "Status?"), "מה המצב"], [L("מה הבא?", "What is next?"), "מה הבא בתור"]] as const : []),
           [L("מה מחכה לי?", "What waits for me?"), "what waits for me"],
           [L("מכסות", "Quotas"), "what are the quotas"],
           [L("מה תקוע?", "What is stuck?"), "stuck more than a day"],
@@ -269,7 +287,7 @@ export function DispatchChat({ s, onClose, onChanged }: { s: InboxState; onClose
         <button type="button" className="chip-text" disabled={sending} onClick={() => void ask({ op: "undo" })}>{L("בטל אחרון", "Undo last")}</button>
       </div>
       <form className="row tinbox-chat-send" onSubmit={(e) => (e.preventDefault(), send())}>
-        <textarea ref={input} className="grow" rows={1} dir="auto" value={text} maxLength={600} placeholder={L("שאלו או בקשו שינוי בתור…", "Ask, or ask for a change in the queue…")} aria-label={L("הודעה למתזמן", "Message to the dispatcher")}
+        <textarea ref={input} className="grow" rows={1} dir="auto" value={text} maxLength={600} placeholder={lead ? L("מה לעשות? שאלה, מחקר, עיצוב, קוד…", "What to do? A question, research, design, code…") : L("שאלו או בקשו שינוי בתור…", "Ask, or ask for a change in the queue…")} aria-label={lead ? L("הודעה לשיחת הניהול", "Message to the lead chat") : L("הודעה למתזמן", "Message to the dispatcher")}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && !e.shiftKey && (e.preventDefault(), send())} />
         <button type="submit" className="primary" disabled={sending || !text.trim()} aria-label={L("שלח", "Send")}>↑</button>
       </form>

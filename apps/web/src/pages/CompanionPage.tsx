@@ -68,6 +68,7 @@ export function CompanionPage() {
   return (
     <div className="page companion-page">
       <h1>Kesher Companion</h1>
+      <a className="primary" href="#/lead" style={{ display: "inline-flex", alignItems: "center", minHeight: 44, padding: "0 14px", borderRadius: 10 }}>{L("🧭 שיחת ניהול: לפתוח, לעדכן או לתקן בשיחה", "🧭 Lead chat: open, update or repair by chat")}</a>
       <p className="muted">{L("תוכנה קטנה שרצה ברקע במחשב, גם כש-KesherAI סגור: פותחת, מתקנת ומעדכנת אותו, ומפעילה אותו מחדש אם קרס (עד 3 פעמים בשעה).", "A small program that runs on the PC even when KesherAI is closed: it opens, repairs and updates KesherAI, and restarts it after a crash (at most 3 times an hour).")}</p>
       {gone && <p className="muted" role="status">{L("ה-Companion לא רץ במחשב. פתחו אותו מתפריט התחל (Kesher Companion).", "The Companion is not running on the PC. Open it from the Start menu (Kesher Companion).")}</p>}
       {s && (

@@ -7,7 +7,7 @@
  */
 import { ClaudeUsageWatch } from "./claude-usage.js";
 import { claudeUsageRoutes } from "./routes/claude-usage.js";
-import { companionRoutes } from "./routes/companion.js";
+import { companionRoutes, runCompanionCommand } from "./routes/companion.js";
 import { hostname, tmpdir } from "node:os";
 import { LinkWatch } from "./link-watch.js";
 import { LinkBeaconPoster } from "./link-beacon-post.js";
@@ -1117,6 +1117,10 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     onSync: () => services.tasksSync?.onPing(),
     // The Task chat's category / order / bring-back changes and its 24-hour action log (hub-task-chat.ts), kept in a file.
     taskChatEdit: {
+      // The lead chat's research prompts (gemini-reader.ts) and Kesher Companion commands (routes/companion.ts).
+      addResearch: async (topic) => (await geminiReader.makePrompt({ topic })).id,
+      removeResearch: async (id) => { await geminiReader.queueAction(id, "remove"); },
+      companion: (name) => runCompanionCommand(paths.root, name),
       setCategory: (id, category) => taskInbox.setCategory(id, category),
       setPriority: (id, priority) => taskInbox.setPriority(id, priority),
       unskip: (id) => taskInbox.unskip(id),
@@ -1124,6 +1128,21 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
         load: async () => JSON.parse(await readFile(join(paths.root, "task-chat-log.json"), "utf8")) as TaskChatLogEntry[],
         save: (rows) => writeFile(join(paths.root, "task-chat-log.json"), JSON.stringify(rows)),
       },
+    },
+    // The lead chat's context: HANDOFF and WORK_LIST (read through git, cached for five minutes), the waiting research
+    // prompts' titles and Claude Code's last usage (lead-chat.ts; titles and counts only reach the pack).
+    lead: {
+      docs: (() => {
+        let cached: { at: number; v: { handoff?: string; workList?: string } } | undefined;
+        return async () => {
+          if (cached && Date.now() - cached.at < 5 * 60_000) return cached.v;
+          const d = await taskInbox.docFiles(["HANDOFF.md", "WORK_LIST.md"]);
+          cached = { at: Date.now(), v: { ...(d["HANDOFF.md"] ? { handoff: d["HANDOFF.md"] } : {}), ...(d["WORK_LIST.md"] ? { workList: d["WORK_LIST.md"] } : {}) } };
+          return cached.v;
+        };
+      })(),
+      research: async () => (await geminiReader.agentQueue()).queue.map((q) => q.title),
+      claudeQuota: async () => (await taskInbox.state(false)).claude?.quota,
     },
     // The hub's Task chat answers with the CPU pool's `chat` model (hub-task-chat.ts); proposals only, applied by the owner.
     taskChat: {
