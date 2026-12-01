@@ -159,6 +159,22 @@ const ps = (script: string) =>
     "-Command",
     WIN_PRELUDE + script,
   ]);
+/**
+ * Runs a step that writes a temporary picture, deleting the picture when the step fails (a cut-off PowerShell or
+ * screencapture otherwise left it in the temp folder; the frame hash runs every few seconds).
+ *
+ * @param file - The temporary file the step writes.
+ * @param step - The running step.
+ * @returns The step's result.
+ */
+async function cleanOnFail<T>(file: string, step: Promise<T>): Promise<T> {
+  try {
+    return await step;
+  } catch (e) {
+    await rm(file, { force: true });
+    throw e;
+  }
+}
 const psStr = (s: string) => `'${s.replace(/'/g, "''")}'`;
 
 /** Turns text into SendKeys syntax (special characters wrapped in braces). */
@@ -232,7 +248,7 @@ export function sendKeysCombo(combo: string): string {
 const windows: Backend = {
   async screenshot(maxWidth) {
     const file = join(tmpdir(), `kesher-shot-${randomUUID()}.png`);
-    const out = await ps(`
+    const out = await cleanOnFail(file, ps(`
 $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
 $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
 $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size); $g.Dispose()
@@ -240,7 +256,7 @@ $scale = [Math]::Min(1.0, ${maxWidth} / $b.Width)
 $w = [int]($b.Width * $scale); $h = [int]($b.Height * $scale)
 $small = New-Object System.Drawing.Bitmap $bmp, $w, $h
 $small.Save(${psStr(file)}, [System.Drawing.Imaging.ImageFormat]::Png)
-Write-Output "$scale $w $h $($b.Left) $($b.Top)"`);
+Write-Output "$scale $w $h $($b.Left) $($b.Top)"`));
     const [scale, w, h, left, top] = out.trim().split(/\s+/).map(Number);
     const png = await readFile(file);
     await rm(file, { force: true });
@@ -256,12 +272,12 @@ Write-Output "$scale $w $h $($b.Left) $($b.Top)"`);
   async frameHash() {
     // Capture a tiny 32x32 thumbnail and return a hex hash of its PNG bytes — cheap enough to call every throttle cycle.
     const file = join(tmpdir(), `kesher-hash-${randomUUID()}.png`);
-    await ps(`
+    await cleanOnFail(file, ps(`
   $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
   $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
   $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Left, $b.Top, 0, 0, $bmp.Size); $g.Dispose()
   $small = New-Object System.Drawing.Bitmap $bmp, 32, 32
-  $small.Save(${psStr(file)}, [System.Drawing.Imaging.ImageFormat]::Png)`);
+  $small.Save(${psStr(file)}, [System.Drawing.Imaging.ImageFormat]::Png)`));
     const png = await readFile(file);
     await rm(file, { force: true });
     const hash = await webcrypto.subtle.digest('SHA-1', png);
@@ -270,13 +286,13 @@ Write-Output "$scale $w $h $($b.Left) $($b.Top)"`);
   async zoom(x, y, w, h, maxWidth) {
     const file = join(tmpdir(), `kesher-zoom-${randomUUID()}.png`);
     const [X, Y, W, H] = [x, y, w, h].map((n) => Math.round(n));
-    const out = await ps(`
+    const out = await cleanOnFail(file, ps(`
 $bmp = New-Object System.Drawing.Bitmap ${W}, ${H}
 $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen(${X}, ${Y}, 0, 0, $bmp.Size); $g.Dispose()
 $s = [Math]::Min(2.0, ${maxWidth} / ${W}); $w = [int](${W} * $s); $h = [int](${H} * $s)
 $big = New-Object System.Drawing.Bitmap $bmp, $w, $h
 $big.Save(${psStr(file)}, [System.Drawing.Imaging.ImageFormat]::Png)
-Write-Output "$w $h"`);
+Write-Output "$w $h"`));
     const [width = 0, height = 0] = out.trim().split(/\s+/).map(Number);
     const png = await readFile(file);
     await rm(file, { force: true });
@@ -346,7 +362,7 @@ const osa = (script: string) => run("osascript", ["-e", script]);
 const mac: Backend = {
   async screenshot(maxWidth) {
     const file = join(tmpdir(), `kesher-shot-${randomUUID()}.png`);
-    await run("screencapture", ["-x", "-C", file]);
+    await cleanOnFail(file, run("screencapture", ["-x", "-C", file]));
     const info = await run("sips", [
       "-g",
       "pixelWidth",
@@ -481,7 +497,7 @@ const linux: Backend = {
       "-resize",
       `${maxWidth}x>`,
       file,
-    ]).catch(() => run("scrot", ["-o", file]));
+    ]).catch(() => cleanOnFail(file, run("scrot", ["-o", file])));
     const geo = await run("xdotool", ["getdisplaygeometry"]).catch(() => "0 0");
     const [w = 0] = geo.trim().split(/\s+/).map(Number);
     const png = await readFile(file);

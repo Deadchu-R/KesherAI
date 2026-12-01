@@ -101,6 +101,15 @@ export async function ensureYtDlp(o: { dir: string; downloads: DownloadManager }
  */
 export async function youtubeLecture(ytdlp: string, id: string, prefer: string[] = ["he", "iw", "en"]): Promise<{ title: string; text?: string; audio?: string; tmp: string }> {
   const tmp = await mkdtemp(join(tmpdir(), "kesher-yt-"));
+  // The caller cleans `tmp` after a result; when yt-dlp fails (or times out) part-way, it is deleted here.
+  return youtubeLectureIn(tmp, ytdlp, id, prefer).catch(async (e: unknown) => {
+    await rm(tmp, { recursive: true, force: true });
+    throw e;
+  });
+}
+
+/** {@link youtubeLecture}'s work, inside its temporary folder. */
+async function youtubeLectureIn(tmp: string, ytdlp: string, id: string, prefer: string[]): Promise<{ title: string; text?: string; audio?: string; tmp: string }> {
   const url = `https://www.youtube.com/watch?v=${id}`;
   const langs = [...prefer, ...prefer.map((l) => `${l}-orig`), `${prefer[0]}.*`, "en.*"].join(",");
   const r = await run(ytdlp, ["--no-playlist", "--skip-download", "--write-subs", "--write-auto-subs", "--sub-langs", langs, "--sub-format", "vtt", "--print", "title", "--no-simulate", "-o", join(tmp, "%(id)s.%(ext)s"), url], { timeout: 180_000, windowsHide: true, maxBuffer: 4 * 1024 * 1024 });
@@ -182,6 +191,15 @@ export async function cleanYoutube(tmp: string): Promise<void> {
  */
 export async function webLectureVideo(ytdlp: string, url: string, cookies?: string): Promise<{ title: string; text?: string; video?: string; tmp: string }> {
   const tmp = await mkdtemp(join(tmpdir(), "kesher-vid-"));
+  // A download cut off after an hour can leave GBs of video parts: deleted here when it fails (the caller cleans after a result).
+  return webLectureVideoIn(tmp, ytdlp, url, cookies).catch(async (e: unknown) => {
+    await rm(tmp, { recursive: true, force: true });
+    throw e;
+  });
+}
+
+/** {@link webLectureVideo}'s work, inside its temporary folder. */
+async function webLectureVideoIn(tmp: string, ytdlp: string, url: string, cookies?: string): Promise<{ title: string; text?: string; video?: string; tmp: string }> {
   const r = await run(ytdlp, ["--no-playlist", ...(cookies ? ["--cookies", cookies] : []), "-f", "bv*[ext=mp4]+ba[ext=m4a]/b[ext=mp4]/bv*+ba/b", "--merge-output-format", "mp4", "--write-subs", "--write-auto-subs", "--sub-langs", "he,iw,en.*", "--sub-format", "vtt", "--print", "after_move:title", "-o", join(tmp, "video.%(ext)s"), url], { timeout: 3_600_000, windowsHide: true, maxBuffer: 4 * 1024 * 1024 });
   const title = r.stdout.split("\n").map((l) => l.trim()).filter(Boolean).pop()?.slice(0, 160) || "Video";
   const files = await readdir(tmp);

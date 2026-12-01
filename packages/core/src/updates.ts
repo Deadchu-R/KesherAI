@@ -5,7 +5,7 @@ import { execFile, spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { feedName, keepForFeed, keepPrevious, parseFeed } from "./update-feed.js";
 
@@ -156,6 +156,24 @@ export function installerFor(names: string[], platform = process.platform, arch 
   return appImage ? (image ?? deb) : (deb ?? image);
 }
 
+/**
+ * Where an update's installer is downloaded: one KesherAI folder inside the temp folder, emptied of older installers
+ * first. Each update used to leave its installer (~130 MB) loose in the temp folder, one per release, never deleted
+ * (drive C filled up, 2026-12). The one being run cannot be deleted while it runs; the next update deletes it.
+ *
+ * @param name - The installer's file name from the release (only its last part is used).
+ * @param root - The temp folder (tests give their own).
+ * @returns The path to download to.
+ */
+export async function installerPath(name: string, root = tmpdir()): Promise<string> {
+  const dir = join(root, "kesher-installer");
+  const keep = basename(name);
+  await mkdir(dir, { recursive: true });
+  for (const f of await readdir(dir).catch(() => [] as string[])) {
+    if (f !== keep) await rm(join(dir, f), { recursive: true, force: true }).catch(() => undefined);
+  }
+  return join(dir, keep);
+}
 /** Updates KesherAI: a git checkout in place, or an installed copy from GitHub releases. */
 export class Updater {
   private packagedProgress: UpdateProgress = { running: false, log: [] };
@@ -480,7 +498,7 @@ export class Updater {
     line(`Updating to ${p.name} (${(p.size / 1048576).toFixed(0)} MB) from ${p.from ?? "GitHub"}`);
     void (async () => {
       try {
-        const file = join(tmpdir(), p.name);
+        const file = await installerPath(p.name);
         let lastLogged = 0;
         await fastDownload(p.url, file, {
           size: p.size,

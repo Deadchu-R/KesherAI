@@ -646,6 +646,10 @@ export class SdEngine {
         if (code === 0) resolve(text);
         else reject(new Error(`The image engine failed (exit code ${code}):\n${text.split("\n").slice(-12).join("\n")}`));
       });
+    }).catch(async (e: unknown) => {
+      // A failed or stopped run can leave a half-written picture or video behind.
+      await rm(out, { force: true });
+      throw e;
     }).finally(() => {
       for (const f of [initFile, maskFile]) if (f) void rm(f, { force: true });
     });
