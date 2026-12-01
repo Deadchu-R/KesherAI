@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { createGodotProject, formatGodotRun, parseGodotErrors, projectGodotText, runGodotScript, type GodotExec } from "./godot-fast.js";
+import { captureGodotFrame, createGodotProject, formatGodotRun, parseGodotErrors, projectGodotText, runGodotScript, type GodotExec } from "./godot-fast.js";
 
 const scratch = () => mkdtemp(join(tmpdir(), "kesher-godot-fast-"));
 
@@ -57,4 +57,24 @@ test("runGodotScript: errors found even with exit code 0; check-only flag; path 
   await assert.rejects(runGodotScript("godot", dir, "C:/x.gd", { exec: good }), /res:\/\//);
   const slow: GodotExec = async () => ({ code: 1, out: "", timedOut: true });
   assert.match(formatGodotRun(await runGodotScript("godot", dir, "res://s/a.gd", { exec: slow })), /did not finish/);
+});
+
+test("captureGodotFrame: Movie Maker args (no --headless), the last frame is returned, bad paths are refused", async () => {
+  const dir = await scratch();
+  await writeFile(join(dir, "project.godot"), "config_version=5\n");
+  let seen: string[] = [];
+  const exec: GodotExec = async (_exe, args) => {
+    seen = args;
+    await writeFile(join(dir, "shot00000000.png"), "a");
+    await writeFile(join(dir, "shot00000001.png"), "b");
+    return { code: 0, out: "", timedOut: false };
+  };
+  const r = await captureGodotFrame("godot", dir, "res://main.tscn", join(dir, "shot.png"), { exec });
+  assert.equal(r.ok, true);
+  assert.equal(r.png, join(dir, "shot00000001.png"));
+  assert.ok(!seen.includes("--headless") && seen.includes("--write-movie") && seen.includes("--quit-after") && seen.at(-1) === "res://main.tscn");
+  const none = await captureGodotFrame("godot", dir, "res://main.tscn", join(dir, "nope.png"), { exec: async () => ({ code: 0, out: "", timedOut: false }) });
+  assert.equal(none.ok, false);
+  await assert.rejects(captureGodotFrame("godot", dir, "res://../x.tscn", join(dir, "a.png"), { exec }));
+  await assert.rejects(captureGodotFrame("godot", dir, "res://a.tscn", "rel.png", { exec }));
 });

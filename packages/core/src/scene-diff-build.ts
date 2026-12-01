@@ -133,6 +133,21 @@ export function godotEditDiff(ops: Array<Record<string, unknown>>, current: Reco
       case "remove":
         entry(objects, nodeName(o.path)).kind = "removed";
         break;
+      case "set_cells": {
+        // GridMap cells: one property line with the count, not 2000 lines.
+        const e = entry(objects, nodeName(o.path));
+        const n = Array.isArray(o.cells) ? o.cells.length : 0;
+        (e.props ??= []).push({ name: "cells", to: `${n} cell${n === 1 ? "" : "s"}` });
+        break;
+      }
+      case "new_resource": {
+        const e = entry(objects, nodeName(o.path));
+        (e.props ??= []).push({ name: String(o.property ?? "resource"), to: `new ${String(o.type ?? "Resource")}` });
+        break;
+      }
+      case "bake_navmesh":
+        (entry(objects, nodeName(o.path)).props ??= []).push({ name: "navigation_mesh", to: "baked" });
+        break;
       case "set":
       case "attach_script": {
         const e = entry(objects, nodeName(o.path));

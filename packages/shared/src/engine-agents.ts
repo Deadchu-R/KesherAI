@@ -78,7 +78,6 @@ export const ENGINE_AGENT_DEFS: Readonly<Record<SpecialistId, EngineAgentDef>> =
     unsupported: [
       { engine: "unity", what: "building a VFX Graph asset (Particle System only; for VFX Graph the spec is written and the user starts the graph)", he: "בניית נכס VFX Graph (רק Particle System)" },
       { engine: "unreal", what: "editing Niagara modules and emitters directly (a template copy, placement and user parameters only)", he: "עריכת מודולים ואמיטרים של Niagara (רק העתק תבנית, מיקום ופרמטרים)" },
-      { engine: "godot", what: "a ParticleProcessMaterial resource (GPUParticles3D node properties through godot_edit only)", he: "משאב ParticleProcessMaterial (רק מאפייני GPUParticles3D דרך godot_edit)" },
     ],
   },
   level: {
@@ -92,8 +91,6 @@ export const ENGINE_AGENT_DEFS: Readonly<Record<SpecialistId, EngineAgentDef>> =
     screenshot: SHOTS,
     keywords: /\b(level|levels|blockout|block-out|layout|room|rooms|corridor|navmesh|lighting|map)\b|שלב|שלבים|בלוק|חדר|מסדרון|תאורה|מפה/i,
     unsupported: [
-      { engine: "godot", what: "GridMap cells (set_cell_item has no tool; block-outs use CSG nodes through godot_edit)", he: "תאים של GridMap (אין כלי; בלוק-אאוט עם CSG דרך godot_edit)" },
-      { engine: "godot", what: "baking a navigation mesh", he: "אפייה של רשת ניווט" },
       { engine: "unity", what: "ProBuilder meshes (primitives and prefabs only)", he: "רשתות ProBuilder (רק צורות בסיס ופריפאבים)" },
     ],
   },

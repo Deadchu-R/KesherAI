@@ -15,6 +15,9 @@ export const GODOT_NOTE =
   "Godot (connected, KesherAI Bridge): work in the open editor. godot_tree shows the scene; godot_get reads a node's properties; godot_edit adds, sets, removes nodes and attaches scripts (each change is one Ctrl+Z in Godot; values in Godot's own form, e.g. \"Vector2(10, 20)\", \"Color(1, 0, 0, 1)\", \"res://icon.svg\"); godot_scene makes, opens or saves a scene; godot_file reads and writes project files (GDScript .gd or C# .cs, shaders, only under res://). After changes: godot_run, then godot_log for errors, godot_stop; godot_screenshot to see the editor view. Never say something was made or works unless a tool result here shows it. C# projects: write .cs files, then the user builds with Godot's Build button (or run, which builds first).";
 
 const MAX = 9000;
+/** The ops godot_edit sends to the bridge (each is one undo step in the editor). */
+export const GODOT_EDIT_OPS = ["add", "set", "remove", "attach_script", "set_cells", "new_resource", "bake_navmesh"];
+
 const cut = (s: string) => (s.length > MAX ? `${s.slice(0, MAX)}\n…(${s.length - MAX} more characters)` : s);
 
 /**
@@ -104,7 +107,7 @@ export function godotTools(bridge: GodotBridge, saveImage: (png: Buffer) => Prom
       risk: "write",
       spec: {
         name: "godot_edit",
-        description: "Change the open scene, one undo step per change. ops: [{op:\"add\", parent, type (a node class or res://scene.tscn), name} | {op:\"set\", path, property, value} | {op:\"remove\", path} | {op:\"attach_script\", path, script:\"res://…\"}]. Then godot_scene save.",
+        description: "Change the open scene, one undo step per change. ops: [{op:\"add\", parent, type (a node class or res://scene.tscn), name} | {op:\"set\", path, property, value} | {op:\"remove\", path} | {op:\"attach_script\", path, script:\"res://…\"} | {op:\"set_cells\", path (a GridMap), cells:[[x,y,z,item,orientation?]], item -1 clears} | {op:\"new_resource\", path, property, type (e.g. ParticleProcessMaterial), props?} | {op:\"bake_navmesh\", path (NavigationRegion2D/3D)}]. Then godot_scene save.",
         inputSchema: { type: "object", properties: { ops: { type: "array", items: { type: "object" } } }, required: ["ops"] },
       },
       preview: async (input) => {
@@ -120,7 +123,7 @@ export function godotTools(bridge: GodotBridge, saveImage: (png: Buffer) => Prom
         const lines: string[] = [];
         for (const o of ops) {
           const op = String(o.op ?? "");
-          if (!["add", "set", "remove", "attach_script"].includes(op)) {
+          if (!GODOT_EDIT_OPS.includes(op)) {
             lines.push(`✗ ${op}: unknown op`);
             continue;
           }

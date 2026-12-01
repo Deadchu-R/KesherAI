@@ -55,6 +55,19 @@ test("Godot: set ops show the editor's current value; add and remove are listed"
   assert.equal(d.readBefore, true);
 });
 
+test("Godot: GridMap cells, a new resource and a navmesh bake are one line each", () => {
+  const d = godotEditDiff([
+    { op: "set_cells", path: "Level/Grid", cells: [[0, 0, 0, 1], [1, 0, 0, 1]] },
+    { op: "new_resource", path: "Fx", property: "process_material", type: "ParticleProcessMaterial" },
+    { op: "bake_navmesh", path: "Nav" },
+  ], {});
+  assert.deepEqual(d.objects, [
+    { kind: "changed", name: "Level/Grid", props: [{ name: "cells", to: "2 cells" }] },
+    { kind: "changed", name: "Fx", props: [{ name: "process_material", to: "new ParticleProcessMaterial" }] },
+    { kind: "changed", name: "Nav", props: [{ name: "navigation_mesh", to: "baked" }] },
+  ]);
+});
+
 test("Unreal: the slot's old material, by index or name", () => {
   const slots = [{ component: "StaticMeshComponent0", materials: [{ slot: "Body", material: "/Game/M_Old.M_Old" }, { slot: "Glass", material: "" }] }];
   const d = unrealMaterialDiff({ level: "/Game/Maps/Arena", actor: "Crate", actorClass: "StaticMeshActor", component: "", slot: "1", material: "/Game/MI_Glass", slots, undo: "queued" });

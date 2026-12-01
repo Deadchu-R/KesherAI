@@ -155,3 +155,39 @@ export function formatGodotRun(run: GodotRun): string {
   if (run.errors.length) return run.errors.slice(0, 30).map((e) => `${e.file ? `${e.file}${e.line ? `:${e.line}` : ""}: ` : ""}${e.message}`).join("\n");
   return run.ok ? `OK\n${run.output.slice(-1500)}` : `Exit ${run.code}\n${run.output.slice(-1500)}`;
 }
+
+/** Where {@link captureGodotFrame} wrote a picture. */
+export interface GodotCapture {
+  ok: boolean;
+  /** Absolute path of the PNG when `ok`. */
+  png?: string;
+  run: GodotRun;
+}
+
+/**
+ * A picture of a scene with Godot's Movie Maker mode, with the editor closed. `--headless` has no renderer and
+ * gives an empty picture, so this opens a real (briefly visible) window, writes two frames and quits.
+ *
+ * @param exe - The Godot 4 executable.
+ * @param dir - The project folder.
+ * @param scene - `res://….tscn` to draw (anything else, or `..`, is refused).
+ * @param out - Absolute path of the PNG to write (its folder must exist; a `.png` name).
+ * @param opts - `timeoutMs` (default 60 s); a test runner.
+ * @returns The PNG path when Godot wrote one; Movie Maker names the frames `name00000000.png`, the last is kept.
+ */
+export async function captureGodotFrame(exe: string, dir: string, scene: string, out: string, opts: { timeoutMs?: number; exec?: GodotExec } = {}): Promise<GodotCapture> {
+  if (!/^res:\/\/[\w./ -]+\.tscn$/.test(scene) || scene.split("/").includes("..")) throw new Error("The scene must be a res://….tscn path inside the project.");
+  if (!isAbsolute(out) || !out.endsWith(".png")) throw new Error("The picture must be an absolute .png path.");
+  if (!existsSync(join(dir, "project.godot"))) throw new Error("That folder has no project.godot.");
+  const exec = opts.exec ?? execGodot;
+  const r = await exec(exe, ["--path", dir, "--write-movie", out, "--fixed-fps", "30", "--quit-after", "2", scene], opts.timeoutMs ?? 60_000);
+  const errors = parseGodotErrors(r.out);
+  const run: GodotRun = { ok: r.code === 0 && !r.timedOut && errors.length === 0, code: r.code, timedOut: r.timedOut, errors, output: r.out.slice(-OUTPUT_TAIL) };
+  // Frames are out0000000N.png beside `out`; the last one has the scene settled.
+  const base = out.slice(0, -4);
+  for (const n of [1, 0]) {
+    const frame = `${base}${String(n).padStart(8, "0")}.png`;
+    if (existsSync(frame)) return { ok: run.ok, png: frame, run };
+  }
+  return { ok: false, run };
+}

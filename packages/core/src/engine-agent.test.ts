@@ -34,7 +34,7 @@ test("registry loading: three agents, each with its prompt, allowlist, verify st
     assert.ok(!a.allowlist.includes("web_search") && !a.allowlist.includes("write_file"), "no tool outside the engine and reads");
   }
   assert.ok(reg.vfx.unsupported.some((u) => u.engine === "unity" && /VFX Graph/.test(u.what)));
-  assert.ok(reg.level.unsupported.some((u) => u.engine === "godot" && /GridMap/.test(u.what)));
+  assert.ok(!reg.level.unsupported.some((u) => u.engine === "godot"), "Godot GridMap and navmesh bake are tools now");
   assert.equal(loadEngineAgents([tool("read_file", "read")]).level.ready, false);
 });
 

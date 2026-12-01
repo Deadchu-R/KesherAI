@@ -3,7 +3,7 @@ extends EditorPlugin
 ## KesherAI Bridge: connects the Godot editor to KesherAI on this computer (never the other way round) and answers
 ## its commands. Every change goes through the editor's undo history, so Ctrl+Z takes it back.
 
-const VERSION := "0.1.2"
+const VERSION := "0.1.3"
 const URL := "ws://127.0.0.1:7420/api/godot/ws"
 
 var _ws := WebSocketPeer.new()
@@ -265,6 +265,61 @@ func _run(cmd: String, a: Dictionary):
 			if img.get_width() > 1280:
 				img.resize(1280, int(img.get_height() * 1280.0 / img.get_width()))
 			return {"png": Marshalls.raw_to_base64(img.save_png_to_buffer())}
+		"set_cells":
+			# GridMap cells, one undo step: cells is [[x, y, z, item, orientation?], …]; item -1 clears a cell.
+			var g := _node(String(a.get("path", "")))
+			if g == null or not g is GridMap:
+				return {"error": "The node is not a GridMap."}
+			var cells: Array = a.get("cells", [])
+			if cells.size() > 2000:
+				return {"error": "At most 2000 cells at a time."}
+			var lib: MeshLibrary = g.mesh_library
+			ur.create_action("KesherAI: set GridMap cells")
+			var done := 0
+			for c in cells:
+				if typeof(c) != TYPE_ARRAY or c.size() < 4:
+					continue
+				var pos := Vector3i(int(c[0]), int(c[1]), int(c[2]))
+				var item := int(c[3])
+				if item >= 0 and (lib == null or lib.get_item_list().find(item) == -1):
+					return {"error": "The mesh library has no item " + str(item)}
+				var ori := int(c[4]) if c.size() > 4 else 0
+				ur.add_do_method(g, "set_cell_item", pos, item, ori)
+				ur.add_undo_method(g, "set_cell_item", pos, g.get_cell_item(pos), g.get_cell_item_orientation(pos))
+				done += 1
+			ur.commit_action()
+			return {"cells": done}
+		"new_resource":
+			# A new built-in resource (ParticleProcessMaterial, StandardMaterial3D, …) on a node's property, one undo step;
+			# props sets its own properties, in the same value form as "set".
+			var n := _node(String(a.get("path", "")))
+			var prop := String(a.get("property", ""))
+			var rt := String(a.get("type", ""))
+			if n == null or not prop in n:
+				return {"error": "No such node or property."}
+			if not ClassDB.class_exists(rt) or not ClassDB.is_parent_class(rt, "Resource") or not ClassDB.can_instantiate(rt):
+				return {"error": "Unknown resource type: " + rt}
+			var res: Resource = ClassDB.instantiate(rt)
+			var bad := []
+			var rp: Dictionary = a.get("props", {})
+			for k in rp:
+				if k in res:
+					res.set(k, _parse(rp[k], res.get(k)))
+				else:
+					bad.append(String(k))
+			ur.create_action("KesherAI: new " + rt)
+			ur.add_do_property(n, prop, res)
+			ur.add_undo_property(n, prop, n.get(prop))
+			ur.add_do_reference(res)
+			ur.commit_action()
+			return {"type": rt, "unknownProps": bad}
+		"bake_navmesh":
+			# Bakes a NavigationRegion2D or 3D's navigation mesh now (on this thread, so the result is ready).
+			var r := _node(String(a.get("path", "")))
+			if r == null or not (r is NavigationRegion3D or r is NavigationRegion2D):
+				return {"error": "The node is not a NavigationRegion2D or 3D."}
+			r.bake_navigation_mesh(false)
+			return {"baked": true}
 		"standin_moves":
 			# Moves made in KesherAI's stand-in of this scene, while Godot is open: into the open scene (opened if it
 			# is not), as one undo step, for her to save; a node that moved here too keeps its place here.
