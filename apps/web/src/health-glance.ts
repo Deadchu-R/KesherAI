@@ -29,10 +29,31 @@ export interface BigFolder {
   children?: BigFolder[];
 }
 
+/** The system items of the drive (bytes; null = not there or not readable). */
+export interface SystemDiskView {
+  at: string;
+  pagefile: number | null;
+  hiberfil: number | null;
+  swapfile: number | null;
+  memoryDmp: number | null;
+  shadowStorage: number | null;
+  swDistribution: number | null;
+  windowsTemp: number | null;
+  vhdx: Array<{ path: string; bytes: number; lastWrite: string }>;
+}
+
 /** `/api/pc-health/disk`: the last scan of the places that fill the system drive, and what grew fast. */
 export interface DiskView {
   scan?: { at: string; ms: number; roots: BigFolder[] };
   growing?: Array<{ path: string; grewBytes: number; nowBytes: number; hours: number }>;
+  /** Folders that grew between the last two complete scans (an older PC leaves these out). */
+  grewSince?: Array<{ path: string; grewBytes: number; nowBytes: number; hours: number; since: string }>;
+  /** System files, shadow copies and WSL/Docker disks (Windows); null before the first scan. */
+  system?: SystemDiskView | null;
+  /** Free bytes on the system drive, a point every 10 minutes for 48 hours (at: ms). */
+  freeHistory?: Array<{ at: number; free: number }>;
+  /** Free space lost since its highest point in the history. */
+  freeDrop?: { since: number; bytes: number };
   scanning: boolean;
   /** While scanning: places finished, places in all, the one being counted, and when it began. */
   progress?: { done: number; total: number; label: string; startedAt: string };

@@ -11,7 +11,8 @@ import { heavyGate } from "../heavy-gate.js";
 import { readShutdownInfo } from "../shutdown-info.js";
 import { installNoctaliaPlugin, noctaliaStatus } from "../noctalia.js";
 import { healthDigest, healthItems, healthPrompt, readHealth, type HealthReading } from "../pc-health.js";
-import { growingFast, scanBigFolders, shouldWarnLowDisk, type BigFoldersScan, type ScanProgress } from "../big-folders.js";
+import { growingFast, scanBigFolders, scanRoots, shouldWarnLowDisk, wholeDriveRoots, type BigFoldersScan, type ScanProgress } from "../big-folders.js";
+import { freeDrop, pushFree, readSystemDisk, type FreePoint, type SystemDisk } from "../disk-system.js";
 import { fixActions, liveUse, parseGpuApps, processParent, runFixes, type FixContext } from "../pc-fix.js";
 
 /** What runs on the PC now, for the health screen (the phone shows it): counts, and the running tasks' titles. */
@@ -75,16 +76,19 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
   // "What's big on C" (big-folders.ts): the largest folders in the places that fill the system drive, scanned in the
   // background (at most 4 min, one at a time), the last two kept on disk so "growing fast" survives a restart.
   const scanFile = join(s.paths.root, "disk-scan.json");
-  let scans: { last?: BigFoldersScan; prev?: BigFoldersScan } | undefined;
+  let scans: { last?: BigFoldersScan; prev?: BigFoldersScan; system?: SystemDisk } | undefined;
   let scanning: Promise<void> | undefined;
   let progress: (ScanProgress & { startedAt: string }) | undefined;
-  const loadScans = async () => (scans ??= (JSON.parse(await readFile(scanFile, "utf8").catch(() => "{}")) as { last?: BigFoldersScan; prev?: BigFoldersScan }));
+  const loadScans = async () => (scans ??= (JSON.parse(await readFile(scanFile, "utf8").catch(() => "{}")) as { last?: BigFoldersScan; prev?: BigFoldersScan; system?: SystemDisk }));
   const scanDisk = (): Promise<void> =>
     (scanning ??= (async () => {
       const had = await loadScans();
       const startedAt = new Date().toISOString();
-      const cur = await scanBigFolders(undefined, { onProgress: (p) => (progress = { ...p, startedAt }) });
-      scans = { last: cur, ...(had.last ? { prev: had.last } : {}) };
+      // The usual places in detail plus (Windows) every top-level folder of the system drive; up to 10 minutes.
+      const roots = [...scanRoots(), ...(await wholeDriveRoots())];
+      const cur = await scanBigFolders(roots, { maxMs: process.platform === "win32" ? 600_000 : undefined, onProgress: (p) => (progress = { ...p, startedAt }) });
+      const system = await readSystemDisk().catch(() => undefined);
+      scans = { last: cur, ...(had.last ? { prev: had.last } : {}), ...((system ?? had.system) ? { system: (system ?? had.system)! } : {}) };
       await writeFile(scanFile, JSON.stringify(scans), "utf8");
     })()
       .catch(() => undefined)
@@ -93,9 +97,35 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
         progress = undefined;
       }));
   const diskView = async () => {
-    const { last, prev } = await loadScans();
-    return { ...(last ? { scan: last, growing: growingFast(prev, last, undefined, process.platform === "win32" ? "\\" : "/") } : {}), scanning: !!scanning, ...(scanning && progress ? { progress } : {}) };
+    const { last, prev, system } = await loadScans();
+    const sep = process.platform === "win32" ? "\\" : "/";
+    const history = await loadFree();
+    const drop = freeDrop(history);
+    return {
+      ...(last ? { scan: last, growing: growingFast(prev, last, undefined, sep) } : {}),
+      // Complete-vs-complete only (growingFast leaves out places cut off by the time limit), from 256 MB.
+      grewSince: last && prev ? growingFast(prev, last, 256 * 1024 ** 2, sep, 12).map((g) => ({ ...g, since: prev.at })) : [],
+      system: system ?? null,
+      freeHistory: history,
+      ...(drop ? { freeDrop: drop } : {}),
+      scanning: !!scanning, ...(scanning && progress ? { progress } : {}) };
   };
+  // Free space of the system drive every 10 minutes, 48 hours back (survives a restart): "C: dropped X GB since HH:MM".
+  const freeFile = join(s.paths.root, "disk-free-history.json");
+  let freeHistory: FreePoint[] | undefined;
+  const loadFree = async () => (freeHistory ??= (JSON.parse(await readFile(freeFile, "utf8").catch(() => "[]")) as FreePoint[]).filter((p) => Number.isFinite(p?.at) && Number.isFinite(p?.free)));
+  const sampleFree = async () => {
+    try {
+      const st = await statfs(process.platform === "win32" ? `${process.env.SystemDrive ?? "C:"}\\` : "/");
+      const was = await loadFree();
+      freeHistory = pushFree(was, { at: Date.now(), free: st.bavail * st.bsize });
+      if (freeHistory !== was) await writeFile(freeFile, JSON.stringify(freeHistory), "utf8");
+    } catch {
+      /* the next sample tries again */
+    }
+  };
+  setTimeout(() => void sampleFree(), 5_000).unref();
+  setInterval(() => void sampleFree(), 10 * 60_000).unref();
   // Every 6 hours (first one 15 minutes after start), so "growing fast" has two scans to compare.
   setTimeout(() => void scanDisk(), 15 * 60_000).unref();
   setInterval(() => void scanDisk(), 6 * 3_600_000).unref();

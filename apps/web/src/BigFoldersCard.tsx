@@ -29,6 +29,43 @@ function FolderRow({ f, of }: { f: BigFolder; of: number }) {
   );
 }
 
+/** The system items (pagefile, hibernation, dumps, shadow copies, Windows Update download, WSL/Docker disks): one line each. */
+function SystemItems({ sys }: { sys: NonNullable<DiskView["system"]> }) {
+  const rows: Array<[string, string, number | null]> = [
+    ["pagefile.sys", L("קובץ הדפדוף", "Page file"), sys.pagefile],
+    ["hiberfil.sys", L("שינה (היברנציה)", "Hibernation"), sys.hiberfil],
+    ["swapfile.sys", L("קובץ החלפה", "Swap file"), sys.swapfile],
+    ["MEMORY.DMP / Minidump", L("דוחות קריסה", "Crash dumps"), sys.memoryDmp],
+    [L("עותקי צל", "Shadow copies"), L("נקודות שחזור", "Restore points"), sys.shadowStorage],
+    ["SoftwareDistribution\\Download", L("הורדות Windows Update", "Windows Update downloads"), sys.swDistribution],
+    ["Windows\\Temp", L("זמני של Windows", "Windows temp"), sys.windowsTemp],
+  ];
+  return (
+    <div className="stack">
+      <strong>{L("קבצי מערכת", "System files")}</strong>
+      <ul className="big-folders">
+        {rows.map(([name, what, bytes]) => (
+          <li key={name} className="big-folder">
+            <span className="row small big-folder-head">
+              <span className="grow"><bdi dir="ltr">{name}</bdi> <span className="muted">{what}</span></span>
+              <bdi className="muted" dir="ltr">{bytes === null ? "–" : size(bytes)}</bdi>
+            </span>
+          </li>
+        ))}
+        {sys.vhdx.map((v) => (
+          <li key={v.path} className="big-folder">
+            <span className="row small big-folder-head">
+              <span className="grow"><bdi dir="ltr">{v.path.split(/[\\/]/).slice(-3).join("\\")}</bdi> <span className="muted">{L("דיסק WSL/Docker, עודכן", "WSL/Docker disk, written")} {new Date(v.lastWrite).toLocaleString(getLocale() === "he" ? "he-IL" : undefined)}</span></span>
+              <bdi className="muted" dir="ltr">{size(v.bytes)}</bdi>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <span className="muted small">{L("\"–\" = אין, או שצריך הרשאות מנהל. רק קריאה.", "\"–\" = none, or needs administrator rights. Read-only.")}</span>
+    </div>
+  );
+}
+
 /**
  * "What's big on C" (PC Health): the largest folders in the places that fill the system drive (Temp, AppData,
  * ProgramData, the home folder), two levels deep (the 15 largest at each), folded; what grew fast since the scan before; and "Scan now"
@@ -71,6 +108,26 @@ export function BigFoldersCard({ initial }: { initial?: DiskView }) {
           {view.progress && <bdi dir="ltr">{view.progress.label}</bdi>}
         </p>
       )}
+      {view?.freeDrop && (
+        <p className="health-item warn" role="status" dir="auto">
+          {L(`הכונן ירד ב-${size(view.freeDrop.bytes)} פנויים מאז ${new Date(view.freeDrop.since).toLocaleTimeString("he-IL", { hour: "2-digit", minute: "2-digit" })}`, `Drive dropped ${size(view.freeDrop.bytes)} free since ${new Date(view.freeDrop.since).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`)}
+          {view.freeHistory && view.freeHistory.length > 0 && <span className="muted small"> · {L("פנוי עכשיו", "free now")} <bdi dir="ltr">{size(view.freeHistory[view.freeHistory.length - 1]!.free)}</bdi></span>}
+        </p>
+      )}
+      {(view?.grewSince ?? []).length > 0 && (
+        <ul className="health-items" aria-label={L("מה גדל בין שתי סריקות", "What grew between two scans")}>
+          {view!.grewSince!.map((g) => (
+            <li key={g.path} className="health-item">
+              <span className="health-dot" aria-hidden="true" />
+              <div className="stack">
+                <strong dir="auto">{L("גדל:", "Grew:")} <bdi dir="ltr">{g.path}</bdi></strong>
+                <span className="muted small" dir="auto">{L(`+${size(g.grewBytes)} מאז ${new Date(g.since).toLocaleString("he-IL")} (עכשיו ${size(g.nowBytes)})`, `+${size(g.grewBytes)} since ${new Date(g.since).toLocaleString()} (now ${size(g.nowBytes)})`)}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {view?.system && <SystemItems sys={view.system} />}
       {(view?.growing ?? []).length > 0 && (
         <ul className="health-items">
           {view!.growing!.map((g) => (

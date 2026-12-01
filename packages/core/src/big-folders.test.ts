@@ -101,3 +101,18 @@ test("shouldWarnLowDisk: under 30 GB, at most every 12 hours", () => {
   assert.equal(shouldWarnLowDisk(0, now - 3_600_000, now), false);
   assert.equal(shouldWarnLowDisk(0, now - 13 * 3_600_000, now), true);
 });
+
+test("wholeDriveRoots: every top-level folder, ProgramData left out, the user's own home skipped under Users, none off Windows", async () => {
+  const { wholeDriveRoots } = await import("./big-folders.js");
+  const d = await mkdtemp(join(tmpdir(), "drive-test-"));
+  try {
+    for (const n of ["Windows", "Program Files", "Users", "ProgramData", "$Recycle.Bin"]) await mkdir(join(d, n));
+    await writeFile(join(d, "pagefile.sys"), "x");
+    const r = await wholeDriveRoots(d, "C:\\Users\\me", "win32");
+    assert.deepEqual(r.map((x) => x.label).sort(), ["$Recycle.Bin", "Program Files", "Users (others)", "Windows"]);
+    assert.ok(r.find((x) => x.label === "Users (others)")!.skip!.includes("me"));
+    assert.deepEqual(await wholeDriveRoots(d, "/h", "linux"), []);
+  } finally {
+    await rm(d, { recursive: true, force: true });
+  }
+});

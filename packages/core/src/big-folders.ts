@@ -10,7 +10,7 @@
  */
 import { lstat, readdir } from "node:fs/promises";
 import { homedir, platform as osPlatform, tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, win32 } from "node:path";
 
 /** One folder in the scan, with its largest sub-folders. */
 export interface BigFolder {
@@ -82,6 +82,29 @@ export function scanRoots(plat = osPlatform(), env: NodeJS.ProcessEnv = process.
     { label: "~/.cache", path: join(home, ".cache") },
     { label: "Home", path: home, skip: [".cache"] },
   ];
+}
+
+/**
+ * The "whole drive" places (Windows): every top-level folder of the system drive (Windows, Program Files, Program Files
+ * (x86), $Recycle.Bin…) as its own place, and the other users' folders under Users. ProgramData and the current user's
+ * home are left out because {@link scanRoots} counts them in more detail.
+ *
+ * @param drive - The drive root (default `%SystemDrive%\\`).
+ * @param home - The current user's home folder.
+ * @param plat - The platform; elsewhere the answer is empty.
+ */
+export async function wholeDriveRoots(drive = `${process.env.SystemDrive ?? "C:"}\\`, home = homedir(), plat = osPlatform()): Promise<ScanRoot[]> {
+  if (plat !== "win32") return [];
+  const entries = await readdir(drive, { withFileTypes: true }).catch(() => []);
+  const out: ScanRoot[] = [];
+  for (const e of entries) {
+    if (!e.isDirectory() || e.isSymbolicLink()) continue;
+    const n = e.name.toLowerCase();
+    if (n === "programdata") continue;
+    if (n === "users") out.push({ label: "Users (others)", path: join(drive, e.name), skip: [win32.basename(home), "Default", "Default User", "All Users"] });
+    else out.push({ label: e.name, path: join(drive, e.name) });
+  }
+  return out;
 }
 
 /** A folder being counted (sizes add up into every folder above, to the depth limit). */
@@ -196,7 +219,7 @@ function flatten(roots: BigFolder[], sep: string): Map<string, BigFolder> {
  * @param minBytes - The least growth worth telling (default 1 GB).
  * @param sep - Path separator for the answer.
  */
-export function growingFast(prev: BigFoldersScan | undefined, cur: BigFoldersScan, minBytes = 1024 ** 3, sep = "\\"): Growth[] {
+export function growingFast(prev: BigFoldersScan | undefined, cur: BigFoldersScan, minBytes = 1024 ** 3, sep = "\\", limit = 5): Growth[] {
   if (!prev) return [];
   const hours = Math.max(0.01, (Date.parse(cur.at) - Date.parse(prev.at)) / 3_600_000);
   const before = flatten(prev.roots, sep);
@@ -213,7 +236,7 @@ export function growingFast(prev: BigFoldersScan | undefined, cur: BigFoldersSca
     if (kids.some((k) => (grew.get(`${path}${sep}${k.name}`) ?? 0) >= d * 0.8)) continue;
     out.push({ path, grewBytes: d, nowBytes: now.get(path)!.bytes, hours: Math.round(hours * 10) / 10 });
   }
-  return out.sort((a, b) => b.grewBytes - a.grewBytes).slice(0, 5);
+  return out.sort((a, b) => b.grewBytes - a.grewBytes).slice(0, limit);
 }
 
 /** Below this much free space on the system drive the phone is told (once per half a day while it lasts). */
