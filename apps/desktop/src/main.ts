@@ -18,10 +18,11 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { spawn } from "node:child_process";
 import { totalmem } from "node:os";
 import type { KesherServer } from "@kesher/core";
-import { SHORTCUTS, branding, shortcutKey, toAccelerator, type ShortcutMap } from "@kesher/shared";
+import { SHORTCUTS, agentOverlayView, branding, shortcutKey, toAccelerator, type AgentOverlayFrame, type ShortcutMap } from "@kesher/shared";
 import { BrowserPane } from "./browser-pane.js";
 import { displaySource } from "./displays.js";
 import { controlBar } from "./control-bar.js";
+import { agentOverlay } from "./agent-overlay.js";
 import { automationSwitches } from "./user-agent.js";
 import { connectComputer, forgetComputer, listComputers, openComputer } from "./computers.js";
 import { WORKER_PORT, workerHost } from "./worker.js";
@@ -973,6 +974,12 @@ function setupTray(coreUrl: string): void {
       controlBar(nowControl, rd?.display, () => {
         post("/api/remote-desktop/end");
         controlBar(false, undefined, () => undefined);
+      });
+      // The agents' overlay (agent-overlay.ts): the corner pill while something acts on this PC by itself.
+      const ao = await fetch(`${base}/api/agent-overlay`).then((r) => (r.ok ? (r.json() as Promise<AgentOverlayFrame>) : undefined)).catch(() => undefined);
+      agentOverlay(agentOverlayView(ao, Date.now()), {
+        stop: (kind, id) => post("/api/agent-overlay/stop", { kind, id }),
+        pause: () => post("/api/agent-overlay/pause-all"),
       });
       const n = Object.keys(activity).length;
       status = [n ? `${n} chat${n > 1 ? "s" : ""} working` : "", active.size ? `${active.size} download${active.size > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");

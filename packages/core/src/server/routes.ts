@@ -63,6 +63,7 @@ import { translateRoutes } from "../routes/translate.js";
 import { selfWorkRoutes } from "../routes/self-work.js";
 import { memoryRoutes } from "../routes/memory.js";
 import { healthRoutes } from "../routes/health.js";
+import { agentOverlayRoutes } from "../routes/agent-overlay.js";
 import { logRoutes } from "../routes/logs.js";
 import { travelRoutes } from "../routes/travel.js";
 import { travelPageRoutes } from "../routes/travel-page.js";
@@ -168,6 +169,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await coachRoutes(app, services);
   await memoryRoutes(app, services);
   await healthRoutes(app, services);
+  await agentOverlayRoutes(app, services);
   // The smart log reader (Logs page): sources, search, patterns, labels, Explain.
   logRoutes(app, services);
   await webSearchCheckRoutes(app, services);

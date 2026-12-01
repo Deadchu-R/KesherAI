@@ -3,6 +3,7 @@
  * `#/settings/<category>`, `#/models`…). There is no router library: `useHash` reads `location.hash` and `App`
  * picks the page. Pages load lazily (their code is fetched the first time they open).
  */
+import { AgentOverlayBar } from "./AgentOverlayBar";
 import { ArtifactPanel } from "./ArtifactPanel";
 import { clearPhoneNotes } from "./phoneNotify";
 import { CommandPalette } from "./CommandPalette";
@@ -435,6 +436,7 @@ export function App() {
     <div className={`app${sidebarHidden ? " sidebar-hidden" : ""}`}>
       <a className="skip-link" href="#main-content" onClick={(e) => { e.preventDefault(); focusMain(); }}>{getLocale() === "he" ? "דילוג לתוכן" : "Skip to content"}</a>
       <RemoteBanner />
+      <AgentOverlayBar />
       <ExtensionPage />
       <AskFromUrl />
       <CommandPalette />
