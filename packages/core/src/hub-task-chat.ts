@@ -16,7 +16,11 @@ import {
   TASK_CHAT_SYSTEM,
   boardContext,
   boardHeadline,
+  assignOfExecutor,
+  classifyCategory,
   hasHebrewLetters,
+  parseIntent,
+  plainReport,
   shortTitle,
   summaryMessages,
   parseModelReply,
@@ -26,9 +30,13 @@ import {
   type ChatBoardTask,
   type HubCommandAction,
   type InboxTaskView,
+  type QuotaLine,
   type TaskChatAction,
   type TaskChatAnswer,
   type TaskChatAsk,
+  type TaskChatIntent,
+  type TaskChatLogRow,
+  type TaskChatPriority,
 } from "@kesher/shared";
 
 /** What the chat reads and does (the same functions the connector and the hub page's commands use). */
@@ -40,7 +48,17 @@ export interface TaskChatDeps {
   /** Whether a chat model is on this PC (so the page can say so before the model loads). */
   hasModel?: () => boolean;
   /** "+ Task" (inbox-runner.ts `add`). */
-  addTask?: (t: { title: string; goal: string; executor: string }) => Promise<InboxTaskView>;
+  addTask?: (t: { title: string; goal: string; executor: string; acceptance?: string; size?: string }) => Promise<InboxTaskView>;
+  /** A task's category by hand (inbox-runner.ts `setCategory`; "" goes back to the guess). */
+  setCategory?: (taskId: string, category: string) => Promise<unknown>;
+  /** A task's weight in the order (inbox-runner.ts `setPriority`; high = to the top). */
+  setPriority?: (taskId: string, priority: TaskChatPriority) => Promise<unknown>;
+  /** Takes a skipped task back (inbox-runner.ts `unskip`), for Undo of a skip. */
+  unskip?: (taskId: string) => Promise<unknown>;
+  /** The providers' room left, for "what is the quota" (the PC maps its quota report). */
+  quotas?: () => Promise<QuotaLine[]>;
+  /** Keeps the action log across restarts (a file on the PC); without it the log lives until the app closes. */
+  logStore?: { load: () => Promise<TaskChatLogEntry[]>; save: (rows: TaskChatLogEntry[]) => Promise<void> };
   /** "Who does it" (task-assign.ts). */
   assign?: (taskId: string, to: AssignTo, confirm: boolean) => Promise<AssignResult>;
   /** Queue / take out / skip, as from the phone (hub-commands.ts). */
@@ -49,10 +67,42 @@ export interface TaskChatDeps {
   log?: (line: string) => void;
 }
 
+/**
+ * A provider's quota report as one line of the plain status: its state and the smallest share left over its bars.
+ *
+ * @param q - The quota row (provider-quotas.ts).
+ */
+export function quotaLineOf(q: { name: string; state: QuotaLine["state"]; bars: ReadonlyArray<{ left?: number }> }): QuotaLine {
+  const shares = q.bars.flatMap((b) => (typeof b.left === "number" ? [b.left] : []));
+  return { name: q.name, state: q.state, ...(shares.length ? { left: Math.min(...shares) } : {}) };
+}
+
+/** One step that reverses a change (kept in the action log for 24 hours). */
+export type UndoStep =
+  | { k: "skip" | "unskip" | "queue" | "unqueue"; taskId: string }
+  | { k: "assign"; taskId: string; to: AssignTo }
+  | { k: "category"; taskId: string; category: string }
+  | { k: "priority"; taskId: string; priority: TaskChatPriority };
+
+/** A row of the action log with the steps that undo it (the page only gets the {@link TaskChatLogRow} part). */
+export interface TaskChatLogEntry extends Omit<TaskChatLogRow, "undoable"> {
+  /** In the order they run; empty when the change cannot be undone (run, stop). */
+  steps: UndoStep[];
+}
+
+/** What one action did: whether it worked, the words, and the steps that reverse it. */
+interface RunResult {
+  ok: boolean;
+  text: string;
+  undo?: UndoStep[];
+}
+
 /** A proposal kept for Apply. */
 interface Kept {
   actions: TaskChatAction[];
   at: number;
+  /** Closes tasks in bulk: Apply needs the owner's separate confirm. */
+  destructive: boolean;
 }
 
 /**
@@ -77,7 +127,30 @@ const REASON = {
   noInbox: "This PC has no task inbox.",
   gone: "That proposal is no longer waiting (it expired or was used).",
   failed: "The small model did not answer. Try again.",
+  confirm: "This closes several tasks. Confirm it with the separate button.",
+  noUndo: "Nothing to undo (changes can be undone for 24 hours).",
 } as const;
+
+/** More skips than this in one proposal count as a bulk close (explicit confirm). */
+const BULK_SKIPS = 2;
+
+/** Whether a proposal closes tasks in bulk. */
+function closesMany(actions: readonly TaskChatAction[]): boolean {
+  return actions.filter((a) => a.op === "skip").length > BULK_SKIPS;
+}
+
+/** One action in a few words, for the action log. */
+function actionLabel(a: TaskChatAction): string {
+  const t = `"${shortTitle(a.title, 40)}"`;
+  switch (a.op) {
+    case "add": return `add ${t}`;
+    case "split": return `split ${t} into ${a.parts.length}`;
+    case "assign": return `${t} -> ${a.to}`;
+    case "category": return `${t} category ${a.category}`;
+    case "priority": return `${t} priority ${a.priority}`;
+    default: return `${a.op} ${t}`;
+  }
+}
 
 /**
  * Answers the Task chat's messages on one PC.
@@ -114,6 +187,8 @@ export class TaskChatDesk {
       return { chatId: ask.chatId, kind: "cancelled", text: "OK", ...(ask.proposalId ? { proposalId: ask.proposalId } : {}) };
     }
     if (ask.op === "apply") return this.apply(ask);
+    if (ask.op === "undo") return this.undo(ask);
+    if (ask.op === "log") return { chatId: ask.chatId, kind: "log", text: "log", log: await this.rows() };
     if (ask.op === "status") return this.status(ask);
     if (ask.op === "summary") return this.summary(ask);
     return this.say(ask);
@@ -134,7 +209,7 @@ export class TaskChatDesk {
   /** The inbox's tasks as the chat's context lists them. */
   private async board(): Promise<ChatBoardTask[]> {
     const tasks = (await this.deps.inboxTasks?.()) ?? [];
-    return tasks.map((x) => ({ taskId: x.id, title: x.title, state: x.status === "waiting" && x.queued ? "queued" : x.status, executor: x.runBy, ...(x.lastFail?.note ? { why: x.lastFail.note } : {}) }));
+    return tasks.map((x) => ({ taskId: x.id, title: x.title, state: x.status === "waiting" && x.queued ? "queued" : x.status, executor: x.runBy, ...(x.lastFail?.note ? { why: x.lastFail.note } : {}), ...(x.category ? { category: x.category } : {}), ...(x.priority ? { priority: x.priority } : {}), ...(x.addedAt ? { addedAt: x.addedAt } : {}) }));
   }
 
   /** Short Hebrew titles already made, by task id and title (kept for the session; at most {@link TITLE_CACHE} of them). */
@@ -224,14 +299,44 @@ export class TaskChatDesk {
     }
   }
 
-  /** A message: the model reads the board and the message, and its text becomes a reply with maybe a proposal. */
+  /** Keeps a proposal for Apply and answers with it. */
+  private propose(ask: TaskChatAsk, text: string, actions: TaskChatAction[], destructive: boolean): TaskChatAnswer {
+    const id = randomBytes(9).toString("base64url");
+    this.proposals.set(id, { actions, at: this.now(), destructive });
+    return { chatId: ask.chatId, kind: "reply", text, proposal: { id, actions, ...(destructive ? { destructive: true } : {}) } };
+  }
+
+  /** The providers' room, or none when the PC reports nothing. */
+  private async quotaLines(): Promise<QuotaLine[]> {
+    return (await this.deps.quotas?.().catch(() => undefined)) ?? [];
+  }
+
+  /**
+   * A message. The sentences the rules in `parseIntent` read (move to the top, change category, give to, close
+   * duplicates, stuck, status, undo) are answered here without the model, so they work while it is busy or off. A new
+   * task is filled in by the model (title, goal, acceptance, category, size, who does it); without the model the PC
+   * builds a plain task from the sentence. Anything else goes to the model, which only proposes.
+   */
   private async say(ask: TaskChatAsk): Promise<TaskChatAnswer> {
     if (!this.deps.inboxTasks) return this.no(ask, REASON.noInbox);
-    if (!this.deps.complete || this.deps.hasModel?.() === false) return this.no(ask, REASON.noModel);
-    if (this.busy) return this.no(ask, REASON.busy);
+    const board = await this.board();
+    const he = hasHebrewLetters(ask.text ?? "");
+    const intent: TaskChatIntent | undefined = parseIntent(ask.text ?? "", board, this.now());
+    if (intent) this.deps.log?.(`Task chat: instant ${intent.kind}`);
+    if (intent?.kind === "reply") return { chatId: ask.chatId, kind: "reply", text: intent.text };
+    if (intent?.kind === "proposal") return this.propose(ask, intent.text, intent.actions, intent.destructive);
+    if (intent?.kind === "report") return { chatId: ask.chatId, kind: "reply", text: plainReport(board, intent.what === "today" || intent.what === "quota" ? await this.quotaLines() : [], he, intent.what) };
+    if (intent?.kind === "undo") return this.undo(ask);
+    if (intent?.kind === "log") return { chatId: ask.chatId, kind: "log", text: "log", log: await this.rows() };
+    const plainAdd = (title: string): TaskChatAnswer => {
+      const action: TaskChatAction = { op: "add", title: shortTitle(title, TASK_CHAT_LIMITS.newTitleChars), goal: title.slice(0, TASK_CHAT_LIMITS.newGoalChars), category: classifyCategory({ title }), executor: "auto" };
+      return this.propose(ask, he ? "משימה חדשה (בלי מודל: כותרת וקטגוריה לפי המילים)." : "New task (no model: title and category from the words).", [action], false);
+    };
+    if (!this.deps.complete || this.deps.hasModel?.() === false) return intent?.kind === "add" ? plainAdd(intent.title) : this.no(ask, REASON.noModel);
+    if (this.busy) return intent?.kind === "add" ? plainAdd(intent.title) : this.no(ask, REASON.busy);
     this.busy = true;
     try {
-      const ctx = boardContext(await this.board(), ask.text);
+      const ctx = boardContext(board, ask.text);
       let raw: string;
       try {
         raw = await this.deps.complete(
@@ -242,73 +347,176 @@ export class TaskChatDesk {
           { maxTokens: TASK_CHAT_LIMITS.maxTokens, temperature: 0.2, schema: TASK_CHAT_SCHEMA as unknown as Record<string, unknown> },
         );
       } catch {
-        return this.no(ask, REASON.failed);
+        return intent?.kind === "add" ? plainAdd(intent.title) : this.no(ask, REASON.failed);
       }
       const r = parseModelReply(raw, ctx.tasks);
       this.deps.log?.(`Task chat: say -> ${r.ok ? `${r.actions.length} proposed, ${r.refused} refused` : "unreadable"}`);
-      if (!r.ok) return { chatId: ask.chatId, kind: "reply", text: REASON.failed };
+      if (!r.ok) return intent?.kind === "add" ? plainAdd(intent.title) : { chatId: ask.chatId, kind: "reply", text: REASON.failed };
       const text = r.reply || (r.actions.length ? "OK" : "…");
-      if (!r.actions.length) return { chatId: ask.chatId, kind: "reply", text };
-      const id = randomBytes(9).toString("base64url");
-      this.proposals.set(id, { actions: r.actions, at: this.now() });
-      return { chatId: ask.chatId, kind: "reply", text, proposal: { id, actions: r.actions } };
+      if (!r.actions.length) return intent?.kind === "add" ? plainAdd(intent.title) : { chatId: ask.chatId, kind: "reply", text };
+      return this.propose(ask, text, r.actions, closesMany(r.actions));
     } finally {
       this.busy = false;
     }
   }
 
-  /** Apply: runs the PC's own copy of a proposal, once, each step checked against the inbox as it is now. */
+  /** The action log, loaded once from the store, without rows older than 24 hours. */
+  private async entries(): Promise<TaskChatLogEntry[]> {
+    if (!this.log) this.log = (await this.deps.logStore?.load().catch(() => undefined)) ?? [];
+    const cutoff = this.now() - TASK_CHAT_LIMITS.undoMs;
+    this.log = this.log.filter((e) => e.at >= cutoff).slice(-TASK_CHAT_LIMITS.logRows);
+    return this.log;
+  }
+  private log?: TaskChatLogEntry[];
+
+  /** The log as the page gets it: newest first, without the undo steps. */
+  private async rows(): Promise<TaskChatLogRow[]> {
+    return [...(await this.entries())].reverse().map((e) => ({ id: e.id, at: e.at, text: e.text, undoable: !e.undone && e.steps.length > 0, ...(e.undone ? { undone: true } : {}) }));
+  }
+
+  /** Writes one applied proposal to the log. */
+  private async record(actions: readonly TaskChatAction[], steps: UndoStep[]): Promise<void> {
+    const list = await this.entries();
+    const text = actions.slice(0, 3).map(actionLabel).join("; ") + (actions.length > 3 ? ` +${actions.length - 3}` : "");
+    list.push({ id: randomBytes(6).toString("base64url"), at: this.now(), text: text.slice(0, 200), steps });
+    await this.deps.logStore?.save(list).catch(() => undefined);
+  }
+
+  /** Undo: runs the reversing steps of one log row (the newest that can still be undone, or the one named). */
+  private async undo(ask: TaskChatAsk): Promise<TaskChatAnswer> {
+    const list = await this.entries();
+    const e = ask.logId ? list.find((x) => x.id === ask.logId) : [...list].reverse().find((x) => !x.undone && x.steps.length);
+    if (!e || e.undone || !e.steps.length) return this.no(ask, REASON.noUndo);
+    e.undone = true;
+    let done = 0;
+    let failed = 0;
+    for (const st of e.steps) {
+      const r = await this.undoStep(st).catch(() => false);
+      if (r) done++;
+      else failed++;
+    }
+    await this.deps.logStore?.save(list).catch(() => undefined);
+    this.deps.log?.(`Task chat: undo -> ${done} done, ${failed} failed`);
+    return { chatId: ask.chatId, kind: "undone", text: failed ? `${done}/${done + failed}` : `${done}/${done}`, done, failed };
+  }
+
+  /** One reversing step. */
+  private async undoStep(st: UndoStep): Promise<boolean> {
+    switch (st.k) {
+      case "skip":
+        return (await this.deps.inboxCommand?.("inbox-cancel", st.taskId, FROM))?.ok === true;
+      case "unskip":
+        if (!this.deps.unskip) return false;
+        await this.deps.unskip(st.taskId);
+        return true;
+      case "queue":
+        return (await this.deps.inboxCommand?.("inbox-queue", st.taskId, FROM))?.ok === true;
+      case "unqueue":
+        return (await this.deps.inboxCommand?.("inbox-unqueue", st.taskId, FROM))?.ok === true;
+      case "assign":
+        return (await this.deps.assign?.(st.taskId, st.to, false))?.ok === true;
+      case "category":
+        if (!this.deps.setCategory) return false;
+        await this.deps.setCategory(st.taskId, st.category);
+        return true;
+      case "priority":
+        if (!this.deps.setPriority) return false;
+        await this.deps.setPriority(st.taskId, st.priority);
+        return true;
+    }
+  }
+
+  /**
+   * Apply: runs the PC's own copy of a proposal, once, each step checked against the inbox as it is now. A proposal that
+   * closes tasks in bulk needs `confirmBulk` (the page's separate button) and stays kept when it is missing. Every
+   * applied change goes to the action log with the steps that undo it.
+   */
   private async apply(ask: TaskChatAsk): Promise<TaskChatAnswer> {
     const id = ask.proposalId ?? "";
     const kept = this.proposals.get(id);
+    if (kept?.destructive && ask.confirmBulk !== true) return this.no(ask, REASON.confirm);
     // Used at once: a second Apply (a double tap, a replay) finds nothing.
     this.proposals.delete(id);
     if (!kept) return this.no(ask, REASON.gone);
     let done = 0;
     let failed = 0;
     const why: string[] = [];
+    const undo: UndoStep[] = [];
+    const worked: TaskChatAction[] = [];
     for (const a of kept.actions) {
-      const r = await this.run(a).catch((e: Error) => ({ ok: false, text: e.message || "It did not work." }));
-      if (r.ok) done++;
-      else {
+      const r: RunResult = await this.run(a).catch((e: Error) => ({ ok: false, text: e.message || "It did not work." }));
+      if (r.ok) {
+        done++;
+        worked.push(a);
+        // Reversed in the opposite order of what was done.
+        undo.unshift(...(r.undo ?? []));
+      } else {
         failed++;
         if (why.length < 2) why.push(r.text.slice(0, 120));
       }
     }
+    if (worked.length) await this.record(worked, undo);
     this.deps.log?.(`Task chat: apply -> ${done} done, ${failed} failed`);
     const text = failed ? `${done}/${done + failed}. ${why.join(" ")}` : `${done}/${done}`;
     return { chatId: ask.chatId, kind: "applied", text, proposalId: id, done, failed };
   }
 
-  /** One action, after checking the task is still in a state it fits. */
-  private async run(a: TaskChatAction): Promise<{ ok: boolean; text: string }> {
-    if (a.op === "add") return this.add(a.title, a.goal, a.executor);
+  /** One action, after checking the task is still in a state it fits; with the steps that reverse it. */
+  private async run(a: TaskChatAction): Promise<RunResult> {
+    if (a.op === "add") {
+      const r = await this.add(a.title, a.goal, a.executor, a.acceptance, a.size, a.category);
+      return r.ok && r.id ? { ok: true, text: r.text, undo: [{ k: "skip", taskId: r.id }] } : r;
+    }
     const now = (await this.board()).find((t) => t.taskId === a.taskId);
     if (!now) return { ok: false, text: "The task is gone." };
     if (a.op === "assign") {
       if (!this.deps.assign) return { ok: false, text: "This PC cannot give tasks to others yet." };
+      const was = assignOfExecutor(now.executor);
       // confirm=false: a running or finished task asks first, and the chat never says yes for the owner.
-      return this.deps.assign(a.taskId, a.to, false);
+      const r = await this.deps.assign(a.taskId, a.to, false);
+      return r.ok && was ? { ...r, undo: [{ k: "assign", taskId: a.taskId, to: was }] } : r;
+    }
+    if (a.op === "category") {
+      if (!this.deps.setCategory) return { ok: false, text: "This PC cannot change categories yet." };
+      await this.deps.setCategory(a.taskId, a.category);
+      return { ok: true, text: "category", undo: [{ k: "category", taskId: a.taskId, category: now.category ?? "" }] };
+    }
+    if (a.op === "priority") {
+      if (!this.deps.setPriority) return { ok: false, text: "This PC cannot change the order yet." };
+      await this.deps.setPriority(a.taskId, a.priority);
+      return { ok: true, text: "priority", undo: [{ k: "priority", taskId: a.taskId, priority: now.priority ?? "normal" }] };
     }
     if (!this.deps.inboxCommand) return { ok: false, text: REASON.noInbox };
     if (a.op === "split") {
       if (now.state === "running") return { ok: false, text: "It started running." };
-      // Parts first, then the original: a failure to add leaves the original as it was.
-      for (const p of a.parts) {
-        const r = await this.add(p.title, p.goal, a.executor);
+      // Parts first, then the original: a failure to add leaves the original as it was. A part that waits for an
+      // earlier one says so in its goal (the dispatcher runs the oldest first, so the order of the parts is kept).
+      const made: Array<{ id?: string; title: string }> = [];
+      const undo: UndoStep[] = [];
+      for (const [i, p] of a.parts.entries()) {
+        const dep = p.after && made[p.after - 1] ? `\n\nDepends on part ${p.after}: "${made[p.after - 1]!.title}". Do that one first.` : "";
+        const r = await this.add(p.title, `${p.goal ?? p.title}${dep}`, a.executor);
         if (!r.ok) return r;
+        made[i] = { title: p.title, ...(r.id ? { id: r.id } : {}) };
+        if (r.id) undo.push({ k: "skip", taskId: r.id });
       }
-      return this.deps.inboxCommand("inbox-cancel", a.taskId, FROM);
+      const r = await this.deps.inboxCommand("inbox-cancel", a.taskId, FROM);
+      return r.ok ? { ...r, undo: [...undo, { k: "unskip", taskId: a.taskId }] } : r;
     }
     if (a.op === "stop") return now.state === "running" ? this.deps.inboxCommand(COMMAND_OF.stop, a.taskId, FROM) : { ok: false, text: "It is not running now." };
     if (now.state === "running") return { ok: false, text: "It is running now." };
-    return this.deps.inboxCommand(COMMAND_OF[a.op], a.taskId, FROM);
+    const r = await this.deps.inboxCommand(COMMAND_OF[a.op], a.taskId, FROM);
+    if (!r.ok || a.op === "run") return r;
+    // Reverse of: queue -> take out; take out -> queue; skip -> bring back (and back into the queue when it was queued).
+    const back: UndoStep[] = a.op === "queue" ? [{ k: "unqueue", taskId: a.taskId }] : a.op === "unqueue" ? [{ k: "queue", taskId: a.taskId }] : [{ k: "unskip", taskId: a.taskId }, ...(now.state === "queued" ? [{ k: "queue" as const, taskId: a.taskId }] : [])];
+    return { ...r, undo: back };
   }
 
-  /** A new task through the inbox's own "+ Task". */
-  private async add(title: string, goal: string | undefined, executor: string): Promise<{ ok: boolean; text: string }> {
+  /** A new task through the inbox's own "+ Task", then its category when one was chosen. */
+  private async add(title: string, goal: string | undefined, executor: string, acceptance?: string, size?: string, category?: string): Promise<RunResult & { id?: string }> {
     if (!this.deps.addTask) return { ok: false, text: REASON.noInbox };
-    await this.deps.addTask({ title, goal: goal ?? title, executor });
-    return { ok: true, text: "added" };
+    const t = await this.deps.addTask({ title, goal: goal ?? title, executor, ...(acceptance ? { acceptance } : {}), ...(size ? { size } : {}) });
+    if (category && this.deps.setCategory) await this.deps.setCategory(t.id, category).catch(() => undefined);
+    return { ok: true, text: "added", ...(t.id ? { id: t.id } : {}) };
   }
 }

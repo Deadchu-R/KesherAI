@@ -109,3 +109,33 @@ test("shortTitle never cuts a word; headline names counts and the running task",
   assert.equal(boardHeadline([], false), "No open tasks on the board.");
   assert.equal(parseTaskChatAsk({ chatId: "c1", op: "summary", lang: "he", at: 5 })?.op, "summary");
 });
+
+test("manage actions: a new task keeps its fields, category and priority are checked, a split keeps only earlier 'after'", () => {
+  const board = [{ taskId: "a", title: "Fix hub", state: "waiting", executor: "local" }, { taskId: "b", title: "Run it", state: "running", executor: "local" }];
+  const raw = JSON.stringify({
+    reply: "ok",
+    actions: [
+      { op: "add", title: "Fix X", goal: "g", acceptance: "tests pass", category: "0b", size: "S", executor: "gemini-code" },
+      { op: "add", title: "Bad", category: "nope", size: "XL" },
+      { op: "category", id: 1, category: "0c" },
+      { op: "category", id: 1, category: "zzz" },
+      { op: "priority", id: 1, priority: "high" },
+      { op: "priority", id: 2, priority: "high" },
+      { op: "split", id: 1, parts: [{ title: "one" }, { title: "two", after: 1 }, { title: "three", after: 9 }] },
+    ],
+  });
+  const r = parseModelReply(raw, board);
+  assert.deepEqual(r.actions[0], { op: "add", title: "Fix X", goal: "g", acceptance: "tests pass", category: "0b", size: "S", executor: "gemini-code" });
+  assert.deepEqual(r.actions[1], { op: "add", title: "Bad", executor: "auto" }, "unknown category and size are dropped, not trusted");
+  assert.deepEqual(r.actions.slice(2, 4).map((a) => a.op), ["category", "priority"]);
+  assert.equal(r.refused, 2, "an unknown category and the priority of a running task are refused");
+  const split = r.actions[4] as { parts: Array<{ after?: number }> };
+  assert.deepEqual(split.parts.map((p) => p.after), [undefined, 1, undefined]);
+});
+
+test("asks: undo and log are read, confirmBulk only on apply", () => {
+  assert.deepEqual(parseTaskChatAsk({ chatId: "c", op: "undo", logId: "x-1", at: 5 }), { chatId: "c", op: "undo", logId: "x-1", at: 5 });
+  assert.deepEqual(parseTaskChatAsk({ chatId: "c", op: "log", at: 5 }), { chatId: "c", op: "log", at: 5 });
+  assert.equal(parseTaskChatAsk({ chatId: "c", op: "apply", proposalId: "p", confirmBulk: true, at: 5 })?.confirmBulk, true);
+  assert.equal(parseTaskChatAsk({ chatId: "c", op: "cancel", proposalId: "p", confirmBulk: true, at: 5 })?.confirmBulk, undefined);
+});

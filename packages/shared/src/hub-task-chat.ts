@@ -11,6 +11,7 @@
  * Plain data and validators only (no Node or browser API): the Worker, the PC and the page share this copy.
  */
 import { parseAssignTo, type AssignTo } from "./task-assign.js";
+import { isTaskCategory, TASK_CATEGORIES, type TaskCategory } from "./task-category.js";
 
 /** Limits of the task chat (the sealed answer stays far under the envelope cap). */
 export const TASK_CHAT_LIMITS = {
@@ -26,8 +27,14 @@ export const TASK_CHAT_LIMITS = {
   /** A new task's title and goal. */
   newTitleChars: 120,
   newGoalChars: 600,
-  /** Actions one proposal may hold, and parts one split may make. */
+  /** Actions one proposal may hold (the model's own; the rule-based bulk ones, see task-chat-intent.ts, may hold {@link TASK_CHAT_LIMITS.bulk}), and parts one split may make. */
   actions: 8,
+  /** Most tasks one bulk change (close duplicates, move a group) touches. */
+  bulk: 40,
+  /** How long the action log keeps a change for Undo (ms): 24 hours. */
+  undoMs: 24 * 3_600_000,
+  /** Rows of the action log. */
+  logRows: 40,
   parts: 6,
   /** Proposals the PC keeps for Apply, and for how long (ms). */
   keepProposals: 12,
@@ -42,7 +49,7 @@ export const TASK_CHAT_LIMITS = {
  * What the page asks: `say` (a message), `apply` or `cancel` (a proposal by its id), or `status` (a fixed summary of the
  * board, answered on the PC without the model: the "What runs now?" chip works even while the model is busy or off).
  */
-export type TaskChatOp = "say" | "apply" | "cancel" | "status" | "summary";
+export type TaskChatOp = "say" | "apply" | "cancel" | "status" | "summary" | "undo" | "log";
 
 /** One ask from the owner's page, sealed to a PC. */
 export interface TaskChatAsk {
@@ -53,6 +60,10 @@ export interface TaskChatAsk {
   text?: string;
   /** `apply`, `cancel`: the proposal's id. */
   proposalId?: string;
+  /** `apply` of a destructive proposal (closing many tasks): the owner pressed the separate "Close N tasks" button. */
+  confirmBulk?: boolean;
+  /** `undo`: the log row to undo (absent: the newest change that can still be undone). */
+  logId?: string;
   /** `status`: the language of the summary (the page's own; default English). */
   lang?: "he" | "en";
   /** When the page asked (ms); the PC refuses an old one (a replayed ask does nothing). */
@@ -69,22 +80,29 @@ export type TaskChatExecutor = (typeof TASK_CHAT_EXECUTORS)[number];
  * `title` is the task's own title from the board, for the card). A split is "add each part, then skip the original".
  */
 export type TaskChatAction =
-  | { op: "add"; title: string; goal?: string; executor: TaskChatExecutor }
-  | { op: "split"; taskId: string; title: string; parts: Array<{ title: string; goal?: string }>; executor: TaskChatExecutor }
+  | { op: "add"; title: string; goal?: string; acceptance?: string; category?: TaskCategory; size?: "S" | "M" | "L"; executor: TaskChatExecutor }
+  | { op: "split"; taskId: string; title: string; parts: Array<{ title: string; goal?: string; after?: number }>; executor: TaskChatExecutor }
+  | { op: "category"; taskId: string; title: string; category: TaskCategory }
+  | { op: "priority"; taskId: string; title: string; priority: TaskChatPriority }
   | { op: "assign"; taskId: string; title: string; to: AssignTo }
   | { op: "queue" | "unqueue" | "skip" | "run" | "stop"; taskId: string; title: string };
 
+/** A task's weight in the dispatcher's order: `high` is "to the top". */
+export type TaskChatPriority = "high" | "normal" | "low";
+
 /** Every action's `op`. `run` starts a task that has not started; `stop` stops a running one (its work so far is kept). */
-export const TASK_CHAT_OPS: readonly TaskChatAction["op"][] = ["add", "split", "assign", "queue", "unqueue", "skip", "run", "stop"];
+export const TASK_CHAT_OPS: readonly TaskChatAction["op"][] = ["add", "split", "assign", "category", "priority", "queue", "unqueue", "skip", "run", "stop"];
 
 /** A set of changes waiting for Apply or Cancel. */
 export interface TaskChatProposal {
   id: string;
   actions: TaskChatAction[];
+  /** It closes or stops tasks in bulk: the card has a separate "Close N tasks" button and Apply needs `confirmBulk`. */
+  destructive?: boolean;
 }
 
 /** What an answer is: the model's `reply` (maybe with a proposal), the result of `applied`, `cancelled`, or `refused` (with why). */
-export type TaskChatKind = "reply" | "applied" | "cancelled" | "refused";
+export type TaskChatKind = "reply" | "applied" | "cancelled" | "refused" | "undone" | "log";
 
 /** One answer from a PC, sealed to the page. */
 export interface TaskChatAnswer {
@@ -98,6 +116,20 @@ export interface TaskChatAnswer {
   proposalId?: string;
   done?: number;
   failed?: number;
+  /** `log`: the changes of the last 24 hours, newest first. */
+  log?: TaskChatLogRow[];
+}
+
+/** One row of the action log (every applied change, kept 24 hours so it can be undone). */
+export interface TaskChatLogRow {
+  id: string;
+  /** When it was applied (ms). */
+  at: number;
+  /** What changed, in words (English; the page shows the task titles as they are). */
+  text: string;
+  /** Whether Undo can still reverse it (not for run / stop, not once undone or when 24 hours passed). */
+  undoable: boolean;
+  undone?: boolean;
 }
 
 /** A task as the chat's context lists it (the PC builds it from the inbox). */
@@ -109,12 +141,19 @@ export interface ChatBoardTask {
   executor: string;
   /** Why the last run failed (a short note), for the model's answer to "why did they fail?". */
   why?: string;
+  /** Its category and priority now (the log keeps them for Undo). */
+  category?: TaskCategory;
+  priority?: TaskChatPriority;
+  /** When it came into the board (ms), for "stuck for more than a day". */
+  addedAt?: number;
 }
 
 /** States a task may be skipped in (it has not started), and states "Who does it" / queue may touch. */
-const SKIPPABLE = new Set(["waiting", "queued", "needs-approval", "deferred-quota"]);
-const ASSIGNABLE = new Set(["waiting", "queued", "needs-approval", "deferred-quota", "failed", "partial"]);
+export const SKIPPABLE = new Set(["waiting", "queued", "needs-approval", "deferred-quota"]);
+export const ASSIGNABLE = new Set(["waiting", "queued", "needs-approval", "deferred-quota", "failed", "partial"]);
 const QUEUABLE = new Set(["waiting", "deferred-quota"]);
+/** States of a task that is over (its category and place no longer matter). */
+const ENDED = new Set(["done", "skipped", "declined"]);
 /** States a task may be started from the chat in (after Apply). */
 const RUNNABLE = new Set(["waiting", "queued", "needs-approval", "deferred-quota", "failed", "partial"]);
 
@@ -123,11 +162,13 @@ export const TASK_CHAT_SYSTEM = [
   "You organise a task board. Reply with ONE JSON object only, no other text:",
   '{"reply":"short answer in the user\'s language","actions":[...]}',
   "actions (at most 8), each one of:",
-  '{"op":"add","title":"...","executor":"auto"}',
-  '{"op":"split","id":3,"parts":["step 1","step 2"]}  (new tasks replace task 3, which is skipped)',
+  '{"op":"add","title":"...","goal":"...","acceptance":"how to check it is done","category":"0a","size":"S","executor":"auto"}  (size S|M|L; category one of the ids below; fill every field from the sentence)',
+  '{"op":"split","id":3,"parts":[{"title":"step 1"},{"title":"step 2","after":1}]}  (new tasks replace task 3, which is skipped; after = the part number it waits for)',
+  '{"op":"category","id":3,"category":"0b"} (change category)  {"op":"priority","id":3,"priority":"high"} (high = move to the top; low; normal)',
   '{"op":"assign","id":3,"to":"local"}  to: antigravity, local, gemini, opencode, ghostcli, claude, claude-code',
   '{"op":"queue","id":3} {"op":"unqueue","id":3} {"op":"skip","id":3}  (skip = close a duplicate or unwanted task)',
   '{"op":"run","id":3} (start it now) {"op":"stop","id":3} (stop a running task)',
+  `categories: ${TASK_CATEGORIES.join(", ")}.`,
   "A question about the board (what runs, what waits, why): answer it in reply from the board, actions empty.",
   "id is the task's number in the board below. Never invent a number. Only change what the user asked. No code, no commands.",
   "אתה מארגן לוח משימות. ענה באובייקט JSON אחד בלבד, באותה שפה של המשתמש בשדה reply. אם אין שינוי, actions ריק.",
@@ -152,7 +193,16 @@ export const TASK_CHAT_SCHEMA = {
           title: { type: "string", maxLength: TASK_CHAT_LIMITS.newTitleChars },
           executor: { type: "string", enum: [...TASK_CHAT_EXECUTORS] },
           to: { type: "string" },
-          parts: { type: "array", maxItems: TASK_CHAT_LIMITS.parts, items: { type: "string", maxLength: TASK_CHAT_LIMITS.newTitleChars } },
+          goal: { type: "string", maxLength: TASK_CHAT_LIMITS.newGoalChars },
+          acceptance: { type: "string", maxLength: TASK_CHAT_LIMITS.newGoalChars },
+          category: { type: "string", enum: [...TASK_CATEGORIES] },
+          size: { type: "string", enum: ["S", "M", "L"] },
+          priority: { type: "string", enum: ["high", "normal", "low"] },
+          parts: {
+            type: "array",
+            maxItems: TASK_CHAT_LIMITS.parts,
+            items: { type: "object", properties: { title: { type: "string", maxLength: TASK_CHAT_LIMITS.newTitleChars }, after: { type: "integer", minimum: 1, maximum: TASK_CHAT_LIMITS.parts } }, required: ["title"] },
+          },
         },
         required: ["op"],
       },
@@ -180,7 +230,7 @@ export function boardContext(tasks: readonly ChatBoardTask[], query?: string): {
   let size = 0;
   for (const t of picked) {
     const why = t.why && (t.state === "failed" || t.state === "partial") ? ` | why: ${clean(t.why, 60)}` : "";
-    const line = `${kept.length + 1} | ${clean(t.title, TASK_CHAT_LIMITS.titleChars)} | ${t.executor} | ${t.state}${why}`;
+    const line = `${kept.length + 1} | ${clean(t.title, TASK_CHAT_LIMITS.titleChars)} | ${t.executor} | ${t.state}${t.category ? ` | cat ${t.category}` : ""}${why}`;
     if (size + line.length + 1 > TASK_CHAT_LIMITS.boardChars) break;
     size += line.length + 1;
     lines.push(line);
@@ -385,9 +435,11 @@ function mapAction(a: unknown, board: readonly ChatBoardTask[]): TaskChatAction 
     const executor = executorOf(x.executor);
     if (!title || !executor) return undefined;
     const goal = clean(x.goal, TASK_CHAT_LIMITS.newGoalChars);
-    return { op, title, ...(goal ? { goal } : {}), executor };
+    const acceptance = clean(x.acceptance, TASK_CHAT_LIMITS.newGoalChars);
+    const size = x.size === "S" || x.size === "M" || x.size === "L" ? x.size : undefined;
+    return { op, title, ...(goal ? { goal } : {}), ...(acceptance ? { acceptance } : {}), ...(isTaskCategory(x.category) ? { category: x.category } : {}), ...(size ? { size } : {}), executor };
   }
-  if (op !== "split" && op !== "assign" && op !== "queue" && op !== "unqueue" && op !== "skip" && op !== "run" && op !== "stop") return undefined;
+  if (op !== "split" && op !== "assign" && op !== "category" && op !== "priority" && op !== "queue" && op !== "unqueue" && op !== "skip" && op !== "run" && op !== "stop") return undefined;
   const n = typeof x.id === "number" ? x.id : typeof x.id === "string" && /^\d{1,3}$/.test(x.id) ? Number(x.id) : NaN;
   const t = Number.isInteger(n) ? board[n - 1] : undefined;
   if (!t) return undefined;
@@ -396,6 +448,8 @@ function mapAction(a: unknown, board: readonly ChatBoardTask[]): TaskChatAction 
     const to = parseAssignTo(x.to);
     return to && ASSIGNABLE.has(t.state) ? { op, taskId: t.taskId, title, to } : undefined;
   }
+  if (op === "category") return isTaskCategory(x.category) && !ENDED.has(t.state) ? { op, taskId: t.taskId, title, category: x.category } : undefined;
+  if (op === "priority") return (x.priority === "high" || x.priority === "low" || x.priority === "normal") && SKIPPABLE.has(t.state) ? { op, taskId: t.taskId, title, priority: x.priority } : undefined;
   if (op === "queue") return QUEUABLE.has(t.state) ? { op, taskId: t.taskId, title } : undefined;
   if (op === "unqueue") return t.state === "queued" ? { op, taskId: t.taskId, title } : undefined;
   if (op === "skip") return SKIPPABLE.has(t.state) ? { op, taskId: t.taskId, title } : undefined;
@@ -403,12 +457,14 @@ function mapAction(a: unknown, board: readonly ChatBoardTask[]): TaskChatAction 
   if (op === "stop") return t.state === "running" ? { op, taskId: t.taskId, title } : undefined;
   // split: two or more parts, each a title (or {title, goal}); the original must not have started.
   if (!SKIPPABLE.has(t.state) || !Array.isArray(x.parts)) return undefined;
-  const parts: Array<{ title: string; goal?: string }> = [];
+  const parts: Array<{ title: string; goal?: string; after?: number }> = [];
   for (const p of x.parts.slice(0, TASK_CHAT_LIMITS.parts)) {
     const o = typeof p === "string" ? { title: p } : p && typeof p === "object" ? (p as Record<string, unknown>) : {};
     const pt = clean(o.title, TASK_CHAT_LIMITS.newTitleChars);
     const goal = clean(o.goal, TASK_CHAT_LIMITS.newGoalChars);
-    if (pt) parts.push({ title: pt, ...(goal ? { goal } : {}) });
+    // "after" names an EARLIER part (1-based): a part cannot wait for itself or for one that comes later.
+    const after = typeof o.after === "number" && Number.isInteger(o.after) && o.after >= 1 && o.after <= parts.length ? o.after : undefined;
+    if (pt) parts.push({ title: pt, ...(goal ? { goal } : {}), ...(after ? { after } : {}) });
   }
   return parts.length >= 2 ? { op, taskId: t.taskId, title, parts, executor: executorOf(x.executor) ?? "auto" } : undefined;
 }
@@ -423,14 +479,16 @@ const ID = /^[\w-]{1,64}$/;
 export function parseTaskChatAsk(x: unknown): TaskChatAsk | undefined {
   if (!x || typeof x !== "object") return undefined;
   const b = x as Record<string, unknown>;
-  if (typeof b.chatId !== "string" || !ID.test(b.chatId) || (b.op !== "say" && b.op !== "apply" && b.op !== "cancel" && b.op !== "status" && b.op !== "summary")) return undefined;
+  if (typeof b.chatId !== "string" || !ID.test(b.chatId) || (b.op !== "say" && b.op !== "apply" && b.op !== "cancel" && b.op !== "status" && b.op !== "summary" && b.op !== "undo" && b.op !== "log")) return undefined;
   const at = typeof b.at === "number" && Number.isFinite(b.at) ? b.at : 0;
+  if (b.op === "log") return { chatId: b.chatId, op: "log", at };
+  if (b.op === "undo") return { chatId: b.chatId, op: "undo", ...(typeof b.logId === "string" && ID.test(b.logId) ? { logId: b.logId } : {}), at };
   if (b.op === "status" || b.op === "summary") return { chatId: b.chatId, op: b.op, lang: b.lang === "he" ? "he" : "en", at };
   if (b.op === "say") {
     const text = clean(b.text, TASK_CHAT_LIMITS.textChars);
     return text ? { chatId: b.chatId, op: "say", text, at } : undefined;
   }
-  return typeof b.proposalId === "string" && ID.test(b.proposalId) ? { chatId: b.chatId, op: b.op, proposalId: b.proposalId, at } : undefined;
+  return typeof b.proposalId === "string" && ID.test(b.proposalId) ? { chatId: b.chatId, op: b.op, proposalId: b.proposalId, ...(b.op === "apply" && b.confirmBulk === true ? { confirmBulk: true } : {}), at } : undefined;
 }
 
 /** Re-checks one action received from a PC (shape and sizes only; the page shows it, the PC applies its own copy). */
@@ -441,9 +499,12 @@ function cleanAction(a: unknown): TaskChatAction | undefined {
   if (!title || !(TASK_CHAT_OPS as readonly unknown[]).includes(x.op)) return undefined;
   if (x.op === "add") {
     const executor = executorOf(x.executor);
-    return executor ? { op: "add", title, executor, ...(clean(x.goal, TASK_CHAT_LIMITS.newGoalChars) ? { goal: clean(x.goal, TASK_CHAT_LIMITS.newGoalChars) } : {}) } : undefined;
+    const size = x.size === "S" || x.size === "M" || x.size === "L" ? x.size : undefined;
+    return executor ? { op: "add", title, executor, ...(clean(x.goal, TASK_CHAT_LIMITS.newGoalChars) ? { goal: clean(x.goal, TASK_CHAT_LIMITS.newGoalChars) } : {}), ...(clean(x.acceptance, TASK_CHAT_LIMITS.newGoalChars) ? { acceptance: clean(x.acceptance, TASK_CHAT_LIMITS.newGoalChars) } : {}), ...(isTaskCategory(x.category) ? { category: x.category } : {}), ...(size ? { size } : {}) } : undefined;
   }
   if (typeof x.taskId !== "string" || !ID.test(x.taskId)) return undefined;
+  if (x.op === "category") return isTaskCategory(x.category) ? { op: "category", taskId: x.taskId, title, category: x.category } : undefined;
+  if (x.op === "priority") return x.priority === "high" || x.priority === "low" || x.priority === "normal" ? { op: "priority", taskId: x.taskId, title, priority: x.priority } : undefined;
   if (x.op === "assign") {
     const to = parseAssignTo(x.to);
     return to ? { op: "assign", taskId: x.taskId, title, to } : undefined;
@@ -452,7 +513,7 @@ function cleanAction(a: unknown): TaskChatAction | undefined {
     const parts = (Array.isArray(x.parts) ? x.parts : []).slice(0, TASK_CHAT_LIMITS.parts).flatMap((p) => {
       const o = p && typeof p === "object" ? (p as Record<string, unknown>) : {};
       const pt = clean(o.title, TASK_CHAT_LIMITS.newTitleChars);
-      return pt ? [{ title: pt }] : [];
+      return pt ? [{ title: pt, ...(typeof o.after === "number" && Number.isInteger(o.after) && o.after >= 1 && o.after <= TASK_CHAT_LIMITS.parts ? { after: o.after } : {}) }] : [];
     });
     return parts.length >= 2 ? { op: "split", taskId: x.taskId, title, parts, executor: executorOf(x.executor) ?? "auto" } : undefined;
   }
@@ -468,14 +529,21 @@ export function parseTaskChatAnswer(x: unknown): TaskChatAnswer | undefined {
   if (!x || typeof x !== "object") return undefined;
   const b = x as Record<string, unknown>;
   if (typeof b.chatId !== "string" || !ID.test(b.chatId)) return undefined;
-  const kind = b.kind === "reply" || b.kind === "applied" || b.kind === "cancelled" || b.kind === "refused" ? b.kind : undefined;
+  const kind = b.kind === "reply" || b.kind === "applied" || b.kind === "cancelled" || b.kind === "refused" || b.kind === "undone" || b.kind === "log" ? b.kind : undefined;
   if (!kind) return undefined;
   const text = clean(b.text, TASK_CHAT_LIMITS.replyChars) || (kind === "reply" ? "…" : kind);
   const out: TaskChatAnswer = { chatId: b.chatId, kind, text };
   const p = b.proposal && typeof b.proposal === "object" ? (b.proposal as Record<string, unknown>) : undefined;
   if (p && typeof p.id === "string" && ID.test(p.id) && Array.isArray(p.actions)) {
-    const actions = p.actions.slice(0, TASK_CHAT_LIMITS.actions).map(cleanAction).filter((a): a is TaskChatAction => !!a);
-    if (actions.length) out.proposal = { id: p.id, actions };
+    const actions = p.actions.slice(0, TASK_CHAT_LIMITS.bulk).map(cleanAction).filter((a): a is TaskChatAction => !!a);
+    if (actions.length) out.proposal = { id: p.id, actions, ...(p.destructive === true ? { destructive: true } : {}) };
+  }
+  if (Array.isArray(b.log)) {
+    out.log = b.log.slice(0, TASK_CHAT_LIMITS.logRows).flatMap((r): TaskChatLogRow[] => {
+      const o = r && typeof r === "object" ? (r as Record<string, unknown>) : {};
+      if (typeof o.id !== "string" || !ID.test(o.id) || typeof o.at !== "number" || !Number.isFinite(o.at)) return [];
+      return [{ id: o.id, at: o.at, text: clean(o.text, 200), undoable: o.undoable === true, ...(o.undone === true ? { undone: true } : {}) }];
+    });
   }
   if (typeof b.proposalId === "string" && ID.test(b.proposalId)) out.proposalId = b.proposalId;
   if (typeof b.done === "number" && Number.isFinite(b.done)) out.done = Math.max(0, Math.min(99, Math.floor(b.done)));

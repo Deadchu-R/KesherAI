@@ -166,11 +166,17 @@ export function actionText(a: TaskChatAction, he: boolean): string {
   const who = (x: string): string => (x === "auto" ? (he ? "אוטומטי" : "automatic") : x in EXECUTOR_NAMES || x === "local" || x === "opus" ? executorName(x as Ex, he) : x);
   switch (a.op) {
     case "add":
-      return he ? `משימה חדשה: "${a.title}" ← ${who(a.executor)}` : `New task: "${a.title}" → ${who(a.executor)}`;
+      return (he ? `משימה חדשה: "${a.title}" ← ${who(a.executor)}` : `New task: "${a.title}" → ${who(a.executor)}`) + [a.category ? ` · ${he ? "קטגוריה" : "category"} ${a.category}` : "", a.size ? ` · ${a.size}` : "", a.acceptance ? ` · ${he ? "קבלה" : "accept"}: ${a.acceptance.slice(0, 60)}` : ""].join("");
     case "split":
       return he ? `לפצל את "${a.title}" ל-${a.parts.length} חלקים ← ${who(a.executor)}` : `Split "${a.title}" into ${a.parts.length} parts → ${who(a.executor)}`;
     case "assign":
       return he ? `"${a.title}" ← ${who(a.to)}` : `"${a.title}" → ${who(a.to)}`;
+    case "category":
+      return he ? `קטגוריה ${a.category}: "${a.title}"` : `Category ${a.category}: "${a.title}"`;
+    case "priority":
+      return a.priority === "high"
+        ? (he ? `לראש הרשימה: "${a.title}"` : `To the top: "${a.title}"`)
+        : a.priority === "low" ? (he ? `לסוף הרשימה: "${a.title}"` : `To the bottom: "${a.title}"`) : (he ? `חזרה לסדר רגיל: "${a.title}"` : `Back to normal order: "${a.title}"`);
     case "queue":
       return he ? `להוסיף לתור: "${a.title}"` : `Add to the queue: "${a.title}"`;
     case "unqueue":

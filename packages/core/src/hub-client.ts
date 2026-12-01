@@ -82,7 +82,7 @@ import { inboxRunId, type ActivityBatch, type AgentActivity } from "./agent-acti
 import type { KesherConfig } from "./config.js";
 import { hubBoardSnapshot } from "./hub-board.js";
 import { ConnectorDesk } from "./hub-connector.js";
-import { TaskChatDesk } from "./hub-task-chat.js";
+import { TaskChatDesk, quotaLineOf, type TaskChatDeps } from "./hub-task-chat.js";
 import { parseHubDiag, type HubDiagSnapshot } from "./hub-diag.js";
 import { pickRelay, relayList, type RelayProvider } from "./relay.js";
 import type { TaskBoard } from "./task-board.js";
@@ -190,7 +190,9 @@ export interface HubClientDeps {
    * "+ Task" for the Claude connector (inbox-runner.ts `add`): only reached while the `connector` opt-in is on
    * (hub-connector.ts).
    */
-  addTask?: (t: { title: string; goal: string; executor: string }) => Promise<InboxTaskView>;
+  addTask?: (t: { title: string; goal: string; executor: string; acceptance?: string; size?: string }) => Promise<InboxTaskView>;
+  /** The Task chat's other changes (hub-task-chat.ts): category, the weight in the order, bringing a skipped task back, and its action log file. */
+  taskChatEdit?: Pick<TaskChatDeps, "setCategory" | "setPriority" | "unskip" | "logStore">;
   /**
    * The hub's Task chat (hub-task-chat.ts): a completion on the CPU pool's `chat` role, and whether that model is on
    * this PC. Without it the chat answers "no small chat model on this PC".
@@ -538,6 +540,8 @@ export class HubClient {
         ...(deps.addTask ? { addTask: deps.addTask } : {}),
         ...(deps.assign ? { assign: deps.assign } : {}),
         ...(deps.inboxCommand ? { inboxCommand: deps.inboxCommand } : {}),
+        ...deps.taskChatEdit,
+        ...(deps.quotas ? { quotas: async () => (await deps.quotas!()).map(quotaLineOf) } : {}),
         ...(deps.log ? { log: deps.log } : {}),
       },
       deps.now ?? Date.now,

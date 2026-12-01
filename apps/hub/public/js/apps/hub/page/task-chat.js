@@ -144,6 +144,14 @@ export function onChatAnswer(a, render) {
         card.proposal.state = "expired";
         card.proposal.result = a.text;
     }
+    else if (a.kind === "log" && ask) {
+        ask.pending = false;
+        chat.msgs.push({ id: randomB64url(6), who: "pc", text: a.log?.length ? L("השינויים ב-24 השעות האחרונות:", "Changes of the last 24 hours:") : L("עוד לא בוצעו שינויים.", "No changes yet."), at: Date.now(), ...(a.log?.length ? { log: a.log } : {}) });
+    }
+    else if (a.kind === "undone" && ask) {
+        ask.pending = false;
+        chat.msgs.push({ id: randomB64url(6), who: "pc", text: L(`בוטל (${a.text}).`, `Undone (${a.text}).`), at: Date.now() });
+    }
     else if (a.kind === "cancelled") {
         // The card already shows "cancelled" (set when pressed).
     }
@@ -155,6 +163,54 @@ export function onChatAnswer(a, render) {
         return;
     save();
     render();
+}
+/**
+ * Sends a fixed sentence as a message (a chip). The PC reads these by rules, without the model, so the chips work while
+ * the model is busy or off.
+ */
+async function sayChip(v, label, text) {
+    const pc = target(v.device);
+    if (!pc)
+        return;
+    const id = randomB64url(9);
+    chat.msgs.push({ id, who: "me", text: label, at: Date.now(), pending: true });
+    save();
+    v.render();
+    const sent = await v.device.sendTaskChat(pc, { type: "taskchat", chatId: id, op: "say", text, at: Date.now() });
+    if (!sent)
+        fail(id, v.render);
+    else
+        setTimeout(() => fail(id, v.render), WAIT_MS);
+}
+/** Undo on the action log: one row, or the newest change when `logId` is absent. */
+async function undoChange(v, logId) {
+    const pc = target(v.device);
+    if (!pc)
+        return;
+    const id = randomB64url(9);
+    chat.msgs.push({ id, who: "me", text: L("בטל שינוי", "Undo a change"), at: Date.now(), pending: true });
+    save();
+    v.render();
+    const sent = await v.device.sendTaskChat(pc, { type: "taskchat", chatId: id, op: "undo", ...(logId ? { logId } : {}), at: Date.now() });
+    if (!sent)
+        fail(id, v.render);
+    else
+        setTimeout(() => fail(id, v.render), WAIT_MS);
+}
+/** Asks for the action log. */
+async function askLog(v) {
+    const pc = target(v.device);
+    if (!pc)
+        return;
+    const id = randomB64url(9);
+    chat.msgs.push({ id, who: "me", text: L("מה שיניתי?", "What changed?"), at: Date.now(), pending: true });
+    save();
+    v.render();
+    const sent = await v.device.sendTaskChat(pc, { type: "taskchat", chatId: id, op: "log", at: Date.now() });
+    if (!sent)
+        fail(id, v.render);
+    else
+        setTimeout(() => fail(id, v.render), WAIT_MS);
 }
 /** Sends the draft as a message. */
 async function say(v) {
@@ -223,7 +279,7 @@ async function decide(v, msg, op) {
     v.render();
     if (!pc)
         return;
-    const sent = await v.device.sendTaskChat(pc, { type: "taskchat", chatId: id, op, proposalId: p.id, at: Date.now() });
+    const sent = await v.device.sendTaskChat(pc, { type: "taskchat", chatId: id, op, proposalId: p.id, ...(op === "apply" && p.destructive ? { confirmBulk: true } : {}), at: Date.now() });
     if (!sent && op === "apply") {
         p.state = "open";
         chat.applying.delete(id);
@@ -239,11 +295,15 @@ export function actionText(a) {
     };
     switch (a.op) {
         case "add":
-            return L(`＋ משימה חדשה: ${a.title}${a.executor !== "auto" ? ` (${who(a.executor)})` : ""}`, `＋ New task: ${a.title}${a.executor !== "auto" ? ` (${who(a.executor)})` : ""}`);
+            return L(`＋ משימה חדשה: ${a.title}${a.executor !== "auto" ? ` (${who(a.executor)})` : ""}${a.category ? ` · קטגוריה ${a.category}` : ""}${a.size ? ` · ${a.size}` : ""}`, `＋ New task: ${a.title}${a.executor !== "auto" ? ` (${who(a.executor)})` : ""}${a.category ? ` · category ${a.category}` : ""}${a.size ? ` · ${a.size}` : ""}`);
         case "split":
             return L(`✂ פיצול "${a.title}" ל-${a.parts.length} משימות: ${a.parts.map((p) => p.title).join(" · ")}. המקורית נדלגת.`, `✂ Split "${a.title}" into ${a.parts.length}: ${a.parts.map((p) => p.title).join(" · ")}. The original is skipped.`);
         case "assign":
             return L(`↪ "${a.title}" ← ${who(a.to)}`, `↪ "${a.title}" → ${who(a.to)}`);
+        case "category":
+            return L(`🏷 קטגוריה ${a.category}: ${a.title}`, `🏷 Category ${a.category}: ${a.title}`);
+        case "priority":
+            return a.priority === "high" ? L(`⬆ לראש הרשימה: ${a.title}`, `⬆ To the top: ${a.title}`) : a.priority === "low" ? L(`⬇ לסוף הרשימה: ${a.title}`, `⬇ To the bottom: ${a.title}`) : L(`↔ סדר רגיל: ${a.title}`, `↔ Normal order: ${a.title}`);
         case "queue":
             return L(`⏭ הוספה לתור: ${a.title}`, `⏭ Add to the queue: ${a.title}`);
         case "unqueue":
@@ -266,12 +326,16 @@ function proposalCard(v, m) {
     };
     const d = p.state === "open" || p.state === "applying" ? undefined : done[p.state];
     return h("div", { class: "tc-prop", role: "group", "aria-label": L("שינויים מוצעים", "Proposed changes") }, h("div", { class: "row wrap" }, h("b", { class: "sm grow" }, L("שינויים מוצעים", "Proposed changes")), d ? h("span", { class: `tag ${d[2]}` }, L(d[0], d[1])) : null), h("ul", { class: "tc-acts sm" }, p.actions.map((a) => h("li", { dir: "auto" }, actionText(a)))), p.result ? h("div", { class: "xs mut", dir: "auto" }, p.result) : null, p.state === "open" || p.state === "applying"
-        ? h("div", { class: "row wrap" }, h("button", { type: "button", class: "btn pri", disabled: p.state === "applying" || !target(v.device), onclick: () => void decide(v, m, "apply") }, p.state === "applying" ? L("מחיל…", "Applying…") : L("החל", "Apply")), h("button", { type: "button", class: "btn", disabled: p.state === "applying", onclick: () => void decide(v, m, "cancel") }, L("בטל", "Cancel")), h("span", { class: "xs mut" }, L("שום דבר לא משתנה לפני ההחלה", "Nothing changes before Apply")))
+        ? h("div", { class: "row wrap" }, h("button", { type: "button", class: `btn ${p.destructive ? "bad" : "pri"}`, disabled: p.state === "applying" || !target(v.device), onclick: () => void decide(v, m, "apply") }, p.state === "applying" ? L("מחיל…", "Applying…") : p.destructive ? L(`אשר סגירה של ${p.actions.length} משימות`, `Confirm closing ${p.actions.length} tasks`) : L("החל", "Apply")), h("button", { type: "button", class: "btn", disabled: p.state === "applying", onclick: () => void decide(v, m, "cancel") }, L("בטל", "Cancel")), h("span", { class: "xs mut" }, L("שום דבר לא משתנה לפני ההחלה", "Nothing changes before Apply")))
         : null);
 }
 /** One message bubble. */
 function bubble(v, m) {
-    return h("div", { class: `tc-msg ${m.who === "me" ? "tc-me" : "tc-pc"}${m.failed ? " tc-bad" : ""}` }, h("div", { class: "tc-text sm", dir: "auto" }, m.text), m.pending ? h("div", { class: "xs mut", role: "status" }, m.onPhone ? L("חושב בטלפון…", "Thinking on the phone…") : L("חושב במעבד של המחשב…", "Thinking on the PC's processor…")) : null, m.who === "me" && m.failed ? h("div", { class: "xs tc-err" }, L("אין תשובה מהמחשב. נסו שוב.", "No answer from the PC. Try again.")) : null, m.proposal ? proposalCard(v, m) : null, m.draft ? draftCard(v, m) : null);
+    return h("div", { class: `tc-msg ${m.who === "me" ? "tc-me" : "tc-pc"}${m.failed ? " tc-bad" : ""}` }, h("div", { class: "tc-text sm", dir: "auto" }, m.text), m.pending ? h("div", { class: "xs mut", role: "status" }, m.onPhone ? L("חושב בטלפון…", "Thinking on the phone…") : L("חושב במעבד של המחשב…", "Thinking on the PC's processor…")) : null, m.who === "me" && m.failed ? h("div", { class: "xs tc-err" }, L("אין תשובה מהמחשב. נסו שוב.", "No answer from the PC. Try again.")) : null, m.proposal ? proposalCard(v, m) : null, m.log ? logList(v, m.log) : null, m.draft ? draftCard(v, m) : null);
+}
+/** The action log: each change of the last 24 hours with its time, and Undo while it can be undone. */
+function logList(v, rows) {
+    return h("ul", { class: "tc-acts sm", "aria-label": L("יומן שינויים", "Action log") }, rows.map((r) => h("li", { dir: "auto" }, h("span", { class: "xs mut" }, new Date(r.at).toLocaleTimeString(getLocale() === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit" })), ` ${r.text} `, r.undone ? h("span", { class: "tag t-off" }, L("בוטל", "Undone")) : r.undoable ? h("button", { type: "button", class: "btn xs", disabled: !target(v.device), onclick: () => void undoChange(v, r.id) }, L("בטל", "Undo")) : null)));
 }
 /** The changes the phone model drafted: shown, never applied here; they go to the PC when it is on. */
 function draftCard(v, m) {
@@ -325,7 +389,7 @@ export function taskChatPanel(v) {
         rows: 2,
         maxlength: TASK_CHAT_LIMITS.textChars,
         dir: "auto",
-        placeholder: can ? L("למשל: פצל את המשימה הגדולה, או סגור כפילויות", "e.g. split the big task, or close duplicates") : L("המחשב כבוי", "PC is off"),
+        placeholder: can ? L("למשל: תוסיף משימה לתקן X, העבר את משימות השעון לראש, סגור כפילויות", "e.g. add a task to fix X, move the watch tasks to the top, close duplicates") : L("המחשב כבוי", "PC is off"),
         "aria-label": L("הודעה לצ'אט המשימות", "Message to the task chat"),
         disabled: !can,
         oninput: (e) => { chat.draft = e.target.value; },
@@ -337,5 +401,5 @@ export function taskChatPanel(v) {
     input.value = chat.draft;
     return h("section", { class: "card tchat" }, h("div", { class: "row wrap" }, toggle, pc ? h("span", { class: "tag t-ok" }, pc.name) : h("span", { class: "tag t-off" }, L("המחשב כבוי", "PC is off")), usePhone ? h("span", { class: "tag" }, `📱 ${L("מודל הטלפון", "Phone model")}`) : null), h("div", { class: "xs mut tc-note" }, usePhone
         ? L("המודל של הטלפון (Gemini Nano) עונה מהלוח האחרון שהמחשב שלח, בלי אינטרנט. שינויים נשמרים כטיוטות ועוברים למחשב כשהוא נדלק; ההחלה שם.", "The phone's own model (Gemini Nano) answers from the last board the PC sent, offline. Changes are kept as drafts and go to the PC when it is on; you Apply them there.")
-        : L("מודל קטן על המעבד של המחשב מארגן את הלוח. ההודעות מוצפנות בינך לבין המחשב; המרכז לא רואה אותן.", "A small model on the PC's processor organises the board. Messages are sealed between you and the PC; the hub never sees them.")), !pc && !usePhone ? h("div", { class: "tc-off sm", role: "status" }, L("המחשב כבוי. הצ'אט יחזור כשיידלק.", "The PC is off. The chat is back when it is on.")) : null, h("div", { class: "tc-list", role: "log", "aria-live": "polite" }, chat.msgs.length ? chat.msgs.map((m) => bubble(v, m)) : h("div", { class: "mut sm" }, L("עוד אין הודעות. אפשר לבקש: להוסיף משימה, לפצל, להעביר למבצע אחר, להוסיף לתור, להריץ או לעצור, או לסגור כפילות.", "No messages yet. Ask it to add a task, split one, give one to another executor, queue, run or stop one, or close a duplicate."))), h("div", { class: "row wrap" }, h("button", { type: "button", class: "btn xs", disabled: !can, title: L("עונה מהלוח, בלי המודל", "Answered from the board, without the model"), onclick: () => (pc ? void askStatus(v) : statusOnPhone(v)) }, L("מה רץ עכשיו?", "What runs now?")), phonePlugin() && phone.state && phone.state !== "unsupported" ? phoneUseSelect(v) : null), h("div", { class: "row tc-send" }, input, h("button", { type: "button", class: "btn pri", disabled: !can, onclick: send }, L("שלח", "Send"))), chat.msgs.length ? h("button", { type: "button", class: "btn xs tc-clear", onclick: () => { chat.msgs = []; save(); v.render(); } }, L("נקה שיחה", "Clear chat")) : null);
+        : L("מודל קטן על המעבד של המחשב מארגן את הלוח. ההודעות מוצפנות בינך לבין המחשב; המרכז לא רואה אותן.", "A small model on the PC's processor organises the board. Messages are sealed between you and the PC; the hub never sees them.")), !pc && !usePhone ? h("div", { class: "tc-off sm", role: "status" }, L("המחשב כבוי. הצ'אט יחזור כשיידלק.", "The PC is off. The chat is back when it is on.")) : null, h("div", { class: "tc-list", role: "log", "aria-live": "polite" }, chat.msgs.length ? chat.msgs.map((m) => bubble(v, m)) : h("div", { class: "mut sm" }, L("עוד אין הודעות. אפשר לבקש: להוסיף משימה, לפצל, להעביר למבצע אחר, להוסיף לתור, להריץ או לעצור, או לסגור כפילות.", "No messages yet. Ask it to add a task, split one, give one to another executor, queue, run or stop one, or close a duplicate."))), h("div", { class: "row wrap" }, h("button", { type: "button", class: "btn xs", disabled: !can, title: L("עונה מהלוח, בלי המודל", "Answered from the board, without the model"), onclick: () => (pc ? void askStatus(v) : statusOnPhone(v)) }, L("מה רץ עכשיו?", "What runs now?")), h("button", { type: "button", class: "btn xs", disabled: !pc, onclick: () => void sayChip(v, L("מה מחכה לי?", "What waits for me?"), "what waits for me") }, L("מה מחכה לי?", "What waits for me?")), h("button", { type: "button", class: "btn xs", disabled: !pc, onclick: () => void sayChip(v, L("מכסות", "Quotas"), "what are the quotas") }, L("מכסות", "Quotas")), h("button", { type: "button", class: "btn xs", disabled: !pc, onclick: () => void sayChip(v, L("מה תקוע?", "What is stuck?"), "stuck more than a day") }, L("מה תקוע?", "What is stuck?")), h("button", { type: "button", class: "btn xs", disabled: !pc, onclick: () => void askLog(v) }, L("מה שיניתי?", "What changed?")), h("button", { type: "button", class: "btn xs", disabled: !pc, onclick: () => void undoChange(v) }, L("בטל אחרון", "Undo last")), phonePlugin() && phone.state && phone.state !== "unsupported" ? phoneUseSelect(v) : null), h("div", { class: "row tc-send" }, input, h("button", { type: "button", class: "btn pri", disabled: !can, onclick: send }, L("שלח", "Send"))), chat.msgs.length ? h("button", { type: "button", class: "btn xs tc-clear", onclick: () => { chat.msgs = []; save(); v.render(); } }, L("נקה שיחה", "Clear chat")) : null);
 }

@@ -139,3 +139,158 @@ test("summary: nothing to add (a quiet answer) when there is no model", async ()
   const s = setup(new Error("unused"), { complete: undefined });
   assert.equal((await s.ask("summary", { lang: "he" })).kind, "cancelled");
 });
+
+// --- Managing the whole list by talking (Roee, 2.12): instant intents, confirm cards, bulk safety, the log and Undo ---
+
+/** A desk over a small board that remembers what was changed (and what Undo put back). */
+function manage(over: Partial<TaskChatDeps> = {}, tasks: InboxTaskView[] = []) {
+  const did: string[] = [];
+  const list = tasks.length
+    ? tasks
+    : [
+        task("w-1", "Watch approvals: show the card", "waiting", "local", { category: "0c", addedAt: 1 }),
+        task("w-2", "Watch approvals: vibrate", "waiting", "local", { priority: "low", addedAt: 2 }),
+        task("w-3", "Fix hub page", "waiting", "local", { addedAt: 3 }),
+        task("w-4", "Fix hub page", "waiting", "local", { addedAt: 4 }),
+        task("w-5", "Fix hub page", "waiting", "local", { addedAt: 5 }),
+        task("w-6", "Port plugin", "running", "local", { addedAt: 6 }),
+      ];
+  const s = setup("must not be called", {
+    inboxTasks: async () => list,
+    complete: undefined,
+    setCategory: async (id, c) => void did.push(`cat:${id}:${c}`),
+    setPriority: async (id, p) => void did.push(`prio:${id}:${p}`),
+    unskip: async (id) => void did.push(`unskip:${id}`),
+    ...over,
+  });
+  s.did.length = 0;
+  return { ...s, did: s.did, extra: did, list };
+}
+
+test("instant: 'move the watch tasks to the top' needs no model, and Apply sets the weight of exactly those tasks", async () => {
+  const m = manage();
+  const a = await m.ask("say", { text: "move the watch tasks to the top" });
+  assert.equal(a.kind, "reply");
+  assert.deepEqual(a.proposal!.actions.map((x) => x.op), ["priority", "priority"]);
+  assert.equal(a.proposal!.destructive, undefined);
+  assert.deepEqual(m.extra, [], "nothing before Apply");
+  const r = await m.ask("apply", { proposalId: a.proposal!.id });
+  assert.deepEqual([r.done, r.failed], [2, 0]);
+  assert.deepEqual(m.extra, ["prio:w-1:high", "prio:w-2:high"]);
+});
+
+test("Undo puts back the old category / weight / executor, in reverse, and only once", async () => {
+  const m = manage();
+  const a = await m.ask("say", { text: "move the watch tasks to the top" });
+  await m.ask("apply", { proposalId: a.proposal!.id });
+  const c = await m.ask("say", { text: "change the category of fix hub page to 0b" });
+  await m.ask("apply", { proposalId: c.proposal!.id });
+  m.extra.length = 0;
+  const u = await m.ask("undo");
+  assert.equal(u.kind, "undone");
+  assert.deepEqual(m.extra, ["cat:w-5:", "cat:w-4:", "cat:w-3:"], "the newest change first; a task without a category goes back to the guess");
+  const u2 = await m.ask("undo");
+  assert.equal(u2.kind, "undone");
+  assert.deepEqual(m.extra.slice(3), ["prio:w-2:low", "prio:w-1:normal"], "the old weights come back");
+  assert.equal((await m.ask("undo")).kind, "refused", "nothing left to undo");
+});
+
+test("log: every applied change, newest first, and Undo of a named row; rows older than 24 hours are gone", async () => {
+  const m = manage();
+  const a = await m.ask("say", { text: "give the watch approvals to Gemini code" });
+  await m.ask("apply", { proposalId: a.proposal!.id });
+  const log = await m.ask("log");
+  assert.equal(log.kind, "log");
+  assert.equal(log.log!.length, 1);
+  assert.equal(log.log![0]!.undoable, true);
+  assert.deepEqual(m.did.filter((d) => d.startsWith("assign")), ["assign:w-1:gemini-code:false", "assign:w-2:gemini-code:false"]);
+  m.did.length = 0;
+  await m.ask("undo", { logId: log.log![0]!.id });
+  assert.deepEqual(m.did, ["assign:w-2:local:false", "assign:w-1:local:false"], "back to the old executor, in reverse");
+  assert.equal((await m.ask("log")).log![0]!.undone, true);
+  m.tick(25 * 3_600_000);
+  assert.deepEqual((await m.ask("log")).log, []);
+});
+
+test("bulk close: a separate confirm is required, the proposal is kept until then, only tasks that have not started are closed, and Undo brings them back", async () => {
+  const m = manage();
+  const a = await m.ask("say", { text: "skip duplicates" });
+  assert.equal(a.proposal!.destructive, true);
+  assert.deepEqual(a.proposal!.actions.map((x) => (x as { taskId: string }).taskId), ["w-4", "w-5"]);
+  assert.match(a.text, /own confirm/);
+  const no = await m.ask("apply", { proposalId: a.proposal!.id });
+  assert.equal(no.kind, "refused");
+  assert.deepEqual(m.did, [], "nothing closed without the confirm");
+  const yes = await m.ask("apply", { proposalId: a.proposal!.id, confirmBulk: true });
+  assert.deepEqual([yes.kind, yes.done], ["applied", 2]);
+  assert.deepEqual(m.did, ["inbox-cancel:w-4", "inbox-cancel:w-5"]);
+  const u = await m.ask("undo");
+  assert.deepEqual([u.kind, u.done], ["undone", 2]);
+  assert.deepEqual(m.extra, ["unskip:w-5", "unskip:w-4"]);
+});
+
+test("a model proposal that closes more than two tasks is a bulk close too", async () => {
+  const many = Array.from({ length: 5 }, (_, i) => task(`s-${i}`, `Old ${i}`, "waiting"));
+  const m = manage({ complete: async () => JSON.stringify({ reply: "closing", actions: [1, 2, 3, 4].map((id) => ({ op: "skip", id })) }) }, many);
+  const a = await m.ask("say", { text: "tidy up please" });
+  assert.equal(a.proposal!.destructive, true);
+  assert.equal((await m.ask("apply", { proposalId: a.proposal!.id })).kind, "refused");
+});
+
+test("status in plain words: today (with low quotas), the quotas per provider, what waits for the owner", async () => {
+  const m = manage({ quotas: async () => [{ name: "Antigravity", state: "low", left: 0.1 }, { name: "Gemini", state: "ok", left: 0.9 }] }, [task("q-1", "Approve push", "needs-approval"), task("q-2", "Fix it", "failed"), task("q-3", "Port", "running")]);
+  assert.match((await m.ask("say", { text: "what are the quotas" })).text, /Antigravity: 10% left\nGemini: 90% left/);
+  assert.match((await m.ask("say", { text: "what waits for me" })).text, /Waiting for your approval \(1\): "Approve push"/);
+  assert.match((await m.ask("say", { text: "status" })).text, /Low quota: Antigravity: 10% left/);
+  assert.deepEqual(m.prompts, [], "none of these used the model");
+});
+
+test("add a task: the model fills title, goal, acceptance, category and size; Apply adds it and sets the category; Undo skips it", async () => {
+  const added: Array<Record<string, unknown>> = [];
+  const m = manage({
+    complete: async () => JSON.stringify({ reply: "new task", actions: [{ op: "add", title: "Fix the login button", goal: "The login button does nothing on the phone", acceptance: "Tapping it signs in", category: "9", size: "S", executor: "gemini-code" }] }),
+    addTask: async (t) => (added.push(t), task("n-1", t.title, "waiting")),
+  });
+  const a = await m.ask("say", { text: "תוסיף משימה לתקן את כפתור ההתחברות" });
+  assert.deepEqual(a.proposal!.actions[0], { op: "add", title: "Fix the login button", goal: "The login button does nothing on the phone", acceptance: "Tapping it signs in", category: "9", size: "S", executor: "gemini-code" });
+  assert.deepEqual(added, [], "a confirm card first");
+  await m.ask("apply", { proposalId: a.proposal!.id });
+  assert.deepEqual(added[0], { title: "Fix the login button", goal: "The login button does nothing on the phone", executor: "gemini-code", acceptance: "Tapping it signs in", size: "S" });
+  assert.deepEqual(m.extra, ["cat:n-1:9"]);
+  await m.ask("undo");
+  assert.deepEqual(m.did, ["inbox-cancel:n-1"]);
+});
+
+test("add a task without a model (or when it fails): a plain card with a category from the words", async () => {
+  const m = manage({ complete: undefined });
+  const a = await m.ask("say", { text: "add a task: fix the hub page" });
+  assert.equal(a.kind, "reply");
+  assert.equal(a.proposal!.actions[0]!.op, "add");
+  assert.equal((a.proposal!.actions[0] as { title: string }).title, "fix the hub page");
+  const bad = manage({ complete: async () => { throw new Error("boom"); } });
+  assert.equal((await bad.ask("say", { text: "add a task: fix the hub page" })).proposal!.actions.length, 1);
+});
+
+test("split with an order: a part that waits for an earlier one says so; Undo skips the parts and brings the original back", async () => {
+  const added: string[] = [];
+  const m = manage({
+    complete: async () => JSON.stringify({ reply: "split", actions: [{ op: "split", id: 3, parts: [{ title: "Find the bug" }, { title: "Fix it", after: 1 }], executor: "local" }] }),
+    addTask: async (t) => (added.push(t.goal), task(`p-${added.length}`, t.title, "waiting")),
+  });
+  const a = await m.ask("say", { text: "split the hub task" });
+  await m.ask("apply", { proposalId: a.proposal!.id });
+  assert.equal(added[0], "Find the bug");
+  assert.match(added[1]!, /Depends on part 1: "Find the bug"/);
+  m.did.length = 0;
+  await m.ask("undo");
+  assert.deepEqual(m.did, ["inbox-cancel:p-1", "inbox-cancel:p-2"]);
+  assert.deepEqual(m.extra, ["unskip:w-3"]);
+});
+
+test("run is applied but cannot be undone: the log row says so", async () => {
+  const m = manage({ complete: async () => JSON.stringify({ reply: "ok", actions: [{ op: "run", id: 1 }] }) }, [task("r-1", "Start me", "waiting")]);
+  const p = (await m.ask("say", { text: "go" })).proposal!;
+  await m.ask("apply", { proposalId: p.id });
+  assert.equal((await m.ask("log")).log![0]!.undoable, false);
+  assert.equal((await m.ask("undo")).kind, "refused");
+});

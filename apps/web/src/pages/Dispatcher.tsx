@@ -10,7 +10,7 @@
  * Works the same on a 390 px phone and over remote (the phone app talks to the PC through the server).
  */
 import { useEffect, useId, useRef, useState } from "react";
-import type { InboxState, InboxTaskView, TaskChatAnswer, TaskChatProposal } from "@kesher/shared";
+import type { InboxState, InboxTaskView, TaskChatAnswer, TaskChatLogRow, TaskChatProposal } from "@kesher/shared";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
@@ -148,6 +148,8 @@ interface ChatLine {
   who: "me" | "pc";
   text: string;
   proposal?: TaskChatProposal;
+  /** The action log of the last 24 hours (each row has Undo while it can be undone). */
+  log?: TaskChatLogRow[];
   /** Whether the proposal was used (applied or cancelled), so its buttons go away. */
   used?: boolean;
   refused?: boolean;
@@ -179,15 +181,15 @@ export function DispatchChat({ s, onClose, onChanged }: { s: InboxState; onClose
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: "end" });
   }, [lines]);
-  const ask = async (body: { op: "say" | "apply" | "cancel" | "status" | "summary"; text?: string; proposalId?: string; lang?: "he" | "en" }) => {
+  const ask = async (body: { op: "say" | "apply" | "cancel" | "status" | "summary" | "undo" | "log"; text?: string; proposalId?: string; confirmBulk?: boolean; logId?: string; lang?: "he" | "en" }) => {
     setSending(true);
     try {
       const a = await api<TaskChatAnswer>("/api/task-inbox/chat", { method: "POST", body: { chatId: chatId(), at: Date.now(), ...body } });
       setLines((ls) => [
         ...ls.map((l) => (l.proposal && (a.proposalId === l.proposal.id || body.proposalId === l.proposal.id) && a.kind !== "refused" ? { ...l, used: true } : l)),
-        { key: a.chatId, who: "pc", text: a.text, ...(a.proposal ? { proposal: a.proposal } : {}), ...(a.kind === "refused" ? { refused: true } : {}) },
+        { key: a.chatId, who: "pc", text: a.kind === "log" ? (a.log?.length ? L("השינויים ב-24 השעות האחרונות:", "Changes of the last 24 hours:") : L("עוד לא בוצעו שינויים.", "No changes yet.")) : a.kind === "undone" ? L(`בוטל (${a.text}).`, `Undone (${a.text}).`) : a.text, ...(a.proposal ? { proposal: a.proposal } : {}), ...(a.log?.length ? { log: a.log } : {}), ...(a.kind === "refused" ? { refused: true } : {}) },
       ]);
-      if (a.kind === "applied") onChanged();
+      if (a.kind === "applied" || a.kind === "undone") onChanged();
       // "What runs now?": the instant line is shown; the small model's short summary follows when it is free.
       if (body.op === "status" && a.kind === "reply") {
         const f = await api<TaskChatAnswer>("/api/task-inbox/chat", { method: "POST", body: { chatId: chatId(), at: Date.now(), op: "summary", lang: body.lang } }).catch(() => undefined);
@@ -215,10 +217,20 @@ export function DispatchChat({ s, onClose, onChanged }: { s: InboxState; onClose
       </div>
       <span className={`tinbox-chip ${paused ? "warn" : ""}`}>◆ {L("מודל קטן על המעבד", "Small model on the CPU")}{paused ? L(" · מושהה בזמן משחק", " · paused while a game runs") : ""}</span>
       <div className="stack grow tinbox-chat-log" role="log" aria-live="polite">
-        {!lines.length && <p className="small muted">{L("בקשו שינוי בתור: \"תעביר את המחקרים ל-GhostCLI\", \"תקדם את בדיקת האבטחה\". שום דבר לא משתנה לפני \"החל\".", "Ask for a change in the queue: \"move the research to GhostCLI\", \"put the security check first\". Nothing changes before Apply.")}</p>}
+        {!lines.length && <p className="small muted">{L("בקשו שינוי: \"תוסיף משימה לתקן X\", \"העבר את משימות השעון לראש\", \"תן את X ל-Gemini קוד\", \"סגור כפילויות\". שום דבר לא משתנה לפני אישור, וכל שינוי ניתן לביטול עד 24 שעות.", "Ask for a change: \"add a task to fix X\", \"move the watch tasks to the top\", \"give X to Gemini code\", \"close duplicates\". Nothing changes before you confirm; every change can be undone for 24 hours.")}</p>}
         {lines.map((l) => (
           <div key={l.key} className={`tinbox-chat-msg ${l.who}${l.refused ? " warn" : ""}`}>
             <p dir="auto">{l.text}</p>
+            {l.log && (
+              <ul className="tinbox-log" aria-label={L("יומן שינויים", "Action log")}>
+                {l.log.map((r) => (
+                  <li key={r.id} dir="auto">
+                    <span className="small muted">{new Date(r.at).toLocaleTimeString(he ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit" })}</span> {r.text}{" "}
+                    {r.undone ? <span className="small muted">{L("בוטל", "Undone")}</span> : r.undoable && <button type="button" className="chip-text" disabled={sending} onClick={() => void ask({ op: "undo", logId: r.id })}>{L("בטל", "Undo")}</button>}
+                  </li>
+                ))}
+              </ul>
+            )}
             {l.proposal && (
               <div className="stack tinbox-proposal" role="group" aria-label={L("שינויים מוצעים", "Proposed changes")}>
                 <b>{L("שינויים מוצעים", "Proposed changes")}</b>
@@ -227,7 +239,7 @@ export function DispatchChat({ s, onClose, onChanged }: { s: InboxState; onClose
                   ? <span className="small muted">{L("הטופל", "Handled")}</span>
                   : (
                     <div className="row wrap">
-                      <button type="button" className="primary" disabled={sending} onClick={() => void ask({ op: "apply", proposalId: l.proposal!.id })}>{L("החל", "Apply")}</button>
+                      <button type="button" className={l.proposal.destructive ? "danger-btn" : "primary"} disabled={sending} onClick={() => void ask({ op: "apply", proposalId: l.proposal!.id, ...(l.proposal!.destructive ? { confirmBulk: true } : {}) })}>{l.proposal.destructive ? L(`אשר סגירה של ${l.proposal.actions.length} משימות`, `Confirm closing ${l.proposal.actions.length} tasks`) : L("החל", "Apply")}</button>
                       <button type="button" disabled={sending} onClick={() => void ask({ op: "cancel", proposalId: l.proposal!.id })}>{L("בטל", "Cancel")}</button>
                       <span className="small muted">{L("שום דבר לא משתנה לפני ההחלה", "Nothing changes before Apply")}</span>
                     </div>
@@ -245,6 +257,16 @@ export function DispatchChat({ s, onClose, onChanged }: { s: InboxState; onClose
           setLines((ls) => [...ls, { key: `me-${Date.now()}`, who: "me", text: L("מה רץ עכשיו?", "What runs now?") }]);
           void ask({ op: "status", lang: he ? "he" : "en" });
         }}>{L("מה רץ עכשיו?", "What runs now?")}</button>
+        {/* These sentences are read by rules on the PC (no model), so the chips work while it is busy or off. */}
+        {([
+          [L("מה מחכה לי?", "What waits for me?"), "what waits for me"],
+          [L("מכסות", "Quotas"), "what are the quotas"],
+          [L("מה תקוע?", "What is stuck?"), "stuck more than a day"],
+        ] as const).map(([label, sentence]) => (
+          <button key={sentence} type="button" className="chip-text" disabled={sending} onClick={() => { setLines((ls) => [...ls, { key: `me-${Date.now()}`, who: "me", text: label }]); void ask({ op: "say", text: sentence }); }}>{label}</button>
+        ))}
+        <button type="button" className="chip-text" disabled={sending} onClick={() => void ask({ op: "log" })}>{L("מה שיניתי?", "What changed?")}</button>
+        <button type="button" className="chip-text" disabled={sending} onClick={() => void ask({ op: "undo" })}>{L("בטל אחרון", "Undo last")}</button>
       </div>
       <form className="row tinbox-chat-send" onSubmit={(e) => (e.preventDefault(), send())}>
         <textarea ref={input} className="grow" rows={1} dir="auto" value={text} maxLength={600} placeholder={L("שאלו או בקשו שינוי בתור…", "Ask, or ask for a change in the queue…")} aria-label={L("הודעה למתזמן", "Message to the dispatcher")}

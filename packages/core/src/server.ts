@@ -95,6 +95,7 @@ import { nextInLineTitle } from "./inbox-runner.js";
 import { answerFromHub, isDangerousReason, userOnlyApproval } from "./hub-approvals.js";
 import { boardCommand } from "./hub-board.js";
 import { agentLabelCommand, inboxCommand } from "./hub-commands.js";
+import type { TaskChatLogEntry } from "./hub-task-chat.js";
 import { ExternalAgents, gitIn } from "./external-agents.js";
 import { ClaudeWorkReader } from "./claude-work.js";
 import { ClaudeStatusReader } from "./claude-status.js";
@@ -1098,6 +1099,16 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     },
     // Another device wrote to the user's Google Drive: pull now (tasks-sync.ts).
     onSync: () => services.tasksSync?.onPing(),
+    // The Task chat's category / order / bring-back changes and its 24-hour action log (hub-task-chat.ts), kept in a file.
+    taskChatEdit: {
+      setCategory: (id, category) => taskInbox.setCategory(id, category),
+      setPriority: (id, priority) => taskInbox.setPriority(id, priority),
+      unskip: (id) => taskInbox.unskip(id),
+      logStore: {
+        load: async () => JSON.parse(await readFile(join(paths.root, "task-chat-log.json"), "utf8")) as TaskChatLogEntry[],
+        save: (rows) => writeFile(join(paths.root, "task-chat-log.json"), JSON.stringify(rows)),
+      },
+    },
     // The hub's Task chat answers with the CPU pool's `chat` model (hub-task-chat.ts); proposals only, applied by the owner.
     taskChat: {
       complete: (messages, o) => {
@@ -1173,6 +1184,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     },
   });
   services.hub = hub;
+  // The `manage_tasks` tool of every chat talks to the same task chat desk as the hub page and the Tasks page.
+  services.taskChat = (ask) => hub.taskChat(ask);
   hubRef.client = hub;
   // Autonomy loop 4/5: the self-check and rollback after an update, and the engine plugins updated at free moments.
   if (!options.worker) {

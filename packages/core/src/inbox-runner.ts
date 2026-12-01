@@ -3732,6 +3732,40 @@ export class TaskInbox {
   }
 
   /**
+   * Sets a task's place weight in the dispatcher's order ("move to the top" = high) and puts the order right again.
+   *
+   * @param id - The task.
+   * @param priority - `high`, `low` or `normal` (normal removes the weight).
+   */
+  async setPriority(id: string, priority: "high" | "normal" | "low"): Promise<InboxTaskView> {
+    await this.load();
+    const t = this.find(id);
+    if (priority === "normal") delete t.priority;
+    else t.priority = priority;
+    await this.save();
+    if (this.dc.on) await this.refreshOrder().catch(() => undefined);
+    return t;
+  }
+
+  /**
+   * Takes a skipped task back to waiting (the task chat's Undo of a skip). Only a task that was skipped, not one that
+   * ended some other way.
+   *
+   * @param id - The task.
+   */
+  async unskip(id: string): Promise<InboxTaskView> {
+    await this.load();
+    const t = this.find(id);
+    if (t.status !== "skipped") throw fail("It is not skipped.", 409);
+    t.status = "waiting";
+    delete t.endedAt;
+    delete t.note;
+    t.resultWritten = false;
+    await this.save();
+    return t;
+  }
+
+  /**
    * Sets a task's category by hand (kept: the guess never overrides it) and puts the order right again.
    *
    * @param id - The task.

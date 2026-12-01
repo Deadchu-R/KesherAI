@@ -196,6 +196,8 @@ export interface KesherServices {
   modelUse?: ModelUse;
   /** The task board self-work shares with Claude. */
   board?: TaskBoard;
+  /** The task chat desk for the `manage_tasks` chat tool (hub-task-chat.ts); set once the hub client exists. */
+  taskChat?: import("./task-manage-tool.js").TaskChatCall;
   /** The link to the Kesher Cloud hub (off until the user turns it on). */
   hub?: HubClient;
   /** Tasks on all your devices: the inbox in the user's Google Drive (tasks-sync.ts; off until turned on). */

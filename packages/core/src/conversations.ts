@@ -42,6 +42,7 @@ import { buildManifest, MEDIA_DEFAULTS } from "./gate/manifest.js";
 import { OFFER_INSTALL_TOOL, offerInstallTool } from "./installables.js";
 import { analyzeChatTool } from "./chat-stats.js";
 import { taskBoardTool } from "./task-board-tool.js";
+import { manageTasksTool } from "./task-manage-tool.js";
 import { modelTurnFor } from "./model-turn.js";
 import { answerInUserLanguage } from "./answer-language.js";
 import { ruleAllows } from "./approval-rules.js";
@@ -348,6 +349,8 @@ export class ConversationManager {
     media.notes.push(...games.notes);
     // Code sessions (self-work among them) share a task board with Claude on this computer.
     if (kind === "code" && this.deps.board) split.push(taskBoardTool(this.deps.board));
+    // Manage the task list by talking, in any chat (the same desk as the hub page's and the Tasks page's task chat).
+    if (this.deps.taskChat) split.push(manageTasksTool(this.deps.taskChat));
     // The task's steps: the session's own `todo` tool (packages/agent), offered only in turns with tools that do work,
     // so its lines are no longer in every chat's prompt (set_steps and its note are gone; old chats still show theirs).
     // "Check my change" (like Claude's browser pane): in a code chat with KesherAI's own browser, look at the result.

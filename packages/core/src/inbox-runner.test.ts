@@ -755,6 +755,12 @@ test("inbox: a task gets a category from its words, a hand-set one wins and is s
     assert.equal((await again.task("r-20261201-01")).category, "0b");
     const auto = await again.setCategory("r-20261201-01", "");
     assert.equal(auto.categoryManual, undefined);
+    // The task chat's "to the top" and its Undo of a skip.
+    assert.equal((await again.setPriority("r-20261201-01", "high")).priority, "high");
+    assert.equal((await again.setPriority("r-20261201-01", "normal")).priority, undefined);
+    await assert.rejects(again.unskip("r-20261201-01"), /not skipped/);
+    await again.skip("r-20261201-01");
+    assert.equal((await again.unskip("r-20261201-01")).status, "waiting");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

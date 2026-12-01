@@ -67,6 +67,8 @@ export interface ConversationDeps {
   unity?: UnityCli;
   /** The task board shared with Claude (self-work). */
   board?: TaskBoard;
+  /** The task chat's desk (hub-task-chat.ts), for the `manage_tasks` tool: manage the task list from any chat. */
+  taskChat?: import("./task-manage-tool.js").TaskChatCall;
   /** The KesherAI Bridge plugin in Unreal: the chat's Blueprint tools (when the editor is connected). */
   unreal?: UnrealBridge;
   /** The Godot editor's link: the chat's Godot tools. */
