@@ -674,6 +674,14 @@ export const KesherConfigSchema = z.object({
       audioCapGb: z.number().min(0.1).max(2000).default(5),
     })
     .prefault({}),
+  /** Coding-session checkpoints (checkpoints.ts): how long they are kept and how much disk they may take. */
+  checkpoints: z
+    .object({
+      retentionDays: z.number().int().min(1).max(365).default(7),
+      /** The whole checkpoints folder, in GB: above it the oldest are removed first. */
+      maxGb: z.number().min(0.5).max(500).default(5),
+    })
+    .prefault({}),
   /** Speech: how the microphone button turns speech into text. */
   /** Meetings in My day. */
   meetings: z

@@ -87,3 +87,11 @@ test("recommend: safe first, sizes from the index, never for vhdx, small and pro
   assert.ok(recs.every((r) => r.he && r.en));
   assert.ok(!recs.some((r) => r.path.endsWith("tiny.exe")), "under the size floor");
 });
+
+test("coding checkpoint stores: safe to delete after 7 days, else a check", () => {
+  const p = "C:\\Users\\me\\.kesher\\checkpoints\\shared\\0123456789abcdef.git";
+  assert.deepEqual([matchRule(p, "dir", E, 10)?.id, matchRule(p, "dir", E, 10)?.risk], ["checkpoint-store-old", "safe"]);
+  assert.deepEqual([matchRule(p, "dir", E, 2)?.id, matchRule(p, "dir", E, 2)?.risk], ["checkpoint-store", "check"]);
+  assert.equal(matchRule(p, "dir", E)?.risk, "check", "age unknown");
+  assert.equal(matchRule("C:\\Users\\me\\.kesher\\checkpoints\\old-chat.git", "dir", E, 30)?.risk, "safe", "a store from before the shared layout");
+});

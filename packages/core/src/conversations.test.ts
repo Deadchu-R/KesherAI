@@ -61,6 +61,9 @@ async function until<T>(fn: () => Promise<T | undefined>, ms = 3000): Promise<T>
   }
 }
 
+// The test machine may have little free space; checkpoints pause below 20 GB free (checkpoints.ts).
+process.env.KESHER_CHECKPOINTS_MIN_FREE_GB = "0";
+
 test("chat conversation: create, send, get the reply, list, rename, delete", async () => {
   const { server } = await setup();
   const app = server.app;

@@ -1,3 +1,4 @@
+import type { Checkpoints } from "./checkpoints.js";
 import { UNTRUSTED_RULE } from "./browser-safety.js";
 import { gateControlTools } from "./control-gate.js";
 import { ControlLog } from "./control-policy.js";
@@ -706,6 +707,11 @@ export class ConversationManager {
   workspaceOf(c: Pick<Conversation, "id" | "kind" | "workspace" | "projectId">): string | undefined {
     if (c.kind !== "code") return join(this.deps.outputsDir, c.id);
     return c.workspace ?? (c.projectId ? this.deps.library.getProject(c.projectId)?.workspace : undefined);
+  }
+
+  /** The coding-session checkpoints (for the disk manager and Settings). */
+  get checkpoints(): Checkpoints | undefined {
+    return this.deps.checkpoints;
   }
 
   /**
@@ -2200,6 +2206,8 @@ export class ConversationManager {
     this.outside.delete(id);
     clearTimeout(this.saveTimers.get(id));
     await this.deps.library.deleteConversation(id);
+    // Its checkpoints (their lists and old stores) go with it.
+    await this.deps.checkpoints?.forget(id).catch(() => undefined);
     if (c?.worktree && worktree !== "keep") await removeSessionWorktree(c.worktree, this.git, worktree === "remove").catch(() => false);
   }
 

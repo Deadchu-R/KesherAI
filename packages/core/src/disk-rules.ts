@@ -154,7 +154,7 @@ export interface DiskRule {
   pattern?: RegExp;
   /** Only this kind of entry. */
   kind?: "dir" | "file";
-  /** File must be at least this many days old (by its modified time). */
+  /** The entry must be at least this many days old (by its modified time; skipped when the age is not known). */
   minAgeDays?: number;
 }
 
@@ -185,6 +185,9 @@ export const DISK_RULES: DiskRule[] = [
   { id: "browser-cache", risk: "safe", action: "clean", kind: "dir", pattern: /\/(chrome|edge|brave|chromium|vivaldi)\/user data\/[^/]+\/(cache|code cache|gpucache|shadercache|grshadercache)$/i, he: "מטמון הדפדפן (תמונות ואתרים שנשמרו). נבנה מחדש בגלישה. ההתחברויות וההיסטוריה לא נפגעות", en: "Browser cache (saved images and sites). Rebuilt while browsing. Sign-ins and history are not touched" },
   { id: "pkg-cache", risk: "safe", action: "clean", kind: "dir", paths: (e) => [pathOf(e).join(e.local, "npm-cache"), pathOf(e).join(e.roaming, "npm-cache"), pathOf(e).join(e.local, "pip", "Cache"), pathOf(e).join(e.local, "NuGet", "v3-cache"), pathOf(e).join(e.home, ".npm", "_cacache"), pathOf(e).join(e.home, ".cache", "pip")], he: "מטמון מנהלי חבילות (npm, pip, NuGet). מורידים מחדש כשצריך", en: "Package manager caches (npm, pip, NuGet). Downloaded again when needed" },
   { id: "unreal-ddc", risk: "safe", action: "clean", kind: "dir", pattern: /\/deriveddatacache$/i, he: "מטמון Unreal (DerivedDataCache). נבנה מחדש, אבל הפתיחה הראשונה של הפרויקט איטית", en: "Unreal's DerivedDataCache. Rebuilt, but the project's first open is slow" },
+  // Coding checkpoints (checkpoints.ts): a store untouched for 7 days is safe to delete (the chat just loses that restore point).
+  { id: "checkpoint-store-old", risk: "safe", action: "delete", kind: "dir", minAgeDays: 7, pattern: /\/\.kesher\/checkpoints\/(shared\/)?[^/]+\.git$/, he: "נקודות שחזור ישנות של צ'אטי קוד (לפחות 7 ימים). נשארות רק לשחזור; KesherAI שומר חדשות", en: "Old coding-chat restore points (at least 7 days). Only needed to restore; KesherAI saves new ones" },
+  { id: "checkpoint-store", risk: "check", action: "quarantine", kind: "dir", pattern: /\/\.kesher\/checkpoints\/(shared\/)?[^/]+\.git$/, he: "נקודות שחזור של צ'אטי קוד. אם נמחק, אי אפשר לחזור לאותן נקודות. נשמר 7 ימים להחזרה", en: "Coding chats' restore points. Once removed, those points cannot be restored. Kept 7 days to undo" },
   { id: "recycle-bin", risk: "check", action: "empty-recycle", kind: "dir", pattern: /\/\$recycle\.bin$/i, he: "סל המיחזור. אלה קבצים שמחקת — בדוק שאין בו משהו שצריך", en: "The Recycle Bin: files you deleted. Check there is nothing you need" },
   { id: "unreal-intermediate", risk: "check", action: "quarantine", kind: "dir", pattern: /\/intermediate$/i, he: "קבצי בנייה זמניים של פרויקט (Unreal Intermediate). נבנים מחדש, אבל הבנייה הבאה ארוכה. נשמר 7 ימים להחזרה", en: "A project's temporary build files (Unreal Intermediate). Rebuilt, but the next build is long. Kept 7 days to undo" },
   { id: "node-modules", risk: "check", action: "quarantine", kind: "dir", pattern: /\/node_modules$/i, he: "תלויות של פרויקט (node_modules). חוזרות עם npm/pnpm install. נשמר 7 ימים להחזרה", en: "A project's dependencies (node_modules). Come back with npm/pnpm install. Kept 7 days to undo" },

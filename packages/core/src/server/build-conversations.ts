@@ -83,6 +83,8 @@ import type { DownloadManager } from "@kesher/downloads";
 import type { ProviderRegistry } from "@kesher/providers";
 import { reportClaudeError } from "../cooldown-handoff.js";
 
+const DAY_MS = 86_400_000;
+
 /** A file's size in bytes, or undefined when it cannot be read (model size per turn compares model files). */
 const fileSize = (path: string): number | undefined => {
   try {
@@ -189,6 +191,19 @@ export function buildConversations(p: ConversationParts): ConversationManager {
       if (engine.status().running) void fetch(`${comfy.status().url}/free`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ unload_models: true, free_memory: true }), signal: AbortSignal.timeout(10_000) }).catch(() => undefined);
     }
   };
+  // Coding-session checkpoints: one shared store per project folder, kept 7 days / 5 GB by default (Settings), none taken
+  // below 20 GB free. The owner is told once when they stop for lack of space.
+  const checkpoints = new Checkpoints(join(paths.root, "checkpoints"), {
+    retentionDays: () => config.checkpoints.retentionDays,
+    maxBytes: () => config.checkpoints.maxGb * 1024 ** 3,
+    // KESHER_CHECKPOINTS_MIN_FREE_GB: for tests and small drives (default 20).
+    minFreeBytes: Number(process.env.KESHER_CHECKPOINTS_MIN_FREE_GB ?? 20) * 1024 ** 3,
+    onLowSpace: () => void notifier.send({ title: "KesherAI", body: "The drive is almost full (under 20 GB free): coding checkpoints are paused until there is space. / הכונן כמעט מלא (פחות מ-20GB פנויים): שמירת נקודות שחזור לצ'אטים של קוד מושהית עד שיתפנה מקום.", phone: true, tags: ["warning"] }).then(() => undefined, () => undefined),
+  });
+  // The retention rules apply once shortly after start (so installing this version frees the old stores by itself), then daily.
+  const tidy = () => void checkpoints.cleanup(() => library.listConversations().map((c) => c.id)).catch(() => undefined);
+  setTimeout(tidy, 60_000).unref();
+  setInterval(tidy, DAY_MS).unref();
   // The gate's model call, for the link reader when the gate itself calls it (the manager gets its gate later).
   const manager: ConversationManager = new ConversationManager({
     ...(p.freeCloud ? { freeCloud: p.freeCloud } : {}),
@@ -199,7 +214,7 @@ export function buildConversations(p: ConversationParts): ConversationManager {
     plugins,
     config,
     outputsDir: join(paths.root, "outputs"),
-    checkpoints: new Checkpoints(join(paths.root, "checkpoints")),
+    checkpoints,
     undoDir: join(paths.root, "undo"),
     personas,
     skills,
