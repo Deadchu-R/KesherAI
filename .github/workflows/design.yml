@@ -1,0 +1,52 @@
+name: Design boards
+
+# Renders every design board (tools/design/scenarios) at computer and 390 px phone width, scrubs the text, and keeps the
+# site (index.html, index.md, boards.json, PNGs, a PDF per category) as an artifact. Then it starts "API docs", which
+# puts the site on GitHub Pages under /design/ next to the landing page and the API reference:
+# https://deadchu-r.github.io/KesherAI/design/ (for outside reviewers, such as Gemini, with no access to the repo).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "tools/design/**"
+      - "apps/web/src/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+# A render takes minutes: a newer push waits for the running one instead of cancelling it.
+concurrency:
+  group: design-boards
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - run: pnpm -w build:packages && pnpm --filter @kesher/web build
+      - run: timeout 300 pnpm exec playwright install --with-deps chromium || pnpm exec playwright install chromium
+      - run: pnpm design:render
+      - run: pip install --quiet img2pdf || true
+      # Fails on an email, a Windows user path or a token in a scenario or the index: nothing is published then.
+      - run: node --conditions=source --import tsx tools/design/publish-site.ts design-site https://deadchu-r.github.io/KesherAI/design
+      - uses: actions/upload-artifact@v4
+        with:
+          name: design-site
+          path: design-site
+          retention-days: 30
+      # The artifact is only picked up by the Pages build: start it.
+      - run: gh workflow run docs.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}

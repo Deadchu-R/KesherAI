@@ -3,12 +3,6 @@ name: API docs
 # Roee's KesherAI landing page with the API reference (typedoc) under /api/, rebuilt after every release (from main: GitHub Pages deploys only from the
 # default branch unless told otherwise). GitHub Pages must be set once to "GitHub Actions" (Settings → Pages → Source).
 on:
-  # The design boards (/design/) are rebuilt when a board or the interface changes, so an outside reader (Gemini) sees them.
-  push:
-    branches: [main]
-    paths:
-      - "tools/design/**"
-      - "apps/web/src/**"
   workflow_run:
     workflows: [Release]
     types: [completed]
@@ -16,17 +10,18 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
     # After a release that succeeded, a change to the boards or the interface on main, or by hand.
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -41,13 +36,6 @@ jobs:
       # typedoc reads each package through the others' built types.
       - run: pnpm -w build:packages
       - run: pnpm docs:api
-      # The design boards: every scenario shot at computer and 390 px phone width, scrubbed, published under /design/.
-      - run: pnpm --filter @kesher/web build
-      - run: timeout 300 pnpm exec playwright install --with-deps chromium || pnpm exec playwright install chromium
-      - run: pnpm design:render
-      - run: pip install --quiet img2pdf || true
-      # The scrub fails the job on an email, a Windows user path or a token; the public pictures are the only output.
-      - run: node --conditions=source --import tsx tools/design/publish-site.ts design-site https://deadchu-r.github.io/KesherAI/design
       # Never publish a personal path or address: stop if the site names one.
       - run: "! grep -rIlP 'C:\\\\Users\\\\|/home/(?!runner/)[a-z]+/|@gmail\\.com' docs/api"
       # roeetal.com/KesherAI is Roee's landing page (in Deadchu-R.github.io/KesherAI); this project site takes over that
@@ -57,11 +45,16 @@ jobs:
           repository: Deadchu-R/Deadchu-R.github.io
           path: landing
           sparse-checkout: KesherAI
-      - run: |
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
           mkdir -p _site
           cp -r landing/KesherAI/. _site/
           cp -r docs/api _site/api
-          cp -r design-site _site/design
+          # The design boards (/design/) come from the last good "Design boards" run (design.yml), which starts this workflow
+          # when it has a new set; without one yet the site simply has no /design/.
+          gh run download --repo "$GITHUB_REPOSITORY" --name design-site --dir _site/design \
+            "$(gh run list --repo "$GITHUB_REPOSITORY" --workflow design.yml --status success --limit 1 --json databaseId --jq '.[0].databaseId')" || echo "no design boards yet"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
