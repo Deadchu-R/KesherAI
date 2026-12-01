@@ -35,6 +35,10 @@ export const AGENT_LIMITS = {
     outboxBytes: 200_000,
     /** Research ids one outbox may report as done by the PC's reader (a report read from an agent's chat). */
     outboxDone: 20,
+    /** A batch pull (`count`, `?n=`): at most this many prompts in one call (Roee, 30.11: fewer approvals and pastes). */
+    batchMax: 5,
+    /** The batch size the Research tab's batch prompts ask for. */
+    batchDefault: 3,
 };
 const LETTERS = "ABCDEFGH";
 const ID = /^[\w-]{1,64}$/;
@@ -101,6 +105,18 @@ export function parseOutbox(x) {
     return { rev: o.rev, at: typeof o.at === "number" && Number.isFinite(o.at) ? o.at : 0, agents: clampAgents(o.agents), leaseHours: clampLeaseHours(o.leaseHours), ending: text(o.ending, AGENT_LIMITS.endingChars), items, ...(done.length ? { done } : {}) };
 }
 /**
+ * The batch size of a pull: a whole number from 1 to {@link AGENT_LIMITS.batchMax}.
+ *
+ * @param x - The `count` argument or the `n` of `?n=` (undefined means 1).
+ * @returns The count, or undefined when `x` is not one.
+ */
+export function batchCount(x) {
+    if (x === undefined || x === null || x === "")
+        return 1;
+    const n = typeof x === "string" && /^\d{1,2}$/.test(x.trim()) ? Number(x.trim()) : x;
+    return typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= AGENT_LIMITS.batchMax ? n : undefined;
+}
+/**
  * The prompt an agent gets: the prompt, the common ending and how to send it back.
  *
  * @param item - The outbox item.
@@ -113,6 +129,48 @@ export function agentPrompt(item, ending, agent) {
         ending,
         `When done, call the KesherAI connector tool kesher_submit_research once with the title exactly "${item.title}", the report, the sources, the tasks, research_id "${item.id}" and agent "${agent}". Then stop.`,
     ].filter(Boolean).join("\n\n");
+}
+/**
+ * One prompt of a batch pull through the connector tool (`kesher_next_research` with `count` above 1): the prompt, the
+ * common ending and the title and id to carry, but no "submit now and stop": the batch is sent once at the end with
+ * `kesher_submit_research({agent, reports: […]})` (research-submit.ts).
+ *
+ * @param item - The outbox item.
+ * @param ending - The common ending.
+ */
+export function agentBatchPrompt(item, ending) {
+    return [
+        item.prompt,
+        ending,
+        `This research's entry in the final reports list: title exactly "${item.title}" and research_id "${item.id}". Write it as its own full report (no merging with the others, no shortening).`,
+    ].filter(Boolean).join("\n\n");
+}
+/**
+ * What a batch pull tells the agent once, before its prompts (the tool's `text`; also the plain-text batch's header).
+ *
+ * @param count - How many prompts the batch holds.
+ * @param agent - The agent's letter.
+ * @param format - "text" (reports written in the chat) or "tool" (one `kesher_submit_research` with `reports`).
+ */
+export function batchHowTo(count, agent, format) {
+    const each = "Do every research below fully and write each as a separate, complete report: no merging, no shortening, no summary instead of a report.";
+    if (format === "text")
+        return `KesherAI research batch for agent ${agent}: ${count} researches. No tool or connector is needed. ${each} Write all of them in this chat, one after another, each starting with its own title line and ${RESEARCH_ID_LINE} line as given below.`;
+    return `${count} researches for agent ${agent}. ${each} When all are done, call kesher_submit_research once with agent "${agent}" and reports: one entry per research (its research_id, the title exactly as given, report_markdown, sources, tasks). Then stop.`;
+}
+/** The text between two prompts of a plain-text batch. */
+const BATCH_SEPARATOR = "\n\n==========\n\n";
+/**
+ * The plain-text pull address's answer for several prompts: the batch header, then each prompt as
+ * {@link agentTextPrompt} makes it (each starts with its own id line), separated by a rule.
+ *
+ * @param items - The leased items, with their text prompts.
+ * @param agent - The agent's letter.
+ */
+export function batchTextPrompt(items, agent) {
+    if (items.length === 1)
+        return items[0].prompt;
+    return [batchHowTo(items.length, agent, "text"), ...items.map((i) => i.prompt)].join(BATCH_SEPARATOR);
 }
 /** The line that names a research in the no-tools pull and in the report written back in the chat. */
 export const RESEARCH_ID_LINE = "KESHER-RESEARCH-ID:";
@@ -157,9 +215,56 @@ export function expireLeases(s, now) {
     return { state: { ...s, leases }, events };
 }
 /**
- * One `kesher_next_research` call. An agent that already holds a live lease gets the same prompt again (it cannot hold
- * two); otherwise it gets the first prompt of the outbox that is neither leased nor done, leased to it for the
- * outbox's lease hours. `{idle: true}` when nothing waits.
+ * One `kesher_next_research` call for up to `count` prompts. The agent's live leases come back first (a repeat call
+ * gets the same prompts again: idempotent), then the first prompts of the outbox that are neither leased nor done, each
+ * leased to it for the outbox's lease hours. An agent holds at most as many leases as it asks for; a lease of this
+ * agent on a prompt no longer in the outbox is let go when it takes a new one. No items when nothing waits.
+ *
+ * @param s - The hub's agent state.
+ * @param agent - The checked agent letter ({@link agentOf}).
+ * @param now - Now (ms).
+ * @param count - How many prompts at most ({@link batchCount}; 1 for the single pull).
+ * @param format - "text" for the plain-text pull address (the report goes into the chat), else the tool's prompt
+ *   (the batch prompt, {@link agentBatchPrompt}, when `count` is above 1).
+ * @returns The new state, the items (empty when idle) and the lease events for the PC.
+ */
+export function pullBatch(s, agent, now, count, format = "tool") {
+    const n = Math.max(1, Math.min(AGENT_LIMITS.batchMax, Math.floor(count)));
+    const promptOf = (i, ending) => (format === "text" ? agentTextPrompt(i, ending, agent) : n > 1 ? agentBatchPrompt(i, ending) : agentPrompt(i, ending, agent));
+    const ex = expireLeases(s, now);
+    const st = ex.state;
+    const events = [...ex.events];
+    const ob = st.outbox;
+    const held = Object.entries(st.leases).filter(([, l]) => l.agent === agent).sort((a, b) => a[1].at - b[1].at);
+    const items = [];
+    for (const [id, l] of held) {
+        const item = ob?.items.find((i) => i.id === id);
+        if (item && items.length < n)
+            items.push({ id, title: item.title, prompt: promptOf(item, ob.ending), until: l.until });
+    }
+    const done = new Set(st.done);
+    const fresh = ob ? ob.items.filter((i) => !st.leases[i.id] && !done.has(i.id)).slice(0, n - items.length) : [];
+    if (!items.length && !fresh.length)
+        return { state: st, items: [], events: [...events, { event: "idle", agent, at: now }] };
+    if (!fresh.length)
+        return { state: st, items, events };
+    const until = now + ob.leaseHours * 3_600_000;
+    const leases = { ...st.leases };
+    // Leases of this agent on prompts no longer in the outbox are let go: it holds only what it was handed now.
+    for (const [id] of held)
+        if (!items.some((i) => i.id === id))
+            delete leases[id];
+    for (const i of fresh) {
+        leases[i.id] = { agent, title: i.title, at: now, until };
+        items.push({ id: i.id, title: i.title, prompt: promptOf(i, ob.ending), until });
+        events.push({ event: "leased", agent, id: i.id, title: i.title, at: now, until });
+    }
+    return { state: { ...st, leases }, items, events };
+}
+/**
+ * One `kesher_next_research` call for one prompt ({@link pullBatch} with a count of 1): an agent that already holds a
+ * live lease gets the same prompt again; otherwise the first prompt that is neither leased nor done. `{idle: true}`
+ * when nothing waits.
  *
  * @param s - The hub's agent state.
  * @param agent - The checked agent letter ({@link agentOf}).
@@ -168,28 +273,8 @@ export function expireLeases(s, now) {
  * @returns The new state, the answer and the lease events for the PC.
  */
 export function pullNext(s, agent, now, format = "tool") {
-    const promptOf = format === "text" ? agentTextPrompt : agentPrompt;
-    const ex = expireLeases(s, now);
-    const st = ex.state;
-    const events = [...ex.events];
-    const ob = st.outbox;
-    const held = Object.entries(st.leases).find(([, l]) => l.agent === agent);
-    if (held && ob) {
-        const item = ob.items.find((i) => i.id === held[0]);
-        if (item)
-            return { state: st, answer: { id: item.id, title: item.title, prompt: promptOf(item, ob.ending, agent), until: held[1].until }, events };
-    }
-    const done = new Set(st.done);
-    const item = ob?.items.find((i) => !st.leases[i.id] && !done.has(i.id));
-    if (!ob || !item)
-        return { state: st, answer: { idle: true }, events: [...events, { event: "idle", agent, at: now }] };
-    const until = now + ob.leaseHours * 3_600_000;
-    const leases = { ...st.leases };
-    // A lease of this agent on a prompt no longer in the outbox is let go: one agent, one lease.
-    if (held)
-        delete leases[held[0]];
-    leases[item.id] = { agent, title: item.title, at: now, until };
-    return { state: { ...st, leases }, answer: { id: item.id, title: item.title, prompt: promptOf(item, ob.ending, agent), until }, events: [...events, { event: "leased", agent, id: item.id, title: item.title, at: now, until }] };
+    const r = pullBatch(s, agent, now, 1, format);
+    return { state: r.state, answer: r.items[0] ?? { idle: true }, events: r.events };
 }
 /**
  * `kesher_submit_research` with a `research_id`: closes the lease and marks the research done. A lease held by another
@@ -314,5 +399,39 @@ export function schedulePrompt(agent) {
         `Each run repeats up to ${AGENT_RUN_PULLS} times: call the KesherAI connector tool kesher_next_research with agent "${agent}".`,
         `If it returns a prompt, do that research fully and submit it with kesher_submit_research (with its research_id and agent "${agent}"), then repeat.`,
         `If it returns idle (the queue is empty), stop at once and reply only "idle".`,
+    ].join(" ");
+}
+/**
+ * The no-tools scheduled action of one agent for a batch ({@link schedulePullPrompt} with `?n=`): one open of the link
+ * gives up to `n` researches, each written as its own full report in the chat (the PC's reader splits them by their id
+ * lines), so one run does several researches.
+ *
+ * @param agent - The agent's letter.
+ * @param url - The agent's pull address ({@link pullUrl}).
+ * @param n - The batch size (default {@link AGENT_LIMITS.batchDefault}).
+ */
+export function scheduleBatchPullPrompt(agent, url, n = AGENT_LIMITS.batchDefault) {
+    const at = AGENT_RUN_HOURS[Math.max(0, LETTERS.indexOf(agent)) % AGENT_RUN_HOURS.length];
+    const count = batchCount(n) ?? AGENT_LIMITS.batchDefault;
+    return [
+        `Schedule this task: run it every day at ${at} (Israel time). Title each chat exactly: KesherAI agent ${agent}.`,
+        `Open this link: ${url}?n=${count} . It gives up to ${count} researches. Do each of them now, thoroughly (many searches, at least 15 sources each), and write each as a separate, WHOLE report here in this chat, one after another, following its format exactly and starting with the lines it gives. No merging, no shortening.`,
+        `If the link says idle, reply only "idle".`,
+    ].join(" ");
+}
+/**
+ * The batch prompt for a manual Gemini chat with the KesherAI connector on: one `kesher_next_research` with `count`,
+ * every research as its own full report, then one `kesher_submit_research` with `reports` (one approval).
+ *
+ * @param agent - The agent's letter.
+ * @param n - The batch size (default {@link AGENT_LIMITS.batchDefault}).
+ */
+export function manualBatchPrompt(agent, n = AGENT_LIMITS.batchDefault) {
+    const count = batchCount(n) ?? AGENT_LIMITS.batchDefault;
+    return [
+        `Call the KesherAI connector tool kesher_next_research with agent "${agent}" and count ${count}.`,
+        `Do every research it returns fully (many searches, at least 15 sources each) and write each as a separate, complete report: no merging, no shortening.`,
+        `When all are done, call kesher_submit_research once with agent "${agent}" and reports: one entry per research with its research_id, the title exactly as given, report_markdown, sources and tasks.`,
+        `If it returns idle, reply only "idle".`,
     ].join(" ");
 }
