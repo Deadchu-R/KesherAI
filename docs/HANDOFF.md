@@ -191,3 +191,11 @@ GitHub: KesherAI signed in through Git Credential Manager (Deadchu-R, 30.11 18:0
 - Downloads at night: only Unity/Unreal packages for the test projects (no programs, no new models).
 - Stop at 70% of Claude usage.
 - Claude is expected to delete what it created and no longer needs on the PC (test chats, test Unity/Unreal projects, temp files) so the disk does not fill (Roee, 29.11 23:59). Save tokens.
+
+## 01.12 afternoon (state for the next chat)
+- Released 0.6.546 (category order for tasks and Antigravity, CRD-style remote, agent overlay) and 0.6.547 (Google + PIN remote, research queue by category, adjustment layers, Unity-like workspace, H.264 remote, watch app, green-screen fix, stale-shell reload). Both installed on the PC.
+- On main, not released yet: whole-drive disk scan with free-space history (0a574e5a); watch-notification + research-closing fixes (helper running).
+- Claude weekly usage hit 82% (cap he approved 80%, resets Thu 04.12). Since 15:24: critical work only (watch notifications, task system synced with Gemini, disk). Everything else → PC agents / Gemini.
+- Disk C: 8 GB free at 15:20 (63 GB in the morning). WSL vhdx 83 GB = Roee's Android mega-emulator side project (on hold) — never delete; offer move to E: (`wsl --manage <distro> --move`), waiting for his word "move".
+- Waiting on Gemini research (top of queue, 0a): full disk manager in PC Health (WizTree-like, admin via one UAC, recommend + fix); "Kesher Companion" separate app (chat like with Claude, runs official Claude Code on his subscription, short sessions, can open/update/repair KesherAI even when it is closed); FreeLLMAPI as a free provider for non-private tasks.
+- Gemini agent C 14:00 scheduled run: no pull seen; asked Roee for a screenshot of the agent C chat.
