@@ -51,7 +51,7 @@ export function connectorTools(ask: ConnectorAsk | undefined): ConnectorTool[] {
     {
       name: "kesher_tasks",
       description: "Lists KesherAI's task inbox: id, title, state, executor, queue place and steps. filter: open (waiting/queued), running, ended, or all (default). Needs \"Claude connector may read and run\" (KesherAI › Settings › Kesher Cloud).",
-      inputSchema: { type: "object", properties: { filter: { type: "string", enum: ["open", "running", "ended", "all"] }, executor: { type: "string", description: "Only this executor's tasks: antigravity, local, opencode, ghostcli, gemini, claude." } }, additionalProperties: false },
+      inputSchema: { type: "object", properties: { filter: { type: "string", enum: ["open", "running", "ended", "all"] }, executor: { type: "string", description: "Only this executor's tasks: antigravity, local, opencode, ghostcli, gemini-code, gemini, claude." } }, additionalProperties: false },
       annotations: READ_ONLY,
       run: (args) => viaDesk(ask, { op: "tasks", filter: args.filter, executor: args.executor }, (a) => tasksText(a.tasks ?? [])),
     },
@@ -82,7 +82,7 @@ export function connectorTools(ask: ConnectorAsk | undefined): ConnectorTool[] {
         properties: {
           taskId: TASK_ID,
           action: { type: "string", enum: [...CONNECTOR_ACTIONS] },
-          to: { type: "string", description: "assign only: antigravity, local, opencode, ghostcli, gemini, claude or claude-code." },
+          to: { type: "string", description: "assign only: antigravity, local, opencode, ghostcli, gemini-code, gemini, claude or claude-code." },
           confirm: { type: "boolean", description: "assign only: yes to stopping a running task (or re-running an ended one) first." },
         },
         required: ["taskId", "action"],

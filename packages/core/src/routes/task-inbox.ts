@@ -163,7 +163,7 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
   app.post<{ Params: { id: string } }>("/api/task-inbox/tasks/:id/stop", async (req) => ({ stopped: await inbox.stop(req.params.id) }));
   app.post<{ Params: { id: string } }>("/api/task-inbox/tasks/:id/skip", async (req, reply) => inbox.skip(req.params.id).catch((e) => failed(reply, e)));
   app.post<{ Params: { id: string }; Body: { to?: string } }>("/api/task-inbox/tasks/:id/reassign", async (req, reply) => {
-    const ALL = ["local", "opus", "antigravity", "gemini", "opencode", "ghostcli", "claude"] as const;
+    const ALL = ["local", "opus", "antigravity", "gemini", "opencode", "ghostcli", "gemini-code", "claude"] as const;
     const to = ALL.find((x) => x === req.body?.to);
     if (!to) return reply.code(400).send({ error: `to is ${ALL.join(", ")}.` });
     return inbox.reassign(req.params.id, to).catch((e) => failed(reply, e));
@@ -273,7 +273,7 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
           if (!Array.isArray(o[k]) || (o[k] as unknown[]).some((x) => !FAILOVER_TARGETS[k].includes(x as never))) throw new Error(`The ${k} fallback order has an executor that is not allowed.`);
           fo[k] = cleanFailoverOrder(k, o[k]);
         }
-        cur.failover = { enabled: fo.enabled, moveManual: fo.moveManual, code: cleanFailoverOrder("code", fo.code) as Array<"ghostcli" | "opencode" | "antigravity" | "local">, research: cleanFailoverOrder("research", fo.research) as Array<"gemini" | "ghostcli" | "antigravity"> };
+        cur.failover = { enabled: fo.enabled, moveManual: fo.moveManual, code: cleanFailoverOrder("code", fo.code) as Array<"ghostcli" | "opencode" | "gemini-code" | "antigravity" | "local">, research: cleanFailoverOrder("research", fo.research) as Array<"gemini" | "ghostcli" | "antigravity"> };
       }
       // Settings › Task inbox › Dispatcher (dispatch-order.ts): on/off and how much it tries executors with few runs (0-1).
       if (b.dispatch && typeof b.dispatch === "object") {
@@ -328,6 +328,24 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
           gc.models = [...new Set(list)];
         }
         cur.ghostcli = gc;
+      }
+      // Gemini code (Settings › Task inbox card): on/off, the daily cap, the Flash model (a `gemini/…` id), whether tasks may go to the free tier.
+      if (b.geminiCode && typeof b.geminiCode === "object") {
+        const o = b.geminiCode as Record<string, unknown>;
+        const gm = { ...cur.geminiCode };
+        if (typeof o.enabled === "boolean") gm.enabled = o.enabled;
+        if (typeof o.freeTrainingOk === "boolean") gm.freeTrainingOk = o.freeTrainingOk;
+        if (o.dailyCap !== undefined) {
+          const n = Number(o.dailyCap);
+          if (!Number.isInteger(n) || n < 0 || n > 500) throw new Error("The Gemini code daily limit must be 0–500.");
+          gm.dailyCap = n;
+        }
+        if (o.model !== undefined) {
+          const m = String(o.model).trim();
+          if (!/^gemini\/[\w.:-]{1,100}$/.test(m)) throw new Error("Pick a Gemini model (gemini/…).");
+          gm.model = m;
+        }
+        cur.geminiCode = gm as typeof cur.geminiCode;
       }
       // Claude Code (Settings › Task inbox card): on/off, Run tap per task, the daily cap, the two quota thresholds, the model.
       if (b.claude && typeof b.claude === "object") {

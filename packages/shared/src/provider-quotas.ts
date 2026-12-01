@@ -10,11 +10,11 @@
  * Pure (no I/O), so it runs on the PC, in the hub page and in tests alike.
  */
 import type { ClaudeState } from "./claude-code.js";
-import type { AntigravityQuota, FreeProviderState, InboxExecutor, OpencodeState, RelayReport } from "./task-inbox.js";
+import type { AntigravityQuota, FreeProviderState, GeminiCodeState, InboxExecutor, OpencodeState, RelayReport } from "./task-inbox.js";
 import { EXECUTOR_NAMES } from "./quota-failover.js";
 
 /** Which family a row belongs to: picks its icon on the page (the same as the Tasks tab's agent chips). */
-export type QuotaKind = "antigravity" | "ghostcli" | "opencode" | "gemini" | "free" | "local" | "claude";
+export type QuotaKind = "antigravity" | "ghostcli" | "opencode" | "gemini" | "gemini-code" | "free" | "local" | "claude";
 
 /** A row's overall state: room left, under a fifth left, used up (or blocked), switched off / not set up, or unknown. */
 export type QuotaState = "ok" | "low" | "out" | "off" | "unknown";
@@ -88,6 +88,9 @@ export interface ProviderQuotaInput {
     opencode?: OpencodeState;
     /** OpenCode Go's daily task cap (InboxSettings.opencode.dailyCap). */
     opencodeDailyCap?: number;
+    /** Gemini code (the free key as a code executor): its count and cooldown, and its daily cap. */
+    geminiCode?: GeminiCodeState;
+    geminiCodeDailyCap?: number;
     claude?: ClaudeState;
     free?: FreeProviderState[];
     /** Antigravity's plan ran out (InboxState.quota): back after `until`. */
@@ -211,6 +214,15 @@ export function buildProviderQuotas(input: ProviderQuotaInput): ProviderQuota[] 
     out.push({ id: "opencode", kind: "opencode", group: "tasks", name: "OpenCode Go", state: !oc.ready ? "off" : until ? "out" : stateOf([bar]), bars: [bar], ...(until ? { until } : {}), readAt: now });
   } else out.push({ id: "opencode", kind: "opencode", group: "tasks", name: "OpenCode Go", state: "unknown", bars: [] });
 
+  // Gemini code: today's tasks against its cap; blocked after a 429 or a quota error on the free key.
+  const gcode = inbox.geminiCode;
+  if (gcode) {
+    const cap = inbox.geminiCodeDailyCap;
+    const until = later(gcode.until);
+    const bar: QuotaBar = { label: "day", used: gcode.used, ...(cap ? { limit: cap } : {}), ...(cap && gcode.used >= cap ? { resetAt: nextUtcDay(now) } : {}) };
+    out.push({ id: "gemini-code", kind: "gemini-code", group: "tasks", name: EXECUTOR_NAMES["gemini-code"], state: !gcode.ready ? "off" : until ? "out" : stateOf([bar]), bars: [bar], ...(until ? { until } : {}), readAt: now });
+  }
+
   // The inbox's free services (Gemini's free key first): today's requests against the day's limit when it is known.
   const free = inbox.free ?? [];
   const gemini = free.find((f) => f.id === "gemini");
@@ -261,7 +273,7 @@ export function buildProviderQuotas(input: ProviderQuotaInput): ProviderQuota[] 
   return out.slice(0, QUOTA_LIMITS.items);
 }
 
-const KINDS: readonly QuotaKind[] = ["antigravity", "ghostcli", "opencode", "gemini", "free", "local", "claude"];
+const KINDS: readonly QuotaKind[] = ["antigravity", "ghostcli", "opencode", "gemini", "gemini-code", "free", "local", "claude"];
 const STATES: readonly QuotaState[] = ["ok", "low", "out", "off", "unknown"];
 const OFF_WHY: readonly QuotaOffWhy[] = ["not-installed", "signed-out", "api-key"];
 const ID = /^[\w-]{1,64}$/;

@@ -16,7 +16,7 @@ import type { ClaudeSettings, ClaudeState } from "./claude-code.js";
  * `claude`: a code task for Claude Code on this PC (claude-code.ts), signed in with the user's own subscription; it
  * waits for the user's Run tap by default. Never picked by `auto` (it spends the same limits as the Claude app).
  */
-export type InboxExecutor = "auto" | "antigravity" | "local" | "opus" | "gemini" | "opencode" | "ghostcli" | "claude";
+export type InboxExecutor = "auto" | "antigravity" | "local" | "opus" | "gemini" | "opencode" | "ghostcli" | "gemini-code" | "claude";
 
 /** How big a task is (research reports' "Size S/M/L"; picks the OpenCode Go model). */
 export type InboxSize = "S" | "M" | "L";
@@ -80,6 +80,39 @@ export interface GhostcliSettings {
 
 /** GhostCLI's defaults: on, 30 tasks a day, the relay's own best-first order, only at its good hours. */
 export const GHOSTCLI_DEFAULTS: GhostcliSettings = { enabled: true, dailyCap: 30, models: [], goodHoursOnly: true };
+
+/**
+ * Settings > Task inbox > Gemini code (config `taskInbox.geminiCode`): the user's free AI Studio Gemini key (the one the
+ * research route already uses) as a code executor, to save Claude's tokens. It runs like OpenCode Go (own worktree and
+ * branch, allowed paths, checks, merge request) on one Gemini Flash model. Only small and medium tasks without sensitive
+ * content: the free tier may train on prompts, so a task must pass {@link safeForTrainingProvider}.
+ */
+export interface GeminiCodeSettings {
+  /** Off: no task runs on Gemini code. */
+  enabled: boolean;
+  /** The model (`gemini/<id>`, a Gemini Flash model); a Flash model by default. */
+  model: string;
+  /** Gemini code tasks a day (the free key's own daily limit is the real ceiling). */
+  dailyCap: number;
+  /** Allow tasks to go to the free tier although it may train on prompts (only low-risk, non-security tasks). Default on. */
+  freeTrainingOk?: boolean;
+}
+
+/** Gemini code's defaults: on, a current Flash model, 30 tasks a day, training allowed for safe tasks. */
+export const GEMINI_CODE_DEFAULTS: GeminiCodeSettings = { enabled: true, model: "gemini/gemini-2.5-flash", dailyCap: 30, freeTrainingOk: true };
+
+/** Task sizes Gemini code takes (the free key's small context and request limits). */
+export const GEMINI_CODE_SIZES: readonly string[] = ["S", "M"];
+
+/** Gemini code's state for its settings card and the queue. */
+export interface GeminiCodeState {
+  /** The "gemini" connection exists with a key. */
+  ready: boolean;
+  /** Tasks started today (UTC). */
+  used: number;
+  /** The model is cooling down after a 429 or a quota error: no task starts before this (ms since epoch). */
+  until?: number;
+}
 
 /** GhostCLI's state for its settings card and the queue (like {@link OpencodeState}, counted on its own). */
 export interface GhostcliState {
@@ -343,12 +376,13 @@ const SECURITY_WORDS = /\b(security|secure|vulnerab\w*|exploit\w*|passwords?|tok
  * files; the caller also runs the privacy scan on the prompt it sends.
  *
  * @param t - The task (its limits and text).
+ * @param sizes - The sizes the service takes (default S only; Gemini code also takes M).
  * @returns `ok`, or `why` (English) it must stay with the other free options.
  */
-export function safeForTrainingProvider(t: { kind?: string; risk?: string; size?: string; allowedPaths?: readonly string[]; forbiddenPaths?: readonly string[]; title?: string; goal?: string; readFirst?: string; acceptance?: string; outOfScope?: string }): { ok: boolean; why?: string } {
+export function safeForTrainingProvider(t: { kind?: string; risk?: string; size?: string; allowedPaths?: readonly string[]; forbiddenPaths?: readonly string[]; title?: string; goal?: string; readFirst?: string; acceptance?: string; outOfScope?: string }, sizes: readonly string[] = ["S"]): { ok: boolean; why?: string } {
   if (t.kind === "research") return { ok: false, why: "research and report tasks stay off training services" };
   if (t.risk !== "low") return { ok: false, why: "only low-risk tasks go to services that may train" };
-  if (t.size !== "S") return { ok: false, why: "only small (S) tasks go to services that may train" };
+  if (!sizes.includes(t.size ?? "")) return { ok: false, why: sizes.length === 1 && sizes[0] === "S" ? "only small (S) tasks go to services that may train" : `only ${sizes.join("/")} tasks go to this service that may train` };
   const paths = t.allowedPaths ?? [];
   if (!paths.length) return { ok: false, why: "the task has no path limit" };
   const bad = paths.find((g) => SECURITY_PATH.test(g) || /^\.github(\/|$)|(^|\/)\.env/.test(g) || UNLIMITED_PATH.test(g));
@@ -638,7 +672,7 @@ export interface InboxTaskView extends InboxTaskSpec {
 }
 
 /** Where a continuation may go (task-handoff.ts): a failover target, or Claude's own Opus agent (security-sensitive or L work only). */
-export type HandoffTarget = "ghostcli" | "opencode" | "antigravity" | "local" | "gemini" | "opus";
+export type HandoffTarget = "ghostcli" | "opencode" | "gemini-code" | "antigravity" | "local" | "gemini" | "opus";
 
 /** One run in a task's chain (the task page shows them in order). */
 export interface HandoffStep {
@@ -712,6 +746,8 @@ export interface InboxSettings {
   opencode?: OpencodeSettings;
   /** GhostCLI: the flat-rate relay, its own executor (absent: the defaults, GHOSTCLI_DEFAULTS). */
   ghostcli?: GhostcliSettings;
+  /** Gemini code: the free Gemini key as a code executor (absent: the defaults, GEMINI_CODE_DEFAULTS). */
+  geminiCode?: GeminiCodeSettings;
   /** Claude Code on this PC (absent: the defaults, CLAUDE_DEFAULTS). */
   claude?: ClaudeSettings;
   /** When a quota runs out: move waiting tasks to an executor with quota left (absent: FAILOVER_DEFAULTS). */
@@ -1073,6 +1109,8 @@ export interface InboxState {
   opencode?: OpencodeState;
   /** GhostCLI now: its connection, today's count, its models and cooldowns (its own executor). */
   ghostcli?: GhostcliState;
+  /** Gemini code now: its key, today's count and its cooldown. */
+  geminiCode?: GeminiCodeState;
   /** The relay's trial report (GhostCLI), once it ran a task. */
   relay?: RelayReport;
   /** Antigravity's quota as read on the PC (antigravity-quota.ts), when Antigravity runs. */

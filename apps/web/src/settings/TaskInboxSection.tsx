@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CLAUDE_DEFAULTS, cleanFailoverOrder, FAILOVER_DEFAULTS, type FailoverTarget, GHOSTCLI_DEFAULTS, OPENCODE_DEFAULTS, OPENCODE_MONTHLY_REQUESTS, opencodeModelName, type InboxState } from "@kesher/shared";
+import { CLAUDE_DEFAULTS, cleanFailoverOrder, FAILOVER_DEFAULTS, type FailoverTarget, GEMINI_CODE_DEFAULTS, GHOSTCLI_DEFAULTS, OPENCODE_DEFAULTS, OPENCODE_MONTHLY_REQUESTS, opencodeModelName, type InboxState } from "@kesher/shared";
 import { ClaudeQuotaLine, claudeWhen } from "../ClaudeCodeCard";
 import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
@@ -158,6 +158,45 @@ function GhostcliSettings({ s, put }: { s: InboxState; put: (body: Record<string
 }
 
 /**
+ * Settings → Task inbox → Gemini code: the free AI Studio Gemini key as a code executor (S/M tasks without sensitive
+ * content). On/off, the daily limit with today's count, the Flash model, and whether tasks may go to the free tier
+ * (which may train on prompts). Shows when its model is blocked after "too many requests". Works from the phone.
+ *
+ * @param p - The inbox's state and the settings writer.
+ */
+function GeminiCodeSettings({ s, put }: { s: InboxState; put: (body: Record<string, unknown>) => void }) {
+  const c = { ...GEMINI_CODE_DEFAULTS, ...s.settings.geminiCode };
+  const st = s.geminiCode;
+  const set = (v: Record<string, unknown>) => put({ geminiCode: v });
+  const hhmm = (ms: number) => new Date(ms).toLocaleTimeString(getLocale() === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
+  return (
+    <div className="stack tinbox-gcli">
+      <div className="row">
+        <h3 className="grow">✧ {L("Gemini קוד", "Gemini code")}</h3>
+        <label className="row small"><input type="checkbox" checked={c.enabled} onChange={(e) => set({ enabled: e.target.checked })} /> {L("פעיל", "On")}</label>
+      </div>
+      <p className="small muted">{L("מפתח ה-Gemini החינמי שלך מריץ גם משימות קוד קטנות ובינוניות (S/M) בלי מידע רגיש, כדי לחסוך ב-Claude. המפתח נשאר בחיבורים ולא נכתב לשום קובץ.", "Your free Gemini key also runs small and medium (S/M) code tasks without sensitive content, to save Claude. The key stays in Connections and is never written to a file.")}</p>
+      {st && !st.ready && <p className="small tinbox-err">{L("אין חיבור Gemini עם מפתח: הוסף אותו בהגדרות › חיבורים.", "No Gemini connection with a key: add it in Settings › Connections.")}</p>}
+      {st?.until && <p className="small tinbox-err">⏸ {L(`המכסה החינמית מלאה עד ${hhmm(st.until)}`, `The free limit is reached until ${hhmm(st.until)}`)}</p>}
+      <label className="row wrap small">
+        <span className="grow">{L(`סף יומי (היום ${st?.used ?? 0})`, `Daily limit (today ${st?.used ?? 0})`)}</span>
+        <select value={c.dailyCap} disabled={!c.enabled} onChange={(e) => set({ dailyCap: Number(e.target.value) })} aria-label={L("סף יומי ל-Gemini קוד", "Gemini code daily limit")}>
+          {[...new Set([10, 20, 30, 50, 100, c.dailyCap])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+      </label>
+      <label className="row wrap small">
+        <span className="grow">{L("מודל (Flash)", "Model (Flash)")}</span>
+        <input dir="ltr" defaultValue={c.model} maxLength={120} disabled={!c.enabled} aria-label={L("מודל Gemini קוד", "Gemini code model")} onBlur={(e) => e.target.value.trim() !== c.model && /^gemini\/[\w.:-]+$/.test(e.target.value.trim()) && set({ model: e.target.value.trim() })} />
+      </label>
+      <label className="row wrap small">
+        <input type="checkbox" checked={c.freeTrainingOk !== false} disabled={!c.enabled} onChange={(e) => set({ freeTrainingOk: e.target.checked })} />
+        <span className="grow">{L("לאפשר שליחה לשכבה החינמית (עלולה לאמן על הבקשות): רק משימות בסיכון נמוך שאינן אבטחה", "Allow the free tier (it may train on prompts): only low-risk, non-security tasks")}</span>
+      </label>
+    </div>
+  );
+}
+
+/**
  * Settings → Task inbox → Claude Code: Claude Code on this PC with the user's own subscription (the same limits as
  * the Claude app). On/off, a Run tap per task (default on), the daily limit with today's count, the 5-hour and weekly
  * thresholds above which no task starts until the reset, and the model. Works from the phone.
@@ -208,6 +247,7 @@ const TARGET_NAME: Record<FailoverTarget, () => string> = {
   antigravity: () => L("✦ Antigravity (ממתין להפעלה שלך)", "✦ Antigravity (waits for your Run)"),
   local: () => L("◆ מודל מקומי (משימות S)", "◆ Local model (S tasks)"),
   gemini: () => L("✧ Gemini (מפתח חינמי)", "✧ Gemini (free key)"),
+  "gemini-code": () => L("✧ Gemini קוד (מפתח חינמי, S/M)", "✧ Gemini code (free key, S/M)"),
 };
 
 /**
@@ -348,6 +388,7 @@ export function TaskInboxSection() {
       <OpencodeSettings s={s} put={put} />
 
       <GhostcliSettings s={s} put={put} />
+      <GeminiCodeSettings s={s} put={put} />
 
       <GhostCliHours s={s} put={put} />
       <GhostCliTrialCard s={s} />

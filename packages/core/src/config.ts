@@ -324,6 +324,17 @@ export const KesherConfigSchema = z.object({
           hours: z.array(z.number().int().min(0).max(7)).max(8).optional(),
         })
         .prefault({}),
+      // Gemini code (inbox-runner.ts): the free AI Studio Gemini key as a code executor for S/M tasks without sensitive content.
+      geminiCode: z
+        .object({
+          enabled: z.boolean().default(true),
+          // A Gemini Flash model of the "gemini" connection (`gemini/<id>`).
+          model: z.string().regex(/^gemini\/[\w.:-]+$/).max(120).default("gemini/gemini-2.5-flash"),
+          dailyCap: z.number().int().min(0).max(500).default(30),
+          // The free tier may train on prompts: only low-risk non-security tasks go there; off stops them.
+          freeTrainingOk: z.boolean().default(true),
+        })
+        .prefault({}),
       // Claude Code on this PC (claude-exec.ts): the user's own subscription; Run tap per task by default.
       claude: z
         .object({
@@ -340,7 +351,7 @@ export const KesherConfigSchema = z.object({
         .object({
           enabled: z.boolean().default(true),
           moveManual: z.boolean().default(true),
-          code: z.array(z.enum(["ghostcli", "opencode", "antigravity", "local"])).max(4).optional(),
+          code: z.array(z.enum(["ghostcli", "opencode", "gemini-code", "antigravity", "local"])).max(5).optional(),
           research: z.array(z.enum(["gemini", "ghostcli", "antigravity"])).max(3).optional(),
         })
         .optional(),

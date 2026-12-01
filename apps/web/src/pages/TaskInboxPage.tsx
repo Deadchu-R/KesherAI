@@ -123,7 +123,7 @@ function StepsMeter({ t, run, card }: { t: InboxTaskView; run?: RunView | undefi
 function statusChip(t: InboxTaskView): { text: string; cls: string } {
   const step = t.plan?.length ? ` · ${L("שלב", "step")} ${Math.min(t.plan.filter((p) => p.status === "completed").length + 1, t.plan.length)}/${t.plan.length}` : "";
   const m: Record<InboxStatus, [string, string, string]> = {
-    waiting: [t.runBy === "antigravity" || (t.runBy === "claude" && t.runAsk) ? 'ממתין ל"הפעל"' : t.runBy === "opencode" ? "ממתין ל-OpenCode Go" : t.runBy === "ghostcli" ? "ממתין ל-GhostCLI" : t.runBy === "claude" ? "ממתין ל-Claude Code" : "ממתין", t.runBy === "antigravity" || (t.runBy === "claude" && t.runAsk) ? "Waiting for Run" : t.runBy === "opencode" ? "Waiting for OpenCode Go" : t.runBy === "ghostcli" ? "Waiting for GhostCLI" : t.runBy === "claude" ? "Waiting for Claude Code" : "Waiting", ""],
+    waiting: [t.runBy === "antigravity" || (t.runBy === "claude" && t.runAsk) ? 'ממתין ל"הפעל"' : t.runBy === "opencode" ? "ממתין ל-OpenCode Go" : t.runBy === "ghostcli" ? "ממתין ל-GhostCLI" : t.runBy === "gemini-code" ? "ממתין ל-Gemini קוד" : t.runBy === "claude" ? "ממתין ל-Claude Code" : "ממתין", t.runBy === "antigravity" || (t.runBy === "claude" && t.runAsk) ? "Waiting for Run" : t.runBy === "opencode" ? "Waiting for OpenCode Go" : t.runBy === "ghostcli" ? "Waiting for GhostCLI" : t.runBy === "gemini-code" ? "Waiting for Gemini code" : t.runBy === "claude" ? "Waiting for Claude Code" : "Waiting", ""],
     queued: [t.runBy === "opus" ? "בתור" : t.boardState === "claimed" ? "הסוכן המקומי עובד עליה" : "ממתין לסוכן המקומי", t.runBy === "opus" ? "Queued" : t.boardState === "claimed" ? "The local agent is on it" : "Waiting for the local agent", t.boardState === "claimed" ? "run" : ""],
     running: [`רץ${step}`, `Running${step}`, "run"],
     "needs-approval": ["🔔 צריך אישור", "🔔 Needs approval", "ask"],
@@ -148,6 +148,7 @@ function executorChip(runBy: InboxTaskView["runBy"], kind?: InboxTaskView["kind"
   if (runBy === "antigravity") return { text: "✦ Antigravity", cls: "agy" };
   if (runBy === "opencode") return { text: "◈ OpenCode Go", cls: "ocgo" };
   if (runBy === "ghostcli") return { text: kind === "research" ? L("👻 GhostCLI · מחקר", "👻 GhostCLI · research") : "👻 GhostCLI", cls: "gcli" };
+  if (runBy === "gemini-code") return { text: L("✧ Gemini קוד", "✧ Gemini code"), cls: "local" };
   if (runBy === "claude") return { text: "✳ Claude Code", cls: "claude" };
   if (runBy === "local") return { text: L("◆ מודל מקומי", "◆ Local model"), cls: "local" };
   return { text: L("✷ סוכן Opus", "✷ Opus agent"), cls: "opus" };
@@ -651,6 +652,7 @@ function AddTask({ onDone }: { onDone: () => void }) {
             <option value="local">{L("◆ מודל מקומי", "◆ Local model")}</option>
             <option value="opencode">◈ OpenCode Go</option>
             <option value="ghostcli">👻 GhostCLI</option>
+            <option value="gemini-code">{L("✧ Gemini קוד (חינמי)", "✧ Gemini code (free)")}</option>
             <option value="claude">✳ Claude Code</option>
             <option value="opus">{L("✷ סוכן Opus", "✷ Opus agent")}</option>
           </select>

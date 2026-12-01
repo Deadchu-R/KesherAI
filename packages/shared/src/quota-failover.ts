@@ -18,7 +18,7 @@
 import type { InboxExecutor, InboxKind, InboxStatus } from "./task-inbox.js";
 
 /** An executor a task may move to when its own is out of quota. */
-export type FailoverTarget = "ghostcli" | "opencode" | "antigravity" | "local" | "gemini";
+export type FailoverTarget = "ghostcli" | "opencode" | "antigravity" | "local" | "gemini" | "gemini-code";
 
 /** Settings › Task inbox › "When a quota runs out" (config `taskInbox.failover`). */
 export interface FailoverSettings {
@@ -34,12 +34,12 @@ export interface FailoverSettings {
 
 /** Which executors may take each kind (anything else in a saved order is dropped). */
 export const FAILOVER_TARGETS: Readonly<Record<InboxKind, readonly FailoverTarget[]>> = {
-  code: ["ghostcli", "opencode", "antigravity", "local"],
+  code: ["ghostcli", "opencode", "gemini-code", "antigravity", "local"],
   research: ["gemini", "ghostcli", "antigravity"],
 };
 
 /**
- * The defaults (Roee, 27.11): code GhostCLI → OpenCode Go (its free models first, inside its own runner) → Antigravity
+ * The defaults (Roee, 27.11): code GhostCLI → OpenCode Go (its free models first, inside its own runner) → Gemini code (the free key, S/M, safe tasks) → Antigravity
  * (waits for the Run tap) → the local model for small tasks; research Gemini → GhostCLI → Antigravity.
  */
 export const FAILOVER_DEFAULTS: FailoverSettings = { enabled: true, moveManual: true, code: [...FAILOVER_TARGETS.code], research: [...FAILOVER_TARGETS.research] };
@@ -70,6 +70,8 @@ export interface ExecutorRoom {
   relay?: boolean;
   /** A service that may train on prompts (the free Gemini key): only tasks that are safe to send there. */
   training?: boolean;
+  /** The largest task it takes (Gemini code: M); bigger ones never go there. */
+  maxSize?: "S" | "M";
   /** Using it now would cost money beyond what the user already pays: never picked. */
   extraCost?: boolean;
   /** How much of today's allowance is left, 0 to 1 (unknown: absent). The target with the most left is picked first. */
@@ -133,6 +135,7 @@ export function failoverBlock(t: FailoverTask, to: FailoverTarget, room: Executo
   if (t.sensitive && to !== "antigravity") return "a security-sensitive task goes only to Antigravity";
   if (room.relay && !t.relayOk) return "not safe for a relay";
   if (room.training && !t.trainOk) return "not safe for a service that may train";
+  if (room.maxSize && (t.size === "L" || (room.maxSize === "S" && t.size !== "S"))) return `${to} takes only ${room.maxSize === "S" ? "small" : "small and medium"} tasks`;
   if (to === "local" && (t.size !== "S" || t.risk !== "low")) return "the local model takes only small low-risk tasks";
   // Big work stays off OpenCode Go (Roee, 21.11: L tasks go to Antigravity, or to GhostCLI when safe).
   if (to === "opencode" && t.size === "L") return "L tasks stay off OpenCode Go";
@@ -248,6 +251,7 @@ export const EXECUTOR_NAMES: Readonly<Record<Exclude<InboxExecutor, "auto">, str
   ghostcli: "GhostCLI",
   opencode: "OpenCode Go",
   gemini: "Gemini",
+  "gemini-code": "Gemini code",
   local: "Local model",
   claude: "Claude Code",
   opus: "Claude Opus",

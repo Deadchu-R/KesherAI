@@ -382,7 +382,7 @@ export const inboxRunId = (taskId: string): string => `in-${taskId.replace(/[^\w
 export function inboxSnapshot(t: InboxTaskView, ask: InboxRunAsk | undefined, inboxAsks: string): RunSnapshot | undefined {
   // OpenCode Go's, GhostCLI's and Claude Code's tasks show too (Roee wants to see them take tasks): as the inbox's own
   // runs, with their model ("GhostCLI · claude-opus-5-5").
-  if (t.runBy !== "antigravity" && t.runBy !== "opencode" && t.runBy !== "ghostcli" && t.runBy !== "claude") return undefined;
+  if (t.runBy !== "antigravity" && t.runBy !== "opencode" && t.runBy !== "ghostcli" && t.runBy !== "gemini-code" && t.runBy !== "claude") return undefined;
   const state = (
     {
       waiting: ask ? "waiting" : "queued",

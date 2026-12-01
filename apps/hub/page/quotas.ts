@@ -17,7 +17,7 @@ export interface QuotasView {
 }
 
 /** The same icons as the Tasks tab's agent chips (work.ts). */
-const ICON: Record<QuotaKind, string> = { antigravity: "✦", gemini: "✧", opencode: "◈", ghostcli: "👻", local: "◆", claude: "✷", free: "☁" };
+const ICON: Record<QuotaKind, string> = { antigravity: "✦", gemini: "✧", "gemini-code": "✧", opencode: "◈", ghostcli: "👻", local: "◆", claude: "✷", free: "☁" };
 const STATE: Record<QuotaState, [string, string, string]> = {
   ok: ["יש מכסה", "Available", "t-ok"],
   low: ["נמוך", "Low", "t-wait"],

@@ -74,7 +74,7 @@ export async function agentOverlayRoutes(app: FastifyInstance, s: KesherServices
   });
 }
 
-const NAMES: Record<string, string> = { antigravity: "Antigravity", gemini: "Gemini", opencode: "OpenCode", ghostcli: "GhostCLI", claude: "Claude", opus: "Claude", local: "המודל המקומי" };
+const NAMES: Record<string, string> = { antigravity: "Antigravity", gemini: "Gemini", opencode: "OpenCode", ghostcli: "GhostCLI", "gemini-code": "Gemini code", claude: "Claude", opus: "Claude", local: "המודל המקומי" };
 /** A short executor name for the overlay. */
 function executorName(runBy: string): string {
   return NAMES[runBy] ?? runBy;

@@ -34,7 +34,7 @@ export const INBOX_DEFAULTS: InboxSettings = {
   gpuBusyPercent: 40,
 };
 
-const EXECUTORS = new Set<InboxExecutor>(["auto", "antigravity", "local", "opus", "gemini", "opencode", "ghostcli", "claude"]);
+const EXECUTORS = new Set<InboxExecutor>(["auto", "antigravity", "local", "opus", "gemini", "opencode", "ghostcli", "gemini-code", "claude"]);
 const RISKS = new Set<InboxRisk>(["low", "medium", "high"]);
 const FROM = new Set<InboxFrom>(["claude", "roee", "self-work", "hub", "device"]);
 /** The biggest task file read (bigger ones are refused, not cut). */
@@ -112,7 +112,7 @@ export function slugOf(text: string): string {
  * @param partial - Unfinished work.
  */
 export function branchFor(spec: Pick<InboxTaskSpec, "id" | "title">, runBy: Exclude<InboxExecutor, "auto">, partial = false): string {
-  const prefix = runBy === "antigravity" ? "agy" : runBy === "opencode" ? "ocgo" : runBy === "ghostcli" ? "gcli" : runBy === "claude" ? "claude" : runBy === "local" ? "local" : runBy === "gemini" ? "gemini" : "helper";
+  const prefix = runBy === "antigravity" ? "agy" : runBy === "opencode" ? "ocgo" : runBy === "ghostcli" ? "gcli" : runBy === "gemini-code" ? "gcode" : runBy === "claude" ? "claude" : runBy === "local" ? "local" : runBy === "gemini" ? "gemini" : "helper";
   const name = `${prefix}/${spec.id}-${slugOf(spec.title)}${partial ? "-partial" : ""}`;
   if (!validBranchName(name)) throw new Error("Bad branch name.");
   return name;

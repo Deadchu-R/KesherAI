@@ -27,7 +27,7 @@ export const CONNECTOR_ACTIONS: readonly ConnectorAction[] = ["run", "queue", "u
 export type ConnectorFilter = "open" | "running" | "ended" | "all";
 
 /** Executors a new task may name (`auto`: the PC's own routing, the same as "+ Task"). */
-export const CONNECTOR_EXECUTORS = ["auto", "antigravity", "local", "opus", "gemini", "opencode", "ghostcli"] as const;
+export const CONNECTOR_EXECUTORS = ["auto", "antigravity", "local", "opus", "gemini", "opencode", "ghostcli", "gemini-code"] as const;
 /** One of {@link CONNECTOR_EXECUTORS}. */
 export type ConnectorExecutor = (typeof CONNECTOR_EXECUTORS)[number];
 

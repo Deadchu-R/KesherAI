@@ -3,7 +3,7 @@ import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { failoverBlock, pickStaleMove, staleRunHours, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
+import { failoverBlock, pickStaleMove, staleRunHours, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
 import type { AcpAgent, AcpHandlers, AcpPermission } from "./acp.js";
 import { optionFor } from "./acp-chat.js";
 import { changesVersion, checkPaths, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
@@ -221,6 +221,8 @@ interface Saved {
   opencode?: { date: string; used: number; modelUntil?: Record<string, number> };
   /** GhostCLI (its own executor since 27.11): tasks started today (UTC) and each model's 429 cooldown end (ms). */
   ghostcli?: { date: string; used: number; modelUntil?: Record<string, number> };
+  /** Gemini code (the free Gemini key as a code executor): tasks started today (UTC) and its model's 429 / quota cooldown end (ms). */
+  geminiCode?: { date: string; used: number; modelUntil?: Record<string, number> };
   /** Claude Code: tasks started today (UTC), and the end of a usage limit its CLI reported (ms since epoch). */
   claude?: { date: string; used: number; until?: number };
   /** The free services (shared FREE_PROVIDERS), by connection id: today's requests (UTC; failed ones too), the day's limit when known, and a stop until a time (402, 429 or the limit). */
@@ -470,6 +472,9 @@ export class TaskInbox {
   /** The GhostCLI loop (one task at a time, beside OpenCode Go's: another service) and the stop for its running task. */
   private ghostcliRun?: Promise<void>;
   private ghostcliStop?: { id: string; ctl: AbortController; why?: "stop" | StopReason };
+  /** The Gemini code loop (one task at a time, beside the other services') and the stop for its running task. */
+  private geminiCodeRun?: Promise<void>;
+  private geminiCodeStop?: { id: string; ctl: AbortController; why?: "stop" | StopReason };
 
   /** The dispatcher's last order of the waiting tasks (D4), by id; empty while it is off (see {@link refreshOrder}). */
   private orderCache = new Map<string, OrderEntry>();
@@ -498,10 +503,11 @@ export class TaskInbox {
     const opencode = { ...OPENCODE_DEFAULTS, ...((given.opencode as Partial<OpencodeSettings> | undefined) ?? {}) };
     const claude = { ...CLAUDE_DEFAULTS, ...((given.claude as Partial<ClaudeSettings> | undefined) ?? {}) };
     const ghostcli = { ...GHOSTCLI_DEFAULTS, ...((given.ghostcli as Partial<GhostcliSettings> | undefined) ?? {}) };
+    const geminiCode = { ...GEMINI_CODE_DEFAULTS, ...((given.geminiCode as Partial<GeminiCodeSettings> | undefined) ?? {}) };
     const fo = { ...FAILOVER_DEFAULTS, ...((given.failover as Partial<FailoverSettings> | undefined) ?? {}) };
     const failover: FailoverSettings = { ...fo, code: cleanFailoverOrder("code", fo.code), research: cleanFailoverOrder("research", fo.research) };
     const dispatch = dispatchConfigOf(given.dispatch as Partial<DispatchConfig> | undefined);
-    return { ...INBOX_DEFAULTS, ...given, askBeforeNext: ask, opencode, ghostcli, claude, failover, dispatch } as InboxSettings;
+    return { ...INBOX_DEFAULTS, ...given, askBeforeNext: ask, opencode, ghostcli, geminiCode, claude, failover, dispatch } as InboxSettings;
   }
 
   /** The dispatcher's settings (D6), with the defaults filled in. */
@@ -529,6 +535,61 @@ export class TaskInbox {
   /** The GhostCLI settings, with the defaults filled in. */
   private get gc(): GhostcliSettings {
     return this.s.ghostcli ?? GHOSTCLI_DEFAULTS;
+  }
+
+  /** The Gemini code settings, with the defaults filled in. */
+  private get gcode(): GeminiCodeSettings {
+    return this.s.geminiCode ?? GEMINI_CODE_DEFAULTS;
+  }
+
+  /** Today's Gemini code count (UTC); the model's cooldown stays across the day. */
+  private geminiCodeToday(): { date: string; used: number; modelUntil?: Record<string, number> } {
+    const date = new Date(this.now()).toISOString().slice(0, 10);
+    if (this.saved.geminiCode?.date !== date) this.saved.geminiCode = { date, used: 0, ...(this.saved.geminiCode?.modelUntil ? { modelUntil: this.saved.geminiCode.modelUntil } : {}) };
+    return this.saved.geminiCode;
+  }
+
+  /** Gemini code's model still cooling down after a 429 or a quota error (model id → end, ms); expired ones are dropped. */
+  private geminiCodeCooldowns(): Record<string, number> {
+    const day = this.geminiCodeToday();
+    const now = this.now();
+    const live = Object.fromEntries(Object.entries(day.modelUntil ?? {}).filter(([, u]) => u > now));
+    if (Object.keys(live).length) day.modelUntil = live;
+    else delete day.modelUntil;
+    return live;
+  }
+
+  /**
+   * Blocks Gemini code's model after its 429 or quota error: until the reset the answer named, else one hour. The free
+   * key's research route keeps its own stop (`geminiUntil`).
+   *
+   * @param model - The model id.
+   * @param wait - The wait the answer gave (ms), when it did.
+   */
+  private blockGeminiCodeModel(model: string, wait?: number): void {
+    const day = this.geminiCodeToday();
+    day.modelUntil = { ...day.modelUntil, [model]: this.now() + (wait && wait > 0 ? wait : 60 * 60_000) };
+  }
+
+  /** The model Gemini code runs: the setting when it is a free Gemini Flash id, else the default (never a paid model). */
+  private geminiCodeModel(): string {
+    const m = this.gcode.model;
+    return freeProviderOf(m)?.id === "gemini" ? m : GEMINI_CODE_DEFAULTS.model;
+  }
+
+  /** The end of Gemini code's cooldown, when its model is cooling down (ms), else undefined. */
+  private geminiCodeUntil(): number | undefined {
+    return this.geminiCodeCooldowns()[this.geminiCodeModel()];
+  }
+
+  /** Why Gemini code cannot take a task now, or undefined: off, no Gemini key, today's cap reached or cooling down. */
+  private geminiCodeBlocked(): string | undefined {
+    if (!this.gcode.enabled) return "Gemini code is off (Settings > Task inbox).";
+    if (!this.d.coder?.free?.gemini?.ready()) return "Waiting for the Gemini connection: add your free key (Settings > Connections).";
+    if (this.geminiCodeToday().used >= this.gcode.dailyCap) return `Today's limit of ${this.gcode.dailyCap} Gemini code tasks is reached (Settings > Task inbox).`;
+    const until = this.geminiCodeUntil();
+    if (until) return `Gemini's free limit is reached; Gemini code goes again at ${new Date(until).toISOString()}.`;
+    return undefined;
   }
 
   /** Whether heavy OpenCode tasks without sensitive content go to GhostCLI (its own setting, else the older OpenCode one). */
@@ -631,6 +692,12 @@ export class TaskInbox {
     const wait = this.ghostcliHours().waitingUntil;
     if (wait) return `ממתין לשעות הטובות של GhostCLI (מ-${this.localClock(wait)}) / Waiting for GhostCLI's good hours (from ${this.localClock(wait)})`;
     return undefined;
+  }
+
+  /** Gemini code's state for its settings card and the quota page. */
+  private geminiCodeState(): GeminiCodeState {
+    const until = this.geminiCodeUntil();
+    return { ready: !!this.d.coder?.free?.gemini?.ready(), used: this.geminiCodeToday().used, ...(until ? { until } : {}) };
   }
 
   /** GhostCLI's state for its settings card (its models are asked from the connection, never more than 5 s). */
@@ -845,6 +912,10 @@ export class TaskInbox {
     const gcCool = this.ghostcliAllCooling() ?? gcHours;
     const gcCapped = this.gcToday().used >= this.gc.dailyCap;
     const gcReady = this.gc.enabled && !!this.d.coder?.free?.ghostcli?.ready() && this.saved.relayHealth?.ok !== false && (t.kind !== "research" || !!this.d.research?.viaModel);
+    // Gemini code: today's cap or the model's cooldown after a 429; S/M tasks that are safe for a service that may train.
+    const gmUntil = this.geminiCodeUntil();
+    const gmCapped = this.geminiCodeToday().used >= this.gcode.dailyCap;
+    const gmReady = this.gcode.enabled && !!this.d.coder?.free?.gemini?.ready();
     // Gemini (research): the free key's quota stop.
     const gemUntil = (this.saved.geminiUntil ?? 0) > now ? this.saved.geminiUntil : undefined;
     // Research whose search came back empty: while every web-search backend is blocked, Gemini and GhostCLI (both search through this PC) cannot help;
@@ -859,6 +930,7 @@ export class TaskInbox {
       antigravity: agOut ? { ...out(agUntil, `is out of quota${at(agUntil)}`), needsTap: true } : { open: mine("antigravity") || this.agQuotaLeft(), needsTap: true, ...left(this.today().used, this.s.dailyCap) },
       opencode: ocLimit || ocCapped ? out(ocLimit ?? midnight, ocLimit ? `plan limit${at(ocLimit)}` : "daily cap reached") : { open: mine("opencode") || ocReady, ...left(this.ocToday().used, this.oc.dailyCap) },
       ghostcli: searchUntil ? { ...out(searchUntil, `web search blocked${at(searchUntil)}`), relay: true } : gcCool || gcCapped ? { ...out(gcCool ?? midnight, gcCool ? (gcCool === gcHours ? `outside its good hours${at(gcCool)}` : `cooling down${at(gcCool)}`) : "daily cap reached"), relay: true } : { open: mine("ghostcli") || gcReady, relay: true, ...left(this.gcToday().used, this.gc.dailyCap) },
+      "gemini-code": { ...(gmUntil || gmCapped ? out(gmUntil ?? midnight, gmUntil ? `free limit reached${at(gmUntil)}` : "daily cap reached") : { open: mine("gemini-code") || gmReady, ...left(this.geminiCodeToday().used, this.gcode.dailyCap) }), training: true, maxSize: "M" as const },
       gemini: searchUntil ? { ...out(searchUntil, `web search blocked${at(searchUntil)}`), training: true } : gemUntil ? { ...out(gemUntil, `free limit reached${at(gemUntil)}`), training: true } : { open: mine("gemini") || !!this.d.research?.ready(), training: true },
       // The local model has no quota; it takes tasks through the board (self-work). It is the last choice (left 0).
       local: { open: mine("local") || !!this.d.board, left: 0 },
@@ -985,6 +1057,7 @@ export class TaskInbox {
     else if (to === "gemini") void this.pumpGemini().catch(() => undefined);
     else if (to === "opencode") void this.pumpOpencode().catch(() => undefined);
     else if (to === "ghostcli") void this.pumpGhostcli().catch(() => undefined);
+    else if (to === "gemini-code") void this.pumpGeminiCode().catch(() => undefined);
   }
 
   /**
@@ -1008,7 +1081,7 @@ export class TaskInbox {
     this.loaded = true;
     try {
       const raw = JSON.parse(await readFile(this.d.file, "utf8")) as Saved;
-      this.saved = { tasks: Array.isArray(raw.tasks) ? raw.tasks : [], today: raw.today ?? { date: "", used: 0 }, ...(raw.quota ? { quota: raw.quota } : {}), ...(raw.geminiUntil ? { geminiUntil: raw.geminiUntil } : {}), ...(raw.searchUntil ? { searchUntil: raw.searchUntil } : {}), ...(raw.opencode ? { opencode: raw.opencode } : {}), ...(raw.ghostcli ? { ghostcli: raw.ghostcli } : {}), ...(raw.claude ? { claude: raw.claude } : {}), ...(raw.free ? { free: raw.free } : {}), ...(raw.lastFetch ? { lastFetch: raw.lastFetch } : {}), ...(Array.isArray(raw.closedIds) ? { closedIds: raw.closedIds } : {}), ...(Array.isArray(raw.relayLog) ? { relayLog: raw.relayLog } : {}), ...(raw.relayHealth ? { relayHealth: raw.relayHealth } : {}), ...(raw.relayHours?.bands?.length === 8 ? { relayHours: raw.relayHours } : {}) };
+      this.saved = { tasks: Array.isArray(raw.tasks) ? raw.tasks : [], today: raw.today ?? { date: "", used: 0 }, ...(raw.quota ? { quota: raw.quota } : {}), ...(raw.geminiUntil ? { geminiUntil: raw.geminiUntil } : {}), ...(raw.searchUntil ? { searchUntil: raw.searchUntil } : {}), ...(raw.opencode ? { opencode: raw.opencode } : {}), ...(raw.ghostcli ? { ghostcli: raw.ghostcli } : {}), ...(raw.geminiCode ? { geminiCode: raw.geminiCode } : {}), ...(raw.claude ? { claude: raw.claude } : {}), ...(raw.free ? { free: raw.free } : {}), ...(raw.lastFetch ? { lastFetch: raw.lastFetch } : {}), ...(Array.isArray(raw.closedIds) ? { closedIds: raw.closedIds } : {}), ...(Array.isArray(raw.relayLog) ? { relayLog: raw.relayLog } : {}), ...(raw.relayHealth ? { relayHealth: raw.relayHealth } : {}), ...(raw.relayHours?.bands?.length === 8 ? { relayHours: raw.relayHours } : {}) };
     } catch {
       this.saved = { tasks: [], today: { date: "", used: 0 } };
     }
@@ -1022,7 +1095,7 @@ export class TaskInbox {
       if (t.status === "running" || t.status === "needs-approval") {
         // Cut off by a restart, not by the agent: back in line where it was (creation order), ready for Run again.
         t.status = t.runBy === "local" ? "queued" : "waiting";
-        t.note = t.runBy === "opencode" || t.runBy === "ghostcli" || (t.runBy === "claude" && !this.cs.askRun) ? "KesherAI restarted during the run; it starts again by itself." : "KesherAI restarted during the run; it is back in line — press Run again.";
+        t.note = t.runBy === "opencode" || t.runBy === "ghostcli" || t.runBy === "gemini-code" || (t.runBy === "claude" && !this.cs.askRun) ? "KesherAI restarted during the run; it starts again by itself." : "KesherAI restarted during the run; it is back in line — press Run again.";
         delete t.pending;
       } else if (t.note?.startsWith("Queued") && RUNNABLE.has(t.status)) {
         // The line was in memory only: it is gone, the task waits for Run again.
@@ -1376,6 +1449,7 @@ export class TaskInbox {
       models: pickableModels(this.saved.models),
       opencode: await this.opencodeState(),
       ...(this.d.coder?.free?.ghostcli ? { ghostcli: await this.ghostcliState() } : {}),
+      ...(this.d.coder?.free?.gemini ? { geminiCode: this.geminiCodeState() } : {}),
       ...(this.saved.agQuota ? { agQuota: this.saved.agQuota } : {}),
       ...(this.saved.agQuotaWhy ? { agQuotaWhy: this.saved.agQuotaWhy } : {}),
       ...(this.saved.relayLog?.length ? { relay: { ...relayReport(this.saved.relayLog, tzOffsetMinutes), ...(this.saved.relayHealth ? { health: this.saved.relayHealth } : {}) } } : {}),
@@ -1425,6 +1499,7 @@ export class TaskInbox {
     await this.geminiRun;
     await this.opencodeRun;
     await this.ghostcliRun;
+    await this.geminiCodeRun;
     await this.claudeRun;
   }
 
@@ -1493,7 +1568,7 @@ export class TaskInbox {
       this.claudeStop.why = "stop";
       this.claudeStop.ctl.abort();
     }
-    for (const r of [this.opencodeStop, this.ghostcliStop]) {
+    for (const r of [this.opencodeStop, this.ghostcliStop, this.geminiCodeStop]) {
       if (!r) continue;
       r.why = "stop";
       r.ctl.abort();
@@ -1553,6 +1628,7 @@ export class TaskInbox {
     void this.pumpGemini().catch(() => undefined);
     void this.pumpOpencode().catch(() => undefined);
     void this.pumpGhostcli().catch(() => undefined);
+    void this.pumpGeminiCode().catch(() => undefined);
     void this.pumpClaude().catch(() => undefined);
     void this.pump().catch(() => undefined);
   }
@@ -1710,12 +1786,12 @@ export class TaskInbox {
       addedAt: this.now(),
       runBy,
       branch: branchFor(spec, runBy),
-      status: runBy === "antigravity" || runBy === "gemini" || runBy === "opencode" || runBy === "ghostcli" || runBy === "claude" ? "waiting" : "queued",
-      ...(runBy === "claude" ? { note: this.claudeNote() } : runBy === "opus" ? { note: OPUS_WAIT_NOTE } : runBy === "local" ? { note: "Self-work takes it from the task board." } : runBy === "gemini" ? { note: "Runs by itself with the free Gemini key." } : runBy === "opencode" ? { note: opencodeNote(spec, this.oc, spec.executor === "auto") } : runBy === "ghostcli" ? { note: spec.kind === "research" ? "GhostCLI writes this research by itself (no sensitive content)." : "Runs on GhostCLI (its models, no sensitive content)." } : {}),
+      status: runBy === "antigravity" || runBy === "gemini" || runBy === "opencode" || runBy === "ghostcli" || runBy === "gemini-code" || runBy === "claude" ? "waiting" : "queued",
+      ...(runBy === "claude" ? { note: this.claudeNote() } : runBy === "opus" ? { note: OPUS_WAIT_NOTE } : runBy === "local" ? { note: "Self-work takes it from the task board." } : runBy === "gemini" ? { note: "Runs by itself with the free Gemini key." } : runBy === "opencode" ? { note: opencodeNote(spec, this.oc, spec.executor === "auto") } : runBy === "gemini-code" ? { note: GEMINI_CODE_NOTE } : runBy === "ghostcli" ? { note: spec.kind === "research" ? "GhostCLI writes this research by itself (no sensitive content)." : "Runs on GhostCLI (its models, no sensitive content)." } : {}),
     };
     if (boardId) t.boardId = boardId;
     else if (this.d.board) {
-      const b = await this.d.board.change("claude", [{ op: "add", title: `[Inbox ${spec.id}] ${spec.title}`, details: [`From the task inbox (tasks/${spec.id}.md on ${this.s.branch}).`, `Executor: ${runBy}${runBy === "antigravity" ? " (waits for Run on the PC)" : runBy === "gemini" ? " (automatic, free Gemini)" : runBy === "opencode" ? ` (automatic, OpenCode Go · ${opencodeModelName(opencodeModelFor({ ...spec, size: taskSize(spec) }, this.oc))})` : runBy === "claude" ? ` (Claude Code on the PC${this.cs.askRun ? ", waits for Run" : ", automatic"})` : ""}.`, ...(runBy === "gemini" ? [] : [`Branch: ${t.branch}`])].join("\n"), size: boardSizeFor(spec, runBy) }]).catch(() => undefined);
+      const b = await this.d.board.change("claude", [{ op: "add", title: `[Inbox ${spec.id}] ${spec.title}`, details: [`From the task inbox (tasks/${spec.id}.md on ${this.s.branch}).`, `Executor: ${runBy}${runBy === "antigravity" ? " (waits for Run on the PC)" : runBy === "gemini" ? " (automatic, free Gemini)" : runBy === "gemini-code" ? " (automatic, free Gemini key)" : runBy === "opencode" ? ` (automatic, OpenCode Go · ${opencodeModelName(opencodeModelFor({ ...spec, size: taskSize(spec) }, this.oc))})` : runBy === "claude" ? ` (Claude Code on the PC${this.cs.askRun ? ", waits for Run" : ", automatic"})` : ""}.`, ...(runBy === "gemini" ? [] : [`Branch: ${t.branch}`])].join("\n"), size: boardSizeFor(spec, runBy) }]).catch(() => undefined);
       const added = b?.tasks.at(-1);
       if (added) {
         t.boardId = added.id;
@@ -1819,7 +1895,7 @@ export class TaskInbox {
     // A research task ("research only", no code) is marked so: free Gemini and Antigravity take it (25.11: four research
     // tasks went to the Claude queue as code tasks).
     const research = input.kind === "research" || (input.kind === undefined && /^research\b|^מחקר/i.test(input.title.trim()) && /research only|no code|רק מחקר/i.test(input.goal));
-    const executor = ["auto", "antigravity", "local", "opus", "opencode", "ghostcli", "claude", "gemini"].includes(String(input.executor)) ? (input.executor as InboxTaskSpec["executor"]) : "auto";
+    const executor = ["auto", "antigravity", "local", "opus", "opencode", "ghostcli", "gemini-code", "claude", "gemini"].includes(String(input.executor)) ? (input.executor as InboxTaskSpec["executor"]) : "auto";
     const size = ["S", "M", "L"].includes(String(input.size)) ? (input.size as InboxTaskSpec["size"]) : undefined;
     const risk = ["low", "medium", "high"].includes(String(input.risk)) ? (input.risk as InboxTaskSpec["risk"]) : "medium";
     const spec: InboxTaskSpec = { id: `r-${day}-${String(n).padStart(2, "0")}`, title, executor, risk, from: "roee", base: "origin/main", allowedPaths: [...s.allowedPaths, ...(input.extraPaths ?? []).filter((x) => /^integrations\/[a-z]+\/[\w.-]+\/\*\*$/.test(x) && !x.includes("..")).slice(0, 2)], forbiddenPaths: [...s.forbiddenPaths], check: String(input.check ?? "").trim().slice(0, 300), maxMinutes: s.maxMinutes, maxFiles: Math.min(60, Math.max(1, Math.round(Number(input.maxFiles) || 15))), goal, ...(size ? { size } : {}), ...priorityOf(String(input.priority ?? "")), ...(research ? { kind: "research" as const } : {}), ...(input.acceptance?.trim() ? { acceptance: input.acceptance.trim().slice(0, 3000) } : {}), ...(input.source && /^[\w./-]{1,200}$/.test(input.source) && !input.source.includes("..") ? { source: input.source } : {}) };
@@ -1831,6 +1907,7 @@ export class TaskInbox {
     void this.pumpGemini().catch(() => undefined);
     void this.pumpOpencode().catch(() => undefined);
     void this.pumpGhostcli().catch(() => undefined);
+    void this.pumpGeminiCode().catch(() => undefined);
     if (s.enabled && s.repo) await this.commitToInbox([[`tasks/${spec.id}.md`, taskFileText(parsed.spec)]], `inbox: task ${spec.id}`).catch((e) => {
       this.saved.lastError = `Could not write the task to ${s.branch}: ${(e as Error).message.slice(0, 160)}`;
     });
@@ -2224,6 +2301,44 @@ export class TaskInbox {
     return this.ghostcliRun;
   }
 
+  /**
+   * Runs the waiting Gemini code tasks one at a time (code tasks on the user's free Gemini key, through the same coding
+   * agent as OpenCode Go). A task waits with a note while it is off, has no key, is at its cap or the model is cooling
+   * down after a 429; then the failover hands it to another executor.
+   *
+   * @returns Resolves when no task is left to run now.
+   */
+  pumpGeminiCode(): Promise<void> {
+    this.geminiCodeRun ??= this.doGeminiCode().finally(() => {
+      this.geminiCodeRun = undefined;
+    });
+    return this.geminiCodeRun;
+  }
+
+  private async doGeminiCode(): Promise<void> {
+    await this.load();
+    const s = this.s;
+    if (!s.enabled || s.paused || !s.repo) return;
+    const tried = new TryCounter(MAX_TRIES_PER_PASS);
+    for (;;) {
+      if (this.dc.on) await this.refreshOrder().catch(() => undefined);
+      const t = this.pickNext((x) => x.runBy === "gemini-code" && (x.status === "waiting" || x.status === "deferred-quota") && !(x.status === "deferred-quota" && (x.retryAt ?? 0) > this.now()) && !tried.spent(x.id));
+      if (!t) return;
+      tried.add(t.id);
+      if (await this.drainNote(t)) return;
+      const no = this.geminiCodeBlocked() ?? (t.kind === "research" ? "Gemini code takes code tasks only." : taskSize(t) === "L" ? "Gemini code takes S and M tasks only." : undefined);
+      if (no) {
+        if (t.note !== no) {
+          t.note = no;
+          await this.save();
+        }
+        await this.quotaFailover().catch(() => undefined);
+        return;
+      }
+      await this.runOpencode(t, this.d.coder!);
+    }
+  }
+
   private async doGhostcli(): Promise<void> {
     await this.load();
     const s = this.s;
@@ -2327,14 +2442,17 @@ export class TaskInbox {
    */
   private async runOpencode(t: InboxTaskView, c: NonNullable<TaskInboxDeps["coder"]>): Promise<void> {
     const gh = t.runBy === "ghostcli";
-    const lane = gh ? "GhostCLI" : "OpenCode Go";
-    const icon = gh ? "👻" : "◈";
-    const cooldowns = (): Record<string, number> => (gh ? this.ghostcliCooldowns() : this.opencodeCooldowns());
+    const gem = t.runBy === "gemini-code";
+    const lane = gh ? "GhostCLI" : gem ? "Gemini code" : "OpenCode Go";
+    const icon = gh ? "👻" : gem ? "✧" : "◈";
+    const cooldowns = (): Record<string, number> => (gh ? this.ghostcliCooldowns() : gem ? this.geminiCodeCooldowns() : this.opencodeCooldowns());
     const prompt = agentPrompt(t, t.branch);
     const clean = scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
     // Services that may train on prompts get a task only when the setting allows it, the task is low-risk and not about
     // security (safeForTrainingProvider), and the privacy scan finds nothing in the prompt.
-    const trainOk = !gh && this.oc.freeTrainingOk !== false && safeForTrainingProvider({ ...t, size: taskSize(t) }).ok && clean;
+    // Gemini code: the same rule with its own setting, and M tasks too (never L).
+    const safeTrain = gem ? safeForTrainingProvider({ ...t, size: taskSize(t) }, GEMINI_CODE_SIZES) : safeForTrainingProvider({ ...t, size: taskSize(t) });
+    const trainOk = !gh && (gem ? this.gcode.freeTrainingOk : this.oc.freeTrainingOk) !== false && safeTrain.ok && clean;
     // GhostCLI: only tasks without sensitive content (safeForRelay) whose prompt the privacy scan passes.
     const relayOk = gh && safeForRelay(t).ok && clean;
     let freeFirst: string[];
@@ -2366,6 +2484,29 @@ export class TaskInbox {
       model = first;
       // Started tasks count toward GhostCLI's own daily cap (never OpenCode Go's).
       this.gcToday().used++;
+    } else if (gem) {
+      const gm = this.geminiCodeModel();
+      if (!trainOk) {
+        // Its prompt holds something private, the task is not safe for a service that may train, or the setting is off.
+        t.note = !clean ? `Not sent to Gemini code: the task's text looks sensitive (the privacy scan found something)${relayRuleMark(t, prompt, this.d.me)}.` : this.gcode.freeTrainingOk === false ? "Not sent to Gemini code: sending to a service that may train is off (Settings > Task inbox)." : `Not sent to Gemini code: ${safeTrain.why ?? "not safe for a service that may train"}.`;
+        t.status = "failed";
+        t.endedAt = this.now();
+        rememberFail(t, "failed", this.now());
+        await this.save();
+        return;
+      }
+      order = freeFirst = [gm];
+      const first = opencodeFreeModel(order, cooldowns(), this.now());
+      if (!first) {
+        // The model cools down after a 429: the task waits for it (nothing was started) or goes to another executor.
+        const back = cooldowns()[gm] ?? nextUtcMidnight(this.now());
+        Object.assign(t, { status: "deferred-quota" as InboxStatus, retryAt: back, note: `Gemini's free limit is reached; it goes again by itself at ${new Date(back).toISOString()}.` });
+        await this.save();
+        await this.quotaFailover().catch(() => undefined);
+        return;
+      }
+      model = first;
+      this.geminiCodeToday().used++;
     } else {
       const listed = await this.opencodeListed(c);
       // The free services (Z.ai, OpenRouter, ...) take S tasks only (a coding agent burns many requests); right after Beam
@@ -2380,7 +2521,7 @@ export class TaskInbox {
       // A free model first; else the task's own pick, unless it is cooling down after a 429: then the next free one.
       model = opencodeFreeModel(freeFirst, this.opencodeCooldowns(), this.now()) ?? opencodeFreeModel(order, this.opencodeCooldowns(), this.now(), wanted) ?? wanted;
     }
-    if (!gh && !paidLeft && !opencodeFreeModel(freeFirst, this.opencodeCooldowns(), this.now())) {
+    if (!gh && !gem && !paidLeft && !opencodeFreeModel(freeFirst, this.opencodeCooldowns(), this.now())) {
       // The daily cap is reached and no free model can take it: the task waits for tomorrow (nothing was started).
       const back = Math.min(...freeFirst.map((m) => this.opencodeCooldowns()[m] ?? Infinity));
       const when = Number.isFinite(back) ? ` A free model opens again at ${new Date(back).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}.` : " It runs again after midnight.";
@@ -2421,6 +2562,7 @@ export class TaskInbox {
     if (existsSync(join(wt.path, "pnpm-lock.yaml"))) await this.d.run(wt.path, ["pnpm", "install", "--frozen-lockfile", "--prefer-offline", "--ignore-scripts"], 10 * 60_000).catch(() => undefined);
     const run: { id: string; ctl: AbortController; why?: "stop" | StopReason } = { id: t.id, ctl: new AbortController() };
     if (gh) this.ghostcliStop = run;
+    else if (gem) this.geminiCodeStop = run;
     else this.opencodeStop = run;
     // No wall-clock kill: the guard stops a run that makes no progress, repeats itself or spends its request budget; the
     // safety ceiling is the longest of the task's minutes, the setting and 120 (agent-watch.ts).
@@ -2523,6 +2665,7 @@ export class TaskInbox {
           // A free service that answers 402 or 429 cools down as a whole (Z.ai allows one request at a time).
           if (fp && (pay || quota)) this.stopFreeService(fp.id, this.now() + (wait && wait > 0 ? wait : OPENCODE_LIMIT_MS), order);
           if (gh) this.blockGhostcliModel(model, wait);
+          else if (gem) this.blockGeminiCodeModel(model, wait);
           else this.blockOpencodeModel(model, wait);
           tried.push(model);
           const paidTried = tried.filter((m) => !isFreeOpencodeModel(m) && !relayProviderOf(m)).length;
@@ -2543,6 +2686,7 @@ export class TaskInbox {
     } finally {
       end();
       if (gh) this.ghostcliStop = undefined;
+      else if (gem) this.geminiCodeStop = undefined;
       else this.opencodeStop = undefined;
     }
     // Only paid models count toward the daily cap (a task that ended on a free one cost nothing).
@@ -2553,11 +2697,11 @@ export class TaskInbox {
     if (limited) this.log(t, "quota", "warning", { requests: t.steps ?? 0 }, error.slice(0, 160));
     // The earliest cooldown (a free model back, 1 hour for a failed one), else the paid cap's reset at the next UTC midnight.
     const cools = Object.values(cooldowns());
-    const until = limited ? (exhausted || gh ? (cools.length ? Math.min(...cools) : nextUtcMidnight(this.now())) : this.ocToday().modelUntil?.[model]) : undefined;
-    const why = exhausted && limited ? `No free model could do it (${opencodeModelName(model)}: ${error.slice(0, 120)}) and today's paid limit is reached: it goes again by itself at ${new Date(until ?? this.now()).toISOString()} or when a free model is open.` : limited ? `${lane} limit reached until ${new Date(until ?? this.now()).toISOString()} (${opencodeModelName(model)}).` : run.why === "stop" ? USER_STOP : run.why ? this.stopText(t, run.why) : error ? `${lane} failed: ${error.slice(0, 300)}` : "";
+    const until = limited ? (exhausted || gh || gem ? (cools.length ? Math.min(...cools) : nextUtcMidnight(this.now())) : this.ocToday().modelUntil?.[model]) : undefined;
+    const why = exhausted && limited && !gh && !gem ? `No free model could do it (${opencodeModelName(model)}: ${error.slice(0, 120)}) and today's paid limit is reached: it goes again by itself at ${new Date(until ?? this.now()).toISOString()} or when a free model is open.` : limited ? `${lane} limit reached until ${new Date(until ?? this.now()).toISOString()} (${opencodeModelName(model)}).` : run.why === "stop" ? USER_STOP : run.why ? this.stopText(t, run.why) : error ? `${lane} failed: ${error.slice(0, 300)}` : "";
     await this.finish(t, wt.path, baseSha, repo, !error && !run.why, why, limited ? "deferred-quota" : undefined);
     // GhostCLI's put-off task goes again by itself when its first model is back (doGhostcli skips it until then).
-    if (gh && t.status === "deferred-quota" && until) {
+    if ((gh || gem) && t.status === "deferred-quota" && until) {
       t.retryAt = until;
       await this.save();
     }
@@ -3149,7 +3293,7 @@ export class TaskInbox {
     if (s.paused) return { msg: "The inbox is paused.", code: 409 };
     if (viaQueue && t.runBy === "local") return RUNNABLE.has(t.status) ? undefined : { msg: "This task cannot be run now.", code: 409 };
     if (t.runBy === "claude") return RUNNABLE.has(t.status) ? this.claudeBlocked() : { msg: "This task cannot be run now.", code: 409 };
-    if (t.runBy !== "antigravity") return { msg: t.runBy === "local" ? "Self-work runs this task from the board." : t.runBy === "gemini" ? "This research runs by itself with the free Gemini key." : t.runBy === "opencode" || t.runBy === "ghostcli" ? `${EXECUTOR_NAMES[t.runBy]} starts this task by itself, in its own line; use "Add to queue" to move it up.` : "Claude runs this task.", code: 409 };
+    if (t.runBy !== "antigravity") return { msg: t.runBy === "local" ? "Self-work runs this task from the board." : t.runBy === "gemini" ? "This research runs by itself with the free Gemini key." : t.runBy === "opencode" || t.runBy === "ghostcli" || t.runBy === "gemini-code" ? `${EXECUTOR_NAMES[t.runBy]} starts this task by itself, in its own line; use "Add to queue" to move it up.` : "Claude runs this task.", code: 409 };
     if (this.active && !ignoreActive) return { msg: BUSY_RUN_TEXT.he, code: 409 };
     if (!RUNNABLE.has(t.status)) return { msg: "This task cannot be run now.", code: 409 };
     if (this.saved.quota && this.saved.quota.until > this.now()) return { msg: `Antigravity's quota ran out; it can run again at ${new Date(this.saved.quota.until).toISOString()}.`, code: 429 };
@@ -3760,6 +3904,13 @@ export class TaskInbox {
       await this.opencodeRun;
       return true;
     }
+    const gm = this.geminiCodeStop;
+    if (gm?.id === id) {
+      gm.why = "stop";
+      gm.ctl.abort();
+      await this.geminiCodeRun;
+      return true;
+    }
     const gc = this.ghostcliStop;
     if (gc?.id === id) {
       gc.why = "stop";
@@ -3822,7 +3973,7 @@ export class TaskInbox {
     await this.load();
     const t = this.find(id);
     if (!by) throw fail("Only your paired phone or this computer can queue a task.", 403);
-    if ((t.runBy === "opencode" || t.runBy === "ghostcli") && (t.status === "waiting" || t.status === "deferred-quota" || t.status === "failed" || t.status === "partial")) {
+    if ((t.runBy === "opencode" || t.runBy === "ghostcli" || t.runBy === "gemini-code") && (t.status === "waiting" || t.status === "deferred-quota" || t.status === "failed" || t.status === "partial")) {
       // OpenCode Go takes the first waiting task in the list: queuing one moves it to the front. A failed or partial
       // one goes back to waiting (a partial run continues from its pushed branch).
       if (t.status === "failed" || t.status === "partial") Object.assign(t, { status: "waiting", resultWritten: false });
@@ -3832,9 +3983,9 @@ export class TaskInbox {
       if (this.userNext.size > 50) this.userNext.clear();
       this.userNext.add(t.id);
       if (t.status === "deferred-quota") delete t.retryAt;
-      t.note = t.runBy === "ghostcli" ? "Next for GhostCLI." : "Next for OpenCode Go.";
+      t.note = t.runBy === "ghostcli" ? "Next for GhostCLI." : t.runBy === "gemini-code" ? "Next for Gemini code." : "Next for OpenCode Go.";
       await this.save();
-      void (t.runBy === "ghostcli" ? this.pumpGhostcli() : this.pumpOpencode());
+      void (t.runBy === "ghostcli" ? this.pumpGhostcli() : t.runBy === "gemini-code" ? this.pumpGeminiCode() : this.pumpOpencode());
       return this.withPlace(t);
     }
     if (t.runBy !== "antigravity" && t.runBy !== "local") throw fail(t.runBy === "gemini" ? "Free-Gemini research runs by itself; no queue is needed." : t.runBy === "claude" ? "Claude Code runs one task per Run; press Run on it." : t.runBy === "opencode" ? "This OpenCode Go task cannot be queued now (it is running or finished)." : "Claude runs this task; it has no queue here.", 409);
@@ -3916,7 +4067,7 @@ export class TaskInbox {
     for (const t of this.saved.tasks.filter((x) => x.runBy === "local" && x.status === "queued")) {
       const task = this.failoverTask(t);
       const rooms = this.failoverRooms(t);
-      const to = (["opencode", "ghostcli"] as const).find((x) => !failoverBlock(task, x, rooms[x]));
+      const to = (["opencode", "ghostcli", "gemini-code"] as const).find((x) => !failoverBlock(task, x, rooms[x]));
       if (!to) continue;
       t.note = `Self-work is down (${why.slice(0, 160)}).`;
       await this.handOff(t, to, []);
@@ -4640,6 +4791,7 @@ export class TaskInbox {
     else if (to === "gemini") void this.pumpGemini().catch(() => undefined);
     else if (to === "opencode") void this.pumpOpencode().catch(() => undefined);
     else if (to === "ghostcli") void this.pumpGhostcli().catch(() => undefined);
+    else if (to === "gemini-code") void this.pumpGeminiCode().catch(() => undefined);
   }
 
   /**
@@ -4660,6 +4812,7 @@ export class TaskInbox {
     await this.save();
     if (t.runBy === "opencode") void this.pumpOpencode().catch(() => undefined);
     if (t.runBy === "ghostcli") void this.pumpGhostcli().catch(() => undefined);
+    if (t.runBy === "gemini-code") void this.pumpGeminiCode().catch(() => undefined);
     if (t.runBy === "gemini") void this.pumpGemini().catch(() => undefined);
     if (t.runBy === "antigravity") this.makeAsk(t);
   }
@@ -4704,6 +4857,7 @@ export class TaskInbox {
     if (to === "antigravity") this.makeAsk(t);
     else if (to === "opencode") void this.pumpOpencode().catch(() => undefined);
     else if (to === "ghostcli") void this.pumpGhostcli().catch(() => undefined);
+    else if (to === "gemini-code") void this.pumpGeminiCode().catch(() => undefined);
     else if (to === "gemini") void this.pumpGemini().catch(() => undefined);
     return t;
   }
@@ -4717,7 +4871,7 @@ export class TaskInbox {
    * @param to - The local model (self-work, through the board), Claude's Opus agent, or Antigravity (waits for Run).
    * @param o.again - Run a finished task again with the new executor (the user confirmed).
    */
-  async reassign(id: string, to: "local" | "opus" | "antigravity" | "gemini" | "opencode" | "ghostcli" | "claude", o: { again?: boolean } = {}): Promise<InboxTaskView> {
+  async reassign(id: string, to: "local" | "opus" | "antigravity" | "gemini" | "opencode" | "ghostcli" | "gemini-code" | "claude", o: { again?: boolean } = {}): Promise<InboxTaskView> {
     await this.load();
     const t = this.find(id);
     if (t.status === "running" || t.status === "needs-approval") throw fail("Stop it first.", 409);
@@ -4729,6 +4883,12 @@ export class TaskInbox {
       const safe = safeForRelay(t);
       if (!safe.ok) throw fail(`Not for GhostCLI: ${safe.why}`, 409);
     }
+    // Gemini code: only S/M code tasks without sensitive content (the free tier may train on prompts).
+    if (to === "gemini-code") {
+      if (t.kind === "research") throw fail("Gemini code does only code tasks.", 409);
+      const safe = safeForTrainingProvider({ ...t, size: taskSize(t) }, GEMINI_CODE_SIZES);
+      if (!safe.ok) throw fail(`Not for Gemini code: ${safe.why}`, 409);
+    }
     if (to === "claude" && t.kind === "research") throw fail("Claude Code here does only code tasks.", 409);
     this.lines.remove(id);
     delete t.boardState;
@@ -4738,13 +4898,13 @@ export class TaskInbox {
     delete t.moves;
     if (t.model && !this.offersModel(to, t.model)) delete t.model;
     delete t.retryAt;
-    t.status = to === "antigravity" || to === "gemini" || to === "opencode" || to === "ghostcli" || to === "claude" ? "waiting" : "queued";
+    t.status = to === "antigravity" || to === "gemini" || to === "opencode" || to === "ghostcli" || to === "gemini-code" || to === "claude" ? "waiting" : "queued";
     // A partial attempt's branch stays: the next attempt continues from it (resumeRef).
-    if (!(t.headSha && t.branch.endsWith("-partial") && (to === "opencode" || to === "ghostcli" || to === "antigravity" || to === "claude"))) t.branch = branchFor(t, to);
+    if (!(t.headSha && t.branch.endsWith("-partial") && (to === "opencode" || to === "ghostcli" || to === "gemini-code" || to === "antigravity" || to === "claude"))) t.branch = branchFor(t, to);
     delete t.endedAt;
     delete t.runAsk;
     t.resultWritten = false;
-    t.note = to === "ghostcli" ? "Runs on GhostCLI (its models, no sensitive content)." : to === "claude" ? this.claudeNote() : to === "opencode" ? opencodeNote(t, this.oc, false) : to === "gemini" ? "Runs by itself with the free Gemini key." : to === "local" ? "Self-work takes it from the task board." : to === "opus" ? OPUS_WAIT_NOTE : "Antigravity runs it after your Run.";
+    t.note = to === "ghostcli" ? "Runs on GhostCLI (its models, no sensitive content)." : to === "gemini-code" ? GEMINI_CODE_NOTE : to === "claude" ? this.claudeNote() : to === "opencode" ? opencodeNote(t, this.oc, false) : to === "gemini" ? "Runs by itself with the free Gemini key." : to === "local" ? "Self-work takes it from the task board." : to === "opus" ? OPUS_WAIT_NOTE : "Antigravity runs it after your Run.";
     if (t.boardId) await this.d.board?.change("roee", [{ op: "reopen", id: t.boardId }, { op: "edit", id: t.boardId, size: to === "local" ? "small" : "big", forKesher: to === "local" }]).catch(() => undefined);
     await this.save();
     // Antigravity asks "Run this?" on the PC and the phone, as for a new task.
@@ -4753,6 +4913,7 @@ export class TaskInbox {
     if (to === "gemini") void this.pumpGemini().catch(() => undefined);
     if (to === "opencode") void this.pumpOpencode().catch(() => undefined);
     if (to === "ghostcli") void this.pumpGhostcli().catch(() => undefined);
+    if (to === "gemini-code") void this.pumpGeminiCode().catch(() => undefined);
     return t;
   }
 
@@ -4783,6 +4944,8 @@ const researchQuestion = (t: Pick<InboxTaskSpec, "title" | "goal" | "acceptance"
 /** A task's model, as shown on its card: GhostCLI's or the free service's name, else OpenCode Go. */
 /** "HH:MM UTC" of a time, for notes written on the PC (the pages show their own local time from the number). */
 const hhmmUtc = (ms: number): string => `${new Date(ms).toISOString().slice(11, 16)} UTC`;
+/** The note of a task given to Gemini code. */
+const GEMINI_CODE_NOTE = "Runs by itself with your free Gemini key (S/M code tasks, no sensitive content).";
 const modelLabel = (model: string): string => `${relayProviderOf(model)?.name ?? freeProviderOf(model)?.name ?? "OpenCode Go"} · ${opencodeModelName(model).replace(/^ghostcli\//, "")}`;
 
 /** A sync or loop look in flight longer than this is considered stuck and let go (its pumps are woken by the next tick). */

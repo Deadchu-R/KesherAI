@@ -76,7 +76,7 @@ function actionButtons(t,after,statusEl){var box=h("div",{"class":"actions"});
  if(open||t.state==="failed"||t.state==="partial")box.appendChild(act("run",T("הפעל","Run"),true));
  if(t.state==="waiting"||t.state==="waiting-run")box.appendChild(t.queuePos?act("unqueue",T("הוצא מהתור","Unqueue")):act("queue",T("לתור","Queue")));
  if(t.state==="running"||open)box.appendChild(act("stop",t.state==="running"?T("עצור","Stop"):T("בטל","Cancel")));
- if(t.state!=="running"){var sel=h("select",{"aria-label":T("מי עושה","Who does it")});["antigravity","local","opencode","ghostcli","gemini","claude"].forEach(function(e){if(e!==t.executor)sel.appendChild(h("option",{value:e,text:execName(e)}))});
+ if(t.state!=="running"){var sel=h("select",{"aria-label":T("מי עושה","Who does it")});["antigravity","local","opencode","ghostcli","gemini-code","gemini","claude"].forEach(function(e){if(e!==t.executor)sel.appendChild(h("option",{value:e,text:execName(e)}))});
   box.appendChild(sel);box.appendChild(h("button",{text:T("העבר","Assign"),on:function(ev){var b=ev.currentTarget;b.disabled=true;statusEl.textContent=T("שולח…","Sending…");
    var args={taskId:t.taskId,action:"assign",to:sel.value};if(PC)args.device=PC;callTool("kesher_task_action",args).then(function(r){statusEl.textContent=r.text;statusEl.className="status "+(r.ok?"ok":"bad");b.disabled=false;if(r.ok&&after)after()},
    function(e){statusEl.textContent=e.message;statusEl.className="status bad";b.disabled=false})}}))}

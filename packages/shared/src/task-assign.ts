@@ -16,7 +16,7 @@ export const ASSIGN_ROLES = ["lookup", "research", "build"] as const satisfies r
 export type AssignRole = (typeof ASSIGN_ROLES)[number];
 
 /** Who a task goes to. */
-export type AssignTo = "claude" | "claude-code" | "antigravity" | "local" | "gemini" | "opencode" | "ghostcli" | `helper:${AssignRole}` | `helper:${SpecialistId}`;
+export type AssignTo = "claude" | "claude-code" | "antigravity" | "local" | "gemini" | "opencode" | "ghostcli" | "gemini-code" | `helper:${AssignRole}` | `helper:${SpecialistId}`;
 
 /** One entry of the list. */
 export interface AssignChoice {
@@ -37,6 +37,7 @@ export const ASSIGN_CHOICES: readonly AssignChoice[] = [
   { to: "claude-code", icon: "✳", he: "Claude Code במחשב", en: "Claude Code on the PC", noteHe: "המנוי שלך, מחכה ללחיצה על הרצה", noteEn: "Your subscription, waits for your Run" },
   { to: "opencode", icon: "◈", he: "OpenCode Go (תוכנית קבועה)", en: "OpenCode Go (flat plan)", noteHe: "רץ לבד, משימות קוד", noteEn: "Runs by itself, code tasks" },
   { to: "ghostcli", icon: "👻", he: "GhostCLI (ריליי, ניסיון)", en: "GhostCLI (relay, trial)", noteHe: "קוד ומחקר, בלי מידע רגיש", noteEn: "Code and research, no sensitive content" },
+  { to: "gemini-code", icon: "✧", he: "Gemini קוד (מפתח חינמי)", en: "Gemini code (free key)", noteHe: "רץ לבד, קוד S/M בלי מידע רגיש", noteEn: "Runs by itself, S/M code, no sensitive content" },
   { to: "local", icon: "◆", he: "מודל מקומי (עבודה עצמית)", en: "Local model (self-work)", noteHe: "דרך לוח המשימות", noteEn: "Through the task board" },
   { to: "helper:lookup", icon: "🔎", he: "סוכן חיפוש בצ׳אט", en: "Lookup agent in a chat", noteHe: "צ׳אט קוד חדש", noteEn: "A new code chat" },
   { to: "helper:research", icon: "📚", he: "סוכן מחקר בצ׳אט", en: "Research agent in a chat", noteHe: "צ׳אט קוד חדש", noteEn: "A new code chat" },
@@ -59,8 +60,8 @@ export function parseAssignTo(x: unknown): AssignTo | undefined {
 }
 
 /** The task inbox's executor for a target (a chat role has none: it leaves the inbox). */
-export function inboxExecutorOf(to: AssignTo): "opus" | "antigravity" | "local" | "gemini" | "opencode" | "ghostcli" | "claude" | undefined {
-  return to === "claude" ? "opus" : to === "claude-code" ? "claude" : to === "antigravity" || to === "local" || to === "gemini" || to === "opencode" || to === "ghostcli" ? to : undefined;
+export function inboxExecutorOf(to: AssignTo): "opus" | "antigravity" | "local" | "gemini" | "opencode" | "ghostcli" | "gemini-code" | "claude" | undefined {
+  return to === "claude" ? "opus" : to === "claude-code" ? "claude" : to === "antigravity" || to === "local" || to === "gemini" || to === "opencode" || to === "ghostcli" || to === "gemini-code" ? to : undefined;
 }
 
 /** A chat role of a target, if it is one: a helper type, or an engine specialist. */
@@ -75,7 +76,7 @@ export const RELAY_PIN = "ghostcli/*";
 /** The current executor of an inbox task as a target (to mark it in the list); an old relay-pinned OpenCode task is GhostCLI's. */
 export function assignOfExecutor(runBy: string | undefined, model?: string): AssignTo | undefined {
   if (runBy === "opencode" && model?.startsWith("ghostcli/")) return "ghostcli";
-  return runBy === "opus" ? "claude" : runBy === "claude" ? "claude-code" : runBy === "antigravity" || runBy === "local" || runBy === "gemini" || runBy === "opencode" || runBy === "ghostcli" ? runBy : undefined;
+  return runBy === "opus" ? "claude" : runBy === "claude" ? "claude-code" : runBy === "antigravity" || runBy === "local" || runBy === "gemini" || runBy === "opencode" || runBy === "ghostcli" || runBy === "gemini-code" ? runBy : undefined;
 }
 
 /**

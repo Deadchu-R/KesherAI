@@ -38,8 +38,8 @@ test("research follows its own order: Gemini out → GhostCLI, then Antigravity 
 });
 
 test("the task's own preference comes first, then the settings' order", () => {
-  assert.deepEqual(failoverOrder({ kind: "code", executor: "opencode" }, FAILOVER_DEFAULTS), ["opencode", "ghostcli", "antigravity", "local"]);
-  assert.deepEqual(failoverOrder({ kind: "code", executor: "auto" }, { ...FAILOVER_DEFAULTS, code: ["antigravity", "local"] }), ["antigravity", "local", "ghostcli", "opencode"]);
+  assert.deepEqual(failoverOrder({ kind: "code", executor: "opencode" }, FAILOVER_DEFAULTS), ["opencode", "ghostcli", "gemini-code", "antigravity", "local"]);
+  assert.deepEqual(failoverOrder({ kind: "code", executor: "auto" }, { ...FAILOVER_DEFAULTS, code: ["antigravity", "local"] }), ["antigravity", "local", "ghostcli", "opencode", "gemini-code"]);
 });
 
 test("a hand-picked task: moved when 'move my tasks too' is on (default), asked about when it is off", () => {
@@ -107,7 +107,7 @@ test("Claude's own Opus agent is never moved", () => {
 
 test("a saved order is cleaned: unknown or wrong-kind executors dropped, missing ones kept at the end", () => {
   assert.deepEqual(cleanFailoverOrder("research", ["antigravity", "opencode", "x", "antigravity"]), ["antigravity", "gemini", "ghostcli"]);
-  assert.deepEqual(cleanFailoverOrder("code", undefined), ["ghostcli", "opencode", "antigravity", "local"]);
+  assert.deepEqual(cleanFailoverOrder("code", undefined), ["ghostcli", "opencode", "gemini-code", "antigravity", "local"]);
 });
 
 test("a hand-picked executor is a preference: it moves when its quota is out (moveManual on by default)", () => {
