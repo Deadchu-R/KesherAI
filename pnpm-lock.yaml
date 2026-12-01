@@ -287,6 +287,8 @@ importers:
         specifier: ^1.9.1
         version: 1.9.1
 
+  packages/companion: {}
+
   packages/core:
     dependencies:
       '@agentclientprotocol/sdk':

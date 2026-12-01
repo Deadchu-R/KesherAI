@@ -87,6 +87,26 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
     - ⬜ [S] Duplicate finder limited to chosen folders (same size, then first/last 4 KB, then hash), hardlink option; large media / old ISO review in the chat.
     - ⬜ [S] Chat tool so the model can read the index (`disk_browse`, `disk_recommend`) and ask the person to confirm a fix; the Health page card in the chat already shows the manager.
     - ⬜ [S] Other drives (D:, E:) and per-drive index; macOS/Linux scan root and rules (getattrlistbulk, ~/Library/Caches, ~/.cache).
+    **Kesher Companion** (Roee 1.12; research: docs/research/gemini/gemini-2026-12-01-kesherai-0a-a-separate-tiny-ke.md): a tiny separate
+    tray program that keeps running when KesherAI is closed; stage 2 wraps the official `claude -p` (no token scraping, never touch `~/.claude`).
+    - ✅ Stage 1 (packages/companion, apps/web/public/companion.html, pages/CompanionPage.tsx `#/companion`, routes/companion.ts, board
+      tools/design/scenarios/companion.json): tray (PowerShell NotifyIcon, no extra runtime: KesherAI's own exe run as Node), single instance,
+      start / stop / restart / repair / update (feed + sha512 + the 5 GB space guard) / open, health (process, API, version, C: free), watchdog
+      (backoff 10 s / 30 s / 2 min, 3 an hour, notice), local API + MCP endpoint on 127.0.0.1 with a key, KesherAI passes the phone's calls on
+      (`/api/companion/*`), installer shortcut + opt-in "Start with Windows" (installer.nsh, kesher-companion.vbs).
+    - ⬜ [S] Check on Roee's PC: tray icon + Hebrew menu in PowerShell 5, installer closing the Companion and starting it again after an update
+      (WMI start), watchdog restart after killing KesherAI; then idle RAM (target <30 MB; measure PowerShell tray + Node-mode Electron).
+    - ⬜ [M] Reach the Companion from the phone while KesherAI is down: sealed command poll to the hub (same pairing as hub-client.ts), commands
+      `companion-open|update|repair`; until then the phone calls it through KesherAI (`/api/companion/*`) and Claude through MCP on the PC.
+    - ⬜ [S] Entry points: a link to `#/companion` in the sidebar/Apps and PC Health, and a chat surface (card + panel, surfaces.ts) for it.
+    - ⬜ [S] The Companion restarts itself after an update (its files change under it) and KesherAI's own in-app update starts it again too.
+    - ⬜ [M] Native tray: Rust `tray-icon` + `tokio` (research: 15-25 MB RSS) replacing the PowerShell tray; needs the Rust toolchain in CI; the
+      menu (tray.ts `trayMenu`) and the API stay. macOS / Linux: process finder, tray (menu-bar / AppIndicator), autostart, installer.
+    - ⬜ [M] Stage 2 (`chat` stub): `ClaudeCliRunner` (`claude -p --output-format stream-json`, `--allowedTools`, hard timeout, no orphans).
+    - ⬜ [M] Stage 2: SQLite `HandoffManager` (<800-token rolling handoff, optional `--resume`).
+    - ⬜ [S] Stage 2: approved folders + Approve/Deny card on the phone for write/shell actions; quick-chat hotkey window.
+    - ⬜ [S] Move the pure update helpers (compareVersions, installSpaceError, expectedSha512) to one shared file the app and the Companion both
+      use (today copies, kept equal by packages/companion/src/updater.test.ts); add packages/companion/package.json to the release version bump.
 0b. **Remote control of the PC with several monitors** (was far future): pick a monitor, switch, the phone sees and drives it.
    - ✅ Monitor list (Electron screen: bounds, DPI scale, primary, numbered left→right), live: a key on each picture
      changes when monitors are added/moved/rescaled and the phone reloads the list (apps/desktop/src/displays.ts).

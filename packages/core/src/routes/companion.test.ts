@@ -1,0 +1,40 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import Fastify from "fastify";
+import { companionRoutes, readCompanionInfo } from "./companion.js";
+
+const TOKEN = "a".repeat(64);
+
+test("the Companion's file is read only when it is well formed", async () => {
+  const root = await mkdtemp(join(tmpdir(), "kesher-comp-route-"));
+  assert.equal(await readCompanionInfo(root), undefined);
+  await writeFile(join(root, "companion.json"), JSON.stringify({ port: 47831, token: "short" }));
+  assert.equal(await readCompanionInfo(root), undefined);
+  await writeFile(join(root, "companion.json"), JSON.stringify({ port: 47831, token: TOKEN }));
+  assert.deepEqual(await readCompanionInfo(root), { port: 47831, token: TOKEN });
+});
+
+test("calls are passed to the Companion with its key; a missing Companion is a 503 in both languages", async () => {
+  const root = await mkdtemp(join(tmpdir(), "kesher-comp-route-"));
+  const seen: Array<{ url: string; auth: string | null; body?: unknown }> = [];
+  const call = (async (url: string, init: RequestInit) => {
+    seen.push({ url, auth: new Headers(init.headers).get("authorization"), ...(init.body ? { body: JSON.parse(String(init.body)) } : {}) });
+    return new Response(JSON.stringify({ ok: true }), { status: 200 });
+  }) as typeof fetch;
+  const app = Fastify();
+  await companionRoutes(app, root, call);
+  const none = await app.inject({ method: "GET", url: "/api/companion/status" });
+  assert.equal(none.statusCode, 503);
+  assert.match(none.json().error, /Companion/);
+  await writeFile(join(root, "companion.json"), JSON.stringify({ port: 47831, token: TOKEN }));
+  assert.equal((await app.inject({ method: "GET", url: "/api/companion/status" })).statusCode, 200);
+  const r = await app.inject({ method: "POST", url: "/api/companion/command", payload: { name: "repair", extra: "ignored" } });
+  assert.equal(r.statusCode, 200);
+  assert.equal(seen[0]!.url, "http://127.0.0.1:47831/api/companion/status");
+  assert.equal(seen[0]!.auth, `Bearer ${TOKEN}`);
+  assert.deepEqual(seen[1]!.body, { name: "repair" });
+  await app.close();
+});

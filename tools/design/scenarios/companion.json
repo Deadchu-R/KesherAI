@@ -1,0 +1,171 @@
+{
+  "group": "המחשב · Computer",
+  "now": "2026-12-01T10:00:00Z",
+  "boards": [
+    {
+      "id": "CompanionStatus",
+      "title": "Kesher Companion בתוך KesherAI: מצב (רץ 0.6.551, 214 GB פנויים, עדכון 0.6.560 זמין), כפתורים, התחלה עם Windows ותפריט סמל המגש",
+      "titleEn": "Kesher Companion inside KesherAI: status (running 0.6.551, 214 GB free, update 0.6.560 available), buttons, Start with Windows and the tray menu",
+      "route": "#/companion",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/companion/status",
+          "json": {
+            "at": 1764583200000,
+            "companion": {
+              "version": "0.6.551",
+              "pid": 4120,
+              "startedAt": 1764576000000
+            },
+            "app": {
+              "running": true,
+              "apiAnswering": true,
+              "version": "0.6.551"
+            },
+            "disk": {
+              "drive": "C:",
+              "freeBytes": 229780750336,
+              "lowForUpdate": false
+            },
+            "watchdog": {
+              "used": 0,
+              "max": 3,
+              "stoppedByUser": false
+            },
+            "update": {
+              "phase": "idle",
+              "latest": "0.6.560",
+              "available": true
+            },
+            "autostart": true
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".companion-buttons"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "CompanionDown",
+      "title": "Kesher Companion: KesherAI סגור וה-Companion ניסה שלוש פעמים בשעה האחרונה (שומר־ראש הפסיק), כפתור פתח זמין",
+      "titleEn": "Kesher Companion: KesherAI is closed and the watchdog used its 3 restarts this hour; Open is available",
+      "route": "#/companion",
+      "height": {
+        "desktop": 600,
+        "phone": 760
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/companion/status",
+          "json": {
+            "at": 1764583200000,
+            "companion": {
+              "version": "0.6.551",
+              "pid": 4120,
+              "startedAt": 1764576000000
+            },
+            "app": {
+              "running": false,
+              "apiAnswering": false
+            },
+            "disk": {
+              "drive": "C:",
+              "freeBytes": 229780750336,
+              "lowForUpdate": false
+            },
+            "watchdog": {
+              "used": 3,
+              "max": 3,
+              "stoppedByUser": false
+            },
+            "update": {
+              "phase": "idle"
+            },
+            "autostart": true
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".companion-buttons"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "CompanionHungLowDisk",
+      "title": "Kesher Companion: KesherAI רץ אך לא עונה וב-C: נשארו 3 GB בלבד, אזהרה וכפתור תקן",
+      "titleEn": "Kesher Companion: KesherAI runs but does not answer and C: has only 3 GB left, warning and a Repair button",
+      "route": "#/companion",
+      "height": {
+        "desktop": 600,
+        "phone": 760
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/companion/status",
+          "json": {
+            "at": 1764583200000,
+            "companion": {
+              "version": "0.6.551",
+              "pid": 4120,
+              "startedAt": 1764576000000
+            },
+            "app": {
+              "running": true,
+              "apiAnswering": false
+            },
+            "disk": {
+              "drive": "C:",
+              "freeBytes": 3221225472,
+              "lowForUpdate": true
+            },
+            "watchdog": {
+              "used": 0,
+              "max": 3,
+              "stoppedByUser": false
+            },
+            "update": {
+              "phase": "idle"
+            },
+            "autostart": false
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".companion-buttons"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    }
+  ]
+}

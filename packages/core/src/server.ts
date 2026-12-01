@@ -7,6 +7,7 @@
  */
 import { ClaudeUsageWatch } from "./claude-usage.js";
 import { claudeUsageRoutes } from "./routes/claude-usage.js";
+import { companionRoutes } from "./routes/companion.js";
 import { hostname, tmpdir } from "node:os";
 import { LinkWatch } from "./link-watch.js";
 import { LinkBeaconPoster } from "./link-beacon-post.js";
@@ -1335,6 +1336,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   app.addHook("onClose", async () => dispatchEngine.stop());
   app.addHook("onClose", async () => services.autonomy?.stop());
   await claudeUsageRoutes(app, claudeUsage);
+  await companionRoutes(app, paths.root);
   await resetRoutes(app, { root: paths.root, justReset: resetBackup, restartApp: options.restartApp, canReinstall: !!options.updates, reinstall: () => updater.reinstall() });
   const { accessLog, deviceKeys } = setupRemoteAccess(app, { paths, config, persist, notifier, apiKeys });
   services.deviceKeys = deviceKeys;

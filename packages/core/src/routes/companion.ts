@@ -1,0 +1,59 @@
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { FastifyInstance } from "fastify";
+
+/** What the Companion wrote to `companion.json` in the data folder: where it listens and its key. */
+export interface CompanionInfo {
+  port: number;
+  token: string;
+}
+
+/**
+ * Reads where the Companion listens (the file it keeps in the data folder).
+ *
+ * @param root - KesherAI's data folder.
+ * @returns The port and key, or undefined when the Companion never ran or the file is not valid.
+ */
+export async function readCompanionInfo(root: string): Promise<CompanionInfo | undefined> {
+  try {
+    const j = JSON.parse(await readFile(join(root, "companion.json"), "utf8")) as { port?: unknown; token?: unknown };
+    if (typeof j.port === "number" && Number.isInteger(j.port) && j.port > 0 && j.port < 65536 && typeof j.token === "string" && /^[0-9a-f]{64}$/.test(j.token)) return { port: j.port, token: j.token };
+  } catch {
+    /* no Companion yet */
+  }
+  return undefined;
+}
+
+/**
+ * Passes the phone's (and the page's) calls on to Kesher Companion, so "open / update / repair KesherAI" and the
+ * Companion's status work through the same relay as everything else while KesherAI is up. (When KesherAI is down the
+ * Companion answers on its own port; reaching it from the phone then is task 0a-hub in the work list.) The call
+ * passed KesherAI's own key check first; the Companion's key never leaves this PC.
+ *
+ * @param app - Fastify instance.
+ * @param root - KesherAI's data folder.
+ * @param call - Sends a request to the Companion (tests give their own).
+ */
+export async function companionRoutes(app: FastifyInstance, root: string, call: typeof fetch = fetch): Promise<void> {
+  const forward = async (path: string, init: RequestInit) => {
+    const info = await readCompanionInfo(root);
+    if (!info) return { code: 503, body: { error: "Kesher Companion is not running on this PC. / ה-Companion לא רץ במחשב.", companion: false } };
+    try {
+      const res = await call(`http://127.0.0.1:${info.port}${path}`, { ...init, headers: { authorization: `Bearer ${info.token}`, "content-type": "application/json" }, signal: AbortSignal.timeout(10 * 60_000) });
+      return { code: res.status, body: await res.json() };
+    } catch {
+      return { code: 503, body: { error: "Kesher Companion did not answer. / ה-Companion לא ענה.", companion: false } };
+    }
+  };
+  /** The Companion's status (KesherAI, version, free space, watchdog, update). */
+  app.get("/api/companion/status", async (_req, reply) => {
+    const r = await forward("/api/companion/status", { method: "GET" });
+    return reply.code(r.code).send(r.body);
+  });
+  /** One command: `{ name, arg? }`; the Companion allows only its own list (open, start, stop, restart, repair, update...). */
+  app.post<{ Body: { name?: unknown; arg?: unknown } | undefined }>("/api/companion/command", async (req, reply) => {
+    const name = typeof req.body?.name === "string" ? req.body.name.slice(0, 20) : "";
+    const r = await forward("/api/companion/command", { method: "POST", body: JSON.stringify({ name, ...(typeof req.body?.arg === "boolean" ? { arg: req.body.arg } : {}) }) });
+    return reply.code(r.code).send(r.body);
+  });
+}

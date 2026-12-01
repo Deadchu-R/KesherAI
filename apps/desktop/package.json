@@ -88,6 +88,21 @@
         "filter": ["**/*", "!Binaries/**", "!Intermediate/**"]
       },
       {
+        "from": "../../packages/companion/dist",
+        "to": "companion",
+        "filter": [
+          "*.js"
+        ]
+      },
+      {
+        "from": "../../packages/companion/package.json",
+        "to": "companion/package.json"
+      },
+      {
+        "from": "resources/kesher-companion.vbs",
+        "to": "kesher-companion.vbs"
+      },
+      {
         "from": "resources/mcp-bridge.cjs",
         "to": "mcp-bridge.cjs"
       },
@@ -109,6 +124,9 @@
     },
     "win": {
       "target": "nsis"
+    },
+    "nsis": {
+      "include": "build/installer.nsh"
     },
     "linux": {
       "target": [

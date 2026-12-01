@@ -12,7 +12,7 @@
   "scripts": {
     "dev": "pnpm -r --parallel --filter @kesher/core --filter @kesher/web dev",
     "dev:desktop": "pnpm build:packages && pnpm --filter @kesher/desktop dev",
-    "build:packages": "tsc -b packages/shared packages/providers packages/downloads packages/plugin-sdk packages/skills packages/agent packages/core plugins/example-hello",
+    "build:packages": "tsc -b packages/shared packages/providers packages/downloads packages/plugin-sdk packages/skills packages/agent packages/core packages/companion plugins/example-hello",
     "build": "pnpm build:packages && pnpm --filter @kesher/web build && pnpm --filter @kesher/desktop build",
     "typecheck": "pnpm build:packages && pnpm --filter @kesher/web typecheck && pnpm --filter @kesher/desktop typecheck && pnpm --filter @kesher/hub typecheck && tsc -p tools/hub-report/tsconfig.json",
     "lint": "eslint .",
