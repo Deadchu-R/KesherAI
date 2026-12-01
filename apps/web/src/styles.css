@@ -5483,6 +5483,13 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .glance-tile.bad { border-color: var(--danger, #e5534b); }
 .glance-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .glance-drive { display: grid; gap: 4px; }
+/* What's big on the drive (BigFoldersCard): a folded tree, indented, each with a thin bar. */
+.big-folders { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.big-folders .big-folders { padding-inline-start: 14px; margin-top: 6px; }
+.big-folder summary { cursor: pointer; list-style-position: inside; }
+.big-folder summary .big-folder-head { display: inline-flex; width: calc(100% - 1.2em); }
+.big-folder-head bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.glance-grow { color: var(--warn); }
 .glance-now .glance-chip { display: inline-block; margin: 2px 4px 2px 0; padding: 1px 8px; border-radius: 999px; background: var(--raised); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .health-chat-card .glance-dot { margin-top: 0; }
 .health-chat-card .glance-dot.warn { background: #e0a43a; }

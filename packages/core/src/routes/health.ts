@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, statfs, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
@@ -11,6 +11,7 @@ import { heavyGate } from "../heavy-gate.js";
 import { readShutdownInfo } from "../shutdown-info.js";
 import { installNoctaliaPlugin, noctaliaStatus } from "../noctalia.js";
 import { healthDigest, healthItems, healthPrompt, readHealth, type HealthReading } from "../pc-health.js";
+import { growingFast, scanBigFolders, shouldWarnLowDisk, type BigFoldersScan } from "../big-folders.js";
 import { fixActions, liveUse, parseGpuApps, processParent, runFixes, type FixContext } from "../pc-fix.js";
 
 /** What runs on the PC now, for the health screen (the phone shows it): counts, and the running tasks' titles. */
@@ -71,6 +72,49 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
   setTimeout(() => void check(), 10 * 60_000).unref();
   setInterval(() => void check(), 6 * 3_600_000).unref();
 
+  // "What's big on C" (big-folders.ts): the largest folders in the places that fill the system drive, scanned in the
+  // background (at most 90 s, one at a time), the last two kept on disk so "growing fast" survives a restart.
+  const scanFile = join(s.paths.root, "disk-scan.json");
+  let scans: { last?: BigFoldersScan; prev?: BigFoldersScan } | undefined;
+  let scanning: Promise<void> | undefined;
+  const loadScans = async () => (scans ??= (JSON.parse(await readFile(scanFile, "utf8").catch(() => "{}")) as { last?: BigFoldersScan; prev?: BigFoldersScan }));
+  const scanDisk = (): Promise<void> =>
+    (scanning ??= (async () => {
+      const had = await loadScans();
+      const cur = await scanBigFolders();
+      scans = { last: cur, ...(had.last ? { prev: had.last } : {}) };
+      await writeFile(scanFile, JSON.stringify(scans), "utf8");
+    })()
+      .catch(() => undefined)
+      .finally(() => (scanning = undefined)));
+  const diskView = async () => {
+    const { last, prev } = await loadScans();
+    return { ...(last ? { scan: last, growing: growingFast(prev, last, undefined, process.platform === "win32" ? "\\" : "/") } : {}), scanning: !!scanning };
+  };
+  // Every 6 hours (first one 15 minutes after start), so "growing fast" has two scans to compare.
+  setTimeout(() => void scanDisk(), 15 * 60_000).unref();
+  setInterval(() => void scanDisk(), 6 * 3_600_000).unref();
+
+  // The system drive almost full (under 30 GB): the phone is told, at most every 12 hours, every 15 minutes checked
+  // (drive C went from fine to 0 bytes in a few days, 2026-12).
+  let lowToldAt: number | undefined;
+  const systemDrive = process.platform === "win32" ? `${process.env.SystemDrive ?? "C:"}\\` : "/";
+  const checkLowDisk = async () => {
+    try {
+      const st = await statfs(systemDrive);
+      const free = st.bavail * st.bsize;
+      if (!shouldWarnLowDisk(free, lowToldAt)) return;
+      lowToldAt = Date.now();
+      const gbFree = (free / 1024 ** 3).toFixed(1);
+      await s.notifier.send({ title: `💽 ${systemDrive.replace(/\\$/, "")} כמעט מלא: ${gbFree} GB פנויים`, body: "בריאות המחשב מראה מה גדול ומה גדל מהר. / The system drive is almost full: PC Health shows what is big and what grows fast.", path: "#/health", tags: ["computer"], phone: true });
+      void scanDisk();
+    } catch {
+      /* the next check tries again */
+    }
+  };
+  setTimeout(() => void checkLowDisk(), 60_000).unref();
+  setInterval(() => void checkLowDisk(), 15 * 60_000).unref();
+
   // The programs on the graphics card (NVIDIA only; empty elsewhere).
   const gpuApps = () =>
     new Promise<ReturnType<typeof parseGpuApps>>((done) =>
@@ -83,7 +127,13 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
     const live = liveUse(s.engine.status().modelPath, await gpuApps(), s.guard.ownPids());
     // How the last run ended, and what the heavy-job gate runs and holds back (the phone sees both).
     // What runs now (downloads, tasks, self-work): the phone's health screen and the chat's health card show it.
-    return { reading: r, items: healthItems(r, req.query.lang === "he"), live, shutdown: await readShutdownInfo(s.paths.root), heavy: heavyGate.status(), running: await runningNow(s) };
+    return { reading: r, items: healthItems(r, req.query.lang === "he"), live, shutdown: await readShutdownInfo(s.paths.root), heavy: heavyGate.status(), running: await runningNow(s), disk: await diskView() };
+  });
+  /** "What's big on C": the last scan and "growing fast"; POST starts a new scan (answers at once, scans in the background). */
+  app.get("/api/pc-health/disk", async () => diskView());
+  app.post("/api/pc-health/disk/scan", async () => {
+    void scanDisk();
+    return diskView();
   });
 
   // "Fix it for me": what KesherAI can safely do itself, then the chosen ones (ids only; looked up again here).

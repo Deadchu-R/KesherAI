@@ -12,6 +12,7 @@ import { ProcessorCard } from "../ProcessorCard";
 import { FastModelCard } from "../settings/FastModelCard";
 
 import { HealthGlance } from "../HealthGlance";
+import { BigFoldersCard } from "../BigFoldersCard";
 import type { HealthSnapshot } from "../health-glance";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -65,7 +66,7 @@ function Meter({ label, used, total, note }: { label: string; used: number; tota
  * reads; every fix is a step the user takes. Works from the phone too (it shows the computer).
  */
 export function HealthPage() {
-  const [data, setData] = useState<{ reading: Reading; items: Item[]; live?: Live; shutdown?: Shutdown; heavy?: Heavy; running?: HealthSnapshot["running"] } | null>(null);
+  const [data, setData] = useState<{ reading: Reading; items: Item[]; live?: Live; shutdown?: Shutdown; heavy?: Heavy; running?: HealthSnapshot["running"]; disk?: HealthSnapshot["disk"] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [advice, setAdvice] = useState<string | null>(null);
   const [thinking, setThinking] = useState(false);
@@ -149,6 +150,8 @@ export function HealthPage() {
       {device === "pc" && tab === "overview" && !data && <p className="muted">{L("בודק את המחשב…", "Checking the computer…")}</p>}
       {/* At a glance first (built for the phone): temperatures, memory, every drive, models loaded, what runs now. */}
       {device === "pc" && tab === "overview" && data && <HealthGlance data={data} onFix={() => setFixing(true)} />}
+      {/* What's big on the system drive, and what grew fast (big-folders.ts on the PC). */}
+      {device === "pc" && tab === "overview" && data && <BigFoldersCard initial={data.disk} />}
       {device === "pc" && tab === "overview" && data && (
         <section className="card stack">
           <h2>{L("מה לעשות", "What to do")}</h2>

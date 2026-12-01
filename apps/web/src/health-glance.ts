@@ -17,6 +17,23 @@ export interface HealthSnapshot {
   heavy?: { running?: { he: string; en: string }; waiting: Array<{ he: string; en: string }> };
   /** Added in 0.6.5xx; an older PC leaves it out. */
   running?: { downloads: number; tasks: string[]; selfWork: boolean };
+  /** "What's big on C" (core big-folders.ts); an older PC leaves it out. */
+  disk?: DiskView;
+}
+
+/** One folder of the "what's big" scan, with its largest sub-folders. */
+export interface BigFolder {
+  name: string;
+  bytes: number;
+  partial?: boolean;
+  children?: BigFolder[];
+}
+
+/** `/api/pc-health/disk`: the last scan of the places that fill the system drive, and what grew fast. */
+export interface DiskView {
+  scan?: { at: string; ms: number; roots: BigFolder[] };
+  growing?: Array<{ path: string; grewBytes: number; nowBytes: number; hours: number }>;
+  scanning: boolean;
 }
 
 /** How a number stands. */
@@ -41,6 +58,10 @@ export interface Glance {
   models: string[];
   /** What runs now, one short line each. */
   running: string[];
+  /** The largest places on the system drive, one short line ("Temp 12 GB · AppData\\Local 40 GB"), if scanned. */
+  big?: string;
+  /** What grew fast between the last two scans, one short line each. */
+  growing: string[];
 }
 
 const GB = 1024 ** 3;
@@ -103,7 +124,10 @@ export function healthGlance(d: HealthSnapshot, he: boolean): Glance {
   if (n?.downloads) running.push(he ? `${n.downloads} ${n.downloads === 1 ? "הורדה" : "הורדות"}` : `${n.downloads} download${n.downloads === 1 ? "" : "s"}`);
   for (const t of n?.tasks ?? []) running.push(he ? `משימה: ${t}` : `Task: ${t}`);
   if (n?.selfWork) running.push(he ? "עבודה עצמית" : "Self-work");
-  return { tiles, drives, models, running };
+  const roots = d.disk?.scan?.roots ?? [];
+  const big = roots.length ? roots.slice(0, 3).map((x) => `${x.name} ${gb(x.bytes)} GB`).join(" · ") : undefined;
+  const growing = (d.disk?.growing ?? []).slice(0, 3).map((g) => (he ? `${g.path}: גדל ב-${gb(g.grewBytes)} GB ב-${g.hours} שעות` : `${g.path}: grew ${gb(g.grewBytes)} GB in ${g.hours} h`));
+  return { tiles, drives, models, running, ...(big ? { big } : {}), growing };
 }
 
 /**

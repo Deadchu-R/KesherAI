@@ -1,5 +1,5 @@
 import { fetchRetrying } from "@kesher/downloads";
-import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, statfs, writeFile } from "node:fs/promises";
 import { fastDownload, redact } from "./fast-download.js";
 import { execFile, spawn } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -154,6 +154,37 @@ export function installerFor(names: string[], platform = process.platform, arch 
   const image = names.find((n) => /\.AppImage$/i.test(n));
   const deb = names.find((n) => /\.deb$/i.test(n));
   return appImage ? (image ?? deb) : (deb ?? image);
+}
+
+/** Below this much free space an update does not start: the download, the unpacking and the old copy need room. */
+export const MIN_INSTALL_FREE = 5 * 1024 ** 3;
+
+/**
+ * The message when a drive an update needs is too full, or undefined when there is room. A cut-off install on a full
+ * drive left KesherAI broken on the PC (2026-12, 0.6.544), so an update now refuses to start instead.
+ *
+ * @param freeBytes - The free space on the fullest of the drives the update uses.
+ * @returns The message (English, then Hebrew), or undefined.
+ */
+export function installSpaceError(freeBytes: number): string | undefined {
+  if (!Number.isFinite(freeBytes) || freeBytes >= MIN_INSTALL_FREE) return undefined;
+  const gb = (freeBytes / 1024 ** 3).toFixed(1);
+  return `Not enough free space to update: ${gb} GB free, at least 5 GB is needed. Free some space (PC Health shows what is big), then try again. / אין מספיק מקום פנוי לעדכון: ${gb} GB פנויים, צריך לפחות 5 GB. פנו מקום (בריאות המחשב מראה מה גדול) ונסו שוב.`;
+}
+
+/**
+ * Throws {@link installSpaceError}'s message when one of the drives holding these folders is too full.
+ *
+ * @param folders - The folders the update writes to (the temp folder, the app's folder).
+ * @param free - Reads a folder's free space (tests give their own); a drive that cannot be read is not counted.
+ */
+export async function assertInstallSpace(folders: string[], free: (path: string) => Promise<number> = async (p) => {
+  const s = await statfs(p);
+  return s.bavail * s.bsize;
+}): Promise<void> {
+  const left = await Promise.all(folders.map((f) => free(f).catch(() => Infinity)));
+  const msg = installSpaceError(Math.min(...left));
+  if (msg) throw new Error(msg);
 }
 
 /**
@@ -468,6 +499,7 @@ export class Updater {
   /** Installed copies: downloads the installer with progress, then runs it. */
   private async applyRelease(): Promise<UpdateProgress> {
     if (!this.packaged) throw new Error("This copy cannot update itself.");
+    await assertInstallSpace([tmpdir(), this.root]);
     if (!this.pending) await this.checkRelease(await this.version());
     const p = this.pending;
     if (!p) throw new Error("There is no newer version with an installer for this computer.");
@@ -605,6 +637,7 @@ export class Updater {
   async runKeptInstaller(file: string): Promise<void> {
     if (!this.packaged || existsSync(join(this.root, ".git"))) throw new Error("This copy cannot run installers.");
     if (this.installBusy) throw new Error("An update is being installed.");
+    await assertInstallSpace([this.root]);
     await this.packaged.install(file);
     this.installerStartedAt = Date.now();
     this.installerEndedAt = undefined;
@@ -624,6 +657,7 @@ export class Updater {
     if (this.installBusy) throw new Error("An update is being installed; KesherAI restarts when it finishes.");
     const info = await this.version();
     if (info.install !== "git") return this.applyRelease();
+    await assertInstallSpace([this.root]);
     writeFileSync(this.statusFile, JSON.stringify({ running: true, step: "Starting", log: [] }));
     const child = spawn(process.execPath, [join(this.root, "scripts", "update.mjs"), this.statusFile], {
       cwd: this.root,

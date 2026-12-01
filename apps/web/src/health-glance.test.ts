@@ -58,3 +58,17 @@ test("glance: hot parts and an older PC without the running list", () => {
 test("glance line for the chat card", () => {
   assert.equal(glanceLine(healthGlance(snap, false)), "Processor 34% · 62°C · RTX 3090 71°C · Memory 18/64 GB");
 });
+
+test("glance: the biggest places on the system drive and what grew fast (left out before a scan)", () => {
+  assert.equal(healthGlance(snap, false).big, undefined);
+  assert.deepEqual(healthGlance(snap, false).growing, []);
+  const disk: HealthSnapshot["disk"] = {
+    scanning: false,
+    scan: { at: "2026-12-01T06:00:00Z", ms: 1, roots: [{ name: "Temp", bytes: 173 * GB }, { name: "AppData\\Local", bytes: 40 * GB }, { name: "Home", bytes: 9.5 * GB }, { name: "ProgramData", bytes: 2 * GB }] },
+    growing: [{ path: "Temp\\kesher-installer", grewBytes: 12 * GB, nowBytes: 20 * GB, hours: 6 }],
+  };
+  const g = healthGlance({ ...snap, disk }, false);
+  assert.equal(g.big, "Temp 173 GB · AppData\\Local 40 GB · Home 9.5 GB");
+  assert.deepEqual(g.growing, ["Temp\\kesher-installer: grew 12 GB in 6 h"]);
+  assert.deepEqual(healthGlance({ ...snap, disk }, true).growing, ["Temp\\kesher-installer: גדל ב-12 GB ב-6 שעות"]);
+});

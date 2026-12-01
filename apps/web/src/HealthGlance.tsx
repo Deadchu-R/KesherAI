@@ -35,6 +35,12 @@ export function HealthGlance({ data, onFix }: { data: HealthSnapshot; onFix?: ()
           </li>
         ))}
       </ul>
+      {(g.big || g.growing.length > 0) && (
+        <div className="stack glance-now">
+          {g.big && <span className="small"><strong>{L("הכי גדול:", "Biggest:")}</strong> <bdi dir="ltr">{g.big}</bdi></span>}
+          {g.growing.map((x, i) => <span key={i} className="small glance-grow" dir="auto">⚠ {x}</span>)}
+        </div>
+      )}
       <div className="stack glance-now">
         <span className="small"><strong>{L("מודלים טעונים:", "Models loaded:")}</strong> {g.models.length ? g.models.map((m, i) => <bdi key={i} dir="ltr" className="glance-chip">{m}</bdi>) : <span className="muted">{L("אין", "None")}</span>}</span>
         <span className="small"><strong>{L("רץ עכשיו:", "Running now:")}</strong> {g.running.length ? g.running.map((r, i) => <bdi key={i} dir="auto" className="glance-chip">{r}</bdi>) : <span className="muted">{L("כלום", "Nothing")}</span>}</span>

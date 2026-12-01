@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { installerPath } from "./updates.js";
+import { assertInstallSpace, installerPath, installSpaceError, MIN_INSTALL_FREE } from "./updates.js";
 
 test("installerPath: one KesherAI folder, older installers deleted, the name cannot leave it", async () => {
   const root = await mkdtemp(join(tmpdir(), "kesher-inst-test-"));
@@ -19,4 +19,16 @@ test("installerPath: one KesherAI folder, older installers deleted, the name can
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("install guard: refuses below 5 GB free on any drive the update uses, with a clear message", async () => {
+  assert.equal(installSpaceError(6 * 1024 ** 3), undefined);
+  assert.equal(installSpaceError(MIN_INSTALL_FREE), undefined);
+  assert.match(installSpaceError(1.5 * 1024 ** 3) ?? "", /1\.5 GB free, at least 5 GB/);
+  assert.match(installSpaceError(0) ?? "", /אין מספיק מקום/);
+  const sizes: Record<string, number> = { "C:\\Temp": 2 * 1024 ** 3, "D:\\App": 500 * 1024 ** 3 };
+  await assert.rejects(assertInstallSpace(Object.keys(sizes), async (p) => sizes[p]!), /Not enough free space/);
+  await assertInstallSpace(["D:\\App"], async (p) => sizes[p]!);
+  // A drive that cannot be read does not block the update.
+  await assertInstallSpace(["X:\\gone"], async () => Promise.reject(new Error("ENOENT")));
 });
