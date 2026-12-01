@@ -12,6 +12,7 @@ import "@fontsource/heebo/600.css";
 import "@fontsource/heebo/700.css";
 import "@fontsource/ibm-plex-mono/400.css";
 import "./styles.css";
+import "./a11y.css";
 import { startPhoneShare } from "./phone";
 import { installSlideMenus } from "./slideMenus";
 import { loadAppearance } from "./appearance";
@@ -20,6 +21,7 @@ import { startTabKeys, startTabSwipes } from "./ui/tabKeys";
 import { startPhoneNotify } from "./phoneNotify";
 import { startAppLock } from "./appLock";
 import { refocusAfterDialogs } from "./ui/refocus";
+import { startKeyboardInset } from "./ui/keyboard-inset";
 import { recoverFromStale, watchVersion } from "./stale-shell";
 
 setLocale(getLocale());
@@ -35,6 +37,7 @@ refocusAfterDialogs();
 // The look the user picked (Settings → Appearance, or "make it light" in a chat).
 loadAppearance();
 startPlacement();
+startKeyboardInset();
 startTabKeys();
 startTabSwipes();
 
