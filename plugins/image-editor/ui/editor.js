@@ -19,7 +19,7 @@
     saved: "נשמר", done: "מוכן", noLayer: "אין שכבה פעילה",
     pPhoto: "צילום", pPixel: "פיקסלים", pAi: "AI", pGame: "משחק", openAffinity: "פתח ב-Affinity", size: "גודל", toAi: "צייר מחדש עם AI…", tolerance: "סבילות",
     tColor: "צבע", tAdjust: "התאמות", tAi: "AI", tLayers: "שכבות", tHistory: "היסטוריה", adjustHint: "לשכבה הפעילה, בתוך הבחירה.",
-    affinityChanged: "נשמר ב-Affinity.", bringBack: "החזר כשכבה", affinityOpened: "נפתח ב-Affinity. כשתסיים: File ← Export ← PNG, ושמור באותו שם (החלף).", affinityDefault: "Affinity לא נמצא במחשב, אז הקובץ נפתח בתוכנה הרגילה לתמונות.", affinityRemote: "Affinity נפתח במחשב, לא בטלפון.",
+    affinityChanged: "נשמר ב-Affinity.", bringBack: "החזר כשכבה", verKeep: "השאר", verAgain: "שוב", affinityOpened: "נפתח ב-Affinity. כשתסיים: File ← Export ← PNG, ושמור באותו שם (החלף).", affinityDefault: "Affinity לא נמצא במחשב, אז הקובץ נפתח בתוכנה הרגילה לתמונות.", affinityRemote: "Affinity נפתח במחשב, לא בטלפון.",
     hCrop: "חיתוך", h_cw: "סיבוב 90° עם השעון", h_ccw: "סיבוב 90° נגד השעון", h_h: "היפוך התמונה לרוחב", h_v: "היפוך התמונה לגובה", h_lh: "היפוך השכבה לרוחב", h_lv: "היפוך השכבה לגובה", crop: "חיתוך", ratio: "יחס", cropHint: "גרור מסגרת. Enter מחיל, Esc מבטל.", apply2: "החל", free: "חופשי",
     uvGuide: "קווי UV (מדריך, לא נשמר)", paintLayer: "ציור", "back_model-editor": "חזרה למודל", fromModel: "הטקסטורה של המודל. כשתסיים: \"חזרה למודל\".",
     taskPh: "מה לעשות כאן? (ריק = מילוי שמתאים לסביבה)", pSelect: "בחירה", keysH: "קיצורים (כמו בפוטושופ)", close: "סגור",
@@ -1189,24 +1189,76 @@
       addLayer(l);
     });
   };
-  $("aiInpaint").onclick = () => {
-    const prompt = $("prompt").value.trim();
-    if (!selection) return msg(T("needSelection", "Select an area first (rectangle, ellipse or lasso)."), true);
-    if (!prompt) return msg(T("needPrompt", "Write what to paint."), true);
-    ai(async () => {
-      // The model sees the whole picture and repaints only the white part of the mask.
-      const w = snap(doc.w), h = snap(doc.h);
-      const [url] = await kesher.call("image.edit", { prompt, image: scaled(flatten(), w, h), mask: scaled(selectionMask(), w, h), strength: +$("strength").value / 100 });
+  /**
+   * Repaint the selection with the picture model. `seeds` has one entry per version asked for; the model sees the whole
+   * picture and repaints only the white part of the mask. Returns one canvas per version, already cut to the selection.
+   */
+  async function repaintVersions(prompt, seeds) {
+    const w = snap(doc.w), h = snap(doc.h);
+    const image = scaled(flatten(), w, h), mask = scaled(selectionMask(), w, h);
+    const out = [];
+    for (const seed of seeds) {
+      const [url] = await kesher.call("image.edit", { prompt, image, mask, strength: +$("strength").value / 100, ...(seeds.length > 1 ? { seed } : {}) });
       const img = await loadImage(url);
-      remember(T("hInpaint", "AI repaint"));
-      const l = makeLayer(prompt.slice(0, 40));
-      l.ctx.save();
-      clipToSelection(l.ctx, l);
-      l.ctx.drawImage(img, 0, 0, doc.w, doc.h);
-      l.ctx.restore();
-      addLayer(l, doc.layers.length);
+      const c = makeLayer("v");
+      c.ctx.save();
+      clipToSelection(c.ctx, c);
+      c.ctx.drawImage(img, 0, 0, doc.w, doc.h);
+      c.ctx.restore();
+      out.push(c.canvas);
+    }
+    return out;
+  }
+  let V = null; // versions.js, loaded the first time a repaint needs it (this page is a classic script)
+  const loadVersions = async () => (V ||= await import("./versions.js"));
+  /** The versions of the last repaint: the layer they live on, their pictures, and which one shows. */
+  let versions = null;
+  function showVersion(i) {
+    const { layer, canvases } = versions;
+    versions.index = i;
+    layer.ctx.clearRect(0, 0, layer.canvas.width, layer.canvas.height);
+    layer.ctx.drawImage(canvases[i], 0, 0);
+    $("verLabel").textContent = V.versionLabel(i, canvases.length);
+    renderLayers();
+    draw();
+  }
+  const closeVersions = () => { versions = null; $("versions").hidden = true; };
+  $("verPrev").onclick = () => versions && showVersion(V.stepVersion(versions.index, versions.canvases.length, -1));
+  $("verNext").onclick = () => versions && showVersion(V.stepVersion(versions.index, versions.canvases.length, 1));
+  $("verKeep").onclick = closeVersions;
+  $("verAgain").onclick = () => {
+    if (!versions) return;
+    const { layer, prompt } = versions;
+    ai(async () => {
+      await loadVersions();
+      const canvases = await repaintVersions(prompt, V.versionSeeds(Date.now(), V.VERSION_COUNT));
+      versions = { layer, prompt, canvases, index: 0 };
+      showVersion(0);
     });
   };
+  /** Repaint the selection: one version (the panel's button) or VERSION_COUNT to pick from (the task bar's ×3). */
+  function inpaint(prompt, count) {
+    if (!selection) return msg(T("needSelection", "Select an area first (rectangle, ellipse or lasso)."), true);
+    if (!prompt) return msg(T("needPrompt", "Write what to paint."), true);
+    closeVersions();
+    ai(async () => {
+      await loadVersions();
+      const canvases = await repaintVersions(prompt, V.versionSeeds(Date.now(), count));
+      remember(T("hInpaint", "AI repaint"));
+      const l = makeLayer(prompt.slice(0, 40));
+      addLayer(l, doc.layers.length);
+      if (canvases.length > 1) {
+        versions = { layer: l, prompt, canvases, index: 0 };
+        $("versions").hidden = false;
+        showVersion(0);
+      } else {
+        l.ctx.drawImage(canvases[0], 0, 0);
+        renderLayers();
+        draw();
+      }
+    });
+  }
+  $("aiInpaint").onclick = () => inpaint($("prompt").value.trim(), 1);
   // Generative Expand (Photoshop's, and Firefly's / Canva's Magic Expand): the canvas grows to the shape asked for, the
   // picture stays in the middle, and the picture model paints only the new edges (a mask of them), blended back below.
   $("aiExpand").onclick = () => {
@@ -1721,6 +1773,11 @@
     e.preventDefault();
     $("prompt").value = $("taskPrompt").value.trim() || FILL;
     $("aiInpaint").click();
+  };
+  // ×3: three versions to step through with ‹ 1/3 › (Photoshop's), then Keep.
+  $("task3").onclick = () => {
+    $("prompt").value = $("taskPrompt").value.trim() || FILL;
+    inpaint($("prompt").value, 3);
   };
   $("taskClear").onclick = () => clearSelection();
   $("taskDone").onclick = () => $("selNone").click();

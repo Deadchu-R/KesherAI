@@ -480,6 +480,27 @@
      "waitMs": 500
     }
    ]
+  },
+  {
+   "id": "ImageVersions",
+   "title": "עורך התמונות: ציור מחדש של בחירה ב-3 גרסאות. בשורת המשימות כפתור ×3, ואז ‹ 1/3 › לדפדוף, \"השאר\" או \"שוב\" (כמו Generative Fill בפוטושופ; עובד גם במסך 390 של הטלפון)",
+   "titleEn": "Picture editor: repaint a selection in 3 versions. The task bar's ×3, then ‹ 1/3 › to step through, Keep or Again (as Photoshop's Generative Fill; fits the 390 px phone)",
+   "route": "#/p/image-editor/editor?c=c1&f=shared%2Fwood.png",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #selAll"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #selAll"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #taskbar:visible"
+    }
+   ]
   }
  ]
 }

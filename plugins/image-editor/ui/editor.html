@@ -102,9 +102,18 @@
         <form class="taskbar" id="taskbar" hidden>
           <input id="taskPrompt" dir="auto" data-tp="taskPh" placeholder="What to do here? (empty = fill to match)" aria-label="What to do here" />
           <button type="submit" class="primary" id="taskGo" title="Repaint with AI">✦</button>
+          <button type="button" id="task3" title="Three versions to pick from">×3</button>
           <button type="button" id="taskClear" title="Clear (Del)">⌫</button>
           <button type="button" id="taskDone" title="Deselect (Ctrl+D)">✕</button>
         </form>
+        <!-- Versions of the last repaint (Photoshop's ‹ 1/3 ›): step through, keep one, or ask again -->
+        <div class="versions" id="versions" hidden>
+          <button type="button" id="verPrev" aria-label="Previous version">‹</button>
+          <span id="verLabel">1/3</span>
+          <button type="button" id="verNext" aria-label="Next version">›</button>
+          <button type="button" class="primary" id="verKeep" data-t="verKeep">Keep</button>
+          <button type="button" id="verAgain" data-t="verAgain">Again</button>
+        </div>
         <div class="busy" id="busy"><span id="busyText">…</span></div>
         <div class="linked" id="linked" hidden><span data-t="affinityChanged">Saved in Affinity.</span> <button id="bringBack" class="primary" data-t="bringBack">Bring it back as a layer</button></div>
       </div>

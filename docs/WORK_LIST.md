@@ -804,6 +804,7 @@ Every area below is its own `## Backlog:` section (one line per feature; ✅ = a
 
 ## Backlog: Editors and media
 - ⬜ Picture editor to Photoshop and Affinity level: layers, masks, AI tools (research first) not built
+  - ✅ (1.12) step 2 of the plan: repaint a selection in 3 versions (task bar ×3, ‹ 1/3 › Keep / Again; `plugins/image-editor/ui/versions.js`, test `image-versions.test.ts`, board ImageVersions in editors.json). Layers, masks, selection, tap-to-select, remove background, expand were already built. Left: adjustment layers + WebGL2 compositor (r-20261130-76 tasks; its report file is missing, so skipped), Harmonize, Find distractions. The 3D, sound and video editors: no research file for the pro level, skipped.
 - ⬜ 3D editor to Blender, Max and Maya level: all modifiers, rigging, animation (research first) not built
 - ⬜ Sound editor with instruments, hum or whistle to instrument, mixing and effects at DAW level not built
 - ⬜ Video editor to a pro level: keyframes, colour, titles, audio ducking not built

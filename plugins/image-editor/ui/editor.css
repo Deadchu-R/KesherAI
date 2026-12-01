@@ -115,6 +115,9 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 @media (max-width: 760px) { .personas b, .affinity b, .to-chat b { display: none; } }
 /* The task bar under the selection: floats at the bottom of the document, out of the picture's way. */
 .taskbar { position: absolute; inset-inline: 0; bottom: 14px; margin: 0 auto; width: min(460px, calc(100% - 24px)); display: flex; gap: 4px; padding: 5px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45); direction: inherit; }
+.versions { position: absolute; inset-inline: 0; top: 10px; margin: 0 auto; width: max-content; max-width: calc(100% - 24px); display: flex; align-items: center; gap: 6px; padding: 5px 8px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45); }
+.versions[hidden] { display: none; }
+.versions button { min-width: 40px; min-height: 36px; }
 .taskbar input { flex: 1; min-width: 0; }
 .taskbar button { min-width: 34px; }
 .keys { border-collapse: collapse; }
