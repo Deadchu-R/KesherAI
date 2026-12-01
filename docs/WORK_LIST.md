@@ -114,6 +114,9 @@ Finish one category, release it as a set, then the next. PC agents take the smal
      stopForMemory: newest first, the chat is told; only the agent's own background commands are in that list, so
      engines are never touched; tested in background-commands.test.ts).
    - ✅ (29.11) Open-todo check scenario: `todo-open-end` with the `doneGateNudged` check (chat-checks/).
+   - ✅ Audit of the old gap rows (done 28.11, checked again 1.12): media view = `MediaView.tsx`, download chip =
+     `FileChips` in it, "remembered" chip with undo = `chat/MemoryChip.tsx`; all built and wired (details in the 28.11
+     audit line below). Category 2 has no open item left; nothing skipped for missing research.
    - ✅ (29.11) A chat never ends silently: a step with no text and no call (only thinking) is asked once more, then
      shows "The model returned an empty answer — try again" (he/en); a tool call written inside the thinking runs; an
      unknown tool gets a clear result; a not-yet-loaded tool runs and loads. Travel words + "לוח מחירים"/"הוסטל".
