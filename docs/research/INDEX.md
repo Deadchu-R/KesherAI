@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261201-178 | Gemini research: code design principles | [r-20261201-178.md](r-20261201-178.md) |
 | r-20261201-174 | Gemini research: modern code approaches | [r-20261201-174.md](r-20261201-174.md) |
 | r-20261201-170 | Gemini research: algorithms | [r-20261201-170.md](r-20261201-170.md) |
 | r-20261201-166 | Gemini research: design principles | [r-20261201-166.md](r-20261201-166.md) |
