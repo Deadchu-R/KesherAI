@@ -1,3 +1,5 @@
+import { dataLayout } from "./data-drive.js";
+import { findLeftovers } from "./retention.js";
 import { createHash, randomBytes } from "node:crypto";
 import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
@@ -4657,6 +4659,9 @@ export class TaskInbox {
         checks.push({ name: argv.slice(0, 3).join(" "), command: argv.join(" "), ok: r.code === 0, note: r.code === 0 ? last || "ok" : last || `exit ${r.code}` });
       }
     }
+    // Leftovers (Roee, 1.12): temp items KesherAI's agents left behind. Flagged, not a failure; the janitor deletes them.
+    const left = await findLeftovers(dataLayout()).catch(() => []);
+    if (left.length) checks.push({ name: "leftovers", ok: true, note: `${left.length} temp item(s) left over (${Math.round(left.reduce((n, l) => n + l.bytes, 0) / 1048576)} MB): ${left.slice(0, 4).map((l) => l.name).join(", ")}; the janitor deletes them` });
     t.checks = checks;
     const allOk = checks.every((c) => c.ok);
     let status: InboxStatus;

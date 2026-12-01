@@ -22,6 +22,7 @@ import { timerTools } from "../chat-timers.js";
 import type { BackgroundCommands } from "../background-commands.js";
 import { scheduleTools } from "../chat-schedule.js";
 import { Checkpoints } from "../checkpoints.js";
+import { resolveCheckpointsDir } from "../data-drive.js";
 import { flowState, folderNames, readyFlows, setupFlow, withCheckpoints } from "../comfy-flows.js";
 import { redact } from "../fault-log.js";
 import { ensureFfmpeg, findFfmpeg } from "../ffmpeg.js";
@@ -193,7 +194,7 @@ export function buildConversations(p: ConversationParts): ConversationManager {
   };
   // Coding-session checkpoints: one shared store per project folder, kept 7 days / 5 GB by default (Settings), none taken
   // below 20 GB free. The owner is told once when they stop for lack of space.
-  const checkpoints = new Checkpoints(join(paths.root, "checkpoints"), {
+  const checkpoints = new Checkpoints(resolveCheckpointsDir(paths.root), {
     retentionDays: () => config.checkpoints.retentionDays,
     maxBytes: () => config.checkpoints.maxGb * 1024 ** 3,
     // KESHER_CHECKPOINTS_MIN_FREE_GB: for tests and small drives (default 20).

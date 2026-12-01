@@ -100,7 +100,7 @@ export interface SweepResult {
 }
 
 /** The walk of one temp item. */
-interface Walk {
+export interface Walk {
   /** The newest change time inside. */
   newest: number;
   /** The size of its files. */
@@ -116,7 +116,7 @@ interface Walk {
  * @param size - Its own size when it is a file.
  * @param cap - The most entries to look at.
  */
-async function walk(path: string, own: number, size: number, cap = 50_000): Promise<Walk> {
+export async function walk(path: string, own: number, size: number, cap = 50_000): Promise<Walk> {
   const out: Walk = { newest: own, bytes: size };
   const stack = [path];
   let seen = 0;
@@ -204,9 +204,10 @@ export function tempJanitorStatus(): JanitorStatus {
  * @param o.maxAgeMs - How old an item must be (default 2 hours).
  * @param o.plat - The platform (tests give their own).
  * @param o.rmFn - The delete (tests give their own).
+ * @param o.anyName - Delete any old item, not only KesherAI's own names (for KesherAI's own temp folder, `KesherAI-data/tmp`).
  * @returns What was deleted.
  */
-export async function sweepTemp(o: { dir?: string; now?: number; maxAgeMs?: number; plat?: NodeJS.Platform; rmFn?: RemoveFn } = {}): Promise<SweepResult> {
+export async function sweepTemp(o: { dir?: string; now?: number; maxAgeMs?: number; plat?: NodeJS.Platform; rmFn?: RemoveFn; anyName?: boolean } = {}): Promise<SweepResult> {
   const dir = o.dir ?? tmpdir();
   const now = o.now ?? Date.now();
   const maxAge = o.maxAgeMs ?? JANITOR_MAX_AGE_MS;
@@ -214,7 +215,7 @@ export async function sweepTemp(o: { dir?: string; now?: number; maxAgeMs?: numb
   const del = { ...(o.plat ? { plat: o.plat } : {}), ...(o.rmFn ? { rmFn: o.rmFn } : {}) };
   for (const name of await readdir(dir).catch(() => [] as string[])) {
     const legacy = isLegacyTestName(name);
-    if (!legacy && !isKesherTempName(name)) continue;
+    if (KEEP.test(name) || (!legacy && !o.anyName && !isKesherTempName(name))) continue;
     const path = join(dir, name);
     if (isHeld(path)) continue;
     const st = await lstat(path).catch(() => undefined);

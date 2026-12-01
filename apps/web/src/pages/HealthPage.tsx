@@ -14,6 +14,7 @@ import { FastModelCard } from "../settings/FastModelCard";
 import { HealthGlance } from "../HealthGlance";
 import { BigFoldersCard } from "../BigFoldersCard";
 import { CheckpointsSection } from "../CheckpointsSection";
+import { DataDriveSection } from "../DataDriveSection";
 import { DiskManager } from "../DiskManager";
 import type { HealthSnapshot } from "../health-glance";
 
@@ -156,6 +157,7 @@ export function HealthPage() {
       {/* What's big on the system drive, and what grew fast (big-folders.ts on the PC). */}
       {device === "pc" && tab === "overview" && data && <DiskManager />}
       {device === "pc" && tab === "overview" && data && <BigFoldersCard initial={data.disk} />}
+      {device === "pc" && tab === "overview" && data && <DataDriveSection />}
       {device === "pc" && tab === "overview" && data && <CheckpointsSection />}
       {device === "pc" && tab === "overview" && data && (
         <section className="card stack">

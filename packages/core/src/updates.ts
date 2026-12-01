@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { basename, dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { runTempJanitor } from "./temp-janitor.js";
+import { dataLayout } from "./data-drive.js";
 import { feedName, keepForFeed, keepPrevious, parseFeed } from "./update-feed.js";
 
 const exec = promisify(execFile);
@@ -547,7 +548,8 @@ export class Updater {
     line(`Updating to ${p.name} (${(p.size / 1048576).toFixed(0)} MB) from ${p.from ?? "GitHub"}`);
     void (async () => {
       try {
-        const file = await installerPath(p.name);
+        const lay = dataLayout();
+        const file = await installerPath(p.name, lay && !lay.onSystemDrive ? lay.installers : undefined);
         let lastLogged = 0;
         await fastDownload(p.url, file, {
           size: p.size,

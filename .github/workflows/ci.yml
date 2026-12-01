@@ -23,7 +23,7 @@ jobs:
           ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
+      - run: node tools/check-temp-leaks.mjs pnpm test
       - run: pnpm --filter @kesher/web build
       # The desktop app runs the core in Electron's Node, which cannot require() ES modules:
       # loading it with that switched off catches a dependency that would crash the app on start.
@@ -90,7 +90,7 @@ jobs:
       - run: pnpm build:packages && pnpm --filter @kesher/web build
       - run: node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test --test-force-exit --test-timeout=120000 packages/core/src/windows-commands.test.ts packages/core/src/jobs.test.ts
       - run: node scripts/smoke.mjs
-      - run: pnpm test
+      - run: node tools/check-temp-leaks.mjs pnpm test
 
   # Security on every version: known-vulnerable dependencies and secrets that slipped into the code.
   security:

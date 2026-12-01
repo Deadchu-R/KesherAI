@@ -147,6 +147,8 @@ export const KesherConfigSchema = z.object({
     .prefault({}),
   /** The folder for heavy things on another drive (engines, the worker's data, Unreal builds, outputs move there). */
   heavyDir: z.string().optional(),
+  /** The bulky data drive (data-drive.ts): `auto` (Windows: the non-system fixed drive with the most free space, over 100 GB), `system`, or a drive id such as `E:`. */
+  dataDrive: z.string().max(80).default("auto"),
   /** Heavy folders copied and waiting for the next start to finish moving (heavy-folder.ts). */
   heavyPending: z.array(z.object({ name: z.enum(["engines", "worker", "unreal", "outputs"]), to: z.string() })).default([]),
   /** Other folders with models (from "Scan computer" or added by hand). KesherAI only reads them. */

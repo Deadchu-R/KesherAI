@@ -64,6 +64,7 @@ import { selfWorkRoutes } from "../routes/self-work.js";
 import { memoryRoutes } from "../routes/memory.js";
 import { healthRoutes } from "../routes/health.js";
 import { checkpointRoutes } from "../routes/checkpoints.js";
+import { dataDriveRoutes } from "../routes/data-drive.js";
 import { diskManagerRoutes } from "../routes/disk-manager.js";
 import { agentOverlayRoutes } from "../routes/agent-overlay.js";
 import { logRoutes } from "../routes/logs.js";
@@ -173,6 +174,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await healthRoutes(app, services);
   await diskManagerRoutes(app, services);
   await checkpointRoutes(app, services);
+  await dataDriveRoutes(app, services);
   await agentOverlayRoutes(app, services);
   // The smart log reader (Logs page): sources, search, patterns, labels, Explain.
   logRoutes(app, services);

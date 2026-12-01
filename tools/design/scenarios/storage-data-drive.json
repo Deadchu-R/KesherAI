@@ -1,0 +1,177 @@
+{
+  "group": "המחשב · Computer",
+  "now": "2026-12-01T10:00:00Z",
+  "mocks": [],
+  "boards": [
+    {
+      "id": "StorageDataDrive",
+      "title": "הגדרות › אחסון: כונן לנתונים כבדים — E: נבחר אוטומטית, מה יושב שם וכפתור להעברת נתונים קיימים",
+      "titleEn": "Settings › Storage: bulky data drive — E: picked automatically, what lives there and the move-existing-data button",
+      "route": "#/settings/computer",
+      "height": {
+        "desktop": 620,
+        "phone": 900
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/storage/data-drive",
+          "json": {
+            "setting": "auto",
+            "next": "E:",
+            "active": "E:",
+            "onSystemDrive": false,
+            "folder": "E:\\KesherAI-data",
+            "drives": [
+              {
+                "id": "C:",
+                "freeBytes": 40802189312,
+                "totalBytes": 1073741824000,
+                "system": true,
+                "autoEligible": false
+              },
+              {
+                "id": "D:",
+                "label": "Games",
+                "freeBytes": 345744867328,
+                "totalBytes": 2147483648000,
+                "autoEligible": true
+              },
+              {
+                "id": "E:",
+                "label": "Work",
+                "freeBytes": 687194767360,
+                "totalBytes": 1073741824000,
+                "autoEligible": true
+              }
+            ],
+            "sizes": {
+              "tmp": 429496729,
+              "checkpoints": 2469606195,
+              "downloads": 5476083302,
+              "logs": 125829120
+            },
+            "movable": {
+              "folders": [
+                "checkpoints",
+                "cache"
+              ],
+              "bytes": 12455405158
+            },
+            "move": {
+              "state": "idle",
+              "doneBytes": 0,
+              "totalBytes": 0
+            },
+            "freed": {
+              "freed": {
+                "temp": 3435973836,
+                "testTemp": 1181116006,
+                "downloads": 0,
+                "logs": 52428800,
+                "installers": 139586437
+              }
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".data-drive-card"
+        },
+        {
+          "scroll": ".data-drive-card"
+        }
+      ]
+    },
+    {
+      "id": "StorageDataDriveMoving",
+      "title": "הגדרות › אחסון: העברת נקודות שחזור ומטמון ל-E: בתהליך — 4.4 מתוך 11.6 GB, אפשר להמשיך אחרי הפסקה",
+      "titleEn": "Settings › Storage: moving checkpoints and caches to E: — 4.4 of 11.6 GB, resumable after an interruption",
+      "route": "#/settings/computer",
+      "height": {
+        "desktop": 620,
+        "phone": 900
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/storage/data-drive",
+          "json": {
+            "setting": "auto",
+            "next": "E:",
+            "active": "E:",
+            "onSystemDrive": false,
+            "folder": "E:\\KesherAI-data",
+            "drives": [
+              {
+                "id": "C:",
+                "freeBytes": 40802189312,
+                "totalBytes": 1073741824000,
+                "system": true,
+                "autoEligible": false
+              },
+              {
+                "id": "D:",
+                "label": "Games",
+                "freeBytes": 345744867328,
+                "totalBytes": 2147483648000,
+                "autoEligible": true
+              },
+              {
+                "id": "E:",
+                "label": "Work",
+                "freeBytes": 687194767360,
+                "totalBytes": 1073741824000,
+                "autoEligible": true
+              }
+            ],
+            "sizes": {
+              "tmp": 429496729,
+              "checkpoints": 2469606195,
+              "downloads": 5476083302,
+              "logs": 125829120
+            },
+            "movable": {
+              "folders": [
+                "checkpoints",
+                "cache"
+              ],
+              "bytes": 12455405158
+            },
+            "move": {
+              "state": "running",
+              "doneBytes": 4724464025,
+              "totalBytes": 12455405158
+            },
+            "freed": {
+              "freed": {
+                "temp": 3435973836,
+                "testTemp": 1181116006,
+                "downloads": 0,
+                "logs": 52428800,
+                "installers": 139586437
+              }
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".data-drive-card"
+        },
+        {
+          "scroll": ".data-drive-card"
+        }
+      ]
+    }
+  ]
+}
