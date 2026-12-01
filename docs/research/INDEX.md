@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261201-137 | Gemini research: KesherAI providers: FreeLLMAPI (github… | [r-20261201-137.md](r-20261201-137.md) |
 | r-20261201-132 | Gemini research: KesherAI models: testing DeepSeek… | [r-20261201-132.md](r-20261201-132.md) |
 | r-20261201-126 | Gemini research: KesherAI 0a: a separate tiny 'Kesher… | [r-20261201-126.md](r-20261201-126.md) |
 | r-20261201-120 | Gemini research: KesherAI PC Health: a full disk manager… | [r-20261201-120.md](r-20261201-120.md) |
