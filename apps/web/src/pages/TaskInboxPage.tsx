@@ -17,6 +17,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { AgentLabelEditor, AgentLabelLines } from "../AgentLabel";
 import { AssignPicker, ModelPick } from "../AssignPicker";
+import { CategoryChip } from "../CategoryChip";
 import { RunUndoButton } from "./RunUndoButton";
 import { DispatchBar, DispatchChat, PausedStrip, RankBadge, WhyButton } from "./Dispatcher";
 import { orderLine, rankSlots } from "../dispatch-view";
@@ -545,7 +546,7 @@ function QueueRow({ t, run, state, act, busy, onAssigned, busyRun, clearBusy }: 
     <div className="tinbox-row">
       <span className="tinbox-id small muted" dir="ltr">{t.id}</span>
       <div className="tinbox-title">
-        <RankBadge t={t} /><button type="button" className="link" onClick={open} dir="auto">{t.label?.name || t.title}</button>
+        <RankBadge t={t} /><button type="button" className="link" onClick={open} dir="auto">{t.label?.name || t.title}</button> <CategoryChip t={t} onDone={onAssigned} />
         {t.label?.name && <div className="small muted alab-sub" dir="auto">{t.title}</div>}
         {orderLine(t.order, getLocale() === "he") && <div className="small muted tinbox-order" dir="auto">{orderLine(t.order, getLocale() === "he")}</div>}
         {t.label?.note && <div className="small alab-note" dir="auto">📝 {t.label.note}</div>}

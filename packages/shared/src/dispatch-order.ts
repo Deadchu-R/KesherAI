@@ -9,6 +9,7 @@
  */
 import type { DispatchExcluded, DispatchText } from "./dispatch-score.js";
 import type { InboxExecutor, InboxPriority } from "./task-inbox.js";
+import { categoryRank, TASK_CATEGORY_NAMES, type TaskCategory } from "./task-category.js";
 
 /** Settings › Task inbox › Dispatcher (config `taskInbox.dispatch`). */
 export interface DispatchConfig {
@@ -63,6 +64,8 @@ export interface OrderInput {
   priority?: InboxPriority;
   /** When it came into the queue (ms); absent: the date in its id, else now. */
   addedAt?: number;
+  /** Its category (task-category.ts): the order goes by this first, the score only inside one category. */
+  category?: TaskCategory;
   /** The D2 score of the executor that will run it (its UCB1 value; for an "auto" task that is the top pick). */
   score: number;
   /** That executor's room now: open, and how much of its daily allowance is left (0-1, absent = no cap). */
@@ -132,7 +135,7 @@ function urgencyText(t: OrderInput, now: number): DispatchText {
 }
 
 /**
- * The waiting tasks in dispatch order, best first: by {@link orderFactors}' value, then the oldest, then the order
+ * The waiting tasks in dispatch order, best first: by category (Roee's list, task-category.ts), then {@link orderFactors}' value, then the oldest, then the order
  * given. Each gets its rank and one short line, e.g. "ראשון: דחוף, GhostCLI: 9/10 הצליחו במחקר".
  *
  * @param tasks - The waiting tasks, in today's order (oldest created first).
@@ -141,12 +144,14 @@ function urgencyText(t: OrderInput, now: number): DispatchText {
  */
 export function orderQueue(tasks: readonly OrderInput[], now: number): OrderEntry[] {
   const rows = tasks.map((t, i) => ({ t, i, f: orderFactors(t, now), age: ageHours(t, now) }));
-  rows.sort((a, b) => b.f.value - a.f.value || b.age - a.age || a.i - b.i);
+  rows.sort((a, b) => categoryRank(a.t.category) - categoryRank(b.t.category) || b.f.value - a.f.value || b.age - a.age || a.i - b.i);
   return rows.map(({ t, f }, k) => {
     const rank = k + 1;
     const u = urgencyText(t, now);
     const head = rank === 1 ? { he: "ראשון", en: "First" } : { he: `#${rank}`, en: `#${rank}` };
-    return { id: t.id, rank, value: Math.round(f.value * 1000) / 1000, reason: { he: `${head.he}: ${u.he}, ${t.pickReason.he}`, en: `${head.en}: ${u.en}, ${t.pickReason.en}` } };
+    const c = t.category ? TASK_CATEGORY_NAMES[t.category] : undefined;
+    const cat = (n: string | undefined) => (t.category && n ? ` · ${t.category} ${n}` : "");
+    return { id: t.id, rank, value: Math.round(f.value * 1000) / 1000, reason: { he: `${head.he}${cat(c?.he)}: ${u.he}, ${t.pickReason.he}`, en: `${head.en}${cat(c?.en)}: ${u.en}, ${t.pickReason.en}` } };
   });
 }
 

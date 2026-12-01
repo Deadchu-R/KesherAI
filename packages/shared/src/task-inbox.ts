@@ -479,6 +479,10 @@ export interface InboxTaskSpec {
   onlyThis?: boolean;
   /** `priority: high|low` (absent = normal): weighs the task's place in the dispatcher's order (dispatch-order.ts). */
   priority?: InboxPriority;
+  /** Roee's category (task-category.ts): the dispatcher orders by it first. Absent: guessed from the words and saved on load. */
+  category?: import("./task-category.js").TaskCategory;
+  /** The user picked the category by hand: kept, never guessed over. */
+  categoryManual?: boolean;
   /** `replaces: [ids]`: older tasks this one supersedes; the PC skips those that have not started, with a note. */
   replaces?: string[];
   /** The standing "what to research next" task (a fresh copy of a template, shown while Antigravity is idle; inbox-queue.ts). */

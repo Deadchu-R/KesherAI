@@ -729,6 +729,37 @@ test("inbox: a blocked web search gives the research to Antigravity when it has 
   }
 });
 
+test("inbox: a task gets a category from its words, a hand-set one wins and is saved", async () => {
+  const { root, repo } = await setup({ "r-20261201-01": RESEARCH_TASK("r-20261201-01") });
+  const mk = () => new TaskInbox({
+    settings: () => ({ enabled: true, repo, branch: "kesher-inbox" }),
+    file: join(root, "inbox.json"),
+    git,
+    run: async () => ({ code: 1, out: "not in tests" }),
+    startAgent: () => Promise.reject(new Error("no")),
+    notify: () => undefined,
+    busy: async () => ({ free: true, reasons: [] }),
+  });
+  try {
+    const inbox = mk();
+    await inbox.sync();
+    const t = await inbox.task("r-20261201-01");
+    assert.ok(t.category, "classified when it came in");
+    assert.equal(t.categoryManual, undefined);
+    const set = await inbox.setCategory("r-20261201-01", "0b");
+    assert.deepEqual([set.category, set.categoryManual], ["0b", true]);
+    await assert.rejects(inbox.setCategory("r-20261201-01", "nope"), /Unknown category/);
+    // Saved: a new instance reading the file still has it.
+    const again = mk();
+    await again.sync();
+    assert.equal((await again.task("r-20261201-01")).category, "0b");
+    const auto = await again.setCategory("r-20261201-01", "");
+    assert.equal(auto.categoryManual, undefined);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("inbox: research that failed on an empty search before this update goes back once, by itself", () => {
   const base = { title: "x", status: "failed", runBy: "gemini", endedAt: 5 } as unknown as InboxTaskView;
   const tasks = [
@@ -1191,7 +1222,7 @@ test("dispatcher on: an auto task goes to the top pick, waiting rows get their r
     const order = (id: string) => st.tasks.find((t) => t.id === id)!.order!;
     assert.equal(order("r-20261128-92").rank, 1, "the urgent one first although it came second");
     assert.equal(order("r-20261128-91").rank, 2);
-    assert.match(order("r-20261128-92").reason.he, /^ראשון: דחוף, GhostCLI: 9\/10 הצליחו במחקר/);
+    assert.match(order("r-20261128-92").reason.he, /^ראשון · future עתיד: דחוף, GhostCLI: 9\/10 הצליחו במחקר/);
     assert.deepEqual(st.settings.dispatch, { on: true, exploration: 0.3, threads: 4 });
     const rows = await log.newest();
     assert.equal(rows.filter((r) => r.what === "assign").length, 2);

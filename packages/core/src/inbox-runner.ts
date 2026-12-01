@@ -3,7 +3,7 @@ import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { failoverBlock, pickStaleMove, staleRunHours, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
+import { failoverBlock, pickStaleMove, staleRunHours, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
 import type { AcpAgent, AcpHandlers, AcpPermission } from "./acp.js";
 import { optionFor } from "./acp-chat.js";
 import { changesVersion, checkPaths, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
@@ -931,7 +931,8 @@ export class TaskInbox {
     const hours = staleRunHours(this.s.moveStaleHours);
     if (hours <= 0) return;
     const now = this.now();
-    for (const t of this.saved.tasks) {
+    // Most important category first (task-category.ts), so it is the first to move when the target has room for few.
+    for (const t of [...this.saved.tasks].sort((a, b) => categoryRank(categoryOf(a)) - categoryRank(categoryOf(b)))) {
       if (t.runBy !== "antigravity" || t.status !== "waiting" || this.active?.id === t.id) continue;
       // Waiting since the last time it (re)entered the line; unknown (old tasks without a date): never moved.
       const since = Math.max(t.addedAt ?? 0, t.movedFrom?.at ?? 0, t.endedAt ?? 0, t.startedAt ?? 0);
@@ -1024,6 +1025,15 @@ export class TaskInbox {
       // An open ask does not survive a restart either (its answer would start a task nobody is waiting on).
       if (t.runAsk?.next) delete t.runAsk;
     }
+    // Tasks from before the categories: classified once from their words and saved (a category set by hand stays).
+    let categorized = false;
+    for (const t of this.saved.tasks) {
+      if (!isTaskCategory(t.category)) {
+        t.category = classifyCategory(t);
+        categorized = true;
+      }
+    }
+    if (categorized) await this.save().catch(() => undefined);
     // Research that failed only because the web search found nothing (before the search retry): back once, by itself.
     requeueSearchFailures(this.saved.tasks, this.now());
     // Starts that failed on a left-over branch (fixed 2026-11-30): back in their line once, by themselves.
@@ -1117,7 +1127,7 @@ export class TaskInbox {
       // An executor outside the scorer's list (Claude's own agent, Claude Code by hand) counts at the prior's middling rate.
       const pickReason: DispatchText = pick?.reason ?? { he: `${EXECUTOR_NAMES[t.runBy]}: נבחר ביד`, en: `${EXECUTOR_NAMES[t.runBy]}: picked by hand` };
       const room = rooms[t.runBy] ?? { open: true };
-      inputs.push({ id: t.id, ...(t.priority ? { priority: t.priority } : {}), ...(t.addedAt ? { addedAt: t.addedAt } : {}), score: pick?.score ?? 0.5, room: { open: room.open, ...(room.left !== undefined ? { left: room.left } : {}) }, pickReason });
+      inputs.push({ id: t.id, category: categoryOf(t), ...(t.priority ? { priority: t.priority } : {}), ...(t.addedAt ? { addedAt: t.addedAt } : {}), score: pick?.score ?? 0.5, room: { open: room.open, ...(room.left !== undefined ? { left: room.left } : {}) }, pickReason });
     }
     this.orderCache = new Map(orderQueue(inputs, this.now()).map((e) => [e.id, e]));
   }
@@ -1689,6 +1699,7 @@ export class TaskInbox {
     const runBy = spec.executor === "auto" && this.dc.on ? await this.autoPick(spec, routed) : routed;
     const t: InboxTaskView = {
       ...spec,
+      category: categoryOf(spec),
       addedAt: this.now(),
       runBy,
       branch: branchFor(spec, runBy),
@@ -3557,6 +3568,27 @@ export class TaskInbox {
   /** The names of the models the pickers offer (see {@link InboxState.models}), for the hub page. */
   modelNames(): string[] {
     return pickableModels(this.saved.models).map((m) => m.name);
+  }
+
+  /**
+   * Sets a task's category by hand (kept: the guess never overrides it) and puts the order right again.
+   *
+   * @param id - The task.
+   * @param category - A category id, or "" to go back to the guess from its words.
+   */
+  async setCategory(id: string, category: string): Promise<InboxTaskView> {
+    await this.load();
+    const t = this.find(id);
+    if (category === "") {
+      delete t.categoryManual;
+      t.category = classifyCategory(t);
+    } else if (isTaskCategory(category)) {
+      t.category = category;
+      t.categoryManual = true;
+    } else throw new Error("Unknown category");
+    await this.save();
+    if (this.dc.on) await this.refreshOrder().catch(() => undefined);
+    return t;
   }
 
   /**

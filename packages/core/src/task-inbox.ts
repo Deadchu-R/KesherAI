@@ -1,4 +1,4 @@
-import { RELAY_PIN, ghostcliCompat, safeForTrainingProvider, handoffPromptHead, type InboxHandoff, type InboxExecutor, type InboxFrom, type InboxKind, type InboxRisk, type InboxSettings, type InboxSize, type InboxStatus, type InboxTaskSpec, type InboxTaskView } from "@kesher/shared";
+import { RELAY_PIN, isTaskCategory, type TaskCategory, ghostcliCompat, safeForTrainingProvider, handoffPromptHead, type InboxHandoff, type InboxExecutor, type InboxFrom, type InboxKind, type InboxRisk, type InboxSettings, type InboxSize, type InboxStatus, type InboxTaskSpec, type InboxTaskView } from "@kesher/shared";
 
 /**
  * The task inbox's files and rules (docs/RESEARCH_LOG.md, "A task inbox"; docs/INBOX.md has the template Claude
@@ -303,6 +303,8 @@ export function parseTaskFile(text: string, fileId: string, defaults: Pick<Inbox
     ...(/^(true|yes)$/i.test(str("only_this", 10)) && executor !== "auto" ? { onlyThis: true } : {}),
     // `priority: high|urgent|low` weighs its place in the dispatcher's order (anything else = normal, not written).
     ...priorityOf(str("priority", 10)),
+    // `category: 0a|0b|…|future` (task-category.ts); without it the runner guesses one from the words.
+    ...(isTaskCategory(str("category", 10)?.toLowerCase()) ? { category: str("category", 10)!.toLowerCase() as TaskCategory } : {}),
     goal,
     ...(sec("read first") ? { readFirst: sec("read first")! } : {}),
     ...(sec("acceptance") ? { acceptance: sec("acceptance")! } : {}),
