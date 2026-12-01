@@ -191,3 +191,4 @@ GitHub: KesherAI signed in through Git Credential Manager (Deadchu-R, 30.11 18:0
 - Expired: Antigravity quota out until 29.11; next-focus list of 20.11 (agents in hub, token routing, Unity toolset).
 - Earlier "next for the new chat" lists (22–23.11) and the 22.11 design-doc publish list are replaced by the State section above.
 - Duplicate rule lines (2-helper limit, research off Claude, daily review disabled) are kept once, at the top and in the rules sections.
+- Night 01→02.12 permissions (Roee 19:59): agents resume automatically when C: > 30 GB (drive guard pauses < 20 GB); approval cards only in Claude test chats; Unity/Unreal test projects open/close/delete OK; Claude helper agents allowed (save usage but keep efficiency); small Claude use for the morning report + install. 0.6.550 installed 19:50 (janitor, checkpoints cap, drive guard, data drive on E:).
