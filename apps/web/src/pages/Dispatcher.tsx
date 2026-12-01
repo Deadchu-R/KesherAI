@@ -179,7 +179,7 @@ export function DispatchChat({ s, onClose, onChanged }: { s: InboxState; onClose
   useEffect(() => {
     end.current?.scrollIntoView?.({ block: "end" });
   }, [lines]);
-  const ask = async (body: { op: "say" | "apply" | "cancel" | "status"; text?: string; proposalId?: string; lang?: "he" | "en" }) => {
+  const ask = async (body: { op: "say" | "apply" | "cancel" | "status" | "summary"; text?: string; proposalId?: string; lang?: "he" | "en" }) => {
     setSending(true);
     try {
       const a = await api<TaskChatAnswer>("/api/task-inbox/chat", { method: "POST", body: { chatId: chatId(), at: Date.now(), ...body } });
@@ -188,6 +188,11 @@ export function DispatchChat({ s, onClose, onChanged }: { s: InboxState; onClose
         { key: a.chatId, who: "pc", text: a.text, ...(a.proposal ? { proposal: a.proposal } : {}), ...(a.kind === "refused" ? { refused: true } : {}) },
       ]);
       if (a.kind === "applied") onChanged();
+      // "What runs now?": the instant line is shown; the small model's short summary follows when it is free.
+      if (body.op === "status" && a.kind === "reply") {
+        const f = await api<TaskChatAnswer>("/api/task-inbox/chat", { method: "POST", body: { chatId: chatId(), at: Date.now(), op: "summary", lang: body.lang } }).catch(() => undefined);
+        if (f?.kind === "reply") setLines((ls) => [...ls, { key: `${f.chatId}-s`, who: "pc", text: f.text }]);
+      }
     } catch (e) {
       toast((e as Error).message);
     } finally {

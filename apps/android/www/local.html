@@ -1299,8 +1299,9 @@
       const url = `native:${f.name}`;
       const sp = measured(url);
       const badge = card.querySelector(".rating");
-      badge.textContent = sp ? `${T("נמדד", "Measured")}: ${sp.toFixed(1)} ${T("טוקנים/שנייה", "tokens/s")}${localStorage.getItem("kesherai-phone-backend:" + f.name) === "cpu" ? T(" · מעבד", " · processor") : T(" · כרטיס גרפי", " · graphics chip")}` : T("רץ על הכרטיס הגרפי", "Runs on the graphics chip");
-      badge.className = "rating good";
+      const fitLine = rate(f.size, url);
+      badge.textContent = sp ? `${T("נמדד", "Measured")}: ${sp.toFixed(1)} ${T("טוקנים/שנייה", "tokens/s")}${localStorage.getItem("kesherai-phone-backend:" + f.name) === "cpu" ? T(" · מעבד", " · processor") : T(" · כרטיס גרפי", " · graphics chip")}` : fitLine.text;
+      badge.className = `rating ${sp ? "good" : fitLine.level}`;
       const btn = (label, cls, fn) => { const b = document.createElement("button"); b.type = "button"; b.textContent = label; if (cls) b.className = cls; b.onclick = fn; row.append(b); return b; };
       const it = { name: `${item.name} ⚡`, native: { file: f.name, family: item.family } };
       if (have.includes(f.name)) {
@@ -1439,7 +1440,7 @@
     card.querySelector("strong").textContent = T("המודל המובנה של הטלפון", "The phone's built-in model");
     card.querySelector(".tag").textContent = "Gemini Nano";
     const badge = card.querySelector(".rating");
-    const LABEL = { ready: [T("מוכן · בלי אינטרנט", "Ready · works offline"), "good"], downloadable: [T("אפשר להוריד (אנדרואיד מוריד אותו)", "Can be downloaded (Android downloads it)"), "ok"], downloading: [T("אנדרואיד מוריד אותו…", "Android is downloading it…"), "slow"], unsupported: [T("לא קיים בטלפון הזה", "Not on this phone"), "bad"] };
+    const LABEL = { ready: [T("מוכן · בלי אינטרנט", "Ready · works offline"), "good"], downloadable: [T("אפשר להפעיל (אנדרואיד מוריד אותו פעם אחת)", "Can be turned on (Android downloads it once)"), "ok"], downloading: [T("אנדרואיד מוריד אותו…", "Android is downloading it…"), "slow"], unsupported: [T("לא קיים בטלפון הזה", "Not on this phone"), "bad"] };
     badge.textContent = LABEL[state][0];
     badge.className = `rating ${LABEL[state][1]}`;
     card.querySelector("p").textContent = state === "unsupported"
@@ -1453,14 +1454,21 @@
       const m = btn(T("מדוד", "Measure"), "", () => void nanoBench(out, m));
       try { const b = JSON.parse(localStorage.getItem(NANO_BENCH) || "null"); if (b) out.textContent = nanoBenchText(b); } catch { /* none yet */ }
     } else if (state === "downloadable" || state === "downloading") {
-      const dl = btn(state === "downloading" ? T("ממשיך להוריד", "Keep downloading") : T("הורד", "Download"), "primary", async () => {
+      out.textContent = T("אנדרואיד יוריד את המודל פעם אחת (בערך 1–2GB, ב-Wi-Fi).", "Android downloads the model once (about 1-2 GB, on Wi-Fi).");
+      const dl = btn(state === "downloading" ? T("ממשיך להוריד", "Keep downloading") : T("הפעל", "Turn on"), "primary", async () => {
         dl.disabled = true;
         const bar = card.querySelector(".bar");
         bar.hidden = false;
-        const sub = await NANO.addListener("progress", (e) => { dl.textContent = `${T("מוריד", "Downloading")} ${gb(e.received)}`; });
+        // The API gives the bytes so far (and the total only when AICore knows it): a percent when it is known.
+        const sub = await NANO.addListener("progress", (e) => {
+          const pct = e.total ? Math.min(99, Math.round((e.received / e.total) * 100)) : 0;
+          if (pct) bar.firstElementChild.style.width = pct + "%";
+          dl.textContent = `${T("אנדרואיד מוריד…", "Android is downloading…")} ${pct ? pct + "%" : gb(e.received)}`;
+        });
         try {
           await NANO.download();
           bar.firstElementChild.style.width = "100%";
+          dl.textContent = T("מוכן", "Ready");
           doneNotice(T("ההורדה הסתיימה", "Download finished"), T("המודל המובנה של הטלפון מוכן", "The phone's built-in model is ready"));
           renderList();
         } catch (e) {

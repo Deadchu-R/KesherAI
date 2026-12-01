@@ -98,3 +98,14 @@ test("status: a fixed summary without the model, Hebrew and English; the ask car
   assert.deepEqual(parseTaskChatAsk({ chatId: "c1", op: "status", lang: "he", at: 5 }), { chatId: "c1", op: "status", lang: "he", at: 5 });
   assert.equal(parseTaskChatAsk({ chatId: "c1", op: "status", lang: "xx", at: 5 })?.lang, "en");
 });
+
+test("shortTitle never cuts a word; headline names counts and the running task", async () => {
+  const { shortTitle, boardHeadline } = await import("./hub-task-chat.js");
+  assert.equal(shortTitle("Overlay state as one pure module (frame budget)", 30), "Overlay state as one pure…");
+  assert.equal(shortTitle("short", 30), "short");
+  assert.ok(shortTitle("x".repeat(80), 20).length <= 20);
+  const h = boardHeadline(BOARD, true);
+  assert.match(h, /^בלוח: 1 רצות, 1 בתור, 1 ממתינות\.\nרצה עכשיו: «Port plugin»\./);
+  assert.equal(boardHeadline([], false), "No open tasks on the board.");
+  assert.equal(parseTaskChatAsk({ chatId: "c1", op: "summary", lang: "he", at: 5 })?.op, "summary");
+});

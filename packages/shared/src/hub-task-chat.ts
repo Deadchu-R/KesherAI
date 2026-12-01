@@ -42,7 +42,7 @@ export const TASK_CHAT_LIMITS = {
  * What the page asks: `say` (a message), `apply` or `cancel` (a proposal by its id), or `status` (a fixed summary of the
  * board, answered on the PC without the model: the "What runs now?" chip works even while the model is busy or off).
  */
-export type TaskChatOp = "say" | "apply" | "cancel" | "status";
+export type TaskChatOp = "say" | "apply" | "cancel" | "status" | "summary";
 
 /** One ask from the owner's page, sealed to a PC. */
 export interface TaskChatAsk {
@@ -107,6 +107,8 @@ export interface ChatBoardTask {
   /** The inbox's state: waiting, queued, running, needs-approval, deferred-quota, done, partial, failed, skipped, declined. */
   state: string;
   executor: string;
+  /** Why the last run failed (a short note), for the model's answer to "why did they fail?". */
+  why?: string;
 }
 
 /** States a task may be skipped in (it has not started), and states "Who does it" / queue may touch. */
@@ -177,7 +179,8 @@ export function boardContext(tasks: readonly ChatBoardTask[], query?: string): {
   const kept: ChatBoardTask[] = [];
   let size = 0;
   for (const t of picked) {
-    const line = `${kept.length + 1} | ${clean(t.title, TASK_CHAT_LIMITS.titleChars)} | ${t.executor} | ${t.state}`;
+    const why = t.why && (t.state === "failed" || t.state === "partial") ? ` | why: ${clean(t.why, 60)}` : "";
+    const line = `${kept.length + 1} | ${clean(t.title, TASK_CHAT_LIMITS.titleChars)} | ${t.executor} | ${t.state}${why}`;
     if (size + line.length + 1 > TASK_CHAT_LIMITS.boardChars) break;
     size += line.length + 1;
     lines.push(line);
@@ -223,6 +226,75 @@ export function boardStatus(tasks: readonly ChatBoardTask[], he: boolean): strin
   }
   if (!lines.length) return he ? "אין משימות פתוחות בלוח." : "No open tasks on the board.";
   return lines.join("\n");
+}
+
+/**
+ * A title cut to at most `max` characters at a word boundary (never in the middle of a word); "…" marks a cut.
+ * A single word longer than `max` is cut at `max`.
+ *
+ * @param s - The text.
+ * @param max - The most characters, the "…" included.
+ */
+export function shortTitle(s: string, max = 40): string {
+  const t = clean(s, 10_000);
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max - 1);
+  const at = cut.lastIndexOf(" ");
+  return `${(at >= Math.floor(max / 3) ? cut.slice(0, at) : cut).replace(/[\s,.;:\-–—([]+$/u, "")}…`;
+}
+
+/** Whether a title already has Hebrew letters (it needs no translation). */
+export function hasHebrewLetters(s: string): boolean {
+  return /[\u0590-\u05FF]/.test(s);
+}
+
+/**
+ * The instant first line of the "What runs now?" answer: the counts, then the task that runs (a short title, in Hebrew
+ * when `titleOf` has one). Built on the PC from the board, without the model.
+ *
+ * @param tasks - The inbox's tasks.
+ * @param he - Hebrew (else English).
+ * @param titleOf - The short title to show for a task (default: its own, cut at a word).
+ */
+export function boardHeadline(tasks: readonly ChatBoardTask[], he: boolean, titleOf: (t: ChatBoardTask) => string = (t) => shortTitle(t.title, 40)): string {
+  const n = (states: string[]) => tasks.filter((t) => states.includes(t.state)).length;
+  const parts: Array<[number, string, string]> = [
+    [n(["running"]), "רצות", "running"],
+    [n(["queued"]), "בתור", "queued"],
+    [n(["needs-approval"]), "מחכות לאישור שלך", "waiting for your approval"],
+    [n(["waiting", "deferred-quota"]), "ממתינות", "waiting"],
+    [n(["failed", "partial"]), "נכשלו או חלקיות", "failed or partial"],
+  ];
+  const counts = parts.filter(([c]) => c > 0).map(([c, h, e]) => `${c} ${he ? h : e}`);
+  if (!counts.length) return he ? "אין משימות פתוחות בלוח." : "No open tasks on the board.";
+  const running = tasks.filter((t) => t.state === "running");
+  const now = running.length
+    ? `${he ? "רצה עכשיו" : "Running now"}: ${running.slice(0, 2).map((t) => `«${titleOf(t)}»`).join(", ")}${running.length > 2 ? (he ? ` ועוד ${running.length - 2}` : ` and ${running.length - 2} more`) : ""}.`
+    : he ? "שום דבר לא רץ כרגע." : "Nothing is running right now.";
+  return `${he ? "בלוח" : "On the board"}: ${counts.join(he ? ", " : ", ")}.\n${now}`;
+}
+
+/** Most tasks the summary and the title translation look at. */
+export const SUMMARY_TASKS = 40;
+
+/**
+ * The messages for the short natural summary of the board (no JSON: plain sentences), in the owner's language.
+ *
+ * @param tasks - The inbox's tasks.
+ * @param he - Hebrew (else English).
+ * @param titleOf - The title to show for a task.
+ */
+export function summaryMessages(tasks: readonly ChatBoardTask[], he: boolean, titleOf: (t: ChatBoardTask) => string): Array<{ role: "system" | "user"; content: string }> {
+  const open = tasks.filter((t) => !["done", "skipped", "declined"].includes(t.state));
+  const order = ["running", "needs-approval", "failed", "partial", "queued", "waiting", "deferred-quota"];
+  const lines = [...open].sort((a, b) => order.indexOf(a.state) - order.indexOf(b.state)).slice(0, SUMMARY_TASKS).map((t) => `${t.state} | ${titleOf(t)} | ${t.executor}${t.why ? ` | why: ${clean(t.why, 70)}` : ""}`);
+  return [
+    {
+      role: "system",
+      content: `You summarise a task board for its owner. Answer in ${he ? "Hebrew" : "English"}, in 3 to 5 short plain sentences (no JSON, no lists, no code). Say what matters most, what looks stuck (waiting for the owner, running long), and WHY the failed tasks failed, grouped by cause with counts. Use only the lines below; invent nothing.`,
+    },
+    { role: "user", content: `Counts: ${boardHeadline(tasks, false).split("\n")[0]}\nLines (state | title | who | why):\n${lines.join("\n")}` },
+  ];
 }
 
 /** One line of text: control characters and runs of spaces collapsed, cut at `max`. */
@@ -351,9 +423,9 @@ const ID = /^[\w-]{1,64}$/;
 export function parseTaskChatAsk(x: unknown): TaskChatAsk | undefined {
   if (!x || typeof x !== "object") return undefined;
   const b = x as Record<string, unknown>;
-  if (typeof b.chatId !== "string" || !ID.test(b.chatId) || (b.op !== "say" && b.op !== "apply" && b.op !== "cancel" && b.op !== "status")) return undefined;
+  if (typeof b.chatId !== "string" || !ID.test(b.chatId) || (b.op !== "say" && b.op !== "apply" && b.op !== "cancel" && b.op !== "status" && b.op !== "summary")) return undefined;
   const at = typeof b.at === "number" && Number.isFinite(b.at) ? b.at : 0;
-  if (b.op === "status") return { chatId: b.chatId, op: "status", lang: b.lang === "he" ? "he" : "en", at };
+  if (b.op === "status" || b.op === "summary") return { chatId: b.chatId, op: b.op, lang: b.lang === "he" ? "he" : "en", at };
   if (b.op === "say") {
     const text = clean(b.text, TASK_CHAT_LIMITS.textChars);
     return text ? { chatId: b.chatId, op: "say", text, at } : undefined;

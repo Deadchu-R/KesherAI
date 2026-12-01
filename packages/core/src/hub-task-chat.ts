@@ -15,7 +15,10 @@ import {
   TASK_CHAT_SCHEMA,
   TASK_CHAT_SYSTEM,
   boardContext,
-  boardStatus,
+  boardHeadline,
+  hasHebrewLetters,
+  shortTitle,
+  summaryMessages,
   parseModelReply,
   taskChatStale,
   type AssignResult,
@@ -57,6 +60,10 @@ interface Kept {
  * stops it and keeps its work so far). Run is the phone's Run. Each runs only after the owner pressed Apply.
  */
 const COMMAND_OF: Record<"queue" | "unqueue" | "skip" | "run" | "stop", HubCommandAction> = { queue: "inbox-queue", unqueue: "inbox-unqueue", skip: "inbox-cancel", run: "inbox-run", stop: "inbox-cancel" };
+
+/** Hebrew titles per model call, and how many are kept. */
+const TITLES_PER_CALL = 8;
+const TITLE_CACHE = 400;
 
 /** The sender as the inbox records it. */
 const FROM = { id: "task-chat", kind: "hub-chat" };
@@ -108,6 +115,7 @@ export class TaskChatDesk {
     }
     if (ask.op === "apply") return this.apply(ask);
     if (ask.op === "status") return this.status(ask);
+    if (ask.op === "summary") return this.summary(ask);
     return this.say(ask);
   }
 
@@ -126,14 +134,94 @@ export class TaskChatDesk {
   /** The inbox's tasks as the chat's context lists them. */
   private async board(): Promise<ChatBoardTask[]> {
     const tasks = (await this.deps.inboxTasks?.()) ?? [];
-    return tasks.map((x) => ({ taskId: x.id, title: x.title, state: x.status === "waiting" && x.queued ? "queued" : x.status, executor: x.runBy }));
+    return tasks.map((x) => ({ taskId: x.id, title: x.title, state: x.status === "waiting" && x.queued ? "queued" : x.status, executor: x.runBy, ...(x.lastFail?.note ? { why: x.lastFail.note } : {}) }));
   }
 
-  /** The "What runs now?" chip: a fixed summary of the board, without the model (works while it is busy or off). */
+  /** Short Hebrew titles already made, by task id and title (kept for the session; at most {@link TITLE_CACHE} of them). */
+  private readonly titles = new Map<string, string>();
+
+  /** The title to show for a task: its cached Hebrew one, or its own cut at a word. */
+  private titleOf(t: ChatBoardTask, he: boolean): string {
+    return (he && this.titles.get(`${t.taskId}:${t.title}`)) || shortTitle(t.title, 40);
+  }
+
+  /**
+   * Makes short Hebrew titles for the tasks that have none yet (one model call for all of them) and keeps them. Does
+   * nothing when there is no model, it is busy, or every title is Hebrew or cached already. Never throws.
+   *
+   * @param limitMs - Gives up after this long (the instant answer must not wait for long).
+   */
+  private async translate(tasks: readonly ChatBoardTask[], limitMs: number): Promise<void> {
+    const need = tasks.filter((t) => !hasHebrewLetters(t.title) && !this.titles.has(`${t.taskId}:${t.title}`)).slice(0, TITLES_PER_CALL);
+    if (!need.length || !this.deps.complete || this.deps.hasModel?.() === false || this.busy) return;
+    this.busy = true;
+    try {
+      const raw = await Promise.race([
+        this.deps.complete(
+          [
+            { role: "system", content: "Translate each task title into a short Hebrew title of at most 6 words. Keep names of products and files in English. Reply with ONE JSON object: {\"titles\":[...]} with exactly one Hebrew title per input line, in order." },
+            { role: "user", content: need.map((t, i) => `${i + 1}. ${shortTitle(t.title, 120)}`).join("\n") },
+          ],
+          { maxTokens: 60 * need.length, temperature: 0, schema: { type: "object", properties: { titles: { type: "array", maxItems: TITLES_PER_CALL, items: { type: "string", maxLength: 60 } } }, required: ["titles"] } },
+        ),
+        new Promise<string>((r) => setTimeout(() => r(""), limitMs)),
+      ]);
+      const out = (JSON.parse(raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1) || "{}") as { titles?: unknown }).titles;
+      if (!Array.isArray(out)) return;
+      need.forEach((t, i) => {
+        const h = typeof out[i] === "string" ? shortTitle(out[i] as string, 40) : "";
+        if (h && hasHebrewLetters(h)) this.titles.set(`${t.taskId}:${t.title}`, h);
+      });
+      while (this.titles.size > TITLE_CACHE) this.titles.delete(this.titles.keys().next().value as string);
+    } catch {
+      // the original titles stay
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /**
+   * The "What runs now?" chip: an instant first line (counts, and the task that runs with a short Hebrew title), built
+   * from the board. Works while the model is busy or off; the running task's title is translated first when the model
+   * is free (a few seconds at most, once: it is cached).
+   */
   private async status(ask: TaskChatAsk): Promise<TaskChatAnswer> {
     if (!this.deps.inboxTasks) return this.no(ask, REASON.noInbox);
     this.deps.log?.("Task chat: status");
-    return { chatId: ask.chatId, kind: "reply", text: boardStatus(await this.board(), ask.lang === "he") };
+    const he = ask.lang === "he";
+    const board = await this.board();
+    if (he) await this.translate(board.filter((t) => t.state === "running").slice(0, 2), 3000);
+    return { chatId: ask.chatId, kind: "reply", text: boardHeadline(board, he, (t) => this.titleOf(t, he)) };
+  }
+
+  /**
+   * The second part of "What runs now?": the small model's short natural summary (what matters, what is stuck, why
+   * tasks failed, grouped). When the model is busy or off there is nothing to add: a quiet `cancelled` answer that the
+   * pages do not show.
+   */
+  private async summary(ask: TaskChatAsk): Promise<TaskChatAnswer> {
+    const quiet: TaskChatAnswer = { chatId: ask.chatId, kind: "cancelled", text: "-" };
+    if (!this.deps.inboxTasks || !this.deps.complete || this.deps.hasModel?.() === false) return quiet;
+    // The instant line may still be translating a title (the hub page asks for both at once): wait for it a little.
+    for (let i = 0; this.busy && i < 40; i++) await new Promise((r) => setTimeout(r, 150));
+    if (this.busy) return quiet;
+    const he = ask.lang === "he";
+    const board = await this.board();
+    if (!board.some((t) => !["done", "skipped", "declined"].includes(t.state))) return quiet;
+    const open = board.filter((t) => !["done", "skipped", "declined"].includes(t.state));
+    if (he) await this.translate([...open.filter((t) => t.state === "running"), ...open.filter((t) => t.state === "failed" || t.state === "partial" || t.state === "needs-approval")].slice(0, TITLES_PER_CALL), 8000);
+    if (this.busy) return quiet;
+    this.busy = true;
+    try {
+      const raw = await this.deps.complete(summaryMessages(board, he, (t) => this.titleOf(t, he)), { maxTokens: 220, temperature: 0.3 });
+      const text = shortTitle(raw.replace(/[`*#]/g, "").replace(/\s*\n+\s*/g, " "), TASK_CHAT_LIMITS.replyChars);
+      this.deps.log?.("Task chat: summary");
+      return text ? { chatId: ask.chatId, kind: "reply", text } : quiet;
+    } catch {
+      return quiet;
+    } finally {
+      this.busy = false;
+    }
   }
 
   /** A message: the model reads the board and the message, and its text becomes a reply with maybe a proposal. */

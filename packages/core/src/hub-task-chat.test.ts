@@ -32,7 +32,7 @@ function setup(says: string | Error, over: Partial<TaskChatDeps> = {}) {
     ...over,
   };
   const desk = new TaskChatDesk(deps, () => now);
-  const ask = (op: "say" | "apply" | "cancel" | "status", extra: object = {}) => desk.handle({ chatId: "c1", op, at: now, ...extra });
+  const ask = (op: "say" | "apply" | "cancel" | "status" | "summary", extra: object = {}) => desk.handle({ chatId: "c1", op, at: now, ...extra });
   return { desk, ask, did, prompts, tick: (ms: number) => (now += ms) };
 }
 
@@ -112,7 +112,30 @@ test("status: answered from the board without the model, even with no model on t
   const s = setup(new Error("must not be called"), { complete: undefined });
   const a = await s.ask("status", { lang: "en" });
   assert.equal(a.kind, "reply");
-  assert.match(a.text, /Running now \(1\): "Port plugin"/);
-  assert.match(a.text, /In the queue \(1\)/);
+  assert.match(a.text, /Running now: «Port plugin»/);
+  assert.match(a.text, /1 queued/);
   assert.deepEqual(s.prompts, []);
+});
+
+test("status: counts and the running task in one instant line; the title is Hebrew once translated (cached); summary follows", async () => {
+  const calls: string[] = [];
+  const s = setup(new Error("unused"), {
+    complete: async (m) => {
+      calls.push(m[0]!.content.slice(0, 12));
+      return m[0]!.content.startsWith("Translate") ? JSON.stringify({ titles: ["תוסף יציאה"] }) : "הכול רץ כרגיל, אין תקועות.";
+    },
+  });
+  const a = await s.ask("status", { lang: "he" });
+  assert.match(a.text, /^בלוח: 1 רצות, 1 בתור, 1 ממתינות\./);
+  assert.match(a.text, /רצה עכשיו: «תוסף יציאה»/);
+  await s.ask("status", { lang: "he" });
+  assert.equal(calls.filter((c) => c === "Translate ea").length, 1, "the Hebrew title is cached");
+  const f = await s.ask("summary", { lang: "he" });
+  assert.equal(f.kind, "reply");
+  assert.match(f.text, /הכול רץ/);
+});
+
+test("summary: nothing to add (a quiet answer) when there is no model", async () => {
+  const s = setup(new Error("unused"), { complete: undefined });
+  assert.equal((await s.ask("summary", { lang: "he" })).kind, "cancelled");
 });
