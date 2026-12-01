@@ -7,7 +7,7 @@ import { toast } from "../library";
 import { pageInput } from "../page-input";
 import { PluginFrame, usePluginUi } from "../plugins";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
-import { pluginAskMessage, pluginSurfaceId, type SurfaceFrameEvent } from "../plugin-surfaces";
+import { pluginAskMessage, pluginSurfaceId, readCardLive, writeCardLive, type SurfaceFrameEvent } from "../plugin-surfaces";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -119,12 +119,22 @@ export function PluginItemPanel({ item, full, onFull }: SurfacePanelProps) {
 export function PluginItemCard({ item }: SurfaceCardProps) {
   const d = usePluginDecl(item.surface);
   const name = item.title || item.id;
+  const [live, setLive] = useState(() => readCardLive(localStorage, item.surface));
+  const choose = (on: boolean) => {
+    writeCardLive(localStorage, item.surface, on);
+    setLive(on);
+  };
   if (!d?.card) return null;
   return (
     <div className="item-card plugin-item-card">
       <div className="plugin-card-frame">
-        <PluginFrame pluginId={d.pluginId} file={d.card} title={name} {...(item.convId ? { conversationId: item.convId } : {})} uses={d.uses ?? []} surfaceItem={{ id: item.id, ...(item.title ? { title: item.title } : {}), surfaceTitle: L(d.title.he, d.title.en), phone: d.phone }} />
+        {live ? (
+          <PluginFrame pluginId={d.pluginId} file={d.card} title={name} {...(item.convId ? { conversationId: item.convId } : {})} uses={d.uses ?? []} surfaceItem={{ id: item.id, ...(item.title ? { title: item.title } : {}), surfaceTitle: L(d.title.he, d.title.en), phone: d.phone }} />
+        ) : (
+          <p className="plugin-card-static" dir="auto"><strong>{name}</strong> <span className="muted small">{L(d.title.he, d.title.en)}</span></p>
+        )}
       </div>
+      <button type="button" className="ghost" aria-pressed={live} title={live ? L("להפסיק להריץ את הכרטיס (קל יותר)", "Stop running the card (lighter)") : L("להריץ את הכרטיס", "Run the card")} aria-label={live ? L("כרטיס חי", "Live card") : L("כרטיס סטטי", "Static card")} onClick={() => choose(!live)}>{live ? "⏸" : "▶"}</button>
       <button type="button" className="item-card-open" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${name}`}>{L("פתיחה", "Open")} ›</button>
     </div>
   );

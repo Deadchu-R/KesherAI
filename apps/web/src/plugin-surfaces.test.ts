@@ -62,3 +62,16 @@ test("surfaceFrameEvent: selection capped, saved label one short line, other met
   assert.equal((surfaceFrameEvent("surface.saved", { label: "y".repeat(99) }) as { label: string }).label.length, 40);
   assert.equal(surfaceFrameEvent("surface.ask", {}), undefined);
 });
+
+test("plugin cards are live unless the user made them static (kept per surface)", async () => {
+  const { readCardLive, writeCardLive } = await import("./plugin-surfaces.js");
+  const m = new Map<string, string>();
+  const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+  assert.equal(readCardLive(store, "p:note"), true);
+  writeCardLive(store, "p:note", false);
+  assert.equal(readCardLive(store, "p:note"), false);
+  assert.equal(readCardLive(store, "p:board"), true, "another surface is unaffected");
+  writeCardLive(store, "p:note", true);
+  assert.equal(m.size, 0);
+  assert.equal(readCardLive({ getItem: () => { throw new Error("blocked"); } }, "p:note"), true);
+});

@@ -8,3 +8,5 @@ A KesherAI mod with no code to build: everything is in `kesher-plugin.json` and 
 - **Composer button** "Make it shorter": puts a ready prompt in the message box.
 
 `ui/kesher.js` is the small client every page can copy. See [docs/PLUGINS.md](../../docs/PLUGINS.md) → Interface.
+
+A plugin with code can return the address from a tool with `surfaceResult(text, plugin, surface, item)` from `@kesher/plugin-sdk` (it adds the sentence "The user sees it at #/s/…"). A card has a ⏸/▶ button: static cards are only a name (no page running), kept per surface on the device.

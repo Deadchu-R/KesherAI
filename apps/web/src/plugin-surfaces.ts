@@ -37,6 +37,41 @@ export const pluginSurfaceId = (pluginId: string, id: string): string => `${plug
  */
 export const pluginItemAddress = (pluginId: string, surface: string, item: string): string => `#/s/${pluginId}/${surface}/${item}`;
 
+/** Where a card's "live or static" choice is kept (per surface, on this device). */
+const cardLiveKey = (surface: string): string => `kesher.pluginCardLive:${surface}`;
+
+/**
+ * Whether a plugin surface's message cards run live (their page is loaded and works) or are shown static (a plain
+ * placeholder with the item's name and a "Show live" button: no frame, so a long chat with many cards stays light).
+ * Live is the default.
+ *
+ * @param store - localStorage (or a stand-in).
+ * @param surface - The surface's registry id.
+ */
+export function readCardLive(store: Pick<Storage, "getItem">, surface: string): boolean {
+  try {
+    return store.getItem(cardLiveKey(surface)) !== "static";
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Keeps the live/static choice of a surface's cards (live is the default, so only "static" is written).
+ *
+ * @param store - localStorage (or a stand-in).
+ * @param surface - The surface's registry id.
+ * @param live - The choice.
+ */
+export function writeCardLive(store: Pick<Storage, "setItem" | "removeItem">, surface: string, live: boolean): void {
+  try {
+    if (live) store.removeItem(cardLiveKey(surface));
+    else store.setItem(cardLiveKey(surface), "static");
+  } catch {
+    // only this device
+  }
+}
+
 /**
  * The message a plugin page's "ask" sends to the chat about its item.
  *

@@ -7,6 +7,7 @@
 export * from "./manifest.js";
 export * from "./context.js";
 export * from "./define.js";
+export * from "./surface.js";
 
 // Re-exported so plugins depend on one package only.
 export type {

@@ -134,7 +134,7 @@ Finish one category, release it as a set, then the next. PC agents take the smal
      ChatPluginSurfaceSaved, ChatStudyLinkCard (scenarios only, not rendered).
    - ⬜ measure on device: encoders (proxy/export seconds, CPU % in a game), time to open each surface (PC, weak laptop,
      phone over remote).
-   - ✅ (30.11) slim the surface registry under 5 KB: 10.2 → 3.0 KB gzip (readers in surface-readers.ts, loaded on first use; budget test now 5 KB); ⬜ live/static switch for plugin cards; ⬜ a plugin tool returning an address.
+   - ✅ (30.11) slim the surface registry under 5 KB: 10.2 → 3.0 KB gzip (readers in surface-readers.ts, loaded on first use; budget test now 5 KB); ✅ (1.12) live/static switch for plugin cards (⏸/▶ on the card, kept per surface: `readCardLive`/`writeCardLive`, static = no frame), ✅ a plugin tool returning an address (`surfaceAddress` / `surfaceResult` in `@kesher/plugin-sdk`, read by the chat like any result); ⬜ measure on device (needs the weak laptop and the phone over remote; not done here).
 4. **Live scene view in the chat** (research r-20261128-05): live picture from the engine, "live view" and "model sees
    the view" switches.
    ✅ Research r-20261129-04 (Gemini, web, docs/research/r-20261129-04.md): image cost per provider (OpenAI 32 px patches,
