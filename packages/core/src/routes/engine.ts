@@ -5,7 +5,7 @@ import { advise, parseBench, type CalAdvice, type CalRow } from "../calibrate.js
 import type { FastifyInstance } from "fastify";
 import { existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { RECOMMENDED_MODELS, ROUTER_MODEL, checkLoadSettings, samplingSummary, suggestModel, type ModelLoadSettings, toolNeed, type ModelTool, type RecommendedModel } from "@kesher/shared";
+import { RECOMMENDED_MODELS, ROUTER_MODEL, recommendPerTask, checkLoadSettings, samplingSummary, suggestModel, type ModelLoadSettings, toolNeed, type ModelTool, type RecommendedModel } from "@kesher/shared";
 import { detectHardware, detectHardwareCached, estimatePerformance, listHubFiles } from "@kesher/downloads";
 import type { KesherServices } from "../services.js";
 import { enginePlatform, findLlamaRelease, vulkanIcds, waitForDownload, type LoadKind, type LoadReason } from "../llamacpp.js";
@@ -592,6 +592,18 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
       estimate: estimatePerformance(m.sizeGb * 1024 ** 3, hw, { ...(m.activeFraction ? { activeFraction: m.activeFraction } : {}) }),
       };
     });
+  });
+
+  /**
+   * "Best model per task" for the Models page: the curated picks (shared model-recommend) ranked for this computer's
+   * video memory and RAM. Nothing is downloaded or loaded; it only reads the hardware.
+   */
+  app.get("/api/models/picks", async () => {
+    const hw = await detectHardwareCached();
+    const vramGb = Math.max(0, ...hw.gpus.map((g) => g.vramTotal / 1024 ** 3));
+    const ramGb = hw.ramTotal / 1024 ** 3;
+    const round = (n: number) => Math.round(n * 10) / 10;
+    return { vramGb: round(vramGb), ramGb: round(ramGb), tasks: recommendPerTask({ vramGb, ramGb }).map((t) => ({ task: t.task, rows: t.rows.map((r) => ({ id: r.model.id, name: r.model.name, quant: r.model.quant, score: r.score, fitsVram: r.fitsVram, contextTokens: r.contextTokens, needGb: r.needGb, tokensPerSecond: r.tokensPerSecond })) })) };
   });
 
   /**

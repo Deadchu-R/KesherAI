@@ -416,6 +416,12 @@ export const KesherConfigSchema = z.object({
   /** Smart auto approvals (F10): in "auto-edit" chats, the chat's model reviews a plain command before you are asked. */
   autoReview: z.boolean().default(false),
   /**
+   * Debate / critic mode, stage 1 (agent/debate.ts): a planner writes a short plan, the chat's model answers, a critic
+   * checks it and asks for at most `maxRevisions` fixes, all within `tokenBudget` helper tokens per turn. Off by default.
+   * `model` is the planner and critic ("main" = the chat's own model; another model id is better, it breaks shared blind spots).
+   */
+  debate: z.object({ on: z.boolean().default(false), model: z.string().max(200).default("main"), tokenBudget: z.number().int().min(300).max(8000).default(1500), maxRevisions: z.number().int().min(0).max(2).default(1) }).prefault({}),
+  /**
    * The model team's translator (answer-language.ts): when a final answer is in another language than the user wrote
    * in (or mixes alphabets), its prose is translated. "main" uses the chat's own model, a model id a small translation
    * model (TranslateGemma), "off" turns it off. Unset: "main".

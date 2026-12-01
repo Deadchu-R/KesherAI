@@ -826,11 +826,29 @@ Every area below is its own `## Backlog:` section (one line per feature; ✅ = a
 - ✅ Calibrate the local engine to the computer (speed against accuracy); chats-at-once setting (in code: calibrate, ChatsAtOnce.tsx)
 - 🔨 Download the right engine and models for the hardware (NVIDIA, Intel, AMD) automatically, no button (downloads/hardware.ts) missing: fully automatic, no button
 - ⬜ Smart split of one task across connected computers by hardware; per-chat device choice; laptop gets no heavy work not built
+  - (1.12) report `gemini-2026-12-01-kesherai-models-smart-split-of.md` not broken into tasks yet (outside this build: needs a second computer)
 - 🔨 Local model carries tasks during Claude's weekly cooldown, one after another without crashing (SelfWorkPanel.tsx) missing: automatic hand-over at Claude cooldown
-- ⬜ Ideal local model: Hebrew and English, strong at code, many tools; code sessions answer in Hebrew not built
-- ⬜ Test DeepSeek V4-Flash and tune Qwen 3.6-27B for the PC; goal is Claude-like quality locally not built
+- 🔨 Ideal local model: Hebrew and English, strong at code, many tools; code sessions answer in Hebrew
+  - ✅ (1.12) per-task picks for this computer, pure ranking with the zero-spillover rule (weights + projector + KV at the largest context that fits + 1.5 GB headroom): `packages/shared/src/model-recommend.ts`, route `GET /api/models/picks`, card `TaskPicksCard.tsx` on Models → Chat; test `model-recommend.test.ts`; board ModelTaskPicks (`tools/design/scenarios/model-task-picks.json`)
+  - ⬜ M: apply a pick in one tap (download + load with the shown context, q8_0 KV, Flash Attention) - needs the download
+  - ⬜ M: auto-route by task: Hebrew script in the message -> Hebrew slot (Dicta-LM / HEBATRON), image attached -> vision slot, with process swap and page-cache warm of the next GGUF (llama-swap style)
+  - ⬜ S: pre-load memory calculator badge (green/yellow/red) on every model in the picker, reusing `needGb`
+  - ⬜ S: warn before a forced model spills into RAM (5-20x slower)
+  - ⬜ S: refresh the curated list when a newer report arrives (the list is data in model-recommend.ts)
+- 🔨 Test DeepSeek V4-Flash and tune Qwen 3.6-27B for the PC; goal is Claude-like quality locally
+  - ✅ (1.12) test plan `docs/MODEL_TEST_PLAN.md` and harness `packages/core/src/model-harness.ts` (PP/TG at 512/8K/32K, time to first visible token, JSON suite, Hebrew suite); test `model-harness.test.ts`
+  - ⬜ 👤 Roee: approve the download of Qwen 3.6-27B `UD-Q4_K_XL` (~17 GB) and Qwen 3.8-27B `Q4_K_M`; DeepSeek V4-Flash (86-105 GB) only if he wants a batch model
+  - ⬜ M: a "Test this model" button on a downloaded model that runs the harness (60 s) through the engine and shows PP/TG/JSON/Hebrew
+  - ⬜ S: grow the JSON suite to ~20 checks; add a WDDM spill check (video memory over 22.8 GB fails the run)
 - 🔨 Microsoft Copilot connection for businesses, with an option to use only Copilot (copilot.ts, docs/COPILOT.md) missing: Copilot-only mode
-- ⬜ Models talking to each other: multilingual model plus strong code model as a team not built
+- 🔨 Models talking to each other: multilingual model plus strong code model as a team
+  - ✅ (1.12) stage 1 debate / critic: planner -> worker -> critic with a token budget and at most 1-2 revisions, off by default, held-back answer, tool turns untouched: `packages/agent/src/debate.ts`, `config.debate`, `GET/PUT /api/chat/debate`, card `DebateCard.tsx` (Models → Chat); test `debate.test.ts`; board ModelTeamCheck
+  - ⬜ M: stage 2: the critic gets a tool (run tests / linter / check a quote) so it works from evidence; a different model family as critic by default when one is installed
+  - ⬜ M: `fanout_synthesize`: planner -> 3-6 read-only workers in isolated contexts -> synthesizer, local concurrency capped at 1-2 slots
+  - ⬜ M: typed JSON contract between roles (`findings, file_refs, confidence, open_questions`) stored with the chat so every hop can be inspected
+  - ⬜ S: per-chat switch for the team check (today it is one global setting); show "checked by a critic" under the answer
+  - ⬜ S: user-defined sub-agents (name, prompt, tools, model tier, max turns) in Markdown frontmatter
+  - Left out on purpose (report): open-ended debate without tools, unscripted group chat, role backstories, full-history handoffs
 - ✅ Claude uses KesherAI more and more itself; a KesherAI connector so Claude can send it commands (McpServerSection.tsx) (99a51d5)
 - 🔨 Long-term approvals in chats (for good or for a set time) in every flow, not only commands (agent/permissions.ts) missing: set-time grants in every flow
 - ✅ Gemini through the user's Google subscription, Telegram approvals, named agents, heartbeat routines (FUTURE_FEATURES)

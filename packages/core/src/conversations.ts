@@ -17,7 +17,7 @@ import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, parse as parsePath, resolve as resolvePath } from "node:path";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { AgentSession, CODE_TOOLS, modelReviewer, buildSystemPrompt, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type TeamMember } from "@kesher/agent";
+import { AgentSession, CODE_TOOLS, modelReviewer, debateTurn, buildSystemPrompt, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type TeamMember } from "@kesher/agent";
 import { detectHardwareCached } from "@kesher/downloads";
 import { branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, type ThinkingLevel, type AgentEvent, type AgentMessage, type Conversation, type ConversationKind, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark } from "@kesher/shared";
 import { UNITY_TOOL_NAMES } from "./unity-tools.js";
@@ -219,6 +219,23 @@ export class ConversationManager {
    *
    * @param id - The chat.
    */
+  /**
+   * Debate / critic mode (config.debate): wraps the chat's model turn with a planner and a critic. The setting is read at
+   * every turn, so turning it on or off applies to chats already open. Chats of an outside agent are not wrapped.
+   */
+  private withDebate(model: ModelTurn, modelId: string): ModelTurn {
+    if (modelId.startsWith("agent/")) return model;
+    const cfg = () => this.deps.config.debate;
+    const helper = () => (cfg().model === "main" ? model : modelTurnFor(this.deps.registry, cfg().model, undefined, "helper"));
+    return debateTurn(model, {
+      // The helper is resolved at call time, so a changed helper model applies at once.
+      planner: (r, sg, on) => helper()(r, sg, on),
+      critic: (r, sg, on) => helper()(r, sg, on),
+      get tokenBudget() { return cfg().tokenBudget; },
+      get maxRevisions() { return cfg().maxRevisions; },
+    }, () => cfg().on);
+  }
+
   private freeOpts(id: string): { noCloud: () => boolean; fallback: () => ModelTurn | undefined; unattended: () => boolean; gone: (failed: string) => Promise<ModelTurn | undefined> } {
     return {
       // A model the provider retired (404 "no longer available"): one retry on the best other ready model, and a note.
@@ -1015,7 +1032,7 @@ export class ConversationManager {
       id,
       modelId: conversation.modelId,
       ...(outside ? { external: outside } : {}),
-      model: modelTurnFor(this.deps.registry, conversation.modelId, this.deps.personas?.get(conversation.personaId)?.params, "main", { thinking: () => this.deps.library.summary(id)?.thinking, ...this.freeOpts(id) }),
+      model: this.withDebate(modelTurnFor(this.deps.registry, conversation.modelId, this.deps.personas?.get(conversation.personaId)?.params, "main", { thinking: () => this.deps.library.summary(id)?.thinking, ...this.freeOpts(id) }), conversation.modelId),
       mode: conversation.mode,
       ...(workspace ? { workspace } : {}),
       tools,

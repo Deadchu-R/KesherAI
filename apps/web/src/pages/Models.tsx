@@ -15,6 +15,8 @@ import { HubBrowser } from "../HubBrowser";
 import { DownloadBar, useDownloads } from "../Downloads";
 import { Select } from "../ui/Select";
 import { ChatsAtOnce } from "../ChatsAtOnce";
+import { TaskPicksCard } from "../TaskPicksCard";
+import { DebateCard } from "../DebateCard";
 import { CalibrateButton, FitButton } from "../FitPreview";
 import { LoadSettingsButton } from "../ModelLoadSettings";
 import { ModelFolders } from "../ModelFolders";
@@ -443,6 +445,7 @@ export function ModelsPage() {
 
       {error && <p className="error">{error}</p>}
 
+      {tab === "chat" && <><TaskPicksCard /><DebateCard /></>}
       {(tab === "chat" || tab === "code") && <StartHere onChange={refreshLocal} code={tab === "code"} />}
       {tab === "image" && <ImageStartHere />}
       {tab === "image" && <ComfySection />}

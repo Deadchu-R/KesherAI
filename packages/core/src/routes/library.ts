@@ -975,6 +975,16 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     await s.saveConfig();
     return { on };
   });
+  // Debate / critic mode (agent/debate.ts): planner, answer, critic with a token budget; off by default, any device may change it.
+  app.get("/api/chat/debate", async () => s.config.debate);
+  app.put<{ Body: { on?: boolean; model?: string; tokenBudget?: number; maxRevisions?: number } }>("/api/chat/debate", async (req, reply) => {
+    const b = req.body ?? {};
+    const next = { ...s.config.debate, ...(typeof b.on === "boolean" ? { on: b.on } : {}), ...(typeof b.model === "string" ? { model: b.model.slice(0, 200) || "main" } : {}), ...(Number.isFinite(b.tokenBudget) ? { tokenBudget: Math.min(8000, Math.max(300, Math.round(b.tokenBudget!))) } : {}), ...(Number.isFinite(b.maxRevisions) ? { maxRevisions: Math.min(2, Math.max(0, Math.round(b.maxRevisions!))) } : {}) };
+    if (next.model !== "main" && !(await s.registry.listAllModels()).models.some((m) => m.id === next.model)) return reply.code(400).send({ error: "Unknown model" });
+    s.config.debate = next;
+    await s.saveConfig();
+    return next;
+  });
   // The model team (design ModelTeam): which model translates an answer written in another language than the user's.
   // Also the token budget's per-turn tool cap (budget.ts in the agent package) and model size per turn.
   const team = () => ({ translator: s.config.translator ?? "main", toolCap: s.config.toolCap ?? DEFAULT_TOOL_CAP, smallTurns: s.config.smallTurns !== false, shortAnswers: s.config.shortAnswers !== false, shortAnswerLines: s.config.shortAnswerLines ?? 25, stopOnLowMemory: s.config.stopOnLowMemory !== false, runGuardAdvise: s.config.chat?.runGuardAdvise !== false });
