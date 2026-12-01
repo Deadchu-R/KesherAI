@@ -10,6 +10,12 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+// Child processes reuse process.execArgv; make this preload's path absolute so a child started in another folder
+// (plugin hosts, workers) still finds it.
+const self = fileURLToPath(import.meta.url);
+for (let i = 0; i < process.execArgv.length; i++) if (/(^|[\\/])test-tmp\.mjs$/.test(process.execArgv[i]) && process.execArgv[i] !== self) process.execArgv[i] = self;
 
 const mine = mkdtempSync(join(tmpdir(), `kesher-test-${process.pid}-`));
 for (const k of ["TMPDIR", "TEMP", "TMP"]) process.env[k] = mine;
