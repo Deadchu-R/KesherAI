@@ -1,0 +1,399 @@
+{
+  "group": "המחשב · Computer",
+  "now": "2026-12-01T10:00:00Z",
+  "boards": [
+    {
+      "id": "PcHealthDiskManager",
+      "title": "המחשב: מנהל הדיסק — כל הכונן במקום אחד, מה בטוח לנקות ולמה (בטוח / לבדיקה / לא נוגעים), עיון בכל תיקייה, WSL מוגן, החזרה",
+      "titleEn": "PC Health: disk manager — whole drive in one place, what is safe to clean and why (safe / check / never), browse any folder, WSL protected, undo",
+      "route": "#/health",
+      "viewports": [
+        "phone",
+        "desktop"
+      ],
+      "height": {
+        "phone": 2100,
+        "desktop": 1500
+      },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/pc-health/disk/index",
+          "json": {
+            "scanning": false,
+            "index": {
+              "at": "2026-12-01T06:00:00Z",
+              "ms": 142000,
+              "root": "C:\\",
+              "engine": "walker",
+              "entries": 1480000,
+              "partial": false,
+              "bytes": 388694540288
+            }
+          }
+        },
+        {
+          "url": "**/api/pc-health/disk/recs",
+          "json": {
+            "recs": [
+              {
+                "id": "user-temp:C:\\Users\\me\\AppData\\Local\\Temp",
+                "ruleId": "user-temp",
+                "path": "C:\\Users\\me\\AppData\\Local\\Temp",
+                "bytes": 33285996544,
+                "risk": "safe",
+                "action": "clean",
+                "admin": false,
+                "he": "קבצים זמניים של התוכנות. נוצרים מחדש לפי הצורך",
+                "en": "Programs' temporary files. Created again when needed"
+              },
+              {
+                "id": "win-update-download:C:\\Windows\\SoftwareDistribution\\Download",
+                "ruleId": "win-update-download",
+                "path": "C:\\Windows\\SoftwareDistribution\\Download",
+                "bytes": 9878424780,
+                "risk": "safe",
+                "action": "clean",
+                "admin": true,
+                "he": "קבצי עדכוני Windows שכבר הורדו. Windows מוריד שוב אם צריך",
+                "en": "Windows Update files already downloaded. Windows downloads them again if needed"
+              },
+              {
+                "id": "shader-cache:C:\\Users\\me\\AppData\\Local\\D3DSCache",
+                "ruleId": "shader-cache",
+                "path": "C:\\Users\\me\\AppData\\Local\\D3DSCache",
+                "bytes": 6871947673,
+                "risk": "safe",
+                "action": "clean",
+                "admin": false,
+                "he": "מטמון שיידרים של כרטיס המסך. נבנה מחדש במשחקים (עלול לגרום לגמגום קצר בהפעלה הבאה)",
+                "en": "Graphics shader cache. Rebuilt by the games (a short stutter on the next launch)"
+              },
+              {
+                "id": "node-modules:D:\\proj\\node_modules",
+                "ruleId": "node-modules",
+                "path": "C:\\Users\\me\\proj\\node_modules",
+                "bytes": 4402341478,
+                "risk": "check",
+                "action": "quarantine",
+                "admin": false,
+                "he": "תלויות של פרויקט (node_modules). חוזרות עם npm/pnpm install. נשמר 7 ימים להחזרה",
+                "en": "A project's dependencies (node_modules). Come back with npm/pnpm install. Kept 7 days to undo"
+              },
+              {
+                "id": "old-installer:x",
+                "ruleId": "old-installer",
+                "path": "C:\\Users\\me\\Downloads\\setup-2024.exe",
+                "bytes": 3006477107,
+                "risk": "check",
+                "action": "quarantine",
+                "admin": false,
+                "he": "קובץ התקנה ישן בהורדות (לפחות 60 יום). אם התוכנה כבר מותקנת אין בו צורך. נשמר 7 ימים להחזרה",
+                "en": "An old installer in Downloads (at least 60 days). If the program is installed it is not needed. Kept 7 days to undo"
+              },
+              {
+                "id": "vhdx:x",
+                "ruleId": "vhdx",
+                "path": "C:\\Users\\me\\AppData\\Local\\Packages\\CanonicalGroupLimited.Ubuntu\\LocalState\\ext4.vhdx",
+                "bytes": 68719476736,
+                "risk": "never",
+                "action": "advice",
+                "admin": false,
+                "he": "דיסק וירטואלי (WSL / Docker). לא נמחק לעולם. אפשר לכווץ אותו (תפוס הרבה יותר ממה שבשימוש) או להעביר לכונן אחר",
+                "en": "A virtual disk (WSL / Docker). Never deleted. It can be compacted (it holds more than is in use) or moved to another drive"
+              }
+            ],
+            "totals": {
+              "safe": 50036368998,
+              "safeNeedsAdmin": 9878424780,
+              "check": 7408818585
+            }
+          }
+        },
+        {
+          "url": "**/api/pc-health/disk/browse**",
+          "json": {
+            "path": "C:\\",
+            "bytes": 388694540288,
+            "files": 1480000,
+            "crumbs": [
+              {
+                "name": "C:\\",
+                "path": "C:\\"
+              }
+            ],
+            "entries": [
+              {
+                "name": "Users",
+                "path": "C:\\Users",
+                "bytes": 227633266688,
+                "kind": "dir",
+                "share": 0.42,
+                "open": true,
+                "files": 412000,
+                "risk": {
+                  "risk": "none"
+                }
+              },
+              {
+                "name": "Windows",
+                "path": "C:\\Windows",
+                "bytes": 62277025792,
+                "kind": "dir",
+                "share": 0.12,
+                "open": true,
+                "files": 210000,
+                "risk": {
+                  "risk": "never",
+                  "protectedReason": "system"
+                }
+              },
+              {
+                "name": "Program Files",
+                "path": "C:\\Program Files",
+                "bytes": 47244640256,
+                "kind": "dir",
+                "share": 0.09,
+                "open": true,
+                "files": 98000,
+                "risk": {
+                  "risk": "never",
+                  "protectedReason": "program-files"
+                }
+              },
+              {
+                "name": "ProgramData",
+                "path": "C:\\ProgramData",
+                "bytes": 22548578304,
+                "kind": "dir",
+                "share": 0.04,
+                "open": true,
+                "files": 31000,
+                "risk": {
+                  "risk": "never",
+                  "protectedReason": "user-folder"
+                }
+              },
+              {
+                "name": "pagefile.sys",
+                "path": "C:\\pagefile.sys",
+                "bytes": 17179869184,
+                "kind": "file",
+                "share": 0.03,
+                "open": false,
+                "risk": {
+                  "risk": "never",
+                  "ruleId": "pagefile",
+                  "action": "advice"
+                }
+              },
+              {
+                "name": "…",
+                "path": "C:\\",
+                "bytes": 10093173145,
+                "kind": "other",
+                "share": 0.02,
+                "open": false,
+                "files": 88000
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/pc-health/disk/log",
+          "json": {
+            "log": [
+              {
+                "id": "node-modules:x@1",
+                "at": 1764572400000,
+                "path": "C:\\Users\\me\\old\\node_modules",
+                "bytes": 3435973836,
+                "mode": "quarantined"
+              },
+              {
+                "id": "user-temp:x@2",
+                "at": 1764489600000,
+                "path": "C:\\Users\\me\\AppData\\Local\\Temp",
+                "bytes": 12884901888,
+                "mode": "cleaned"
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/pc-health*",
+          "json": {
+            "reading": {
+              "at": "2026-11-30T19:00:00Z",
+              "drives": [
+                {
+                  "name": "C:",
+                  "freeBytes": 229780750336,
+                  "totalBytes": 1099511627776
+                },
+                {
+                  "name": "D:",
+                  "freeBytes": 103079215104,
+                  "totalBytes": 2199023255552
+                },
+                {
+                  "name": "E:",
+                  "freeBytes": 32212254720,
+                  "totalBytes": 1099511627776
+                }
+              ],
+              "kesher": [],
+              "windowsOld": false,
+              "restartPending": false,
+              "startup": [],
+              "ram": {
+                "usedBytes": 40802189312,
+                "totalBytes": 103079215104
+              },
+              "cpu": {
+                "percent": 34,
+                "temp": 71
+              },
+              "gpus": [
+                {
+                  "name": "NVIDIA GeForce RTX 3090",
+                  "temp": 79,
+                  "memUsedBytes": 20401094656,
+                  "memTotalBytes": 25769803776
+                }
+              ],
+              "uptimeHours": 14
+            },
+            "items": [
+              {
+                "level": "warn",
+                "title": "כונן E: כמעט מלא",
+                "fix": "\"אחסון ותוכנות\" מראה מה תופס מקום."
+              }
+            ],
+            "live": {
+              "model": "qwen3-14b-q4.gguf",
+              "gpuApps": [
+                {
+                  "pid": 4120,
+                  "name": "llama-server.exe",
+                  "bytes": 9663676416,
+                  "own": true
+                },
+                {
+                  "pid": 5120,
+                  "name": "ollama.exe",
+                  "bytes": 6442450944,
+                  "own": false
+                },
+                {
+                  "pid": 988,
+                  "name": "chrome.exe",
+                  "bytes": 629145600,
+                  "own": false
+                }
+              ]
+            },
+            "heavy": {
+              "running": {
+                "he": "יצירת תמונה",
+                "en": "Making an image",
+                "since": 0
+              },
+              "waiting": []
+            },
+            "running": {
+              "downloads": 1,
+              "tasks": [
+                "תיקון סטטוס ההאב"
+              ],
+              "selfWork": true
+            }
+          }
+        },
+        {
+          "url": "**/api/guard",
+          "json": {
+            "config": {
+              "enabled": true,
+              "maxCpuPercent": 85,
+              "maxCpuTemp": 90,
+              "resumeCpuTemp": 80
+            },
+            "system": {
+              "cpu": 34,
+              "cpuTemp": 71
+            },
+            "cpuStage": "ok"
+          }
+        },
+        {
+          "url": "**/api/cpu-temp",
+          "json": {
+            "supported": true,
+            "installed": true,
+            "running": true,
+            "version": "0.9.6",
+            "task": true
+          }
+        },
+        {
+          "url": "**/api/cpu-pool",
+          "json": {
+            "available": true,
+            "roles": [
+              {
+                "role": "watchdog",
+                "model": "Qwen3.5-2B-Q4_K_M",
+                "state": "loaded",
+                "threads": 4,
+                "queued": 0,
+                "ramMb": 1900
+              },
+              {
+                "role": "embeddings",
+                "model": "Qwen3-Embedding-0.6B-Q8_0",
+                "state": "loaded",
+                "threads": 2,
+                "queued": 0,
+                "ramMb": 700
+              }
+            ],
+            "threadsBudget": 14,
+            "throttle": "none",
+            "settings": {
+              "enabled": true,
+              "maxGenerating": 2,
+              "ramBudgetMb": 8192,
+              "idleWatchdog": 5,
+              "idleChat": 10,
+              "pinCcd": true,
+              "translatorDevice": "cpu"
+            },
+            "engine": "router",
+            "pinnable": true,
+            "running": 1,
+            "maxGenerating": 2,
+            "ramUsedMb": 2600,
+            "ramBudgetMb": 8192
+          }
+        },
+        {
+          "url": "**/api/faults",
+          "json": []
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "wait": ".disk-manager"
+        }
+      ]
+    }
+  ]
+}

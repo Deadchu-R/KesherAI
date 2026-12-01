@@ -1,0 +1,259 @@
+/**
+ * PC Health's disk manager, part 3: doing the fixes, safely.
+ *
+ * Rules of this file:
+ * - A request carries only ids (a recommendation's id) or, for something the person picked while browsing, a path.
+ *   Both go through {@link guardPath} (the never-delete list) here, again, just before anything is touched.
+ * - `safe` places are deleted for good (they come back by themselves); everything else needs `confirm` and is moved
+ *   to quarantine (`.kesher_trash` on the same drive, kept 7 days) so it can be undone with {@link undoDiskFix}.
+ * - What needs administrator rights (Windows\Temp and a few more) is done by ONE elevated helper (one Windows prompt).
+ *   Its script is built only from {@link ELEVATED_TARGETS} by id, never from a path in the request.
+ * - Every action is written to the ledger (`disk-fix-log.jsonl`): what, how much, how, and whether it can be undone.
+ * - WSL / Docker / virtual disks are never removed (the guard says no); `advice` places only explain.
+ */
+import { execFile } from "node:child_process";
+import { appendFile, lstat, mkdir, readdir, readFile, rename, rm } from "node:fs/promises";
+import { basename, dirname, join, win32 } from "node:path";
+import { ELEVATED_TARGETS, GUARD_TEXT, guardPath, normPath, type DiskEnv, type DiskRec } from "./disk-rules.js";
+
+/** How long a quarantined item is kept for undo. */
+export const TRASH_KEEP_MS = 7 * 86_400_000;
+
+/** Where fixes run from: the data folder (ledger), the machine's places and the things tests replace. */
+export interface FixDeps {
+  /** KesherAI's data folder (the ledger lives here; elsewhere than Windows the quarantine too). */
+  dataRoot: string;
+  e: DiskEnv;
+  now?: () => number;
+  /** Runs the administrator helper for these target ids and waits for it. */
+  elevated?: (ids: string[]) => Promise<void>;
+  /** Empties the Recycle Bin. */
+  emptyRecycle?: () => Promise<void>;
+}
+
+/** One line of the ledger. */
+export interface LedgerEntry {
+  id: string;
+  at: number;
+  path: string;
+  rule: string;
+  /** Bytes freed (or moved aside, for quarantine). */
+  bytes: number;
+  mode: "deleted" | "cleaned" | "quarantined" | "recycle-emptied";
+  /** Where a quarantined item is now. */
+  trash?: string;
+  by: "person" | "auto";
+  /** Later events on the same id. */
+  state?: "undone" | "purged";
+}
+
+const ledgerFile = (root: string) => join(root, "disk-fix-log.jsonl");
+
+/** The ledger, newest first, with undone and purged items marked. */
+export async function readLedger(dataRoot: string, limit = 100): Promise<LedgerEntry[]> {
+  const text = await readFile(ledgerFile(dataRoot), "utf8").catch(() => "");
+  const byId = new Map<string, LedgerEntry>();
+  const order: string[] = [];
+  for (const line of text.split("\n")) {
+    if (!line.trim()) continue;
+    try {
+      const x = JSON.parse(line) as LedgerEntry & { event?: "undone" | "purged" };
+      if (x.event) {
+        const prev = byId.get(x.id);
+        if (prev) prev.state = x.event;
+      } else {
+        byId.set(x.id, x);
+        order.push(x.id);
+      }
+    } catch {
+      /* a damaged line is skipped */
+    }
+  }
+  return order.reverse().slice(0, limit).map((id) => byId.get(id)!);
+}
+
+/** A ledger id: the recommendation id plus the time, so fixing the same place twice gives two records. */
+const lid = (id: string, at: number) => `${id}@${at}`;
+
+const note = (root: string, line: object) => appendFile(ledgerFile(root), JSON.stringify(line) + "\n", "utf8");
+
+/** Bytes in a folder or file (links not followed). */
+export async function bytesOf(path: string): Promise<number> {
+  const st = await lstat(path).catch(() => undefined);
+  if (!st) return 0;
+  if (!st.isDirectory()) return st.size;
+  let sum = 0;
+  for (const e of await readdir(path, { withFileTypes: true }).catch(() => [])) if (!e.isSymbolicLink()) sum += await bytesOf(join(path, e.name));
+  return sum;
+}
+
+/** Deletes everything inside a folder and keeps the folder; what is in use is left. */
+async function emptyFolder(dir: string): Promise<void> {
+  for (const e of await readdir(dir, { withFileTypes: true }).catch(() => [])) await rm(join(dir, e.name), { recursive: true, force: true, maxRetries: 1 }).catch(() => undefined);
+}
+
+/** The quarantine folder for a path: on the same drive (so moving is instant), `.kesher_trash`. */
+export function trashRoot(path: string, d: Pick<FixDeps, "dataRoot" | "e">): string {
+  return d.e.plat === "win32" ? join(win32.parse(path).root, ".kesher_trash") : join(d.dataRoot, "disk-trash");
+}
+
+/** What came of a fix call. */
+export interface FixResult {
+  done: Array<{ id: string; mode: LedgerEntry["mode"]; bytes: number }>;
+  failed: Array<{ id: string; error: string }>;
+  freed: number;
+}
+
+/**
+ * Does the chosen fixes.
+ *
+ * @param recs - The recommendations (or `custom` ones for a browsed path), already looked up by the server from ids.
+ * @param confirm - The person confirmed (needed for anything not `safe`).
+ * @param d - Where and with what.
+ * @param by - Who asked.
+ */
+export async function runDiskFixes(recs: DiskRec[], confirm: boolean, d: FixDeps, by: "person" | "auto" = "person"): Promise<FixResult> {
+  const now = d.now ?? Date.now;
+  const out: FixResult = { done: [], failed: [], freed: 0 };
+  const elevatedIds: Array<{ rec: DiskRec; before: number }> = [];
+  for (const rec of recs.slice(0, 50)) {
+    try {
+      const g = guardPath(rec.path, d.e);
+      if (rec.risk === "never" || rec.action === "advice") throw new Error("Not removed by KesherAI: " + (g.ok ? "explained only" : GUARD_TEXT[g.reason].en));
+      if (rec.action !== "empty-recycle" && !g.ok) throw new Error("Protected: " + GUARD_TEXT[g.reason].en);
+      if (rec.risk !== "safe" && !confirm) throw new Error("Needs the person's confirmation.");
+      if (rec.action === "empty-recycle") {
+        if (!d.emptyRecycle) throw new Error("Not available here.");
+        const before = rec.bytes;
+        await d.emptyRecycle();
+        await note(d.dataRoot, { id: lid(rec.id, now()), at: now(), path: rec.path, rule: rec.ruleId, bytes: before, mode: "recycle-emptied", by });
+        out.done.push({ id: rec.id, mode: "recycle-emptied", bytes: before });
+        out.freed += before;
+        continue;
+      }
+      const st = await lstat(rec.path).catch(() => undefined);
+      if (!st) throw new Error("It is already gone.");
+      if (st.isSymbolicLink()) throw new Error("A link: not followed.");
+      if (rec.admin) {
+        // Done in one go below by the elevated helper, only for ids it knows.
+        if (!ELEVATED_TARGETS.some((t) => t.id === rec.ruleId)) throw new Error("Not a known system place.");
+        elevatedIds.push({ rec, before: await bytesOf(rec.path) });
+        continue;
+      }
+      const bytes = await bytesOf(rec.path);
+      if (rec.risk === "safe") {
+        if (rec.action === "clean") await emptyFolder(rec.path);
+        else await rm(rec.path, { recursive: true, force: true });
+        const mode = rec.action === "clean" ? "cleaned" : "deleted";
+        const after = rec.action === "clean" ? await bytesOf(rec.path) : 0;
+        await note(d.dataRoot, { id: lid(rec.id, now()), at: now(), path: rec.path, rule: rec.ruleId, bytes: bytes - after, mode, by });
+        out.done.push({ id: rec.id, mode, bytes: bytes - after });
+        out.freed += bytes - after;
+      } else {
+        const dest = join(trashRoot(rec.path, d), `${now()}-${Math.random().toString(36).slice(2, 8)}`, basename(rec.path));
+        await mkdir(dirname(dest), { recursive: true });
+        await rename(rec.path, dest);
+        await note(d.dataRoot, { id: lid(rec.id, now()), at: now(), path: rec.path, rule: rec.ruleId, bytes, mode: "quarantined", trash: dest, by });
+        out.done.push({ id: rec.id, mode: "quarantined", bytes });
+        // Moved aside, not freed yet: freed is counted when it is purged (or the person chooses "free now").
+      }
+    } catch (err) {
+      out.failed.push({ id: rec.id, error: (err as Error).message });
+    }
+  }
+  if (elevatedIds.length) {
+    try {
+      if (!d.elevated) throw new Error("The administrator helper is not available here.");
+      await d.elevated([...new Set(elevatedIds.map((x) => x.rec.ruleId))]);
+      for (const { rec, before } of elevatedIds) {
+        const bytes = Math.max(0, before - (await bytesOf(rec.path)));
+        const mode = rec.action === "clean" ? "cleaned" : "deleted";
+        await note(d.dataRoot, { id: lid(rec.id, now()), at: now(), path: rec.path, rule: rec.ruleId, bytes, mode, by });
+        out.done.push({ id: rec.id, mode, bytes });
+        out.freed += bytes;
+      }
+    } catch (err) {
+      for (const { rec } of elevatedIds) out.failed.push({ id: rec.id, error: (err as Error).message });
+    }
+  }
+  return out;
+}
+
+/**
+ * Puts a quarantined item back where it was.
+ *
+ * @param id - The ledger id.
+ * @param d - Where and with what.
+ */
+export async function undoDiskFix(id: string, d: Pick<FixDeps, "dataRoot" | "e" | "now">): Promise<{ ok: true; path: string } | { ok: false; error: string }> {
+  const item = (await readLedger(d.dataRoot, 5000)).find((x) => x.id === id && x.mode === "quarantined" && !x.state);
+  if (!item?.trash) return { ok: false, error: "Nothing to undo for that." };
+  // The trash path must be inside the quarantine folder (the ledger is a file; do not trust it blindly).
+  const root = normPath(trashRoot(item.path, d), d.e);
+  if (!normPath(item.trash, d.e).startsWith(root) || !guardPath(item.path, d.e).ok) return { ok: false, error: "Refused: the record does not match the quarantine." };
+  if (await lstat(item.path).then(() => true, () => false)) return { ok: false, error: "Something is already there; not overwritten." };
+  try {
+    await mkdir(dirname(item.path), { recursive: true });
+    await rename(item.trash, item.path);
+    await rm(dirname(item.trash), { recursive: true, force: true });
+    await note(d.dataRoot, { id, at: (d.now ?? Date.now)(), event: "undone" });
+    return { ok: true, path: item.path };
+  } catch (err) {
+    return { ok: false, error: (err as Error).message };
+  }
+}
+
+/**
+ * Deletes quarantined items older than {@link TRASH_KEEP_MS} (or all of them with `all`), and counts what that freed.
+ *
+ * @returns Bytes freed.
+ */
+export async function purgeTrash(d: Pick<FixDeps, "dataRoot" | "e" | "now">, all = false): Promise<number> {
+  const now = (d.now ?? Date.now)();
+  let freed = 0;
+  for (const item of await readLedger(d.dataRoot, 5000)) {
+    if (item.mode !== "quarantined" || item.state || !item.trash) continue;
+    if (!all && now - item.at < TRASH_KEEP_MS) continue;
+    if (!normPath(item.trash, d.e).startsWith(normPath(trashRoot(item.path, d), d.e))) continue;
+    await rm(dirname(item.trash), { recursive: true, force: true }).catch(() => undefined);
+    await note(d.dataRoot, { id: item.id, at: now, event: "purged" });
+    freed += item.bytes;
+  }
+  return freed;
+}
+
+/**
+ * The PowerShell script for the administrator helper: for each known target id, empty the folder (or remove the file).
+ * Built only from {@link ELEVATED_TARGETS}; an unknown id is dropped. Paths are written in single quotes.
+ */
+export function elevatedScript(ids: string[], e: DiskEnv): string {
+  const lines = ["$ErrorActionPreference='SilentlyContinue'"];
+  for (const id of ids) {
+    const t = ELEVATED_TARGETS.find((x) => x.id === id);
+    if (!t) continue;
+    const p = t.path(e).replace(/'/g, "''");
+    lines.push(t.kind === "contents" ? `Get-ChildItem -LiteralPath '${p}' -Force | Remove-Item -Recurse -Force` : `Remove-Item -LiteralPath '${p}' -Force`);
+  }
+  return lines.join("\n");
+}
+
+/**
+ * Runs the administrator helper: PowerShell asks Windows for rights (the one prompt), runs {@link elevatedScript} and
+ * ends. The script goes in as an encoded command (no file another program could change in between).
+ */
+export function runElevated(ids: string[], e: DiskEnv): Promise<void> {
+  const script = elevatedScript(ids, e);
+  if (e.plat !== "win32" || script.split("\n").length < 2) return Promise.reject(new Error("The administrator helper runs on Windows only."));
+  const encoded = Buffer.from(script, "utf16le").toString("base64");
+  const outer = `Start-Process -FilePath powershell.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-NonInteractive','-EncodedCommand','${encoded}'`;
+  return new Promise((done, fail) =>
+    execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", outer], { windowsHide: true, timeout: 10 * 60_000 }, (err) => (err ? fail(new Error("Windows did not give administrator rights (or it was refused).")) : done())),
+  );
+}
+
+/** Empties the current user's Recycle Bin (no administrator rights needed). */
+export function emptyRecycleBin(): Promise<void> {
+  return new Promise((done, fail) =>
+    execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", "Clear-RecycleBin -Force -ErrorAction SilentlyContinue"], { windowsHide: true, timeout: 120_000 }, (err) => (err ? fail(err) : done())),
+  );
+}

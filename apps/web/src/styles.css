@@ -5510,3 +5510,21 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .ws-view { display: flex; flex-direction: column; gap: 8px; }
 .ws-view button.on { border-color: var(--accent, #3a6df0); }
 .ws-shot { max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); }
+
+/* Disk manager (PC Health): recommendations, browse view, risk tags. Built for a 390 px phone first. */
+.disk-recs, .disk-entries { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.disk-rec-pick { display: flex; gap: 10px; align-items: flex-start; min-height: 44px; }
+.disk-rec-pick input { margin-top: 4px; inline-size: 20px; block-size: 20px; flex: none; }
+.disk-path { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.disk-risk { flex: none; padding: 1px 8px; border-radius: 999px; font-size: 0.78rem; border: 1px solid currentColor; }
+.disk-risk.safe { color: #3fa56b; }
+.disk-risk.check { color: #e0a43a; }
+.disk-risk.never { color: var(--danger, #e5534b); }
+.disk-crumbs { display: flex; gap: 4px; overflow-x: auto; padding-block: 2px; }
+.disk-crumb { flex: none; min-height: 36px; padding-inline: 10px; }
+.disk-crumb[aria-current="page"] { font-weight: 600; }
+.disk-crumb:not(:last-child)::after { content: "›"; margin-inline-start: 8px; opacity: 0.6; }
+.disk-entry { display: grid; gap: 4px; }
+.disk-open { display: block; width: 100%; min-height: 44px; text-align: start; background: none; border: 0; padding: 4px 0; color: inherit; font: inherit; cursor: pointer; }
+.disk-entry-head { align-items: center; gap: 8px; min-width: 0; }
+.disk-remove { justify-self: start; min-height: 36px; }

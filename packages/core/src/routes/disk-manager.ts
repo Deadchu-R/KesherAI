@@ -1,0 +1,98 @@
+import type { FastifyInstance } from "fastify";
+import type { KesherServices } from "../services.js";
+import { browse, buildIndex, loadIndex, saveIndex, type DiskIndex, type IndexProgress } from "../disk-index.js";
+import { diskEnv, guardPath, GUARD_TEXT, recommend, riskOf, type DiskRec } from "../disk-rules.js";
+import { emptyRecycleBin, purgeTrash, readLedger, runDiskFixes, runElevated, undoDiskFix, type FixDeps } from "../disk-fix.js";
+
+/**
+ * PC Health's disk manager API (works from the phone too, behind the usual key): the whole-drive index, browsing any
+ * folder from it, recommendations with their risk, one-tap fixes (confirm for anything not safe), undo and the log.
+ * See disk-rules.ts (what is safe), disk-index.ts (the scan) and disk-fix.ts (doing it).
+ */
+export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
+  const e = diskEnv();
+  const deps: FixDeps = { dataRoot: s.paths.root, e, elevated: (ids) => runElevated(ids, e), ...(e.plat === "win32" ? { emptyRecycle: emptyRecycleBin } : {}) };
+  let index: DiskIndex | undefined;
+  let scanning: Promise<void> | undefined;
+  let progress: IndexProgress | undefined;
+  const current = async () => (index ??= await loadIndex(s.paths.root));
+
+  const startScan = () =>
+    (scanning ??= buildIndex(e.drive, { onProgress: (p) => (progress = p) })
+      .then(async (idx) => {
+        index = idx;
+        await saveIndex(s.paths.root, idx);
+        await purgeTrash(deps).catch(() => undefined);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        scanning = undefined;
+        progress = undefined;
+      }));
+  // The quarantine is emptied of what is older than 7 days once a day.
+  setInterval(() => void purgeTrash(deps).catch(() => undefined), 24 * 3_600_000).unref();
+
+  const meta = async () => {
+    const idx = await current();
+    return { scanning: !!scanning, ...(progress ? { progress } : {}), ...(idx ? { index: { at: idx.at, ms: idx.ms, root: idx.root, engine: idx.engine, entries: idx.entries, partial: idx.partial, bytes: idx.tree.b } } : {}) };
+  };
+
+  app.get("/api/pc-health/disk/index", async () => meta());
+  app.post("/api/pc-health/disk/index", async () => {
+    void startScan();
+    return { ...(await meta()), scanning: true };
+  });
+
+  app.get<{ Querystring: { path?: string } }>("/api/pc-health/disk/browse", async (req, reply) => {
+    const idx = await current();
+    if (!idx) return reply.code(404).send({ error: "The drive has not been indexed yet." });
+    const b = browse(idx, req.query.path || undefined, e);
+    if (!b) return reply.code(404).send({ error: "That folder is not in the index (too small, or not scanned)." });
+    const now = Date.now();
+    return { ...b, entries: b.entries.map((x) => ({ ...x, ...(x.kind === "other" ? {} : { risk: riskOf(x.path, x.kind, e, x.modified ? (now - x.modified) / 86_400_000 : undefined) }) })) };
+  });
+
+  const recs = async (): Promise<DiskRec[]> => {
+    const idx = await current();
+    return idx ? recommend(idx, e) : [];
+  };
+  app.get("/api/pc-health/disk/recs", async () => {
+    const list = await recs();
+    const sum = (r: DiskRec["risk"], admin?: boolean) => list.filter((x) => x.risk === r && x.action !== "advice" && (admin === undefined || x.admin === admin)).reduce((t, x) => t + x.bytes, 0);
+    return { recs: list, totals: { safe: sum("safe"), safeNeedsAdmin: sum("safe", true), check: sum("check") } };
+  });
+
+  let fixing = false;
+  app.post<{ Body: { ids?: unknown; paths?: unknown; confirm?: unknown } }>("/api/pc-health/disk/fix", async (req, reply) => {
+    const ids = Array.isArray(req.body?.ids) ? (req.body.ids as unknown[]).map(String).slice(0, 50) : [];
+    const paths = Array.isArray(req.body?.paths) ? (req.body.paths as unknown[]).map(String).slice(0, 20) : [];
+    if (!ids.length && !paths.length) return reply.code(400).send({ error: "Nothing chosen." });
+    if (fixing) return reply.code(409).send({ error: "Already fixing." });
+    // Ids are looked up again in the fresh list; a path the person picked while browsing becomes a quarantine move.
+    const known = await recs();
+    const chosen: DiskRec[] = known.filter((r) => ids.includes(r.id));
+    const unknown = ids.filter((id) => !chosen.some((r) => r.id === id)).map((id) => ({ id, error: "Not on the list any more." }));
+    for (const p of paths) {
+      const g = guardPath(p, e);
+      if (!g.ok) {
+        unknown.push({ id: `custom:${p}`, error: GUARD_TEXT[g.reason].en });
+        continue;
+      }
+      chosen.push({ id: `custom:${p}`, ruleId: "custom", path: p, kind: "dir", bytes: 0, risk: "check", action: "quarantine", admin: false, he: "", en: "" });
+    }
+    fixing = true;
+    try {
+      const r = await runDiskFixes(chosen, req.body?.confirm === true, deps);
+      return { ...r, failed: [...r.failed, ...unknown] };
+    } finally {
+      fixing = false;
+    }
+  });
+  app.post<{ Body: { id?: unknown; all?: unknown } }>("/api/pc-health/disk/undo", async (req, reply) => {
+    const r = await undoDiskFix(String(req.body?.id ?? ""), deps);
+    return r.ok ? r : reply.code(400).send(r);
+  });
+  /** Frees the quarantine now (instead of after 7 days). */
+  app.post("/api/pc-health/disk/trash/free", async () => ({ freed: await purgeTrash(deps, true) }));
+  app.get("/api/pc-health/disk/log", async () => ({ log: await readLedger(s.paths.root, 60) }));
+}

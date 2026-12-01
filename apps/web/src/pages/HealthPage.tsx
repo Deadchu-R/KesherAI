@@ -13,6 +13,7 @@ import { FastModelCard } from "../settings/FastModelCard";
 
 import { HealthGlance } from "../HealthGlance";
 import { BigFoldersCard } from "../BigFoldersCard";
+import { DiskManager } from "../DiskManager";
 import type { HealthSnapshot } from "../health-glance";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -151,6 +152,7 @@ export function HealthPage() {
       {/* At a glance first (built for the phone): temperatures, memory, every drive, models loaded, what runs now. */}
       {device === "pc" && tab === "overview" && data && <HealthGlance data={data} onFix={() => setFixing(true)} />}
       {/* What's big on the system drive, and what grew fast (big-folders.ts on the PC). */}
+      {device === "pc" && tab === "overview" && data && <DiskManager />}
       {device === "pc" && tab === "overview" && data && <BigFoldersCard initial={data.disk} />}
       {device === "pc" && tab === "overview" && data && (
         <section className="card stack">

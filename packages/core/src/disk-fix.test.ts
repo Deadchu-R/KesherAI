@@ -1,0 +1,104 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { elevatedScript, purgeTrash, readLedger, runDiskFixes, undoDiskFix, type FixDeps } from "./disk-fix.js";
+import { diskEnv, toRec, DISK_RULES, type DiskRec } from "./disk-rules.js";
+
+const exists = (p: string) => stat(p).then(() => true, () => false);
+
+/** A fake Linux home: ~/.cache/pip (safe), proj/node_modules (check), Documents (protected). */
+async function setup() {
+  const base = await mkdtemp(join(tmpdir(), "kesher-dfix-"));
+  const home = join(base, "home");
+  const data = join(base, "data");
+  await mkdir(data);
+  await mkdir(join(home, ".cache", "pip"), { recursive: true });
+  await mkdir(join(home, "proj", "node_modules", "x"), { recursive: true });
+  await mkdir(join(home, "Documents"), { recursive: true });
+  await writeFile(join(home, ".cache", "pip", "a.whl"), Buffer.alloc(1000));
+  await writeFile(join(home, "proj", "node_modules", "x", "i.js"), Buffer.alloc(500));
+  await writeFile(join(home, "Documents", "thesis.docx"), "precious");
+  const e = diskEnv("linux", {}, home, join(base, "tmp"));
+  const d: FixDeps = { dataRoot: data, e };
+  const rule = (id: string) => DISK_RULES.find((r) => r.id === id)!;
+  const rec = (id: string, path: string, over: Partial<DiskRec> = {}): DiskRec => ({ ...toRec(rule(id), path, "dir", 1000, e), ...over });
+  return { base, home, d, e, rec };
+}
+
+test("safe place is cleaned for good without asking; the folder stays; the ledger says so", async () => {
+  const { base, home, d, rec } = await setup();
+  try {
+    const r = await runDiskFixes([rec("pkg-cache", join(home, ".cache", "pip"))], false, d);
+    assert.deepEqual(r.failed, []);
+    assert.equal(r.done[0]!.mode, "cleaned");
+    assert.equal(r.freed, 1000);
+    assert.equal(await exists(join(home, ".cache", "pip")), true);
+    assert.equal(await exists(join(home, ".cache", "pip", "a.whl")), false);
+    assert.equal((await readLedger(d.dataRoot))[0]!.mode, "cleaned");
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
+});
+
+test("check place needs confirm, then goes to quarantine and can be undone; purge frees it after 7 days", async () => {
+  const { base, home, d, rec } = await setup();
+  try {
+    const nm = join(home, "proj", "node_modules");
+    const no = await runDiskFixes([rec("node-modules", nm)], false, d);
+    assert.match(no.failed[0]!.error, /confirm/i);
+    assert.equal(await exists(nm), true);
+    const yes = await runDiskFixes([rec("node-modules", nm)], true, d);
+    assert.equal(yes.done[0]!.mode, "quarantined");
+    assert.equal(await exists(nm), false);
+    const id = (await readLedger(d.dataRoot))[0]!.id;
+    assert.deepEqual(await undoDiskFix(id, d), { ok: true, path: nm });
+    assert.equal(await exists(join(nm, "x", "i.js")), true);
+    assert.equal((await undoDiskFix(id, d)).ok, false, "already undone");
+    // Again, then purge: too early keeps it, 8 days later removes it.
+    await runDiskFixes([rec("node-modules", nm)], true, { ...d, now: () => Date.now() + 5 });
+    assert.equal(await purgeTrash(d), 0);
+    assert.equal(await purgeTrash({ ...d, now: () => Date.now() + 8 * 86_400_000 }), 500);
+    assert.equal((await undoDiskFix(id, d)).ok, false, "purged: nothing to restore");
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
+});
+
+test("safety: protected folders, never and advice recs, links and the elevated list are refused", async () => {
+  const { base, home, d, e, rec } = await setup();
+  try {
+    // A rule that would match, but the guard (user folder) says no: even a doctored "safe" rec is stopped.
+    const docs = rec("user-temp", join(home, "Documents"), { risk: "safe", action: "clean" });
+    const vh = rec("vhdx", join(home, "disk.vhdx"));
+    const adv = rec("hiberfil", join(home, "hiberfil.sys"), { risk: "check", action: "quarantine" });
+    const fakeAdmin = rec("user-temp", join(home, "proj"), { admin: true });
+    const r = await runDiskFixes([docs, vh, adv, fakeAdmin], true, { ...d, e, elevated: async () => assert.fail("must not run") });
+    assert.equal(r.done.length, 0);
+    assert.equal(r.failed.length, 4);
+    assert.equal(await exists(join(home, "Documents", "thesis.docx")), true);
+    assert.equal(await exists(join(home, "proj")), true);
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
+});
+
+test("elevated script is built from known ids only, quotes paths, drops unknown ids", () => {
+  const e = diskEnv("win32", { SystemDrive: "C:", SystemRoot: "C:\\Windows" }, "C:\\Users\\me");
+  const s = elevatedScript(["win-temp", "win-memory-dmp", "evil'; Remove-Item C:\\ -Recurse; '"], e);
+  assert.match(s, /Get-ChildItem -LiteralPath 'C:\\Windows\\Temp' -Force \| Remove-Item/);
+  assert.match(s, /Remove-Item -LiteralPath 'C:\\Windows\\MEMORY\.DMP' -Force/);
+  assert.equal(s.includes("evil"), false);
+  assert.equal(s.split("\n").length, 3);
+});
+
+test("the ledger file is one JSON object per line", async () => {
+  const { base, home, d, rec } = await setup();
+  try {
+    await runDiskFixes([rec("pkg-cache", join(home, ".cache", "pip"))], false, d);
+    for (const line of (await readFile(join(d.dataRoot, "disk-fix-log.jsonl"), "utf8")).trim().split("\n")) JSON.parse(line);
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
+});

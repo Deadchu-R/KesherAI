@@ -1,0 +1,218 @@
+import { useCallback, useEffect, useState } from "react";
+import { api } from "./api";
+import { getLocale, he$ } from "./i18n";
+import { toast } from "./library";
+
+const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
+const GB = 1024 ** 3;
+const size = (b: number) => (b >= 10 * GB ? `${Math.round(b / GB)} GB` : b >= GB ? `${(b / GB).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1048576))} MB`);
+
+type Risk = "safe" | "check" | "never";
+interface Rec { id: string; ruleId: string; path: string; bytes: number; risk: Risk; action: string; admin: boolean; he: string; en: string }
+interface RecsView { recs: Rec[]; totals: { safe: number; safeNeedsAdmin: number; check: number } }
+interface IndexMeta { scanning: boolean; progress?: { folders: number; bytes: number }; index?: { at: string; ms: number; engine: string; entries: number; partial: boolean; bytes: number } }
+interface Entry { name: string; path: string; bytes: number; kind: "dir" | "file" | "other"; files?: number; share: number; open: boolean; risk?: { risk: Risk | "none"; ruleId?: string; action?: string; protectedReason?: string } }
+interface Browse { path: string; bytes: number; files: number; crumbs: Array<{ name: string; path: string }>; parent?: string; entries: Entry[] }
+interface LogEntry { id: string; at: number; path: string; bytes: number; mode: string; state?: string }
+interface FixResult { done: Array<{ id: string; bytes: number; mode: string }>; failed: Array<{ id: string; error: string }>; freed: number }
+
+/** The three risk words, as a short label with a symbol (so colour is never the only signal). */
+function RiskTag({ risk }: { risk: Risk | "none" }) {
+  if (risk === "none") return null;
+  const t = risk === "safe" ? L("✓ בטוח", "✓ Safe") : risk === "check" ? L("⚠ לבדיקה", "⚠ Check") : L("🔒 לא נוגעים", "🔒 Never");
+  return <span className={`disk-risk ${risk}`}>{t}</span>;
+}
+
+/**
+ * PC Health's disk manager: shows what to clean (with the reason and risk of each), lets you open any folder of the
+ * drive from the PC's index (instant, also from the phone and inside the chat, since it only calls the PC's API), and
+ * fixes in one tap. Safe items are deleted for good, anything else needs a confirmation and goes to a quarantine kept
+ * 7 days with undo. WSL/Docker disks and system files are shown and explained, never removed. Everything is logged.
+ */
+export function DiskManager() {
+  const [meta, setMeta] = useState<IndexMeta>({ scanning: false });
+  const [recs, setRecs] = useState<RecsView | undefined>();
+  const [pick, setPick] = useState<Set<string>>(new Set());
+  const [view, setView] = useState<Browse | undefined>();
+  const [log, setLog] = useState<LogEntry[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [confirm, setConfirm] = useState<{ ids: string[]; paths: string[]; bytes: number } | undefined>();
+  const [msg, setMsg] = useState("");
+
+  const loadRecs = useCallback(async () => {
+    const r = await api<RecsView>("/api/pc-health/disk/recs").catch(() => undefined);
+    setRecs(r);
+    setPick(new Set((r?.recs ?? []).filter((x) => x.risk === "safe" && x.action !== "advice").map((x) => x.id)));
+  }, []);
+  const open = useCallback(async (path?: string) => {
+    setView(await api<Browse>(`/api/pc-health/disk/browse${path ? `?path=${encodeURIComponent(path)}` : ""}`).catch(() => undefined));
+  }, []);
+  const loadLog = useCallback(() => api<{ log: LogEntry[] }>("/api/pc-health/disk/log").then((r) => setLog(r.log), () => undefined), []);
+  const refresh = useCallback(async () => {
+    const m = await api<IndexMeta>("/api/pc-health/disk/index").catch(() => undefined);
+    if (m) setMeta(m);
+    if (m?.index && !m.scanning) await Promise.all([loadRecs(), open(), loadLog()]);
+    return m;
+  }, [loadRecs, open, loadLog]);
+  useEffect(() => void refresh(), [refresh]);
+  // While the PC indexes, ask again every 4 s.
+  useEffect(() => {
+    if (!meta.scanning) return;
+    const t = setTimeout(() => void refresh(), 4000);
+    return () => clearTimeout(t);
+  }, [meta, refresh]);
+
+  const startIndex = () => {
+    setMsg("");
+    void api<IndexMeta>("/api/pc-health/disk/index", { method: "POST" }).then(setMeta, (e: Error) => setMsg(e.message));
+  };
+  const toggle = (id: string) =>
+    setPick((p) => {
+      const n = new Set(p);
+      if (!n.delete(id)) n.add(id);
+      return n;
+    });
+
+  /** Asks first when anything chosen is not `safe`; safe ones go straight away. */
+  const ask = (ids: string[], paths: string[]) => {
+    const list = (recs?.recs ?? []).filter((r) => ids.includes(r.id));
+    const needs = paths.length > 0 || list.some((r) => r.risk !== "safe");
+    const bytes = list.reduce((t, r) => t + r.bytes, 0);
+    if (needs) setConfirm({ ids, paths, bytes });
+    else void run(ids, paths, false);
+  };
+  const run = async (ids: string[], paths: string[], ok: boolean) => {
+    setConfirm(undefined);
+    setBusy(true);
+    setMsg("");
+    try {
+      const r = await api<FixResult>("/api/pc-health/disk/fix", { method: "POST", body: { ids, paths, confirm: ok } });
+      const moved = r.done.filter((d) => d.mode === "quarantined").reduce((t, d) => t + d.bytes, 0);
+      setMsg(
+        [
+          r.freed > 0 ? L(`שוחררו ${size(r.freed)}`, `Freed ${size(r.freed)}`) : "",
+          moved > 0 ? L(`${size(moved)} הועברו להסגר ל-7 ימים (אפשר להחזיר)`, `${size(moved)} moved to quarantine for 7 days (can be undone)`) : "",
+          r.failed.length ? L(`${r.failed.length} לא בוצעו: ${r.failed[0]!.error}`, `${r.failed.length} not done: ${r.failed[0]!.error}`) : "",
+        ].filter(Boolean).join(" · ") || L("לא בוצע דבר", "Nothing was done"),
+      );
+      await Promise.all([loadRecs(), open(view?.path), loadLog()]);
+    } catch (e) {
+      setMsg((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const undo = (id: string) => void api("/api/pc-health/disk/undo", { method: "POST", body: { id } }).then(() => { toast(L("הוחזר", "Restored")); void Promise.all([loadRecs(), open(view?.path), loadLog()]); }, (e: Error) => setMsg(e.message));
+  const freeTrash = () => void api<{ freed: number }>("/api/pc-health/disk/trash/free", { method: "POST" }).then((r) => { setMsg(L(`שוחררו ${size(r.freed)} מההסגר`, `Freed ${size(r.freed)} from quarantine`)); void loadLog(); }, (e: Error) => setMsg(e.message));
+
+  const idx = meta.index;
+  const actionable = (recs?.recs ?? []).filter((r) => r.risk !== "never" && r.action !== "advice");
+  const advice = (recs?.recs ?? []).filter((r) => r.risk === "never" || r.action === "advice");
+  const chosen = [...pick];
+  const chosenBytes = actionable.filter((r) => pick.has(r.id)).reduce((t, r) => t + r.bytes, 0);
+  const inTrash = log.filter((l) => l.mode === "quarantined" && !l.state);
+
+  return (
+    <section className="card stack disk-manager" aria-label={L("מנהל הדיסק", "Disk manager")}>
+      <div className="row">
+        <h2 className="grow">{L("מנהל הדיסק", "Disk manager")}</h2>
+        <button type="button" disabled={meta.scanning} onClick={startIndex}>{meta.scanning ? L("סורק…", "Scanning…") : idx ? L("סרוק שוב", "Scan again") : L("סרוק את הכונן", "Scan the drive")}</button>
+      </div>
+      <p className="muted small" dir="auto">{L("כל הכונן במקום אחד: מה תופס מקום, למה, ומה בטוח לנקות. אחרי סריקה אחת אפשר לפתוח כל תיקייה מיד, גם מהטלפון.", "The whole drive in one place: what takes space, why, and what is safe to clean. After one scan any folder opens at once, also from the phone.")}</p>
+      {meta.scanning && <p className="muted small" role="status" dir="auto">{L("הסריקה רצה ברקע", "Scanning in the background")}{meta.progress ? ` · ${meta.progress.folders.toLocaleString()} ${L("תיקיות", "folders")} · ${size(meta.progress.bytes)}` : ""}</p>}
+      {idx && !meta.scanning && <p className="muted small" dir="auto">{L(`נסרק ${new Date(idx.at).toLocaleString("he-IL")} · ${Math.round(idx.ms / 1000)} שניות · ${idx.entries.toLocaleString()} פריטים`, `Scanned ${new Date(idx.at).toLocaleString()} · ${Math.round(idx.ms / 1000)} s · ${idx.entries.toLocaleString()} items`)}{idx.partial ? L(" · נעצר במגבלה, הגדלים לפחות כך", " · stopped at a limit, sizes are at least that") : ""}</p>}
+      {msg && <p className="small" role="status" dir="auto">{msg}</p>}
+      {!idx && !meta.scanning && <p className="muted small">{L("עוד לא נסרק. הסריקה לוקחת כמה דקות ולא פוגעת בכלום (רק קוראת שמות וגדלים).", "Not scanned yet. The scan takes a few minutes and changes nothing (it only reads names and sizes).")}</p>}
+
+      {recs && (actionable.length > 0 || advice.length > 0) && (
+        <div className="stack">
+          <strong>{L("מה כדאי לנקות", "What to clean")}</strong>
+          {recs.totals.safe > 0 && <p className="health-item" role="status" dir="auto">{L(`אפשר לפנות עד ${size(recs.totals.safe)} בבטחה`, `Up to ${size(recs.totals.safe)} can be freed safely`)}{recs.totals.safeNeedsAdmin > 0 && <span className="muted small"> · {L(`${size(recs.totals.safeNeedsAdmin)} דורשים אישור אחד של Windows על המחשב`, `${size(recs.totals.safeNeedsAdmin)} need one Windows prompt on the computer`)}</span>}</p>}
+          <ul className="disk-recs">
+            {actionable.map((r) => (
+              <li key={r.id} className="disk-rec">
+                <label className="disk-rec-pick">
+                  <input type="checkbox" checked={pick.has(r.id)} onChange={() => toggle(r.id)} aria-label={`${r.path} ${size(r.bytes)}`} />
+                  <span className="stack">
+                    <span className="row small"><RiskTag risk={r.risk} /><bdi className="grow disk-path" dir="ltr">{r.path}</bdi><bdi className="muted" dir="ltr">{size(r.bytes)}</bdi></span>
+                    <span className="muted small" dir="auto">{L(r.he, r.en)}{r.admin ? L(" · דורש הרשאת מנהל", " · needs administrator rights") : ""}</span>
+                  </span>
+                </label>
+              </li>
+            ))}
+            {advice.map((r) => (
+              <li key={r.id} className="disk-rec">
+                <span className="stack">
+                  <span className="row small"><RiskTag risk={r.risk} /><bdi className="grow disk-path" dir="ltr">{r.path}</bdi><bdi className="muted" dir="ltr">{size(r.bytes)}</bdi></span>
+                  <span className="muted small" dir="auto">{L(r.he, r.en)}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+          {actionable.length > 0 && <button type="button" className="primary" disabled={busy || !chosen.length} onClick={() => ask(chosen, [])}>{busy ? L("מנקה…", "Cleaning…") : L(`נקה את הנבחרים (${size(chosenBytes)})`, `Clean the chosen (${size(chosenBytes)})`)}</button>}
+        </div>
+      )}
+
+      {confirm && (
+        <div className="health-item warn stack" role="alertdialog" aria-label={L("אישור", "Confirm")} dir="auto">
+          <strong>{L("לאשר?", "Confirm?")}</strong>
+          <span className="small">{L("מה שאינו מסומן \"בטוח\" לא נמחק לצמיתות: הוא עובר להסגר ל-7 ימים ואפשר להחזיר אותו. מה שמסומן \"בטוח\" נמחק (הוא נוצר מחדש לבד).", "Anything not marked \"Safe\" is not deleted for good: it moves to quarantine for 7 days and can be restored. What is marked \"Safe\" is deleted (it comes back by itself).")}</span>
+          {confirm.paths.map((p) => <bdi key={p} dir="ltr" className="small">{p}</bdi>)}
+          <div className="row">
+            <button type="button" className="primary" onClick={() => void run(confirm.ids, confirm.paths, true)}>{L("כן, בצע", "Yes, do it")}</button>
+            <button type="button" onClick={() => setConfirm(undefined)}>{L("ביטול", "Cancel")}</button>
+          </div>
+        </div>
+      )}
+
+      {view && (
+        <div className="stack">
+          <strong>{L("עיון בכונן", "Browse the drive")}</strong>
+          <nav className="disk-crumbs" aria-label={L("נתיב", "Path")}>
+            {view.crumbs.map((c, i) => (
+              <button key={c.path} type="button" className="disk-crumb" aria-current={i === view.crumbs.length - 1 ? "page" : undefined} onClick={() => void open(c.path)}><bdi dir="ltr">{c.name}</bdi></button>
+            ))}
+          </nav>
+          <p className="muted small" dir="auto">{L(`${size(view.bytes)} ב-${view.files.toLocaleString()} קבצים`, `${size(view.bytes)} in ${view.files.toLocaleString()} files`)}</p>
+          <ul className="disk-entries">
+            {view.entries.map((x) => {
+              const pct = Math.min(100, Math.round(x.share * 100));
+              const removable = x.kind !== "other" && x.risk?.risk !== "never" && x.risk?.action !== "advice";
+              const head = (
+                <span className="row small disk-entry-head">
+                  <span aria-hidden="true">{x.kind === "dir" ? "📁" : x.kind === "file" ? "📄" : "…"}</span>
+                  <bdi className="grow disk-path" dir="ltr">{x.kind === "other" ? L(`${(x.files ?? 0).toLocaleString()} פריטים קטנים`, `${(x.files ?? 0).toLocaleString()} small items`) : x.name}</bdi>
+                  {x.risk && <RiskTag risk={x.risk.risk} />}
+                  <bdi className="muted" dir="ltr">{size(x.bytes)}</bdi>
+                </span>
+              );
+              return (
+                <li key={`${x.kind}:${x.name}`} className="disk-entry">
+                  {x.kind === "dir" && x.open ? <button type="button" className="disk-open" onClick={() => void open(x.path)} aria-label={`${L("פתח", "Open")} ${x.name}`}>{head}</button> : head}
+                  <div className="health-bar" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={`${x.name}: ${pct}%`}><span style={{ width: `${pct}%` }} /></div>
+                  {x.risk?.protectedReason && <span className="muted small" dir="auto">{L("מוגן: לא נמחק מכאן", "Protected: not removable here")}</span>}
+                  {removable && x.kind !== "other" && <button type="button" className="small disk-remove" disabled={busy} onClick={() => ask([], [x.path])}>{L("הסר (עם החזרה)", "Remove (with undo)")}</button>}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
+      {log.length > 0 && (
+        <details>
+          <summary>{L(`מה נעשה (${log.length})`, `What was done (${log.length})`)}</summary>
+          {inTrash.length > 0 && <div className="row small"><span className="grow muted">{L(`${inTrash.length} פריטים בהסגר`, `${inTrash.length} items in quarantine`)}</span><button type="button" onClick={freeTrash}>{L("שחרר מקום עכשיו", "Free the space now")}</button></div>}
+          <ul className="disk-entries">
+            {log.slice(0, 20).map((l) => (
+              <li key={l.id} className="disk-entry">
+                <span className="row small"><bdi className="grow disk-path" dir="ltr">{l.path}</bdi><bdi className="muted" dir="ltr">{size(l.bytes)}</bdi></span>
+                <span className="row small muted"><span className="grow">{new Date(l.at).toLocaleString(getLocale() === "he" ? "he-IL" : undefined)} · {l.state === "undone" ? L("הוחזר", "restored") : l.state === "purged" ? L("נמחק מההסגר", "removed from quarantine") : l.mode === "quarantined" ? L("בהסגר", "in quarantine") : L("נוקה", "cleaned")}</span>{l.mode === "quarantined" && !l.state && <button type="button" className="small" onClick={() => undo(l.id)}>{L("החזר", "Restore")}</button>}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+  );
+}
