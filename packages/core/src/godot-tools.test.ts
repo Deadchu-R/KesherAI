@@ -18,3 +18,11 @@ test("godot_edit sends GridMap, resource and navmesh ops to the bridge and refus
   assert.match(out.output, /✗ rm_rf: unknown op/);
   for (const op of ["set_cells", "new_resource", "bake_navmesh"]) assert.ok(GODOT_EDIT_OPS.includes(op));
 });
+
+test("godot_capture refuses a bad scene path and reports a missing Godot", async () => {
+  const bridge = { findGodot: async () => [] } as unknown as GodotBridge;
+  const cap = godotTools(bridge, async () => "a").find((t) => t.spec.name === "godot_capture")!;
+  const r = await cap.run({ project: "/p", scene: "res://a.tscn" }, {} as never);
+  assert.equal(r.isError, true);
+  assert.match(r.output, /No Godot 4/);
+});

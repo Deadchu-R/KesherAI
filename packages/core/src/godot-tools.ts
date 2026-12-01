@@ -1,10 +1,12 @@
 import { spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { dirname } from "node:path";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
 import { scenePreview } from "@kesher/shared";
 import type { GodotBridge } from "./godot-bridge.js";
-import { createGodotProject, formatGodotRun, runGodotScript } from "./godot-fast.js";
+import { captureGodotFrame, createGodotProject, formatGodotRun, runGodotScript } from "./godot-fast.js";
 import { godotEditDiff } from "./scene-diff-build.js";
 
 /** One short line while no Godot editor is connected (few tokens). */
@@ -12,7 +14,7 @@ export const GODOT_IDLE_NOTE = "Godot: godot_status says whether the editor is c
 
 /** The guide while the editor is connected. */
 export const GODOT_NOTE =
-  "Godot (connected, KesherAI Bridge): work in the open editor. godot_tree shows the scene; godot_get reads a node's properties; godot_edit adds, sets, removes nodes and attaches scripts (each change is one Ctrl+Z in Godot; values in Godot's own form, e.g. \"Vector2(10, 20)\", \"Color(1, 0, 0, 1)\", \"res://icon.svg\"); godot_scene makes, opens or saves a scene; godot_file reads and writes project files (GDScript .gd or C# .cs, shaders, only under res://). After changes: godot_run, then godot_log for errors, godot_stop; godot_screenshot to see the editor view. Never say something was made or works unless a tool result here shows it. C# projects: write .cs files, then the user builds with Godot's Build button (or run, which builds first).";
+  "Godot (connected, KesherAI Bridge): work in the open editor. godot_tree shows the scene; godot_get reads a node's properties; godot_edit adds, sets, removes nodes and attaches scripts (each change is one Ctrl+Z in Godot; values in Godot's own form, e.g. \"Vector2(10, 20)\", \"Color(1, 0, 0, 1)\", \"res://icon.svg\"); godot_scene makes, opens or saves a scene; godot_file reads and writes project files (GDScript .gd or C# .cs, shaders, only under res://). After changes: godot_run, then godot_log for errors, godot_stop; godot_screenshot to see the editor view (godot_capture draws a scene when no editor is open). Never say something was made or works unless a tool result here shows it. C# projects: write .cs files, then the user builds with Godot's Build button (or run, which builds first).";
 
 const MAX = 9000;
 /** The ops godot_edit sends to the bridge (each is one undo step in the editor). */
@@ -175,6 +177,29 @@ export function godotTools(bridge: GodotBridge, saveImage: (png: Buffer) => Prom
       risk: "read",
       spec: { name: "godot_log", description: "The end of the game's log (errors and print output of the last run).", inputSchema: { type: "object", properties: {} } },
       run: async () => ({ output: cut((await req<{ text: string }>("log")).text || "(empty)") }),
+    },
+    {
+      risk: "exec",
+      spec: {
+        name: "godot_capture",
+        description: "A picture of a scene (res://….tscn) with NO editor open: Godot draws it in a window for a moment and quits. Use godot_screenshot instead when the editor is connected. The picture is shown in the chat (also on the phone).",
+        inputSchema: { type: "object", properties: { project: { type: "string" }, scene: { type: "string", description: "res://….tscn" } }, required: ["project", "scene"] },
+      },
+      preview: async (input) => `Draw ${String(input.scene)} once in ${String(input.project)} (a Godot window opens briefly).`,
+      run: async (input) => {
+        const exe = (await bridge.findGodot()).find((g) => !g.csharp)?.path;
+        if (!exe) return { output: "No Godot 4 editor was found here.", isError: true };
+        const tmp = await mkdtemp(join(tmpdir(), "kesher-godot-shot-"));
+        try {
+          const r = await captureGodotFrame(exe, String(input.project ?? "").replace(/[\\/]project\.godot$/i, ""), String(input.scene ?? ""), join(tmp, "shot.png")).catch((e: Error) => e);
+          if (r instanceof Error) return { output: r.message, isError: true };
+          if (!r.png) return { output: cut(`Godot wrote no picture.\n${formatGodotRun(r.run)}`), isError: true };
+          const id = await saveImage(await readFile(r.png));
+          return { output: `The scene's picture is shown to the user.${r.ok ? "" : `\n${formatGodotRun(r.run)}`}`, assetIds: [id] };
+        } finally {
+          await rm(tmp, { recursive: true, force: true });
+        }
+      },
     },
     {
       risk: "read",

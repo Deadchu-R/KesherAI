@@ -755,7 +755,7 @@ Every area below is its own `## Backlog:` section (one line per feature; ✅ = a
     ⬜ material_graph / shader-graph export as an agent tool (it lives in the 3D editor plugin's page only);
     ⬜ (needs the real PC: toolset names are unverified, open Unreal once) S Niagara spike: modules/emitters beyond a template copy + user parameters (5.8 toolset names unverified);
     ✅ Godot GridMap cells, ParticleProcessMaterial (any built-in resource) and navmesh bake: godot_edit ops `set_cells`, `new_resource`, `bake_navmesh` (bridge 0.1.3, one undo step each; diff preview; no longer "not supported yet"); needs a check in a real editor;
-    ✅ Godot screenshot with the editor closed: `captureGodotFrame` (Movie Maker mode; `--headless` has no renderer; research gemini-2026-11-30-godot-4-x); ⬜ wire it as a tool for when no editor is connected;
+    ✅ Godot screenshot with the editor closed: `captureGodotFrame` (Movie Maker mode; `--headless` has no renderer; research gemini-2026-11-30-godot-4-x); ✅ wired as the chat tool `godot_capture` (shown in the chat, also on the phone); ⬜ Unreal pump, 4.27 and Unity VFX Graph/ProBuilder: no research entry in docs/research/gemini yet, skipped;
     ⬜ Unity VFX Graph assets and ProBuilder: no tool yet (marked "not supported yet");
     ⬜ verify the screenshot check and the compile read-back on real editors (Unity console may hold older errors).
 - ✅ Unity package 0.2.12 installs on 2021.3, 2022.3 and Unity 6 (Pipeline and Visual Scripting parts by versionDefines; docs/UNITY.md)
