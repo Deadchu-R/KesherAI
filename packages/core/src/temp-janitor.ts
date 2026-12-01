@@ -1,18 +1,27 @@
 /**
- * The temp janitor: deletes what KesherAI itself left in the system's temp folder (%TEMP% on Windows), soon after
- * start and then once a day. Added after drive C on the PC filled to 0 bytes (2026-12): every update had left its
- * installer there, and failed steps had left pictures, frames and download folders.
+ * The temp janitor: deletes what KesherAI itself left in the system's temp folder (%TEMP% on Windows), 60 seconds
+ * after start and then every hour. Added after drive C on the PC filled to 0 bytes (2026-12): every update had left
+ * its installer there, failed steps had left pictures, frames and download folders, and the tests had left thousands of
+ * `worker-XXXXXX` data folders (self-work-worker.test.ts made one per run and never deleted it; 166 GB of
+ * "Temporary files" in Windows Storage).
  *
- * Only KesherAI's own names are touched (see {@link isKesherTempName}): `kesher-…` files and folders, and KesherAI's
- * own release installers. Other programs' files are never deleted, whatever their age. Only the temp
- * folder's top level is looked at, links are never followed, and anything changed in the last 24 hours (the item, or
- * for a folder anything directly inside it) is left alone, so work in progress is safe.
+ * Only KesherAI's own names are touched (see {@link isKesherTempName} and {@link isLegacyTestName}): `kesher-…` files and
+ * folders, KesherAI's own release installers, and the old test data folders. Other programs' files are never deleted,
+ * whatever their age. Only the temp folder's top level is looked at, links are never followed, anything changed in the
+ * last 2 hours (the item, or anything inside it) is left alone, and a folder that a running task registered with
+ * {@link holdTemp} is never deleted. Long paths (Windows `\\?\` form), read-only files and locked files are handled:
+ * a locked one is skipped and tried again by the next sweep.
  */
-import { lstat, readdir, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { chmod, lstat, readdir, rm } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { platform, tmpdir } from "node:os";
+import { join, sep } from "node:path";
 
-const DAY = 24 * 3600_000;
+const HOUR = 3600_000;
+/** How old (since its last change) an item must be to go. */
+export const JANITOR_MAX_AGE_MS = 2 * HOUR;
+/** The first sweep after start (not to slow the start), then one every hour. */
+const FIRST_MS = 60_000;
 
 /** The detached update script's progress file (updates.ts statusFile): tiny, and read across restarts. */
 const KEEP = /^kesher-update-[0-9a-f]{10}\.json$/i;
@@ -22,6 +31,12 @@ const OWN_PREFIX = /^kesher-/i;
 
 /** KesherAI's own release files (the auto-update used to download them loose into the temp folder). */
 const OWN_INSTALLER = /^KesherAI[- ](Setup[- ])?\d+\.\d+\.\d+([-.][\w.-]*)?\.(exe|exe\.blockmap|dmg|zip|AppImage|deb)$/i;
+
+/** The old tests' data folders (`worker-AmIstX`, `main-…`: 6 random characters) and their `.key` files. */
+const LEGACY_TEST = /^(worker|main)-[A-Za-z0-9]{6}(\.key)?$/;
+
+/** What a legacy test folder must contain to be taken for KesherAI's (another program's `main-xxxxxx` stays). */
+const LEGACY_MARKER = "config.json";
 
 /**
  * Whether a name in the temp folder is one KesherAI made (and may therefore delete).
@@ -34,57 +49,187 @@ export function isKesherTempName(name: string): boolean {
   return OWN_PREFIX.test(name) || OWN_INSTALLER.test(name);
 }
 
+/**
+ * Whether a name has the shape of the old tests' data folders (the caller still checks the folder's content).
+ *
+ * @param name - A name at the temp folder's top level.
+ */
+export function isLegacyTestName(name: string): boolean {
+  return LEGACY_TEST.test(name);
+}
+
+/** Folders that running tasks own: never deleted while held. */
+const held = new Set<string>();
+
+/**
+ * Registers a temp folder a running task works in, so no sweep deletes it (also when it is quiet for hours).
+ *
+ * @param path - The folder.
+ * @returns The release function: call it (in a `finally`) when the task ends.
+ */
+export function holdTemp(path: string): () => void {
+  held.add(path);
+  return () => void held.delete(path);
+}
+
+/** Whether a held folder is this path or inside it. */
+function isHeld(path: string): boolean {
+  for (const h of held) if (h === path || h.startsWith(path + sep)) return true;
+  return false;
+}
+
+/**
+ * The Windows extended-length form of a path (`\\?\C:\…`), which has no 260 character limit; other paths are unchanged.
+ *
+ * @param path - An absolute path.
+ */
+export function longPath(path: string): string {
+  if (path.startsWith("\\\\?\\")) return path;
+  if (/^[A-Za-z]:[\\/]/.test(path)) return `\\\\?\\${path.replace(/\//g, "\\")}`;
+  return path;
+}
+
 /** What one sweep did. */
 export interface SweepResult {
   /** Names deleted. */
   removed: string[];
-  /** Bytes freed by the deleted files (folders count 0: walking them would cost more than it tells). */
+  /** Bytes freed by the deleted items. */
   bytes: number;
-  /** Names that matched and were old, but could not be deleted (in use, no permission). */
+  /** Names that matched and were old, but could not be deleted (in use, locked): the next sweep tries again. */
   failed: string[];
 }
 
-/**
- * The newest change time of a temp item: its own, and for a folder also that of everything directly inside it.
- *
- * @param path - The item.
- * @param isDir - Whether it is a folder.
- * @param own - Its own change time.
- */
-async function newestChange(path: string, isDir: boolean, own: number): Promise<number> {
-  if (!isDir) return own;
-  let newest = own;
-  for (const name of await readdir(path).catch(() => [] as string[])) {
-    const t = await lstat(join(path, name)).then((s) => s.mtimeMs, () => 0);
-    if (t > newest) newest = t;
-  }
-  return newest;
+/** The walk of one temp item. */
+interface Walk {
+  /** The newest change time inside. */
+  newest: number;
+  /** The size of its files. */
+  bytes: number;
 }
 
 /**
- * Deletes KesherAI's own temp items not changed for `maxAgeMs`.
+ * The newest change time and the size of a temp item, folders walked down (links are not followed). A very large tree
+ * is cut off after `cap` entries; what was seen counts.
+ *
+ * @param path - The item.
+ * @param own - Its own change time.
+ * @param size - Its own size when it is a file.
+ * @param cap - The most entries to look at.
+ */
+async function walk(path: string, own: number, size: number, cap = 50_000): Promise<Walk> {
+  const out: Walk = { newest: own, bytes: size };
+  const stack = [path];
+  let seen = 0;
+  while (stack.length && seen < cap) {
+    const dir = stack.pop()!;
+    for (const name of await readdir(dir).catch(() => [] as string[])) {
+      if (++seen > cap) break;
+      const full = join(dir, name);
+      const st = await lstat(full).catch(() => undefined);
+      if (!st) continue;
+      if (st.mtimeMs > out.newest) out.newest = st.mtimeMs;
+      if (st.isDirectory()) stack.push(full);
+      else if (st.isFile()) out.bytes += st.size;
+    }
+  }
+  return out;
+}
+
+/** Makes everything in a tree writable (Windows refuses to delete read-only files). */
+async function makeWritable(path: string, cap = 50_000): Promise<void> {
+  const stack = [path];
+  let seen = 0;
+  while (stack.length && seen < cap) {
+    const p = stack.pop()!;
+    const st = await lstat(p).catch(() => undefined);
+    if (!st || st.isSymbolicLink()) continue;
+    await chmod(p, st.isDirectory() ? 0o777 : 0o666).catch(() => undefined);
+    if (!st.isDirectory()) continue;
+    for (const n of await readdir(p).catch(() => [] as string[])) {
+      stack.push(join(p, n));
+      seen++;
+    }
+  }
+}
+
+/** How a sweep deletes (tests give their own). */
+export type RemoveFn = (path: string) => Promise<void>;
+
+/**
+ * Deletes a file or folder tree: in the extended-length form on Windows (long paths), and after a read-only refusal
+ * once more with everything made writable. A locked item (EBUSY) throws: the sweep skips it and the next one retries.
+ *
+ * @param path - What to delete.
+ * @param o.plat - The platform (tests give their own).
+ * @param o.rmFn - The delete (tests give their own).
+ * @returns Nothing; throws when the item could not be deleted.
+ */
+export async function removeTree(path: string, o: { plat?: NodeJS.Platform; rmFn?: RemoveFn } = {}): Promise<void> {
+  const target = (o.plat ?? platform()) === "win32" ? longPath(path) : path;
+  const del = o.rmFn ?? ((p: string) => rm(p, { recursive: true, force: true, maxRetries: 2, retryDelay: 150 }));
+  try {
+    await del(target);
+  } catch (e) {
+    const code = (e as { code?: string }).code;
+    if (code !== "EPERM" && code !== "EACCES") throw e;
+    await makeWritable(target);
+    await del(target);
+  }
+}
+
+/** The running total, for PC Health. */
+export interface JanitorStatus {
+  /** When the last sweep ended (ISO), or undefined before the first. */
+  lastAt?: string;
+  /** Bytes the last sweep freed. */
+  lastBytes: number;
+  /** Bytes freed since this app started. */
+  totalBytes: number;
+  /** Items that could not be deleted in the last sweep (locked: tried again). */
+  stuck: number;
+}
+
+const status: JanitorStatus = { lastBytes: 0, totalBytes: 0, stuck: 0 };
+
+/** What the janitor has done so far (PC Health shows it). */
+export function tempJanitorStatus(): JanitorStatus {
+  return { ...status };
+}
+
+/**
+ * Deletes KesherAI's own temp items not changed for `maxAgeMs` and not held by a running task.
  *
  * @param o.dir - The temp folder (default: the system's).
  * @param o.now - The time now (tests give their own).
- * @param o.maxAgeMs - How old an item must be (default 24 hours).
+ * @param o.maxAgeMs - How old an item must be (default 2 hours).
+ * @param o.plat - The platform (tests give their own).
+ * @param o.rmFn - The delete (tests give their own).
  * @returns What was deleted.
  */
-export async function sweepTemp(o: { dir?: string; now?: number; maxAgeMs?: number } = {}): Promise<SweepResult> {
+export async function sweepTemp(o: { dir?: string; now?: number; maxAgeMs?: number; plat?: NodeJS.Platform; rmFn?: RemoveFn } = {}): Promise<SweepResult> {
   const dir = o.dir ?? tmpdir();
   const now = o.now ?? Date.now();
-  const maxAge = o.maxAgeMs ?? DAY;
+  const maxAge = o.maxAgeMs ?? JANITOR_MAX_AGE_MS;
   const out: SweepResult = { removed: [], bytes: 0, failed: [] };
+  const del = { ...(o.plat ? { plat: o.plat } : {}), ...(o.rmFn ? { rmFn: o.rmFn } : {}) };
   for (const name of await readdir(dir).catch(() => [] as string[])) {
-    if (!isKesherTempName(name)) continue;
+    const legacy = isLegacyTestName(name);
+    if (!legacy && !isKesherTempName(name)) continue;
     const path = join(dir, name);
+    if (isHeld(path)) continue;
     const st = await lstat(path).catch(() => undefined);
     // Links are never followed or deleted: a link named kesher-… could point anywhere.
     if (!st || st.isSymbolicLink() || !(st.isFile() || st.isDirectory())) continue;
-    if (now - (await newestChange(path, st.isDirectory(), st.mtimeMs)) < maxAge) continue;
+    if (legacy) {
+      // A test's data folder holds config.json; its .key file is deleted once the folder is gone.
+      if (name.endsWith(".key") ? existsSync(path.slice(0, -4)) : !st.isDirectory() || !existsSync(join(path, LEGACY_MARKER))) continue;
+    }
+    const w = await walk(path, st.mtimeMs, st.isFile() ? st.size : 0);
+    if (now - w.newest < maxAge) continue;
     try {
-      await rm(path, { recursive: true, force: true });
+      await removeTree(path, del);
       out.removed.push(name);
-      if (st.isFile()) out.bytes += st.size;
+      out.bytes += w.bytes;
     } catch {
       out.failed.push(name);
     }
@@ -92,19 +237,45 @@ export async function sweepTemp(o: { dir?: string; now?: number; maxAgeMs?: numb
   return out;
 }
 
+let running = false;
+
 /**
- * Starts the janitor: a sweep two minutes after start (not to slow the start), then every 24 hours.
+ * One janitor run: a sweep that also updates {@link tempJanitorStatus} and reports what it freed. A run that starts
+ * while another goes on does nothing.
+ *
+ * @param log - Where a sweep that deleted something is reported.
+ * @param o - Options of {@link sweepTemp}.
+ */
+export async function runTempJanitor(log: (line: string) => void, o: Parameters<typeof sweepTemp>[0] = {}): Promise<SweepResult | undefined> {
+  if (running) return undefined;
+  running = true;
+  try {
+    const r = await sweepTemp(o);
+    status.lastAt = new Date().toISOString();
+    status.lastBytes = r.bytes;
+    status.totalBytes += r.bytes;
+    status.stuck = r.failed.length;
+    if (r.removed.length || r.failed.length) log(`[temp] deleted ${r.removed.length} old KesherAI temp item(s), freed ${(r.bytes / 1048576).toFixed(0)} MB${r.failed.length ? `; ${r.failed.length} in use (tried again next hour)` : ""}`);
+    return r;
+  } catch {
+    return undefined;
+  } finally {
+    running = false;
+  }
+}
+
+/**
+ * Starts the janitor: a sweep 60 seconds after start, then every hour.
  *
  * @param log - Where a sweep that deleted something is reported.
  * @param dir - The temp folder (default: the system's).
+ * @returns Stops the timers.
  */
-export function startTempJanitor(log: (line: string) => void, dir?: string): void {
-  const sweep = () =>
-    void sweepTemp(dir ? { dir } : {})
-      .then((r) => {
-        if (r.removed.length || r.failed.length) log(`[temp] deleted ${r.removed.length} old KesherAI temp item(s) (${Math.round(r.bytes / 1048576)} MB in files)${r.failed.length ? `; ${r.failed.length} in use` : ""}`);
-      })
-      .catch(() => undefined);
-  setTimeout(sweep, 120_000).unref?.();
-  setInterval(sweep, DAY).unref?.();
+export function startTempJanitor(log: (line: string) => void, dir?: string): () => void {
+  const sweep = () => void runTempJanitor(log, dir ? { dir } : {});
+  const first = setTimeout(sweep, FIRST_MS);
+  const every = setInterval(sweep, HOUR);
+  first.unref?.();
+  every.unref?.();
+  return () => (clearTimeout(first), clearInterval(every));
 }

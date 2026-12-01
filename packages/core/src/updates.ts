@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { createHash } from "node:crypto";
 import { basename, dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
+import { runTempJanitor } from "./temp-janitor.js";
 import { feedName, keepForFeed, keepPrevious, parseFeed } from "./update-feed.js";
 
 const exec = promisify(execFile);
@@ -156,20 +157,26 @@ export function installerFor(names: string[], platform = process.platform, arch 
   return appImage ? (image ?? deb) : (deb ?? image);
 }
 
+/** The janitor run before an update's space check: items KesherAI left in the temp folder, quiet for 10 minutes, go. */
+const tempCleanup = () => runTempJanitor(() => undefined, { maxAgeMs: 10 * 60_000 });
+
 /** Below this much free space an update does not start: the download, the unpacking and the old copy need room. */
 export const MIN_INSTALL_FREE = 5 * 1024 ** 3;
+/** The least free space when the temp janitor ran first (it frees what it can before the check). */
+export const MIN_INSTALL_FREE_AFTER_CLEANUP = 3 * 1024 ** 3;
 
 /**
  * The message when a drive an update needs is too full, or undefined when there is room. A cut-off install on a full
  * drive left KesherAI broken on the PC (2026-12, 0.6.544), so an update now refuses to start instead.
  *
  * @param freeBytes - The free space on the fullest of the drives the update uses.
+ * @param min - The least free space allowed (default {@link MIN_INSTALL_FREE}).
  * @returns The message (English, then Hebrew), or undefined.
  */
-export function installSpaceError(freeBytes: number): string | undefined {
-  if (!Number.isFinite(freeBytes) || freeBytes >= MIN_INSTALL_FREE) return undefined;
+export function installSpaceError(freeBytes: number, min = MIN_INSTALL_FREE): string | undefined {
+  if (!Number.isFinite(freeBytes) || freeBytes >= min) return undefined;
   const gb = (freeBytes / 1024 ** 3).toFixed(1);
-  return `Not enough free space to update: ${gb} GB free, at least 5 GB is needed. Free some space (PC Health shows what is big), then try again. / אין מספיק מקום פנוי לעדכון: ${gb} GB פנויים, צריך לפחות 5 GB. פנו מקום (בריאות המחשב מראה מה גדול) ונסו שוב.`;
+  return `Not enough free space to update: ${gb} GB free, at least ${(min / 1024 ** 3).toFixed(0)} GB is needed. Free some space (PC Health shows what is big), then try again. / אין מספיק מקום פנוי לעדכון: ${gb} GB פנויים, צריך לפחות 5 GB. פנו מקום (בריאות המחשב מראה מה גדול) ונסו שוב.`;
 }
 
 /**
@@ -181,10 +188,20 @@ export function installSpaceError(freeBytes: number): string | undefined {
 export async function assertInstallSpace(folders: string[], free: (path: string) => Promise<number> = async (p) => {
   const s = await statfs(p);
   return s.bavail * s.bsize;
-}): Promise<void> {
-  const left = await Promise.all(folders.map((f) => free(f).catch(() => Infinity)));
-  const msg = installSpaceError(Math.min(...left));
-  if (msg) throw new Error(msg);
+}, janitor?: () => Promise<unknown>): Promise<void> {
+  const measure = async () => Math.min(...(await Promise.all(folders.map((f) => free(f).catch(() => Infinity)))));
+  let left = await measure();
+  if (!installSpaceError(left)) return;
+  // Short of room: the temp janitor frees what KesherAI itself left there first, and after it 3 GB are enough (the
+  // installer is about 130 MB; the 5 GB were a margin that a drive with 166 GB of leftovers never reached).
+  if (janitor) {
+    await janitor().catch(() => undefined);
+    left = await measure();
+    const msg = installSpaceError(left, MIN_INSTALL_FREE_AFTER_CLEANUP);
+    if (msg) throw new Error(msg);
+    return;
+  }
+  throw new Error(installSpaceError(left)!);
 }
 
 /**
@@ -499,7 +516,7 @@ export class Updater {
   /** Installed copies: downloads the installer with progress, then runs it. */
   private async applyRelease(): Promise<UpdateProgress> {
     if (!this.packaged) throw new Error("This copy cannot update itself.");
-    await assertInstallSpace([tmpdir(), this.root]);
+    await assertInstallSpace([tmpdir(), this.root], undefined, tempCleanup);
     if (!this.pending) await this.checkRelease(await this.version());
     const p = this.pending;
     if (!p) throw new Error("There is no newer version with an installer for this computer.");
@@ -637,7 +654,7 @@ export class Updater {
   async runKeptInstaller(file: string): Promise<void> {
     if (!this.packaged || existsSync(join(this.root, ".git"))) throw new Error("This copy cannot run installers.");
     if (this.installBusy) throw new Error("An update is being installed.");
-    await assertInstallSpace([this.root]);
+    await assertInstallSpace([this.root], undefined, tempCleanup);
     await this.packaged.install(file);
     this.installerStartedAt = Date.now();
     this.installerEndedAt = undefined;
@@ -657,7 +674,7 @@ export class Updater {
     if (this.installBusy) throw new Error("An update is being installed; KesherAI restarts when it finishes.");
     const info = await this.version();
     if (info.install !== "git") return this.applyRelease();
-    await assertInstallSpace([this.root]);
+    await assertInstallSpace([this.root], undefined, tempCleanup);
     writeFileSync(this.statusFile, JSON.stringify({ running: true, step: "Starting", log: [] }));
     const child = spawn(process.execPath, [join(this.root, "scripts", "update.mjs"), this.statusFile], {
       cwd: this.root,

@@ -164,7 +164,7 @@ function main() {
 
   // Run tests via tsx --test (tsx handles .ts -> .js module resolution correctly)
   const testFiles = [...testsToRun];
-  const cmd = `tsx --test --test-force-exit --test-timeout=300000 ${testFiles.map(p => JSON.stringify(p)).join(" ")}`;
+  const cmd = `tsx --import ./tools/test-tmp.mjs --test --test-force-exit --test-timeout=300000 ${testFiles.map(p => JSON.stringify(p)).join(" ")}`;
   try {
     execSync(cmd, { stdio: "inherit", env: execEnv, shell: true });
     console.log("\nAll changed-file tests passed.");

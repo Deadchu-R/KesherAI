@@ -8,6 +8,7 @@
  * with "shell", and load no native code. The runner itself refuses the network without "network".
  */
 import { spawn, type ChildProcess } from "node:child_process";
+import { holdTemp } from "./temp-janitor.js";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -46,7 +47,9 @@ function outOfArchive(js: string): string {
   // Made again when gone (the temp janitor deletes KesherAI's temp folders after a day: temp-janitor.ts).
   if (unpacked && existsSync(unpacked)) return unpacked;
   // In a new folder only this user can open (scan 61: a fixed name in a shared /tmp could be swapped by another user).
-  const file = join(mkdtempSync(join(tmpdir(), "kesher-runner-")), "plugin-runner.mjs");
+  const dir = mkdtempSync(join(tmpdir(), "kesher-runner-"));
+  holdTemp(dir); // lives as long as this app: the janitor never deletes it (temp-janitor.ts)
+  const file = join(dir, "plugin-runner.mjs");
   writeFileSync(file, readFileSync(js), { mode: 0o600 });
   unpacked = file;
   return file;

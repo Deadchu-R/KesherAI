@@ -72,6 +72,9 @@ export async function selfWorkRoutes(app: FastifyInstance, s: KesherServices): P
     const free = await freeSpace(worktrees ?? repo).catch(() => undefined);
     // 5 GB; the tests set KESHER_SELF_WORK_MIN_GB=0 (they only check the flow, and build machines are often fuller).
     const minGb = Number(process.env.KESHER_SELF_WORK_MIN_GB ?? 5);
+    // The agents' low-space guard (drive-guard.ts): paused below 20 GB of the system drive, back above 30 GB. The tests
+    // (minGb 0) skip it, like the line below.
+    if (minGb > 0 && s.driveGuard?.paused) return reply.code(507).send({ error: "The drive is almost full — agents paused. / הדיסק כמעט מלא — הסוכנים הושהו." });
     if (free !== undefined && free < minGb * 1024 ** 3) return reply.code(507).send({ error: `The drive has only ${(free / 1024 ** 3).toFixed(1)} GB free. Self-work needs at least ${minGb} GB (a copy of the project and its packages). Free some space first.` });
     if (b.modelId !== undefined && typeof b.modelId !== "string") return reply.code(400).send({ error: "modelId is text." });
     const start = { repo, goal: String(b.goal ?? ""), ...(b.hours !== undefined ? { hours: Number(b.hours) } : {}), check, ...(worktrees ? { worktrees } : {}) };

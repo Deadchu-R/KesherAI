@@ -210,6 +210,8 @@ export interface KesherServices {
   autonomy?: import("./autonomy.js").AutonomyLoop;
   /** Set while an update waits for a free moment: no new agent run starts (update-drain.ts). */
   updateDrain?: import("./update-drain.js").UpdateDrain;
+  /** The low-space guard: new agent tasks wait while the system drive is almost full (drive-guard.ts). */
+  driveGuard?: import("./drive-guard.js").DriveGuard;
   /** The self-check and rollback after an update (update-guard.ts). */
   updateGuard?: import("./update-guard.js").UpdateGuard;
   /** The engine plugins in the user's projects, updated at free moments (component-updates.ts). */

@@ -46,7 +46,7 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
   const read = async (fresh: boolean): Promise<HealthReading> => {
     if (!fresh && last && Date.now() - last.at < 60_000) return last.reading;
     // One reading at a time (walking folders takes a few seconds).
-    reading ??= readHealth({ dataRoot: s.paths.root, guard: s.guard.status() })
+    reading ??= readHealth({ dataRoot: s.paths.root, guard: s.guard.status(), agentsPaused: s.driveGuard?.paused === true })
       .then((r) => {
         last = { at: Date.now(), reading: r };
         return r;

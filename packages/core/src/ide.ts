@@ -212,6 +212,7 @@ async function defaultThemeFile(name: string): Promise<{ file: string; ui?: stri
   if (defaultThemesDir && !existsSync(await defaultThemesDir.catch(() => ""))) defaultThemesDir = undefined;
   defaultThemesDir ??= (async () => {
     const dir = await mkdtemp(join(tmpdir(), "kesher-vscode-themes-"));
+    (await import("./temp-janitor.js")).holdTemp(dir); // lives as long as this app (temp-janitor.ts)
     // A themes/ folder inside it, so an "include" stays inside the folder the theme came from.
     await mkdir(join(dir, "themes"), { recursive: true });
     for (const [n, text] of Object.entries(VSCODE_DEFAULT_THEMES)) await writeFile(join(dir, "themes", n), text);

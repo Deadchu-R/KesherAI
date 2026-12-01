@@ -38,7 +38,8 @@ when the task needs it: [CODE_GUIDE.md](CODE_GUIDE.md), [ARCHITECTURE.md](ARCHIT
 ## Checking the work (cheap first, full before a release)
 - After each change: `pnpm -s typecheck` and `pnpm -s lint` for the whole repo (they catch cross-file breaks).
 - Tests: only the files for what changed, from the repo root:
-  `node --conditions=source --import tsx --test --test-force-exit packages/core/src/x.test.ts`. The lead runs the full `pnpm -s test` before a build.
+  `node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test --test-force-exit packages/core/src/x.test.ts`
+  (`test-tmp.mjs` gives the test its own temp folder and deletes it after, so no run leaves folders on the drive). The lead runs the full `pnpm -s test` before a build.
 - Keep output short: pipe long commands through `tail -n 30`; report failures, not whole logs.
 - Browser checks: Playwright (Python `async_playwright` or Node `require('playwright')`, Chromium is installed; do not
   run `playwright install`). Check the page by its text and DOM; open a screenshot only when the look itself matters.

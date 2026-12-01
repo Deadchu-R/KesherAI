@@ -7,7 +7,7 @@
  */
 import { ClaudeUsageWatch } from "./claude-usage.js";
 import { claudeUsageRoutes } from "./routes/claude-usage.js";
-import { hostname } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { LinkWatch } from "./link-watch.js";
 import { LinkBeaconPoster } from "./link-beacon-post.js";
 import { LipSync } from "./lipsync.js";
@@ -32,7 +32,8 @@ import { InstallRequests } from "./plugin-store.js";
 import { extractArchive, findMmproj } from "./llamacpp.js";
 import { Library } from "./library.js";
 import { archiveOldRuns, markOldRunChats } from "./runs.js";
-import { startTempJanitor } from "./temp-janitor.js";
+import { runTempJanitor, startTempJanitor } from "./temp-janitor.js";
+import { DriveGuard, freeBytesOf, LOW_SPACE_NOTICE, RESUMED_NOTICE, watchDrive } from "./drive-guard.js";
 import { modelTurnFor, onModelSettings, onModelSpeed } from "./conversations.js";
 import { Speeds } from "./speeds.js";
 import { noteRunVersion, Updater } from "./updates.js";
@@ -591,7 +592,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   travel.watches.start();
   // While an update waits for a free moment no new agent run starts (inbox, work loop, routines): update-drain.ts.
   const updateDrain = new UpdateDrain();
-  const routines = buildRoutines({ paths, pipelines, injectRef, chats: () => services.conversations, notifier, config, telegram, engine, othersBusy: () => guard.othersBusy(), draining: () => updateDrain.pending });
+  // The low-space guard (drive-guard.ts): no new agent task starts while the system drive is almost full.
+  const driveGuard = new DriveGuard();
+  const routines = buildRoutines({ paths, pipelines, injectRef, chats: () => services.conversations, notifier, config, telegram, engine, othersBusy: () => guard.othersBusy(), draining: () => updateDrain.pending || driveGuard.paused });
   void routines.start();
   const { unityCli, unrealBridge, gameCheckpoints } = buildGameEngines(paths, config, persist);
   // The Godot editor's link (KesherAI Bridge addon); Godot editors are looked for once, for the chat's tools.
@@ -819,6 +822,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     config, root: paths.root, board: taskBoard, notifier, guard, registry, freeCloud, chats: () => services.conversations, watchdog,
     githubToken: () => github.pushToken(),
     draining: () => updateDrain.pending,
+    lowSpace: () => driveGuard.paused,
     selfWorkDown: () => services.selfWorkDown === true,
     lightPaused: () => services.lightProfile?.pausesInbox() ?? [],
     localChat: () => {
@@ -901,6 +905,15 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   if (!options.worker) services.resume = buildResume(paths.root, services);
   // The temp janitor (temp-janitor.ts): KesherAI's own temp leftovers older than a day go, soon after start and daily.
   if (!options.worker) startTempJanitor((l) => console.warn(l));
+  // Watch the system drive (every minute): below 20 GB the agents pause with one phone notice (and the janitor runs at
+  // once to make room), above 30 GB they go on by themselves. The worker (self-work) reads the same guard.
+  services.driveGuard = driveGuard;
+  watchDrive(driveGuard, (paused, free) => {
+    if (options.worker) return;
+    const n = paused ? LOW_SPACE_NOTICE : RESUMED_NOTICE;
+    void notifier.send({ phone: true, title: n.title, body: `${n.body} (${(free / 1024 ** 3).toFixed(1)} GB free)`, path: "#/health" }).catch(() => undefined);
+    if (paused) void runTempJanitor((l) => console.warn(l), { maxAgeMs: 30 * 60_000 }).then(() => freeBytesOf(tmpdir())).then((f) => driveGuard.update(f));
+  });
   // The chat's @antigravity agent asks the same "Run this in Antigravity?" before each message it sends.
   services.conversations.helpers.askAntigravity = (info) => taskInbox.askMessage(info);
   // Live agent activity for the hub page and the phone's Cloud tab (agent-activity.ts): off until the PC's opt-in.

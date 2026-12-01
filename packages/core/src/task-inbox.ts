@@ -27,7 +27,7 @@ export const INBOX_DEFAULTS: InboxSettings = {
   model: "",
   allowedPaths: ["apps/**", "packages/*/src/**", "plugins/**", "docs/**", "tools/design/scenarios/**"],
   forbiddenPaths: [...ALWAYS_FORBIDDEN],
-  commands: ["pnpm -s typecheck", "pnpm -s lint", "node --test", "node --conditions=source --import tsx --test", "git status", "git diff", "git log", "git show", "rg", "ls"],
+  commands: ["pnpm -s typecheck", "pnpm -s lint", "node --test", "node --conditions=source --import tsx --test", "node --conditions=source --import tsx --import ./tools/test-tmp.mjs --test", "git status", "git diff", "git log", "git show", "rg", "ls"],
   askBeforeNext: { antigravity: true, local: false },
   notWhileGame: true,
   notWhileEditor: true,

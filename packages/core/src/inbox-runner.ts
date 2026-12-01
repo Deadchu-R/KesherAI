@@ -27,6 +27,7 @@ import { goalFor, nextForExecutor, parseResearchTasks, sameTask, titleKey, type 
 import { publishResearch } from "./research-publish.js";
 import { newReports, scrubReport, syncDue, syncReports } from "./research-sync.js";
 import { DRAIN_NOTE } from "./update-drain.js";
+import { LOW_SPACE_NOTE } from "./drive-guard.js";
 import { NotifyBurst } from "./inbox-burst.js";
 import { NO_SEARCH_START } from "./research-search.js";
 import { dailySummary, LINE_TARGET, localDay, LOOP_TICK_MS, loopState, standingDue, STANDING_LOOP_NOTE, summaryDue, type LoopState } from "./work-loop.js";
@@ -75,6 +76,8 @@ export interface TaskInboxDeps {
    * waiting tasks show {@link DRAIN_NOTE}. Absent: never.
    */
   draining?: () => boolean;
+  /** Whether the system drive is almost full (drive-guard.ts): no new task starts, waiting ones show {@link LOW_SPACE_NOTE}. Absent: never. */
+  lowSpace?: () => boolean;
   /** Where the queue is kept (KesherAI's data folder). */
   file: string;
   /** Runs git with these arguments (the program is git itself; the list starts with the git command, e.g. "fetch"). */
@@ -2421,15 +2424,18 @@ export class TaskInbox {
   }
 
   /**
-   * While an update waits for a free moment, a task that would start now waits with a note instead.
+   * While an update waits for a free moment, or the drive is almost full (the agents are paused), a task that would
+   * start now waits with a note instead.
    *
    * @param t - The task that was about to start.
    * @returns True when it must not start (the update waits).
    */
   private async drainNote(t: InboxTaskView): Promise<boolean> {
-    if (!this.d.draining?.()) return false;
-    if (t.note !== DRAIN_NOTE) {
-      t.note = DRAIN_NOTE;
+    const full = this.d.lowSpace?.() === true;
+    if (!full && !this.d.draining?.()) return false;
+    const note = full ? LOW_SPACE_NOTE : DRAIN_NOTE;
+    if (t.note !== note) {
+      t.note = note;
       await this.save();
     }
     return true;

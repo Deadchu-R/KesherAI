@@ -9,12 +9,13 @@ import { createKesherServer } from "./server.js";
 process.env.KESHER_SELF_WORK_MIN_GB = "0";
 
 test("the main app passes self-work to the worker; both share one task board; the worker uses the main app's models", async () => {
-  const mainRoot = await mkdtemp(join(tmpdir(), "main-"));
+  const mainRoot = await mkdtemp(join(tmpdir(), "kesher-test-main-"));
+  const workerRoot = await mkdtemp(join(tmpdir(), "kesher-test-worker-"));
   let workerAt = "";
   const main = await createKesherServer({ dataDir: mainRoot, autodetect: false, pluginRoots: [], port: 0, workerHost: { ensure: async () => workerAt, url: () => workerAt || undefined } });
   await main.listen();
   const mainUrl = `http://127.0.0.1:${(main.app.server.address() as { port: number }).port}`;
-  const worker = await createKesherServer({ dataDir: await mkdtemp(join(tmpdir(), "worker-")), autodetect: false, pluginRoots: [], port: 0, worker: { mainUrl, mainRoot, version: "9.9.9" } });
+  const worker = await createKesherServer({ dataDir: workerRoot, autodetect: false, pluginRoots: [], port: 0, worker: { mainUrl, mainRoot, version: "9.9.9" } });
   await worker.listen();
   const workerUrl = `http://127.0.0.1:${(worker.app.server.address() as { port: number }).port}`;
   workerAt = workerUrl;
@@ -47,5 +48,7 @@ test("the main app passes self-work to the worker; both share one task board; th
   } finally {
     await worker.close();
     await main.close();
+    // Each run used to leave both data folders (and their .key files) in the temp folder: thousands of `worker-XXXXXX`.
+    for (const d of [mainRoot, workerRoot]) await rm(d, { recursive: true, force: true }).then(() => rm(`${d}.key`, { force: true }));
   }
 });

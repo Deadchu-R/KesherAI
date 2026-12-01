@@ -4,6 +4,7 @@
  * list is made from fixed rules (so it works with no model), and the chat's model can rewrite it in plain words.
  * Nothing is deleted here: the steps say where the user does it.
  */
+import { tempJanitorStatus, type JanitorStatus } from "./temp-janitor.js";
 import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import { readdir, stat, statfs } from "node:fs/promises";
@@ -35,6 +36,8 @@ export interface HealthReading {
   kesher: FolderSize[];
   /** The temporary files folder. */
   temp?: FolderSize;
+  /** What the temp janitor freed (temp-janitor.ts) and whether the agents are paused for a full drive (drive-guard.ts). */
+  janitor?: JanitorStatus & { agentsPaused: boolean };
   /** Windows: a previous Windows installation is still kept (often tens of GB). */
   windowsOld: boolean;
   /** Windows: an update waits for a restart. */
@@ -127,6 +130,8 @@ async function startupApps(): Promise<string[]> {
 export async function readHealth(o: {
   dataRoot: string;
   extra?: Array<{ name: string; path: string }>;
+  /** Whether the low-space guard has paused the agents. */
+  agentsPaused?: boolean;
   guard?: { system: { ramUsed: number; ramTotal: number; cpu: number; cpuTemp?: number }; cards: Array<{ name: string; temp: number; memUsed: number; memTotal: number }> };
 }): Promise<HealthReading> {
   const win = platform() === "win32";
@@ -146,6 +151,7 @@ export async function readHealth(o: {
     drives: d,
     kesher: kesher.filter((f) => f.bytes > 50 * 1024 ** 2).sort((a, b) => b.bytes - a.bytes).slice(0, 12),
     temp,
+    janitor: { ...tempJanitorStatus(), agentsPaused: o.agentsPaused === true },
     windowsOld: win && existsSync("C:\\Windows.old"),
     restartPending: win && restart.code === 0,
     startup,

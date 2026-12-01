@@ -27,6 +27,7 @@ interface Reading {
   drives: Array<{ name: string; freeBytes: number; totalBytes: number }>;
   kesher: Array<{ name: string; bytes: number; partial?: boolean }>;
   temp?: { bytes: number; partial?: boolean };
+  janitor?: { lastAt?: string; lastBytes: number; totalBytes: number; stuck: number; agentsPaused: boolean };
   windowsOld: boolean;
   restartPending: boolean;
   startup: string[];
@@ -229,6 +230,15 @@ export function HealthPage() {
             <h2>{L("מקום בכוננים", "Drive space")}</h2>
             {r.drives.map((d) => <Meter key={d.name} label={d.name} used={d.totalBytes - d.freeBytes} total={d.totalBytes} note={L(`\u2066${gb(d.freeBytes)} GB\u2069 פנויים מתוך \u2066${gb(d.totalBytes)} GB\u2069`, `${gb(d.freeBytes)} GB free of ${gb(d.totalBytes)}`)} />)}
             {r.temp && <p className="muted small">{L(`קבצים זמניים: \u2066${gb(r.temp.bytes)} GB${r.temp.partial ? "+" : ""}\u2069`, `Temporary files: ${gb(r.temp.bytes)} GB${r.temp.partial ? "+" : ""}`)}{r.windowsOld ? L(" · Windows.old קיים", " · Windows.old is there") : ""}</p>}
+            {r.janitor && (
+              <p className="muted small">
+                {r.janitor.lastAt
+                  ? L(`הניקוי האוטומטי פינה \u2066${gb(r.janitor.totalBytes)} GB\u2069 (אחרון: \u2066${gb(r.janitor.lastBytes)} GB\u2069)`, `Auto-clean freed ${gb(r.janitor.totalBytes)} GB (last: ${gb(r.janitor.lastBytes)} GB)`)
+                  : L("הניקוי האוטומטי טרם רץ", "Auto-clean has not run yet")}
+                {r.janitor.stuck ? L(` · ${r.janitor.stuck} נעולים, ינוסו שוב`, ` · ${r.janitor.stuck} locked, will retry`) : ""}
+                {r.janitor.agentsPaused ? L(" · הסוכנים מושהים: הדיסק כמעט מלא", " · agents paused: the drive is almost full") : ""}
+              </p>
+            )}
           </section>
           <section className="card stack">
             <h2>{L("זיכרון, מעבד וכרטיסים", "Memory, processor and cards")}</h2>
