@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { growingFast, scanFolder, scanRoots, shouldWarnLowDisk, LOW_DISK_BYTES, type BigFoldersScan } from "./big-folders.js";
+import { growingFast, scanBigFolders, scanFolder, scanRoots, shouldWarnLowDisk, LOW_DISK_BYTES, type BigFoldersScan } from "./big-folders.js";
 
-test("scanFolder: sizes add up the tree, deeper files count into their level-3 folder, skipped names left out", async () => {
+test("scanFolder: sizes add up the tree, deeper files count into their level-2 folder, skipped names left out", async () => {
   const root = await mkdtemp(join(tmpdir(), "bigf-test-"));
   try {
     await mkdir(join(root, "a", "b", "c", "d", "e"), { recursive: true });
@@ -22,10 +22,10 @@ test("scanFolder: sizes add up the tree, deeper files count into their level-3 f
     assert.equal(r.bytes, 1111);
     assert.equal(r.partial, undefined);
     assert.deepEqual(r.children?.map((c) => [c.name, c.bytes]), [["a", 1100], ["small", 10]]);
-    const c = r.children![0]!.children![0]!.children![0]!;
-    assert.equal(c.name, "c");
+    const c = r.children![0]!.children![0]!;
+    assert.equal(c.name, "b");
     assert.equal(c.bytes, 1000);
-    assert.equal(c.children, undefined, "level 3 is the last level kept");
+    assert.equal(c.children, undefined, "level 3 is not kept (two levels below the root)");
   } finally {
     await rm(root, { recursive: true, force: true });
   }
@@ -62,6 +62,36 @@ test("growingFast: names the sub-folder that grew, not every folder above it", (
   const g = growingFast(prev, cur);
   assert.deepEqual(g.map((x) => [x.path, x.grewBytes / GB, x.hours]), [["Temp\\kesher-x", 9, 6], ["Temp\\other", 1, 6]]);
   assert.deepEqual(growingFast(undefined, cur), []);
+});
+
+test("growingFast: no growth line for a place cut off by the time limit in either scan", () => {
+  const GB = 1024 ** 3;
+  const full = (bytes: number, partial = false): BigFoldersScan => ({
+    at: partial ? "2026-12-01T06:00:00Z" : "2026-12-01T00:00:00Z",
+    ms: 1,
+    roots: [
+      { name: "Home", bytes, ...(partial ? { partial: true } : {}), children: [{ name: "Games", bytes: bytes - GB }] },
+      { name: "Temp", bytes: 1 * GB },
+    ],
+  });
+  // First scan cut off (28 GB seen), second got further (60 GB): the difference is coverage, not growth.
+  assert.deepEqual(growingFast(full(28 * GB, true), { ...full(60 * GB), at: "2026-12-01T06:00:00Z" }), []);
+  // Second scan cut off: same.
+  assert.deepEqual(growingFast(full(28 * GB), full(60 * GB, true)), []);
+  // Both complete: a real growth is still named (the sub-folder that holds most of it).
+  const g = growingFast(full(28 * GB), { ...full(60 * GB), at: "2026-12-01T06:00:00Z" });
+  assert.deepEqual(g.map((x) => x.path), ["Home\\Games"]);
+});
+
+test("scanBigFolders: reports progress before each place", async () => {
+  const root = await mkdtemp(join(tmpdir(), "bigf-test-"));
+  try {
+    const seen: string[] = [];
+    await scanBigFolders([{ label: "A", path: root }, { label: "B", path: root }], { maxMs: 5000, onProgress: (p) => seen.push(`${p.done}/${p.total} ${p.label}`) });
+    assert.deepEqual(seen, ["0/2 A", "1/2 B"]);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
 
 test("shouldWarnLowDisk: under 30 GB, at most every 12 hours", () => {

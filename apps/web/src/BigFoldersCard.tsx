@@ -7,7 +7,7 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const GB = 1024 ** 3;
 const size = (b: number) => (b >= 10 * GB ? `${Math.round(b / GB)} GB` : b >= GB ? `${(b / GB).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1048576))} MB`);
 
-/** One folder and, folded, its largest sub-folders (the scan keeps three levels). */
+/** One folder and, folded, its largest sub-folders (the scan keeps two levels, the 15 largest at each). */
 function FolderRow({ f, of }: { f: BigFolder; of: number }) {
   const pct = of > 0 ? Math.min(100, Math.round((f.bytes / of) * 100)) : 0;
   const head = (
@@ -31,8 +31,8 @@ function FolderRow({ f, of }: { f: BigFolder; of: number }) {
 
 /**
  * "What's big on C" (PC Health): the largest folders in the places that fill the system drive (Temp, AppData,
- * ProgramData, the home folder), three levels deep, folded; what grew fast since the scan before; and "Scan now"
- * (the scan runs on the PC in the background, up to a minute and a half). Read-only, works on a 390 px phone and over
+ * ProgramData, the home folder), two levels deep (the 15 largest at each), folded; what grew fast since the scan before; and "Scan now"
+ * (the scan runs on the PC in the background, up to four minutes). Read-only, works on a 390 px phone and over
  * remote (it only calls the PC's API).
  *
  * @param props.initial - The `disk` part of `/api/pc-health`, when the page already has it.
@@ -63,6 +63,14 @@ export function BigFoldersCard({ initial }: { initial?: DiskView }) {
       </div>
       <p className="muted small">{L("התיקיות הגדולות ביותר במקומות שממלאים את כונן המערכת בלי שרואים: Temp, ‏AppData, ‏ProgramData ותיקיית הבית. רק קריאה, שום דבר לא נמחק.", "The largest folders in the places that fill the system drive unnoticed: Temp, AppData, ProgramData and the home folder. Read-only; nothing is deleted.")}</p>
       {error && <p className="error small" dir="auto">{error}</p>}
+      {view?.scanning && (
+        <p className="muted small" role="status" dir="auto">
+          {view.progress
+            ? L(`הסריקה ברקע (עד 4 דקות): ${view.progress.done + 1} מתוך ${view.progress.total}, עכשיו `, `Scanning in the background (up to 4 min): ${view.progress.done + 1} of ${view.progress.total}, now `)
+            : L("הסריקה ברקע (עד 4 דקות)…", "Scanning in the background (up to 4 min)…")}
+          {view.progress && <bdi dir="ltr">{view.progress.label}</bdi>}
+        </p>
+      )}
       {(view?.growing ?? []).length > 0 && (
         <ul className="health-items">
           {view!.growing!.map((g) => (
@@ -79,10 +87,10 @@ export function BigFoldersCard({ initial }: { initial?: DiskView }) {
       {roots.length ? (
         <>
           <ul className="big-folders">{roots.map((r) => <FolderRow key={r.name} f={r} of={most} />)}</ul>
-          <span className="muted small">{L(`נסרק ${new Date(view!.scan!.at).toLocaleString("he-IL")} · "+" = הספירה נעצרה במגבלת הזמן`, `Scanned ${new Date(view!.scan!.at).toLocaleString()} · "+" = counting stopped at the time limit`)}</span>
+          <span className="muted small">{L(`נסרק ${new Date(view!.scan!.at).toLocaleString("he-IL")} · "+" = הספירה נעצרה במגבלת הזמן, הגודל לפחות כך · אין שורת "גדל מהר" למקום שלא נספר עד הסוף`, `Scanned ${new Date(view!.scan!.at).toLocaleString()} · "+" = counting stopped at the time limit, so the size is at least that · no "growing fast" line for a place not counted to the end`)}</span>
         </>
       ) : (
-        !view?.scanning && <p className="muted small">{L("עוד לא נסרק. \"סרוק עכשיו\" לוקח עד דקה וחצי.", "Not scanned yet. \"Scan now\" takes up to a minute and a half.")}</p>
+        !view?.scanning && <p className="muted small">{L("עוד לא נסרק. \"סרוק עכשיו\" לוקח עד 4 דקות ברקע.", "Not scanned yet. \"Scan now\" takes up to 4 minutes in the background.")}</p>
       )}
     </section>
   );

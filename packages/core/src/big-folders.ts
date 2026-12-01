@@ -1,7 +1,7 @@
 /**
  * "What's big on C": the largest folders in the places that fill a system drive without the user noticing (the home
  * folder, AppData\Local, AppData\Roaming, ProgramData and the temp folder on Windows; the home folder, its cache and
- * the temp folder elsewhere), three levels deep, with a time limit. Added after drive C on the PC filled to 0 bytes
+ * the temp folder elsewhere), two levels deep, with a time limit. Added after drive C on the PC filled to 0 bytes
  * (2026-12) and Windows only said "Other: 189 GB".
  *
  * Only reads: sizes and names, never contents. Links and junctions are not followed (Windows' "Application Data"
@@ -39,6 +39,13 @@ export interface Growth {
   nowBytes: number;
   /** Hours between the two scans. */
   hours: number;
+}
+
+/** Where a running scan is: places finished, places in all, and the one being counted now. */
+export interface ScanProgress {
+  done: number;
+  total: number;
+  label: string;
 }
 
 /** A place to scan. */
@@ -88,15 +95,15 @@ interface Node {
  * Sizes one place, keeping folders down to `maxDepth` (files deeper count into their folder at that depth).
  *
  * @param root - The place.
- * @param o.maxDepth - Levels of sub-folders kept (default 3).
- * @param o.maxMs - Time limit (default 20 s); past it the sizes are `partial`.
+ * @param o.maxDepth - Levels of sub-folders kept (default 2).
+ * @param o.maxMs - Time limit (default 4 min); past it the sizes are `partial`.
  * @param o.maxEntries - Entry limit (default 400 000).
- * @param o.top - How many sub-folders are kept per level (default 6).
+ * @param o.top - How many sub-folders are kept per level (default 15).
  * @returns The folder tree.
  */
 export async function scanFolder(root: ScanRoot, o: { maxDepth?: number; maxMs?: number; maxEntries?: number; top?: number } = {}): Promise<BigFolder> {
-  const maxDepth = o.maxDepth ?? 3;
-  const deadline = Date.now() + (o.maxMs ?? 20_000);
+  const maxDepth = o.maxDepth ?? 2;
+  const deadline = Date.now() + (o.maxMs ?? 240_000);
   const maxEntries = o.maxEntries ?? 400_000;
   const top: Node = { name: root.label, bytes: 0, kids: new Map() };
   const skip = new Set((root.skip ?? []).map((s) => s.toLowerCase()));
@@ -133,7 +140,7 @@ export async function scanFolder(root: ScanRoot, o: { maxDepth?: number; maxMs?:
       }
     }
   }
-  return { ...toTree(top, o.top ?? 6), ...(partial ? { partial: true } : {}) };
+  return { ...toTree(top, o.top ?? 15), ...(partial ? { partial: true } : {}) };
 }
 
 /** The counted tree as the answer: the `top` largest at each level, empty folders left out. */
@@ -146,33 +153,43 @@ function toTree(n: Node, top: number): BigFolder {
  * Scans every place, one after another (gentle on the disk), within a total time limit.
  *
  * @param roots - The places ({@link scanRoots}).
- * @param o.maxMs - The total time limit (default 90 s); each place gets an equal share of what is left.
+ * @param o.maxMs - The total time limit (default 4 min); each place gets an equal share of what is left.
+ * @param o.onProgress - Called before each place starts: how many are done, how many there are, and the place's label.
  */
-export async function scanBigFolders(roots: ScanRoot[] = scanRoots(), o: { maxMs?: number; maxDepth?: number } = {}): Promise<BigFoldersScan> {
+export async function scanBigFolders(
+  roots: ScanRoot[] = scanRoots(),
+  o: { maxMs?: number; maxDepth?: number; onProgress?: (p: ScanProgress) => void } = {},
+): Promise<BigFoldersScan> {
   const started = Date.now();
-  const total = o.maxMs ?? 90_000;
+  const total = o.maxMs ?? 240_000;
   const out: BigFolder[] = [];
   for (let i = 0; i < roots.length; i++) {
+    o.onProgress?.({ done: i, total: roots.length, label: roots[i]!.label });
     const left = Math.max(1000, total - (Date.now() - started));
     out.push(await scanFolder(roots[i]!, { maxMs: left / (roots.length - i), ...(o.maxDepth ? { maxDepth: o.maxDepth } : {}) }));
   }
   return { at: new Date(started).toISOString(), ms: Date.now() - started, roots: out.sort((a, b) => b.bytes - a.bytes) };
 }
 
-/** Every folder of a scan by its path (root label, then names). */
+/**
+ * Every folder of a scan by its path (root label, then names). Folders under a root whose walk was cut off (`partial`)
+ * are left out: the walk is depth-first, so any of their sizes may be missing part of its files.
+ */
 function flatten(roots: BigFolder[], sep: string): Map<string, BigFolder> {
   const map = new Map<string, BigFolder>();
   const walk = (f: BigFolder, path: string) => {
     map.set(path, f);
     for (const k of f.children ?? []) walk(k, `${path}${sep}${k.name}`);
   };
-  for (const r of roots) walk(r, r.name);
+  for (const r of roots) if (!r.partial) walk(r, r.name);
   return map;
 }
 
 /**
  * The folders that grew the most between two scans: at least `minBytes`, largest growth first. A folder is left out
- * when one of its own sub-folders accounts for most (80 %) of its growth, so the line names the real place.
+ * when one of its own sub-folders accounts for most (80 %) of its growth, so the line names the real place. A folder
+ * is compared only when both scans counted it completely: a place cut off by the time limit (`partial`) in either scan
+ * gives no growth line, since the difference would only be how far each scan got.
  *
  * @param prev - The earlier scan.
  * @param cur - The later scan.

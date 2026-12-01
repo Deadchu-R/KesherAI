@@ -11,7 +11,7 @@ import { heavyGate } from "../heavy-gate.js";
 import { readShutdownInfo } from "../shutdown-info.js";
 import { installNoctaliaPlugin, noctaliaStatus } from "../noctalia.js";
 import { healthDigest, healthItems, healthPrompt, readHealth, type HealthReading } from "../pc-health.js";
-import { growingFast, scanBigFolders, shouldWarnLowDisk, type BigFoldersScan } from "../big-folders.js";
+import { growingFast, scanBigFolders, shouldWarnLowDisk, type BigFoldersScan, type ScanProgress } from "../big-folders.js";
 import { fixActions, liveUse, parseGpuApps, processParent, runFixes, type FixContext } from "../pc-fix.js";
 
 /** What runs on the PC now, for the health screen (the phone shows it): counts, and the running tasks' titles. */
@@ -73,23 +73,28 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
   setInterval(() => void check(), 6 * 3_600_000).unref();
 
   // "What's big on C" (big-folders.ts): the largest folders in the places that fill the system drive, scanned in the
-  // background (at most 90 s, one at a time), the last two kept on disk so "growing fast" survives a restart.
+  // background (at most 4 min, one at a time), the last two kept on disk so "growing fast" survives a restart.
   const scanFile = join(s.paths.root, "disk-scan.json");
   let scans: { last?: BigFoldersScan; prev?: BigFoldersScan } | undefined;
   let scanning: Promise<void> | undefined;
+  let progress: (ScanProgress & { startedAt: string }) | undefined;
   const loadScans = async () => (scans ??= (JSON.parse(await readFile(scanFile, "utf8").catch(() => "{}")) as { last?: BigFoldersScan; prev?: BigFoldersScan }));
   const scanDisk = (): Promise<void> =>
     (scanning ??= (async () => {
       const had = await loadScans();
-      const cur = await scanBigFolders();
+      const startedAt = new Date().toISOString();
+      const cur = await scanBigFolders(undefined, { onProgress: (p) => (progress = { ...p, startedAt }) });
       scans = { last: cur, ...(had.last ? { prev: had.last } : {}) };
       await writeFile(scanFile, JSON.stringify(scans), "utf8");
     })()
       .catch(() => undefined)
-      .finally(() => (scanning = undefined)));
+      .finally(() => {
+        scanning = undefined;
+        progress = undefined;
+      }));
   const diskView = async () => {
     const { last, prev } = await loadScans();
-    return { ...(last ? { scan: last, growing: growingFast(prev, last, undefined, process.platform === "win32" ? "\\" : "/") } : {}), scanning: !!scanning };
+    return { ...(last ? { scan: last, growing: growingFast(prev, last, undefined, process.platform === "win32" ? "\\" : "/") } : {}), scanning: !!scanning, ...(scanning && progress ? { progress } : {}) };
   };
   // Every 6 hours (first one 15 minutes after start), so "growing fast" has two scans to compare.
   setTimeout(() => void scanDisk(), 15 * 60_000).unref();

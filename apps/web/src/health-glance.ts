@@ -34,6 +34,8 @@ export interface DiskView {
   scan?: { at: string; ms: number; roots: BigFolder[] };
   growing?: Array<{ path: string; grewBytes: number; nowBytes: number; hours: number }>;
   scanning: boolean;
+  /** While scanning: places finished, places in all, the one being counted, and when it began. */
+  progress?: { done: number; total: number; label: string; startedAt: string };
 }
 
 /** How a number stands. */
