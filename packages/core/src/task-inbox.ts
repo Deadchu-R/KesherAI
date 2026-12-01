@@ -354,6 +354,7 @@ export function taskFileText(s: InboxTaskSpec): string {
     ...(s.localOk ? ["local_ok: true"] : []),
     ...(s.onlyThis ? ["only_this: true"] : []),
     ...(s.priority && s.priority !== "normal" ? [`priority: ${s.priority}`] : []),
+    ...(s.category ? [`category: ${s.category}`] : []),
     ...(s.source ? [`source: ${one(s.source)}`] : []),
     "---",
     "",

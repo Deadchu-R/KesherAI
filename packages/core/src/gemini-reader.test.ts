@@ -887,6 +887,24 @@ test("research tasks: every report adds its tasks to the inbox (deduped, owner t
   assert.equal(await s.reader.backfillTasks(), 0);
 });
 
+test("research tasks inherit the topic's category (chosen or guessed), and a hand-set category on a queued topic wins", async (t) => {
+  const seen: Array<string | undefined> = [];
+  const queue: NonNullable<ReaderDeps["queue"]> = async (items, _source, category) => (seen.push(category), items.map((_, i) => `r-${i}`));
+  const s = await setup({}, { queue });
+  t.after(() => rm(s.root, { recursive: true, force: true }));
+  const a = await s.reader.makePrompt({ topic: "Trackpad mode for the multi-monitor remote control" });
+  const b = await s.reader.makePrompt({ topic: "Something plain about colours" });
+  assert.deepEqual((await s.reader.agentQueue()).queue.map((q) => [q.id, q.category]), [[a.id, "0b"], [b.id, "future"]], "guessed and served in category order");
+  const view = await s.reader.setPromptCategory(b.id, "0a");
+  assert.deepEqual(view.queue.map((q) => [q.id, q.category, q.categoryManual]), [[b.id, "0a", true], [a.id, "0b", undefined]], "a hand-set category wins and moves it first");
+  await s.reader.submitted({ title: `KesherAI#${a.id} Remote control`, report_markdown: "# R\n\nFindings.", sources: [], tasks: [{ size: "M", task: "Add trackpad mode screen", done_check: "It opens" }] });
+  await s.reader.submitted({ title: `KesherAI#${b.id} Colours`, report_markdown: "# C\n\nFindings.", sources: [], tasks: [{ size: "M", task: "Add a colour picker panel", done_check: "It opens" }] });
+  assert.deepEqual(seen, ["0b", "0a"]);
+  await assert.rejects(s.reader.setPromptCategory(b.id, "nope"), /Unknown category/);
+  const c = await s.reader.makePrompt({ topic: "Something plain about fonts", category: "3" });
+  assert.equal((await s.reader.setPromptCategory(c.id, "")).queue.find((q) => q.id === c.id)!.category, "future", "automatic goes back to the guess");
+});
+
 test("strict match: a first line that repeats Gemini's label still counts", async () => {
   const { messageKind, READER_DEFAULTS } = await import("./gemini-reader.js");
   const text = "You said\nYou said KesherAI research: how competitors orchestrate models — small router vs one big model How do current…\nKesherAI research: how competitors orchestrate models — small router vs one big model\nGemini said\nReport";

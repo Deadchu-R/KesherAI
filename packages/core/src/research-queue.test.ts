@@ -93,3 +93,17 @@ test("the reader keeps the queue: actions, the outbox (privacy-scanned), lease e
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test("queueOrder: by category (0a first, future last), oldest first inside one; the owner's own moves stay first", () => {
+  const items = [
+    { id: 1, category: "editors" as const },
+    { id: 2, category: "0b" as const },
+    { id: 3, category: "0b" as const },
+    { id: 4, category: "future" as const },
+    { id: 5 },
+    { id: 6, category: "0a" as const },
+  ];
+  assert.deepEqual(queueOrder(cleanQueue(QUEUE_DEFAULTS), items).map((x) => x.id), [6, 2, 3, 1, 4, 5]);
+  const moved = { ...cleanQueue(QUEUE_DEFAULTS), order: [4] };
+  assert.deepEqual(queueOrder(moved, items).map((x) => x.id), [4, 6, 2, 3, 1, 5]);
+});

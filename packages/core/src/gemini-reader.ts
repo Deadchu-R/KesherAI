@@ -2,12 +2,12 @@ import { createHash } from "node:crypto";
 import { appendFile, mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
-import { agentChatLetter, agentLetters, AGENT_LIMITS, findLeaks, looksFakeKey, manualBatchPrompt, parseLeaseEvents, pullUrl, randomB64url, researchKey, scheduleBatchPullPrompt, schedulePrompt, schedulePullPrompt, type ResearchOutbox, type ResearchSubmission } from "@kesher/shared";
+import { agentChatLetter, agentLetters, AGENT_LIMITS, classifyCategory, findLeaks, isTaskCategory, looksFakeKey, manualBatchPrompt, parseLeaseEvents, pullUrl, randomB64url, researchKey, scheduleBatchPullPrompt, schedulePrompt, schedulePullPrompt, type ResearchOutbox, type ResearchSubmission, type TaskCategory } from "@kesher/shared";
 import { agentReports } from "./gemini-agent-chats.js";
 import { agentSlots, applyLeaseEvents, buildOutbox, cleanQueue, itemState, queueAct, queueOrder, QUEUE_DEFAULTS, type AgentSlot, type QueueAction, type QueueItemState, type QueueSaved, type WaitingPrompt } from "./research-queue.js";
 import { askJson } from "./ask-json.js";
 import { sameTask } from "./research-tasks.js";
-import { categoryOrder, cleanRefill, cleanTopic, dayOf, NEXT_REF, nextTopicsPrompt, REFILL, REFILL_DEFAULTS, refillDue, refillPlan, skippedForResearch, workListResearch, type RefillCandidate, type RefillState, type TakenTopic } from "./research-refill.js";
+import { categoryOrder, cleanRefill, openCategoryIds, cleanTopic, dayOf, NEXT_REF, nextTopicsPrompt, REFILL, REFILL_DEFAULTS, refillDue, refillPlan, skippedForResearch, workListResearch, type RefillCandidate, type RefillState, type TakenTopic } from "./research-refill.js";
 import { slugOf } from "./task-inbox.js";
 import { deleteHints, libraryEntry, nextPrompt, promptIdOf, promptStatus, reportParts, reportTasks, researchQueuePlan, withSchedule, type ChatRecord, type DeleteHint, type PromptStatus, type QueuePlanItem, type ReportLinks, type ReportTask } from "./research-status.js";
 import { isMegaChat, MAX_MEGA_CHATS, MEGA_MAX_TEXT, MEGA_TAIL, megaFromHere, megaPending, megaSegments, megaTail, megaText, newMegaSegments, nextMegaMemo, segmentText, type MegaMemo, type MegaSegment } from "./gemini-mega.js";
@@ -148,6 +148,9 @@ export interface ResearchRequest {
   file?: string;
   /** When its result came back (ms; the refill does not ask a topic done in the last 30 days again). */
   doneAt?: number;
+  /** Its category (task-category.ts), the owner's pick when `categoryManual`; absent: guessed from the topic and `ref`. */
+  category?: TaskCategory;
+  categoryManual?: boolean;
   /** When it was last copied as part of a batch (research-batch.ts): "sent" until its section is read. */
   batchAt?: number;
 }
@@ -1119,7 +1122,7 @@ export interface ReaderDeps {
    * Adds a report's tasks to the task inbox as runnable work (inbox-runner.ts `addResearchTasks`); answers the new
    * tasks' ids. Undefined: reports make no inbox tasks (the work list still gets them).
    */
-  queue?: (items: readonly QueuePlanItem[], source?: string) => Promise<string[]>;
+  queue?: (items: readonly QueuePlanItem[], source?: string, category?: TaskCategory) => Promise<string[]>;
   /** The titles already in the task inbox (for the fuzzy de-duplication). */
   inboxTitles?: () => Promise<string[]>;
   /** The titles of open task-inbox tasks waiting for their research (a refill source, research-refill.ts). */
@@ -1141,7 +1144,7 @@ export interface AgentQueueView {
   everyHours: number;
   slots: AgentSlot[];
   /** The queue in order, with each item's state and its agent when one works on it. */
-  queue: Array<{ id: number; title: string; topic: string; state: QueueItemState; agent?: string; since?: number; until?: number }>;
+  queue: Array<{ id: number; title: string; topic: string; category: TaskCategory; categoryManual?: boolean; state: QueueItemState; agent?: string; since?: number; until?: number }>;
   /** Prompts the owner removed from the queue (they can be put back). */
   removed: Array<{ id: number; title: string }>;
   /**
@@ -1282,7 +1285,7 @@ export class GeminiReader {
    *
    * @param input - The topic, the kind (research by default) and what asked for it (a work-list category or task).
    */
-  async makePrompt(input: { topic?: unknown; kind?: unknown; ref?: unknown }): Promise<{ id: number; title: string; prompt: string }> {
+  async makePrompt(input: { topic?: unknown; kind?: unknown; ref?: unknown; category?: unknown }): Promise<{ id: number; title: string; prompt: string }> {
     await this.load();
     const kind = input.kind === "plan" ? "plan" : "research";
     const topic = oneLine(input.topic, 300);
@@ -1292,7 +1295,8 @@ export class GeminiReader {
     const rule = outputRuleFrom(await readFile(join(dirname(lay.log), "GEMINI_RESEARCH_PROMPTS.md"), "utf8").catch(() => ""));
     const made = buildPrompt({ id, kind, topic, rule });
     const ref = oneLine(input.ref, 120);
-    this.saved.requests[String(id)] = { id, kind, title: made.title, topic, ...(ref ? { ref } : {}), at: this.now(), status: "asked" };
+    const category = isTaskCategory(input.category) ? input.category : classifyCategory({ title: topic, section: ref });
+    this.saved.requests[String(id)] = { id, kind, title: made.title, topic, ...(ref ? { ref } : {}), category, at: this.now(), status: "asked" };
     const ids = Object.keys(this.saved.requests);
     // Done requests are forgotten after 200; the counter never goes back.
     if (ids.length > 200) for (const k of ids.filter((k) => this.saved.requests[k]!.status === "done").slice(0, ids.length - 200)) delete this.saved.requests[k];
@@ -1429,11 +1433,11 @@ export class GeminiReader {
    * @param file - Its path as the work list names it.
    * @param tasks - Its tasks.
    */
-  private async queueTasks(id: string, title: string, file: string, tasks: readonly ReportTask[]): Promise<ReportLinks | undefined> {
+  private async queueTasks(id: string, title: string, file: string, tasks: readonly ReportTask[], category?: TaskCategory): Promise<ReportLinks | undefined> {
     if (!this.d.queue) return undefined;
     const titles = (await this.d.inboxTitles?.().catch(() => [] as string[])) ?? [];
     const plan = researchQueuePlan(tasks, titles, { title, id });
-    const ids = plan.queue.length ? await this.d.queue(plan.queue, /^docs\/research\/[\w./-]+$/.test(file) ? file : undefined) : [];
+    const ids = plan.queue.length ? await this.d.queue(plan.queue, /^docs\/research\/[\w./-]+$/.test(file) ? file : undefined, category) : [];
     const links: ReportLinks = { ids, needsRoee: plan.needsRoee.map((t) => t.title), at: this.now() };
     const all = { ...(this.saved.links ?? {}), [id]: links };
     // The newest 300 reports are kept (older ones fall back to the library's title match).
@@ -2145,7 +2149,7 @@ export class GeminiReader {
     await this.d.record({ title: `Gemini research: ${title}`, summary, ...(/^docs\/research\/[\w./-]+$/.test(file) ? { source: file } : {}) }).catch((e) => this.d.log?.(`inbox item failed: ${(e as Error).message}`));
     // Every report turns into runnable inbox work (Roee, 30.11): its own task lines, else the model's split.
     const queueList = own.length ? own : tasks.map((t): ReportTask => ({ size: t.size, title: t.title.slice(0, 300), check: "" }));
-    await this.queueTasks(name.slice(0, -3), title, file, queueList).catch((e) => this.d.log?.(`inbox tasks failed: ${(e as Error).message}`));
+    await this.queueTasks(name.slice(0, -3), title, file, queueList, req ? categoryOfRequest(req) : undefined).catch((e) => this.d.log?.(`inbox tasks failed: ${(e as Error).message}`));
     if (req) Object.assign(req, { status: "done" as const, file, doneAt: this.now() });
     this.saved.results = [...this.saved.results, { ...(reqId !== undefined ? { reqId } : {}), title, at: this.now(), file, tasks: tasks.length }].slice(-10);
     return title;
@@ -2295,12 +2299,12 @@ export class GeminiReader {
       ...Object.values(this.saved.requests).filter((r) => r.kind === "research" && r.ref !== NEXT_REF).map((r) => (r.status === "done" ? { topic: r.topic, doneAt: r.doneAt ?? r.at } : { topic: r.topic })),
       ...(await this.libraryTopics()),
     ];
-    const plan = refillPlan({ waiting: waiting.length, state, now, candidates, taken, queueOn: q.on });
+    const plan = refillPlan({ waiting: waiting.length, state, now, candidates, taken, queueOn: q.on, openCategories: openCategoryIds(list) });
     const made: string[] = [];
     for (const c of plan.add) {
       // The outbox's privacy scan runs again before anything leaves; a topic it would hold is not made at all.
       if (this.leaks(c.topic)) continue;
-      await this.makePrompt({ topic: c.topic, ref: c.ref });
+      await this.makePrompt({ topic: c.topic, ref: c.ref, ...(c.category ? { category: c.category } : {}) });
       made.push(c.topic);
     }
     // Proposed topics made into prompts (or already taken) leave the list.
@@ -2335,7 +2339,7 @@ export class GeminiReader {
     const chats = await this.chatRecords();
     return Object.values(this.saved.requests)
       .filter((r) => r.kind === "research" && this.statusOf(r, chats) === "not-sent")
-      .map((r) => ({ id: r.id, title: r.title, topic: r.topic, prompt: `${r.title}\n\nResearch topic: ${r.topic}\n\nContext: ${KESHER_CONTEXT}` }));
+      .map((r) => ({ id: r.id, title: r.title, topic: r.topic, category: categoryOfRequest(r), prompt: `${r.title}\n\nResearch topic: ${r.topic}\n\nContext: ${KESHER_CONTEXT}` }));
   }
 
   private leaks(text: string): boolean {
@@ -2361,7 +2365,8 @@ export class GeminiReader {
       queue: queue.map((w) => {
         const l = q.leases[String(w.id)];
         const state = itemState(q, w.id, held, now);
-        return { id: w.id, title: w.title, topic: w.topic, state, ...(state === "working" && l ? { agent: l.agent, since: l.at, until: l.until } : {}) };
+        const r = this.saved.requests[String(w.id)];
+        return { id: w.id, title: w.title, topic: w.topic, category: w.category ?? "future", ...(r?.categoryManual ? { categoryManual: true } : {}), state, ...(state === "working" && l ? { agent: l.agent, since: l.at, until: l.until } : {}) };
       }),
       removed: waiting.filter((w) => removed.has(w.id)).map((w) => ({ id: w.id, title: w.title })),
       // The scheduled action without tools (Gemini's scheduled runs have no custom connectors): it opens the agent's
@@ -2376,6 +2381,29 @@ export class GeminiReader {
         return { on: r.on, addedToday: r.day === dayOf(now) ? r.addedToday : 0, dailyCap: REFILL.dailyCap, low: REFILL.low, fill: REFILL.fill, nextAt: (r.lastCheckAt ?? now) + (r.lastCheckAt === undefined ? 0 : REFILL.everyMs) };
       })(),
     };
+  }
+
+  /**
+   * Sets a research topic's category by hand (kept; "" goes back to the guess). The queue serves in category order, and
+   * the tasks its report makes inherit it.
+   *
+   * @param id - The prompt's id.
+   * @param category - A category id, or "".
+   */
+  async setPromptCategory(id: unknown, category: unknown): Promise<AgentQueueView> {
+    await this.load();
+    const r = this.saved.requests[String(Number(id))];
+    if (!r) throw new Error("No such prompt.");
+    if (category === "") {
+      delete r.categoryManual;
+      r.category = classifyCategory({ title: r.topic, section: r.ref });
+    } else if (isTaskCategory(category)) {
+      r.category = category;
+      r.categoryManual = true;
+    } else throw new Error("Unknown category.");
+    await this.save();
+    this.d.agentsChanged?.();
+    return this.agentQueue();
   }
 
   /**
@@ -2698,4 +2726,9 @@ export function readerTools(reader: GeminiReader): AgentTool[] {
       },
     },
   ];
+}
+
+/** A prompt's category: the saved one (the owner's pick or the guess made with it), else guessed from its topic and what asked for it. */
+function categoryOfRequest(r: Pick<ResearchRequest, "topic" | "ref" | "category">): TaskCategory {
+  return r.category && isTaskCategory(r.category) ? r.category : classifyCategory({ title: r.topic, section: r.ref });
 }

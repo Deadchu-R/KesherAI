@@ -3,8 +3,9 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { categoryRank } from "@kesher/shared";
 import { GeminiReader } from "./gemini-reader.js";
-import { categoryOrder, cleanRefill, cleanTopic, dayOf, nextTopicsPrompt, REFILL, REFILL_DEFAULTS, refillDue, refillPlan, skippedForResearch, workListResearch, type RefillCandidate } from "./research-refill.js";
+import { categoryOrder, cleanRefill, cleanTopic, dayOf, nextTopicsPrompt, openCategoryIds, orderCandidates, REFILL, REFILL_DEFAULTS, refillDue, refillPlan, skippedForResearch, workListResearch, type RefillCandidate } from "./research-refill.js";
 
 const H = 3_600_000;
 const NOW = Date.parse("2026-11-30T12:00:00");
@@ -125,7 +126,10 @@ test("the reader refills the queue from the work list when the agents are on, wi
     let v = await reader.configureAgents({ on: true });
     // 1 waiting → 5 new: the 3 connector asks (the picture editor already waits), then the 2 waiting-for-research ones.
     assert.equal(v.queue.length, REFILL.fill);
-    assert.match(v.queue[1]!.title, /^KesherAI#2 Every Claude connector/);
+    assert.ok(v.queue.some((q) => /^KesherAI#\d+ Every Claude connector/.test(q.title)));
+    // Served by category (0a → … → future), not in the order they were made.
+    const ranks = v.queue.map((q) => categoryRank(q.category));
+    assert.deepEqual(ranks, [...ranks].sort((a, b) => a - b));
     assert.deepEqual([v.refill.on, v.refill.addedToday, v.refill.dailyCap], [true, 5, 8]);
     assert.ok(v.queue.every((q) => !/Roee/.test(q.topic)));
     v = await reader.configureAgents({ refill: false });
@@ -135,4 +139,55 @@ test("the reader refills the queue from the work list when the agents are on, wi
   } finally {
     await rm(root, { recursive: true, force: true });
   }
+});
+
+test("openCategoryIds: the open categories in order; a category with ✅ and no ⬜ is closed", () => {
+  const list = [
+    "## Order of work by whole categories (Roee)",
+    "0a. **Autonomy**: loop",
+    "0b. **Remote control**",
+    "   - ✅ done part",
+    "   - ⬜ real device check",
+    "0c. **Watch**",
+    "   - ✅ light path",
+    "1. **Check what shipped**",
+    "2. **Like Claude**, finished",
+    "   - ✅ everything",
+    "4. **Live scene view**",
+    "## Other section",
+    "5. not a category here",
+  ].join("\n");
+  assert.deepEqual(openCategoryIds(list), ["0a", "0b", "1", "4"]);
+});
+
+test("orderCandidates: blocked-on-research first, then the open window by category, the plan prompt last", () => {
+  const c = (topic: string, source: RefillCandidate["source"], category?: RefillCandidate["category"]): RefillCandidate => ({ topic, ref: "x", source, ...(category ? { category } : {}) });
+  const cands = [
+    c("Image editor selection tools research", "work-list"),
+    c("Travel price calendar research", "work-list"),
+    c("What to research next", "plan"),
+    c("Autonomy loop research", "work-list", "0a"),
+    c("Dispatcher chat research", "waiting", "5"),
+    c("Remote control trackpad research", "work-list", "0b"),
+  ];
+  const out = orderCandidates(cands, ["0a", "0b", "1", "4", "5", "7"]);
+  assert.deepEqual(out.map((x) => x.topic), [
+    "Dispatcher chat research", // blocked work waiting for it: top
+    "Autonomy loop research", // the window: 0a, 0b, 1 (then the others)
+    "Remote control trackpad research",
+    "Travel price calendar research", // category 7: after the window
+    "Image editor selection tools research", // editors: last of the rest
+    "What to research next",
+  ]);
+  assert.equal(out.find((x) => x.topic.startsWith("Image"))!.category, "editors", "a candidate without a category is classified");
+});
+
+test("refillPlan: with open categories the topics made are the current category's and the next ones first", () => {
+  const cands: RefillCandidate[] = [
+    { topic: "Image editor selection tools research", ref: "x", source: "work-list" },
+    { topic: "Remote control multi-monitor trackpad research", ref: "x", source: "work-list" },
+    { topic: "Autonomy self-release research", ref: "x", source: "work-list" },
+  ];
+  const r = refillPlan({ waiting: 3, state: { ...REFILL_DEFAULTS }, now: Date.parse("2026-12-01T10:00:00Z"), candidates: cands, taken: [], queueOn: true, openCategories: ["0a", "0b"] });
+  assert.deepEqual(r.add.map((a) => a.category), ["0a", "0b", "editors"]);
 });

@@ -12,6 +12,8 @@
  * with `reports`), so one Gemini chat does several researches with fewer approvals and pastes. Every action
  * is the page's own API call (routes/gemini-reader.ts); nothing goes through the chat.
  */
+import type { TaskCategory } from "@kesher/shared";
+import { CategorySelect } from "../CategoryChip";
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale } from "../i18n";
@@ -22,7 +24,7 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
 type ItemState = "waiting" | "paused" | "working" | "held";
 interface Slot { agent: string; state: "idle" | "working"; title?: string; id?: number; since?: number; until?: number; lastPullAt?: number; lastSubmitAt?: number; lastTitle?: string }
-interface QueueItem { id: number; title: string; topic: string; state: ItemState; agent?: string; since?: number; until?: number }
+interface QueueItem { id: number; title: string; topic: string; category: TaskCategory; categoryManual?: boolean; state: ItemState; agent?: string; since?: number; until?: number }
 /** What `GET /api/gemini-reader/agents` answers. */
 /** The queue's own refill (core research-refill.ts): when fewer than `low` wait, new research up to `fill`, `dailyCap` a day. */
 interface Refill { on: boolean; addedToday: number; dailyCap: number; low: number; fill: number; nextAt: number }
@@ -140,6 +142,7 @@ export function ResearchAgents() {
           <li key={q.id} className={`card row wrap research-queue-item research-q-${q.state}`}>
             <span className="small muted">{i + 1}.</span>
             <span className="grow" dir="auto">{q.title}</span>
+            <CategorySelect category={q.category} manual={q.categoryManual} onPick={(category) => void api<AgentQueueView>("/api/gemini-reader/queue/category", { method: "PUT", body: { id: q.id, category } }).then(setV, (e) => toast((e as Error).message))} />
             <span className={`tinbox-chip research-q-chip-${q.state}`}>{L(...STATE[q.state])}{q.agent ? ` · ${q.agent}` : ""}</span>
             {q.state === "working" && <span className="small muted">{L("עד", "until")} {time(q.until)}</span>}
             <span className="row research-queue-actions">

@@ -16,6 +16,7 @@
  *
  * Pure functions only; the Gemini reader (gemini-reader.ts) keeps the state and makes the prompts.
  */
+import { categoryRank, classifyCategory, type TaskCategory } from "@kesher/shared";
 import { sameTask } from "./research-tasks.js";
 
 /** The refill's numbers. */
@@ -79,6 +80,8 @@ export interface RefillCandidate {
   /** What asked for it (shown with the prompt; a work-list section, "inbox" or {@link NEXT_REF}). */
   ref: string;
   source: RefillSource;
+  /** Its category (task-category.ts); absent: guessed from the topic and what asked for it. */
+  category?: TaskCategory;
 }
 
 /** A topic already asked or researched: waiting prompts, done prompts and library reports. */
@@ -258,6 +261,61 @@ export function nextTopicsPrompt(categories: readonly string[]): string {
   return `What to research next — pick the next research topics for KesherAI.${focus} Give 3–6 topics, each one small, answerable research question in the Tasks: line (size S or M).`.slice(0, 300);
 }
 
+/** How many open categories (the current one and the next ones) the refill keeps the queue filled for. */
+export const LOOK_AHEAD = 3;
+
+/**
+ * The categories still open in "Order of work by whole categories", in that order (`0a`, `0b`, `0c`, `1`…`10`). A
+ * category is open unless its block (its line and the lines under it, up to the next category) has a ✅ and no ⬜.
+ *
+ * @param list - docs/WORK_LIST.md's text.
+ */
+export function openCategoryIds(list: string): TaskCategory[] {
+  const out: TaskCategory[] = [];
+  let inSection = false;
+  let cur: { id: TaskCategory; text: string } | undefined;
+  const close = () => {
+    if (cur && (cur.text.includes("⬜") || !cur.text.includes("✅"))) out.push(cur.id);
+    cur = undefined;
+  };
+  for (const line of list.split(/\r?\n/)) {
+    const h = /^#{1,4}\s+(.*)$/.exec(line);
+    if (h) {
+      close();
+      inSection = /^order of work by whole categories/i.test(h[1]!);
+      continue;
+    }
+    if (!inSection) continue;
+    const m = /^(0a|0b|0c|10|[1-9])\.\s/.exec(line);
+    if (m) {
+      close();
+      cur = { id: m[1] as TaskCategory, text: line };
+    } else if (cur) cur.text += `\n${line}`;
+  }
+  close();
+  return out;
+}
+
+/**
+ * Puts candidate topics in the order research should arrive: first the topics of work that is blocked waiting for its
+ * research (source "waiting"), then the topics of the current open category and the next ones ({@link LOOK_AHEAD}),
+ * then the rest; inside each group by category order (0a → … → future), then as given (oldest first). The "plan" prompt
+ * always stays last.
+ *
+ * @param candidates - The topics as the sources gave them.
+ * @param open - The open categories in order ({@link openCategoryIds}); empty: no look-ahead window, only category order.
+ * @returns The same topics, each with its category, in the new order.
+ */
+export function orderCandidates(candidates: readonly RefillCandidate[], open: readonly TaskCategory[] = []): RefillCandidate[] {
+  const window = new Set(open.slice(0, LOOK_AHEAD));
+  const rows = candidates.map((c, i) => {
+    const category = c.category ?? classifyCategory({ title: c.topic, section: c.ref });
+    const tier = c.source === "plan" ? 3 : c.source === "waiting" ? 0 : window.size && !window.has(category) ? 2 : 1;
+    return { c: { ...c, category }, i, tier };
+  });
+  return rows.sort((a, b) => a.tier - b.tier || categoryRank(a.c.category) - categoryRank(b.c.category) || a.i - b.i).map((r) => r.c);
+}
+
 /** Whether a topic was already asked or researched (waiting, from the library, or done in the last 30 days). */
 function taken(topic: string, done: readonly TakenTopic[], now: number): boolean {
   const since = now - REFILL.doneDays * 86_400_000;
@@ -273,16 +331,17 @@ function taken(topic: string, done: readonly TakenTopic[], now: number): boolean
  * @param p.candidates - The topics in order (work list, waiting work, proposed topics, then the plan prompt).
  * @param p.taken - Topics already asked or researched.
  * @param p.queueOn - Whether the agents take research (off: nothing is made).
+ * @param p.openCategories - The open categories in order: the topics are served by category with a look-ahead ({@link orderCandidates}).
  * @returns The topics to make prompts for (at most enough to reach {@link REFILL.fill}, within the daily cap) and the new state.
  */
-export function refillPlan(p: { waiting: number; state: RefillState; now: number; candidates: readonly RefillCandidate[]; taken: readonly TakenTopic[]; queueOn: boolean }): { add: RefillCandidate[]; state: RefillState } {
+export function refillPlan(p: { waiting: number; state: RefillState; now: number; candidates: readonly RefillCandidate[]; taken: readonly TakenTopic[]; queueOn: boolean; openCategories?: readonly TaskCategory[] }): { add: RefillCandidate[]; state: RefillState } {
   const day = dayOf(p.now);
   const s: RefillState = { ...p.state, day, addedToday: p.state.day === day ? p.state.addedToday : 0, lastCheckAt: p.now };
   if (!s.on || !p.queueOn || p.waiting >= REFILL.low) return { add: [], state: s };
   const room = Math.min(REFILL.fill - p.waiting, REFILL.dailyCap - s.addedToday);
   const add: RefillCandidate[] = [];
   const seen: TakenTopic[] = [...p.taken];
-  for (const c of p.candidates) {
+  for (const c of orderCandidates(p.candidates, p.openCategories)) {
     if (add.length >= room) break;
     // The "what to research next" prompt only when nothing else is left to research.
     if (c.source === "plan" && add.length) continue;

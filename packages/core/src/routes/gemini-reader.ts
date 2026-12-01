@@ -126,6 +126,14 @@ export async function geminiReaderRoutes(app: FastifyInstance, reader: GeminiRea
       return reply.code(400).send({ error: (e as Error).message });
     }
   });
+  // A research topic's category by hand (task-category.ts): the queue serves in category order; "" = the automatic guess.
+  app.put<{ Body: { id?: unknown; category?: unknown } }>("/api/gemini-reader/queue/category", async (req, reply) => {
+    try {
+      return await reader.setPromptCategory(req.body?.id, req.body?.category);
+    } catch (e) {
+      return reply.code(400).send({ error: (e as Error).message });
+    }
+  });
   app.post<{ Body: { id?: unknown; action?: unknown } }>("/api/gemini-reader/queue", async (req, reply) => {
     try {
       return await reader.queueAction(req.body?.id, req.body?.action);

@@ -7,7 +7,7 @@
  *
  * Pure functions only; the Gemini reader (gemini-reader.ts) keeps the state in its file.
  */
-import { AGENT_LIMITS, agentLetters, clampAgents, clampLeaseHours, type LeaseEvent, type ResearchOutbox } from "@kesher/shared";
+import { AGENT_LIMITS, agentLetters, categoryRank, clampAgents, clampLeaseHours, type LeaseEvent, type ResearchOutbox, type TaskCategory } from "@kesher/shared";
 import type { ResearchNote } from "./research-notify.js";
 
 /** What one agent slot did last (from lease events). */
@@ -83,22 +83,25 @@ export interface WaitingPrompt {
   title: string;
   /** The prompt's own text (without the common ending). */
   prompt: string;
+  /** Its category (task-category.ts): the queue serves topics in category order. */
+  category?: TaskCategory;
 }
 
 /** Where one queue item stands. */
 export type QueueItemState = "waiting" | "paused" | "working" | "held";
 
 /**
- * The queue in order: the owner's order first, then the rest oldest first. Removed and submitted prompts are left out.
+ * The queue in order: the owner's own moves first, then the rest by category (0a → … → future), oldest first inside one. Removed and submitted prompts are left out.
  *
  * @param q - The queue state.
  * @param waiting - The waiting research prompts (not sent, not done).
  */
-export function queueOrder<T extends { id: number }>(q: QueueSaved, waiting: readonly T[]): T[] {
+export function queueOrder<T extends { id: number; category?: TaskCategory }>(q: QueueSaved, waiting: readonly T[]): T[] {
   const out = new Set([...q.removed, ...q.submitted]);
   const left = waiting.filter((w) => !out.has(w.id));
   const pos = new Map(q.order.map((id, i) => [id, i]));
-  return [...left].sort((a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || a.id - b.id);
+  // The owner's own moves first; the rest by Roee's category order (0a → … → future), oldest first inside a category.
+  return [...left].sort((a, b) => (pos.get(a.id) ?? Infinity) - (pos.get(b.id) ?? Infinity) || categoryRank(a.category) - categoryRank(b.category) || a.id - b.id);
 }
 
 /** What the owner can do to one queue item. */

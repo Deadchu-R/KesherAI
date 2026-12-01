@@ -323,6 +323,14 @@ optional pin to the non-X3D CCD), CPU % in the guard, `maxCpuPercent` / `maxCpuT
 - ✅ S (code, 30.11): benchmark the three together (conductor gate/chat, translator, task-watch = watchdog/dispatcher): load time, tok/s alone and together, the GPU model's tok/s alone vs beside them, free-RAM low point + the pool's own count (packages/core/src/cpu-bench.ts, server/build-cpu-bench.ts, pool `completeUsage`; GET/POST /api/cpu-pool/bench; "Measure" in the CPU models card, phone too: apps/web/src/CpuModelsCard.tsx, cpu-bench-view.ts; board CpuBenchTogether in tools/design/scenarios/cpu-bench.json, not rendered). ⬜ the real run on the 9950X3D (one tap in PC Health › CPU models).
 - ✅ S: chat model picker: first entry "⚡ מהיר על המעבד · מנתב / Fast (CPU) · routes" (Recommended; shows the gate's model and state, or explains and links to Settings › Computer): the chat's `gate` flag puts every message of that chat through the gate whatever `gate.on` says (conversations.ts gateRoute, ChatGate `force`); optional "Recommended: fast CPU model" (`gate.defaultForNew`, off) makes new chats start there; the gate also runs the travel tools itself (flights, stays, tours, watches list, link reader) with schema-held calls, a failed call goes to the big model; board FastModelPicker; phone too.
 
+- ✅ Research follows the category order (1.12): every research topic has a category (task-category.ts classifier, hand-set
+  wins: chip + menu in Research › Agents, `PUT /api/gemini-reader/queue/category`); the queue the agents pull (hub
+  `kesher_next_research`, /g/<secret> reader) is served 0a → … → future, oldest first inside a category (the owner's own ▲▼
+  moves still come first); the refill keeps the current open category and the next two filled first, and topics of work
+  blocked on research go before all (`orderCandidates`, `openCategoryIds` in research-refill.ts); tasks made from a report
+  inherit the topic's category (`addResearchTasks(…, category)`, `category:` line in the task file). Tests research-refill,
+  research-queue, gemini-reader.
+
 ## Task dispatcher on the CPU (Roee 28.11 10:32)
 KesherAI itself orders the task queue and starts tasks, picking the agent AND the model per task, with a dedicated chat
 on the Tasks page (desktop and phone) — run by a SMALL model on the CPU so it never loads the PC (paused while a game
