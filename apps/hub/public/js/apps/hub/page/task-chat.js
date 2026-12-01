@@ -188,8 +188,11 @@ async function askStatus(v) {
     const sent = await v.device.sendTaskChat(pc, { type: "taskchat", chatId: id, op: "status", lang: getLocale(), at: Date.now() });
     if (!sent)
         fail(id, v.render);
-    else
+    else {
         setTimeout(() => fail(id, v.render), WAIT_MS);
+        // The small model's short summary follows the instant line (a quiet answer when the model is busy or off).
+        void v.device.sendTaskChat(pc, { type: "taskchat", chatId: id, op: "summary", lang: getLocale(), at: Date.now() });
+    }
 }
 /** A message that got no answer in time is marked, once. */
 function fail(id, render) {

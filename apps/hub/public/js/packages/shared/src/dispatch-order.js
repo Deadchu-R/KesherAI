@@ -1,3 +1,4 @@
+import { categoryRank, TASK_CATEGORY_NAMES } from "./task-category.js";
 /** The defaults (the model is unset: off). */
 export const DISPATCH_CONFIG_DEFAULTS = { on: true, exploration: 0.3, threads: 4 };
 /** The most a model file name may be (the same shape as the CPU pool's `chatModel`: no folders). */
@@ -74,7 +75,7 @@ function urgencyText(t, now) {
     return he.length ? { he: he.join(", "), en: en.join(", ") } : { he: "רגיל", en: "normal" };
 }
 /**
- * The waiting tasks in dispatch order, best first: by {@link orderFactors}' value, then the oldest, then the order
+ * The waiting tasks in dispatch order, best first: by category (Roee's list, task-category.ts), then {@link orderFactors}' value, then the oldest, then the order
  * given. Each gets its rank and one short line, e.g. "ראשון: דחוף, GhostCLI: 9/10 הצליחו במחקר".
  *
  * @param tasks - The waiting tasks, in today's order (oldest created first).
@@ -83,11 +84,13 @@ function urgencyText(t, now) {
  */
 export function orderQueue(tasks, now) {
     const rows = tasks.map((t, i) => ({ t, i, f: orderFactors(t, now), age: ageHours(t, now) }));
-    rows.sort((a, b) => b.f.value - a.f.value || b.age - a.age || a.i - b.i);
+    rows.sort((a, b) => categoryRank(a.t.category) - categoryRank(b.t.category) || b.f.value - a.f.value || b.age - a.age || a.i - b.i);
     return rows.map(({ t, f }, k) => {
         const rank = k + 1;
         const u = urgencyText(t, now);
         const head = rank === 1 ? { he: "ראשון", en: "First" } : { he: `#${rank}`, en: `#${rank}` };
-        return { id: t.id, rank, value: Math.round(f.value * 1000) / 1000, reason: { he: `${head.he}: ${u.he}, ${t.pickReason.he}`, en: `${head.en}: ${u.en}, ${t.pickReason.en}` } };
+        const c = t.category ? TASK_CATEGORY_NAMES[t.category] : undefined;
+        const cat = (n) => (t.category && n ? ` · ${t.category} ${n}` : "");
+        return { id: t.id, rank, value: Math.round(f.value * 1000) / 1000, reason: { he: `${head.he}${cat(c?.he)}: ${u.he}, ${t.pickReason.he}`, en: `${head.en}${cat(c?.en)}: ${u.en}, ${t.pickReason.en}` } };
     });
 }
