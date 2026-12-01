@@ -5499,3 +5499,14 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 /* Remote control: the Google sign-in code and the "link Google" recommendation. */
 .remote-google-code { font-size: 1.6em; letter-spacing: .12em; text-align: center; }
 .warn-note { margin: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--warn, #c90); }
+
+/* Engine workspace: scene / picture / code as tabs (also the phone at 390 px and remote). */
+.ws { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ws-bar { align-items: center; justify-content: space-between; }
+.ws-tabs { display: flex; gap: 4px; padding: 3px; border: 1px solid var(--border); border-radius: 12px; }
+.ws-tabs button { min-height: 40px; min-width: 72px; border: 0; border-radius: 9px; background: none; color: inherit; cursor: pointer; }
+.ws-tabs button.on { background: var(--accent, #3a6df0); color: #fff; }
+.ws-pane { min-width: 0; }
+.ws-view { display: flex; flex-direction: column; gap: 8px; }
+.ws-view button.on { border-color: var(--accent, #3a6df0); }
+.ws-shot { max-width: 100%; height: auto; border-radius: 10px; border: 1px solid var(--border); }

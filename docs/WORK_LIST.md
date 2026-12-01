@@ -766,7 +766,12 @@ Every area below is its own `## Backlog:` section (one line per feature; ✅ = a
 - ✅ Unity scene reader: streamed and fast (parallel cached GUID index, size/time guards, binary scenes explained), scenes outside Assets/Scenes, versions read from ProjectVersion.txt
 - ✅ Unity: report a compile failure of the package back from Unity to offer "Convert with AI" (Unreal does this already)
 - ✅ Install an AI-converted plugin copy (1b6a3a4) after review (the conversion task only makes the branch)
-- ⬜ A Unity-like workspace inside KesherAI: code, animation, materials, Visual Scripting not built
+- 🔨 A Unity-like workspace inside KesherAI (research gemini-2026-11-30-game-engines-a-unity-like-work): ✅ first pass, the card's "Workspace" button opens tabs Scene (existing inspector: tree + properties) / View (engine picture on a tap, smaller in remote, engine-only) / Code (existing source view) + "Open in chat" naming the pane; 390 px and remote; design boards tools/design/scenarios/engine-workspace.json (WorkspaceScene, WorkspaceView, WorkspaceViewClosed; not rendered yet: run tools/design/render.ts after a build); apps/web/src/engine/EngineWorkspace.tsx;
+    ⬜ chat card for the workspace (a "workspace" card in the chat that opens this view);
+    ⬜ console tab (engine errors/warnings, filtered; godot_log / unity console already exist as tools);
+    ⬜ live view that follows the editor (SceneLive polling) inside the View tab, desktop two-pane layout (scene beside view);
+    ⬜ animation and materials panes, Visual Scripting pane (the node editors exist on their own pages; link them as tabs);
+    ⬜ design board for the code tab; note: design-scenarios.test fails on two titles over 160 characters in editors.json and remote-viewer-controls.json (not from this change).
 - ✅ Draw on a screenshot from the phone and send it as a change request to the engine (Annotator.tsx) (fadc4d4)
 - ✅ Play a web build on the phone (Unity and Godot Web; Unreal shows why not): packages/core/src/web-builds.ts, routes/game-web.ts, apps/web/src/engine/WebPlay.tsx, tools/design/scenarios/games-web-play.json
 - ✅ Godot support: bridge addon, scenes, nodes, scripts, run and log (FUTURE_FEATURES)

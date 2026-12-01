@@ -7,6 +7,7 @@ import { GameSource } from "../engine/GameSource";
 import { GameCheckpoints } from "../engine/GameCheckpoints";
 import { ProjectSaves } from "../engine/ProjectSaves";
 import { GameInspector } from "../engine/GameInspector";
+import { EngineWorkspace } from "../engine/EngineWorkspace";
 import { DrawChange } from "../DrawChange";
 import { NightBuilds } from "../engine/NightBuilds";
 import { EngineAgentsSetting } from "../engine/EngineAgentsSetting";
@@ -78,6 +79,8 @@ export function GamesPage({ sync = false }: { sync?: boolean }) {
   // The Source view of one project, over the list (a card's Code button, or a search result's file at its line).
   const [code, setCode] = useState<{ engine: Project["engine"]; path: string; name: string; open?: { path: string; line?: number } } | null>(null);
   // The inspector of one project (its card's Inspector button): values read from the files with the engine closed.
+  // The workspace of one project (its card's Workspace button): scene, picture and code as tabs.
+  const [work, setWork] = useState<Project | null>(null);
   const [inspect, setInspect] = useState<(Project & { openFile?: string }) | null>(null);
   // "Draw a change" for one project: a picture of its game or editor view, marked up, sent to a chat.
   const [draw, setDraw] = useState<Project | null>(null);
@@ -111,6 +114,18 @@ export function GamesPage({ sync = false }: { sync?: boolean }) {
     location.hash = r.engine === "unity" ? "#/unity" : r.engine === "unreal" ? "#/unreal" : "#/godot";
   };
 
+  if (work) {
+    return (
+      <div className="page games-page">
+        <div className="row games-code-head">
+          <button type="button" className="ghost" onClick={() => { setWork(null); load(); }} aria-label={L("חזרה לפרויקטים", "Back to the projects")}>{getLocale() === "he" ? "→" : "←"}</button>
+          <h1 className="grow" dir="auto">{L(`סביבת עבודה · ${work.name}`, `Workspace · ${work.name}`)}</h1>
+          <span className="games-chip">{ENGINE[work.engine].label}</span>
+        </div>
+        <EngineWorkspace key={work.path} engine={work.engine} name={work.name} project={work.path} />
+      </div>
+    );
+  }
   if (inspect) {
     return (
       <div className="page games-page">
@@ -189,6 +204,7 @@ export function GamesPage({ sync = false }: { sync?: boolean }) {
               <div className="row wrap games-actions">
                 {p.canSync && <button type="button" className="primary" disabled={p.running} onClick={() => syncNow(p)}>{L("סנכרן עכשיו", "Sync now")}</button>}
                 {(p.pending > 0 || p.clashes > 0) && <button type="button" onClick={() => setSheet({ project: p })}>{L("הצג ממתינים", "View pending")}</button>}
+                <button type="button" className="primary" onClick={() => setWork(p)}>🧩 {L("סביבת עבודה", "Workspace")}</button>
                 <button type="button" onClick={() => setCode({ engine: p.engine, path: p.path, name: p.name })}>{"</>"} {L("קוד", "Code")}</button>
                 <button type="button" onClick={() => setInspect(p)}>🔧 {L("מפקח", "Inspector")}</button>
                 <button type="button" onClick={() => setSearch({ project: p, q: "" })} aria-label={L(`חיפוש ב-${p.name}`, `Search ${p.name}`)}>🔍 {L("חיפוש", "Search")}</button>
