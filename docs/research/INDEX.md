@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261201-248 | Gemini research: KesherAI 0a: host KesherAI's own design… | [r-20261201-248.md](r-20261201-248.md) |
 | r-20261201-242 | Gemini research: Niagara | [r-20261201-242.md](r-20261201-242.md) |
 | r-20261201-212 | Gemini research: Live co-developer overlay on the… | [r-20261201-212.md](r-20261201-212.md) |
 | r-20261201-208 | Gemini research: Google Gemini app and Antigravity: what… | [r-20261201-208.md](r-20261201-208.md) |
