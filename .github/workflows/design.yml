@@ -22,9 +22,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The boards are split over shards that render at the same time (one render of all of them took over 45 minutes).
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -37,7 +42,36 @@ jobs:
           ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
       - run: pnpm -w build:packages && pnpm --filter @kesher/web build
       - run: timeout 300 pnpm exec playwright install --with-deps chromium || pnpm exec playwright install chromium
-      - run: pnpm design:render
+      # This shard's boards: every tenth board id (both sizes of a board go together). A board that fails to render is
+      # left out of the site; the others still come out.
+      - run: |
+          ids=$(node -e 'const fs=require("fs");const d="tools/design/scenarios/";const ids=fs.readdirSync(d).filter(f=>f.endsWith(".json")).sort().flatMap(f=>JSON.parse(fs.readFileSync(d+f,"utf8")).boards.map(b=>b.id));console.log(ids.filter((_,i)=>i%10===${{ matrix.shard }}).join(" "))')
+          DESIGN_OUT="$PWD/shard-out" pnpm design:render $ids || echo "some boards failed to render"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shots-${{ matrix.shard }}
+          path: shard-out/shots
+          retention-days: 1
+
+  site:
+    needs: render
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        env:
+          ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: shots-*
+          merge-multiple: true
+          path: tools/design/out/kesher/shots
       - run: pip install --quiet img2pdf || true
       # Fails on an email, a Windows user path or a token in a scenario or the index: nothing is published then.
       - run: node --conditions=source --import tsx tools/design/publish-site.ts design-site https://deadchu-r.github.io/KesherAI/design
