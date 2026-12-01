@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261201-75 | Gemini research: Research topic 6: Sub-300 ms… | [r-20261201-75.md](r-20261201-75.md) |
 | r-20261201-70 | Gemini research: Research topic 5: Unified local-first… | [r-20261201-70.md](r-20261201-70.md) |
 | r-20261201-65 | Gemini research: Research topic 4: Local GPU VRAM and… | [r-20261201-65.md](r-20261201-65.md) |
 | r-20261201-59 | Gemini research: Research topic 3: Prompt-injection and… | [r-20261201-59.md](r-20261201-59.md) |
