@@ -4448,6 +4448,10 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .standin-need p { margin: 0; }
 .standin-scenes { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .standin-scenes .button { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* One scene = its own block: the name line on top, how full the scene is under it (wraps, Hebrew or English). */
+.standin-scene { flex: 1 1 100%; min-width: 0; }
+.standin-scene .button { display: block; }
+.standin-scene-stats { display: block; margin-top: 2px; padding-inline-start: 6px; }
 
 /* #/bank: everything the AI made (pages/BankPage.tsx) */
 .bank { padding: 16px 20px 90px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px; min-width: 0; }

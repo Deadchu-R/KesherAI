@@ -3,6 +3,7 @@ import type { GameCheckpoints } from "../game-checkpoints.js";
 import { createReadStream, existsSync } from "node:fs";
 import { mkdir, open, readdir, readFile, realpath, rename, stat, writeFile } from "node:fs/promises";
 import { createInterface } from "node:readline";
+import { MAX_STATS_SCENES, sceneStats, type UnitySceneStats } from "../unity-scene-stats.js";
 import { join, relative, resolve, sep } from "node:path";
 import { mergeMoves, readUnityScene, sceneView, type UnityMove, type UnityObject, type UnitySpriteRect, type UnityView } from "../unity-scene.js";
 import { PREFAB_DEPTH, prefabSources } from "../unity-prefabs.js";
@@ -255,7 +256,7 @@ const err = (statusCode: number, message: string) => Object.assign(new Error(mes
  * @param project - The project's folder.
  * @returns The scenes, sorted, and when there are none a note on why (so the page can say more than "none").
  */
-export async function unitySceneList(project: unknown): Promise<{ scenes: string[]; sizes?: Record<string, number>; note?: string; reason?: "empty" | "none"; files?: number }> {
+export async function unitySceneList(project: unknown, opts?: { stats?: boolean }): Promise<{ scenes: string[]; sizes?: Record<string, number>; stats?: Record<string, UnitySceneStats>; note?: string; reason?: "empty" | "none"; files?: number }> {
   const { dir } = await paths(project);
   const out = new Set<string>();
   const sizes: Record<string, number> = {};
@@ -293,7 +294,21 @@ export async function unitySceneList(project: unknown): Promise<{ scenes: string
     if (!m[1]!.split("/").includes("..") && existsSync(join(dir, m[1]!))) out.add(m[1]!);
   }
   const scenes = [...out].sort();
-  if (scenes.length) return { scenes, sizes: Object.fromEntries(scenes.filter((x) => sizes[x]).map((x) => [x, sizes[x]!])) };
+  if (scenes.length) {
+    const got: { scenes: string[]; sizes: Record<string, number>; stats?: Record<string, UnitySceneStats> } =
+      { scenes, sizes: Object.fromEntries(scenes.filter((x) => sizes[x]).map((x) => [x, sizes[x]!])) };
+    // How full each scene is (objects, prefabs, scripts, lights…, and whether it is empty), counted by reading the
+    // .unity files without Unity — cached by path+mtime+size, so the same list asked again does not read them again.
+    if (opts?.stats && scenes.length <= MAX_STATS_SCENES) {
+      const out2: Record<string, UnitySceneStats> = {};
+      for (const rel of scenes) {
+        const st = await sceneStats(join(dir, rel), dir);
+        if (st) out2[rel] = st;
+      }
+      got.stats = out2;
+    }
+    return got;
+  }
   const empty = !existsSync(join(dir, "Assets")) || files === 0;
   const note = empty
     ? "Assets is empty: the project's files may still be downloading, or they are in another folder."
@@ -491,9 +506,11 @@ export async function queueUnityMoves(project: unknown, scene: unknown, moves: u
  * @param app - The server.
  */
 export async function unitySceneRoutes(app: FastifyInstance, checkpoints?: GameCheckpoints): Promise<void> {
-  app.get<{ Querystring: { project?: string } }>("/api/unity/scenes", async (req, reply) => {
+  // stats=1 also counts each scene's objects (read from the .unity files without Unity), so the list can show how
+  // full a scene is before opening it. Left out when not asked: it streams every scene file.
+  app.get<{ Querystring: { project?: string; stats?: string } }>("/api/unity/scenes", async (req, reply) => {
     try {
-      return await unitySceneList(req.query.project);
+      return await unitySceneList(req.query.project, { stats: req.query.stats === "1" });
     } catch (e) {
       const f = fail(e);
       return reply.code(f.code).send({ error: f.error });

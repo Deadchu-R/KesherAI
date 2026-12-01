@@ -29,6 +29,19 @@ const ENGINES = {
   },
 } as const;
 
+/** How full a scene is, counted from its file (see packages/core/src/unity-scene-stats.ts). */
+type SceneStats = { gameObjects: number; prefabs: number; scripts: number; lights: number; cameras: number; renderers: number; terrains: number; documents: number; scriptPaths: string[]; unresolvedScripts: number; truncated: boolean; empty: boolean };
+
+/** A scene's counts as one short line ("12 objects · 3 prefabs · 4 lights"), Hebrew or English. */
+const statsLine = (s: SceneStats) => {
+  if (s.empty) return L("ריק — מצלמה ואור בלבד", "empty — just a camera and a light");
+  const part = (v: number, he: string, en: string) => (v ? `${v} ${L(he, en)}` : "");
+  const parts = [part(s.gameObjects, "אובייקטים", "objects"), part(s.prefabs, "פרפים", "prefabs"),
+    part(s.scripts, "סקריפטים", "scripts"), part(s.lights, "אורות", "lights"), part(s.cameras, "מצלמות", "cameras"),
+    part(s.terrains, "טריין", "terrain")].filter(Boolean);
+  return `${parts.join(" · ")}${s.truncated ? "+" : ""}`;
+};
+
 /**
  * A scene without its engine (SceneStandIn board): the project's scenes, each opened in the 3D editor as a stand-in.
  * Works from the phone too (the folder is typed there).
@@ -44,6 +57,9 @@ export function StandInScenes({ engine, connectedProject }: { engine: keyof type
   const [project, setProject] = useState(remembered() || connectedProject || "");
   const [scenes, setScenes] = useState<string[] | null>(null);
   const [sceneSizes, setSceneSizes] = useState<Record<string, number>>({});
+  // How full each scene is (counts read from the .unity files): shown under the size, so an almost-empty scene is
+  // seen before it is opened. Filled only when the list asked for it (Unity).
+  const [sceneStats, setSceneStats] = useState<Record<string, SceneStats>>({});
   // Why a project shows no scenes (the server says: empty Assets, no .unity files…).
   const [note, setNote] = useState("");
   // The engine's projects found on the computer (its own project list, Unity Hub, the usual folders): one tap shows
@@ -56,7 +72,9 @@ export function StandInScenes({ engine, connectedProject }: { engine: keyof type
   const list = (dir: string) => {
     if (!dir.trim()) return;
     try { localStorage.setItem(key, dir); } catch { /* private window: only remembered for next time */ }
-    void api<{ scenes: string[]; sizes?: Record<string, number>; note?: string; reason?: "empty" | "none"; files?: number }>(`${e.list}?project=${encodeURIComponent(dir)}`).then((r) => { setScenes(r.scenes); setSceneSizes(r.sizes ?? {}); setNote(r.reason === "empty" ? L("תיקיית Assets ריקה: ייתכן שהקבצים עוד יורדים, או שהם בתיקייה אחרת.", "Assets is empty: the files may still be downloading, or they are in another folder.") : r.reason === "none" ? L(`אין קובצי סצנה (.unity) ב-Assets או ב-Packages (נבדקו ${r.files ?? 0} קבצים). סצנה שלא נשמרה ב-Unity עדיין אין לה קובץ.`, `No .unity scene files under Assets or Packages (${r.files ?? 0} files looked at). A scene never saved in Unity has no file yet.`) : (r.note ?? "")); }, (er: Error) => { setScenes(null); setNote(""); toast(er.message); });
+    // Only Unity's list carries scene stats (the others do not count their scenes yet).
+    const q = `${e.list}?project=${encodeURIComponent(dir)}${engine === "unity" ? "&stats=1" : ""}`;
+    void api<{ scenes: string[]; sizes?: Record<string, number>; stats?: Record<string, SceneStats>; note?: string; reason?: "empty" | "none"; files?: number }>(q).then((r) => { setScenes(r.scenes); setSceneSizes(r.sizes ?? {}); setSceneStats(r.stats ?? {}); setNote(r.reason === "empty" ? L("תיקיית Assets ריקה: ייתכן שהקבצים עוד יורדים, או שהם בתיקייה אחרת.", "Assets is empty: the files may still be downloading, or they are in another folder.") : r.reason === "none" ? L(`אין קובצי סצנה (.unity) ב-Assets או ב-Packages (נבדקו ${r.files ?? 0} קבצים). סצנה שלא נשמרה ב-Unity עדיין אין לה קובץ.`, `No .unity scene files under Assets or Packages (${r.files ?? 0} files looked at). A scene never saved in Unity has no file yet.`) : (r.note ?? "")); }, (er: Error) => { setScenes(null); setNote(""); toast(er.message); });
   };
   const pick = async () => {
     const dir = await desktop()?.pickFolder();
@@ -87,7 +105,15 @@ export function StandInScenes({ engine, connectedProject }: { engine: keyof type
       )}
       {scenes && (scenes.length ? (
         <div className="standin-scenes">
-          {scenes.map((sc) => <a key={sc} className="button" dir="ltr" href={e.open(project, sc)}>{e.label(sc)}{sceneSizes[sc] ? <span className="muted small"> · {fileSize(sceneSizes[sc]!)}</span> : null}</a>)}
+          {/* Two lines per scene: the name (tap to open) and, under it, how full it is — counts read from the
+              .unity file itself, so an almost-empty scene is seen before it is opened. On a 390 px phone each
+              scene is its own full-width block and the counts wrap. */}
+          {scenes.map((sc) => (
+            <div key={sc} className="standin-scene">
+              <a className="button" dir="ltr" href={e.open(project, sc)}>{e.label(sc)}{sceneSizes[sc] ? <span className="muted small"> · {fileSize(sceneSizes[sc]!)}</span> : null}</a>
+              {sceneStats[sc] ? <span className="muted small standin-scene-stats">{statsLine(sceneStats[sc]!)}</span> : null}
+            </div>
+          ))}
         </div>
       ) : <p className="muted small">{L("אין סצנות בפרויקט.", "No scenes in this project.")}{note && <span dir="auto"> {note}</span>}</p>)}
     </section>
