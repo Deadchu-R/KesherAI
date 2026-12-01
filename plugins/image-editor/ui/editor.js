@@ -19,7 +19,7 @@
     saved: "נשמר", done: "מוכן", noLayer: "אין שכבה פעילה",
     pPhoto: "צילום", pPixel: "פיקסלים", pAi: "AI", pGame: "משחק", openAffinity: "פתח ב-Affinity", size: "גודל", toAi: "צייר מחדש עם AI…", tolerance: "סבילות",
     tColor: "צבע", tAdjust: "התאמות", tAi: "AI", tLayers: "שכבות", tHistory: "היסטוריה", adjustHint: "לשכבה הפעילה, בתוך הבחירה.",
-    affinityChanged: "נשמר ב-Affinity.", bringBack: "החזר כשכבה", verKeep: "השאר", verAgain: "שוב", affinityOpened: "נפתח ב-Affinity. כשתסיים: File ← Export ← PNG, ושמור באותו שם (החלף).", affinityDefault: "Affinity לא נמצא במחשב, אז הקובץ נפתח בתוכנה הרגילה לתמונות.", affinityRemote: "Affinity נפתח במחשב, לא בטלפון.",
+    affinityChanged: "נשמר ב-Affinity.", bringBack: "החזר כשכבה", addAdj: "כשכבת התאמה", adjNo: "את זה אפשר רק להחיל, לא לשמור כשכבה.", hAdj: "שכבת התאמה", adjHint: "המחוון משנה את השכבה הזאת. אפשר להסתיר או למסך בכל רגע.", adjMerge: "שכבת התאמה נשארת שכבה. שטח את התמונה כדי לאפות אותה.", adjOnAdj: "זו שכבת התאמה; השתמש במחוון.", verKeep: "השאר", verAgain: "שוב", affinityOpened: "נפתח ב-Affinity. כשתסיים: File ← Export ← PNG, ושמור באותו שם (החלף).", affinityDefault: "Affinity לא נמצא במחשב, אז הקובץ נפתח בתוכנה הרגילה לתמונות.", affinityRemote: "Affinity נפתח במחשב, לא בטלפון.",
     hCrop: "חיתוך", h_cw: "סיבוב 90° עם השעון", h_ccw: "סיבוב 90° נגד השעון", h_h: "היפוך התמונה לרוחב", h_v: "היפוך התמונה לגובה", h_lh: "היפוך השכבה לרוחב", h_lv: "היפוך השכבה לגובה", crop: "חיתוך", ratio: "יחס", cropHint: "גרור מסגרת. Enter מחיל, Esc מבטל.", apply2: "החל", free: "חופשי",
     uvGuide: "קווי UV (מדריך, לא נשמר)", paintLayer: "ציור", "back_model-editor": "חזרה למודל", fromModel: "הטקסטורה של המודל. כשתסיים: \"חזרה למודל\".",
     taskPh: "מה לעשות כאן? (ריק = מילוי שמתאים לסביבה)", pSelect: "בחירה", keysH: "קיצורים (כמו בפוטושופ)", close: "סגור",
@@ -83,7 +83,7 @@
   function snapshot() {
     return {
       w: doc.w, h: doc.h, active: doc.active,
-      layers: doc.layers.map((l) => ({ ...l, data: l.ctx.getImageData(0, 0, l.canvas.width, l.canvas.height), mask: l.mask ? copyCanvas(l.mask) : undefined, text: l.text ? { ...l.text } : undefined })),
+      layers: doc.layers.map((l) => ({ ...l, data: l.ctx.getImageData(0, 0, l.canvas.width, l.canvas.height), mask: l.mask ? copyCanvas(l.mask) : undefined, text: l.text ? { ...l.text } : undefined, adj: l.adj ? { ...l.adj } : undefined })),
     };
   }
   function restore(s) {
@@ -98,7 +98,7 @@
       c.height = l.data.height;
       const ctx = c.getContext("2d", { willReadFrequently: true });
       ctx.putImageData(l.data, 0, 0);
-      return { id: l.id, name: l.name, canvas: c, ctx, visible: l.visible, opacity: l.opacity, blend: l.blend, x: l.x, y: l.y, ...(l.guide ? { guide: true } : {}), ...(l.mask ? { mask: copyCanvas(l.mask) } : {}), ...(l.text ? { text: { ...l.text } } : {}) };
+      return { id: l.id, name: l.name, canvas: c, ctx, visible: l.visible, opacity: l.opacity, blend: l.blend, x: l.x, y: l.y, ...(l.adj ? { adj: { ...l.adj } } : {}), ...(l.guide ? { guide: true } : {}), ...(l.mask ? { mask: copyCanvas(l.mask) } : {}), ...(l.text ? { text: { ...l.text } } : {}) };
     });
     renderLayers();
     if (resized) fit(); else draw();
@@ -193,11 +193,16 @@
     vctx.fillStyle = checker;
     vctx.fillRect(0, 0, doc.w, doc.h);
     vctx.imageSmoothingEnabled = cam.scale < 2;
-    for (const l of doc.layers) {
-      if (!l.visible) continue;
-      vctx.globalAlpha = l.opacity;
-      vctx.globalCompositeOperation = l.blend;
-      vctx.drawImage(shown(l), l.x, l.y);
+    if (doc.layers.some((l) => l.adj && l.visible)) {
+      // Adjustment layers change what is under them, so the stack is composed first and drawn once.
+      vctx.drawImage(compose(true), 0, 0);
+    } else {
+      for (const l of doc.layers) {
+        if (!l.visible) continue;
+        vctx.globalAlpha = l.opacity;
+        vctx.globalCompositeOperation = l.blend;
+        vctx.drawImage(shown(l), l.x, l.y);
+      }
     }
     vctx.globalAlpha = 1;
     vctx.globalCompositeOperation = "source-over";
@@ -758,6 +763,7 @@
 
   // ---------- layers ----------
   function renderLayers() {
+    syncAdjControls();
     const box = $("layers");
     box.textContent = "";
     [...doc.layers].reverse().forEach((l) => {
@@ -885,6 +891,7 @@
   $("mergeDown").onclick = () => {
     const i = doc.active;
     if (i < 1) return;
+    if (doc.layers[i].adj) return msg(T("adjMerge", "An adjustment layer stays a layer. Flatten the picture to bake it in."), true);
     remember(T("mergeDown", "Merge down"));
     const top = doc.layers[i], below = doc.layers[i - 1];
     below.ctx.save();
@@ -944,9 +951,34 @@
     }
     ctx.putImageData(out, 0, 0);
   }
+  // ---------- adjustment layers: a setting that stays editable, not pixels ----------
+  const adjName = () => `◑ ${$("filter").selectedOptions[0].textContent}`;
+  $("addAdj").onclick = () => {
+    const adj = A?.makeAdj($("filter").value, +$("amount").value);
+    if (!adj) return msg(T("adjNo", "This one can only be applied, not kept as a layer."), true);
+    remember(T("hAdj", "Adjustment layer"));
+    const l = makeLayer(adjName());
+    l.adj = adj;
+    addLayer(l);
+    msg(T("adjHint", "The slider changes this layer. Hide or mask it any time."));
+  };
+  // The slider edits the active adjustment layer live; the layer's settings come back into the controls when it is picked.
+  $("amount").addEventListener("input", () => {
+    const l = active();
+    if (!l?.adj || l.adj.amount === undefined) return;
+    l.adj.amount = +$("amount").value;
+    draw();
+  });
+  function syncAdjControls() {
+    const l = active();
+    if (!l?.adj || l.adj.amount === undefined) return;
+    $("filter").value = l.adj.kind;
+    $("amount").value = l.adj.amount;
+  }
   $("applyFilter").onclick = () => {
     const l = active();
     if (!l) return;
+    if (l.adj) return msg(T("adjOnAdj", "This layer is an adjustment; use the slider."), true);
     remember(`${T("hFilter", "Filter")}: ${$("filter").selectedOptions[0].textContent}`);
     delete l.text;
     const f = $("filter").value;
@@ -973,20 +1005,44 @@
   };
 
   // ---------- files ----------
-  function flatten() {
+  /** An adjustment layer's effect on `base` (a canvas of what is under it): a new canvas, cut by the layer's mask. */
+  function adjusted(l, base) {
+    const out = document.createElement("canvas");
+    out.width = base.width;
+    out.height = base.height;
+    const g = out.getContext("2d", { willReadFrequently: true });
+    if (l.adj.kind === "levels") {
+      g.drawImage(base, 0, 0);
+      const d = g.getImageData(0, 0, out.width, out.height);
+      A.applyLut(d.data, A.levelsLut(l.adj.black, l.adj.white, l.adj.gamma));
+      g.putImageData(d, 0, 0);
+    } else {
+      g.filter = A.adjFilter(l.adj) || "none";
+      g.drawImage(base, 0, 0);
+      g.filter = "none";
+    }
+    if (l.mask) {
+      g.globalCompositeOperation = "destination-in";
+      g.drawImage(l.mask, 0, 0);
+    }
+    return out;
+  }
+  /** The whole stack as one canvas, adjustment layers applied to what is under them. `guides` keeps a model's UV layout. */
+  function compose(guides) {
     const c = document.createElement("canvas");
     c.width = doc.w;
     c.height = doc.h;
     const x = c.getContext("2d", { willReadFrequently: true });
     for (const l of doc.layers) {
       // A guide (a model's UV layout) is shown while painting and never goes into the picture.
-      if (!l.visible || l.guide) continue;
+      if (!l.visible || (l.guide && !guides)) continue;
       x.globalAlpha = l.opacity;
-      x.globalCompositeOperation = l.blend;
-      x.drawImage(shown(l), l.x, l.y);
+      x.globalCompositeOperation = l.adj ? "source-over" : l.blend;
+      x.drawImage(l.adj ? adjusted(l, c) : shown(l), l.adj ? 0 : l.x, l.adj ? 0 : l.y);
     }
     return c;
   }
+  function flatten() { return compose(false); }
   function download(name, blob) {
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
@@ -1119,7 +1175,7 @@
   }
   const exportPng = () => flatten().toBlob((b) => download(`${docName}.png`, b), "image/png");
   const saveProject = () => {
-    const project = { kesherImage: 1, w: doc.w, h: doc.h, active: doc.active, layers: doc.layers.map((l) => ({ name: l.name, visible: l.visible, opacity: l.opacity, blend: l.blend, x: l.x, y: l.y, ...(l.text ? { text: l.text } : {}), png: l.canvas.toDataURL("image/png") })) };
+    const project = { kesherImage: 1, w: doc.w, h: doc.h, active: doc.active, layers: doc.layers.map((l) => ({ name: l.name, visible: l.visible, opacity: l.opacity, blend: l.blend, x: l.x, y: l.y, ...(l.text ? { text: l.text } : {}), ...(l.adj ? { adj: l.adj } : {}), png: l.canvas.toDataURL("image/png") })) };
     download(`${docName}.kesherimg`, new Blob([JSON.stringify(project)], { type: "application/json" }));
     msg(T("saved", "Saved"));
   };
@@ -1138,6 +1194,8 @@
         l.ctx.drawImage(img, 0, 0);
         Object.assign(l, { visible: s.visible, opacity: s.opacity, blend: s.blend, x: s.x, y: s.y });
         if (s.text && typeof s.text.value === "string") l.text = { ...s.text };
+        // A project file is not trusted: only known kinds and plain numbers come in.
+        if (s.adj && A?.ADJ_KINDS.includes(s.adj.kind)) l.adj = { kind: s.adj.kind, amount: Number(s.adj.amount) || 100, black: Number(s.adj.black) || 0, white: Number(s.adj.white) || 255, gamma: Number(s.adj.gamma) || 1 };
         doc.layers.push(l);
       }
       doc.active = Math.min(p.active, doc.layers.length - 1);
@@ -1209,6 +1267,8 @@
     }
     return out;
   }
+  let A = null; // adjust.js, loaded at start (draw needs it at once)
+  import("./adjust.js").then((m) => { A = m; draw(); });
   let V = null; // versions.js, loaded the first time a repaint needs it (this page is a classic script)
   const loadVersions = async () => (V ||= await import("./versions.js"));
   /** The versions of the last repaint: the layer they live on, their pictures, and which one shows. */

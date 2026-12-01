@@ -501,6 +501,27 @@
      "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #taskbar:visible"
     }
    ]
+  },
+  {
+   "id": "ImageAdjustmentLayer",
+   "title": "עורך התמונות: שכבת התאמה חיה (\"כשכבת התאמה\" בלשונית התאמות). המחוון משנה אותה בכל רגע, אפשר להסתיר או למסך, ולא נוגעת בפיקסלים (כמו Photoshop ו-Affinity; במסך 390 של הטלפון דרך מגירת השכבות)",
+   "titleEn": "Picture editor: a live adjustment layer (\"As adjustment layer\" in the Adjustments tab). The slider edits it any time, it can be hidden or masked, and it never touches the pixels (as Photoshop and Affinity; on the 390 px phone through the layers sheet)",
+   "route": "#/p/image-editor/editor?c=c1&f=shared%2Fwood.png",
+   "height": {
+    "desktop": 760,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> #addAdj"
+    },
+    {
+     "click": "iframe.plugin-frame >> internal:control=enter-frame >> #addAdj"
+    },
+    {
+     "wait": "iframe.plugin-frame >> internal:control=enter-frame >> .layer.active"
+    }
+   ]
   }
  ]
 }

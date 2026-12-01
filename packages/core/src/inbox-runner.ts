@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { failoverBlock, pickStaleMove, staleRunHours, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
 import type { AcpAgent, AcpHandlers, AcpPermission } from "./acp.js";
@@ -25,6 +25,7 @@ import { ProgressTicker, progressRef, type ProgressNote } from "./inbox-progress
 import { REPORT_INCOMPLETE } from "./deep-research.js";
 import { goalFor, nextForExecutor, parseResearchTasks, sameTask, titleKey, type ResearchTask } from "./research-tasks.js";
 import { publishResearch } from "./research-publish.js";
+import { newReports, scrubReport, syncDue, syncReports } from "./research-sync.js";
 import { DRAIN_NOTE } from "./update-drain.js";
 import { NotifyBurst } from "./inbox-burst.js";
 import { NO_SEARCH_START } from "./research-search.js";
@@ -98,6 +99,8 @@ export interface TaskInboxDeps {
   busy: () => Promise<InboxBusy>;
   /** Whether self-work is not running (the local line then does not wait for board items nobody takes). Absent: assumed running. */
   selfWorkDown?: () => boolean;
+  /** The folder where the PC saves Gemini research reports (`gemini-research`); its new reports go to the repository (research-sync.ts). Absent: none. */
+  geminiDir?: string;
   /** This computer's user name and home folder, which the privacy scan looks for. */
   me?: { username?: string; home?: string };
   /** The dispatcher's run-results store (dispatch-runs.ts): one row per ended run. Absent: nothing is recorded. */
@@ -183,6 +186,9 @@ const AUTHOR = ["-c", `user.name=${AGENT_GIT_IDENTITY.GIT_AUTHOR_NAME}`, "-c", `
 /** What is kept in the queue file. */
 interface Saved {
   tasks: InboxTaskView[];
+  /** Gemini reports already sent to the repository (file name to hash) and when the last batch ran (research-sync.ts). */
+  geminiSent?: Record<string, string>;
+  geminiSyncAt?: number;
   /** The relay's attempts (GhostCLI trial), the last 200. */
   relayLog?: RelayRun[];
   /** The relay's last small "are you there" message (every 15 minutes): it gets tasks only while this answered. */
@@ -1631,6 +1637,7 @@ export class TaskInbox {
       await this.followBoard();
       await this.syncStanding().catch(() => undefined);
       await this.publishDoneResearch().catch(() => undefined);
+      await this.syncGeminiReports().catch(() => undefined);
       await this.loopWork().catch(() => undefined);
       for (const t of this.saved.tasks) if (isEnded(t.status) && !t.resultWritten && t.from !== "hub") await this.writeResult(t).catch(() => undefined);
       await this.quotaFailover().catch(() => undefined);
@@ -4047,6 +4054,41 @@ export class TaskInbox {
       this.saved.tasks.push(copy);
       await this.save();
     }
+  }
+
+  /**
+   * Sends the Gemini reports the PC saved to `docs/research/gemini/` on main (research-sync.ts): scrubbed, at most
+   * one batch every 30 minutes, nothing when nothing is new. Settings › Task inbox › loop: false turns it off.
+   */
+  private async syncGeminiReports(): Promise<void> {
+    const dir = this.d.geminiDir;
+    if (!dir || this.s.loop === false || !syncDue(Date.now(), this.saved.geminiSyncAt)) return;
+    const names = (await readdir(dir).catch(() => [] as string[])).filter((n) => n.endsWith(".md"));
+    const files = await Promise.all(names.map(async (name) => ({ name, text: await readFile(join(dir, name), "utf8").catch(() => "") })));
+    const sent = (this.saved.geminiSent ??= {});
+    const fresh = newReports(files, sent);
+    this.saved.geminiSyncAt = Date.now();
+    if (!fresh.length) return;
+    const repo = this.repo();
+    const wt = worktreeFolder(repo, "research-main");
+    if (!existsSync(wt)) {
+      await excludeWorktrees(repo, this.gitStrict);
+      await mkdir(dirname(wt), { recursive: true });
+      await this.d.git(repo, ["worktree", "prune"]);
+      const made = await this.d.git(repo, ["worktree", "add", "--detach", wt, "refs/remotes/origin/main"]);
+      if (made.code !== 0) return;
+    }
+    await syncReports(
+      this.d.git,
+      wt,
+      fresh.map((r) => ({ name: r.name, text: scrubReport(r.text, this.d.me) })),
+      AUTHOR,
+      async (rel, body) => {
+        await mkdir(dirname(join(wt, ...rel.split("/"))), { recursive: true });
+        await writeFile(join(wt, ...rel.split("/")), body, "utf8");
+      },
+    );
+    for (const r of fresh) sent[r.name] = r.hash;
   }
 
   /**

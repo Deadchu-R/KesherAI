@@ -342,6 +342,7 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
     settings: () => p.config.taskInbox,
     ...(p.draining ? { draining: p.draining } : {}),
     file: join(p.root, "task-inbox.json"),
+    geminiDir: join(p.root, "gemini-research"),
     // New-task pushes in one burst (a research report) go out as one digest after 90 s, at most one per 15 minutes.
     burstMs: 90_000,
     // The dispatcher's run results (dispatch-runs.ts), next to the queue in the data folder.
