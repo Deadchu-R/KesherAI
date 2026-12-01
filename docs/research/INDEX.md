@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261201-01 | Gemini research: daily competitor review | [r-20261201-01.md](r-20261201-01.md) |
 | r-20261130-76 | Gemini research: A Photoshop/Affinity-level picture… | [r-20261130-76.md](r-20261130-76.md) |
 | r-20261130-92 | Gemini research: Claude .mcpb desktop extensions and… | [r-20261130-92.md](r-20261130-92.md) |
 | r-20261130-73 | Gemini research: Remote MCP servers with full OAuth 2.1… | [r-20261130-73.md](r-20261130-73.md) |
