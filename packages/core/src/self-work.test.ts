@@ -330,3 +330,33 @@ test("fallback order helpers: skips tried models (with or without the main/ pref
   assert.match(modelErrorNote("m", "  boom\n  happened "), /\[model m; last error: boom happened\]/);
   assert.match(modelErrorNote(undefined, ""), /\[model default; no error text\]/);
 });
+
+test("a concurrency limit is waited out (30-90 s) and retried on the same model: no failure, no model change", async () => {
+  const root = await mkdtemp(join(tmpdir(), "kesher-sw-limit-"));
+  const repo = join(root, "repo");
+  await mkdir(join(repo, ".git"), { recursive: true });
+  let turns = 0;
+  const sleeps: number[] = [];
+  const sent: string[] = [];
+  const d = {
+    createChat: async () => "c1",
+    send: async (_id: string, text: string) => void sent.push(text),
+    state: async () => (turns++ < 2 ? { status: "error", last: "" } : { status: "idle", last: "ALL DONE: goal met" }),
+    lastError: async () => "Z.AI error: Your current concurrent conversation limit has been reached",
+    git: async (_r: string, args: string[]) => (args[0] === "rev-parse" ? { code: 0, out: "abc\n" } : { code: 0, out: "" }),
+    check: async () => ({ code: 0, out: "" }),
+    notify: async () => undefined,
+    sleep: async (ms: number) => void sleeps.push(ms),
+    fallbackModels: async () => ["other/model"],
+  } as unknown as SelfWorkDeps;
+  const sw = new SelfWork(join(root, "selfwork.json"), d);
+  await sw.start({ repo, goal: "x", modelId: "main/ghostcli/m1" });
+  await sw.settled();
+  assert.equal(sw.current?.status, "done");
+  assert.equal(sw.current?.modelId, "main/ghostcli/m1");
+  const waits = sleeps.filter((ms) => ms >= 10_000); // the limit waits (the loop's own short polls are left out)
+  assert.equal(waits.length, 2);
+  assert.ok(waits.every((ms) => ms >= 30_000 && ms <= 90_000), waits.join(","));
+  assert.ok(sent.some((t) => /service was busy/.test(t)));
+  assert.equal(sw.current?.triedModels, undefined);
+});

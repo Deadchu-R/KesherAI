@@ -6,6 +6,7 @@ import { limitsFor, rescuePrompt, RunGuard, RunWatch, stopNote, type AgentStep, 
 import { heavyGate } from "./heavy-gate.js";
 import { addWorktreeOnBranch } from "./session-worktrees.js";
 import { EXPLORE_STEPS, ExploreBudget, planFrom, withItemPlan, type GateCall } from "./explore-budget.js";
+import { isRateLimitError, limitBackoffMs } from "@kesher/providers";
 
 /**
  * Self-work: KesherAI works on a git project by itself (its own code, on the
@@ -66,6 +67,8 @@ export interface SelfWorkState {
   endedAt?: number;
   /** The last error text the model's chat ended with (what the "stopped with errors" note used to leave out). */
   lastError?: string;
+  /** Concurrency or rate limits met in a row (they wait and retry; they are not failures). */
+  limitHits?: number;
   /** Models the run already used and gave up on, in order (the first is the one it started with). */
   triedModels?: string[];
   /** What the run guard (agent-watch.ts) did: rescues and stops, newest last. */
@@ -150,6 +153,10 @@ export function nextFallbackModel(tried: readonly string[], candidates: readonly
 
 const MAX_STEPS = 80;
 const MAX_FAILURES = 3;
+/** Concurrency or rate limits in a row after which the run moves to the next model (each one waits 30-90 s first). */
+const LIMIT_SWITCH_AFTER = 3;
+/** Limits in a row after which, with no other model to move to, the limit counts as a failure (about 10 minutes of waiting). */
+const LIMIT_GIVE_UP = 9;
 /** Items a run may give up on before it stops (a long unattended run should not end at the first hard item). */
 const MAX_SKIPS = 3;
 const L_SKIP = "Skipped an item";
@@ -617,6 +624,7 @@ export class SelfWork {
     if (!r.worktree || r.skipped.length >= MAX_SKIPS) return false;
     r.skipped.push({ at: Date.now(), why: why.slice(0, 300) });
     r.failures = 0;
+    r.limitHits = 0;
     this.newItem();
     await this.d.git(r.worktree, ["reset", "--hard", "HEAD"]);
     // Keep the run's own notes (.kesher-self/plan.md): found on the PC, the plan was gone after a skip.
@@ -649,6 +657,7 @@ export class SelfWork {
     r.modelId = next;
     r.convId = convId;
     r.failures = 0;
+    r.limitHits = 0;
     await this.installGate();
     await this.save();
     await this.d.notify("🤖 Self-work changed model", `${from} stopped with errors${r.lastError ? ` (${r.lastError.slice(0, 100)})` : ""}; it goes on with ${next}.`, "#/self-work");
@@ -669,11 +678,29 @@ export class SelfWork {
         const st = await this.turn();
         if (!st) return;
         r.steps++;
+        if (st.status !== "error") r.limitHits = 0;
         if (st.status === "guard") {
           if (await this.skip(st.last)) continue;
           return await this.end("stopped", st.last);
         }
         if (st.status === "error") {
+          // A concurrency or rate limit is not a failure: wait 30-90 s and go again; after repeated limits, another model.
+          const seen = (await this.d.lastError?.(r.convId).catch(() => "")) || st.last || "";
+          if (isRateLimitError(seen) && (r.limitHits ?? 0) < LIMIT_GIVE_UP) {
+            r.limitHits = (r.limitHits ?? 0) + 1;
+            r.lastError = seen.slice(0, 300);
+            if (r.limitHits % LIMIT_SWITCH_AFTER === 0 && (await this.switchModel())) {
+              r.limitHits = 0;
+              continue;
+            }
+            await this.save();
+            await this.sleep(limitBackoffMs(r.limitHits));
+            await this.d.send(r.convId, "The service was busy (a limit on parallel chats or requests). Continue with the current item.");
+            continue;
+          }
+          // Not a limit, or limits that never ended (and no other model to move to): a real failure now.
+          if (isRateLimitError(seen)) r.failures = MAX_FAILURES - 1;
+          else r.limitHits = 0;
           r.failures++;
           if (r.failures >= MAX_FAILURES) {
             r.lastError = ((await this.d.lastError?.(r.convId).catch(() => "")) || st.last || "").slice(0, 300);

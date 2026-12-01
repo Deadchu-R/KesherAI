@@ -12,6 +12,7 @@ import type {
 } from "./provider.js";
 import { parseToolArguments } from "./tool-args.js";
 import { fetchOk, readSSE } from "./sse.js";
+import { SERIAL_PROVIDERS, providerLine } from "./rate-limit.js";
 import { ThinkSplitter } from "./think-split.js";
 import { GROUNDING_MODELS, GROUNDING_REDIRECT_HOST, groundingBody, groundingError, parseGrounding, type GroundedHit } from "./gemini-grounding.js";
 
@@ -167,6 +168,21 @@ export class OpenAICompatibleProvider implements Provider {
 
   /** @inheritDoc */
   async *chat(request: ProviderChatRequest, signal?: AbortSignal): AsyncIterable<ChatStreamEvent> {
+    // A service that limits parallel chats (GhostCLI) gets one request at a time from the whole process.
+    if (SERIAL_PROVIDERS.has(this.id)) {
+      const release = await providerLine.acquire(this.id, signal);
+      try {
+        yield* this.chatNow(request, signal);
+      } finally {
+        release();
+      }
+      return;
+    }
+    yield* this.chatNow(request, signal);
+  }
+
+  /** One chat request, streamed (see {@link chat}, which may queue it first). */
+  private async *chatNow(request: ProviderChatRequest, signal?: AbortSignal): AsyncIterable<ChatStreamEvent> {
     const res = await fetchOk(`${this.baseUrl}/chat/completions`, {
       method: "POST",
       headers: this.chatHeaders(request.messages),

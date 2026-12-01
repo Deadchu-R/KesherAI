@@ -14,6 +14,7 @@ export * from "./provider.js";
 export * from "./registry.js";
 export * from "./presets.js";
 export * from "./sse.js";
+export * from "./rate-limit.js";
 export { OpenAICompatibleProvider, openAICompatibleFactory, toOpenAIMessages, llamaCppFields, readUsage, isOwnNetworkUrl, type UsageReport } from "./openai-compatible.js";
 export { AnthropicProvider, anthropicFactory, toAnthropicMessages } from "./anthropic.js";
 export { parseToolArguments } from "./tool-args.js";
