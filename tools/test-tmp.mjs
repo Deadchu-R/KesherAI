@@ -10,12 +10,11 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { leakedNames, listNames } from "./temp-leaks.mjs";
 
 // Child processes reuse process.execArgv; make this preload's path absolute so a child started in another folder
 // (plugin hosts, workers) still finds it.
-const self = fileURLToPath(import.meta.url);
+const self = import.meta.url; // a file:// URL: --import needs a URL on Windows (d:\ is read as a scheme)
 for (let i = 0; i < process.execArgv.length; i++) if (/(^|[\\/])test-tmp\.mjs$/.test(process.execArgv[i]) && process.execArgv[i] !== self) process.execArgv[i] = self;
 
 // The real OS temp before the override: anything KesherAI-looking that appears there outside `mine` is a leak (a test that
