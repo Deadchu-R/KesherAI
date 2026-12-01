@@ -27,7 +27,7 @@ async function setup() {
   return { base, home, d, e, rec };
 }
 
-test("safe place is cleaned for good without asking; the folder stays; the ledger says so", async () => {
+test("safe place is cleaned for good without asking; the folder stays; the ledger says so", { skip: process.platform === "win32" && "fake Linux home on a Windows temp path" }, async () => {
   const { base, home, d, rec } = await setup();
   try {
     const r = await runDiskFixes([rec("pkg-cache", join(home, ".cache", "pip"))], false, d);
@@ -42,7 +42,7 @@ test("safe place is cleaned for good without asking; the folder stays; the ledge
   }
 });
 
-test("check place needs confirm, then goes to quarantine and can be undone; purge frees it after 7 days", async () => {
+test("check place needs confirm, then goes to quarantine and can be undone; purge frees it after 7 days", { skip: process.platform === "win32" && "fake Linux home on a Windows temp path" }, async () => {
   const { base, home, d, rec } = await setup();
   try {
     const nm = join(home, "proj", "node_modules");
@@ -66,7 +66,7 @@ test("check place needs confirm, then goes to quarantine and can be undone; purg
   }
 });
 
-test("safety: protected folders, never and advice recs, links and the elevated list are refused", async () => {
+test("safety: protected folders, never and advice recs, links and the elevated list are refused", { skip: process.platform === "win32" && "fake Linux home on a Windows temp path" }, async () => {
   const { base, home, d, e, rec } = await setup();
   try {
     // A rule that would match, but the guard (user folder) says no: even a doctored "safe" rec is stopped.
@@ -93,7 +93,7 @@ test("elevated script is built from known ids only, quotes paths, drops unknown 
   assert.equal(s.split("\n").length, 3);
 });
 
-test("the ledger file is one JSON object per line", async () => {
+test("the ledger file is one JSON object per line", { skip: process.platform === "win32" && "fake Linux home on a Windows temp path" }, async () => {
   const { base, home, d, rec } = await setup();
   try {
     await runDiskFixes([rec("pkg-cache", join(home, ".cache", "pip"))], false, d);
