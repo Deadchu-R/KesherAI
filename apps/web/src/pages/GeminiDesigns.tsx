@@ -34,6 +34,8 @@ export interface Proposal {
   render: "waiting" | "done" | "failed" | "no-browser";
   renderError?: string;
   task?: string;
+  /** The design task it answers (design-queue.ts): a task id or `rev-<proposal>`. */
+  taskId?: string;
 }
 
 const STATE_WORDS: Record<State, [string, string, string]> = {

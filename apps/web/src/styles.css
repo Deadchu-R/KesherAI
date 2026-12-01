@@ -5540,6 +5540,8 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .dtab-nothumb { display: flex; align-items: center; justify-content: center; font-size: 28px; }
 .dtab-main { min-width: 0; }
 .dtab-task { color: inherit; text-decoration: none; }
+.dtab-prompt { min-width: 0; }
+.dtab-prompt textarea { width: 100%; font-size: 16px; resize: vertical; }
 .ws-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
 
 /* "Best model for each job" (TaskPicksCard): a list per task; the numbers wrap under the name on a 390 px phone. */

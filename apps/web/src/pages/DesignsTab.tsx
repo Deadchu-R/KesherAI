@@ -6,9 +6,10 @@
  * Every button is a direct API call (routes/design-proposals.ts), never a chat message; the same page is in the chat.
  */
 import { useEffect, useState } from "react";
-import { DESIGN_INDEX_URL, designBucket, EXECUTOR_NAMES, nextProposalState, type DesignProposalAction, type InboxTaskView } from "@kesher/shared";
+import { DESIGN_INDEX_URL, designBucket, EXECUTOR_NAMES, manualDesignPrompt, nextProposalState, type DesignProposalAction, type InboxTaskView } from "@kesher/shared";
 import { api, withToken } from "../api";
 import { getLocale } from "../i18n";
+import { clipboardWrite } from "../clipboard";
 import { toast } from "../library";
 import type { Proposal } from "./GeminiDesigns";
 
@@ -63,6 +64,7 @@ function ProposalRow({ p, reload }: { p: Proposal; reload: () => void }) {
           <b dir="auto">{p.title}</b>
           <span className="small muted" dir="auto">{L("מסך", "Screen")}: {p.screen} · {p.kind === "change" ? L("שינוי", "Change") : L("חדש", "New")}{p.variant ? ` · ${p.variant}` : ""}</span>
           {p.note && <span className="small research-hint" dir="auto">✎ {p.note}</span>}
+          {p.taskId && <span className="small muted">{L("עונה למשימה", "Answers task")} <bdi dir="ltr">{p.taskId}</bdi></span>}
         </div>
       </div>
       {asking && <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={L("מה לשנות?", "What should change?")} aria-label={L("הערה", "Note")} />}
@@ -93,6 +95,34 @@ function TaskRow({ t }: { t: InboxTaskView }) {
 }
 
 /**
+ * The prompt to paste into a Gemini chat that has the KesherAI connector on ("take a design task from KesherAI and design
+ * it"), with a Copy button: one task, or up to three at once. The agent takes the next task with `kesher_next_design`, gets
+ * the full prompt (the screen, why, KesherAI's style and principles, the sizes, the current board) and sends the design
+ * back with `kesher_submit_design`; it then appears below as a proposal. A scheduled Gemini chat uses the research link
+ * of its agent with `/design` added (no tools needed).
+ */
+function DesignPromptCard() {
+  const [n, setN] = useState(1);
+  const prompt = manualDesignPrompt("A", n);
+  return (
+    <div className="card stack dtab-prompt">
+      <b>{L("בקשו מ-Gemini לעצב", "Ask Gemini to design")}</b>
+      <p className="small muted">{L("הדביקו בצ'אט של Gemini שהמחבר של KesherAI מחובר בו. הוא לוקח משימת עיצוב ומחזיר את העיצוב לכאן.", "Paste it into a Gemini chat that has the KesherAI connector on. It takes a design task and sends the design back here.")}</p>
+      <textarea readOnly rows={5} value={prompt} dir="auto" aria-label={L("הנחיה ל-Gemini", "Prompt for Gemini")} onFocus={(e) => e.currentTarget.select()} />
+      <div className="row wrap">
+        <label className="small row">{L("משימות", "Tasks")}
+          <select value={n} onChange={(e) => setN(Number(e.target.value))} aria-label={L("כמה משימות", "How many tasks")}>
+            {[1, 2, 3].map((x) => <option key={x} value={x}>{x}</option>)}
+          </select>
+        </label>
+        <button type="button" className="primary" onClick={() => void clipboardWrite(prompt).then(() => toast(L("הועתק", "Copied")), () => toast(L("ההעתקה נכשלה", "Copy failed")))}>⧉ {L("העתק", "Copy")}</button>
+      </div>
+      <p className="small muted">{L("הרצה מתוזמנת: הקישור של הסוכן במחקר › סוכנים, עם", "Scheduled run: the agent's link in Research › Agents, with")} <bdi dir="ltr">/design</bdi> {L("בסוף.", "added at the end.")}</p>
+    </div>
+  );
+}
+
+/**
  * The tab.
  *
  * @param p - The inbox's tasks, the proposals and a reload for the proposals.
@@ -107,6 +137,7 @@ export function DesignsTab({ tasks, proposals, reload }: { tasks: readonly Inbox
         <p className="small muted grow">{L("העיצובים נעשים על ידי מודלים אחרים; Claude רק בודק ומפרסם.", "Designs are made by other models; Claude only reviews and publishes.")}</p>
         <a className="button" href={DESIGN_INDEX_URL} target="_blank" rel="noreferrer">🌐 {L("פתח את כל המסכים", "Open all screens")}</a>
       </div>
+      <DesignPromptCard />
       <h2>{L("משימות עיצוב", "Design tasks")} ({mine.length})</h2>
       {!mine.length && <p className="muted small">{L("אין משימות עיצוב פתוחות. ＋ משימה › עיצוב.", "No open design tasks. ＋ Task › Design.")}</p>}
       {mine.map((t) => <TaskRow key={t.id} t={t} />)}

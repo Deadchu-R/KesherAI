@@ -79,7 +79,7 @@ test("scope: the Gemini address lists its three tools and refuses every other to
   assert.ok(!isHubError(made) && made.secret);
   const path = `${GEMINI_PATH}/${made.secret}`;
   const list = await rpc(hub, path, "tools/list");
-  assert.deepEqual(((list.data.result as { tools: Array<{ name: string }> }).tools).map((t) => t.name), ["kesher_submit_research", "kesher_submit_design", "kesher_next_research"]);
+  assert.deepEqual(((list.data.result as { tools: Array<{ name: string }> }).tools).map((t) => t.name), ["kesher_submit_research", "kesher_submit_design", "kesher_next_research", "kesher_next_design"]);
   for (const name of ["kesher_tasks", "kesher_add_task", "kesher_task_action", "kesher_approve", "send_task", "list_devices"]) {
     const r = await rpc(hub, path, "tools/call", { name, arguments: {} });
     assert.equal((r.data.error as { message: string }).message, "Unknown tool.", name);
@@ -297,6 +297,65 @@ test("pull address: the paths it takes, and only those", () => {
   assert.equal(agentPullPath(`/g/short/A`), undefined);
   assert.equal(agentPullPath(`/g/${s}/A/x`), undefined);
   assert.ok(isConnectorPath(`/g/${s}/A`));
+  // The design queue's address: the agent's address with /design.
+  assert.deepEqual(agentPullPath(`/g/${s}/c/design`), { secret: s, agent: "C", design: true });
+  assert.equal(agentPullPath(`/g/${s}/I/design`), undefined);
+  assert.equal(agentPullPath(`/g/${s}/A/design/x`), undefined);
+  assert.ok(isConnectorPath(`/g/${s}/A/design`));
+});
+
+// ---- design agents (design-agents.ts): kesher_next_design, the design link, submit with a task id ----
+
+const designOutbox = (over: Record<string, unknown> = {}) => outbox({ items: [], designs: [{ id: "t7", title: "KesherAI-D#t7 Chat", prompt: "Design task KesherAI-D#t7: the Chat screen" }, { id: "rev-d-1", title: "KesherAI-D#rev-d-1 Maps", prompt: "Design task KesherAI-D#rev-d-1: Maps" }], designEnding: "KesherAI design rules: --accent: #98a3ff", ...over });
+
+test("designs: kesher_next_design leases tasks per agent with the rules and how to send; a submit with task_id closes the lease and reaches the PC", async () => {
+  const { hub, store, pair } = await setup();
+  const pc = await pair("pc", "Desk");
+  const made = await hub.geminiConnector(pc.token, { action: "create" });
+  assert.ok(!isHubError(made) && made.secret);
+  const path = `${GEMINI_PATH}/${made.secret}`;
+  const next = async (args: Record<string, unknown>) => (await rpc(hub, path, "tools/call", { name: "kesher_next_design", arguments: args })).data.result as { isError?: boolean; structuredContent?: Record<string, unknown>; content: Array<{ text: string }> };
+  assert.equal((await next({ agent: "A" })).structuredContent?.idle, true);
+  await sendOutbox(hub, pc, designOutbox());
+  const a = await next({ agent: "A" });
+  assert.equal(a.structuredContent?.id, "t7");
+  assert.match(String(a.structuredContent?.prompt), /the Chat screen[\s\S]*--accent: #98a3ff[\s\S]*kesher_submit_design[\s\S]*"KesherAI-D#t7 Chat", task_id "t7", agent "A"/);
+  assert.equal((await next({ agent: "A" })).structuredContent?.id, "t7", "the same agent gets the same task again");
+  assert.equal((await next({ agent: "B" })).structuredContent?.id, "rev-d-1");
+  assert.equal((await next({ agent: "A", count: 4 })).isError, true, "at most 3 at once");
+  assert.equal((await next({ agent: "C" })).isError, true, "C is outside the 2 agents in use");
+  // Research and design leases are apart: a research pull does not touch design leases.
+  const research = (await rpc(hub, path, "tools/call", { name: "kesher_next_research", arguments: { agent: "A" } })).data.result as { structuredContent?: Record<string, unknown> };
+  assert.equal(research.structuredContent?.idle, true);
+  assert.equal((await next({ agent: "A" })).structuredContent?.id, "t7");
+
+  const send = async (args: Record<string, unknown>) => (await rpc(hub, path, "tools/call", { name: "kesher_submit_design", arguments: { title: "KesherAI-D#t7 Chat", screen: "Chat", kind: "change", notes: "n", html: "<main>שלום</main>", ...args } })).data.result as { isError?: boolean; content: Array<{ text: string }> };
+  assert.match((await send({ task_id: "t7", agent: "B" })).content[0]!.text, /leased to agent A, not B/);
+  assert.ok(!(await send({ task_id: "t7", agent: "A" })).isError);
+  assert.equal((await next({ agent: "A" })).structuredContent?.idle, true, "done is not handed out again");
+  const events = (await leaseEvents(store, pc)).filter((e) => e.queue === "design");
+  assert.deepEqual(events.filter((e) => e.event === "leased").map((e) => [e.agent, e.id]), [["A", "t7"], ["B", "rev-d-1"]]);
+  assert.deepEqual(events.filter((e) => e.event === "done").map((e) => [e.agent, e.id]), [["A", "t7"]]);
+  const parts = await Promise.all(store.queued(pc.id).filter((q) => q.kind === "research_part").map((q) => openEnvelope(JSON.parse(q.env) as SealedEnvelope, pc.keys.privateKey, pc.hubKey)));
+  const back = await unpackGeminiSubmission(parts.map((p) => (p.type === "research_part" ? p.data : "")));
+  assert.equal(back?.kind === "design" && back.value.taskId, "t7");
+});
+
+test("designs: the design link gives the text prompt (no tools), one or a batch, idle when empty", async () => {
+  const { hub, pair } = await setup();
+  const pc = await pair("pc", "Desk");
+  const made = await hub.geminiConnector(pc.token, { action: "create" });
+  assert.ok(!isHubError(made) && made.secret);
+  const idle = await pullGet(hub, `/g/${made.secret}/A/design`);
+  assert.match(idle.text, /design queue/);
+  await sendOutbox(hub, pc, designOutbox());
+  const one = await pullGet(hub, `/g/${made.secret}/A/design`);
+  assert.equal(one.status, 200);
+  assert.match(one.text, /^KESHER-DESIGN-ID: t7[\s\S]*No tool or connector is needed[\s\S]*KesherAI-D#t7 Chat[\s\S]*```html/);
+  const two = await pullGet(hub, `/g/${made.secret}/A/design?n=2`);
+  assert.match(two.text, /design batch for agent A[\s\S]*KESHER-DESIGN-ID: t7[\s\S]*==========[\s\S]*KESHER-DESIGN-ID: rev-d-1/);
+  assert.equal((await pullGet(hub, `/g/${made.secret}/B/design?n=4`)).status, 400);
+  assert.equal((await pullGet(hub, `/g/${made.secret}/B`)).text.includes("KESHER-DESIGN-ID"), false, "the research address never hands out designs");
 });
 
 test("pull address: plain text with the id line, the same lease as kesher_next_research, idle when empty, never cached", async () => {

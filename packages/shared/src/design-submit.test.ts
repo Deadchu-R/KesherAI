@@ -124,3 +124,12 @@ test("design tokens: the prompt's colours are still apps/web/src/styles.css's :r
   const root = css.slice(css.indexOf(":root {"), css.indexOf("}", css.indexOf(":root {")));
   for (const [k, v] of Object.entries(DESIGN_TOKENS)) assert.ok(root.includes(`${k}: ${v};`), `${k} changed in styles.css: update DESIGN_TOKENS`);
 });
+
+test("a design may name its task and agent (kesher_next_design); both are checked", () => {
+  const base = { title: "KesherAI-D#t7 Chat", screen: "Chat", kind: "change", html: "<main>שלום</main>", notes: "n" };
+  const ok = parseDesignSubmission({ ...base, task_id: " t7 ", agent: "b" });
+  assert.ok(ok.ok && ok.value.taskId === "t7" && ok.value.agent === "B");
+  assert.ok(parseDesignSubmission({ ...base, taskId: "t7" }).ok, "the packed form is accepted again on the PC");
+  assert.equal(parseDesignSubmission({ ...base, task_id: "a b!" }).ok, false);
+  assert.equal(parseDesignSubmission({ ...base, agent: "Z" }).ok, false);
+});

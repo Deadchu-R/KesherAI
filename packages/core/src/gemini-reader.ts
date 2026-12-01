@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { appendFile, mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
-import { agentChatLetter, agentLetters, AGENT_LIMITS, classifyCategory, findLeaks, isTaskCategory, looksFakeKey, manualBatchPrompt, parseLeaseEvents, pullUrl, randomB64url, researchKey, scheduleBatchPullPrompt, schedulePrompt, schedulePullPrompt, type ResearchOutbox, type ResearchSubmission, type TaskCategory } from "@kesher/shared";
-import { agentReports } from "./gemini-agent-chats.js";
+import { agentChatLetter, agentLetters, AGENT_LIMITS, classifyCategory, findLeaks, isTaskCategory, looksFakeKey, manualBatchPrompt, parseLeaseEvents, pullUrl, randomB64url, researchKey, scheduleBatchPullPrompt, schedulePrompt, schedulePullPrompt, type AgentPromptItem, type ResearchOutbox, type ResearchSubmission, type TaskCategory } from "@kesher/shared";
+import { agentDesigns, agentReports } from "./gemini-agent-chats.js";
 import { answeredIds, closeInQueue, requestForReport } from "./research-close.js";
 import { agentSlots, applyLeaseEvents, buildOutbox, cleanQueue, itemState, queueAct, queueOrder, QUEUE_DEFAULTS, type AgentSlot, type QueueAction, type QueueItemState, type QueueSaved, type WaitingPrompt } from "./research-queue.js";
 import { askJson } from "./ask-json.js";
@@ -201,6 +201,8 @@ interface ReaderSaved {
    * twice, and sent in the outbox's `done` so the hub closes their leases.
    */
   agentDone?: number[];
+  /** Design ids saved from an agent's chat (design-queue.ts), newest last: never saved twice, sent in the outbox's `designDone`. */
+  designDone?: string[];
   /**
    * The Gemini connector's address (`https://<hub>/mcp/gemini/<secret>`), kept on this PC (like its hub token) so the
    * research tab can show each agent's pull address. Set when the connector is made here or pasted in the research tab.
@@ -1133,6 +1135,13 @@ export interface ReaderDeps {
    * publishes the outbox again ({@link GeminiReader.researchOutbox}) if it differs from the last one.
    */
   agentsChanged?: () => void;
+  /**
+   * The design queue for the outbox (design-queue.ts `buildDesignQueue`): the design tasks and sent-back proposals, with the
+   * shared rules. Missing: the outbox holds no designs.
+   */
+  designQueue?: (o: { done: string[]; leaks: (text: string) => boolean }) => Promise<{ designs: AgentPromptItem[]; ending: string }>;
+  /** Saves a design read from an agent's chat as a proposal (the same store `kesher_submit_design` fills); true when it was saved. */
+  designFromChat?: (d: { id: string; title: string; notes: string; pages: string[] }) => Promise<boolean>;
   /** The privacy scan for the outbox (true: the text holds something private). Default: shared `findLeaks` alone. */
   leaks?: (text: string) => boolean;
 }
@@ -2513,7 +2522,9 @@ export class GeminiReader {
     if (r.held.length) this.d.log?.(`research agents: ${r.held.length} prompt(s) held back by the privacy scan`);
     // Reports read from the agents' chats: the hub closes their leases (as kesher_submit_research does).
     const done = (this.saved.agentDone ?? []).map(String);
-    return done.length ? { ...r.outbox, done } : r.outbox;
+    const designDone = this.saved.designDone ?? [];
+    const dq = await this.d.designQueue?.({ done: designDone, leaks: (t) => this.leaks(t) }).catch(() => undefined);
+    return { ...r.outbox, ...(done.length ? { done } : {}), ...(dq?.designs.length ? { designs: dq.designs, designEnding: dq.ending } : {}), ...(designDone.length ? { designDone } : {}) };
   }
 
   /**
@@ -2523,7 +2534,10 @@ export class GeminiReader {
    * @param raw - The events (checked here again).
    */
   async leaseEvents(raw: unknown): Promise<void> {
-    const events = parseLeaseEvents(raw);
+    const all = parseLeaseEvents(raw);
+    // The design queue's events (design-agents.ts) only refresh the outbox: a finished design leaves the queue.
+    if (all.some((e) => e.queue === "design" && e.event === "done")) this.d.agentsChanged?.();
+    const events = all.filter((e) => e.queue !== "design");
     if (!events.length) return;
     await this.load();
     const waiting = await this.waitingPrompts();
@@ -2658,11 +2672,19 @@ export class GeminiReader {
       // The same "done" the hub sends for kesher_submit_research: the lease leaves, the slot shows its last report.
       await this.markAgentDone(agent, r.id, req.title);
     }
+    // Designs written in the chat (the no-tools design address): saved as proposals, their ids sent as `designDone`.
+    for (const d of agentDesigns(megaText(scrub(page.text), MEGA_MAX_TEXT), labels)) {
+      if (signal.aborted) break;
+      if (this.saved.designDone?.includes(d.id) || !this.d.designFromChat) continue;
+      if (!(await this.d.designFromChat(d).catch(() => false))) continue;
+      this.saved.designDone = [...(this.saved.designDone ?? []).filter((x) => x !== d.id), d.id].slice(-AGENT_LIMITS.outboxDone);
+      made.push(d.title);
+    }
     if (made.length) {
       await this.save();
       this.d.agentsChanged?.();
     }
-    this.d.log?.(`research agent chat: ${made.length} report(s) saved`);
+    this.d.log?.(`research agent chat: ${made.length} report(s) or design(s) saved`);
     return made;
   }
 

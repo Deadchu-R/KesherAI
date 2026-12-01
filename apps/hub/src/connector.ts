@@ -15,7 +15,8 @@
  */
 import { json, readJson, SECURITY_HEADERS } from "./http.js";
 import type { Hub } from "./hub.js";
-import { handleResearchRpc, handleRpc, MCP_VERSIONS } from "./mcp.js";
+import { DESIGN_BATCH_MAX, handleResearchRpc, handleRpc, MCP_VERSIONS } from "./mcp.js";
+import { designBatchHowTo } from "../../../packages/shared/src/design-agents.js";
 import { RESEARCH_LIMITS } from "../../../packages/shared/src/research-submit.js";
 import { DESIGN_LIMITS } from "../../../packages/shared/src/design-submit.js";
 import { AGENT_LIMITS, batchCount, batchTextPrompt } from "../../../packages/shared/src/research-agents.js";
@@ -59,9 +60,12 @@ export const PULL_PATH = "/g";
  * @param path - The request's path.
  * @returns The secret and the agent letter (upper case), or undefined when the path is not one.
  */
-export function agentPullPath(path: string): { secret: string; agent: string } | undefined {
+export function agentPullPath(path: string): { secret: string; agent: string; design?: true } | undefined {
   const m = /^\/g\/([\w-]{20,100})\/([A-Ha-h])$/.exec(path) ?? /^\/mcp\/gemini\/([\w-]{20,100})\/next\/([A-Ha-h])$/.exec(path);
-  return m ? { secret: m[1]!, agent: m[2]!.toUpperCase() } : undefined;
+  if (m) return { secret: m[1]!, agent: m[2]!.toUpperCase() };
+  // The design queue's address (design-agents.ts): `/g/<secret>/<agent>/design`.
+  const d = /^\/g\/([\w-]{20,100})\/([A-Ha-h])\/design$/.exec(path);
+  return d ? { secret: d[1]!, agent: d[2]!.toUpperCase(), design: true } : undefined;
 }
 
 /** A plain-text answer of the pull address: never cached, never indexed, the hub's security headers. */
@@ -71,6 +75,8 @@ function pullText(body: string, status = 200, extra: Record<string, string> = {}
 
 /** What the pull address says when there is nothing to do (or it cannot answer now): the agent stops. */
 const PULL_IDLE = 'idle: nothing waits in KesherAI\'s research queue. Reply only "idle".';
+/** The same for the design address. */
+const DESIGN_IDLE = 'idle: nothing waits in KesherAI\'s design queue. Reply only "idle".';
 
 /**
  * `GET /g/<secret>/<agent>`: the agent's next research prompt as plain text, exactly as `kesher_next_research` leases
@@ -85,17 +91,20 @@ const PULL_IDLE = 'idle: nothing waits in KesherAI\'s research queue. Reply only
  * @param ipHash - The caller's salted IP hash.
  * @param pull - The secret and agent from the path.
  */
-async function agentPull(req: Request, hub: Hub, ipHash: string, pull: { secret: string; agent: string }): Promise<Response> {
+async function agentPull(req: Request, hub: Hub, ipHash: string, pull: { secret: string; agent: string; design?: true }): Promise<Response> {
+  const idle = pull.design ? DESIGN_IDLE : PULL_IDLE;
+  const most = pull.design ? DESIGN_BATCH_MAX : AGENT_LIMITS.batchMax;
   if (req.method !== "GET" && req.method !== "HEAD") return pullText("Only GET.", 405, { allow: "GET, HEAD" });
   const count = batchCount(new URL(req.url).searchParams.get("n") ?? undefined);
   if (!hub.limits.take(`mcp:${ipHash}`, LIMITS.mcp)) return pullText("Too many requests.", 429, { "retry-after": "30" });
   if (!(await hub.geminiVerify(pull.secret))) return pullText("Not found.", 404);
   if (req.method === "HEAD") return pullText("");
-  if (hub.paused) return pullText(PULL_IDLE);
-  if (!count) return pullText(`n must be a whole number from 1 to ${AGENT_LIMITS.batchMax}.\n\n${PULL_IDLE}`, 400);
-  const r = await hub.nextResearchBatch(pull.agent, "text", count);
-  if ("error" in r) return pullText(`${r.error}\n\n${PULL_IDLE}`, /Too many/.test(r.error) ? 429 : 400);
-  if ("idle" in r) return pullText(PULL_IDLE);
+  if (hub.paused) return pullText(idle);
+  if (!count || count > most) return pullText(`n must be a whole number from 1 to ${most}.\n\n${idle}`, 400);
+  const r = pull.design ? await hub.nextDesignBatch(pull.agent, "text", count) : await hub.nextResearchBatch(pull.agent, "text", count);
+  if ("error" in r) return pullText(`${r.error}\n\n${idle}`, /Too many/.test(r.error) ? 429 : 400);
+  if ("idle" in r) return pullText(idle);
+  if (pull.design) return pullText(r.items.length === 1 ? r.items[0]!.prompt : [designBatchHowTo(r.items.length, pull.agent, "text"), ...r.items.map((i) => i.prompt)].join("\n\n==========\n\n"));
   return pullText(batchTextPrompt(r.items, pull.agent));
 }
 

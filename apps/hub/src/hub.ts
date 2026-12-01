@@ -35,6 +35,8 @@ import {
   applyOutbox,
   pullBatch,
   closeLease,
+  closeDesignLease,
+  pullDesigns,
   agentOf,
   AGENT_LIMITS,
   OUTBOX_PARTS,
@@ -1733,7 +1735,20 @@ export class Hub {
    * @returns Where it went and whether it was delivered now (or was a repeat), or an error in words.
    */
   async submitDesign(d: DesignSubmission): Promise<GeminiSubmitResult> {
-    return this.sealToGeminiPc("design", await designKey(d), () => packDesign(d), "The design is too big even packed; use fewer inline images or send the variants in separate calls.");
+    // A design for a task (`task_id`, design-agents.ts) closes the task's lease, as a research with a research_id does.
+    let closed: { state: AgentHubState; events: LeaseEvent[] } | undefined;
+    if (d.taskId) {
+      const c = closeDesignLease(this.agentState(), d.taskId, agentOf(d.agent, AGENT_LIMITS.agentsMax), this.now());
+      if ("error" in c) return { error: c.error };
+      closed = c;
+    }
+    const r = await this.sealToGeminiPc("design", await designKey(d), () => packDesign(d), "The design is too big even packed; use fewer inline images or send the variants in separate calls.");
+    // A repeat changes nothing; each variant of one task closes the same lease again (harmless).
+    if (closed && !("error" in r) && !r.duplicate) {
+      this.saveAgentState(closed.state);
+      await this.sealLeaseEvents(closed.events);
+    }
+    return r;
   }
 
   /** Seals packed parts to the Gemini connector's PC (see {@link submitResearch}); `what` names the rate limit and audit line. */
@@ -1869,6 +1884,32 @@ export class Hub {
     this.saveAgentState(r.state);
     await this.sealLeaseEvents(r.events);
     this.audit(format === "text" ? "gemini-pull-text" : "mcp-kesher_next_research", { deviceId: row.deviceId });
+    return r.items.length ? { items: r.items } : { idle: true };
+  }
+
+  /**
+   * The Gemini connector's `kesher_next_design` (and `/g/<secret>/<agent>/design?n=`): up to `count` design tasks of the
+   * PC's outbox, leased to this agent as research prompts are ({@link nextResearchBatch}); the ones it holds come back
+   * first. Shares the research pull's rate limit (30 calls an hour, all agents); every lease change is sealed to the PC.
+   *
+   * @param agentArg - The `agent` argument (one letter of the agents in use).
+   * @param format - "text" for the plain-text address (the design is written in the chat), else the tool's prompts.
+   * @param count - How many tasks at most (checked by the caller: 1 to 5).
+   * @returns The items (at least one), `{idle: true}`, or an error in words.
+   */
+  async nextDesignBatch(agentArg: unknown, format: PullFormat, count: number): Promise<{ items: PullItem[] } | { idle: true } | { error: string }> {
+    if (this.paused) return { error: "The hub is paused." };
+    const row = this.geminiRow();
+    if (!row || !this.store.device(row.deviceId)) return { error: "The Gemini connector is not set up (KesherAI › Settings › Kesher Cloud › Connect Gemini)." };
+    const st = this.agentState();
+    const agents = st.outbox?.agents ?? AGENT_LIMITS.agentsDefault;
+    const agent = agentOf(agentArg, agents);
+    if (!agent) return { error: `agent must be one letter from A to ${String.fromCharCode(64 + agents)} (KesherAI › Tasks › Research › Agents).` };
+    if (!this.limits.take(`researchPull:${row.deviceId}`, LIMITS.researchPull)) return { error: "Too many kesher_next_design calls in an hour; try again later." };
+    const r = pullDesigns(st, agent, this.now(), count, format);
+    this.saveAgentState(r.state);
+    await this.sealLeaseEvents(r.events);
+    this.audit(format === "text" ? "gemini-design-pull-text" : "mcp-kesher_next_design", { deviceId: row.deviceId });
     return r.items.length ? { items: r.items } : { idle: true };
   }
 

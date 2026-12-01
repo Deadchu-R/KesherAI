@@ -16,8 +16,9 @@ import { randomBytes, createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { lockedPage, designKey, type DesignProposalState, type DesignSubmission } from "@kesher/shared";
+import { lockedPage, designIdOf, designKey, type DesignProposalState, type DesignSubmission } from "@kesher/shared";
 import { BOARD_WIDTH, boardHtml } from "./design-canvas.js";
+import { REVISION_PREFIX } from "./design-queue.js";
 
 /** Where a proposal stands. "changes" = Roee asked for changes (with a note). */
 export type ProposalState = DesignProposalState;
@@ -46,6 +47,8 @@ export interface DesignProposal {
   sizes?: { desktop?: { w: number; h: number }; phone?: { w: number; h: number } };
   /** The inbox task made on accept, if any. */
   task?: string;
+  /** The design task it answers (`kesher_next_design`; design-queue.ts): a task or `rev-<proposal>` id. */
+  taskId?: string;
 }
 
 /** The two widths every design is rendered at. */
@@ -126,6 +129,8 @@ export class DesignProposals {
     const list = Array.isArray(seen) ? seen.filter((k): k is string => typeof k === "string") : [];
     if (list.includes(key)) return [];
     const t = this.now();
+    // The task it answers: its `task_id`, else the id in its title (`KesherAI-D#<id> …`).
+    const taskId = d.taskId ?? designIdOf(d.title);
     const day = new Date(t).toISOString().slice(0, 10).replace(/-/g, "");
     const group = `g-${day}-${randomBytes(3).toString("hex")}`;
     const pages = [{ label: d.variants?.length ? "A" : undefined, html: d.html, notes: d.notes }, ...(d.variants ?? []).map((v) => ({ label: v.label, html: v.html, notes: v.notes ?? d.notes }))];
@@ -135,7 +140,7 @@ export class DesignProposals {
       const dir = join(this.deps.dir, id);
       await mkdir(dir, { recursive: true });
       const meta: DesignProposal = {
-        id, group, title: d.title, screen: d.screen, kind: d.kind, notes: p.notes, ...(p.label ? { variant: p.label } : {}),
+        id, group, title: d.title, screen: d.screen, kind: d.kind, notes: p.notes, ...(p.label ? { variant: p.label } : {}), ...(taskId ? { taskId } : {}),
         receivedAt: new Date(t).toISOString(), state: "new", render: "waiting",
       };
       await writeAtomic(join(dir, "page.html"), p.html);
@@ -143,6 +148,9 @@ export class DesignProposals {
       ids.push(id);
     }
     await writeAtomic(seenFile, JSON.stringify([...list, key].slice(-SEEN_KEEP)));
+    // A redo of a design sent back with a note ("rev-<proposal>") puts the old one away: the new one waits for a decision.
+    const old = taskId?.startsWith(REVISION_PREFIX) ? await this.read(taskId.slice(REVISION_PREFIX.length)).catch(() => undefined) : undefined;
+    if (old && old.state === "changes") await this.save({ ...old, state: "closed", decidedAt: new Date(t).toISOString() });
     for (const id of ids) void this.render(id);
     this.deps.notify?.("עיצוב חדש מ-Gemini · New Gemini design", `${d.title} (${ids.length})`);
     return ids;

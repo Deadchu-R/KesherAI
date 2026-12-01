@@ -8,7 +8,7 @@
  *
  * Pure: gemini-reader.ts opens the page, saves each report and marks its lease done.
  */
-import { RESEARCH_ID_LINE } from "@kesher/shared";
+import { DESIGN_ID_LINE, DESIGN_TITLE_PREFIX, RESEARCH_ID_LINE } from "@kesher/shared";
 
 /** One report found in an agent's chat. */
 export interface AgentReport {
@@ -71,4 +71,92 @@ export function agentReports(text: string, labels: ReadonlySet<string> = new Set
     if (!prev || report.length > prev.report.length) best.set(f.id, { id: f.id, title: f.title ?? prev?.title ?? `KesherAI#${f.id}`, report, at: f.from });
   }
   return [...best.values()].sort((a, b) => a.at - b.at).map(({ at: _at, ...r }) => r);
+}
+
+/** One design found in an agent's chat. */
+export interface AgentDesign {
+  /** The design task's id (the `<id>` of `KesherAI-D#<id>`, also its `task_id`). */
+  id: string;
+  /** The title line (`KesherAI-D#<id> <screen>`). */
+  title: string;
+  /** The notes written between the id line and the first page. */
+  notes: string;
+  /** Each variant's HTML page, main page first (unsanitized: the proposal store sanitizes it). */
+  pages: string[];
+}
+
+/** A design's title line: `KesherAI-D#<id> …`, maybe as a heading or in bold. */
+const DESIGN_TITLE_LINE = /^(?:#{1,6}\s*)?(?:\*\*|__)?\s*(kesherai-d#([\w-]{1,64})\b[^\n]*?)\s*(?:\*\*|__)?\s*$/i;
+/** The design id line. */
+const DESIGN_ID = new RegExp(`^[*_\`\\s]*${DESIGN_ID_LINE.replace(/[-:]/g, "\\$&")}\\s*([\\w-]{1,64})`, "i");
+/** A fenced block's start and end. */
+const FENCE = /^\s*```/;
+
+/**
+ * The designs in an agent chat's text (the no-tools design pull, `/g/<secret>/<agent>/design`): a title line
+ * `KesherAI-D#<id> …` (or the id line), notes, then one fenced ```html block per variant. A design runs until the next
+ * design or the next run's prompt. One design per id: the one with the most pages (then the longest) wins. A design with
+ * no page is not one.
+ *
+ * @param text - The chat page's text (scrubbed).
+ * @param labels - The sidebar's chat titles, lower case (a line equal to one is not a start).
+ * @returns The designs, in page order.
+ */
+export function agentDesigns(text: string, labels: ReadonlySet<string> = new Set()): AgentDesign[] {
+  const lines = text.split(/\r?\n/);
+  const found: Array<{ id: string; title?: string; notes: string[]; pages: string[]; at: number }> = [];
+  let cur: (typeof found)[number] | undefined;
+  let block: string[] | undefined;
+  /** True while a page runs without a fence (the page text shows code blocks as plain lines): it ends at `</html>`. */
+  let bare = false;
+  for (const [i, raw] of lines.entries()) {
+    const line = raw.trim();
+    if (block) {
+      if (bare ? /<\/html>/i.test(raw) : FENCE.test(raw)) {
+        if (bare) block.push(raw);
+        bare = false;
+        const html = block.join("\n").trim();
+        if (cur && /<(?:!doctype|html|body|div|main|section|style|svg)\b/i.test(html)) cur.pages.push(html);
+        block = undefined;
+      } else block.push(raw);
+      continue;
+    }
+    if (RUN_PROMPT.test(line)) {
+      cur = undefined;
+      continue;
+    }
+    const t = DESIGN_TITLE_LINE.exec(line);
+    const idm = t ? undefined : DESIGN_ID.exec(line);
+    const id = t ? t[2]! : idm?.[1];
+    if (id !== undefined && !(t && labels.has(line.toLowerCase()))) {
+      if (cur && cur.id === id) {
+        if (t && !cur.title) cur.title = t[1]!.trim();
+      } else {
+        cur = { id, ...(t ? { title: t[1]!.trim() } : {}), notes: [], pages: [], at: i };
+        found.push(cur);
+      }
+      continue;
+    }
+    if (FENCE.test(raw) && /^\s*```\s*(?:html|xml)?\s*$/i.test(raw)) {
+      block = [];
+      continue;
+    }
+    if (cur && /^<(?:!doctype html|html)\b/i.test(line)) {
+      block = [raw];
+      bare = !/<\/html>/i.test(raw);
+      if (!bare) {
+        cur.pages.push(raw.trim());
+        block = undefined;
+      }
+      continue;
+    }
+    if (cur && !cur.pages.length && line) cur.notes.push(line);
+  }
+  const best = new Map<string, (typeof found)[number]>();
+  for (const f of found) {
+    const prev = best.get(f.id);
+    const size = (x: typeof f) => x.pages.length * 1e7 + x.pages.reduce((n, p) => n + p.length, 0);
+    if (f.pages.length && (!prev || size(f) > size(prev))) best.set(f.id, { ...f, title: f.title ?? prev?.title });
+  }
+  return [...best.values()].sort((a, b) => a.at - b.at).map((f) => ({ id: f.id, title: f.title ?? `${DESIGN_TITLE_PREFIX}${f.id}`, notes: f.notes.join("\n").slice(0, 4000), pages: f.pages }));
 }

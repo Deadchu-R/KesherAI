@@ -45,6 +45,10 @@ export interface DesignSubmission {
   html: string;
   notes: string;
   variants?: DesignVariant[];
+  /** The design task it answers (`kesher_next_design`'s id; design-agents.ts): the hub closes its lease, the PC links the proposal. */
+  taskId?: string;
+  /** The agent letter that did it (only for the hub's lease check; the PC ignores it). */
+  agent?: string;
 }
 
 /** The MCP tool's input schema (JSON Schema), with the limits above. */
@@ -59,6 +63,8 @@ export const DESIGN_INPUT_SCHEMA = {
       description: `One self-contained HTML page (up to ${DESIGN_LIMITS.htmlBytes / 1024} KB with the variants): inline <style> only, no scripts, no external URLs (fonts, images and links from the web are removed; inline data:image is fine). It must work at 1280 px and at 390 px wide.`,
     },
     notes: { type: "string", description: `What the design does and why (up to ${DESIGN_LIMITS.notesChars} characters).`, maxLength: DESIGN_LIMITS.notesChars },
+    task_id: { type: "string", description: "The design task's id from kesher_next_design (also in the title \"KesherAI-D#<id> …\"). Send it with every variant so KesherAI closes the task.", maxLength: 64 },
+    agent: { type: "string", description: "The agent's letter, A to H, when the task came from kesher_next_design.", enum: ["A", "B", "C", "D", "E", "F", "G", "H"] },
     variants: {
       type: "array",
       description: `Optional: up to ${DESIGN_LIMITS.variants} more variants of the same screen, each {label, html, notes?}. Calling the tool once per variant works too.`,
@@ -349,7 +355,7 @@ export function parseDesignSubmission(x: unknown): { ok: true; value: DesignSubm
   const bad = (error: string) => ({ ok: false as const, error });
   if (!x || typeof x !== "object" || Array.isArray(x)) return bad("The arguments must be an object.");
   const a = x as Record<string, unknown>;
-  const known = new Set(["title", "screen", "kind", "html", "notes", "variants"]);
+  const known = new Set(["title", "screen", "kind", "html", "notes", "variants", "task_id", "taskId", "agent"]);
   const extra = Object.keys(a).find((k) => !known.has(k));
   if (extra) return bad(`Unknown field "${extra.slice(0, 40)}".`);
   if (typeof a.title !== "string" || !line(a.title)) return bad("title is needed (a short text).");
@@ -364,6 +370,9 @@ export function parseDesignSubmission(x: unknown): { ok: true; value: DesignSubm
   const variantsIn = a.variants === undefined ? [] : a.variants;
   if (!Array.isArray(variantsIn)) return bad("variants must be a list of {label, html, notes?}.");
   if (variantsIn.length > DESIGN_LIMITS.variants) return bad(`At most ${DESIGN_LIMITS.variants} variants in one call; call again for more.`);
+  const rawTask = a.task_id ?? a.taskId;
+  if (rawTask !== undefined && (typeof rawTask !== "string" || !/^[\w-]{1,64}$/.test(rawTask.trim()))) return bad("task_id must be the id kesher_next_design gave (letters, digits, - and _).");
+  if (a.agent !== undefined && (typeof a.agent !== "string" || !/^[A-Ha-h]$/.test(a.agent.trim()))) return bad("agent must be one letter from A to H.");
   const removed: SanitizeReport = { scripts: 0, embeds: 0, handlers: 0, remote: 0, tags: 0 };
   const add = (r: SanitizeReport) => { for (const k of Object.keys(removed) as Array<keyof SanitizeReport>) removed[k] += r[k]; };
   const variants: DesignVariant[] = [];
@@ -388,7 +397,7 @@ export function parseDesignSubmission(x: unknown): { ok: true; value: DesignSubm
   return {
     ok: true,
     removed,
-    value: { title: line(a.title), screen: line(a.screen), kind: a.kind, html: main.html, notes: a.notes.replace(CONTROL, " ").trim(), ...(variants.length ? { variants } : {}) },
+    value: { title: line(a.title), screen: line(a.screen), kind: a.kind, html: main.html, notes: a.notes.replace(CONTROL, " ").trim(), ...(variants.length ? { variants } : {}), ...(typeof rawTask === "string" ? { taskId: rawTask.trim() } : {}), ...(typeof a.agent === "string" ? { agent: a.agent.trim().toUpperCase() } : {}) },
   };
 }
 

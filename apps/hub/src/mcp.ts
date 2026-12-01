@@ -10,6 +10,7 @@
 import { CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, mapConnectorText, redactLeaks, type ConnectorAnswer } from "../../../packages/shared/src/hub.js";
 import { parseResearchCall, RESEARCH_INPUT_SCHEMA, type ResearchSubmission } from "../../../packages/shared/src/research-submit.js";
 import { AGENT_LIMITS, batchCount, batchHowTo } from "../../../packages/shared/src/research-agents.js";
+import { designBatchHowTo } from "../../../packages/shared/src/design-agents.js";
 import { DESIGN_INPUT_SCHEMA, parseDesignSubmission, removedWords } from "../../../packages/shared/src/design-submit.js";
 import { agentsText, approvalsText, quotasText, taskText, tasksText } from "../../../packages/shared/src/connector-text.js";
 import { MCP_APP_MIME, VIEW_URIS, VIEWS } from "./connector-views.js";
@@ -371,6 +372,9 @@ export async function handleRpc(hub: Hub, msg: unknown, hubUrl: string, grantId:
 
 // ---- the Gemini connector: submit-only tools and the research agents' pull, nothing else (docs/GEMINI_MCP.md) ----
 
+/** The most design tasks one `kesher_next_design` call may take (each prompt carries the full rules). */
+export const DESIGN_BATCH_MAX = 3;
+
 /**
  * The Gemini connector's tools: send research, send a screen design, and the research agents' pull of their next
  * prompt (only prompt texts the PC chose to share). Its address cannot list, read, run or approve anything else.
@@ -410,6 +414,23 @@ export const RESEARCH_TOOLS = [
     // reservation is only the queue's bookkeeping. Marked read-only so Gemini's scheduled runs need no tap for it.
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
+  {
+    name: "kesher_next_design",
+    title: "Get the next design task from KesherAI",
+    description:
+      "For a Gemini chat that designs KesherAI's screens: returns the next design task from the owner's KesherAI queue as {id, title, prompt}, reserved for this agent for a few hours, or {idle: true} when nothing waits. The prompt holds the screen, what to change and why, KesherAI's real style (colours, fonts, radii, spacing), its design principles, the phone (390 px) and desktop sizes, RTL Hebrew, the in-chat view, and a link to the current board's picture. Design it fully following those rules, then call kesher_submit_design once per variant with the title exactly as given (it starts \"KesherAI-D#<id>\") and its task_id and agent. With count (2 or 3) it returns a batch as {items: [{id, title, prompt}, …]}. Calling again gives the same reserved tasks back. On idle, reply only \"idle\".",
+    inputSchema: {
+      type: "object",
+      properties: {
+        agent: { type: "string", description: "This agent's letter, A to H.", enum: ["A", "B", "C", "D", "E", "F", "G", "H"] },
+        count: { type: "integer", description: `Optional: how many design tasks to get at once (1 to ${DESIGN_BATCH_MAX}, default 1).`, minimum: 1, maximum: DESIGN_BATCH_MAX },
+      },
+      required: ["agent"],
+      additionalProperties: false,
+    },
+    // Like kesher_next_research: the same agent gets the same tasks again until it submits; the lease is only bookkeeping.
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
 ] as const;
 
 /** The OAuth scope each Gemini connector tool needs (oauth.ts `GEMINI_SCOPES`). */
@@ -417,6 +438,8 @@ export const RESEARCH_TOOL_SCOPE: Record<(typeof RESEARCH_TOOLS)[number]["name"]
   kesher_submit_research: "research:submit",
   kesher_next_research: "research:pull",
   kesher_submit_design: "design:submit",
+  // The same scope as submitting: connections made before this tool existed already hold it (no new sign-in).
+  kesher_next_design: "design:submit",
 };
 
 /**
@@ -445,7 +468,7 @@ export async function handleResearchRpc(hub: Hub, msg: unknown, scopes: Readonly
         protocolVersion: (MCP_VERSIONS as readonly string[]).includes(asked) ? asked : MCP_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "kesher-research", title: "KesherAI research inbox", version: "1.0.0" },
-        instructions: "KesherAI's research and design inbox. When a research is done, call kesher_submit_research once with the title, the whole report, the sources and the tasks. For a screen design, call kesher_submit_design once per variant with one self-contained HTML page. A research agent calls kesher_next_research with its letter, researches the prompt it gets and submits it with its research_id. Nothing else is possible here.",
+        instructions: "KesherAI's research and design inbox. When a research is done, call kesher_submit_research once with the title, the whole report, the sources and the tasks. For a screen design, call kesher_submit_design once per variant with one self-contained HTML page; a design agent first calls kesher_next_design with its letter and sends the design back with the task_id it got. A research agent calls kesher_next_research with its letter, researches the prompt it gets and submits it with its research_id. Nothing else is possible here.",
       });
     }
     case "ping":
@@ -453,7 +476,7 @@ export async function handleResearchRpc(hub: Hub, msg: unknown, scopes: Readonly
     case "tools/list":
       return ok({ tools: RESEARCH_TOOLS.filter((t) => scopes.has(RESEARCH_TOOL_SCOPE[t.name])) });
     case "tools/call": {
-      if (params.name !== "kesher_submit_research" && params.name !== "kesher_submit_design" && params.name !== "kesher_next_research") return rpcError(id, -32602, "Unknown tool.");
+      if (params.name !== "kesher_submit_research" && params.name !== "kesher_submit_design" && params.name !== "kesher_next_research" && params.name !== "kesher_next_design") return rpcError(id, -32602, "Unknown tool.");
       if (!scopes.has(RESEARCH_TOOL_SCOPE[params.name])) return rpcError(id, -32602, "Unknown tool.");
       if (hub.paused) return ok(toolError("The hub is paused (hub page › Settings)."));
       if (params.name === "kesher_next_research") {
@@ -469,6 +492,20 @@ export async function handleResearchRpc(hub: Hub, msg: unknown, scopes: Readonly
         // A single pull keeps its old shape (id, title, prompt at the top); a batch (count above 1) lists items.
         if (count === 1) return ok(toolResult({ ...items[0]!, text: `Research "${items[0]!.title}" (research_id ${items[0]!.id}), reserved for you until ${items[0]!.until}. Do it now, then submit it with kesher_submit_research.` }));
         return ok(toolResult({ items, text: `${batchHowTo(items.length, String(a.agent).trim().toUpperCase(), "tool")} Reserved for you until ${items[0]!.until}.` }));
+      }
+      if (params.name === "kesher_next_design") {
+        const a = (params.arguments ?? {}) as Record<string, unknown>;
+        const extra = Object.keys(a).find((k) => k !== "agent" && k !== "count");
+        if (extra) return ok(toolError(`Unknown field "${extra.slice(0, 40)}".`));
+        const count = batchCount(a.count);
+        if (!count || count > DESIGN_BATCH_MAX) return ok(toolError(`count must be a whole number from 1 to ${DESIGN_BATCH_MAX}.`));
+        const r = await hub.nextDesignBatch(a.agent, "tool", count);
+        if ("error" in r) return ok(toolError(r.error));
+        if ("idle" in r) return ok(toolResult({ idle: true, text: "idle: nothing waits in KesherAI's design queue. Reply only \"idle\"." }));
+        const items = r.items.map((i) => ({ id: i.id, title: i.title, prompt: i.prompt, until: new Date(i.until).toISOString() }));
+        const agent = String(a.agent).trim().toUpperCase();
+        if (count === 1) return ok(toolResult({ ...items[0]!, text: `Design task "${items[0]!.title}" (task_id ${items[0]!.id}), reserved for you until ${items[0]!.until}. Design it now, then send it with kesher_submit_design (task_id "${items[0]!.id}", agent "${agent}").` }));
+        return ok(toolResult({ items, text: `${designBatchHowTo(items.length, agent, "tool")} Reserved for you until ${items[0]!.until}.` }));
       }
       if (params.name === "kesher_submit_design") {
         const d = parseDesignSubmission(params.arguments ?? {});

@@ -87,6 +87,25 @@ Code: packages/shared/src/design-submit.ts (schema, sanitizer, packing, prompt),
 apps/web/src/pages/GeminiDesigns.tsx. Boards: tools/design/scenarios/gemini-designs.json. The hub must be deployed
 again for the new tool to appear in Gemini (if "Available actions" still shows one tool, refresh the connector in Gemini's settings).
 
+## Design agents (Gemini takes a design task from KesherAI, Roee 1.12)
+
+The design half of the research agents (shared `design-agents.ts`, core `design-queue.ts`). Same outbox, own leases.
+- **Queue** (the PC builds it, privacy-scanned, into the outbox's `designs` + `designEnding`): designs sent back with a note
+  (state `changes`, id `rev-<proposal>`), then inbox tasks of kind `design` (waiting or queued), in category order. A task with a
+  proposal waiting or approved is not offered again. A new screen without a board is not a source yet (open item).
+- **`kesher_next_design({agent, count 1-3})`** (readOnly, idempotent; scope `design:submit`, so older Gemini connections keep
+  working): leases tasks like research (3 hours; the same agent gets the same tasks again; expired leases return). Each prompt:
+  the screen and what to change, why, the owner's note, the current board picture (public `boards.json`, read once an hour),
+  then the rules: KesherAI's `:root` tokens, fonts, radii and spacing (generated: `node tools/gen-design-style.mjs` from
+  `styles.css`), `docs/DESIGN_PRINCIPLES.md` (generated into the same file; a test fails when stale), 390 px phone and 1280 px
+  desktop, RTL Hebrew, the in-chat view (`id="in-chat"` section), the page rules, and how to send it back.
+- **`kesher_submit_design`** takes `task_id` and `agent` (title starts `KesherAI-D#<id>`): the hub closes the lease; the PC
+  links the proposal to the task (`taskId`) and shows it in 🎨 עיצובים as pending review; a redo (`rev-…`) closes the old one.
+- **No-tools link**: `/g/<secret>/<A..H>/design[?n=1-3]` (text). The agent writes the title line, `KESHER-DESIGN-ID:` line,
+  notes and one ```html block per variant in a chat titled `KesherAI design <letter>` (or `agent`); the Gemini reader saves it as
+  a proposal and sends the id in `designDone`.
+- The Designs tab shows the prompt to paste ("take a design task from KesherAI and design it") with a Copy button.
+
 ## Research agents (Gemini scheduled chats pull from KesherAI's queue, Roee 30.11)
 
 Up to 8 recurring Gemini scheduled actions ("KesherAI agent A" … "H", 4 by default) do the research with no input

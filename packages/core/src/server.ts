@@ -118,6 +118,7 @@ import { speechModelsOnComputer } from "./routes/speech.js";
 import { buildTravel, type PageRead } from "./travel/index.js";
 import { GeminiReader, readerTools } from "./gemini-reader.js";
 import { DesignProposals, playwrightShooter } from "./design-proposals.js";
+import { boardsReader, buildDesignQueue, chatDesignSubmission } from "./design-queue.js";
 import { findDesignRepo } from "./design-render.js";
 import { engineAsk } from "./tool-router.js";
 import { ChatTimers } from "./chat-timers.js";
@@ -852,6 +853,12 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   });
   // The Gemini research reader (gemini-reader.ts): reads the scheduled research chats of the signed-in Gemini page in a hidden
   // tab of the built-in browser, every few hours. Off until the user turns it on; the small jobs use the CPU pool first.
+  // The public boards' index (boards.json), read at most once an hour, for the current board's picture in design prompts.
+  const readBoards = boardsReader(async (url) => {
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) throw new Error(`boards.json: ${res.status}`);
+    return res.json() as Promise<unknown>;
+  });
   const geminiReader = new GeminiReader({
     file: join(paths.root, "gemini-reader.json"),
     dataDir: paths.root,
@@ -887,6 +894,14 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     // The research agents' outbox (docs/GEMINI_MCP.md, "Research agents"): published again when the queue changes, and
     // every prompt passes the privacy scan (with this computer's names and the "never send" list) before it goes.
     agentsChanged: () => void services.hub?.pushResearchOutbox().catch(() => undefined),
+    // The design queue (design-queue.ts): design tasks and designs sent back with a note, shared with the same outbox.
+    designQueue: async ({ done, leaks }) => buildDesignQueue({ tasks: await taskInbox.list(), proposals: (await services.designProposals?.list()) ?? [], boards: await readBoards(), leaks, done }),
+    designFromChat: async (d) => {
+      const sub = chatDesignSubmission(d);
+      if (!sub || !services.designProposals) return false;
+      await services.designProposals.add(sub);
+      return true;
+    },
     leaks: (text) => findLeaks(text, privacyContext().ctx).some((h) => !(h.kind === "key" && looksFakeKey(text.slice(h.start, h.end)))),
     log: (line) => console.info(`[gemini-reader] ${line}`),
   });
@@ -1124,7 +1139,12 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     // A research result Gemini sent through the hub's submit-only connector: the reader's own save pipeline.
     research: (sub) => geminiReader.submitted(sub),
     // A screen design Gemini sent (kesher_submit_design): saved under design-proposals/ and rendered for review.
-    design: async (d) => services.designProposals?.add(d),
+    design: async (d) => {
+      const ids = await services.designProposals?.add(d);
+      // The design left the queue (a task's proposal waits for a decision): the outbox is published again.
+      if (ids?.length) void services.hub?.pushResearchOutbox().catch(() => undefined);
+      return ids;
+    },
     // The research agents: the outbox the hub hands out, and its lease events back (gemini-reader.ts).
     researchAgents: { outbox: () => geminiReader.researchOutbox(), leases: (events) => geminiReader.leaseEvents(events) },
     addTask: (t) => taskInbox.add(t.executor === "gemini" ? { ...t, kind: "research" } : t),
