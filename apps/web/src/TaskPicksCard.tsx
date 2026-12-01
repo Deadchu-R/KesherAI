@@ -37,7 +37,7 @@ export function TaskPicksCard() {
   if (!v) return null;
   return (
     <section className="card stack task-picks" aria-label={L("המודל הטוב לכל משימה", "Best model for each job")}>
-      <h3>{L("המודל הטוב לכל משימה במחשב הזה", "The best model for each job on this computer")}</h3>
+      <h2>{L("המודל הטוב לכל משימה במחשב הזה", "The best model for each job on this computer")}</h2>
       <p className="small muted">{v.vramGb > 0 ? L(`כרטיס מסך ${v.vramGb} GB, זיכרון ${v.ramGb} GB. ההמלצות נכנסות כולן בזיכרון הכרטיס, כדי שלא יאטו.`, `Graphics card ${v.vramGb} GB, memory ${v.ramGb} GB. Picks fit entirely in the card's memory so they do not slow down.`) : L("אין כרטיס מסך: ההמלצות רצות על המעבד ויהיו איטיות.", "No graphics card: picks run on the processor and will be slow.")}</p>
       {v.tasks.map((t) => (
         <div key={t.task} className="stack">
