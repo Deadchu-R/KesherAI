@@ -284,6 +284,6 @@ export function sliceFor(c: LeadContext, route: LeadRoute): string {
 }
 
 /** The task a design request becomes: a title the design doc allows and a goal in the Designs tab's own words. */
-export function designTitle(text: string): string {
+export function leadDesignTitle(text: string): string {
   return shortTitle(`עיצוב: ${text.replace(/^(?:עצב|תעצב|עיצוב|design|redesign)\s*/i, "").trim() || text.trim()}`, LEAD_LIMITS.designTitleChars);
 }

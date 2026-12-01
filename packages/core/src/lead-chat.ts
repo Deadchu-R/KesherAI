@@ -23,7 +23,7 @@ import {
   classifyLead,
   companionCommandOf,
   designTaskGoal,
-  designTitle,
+  leadDesignTitle,
   findLeaks,
   hasHebrewLetters,
   pickCodeExecutor,
@@ -153,7 +153,7 @@ export class LeadDesk {
 
   /** Design: a design task for the Designs tab (the board's title is at most 160 characters). */
   private design(ask: TaskChatAsk, text: string, he: boolean): TaskChatAnswer {
-    const title = designTitle(text);
+    const title = leadDesignTitle(text);
     const what = title.replace(/^עיצוב:\s*/, "");
     return this.propose(ask, "design", he ? "אוסיף משימת עיצוב ללשונית העיצובים. אשרו." : "I will add a design task to the Designs tab. Confirm.", { op: "add", title, goal: designTaskGoal({ screen: shortTitle(what, 80), change: text, refs: "" }), executor: "auto", kind: "design" }, he ? "לשונית העיצובים" : "Designs tab", "#/design");
   }

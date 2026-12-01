@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ChatBoardTask } from "./hub-task-chat.js";
-import { LEAD_LIMITS, buildLeadContext, claudeGuard, classifyLead, companionCommandOf, designTitle, pickCodeExecutor, sizeOfRequest, sliceFor, type LeadRoute } from "./lead-chat.js";
+import { LEAD_LIMITS, buildLeadContext, claudeGuard, classifyLead, companionCommandOf, leadDesignTitle, pickCodeExecutor, sizeOfRequest, sliceFor, type LeadRoute } from "./lead-chat.js";
 
 const NOW = 1_000_000;
 
@@ -111,8 +111,8 @@ test("context slice: a route gets only its part, under the slice cap", () => {
 });
 
 test("design title: at most 160 characters, Hebrew prefix, the verb dropped", () => {
-  assert.equal(designTitle("עצב מסך הגדרות"), "עיצוב: מסך הגדרות");
-  const t = designTitle(`design ${"word ".repeat(80)}`);
+  assert.equal(leadDesignTitle("עצב מסך הגדרות"), "עיצוב: מסך הגדרות");
+  const t = leadDesignTitle(`design ${"word ".repeat(80)}`);
   assert.ok(t.length <= LEAD_LIMITS.designTitleChars, String(t.length));
   assert.ok(t.startsWith("עיצוב: "));
 });
