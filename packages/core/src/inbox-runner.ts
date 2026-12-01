@@ -446,6 +446,7 @@ export class TaskInbox {
   private readonly messageAsks = new Map<string, { ask: InboxRunAsk; info: MessageAskInfo; done: (a: "allow" | "deny" | "timeout") => void }>();
   private saving: Promise<void> = Promise.resolve();
   private syncing?: Promise<void>;
+  private syncingSince = 0;
   /** The free-Gemini research loop (one task at a time) and the stop for its current model call. */
   private geminiRun?: Promise<void>;
   /** Tasks the user stopped while they ran: their end is final (no automatic retry). */
@@ -1507,10 +1508,34 @@ export class TaskInbox {
   sync(): Promise<void> {
     void this.probeRelays().catch(() => undefined);
     void this.readAgQuota().catch(() => undefined);
-    this.syncing ??= this.doSync().finally(() => {
-      this.syncing = undefined;
+    return this.exclusive(() => this.doSync());
+  }
+
+  /**
+   * Runs one sync or loop look in the shared slot (they never overlap). A look stuck for over {@link STALE_SYNC_MS}
+   * (a git fetch or a network read that never answers) is let go, so the next timer tick starts a fresh one instead of
+   * returning the stuck promise for the rest of the night.
+   *
+   * @param work - The look.
+   */
+  private exclusive(work: () => Promise<void>): Promise<void> {
+    if (this.syncing && this.now() - this.syncingSince > STALE_SYNC_MS) this.syncing = undefined;
+    if (this.syncing) return this.syncing;
+    this.syncingSince = this.now();
+    const mine: Promise<void> = work().finally(() => {
+      if (this.syncing === mine) this.syncing = undefined;
     });
-    return this.syncing;
+    this.syncing = mine;
+    return mine;
+  }
+
+  /** Wakes every executor's pump (each one picks the runnable tasks and skips those waiting for a Run tap or a quota). */
+  private wakePumps(): void {
+    void this.pumpGemini().catch(() => undefined);
+    void this.pumpOpencode().catch(() => undefined);
+    void this.pumpGhostcli().catch(() => undefined);
+    void this.pumpClaude().catch(() => undefined);
+    void this.pump().catch(() => undefined);
   }
 
   /**
@@ -1580,19 +1605,19 @@ export class TaskInbox {
         else await this.enqueue(parsed.spec);
       }
     }
-    await this.closeReplaced();
-    await this.followBoard();
-    await this.syncStanding().catch(() => undefined);
-    await this.publishDoneResearch().catch(() => undefined);
-    await this.loopWork().catch(() => undefined);
-    for (const t of this.saved.tasks) if (isEnded(t.status) && !t.resultWritten && t.from !== "hub") await this.writeResult(t).catch(() => undefined);
-    await this.quotaFailover().catch(() => undefined);
-    await this.save();
-    void this.pumpGemini().catch(() => undefined);
-    void this.pumpOpencode().catch(() => undefined);
-    void this.pumpGhostcli().catch(() => undefined);
-    void this.pumpClaude().catch(() => undefined);
-    void this.pump().catch(() => undefined);
+    // The pumps wake even when a step above throws (a failing step used to end the look and every task kept waiting).
+    try {
+      await this.closeReplaced();
+      await this.followBoard();
+      await this.syncStanding().catch(() => undefined);
+      await this.publishDoneResearch().catch(() => undefined);
+      await this.loopWork().catch(() => undefined);
+      for (const t of this.saved.tasks) if (isEnded(t.status) && !t.resultWritten && t.from !== "hub") await this.writeResult(t).catch(() => undefined);
+      await this.quotaFailover().catch(() => undefined);
+      await this.save();
+    } finally {
+      this.wakePumps();
+    }
   }
 
   /**
@@ -2076,11 +2101,16 @@ export class TaskInbox {
     await this.load();
     const s = this.s;
     if (!s.enabled || s.paused || !s.repo) return;
+    // A task goes again after a 429 (the next model), but a few tries per pass at most: one that stays waiting (its quota
+    // is out, nothing could start) must not be picked again and again (a tight loop that never ended and kept every
+    // later tick, and every task behind it, out).
+    const tried = new TryCounter(MAX_TRIES_PER_PASS);
     for (;;) {
       // A task its plan's limit cut off goes again by itself once the limit is over (opencodeBlocked holds it until then).
       if (this.dc.on) await this.refreshOrder().catch(() => undefined);
-      const t = this.pickNext((x) => x.runBy === "opencode" && (x.status === "waiting" || x.status === "deferred-quota"));
+      const t = this.pickNext((x) => x.runBy === "opencode" && (x.status === "waiting" || x.status === "deferred-quota") && !tried.spent(x.id));
       if (!t) return;
+      tried.add(t.id);
       if (await this.drainNote(t)) return;
       // A heavy task without sensitive content goes to GhostCLI while it answers ("Heavy tasks to GhostCLI"): it becomes
       // a GhostCLI task, counted and limited there, never on OpenCode Go's counters.
@@ -2135,10 +2165,12 @@ export class TaskInbox {
     await this.load();
     const s = this.s;
     if (!s.enabled || s.paused || !s.repo) return;
+    const tried = new TryCounter(MAX_TRIES_PER_PASS); // a few tries per task per pass (see doOpencode)
     for (;;) {
       if (this.dc.on) await this.refreshOrder().catch(() => undefined);
-      const t = this.pickNext((x) => x.runBy === "ghostcli" && (x.status === "waiting" || x.status === "deferred-quota") && !(x.status === "deferred-quota" && (x.retryAt ?? 0) > this.now()));
+      const t = this.pickNext((x) => x.runBy === "ghostcli" && (x.status === "waiting" || x.status === "deferred-quota") && !(x.status === "deferred-quota" && (x.retryAt ?? 0) > this.now()) && !tried.spent(x.id));
       if (!t) return;
+      tried.add(t.id);
       if (await this.drainNote(t)) return;
       const no = this.ghostcliBlocked() ?? (t.kind === "research" && !this.d.research?.viaModel ? "GhostCLI research is not available here." : undefined);
       if (no) {
@@ -4101,19 +4133,16 @@ export class TaskInbox {
    * the lines move. Cheap when nothing is due (the research import itself waits 30 minutes between fetches).
    */
   loopTick(): Promise<void> {
-    this.syncing ??= (async () => {
-      await this.load();
-      await this.loopWork();
-      await this.quotaFailover().catch(() => undefined);
-      await this.save();
-      void this.pumpOpencode().catch(() => undefined);
-      void this.pumpGhostcli().catch(() => undefined);
-      void this.pumpClaude().catch(() => undefined);
-      void this.pump().catch(() => undefined);
-    })().finally(() => {
-      this.syncing = undefined;
+    return this.exclusive(async () => {
+      try {
+        await this.load();
+        await this.loopWork();
+        await this.quotaFailover().catch(() => undefined);
+        await this.save();
+      } finally {
+        this.wakePumps();
+      }
     });
-    return this.syncing;
   }
 
   /**
@@ -4636,6 +4665,30 @@ const researchQuestion = (t: Pick<InboxTaskSpec, "title" | "goal" | "acceptance"
 /** "HH:MM UTC" of a time, for notes written on the PC (the pages show their own local time from the number). */
 const hhmmUtc = (ms: number): string => `${new Date(ms).toISOString().slice(11, 16)} UTC`;
 const modelLabel = (model: string): string => `${relayProviderOf(model)?.name ?? freeProviderOf(model)?.name ?? "OpenCode Go"} · ${opencodeModelName(model).replace(/^ghostcli\//, "")}`;
+
+/** A sync or loop look in flight longer than this is considered stuck and let go (its pumps are woken by the next tick). */
+const STALE_SYNC_MS = 10 * 60_000;
+
+/** How many times one pump pass may pick the same task (a 429 sends it on to the next model, which is a new try). */
+const MAX_TRIES_PER_PASS = 8;
+
+/** Counts how often a pass picked each task, so one that cannot start stops being picked and the others get their turn. */
+export class TryCounter {
+  private readonly n = new Map<string, number>();
+
+  /** @param max - The tries one task may have in a pass. */
+  constructor(private readonly max: number) {}
+
+  /** Counts one try of a task. @param id - The task id. */
+  add(id: string): void {
+    this.n.set(id, (this.n.get(id) ?? 0) + 1);
+  }
+
+  /** Whether the task has used all its tries. @param id - The task id. */
+  spent(id: string): boolean {
+    return (this.n.get(id) ?? 0) >= this.max;
+  }
+}
 
 export const OPENCODE_LIMIT_MS = 5 * 3_600_000;
 
