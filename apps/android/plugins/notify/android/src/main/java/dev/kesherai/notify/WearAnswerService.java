@@ -20,8 +20,12 @@ import java.nio.charset.StandardCharsets;
 public class WearAnswerService extends WearableListenerService {
     @Override
     public void onMessageReceived(MessageEvent event) {
-        if (!WearBridge.ANSWER.equals(event.getPath())) return;
         Context app = getApplicationContext();
+        if (WearBridge.SEEN.equals(event.getPath())) {
+            WearBridge.ack(app);
+            return;
+        }
+        if (!WearBridge.ANSWER.equals(event.getPath())) return;
         String id;
         String path;
         try {

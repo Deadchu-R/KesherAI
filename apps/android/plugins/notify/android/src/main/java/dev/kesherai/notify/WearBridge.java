@@ -2,7 +2,6 @@ package dev.kesherai.notify;
 
 import android.content.Context;
 
-import com.google.android.gms.wearable.CapabilityClient;
 import com.google.android.gms.wearable.Wearable;
 
 import org.json.JSONArray;
@@ -28,17 +27,28 @@ final class WearBridge {
     static final String CLEAR = "/kesher/approval/clear";
     static final String ANSWER = "/kesher/answer";
     static final String ANSWERED = "/kesher/answered";
-    /** The capability the watch app declares (apps/android/wear res/values/wear.xml). */
-    private static final String WATCH_APP = "kesher_wear_approvals";
 
     /** The answer paths each open card (by ask id) allows. */
     private static final Map<String, Set<String>> open = new ConcurrentHashMap<>();
-    /** Whether a watch with the app was seen the last time we looked (refreshed on every card). */
-    private static volatile boolean watchApp = false;
+    /** The watch app's "card shown" message ({id}); it proves the app is alive and showing cards. */
+    static final String SEEN = "/kesher/answer/seen";
+    /** How long an acknowledged card keeps the watch app trusted (24 h); same rule as watch-card.ts. */
+    private static final long ACK_TTL_MS = 24L * 60 * 60 * 1000;
 
-    /** Whether the last look found a watch with the KesherAI watch app (the notification then stays off the watch). */
-    static boolean watchAppKnown() {
-        return watchApp;
+    /** Remembers that the watch app showed a card just now. */
+    static void ack(Context c) {
+        Prefs.of(c).edit().putLong("wearAck", System.currentTimeMillis()).apply();
+    }
+
+    /**
+     * Whether the app's card replaces the bridged notification for one ask (so the phone's note is local only).
+     * Everything else bridges to the watch. Mirrors cardReplacesBridge in packages/core/src/watch-card.ts.
+     *
+     * @param hasCard - The notification carries a watch card.
+     */
+    static boolean cardReplacesBridge(Context c, boolean hasCard) {
+        long age = System.currentTimeMillis() - Prefs.of(c).getLong("wearAck", 0);
+        return hasCard && Prefs.of(c).getLong("wearAck", 0) > 0 && age >= 0 && age <= ACK_TTL_MS;
     }
 
     /**
@@ -59,9 +69,6 @@ final class WearBridge {
         if (paths.isEmpty()) return;
         open.put(id, paths);
         send(c, CARD, card.toString().getBytes(StandardCharsets.UTF_8));
-        Wearable.getCapabilityClient(c).getCapability(WATCH_APP, CapabilityClient.FILTER_REACHABLE)
-            .addOnSuccessListener(info -> watchApp = !info.getNodes().isEmpty())
-            .addOnFailureListener(e -> watchApp = false);
     }
 
     /** Removes an ask's card from the watch (answered or ended elsewhere). */

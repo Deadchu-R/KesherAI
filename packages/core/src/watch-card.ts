@@ -79,3 +79,22 @@ export function watchCardOf(m: PhoneMessage, now = Date.now()): WatchCard | unde
   const q = (m.q ?? "").slice(0, 120);
   return { v: 1, id: m.id, title: (m.title ?? "KesherAI").slice(0, 60), ...(q ? { q } : {}), risk: high ? "high" : "normal", ...(m.ttl ? { expiresAt: now + m.ttl } : {}), buttons };
 }
+
+/** How long a card the watch app acknowledged keeps it trusted to show the next ones (24 h). */
+export const WATCH_ACK_TTL_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Whether the phone's own (bridged) notification stays off the watch for one ask card. Every phone-worthy
+ * notification bridges to the watch, except when the KesherAI watch app acknowledged a card within the last 24 h: then
+ * the app's card replaces the bridged note for that card only. A watch app that is merely installed (never seen
+ * showing a card) is not enough, since a card that was never shown would leave the watch with nothing.
+ * The phone app (apps/android WearBridge.cardReplacesBridge) applies the same rule.
+ *
+ * @param hasCard - The notification carries a watch card (an ask with buttons).
+ * @param lastAckAt - When the watch app last acknowledged a card (ms since 1970); 0 or less: never.
+ * @param now - The time (ms).
+ * @returns True to keep the bridged notification off the watch (`setLocalOnly`); false to let it bridge.
+ */
+export function cardReplacesBridge(hasCard: boolean, lastAckAt: number, now = Date.now()): boolean {
+  return hasCard && lastAckAt > 0 && now - lastAckAt >= 0 && now - lastAckAt <= WATCH_ACK_TTL_MS;
+}

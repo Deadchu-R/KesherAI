@@ -23,14 +23,17 @@ import java.util.Locale;
  * Approve/Deny that work only on an unlocked phone, and a tap that opens the chat itself.
  */
 public final class Notes {
-    static final String WAITING = "kesher-waiting";
-    static final String DONE = "kesher-finished";
+    // Channel ids end in "-2": Android never lets an app raise an existing channel's importance, and Wear OS bridges
+    // only importance DEFAULT or higher, so the old ids (below) are deleted and these are created fresh.
+    static final String WAITING = "kesher-waiting-2";
+    static final String DONE = "kesher-finished-2";
     static final String DOWNLOADS = "kesher-downloads";
     static final String CONNECTION = "kesher-connection";
     /** The Gemini research loop's notes ("🔬 מחקר: …"): their own channel, icon, colour and group. */
-    static final String RESEARCH = "kesher-research";
+    static final String RESEARCH = "kesher-research-2";
     /** The autonomy loop's notes ("🧩 קוד: …": PRs waiting for Roee, a release): their own channel. */
-    static final String CODE = "kesher-code";
+    static final String CODE = "kesher-code-2";
+    private static final String[] OLD_CHANNELS = { "kesher-waiting", "kesher-finished", "kesher-research", "kesher-code" };
     static final String GROUP = "dev.kesherai.NOTES";
     static final String RESEARCH_GROUP = "research";
     /** The research notes' accent colour (teal, unlike the app's other notes). */
@@ -66,6 +69,7 @@ public final class Notes {
     static void channels(Context c) {
         if (Build.VERSION.SDK_INT < 26) return;
         NotificationManager nm = c.getSystemService(NotificationManager.class);
+        for (String old : OLD_CHANNELS) nm.deleteNotificationChannel(old);
         NotificationChannel w = new NotificationChannel(WAITING, t("מחכה לך", "Waiting for you"), NotificationManager.IMPORTANCE_HIGH);
         w.setDescription(t("סוכן מחכה לאישור או לתשובה שלך", "An agent waits for your approval or answer"));
         nm.createNotificationChannel(w);
@@ -147,7 +151,8 @@ public final class Notes {
         // A paired Wear OS watch shows the buttons listed here instead of the phone's (docs/research/gemini/
         // gemini-2026-11-30-approvals-from-a-wear-os-watch.md): one tap inline, except an Approve the computer kept
         // off the watch (a high-risk ask: "watch": false), which becomes "Open on phone".
-        NotificationCompat.WearableExtender wear = new NotificationCompat.WearableExtender();
+        // Wear OS stops bridging an app's notes once the same app is installed on the watch; a bridge tag opts a note back in.
+        NotificationCompat.WearableExtender wear = new NotificationCompat.WearableExtender().setBridgeTag("kesher:" + channel);
         boolean phoneOnly = false;
         if (actions != null) {
             for (int k = 0; k < actions.length() && k < 3; k++) {
@@ -175,13 +180,14 @@ public final class Notes {
                     .extend(new NotificationCompat.Action.WearableExtender().setHintLaunchesActivity(true))
                     .build());
             }
-            // With the KesherAI watch app on the wrist the card (below) replaces the bridged notification there.
-            if (WearBridge.watchAppKnown() && m.optJSONObject("wear") != null) b.setLocalOnly(true);
-            else b.extend(wear);
             // The buttons' one-time codes stop working after ttl: the note (and the watch's copy) goes with them.
             long ttl = m.optLong("ttl", 0);
             if (ttl > 0) b.setTimeoutAfter(ttl);
         }
+        // Bridged to the watch, unless the watch app showed a card in the last 24 h: then its card replaces this
+        // note there (for this ask only). Every other note (finished, research, code) always bridges.
+        if (WearBridge.cardReplacesBridge(c, m.optJSONObject("wear") != null)) b.setLocalOnly(true);
+        else b.extend(wear);
         NotificationManagerCompat nm = NotificationManagerCompat.from(c);
         try {
             if ("waiting".equals(ch)) {

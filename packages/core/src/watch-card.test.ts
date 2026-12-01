@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isWatchAnswerPath, watchCardOf } from "./watch-card.js";
+import { cardReplacesBridge, isWatchAnswerPath, watchCardOf, WATCH_ACK_TTL_MS } from "./watch-card.js";
 import { phoneMessage, type PhoneMessage } from "./phone-push.js";
 
 const code = "a".repeat(32);
@@ -58,4 +58,14 @@ test("phoneMessage: an ask note carries its watch card; a plain note does not", 
   const m = phoneMessage(n as never);
   assert.equal(m.wear?.id, "c9");
   assert.equal(phoneMessage({ title: "Done", body: "x" } as never).wear, undefined);
+});
+
+test("cardReplacesBridge: bridges unless the watch app acknowledged a card in the last 24 h, for a card only", () => {
+  const now = 1_000_000_000_000;
+  assert.equal(cardReplacesBridge(true, 0, now), false, "never seen: bridge");
+  assert.equal(cardReplacesBridge(true, now - 1000, now), true, "recent ack: the app card replaces it");
+  assert.equal(cardReplacesBridge(true, now - WATCH_ACK_TTL_MS, now), true);
+  assert.equal(cardReplacesBridge(true, now - WATCH_ACK_TTL_MS - 1, now), false, "ack older than 24 h: bridge");
+  assert.equal(cardReplacesBridge(false, now - 1000, now), false, "no card (done, research, code): always bridge");
+  assert.equal(cardReplacesBridge(true, now + 5000, now), false, "clock skew: bridge");
 });
