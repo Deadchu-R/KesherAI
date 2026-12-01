@@ -10,6 +10,10 @@ onlyBuiltDependencies:
 # Advisories checked and not reachable in KesherAI (security scan 127):
 # GHSA-fc5q-39xc-vjpf: picomatch ReDoS, no fixed version yet; only through @excalidraw/excalidraw > sass > chokidar,
 # the Sass compiler's file watcher, which the built interface never runs (glob patterns are never given by a user).
+# GHSA-37g9-w4hg-h9qr (2026-12-01): ws automatic-pong memory DoS; fixed in 8.23, but ws 8.23 breaks @fastify/websocket's
+# injectWS upgrades (400) in our tests. KesherAI's sockets listen on 127.0.0.1 or behind the paired-device check; move
+# to ws 8.23 once @fastify/websocket supports it.
 auditConfig:
   ignoreGhsas:
     - GHSA-fc5q-39xc-vjpf
+    - GHSA-37g9-w4hg-h9qr
