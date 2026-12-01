@@ -460,7 +460,7 @@
     },
     {
      "fill": ".composer textarea",
-     "value": "הנה ה-.env שלי, למה ההתחברות נכשלת?\nOPENAI_API_KEY=sk-demo-not-a-real-key\nDB_PASSWORD=hunter2hunter\nכתבו לי ל-dana.levi@gmail.com"
+     "value": "הנה ה-.env שלי, למה ההתחברות נכשלת?\nOPENAI_API_KEY=sk-demo-not-a-real-key\nDB_PASSWORD=hunter2hunter\nכתבו לי ל-dana.levi@example.com"
     },
     {
      "click": ".composer button.send"
