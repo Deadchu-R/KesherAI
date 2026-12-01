@@ -352,7 +352,7 @@ export class LlamaEngine {
    * @param opts.args - Extra arguments from the config.
    */
   constructor(
-    private readonly opts: { dir: string; binaryPath?: string; version?: string; port: number; args: string[]; parallel?: number; mtpDraft?: number; lookup?: boolean; ramCache?: boolean; fitTargetMiB?: number; kvType?: "f16" | "q8_0" | "q4_0"; modelArgs?: (modelPath: string) => string[]; gpuPlan?: (modelPath: string) => Promise<GpuPlan>; onLoad?: (modelPath: string) => void },
+    private readonly opts: { dir: string; binaryPath?: string; version?: string; port: number; args: string[]; parallel?: number; mtpDraft?: number; lookup?: boolean; ramCache?: boolean; fitTargetMiB?: number; kvType?: "f16" | "q8_0" | "q4_0"; flash?: "on" | "off"; modelArgs?: (modelPath: string) => string[]; gpuPlan?: (modelPath: string) => Promise<GpuPlan>; onLoad?: (modelPath: string) => void },
   ) {}
 
   /** @returns The engine's state. */
@@ -762,21 +762,33 @@ export class LlamaEngine {
   }
 
   /**
+   * Turns flash attention on or off (Ampere and newer cards read prompts faster with it, and it makes a 4-bit
+   * context memory fast); unset keeps llama.cpp's own default. Applies when a model is loaded next.
+   *
+   * @param on - "on" to force it on, "off" to force it off, unset for the build's default.
+   */
+  setFlash(on?: "on" | "off"): void {
+    if (on === undefined) delete this.opts.flash;
+    else this.opts.flash = on;
+  }
+
+  /**
    * Measures a model with llama-bench: reading 512 and writing 64 tokens, twice each, at the given depths, with
    * flash attention and the context memory type given. The chat model should be unloaded first (the whole card).
    *
    * @param modelPath - The GGUF file.
    * @param kv - Context memory type.
    * @param depths - Tokens already in the context.
+   * @param flash - Flash attention on or off: the before/after the calibration measures.
    * @param signal - Stops it.
    * @returns llama-bench's JSON output.
    */
-  async bench(modelPath: string, kv: "f16" | "q8_0", depths: number[], signal?: AbortSignal): Promise<string> {
+  async bench(modelPath: string, kv: "f16" | "q8_0" | "q4_0", depths: number[], flash: "on" | "off", signal?: AbortSignal): Promise<string> {
     const binary = this.opts.binaryPath;
     if (!binary || !existsSync(binary)) throw new Error("The llama.cpp engine is not installed yet. Install it from the Models screen.");
     const tool = join(dirname(binary), basename(binary).replace(/llama-server/, "llama-bench"));
     if (!existsSync(tool)) throw new Error("This llama.cpp build has no llama-bench.");
-    const args = ["-m", modelPath, "-p", "512", "-n", "64", "-r", "2", "-fa", "1", "-ctk", kv, "-ctv", kv, "-d", depths.join(","), "-o", "json"];
+    const args = ["-m", modelPath, "-p", "512", "-n", "64", "-r", "2", "-fa", flash, "-ctk", kv, "-ctv", kv, "-d", depths.join(","), "-o", "json"];
     return await new Promise<string>((resolve, reject) => {
       const p = spawn(tool, args, { windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
       let out = "";
@@ -812,7 +824,7 @@ export class LlamaEngine {
     // Not hybridArgs: llama-fit-params refuses --checkpoint-min-step (a server-only setting), which made the check
     // fail at once for every Qwen 3.5+ model (found on the PC with Qwen3.8-Flash-Next).
     // Debug level: b12110 writes each card's layers and memory only there (the lines are filtered below).
-    const base = ["-m", modelPath, ...LlamaEngine.fitArgs(LlamaEngine.serverArgs(LlamaEngine.gpuArgs(this.argsFor(modelPath), this.opts.version), false, this.opts.parallel ?? 1, true, this.opts.fitTargetMiB, this.opts.kvType))];
+    const base = ["-m", modelPath, ...LlamaEngine.fitArgs(LlamaEngine.serverArgs(LlamaEngine.gpuArgs(this.argsFor(modelPath), this.opts.version), false, this.opts.parallel ?? 1, true, this.opts.fitTargetMiB, this.opts.kvType, this.opts.flash))];
     const t0 = Date.now();
     const keep = (l: string) => /n_layer|MiB used|fit params|failed to fit|error|unknown model architecture|failed to load/i.test(l);
     const first = await runQuiet(tool, ["-lv", "5", ...base], keep);
@@ -859,9 +871,10 @@ export class LlamaEngine {
    * @param fits - Whether the build fits the model to memory by itself (see gpuArgs).
    * @param fitTargetMiB - Graphics memory to leave free when fitting (default 2 GB; see setFitTarget).
    * @param kvType - The context memory's type (default 8 bits; see setKvType).
+   * @param flash - Flash attention on or off; unset keeps the build's own default (see setFlash).
    * @returns The full argument list besides model, host and port.
    */
-  static serverArgs(extra: string[], withJinja = true, parallel = 1, fits = false, fitTargetMiB = 2048, kvType: "f16" | "q8_0" | "q4_0" = "q8_0"): string[] {
+  static serverArgs(extra: string[], withJinja = true, parallel = 1, fits = false, fitTargetMiB = 2048, kvType: "f16" | "q8_0" | "q4_0" = "q8_0", flash?: "on" | "off"): string[] {
     const args = [...extra];
     if (withJinja && !args.includes("--jinja")) args.push("--jinja");
     const own = args.some((a) => a === "-np" || a === "--parallel");
@@ -880,6 +893,8 @@ export class LlamaEngine {
     }
     // The context's memory at 8 bits (half of the default 16), so the bigger context fits next to the model.
     if (!args.some((a) => a.startsWith("--cache-type") || a === "-ctk" || a === "-ctv")) args.push("--cache-type-k", kvType, "--cache-type-v", kvType);
+    // Flash attention on or off (Ampere+): faster prompt reading with a quantized context; the user's own arg wins.
+    if (flash && !args.some((a) => a === "-fa" || a === "--flash-attn")) args.push("-fa", flash);
     return args;
   }
 
