@@ -98,7 +98,7 @@ test("queue: a higher concurrency starts waiting jobs at once; pause all and res
     assert.deepEqual(dm.list().map((j) => j.status), ["paused", "paused", "paused", "paused"]);
     assert.equal(dm.resumeAll(), 4);
     // The paused downloads let go of their slots a moment later; then one starts and the others queue in list order.
-    await new Promise((r) => setTimeout(r, 100));
+    for (let i = 0; i < 40 && dm.list().filter((j) => j.status === "downloading").length !== 1; i++) await new Promise((r) => setTimeout(r, 50));
     assert.equal(dm.list().filter((j) => j.status === "downloading").length, 1);
     assert.equal(order().length, 3);
   } finally {
