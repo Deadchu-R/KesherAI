@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ConversationSummary, Project } from "@kesher/shared";
 import { ApiError, api } from "./api";
+import { startPolling } from "./poll";
 import { pickModel } from "./ModelPicker";
 import { padRumble, rumbleFor } from "./pad-rumble";
 
@@ -151,7 +152,7 @@ export function useToast(): string {
 
 let activity: Record<string, "running" | "waiting"> = {};
 const activityListeners = new Set<() => void>();
-let activityTimer: ReturnType<typeof setInterval> | undefined;
+let activityStop: (() => void) | undefined;
 async function pollActivity(): Promise<void> {
   const next = await api<Record<string, "running" | "waiting">>("/api/conversations/activity").catch(() => activity);
   if (JSON.stringify(next) !== JSON.stringify(activity)) {
@@ -171,15 +172,13 @@ export function useActivity(): Record<string, "running" | "waiting"> {
   useEffect(() => {
     const l = () => setTick((n) => n + 1);
     activityListeners.add(l);
-    if (!activityTimer) {
-      void pollActivity();
-      activityTimer = setInterval(() => void pollActivity(), 2000);
-    }
+    // Every 2 s while the tab is open, every 10 s while it is hidden (poll.ts).
+    activityStop ??= startPolling(pollActivity, 2000);
     return () => {
       activityListeners.delete(l);
-      if (activityListeners.size === 0 && activityTimer) {
-        clearInterval(activityTimer);
-        activityTimer = undefined;
+      if (activityListeners.size === 0) {
+        activityStop?.();
+        activityStop = undefined;
       }
     };
   }, []);

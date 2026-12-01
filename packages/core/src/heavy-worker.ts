@@ -1,0 +1,49 @@
+/**
+ * The child process of {@link runHeavy} (heavy-jobs.ts): receives one job, runs it with the ordinary function of its
+ * module, sends back the result (and, for the scans, progress about once a second) and ends.
+ */
+import { buildIndex } from "./disk-index.js";
+import { scanBigFolders } from "./big-folders.js";
+import { runRetention } from "./retention.js";
+import { sweepTemp } from "./temp-janitor.js";
+import type { HeavyJob, HeavyProgress, WorkerMessage } from "./heavy-jobs.js";
+
+/** Sends a message to the server, then runs `after` once it left (the process may not exit before). */
+function send(m: WorkerMessage, after?: () => void): void {
+  if (!process.send) return after?.();
+  process.send(m, () => after?.());
+}
+
+/** Runs the job and returns its answer. */
+async function run(job: HeavyJob): Promise<unknown> {
+  let last = 0;
+  // At most one progress message per second: the server only shows it.
+  const onProgress = (p: HeavyProgress) => {
+    if (Date.now() - last < 1000) return;
+    last = Date.now();
+    send({ type: "progress", progress: p });
+  };
+  switch (job.kind) {
+    case "sweepTemp": {
+      const { kind: _k, ...o } = job;
+      return sweepTemp(o);
+    }
+    case "retention":
+      return runRetention(job.layout, { ...(job.kinds ? { kinds: job.kinds } : {}), ...(job.now !== undefined ? { now: job.now } : {}) });
+    case "diskIndex": {
+      const { kind: _k, root, ...o } = job;
+      return buildIndex(root, { ...o, onProgress });
+    }
+    case "bigFolders": {
+      const { kind: _k, roots, ...o } = job;
+      return scanBigFolders(roots, { ...o, onProgress });
+    }
+  }
+}
+
+process.once("message", (job: HeavyJob) => {
+  run(job).then(
+    (result) => send({ type: "done", result }, () => process.exit(0)),
+    (e: unknown) => send({ type: "error", message: e instanceof Error ? e.message : String(e) }, () => process.exit(1)),
+  );
+});

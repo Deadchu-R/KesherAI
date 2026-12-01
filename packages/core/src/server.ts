@@ -919,7 +919,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     if (options.worker) return;
     const n = paused ? LOW_SPACE_NOTICE : RESUMED_NOTICE;
     void notifier.send({ phone: true, title: n.title, body: `${n.body} (${(free / 1024 ** 3).toFixed(1)} GB free)`, path: "#/health" }).catch(() => undefined);
-    if (paused) void runTempJanitor((l) => console.warn(l), { maxAgeMs: 30 * 60_000 }).then(() => freeBytesOf(tmpdir())).then((f) => driveGuard.update(f));
+    if (paused) void runTempJanitor((l) => console.warn(l), { maxAgeMs: 30 * 60_000 }, true).then(() => freeBytesOf(tmpdir())).then((f) => driveGuard.update(f));
   });
   // The chat's @antigravity agent asks the same "Run this in Antigravity?" before each message it sends.
   services.conversations.helpers.askAntigravity = (info) => taskInbox.askMessage(info);

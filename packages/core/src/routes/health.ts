@@ -11,7 +11,8 @@ import { heavyGate } from "../heavy-gate.js";
 import { readShutdownInfo } from "../shutdown-info.js";
 import { installNoctaliaPlugin, noctaliaStatus } from "../noctalia.js";
 import { healthDigest, healthItems, healthPrompt, readHealth, type HealthReading } from "../pc-health.js";
-import { growingFast, scanBigFolders, scanRoots, shouldWarnLowDisk, wholeDriveRoots, type BigFoldersScan, type ScanProgress } from "../big-folders.js";
+import { runHeavy } from "../heavy-jobs.js";
+import { growingFast, scanRoots, shouldWarnLowDisk, wholeDriveRoots, type BigFoldersScan, type ScanProgress } from "../big-folders.js";
 import { freeDrop, pushFree, readSystemDisk, type FreePoint, type SystemDisk } from "../disk-system.js";
 import { fixActions, liveUse, parseGpuApps, processParent, runFixes, type FixContext } from "../pc-fix.js";
 
@@ -86,7 +87,7 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
       const startedAt = new Date().toISOString();
       // The usual places in detail plus (Windows) every top-level folder of the system drive; up to 10 minutes.
       const roots = [...scanRoots(), ...(await wholeDriveRoots())];
-      const cur = await scanBigFolders(roots, { maxMs: process.platform === "win32" ? 600_000 : undefined, onProgress: (p) => (progress = { ...p, startedAt }) });
+      const cur = await runHeavy({ kind: "bigFolders", roots, ...(process.platform === "win32" ? { maxMs: 600_000 } : {}) }, { onProgress: (p) => (progress = { ...(p as ScanProgress), startedAt }) }); // low-priority child process (heavy-jobs.ts)
       const system = await readSystemDisk().catch(() => undefined);
       scans = { last: cur, ...(had.last ? { prev: had.last } : {}), ...((system ?? had.system) ? { system: (system ?? had.system)! } : {}) };
       await writeFile(scanFile, JSON.stringify(scans), "utf8");

@@ -22,6 +22,7 @@ import { RunUndoButton } from "./RunUndoButton";
 import { DispatchBar, DispatchChat, PausedStrip, RankBadge, WhyButton } from "./Dispatcher";
 import { orderLine, rankSlots } from "../dispatch-view";
 import { ClaudeQuotaLine } from "../ClaudeCodeCard";
+import { startPolling } from "../poll";
 import { RunWidget, useTaskRuns } from "./RunsPage";
 import { FailureChip, SIDE_TEXT, WhyTasksFail } from "../FailureViews";
 import type { RunView } from "@kesher/shared";
@@ -246,10 +247,9 @@ export function TaskInboxPage({ id }: { id?: string }) {
   // Each task's newest agent run (one request for the whole list): the card's "Open run" (RunsPage.tsx).
   const runs = useTaskRuns();
   const load = () => void api<InboxState>("/api/task-inbox").then(setS, () => undefined);
+  // Every 3 s while the tab is open, every 10 s while it is hidden (poll.ts); the answer is a light list with an ETag.
   useEffect(() => {
-    load();
-    const t = setInterval(load, 3000);
-    return () => clearInterval(t);
+    return startPolling(() => api<InboxState>("/api/task-inbox").then(setS, () => undefined), 3000);
   }, []);
   const act = async (path: string, body: unknown = {}, runOf?: string) => {
     setBusy(true);
@@ -678,10 +678,8 @@ function TaskPage({ id, state, act, busy, run }: { id: string; state: InboxState
   const [t, setT] = useState<InboxTaskView | null>(null);
   const [editing, setEditing] = useState(false);
   useEffect(() => {
-    const get = () => void api<InboxTaskView>(`/api/task-inbox/tasks/${encodeURIComponent(id)}`).then(setT, () => setT(null));
-    get();
-    const timer = setInterval(get, 3000);
-    return () => clearInterval(timer);
+    const get = () => api<InboxTaskView>(`/api/task-inbox/tasks/${encodeURIComponent(id)}`).then(setT, () => setT(null));
+    return startPolling(get, 3000);
   }, [id]);
   if (!t) return <div className="page"><p><a href="#/task-inbox">📥 {L("תיבת משימות", "Task inbox")}</a></p></div>;
   const st = statusChip(t);

@@ -7,6 +7,7 @@
  * The same page opens inside the chat (page-surface.ts, APP_PAGES), and over remote it asks the PC like every page.
  * {@link RunWidget} is the task card's small run link (TaskInboxPage.tsx).
  */
+import { pollDelay } from "../poll";
 import "../runs-page.css";
 import { useEffect, useState } from "react";
 import { describeStep, EXECUTOR_NAMES, RUN_STATES, type RunLine, type RunState, type RunView } from "@kesher/shared";
@@ -64,7 +65,7 @@ function useRuns(): { runs: RunView[] | null; failed: boolean; reload: () => voi
           if (!live) return;
           setRuns(r);
           setFailed(false);
-          timer = setTimeout(get, r.some((x) => x.state === "working" || x.state === "approval") ? 4000 : 15_000);
+          timer = setTimeout(get, pollDelay(r.some((x) => x.state === "working" || x.state === "approval") ? 4000 : 15_000, document.visibilityState === "hidden"));
         },
         () => {
           if (!live) return;

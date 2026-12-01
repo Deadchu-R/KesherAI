@@ -1,3 +1,4 @@
+import { startPolling } from "../poll";
 import { useEffect, useState } from "react";
 import { api } from "../api";
 
@@ -10,11 +11,10 @@ export function usePending(every = 4000): Pending[] {
   useEffect(() => {
     let alive = true;
     const tick = () => api<Pending[]>("/api/approvals").then((l) => alive && setList(l), () => undefined);
-    void tick();
-    const id = setInterval(tick, every);
+    const stop = startPolling(tick, every);
     return () => {
       alive = false;
-      clearInterval(id);
+      stop();
     };
   }, [every]);
   return list;

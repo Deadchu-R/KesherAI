@@ -6,6 +6,7 @@ import { isLocalRequest, pairedDeviceIdOf, pairedDeviceOf } from "../auth.js";
 import { inboxRunId } from "../agent-activity.js";
 import type { TaskInbox } from "../inbox-runner.js";
 import type { KesherServices } from "../services.js";
+import { etagMatches, etagOf, lightTask } from "../inbox-light.js";
 import { validBranchName } from "../task-inbox.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
 import { usageQueryOf } from "../usage-log.js";
@@ -42,9 +43,18 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     return Number.isFinite(n) && Math.abs(n) <= 900 ? n : undefined;
   };
 
-  app.get("/api/task-inbox", async (req) => {
+  /**
+   * The inbox state with a LIGHT task list (inbox-light.ts; `?full=1` for the whole tasks). It carries an ETag: a poll
+   * that sends `If-None-Match` and finds nothing new gets an empty 304.
+   */
+  app.get<{ Querystring: { full?: string } }>("/api/task-inbox", async (req, reply) => {
     const st = await inbox.state(isLocalRequest(req), tzOf(req));
-    return { ...st, tasks: st.tasks.map(labelled) };
+    const full = req.query.full === "1";
+    const body = JSON.stringify({ ...st, tasks: st.tasks.map((t) => (full ? labelled(t) : lightTask(labelled(t)))) });
+    const etag = etagOf(body);
+    reply.header("etag", etag).header("cache-control", "no-cache");
+    if (etagMatches(req.headers["if-none-match"], etag)) return reply.code(304).send();
+    return reply.type("application/json; charset=utf-8").send(body);
   });
 
   /** The inbox digest (inbox-digest.ts): what finished, failed or waits per executor, and the quotas, written by the digest routine. */

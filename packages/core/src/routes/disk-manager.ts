@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
-import { browse, buildIndex, loadIndex, saveIndex, type DiskIndex, type IndexProgress } from "../disk-index.js";
+import { runHeavy } from "../heavy-jobs.js";
+import { browse, loadIndex, saveIndex, type DiskIndex, type IndexProgress } from "../disk-index.js";
 import { diskEnv, guardPath, GUARD_TEXT, recommend, riskOf, type DiskRec } from "../disk-rules.js";
 import { emptyRecycleBin, purgeTrash, readLedger, runDiskFixes, runElevated, undoDiskFix, type FixDeps } from "../disk-fix.js";
 
@@ -18,7 +19,7 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
   const current = async () => (index ??= await loadIndex(s.paths.root));
 
   const startScan = () =>
-    (scanning ??= buildIndex(e.drive, { onProgress: (p) => (progress = p) })
+    (scanning ??= runHeavy({ kind: "diskIndex", root: e.drive }, { onProgress: (p) => (progress = p as IndexProgress) }) // in a low-priority child process (heavy-jobs.ts)
       .then(async (idx) => {
         index = idx;
         await saveIndex(s.paths.root, idx);

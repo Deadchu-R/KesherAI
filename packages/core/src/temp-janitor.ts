@@ -16,6 +16,7 @@ import { chmod, lstat, readdir, rm } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { platform, tmpdir } from "node:os";
 import { join, sep } from "node:path";
+import { runHeavy } from "./heavy-jobs.js";
 
 const HOUR = 3600_000;
 /** How old (since its last change) an item must be to go. */
@@ -89,6 +90,34 @@ export function longPath(path: string): string {
   return path;
 }
 
+/** Lets the event loop run its other work (timers, requests) before the next batch of file-system calls. */
+export const yieldLoop = (): Promise<void> => new Promise((r) => setImmediate(r));
+
+/** How many top-level items a sweep deletes at once (a cap: tens of thousands of folders must not flood the disk). */
+export const SWEEP_CONCURRENCY = 4;
+
+/**
+ * Runs `fn` over `items`, at most `limit` at a time, keeping the results in the items' order. A yield between items
+ * keeps the event loop free when it runs in the server's own process.
+ *
+ * @param items - What to go through.
+ * @param limit - How many run at once.
+ * @param fn - The work for one item.
+ */
+export async function mapLimit<T, R>(items: readonly T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
+  const out = new Array<R>(items.length);
+  let next = 0;
+  const lane = async () => {
+    while (next < items.length) {
+      const i = next++;
+      out[i] = await fn(items[i]!);
+      await yieldLoop();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, lane));
+  return out;
+}
+
 /** What one sweep did. */
 export interface SweepResult {
   /** Names deleted. */
@@ -124,6 +153,7 @@ export async function walk(path: string, own: number, size: number, cap = 50_000
     const dir = stack.pop()!;
     for (const name of await readdir(dir).catch(() => [] as string[])) {
       if (++seen > cap) break;
+      if (seen % 256 === 0) await yieldLoop();
       const full = join(dir, name);
       const st = await lstat(full).catch(() => undefined);
       if (!st) continue;
@@ -213,26 +243,42 @@ export async function sweepTemp(o: { dir?: string; now?: number; maxAgeMs?: numb
   const maxAge = o.maxAgeMs ?? JANITOR_MAX_AGE_MS;
   const out: SweepResult = { removed: [], bytes: 0, failed: [] };
   const del = { ...(o.plat ? { plat: o.plat } : {}), ...(o.rmFn ? { rmFn: o.rmFn } : {}) };
-  for (const name of await readdir(dir).catch(() => [] as string[])) {
+  const names = (await readdir(dir).catch(() => [] as string[])).filter((name) => {
     const legacy = isLegacyTestName(name);
-    if (KEEP.test(name) || (!legacy && !o.anyName && !isKesherTempName(name))) continue;
+    return !KEEP.test(name) && (legacy || !!o.anyName || isKesherTempName(name));
+  });
+  // A test's `.key` file goes once its folder is gone, so the keys are looked at after everything else.
+  names.sort((x, y) => Number(x.endsWith(".key")) - Number(y.endsWith(".key")));
+  // A few items at a time (never all at once), and the outcome of each kept in order.
+  const sweepOne = async (name: string): Promise<{ name: string; bytes?: number; failed?: true } | undefined> => {
     const path = join(dir, name);
-    if (isHeld(path)) continue;
+    if (isHeld(path)) return undefined;
     const st = await lstat(path).catch(() => undefined);
     // Links are never followed or deleted: a link named kesher-… could point anywhere.
-    if (!st || st.isSymbolicLink() || !(st.isFile() || st.isDirectory())) continue;
-    if (legacy) {
+    if (!st || st.isSymbolicLink() || !(st.isFile() || st.isDirectory())) return undefined;
+    if (isLegacyTestName(name)) {
       // A test's data folder holds config.json; its .key file is deleted once the folder is gone.
-      if (name.endsWith(".key") ? existsSync(path.slice(0, -4)) : !st.isDirectory() || !existsSync(join(path, LEGACY_MARKER))) continue;
+      if (name.endsWith(".key") ? existsSync(path.slice(0, -4)) : !st.isDirectory() || !existsSync(join(path, LEGACY_MARKER))) return undefined;
     }
     const w = await walk(path, st.mtimeMs, st.isFile() ? st.size : 0);
-    if (now - w.newest < maxAge) continue;
+    if (now - w.newest < maxAge) return undefined;
     try {
       await removeTree(path, del);
-      out.removed.push(name);
-      out.bytes += w.bytes;
+      return { name, bytes: w.bytes };
     } catch {
-      out.failed.push(name);
+      return { name, failed: true };
+    }
+  };
+  const split = names.findIndex((n) => n.endsWith(".key"));
+  const first = split < 0 ? names : names.slice(0, split);
+  const keys = split < 0 ? [] : names.slice(split);
+  const results = [...(await mapLimit(first, SWEEP_CONCURRENCY, sweepOne)), ...(await mapLimit(keys, SWEEP_CONCURRENCY, sweepOne))];
+  for (const r of results) {
+    if (!r) continue;
+    if (r.failed) out.failed.push(r.name);
+    else {
+      out.removed.push(r.name);
+      out.bytes += r.bytes ?? 0;
     }
   }
   return out;
@@ -246,12 +292,14 @@ let running = false;
  *
  * @param log - Where a sweep that deleted something is reported.
  * @param o - Options of {@link sweepTemp}.
+ * @param urgent - The drive is out of room: this run goes before the other heavy jobs waiting in the queue.
  */
-export async function runTempJanitor(log: (line: string) => void, o: Parameters<typeof sweepTemp>[0] = {}): Promise<SweepResult | undefined> {
+export async function runTempJanitor(log: (line: string) => void, o: Parameters<typeof sweepTemp>[0] = {}, urgent = false): Promise<SweepResult | undefined> {
   if (running) return undefined;
   running = true;
   try {
-    const r = await sweepTemp(o);
+    // Off the main thread (heavy-jobs.ts); a run with its own delete or platform (tests) stays in this process.
+    const r = o.rmFn || o.plat ? await sweepTemp(o) : await runHeavy({ kind: "sweepTemp", ...(o.dir ? { dir: o.dir } : {}), ...(o.now !== undefined ? { now: o.now } : {}), ...(o.maxAgeMs !== undefined ? { maxAgeMs: o.maxAgeMs } : {}), ...(o.anyName ? { anyName: true } : {}) }, { urgent });
     status.lastAt = new Date().toISOString();
     status.lastBytes = r.bytes;
     status.totalBytes += r.bytes;

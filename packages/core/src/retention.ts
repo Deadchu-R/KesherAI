@@ -9,7 +9,8 @@
  */
 import { lstat, readdir, rm } from "node:fs/promises";
 import { join } from "node:path";
-import { removeTree, sweepTemp, walk, type SweepResult } from "./temp-janitor.js";
+import { runHeavy } from "./heavy-jobs.js";
+import { mapLimit, removeTree, SWEEP_CONCURRENCY, sweepTemp, walk, type SweepResult } from "./temp-janitor.js";
 import type { DataLayout } from "./data-drive.js";
 import { systemTempDir } from "./data-drive.js";
 
@@ -129,12 +130,15 @@ export async function runRetention(layout: DataLayout | undefined, o: { kinds?: 
   const own = layout && !layout.onSystemDrive ? layout.tmp : undefined;
   if (want.has("testTemp")) {
     for (const dir of new Set([own, systemTempDir()].filter((d): d is string => !!d))) {
-      for (const name of await readdir(dir).catch(() => [] as string[])) {
+      const dead = (await readdir(dir).catch(() => [] as string[])).filter((name) => {
         const pid = testFolderPid(name);
-        if (pid === undefined || pid === process.pid || alive(pid)) continue;
+        return pid !== undefined && pid !== process.pid && !alive(pid);
+      });
+      // A few at a time: a killed test run can leave thousands.
+      await mapLimit(dead, SWEEP_CONCURRENCY, async (name) => {
         const w = await walk(join(dir, name), 0, 0).catch(() => undefined);
         await rm(join(dir, name), { recursive: true, force: true }).then(() => (freed.testTemp += w?.bytes ?? 0), () => undefined);
-      }
+      });
     }
   }
   if (want.has("temp")) {
@@ -148,8 +152,26 @@ export async function runRetention(layout: DataLayout | undefined, o: { kinds?: 
     if (want.has("logs")) freed.logs += (await sweepOldest(layout.logs, RETENTION.logs, { now })).bytes;
     if (want.has("installers")) freed.installers += (await sweepOldest(layout.installers, RETENTION.installers, { now })).bytes;
   }
+  recordRetention(freed, now);
+  return freed;
+}
+
+/** Adds a run's result to {@link retentionStatus} (the server does it for runs that happened in the child process). */
+function recordRetention(freed: Record<RetentionKind, number>, now: number): void {
   for (const k of Object.keys(freed) as RetentionKind[]) status.freed[k] += freed[k];
   status.at = new Date(now).toISOString();
+}
+
+/**
+ * {@link runRetention} in a low-priority child process (heavy-jobs.ts): the server's event loop stays free while tens of
+ * thousands of old folders are deleted. The result lands in {@link retentionStatus} here.
+ *
+ * @param layout - The data layout.
+ * @param kinds - Which kinds (default: all).
+ */
+export async function runRetentionOffThread(layout: DataLayout | undefined, kinds?: RetentionKind[]): Promise<Record<RetentionKind, number>> {
+  const freed = await runHeavy({ kind: "retention", layout, ...(kinds ? { kinds } : {}) });
+  recordRetention(freed, Date.now());
   return freed;
 }
 
@@ -166,7 +188,7 @@ export function startRetention(layout: DataLayout | undefined, log: (line: strin
   const run = (kinds?: RetentionKind[]) => {
     if (running) return;
     running = true;
-    void runRetention(layout, kinds ? { kinds } : {})
+    void runRetentionOffThread(layout, kinds)
       .then((f) => {
         const total = Object.values(f).reduce((a, b) => a + b, 0);
         if (total) log(`[retention] freed ${(total / MB).toFixed(0)} MB (${Object.entries(f).filter(([, v]) => v).map(([k, v]) => `${k} ${(v / MB).toFixed(0)}`).join(", ")})`);
