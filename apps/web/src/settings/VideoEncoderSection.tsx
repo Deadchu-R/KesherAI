@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { api } from "../api";
+import { api, isRemote } from "../api";
+import { surfaceTimes, type SurfaceTime } from "../surface-timing";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 
@@ -70,6 +71,45 @@ export function VideoEncoderSection() {
         </p>
       )}
       {!r.noFfmpeg && <button type="button" style={{ alignSelf: "start" }} disabled={busy} onClick={() => load(true)}>{L("בדוק שוב (דרייבר או כרטיס חדש)", "Check again (new driver or card)")}</button>}
+      {!r.noFfmpeg && !isRemote() && <EncoderBench name={nameOf} />}
+      <SurfaceTimes />
     </section>
+  );
+}
+
+/**
+ * "Measure encoders" (core encoder-bench.ts): encodes a 10-second 1080p test clip with each working encoder and shows
+ * seconds, times real time and the whole processor's busy share (start a game first to see its cost beside one). This
+ * computer only; the encode goes nowhere, nothing is written.
+ */
+function EncoderBench({ name }: { name: (id: string) => string }) {
+  const [busy, setBusy] = useState(false);
+  const [lines, setLines] = useState<string[]>([]);
+  const run = () => {
+    setBusy(true);
+    setLines([]);
+    api<{ rows: Array<{ encoder: string; seconds?: number; speed?: number; cpuPercent?: number; error?: string }>; seconds: number }>("/api/media/encoders/bench", { method: "POST", body: { seconds: 10 } })
+      .then((r) => setLines(r.rows.map((x) => (x.error ? `${name(x.encoder)}: ${x.error}` : `${name(x.encoder)}: ${x.seconds} s / ${r.seconds} s · ${x.speed}× · CPU ${x.cpuPercent}%`))), (e: Error) => setLines([e.message]))
+      .finally(() => setBusy(false));
+  };
+  return (
+    <div className="stack">
+      <button type="button" style={{ alignSelf: "start" }} disabled={busy} onClick={run}>{busy ? L("מודד…", "Measuring…") : L("מדוד מקודדים", "Measure encoders")}</button>
+      {lines.length > 0 && <ul className="small muted" aria-label={L("תוצאות המדידה", "Measurement results")}>{lines.map((t, i) => <li key={i} dir="auto"><bdi>{t}</bdi></li>)}</ul>}
+    </div>
+  );
+}
+
+/**
+ * "Surface times": how long each chat panel took to open in this browser (the phone over remote too, since it reads this
+ * page's own timings, surface-timing.ts); the newest ten, with the code's load time. Nothing leaves the device.
+ */
+function SurfaceTimes() {
+  const [rows, setRows] = useState<SurfaceTime[] | null>(null);
+  return (
+    <div className="stack">
+      <button type="button" style={{ alignSelf: "start" }} onClick={() => setRows(surfaceTimes().slice(-10).reverse())}>{L("זמני פתיחת חלוניות", "Panel open times")}</button>
+      {rows && (rows.length ? <ul className="small muted">{rows.map((t, i) => <li key={i}><bdi>{t.id}: {t.openMs} ms{t.loadMs !== undefined ? ` (${L("טעינה", "load")} ${t.loadMs} ms)` : ""}</bdi></li>)}</ul> : <p className="small muted">{L("עוד לא נפתחה חלונית בצ'אט הזה. פתחו כמה ונסו שוב.", "No panel has opened yet. Open a few in a chat and try again.")}</p>)}
+    </div>
   );
 }

@@ -1,4 +1,7 @@
 import type { FastifyInstance, FastifyReply } from "fastify";
+import { cpus } from "node:os";
+import { benchLines, benchRow, benchSource, cpuPercent, type EncoderBenchRow } from "../encoder-bench.js";
+import { isLocalRequest } from "../auth.js";
 import { createReadStream } from "node:fs";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
@@ -9,7 +12,7 @@ import { resolveInWorkspace } from "@kesher/agent";
 import type { KesherServices } from "../services.js";
 import { ensureFfmpeg, findFfmpeg } from "../ffmpeg.js";
 import { checkLook, exportArgs, progressOf } from "../media-export.js";
-import { ENCODER_SETTINGS, EncoderPicker, encodeWithFallback, type EncoderSetting, type VideoEncoder } from "../video-encoder.js";
+import { ENCODER_SETTINGS, encoderArgs, EncoderPicker, encodeWithFallback, type EncoderSetting, type VideoEncoder } from "../video-encoder.js";
 import { ffmpegExec, ffmpegRunner, isPrepId, mediaKey, parseByteRange, prepare, readDone, type PrepRunner, type PrepStatus } from "../media-prep.js";
 
 /** Tests put a fake FFmpeg (and a fake encoder picker) here; nothing else touches it. With a fake runner and no picker, x264 is used. */
@@ -65,6 +68,42 @@ export async function mediaPrepRoutes(app: FastifyInstance, s: KesherServices): 
     if (req.query.again === "1") p.reset();
     return p.report(s.config.videoEncoder);
   });
+  /** One benchmark at a time (it uses the whole machine). */
+  let benching = false;
+  /**
+   * `POST /api/media/encoders/bench` `{ seconds? }` (3-30, default 10): encodes a synthetic 1080p clip with each encoder that
+   * works here (x264 included), one after the other, to FFmpeg's null output, and reports seconds, times real time and the
+   * whole processor's busy share (so a game running beside it shows). Only from this computer; nothing is written.
+   */
+  app.post<{ Body: { seconds?: number } }>("/api/media/encoders/bench", async (req, reply) => {
+    if (!isLocalRequest(req)) return reply.code(403).send({ error: "Run the encoder benchmark on the computer itself." });
+    if (benching) return reply.code(409).send({ error: "The benchmark is running already." });
+    const p = media.picker ?? (media.runner || (await findFfmpeg(s.paths.engines)) ? await pickerOf().catch(() => undefined) : undefined);
+    if (!p) return reply.code(409).send({ error: "FFmpeg is not installed yet: it downloads the first time a video opens in the editor." });
+    const seconds = Math.min(30, Math.max(3, Math.round(Number(req.body?.seconds) || 10)));
+    benching = true;
+    try {
+      const exec = ffmpegExec(await ffmpeg());
+      const tried = await p.tried();
+      const ids: VideoEncoder[] = ["libx264", ...tried.filter((t) => t.ok).map((t) => t.id)];
+      const rows: EncoderBenchRow[] = tried.filter((t) => !t.ok).map((t) => ({ encoder: t.id, error: "does not work on this computer" }));
+      for (const id of ids) {
+        const a = encoderArgs(id, 26);
+        const before = cpus().map((c) => c.times);
+        const t0 = Date.now();
+        try {
+          await exec(["-hide_banner", "-loglevel", "error", ...a.input, ...benchSource(seconds), "-vf", `format=yuv420p${a.filter}`, ...a.codec, "-f", "null", "-"]);
+          rows.unshift(benchRow(id, seconds, Date.now() - t0, cpuPercent(before, cpus().map((c) => c.times))));
+        } catch (e) {
+          rows.push({ encoder: id, error: (e as Error).message.slice(0, 120) });
+        }
+      }
+      return { seconds, rows, lines: benchLines(rows, seconds) };
+    } finally {
+      benching = false;
+    }
+  });
+
   app.put<{ Body: { encoder?: string } }>("/api/media/encoders", async (req, reply) => {
     const want = req.body?.encoder as EncoderSetting;
     if (!ENCODER_SETTINGS.includes(want)) return reply.code(400).send({ error: "Unknown encoder." });
