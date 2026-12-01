@@ -33,7 +33,7 @@ export interface FailoverSettings {
 }
 
 /** Which executors may take each kind (anything else in a saved order is dropped). */
-export const FAILOVER_TARGETS: Readonly<Record<InboxKind, readonly FailoverTarget[]>> = {
+export const FAILOVER_TARGETS: Readonly<Record<"code" | "research", readonly FailoverTarget[]>> = {
   code: ["ghostcli", "opencode", "gemini-code", "antigravity", "local"],
   research: ["gemini", "ghostcli", "antigravity"],
 };
@@ -52,7 +52,7 @@ export const FAILOVER_DEFAULTS: FailoverSettings = { enabled: true, moveManual: 
  * @param saved - What was saved (anything).
  * @returns The order.
  */
-export function cleanFailoverOrder(kind: InboxKind, saved: unknown): FailoverTarget[] {
+export function cleanFailoverOrder(kind: "code" | "research", saved: unknown): FailoverTarget[] {
   const allowed = FAILOVER_TARGETS[kind];
   const given = Array.isArray(saved) ? saved.filter((x): x is FailoverTarget => allowed.includes(x as FailoverTarget)) : [];
   return [...new Set([...given, ...allowed])];
@@ -128,7 +128,7 @@ const MOVABLE = new Set<InboxStatus>(["waiting", "queued", "deferred-quota"]);
  * @returns The reason in English, or undefined.
  */
 export function failoverBlock(t: FailoverTask, to: FailoverTarget, room: ExecutorRoom | undefined): string | undefined {
-  const kind = t.kind ?? "code";
+  const kind = t.kind === "research" ? "research" : "code";
   if (!FAILOVER_TARGETS[kind].includes(to)) return `${to} does not take ${kind} tasks`;
   if (!room) return `${to} is not set up`;
   if (room.extraCost) return `${to} would cost extra money`;
@@ -152,7 +152,8 @@ export function failoverBlock(t: FailoverTask, to: FailoverTarget, room: Executo
  * @returns The executors, each once.
  */
 export function failoverOrder(t: Pick<FailoverTask, "kind" | "executor">, s: FailoverSettings): FailoverTarget[] {
-  const kind = t.kind ?? "code";
+  // A design task fails over like a code task.
+  const kind = t.kind === "research" ? "research" : "code";
   const order = cleanFailoverOrder(kind, s[kind]);
   const own = FAILOVER_TARGETS[kind].includes(t.executor as FailoverTarget) ? [t.executor as FailoverTarget] : [];
   return [...new Set([...own, ...order])];

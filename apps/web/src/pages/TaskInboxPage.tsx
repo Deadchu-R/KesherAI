@@ -10,7 +10,8 @@ import { useEffect, useState } from "react";
 import { ResearchPrompt } from "../settings/GeminiReaderCard";
 import { ResearchTab } from "./ResearchTab";
 import { CodeTab } from "./CodeTab";
-import { BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, taskProgress, defaultFamilyFor, type InboxModel, type ModelFamily, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxState, type InboxStatus, type InboxTaskView, type AntigravityQuota } from "@kesher/shared";
+import { DesignsTab, useDesignProposals } from "./DesignsTab";
+import { BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, taskProgress, defaultFamilyFor, type InboxModel, type ModelFamily, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxState, type InboxStatus, designTabCount, designTaskGoal, type InboxTaskView, type AntigravityQuota } from "@kesher/shared";
 import { api } from "../api";
 import { LocalAgentNotice } from "../LocalAgentNotice";
 import { getLocale, he$ } from "../i18n";
@@ -238,7 +239,8 @@ export function TaskInboxPage({ id }: { id?: string }) {
   const [filter, setFilter] = useState<"all" | "open" | "waiting" | "running" | "ask" | "ended">("open");
   const [prov, setProv] = useState("");
   /** Tasks, Research ("מחקרים": Gemini prompts to paste and their status, ResearchTab.tsx) or Code ("קוד": the PRs, CodeTab.tsx). */
-  const [view, setView] = useState<"tasks" | "research" | "code">(() => (location.hash.includes("research") ? "research" : location.hash.includes("?code") ? "code" : "tasks"));
+  const [view, setView] = useState<"tasks" | "research" | "code" | "design">(() => (location.hash.includes("research") ? "research" : location.hash.includes("?code") ? "code" : location.hash.includes("?design") ? "design" : "tasks"));
+  const designs = useDesignProposals();
   const [adding, setAdding] = useState(false);
   const [chat, setChat] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -269,14 +271,17 @@ export function TaskInboxPage({ id }: { id?: string }) {
       load();
     }
   };
+  const designCount = designTabCount(s?.tasks ?? [], designs.items ?? []);
   const tabs = (
     <div className="row wrap tinbox-views" role="tablist">
       <button type="button" role="tab" aria-selected={view === "tasks"} className={`chip-text${view === "tasks" ? " on" : ""}`} onClick={() => setView("tasks")}>📥 {L("משימות", "Tasks")}</button>
       <button type="button" role="tab" aria-selected={view === "research"} className={`chip-text${view === "research" ? " on" : ""}`} onClick={() => setView("research")}>🔬 {L("מחקרים", "Research")}</button>
       <button type="button" role="tab" aria-selected={view === "code"} className={`chip-text${view === "code" ? " on" : ""}`} onClick={() => setView("code")}>🧩 {L("קוד", "Code")}</button>
+      <button type="button" role="tab" aria-selected={view === "design"} className={`chip-text${view === "design" ? " on" : ""}`} onClick={() => setView("design")}>🎨 {L("עיצובים", "Designs")}{designCount > 0 && <span className="tinbox-chip"> {designCount}</span>}</button>
     </div>
   );
   if (view === "research") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<ResearchTab /></div>;
+  if (view === "design") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<DesignsTab tasks={s?.tasks ?? []} proposals={designs.items ?? []} reload={designs.reload} /></div>;
   if (view === "code") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<CodeTab /></div>;
   if (!s) return <div className="page"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}</div>;
   if (id) return <TaskPage id={id} state={s} act={act} busy={busy} run={runs.get(id)} />;
@@ -624,11 +629,14 @@ function QueuePanel({ state, put }: { state: InboxState; put: (body: Record<stri
 /** "+ Task": the phone's (and the PC's) own task; it goes to the inbox branch so Claude sees it too. */
 function AddTask({ onDone }: { onDone: () => void }) {
   const [f, setF] = useState({ title: "", goal: "", acceptance: "", check: "pnpm -s typecheck", executor: "auto", risk: "medium" });
+  /** "עיצוב": a design-board task (kind design) from three fields instead of a goal (design-tab.ts). */
+  const [design, setDesign] = useState(false);
+  const [d, setD] = useState({ screen: "", change: "", refs: "" });
   const [busy, setBusy] = useState(false);
   const save = async () => {
     setBusy(true);
     try {
-      await api("/api/task-inbox/tasks", { method: "POST", body: f });
+      await api("/api/task-inbox/tasks", { method: "POST", body: design ? { title: `${L("עיצוב", "Design")}: ${d.screen.trim()}`.slice(0, 200), goal: designTaskGoal(d), kind: "design", executor: f.executor, risk: "low", check: "" } : f });
       onDone();
     } catch (e) {
       toast((e as Error).message);
@@ -640,10 +648,24 @@ function AddTask({ onDone }: { onDone: () => void }) {
   return (
     <section className="card stack tinbox-add">
       <h2>{L("＋ משימה חדשה", "＋ New task")}</h2>
+      <div className="row wrap" role="radiogroup" aria-label={L("סוג", "Type")}>
+        <label className="row small"><input type="radio" checked={!design} onChange={() => setDesign(false)} /> <span>{L("קוד", "Code")}</span></label>
+        <label className="row small"><input type="radio" checked={design} onChange={() => setDesign(true)} /> <span>🎨 {L("עיצוב", "Design")}</span></label>
+      </div>
+      {design ? (
+        <>
+          <label className="stack"><span className="small muted">{L("מסך", "Screen")}</span><input value={d.screen} maxLength={120} onChange={(e) => setD({ ...d, screen: e.target.value })} /></label>
+          <label className="stack"><span className="small muted">{L("מה לשנות", "What to change")}</span><textarea rows={3} value={d.change} maxLength={3000} onChange={(e) => setD({ ...d, change: e.target.value })} /></label>
+          <label className="stack"><span className="small muted">{L("לוחות ייחוס (שם בכל שורה)", "Reference boards (one name per line)")}</span><textarea rows={2} value={d.refs} maxLength={600} onChange={(e) => setD({ ...d, refs: e.target.value })} /></label>
+        </>
+      ) : (
+        <>
       <label className="stack"><span className="small muted">{L("כותרת", "Title")}</span><input value={f.title} maxLength={200} onChange={set("title")} /></label>
       <label className="stack"><span className="small muted">{L("מטרה", "Goal")}</span><textarea rows={3} value={f.goal} maxLength={6000} onChange={set("goal")} /></label>
       <label className="stack"><span className="small muted">{L("קבלה (איך יודעים שזה עובד)", "Acceptance (how to tell it works)")}</span><textarea rows={2} value={f.acceptance} onChange={set("acceptance")} /></label>
       <label className="stack"><span className="small muted">{L("בדיקה (רק פקודות מהרשימה המותרת ירוצו)", "Check (only commands on the allowed list run)")}</span><input dir="ltr" value={f.check} onChange={set("check")} /></label>
+        </>
+      )}
       <div className="row wrap">
         <label className="row small">{L("מבצע", "Executor")}
           <select value={f.executor} onChange={set("executor")}>
@@ -666,7 +688,7 @@ function AddTask({ onDone }: { onDone: () => void }) {
         </label>
       </div>
       <div className="row">
-        <button type="button" className="primary" disabled={busy || !f.title.trim() || !f.goal.trim()} onClick={() => void save()}>{L("הוסף", "Add")}</button>
+        <button type="button" className="primary" disabled={busy || (design ? !d.screen.trim() || !d.change.trim() : !f.title.trim() || !f.goal.trim())} onClick={() => void save()}>{L("הוסף", "Add")}</button>
         <button type="button" onClick={onDone}>{L("ביטול", "Cancel")}</button>
       </div>
     </section>

@@ -459,9 +459,10 @@ export const opencodeModelName = (id: string): string => id.replace(new RegExp(`
 
 /**
  * What a task is: `code` (the default) changes the project; `research` only writes one report, either with Antigravity
- * (big research, needs the user's Run) or with the free Gemini key (small research, runs by itself).
+ * (big research, needs the user's Run) or with the free Gemini key (small research, runs by itself); `design` writes a
+ * design-doc board (tools/design/scenarios) for Claude to review and publish (design-tab.ts).
  */
-export type InboxKind = "code" | "research";
+export type InboxKind = "code" | "research" | "design";
 
 /** How risky a task is (security, git, auth, releases are always `high`). */
 export type InboxRisk = "low" | "medium" | "high";

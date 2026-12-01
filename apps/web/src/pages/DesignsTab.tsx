@@ -1,0 +1,121 @@
+/**
+ * Tasks › Designs ("🎨 עיצובים", the task inbox's fourth tab): design work done by other models (PC agents, Gemini, any
+ * provider); Claude only reviews and publishes. Three lists: the design tasks (kind "design") with who is doing each,
+ * the proposals that arrived with a thumbnail, the target screen and "אשר לפרסום" / "החזר עם הערה" / "סגור", and the
+ * approved ones waiting for the nightly 21:00 / ~10:00 design-doc update. Plus the public index of every screen.
+ * Every button is a direct API call (routes/design-proposals.ts), never a chat message; the same page is in the chat.
+ */
+import { useEffect, useState } from "react";
+import { DESIGN_INDEX_URL, designBucket, EXECUTOR_NAMES, nextProposalState, type DesignProposalAction, type InboxTaskView } from "@kesher/shared";
+import { api, withToken } from "../api";
+import { getLocale } from "../i18n";
+import { toast } from "../library";
+import type { Proposal } from "./GeminiDesigns";
+
+const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
+
+/** The proposals, refreshed every 20 s; shared by the tab and its count chip (null until the first answer). */
+export function useDesignProposals(): { items: Proposal[] | null; reload: () => void } {
+  const [items, setItems] = useState<Proposal[] | null>(null);
+  const reload = () => void api<{ items: Proposal[] }>("/api/design-proposals").then((r) => setItems(r.items), () => setItems((cur) => cur ?? []));
+  useEffect(() => {
+    reload();
+    const t = setInterval(reload, 20_000);
+    return () => clearInterval(t);
+  }, []);
+  return { items, reload };
+}
+
+/** One proposal: a thumbnail (phone width), its screen, and the buttons its state allows. */
+function ProposalRow({ p, reload }: { p: Proposal; reload: () => void }) {
+  const [note, setNote] = useState(p.note ?? "");
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const bucket = designBucket(p.state);
+  const go = async (action: DesignProposalAction) => {
+    const next = nextProposalState(p.state, action, note);
+    if ("error" in next) {
+      if (action === "return") setAsking(true);
+      else toast(next.error);
+      return;
+    }
+    setBusy(true);
+    try {
+      await api(`/api/design-proposals/${encodeURIComponent(p.id)}/decide`, { method: "POST", body: { state: next.state, note: action === "return" ? note : "" } });
+      toast(action === "approve" ? L("אושר: ממתין לפרסום", "Approved: waiting to publish") : L("נשמר", "Saved"));
+      setAsking(false);
+      reload();
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className={`card stack gdesign-card gdesign-${p.state} dtab-row`}>
+      <div className="row wrap">
+        {p.render === "done" ? (
+          <img className="dtab-thumb" src={withToken(`/api/design-proposals/${encodeURIComponent(p.id)}/shot/phone`)} alt={p.title} loading="lazy" />
+        ) : (
+          <span className="dtab-thumb dtab-nothumb small muted" aria-hidden>🎨</span>
+        )}
+        <div className="stack grow dtab-main">
+          <b dir="auto">{p.title}</b>
+          <span className="small muted" dir="auto">{L("מסך", "Screen")}: {p.screen} · {p.kind === "change" ? L("שינוי", "Change") : L("חדש", "New")}{p.variant ? ` · ${p.variant}` : ""}</span>
+          {p.note && <span className="small research-hint" dir="auto">✎ {p.note}</span>}
+        </div>
+      </div>
+      {asking && <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={L("מה לשנות?", "What should change?")} aria-label={L("הערה", "Note")} />}
+      <div className="row wrap">
+        {bucket === "ended" ? (
+          <button type="button" disabled={busy} onClick={() => void go("reopen")}>↺ {L("פתח מחדש", "Reopen")}</button>
+        ) : (
+          <>
+            {bucket === "waiting" && <button type="button" className="primary" disabled={busy} onClick={() => void go("approve")}>✓ {L("אשר לפרסום", "Approve for publishing")}</button>}
+            <button type="button" disabled={busy} onClick={() => void go("return")}>✎ {L("החזר עם הערה", "Return with a note")}</button>
+            <button type="button" disabled={busy} onClick={() => void go("close")}>✕ {L("סגור", "Close")}</button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** A design task's row: its title, who is doing it and where it stands. */
+function TaskRow({ t }: { t: InboxTaskView }) {
+  return (
+    <a className="card row wrap dtab-task" href={`#/task-inbox/${encodeURIComponent(t.id)}`}>
+      <span className="grow" dir="auto">{t.label?.name || t.title}</span>
+      <span className="tinbox-chip">{EXECUTOR_NAMES[t.runBy] ?? t.runBy}</span>
+      <span className="small muted">{t.status}</span>
+    </a>
+  );
+}
+
+/**
+ * The tab.
+ *
+ * @param p - The inbox's tasks, the proposals and a reload for the proposals.
+ */
+export function DesignsTab({ tasks, proposals, reload }: { tasks: readonly InboxTaskView[]; proposals: readonly Proposal[]; reload: () => void }) {
+  const mine = tasks.filter((t) => t.kind === "design" && !["done", "declined", "skipped"].includes(t.status));
+  const waiting = proposals.filter((p) => designBucket(p.state) === "waiting");
+  const publish = proposals.filter((p) => designBucket(p.state) === "publish");
+  return (
+    <div className="stack dtab">
+      <div className="row wrap">
+        <p className="small muted grow">{L("העיצובים נעשים על ידי מודלים אחרים; Claude רק בודק ומפרסם.", "Designs are made by other models; Claude only reviews and publishes.")}</p>
+        <a className="button" href={DESIGN_INDEX_URL} target="_blank" rel="noreferrer">🌐 {L("פתח את כל המסכים", "Open all screens")}</a>
+      </div>
+      <h2>{L("משימות עיצוב", "Design tasks")} ({mine.length})</h2>
+      {!mine.length && <p className="muted small">{L("אין משימות עיצוב פתוחות. ＋ משימה › עיצוב.", "No open design tasks. ＋ Task › Design.")}</p>}
+      {mine.map((t) => <TaskRow key={t.id} t={t} />)}
+      <h2>{L("הצעות שהגיעו", "Proposals that arrived")} ({waiting.length})</h2>
+      {!waiting.length && <p className="muted small">{L("אין הצעות שממתינות להחלטה.", "No proposals waiting for a decision.")}</p>}
+      {waiting.map((p) => <ProposalRow key={p.id} p={p} reload={reload} />)}
+      <h2>{L("ממתינים לפרסום", "Waiting to publish")} ({publish.length})</h2>
+      <p className="small muted">{L("נכנסים לעדכון מסמך העיצוב של 21:00 ושל כ-10:00.", "They go into the 21:00 and ~10:00 design-doc updates.")}</p>
+      {publish.map((p) => <ProposalRow key={p.id} p={p} reload={reload} />)}
+    </div>
+  );
+}

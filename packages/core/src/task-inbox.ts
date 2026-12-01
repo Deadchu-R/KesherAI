@@ -1,4 +1,4 @@
-import { RELAY_PIN, isTaskCategory, type TaskCategory, ghostcliCompat, safeForTrainingProvider, handoffPromptHead, type InboxHandoff, type InboxExecutor, type InboxFrom, type InboxKind, type InboxRisk, type InboxSettings, type InboxSize, type InboxStatus, type InboxTaskSpec, type InboxTaskView } from "@kesher/shared";
+import { DESIGN_TASK_PATH, RELAY_PIN, isTaskCategory, type TaskCategory, ghostcliCompat, safeForTrainingProvider, handoffPromptHead, type InboxHandoff, type InboxExecutor, type InboxFrom, type InboxKind, type InboxRisk, type InboxSettings, type InboxSize, type InboxStatus, type InboxTaskSpec, type InboxTaskView } from "@kesher/shared";
 
 /**
  * The task inbox's files and rules (docs/RESEARCH_LOG.md, "A task inbox"; docs/INBOX.md has the template Claude
@@ -235,7 +235,7 @@ export function parseTaskFile(text: string, fileId: string, defaults: Pick<Inbox
   const executor = ghostcliCompat((str("executor", 20) || "auto") as InboxExecutor, rawModel);
   if (!EXECUTORS.has(executor)) return { error: "executor must be auto, antigravity, local, opus, gemini, opencode, ghostcli or claude." };
   const kind = (str("kind", 10) || "code") as InboxKind;
-  if (kind !== "code" && kind !== "research") return { error: "kind must be code or research." };
+  if (kind !== "code" && kind !== "research" && kind !== "design") return { error: "kind must be code, research or design." };
   // Gemini's free key may train on prompts: a code task goes there only when it is small, low-risk and not security
   // (checked below, once the whole spec is known).
   // GhostCLI takes code and research (Roee, 27.11); OpenCode Go only code.
@@ -283,13 +283,13 @@ export function parseTaskFile(text: string, fileId: string, defaults: Pick<Inbox
     id,
     title,
     executor,
-    ...(kind === "research" ? { kind } : {}),
+    ...(kind === "research" || kind === "design" ? { kind } : {}),
     ...(size ? { size: size as InboxSize } : {}),
     risk,
     from,
     base,
     // A research task writes one report file and nothing else, whatever its file says (and has no check command).
-    allowedPaths: kind === "research" ? [researchPath(id)] : allowed.list!.length ? allowed.list! : [...defaults.allowedPaths],
+    allowedPaths: kind === "research" ? [researchPath(id)] : allowed.list!.length ? allowed.list! : kind === "design" ? [`${DESIGN_TASK_PATH}**`] : [...defaults.allowedPaths],
     // The task may add paths it must not touch, never remove the standing ones.
     forbiddenPaths: [...new Set([...defaults.forbiddenPaths, ...ALWAYS_FORBIDDEN, ...forbidden.list!])],
     check: kind === "research" ? "" : str("check", 300),
@@ -341,7 +341,7 @@ export function taskFileText(s: InboxTaskSpec): string {
     `title: ${one(s.title)}`,
     `from: ${s.from}`,
     `executor: ${s.executor}`,
-    ...(s.kind === "research" ? ["kind: research"] : []),
+    ...(s.kind === "research" || s.kind === "design" ? [`kind: ${s.kind}`] : []),
     ...(s.size ? [`size: ${s.size}`] : []),
     `risk: ${s.risk}`,
     `base: ${s.base}`,

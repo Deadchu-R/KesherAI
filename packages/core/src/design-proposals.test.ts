@@ -137,6 +137,21 @@ test("decide: accept writes design-doc candidate boards (night_merge layout) and
   }
 });
 
+test("decide: closed leaves the publish list; the flow follows nextProposalState", async () => {
+  const r = await rig();
+  try {
+    const [id] = await r.store.add(sub());
+    await r.store.idle();
+    await r.store.decide(id!, "accepted");
+    await assert.doesNotReject(stat(join(r.store.candidatesDir, "project", boardName(id!, "desktop"))));
+    assert.equal((await r.store.decide(id!, "closed")).state, "closed");
+    await assert.rejects(stat(join(r.store.candidatesDir, "project", boardName(id!, "desktop"))));
+    assert.equal((await r.store.decide(id!, "new")).state, "new");
+  } finally {
+    await r.done();
+  }
+});
+
 test("ids: only the store's own ids are read (no paths)", async () => {
   const r = await rig();
   try {

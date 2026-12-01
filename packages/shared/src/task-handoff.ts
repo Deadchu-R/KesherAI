@@ -150,7 +150,7 @@ export function stopsInRow(chain: readonly HandoffStep[], ex: Executor): number 
  */
 export function pickHandoff(t: FailoverTask, rooms: Partial<Record<Executor, ExecutorRoom>>, s: Pick<FailoverSettings, "code" | "research">, chain: readonly HandoffStep[]): { to: HandoffTarget; why: string } | undefined {
   if (chain.filter((c) => c.status !== "done").length > HANDOFF_MAX) return undefined;
-  const kind = t.kind ?? "code";
+  const kind = t.kind === "research" ? "research" : "code";
   const stopped = t.runBy;
   const prefer: readonly FailoverTarget[] = t.size === "S" ? ["local", "opencode"] : ["antigravity", "ghostcli"];
   const order = cleanFailoverOrder(kind, s[kind]);

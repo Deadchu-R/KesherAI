@@ -16,11 +16,11 @@ import { randomBytes, createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { lockedPage, designKey, type DesignSubmission } from "@kesher/shared";
+import { lockedPage, designKey, type DesignProposalState, type DesignSubmission } from "@kesher/shared";
 import { BOARD_WIDTH, boardHtml } from "./design-canvas.js";
 
 /** Where a proposal stands. "changes" = Roee asked for changes (with a note). */
-export type ProposalState = "new" | "accepted" | "rejected" | "changes";
+export type ProposalState = DesignProposalState;
 /** Where its pictures stand. "no-browser" = no Playwright on this PC (the interface shows a sandboxed live preview). */
 export type RenderState = "waiting" | "done" | "failed" | "no-browser";
 
@@ -249,7 +249,7 @@ export class DesignProposals {
   async decide(id: string, state: ProposalState, o: { note?: string; task?: boolean } = {}): Promise<DesignProposal> {
     const meta = await this.read(id);
     if (!meta) throw Object.assign(new Error("No such design."), { statusCode: 404 });
-    if (!["new", "accepted", "rejected", "changes"].includes(state)) throw Object.assign(new Error("state must be accepted, rejected, changes or new."), { statusCode: 400 });
+    if (!["new", "accepted", "rejected", "changes", "closed"].includes(state)) throw Object.assign(new Error("state must be accepted, rejected, changes, closed or new."), { statusCode: 400 });
     const note = String(o.note ?? "").replace(/\s+/g, " ").trim().slice(0, 1000);
     if (state === "changes" && !note) throw Object.assign(new Error("Write what to change."), { statusCode: 400 });
     let next: DesignProposal = { ...meta, state, decidedAt: new Date(this.now()).toISOString() };

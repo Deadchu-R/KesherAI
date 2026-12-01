@@ -5528,3 +5528,9 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .disk-open { display: block; width: 100%; min-height: 44px; text-align: start; background: none; border: 0; padding: 4px 0; color: inherit; font: inherit; cursor: pointer; }
 .disk-entry-head { align-items: center; gap: 8px; min-width: 0; }
 .disk-remove { justify-self: start; min-height: 36px; }
+/* Task inbox › Designs (DesignsTab.tsx): thumbnails and rows fit a 390 px phone. */
+.dtab-row, .dtab-task { min-width: 0; overflow-wrap: anywhere; }
+.dtab-thumb { width: 72px; height: 112px; object-fit: cover; object-position: top; border-radius: var(--radius-sm); border: 1px solid var(--border); flex: none; }
+.dtab-nothumb { display: flex; align-items: center; justify-content: center; font-size: 28px; }
+.dtab-main { min-width: 0; }
+.dtab-task { color: inherit; text-decoration: none; }

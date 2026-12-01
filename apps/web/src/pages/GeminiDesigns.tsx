@@ -10,6 +10,7 @@
  * into Gemini.
  */
 import { useEffect, useState } from "react";
+import type { DesignProposalState } from "@kesher/shared";
 import { api, withToken } from "../api";
 import { getLocale } from "../i18n";
 import { toast } from "../library";
@@ -17,7 +18,7 @@ import { clipboardWrite } from "../clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
-type State = "new" | "accepted" | "rejected" | "changes";
+type State = DesignProposalState;
 /** One design proposal (design-proposals.ts `DesignProposal`). */
 export interface Proposal {
   id: string;
@@ -40,6 +41,7 @@ const STATE_WORDS: Record<State, [string, string, string]> = {
   accepted: ["אושר", "Accepted", "good"],
   rejected: ["נדחה", "Rejected", ""],
   changes: ["צריך שינויים", "Needs changes", "warn"],
+  closed: ["סגור", "Closed", ""],
 };
 
 /**
@@ -49,7 +51,7 @@ const STATE_WORDS: Record<State, [string, string, string]> = {
  * @param show - "open" (new and needs changes) or "decided" (accepted and rejected).
  */
 export function filterProposals(items: readonly Proposal[], show: "open" | "decided"): Proposal[] {
-  return items.filter((p) => (show === "open" ? p.state === "new" || p.state === "changes" : p.state === "accepted" || p.state === "rejected"));
+  return items.filter((p) => (show === "open" ? p.state === "new" || p.state === "changes" : p.state === "accepted" || p.state === "rejected" || p.state === "closed"));
 }
 
 const phoneNow = () => typeof matchMedia === "function" && matchMedia("(max-width: 760px)").matches;

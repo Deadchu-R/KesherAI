@@ -1,0 +1,32 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { designBucket, designTabCount, designTaskGoal, isDesignTask, nextProposalState } from "./design-tab.js";
+
+test("the classifier marks board and mockup tasks as design, not code tasks", () => {
+  assert.equal(isDesignTask({ title: "Design board for the agents page", goal: "x" }), true);
+  assert.equal(isDesignTask({ title: "עיצוב מסך למחקרים", goal: "x" }), true);
+  assert.equal(isDesignTask({ title: "x", goal: "x", allowedPaths: ["tools/design/scenarios/"] }), true);
+  assert.equal(isDesignTask({ title: "Fix the board colours mockup", goal: "x", allowedPaths: ["apps/web/src/"] }), false);
+  assert.equal(isDesignTask({ title: "Fix flaky test", goal: "retry" }), false);
+});
+
+test("proposal state flow", () => {
+  assert.deepEqual(nextProposalState("new", "approve"), { state: "accepted" });
+  assert.ok("error" in nextProposalState("accepted", "approve"));
+  assert.ok("error" in nextProposalState("new", "return", "  "));
+  assert.deepEqual(nextProposalState("accepted", "return", "bigger button"), { state: "changes" });
+  assert.deepEqual(nextProposalState("changes", "close"), { state: "closed" });
+  assert.ok("error" in nextProposalState("closed", "approve"));
+  assert.deepEqual(nextProposalState("closed", "reopen"), { state: "new" });
+  assert.ok("error" in nextProposalState("new", "reopen"));
+});
+
+test("buckets, count chip and task goal", () => {
+  assert.equal(designBucket("accepted"), "publish");
+  assert.equal(designBucket("changes"), "waiting");
+  assert.equal(designBucket("closed"), "ended");
+  const tasks = [{ kind: "design", status: "running" }, { kind: "design", status: "done" }, { kind: "code", status: "waiting" }];
+  assert.equal(designTabCount(tasks, [{ state: "new" }, { state: "accepted" }, { state: "closed" }]), 2);
+  const g = designTaskGoal({ screen: "Agents", change: "cards", refs: "A, B\nC" });
+  assert.match(g, /Reference boards: A, B, C/);
+});

@@ -166,6 +166,7 @@
      "waitMs": 500
     }
    ]
-  }
- ]
+  },
+    {"id": "TaskInboxDesignsTab", "title": "משימות › עיצובים: משימות עיצוב ומי עושה אותן, הצעות עם תמונה ו\"אשר לפרסום / החזר עם הערה / סגור\", ממתינים לפרסום", "route": "#/task-inbox?design", "height": {"desktop": 1500, "phone": 2300}, "steps": [{"wait": ".dtab-row"}, {"waitMs": 600}]}
+]
 }
