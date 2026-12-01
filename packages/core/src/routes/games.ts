@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { benchLine, summarizeBench, type BenchSample } from "../capture-bench.js";
 import { projectFileInFolder } from "../project-path.js";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
@@ -212,6 +213,61 @@ export async function gamesRoutes(app: FastifyInstance, s: KesherServices, unity
     return { projects, clashes: projects.reduce((n, p) => n + p.clashes, 0) };
   });
 
+  /** The engine's own picture of its view (Godot through the bridge, Unity through the Pipeline CLI); none for Unreal. */
+  const engineShot = async (p: GameProject, view: "scene" | "game"): Promise<Buffer | undefined> => {
+    if (p.kind === "godot" && s.godot.status().connected) {
+      return s.godot.request<{ png: string }>("screenshot", view === "scene" ? { view: "3d" } : {}, 20_000).then((r) => Buffer.from(r.png, "base64"), () => undefined);
+    }
+    if (p.kind === "unity" && s.unity.hasProject(p.path)) {
+      const dir = await mkdtemp(join(tmpdir(), "kesher-shot-"));
+      const png = await unityCapture(s.unity, p.path, view, join(dir, "view.png")).catch(() => undefined);
+      await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+      return png;
+    }
+    return undefined;
+  };
+
+  /** One benchmark at a time (it holds the engine's capture for a while). */
+  let benching = false;
+  /**
+   * Capture benchmark (WORK_LIST category 4, S6; capture-bench.ts): takes the live view's picture `frames` times in a
+   * row (3-60, default 20), each shrunk to `w` px as the phone's frame is (default 1280 = 720p), and reports fps,
+   * latency, size, this process's CPU and the graphics card's load (NVIDIA). Only from this computer; read-only.
+   */
+  app.post<{ Body: { engine?: string; project?: string; view?: string; frames?: number; w?: number } }>("/api/games/screenshot-bench", async (req, reply) => {
+    if (!isLocalRequest(req)) return reply.code(403).send({ error: "Run the capture benchmark on the computer itself." });
+    const p = await findOne(req.body?.engine, req.body?.project);
+    if (!p) return reply.code(400).send({ error: "Choose one of the projects found on this computer." });
+    if (benching) return reply.code(409).send({ error: "A capture benchmark is running already." });
+    const view = req.body?.view === "scene" ? "scene" : "game";
+    const frames = Math.min(60, Math.max(3, Math.round(Number(req.body?.frames) || 20)));
+    const width = Math.min(1920, Math.max(160, Math.round(Number(req.body?.w) || 1280)));
+    benching = true;
+    try {
+      const samples: BenchSample[] = [];
+      const gpu: number[] = [];
+      const cpu0 = process.cpuUsage();
+      const t0 = Date.now();
+      for (let i = 0; i < frames; i++) {
+        const a = Date.now();
+        const png = await engineShot(p, view);
+        const small = png ? await phoneFrame(png, { width, format: "jpeg" }).catch(() => undefined) : undefined;
+        samples.push({ ms: Date.now() - a, bytes: small?.data.length ?? 0 });
+        if (!png) break;
+        if (i % 5 === 0) {
+          const g = await gpuPercent();
+          if (g !== undefined) gpu.push(g);
+        }
+      }
+      const cpu = process.cpuUsage(cpu0);
+      const note = p.kind === "unreal" ? "Unreal gives no picture of its view to KesherAI yet" : samples.every((x) => !x.bytes) ? `Open the project in ${p.kind === "unity" ? "Unity" : "Godot"} (with the KesherAI bridge) first` : undefined;
+      const result = summarizeBench(samples, Date.now() - t0, (cpu.user + cpu.system) / 1000, gpu, note);
+      return { engine: p.kind, width, view, result, line: benchLine(p.kind, width, result) };
+    } finally {
+      benching = false;
+    }
+  });
+
   /**
    * "Draw a change" (Game projects, the phone too): a picture of the running game or editor view to mark up and send
    * as a change request. The engine's own view when it can give one (Godot: the editor's view through the bridge;
@@ -226,14 +282,7 @@ export async function gamesRoutes(app: FastifyInstance, s: KesherServices, unity
     const p = await findOne(req.body?.engine, req.body?.project);
     if (!p) return reply.code(400).send({ error: "Choose one of the projects found on this computer." });
     const view = req.body?.view === "scene" ? "scene" : "game";
-    let png: Buffer | undefined;
-    if (p.kind === "godot" && s.godot.status().connected) {
-      png = await s.godot.request<{ png: string }>("screenshot", view === "scene" ? { view: "3d" } : {}, 20_000).then((r) => Buffer.from(r.png, "base64"), () => undefined);
-    } else if (p.kind === "unity" && s.unity.hasProject(p.path)) {
-      const dir = await mkdtemp(join(tmpdir(), "kesher-shot-"));
-      png = await unityCapture(s.unity, p.path, view, join(dir, "view.png")).catch(() => undefined);
-      await rm(dir, { recursive: true, force: true }).catch(() => undefined);
-    }
+    let png = await engineShot(p, view);
     let source = "engine";
     // engineOnly (the live scene view polls often): never fall back to the whole screen.
     if (!png && req.body?.engineOnly !== true && isLocalRequest(req) && s.screen) {
@@ -428,4 +477,14 @@ async function pendingMoves(folder: string): Promise<number> {
   } catch {
     return 0;
   }
+}
+
+/** The graphics card's load now in percent (NVIDIA through nvidia-smi); undefined when it does not answer. */
+function gpuPercent(): Promise<number | undefined> {
+  return new Promise((done) => {
+    execFile("nvidia-smi", ["--query-gpu=utilization.gpu", "--format=csv,noheader,nounits"], { windowsHide: true, timeout: 3000 }, (err, out) => {
+      const n = Number(String(out).split("\n")[0]?.trim());
+      done(err || !Number.isFinite(n) ? undefined : n);
+    });
+  });
 }

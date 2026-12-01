@@ -183,11 +183,43 @@ export function SceneLive({ conv, engine }: { conv: string; engine: SceneEngine 
             <Toggle on={pairOn} label={L("לפני ואחרי בכל שלב", "Before and after each step")} onChange={(v) => { setPairPref(v); remember(KEY_PAIR, v); }}
               note={sent ? L(`ההודעה האחרונה שלחה ${sent} תמונות (תקציב לשלב: ${stepBudget(pairOn, true)})`, `The last message sent ${sent} image(s) (budget per step: ${stepBudget(pairOn, true)})`) : L(`תקציב לשלב: ${stepBudget(pairOn, true)} ${pairOn ? "תמונות (לפני ואחרי)" : "תמונה (אחרי השלב)"}`, `Budget per step: ${stepBudget(pairOn, true)} ${pairOn ? "images (before and after)" : "image (after the step)"}`)} />
           ) : null}
+          {!isRemote() ? <BenchButton engine={engine} /> : null}
           <p className="scenes-live-cost small" dir="auto">
             {local ? <b>{L("חינם (מקומי)", "Free (local)")}</b> : cost.en ? <b><bdi>{L(cost.he, cost.en)}</bdi></b> : <span className="muted">{L("עלות התמונה תוצג כשתהיה תמונה", "The frame's cost shows once there is a frame")}</span>}
           </p>
         </>
       ) : null}
     </section>
+  );
+}
+
+/**
+ * "Measure capture" (S6): asks the PC to take the engine's picture 20 times in a row at 720p and shows the one-line
+ * result (fps, latency, size, CPU, GPU; `POST /api/games/screenshot-bench`, packages/core/src/capture-bench.ts). Only on
+ * the computer itself (the route refuses a remote request); read-only.
+ */
+function BenchButton({ engine }: { engine: SceneEngine }) {
+  const [busy, setBusy] = useState(false);
+  const [line, setLine] = useState("");
+  const run = async () => {
+    setBusy(true);
+    setLine("");
+    try {
+      const list = await api<{ projects: { engine: string; path: string }[] }>("/api/games");
+      const project = list.projects.find((p) => p.engine === engine);
+      if (!project) throw new Error(L("לא נמצא פרויקט", "No project found"));
+      const r = await api<{ line: string }>("/api/games/screenshot-bench", { method: "POST", body: { engine, project: project.path, view: "scene", frames: 20, w: 1280 } });
+      setLine(r.line);
+    } catch (e) {
+      setLine((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="small">
+      <button type="button" disabled={busy} onClick={() => void run()}>{busy ? L("מודד…", "Measuring…") : L("מדוד לכידה", "Measure capture")}</button>
+      {line ? <p className="muted small" dir="auto" role="status"><bdi>{line}</bdi></p> : null}
+    </div>
   );
 }
