@@ -37,7 +37,7 @@ export const TASK_CHAT_LIMITS = {
     maxTokens: 400,
 };
 /** The executors a new task or "Who does it" may name in this chat (a short list a small model can hold). */
-export const TASK_CHAT_EXECUTORS = ["auto", "antigravity", "local", "gemini", "opencode", "ghostcli", "opus"];
+export const TASK_CHAT_EXECUTORS = ["auto", "antigravity", "local", "gemini", "opencode", "ghostcli", "gemini-code", "opus"];
 /** Every action's `op`. `run` starts a task that has not started; `stop` stops a running one (its work so far is kept). */
 export const TASK_CHAT_OPS = ["add", "split", "assign", "queue", "unqueue", "skip", "run", "stop"];
 /** States a task may be skipped in (it has not started), and states "Who does it" / queue may touch. */

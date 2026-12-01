@@ -3,6 +3,10 @@ import { freeTierTrains } from "./training-risk.js";
 export const OPENCODE_PROVIDER = "opencode-go";
 /** GhostCLI's defaults: on, 30 tasks a day, the relay's own best-first order, only at its good hours. */
 export const GHOSTCLI_DEFAULTS = { enabled: true, dailyCap: 30, models: [], goodHoursOnly: true };
+/** Gemini code's defaults: on, a current Flash model, 30 tasks a day, training allowed for safe tasks. */
+export const GEMINI_CODE_DEFAULTS = { enabled: true, model: "gemini/gemini-2.5-flash", dailyCap: 30, freeTrainingOk: true };
+/** Task sizes Gemini code takes (the free key's small context and request limits). */
+export const GEMINI_CODE_SIZES = ["S", "M"];
 /**
  * A task's executor read from older saved data and task files: a task given to GhostCLI used to be an OpenCode task
  * pinned to the relay (`executor: opencode` + `model: ghostcli/*` or a `ghostcli/<model>`); it is a GhostCLI task now.
@@ -203,15 +207,16 @@ const SECURITY_WORDS = /\b(security|secure|vulnerab\w*|exploit\w*|passwords?|tok
  * files; the caller also runs the privacy scan on the prompt it sends.
  *
  * @param t - The task (its limits and text).
+ * @param sizes - The sizes the service takes (default S only; Gemini code also takes M).
  * @returns `ok`, or `why` (English) it must stay with the other free options.
  */
-export function safeForTrainingProvider(t) {
+export function safeForTrainingProvider(t, sizes = ["S"]) {
     if (t.kind === "research")
         return { ok: false, why: "research and report tasks stay off training services" };
     if (t.risk !== "low")
         return { ok: false, why: "only low-risk tasks go to services that may train" };
-    if (t.size !== "S")
-        return { ok: false, why: "only small (S) tasks go to services that may train" };
+    if (!sizes.includes(t.size ?? ""))
+        return { ok: false, why: sizes.length === 1 && sizes[0] === "S" ? "only small (S) tasks go to services that may train" : `only ${sizes.join("/")} tasks go to this service that may train` };
     const paths = t.allowedPaths ?? [];
     if (!paths.length)
         return { ok: false, why: "the task has no path limit" };

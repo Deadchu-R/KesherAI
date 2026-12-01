@@ -8,7 +8,7 @@
 import { shareLeft } from "../../../packages/shared/src/provider-quotas.js";
 import { h, L } from "./dom.js";
 /** The same icons as the Tasks tab's agent chips (work.ts). */
-const ICON = { antigravity: "✦", gemini: "✧", opencode: "◈", ghostcli: "👻", local: "◆", claude: "✷", free: "☁" };
+const ICON = { antigravity: "✦", gemini: "✧", "gemini-code": "✧", opencode: "◈", ghostcli: "👻", local: "◆", claude: "✷", free: "☁" };
 const STATE = {
     ok: ["יש מכסה", "Available", "t-ok"],
     low: ["נמוך", "Low", "t-wait"],

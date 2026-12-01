@@ -1,10 +1,10 @@
 /** Which executors may take each kind (anything else in a saved order is dropped). */
 export const FAILOVER_TARGETS = {
-    code: ["ghostcli", "opencode", "antigravity", "local"],
+    code: ["ghostcli", "opencode", "gemini-code", "antigravity", "local"],
     research: ["gemini", "ghostcli", "antigravity"],
 };
 /**
- * The defaults (Roee, 27.11): code GhostCLI → OpenCode Go (its free models first, inside its own runner) → Antigravity
+ * The defaults (Roee, 27.11): code GhostCLI → OpenCode Go (its free models first, inside its own runner) → Gemini code (the free key, S/M, safe tasks) → Antigravity
  * (waits for the Run tap) → the local model for small tasks; research Gemini → GhostCLI → Antigravity.
  */
 export const FAILOVER_DEFAULTS = { enabled: true, moveManual: true, code: [...FAILOVER_TARGETS.code], research: [...FAILOVER_TARGETS.research] };
@@ -47,6 +47,8 @@ export function failoverBlock(t, to, room) {
         return "not safe for a relay";
     if (room.training && !t.trainOk)
         return "not safe for a service that may train";
+    if (room.maxSize && (t.size === "L" || (room.maxSize === "S" && t.size !== "S")))
+        return `${to} takes only ${room.maxSize === "S" ? "small" : "small and medium"} tasks`;
     if (to === "local" && (t.size !== "S" || t.risk !== "low"))
         return "the local model takes only small low-risk tasks";
     // Big work stays off OpenCode Go (Roee, 21.11: L tasks go to Antigravity, or to GhostCLI when safe).
@@ -172,6 +174,7 @@ export const EXECUTOR_NAMES = {
     ghostcli: "GhostCLI",
     opencode: "OpenCode Go",
     gemini: "Gemini",
+    "gemini-code": "Gemini code",
     local: "Local model",
     claude: "Claude Code",
     opus: "Claude Opus",

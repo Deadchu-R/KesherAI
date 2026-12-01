@@ -111,6 +111,14 @@ export function buildProviderQuotas(input) {
     }
     else
         out.push({ id: "opencode", kind: "opencode", group: "tasks", name: "OpenCode Go", state: "unknown", bars: [] });
+    // Gemini code: today's tasks against its cap; blocked after a 429 or a quota error on the free key.
+    const gcode = inbox.geminiCode;
+    if (gcode) {
+        const cap = inbox.geminiCodeDailyCap;
+        const until = later(gcode.until);
+        const bar = { label: "day", used: gcode.used, ...(cap ? { limit: cap } : {}), ...(cap && gcode.used >= cap ? { resetAt: nextUtcDay(now) } : {}) };
+        out.push({ id: "gemini-code", kind: "gemini-code", group: "tasks", name: EXECUTOR_NAMES["gemini-code"], state: !gcode.ready ? "off" : until ? "out" : stateOf([bar]), bars: [bar], ...(until ? { until } : {}), readAt: now });
+    }
     // The inbox's free services (Gemini's free key first): today's requests against the day's limit when it is known.
     const free = inbox.free ?? [];
     const gemini = free.find((f) => f.id === "gemini");
@@ -170,7 +178,7 @@ export function buildProviderQuotas(input) {
     }
     return out.slice(0, QUOTA_LIMITS.items);
 }
-const KINDS = ["antigravity", "ghostcli", "opencode", "gemini", "free", "local", "claude"];
+const KINDS = ["antigravity", "ghostcli", "opencode", "gemini", "gemini-code", "free", "local", "claude"];
 const STATES = ["ok", "low", "out", "off", "unknown"];
 const OFF_WHY = ["not-installed", "signed-out", "api-key"];
 const ID = /^[\w-]{1,64}$/;

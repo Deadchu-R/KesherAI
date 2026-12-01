@@ -3,7 +3,7 @@ import { parseAssignTo } from "./task-assign.js";
 export const CONNECTOR_OPS = ["tasks", "task", "quotas", "agents", "add", "action", "approvals", "approve"];
 export const CONNECTOR_ACTIONS = ["run", "queue", "unqueue", "stop", "assign"];
 /** Executors a new task may name (`auto`: the PC's own routing, the same as "+ Task"). */
-export const CONNECTOR_EXECUTORS = ["auto", "antigravity", "local", "opus", "gemini", "opencode", "ghostcli"];
+export const CONNECTOR_EXECUTORS = ["auto", "antigravity", "local", "opus", "gemini", "opencode", "ghostcli", "gemini-code"];
 /** Limits of the connector's line (the sealed answer must stay under the envelope cap: about 12 KB of plain text). */
 export const CONNECTOR_LIMITS = {
     /** Tasks one `tasks` answer lists. */
