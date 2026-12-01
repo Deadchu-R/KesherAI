@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID, webcrypto } from "node:crypto";
 import type { AgentTool } from "@kesher/agent";
+import { InputHelper, comboCommands, comboKeys } from "./input-helper.js";
 import { UiaWorker, powershellWorker, releaseHeld, type UiaClient } from "./uia-worker.js";
 import { uiaTools, type UiaRef } from "./computer-uia-tools.js";
 import { deletesFiles, isOwnApp, isSecureWindow, isSystemSettings } from "./computer-safety.js";
@@ -107,6 +108,9 @@ export interface Backend {
     double: boolean,
   ): Promise<void>;
   move(x: number, y: number): Promise<void>;
+  /** The left button down / up where the cursor is (a live drag from the phone); absent where the backend cannot hold it. */
+  mouseDown?(): Promise<void>;
+  mouseUp?(): Promise<void>;
   type(text: string): Promise<void>;
   key(combo: string): Promise<void>;
   scroll(x: number, y: number, amount: number): Promise<void>;
@@ -245,6 +249,10 @@ export function sendKeysCombo(combo: string): string {
   return mods + k;
 }
 
+/** The one long-lived input helper of this process (input-helper.ts); the one-shot PowerShell is the fallback. */
+const inputHelper = new InputHelper();
+const round = Math.round;
+
 const windows: Backend = {
   async screenshot(maxWidth) {
     const file = join(tmpdir(), `kesher-shot-${randomUUID()}.png`);
@@ -329,6 +337,17 @@ Write-Output "$name"; Write-Output $sb.ToString()`);
     return { app: app.trim(), title: title.join(" ").trim() };
   },
   async click(x, y, button, double) {
+    const b = button === "right" ? "right" : "left";
+    const press = [{ op: "button", button: b, down: true }, { op: "button", button: b, down: false }] as const;
+    if (await inputHelper.send({ op: "move", x: round(x), y: round(y) })) {
+      await new Promise((r) => setTimeout(r, 40));
+      await inputHelper.send(...press);
+      if (double) {
+        await new Promise((r) => setTimeout(r, 90));
+        await inputHelper.send(...press);
+      }
+      return;
+    }
     const [down, up] = button === "right" ? [0x0008, 0x0010] : [0x0002, 0x0004];
     const once = `[K]::mouse_event(${down},0,0,0,[UIntPtr]::Zero); [K]::mouse_event(${up},0,0,0,[UIntPtr]::Zero)`;
     await ps(
@@ -336,9 +355,16 @@ Write-Output "$name"; Write-Output $sb.ToString()`);
     );
   },
   async move(x, y) {
+    if (await inputHelper.send({ op: "move", x: round(x), y: round(y) })) return;
     await ps(
       `[K]::SetCursorPos(${Math.round(x)}, ${Math.round(y)}) | Out-Null`,
     );
+  },
+  async mouseDown() {
+    if (!(await inputHelper.send({ op: "button", button: "left", down: true }))) await ps("[K]::mouse_event(0x0002,0,0,0,[UIntPtr]::Zero)");
+  },
+  async mouseUp() {
+    if (!(await inputHelper.send({ op: "button", button: "left", down: false }))) await ps("[K]::mouse_event(0x0004,0,0,0,[UIntPtr]::Zero)");
   },
   async type(text) {
     await ps(
@@ -346,11 +372,15 @@ Write-Output "$name"; Write-Output $sb.ToString()`);
     );
   },
   async key(combo) {
+    // The Windows key (SendKeys cannot press it) and every combo with it go through the helper's real key events.
+    const keys = /\b(win|windows|meta|super|cmd)\b/i.test(combo) ? comboKeys(combo) : undefined;
+    if (keys && (await inputHelper.send(...comboCommands(keys)))) return;
     await ps(
       `[System.Windows.Forms.SendKeys]::SendWait(${psStr(sendKeysCombo(combo))})`,
     );
   },
   async scroll(x, y, amount) {
+    if (await inputHelper.send({ op: "move", x: round(x), y: round(y) }, { op: "wheel", delta: round(-amount * 120) })) return;
     await ps(
       `[K]::SetCursorPos(${Math.round(x)}, ${Math.round(y)}) | Out-Null; [K]::mouse_event(0x0800,0,0,${Math.round(-amount * 120)},[UIntPtr]::Zero)`,
     );

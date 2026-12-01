@@ -127,3 +127,44 @@ test("live messages: only known, well-formed ones are read", async () => {
   assert.equal(parseLive("not json"), null);
   assert.equal(parseLive('{"t":"input","input":{"kind":"move","x":1,"y":2},"id":4}')?.t, "input");
 });
+
+test("a live drag: down, move, up hold the button; without a held button the drag is made on up; the link ending lets go", async () => {
+  const done: string[] = [];
+  const base = { screenshot: async () => ({ png: Buffer.from("x"), scale: 1, width: 100, height: 100, left: 0, top: 0 }), move: async (x: number, y: number) => void done.push(`move ${x},${y}`) };
+  const held = { ...base, mouseDown: async () => void done.push("down"), mouseUp: async () => void done.push("up") } as unknown as Backend;
+  const rd = new RemoteDesktop(() => ({ enabled: true, pinHash: hashPin("246810") }), () => held);
+  const s = rd.start("246810", "phone");
+  await rd.frame(s, 100);
+  await rd.input(s, { kind: "down", x: 5, y: 6 });
+  await rd.input(s, { kind: "move", x: 20, y: 30 });
+  await rd.input(s, { kind: "up", x: 40, y: 50 });
+  assert.deepEqual(done, ["move 5,6", "down", "move 20,30", "move 40,50", "up"]);
+  done.length = 0;
+  await rd.input(s, { kind: "down", x: 1, y: 1 });
+  await rd.release();
+  assert.deepEqual(done, ["move 1,1", "down", "up"]);
+  const plain = { ...base, drag: async (a: number, b: number, c: number, d: number) => void done.push(`drag ${a},${b} ${c},${d}`) } as unknown as Backend;
+  const rd2 = new RemoteDesktop(() => ({ enabled: true, pinHash: hashPin("246810") }), () => plain);
+  const s2 = rd2.start("246810", "phone");
+  await rd2.frame(s2, 100);
+  done.length = 0;
+  await rd2.input(s2, { kind: "down", x: 1, y: 2 });
+  await rd2.input(s2, { kind: "up", x: 7, y: 8 });
+  assert.deepEqual(done, ["drag 1,2 7,8"]);
+});
+
+test("pictures do not keep a session alive; real input does", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1_000_000 });
+  const be = { screenshot: async () => ({ png: Buffer.from("x"), scale: 1, width: 10, height: 10 }), move: async () => undefined } as unknown as Backend;
+  const rd = new RemoteDesktop(() => ({ enabled: true, pinHash: hashPin("246810") }), () => be);
+  const s = rd.start("246810", "phone");
+  t.mock.timers.tick(14 * 60_000);
+  await rd.frame(s, 100);
+  t.mock.timers.tick(2 * 60_000);
+  await assert.rejects(() => rd.frame(s, 100), /ended/);
+  const s2 = rd.start("246810", "phone");
+  t.mock.timers.tick(14 * 60_000);
+  await rd.input(s2, { kind: "move", x: 1, y: 1 });
+  t.mock.timers.tick(2 * 60_000);
+  await rd.frame(s2, 100);
+});

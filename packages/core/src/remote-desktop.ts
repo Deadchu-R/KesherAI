@@ -59,6 +59,7 @@ export type RemoteInput =
   | ({ kind: "click" | "double" | "right"; x: number; y: number } & OnDisplay)
   | ({ kind: "move"; x: number; y: number } & OnDisplay)
   | ({ kind: "drag"; x: number; y: number; x2: number; y2: number } & OnDisplay)
+  | ({ kind: "down" | "up"; x: number; y: number } & OnDisplay)
   | ({ kind: "scroll"; x: number; y: number; amount: number } & OnDisplay)
   | { kind: "type"; text: string }
   | { kind: "key"; combo: string };
@@ -72,6 +73,8 @@ export class RemoteDesktop {
   private lockedUntil = 0;
   /** Phones asking for control without the PIN, until the owner answers (5 minutes). */
   private requests = new Map<string, { code: string; device: string; deviceId: string; at: number; state: "waiting" | "approved" | "denied"; token?: string }>();
+  /** The left button is held down by a live drag (so it is let go when the session or the link ends); `from` is where it went down. */
+  private held: { from: [number, number] } | undefined;
   /** How the last whole-desktop picture maps to the desktop (scale = picture pixels per desktop unit). */
   private map = { scale: 1, left: 0, top: 0 };
 
@@ -173,13 +176,25 @@ export class RemoteDesktop {
   /** Ends the session (from the computer's banner, the phone, or Settings). */
   end(): void {
     this.session = undefined;
+    void this.release();
   }
 
-  private check(token: string) {
+  /** Lets go of the mouse button when a live drag was left hanging (the phone's link dropped, the session ended). */
+  async release(): Promise<void> {
+    if (!this.held) return;
+    this.held = undefined;
+    await this.be().mouseUp?.().catch(() => undefined);
+  }
+
+  /**
+   * Checks the session's token. Only real input counts as activity (`touch`): pictures and the monitor list do not
+   * keep a session alive, so a phone left open on the viewer still ends after 15 idle minutes.
+   */
+  private check(token: string, touch = false) {
     this.expire();
     const s = this.session;
     if (!s || token.length !== s.token.length || !timingSafeEqual(Buffer.from(token), Buffer.from(s.token))) throw new Error("The session ended. Enter the PIN again.");
-    s.at = Date.now();
+    if (touch) s.at = Date.now();
   }
 
   /** The monitors now (empty without the desktop app). */
@@ -242,7 +257,7 @@ export class RemoteDesktop {
    *   never land somewhere else).
    */
   async input(token: string, i: RemoteInput): Promise<boolean> {
-    this.check(token);
+    this.check(token, true);
     const be = this.be();
     const on = "d" in i && i.d && i.d !== "all" ? this.monitors().find((d) => d.id === i.d) : undefined;
     if ("d" in i && i.d && i.d !== "all" && !on) return false;
@@ -269,6 +284,29 @@ export class RemoteDesktop {
         const [x, y] = px(i.x, i.y);
         const [x2, y2] = px(i.x2, i.y2);
         await be.drag(x, y, x2, y2);
+        return true;
+      }
+      case "down": {
+        // A live drag: the button goes down here and stays until "up". Without a held button (macOS, Linux) the press is
+        // remembered and the whole drag is made on "up".
+        const [x, y] = px(i.x, i.y);
+        if (this.held) return true;
+        this.held = { from: [x, y] };
+        if (be.mouseDown) {
+          await be.move(x, y);
+          await be.mouseDown();
+        }
+        return true;
+      }
+      case "up": {
+        const [x, y] = px(i.x, i.y);
+        const h = this.held;
+        if (!h) return true;
+        this.held = undefined;
+        if (be.mouseUp) {
+          await be.move(x, y);
+          await be.mouseUp();
+        } else await be.drag?.(h.from[0], h.from[1], x, y);
         return true;
       }
       case "scroll": {

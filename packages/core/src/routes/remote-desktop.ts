@@ -5,7 +5,7 @@ import { isLocalRequest } from "../auth.js";
 import { RemoteDesktop, hashPin, type RemoteInput } from "../remote-desktop.js";
 
 /** The input kinds the phone may send. */
-const INPUT_KINDS = ["click", "double", "right", "move", "drag", "scroll", "type", "key"];
+const INPUT_KINDS = ["click", "double", "right", "move", "drag", "down", "up", "scroll", "type", "key"];
 
 /** Milliseconds between pictures while the user touches the screen (about 12 per second) and while it is idle (about 2). */
 export const ACTIVE_FRAME_MS = 80;
@@ -224,6 +224,7 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
     });
     socket.on("close", () => {
       open = false;
+      void rd.release();
     });
   });
 }

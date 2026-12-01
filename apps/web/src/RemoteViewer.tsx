@@ -12,7 +12,7 @@ type On = { d?: string; pw?: number; ph?: number };
 /** One input for the PC, in the picture's pixels (the server's RemoteInput). */
 type Input =
   | ({ kind: "click" | "double" | "right" | "move"; x: number; y: number } & On)
-  | ({ kind: "drag"; x: number; y: number; x2: number; y2: number } & On)
+  | ({ kind: "down" | "up"; x: number; y: number } & On)
   | ({ kind: "scroll"; x: number; y: number; amount: number } & On)
   | { kind: "type"; text: string }
   | { kind: "key"; combo: string };
@@ -84,7 +84,7 @@ const SENTINEL = " ";
 /** Long press: right click in touch mode, start of a drag in trackpad mode (ms). */
 const LONG_MS = 500;
 /** The cursor's move is sent to the PC at most this often (ms); clicks carry their own place. */
-const MOVE_MS = 100;
+const MOVE_MS = 33;
 /** Sticky modifiers of the extra keys row. */
 const MODS = ["ctrl", "alt"] as const;
 /** The extra keys row (like Chrome Remote Desktop): [label, key, English name]. */
@@ -108,7 +108,7 @@ function fullscreenElement(): Element | null {
  * chosen monitor (faster while touched, slower when idle) and takes the input without a request per event. The picture
  * is a canvas moved by one CSS transform (pinch-zoom, two-finger pan; maths in remote-view.ts); input is mapped back
  * through that transform. Two modes: touch and trackpad (cursor drawn at once on the phone, moves sent at most every
- * 100 ms). Full screen (the Fullscreen API, or the whole page where the phone has none), an on-screen keyboard and an
+ * 33 ms). Full screen (the Fullscreen API, or the whole page where the phone has none), an on-screen keyboard and an
  * extra keys row. Nothing about the safety changed: the session token, the PIN or approval, the 15-minute idle end and
  * the bar on the PC are the server's.
  *
@@ -396,8 +396,9 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
         t.longFired = true;
         navigator.vibrate?.(15);
         if (modeRef.current === "trackpad") {
-          // Long press then move: drag from the cursor to where the finger lets go.
+          // Long press then move: the PC's left button goes down at the cursor and stays down until the finger lets go.
           t.dragFrom = { ...cursor.current };
+          send({ kind: "down", x: Math.round(cursor.current.x), y: Math.round(cursor.current.y), ...on() });
         } else if (onPicture(p, view.current, fit.current)) send({ kind: "right", ...pic(p), ...on() });
       }, LONG_MS);
     } else if (pointers.current.size === 2 && t.kind !== "done") {
@@ -425,7 +426,7 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
         cursor.current = moveCursor(cursor.current, d, dt, view.current, fit.current, nat.current);
         view.current = followCursor(view.current, cursor.current, fit.current, nat.current, vp.current);
         apply();
-        if (!t.dragFrom) queueMove();
+        queueMove();
       } else if (view.current.s > 1) {
         view.current = panBy(view.current, d, fit.current, vp.current);
         apply();
@@ -463,8 +464,10 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
     const left = pointers.current.size;
     if (t.kind === "one" && left === 0) {
       if (t.dragFrom) {
-        // The trackpad's drag: from where the press began to where the finger let go.
-        send({ kind: "drag", x: Math.round(t.dragFrom.x), y: Math.round(t.dragFrom.y), x2: Math.round(cursor.current.x), y2: Math.round(cursor.current.y), ...on() });
+        // The trackpad's drag ends: the button goes up where the cursor is (a move still waiting is dropped).
+        clearTimeout(t.moveTimer);
+        t.moveTimer = undefined;
+        send({ kind: "up", x: Math.round(cursor.current.x), y: Math.round(cursor.current.y), ...on() });
       } else if (!t.longFired && isTap(t.moved, Date.now() - t.t0)) tap(p);
       t.kind = "idle";
     } else if (t.kind === "two") {
