@@ -32,6 +32,7 @@ import { InstallRequests } from "./plugin-store.js";
 import { extractArchive, findMmproj } from "./llamacpp.js";
 import { Library } from "./library.js";
 import { archiveOldRuns, markOldRunChats } from "./runs.js";
+import { startTempJanitor } from "./temp-janitor.js";
 import { modelTurnFor, onModelSettings, onModelSpeed } from "./conversations.js";
 import { Speeds } from "./speeds.js";
 import { noteRunVersion, Updater } from "./updates.js";
@@ -898,6 +899,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   services.updateDrain = updateDrain;
   // "Continue what was running" after a restart (resume-board.ts): the main app only; a worker has no card.
   if (!options.worker) services.resume = buildResume(paths.root, services);
+  // The temp janitor (temp-janitor.ts): KesherAI's own temp leftovers older than a day go, soon after start and daily.
+  if (!options.worker) startTempJanitor((l) => console.warn(l));
   // The chat's @antigravity agent asks the same "Run this in Antigravity?" before each message it sends.
   services.conversations.helpers.askAntigravity = (info) => taskInbox.askMessage(info);
   // Live agent activity for the hub page and the phone's Cloud tab (agent-activity.ts): off until the PC's opt-in.

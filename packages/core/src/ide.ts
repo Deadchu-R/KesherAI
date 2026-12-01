@@ -208,6 +208,8 @@ async function defaultThemeFile(name: string): Promise<{ file: string; ui?: stri
   if (!f) return undefined;
   const { mkdtemp, writeFile } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
+  // Made again when gone (the temp janitor deletes KesherAI's temp folders after a day: temp-janitor.ts).
+  if (defaultThemesDir && !existsSync(await defaultThemesDir.catch(() => ""))) defaultThemesDir = undefined;
   defaultThemesDir ??= (async () => {
     const dir = await mkdtemp(join(tmpdir(), "kesher-vscode-themes-"));
     // A themes/ folder inside it, so an "include" stays inside the folder the theme came from.

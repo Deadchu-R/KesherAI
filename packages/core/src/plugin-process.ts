@@ -43,7 +43,8 @@ let unpacked: string | undefined;
  * Node's own modules, so a copy outside the archive runs the same; written once per start, as .mjs (always a module).
  */
 function outOfArchive(js: string): string {
-  if (unpacked) return unpacked;
+  // Made again when gone (the temp janitor deletes KesherAI's temp folders after a day: temp-janitor.ts).
+  if (unpacked && existsSync(unpacked)) return unpacked;
   // In a new folder only this user can open (scan 61: a fixed name in a shared /tmp could be swapped by another user).
   const file = join(mkdtempSync(join(tmpdir(), "kesher-runner-")), "plugin-runner.mjs");
   writeFileSync(file, readFileSync(js), { mode: 0o600 });
