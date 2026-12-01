@@ -153,8 +153,8 @@ export function LogsPage() {
   const shown = useMemo(() => {
     const list = patterns?.patterns ?? [];
     const q = f.q.trim().toLowerCase();
-    return list.filter((p) => (showIgnored || p.label !== "ignore") && (!f.cat || p.cat === f.cat) && (!q || p.template.toLowerCase().includes(q) || p.sample.toLowerCase().includes(q)));
-  }, [patterns, showIgnored, f.q, f.cat]);
+    return list.filter((p) => (showIgnored || p.label !== "ignore") && (!f.cat || p.cat === f.cat) && (!q || p.template.toLowerCase().includes(q) || p.sample.toLowerCase().includes(q)) && matchesIncludeExclude(p.template, f.include, f.exclude));
+  }, [patterns, showIgnored, f.q, f.cat, f.include, f.exclude]);
   const ignored = (patterns?.patterns ?? []).filter((p) => p.label === "ignore").length;
   const cats = useMemo(() => [...new Set([...(found?.cats ?? []), ...(patterns?.patterns ?? []).map((p) => p.cat).filter((c): c is string => !!c)])].sort(), [found, patterns]);
 
@@ -363,6 +363,10 @@ export function LogsPage() {
                       <div className="row log-actions">
                         <button type="button" className="chip-text" aria-expanded={!!lines} onClick={() => showLines(p)}>{lines ? L("הסתר שורות", "Hide lines") : L("השורות", "Lines")}</button>
                         <button type="button" className="chip-text" disabled={ex === "loading"} onClick={() => explain(p)}>{ex === "loading" ? L("מסביר…", "Explaining…") : L("✨ הסבר", "✨ Explain")}</button>
+                        <span className="log-line-actions log-pattern-actions">
+                          <button type="button" className="chip-text log-line-btn" title={L("רק התבנית הזאת", "Only this pattern")} aria-label={L("רק התבנית הזאת", "Only this pattern")} onClick={() => addInclude(p.template)}>＋</button>
+                          <button type="button" className="chip-text log-line-btn" title={L("בלי התבנית הזאת", "Hide this pattern")} aria-label={L("בלי התבנית הזאת", "Hide this pattern")} onClick={() => addExclude(p.template)}>－</button>
+                        </span>
                         <select className="log-label" value={p.label ?? ""} onChange={(e) => setLabel(p, (e.target.value || null) as Label | null)} aria-label={L("תווית", "Label")}>
                           <option value="">{L("בלי תווית", "No label")}</option>
                           {(Object.keys(LABEL_TEXT) as Label[]).map((k) => <option key={k} value={k}>{L(...LABEL_TEXT[k])}</option>)}

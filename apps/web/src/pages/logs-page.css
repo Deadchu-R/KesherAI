@@ -66,6 +66,8 @@
 .log-line:hover .log-line-actions, .log-line:focus-within .log-line-actions { opacity: 1; }
 .log-line-btn { border: 0; background: transparent; color: var(--muted); padding: 0 4px; font-size: 12px; line-height: 1; cursor: pointer; }
 .log-line-btn:hover { color: var(--text); }
+.log-pattern .log-pattern-actions { margin-inline-start: 4px; }
+.log-pattern:hover .log-pattern-actions, .log-pattern:focus-within .log-pattern-actions { opacity: 1; }
 @media (max-width: 760px) {
   .logs-body { grid-template-columns: minmax(0, 1fr); }
   .logs-sources { display: none; }
