@@ -10,6 +10,7 @@
  */
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { screenControl, type Backend } from "./computer.js";
+import { GoogleGate, type LinkedGoogle } from "./remote-google.js";
 import { pictureToDesktop, topologyKey, type DisplayInfo, type DisplaySource } from "./displays.js";
 
 /** What is kept in the config. */
@@ -19,6 +20,13 @@ export interface RemoteDesktopSettings {
   pinHash?: string;
   /** Phones allowed for good by the owner ("Always"): a hash of each phone's own id, its name, when. */
   trusted?: Array<{ id: string; name: string; at: string }>;
+  /**
+   * The linked Google account (only its id and an email hash). While it is set, a session needs that account's sign-in
+   * AND the PIN; the approval-on-the-computer way is off.
+   */
+  google?: LinkedGoogle;
+  /** Hashes of phones that signed in before (a new one makes the owner's phone get a notice). */
+  seen?: string[];
 }
 
 /** A phone's own id as kept (never the id itself). */
@@ -68,7 +76,11 @@ const IDLE_MS = 15 * 60_000;
 
 /** The remote session: PIN check, pictures, input. */
 export class RemoteDesktop {
-  private session: { token: string; at: number; started: number; device: string; display?: string } | undefined;
+  private session: { token: string; at: number; started: number; device: string; display?: string; sub?: string } | undefined;
+  /** Google sign-ins in progress and their tickets (remote-google.ts). */
+  readonly gate = new GoogleGate();
+  /** How many times in a row the PIN lock came on (each lock lasts twice as long, up to 6 hours). */
+  private rounds = 0;
   private wrong = 0;
   private lockedUntil = 0;
   /** Phones asking for control without the PIN, until the owner answers (5 minutes). */
@@ -86,40 +98,50 @@ export class RemoteDesktop {
   constructor(private settings: () => RemoteDesktopSettings, private be: () => Backend = screenControl, private screens: () => DisplaySource | undefined = () => undefined) {}
 
   /** For the computer's banner and Settings; `display` is the monitor the phone is on ("all" or absent: all). */
-  status(): { enabled: boolean; hasPin: boolean; active: boolean; since?: string; device?: string; display?: string; locked: boolean } {
+  status(): { enabled: boolean; hasPin: boolean; active: boolean; since?: string; device?: string; display?: string; locked: boolean; google: boolean } {
     this.expire();
     const s = this.settings();
     const on = this.session;
-    return { enabled: s.enabled, hasPin: !!s.pinHash, active: !!on, ...(on ? { since: new Date(on.started).toISOString(), device: on.device, ...(on.display ? { display: on.display } : {}) } : {}), locked: Date.now() < this.lockedUntil };
+    return { enabled: s.enabled, hasPin: !!s.pinHash, google: !!s.google, active: !!on, ...(on ? { since: new Date(on.started).toISOString(), device: on.device, ...(on.display ? { display: on.display } : {}) } : {}), locked: Date.now() < this.lockedUntil };
   }
 
   private expire() {
-    if (this.session && (Date.now() - this.session.at > IDLE_MS || !this.settings().enabled)) this.session = undefined;
+    const s = this.session;
+    // Idle, switched off, or the linked Google account changed or was removed: the session ends.
+    if (s && (Date.now() - s.at > IDLE_MS || !this.settings().enabled || (s.sub ?? undefined) !== this.settings().google?.sub)) this.session = undefined;
   }
 
   /**
-   * Starts a session (ending any other).
+   * Starts a session (ending any other). With a linked Google account the phone must also hold a ticket it earned by
+   * signing in with that account (`google/signin`); the PIN is checked after that, with the lockout.
    *
+   * @param ticket - The Google sign-in ticket (needed while an account is linked).
+   * @param deviceId - The phone's own id the ticket was earned on.
    * @returns The session's token, or throws why not.
    */
-  start(pin: string, device: string): string {
+  start(pin: string, device: string, ticket?: string, deviceId?: string): string {
     const s = this.settings();
     if (!s.enabled || !s.pinHash) throw new Error("Remote control is off. Switch it on and set a PIN on the computer (the menu → Remote control).");
     if (Date.now() < this.lockedUntil) throw new Error("Too many wrong PINs: try again in a few minutes.");
+    const sub = s.google?.sub;
+    if (sub && !(ticket && deviceId && this.gate.valid(ticket, sub, deviceHash(deviceId)))) throw new Error("Sign in with the Google account linked to this computer first.");
     if (!pinMatches(String(pin), s.pinHash)) {
       if (++this.wrong >= 5) {
         this.wrong = 0;
-        this.lockedUntil = Date.now() + 10 * 60_000;
+        // 10 minutes, then 20, 40... (up to 6 hours) while the guessing goes on.
+        this.lockedUntil = Date.now() + Math.min(6 * 3_600_000, 10 * 60_000 * 2 ** this.rounds++);
       }
       throw new Error("Wrong PIN.");
     }
     this.wrong = 0;
-    return this.open(device);
+    this.rounds = 0;
+    if (ticket) this.gate.spend(ticket);
+    return this.open(device, sub);
   }
 
-  private open(device: string): string {
+  private open(device: string, sub?: string): string {
     const token = randomBytes(24).toString("hex");
-    this.session = { token, at: Date.now(), started: Date.now(), device: device.slice(0, 60) || "phone" };
+    this.session = { token, at: Date.now(), started: Date.now(), device: device.slice(0, 60) || "phone", ...(sub ? { sub } : {}) };
     return token;
   }
 
@@ -133,6 +155,7 @@ export class RemoteDesktop {
   request(device: string, deviceId: string): { id: string; code?: string; token?: string } {
     const s = this.settings();
     if (!s.enabled) throw new Error("Remote control is off on that computer.");
+    if (s.google) throw new Error("This computer needs your Google account and the PIN. Sign in with Google.");
     if (!/^[\w-]{16,80}$/.test(deviceId)) throw new Error("Unknown phone.");
     const id = randomBytes(12).toString("hex");
     if ((s.trusted ?? []).some((t) => t.id === deviceHash(deviceId))) return { id, token: this.open(device) };
@@ -154,6 +177,7 @@ export class RemoteDesktop {
    * @returns The phone to keep for good, when "always"; false when the code is unknown or too old.
    */
   decide(code: string, d: "once" | "always" | "deny"): false | { keep?: { id: string; name: string; at: string } } {
+    if (this.settings().google) return false;
     const r = [...this.requests.values()].find((x) => x.code === code && x.state === "waiting" && Date.now() - x.at < 5 * 60_000);
     if (!r) return false;
     if (d === "deny") {

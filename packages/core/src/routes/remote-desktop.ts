@@ -2,7 +2,9 @@ import type { FastifyInstance } from "fastify";
 import "@fastify/websocket";
 import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
-import { RemoteDesktop, hashPin, type RemoteInput } from "../remote-desktop.js";
+import { RemoteDesktop, deviceHash, hashPin, type RemoteInput } from "../remote-desktop.js";
+import { GoogleKeys, emailHash, verifyIdToken } from "../remote-google.js";
+import { googlePoll, googleStart } from "../guests.js";
 import { findFfmpeg } from "../ffmpeg.js";
 import { ffmpegExec } from "../media-prep.js";
 import { EncoderPicker, type VideoEncoder } from "../video-encoder.js";
@@ -118,11 +120,118 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
     rd.end();
     return rd.status();
   });
-  app.post<{ Body: { pin?: string; device?: string } }>("/api/remote-desktop/session", async (req, reply) => {
+  app.post<{ Body: { pin?: string; device?: string; deviceId?: string; ticket?: string } }>("/api/remote-desktop/session", async (req, reply) => {
     try {
-      const token = rd.start(String(req.body?.pin ?? ""), String(req.body?.device ?? ""));
+      const deviceId = String(req.body?.deviceId ?? "");
+      const token = rd.start(String(req.body?.pin ?? ""), String(req.body?.device ?? ""), req.body?.ticket ? String(req.body.ticket) : undefined, deviceId);
       void s.notifier.send({ title: "📱 Remote control started", body: "Your phone is controlling this computer. End it from the bar at the top of KesherAI.", path: "#/remote" }).catch(() => undefined);
+      // A phone that never signed in before: the owner's phone gets a notice (Google + PIN were right, but it is news).
+      if (s.config.remoteDesktop.google && /^[\w-]{16,80}$/.test(deviceId)) {
+        const h = deviceHash(deviceId);
+        const seen = s.config.remoteDesktop.seen ?? [];
+        if (!seen.includes(h)) {
+          s.config.remoteDesktop = { ...s.config.remoteDesktop, seen: [...seen, h].slice(-20) };
+          await s.saveConfig();
+          void s.notifier.send({ phone: true, title: "📱 A new phone signed in to remote control", body: `${String(req.body?.device ?? "A phone").slice(0, 60)} signed in with your Google account and the PIN. If it is not yours, switch remote control off or change the PIN on the computer.`, path: "#/remote", priority: 4 }).catch(() => undefined);
+        }
+      }
       return { token };
+    } catch (err) {
+      return reply.code(403).send({ error: (err as Error).message });
+    }
+  });
+
+  // ---- Google account + PIN ----
+  const keys = new GoogleKeys();
+  /** The OAuth clients this computer accepts an ID token for (the guest/device client, and the Drive one when set). */
+  const clientIds = () => [s.config.remote.guestGoogle?.clientId, s.config.google.clientId].filter((x): x is string => !!x);
+  const flows = new Map<string, { deviceCode: string; interval: number; expiresAt: number; asked: number; owner: boolean }>();
+  /** Failed Google sign-ins in the last minute (a different account, a bad token): the owner is told once, and it stops after a few. */
+  let refusals: number[] = [];
+  const refused = (device: string) => {
+    const t = Date.now();
+    refusals = refusals.filter((x) => t - x < 60_000);
+    refusals.push(t);
+    if (refusals.length === 1) void s.notifier.send({ phone: true, title: "⚠️ Someone tried remote control with another Google account", body: `${device.slice(0, 60) || "A phone"} tried to sign in, but not with the account linked to this computer.`, path: "#/remote", priority: 4 }).catch(() => undefined);
+  };
+  /** Starts Google's device sign-in (a code to type at google.com/device) or asks how it went; `owner` links the account. */
+  const flow = async (key: string, op: string | undefined, owner: boolean): Promise<{ userCode: string; url: string; expiresAt: string } | { waiting: true } | { waiting: false; sub: string; email: string }> => {
+    const client = s.config.remote.guestGoogle;
+    if (!client) throw new Error("Set the Google sign-in client in Settings first (the same one guest invites use).");
+    if (op === "start") {
+      if (flows.size >= 10) flows.delete(flows.keys().next().value as string);
+      const g = await googleStart(fetch, client.clientId);
+      flows.set(key, { deviceCode: g.deviceCode, interval: g.interval, expiresAt: g.expiresAt, asked: 0, owner });
+      return { userCode: g.userCode, url: g.url, expiresAt: new Date(g.expiresAt).toISOString() };
+    }
+    const w = flows.get(key);
+    if (!w || w.owner !== owner || Date.now() > w.expiresAt) throw new Error("The sign-in code ended. Start again.");
+    if (Date.now() - w.asked < w.interval * 1000) return { waiting: true };
+    w.asked = Date.now();
+    const r = await googlePoll(fetch, client, w.deviceCode).catch(() => "wait" as const);
+    if (r === "wait") return { waiting: true };
+    flows.delete(key);
+    if (r === "gone") throw new Error("Google did not confirm the sign-in. Start again.");
+    return { waiting: false, sub: r.sub, email: r.email };
+  };
+  /** On the computer: link (or unlink) the Google account that may control it. */
+  app.post<{ Body: { op?: string } }>("/api/remote-desktop/google/link", { bodyLimit: 1024 }, async (req, reply) => {
+    if (!isLocalRequest(req)) return reply.code(403).send({ error: "Linked on the computer itself." });
+    try {
+      const r = await flow("owner", req.body?.op, true);
+      if (!("sub" in r)) return r;
+      s.config.remoteDesktop = { ...s.config.remoteDesktop, google: { sub: r.sub, emailHash: emailHash(r.email), linkedAt: new Date().toISOString() }, trusted: [] };
+      await s.saveConfig();
+      rd.end();
+      return { waiting: false, linked: true, email: r.email };
+    } catch (err) {
+      return reply.code(502).send({ error: (err as Error).message });
+    }
+  });
+  app.delete("/api/remote-desktop/google/link", async (req, reply) => {
+    if (!isLocalRequest(req)) return reply.code(403).send({ error: "Changed on the computer itself." });
+    const { google: _g, ...rest } = s.config.remoteDesktop;
+    s.config.remoteDesktop = rest;
+    await s.saveConfig();
+    rd.end();
+    return { ok: true };
+  });
+  /** A nonce for a phone's own Google ID token (used once, ten minutes). */
+  app.get("/api/remote-desktop/google/nonce", async () => ({ nonce: rd.gate.nonce() }));
+  /**
+   * The phone proves it holds the linked Google account: with Google's device sign-in (`op` start/check), or with an ID
+   * token it got natively (`idToken` + the `nonce` from above), checked against Google's keys. The answer is a ticket
+   * that, with the PIN, starts a session.
+   */
+  app.post<{ Body: { op?: string; deviceId?: string; idToken?: string; nonce?: string; device?: string } }>("/api/remote-desktop/google/signin", { bodyLimit: 8192 }, async (req, reply) => {
+    const linked = s.config.remoteDesktop.google;
+    const deviceId = String(req.body?.deviceId ?? "");
+    if (!s.config.remoteDesktop.enabled || !linked) return reply.code(409).send({ error: "No Google account is linked to this computer." });
+    if (!/^[\w-]{16,80}$/.test(deviceId)) return reply.code(400).send({ error: "Unknown phone." });
+    const device = String(req.body?.device ?? "");
+    try {
+      let sub: string;
+      if (typeof req.body?.idToken === "string") {
+        if (!rd.gate.takeNonce(String(req.body.nonce ?? ""))) throw new Error("Start the sign-in again.");
+        let v;
+        try {
+          v = verifyIdToken(req.body.idToken, { clientIds: clientIds(), keys: await keys.get(), now: Date.now(), nonce: String(req.body.nonce) });
+        } catch (err) {
+          // A key Google rotated in: once more with fresh keys.
+          if (!/Unknown Google key/.test((err as Error).message)) throw err;
+          v = verifyIdToken(req.body.idToken, { clientIds: clientIds(), keys: await keys.get(true), now: Date.now(), nonce: String(req.body.nonce) });
+        }
+        sub = v.sub;
+      } else {
+        const r = await flow(deviceHash(deviceId), req.body?.op, false);
+        if (!("sub" in r)) return r;
+        sub = r.sub;
+      }
+      if (sub !== linked.sub) {
+        refused(device);
+        return reply.code(403).send({ error: "This Google account is not the one linked to this computer." });
+      }
+      return { waiting: false, ticket: rd.gate.issue(sub, deviceHash(deviceId)) };
     } catch (err) {
       return reply.code(403).send({ error: (err as Error).message });
     }

@@ -5496,3 +5496,6 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .health-chat-card .glance-dot.warn { background: #e0a43a; }
 .health-chat-card .glance-dot.bad { background: var(--danger, #e5534b); }
 .health-page > .row { flex-wrap: wrap; }
+/* Remote control: the Google sign-in code and the "link Google" recommendation. */
+.remote-google-code { font-size: 1.6em; letter-spacing: .12em; text-align: center; }
+.warn-note { margin: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--warn, #c90); }

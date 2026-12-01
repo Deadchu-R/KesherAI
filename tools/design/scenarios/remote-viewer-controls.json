@@ -263,6 +263,80 @@
      "waitMs": 400
     }
    ]
+  },
+  {
+   "id": "RemoteGoogleSignIn",
+   "title": "שליטה במחשב מהטלפון: חשבון Google מקושר — קודם \"התחברות עם Google\" (קוד ב-google.com/device), ואז הקוד של המחשב; בלי כפתור \"בקש אישור\"",
+   "titleEn": "Phone control: a Google account is linked — first \"Sign in with Google\" (a code at google.com/device), then the PC's PIN; no \"ask the owner\" button",
+   "route": "#/remote",
+   "viewports": [
+    "phone"
+   ],
+   "mocks": [
+    {
+     "url": "**/api/remote-desktop",
+     "json": {
+      "enabled": true,
+      "hasPin": true,
+      "active": false,
+      "locked": false,
+      "google": true
+     }
+    },
+    {
+     "url": "**/api/remote-desktop/google/signin",
+     "method": "POST",
+     "json": {
+      "userCode": "ABCD-EFGH",
+      "url": "https://www.google.com/device",
+      "expiresAt": "2026-12-01T10:30:00Z"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": "input[type=password]"
+    },
+    {
+     "click": ".card .primary:not([type=submit])"
+    },
+    {
+     "wait": ".remote-google-code"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "RemoteSetupGoogleBanner",
+   "title": "שליטה במחשב (במחשב עצמו): באנר \"מומלץ לקשר חשבון Google\" וכפתור \"קשר את חשבון Google שלי\"; ואחרי הקישור: \"✓ חשבון Google מקושר\" עם ניתוק",
+   "titleEn": "Remote control (on the PC): the \"linking a Google account is recommended\" banner and the \"Link my Google account\" button; once linked: \"✓ A Google account is linked\" with Unlink",
+   "route": "#/remote",
+   "viewports": [
+    "desktop"
+   ],
+   "height": 700,
+   "mocks": [
+    {
+     "url": "**/api/remote-desktop",
+     "json": {
+      "enabled": true,
+      "hasPin": true,
+      "active": false,
+      "locked": false,
+      "google": false
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".warn-note"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
   }
  ]
 }

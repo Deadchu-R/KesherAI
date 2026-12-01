@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
@@ -6,7 +6,7 @@ import { RemoteViewer } from "../RemoteViewer";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
-interface Status { enabled: boolean; hasPin: boolean; active: boolean; since?: string; device?: string; locked: boolean; waiting?: Array<{ code: string; device: string; at: string }>; trusted?: Array<{ id: string; name: string; at: string }> }
+interface Status { enabled: boolean; hasPin: boolean; google?: boolean; active: boolean; since?: string; device?: string; locked: boolean; waiting?: Array<{ code: string; device: string; at: string }>; trusted?: Array<{ id: string; name: string; at: string }> }
 
 /** This phone's own random id (asked for "Always"; kept on the phone). */
 function deviceId(): string {
@@ -20,6 +20,64 @@ function deviceId(): string {
   } catch {
     return crypto.randomUUID();
   }
+}
+
+
+/** What Google's device sign-in shows: the code to type and where. */
+interface GoogleFlow { userCode: string; url: string; expiresAt: string }
+
+/**
+ * Google's device sign-in (type a short code at google.com/device; nothing needs to come back to this computer's
+ * address, so it works from the phone over remote): start, then ask every few seconds until Google confirms.
+ *
+ * @param path - The route (`google/link` on the computer, `google/signin` on the phone).
+ * @param extra - Sent with every call (the phone's id).
+ * @param onDone - Called with the route's final answer once Google confirmed.
+ */
+function GoogleSignIn({ path, extra, label, onDone }: { path: string; extra?: Record<string, unknown>; label: string; onDone: (r: Record<string, unknown>) => void }) {
+  const [flow, setFlow] = useState<GoogleFlow | null>(null);
+  const [busy, setBusy] = useState(false);
+  const doneRef = useRef(onDone);
+  doneRef.current = onDone;
+  useEffect(() => {
+    if (!flow) return;
+    let live = true;
+    const tick = async () => {
+      while (live && Date.now() < new Date(flow.expiresAt).getTime()) {
+        await new Promise((r) => setTimeout(r, 5000));
+        if (!live) return;
+        try {
+          const r = await api<Record<string, unknown>>(path, { method: "POST", body: { op: "check", ...extra } });
+          if (r.waiting === false) {
+            setFlow(null);
+            return doneRef.current(r);
+          }
+        } catch (e) {
+          setFlow(null);
+          return toast((e as Error).message);
+        }
+      }
+      if (live) setFlow(null);
+    };
+    void tick();
+    return () => {
+      live = false;
+    };
+  }, [flow]);
+  const start = () => {
+    setBusy(true);
+    void api<GoogleFlow>(path, { method: "POST", body: { op: "start", ...extra } }).then(setFlow, (e: Error) => toast(e.message)).finally(() => setBusy(false));
+  };
+  return flow ? (
+    <div className="card stack" role="status">
+      <span>{L("ב-Google: פתחו את הכתובת והקלידו את הקוד.", "At Google: open the address and type the code.")}</span>
+      <a href={flow.url} target="_blank" rel="noreferrer" dir="ltr">{flow.url}</a>
+      <strong dir="ltr" className="remote-google-code">{flow.userCode}</strong>
+      <span className="muted small">{L("מחכה לאישור מ-Google…", "Waiting for Google…")}</span>
+    </div>
+  ) : (
+    <button type="button" className="primary" disabled={busy} onClick={start}>{label}</button>
+  );
 }
 
 /** The owner's answer to a phone asking for control. */
@@ -49,6 +107,17 @@ function RemoteSetup() {
       <h1>{L("שליטה במחשב מהטלפון", "Control this computer from the phone")}</h1>
       <p className="muted">{L("כמו Google Remote Desktop: מהטלפון (אפליקציית KesherAI, מחוברת למחשב הזה) רואים את המסך ולוחצים, מקלידים וגוללים. צריך את הקוד שקובעים כאן. כבוי כברירת מחדל.", "Like Google Remote Desktop: from the phone (the KesherAI app, paired with this computer) see the screen and tap, type and scroll. It needs the PIN set here. Off by default.")}</p>
       <section className="card stack">
+        {st.google ? (
+          <p className="row wrap">
+            <span className="grow">{L("✓ חשבון Google מקושר: כדי לשלוט צריך להתחבר איתו וגם להקליד את הקוד.", "✓ A Google account is linked: control needs a sign-in with it AND the PIN.")}</span>
+            <button type="button" onClick={() => void api("/api/remote-desktop/google/link", { method: "DELETE" }).then(load, (e: Error) => toast(e.message))}>{L("נתק את חשבון Google", "Unlink the Google account")}</button>
+          </p>
+        ) : (
+          <div className="stack" role="note">
+            <p className="warn-note">{L("מומלץ לקשר חשבון Google: בלי זה מספיק קוד (או אישור כאן) כדי לשלוט במחשב.", "Linking a Google account is recommended: without it a PIN (or an approval here) is enough to control this computer.")}</p>
+            <GoogleSignIn path="/api/remote-desktop/google/link" label={L("קשר את חשבון Google שלי", "Link my Google account")} onDone={() => { toast(L("חשבון Google קושר.", "Google account linked.")); load(); }} />
+          </div>
+        )}
         <label className="stack small">
           {st.hasPin ? L("קוד חדש (6–12 ספרות)", "A new PIN (6-12 digits)") : L("קוד (6–12 ספרות)", "PIN (6-12 digits)")}
           <input type="password" inputMode="numeric" autoComplete="new-password" dir="ltr" value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 12))} />
@@ -100,6 +169,12 @@ function RemoteControl() {
   });
   const [pin, setPin] = useState("");
   const [asking, setAsking] = useState(false);
+  // With a Google account linked on the computer: first sign in with it (a ticket), then the PIN.
+  const [needGoogle, setNeedGoogle] = useState(false);
+  const [ticket, setTicket] = useState<string | null>(null);
+  useEffect(() => {
+    void api<Status>("/api/remote-desktop").then((st) => setNeedGoogle(!!st.google), () => undefined);
+  }, []);
   const begin = (t: string) => {
     setToken(t);
     try {
@@ -141,13 +216,20 @@ function RemoteControl() {
     return (
       <div className="page stack">
         <h1>{L("שליטה במחשב", "Control the computer")}</h1>
-        <form className="card stack" onSubmit={(e) => { e.preventDefault(); void api<{ token: string }>("/api/remote-desktop/session", { method: "POST", body: { pin, device: navigator.userAgent.includes("Android") ? "Android" : "phone" } }).then((r) => { setToken(r.token); setPin(""); try { sessionStorage.setItem("kesher.remoteDesktop", r.token); } catch { /* only this page */ } }, (err: Error) => toast(err.message)); }}>
+        <form className="card stack" onSubmit={(e) => { e.preventDefault(); void api<{ token: string }>("/api/remote-desktop/session", { method: "POST", body: { pin, deviceId: deviceId(), ...(ticket ? { ticket } : {}), device: navigator.userAgent.includes("Android") ? "Android" : "phone" } }).then((r) => { setToken(r.token); setPin(""); try { sessionStorage.setItem("kesher.remoteDesktop", r.token); } catch { /* only this page */ } }, (err: Error) => toast(err.message)); }}>
+          {needGoogle && !ticket && (
+            <div className="stack">
+              <span>{L("במחשב הזה מקושר חשבון Google. קודם מתחברים איתו, ואז מקלידים את הקוד.", "A Google account is linked to this computer. Sign in with it first, then enter the PIN.")}</span>
+              <GoogleSignIn path="/api/remote-desktop/google/signin" extra={{ deviceId: deviceId(), device: navigator.userAgent.includes("Android") ? "Android" : "phone" }} label={L("התחברות עם Google", "Sign in with Google")} onDone={(r) => setTicket(String(r.ticket ?? ""))} />
+            </div>
+          )}
+          {needGoogle && ticket && <span className="muted small">{L("✓ החשבון אומת. עכשיו הקוד.", "✓ The account is verified. Now the PIN.")}</span>}
           <label className="stack small">
             {L("הקוד שנקבע במחשב", "The PIN set on the computer")}
             <input type="password" inputMode="numeric" autoComplete="off" dir="ltr" autoFocus value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 12))} />
           </label>
-          <button type="submit" className="primary" disabled={pin.length < 6}>{L("התחבר", "Connect")}</button>
-          <button type="button" disabled={asking} onClick={() => void ask()}>{asking ? L("מחכה לאישור של בעל המחשב…", "Waiting for the computer's owner…") : L("בלי קוד: לבקש אישור מבעל המחשב", "No PIN: ask the computer's owner")}</button>
+          <button type="submit" className="primary" disabled={pin.length < 6 || (needGoogle && !ticket)}>{L("התחבר", "Connect")}</button>
+          {!needGoogle && <button type="button" disabled={asking} onClick={() => void ask()}>{asking ? L("מחכה לאישור של בעל המחשב…", "Waiting for the computer's owner…") : L("בלי קוד: לבקש אישור מבעל המחשב", "No PIN: ask the computer's owner")}</button>}
           <p className="muted small">{L("צריך להדליק את זה במחשב עצמו: בתפריט ← שליטה מרחוק (קוד ו״לאפשר שליטה מהטלפון״).", "Switch it on at the computer first: the menu → Remote control (a PIN and “Allow control from the phone”).")}</p>
         </form>
       </div>
