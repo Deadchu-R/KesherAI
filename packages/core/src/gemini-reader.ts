@@ -4,6 +4,7 @@ import { basename, dirname, isAbsolute, join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
 import { agentChatLetter, agentLetters, AGENT_LIMITS, classifyCategory, findLeaks, isTaskCategory, looksFakeKey, manualBatchPrompt, parseLeaseEvents, pullUrl, randomB64url, researchKey, scheduleBatchPullPrompt, schedulePrompt, schedulePullPrompt, type ResearchOutbox, type ResearchSubmission, type TaskCategory } from "@kesher/shared";
 import { agentReports } from "./gemini-agent-chats.js";
+import { answeredIds, closeInQueue, requestForReport } from "./research-close.js";
 import { agentSlots, applyLeaseEvents, buildOutbox, cleanQueue, itemState, queueAct, queueOrder, QUEUE_DEFAULTS, type AgentSlot, type QueueAction, type QueueItemState, type QueueSaved, type WaitingPrompt } from "./research-queue.js";
 import { askJson } from "./ask-json.js";
 import { sameTask } from "./research-tasks.js";
@@ -1251,6 +1252,25 @@ export class GeminiReader {
     }
     await this.resetReaderData().catch((e) => this.d.log?.(`reader reset failed: ${(e as Error).message}`));
     await this.dropStaleDuplicates().catch((e) => this.d.log?.(`stale clean-up failed: ${(e as Error).message}`));
+    await this.closeAnswered().catch((e) => this.d.log?.(`answered clean-up failed: ${(e as Error).message}`));
+  }
+
+  /**
+   * Repair on load: a request whose report was already saved (a saved result, or "Asked by" in the research log) but
+   * that stayed open is closed, with its lease, so it leaves the waiting list and the queue.
+   */
+  private async closeAnswered(): Promise<void> {
+    const logText = await readFile(this.layout(await this.target()).log, "utf8").catch(() => "");
+    const ids = answeredIds(this.saved.requests, this.saved.results, logText);
+    if (!ids.length) return;
+    for (const id of ids) {
+      const r = this.saved.requests[String(id)]!;
+      const file = this.saved.results.find((x) => x.reqId === id)?.file;
+      Object.assign(r, { status: "done" as const, doneAt: r.doneAt ?? this.now(), ...(file ? { file } : {}) });
+      if (this.saved.queue) this.saved.queue = closeInQueue(this.saved.queue, id);
+    }
+    await this.save();
+    this.d.log?.(`research: closed ${ids.length} answered request(s)`);
   }
 
   private async save(): Promise<void> {
@@ -2116,10 +2136,12 @@ export class GeminiReader {
    * a done research item in the task inbox, and its tasks as queued inbox work ({@link queueTasks}). `given`: a submission of the Gemini connector, whose tasks and sources
    * came with it (no local model needed).
    */
-  private async saveResearch(chatTitle: string, text: string, signal: AbortSignal, given?: { tasks: SplitTask[]; raw: ReportTask[]; links: string[]; via: "connector" }, readVia?: "reader-agent"): Promise<string> {
+  private async saveResearch(chatTitle: string, text: string, signal: AbortSignal, given?: { tasks: SplitTask[]; raw: ReportTask[]; links: string[]; via: "connector"; researchId?: string }, readVia?: "reader-agent"): Promise<string> {
     const s = this.saved.settings;
-    const reqId = chatKind(chatTitle, s)?.id;
-    const req = reqId !== undefined ? this.saved.requests[String(reqId)] : undefined;
+    // The request this report answers: the id in its title first, then the connector's research_id, else its topic text.
+    const idInTitle = chatKind(chatTitle, s)?.id;
+    const req = (idInTitle !== undefined ? this.saved.requests[String(idInTitle)] : undefined) ?? requestForReport(this.saved.requests, { title: chatTitle, ...(given?.researchId ? { researchId: given.researchId } : {}) });
+    const reqId = req?.id ?? idInTitle;
     // The title without its prefix or id; a bare "KesherAI#7" takes the topic the prompt was made for.
     const cut = reqId !== undefined ? strip(chatTitle).replace(/^kesherai#\d+\s*/i, "") : hasPrefix(chatTitle, s.prefix) ? strip(chatTitle).slice(strip(s.prefix).length) : chatTitle;
     const title = strip(cut) || req?.topic || chatTitle;
@@ -2150,8 +2172,14 @@ export class GeminiReader {
     // Every report turns into runnable inbox work (Roee, 30.11): its own task lines, else the model's split.
     const queueList = own.length ? own : tasks.map((t): ReportTask => ({ size: t.size, title: t.title.slice(0, 300), check: "" }));
     await this.queueTasks(name.slice(0, -3), title, file, queueList, req ? categoryOfRequest(req) : undefined).catch((e) => this.d.log?.(`inbox tasks failed: ${(e as Error).message}`));
-    if (req) Object.assign(req, { status: "done" as const, file, doneAt: this.now() });
+    if (req) {
+      Object.assign(req, { status: "done" as const, file, doneAt: this.now() });
+      // Its lease ends with its report: a leased topic that got a report never goes back to waiting.
+      if (this.saved.queue) this.saved.queue = closeInQueue(this.saved.queue, req.id);
+    }
     this.saved.results = [...this.saved.results, { ...(reqId !== undefined ? { reqId } : {}), title, at: this.now(), file, tasks: tasks.length }].slice(-10);
+    // The research tab's list and counts follow the new status at once.
+    this.d.agentsChanged?.();
     return title;
   }
 
@@ -2177,7 +2205,7 @@ export class GeminiReader {
     const key = await researchKey(sub);
     if (this.saved.submitted?.includes(key)) return { saved: false, title: sub.title };
     const tasks = submissionTasks(sub);
-    const title = await this.saveResearch(scrub(sub.title), submissionText(sub), new AbortController().signal, { tasks, raw: sub.tasks.map((t): ReportTask => ({ size: t.size, title: scrub(t.task).slice(0, 300), check: scrub(t.done_check).slice(0, 300) })), links: sub.sources.slice(0, 5).map((x) => x.url), via: "connector" });
+    const title = await this.saveResearch(scrub(sub.title), submissionText(sub), new AbortController().signal, { tasks, raw: sub.tasks.map((t): ReportTask => ({ size: t.size, title: scrub(t.task).slice(0, 300), check: scrub(t.done_check).slice(0, 300) })), links: sub.sources.slice(0, 5).map((x) => x.url), via: "connector", ...(sub.research_id ? { researchId: sub.research_id } : {}) });
     const file = this.saved.results.at(-1)?.file;
     // A research agent's report names its prompt by research_id too (even when Gemini changed the title).
     const req = sub.research_id && /^\d{1,9}$/.test(sub.research_id) ? this.saved.requests[sub.research_id] : undefined;
