@@ -4,24 +4,24 @@ import { getLocale, he$ } from "../i18n";
 import { GameInspector } from "./GameInspector";
 import { GameSource } from "./GameSource";
 import { OpenInChat } from "./OpenInChat";
-import { nextWorkspaceTab, workspaceChatLine, WORKSPACE_TABS, type WorkspaceEngine, type WorkspaceTab } from "./workspace-line";
+import { liveIntervalMs, nextWorkspaceTab, workspaceChatLine, WORKSPACE_TABS, type WorkspaceEngine, type WorkspaceTab } from "./workspace-line";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
-const TAB_LABEL: Record<WorkspaceTab, [string, string]> = { scene: ["סצנה", "Scene"], view: ["תצוגה", "View"], code: ["קוד", "Code"] };
+const TAB_LABEL: Record<WorkspaceTab, [string, string]> = { scene: ["סצנה", "Scene"], view: ["תצוגה", "View"], console: ["קונסולה", "Console"], code: ["קוד", "Code"] };
 /** Remote and phone pictures are fetched smaller (the server resizes with ?w=). */
 const REMOTE_W = 640;
 
-/** The engine's own picture of the game or scene: one frame, refreshed on a tap (never polled, to spare the phone). */
+/** The engine's own picture of the game or scene: one frame on a tap, or "Live" (a slow loop that stops when hidden). */
 function ViewPane({ engine, project }: { engine: WorkspaceEngine; project: string }) {
   const [url, setUrl] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const [live, setLive] = useState(false);
   const [kind, setKind] = useState<"scene" | "game">("scene");
   const last = useRef<string | null>(null);
   useEffect(() => () => { if (last.current) URL.revokeObjectURL(last.current); }, []);
-  const refresh = async () => {
-    setBusy(true);
-    setErr("");
+  /** One frame; returns false when it failed (the live loop backs off). */
+  const grab = async (): Promise<boolean> => {
     try {
       // engineOnly: never fall back to the whole screen (a workspace shows the engine, nothing else on the desktop).
       const res = await fetch(withToken(`/api/games/screenshot${isRemote() ? `?w=${REMOTE_W}` : ""}`), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ engine, project, view: kind, engineOnly: true }) });
@@ -30,21 +30,81 @@ function ViewPane({ engine, project }: { engine: WorkspaceEngine; project: strin
       if (last.current) URL.revokeObjectURL(last.current);
       last.current = next;
       setUrl(next);
+      setErr("");
+      return true;
     } catch (e) {
       setErr((e as Error).message);
-    } finally {
-      setBusy(false);
+      return false;
     }
   };
+  const refresh = async () => { setBusy(true); await grab(); setBusy(false); };
+  // Live: one frame, then a pause (longer on a phone and after failures), only while the page is visible.
+  useEffect(() => {
+    if (!live) return;
+    let stop = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let fails = 0;
+    const tick = async () => {
+      if (stop) return;
+      if (!document.hidden) fails = (await grab()) ? 0 : fails + 1;
+      if (!stop) timer = setTimeout(() => void tick(), liveIntervalMs(isRemote(), fails));
+    };
+    void tick();
+    return () => { stop = true; if (timer) clearTimeout(timer); };
+     
+  }, [live, kind, engine, project]);
   return (
     <div className="ws-view">
       <div className="row wrap">
-        <button type="button" className="primary" disabled={busy} onClick={() => void refresh()}>{busy ? L("מצלם…", "Capturing…") : L("רענן תמונה", "Refresh picture")}</button>
+        <button type="button" className="primary" disabled={busy || live} onClick={() => void refresh()}>{busy ? L("מצלם…", "Capturing…") : L("רענן תמונה", "Refresh picture")}</button>
+        <button type="button" aria-pressed={live} className={live ? "on" : ""} onClick={() => setLive((v) => !v)}>{live ? L("עצור חי", "Stop live") : L("חי", "Live")}</button>
         <button type="button" aria-pressed={kind === "scene"} className={kind === "scene" ? "on" : ""} onClick={() => setKind("scene")}>{L("עורך", "Editor")}</button>
         <button type="button" aria-pressed={kind === "game"} className={kind === "game" ? "on" : ""} onClick={() => setKind("game")}>{L("משחק", "Game")}</button>
       </div>
       {err && <p className="small games-problem" role="alert">{err}</p>}
       {url ? <img className="ws-shot" src={url} alt={L("תמונה מהעורך", "A picture from the editor")} /> : !err && <p className="small muted">{L("לחץ על ״רענן תמונה״. העורך צריך להיות פתוח עם הגשר של KesherAI.", "Tap Refresh picture. The editor must be open with the KesherAI bridge.")}</p>}
+    </div>
+  );
+}
+
+type ConsoleLevel = "info" | "warn" | "error";
+const LEVELS: ConsoleLevel[] = ["error", "warn", "info"];
+const LEVEL_LABEL: Record<ConsoleLevel, [string, string]> = { error: ["שגיאות", "Errors"], warn: ["אזהרות+", "Warnings+"], info: ["הכול", "All"] };
+
+/** The engine's console: recent errors, warnings and prints, filtered by level, refreshed on a tap (read-only). */
+function ConsolePane({ engine, project }: { engine: WorkspaceEngine; project: string }) {
+  const [level, setLevel] = useState<ConsoleLevel>("warn");
+  const [lines, setLines] = useState<Array<{ level: ConsoleLevel; text: string }> | null>(null);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = async (lv: ConsoleLevel) => {
+    setBusy(true);
+    setErr("");
+    try {
+      const res = await fetch(withToken(`/api/games/console?${new URLSearchParams({ engine, project, level: lv, count: "80" })}`));
+      const j = (await res.json().catch(() => ({}))) as { lines?: Array<{ level: ConsoleLevel; text: string }>; error?: string };
+      if (!res.ok) throw new Error(j.error ?? `HTTP ${res.status}`);
+      setLines(j.lines ?? []);
+    } catch (e) {
+      setLines(null);
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  useEffect(() => { void load(level);   }, [level, engine, project]);
+  return (
+    <div className="ws-console">
+      <div className="row wrap">
+        <button type="button" className="primary" disabled={busy} onClick={() => void load(level)}>{busy ? L("טוען…", "Loading…") : L("רענן", "Refresh")}</button>
+        {LEVELS.map((lv) => <button key={lv} type="button" aria-pressed={level === lv} className={level === lv ? "on" : ""} onClick={() => setLevel(lv)}>{L(...LEVEL_LABEL[lv])}</button>)}
+      </div>
+      {err && <p className="small games-problem" role="alert">{err}</p>}
+      {lines && (lines.length ? (
+        <ul className="ws-log" aria-live="polite">
+          {lines.map((l, i) => <li key={i} className={`ws-log-${l.level}`} dir="auto">{l.text}</li>)}
+        </ul>
+      ) : <p className="small muted">{L("אין שורות ברמה הזו.", "No lines at this level.")}</p>)}
     </div>
   );
 }
@@ -62,6 +122,14 @@ function ViewPane({ engine, project }: { engine: WorkspaceEngine; project: strin
 export function EngineWorkspace({ engine, name, project }: { engine: WorkspaceEngine; name: string; project: string }) {
   const [tab, setTab] = useState<WorkspaceTab>("scene");
   const rtl = getLocale() === "he";
+  // A wide desktop window shows the picture beside the scene tree; a phone keeps one pane at a time.
+  const [wide, setWide] = useState(() => matchMedia("(min-width: 1000px)").matches);
+  useEffect(() => {
+    const mq = matchMedia("(min-width: 1000px)");
+    const on = () => setWide(mq.matches);
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
@@ -78,8 +146,11 @@ export function EngineWorkspace({ engine, name, project }: { engine: WorkspaceEn
         <OpenInChat line={workspaceChatLine(engine, name, project, tab)} />
       </div>
       <div className="ws-pane" role="tabpanel" id={`ws-pane-${tab}`} aria-labelledby={`ws-tab-${tab}`}>
-        {tab === "scene" && <GameInspector engine={engine} project={project} />}
+        {tab === "scene" && (wide && !isRemote()
+          ? <div className="ws-split"><GameInspector engine={engine} project={project} /><ViewPane engine={engine} project={project} /></div>
+          : <GameInspector engine={engine} project={project} />)}
         {tab === "view" && <ViewPane engine={engine} project={project} />}
+        {tab === "console" && <ConsolePane engine={engine} project={project} />}
         {tab === "code" && <GameSource engine={engine} project={project} />}
       </div>
     </div>

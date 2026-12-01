@@ -771,6 +771,8 @@ Every area below is its own `## Backlog:` section (one line per feature; ✅ = a
     ✅ "use a specialised agent: auto / off" + experimental picture check on the Games page (engine/EngineAgentsSetting.tsx, /api/games/agents; one setting for all game projects);
     ✅ S Qwen 27B harness: evals/agents/{materials,vfx,level}.jsonl (5 jobs each) + evals/agents/run.ts (fake engine, PASS/FAIL + retries; run it on a real model through KesherAI);
     ⬜ material_graph / shader-graph export as an agent tool (it lives in the 3D editor plugin's page only);
+    ✅ S Niagara typed user parameters + scalability checks (packages/shared/src/niagara-params.ts; tool wiring waits for the bridge command);
+    ⬜ (needs PC) L C++ KesherNiagaraBridge editor module (stack edits, renderers, user params, FScopedTransaction) and M Python verify helper (ticking-world particle count; research gemini-2026-12-01-niagara); wire the S checks into a tool then;
     ⬜ (needs the real PC: toolset names are unverified, open Unreal once) S Niagara spike: modules/emitters beyond a template copy + user parameters (5.8 toolset names unverified);
     ✅ Godot GridMap cells, ParticleProcessMaterial (any built-in resource) and navmesh bake: godot_edit ops `set_cells`, `new_resource`, `bake_navmesh` (bridge 0.1.3, one undo step each; diff preview; no longer "not supported yet"); needs a check in a real editor;
     ✅ Godot screenshot with the editor closed: `captureGodotFrame` (Movie Maker mode; `--headless` has no renderer; research gemini-2026-11-30-godot-4-x); ✅ wired as the chat tool `godot_capture` (shown in the chat, also on the phone); ⬜ Unreal game-thread pump (research gemini-2026-11-30-unreal-engine-5-x: Python `register_slate_post_tick_callback` draining JSON-RPC, frame-synced `take_high_res_screenshot`): the shipped KesherAIBridge C++ plugin already runs commands on the game thread, so a second Python pump would duplicate it; only the frame-synced screenshot wait is new, and it needs a real Unreal to verify (PC);
@@ -786,9 +788,9 @@ Every area below is its own `## Backlog:` section (one line per feature; ✅ = a
 - ✅ Install an AI-converted plugin copy (1b6a3a4) after review (the conversion task only makes the branch)
 - 🔨 A Unity-like workspace inside KesherAI (research gemini-2026-11-30-game-engines-a-unity-like-work): ✅ first pass, the card's "Workspace" button opens tabs Scene (existing inspector: tree + properties) / View (engine picture on a tap, smaller in remote, engine-only) / Code (existing source view) + "Open in chat" naming the pane; 390 px and remote; design boards tools/design/scenarios/engine-workspace.json (WorkspaceScene, WorkspaceView, WorkspaceViewClosed; not rendered yet: run tools/design/render.ts after a build); apps/web/src/engine/EngineWorkspace.tsx;
     ⬜ chat card for the workspace (a "workspace" card in the chat that opens this view);
-    ⬜ console tab (engine errors/warnings, filtered; godot_log / unity console already exist as tools);
-    ⬜ live view that follows the editor (SceneLive polling) inside the View tab, desktop two-pane layout (scene beside view);
-    ⬜ animation and materials panes, Visual Scripting pane (the node editors exist on their own pages; link them as tabs);
+    ✅ console tab (Console pane, filter errors / warnings+ / all; GET /api/games/console, game-console.ts; Unity + Godot, Unreal says why not; board WorkspaceConsole);
+    ✅ live view: "Live" button in the View tab (slow loop, slower on a phone, backs off after failures, pauses when hidden; liveIntervalMs) and, on a wide local desktop window, the picture beside the scene tree;
+    ⬜ (read-only first) animation and materials panes, Visual Scripting pane (the node editors exist on their own pages; link them as tabs);
     ⬜ design board for the code tab; note: design-scenarios.test fails on two titles over 160 characters in editors.json and remote-viewer-controls.json (not from this change).
 - ✅ Draw on a screenshot from the phone and send it as a change request to the engine (Annotator.tsx) (fadc4d4)
 - ✅ Play a web build on the phone (Unity and Godot Web; Unreal shows why not): packages/core/src/web-builds.ts, routes/game-web.ts, apps/web/src/engine/WebPlay.tsx, tools/design/scenarios/games-web-play.json

@@ -8,6 +8,7 @@ import { basename, dirname, join } from "node:path";
 import type { KesherServices } from "../services.js";
 import { findGameProjects, type GameProject } from "../game-projects.js";
 import { gameSourceRoutes } from "./game-source.js";
+import { consoleLevel, parseConsole } from "../game-console.js";
 import { HIT_KINDS, projectIndex, searchGameProject, type GameHit, type HitKind } from "../game-index.js";
 import { cloudOnlyCount } from "../unreal-assets.js";
 import { graphDiff, opsSummary, type ClashChoice, type SyncReport } from "../game-sync.js";
@@ -226,6 +227,33 @@ export async function gamesRoutes(app: FastifyInstance, s: KesherServices, unity
     }
     return undefined;
   };
+
+  /**
+   * The workspace's Console pane: the open engine's recent errors, warnings and prints as `{level, text}` lines
+   * (`?level=error|warn|info`, `?count=` 1-200). Godot through the bridge, Unity through the Pipeline CLI; Unreal gives
+   * no console to KesherAI yet (409, the page says so). Read-only.
+   */
+  app.get<{ Querystring: { engine?: string; project?: string; level?: string; count?: string } }>("/api/games/console", async (req, reply) => {
+    const p = await findOne(req.query?.engine, req.query?.project);
+    if (!p) return reply.code(400).send({ error: "Choose one of the projects found on this computer." });
+    const level = consoleLevel(req.query?.level);
+    const count = Math.min(200, Math.max(1, Math.round(Number(req.query?.count ?? 60)) || 60));
+    try {
+      if (p.kind === "godot" && s.godot.status().connected) {
+        const r = await s.godot.request<{ text?: string }>("log", {}, 10_000);
+        return { lines: parseConsole(r.text ?? "", level, count) };
+      }
+      if (p.kind === "unity" && s.unity.hasProject(p.path)) {
+        const r = await s.unity.cliRaw(["logs", "--console", "--level", level, "--tail", String(count), "--project-path", p.path, "--format", "json"], 30_000);
+        if (r.code !== 0) return reply.code(409).send({ error: `Could not read the Console: ${s.unity.explain(r)}`, code: "no-console" });
+        return { lines: parseConsole(r.stdout, level, count) };
+      }
+    } catch (e) {
+      return reply.code(409).send({ error: (e as Error).message, code: "no-console" });
+    }
+    const how = p.kind === "unreal" ? "Unreal gives no console to KesherAI yet" : `Open the project in ${p.kind === "unity" ? "Unity" : "Godot"} (with the KesherAI bridge) first`;
+    return reply.code(409).send({ error: `${how}.`, code: "no-console" });
+  });
 
   /** One benchmark at a time (it holds the engine's capture for a while). */
   let benching = false;

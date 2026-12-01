@@ -22,6 +22,7 @@ export * from "./task-assign.js";
 export * from "./runs.js";
 export * from "./engine-specialists.js";
 export * from "./engine-agents.js";
+export * from "./niagara-params.js";
 export * from "./store.js";
 export * from "./recommended.js";
 export * from "./vision-models.js";

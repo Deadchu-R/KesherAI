@@ -551,6 +551,53 @@
      "wait": ".games-problem"
     }
    ]
+  },
+  {
+   "id": "WorkspaceConsole",
+   "title": "סביבת עבודה: קונסולה — שגיאות ואזהרות מהעורך, מסוננות לפי רמה (גם בשלט); בלשונית תצוגה נוסף כפתור ״חי״",
+   "route": "#/games",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "mocks": [
+    {
+     "url": "**/api/games/console*",
+     "json": {
+      "lines": [
+       {
+        "level": "error",
+        "text": "Assets/Scripts/Door.cs(14,9): error CS0103: The name 'opened' does not exist in the current context"
+       },
+       {
+        "level": "warn",
+        "text": "The referenced script (Unknown) on this Behaviour is missing!"
+       },
+       {
+        "level": "warn",
+        "text": "Shader warning in 'Lit': implicit truncation of vector type"
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".games-card"
+    },
+    {
+     "click": ".games-card >> nth=1 >> button:has-text(\"סביבת עבודה\")"
+    },
+    {
+     "wait": ".ws"
+    },
+    {
+     "click": ".ws-tabs button:has-text(\"קונסולה\")"
+    },
+    {
+     "wait": ".ws-log li"
+    }
+   ]
   }
  ]
 }

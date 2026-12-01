@@ -2,7 +2,7 @@
 export type WorkspaceEngine = "unity" | "unreal" | "godot";
 
 /** The panes of the workspace, in tab order. */
-export const WORKSPACE_TABS = ["scene", "view", "code"] as const;
+export const WORKSPACE_TABS = ["scene", "view", "console", "code"] as const;
 export type WorkspaceTab = (typeof WORKSPACE_TABS)[number];
 
 /**
@@ -29,4 +29,16 @@ export function workspaceChatLine(engine: WorkspaceEngine, name: string, path: s
 export function nextWorkspaceTab(tab: WorkspaceTab, dir: 1 | -1): WorkspaceTab {
   const i = WORKSPACE_TABS.indexOf(tab);
   return WORKSPACE_TABS[(i + dir + WORKSPACE_TABS.length) % WORKSPACE_TABS.length]!;
+}
+
+/**
+ * Pause between two frames of the workspace's live view. Slower than the scene page's own live view (about 3 a
+ * second): this one sits beside other panes, and a remote phone pays for every frame in data.
+ *
+ * @param remote - True for a phone reaching the PC through the hub or tunnel.
+ * @param failures - Failed tries in a row (the editor closed): the pause doubles each time, up to 8 seconds.
+ */
+export function liveIntervalMs(remote: boolean, failures = 0): number {
+  const base = remote ? 1500 : 700;
+  return Math.min(8000, base * 2 ** Math.min(failures, 4));
 }
