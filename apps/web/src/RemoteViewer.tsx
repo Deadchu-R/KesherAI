@@ -1,0 +1,653 @@
+import { useEffect, useRef, useState } from "react";
+import { api, withToken } from "./api";
+import { getLocale, he$ } from "./i18n";
+import { toast } from "./library";
+import { DrawChange } from "./DrawChange";
+import { clampView, fitSize, fitView, followCursor, isTap, moveCursor, onPicture, pair, panBy, toPicture, wheelSteps, zoomAround, type Pt, type Size, type View } from "./remote-view";
+
+const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
+
+/** Which monitor a point is on, and the picture's size there (several monitors). */
+type On = { d?: string; pw?: number; ph?: number };
+/** One input for the PC, in the picture's pixels (the server's RemoteInput). */
+type Input =
+  | ({ kind: "click" | "double" | "right" | "move"; x: number; y: number } & On)
+  | ({ kind: "drag"; x: number; y: number; x2: number; y2: number } & On)
+  | ({ kind: "scroll"; x: number; y: number; amount: number } & On)
+  | { kind: "type"; text: string }
+  | { kind: "key"; combo: string };
+
+/** One of the computer's monitors, as the phone's picker shows it. */
+interface Monitor { id: string; index: number; label: string; width: number; height: number; scaleFactor: number; primary: boolean }
+
+/** The monitor chosen on this phone ("all" = the whole desktop), kept for this tab. */
+function savedMonitor(): string {
+  try {
+    return sessionStorage.getItem("kesher.remoteMonitor") ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * The monitor picker (several monitors): a numbered button per monitor and "All"; ▦ opens small live pictures of
+ * each one (every 3 seconds, only while open). Switching changes the picture at once.
+ */
+function MonitorPicker({ token, monitors, current, onPick }: { token: string; monitors: Monitor[]; current: string; onPick: (id: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [thumbs, setThumbs] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    const load = () => void api<{ thumbs: Array<{ id: string; src: string }> }>(`/api/remote-desktop/thumbs?s=${token}`).then((r) => { if (live) setThumbs(Object.fromEntries(r.thumbs.map((t) => [t.id, t.src]))); }, () => undefined);
+    load();
+    const timer = setInterval(load, 3000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [open, token]);
+  const pick = (id: string) => {
+    onPick(id);
+    setOpen(false);
+  };
+  const name = (m: Monitor) => `${m.index}${m.primary ? " ★" : ""}`;
+  return (
+    <div className="remote-mons">
+      <div className="row" role="tablist" aria-label={L("מסכים", "Monitors")}>
+        {monitors.map((m) => (
+          <button key={m.id} type="button" role="tab" aria-selected={current === m.id} className={current === m.id ? "primary" : ""} title={m.label} aria-label={L(`מסך ${m.index}`, `Monitor ${m.index}`)} onClick={() => pick(m.id)}>{name(m)}</button>
+        ))}
+        <button type="button" role="tab" aria-selected={current === "all"} className={current === "all" ? "primary" : ""} onClick={() => pick("all")}>{L("הכל", "All")}</button>
+        <button type="button" className="ghost" aria-expanded={open} aria-label={L("תמונות של המסכים", "Pictures of the monitors")} onClick={() => setOpen(!open)}>▦</button>
+      </div>
+      {open && (
+        <div className="remote-mon-grid">
+          {monitors.map((m) => (
+            <button key={m.id} type="button" className={current === m.id ? "on" : ""} onClick={() => pick(m.id)}>
+              {thumbs[m.id] ? <img src={thumbs[m.id]} alt="" /> : <span className="remote-mon-empty" style={{ aspectRatio: `${m.width} / ${m.height}` }} />}
+              <span className="small">{L(`מסך ${name(m)}`, `Monitor ${name(m)}`)} · <bdi>{m.label}</bdi></span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+/** "touch": a tap clicks where it lands. "trackpad": a finger moves a cursor drawn on the picture, a tap clicks at it. */
+type Mode = "touch" | "trackpad";
+const MODE_KEY = "kesher.remoteMode";
+/** The hidden input keeps one space, so a Backspace on it shows as an empty value (phone keyboards send no key codes). */
+const SENTINEL = " ";
+/** Long press: right click in touch mode, start of a drag in trackpad mode (ms). */
+const LONG_MS = 500;
+/** The cursor's move is sent to the PC at most this often (ms); clicks carry their own place. */
+const MOVE_MS = 100;
+/** Sticky modifiers of the extra keys row. */
+const MODS = ["ctrl", "alt"] as const;
+/** The extra keys row (like Chrome Remote Desktop): [label, key, English name]. */
+const EXTRA: Array<[string, string, string]> = [["Esc", "escape", "Escape"], ["Tab", "tab", "Tab"], ["←", "left", "Left"], ["↑", "up", "Up"], ["↓", "down", "Down"], ["→", "right", "Right"]];
+
+function savedMode(): Mode {
+  try {
+    return localStorage.getItem(MODE_KEY) === "trackpad" ? "trackpad" : "touch";
+  } catch {
+    return "touch";
+  }
+}
+
+/** The element in full screen now (also WebKit's name). */
+function fullscreenElement(): Element | null {
+  return document.fullscreenElement ?? (document as unknown as { webkitFullscreenElement?: Element }).webkitFullscreenElement ?? null;
+}
+
+/**
+ * The phone's live view of the computer's screen, Chrome Remote Desktop style: one WebSocket brings the picture of the
+ * chosen monitor (faster while touched, slower when idle) and takes the input without a request per event. The picture
+ * is a canvas moved by one CSS transform (pinch-zoom, two-finger pan; maths in remote-view.ts); input is mapped back
+ * through that transform. Two modes: touch and trackpad (cursor drawn at once on the phone, moves sent at most every
+ * 100 ms). Full screen (the Fullscreen API, or the whole page where the phone has none), an on-screen keyboard and an
+ * extra keys row. Nothing about the safety changed: the session token, the PIN or approval, the 15-minute idle end and
+ * the bar on the PC are the server's.
+ *
+ * Design board: tools/design/scenarios/remote-viewer-controls.json.
+ *
+ * @param props.token - The session's token.
+ * @param props.onEnd - Called when the session ended (with the reason when there is one).
+ */
+export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: string) => void }) {
+  const desk = useRef<HTMLDivElement>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const curEl = useRef<HTMLDivElement>(null);
+  const keys = useRef<HTMLInputElement>(null);
+  const ws = useRef<WebSocket | null>(null);
+  const endRef = useRef(onEnd);
+  endRef.current = onEnd;
+  // The picture's own size, its fitted size in the viewer, the viewer, the zoom/pan and the cursor (all outside React
+  // state: they change on every touch event and are applied straight to the elements).
+  const nat = useRef<Size>({ w: 0, h: 0 });
+  const fit = useRef<Size>({ w: 0, h: 0 });
+  const vp = useRef<Size>({ w: 0, h: 0 });
+  const view = useRef<View>({ s: 1, tx: 0, ty: 0 });
+  const cursor = useRef<Pt>({ x: 0, y: 0 });
+  const shown = useRef({ display: "all", key: "" });
+  const [monitors, setMonitors] = useState<Monitor[]>([]);
+  const [mon, setMon] = useState(savedMonitor);
+  const monRef = useRef(mon);
+  monRef.current = mon;
+  const [mode, setModeState] = useState<Mode>(savedMode);
+  const modeRef = useRef(mode);
+  const [live, setLive] = useState(false);
+  const [zoomed, setZoomed] = useState(false);
+  const [full, setFull] = useState(false);
+  const [hud, setHud] = useState(false);
+  const [kbd, setKbd] = useState(false);
+  const [mods, setMods] = useState<string[]>([]);
+  const modsRef = useRef<string[]>([]);
+  const [text, setText] = useState("");
+  const [frozen, setFrozen] = useState<string | null>(null);
+  const composing = useRef(false);
+
+  const setMode = (m: Mode) => {
+    modeRef.current = m;
+    setModeState(m);
+    try {
+      localStorage.setItem(MODE_KEY, m);
+    } catch {
+      // only this phone
+    }
+    apply();
+  };
+
+  // ---- the picture on screen ----
+  /** Moves and scales the canvas and the cursor to the current view. */
+  const apply = () => {
+    const c = canvas.current;
+    if (!c) return;
+    const v = view.current;
+    const f = fit.current;
+    c.style.width = `${f.w}px`;
+    c.style.height = `${f.h}px`;
+    c.style.transform = `translate(${v.tx}px, ${v.ty}px) scale(${v.s})`;
+    const k = curEl.current;
+    if (k) {
+      const show = modeRef.current === "trackpad" && nat.current.w > 0;
+      k.style.display = show ? "block" : "none";
+      if (show) k.style.transform = `translate(${v.tx + (cursor.current.x / nat.current.w) * f.w * v.s}px, ${v.ty + (cursor.current.y / nat.current.h) * f.h * v.s}px)`;
+    }
+    const z = v.s > 1.01;
+    setZoomed((p) => (p === z ? p : z));
+  };
+  /** Fits the picture to the viewer (after a new size, a resize or a rotation); `reset` also returns to zoom 1. */
+  const layout = (reset = false) => {
+    const b = box.current;
+    if (!b) return;
+    vp.current = { w: b.clientWidth, h: b.clientHeight };
+    fit.current = fitSize(nat.current, vp.current);
+    view.current = reset ? fitView(fit.current, vp.current) : clampView(view.current, fit.current, vp.current);
+    apply();
+  };
+  const fitToScreen = () => {
+    view.current = fitView(fit.current, vp.current);
+    apply();
+    sendView(false);
+  };
+  useEffect(() => {
+    const b = box.current;
+    if (!b) return;
+    const ro = new ResizeObserver(() => layout());
+    ro.observe(b);
+    return () => ro.disconnect();
+  }, []);
+
+  // ---- the live connection ----
+  /** What the picture asked of the PC: width (sharper when zoomed in), the monitor, and whether the user is touching. */
+  const sendView = (active: boolean) => {
+    const base = (box.current?.clientWidth ?? 390) * (window.devicePixelRatio || 1);
+    const w = Math.round(Math.min(1920, Math.max(640, base * view.current.s)));
+    const s = ws.current;
+    if (s?.readyState === WebSocket.OPEN) s.send(JSON.stringify({ t: "view", w, ...(monRef.current ? { d: monRef.current } : {}), active }));
+  };
+  const loadMonitors = () =>
+    void api<{ key: string; displays: Monitor[] }>(`/api/remote-desktop/displays?s=${token}`).then((r) => {
+      shown.current.key = r.key;
+      setMonitors(r.displays);
+    }, () => undefined);
+  useEffect(loadMonitors, [token]);
+  useEffect(() => {
+    sendView(false);
+  }, [mon]);
+  const pickMonitor = (id: string) => {
+    setMon(id);
+    try {
+      sessionStorage.setItem("kesher.remoteMonitor", id);
+    } catch {
+      // only this page
+    }
+  };
+
+  useEffect(() => {
+    let closed = false;
+    let retries = 0;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let lastMsg = Date.now();
+    let meta: { display: string; key: string } | null = null;
+    let seq = 0;
+    /** Paints one picture into the canvas; a picture that is already out of date is dropped. */
+    const draw = async (blob: Blob, m: { display: string; key: string }) => {
+      const mine = ++seq;
+      const bmp = await createImageBitmap(blob).catch(() => null);
+      const c = canvas.current;
+      if (!bmp || !c || mine !== seq) return void bmp?.close();
+      const changed = c.width !== bmp.width || c.height !== bmp.height;
+      if (changed) {
+        c.width = bmp.width;
+        c.height = bmp.height;
+      }
+      c.getContext("2d")?.drawImage(bmp, 0, 0);
+      const first = nat.current.w === 0;
+      const other = shown.current.display !== m.display;
+      shown.current = { display: m.display, key: m.key };
+      if (changed) {
+        // The same screen at another size keeps the cursor on the same spot; another monitor starts over.
+        const k = first || other ? 0 : bmp.width / nat.current.w;
+        cursor.current = k ? { x: cursor.current.x * k, y: cursor.current.y * k } : { x: bmp.width / 2, y: bmp.height / 2 };
+        nat.current = { w: bmp.width, h: bmp.height };
+        layout(first || other);
+      }
+      bmp.close();
+      setLive(true);
+    };
+    const connect = () => {
+      const url = new URL(withToken(`/api/remote-desktop/live?s=${encodeURIComponent(token)}`), location.href);
+      url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
+      const s = new WebSocket(url);
+      ws.current = s;
+      lastMsg = Date.now();
+      s.onopen = () => {
+        retries = 0;
+        sendView(false);
+      };
+      s.onmessage = (e) => {
+        lastMsg = Date.now();
+        if (typeof e.data === "string") {
+          const m = JSON.parse(e.data) as { t: string; error?: string; display?: string; key?: string };
+          if (m.t === "frame") meta = { display: m.display ?? "all", key: m.key ?? "" };
+          else if (m.t === "end") {
+            closed = true;
+            endRef.current(m.error ?? L("הסשן נגמר.", "The session ended."));
+          } else if (m.t === "input-failed") {
+            toast(L("המסך הזה כבר לא מחובר.", "That monitor is not connected any more."));
+            loadMonitors();
+          }
+        } else if (meta) {
+          const m = meta;
+          meta = null;
+          if (m.key && m.key !== shown.current.key) loadMonitors();
+          void draw(e.data as Blob, m);
+        }
+      };
+      s.onclose = (e) => {
+        if (s !== ws.current || closed) return;
+        setLive(false);
+        if (e.code === 4403 || retries > 30) return void endRef.current(L("הסשן נגמר.", "The session ended."));
+        retry = setTimeout(connect, Math.min(4000, 500 * 2 ** retries++));
+      };
+    };
+    connect();
+    // A link that went silent (pictures come at least twice a second) is closed and opened again.
+    const watch = setInterval(() => {
+      if (ws.current?.readyState === WebSocket.OPEN && Date.now() - lastMsg > 15_000) ws.current.close();
+    }, 4000);
+    return () => {
+      closed = true;
+      clearTimeout(retry);
+      clearInterval(watch);
+      ws.current?.close();
+    };
+  }, [token]);
+
+  /** Sends one input: on the live link, or (while it is down) as one request. */
+  const send = (input: Input) => {
+    const s = ws.current;
+    if (s?.readyState === WebSocket.OPEN) return s.send(JSON.stringify({ t: "input", input }));
+    void api<{ ok: boolean }>("/api/remote-desktop/input", { method: "POST", body: { s: token, input } }).then(undefined, (e: Error) => endRef.current(e.message));
+  };
+  /** The monitor of the picture on screen and its size, for a point on it. */
+  const on = (): On => {
+    const d = shown.current.display;
+    return d === "all" ? {} : { d, pw: nat.current.w, ph: nat.current.h };
+  };
+  const key = (name: string) => {
+    const combo = [...modsRef.current, name].join("+");
+    setModsBoth([]);
+    send({ kind: "key", combo });
+  };
+  const setModsBoth = (m: string[]) => {
+    modsRef.current = m;
+    setMods(m);
+  };
+
+  // ---- touch ----
+  const pointers = useRef(new Map<number, Pt>());
+  const g = useRef({
+    kind: "idle" as "idle" | "one" | "two" | "done",
+    t0: 0,
+    moved: 0,
+    last: { x: 0, y: 0 },
+    lastT: 0,
+    long: undefined as ReturnType<typeof setTimeout> | undefined,
+    longFired: false,
+    dragFrom: null as Pt | null,
+    dist0: 0,
+    dist: 0,
+    mid: { x: 0, y: 0 },
+    zooming: false,
+    acc: 0,
+    lastTap: { t: 0, x: 0, y: 0 },
+    sentMove: 0,
+    moveTimer: undefined as ReturnType<typeof setTimeout> | undefined,
+    idle: undefined as ReturnType<typeof setTimeout> | undefined,
+    lastView: 0,
+  });
+  /** Tells the PC the user is touching (more pictures per second); it drops back by itself a few seconds after. */
+  const touching = () => {
+    const t = g.current;
+    if (Date.now() - t.lastView > 1000) {
+      t.lastView = Date.now();
+      sendView(true);
+    }
+    clearTimeout(t.idle);
+    t.idle = setTimeout(() => (t.lastView = 0, sendView(false)), 2500);
+  };
+  /** The cursor's move to the PC: the latest place, at most every {@link MOVE_MS}. */
+  const queueMove = () => {
+    const t = g.current;
+    if (t.moveTimer) return;
+    t.moveTimer = setTimeout(() => {
+      t.moveTimer = undefined;
+      send({ kind: "move", x: Math.round(cursor.current.x), y: Math.round(cursor.current.y), ...on() });
+    }, Math.max(0, MOVE_MS - (Date.now() - t.sentMove)));
+    t.sentMove = Date.now();
+  };
+  const rel = (e: React.PointerEvent): Pt => {
+    const r = box.current!.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+  const pic = (p: Pt) => toPicture(p, view.current, fit.current, nat.current);
+  /** Where a click goes: at the cursor in trackpad mode, at the finger in touch mode. */
+  const target = (p: Pt) => (modeRef.current === "trackpad" ? { x: Math.round(cursor.current.x), y: Math.round(cursor.current.y) } : pic(p));
+
+  const down = (e: React.PointerEvent) => {
+    if (!nat.current.w) return;
+    box.current!.setPointerCapture(e.pointerId);
+    const p = rel(e);
+    pointers.current.set(e.pointerId, p);
+    const t = g.current;
+    touching();
+    clearTimeout(t.long);
+    if (pointers.current.size === 1) {
+      Object.assign(t, { kind: "one", t0: Date.now(), moved: 0, last: p, lastT: Date.now(), longFired: false, dragFrom: null });
+      t.long = setTimeout(() => {
+        if (t.moved > 10) return;
+        t.longFired = true;
+        navigator.vibrate?.(15);
+        if (modeRef.current === "trackpad") {
+          // Long press then move: drag from the cursor to where the finger lets go.
+          t.dragFrom = { ...cursor.current };
+        } else if (onPicture(p, view.current, fit.current)) send({ kind: "right", ...pic(p), ...on() });
+      }, LONG_MS);
+    } else if (pointers.current.size === 2 && t.kind !== "done") {
+      const [a, b] = [...pointers.current.values()];
+      const { dist, mid } = pair(a!, b!);
+      Object.assign(t, { kind: "two", t0: Date.now(), moved: 0, dist0: dist, dist, mid, zooming: false, acc: 0, dragFrom: null });
+    }
+  };
+
+  const move = (e: React.PointerEvent) => {
+    const t = g.current;
+    if (!pointers.current.has(e.pointerId)) return;
+    const p = rel(e);
+    pointers.current.set(e.pointerId, p);
+    touching();
+    if (t.kind === "one") {
+      const d = { x: p.x - t.last.x, y: p.y - t.last.y };
+      const now = Date.now();
+      t.moved += Math.hypot(d.x, d.y);
+      const dt = now - t.lastT;
+      t.last = p;
+      t.lastT = now;
+      if (t.moved <= 10 && !t.dragFrom) return;
+      if (modeRef.current === "trackpad") {
+        cursor.current = moveCursor(cursor.current, d, dt, view.current, fit.current, nat.current);
+        view.current = followCursor(view.current, cursor.current, fit.current, nat.current, vp.current);
+        apply();
+        if (!t.dragFrom) queueMove();
+      } else if (view.current.s > 1) {
+        view.current = panBy(view.current, d, fit.current, vp.current);
+        apply();
+      }
+    } else if (t.kind === "two" && pointers.current.size === 2) {
+      const [a, b] = [...pointers.current.values()];
+      const { dist, mid } = pair(a!, b!);
+      const dm = { x: mid.x - t.mid.x, y: mid.y - t.mid.y };
+      t.moved += Math.hypot(dm.x, dm.y) + Math.abs(dist - t.dist);
+      // Fingers moving apart or together: zoom (and pan with them). Fingers moving together: scroll (trackpad, or touch
+      // at zoom 1) or pan (zoomed in).
+      if (t.zooming || Math.abs(dist - t.dist0) > 14) {
+        t.zooming = true;
+        if (t.dist > 0) view.current = zoomAround(view.current, dist / t.dist, mid, dm, fit.current, vp.current);
+        apply();
+      } else if (modeRef.current === "trackpad" || view.current.s <= 1) {
+        const w = wheelSteps(t.acc, dm.y);
+        t.acc = w.rest;
+        if (w.steps) send({ kind: "scroll", ...(modeRef.current === "trackpad" ? { x: Math.round(cursor.current.x), y: Math.round(cursor.current.y) } : pic(mid)), amount: Math.max(-20, Math.min(20, w.steps)), ...on() });
+      } else {
+        view.current = panBy(view.current, dm, fit.current, vp.current);
+        apply();
+      }
+      t.dist = dist;
+      t.mid = mid;
+    }
+  };
+
+  const up = (e: React.PointerEvent) => {
+    const t = g.current;
+    const p = rel(e);
+    pointers.current.delete(e.pointerId);
+    clearTimeout(t.long);
+    touching();
+    const left = pointers.current.size;
+    if (t.kind === "one" && left === 0) {
+      if (t.dragFrom) {
+        // The trackpad's drag: from where the press began to where the finger let go.
+        send({ kind: "drag", x: Math.round(t.dragFrom.x), y: Math.round(t.dragFrom.y), x2: Math.round(cursor.current.x), y2: Math.round(cursor.current.y), ...on() });
+      } else if (!t.longFired && isTap(t.moved, Date.now() - t.t0)) tap(p);
+      t.kind = "idle";
+    } else if (t.kind === "two") {
+      // Two fingers down and up quickly without moving: a right click.
+      if (left === 1 && !t.zooming && isTap(t.moved, Date.now() - t.t0, 14, 350)) send({ kind: "right", ...target(t.mid), ...on() });
+      if (view.current.s < 1.03) fitToScreen();
+      else sendView(true);
+      t.kind = left === 0 ? "idle" : "done";
+    } else if (left === 0) t.kind = "idle";
+  };
+
+  /** A tap: a click (a second one within 300 ms is a double click). A double tap in the black margin fits the picture. */
+  const tap = (p: Pt) => {
+    const t = g.current;
+    const now = Date.now();
+    const second = now - t.lastTap.t < 300 && Math.hypot(p.x - t.lastTap.x, p.y - t.lastTap.y) < 40;
+    t.lastTap = second ? { t: 0, x: 0, y: 0 } : { t: now, x: p.x, y: p.y };
+    if (!onPicture(p, view.current, fit.current) && modeRef.current === "touch") {
+      if (second) fitToScreen();
+      return;
+    }
+    send({ kind: second ? "double" : "click", ...target(p), ...on() });
+  };
+
+  // ---- full screen ----
+  const toggleFull = () => {
+    const el = desk.current;
+    if (!el) return;
+    if (full) {
+      if (fullscreenElement()) void (document.exitFullscreen?.() ?? (document as unknown as { webkitExitFullscreen?: () => void }).webkitExitFullscreen?.());
+      return setFull(false);
+    }
+    // The page covers everything either way (a phone with no Fullscreen API gets only this); the API hides the browser's bars too.
+    setFull(true);
+    setHud(false);
+    const req = el.requestFullscreen ?? (el as unknown as { webkitRequestFullscreen?: () => Promise<void> }).webkitRequestFullscreen;
+    try {
+      void Promise.resolve(req?.call(el)).catch(() => undefined);
+    } catch {
+      // the page cover stays
+    }
+  };
+  useEffect(() => {
+    const sync = () => {
+      if (!fullscreenElement()) setFull(false);
+    };
+    document.addEventListener("fullscreenchange", sync);
+    document.addEventListener("webkitfullscreenchange", sync);
+    return () => {
+      document.removeEventListener("fullscreenchange", sync);
+      document.removeEventListener("webkitfullscreenchange", sync);
+    };
+  }, []);
+  useEffect(() => {
+    if (!full) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+      if (fullscreenElement()) void document.exitFullscreen?.();
+    };
+  }, [full]);
+  useEffect(() => {
+    layout();
+  }, [full, kbd, hud]);
+
+  // ---- keyboard ----
+  /** What the phone's keyboard typed into the hidden input, sent to the PC (a Backspace shows as an empty value). */
+  const flush = () => {
+    const el = keys.current;
+    if (!el || composing.current) return;
+    const v = el.value;
+    if (v === "") key("backspace");
+    else {
+      const typed = v.startsWith(SENTINEL) ? v.slice(SENTINEL.length) : v;
+      if (typed) {
+        if (modsRef.current.length && typed.length === 1) key(typed.toLowerCase());
+        else send({ kind: "type", text: typed });
+      }
+    }
+    el.value = SENTINEL;
+  };
+  const openKeyboard = () => {
+    const open = !kbd;
+    setKbd(open);
+    const el = keys.current;
+    if (open && el) {
+      el.value = SENTINEL;
+      el.focus();
+    } else el?.blur();
+  };
+  const toggleMod = (m: string) => setModsBoth(modsRef.current.includes(m) ? modsRef.current.filter((x) => x !== m) : [...modsRef.current, m]);
+
+  // "Draw a change": the picture on screen now, copied and marked up.
+  const drawChange = () =>
+    canvas.current?.toBlob((b) => (b ? setFrozen(URL.createObjectURL(b)) : toast(L("לא הצלחתי לקחת את התמונה.", "Could not take the picture."))), "image/png");
+  const endDraw = () => {
+    if (frozen) URL.revokeObjectURL(frozen);
+    setFrozen(null);
+  };
+  const mid = () => ({ x: Math.round(nat.current.w / 2), y: Math.round(nat.current.h / 2) });
+
+  const picker = monitors.length > 1 && <MonitorPicker token={token} monitors={monitors} current={mon && (mon === "all" || monitors.some((m) => m.id === mon)) ? mon : shown.current.display} onPick={pickMonitor} />;
+  const bar = (
+    <div className="remote-keys row wrap">
+      <div className="row remote-modes" role="tablist" aria-label={L("מצב קלט", "Input mode")}>
+        <button type="button" role="tab" aria-selected={mode === "touch"} className={mode === "touch" ? "primary" : ""} onClick={() => setMode("touch")}>{L("מגע", "Touch")}</button>
+        <button type="button" role="tab" aria-selected={mode === "trackpad"} className={mode === "trackpad" ? "primary" : ""} onClick={() => setMode("trackpad")}>{L("משטח עקיבה", "Trackpad")}</button>
+      </div>
+      <button type="button" aria-pressed={kbd} aria-label={L("מקלדת", "Keyboard")} className={kbd ? "primary" : ""} onClick={openKeyboard}>⌨</button>
+      {zoomed && <button type="button" onClick={fitToScreen}>{L("התאם למסך", "Fit")}</button>}
+      <button type="button" aria-label={full ? L("יציאה ממסך מלא", "Exit full screen") : L("מסך מלא", "Full screen")} onClick={toggleFull}>{full ? "⤡" : "⤢"}</button>
+      {kbd && (
+        <div className="remote-extra row wrap" dir="ltr">
+          {EXTRA.map(([label, k, en]) => (
+            <button key={k} type="button" aria-label={en} onPointerDown={(e) => e.preventDefault()} onClick={() => key(k)}>{label}</button>
+          ))}
+          {MODS.map((m) => (
+            <button key={m} type="button" aria-pressed={mods.includes(m)} className={mods.includes(m) ? "primary" : ""} onPointerDown={(e) => e.preventDefault()} onClick={() => toggleMod(m)}>{m === "ctrl" ? "Ctrl" : "Alt"}</button>
+          ))}
+          <button type="button" onPointerDown={(e) => e.preventDefault()} onClick={() => key("enter")}>Enter</button>
+          <button type="button" aria-label="Backspace" onPointerDown={(e) => e.preventDefault()} onClick={() => key("backspace")}>⌫</button>
+        </div>
+      )}
+      <form className="row grow" onSubmit={(e) => { e.preventDefault(); if (text) send({ kind: "type", text }); setText(""); }}>
+        <input className="grow" dir="auto" value={text} onChange={(e) => setText(e.target.value)} placeholder={L("להקליד במחשב…", "Type on the computer…")} aria-label={L("טקסט להקלדה", "Text to type")} />
+        <button type="submit">↵</button>
+      </form>
+      {[["Ctrl+C", "ctrl+c"], ["Ctrl+V", "ctrl+v"], ["Ctrl+Z", "ctrl+z"]].map(([label, combo]) => (
+        <button key={combo} type="button" onClick={() => send({ kind: "key", combo: combo! })}>{label}</button>
+      ))}
+      <button type="button" aria-label={L("גלול למעלה", "Scroll up")} onClick={() => send({ kind: "scroll", ...mid(), amount: -5, ...on() })}>▲</button>
+      <button type="button" aria-label={L("גלול למטה", "Scroll down")} onClick={() => send({ kind: "scroll", ...mid(), amount: 5, ...on() })}>▼</button>
+      <button type="button" disabled={!live} onClick={drawChange}>✎ {L("לצייר שינוי", "Draw a change")}</button>
+      <button type="button" className="danger" onClick={() => void api("/api/remote-desktop/end", { method: "POST" }).finally(() => endRef.current())}>{L("נתק", "Disconnect")}</button>
+    </div>
+  );
+
+  return (
+    <div ref={desk} className={`remote-desk${full ? " full" : ""}`}>
+      {(!full || hud) && picker}
+      <div
+        ref={box}
+        className="remote-screen"
+        onPointerDown={down}
+        onPointerMove={move}
+        onPointerUp={up}
+        onPointerCancel={up}
+        onContextMenu={(e) => e.preventDefault()}
+      >
+        <canvas ref={canvas} role="img" aria-label={L("המסך של המחשב", "The computer's screen")} />
+        <div ref={curEl} className="remote-cursor" aria-hidden="true" />
+        {!live && <p className="muted remote-wait">{L("מתחבר…", "Connecting…")}</p>}
+        {full && (
+          <div className="remote-hud row">
+            <button type="button" aria-label={L("יציאה ממסך מלא", "Exit full screen")} onClick={toggleFull}>⤡</button>
+            <button type="button" aria-label={L("פקדים", "Controls")} aria-expanded={hud} onClick={() => setHud(!hud)}>☰</button>
+          </div>
+        )}
+      </div>
+      {(!full || hud) && bar}
+      {/* The phone's keyboard types here; each change goes to the PC at once and the input is emptied. */}
+      <input
+        ref={keys}
+        className="rbrowser-input"
+        aria-label={L("הקלדה במחשב", "Typing on the computer")}
+        autoCapitalize="off"
+        autoCorrect="off"
+        autoComplete="off"
+        spellCheck={false}
+        defaultValue={SENTINEL}
+        onCompositionStart={() => (composing.current = true)}
+        onCompositionEnd={() => ((composing.current = false), flush())}
+        onInput={flush}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === "Tab") {
+            e.preventDefault();
+            key(e.key === "Enter" ? "enter" : "tab");
+          }
+        }}
+        onBlur={() => setKbd(false)}
+      />
+      {frozen && <DrawChange src={frozen} onClose={endDraw} />}
+    </div>
+  );
+}

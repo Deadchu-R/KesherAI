@@ -1,7 +1,47 @@
 import type { FastifyInstance } from "fastify";
+import "@fastify/websocket";
 import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
 import { RemoteDesktop, hashPin, type RemoteInput } from "../remote-desktop.js";
+
+/** The input kinds the phone may send. */
+const INPUT_KINDS = ["click", "double", "right", "move", "drag", "scroll", "type", "key"];
+
+/** Milliseconds between pictures while the user touches the screen (about 12 per second) and while it is idle (about 2). */
+export const ACTIVE_FRAME_MS = 80;
+export const IDLE_FRAME_MS = 500;
+
+/** A message from the phone on the live connection (see the live route below). */
+export type LiveMessage = { t: "view"; w?: number; d?: string; active?: boolean } | { t: "input"; input: RemoteInput; id?: number };
+
+/**
+ * Reads one live message; null for anything that is not a known, well-formed message.
+ *
+ * @param raw - The text the phone sent.
+ */
+export function parseLive(raw: string): LiveMessage | null {
+  if (raw.length > 4000) return null;
+  let m: unknown;
+  try {
+    m = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!m || typeof m !== "object") return null;
+  const o = m as Record<string, unknown>;
+  if (o.t === "view") {
+    const d = o.d;
+    if (d !== undefined && (typeof d !== "string" || !(d === "all" || /^[\w.-]{1,40}$/.test(d)))) return null;
+    return { t: "view", ...(typeof o.w === "number" ? { w: o.w } : {}), ...(d !== undefined ? { d } : {}), active: o.active === true };
+  }
+  if (o.t === "input" && o.input && typeof o.input === "object") {
+    const i = o.input as { kind?: unknown; d?: unknown };
+    if (typeof i.kind !== "string" || !INPUT_KINDS.includes(i.kind)) return null;
+    if (i.d !== undefined && (typeof i.d !== "string" || !/^[\w.-]{1,40}$/.test(i.d))) return null;
+    return { t: "input", input: o.input as RemoteInput, ...(typeof o.id === "number" ? { id: o.id } : {}) };
+  }
+  return null;
+}
 
 /**
  * Controlling this computer from the phone: settings (only on the computer), a session with the PIN, pictures of
@@ -98,7 +138,7 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
   });
   app.post<{ Body: { s?: string; input?: RemoteInput } }>("/api/remote-desktop/input", async (req, reply) => {
     const i = req.body?.input;
-    if (!i || typeof i !== "object" || !["click", "double", "right", "move", "scroll", "type", "key"].includes((i as { kind?: string }).kind ?? "")) return reply.code(400).send({ error: "Unknown input." });
+    if (!i || typeof i !== "object" || !INPUT_KINDS.includes((i as { kind?: string }).kind ?? "")) return reply.code(400).send({ error: "Unknown input." });
     const on = (i as { d?: unknown }).d;
     if (on !== undefined && (typeof on !== "string" || !/^[\w.-]{1,40}$/.test(on))) return reply.code(400).send({ error: "Unknown monitor." });
     try {
@@ -107,5 +147,83 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
     } catch (err) {
       return reply.code(403).send({ error: (err as Error).message });
     }
+  });
+  // The live connection (like the remote browser's): one WebSocket brings the pictures of the monitor chosen (binary,
+  // each after a JSON "frame" line that says which monitor and size) and takes the phone's input without a request
+  // per event. Faster while the user touches the screen, slower when idle; only the chosen monitor is captured.
+  // Nothing is logged or kept: no pictures, no typed text.
+  app.get<{ Querystring: { s?: string } }>("/api/remote-desktop/live", { websocket: true, logLevel: "silent" }, (socket, req) => {
+    const token = String(req.query.s ?? "");
+    const say = (m: Record<string, unknown>) => socket.readyState === 1 && (socket.send(JSON.stringify(m)), true);
+    try {
+      rd.displays(token); // checks the session
+    } catch (err) {
+      say({ t: "end", error: (err as Error).message });
+      socket.close(4403);
+      return;
+    }
+    let view = { w: 1280, d: undefined as string | undefined, active: true };
+    let open = true;
+    let lastTouch = Date.now();
+    const ends = (err: unknown) => {
+      say({ t: "end", error: (err as Error).message });
+      socket.close(4403);
+      open = false;
+    };
+    // Pictures, one at a time (the next only after the last was sent and the phone's link has room).
+    void (async () => {
+      while (open && socket.readyState === 1) {
+        const started = Date.now();
+        try {
+          if (socket.bufferedAmount < 512 * 1024) {
+            const f = await rd.frame(token, view.w, view.d);
+            if (!open) return;
+            say({ t: "frame", display: f.display, key: f.key, width: f.width, height: f.height });
+            socket.send(f.image);
+          }
+        } catch (err) {
+          return ends(err);
+        }
+        // A few seconds after the last touch it drops to the idle rate, even if the phone did not say so.
+        const active = view.active && Date.now() - lastTouch < 4000;
+        await new Promise((r) => setTimeout(r, Math.max(10, (active ? ACTIVE_FRAME_MS : IDLE_FRAME_MS) - (Date.now() - started))));
+      }
+    })();
+    // Input, in the order it came; the next frame does not wait for it. A move that is still waiting is replaced by a
+    // newer one (the cursor only needs to get to the latest place), so a slow computer never builds up a backlog.
+    type Queued = Extract<LiveMessage, { t: "input" }>;
+    const queue: Queued[] = [];
+    let busy = false;
+    const pump = async () => {
+      if (busy) return;
+      busy = true;
+      try {
+        for (let m = queue.shift(); m; m = queue.shift()) {
+          try {
+            if (!(await rd.input(token, m.input))) say({ t: "input-failed", id: m.id });
+          } catch (err) {
+            return ends(err);
+          }
+        }
+      } finally {
+        busy = false;
+      }
+    };
+    socket.on("message", (data: Buffer) => {
+      const m = parseLive(data.toString("utf8"));
+      if (!m) return;
+      lastTouch = Date.now();
+      if (m.t === "view") {
+        view = { w: Math.min(1920, Math.max(320, Math.round(m.w ?? view.w))), d: m.d ?? view.d, active: m.active === true };
+        return;
+      }
+      const last = queue[queue.length - 1];
+      if (m.input.kind === "move" && last?.input.kind === "move") queue[queue.length - 1] = m;
+      else if (queue.length < 200) queue.push(m);
+      void pump();
+    });
+    socket.on("close", () => {
+      open = false;
+    });
   });
 }

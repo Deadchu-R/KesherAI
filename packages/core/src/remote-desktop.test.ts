@@ -105,3 +105,25 @@ test("several monitors: a tap on a monitor's picture lands on that monitor (nega
   list[0]!.bounds = { ...list[0]!.bounds, y: 0 };
   assert.notEqual(rd.displays(s).key, ds.key);
 });
+
+test("a drag goes from the press to the release, mapped like a tap", async () => {
+  const done: string[] = [];
+  const be = {
+    screenshot: async () => ({ png: Buffer.from("x"), scale: 0.5, width: 960, height: 540, left: 0, top: 0 }),
+    drag: async (a: number, b: number, c: number, d: number) => void done.push(`drag ${a},${b} ${c},${d}`),
+  } as unknown as Backend;
+  const rd = new RemoteDesktop(() => ({ enabled: true, pinHash: hashPin("246810") }), () => be);
+  const s = rd.start("246810", "phone");
+  await rd.frame(s, 960);
+  assert.equal(await rd.input(s, { kind: "drag", x: 10, y: 20, x2: 100, y2: 200 }), true);
+  assert.deepEqual(done, ["drag 20,40 200,400"]);
+});
+
+test("live messages: only known, well-formed ones are read", async () => {
+  const { parseLive } = await import("./routes/remote-desktop.js");
+  assert.deepEqual(parseLive('{"t":"view","w":900,"d":"all","active":true}'), { t: "view", w: 900, d: "all", active: true });
+  assert.equal(parseLive('{"t":"input","input":{"kind":"rm"}}'), null);
+  assert.equal(parseLive('{"t":"view","d":"../x"}'), null);
+  assert.equal(parseLive("not json"), null);
+  assert.equal(parseLive('{"t":"input","input":{"kind":"move","x":1,"y":2},"id":4}')?.t, "input");
+});

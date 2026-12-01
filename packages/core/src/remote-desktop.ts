@@ -58,6 +58,7 @@ export interface OnDisplay {
 export type RemoteInput =
   | ({ kind: "click" | "double" | "right"; x: number; y: number } & OnDisplay)
   | ({ kind: "move"; x: number; y: number } & OnDisplay)
+  | ({ kind: "drag"; x: number; y: number; x2: number; y2: number } & OnDisplay)
   | ({ kind: "scroll"; x: number; y: number; amount: number } & OnDisplay)
   | { kind: "type"; text: string }
   | { kind: "key"; combo: string };
@@ -260,6 +261,14 @@ export class RemoteDesktop {
       case "move": {
         const [x, y] = px(i.x, i.y);
         await be.move(x, y);
+        return true;
+      }
+      case "drag": {
+        // The trackpad's long-press drag: pressed at (x, y), let go at (x2, y2).
+        if (!be.drag) return false;
+        const [x, y] = px(i.x, i.y);
+        const [x2, y2] = px(i.x2, i.y2);
+        await be.drag(x, y, x2, y2);
         return true;
       }
       case "scroll": {
