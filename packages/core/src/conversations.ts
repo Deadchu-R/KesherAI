@@ -162,6 +162,11 @@ export class ConversationManager {
   /** Opens in progress, by conversation id (see `open`). */
   private readonly opening = new Map<string, Promise<{ session: AgentSession; conversation: Conversation } | undefined>>();
   /** Routing by meaning (tool-router.ts): words, and a tiny call to the built-in engine when it runs. */
+  /** The chat's travel tools, for the MCP server (it offers only the searches); empty when travel is not set up. */
+  travelSearchTools(): AgentTool[] {
+    return this.deps.travelTools?.() ?? [];
+  }
+
   private readonly router = new ToolRouter({ ask: () => this.deps.routeAsk?.() });
   /** "Auto" as a chat model (auto-model.ts): per message, which of the user's models answers. */
   private readonly auto = new AutoModel({

@@ -4,6 +4,7 @@ import { isAbsolute, join } from "node:path";
 import { isLocalRequest, pairedDeviceOf } from "../auth.js";
 import { findBridgeFile, mcpbFromDisk } from "../claude-extension.js";
 import { connectorTools } from "../mcp-connector-tools.js";
+import { travelMcpTools } from "../mcp-travel-tools.js";
 import { userOnlyApproval } from "../hub-approvals.js";
 import type { FastifyInstance } from "fastify";
 import { branding } from "@kesher/shared";
@@ -57,9 +58,9 @@ export function summarizeEvents(events: Ev[], since: number, pending: Set<string
   return lines.join("\n").trim();
 }
 
-/** All the server's tools: its own, then the Claude connector's task tools (the same desk and opt-in as the hub's). */
+/** All the server's tools: its own, the travel searches (read-only), then the Claude connector's task tools (the same desk and opt-in as the hub's). */
 function toolsOf(s: KesherServices): Tool[] {
-  return [...ownTools(s), ...connectorTools(s.hub ? (q) => s.hub!.askConnector(q) : undefined)];
+  return [...ownTools(s), ...travelMcpTools(s.conversations.travelSearchTools()), ...connectorTools(s.hub ? (q) => s.hub!.askConnector(q) : undefined)];
 }
 
 function ownTools(s: KesherServices): Tool[] {
@@ -314,7 +315,7 @@ export async function mcpServerRoutes(app: FastifyInstance, s: KesherServices): 
           protocolVersion: PROTOCOLS.includes(asked) ? asked : PROTOCOLS[0],
           capabilities: { tools: { listChanged: false } },
           serverInfo: { name: branding.productName, title: branding.productName, version: (await s.updater.version()).version },
-          instructions: `${branding.productName} runs AI models and an agent on the user's own computer. Use kesher_chat to give it a task as the user would (it uses its own tools: files, commands, Unity, Unreal, builds, Google Drive) and kesher_read to follow it; ask_model to hand a question to a private local model; search_knowledge for the user's documents; generate_image and transcribe_audio for media. kesher_tasks, kesher_task, kesher_add_task, kesher_task_action, kesher_quotas and kesher_agents show and run its task inbox (they need its "Claude connector may read and run" setting). Its approval cards stay the user's unless they let you answer them.`,
+          instructions: `${branding.productName} runs AI models and an agent on the user's own computer. Use kesher_chat to give it a task as the user would (it uses its own tools: files, commands, Unity, Unreal, builds, Google Drive) and kesher_read to follow it; ask_model to hand a question to a private local model; search_knowledge for the user's documents; generate_image and transcribe_audio for media. flight_prices, travel_search_flights, travel_search_stays, stay_search and tour_search search travel (read-only; no booking); kesher_tasks, kesher_task, kesher_add_task, kesher_task_action, kesher_quotas and kesher_agents show and run its task inbox (they need its "Claude connector may read and run" setting). Its approval cards stay the user's unless they let you answer them.`,
         });
       }
       case "ping":
