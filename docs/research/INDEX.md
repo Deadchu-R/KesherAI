@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261201-27 | Gemini research: Research topic 1: Encrypted local-first… | [r-20261201-27.md](r-20261201-27.md) |
 | r-20261201-10 | Gemini research: Public Transport MCP | [r-20261201-10.md](r-20261201-10.md) |
 | r-20261201-01 | Gemini research: daily competitor review | [r-20261201-01.md](r-20261201-01.md) |
 | r-20261130-76 | Gemini research: A Photoshop/Affinity-level picture… | [r-20261130-76.md](r-20261130-76.md) |
