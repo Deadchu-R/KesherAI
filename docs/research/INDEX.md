@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261201-40 | Gemini research: Research topic 3: Prompt-injection and… | [r-20261201-40.md](r-20261201-40.md) |
 | r-20261201-33 | Gemini research: Research topic 2: Built-in browser… | [r-20261201-33.md](r-20261201-33.md) |
 | r-20261201-27 | Gemini research: Research topic 1: Encrypted local-first… | [r-20261201-27.md](r-20261201-27.md) |
 | r-20261201-10 | Gemini research: Public Transport MCP | [r-20261201-10.md](r-20261201-10.md) |
