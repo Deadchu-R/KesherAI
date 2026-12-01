@@ -91,6 +91,7 @@ export function CpuModelsCard() {
         ))}
       </ul>
       <CpuBench />
+      <HebrewCheck />
       <details>
         <summary>{L("הגדרות", "Settings")}</summary>
         <div className="stack cpu-settings">
@@ -161,6 +162,45 @@ function CpuBench() {
           <li className="muted">{new Date(res.at).toLocaleString(he ? "he-IL" : "en-GB", { dateStyle: "short", timeStyle: "short" })}</li>
         </ul>
       )}
+    </div>
+  );
+}
+
+/**
+ * "Check Hebrew" (core hebrew-check.ts): ten short sentences through the translator on the processor, scored by rules
+ * (Hebrew, names kept, key words, no loop). It uses the translator's model as set now: change the model and run again to
+ * compare. A tap starts it (it loads the model); the newest result per model stays listed. Phone too.
+ */
+function HebrewCheck() {
+  type Rep = { model: string; average: number; failed: number; avgMs: number; cases: Array<{ en: string; he: string; score: number; issues: string[] }> };
+  const [reports, setReports] = useState<Rep[]>([]);
+  const [running, setRunning] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    void api<{ reports: Rep[] }>("/api/cpu-pool/hebrew-check").then((r) => setReports(r.reports), () => undefined);
+  }, []);
+  const run = () => {
+    setRunning(true);
+    setError("");
+    api<{ reports: Rep[] }>("/api/cpu-pool/hebrew-check", { method: "POST" })
+      .then((r) => setReports(r.reports), (e: Error) => setError(e.message))
+      .finally(() => setRunning(false));
+  };
+  return (
+    <div className="stack cpu-bench">
+      <div className="row">
+        <span className="small grow">{L("בדיקת עברית של המתרגם", "Translator Hebrew check")}</span>
+        <button type="button" disabled={running} onClick={run}>{running ? L("בודק…", "Checking…") : L("בדוק עברית", "Check Hebrew")}</button>
+      </div>
+      {error && <p className="error small" dir="auto">{error}</p>}
+      <ul className="small muted cpu-bench-lines" aria-label={L("תוצאות בדיקת העברית", "Hebrew check results")}>
+        {reports.map((r) => (
+          <li key={r.model} dir="auto">
+            <bdi>{r.model}</bdi>: {r.average}/100 · {r.avgMs} ms{r.failed ? L(` · ${r.failed} ללא תשובה`, ` · ${r.failed} no answer`) : ""}
+            {r.cases.filter((c) => c.issues.length).slice(0, 2).map((c, i) => <div key={i}><bdi>{c.en.slice(0, 40)}</bdi> → {c.issues.join(", ")}</div>)}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

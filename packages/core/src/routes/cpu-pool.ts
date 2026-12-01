@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { runHebrewCheck, type HebrewReport } from "../hebrew-check.js";
 import { CPU_ROLES, type CpuRole } from "../cpu-pool.js";
 import type { KesherServices } from "../services.js";
 
@@ -58,6 +59,33 @@ export async function cpuPoolRoutes(app: FastifyInstance, s: KesherServices): Pr
       return { running: false, result: await s.cpuBench.run() };
     } catch (e) {
       return reply.code(409).send({ error: (e as Error).message });
+    }
+  });
+
+  /**
+   * The Hebrew quality check (hebrew-check.ts): ten short chat sentences through the translator role, scored without a
+   * judge model. It runs on the model the translator holds now (change it in Settings and run again to compare 2B, 4B or
+   * a bigger one). Loads that model, so it starts only on a tap; one at a time; the results of this session are kept
+   * in memory per model (newest per model).
+   */
+  const hebrewResults = new Map<string, HebrewReport>();
+  let hebrewRunning = false;
+  app.get("/api/cpu-pool/hebrew-check", async () => ({ running: hebrewRunning, reports: [...hebrewResults.values()] }));
+  app.post("/api/cpu-pool/hebrew-check", async (_req, reply) => {
+    const cpu = s.cpuModels;
+    if (!cpu?.enabled()) return reply.code(503).send({ error: "The CPU models are off (Settings › Computer › CPU models)." });
+    if (hebrewRunning) return reply.code(409).send({ error: "The check is running already." });
+    const st = cpu.pool.status();
+    if (st.playing || st.stopped) return reply.code(409).send({ error: "A game holds the CPU models now." });
+    const model = st.roles.find((r) => r.role === "translator")?.model;
+    if (!model) return reply.code(409).send({ error: "The translator has no model on the processor." });
+    hebrewRunning = true;
+    try {
+      const report = await runHebrewCheck(String(model), (prompt) => cpu.complete("translator", [{ role: "user", content: prompt }], { maxTokens: 300, temperature: 0.2 }));
+      hebrewResults.set(report.model, report);
+      return { running: false, report, reports: [...hebrewResults.values()] };
+    } finally {
+      hebrewRunning = false;
     }
   });
 
