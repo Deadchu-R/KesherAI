@@ -31,9 +31,9 @@ test("a plugin with only the standard folders loads every part", async () => {
   assert.equal(p.commands[0]!.text, "Review $ARGUMENTS carefully.");
   assert.equal(p.agents[0]!.name, "acme-tools:reviewer");
   assert.ok(p.agents[0]!.tools!.includes("read_file") && p.agents[0]!.tools!.includes("search"));
-  assert.equal(p.hooks.length, 1);
+  assert.equal(p.hooks.length, 2);
   assert.equal(p.hooks[0]!.timeoutMs, 5000);
-  assert.ok(p.warnings.some((w) => /SessionStart hook is not used/.test(w)));
+  assert.ok(!p.warnings.some((w) => /SessionStart/.test(w)), "SessionStart runs now");
   assert.deepEqual(Object.keys(p.mcpServers).sort(), ["db", "web"]);
   assert.equal(p.mcpServers.web!.transport, "http");
 });
