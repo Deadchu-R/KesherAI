@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261201-126 | Gemini research: KesherAI 0a: a separate tiny 'Kesher… | [r-20261201-126.md](r-20261201-126.md) |
 | r-20261201-120 | Gemini research: KesherAI PC Health: a full disk manager… | [r-20261201-120.md](r-20261201-120.md) |
 | r-20261201-102 | Gemini research: KesherAI agents: models talking to each other (multi-agent debate, planner/worker, critic) | [r-20261201-102.md](r-20261201-102.md) |
 | r-20261201-96 | Gemini research: KesherAI engines: Unreal Engine 4.27 editor automation for an AI agent | [r-20261201-96.md](r-20261201-96.md) |
