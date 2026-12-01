@@ -34,7 +34,7 @@ const MOVABLE = new Set(["waiting", "queued", "deferred-quota"]);
  * @returns The reason in English, or undefined.
  */
 export function failoverBlock(t, to, room) {
-    const kind = t.kind ?? "code";
+    const kind = t.kind === "research" ? "research" : "code";
     if (!FAILOVER_TARGETS[kind].includes(to))
         return `${to} does not take ${kind} tasks`;
     if (!room)
@@ -67,7 +67,8 @@ export function failoverBlock(t, to, room) {
  * @returns The executors, each once.
  */
 export function failoverOrder(t, s) {
-    const kind = t.kind ?? "code";
+    // A design task fails over like a code task.
+    const kind = t.kind === "research" ? "research" : "code";
     const order = cleanFailoverOrder(kind, s[kind]);
     const own = FAILOVER_TARGETS[kind].includes(t.executor) ? [t.executor] : [];
     return [...new Set([...own, ...order])];

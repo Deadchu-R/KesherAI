@@ -35,6 +35,10 @@ export const AGENT_LIMITS = {
     outboxBytes: 200_000,
     /** Research ids one outbox may report as done by the PC's reader (a report read from an agent's chat). */
     outboxDone: 20,
+    /** A design task's own prompt (design-agents.ts; the shared rules go in `designEnding`). */
+    designPromptChars: 8000,
+    /** The design rules shared by every design prompt (KesherAI's style tokens, principles, sizes, how to send). */
+    designEndingChars: 24_000,
     /** A batch pull (`count`, `?n=`): at most this many prompts in one call (Roee, 30.11: fewer approvals and pastes). */
     batchMax: 5,
     /** The batch size the Research tab's batch prompts ask for. */
@@ -101,8 +105,27 @@ export function parseOutbox(x) {
         seen.add(id);
         items.push({ id, title, prompt });
     }
-    const done = Array.isArray(o.done) ? [...new Set(o.done.filter((d) => typeof d === "string" && ID.test(d)))].slice(-AGENT_LIMITS.outboxDone) : [];
-    return { rev: o.rev, at: typeof o.at === "number" && Number.isFinite(o.at) ? o.at : 0, agents: clampAgents(o.agents), leaseHours: clampLeaseHours(o.leaseHours), ending: text(o.ending, AGENT_LIMITS.endingChars), items, ...(done.length ? { done } : {}) };
+    const ids = (v) => (Array.isArray(v) ? [...new Set(v.filter((d) => typeof d === "string" && ID.test(d)))].slice(-AGENT_LIMITS.outboxDone) : []);
+    const done = ids(o.done);
+    const designDone = ids(o.designDone);
+    const designs = [];
+    if (Array.isArray(o.designs)) {
+        const seenDesign = new Set();
+        for (const i of o.designs.slice(0, AGENT_LIMITS.outboxItems)) {
+            if (!i || typeof i !== "object")
+                continue;
+            const r = i;
+            const id = typeof r.id === "string" && ID.test(r.id) ? r.id : undefined;
+            const title = text(r.title, AGENT_LIMITS.titleChars);
+            const prompt = text(r.prompt, AGENT_LIMITS.designPromptChars);
+            if (!id || !title || !prompt || seenDesign.has(id))
+                continue;
+            seenDesign.add(id);
+            designs.push({ id, title, prompt });
+        }
+    }
+    const designEnding = text(o.designEnding, AGENT_LIMITS.designEndingChars);
+    return { rev: o.rev, at: typeof o.at === "number" && Number.isFinite(o.at) ? o.at : 0, agents: clampAgents(o.agents), leaseHours: clampLeaseHours(o.leaseHours), ending: text(o.ending, AGENT_LIMITS.endingChars), items, ...(done.length ? { done } : {}), ...(designs.length ? { designs } : {}), ...(designEnding ? { designEnding } : {}), ...(designDone.length ? { designDone } : {}) };
 }
 /**
  * The batch size of a pull: a whole number from 1 to {@link AGENT_LIMITS.batchMax}.
@@ -226,11 +249,12 @@ export function expireLeases(s, now) {
  * @param count - How many prompts at most ({@link batchCount}; 1 for the single pull).
  * @param format - "text" for the plain-text pull address (the report goes into the chat), else the tool's prompt
  *   (the batch prompt, {@link agentBatchPrompt}, when `count` is above 1).
+ * @param promptFn - Builds an item's prompt instead (the design queue's, design-agents.ts); gets the item, the ending and `count`.
  * @returns The new state, the items (empty when idle) and the lease events for the PC.
  */
-export function pullBatch(s, agent, now, count, format = "tool") {
+export function pullBatch(s, agent, now, count, format = "tool", promptFn) {
     const n = Math.max(1, Math.min(AGENT_LIMITS.batchMax, Math.floor(count)));
-    const promptOf = (i, ending) => (format === "text" ? agentTextPrompt(i, ending, agent) : n > 1 ? agentBatchPrompt(i, ending) : agentPrompt(i, ending, agent));
+    const promptOf = (i, ending) => (promptFn ? promptFn(i, ending, n) : format === "text" ? agentTextPrompt(i, ending, agent) : n > 1 ? agentBatchPrompt(i, ending) : agentPrompt(i, ending, agent));
     const ex = expireLeases(s, now);
     const st = ex.state;
     const events = [...ex.events];
@@ -306,13 +330,21 @@ export function closeLease(s, id, agent, now) {
  * @param ob - The checked outbox.
  */
 export function applyOutbox(s, ob) {
-    if (!ob.done?.length)
-        return { ...s, outbox: ob };
-    const leases = { ...s.leases };
-    for (const id of ob.done)
-        delete leases[id];
-    const fresh = ob.done.filter((id) => !s.done.includes(id));
-    return { ...s, outbox: ob, leases, done: [...s.done, ...fresh].slice(-AGENT_LIMITS.doneKept) };
+    let next = { ...s, outbox: ob };
+    if (ob.done?.length) {
+        const leases = { ...s.leases };
+        for (const id of ob.done)
+            delete leases[id];
+        next = { ...next, leases, done: [...s.done, ...ob.done.filter((id) => !s.done.includes(id))].slice(-AGENT_LIMITS.doneKept) };
+    }
+    if (ob.designDone?.length) {
+        const designLeases = { ...(s.designLeases ?? {}) };
+        for (const id of ob.designDone)
+            delete designLeases[id];
+        const had = s.designDone ?? [];
+        next = { ...next, designLeases, designDone: [...had, ...ob.designDone.filter((id) => !had.includes(id))].slice(-AGENT_LIMITS.doneKept) };
+    }
+    return next;
 }
 /**
  * Checks lease events (the PC runs it on what the hub sealed).
@@ -337,7 +369,7 @@ export function parseLeaseEvents(x) {
         if (r.event !== "idle" && !id)
             continue;
         const title = text(r.title, AGENT_LIMITS.titleChars);
-        out.push({ event: r.event, agent, at: r.at, ...(id ? { id } : {}), ...(title ? { title } : {}), ...(typeof r.until === "number" && Number.isFinite(r.until) ? { until: r.until } : {}) });
+        out.push({ event: r.event, agent, at: r.at, ...(id ? { id } : {}), ...(title ? { title } : {}), ...(r.queue === "design" ? { queue: "design" } : {}), ...(typeof r.until === "number" && Number.isFinite(r.until) ? { until: r.until } : {}) });
     }
     return out;
 }
@@ -360,12 +392,12 @@ export function pullUrl(address, agent) {
     return `${m[1]}/g/${m[2]}/${agent}`;
 }
 /** The title an agent's scheduled chats carry ("KesherAI agent A"). */
-const AGENT_CHAT = /^kesherai agent ([a-h])$/i;
+const AGENT_CHAT = /^kesherai (?:agent|design) ([a-h])$/i;
 /**
  * The agent letter of a research agent's scheduled chat, by its title.
  *
  * @param title - The chat's title (spaces trimmed and collapsed by the caller or here).
- * @returns "A"…"H", or undefined when it is not an agent's chat.
+ * @returns "A"…"H", or undefined when it is not an agent's chat ("KesherAI agent A" or "KesherAI design A").
  */
 export function agentChatLetter(title) {
     return AGENT_CHAT.exec(title.replace(/\s+/g, " ").trim())?.[1]?.toUpperCase();

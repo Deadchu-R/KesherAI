@@ -44,7 +44,9 @@ export const TASK_CHAT_LIMITS = {
     maxTokens: 400,
 };
 /** The executors a new task or "Who does it" may name in this chat (a short list a small model can hold). */
-export const TASK_CHAT_EXECUTORS = ["auto", "antigravity", "local", "gemini", "opencode", "ghostcli", "gemini-code", "opus"];
+export const TASK_CHAT_EXECUTORS = ["auto", "antigravity", "local", "gemini", "opencode", "ghostcli", "gemini-code", "opus", "claude"];
+/** The ops only the lead chat makes (see {@link TaskChatAction}); the small model's schema does not list them. */
+export const LEAD_CHAT_OPS = ["research", "companion"];
 /** Every action's `op`. `run` starts a task that has not started; `stop` stops a running one (its work so far is kept). */
 export const TASK_CHAT_OPS = ["add", "split", "assign", "category", "priority", "queue", "unqueue", "skip", "run", "stop"];
 /** States a task may be skipped in (it has not started), and states "Who does it" / queue may touch. */
@@ -404,12 +406,18 @@ function cleanAction(a) {
         return undefined;
     const x = a;
     const title = clean(x.title, TASK_CHAT_LIMITS.newTitleChars);
-    if (!title || !TASK_CHAT_OPS.includes(x.op))
+    if (!title || !TASK_CHAT_OPS.includes(x.op) && !LEAD_CHAT_OPS.includes(x.op))
         return undefined;
+    if (x.op === "research") {
+        const topic = clean(x.topic, TASK_CHAT_LIMITS.newGoalChars);
+        return topic ? { op: "research", title, topic } : undefined;
+    }
+    if (x.op === "companion")
+        return x.command === "open" || x.command === "update" || x.command === "repair" || x.command === "restart" || x.command === "stop" ? { op: "companion", title, command: x.command } : undefined;
     if (x.op === "add") {
         const executor = executorOf(x.executor);
         const size = x.size === "S" || x.size === "M" || x.size === "L" ? x.size : undefined;
-        return executor ? { op: "add", title, executor, ...(clean(x.goal, TASK_CHAT_LIMITS.newGoalChars) ? { goal: clean(x.goal, TASK_CHAT_LIMITS.newGoalChars) } : {}), ...(clean(x.acceptance, TASK_CHAT_LIMITS.newGoalChars) ? { acceptance: clean(x.acceptance, TASK_CHAT_LIMITS.newGoalChars) } : {}), ...(isTaskCategory(x.category) ? { category: x.category } : {}), ...(size ? { size } : {}) } : undefined;
+        return executor ? { op: "add", title, executor, ...(clean(x.goal, TASK_CHAT_LIMITS.newGoalChars) ? { goal: clean(x.goal, TASK_CHAT_LIMITS.newGoalChars) } : {}), ...(clean(x.acceptance, TASK_CHAT_LIMITS.newGoalChars) ? { acceptance: clean(x.acceptance, TASK_CHAT_LIMITS.newGoalChars) } : {}), ...(isTaskCategory(x.category) ? { category: x.category } : {}), ...(size ? { size } : {}), ...(x.kind === "design" ? { kind: "design" } : {}) } : undefined;
     }
     if (typeof x.taskId !== "string" || !ID.test(x.taskId))
         return undefined;
@@ -463,6 +471,9 @@ export function parseTaskChatAnswer(x) {
     }
     if (typeof b.proposalId === "string" && ID.test(b.proposalId))
         out.proposalId = b.proposalId;
+    const l = b.lead && typeof b.lead === "object" ? b.lead : undefined;
+    if (l && typeof l.route === "string" && typeof l.worker === "string")
+        out.lead = { route: clean(l.route, 20), worker: clean(l.worker, 40), ...(typeof l.link === "string" && /^#\/[\w?=&/-]{1,60}$/.test(l.link) ? { link: l.link } : {}) };
     if (typeof b.done === "number" && Number.isFinite(b.done))
         out.done = Math.max(0, Math.min(99, Math.floor(b.done)));
     if (typeof b.failed === "number" && Number.isFinite(b.failed))
