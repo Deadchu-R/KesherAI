@@ -3,6 +3,7 @@ import type { LetterKind } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { clipboardWrite } from "./clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const KINDS: Array<[LetterKind, string, string, string]> = [
@@ -56,7 +57,7 @@ export function StudyLetter({ courseId, onClose }: { courseId: string; onClose: 
           <label className="small">{L("נושא", "Subject")} <input dir="auto" value={letter.subject} onChange={(e) => setLetter({ ...letter, subject: e.target.value })} /></label>
           <textarea rows={10} dir="auto" value={letter.body} onChange={(e) => setLetter({ ...letter, body: e.target.value })} aria-label={L("המכתב", "The letter")} />
           <div className="row study-paper-actions">
-            <button type="button" className="small" onClick={() => void navigator.clipboard?.writeText(`${letter.subject}\n\n${letter.body}`).then(() => toast(L("הועתק", "Copied")))}>{L("העתקה", "Copy")}</button>
+            <button type="button" className="small" onClick={() => void clipboardWrite(`${letter.subject}\n\n${letter.body}`).then(() => toast(L("הועתק", "Copied")), () => undefined)}>{L("העתקה", "Copy")}</button>
             <a className="button small" href={`mailto:?subject=${encodeURIComponent(letter.subject)}&body=${encodeURIComponent(letter.body)}`}>{L("לפתוח בתוכנת המייל", "Open in my mail app")}</a>
           </div>
           <p className="muted small">{L("זו טיוטה: כדאי לקרוא ולתקן לפני השליחה. KesherAI לא שולח אותה בשבילך.", "This is a draft: read and fix it before sending. KesherAI does not send it for you.")}</p>

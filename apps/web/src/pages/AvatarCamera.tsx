@@ -3,6 +3,7 @@ import { api, withToken } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { openCamera as openCameraStream } from "../mic-access";
+import { clipboardWrite } from "../clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -190,7 +191,7 @@ export function AvatarCamera() {
             <p className="muted small">{L("דפדפנים ו-Teams החדש לא רואים את המצלמה הישירה; OBS כן.", "Browsers and the new Teams do not see the direct camera; OBS works there.")}</p>
             <ol className="study-avatar-steps">
               <li>{L("פתחי את OBS. בתיבה \"מקורות\" למטה: + ← דפדפן ← אישור.", "Open OBS. In \"Sources\" at the bottom: + → Browser → OK.")}</li>
-              <li>{L("בכתובת הדביקי:", "For the address, paste:")} <code dir="ltr">{feed}</code> <button type="button" className="small" onClick={() => void navigator.clipboard.writeText(feed).then(() => toast(L("הועתק", "Copied")))}>{L("העתק", "Copy")}</button></li>
+              <li>{L("בכתובת הדביקי:", "For the address, paste:")} <code dir="ltr">{feed}</code> <button type="button" className="small" onClick={() => void clipboardWrite(feed).then(() => toast(L("הועתק", "Copied")), () => undefined)}>{L("העתק", "Copy")}</button></li>
               <li>{L("רוחב 1280, גובה 720 ← אישור.", "Width 1280, height 720 → OK.")}</li>
               <li>{L("מימין למטה: \"התחל מצלמה וירטואלית\".", "Bottom right: \"Start Virtual Camera\".")}</li>
               <li>{L("ב-Teams או ב-Meet: הגדרות ← וידאו ← מצלמה ← OBS Virtual Camera.", "In Teams or Meet: settings → video → camera → OBS Virtual Camera.")}</li>

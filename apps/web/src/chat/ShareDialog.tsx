@@ -3,6 +3,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { ShareReplies } from "./ShareReplies";
+import { clipboardWrite } from "../clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -53,7 +54,7 @@ export function ShareDialog({ convId, onClose }: { convId: string; onClose: () =
     if (!share) return;
     void api(`/api/shares/${share.id}`, { method: "DELETE" }).then(() => setShare(null), (e: Error) => toast(e.message));
   };
-  const copy = () => void navigator.clipboard?.writeText(link).then(() => toast(L("הקישור הועתק", "Link copied")), () => toast(link));
+  const copy = () => void clipboardWrite(link).then(() => toast(L("הקישור הועתק", "Link copied")), () => toast(link));
   return (
     <div className="dialog-backdrop" role="presentation" onClick={onClose}>
       <div className="dialog card stack" role="dialog" aria-modal="true" aria-labelledby="share-title" onClick={(e) => e.stopPropagation()}>

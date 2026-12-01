@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { clipboardWrite } from "../clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -64,7 +65,7 @@ export function TranslatePage() {
       toast((e as Error).message);
     }
   };
-  const copy = () => out && void navigator.clipboard.writeText(out.text).then(() => toast(L("הועתק", "Copied")), () => undefined);
+  const copy = () => out && void clipboardWrite(out.text).then(() => toast(L("הועתק", "Copied")), () => undefined);
   const max = state?.max ?? 20_000;
 
   return (

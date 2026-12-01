@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { clipboardWrite } from "../clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const when = (ms?: number) => (ms ? new Date(ms).toLocaleString(getLocale() === "he" ? "he-IL" : "en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) : "—");
@@ -108,7 +109,7 @@ export function GeminiConnectorCard() {
   };
   const copy = async (text: string) => {
     try {
-      await navigator.clipboard.writeText(text);
+      await clipboardWrite(text);
       toast(L("הועתק", "Copied"));
     } catch {
       toast(L("ההעתקה נחסמה: סמנו את הטקסט והעתיקו ידנית.", "Copying was blocked: select the text and copy it by hand."));

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { clipboardWrite } from "./clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -57,13 +58,13 @@ export function ApiKeysSection() {
           <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{label}</button>
         ))}
       </div>
-      <div className="snippet"><pre dir="ltr">{examples[tab]}</pre><button type="button" onClick={() => void navigator.clipboard?.writeText(examples[tab])}>{L("העתק", "Copy")}</button></div>
+      <div className="snippet"><pre dir="ltr">{examples[tab]}</pre><button type="button" onClick={() => void clipboardWrite(examples[tab]).catch(() => undefined)}>{L("העתק", "Copy")}</button></div>
       {tab === "unity" && <p className="muted small">{L("ב-Unity AI צריך מנוי עם AI Gateway. המודל של KesherAI צריך לתמוך בכלים (Qwen3-Coder תומך).", "Unity AI needs a subscription with AI Gateway. KesherAI's model must support tools (Qwen3-Coder does).")}</p>}
       {tab === "claude" && <p className="muted small">{L("Claude Code יעבוד עם המודל הפעיל ב-KesherAI (שם מודל שהוא לא מכיר הולך למודל הצ׳אט הפעיל). מודל מקומי צריך לתמוך בכלים.", "Claude Code then runs on KesherAI's active chat model (a model name it does not know goes there). A local model needs tool support.")}</p>}
       {fresh && (
         <div className="key-fresh">
           <strong>{L(`המפתח של "${fresh.name}" — העתיקו אותו עכשיו, הוא לא יוצג שוב:`, `The key for "${fresh.name}" — copy it now, it is not shown again:`)}</strong>
-          <div className="snippet"><pre dir="ltr">{fresh.key}</pre><button type="button" onClick={() => void navigator.clipboard?.writeText(fresh.key)}>{L("העתק", "Copy")}</button></div>
+          <div className="snippet"><pre dir="ltr">{fresh.key}</pre><button type="button" onClick={() => void clipboardWrite(fresh.key).catch(() => undefined)}>{L("העתק", "Copy")}</button></div>
         </div>
       )}
       <form className="row" onSubmit={(e) => { e.preventDefault(); void create(); }}>

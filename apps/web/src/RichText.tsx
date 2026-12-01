@@ -12,6 +12,7 @@ import { SurfaceCard } from "./chat/surface-ui";
 import { parseChart } from "./chart";
 import { parseGraph } from "@kesher/shared";
 import { isolateRuns, textDir } from "./bidi";
+import { clipboardWrite } from "./clipboard";
 
 // A chart or a function graph in a message loads the first time one shows (most messages have none).
 const ChartView = lazy(() => import("./ChartView").then((m) => ({ default: m.ChartView })));
@@ -285,7 +286,7 @@ function LinkCard({ href }: { href: string }) {
 function CodeBlock({ code, language }: { code: string; language?: string }) {
   const [copied, setCopied] = useState(false);
   const live = isArtifact(language, code);
-  const copy = () => void navigator.clipboard?.writeText(code).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }, () => undefined);
+  const copy = () => void clipboardWrite(code).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }, () => undefined);
   return (
     <div className="md-code" {...(live ? { "data-artifact": artifactKey(code) } : {})}>
       <div className="md-code-bar"><span className="muted small" dir="ltr">{language || L("קוד", "code")}</span><span className="row" style={{ gap: 4 }}>{live && <button type="button" className="primary small" onClick={() => openArtifact(code)}>{L("פתח חי ▸", "Open live ▸")}</button>}<button type="button" className="ghost small" onClick={copy}>{copied ? L("הועתק ✓", "Copied ✓") : L("העתק", "Copy")}</button></span></div>

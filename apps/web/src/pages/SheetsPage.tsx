@@ -5,6 +5,7 @@ import { api, withToken } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { ImportFile } from "../ImportFile";
+import { clipboardWrite } from "../clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const safeName = (t: string) => t.replace(/[\\/:*?"<>|]+/g, "").slice(0, 80) || "sheet";
@@ -119,7 +120,7 @@ function SheetEditor({ id }: { id: string }) {
     // Ctrl+C / Ctrl+V copy and paste the chosen cell, as in Excel (self-work, t160).
     if ((e.ctrlKey || e.metaKey) && (k === "c" || k === "C")) {
       e.preventDefault();
-      navigator.clipboard.writeText(sheet.cells[cur] ?? "").then(() => toast(L("התא הועתק", "Cell copied")), () => toast(L("ההעתקה נכשלה", "Copy failed")));
+      clipboardWrite(sheet.cells[cur] ?? "").then(() => toast(L("התא הועתק", "Cell copied")), () => toast(L("ההעתקה נכשלה", "Copy failed")));
       return;
     }
     if ((e.ctrlKey || e.metaKey) && (k === "v" || k === "V")) {

@@ -4,6 +4,7 @@ import { getLocale, t, he$ } from "./i18n";
 import { toast } from "./library";
 import { signInConnector } from "./chat/ConnectorSignInCard";
 import { checkConnectorUrl, connectorId, signInLine, type SignInInfo } from "./chat/connector-sign-in";
+import { clipboardWrite } from "./clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -344,7 +345,7 @@ function GitHubDialog({ onClose, onDone }: { onClose: () => void; onDone: () => 
   }, [attempt]);
   const openGitHub = async () => {
     if (!code) return;
-    await navigator.clipboard?.writeText(code.userCode).catch(() => undefined);
+    await clipboardWrite(code.userCode).catch(() => undefined);
     window.open(code.verificationUri, "_blank", "noopener");
   };
   return (

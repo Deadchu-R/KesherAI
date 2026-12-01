@@ -5,6 +5,7 @@ import { desktop, toast } from "../library";
 import { ConversationPage } from "./Conversation";
 import { LineIcon } from "../ui/Glyph";
 import { actionPrompt } from "../text-helper-prompts";
+import { clipboardWrite } from "../clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -78,7 +79,7 @@ export function TextHelper({ hash }: { hash: string }) {
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(answer);
+      await clipboardWrite(answer);
       toast(L("הועתק", "Copied"));
     } catch {
       toast(L("לא ניתן להעתיק", "Could not copy"));

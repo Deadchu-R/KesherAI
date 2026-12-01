@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api, withToken } from "./api";
 import { desktop } from "./library";
 import { getLocale, he$ } from "./i18n";
+import { clipboardWrite } from "./clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -57,7 +58,7 @@ export function BrowserSection() {
       <div className="row" style={{ flexWrap: "wrap", gap: 8 }}>
         <span className="muted small">{L("מפתח חיבור:", "Connection key:")}</span>
         <Code>{info.key}</Code>
-        <button type="button" onClick={() => void navigator.clipboard?.writeText(info.key).then(() => setCopied(true))}>{copied ? L("הועתק", "Copied") : L("העתק", "Copy")}</button>
+        <button type="button" onClick={() => void clipboardWrite(info.key).then(() => setCopied(true), () => undefined)}>{copied ? L("הועתק", "Copied") : L("העתק", "Copy")}</button>
         {info.folder && desktop()?.openPath && <button type="button" onClick={() => void desktop()!.openPath!(info.folder!)}>{L("פתח את תיקיית התוסף", "Open the extension folder")}</button>}
         {info.folder && <a className="button" href={withToken("/api/browser/package?for=chrome")} download>{L("הורד zip ל-Chrome / Edge / Brave", "Download zip for Chrome / Edge / Brave")}</a>}
         {info.folder && <a className="button" href={withToken("/api/browser/package?for=firefox")} download>{L("הורד zip ל-Firefox", "Download zip for Firefox")}</a>}

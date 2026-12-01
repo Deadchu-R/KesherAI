@@ -2,6 +2,7 @@ import { Code } from "./ui/Code";
 import { useEffect, useState } from "react";
 import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
+import { clipboardWrite } from "./clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -52,7 +53,7 @@ function ConnectorLink() {
         <>
           <div className="snippet">
             <pre dir="ltr" style={{ whiteSpace: "pre-wrap", wordBreak: "break-all" }}>{link}</pre>
-            <button type="button" onClick={() => void navigator.clipboard?.writeText(link).then(() => setCopied(true))}>{copied ? L("הועתק", "Copied") : L("העתק", "Copy")}</button>
+            <button type="button" onClick={() => void clipboardWrite(link).then(() => setCopied(true), () => undefined)}>{copied ? L("הועתק", "Copied") : L("העתק", "Copy")}</button>
           </div>
           <ol className="small">
             <li>{L("באפליקציית Claude: הגדרות ← Connectors (מחברים) ← Add custom connector.", "In the Claude app: Settings → Connectors → Add custom connector.")}</li>
@@ -109,7 +110,7 @@ export function McpServerSection() {
           {current.key === "claudeDesktop" && info.extension && <ClaudeDesktopExtension />}
           <div className="snippet">
             <pre dir="ltr">{snippet}</pre>
-            <button type="button" onClick={() => void navigator.clipboard?.writeText(snippet).then(() => setCopied(true))}>{copied ? L("הועתק", "Copied") : L("העתק", "Copy")}</button>
+            <button type="button" onClick={() => void clipboardWrite(snippet).then(() => setCopied(true), () => undefined)}>{copied ? L("הועתק", "Copied") : L("העתק", "Copy")}</button>
           </div>
           <label className="check">
             <input type="checkbox" checked={!!info.allowApprovals} onChange={(e) => void api<{ allowApprovals: boolean }>("/api/mcp-server", { method: "PUT", body: { allowApprovals: e.target.checked } }).then((r) => setInfo({ ...info, allowApprovals: r.allowApprovals }))} />

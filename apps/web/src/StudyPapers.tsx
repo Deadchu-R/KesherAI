@@ -3,6 +3,7 @@ import { apaCite, apaRef, chicagoCite, chicagoRef, toBibtex, toRis, type StudySo
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { clipboardWrite } from "./clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -13,7 +14,7 @@ function save(text: string, name: string, type: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
-const copy = (t: string) => void navigator.clipboard?.writeText(t).then(() => toast(L("הועתק", "Copied")), () => toast(L("ההעתקה לא הצליחה", "Copying failed")));
+const copy = (t: string) => void clipboardWrite(t).then(() => toast(L("הועתק", "Copied")), () => toast(L("ההעתקה לא הצליחה", "Copying failed")));
 const byline = (p: StudySource) => [p.authors.slice(0, 3).join(", ") + (p.authors.length > 3 ? " et al." : ""), p.year, p.venue].filter(Boolean).join(" · ");
 
 /**

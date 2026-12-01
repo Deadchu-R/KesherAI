@@ -7,6 +7,7 @@ import { desktop } from "../library";
 import { getLocale, t } from "../i18n";
 import { StartupToggle } from "./StartupToggle";
 import { HttpsCard } from "./HttpsCard";
+import { clipboardWrite } from "../clipboard";
 
 /** The newest Android app, published by .github/workflows/android.yml. */
 const APK_URL = "https://github.com/Deadchu-R/KesherAI/releases/download/android-latest/KesherAI-android.apk";
@@ -122,7 +123,7 @@ export function PhoneSection() {
           <figure className="qr">
             <img src={anyQr} alt={t("scanToConnect")} width={220} height={220} />
             <figcaption className="mono muted" dir="ltr">{remote.tunnel.url}</figcaption>
-            <button type="button" onClick={() => void navigator.clipboard?.writeText(anywhereLink).then(() => setCopied(anywhereLink))}>
+            <button type="button" onClick={() => void clipboardWrite(anywhereLink).then(() => setCopied(anywhereLink), () => undefined)}>
               {copied === anywhereLink ? t("copied") : t("copyLink")}
             </button>
           </figure>
@@ -135,7 +136,7 @@ export function PhoneSection() {
               const link = `${remote.tunnel.url}/open#t=${encodeURIComponent(remote.token)}`;
               const text = getLocale() === "he" ? "לחיצה על הקישור בטלפון פותחת את KesherAI ומתחברת למחשב (לא לשתף עם אחרים)" : "Tap this on the phone to open KesherAI and connect (do not share it)";
               if (navigator.share) void navigator.share({ title: "KesherAI", text, url: link }).catch(() => undefined);
-              else void navigator.clipboard?.writeText(link).then(() => setCopied(link));
+              else void clipboardWrite(link).then(() => setCopied(link), () => undefined);
             }}>📲 {copied.endsWith("/open#t=" + encodeURIComponent(remote.token)) ? t("copied") : getLocale() === "he" ? "קישור לטלפון (לשלוח לעצמי)" : "A link for the phone (send it to yourself)"}</button>
             <span className="muted small">{getLocale() === "he" ? "שולחים לעצמך בוואטסאפ או במייל, ולוחצים עליו בטלפון: האפליקציה נפתחת ומתחברת." : "Send it to yourself by WhatsApp or mail and tap it on the phone: the app opens and connects."}</span>
           </p>
@@ -147,7 +148,7 @@ export function PhoneSection() {
           <figure key={q.url} className="qr">
             <img src={q.image} alt={t("scanToConnect")} width={220} height={220} />
             <figcaption className="mono muted" dir="ltr">{q.url.split("/?")[0]}{q.tailscale ? " · Tailscale" : ""}</figcaption>
-            <button type="button" onClick={() => void navigator.clipboard?.writeText(q.url).then(() => setCopied(q.url))}>
+            <button type="button" onClick={() => void clipboardWrite(q.url).then(() => setCopied(q.url), () => undefined)}>
               {copied === q.url ? t("copied") : t("copyLink")}
             </button>
           </figure>

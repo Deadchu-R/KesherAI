@@ -11,6 +11,7 @@ import { toast } from "../library";
 import { SHOW_BROWSER_EVENT, showBrowserPage } from "../open-in-browser";
 import { GeminiConnectorCard } from "./GeminiConnectorCard";
 import { parseReader, statusText, type ReaderData, type ReaderSettingsData } from "../research-reader-surface";
+import { clipboardWrite } from "../clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const when = (ms?: number) => (ms ? new Date(ms).toLocaleString(getLocale() === "he" ? "he-IL" : "en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) : "—");
@@ -18,7 +19,7 @@ const when = (ms?: number) => (ms ? new Date(ms).toLocaleString(getLocale() === 
 /** @returns Whether the text was put on the clipboard (a toast says so either way). */
 async function copy(text: string): Promise<void> {
   try {
-    await navigator.clipboard.writeText(text);
+    await clipboardWrite(text);
     toast(L("הועתק", "Copied"));
   } catch {
     toast(L("ההעתקה נחסמה: סמנו את הטקסט והעתיקו ידנית.", "Copying was blocked: select the text and copy it by hand."));

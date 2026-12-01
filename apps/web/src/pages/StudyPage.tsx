@@ -29,6 +29,7 @@ import { CourseInfo, L, LectureRow, Progress, call, fmtName, go } from "./study/
 import { BackLink, Benefits, CLINICAL_TABS, CourseModel, ModelWait, SIMPLE_TABS, SemesterEnd, StudyHome, TABS, fieldName, useStudyPrefs } from "./study/StudyHomeCards";
 import { Glossary, LectureView, RATINGS } from "./study/StudyLectureView";
 import { CalcPractice, Drugs, LabValues } from "./study/StudyClinical";
+import { clipboardWrite } from "../clipboard";
 
 /**
  * Study (students): courses and their lectures, summaries, flashcards on a spaced-repetition schedule, quizzes,
@@ -397,7 +398,7 @@ function SourcesCard({ courseId, lectures }: { courseId: string; lectures: Lectu
       <ul>{rows.map((r) => <li key={r.id}><a href={`#/study/${courseId}/l/${r.id}`} dir="auto">{r.title}</a> · <a href={r.url} target="_blank" rel="noopener noreferrer" dir="ltr" className="small">{r.url.replace(/^https?:\/\//, "").slice(0, 60)}</a></li>)}</ul>
       <div className="row">
         <button type="button" disabled={busy} onClick={() => void make()}>{busy ? "…" : L("רשימה ביבליוגרפית APA 7", "APA 7 reference list")}</button>
-        {apa && <button type="button" className="ghost" onClick={() => void navigator.clipboard.writeText(apa).then(() => toast(L("הועתק", "Copied")))}>{L("העתקה", "Copy")}</button>}
+        {apa && <button type="button" className="ghost" onClick={() => void clipboardWrite(apa).then(() => toast(L("הועתק", "Copied")), () => undefined)}>{L("העתקה", "Copy")}</button>}
       </div>
       {apa && <div dir="auto" className="study-summary-text"><RichText text={apa} /></div>}
     </details>
@@ -439,7 +440,7 @@ function FieldTools({ id, info, onChange }: { id: string; info: CourseInfo; onCh
       <div className="study-actions">
         <button type="button" className="primary" disabled={busy || (tool.input === "text" ? text.trim().length < 10 : !info.lectures.length) || (tool.id === "compare" && text.trim().length < 3)} onClick={() => void run()}>{busy ? L("עובד…", "Working…") : L(tool.he, tool.en)}</button>
         {out && <button type="button" onClick={() => void keep()}>{L("שמירה כהרצאה בקורס", "Keep as a lecture")}</button>}
-        {out && <button type="button" className="ghost" onClick={() => void navigator.clipboard.writeText(out).then(() => toast(L("הועתק", "Copied")))}>{L("העתקה", "Copy")}</button>}
+        {out && <button type="button" className="ghost" onClick={() => void clipboardWrite(out).then(() => toast(L("הועתק", "Copied")), () => undefined)}>{L("העתקה", "Copy")}</button>}
         {out && markdownTableCsv(out) && (
           <button type="button" onClick={() => void api<{ id: string }>("/api/sheets", { method: "POST", body: { title: `${info.course.name}: ${tool ? L(tool.he, tool.en) : ""}${text.trim() ? ` · ${text.trim().slice(0, 60)}` : ""}`, csv: markdownTableCsv(out) } }).then((r) => { location.hash = `#/sheets/${r.id}`; }, (e: Error) => toast(e.message))}>📊 {L("פתיחה כגיליון", "Open as a sheet")}</button>
         )}

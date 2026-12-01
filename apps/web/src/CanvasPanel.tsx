@@ -4,6 +4,7 @@ import { Diff } from "./ChatCards";
 import { diffCounts, stepZoom, type CanvasItem } from "./chat/canvas-items";
 import { PBR_ORDER } from "./chat/result-actions";
 import { getLocale, he$ } from "./i18n";
+import { clipboardWrite } from "./clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 // The lit sphere loads three.js, so only when a PBR set is open.
@@ -186,7 +187,7 @@ function DiffCanvas({ item }: { item: Extract<CanvasItem, { kind: "diff" }> }) {
         )}
         <span className="small"><span className="diff-add">+{added}</span> <span className="diff-del">−{removed}</span></span>
         <span className="grow" />
-        <button type="button" className="chip-text" onClick={() => void navigator.clipboard?.writeText(diff)}>⧉ {L("העתקה", "Copy")}</button>
+        <button type="button" className="chip-text" onClick={() => void clipboardWrite(diff).catch(() => undefined)}>⧉ {L("העתקה", "Copy")}</button>
       </div>
       <div className="canvas-diff-body"><Diff diff={diff} /></div>
     </div>

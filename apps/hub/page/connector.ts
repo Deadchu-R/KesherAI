@@ -3,6 +3,7 @@
  * "Connected apps" with Revoke. The connector itself is the hub's remote MCP endpoint (src/connector.ts); what it can
  * see is metadata only, because task text, results and approvals stay end-to-end encrypted.
  */
+import { copyText } from "./clipboard.js";
 import { h, L, when } from "./dom.js";
 
 /** One approved connection, as `GET /api/state` lists it. */
@@ -28,8 +29,8 @@ export function connectorSection(connections: ConnectionView[], busy: boolean, r
   const url = `${location.origin}/mcp`;
   const copied = h("span", { class: "mut xs", role: "status" });
   const copy = () => {
-    void navigator.clipboard?.writeText(url).then(() => {
-      copied.textContent = L("הועתק", "Copied");
+    void copyText(url).then((ok) => {
+      if (ok) copied.textContent = L("הועתק", "Copied");
     });
   };
   return h(

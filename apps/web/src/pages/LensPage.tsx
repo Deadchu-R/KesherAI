@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, withToken } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { desktop, toast } from "../library";
+import { clipboardWrite } from "../clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 type Action = "ask" | "search" | "translate" | "summarize" | "text";
@@ -110,7 +111,7 @@ export function LensPage({ id }: { id?: string }) {
       }
       setResult({ action, text: r.text });
       if (r.lines?.length) setOver(r.lines.map((l) => ({ t: l.t, left: cut.box.x + l.x / cut.sx, top: cut.box.y + l.y / cut.sy, width: l.w / cut.sx, height: l.h / cut.sy })));
-      if (action === "text") void navigator.clipboard.writeText(r.text).then(() => toast(L("הטקסט הועתק", "Text copied")), () => undefined);
+      if (action === "text") void clipboardWrite(r.text).then(() => toast(L("הטקסט הועתק", "Text copied")), () => undefined);
     } catch (e) {
       toast((e as Error).message);
     } finally {
@@ -195,7 +196,7 @@ export function LensPage({ id }: { id?: string }) {
             <div className="lens-card card" aria-live="polite">
               <div className="lens-text" dir="auto">{result.text}</div>
               <div className="row">
-                <button type="button" className="small" onClick={() => void navigator.clipboard.writeText(result.text).then(() => toast(L("הועתק", "Copied")))}>{L("להעתיק", "Copy")}</button>
+                <button type="button" className="small" onClick={() => void clipboardWrite(result.text).then(() => toast(L("הועתק", "Copied")), () => undefined)}>{L("להעתיק", "Copy")}</button>
                 <button type="button" className="small" disabled={!!busy} onClick={() => void toChat()}>{L("להמשיך בצ'אט", "Continue in chat")} ›</button>
               </div>
             </div>

@@ -13,6 +13,7 @@ import { useEffect, useState } from "react";
 import { api, withToken } from "../api";
 import { getLocale } from "../i18n";
 import { toast } from "../library";
+import { clipboardWrite } from "../clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -183,7 +184,7 @@ export function DesignPromptCard() {
     try {
       const r = await api<{ prompt: string }>("/api/design-proposals/prompt", { method: "POST", body: { screen, kind, goal, current } });
       setPrompt(r.prompt);
-      void navigator.clipboard.writeText(r.prompt).then(() => toast(L("הבקשה הועתקה", "Prompt copied")), () => undefined);
+      void clipboardWrite(r.prompt).then(() => toast(L("הבקשה הועתקה", "Prompt copied")), () => undefined);
     } catch (e) {
       toast((e as Error).message);
     }

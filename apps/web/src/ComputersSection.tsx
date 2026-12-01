@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { desktop, toast } from "./library";
+import { clipboardWrite } from "./clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -26,7 +27,7 @@ export function InviteDevice() {
       {link && (
         <div className="row">
           <input className="grow mono" dir="ltr" readOnly value={link} onFocus={(e) => e.target.select()} aria-label={L("הקישור", "The link")} />
-          <button type="button" className="primary" onClick={() => void navigator.clipboard.writeText(link).then(() => toast(L("הועתק", "Copied")), () => toast(L("סמן והעתק ידנית", "Select it and copy")))}>{L("העתק", "Copy")}</button>
+          <button type="button" className="primary" onClick={() => void clipboardWrite(link).then(() => toast(L("הועתק", "Copied")), () => toast(L("סמן והעתק ידנית", "Select it and copy")))}>{L("העתק", "Copy")}</button>
         </div>
       )}
     </div>

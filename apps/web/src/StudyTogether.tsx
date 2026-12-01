@@ -5,6 +5,7 @@ import { api } from "./api";
 import { shareBase } from "./chat/ShareDialog";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { clipboardWrite } from "./clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const mmss = (n: number) => { const s = Math.max(0, Math.round(n)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
@@ -91,7 +92,7 @@ function FocusRoomCard({ courseName }: { courseName: string }) {
         {room.qr && <img src={room.qr} alt={L("קוד QR לחדר", "QR code for the room")} width={168} height={168} />}
         <div>
           <p dir="ltr" className="study-live-link"><code>{room.link}</code></p>
-          <button type="button" className="small" onClick={() => void navigator.clipboard?.writeText(room.link).then(() => toast(L("הקישור הועתק", "Link copied")))}>{L("העתקת הקישור", "Copy the link")}</button>
+          <button type="button" className="small" onClick={() => void clipboardWrite(room.link).then(() => toast(L("הקישור הועתק", "Link copied")), () => undefined)}>{L("העתקת הקישור", "Copy the link")}</button>
           {!room.anywhere && <p className="muted small">{L("הקישור עובד רק ברשת של הבית. כדי שחברים מכל מקום יוכלו להצטרף, הפעילי \"גישה מכל מקום\" בהגדרות.", "This link works on your home network only. Turn on \"Access from anywhere\" in Settings so friends anywhere can join.")}</p>}
         </div>
       </div>
@@ -196,7 +197,7 @@ function ProjectBoard({ courseId, courseName }: { courseId: string; courseName: 
           <div>
             <p dir="ltr" className="study-live-link"><code>{link.url}</code></p>
             <div className="row">
-              <button type="button" className="small" onClick={() => void navigator.clipboard?.writeText(link.url).then(() => toast(L("הקישור הועתק", "Link copied")))}>{L("העתקת הקישור", "Copy the link")}</button>
+              <button type="button" className="small" onClick={() => void clipboardWrite(link.url).then(() => toast(L("הקישור הועתק", "Link copied")), () => undefined)}>{L("העתקת הקישור", "Copy the link")}</button>
               <button type="button" className="ghost small" onClick={() => void share(false)}>{L("להפסיק לשתף", "Stop sharing")}</button>
             </div>
             {!link.anywhere && <p className="muted small">{L("הקישור עובד רק ברשת של הבית. כדי שהשותפים יוכלו להיכנס מכל מקום, הפעילי \"גישה מכל מקום\".", "This link works on your home network only. Turn on \"Access from anywhere\".")}</p>}

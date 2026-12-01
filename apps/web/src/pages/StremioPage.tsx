@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api, isRemote, withToken } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { clipboardWrite } from "../clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -98,7 +99,7 @@ export function StremioPage() {
             <pre dir="ltr">{addon}</pre>
             <div className="row">
               <a className="button primary" href={addon.replace(/^https?:/, "stremio:")}>{L("לפתוח ב-Stremio", "Open in Stremio")}</a>
-              <button type="button" onClick={() => void navigator.clipboard?.writeText(addon)}>{L("העתק", "Copy")}</button>
+              <button type="button" onClick={() => void clipboardWrite(addon).catch(() => undefined)}>{L("העתק", "Copy")}</button>
             </div>
             <p className="muted small">{L("ב-Stremio תופיע שורה \"KesherAI: for you\". הכתובת כוללת מפתח שאפשר לבטל בהגדרות ← למפתחים.", "Stremio shows a \"KesherAI: for you\" row (and \"anime for you\" with MyAnimeList). The address holds a key you can revoke in Settings → For developers.")}</p>
           </div>

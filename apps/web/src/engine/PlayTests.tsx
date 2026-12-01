@@ -3,6 +3,7 @@ import { api, withToken } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { createConversation, toast } from "../library";
 import { openWithDraft } from "../phone";
+import { clipboardWrite } from "../clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -131,7 +132,7 @@ export function PlayTests({ ready }: { ready: boolean }) {
         <div className="stack play-tests-stub">
           <div className="row">
             <strong className="grow" dir="ltr">{stub.name}</strong>
-            <button type="button" onClick={() => void navigator.clipboard?.writeText(stub.text).then(() => toast(L("הועתק", "Copied")), () => undefined)}>{L("העתק", "Copy")}</button>
+            <button type="button" onClick={() => void clipboardWrite(stub.text).then(() => toast(L("הועתק", "Copied")), () => undefined)}>{L("העתק", "Copy")}</button>
             <button type="button" onClick={() => setStub(undefined)} aria-label={L("סגור", "Close")}>✕</button>
           </div>
           <pre dir="ltr">{stub.text}</pre>

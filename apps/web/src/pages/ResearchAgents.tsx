@@ -16,6 +16,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale } from "../i18n";
 import { toast } from "../library";
+import { clipboardWrite } from "../clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -30,7 +31,7 @@ export interface AgentQueueView { on: boolean; agents: number; leaseHours: numbe
 const STATE: Record<ItemState, [string, string]> = { waiting: ["ממתין", "Waiting"], paused: ["מושהה", "Paused"], working: ["בעבודה", "Working"], held: ["נעצר בבדיקת פרטיות", "Held by the privacy scan"] };
 
 const time = (ms?: number) => (ms ? new Date(ms).toLocaleString(getLocale() === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
-const copy = (text: string) => void navigator.clipboard.writeText(text).then(() => toast(L("הועתק", "Copied")), () => toast(L("ההעתקה נכשלה", "Copy failed")));
+const copy = (text: string) => void clipboardWrite(text).then(() => toast(L("הועתק", "Copied")), () => toast(L("ההעתקה נכשלה", "Copy failed")));
 
 /** The research agents card and the research queue. */
 export function ResearchAgents() {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { clipboardWrite } from "./clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -51,7 +52,7 @@ export function ProjectShare({ projectId, name, onClose }: { projectId: string; 
       const base = (anywhere ?? location.origin).replace(/\/$/, "");
       const url = `${base}/#/join/${r.token}`;
       setLink(url);
-      await navigator.clipboard?.writeText(url).then(() => toast(L("הקישור הועתק", "Link copied")), () => undefined);
+      await clipboardWrite(url).then(() => toast(L("הקישור הועתק", "Link copied")), () => undefined);
       load();
     } catch (e) {
       toast((e as Error).message);

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { clipboardWrite } from "./clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -71,7 +72,7 @@ export function GitHubCard() {
   };
   const openGitHub = async () => {
     if (!code) return;
-    await navigator.clipboard?.writeText(code.userCode).catch(() => undefined);
+    await clipboardWrite(code.userCode).catch(() => undefined);
     // Opens where the user is: the PC's browser on the PC, the phone's on the phone.
     window.open(code.verificationUri, "_blank", "noopener");
   };

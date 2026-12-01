@@ -4,6 +4,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { Select } from "./ui/Select";
 import { PhoneAppNotifications } from "./PhoneAppNotifications";
+import { clipboardWrite } from "./clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 // The server's long 403 for these settings is in English ("Where notifications go … changed only
@@ -115,7 +116,7 @@ export function NotificationsSection() {
             <li>{L("באפליקציה: + ← Subscribe to topic, והדביקו את שם הנושא:", "In the app: + → Subscribe to topic, and paste the topic name:")}</li>
             <li className="notify-topic">
               <code dir="ltr">{s.ntfy.topic}</code>
-              <button type="button" onClick={() => void navigator.clipboard?.writeText(s.ntfy.topic ?? "")}>{L("העתק", "Copy")}</button>
+              <button type="button" onClick={() => void clipboardWrite(s.ntfy.topic ?? "").catch(() => undefined)}>{L("העתק", "Copy")}</button>
             </li>
             <li>{L("או סרקו את הקוד במצלמה של הטלפון.", "Or scan the code with the phone's camera.")}</li>
           </ol>

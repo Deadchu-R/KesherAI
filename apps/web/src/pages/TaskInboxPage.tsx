@@ -24,6 +24,7 @@ import { ClaudeQuotaLine } from "../ClaudeCodeCard";
 import { RunWidget, useTaskRuns } from "./RunsPage";
 import { FailureChip, SIDE_TEXT, WhyTasksFail } from "../FailureViews";
 import type { RunView } from "@kesher/shared";
+import { clipboardWrite } from "../clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -539,7 +540,7 @@ function QueueRow({ t, run, state, act, busy, onAssigned, busyRun, clearBusy }: 
   const runnable = (t.runBy === "antigravity" || t.runBy === "claude") && ["waiting", "failed", "partial", "deferred-quota"].includes(t.status);
   // Antigravity and the local model have a line: "Add to queue" (the tap is the user's own start for the task).
   const queueable = (t.runBy === "antigravity" || t.runBy === "local") && ["waiting", "failed", "partial", "deferred-quota"].includes(t.status);
-  const copy = () => void navigator.clipboard?.writeText(forClaude(t)).then(() => toast(L("הועתק", "Copied")), () => toast(forClaude(t)));
+  const copy = () => void clipboardWrite(forClaude(t)).then(() => toast(L("הועתק", "Copied")), () => toast(forClaude(t)));
   return (
     <div className="tinbox-row">
       <span className="tinbox-id small muted" dir="ltr">{t.id}</span>
@@ -685,7 +686,7 @@ function TaskPage({ id, state, act, busy, run }: { id: string; state: InboxState
   const auto = (t.decisions ?? []).filter((d) => d.verdict === "allow").length;
   const denied = (t.decisions ?? []).filter((d) => d.verdict === "deny");
   const minutes = t.startedAt && t.endedAt ? Math.round((t.endedAt - t.startedAt) / 6000) / 10 : undefined;
-  const copy = () => void navigator.clipboard?.writeText(forClaude(t)).then(() => toast(L("הועתק", "Copied")), () => toast(forClaude(t)));
+  const copy = () => void clipboardWrite(forClaude(t)).then(() => toast(L("הועתק", "Copied")), () => toast(forClaude(t)));
   return (
     <div className="page stack tinbox tinbox-task">
       <p className="small"><a href="#/task-inbox">📥 {L("תיבת משימות", "Task inbox")}</a> › <span dir="ltr">{t.id}</span></p>

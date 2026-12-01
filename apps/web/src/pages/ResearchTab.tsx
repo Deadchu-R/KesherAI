@@ -23,6 +23,7 @@ import { refreshResearchWaiting } from "../research-waiting";
 import { MadeTasks, type MadeTask } from "./ResearchLibraryPage";
 import { DesignPromptCard } from "./GeminiDesigns";
 import { ResearchAgents } from "./ResearchAgents";
+import { clipboardWrite } from "../clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -47,7 +48,7 @@ export function withSchedule(prompt: string, time: string): string {
   return `Schedule this task: run it once at ${time} (Israel time). Title the chat exactly as the next line.\n${prompt}`;
 }
 
-const copy = (text: string) => void navigator.clipboard.writeText(text).then(() => toast(L("הועתק", "Copied")), () => toast(L("ההעתקה נכשלה", "Copy failed")));
+const copy = (text: string) => void clipboardWrite(text).then(() => toast(L("הועתק", "Copied")), () => toast(L("ההעתקה נכשלה", "Copy failed")));
 
 /** One prompt card: its status, the full text, Copy and Copy with schedule. */
 function PromptCard({ p, next, picked, onPick }: { p: PromptItem; next: boolean; picked?: boolean; onPick?: (on: boolean) => void }) {

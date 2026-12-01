@@ -22,6 +22,7 @@ import { saveAppearance, useAppearance } from "./appearance";
 import { bpHeadColor, bpNodeKind, isVsNote, noteLines, unityPortsFit, type BpCompileMessage, type BpNodeKind, type WireStyle } from "@kesher/shared";
 import { Minimap } from "./GraphMinimap";
 import { nearest } from "./gamepad";
+import { clipboardWrite } from "./clipboard";
 
 type Op = Record<string, unknown>;
 /** What a variable row of the variables panel carries when it is dragged onto a graph ({ name, type }). */
@@ -649,7 +650,7 @@ export function BlueprintCanvas({ nodes, path, graph, editable, unity = false, o
     if (!r?.ok || !r.text) return;
     clip.current = r.text;
     try {
-      await navigator.clipboard.writeText(r.text);
+      await clipboardWrite(r.text);
     } catch {
       /* the page's own clipboard is enough */
     }

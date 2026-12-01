@@ -6,6 +6,7 @@ import { toast } from "../library";
 import { ImportFile } from "../ImportFile";
 import { downloadDocx } from "../word-download";
 import { RichText } from "../RichText";
+import { clipboardWrite } from "../clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -217,7 +218,7 @@ function DocEditor({ id }: { id: string }) {
       await navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([`<h1>${doc.title.replace(/</g, "&lt;")}</h1>${html}`], { type: "text/html" }), "text/plain": new Blob([doc.body], { type: "text/plain" }) })]);
       toast(L("הועתק: אפשר להדביק ב-Word או ב-Google Docs עם העיצוב", "Copied: paste into Word or Google Docs with its formatting"));
     } catch {
-      await navigator.clipboard.writeText(doc.body);
+      await clipboardWrite(doc.body);
       toast(L("הועתק כטקסט", "Copied as text"));
     }
   };

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { clipboardWrite } from "./clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -61,7 +62,7 @@ export function SshFolder({ onPath }: { onPath: (path: string) => void }) {
       {ready.publicKey && check && !check.ok && check.why === "key" && (
         <>
           <pre className="code small" dir="ltr" style={{ whiteSpace: "pre-wrap", wordBreak: "break-all" }}>{ready.publicKey}</pre>
-          <button type="button" onClick={() => void navigator.clipboard.writeText(ready.publicKey).then(() => toast(L("הועתק", "Copied")))}>{L("העתק", "Copy")}</button>
+          <button type="button" onClick={() => void clipboardWrite(ready.publicKey).then(() => toast(L("הועתק", "Copied")), () => undefined)}>{L("העתק", "Copy")}</button>
         </>
       )}
       <div className="row">

@@ -4,6 +4,7 @@ import { api } from "./api";
 import { shareBase } from "./chat/ShareDialog";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { clipboardWrite } from "./clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -90,7 +91,7 @@ export function StudyLive({ courseId, lectureIds, onClose }: { courseId: string;
           {room.qr && <img src={room.qr} alt={L("קוד QR לקישור", "QR code for the link")} width={200} height={200} />}
           <div>
             <p dir="ltr" className="study-live-link"><code>{room.link}</code></p>
-            <button type="button" className="small" onClick={() => void navigator.clipboard?.writeText(room.link).then(() => toast(L("הקישור הועתק", "Link copied")))}>{L("העתקת הקישור", "Copy the link")}</button>
+            <button type="button" className="small" onClick={() => void clipboardWrite(room.link).then(() => toast(L("הקישור הועתק", "Link copied")), () => undefined)}>{L("העתקת הקישור", "Copy the link")}</button>
             {!room.anywhere && <p className="muted small">{L("הקישור עובד רק ברשת של הבית. כדי שחברים מכל מקום יוכלו להצטרף, הפעילי \"גישה מכל מקום\" בהגדרות.", "This link works on your home network only. Turn on \"Access from anywhere\" in Settings so friends anywhere can join.")}</p>}
           </div>
         </div>
