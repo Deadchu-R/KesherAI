@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261201-146 | Gemini research: KesherAI engines: automating Unity VFX… | [r-20261201-146.md](r-20261201-146.md) |
 | r-20261201-142 | Gemini research: KesherAI models: picking the ideal… | [r-20261201-142.md](r-20261201-142.md) |
 | r-20261201-137 | Gemini research: KesherAI providers: FreeLLMAPI (github… | [r-20261201-137.md](r-20261201-137.md) |
 | r-20261201-132 | Gemini research: KesherAI models: testing DeepSeek… | [r-20261201-132.md](r-20261201-132.md) |
