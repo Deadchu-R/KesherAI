@@ -1,4 +1,5 @@
 import { createCipheriv, createECDH, hkdfSync, randomBytes } from "node:crypto";
+import { watchCardOf, type WatchCard } from "./watch-card.js";
 import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import type { ServerResponse } from "node:http";
@@ -47,6 +48,8 @@ export interface PhoneMessage {
    * draws Android's own bar and updates the notification quietly; an older app shows the text bar in `body`.
    */
   pg?: { v: number; max: number };
+  /** The same ask as a card for the Wear OS app (watch-card.ts); the phone app passes it on over the Data Layer. */
+  wear?: WatchCard;
   /** On the live connection: the phone confirms it with POST /api/phone-push/ack (a sleeping phone's connection can look open). */
   seq?: number;
 }
@@ -142,6 +145,8 @@ export function phoneMessage(n: Note): PhoneMessage {
   const id = n.ref ?? chat ?? (n.path === "#/models" ? "downloads" : `n-${n.title.slice(0, 40)}`);
   const ch = n.test || n.tags?.includes("raised_hand") || (n.priority ?? 3) >= 4 ? "waiting" : n.kind === "research" ? "research" : n.kind === "code" ? "code" : n.tags?.includes("inbox_tray") || n.path === "#/models" ? "downloads" : "done";
   const m: PhoneMessage = { t: "show", id, ch, title: n.title.slice(0, 120), body: n.body.slice(0, 600), path: n.path?.startsWith("#/") ? n.path : "#/inbox", ...(n.actions?.length ? { actions: n.actions } : {}), ...(n.question ? { q: n.question.slice(0, 120) } : {}), ...(n.risk ? { risk: n.risk } : {}), ...(n.ttl && n.actions?.length ? { ttl: n.ttl } : {}), ...(n.progress ? { pg: { v: Math.max(0, Math.round(n.progress.v)), max: Math.max(0, Math.round(n.progress.max)) } } : {}) };
+  const card = watchCardOf(m);
+  if (card) m.wear = card;
   while (Buffer.byteLength(JSON.stringify(m)) > MAX_PLAIN && (m.body ?? "").length > 0) m.body = (m.body ?? "").slice(0, Math.floor((m.body ?? "").length / 2));
   return m;
 }

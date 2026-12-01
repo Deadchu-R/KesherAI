@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">KesherAI</string>
+    <string name="approve">Approve</string>
+    <string name="deny">Deny</string>
+    <string name="hold_hint">Hold to confirm</string>
+    <string name="high_risk">High risk</string>
+    <string name="expired">Expired</string>
+    <string name="locked">Unlock the watch to approve</string>
+    <string name="sent">Sent</string>
+    <string name="already">Already answered</string>
+    <string name="failed">Could not reach the phone</string>
+    <string name="none">No approvals waiting</string>
+    <string name="notif_title">KesherAI is asking</string>
+</resources>

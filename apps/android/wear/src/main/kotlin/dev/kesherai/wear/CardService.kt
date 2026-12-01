@@ -1,0 +1,59 @@
+package dev.kesherai.wear
+
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Intent
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import com.google.android.gms.wearable.MessageEvent
+import com.google.android.gms.wearable.WearableListenerService
+import org.json.JSONObject
+
+/**
+ * Receives the phone's messages: a card (`/kesher/approval`), its removal (`/kesher/approval/clear`) and the result of
+ * an answer (`/kesher/answered`, {id, status}). The watch sleeps in between; a card posts a heads-up notification that
+ * opens the app on the card.
+ */
+class CardService : WearableListenerService() {
+    override fun onMessageReceived(event: MessageEvent) {
+        val text = String(event.data, Charsets.UTF_8)
+        when (event.path) {
+            PATH_CARD -> Card.parse(text)?.let { show(it) }
+            PATH_CLEAR -> JSONObject(text).optString("id").takeIf { it.isNotEmpty() }?.let { CardStore.remove(it); NotificationManagerCompat.from(this).cancel(it, 0) }
+            PATH_ANSWERED -> {
+                val o = JSONObject(text)
+                val status = o.optInt("status", -1)
+                if (status in 200..299 || status == 410) { CardStore.remove(o.optString("id")); NotificationManagerCompat.from(this).cancel(o.optString("id"), 0) }
+                CardStore.note.value = when (status) { in 200..299 -> R.string.sent; 410 -> R.string.already; else -> R.string.failed }
+            }
+        }
+    }
+
+    private fun show(c: Card) {
+        CardStore.put(c)
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.notif_title), NotificationManager.IMPORTANCE_HIGH))
+        val open = PendingIntent.getActivity(this, c.id.hashCode(), Intent(this, MainActivity::class.java).putExtra("id", c.id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = NotificationCompat.Builder(this, CHANNEL)
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentTitle(c.title)
+            .setContentText(c.question ?: getString(R.string.notif_title))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(open)
+            .apply { c.expiresAt?.let { setTimeoutAfter(maxOf(1L, it - System.currentTimeMillis())) } }
+            .build()
+        try { NotificationManagerCompat.from(this).notify(c.id, 0, n) } catch (_: SecurityException) { /* notifications off: the app still shows the card */ }
+    }
+
+    companion object {
+        const val PATH_CARD = "/kesher/approval"
+        const val PATH_CLEAR = "/kesher/approval/clear"
+        const val PATH_ANSWERED = "/kesher/answered"
+        const val PATH_ANSWER = "/kesher/answer"
+        const val CAPABILITY_PHONE = "kesher_phone"
+        private const val CHANNEL = "approvals"
+    }
+}

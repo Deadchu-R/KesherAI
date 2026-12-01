@@ -18,6 +18,13 @@
             </intent-filter>
         </service>
         <receiver android:name="dev.kesherai.notify.ActionReceiver" android:exported="false" />
+        <!-- Answers from the KesherAI Wear OS app (apps/android/wear): only the watch's Data Layer reaches it. -->
+        <service android:name="dev.kesherai.notify.WearAnswerService" android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/kesher/answer" />
+            </intent-filter>
+        </service>
         <receiver android:name="dev.kesherai.notify.FocusAlarm" android:exported="false" />
         <!-- The home-screen widget (ask, speak, tasks, health). -->
         <receiver android:name="dev.kesherai.notify.KesherWidget" android:exported="false" android:label="@string/kesher_widget_label">

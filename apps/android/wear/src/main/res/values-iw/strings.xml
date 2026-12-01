@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">KesherAI</string>
+    <string name="approve">אשר</string>
+    <string name="deny">דחה</string>
+    <string name="hold_hint">החזק לאישור</string>
+    <string name="high_risk">סיכון גבוה</string>
+    <string name="expired">פג תוקף</string>
+    <string name="locked">פתח את השעון כדי לאשר</string>
+    <string name="sent">נשלח</string>
+    <string name="already">כבר נענה</string>
+    <string name="failed">לא הצלחתי להגיע לטלפון</string>
+    <string name="none">אין אישורים שממתינים</string>
+    <string name="notif_title">KesherAI שואל</string>
+</resources>

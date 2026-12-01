@@ -17,12 +17,17 @@ public class ActionReceiver extends BroadcastReceiver {
     static final String EXTRA_POST = "post";
     static final String EXTRA_TAG = "tag";
 
+    /** Whether a path is one of the computer's one-time ask addresses (ask-note.ts; the same set watch-card.ts allows). */
+    static boolean allowedPath(String path) {
+        return path != null && path.matches("^/?api/(quick-approve/[\\w-]{32}\\?d=(allow|deny)|quick-(run|cancel|answer|install)/[\\w-]{32})$");
+    }
+
     @Override
     public void onReceive(Context context, Intent intent) {
         String path = intent.getStringExtra(EXTRA_POST);
         String tag = intent.getStringExtra(EXTRA_TAG);
         // Only the computer's one-time ask addresses (ask-note.ts on the computer).
-        if (path == null || !path.matches("^/?api/(quick-approve/[\\w-]{32}\\?d=(allow|deny)|quick-(run|cancel|answer|install)/[\\w-]{32})$")) return;
+        if (path == null || !allowedPath(path)) return;
         PendingResult done = goAsync();
         Context app = context.getApplicationContext();
         new Thread(() -> {

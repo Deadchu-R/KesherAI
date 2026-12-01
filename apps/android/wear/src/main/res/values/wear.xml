@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The phone finds this app through this capability (WearBridge.watchAppKnown). -->
+    <string-array name="android_wear_capabilities">
+        <item>kesher_wear_approvals</item>
+    </string-array>
+</resources>

@@ -107,6 +107,7 @@ public final class Notes {
         if ("clear".equals(m.optString("t"))) {
             // Only the "waiting" one: a "finished" note for the same chat may already have replaced it.
             NotificationManagerCompat.from(c).cancel("w:" + id, 0);
+            WearBridge.clear(c, id);
             summary(c);
             return;
         }
@@ -174,7 +175,9 @@ public final class Notes {
                     .extend(new NotificationCompat.Action.WearableExtender().setHintLaunchesActivity(true))
                     .build());
             }
-            b.extend(wear);
+            // With the KesherAI watch app on the wrist the card (below) replaces the bridged notification there.
+            if (WearBridge.watchAppKnown() && m.optJSONObject("wear") != null) b.setLocalOnly(true);
+            else b.extend(wear);
             // The buttons' one-time codes stop working after ttl: the note (and the watch's copy) goes with them.
             long ttl = m.optLong("ttl", 0);
             if (ttl > 0) b.setTimeoutAfter(ttl);
@@ -183,6 +186,9 @@ public final class Notes {
         try {
             if ("waiting".equals(ch)) {
                 nm.notify("w:" + id, 0, b.build());
+                // The Wear OS app's card for the same ask (watch-card.ts), when the computer sent one.
+                JSONObject wearCard = m.optJSONObject("wear");
+                if (wearCard != null) WearBridge.card(c, wearCard);
             } else if (research) {
                 nm.notify("r:" + id, 0, b.build());
                 researchSummary(c);
