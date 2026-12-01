@@ -168,3 +168,11 @@ test("pictures do not keep a session alive; real input does", async (t) => {
   t.mock.timers.tick(2 * 60_000);
   await rd.frame(s2, 100);
 });
+
+test("live messages: ping, keyframe and the viewer's video ability and round trip are read", async () => {
+  const { parseLive } = await import("./routes/remote-desktop.js");
+  assert.deepEqual(parseLive('{"t":"ping","n":12.5}'), { t: "ping", n: 12.5 });
+  assert.deepEqual(parseLive('{"t":"keyframe"}'), { t: "keyframe" });
+  assert.deepEqual(parseLive('{"t":"view","video":true,"rtt":99999,"active":false}'), { t: "view", active: false, video: true, rtt: 10000 });
+  assert.equal(parseLive('{"t":"ping","n":"x"}'), null);
+});

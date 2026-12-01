@@ -189,3 +189,30 @@ export async function encodeWithFallback(picker: EncoderPicker | undefined, enc:
     return "libx264";
   }
 }
+
+/**
+ * The codec arguments for a LIVE stream (the phone's remote viewer): low delay, no B-frames, a steady bitrate, one
+ * keyframe every `gop` frames. Same encoders and filter needs as {@link encoderArgs}.
+ *
+ * @param enc - The encoder.
+ * @param kbps - The target bitrate in kilobits per second.
+ * @param gop - Frames between keyframes.
+ */
+export function liveEncoderArgs(enc: VideoEncoder, kbps: number, gop = 60): EncoderArgs {
+  const b = `${Math.max(200, Math.round(kbps))}k`;
+  const rate = ["-b:v", b, "-maxrate", b, "-bufsize", `${Math.max(100, Math.round(kbps / 2))}k`, "-g", String(gop), "-bf", "0"];
+  switch (enc) {
+    case "h264_nvenc":
+      return { input: [], filter: "", codec: ["-c:v", enc, "-preset", "p1", "-tune", "ll", "-rc", "cbr", ...rate] };
+    case "h264_amf":
+      return { input: [], filter: "", codec: ["-c:v", enc, "-usage", "ultralowlatency", "-rc", "cbr", ...rate] };
+    case "h264_qsv":
+      return { input: [], filter: "", codec: ["-c:v", enc, "-preset", "veryfast", "-look_ahead", "0", ...rate] };
+    case "h264_videotoolbox":
+      return { input: [], filter: "", codec: ["-c:v", enc, "-realtime", "1", ...rate] };
+    case "h264_vaapi":
+      return { input: ["-vaapi_device", VAAPI_DEVICE], filter: ",format=nv12,hwupload", codec: ["-c:v", enc, ...rate] };
+    default:
+      return { input: [], filter: "", codec: ["-c:v", "libx264", "-preset", "ultrafast", "-tune", "zerolatency", "-profile:v", "baseline", ...rate] };
+  }
+}

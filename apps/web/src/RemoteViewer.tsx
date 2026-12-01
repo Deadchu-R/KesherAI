@@ -3,7 +3,7 @@ import { api, withToken } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { DrawChange } from "./DrawChange";
-import { clampView, fitSize, fitView, followCursor, isTap, moveCursor, onPicture, pair, panBy, toPicture, wheelSteps, zoomAround, type Pt, type Size, type View } from "./remote-view";
+import { edgePush, neighbour, clampView, fitSize, fitView, followCursor, isTap, moveCursor, onPicture, pair, panBy, toPicture, wheelSteps, zoomAround, type Edge, type Pt, type Size, type View } from "./remote-view";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -18,7 +18,7 @@ type Input =
   | { kind: "key"; combo: string };
 
 /** One of the computer's monitors, as the phone's picker shows it. */
-interface Monitor { id: string; index: number; label: string; width: number; height: number; scaleFactor: number; primary: boolean }
+interface Monitor { id: string; index: number; label: string; x: number; y: number; width: number; height: number; scaleFactor: number; primary: boolean }
 
 /** The monitor chosen on this phone ("all" = the whole desktop), kept for this tab. */
 function savedMonitor(): string {
@@ -135,7 +135,16 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
   const cursor = useRef<Pt>({ x: 0, y: 0 });
   const shown = useRef({ display: "all", key: "" });
   const [monitors, setMonitors] = useState<Monitor[]>([]);
+  const monitorsRef = useRef<Monitor[]>([]);
+  monitorsRef.current = monitors;
   const [mon, setMon] = useState(savedMonitor);
+  const activeRef = useRef(false);
+  /** H.264 through WebCodecs: whether this phone can decode it, whether it was given up on, and the smoothed round trip (ms). */
+  const videoOk = useRef(false);
+  const videoOff = useRef(false);
+  const rtt = useRef(0);
+  /** Where the cursor goes on the next monitor's first picture (edge follow), as shares of its size. */
+  const pendingCursor = useRef<{ u: number; v: number } | null>(null);
   const monRef = useRef(mon);
   monRef.current = mon;
   const [mode, setModeState] = useState<Mode>(savedMode);
@@ -193,7 +202,7 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
   const fitToScreen = () => {
     view.current = fitView(fit.current, vp.current);
     apply();
-    sendView(false);
+    sendView();
   };
   useEffect(() => {
     const b = box.current;
@@ -205,11 +214,12 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
 
   // ---- the live connection ----
   /** What the picture asked of the PC: width (sharper when zoomed in), the monitor, and whether the user is touching. */
-  const sendView = (active: boolean) => {
+  const sendView = (active?: boolean) => {
+    if (active !== undefined) activeRef.current = active;
     const base = (box.current?.clientWidth ?? 390) * (window.devicePixelRatio || 1);
     const w = Math.round(Math.min(1920, Math.max(640, base * view.current.s)));
     const s = ws.current;
-    if (s?.readyState === WebSocket.OPEN) s.send(JSON.stringify({ t: "view", w, ...(monRef.current ? { d: monRef.current } : {}), active }));
+    if (s?.readyState === WebSocket.OPEN) s.send(JSON.stringify({ t: "view", w, ...(monRef.current ? { d: monRef.current } : {}), active: activeRef.current, video: videoOk.current && !videoOff.current, rtt: Math.round(rtt.current) }));
   };
   const loadMonitors = () =>
     void api<{ key: string; displays: Monitor[] }>(`/api/remote-desktop/displays?s=${token}`).then((r) => {
@@ -218,7 +228,7 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
     }, () => undefined);
   useEffect(loadMonitors, [token]);
   useEffect(() => {
-    sendView(false);
+    sendView();
   }, [mon]);
   const pickMonitor = (id: string) => {
     setMon(id);
@@ -234,33 +244,114 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
     let retries = 0;
     let retry: ReturnType<typeof setTimeout> | undefined;
     let lastMsg = Date.now();
-    let meta: { display: string; key: string } | null = null;
+    let meta: { display: string; key: string; video?: boolean; codec?: string; keyframe?: boolean; width?: number; height?: number } | null = null;
     let seq = 0;
-    /** Paints one picture into the canvas; a picture that is already out of date is dropped. */
-    const draw = async (blob: Blob, m: { display: string; key: string }) => {
-      const mine = ++seq;
-      const bmp = await createImageBitmap(blob).catch(() => null);
+    /** Puts a decoded picture on the canvas and fits the viewer to a new size or monitor. */
+    const paint = (src: CanvasImageSource, w: number, h: number, m: { display: string; key: string }) => {
       const c = canvas.current;
-      if (!bmp || !c || mine !== seq) return void bmp?.close();
-      const changed = c.width !== bmp.width || c.height !== bmp.height;
+      if (!c) return;
+      const changed = c.width !== w || c.height !== h;
       if (changed) {
-        c.width = bmp.width;
-        c.height = bmp.height;
+        c.width = w;
+        c.height = h;
       }
-      c.getContext("2d")?.drawImage(bmp, 0, 0);
+      c.getContext("2d")?.drawImage(src, 0, 0);
       const first = nat.current.w === 0;
       const other = shown.current.display !== m.display;
       shown.current = { display: m.display, key: m.key };
-      if (changed) {
-        // The same screen at another size keeps the cursor on the same spot; another monitor starts over.
-        const k = first || other ? 0 : bmp.width / nat.current.w;
-        cursor.current = k ? { x: cursor.current.x * k, y: cursor.current.y * k } : { x: bmp.width / 2, y: bmp.height / 2 };
-        nat.current = { w: bmp.width, h: bmp.height };
+      if (changed || other) {
+        // The same screen at another size keeps the cursor on the same spot; another monitor starts over (or at the
+        // place edge follow chose).
+        const pend = pendingCursor.current;
+        pendingCursor.current = null;
+        const k = first || other ? 0 : w / nat.current.w;
+        cursor.current = pend && other ? { x: pend.u * w, y: pend.v * h } : k ? { x: cursor.current.x * k, y: cursor.current.y * k } : { x: w / 2, y: h / 2 };
+        nat.current = { w, h };
         layout(first || other);
       }
-      bmp.close();
       setLive(true);
     };
+    /** Paints one JPEG/PNG picture; a picture that is already out of date is dropped. */
+    const draw = async (blob: Blob, m: { display: string; key: string }) => {
+      const mine = ++seq;
+      const bmp = await createImageBitmap(blob).catch(() => null);
+      if (!bmp || mine !== seq) return void bmp?.close();
+      paint(bmp, bmp.width, bmp.height, m);
+      bmp.close();
+    };
+    // H.264 (WebCodecs): one decoder, started at a keyframe; pictures come out in order with the meta they were sent with.
+    let decoder: VideoDecoder | null = null;
+    let decoderKey = "";
+    let needKey = true;
+    let lastAsk = 0;
+    let ts = 0;
+    let chain: Promise<void> = Promise.resolve();
+    const metas: Array<{ display: string; key: string }> = [];
+    const askKey = () => {
+      if (Date.now() - lastAsk > 1000 && ws.current?.readyState === WebSocket.OPEN) {
+        lastAsk = Date.now();
+        ws.current.send(JSON.stringify({ t: "keyframe" }));
+      }
+    };
+    const giveUpVideo = () => {
+      videoOff.current = true;
+      try {
+        decoder?.close();
+      } catch {
+        // already closed
+      }
+      decoder = null;
+      metas.length = 0;
+      sendView();
+    };
+    const decode = (blob: Blob, m: { display: string; key: string; codec?: string; keyframe?: boolean; width?: number; height?: number }) => {
+      chain = chain.then(async () => {
+        if (videoOff.current) return;
+        const data = new Uint8Array(await blob.arrayBuffer());
+        if (m.codec && m.keyframe) {
+          const key = `${m.codec}:${m.width}x${m.height}`;
+          if (!decoder || decoder.state === "closed" || decoderKey !== key) {
+            try {
+              decoder?.close();
+            } catch {
+              // already closed
+            }
+            decoder = new VideoDecoder({
+              output: (f) => {
+                const meta = metas.shift();
+                if (meta) paint(f, f.displayWidth, f.displayHeight, meta);
+                f.close();
+              },
+              error: giveUpVideo,
+            });
+            decoder.configure({ codec: m.codec, optimizeForLatency: true });
+            decoderKey = key;
+            metas.length = 0;
+            needKey = true;
+          }
+        }
+        if (!decoder || decoder.state !== "configured") return askKey();
+        if (needKey && !m.keyframe) return askKey();
+        needKey = false;
+        // A backlog (the phone cannot keep up) is not decoded: wait for the next keyframe instead of falling further behind.
+        if (decoder.decodeQueueSize > 6) {
+          needKey = true;
+          return askKey();
+        }
+        metas.push({ display: m.display, key: m.key });
+        decoder.decode(new EncodedVideoChunk({ type: m.keyframe ? "key" : "delta", timestamp: (ts += 33_333), data }));
+      });
+    };
+    // The round trip, measured every 2 s on the same link; the PC lowers the bitrate when it is slow.
+    const pinger = setInterval(() => {
+      if (ws.current?.readyState === WebSocket.OPEN) ws.current.send(JSON.stringify({ t: "ping", n: performance.now() }));
+    }, 2000);
+    void (typeof VideoDecoder !== "undefined" && typeof EncodedVideoChunk !== "undefined"
+      ? VideoDecoder.isConfigSupported({ codec: "avc1.42E01E", optimizeForLatency: true }).then((r) => {
+          videoOk.current = !!r.supported;
+          sendView();
+        }, () => undefined)
+      : undefined);
     const connect = () => {
       const url = new URL(withToken(`/api/remote-desktop/live?s=${encodeURIComponent(token)}`), location.href);
       url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
@@ -269,13 +360,18 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
       lastMsg = Date.now();
       s.onopen = () => {
         retries = 0;
-        sendView(false);
+        sendView();
       };
       s.onmessage = (e) => {
         lastMsg = Date.now();
         if (typeof e.data === "string") {
-          const m = JSON.parse(e.data) as { t: string; error?: string; display?: string; key?: string };
-          if (m.t === "frame") meta = { display: m.display ?? "all", key: m.key ?? "" };
+          const m = JSON.parse(e.data) as { t: string; error?: string; display?: string; key?: string; video?: boolean; codec?: string; keyframe?: boolean; width?: number; height?: number; n?: number };
+          if (m.t === "frame") meta = { display: m.display ?? "all", key: m.key ?? "", ...(m.video ? { video: true, codec: m.codec, keyframe: m.keyframe, width: m.width, height: m.height } : {}) };
+          else if (m.t === "pong" && typeof m.n === "number") {
+            const r = performance.now() - m.n;
+            rtt.current = rtt.current ? rtt.current * 0.7 + r * 0.3 : r;
+            sendView();
+          } else if (m.t === "video-off") giveUpVideo();
           else if (m.t === "end") {
             closed = true;
             endRef.current(m.error ?? L("הסשן נגמר.", "The session ended."));
@@ -287,7 +383,8 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
           const m = meta;
           meta = null;
           if (m.key && m.key !== shown.current.key) loadMonitors();
-          void draw(e.data as Blob, m);
+          if (m.video) decode(e.data as Blob, m);
+          else void draw(e.data as Blob, m);
         }
       };
       s.onclose = (e) => {
@@ -306,6 +403,12 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
       closed = true;
       clearTimeout(retry);
       clearInterval(watch);
+      clearInterval(pinger);
+      try {
+        decoder?.close();
+      } catch {
+        // already closed
+      }
       ws.current?.close();
     };
   }, [token]);
@@ -352,6 +455,7 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
     moveTimer: undefined as ReturnType<typeof setTimeout> | undefined,
     idle: undefined as ReturnType<typeof setTimeout> | undefined,
     lastView: 0,
+    edge: { edge: null as Edge | null, px: 0 },
   });
   /** Tells the PC the user is touching (more pictures per second); it drops back by itself a few seconds after. */
   const touching = () => {
@@ -424,6 +528,17 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
       if (t.moved <= 10 && !t.dragFrom) return;
       if (modeRef.current === "trackpad") {
         cursor.current = moveCursor(cursor.current, d, dt, view.current, fit.current, nat.current);
+        // Pushing the cursor against an edge that has a monitor beyond it: the viewer follows to that monitor.
+        const push = edgePush(cursor.current, d, nat.current, t.edge);
+        t.edge = push.acc;
+        if (push.fire && !t.dragFrom && monitorsRef.current.length > 1 && shown.current.display !== "all") {
+          const n = neighbour(monitorsRef.current.map((m2) => ({ id: m2.id, x: m2.x, y: m2.y, width: m2.width, height: m2.height })), shown.current.display, push.fire, { u: cursor.current.x / nat.current.w, v: cursor.current.y / nat.current.h });
+          if (n) {
+            pendingCursor.current = { u: n.u, v: n.v };
+            navigator.vibrate?.(10);
+            pickMonitor(n.id);
+          }
+        }
         view.current = followCursor(view.current, cursor.current, fit.current, nat.current, vp.current);
         apply();
         queueMove();

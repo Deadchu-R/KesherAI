@@ -3,6 +3,10 @@ import "@fastify/websocket";
 import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
 import { RemoteDesktop, hashPin, type RemoteInput } from "../remote-desktop.js";
+import { findFfmpeg } from "../ffmpeg.js";
+import { ffmpegExec } from "../media-prep.js";
+import { EncoderPicker, type VideoEncoder } from "../video-encoder.js";
+import { BITRATE_STEPS, LiveVideo, spawnFfmpeg, stepBitrate, streamArgs, type RateState } from "../remote-video.js";
 
 /** The input kinds the phone may send. */
 const INPUT_KINDS = ["click", "double", "right", "move", "drag", "down", "up", "scroll", "type", "key"];
@@ -12,7 +16,11 @@ export const ACTIVE_FRAME_MS = 80;
 export const IDLE_FRAME_MS = 500;
 
 /** A message from the phone on the live connection (see the live route below). */
-export type LiveMessage = { t: "view"; w?: number; d?: string; active?: boolean } | { t: "input"; input: RemoteInput; id?: number };
+export type LiveMessage =
+  | { t: "view"; w?: number; d?: string; active?: boolean; video?: boolean; rtt?: number }
+  | { t: "input"; input: RemoteInput; id?: number }
+  | { t: "ping"; n: number }
+  | { t: "keyframe" };
 
 /**
  * Reads one live message; null for anything that is not a known, well-formed message.
@@ -32,8 +40,17 @@ export function parseLive(raw: string): LiveMessage | null {
   if (o.t === "view") {
     const d = o.d;
     if (d !== undefined && (typeof d !== "string" || !(d === "all" || /^[\w.-]{1,40}$/.test(d)))) return null;
-    return { t: "view", ...(typeof o.w === "number" ? { w: o.w } : {}), ...(d !== undefined ? { d } : {}), active: o.active === true };
+    return {
+      t: "view",
+      ...(typeof o.w === "number" ? { w: o.w } : {}),
+      ...(d !== undefined ? { d } : {}),
+      active: o.active === true,
+      ...(typeof o.video === "boolean" ? { video: o.video } : {}),
+      ...(typeof o.rtt === "number" && Number.isFinite(o.rtt) ? { rtt: Math.max(0, Math.min(10_000, o.rtt)) } : {}),
+    };
   }
+  if (o.t === "ping" && typeof o.n === "number" && Number.isFinite(o.n)) return { t: "ping", n: o.n };
+  if (o.t === "keyframe") return { t: "keyframe" };
   if (o.t === "input" && o.input && typeof o.input === "object") {
     const i = o.input as { kind?: unknown; d?: unknown };
     if (typeof i.kind !== "string" || !INPUT_KINDS.includes(i.kind)) return null;
@@ -148,6 +165,13 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
       return reply.code(403).send({ error: (err as Error).message });
     }
   });
+  /** FFmpeg and the encoder for the live H.264 stream, found once (undefined: no FFmpeg here, the viewer gets JPEG). */
+  let setup: Promise<{ ff: string; enc: VideoEncoder } | undefined> | undefined;
+  const videoSetup = () =>
+    (setup ??= (async () => {
+      const ff = await findFfmpeg(s.paths.engines);
+      return ff ? { ff, enc: await new EncoderPicker(ffmpegExec(ff)).pick(s.config.videoEncoder) } : undefined;
+    })().catch(() => undefined));
   // The live connection (like the remote browser's): one WebSocket brings the pictures of the monitor chosen (binary,
   // each after a JSON "frame" line that says which monitor and size) and takes the phone's input without a request
   // per event. Faster while the user touches the screen, slower when idle; only the chosen monitor is captured.
@@ -162,13 +186,40 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
       socket.close(4403);
       return;
     }
-    let view = { w: 1280, d: undefined as string | undefined, active: true };
+    let view = { w: 1280, d: undefined as string | undefined, active: true, video: false };
     let open = true;
     let lastTouch = Date.now();
     const ends = (err: unknown) => {
       say({ t: "end", error: (err as Error).message });
       socket.close(4403);
       open = false;
+    };
+    // H.264 when the phone can decode it and FFmpeg is here: the pictures go through one live encoder (remote-video.ts);
+    // when it cannot start or gives no frame, the session goes on with JPEG/PNG as before.
+    type Meta = { display: string; key: string; width: number; height: number };
+    let live: LiveVideo<Meta> | undefined;
+    let rate: RateState = { level: 2, up: 0 };
+    let videoOff = false;
+    const startLive = async () => {
+      const v = await videoSetup();
+      if (!v || videoOff || !open) return undefined;
+      return new LiveVideo<Meta>({
+        start: (type, kbps) => spawnFfmpeg(v.ff, streamArgs(v.enc, type, kbps)),
+        onFrame: (au, m) => {
+          if (socket.readyState !== 1 || socket.bufferedAmount > 1024 * 1024) return;
+          say({ t: "frame", ...m, video: true, keyframe: au.key, ...(au.codec ? { codec: au.codec } : {}) });
+          socket.send(au.data);
+        },
+        onFail: () => {
+          // A card encoder that does not work live: x264 once; then give the session JPEG.
+          live = undefined;
+          if (v.enc !== "libx264") v.enc = "libx264";
+          else {
+            videoOff = true;
+            say({ t: "video-off" });
+          }
+        },
+      });
     };
     // Pictures, one at a time (the next only after the last was sent and the phone's link has room).
     void (async () => {
@@ -178,8 +229,14 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
           if (socket.bufferedAmount < 512 * 1024) {
             const f = await rd.frame(token, view.w, view.d);
             if (!open) return;
-            say({ t: "frame", display: f.display, key: f.key, width: f.width, height: f.height });
-            socket.send(f.image);
+            const meta: Meta = { display: f.display, key: f.key, width: f.width, height: f.height };
+            if (view.video && !videoOff) live ??= await startLive();
+            if (live) live.setBitrate(BITRATE_STEPS[rate.level]!);
+            if (live && view.video && !videoOff) live.feed(f.image, f.type === "image/png" ? "image/png" : "image/jpeg", f.width, f.height, meta);
+            else {
+              say({ t: "frame", ...meta });
+              socket.send(f.image);
+            }
           }
         } catch (err) {
           return ends(err);
@@ -213,8 +270,11 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
       const m = parseLive(data.toString("utf8"));
       if (!m) return;
       lastTouch = Date.now();
+      if (m.t === "ping") return void say({ t: "pong", n: m.n });
+      if (m.t === "keyframe") return live?.keyframe();
       if (m.t === "view") {
-        view = { w: Math.min(1920, Math.max(320, Math.round(m.w ?? view.w))), d: m.d ?? view.d, active: m.active === true };
+        view = { w: Math.min(1920, Math.max(320, Math.round(m.w ?? view.w))), d: m.d ?? view.d, active: m.active === true, video: m.video ?? view.video };
+        if (m.rtt !== undefined) rate = stepBitrate(rate, m.rtt);
         return;
       }
       const last = queue[queue.length - 1];
@@ -224,6 +284,7 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
     });
     socket.on("close", () => {
       open = false;
+      live?.close();
       void rd.release();
     });
   });

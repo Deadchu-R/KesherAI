@@ -162,3 +162,58 @@ export function isTap(moved: number, ms: number, maxMove = 10, maxMs = 300): boo
 export function pair(a: Pt, b: Pt): { dist: number; mid: Pt } {
   return { dist: Math.hypot(a.x - b.x, a.y - b.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
 }
+
+/** A monitor's place on the desktop (the server's displays list: the system's logical units). */
+export interface Mon { id: string; x: number; y: number; width: number; height: number }
+/** A side of the picture. */
+export type Edge = "left" | "right" | "up" | "down";
+
+/** How far (screen pixels) a finger must keep pushing the cursor against an edge before the viewer follows it. */
+export const EDGE_PX = 60;
+
+/**
+ * Counts a finger pushing the trackpad cursor against the picture's edge. The count restarts when the push changes
+ * edge or stops.
+ *
+ * @param cur - The cursor in picture pixels (after this move).
+ * @param d - The finger's movement in screen pixels.
+ * @param nat - The picture's own size.
+ * @param acc - The count so far.
+ * @returns The new count and, once it passes {@link EDGE_PX}, the edge to follow.
+ */
+export function edgePush(cur: Pt, d: Pt, nat: Size, acc: { edge: Edge | null; px: number }): { acc: { edge: Edge | null; px: number }; fire: Edge | null } {
+  const edge: Edge | null =
+    cur.x <= 0 && d.x < 0 && Math.abs(d.x) >= Math.abs(d.y) ? "left" : cur.x >= nat.w - 1 && d.x > 0 && Math.abs(d.x) >= Math.abs(d.y) ? "right" : cur.y <= 0 && d.y < 0 ? "up" : cur.y >= nat.h - 1 && d.y > 0 ? "down" : null;
+  if (!edge) return { acc: { edge: null, px: 0 }, fire: null };
+  const px = (acc.edge === edge ? acc.px : 0) + Math.hypot(d.x, d.y);
+  return px >= EDGE_PX ? { acc: { edge: null, px: 0 }, fire: edge } : { acc: { edge, px }, fire: null };
+}
+
+/**
+ * The monitor next to the current one on a side, and where the cursor comes in on it (as shares of its width and
+ * height, from the monitors' real places on the desktop, so two monitors of different sizes or heights line up).
+ *
+ * @param mons - The monitors.
+ * @param curId - The monitor shown now.
+ * @param edge - The side the cursor left by.
+ * @param at - The cursor on the current picture as shares (0..1) of its width and height.
+ * @returns The neighbour and the cursor's shares on it, or undefined when there is none on that side.
+ */
+export function neighbour(mons: readonly Mon[], curId: string, edge: Edge, at: { u: number; v: number }): { id: string; u: number; v: number } | undefined {
+  const cur = mons.find((m) => m.id === curId);
+  if (!cur) return undefined;
+  const horiz = edge === "left" || edge === "right";
+  const px = cur.x + at.u * cur.width;
+  const py = cur.y + at.v * cur.height;
+  const line = edge === "right" ? cur.x + cur.width : edge === "left" ? cur.x : edge === "down" ? cur.y + cur.height : cur.y;
+  const gapOf = (m: Mon) => (edge === "right" ? m.x - line : edge === "left" ? line - (m.x + m.width) : edge === "down" ? m.y - line : line - (m.y + m.height));
+  // Beside the edge (a small gap or overlap allowed), nearest first; the one that spans the cursor's place wins ties.
+  const spans = (m: Mon) => (horiz ? py >= m.y && py <= m.y + m.height : px >= m.x && px <= m.x + m.width);
+  const beside = mons.filter((m) => m.id !== cur.id && gapOf(m) >= -4 && gapOf(m) <= 40).sort((a, b) => Number(spans(b)) - Number(spans(a)) || gapOf(a) - gapOf(b));
+  const n = beside[0];
+  if (!n) return undefined;
+  const clamp = (v: number) => Math.min(1, Math.max(0, v));
+  const u = horiz ? (edge === "right" ? 0.01 : 0.99) : clamp((px - n.x) / n.width);
+  const v = horiz ? clamp((py - n.y) / n.height) : edge === "down" ? 0.01 : 0.99;
+  return { id: n.id, u, v };
+}
