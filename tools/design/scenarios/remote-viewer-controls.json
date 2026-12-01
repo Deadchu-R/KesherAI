@@ -311,7 +311,7 @@
   {
    "id": "RemoteSetupGoogleBanner",
    "title": "שליטה במחשב (במחשב עצמו): באנר \"מומלץ לקשר חשבון Google\" וכפתור \"קשר את חשבון Google שלי\"; ואחרי הקישור: \"✓ חשבון Google מקושר\" עם ניתוק",
-   "titleEn": "Remote control (on the PC): the \"linking a Google account is recommended\" banner and the \"Link my Google account\" button; once linked: \"✓ A Google account is linked\" with Unlink",
+   "titleEn": "Remote control (PC): banner recommending a linked Google account and a Link button; once linked, \"✓ A Google account is linked\" with Unlink",
    "route": "#/remote",
    "viewports": [
     "desktop"
