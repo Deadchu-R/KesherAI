@@ -232,8 +232,7 @@ connected from a KesherAI chat — sign in, list tools, run kesher_tasks.
   servers need their runtime on the PC); ✅ T4–T9 Claude Code plugin loader (claude-plugin.ts, claude-plugin-store.ts: skills → SkillStore extra roots,
   commands → `/plugin:command` with `$ARGUMENTS`/`$1..` (shared command-args.ts, also for imported commands), agents → `@plugin:name`, hooks
   (plugin-hooks.ts: PreToolUse/PostToolUse/UserPromptSubmit/Stop, JSON on stdin, timeout, only after the user approves the exact commands, model cannot add
-  hooks; `AgentSession.setHooks`), MCP with CLAUDE_PLUGIN_ROOT, per-plugin on/off and "what it adds"; partly: plugin `userConfig` is not filled in
-  yet, other events (SessionStart, Notification, PreCompact) are listed as not used, hooks of type prompt/agent are skipped, a hook can refuse but not
+  hooks; `AgentSession.setHooks`), MCP with CLAUDE_PLUGIN_ROOT, per-plugin on/off and "what it adds"; partly: other events (SessionStart, Notification, PreCompact) are listed as not used, hooks of type prompt/agent are skipped, a hook can refuse but not
   rewrite a tool call); ✅ T10 marketplaces (marketplace.json by git / owner/repo / file URL, list, install, update, pin by commit or version,
   source shown; partly: no `sha256` archive check since plugins come from git, no auto-update timer); ✅ T11 plugins part: "Import from Claude" page
   (`#/claude-import`, claude-import.ts: connectors, Claude Desktop extensions, ~/.claude/plugins + marketplaces, skills, commands; checklist + a
@@ -256,7 +255,7 @@ connected from a KesherAI chat — sign in, list tools, run kesher_tasks.
   claude-import.json ClaudeExtensionApproval (not rendered yet).
   ⬜ CIMD (Client ID Metadata Document: needs a public `client-metadata.json` on a KesherAI https address first);
   ⬜ OS sandbox for packaged servers/hooks (bwrap on Linux, sandbox-exec on macOS, a restricted job/low-integrity token
-  on Windows); ⬜ plugin `userConfig` settings form; ⬜ SessionStart hooks; ⬜ `/plugin:command` from the phone (runs on
+  on Windows); ✅ plugin `userConfig` settings form (1.12: `parseUserConfig` shared with .mcpb, values per plugin in the state file with secrets sealed, `${user_config.KEY}` + `CLAUDE_PLUGIN_OPTION_*` in its MCP servers, required empty = servers stay off, `PUT /api/claude-plugins/:name/config`, "Settings" on the plugin card, PC only; hooks do not get `${user_config}` yet); ⬜ SessionStart hooks; ⬜ `/plugin:command` from the phone (runs on
   the PC); ⬜ real-server checks on the PC: a real online connector with step-up, 5 real .mcpb, 3 real plugins.
 
 ## Processor: watch, guard and a small-model team (Roee 29.11 13:34)

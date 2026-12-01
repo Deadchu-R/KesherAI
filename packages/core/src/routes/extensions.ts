@@ -103,6 +103,11 @@ export async function extensionRoutes(app: FastifyInstance, s: KesherServices): 
     });
   });
 
+  app.put<{ Params: { name: string }; Body: { values?: Record<string, unknown> } }>("/api/claude-plugins/:name/config", async (req, reply) => {
+    if (refuse(req)) return reply.code(403).send({ error: localOnly });
+    return guarded(reply, async () => s.claudePlugins.configure(req.params.name, req.body?.values ?? {}));
+  });
+
   app.post<{ Params: { name: string }; Body: { pinned?: boolean } }>("/api/claude-plugins/:name/pin", async (req, reply) => {
     if (refuse(req)) return reply.code(403).send({ error: localOnly });
     return guarded(reply, async () => {

@@ -9,6 +9,7 @@
  * Reading only: nothing runs here. A path that leaves the plugin folder, a symbolic link, or a file that is too big is
  * skipped with a warning, so one bad part never hides the others.
  */
+import { parseUserConfig, type McpbField } from "./mcpb.js";
 import { lstat, readdir, readFile } from "node:fs/promises";
 import { basename, join, resolve, sep } from "node:path";
 import { discoverSkills, parseSkillMarkdown, type SkillSummary } from "@kesher/skills";
@@ -59,6 +60,8 @@ export interface LoadedPlugin {
   /** The hook commands (all events; only {@link HOOK_EVENTS} run). */
   hooks: HookCommand[];
   mcpServers: Record<string, PluginMcp>;
+  /** The settings the plugin asks the user for (`userConfig`), filled in on its card; `${user_config.KEY}` in its MCP servers uses them. */
+  userConfig: Record<string, McpbField>;
   /** Things skipped or not supported, each a short English sentence. */
   warnings: string[];
 }
@@ -279,10 +282,17 @@ export async function loadPlugin(root: string, fallbackName = basename(root)): P
       }
     }
   }
-  if (obj(man.userConfig)) warn("The plugin asks for settings (userConfig); KesherAI does not fill them in yet.");
+  let userConfig: Record<string, McpbField> = {};
+  if (man.userConfig !== undefined) {
+    try {
+      userConfig = parseUserConfig(man.userConfig);
+    } catch (e) {
+      warn(`The plugin's settings (userConfig) were skipped: ${(e as Error).message}`);
+    }
+  }
   // Parts KesherAI has no equivalent for: listed, so the user sees what of the plugin does not work here.
   for (const [key, path, what] of UNUSED_PARTS) {
     if (man[key] !== undefined || (await lstat(join(root, path)).then(() => true, () => false))) warn(`${what} (${path}) are not used by KesherAI.`);
   }
-  return { name, ...(str(man.version, 50) ? { version: str(man.version, 50)! } : {}), ...(str(man.description, 500) ? { description: str(man.description, 500)! } : {}), ...(author ? { author } : {}), ...(str(man.homepage, 200) ? { homepage: str(man.homepage, 200)! } : {}), skillRoots, skills, commands, agents, hooks, mcpServers, warnings };
+  return { name, ...(str(man.version, 50) ? { version: str(man.version, 50)! } : {}), ...(str(man.description, 500) ? { description: str(man.description, 500)! } : {}), ...(author ? { author } : {}), ...(str(man.homepage, 200) ? { homepage: str(man.homepage, 200)! } : {}), skillRoots, skills, commands, agents, hooks, mcpServers, userConfig, warnings };
 }

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -222,4 +222,44 @@ test("a plugin's MCP servers start only after the same approval card; a changed 
   await store.revokeMcp("acme");
   assert.equal(servers.get(id)!.enabled, false);
   assert.equal((await store.list())[0]!.mcp, "needs-approval");
+});
+
+test("userConfig: the form's values fill ${user_config.KEY} and the options env; a secret is sealed; a required empty value keeps the server off", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-cps-"));
+  const servers = new Map<string, McpServerConfig>();
+  const host = { upsert: async (c: McpServerConfig) => void servers.set(c.id, c), remove: async (id: string) => void servers.delete(id) };
+  const seal = { seal: (t: string) => `sealed:${Buffer.from(t).toString("base64")}`, unseal: (t: string) => (t.startsWith("sealed:") ? Buffer.from(t.slice(7), "base64").toString() : undefined) };
+  const store = new ClaudePluginStore(dir, host, fakeGit({}).git, fetch, seal);
+  const src = await folder(
+    plugin({
+      ".claude-plugin/plugin.json": JSON.stringify({
+        name: "acme",
+        userConfig: { api_key: { type: "string", title: "Key", sensitive: true, required: true }, region: { type: "string", title: "Region", default: "eu" }, port: { type: "number", title: "Port", min: 1, max: 9999 } },
+      }),
+      ".mcp.json": JSON.stringify({ mcpServers: { db: { command: "node", args: ["db.js", "--region=${user_config.region}", "${user_config.other}"], env: { KEY: "${user_config.api_key}" } } } }),
+    }),
+  );
+  const info = await store.installFolder(src);
+  assert.equal(info.fields.length, 3);
+  assert.equal(info.ready, false);
+  await store.approveMcp("acme", info.mcpHash);
+  const cfg = servers.get(pluginMcpId("acme", "db"))!;
+  await assert.rejects(() => store.resolve(cfg), /Fill in the plugin's settings.*Key/);
+  assert.deepEqual((await store.configure("acme", { port: 99999 })).errors, { port: "range" }, "a wrong value saves nothing");
+  assert.deepEqual((await store.configure("acme", { api_key: "s3cret", port: 80 })).errors, {});
+  const after = (await store.list())[0]!;
+  assert.equal(after.ready, true);
+  const key = after.fields.find((f) => f.key === "api_key")!;
+  assert.equal(key.has, true);
+  assert.equal(key.value, undefined, "a secret is never sent back");
+  assert.equal(after.fields.find((f) => f.key === "region")!.value, "eu", "a plain value is shown again");
+  const run = await store.resolve(cfg);
+  assert.deepEqual(run.args, ["db.js", "--region=eu", "${user_config.other}"]);
+  assert.equal(run.env?.KEY, "s3cret");
+  assert.equal(run.env?.CLAUDE_PLUGIN_OPTION_API_KEY, "s3cret");
+  assert.equal(run.env?.CLAUDE_PLUGIN_OPTION_PORT, "80");
+  const saved = await readFile(join(dir, "state.json"), "utf8");
+  assert.ok(!saved.includes("s3cret"), "the secret is not in the state file in the clear");
+  await store.configure("acme", { port: 81 });
+  assert.equal((await store.resolve(cfg)).env?.KEY, "s3cret", "a secret left out keeps what is saved");
 });

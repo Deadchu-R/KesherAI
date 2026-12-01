@@ -14,6 +14,8 @@ import type { AgentDef } from "./agents.js";
 import { insidePlugin, loadPlugin, withPluginRoot, type LoadedPlugin, type PluginCommand, type PluginMcp } from "./claude-plugin.js";
 import { HOOK_EVENTS, type HookCommand } from "./plugin-hooks.js";
 import type { McpServerConfig } from "./mcp.js";
+import { checkUserConfig, type McpbField, type McpbValue } from "./mcpb.js";
+import { sealText, unsealText } from "./config.js";
 
 /** A plugin that cannot be installed or changed; the message says why. */
 export class PluginError extends Error {}
@@ -157,6 +159,8 @@ interface PluginState {
   /** Stays at this version: no update until it is released. */
   pinned?: boolean;
   installedAt: string;
+  /** What the user entered for the plugin's `userConfig`: plain values, and the sensitive ones sealed (JSON each). */
+  config?: { values: Record<string, McpbValue>; sealed: Record<string, string> };
 }
 
 interface StateFile {
@@ -192,6 +196,10 @@ export interface PluginInfo {
   mcp: "none" | "needs-approval" | "approved";
   /** Identifies the exact MCP servers; the page sends it back with an approval. */
   mcpHash: string;
+  /** The settings the plugin asks for; a sensitive value is never sent back (`has` says it is saved). */
+  fields: Array<McpbField & { key: string; has: boolean; value?: McpbValue }>;
+  /** False while a required setting is empty (its MCP servers stay off). */
+  ready: boolean;
   warnings: string[];
 }
 
@@ -246,6 +254,7 @@ export class ClaudePluginStore {
     private readonly host: PluginHost,
     private readonly git: GitRun = runGit,
     private readonly fetcher: typeof fetch = fetch,
+    private readonly seal: { seal(t: string): string; unseal(t: string): string | undefined } = { seal: sealText, unseal: unsealText },
   ) {}
 
   private pluginDir(name: string): string {
@@ -338,6 +347,8 @@ export class ClaudePluginStore {
           hooks: !used.length ? ("none" as const) : st.hooksApproved === hooksHash(p.hooks) ? ("approved" as const) : ("needs-approval" as const),
           mcpHash: mcpHash(p.mcpServers),
           mcp: !Object.keys(p.mcpServers).length ? ("none" as const) : this.mcpOk(name) ? ("approved" as const) : ("needs-approval" as const),
+          fields: this.fieldsOf(name, p),
+          ready: !Object.keys(checkUserConfig(p.userConfig, this.valuesOf(name)).errors).length,
           warnings: p.warnings,
         },
       ];
@@ -371,6 +382,7 @@ export class ClaudePluginStore {
       source: origin,
       ...(opts.commit ? { commit: opts.commit } : {}),
       ...(opts.pinned || old?.pinned ? { pinned: true } : {}),
+      ...(old?.config ? { config: old.config } : {}),
       installedAt: new Date().toISOString(),
     };
     await this.reread(name);
@@ -680,6 +692,58 @@ export class ClaudePluginStore {
     return this.installFrom(from, { kind: "marketplace", where: `${market}/${e.source.path.replace(/^\.\//, "")}`, marketplace: market }, { name: e.name, ...(m.commit ? { commit: m.commit } : {}) });
   }
 
+  /** The saved settings of a plugin, sealed ones opened. */
+  private valuesOf(name: string): Record<string, McpbValue> {
+    const c = this.state.plugins[name]?.config;
+    const out: Record<string, McpbValue> = { ...(c?.values ?? {}) };
+    for (const [k, t] of Object.entries(c?.sealed ?? {})) {
+      const v = this.seal.unseal(t);
+      if (v !== undefined) {
+        try {
+          out[k] = JSON.parse(v) as McpbValue;
+        } catch {
+          // an unreadable value counts as not set
+        }
+      }
+    }
+    return out;
+  }
+
+  private fieldsOf(name: string, p: LoadedPlugin): PluginInfo["fields"] {
+    const values = this.valuesOf(name);
+    return Object.entries(p.userConfig).map(([key, f]) => ({ key, ...f, has: values[key] !== undefined, ...(!f.sensitive && values[key] !== undefined ? { value: values[key]! } : {}) }));
+  }
+
+  /**
+   * Saves the user's settings for a plugin. A sensitive value sent back as `••••` (or not sent) keeps what is saved;
+   * a required value left empty is allowed (the plugin's MCP servers just stay off until it is filled).
+   *
+   * @param name - The plugin.
+   * @param given - The form's values.
+   * @returns What is wrong (a message key per field) when a value is refused: nothing is saved then.
+   * @throws {PluginError} When there is no such plugin.
+   */
+  async configure(name: string, given: Record<string, unknown>): Promise<{ errors: Record<string, string> }> {
+    await this.load();
+    const p = this.loaded.get(name);
+    const st = this.state.plugins[name];
+    if (!p || !st) throw new PluginError("No such plugin.");
+    const have = this.valuesOf(name);
+    const merged: Record<string, unknown> = { ...given };
+    for (const [k, f] of Object.entries(p.userConfig)) if (f.sensitive && (given[k] === undefined || given[k] === "••••")) merged[k] = have[k];
+    const { values, errors } = checkUserConfig(p.userConfig, merged);
+    const hard = Object.fromEntries(Object.entries(errors).filter(([, e]) => e !== "required"));
+    if (Object.keys(hard).length) return { errors: hard };
+    const config: NonNullable<PluginState["config"]> = { values: {}, sealed: {} };
+    for (const [k, v] of Object.entries(values)) {
+      if (p.userConfig[k]!.sensitive) config.sealed[k] = this.seal.seal(JSON.stringify(v));
+      else config.values[k] = v;
+    }
+    st.config = config;
+    await this.save();
+    return { errors: {} };
+  }
+
   /**
    * The command that starts a plugin's MCP server now.
    *
@@ -694,9 +758,15 @@ export class ClaudePluginStore {
     if (!plugin || !p || !spec || !this.state.plugins[plugin]?.enabled) throw new PluginError("This plugin or its server is gone or turned off.");
     if (!this.mcpOk(plugin)) throw new PluginError("This plugin's MCP servers are not approved (KesherAI → Extensions → the plugin → approve).");
     const root = resolve(this.pluginDir(plugin));
-    const fill = (t: string) => withPluginRoot(t, root);
+    const mine = this.valuesOf(plugin);
+    const bad = checkUserConfig(p.userConfig, mine).errors;
+    if (Object.keys(bad).length) throw new PluginError(`Fill in the plugin's settings first: ${Object.keys(bad).map((k) => p.userConfig[k]?.title ?? k).join(", ")}.`);
+    const settings = checkUserConfig(p.userConfig, mine).values;
+    // `${user_config.KEY}` becomes the saved value (a list is joined with commas); an unknown key is left as written.
+    const fill = (t: string) => withPluginRoot(t, root).replace(/\$\{user_config\.([^}]+)\}/g, (all, k: string) => (settings[k] === undefined ? all : Array.isArray(settings[k]) ? (settings[k] as string[]).join(",") : String(settings[k])));
+    const options = Object.fromEntries(Object.entries(settings).map(([k, v]) => [`CLAUDE_PLUGIN_OPTION_${k.toUpperCase().replace(/[^A-Z0-9]/g, "_")}`, Array.isArray(v) ? v.join(",") : String(v)]));
     if (spec.transport === "http") return { ...cfg, url: fill(spec.url!), headers: Object.fromEntries(Object.entries(spec.headers ?? {}).map(([k, v]) => [k, fill(v)])) };
-    return { ...cfg, command: fill(spec.command!), args: (spec.args ?? []).map(fill), env: { ...Object.fromEntries(Object.entries(spec.env ?? {}).map(([k, v]) => [k, fill(v)])), CLAUDE_PLUGIN_ROOT: root } };
+    return { ...cfg, command: fill(spec.command!), args: (spec.args ?? []).map(fill), env: { ...Object.fromEntries(Object.entries(spec.env ?? {}).map(([k, v]) => [k, fill(v)])), ...options, CLAUDE_PLUGIN_ROOT: root } };
   }
 }
 

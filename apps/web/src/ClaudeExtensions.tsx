@@ -58,6 +58,10 @@ export interface Plug {
   hooksHash: string;
   /** The plugin's MCP servers stay off until approved on the same card as the hooks. */
   mcp: "none" | "needs-approval" | "approved";
+  /** The settings the plugin asks for (its `userConfig`); a secret is never sent back. */
+  fields?: ExtField[];
+  /** False while a required setting is empty. */
+  ready?: boolean;
   mcpHash: string;
   warnings: string[];
 }
@@ -224,14 +228,14 @@ export function ClaudeExtensions() {
       )}
       <a className="small" href="#/claude-import">{L("ייבוא מ-Claude: הרחבות, תוספים, כישורים ופקודות שכבר יש לכם", "Import from Claude: the extensions, plugins, skills and commands you already have")}</a>
 
-      {form && <ExtensionForm ext={form} onClose={() => setForm(null)} onSaved={async () => { setForm(null); await load(); }} />}
+      {form && <ExtensionForm ext={form} url={`/api/extensions/${form.id}/config`} onClose={() => setForm(null)} onSaved={async () => { setForm(null); await load(); }} />}
       {view && <PluginView plugin={view} remote={remote} onClose={() => setView(null)} onChanged={load} />}
     </section>
   );
 }
 
 /** The settings form of one extension: a field per `user_config` entry; a secret field is a password box that is never filled in. */
-function ExtensionForm({ ext, onClose, onSaved }: { ext: Ext; onClose: () => void; onSaved: () => Promise<void> }) {
+function ExtensionForm({ ext, url, onClose, onSaved }: { ext: { displayName: string; fields: ExtField[] }; url: string; onClose: () => void; onSaved: () => Promise<void> }) {
   const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(ext.fields.filter((f) => !f.sensitive && f.value !== undefined).map((f) => [f.key, Array.isArray(f.value) ? f.value.join("\n") : String(f.value)])));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -244,7 +248,7 @@ function ExtensionForm({ ext, onClose, onSaved }: { ext: Ext; onClose: () => voi
         if (v === undefined || (v === "" && f.sensitive)) continue;
         values[f.key] = f.multiple ? v.split(/\r?\n/).map((x) => x.trim()).filter(Boolean) : f.type === "boolean" ? v === "true" : v;
       }
-      const r = await api<{ errors: Record<string, string> }>(`/api/extensions/${ext.id}/config`, { method: "PUT", body: { values } });
+      const r = await api<{ errors: Record<string, string> }>(url, { method: "PUT", body: { values } });
       setErrors(r.errors);
       if (!Object.keys(r.errors).length) await onSaved();
     } catch (e) {
@@ -284,6 +288,7 @@ function ExtensionForm({ ext, onClose, onSaved }: { ext: Ext; onClose: () => voi
 
 /** "What this plugin adds": every part, and the exact hook commands with the one-time approval. */
 function PluginView({ plugin: p, remote, onClose, onChanged }: { plugin: Plug; remote: boolean; onClose: () => void; onChanged: () => Promise<void> }) {
+  const [settings, setSettings] = useState(false);
   const hooks = p.adds.hooks;
   const used = hooks.filter((h) => h.used);
   const needs = (used.length > 0 && p.hooks === "needs-approval") || p.mcp === "needs-approval";
@@ -343,6 +348,13 @@ function PluginView({ plugin: p, remote, onClose, onChanged }: { plugin: Plug; r
             {needs && (remote ? <p className="muted small">{L("האישור נעשה במחשב.", "Approval happens on the PC.")}</p> : <div className="row"><button type="button" className="primary" onClick={() => void call({ approve: true, ...(used.length > 0 ? { hash: p.hooksHash } : {}), ...(p.mcp !== "none" ? { mcpHash: p.mcpHash } : {}) })}>{L("אשר הרצה של מה שמופיע כאן", "Approve running what is shown here")}</button></div>)}
           </div>
         )}
+        {!!p.fields?.length && (
+          <div className="row">
+            <span className={`pill ${p.ready ? "good" : "warn"}`}>{p.ready ? L("ההגדרות מלאות", "Settings filled in") : L("חסרות הגדרות", "Needs settings")}</span>
+            {!remote && <button type="button" className="claude-settings-btn" onClick={() => setSettings(true)}>{L("הגדרות", "Settings")}</button>}
+          </div>
+        )}
+        {settings && p.fields && <ExtensionForm ext={{ displayName: p.name, fields: p.fields }} url={`/api/claude-plugins/${p.name}/config`} onClose={() => setSettings(false)} onSaved={async () => { setSettings(false); await onChanged(); }} />}
         {p.warnings.length > 0 && <ul className="list small muted">{p.warnings.map((w) => <li key={w} dir="ltr">{w}</li>)}</ul>}
         {!remote && <label className="row small"><input type="checkbox" checked={p.pinned} onChange={(e) => void api(`/api/claude-plugins/${p.name}/pin`, { method: "POST", body: { pinned: e.target.checked } }).then(onChanged)} />{L("נעץ בגרסה הזו (בלי עדכונים)", "Pin to this version (no updates)")}</label>}
         <div className="row" style={{ justifyContent: "flex-end" }}><button type="button" onClick={onClose}>{L("סגירה", "Close")}</button></div>

@@ -115,25 +115,7 @@ export function parseManifest(text: string, platform: string = process.platform)
     if (!o) continue;
     overrides[p] = { ...(str(o.command, 500) ? { command: str(o.command, 500)! } : {}), ...(Array.isArray(o.args) ? { args: strs(o.args) } : {}), ...(obj(o.env) ? { env: strMap(o.env) } : {}) };
   }
-  const userConfig: Record<string, McpbField> = {};
-  for (const [key, raw] of Object.entries(obj(j.user_config) ?? {}).slice(0, 50)) {
-    const f = obj(raw);
-    if (!/^[A-Za-z_][\w.-]{0,63}$/.test(key) || !f) throw new McpbError(`user_config "${key.slice(0, 40)}" is not valid.`);
-    const t = f.type;
-    if (t !== "string" && t !== "number" && t !== "boolean" && t !== "directory" && t !== "file") throw new McpbError(`user_config "${key}" has an unknown type.`);
-    const def = f.default;
-    userConfig[key] = {
-      type: t,
-      title: str(f.title, 120) ?? key,
-      ...(str(f.description, 600) ? { description: str(f.description, 600)! } : {}),
-      required: f.required === true,
-      sensitive: f.sensitive === true,
-      multiple: f.multiple === true,
-      ...(typeof def === "string" || typeof def === "number" || typeof def === "boolean" || (Array.isArray(def) && def.every((x) => typeof x === "string")) ? { default: def as McpbField["default"] } : {}),
-      ...(typeof f.min === "number" ? { min: f.min } : {}),
-      ...(typeof f.max === "number" ? { max: f.max } : {}),
-    };
-  }
+  const userConfig = parseUserConfig(j.user_config);
   const compat = obj(j.compatibility);
   const platforms = Array.isArray(compat?.platforms) ? compat!.platforms.filter((p): p is McpbPlatform => PLATFORMS.includes(p as McpbPlatform)) : undefined;
   if (platforms?.length && !platforms.includes(platform as McpbPlatform)) throw new McpbError(`This extension is for ${platforms.join(", ")}, not for this computer (${platform}).`);
@@ -155,6 +137,36 @@ export function parseManifest(text: string, platform: string = process.platform)
     runtimes: strMap(compat?.runtimes),
     tools,
   };
+}
+
+/**
+ * Reads a manifest's settings list (`user_config` of an extension, `userConfig` of a Claude Code plugin: the same shape).
+ *
+ * @param list - The list as written in the manifest (anything; not a list gives none).
+ * @returns The fields, at most 50.
+ * @throws {McpbError} When a field's name or type is not valid.
+ */
+export function parseUserConfig(list: unknown): Record<string, McpbField> {
+  const userConfig: Record<string, McpbField> = {};
+  for (const [key, raw] of Object.entries(obj(list) ?? {}).slice(0, 50)) {
+    const f = obj(raw);
+    if (!/^[A-Za-z_][\w.-]{0,63}$/.test(key) || !f) throw new McpbError(`user_config "${key.slice(0, 40)}" is not valid.`);
+    const t = f.type;
+    if (t !== "string" && t !== "number" && t !== "boolean" && t !== "directory" && t !== "file") throw new McpbError(`user_config "${key}" has an unknown type.`);
+    const def = f.default;
+    userConfig[key] = {
+      type: t,
+      title: str(f.title, 120) ?? key,
+      ...(str(f.description, 600) ? { description: str(f.description, 600)! } : {}),
+      required: f.required === true,
+      sensitive: f.sensitive === true,
+      multiple: f.multiple === true,
+      ...(typeof def === "string" || typeof def === "number" || typeof def === "boolean" || (Array.isArray(def) && def.every((x) => typeof x === "string")) ? { default: def as McpbField["default"] } : {}),
+      ...(typeof f.min === "number" ? { min: f.min } : {}),
+      ...(typeof f.max === "number" ? { max: f.max } : {}),
+    };
+  }
+  return userConfig;
 }
 
 /** What the user entered: a text, number, yes/no, or a list of texts. */
