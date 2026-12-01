@@ -6,7 +6,7 @@ import { getLocale, he$ } from "./i18n";
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 /** A saved prompt, as the server returns it. */
-export interface SavedPrompt { id: string; command: string; title: string; text: string; /** From a Claude Code plugin: read-only; uses `$ARGUMENTS`. */ plugin?: string }
+export interface SavedPrompt { id: string; command: string; title: string; text: string; /** From a Claude Code plugin: read-only; uses `$ARGUMENTS`. */ plugin?: string; /** A plugin command's argument hint (`[file]`), shown beside it. */ hint?: string }
 
 let cache: SavedPrompt[] | null = null;
 const listeners = new Set<(p: SavedPrompt[]) => void>();
@@ -39,7 +39,7 @@ export function usePrompts(): SavedPrompt[] {
  */
 export function expandSlash(text: string): string {
   const m = /^\/([^\s/]+)(?:\s+([\s\S]*))?$/.exec(text.trim());
-  const p = m && cache?.find((x) => x.command === m[1]!.toLowerCase());
+  const p = m && cache?.find((x) => x.command.toLowerCase() === m[1]!.toLowerCase());
   if (!p) return text;
   const rest = (m[2] ?? "").trim();
   if (p.plugin || usesCommandArgs(p.text)) return fillCommandArgs(p.text, rest);
@@ -97,7 +97,7 @@ export const PromptTextarea = forwardRef<HTMLTextAreaElement, Props>(function Pr
   const [active, setActive] = useState(0);
   const [closed, setClosed] = useState(false);
   const typed = /^\/([^\s]*)$/.exec(value)?.[1]?.toLowerCase();
-  const matches = typed === undefined || closed ? [] : prompts.filter((p) => p.command.startsWith(typed) || p.title.toLowerCase().includes(typed)).slice(0, 8);
+  const matches = typed === undefined || closed ? [] : prompts.filter((p) => p.command.toLowerCase().startsWith(typed) || p.title.toLowerCase().includes(typed)).slice(0, 8);
   // `@`: one menu for models, knowledge and pages (redesign 2026-11, audit F17).
   const atTyped = at && typed === undefined ? atQuery(value)?.toLowerCase() : undefined;
   const [lists, setLists] = useState<Awaited<ReturnType<typeof loadAtLists>> | null>(null);
@@ -118,7 +118,7 @@ export const PromptTextarea = forwardRef<HTMLTextAreaElement, Props>(function Pr
   // The chat's own commands first, then the saved prompts (as Open WebUI's and Claude Code's `/` menu).
   const items: Array<{ key: string; command: string; title: string; builtin: boolean; pick: () => void }> = typed === undefined || closed ? [] : [
     ...(commands ?? []).filter((c) => c.command.startsWith(typed)).map((c) => ({ key: `b:${c.command}`, command: c.command, title: c.title, builtin: true, pick: () => onValue(`/${c.command}${c.arg ? " " : ""}`) })),
-    ...matches.map((p) => ({ key: p.id, command: p.command, title: p.title, builtin: false, pick: () => applyPrompt(p) })),
+    ...matches.map((p) => ({ key: p.id, command: p.command, title: p.hint ? `${p.hint} · ${p.title}` : p.title, builtin: false, pick: () => applyPrompt(p) })),
   ];
   const open = typed !== undefined && !closed && (items.length > 0 || prompts.length === 0);
   const atOpen = atTyped !== undefined && !closed;
@@ -138,6 +138,8 @@ export const PromptTextarea = forwardRef<HTMLTextAreaElement, Props>(function Pr
     onValue(next);
   };
   const applyPrompt = (p: SavedPrompt) => {
+    // A plugin's command stays `/plugin:command ` for the user to add arguments; it is expanded when sent (also from the phone: the PC runs the chat).
+    if (p.plugin) return onValue(`/${p.command} `);
     const fields = promptFields(p.text);
     if (!fields.length) return insertPrompt(p.text);
     onValue("");

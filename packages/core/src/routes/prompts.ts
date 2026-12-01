@@ -13,7 +13,7 @@ export async function promptRoutes(app: FastifyInstance, s: KesherServices): Pro
   // The saved prompts, then the enabled Claude Code plugins' commands (`/plugin:command`; read-only).
   app.get("/api/prompts", async () => {
     await s.claudePlugins.load();
-    const fromPlugins: SavedPrompt[] = s.claudePlugins.commands().map((c) => ({ id: `plugin:${c.command}`, command: c.command, title: c.title, text: c.text, updatedAt: "", plugin: c.command.split(":")[0]! }));
+    const fromPlugins: SavedPrompt[] = s.claudePlugins.commands().map((c) => ({ id: `plugin:${c.command}`, command: c.command, title: c.title, text: c.text, updatedAt: "", plugin: c.command.split(":")[0]!, ...(c.hint ? { hint: c.hint } : {}) }));
     return { prompts: [...(await s.prompts.list()), ...fromPlugins], templates: PROMPT_TEMPLATES };
   });
   app.post<{ Body: Partial<SavedPrompt> }>("/api/prompts", async (req, reply) => {

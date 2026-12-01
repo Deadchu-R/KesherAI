@@ -19,6 +19,8 @@ export interface SavedPrompt {
   updatedAt: string;
   /** From a Claude Code plugin (this plugin's name): read-only, and `$ARGUMENTS` / `$1` instead of `{{input}}`. */
   plugin?: string;
+  /** A plugin command's argument hint (`[file]`). */
+  hint?: string;
 }
 
 /** Prompts the user can add with one click. */

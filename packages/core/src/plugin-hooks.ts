@@ -1,6 +1,6 @@
 /**
  * Hooks from Claude Code plugins (`hooks/hooks.json`): shell commands that run when something happens in a chat.
- * Supported events: PreToolUse (may refuse a tool call), PostToolUse, UserPromptSubmit (may refuse a message or add
+ * Supported events: SessionStart (runs once, before the chat's first message; what it prints is context for the model, it cannot refuse), PreToolUse (may refuse a tool call), PostToolUse, UserPromptSubmit (may refuse a message or add
  * text for the model) and Stop. Each command gets the event as JSON on its standard input, a timeout, and
  * `CLAUDE_PLUGIN_ROOT` (the plugin's folder) in its environment.
  *
@@ -14,7 +14,7 @@ import type { SessionHooks } from "@kesher/agent";
 import { childEnv } from "./child-env.js";
 
 /** The events KesherAI runs. Others in a plugin are listed as not used. */
-export const HOOK_EVENTS = ["PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop"] as const;
+export const HOOK_EVENTS = ["SessionStart", "PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop"] as const;
 /** One of {@link HOOK_EVENTS}. */
 export type HookEvent = (typeof HOOK_EVENTS)[number];
 
@@ -28,6 +28,8 @@ export interface HookCommand {
   matcher?: string;
   command: string;
   timeoutMs: number;
+  /** Extra environment (the plugin's saved settings as `CLAUDE_PLUGIN_OPTION_*`). */
+  env?: Record<string, string>;
 }
 
 /** Default and largest timeouts (Claude Code's default is 60 s). */
@@ -138,7 +140,7 @@ export function readVerdict(r: HookResult, event: string): Verdict {
     if (h?.additionalContext) return { context: String(h.additionalContext).slice(0, 8000) };
     return {};
   } catch {
-    return event === "UserPromptSubmit" ? { context: out.slice(0, 8000) } : {};
+    return event === "UserPromptSubmit" || event === "SessionStart" ? { context: out.slice(0, 8000) } : {};
   }
 }
 
@@ -165,11 +167,11 @@ export class HookRunner {
     const out: Verdict = {};
     for (const h of this.commands().filter((c) => c.event === event && (tool === undefined || matchesTool(c.matcher, tool)))) {
       const stdin = JSON.stringify({ session_id: base.sessionId, ...(base.cwd ? { cwd: base.cwd } : {}), hook_event_name: event, ...payload });
-      const r = await this.exec({ command: h.command, cwd: base.cwd ?? h.root, env: { CLAUDE_PLUGIN_ROOT: h.root, ...(base.cwd ? { CLAUDE_PROJECT_DIR: base.cwd } : {}) }, stdin, timeoutMs: Math.min(Math.max(h.timeoutMs, 1000), HOOK_MAX_MS) }).catch(
+      const r = await this.exec({ command: h.command, cwd: base.cwd ?? h.root, env: { ...h.env, CLAUDE_PLUGIN_ROOT: h.root, ...(base.cwd ? { CLAUDE_PROJECT_DIR: base.cwd } : {}) }, stdin, timeoutMs: Math.min(Math.max(h.timeoutMs, 1000), HOOK_MAX_MS) }).catch(
         (): HookResult => ({ code: null, stdout: "", stderr: "", timedOut: false }),
       );
       const v = readVerdict(r, event);
-      if (v.block) return { block: `[${h.plugin}] ${v.block}` };
+      if (v.block && event !== "SessionStart") return { block: `[${h.plugin}] ${v.block}` };
       if (v.context) out.context = [out.context, v.context].filter(Boolean).join("\n");
     }
     return out;
@@ -183,10 +185,16 @@ export class HookRunner {
    *   approved later works in a chat that is already open; with none, each handler returns at once.
    */
   forSession(base: { sessionId: string; cwd?: string }): SessionHooks {
+    let started = false;
     return {
       userPrompt: async (text) => {
+        // SessionStart runs once, just before the chat's first message; its output is context for the model.
+        const first = started ? undefined : await this.fire("SessionStart", undefined, { source: "startup" }, base);
+        started = true;
         const v = await this.fire("UserPromptSubmit", undefined, { prompt: text }, base);
-        return v.block || v.context ? { ...(v.block ? { block: v.block } : {}), ...(v.context ? { context: v.context } : {}) } : undefined;
+        if (v.block) return { block: v.block };
+        const context = [first?.context, v.context].filter(Boolean).join("\n");
+        return context ? { context } : undefined;
       },
       preTool: async (call) => (await this.fire("PreToolUse", call.name, { tool_name: claudeToolName(call.name), tool_input: call.input }, base)).block,
       postTool: async (call, result) => {

@@ -230,6 +230,24 @@ export function mcpHash(servers: Readonly<Record<string, PluginMcp>>): string {
   return createHash("sha256").update(JSON.stringify(rows)).digest("hex");
 }
 
+/**
+ * Fills `${user_config.KEY}` with the saved values (a list joined with commas). An unknown key is left as written. For a
+ * shell command (a hook) a value with characters the shell treats specially is NOT pasted in (it stays as written; the
+ * command can read `CLAUDE_PLUGIN_OPTION_<KEY>` instead), so a setting can never add a second command.
+ *
+ * @param text - A command, argument or address.
+ * @param values - The plugin's settings.
+ * @param raw - True for an address or header, where any value is pasted.
+ */
+export function fillUserConfig(text: string, values: Record<string, McpbValue>, raw = false): string {
+  return text.replace(/\$\{user_config\.([^}]+)\}/g, (all, k: string) => {
+    const v = values[k];
+    if (v === undefined) return all;
+    const t = Array.isArray(v) ? v.join(",") : String(v);
+    return raw || /^[\w@%+=:,./ -]*$/.test(t) ? t : all;
+  });
+}
+
 /** The MCP server id for a plugin's server (short; the full name is kept in `managed`). */
 export function pluginMcpId(plugin: string, server: string): string {
   const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
@@ -314,7 +332,18 @@ export class ClaudePluginStore {
 
   /** @returns The hook commands that may run: enabled plugins whose exact commands the user approved. */
   hookCommands(): HookCommand[] {
-    return this.active().flatMap(([n, p]) => (p.hooks.length && this.state.plugins[n]!.hooksApproved === hooksHash(p.hooks) ? p.hooks.filter((h) => (HOOK_EVENTS as readonly string[]).includes(h.event)) : []));
+    return this.active().flatMap(([n, p]) => {
+      if (!p.hooks.length || this.state.plugins[n]!.hooksApproved !== hooksHash(p.hooks)) return [];
+      const { env, values } = this.optionsOf(n, p);
+      return p.hooks.filter((h) => (HOOK_EVENTS as readonly string[]).includes(h.event)).map((h) => ({ ...h, command: fillUserConfig(h.command, values), ...(Object.keys(env).length ? { env } : {}) }));
+    });
+  }
+
+  /** The plugin's saved settings: as `CLAUDE_PLUGIN_OPTION_*` variables and as values (defaults filled in). */
+  private optionsOf(name: string, p: LoadedPlugin): { env: Record<string, string>; values: Record<string, McpbValue> } {
+    const values = checkUserConfig(p.userConfig, this.valuesOf(name)).values;
+    const env = Object.fromEntries(Object.entries(values).map(([k, v]) => [`CLAUDE_PLUGIN_OPTION_${k.toUpperCase().replace(/[^A-Z0-9]/g, "_")}`, Array.isArray(v) ? v.join(",") : String(v)]));
+    return { env, values };
   }
 
   /** @returns The installed plugins. */
@@ -761,10 +790,9 @@ export class ClaudePluginStore {
     const mine = this.valuesOf(plugin);
     const bad = checkUserConfig(p.userConfig, mine).errors;
     if (Object.keys(bad).length) throw new PluginError(`Fill in the plugin's settings first: ${Object.keys(bad).map((k) => p.userConfig[k]?.title ?? k).join(", ")}.`);
-    const settings = checkUserConfig(p.userConfig, mine).values;
-    // `${user_config.KEY}` becomes the saved value (a list is joined with commas); an unknown key is left as written.
-    const fill = (t: string) => withPluginRoot(t, root).replace(/\$\{user_config\.([^}]+)\}/g, (all, k: string) => (settings[k] === undefined ? all : Array.isArray(settings[k]) ? (settings[k] as string[]).join(",") : String(settings[k])));
-    const options = Object.fromEntries(Object.entries(settings).map(([k, v]) => [`CLAUDE_PLUGIN_OPTION_${k.toUpperCase().replace(/[^A-Z0-9]/g, "_")}`, Array.isArray(v) ? v.join(",") : String(v)]));
+    const { env: options, values: settings } = this.optionsOf(plugin, p);
+    // A server's command is not run by a shell (arguments are a list), so any value can be pasted in.
+    const fill = (t: string) => fillUserConfig(withPluginRoot(t, root), settings, true);
     if (spec.transport === "http") return { ...cfg, url: fill(spec.url!), headers: Object.fromEntries(Object.entries(spec.headers ?? {}).map(([k, v]) => [k, fill(v)])) };
     return { ...cfg, command: fill(spec.command!), args: (spec.args ?? []).map(fill), env: { ...Object.fromEntries(Object.entries(spec.env ?? {}).map(([k, v]) => [k, fill(v)])), ...options, CLAUDE_PLUGIN_ROOT: root } };
   }

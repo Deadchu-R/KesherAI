@@ -74,3 +74,30 @@ test("a real command gets the event on stdin, and is killed at its timeout", asy
   const slow = await runHookCommand({ command: `${node} -e "setTimeout(()=>{},20000)"`, cwd: undefined, env: {}, stdin: "{}", timeoutMs: 300 });
   assert.equal(slow.timedOut, true);
 });
+
+test("SessionStart runs once before the first message, its output is context and it cannot refuse", async () => {
+  const seen: string[] = [];
+  const exec: HookExec = async (o) => {
+    seen.push(JSON.parse(o.stdin).hook_event_name);
+    return JSON.parse(o.stdin).hook_event_name === "SessionStart" ? result({ code: 2, stdout: "", stderr: "x" }) : result({ stdout: "from prompt hook" });
+  };
+  const start = hook({ event: "SessionStart", command: "start" });
+  const runner = new HookRunner(() => [start, hook({ event: "UserPromptSubmit" })], exec);
+  const h = runner.forSession({ sessionId: "s" });
+  const a = await h.userPrompt!("hi");
+  assert.deepEqual(seen, ["SessionStart", "UserPromptSubmit"]);
+  assert.equal(a?.block, undefined, "a SessionStart refusal is ignored");
+  await h.userPrompt!("again");
+  assert.deepEqual(seen, ["SessionStart", "UserPromptSubmit", "UserPromptSubmit"], "only once per chat");
+  const ctx: HookExec = async (o) => (JSON.parse(o.stdin).hook_event_name === "SessionStart" ? result({ stdout: "project notes" }) : result());
+  const b = await new HookRunner(() => [start], ctx).forSession({ sessionId: "t" }).userPrompt!("hi");
+  assert.deepEqual(b, { context: "project notes" });
+});
+
+test("a hook gets the plugin's options in its environment", async () => {
+  let env: Record<string, string> = {};
+  const exec: HookExec = async (o) => ((env = o.env), result());
+  await new HookRunner(() => [hook({ env: { CLAUDE_PLUGIN_OPTION_KEY: "k" } })], exec).fire("PreToolUse", "run_command", {}, { sessionId: "s" });
+  assert.equal(env.CLAUDE_PLUGIN_OPTION_KEY, "k");
+  assert.equal(env.CLAUDE_PLUGIN_ROOT, "/p/acme");
+});

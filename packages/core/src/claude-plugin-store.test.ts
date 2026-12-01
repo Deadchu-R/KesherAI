@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { ClaudePluginStore, gitAddress, hooksHash, isCloneUrl, parseMarketplace, PluginError, pluginMcpId, type GitRun } from "./claude-plugin-store.js";
+import { ClaudePluginStore, fillUserConfig, gitAddress, hooksHash, isCloneUrl, parseMarketplace, PluginError, pluginMcpId, type GitRun } from "./claude-plugin-store.js";
 import { folder } from "./claude-plugin-fixtures.js";
 import type { McpServerConfig } from "./mcp.js";
 
@@ -262,4 +262,25 @@ test("userConfig: the form's values fill ${user_config.KEY} and the options env;
   assert.ok(!saved.includes("s3cret"), "the secret is not in the state file in the clear");
   await store.configure("acme", { port: 81 });
   assert.equal((await store.resolve(cfg)).env?.KEY, "s3cret", "a secret left out keeps what is saved");
+});
+
+test("userConfig in hook commands: safe values are pasted in, others only reach the command by the environment", async () => {
+  assert.equal(fillUserConfig("run ${user_config.a} ${user_config.b} ${user_config.c}", { a: "eu-1", b: "x; rm -rf /", c: ["p", "q"] }), "run eu-1 ${user_config.b} p,q");
+  assert.equal(fillUserConfig("${user_config.b}", { b: "a b&c" }, true), "a b&c");
+  const dir = await mkdtemp(join(tmpdir(), "kesher-cps-"));
+  const host = { upsert: async () => undefined, remove: async () => undefined };
+  const store = new ClaudePluginStore(dir, host, fakeGit({}).git, fetch, { seal: (t) => t, unseal: (t) => t });
+  const src = await folder(
+    plugin({
+      ".claude-plugin/plugin.json": JSON.stringify({ name: "acme", userConfig: { region: { type: "string", title: "Region" } } }),
+      "hooks/hooks.json": HOOKS("check --region ${user_config.region}"),
+    }),
+  );
+  const info = await store.installFolder(src);
+  await store.approveHooks("acme", info.hooksHash);
+  await store.configure("acme", { region: "il-1" });
+  const [h] = store.hookCommands();
+  assert.equal(h!.command, "check --region il-1");
+  assert.equal(h!.env?.CLAUDE_PLUGIN_OPTION_REGION, "il-1");
+  assert.equal((await store.list())[0]!.hooksHash, info.hooksHash, "the approval still fits: it is tied to the commands as written");
 });
