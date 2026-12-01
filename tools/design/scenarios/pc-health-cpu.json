@@ -66,15 +66,30 @@
               "enabled": true,
               "maxCpuPercent": 85,
               "maxCpuTemp": 90,
-              "resumeCpuTemp": 80
+              "resumeCpuTemp": 80,
+              "cpuTempAuto": false
+            },
+            "cpuLimits": {
+              "tjmax": 95,
+              "slowAt": 80,
+              "stopAt": 84,
+              "resumeAt": 75,
+              "source": "table"
             },
             "system": {
+              "ramUsed": 41231686042,
+              "ramTotal": 103079215104,
               "cpu": 34,
               "cpuTemp": 71
             },
-            "cpuStage": "ok"
-          }
-        },
+            "cpuStage": "ok",
+            "paused": false,
+            "cooling": false,
+            "waiting": 0,
+            "running": 0,
+            "lastActive": "2026-11-29T10:00:00Z"
+            }
+            },
         {
           "url": "**/api/cpu-temp",
           "json": {
