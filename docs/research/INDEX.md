@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261201-208 | Gemini research: Google Gemini app and Antigravity: what… | [r-20261201-208.md](r-20261201-208.md) |
 | r-20261201-203 | Gemini research: KesherAI models: smart split of one AI… | [r-20261201-203.md](r-20261201-203.md) |
 | r-20261201-197 | Gemini research: KesherAI design: a deep UI/UX research… | [r-20261201-197.md](r-20261201-197.md) |
 | r-20261201-189 | Gemini research: KesherAI future (platform): let any… | [r-20261201-189.md](r-20261201-189.md) |
