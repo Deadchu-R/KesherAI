@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261202-04 | Gemini research: What to research next (round 2, 2 Dec) — KesherAI is a local-first desktop AI hub (task inbox with many providers, lead/PM chat, research via G | [r-20261202-04.md](r-20261202-04.md) |
 | r-20261202-90 | Gemini research: M: Build a research-gap analyzer that scores roadmap categories by missing technical specs and ranks next research prompts. (done when: Analyze | [r-20261202-90.md](r-20261202-90.md) |
 | r-20261202-87 | Gemini research: What to research next (round 2, 2 Dec)… | [r-20261202-87.md](r-20261202-87.md) |
 | r-20261202-83 | Gemini research: Antigravity terms and ban risk, current… | [r-20261202-83.md](r-20261202-83.md) |
