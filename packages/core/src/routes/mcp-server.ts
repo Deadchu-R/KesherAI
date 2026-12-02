@@ -11,6 +11,10 @@ import { branding } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { modelTurnFor } from "../conversations.js";
 import { speechTools } from "../speech-tools.js";
+import { browserTools } from "../browser-bridge.js";
+import { healthItems, healthPrompt, readHealth } from "../pc-health.js";
+import { readerTools } from "../gemini-reader.js";
+import { adaptAgentTools, type McpBusTool } from "@kesher/shared";
 
 /**
  * KesherAI as an MCP server, so other AI apps (Claude Code, Claude Desktop,
@@ -237,19 +241,56 @@ function ownTools(s: KesherServices): Tool[] {
       },
     },
     {
-      name: "transcribe_audio",
-      description: "Turn an audio or video file on this computer into text with KesherAI's speech engine (whisper, on this computer). Give the file's full path.",
-      inputSchema: { type: "object", properties: { path: { type: "string", description: "Full path of the file." }, language: { type: "string" }, timestamps: { type: "boolean" } }, required: ["path"] },
-      annotations: { readOnlyHint: true },
-      async run(args) {
-        const path = String(args.path ?? "");
-        if (!isAbsolute(path)) throw new Error("Give the file's full path.");
-        const r = await speech.run(args, { extraRoots: [path] } as never);
-        return text(r.output);
-      },
-    },
-  ];
-}
+            name: "transcribe_audio",
+            description: "Turn an audio or video file on this computer into text with KesherAI's speech engine (whisper, on this computer). Give the file's full path.",
+            inputSchema: { type: "object", properties: { path: { type: "string", description: "Full path of the file." }, language: { type: "string" }, timestamps: { type: "boolean" } }, required: ["path"] },
+            annotations: { readOnlyHint: true },
+            async run(args) {
+              const path = String(args.path ?? "");
+              if (!isAbsolute(path)) throw new Error("Give the file's full path.");
+              const r = await speech.run(args, { extraRoots: [path] } as never);
+              return text(r.output);
+            },
+          },
+          // --- Unified in-process bus: internal modules exposed as standard MCP tools ---
+              ...browserTools(s.browser).map((t) => ({
+                name: t.spec.name,
+                description: t.spec.description ?? "",
+                inputSchema: (t.spec.inputSchema ?? { type: "object", properties: {} }) as Record<string, unknown>,
+                async run(args: Record<string, unknown>, signal: AbortSignal) {
+                  const ctx = { signal, recordChange: () => {} };
+                  const r = await t.run(args, ctx);
+                  const out = typeof r === "string" ? r : (r as { output?: string }).output ?? JSON.stringify(r);
+                  return text(out);
+                },
+              })),
+              ...(s.geminiReader
+                ? readerTools(s.geminiReader).map((t) => ({
+                    name: t.spec.name,
+                    description: t.spec.description ?? "",
+                    inputSchema: (t.spec.inputSchema ?? { type: "object", properties: {} }) as Record<string, unknown>,
+                    async run(args: Record<string, unknown>, signal: AbortSignal) {
+                      const ctx = { signal, recordChange: () => {} };
+                      const r = await t.run(args, ctx);
+                      const out = typeof r === "string" ? r : (r as { output?: string }).output ?? JSON.stringify(r);
+                      return text(out);
+                    },
+                  }))
+                : []),
+          {
+            name: "pc_health",
+            description: "Read the computer's health: storage, memory, battery, temperature, and what needs attention. Read only.",
+            inputSchema: { type: "object", properties: {} },
+            annotations: { readOnlyHint: true },
+            async run() {
+                            const reading = await readHealth({ dataRoot: s.paths.root, guard: s.guard.status(), agentsPaused: s.driveGuard?.paused === true });
+                            const items = healthItems(reading, false);
+                            const prompt = healthPrompt(reading, items, false);
+                            return text(prompt || "PC Health: everything looks fine.");
+                          },
+          },
+        ];
+      }
 
 const PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"];
 
