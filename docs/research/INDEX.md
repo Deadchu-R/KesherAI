@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261202-83 | Gemini research: Antigravity terms and ban risk, current… | [r-20261202-83.md](r-20261202-83.md) |
 | r-20261202-72 | Gemini research: Text overflow prevention and shared UI primitives for a dense bilingual (Hebrew RTL + English) React app used at 390px phone and 1280px desktop | [r-20261202-72.md](r-20261202-72.md) |
 | r-20261202-68 | Gemini research: KesherAI roadmap audit and research… | [r-20261202-68.md](r-20261202-68.md) |
 | r-20261202-64 | Gemini research: Text overflow prevention and shared UI… | [r-20261202-64.md](r-20261202-64.md) |
