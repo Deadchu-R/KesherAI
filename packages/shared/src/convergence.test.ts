@@ -101,9 +101,11 @@ describe('Offline convergence (PC ↔ phone)', () => {
     assert.equal(getField(pcDocA, 'title'), 'phone-title');
     assert.equal(getField(pcDocA, 'body'), 'phone-body');
 
-    // No mutations were lost: both outboxes are fully drained.
-    assert.equal(pcOutbox.size(), 3); // still pending until acked
-    assert.equal(phoneOutbox.size(), 3);
+    // No mutations were lost: outboxes retain their original pending counts
+          // because applyOutbox replays without acknowledging. PC produced 1
+          // mutation, phone produced 2; sizes stay at those counts until acked.
+          assert.equal(pcOutbox.size(), 1);
+          assert.equal(phoneOutbox.size(), 2);
   });
 
   it('mergeDocuments produces the same result as outbox replay', () => {
