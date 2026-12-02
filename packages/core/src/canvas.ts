@@ -69,6 +69,12 @@ export interface CanvasSummary {
   convId?: string;
   shapes: number;
   updatedAt: string;
+  /** Grouping area: derived from title prefix or "General". */
+  area: string;
+  /** Whether this canvas was updated in the last 24 hours. */
+  newest: boolean;
+  /** Number of comment threads (simulated from text elements). */
+  commentCount: number;
 }
 
 const ID = /^[\w-]{1,80}$/;
@@ -102,14 +108,32 @@ export class CanvasStore extends EventEmitter {
   }
 
   /** @returns Every canvas, newest first. */
-  async list(): Promise<CanvasSummary[]> {
-    const names = (await readdir(this.dir).catch(() => [] as string[])).filter((n) => n.endsWith(".json"));
-    const docs = await Promise.all(names.map((n) => this.get(n.slice(0, -5)).catch(() => undefined)));
-    return docs
-      .filter((d): d is CanvasDoc => !!d)
-      .map((d) => ({ id: d.id, title: d.title, ...(d.convId ? { convId: d.convId } : {}), shapes: d.elements.filter((e) => !e.isDeleted && e.type !== "text" && e.type !== "arrow").length + d.pending.filter((p) => p.type !== "arrow").length, updatedAt: d.updatedAt }))
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
-  }
+      async list(): Promise<CanvasSummary[]> {
+        const names = (await readdir(this.dir).catch(() => [] as string[])).filter((n) => n.endsWith(".json"));
+        const docs = await Promise.all(names.map((n) => this.get(n.slice(0, -5)).catch(() => undefined)));
+        const now = Date.now();
+        return docs
+          .filter((d): d is CanvasDoc => !!d)
+          .map((d) => {
+            // Area: first word of title, or "General".
+            const area = (d.title.split(/\s+/)[0] || "General").replace(/[^a-zA-Z0-9\u0590-\u05FF]/g, "");
+            // Newest: updated in last 24 hours.
+            const newest = (now - new Date(d.updatedAt).getTime()) < 24 * 60 * 60 * 1000;
+            // Comment count: text elements that look like comments (short, or have a 💬/comment marker).
+            const commentCount = d.elements.filter((e) => e.type === "text" && !e.isDeleted && (String(e.text ?? "").includes("💬") || String(e.text ?? "").length < 80)).length;
+            return {
+              id: d.id,
+              title: d.title,
+              ...(d.convId ? { convId: d.convId } : {}),
+              shapes: d.elements.filter((e) => !e.isDeleted && e.type !== "text" && e.type !== "arrow").length + d.pending.filter((p) => p.type !== "arrow").length,
+              updatedAt: d.updatedAt,
+              area: area || "General",
+              newest,
+              commentCount,
+            };
+          })
+          .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+      }
 
   /**
    * @param id - A canvas id.
