@@ -334,6 +334,11 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
         if (typeof o.enabled === "boolean") gc.enabled = o.enabled;
         if (typeof o.takeHeavy === "boolean") gc.takeHeavy = o.takeHeavy;
         if (typeof o.goodHoursOnly === "boolean") gc.goodHoursOnly = o.goodHoursOnly;
+        if (o.parallel !== undefined) {
+          const n = Number(o.parallel);
+          if (!Number.isInteger(n) || n < 1 || n > 5) throw new Error("GhostCLI tasks at once must be 1–5.");
+          gc.parallel = n;
+        }
         if (o.hours !== undefined) {
           const list = Array.isArray(o.hours) ? o.hours.map(Number) : [];
           if (list.length > 8 || list.some((n) => !Number.isInteger(n) || n < 0 || n > 7)) throw new Error("GhostCLI hours are bands 0–7.");

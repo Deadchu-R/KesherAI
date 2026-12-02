@@ -323,6 +323,8 @@ export const KesherConfigSchema = z.object({
           takeHeavy: z.boolean().optional(),
           // Run only in the 3-hour bands where it works well (learned, or the manual `hours`); off = every hour.
           goodHoursOnly: z.boolean().default(true),
+          // Tasks that run at once, each in its own worktree (1–5).
+          parallel: z.number().int().min(1).max(5).default(3),
           hours: z.array(z.number().int().min(0).max(7)).max(8).optional(),
         })
         .prefault({}),

@@ -384,6 +384,50 @@ export function isQuotaError(msg: string): boolean {
 }
 
 /**
+ * Whether a model's error says too many requests ran at once (Z.AI's "concurrent limit": one request at a time), not
+ * that a quota is used up. Checked before {@link isQuotaError}, which also matches its 429.
+ *
+ * @param msg - The error text.
+ */
+export function isConcurrencyError(msg: string): boolean {
+  return /concurren|too many (requests )?(at once|in parallel|simultaneous)|parallel (request|limit)|simultaneous (request|limit)|at the same time|one request at a time/i.test(msg);
+}
+
+/** The class of a GhostCLI run's error, for the support log: "" (none), stopped, concurrency, quota, server or other. */
+export function ghostcliErrorClass(error: string, stopped: boolean): GhostcliRunLog["errorClass"] {
+  if (stopped) return "stopped";
+  if (!error) return "";
+  if (isConcurrencyError(error)) return "concurrency";
+  if (isQuotaError(error)) return "quota";
+  return /\b(5\d\d)\b|bad gateway|timeout|timed out|unavailable|ECONNRESET|overloaded/i.test(error) ? "server" : "other";
+}
+
+/** One GhostCLI run in the support log: when it started and ended, the model, how it ended and the error's class. */
+export interface GhostcliRunLog {
+  id: string;
+  startedAt: number;
+  endedAt: number;
+  model: string;
+  outcome: string;
+  errorClass: "" | "stopped" | "concurrency" | "quota" | "server" | "other";
+  /** The lanes allowed when it started. */
+  lanes: number;
+}
+
+/**
+ * The GhostCLI lanes that may run now: the setting (1–5), or 1 while the hour after a "too many at once" answer lasts.
+ *
+ * @param parallel - The `ghostcli.parallel` setting (absent: 3).
+ * @param serialUntil - End of the one-at-a-time hour (ms), 0 when none.
+ * @param now - The clock (ms).
+ */
+export function ghostcliLanes(parallel: number | undefined, serialUntil: number, now: number): number {
+  if (serialUntil > now) return 1;
+  const n = Math.round(Number(parallel ?? 3));
+  return Number.isFinite(n) ? Math.min(5, Math.max(1, n)) : 3;
+}
+
+/**
  * The title of the ask after a task ended ("Done: X. Next in line: Y — Start?"), at most 160 characters: each title is
  * cut so the sentence always fits.
  *
@@ -476,7 +520,16 @@ export class TaskInbox {
   private opencodeStop?: { id: string; ctl: AbortController; why?: "stop" | StopReason };
   /** The GhostCLI loop (one task at a time, beside OpenCode Go's: another service) and the stop for its running task. */
   private ghostcliRun?: Promise<void>;
-  private ghostcliStop?: { id: string; ctl: AbortController; why?: "stop" | StopReason };
+  /** The running GhostCLI tasks' stops, by task id (each lane has its own; nothing is shared between lanes). */
+  private readonly ghostcliStops = new Map<string, { id: string; ctl: AbortController; why?: "stop" | StopReason }>();
+  /** Task ids a GhostCLI lane has taken and not finished (a task never starts twice). */
+  private readonly ghostcliActive = new Set<string>();
+  /** Wakes the GhostCLI loop when a task is queued while it waits for a free lane. */
+  private ghostcliWake?: () => void;
+  /** After a "too many at once" answer: until when GhostCLI runs one task at a time (ms). */
+  private ghostcliSerialUntil = 0;
+  /** The last GhostCLI runs (start, end, model, outcome, error class) for a support report; the last 100. */
+  private readonly ghostcliRunLog: GhostcliRunLog[] = [];
   /** The Gemini code loop (one task at a time, beside the other services') and the stop for its running task. */
   private geminiCodeRun?: Promise<void>;
   private geminiCodeStop?: { id: string; ctl: AbortController; why?: "stop" | StopReason };
@@ -1573,7 +1626,7 @@ export class TaskInbox {
       this.claudeStop.why = "stop";
       this.claudeStop.ctl.abort();
     }
-    for (const r of [this.opencodeStop, this.ghostcliStop, this.geminiCodeStop]) {
+    for (const r of [this.opencodeStop, ...this.ghostcliStops.values(), this.geminiCodeStop]) {
       if (!r) continue;
       r.why = "stop";
       r.ctl.abort();
@@ -2153,7 +2206,7 @@ export class TaskInbox {
     await this.save();
     this.d.notify(gh ? "👻 Research started (GhostCLI)" : "✦ Research started (free Gemini)", `${t.id}: ${t.title}`);
     const stop = new AbortController();
-    if (gh) this.ghostcliStop = { id: t.id, ctl: stop };
+    if (gh) this.ghostcliStops.set(t.id, { id: t.id, ctl: stop });
     else this.geminiStop = stop;
     // A research run has no steps or files to watch: only the safety ceiling stops it.
     const timer = setTimeout(() => stop.abort(), limitsFor(t.maxMinutes, this.s).ceilingMs);
@@ -2215,7 +2268,7 @@ export class TaskInbox {
       }
     } finally {
       clearTimeout(timer);
-      if (gh) this.ghostcliStop = undefined;
+      if (gh) this.ghostcliStops.delete(t.id);
       else this.geminiStop = undefined;
     }
     // Gemini out of quota or busy: an automatic research task goes on GhostCLI when it may (no sensitive content).
@@ -2311,13 +2364,15 @@ export class TaskInbox {
   }
 
   /**
-   * Runs the GhostCLI code tasks by themselves, one at a time, beside OpenCode Go's (another service): the same coding
+   * Runs the GhostCLI tasks by themselves, up to `ghostcli.parallel` at once ({@link ghostcliLanes}), beside OpenCode Go's (another service): the same coding
    * agent, its own on/off, daily cap, model order and 429 cooldowns. A task waits with a note while GhostCLI is off, has
    * no key or is at today's cap.
    *
    * @returns Resolves when no task is left to run now.
    */
   pumpGhostcli(): Promise<void> {
+    // A loop that already runs (all its lanes busy) is woken to look for the new task.
+    if (this.ghostcliRun) this.ghostcliWake?.();
     this.ghostcliRun ??= this.doGhostcli().finally(() => {
       this.ghostcliRun = undefined;
     });
@@ -2362,17 +2417,41 @@ export class TaskInbox {
     }
   }
 
+  /** How many GhostCLI tasks may start now: the setting, or 1 for an hour after a "too many at once" answer. */
+  private ghostcliLaneCount(): number {
+    return ghostcliLanes(this.gc.parallel, this.ghostcliSerialUntil, this.now());
+  }
+
+  /** The last GhostCLI runs, newest last (support report). */
+  ghostcliRuns(): readonly GhostcliRunLog[] {
+    return this.ghostcliRunLog;
+  }
+
   private async doGhostcli(): Promise<void> {
     await this.load();
     const s = this.s;
     if (!s.enabled || s.paused || !s.repo) return;
     const tried = new TryCounter(MAX_TRIES_PER_PASS); // a few tries per task per pass (see doOpencode)
+    const lanes = new Set<Promise<void>>();
+    let blocked = false;
     for (;;) {
+      if (blocked) break;
+      // Every lane is busy: wait for one to end, or for a new task to be queued.
+      if (lanes.size >= this.ghostcliLaneCount()) {
+        await Promise.race([...lanes, new Promise<void>((r) => void (this.ghostcliWake = r))]);
+        this.ghostcliWake = undefined;
+        continue;
+      }
       if (this.dc.on) await this.refreshOrder().catch(() => undefined);
-      const t = this.pickNext((x) => x.runBy === "ghostcli" && (x.status === "waiting" || x.status === "deferred-quota") && !(x.status === "deferred-quota" && (x.retryAt ?? 0) > this.now()) && !tried.spent(x.id));
-      if (!t) return;
+      const t = this.pickNext((x) => x.runBy === "ghostcli" && !this.ghostcliActive.has(x.id) && (x.status === "waiting" || x.status === "deferred-quota") && !(x.status === "deferred-quota" && (x.retryAt ?? 0) > this.now()) && !tried.spent(x.id));
+      if (!t) {
+        if (!lanes.size) return;
+        await Promise.race([...lanes, new Promise<void>((r) => void (this.ghostcliWake = r))]);
+        this.ghostcliWake = undefined;
+        continue;
+      }
       tried.add(t.id);
-      if (await this.drainNote(t)) return;
+      if (await this.drainNote(t)) break;
       const no = this.ghostcliBlocked() ?? (t.kind === "research" && !this.d.research?.viaModel ? "GhostCLI research is not available here." : undefined);
       if (no) {
         if (t.note !== no) {
@@ -2380,11 +2459,24 @@ export class TaskInbox {
           await this.save();
         }
         await this.quotaFailover().catch(() => undefined);
-        return;
+        blocked = true;
+        continue;
       }
-      if (t.kind === "research") await this.runGhostcliResearch(t, this.d.coder!);
-      else await this.runOpencode(t, this.d.coder!);
+      // The task is taken here, before its lane starts: nothing else can pick it again.
+      this.ghostcliActive.add(t.id);
+      const lane: Promise<void> = (async () => {
+        try {
+          if (t.kind === "research") await this.runGhostcliResearch(t, this.d.coder!);
+          else await this.runOpencode(t, this.d.coder!);
+        } catch {
+          // a failing lane ends its own task; the others go on
+        } finally {
+          this.ghostcliActive.delete(t.id);
+        }
+      })().finally(() => void lanes.delete(lane));
+      lanes.add(lane);
     }
+    await Promise.all(lanes);
   }
 
   /**
@@ -2587,7 +2679,7 @@ export class TaskInbox {
     this.d.notify(`${icon} ${lane} התחיל משימה`, `${t.title} · ${opencodeModelName(model)}`, { path: `#/task-inbox/${t.id}` });
     if (existsSync(join(wt.path, "pnpm-lock.yaml"))) await this.d.run(wt.path, ["pnpm", "install", "--frozen-lockfile", "--prefer-offline", "--ignore-scripts"], 10 * 60_000).catch(() => undefined);
     const run: { id: string; ctl: AbortController; why?: "stop" | StopReason } = { id: t.id, ctl: new AbortController() };
-    if (gh) this.ghostcliStop = run;
+    if (gh) this.ghostcliStops.set(t.id, run);
     else if (gem) this.geminiCodeStop = run;
     else this.opencodeStop = run;
     // No wall-clock kill: the guard stops a run that makes no progress, repeats itself or spends its request budget; the
@@ -2607,6 +2699,10 @@ export class TaskInbox {
     let text = "";
     let error = "";
     const tried: string[] = [];
+    const runStart = this.now();
+    const lanesAtStart = this.ghostcliLaneCount();
+    // A GhostCLI answer of "too many at once": the lanes drop to 1 for an hour and this task goes again.
+    let concurrent = false;
     // Every free model failed or is cooling and no paid one may run (cap reached): the task waits instead of failing.
     let exhausted = false;
     try {
@@ -2659,6 +2755,11 @@ export class TaskInbox {
         } catch (e) {
           error = (e as Error).message || String(e);
           const quota = isQuotaError(error);
+          if (gh && !run.why && isConcurrencyError(error)) {
+            concurrent = true;
+            this.ghostcliSerialUntil = this.now() + 60 * 60_000;
+            break;
+          }
           // The relay's trial report: a failed attempt, or a "too many requests" answer (is "unlimited" real?).
           if (relayProviderOf(model)) {
             this.noteRelay({ at: this.now(), id: t.id, model, status: quota ? "rate-limited" : "failed", ms: this.now() - attemptAt });
@@ -2711,7 +2812,7 @@ export class TaskInbox {
       }
     } finally {
       end();
-      if (gh) this.ghostcliStop = undefined;
+      if (gh) this.ghostcliStops.delete(t.id);
       else if (gem) this.geminiCodeStop = undefined;
       else this.opencodeStop = undefined;
     }
@@ -2726,6 +2827,17 @@ export class TaskInbox {
     const until = limited ? (exhausted || gh || gem ? (cools.length ? Math.min(...cools) : nextUtcMidnight(this.now())) : this.ocToday().modelUntil?.[model]) : undefined;
     const why = exhausted && limited && !gh && !gem ? `No free model could do it (${opencodeModelName(model)}: ${error.slice(0, 120)}) and today's paid limit is reached: it goes again by itself at ${new Date(until ?? this.now()).toISOString()} or when a free model is open.` : limited ? `${lane} limit reached until ${new Date(until ?? this.now()).toISOString()} (${opencodeModelName(model)}).` : run.why === "stop" ? USER_STOP : run.why ? this.stopText(t, run.why) : error ? `${lane} failed: ${error.slice(0, 300)}` : "";
     await this.finish(t, wt.path, baseSha, repo, !error && !run.why, why, limited ? "deferred-quota" : undefined);
+    if (gh) {
+      this.ghostcliRunLog.push({ id: t.id, startedAt: runStart, endedAt: this.now(), model, outcome: concurrent ? "retry" : t.status, errorClass: ghostcliErrorClass(error, run.why === "stop"), lanes: lanesAtStart });
+      this.ghostcliRunLog.splice(0, Math.max(0, this.ghostcliRunLog.length - 100));
+    }
+    if (concurrent) {
+      // Not a failure of the task: it waits and goes again while GhostCLI runs one task at a time.
+      Object.assign(t, { status: "waiting" as InboxStatus, note: "GhostCLI said too many requests at once: one task at a time for an hour; this task goes again." });
+      for (const k of ["endedAt", "retryAt"] as const) delete t[k];
+      await this.save();
+      return;
+    }
     // GhostCLI's put-off task goes again by itself when its first model is back (doGhostcli skips it until then).
     if ((gh || gem) && t.status === "deferred-quota" && until) {
       t.retryAt = until;
@@ -3971,8 +4083,8 @@ export class TaskInbox {
       await this.geminiCodeRun;
       return true;
     }
-    const gc = this.ghostcliStop;
-    if (gc?.id === id) {
+    const gc = this.ghostcliStops.get(id);
+    if (gc) {
       gc.why = "stop";
       gc.ctl.abort();
       await this.ghostcliRun;
