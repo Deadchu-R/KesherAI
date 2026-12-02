@@ -60,11 +60,30 @@ test("hot card holds new work until it cools; pause holds it too", async () => {
   assert.equal(guard.status().running, 0);
 });
 
-test("an idle model is unloaded and comes back by itself on the next request", async () => {
-  let loaded = true;
-  let reloads = 0;
-  const cfg: GuardConfig = { ...NO_CPU, unloadAfterMinutes: 1 };
-  const guard = new GpuGuard(() => cfg, async () => { throw new Error("no nvidia-smi"); });
+test("lastHoldReason remembers why work was held, even after the guard resumes", async () => {
+    let temp = 90;
+    const cfg: GuardConfig = { ...NO_CPU, unloadAfterMinutes: 0 };
+    const guard = new GpuGuard(() => cfg, async () => `0, RTX, ${temp}, 50, 1000, 24000, 200, 350`);
+    assert.equal(guard.status().lastHoldReason, undefined, "nothing before the first hold");
+    await guard.check();
+    assert.match(guard.status().lastHoldReason ?? "", /graphics card is hot/, "cooling reason captured");
+    temp = 70;
+    await guard.check();
+    assert.equal(guard.status().cooling, false, "resumed");
+    assert.match(guard.status().lastHoldReason ?? "", /graphics card is hot/, "reason stays after resume");
+    guard.setPaused(true);
+    await guard.check();
+    assert.match(guard.status().lastHoldReason ?? "", /user paused/, "pause replaces the previous reason");
+    guard.setPaused(false);
+    await guard.check();
+    assert.match(guard.status().lastHoldReason ?? "", /user paused/, "pause reason stays after unpause");
+  });
+
+  test("an idle model is unloaded and comes back by itself on the next request", async () => {
+    let loaded = true;
+    let reloads = 0;
+    const cfg: GuardConfig = { ...NO_CPU, unloadAfterMinutes: 1 };
+    const guard = new GpuGuard(() => cfg, async () => { throw new Error("no nvidia-smi"); });
   guard.add({ name: "chat model", providers: ["llamacpp"], loaded: () => loaded, unload: async () => void (loaded = false), reload: async () => void ((loaded = true), reloads++), pids: () => [] });
   await guard.check();
   assert.equal(loaded, true, "used recently: stays");

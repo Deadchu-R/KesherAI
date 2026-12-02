@@ -261,8 +261,14 @@ export interface GuardStatus {
   /** What was unloaded last, and when. */
   lastUnload?: { what: string; at: string };
   /** Free-for-Play state (play-standby.ts), present while a game plays and the setting is on. */
-  standby?: StandbyStatus;
-}
+      standby?: StandbyStatus;
+      /**
+       * Why new local work was last held (graphics card hot, processor hot, memory, user paused, Play). Stays set until
+       * the next hold replaces it, so the Health page and the phone can show "paused: hot" even after the guard resumed.
+       * Undefined before the first hold.
+       */
+      lastHoldReason?: string;
+    }
 
 /** Where the "free the graphics card while the game plays" feature stands (shown in Models, the model chip and the chat). */
 export interface StandbyStatus {
@@ -375,9 +381,13 @@ export class GpuGuard {
   /** Called when the last local work ends, so PlayStandby can unload right after a running turn. */
   onIdle?: () => void;
   private cooling = false;
-  private sys: SystemReading = { ramUsed: 0, ramTotal: totalmem(), cpu: 0 };
-  private sysHold?: string;
-  private stage: CpuStage = "ok";
+      private sys: SystemReading = { ramUsed: 0, ramTotal: totalmem(), cpu: 0 };
+      private sysHold?: string;
+      /** Why work is held now, or undefined when it is not. Updated every check; the last non-undefined value becomes {@link GuardStatus.lastHoldReason}. */
+      private currentHold?: string;
+      /** The most recent hold reason, kept so the UI can show "paused: hot" after the guard resumed. */
+      private lastHold?: string;
+      private stage: CpuStage = "ok";
   /** Told the processor stage at every check (the CPU models slow down, then pause; server wiring). */
   onCpuStage?: (stage: CpuStage) => void;
   private cpuSamples: number[] = [];
@@ -511,24 +521,40 @@ export class GpuGuard {
       }
     }
     const was = this.cooling;
-    this.cooling = cfg.enabled && shouldCool(this.cards, cfg, was);
-    if (this.cooling && !was) {
-      const hot = this.cards.reduce((a, b) => (b.temp > a.temp ? b : a));
-      this.notify(`${hot.name} reached ${hot.temp} °C — new work waits until it cools to ${cfg.resumeTemp} °C.`);
-    }
-    if (!this.cooling && was) this.release();
+          this.cooling = cfg.enabled && shouldCool(this.cards, cfg, was);
+          if (this.cooling && !was) {
+            const hot = this.cards.reduce((a, b) => (b.temp > a.temp ? b : a));
+            this.notify(`${hot.name} reached ${hot.temp} °C — new work waits until it cools to ${cfg.resumeTemp} °C.`);
+          }
+          if (!this.cooling && was) this.release();
 
-    // The computer itself: memory, processor, processor temperature.
-    const sysCfg = withAutoCpuTemp(cfg, this.limits);
-    await this.readSystem(sysCfg).catch(() => undefined);
-    const hadSys = this.sysHold;
-    this.sysHold = cfg.enabled ? systemHold(this.sys, sysCfg, hadSys) : undefined;
-    if (this.sysHold && !hadSys) {
-      this.notify(`New local work waits: ${this.sysHold}.`);
-      // Short of memory: free what nobody is using.
-      if (/memory/.test(this.sysHold) && this.running === 0) await this.freeNow();
-    }
-    if (!this.sysHold && hadSys) this.release();
+          // The computer itself: memory, processor, processor temperature.
+          const sysCfg = withAutoCpuTemp(cfg, this.limits);
+          await this.readSystem(sysCfg).catch(() => undefined);
+          const hadSys = this.sysHold;
+          this.sysHold = cfg.enabled ? systemHold(this.sys, sysCfg, hadSys) : undefined;
+          if (this.sysHold && !hadSys) {
+            this.notify(`New local work waits: ${this.sysHold}.`);
+            // Short of memory: free what nobody is using.
+            if (/memory/.test(this.sysHold) && this.running === 0) await this.freeNow();
+          }
+          if (!this.sysHold && hadSys) this.release();
+
+          // Why work is held right now: graphics card hot, computer (memory / processor / its temperature), user paused,
+          // Play, or full game mode. The most recent non-undefined value stays as {@link GuardStatus.lastHoldReason} so the
+          // Health page and the phone can show "paused: hot" even after the guard resumed.
+          this.currentHold = this.cooling
+            ? `graphics card is hot (resume at ${cfg.resumeTemp} °C)`
+            : this.sysHold
+              ? this.sysHold
+              : this.paused
+                ? "user paused local work"
+                : this.playHold
+                  ? "a game is playing (Play)"
+                  : this.gameHold
+                    ? "full game mode is on"
+                    : undefined;
+          if (this.currentHold) this.lastHold = this.currentHold;
     this.stage = cfg.enabled ? cpuStage(this.sys, sysCfg, this.stage) : "ok";
     this.onCpuStage?.(this.stage);
 
@@ -773,6 +799,7 @@ export class GpuGuard {
       lastActive: new Date(this.lastActive).toISOString(),
       ...(this.lastUnload ? { lastUnload: this.lastUnload } : {}),
       ...(this.playStatus?.() ? { standby: this.playStatus() as StandbyStatus } : {}),
-    };
-  }
-}
+       ...(this.lastHold ? { lastHoldReason: this.lastHold } : {}),
+       };
+       }
+      }
