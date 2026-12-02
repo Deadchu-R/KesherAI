@@ -6,6 +6,9 @@ The running list of what is being worked on, what is next and what waits on Roee
 every task (and tells Roee in the chat what changed). Status: ✅ done · 🔨 in progress · ⬜ next · 👤 waits on Roee.
 Longer-term plans are in [FUTURE_FEATURES.md](FUTURE_FEATURES.md); research in [RESEARCH_LOG.md](RESEARCH_LOG.md).
 
+## Kokoro Hebrew voice (X-21, 02.12)
+- 🔨 Kokoro Hebrew voice: added `kokoro` to `HEBREW_TTS_ENGINES` and `KOKORO_HEBREW_REPO` / `KOKORO_HEBREW_GB` constants in `packages/core/src/hebrew-tts.ts`; updated English and Hebrew `ttsLocalOffer` strings in `apps/web/src/i18n.ts` to mention Kokoro Hebrew with non-commercial license (off by default). Left: worker implementation (phonikud ONNX + avris/kokoro-hebrew-saspeech, websocket streaming), Settings UI toggle with license notice, node:test next to the code, phone check of a Hebrew sentence.
+
 ## E2E flakiness (28.11)
 - ✅ (28.11) e2e flakiness: the first answer is held by the fake model (`arm()`/`release()`) so the live line and the queue are seen on any machine, every element wait has a 3x ceiling (`T()`), the fixed 1.5 s sleeps wait on the page instead, and a 502 from `/api/hub/` (no internet) is a note, not a failure. Ran 3 times in a row.
 
