@@ -59,11 +59,20 @@ export function filterProposals(items: readonly Proposal[], show: "open" | "deci
 const phoneNow = () => typeof matchMedia === "function" && matchMedia("(max-width: 760px)").matches;
 
 /** The live preview: the sanitized page in a frame with no permissions (no scripts, no same origin) and a CSP that loads nothing. */
-export function SandboxPreview({ id, width }: { id: string; width: number }) {
+export function SandboxPreview({ id, width, scale }: { id: string; width: number; scale?: number }) {
   const [html, setHtml] = useState<string | null>(null);
   useEffect(() => void api<{ html: string }>(`/api/design-proposals/${encodeURIComponent(id)}/page`).then((r) => setHtml(r.html), () => setHtml("")), [id]);
   if (html === null) return <p className="muted small">{L("טוען…", "Loading…")}</p>;
   if (!html) return <p className="muted small">{L("הדף לא נמצא.", "Page not found.")}</p>;
+  if (scale !== undefined) {
+    // Fixed-width page scaled to fit: the box has the scaled size, the frame keeps its real width and scrolls inside.
+    return (
+      <div className="gdesign-scaled" dir="ltr" style={{ width: Math.round(width * scale) }}>
+        <iframe className="gdesign-frame" title={L("תצוגה מקדימה", "Preview")} sandbox="" referrerPolicy="no-referrer" srcDoc={html}
+          style={{ width, height: `calc(60vh / ${scale})`, transform: `scale(${scale})`, transformOrigin: "top left" }} />
+      </div>
+    );
+  }
   return <iframe className="gdesign-frame" title={L("תצוגה מקדימה", "Preview")} sandbox="" referrerPolicy="no-referrer" srcDoc={html} style={{ width: `min(100%, ${width}px)` }} />;
 }
 

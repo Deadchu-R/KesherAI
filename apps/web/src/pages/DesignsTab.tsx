@@ -5,8 +5,8 @@
  * approved ones waiting for the nightly 21:00 / ~10:00 design-doc update. Plus the public index of every screen.
  * Every button is a direct API call (routes/design-proposals.ts), never a chat message; the same page is in the chat.
  */
-import { useEffect, useState } from "react";
-import { DESIGN_INDEX_URL, designBucket, EXECUTOR_NAMES, manualDesignPrompt, nextProposalState, proposalOpenLabel, type DesignProposalAction, type InboxTaskView } from "@kesher/shared";
+import { useEffect, useRef, useState } from "react";
+import { DESIGN_INDEX_URL, defaultProposalViewport, designBucket, EXECUTOR_NAMES, manualDesignPrompt, nextProposalState, PROPOSAL_VIEWPORT_WIDTH, proposalOpenLabel, proposalPreviewScale, type ProposalViewport, type DesignProposalAction, type InboxTaskView } from "@kesher/shared";
 import { api, withToken } from "../api";
 import { getLocale } from "../i18n";
 import { clipboardWrite } from "../clipboard";
@@ -27,21 +27,53 @@ export function useDesignProposals(): { items: Proposal[] | null; reload: () => 
   return { items, reload };
 }
 
-/** The proposal's preview in a closable sheet (Escape or a tap outside closes it). */
+/** The proposal's preview in a closable sheet (Escape or a tap outside closes it), with a phone/desktop switch and the design context. */
 function ProposalSheet({ p, onClose }: { p: Proposal; onClose: () => void }) {
+  const [vp, setVp] = useState<ProposalViewport>(() => defaultProposalViewport(window.innerWidth));
+  const [notesOpen, setNotesOpen] = useState(() => window.innerWidth > 760);
+  const [avail, setAvail] = useState(0);
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
   }, [onClose]);
+  // The width the preview may use; the desktop page is scaled down to it.
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const read = () => setAvail(el.clientWidth);
+    read();
+    if (typeof ResizeObserver !== "function") return;
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const width = PROPOSAL_VIEWPORT_WIDTH[vp];
+  const scale = proposalPreviewScale(avail, width);
   return (
     <div className="fl-sheet-bg" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="fl-sheet dtab-sheet" role="dialog" aria-modal="true" aria-label={p.title} dir="auto">
+      <div className={`fl-sheet dtab-sheet${vp === "desktop" ? " dtab-sheet-wide" : ""}`} role="dialog" aria-modal="true" aria-label={p.title} dir="auto">
         <div className="row">
           <h2 className="grow" dir="auto">{p.title}</h2>
           <button type="button" className="ghost" aria-label={L("סגור", "Close")} onClick={onClose} autoFocus>✕</button>
         </div>
-        <SandboxPreview id={p.id} width={390} />
+        <div className="row wrap dtab-vp" role="group" aria-label={L("רוחב התצוגה", "Preview width")}>
+          <button type="button" aria-pressed={vp === "phone"} className={vp === "phone" ? "on" : ""} onClick={() => setVp("phone")}>📱 {L("טלפון", "Phone")}</button>
+          <button type="button" aria-pressed={vp === "desktop"} className={vp === "desktop" ? "on" : ""} onClick={() => setVp("desktop")}>🖥️ {L("דסקטופ", "Desktop")}</button>
+        </div>
+        <div ref={box} className="dtab-preview">
+          <SandboxPreview id={p.id} width={width} scale={scale} />
+        </div>
+        <span className="small muted" dir="auto">{L("מסך", "Screen")}: {p.screen} · {p.kind === "change" ? L("שינוי", "Change") : L("חדש", "New")}</span>
+        {p.notes && (
+          <div className="stack">
+            <button type="button" className="dtab-notes-btn" aria-expanded={notesOpen} aria-controls="dtab-notes" onClick={() => setNotesOpen((o) => !o)}>
+              📝 {L("הקשר: מה עוצב", "Context: what was designed")} {notesOpen ? "▴" : "▾"}
+            </button>
+            {notesOpen && <p id="dtab-notes" className="small dtab-notes" dir="auto">{p.notes}</p>}
+          </div>
+        )}
       </div>
     </div>
   );

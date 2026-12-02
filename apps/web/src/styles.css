@@ -5593,3 +5593,9 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .dtab-thumb-btn { padding: 0; border: 0; background: none; min-width: 44px; min-height: 44px; flex: none; cursor: pointer; border-radius: var(--radius-sm); }
 .dtab-title { text-align: start; min-height: 44px; }
 .dtab-sheet { width: min(430px, 100%); }
+.dtab-sheet.dtab-sheet-wide { width: min(1100px, 100%); }
+.dtab-vp button, .dtab-notes-btn { min-height: 44px; min-width: 44px; }
+.dtab-vp button.on { border-color: var(--accent); }
+.dtab-preview { overflow: hidden; }
+.gdesign-scaled { height: 60vh; overflow: hidden; margin-inline: auto; }
+.dtab-notes { white-space: pre-wrap; margin: 0; }

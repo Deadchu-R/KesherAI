@@ -98,3 +98,29 @@ export function proposalOpenLabel(title: string, he: boolean): string {
   const t = title.trim();
   return he ? `פתח הצעה${t ? `: ${t}` : ""}` : `Open proposal${t ? `: ${t}` : ""}`;
 }
+
+/** The two preview widths of a proposal sheet. */
+export type ProposalViewport = "phone" | "desktop";
+
+/** Width of the phone and desktop previews, in CSS pixels. */
+export const PROPOSAL_VIEWPORT_WIDTH: Record<ProposalViewport, number> = { phone: 390, desktop: 1280 };
+
+/**
+ * The viewport a proposal sheet opens with: phone on a narrow screen (up to 760 px, the pages' own breakpoint), desktop otherwise.
+ *
+ * @param screenWidth - The viewer's width in CSS pixels.
+ */
+export function defaultProposalViewport(screenWidth: number): ProposalViewport {
+  return screenWidth <= 760 ? "phone" : "desktop";
+}
+
+/**
+ * The scale that fits a preview of `frameWidth` px into `available` px (never above 1, never below 0.1; 1 when unknown).
+ *
+ * @param available - The width of the area that holds the preview.
+ * @param frameWidth - The preview's own width (390 or 1280).
+ */
+export function proposalPreviewScale(available: number, frameWidth: number): number {
+  if (!(available > 0) || !(frameWidth > 0)) return 1;
+  return Math.min(1, Math.max(0.1, available / frameWidth));
+}

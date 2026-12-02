@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { designBucket, designTabCount, designTaskGoal, isDesignTask, nextProposalState, proposalOpenLabel } from "./design-tab.js";
+import { designBucket, designTabCount, designTaskGoal, isDesignTask, nextProposalState, proposalOpenLabel, defaultProposalViewport, proposalPreviewScale } from "./design-tab.js";
 
 test("the classifier marks board and mockup tasks as design, not code tasks", () => {
   assert.equal(isDesignTask({ title: "Design board for the agents page", goal: "x" }), true);
@@ -34,4 +34,15 @@ test("buckets, count chip and task goal", () => {
 test("the thumbnail button is named after its proposal", () => {
   assert.equal(proposalOpenLabel(" Home ", false), "Open proposal: Home");
   assert.equal(proposalOpenLabel("", true), "פתח הצעה");
+});
+
+test("proposal sheet: default viewport and preview scale", () => {
+  assert.equal(defaultProposalViewport(390), "phone");
+  assert.equal(defaultProposalViewport(760), "phone");
+  assert.equal(defaultProposalViewport(1280), "desktop");
+  assert.equal(proposalPreviewScale(640, 1280), 0.5);
+  assert.equal(proposalPreviewScale(2000, 1280), 1);
+  assert.equal(proposalPreviewScale(10, 1280), 0.1);
+  assert.equal(proposalPreviewScale(0, 1280), 1);
+  assert.equal(proposalPreviewScale(Number.NaN, 390), 1);
 });
