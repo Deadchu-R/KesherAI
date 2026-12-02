@@ -8,6 +8,7 @@ import type { InboxModel } from "./inbox-models.js";
 import type { AgentLabel } from "./agent-label.js";
 import { freeTierTrains } from "./training-risk.js";
 import type { ClaudeSettings, ClaudeState } from "./claude-code.js";
+import type { InboxCounts } from "./inbox-counts.js";
 
 /**
  * Who does a task: `auto` resolves by the routing table (see `routeTask` in packages/core/src/task-inbox.ts).
@@ -1097,6 +1098,8 @@ export interface InboxState {
   settings: InboxSettings;
   today: { date: string; used: number };
   tasks: InboxTaskView[];
+  /** The numbers on the page's tabs and category chips (inbox-counts.ts); added by the light payload. */
+  counts?: InboxCounts;
   busy: InboxBusy;
   lastFetch?: number;
   lastError?: string;

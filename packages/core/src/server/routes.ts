@@ -265,7 +265,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await editorUploadRoutes(app, async (id) => { const c = await services.library.getConversation(id); return c ? services.conversations.workspaceOf(c) : undefined; });
   await helperRoutes(app, services);
   await resumeRoutes(app, services);
-  if (services.taskInbox) await taskInboxRoutes(app, services, services.taskInbox);
+  if (services.taskInbox) await taskInboxRoutes(app, services, services.taskInbox, ((r) => (r ? () => r.promptList().then((l) => l.prompts) : undefined))(services.geminiReader));
   if (services.autonomy) await autonomyRoutes(app, services, services.autonomy);
   await runsRoutes(app, services);
   if (services.tasksSync) await tasksSyncRoutes(app, services, services.tasksSync);

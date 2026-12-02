@@ -35,13 +35,15 @@ export function DispatchBar({ s, put, onChat }: { s: InboxState; put: Put; onCha
   const on = s.settings.dispatch?.on !== false;
   return (
     <div className="row wrap tinbox-dispatch">
-      <label className="row small">
+      <label className="row small tinbox-dispatch-on">
         <input type="checkbox" role="switch" checked={on} onChange={(e) => put({ dispatch: { on: e.target.checked } })} />
         <b>{L("המתזמן פעיל", "Dispatcher on")}</b>
       </label>
-      <span className="small muted grow">{on ? L("סדר התור = דחיפות × סיכוי הצלחה × מכסה שנשארה. כל שורה מראה למה.", "Queue order = urgency × chance of success × quota left. Each row shows why.") : L("כבוי: התור לפי הסדר שבו המשימות הגיעו.", "Off: the queue keeps the order the tasks came in.")}</span>
-      <button type="button" onClick={onChat}>💬 {L("שיחה עם המתזמן", "Chat with the dispatcher")}</button>
-      <a className="chip-text" href="#/settings/inbox">⚙ {L("הגדרות", "Settings")}</a>
+      <span className="small muted grow tinbox-dispatch-text">{on ? L("סדר התור = דחיפות × סיכוי הצלחה × מכסה שנשארה. כל שורה מראה למה.", "Queue order = urgency × chance of success × quota left. Each row shows why.") : L("כבוי: התור לפי הסדר שבו המשימות הגיעו.", "Off: the queue keeps the order the tasks came in.")}</span>
+      <span className="row wrap tinbox-dispatch-btns">
+        <button type="button" onClick={onChat}>💬 {L("שיחה עם המתזמן", "Chat with the dispatcher")}</button>
+        <a className="chip-text" href="#/settings/inbox">⚙ {L("הגדרות", "Settings")}</a>
+      </span>
     </div>
   );
 }

@@ -111,19 +111,10 @@ function DesignSection({ filter }: { filter: "all" | "not-sent" | "sent" | "done
   );
 }
 
-/** Prompts split into "Deep Research" and regular ones, each under its own heading. */
+/** The prompts of the tab (regular or Deep Research: ResearchTab splits them), one card each. */
 function PromptSections({ list, nextId, picked, setPicked }: { list: PromptItem[]; nextId?: number; picked?: number[]; setPicked?: (f: (x: number[]) => number[]) => void }) {
-  const deep = list.filter((p) => p.deep);
-  const regular = list.filter((p) => !p.deep);
   const card = (p: PromptItem) => <PromptCard key={p.id} p={p} next={p.id === nextId} {...(setPicked && picked && p.kind === "research" && !p.deep ? { picked: picked.includes(p.id), onPick: (on: boolean) => setPicked((x) => (on ? [...x, p.id].slice(0, 6) : x.filter((i) => i !== p.id))) } : {})} />;
-  return (
-    <>
-      <h3 className="research-sub">🔭 {L("מחקר מעמיק", "Deep Research")} ({deep.length})</h3>
-      {deep.map(card)}
-      <h3 className="research-sub">{L("רגיל", "Regular")} ({regular.length})</h3>
-      {regular.map(card)}
-    </>
-  );
+  return <>{list.map(card)}</>;
 }
 
 /** One prompt card: its status, the full text, Copy and Copy with schedule. */
@@ -221,8 +212,14 @@ function ResearchSettings({ chats }: { chats: ChatItem[] }) {
   );
 }
 
-/** The research tab. */
-export function ResearchTab() {
+/**
+ * The research tab ("מחקרים") or, with `mode="deep"`, the Deep Research tab ("מחקרים מעמיקים"): each shows only its own
+ * prompts, so "copy all" (the batch bar) stays regular-only.
+ *
+ * @param props.mode - "regular" (default) or "deep".
+ */
+export function ResearchTab({ mode = "regular" }: { mode?: "regular" | "deep" }) {
+  const deepMode = mode === "deep";
   const [prompts, setPrompts] = useState<{ prompts: PromptItem[]; next?: number } | null>(null);
   const [chats, setChats] = useState<ChatItem[]>([]);
   const [topic, setTopic] = useState("");
@@ -242,7 +239,7 @@ export function ResearchTab() {
     if (!topic.trim()) return;
     setBusy(true);
     try {
-      const r = await api<{ prompt: string }>("/api/gemini-reader/prompts", { method: "POST", body: { topic } });
+      const r = await api<{ prompt: string }>("/api/gemini-reader/prompts", { method: "POST", body: { topic, ...(deepMode ? { deep: true } : {}) } });
       setTopic("");
       copy(r.prompt);
       load();
@@ -254,7 +251,7 @@ export function ResearchTab() {
   };
   const check = () => void api("/api/gemini-reader/run", { method: "POST", body: {} }).then(() => { toast(L("הקורא בודק עכשיו…", "The reader is checking now…")); setTimeout(load, 60_000); }, (e) => toast((e as Error).message));
   const mark = (id: string, m: "deleted" | "keep") => void api(`/api/gemini-reader/chats/${encodeURIComponent(id)}/mark`, { method: "POST", body: { mark: m } }).then(load, (e) => toast((e as Error).message));
-  const list = prompts?.prompts ?? [];
+  const list = (prompts?.prompts ?? []).filter((p) => !!p.deep === deepMode);
   const waiting = list.filter((p) => p.status !== "done");
   const done = list.filter((p) => p.status === "done");
   const [filter, setFilter] = useState<"all" | "not-sent" | "sent" | "done">("all");
@@ -267,14 +264,14 @@ export function ResearchTab() {
     <div className="stack research-tab">
       <div className="row wrap">
         <input className="grow" value={topic} onChange={(e) => setTopic(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void add()} placeholder={L("נושא למחקר חדש…", "Topic for a new research…")} aria-label={L("נושא למחקר חדש", "New research topic")} />
-        <button type="button" className="primary" disabled={busy || !topic.trim()} onClick={() => void add()}>＋ {L("מחקר חדש", "New research")}</button>
+        <button type="button" className="primary" disabled={busy || !topic.trim()} onClick={() => void add()}>＋ {L("מחקר חדש", "New research")}{deepMode ? " 🔭" : ""}</button>
         <button type="button" onClick={check}>🔄 {L("בדוק עכשיו", "Check now")}</button>
         <a className="button" href="#/research">📚 {L("ספריית מחקרים", "Research library")}</a>
       </div>
 
-      <DesignPromptCard />
+      {!deepMode && <DesignPromptCard />}
 
-      <ResearchAgents />
+      {!deepMode && <ResearchAgents />}
 
       <div className="row wrap" role="group" aria-label={L("סינון לפי מצב", "Filter by status")}>
         {FILTERS.map(([f, he, en]) => (
@@ -290,9 +287,9 @@ export function ResearchTab() {
         </div>
       )}
       {filter === "all" && <>
-      <h2>{L("ממתינים למחקר", "Waiting for research")} ({waiting.length})</h2>
+      <h2>{deepMode ? L("מחקרים מעמיקים ממתינים", "Deep Research waiting") : L("ממתינים למחקר", "Waiting for research")} ({waiting.length})</h2>
       {!prompts && <p className="muted">{L("טוען…", "Loading…")}</p>}
-      {prompts && !waiting.length && <p className="muted">{L("אין בקשות שממתינות. כתבו נושא למעלה.", "Nothing waiting. Write a topic above.")}</p>}
+      {prompts && !waiting.length && <p className="muted">{deepMode ? L("אין מחקרים מעמיקים ממתינים — הוסף מחקר חדש", "No Deep Research waiting — add a new research") : L("אין בקשות שממתינות. כתבו נושא למעלה.", "Nothing waiting. Write a topic above.")}</p>}
       {picked.length > 0 && <BatchBar ids={picked} done={() => { setPicked([]); load(); }} />}
       <PromptSections list={waiting} picked={picked} setPicked={setPicked} {...(prompts?.next !== undefined ? { nextId: prompts.next } : {})} />
 
@@ -304,10 +301,11 @@ export function ResearchTab() {
       )}
       </>}
 
-      <DesignSection filter={filter} />
+      {!deepMode && <DesignSection filter={filter} />}
 
-      <ResearchSettings chats={chats} />
+      {!deepMode && <ResearchSettings chats={chats} />}
 
+      {!deepMode && <>
       <h2>{L("צ'אטים ב-Gemini", "Gemini chats")} ({shown.length})</h2>
       <p className="small muted">{L("רק צ'אטים ש-KesherAI זיהה כשלו. KesherAI לא מוחק ב-Gemini: פתחו ומחקו בעצמכם, ואז סמנו.", "Only chats KesherAI recognised as its own. KesherAI never deletes in Gemini: open, delete it yourself, then mark it.")}</p>
       {shown.map((c) => (
@@ -326,6 +324,7 @@ export function ResearchTab() {
           </div>
         </div>
       ))}
+      </>}
     </div>
   );
 }

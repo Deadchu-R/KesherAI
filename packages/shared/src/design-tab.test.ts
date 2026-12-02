@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { designBucket, designTabCount, designTaskGoal, isDesignTask, nextProposalState } from "./design-tab.js";
+import { designBucket, designTabCount, designTaskGoal, isDesignTask, nextProposalState, proposalOpenLabel } from "./design-tab.js";
 
 test("the classifier marks board and mockup tasks as design, not code tasks", () => {
   assert.equal(isDesignTask({ title: "Design board for the agents page", goal: "x" }), true);
@@ -29,4 +29,9 @@ test("buckets, count chip and task goal", () => {
   assert.equal(designTabCount(tasks, [{ state: "new" }, { state: "accepted" }, { state: "closed" }]), 2);
   const g = designTaskGoal({ screen: "Agents", change: "cards", refs: "A, B\nC" });
   assert.match(g, /Reference boards: A, B, C/);
+});
+
+test("the thumbnail button is named after its proposal", () => {
+  assert.equal(proposalOpenLabel(" Home ", false), "Open proposal: Home");
+  assert.equal(proposalOpenLabel("", true), "פתח הצעה");
 });

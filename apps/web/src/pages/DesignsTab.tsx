@@ -6,12 +6,12 @@
  * Every button is a direct API call (routes/design-proposals.ts), never a chat message; the same page is in the chat.
  */
 import { useEffect, useState } from "react";
-import { DESIGN_INDEX_URL, designBucket, EXECUTOR_NAMES, manualDesignPrompt, nextProposalState, type DesignProposalAction, type InboxTaskView } from "@kesher/shared";
+import { DESIGN_INDEX_URL, designBucket, EXECUTOR_NAMES, manualDesignPrompt, nextProposalState, proposalOpenLabel, type DesignProposalAction, type InboxTaskView } from "@kesher/shared";
 import { api, withToken } from "../api";
 import { getLocale } from "../i18n";
 import { clipboardWrite } from "../clipboard";
 import { toast } from "../library";
-import type { Proposal } from "./GeminiDesigns";
+import { SandboxPreview, type Proposal } from "./GeminiDesigns";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -27,11 +27,33 @@ export function useDesignProposals(): { items: Proposal[] | null; reload: () => 
   return { items, reload };
 }
 
+/** The proposal's preview in a closable sheet (Escape or a tap outside closes it). */
+function ProposalSheet({ p, onClose }: { p: Proposal; onClose: () => void }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+  return (
+    <div className="fl-sheet-bg" onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="fl-sheet dtab-sheet" role="dialog" aria-modal="true" aria-label={p.title} dir="auto">
+        <div className="row">
+          <h2 className="grow" dir="auto">{p.title}</h2>
+          <button type="button" className="ghost" aria-label={L("סגור", "Close")} onClick={onClose} autoFocus>✕</button>
+        </div>
+        <SandboxPreview id={p.id} width={390} />
+      </div>
+    </div>
+  );
+}
+
 /** One proposal: a thumbnail (phone width), its screen, and the buttons its state allows. */
 function ProposalRow({ p, reload }: { p: Proposal; reload: () => void }) {
   const [note, setNote] = useState(p.note ?? "");
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** The proposal's preview in a sheet (works at 390 px, in remote and in the chat: it is a plain overlay). */
+  const [view, setView] = useState(false);
   const bucket = designBucket(p.state);
   const go = async (action: DesignProposalAction) => {
     const next = nextProposalState(p.state, action, note);
@@ -55,18 +77,21 @@ function ProposalRow({ p, reload }: { p: Proposal; reload: () => void }) {
   return (
     <div className={`card stack gdesign-card gdesign-${p.state} dtab-row`}>
       <div className="row wrap">
-        {p.render === "done" ? (
-          <img className="dtab-thumb" src={withToken(`/api/design-proposals/${encodeURIComponent(p.id)}/shot/phone`)} alt={p.title} loading="lazy" />
-        ) : (
-          <span className="dtab-thumb dtab-nothumb small muted" aria-hidden>🎨</span>
-        )}
+        <button type="button" className="dtab-thumb-btn" aria-label={proposalOpenLabel(p.title, getLocale() === "he")} onClick={() => setView(true)}>
+          {p.render === "done" ? (
+            <img className="dtab-thumb" src={withToken(`/api/design-proposals/${encodeURIComponent(p.id)}/shot/phone`)} alt="" loading="lazy" />
+          ) : (
+            <span className="dtab-thumb dtab-nothumb small muted" aria-hidden>🎨</span>
+          )}
+        </button>
         <div className="stack grow dtab-main">
-          <b dir="auto">{p.title}</b>
+          <button type="button" className="link dtab-title" onClick={() => setView(true)} dir="auto">{p.title}</button>
           <span className="small muted" dir="auto">{L("מסך", "Screen")}: {p.screen} · {p.kind === "change" ? L("שינוי", "Change") : L("חדש", "New")}{p.variant ? ` · ${p.variant}` : ""}</span>
           {p.note && <span className="small research-hint" dir="auto">✎ {p.note}</span>}
           {p.taskId && <span className="small muted">{L("עונה למשימה", "Answers task")} <bdi dir="ltr">{p.taskId}</bdi></span>}
         </div>
       </div>
+      {view && <ProposalSheet p={p} onClose={() => setView(false)} />}
       {asking && <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={L("מה לשנות?", "What should change?")} aria-label={L("הערה", "Note")} />}
       <div className="row wrap">
         {bucket === "ended" ? (

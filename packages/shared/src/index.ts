@@ -68,6 +68,7 @@ export * from "./drive-sync.js";
 export * from "./work-list.js";
 export * from "./task-inbox.js";
 export * from "./design-tab.js";
+export * from "./inbox-counts.js";
 export * from "./claude-code.js";
 export * from "./provider-quotas.js";
 export * from "./connector-text.js";

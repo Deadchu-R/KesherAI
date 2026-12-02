@@ -11,7 +11,7 @@ import { ResearchPrompt } from "../settings/GeminiReaderCard";
 import { ResearchTab } from "./ResearchTab";
 import { CodeTab } from "./CodeTab";
 import { DesignsTab, useDesignProposals } from "./DesignsTab";
-import { BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, taskProgress, defaultFamilyFor, type InboxModel, type ModelFamily, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxState, type InboxStatus, designTabCount, designTaskGoal, type InboxTaskView, type AntigravityQuota } from "@kesher/shared";
+import { TASK_CATEGORIES, TASK_CATEGORY_NAMES, type TaskCategory, BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, taskProgress, defaultFamilyFor, type InboxModel, type ModelFamily, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxState, type InboxStatus, designTabCount, designTaskGoal, type InboxTaskView, type AntigravityQuota } from "@kesher/shared";
 import { api } from "../api";
 import { LocalAgentNotice } from "../LocalAgentNotice";
 import { getLocale, he$ } from "../i18n";
@@ -238,8 +238,10 @@ export function TaskInboxPage({ id }: { id?: string }) {
   const [s, setS] = useState<InboxState | null>(null);
   const [filter, setFilter] = useState<"all" | "open" | "waiting" | "running" | "ask" | "ended">("open");
   const [prov, setProv] = useState("");
+  /** A category chip's filter ("" = every category). */
+  const [cat, setCat] = useState<TaskCategory | "">("");
   /** Tasks, Research ("מחקרים": Gemini prompts to paste and their status, ResearchTab.tsx) or Code ("קוד": the PRs, CodeTab.tsx). */
-  const [view, setView] = useState<"tasks" | "research" | "code" | "design">(() => (location.hash.includes("research") ? "research" : location.hash.includes("?code") ? "code" : location.hash.includes("?design") ? "design" : "tasks"));
+  const [view, setView] = useState<"tasks" | "research" | "deep" | "code" | "design">(() => (location.hash.includes("?deep") ? "deep" : location.hash.includes("research") ? "research" : location.hash.includes("?code") ? "code" : location.hash.includes("?design") ? "design" : "tasks"));
   const designs = useDesignProposals();
   const [adding, setAdding] = useState(false);
   const [chat, setChat] = useState(false);
@@ -272,15 +274,22 @@ export function TaskInboxPage({ id }: { id?: string }) {
     }
   };
   const designCount = designTabCount(s?.tasks ?? [], designs.items ?? []);
+  const cn = s?.counts;
+  /** A tab's count chip (the Designs style); a tab shows its 0 too. */
+  const tab = (v: typeof view, icon: string, he: string, en: string, n: number) => (
+    <button type="button" role="tab" aria-selected={view === v} className={`chip-text tinbox-tab${view === v ? " on" : ""}`} onClick={() => setView(v)}>{icon} {L(he, en)}<span className="tinbox-chip"> {n}</span></button>
+  );
   const tabs = (
     <div className="row wrap tinbox-views" role="tablist">
-      <button type="button" role="tab" aria-selected={view === "tasks"} className={`chip-text${view === "tasks" ? " on" : ""}`} onClick={() => setView("tasks")}>📥 {L("משימות", "Tasks")}</button>
-      <button type="button" role="tab" aria-selected={view === "research"} className={`chip-text${view === "research" ? " on" : ""}`} onClick={() => setView("research")}>🔬 {L("מחקרים", "Research")}</button>
-      <button type="button" role="tab" aria-selected={view === "code"} className={`chip-text${view === "code" ? " on" : ""}`} onClick={() => setView("code")}>🧩 {L("קוד", "Code")}</button>
-      <button type="button" role="tab" aria-selected={view === "design"} className={`chip-text${view === "design" ? " on" : ""}`} onClick={() => setView("design")}>🎨 {L("עיצובים", "Designs")}{designCount > 0 && <span className="tinbox-chip"> {designCount}</span>}</button>
+      {tab("tasks", "📥", "משימות", "Tasks", cn?.tasks ?? 0)}
+      {tab("research", "🔬", "מחקרים", "Research", cn?.research ?? 0)}
+      {tab("deep", "🔭", "מחקרים מעמיקים", "Deep Research", cn?.deep ?? 0)}
+      {tab("code", "🧩", "קוד", "Code", cn?.code ?? 0)}
+      {tab("design", "🎨", "עיצובים", "Designs", designCount)}
     </div>
   );
   if (view === "research") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<ResearchTab /></div>;
+  if (view === "deep") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<ResearchTab mode="deep" /></div>;
   if (view === "design") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<DesignsTab tasks={s?.tasks ?? []} proposals={designs.items ?? []} reload={designs.reload} /></div>;
   if (view === "code") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<CodeTab /></div>;
   if (!s) return <div className="page"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}</div>;
@@ -306,7 +315,7 @@ export function TaskInboxPage({ id }: { id?: string }) {
   };
   const provs = [...new Set(s.tasks.map(providerOf))].sort((a, b) => PROVIDERS.indexOf(a) - PROVIDERS.indexOf(b));
   // Waiting rows the dispatcher ranked go in its order (dispatch-view.ts rankSlots); the others stay where they are.
-  const shown = rankSlots(s.tasks.filter((t) => inFilter(t, filter) && (!prov || providerOf(t) === prov)));
+  const shown = rankSlots(s.tasks.filter((t) => inFilter(t, filter) && (!prov || providerOf(t) === prov) && (!cat || t.category === cat)));
   const asks = s.tasks.filter((t) => t.runAsk && t.runAsk.until > Date.now());
   const local = s.tasks.filter((t) => t.runBy === "local").length;
   // "Run all (N)": the Antigravity tasks that wait for Run, from two up, on this computer (the first runs, the rest queue
@@ -388,6 +397,16 @@ export function TaskInboxPage({ id }: { id?: string }) {
 
       {adding && <AddTask onDone={() => { setAdding(false); load(); }} />}
 
+      <div className="row wrap tinbox-cats" role="group" aria-label={L("סינון לפי קטגוריה", "Filter by category")}>
+        {TASK_CATEGORIES.map((k) => {
+          const n = cn?.categories[k] ?? 0;
+          return (
+            <button key={k} type="button" aria-pressed={cat === k} className={`chip-text${cat === k ? " on" : ""}`} onClick={() => setCat(cat === k ? "" : k)}>
+              <span dir="auto">{k} {L(TASK_CATEGORY_NAMES[k].he, TASK_CATEGORY_NAMES[k].en)}</span>{n > 0 && <span className="tinbox-chip"> {n}</span>}
+            </button>
+          );
+        })}
+      </div>
       <div className="row wrap tinbox-filters" role="tablist">
         {([["open", "פתוחות", "Open"], ["all", "הכול", "All"], ["waiting", "ממתינות", "Waiting"], ["running", "רצות", "Running"], ["ask", "צריך אישור", "Needs approval"], ["ended", "הסתיימו", "Ended"]] as const).map(([k, he, en]) => (
           <button key={k} type="button" role="tab" aria-selected={filter === k} className={`chip-text${filter === k ? " on" : ""}`} onClick={() => setFilter(k)}>{L(he, en)} {counts[k]}</button>

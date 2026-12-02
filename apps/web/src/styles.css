@@ -5573,3 +5573,23 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 /* "Best model for each job" (TaskPicksCard): a list per task; the numbers wrap under the name on a 390 px phone. */
 .task-picks-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .task-picks-list .row { flex-wrap: wrap; gap: 4px 10px; }
+
+/* Task inbox (2026-12): count badges on the tabs and category chips; on a 390 px phone the cards stack instead of squeezing their text. */
+.tinbox-tab, .tinbox-cats .chip-text { white-space: nowrap; min-height: 44px; height: auto; display: inline-flex; align-items: center; gap: 4px; }
+.tinbox-cats { gap: 6px; }
+@media (max-width: 600px) {
+  .tinbox-dispatch { flex-direction: column; align-items: stretch; }
+  .tinbox-dispatch .tinbox-dispatch-on { min-height: 44px; }
+  .tinbox-dispatch .tinbox-dispatch-text { flex: 1 1 auto; width: 100%; min-width: 0; }
+  .tinbox-dispatch .tinbox-dispatch-btns { gap: 8px; }
+  .tinbox-dispatch .tinbox-dispatch-btns > * { min-height: 44px; display: inline-flex; align-items: center; }
+  /* Any other card on the page: a growing text in a wrapping row takes the full width, never a one-word column. */
+  .tinbox .row.wrap > .grow { flex: 1 1 100%; min-width: 0; }
+}
+
+/* Phone status bar: with viewport-fit=cover the app bar starts under the status bar, so it grows by the inset and pads its content down. */
+:root { --safe-top: env(safe-area-inset-top, 0px); --bar-h: calc(48px + var(--safe-top)); }
+.appbar { padding-top: var(--safe-top); }
+.dtab-thumb-btn { padding: 0; border: 0; background: none; min-width: 44px; min-height: 44px; flex: none; cursor: pointer; border-radius: var(--radius-sm); }
+.dtab-title { text-align: start; min-height: 44px; }
+.dtab-sheet { width: min(430px, 100%); }

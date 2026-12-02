@@ -87,3 +87,14 @@ export function designTaskGoal(f: { screen: string; change: string; refs: string
     "Hebrew and English, 390 px phone and the in-chat view; every board title is at most 160 characters. Claude only reviews and publishes.",
   ].join("\n");
 }
+
+/**
+ * The accessible name of a proposal's thumbnail button: it opens the proposal.
+ *
+ * @param title - The proposal's title.
+ * @param he - Whether to write Hebrew.
+ */
+export function proposalOpenLabel(title: string, he: boolean): string {
+  const t = title.trim();
+  return he ? `פתח הצעה${t ? `: ${t}` : ""}` : `Open proposal${t ? `: ${t}` : ""}`;
+}

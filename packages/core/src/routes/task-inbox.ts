@@ -11,7 +11,7 @@ import { etagMatches, etagOf, lightTask } from "../inbox-light.js";
 import { validBranchName } from "../task-inbox.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
 import { usageQueryOf } from "../usage-log.js";
-import { cardOfNote, cleanFailoverOrder, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
+import { inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
 
 /**
  * The task inbox (inbox-runner.ts): the queue, a task's page, Run / Stop / Skip, answers to the PC's "Run this task
@@ -23,7 +23,7 @@ import { cardOfNote, cleanFailoverOrder, DISPATCH_MODEL_PATTERN, dispatchConfigO
  * @param s - Services.
  * @param inbox - The inbox.
  */
-export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, inbox: TaskInbox): Promise<void> {
+export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, inbox: TaskInbox, researchPrompts?: () => Promise<readonly CountPrompt[]>): Promise<void> {
   const failed = (reply: FastifyReply, e: unknown) => {
     const code = (e as { code?: unknown }).code;
     return reply.code(typeof code === "number" && code >= 400 && code < 600 ? code : 400).send({ error: (e as Error).message });
@@ -51,7 +51,8 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
   app.get<{ Querystring: { full?: string } }>("/api/task-inbox", async (req, reply) => {
     const st = await inbox.state(isLocalRequest(req), tzOf(req));
     const full = req.query.full === "1";
-    const body = JSON.stringify({ ...st, tasks: st.tasks.map((t) => (full ? labelled(t) : lightTask(labelled(t)))) });
+    const prompts = researchPrompts ? await researchPrompts().catch(() => [] as CountPrompt[]) : [];
+    const body = JSON.stringify({ ...st, counts: inboxCounts(st.tasks, prompts), tasks: st.tasks.map((t) => (full ? labelled(t) : lightTask(labelled(t)))) });
     const etag = etagOf(body);
     reply.header("etag", etag).header("cache-control", "no-cache");
     if (etagMatches(req.headers["if-none-match"], etag)) return reply.code(304).send();

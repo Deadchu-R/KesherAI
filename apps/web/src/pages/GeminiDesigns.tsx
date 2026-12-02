@@ -59,7 +59,7 @@ export function filterProposals(items: readonly Proposal[], show: "open" | "deci
 const phoneNow = () => typeof matchMedia === "function" && matchMedia("(max-width: 760px)").matches;
 
 /** The live preview: the sanitized page in a frame with no permissions (no scripts, no same origin) and a CSP that loads nothing. */
-function SandboxPreview({ id, width }: { id: string; width: number }) {
+export function SandboxPreview({ id, width }: { id: string; width: number }) {
   const [html, setHtml] = useState<string | null>(null);
   useEffect(() => void api<{ html: string }>(`/api/design-proposals/${encodeURIComponent(id)}/page`).then((r) => setHtml(r.html), () => setHtml("")), [id]);
   if (html === null) return <p className="muted small">{L("טוען…", "Loading…")}</p>;
