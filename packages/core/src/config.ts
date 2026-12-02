@@ -780,8 +780,11 @@ export const KesherConfigSchema = z.object({
   controlSkipAllowed: z.boolean().default(false),
   controlJs: z.enum(["ask", "local", "off"]).default("ask"),
   controlSensitive: z.array(z.string()).default([]),
-  controlBlocked: z.array(z.string()).default([]),
-  /** The user's keyboard shortcuts (Settings → Keyboard): a combination per id, or null for off (see shortcuts.ts). */
+      controlBlocked: z.array(z.string()).default([]),
+      /** Proactive suggestion bubble (CD-9): master switch and per-app off list. Art tools are silenced by default in proactive-suggest.ts. */
+      suggestEnabled: z.boolean().default(true),
+      suggestDisabledApps: z.array(z.string()).default([]),
+      /** The user's keyboard shortcuts (Settings → Keyboard): a combination per id, or null for off (see shortcuts.ts). */
   keyboardShortcuts: z.record(z.string(), z.string().nullable()).default({}),
   /** Turn off KesherAI's in-app shortcuts (global ones are turned off one by one). */
   keyboardOff: z.boolean().default(false),
