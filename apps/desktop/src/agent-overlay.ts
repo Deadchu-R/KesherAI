@@ -76,8 +76,11 @@ export function agentOverlay(view: AgentOverlayView, actions: { stop: (kind: str
     webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true },
   });
   win.setAlwaysOnTop(true, "screen-saver");
-  win.setVisibleOnAllWorkspaces(true);
-  win.setContentProtection(true);
+      win.setVisibleOnAllWorkspaces(true);
+      win.setContentProtection(true);
+      // Click-through: mouse events pass to whatever is underneath; `forward: true` keeps hover detection so the
+      // window can re-enable interaction over a bubble later (CD-2). The window never steals focus (`focusable: false`).
+      win.setIgnoreMouseEvents(true, { forward: true });
   const contents = win.webContents;
   contents.on("will-navigate", (e, url) => {
     e.preventDefault();
