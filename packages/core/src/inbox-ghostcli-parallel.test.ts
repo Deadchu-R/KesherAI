@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { TaskInbox, ghostcliErrorClass, ghostcliLanes, isConcurrencyError, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
+import { TaskInbox, cleanProviderError, isProviderTransientError, ghostcliErrorClass, ghostcliLanes, isConcurrencyError, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
 
 /** GhostCLI's parallel lanes: the lane count, the one-at-a-time fallback after a "too many at once" answer, and no double start. */
 
@@ -132,7 +132,8 @@ test("pure: lane count is the setting clamped to 1-5, 1 during the serial hour; 
   assert.ok(!isConcurrencyError("429 rate limit exceeded"));
   assert.equal(ghostcliErrorClass("Too many requests at once", false), "concurrency");
   assert.equal(ghostcliErrorClass("429 quota", false), "quota");
-  assert.equal(ghostcliErrorClass("502 Bad Gateway", false), "server");
+  assert.equal(ghostcliErrorClass("502 Bad Gateway", false), "provider-5xx");
+  assert.equal(ghostcliErrorClass("read ECONNRESET", false), "server");
   assert.equal(ghostcliErrorClass("x", true), "stopped");
   assert.equal(ghostcliErrorClass("", false), "");
 });
@@ -184,4 +185,16 @@ test("ghostcli parallel: a too-many-at-once answer drops to one lane and the tas
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("provider 5xx and HTML error pages are transient and shown short", () => {
+  const html = "POST https://ghostcli.cloud/v1/chat/completions → 502 Bad Gateway: <!DOCTYPE html><html><head><title>x</title><style>a{}</style></head><body><h1>502</h1></body></html>";
+  assert.equal(isProviderTransientError(html), true);
+  assert.equal(isProviderTransientError("<html><body>oops</body></html>"), true);
+  assert.equal(isProviderTransientError("Error 524 timeout"), true);
+  assert.equal(isProviderTransientError("invalid api key"), false);
+  assert.equal(ghostcliErrorClass(html, false), "provider-5xx");
+  assert.equal(cleanProviderError(html), "GhostCLI server unavailable (502)");
+  assert.equal(cleanProviderError("<body><div>Bad <b>input</b></div><script>x()</script></body>"), "Bad input");
+  assert.equal(cleanProviderError("plain ".repeat(100), 20).length, 20);
 });

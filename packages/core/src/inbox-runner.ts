@@ -393,12 +393,47 @@ export function isConcurrencyError(msg: string): boolean {
   return /concurren|too many (requests )?(at once|in parallel|simultaneous)|parallel (request|limit)|simultaneous (request|limit)|at the same time|one request at a time/i.test(msg);
 }
 
-/** The class of a GhostCLI run's error, for the support log: "" (none), stopped, concurrency, quota, server or other. */
+/** Provider HTTP statuses that mean "the server is down or busy for now" (gateway and Cloudflare 52x errors). */
+const TRANSIENT_STATUS = /\b(502|503|504|52[0-4])\b/;
+
+/**
+ * Whether a provider error is transient: a 502/503/504/520-524 status or an HTML error page where JSON was expected.
+ * The task should wait and retry, not stop.
+ *
+ * @param msg - The raw error text.
+ */
+export function isProviderTransientError(msg: string): boolean {
+  return TRANSIENT_STATUS.test(msg) || /<!doctype html|<html[\s>]/i.test(msg);
+}
+
+/**
+ * Makes a provider error short and safe to show (task status, phone notification): a transient error becomes one
+ * line with the status code, any other text loses its HTML (tags, scripts, styles) and is cut to `max` characters.
+ *
+ * @param msg - The raw error text.
+ * @param max - The longest result in characters.
+ */
+export function cleanProviderError(msg: string, max = 300): string {
+  const html = /<!doctype html|<html[\s>]|<\/?(head|body|div|center|h1|title)[\s>]/i.test(msg);
+  if (isProviderTransientError(msg)) {
+    const code = TRANSIENT_STATUS.exec(msg)?.[1];
+    return `GhostCLI server unavailable${code ? ` (${code})` : ""}`;
+  }
+  if (!html) return msg.slice(0, max);
+  const text = msg.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]*>/g, " ").replace(/&[a-z#0-9]+;/gi, " ").replace(/\s+/g, " ").trim();
+  return text.slice(0, max);
+}
+
+/** Minutes a task waits after the 1st, 2nd and 3rd transient provider failure (then it stops). */
+export const TRANSIENT_BACKOFF_MIN = [2, 5, 15] as const;
+
+/** The class of a GhostCLI run's error, for the support log: "" (none), stopped, concurrency, quota, provider-5xx, server or other. */
 export function ghostcliErrorClass(error: string, stopped: boolean): GhostcliRunLog["errorClass"] {
   if (stopped) return "stopped";
   if (!error) return "";
   if (isConcurrencyError(error)) return "concurrency";
   if (isQuotaError(error)) return "quota";
+  if (isProviderTransientError(error)) return "provider-5xx";
   return /\b(5\d\d)\b|bad gateway|timeout|timed out|unavailable|ECONNRESET|overloaded/i.test(error) ? "server" : "other";
 }
 
@@ -409,7 +444,7 @@ export interface GhostcliRunLog {
   endedAt: number;
   model: string;
   outcome: string;
-  errorClass: "" | "stopped" | "concurrency" | "quota" | "server" | "other";
+  errorClass: "" | "stopped" | "concurrency" | "quota" | "provider-5xx" | "server" | "other";
   /** The lanes allowed when it started. */
   lanes: number;
 }
@@ -528,6 +563,8 @@ export class TaskInbox {
   private ghostcliWake?: () => void;
   /** After a "too many at once" answer: until when GhostCLI runs one task at a time (ms). */
   private ghostcliSerialUntil = 0;
+  /** Transient (5xx) GhostCLI failures per task id, for the retry backoff. */
+  private readonly transientTries = new Map<string, number>();
   /** The last GhostCLI runs (start, end, model, outcome, error class) for a support report; the last 100. */
   private readonly ghostcliRunLog: GhostcliRunLog[] = [];
   /** The Gemini code loop (one task at a time, beside the other services') and the stop for its running task. */
@@ -2703,6 +2740,7 @@ export class TaskInbox {
     const lanesAtStart = this.ghostcliLaneCount();
     // A GhostCLI answer of "too many at once": the lanes drop to 1 for an hour and this task goes again.
     let concurrent = false;
+    let transient = false;
     // Every free model failed or is cooling and no paid one may run (cap reached): the task waits instead of failing.
     let exhausted = false;
     try {
@@ -2755,6 +2793,12 @@ export class TaskInbox {
         } catch (e) {
           error = (e as Error).message || String(e);
           const quota = isQuotaError(error);
+          if (gh && !run.why && !quota && !isConcurrencyError(error) && isProviderTransientError(error)) {
+            // A 502/503/504/52x or an HTML error page: GhostCLI's server is down for now. The task waits and retries.
+            transient = true;
+            error = cleanProviderError(error);
+            break;
+          }
           if (gh && !run.why && isConcurrencyError(error)) {
             concurrent = true;
             this.ghostcliSerialUntil = this.now() + 60 * 60_000;
@@ -2825,12 +2869,25 @@ export class TaskInbox {
     // The earliest cooldown (a free model back, 1 hour for a failed one), else the paid cap's reset at the next UTC midnight.
     const cools = Object.values(cooldowns());
     const until = limited ? (exhausted || gh || gem ? (cools.length ? Math.min(...cools) : nextUtcMidnight(this.now())) : this.ocToday().modelUntil?.[model]) : undefined;
-    const why = exhausted && limited && !gh && !gem ? `No free model could do it (${opencodeModelName(model)}: ${error.slice(0, 120)}) and today's paid limit is reached: it goes again by itself at ${new Date(until ?? this.now()).toISOString()} or when a free model is open.` : limited ? `${lane} limit reached until ${new Date(until ?? this.now()).toISOString()} (${opencodeModelName(model)}).` : run.why === "stop" ? USER_STOP : run.why ? this.stopText(t, run.why) : error ? `${lane} failed: ${error.slice(0, 300)}` : "";
+    const why = exhausted && limited && !gh && !gem ? `No free model could do it (${opencodeModelName(model)}: ${error.slice(0, 120)}) and today's paid limit is reached: it goes again by itself at ${new Date(until ?? this.now()).toISOString()} or when a free model is open.` : limited ? `${lane} limit reached until ${new Date(until ?? this.now()).toISOString()} (${opencodeModelName(model)}).` : run.why === "stop" ? USER_STOP : run.why ? this.stopText(t, run.why) : error ? `${lane} failed: ${cleanProviderError(error)}` : "";
     await this.finish(t, wt.path, baseSha, repo, !error && !run.why, why, limited ? "deferred-quota" : undefined);
     if (gh) {
       this.ghostcliRunLog.push({ id: t.id, startedAt: runStart, endedAt: this.now(), model, outcome: concurrent ? "retry" : t.status, errorClass: ghostcliErrorClass(error, run.why === "stop"), lanes: lanesAtStart });
       this.ghostcliRunLog.splice(0, Math.max(0, this.ghostcliRunLog.length - 100));
     }
+    if (transient) {
+      // GhostCLI's server answered 502/503/504/52x: not a failure of the task. It waits (2, 5, 15 min) and goes again; after the third try it stops.
+      const tries = (this.transientTries.get(t.id) ?? 0) + 1;
+      this.transientTries.set(t.id, tries);
+      const mins = TRANSIENT_BACKOFF_MIN[tries - 1];
+      if (mins !== undefined) {
+        Object.assign(t, { status: "deferred-quota" as InboxStatus, retryAt: this.now() + mins * 60_000, note: `שרת GhostCLI לא זמין — ננסה שוב בעוד ${mins} דק' / GhostCLI server unavailable, retrying in ${mins} min` });
+        delete t.endedAt;
+        await this.save();
+        return;
+      }
+      this.transientTries.delete(t.id);
+    } else this.transientTries.delete(t.id);
     if (concurrent) {
       // Not a failure of the task: it waits and goes again while GhostCLI runs one task at a time.
       Object.assign(t, { status: "waiting" as InboxStatus, note: "GhostCLI said too many requests at once: one task at a time for an hour; this task goes again." });

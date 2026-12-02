@@ -16,6 +16,8 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
  */
 export function AgentOverlayBar() {
   const [frame, setFrame] = useState<AgentOverlayFrame | undefined>();
+  // Narrow screens: the bar is one small pill ("🤖 2"); a tap opens the sheet with the runs, a tap outside closes it.
+  const [open, setOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const load = () => !document.hidden && void api<AgentOverlayFrame>("/api/agent-overlay").then(setFrame, () => setFrame(undefined));
@@ -35,17 +37,24 @@ export function AgentOverlayBar() {
       () => api<AgentOverlayFrame>("/api/agent-overlay").then(setFrame, () => undefined),
       (e: Error) => toast(e.message),
     );
+  const total = view.rows.length + view.more;
   return (
-    <div className="ao-bar" role="status" aria-label={L(view.headHe, view.headEn)}>
-      {view.rows.map((r) => (
-        <span key={`${r.kind}:${r.id}`} className="ao-run">
-          <span className="ao-dot" aria-hidden="true" />
-          <span className="ao-t" dir="auto">{r.title} · <bdi>{r.executor}</bdi> · <bdi>{r.elapsed}</bdi></span>
-          <button type="button" onClick={() => act("/api/agent-overlay/stop", { kind: r.kind, id: r.id })} aria-label={`${L("עצור", "Stop")}: ${r.title}`}>■ {L("עצור", "Stop")}</button>
-        </span>
-      ))}
-      {view.more > 0 && <span className="muted small">+{view.more}</span>}
-      <button type="button" onClick={() => act("/api/agent-overlay/pause-all", {})}>⏸ {L("השהה הכול", "Pause all")}</button>
+    <div className={`ao-bar${open ? " ao-open" : ""}`} role="status" aria-label={L(view.headHe, view.headEn)}>
+      {open && <button type="button" className="ao-backdrop" aria-label={L("סגור", "Close")} onClick={() => setOpen(false)} />}
+      <button type="button" className="ao-pill" aria-expanded={open} aria-label={`${L(view.headHe, view.headEn)}: ${total}`} onClick={() => setOpen((v) => !v)}>
+        <span className="ao-dot" aria-hidden="true" /> 🤖 {total}
+      </button>
+      <div className="ao-list">
+        {view.rows.map((r) => (
+          <span key={`${r.kind}:${r.id}`} className="ao-run">
+            <span className="ao-dot" aria-hidden="true" />
+            <span className="ao-t" dir="auto">{r.title} · <bdi>{r.executor}</bdi> · <bdi>{r.elapsed}</bdi></span>
+            <button type="button" onClick={() => act("/api/agent-overlay/stop", { kind: r.kind, id: r.id })} aria-label={`${L("עצור", "Stop")}: ${r.title}`}>■ {L("עצור", "Stop")}</button>
+          </span>
+        ))}
+        {view.more > 0 && <span className="muted small">+{view.more}</span>}
+        <button type="button" onClick={() => act("/api/agent-overlay/pause-all", {})}>⏸ {L("השהה הכול", "Pause all")}</button>
+      </div>
     </div>
   );
 }
