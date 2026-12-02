@@ -297,7 +297,7 @@ export const KesherConfigSchema = z.object({
       repo: z.string().max(500).optional(),
       branch: z.string().max(60).default("kesher-inbox"),
       fetchMinutes: z.number().int().min(1).max(120).default(5),
-      dailyCap: z.number().int().min(0).max(100).default(10),
+      dailyCap: z.number().int().min(0).max(500).default(10),
       // OpenCode Go (inbox-runner.ts): the flat coding plan that takes S/M code tasks while Antigravity is out.
       opencode: z
         .object({

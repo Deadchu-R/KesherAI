@@ -288,7 +288,7 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
         for (const k of ["antigravity", "local"] as const) if (typeof a[k] === "boolean") cur.askBeforeNext = { ...cur.askBeforeNext, [k]: a[k] as boolean };
       }
       int("fetchMinutes", 1, 120);
-      int("dailyCap", 0, 100);
+      int("dailyCap", 0, 500);
       int("maxMinutes", 1, 480);
       int("stallMinutes", 1, 120);
       int("maxRequests", 1, 1000);
