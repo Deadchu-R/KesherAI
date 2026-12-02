@@ -28,7 +28,7 @@ import { clipboardWrite } from "../clipboard";
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
 type PromptStatus = "not-sent" | "sent" | "scheduled" | "done";
-interface PromptItem { id: number; kind: "research" | "plan"; title: string; topic: string; ref?: string; at: number; prompt: string; status: PromptStatus; file?: string; tasks?: MadeTask[]; needsRoee?: string[] }
+interface PromptItem { id: number; kind: "research" | "plan"; title: string; topic: string; ref?: string; at: number; prompt: string; status: PromptStatus; file?: string; tasks?: MadeTask[]; needsRoee?: string[]; deep?: boolean; deepSubmit?: string }
 interface ReaderSettingsLite { notifyOn: boolean; megaChatIds: string[]; megaTail: number }
 interface ChatItem { id: string; title: string; reqId?: number; at: number; scheduled?: boolean; file?: string; mark?: "deleted" | "keep"; status: PromptStatus; hint?: "saved-old" | "duplicate" | "schedule-done-elsewhere" }
 
@@ -50,6 +50,82 @@ export function withSchedule(prompt: string, time: string): string {
 
 const copy = (text: string) => void clipboardWrite(text).then(() => toast(L("הועתק", "Copied")), () => toast(L("ההעתקה נכשלה", "Copy failed")));
 
+/**
+ * A Deep Research prompt's two steps, each with its own copy button (Google blocks Deep Research together with the
+ * connector): 1 = the standalone research for a new chat with Deep Research on and the connector off; 2 = the short
+ * submit prompt for the connected agent chat. Step 1 copied shows "working" until the prompt is done.
+ */
+function DeepSteps({ p, submit }: { p: PromptItem; submit: string }) {
+  const [started, setStarted] = useState(false);
+  return (
+    <div className="stack research-deep-steps">
+      <div className="row wrap">
+        <b className="small">{L("שלב 1 · דיפ ריסרצ'", "Step 1 · Deep Research")}</b>
+        <button type="button" onClick={() => { copy(p.prompt); setStarted(true); }}>📋 {L("העתק שלב 1", "Copy step 1")}</button>
+        {started && p.status !== "done" && <span className="tinbox-chip research-st-sent">{L("בעבודה", "In progress")}</span>}
+      </div>
+      <span className="small muted">{L("שלב 1 בצ'אט חדש עם Deep Research, בלי המחבר · שלב 2 בצ'אט של הסוכן המחובר", "Step 1 in a new chat with Deep Research, without the connector · step 2 in the connected agent's chat")}</span>
+      <div className="row wrap">
+        <b className="small">{L("שלב 2 · שליחה לקשר", "Step 2 · Send to Kesher")}</b>
+        <button type="button" onClick={() => copy(submit)}>📋 {L("העתק שלב 2", "Copy step 2")}</button>
+        {p.status === "done" && p.file && <a className="button" href={`#/research/${encodeURIComponent(reportId(p.file))}`}>📚 {L("לדוח", "Report")}</a>}
+      </div>
+    </div>
+  );
+}
+
+/** The design tasks waiting for a Gemini design agent (design-queue.ts), with the same filters as research. */
+function DesignSection({ filter }: { filter: "all" | "not-sent" | "sent" | "done" }) {
+  const [q, setQ] = useState<Array<{ id: string; title: string; prompt: string }>>([]);
+  const [props, setProps] = useState<Array<{ id: string; title: string; state: string }>>([]);
+  useEffect(() => {
+    const load = () => {
+      void api<{ designs?: Array<{ id: string; title: string; prompt: string }> }>("/api/gemini-reader/agents").then((r) => setQ(r.designs ?? []), () => undefined);
+      void api<{ items: Array<{ id: string; title: string; state: string }> }>("/api/design-proposals").then((r) => setProps(r.items), () => undefined);
+    };
+    load();
+    const t = setInterval(load, 20_000);
+    return () => clearInterval(t);
+  }, []);
+  // Not sent: waiting for an agent. Sent: an agent's design waits for a decision. Done: decided.
+  const sent = props.filter((p) => p.state === "new");
+  const done = props.filter((p) => p.state === "accepted" || p.state === "rejected" || p.state === "closed");
+  const rows: Array<{ id: string; title: string; st: PromptStatus; prompt?: string }> = [
+    ...(filter === "all" || filter === "not-sent" ? q.map((d) => ({ id: d.id, title: d.title, st: "not-sent" as const, prompt: d.prompt })) : []),
+    ...(filter === "all" || filter === "sent" ? sent.map((d) => ({ id: d.id, title: d.title, st: "sent" as const })) : []),
+    ...(filter === "all" || filter === "done" ? done.map((d) => ({ id: d.id, title: d.title, st: "done" as const })) : []),
+  ];
+  return (
+    <section className="stack research-design" aria-label={L("עיצוב", "Design")}>
+      <h2>🎨 {L("עיצוב", "Design")} ({rows.length})</h2>
+      {!rows.length && <p className="muted small">{L("אין משימות עיצוב במצב הזה.", "No design tasks in this state.")}</p>}
+      {rows.map((d) => (
+        <div key={`${d.st}-${d.id}`} className="card row wrap research-design-row">
+          <b className="grow" dir="auto">{d.title}</b>
+          <span className={`tinbox-chip research-st-${d.st}`}>{L(...STATUS[d.st])}</span>
+          {d.prompt && <button type="button" onClick={() => copy(d.prompt!)}>📋 {L("העתק", "Copy")}</button>}
+          {d.st !== "not-sent" && <a className="button" href="#/task-inbox?design">🎨 {L("לעיצובים", "Designs")}</a>}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+/** Prompts split into "Deep Research" and regular ones, each under its own heading. */
+function PromptSections({ list, nextId, picked, setPicked }: { list: PromptItem[]; nextId?: number; picked?: number[]; setPicked?: (f: (x: number[]) => number[]) => void }) {
+  const deep = list.filter((p) => p.deep);
+  const regular = list.filter((p) => !p.deep);
+  const card = (p: PromptItem) => <PromptCard key={p.id} p={p} next={p.id === nextId} {...(setPicked && picked && p.kind === "research" && !p.deep ? { picked: picked.includes(p.id), onPick: (on: boolean) => setPicked((x) => (on ? [...x, p.id].slice(0, 6) : x.filter((i) => i !== p.id))) } : {})} />;
+  return (
+    <>
+      <h3 className="research-sub">🔭 {L("מחקר מעמיק", "Deep Research")} ({deep.length})</h3>
+      {deep.map(card)}
+      <h3 className="research-sub">{L("רגיל", "Regular")} ({regular.length})</h3>
+      {regular.map(card)}
+    </>
+  );
+}
+
 /** One prompt card: its status, the full text, Copy and Copy with schedule. */
 function PromptCard({ p, next, picked, onPick }: { p: PromptItem; next: boolean; picked?: boolean; onPick?: (on: boolean) => void }) {
   const [time, setTime] = useState("");
@@ -60,18 +136,19 @@ function PromptCard({ p, next, picked, onPick }: { p: PromptItem; next: boolean;
         {onPick && <input type="checkbox" checked={!!picked} onChange={(e) => onPick(e.target.checked)} aria-label={L("לצרף לאצווה", "Add to a batch")} title={L("לצרף לאצווה", "Add to a batch")} />}
         <b className="grow">{p.title}</b>
         <span className={`tinbox-chip research-st-${p.status}`}>{L(...STATUS[p.status])}</span>
+        {p.deep && <span className="tinbox-chip research-deep-badge">🔭 {L("מחקר מעמיק", "Deep Research")}</span>}
         {next && <span className="tinbox-chip">▶ {L("הבא בתור", "Next")}</span>}
       </div>
       {p.ref && <span className="small muted">{L("קשור ל:", "For:")} {p.ref}{p.status === "done" ? ` · ${L("שוחרר", "unblocked")}` : ""}</span>}
       {open ? <pre className="research-text" dir="ltr">{p.prompt}</pre> : <button type="button" className="chip-text" onClick={() => setOpen(true)}>{L("הצג את הבקשה", "Show the prompt")}</button>}
-      <div className="row wrap">
+      {p.deep && p.deepSubmit ? <DeepSteps p={p} submit={p.deepSubmit} /> : <div className="row wrap">
         <button type="button" onClick={() => copy(p.prompt)}>📋 {L("העתק", "Copy")}</button>
         <label className="row small">
           <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label={L("שעה לתזמון", "Time to schedule")} />
           <button type="button" disabled={!time} onClick={() => copy(withSchedule(p.prompt, time))}>⏰ {L("העתק עם תזמון", "Copy with schedule")}</button>
         </label>
         {p.status === "done" && p.file && <a className="button" href={`#/research/${encodeURIComponent(reportId(p.file))}`}>📚 {L("לדוח", "Report")}</a>}
-      </div>
+      </div>}
       {p.status === "done" && <MadeTasks tasks={p.tasks} needsRoee={p.needsRoee} />}
     </div>
   );
@@ -208,7 +285,7 @@ export function ResearchTab() {
       </div>
       {filter !== "all" && (
         <div className="stack">
-          {list.filter(inFilter).map((p) => <PromptCard key={p.id} p={p} next={p.id === prompts?.next} />)}
+          <PromptSections list={list.filter(inFilter)} {...(prompts?.next !== undefined ? { nextId: prompts.next } : {})} />
           {!list.some(inFilter) && <p className="muted">{L("אין בקשות במצב הזה.", "No prompts in this state.")}</p>}
         </div>
       )}
@@ -217,7 +294,7 @@ export function ResearchTab() {
       {!prompts && <p className="muted">{L("טוען…", "Loading…")}</p>}
       {prompts && !waiting.length && <p className="muted">{L("אין בקשות שממתינות. כתבו נושא למעלה.", "Nothing waiting. Write a topic above.")}</p>}
       {picked.length > 0 && <BatchBar ids={picked} done={() => { setPicked([]); load(); }} />}
-      {waiting.map((p) => <PromptCard key={p.id} p={p} next={p.id === prompts?.next} {...(p.kind === "research" ? { picked: picked.includes(p.id), onPick: (on: boolean) => setPicked((x) => (on ? [...x, p.id].slice(0, 6) : x.filter((i) => i !== p.id))) } : {})} />)}
+      <PromptSections list={waiting} picked={picked} setPicked={setPicked} {...(prompts?.next !== undefined ? { nextId: prompts.next } : {})} />
 
       {done.length > 0 && (
         <details>
@@ -226,6 +303,8 @@ export function ResearchTab() {
         </details>
       )}
       </>}
+
+      <DesignSection filter={filter} />
 
       <ResearchSettings chats={chats} />
 

@@ -99,9 +99,9 @@ export async function geminiReaderRoutes(app: FastifyInstance, reader: GeminiRea
       }),
     };
   });
-  app.post<{ Body: { topic?: unknown; ref?: unknown } }>("/api/gemini-reader/prompts", async (req, reply) => {
+  app.post<{ Body: { topic?: unknown; ref?: unknown; deep?: unknown } }>("/api/gemini-reader/prompts", async (req, reply) => {
     try {
-      return await reader.makePrompt({ topic: req.body?.topic, ...(req.body?.ref !== undefined ? { ref: req.body.ref } : {}) });
+      return await reader.makePrompt({ topic: req.body?.topic, ...(req.body?.ref !== undefined ? { ref: req.body.ref } : {}), ...(req.body?.deep !== undefined ? { deep: req.body.deep } : {}) });
     } catch (e) {
       return reply.code(400).send({ error: (e as Error).message });
     }

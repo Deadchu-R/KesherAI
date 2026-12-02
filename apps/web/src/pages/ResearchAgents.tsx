@@ -142,14 +142,16 @@ export function ResearchAgents() {
           <li key={q.id} className={`card row wrap research-queue-item research-q-${q.state}`}>
             <span className="small muted">{i + 1}.</span>
             <span className="grow" dir="auto">{q.title}</span>
-            <CategorySelect category={q.category} manual={q.categoryManual} onPick={(category) => void api<AgentQueueView>("/api/gemini-reader/queue/category", { method: "PUT", body: { id: q.id, category } }).then(setV, (e) => toast((e as Error).message))} />
-            <span className={`tinbox-chip research-q-chip-${q.state}`}>{L(...STATE[q.state])}{q.agent ? ` · ${q.agent}` : ""}</span>
-            {q.state === "working" && <span className="small muted">{L("עד", "until")} {time(q.until)}</span>}
+            <span className="row research-queue-meta">
+              <span className={`tinbox-chip research-q-chip-${q.state}`}>{L(...STATE[q.state])}{q.agent ? ` · ${q.agent}` : ""}</span>
+              <CategorySelect category={q.category} manual={q.categoryManual} onPick={(category) => void api<AgentQueueView>("/api/gemini-reader/queue/category", { method: "PUT", body: { id: q.id, category } }).then(setV, (e) => toast((e as Error).message))} />
+              {q.state === "working" && <span className="small muted">{L("עד", "until")} {time(q.until)}</span>}
+            </span>
             <span className="row research-queue-actions">
               <button type="button" className="chip-text" disabled={i === 0} onClick={() => act(q.id, "top")} aria-label={L("לראש התור", "To the top")} title={L("לראש התור", "To the top")}>⤒</button>
               <button type="button" className="chip-text" disabled={i === 0} onClick={() => act(q.id, "up")} aria-label={L("למעלה", "Up")} title={L("למעלה", "Up")}>▲</button>
               <button type="button" className="chip-text" disabled={i === v.queue.length - 1} onClick={() => act(q.id, "down")} aria-label={L("למטה", "Down")} title={L("למטה", "Down")}>▼</button>
-              {q.state === "paused" ? <button type="button" className="chip-text" onClick={() => act(q.id, "resume")}>▶ {L("המשך", "Resume")}</button> : <button type="button" className="chip-text" onClick={() => act(q.id, "pause")}>⏸ {L("השהה", "Pause")}</button>}
+              {q.state === "paused" ? <button type="button" className="chip-text" onClick={() => act(q.id, "resume")}><span aria-hidden="true">▶</span> <span>{L("המשך", "Resume")}</span></button> : <button type="button" className="chip-text" onClick={() => act(q.id, "pause")}><span aria-hidden="true">⏸</span> <span>{L("השהה", "Pause")}</span></button>}
               <button type="button" className="chip-text" onClick={() => act(q.id, "remove")} aria-label={L("הוצא מהתור", "Remove from the queue")} title={L("הוצא מהתור", "Remove from the queue")}>✕</button>
             </span>
           </li>

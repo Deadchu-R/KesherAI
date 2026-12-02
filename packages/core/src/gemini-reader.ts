@@ -10,6 +10,7 @@ import { askJson } from "./ask-json.js";
 import { sameTask } from "./research-tasks.js";
 import { categoryOrder, cleanRefill, openCategoryIds, cleanTopic, dayOf, NEXT_REF, nextTopicsPrompt, REFILL, REFILL_DEFAULTS, refillDue, refillPlan, skippedForResearch, workListResearch, type RefillCandidate, type RefillState, type TakenTopic } from "./research-refill.js";
 import { slugOf } from "./task-inbox.js";
+import { buildDeepPrompt, buildDeepSubmitPrompt, DEEP_BACKFILL_IDS, isDeepTopic } from "./research-deep.js";
 import { deleteHints, libraryEntry, nextPrompt, promptIdOf, promptStatus, reportParts, reportTasks, researchQueuePlan, withSchedule, type ChatRecord, type DeleteHint, type PromptStatus, type QueuePlanItem, type ReportLinks, type ReportTask } from "./research-status.js";
 import { isMegaChat, MAX_MEGA_CHATS, MEGA_MAX_TEXT, MEGA_TAIL, megaFromHere, megaPending, megaSegments, megaTail, megaText, newMegaSegments, nextMegaMemo, segmentText, type MegaMemo, type MegaSegment } from "./gemini-mega.js";
 import { batchIds, buildBatchPrompt, MAX_BATCH, splitBatch, splitBatchWithModel, type BatchItem } from "./research-batch.js";
@@ -152,6 +153,8 @@ export interface ResearchRequest {
   /** Its category (task-category.ts), the owner's pick when `categoryManual`; absent: guessed from the topic and `ref`. */
   category?: TaskCategory;
   categoryManual?: boolean;
+  /** A Deep Research (research-deep.ts): its own copy button, never in a batch or the agents' queue. */
+  deep?: boolean;
   /** When it was last copied as part of a batch (research-batch.ts): "sent" until its section is read. */
   batchAt?: number;
 }
@@ -1068,7 +1071,7 @@ export function outputRuleFrom(file: string): string {
  * @returns The title to give the new Gemini chat and the prompt to paste into it. The prompt's first line is the title:
  *   Gemini names chats itself, so the reader finds the chat by its first message ({@link messageKind}).
  */
-export function buildPrompt(p: { id: number; kind: "research" | "plan"; topic: string; rule?: string }): { title: string; prompt: string } {
+export function buildPrompt(p: { id: number; kind: "research" | "plan"; topic: string; rule?: string; deep?: boolean }): { title: string; prompt: string } {
   const topic = oneLine(p.topic, 300) || "KesherAI";
   const short = topic.length > 40 ? `${topic.slice(0, 40).replace(/\s+\S*$/, "")}…` : topic;
   const rule = (p.rule ?? "").trim().slice(0, 3000) || DEFAULT_OUTPUT_RULE;
@@ -1076,6 +1079,7 @@ export function buildPrompt(p: { id: number; kind: "research" | "plan"; topic: s
     return { title: `KesherAI#${p.id} plan`, prompt: `KesherAI#${p.id} plan\n\n${KESHER_CONTEXT}\n\nRead docs/WORK_LIST.md in the public KesherAI repository on GitHub and propose the order of the next tasks${topic === "KesherAI" ? "" : ` (focus: ${topic})`}. Keep the work list's own categories; give each item its category, size (S, M or L) and one line on why it comes there. Answer as a numbered list, first task first.` };
   }
   const title = `KesherAI#${p.id} ${short}`;
+  if (p.deep) return { title, prompt: buildDeepPrompt({ id: p.id, title, topic, context: KESHER_CONTEXT, rule }) };
   return { title, prompt: `${title}\n\nResearch topic: ${topic}\n\nContext: ${KESHER_CONTEXT}\n\nOutput rule: ${rule}` };
 }
 
@@ -1148,6 +1152,8 @@ export interface ReaderDeps {
 
 /** What the research tab's "Agents" card and "תור למחקר" show. */
 export interface AgentQueueView {
+  /** Design tasks waiting for a design agent (design-queue.ts), each with its full prompt. */
+  designs: Array<{ id: string; title: string; prompt: string }>;
   on: boolean;
   agents: number;
   leaseHours: number;
@@ -1259,6 +1265,10 @@ export class GeminiReader {
     } catch {
       // No file yet (or a damaged one): the defaults.
     }
+    for (const id of DEEP_BACKFILL_IDS) {
+      const r = this.saved.requests[String(id)];
+      if (r && r.kind === "research" && r.deep === undefined) r.deep = true;
+    }
     await this.resetReaderData().catch((e) => this.d.log?.(`reader reset failed: ${(e as Error).message}`));
     await this.dropStaleDuplicates().catch((e) => this.d.log?.(`stale clean-up failed: ${(e as Error).message}`));
     await this.closeAnswered().catch((e) => this.d.log?.(`answered clean-up failed: ${(e as Error).message}`));
@@ -1314,7 +1324,7 @@ export class GeminiReader {
    *
    * @param input - The topic, the kind (research by default) and what asked for it (a work-list category or task).
    */
-  async makePrompt(input: { topic?: unknown; kind?: unknown; ref?: unknown; category?: unknown }): Promise<{ id: number; title: string; prompt: string }> {
+  async makePrompt(input: { topic?: unknown; kind?: unknown; ref?: unknown; category?: unknown; deep?: unknown }): Promise<{ id: number; title: string; prompt: string; deep: boolean }> {
     await this.load();
     const kind = input.kind === "plan" ? "plan" : "research";
     const topic = oneLine(input.topic, 300);
@@ -1322,16 +1332,17 @@ export class GeminiReader {
     const id = ++this.saved.counter;
     const lay = this.layout(await this.target());
     const rule = outputRuleFrom(await readFile(join(dirname(lay.log), "GEMINI_RESEARCH_PROMPTS.md"), "utf8").catch(() => ""));
-    const made = buildPrompt({ id, kind, topic, rule });
+    const deep = kind === "research" && isDeepTopic(topic, input.deep);
+    const made = buildPrompt({ id, kind, topic, rule, deep });
     const ref = oneLine(input.ref, 120);
     const category = isTaskCategory(input.category) ? input.category : classifyCategory({ title: topic, section: ref });
-    this.saved.requests[String(id)] = { id, kind, title: made.title, topic, ...(ref ? { ref } : {}), category, at: this.now(), status: "asked" };
+    this.saved.requests[String(id)] = { id, kind, title: made.title, topic, ...(ref ? { ref } : {}), category, ...(deep ? { deep: true } : {}), at: this.now(), status: "asked" };
     const ids = Object.keys(this.saved.requests);
     // Done requests are forgotten after 200; the counter never goes back.
     if (ids.length > 200) for (const k of ids.filter((k) => this.saved.requests[k]!.status === "done").slice(0, ids.length - 200)) delete this.saved.requests[k];
     await this.save();
     this.d.agentsChanged?.();
-    return { id, ...made };
+    return { id, ...made, deep };
   }
 
   /**
@@ -1356,7 +1367,7 @@ export class GeminiReader {
    *
    * @returns Newest first, with the next prompt to send after a done one.
    */
-  async promptList(): Promise<{ prompts: Array<{ id: number; kind: "research" | "plan"; title: string; topic: string; ref?: string; at: number; prompt: string; status: PromptStatus; file?: string }>; next?: number }> {
+  async promptList(): Promise<{ prompts: Array<{ id: number; kind: "research" | "plan"; title: string; topic: string; ref?: string; at: number; prompt: string; status: PromptStatus; file?: string; deep?: boolean; deepSubmit?: string }>; next?: number }> {
     await this.load();
     const chats = await this.chatRecords();
     const lay = this.layout(await this.target());
@@ -1364,7 +1375,7 @@ export class GeminiReader {
     const prompts = Object.values(this.saved.requests).map((r) => {
       const status = this.statusOf(r, chats);
       const file = r.file ?? chats.find((c) => c.reqId === r.id && c.file)?.file;
-      return { id: r.id, kind: r.kind, title: r.title, topic: r.topic, ...(r.ref ? { ref: r.ref } : {}), at: r.at, prompt: buildPrompt({ id: r.id, kind: r.kind, topic: r.topic, rule }).prompt, status, ...(file ? { file } : {}) };
+      return { id: r.id, kind: r.kind, title: r.title, topic: r.topic, ...(r.ref ? { ref: r.ref } : {}), at: r.at, prompt: buildPrompt({ id: r.id, kind: r.kind, topic: r.topic, rule, deep: r.deep === true }).prompt, status, ...(r.deep ? { deep: true, deepSubmit: buildDeepSubmitPrompt(r.id) } : {}), ...(file ? { file } : {}) };
     }).sort((a, b) => b.id - a.id);
     const next = nextPrompt(prompts);
     return { prompts, ...(next !== undefined ? { next } : {}) };
@@ -2266,7 +2277,7 @@ export class GeminiReader {
   async batch(input: { ids?: unknown; time?: unknown }): Promise<{ prompt: string; ids: number[] }> {
     await this.load();
     const ids = (Array.isArray(input.ids) ? input.ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0);
-    const items: BatchItem[] = [...new Set(ids)].map((id) => this.saved.requests[String(id)]).filter((r): r is ResearchRequest => !!r && r.kind === "research" && r.status !== "done").slice(0, MAX_BATCH).map((r) => ({ id: r.id, title: r.title, topic: r.topic }));
+    const items: BatchItem[] = [...new Set(ids)].map((id) => this.saved.requests[String(id)]).filter((r): r is ResearchRequest => !!r && r.kind === "research" && !r.deep && r.status !== "done").slice(0, MAX_BATCH).map((r) => ({ id: r.id, title: r.title, topic: r.topic }));
     if (items.length < 2) throw new Error("Pick at least two waiting research prompts.");
     const lay = this.layout(await this.target());
     const rule = outputRuleFrom(await readFile(join(dirname(lay.log), "GEMINI_RESEARCH_PROMPTS.md"), "utf8").catch(() => "")) || DEFAULT_OUTPUT_RULE;
@@ -2375,7 +2386,7 @@ export class GeminiReader {
   private async waitingPrompts(): Promise<Array<WaitingPrompt & { topic: string }>> {
     const chats = await this.chatRecords();
     return Object.values(this.saved.requests)
-      .filter((r) => r.kind === "research" && this.statusOf(r, chats) === "not-sent")
+      .filter((r) => r.kind === "research" && !r.deep && this.statusOf(r, chats) === "not-sent")
       .map((r) => ({ id: r.id, title: r.title, topic: r.topic, category: categoryOfRequest(r), prompt: `${r.title}\n\nResearch topic: ${r.topic}\n\nContext: ${KESHER_CONTEXT}` }));
   }
 
@@ -2393,7 +2404,10 @@ export class GeminiReader {
     const { held } = buildOutbox({ ...q, on: true }, queue, "", (t) => this.leaks(t), "x", this.now());
     const now = this.now();
     const removed = new Set(q.removed);
+    // The design queue (design-queue.ts) for the "עיצוב" section: what a design agent would take next.
+    const dq = await this.d.designQueue?.({ done: this.saved.designDone ?? [], leaks: (t) => this.leaks(t) }).catch(() => undefined);
     return {
+      designs: (dq?.designs ?? []).map((d) => ({ id: d.id, title: d.title, prompt: `${d.prompt}${dq?.ending ? `\n\n${dq.ending}` : ""}` })),
       on: q.on,
       agents: q.agents,
       leaseHours: q.leaseHours,
