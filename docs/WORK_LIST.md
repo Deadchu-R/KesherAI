@@ -9,6 +9,12 @@ Longer-term plans are in [FUTURE_FEATURES.md](FUTURE_FEATURES.md); research in [
 ## E2E flakiness (28.11)
 - ✅ (28.11) e2e flakiness: the first answer is held by the fake model (`arm()`/`release()`) so the live line and the queue are seen on any machine, every element wait has a 3x ceiling (`T()`), the fixed 1.5 s sleeps wait on the page instead, and a 502 from `/api/hub/` (no internet) is a note, not a failure. Ran 3 times in a row.
 
+## Backup path from phone to PC (X-23, 02.12)
+- ✅ Hub hot-write reduction: presence kept in memory, audit lines batched and capped at 100 in `cached-store.ts`; connect audit throttled to once per 10 min in `hub.ts`.
+- ✅ Active path exposed: `/api/pc-status` returns `path` (hub / ably / supabase / local) from `hub-client.status().path`.
+- ✅ Status-bar icon: `ComputerHub.tsx` polls `/api/pc-status` and shows a one-letter tag (A/S) on the computer button when traffic routes through a backup relay; tooltip says "נתיב: …" / "Path: …" in Hebrew and English.
+- ⬜ `/ws/signal` for WebRTC signalling: not added (the existing sealed-envelope relays already carry messages when the hub is down; WebRTC would be an optimization, not required for the backup path to work). Simulate hub 503 → phone switches path (covered by existing `relay-failover.test.ts` and `hub-client.test.ts`).
+
 ## Night 29→30.11 plan (Roee 20:39; until 07:00)
 Rules for tonight (Roee): research ONLY through Gemini (KesherAI# chats + the research reader); a task whose research is
 missing is skipped until morning. At most 2 Claude helpers at a time. One release in the morning (~07:00), plus a test
