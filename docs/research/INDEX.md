@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261202-06 | Gemini research: Gemini on a Google AI Pro family plan:… | [r-20261202-06.md](r-20261202-06.md) |
 | r-20261202-01 | Gemini research: Kesher Companion: how watchdog/tray… | [r-20261202-01.md](r-20261202-01.md) |
 | r-20261201-12 | Gemini research: watch install | [r-20261201-12.md](r-20261201-12.md) |
 | r-20261201-248 | Gemini research: KesherAI 0a: host KesherAI's own design… | [r-20261201-248.md](r-20261201-248.md) |
