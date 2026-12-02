@@ -452,7 +452,7 @@ runs). Builds on: the hub task chat (8a5f061, CPU chat role, Apply/Cancel propos
 4. Everything else.
 
 ## Morning 22.11 (Roee 08:39–08:41)
-- [ ] Shutdown at 08:02: power surge in the house (Roee's brother). Not load: 66 of 96 GB free, KesherAI 1.75 GB. Still building a load guard (one heavy job at a time, memory watchdog, last shutdown reason in PC health) — helper running.
+- [x] Shutdown at 08:02: power surge in the house (Roee's brother). Not load: 66 of 96 GB free, KesherAI 1.75 GB. Load guard done (CD-17): one heavy job at a time (`heavy-gate.ts`), memory watchdog (`memory-watchdog.ts`), GPU thermal hold for heavy jobs and last shutdown reason in PC Health (`gpu-guard.ts`). Play-mode standby B2 exists.
 - [x] Unreal 4.27 conversion (r-20261122-01) failed: a read command was refused and the agent stopped after 9 s. Fixed in 40b8d8f (read commands allowed for every task, one more prompt when a code task changes nothing).
 - [x] Update installer can fail silently (0.6.444 at 06:30 started, the app stayed on 0.6.443 and "is being installed" blocked new tries for 10 min). Detect the installer's exit, show the error, free the lock.
 - [ ] Research tasks run by Roee without Claude rearranging them: in the hub, "who does it" on every waiting/failed/quota task, and a queue per executor (local, Antigravity) that starts the next task when a slot frees, with the "ask before next" switch Roee set. Done by hand for now: c-20261122-05, -06, c-20261121-42, -39 moved to Antigravity.
