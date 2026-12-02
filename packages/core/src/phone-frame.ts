@@ -18,7 +18,7 @@ export const PHONE_FRAME_W = 960;
 export const FRAME_MIN_W = 160;
 export const FRAME_MAX_W = 1920;
 /** The JPEG/WebP quality of a phone frame: lower than a still picture, the view refreshes a few times a second. */
-export const PHONE_FRAME_QUALITY = 60;
+export const PHONE_FRAME_QUALITY = 70;
 
 /** A picture format a phone frame can be written in. */
 export type FrameFormat = "jpeg" | "webp";
