@@ -1,6 +1,6 @@
 {
   "name": "@kesher/companion",
-  "version": "0.6.560",
+  "version": "0.6.561",
   "private": true,
   "description": "Kesher Companion: a tiny tray program that keeps KesherAI running and updated, and can start, repair and update it even when KesherAI is closed. Node built-ins only.",
   "license": "Apache-2.0",
