@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261202-14 | Gemini research: Lead chat on a light local model (TOP PRIORITY): how agent orchestrators (OpenHands, Devin, Cursor background agents, LangGraph supervisors, Cr | [r-20261202-14.md](r-20261202-14.md) |
 | r-20261202-10 | Gemini research: Phone UX for background-agent status:… | [r-20261202-10.md](r-20261202-10.md) |
 | r-20261202-06 | Gemini research: Gemini on a Google AI Pro family plan:… | [r-20261202-06.md](r-20261202-06.md) |
 | r-20261202-01 | Gemini research: Kesher Companion: how watchdog/tray… | [r-20261202-01.md](r-20261202-01.md) |
