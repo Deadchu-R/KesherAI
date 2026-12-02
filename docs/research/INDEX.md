@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261202-90 | Gemini research: M: Build a research-gap analyzer that scores roadmap categories by missing technical specs and ranks next research prompts. (done when: Analyze | [r-20261202-90.md](r-20261202-90.md) |
 | r-20261202-87 | Gemini research: What to research next (round 2, 2 Dec)… | [r-20261202-87.md](r-20261202-87.md) |
 | r-20261202-83 | Gemini research: Antigravity terms and ban risk, current… | [r-20261202-83.md](r-20261202-83.md) |
 | r-20261202-72 | Gemini research: Text overflow prevention and shared UI primitives for a dense bilingual (Hebrew RTL + English) React app used at 390px phone and 1280px desktop | [r-20261202-72.md](r-20261202-72.md) |
