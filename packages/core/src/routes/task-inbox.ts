@@ -407,6 +407,18 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
         }
         cur.geminiCode = gm as typeof cur.geminiCode;
       }
+      // Gemini chat (Settings › Task inbox card): on/off and the daily cap of diffs taken in from a Gemini chat agent.
+      if (b.geminiChat && typeof b.geminiChat === "object") {
+        const o = b.geminiChat as Record<string, unknown>;
+        const gc = { ...cur.geminiChat };
+        if (typeof o.enabled === "boolean") gc.enabled = o.enabled;
+        if (o.dailyCap !== undefined) {
+          const n = Number(o.dailyCap);
+          if (!Number.isInteger(n) || n < 0 || n > 200) throw new Error("The Gemini chat daily limit must be 0–200.");
+          gc.dailyCap = n;
+        }
+        cur.geminiChat = gc as typeof cur.geminiChat;
+      }
       // Claude Code (Settings › Task inbox card): on/off, Run tap per task, the daily cap, the two quota thresholds, the model.
       if (b.claude && typeof b.claude === "object") {
         const o = b.claude as Record<string, unknown>;

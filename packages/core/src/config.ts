@@ -339,6 +339,13 @@ export const KesherConfigSchema = z.object({
           freeTrainingOk: z.boolean().default(true),
         })
         .prefault({}),
+      // Gemini chat (chat-code.ts): a chat agent of the Gemini connector takes small low-risk code tasks and sends diffs.
+      geminiChat: z
+        .object({
+          enabled: z.boolean().default(true),
+          dailyCap: z.number().int().min(0).max(200).default(20),
+        })
+        .prefault({}),
       // Claude Code on this PC (claude-exec.ts): the user's own subscription; Run tap per task by default.
       claude: z
         .object({

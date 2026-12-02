@@ -10,11 +10,11 @@
  * Pure (no I/O), so it runs on the PC, in the hub page and in tests alike.
  */
 import type { ClaudeState } from "./claude-code.js";
-import type { AntigravityQuota, FreeProviderState, GeminiCodeState, InboxExecutor, OpencodeState, RelayReport } from "./task-inbox.js";
+import type { AntigravityQuota, FreeProviderState, GeminiChatState, GeminiCodeState, InboxExecutor, OpencodeState, RelayReport } from "./task-inbox.js";
 import { EXECUTOR_NAMES } from "./quota-failover.js";
 
 /** Which family a row belongs to: picks its icon on the page (the same as the Tasks tab's agent chips). */
-export type QuotaKind = "antigravity" | "ghostcli" | "opencode" | "gemini" | "gemini-code" | "free" | "local" | "claude";
+export type QuotaKind = "antigravity" | "ghostcli" | "opencode" | "gemini" | "gemini-code" | "gemini-chat" | "free" | "local" | "claude";
 
 /** A row's overall state: room left, under a fifth left, used up (or blocked), switched off / not set up, or unknown. */
 export type QuotaState = "ok" | "low" | "out" | "off" | "unknown";
@@ -91,6 +91,9 @@ export interface ProviderQuotaInput {
     /** Gemini code (the free key as a code executor): its count and cooldown, and its daily cap. */
     geminiCode?: GeminiCodeState;
     geminiCodeDailyCap?: number;
+    /** Gemini chat (a chat agent of the Gemini connector doing small code tasks): today's diffs and its daily cap. */
+    geminiChat?: GeminiChatState;
+    geminiChatDailyCap?: number;
     claude?: ClaudeState;
     free?: FreeProviderState[];
     /** Antigravity's plan ran out (InboxState.quota): back after `until`. */
@@ -223,6 +226,14 @@ export function buildProviderQuotas(input: ProviderQuotaInput): ProviderQuota[] 
     out.push({ id: "gemini-code", kind: "gemini-code", group: "tasks", name: EXECUTOR_NAMES["gemini-code"], state: !gcode.ready ? "off" : until ? "out" : stateOf([bar]), bars: [bar], ...(until ? { until } : {}), readAt: now });
   }
 
+  // Gemini chat: today's diffs against its cap (the agent runs in a Gemini chat, so no key and no cooldown here).
+  const gchat = inbox.geminiChat;
+  if (gchat) {
+    const cap = inbox.geminiChatDailyCap;
+    const bar: QuotaBar = { label: "day", used: gchat.used, ...(cap ? { limit: cap } : {}), ...(cap && gchat.used >= cap ? { resetAt: nextUtcDay(now) } : {}) };
+    out.push({ id: "gemini-chat", kind: "gemini-chat", group: "tasks", name: EXECUTOR_NAMES["gemini-chat"], state: stateOf([bar]), bars: [bar], readAt: now });
+  }
+
   // The inbox's free services (Gemini's free key first): today's requests against the day's limit when it is known.
   const free = inbox.free ?? [];
   const gemini = free.find((f) => f.id === "gemini");
@@ -273,7 +284,7 @@ export function buildProviderQuotas(input: ProviderQuotaInput): ProviderQuota[] 
   return out.slice(0, QUOTA_LIMITS.items);
 }
 
-const KINDS: readonly QuotaKind[] = ["antigravity", "ghostcli", "opencode", "gemini", "gemini-code", "free", "local", "claude"];
+const KINDS: readonly QuotaKind[] = ["antigravity", "ghostcli", "opencode", "gemini", "gemini-code", "gemini-chat", "free", "local", "claude"];
 const STATES: readonly QuotaState[] = ["ok", "low", "out", "off", "unknown"];
 const OFF_WHY: readonly QuotaOffWhy[] = ["not-installed", "signed-out", "api-key"];
 const ID = /^[\w-]{1,64}$/;

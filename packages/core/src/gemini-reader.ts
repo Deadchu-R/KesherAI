@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { appendFile, mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
-import { agentChatLetter, agentLetters, AGENT_LIMITS, classifyCategory, findLeaks, isTaskCategory, looksFakeKey, manualBatchPrompt, parseLeaseEvents, pullUrl, randomB64url, researchKey, scheduleBatchPullPrompt, schedulePrompt, schedulePullPrompt, type AgentPromptItem, type ResearchOutbox, type ResearchSubmission, type TaskCategory } from "@kesher/shared";
+import { agentChatLetter, agentLetters, AGENT_LIMITS, classifyCategory, findLeaks, isTaskCategory, looksFakeKey, manualBatchPrompt, parseLeaseEvents, pullUrl, randomB64url, researchKey, scheduleBatchPullPrompt, schedulePrompt, schedulePullPrompt, type AgentPromptItem, type LeaseEvent, type ResearchOutbox, type ResearchSubmission, type TaskCategory } from "@kesher/shared";
 import { agentDesigns, agentReports } from "./gemini-agent-chats.js";
 import { answeredIds, closeInQueue, requestForReport } from "./research-close.js";
 import { agentSlots, applyLeaseEvents, buildOutbox, cleanQueue, itemState, queueAct, queueOrder, QUEUE_DEFAULTS, type AgentSlot, type QueueAction, type QueueItemState, type QueueSaved, type WaitingPrompt } from "./research-queue.js";
@@ -1144,6 +1144,13 @@ export interface ReaderDeps {
    * shared rules. Missing: the outbox holds no designs.
    */
   designQueue?: (o: { done: string[]; leaks: (text: string) => boolean }) => Promise<{ designs: AgentPromptItem[]; ending: string }>;
+  /**
+   * The code queue for the outbox (chat-code.ts, the task inbox's `chatCodeQueue`): the small low-risk tasks a Gemini chat
+   * agent may take with `kesher_next_code`, each with the current content of its files.
+   */
+  codeQueue?: (o: { done: string[]; leaks: (text: string) => boolean }) => Promise<{ codes: AgentPromptItem[]; ending: string }>;
+  /** The code queue's lease events (a task leased to a chat agent, a lease that ran out): the task inbox holds or frees the task. */
+  codeLeases?: (events: LeaseEvent[]) => Promise<void>;
   /** Saves a design read from an agent's chat as a proposal (the same store `kesher_submit_design` fills); true when it was saved. */
   designFromChat?: (d: { id: string; title: string; notes: string; pages: string[] }) => Promise<boolean>;
   /** The privacy scan for the outbox (true: the text holds something private). Default: shared `findLeaks` alone. */
@@ -2538,7 +2545,8 @@ export class GeminiReader {
     const done = (this.saved.agentDone ?? []).map(String);
     const designDone = this.saved.designDone ?? [];
     const dq = await this.d.designQueue?.({ done: designDone, leaks: (t) => this.leaks(t) }).catch(() => undefined);
-    return { ...r.outbox, ...(done.length ? { done } : {}), ...(dq?.designs.length ? { designs: dq.designs, designEnding: dq.ending } : {}), ...(designDone.length ? { designDone } : {}) };
+    const cq = await this.d.codeQueue?.({ done: [], leaks: (t) => this.leaks(t) }).catch(() => undefined);
+    return { ...r.outbox, ...(done.length ? { done } : {}), ...(dq?.designs.length ? { designs: dq.designs, designEnding: dq.ending } : {}), ...(cq?.codes.length ? { codes: cq.codes, codeEnding: cq.ending } : {}), ...(designDone.length ? { designDone } : {}) };
   }
 
   /**
@@ -2551,7 +2559,10 @@ export class GeminiReader {
     const all = parseLeaseEvents(raw);
     // The design queue's events (design-agents.ts) only refresh the outbox: a finished design leaves the queue.
     if (all.some((e) => e.queue === "design" && e.event === "done")) this.d.agentsChanged?.();
-    const events = all.filter((e) => e.queue !== "design");
+    // The code queue's events go to the task inbox, which holds a leased task for its chat agent and frees an expired one.
+    const codeEvents = all.filter((e) => e.queue === "code");
+    if (codeEvents.length) await this.d.codeLeases?.(codeEvents).catch(() => undefined);
+    const events = all.filter((e) => !e.queue);
     if (!events.length) return;
     await this.load();
     const waiting = await this.waitingPrompts();

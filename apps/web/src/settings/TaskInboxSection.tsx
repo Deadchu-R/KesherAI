@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CLAUDE_DEFAULTS, cleanFailoverOrder, FAILOVER_DEFAULTS, type FailoverTarget, GEMINI_CODE_DEFAULTS, GHOSTCLI_DEFAULTS, OPENCODE_DEFAULTS, OPENCODE_MONTHLY_REQUESTS, opencodeModelName, type InboxState } from "@kesher/shared";
+import { CLAUDE_DEFAULTS, cleanFailoverOrder, FAILOVER_DEFAULTS, type FailoverTarget, GEMINI_CHAT_DEFAULTS, GEMINI_CODE_DEFAULTS, GHOSTCLI_DEFAULTS, OPENCODE_DEFAULTS, OPENCODE_MONTHLY_REQUESTS, opencodeModelName, type InboxState } from "@kesher/shared";
 import { ClaudeQuotaLine, claudeWhen } from "../ClaudeCodeCard";
 import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
@@ -203,6 +203,36 @@ function GeminiCodeSettings({ s, put }: { s: InboxState; put: (body: Record<stri
 }
 
 /**
+ * Settings → Task inbox → Gemini chat (docs/GEMINI_MCP.md, "Code"): a Gemini chat agent with the KesherAI connector takes ONE
+ * small low-risk code task (`kesher_next_code`) and sends back a diff; KesherAI checks it, applies it on its own `gem/*`
+ * branch, runs the task's checks and pushes that branch for review (never merged). On by default, low-risk tasks only; the
+ * daily limit with today's count. Works from the phone.
+ *
+ * @param p - The inbox's state and the settings writer.
+ */
+function GeminiChatSettings({ s, put }: { s: InboxState; put: (body: Record<string, unknown>) => void }) {
+  const c = { ...GEMINI_CHAT_DEFAULTS, ...s.settings.geminiChat };
+  const st = s.geminiChat;
+  const set = (v: Record<string, unknown>) => put({ geminiChat: v });
+  return (
+    <div className="stack tinbox-gcli">
+      <div className="row">
+        <h3 className="grow">✧ {L("צ'אט Gemini (קוד)", "Gemini chat (code)")}</h3>
+        <label className="row small"><input type="checkbox" checked={c.enabled} onChange={(e) => set({ enabled: e.target.checked })} /> {L("פעיל", "On")}</label>
+      </div>
+      <p className="small muted">{L("צ'אט של Gemini עם מחבר KesherAI לוקח משימת קוד קטנה אחת בסיכון נמוך (עד 4 קבצים, בלי סודות, מידע פרטי, אבטחה, הצפנה או המחבר) ושולח תיקון אחד. KesherAI בודק אותו, מחיל אותו על ענף gem/* משלו, מריץ את הבדיקות ודוחף את הענף לבדיקה שלך. אף פעם לא ממזג.", "A Gemini chat with the KesherAI connector takes ONE small low-risk code task (up to 4 files, no secrets, private data, security, encryption or the connector) and sends one diff. KesherAI checks it, applies it on its own gem/* branch, runs the checks and pushes the branch for your review. It never merges.")}</p>
+      <label className="row wrap small">
+        <span className="grow">{L(`סף יומי (היום ${st?.used ?? 0})`, `Daily limit (today ${st?.used ?? 0})`)}</span>
+        <select value={c.dailyCap} disabled={!c.enabled} onChange={(e) => set({ dailyCap: Number(e.target.value) })} aria-label={L("סף יומי לצ'אט Gemini", "Gemini chat daily limit")}>
+          {[...new Set([5, 10, 20, 40, 100, c.dailyCap])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+      </label>
+      {!!st?.offered && <p className="small muted">{L(`${st.offered} משימות שמורות לצ'אט עכשיו`, `${st.offered} task(s) held for a chat now`)}</p>}
+    </div>
+  );
+}
+
+/**
  * Settings → Task inbox → Claude Code: Claude Code on this PC with the user's own subscription (the same limits as
  * the Claude app). On/off, a Run tap per task (default on), the daily limit with today's count, the 5-hour and weekly
  * thresholds above which no task starts until the reset, and the model. Works from the phone.
@@ -395,6 +425,7 @@ export function TaskInboxSection() {
 
       <GhostcliSettings s={s} put={put} />
       <GeminiCodeSettings s={s} put={put} />
+      <GeminiChatSettings s={s} put={put} />
 
       <GhostCliHours s={s} put={put} />
       <GhostCliTrialCard s={s} />

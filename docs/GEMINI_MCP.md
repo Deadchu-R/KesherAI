@@ -2,7 +2,8 @@
 
 Gemini (gemini.google.com) can use custom remote MCP servers ("Connect to an MCP server"). KesherAI's Kesher Cloud hub
 gives Gemini its own small address with **two submit-only tools**: `kesher_submit_research` and `kesher_submit_design`
-(screen designs, see "Designs" below), plus `kesher_next_research` for the research agents (see "Research agents"). A Gemini research chat calls it when
+(screen designs, see "Designs" below), plus `kesher_next_research` for the research agents (see "Research agents"), and
+`kesher_next_code` / `kesher_submit_code` for small code tasks (see "Code"). A Gemini research chat calls it when
 it is done, and the result arrives on the PC: no more reading Gemini's page for it (the research reader still works for
 chats that do not call the tool).
 
@@ -105,6 +106,44 @@ The design half of the research agents (shared `design-agents.ts`, core `design-
   notes and one ```html block per variant in a chat titled `KesherAI design <letter>` (or `agent`); the Gemini reader saves it as
   a proposal and sends the id in `designDone`.
 - The Designs tab shows the prompt to paste ("take a design task from KesherAI and design it") with a Copy button.
+
+## Code (a Gemini chat does one small code task, Roee 2.12)
+
+Two more tools on the same address and the same OAuth scope, for small CODE tasks. Letters E to H are meant for them
+(a scheduled chat titled "KesherAI code E"); the prompts are `manualCodePrompt` / `scheduleCodePrompt` in
+`packages/shared/src/code-agents.ts`, next to the research and design ones, and end with "If it returns idle, reply only idle".
+
+- **`kesher_next_code({agent})`** returns the next eligible task of the task inbox as `{id, title, prompt}`, leased to the
+  agent for 3 hours (the same agent gets the same task again; another agent never gets a task that is leased), or `idle`.
+  Eligible (`packages/core/src/chat-code.ts`): kind code, waiting or queued, risk **low** only, size S/M, at most 4 files,
+  the same guard as Gemini code (nothing about secrets, keys, tokens, auth, security, installers, `.env`, `.github`, or an
+  unlimited path) plus nothing in the hub, a connector, OAuth, sealing or encryption, privacy or private data (paths and
+  words). The prompt has the goal, the done-when line, the allowed paths, the check KesherAI will run and the CURRENT content
+  of the files it may touch on main (at most 12 files, 16 000 characters each, 36 000 together; text only; through the
+  same privacy scan as research prompts; a task whose files cannot be shown is not offered), and the rule: answer with ONE
+  unified diff in git format, nothing else.
+- **`kesher_submit_code({task_id, diff, agent})`**. The hub checks the diff's SHAPE at once and answers with the exact
+  reason (the agent fixes it and sends again): git format, at most 60 000 characters, at most 4 files, plain repository
+  paths, no binary patch, no rename or copy, no mode change, no symlink or executable file. The task must be leased to
+  that agent. A diff that passes closes the lease and goes to the PC sealed (kind `code`, like a design).
+- **On the PC** (`TaskInbox.chatCodeSubmit`): the diff is checked again (only the task's allowed paths, no security file,
+  no `package.json` version change, the privacy scan of every added line: keys, tokens, e-mail addresses, this computer's
+  user name and paths), then applied on branch `gem/<task-id>-<slug>` from `origin/main` in the task's own worktree
+  (`git apply --check` first), checked with the task's own checks (lint, typecheck, changed tests, as for gcli and
+  Antigravity tasks), committed and pushed as that branch. **Never merged; `main` and the release branch are never
+  touched** (only `gem/*`, `agy/*`, `ocgo/*`, `gcli/*`, `claude/*` and the inbox branch can be pushed). The task ends done
+  or failed with the reason.
+- **A refused diff, the second try.** The PC cannot answer the agent's call (the hub never waits for the PC), so a diff
+  the PC refuses (it does not apply to the current main, a path outside the task, a secret in an added line, the checks
+  fail) puts the task back in the outbox under the id `<id>-r2` with the exact reason in its prompt; `kesher_next_code`
+  hands it out again (the next time an agent asks), once. A second refusal fails the task. A `-r2` branch is named
+  `gem/<id>-<slug>-r2`.
+- **Settings › Task inbox › "צ'אט Gemini (קוד)":** the switch (default on; only low-risk tasks, always) and a daily limit
+  (default 20 diffs taken in a day). Off or full: nothing is offered and a late diff is not applied (the task goes back to its
+  executor). The task card shows the executor "✧ צ'אט Gemini" with the `gem/…` branch; the quotas page lists "Gemini chat"
+  with today's count and the limit.
+- While a task is leased to a chat, it is held for it (executor "Gemini chat", no other executor takes it); a lease that runs
+  out gives it back to the executor it had.
 
 ## Research agents (Gemini scheduled chats pull from KesherAI's queue, Roee 30.11)
 

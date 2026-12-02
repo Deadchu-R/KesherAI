@@ -37,6 +37,11 @@ import {
   closeLease,
   closeDesignLease,
   pullDesigns,
+  packCode,
+  codeKey,
+  closeCodeLease,
+  pullCodes,
+  type CodeSubmission,
   agentOf,
   AGENT_LIMITS,
   OUTBOX_PARTS,
@@ -1751,8 +1756,28 @@ export class Hub {
     return r;
   }
 
+  /**
+   * The Gemini connector's `kesher_submit_code` (docs/GEMINI_MCP.md, "Code"): a diff whose shape the caller already checked
+   * (code-agents.ts `checkCodeDiff`). The task must be leased to this agent; the lease closes and the diff goes to the PC,
+   * sealed like a design. The PC checks it against the repository and answers by offering the task once more (with the
+   * reason) when it refuses the diff.
+   *
+   * @param c - The checked submission.
+   * @returns Where it went and whether it was delivered now (or was a repeat), or an error in words.
+   */
+  async submitCode(c: CodeSubmission): Promise<GeminiSubmitResult> {
+    const closed = closeCodeLease(this.agentState(), c.taskId, agentOf(c.agent, AGENT_LIMITS.agentsMax), this.now());
+    if ("error" in closed) return { error: closed.error };
+    const r = await this.sealToGeminiPc("code", await codeKey(c), () => packCode(c), "The diff is too big even packed; change less.");
+    if (!("error" in r) && !r.duplicate) {
+      this.saveAgentState(closed.state);
+      await this.sealLeaseEvents(closed.events);
+    }
+    return r;
+  }
+
   /** Seals packed parts to the Gemini connector's PC (see {@link submitResearch}); `what` names the rate limit and audit line. */
-  private async sealToGeminiPc(what: "research" | "design", key: string, pack: () => Promise<string[] | undefined>, tooBig: string): Promise<GeminiSubmitResult> {
+  private async sealToGeminiPc(what: "research" | "design" | "code", key: string, pack: () => Promise<string[] | undefined>, tooBig: string): Promise<GeminiSubmitResult> {
     if (this.paused) return { error: "The hub is paused." };
     const row = this.geminiRow();
     const pc = row ? this.store.device(row.deviceId) : undefined;
@@ -1910,6 +1935,29 @@ export class Hub {
     this.saveAgentState(r.state);
     await this.sealLeaseEvents(r.events);
     this.audit(format === "text" ? "gemini-design-pull-text" : "mcp-kesher_next_design", { deviceId: row.deviceId });
+    return r.items.length ? { items: r.items } : { idle: true };
+  }
+
+  /**
+   * The Gemini connector's `kesher_next_code`: the one code task of the PC's outbox leased to this agent (the one it holds
+   * comes back first), as design tasks are ({@link nextDesignBatch}). Shares the research pull's rate limit; every lease
+   * change is sealed to the PC.
+   *
+   * @param agentArg - The `agent` argument (one letter of the agents in use).
+   * @returns The item, `{idle: true}`, or an error in words.
+   */
+  async nextCode(agentArg: unknown): Promise<{ items: PullItem[] } | { idle: true } | { error: string }> {
+    if (this.paused) return { error: "The hub is paused." };
+    const row = this.geminiRow();
+    if (!row || !this.store.device(row.deviceId)) return { error: "The Gemini connector is not set up (KesherAI › Settings › Kesher Cloud › Connect Gemini)." };
+    const st = this.agentState();
+    const agent = agentOf(agentArg, AGENT_LIMITS.agentsMax);
+    if (!agent) return { error: "agent must be one letter from A to H." };
+    if (!this.limits.take(`researchPull:${row.deviceId}`, LIMITS.researchPull)) return { error: "Too many kesher_next_code calls in an hour; try again later." };
+    const r = pullCodes(st, agent, this.now());
+    this.saveAgentState(r.state);
+    await this.sealLeaseEvents(r.events);
+    this.audit("mcp-kesher_next_code", { deviceId: row.deviceId });
     return r.items.length ? { items: r.items } : { idle: true };
   }
 

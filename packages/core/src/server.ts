@@ -24,7 +24,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { ensureMemoryWatchdog } from "./memory-watchdog.js";
 import { BUILT_IN_FACTORIES, ProviderRegistry } from "@kesher/providers";
 import { DownloadManager } from "@kesher/downloads";
-import { ASSIGN_CHOICES, beaconSecret, branding, buildProviderQuotas, features, findLeaks, looksFakeKey, helperHandoff, parseWorkList, ROUTER_MODEL } from "@kesher/shared";
+import { ASSIGN_CHOICES, beaconSecret, branding, buildProviderQuotas, features, findLeaks, GEMINI_CHAT_DEFAULTS, looksFakeKey, helperHandoff, parseWorkList, ROUTER_MODEL } from "@kesher/shared";
 import type { HelperRunInfo } from "@kesher/shared";
 import { privacyContext } from "./privacy-guard.js";
 import { saveConfig } from "./config.js";
@@ -835,6 +835,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     draining: () => updateDrain.pending,
     lowSpace: () => driveGuard.paused,
     selfWorkDown: () => services.selfWorkDown === true,
+    // A task a Gemini chat agent may take changed (leased, taken in, refused): the outbox goes out again.
+    chatCodeChanged: () => void services.hub?.pushResearchOutbox().catch(() => undefined),
     lightPaused: () => services.lightProfile?.pausesInbox() ?? [],
     localChat: () => {
       const st = engine.status();
@@ -898,6 +900,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     agentsChanged: () => void services.hub?.pushResearchOutbox().catch(() => undefined),
     // The design queue (design-queue.ts): design tasks and designs sent back with a note, shared with the same outbox.
     designQueue: async ({ done, leaks }) => buildDesignQueue({ tasks: await taskInbox.list(), proposals: (await services.designProposals?.list()) ?? [], boards: await readBoards(), leaks, done }),
+    // The code queue (chat-code.ts): small low-risk tasks for a Gemini chat agent, and the leases that hold them.
+    codeQueue: async ({ done, leaks }) => taskInbox.chatCodeQueue({ done, leaks }),
+    codeLeases: (events) => taskInbox.chatCodeLeases(events),
     designFromChat: async (d) => {
       const sub = chatDesignSubmission(d);
       if (!sub || !services.designProposals) return false;
@@ -1110,7 +1115,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       const eng = engine.status();
       return buildProviderQuotas({
         now: Date.now(),
-        inbox: { agQuota: st.agQuota, relay: st.relay, opencode: st.opencode, opencodeDailyCap: st.settings.opencode?.dailyCap, geminiCode: st.geminiCode, geminiCodeDailyCap: st.settings.geminiCode?.dailyCap, claude: st.claude, free: st.free, quota: st.quota, moves: await taskInbox.quotaMoves() },
+        inbox: { agQuota: st.agQuota, relay: st.relay, opencode: st.opencode, opencodeDailyCap: st.settings.opencode?.dailyCap, geminiCode: st.geminiCode, geminiCodeDailyCap: st.settings.geminiCode?.dailyCap, geminiChat: st.geminiChat, geminiChatDailyCap: (st.settings.geminiChat ?? GEMINI_CHAT_DEFAULTS).dailyCap, claude: st.claude, free: st.free, quota: st.quota, moves: await taskInbox.quotaMoves() },
         freeCloud: freeCloud.status().map((p) => ({ ...p, name: freeProvider(p.id)?.name ?? p.id })),
         local: { loaded: eng.running && !!eng.modelPath, ...(eng.modelPath ? { model: eng.modelPath } : {}) },
       });
@@ -1166,6 +1171,10 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       // The design left the queue (a task's proposal waits for a decision): the outbox is published again.
       if (ids?.length) void services.hub?.pushResearchOutbox().catch(() => undefined);
       return ids;
+    },
+    // A diff a Gemini chat agent sent (kesher_submit_code): checked, applied on a gem/* branch, tested and pushed by the task inbox.
+    code: async (c) => {
+      void taskInbox.chatCodeSubmit(c).catch(() => undefined);
     },
     // The research agents: the outbox the hub hands out, and its lease events back (gemini-reader.ts).
     researchAgents: { outbox: () => geminiReader.researchOutbox(), leases: (events) => geminiReader.leaseEvents(events) },

@@ -11,6 +11,7 @@ import { CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, mapConnectorText, redactLeaks, 
 import { parseResearchCall, RESEARCH_INPUT_SCHEMA, type ResearchSubmission } from "../../../packages/shared/src/research-submit.js";
 import { AGENT_LIMITS, batchCount, batchHowTo } from "../../../packages/shared/src/research-agents.js";
 import { designBatchHowTo } from "../../../packages/shared/src/design-agents.js";
+import { CODE_INPUT_SCHEMA, parseCodeSubmission } from "../../../packages/shared/src/code-agents.js";
 import { DESIGN_INPUT_SCHEMA, parseDesignSubmission, removedWords } from "../../../packages/shared/src/design-submit.js";
 import { agentsText, approvalsText, quotasText, taskText, tasksText } from "../../../packages/shared/src/connector-text.js";
 import { MCP_APP_MIME, VIEW_URIS, VIEWS } from "./connector-views.js";
@@ -431,6 +432,30 @@ export const RESEARCH_TOOLS = [
     // Like kesher_next_research: the same agent gets the same tasks again until it submits; the lease is only bookkeeping.
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
+  {
+    name: "kesher_next_code",
+    title: "Get the next small code task from KesherAI",
+    description:
+      "For a Gemini chat that does small code tasks for KesherAI: returns the next eligible task from the owner's KesherAI task inbox as {id, title, prompt}, reserved for this agent for a few hours, or {idle: true} when nothing waits. Only low-risk, small tasks (at most 4 files) that touch no secrets, private data, security code, authentication or encryption. The prompt holds the goal, the done-when line, the allowed paths and the CURRENT content of the files it may change, and the rules. Answer with ONE unified diff in git format (nothing else) and send it with kesher_submit_code with this id as task_id. Calling again gives the same reserved task back. On idle, reply only \"idle\".",
+    inputSchema: {
+      type: "object",
+      properties: {
+        agent: { type: "string", description: "This agent's letter, A to H (letters E to H are meant for code).", enum: ["A", "B", "C", "D", "E", "F", "G", "H"] },
+      },
+      required: ["agent"],
+      additionalProperties: false,
+    },
+    // Like kesher_next_design: the same agent gets the same task again until it submits; the lease is only bookkeeping.
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: "kesher_submit_code",
+    title: "Send a code change to KesherAI",
+    description:
+      "Sends the diff for a task from kesher_next_code: ONE unified diff in git format (diff --git a/<path> b/<path>, hunks), only the allowed paths, at most the task's number of files, no binary files, no secrets. KesherAI checks it, applies it on its own gem/<task-id>-<slug> branch, runs the task's lint, typecheck and tests, and pushes that branch for the owner's review; it never merges anything. A diff with the wrong shape is refused here with the exact reason (fix it and send again). A diff refused later (it does not apply, a path is outside the task, the checks fail) is offered once more by kesher_next_code with the reason. This connector can only send; it cannot read or run anything else.",
+    inputSchema: CODE_INPUT_SCHEMA,
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
 ] as const;
 
 /** The OAuth scope each Gemini connector tool needs (oauth.ts `GEMINI_SCOPES`). */
@@ -440,6 +465,9 @@ export const RESEARCH_TOOL_SCOPE: Record<(typeof RESEARCH_TOOLS)[number]["name"]
   kesher_submit_design: "design:submit",
   // The same scope as submitting: connections made before this tool existed already hold it (no new sign-in).
   kesher_next_design: "design:submit",
+  // The code tools ride the same scope too (the owner's setting on the PC decides whether any task is offered).
+  kesher_next_code: "design:submit",
+  kesher_submit_code: "design:submit",
 };
 
 /**
@@ -468,7 +496,7 @@ export async function handleResearchRpc(hub: Hub, msg: unknown, scopes: Readonly
         protocolVersion: (MCP_VERSIONS as readonly string[]).includes(asked) ? asked : MCP_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "kesher-research", title: "KesherAI research inbox", version: "1.0.0" },
-        instructions: "KesherAI's research and design inbox. When a research is done, call kesher_submit_research once with the title, the whole report, the sources and the tasks. For a screen design, call kesher_submit_design once per variant with one self-contained HTML page; a design agent first calls kesher_next_design with its letter and sends the design back with the task_id it got. A research agent calls kesher_next_research with its letter, researches the prompt it gets and submits it with its research_id. Nothing else is possible here.",
+        instructions: "KesherAI's research, design and code inbox. When a research is done, call kesher_submit_research once with the title, the whole report, the sources and the tasks. For a screen design, call kesher_submit_design once per variant with one self-contained HTML page; a design agent first calls kesher_next_design with its letter and sends the design back with the task_id it got. A code agent calls kesher_next_code with its letter and sends ONE unified diff back with kesher_submit_code and the task_id it got. A research agent calls kesher_next_research with its letter, researches the prompt it gets and submits it with its research_id. Nothing else is possible here.",
       });
     }
     case "ping":
@@ -476,8 +504,8 @@ export async function handleResearchRpc(hub: Hub, msg: unknown, scopes: Readonly
     case "tools/list":
       return ok({ tools: RESEARCH_TOOLS.filter((t) => scopes.has(RESEARCH_TOOL_SCOPE[t.name])) });
     case "tools/call": {
-      if (params.name !== "kesher_submit_research" && params.name !== "kesher_submit_design" && params.name !== "kesher_next_research" && params.name !== "kesher_next_design") return rpcError(id, -32602, "Unknown tool.");
-      if (!scopes.has(RESEARCH_TOOL_SCOPE[params.name])) return rpcError(id, -32602, "Unknown tool.");
+      if (!RESEARCH_TOOLS.some((t) => t.name === params.name)) return rpcError(id, -32602, "Unknown tool.");
+      if (!scopes.has(RESEARCH_TOOL_SCOPE[params.name as keyof typeof RESEARCH_TOOL_SCOPE])) return rpcError(id, -32602, "Unknown tool.");
       if (hub.paused) return ok(toolError("The hub is paused (hub page › Settings)."));
       if (params.name === "kesher_next_research") {
         const a = (params.arguments ?? {}) as Record<string, unknown>;
@@ -506,6 +534,28 @@ export async function handleResearchRpc(hub: Hub, msg: unknown, scopes: Readonly
         const agent = String(a.agent).trim().toUpperCase();
         if (count === 1) return ok(toolResult({ ...items[0]!, text: `Design task "${items[0]!.title}" (task_id ${items[0]!.id}), reserved for you until ${items[0]!.until}. Design it now, then send it with kesher_submit_design (task_id "${items[0]!.id}", agent "${agent}").` }));
         return ok(toolResult({ items, text: `${designBatchHowTo(items.length, agent, "tool")} Reserved for you until ${items[0]!.until}.` }));
+      }
+      if (params.name === "kesher_next_code") {
+        const a = (params.arguments ?? {}) as Record<string, unknown>;
+        const extra = Object.keys(a).find((k) => k !== "agent");
+        if (extra) return ok(toolError(`Unknown field "${extra.slice(0, 40)}".`));
+        const r = await hub.nextCode(a.agent);
+        if ("error" in r) return ok(toolError(r.error));
+        if ("idle" in r) return ok(toolResult({ idle: true, text: "idle: no small code task waits in KesherAI. Reply only \"idle\"." }));
+        const item = r.items[0]!;
+        const until = new Date(item.until).toISOString();
+        const agent = String(a.agent).trim().toUpperCase();
+        return ok(toolResult({ id: item.id, title: item.title, prompt: item.prompt, until, text: `Code task "${item.title}" (task_id ${item.id}), reserved for you until ${until}. Write ONE unified diff in git format, then send it with kesher_submit_code (task_id "${item.id}", agent "${agent}").` }));
+      }
+      if (params.name === "kesher_submit_code") {
+        const c = parseCodeSubmission(params.arguments ?? {});
+        if (!c.ok) return ok(toolError(c.error));
+        const r = await hub.submitCode(c.value);
+        if ("error" in r) return ok(toolError(r.error));
+        const text = r.duplicate
+          ? `Already received: this diff for "${c.value.taskId}" reached KesherAI before; nothing was sent again.`
+          : `Sent to KesherAI on "${r.pc}" (${r.delivered ? "delivered now" : "it is off; delivered when it is on, within 7 days"}): the diff for "${c.value.taskId}". KesherAI now checks it and applies it on its own branch; if it refuses the diff, kesher_next_code offers the task once more with the reason.`;
+        return ok(toolResult({ ok: true, duplicate: r.duplicate, delivered: r.delivered, pc: r.pc, text }));
       }
       if (params.name === "kesher_submit_design") {
         const d = parseDesignSubmission(params.arguments ?? {});

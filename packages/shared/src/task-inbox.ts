@@ -17,7 +17,7 @@ import type { InboxCounts } from "./inbox-counts.js";
  * `claude`: a code task for Claude Code on this PC (claude-code.ts), signed in with the user's own subscription; it
  * waits for the user's Run tap by default. Never picked by `auto` (it spends the same limits as the Claude app).
  */
-export type InboxExecutor = "auto" | "antigravity" | "local" | "opus" | "gemini" | "opencode" | "ghostcli" | "gemini-code" | "claude";
+export type InboxExecutor = "auto" | "antigravity" | "local" | "opus" | "gemini" | "opencode" | "ghostcli" | "gemini-code" | "gemini-chat" | "claude";
 
 /** How big a task is (research reports' "Size S/M/L"; picks the OpenCode Go model). */
 export type InboxSize = "S" | "M" | "L";
@@ -103,6 +103,29 @@ export interface GeminiCodeSettings {
 
 /** Gemini code's defaults: on, a current Flash model, 30 tasks a day, training allowed for safe tasks. */
 export const GEMINI_CODE_DEFAULTS: GeminiCodeSettings = { enabled: true, model: "gemini/gemini-2.5-flash", dailyCap: 30, freeTrainingOk: true };
+
+/**
+ * Settings > Task inbox > Gemini chat (config `taskInbox.geminiChat`; docs/GEMINI_MCP.md, "Code"): a Gemini chat agent that
+ * takes ONE small low-risk code task with the connector's `kesher_next_code` and sends back a diff. KesherAI checks the diff,
+ * applies it on a `gem/*` branch, runs the task's checks and pushes that branch; it never merges.
+ */
+export interface GeminiChatSettings {
+  /** Off: no task is offered to a chat agent (a lease already given still ends normally). */
+  enabled: boolean;
+  /** Diffs taken in a day (a day is the local date on this PC). */
+  dailyCap: number;
+}
+
+/** Gemini chat's defaults: on (low-risk tasks only, always), 20 a day. */
+export const GEMINI_CHAT_DEFAULTS: GeminiChatSettings = { enabled: true, dailyCap: 20 };
+
+/** Gemini chat now, for its settings card and the quotas page. */
+export interface GeminiChatState {
+  /** Diffs taken in today. */
+  used: number;
+  /** Tasks offered to a chat agent right now (waiting for its diff or ready for it). */
+  offered: number;
+}
 
 /** Task sizes Gemini code takes (the free key's small context and request limits). */
 export const GEMINI_CODE_SIZES: readonly string[] = ["S", "M"];
@@ -592,6 +615,12 @@ export interface InboxTaskView extends InboxTaskSpec {
   branch: string;
   /** The board item it was put on (the shared task board). */
   boardId?: string;
+  /**
+   * A Gemini chat agent's hold on the task (docs/GEMINI_MCP.md, "Code"): the agent that leased it, the diffs KesherAI
+   * refused so far (0 or 1; the second refusal fails the task), the reason shown to the agent on the last try, and the
+   * executor the task had before the lease (restored when the lease runs out).
+   */
+  chat?: { agent?: string; tries: number; reason?: string; was: Exclude<InboxExecutor, "auto"> };
   /** The place in its executor's queue (1 = next), while the user has it queued (added by the PC's list, never stored). */
   queued?: number;
   /** When it came into the queue (ms; absent on tasks from before the dispatcher: their id's date counts). */
@@ -752,6 +781,8 @@ export interface InboxSettings {
   ghostcli?: GhostcliSettings;
   /** Gemini code: the free Gemini key as a code executor (absent: the defaults, GEMINI_CODE_DEFAULTS). */
   geminiCode?: GeminiCodeSettings;
+  /** Gemini chat: a chat agent of the Gemini connector that does small code tasks (absent: the defaults, GEMINI_CHAT_DEFAULTS). */
+  geminiChat?: GeminiChatSettings;
   /** Claude Code on this PC (absent: the defaults, CLAUDE_DEFAULTS). */
   claude?: ClaudeSettings;
   /** When a quota runs out: move waiting tasks to an executor with quota left (absent: FAILOVER_DEFAULTS). */
@@ -1117,6 +1148,8 @@ export interface InboxState {
   ghostcli?: GhostcliState;
   /** Gemini code now: its key, today's count and its cooldown. */
   geminiCode?: GeminiCodeState;
+  /** Gemini chat now: today's count and the tasks offered to it. */
+  geminiChat?: GeminiChatState;
   /** The relay's trial report (GhostCLI), once it ran a task. */
   relay?: RelayReport;
   /** Antigravity's quota as read on the PC (antigravity-quota.ts), when Antigravity runs. */

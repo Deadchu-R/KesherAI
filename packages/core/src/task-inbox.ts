@@ -72,8 +72,9 @@ export function validBranchName(name: string): boolean {
 export function pushAllowed(ref: string, inboxBranch = INBOX_BRANCH): boolean {
   if (typeof ref !== "string" || !validBranchName(ref)) return false;
   if (ref === inboxBranch && validBranchName(inboxBranch) && !inboxBranch.includes("/") && inboxBranch !== "main" && inboxBranch !== "master" && inboxBranch !== "release") return true;
-  // agy/*: Antigravity's work; ocgo/*: OpenCode Go's; gcli/*: GhostCLI's; claude/*: Claude Code's. All wait for review, never merged here.
-  return /^(agy|ocgo|gcli|claude)\/[a-z0-9][a-z0-9._-]*$/.test(ref);
+  // agy/*: Antigravity's work; ocgo/*: OpenCode Go's; gcli/*: GhostCLI's; claude/*: Claude Code's; gem/*: a Gemini chat's diff.
+  // All wait for review, never merged here.
+  return /^(agy|ocgo|gcli|claude|gem)\/[a-z0-9][a-z0-9._-]*$/.test(ref);
 }
 
 /**
@@ -86,7 +87,7 @@ export function pushAllowed(ref: string, inboxBranch = INBOX_BRANCH): boolean {
  * @throws When the ref is not allowed (nothing runs) or the push failed.
  */
 export async function pushRef(git: (cwd: string, args: string[]) => Promise<{ code: number; out: string }>, repo: string, ref: string, inboxBranch = INBOX_BRANCH): Promise<void> {
-  if (!pushAllowed(ref, inboxBranch)) throw new Error(`KesherAI may push only agy/*, ocgo/*, gcli/* and claude/* branches and ${inboxBranch}; refused: ${ref.slice(0, 80)}`);
+  if (!pushAllowed(ref, inboxBranch)) throw new Error(`KesherAI may push only agy/*, ocgo/*, gcli/*, claude/* and gem/* branches and ${inboxBranch}; refused: ${ref.slice(0, 80)}`);
   const r = await git(repo, ["push", "--no-verify", "origin", `refs/heads/${ref}:refs/heads/${ref}`]);
   if (r.code !== 0) throw new Error(`git push failed: ${r.out.slice(0, 300)}`);
 }
@@ -104,7 +105,7 @@ export function slugOf(text: string): string {
 /**
  * The work branch for a task: `agy/<id>-<slug>` (Antigravity), `ocgo/<id>-<slug>` (OpenCode Go), `gcli/<id>-<slug>`
  * (GhostCLI), `claude/<id>-<slug>`
- * (Claude Code on the PC), `local/<id>-<slug>` (self-work, never pushed) or
+ * (Claude Code on the PC), `gem/<id>-<slug>` (a Gemini chat's diff), `local/<id>-<slug>` (self-work, never pushed) or
  * `helper/<id>-<slug>` (Claude's Opus agent, in the cloud); `-partial` when the work was kept unfinished.
  *
  * @param spec - The task.
@@ -112,7 +113,7 @@ export function slugOf(text: string): string {
  * @param partial - Unfinished work.
  */
 export function branchFor(spec: Pick<InboxTaskSpec, "id" | "title">, runBy: Exclude<InboxExecutor, "auto">, partial = false): string {
-  const prefix = runBy === "antigravity" ? "agy" : runBy === "opencode" ? "ocgo" : runBy === "ghostcli" ? "gcli" : runBy === "gemini-code" ? "gcode" : runBy === "claude" ? "claude" : runBy === "local" ? "local" : runBy === "gemini" ? "gemini" : "helper";
+  const prefix = runBy === "antigravity" ? "agy" : runBy === "opencode" ? "ocgo" : runBy === "ghostcli" ? "gcli" : runBy === "gemini-code" ? "gcode" : runBy === "gemini-chat" ? "gem" : runBy === "claude" ? "claude" : runBy === "local" ? "local" : runBy === "gemini" ? "gemini" : "helper";
   const name = `${prefix}/${spec.id}-${slugOf(spec.title)}${partial ? "-partial" : ""}`;
   if (!validBranchName(name)) throw new Error("Bad branch name.");
   return name;

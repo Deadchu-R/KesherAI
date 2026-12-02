@@ -75,6 +75,7 @@ import {
   type TaskChatAnswer,
   type TaskChatAsk,
   unpackGeminiSubmission,
+  type CodeSubmission,
   type DesignSubmission,
   type ResearchSubmission,
 } from "@kesher/shared";
@@ -227,6 +228,12 @@ export interface HubClientDeps {
    * sanitized again: saved under the data folder's design-proposals/ and rendered for review (design-proposals.ts).
    */
   design?: (d: DesignSubmission) => Promise<unknown>;
+  /**
+   * A diff a Gemini chat agent sent with `kesher_submit_code` (docs/GEMINI_MCP.md, "Code"): checked, applied on a `gem/*`
+   * branch and pushed by the task inbox. It answers when the diff is taken in (the checks run on afterwards), so the hub
+   * message is acked at once and a diff refused later comes back through the outbox as a retry.
+   */
+  code?: (c: CodeSubmission) => Promise<unknown>;
   /**
    * The research agents (docs/GEMINI_MCP.md, "Research agents"): `outbox` builds what the hub may hand out (the Gemini
    * reader's `researchOutbox`), `leases` takes the hub's lease events (its `leaseEvents`).
@@ -1577,6 +1584,7 @@ export class HubClient {
     else {
       try {
         if (sub.kind === "design") await this.deps.design?.(sub.value);
+        else if (sub.kind === "code") await this.deps.code?.(sub.value);
         else await this.deps.research?.(sub.value);
       } catch (e) {
         // Not acked: the hub sends it again on the next connect.

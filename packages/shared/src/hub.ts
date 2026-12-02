@@ -18,3 +18,4 @@ export * from "./research-submit.js";
 export * from "./design-submit.js";
 export * from "./research-agents.js";
 export * from "./design-agents.js";
+export * from "./code-agents.js";

@@ -10,6 +10,7 @@
  * Everything in a design is untrusted: the HTML is only ever shown as a picture or inside a sandboxed frame with a
  * Content-Security-Policy that loads nothing ({@link lockedPage}). Pure and runtime-neutral (the hub and the PC share it).
  */
+import { parsePackedCode, type CodeSubmission } from "./code-agents.js";
 import { packJson, parseResearchSubmission, RESEARCH_LIMITS, unpackJson, type ResearchSubmission } from "./research-submit.js";
 
 /** Size limits of one design submission (the tool's schema says the same numbers). */
@@ -423,11 +424,12 @@ export async function packDesign(d: DesignSubmission): Promise<string[] | undefi
 }
 
 /** What a Gemini connector submission turned out to be, put together on the PC. */
-export type GeminiSubmission = { kind: "research"; value: ResearchSubmission } | { kind: "design"; value: DesignSubmission };
+export type GeminiSubmission = { kind: "research"; value: ResearchSubmission } | { kind: "design"; value: DesignSubmission } | { kind: "code"; value: CodeSubmission };
 
 /**
  * Puts packed parts together and checks them again: a design (marked by {@link packDesign}) goes through
- * {@link parseDesignSubmission} (sanitized again), anything else through the research parser.
+ * {@link parseDesignSubmission} (sanitized again), code (marked by `packCode`) through its own check, anything else through
+ * the research parser.
  *
  * @param parts - The parts in order.
  * @returns The submission, or undefined when broken, too big or not valid.
@@ -439,6 +441,10 @@ export async function unpackGeminiSubmission(parts: readonly string[]): Promise<
   if (o.kind === "design") {
     const r = parseDesignSubmission(o.design);
     return r.ok ? { kind: "design", value: r.value } : undefined;
+  }
+  if (o.kind === "code") {
+    const c = parsePackedCode(o.code);
+    return c ? { kind: "code", value: c } : undefined;
   }
   const r = parseResearchSubmission(x);
   return r.ok ? { kind: "research", value: r.value } : undefined;

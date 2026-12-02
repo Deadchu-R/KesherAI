@@ -72,14 +72,14 @@ test("Gemini connector: only a PC makes it; the secret is shown once and only it
   assert.ok(!isHubError(status) && !("secret" in status));
 });
 
-test("scope: the Gemini address lists its three tools and refuses every other tool and method; its secret opens nothing on /mcp", async () => {
+test("scope: the Gemini address lists its six tools and refuses every other tool and method; its secret opens nothing on /mcp", async () => {
   const { hub, pair } = await setup();
   const pc = await pair("pc", "Desk");
   const made = await hub.geminiConnector(pc.token, { action: "create" });
   assert.ok(!isHubError(made) && made.secret);
   const path = `${GEMINI_PATH}/${made.secret}`;
   const list = await rpc(hub, path, "tools/list");
-  assert.deepEqual(((list.data.result as { tools: Array<{ name: string }> }).tools).map((t) => t.name), ["kesher_submit_research", "kesher_submit_design", "kesher_next_research", "kesher_next_design"]);
+  assert.deepEqual(((list.data.result as { tools: Array<{ name: string }> }).tools).map((t) => t.name), ["kesher_submit_research", "kesher_submit_design", "kesher_next_research", "kesher_next_design", "kesher_next_code", "kesher_submit_code"]);
   for (const name of ["kesher_tasks", "kesher_add_task", "kesher_task_action", "kesher_approve", "send_task", "list_devices"]) {
     const r = await rpc(hub, path, "tools/call", { name, arguments: {} });
     assert.equal((r.data.error as { message: string }).message, "Unknown tool.", name);
@@ -339,6 +339,48 @@ test("designs: kesher_next_design leases tasks per agent with the rules and how 
   const parts = await Promise.all(store.queued(pc.id).filter((q) => q.kind === "research_part").map((q) => openEnvelope(JSON.parse(q.env) as SealedEnvelope, pc.keys.privateKey, pc.hubKey)));
   const back = await unpackGeminiSubmission(parts.map((p) => (p.type === "research_part" ? p.data : "")));
   assert.equal(back?.kind === "design" && back.value.taskId, "t7");
+});
+
+// ---- code agents (code-agents.ts): kesher_next_code, kesher_submit_code ----
+
+const codeOutbox = (over: Record<string, unknown> = {}) => outbox({ items: [], codes: [{ id: "r-1", title: "KesherAI-C#r-1 Fix a label", prompt: "KesherAI code task r-1: fix a label\n\n----- FILE: apps/web/src/a.ts -----\nconst a = 1;\n----- END FILE -----" }], codeEnding: "KesherAI code rules: ONE unified diff", ...over });
+const GOOD_DIFF = "diff --git a/apps/web/src/a.ts b/apps/web/src/a.ts\n--- a/apps/web/src/a.ts\n+++ b/apps/web/src/a.ts\n@@ -1 +1 @@\n-const a = 1;\n+const a = 2;\n";
+
+test("code: kesher_next_code leases one task per agent (letters E to H too), idle when empty; submit needs the lease, checks the shape at once, closes the lease and reaches the PC", async () => {
+  const { hub, store, pair } = await setup();
+  const pc = await pair("pc", "Desk");
+  const made = await hub.geminiConnector(pc.token, { action: "create" });
+  assert.ok(!isHubError(made) && made.secret);
+  const path = `${GEMINI_PATH}/${made.secret}`;
+  type Res = { isError?: boolean; structuredContent?: Record<string, unknown>; content: Array<{ text: string }> };
+  const next = async (args: Record<string, unknown>) => (await rpc(hub, path, "tools/call", { name: "kesher_next_code", arguments: args })).data.result as Res;
+  const send = async (args: Record<string, unknown>) => (await rpc(hub, path, "tools/call", { name: "kesher_submit_code", arguments: args })).data.result as Res;
+  assert.equal((await next({ agent: "E" })).structuredContent?.idle, true);
+  await sendOutbox(hub, pc, codeOutbox());
+  const e = await next({ agent: "E" });
+  assert.equal(e.structuredContent?.id, "r-1");
+  assert.match(String(e.structuredContent?.prompt), /FILE: apps\/web\/src\/a\.ts[\s\S]*KesherAI code rules[\s\S]*kesher_submit_code once with task_id "r-1", agent "E"/);
+  assert.equal((await next({ agent: "E" })).structuredContent?.id, "r-1", "the same agent gets the same task again");
+  assert.equal((await next({ agent: "F" })).structuredContent?.idle, true, "another agent never gets a task that is leased");
+  assert.equal((await next({ agent: "A", count: 2 })).isError, true, "no count: one task at a time");
+  // The shape is checked at once, with the exact reason; nothing is sent and the lease stays.
+  assert.match((await send({ task_id: "r-1", agent: "E", diff: "just words" })).content[0]!.text, /must start with a "diff --git/);
+  assert.match((await send({ task_id: "r-1", agent: "E", diff: GOOD_DIFF.replace("a/apps/web/src/a.ts b/apps/web/src/a.ts", "a/x.ts b/y.ts") })).content[0]!.text, /rename or copy/);
+  assert.match((await send({ task_id: "r-1", agent: "F", diff: GOOD_DIFF })).content[0]!.text, /leased to agent E, not F/);
+  assert.match((await send({ task_id: "nope", agent: "E", diff: GOOD_DIFF })).content[0]!.text, /not leased to you/);
+  assert.equal((await next({ agent: "E" })).structuredContent?.id, "r-1");
+  const ok = await send({ task_id: "r-1", agent: "E", diff: GOOD_DIFF });
+  assert.ok(!ok.isError, ok.content[0]!.text);
+  assert.equal((await next({ agent: "E" })).structuredContent?.idle, true, "a diff taken in is not handed out again");
+  const events = (await leaseEvents(store, pc)).filter((x) => x.queue === "code");
+  assert.deepEqual(events.filter((x) => x.event === "leased").map((x) => [x.agent, x.id]), [["E", "r-1"]]);
+  assert.deepEqual(events.filter((x) => x.event === "done").map((x) => [x.agent, x.id]), [["E", "r-1"]]);
+  const parts = await Promise.all(store.queued(pc.id).filter((q) => q.kind === "research_part").map((q) => openEnvelope(JSON.parse(q.env) as SealedEnvelope, pc.keys.privateKey, pc.hubKey)));
+  const back = await unpackGeminiSubmission(parts.map((p) => (p.type === "research_part" ? p.data : "")));
+  assert.deepEqual(back?.kind === "code" && [back.value.taskId, back.value.agent], ["r-1", "E"]);
+  // Research and design pulls never touch code leases, and a design/research agent list never includes code.
+  const research = (await rpc(hub, path, "tools/call", { name: "kesher_next_research", arguments: { agent: "A" } })).data.result as Res;
+  assert.equal(research.structuredContent?.idle, true);
 });
 
 test("designs: the design link gives the text prompt (no tools), one or a batch, idle when empty", async () => {

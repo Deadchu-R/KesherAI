@@ -5,11 +5,12 @@ import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { DESIGN_TASK_PATH, isDesignTask, failoverBlock, pickStaleMove, staleRunHours, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
+import { DESIGN_TASK_PATH, isDesignTask, failoverBlock, pickStaleMove, staleRunHours, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
 import type { AcpAgent, AcpHandlers, AcpPermission } from "./acp.js";
 import { optionFor } from "./acp-chat.js";
 import { changesVersion, checkPaths, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
 import { isPrivacySkip } from "./privacy-guard.js";
+import { buildChatCodeQueue, chatCodeEligible, chatCodeFiles, checkChatDiff } from "./chat-code.js";
 import { DispatchAsk, measureDispatch, type DispatchMeasure } from "./dispatch-ask.js";
 import { DispatchLog, DispatchRuns, runRowOf } from "./dispatch-runs.js";
 import type { AskJson } from "./tool-router.js";
@@ -108,6 +109,8 @@ export interface TaskInboxDeps {
   geminiDir?: string;
   /** This computer's user name and home folder, which the privacy scan looks for. */
   me?: { username?: string; home?: string };
+  /** The set of tasks a Gemini chat agent may take changed (a lease, a diff taken in or refused): the outbox is published again. */
+  chatCodeChanged?: () => void;
   /** The dispatcher's run-results store (dispatch-runs.ts): one row per ended run. Absent: nothing is recorded. */
   runs?: DispatchRuns;
   /** The dispatcher's decision log (D6, dispatch-runs.ts): one row per "auto" assignment and reorder. Absent: nothing is logged. */
@@ -228,6 +231,8 @@ interface Saved {
   ghostcli?: { date: string; used: number; modelUntil?: Record<string, number> };
   /** Gemini code (the free Gemini key as a code executor): tasks started today (UTC) and its model's 429 / quota cooldown end (ms). */
   geminiCode?: { date: string; used: number; modelUntil?: Record<string, number> };
+  /** Gemini chat (a chat agent of the Gemini connector doing small code tasks): diffs taken in today (UTC). */
+  geminiChat?: { date: string; used: number };
   /** Claude Code: tasks started today (UTC), and the end of a usage limit its CLI reported (ms since epoch). */
   claude?: { date: string; used: number; until?: number };
   /** The free services (shared FREE_PROVIDERS), by connection id: today's requests (UTC; failed ones too), the day's limit when known, and a stop until a time (402, 429 or the limit). */
@@ -599,10 +604,11 @@ export class TaskInbox {
     const claude = { ...CLAUDE_DEFAULTS, ...((given.claude as Partial<ClaudeSettings> | undefined) ?? {}) };
     const ghostcli = { ...GHOSTCLI_DEFAULTS, ...((given.ghostcli as Partial<GhostcliSettings> | undefined) ?? {}) };
     const geminiCode = { ...GEMINI_CODE_DEFAULTS, ...((given.geminiCode as Partial<GeminiCodeSettings> | undefined) ?? {}) };
+    const geminiChat = { ...GEMINI_CHAT_DEFAULTS, ...((given.geminiChat as Partial<GeminiChatSettings> | undefined) ?? {}) };
     const fo = { ...FAILOVER_DEFAULTS, ...((given.failover as Partial<FailoverSettings> | undefined) ?? {}) };
     const failover: FailoverSettings = { ...fo, code: cleanFailoverOrder("code", fo.code), research: cleanFailoverOrder("research", fo.research) };
     const dispatch = dispatchConfigOf(given.dispatch as Partial<DispatchConfig> | undefined);
-    return { ...INBOX_DEFAULTS, ...given, askBeforeNext: ask, opencode, ghostcli, geminiCode, claude, failover, dispatch } as InboxSettings;
+    return { ...INBOX_DEFAULTS, ...given, askBeforeNext: ask, opencode, ghostcli, geminiCode, geminiChat, claude, failover, dispatch } as InboxSettings;
   }
 
   /** The dispatcher's settings (D6), with the defaults filled in. */
@@ -1176,7 +1182,7 @@ export class TaskInbox {
     this.loaded = true;
     try {
       const raw = JSON.parse(await readFile(this.d.file, "utf8")) as Saved;
-      this.saved = { tasks: Array.isArray(raw.tasks) ? raw.tasks : [], today: raw.today ?? { date: "", used: 0 }, ...(raw.quota ? { quota: raw.quota } : {}), ...(raw.geminiUntil ? { geminiUntil: raw.geminiUntil } : {}), ...(raw.searchUntil ? { searchUntil: raw.searchUntil } : {}), ...(raw.opencode ? { opencode: raw.opencode } : {}), ...(raw.ghostcli ? { ghostcli: raw.ghostcli } : {}), ...(raw.geminiCode ? { geminiCode: raw.geminiCode } : {}), ...(raw.claude ? { claude: raw.claude } : {}), ...(raw.free ? { free: raw.free } : {}), ...(raw.lastFetch ? { lastFetch: raw.lastFetch } : {}), ...(Array.isArray(raw.closedIds) ? { closedIds: raw.closedIds } : {}), ...(Array.isArray(raw.relayLog) ? { relayLog: raw.relayLog } : {}), ...(raw.relayHealth ? { relayHealth: raw.relayHealth } : {}), ...(raw.relayHours?.bands?.length === 8 ? { relayHours: raw.relayHours } : {}) };
+      this.saved = { tasks: Array.isArray(raw.tasks) ? raw.tasks : [], today: raw.today ?? { date: "", used: 0 }, ...(raw.quota ? { quota: raw.quota } : {}), ...(raw.geminiUntil ? { geminiUntil: raw.geminiUntil } : {}), ...(raw.searchUntil ? { searchUntil: raw.searchUntil } : {}), ...(raw.opencode ? { opencode: raw.opencode } : {}), ...(raw.ghostcli ? { ghostcli: raw.ghostcli } : {}), ...(raw.geminiCode ? { geminiCode: raw.geminiCode } : {}), ...(raw.geminiChat ? { geminiChat: raw.geminiChat } : {}), ...(raw.claude ? { claude: raw.claude } : {}), ...(raw.free ? { free: raw.free } : {}), ...(raw.lastFetch ? { lastFetch: raw.lastFetch } : {}), ...(Array.isArray(raw.closedIds) ? { closedIds: raw.closedIds } : {}), ...(Array.isArray(raw.relayLog) ? { relayLog: raw.relayLog } : {}), ...(raw.relayHealth ? { relayHealth: raw.relayHealth } : {}), ...(raw.relayHours?.bands?.length === 8 ? { relayHours: raw.relayHours } : {}) };
     } catch {
       this.saved = { tasks: [], today: { date: "", used: 0 } };
     }
@@ -1545,6 +1551,7 @@ export class TaskInbox {
       opencode: await this.opencodeState(),
       ...(this.d.coder?.free?.ghostcli ? { ghostcli: await this.ghostcliState() } : {}),
       ...(this.d.coder?.free?.gemini ? { geminiCode: this.geminiCodeState() } : {}),
+      geminiChat: this.geminiChatState(),
       ...(this.saved.agQuota ? { agQuota: this.saved.agQuota } : {}),
       ...(this.saved.agQuotaWhy ? { agQuotaWhy: this.saved.agQuotaWhy } : {}),
       ...(this.saved.relayLog?.length ? { relay: { ...relayReport(this.saved.relayLog, tzOffsetMinutes), ...(this.saved.relayHealth ? { health: this.saved.relayHealth } : {}) } } : {}),
@@ -4900,6 +4907,8 @@ export class TaskInbox {
       why = "Antigravity ended at once without changing anything (its quota is likely spent); it waits and tries again later.";
     } else if (!files.length) status = forced ?? "failed";
     else status = forced ?? (ok && allOk ? "done" : "partial");
+    // A Gemini chat diff is judged once: its checks pass (done) or the task fails with the reason; never a half-done branch.
+    if (t.runBy === "gemini-chat" && status === "partial") status = "failed";
     // A second model reads the finished diff (done or partial); "reject" keeps a done task from being called done.
     if (files.length && !blocked && (status === "done" || status === "partial")) {
       await this.reviewDiff(t, diff);
@@ -4909,7 +4918,7 @@ export class TaskInbox {
       }
     }
     // A failed run that changed files keeps them on a -partial branch too when the next agent may continue it (handoff).
-    const handOn = this.s.handoff !== false && !blocked && !why.startsWith(USER_STOP);
+    const handOn = this.s.handoff !== false && !blocked && !why.startsWith(USER_STOP) && t.runBy !== "gemini-chat";
     if (status === "partial" || (status === "deferred-quota" && files.length) || (status === "failed" && files.length && handOn)) {
       const partial = `${t.branch}-partial`;
       if (validBranchName(partial) && (await git(["branch", "-m", partial])).code === 0) t.branch = partial;
@@ -4917,7 +4926,7 @@ export class TaskInbox {
     t.note = blocked ? `${why ? `${why} ` : ""}Not committed or pushed: ${checks.filter((c) => !c.ok).map((c) => c.note).join("; ")}. The work stays on this PC only (${t.branch}).` : why || (files.length ? undefined : "The agent changed no files.");
     if (!t.note) delete t.note;
     if (files.length && !blocked) {
-      const msg = [`${status === "partial" ? "partial: " : ""}Inbox ${t.id}: ${t.title}`.slice(0, 120), "", `From the task inbox (${t.from}), run by ${t.runBy === "opencode" ? "OpenCode Go" : t.runBy === "claude" ? "Claude Code" : "Antigravity"}${t.modelUsed ? ` (${t.modelUsed})` : ""}; checked by KesherAI: ${checks.map((c) => `${c.name} ${c.ok ? "ok" : "failed"}`).join(", ")}.`, ...(status !== "done" ? [`Status: ${status}.`] : []), "", `Desktop-he: משימה מתיבת המשימות: ${t.title}`.slice(0, 200), `Phone-he: משימה מתיבת המשימות: ${t.title}`.slice(0, 200)].join("\n");
+      const msg = [`${status === "partial" ? "partial: " : ""}Inbox ${t.id}: ${t.title}`.slice(0, 120), "", `From the task inbox (${t.from}), run by ${t.runBy === "opencode" ? "OpenCode Go" : t.runBy === "claude" ? "Claude Code" : t.runBy === "gemini-chat" ? "a Gemini chat agent" : "Antigravity"}${t.modelUsed ? ` (${t.modelUsed})` : ""}; checked by KesherAI: ${checks.map((c) => `${c.name} ${c.ok ? "ok" : "failed"}`).join(", ")}.`, ...(status !== "done" ? [`Status: ${status}.`] : []), "", `Desktop-he: משימה מתיבת המשימות: ${t.title}`.slice(0, 200), `Phone-he: משימה מתיבת המשימות: ${t.title}`.slice(0, 200)].join("\n");
       const c = await git([...AUTHOR, "commit", "--quiet", "--no-verify", "-m", msg]);
       if (c.code === 0) {
         t.headSha = (await git(["rev-parse", "HEAD"])).out.trim().slice(0, 40);
@@ -5034,6 +5043,8 @@ export class TaskInbox {
    */
   private async retryLater(t: InboxTaskView): Promise<void> {
     if (this.userStops.delete(t.id)) return;
+    // A chat agent's task has its own single retry (chatCodeRetry): it never goes back to a pump.
+    if (t.runBy === "gemini-chat") return;
     // A research whose search found nothing has its own one retry after the search cooldown (searchRetry), never at once.
     if (t.status !== "failed" || (t.autoRetries ?? 0) >= AUTO_RETRIES || !retryable(t.note) || t.note?.includes(NO_SEARCH_START)) return;
     t.autoRetries = (t.autoRetries ?? 0) + 1;
@@ -5047,6 +5058,235 @@ export class TaskInbox {
     if (t.runBy === "gemini-code") void this.pumpGeminiCode().catch(() => undefined);
     if (t.runBy === "gemini") void this.pumpGemini().catch(() => undefined);
     if (t.runBy === "antigravity") this.makeAsk(t);
+  }
+
+  // ---- Gemini chat: small code tasks a Gemini chat agent takes with `kesher_next_code` (docs/GEMINI_MCP.md, "Code") ----
+
+  /** The settings of Gemini chat (the defaults filled in). */
+  private get gchat(): GeminiChatSettings {
+    return this.s.geminiChat ?? GEMINI_CHAT_DEFAULTS;
+  }
+
+  /** Today's diffs taken in from a chat (UTC date, like the other counters). */
+  private geminiChatToday(): { date: string; used: number } {
+    const date = new Date(this.now()).toISOString().slice(0, 10);
+    if (this.saved.geminiChat?.date !== date) this.saved.geminiChat = { date, used: 0 };
+    return this.saved.geminiChat;
+  }
+
+  /** Why no task goes to a chat agent now: the switch is off or today's cap is reached (undefined: open). */
+  private geminiChatBlocked(): string | undefined {
+    if (!this.gchat.enabled) return "Gemini chat is off (Settings > Task inbox).";
+    if (this.geminiChatToday().used >= this.gchat.dailyCap) return `Today's limit of ${this.gchat.dailyCap} Gemini chat tasks is reached.`;
+    return undefined;
+  }
+
+  /** Gemini chat for the settings card and the quotas page: today's diffs and the tasks held for a chat agent. */
+  private geminiChatState(): GeminiChatState {
+    return { used: this.geminiChatToday().used, offered: this.saved.tasks.filter((t) => t.runBy === "gemini-chat" && t.status === "waiting").length };
+  }
+
+  /** Files of main by commit (so the queue reads each file once per commit). */
+  private chatFileCache?: { sha: string; tree: string[]; text: Map<string, string | undefined> };
+
+  /** Serializes the diffs taken in (one is applied at a time). */
+  private chatCodeRun: Promise<void> = Promise.resolve();
+
+  /**
+   * The code queue for the outbox (chat-code.ts): the tasks a Gemini chat agent may take, each with the current content of
+   * its files on main. Empty while the switch is off, today's cap is reached, the repository is not set or main was never fetched.
+   *
+   * @param o - `done`: item ids already taken in; `leaks`: the privacy scan of the outbox.
+   * @returns The items and the shared rules.
+   */
+  async chatCodeQueue(o: { done: readonly string[]; leaks: (text: string) => boolean }): Promise<{ codes: AgentPromptItem[]; ending: string }> {
+    await this.load();
+    const none = { codes: [], ending: "" };
+    const repo = this.repoFolder();
+    if (!repo || this.geminiChatBlocked()) return none;
+    const ref = "refs/remotes/origin/main";
+    const rev = await this.d.git(repo, ["rev-parse", "--verify", "--quiet", ref]);
+    const sha = rev.out.trim();
+    if (rev.code !== 0 || !/^[0-9a-f]{40}$/.test(sha)) return none;
+    if (this.chatFileCache?.sha !== sha) {
+      const ls = await this.d.git(repo, ["ls-tree", "-r", "--name-only", sha]);
+      this.chatFileCache = { sha, tree: ls.code === 0 ? ls.out.split(/\r?\n/).filter(Boolean) : [], text: new Map() };
+    }
+    const cache = this.chatFileCache;
+    const read = async (path: string): Promise<string | undefined> => {
+      if (!cache.text.has(path)) {
+        const r = await this.d.git(repo, ["show", `${sha}:${path}`]);
+        cache.text.set(path, r.code === 0 ? r.out : undefined);
+      }
+      return cache.text.get(path);
+    };
+    // Only tasks that start from main: a task that continues another branch is not one a chat agent can see.
+    const tasks = this.saved.tasks.filter((t) => t.base === "origin/main" && t.boardState !== "claimed");
+    return buildChatCodeQueue({ tasks, files: (t) => chatCodeFiles(t, cache.tree, read), sha: sha.slice(0, 10), leaks: o.leaks, done: o.done });
+  }
+
+  /**
+   * The hub's lease events of the code queue: a task leased to a chat agent is held for it (its executor shows "Gemini
+   * chat", no other executor takes it); a lease that ran out gives it back to the executor it had.
+   *
+   * @param events - The code queue's events (checked by the caller).
+   */
+  async chatCodeLeases(events: readonly LeaseEvent[]): Promise<void> {
+    await this.load();
+    let changed = false;
+    for (const e of events) {
+      if (e.queue !== "code" || !e.id) continue;
+      const t = this.saved.tasks.find((x) => x.id === codeTaskId(e.id!));
+      if (!t) continue;
+      if (e.event === "leased" && (t.status === "waiting" || t.status === "queued") && chatCodeEligible({ ...t, status: "waiting" }).ok) {
+        t.chat = { tries: t.chat?.tries ?? 0, ...(t.chat?.reason ? { reason: t.chat.reason } : {}), agent: e.agent, was: this.chatWas(t) };
+        t.runBy = "gemini-chat";
+        t.status = "waiting";
+        t.branch = branchFor(t, "gemini-chat");
+        t.note = `Held for the Gemini chat agent ${e.agent}: it writes a diff, KesherAI checks it and applies it on ${t.branch}.`;
+        changed = true;
+      } else if (e.event === "expired" && t.runBy === "gemini-chat" && t.status === "waiting" && t.chat) {
+        this.chatRelease(t);
+        changed = true;
+      }
+    }
+    if (changed) await this.save();
+  }
+
+  /** The executor a task had before a chat agent held it (a task already held keeps the one it had). */
+  private chatWas(t: InboxTaskView): Exclude<InboxTaskView["runBy"], "gemini-chat"> {
+    if (t.chat?.was && t.chat.was !== "gemini-chat") return t.chat.was;
+    return t.runBy === "gemini-chat" ? "claude" : t.runBy;
+  }
+
+  /** Gives a task held for a chat agent back to the executor it had (its lease ran out, or it cannot go on). */
+  private chatRelease(t: InboxTaskView): void {
+    const was = this.chatWas(t);
+    t.runBy = was;
+    t.status = was === "local" || was === "opus" ? "queued" : "waiting";
+    t.branch = branchFor(t, was);
+    t.note = "The Gemini chat did not send a diff in time; the task is back with its executor.";
+    if (t.chat) delete t.chat.agent;
+  }
+
+  /**
+   * A diff a Gemini chat agent sent (`kesher_submit_code`), after the hub checked its shape: one at a time, it is checked,
+   * applied on its own `gem/<task-id>-<slug>` branch from main in the task's own worktree, checked by the task's own checks
+   * (lint, typecheck, changed tests) like any executor's work, committed and pushed as that branch. Never merged; nothing
+   * touches `main` or the release branch. A diff refused here is offered once more with the exact reason; a second refusal
+   * fails the task.
+   *
+   * @param c - The submission (the task's id, the agent, the diff).
+   */
+  chatCodeSubmit(c: CodeSubmission): Promise<void> {
+    const run = this.chatCodeRun.then(() => this.doChatCode(c));
+    this.chatCodeRun = run.catch(() => undefined);
+    return run;
+  }
+
+  /** Turns text for the agent into a line without this computer's names or paths (or a plain sentence when the scan finds any). */
+  private chatSafeReason(text: string, worktree?: string): string {
+    let t = text.replace(/\s+/g, " ").trim();
+    if (worktree) t = t.split(worktree).join("<work folder>");
+    t = t.replace(/[A-Za-z]:[\\/][^\s"'`]*/g, "<path>").replace(/\/(?:home|Users)\/[^\s"'`]*/g, "<path>");
+    if (scanDiff(t.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length) return "the checks failed; the details stay on the PC";
+    return t.slice(0, 500);
+  }
+
+  /** A diff that cannot go on: the first time the task is offered once more with the reason, the second time it fails. */
+  private async chatRefuse(t: InboxTaskView, reason: string): Promise<void> {
+    const tries = (t.chat?.tries ?? 0) + 1;
+    t.chat = { agent: t.chat?.agent, tries, was: this.chatWas(t), ...(tries < 2 ? { reason } : {}) };
+    if (tries < 2) {
+      t.runBy = "gemini-chat";
+      t.status = "waiting";
+      delete t.endedAt;
+      t.note = `The Gemini chat's diff was refused: ${reason} It is offered once more.`;
+    } else {
+      t.status = "failed";
+      t.endedAt = this.now();
+      t.note = `The Gemini chat's diff was refused twice: ${reason}`;
+      rememberFail(t, "failed", this.now());
+    }
+    await this.save();
+    this.d.chatCodeChanged?.();
+  }
+
+  private async doChatCode(c: CodeSubmission): Promise<void> {
+    await this.load();
+    const t = this.saved.tasks.find((x) => x.id === codeTaskId(c.taskId));
+    // A diff for a task that is gone or already taken by something else is dropped (the agent's lease is closed already).
+    if (!t || (t.status !== "waiting" && t.status !== "queued")) return;
+    const wasRetry = c.taskId.endsWith(CODE_RETRY_SUFFIX);
+    // The hub only leases what the outbox offered, but the switch, the cap and the task may have changed since: checked again.
+    const blocked = this.geminiChatBlocked() ?? (() => {
+      const el = chatCodeEligible({ ...t, status: "waiting" });
+      return el.ok ? undefined : `The task is not one a chat agent may do (${el.why}).`;
+    })();
+    if (blocked) {
+      if (t.runBy === "gemini-chat") this.chatRelease(t);
+      t.note = `${blocked} The diff was not applied.`;
+      await this.save();
+      this.d.chatCodeChanged?.();
+      return;
+    }
+    const check = checkChatDiff(c.diff, t, this.d.me);
+    if (!check.ok) return this.chatRefuse(t, check.reason);
+    const repo = this.repo();
+    const base = "refs/remotes/origin/main";
+    await fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin", `+refs/heads/main:${base}`], repairLog);
+    const attempt = (t.chat?.tries ?? 0) + 1;
+    const branch = `${branchFor(t, "gemini-chat")}${attempt > 1 ? "-r2" : ""}`;
+    let wt: Awaited<ReturnType<typeof createSessionWorktree>>;
+    try {
+      if (!validBranchName(branch)) throw new Error("Bad branch name.");
+      wt = await createSessionWorktree(repo, `gem-${t.id}-${attempt}`.slice(0, 60), this.gitStrict, { branch, base, copyIncluded: false });
+    } catch (e) {
+      Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now(), note: `Could not make the work folder: ${(e as Error).message.slice(0, 200)}` });
+      await this.save();
+      return;
+    }
+    const drop = async (): Promise<void> => {
+      await this.d.git(repo, ["worktree", "remove", "--force", wt.path]).catch(() => undefined);
+      await this.d.git(repo, ["worktree", "prune"]).catch(() => undefined);
+      // The branch has no commit of its own yet: it goes with the folder.
+      await this.d.git(repo, ["branch", "-D", wt.branch]).catch(() => undefined);
+    };
+    // The diff is kept in the worktree's own git folder (never staged, never in the commit).
+    const gitDir = (await this.d.git(wt.path, ["rev-parse", "--absolute-git-dir"])).out.trim();
+    const file = join(gitDir, "kesher-chat.diff");
+    await writeFile(file, check.diff, "utf8");
+    const dry = await this.d.git(wt.path, ["apply", "--check", "--whitespace=nowarn", "--", file]);
+    if (dry.code !== 0) {
+      await drop();
+      return this.chatRefuse(t, `The diff does not apply to the current main (${wasRetry ? "last try; " : ""}${this.chatSafeReason(dry.out, wt.path)}). Keep every context line exactly as shown in the files.`);
+    }
+    const done = await this.d.git(wt.path, ["apply", "--whitespace=nowarn", "--", file]);
+    if (done.code !== 0) {
+      await drop();
+      return this.chatRefuse(t, `The diff could not be applied (${this.chatSafeReason(done.out, wt.path)}).`);
+    }
+    await rm(file, { force: true }).catch(() => undefined);
+    const baseSha = await runBaseCommit(this.gitStrict, repo, base, base).catch(() => wt.base);
+    this.geminiChatToday().used++;
+    t.runBy = "gemini-chat";
+    t.baseSha = baseSha;
+    Object.assign(t, { status: "running" as InboxStatus, branch: wt.branch, startedAt: this.now(), steps: 0, checks: [], files: [], pushed: false, resultWritten: false, modelUsed: `Gemini chat${c.agent ? ` ${c.agent}` : ""}` });
+    for (const k of ["endedAt", "note", "summary", "headSha", "diff", "modelFallback", "mayTrain", "retryAt", "plan", "decisions", "watchLog", "review"] as const) delete t[k];
+    await this.save();
+    this.d.chatCodeChanged?.();
+    this.d.notify("✧ Gemini צ'אט שלח שינוי", `${t.title} · ${wt.branch}`, { path: `#/task-inbox/${t.id}` });
+    if (existsSync(join(wt.path, "pnpm-lock.yaml"))) await this.d.run(wt.path, ["pnpm", "install", "--frozen-lockfile", "--prefer-offline", "--ignore-scripts"], 10 * 60_000).catch(() => undefined);
+    await this.finish(t, wt.path, baseSha, repo, true, "");
+    // Checks that failed: the one more try (with the failing checks as the reason), else it stays failed with them in its note.
+    if ((t.status as InboxStatus) === "failed" && (t.checks ?? []).some((x) => !x.ok) && (t.chat?.tries ?? 0) < 1) {
+      const why = (t.checks ?? []).filter((x) => !x.ok).map((x) => `${x.name}: ${x.note}`).join("; ");
+      await this.chatRefuse(t, `Applied cleanly, but the checks failed (${this.chatSafeReason(why, wt.path)}).`);
+    } else {
+      t.chat = { agent: t.chat?.agent, tries: t.chat?.tries ?? 0, was: this.chatWas(t) };
+      await this.save();
+      this.d.chatCodeChanged?.();
+    }
   }
 
   /**
@@ -5063,6 +5303,8 @@ export class TaskInbox {
     const t = this.find(id);
     if (t.status !== "done" || !t.pushed) throw fail("Only a finished, pushed task goes back for a CI fix.", 409);
     const to = t.runBy;
+    // A chat agent sent its diff once and is gone: its branch goes to the owner's review, not back for a CI fix.
+    if (to === "gemini-chat") throw fail("A Gemini chat diff does not go back for a CI fix; review its branch.", 409);
     if (to === "claude") throw fail("This executor does not take CI fixes.", 409);
     const repo = this.repoFolder();
     let branch = t.branch;
