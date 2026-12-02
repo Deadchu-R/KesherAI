@@ -9,6 +9,9 @@ Longer-term plans are in [FUTURE_FEATURES.md](FUTURE_FEATURES.md); research in [
 ## E2E flakiness (28.11)
 - ✅ (28.11) e2e flakiness: the first answer is held by the fake model (`arm()`/`release()`) so the live line and the queue are seen on any machine, every element wait has a 3x ceiling (`T()`), the fixed 1.5 s sleeps wait on the page instead, and a 502 from `/api/hub/` (no internet) is a note, not a failure. Ran 3 times in a row.
 
+## GE-13 Viewport render back to the collaborator (02.12)
+- ✅ (02.12) `renderBackAfterBatch` in `packages/core/src/routes/games.ts`: after a successful sync batch (applied > 0, no error/clash), captures the engine's viewport via `unityCapture` or Godot bridge, converts to WebP with `phoneFrame`, saves to `<heavy>/game-shots/<engine>-<name>-last.webp`, and sends a phone notification card with Hebrew/English title. Test in `games.test.ts`. Typecheck and lint pass.
+
 ## Night 29→30.11 plan (Roee 20:39; until 07:00)
 Rules for tonight (Roee): research ONLY through Gemini (KesherAI# chats + the research reader); a task whose research is
 missing is skipped until morning. At most 2 Claude helpers at a time. One release in the morning (~07:00), plus a test
