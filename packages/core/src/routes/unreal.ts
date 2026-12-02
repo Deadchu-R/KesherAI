@@ -155,9 +155,31 @@ async function editorRoutes(app: FastifyInstance, s: KesherServices, kind: "unre
     });
   }
 
-  // Gameplay tests kept in the project (Content/KesherTests): list, keep, run (one at a time; the page and the phone
-  // poll the run for each step as it finishes), and a Functional Test stub.
-  if (kind === "unreal") {
+  /** Point-to-confirm (CD-5): the OS pixel position of an object/actor in the open editor viewport, for the overlay bubble. */
+      app.get<{ Querystring: { path?: string; actor?: string } }>(`${base}/screen-point`, async (req, reply) => {
+        try {
+          if (kind === "unity") {
+            const folder = await s.unity.project();
+            const path = String(req.query?.path ?? "");
+            if (!folder || !path) return reply.code(400).send({ error: "Project folder and object path are required." });
+            const pt = await s.unity.screenPoint(folder, path);
+            if (!pt) return reply.code(404).send({ error: "Object not found or off-screen." });
+            return pt;
+          } else {
+            const actor = String(req.query?.actor ?? "");
+            if (!actor) return reply.code(400).send({ error: "Actor name is required." });
+            const pt = await b.screenPoint(actor);
+            if (!pt) return reply.code(404).send({ error: "Actor not found or off-screen." });
+            return pt;
+          }
+        } catch (err) {
+          return reply.code(502).send({ error: (err as Error).message });
+        }
+      });
+
+      // Gameplay tests kept in the project (Content/KesherTests): list, keep, run (one at a time; the page and the phone
+      // poll the run for each step as it finishes), and a Functional Test stub.
+      if (kind === "unreal") {
     const dir = () => {
       const f = unreal.knownProjectFile;
       if (!f) throw Object.assign(new Error("Open the project in Unreal with the KesherAI Bridge plugin once first."), { code: 400 });

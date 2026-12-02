@@ -218,6 +218,42 @@ test("Close from KesherAI: the choice (save or not) goes to the editor, the answ
   }
 });
 
+test("screenPoint returns OS pixels for an actor via world_to_pixel", async () => {
+  const dataDir = await mkdtemp(join(tmpdir(), "kesher-ue-sp-"));
+  const server = await createKesherServer({ dataDir, autodetect: false, pluginRoots: [] });
+  const uproject = join(dataDir, "SPGame.uproject");
+  await writeFile(uproject, "{}");
+  await server.app.listen({ port: 0, host: "127.0.0.1" });
+  const port = (server.app.server.address() as { port: number }).port;
+  try {
+    const sent: Array<{ cmd: string; actor?: string }> = [];
+    const ws = await fakeEditor(port, [], uproject, "0.1.33", sent);
+    // Override the fake editor to answer world_to_pixel
+    ws.removeAllListeners("message");
+    ws.on("message", (d) => {
+      const m = JSON.parse(String(d)) as { id: string; cmd: string; actor?: string };
+      sent.push(m);
+      if (m.cmd === "world_to_pixel" && m.actor === "Door") {
+        ws.send(JSON.stringify({ id: m.id, ok: true, result: { x: 420, y: 315, dpi: 1.5 } }));
+      } else if (m.cmd === "world_to_pixel") {
+        ws.send(JSON.stringify({ id: m.id, ok: true, result: null }));
+      } else {
+        ws.send(JSON.stringify({ id: m.id, ok: true, result: {} }));
+      }
+    });
+    await until(async () => (await server.app.inject({ method: "GET", url: "/api/unreal" })).json().connected === true);
+    const bridge = server.unrealBridge!;
+    const pt = await bridge.screenPoint("Door");
+    assert.deepEqual(pt, { x: 420, y: 315, dpi: 1.5 });
+    assert.equal(sent.find((s) => s.cmd === "world_to_pixel")?.actor, "Door");
+    // Off-screen actor returns null
+    const miss = await bridge.screenPoint("Hidden");
+    assert.equal(miss, null);
+  } finally {
+    await server.app.close();
+  }
+});
+
 test("the Unreal plugin reports the same version everywhere (its .uplugin, its C++ hello, and KesherAI's latest)", async () => {
   const { readFile } = await import("node:fs/promises");
   const { BRIDGE_VERSION } = await import("./unreal-bridge.js");

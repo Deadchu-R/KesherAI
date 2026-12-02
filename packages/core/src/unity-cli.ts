@@ -1039,6 +1039,28 @@ export function withTempIds(ops: VsOp[]): VsOp[] {
 }
 
 /**
+   * Point-to-confirm (CD-5): the OS pixel position of a GameObject in the open editor viewport, for the overlay bubble.
+   * Runs the `kesher_screen_point` CLI command against the open editor; returns null when Unity is closed or the object
+   * is off-screen.
+   *
+   * @param folder - The project folder.
+   * @param path - The GameObject path in the scene hierarchy (e.g. "Level/Door").
+   * @returns `{ x, y, dpi }` in OS pixels, or null when unavailable.
+   */
+  async screenPoint(folder: string, path: string): Promise<{ x: number; y: number; dpi: number } | null> {
+    try {
+      const r = await this.run(["command", "kesher_screen_point", "--project-path", folder, "--path", path, "--format", "json"], 10_000);
+      if (r.code !== 0) return null;
+      const out = readResult(r.stdout) as { x?: number; y?: number; dpi?: number } | undefined;
+      if (!out || typeof out.x !== "number" || typeof out.y !== "number") return null;
+      return { x: out.x, y: out.y, dpi: typeof out.dpi === "number" ? out.dpi : 1 };
+    } catch {
+      return null;
+    }
+  }
+}
+
+/**
  * Joins waiting graph changes by graph and tab, in order (one apply each, so refs carry over).
  *
  * @param edits - The changes to apply.

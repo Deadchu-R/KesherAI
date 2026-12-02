@@ -668,6 +668,21 @@ export class UnrealBridge {
   }
 
   /**
+   * Point-to-confirm (CD-5): the OS pixel position of an actor in the open editor viewport, for the overlay bubble.
+   * Returns viewport-relative pixels plus the DPI scale; the caller adds the window origin to get screen coordinates.
+   *
+   * @param actor - The actor label or id in the current level.
+   * @returns `{ x, y, dpi }` in OS pixels, or null when the actor is off-screen or hidden.
+   */
+  async screenPoint(actor: string): Promise<{ x: number; y: number; dpi: number } | null> {
+    try {
+      return await this.request<{ x: number; y: number; dpi: number } | null>("world_to_pixel", { actor }, 5_000);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
    * The project's Blueprints: from the editor when it is connected (and saved here), else the saved list.
    *
    * @returns The list, and whether it came from the saved copy.
