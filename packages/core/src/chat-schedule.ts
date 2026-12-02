@@ -13,6 +13,24 @@ import type { ChatTimer, ChatTimers } from "./chat-timers.js";
 export const SCHEDULED_PER_CHAT = 10;
 /** At most this many in all. */
 export const SCHEDULED_TOTAL = 30;
+/** At most this many active (not paused) scheduled tasks per account — the Gemini app's own cap: 10 per account. */
+export const SCHEDULED_PER_ACCOUNT = 10;
+/** One rolling quota window for heavy runs: 5 hours (the Google AI Pro and Claude plans count their quota in these). */
+export const HEAVY_WINDOW_MS = 5 * 3_600_000;
+
+/**
+ * Where a heavy run may go: `want`, moved whole 5-hour windows later while another of the account's heavy runs
+ * already sits in that window — each heavy run gets a quota window of its own, so a burst cannot exhaust one.
+ *
+ * @param want - When the schedule would run on its own.
+ * @param taken - The upcoming runs of the account's other heavy schedules.
+ * @returns The time to use instead of `want`.
+ */
+export function staggerHeavyRun(want: number, taken: readonly number[]): number {
+  let at = want;
+  while (taken.some((d) => Math.floor(d / HEAVY_WINDOW_MS) === Math.floor(at / HEAVY_WINDOW_MS))) at += HEAVY_WINDOW_MS;
+  return at;
+}
 /** The shortest repeat: one hour. */
 export const SCHEDULE_MIN_HOURS = 1;
 /** A repeat of "every N hours" is at most this (a week). */

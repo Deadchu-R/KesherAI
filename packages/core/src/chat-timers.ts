@@ -10,7 +10,7 @@ import type { AgentTool } from "@kesher/agent";
 import { randomUUID } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
-import { isScheduled, nextRun, parseSchedule, SCHEDULED_PER_CHAT, SCHEDULED_TOTAL, scheduleText, type ScheduledTask } from "./chat-schedule.js";
+import { isScheduled, nextRun, parseSchedule, SCHEDULED_PER_ACCOUNT, SCHEDULED_PER_CHAT, SCHEDULED_TOTAL, scheduleText, staggerHeavyRun, type ScheduledTask } from "./chat-schedule.js";
 
 /** One waiting timer. */
 export interface ChatTimer {
@@ -32,6 +32,10 @@ export interface ChatTimer {
   when?: string;
   /** Scheduled: each run in a fresh chat instead of `convId`. */
   newChat?: boolean;
+  /** Which account the runs draw their quota from (the Gemini account pool); the per-account cap counts these. */
+  account?: string;
+  /** A big run (research): its upcoming runs are spread across separate 5-hour quota windows. */
+  heavy?: boolean;
   /** Scheduled: paused by the user (it does not run, and runs on from the time it is resumed). */
   paused?: boolean;
   /** Scheduled: when it last ran (ms) and how that went ("ok", "late", or "failed: ..."). */

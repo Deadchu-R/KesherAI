@@ -4,7 +4,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ChatTimers } from "./chat-timers.js";
-import { nextRun, parseSchedule, scheduleText, scheduleTools, SCHEDULED_PER_CHAT, SCHEDULED_TOTAL, type Schedule } from "./chat-schedule.js";
+import { HEAVY_WINDOW_MS, nextRun, parseSchedule, scheduleText, scheduleTools, staggerHeavyRun, SCHEDULED_PER_ACCOUNT, SCHEDULED_PER_CHAT, SCHEDULED_TOTAL, type Schedule } from "./chat-schedule.js";
 
 // A zone with daylight saving, so the DST tests mean something (restored at the end of the file's tests).
 process.env.TZ = "America/New_York";
@@ -145,6 +145,40 @@ test("limits: 10 per chat, 30 in all, a bad `when`; set_timer limits ignore sche
   assert.match(String(await sched(timers, "c9", "hourly")), /Give "when"/);
   assert.match(String(await timers.schedule("c9", { name: "", prompt: "x", when: "daily 09:00" })), /name/);
   assert.ok(typeof (await timers.add("c1", "a plain timer", T0 + 60_000)) !== "string", "10 scheduled do not use up the timers' room");
+});
+
+test("an account has at most 10 active schedules; a paused one frees its slot", async () => {
+  const { timers } = await setup();
+  for (let i = 0; i < SCHEDULED_PER_ACCOUNT; i++) {
+    const r = await timers.schedule(`a${i}`, { name: `T${i}`, prompt: "p", when: "daily 09:00", account: "gem-a" });
+    assert.ok(typeof r !== "string", `the ${i + 1}th schedule on an account must pass`);
+  }
+  assert.match(String(await timers.schedule("a-x", { name: "More", prompt: "p", when: "daily 09:00", account: "gem-a" })), /already has 10/);
+  assert.ok(typeof (await timers.schedule("b1", { name: "Other", prompt: "p", when: "daily 09:00", account: "gem-b" })) !== "string", "another account is not blocked");
+  const first = timers.scheduled("a0")[0]!;
+  await timers.setPaused(first.id, true);
+  assert.ok(typeof (await timers.schedule("a-x", { name: "More", prompt: "p", when: "daily 09:00", account: "gem-a" })) !== "string", "a paused schedule frees its slot");
+});
+
+test("heavy runs each get their own 5-hour window; a light run stays put", async () => {
+  const { timers } = await setup();
+  const a = await timers.schedule("h1", { name: "R1", prompt: "p", when: "daily 11:00", heavy: true });
+  const b = await timers.schedule("h2", { name: "R2", prompt: "p", when: "daily 11:00", heavy: true });
+  const c = await timers.schedule("h3", { name: "R3", prompt: "p", when: "daily 11:00" });
+  assert.ok(typeof a !== "string" && typeof b !== "string" && typeof c !== "string");
+  const win = (t: { due: number }) => Math.floor(t.due / HEAVY_WINDOW_MS);
+  assert.ok(a.due < b.due, "the second heavy run is pushed later");
+  assert.notEqual(win(a), win(b), "two heavy runs never share a 5-hour window");
+  assert.equal(win(c), win(a), "a light run is not moved");
+});
+
+test("staggerHeavyRun moves a run whole windows until its window is free", () => {
+  const t = local(2026, 11, 27, 11, 0);
+  assert.equal(staggerHeavyRun(t, []), t);
+  assert.equal(staggerHeavyRun(t, [t]), t + HEAVY_WINDOW_MS);
+  const at = staggerHeavyRun(t, [t, t + HEAVY_WINDOW_MS]);
+  assert.equal(at, t + 2 * HEAVY_WINDOW_MS);
+  assert.notEqual(Math.floor(at / HEAVY_WINDOW_MS), Math.floor(t / HEAVY_WINDOW_MS));
 });
 
 test("the tools schedule, list and delete (only this chat's)", async () => {
