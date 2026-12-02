@@ -202,6 +202,8 @@ export interface HubClientDeps {
     docs?: () => Promise<{ handoff?: string; workList?: string }>;
     research?: () => Promise<string[]>;
     claudeQuota?: () => Promise<import("@kesher/shared").ClaudeQuota | undefined>;
+    /** Puts a request in the "for Claude" queue (lead-inbox.ts). */
+    forClaude?: (kind: string, text: string) => void;
   };
   /**
    * The hub's Task chat (hub-task-chat.ts): a completion on the CPU pool's `chat` role, and whether that model is on
@@ -564,6 +566,7 @@ export class HubClient {
           return { ...(docs?.handoff ? { handoff: docs.handoff } : {}), ...(docs?.workList ? { workList: docs.workList } : {}), tasks: boardTasksOf(tasks ?? []), research: research ?? [], quotas: (quotas ?? []).map(quotaLineOf) };
         },
         ...(deps.lead?.claudeQuota ? { claudeQuota: deps.lead.claudeQuota } : {}),
+        ...(deps.lead?.forClaude ? { forClaude: deps.lead.forClaude } : {}),
         ...(deps.taskChat ? { complete: deps.taskChat.complete, ...(deps.taskChat.hasModel ? { hasModel: deps.taskChat.hasModel } : {}) } : {}),
         ...(deps.log ? { log: deps.log } : {}),
       },
@@ -609,6 +612,11 @@ export class HubClient {
    */
   askConnector(q: ConnectorQuery): Promise<ConnectorAnswer> {
     return this.desk.answer(q, cleanOptIn(this.s.optIn).connector);
+  }
+
+  /** Whether "Claude connector may read and run" is on (the lead chat's channel to Claude uses the same switch). */
+  connectorOn(): boolean {
+    return !!cleanOptIn(this.s.optIn).connector;
   }
 
   /** The Claude connector's questions (hub-connector.ts): answered only while the `connector` opt-in is on. */

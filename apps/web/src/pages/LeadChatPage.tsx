@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
-import type { InboxState } from "@kesher/shared";
+import { answerWaiting, type InboxState, type LeadTask } from "@kesher/shared";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
+import { executorName } from "../dispatch-view";
+import { useLeadLive } from "../lead-live";
 import { DispatchChat } from "./Dispatcher";
+import { LeadLive } from "./LeadLive";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -17,10 +20,13 @@ export function LeadChatPage() {
   const [s, setS] = useState<InboxState>();
   const load = () => void api<InboxState>("/api/task-inbox").then(setS, () => undefined);
   useEffect(load, []);
+  const live = useLeadLive();
+  const local = (text: string) => answerWaiting(text, live.panel, live.tasks as LeadTask[], (e) => executorName(e as Parameters<typeof executorName>[0], getLocale() === "he"));
   return (
     <div className="page lead-page">
       <p className="muted small">{L("הצ'אט רץ על המודל הקטן במעבד; חלק מהתשובות נבנות בלי מודל. Claude Code נקרא רק לעבודה גדולה, אחרי אישור הרצה, ונעצר ב-95% מהמכסה השבועית.", "The chat runs on the small CPU model; some answers need no model. Claude Code is called only for big work, after your Run, and stops at 95% of the weekly quota.")}</p>
-      <DispatchChat lead {...(s ? { s } : {})} onChanged={load} />
+      <LeadLive />
+      <DispatchChat lead local={local} {...(s ? { s } : {})} onChanged={load} />
     </div>
   );
 }

@@ -23,6 +23,8 @@ import {
   classifyLead,
   companionCommandOf,
   designTaskGoal,
+  existingText,
+  findExisting,
   leadDesignTitle,
   findLeaks,
   hasHebrewLetters,
@@ -52,6 +54,8 @@ export interface LeadDeps {
   complete?: (messages: Array<{ role: "system" | "user" | "assistant"; content: string }>, o: { maxTokens: number; temperature: number }) => Promise<string>;
   /** Whether a chat model is on this PC. */
   hasModel?: () => boolean;
+  /** Puts a request for Claude in the "for Claude" queue (lead-inbox.ts; Claude reads it with kesher_lead_inbox). */
+  forClaude?: (kind: string, text: string) => void;
   /** One line to the app's log (never any text of the chat). */
   log?: (line: string) => void;
 }
@@ -71,7 +75,7 @@ const T = {
  * The lead chat's desk on one PC.
  */
 export class LeadDesk {
-  private pack?: { at: number; ctx: LeadContext };
+  private pack?: { at: number; ctx: LeadContext; input: LeadContextInput };
   private busy = false;
 
   /**
@@ -91,8 +95,9 @@ export class LeadDesk {
   async context(force = false): Promise<LeadContext> {
     const t = this.now();
     if (!force && this.pack && t - this.pack.at < LEAD_LIMITS.packTtlMs) return this.pack.ctx;
-    const ctx = buildLeadContext(await this.deps.gather().catch((): LeadContextInput => ({ tasks: [] })));
-    this.pack = { at: t, ctx };
+    const input = await this.deps.gather().catch((): LeadContextInput => ({ tasks: [] }));
+    const ctx = buildLeadContext(input);
+    this.pack = { at: t, ctx, input };
     return ctx;
   }
 
@@ -109,16 +114,33 @@ export class LeadDesk {
     const route = classifyLead(text);
     this.deps.log?.(`Lead chat: ${route}`);
     if (route !== "tasks" && route !== "status" && route !== "next" && findLeaks(text).length) return this.reply(ask, route, he ? T.leak.he : T.leak.en, { worker: he ? "אין" : "None" });
+    const toClaude = /^(?:שאל את קלוד|תשאל את קלוד|ask claude|for claude)\s*[:,-]?\s*(.{3,})$/isu.exec(text);
+    if (toClaude && this.deps.forClaude) {
+      this.deps.forClaude("question", toClaude[1]!);
+      return this.reply(ask, route, he ? "נשלח לקלוד. התשובה תופיע כאן." : "Sent to Claude. The answer will show here.", { worker: "Claude", link: "#/lead" });
+    }
+    // Check before add (Roee, 2.12): a new request is looked up on the board, the work list and the research queue first.
+    if (route === "research" || route === "design" || route === "code") {
+      await this.context();
+      const have = this.pack?.input;
+      const dup = have && findExisting(text, { tasks: have.tasks, ...(have.workList ? { workList: have.workList } : {}), ...(have.research ? { research: have.research } : {}) });
+      if (dup) return this.reply(ask, route, existingText(dup, he), { worker: he ? "הקשר הפרויקט" : "Project context", link: "#/task-inbox" });
+    }
     switch (route) {
       case "companion": return this.companion(ask, text, he);
-      case "research": return this.research(ask, text, he);
-      case "design": return this.design(ask, text, he);
-      case "code": return this.code(ask, text, he);
+      case "research": return this.missing(await this.research(ask, text, he), he);
+      case "design": return this.missing(await this.design(ask, text, he), he);
+      case "code": return this.missing(await this.code(ask, text, he), he);
       case "status": return this.reply(ask, route, await this.statusText(he), { worker: he ? "הקשר הפרויקט" : "Project context" });
       case "next": return this.reply(ask, route, await this.nextText(he), { worker: he ? "הקשר הפרויקט" : "Project context" });
       case "ask": return this.ask(ask, text, he);
       default: return this.tagged(await this.deps.tasks.handle(ask), "tasks", he ? "צ'אט משימות" : "Task chat", "#/task-inbox");
     }
+  }
+
+  /** A proposal that passed the duplicate check says so: it is missing, so add it? */
+  private missing(a: TaskChatAnswer, he: boolean): TaskChatAnswer {
+    return a.proposal ? { ...a, text: `${he ? "חסר" : "Missing"}: ${a.text}`.replace(/ (?:אשרו|Confirm)\.?$/, he ? " להוסיף? אשרו." : " Add it? Confirm.") } : a;
   }
 
   /** An answer with the routing note. */

@@ -5,6 +5,7 @@
  * and the UI. The desktop app and `pnpm dev` both start here. See docs/CODE_GUIDE.md (Hebrew) and
  * docs/ARCHITECTURE.md for the walk-through.
  */
+import { LeadInbox } from "./lead-inbox.js";
 import { ClaudeUsageWatch } from "./claude-usage.js";
 import { claudeUsageRoutes } from "./routes/claude-usage.js";
 import { companionRoutes, runCompanionCommand } from "./routes/companion.js";
@@ -772,6 +773,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   services.worker = worker && workerUpgrade ? { version: worker.version, upgrade: workerUpgrade } : undefined;
   services.workerHost = options.workerHost;
   services.board = taskBoard;
+  services.leadInbox = await new LeadInbox(join(paths.root, "lead-inbox.json")).load();
   // The task inbox: Claude's tasks from the kesher-inbox branch; Antigravity runs only on the user's own Run.
   // The run guard's helpers: the loaded chat model (rescue, review) and the small router model on loan, CPU only (watchdog).
   const routerFile = async () => matchRecommended(await modelsOnComputer(services).catch(() => []), ROUTER_MODEL.repo, ROUTER_MODEL.filePattern)?.path;
@@ -1143,6 +1145,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       })(),
       research: async () => (await geminiReader.agentQueue()).queue.map((q) => q.title),
       claudeQuota: async () => (await taskInbox.state(false)).claude?.quota,
+      forClaude: (kind, text) => void services.leadInbox?.send(kind, text),
     },
     // The hub's Task chat answers with the CPU pool's `chat` model (hub-task-chat.ts); proposals only, applied by the owner.
     taskChat: {

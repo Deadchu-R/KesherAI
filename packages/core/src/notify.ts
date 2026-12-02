@@ -159,6 +159,28 @@ export class Notifier {
   runAnswer?: (requestId: string, decision: "allow" | "deny", by: string) => Promise<boolean>;
   /** Last notifications, newest last (for tests and the settings page). */
   readonly sent: Array<Note & { at: number; channels: string[] }> = [];
+  private readonly listeners = new Set<(n: Note & { at: number }) => void>();
+
+  /**
+   * Listens to every note the PC sends (the lead chat's live feed, lead-feed.ts): the same source as the push
+   * notifications, so nothing polls. Includes the phone-only progress notes.
+   *
+   * @param fn - Called with the note and its time.
+   * @returns Stops listening.
+   */
+  onNote(fn: (n: Note & { at: number }) => void): () => void {
+    this.listeners.add(fn);
+    return () => void this.listeners.delete(fn);
+  }
+  private emit(n: Note): void {
+    for (const fn of this.listeners) {
+      try {
+        fn({ ...n, at: Date.now() });
+      } catch {
+        /* a listener must never break a notification */
+      }
+    }
+  }
   /** Chats the user stopped, until their run's end is seen. */
   private readonly stoppedBy = new Set<string>();
 
@@ -224,6 +246,7 @@ export class Notifier {
    * @returns Whether a phone got it.
    */
   async phone(n: Note): Promise<boolean> {
+    this.emit(n);
     if (!this.opts.app || !this.opts.app.hasReceivers()) return false;
     return this.opts.app.deliver(phoneMessage(n)).catch(() => false);
   }
@@ -292,6 +315,7 @@ export class Notifier {
     }
     await Promise.all(jobs);
     this.sent.push({ ...n, at: Date.now(), channels });
+    this.emit(n);
     if (this.sent.length > 50) this.sent.shift();
     this.saveHistory();
     return channels;

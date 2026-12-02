@@ -198,6 +198,8 @@ export interface KesherServices {
   board?: TaskBoard;
   /** The task chat desk for the `manage_tasks` chat tool (hub-task-chat.ts); set once the hub client exists. */
   taskChat?: import("./task-manage-tool.js").TaskChatCall;
+  /** The lead chat's channel to Claude (lead-inbox.ts; the MCP tools kesher_lead_inbox and kesher_lead_reply). */
+  leadInbox?: import("./lead-inbox.js").LeadInbox;
   /** The link to the Kesher Cloud hub (off until the user turns it on). */
   hub?: HubClient;
   /** Tasks on all your devices: the inbox in the user's Google Drive (tasks-sync.ts; off until turned on). */

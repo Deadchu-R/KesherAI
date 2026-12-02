@@ -24,6 +24,7 @@ export function useAppMenu(): AppMenu {
   const shortcuts = useShortcuts();
   return {
     main: [
+      { key: "lead", label: t("leadChat"), icon: "🧭", href: "#/lead" },
       { key: "new-chat", label: t("newChat"), icon: "+", href: "#/" },
       ...(simple ? [] : [{ key: "new-code", label: t("newCode"), icon: "</>", run: () => dispatchEvent(new Event(NEW_CODE_EVENT)) }]),
       { key: "all-tools", label: t("allTools"), icon: "▦", href: "#/apps" },

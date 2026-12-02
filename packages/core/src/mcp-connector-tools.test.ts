@@ -36,3 +36,24 @@ test("local connector tools: a request outside the allow-list never reaches the 
   await assert.rejects(() => tool(tools, "kesher_quotas").run({}, signal), /Claude connector may read and run/);
   await assert.rejects(() => connectorTools(undefined).find((t) => t.name === "kesher_agents")!.run({}, signal), /not available yet/);
 });
+
+test("kesher_lead_inbox and kesher_lead_reply: the channel to Claude, behind the same switch", async () => {
+  const { LeadInbox } = await import("./lead-inbox.js");
+  const inbox = new LeadInbox(undefined, () => 5);
+  let on = true;
+  const tools = connectorTools(undefined, { inbox, allowed: () => on });
+  const read = tools.find((t) => t.name === "kesher_lead_inbox")!;
+  const reply = tools.find((t) => t.name === "kesher_lead_reply")!;
+  assert.match((await read.run({}, signal))[0]!.text, /Nothing is waiting/);
+  const m = inbox.send("decision", "<b>Ship</b> it?");
+  assert.match((await read.run({ peek: true }, signal))[0]!.text, /decision: Ship it\?/);
+  assert.match((await read.run({}, signal))[0]!.text, new RegExp(m.id));
+  assert.match((await read.run({}, signal))[0]!.text, /Nothing is waiting/);
+  await reply.run({ text: "Yes, ship.", replyTo: m.id }, signal);
+  assert.deepEqual(inbox.list().filter((x) => x.from === "claude").map((x) => [x.text, x.replyTo]), [["Yes, ship.", m.id]]);
+  await assert.rejects(() => reply.run({ text: "  " }, signal), /Write the answer/);
+  on = false;
+  await assert.rejects(() => read.run({}, signal), /may read and run is off/);
+  await assert.rejects(() => reply.run({ text: "x" }, signal), /may read and run is off/);
+  assert.equal(inbox.send("nonsense", "q").kind, "question");
+});

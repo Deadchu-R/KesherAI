@@ -7,6 +7,7 @@
  */
 import { agentsText, parseConnectorQuery, quotasText, taskText, tasksText, CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, type ConnectorAnswer, type ConnectorQuery } from "@kesher/shared";
 import { randomUUID } from "node:crypto";
+import type { LeadInbox } from "./lead-inbox.js";
 
 /** One tool of the MCP server (the shape routes/mcp-server.ts lists and calls). */
 export interface ConnectorTool {
@@ -40,14 +41,53 @@ async function viaDesk(ask: ConnectorAsk | undefined, query: Record<string, unkn
   return [{ type: "text", text: shape(a) }];
 }
 
+/** The lead chat's channel to Claude and the opt-in that gates it (the same switch as the other kesher_* tools). */
+export interface LeadChannel { inbox: LeadInbox; allowed: () => boolean }
+
+const NOT_ALLOWED = "Claude connector may read and run is off (KesherAI › Settings › Kesher Cloud).";
+
+/** The two tools of the lead chat's channel: `kesher_lead_inbox` (read, mark read) and `kesher_lead_reply` (answer). */
+function leadTools(lead: LeadChannel | undefined): ConnectorTool[] {
+  if (!lead) return [];
+  const gate = (): LeadInbox => {
+    if (!lead.allowed()) throw new Error(NOT_ALLOWED);
+    return lead.inbox;
+  };
+  return [
+    {
+      name: "kesher_lead_inbox",
+      description: "Reads what KesherAI's lead chat left for Claude (a question, a decision, a task too big, a task that failed on most providers) and marks it read. peek=true leaves it unread. Answer with kesher_lead_reply.",
+      inputSchema: { type: "object", properties: { peek: { type: "boolean" } }, additionalProperties: false },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false },
+      run: async (args) => {
+        const list = gate().pending(args.peek === true);
+        return [{ type: "text", text: list.length ? list.map((m) => `[${m.id}] ${m.kind}: ${m.text}`).join("\n") : "Nothing is waiting for Claude." }];
+      },
+    },
+    {
+      name: "kesher_lead_reply",
+      description: "Posts Claude's answer or status into KesherAI's lead chat as a \"Claude\" card. replyTo: the id of the message it answers (from kesher_lead_inbox).",
+      inputSchema: { type: "object", properties: { text: { type: "string", maxLength: 800 }, replyTo: { type: "string", pattern: "^[\\w-]{1,16}$" } }, required: ["text"], additionalProperties: false },
+      annotations: { readOnlyHint: false, destructiveHint: false },
+      run: async (args) => {
+        const text = typeof args.text === "string" ? args.text.trim() : "";
+        if (!text) throw new Error("Write the answer in `text`.");
+        const m = gate().reply(text, typeof args.replyTo === "string" ? args.replyTo : undefined);
+        return [{ type: "text", text: `Posted in the lead chat (${m.id}).` }];
+      },
+    },
+  ];
+}
+
 /**
  * The connector's tools for the local MCP server.
  *
  * @param ask - The PC's connector desk.
  * @returns kesher_tasks, kesher_task, kesher_add_task, kesher_task_action, kesher_quotas, kesher_agents.
  */
-export function connectorTools(ask: ConnectorAsk | undefined): ConnectorTool[] {
+export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel): ConnectorTool[] {
   return [
+    ...leadTools(lead),
     {
       name: "kesher_tasks",
       description: "Lists KesherAI's task inbox: id, title, state, executor, queue place and steps. filter: open (waiting/queued), running, ended, or all (default). Needs \"Claude connector may read and run\" (KesherAI › Settings › Kesher Cloud).",

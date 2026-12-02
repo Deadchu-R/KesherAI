@@ -11,6 +11,7 @@ import { NAV_ICONS } from "./nav-icons";
 import { SidebarShortcuts } from "./SidebarShortcuts";
 import { SidebarEdit } from "./SidebarEdit";
 import { useAppMenu } from "./AppMenu";
+import { LeadBadge } from "./pages/LeadLive";
 import { api, appHome, disconnectComputer, isRemote } from "./api";
 import { ProjectShare } from "./ProjectShare";
 import { createConversation, desktop, refreshLibrary, toast, useActivity, useLibrary } from "./library";
@@ -535,6 +536,7 @@ export function Sidebar({ hash, online, open: menuOpen, onLocale }: { hash: stri
           ) : (
             <a key={e.key} className={`nav-link${e.key === "new-chat" ? " new-chat" : ""}`} href={e.href} aria-current={hash === e.href ? "page" : undefined}>
               <span className={e.icon === "+" ? "plus" : "nav-ico"} aria-hidden="true"><Glyph of={e.icon} href={e.href} {...(e.icon === "+" ? { size: 15 } : {})} /></span> {e.label}
+              {e.href === "#/lead" && <LeadBadge />}
               {e.href === "#/tasks" && <RunningCount />}
               {e.href === RESEARCH_HREF && <ResearchCount />}
             </a>
@@ -557,12 +559,6 @@ export function Sidebar({ hash, online, open: menuOpen, onLocale }: { hash: stri
       <div className="sidebar-scroll">
         {!searching && editing && <SidebarEdit onDone={() => setEditing(false)} />}
         {!searching && !editing && <SidebarShortcuts hash={hash} />}
-        {/* The lead chat is pinned above every chat (Roee, 1.12): it works at the project's context level. */}
-        {!searching && !editing && (
-          <a className="nav-link lead-pin" href="#/lead" aria-current={hash === "#/lead" ? "page" : undefined}>
-            <span className="nav-ico" aria-hidden="true">🧭</span> {getLocale() === "he" ? "שיחת ניהול" : "Lead chat"}
-          </a>
-        )}
         {!searching && (<>
         <div className="section-head">
           <span>{t("projects")}</span>

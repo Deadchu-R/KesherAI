@@ -335,3 +335,14 @@ test("only what needs Roee reaches the phone: asks, research, marked notes; back
   assert.equal(phoneWorthy({ kind: "research" }), true);
   assert.equal(phoneWorthy({ kind: "code" }), false);
 });
+
+test("onNote: a listener hears every sent note, including the phone-only ones, and can stop", async () => {
+  const n = new Notifier(() => ({ ...settings, desktop: false }), {});
+  const heard: string[] = [];
+  const off = n.onNote((x) => heard.push(x.title));
+  await n.send({ title: "one", body: "", computerOnly: true });
+  await n.phone({ title: "two", body: "" });
+  off();
+  await n.send({ title: "three", body: "", computerOnly: true });
+  assert.deepEqual(heard, ["one", "two"]);
+});

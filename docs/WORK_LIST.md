@@ -87,6 +87,17 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
     - ⬜ [S] Duplicate finder limited to chosen folders (same size, then first/last 4 KB, then hash), hardlink option; large media / old ISO review in the chat.
     - ⬜ [S] Chat tool so the model can read the index (`disk_browse`, `disk_recommend`) and ask the person to confirm a fix; the Health page card in the chat already shows the manager.
     - ⬜ [S] Other drives (D:, E:) and per-drive index; macOS/Linux scan root and rules (getattrlistbulk, ~/Library/Caches, ~/.cache).
+    **Lead chat as the manager** (Roee 2.12; docs/LEAD_CHAT.md; research: docs/research/r-20261202-14.md; stage 2 built: pin + badge, live feed, panel,
+    approval cards, check before add, channel to Claude `kesher_lead_inbox` / `kesher_lead_reply`):
+    - ⬜ [S] Size and priority guess on each proposal (important new task vs. noise).
+    - ⬜ [S] A task that failed on most providers goes to the Claude channel by itself, with its id and last failure.
+    - ⬜ [S] "Task too big" goes to the Claude channel when the quota guard stops Claude Code.
+    - ⬜ [M] Daily summary card (what finished, what waits for Roee) from the live data.
+    - ⬜ [M] Check before add also against docs/research titles (INDEX.md), not only the queue.
+    - ⬜ [M] Proactive approval cards: stuck task, expiring quota, a release waiting.
+    - ⬜ [M] Chat surfaces (surfaces.ts) for the panel and the approval cards, with the design board.
+    - ⬜ [L] A morning pass over the board that proposes re-ordering, splitting and closing.
+    - ⬜ [L] A short memory of Roee's decisions, so the same question is not asked twice.
     **Kesher Companion** (Roee 1.12; research: docs/research/gemini/gemini-2026-12-01-kesherai-0a-a-separate-tiny-ke.md): a tiny separate
     tray program that keeps running when KesherAI is closed; stage 2 wraps the official `claude -p` (no token scraping, never touch `~/.claude`).
     - ✅ Stage 1 (packages/companion, apps/web/public/companion.html, pages/CompanionPage.tsx `#/companion`, routes/companion.ts, board

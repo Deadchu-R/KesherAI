@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import { startSSE } from "../sse.js";
 import { isLocalRequest, pairedDeviceIdOf, pairedDeviceOf } from "../auth.js";
 import { inboxRunId } from "../agent-activity.js";
 import type { TaskInbox } from "../inbox-runner.js";
@@ -10,7 +11,7 @@ import { etagMatches, etagOf, lightTask } from "../inbox-light.js";
 import { validBranchName } from "../task-inbox.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
 import { usageQueryOf } from "../usage-log.js";
-import { cleanFailoverOrder, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
+import { cardOfNote, cleanFailoverOrder, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
 
 /**
  * The task inbox (inbox-runner.ts): the queue, a task's page, Run / Stop / Skip, answers to the PC's "Run this task
@@ -116,6 +117,37 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     if (!ask) return reply.code(400).send({ error: "Write a message (or pick a proposal) first." });
     if (!s.hub) return reply.code(503).send({ error: "The lead chat is not ready on this PC yet." });
     return s.hub.leadChat(ask);
+  });
+
+  /**
+   * The lead chat's live feed (Server-Sent Events, lead-feed.ts): each note the PC sends about a task as a status card
+   * (`{ card }`), plus `{ tick }` when the page should read the board and the approvals again. A heartbeat keeps the
+   * connection alive through remote; nothing is polled.
+   */
+  app.get("/api/lead-chat/live", async (req, reply) => {
+    const sse = startSSE(req, reply);
+    sse.send({ tick: Date.now() });
+    const off = s.notifier.onNote((n) => {
+      const card = cardOfNote({ title: n.title, body: n.body, ...(n.path ? { path: n.path } : {}), at: n.at, ...(n.progress ? { progress: n.progress } : {}) });
+      if (card) sse.send({ card });
+      sse.send({ tick: n.at });
+    });
+    const offChannel = s.leadInbox?.watch(() => sse.send({ channel: 1 }));
+    const beat = setInterval(() => sse.send({ ping: 1 }), 25_000);
+    sse.closed.addEventListener("abort", () => {
+      off();
+      offChannel?.();
+      clearInterval(beat);
+    });
+  });
+
+  /** The lead chat's channel to Claude: what was sent "for Claude" and Claude's replies (lead-inbox.ts). */
+  app.get("/api/lead-chat/channel", async () => s.leadInbox?.list() ?? []);
+  /** The lead chat puts a request for Claude in the queue. Body: `{ kind, text }`. */
+  app.post<{ Body: { kind?: string; text?: string } }>("/api/lead-chat/channel", async (req, reply) => {
+    const text = String(req.body?.text ?? "").trim();
+    if (!text || !s.leadInbox) return reply.code(400).send({ error: "Write what Claude should look at." });
+    return s.leadInbox.send(String(req.body?.kind ?? "question"), text);
   });
 
   app.post("/api/task-inbox/sync", async (_req, reply) => {

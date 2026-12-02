@@ -174,7 +174,7 @@ const chatId = (): string => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()
  * @param props.onChanged - Reloads the list after Apply.
  * @param props.lead - The lead chat "🧭 שיחת ניהול": its own endpoint, chips and the worker line.
  */
-export function DispatchChat({ s, onClose, onChanged, lead = false }: { s?: InboxState; onClose?: () => void; onChanged?: () => void; lead?: boolean }) {
+export function DispatchChat({ s, onClose, onChanged, lead = false, local }: { s?: InboxState; onClose?: () => void; onChanged?: () => void; lead?: boolean; local?: (text: string) => string | undefined }) {
   const [lines, setLines] = useState<ChatLine[]>(lead ? [...leadKept] : []);
   const endpoint = lead ? "/api/lead-chat" : "/api/task-inbox/chat";
   const [text, setText] = useState("");
@@ -216,6 +216,9 @@ export function DispatchChat({ s, onClose, onChanged, lead = false }: { s?: Inbo
     if (!t || sending) return;
     setLines((ls) => [...ls, { key: `me-${Date.now()}`, who: "me", text: t }]);
     setText("");
+    // A question the page can answer from its own live data ("מה מחכה?"): no model, no round trip.
+    const own = local?.(t);
+    if (own) return setLines((ls) => [...ls, { key: `pc-${Date.now()}`, who: "pc", text: own }]);
     void ask({ op: "say", text: t });
   };
   return (
