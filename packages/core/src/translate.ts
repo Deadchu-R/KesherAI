@@ -19,6 +19,29 @@ export type TranslateTarget = "en" | "he";
 /** Which kind of model translated. */
 export type TranslatorVia = "chat" | "gemini" | "local";
 
+/** Where the translator runs: processor (CPU), graphics card (GPU), or automatic by length and load. */
+export type TranslatorDevice = "cpu" | "gpu" | "auto";
+
+/** Stats of the last translation (for Settings → model team). */
+export interface TranslatorLastStats {
+  /** When it finished (ms since epoch). */
+  at: number;
+  /** Which model ran. */
+  via: TranslatorVia;
+  /** The device that actually ran it ("cpu" or "gpu"). */
+  device: "cpu" | "gpu";
+  /** How long it took (ms). */
+  ms: number;
+  /** Text length that was translated. */
+  len: number;
+}
+
+/** Holder for the last translation stats (one per server). */
+export const translatorLast: { value?: TranslatorLastStats } = {};
+
+/** Short-text threshold for "auto": under this many characters stays on the processor. */
+export const AUTO_CPU_LEN = 1500;
+
 /** The small local translation model offered for one-click download (llama.cpp, Gemma 3 chat format). */
 export const TRANSLATION_MODEL = {
   name: "TranslateGemma 4B",
@@ -58,21 +81,67 @@ export function autoTarget(text: string): TranslateTarget {
 }
 
 /**
- * Picks the translating model: the translation model file the user chose (when it is on the computer), else the
- * loaded local chat model, else any local translation model file (loaded on demand), and only then Gemini's flash model.
- * A model on this computer is used before the cloud one.
+ * Picks the translating model under the chosen device policy.
+ *
+ * - `"cpu"`: never uses the loaded chat model; prefers the TranslateGemma file (run with `-ngl 0` by the caller),
+ *   falls back to Gemini. The big chat model is never loaded or swapped just to translate.
+ * - `"gpu"`: keeps the old order (chosen file → loaded chat → any local file → Gemini).
+ * - `"auto"`: processor for short texts (`len < AUTO_CPU_LEN`) or when a game runs / the main model is loaded;
+ *   graphics card otherwise. Falls back to Gemini when neither local option is available.
  *
  * @param o.localChat - The local chat model's id, when one is loaded now.
  * @param o.gemini - Gemini's flash model id, when a Gemini connection is set up.
  * @param o.translatorFile - A downloaded translation model (GGUF path), if there is one.
- * @param o.chosen - The user chose that file in Settings → model team: it comes before every other translator.
+ * @param o.chosen - The user chose that file in Settings → model team.
+ * @param o.device - Where the translator should run (default `"cpu"`).
+ * @param o.len - Length of the text about to be translated (used by `"auto"`).
+ * @param o.gameRunning - Whether a known game is running right now (used by `"auto"`).
+ * @param o.mainLoaded - Whether the main chat model is loaded right now (used by `"auto"`).
  * @returns The choice, or undefined when nothing can translate.
  */
-export function pickTranslator(o: { localChat?: string | undefined; gemini?: string | undefined; translatorFile?: string | undefined; chosen?: boolean | undefined }): { via: TranslatorVia; model: string } | undefined {
-  if (o.chosen && o.translatorFile) return { via: "local", model: o.translatorFile };
-  if (o.localChat) return { via: "chat", model: o.localChat };
-  if (o.translatorFile) return { via: "local", model: o.translatorFile };
-  if (o.gemini) return { via: "gemini", model: o.gemini };
+export function pickTranslator(o: {
+  localChat?: string | undefined;
+  gemini?: string | undefined;
+  translatorFile?: string | undefined;
+  chosen?: boolean | undefined;
+  device?: TranslatorDevice | undefined;
+  len?: number | undefined;
+  gameRunning?: boolean | undefined;
+  mainLoaded?: boolean | undefined;
+}): { via: TranslatorVia; model: string; device: "cpu" | "gpu" } | undefined {
+  const device: TranslatorDevice = o.device ?? "cpu";
+  const len = o.len ?? 0;
+  const game = !!o.gameRunning;
+  const main = !!o.mainLoaded;
+
+  if (device === "cpu") {
+    if (o.chosen && o.translatorFile) return { via: "local", model: o.translatorFile, device: "cpu" };
+    if (o.translatorFile) return { via: "local", model: o.translatorFile, device: "cpu" };
+    if (o.gemini) return { via: "gemini", model: o.gemini, device: "cpu" };
+    return undefined;
+  }
+
+  if (device === "gpu") {
+    if (o.chosen && o.translatorFile) return { via: "local", model: o.translatorFile, device: "gpu" };
+    if (o.localChat) return { via: "chat", model: o.localChat, device: "gpu" };
+    if (o.translatorFile) return { via: "local", model: o.translatorFile, device: "gpu" };
+    if (o.gemini) return { via: "gemini", model: o.gemini, device: "gpu" };
+    return undefined;
+  }
+
+  // auto: short text or busy GPU → CPU; long text + idle GPU → GPU.
+  const preferCpu = len < AUTO_CPU_LEN || game || main;
+  if (preferCpu) {
+    if (o.chosen && o.translatorFile) return { via: "local", model: o.translatorFile, device: "cpu" };
+    if (o.translatorFile) return { via: "local", model: o.translatorFile, device: "cpu" };
+    if (o.localChat) return { via: "chat", model: o.localChat, device: "cpu" };
+    if (o.gemini) return { via: "gemini", model: o.gemini, device: "cpu" };
+    return undefined;
+  }
+  if (o.chosen && o.translatorFile) return { via: "local", model: o.translatorFile, device: "gpu" };
+  if (o.localChat) return { via: "chat", model: o.localChat, device: "gpu" };
+  if (o.translatorFile) return { via: "local", model: o.translatorFile, device: "gpu" };
+  if (o.gemini) return { via: "gemini", model: o.gemini, device: "gpu" };
   return undefined;
 }
 
@@ -168,6 +237,10 @@ export interface TranslatorDeps {
   loadFile(path: string): Promise<string>;
   /** A model turn for a model id. */
   turn(modelId: string): ModelTurn;
+  /** Where the translator should run ("cpu", "gpu", "auto"). */
+  translatorDevice?(): TranslatorDevice | undefined;
+  /** Whether a known game is running right now. */
+  gameRunning?(): boolean;
 }
 
 /** The translator. One per server. */
@@ -179,9 +252,19 @@ export class Translator {
    * Which model would translate now (for the Translate page), without loading anything.
    *
    * @param signal - Cancels listing Gemini's models.
+   * @param opts.len - Text length, when known (used by "auto").
    */
-  async which(signal?: AbortSignal): Promise<{ via: TranslatorVia; model: string } | undefined> {
-    return pickTranslator({ localChat: this.deps.localChat(), gemini: await this.deps.gemini(signal).catch(() => undefined), translatorFile: this.deps.translatorFile(), chosen: this.deps.translatorChosen?.() });
+  async which(signal?: AbortSignal, opts: { len?: number } = {}): Promise<{ via: TranslatorVia; model: string; device: "cpu" | "gpu" } | undefined> {
+    return pickTranslator({
+      localChat: this.deps.localChat(),
+      gemini: await this.deps.gemini(signal).catch(() => undefined),
+      translatorFile: this.deps.translatorFile(),
+      chosen: this.deps.translatorChosen?.(),
+      device: this.deps.translatorDevice?.(),
+      len: opts.len,
+      gameRunning: this.deps.gameRunning?.(),
+      mainLoaded: !!this.deps.localChat(),
+    });
   }
 
   /**
@@ -197,8 +280,9 @@ export class Translator {
   async translate(text: string, to: TranslateTarget, opts: { kind?: "text" | "prompt"; signal?: AbortSignal } = {}): Promise<TranslationResult> {
     const src = text.slice(0, TRANSLATE_MAX);
     if (!src.trim()) return { text: "", via: "none" };
-    const pick = await this.which(opts.signal);
+    const pick = await this.which(opts.signal, { len: src.length });
     if (!pick) throw new Error("No model can translate: load a chat model, connect Gemini (Models → Connections), or download the translation model (Translate page).");
+    const t0 = Date.now();
     const modelId = pick.via === "local" ? await this.deps.loadFile(pick.model) : pick.model;
     const turn = this.deps.turn(modelId);
     const system = translateSystem(to, opts.kind ?? "text");
@@ -212,6 +296,7 @@ export class Translator {
       const r = await turn({ messages: [{ role: "system", content: system }, { role: "user", content: piece }], tools: [] }, signal, () => undefined);
       parts.push(cleanTranslation(r.text));
     }
+    translatorLast.value = { at: Date.now(), via: pick.via, device: pick.device, ms: Date.now() - t0, len: src.length };
     return { text: parts.join("\n\n").replace(/\n{3,}/g, "\n\n").trim(), via: pick.via, model: modelId };
   }
 
