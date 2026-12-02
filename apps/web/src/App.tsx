@@ -256,12 +256,13 @@ function Home() {
           />
         </div>
       </form>
-      {homeSections.map((sec) =>
-        sec === "ideas" ? (
-          <div key="ideas" className="ideas">
-            {ideas.map((i) => <button key={i} type="button" onClick={() => setText(i)}>{i}</button>)}
-          </div>
-        ) : sec === "recent" ? (
+      <AwayDigest />
+              {homeSections.map((sec) =>
+                sec === "ideas" ? (
+                  <div key="ideas" className="ideas">
+                    {ideas.map((i) => <button key={i} type="button" onClick={() => setText(i)}>{i}</button>)}
+                  </div>
+                ) : sec === "recent" ? (
           recent.length > 0 && (
             <nav key="recent" className="home-recent" aria-label={t("recents")}>
               {recent.map((c) => <a key={c.id} href={`#/c/${c.id}`} dir="auto">{c.title}</a>)}
@@ -277,6 +278,38 @@ function Home() {
       )}
     </div>
   );
+}
+
+/** "While You Were Away" digest card on the home screen: agent completions, failures and approvals since last visit. */
+function AwayDigest() {
+ const [items, setItems] = useState<Array<{ title: string; body?: string; path?: string; at: number; failed: boolean; approval: boolean; resolved?: string }>>([]);
+ const [loaded, setLoaded] = useState(false);
+ useEffect(() => {
+ const key = "kesher-away-digest-since";
+ const since = Number(localStorage.getItem(key)) || Date.now() - 3_600_000;
+ void api<{ items: typeof items; since: number }>("/api/notifications/digest?since=" + since)
+ .then((d) => {
+ setItems(d.items.filter((i) => !i.resolved));
+ localStorage.setItem(key, String(Date.now()));
+ })
+ .catch(() => undefined)
+ .finally(() => setLoaded(true));
+ }, []);
+ if (!loaded || !items.length) return null;
+ return (
+ <section className="card away-digest" aria-label={t("awayDigestTitle")}>
+ <h2>{t("awayDigestTitle")}</h2>
+ <ul>
+ {items.slice(0, 8).map((it, i) => (
+ <li key={i}>
+ {it.path ? <a href={it.path}>{it.title}</a> : <span>{it.title}</span>}
+ {it.failed && <span className="tag fail">✗</span>}
+ {it.approval && <span className="tag wait">✋</span>}
+ </li>
+ ))}
+ </ul>
+ </section>
+ );
 }
 
 /** A pill when agents wait for approval somewhere, linking to the notifications page. */
