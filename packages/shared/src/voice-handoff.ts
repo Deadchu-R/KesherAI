@@ -24,6 +24,10 @@ export const VOICE_TARGETS = {
   total: 2300,
   /** Speaking over an answer stops it within this time (barge-in). */
   bargeIn: 300,
+  /** Stage 1: TTS volume ducked within this time on speakerphone barge-in (ms). */
+  duckTts: 90,
+  /** Stage 2: Hard cancel playback + LLM stream within this time on confirmed barge-in (ms). */
+  cancelStream: 180,
 } as const;
 
 /** Longest spoken reply, in characters (about two short sentences). */
