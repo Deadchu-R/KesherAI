@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decideModel, defaultStrengths, NeedClassifier, needByWords, nextSticky, parseNeed, STICKY_TURNS, type DecideInput, type RouteCandidate } from "./model-router.js";
+import { compactContext, decideModel, defaultStrengths, NeedClassifier, needByWords, nextSticky, parseNeed, probePcHealth, routeCrossDevice, STICKY_TURNS, type DecideInput, type RouteCandidate } from "./model-router.js";
 
 const QWEN: RouteCandidate = { id: "llamacpp/Qwen3.6-27B-Q4_K_M", name: "Qwen3.6-27B", where: "local", strengths: ["tools", "code"], ready: true };
 const DICTA: RouteCandidate = { id: "llamacpp/DictaLM-3.0-24B-Q4_K_M", name: "DictaLM-3.0-24B", where: "local", strengths: ["hebrew"], ready: false, loadSec: 16 };
@@ -112,4 +112,86 @@ test("stickiness: the choice holds for the next turns of the task, then ends", (
   assert.equal(p.modelId, QWEN.id);
   assert.equal(nextSticky(sticky, p, true)?.modelId, QWEN.id);
   assert.equal(nextSticky({ modelId: DICTA.id, left: 1 }, { modelId: DICTA.id, why: "general", swap: false }, false), undefined);
+});
+
+test("compactContext: keeps system prompt and newest turns when over limit", () => {
+  const sys = "You are a helpful assistant.";
+  const context = sys + " ".repeat(20000); // well over 4K * 3 = 12K chars
+  const c = compactContext(context, sys);
+  assert.ok(c.text.startsWith(sys));
+  assert.ok(c.text.length <= sys.length + 4000 * 3);
+  assert.ok(c.removed > 0);
+  assert.equal(c.summarised, false);
+});
+
+test("compactContext: no change when under limit", () => {
+  const text = "short context";
+  const c = compactContext(text, "");
+  assert.equal(c.text, text);
+  assert.equal(c.removed, 0);
+});
+
+test("routeCrossDevice: PC healthy stays on PC", () => {
+  const r = routeCrossDevice({
+    pc: { reachable: true, probeMs: 50, ramUsed: 0.5 },
+    phoneReady: true,
+    need: "tools",
+    currentModel: QWEN.id,
+    candidates: [QWEN],
+  });
+  assert.equal(r.engine, "pc");
+  assert.equal(r.compact, false);
+});
+
+test("routeCrossDevice: PC unreachable fails over to phone", () => {
+  const r = routeCrossDevice({
+    pc: { reachable: false, probeMs: 300 },
+    phoneReady: true,
+    need: "tools",
+    currentModel: QWEN.id,
+    candidates: [QWEN],
+  });
+  assert.equal(r.engine, "phone");
+  assert.equal(r.compact, true);
+  assert.match(r.reason, /failover/);
+});
+
+test("routeCrossDevice: PC overloaded fails over to phone", () => {
+  const r = routeCrossDevice({
+    pc: { reachable: true, probeMs: 50, ramUsed: 0.95 },
+    phoneReady: true,
+    need: "tools",
+    currentModel: QWEN.id,
+    candidates: [QWEN],
+  });
+  assert.equal(r.engine, "phone");
+  assert.equal(r.compact, true);
+});
+
+test("routeCrossDevice: no fallback when phone not ready", () => {
+  const r = routeCrossDevice({
+    pc: { reachable: false, probeMs: 300 },
+    phoneReady: false,
+    need: "tools",
+    currentModel: QWEN.id,
+    candidates: [QWEN],
+  });
+  assert.equal(r.engine, "pc");
+  assert.equal(r.compact, false);
+  assert.match(r.reason, /no fallback/);
+});
+
+test("probePcHealth: returns unreachable on fetch failure", async () => {
+  const fetch = async () => { throw new Error("network down"); };
+  const h = await probePcHealth(fetch as any, "http://localhost:5790", 100);
+  assert.equal(h.reachable, false);
+  assert.ok(h.probeMs >= 0);
+});
+
+test("probePcHealth: parses health data on success", async () => {
+  const fetch = async () => ({ ok: true, json: async () => ({ reading: { ramFree: 4000, ramTotal: 8000, gpuMemoryUsed: 2000, gpuMemoryTotal: 8000 } }) }) as Response;
+  const h = await probePcHealth(fetch as any, "http://localhost:5790", 100);
+  assert.equal(h.reachable, true);
+  assert.equal(h.ramUsed, 0.5);
+  assert.equal(h.gpuUsed, 0.25);
 });

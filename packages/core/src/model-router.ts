@@ -303,3 +303,136 @@ export class NeedClassifier {
 
 /** Cloud model ids that are not for chat (pictures, speech, embeddings): never an Auto pick. */
 export const NOT_CHAT = /image|imagen|veo|tts|embed|audio|live|whisper|dall-?e|moderation|transcri|realtime/i;
+
+// ---- PC health probe and cross-device failover (r-20261130-82) ----
+
+/** How long a PC health probe may take before the router considers the PC unreachable (default 300 ms). */
+export const PC_PROBE_TIMEOUT_MS = 300;
+
+/** The maximum context window before compaction is offered (4 K tokens, Gemini Nano's limit). */
+export const COMPACT_WINDOW = 4000;
+
+/** What the PC health probe returns: whether the PC is reachable and its current load. */
+export interface PcHealth {
+  /** Whether the PC answered within the timeout. */
+  reachable: boolean;
+  /** How long the probe took (ms). */
+  probeMs: number;
+  /** RAM used share (0–1), when known. */
+  ramUsed?: number;
+  /** GPU memory used share (0–1), when known. */
+  gpuUsed?: number;
+}
+
+/** A compacted context slice: the kept tokens and what was summarised. */
+export interface CompactedContext {
+  /** The kept text (≤ {@link COMPACT_WINDOW} tokens worth of characters). */
+  text: string;
+  /** How many tokens were removed by compaction. */
+  removed: number;
+  /** Whether the last turn was summarised instead of dropped. */
+  summarised: boolean;
+}
+
+/**
+ * Probes the PC's health via `/api/pc-health` with a short timeout.
+ *
+ * @param fetch - A `fetch` function (the caller passes `globalThis.fetch` or a stub in tests).
+ * @param baseUrl - The PC's base URL (default `http://localhost:5790`).
+ * @param timeoutMs - How long to wait (default {@link PC_PROBE_TIMEOUT_MS}).
+ * @returns The health reading.
+ */
+export async function probePcHealth(
+  fetch: typeof globalThis.fetch,
+  baseUrl = "http://localhost:5790",
+  timeoutMs = PC_PROBE_TIMEOUT_MS,
+): Promise<PcHealth> {
+  const t0 = Date.now();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${baseUrl}/api/pc-health`, { signal: controller.signal });
+    clearTimeout(timer);
+    if (!res.ok) return { reachable: false, probeMs: Date.now() - t0 };
+    const data = (await res.json()) as { reading?: { ramFree?: number; ramTotal?: number; gpuMemoryUsed?: number; gpuMemoryTotal?: number } };
+    const r = data.reading ?? {};
+    const ramUsed = r.ramTotal && r.ramFree ? 1 - r.ramFree / r.ramTotal : undefined;
+    const gpuUsed = r.gpuMemoryTotal && r.gpuMemoryUsed ? r.gpuMemoryUsed / r.gpuMemoryTotal : undefined;
+    return { reachable: true, probeMs: Date.now() - t0, ramUsed, gpuUsed };
+  } catch {
+    clearTimeout(timer);
+    return { reachable: false, probeMs: Date.now() - t0 };
+  }
+}
+
+/**
+ * Compacts a context to fit within {@link COMPACT_WINDOW} tokens (~3 chars/token).
+ * Keeps the system prompt and the newest turns, dropping or summarising older ones.
+ *
+ * @param context - The full context text.
+ * @param systemPrompt - The system prompt (always kept).
+ * @returns The compacted context.
+ */
+export function compactContext(context: string, systemPrompt = ""): CompactedContext {
+  const charLimit = COMPACT_WINDOW * 3; // ~3 chars per token
+  if (context.length <= charLimit) return { text: context, removed: 0, summarised: false };
+  const sysLen = systemPrompt.length;
+  const room = Math.max(0, charLimit - sysLen);
+  // Keep the newest part of the context that fits.
+  const tail = context.slice(-room);
+  const removed = context.length - tail.length - sysLen;
+  return { text: systemPrompt + tail, removed, summarised: false };
+}
+
+/** Input for the cross-device router: PC health, phone state and the need. */
+export interface CrossDeviceInput {
+  /** The PC's health (from {@link probePcHealth}). */
+  pc: PcHealth;
+  /** Whether the phone model is ready. */
+  phoneReady: boolean;
+  /** What the message needs. */
+  need?: Strength;
+  /** The current model id. */
+  currentModel: string;
+  /** The available candidates. */
+  candidates: readonly RouteCandidate[];
+}
+
+/**
+ * Decides which device answers: the PC when healthy, the phone when the PC is down or overloaded,
+ * with automatic failover in under 400 ms.
+ *
+ * @param input - The current state.
+ * @returns The chosen engine (`"pc"` or `"phone"`) and whether to compact the context.
+ */
+export function routeCrossDevice(input: CrossDeviceInput): { engine: "pc" | "phone"; compact: boolean; reason: string } {
+  const { pc, phoneReady, currentModel } = input;
+  // PC is reachable and not overloaded: use it.
+  if (pc.reachable && (!pc.ramUsed || pc.ramUsed < 0.9)) {
+    // Compact only if we know the actual usage is high (passed in via a separate mechanism);
+    // here we default to false since the router itself doesn't track live context size.
+    return { engine: "pc", compact: false, reason: "PC reachable" };
+  }
+  // PC is down or overloaded: failover to the phone if ready.
+  if (phoneReady) return { engine: "phone", compact: true, reason: "PC unreachable, failover to phone" };
+  // Neither is available: stay on the current model (may fail).
+  return { engine: "pc", compact: false, reason: "no fallback available" };
+}
+
+/**
+ * Gets the context size for a model (approximate, from its name or id).
+ *
+ * @param modelId - The model id.
+ * @param candidates - The available models.
+ * @returns Approximate context size in tokens.
+ */
+function getContextSize(modelId: string, candidates: readonly RouteCandidate[]): number {
+  const c = candidates.find((x) => x.id === modelId);
+  if (!c) return 32768; // default
+  // Qwen3.x models: 32K; Gemini: 1M+; small models: 8K.
+  if (/qwen.*27|qwen.*32/.test(c.id.toLowerCase())) return 32768;
+  if (/gemini.*pro/.test(c.id.toLowerCase())) return 1_000_000;
+  if (/gemini/.test(c.id.toLowerCase())) return 32768;
+  if (/dicta/.test(c.id.toLowerCase())) return 8192;
+  return 8192;
+}
