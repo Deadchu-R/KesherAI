@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261202-57 | Gemini research: Cheap/free coding model providers in December 2026 for background agents: speed (tokens/s, time to first token), concurrency limits, reliabilit | [r-20261202-57.md](r-20261202-57.md) |
 | r-20261202-35 | Gemini research: Cheap/free coding model providers in December 2026 for background agents: speed (tokens/s, time to first token), concurrency limits, reliabilit | [r-20261202-35.md](r-20261202-35.md) |
 | r-20261202-26 | Gemini research: Gemini API (AI Studio free key) as a code agent: real free-tier limits per model (RPM, RPD, TPM) in December 2026, typical errors (429, RESOURC | [r-20261202-26.md](r-20261202-26.md) |
 | r-20261202-14 | Gemini research: Lead chat on a light local model (TOP PRIORITY): how agent orchestrators (OpenHands, Devin, Cursor background agents, LangGraph supervisors, Cr | [r-20261202-14.md](r-20261202-14.md) |
