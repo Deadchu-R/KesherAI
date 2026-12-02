@@ -32,18 +32,24 @@ export const AGENT_LIMITS = {
     /** The hub remembers this many finished research ids (so a stale outbox never hands one out again). */
     doneKept: 100,
     /** The most bytes an unpacked outbox may have (a gzip bomb stops here). */
-    outboxBytes: 200_000,
+    outboxBytes: 320_000,
     /** Research ids one outbox may report as done by the PC's reader (a report read from an agent's chat). */
     outboxDone: 20,
     /** A design task's own prompt (design-agents.ts; the shared rules go in `designEnding`). */
     designPromptChars: 8000,
     /** The design rules shared by every design prompt (KesherAI's style tokens, principles, sizes, how to send). */
     designEndingChars: 24_000,
+    /** A code task's own prompt: the task, its allowed paths and the current files (code-agents.ts; the rules go in `codeEnding`). */
+    codePromptChars: 40_000,
+    /** The rules shared by every code prompt. */
+    codeEndingChars: 4000,
     /** A batch pull (`count`, `?n=`): at most this many prompts in one call (Roee, 30.11: fewer approvals and pastes). */
     batchMax: 5,
     /** The batch size the Research tab's batch prompts ask for. */
     batchDefault: 3,
 };
+/** Code tasks one outbox may hold (code-agents.ts `CODE_LIMITS.outboxItems`; repeated here to keep this file free of that import). */
+const CODE_OUTBOX_ITEMS = 3;
 const LETTERS = "ABCDEFGH";
 const ID = /^[\w-]{1,64}$/;
 // eslint-disable-next-line no-control-regex
@@ -125,7 +131,25 @@ export function parseOutbox(x) {
         }
     }
     const designEnding = text(o.designEnding, AGENT_LIMITS.designEndingChars);
-    return { rev: o.rev, at: typeof o.at === "number" && Number.isFinite(o.at) ? o.at : 0, agents: clampAgents(o.agents), leaseHours: clampLeaseHours(o.leaseHours), ending: text(o.ending, AGENT_LIMITS.endingChars), items, ...(done.length ? { done } : {}), ...(designs.length ? { designs } : {}), ...(designEnding ? { designEnding } : {}), ...(designDone.length ? { designDone } : {}) };
+    const codes = [];
+    if (Array.isArray(o.codes)) {
+        const seenCode = new Set();
+        for (const i of o.codes.slice(0, CODE_OUTBOX_ITEMS)) {
+            if (!i || typeof i !== "object")
+                continue;
+            const r = i;
+            const id = typeof r.id === "string" && ID.test(r.id) ? r.id : undefined;
+            const title = text(r.title, AGENT_LIMITS.titleChars);
+            // A code prompt keeps its line breaks and indentation (the files it shows); only control characters go.
+            const prompt = typeof r.prompt === "string" ? r.prompt.replace(CONTROL, " ").slice(0, AGENT_LIMITS.codePromptChars) : "";
+            if (!id || !title || !prompt.trim() || seenCode.has(id))
+                continue;
+            seenCode.add(id);
+            codes.push({ id, title, prompt });
+        }
+    }
+    const codeEnding = text(o.codeEnding, AGENT_LIMITS.codeEndingChars);
+    return { rev: o.rev, at: typeof o.at === "number" && Number.isFinite(o.at) ? o.at : 0, agents: clampAgents(o.agents), leaseHours: clampLeaseHours(o.leaseHours), ending: text(o.ending, AGENT_LIMITS.endingChars), items, ...(done.length ? { done } : {}), ...(designs.length ? { designs } : {}), ...(designEnding ? { designEnding } : {}), ...(designDone.length ? { designDone } : {}), ...(codes.length ? { codes } : {}), ...(codeEnding ? { codeEnding } : {}) };
 }
 /**
  * The batch size of a pull: a whole number from 1 to {@link AGENT_LIMITS.batchMax}.
@@ -369,7 +393,7 @@ export function parseLeaseEvents(x) {
         if (r.event !== "idle" && !id)
             continue;
         const title = text(r.title, AGENT_LIMITS.titleChars);
-        out.push({ event: r.event, agent, at: r.at, ...(id ? { id } : {}), ...(title ? { title } : {}), ...(r.queue === "design" ? { queue: "design" } : {}), ...(typeof r.until === "number" && Number.isFinite(r.until) ? { until: r.until } : {}) });
+        out.push({ event: r.event, agent, at: r.at, ...(id ? { id } : {}), ...(title ? { title } : {}), ...(r.queue === "design" || r.queue === "code" ? { queue: r.queue } : {}), ...(typeof r.until === "number" && Number.isFinite(r.until) ? { until: r.until } : {}) });
     }
     return out;
 }

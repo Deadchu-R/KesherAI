@@ -176,6 +176,7 @@ export const EXECUTOR_NAMES = {
     opencode: "OpenCode Go",
     gemini: "Gemini",
     "gemini-code": "Gemini code",
+    "gemini-chat": "Gemini chat",
     local: "Local model",
     claude: "Claude Code",
     opus: "Claude Opus",
