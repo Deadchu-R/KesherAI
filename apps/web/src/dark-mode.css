@@ -1,0 +1,83 @@
+/**
+ * dark-mode.css — the dark theme's base styles, established from `:root`.
+ *
+ * Three things live here, in one place:
+ *   1. The custom property tokens for dark mode — the four surface tiers plus the
+ *      text, accent and status colours, all defined as CSS custom properties.
+ *   2. The Hebrew/English font pairing — Heebo (one family for both scripts) for UI
+ *      text, IBM Plex Mono for code, paths, times and telemetry.
+ *   3. The direction provider — `dir` on `<html>` (Hebrew → rtl, English → ltr) is
+ *      the single source of truth; everything mirrors off it through CSS logical
+ *      properties, so one toggle flips every margin, padding, icon and drawer with
+ *      no per-side values. Code and telemetry stay LTR regardless.
+ *
+ * The surface ladder is four tiers (bg → panel → panel-2 → raised) so depth reads as
+ * light on light: every step is a little lighter and cooler, never an outline or a
+ * shadow. Text sits on them in three weights (text → text-2 → muted); nothing lighter
+ * than 85% alpha goes on the top tier (WCAG 1.4.3).
+ *
+ * These tokens match styles.css `:root` exactly (that file applies them today);
+ * dark-mode.css is the canonical definition, kept identical so loading it is a no-op
+ * until it replaces them.
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* --- The four dark surface tiers (bg → panel → panel-2 → raised) ---
+     Each step is a little lighter and cooler; depth comes from the ladder, not a
+     border or a shadow. */
+  --bg: #121213;
+  --panel: #18181a;
+  --panel-2: #1f1f22;
+  --raised: #29292d;
+
+  /* The chat's own canvas, one notch off --bg so the conversation reads as a
+     surface rather than the page. */
+  --app: #141415;
+
+  /* Hairline borders: white at 7–12% alpha, so they read on any of the four tiers
+     without ever becoming an outline. */
+  --border: rgb(255 255 255 / 0.07);
+  --border-strong: rgb(255 255 255 / 0.12);
+
+  /* Text, in three weights for the three tiers of importance. */
+  --text: #ededee;
+  --text-2: #c9c9cf;
+  --muted: #94949c;
+
+  /* Accent (links, primary buttons, selected) and the running/live marker. */
+  --accent: #8f9cf0;
+  --warn: #e9b44c;
+  --ok: #4fd1a0;
+  --danger: #e5484d;
+
+  /* Brand and live, plus the 12%-alpha washes the status pills sit on. */
+  --brand: #5e6ad2;
+  --brand-2: #7c86e0;
+  --live: #45d59a;
+  --ok-bg: rgb(69 213 154 / 0.12);
+  --warn-bg: rgb(233 180 76 / 0.12);
+  --danger-bg: rgb(229 72 77 / 0.12);
+
+  /* --- The Hebrew/English font pairing ---
+     Heebo carries both Hebrew and Latin in one family: its Hebrew and Latin cuts are
+     designed together, so the line-height, weight and metrics match across a locale
+     switch instead of the page reflowing. Rubik (also dual-script) is the first
+     fallback, then the system stack. */
+  font-family: Heebo, Rubik, system-ui, sans-serif;
+}
+
+/* --- Code, paths, times and telemetry: IBM Plex Mono, always LTR ---
+   LTR text reads correctly inside an RTL line, but an RTL base direction reorders the
+   characters of a code fragment. `direction: ltr` + `unicode-bidi: isolate` pins the
+   reading order and keeps the fragment from bleeding into the surrounding text. */
+code,
+pre,
+.mono,
+kbd,
+samp {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
