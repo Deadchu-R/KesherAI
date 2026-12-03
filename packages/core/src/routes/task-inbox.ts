@@ -151,9 +151,10 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     return s.leadInbox.send(String(req.body?.kind ?? "question"), text);
   });
 
-  app.post("/api/task-inbox/sync", async (_req, reply) => {
+  /** "Check now" / "Refresh now": `{ fresh: true }` also reads Antigravity's quota again (inbox-runner.ts sync). */
+  app.post<{ Body: { fresh?: unknown } }>("/api/task-inbox/sync", async (req, reply) => {
     try {
-      await inbox.sync();
+      await inbox.sync({ fresh: req.body?.fresh === true });
       return { ok: true };
     } catch (e) {
       return failed(reply, e);

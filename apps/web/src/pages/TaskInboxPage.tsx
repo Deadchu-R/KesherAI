@@ -28,6 +28,8 @@ import { RunWidget, useTaskRuns } from "./RunsPage";
 import { FailureChip, SIDE_TEXT, WhyTasksFail } from "../FailureViews";
 import type { RunView } from "@kesher/shared";
 import { clipboardWrite } from "../clipboard";
+import { RefreshNow } from "../RefreshNow";
+import { matchesQuery, taskSearchText, waitingForRun } from "../task-search";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -239,6 +241,8 @@ export function TaskInboxPage({ id }: { id?: string }) {
   const [s, setS] = useState<InboxState | null>(null);
   const [filter, setFilter] = useState<"all" | "open" | "waiting" | "running" | "ask" | "ended">("open");
   const [prov, setProv] = useState("");
+  /** The search box: finds a task by id (partial), title, executor, status or category, across every filter. */
+  const [q, setQ] = useState("");
   /** A category chip's filter ("" = every category). */
   const [cat, setCat] = useState<TaskCategory | "">("");
   /** Tasks, Research ("מחקרים": Gemini prompts to paste and their status, ResearchTab.tsx) or Code ("קוד": the PRs, CodeTab.tsx). */
@@ -316,7 +320,15 @@ export function TaskInboxPage({ id }: { id?: string }) {
   };
   const provs = [...new Set(s.tasks.map(providerOf))].sort((a, b) => PROVIDERS.indexOf(a) - PROVIDERS.indexOf(b));
   // Waiting rows the dispatcher ranked go in its order (dispatch-view.ts rankSlots); the others stay where they are.
-  const shown = rankSlots(s.tasks.filter((t) => inFilter(t, filter) && (!prov || providerOf(t) === prov) && (!cat || t.category === cat)));
+  // A search looks through every task (an ended one too), whatever filter is on.
+  const searching = q.trim() !== "";
+  const found = (t: InboxTaskView): boolean => {
+    const c = t.category && Object.hasOwn(TASK_CATEGORY_NAMES, t.category) ? TASK_CATEGORY_NAMES[t.category] : undefined;
+    return matchesQuery(taskSearchText(t, [statusChip(t).text, executorChip(t.runBy, t.kind).text, exName(t.runBy), ...(c ? [c.he, c.en] : [])]), q);
+  };
+  const shown = searching ? rankSlots(s.tasks.filter(found)) : rankSlots(s.tasks.filter((t) => inFilter(t, filter) && (!prov || providerOf(t) === prov) && (!cat || t.category === cat)));
+  // "Waiting for my approval": Antigravity tasks that start only on Roee's own Run tap (never by themselves).
+  const toApprove = waitingForRun(s.tasks);
   const asks = s.tasks.filter((t) => t.runAsk && t.runAsk.until > Date.now());
   const local = s.tasks.filter((t) => t.runBy === "local").length;
   // "Run all (N)": the Antigravity tasks that wait for Run, from two up, on this computer (the first runs, the rest queue
@@ -337,6 +349,7 @@ export function TaskInboxPage({ id }: { id?: string }) {
         <button type="button" className="primary" onClick={() => setAdding(true)}>{L("＋ משימה", "＋ Task")}</button>
       </div>
       {tabs}
+      {toApprove.length > 0 && <ApproveSection tasks={toApprove} state={s} act={act} busy={busy} />}
       <DispatchBar s={s} put={put} onChat={() => setChat(true)} />
       <PausedStrip s={s} put={put} />
       {s.tasks.some((x) => x.failure) && <WhyTasksFail />}
@@ -351,7 +364,7 @@ export function TaskInboxPage({ id }: { id?: string }) {
         )}
         {s.claude?.installed && <a href="#/connections" className={`tinbox-chip ${s.claude.blocked ? "warn" : ""}`}><ClaudeQuotaLine s={s.claude} max={{ fiveHour: s.settings.claude?.fiveHourMax ?? 80, week: s.settings.claude?.weekMax ?? 85 }} /></a>}
         <span className="tinbox-chip" dir="ltr">⟳ {s.settings.branch}{s.lastFetch ? ` · ${ago(Date.now() - s.lastFetch)}` : ""}</span>
-        <button type="button" className="chip-text" disabled={busy || !s.settings.enabled} onClick={() => void act("/api/task-inbox/sync")}>{L("בדוק עכשיו", "Check now")}</button>
+        <RefreshNow onRefreshed={load} lastChecked={s.lastFetch} />
       </div>
       {s.lastError && (
         <p className="small tinbox-err" dir="auto">
@@ -398,6 +411,12 @@ export function TaskInboxPage({ id }: { id?: string }) {
 
       {adding && <AddTask onDone={() => { setAdding(false); load(); }} />}
 
+      <div className="row tinbox-search" role="search">
+        <input type="search" className="grow" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && shown[0]) location.hash = `#/task-inbox/${shown[0].id}`; if (e.key === "Escape") setQ(""); }} placeholder={L("חיפוש: מספר, שם, מבצע, מצב או קטגוריה…", "Search: number, title, executor, state or category…")} aria-label={L("חיפוש משימות", "Search tasks")} dir="auto" />
+        {searching && <button type="button" className="chip-text" onClick={() => setQ("")} aria-label={L("נקה חיפוש", "Clear search")}>✕</button>}
+      </div>
+      {searching && <p className="small muted" role="status">{L(`נמצאו ${shown.length} משימות (מכל המצבים). Enter פותח את הראשונה.`, `${shown.length} found (in every state). Enter opens the first.`)}</p>}
+      {!searching && <>
       <div className="row wrap tinbox-cats" role="group" aria-label={L("סינון לפי קטגוריה", "Filter by category")}>
         {TASK_CATEGORIES.map((k) => {
           const n = cn?.categories[k] ?? 0;
@@ -422,12 +441,13 @@ export function TaskInboxPage({ id }: { id?: string }) {
           </select>
         </label>
       </div>
+      </>}
 
       <div className="card tinbox-table">
         <div className="tinbox-row tinbox-th small muted">
           <span>#</span><span>{L("משימה", "Task")}</span><span>{L("מבצע", "Executor")}</span><span>{L("מצב", "State")}</span><span>{L("ענף", "Branch")}</span><span />
         </div>
-        {!shown.length && <p className="muted tinbox-empty">{s.tasks.length ? L("אין משימות כאן.", "No tasks here.") : L("עוד אין משימות. Claude כותב אותן לענף kesher-inbox, או הוסיפו אחת כאן.", "No tasks yet. Claude writes them to the kesher-inbox branch, or add one here.")}</p>}
+        {!shown.length && <p className="muted tinbox-empty">{searching ? L("לא נמצאה משימה כזו.", "No task matches.") : s.tasks.length ? L("אין משימות כאן.", "No tasks here.") : L("עוד אין משימות. Claude כותב אותן לענף kesher-inbox, או הוסיפו אחת כאן.", "No tasks yet. Claude writes them to the kesher-inbox branch, or add one here.")}</p>}
         {shown.map((t) => <QueueRow key={t.id} t={t} run={runs.get(t.id)} state={s} act={act} busy={busy} onAssigned={load} busyRun={busyRun === t.id} clearBusy={() => setBusyRun(undefined)} />)}
       </div>
 
@@ -441,6 +461,28 @@ export function TaskInboxPage({ id }: { id?: string }) {
       </div>
       <p className="small muted">↩ {L("כל משימה חוזרת כענף ב-GitHub. Claude בודק את השינויים ואת תוצאות הבדיקות, וממזג או מחזיר עם תיקון. KesherAI דוחף רק ענפי agy/* ואת kesher-inbox, אף פעם לא את main.", "Every task comes back as a branch on GitHub. Claude reviews the changes and the check results, and merges or sends it back with a fix. KesherAI pushes only agy/* branches and kesher-inbox, never main.")}</p>
     </div>
+  );
+}
+
+/**
+ * "Waiting for my approval" (ממתינות לאישורי), at the top of the Tasks tab: the Antigravity tasks that wait for Roee's
+ * Run, each with its own "Run". Nothing here starts by itself and there is no "run all" loop: one tap = one task. On the
+ * PC the tap runs it; on the phone it asks the PC (the same path as the task's row).
+ */
+function ApproveSection({ tasks, state, act, busy }: { tasks: InboxTaskView[]; state: InboxState; act: Act; busy: boolean }) {
+  return (
+    <section className="card stack tinbox-approve" aria-label={L("ממתינות לאישורי", "Waiting for my approval")}>
+      <b>✋ {L("ממתינות לאישורי", "Waiting for my approval")} <span className="tinbox-chip">{tasks.length}</span></b>
+      {tasks.map((t) => (
+        <div key={t.id} className="row tinbox-approve-row">
+          <a className="grow tinbox-approve-t" href={`#/task-inbox/${encodeURIComponent(t.id)}`} dir="auto"><span className="small muted" dir="ltr">{t.id}</span> {t.label?.name || t.title}</a>
+          {startingNow(t) ? <button type="button" className="primary" disabled>{L("מתחיל…", "Starting…")}</button>
+            : state.runHere ? <RunUndoButton id={t.id} disabled={busy} send={() => void act(`/api/task-inbox/tasks/${t.id}/run`, {}, t.id)} label={<>▶ {L("הפעל", "Run")}</>} />
+            : t.runAsk ? <span className="small muted">{L("נשאל במחשב", "Asked on the PC")}</span>
+            : <button type="button" className="primary" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/ask`)}>▶ {L("הפעל", "Run")}</button>}
+        </div>
+      ))}
+    </section>
   );
 }
 

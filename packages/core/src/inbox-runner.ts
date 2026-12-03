@@ -1700,10 +1700,13 @@ export class TaskInbox {
   /**
    * Fetches the inbox branch, adds new tasks to the queue (and the board), follows self-work's board items, and
    * writes results that were not written yet. Only reads `tasks/*.md` through git (nothing is checked out from it).
+   *
+   * @param opts.fresh - Roee's "Refresh now" tap: Antigravity's quota is read again if the last reading (or try) is
+   *   older than {@link AG_QUOTA_FRESH_MS}, instead of waiting the usual {@link AG_QUOTA_MS}.
    */
-  sync(): Promise<void> {
+  sync(opts: { fresh?: boolean } = {}): Promise<void> {
     void this.probeRelays().catch(() => undefined);
-    void this.readAgQuota().catch(() => undefined);
+    void this.readAgQuota(opts.fresh ? AG_QUOTA_FRESH_MS : AG_QUOTA_MS).catch(() => undefined);
     return this.exclusive(() => this.doSync());
   }
 
@@ -2937,13 +2940,15 @@ export class TaskInbox {
    * Reads Antigravity's quota from its local language server (every {@link AG_QUOTA_MS}), read-only. All models used
    * up → the inbox's quota stop is set to the real reset (not a guess from an error text); quota back → the stop is
    * lifted, so put-off Antigravity tasks can run again.
+   *
+   * @param minAge - How old (ms) the last reading or try must be before a new one.
    */
-  private async readAgQuota(): Promise<void> {
+  private async readAgQuota(minAge = AG_QUOTA_MS): Promise<void> {
     if (!this.d.agQuota || this.agReading) return;
     const last = this.saved.agQuota;
-    if (last && this.now() - last.at < AG_QUOTA_MS) return;
+    if (last && this.now() - last.at < minAge) return;
     // Also after a failed reading (no language server): do not spawn powershell/netstat on every sync.
-    if (this.now() - this.agTriedAt < AG_QUOTA_MS) return;
+    if (this.now() - this.agTriedAt < minAge) return;
     this.agTriedAt = this.now();
     this.agReading = true;
     try {
@@ -5486,6 +5491,8 @@ const RELAY_PROBE_MS = 15 * 60_000;
 const CONN_CACHE_MS = 30_000;
 /** How often Antigravity's quota is read on the PC (a local request; the watchers poll every 1-5 minutes). */
 const AG_QUOTA_MS = 5 * 60_000;
+/** The shortest gap between two quota readings when Roee taps "Refresh now" (no powershell storm from taps). */
+const AG_QUOTA_FRESH_MS = 20_000;
 
 /**
  * The words of a task's end notice: "reached its limit" only when it was a limit; a task put off by an error (a free
