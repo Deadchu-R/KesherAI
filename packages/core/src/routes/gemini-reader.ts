@@ -100,12 +100,21 @@ export async function geminiReaderRoutes(app: FastifyInstance, reader: GeminiRea
     };
   });
   app.post<{ Body: { topic?: unknown; ref?: unknown; deep?: unknown } }>("/api/gemini-reader/prompts", async (req, reply) => {
-    try {
-      return await reader.makePrompt({ topic: req.body?.topic, ...(req.body?.ref !== undefined ? { ref: req.body.ref } : {}), ...(req.body?.deep !== undefined ? { deep: req.body.deep } : {}) });
-    } catch (e) {
-      return reply.code(400).send({ error: (e as Error).message });
-    }
-  });
+        try {
+          return await reader.makePrompt({ topic: req.body?.topic, ...(req.body?.ref !== undefined ? { ref: req.body.ref } : {}), ...(req.body?.deep !== undefined ? { deep: req.body.deep } : {}) });
+        } catch (e) {
+          return reply.code(400).send({ error: (e as Error).message });
+        }
+      });
+      // Cancel a prompt that was not sent yet: marks it removed so it never appears again and is never sent to Gemini.
+      app.delete<{ Params: { id: string } }>("/api/gemini-reader/prompts/:id", async (req, reply) => {
+        try {
+          await reader.cancelPrompt(req.params.id);
+          return { ok: true };
+        } catch (e) {
+          return reply.code(400).send({ error: (e as Error).message });
+        }
+      });
   // The Research entry's badge (sidebar, Tools): prompts not sent to Gemini yet. Cheap: no prompt texts are built.
   app.get("/api/gemini-reader/waiting", async () => ({ waiting: await reader.waitingCount() }));
   // "Copy as one batch" (research-batch.ts): several waiting prompts as one prompt for a standing chat.
