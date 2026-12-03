@@ -18,8 +18,33 @@ interface Doc {
   pending: Array<{ id: string } & Record<string, unknown>>;
   rev: number;
 }
-interface Summary { id: string; title: string; convId?: string; shapes: number; updatedAt: string }
+interface Summary { id: string; title: string; convId?: string; shapes: number; updatedAt: string; area?: string; comments?: number }
 type El = Versioned & Record<string, unknown>;
+
+/** Groups canvases by area (chat-linked first, then named areas, then uncategorized). */
+function groupByArea(list: Summary[]): Array<{ label: string; items: Summary[] }> {
+  const chat: Summary[] = [];
+  const areas = new Map<string, Summary[]>();
+  const other: Summary[] = [];
+  for (const c of list) {
+    if (c.convId) chat.push(c);
+    else if (c.area) {
+      const arr = areas.get(c.area) ?? [];
+      arr.push(c);
+      areas.set(c.area, arr);
+    } else other.push(c);
+  }
+  const out: Array<{ label: string; items: Summary[] }> = [];
+  if (chat.length) out.push({ label: L("משיחות", "From chats"), items: chat });
+  for (const [label, items] of [...areas.entries()].sort((a, b) => a[0].localeCompare(b[0]))) out.push({ label, items });
+  if (other.length) out.push({ label: L("כללי", "General"), items: other });
+  return out;
+}
+
+/** Whether a canvas is "new" (updated in the last 24 hours). */
+function isNew(updatedAt: string): boolean {
+  return Date.now() - new Date(updatedAt).getTime() < 24 * 60 * 60 * 1000;
+}
 
 /** Whether the interface is dark now (from the page's own background). */
 function dark(): boolean {
@@ -48,29 +73,41 @@ export function CanvasPage({ id }: { id?: string }) {
   return id ? <CanvasEditor id={id} /> : <CanvasList />;
 }
 
-/** The list of canvases, newest first, and a new one. */
+/** The list of canvases, grouped by area with newest ribbons and comment threads, responsive to 390px. */
 function CanvasList() {
   const [list, setList] = useState<Summary[] | null>(null);
   const load = () => void api<{ canvases: Summary[] }>("/api/canvases").then((r) => setList(r.canvases), (e: Error) => toast(e.message));
   useEffect(load, []);
   const make = () => void api<Doc>("/api/canvases", { method: "POST", body: { title: L("קנבס חדש", "New canvas") } }).then((d) => (location.hash = `#/canvas/${d.id}`), (e: Error) => toast(e.message));
+  const groups = list ? groupByArea(list) : [];
   return (
     <div className="page stack">
-      <div className="row">
+      <div className="row wrap canvas-list-head">
         <h1 className="grow">{L("קנבס", "Canvas")}</h1>
         <button type="button" className="primary" onClick={make}>{L("קנבס חדש", "New canvas")}</button>
       </div>
       <p className="muted small">{L("לוח ציור שאתם והמודל עורכים יחד: תרשימים, זרימות, ארכיטקטורה. בכל שיחה, בקשו מהמודל לצייר ופתחו את הקנבס מהכותרת.", "A board you and the model draw on together: diagrams, flows, architecture. In any chat, ask the model to draw and open the canvas from the header.")}</p>
       {list && list.length === 0 && <p className="muted">{L("אין עדיין קנבסים.", "No canvases yet.")}</p>}
-      <ul className="stack canvas-list">
-        {list?.map((c) => (
-          <li key={c.id} className="card row">
-            <a className="grow" href={`#/canvas/${c.id}`} dir="auto">{c.title}</a>
-            <span className="muted small">{L(`${c.shapes} צורות`, `${c.shapes} shapes`)}{c.convId ? ` · ${L("משיחה", "from a chat")}` : ""}</span>
-            <button type="button" className="ghost small" onClick={() => void api(`/api/canvases/${c.id}`, { method: "DELETE" }).then(load, (e: Error) => toast(e.message))} aria-label={L(`מחיקת ${c.title}`, `Delete ${c.title}`)}>✕</button>
-          </li>
-        ))}
-      </ul>
+      {groups.map((g) => (
+        <section key={g.label} className="canvas-group">
+          <h2 className="canvas-group-title muted small">{g.label}</h2>
+          <ul className="canvas-grid">
+            {g.items.map((c) => (
+              <li key={c.id} className="card canvas-card">
+                {isNew(c.updatedAt) && <span className="canvas-ribbon" aria-label={L("חדש", "New")}>{L("חדש", "New")}</span>}
+                <a className="canvas-card-link" href={`#/canvas/${c.id}`} dir="auto">
+                  <span className="canvas-card-title">{c.title}</span>
+                  <span className="muted small canvas-card-meta">
+                    {L(`${c.shapes} צורות`, `${c.shapes} shapes`)}
+                    {typeof c.comments === "number" && c.comments > 0 && ` · 💬 ${c.comments}`}
+                  </span>
+                </a>
+                <button type="button" className="ghost small canvas-card-del" onClick={(e) => { e.preventDefault(); void api(`/api/canvases/${c.id}`, { method: "DELETE" }).then(load, (err: Error) => toast(err.message)); }} aria-label={L(`מחיקת ${c.title}`, `Delete ${c.title}`)}>✕</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }
