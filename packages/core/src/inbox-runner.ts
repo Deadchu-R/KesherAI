@@ -1895,6 +1895,11 @@ export class TaskInbox {
 
   /** Adds a checked task to the queue and the board. */
   private async enqueue(spec: InboxTaskSpec, boardId?: string): Promise<InboxTaskView> {
+    // An id already in the queue is never added twice (Roee, 2.12): a retried add or a re-sent file keeps the task
+    // that has it — the board once held the same id twice after a timed-out add was sent again.
+    await this.load();
+    const seen = this.saved.tasks.find((x) => x.id === spec.id);
+    if (seen) return seen;
     // The routing table; with the dispatcher on, an "auto" task goes to the scorer's top pick instead (D4).
     const routed = this.routeFor(spec);
     const runBy = spec.executor === "auto" && this.dc.on ? await this.autoPick(spec, routed) : routed;
@@ -2007,6 +2012,11 @@ export class TaskInbox {
     const title = String(input.title ?? "").trim().slice(0, 200);
     const goal = String(input.goal ?? "").trim().slice(0, 6000);
     if (!title || !goal) throw fail("A task needs a title and a goal.", 400);
+    // Idempotent (Roee, 2.12): the same title and goal added again within ten minutes returns the task the first try
+    // wrote — an add that timed out and was retried must not put the same task on the board twice.
+    const againKey = `${titleKey(title)}\u0000${goal}`;
+    const again = this.saved.tasks.find((t) => t.addedAt !== undefined && this.now() - t.addedAt <= 10 * 60_000 && `${titleKey(t.title)}\u0000${t.goal ?? ""}` === againKey);
+    if (again) return again;
     const day = new Date(this.now()).toISOString().slice(0, 10).replace(/-/g, "");
     let n = 1;
     while (this.saved.tasks.some((t) => t.id === `r-${day}-${String(n).padStart(2, "0")}`)) n++;

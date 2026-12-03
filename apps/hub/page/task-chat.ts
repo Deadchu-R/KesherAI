@@ -349,7 +349,7 @@ function proposalCard(v: TaskChatView, m: ChatMsg): HTMLElement {
       ? h(
           "div",
           { class: "row wrap" },
-          h("button", { type: "button", class: `btn ${p.destructive ? "bad" : "pri"}`, disabled: p.state === "applying" || !target(v.device), onclick: () => void decide(v, m, "apply") }, p.state === "applying" ? L("מחיל…", "Applying…") : p.destructive ? L(`אשר סגירה של ${p.actions.length} משימות`, `Confirm closing ${p.actions.length} tasks`) : L("החל", "Apply")),
+          h("button", { type: "button", class: `btn ${p.destructive ? "bad" : "pri"}`, disabled: p.state === "applying" || !target(v.device), onclick: () => void decide(v, m, "apply") }, p.state === "applying" ? L("מחיל…", "Applying…") : p.destructive ? (p.actions.every((a) => a.op === "skip") ? L(`דלג על ${p.actions.length} כפילויות`, `Skip ${p.actions.length} duplicates`) : L(`אשר סגירה של ${p.actions.length} משימות`, `Confirm closing ${p.actions.length} tasks`)) : L("החל", "Apply")),
           h("button", { type: "button", class: "btn", disabled: p.state === "applying", onclick: () => void decide(v, m, "cancel") }, L("בטל", "Cancel")),
           h("span", { class: "xs mut" }, L("שום דבר לא משתנה לפני ההחלה", "Nothing changes before Apply")),
         )

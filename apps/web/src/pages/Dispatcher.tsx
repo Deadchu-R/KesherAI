@@ -261,7 +261,7 @@ export function DispatchChat({ s, onClose, onChanged, lead = false, local }: { s
                   ? <span className="small muted">{L("הטופל", "Handled")}</span>
                   : (
                     <div className="row wrap">
-                      <button type="button" className={l.proposal.destructive ? "danger-btn" : "primary"} disabled={sending} onClick={() => void ask({ op: "apply", proposalId: l.proposal!.id, ...(l.proposal!.destructive ? { confirmBulk: true } : {}) })}>{l.proposal.destructive ? L(`אשר סגירה של ${l.proposal.actions.length} משימות`, `Confirm closing ${l.proposal.actions.length} tasks`) : L("החל", "Apply")}</button>
+                      <button type="button" className={l.proposal.destructive ? "danger-btn" : "primary"} disabled={sending} onClick={() => void ask({ op: "apply", proposalId: l.proposal!.id, ...(l.proposal!.destructive ? { confirmBulk: true } : {}) })}>{l.proposal.destructive ? (l.proposal.actions.every((a) => a.op === "skip") ? L(`דלג על ${l.proposal.actions.length} כפילויות`, `Skip ${l.proposal.actions.length} duplicates`) : L(`אשר סגירה של ${l.proposal.actions.length} משימות`, `Confirm closing ${l.proposal.actions.length} tasks`)) : L("החל", "Apply")}</button>
                       <button type="button" disabled={sending} onClick={() => void ask({ op: "cancel", proposalId: l.proposal!.id })}>{L("בטל", "Cancel")}</button>
                       <span className="small muted">{L("שום דבר לא משתנה לפני ההחלה", "Nothing changes before Apply")}</span>
                     </div>

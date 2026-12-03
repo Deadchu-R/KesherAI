@@ -29,6 +29,7 @@ import {
   findLeaks,
   hasHebrewLetters,
   pickCodeExecutor,
+  SKIPPABLE,
   shortTitle,
   sliceFor,
   type ClaudeQuota,
@@ -41,6 +42,199 @@ import {
   type TaskChatLead,
 } from "@kesher/shared";
 import type { TaskChatDesk } from "./hub-task-chat.js";
+
+/** A "check for duplicates" ask: the words that make the lead desk run the check itself. */
+const DUP_CHECK = /(?:כפיל|duplicat|dupes?\b|\bdup\b|כבר (?:בוצע|עשינו)|already done|came back|חזרו)/iu;
+
+/** Words that never tell two tasks apart (English and Hebrew filler, and the words every task title has). */
+const DUP_STOP = new Set([
+  // English filler.
+  "the", "a", "an", "and", "or", "but", "for", "with", "from", "into", "onto", "over", "under", "to", "of", "on", "in",
+  "at", "by", "as", "is", "are", "be", "was", "were", "it", "its", "this", "that", "these", "those", "there", "here",
+  "not", "no", "we", "i", "you", "they", "he", "she", "my", "our", "your", "me", "us", "them", "if", "then", "than",
+  "so", "when", "while", "where", "which", "what", "who", "whom", "how", "why", "do", "does", "did", "can", "could",
+  "will", "would", "should", "shall", "may", "might", "must", "just", "only", "also", "too", "very", "more", "most",
+  "some", "any", "all", "each", "every", "both", "such", "same", "new", "now", "please", "need", "needs", "want",
+  "make", "makes", "made", "add", "adds", "added", "adding", "get", "gets", "use", "uses", "used", "using", "via",
+  "per", "out", "up", "down", "back", "again", "still", "yet", "about", "after", "before", "between", "until",
+  "because", "since",
+  // What a task always says and never tells two apart.
+  "task", "tasks", "ticket", "work", "thing", "things", "item", "items", "done", "finish", "finished",
+  // Hebrew filler.
+  "של", "את", "על", "עם", "זה", "זאת", "היא", "הוא", "הן", "הם", "אני", "אנחנו", "אתה", "אתם", "מה", "מי", "למה",
+  "איך", "מתי", "איפה", "גם", "יש", "אין", "לא", "כן", "אבל", "או", "כל", "בין", "אחר", "אחרי", "כמו", "בשביל",
+  "כדי", "צריך", "יהיה", "תהיה", "עוד", "כבר", "אם", "כי",
+]);
+
+/**
+ * One word's stem, the same for both sides of a comparison: English suffixes (installed, installing, installer →
+ * install) and the usual Hebrew prefix and suffix (המתקין, ומתקין → מתקין; בדיקות, בדיקה → דיק). Deliberately light:
+ * it must never turn one word into an unrelated one, only pull two forms of the same word together.
+ *
+ * @param w - One lower-cased word.
+ */
+function stem(w: string): string {
+  let s = w;
+  if (/^[a-z]/.test(s)) {
+    for (let i = 0; i < 2; i++) {
+      const before = s;
+      if (s.length > 5 && s.endsWith("ing")) s = s.slice(0, -3);
+      else if (s.length > 4 && s.endsWith("ed")) s = s.slice(0, -2);
+      else if (s.length > 5 && s.endsWith("er")) s = s.slice(0, -2);
+      else if (s.length > 5 && s.endsWith("ion")) s = s.slice(0, -3);
+      else if (s.length > 4 && s.endsWith("es")) s = s.slice(0, -2);
+      else if (s.length > 3 && s.endsWith("s") && !s.endsWith("ss")) s = s.slice(0, -1);
+      else if (s.length > 4 && s.endsWith("e")) s = s.slice(0, -1);
+      if (s === before) break;
+    }
+    return s;
+  }
+  // Hebrew: one usual prefix, then one usual suffix.
+  if (s.length > 4 && /^[והבלמשנתכ]/.test(s)) s = s.slice(1);
+  for (const suf of ["ים", "ות", "יה", "יו", "יך", "ן", "ה"]) {
+    if (s.length > 4 && s.endsWith(suf)) { s = s.slice(0, -suf.length); break; }
+  }
+  return s;
+}
+
+/**
+ * The keyword keys of a task's words: lower case, split on anything that is not a letter or a digit, stop words
+ * dropped, a light stem. This is the matching the duplicate check runs on (pure TypeScript — the app runs on Node,
+ * so NLTK and spaCy, which are Python libraries, cannot run here).
+ *
+ * @param text - A task title or goal.
+ * @returns Its keys, in the order they appear.
+ */
+export function keywordKeys(text: string): string[] {
+  const out: string[] = [];
+  for (const w of text.toLowerCase().split(/[^\p{L}\p{N}]+/u)) {
+    if (w.length < 2 || DUP_STOP.has(w)) continue;
+    const s = stem(w);
+    if (s.length >= 2 && !DUP_STOP.has(s)) out.push(s);
+  }
+  return out;
+}
+
+/**
+ * How alike two key lists are, 0..1: half the shared keys over all of them (dice), and when at least two keys are
+ * shared also how much of the shorter list the longer one covers — a short title inside a long one is the same task.
+ *
+ * @param a - The first task's keys.
+ * @param b - The second task's keys.
+ */
+export function keyScore(a: readonly string[], b: readonly string[]): number {
+  if (!a.length || !b.length) return 0;
+  const A = new Set(a);
+  const B = new Set(b);
+  let shared = 0;
+  for (const k of A) if (B.has(k)) shared++;
+  if (!shared) return 0;
+  const dice = (2 * shared) / (A.size + B.size);
+  if (shared < 2) return dice;
+  return Math.max(dice, shared / Math.min(A.size, B.size));
+}
+
+/** One task as the duplicate check reads it. */
+export interface DupTask {
+  /** The task's id (r-…, g-…): the same id twice is itself a duplicate. */
+  taskId: string;
+  /** The title. */
+  title: string;
+  /** The inbox's state: waiting, queued, needs-approval, deferred-quota, running, done, … */
+  state: string;
+  /** The goal, when the caller has it: title and goal are compared when the titles alone are not enough. */
+  goal?: string;
+  /** Merged by another device's build: it counts as done, never as an open task. */
+  merged?: boolean;
+}
+
+/** Two tasks found together: `keep` stays, `skip` is the task the suggested action skips. */
+export interface DupPair {
+  /** The task to keep. */
+  keep: { taskId: string; title: string; state: string };
+  /** The task to skip (always an open one, so the skip can be carried out). */
+  skip: { taskId: string; title: string; state: string };
+  /** 0..1 keyword match; 1 for the same id twice. */
+  score: number;
+  /** Why they are a pair. */
+  why: "id" | "title" | "ended";
+}
+
+/** A pair is a duplicate at 0.7 keyword match; 0.5–0.7 is the band the local model tie-breaks when it is there. */
+export const DUP_MATCH = 0.7;
+/** Pairs below this are not reported at all. */
+export const DUP_TIE = 0.5;
+
+/**
+ * Every duplicate pair on the board: the open tasks against each other (the earlier one stays) and against the done
+ * and merged ones (the done one stays) — the old check compared open to open only, which is why it missed most pairs.
+ * The same task id twice is a pair of its own.
+ *
+ * @param tasks - The board, oldest first.
+ * @param min - The lowest score to report (default {@link DUP_TIE}: the desk accepts {@link DUP_MATCH} and
+ *   tie-breaks the band between them with the local model).
+ * @returns The pairs, id pairs first and then the best match first.
+ */
+export function checkForDuplicates(tasks: readonly DupTask[], min: number = DUP_TIE): DupPair[] {
+  const pairs: DupPair[] = [];
+  const ref = (t: DupTask) => ({ taskId: t.taskId, title: t.title, state: t.state });
+  const titleKeys = new Map<DupTask, string[]>();
+  const keysOf = (t: DupTask): string[] => {
+    let k = titleKeys.get(t);
+    if (!k) { k = keywordKeys(t.title); titleKeys.set(t, k); }
+    return k;
+  };
+  /** Title against title first; the goal only when the titles alone are not enough. */
+  const scoreOf = (a: DupTask, b: DupTask): number => {
+    const s = keyScore(keysOf(a), keysOf(b));
+    if (s >= DUP_MATCH) return s;
+    return keyScore(keywordKeys(`${a.title} ${a.goal ?? ""}`), keywordKeys(`${b.title} ${b.goal ?? ""}`));
+  };
+  const open = (t: DupTask): boolean => t.merged !== true && SKIPPABLE.has(t.state);
+
+  // The same id twice: the first one stays.
+  const byId = new Map<string, DupTask>();
+  for (const t of tasks) {
+    const first = byId.get(t.taskId);
+    if (first) pairs.push({ keep: ref(first), skip: ref(t), score: 1, why: "id" });
+    else byId.set(t.taskId, t);
+  }
+
+  tasks.forEach((t, i) => {
+    if (!open(t)) return;
+    tasks.forEach((other, j) => {
+      if (j === i || other.taskId === t.taskId) return;
+      const otherOpen = open(other);
+      if (otherOpen && j >= i) return; // between two open tasks the earlier one is the one that stays
+      const score = scoreOf(t, other);
+      if (score < min) return;
+      pairs.push({ keep: ref(other), skip: ref(t), score, why: otherOpen ? "title" : "ended" });
+    });
+  });
+  return pairs.sort((a, b) => (a.why === "id" ? 0 : 1) - (b.why === "id" ? 0 : 1) || b.score - a.score);
+}
+
+/**
+ * The answer's list: every pair with the task to skip and the task to keep, so the owner sees each one before the
+ * one confirm card skips them.
+ *
+ * @param pairs - What {@link checkForDuplicates} found.
+ * @param he - Whether the owner writes Hebrew.
+ */
+export function duplicatesText(pairs: readonly DupPair[], he: boolean): string {
+  const head = he
+    ? `נמצאו ${pairs.length} כפילויות. אישור ידלג על המשימה שמוצעת:`
+    : `${pairs.length} duplicate${pairs.length === 1 ? "" : "s"} found. Confirm to skip the suggested task:`;
+  const lines = pairs.map((p, i) => {
+    const why = p.why === "id" ? (he ? "מזהה כפול" : "the same id")
+      : p.why === "title" ? (he ? "כותרת דומה" : "a similar title")
+      : (he ? `לא פתוחה (${p.keep.state})` : `not open (${p.keep.state})`);
+    return he
+      ? `${i + 1}. ${p.skip.taskId} "${shortTitle(p.skip.title, 40)}" מול ${p.keep.taskId}: ${why} — לדלג על ${p.skip.taskId} ולהשאיר את ${p.keep.taskId}.`
+      : `${i + 1}. ${p.skip.taskId} "${shortTitle(p.skip.title, 40)}" matches ${p.keep.taskId}: ${why} — skip ${p.skip.taskId}, keep ${p.keep.taskId}.`;
+  });
+  return `${head}\n${lines.join("\n")}`;
+}
 
 /** What the lead desk reads and calls. */
 export interface LeadDeps {
@@ -134,8 +328,56 @@ export class LeadDesk {
       case "status": return this.reply(ask, route, await this.statusText(he), { worker: he ? "הקשר הפרויקט" : "Project context" });
       case "next": return this.reply(ask, route, await this.nextText(he), { worker: he ? "הקשר הפרויקט" : "Project context" });
       case "ask": return this.ask(ask, text, he);
-      default: return this.tagged(await this.deps.tasks.handle(ask), "tasks", he ? "צ'אט משימות" : "Task chat", "#/task-inbox");
+      default: {
+        const dup = await this.duplicateCheck(ask, text, he);
+        if (dup) return dup;
+        return this.tagged(await this.deps.tasks.handle(ask), "tasks", he ? "צ'אט משימות" : "Task chat", "#/task-inbox");
+      }
     }
+  }
+
+  /**
+   * "check for duplicates": every open task against the other open tasks and against the done and merged ones
+   * (the old check compared open to open only, which is why it found a tenth of the pairs). Every pair is listed
+   * with the task to skip and the task to keep, over one confirm card that skips them all in one tap; a pair in
+   * the band between the two thresholds goes to the local model as a tie-breaker when it is there.
+   *
+   * @param ask - The ask it answers.
+   * @param text - What the owner wrote.
+   * @param he - Whether it is Hebrew.
+   * @returns The answer, or undefined when the message is not a duplicate check (the task chat takes it).
+   */
+  private async duplicateCheck(ask: TaskChatAsk, text: string, he: boolean): Promise<TaskChatAnswer | undefined> {
+    if (!DUP_CHECK.test(text)) return undefined;
+    const input = await this.context().then(() => this.pack?.input).catch(() => undefined);
+    const all: DupTask[] = (input?.tasks ?? []).map((t) => ({ taskId: t.taskId, title: t.title, state: t.state }));
+    const found = checkForDuplicates(all);
+    let pairs = found.filter((p) => p.score >= DUP_MATCH);
+    const near = found.filter((p) => p.score < DUP_MATCH);
+    if (near.length && this.deps.complete) {
+      try {
+        const out = await this.deps.complete(
+          [
+            { role: "system", content: "Each line is two task titles. Same task? One word per line, in the same order: yes or no." },
+            { role: "user", content: near.map((p, i) => `${i + 1}. "${p.skip.title}" vs "${p.keep.title}"`).join("\n") },
+          ],
+          { maxTokens: 40, temperature: 0 },
+        );
+        const answers = out.split(/\n+/).map((s) => s.trim()).filter(Boolean);
+        pairs = [...pairs, ...near.filter((p, i) => /yes/i.test(answers[i] ?? ""))];
+      } catch {
+        // No tie-breaker: only the sure pairs count.
+      }
+    }
+    const worker = he ? "צ'אט משימות" : "Task chat";
+    if (!pairs.length) {
+      return this.reply(ask, "tasks", he
+        ? "לא נמצאו כפילויות: כל משימה פתוחה אינה דומה למשימה אחרת, פתוחה או בוצעה."
+        : "No duplicates: every open task differs from the others, open or done.", { worker, link: "#/task-inbox" });
+    }
+    const actions: TaskChatAction[] = [...new Map(pairs.map((p) => [p.skip.taskId, p])).values()]
+      .map((p) => ({ op: "skip", taskId: p.skip.taskId, title: shortTitle(p.skip.title, 100) }));
+    return this.tagged(this.deps.tasks.proposeActions(ask, duplicatesText(pairs, he), actions, true), "tasks", worker, "#/task-inbox");
   }
 
   /** A proposal that passed the duplicate check says so: it is missing, so add it? */

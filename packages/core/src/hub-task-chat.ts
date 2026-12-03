@@ -323,8 +323,8 @@ export class TaskChatDesk {
    * @param text - The words above the card.
    * @param actions - The changes to confirm.
    */
-  proposeActions(ask: TaskChatAsk, text: string, actions: TaskChatAction[]): TaskChatAnswer {
-    return this.propose(ask, text, actions, false);
+  proposeActions(ask: TaskChatAsk, text: string, actions: TaskChatAction[], destructive = false): TaskChatAnswer {
+    return this.propose(ask, text, actions, destructive);
   }
 
   /** Keeps a proposal for Apply and answers with it. */
