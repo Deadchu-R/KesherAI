@@ -1,6 +1,7 @@
 /**
  * Checks the machine-checkable lines of docs/DESIGN_PRINCIPLES.md: the viewport meta, the phone rules in a11y.css,
- * logical-only CSS in the new layer, and the contrast of the colour tokens in styles.css.
+ * logical-only CSS in the new layer and the contrast of the colour tokens in styles.css — plus the direction provider
+ * (index.html, i18n.ts), the Hebrew/English font pairing and dark-mode.css's :root base styles.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -10,6 +11,7 @@ const read = (name: string): string => readFileSync(new URL(name, import.meta.ur
 const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const a11y = read("./a11y.css");
 const styles = read("./styles.css");
+const dark = read("./dark-mode.css");
 
 /** WCAG relative luminance of a #rrggbb colour. */
 function lum(hex: string): number {
@@ -55,4 +57,26 @@ test("colour tokens: text 4.5:1 on every surface, control border 3:1", () => {
   }
   const border = token(a11y, "--border-control");
   for (const s of surfaces) assert.ok(ratio(border, s) >= 3, `--border-control on ${s}`);
+});
+
+test("direction provider: index.html paints RTL, setLocale maps locale to dir", () => {
+  assert.match(html, /<html lang="he" dir="rtl">/);
+  const i18n = read("./i18n.ts");
+  assert.match(i18n, /documentElement\.lang = locale;/);
+  assert.match(i18n, /documentElement\.dir = locale === "he" \? "rtl" : "ltr";/);
+});
+
+test("font pairing: Heebo for both scripts, IBM Plex Mono for code", () => {
+  assert.match(styles, /font-family:\s*Heebo,\s*Rubik,\s*system-ui/);
+  assert.match(styles, /\.mono,\s*code,\s*pre\s*\{\s*font-family:\s*"IBM Plex Mono"/);
+});
+
+test("dark-mode.css: :root tokens, the font pairing and code pinned LTR", () => {
+  assert.match(dark, /:root\s*\{/, "the base styles start from :root");
+  const tiers = ["--bg", "--panel", "--panel-2", "--raised"].map((n) => token(dark, n));
+  assert.equal(tiers.length, 4, "the four surface tiers are defined");
+  assert.match(dark, /font-family:\s*Heebo,\s*Rubik,\s*system-ui/, "one family carries Hebrew and Latin");
+  assert.match(dark, /direction:\s*ltr/, "code and telemetry stay LTR in either language");
+  assert.match(dark, /unicode-bidi:\s*isolate/, "code is isolated from the line around it");
+  for (const t of ["--text", "--text-2"]) for (const s of tiers) assert.ok(ratio(token(dark, t), s) >= 4.5, `${t} on ${s}`);
 });
