@@ -5577,6 +5577,46 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 /* Task inbox (2026-12): count badges on the tabs and category chips; on a 390 px phone the cards stack instead of squeezing their text. */
 .tinbox-tab, .tinbox-cats .chip-text { white-space: nowrap; min-height: 44px; height: auto; display: inline-flex; align-items: center; gap: 4px; }
 .tinbox-cats { gap: 6px; }
+
+/* AppShell: dual-form-factor wrapper supporting mode="inline" (card in chat) and mode="page" (full page).
+   Uses container queries to adapt layout at 1280x800 (desktop) and 390x844 (phone) in both LTR and RTL. */
+.app-shell { container-type: inline-size; min-width: 0; }
+.app-shell-inline { padding: 8px; border-radius: var(--radius-md, 12px); background: var(--panel); }
+.app-shell-page { padding: 16px; min-height: 100%; }
+.app-shell-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-block-end: 12px; }
+.app-shell-title { margin: 0; font-size: 1.25rem; font-weight: 600; }
+.app-shell-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.app-shell-content { min-width: 0; }
+
+/* WidgetCard: container-query-aware card that adapts to its parent's size. */
+.widget-card { container-type: inline-size; padding: 12px; border-radius: var(--radius-md, 12px); background: var(--panel); border: 1px solid var(--border); min-width: 0; }
+.widget-card-title { margin: 0 0 8px; font-size: 1rem; font-weight: 600; }
+.widget-card-body { min-width: 0; }
+
+/* Container query breakpoints for responsive layouts. */
+@container (max-width: 390px) {
+  .app-shell-inline { padding: 8px; }
+  .app-shell-page { padding: 12px; }
+  .widget-card { padding: 10px; }
+  .app-shell-header { flex-direction: column; align-items: flex-start; gap: 8px; }
+}
+
+@container (min-width: 391px) and (max-width: 760px) {
+  .app-shell-inline { padding: 10px; }
+  .app-shell-page { padding: 14px; }
+}
+
+@container (min-width: 761px) {
+  .app-shell-inline { padding: 12px; }
+  .app-shell-page { padding: 16px; }
+  .app-shell-header { flex-direction: row; }
+}
+
+/* RTL/LTR support using logical properties (no left/right). */
+[dir="rtl"] .app-shell-header,
+[dir="ltr"] .app-shell-header {
+  /* Logical properties handle direction automatically */
+}
 @media (max-width: 600px) {
   .tinbox-dispatch { flex-direction: column; align-items: stretch; }
   .tinbox-dispatch .tinbox-dispatch-on { min-height: 44px; }
