@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261203-14 | Gemini research: Cloudflare Workers and Durable Objects… | [r-20261203-14.md](r-20261203-14.md) |
 | r-20261203-10 | Gemini research: Shader and image-processing preview in… | [r-20261203-10.md](r-20261203-10.md) |
 | r-20261202-95 | Gemini research: How to detect the real remaining quota… | [r-20261202-95.md](r-20261202-95.md) |
 | r-20261202-38 | Gemini research: Running KesherAI's task-inbox loop… | [r-20261202-38.md](r-20261202-38.md) |
