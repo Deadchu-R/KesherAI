@@ -25,6 +25,7 @@ import { DesignPromptCard } from "./GeminiDesigns";
 import { ResearchAgents } from "./ResearchAgents";
 import { clipboardWrite } from "../clipboard";
 import { batchable, cardBatchIds, MAX_BATCH } from "../research-batch-pick";
+import { RefreshNow } from "../RefreshNow";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -275,7 +276,6 @@ export function ResearchTab({ mode = "regular" }: { mode?: "regular" | "deep" })
       setBusy(false);
     }
   };
-  const check = () => void api("/api/gemini-reader/run", { method: "POST", body: {} }).then(() => { toast(L("הקורא בודק עכשיו…", "The reader is checking now…")); setTimeout(load, 60_000); }, (e) => toast((e as Error).message));
   const mark = (id: string, m: "deleted" | "keep") => void api(`/api/gemini-reader/chats/${encodeURIComponent(id)}/mark`, { method: "POST", body: { mark: m } }).then(load, (e) => toast((e as Error).message));
   const list = (prompts?.prompts ?? []).filter((p) => !!p.deep === deepMode);
   const waiting = list.filter((p) => p.status !== "done");
@@ -291,7 +291,7 @@ export function ResearchTab({ mode = "regular" }: { mode?: "regular" | "deep" })
       <div className="row wrap">
         <input className="grow" value={topic} onChange={(e) => setTopic(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void add()} placeholder={L("נושא למחקר חדש…", "Topic for a new research…")} aria-label={L("נושא למחקר חדש", "New research topic")} />
         <button type="button" className="primary" disabled={busy || !topic.trim()} onClick={() => void add()}>＋ {L("מחקר חדש", "New research")}{deepMode ? " 🔭" : ""}</button>
-        <button type="button" onClick={check}>🔄 {L("בדוק עכשיו", "Check now")}</button>
+        <RefreshNow onRefreshed={load} />
         <a className="button" href="#/research">📚 {L("ספריית מחקרים", "Research library")}</a>
       </div>
 

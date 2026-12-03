@@ -1470,3 +1470,40 @@ test("inbox: a task that came back as waiting although its result is on the bran
   await h.inbox.sync();
   assert.equal((await h.inbox.list()).length, 1);
 });
+
+test("inbox: a fresh sync (Refresh now) reads Antigravity's quota again after 20 s; a plain one waits 5 minutes", async () => {
+  const { root, repo } = await setup({ "r-20261203-01": RESEARCH_TASK("r-20261203-01") });
+  let now = 1_000_000;
+  let reads = 0;
+  const inbox = new TaskInbox({
+    settings: () => ({ enabled: true, repo, branch: "kesher-inbox" }),
+    file: join(root, "inbox.json"),
+    git,
+    run: async () => ({ code: 1, out: "not in tests" }),
+    startAgent: () => Promise.reject(new Error("no")),
+    notify: () => undefined,
+    busy: async () => ({ free: true, reasons: [] }),
+    now: () => now,
+    agQuota: async () => (reads++, { at: now, models: [{ name: "Gemini 3 Pro", left: 0.9 }] }),
+  });
+  const settle = () => new Promise((r) => setTimeout(r, 30));
+  try {
+    await inbox.sync();
+    await settle();
+    assert.equal(reads, 1);
+    now += 30_000;
+    await inbox.sync();
+    await settle();
+    assert.equal(reads, 1, "a plain sync keeps the 5-minute gap");
+    await inbox.sync({ fresh: true });
+    await settle();
+    assert.equal(reads, 2, "Refresh now reads it again");
+    now += 5_000;
+    await inbox.sync({ fresh: true });
+    await settle();
+    assert.equal(reads, 2, "taps within 20 s do not read again");
+    await inbox.idle();
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

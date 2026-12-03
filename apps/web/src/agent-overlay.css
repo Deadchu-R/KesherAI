@@ -1,20 +1,24 @@
-/* The slim top bar of the agents' overlay (AgentOverlayBar.tsx): in the page flow, sticky, one line per run on a 390 px phone. */
-.ao-pill, .ao-backdrop { display: none; }
-.ao-list { display: contents; }
-.ao-bar { position: fixed; top: var(--bar-h, 56px); inset-inline: 0; z-index: 60; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 12px; background: #1d2a22; color: var(--fg, #fff); border-bottom: 1px solid var(--border); font-size: 0.85rem; box-shadow: 0 2px 8px rgb(0 0 0 / 0.35); }
+/* The running-agents bar (AgentOverlayBar.tsx): fixed at the bottom, above the phone's nav bar, under any open window or
+   sheet (dialogs are z-index 20, sheets 300). Minimized: one thin row (dot, "N agents working", chevron). Expanded: a
+   compact card, at most ~35% of the screen, its list scrolls inside; titles up to 2 lines, nothing leaves its box. */
+.ao-bar { --ao-row: 30px; position: fixed; z-index: 15; inset-inline: 0; bottom: 0; display: flex; flex-direction: column; max-height: 35vh; max-height: 35dvh; background: #1d2a22; color: var(--fg, #fff); border-top: 1px solid var(--border); box-shadow: 0 -2px 8px rgb(0 0 0 / 0.35); font-size: 0.85rem; box-sizing: border-box; }
+.ao-head { display: flex; align-items: center; gap: 8px; width: 100%; min-height: var(--ao-row); padding: 2px 12px; background: none; border: 0; border-radius: 0; color: inherit; font: inherit; text-align: start; cursor: pointer; flex: none; }
+.ao-count { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ao-chev { flex: none; opacity: 0.8; }
 .ao-dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; flex: none; }
-.ao-run { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 14rem; }
-.ao-run .ao-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ao-bar button { min-height: 32px; padding: 2px 10px; }
+.ao-list { display: flex; flex-direction: column; gap: 6px; padding: 0 12px 8px; overflow-y: auto; overscroll-behavior: contain; min-height: 0; }
+.ao-run { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.ao-txt { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.ao-t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; line-height: 1.3; }
+.ao-meta { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ao-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+.ao-bar .ao-stop { flex: none; min-height: 28px; padding: 2px 8px; font-size: 0.8rem; white-space: nowrap; }
+/* Room under the page for the bar so it covers nothing at the end of a page. */
+.app:has(.ao-bar) .main { padding-bottom: var(--ao-row, 30px); }
 
-/* Phone (<= 600 px, also the remote phone app): one small pill in the bottom corner above the composer/nav, clear of the
-   header buttons; a tap opens the sheet with the runs and the pause button, a tap outside closes it. The bar itself
-   takes no taps: only the pill, the sheet and the backdrop do. */
-@media (max-width: 600px) {
-  .ao-bar { inset: auto; inset-inline-end: 10px; inset-block-end: calc(84px + env(safe-area-inset-bottom, 0px)); display: block; padding: 0; background: none; border: 0; box-shadow: none; pointer-events: none; }
-  .ao-pill { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 4px 14px; border-radius: 22px; background: #1d2a22; color: var(--fg, #fff); border: 1px solid var(--border); box-shadow: 0 2px 8px rgb(0 0 0 / 0.35); pointer-events: auto; position: relative; z-index: 2; }
-  .ao-backdrop { display: block; position: fixed; inset: 0; background: transparent; border: 0; padding: 0; pointer-events: auto; z-index: 1; }
-  .ao-list { display: none; }
-  .ao-open .ao-list { display: flex; flex-direction: column; gap: 8px; position: absolute; inset-inline-end: 0; inset-block-end: 52px; width: min(92vw, 22rem); max-height: 50vh; overflow-y: auto; padding: 10px; border-radius: 12px; background: #1d2a22; border: 1px solid var(--border); box-shadow: 0 4px 16px rgb(0 0 0 / 0.45); pointer-events: auto; z-index: 2; }
-  .ao-bar button { min-height: 44px; }
+/* Phone (the nav bar shows at <= 760 px, also the remote phone app): the bar sits right above the nav bar. */
+@media (max-width: 760px) {
+  .app:has(.phone-tabs) .ao-bar { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+  .app:has(.phone-tabs):has(.ao-bar) .main { padding-bottom: calc(64px + 30px + env(safe-area-inset-bottom, 0px)); }
+  .ao-bar .ao-stop, .ao-head { min-height: 36px; }
 }
