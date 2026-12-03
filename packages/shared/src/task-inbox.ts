@@ -789,6 +789,8 @@ export interface InboxSettings {
   failover?: Partial<import("./quota-failover.js").FailoverSettings>;
   /** Hand partial work to the next agent (task-handoff.ts; absent: on). */
   handoff?: boolean;
+  /** A change to a screen (apps/web/src pages, components, CSS) opens a design task by itself (design-auto.ts; absent: on). */
+  autoDesign?: boolean;
   /**
    * Hours an Antigravity task may wait for the user's Run tap before it moves to the next automatic executor (private
    * and security tasks never move; absent: 12; 0: off). See `pickStaleMove` in quota-failover.ts.

@@ -521,6 +521,51 @@ test("inbox: a chat agent's message ask — one answer, one message, counted aga
   }
 });
 
+test("inbox: a pushed screen change opens one design task per screen a day; main's commits too", async () => {
+  const { root, repo } = await setup({ "c-20261203-01": TASK("c-20261203-01") });
+  let clock = Date.now();
+  const { inbox, notes } = await inboxFor(repo, root, { "apps/web/src/pages/Day.tsx": "export const Day = () => null;\n", "apps/web/src/day-view.ts": "export const x = 1;\n" }, { prompts: 0 }, () => clock);
+  try {
+    await inbox.sync();
+    await inbox.run("c-20261203-01", { here: true });
+    const t = await settle(inbox, "c-20261203-01");
+    assert.equal(t.status, "done", t.note);
+    let designs = (await inbox.state(true)).tasks.filter((x) => x.kind === "design");
+    assert.deepEqual(designs.map((d) => d.title), ["עיצוב: Day"], "one task for the screen; the logic file opens none");
+    const d = designs[0]!;
+    assert.equal(d.runBy, "antigravity", "never Claude");
+    assert.equal(d.onlyThis, true, "a quota failover never moves it");
+    assert.deepEqual(d.allowedPaths, ["tools/design/scenarios/**"]);
+    assert.match(d.goal, /Design the screen "Day"/);
+    assert.match(d.goal, /inbox task c-20261203-01, branch agy\/c-20261203-01/);
+    assert.match(d.goal, /apps\/web\/src\/pages\/Day\.tsx/);
+    assert.ok(notes.some((n) => /A design task opened/.test(n)));
+    // Commits that reach main later: the same screen today opens nothing, a new screen opens its task, the inbox task's
+    // own commit (merged) is skipped, and a server-only change opens nothing.
+    const claude = join(root, "claude-main");
+    await sh(root, "clone", "--quiet", "-b", "main", join(root, "origin.git"), claude);
+    const commit = async (files: Record<string, string>, msg: string) => {
+      for (const [p, text] of Object.entries(files)) {
+        mkdirSync(dirname(join(claude, p)), { recursive: true });
+        writeFileSync(join(claude, p), text);
+      }
+      await sh(claude, "add", "-A");
+      await sh(claude, "commit", "-q", "-m", msg);
+    };
+    await commit({ "apps/web/src/pages/Day.tsx": "export const Day = () => 1;\n", "apps/web/src/Week.tsx": "export const W = 1;\n" }, "Day and week screens");
+    await commit({ "apps/web/src/Month.tsx": "export const M = 1;\n" }, "Inbox c-20261203-01: Clear all downloads");
+    await commit({ "packages/core/src/x.ts": "export const y = 1;\n" }, "server only");
+    await sh(claude, "push", "-q", "origin", "main");
+    clock += 16 * 60_000;
+    await inbox.sync();
+    designs = (await inbox.state(true)).tasks.filter((x) => x.kind === "design");
+    assert.deepEqual(designs.map((x) => x.title).sort(), ["עיצוב: Day", "עיצוב: Week"]);
+    assert.match(designs.find((x) => x.title === "עיצוב: Week")!.goal, /branch main, commit [0-9a-f]{7}\): Day and week screens/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("inbox: Claude's work list is read from origin/main through git, and missing is undefined", async () => {
   const { root, repo } = await setup({ "c-20261120-09": TASK("c-20261120-09") });
   const { inbox } = await inboxFor(repo, root, {}, { prompts: 0 });
