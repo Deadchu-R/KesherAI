@@ -40,6 +40,7 @@ import {
   type ControlTaskStatus,
   type PlanStep,
 } from "./control-task-rules.js";
+import { overlayCaption, overlayFromStep } from "./overlay-state.js";
 
 /** One planning call: instructions, the step's question and maybe a picture; the model's text back. */
 export type ControlPlanner = (req: { system: string; user: string; image?: { data: Buffer; mimeType: string } }, signal: AbortSignal) => Promise<string>;
@@ -66,7 +67,9 @@ export interface ControlTaskHost {
   log(line: string): void;
   /** Tells screens that something changed (the live view polls anyway; optional). */
   changed?(): void;
-}
+  /** A question waits for the user: sends the phone a push unless a screen is watching; returns what cancels that push (CD-7). */
+  needsYou?(view: ControlTaskView): () => void;
+  }
 
 /** One step as screens show it. */
 export interface ControlTaskStep {
@@ -315,25 +318,34 @@ export class ControlTasks {
   /** Waits for the user's answer (status needs-you); undefined when stopped or not answered in time. */
   private async ask(r: Running, question: string): Promise<string> {
     r.view.status = "needs-you";
-    r.view.question = question.slice(0, 600);
+    const q = question.slice(0, 600);
+    r.view.question = q;
+    // The yes/no bubble the phone mirrors (CD-7): shown while the question waits.
+    r.view.overlay = { ...r.view.overlay, bubble: { text: q, pending: true } };
     this.host.log(scrubLog(`[computer-task] ${r.view.id} needs you: ${question}`));
     void this.lastShot(r);
     this.host.changed?.();
-    const answer = await new Promise<string | undefined>((resolve) => {
-      const t = setTimeout(() => resolve(undefined), ANSWER_WAIT_MS);
-      t.unref?.();
-      r.waiter = (a) => {
-        clearTimeout(t);
-        resolve(a);
-      };
-    });
-    delete r.waiter;
-    delete r.view.question;
-    if (r.abort.signal.aborted) throw new Stopped();
-    if (answer === undefined) throw Object.assign(new Stopped(), { message: "No answer came in 30 minutes." });
-    r.view.status = "running";
-    this.host.changed?.();
-    return answer;
+    const cancel = this.host.needsYou?.(r.view);
+    try {
+      const answer = await new Promise<string | undefined>((resolve) => {
+        const t = setTimeout(() => resolve(undefined), ANSWER_WAIT_MS);
+        t.unref?.();
+        r.waiter = (a) => {
+          clearTimeout(t);
+          resolve(a);
+        };
+      });
+      delete r.waiter;
+      delete r.view.question;
+      if (r.view.overlay) delete r.view.overlay.bubble;
+      if (r.abort.signal.aborted) throw new Stopped();
+      if (answer === undefined) throw Object.assign(new Stopped(), { message: "No answer came in 30 minutes." });
+      r.view.status = "running";
+      this.host.changed?.();
+      return answer;
+    } finally {
+      cancel?.();
+    }
   }
 
   /** The task's loop. */
@@ -364,6 +376,8 @@ export class ControlTasks {
     const add = (step: Omit<ControlTaskStep, "n">) => {
       r.view.steps.push({ n: r.view.step, ...step });
       if (r.view.steps.length > 60) r.view.steps.splice(0, r.view.steps.length - 60);
+      // The overlay's step line (CD-1): what the phone's ControlStepBubble mirrors while the task runs.
+      r.view.overlay = { ...r.view.overlay, caption: overlayCaption(overlayFromStep(step.note ? `${step.action} — ${step.note}` : step.action)) };
       this.host.log(scrubLog(`[computer-task] ${r.view.id} step ${r.view.step}: ${step.action}${step.ok ? "" : " (refused or failed)"} — ${step.note}`));
       this.host.changed?.();
     };

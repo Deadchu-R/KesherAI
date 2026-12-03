@@ -5,6 +5,7 @@ import type { ProviderRegistry } from "@kesher/providers";
 import { isLocalRequest, pairedDeviceIdOf, pairedDeviceOf } from "../auth.js";
 import { ControlTasks, type ControlPlanner } from "../control-task.js";
 import { parseTaskRequest } from "../control-task-rules.js";
+import { controlNoteDelay } from "../control-live.js";
 import { heavyGate } from "../heavy-gate.js";
 import { modelTurnFor } from "../model-turn.js";
 import type { KesherServices } from "../services.js";
@@ -98,8 +99,27 @@ export function buildControlTasks(s: KesherServices): ControlTasks {
       } catch {
         // a log that cannot be written never stops a task
       }
-    },
-  });
+      },
+      // CD-7: a question the user has not seen for the waiting time reaches the phone as a push — not while a
+      // screen is on it (the live view marks itself with watch=1 and the notifier already skips watched chats).
+      needsYou: (v) => {
+      const conv = `computer-task-${v.id}`;
+      const t = setTimeout(() => {
+        if (s.controlWatchers.watching(conv)) return;
+        void s.notifier
+          .send({
+            phone: true,
+            title: "משימת מחשב מחכה לתשובה / A computer task waits for an answer",
+            body: (v.question ?? "").slice(0, 200),
+            path: "#/watch",
+            tags: ["computer"],
+          })
+          .catch(() => undefined);
+      }, controlNoteDelay(s.config.notifications.waitingSeconds) * 1000);
+      t.unref?.();
+      return () => clearTimeout(t);
+      },
+      });
 }
 
 /**
