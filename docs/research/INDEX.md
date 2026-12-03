@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261203-57 | Gemini research: What to research next (round 3, 3 Dec):… | [r-20261203-57.md](r-20261203-57.md) |
 | r-20261203-56 | Gemini research: Light/heavy GPU profile switching for a local AI app sharing an RTX 3090 | [r-20261203-56.md](r-20261203-56.md) |
 | r-20261203-55 | Benchmark 20-prompt Hebrew + code-switching test suite on Snapdragon 8 Elite (16 GB) recording TTFT, tok/s,… | [r-20261203-55.md](r-20261203-55.md) |
 | r-20261203-51 | Gemini research: On-device phone models for Hebrew chat on Snapdragon 8 Elite | [r-20261203-51.md](r-20261203-51.md) |
