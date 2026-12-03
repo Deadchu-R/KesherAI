@@ -2,7 +2,8 @@
  * "עיצובים מ-Gemini" (#/research/designs, in the research library; also in the chat as the research app page): the screen
  * designs Gemini sent with `kesher_submit_design` (docs/GEMINI_MCP.md, "Designs"). Each card shows the design's picture
  * (desktop 1280 / phone 390, rendered on the PC with JavaScript off and the network blocked), its notes, and Accept /
- * Reject / Needs changes with a note; Accept can also add an inbox task "build this screen". Before the pictures exist
+ * Reject / Needs changes with a note; Accept can also add an inbox task "build this screen"; an accepted design can be
+ * marked published ("סמן כפורסם") once its boards are in the design doc. Before the pictures exist
  * (or on a PC without Playwright) the sanitized page shows in a fully sandboxed frame that loads and runs nothing.
  * Every action is this page's own API call (routes/design-proposals.ts).
  *
@@ -10,7 +11,7 @@
  * into Gemini.
  */
 import { useEffect, useState } from "react";
-import type { DesignProposalState } from "@kesher/shared";
+import { PROPOSAL_STATE_WORDS, publishedLine, type DesignProposalState, type DesignPublished } from "@kesher/shared";
 import { api, withToken } from "../api";
 import { getLocale } from "../i18n";
 import { toast } from "../library";
@@ -36,24 +37,42 @@ export interface Proposal {
   task?: string;
   /** The design task it answers (design-queue.ts): a task id or `rev-<proposal>`. */
   taskId?: string;
+  /** When and where it went into the design doc (state "published"). */
+  published?: DesignPublished;
 }
 
-const STATE_WORDS: Record<State, [string, string, string]> = {
-  new: ["חדש", "New", ""],
-  accepted: ["אושר", "Accepted", "good"],
-  rejected: ["נדחה", "Rejected", ""],
-  changes: ["צריך שינויים", "Needs changes", "warn"],
-  closed: ["סגור", "Closed", ""],
-};
+/**
+ * Marks an accepted proposal published (its boards are in the design doc), through the API; a repeat changes nothing.
+ *
+ * @param id - The proposal.
+ */
+export async function markProposalPublished(id: string): Promise<void> {
+  await api(`/api/design-proposals/${encodeURIComponent(id)}/published`, { method: "POST", body: {} });
+  toast(L("סומן כפורסם", "Marked as published"));
+}
+
+/** The state chip of a proposal card. */
+export function ProposalStateChip({ state }: { state: State }) {
+  const [he, en, tone] = PROPOSAL_STATE_WORDS[state] ?? [state, state, ""];
+  return <span className={`tinbox-chip gdesign-state ${tone}`}>{L(he, en)}</span>;
+}
+
+/** The "published · time · doc · version" line of a published proposal (nothing for others). */
+export function PublishedLine({ p }: { p: Proposal }) {
+  if (p.state !== "published" || !p.published) return null;
+  const he = getLocale() === "he";
+  const when = (iso: string) => new Date(iso).toLocaleString(he ? "he-IL" : "en-GB", { dateStyle: "short", timeStyle: "short" });
+  return <span className="small muted gdesign-publine" dir="auto">📤 {publishedLine(p.published, he, when)}</span>;
+}
 
 /**
  * The filter of the list: designs waiting for a decision first, the decided ones on their own.
  *
  * @param items - All proposals.
- * @param show - "open" (new and needs changes) or "decided" (accepted and rejected).
+ * @param show - "open" (new and needs changes) or "decided" (accepted, published, rejected and closed).
  */
 export function filterProposals(items: readonly Proposal[], show: "open" | "decided"): Proposal[] {
-  return items.filter((p) => (show === "open" ? p.state === "new" || p.state === "changes" : p.state === "accepted" || p.state === "rejected" || p.state === "closed"));
+  return items.filter((p) => (show === "open" ? p.state === "new" || p.state === "changes" : p.state !== "new" && p.state !== "changes"));
 }
 
 const phoneNow = () => typeof matchMedia === "function" && matchMedia("(max-width: 760px)").matches;
@@ -101,13 +120,17 @@ function DesignCard({ p, reload }: { p: Proposal; reload: () => void }) {
     }
   };
   const again = () => void api(`/api/design-proposals/${encodeURIComponent(p.id)}/render`, { method: "POST", body: {} }).then(() => { toast(L("מצייר שוב…", "Rendering again…")); setTimeout(reload, 8000); }, (e) => toast((e as Error).message));
-  const [he, en, tone] = STATE_WORDS[p.state];
+  const publish = () => {
+    setBusy(true);
+    void markProposalPublished(p.id).then(reload, (e) => toast((e as Error).message)).finally(() => setBusy(false));
+  };
   return (
     <div className={`card stack gdesign-card gdesign-${p.state}`}>
       <div className="row wrap">
         <b className="grow" dir="auto">{p.title}</b>
-        <span className={`tinbox-chip ${tone}`}>{L(he, en)}</span>
+        <ProposalStateChip state={p.state} />
       </div>
+      <PublishedLine p={p} />
       <span className="small muted">
         {p.screen} · {p.kind === "change" ? L("שינוי למסך קיים", "Change to a screen") : L("מסך חדש", "New screen")}
         {p.variant ? ` · ${L("וריאנט", "Variant")} ${p.variant}` : ""} · {new Date(p.receivedAt).toLocaleString(getLocale() === "he" ? "he-IL" : "en-GB")}
@@ -139,7 +162,7 @@ function DesignCard({ p, reload }: { p: Proposal; reload: () => void }) {
         <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={L("מה לשנות?", "What should change?")} aria-label={L("הערה", "Note")} />
       )}
       <div className="row wrap">
-        {p.state !== "accepted" && (
+        {p.state !== "accepted" && p.state !== "published" && (
           <label className="row small">
             <input type="checkbox" checked={task} onChange={(e) => setTask(e.target.checked)} />
             <span>{L("גם משימה \"לבנות את המסך\"", "Also a \"build this screen\" task")}</span>
@@ -147,7 +170,8 @@ function DesignCard({ p, reload }: { p: Proposal; reload: () => void }) {
         )}
       </div>
       <div className="row wrap">
-        {p.state !== "accepted" && <button type="button" className="primary" disabled={busy} onClick={() => void decide("accepted")}>✓ {L("אשר", "Accept")}</button>}
+        {p.state !== "accepted" && p.state !== "published" && <button type="button" className="primary" disabled={busy} onClick={() => void decide("accepted")}>✓ {L("אשר", "Accept")}</button>}
+        {p.state === "accepted" && <button type="button" disabled={busy} onClick={publish}>📤 {L("סמן כפורסם", "Mark as published")}</button>}
         <button type="button" disabled={busy} onClick={() => void decide("changes")}>✎ {L("צריך שינויים", "Needs changes")}</button>
         {p.state !== "rejected" && <button type="button" disabled={busy} onClick={() => void decide("rejected")}>✕ {L("דחה", "Reject")}</button>}
         {(p.render === "failed" || p.render === "no-browser") && <button type="button" onClick={again}>🔄 {L("צייר שוב", "Render again")}</button>}

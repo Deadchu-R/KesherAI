@@ -54,6 +54,18 @@
       "state": "accepted",
       "render": "done",
       "task": "r-20261129-04"
+     },
+     {
+      "id": "d-20261128-7e8f90",
+      "group": "g-20261128-2b2b2b",
+      "title": "תיבת המשימות — לשונית עיצובים עם כותרת ארוכה מאוד שצריכה להישבר יפה בטלפון",
+      "screen": "משימות",
+      "kind": "change",
+      "notes": "כרטיסי הצעות עם תמונה קטנה.",
+      "receivedAt": "2026-11-28T18:00:00Z",
+      "state": "published",
+      "render": "done",
+      "published": { "at": "2026-11-29T19:05:00Z", "doc": "עיצוב · משימות", "version": "v-20261129-2105" }
      }
     ],
     "candidates": "design-proposals/candidates"
@@ -167,6 +179,6 @@
     }
    ]
   },
-    {"id": "TaskInboxDesignsTab", "title": "משימות › עיצובים: משימות עיצוב ומי עושה אותן, הצעות עם תמונה ו\"אשר לפרסום / החזר עם הערה / סגור\", ממתינים לפרסום", "route": "#/task-inbox?design", "height": {"desktop": 1500, "phone": 2300}, "steps": [{"wait": ".dtab-row"}, {"waitMs": 600}]}
+    {"id": "TaskInboxDesignsTab", "title": "משימות › עיצובים: משימות עיצוב, הצעות עם תמונה ו\"אשר לפרסום / החזר / סגור\", ממתינים לפרסום עם \"סמן כפורסם\", ופורסמו (זמן, מסמך וגרסה)", "route": "#/task-inbox?design", "height": {"desktop": 1800, "phone": 2800}, "steps": [{"wait": ".dtab-row"}, {"waitMs": 600}]}
 ]
 }

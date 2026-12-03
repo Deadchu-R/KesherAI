@@ -1,7 +1,8 @@
 /**
  * The routes of Gemini's screen designs (design-proposals.ts; docs/GEMINI_MCP.md, "Designs"): the list for the research
- * library's "עיצובים מ-Gemini" view, each design's pictures and sanitized page, Accept / Reject / Needs changes, render
- * again, and the design prompt for Research › Design prompt. Ids are checked by the store; nothing here takes a path.
+ * library's "עיצובים מ-Gemini" view, each design's pictures and sanitized page, Accept / Reject / Needs changes, mark
+ * published (one card, or every accepted one after a design-doc publish, with the doc and version id), render again, and
+ * the design prompt for Research › Design prompt. Ids are checked by the store; nothing here takes a path.
  */
 import type { FastifyInstance } from "fastify";
 import { designPrompt } from "@kesher/shared";
@@ -44,6 +45,30 @@ export async function designProposalRoutes(app: FastifyInstance, store: DesignPr
     try {
       const b = req.body ?? {};
       return await store.decide(req.params.id, String(b.state ?? "") as ProposalState, { note: typeof b.note === "string" ? b.note : "", task: b.task === true });
+    } catch (e) {
+      return fail(reply, e);
+    }
+  });
+
+  // Marks one accepted design published ("סמן כפורסם" on its card). Idempotent: a repeat returns it unchanged.
+  app.post<Id & { Body: { doc?: unknown; version?: unknown } | null }>("/api/design-proposals/:id/published", async (req, reply) => {
+    try {
+      const b = req.body ?? {};
+      return await store.markPublished(req.params.id, { doc: typeof b.doc === "string" ? b.doc : undefined, version: typeof b.version === "string" ? b.version : undefined });
+    } catch (e) {
+      return fail(reply, e);
+    }
+  });
+
+  // The publish flow, after a design-doc publish is live: every accepted design (or only `ids`) is marked published with
+  // the doc and the version id the publish made. Idempotent: ones already published are skipped.
+  app.post<{ Body: { doc?: unknown; version?: unknown; ids?: unknown } | null }>("/api/design-proposals/published", async (req, reply) => {
+    const b = req.body ?? {};
+    const version = typeof b.version === "string" ? b.version.trim() : "";
+    if (!version) return reply.code(400).send({ error: "version is the design doc's version id the publish made." });
+    const ids = Array.isArray(b.ids) ? b.ids.filter((x): x is string => typeof x === "string").slice(0, 500) : undefined;
+    try {
+      return { marked: await store.publishAccepted({ doc: typeof b.doc === "string" ? b.doc : undefined, version }, ids) };
     } catch (e) {
       return fail(reply, e);
     }

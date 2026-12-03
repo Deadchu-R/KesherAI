@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { designBucket, designTabCount, designTaskGoal, isDesignTask, nextProposalState, proposalOpenLabel, defaultProposalViewport, proposalPreviewScale } from "./design-tab.js";
+import { designBucket, designTabCount, PROPOSAL_STATE_WORDS, publishedLine, designTaskGoal, isDesignTask, nextProposalState, proposalOpenLabel, defaultProposalViewport, proposalPreviewScale } from "./design-tab.js";
 
 test("the classifier marks board and mockup tasks as design, not code tasks", () => {
   assert.equal(isDesignTask({ title: "Design board for the agents page", goal: "x" }), true);
@@ -19,6 +19,19 @@ test("proposal state flow", () => {
   assert.ok("error" in nextProposalState("closed", "approve"));
   assert.deepEqual(nextProposalState("closed", "reopen"), { state: "new" });
   assert.ok("error" in nextProposalState("new", "reopen"));
+});
+
+test("published: only an approved design is marked published; a repeat is the same; published leaves the publish list", () => {
+  assert.deepEqual(nextProposalState("accepted", "publish"), { state: "published" });
+  assert.deepEqual(nextProposalState("published", "publish"), { state: "published" });
+  for (const s of ["new", "changes", "closed", "rejected"] as const) assert.ok("error" in nextProposalState(s, "publish"));
+  assert.ok("error" in nextProposalState("published", "approve"));
+  assert.deepEqual(nextProposalState("published", "return", "redo the header"), { state: "changes" });
+  assert.equal(designBucket("published"), "published");
+  assert.equal(designTabCount([], [{ state: "published" }, { state: "accepted" }]), 0);
+  assert.deepEqual(PROPOSAL_STATE_WORDS.published.slice(0, 2), ["פורסם", "Published"]);
+  assert.equal(publishedLine({ at: "2026-12-03T21:05:00.000Z", doc: "Design · Tasks", version: "v-42" }, false), "Published 2026-12-03 21:05 · doc Design · Tasks · version v-42");
+  assert.equal(publishedLine({ at: "2026-12-03T21:05:00.000Z" }, true, () => "אתמול"), "פורסם אתמול");
 });
 
 test("buckets, count chip and task goal", () => {

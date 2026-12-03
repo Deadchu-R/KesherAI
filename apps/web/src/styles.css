@@ -5565,6 +5565,13 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .dtab-thumb { width: 72px; height: 112px; object-fit: cover; object-position: top; border-radius: var(--radius-sm); border: 1px solid var(--border); flex: none; }
 .dtab-nothumb { display: flex; align-items: center; justify-content: center; font-size: 28px; }
 .dtab-main { min-width: 0; }
+/* The title and the state chip share a row; the chip wraps under a long title at 390 px, never out of the card. */
+.dtab-head { gap: 6px; min-width: 0; align-items: center; }
+.dtab-title { min-width: 0; overflow-wrap: anywhere; }
+.gdesign-state { flex: none; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.gdesign-publine { overflow-wrap: anywhere; min-width: 0; }
+.gdesign-published { border-inline-start: 3px solid var(--good); }
+.dtab-more { align-self: flex-start; min-height: 44px; }
 .dtab-task { color: inherit; text-decoration: none; }
 .dtab-prompt { min-width: 0; }
 .dtab-prompt textarea { width: 100%; font-size: 16px; resize: vertical; }
