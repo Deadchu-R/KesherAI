@@ -27,15 +27,29 @@ export function isDesignTask(t: { title?: string; goal?: string; allowedPaths?: 
   return DESIGN_WORDS.test(`${t.title ?? ""}\n${t.goal ?? ""}`);
 }
 
-/** A design proposal's state: `closed` = put away without a decision on the design. */
-export type DesignProposalState = "new" | "accepted" | "rejected" | "changes" | "closed";
+/**
+ * A design proposal's state: `closed` = put away without a decision on the design; `published` = an accepted design whose
+ * boards went into the design doc (the time, doc and version are on the proposal's `published`).
+ */
+export type DesignProposalState = "new" | "accepted" | "rejected" | "changes" | "closed" | "published";
 
-/** What the tab's buttons do: "אשר לפרסום" / "החזר עם הערה" / "סגור", and taking a decision back. */
-export type DesignProposalAction = "approve" | "return" | "close" | "reopen";
+/** Where and when an accepted proposal went into the design doc. */
+export interface DesignPublished {
+  /** ISO time it was marked published. */
+  at: string;
+  /** The design doc (its artifact slug or name), when known. */
+  doc?: string;
+  /** The doc's version id that holds the boards, when known. */
+  version?: string;
+}
+
+/** What the tab's buttons do: "אשר לפרסום" / "החזר עם הערה" / "סגור" / "סמן כפורסם", and taking a decision back. */
+export type DesignProposalAction = "approve" | "return" | "close" | "reopen" | "publish";
 
 /**
  * The proposal state flow. Approve and close need a proposal that waits (new, or sent back); a return needs a note;
- * an approved one can be sent back or closed before the publish; a closed or rejected one can be reopened.
+ * an approved one can be sent back or closed before the publish; a closed or rejected one can be reopened; only an
+ * approved (or already published: a repeat changes nothing) one can be marked published.
  *
  * @param from - The current state.
  * @param action - The tapped button.
@@ -43,22 +57,49 @@ export type DesignProposalAction = "approve" | "return" | "close" | "reopen";
  * @returns The next state, or an error text (Hebrew) when the action is not allowed.
  */
 export function nextProposalState(from: DesignProposalState, action: DesignProposalAction, note = ""): { state: DesignProposalState } | { error: string } {
+  if (action === "publish") return from === "accepted" || from === "published" ? { state: "published" } : { error: "אפשר לסמן כפורסם רק עיצוב מאושר." };
   if (action === "reopen") return from === "closed" || from === "rejected" ? { state: "new" } : { error: "אפשר לפתוח מחדש רק עיצוב סגור או נדחה." };
   if (action === "return") return note.trim() ? { state: "changes" } : { error: "כתבו מה לשנות." };
   if (from === "closed" || from === "rejected") return { error: "העיצוב סגור: פתחו מחדש קודם." };
   if (action === "close") return { state: "closed" };
+  if (from === "published") return { error: "העיצוב כבר פורסם." };
   return from === "accepted" ? { error: "העיצוב כבר מאושר." } : { state: "accepted" };
 }
 
 /** The list a proposal belongs to on the tab. */
-export type DesignBucket = "waiting" | "publish" | "ended";
+export type DesignBucket = "waiting" | "publish" | "published" | "ended";
 
 /**
  * @param state - The proposal's state.
- * @returns `waiting` (needs a decision or a redo), `publish` (approved, waiting for the 21:00 / ~10:00 design-doc update) or `ended`.
+ * @returns `waiting` (needs a decision or a redo), `publish` (approved, waiting for the 21:00 / ~10:00 design-doc
+ *   update), `published` (its boards are in the design doc) or `ended`.
  */
 export function designBucket(state: DesignProposalState): DesignBucket {
-  return state === "new" || state === "changes" ? "waiting" : state === "accepted" ? "publish" : "ended";
+  return state === "new" || state === "changes" ? "waiting" : state === "accepted" ? "publish" : state === "published" ? "published" : "ended";
+}
+
+/** Each state's chip on a proposal card: Hebrew, English and its tone class (`good`, `warn` or none). */
+export const PROPOSAL_STATE_WORDS: Record<DesignProposalState, [he: string, en: string, tone: string]> = {
+  new: ["חדש", "New", ""],
+  accepted: ["אושר · ממתין לפרסום", "Approved · waiting to publish", "good"],
+  rejected: ["נדחה", "Rejected", ""],
+  changes: ["צריך שינויים", "Needs changes", "warn"],
+  closed: ["סגור", "Closed", ""],
+  published: ["פורסם", "Published", "good"],
+};
+
+/**
+ * The line under a published proposal: when, and the doc and version it went into (each only when known).
+ *
+ * @param p - The proposal's `published` record.
+ * @param he - Whether to write Hebrew.
+ * @param when - Formats the ISO time for the viewer (defaults to the ISO date and time, no seconds).
+ */
+export function publishedLine(p: DesignPublished, he: boolean, when: (iso: string) => string = (iso) => iso.slice(0, 16).replace("T", " ")): string {
+  const parts = [`${he ? "פורסם" : "Published"} ${when(p.at)}`];
+  if (p.doc) parts.push(`${he ? "מסמך" : "doc"} ${p.doc}`);
+  if (p.version) parts.push(`${he ? "גרסה" : "version"} ${p.version}`);
+  return parts.join(" · ");
 }
 
 /**

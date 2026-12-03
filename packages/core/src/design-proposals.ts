@@ -11,12 +11,15 @@
  * An accepted design becomes a design-doc candidate: `design-proposals/candidates/` has the same layout as a design
  * render's output (`state.json`, `project/<Board>.dc.html`, `shots/`), so the lead merges it into the night's publish
  * with tools/design/night_merge.py `--render <that folder>`. Optionally an inbox task "build this screen" is added.
+ * Once the publish is live, the lead marks those proposals published (`POST /api/design-proposals/published` with the
+ * doc and version id; or "סמן כפורסם" on one card): they leave "waiting to publish" and their candidate boards are removed,
+ * so the next night's merge does not carry them again.
  */
 import { randomBytes, createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { lockedPage, designIdOf, designKey, type DesignProposalState, type DesignSubmission } from "@kesher/shared";
+import { lockedPage, designIdOf, designKey, type DesignProposalState, type DesignPublished, type DesignSubmission } from "@kesher/shared";
 import { BOARD_WIDTH, boardHtml } from "./design-canvas.js";
 import { REVISION_PREFIX } from "./design-queue.js";
 
@@ -49,6 +52,22 @@ export interface DesignProposal {
   task?: string;
   /** The design task it answers (`kesher_next_design`; design-queue.ts): a task or `rev-<proposal>` id. */
   taskId?: string;
+  /** When and where it went into the design doc (state "published"). */
+  published?: DesignPublished;
+}
+
+/** Where a publish went: the doc (artifact slug or name) and its version id; both optional. */
+export interface PublishTarget {
+  doc?: string;
+  version?: string;
+}
+
+/** A doc name or version id as given by the caller: one line, no control characters, at most 120 characters. */
+function cleanRef(v: unknown): string | undefined {
+  if (typeof v !== "string") return undefined;
+  // eslint-disable-next-line no-control-regex
+  const t = v.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+  return t || undefined;
 }
 
 /** The two widths every design is rendered at. */
@@ -257,10 +276,12 @@ export class DesignProposals {
   async decide(id: string, state: ProposalState, o: { note?: string; task?: boolean } = {}): Promise<DesignProposal> {
     const meta = await this.read(id);
     if (!meta) throw Object.assign(new Error("No such design."), { statusCode: 404 });
-    if (!["new", "accepted", "rejected", "changes", "closed"].includes(state)) throw Object.assign(new Error("state must be accepted, rejected, changes, closed or new."), { statusCode: 400 });
+    if (!["new", "accepted", "rejected", "changes", "closed"].includes(state)) throw Object.assign(new Error("state must be accepted, rejected, changes, closed or new (mark published with /published)."), { statusCode: 400 });
     const note = String(o.note ?? "").replace(/\s+/g, " ").trim().slice(0, 1000);
     if (state === "changes" && !note) throw Object.assign(new Error("Write what to change."), { statusCode: 400 });
     let next: DesignProposal = { ...meta, state, decidedAt: new Date(this.now()).toISOString() };
+    // A new decision on a published design (e.g. sent back for a redo) ends its published record.
+    delete next.published;
     if (note) next.note = note;
     else delete next.note;
     if (state === "accepted") {
@@ -286,6 +307,48 @@ export class DesignProposals {
     } else await this.removeCandidate(id);
     await this.save(next);
     return next;
+  }
+
+  /**
+   * Marks an accepted proposal published: its boards went into the design doc. Records the time and, when given, the doc
+   * and version id, and removes its candidate boards so the next night's merge does not carry them again. Idempotent:
+   * a proposal already published is returned as it is (its first time, doc and version are kept).
+   *
+   * @param id - The proposal.
+   * @param to - The doc and version it went into (each optional; cleaned to one short line).
+   * @returns The published proposal.
+   * @throws With statusCode 404 for an unknown id, 409 when the proposal is not accepted.
+   */
+  async markPublished(id: string, to: PublishTarget = {}): Promise<DesignProposal> {
+    const meta = await this.read(id);
+    if (!meta) throw Object.assign(new Error("No such design."), { statusCode: 404 });
+    if (meta.state === "published") return meta;
+    if (meta.state !== "accepted") throw Object.assign(new Error("Only an accepted design can be marked published."), { statusCode: 409 });
+    const doc = cleanRef(to.doc);
+    const version = cleanRef(to.version);
+    const next: DesignProposal = { ...meta, state: "published", published: { at: new Date(this.now()).toISOString(), ...(doc ? { doc } : {}), ...(version ? { version } : {}) } };
+    await this.removeCandidate(id);
+    await this.save(next);
+    return next;
+  }
+
+  /**
+   * The publish flow's step after a design-doc publish went live: marks published every accepted proposal whose boards
+   * were in it (all accepted ones with rendered boards, or only `ids`). Proposals already published are left as they are.
+   *
+   * @param to - The doc and the version id the publish made.
+   * @param ids - Only these proposals (unknown or not-accepted ids are skipped).
+   * @returns The ids marked now.
+   */
+  async publishAccepted(to: PublishTarget, ids?: readonly string[]): Promise<string[]> {
+    const want = ids ? new Set(ids) : undefined;
+    const marked: string[] = [];
+    for (const p of await this.list()) {
+      if (p.state !== "accepted" || (want ? !want.has(p.id) : p.render !== "done")) continue;
+      await this.markPublished(p.id, to);
+      marked.push(p.id);
+    }
+    return marked;
   }
 
   /** The candidates folder's state.json (a design render's layout). */

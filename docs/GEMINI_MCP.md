@@ -82,6 +82,11 @@ reach, so designs come in through KesherAI:
    `tools/design/night_merge.py --render <data folder>/design-proposals/candidates …` and publishes as usual. With
    "Also a build-this-screen task" (on by default) Accept also adds an inbox task "Build screen: …" that points at the
    design. Rejecting or asking for changes after an accept takes its boards out of the candidates again.
+6. **Published**: once the publish is live, the lead marks the accepted designs published with the version id it made:
+   `POST /api/design-proposals/published` `{ "doc": "<doc>", "version": "<version id>" }` (optionally `"ids": [...]`).
+   Each gets state `published` with the time, doc and version, leaves "ממתינים לפרסום" for "פורסמו", and its boards
+   leave the candidates so the next night's merge does not carry them again. One card can also be marked with
+   "סמן כפורסם" (`POST /api/design-proposals/<id>/published`). Both are idempotent.
 
 Code: packages/shared/src/design-submit.ts (schema, sanitizer, packing, prompt), apps/hub/src/mcp.ts
 (`kesher_submit_design`), hub.ts (`submitDesign`), packages/core/src/design-proposals.ts and routes/design-proposals.ts,
