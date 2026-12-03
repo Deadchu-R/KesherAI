@@ -1,17 +1,21 @@
-/* The slim top bar of the agents' overlay (AgentOverlayBar.tsx): in the page flow, sticky, one line per run on a 390 px phone. */
+/* The slim bottom bar of the agents' overlay (AgentOverlayBar.tsx): sits above the phone nav / bottom safe area, below every
+   popup, sheet and dialog so none is hidden. One line per run on desktop; a single pill on a 390 px phone. */
 .ao-pill, .ao-backdrop { display: none; }
 .ao-list { display: contents; }
-.ao-bar { position: fixed; top: var(--bar-h, 56px); inset-inline: 0; z-index: 60; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 12px; background: #1d2a22; color: var(--fg, #fff); border-bottom: 1px solid var(--border); font-size: 0.85rem; box-shadow: 0 2px 8px rgb(0 0 0 / 0.35); }
+.ao-bar { position: fixed; inset-inline: 0; inset-block-end: calc(8px + env(safe-area-inset-bottom, 0px)); z-index: 18; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 12px; background: #1d2a22; color: var(--fg, #fff); border: 1px solid var(--border); border-radius: calc(12px * var(--r-scale, 1)); font-size: 0.85rem; box-shadow: 0 -2px 8px rgb(0 0 0 / 0.35); margin-inline: 8px; width: auto; }
+/* Reserve space at the bottom of the main scrollable area so content is never hidden behind the bar. The bar is ~44 px tall
+   plus padding and safe-area; 64 px covers both sizes with room to spare. */
+.app-content, .page, .conv-panes, .settings-page, .welcome { padding-block-end: calc(64px + env(safe-area-inset-bottom, 0px)) !important; }
 .ao-dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; flex: none; }
 .ao-run { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 14rem; }
 .ao-run .ao-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ao-bar button { min-height: 32px; padding: 2px 10px; }
 
-/* Phone (<= 600 px, also the remote phone app): one small pill in the bottom corner above the composer/nav, clear of the
-   header buttons; a tap opens the sheet with the runs and the pause button, a tap outside closes it. The bar itself
-   takes no taps: only the pill, the sheet and the backdrop do. */
+/* Phone (<= 600 px, also the remote phone app): one small pill in the bottom corner above the nav bar, clear of the
+   composer; a tap opens the sheet with the runs and the pause button, a tap outside closes it. The bar itself takes no
+   taps: only the pill, the sheet and the backdrop do. z-index stays below dialogs/sheets (>= 20) but above page content. */
 @media (max-width: 600px) {
-  .ao-bar { inset: auto; inset-inline-end: 10px; inset-block-end: calc(84px + env(safe-area-inset-bottom, 0px)); display: block; padding: 0; background: none; border: 0; box-shadow: none; pointer-events: none; }
+  .ao-bar { inset: auto; inset-inline-end: 10px; inset-block-end: calc(76px + env(safe-area-inset-bottom, 0px)); display: block; padding: 0; background: none; border: 0; box-shadow: none; pointer-events: none; margin-inline: 0; width: auto; border-radius: 0; }
   .ao-pill { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 4px 14px; border-radius: 22px; background: #1d2a22; color: var(--fg, #fff); border: 1px solid var(--border); box-shadow: 0 2px 8px rgb(0 0 0 / 0.35); pointer-events: auto; position: relative; z-index: 2; }
   .ao-backdrop { display: block; position: fixed; inset: 0; background: transparent; border: 0; padding: 0; pointer-events: auto; z-index: 1; }
   .ao-list { display: none; }
