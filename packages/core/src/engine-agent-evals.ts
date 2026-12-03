@@ -152,7 +152,7 @@ export async function evalsMain(argv: string[]): Promise<number> {
     console.error("Usage: run.ts --model <model id> [--base http://127.0.0.1:8080/v1] [--agent materials|vfx|level] [--dir evals/agents]");
     return 2;
   }
-  const dir = arg("dir") ?? "evals/agents";
+  const dir = arg("dir") ?? new URL("../../apps/evals/", import.meta.url).pathname;
   const only = arg("agent");
   const registry = new ProviderRegistry();
   registry.registerFactory(openAICompatibleFactory);
