@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { PageRead } from "./travel/site-read.js";
 import type { AskJson } from "./tool-router.js";
-import { GeminiReader, GEMINI_HOME, chatPathOk, contentMatches, distinctiveWords, mixedConversations, probeView, reportOf, MENU_BUTTON, accountSeen, chatLinkRef, chatLoaded, firstUserMessage, logEntry, pageHash, findButton, type ReaderTab, MAX_PLAIN_PROBES_PER_RUN, MAX_PROBES_PER_RUN, addToWorkList, buildPrompt, outputRuleFrom, chatKind, cleanSettings, hasPrefix, latestAnswer, messageKind, newLines, parseChats, scheduleConfirmation, stillWriting, pickAsk, planFileText, scrub, signedOut, topLinks, type ReaderDeps } from "./gemini-reader.js";
+import { GeminiReader, GEMINI_HOME, chatPathOk, contentMatches, distinctiveWords, mixedConversations, probeView, reportOf, MENU_BUTTON, accountSeen, chatLinkRef, chatLoaded, firstUserMessage, logEntry, pageHash, findButton, type ReaderTab, MAX_PLAIN_PROBES_PER_RUN, MAX_PROBES_PER_RUN, addToWorkList, buildPrompt, deliveredSince, outputRuleFrom, chatKind, cleanSettings, hasPrefix, latestAnswer, messageKind, newLines, parseChats, scheduleConfirmation, stillWriting, pickAsk, planFileText, scrub, signedOut, topLinks, type ReaderDeps } from "./gemini-reader.js";
+import { submitEnding } from "./research-deep.js";
 
 const chatLink = (n: number, id: string, title: string) => `${n}: link "${title}" → https://gemini.google.com/app/${id}`;
 const home = (...chats: Array<[string, string]>): PageRead => ({ url: GEMINI_HOME, title: "Gemini", text: "", elements: chats.map(([id, t], i) => chatLink(i + 1, id, t)) });
@@ -216,7 +217,9 @@ test("gemini reader: the prompt generator counts up, titles follow the format an
     assert.deepEqual([a.id, b.id], [1, 2]);
     assert.equal(a.title, "KesherAI#1 How do others sync notes offline?");
     assert.equal(b.title, "KesherAI#2 plan");
-    assert.match(a.prompt, /^KesherAI#1 How do others sync notes offline\?\n\nResearch topic: How do others sync notes offline\?\n\nContext: KesherAI is[\s\S]*Output rule: Always end with a Tasks line\.$/);
+    assert.match(a.prompt, /^KesherAI#1 How do others sync notes offline\?\n\nResearch topic: How do others sync notes offline\?\n\nContext: KesherAI is[\s\S]*Output rule: Always end with a Tasks line\.\n\nDelivery \(do this last\):/);
+    assert.ok(a.prompt.endsWith(submitEnding([1])));
+    assert.ok(!b.prompt.includes("Delivery (do this last)"));
     assert.match(b.prompt, /docs\/WORK_LIST\.md[\s\S]*category/);
     await assert.rejects(s.reader.makePrompt({ topic: "  " }), /what to research/);
     // The counter is stored: a new reader on the same file goes on from it.
@@ -1030,4 +1033,15 @@ test("probe: answers busy at once while a run is going on", async () => {
   } finally {
     await rm(s.root, { recursive: true, force: true });
   }
+});
+
+test("gemini reader: a chat's copy of a report the connector already delivered is not saved again (the reader stays the backup)", () => {
+  // Delivered at 2000; the reader last read the chat at 1000: the new text is the same report.
+  assert.equal(deliveredSince({ connectorAt: 2000 }, 1000), true);
+  assert.equal(deliveredSince({ connectorAt: 2000 }, undefined), true);
+  // Read after the delivery: new text is a new answer (a repeating scheduled research) and is saved.
+  assert.equal(deliveredSince({ connectorAt: 2000 }, 3000), false);
+  // Never delivered through the connector: the reader saves it as before.
+  assert.equal(deliveredSince({}, 1000), false);
+  assert.equal(deliveredSince(undefined, undefined), false);
 });

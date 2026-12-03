@@ -10,7 +10,7 @@ import { askJson } from "./ask-json.js";
 import { sameTask } from "./research-tasks.js";
 import { categoryOrder, cleanRefill, openCategoryIds, cleanTopic, dayOf, NEXT_REF, nextTopicsPrompt, REFILL, REFILL_DEFAULTS, refillDue, refillPlan, skippedForResearch, workListResearch, type RefillCandidate, type RefillState, type TakenTopic } from "./research-refill.js";
 import { slugOf } from "./task-inbox.js";
-import { buildDeepPrompt, buildDeepSubmitPrompt, DEEP_BACKFILL_IDS, isDeepTopic } from "./research-deep.js";
+import { buildDeepPrompt, buildDeepSubmitPrompt, DEEP_BACKFILL_IDS, isDeepTopic, submitEnding } from "./research-deep.js";
 import { deleteHints, libraryEntry, nextPrompt, promptIdOf, promptStatus, reportParts, reportTasks, researchQueuePlan, withSchedule, type ChatRecord, type DeleteHint, type PromptStatus, type QueuePlanItem, type ReportLinks, type ReportTask } from "./research-status.js";
 import { isMegaChat, MAX_MEGA_CHATS, MEGA_MAX_TEXT, MEGA_TAIL, megaFromHere, megaPending, megaSegments, megaTail, megaText, newMegaSegments, nextMegaMemo, segmentText, type MegaMemo, type MegaSegment } from "./gemini-mega.js";
 import { batchIds, buildBatchPrompt, MAX_BATCH, splitBatch, splitBatchWithModel, type BatchItem } from "./research-batch.js";
@@ -157,6 +157,23 @@ export interface ResearchRequest {
   deep?: boolean;
   /** When it was last copied as part of a batch (research-batch.ts): "sent" until its section is read. */
   batchAt?: number;
+  /**
+   * When the KesherAI connector last delivered its report (ms). The reader stays the backup: text it finds in the
+   * chat after its last read and before this time is the same report, so it is not saved twice ({@link deliveredSince}).
+   */
+  connectorAt?: number;
+}
+
+/**
+ * Whether the connector delivered a prompt's report after the reader last looked at the chat (so the chat's new text
+ * is that same report, kept there only as a backup, and must not be saved again).
+ *
+ * @param req - The prompt the chat answers, if known.
+ * @param readAt - When the reader last read this chat (ms), if ever.
+ * @returns True when the reader should skip the chat's new text.
+ */
+export function deliveredSince(req: Pick<ResearchRequest, "connectorAt"> | undefined, readAt: number | undefined): boolean {
+  return req?.connectorAt !== undefined && (readAt === undefined || readAt < req.connectorAt);
 }
 
 /** One saved result, for the card. */
@@ -1080,7 +1097,7 @@ export function buildPrompt(p: { id: number; kind: "research" | "plan"; topic: s
   }
   const title = `KesherAI#${p.id} ${short}`;
   if (p.deep) return { title, prompt: buildDeepPrompt({ id: p.id, title, topic, context: KESHER_CONTEXT, rule }) };
-  return { title, prompt: `${title}\n\nResearch topic: ${topic}\n\nContext: ${KESHER_CONTEXT}\n\nOutput rule: ${rule}` };
+  return { title, prompt: `${title}\n\nResearch topic: ${topic}\n\nContext: ${KESHER_CONTEXT}\n\nOutput rule: ${rule}\n\n${submitEnding([p.id])}` };
 }
 
 /** What the reader needs from the rest of KesherAI. */
@@ -2170,6 +2187,13 @@ export class GeminiReader {
       if (!b.later) this.saved.chats[c.id] = { title: c.title, readAt: this.now(), hash, lines: fresh.lines };
       return b.made.length ? b.made.join("; ") : undefined;
     }
+    // Already delivered through the connector (the prompt's ending asks for that first): the chat only keeps a copy.
+    const ownId = promptIdOf(own) ?? promptIdOf(c.title);
+    if (deliveredSince(ownId !== undefined ? this.saved.requests[String(ownId)] : undefined, memo?.readAt)) {
+      this.saved.chats[c.id] = { title: c.title, readAt: this.now(), hash, lines: fresh.lines, ...(memo?.file ? { file: memo.file } : {}) };
+      this.note(c, "not saved: already submitted through the connector");
+      return undefined;
+    }
     const rh = hashText(strip(scrub(report)));
     if (!report || !contentMatches(own, report, this.saved.settings.prefix) || this.runReports.has(rh) || this.saved.reportHashes?.includes(rh)) {
       this.note(c, "not saved: content mismatch");
@@ -2261,8 +2285,12 @@ export class GeminiReader {
     const title = await this.saveResearch(scrub(sub.title), submissionText(sub), new AbortController().signal, { tasks, raw: sub.tasks.map((t): ReportTask => ({ size: t.size, title: scrub(t.task).slice(0, 300), check: scrub(t.done_check).slice(0, 300) })), links: sub.sources.slice(0, 5).map((x) => x.url), via: "connector", ...(sub.research_id ? { researchId: sub.research_id } : {}) });
     const file = this.saved.results.at(-1)?.file;
     // A research agent's report names its prompt by research_id too (even when Gemini changed the title).
-    const req = sub.research_id && /^\d{1,9}$/.test(sub.research_id) ? this.saved.requests[sub.research_id] : undefined;
+    // Else by the "KesherAI#<n>" its title starts with (the prompts' ending asks for that title).
+    const titleId = promptIdOf(sub.title);
+    const req = (sub.research_id && /^\d{1,9}$/.test(sub.research_id) ? this.saved.requests[sub.research_id] : undefined) ?? (titleId !== undefined ? this.saved.requests[String(titleId)] : undefined);
     if (req && req.status !== "done") Object.assign(req, { status: "done" as const, doneAt: this.now(), ...(file ? { file } : {}) });
+    // The reader stays the backup but does not save the chat's copy of this report again.
+    if (req) req.connectorAt = this.now();
     // A "what to research next" report: its tasks are the next research topics (the refill makes them prompts).
     if (req?.ref === NEXT_REF) {
       const r = this.refillState();
@@ -2674,6 +2702,8 @@ export class GeminiReader {
         continue;
       }
       handled.push(seg);
+      const segId = promptIdOf(seg.title);
+      if (deliveredSince(segId !== undefined ? this.saved.requests[String(segId)] : undefined, memo?.readAt)) continue;
       const rh = hashText(strip(scrub(seg.report)));
       if (seg.report.length < MIN_TEXT || !contentMatches(seg.title, seg.report, s.prefix) || this.runReports.has(rh) || this.saved.reportHashes?.includes(rh)) {
         this.d.log?.("a standing chat's segment did not match its own prompt (or repeated another report): not saved");

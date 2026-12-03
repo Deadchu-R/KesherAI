@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { submitEnding } from "./research-deep.js";
 import { BATCH_END, batchIds, buildBatchPrompt, chunkLines, splitBatch, splitBatchWithModel, type BatchItem } from "./research-batch.js";
 import type { AskJson } from "./tool-router.js";
 
@@ -18,7 +19,8 @@ test("research batch: the prompt names every id, asks for exact headings in orde
   assert.match(p, /kesher_submit_research with the report/);
   assert.match(p, /one call per section/);
   assert.match(p, /"Language and weight"/);
-  assert.ok(p.trimEnd().endsWith(`End the whole answer with this line alone: ${BATCH_END}`));
+  assert.match(p, new RegExp(`After the last section write this line alone: ${BATCH_END}\\n\\nDelivery`));
+  assert.ok(p.endsWith(submitEnding([3, 5, 7])));
   assert.deepEqual(batchIds(p), [3, 5, 7]);
   assert.deepEqual(batchIds(`Schedule this task: run it once at 21:00 (Israel time).\n${p}`), [3, 5, 7]);
   assert.equal(batchIds("KesherAI#3 Voice mode\nResearch topic: batch processing"), undefined);

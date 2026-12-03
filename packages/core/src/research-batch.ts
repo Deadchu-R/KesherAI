@@ -10,6 +10,7 @@
  * Pure except {@link splitBatchWithModel}, which takes its model call.
  */
 import { askJson } from "./ask-json.js";
+import { submitEnding } from "./research-deep.js";
 import type { AskJson } from "./tool-router.js";
 
 /** The line that ends a whole batch answer. */
@@ -68,7 +69,9 @@ export function buildBatchPrompt(items: readonly BatchItem[], o: { prefix: strin
     `Each section is a complete report on its own and ends with its "Language and weight" part and its task list, one task per line: "S — task — How to check it is done: …" (S, M or L).`,
     `Output rule for every section: ${o.rule.trim()}`,
     "If the output rule asks you to call kesher_submit_research, make one call per section (with that section's title), not one for the whole batch.",
-    `End the whole answer with this line alone: ${BATCH_END}`,
+    `After the last section write this line alone: ${BATCH_END}`,
+    "",
+    submitEnding(list.map((i) => i.id)),
   ].join("\n");
 }
 
