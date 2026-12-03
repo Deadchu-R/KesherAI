@@ -129,6 +129,17 @@ export interface TaskChatAnswer {
   lead?: TaskChatLead;
 }
 
+/** Why the lead's priority guess says "important" or "noise" — a key the card translates, never a sentence. */
+export type LeadEstimateWhy = "security" | "big" | "work-list" | "board" | "defect" | "small" | "new";
+
+/** The lead's guess on one proposal: how big it is (S/M/L) and whether it matters right now. See `leadEstimate`. */
+export interface LeadEstimate {
+  size: "S" | "M" | "L";
+  priority: "important" | "noise";
+  /** Which rule decided the priority (the card shows its own words). */
+  why: LeadEstimateWhy;
+}
+
 /** The lead chat's routing note on an answer: the route, the worker that was called and where to see its task or run. */
 export interface TaskChatLead {
   route: string;
@@ -136,6 +147,8 @@ export interface TaskChatLead {
   worker: string;
   /** A page of the app (`#/task-inbox`…) where the task or run shows. */
   link?: string;
+  /** On a proposal: the size and priority guessed from the live board and work list (leadEstimate, no model). */
+  estimate?: LeadEstimate;
 }
 
 /** One row of the action log (every applied change, kept 24 hours so it can be undone). */
