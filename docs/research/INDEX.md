@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261203-61 | Gemini research: תמיכה מלאה בניהול גרסאות ופרויקטים ב־KesherAI | [r-20261203-61.md](r-20261203-61.md) |
 | r-20261203-07 | Gemini research: How to build a proper design-catalog… | [r-20261203-07.md](r-20261203-07.md) |
 | r-20261203-57 | Gemini research: What to research next (round 3, 3 Dec):… | [r-20261203-57.md](r-20261203-57.md) |
 | r-20261203-56 | Gemini research: Light/heavy GPU profile switching for a local AI app sharing an RTX 3090 | [r-20261203-56.md](r-20261203-56.md) |
