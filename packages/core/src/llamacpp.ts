@@ -851,21 +851,22 @@ export class LlamaEngine {
    * The arguments llama-server gets: the config's, plus `--jinja` (needed
    * for tool calling), slots for chats answered at the same time, and a
    * context that gives each of them room (32k for one, 16k more per extra
-   * chat, kept at 8 bits) unless the config sets its own.
+   * chat, kept at 4 bits), flash attention on, and the batch sizes from the research — all within one 21 GB
+   * ceiling for the card, unless the config sets any of it itself.
    *
    * @param extra - Arguments from the config.
    * @param withJinja - Whether to add `--jinja`.
    * @param parallel - Chats answered at once.
    * @param fits - Whether the build fits the model to memory by itself (see gpuArgs).
-   * @param fitTargetMiB - Graphics memory to leave free when fitting (default 2 GB; see setFitTarget).
-   * @param kvType - The context memory's type (default 8 bits; see setKvType).
+   * @param fitTargetMiB - Graphics memory to leave free when fitting (default 2.5 GB; see setFitTarget).
+   * @param kvType - The context memory's type (default 4 bits; see setKvType).
    * @returns The full argument list besides model, host and port.
    */
-  static serverArgs(extra: string[], withJinja = true, parallel = 1, fits = false, fitTargetMiB = 2048, kvType: "f16" | "q8_0" | "q4_0" = "q8_0"): string[] {
+  static serverArgs(extra: string[], withJinja = true, parallel = 1, fits = false, fitTargetMiB = 2560, kvType: "f16" | "q8_0" | "q4_0" = "q4_0"): string[] {
     const args = [...extra];
     if (withJinja && !args.includes("--jinja")) args.push("--jinja");
     const own = args.some((a) => a === "-np" || a === "--parallel");
-    if (parallel > 1 && !own) args.push("-np", String(parallel));
+    if (!own) args.push("-np", String(parallel));
     if (!args.some((a) => a === "-c" || a === "--ctx-size")) {
       // Builds that fit: no -c, so llama.cpp starts from the model's own context and shrinks it only as far as the
       // free memory needs, before it moves any layer off the GPU (common/fit.cpp: step 2, then step 3). Models whose
@@ -880,6 +881,13 @@ export class LlamaEngine {
     }
     // The context's memory at 8 bits (half of the default 16), so the bigger context fits next to the model.
     if (!args.some((a) => a.startsWith("--cache-type") || a === "-ctk" || a === "-ctv")) args.push("--cache-type-k", kvType, "--cache-type-v", kvType);
+    // Flash attention on: a quantized V cache only runs on the flash-attention path (llama.cpp forces it on anyway
+    // when -ctv is quantized), and on Ampere it is what stops the compute buffer from growing with the context.
+    if (!args.some((a) => a === "-fa" || a === "--flash-attn")) args.push("-fa", "on");
+    // The batch sizes named (the research's values for this card; llama.cpp's own defaults), so the flags are on the
+    // command line — a config that wants others still can set them.
+    if (!args.some((a) => a === "-b" || a === "--batch-size")) args.push("-b", "2048");
+    if (!args.some((a) => a === "-ub" || a === "--ubatch-size")) args.push("-ub", "512");
     return args;
   }
 
