@@ -1240,6 +1240,9 @@ The 29.11 scan already covered 9c04349..6b276393; this one read 6b276393..origin
 
 - ⬜ 30.11 from ~08:00: Antigravity is free again (Roee, 29.11 21:12) — hand it the big tasks waiting for it, starting at 08:00.
 
+### Cloudflare hub: avoid the 100k row-write limit (X-24, part of X-23)
+- ✅ (03.12) Batched audit flush (`apps/hub/src/audit-batch.ts`): audit rows buffered in memory and flushed at most once per 60 s instead of one SQL INSERT per event; drops remaining rows silently when storage refuses (daily quota exhausted). Wired into `Hub.audit()` so every relay, sign-in and connector audit goes through the batcher. Test in `audit-batch.test.ts` (4 cases: buffer+flush, single schedule, storage-refusal drop, no-op empty flush). Presence was already paced in memory (`WRITE_PACE.lastSeenMs` 15 min, `live` map); agent events already use an in-memory ring (`agentRing`). Typecheck and lint pass.
+
 ### Engine agents on a real Unity project (PC, 29.11 night, Unity 6000.6.8f1, test chat e7d85517)
 ✅ Done end to end by KesherAI with the local model: new project KesherEngineTest, RotateCube.cs, compile with no errors, scene saved, Scene view screenshot sent as a card, Unity closed. Took ~30 min and 110 tool calls: run_command 55, unity_status 29 (polling), computer_wait 14, the specialised tools almost unused (unity_scene 1, write_file 1).
 - ✅ E1 `unity_create_project` tool (Editor CLI -createProject, template choice incl. URP when the template exists) instead of hand-made commands.
