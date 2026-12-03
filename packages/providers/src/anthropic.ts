@@ -9,8 +9,76 @@ import type {
 } from "./provider.js";
 import { parseToolArguments } from "./tool-args.js";
 import { fetchOk, readSSE } from "./sse.js";
+import { CacheTtl } from "./cache-ttl.js";
 
 const API_VERSION = "2023-06-01";
+
+/** One usage reading handed to the telemetry hook (task r-20261203-35): who asked, the Anthropic usage fields, the tokens. */
+export interface UsageTelemetry {
+  /** Who asked: the slot's kind (`main` / `helper` / `other`). */
+  surface: string;
+  /** The Anthropic usage fields exactly as they came back. */
+  usage: Record<string, unknown>;
+  /** The token count (`input_tokens`). */
+  tokens: number;
+}
+
+let telemetryHook: ((e: UsageTelemetry) => void) | undefined;
+
+/**
+ * Registers the hook called after every `count_tokens` call and every real Messages answer, with the full
+ * Anthropic usage fields — core wires this to the `telemetry` SQLite table. Pass `undefined` to remove it.
+ *
+ * @param fn - The hook, or nothing.
+ */
+export function onUsageTelemetry(fn: ((e: UsageTelemetry) => void) | undefined): void {
+  telemetryHook = fn;
+}
+
+/** Payloads at least this big (rough tokens, from the body's length) get the free `count_tokens` preflight. */
+const PREFLIGHT_TOKENS = 10_000;
+
+/** Rough tokens for a JSON body: about four characters a token, the same rule the rest of KesherAI estimates with. */
+const roughTokens = (bodyText: string): number => Math.ceil(bodyText.length / 4);
+
+/** A clear, actionable message for the two statuses that mean "this key will never run this call". */
+function authMessage(status: number): string {
+  return status === 401
+    ? "Anthropic API key rejected (401). Check the key in Settings → Providers."
+    : "The Anthropic account cannot use this model (403): check the plan, the model access and the credit balance in Settings → Providers.";
+}
+
+/**
+ * The free `count_tokens` preflight (task r-20261203-35): before a heavy request is sent, ask Anthropic how big
+ * it really is — counting costs nothing, and a dead key answers here at once instead of streaming the same input
+ * tokens for 30–90 seconds before failing. The counted size also goes to the telemetry hook.
+ *
+ * @param baseUrl - The Anthropic base URL (`…/v1`).
+ * @param headers - The request headers (`x-api-key`, version, content type).
+ * @param bodyText - The exact JSON body that would be sent.
+ * @param signal - An abort signal shared with the real call (optional).
+ * @returns A message to throw when the key cannot run the call (401/403), otherwise nothing.
+ */
+async function streamPreflightError(
+  baseUrl: string,
+  headers: Record<string, string>,
+  bodyText: string,
+  signal?: AbortSignal,
+): Promise<string | undefined> {
+  if (roughTokens(bodyText) < PREFLIGHT_TOKENS) return undefined;
+  let counted: number | undefined;
+  try {
+    const res = await fetch(`${baseUrl}/messages/count_tokens`, { method: "POST", headers, signal, body: bodyText });
+    if (res.status === 401 || res.status === 403) return authMessage(res.status);
+    if (!res.ok) return undefined;
+    const json = (await res.json()) as { input_tokens?: number };
+    counted = typeof json.input_tokens === "number" ? json.input_tokens : undefined;
+  } catch {
+    return undefined; // never block the real call on the check itself
+  }
+  if (counted !== undefined) telemetryHook?.({ surface: "preflight", usage: { input_tokens: counted }, tokens: counted });
+  return undefined;
+}
 
 /**
  * Provider for Anthropic's Messages API (Claude models).
@@ -83,18 +151,21 @@ export class AnthropicProvider implements Provider {
       .filter((m) => m.role === "user" || m.role === "assistant")
       .map((m) => ({ role: m.role, content: m.content }));
 
+    const bodyText = JSON.stringify({
+      model: request.providerModelId,
+      max_tokens: request.maxTokens ?? this.defaultMaxTokens,
+      temperature: request.temperature,
+      ...(system ? { system } : {}),
+      messages,
+      stream: true,
+    });
+    const authError = await streamPreflightError(this.baseUrl, this.headers, bodyText, signal);
+    if (authError) throw new Error(authError);
     const res = await fetchOk(`${this.baseUrl}/messages`, {
       method: "POST",
       headers: this.headers,
       signal,
-      body: JSON.stringify({
-        model: request.providerModelId,
-        max_tokens: request.maxTokens ?? this.defaultMaxTokens,
-        temperature: request.temperature,
-        ...(system ? { system } : {}),
-        messages,
-        stream: true,
-      }),
+      body: bodyText,
     });
     if (!res.body) throw new Error("Empty response body");
 
@@ -130,21 +201,24 @@ export class AnthropicProvider implements Provider {
     const { system, messages, tools } = this.promptCache
       ? addCacheBreakpoints(converted.systemParts, converted.messages, plainTools)
       : { system: converted.system, messages: converted.messages, tools: plainTools };
+    const bodyText = JSON.stringify({
+      model: request.providerModelId,
+      max_tokens: request.maxTokens ?? Math.max(this.defaultMaxTokens, 8192),
+      temperature: request.temperature,
+      // Claude takes temperature or top_p, not both; stop texts are its stop_sequences.
+      ...("stop" in request && request.stop?.length ? { stop_sequences: request.stop } : {}),
+      ...(system.length > 0 ? { system } : {}),
+      messages,
+      ...(tools.length > 0 ? { tools } : {}),
+      stream: true,
+    });
+    const authError = await streamPreflightError(this.baseUrl, this.headers, bodyText, signal);
+    if (authError) throw new Error(authError);
     const res = await fetchOk(`${this.baseUrl}/messages`, {
       method: "POST",
       headers: this.headers,
       signal,
-      body: JSON.stringify({
-        model: request.providerModelId,
-        max_tokens: request.maxTokens ?? Math.max(this.defaultMaxTokens, 8192),
-        temperature: request.temperature,
-        // Claude takes temperature or top_p, not both; stop texts are its stop_sequences.
-        ...("stop" in request && request.stop?.length ? { stop_sequences: request.stop } : {}),
-        ...(system.length > 0 ? { system } : {}),
-        messages,
-        ...(tools.length > 0 ? { tools } : {}),
-        stream: true,
-      }),
+      body: bodyText,
     });
     if (!res.body) throw new Error("Empty response body");
 
@@ -179,7 +253,18 @@ export class AnthropicProvider implements Provider {
     const toolCalls: ToolCall[] = [...blocks.entries()]
       .sort(([a], [b]) => a - b)
       .map(([, b]) => ({ id: b.id, name: b.name, arguments: parseToolArguments(b.json) }));
-    return { text, toolCalls, usage: usage.result() };
+    const result = usage.result();
+    telemetryHook?.({
+      surface: request.slotKind ?? "other",
+      usage: {
+        input_tokens: result.inputTokens,
+        output_tokens: result.outputTokens,
+        cache_read_input_tokens: result.cachedTokens,
+        cache_creation_input_tokens: result.cacheWriteTokens,
+      },
+      tokens: result.inputTokens ?? 0,
+    });
+    return { text, toolCalls, usage: result };
   }
 }
 

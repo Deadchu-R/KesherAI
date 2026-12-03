@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { countTokensOf, TelemetryDb } from "./telemetry-db.js";
+
+test("the telemetry table has surface, usage and tokens, and count_tokens results land in it", () => {
+  let at = 1_000;
+  const db = new TelemetryDb(":memory:", () => at);
+  // A count_tokens answer as Anthropic sends it: the usage fields, and the count in input_tokens.
+  db.logCountTokens("main", { input_tokens: 12_345, model: "claude-x" });
+  at = 2_000;
+  db.logCountTokens("api", { input_tokens: 900, cache_read_input_tokens: 700 });
+
+  const all = db.rows();
+  assert.equal(all.length, 2);
+  assert.deepEqual(all[0]!.surface, "api");
+  assert.equal(all[0]!.tokens, 900);
+  assert.equal(all[0]!.usage.cache_read_input_tokens, 700);
+  assert.equal(all[0]!.at, 2_000);
+
+  // Per surface: only the main chat's rows.
+  const main = db.rows("main");
+  assert.equal(main.length, 1);
+  assert.equal(main[0]!.tokens, 12_345);
+  db.close();
+});
+
+test("countTokensOf reads input_tokens and log stores every usage field as JSON", () => {
+  assert.equal(countTokensOf({ input_tokens: 42 }), 42);
+  assert.equal(countTokensOf({}), 0);
+
+  const db = new TelemetryDb(":memory:");
+  const usage = {
+    input_tokens: 10,
+    output_tokens: 0,
+    cache_creation_input_tokens: 900,
+    cache_read_input_tokens: 3_000,
+    cache_creation: { ephemeral_5m_input_tokens: 900, ephemeral_1h_input_tokens: 0 },
+    service_tier: "standard",
+  };
+  db.log("helper", usage);
+  const [row] = db.rows("helper");
+  assert.deepEqual(row!.usage, usage);
+  assert.equal(row!.tokens, 10);
+  db.close();
+});
+
+test("a failed telemetry write never throws", () => {
+  const db = new TelemetryDb(":memory:");
+  db.close();
+  // After close the write fails; it must be swallowed, not thrown at the caller.
+  assert.doesNotThrow(() => db.log("main", { input_tokens: 1 }));
+});
