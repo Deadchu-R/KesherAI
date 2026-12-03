@@ -1,0 +1,17 @@
+// Bilingual engine agent evals: level design (Hebrew/English). One job per line.
+{"id":"lvl-he-1","agent":"level","engine":"unity","job":"חסום זירת קרב קטנה עם קירות ורצפה על רשת 4x4","expect":{"calls":["unity_blockout"],"forbid":["unity_vfx","unity_create_pbr_material"]}}
+{"id":"lvl-he-2","agent":"level","engine":"unreal","job":"חסום מסדרון עם דלתות בשני הצדדים","expect":{"calls":["unreal_blockout"],"forbid":["unreal_vfx","unreal_apply_material"]}}
+{"id":"lvl-he-3","agent":"level","engine":"godot","job":"צור שלב פלטפורמה פשוט עם פלטפורמות ומטבעות","expect":{"calls":["godot_edit"]}}
+{"id":"lvl-he-4","agent":"level","engine":"unity","job":"מקם 20 ארגזים מפוזרים באזור המחסן","expect":{"calls":["unity_blockout"],"forbid":["unity_vfx","unity_create_pbr_material"]}}
+{"id":"lvl-he-5","agent":"level","engine":"unreal","job":"מקם נקודות הופעת אויבים לאורך מסלול הסיור","expect":{"calls":["unreal_blockout"],"forbid":["unreal_vfx","unreal_apply_material"]}}
+{"id":"lvl-he-6","agent":"level","engine":"unity","job":"הוסף רמפה שמובילה לקומה השנייה","expect":{"calls":["unity_blockout"],"forbid":["unity_vfx","unity_create_pbr_material"]}}
+{"id":"lvl-he-7","agent":"level","engine":"unreal","job":"הוסף אובייקטי מחסה באזור הקרב","expect":{"calls":["unreal_blockout"],"forbid":["unreal_vfx","unreal_apply_material"]}}
+{"id":"lvl-he-8","agent":"level","engine":"unity","job":"פזר עצים סביב הכרית ביער","expect":{"calls":["unity_blockout"],"forbid":["unity_vfx","unity_create_pbr_material"]}}
+{"id":"lvl-en-1","agent":"level","engine":"unity","job":"Block out a small arena with walls and a floor on a 4x4 grid","expect":{"calls":["unity_blockout"],"forbid":["unity_vfx","unity_create_pbr_material"]}}
+{"id":"lvl-en-2","agent":"level","engine":"unreal","job":"Block out a corridor with doors on both sides","expect":{"calls":["unreal_blockout"],"forbid":["unreal_vfx","unreal_apply_material"]}}
+{"id":"lvl-en-3","agent":"level","engine":"godot","job":"Create a simple platformer level with platforms and coins","expect":{"calls":["godot_edit"]}}
+{"id":"lvl-en-4","agent":"level","engine":"unity","job":"Place 20 crates scattered in the warehouse area","expect":{"calls":["unity_blockout"],"forbid":["unity_vfx","unity_create_pbr_material"]}}
+{"id":"lvl-en-5","agent":"level","engine":"unreal","job":"Place enemy spawn points along the patrol path","expect":{"calls":["unreal_blockout"],"forbid":["unreal_vfx","unreal_apply_material"]}}
+{"id":"lvl-en-6","agent":"level","engine":"unity","job":"Add a ramp leading up to the second floor","expect":{"calls":["unity_blockout"],"forbid":["unity_vfx","unity_create_pbr_material"]}}
+{"id":"lvl-en-7","agent":"level","engine":"unreal","job":"Add cover objects in the combat zone","expect":{"calls":["unreal_blockout"],"forbid":["unreal_vfx","unreal_apply_material"]}}
+{"id":"lvl-en-8","agent":"level","engine":"unity","job":"Scatter trees around the forest clearing","expect":{"calls":["unity_blockout"],"forbid":["unity_vfx","unity_create_pbr_material"]}}

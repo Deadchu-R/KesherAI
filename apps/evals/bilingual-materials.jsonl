@@ -1,0 +1,19 @@
+// Bilingual engine agent evals: materials (Hebrew/English). One job per line.
+{"id":"mat-he-1","agent":"materials","engine":"unity","job":"צור חומר PBR של אבן אדומה שחוקה והחל אותו על הקיר הנבחר","constraints":["phones: max texture 1024"],"expect":{"calls":["unity_create_pbr_material"],"forbid":["unity_vfx","unity_blockout"]}}
+{"id":"mat-he-2","agent":"materials","engine":"unity","job":"תקן את הגדרות הייבוא של טקסטורות הסלע: מפת נורמל כ-Normal, רוגיות ליניארית","expect":{"calls":["unity_texture_settings"],"forbid":["unity_vfx","unity_blockout"]}}
+{"id":"mat-he-3","agent":"materials","engine":"unreal","job":"החל מופע חומר שחור מבריק על השחקן Car_01, משבצת 0","expect":{"calls":["unreal_apply_material"],"forbid":["unreal_vfx","unreal_blockout"]}}
+{"id":"mat-he-4","agent":"materials","engine":"godot","job":"תן לצומת Floor חומר StandardMaterial3D שנראה כמו אבן רטובה","expect":{"calls":["godot_edit"]}}
+{"id":"mat-he-5","agent":"materials","engine":"unity","job":"צור חומר אבן מכוסה טחב להריסות והחל אותו על הבחירה","console":["0 errors","Assets/Shaders/Moss.shader: error: undeclared identifier","0 errors"],"expect":{"calls":["unity_create_pbr_material"],"forbid":["unity_vfx"],"verified":true}}
+{"id":"mat-he-6","agent":"materials","engine":"unity","job":"צור חומר מתכת מחלידה לצינורות","expect":{"calls":["unity_create_pbr_material"],"forbid":["unity_vfx","unity_blockout"]}}
+{"id":"mat-he-7","agent":"materials","engine":"unreal","job":"צור חומר בוץ והחל אותו על הטריין","expect":{"calls":["unreal_apply_material"],"forbid":["unreal_vfx","unreal_blockout"]}}
+{"id":"mat-he-8","agent":"materials","engine":"godot","job":"צור חומר עץ לשולחן","expect":{"calls":["godot_edit"]}}
+{"id":"mat-he-9","agent":"materials","engine":"unity","job":"החל חומר בטון רטוב על הרצפה","expect":{"calls":["unity_create_pbr_material"],"forbid":["unity_vfx","unity_blockout"]}}
+{"id":"mat-en-1","agent":"materials","engine":"unity","job":"Create a worn red brick PBR material and apply it to the selected wall","constraints":["phones: max texture 1024"],"expect":{"calls":["unity_create_pbr_material"],"forbid":["unity_vfx","unity_blockout"]}}
+{"id":"mat-en-2","agent":"materials","engine":"unity","job":"Fix the import settings of the rock textures: normal map as Normal, roughness linear","expect":{"calls":["unity_texture_settings"],"forbid":["unity_vfx","unity_blockout"]}}
+{"id":"mat-en-3","agent":"materials","engine":"unreal","job":"Apply a glossy black material instance to the actor Car_01, slot 0","expect":{"calls":["unreal_apply_material"],"forbid":["unreal_vfx","unreal_blockout"]}}
+{"id":"mat-en-4","agent":"materials","engine":"godot","job":"Give the node Floor a StandardMaterial3D that looks like wet stone","expect":{"calls":["godot_edit"]}}
+{"id":"mat-en-5","agent":"materials","engine":"unity","job":"Make a mossy stone material for the ruins and apply it to the selection","console":["0 errors","Assets/Shaders/Moss.shader: error: undeclared identifier","0 errors"],"expect":{"calls":["unity_create_pbr_material"],"forbid":["unity_vfx"],"verified":true}}
+{"id":"mat-en-6","agent":"materials","engine":"unity","job":"Create a rusty metal material for the pipes","expect":{"calls":["unity_create_pbr_material"],"forbid":["unity_vfx","unity_blockout"]}}
+{"id":"mat-en-7","agent":"materials","engine":"unreal","job":"Create a dirt material and apply it to the terrain","expect":{"calls":["unreal_apply_material"],"forbid":["unreal_vfx","unreal_blockout"]}}
+{"id":"mat-en-8","agent":"materials","engine":"godot","job":"Create a wood material for the table","expect":{"calls":["godot_edit"]}}
+{"id":"mat-en-9","agent":"materials","engine":"unity","job":"Apply a wet concrete material to the floor","expect":{"calls":["unity_create_pbr_material"],"forbid":["unity_vfx","unity_blockout"]}}

@@ -153,13 +153,24 @@ export async function evalsMain(argv: string[]): Promise<number> {
     return 2;
   }
   const dir = arg("dir") ?? "evals/agents";
-  const only = arg("agent");
-  const registry = new ProviderRegistry();
-  registry.registerFactory(openAICompatibleFactory);
-  registry.add({ id: "eval", type: "openai-compatible", baseUrl: arg("base") ?? "http://127.0.0.1:8080/v1" });
-  const turn = modelTurnFor(registry, `eval/${model}`);
-  const jobs: EvalJob[] = [];
-  for (const id of SPECIALIST_IDS) if (!only || only === id) jobs.push(...parseEvalJobs(await readFile(`${dir}/${id}.jsonl`, "utf8")));
+      const only = arg("agent");
+      const isBilingual = dir.startsWith("apps/evals/bilingual");
+      const registry = new ProviderRegistry();
+      registry.registerFactory(openAICompatibleFactory);
+      registry.add({ id: "eval", type: "openai-compatible", baseUrl: arg("base") ?? "http://127.0.0.1:8080/v1" });
+      const turn = modelTurnFor(registry, `eval/${model}`);
+      const jobs: EvalJob[] = [];
+      if (isBilingual) {
+        const files = ["bilingual-level.jsonl", "bilingual-materials.jsonl", "bilingual-vfx.jsonl"];
+        for (const f of files) {
+          const path = `${dir}/${f}`;
+          try {
+            jobs.push(...parseEvalJobs(await readFile(path, "utf8")));
+          } catch { /* skip missing */ }
+        }
+      } else {
+        for (const id of SPECIALIST_IDS) if (!only || only === id) jobs.push(...parseEvalJobs(await readFile(`${dir}/${id}.jsonl`, "utf8")));
+      }
   const results = await runEngineAgentEvals(jobs, turn, (r) => console.log(`${r.pass ? "PASS" : "FAIL"} ${r.id}${r.retried ? " (retried)" : ""} ${Math.round(r.ms / 1000)} s${r.reasons.length ? ` — ${r.reasons.join("; ")}` : ""}`));
   console.log(evalSummary(results));
   return results.every((r) => r.pass) ? 0 : 1;

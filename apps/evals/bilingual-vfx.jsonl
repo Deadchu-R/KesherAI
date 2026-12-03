@@ -1,0 +1,17 @@
+// Bilingual engine agent evals: VFX (Hebrew/English). One job per line.
+{"id":"vfx-he-1","agent":"vfx","engine":"unity","job":"צור אפקט חלקיקים של אש באובייקט המדורה","expect":{"calls":["unity_vfx"],"forbid":["unity_create_pbr_material","unity_blockout"]}}
+{"id":"vfx-he-2","agent":"vfx","engine":"unity","job":"הוסף עשן שעולה מהארובה","expect":{"calls":["unity_vfx"],"forbid":["unity_create_pbr_material","unity_blockout"]}}
+{"id":"vfx-he-3","agent":"vfx","engine":"unreal","job":"צור אפקט פיצוץ Niagara בחבית","expect":{"calls":["unreal_vfx"],"forbid":["unreal_apply_material","unreal_blockout"]}}
+{"id":"vfx-he-4","agent":"vfx","engine":"godot","job":"הוסף שביל חלקיקים אחרי הקליע","expect":{"calls":["godot_edit"]}}
+{"id":"vfx-he-5","agent":"vfx","engine":"unity","job":"הוסף זוהר קסום סביב מטה הקוסם","expect":{"calls":["unity_vfx"],"forbid":["unity_create_pbr_material","unity_blockout"]}}
+{"id":"vfx-he-6","agent":"vfx","engine":"unreal","job":"הוסף חלקיקי גשם על הסצנה","expect":{"calls":["unreal_vfx"],"forbid":["unreal_apply_material","unreal_blockout"]}}
+{"id":"vfx-he-7","agent":"vfx","engine":"unity","job":"צור ניצוצות כשהחרב פוגעת במגן","expect":{"calls":["unity_vfx"],"forbid":["unity_create_pbr_material","unity_blockout"]}}
+{"id":"vfx-he-8","agent":"vfx","engine":"unreal","job":"צור חלקיקי אבק מרחפים בקרני האור","expect":{"calls":["unreal_vfx"],"forbid":["unreal_apply_material","unreal_blockout"]}}
+{"id":"vfx-en-1","agent":"vfx","engine":"unity","job":"Create a fire particle effect at the campfire object","expect":{"calls":["unity_vfx"],"forbid":["unity_create_pbr_material","unity_blockout"]}}
+{"id":"vfx-en-2","agent":"vfx","engine":"unity","job":"Add smoke rising from the chimney","expect":{"calls":["unity_vfx"],"forbid":["unity_create_pbr_material","unity_blockout"]}}
+{"id":"vfx-en-3","agent":"vfx","engine":"unreal","job":"Create an explosion Niagara effect at the barrel","expect":{"calls":["unreal_vfx"],"forbid":["unreal_apply_material","unreal_blockout"]}}
+{"id":"vfx-en-4","agent":"vfx","engine":"godot","job":"Add a particle trail behind the projectile","expect":{"calls":["godot_edit"]}}
+{"id":"vfx-en-5","agent":"vfx","engine":"unity","job":"Add magic glow around the wizard's staff","expect":{"calls":["unity_vfx"],"forbid":["unity_create_pbr_material","unity_blockout"]}}
+{"id":"vfx-en-6","agent":"vfx","engine":"unreal","job":"Add rain particles over the scene","expect":{"calls":["unreal_vfx"],"forbid":["unreal_apply_material","unreal_blockout"]}}
+{"id":"vfx-en-7","agent":"vfx","engine":"unity","job":"Create sparks when the sword hits the shield","expect":{"calls":["unity_vfx"],"forbid":["unity_create_pbr_material","unity_blockout"]}}
+{"id":"vfx-en-8","agent":"vfx","engine":"unreal","job":"Create dust motes floating in the light beams","expect":{"calls":["unreal_vfx"],"forbid":["unreal_apply_material","unreal_blockout"]}}
