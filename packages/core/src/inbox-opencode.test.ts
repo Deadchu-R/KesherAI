@@ -1,13 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { KNOWN_MODELS, RELAY_PIN, isFreeOpencodeModel, OPENCODE_DEFAULTS, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder } from "@kesher/shared";
 import { inboxSnapshot } from "./agent-activity.js";
 import { UsageLog } from "./usage-log.js";
-import { OPENCODE_LIMIT_MS, TaskInbox, type RunCmd, type TaskInboxDeps } from "./inbox-runner.js";
+import { OPENCODE_LIMIT_MS, type TaskInboxDeps } from "./inbox-runner.js";
+import { TASK, agyStartCount, fakeCoder, guardedCoder, inboxFor, setup, sh, syncAndRun } from "./inbox-test-kit.js";
 import { taskSize } from "./task-inbox.js";
 
 /**
@@ -15,116 +14,6 @@ import { taskSize } from "./task-inbox.js";
  * its daily cap, the 429 back-off and "no key, not used". A local bare repo and a fake coder stand in for GitHub and
  * the code chat.
  */
-
-const gitConfig = join(mkdtempSync(join(tmpdir(), "kesher-gitcfg-")), "gitconfig");
-writeFileSync(gitConfig, "[user]\n\tname = Someone Real\n\temail = someone.real@example.com\n[init]\n\tdefaultBranch = main\n");
-const git: RunCmd = async (cwd, args) => {
-  const r = spawnSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_TERMINAL_PROMPT: "0", GIT_CONFIG_GLOBAL: gitConfig, GIT_CONFIG_NOSYSTEM: "1" } });
-  return { code: r.status ?? -1, out: `${r.stdout ?? ""}${r.stderr ?? ""}` };
-};
-const sh = async (cwd: string, ...args: string[]) => {
-  const r = await git(cwd, args);
-  assert.equal(r.code, 0, `git ${args.join(" ")}: ${r.out}`);
-  return r.out.trim();
-};
-
-/** A task file: `extra` frontmatter lines after the standard ones. */
-const TASK = (id: string, executor: string, extra = "") => `---
-id: ${id}
-title: Add a clear button ${id}
-executor: ${executor}
-risk: medium
-allowed_paths: [apps/**]
-check: git status
-max_files: 5
-${extra}---
-
-## Goal
-Add a "Clear all" button.
-
-## Acceptance
-The button empties the list.
-`;
-
-/** A project with an origin, tasks on its inbox branch and (optionally) a research report on main. */
-async function setup(tasks: Record<string, string>, report?: string) {
-  const root = mkdtempSync(join(tmpdir(), "kesher-ocgo-"));
-  const origin = join(root, "origin.git");
-  const repo = join(root, "repo");
-  await sh(root, "init", "--quiet", "--bare", "-b", "main", origin);
-  await sh(root, "clone", "--quiet", origin, repo);
-  await sh(repo, "checkout", "-q", "-b", "main");
-  mkdirSync(join(repo, "apps"), { recursive: true });
-  writeFileSync(join(repo, "apps", "a.ts"), "export const a = 1;\n");
-  if (report) {
-    mkdirSync(join(repo, "docs", "research"), { recursive: true });
-    writeFileSync(join(repo, "docs", "research", "r1.md"), report);
-  }
-  await sh(repo, "add", "-A");
-  await sh(repo, "commit", "-q", "-m", "init");
-  await sh(repo, "push", "-q", "origin", "main");
-  const claude = join(root, "claude");
-  await sh(root, "clone", "--quiet", origin, claude);
-  await sh(claude, "checkout", "-q", "--orphan", "kesher-inbox");
-  await sh(claude, "rm", "-rfq", ".");
-  mkdirSync(join(claude, "tasks"), { recursive: true });
-  writeFileSync(join(claude, "tasks", "README.md"), "inbox\n");
-  for (const [id, text] of Object.entries(tasks)) writeFileSync(join(claude, "tasks", `${id}.md`), text);
-  await sh(claude, "add", "-A");
-  await sh(claude, "commit", "-q", "-m", "tasks");
-  await sh(claude, "push", "-q", "origin", "kesher-inbox");
-  return { root, repo };
-}
-
-/** A fake OpenCode Go coder: writes a file in the worktree, or throws what `fail` says. */
-function fakeCoder(o: { ready?: boolean; fail?: (model: string) => Error | undefined; listed?: string[]; idle?: (model: string) => boolean; free?: Record<string, string[]>; usage?: { used: number; limit: number; remaining: number } } = {}) {
-  const runs: Array<{ model: string; title: string; prompt: string }> = [];
-  const coder: NonNullable<TaskInboxDeps["coder"]> = {
-    ready: () => o.ready ?? true,
-    models: async () => o.listed ?? ["opencode-go/mimo-v2.6-flash", "opencode-go/mimo-v2.6-pro"],
-    free: Object.fromEntries(Object.entries(o.free ?? {}).map(([id, ids]) => [id, { ready: () => true, models: async () => ids, ...(id === "openrouter" && o.usage ? { usage: async () => o.usage } : {}) }])),
-    run: async ({ worktree, model, title, prompt, onStep }) => {
-      runs.push({ model, title, prompt });
-      const err = o.fail?.(model);
-      if (err) throw err;
-      onStep(2);
-      if (o.idle?.(model)) return { text: "" };
-      writeFileSync(join(worktree, "apps", "a.ts"), `export const a = ${runs.length + 1};\n`);
-      return { text: "Changed apps/a.ts. Checked with git status." };
-    },
-  };
-  return { coder, runs };
-}
-
-/** How many times a test inbox tried to start Antigravity (it must stay 0 without the user's Run answer). */
-let agyStarts = 0;
-
-function inboxFor(repo: string, root: string, coder: TaskInboxDeps["coder"], settings: Record<string, unknown> = {}, now = () => Date.now(), extra: Partial<TaskInboxDeps> = {}) {
-  const notes: string[] = [];
-  const inbox = new TaskInbox({
-    settings: () => ({ enabled: true, repo, branch: "kesher-inbox", dailyCap: 10, ...settings }), // read each time: a test may change `settings`
-    file: join(root, "inbox.json"),
-    git,
-    run: async (cwd, args) => (args[0] === "git" ? git(cwd, args.slice(1)) : { code: 1, out: "not in tests" }),
-    startAgent: () => {
-      agyStarts++;
-      return Promise.reject(new Error("Antigravity must not start for an OpenCode Go task"));
-    },
-    notify: (t, b) => void notes.push(`${t} ${b}`),
-    busy: async () => ({ free: true, reasons: [] }),
-    ...(coder ? { coder } : {}),
-    now,
-    ...extra,
-  });
-  return { inbox, notes };
-}
-
-/** Syncs, then waits for the OpenCode Go loop to run what it can. */
-async function syncAndRun(inbox: TaskInbox): Promise<void> {
-  await inbox.sync();
-  await inbox.pumpOpencode();
-  await inbox.idle();
-}
 
 test("opencode: the model by size (S cheap, M/L strong; a task's own OpenCode Go model wins)", () => {
   const s = { small: "opencode-go/mimo-v2.6-flash", strong: "opencode-go/mimo-v2.6-pro" };
@@ -421,7 +310,7 @@ test("work loop: research tasks for Antigravity wait; one Run? ask at a time, ne
   const report = ["# Report", "", "## Tasks", ...[1, 2, 3].map((n) => `- **A${n}** — Add the ${["sort", "filter", "export"][n - 1]} button number ${n}: Size M, who AGY.`), ""].join("\n");
   const { root, repo } = await setup({}, report);
   const { inbox, notes } = inboxFor(repo, root, undefined, {});
-  agyStarts = 0;
+  agyStartCount.reset();
   try {
     await inbox.sync();
     for (let i = 0; i < 3; i++) {
@@ -431,7 +320,7 @@ test("work loop: research tasks for Antigravity wait; one Run? ask at a time, ne
     }
     const agy = (await inbox.list()).filter((t) => t.runBy === "antigravity" && !t.standing);
     assert.equal(agy.length, 3);
-    assert.equal(agyStarts, 0, "Antigravity was never started");
+    assert.equal(agyStartCount.starts, 0, "Antigravity was never started");
     assert.ok(agy.every((t) => t.status === "waiting"), "every one waits for the user's Run");
     assert.equal(inbox.queues().antigravity.length, 0, "the loop puts nothing in Antigravity's line");
     assert.equal(agy.filter((t) => t.runAsk).length, 1, "one ask at a time, the first in line");
@@ -439,7 +328,7 @@ test("work loop: research tasks for Antigravity wait; one Run? ask at a time, ne
     // The ask is the user's way in: Run answers it, and then (and only then) Antigravity starts.
     const ask = inbox.openAsks()[0]!.ask;
     await inbox.answerRun(ask.requestId, "allow", "pc").catch(() => undefined);
-    assert.equal(agyStarts, 1, "started only by the answer");
+    assert.equal(agyStartCount.starts, 1, "started only by the answer");
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -578,27 +467,6 @@ test("opencode: queuing a waiting task moves it to the front", async () => {
     rmSync(root, { recursive: true, force: true });
   }
 });
-
-/** A fake coder that edits a file, takes `steps` steps (as the guard sees them), then waits to be stopped if it is not finished. */
-function guardedCoder(o: { steps: Array<{ tool: string; args: unknown }>; hang?: boolean; onRun?: (n: number) => void; onInject?: (text: string) => void; value?: number; skew?: { add: (ms: number) => void; stall?: boolean } }) {
-  let runs = 0;
-  const coder: NonNullable<TaskInboxDeps["coder"]> = {
-    ready: () => true,
-    models: async () => ["opencode-go/mimo-v2.6-flash", "opencode-go/mimo-v2.6-pro"],
-    free: {},
-    run: async ({ worktree, signal, onStep, attach }) => {
-      runs++;
-      o.onRun?.(runs);
-      attach?.(async (text) => o.onInject?.(text));
-      writeFileSync(join(worktree, "apps", "a.ts"), `export const a = ${o.value ?? runs + 10};\n`);
-      if (o.skew?.stall) o.skew.add(11 * 60_000);
-      o.steps.forEach((s, i) => onStep(i + 1, s));
-      if (o.hang) await new Promise<never>((_, rej) => signal.addEventListener("abort", () => rej(new Error("stopped")), { once: true }));
-      return { text: "Changed apps/a.ts." };
-    },
-  };
-  return { coder, runs: () => runs };
-}
 
 test("run guard: the request budget ends a run with changes as partial (committed, pushed), and the next attempt continues from that branch", async () => {
   const { root, repo } = await setup({ "c-20261124-01": TASK("c-20261124-01", "opencode", "size: S\n") });
@@ -907,165 +775,3 @@ test("ghostcli: a 429 cools that GhostCLI model only and the next one goes on; O
   }
 });
 
-test("quota failover: hand-picked GhostCLI tasks while every GhostCLI model cools down move at once to the provider with quota (no notice); 'only this executor' waits", async () => {
-  const { root, repo } = await setup({ "c-20261128-01": TASK("c-20261128-01", "ghostcli"), "c-20261128-02": TASK("c-20261128-02", "ghostcli"), "c-20261128-03": TASK("c-20261128-03", "ghostcli", "only_this: true\n") });
-  const busy = Object.assign(new Error("429 Too Many Requests"), { retryAfterMs: 3_600_000 });
-  const { coder, runs } = fakeCoder({ listed: ["opencode-go/mimo-v2.6-pro"], free: { ghostcli: ["ghostcli/claude-opus-5-5"] }, fail: (m) => (m.startsWith("ghostcli/") ? busy : undefined) });
-  const { inbox, notes } = inboxFor(repo, root, coder, { opencode: { enabled: true, useFree: false, useRelay: false, dailyCap: 60 }, ghostcli: { enabled: true, takeHeavy: false, dailyCap: 30, models: [] } });
-  try {
-    await inbox.sync();
-    await inbox.pumpGhostcli();
-    await inbox.pumpOpencode();
-    await inbox.idle();
-    for (const id of ["c-20261128-01", "c-20261128-02"]) {
-      const t = await inbox.task(id);
-      assert.deepEqual([t.runBy, t.executor, t.movedFrom?.from, t.status], ["opencode", "ghostcli", "ghostcli", "done"], id);
-      // GhostCLI is expected back when its cooldown ends (the move note itself is cleared when the task ends).
-      assert.ok((t.movedFrom?.back ?? 0) > Date.now(), id);
-    }
-    // It was moved the moment GhostCLI had nothing, not at the next 5-minute look: the second task never waited on it.
-    const pinned = await inbox.task("c-20261128-03");
-    assert.deepEqual([pinned.runBy, pinned.status, pinned.movedFrom], ["ghostcli", "deferred-quota", undefined]);
-    assert.equal(notes.filter((n) => n.includes("moved to")).length, 0, "a move is not announced (Roee, 2026-11-30)");
-    assert.ok(runs.every((r) => !r.title.includes("c-20261128-03") || r.model.startsWith("ghostcli/")));
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test("ghostcli research: runs like Gemini's on GhostCLI's model (report kept, no branch work); a sensitive one is refused; auto research goes to GhostCLI while Gemini is not connected", async () => {
-  const research = (id: string, executor: string, extra = "") => TASK(id, executor, `kind: research\n${extra}`);
-  const { root, repo } = await setup({ "c-20261127-58": research("c-20261127-58", "ghostcli"), "c-20261127-59": research("c-20261127-59", "auto"), "c-20261127-60": research("c-20261127-60", "ghostcli").replace("Add a clear button", "Rotate the API token") });
-  const { coder, runs } = fakeCoder({ free: { ghostcli: ["ghostcli/claude-opus-5-5"] } });
-  const asked: string[] = [];
-  const { inbox } = inboxFor(repo, root, coder, {}, () => Date.now(), {
-    research: { ready: () => false, run: async () => "never", viaModel: async (q, model) => (asked.push(model), `# Report\n\n${q.slice(0, 20)}\n\n## Tasks\n- [S] Do a thing`) },
-  });
-  try {
-    await inbox.sync();
-    await inbox.pumpGhostcli();
-    await inbox.idle();
-    const t = await inbox.task("c-20261127-58");
-    assert.equal(t.status, "done");
-    assert.match(t.researchReport ?? "", /## Tasks/);
-    assert.equal(runs.length, 0, "no code chat for research");
-    const auto = await inbox.task("c-20261127-59");
-    assert.equal(auto.runBy, "ghostcli");
-    assert.deepEqual(asked, ["ghostcli/claude-opus-5-5", "ghostcli/claude-opus-5-5"]);
-    assert.equal((await inbox.state(true)).ghostcli?.used, 2);
-    assert.equal((await inbox.task("c-20261127-60")).status === "done", false, "a sensitive research task never reaches GhostCLI");
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-test("quota failover: OpenCode Go at its cap moves a waiting task to GhostCLI (noted, logged, run there); a sensitive one stays; with 'move my tasks too' off the PC asks", async () => {
-  const { root, repo } = await setup({ "c-20261127-51": TASK("c-20261127-51", "opencode"), "c-20261127-52": TASK("c-20261127-52", "opencode").replace("Add a clear button", "Rotate the API token") });
-  const { coder, runs } = fakeCoder({ listed: ["opencode-go/mimo-v2.6-pro"], free: { ghostcli: ["ghostcli/claude-opus-5-5"] } });
-  const settings: Record<string, unknown> = { opencode: { enabled: true, useFree: false, useRelay: false, dailyCap: 0 }, ghostcli: { enabled: true, takeHeavy: false, dailyCap: 30, models: [] } };
-  const usage = new UsageLog(join(root, "usage"));
-  const { inbox } = inboxFor(repo, root, coder, settings, () => Date.now(), { usage });
-  try {
-    await inbox.sync();
-    await inbox.pumpGhostcli();
-    await inbox.idle();
-    const t = await inbox.task("c-20261127-51");
-    assert.equal(t.runBy, "ghostcli");
-    assert.equal(t.executor, "opencode", "the task's own choice is kept");
-    assert.equal(t.movedFrom?.from, "opencode");
-    assert.equal(t.status, "done");
-    assert.deepEqual(runs.filter((r) => r.title.includes("c-20261127-51")).map((r) => r.model), ["ghostcli/claude-opus-5-5"]);
-    const log = await inbox.usageLog({ task: "c-20261127-51" });
-    assert.ok(log.entries.some((e) => e.event === "quota" && /moved from opencode to ghostcli/.test(e.why ?? "")), JSON.stringify(log.entries));
-    // A security task never reaches the relay: it waits on OpenCode Go for its quota.
-    const s = await inbox.task("c-20261127-52");
-    assert.equal(s.runBy, "opencode");
-    assert.equal(s.movedFrom, undefined);
-    assert.deepEqual(await inbox.quotaMoves(), [], "the moved task ended, so nothing is listed as moved now");
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-  // "Move my tasks too" off: a hand-picked task is not moved; the PC asks once.
-  const two = await setup({ "c-20261127-53": TASK("c-20261127-53", "opencode") });
-  const c2 = fakeCoder({ listed: ["opencode-go/mimo-v2.6-pro"], free: { ghostcli: ["ghostcli/claude-opus-5-5"] } });
-  const { inbox: i2, notes } = inboxFor(two.repo, two.root, c2.coder, { ...settings, failover: { moveManual: false } });
-  try {
-    await i2.sync();
-    await i2.loopTick();
-    const t = await i2.task("c-20261127-53");
-    assert.equal(t.runBy, "opencode");
-    assert.ok(t.quotaAskAt, "asked (the row shows it; the note is its executor's own wait line)");
-    assert.equal(notes.filter((n) => n.startsWith("↪ OpenCode Go is out of quota")).length, 1, notes.join("\n"));
-  } finally {
-    rmSync(two.root, { recursive: true, force: true });
-  }
-});
-
-test("CI fix (autonomy.ts): a done, pushed task goes back once to its executor with the log, continuing from its own work", async () => {
-  const { root, repo } = await setup({ "c-20261130-01": TASK("c-20261130-01", "opencode", "size: S\n") });
-  const g = guardedCoder({ steps: [{ tool: "edit", args: "x" }], value: 5 });
-  const prompts: string[] = [];
-  const { inbox } = inboxFor(repo, root, g.coder);
-  try {
-    await syncAndRun(inbox);
-    const a = await inbox.task("c-20261130-01");
-    assert.equal(a.status, "done");
-    assert.equal(a.pushed, true);
-    const firstSha = a.headSha;
-    const t = await inbox.ciFix("c-20261130-01", "## CI\nerror TS2345 in a.ts");
-    assert.equal(t.status, "waiting");
-    assert.match(t.branch, /-partial$/);
-    assert.match(t.handoff?.note ?? "", /CI failed on the pull request[\s\S]*TS2345/);
-    assert.match(await sh(repo, "ls-remote", "origin", t.branch), new RegExp(firstSha!));
-    // It continues from its own commit.
-    const g2 = guardedCoder({ steps: [{ tool: "edit", args: "y" }], value: 6, onInject: (text) => void prompts.push(text) });
-    (inbox as unknown as { d: TaskInboxDeps }).d.coder = g2.coder;
-    await inbox.pumpOpencode();
-    await inbox.idle();
-    const b = await inbox.task("c-20261130-01");
-    assert.equal(b.status, "done");
-    assert.equal(await sh(repo, "rev-parse", `${b.branch}~1`), firstSha);
-    // Only done, pushed tasks; and not Claude Code's.
-    await assert.rejects(inbox.ciFix("nope", "x"));
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
-});
-
-// Windows CI: four full inbox setups with a run after each move pass the file's 5-minute limit there (35 s on Linux).
-test("stale Run: an Antigravity task that waits over 12 h for the Run tap moves to an automatic executor with a history line and no notice; private, early, hand-locked and 'off' ones stay", { skip: process.platform === "win32" ? "slow on Windows CI; covered on Linux" : false }, async () => {
-  const H = 3_600_000;
-  const tasks = { "c-20261130-01": TASK("c-20261130-01", "antigravity"), "c-20261130-02": TASK("c-20261130-02", "antigravity").replace("risk: medium", "risk: high"), "c-20261130-03": TASK("c-20261130-03", "antigravity", "only_this: true\n") };
-  const settings = { opencode: { enabled: true, useFree: false, useRelay: false, dailyCap: 60 } };
-  const cases: Array<{ name: string; extra: Record<string, unknown>; hours: number; moved: string[] }> = [
-    { name: "before the threshold", extra: {}, hours: 11, moved: [] },
-    { name: "after the threshold", extra: {}, hours: 13, moved: ["c-20261130-01"] },
-    { name: "off with 0", extra: { moveStaleHours: 0 }, hours: 40, moved: [] },
-    { name: "own threshold of 2 h", extra: { moveStaleHours: 2 }, hours: 3, moved: ["c-20261130-01"] },
-  ];
-  for (const c of cases) {
-    const { root, repo } = await setup(tasks);
-    const { coder } = fakeCoder({ listed: ["opencode-go/mimo-v2.6-pro"] });
-    let clock = Date.now();
-    const { inbox, notes } = inboxFor(repo, root, coder, { ...settings, ...c.extra }, () => clock);
-    try {
-      await inbox.sync();
-      clock += c.hours * H;
-      await inbox.sync();
-      await inbox.idle();
-      for (const id of Object.keys(tasks)) {
-        const t = await inbox.task(id);
-        const moved = t.movedFrom?.reason === "stale-run";
-        assert.equal(moved, c.moved.includes(id), `${c.name}: ${id}`);
-        if (moved) {
-          assert.equal(t.movedFrom?.from, "antigravity");
-          assert.notEqual(t.runBy, "antigravity");
-          assert.ok((t.movedFrom?.waitedHours ?? 0) > 0, "the page's history line (it outlives the run, unlike the watch log)");
-        } else assert.equal(t.runBy, "antigravity", `${c.name}: ${id} stays`);
-      }
-      assert.equal(notes.filter((n) => /moved/i.test(n)).length, 0, `${c.name}: no notice for a move`);
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  }
-});

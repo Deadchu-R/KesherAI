@@ -237,8 +237,12 @@ test("start: while the prompt is open the status says waiting; approved afterwar
   try {
     await r.src.install();
     const pending = r.src.start();
-    await new Promise((ok) => setTimeout(ok, 10));
-    const mid = await r.src.status();
+    // Poll until the prompt is up (a fixed 10 ms sleep was too short on a slow runner).
+    let mid = await r.src.status();
+    for (let i = 0; i < 400 && mid.prompt !== "waiting"; i++) {
+      await new Promise((ok) => setTimeout(ok, 25));
+      mid = await r.src.status();
+    }
     assert.deepEqual([mid.busy, mid.prompt], ["starting", "waiting"]);
     answer(0);
     const st = await pending;

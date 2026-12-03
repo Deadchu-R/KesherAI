@@ -55,6 +55,11 @@ async function setup() {
 
 const flush = () => new Promise((r) => setTimeout(r, 30));
 
+/** Polls until `cond` holds (up to ~10 s): a fixed sleep is too short on a slow Windows runner, where file writes lag. */
+async function until(cond: () => boolean): Promise<void> {
+  for (let i = 0; i < 400 && !cond(); i++) await new Promise((r) => setTimeout(r, 25));
+}
+
 test("duration and tailLines", () => {
   assert.equal(duration(134_000), "2m 14s");
   assert.equal(duration(45_000), "45s");
@@ -211,7 +216,7 @@ test("adopt: a foreground process moves in with its output so far, keeps writing
   assert.equal(await readFile(c.file, "utf8"), "before\nafter\n");
   assert.equal(s.procs.length, 0, "nothing was started again");
   f.exit(0);
-  await flush();
+  await until(() => s.sent.length > 0);
   assert.equal(bg.list("c1")[0]!.state, "exited");
   assert.equal(s.sent.length, 1);
 });
