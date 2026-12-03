@@ -6,6 +6,7 @@ import type { GoogleDrive } from "./google.js";
 import type { McpManager, McpServerConfig } from "./mcp.js";
 import { unityRelay } from "./mcp.js";
 import { findAddress } from "./device-address.js";
+import { sendMagicPacket } from "./wake-on-lan.js";
 import { cleanAwayNote, type AwayNote } from "@kesher/shared";
 
 /**
@@ -138,6 +139,8 @@ export class Devices {
   private running?: Promise<void>;
   /** While looking: what is happening now, and each computer's state (shown live in the menus). */
   private step?: string;
+  /** Wake-on-LAN: computers a magic packet was sent to, id → when it was sent (kept until they answer). */
+  private waking = new Map<string, number>();
   private checking = new Map<string, { name: string; state: "checking" | "online" | "offline" | "asleep" }>();
   /** Re-checking the computers that did not answer: soon at first, then less often (20 s, 40 s, 80 s … up to the 3-minute round). */
   private retry?: NodeJS.Timeout;
@@ -567,6 +570,7 @@ export class Devices {
         const models = await provider.listModels(AbortSignal.timeout(15_000)).catch(() => undefined);
         if (models) this.d.registry.rememberModels(providerId, models);
       }
+      this.waking.delete(x.id);
       this.checking.set(x.id, { name: x.name, state: "online" });
       return { ...view, online: true, url, models: count, providerId };
     }
@@ -576,6 +580,12 @@ export class Devices {
     // still knows it and says it cannot reach the computer, and works again the moment it is back.
     const url = x.urls[0]?.replace(/\/$/, "");
     if (url && !this.d.registry.get(providerId)) await this.d.addProvider({ id: providerId, type: "openai-compatible", name: `${x.name} (your computer)`, location: "server", baseUrl: `${url}/v1`, apiKey: x.token }, false).catch(() => undefined);
+    // Wake-on-LAN sent but not back yet: the row says "waking" until its beacon or a check finds it (5 minutes, then it stops).
+    const wakingAt = this.waking.get(x.id);
+    if (wakingAt !== undefined) {
+      if (Date.now() - wakingAt < 5 * 60_000) Object.assign(view, { wakingSince: new Date(wakingAt).toISOString() });
+      else this.waking.delete(x.id);
+    }
     return { ...view, providerId };
   }
 
