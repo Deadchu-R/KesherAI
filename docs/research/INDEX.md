@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261203-43 | Gemini research: Pinch-zoom and pan image viewers for… | [r-20261203-43.md](r-20261203-43.md) |
 | r-20261203-30 | Gemini research: Deep research: how to cut Claude token and usage consumption further. FIRST read what KesherAI already does today (public repo: AGENTS.md, docs | [r-20261203-30.md](r-20261203-30.md) |
 | r-20261203-25 | Gemini research: Approval queues for AI agents that… | [r-20261203-25.md](r-20261203-25.md) |
 | r-20261203-21 | Gemini research: How to split big coding tasks into… | [r-20261203-21.md](r-20261203-21.md) |
