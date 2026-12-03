@@ -94,6 +94,11 @@ export interface TaskInboxDeps {
   /** Tells the user (PC and phone); `path` is where a tap on it goes in the app (default Settings). */
   notify: (title: string, body: string, opts?: { path?: string; actions?: Array<{ label: string; path: string }>; ref?: string; kind?: RunNoteKind; ask?: InboxAskNote; phone?: boolean }) => void;
   /**
+   * The lead chat's channel to Claude (lead-inbox.ts, `kesher_lead_inbox`): a task that failed on most providers goes
+   * there by itself with its id and last failure (`failed-on-most-providers`). Absent: nothing is sent there.
+   */
+  forClaude?: (kind: string, text: string) => void;
+  /**
    * Asks that ended since the last save (answered on any device, run, expired, withdrawn): their request ids, so their
    * notifications are cleared on the phone and their buttons stop working. Absent: nothing is told.
    */
@@ -560,6 +565,8 @@ export class TaskInbox {
   private geminiRun?: Promise<void>;
   /** Tasks the user stopped while they ran: their end is final (no automatic retry). */
   private readonly userStops = new Set<string>();
+  /** Tasks already told to the Claude channel for failing on most providers: one message per task (sendFailedOnMost). */
+  private readonly claudeAsked = new Set<string>();
   private geminiStop?: AbortController;
   /** The OpenCode Go loop (one task at a time) and the stop for its running task. */
   private opencodeRun?: Promise<void>;
@@ -2360,6 +2367,9 @@ export class TaskInbox {
     rememberFail(t, status, this.now());
     await this.save();
     await this.retryLater(t);
+    // A failed run: when most providers already failed on this task and nothing will run it again, tell Claude
+    // (lead-inbox.ts `failed-on-most-providers`), once per task (sendFailedOnMost).
+    if (status === "failed") sendFailedOnMost(t, this.d.forClaude, this.claudeAsked);
     if (t.status === "deferred-quota") await this.quotaFailover().catch(() => undefined);
   }
 
