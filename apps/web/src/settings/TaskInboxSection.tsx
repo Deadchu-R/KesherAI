@@ -346,6 +346,11 @@ function FailoverSettingsCard({ s, put }: { s: InboxState; put: (body: Record<st
         <span className="grow">{L("להעביר עבודה חלקית לסוכן הבא", "Hand partial work to the next agent")}</span>
       </label>
       <p className="small muted">{L("ריצה שנעצרה באמצע (או נכשלה אחרי שינויים או דוח מועיל) עוברת לסוכן הבא בסדר עם פתק: מה נעשה, מה נשאר, מה השתבש, ומאיזה ענף להמשיך. שארית קטנה למודל המקומי או ל-OpenCode Go החינמי, גדולה ל-Antigravity או GhostCLI; לא לאותו סוכן אחרי שתי עצירות ברצף.", "A run that stopped part way (or failed after changes or a useful report) goes to the next agent in the order with a note: what was done, what is left, what went wrong and the branch to continue from. A small leftover goes to the local model or free OpenCode Go, a bigger one to Antigravity or GhostCLI; never the same agent after two stops in a row.")}</p>
+      <label className="row wrap small tinbox-handoff-set">
+        <input type="checkbox" role="switch" checked={s.settings.autoDesign !== false} onChange={(e) => put({ autoDesign: e.target.checked })} />
+        <span className="grow">{L("שינוי במסך פותח משימת עיצוב", "A screen change opens a design task")}</span>
+      </label>
+      <p className="small muted">{L("כשמשימה או קומיט משנים מסך (דפים, רכיבים או CSS), נפתחת משימת עיצוב אחת לכל מסך ביום, לסוכן עיצוב שאינו Claude (Antigravity או סוכן עיצוב של Gemini). שינויים מאחורי הקלעים (בדיקות, לוגיקה, שרת) לא פותחים משימה.", "When a task or a commit changes a screen (pages, components or CSS), one design task a day per screen opens for a design agent that is not Claude (Antigravity or a Gemini design agent). Behind-the-scenes changes (tests, logic, server) open none.")}</p>
     </div>
   );
 }

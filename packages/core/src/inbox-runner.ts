@@ -5,7 +5,7 @@ import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { DESIGN_TASK_PATH, isDesignTask, failoverBlock, pickStaleMove, staleRunHours, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
+import { DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleRunHours, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
 import type { AcpAgent, AcpHandlers, AcpPermission } from "./acp.js";
 import { optionFor } from "./acp-chat.js";
 import { changesVersion, checkPaths, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
@@ -251,6 +251,12 @@ interface Saved {
   idSeq?: IdSeq;
   /** The work loop (work-loop.ts): the local day it last offered the standing task and sent the summary, and when. */
   loop?: { standingDay?: string; summaryDay?: string; summaryAt?: number; offer?: string[] };
+  /**
+   * Design tasks opened by themselves from screen changes (design-auto.ts): `keys` (`<day>|<screen>` → the design
+   * task's id, kept a week), `fromTasks` (inbox tasks whose change already opened them, newest last, at most 300, so the
+   * same work merged to main later opens nothing again), and the last commit of `main` read (`mainSha`) and when (`at`).
+   */
+  autoDesign?: { keys: Record<string, string>; fromTasks: string[]; mainSha?: string; at?: number };
 }
 
 /** What a message ask shows: the agent's task in a few words, the message, and where it runs. */
@@ -1841,6 +1847,7 @@ export class TaskInbox {
       await this.publishDoneResearch().catch(() => undefined);
       await this.syncGeminiReports().catch(() => undefined);
       await this.loopWork().catch(() => undefined);
+      await this.designFromMain().catch(() => undefined);
       for (const t of this.saved.tasks) if (isEnded(t.status) && !t.resultWritten && t.from !== "hub") await this.writeResult(t).catch(() => undefined);
       await this.quotaFailover().catch(() => undefined);
       await this.save();
@@ -4574,6 +4581,90 @@ export class TaskInbox {
     await this.save();
   }
 
+  /**
+   * Opens the design tasks a change to screens needs (design-auto.ts): one per changed screen a day, kind `design`,
+   * for Antigravity only (`only_this`, so a quota failover never moves it to Claude); Gemini design agents may take it
+   * too through `kesher_next_design`. A behind-the-scenes change, a design or research task's own run, or the setting
+   * turned off opens nothing. One notification for the set; the asks come later, one at a time (offerWaiting).
+   *
+   * @param files - The changed paths or numstat rows.
+   * @param source - The inbox task or the commit it came from, and what changed in a line.
+   * @returns The design tasks opened.
+   */
+  private async openDesignTasks(files: ReadonlyArray<string | { path: string; added: number; removed: number }>, source: { taskId?: string; branch?: string; sha?: string; what: string }): Promise<InboxTaskView[]> {
+    if (this.s.autoDesign === false) return [];
+    if (source.taskId) {
+      const from = this.saved.tasks.find((x) => x.id === source.taskId);
+      if (from?.kind === "design" || from?.kind === "research") return [];
+    }
+    const day = localDay(this.now());
+    const a = (this.saved.autoDesign ??= { keys: {}, fromTasks: [] });
+    a.keys = pruneAutoDesignKeys(a.keys, day);
+    const plan = planAutoDesign({ files, source, day, seen: a.keys });
+    if (source.taskId && !a.fromTasks.includes(source.taskId)) a.fromTasks = [...a.fromTasks, source.taskId].slice(-300);
+    if (!plan.length) return [];
+    const s = this.s;
+    const made: InboxTaskView[] = [];
+    const written: Array<[string, string]> = [];
+    this.feeding = true;
+    try {
+      for (const p of plan) {
+        const spec: InboxTaskSpec = { id: this.newTaskId(), title: p.title, executor: "antigravity", onlyThis: true, kind: "design", size: "S", risk: "low", from: "self-work", base: "origin/main", allowedPaths: [`${DESIGN_TASK_PATH}**`], forbiddenPaths: [...s.forbiddenPaths], check: "", maxMinutes: s.maxMinutes, maxFiles: 6, goal: p.goal };
+        const parsed = parseTaskFile(taskFileText(spec), spec.id, s);
+        if ("error" in parsed) continue;
+        made.push(await this.enqueue(parsed.spec));
+        a.keys[p.key] = spec.id;
+        written.push([`tasks/${spec.id}.md`, taskFileText(parsed.spec)]);
+      }
+    } finally {
+      this.feeding = false;
+    }
+    await this.save();
+    if (!made.length) return made;
+    this.d.notify(`🎨 ${made.length === 1 ? "A design task opened" : `${made.length} design tasks opened`}`, made.map((t) => `${t.id}: ${t.title}`).join("\n").slice(0, 400), { path: "#/design" });
+    if (s.enabled && s.repo) await this.commitToInbox(written, `inbox: ${written.length} design task${written.length === 1 ? "" : "s"} from a screen change`).catch((e) => {
+      this.saved.lastError = `Could not write the design tasks to ${s.branch}: ${(e as Error).message.slice(0, 160)}`;
+    });
+    return made;
+  }
+
+  /**
+   * Reads the commits that reached `main` since the last look (at most every 15 minutes, the newest 30) and opens the
+   * design tasks their screen changes need. The first look only notes where `main` is (nothing old is opened). A commit
+   * of an inbox task whose run already opened its design tasks is skipped, and so is a merge commit.
+   */
+  private async designFromMain(): Promise<void> {
+    if (this.s.autoDesign === false) return;
+    const a = (this.saved.autoDesign ??= { keys: {}, fromTasks: [] });
+    if (a.at && this.now() - a.at < 15 * 60_000) return;
+    a.at = this.now();
+    const repo = this.repo();
+    const ref = "refs/remotes/origin/main";
+    await fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin", `+refs/heads/main:${ref}`], repairLog);
+    const head = (await this.d.git(repo, ["rev-parse", "--verify", "--quiet", ref])).out.trim();
+    if (!/^[0-9a-f]{40}$/.test(head) || head === a.mainSha) return;
+    const last = a.mainSha;
+    a.mainSha = head;
+    if (!last) return void (await this.save());
+    // A rewritten main (the last commit is gone from it): start again from the head, nothing opened.
+    if ((await this.d.git(repo, ["merge-base", "--is-ancestor", last, head])).code !== 0) return void (await this.save());
+    const log = await this.d.git(repo, ["log", "--no-merges", "-n", "30", "--format=%x1e%H%x1f%s", "--numstat", `${last}..${head}`]);
+    if (log.code !== 0) return;
+    // Oldest first, so the day's task for a screen names the first change that reached it.
+    for (const rec of log.out.split("\x1e").filter((r) => r.trim()).reverse()) {
+      const [first = "", ...rows] = rec.split(/\r?\n/);
+      const [sha = "", subject = ""] = first.split("\x1f");
+      const inbox = /^(?:partial: )?Inbox ([\w-]{1,64}):/.exec(subject)?.[1];
+      if (inbox && a.fromTasks.includes(inbox)) continue;
+      const files = rows.filter((l) => l.includes("\t")).map((l) => {
+        const [ad, rm, ...p] = l.split("\t");
+        return { path: p.join("\t"), added: Number(ad) || 0, removed: Number(rm) || 0 };
+      });
+      await this.openDesignTasks(files, { ...(inbox ? { taskId: inbox } : {}), branch: "main", sha, what: subject });
+    }
+    await this.save();
+  }
+
   /** True while the work loop makes a task: it gets no ask of its own (see offerWaiting). */
   private feeding = false;
 
@@ -4980,6 +5071,8 @@ export class TaskInbox {
     if (t.from !== "hub") await this.writeResult(t, tail).catch((e) => {
       this.saved.lastError = `Could not write the result: ${(e as Error).message.slice(0, 160)}`;
     });
+    // A pushed change to a screen opens its design task (Roee: every screen change goes into the design doc first).
+    if (t.pushed && (status === "done" || status === "partial")) await this.openDesignTasks(files, { taskId: t.id, branch: t.branch, ...(t.headSha ? { sha: t.headSha } : {}), what: t.title }).catch(() => undefined);
     await this.save();
     // Handed on: the next agent continues from the partial branch (its own notification says where it went).
     if (next) {
