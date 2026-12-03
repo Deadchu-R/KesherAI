@@ -12,3 +12,7 @@
    local history is never changed.
 5. Tests in `packages/agent/src/projection.test.ts`, then `pnpm -s typecheck && pnpm -s test`; wire the
    projection into `AgentSession.fitContext` only if the existing suite stays green.
+6. Off by default (`AgentSessionOptions.observationMasking`); when on, `tool_output` is offered so every
+   masked or deduplicated result can be opened again. Security/permission errors, keys and secrets, and
+   output asked for in full (`tool_output`, `full: true`) are never masked or deduplicated. No savings are
+   logged in docs/token-savings until a measured number exists.

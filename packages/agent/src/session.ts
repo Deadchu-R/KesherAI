@@ -22,7 +22,7 @@ import { applyTodo, latestTodo, LiveTranslation, takeSteers, todoOpenLine, todoP
 import { dangerReason, decide } from "./permissions.js";
 import type { Reviewer } from "./reviewer.js";
 import { CHARS_PER_TOKEN, SUMMARY_PROMPT, cutPoint, shortenOldToolOutputs, sizeOf, transcript } from "./context.js";
-import { projectProviderHistory } from "./projection.js";
+import { DEDUPED_MARK, MASKED_MARK, projectProviderHistory } from "./projection.js";
 import { SAY_ONLY_NUDGE, cleanSaid, SAY_FIRST_STEPS_NUDGE, STEPS_NOTE, TURN_SHAPE_PROMPT, asksManySteps, finishFollowUp, needsSayFirst, shapeFollowUp, silentToolStart } from "./turn-shape.js";
 import { DEFAULT_TOOL_CAP, OPEN_CHARS, PRUNED_MARK, SUPERSEDED_MARK, TOOL_OUTPUT_TOOL, capTools, openToolOutput, pinnedBefore, pinnedOutputs, pruneToolOutputs } from "./budget.js";
 import { ASK_USER_TOOL, TODO_TOOL, offersTodo, todoSpec, makeDiff, undoHunk, PRESENT_PLAN_TOOL, REQUEST_ACCESS_TOOL, askUserSpec, presentPlanSpec, requestAccessSpec, truncate, type AgentTool, type GateResult, type ToolContext } from "./tools.js";
@@ -188,6 +188,12 @@ export interface AgentSessionOptions {
   sendMadeFiles?: () => boolean;
   /** Whether a stored file exists, so a link to a made-up file id is taken out of the answer (answer-links.ts). */
   assetExists?: (id: string) => boolean | Promise<boolean>;
+  /**
+   * The provider projection (projection.ts): deduplicate repeated tool calls, mask observations outside the
+   * newest ten at the task boundary, and keep Haiku 5.5 under 90K tokens. Read before each model call;
+   * unset = off. Lossless for tool results: every masked or deduplicated one is opened again with `tool_output`.
+   */
+  observationMasking?: () => boolean;
   modelId: string;
   model: ModelTurn;
   /** Set for a conversation run by an outside agent: `model` and the tools are then not used. */
@@ -315,7 +321,7 @@ export function lineDelta(before: string, after: string): { added: number; remov
 /** Opens an older tool output that is sent as a summary line (budget.ts). */
 const toolOutputSpec: ToolSpec = {
   name: TOOL_OUTPUT_TOOL,
-  description: `Opens the full output of an earlier tool call that is shown to you as a "${PRUNED_MARK} <id>]" line. Use it only when you need that output's details again; at most ${OPEN_CHARS} characters at a time.`,
+  description: `Opens the full output of an earlier tool call that is shown to you as a "${PRUNED_MARK} <id>]", "${MASKED_MARK} …]" or "${DEDUPED_MARK} …]" line. Use it only when you need that output's details again; at most ${OPEN_CHARS} characters at a time.`,
   inputSchema: { type: "object", properties: { id: { type: "string", description: "The id from the line." }, from: { type: "number", description: "The first character, for the rest of a long output (default 0)." } }, required: ["id"] },
 };
 
@@ -590,6 +596,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     super();
     this.id = opts.id;
     this.modelId = opts.modelId;
+    this.observationMasking = opts.observationMasking;
     this.model = opts.model;
     if (opts.external) this.external = opts.external;
     this.mode = opts.mode;
@@ -1246,6 +1253,14 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
   /** Tokens the token budget left out of all main-model calls of this conversation (the usage events' `pruned`). */
   private savedTokens = 0;
 
+  /** Whether the provider projection is on (AgentSessionOptions.observationMasking); off when unset. */
+  private readonly observationMasking?: () => boolean;
+
+  /** Whether the provider projection is on for this model call. */
+  private masking(): boolean {
+    return this.observationMasking?.() === true;
+  }
+
   /** Characters the last fitted prompt left out (pruned tool outputs), for the usage event. */
   private lastPrunedChars = 0;
 
@@ -1407,8 +1422,11 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     let out = this.viewMessages ? this.fitView(this.viewMessages(this.messages)) : await this.fitContextRaw(signal);
     // The provider projection: deduplicate repeated calls, mask observations outside the newest ten at the
     // task boundary, and stay under 90K tokens on Haiku 5.5 — a copy; the stored history is never changed.
-    const summary = [...this.events].reverse().find((e): e is Extract<AgentEvent, { type: "compacted" }> => e.type === "compacted")?.summary;
-    out = projectProviderHistory(out, { pinned: pinnedOutputs(this.events), modelId: this.modelId, summary }).messages;
+    // Off unless the owner turned it on; tool results it leaves out are opened again with `tool_output`.
+    if (this.masking()) {
+      const summary = [...this.events].reverse().find((e): e is Extract<AgentEvent, { type: "compacted" }> => e.type === "compacted")?.summary;
+      out = projectProviderHistory(out, { pinned: pinnedOutputs(this.events), modelId: this.modelId, summary }).messages;
+    }
     // The tool results the model got in full this time (a repeated read is answered with a note only when it did).
     const stored = new Map(this.messages.filter((m) => m.role === "tool" && m.toolCallId).map((m) => [m.toolCallId!, m.content]));
     this.sentInFull = new Set(out.filter((m) => m.role === "tool" && m.toolCallId && stored.get(m.toolCallId) === m.content).map((m) => m.toolCallId!));
@@ -1636,7 +1654,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     // The tools every chat sends come first and never move (the chat template puts them right after the system turn,
     // so they are part of the prompt cache's start); what depends on this chat or message comes after them.
     const always = [askUserSpec, requestAccessSpec];
-    const extra = [...todo, ...(this.mode === "plan" ? [presentPlanSpec] : []), ...(this.pruned().ids.length ? [toolOutputSpec] : [])];
+    const extra = [...todo, ...(this.mode === "plan" ? [presentPlanSpec] : []), ...(this.pruned().ids.length || (this.masking() && this.messages.some((m) => m.role === "tool")) ? [toolOutputSpec] : [])];
     if (!core?.length) return [...always, ...all, ...extra];
     // Tool search: the core tools and the ones loaded so far in full; the rest by name only. Loaded tools come after
     // the core ones, so loading one changes only the end of the list.

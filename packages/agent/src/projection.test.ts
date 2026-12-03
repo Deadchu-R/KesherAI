@@ -8,7 +8,9 @@ import {
   OBSERVATION_MASK_M,
   dedupeToolCalls,
   isHaiku55,
+  compactProjection,
   maskObservations,
+  mustKeep,
   projectProviderHistory,
   projectionTokens,
 } from "./projection.js";
@@ -195,5 +197,48 @@ describe("compactProjection and projectProviderHistory", () => {
     assert.equal(r.deduped.length, 1, `deduped: ${r.deduped.join(",")}`);
     assert.equal(r.masked.length, 5, `masked: ${r.masked.length}`);
     assert.ok(r.tokens < HAIKU_5_5_TOKENS, `tokens ${r.tokens}`);
+  });
+});
+
+describe("what is never masked or deduplicated", () => {
+  test("security errors, keys and output asked for in full are kept", () => {
+    assert.equal(mustKeep("Error: permission denied: /etc/shadow"), true);
+    assert.equal(mustKeep("OPENAI_API_KEY=sk-123"), true);
+    assert.equal(mustKeep("-----BEGIN OPENSSH PRIVATE KEY-----"), true);
+    assert.equal(mustKeep("anything", { name: "tool_output", arguments: { id: "c1" } }), true);
+    assert.equal(mustKeep("anything", { name: "read_file", arguments: { path: "a", full: true } }), true);
+    assert.equal(mustKeep("used 1200 tokens, all tests passed", { name: "run_command" }), false);
+  });
+
+  test("masking and deduplication leave them in full", () => {
+    const msgs: AgentMessage[] = [user("old task"), call("s", "run_command", { command: "cat x" }), result("s", "permission denied")];
+    msgs.push(call("f", "read_file", { path: "a", full: true }), result("f", "x".repeat(500), "read_file"));
+    msgs.push(call("s2", "run_command", { command: "cat x" }), result("s2", "permission denied"));
+    msgs.push(user("new task"));
+    for (let i = 0; i < 12; i++) msgs.push(call(`n${i}`, "run_command", { command: `echo ${i}` }), result(`n${i}`, `out ${i}`));
+    const p = projectProviderHistory(msgs, { m: 2, boundary: msgs.findIndex((m) => m.content === "new task") });
+    const out = (id: string) => p.messages.find((m) => m.role === "tool" && m.toolCallId === id)!.content;
+    assert.equal(out("s"), "permission denied");
+    assert.equal(out("f"), "x".repeat(500));
+    assert.equal(p.deduped.includes("s"), false);
+    assert.equal(p.masked.includes("f"), false);
+  });
+});
+
+describe("compaction never orphans a tool result", () => {
+  test("the kept part does not start on a tool result", () => {
+    const msgs: AgentMessage[] = [{ role: "system", content: "base" }];
+    for (let i = 0; i < 40; i++) {
+      msgs.push(user(`turn ${i} ` + "u".repeat(200)), call(`c${i}`, "run_command", { command: `x${i}` }));
+      msgs.push(result(`c${i}`, "r".repeat(2000)), { role: "assistant", content: "done" });
+    }
+    for (const tokens of [3000, 5000, 9000, 15000]) {
+      const c = compactProjection(msgs, { tokens });
+      assert.notEqual(c.messages[1]?.role, "tool", `budget ${tokens}`);
+      for (const [i, m] of c.messages.entries()) {
+        if (m.role !== "tool") continue;
+        assert.ok(c.messages.slice(0, i).some((x) => x.toolCalls?.some((t) => t.id === m.toolCallId)), `budget ${tokens}: ${m.toolCallId}`);
+      }
+    }
   });
 });

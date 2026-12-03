@@ -50,6 +50,34 @@ export function projectionTokens(messages: readonly AgentMessage[]): number {
   return Math.ceil(sizeOf(messages) / CHARS_PER_TOKEN);
 }
 
+/**
+ * Results that are never deduplicated or masked: a security or permission error (the model must keep seeing why
+ * something was refused), anything that looks like a key or secret, and output the agent asked for in full
+ * (a `tool_output` call, or any call made with `full: true`).
+ */
+const KEEP_RE =
+  /permission denied|access denied|not allowed|forbidden|unauthori[sz]ed|blocked by|security|sandbox|api[_-]?key|secret|(?:access|auth|bearer|api|refresh)[ _-]?token|\btoken\s*[:=]|password|credential|private key|-----BEGIN/i;
+
+/**
+ * Whether a tool result must always be sent as it is (see {@link KEEP_RE}).
+ *
+ * @param content - The result's text.
+ * @param call - The call that produced it, when known.
+ * @returns True when it must not be masked or deduplicated.
+ */
+export function mustKeep(content: string, call?: { name: string; arguments?: unknown }): boolean {
+  if (call?.name === TOOL_OUTPUT_TOOL) return true;
+  if ((call?.arguments as { full?: unknown } | undefined)?.full === true) return true;
+  return KEEP_RE.test(content);
+}
+
+/** Call id → the call, for matching a result to the call that made it. */
+function callsById(messages: readonly AgentMessage[]): Map<string, { name: string; arguments?: unknown }> {
+  const calls = new Map<string, { name: string; arguments?: unknown }>();
+  for (const m of messages) for (const c of m.toolCalls ?? []) calls.set(c.id, c);
+  return calls;
+}
+
 /** Whether a result was already left out once (pruned, superseded, masked or deduplicated). */
 function isMarked(content: string): boolean {
   return (
@@ -79,11 +107,11 @@ export interface DedupeResult {
  */
 export function dedupeToolCalls(messages: readonly AgentMessage[], opts: { pinned?: ReadonlySet<string> } = {}): DedupeResult {
   // Call id → the tool and arguments it was made with, for matching a result to its call.
-  const calls = new Map<string, { key: string; name: string }>();
+  const calls = new Map<string, { key: string; name: string; arguments: Record<string, unknown> }>();
   for (const m of messages) {
     for (const c of m.toolCalls ?? []) {
       const args = (c.arguments ?? {}) as Record<string, unknown>;
-      calls.set(c.id, { key: `${c.name}\u0000${JSON.stringify(args)}`, name: c.name });
+      calls.set(c.id, { key: `${c.name}\u0000${JSON.stringify(args)}`, name: c.name, arguments: args });
     }
   }
   // Walk from the newest: the newest result of a key is kept, older ones become marker lines.
@@ -96,7 +124,7 @@ export function dedupeToolCalls(messages: readonly AgentMessage[], opts: { pinne
     if (!call) continue;
     const kept = newest.get(call.key);
     if (kept === undefined) newest.set(call.key, m.toolCallId);
-    else if (!opts.pinned?.has(m.toolCallId)) dupes.set(m.toolCallId, kept);
+    else if (!opts.pinned?.has(m.toolCallId) && !isMarked(m.content) && !mustKeep(m.content, call)) dupes.set(m.toolCallId, kept);
   }
   const ids: string[] = [];
   if (!dupes.size) return { messages: [...messages], ids };
@@ -141,6 +169,7 @@ export function maskObservations(
 ): MaskResult {
   const m = Math.max(1, opts.m ?? OBSERVATION_MASK_M);
   const boundary = opts.boundary ?? messages.findLastIndex((x) => isTurnStart(x));
+  const calls = callsById(messages);
   const observations: number[] = [];
   messages.forEach((x, i) => {
     if (x.role === "tool") observations.push(i);
@@ -153,7 +182,7 @@ export function maskObservations(
     // Inside the current task nothing is masked (the line is drawn at its boundary); with no earlier
     // boundary the rule applies to every observation.
     if (boundary > 0 && i >= boundary) return x;
-    if (isMarked(x.content)) return x;
+    if (isMarked(x.content) || mustKeep(x.content, calls.get(x.toolCallId))) return x;
     ids.push(x.toolCallId);
     const content = `${MASKED_MARK} (id "${x.toolCallId}"): older than the last ${m} observations; open it with ${TOOL_OUTPUT_TOOL}]`;
     return { ...x, content };
@@ -237,9 +266,16 @@ export function compactProjection(
   // budget — measured in tokens, so "under 90K" really is under 90K. At least the newest message stays.
   let cut = Math.max(cutPoint(before, Math.floor(budgetChars * 0.6)), head);
   if (cut >= before.length) cut = Math.max(before.length - 1, head);
+  // The kept part may not start on a tool result: its assistant call would be cut away and the provider
+  // rejects a result with no call.
+  const safe = (c: number): number => {
+    while (c < before.length - 1 && before[c]?.role === "tool") c++;
+    return c;
+  };
+  cut = safe(cut);
   let out = merge(cut);
   while (cut < before.length - 1 && projectionTokens(out) >= budget) {
-    cut++;
+    cut = safe(cut + 1);
     out = merge(cut);
   }
   const checkpoint: Checkpoint = { before, upTo: cut, summary: blockAt(cut) };
