@@ -145,7 +145,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
 Finish one category, release it as a set, then the next. PC agents take the small items of the category in progress.
 1. **Check what shipped today** (0.6.511): chat checks re-run (was 11/15), web search re-timed (was 37 s / error),
    every in-chat tool tried on the real phone over remote, 3D part tap with a GPU, real video playback.
-2. **Like Claude, finished**: open-todo check scenario, prompt budget + cache hit tracking, JSON-grammar retry, stop
+2. ✅ **DONE (Roee 3.12)** **Like Claude, finished**: open-todo check scenario, prompt budget + cache hit tracking, JSON-grammar retry, stop
    background commands on low memory, 27B-vs-MoE advice, audit the old gap rows (media view, download chip,
    "remembered" chip).
    - ✅ 27B-vs-MoE (29.11 16:00–16:13, 0.6.525, 15 chat checks each): Qwen3.8-27B-UD-Q4_K_XL 15/15 in 288 s ·
@@ -169,7 +169,7 @@ Finish one category, release it as a set, then the next. PC agents take the smal
    - ✅ (29.11) A chat never ends silently: a step with no text and no call (only thinking) is asked once more, then
      shows "The model returned an empty answer — try again" (he/en); a tool call written inside the thinking runs; an
      unknown tool gets a clear result; a not-yet-loaded tool runs and loads. Travel words + "לוח מחירים"/"הוסטל".
-3. **Tools in the chat, finished**: sound tools (Fade/Gain → Cut, Normalize, Silence, Speed) + sound mode in the phone
+3. ✅ **DONE (Roee 3.12; the encoder and panel-time measure runs on real devices stay as an optional later check, not blocking)** **Tools in the chat, finished**: sound tools (Fade/Gain → Cut, Normalize, Silence, Speed) + sound mode in the phone
    editor, Text/Music in the phone video editor, control card for browser steps, Word layout warning + export of an
    older version, Study pages / whiteboard / plugin panels from a chat card, plugin `ui.surfaces`, Shader Graph and
    Godot graphs in the Blueprint surface, the size/speed measure.
