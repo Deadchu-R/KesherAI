@@ -22,6 +22,7 @@ import { applyTodo, latestTodo, LiveTranslation, takeSteers, todoOpenLine, todoP
 import { dangerReason, decide } from "./permissions.js";
 import type { Reviewer } from "./reviewer.js";
 import { CHARS_PER_TOKEN, SUMMARY_PROMPT, cutPoint, shortenOldToolOutputs, sizeOf, transcript } from "./context.js";
+import { projectProviderHistory } from "./projection.js";
 import { SAY_ONLY_NUDGE, cleanSaid, SAY_FIRST_STEPS_NUDGE, STEPS_NOTE, TURN_SHAPE_PROMPT, asksManySteps, finishFollowUp, needsSayFirst, shapeFollowUp, silentToolStart } from "./turn-shape.js";
 import { DEFAULT_TOOL_CAP, OPEN_CHARS, PRUNED_MARK, SUPERSEDED_MARK, TOOL_OUTPUT_TOOL, capTools, openToolOutput, pinnedBefore, pinnedOutputs, pruneToolOutputs } from "./budget.js";
 import { ASK_USER_TOOL, TODO_TOOL, offersTodo, todoSpec, makeDiff, undoHunk, PRESENT_PLAN_TOOL, REQUEST_ACCESS_TOOL, askUserSpec, presentPlanSpec, requestAccessSpec, truncate, type AgentTool, type GateResult, type ToolContext } from "./tools.js";
@@ -1403,7 +1404,11 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
    * The stored conversation is never changed.
    */
   private async fitContext(signal: AbortSignal): Promise<AgentMessage[]> {
-    const out = this.viewMessages ? this.fitView(this.viewMessages(this.messages)) : await this.fitContextRaw(signal);
+    let out = this.viewMessages ? this.fitView(this.viewMessages(this.messages)) : await this.fitContextRaw(signal);
+    // The provider projection: deduplicate repeated calls, mask observations outside the newest ten at the
+    // task boundary, and stay under 90K tokens on Haiku 5.5 — a copy; the stored history is never changed.
+    const summary = [...this.events].reverse().find((e): e is Extract<AgentEvent, { type: "compacted" }> => e.type === "compacted")?.summary;
+    out = projectProviderHistory(out, { pinned: pinnedOutputs(this.events), modelId: this.modelId, summary }).messages;
     // The tool results the model got in full this time (a repeated read is answered with a note only when it did).
     const stored = new Map(this.messages.filter((m) => m.role === "tool" && m.toolCallId).map((m) => [m.toolCallId!, m.content]));
     this.sentInFull = new Set(out.filter((m) => m.role === "tool" && m.toolCallId && stored.get(m.toolCallId) === m.content).map((m) => m.toolCallId!));
