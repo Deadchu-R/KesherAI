@@ -112,13 +112,13 @@ function DesignSection({ filter }: { filter: "all" | "not-sent" | "sent" | "done
 }
 
 /** The prompts of the tab (regular or Deep Research: ResearchTab splits them), one card each. */
-function PromptSections({ list, nextId, picked, setPicked }: { list: PromptItem[]; nextId?: number; picked?: number[]; setPicked?: (f: (x: number[]) => number[]) => void }) {
-  const card = (p: PromptItem) => <PromptCard key={p.id} p={p} next={p.id === nextId} {...(setPicked && picked && p.kind === "research" && !p.deep ? { picked: picked.includes(p.id), onPick: (on: boolean) => setPicked((x) => (on ? [...x, p.id].slice(0, 6) : x.filter((i) => i !== p.id))) } : {})} />;
-  return <>{list.map(card)}</>;
-}
+function PromptSections({ list, nextId, picked, setPicked, onLoad }: { list: PromptItem[]; nextId?: number; picked?: number[]; setPicked?: (f: (x: number[]) => number[]) => void; onLoad?: () => void }) {
+ const card = (p: PromptItem) => <PromptCard key={p.id} p={p} next={p.id === nextId} {...(setPicked && picked && p.kind === "research" && !p.deep ? { picked: picked.includes(p.id), onPick: (on: boolean) => setPicked((x) => (on ? [...x, p.id].slice(0, 6) : x.filter((i) => i !== p.id))) } : {})} onLoad={onLoad} />;
+ return <>{list.map(card)}</>;
+ }
 
-/** One prompt card: its status, the full text, Copy and Copy with schedule. */
-function PromptCard({ p, next, picked, onPick }: { p: PromptItem; next: boolean; picked?: boolean; onPick?: (on: boolean) => void }) {
+ /** One prompt card: its status, the full text, Copy and Copy with schedule. */
+ function PromptCard({ p, next, picked, onPick, onLoad }: { p: PromptItem; next: boolean; picked?: boolean; onPick?: (on: boolean) => void; onLoad?: () => void }) {
   const [time, setTime] = useState("");
   const [open, setOpen] = useState(p.status === "not-sent");
   return (
@@ -133,13 +133,14 @@ function PromptCard({ p, next, picked, onPick }: { p: PromptItem; next: boolean;
       {p.ref && <span className="small muted">{L("קשור ל:", "For:")} {p.ref}{p.status === "done" ? ` · ${L("שוחרר", "unblocked")}` : ""}</span>}
       {open ? <pre className="research-text" dir="ltr">{p.prompt}</pre> : <button type="button" className="chip-text" onClick={() => setOpen(true)}>{L("הצג את הבקשה", "Show the prompt")}</button>}
       {p.deep && p.deepSubmit ? <DeepSteps p={p} submit={p.deepSubmit} /> : <div className="row wrap">
-        <button type="button" onClick={() => copy(p.prompt)}>📋 {L("העתק", "Copy")}</button>
-        <label className="row small">
-          <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label={L("שעה לתזמון", "Time to schedule")} />
-          <button type="button" disabled={!time} onClick={() => copy(withSchedule(p.prompt, time))}>⏰ {L("העתק עם תזמון", "Copy with schedule")}</button>
-        </label>
-        {p.status === "done" && p.file && <a className="button" href={`#/research/${encodeURIComponent(reportId(p.file))}`}>📚 {L("לדוח", "Report")}</a>}
-      </div>}
+                <button type="button" onClick={() => copy(p.prompt)}>📋 {L("העתק", "Copy")}</button>
+                <label className="row small">
+                  <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label={L("שעה לתזמון", "Time to schedule")} />
+                  <button type="button" disabled={!time} onClick={() => copy(withSchedule(p.prompt, time))}>⏰ {L("העתק עם תזמון", "Copy with schedule")}</button>
+                </label>
+                {p.status === "not-sent" && <button type="button" onClick={() => void api(`/api/gemini-reader/prompts/${p.id}`, { method: "DELETE" }).then(() => onLoad?.(), (e) => toast((e as Error).message))}>✕ {L("בטל מחקר", "Cancel research")}</button>}
+                {p.status === "done" && p.file && <a className="button" href={`#/research/${encodeURIComponent(reportId(p.file))}`}>📚 {L("לדוח", "Report")}</a>}
+              </div>}
       {p.status === "done" && <MadeTasks tasks={p.tasks} needsRoee={p.needsRoee} />}
     </div>
   );
@@ -282,7 +283,7 @@ export function ResearchTab({ mode = "regular" }: { mode?: "regular" | "deep" })
       </div>
       {filter !== "all" && (
         <div className="stack">
-          <PromptSections list={list.filter(inFilter)} {...(prompts?.next !== undefined ? { nextId: prompts.next } : {})} />
+          <PromptSections list={list.filter(inFilter)} {...(prompts?.next !== undefined ? { nextId: prompts.next } : {})} onLoad={load} />
           {!list.some(inFilter) && <p className="muted">{L("אין בקשות במצב הזה.", "No prompts in this state.")}</p>}
         </div>
       )}
@@ -291,7 +292,7 @@ export function ResearchTab({ mode = "regular" }: { mode?: "regular" | "deep" })
       {!prompts && <p className="muted">{L("טוען…", "Loading…")}</p>}
       {prompts && !waiting.length && <p className="muted">{deepMode ? L("אין מחקרים מעמיקים ממתינים — הוסף מחקר חדש", "No Deep Research waiting — add a new research") : L("אין בקשות שממתינות. כתבו נושא למעלה.", "Nothing waiting. Write a topic above.")}</p>}
       {picked.length > 0 && <BatchBar ids={picked} done={() => { setPicked([]); load(); }} />}
-      <PromptSections list={waiting} picked={picked} setPicked={setPicked} {...(prompts?.next !== undefined ? { nextId: prompts.next } : {})} />
+      <PromptSections list={waiting} picked={picked} setPicked={setPicked} {...(prompts?.next !== undefined ? { nextId: prompts.next } : {})} onLoad={load} />
 
       {done.length > 0 && (
         <details>

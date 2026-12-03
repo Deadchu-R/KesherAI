@@ -1375,18 +1375,44 @@ export class GeminiReader {
    * @returns Newest first, with the next prompt to send after a done one.
    */
   async promptList(): Promise<{ prompts: Array<{ id: number; kind: "research" | "plan"; title: string; topic: string; ref?: string; at: number; prompt: string; status: PromptStatus; file?: string; deep?: boolean; deepSubmit?: string }>; next?: number }> {
-    await this.load();
-    const chats = await this.chatRecords();
-    const lay = this.layout(await this.target());
-    const rule = outputRuleFrom(await readFile(join(dirname(lay.log), "GEMINI_RESEARCH_PROMPTS.md"), "utf8").catch(() => ""));
-    const prompts = Object.values(this.saved.requests).map((r) => {
-      const status = this.statusOf(r, chats);
-      const file = r.file ?? chats.find((c) => c.reqId === r.id && c.file)?.file;
-      return { id: r.id, kind: r.kind, title: r.title, topic: r.topic, ...(r.ref ? { ref: r.ref } : {}), at: r.at, prompt: buildPrompt({ id: r.id, kind: r.kind, topic: r.topic, rule, deep: r.deep === true }).prompt, status, ...(r.deep ? { deep: true, deepSubmit: buildDeepSubmitPrompt(r.id) } : {}), ...(file ? { file } : {}) };
-    }).sort((a, b) => b.id - a.id);
-    const next = nextPrompt(prompts);
-    return { prompts, ...(next !== undefined ? { next } : {}) };
-  }
+        await this.load();
+        const chats = await this.chatRecords();
+        const lay = this.layout(await this.target());
+        const rule = outputRuleFrom(await readFile(join(dirname(lay.log), "GEMINI_RESEARCH_PROMPTS.md"), "utf8").catch(() => ""));
+        const q = this.queueState();
+        const removed = new Set(q.removed);
+        const prompts = Object.values(this.saved.requests)
+          .filter((r) => !removed.has(r.id))
+          .map((r) => {
+            const status = this.statusOf(r, chats);
+            const file = r.file ?? chats.find((c) => c.reqId === r.id && c.file)?.file;
+            return { id: r.id, kind: r.kind, title: r.title, topic: r.topic, ...(r.ref ? { ref: r.ref } : {}), at: r.at, prompt: buildPrompt({ id: r.id, kind: r.kind, topic: r.topic, rule, deep: r.deep === true }).prompt, status, ...(r.deep ? { deep: true, deepSubmit: buildDeepSubmitPrompt(r.id) } : {}), ...(file ? { file } : {}) };
+          }).sort((a, b) => b.id - a.id);
+        const next = nextPrompt(prompts);
+        return { prompts, ...(next !== undefined ? { next } : {}) };
+      }
+
+      /**
+       * Cancels a prompt that was not sent yet: marks it as removed in the queue so it never appears again and is never
+       * sent to Gemini or the research agents. A prompt already sent, scheduled or done cannot be cancelled.
+       *
+       * @param id - The prompt id.
+       */
+      async cancelPrompt(id: unknown): Promise<void> {
+        await this.load();
+        const n = Number(id);
+        if (!Number.isInteger(n) || n <= 0) throw new Error("Bad prompt id.");
+        const r = this.saved.requests[String(n)];
+        if (!r) throw new Error("No such prompt.");
+        const chats = await this.chatRecords();
+        const status = this.statusOf(r, chats);
+        if (status !== "not-sent") throw new Error("Cannot cancel a prompt that was already sent, scheduled or done.");
+        const q = this.queueState();
+        if (!q.removed.includes(n)) {
+          this.saved.queue = { ...q, removed: [...q.removed.filter((x) => x !== n), n] };
+          await this.save();
+        }
+      }
 
   /**
    * The recognised chats for the research tab, each with its prompt's status and a delete suggestion when there is one.
