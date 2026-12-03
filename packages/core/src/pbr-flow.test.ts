@@ -56,11 +56,28 @@ test("maps from an albedo: flat gives a straight-up normal; slopes tilt it the O
   const nm = readPicture(deriveMaps({ w, h: 4, ch: 3, data: ridge }).normal)!;
   assert.ok(nm.data[(w + 12) * 3]! < 128 && nm.data[(w + 20) * 3]! > 128);
   // Derived maps of a tiling albedo tile too.
-  const maps = deriveMaps(tilingPicture());
-  for (const k of ["normal", "roughness", "ao", "height"] as const) assert.ok(seamScore(readPicture(maps[k])!) < SEAM_LIMIT, k);
-});
+      const maps = deriveMaps(tilingPicture());
+      for (const k of ["normal", "roughness", "ao", "height"] as const) assert.ok(seamScore(readPicture(maps[k])!) < SEAM_LIMIT, k);
+    });
 
-test("checkpoints: the active one, else an SDXL-sized picture model; never music, video or 3D", () => {
+    test("deriveMaps flips the normal's green channel for DirectX and keeps it for OpenGL", () => {
+      const w = 32;
+      const ridge = new Uint8Array(w * 4 * 3);
+      for (let y = 0; y < 4; y++) for (let x = 0; x < w; x++) ridge.fill(Math.round(255 * Math.max(0, 1 - Math.abs(x - 16) / 8)), (y * w + x) * 3, (y * w + x) * 3 + 3);
+      const pic: Picture = { w, h: 4, ch: 3, data: ridge };
+      const gl = readPicture(deriveMaps(pic, 2, "opengl").normal)!;
+      const dx = readPicture(deriveMaps(pic, 2, "directx").normal)!;
+      // Red and blue stay the same; green is mirrored around 128.
+      const i = (w + 12) * 3;
+      assert.equal(gl.data[i]!, dx.data[i]!, "red unchanged");
+      assert.equal(gl.data[i + 2]!, dx.data[i + 2]!, "blue unchanged");
+      assert.ok(Math.abs((gl.data[i + 1]! - 128) + (dx.data[i + 1]! - 128)) <= 1, "green flipped");
+      // Default stays OpenGL.
+      const def = readPicture(deriveMaps(pic).normal)!;
+      assert.deepEqual([...def.data.slice(0, 3)], [...gl.data.slice(0, 3)]);
+    });
+
+    test("checkpoints: the active one, else an SDXL-sized picture model; never music, video or 3D", () => {
   const list = ["ace_step_1.5_turbo_aio.safetensors", "music\\ace.safetensors", "wan2.2_ti2v_5B.safetensors", "sd15.safetensors", "juggernautXL.safetensors"];
   assert.equal(pickCheckpoint(list), "juggernautXL.safetensors");
   assert.equal(pickCheckpoint(list, "sd15.safetensors"), "sd15.safetensors");
