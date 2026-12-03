@@ -46,3 +46,26 @@ test("editor versions in any shape, and the closest template the editor offers",
   assert.equal(closestTemplate(offered, "2d"), "com.unity.template.2d");
   assert.equal(closestTemplate(offered, "3d"), "com.unity.template.universal");
 });
+
+test("enqueueProBuilderEdit queues a mesh mutation with kind probuilder and the action name as request", async () => {
+  const root = await mkdtemp(join(tmpdir(), "kesher-unity-pb-"));
+  const dataDir = join(root, "data");
+  await mkdir(dataDir, { recursive: true });
+  const project = join(root, "Game");
+  await mkdir(join(project, "Assets"), { recursive: true });
+  const run: CliRunner = async () => ({ code: 0, stdout: "{}", stderr: "" });
+  const config = { projects: [project] };
+  const u = new UnityCli(config, async () => undefined, run);
+  // Inject dataDir so enqueue works (normally set by the app).
+  (u as unknown as { dataDir: string }).dataDir = dataDir;
+  const ops = [{ op: "extrude_faces", faces: [0, 1], distance: 0.5 }];
+  const edit = await u.enqueueProBuilderEdit(project, "Assets/Scenes/Main.unity", ops, "Extrude Faces");
+  assert.equal(edit.kind, "probuilder");
+  assert.equal(edit.request, "Extrude Faces");
+  assert.equal(edit.path, "Assets/Scenes/Main.unity");
+  assert.deepEqual(edit.ops, ops);
+  assert.equal(edit.project, project);
+  const q = await u.queue();
+  assert.equal(q.length, 1);
+  assert.equal(q[0]!.id, edit.id);
+});
