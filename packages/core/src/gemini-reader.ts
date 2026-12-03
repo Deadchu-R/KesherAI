@@ -2236,13 +2236,22 @@ export class GeminiReader {
     const file = this.saved.results.at(-1)?.file;
     // A research agent's report names its prompt by research_id too (even when Gemini changed the title).
     const req = sub.research_id && /^\d{1,9}$/.test(sub.research_id) ? this.saved.requests[sub.research_id] : undefined;
-    if (req && req.status !== "done") Object.assign(req, { status: "done" as const, doneAt: this.now(), ...(file ? { file } : {}) });
-    // A "what to research next" report: its tasks are the next research topics (the refill makes them prompts).
-    if (req?.ref === NEXT_REF) {
-      const r = this.refillState();
-      this.saved.refill = { ...r, next: [...r.next, ...sub.tasks.map((t) => scrub(t.task).slice(0, 300)).filter(Boolean)].slice(-20) };
-    }
-    this.saved.submitted = [...(this.saved.submitted ?? []), key].slice(-100);
+          if (req && req.status !== "done") Object.assign(req, { status: "done" as const, doneAt: this.now(), ...(file ? { file } : {}) });
+          // A "what to research next" report: its tasks are the next research topics (the refill makes them prompts).
+          if (req?.ref === NEXT_REF) {
+            const r = this.refillState();
+            this.saved.refill = { ...r, next: [...r.next, ...sub.tasks.map((t) => scrub(t.task).slice(0, 300)).filter(Boolean)].slice(-20) };
+          }
+          // Mark the prompt submitted in the queue too, so it leaves the displayed queue at once (not only when the reader
+          // reads the chat). The hub's lease "done" event does the same for agent pulls; the connector bypasses it.
+          if (req) {
+            const q = this.queueState();
+            const id = req.id;
+            if (!q.submitted.includes(id)) {
+              this.saved.queue = cleanQueue({ ...q, submitted: [...q.submitted.filter((x) => x !== id), id].slice(-200) });
+            }
+          }
+          this.saved.submitted = [...(this.saved.submitted ?? []), key].slice(-100);
     this.saved.connector = { lastAt: this.now(), count: (this.saved.connector?.count ?? 0) + 1, lastTitle: title };
     await this.save();
     this.tell(finishedNote(title, tasks.length));

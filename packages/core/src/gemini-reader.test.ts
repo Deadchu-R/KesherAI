@@ -562,10 +562,56 @@ test("gemini connector: a submission goes through the reader's save (file, log, 
   assert.equal((await s.reader.view()).connector?.count, 1);
 
   // The same title and report again (a redelivery): not saved twice.
-  assert.equal((await s.reader.submitted(sub)).saved, false);
-  assert.equal(s.recorded.length, 1);
-  assert.equal((await readFile(join(s.proj, "docs", "WORK_LIST.md"), "utf8")).match(/Add push-to-talk/g)?.length, 1);
-});
+      assert.equal((await s.reader.submitted(sub)).saved, false);
+      assert.equal(s.recorded.length, 1);
+      assert.equal((await readFile(join(s.proj, "docs", "WORK_LIST.md"), "utf8")).match(/Add push-to-talk/g)?.length, 1);
+    });
+
+    test("gemini connector: a submitted research leaves the displayed queue at once (not only when the reader reads the chat)", async (t) => {
+      const s = await setup({}, { cpuAsk: () => fakeAsk([]) });
+      t.after(() => rm(s.root, { recursive: true, force: true }));
+      // Seed a research request so the connector can match it by research_id.
+      const reqId = 73;
+      (s.reader as unknown as { saved: Record<string, unknown> }).saved.requests[String(reqId)] = {
+        id: reqId,
+        kind: "research",
+        title: "Connector queue exit",
+        topic: "Does the connector mark the queue done?",
+        status: "asked",
+        createdAt: Date.now(),
+      };
+      // Pretend it is in the queue's order so agentQueue would show it before submission.
+      const qBefore = (s.reader as unknown as { saved: { queue?: Record<string, unknown> } }).saved.queue ?? {
+        on: true,
+        agents: 2,
+        leaseHours: 6,
+        everyHours: 2,
+        order: [],
+        paused: [],
+        removed: [],
+        leases: {},
+        submitted: [],
+        log: {},
+      };
+      (s.reader as unknown as { saved: { queue: Record<string, unknown> } }).saved.queue = {
+        ...qBefore,
+        order: [...(qBefore.order as number[]), reqId],
+      };
+      const before = await s.reader.agentQueue();
+      assert.ok(before.queue.some((q) => q.id === reqId), "the prompt is in the displayed queue before submission");
+
+      const r = await s.reader.submitted({
+        title: `KesherAI#${reqId} Connector queue exit`,
+        research_id: String(reqId),
+        report_markdown: "# Findings\n\nThe connector marks the queue done.",
+        sources: [],
+        tasks: [{ size: "S" as const, task: "Verify queue exit", done_check: "It is gone from agentQueue" }],
+      });
+      assert.equal(r.saved, true);
+      const after = await s.reader.agentQueue();
+      assert.ok(!after.queue.some((q) => q.id === reqId), "submitted prompt is no longer in the displayed queue");
+      assert.ok(after.removed.every((x) => x.id !== reqId), "it is not listed as manually removed either");
+    });
 
 test("gemini reader: each chat is read in a fresh tab of its own, never in the list tab that keeps one old chat (0.6.532)", async () => {
   const side: Array<[string, string]> = [["kes001", "KesherAI Travelpayouts Research"], ["home02", "Trip to Iceland"], ["lla003", "KesherAI Llama.cpp Research Schedule"], ["kes004", "GitHub Sign-In Research"]];
