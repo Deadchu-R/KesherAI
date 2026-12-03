@@ -16,8 +16,10 @@ test("a fresh cache needs nothing; after 4 minutes it is kept alive; after 5 min
   // The pre-warm refreshed it, so the next minute is fresh again.
   ttl.touch("main", 4 * 60_000, "keep-alive");
   assert.deepEqual(ttl.decide("main", 4 * 60_000 + 60_000), { action: "none", mode: "5m" });
-  // Past the 5-minute TTL with no touch: expired, back to a cold preflight.
-  assert.deepEqual(ttl.decide("main", 5 * 60_000 + 1), { action: "preflight", mode: "5m" });
+  // Five minutes after the first touch the pre-warm still holds the cache (it lives 5 minutes from minute 4).
+  assert.deepEqual(ttl.decide("main", 5 * 60_000 + 1), { action: "none", mode: "5m" });
+  // Past the 5-minute TTL counted from the last touch (minute 4): expired, back to a cold preflight.
+  assert.deepEqual(ttl.decide("main", 4 * 60_000 + 5 * 60_000 + 1), { action: "preflight", mode: "5m" });
 });
 
 test("two keep-alives within 15 minutes switch the breakpoints to the 1h TTL automatically", () => {

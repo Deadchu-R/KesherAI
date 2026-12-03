@@ -9,7 +9,6 @@ import type {
 } from "./provider.js";
 import { parseToolArguments } from "./tool-args.js";
 import { fetchOk, readSSE } from "./sse.js";
-import { CacheTtl } from "./cache-ttl.js";
 
 const API_VERSION = "2023-06-01";
 

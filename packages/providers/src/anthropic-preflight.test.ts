@@ -15,7 +15,7 @@ const SSE = [
 ].join("\n\n");
 
 /** Replaces `globalThis.fetch` for one test; the returned function restores it. */
-function fakeFetch(handler: (url: string, init?: RequestInit) => Response | undefined): { urls: string[]; bodies: string[]; restore: () => void } {
+function fakeFetch(handler: (url: string, init?: RequestInit) => Response | undefined = () => undefined): { urls: string[]; bodies: string[]; restore: () => void } {
   const real = globalThis.fetch;
   const urls: string[] = [];
   const bodies: string[] = [];
@@ -41,7 +41,7 @@ test("a heavy payload is counted by the free count_tokens preflight before the r
   const seen: UsageTelemetry[] = [];
   onUsageTelemetry((e) => seen.push(e));
   try {
-    const out = await collect(provider().chatWithTools({ providerModelId: "claude-x", messages: [HEAVY], tools: [] }));
+    const out = await provider().chatWithTools({ providerModelId: "claude-x", messages: [HEAVY], tools: [] });
     assert.equal(out.text, "ok");
     // The count_tokens call came first, and the real call used the exact same body.
     assert.equal(f.urls[0]!, "https://api.example/v1/messages/count_tokens");
@@ -64,7 +64,7 @@ test("a heavy payload is counted by the free count_tokens preflight before the r
 test("a light payload skips count_tokens and goes straight to the model", async () => {
   const f = fakeFetch();
   try {
-    const out = await collect(provider().chatWithTools({ providerModelId: "claude-x", messages: [LIGHT], tools: [] }));
+    const out = await provider().chatWithTools({ providerModelId: "claude-x", messages: [LIGHT], tools: [] });
     assert.equal(out.text, "ok");
     assert.deepEqual(f.urls, ["https://api.example/v1/messages"]);
   } finally {
@@ -78,7 +78,7 @@ test("a rejected key fails at the preflight with a clear message instead of stre
   );
   try {
     await assert.rejects(
-      collect(provider().chatWithTools({ providerModelId: "claude-x", messages: [HEAVY], tools: [] })),
+      provider().chatWithTools({ providerModelId: "claude-x", messages: [HEAVY], tools: [] }),
       (err: Error) => err.message.includes("401") && err.message.includes("Settings"),
     );
     // The model call was never made.
@@ -87,10 +87,3 @@ test("a rejected key fails at the preflight with a clear message instead of stre
     f.restore();
   }
 });
-
-/** Drains a chat stream into its result (the stream ends on message_stop). */
-async function collect(stream: AsyncIterable<{ type: string; text?: string }>): Promise<{ text: string }> {
-  let text = "";
-  for await (const ev of stream) if (ev.type === "delta" && ev.text) text += ev.text;
-  return { text };
-}
