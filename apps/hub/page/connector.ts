@@ -47,7 +47,7 @@ export function connectorSection(connections: ConnectionView[], busy: boolean, r
       h("li", null, L("לחצו \"התחבר\". ייפתח דף של המרכז: בדקו שהחזרה היא ל-claude.ai ואשרו.", "Press \"Connect\". The hub's page opens: check that it returns to claude.ai and approve.")),
       h("li", null, L("בצ'אט, הפעילו את Kesher Cloud בתפריט הכלים.", "In a chat, turn Kesher Cloud on in the tools menu.")),
     ),
-    h("span", { class: "sm" }, L("Gemini לא מתחבר לכתובת הזו: הוא מקבל רק את מחבר Gemini (מחקרים ועיצובים בלבד). ב-KesherAI: הגדרות › Kesher Cloud › חבר את Gemini, הדביקו את הכתובת ב-Gemini, ואם נפתח דף אישור, ודאו שכתוב \"Gemini — שליחת מחקרים ועיצובים בלבד\".", "Gemini does not connect to this address: it gets only the Gemini connector (research and designs only). In KesherAI: Settings › Kesher Cloud › Connect Gemini, paste that address into Gemini, and if an approval page opens, check it says \"Gemini — send research and designs only\".")),
+    h("span", { class: "sm" }, L("Gemini לא מתחבר לכתובת הזו: הוא מקבל רק את מחבר Gemini (מחקרים, עיצובים וקוד קטן). ב-KesherAI: הגדרות › Kesher Cloud › חבר את Gemini, הדביקו את הכתובת ב-Gemini, ואם נפתח דף אישור, ודאו שכתוב \"Gemini — שליחת מחקרים, עיצובים ומשימות קוד קטנות בלבד\".", "Gemini does not connect to this address: it gets only the Gemini connector (research, designs and small code). In KesherAI: Settings › Kesher Cloud › Connect Gemini, paste that address into Gemini, and if an approval page opens, check it says \"Gemini — send research, designs and small code tasks only\".")),
     h("span", { class: "mut xs" }, L("תוכן המשימות, התוצאות והאישורים נעולים בין המכשירים שלך; המרכז ו-Claude מקבלים רק מספרים ומזהים, וקישור לדף הזה.", "Task text, results and approvals stay sealed between your devices; the hub and Claude get only counts and ids, and a link to this page.")),
     h("h3", null, L("אפליקציות מחוברות", "Connected apps")),
     connections.length
@@ -55,7 +55,7 @@ export function connectorSection(connections: ConnectionView[], busy: boolean, r
           h(
             "div",
             { class: "row wrap" },
-            h("span", { class: "grow min0" }, h("b", null, c.name), c.audience === "gemini" ? h("span", { class: "mut xs" }, L(" · מחקרים ועיצובים בלבד", " · research and designs only")) : null, h("div", { class: "mut xs" }, L(`חובר ${when(c.createdAt)} · שימוש אחרון ${when(c.lastUsed)} · עד ${when(c.endsAt)}`, `Connected ${when(c.createdAt)} · last used ${when(c.lastUsed)} · until ${when(c.endsAt)}`))),
+            h("span", { class: "grow min0" }, h("b", null, c.name), c.audience === "gemini" ? h("span", { class: "mut xs" }, L(" · מחקרים, עיצובים וקוד קטן", " · research, designs and small code")) : null, h("div", { class: "mut xs" }, L(`חובר ${when(c.createdAt)} · שימוש אחרון ${when(c.lastUsed)} · עד ${when(c.endsAt)}`, `Connected ${when(c.createdAt)} · last used ${when(c.lastUsed)} · until ${when(c.endsAt)}`))),
             h("button", { type: "button", class: "btn bad", disabled: busy, onclick: () => confirm(L(`לנתק את "${c.name}"? האפליקציה תצטרך להתחבר מחדש.`, `Disconnect "${c.name}"? That app will have to connect again.`)) && revoke(c) }, L("נתק", "Revoke")),
           ),
         )
