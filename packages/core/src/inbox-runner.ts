@@ -36,6 +36,7 @@ import { NO_SEARCH_START } from "./research-search.js";
 import { dailySummary, LINE_TARGET, localDay, LOOP_TICK_MS, loopState, standingDue, STANDING_LOOP_NOTE, summaryDue, type LoopState } from "./work-loop.js";
 import type { TaskBoard } from "./task-board.js";
 import { capTasks, isClosedStatus, parseResultFile, rememberClosed } from "./inbox-closed.js";
+import { idDay, nextTaskId, raiseSeq, type IdSeq } from "./inbox-ids.js";
 import { agentPrompt, boardSizeFor, branchFor, checkParts, INBOX_DEFAULTS, parseTaskFile, priorityOf, pushRef, resultFileText, routeTask, slugOf, taskFileText, taskSize, validBranchName, validTaskId } from "./task-inbox.js";
 
 /**
@@ -246,6 +247,8 @@ interface Saved {
   researchMade?: string[];
   /** Ids of closed tasks (newest last, at most 5000): outlives the capped list, so a task dropped from it is never read from the branch as new. */
   closedIds?: string[];
+  /** The per-day id counter (inbox-ids.ts): new ids are always above it, so a number is never handed out twice. */
+  idSeq?: IdSeq;
   /** The work loop (work-loop.ts): the local day it last offered the standing task and sent the summary, and when. */
   loop?: { standingDay?: string; summaryDay?: string; summaryAt?: number; offer?: string[] };
 }
@@ -1182,7 +1185,7 @@ export class TaskInbox {
     this.loaded = true;
     try {
       const raw = JSON.parse(await readFile(this.d.file, "utf8")) as Saved;
-      this.saved = { tasks: Array.isArray(raw.tasks) ? raw.tasks : [], today: raw.today ?? { date: "", used: 0 }, ...(raw.quota ? { quota: raw.quota } : {}), ...(raw.geminiUntil ? { geminiUntil: raw.geminiUntil } : {}), ...(raw.searchUntil ? { searchUntil: raw.searchUntil } : {}), ...(raw.opencode ? { opencode: raw.opencode } : {}), ...(raw.ghostcli ? { ghostcli: raw.ghostcli } : {}), ...(raw.geminiCode ? { geminiCode: raw.geminiCode } : {}), ...(raw.geminiChat ? { geminiChat: raw.geminiChat } : {}), ...(raw.claude ? { claude: raw.claude } : {}), ...(raw.free ? { free: raw.free } : {}), ...(raw.lastFetch ? { lastFetch: raw.lastFetch } : {}), ...(Array.isArray(raw.closedIds) ? { closedIds: raw.closedIds } : {}), ...(Array.isArray(raw.relayLog) ? { relayLog: raw.relayLog } : {}), ...(raw.relayHealth ? { relayHealth: raw.relayHealth } : {}), ...(raw.relayHours?.bands?.length === 8 ? { relayHours: raw.relayHours } : {}) };
+      this.saved = { tasks: Array.isArray(raw.tasks) ? raw.tasks : [], today: raw.today ?? { date: "", used: 0 }, ...(raw.quota ? { quota: raw.quota } : {}), ...(raw.geminiUntil ? { geminiUntil: raw.geminiUntil } : {}), ...(raw.searchUntil ? { searchUntil: raw.searchUntil } : {}), ...(raw.opencode ? { opencode: raw.opencode } : {}), ...(raw.ghostcli ? { ghostcli: raw.ghostcli } : {}), ...(raw.geminiCode ? { geminiCode: raw.geminiCode } : {}), ...(raw.geminiChat ? { geminiChat: raw.geminiChat } : {}), ...(raw.claude ? { claude: raw.claude } : {}), ...(raw.free ? { free: raw.free } : {}), ...(raw.lastFetch ? { lastFetch: raw.lastFetch } : {}), ...(Array.isArray(raw.closedIds) ? { closedIds: raw.closedIds } : {}), ...(raw.idSeq && typeof raw.idSeq.day === "string" && Number.isFinite(raw.idSeq.n) ? { idSeq: raw.idSeq } : {}), ...(Array.isArray(raw.relayLog) ? { relayLog: raw.relayLog } : {}), ...(raw.relayHealth ? { relayHealth: raw.relayHealth } : {}), ...(raw.relayHours?.bands?.length === 8 ? { relayHours: raw.relayHours } : {}) };
     } catch {
       this.saved = { tasks: [], today: { date: "", used: 0 } };
     }
@@ -1808,6 +1811,8 @@ export class TaskInbox {
       const resulted = new Set(rs.code === 0 ? rs.out.split(/\r?\n/).map((l) => /^results\/([a-z0-9-]+)\.md$/.exec(l.trim())?.[1]).filter((x): x is string => !!x) : []);
       this.saved.closedIds = rememberClosed(this.saved.closedIds, this.saved.tasks.filter((t) => isClosedStatus(t.status)).map((t) => t.id));
       const ledger = new Set(this.saved.closedIds);
+      // Ids on the branch (tasks and results) are taken too, also when the PC dropped them from its list.
+      this.saved.idSeq = raiseSeq(this.saved.idSeq, idDay(this.now()), [...all.map((l) => l.slice(6, -3)), ...resulted]);
       if (rs.code === 0) await this.repairReadded(repo, br, resulted);
       const names = (ls.code === 0 && rs.code !== 0 ? [] : all).filter((l) => !known.has(l.slice(6, -3)) && !resulted.has(l.slice(6, -3)) && !ledger.has(l.slice(6, -3)) && fresh(l.slice(6, -3))).slice(0, 200);
       for (const name of names) {
@@ -2007,9 +2012,7 @@ export class TaskInbox {
     const title = String(input.title ?? "").trim().slice(0, 200);
     const goal = String(input.goal ?? "").trim().slice(0, 6000);
     if (!title || !goal) throw fail("A task needs a title and a goal.", 400);
-    const day = new Date(this.now()).toISOString().slice(0, 10).replace(/-/g, "");
-    let n = 1;
-    while (this.saved.tasks.some((t) => t.id === `r-${day}-${String(n).padStart(2, "0")}`)) n++;
+    const id = this.newTaskId();
     // A research task ("research only", no code) is marked so: free Gemini and Antigravity take it (25.11: four research
     // tasks went to the Claude queue as code tasks).
     const research = input.kind === "research" || (input.kind === undefined && /^research\b|^מחקר/i.test(input.title.trim()) && /research only|no code|רק מחקר/i.test(input.goal));
@@ -2018,7 +2021,7 @@ export class TaskInbox {
     const executor = ["auto", "antigravity", "local", "opus", "opencode", "ghostcli", "gemini-code", "claude", "gemini"].includes(String(input.executor)) ? (input.executor as InboxTaskSpec["executor"]) : "auto";
     const size = ["S", "M", "L"].includes(String(input.size)) ? (input.size as InboxTaskSpec["size"]) : undefined;
     const risk = ["low", "medium", "high"].includes(String(input.risk)) ? (input.risk as InboxTaskSpec["risk"]) : "medium";
-    const spec: InboxTaskSpec = { id: `r-${day}-${String(n).padStart(2, "0")}`, title, executor, risk, from: "roee", base: "origin/main", allowedPaths: design ? [`${DESIGN_TASK_PATH}**`] : [...s.allowedPaths, ...(input.extraPaths ?? []).filter((x) => /^integrations\/[a-z]+\/[\w.-]+\/\*\*$/.test(x) && !x.includes("..")).slice(0, 2)], forbiddenPaths: [...s.forbiddenPaths], check: String(input.check ?? "").trim().slice(0, 300), maxMinutes: s.maxMinutes, maxFiles: Math.min(60, Math.max(1, Math.round(Number(input.maxFiles) || 15))), goal, ...(size ? { size } : {}), ...priorityOf(String(input.priority ?? "")), ...(research ? { kind: "research" as const } : design ? { kind: "design" as const } : {}), ...(input.acceptance?.trim() ? { acceptance: input.acceptance.trim().slice(0, 3000) } : {}), ...(input.source && /^[\w./-]{1,200}$/.test(input.source) && !input.source.includes("..") ? { source: input.source } : {}) };
+    const spec: InboxTaskSpec = { id, title, executor, risk, from: "roee", base: "origin/main", allowedPaths: design ? [`${DESIGN_TASK_PATH}**`] : [...s.allowedPaths, ...(input.extraPaths ?? []).filter((x) => /^integrations\/[a-z]+\/[\w.-]+\/\*\*$/.test(x) && !x.includes("..")).slice(0, 2)], forbiddenPaths: [...s.forbiddenPaths], check: String(input.check ?? "").trim().slice(0, 300), maxMinutes: s.maxMinutes, maxFiles: Math.min(60, Math.max(1, Math.round(Number(input.maxFiles) || 15))), goal, ...(size ? { size } : {}), ...priorityOf(String(input.priority ?? "")), ...(research ? { kind: "research" as const } : design ? { kind: "design" as const } : {}), ...(input.acceptance?.trim() ? { acceptance: input.acceptance.trim().slice(0, 3000) } : {}), ...(input.source && /^[\w./-]{1,200}$/.test(input.source) && !input.source.includes("..") ? { source: input.source } : {}) };
     // The same checks as a file from git (the text is data either way).
     const parsed = parseTaskFile(taskFileText(spec), spec.id, s);
     if ("error" in parsed) throw fail(parsed.error, 400);
@@ -2044,10 +2047,7 @@ export class TaskInbox {
    */
   async recordResearch(input: { title: string; summary: string; source?: string }): Promise<InboxTaskView> {
     await this.load();
-    const day = new Date(this.now()).toISOString().slice(0, 10).replace(/-/g, "");
-    let n = 1;
-    while (this.saved.tasks.some((t) => t.id === `r-${day}-${String(n).padStart(2, "0")}`)) n++;
-    const id = `r-${day}-${String(n).padStart(2, "0")}`;
+    const id = this.newTaskId();
     const summary = String(input.summary ?? "").trim().slice(0, 2000);
     const t: InboxTaskView = {
       id, title: String(input.title ?? "").trim().slice(0, 200) || id, executor: "gemini", kind: "research", size: "S", risk: "low", from: "self-work", base: "origin/main",
@@ -2075,7 +2075,6 @@ export class TaskInbox {
   async addResearchTasks(items: ReadonlyArray<{ title: string; goal: string; check: string; size: "S" | "M" | "L"; kind: "code" | "research"; executor: "local" | "antigravity" | "auto" }>, source?: string, category?: TaskCategory): Promise<InboxTaskView[]> {
     await this.load();
     const s = this.s;
-    const day = new Date(this.now()).toISOString().slice(0, 10).replace(/-/g, "");
     const out: InboxTaskView[] = [];
     const files: Array<[string, string]> = [];
     const src = source && /^[\w./-]{1,200}$/.test(source) && !source.includes("..") ? { source } : {};
@@ -2105,10 +2104,8 @@ export class TaskInbox {
     try {
       for (const it of fresh.slice(0, 8)) {
         made.push(`${source ?? ""}#${titleKey(it.title)}`);
-        let n = 1;
-        while (this.saved.tasks.some((t) => t.id === `r-${day}-${String(n).padStart(2, "0")}`)) n++;
         const spec: InboxTaskSpec = {
-          id: `r-${day}-${String(n).padStart(2, "0")}`, title: it.title.trim().slice(0, 200), executor: it.executor, risk: it.size === "S" ? "low" : "medium", from: "self-work", base: "origin/main",
+          id: this.newTaskId(), title: it.title.trim().slice(0, 200), executor: it.executor, risk: it.size === "S" ? "low" : "medium", from: "self-work", base: "origin/main",
           allowedPaths: [...s.allowedPaths], forbiddenPaths: [...s.forbiddenPaths], check: "", maxMinutes: s.maxMinutes, maxFiles: it.size === "S" ? 3 : it.size === "M" ? 15 : 30,
           goal: it.goal.trim().slice(0, 6000), size: it.size, ...(it.kind === "research" ? { kind: "research" as const } : {}), ...(it.check.trim() ? { acceptance: it.check.trim().slice(0, 3000) } : {}), ...src,
           // The report's topic category (research-refill.ts / task-category.ts): its tasks go in the same place in the order.
@@ -2132,6 +2129,19 @@ export class TaskInbox {
       this.saved.lastError = `Could not write the tasks to ${s.branch}: ${(e as Error).message.slice(0, 160)}`;
     });
     return out;
+  }
+
+  /**
+   * A new task id, unique and rising within the day (inbox-ids.ts): above the saved counter and every id still known
+   * (the list and the closed-ids ledger). Raises the counter; the caller saves the state with the new task.
+   *
+   * @returns The id (`r-YYYYMMDD-NN`).
+   */
+  private newTaskId(): string {
+    const known = [...this.saved.tasks.map((t) => t.id), ...(this.saved.closedIds ?? [])];
+    const { id, seq } = nextTaskId(this.saved.idSeq, this.now(), known);
+    this.saved.idSeq = seq;
+    return id;
   }
 
   /**

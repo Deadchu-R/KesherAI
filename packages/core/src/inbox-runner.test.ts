@@ -1365,6 +1365,29 @@ test("inbox: the Gemini reader's research items go by their file, also when the 
   }
 });
 
+test("inbox: new ids never repeat after tasks leave the list (03.12: r-20261203-01..09 were handed out again)", async () => {
+  const root = mkdtempSync(join(tmpdir(), "kesher-inbox-ids-"));
+  const noGit: RunCmd = async () => ({ code: -1, out: INBOX_GIT_MISSING });
+  const make = () => new TaskInbox({ settings: () => ({ enabled: false, repo: root, branch: "kesher-inbox" }), file: join(root, "inbox.json"), git: noGit, run: noGit, startAgent: () => Promise.reject(new Error("no")), notify: () => undefined, busy: async () => ({ free: true, reasons: [] }) });
+  const inbox = make();
+  try {
+    const ids: string[] = [];
+    for (const x of ["a", "b", "c"]) ids.push((await inbox.recordResearch({ title: `R ${x}`, summary: `${x}: saved to r-${x}.md; 0 tasks.` })).id);
+    ids.push((await inbox.add({ title: "Fix a thing", goal: "Fix it." })).id);
+    // Two research items are dropped (gone from the list entirely), one task is skipped.
+    assert.equal(await inbox.dropResearch(["r-a.md", "r-b.md"]), 2);
+    await inbox.skip(ids[3]!);
+    ids.push((await inbox.recordResearch({ title: "R d", summary: "d: saved to r-d.md; 0 tasks." })).id);
+    ids.push((await inbox.add({ title: "Fix another", goal: "Fix it too." })).id);
+    // A fresh runner on the same saved state (an app restart) keeps counting from where it was.
+    ids.push((await make().recordResearch({ title: "R e", summary: "e: saved to r-e.md; 0 tasks." })).id);
+    assert.equal(new Set(ids).size, ids.length, ids.join(", "));
+    assert.deepEqual(ids.map((id) => Number(id.slice(-2))), [1, 2, 3, 4, 5, 6, 7]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("task inbox: a report's tasks become runnable work by size (S → self-work queued, M → Antigravity waiting, research → free lane), never Claude", async () => {
   const root = mkdtempSync(join(tmpdir(), "kesher-inbox-rtasks-"));
   const noGit: RunCmd = async () => ({ code: -1, out: INBOX_GIT_MISSING });
