@@ -24,6 +24,7 @@ import { MadeTasks, type MadeTask } from "./ResearchLibraryPage";
 import { DesignPromptCard } from "./GeminiDesigns";
 import { ResearchAgents } from "./ResearchAgents";
 import { clipboardWrite } from "../clipboard";
+import { batchable, cardBatchIds, MAX_BATCH } from "../research-batch-pick";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -111,16 +112,45 @@ function DesignSection({ filter }: { filter: "all" | "not-sent" | "sent" | "done
   );
 }
 
+/**
+ * Builds a batch prompt on the server (which marks each prompt sent) and copies it.
+ *
+ * @param ids - The prompt ids, in order.
+ * @param time - A time to schedule it at ("HH:MM"), if any.
+ * @returns Whether it was copied.
+ */
+async function copyBatch(ids: number[], time?: string): Promise<boolean> {
+  try {
+    const r = await api<{ prompt: string; ids: number[] }>("/api/gemini-reader/batch", { method: "POST", body: { ids, ...(time ? { time } : {}) } });
+    copy(r.prompt);
+    return true;
+  } catch (e) {
+    toast((e as Error).message);
+    return false;
+  }
+}
+
 /** The prompts of the tab (regular or Deep Research: ResearchTab splits them), one card each. */
 function PromptSections({ list, nextId, picked, setPicked, onLoad }: { list: PromptItem[]; nextId?: number; picked?: number[]; setPicked?: (f: (x: number[]) => number[]) => void; onLoad?: () => void }) {
- const card = (p: PromptItem) => <PromptCard key={p.id} p={p} next={p.id === nextId} {...(setPicked && picked && p.kind === "research" && !p.deep ? { picked: picked.includes(p.id), onPick: (on: boolean) => setPicked((x) => (on ? [...x, p.id].slice(0, 6) : x.filter((i) => i !== p.id))) } : {})} onLoad={onLoad} />;
+ const card = (p: PromptItem) => <PromptCard key={p.id} p={p} next={p.id === nextId} {...(setPicked && picked && batchable(p) ? { picked: picked.includes(p.id), onPick: (on: boolean) => setPicked((x) => (on ? [...x, p.id].slice(0, MAX_BATCH) : x.filter((i) => i !== p.id))) } : {})} {...(batchable(p) ? { batchIds: cardBatchIds(p, list, picked ?? []), onBatched: () => { setPicked?.(() => []); onLoad?.(); } } : {})} onLoad={onLoad} />;
  return <>{list.map(card)}</>;
  }
 
- /** One prompt card: its status, the full text, Copy and Copy with schedule. */
- function PromptCard({ p, next, picked, onPick, onLoad }: { p: PromptItem; next: boolean; picked?: boolean; onPick?: (on: boolean) => void; onLoad?: () => void }) {
+ /**
+  * One prompt card: its status, the full text, Copy, Copy with schedule and, for a regular research, its own
+  * "Copy as batch" (`batchIds`: this prompt with the ticked ones, else with the next ones; `onBatched` after a copy).
+  */
+ function PromptCard({ p, next, picked, onPick, onLoad, batchIds, onBatched }: { p: PromptItem; next: boolean; picked?: boolean; onPick?: (on: boolean) => void; onLoad?: () => void; batchIds?: number[]; onBatched?: () => void }) {
   const [time, setTime] = useState("");
   const [open, setOpen] = useState(p.status === "not-sent");
+  const [batching, setBatching] = useState(false);
+  const batch = async () => {
+    if (!batchIds) return;
+    setBatching(true);
+    const ok = await copyBatch(batchIds);
+    setBatching(false);
+    if (ok) onBatched?.();
+  };
   return (
     <div className={`card stack research-prompt${next ? " research-next" : ""}`}>
       <div className="row wrap">
@@ -134,6 +164,7 @@ function PromptSections({ list, nextId, picked, setPicked, onLoad }: { list: Pro
       {open ? <pre className="research-text" dir="ltr">{p.prompt}</pre> : <button type="button" className="chip-text" onClick={() => setOpen(true)}>{L("הצג את הבקשה", "Show the prompt")}</button>}
       {p.deep && p.deepSubmit ? <DeepSteps p={p} submit={p.deepSubmit} /> : <div className="row wrap">
                 <button type="button" onClick={() => copy(p.prompt)}>📋 {L("העתק", "Copy")}</button>
+                {batchIds && <button type="button" className="research-card-batch" disabled={batching || batchIds.length < 2} onClick={() => void batch()} title={batchIds.length < 2 ? L("אין עוד בקשות ממתינות לאצווה", "No other waiting prompts for a batch") : batchIds.map((i) => `KesherAI#${i}`).join(" ")}>📦 {L(`העתק כאצווה (${batchIds.length})`, `Copy as batch (${batchIds.length})`)}</button>}
                 <label className="row small">
                   <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label={L("שעה לתזמון", "Time to schedule")} />
                   <button type="button" disabled={!time} onClick={() => copy(withSchedule(p.prompt, time))}>⏰ {L("העתק עם תזמון", "Copy with schedule")}</button>
@@ -152,15 +183,9 @@ function BatchBar({ ids, done }: { ids: number[]; done: () => void }) {
   const [busy, setBusy] = useState(false);
   const make = async (withTime: boolean) => {
     setBusy(true);
-    try {
-      const r = await api<{ prompt: string; ids: number[] }>("/api/gemini-reader/batch", { method: "POST", body: { ids, ...(withTime ? { time } : {}) } });
-      copy(r.prompt);
-      done();
-    } catch (e) {
-      toast((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    const ok = await copyBatch(ids, withTime ? time : undefined);
+    setBusy(false);
+    if (ok) done();
   };
   return (
     <div className="card row wrap research-batch">
