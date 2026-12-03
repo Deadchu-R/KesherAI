@@ -877,6 +877,7 @@ Every area below is its own `## Backlog:` section (one line per feature; ✅ = a
 - ✅ Telegram bot with approval buttons (packages/core/src/telegram.ts)
 - ✅ Remote desktop with a PIN, computer load view with Terminate, computer tabs (FUTURE_FEATURES)
 - ✅ Fixed outside address by Cloudflare domain or Tailscale Funnel (FUTURE_FEATURES)
+- 🔨 Backup path from phone to PC (X-23, research c-37): ✅ hub hot-write reduction was already built — presence/busy and live agent activity in memory (`agentRing`, `hub.ts`; `hub.test.ts` "write no row"), one audit line per session connect every 10 min (`connectAudit`), a daily budget on agent-event rows (`freeWrites`); ✅ (4.12) the phone's switch on a hub 503 is now tested (`direct-path.test.ts` "a hub 503 switches the phone to the backup path, and back when the hub recovers": 503/502 → Tailscale URLs in order, no Tailscale address → stays on the hub, hub recovers → back through it). ⬜ left: `/ws/signal` WebRTC signalling (worker routes only `/ws/device` today) and the status-bar icon showing the active path (local / hub / Tailscale) — `index.html` only sets `kesherai-path` when the Tailscale link answers, nothing reads it into an icon yet
 
 ## Backlog: Editors and media
 - ⬜ Picture editor to Photoshop and Affinity level: layers, masks, AI tools (research first) not built
