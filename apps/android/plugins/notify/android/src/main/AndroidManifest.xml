@@ -10,6 +10,12 @@
             android:name="dev.kesherai.notify.LiveService"
             android:exported="false"
             android:foregroundServiceType="remoteMessaging" />
+        <!-- The live status while the app is in the background: the OS then delivers the approval and
+             completion notes at once instead of deferring them for the battery rules. -->
+        <service
+            android:name="dev.kesherai.notify.ForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="remoteMessaging" />
         <service
             android:name="dev.kesherai.notify.UpService"
             android:exported="false">

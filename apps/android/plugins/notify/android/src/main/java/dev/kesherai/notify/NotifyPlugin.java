@@ -231,12 +231,35 @@ public class NotifyPlugin extends Plugin {
         super.handleOnResume();
         Notes.foreground = true;
         LiveService.poke();
+        // The open app shows the status itself; the background service's note would only duplicate it.
+        ForegroundService.stop(getContext());
     }
 
     @Override
     protected void handleOnPause() {
         super.handleOnPause();
         Notes.foreground = false;
+        hold();
+    }
+
+    /**
+     * The app went to the background: the OS then keeps it at foreground priority through the status
+     * service, so the computer's approval notes ("Waiting for you") and completion notes ("Work finished")
+     * show at once instead of waiting for the phone's battery rules. Skipped when the phone is not paired,
+     * no delivery path is set, notifications are off, or the live connection already holds the app.
+     * Android refusing the service is noted and ignored: the notes then arrive as before.
+     */
+    private void hold() {
+        Context c = getContext();
+        try {
+            if (Prefs.base(c).isEmpty()) return;
+            if (!Prefs.live(c) && !Prefs.push(c)) return;
+            if (LiveService.alive) return;
+            if (!NotificationManagerCompat.from(c).areNotificationsEnabled()) return;
+            ForegroundService.start(c);
+        } catch (Throwable t) {
+            Crashes.note(c, "NotifyPlugin.hold", t);
+        }
     }
 
     /** { base, key, live, push }: saves them, asks for the notification permission once, and applies them. */
