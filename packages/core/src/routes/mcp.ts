@@ -101,17 +101,59 @@ export async function mcpRoutes(app: FastifyInstance, s: KesherServices): Promis
   // A call from a tool's own view: only that server's tools; one that changes things needs the person's yes in the
   // chat (the page asks and sends `confirmed`).
   app.post<{ Params: { id: string }; Body: { name?: string; arguments?: Record<string, unknown>; confirmed?: boolean } }>("/api/mcp/servers/:id/app-call", async (req, reply) => {
-    const name = String(req.body?.name ?? "");
-    const tool = s.mcp.toolOf(req.params.id, name);
-    if (!tool) return reply.code(404).send({ error: "This app's server has no such tool." });
-    const readOnly = !!tool.annotations?.readOnlyHint && !tool.annotations.destructiveHint;
-    if (!readOnly && req.body?.confirmed !== true) return reply.code(409).send({ error: "needs-confirm", title: tool.annotations?.title ?? tool.name });
-    try {
-      return await s.mcp.call(req.params.id, name, (req.body?.arguments ?? {}) as Record<string, unknown>);
-    } catch (e) {
-      return reply.code(502).send({ error: (e as Error).message });
-    }
-  });
+        const name = String(req.body?.name ?? "");
+        const tool = s.mcp.toolOf(req.params.id, name);
+        if (!tool) return reply.code(404).send({ error: "This app's server has no such tool." });
+        const readOnly = !!tool.annotations?.readOnlyHint && !tool.annotations.destructiveHint;
+        if (!readOnly && req.body?.confirmed !== true) return reply.code(409).send({ error: "needs-confirm", title: tool.annotations?.title ?? tool.name });
+        try {
+          return await s.mcp.call(req.params.id, name, (req.body?.arguments ?? {}) as Record<string, unknown>);
+        } catch (e) {
+          return reply.code(502).send({ error: (e as Error).message });
+        }
+      });
+
+      /**
+       * Streams an MCP tool call as Server-Sent Events so the phone companion can show live execution output.
+       * Events: `start` (tool name), `delta` (text chunks), `result` (final content), `error` (failure), `end` (stream closed).
+       * The phone opens this with `EventSource` or a fetch stream reader; the PC executes the tool and forwards progress.
+       */
+      app.get<{ Params: { id: string }; Querystring: { tool?: string; args?: string } }>("/api/mcp/servers/:id/call-stream", async (req, reply) => {
+        const toolName = String(req.query.tool ?? "");
+        const tool = s.mcp.toolOf(req.params.id, toolName);
+        if (!tool) return reply.code(404).send({ error: "Unknown tool." });
+        let args: Record<string, unknown> = {};
+        try {
+          args = req.query.args ? (JSON.parse(req.query.args) as Record<string, unknown>) : {};
+        } catch {
+          return reply.code(400).send({ error: "args must be JSON." });
+        }
+        reply.raw.writeHead(200, {
+          "content-type": "text/event-stream",
+          "cache-control": "no-cache",
+          connection: "keep-alive",
+          "access-control-allow-origin": "*",
+        });
+        const send = (event: string, data: unknown) => {
+          reply.raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+        };
+        send("start", { tool: toolName });
+        const ac = new AbortController();
+        req.raw.on("close", () => ac.abort());
+        try {
+          const result = await s.mcp.call(req.params.id, toolName, args, ac.signal);
+          const text = Array.isArray(result?.content)
+            ? result.content.map((c: { type?: string; text?: string }) => (c.type === "text" ? c.text ?? "" : "")).join("")
+            : "";
+          if (text) send("delta", { text });
+          send("result", result ?? {});
+        } catch (e) {
+          send("error", { message: (e as Error).message });
+        } finally {
+          send("end", {});
+          reply.raw.end();
+        }
+      });
 
   /**
    * Starts a connector's sign-in. The browser's answer comes to a one-shot listener on this computer (mcp-oauth.ts),
