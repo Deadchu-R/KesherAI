@@ -50,7 +50,7 @@ export function texText(tex: string): string {
 function bidiText(text: string, key: string): React.ReactNode {
   const runs = isolateRuns(text);
   if (runs.length === 1 && !runs[0]!.iso) return text;
-  return runs.map((r, n) => (r.iso ? <bdi key={`${key}b${n}`} dir="ltr">{r.text}</bdi> : r.text));
+  return runs.map((r, n) => (r.iso ? <bdi key={`${key}b${n}`} dir="ltr" className="bidi-iso">{r.text}</bdi> : r.text));
 }
 
 /**
@@ -75,7 +75,7 @@ function inline(text: string, key: string): React.ReactNode[] {
     else if (tok.startsWith("![")) {
       const [, alt, src] = /!\[([^\]]*)\]\(([^)]+)\)/.exec(tok)!;
       const ok = imageSrc(src!);
-      out.push(ok ? <AnswerImage key={k} src={ok} alt={alt ?? ""} /> : alt);
+      out.push(ok ? <AnswerImage key={k} src={ok} alt={alt ?? ""} /> : bidiText(alt ?? "", k));
     } else if (/^https?:/.test(tok)) out.push(<a key={k} href={tok} target="_blank" rel="noreferrer" dir="ltr">{tok}</a>);
     else if (tok.startsWith("[")) {
       const [, label, href] = /\[([^\]]+)\]\(([^)]+)\)/.exec(tok)!;
@@ -306,9 +306,9 @@ function AnswerImage({ src, alt }: { src: string; alt: string }) {
   try {
     host = own ? "" : new URL(src).hostname;
   } catch {
-    return <>{alt}</>;
+    return <>{bidiText(alt, "img")}</>;
   }
-  if (!show) return <button type="button" className="md-img-ask" onClick={() => setShow(true)}>🖼️ {L(`תמונה מ-${host}: הצג`, `A picture from ${host}: show`)}{alt ? ` · ${alt}` : ""}</button>;
+  if (!show) return <button type="button" className="md-img-ask" onClick={() => setShow(true)}>🖼️ {L(`תמונה מ-${host}: הצג`, `A picture from ${host}: show`)}{alt ? <> · {bidiText(alt, "img")}</> : null}</button>;
   // The app loads pictures only from itself: another site's picture comes through KesherAI (on this tap only).
   const shown = own ? src : withToken(`/api/web/image?url=${encodeURIComponent(src)}`);
   return <a href={src} target="_blank" rel="noreferrer"><img className="md-img" src={shown} alt={alt} loading="lazy" referrerPolicy="no-referrer" /></a>;
