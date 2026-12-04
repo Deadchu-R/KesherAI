@@ -856,10 +856,10 @@ Every area below is its own `## Backlog:` section (one line per feature; ✅ = a
 - 🔨 Models talking to each other: multilingual model plus strong code model as a team
   - ✅ (1.12) stage 1 debate / critic: planner -> worker -> critic with a token budget and at most 1-2 revisions, off by default, held-back answer, tool turns untouched: `packages/agent/src/debate.ts`, `config.debate`, `GET/PUT /api/chat/debate`, card `DebateCard.tsx` (Models → Chat); test `debate.test.ts`; board ModelTeamCheck
   - ⬜ M: stage 2: the critic gets a tool (run tests / linter / check a quote) so it works from evidence; a different model family as critic by default when one is installed
-  - ⬜ M: `fanout_synthesize`: planner -> 3-6 read-only workers in isolated contexts -> synthesizer, local concurrency capped at 1-2 slots
-  - ⬜ M: typed JSON contract between roles (`findings, file_refs, confidence, open_questions`) stored with the chat so every hop can be inspected
+  - ✅ (4.12) M code: `fanoutSynthesize` (planner -> 3-6 isolated workers -> synthesizer, 1-2 at once, `onHop` per hop, a failing worker loses only its hop): `packages/agent/src/fanout.ts`, test `fanout.test.ts`. ⬜ left: call it from the chat (a tool or a mode) and show the hops
+  - ✅ (4.12) M code: typed contract `RoleReport` (`findings, fileRefs, confidence, openQuestions`), tolerant parser, path-safe refs, caps, JSON schema for llama.cpp: `packages/agent/src/role-report.ts`, test `role-report.test.ts`; used by fanout hops. ⬜ left: store the hops with the chat and show them
   - ⬜ S: per-chat switch for the team check (today it is one global setting); show "checked by a critic" under the answer
-  - ⬜ S: user-defined sub-agents (name, prompt, tools, model tier, max turns) in Markdown frontmatter
+  - ✅ (4.12) S: already built: user agents as Markdown files with frontmatter (name, description, model or tier, tools, steps, background) in the project, managed in Settings > Helpers (`packages/core/src/agents.ts` `projectAgents`/`agentFileText`, `routes/helpers.ts`)
   - Left out on purpose (report): open-ended debate without tools, unscripted group chat, role backstories, full-history handoffs
 - ✅ Claude uses KesherAI more and more itself; a KesherAI connector so Claude can send it commands (McpServerSection.tsx) (99a51d5)
 - 🔨 Long-term approvals in chats (for good or for a set time) in every flow, not only commands (agent/permissions.ts) missing: set-time grants in every flow
