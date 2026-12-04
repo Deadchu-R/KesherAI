@@ -256,22 +256,22 @@ export class GoogleDrive {
   }
 
   /**
-   * The id of a folder at the top of the user's Drive with this name, made if there is none. KesherAI's
-   * permission (drive.file) only lets it add files to folders it made itself, so a folder of that name the
+   * The id of a folder with this name (at the top of the user's Drive, or inside `parent`), made if there is none.
+   * KesherAI's permission (drive.file) only lets it add files to folders it made itself, so a folder of that name the
    * user made by hand is used only when it accepts the upload; otherwise KesherAI makes its own.
+   *
+   * @param name - The folder's name.
+   * @param fresh - Always make a new folder (never reuse one of the same name).
+   * @param parent - The Drive folder id to make it in (default: the top of the Drive).
    */
-  async ensureFolder(name: string, fresh = false): Promise<string> {
-    if (fresh) return (await this.call<{ id: string }>(`${this.endpoints.api}/files?fields=id`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, mimeType: FOLDER_MIME }) })).id;
-    const q = encodeURIComponent(`name='${name.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}' and mimeType='${FOLDER_MIME}' and 'root' in parents and trashed=false`);
+  async ensureFolder(name: string, fresh = false, parent = "root"): Promise<string> {
+    const make = async (): Promise<string> =>
+      (await this.call<{ id: string }>(`${this.endpoints.api}/files?fields=id`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name, mimeType: FOLDER_MIME, ...(parent === "root" ? {} : { parents: [parent] }) }) })).id;
+    if (fresh) return make();
+    const q = encodeURIComponent(`name='${name.replace(/\\/g, "\\\\").replace(/'/g, "\\'")}' and mimeType='${FOLDER_MIME}' and '${parent.replace(/[^\w-]/g, "")}' in parents and trashed=false`);
     const found = await this.call<{ files: Array<{ id: string; capabilities?: { canAddChildren?: boolean } }> }>(`${this.endpoints.api}/files?q=${q}&fields=files(id,capabilities(canAddChildren))&orderBy=createdTime`);
     const usable = found.files.find((f) => f.capabilities?.canAddChildren !== false);
-    if (usable) return usable.id;
-    const made = await this.call<{ id: string }>(`${this.endpoints.api}/files?fields=id`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name, mimeType: FOLDER_MIME }),
-    });
-    return made.id;
+    return usable ? usable.id : make();
   }
 
   /**

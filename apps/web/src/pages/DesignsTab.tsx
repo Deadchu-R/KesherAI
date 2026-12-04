@@ -12,7 +12,7 @@ import { api, withToken } from "../api";
 import { getLocale } from "../i18n";
 import { clipboardWrite } from "../clipboard";
 import { toast } from "../library";
-import { FolderLine, PublishFolderButton, PublishFolderPanel } from "./DesignPublishFolder";
+import { FolderLine, PublishAllBox, PublishFolderButton, PublishFolderPanel } from "./DesignPublishFolder";
 import { markProposalPublished, ProposalStateChip, PublishedLine, SandboxPreview, type Proposal } from "./GeminiDesigns";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
@@ -258,8 +258,9 @@ export function DesignsTab({ tasks, proposals, reload }: { tasks: readonly Inbox
       {waiting.map((p) => <ProposalRow key={p.id} p={p} reload={reload} />)}
       <h2>{L("ממתינים לפרסום", "Waiting to publish")} ({publish.length})</h2>
       <p className="small muted">{L("נכנסים לעדכון מסמך העיצוב של 21:00 ושל כ-10:00.", "They go into the 21:00 and ~10:00 design-doc updates.")}</p>
+      <PublishAllBox approved={publish.length} reload={reload} />
       {publish.map((p) => <ProposalRow key={p.id} p={p} reload={reload} />)}
-      <PublishFolderPanel approved={publish.length} reload={reload} />
+      <PublishFolderPanel approved={publish.length} reload={reload} withBatch={false} />
       <h2>{L("פורסמו", "Published")} ({published.length})</h2>
       {!published.length && <p className="muted small">{L("עוד לא פורסם אף עיצוב מאושר.", "No approved design has been published yet.")}</p>}
       {shownPublished.map((p) => <ProposalRow key={p.id} p={p} reload={reload} />)}

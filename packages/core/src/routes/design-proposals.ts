@@ -76,7 +76,7 @@ export async function designProposalRoutes(app: FastifyInstance, store: DesignPr
 
   // Publish to folder (design-publish.ts): the folder setting, one approved design, every approved one, and the boards the
   // Gemini intake saved. The phone and the chat card call these same routes.
-  app.get("/api/design-proposals/publish-folder", async () => ({ ...(await store.publishDir()), incoming: await store.incoming() }));
+  app.get("/api/design-proposals/publish-folder", async () => ({ ...(await store.publishStatus()), incoming: await store.incoming() }));
 
   app.put<{ Body: { dir?: unknown } | null }>("/api/design-proposals/publish-folder", async (req, reply) => {
     try {
@@ -86,9 +86,19 @@ export async function designProposalRoutes(app: FastifyInstance, store: DesignPr
     }
   });
 
+  // "Also upload each batch to my Google Drive" (the app's own Google sign-in, drive.file).
+  app.put<{ Body: { on?: unknown } | null }>("/api/design-proposals/publish-folder/drive", async (req, reply) => {
+    try {
+      return await store.setDriveUpload(req.body?.on);
+    } catch (e) {
+      return fail(reply, e);
+    }
+  });
+
+  // "Publish all to folder": one batch (folder per design, index.json, batch id); also the older "all" path.
   app.post("/api/design-proposals/publish-folder/all", async (_req, reply) => {
     try {
-      return await store.publishAllToFolder();
+      return await store.publishBatch();
     } catch (e) {
       return fail(reply, e);
     }

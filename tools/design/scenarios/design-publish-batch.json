@@ -1,0 +1,203 @@
+{
+ "group": "עיצוב · Design",
+ "now": "2026-12-04T10:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/design-proposals",
+   "json": {
+    "items": [
+     {
+      "id": "d-20261204-a1a1a1",
+      "group": "g-20261204-a",
+      "title": "תיבת משימות › עיצובים — וריאנט A",
+      "screen": "תיבת משימות",
+      "kind": "change",
+      "notes": "n",
+      "variant": "A",
+      "taskId": "r-20261204-71",
+      "receivedAt": "2026-12-04T08:00:00Z",
+      "state": "accepted",
+      "decidedAt": "2026-12-04T09:10:00Z",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      }
+     },
+     {
+      "id": "d-20261204-b2b2b2",
+      "group": "g-20261204-b",
+      "title": "תיבת משימות › עיצובים — וריאנט B",
+      "screen": "תיבת משימות",
+      "kind": "change",
+      "notes": "n",
+      "variant": "B",
+      "taskId": "r-20261204-71",
+      "receivedAt": "2026-12-04T08:00:00Z",
+      "state": "accepted",
+      "decidedAt": "2026-12-04T09:10:00Z",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      }
+     },
+     {
+      "id": "d-20261204-c3c3c3",
+      "group": "g-20261204-c",
+      "title": "Settings › Publish folder",
+      "screen": "Settings",
+      "kind": "new",
+      "notes": "n",
+      "taskId": "r-20261204-72",
+      "receivedAt": "2026-12-04T08:00:00Z",
+      "state": "accepted",
+      "decidedAt": "2026-12-04T09:30:00Z",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      }
+     },
+     {
+      "id": "d-20261204-d4d4d4",
+      "group": "g-20261204-d",
+      "title": "מסך חיפוש",
+      "screen": "חיפוש",
+      "kind": "new",
+      "notes": "n",
+      "taskId": "r-20261203-60",
+      "receivedAt": "2026-12-04T08:00:00Z",
+      "state": "folder",
+      "decidedAt": "2026-12-03T20:00:00Z",
+      "render": "done",
+      "sizes": {
+       "desktop": {
+        "w": 1280,
+        "h": 620
+       },
+       "phone": {
+        "w": 390,
+        "h": 780
+       }
+      },
+      "folder": {
+       "path": "~/.kesher/design-publish/design-r-20261203-60",
+       "at": "2026-12-04T09:40:00Z"
+      }
+     }
+    ],
+    "candidates": "design-proposals/candidates"
+   }
+  },
+  {
+   "url": "**/api/design-proposals/publish-folder",
+   "json": {
+    "dir": "G:\\My Drive\\KesherAI",
+    "isDefault": false,
+    "check": {
+     "exists": true,
+     "writable": true,
+     "reason": "",
+     "looksLikeDrive": true
+    },
+    "approved": 3,
+    "lastBatch": {
+     "batchId": "b-20261204T094000Z-3fa9",
+     "at": "2026-12-04T09:40:00Z",
+     "dir": "G:\\My Drive\\KesherAI",
+     "written": 2,
+     "failed": [
+      {
+       "id": "d-20261204-e5e5e5",
+       "error": "This design has no page to write."
+      }
+     ]
+    },
+    "incoming": [],
+    "drive": {
+     "available": true,
+     "on": true
+    }
+   }
+  },
+  {
+   "url": "**/api/design-proposals/*/shot/desktop*",
+   "json": null
+  },
+  {
+   "url": "**/api/design-proposals/*/shot/phone*",
+   "json": null
+  }
+ ],
+ "boards": [
+  {
+   "id": "DesignsPublishAllToFolder",
+   "title": "משימות › עיצובים: \"פרסם הכל לתיקייה\" בממתינים לפרסום, שורת תוצאה עם הנתיב, ותיקיית פרסום עם בדיקת כתיבה, רמז ל-Drive ומתג העתקה ל-Google Drive",
+   "titleEn": "Tasks › Designs: \"Publish all to folder\" under Waiting to publish, a result line with the path, a write check, a Drive hint and an optional Google Drive copy",
+   "route": "#/task-inbox?design",
+   "height": {
+    "desktop": 1900,
+    "phone": 3000
+   },
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "steps": [
+    {
+     "wait": ".dpub-all"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "DesignsPublishFolderPanelView",
+   "title": "מחקרים › עיצובים (גם בצ'אט כפאנל): תיקיית הפרסום עם בדיקת כתיבה, רמז ל-Google Drive וכפתור הפרסום ההמוני",
+   "titleEn": "Research › Designs (also the chat panel): the publish folder with the write check, the Google Drive hint and the batch button",
+   "route": "#/research/designs",
+   "height": {
+    "desktop": 1300,
+    "phone": 1900
+   },
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "steps": [
+    {
+     "wait": ".gdesign-card"
+    },
+    {
+     "click": ".gdesigns > .row > button:nth-of-type(2)"
+    },
+    {
+     "wait": ".dpub"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  }
+ ]
+}

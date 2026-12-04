@@ -20,7 +20,7 @@ import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promise
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { lockedPage, designIdOf, designKey, type DesignFolderRecord, type DesignProposalState, type DesignPublished, type DesignSubmission } from "@kesher/shared";
-import { cleanPublishDir, defaultPublishDir, listIncoming, readIncoming, writeBoardFolder, type IncomingBoard, type PublishResult } from "./design-publish.js";
+import { batchFolderName, uploadBatchToDrive, type DriveTarget, type DriveUpload, checkPublishDir, cleanPublishDir, defaultPublishDir, listIncoming, newBatchId, readIncoming, writeBatchIndex, writeBoardFolder, type BatchIndexItem, type IncomingBoard, type PublishDirCheck, type PublishResult } from "./design-publish.js";
 import { BOARD_WIDTH, boardHtml } from "./design-canvas.js";
 import { REVISION_PREFIX } from "./design-queue.js";
 
@@ -63,6 +63,30 @@ export interface DesignProposal {
 interface PublishSettings {
   dir?: string;
   incoming: Record<string, DesignFolderRecord>;
+  /** Also upload each batch to the user's Google Drive (needs the Google sign-in; off until the user turns it on). */
+  drive?: boolean;
+  /** The latest "Publish all to folder" run, for the status card and the tab (never the pages themselves). */
+  lastBatch?: BatchSummary;
+}
+
+/** What the last batch did, kept in the settings file. */
+export interface BatchSummary {
+  batchId: string;
+  at: string;
+  /** The publish folder it wrote to. */
+  dir: string;
+  written: number;
+  failed: Array<{ id: string; error: string }>;
+}
+
+/** The answer of "Publish all to folder". */
+export interface BatchResult extends BatchSummary {
+  /** The top-level index.json of the batch. */
+  indexPath: string;
+  /** The optional Google Drive upload of this batch (only when the setting is on and Google is connected). */
+  drive?: DriveUpload;
+  /** Each design written: its proposal id, folder and the files in it (`desktop.png` / `phone.png` only when they exist). */
+  done: Array<{ id: string; folder: string; path: string; files: string[] }>;
 }
 
 /** An intake board with where it was last written, for the "From Gemini" list. */
@@ -109,6 +133,8 @@ export interface DesignProposalDeps {
   incomingDirs?: () => Promise<readonly string[]>;
   /** The publish folder when the user has not picked one (default `~/.kesher/design-publish`). */
   defaultPublishDir?: string;
+  /** The signed-in Google Drive, for "also upload to Google Drive" (google.ts; its existing `drive.file` upload). */
+  drive?: DriveTarget;
 }
 
 /** A PNG's width and height (its IHDR). */
@@ -358,7 +384,7 @@ export class DesignProposals {
   private async readSettings(): Promise<PublishSettings> {
     try {
       const j = JSON.parse(await readFile(this.settingsFile, "utf8")) as Partial<PublishSettings>;
-      return { ...(typeof j.dir === "string" ? { dir: j.dir } : {}), incoming: j.incoming && typeof j.incoming === "object" ? j.incoming : {} };
+      return { ...(typeof j.dir === "string" ? { dir: j.dir } : {}), incoming: j.incoming && typeof j.incoming === "object" ? j.incoming : {}, ...(j.lastBatch && typeof j.lastBatch === "object" ? { lastBatch: j.lastBatch } : {}), ...(j.drive === true ? { drive: true } : {}) };
     } catch {
       return { incoming: {} };
     }
@@ -387,10 +413,41 @@ export class DesignProposals {
    */
   async setPublishDir(dir: unknown): Promise<{ dir: string; isDefault: boolean }> {
     const st = await this.readSettings();
-    if (typeof dir === "string" && dir.trim()) st.dir = cleanPublishDir(dir);
-    else delete st.dir;
+    if (typeof dir === "string" && dir.trim()) {
+      const clean = cleanPublishDir(dir);
+      // A folder that cannot be written to is refused now, not at the first publish (a Google Drive folder that is not synced yet, a read-only disk).
+      const check = await checkPublishDir(clean, true);
+      if (!check.writable) throw Object.assign(new Error(check.reason), { statusCode: 400 });
+      st.dir = clean;
+    } else delete st.dir;
     await this.writeSettings(st);
     return this.publishDir();
+  }
+
+  /**
+   * The folder setting with what is known about it, without writing anything: the check, the last batch and how many
+   * approved designs wait. One call for the tab, the phone and the chat card.
+   */
+  async publishStatus(): Promise<{ dir: string; isDefault: boolean; check: PublishDirCheck; approved: number; lastBatch?: BatchSummary; drive: { available: boolean; on: boolean } }> {
+    const [where, st, all] = await Promise.all([this.publishDir(), this.readSettings(), this.list()]);
+    return { ...where, check: await checkPublishDir(where.dir), approved: all.filter((p) => p.state === "accepted").length, ...(st.lastBatch ? { lastBatch: st.lastBatch } : {}), drive: { available: !!this.deps.drive?.connected, on: st.drive === true } };
+  }
+
+  /**
+   * Turns "also upload each batch to my Google Drive" on or off. It only ever uses the Google sign-in the app already has
+   * (`drive.file`); it stores nothing new.
+   *
+   * @param on - The switch.
+   * @throws With statusCode 409 when turning it on while Google is not connected.
+   */
+  async setDriveUpload(on: unknown): Promise<{ available: boolean; on: boolean }> {
+    if (typeof on !== "boolean") throw Object.assign(new Error("Give on: true or false."), { statusCode: 400 });
+    if (on && !this.deps.drive?.connected) throw Object.assign(new Error("Sign in to Google first (Settings › Google)."), { statusCode: 409 });
+    const st = await this.readSettings();
+    if (on) st.drive = true;
+    else delete st.drive;
+    await this.writeSettings(st);
+    return { available: !!this.deps.drive?.connected, on };
   }
 
   /**
@@ -402,39 +459,65 @@ export class DesignProposals {
    * @throws With statusCode 404 for an unknown id or a design with no page, 409 when it is not approved.
    */
   async publishToFolder(id: string): Promise<DesignProposal> {
+    return (await this.writeProposal(id, (await this.publishDir()).dir)).proposal;
+  }
+
+  /** Writes one approved proposal into `dir` (named by `batch` when given) and marks it "published to folder". */
+  private async writeProposal(id: string, dir: string, batch?: { id: string; name: string }): Promise<{ proposal: DesignProposal; res: PublishResult }> {
     const meta = await this.read(id);
     if (!meta) throw Object.assign(new Error("No such design."), { statusCode: 404 });
     if (meta.state !== "accepted" && meta.state !== "folder") throw Object.assign(new Error("Only an approved design can be published to the folder."), { statusCode: 409 });
     const html = await readFile(join(this.folder(id), "page.html"), "utf8").catch(() => undefined);
     if (html === undefined) throw Object.assign(new Error("This design has no page to write."), { statusCode: 404 });
-    const res = await writeBoardFolder((await this.publishDir()).dir, {
+    const res = await writeBoardFolder(dir, {
       id, title: meta.title, state: "accepted", html,
       shots: { "desktop.png": await this.shot(id, "desktop"), "phone.png": await this.shot(id, "phone") },
+      ...(batch ? { name: batch.name, meta: { screen: meta.screen, kind: meta.kind, task: meta.taskId, variant: meta.variant, approvedAt: meta.decidedAt, batch: batch.id } } : {}),
     }, this.now);
     const next: DesignProposal = { ...meta, state: "folder", folder: { path: res.path, at: res.at } };
     await this.save(next);
-    return next;
+    return { proposal: next, res };
   }
 
   /**
-   * "Publish all approved": writes every approved design that is not in the folder yet; one failing design does not stop
-   * the others.
+   * "Publish all to folder": one batch that writes every approved design waiting to be published, each in its own folder
+   * `<screen>-<task id>[-variant-<n>]` (board.html, meta.json, and the screenshots that exist), then the top-level
+   * index.json that lists the batch under a batch id. The folder is probed first, so an unwritable folder fails the whole
+   * batch with the reason before anything is written; after that one failing design does not stop the others. Variants of
+   * one task are separate designs and are all written, never merged and nothing is deleted.
    *
-   * @returns The ids written (with their folders) and the ones that failed (with the reason).
+   * @returns The batch id, folder, what was written and what failed (with the reason); also kept for the status card.
+   * @throws With statusCode 409 when no approved design waits or the folder cannot be written to.
    */
-  async publishAllToFolder(): Promise<{ done: Array<{ id: string; path: string }>; failed: Array<{ id: string; error: string }> }> {
-    const done: Array<{ id: string; path: string }> = [];
-    const failed: Array<{ id: string; error: string }> = [];
-    for (const p of await this.list()) {
-      if (p.state !== "accepted") continue;
+  async publishBatch(): Promise<BatchResult> {
+    const dir = (await this.publishDir()).dir;
+    const check = await checkPublishDir(dir, true);
+    if (!check.writable) throw Object.assign(new Error(check.reason), { statusCode: 409 });
+    const waiting = (await this.list()).filter((p) => p.state === "accepted").sort((a, b) => a.receivedAt.localeCompare(b.receivedAt) || a.id.localeCompare(b.id));
+    if (!waiting.length) throw Object.assign(new Error("No approved design is waiting."), { statusCode: 409 });
+    const batchId = newBatchId(this.now());
+    const done: BatchResult["done"] = [];
+    const items: BatchIndexItem[] = [];
+    const failed: BatchResult["failed"] = [];
+    for (const p of waiting) {
       try {
-        const r = await this.publishToFolder(p.id);
-        done.push({ id: p.id, path: r.folder?.path ?? "" });
+        const name = batchFolderName({ screen: p.screen, task: p.taskId ?? p.id, variant: p.variant });
+        const { res } = await this.writeProposal(p.id, dir, { id: batchId, name });
+        done.push({ id: p.id, folder: res.name, path: res.path, files: res.files });
+        items.push({ id: p.id, folder: res.name, title: p.title, screen: p.screen, kind: p.kind, ...(p.taskId ? { task: p.taskId } : {}), ...(p.variant ? { variant: p.variant } : {}), ...(p.decidedAt ? { approvedAt: p.decidedAt } : {}), files: res.files });
       } catch (e) {
         failed.push({ id: p.id, error: (e as Error).message });
       }
     }
-    return { done, failed };
+    const at = new Date(this.now()).toISOString();
+    const indexPath = await writeBatchIndex(dir, { batchId, at, items, failed });
+    const summary: BatchSummary = { batchId, at, dir, written: done.length, failed };
+    const st = await this.readSettings();
+    st.lastBatch = summary;
+    await this.writeSettings(st);
+    // Optional second copy in the user's own Google Drive; its failure never undoes the local batch.
+    const drive = st.drive && this.deps.drive?.connected ? await uploadBatchToDrive(this.deps.drive, { id: batchId, dir, folders: done.map((d) => ({ folder: d.folder, files: d.files })) }) : undefined;
+    return { ...summary, indexPath, done, ...(drive ? { drive } : {}) };
   }
 
   /**

@@ -23,6 +23,7 @@ import { readerFromResult } from "./research-reader-surface";
 import { usageFromResult } from "./provider-usage";
 import { gcodeFromResult } from "./gemini-code-page";
 import { leadFromResult } from "./lead-surface";
+import { designPublishFromResult } from "./design-publish-surface";
 import { workspaceFromResult } from "./engine/workspace-surface";
 import { engineAgentFromResult } from "./engine-agent-surface";
 import type { SurfaceReader } from "./surfaces";
@@ -90,4 +91,5 @@ export const READERS: Readonly<Record<string, SurfaceReader>> = {
   "gemini-code": { fromResult: (tool, ok, _output, extra) => gcodeFromResult(tool, ok, extra) },
   "provider-usage": { fromResult: (tool, ok, _output, extra) => usageFromResult(tool, ok, extra) },
   "lead-status": { fromResult: (tool, ok, _output, extra) => leadFromResult(tool, ok, extra) },
+  "design-publish": { fromResult: (tool, ok, _output, extra) => designPublishFromResult(tool, ok, extra) },
 };

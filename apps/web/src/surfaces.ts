@@ -395,6 +395,15 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./pages/LeadSurface").then((m) => ({ default: m.LeadStatusPanel })),
     tools: ["lead_status"],
   }),
+  // Designs tab's publish folder (design_publish_status): a read-only status card; the batch button acts directly (pages/DesignPublishFolder.tsx).
+  viewSurface({
+    id: "design-publish",
+    title: { he: "פרסום עיצובים", en: "Design publishing" },
+    kinds: ["design-publish"],
+    card: () => import("./pages/DesignPublishFolder").then((m) => ({ default: m.PublishStatusCard })),
+    panel: () => import("./pages/DesignPublishFolder").then((m) => ({ default: m.PublishStatusPanel })),
+    tools: ["design_publish_status"],
+  }),
   ...(Object.keys(EDITOR_SURFACE) as EditorId[]).map(editorSurface),
 ];
 

@@ -120,6 +120,7 @@ import { buildTravel, type PageRead } from "./travel/index.js";
 import { GeminiReader, readerTools } from "./gemini-reader.js";
 import { usageTools } from "./provider-usage-tool.js";
 import { leadStatusTools } from "./lead-status-tool.js";
+import { designPublishTools } from "./design-publish-tool.js";
 import { geminiCodeTools } from "./gemini-code-tool.js";
 import { diskTools } from "./disk-tools.js";
 import { loadIndex } from "./disk-index.js";
@@ -679,7 +680,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     engine,
     library,
     projectFacts,
-    conversations: buildConversations({ freeCloud, taskBoard, registry, library, embedder: () => semantic?.embedder(), assets, plugins, config, paths, personas, skills, projectFacts, engine, browser, tor, faults, updater, guard, sd, notifier, telegram, downloads, computer, google, knowledge, whisper, mcp, unityCli, unrealBridge, gameCheckpoints, godot, comfy, coach, memory, canvases, chatTimers, background, travel, readerTools: () => (services.geminiReader ? readerTools(services.geminiReader) : []), usageTools: () => [...usageTools({ quotas: providerQuotas, failures: (days) => taskInbox.failures(days) }), ...geminiCodeTools({ view: () => taskInbox.chatCodeView() }), ...leadStatusTools({ tasks: () => taskInbox.list(), approvals: () => services.conversations.pendingApprovals().length })], diskTools: () => diskTools({ index: () => loadIndex(paths.root), env: diskEnv(), growth: () => diskGrowth(paths.root) }), worker, persist, mainSlot: () => mainSlot, translator, ...(helperEngine ? { helperEngine } : {}), ...(options.renderPdf ? { renderPdf: options.renderPdf } : {}) }),
+    conversations: buildConversations({ freeCloud, taskBoard, registry, library, embedder: () => semantic?.embedder(), assets, plugins, config, paths, personas, skills, projectFacts, engine, browser, tor, faults, updater, guard, sd, notifier, telegram, downloads, computer, google, knowledge, whisper, mcp, unityCli, unrealBridge, gameCheckpoints, godot, comfy, coach, memory, canvases, chatTimers, background, travel, readerTools: () => (services.geminiReader ? readerTools(services.geminiReader) : []), usageTools: () => [...usageTools({ quotas: providerQuotas, failures: (days) => taskInbox.failures(days) }), ...geminiCodeTools({ view: () => taskInbox.chatCodeView() }), ...leadStatusTools({ tasks: () => taskInbox.list(), approvals: () => services.conversations.pendingApprovals().length }), ...designPublishTools({ store: () => services.designProposals })], diskTools: () => diskTools({ index: () => loadIndex(paths.root), env: diskEnv(), growth: () => diskGrowth(paths.root) }), worker, persist, mainSlot: () => mainSlot, translator, ...(helperEngine ? { helperEngine } : {}), ...(options.renderPdf ? { renderPdf: options.renderPdf } : {}) }),
     coach,
     memory,
     computer,
@@ -937,6 +938,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     shoot: playwrightShooter([findDesignRepo([config.taskInbox?.repo])]),
     // Where the Gemini design intake saves boards (gemini-reader.ts saveDesign).
     incomingDirs: async () => [await geminiReader.designIncomingDir()],
+    // "Also upload to Google Drive": the app's own sign-in and its existing upload (google.ts), nothing new stored.
+    drive: google,
     addTask: (t) => taskInbox.add(t),
     notify: (title, body) => void notifier.send({ title, body, path: "#/research/designs", tags: ["art"] }).catch(() => undefined),
   });

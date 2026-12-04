@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseDesignSubmission, type DesignSubmission } from "@kesher/shared";
 import Fastify from "fastify";
-import { cleanPublishDir, listIncoming, writeBoardFolder } from "./design-publish.js";
+import { batchFolderName, uploadBatchToDrive, type DriveTarget, checkPublishDir, cleanPublishDir, listIncoming, newBatchId, writeBoardFolder } from "./design-publish.js";
 import { DesignProposals } from "./design-proposals.js";
 import { designProposalRoutes } from "./routes/design-proposals.js";
 
@@ -97,9 +97,10 @@ test("store: publish one, publish all approved, the folder state and the setting
     assert.equal(one.folder?.path, join(pub, "default", a!));
     assert.ok(await exists(join(pub, "default", a!, "board.html")));
     assert.equal(await exists(join(pub, "default", a!, "desktop.png")), false, "no screenshot without a render browser");
-    const all = await store.publishAllToFolder();
+    const all = await store.publishBatch();
     assert.deepEqual(all.done.map((d) => d.id), [b]);
     assert.deepEqual(all.failed, []);
+    await assert.rejects(store.publishBatch(), { statusCode: 409 }, "nothing waits any more");
     assert.equal(await exists(join(pub, "default", c!)), false);
     // A custom folder.
     const custom = join(pub, "custom");
@@ -133,15 +134,150 @@ test("routes: the folder setting, one, all and the intake list work through the 
     await store.idle();
     await store.decide(id!, "accepted");
     const get = await app.inject({ method: "GET", url: "/api/design-proposals/publish-folder" });
-    assert.deepEqual(get.json(), { dir: join(pub, "d"), isDefault: true, incoming: [] });
+    const g = get.json();
+    assert.deepEqual([g.dir, g.isDefault, g.incoming, g.approved, g.check.writable, g.check.looksLikeDrive], [join(pub, "d"), true, [], 1, true, false]);
     assert.equal((await app.inject({ method: "PUT", url: "/api/design-proposals/publish-folder", payload: { dir: "nope" } })).statusCode, 400);
     const one = await app.inject({ method: "POST", url: `/api/design-proposals/${id}/publish-folder` });
     assert.equal(one.json().state, "folder");
-    const all = await app.inject({ method: "POST", url: "/api/design-proposals/publish-folder/all" });
-    assert.deepEqual(all.json(), { done: [], failed: [] });
+    assert.equal((await app.inject({ method: "POST", url: "/api/design-proposals/publish-folder/all" })).statusCode, 409, "nothing waits after the single publish");
     assert.equal((await app.inject({ method: "POST", url: "/api/design-proposals/publish-folder/incoming", payload: { file: "x.html" } })).statusCode, 404);
   } finally {
     await app.close();
     await Promise.all([dir, pub].map((d) => rm(d, { recursive: true, force: true })));
+  }
+});
+
+test("batchFolderName: screen, task and variant; non-ASCII screens and odd characters stay path-safe", () => {
+  assert.equal(batchFolderName({ screen: "Designs tab", task: "r-20261204-71" }), "Designs-tab-r-20261204-71");
+  assert.equal(batchFolderName({ screen: "Designs", task: "t1", variant: "B" }), "Designs-t1-variant-B");
+  assert.equal(batchFolderName({ screen: "מסך עיצובים", task: "../x" }), "design-x");
+  assert.match(batchFolderName({ screen: "a".repeat(200), task: "b".repeat(200), variant: "c".repeat(50) }), /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/);
+  assert.match(newBatchId(Date.parse("2026-12-04T10:00:00Z")), /^b-20261204T100000Z-[0-9a-f]{4}$/);
+});
+
+test("checkPublishDir: a missing folder under a writable one is fine, a file is not, a Drive-like path is hinted", async () => {
+  const root = await tmp();
+  try {
+    assert.deepEqual(await checkPublishDir(join(root, "new", "sub")), { exists: false, writable: true, reason: "", looksLikeDrive: false });
+    await writeFile(join(root, "afile"), "x");
+    const f = await checkPublishDir(join(root, "afile"), true);
+    assert.equal(f.writable, false);
+    assert.match(f.reason, /file, not a folder/);
+    assert.equal((await checkPublishDir(join(root, "G", "My Drive", "kesher"), true)).looksLikeDrive, true);
+    assert.deepEqual(await readdir(join(root, "G", "My Drive", "kesher")), [], "the probe file is removed");
+    assert.equal((await checkPublishDir(join(root, "afile", "inside"), true)).writable, false, "cannot make a folder under a file");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("store: a batch writes a folder per design (variants both), meta.json, the top-level index.json and keeps the last batch", async () => {
+  const dir = await tmp();
+  const pub = await tmp();
+  try {
+    const store = new DesignProposals({ dir, now: NOW, defaultPublishDir: join(pub, "out"), incomingDirs: async () => [] });
+    const r = parseDesignSubmission({ title: "Two ways", screen: "Designs", kind: "change", html: "<main>A</main>", notes: "n", taskId: "t-9", variants: [{ label: "B", html: "<main>B</main>" }] });
+    assert.ok(r.ok);
+    const ids = await store.add(r.value);
+    const [solo] = await store.add(sub("Solo"));
+    await store.idle();
+    for (const id of [...ids, solo!]) await store.decide(id, "accepted");
+    const res = await store.publishBatch();
+    assert.equal(res.written, 3);
+    assert.deepEqual(res.failed, []);
+    assert.equal(res.dir, join(pub, "out"));
+    assert.deepEqual(res.done.map((d) => d.folder).filter((n) => n.startsWith("Designs-t-9")).sort(), ["Designs-t-9-variant-A", "Designs-t-9-variant-B"]);
+    const b = res.done.find((d) => d.folder === "Designs-t-9-variant-B")!;
+    assert.equal(await readFile(join(b.path, "board.html"), "utf8"), "<main>B</main>");
+    const meta = JSON.parse(await readFile(join(b.path, "meta.json"), "utf8"));
+    assert.deepEqual([meta.screen, meta.kind, meta.task, meta.variant, meta.batch, meta.approvedAt], ["Designs", "change", "t-9", "B", res.batchId, "2026-12-04T10:00:00.000Z"]);
+    const index = JSON.parse(await readFile(join(pub, "out", "index.json"), "utf8"));
+    assert.equal(index.batchId, res.batchId);
+    assert.equal(index.items.length, 3);
+    assert.deepEqual(index.items.map((i: { folder: string }) => i.folder).sort(), res.done.map((d) => d.folder).sort());
+    // Both proposals moved to "published to folder"; the status keeps the batch, nothing waits.
+    const st = await store.publishStatus();
+    assert.deepEqual([st.approved, st.lastBatch?.batchId, st.lastBatch?.written], [0, res.batchId, 3]);
+    assert.equal((await store.read(ids[1]!))?.state, "folder");
+  } finally {
+    await Promise.all([dir, pub].map((d) => rm(d, { recursive: true, force: true })));
+  }
+});
+
+test("store: one design failing is reported with its reason and does not stop the batch; an unwritable folder fails it whole", async () => {
+  const dir = await tmp();
+  const pub = await tmp();
+  try {
+    const store = new DesignProposals({ dir, now: NOW, defaultPublishDir: join(pub, "out"), incomingDirs: async () => [] });
+    const [a, b] = [await store.add(sub("One")), await store.add(sub("Two"))].map((x) => x[0]!);
+    await store.idle();
+    await store.decide(a!, "accepted");
+    await store.decide(b!, "accepted");
+    await rm(join(dir, a!, "page.html"));
+    const res = await store.publishBatch();
+    assert.deepEqual(res.done.map((d) => d.id), [b]);
+    assert.deepEqual(res.failed, [{ id: a, error: "This design has no page to write." }]);
+    assert.equal(JSON.parse(await readFile(join(pub, "out", "index.json"), "utf8")).failed.length, 1);
+    // A folder that is a file: nothing is written, the reason comes back.
+    await store.decide(b!, "changes", { note: "x" });
+    await store.decide(b!, "accepted");
+    await writeFile(join(pub, "blocked"), "x");
+    await assert.rejects(store.setPublishDir(join(pub, "blocked")), { statusCode: 400, message: /not a folder/ });
+    assert.equal((await store.publishDir()).dir, join(pub, "out"), "the setting did not change");
+  } finally {
+    await Promise.all([dir, pub].map((d) => rm(d, { recursive: true, force: true })));
+  }
+});
+
+/** A fake Drive: records the folders and files it was given. */
+function fakeDrive(opts: { connected?: boolean; failFile?: string } = {}): DriveTarget & { folders: string[]; files: string[] } {
+  const folders: string[] = [];
+  const files: string[] = [];
+  return {
+    folders, files,
+    connected: opts.connected ?? true,
+    async ensureFolder(name, fresh, parent) { folders.push(`${parent ?? "root"}/${name}${fresh ? "!" : ""}`); return `id:${name}`; },
+    async uploadFile(path, folderId, _p, name) {
+      if (opts.failFile && path.endsWith(opts.failFile)) throw new Error("Google answered 403");
+      files.push(`${folderId}/${name}`);
+      return { id: "f", link: "l", size: 1 };
+    },
+  };
+}
+
+test("drive: a batch goes to KesherAI designs/<batch>/<design folder>/<file> with the existing upload; a failed file is reported, never thrown", async () => {
+  const d = fakeDrive({ failFile: "phone.png" });
+  const r = await uploadBatchToDrive(d, { id: "b-1", dir: "~/x", folders: [{ folder: "A-t1", files: ["board.html", "phone.png", "meta.json"] }] });
+  assert.deepEqual(d.folders, ["root/KesherAI designs", "id:KesherAI designs/b-1!", "id:b-1/A-t1!"]);
+  assert.deepEqual(d.files, ["id:b-1/index.json", "id:A-t1/board.html", "id:A-t1/meta.json"]);
+  assert.deepEqual([r.uploaded, r.failed, r.link], [3, [{ file: "A-t1/phone.png", error: "Google answered 403" }], "https://drive.google.com/drive/folders/id:b-1"]);
+  const broken: DriveTarget = { ...fakeDrive(), ensureFolder: async () => { throw new Error("Not connected to Google Drive."); } };
+  assert.deepEqual(await uploadBatchToDrive(broken, { id: "b", dir: "~/x", folders: [] }), { uploaded: 0, failed: [{ file: "KesherAI designs", error: "Not connected to Google Drive." }] });
+});
+
+test("store: Drive upload is off by default, needs the Google sign-in, and rides on the batch when on", async () => {
+  const dir = await tmp();
+  const pub = await tmp();
+  try {
+    const off = new DesignProposals({ dir, now: NOW, defaultPublishDir: join(pub, "o"), incomingDirs: async () => [], drive: fakeDrive({ connected: false }) });
+    assert.deepEqual((await off.publishStatus()).drive, { available: false, on: false });
+    await assert.rejects(off.setDriveUpload(true), { statusCode: 409 });
+    await assert.rejects(off.setDriveUpload("yes"), { statusCode: 400 });
+    const d = fakeDrive();
+    const store = new DesignProposals({ dir, now: NOW, defaultPublishDir: join(pub, "o"), incomingDirs: async () => [], drive: d });
+    const [a] = await store.add(sub("D1"));
+    await store.idle();
+    await store.decide(a!, "accepted");
+    assert.equal((await store.publishBatch()).drive, undefined, "off: no Drive call");
+    assert.deepEqual(d.folders, []);
+    await store.decide(a!, "changes", { note: "x" });
+    await store.decide(a!, "accepted");
+    assert.deepEqual(await store.setDriveUpload(true), { available: true, on: true });
+    const r = await store.publishBatch();
+    assert.equal(r.drive?.uploaded, 1 + r.done[0]!.files.length);
+    assert.equal((await store.publishStatus()).drive.on, true);
+    assert.deepEqual(await store.setDriveUpload(false), { available: true, on: false });
+  } finally {
+    await Promise.all([dir, pub].map((x) => rm(x, { recursive: true, force: true })));
   }
 });

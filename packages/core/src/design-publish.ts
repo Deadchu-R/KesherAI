@@ -8,7 +8,7 @@
  * design intake saved (`tools/design/incoming/`, gemini-reader.ts `saveDesign`).
  */
 import { randomBytes } from "node:crypto";
-import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { access, constants, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join, normalize, resolve, sep } from "node:path";
 
@@ -23,6 +23,10 @@ export interface PublishEntry {
   html: string;
   /** The screenshots that exist, by file name (`desktop.png`, `phone.png`). A missing one is simply not written. */
   shots?: Record<string, Buffer | undefined>;
+  /** The folder's base name when it should not be the id (a batch uses `<screen>-<task>[-variant-n]`, see {@link batchFolderName}). */
+  name?: string;
+  /** More fields for meta.json (the batch writes screen, kind, task, variant, approved time and the batch id). `id`, `title`, `state` and `time` stay the writer's. */
+  meta?: Record<string, string | number | boolean | undefined>;
 }
 
 /** What a write did. */
@@ -100,7 +104,8 @@ async function ownerOf(dir: string): Promise<string | undefined> {
  * @throws With statusCode 400 for an unsafe id; file errors pass through.
  */
 export async function writeBoardFolder(publishDir: string, entry: PublishEntry, now: () => number = Date.now): Promise<PublishResult> {
-  const base = folderNameOf(entry.id);
+  folderNameOf(entry.id);
+  const base = folderNameOf(entry.name ?? entry.id);
   await mkdir(publishDir, { recursive: true });
   let name = base;
   let dir = "";
@@ -122,7 +127,7 @@ export async function writeBoardFolder(publishDir: string, entry: PublishEntry, 
   }
   // A screenshot an earlier publish wrote but that is gone now must not stay beside a newer board.
   for (const file of SHOT_NAMES) if (!files.includes(file)) await rm(join(dir, file), { force: true });
-  await writeAtomic(join(dir, "meta.json"), JSON.stringify({ id: entry.id, title: entry.title, state: entry.state, time: at }, null, 1));
+  await writeAtomic(join(dir, "meta.json"), JSON.stringify({ ...entry.meta, id: entry.id, title: entry.title, state: entry.state, time: at }, null, 1));
   files.push("meta.json");
   return { path: dir, name, at, files };
 }
@@ -178,4 +183,187 @@ export async function readIncoming(dirs: readonly string[], file: string): Promi
     if (html !== undefined) return html;
   }
   return undefined;
+}
+
+/** What {@link checkPublishDir} found about the publish folder. */
+export interface PublishDirCheck {
+  /** The folder exists now. */
+  exists: boolean;
+  /** A file can be written there (or, when it does not exist yet, in its nearest existing parent so it can be made). */
+  writable: boolean;
+  /** Why not, in English (the UI shows it as is); empty when `writable`. */
+  reason: string;
+  /** The path looks like a Google Drive for desktop folder ("My Drive", "Google Drive"): a hint only, never a decision. */
+  looksLikeDrive: boolean;
+}
+
+/** Folder names Google Drive for desktop uses for the synced drive (English, and the Hebrew name of "My Drive"). */
+const DRIVE_FOLDER = /(^|[\\/])(My Drive|Google Drive|GoogleDrive|הכונן שלי)([\\/]|$)/i;
+
+/**
+ * Checks the publish folder. Without `probe` nothing is written (the folder's page uses it on every open); with `probe`
+ * a small temporary file is written and removed, which is the only check that a synced folder (Google Drive for
+ * desktop) really accepts files. The folder is made when missing and `probe` is set.
+ *
+ * @param dir - The absolute folder.
+ * @param probe - Write and remove a probe file (used on save and before a batch).
+ * @returns What was found; never throws.
+ */
+export async function checkPublishDir(dir: string, probe = false): Promise<PublishDirCheck> {
+  const looksLikeDrive = DRIVE_FOLDER.test(dir);
+  const info = await stat(dir).catch(() => undefined);
+  if (info && !info.isDirectory()) return { exists: true, writable: false, reason: "This path is a file, not a folder.", looksLikeDrive };
+  try {
+    if (probe) {
+      await mkdir(dir, { recursive: true });
+      const file = join(dir, `.kesher-probe-${randomBytes(4).toString("hex")}.tmp`);
+      await writeFile(file, "ok");
+      await rm(file, { force: true });
+      return { exists: true, writable: true, reason: "", looksLikeDrive };
+    }
+    // No write: ask the folder itself, or the nearest parent that exists (the folder is made on the first write).
+    let at = dir;
+    while (!(await stat(at).then((i) => i.isDirectory(), () => false))) {
+      const up = resolve(at, "..");
+      if (up === at) break;
+      at = up;
+    }
+    await access(at, constants.W_OK);
+    return { exists: !!info, writable: true, reason: "", looksLikeDrive };
+  } catch (e) {
+    const code = (e as NodeJS.ErrnoException).code;
+    const why = code === "EACCES" || code === "EPERM" ? "No permission to write in this folder." : code === "ENOSPC" ? "The disk is full." : code === "EROFS" ? "The folder is read-only." : "The folder cannot be written to.";
+    return { exists: !!info, writable: false, reason: why, looksLikeDrive };
+  }
+}
+
+/** A design's naming fields for the batch folder. */
+export interface BatchNameInput {
+  screen: string;
+  /** The design task it answers, else the proposal id. */
+  task: string;
+  /** The variant's label (A, B, ...), when the call had variants. */
+  variant?: string;
+}
+
+/** A path-safe piece: letters and digits (ASCII; Hebrew and other scripts are dropped), `-` between runs. */
+function slug(text: string): string {
+  return text.normalize("NFKD").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
+/**
+ * The folder name of a design in a batch: `<screen>-<task id>` and, for a variant, `-variant-<label>`. Two variants of
+ * one task therefore never share a name; the screen part falls back to "design" when it has no ASCII letters. Always a
+ * name {@link writeBoardFolder} accepts (at most 120 characters).
+ */
+export function batchFolderName(i: BatchNameInput): string {
+  const screen = slug(i.screen).slice(0, 40) || "design";
+  const task = slug(i.task).slice(0, 50) || "task";
+  const variant = i.variant ? slug(i.variant).slice(0, 12) : "";
+  return `${screen}-${task}${variant ? `-variant-${variant}` : ""}`;
+}
+
+/** A batch id such as `b-20261204T100000Z-3fa9`: sortable by time, unique enough for one PC. */
+export function newBatchId(now: number): string {
+  return `b-${new Date(now).toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "")}-${randomBytes(2).toString("hex")}`;
+}
+
+/** One design in a batch's index.json. */
+export interface BatchIndexItem {
+  /** The proposal id. */
+  id: string;
+  /** The design's folder name inside the publish folder. */
+  folder: string;
+  title: string;
+  screen: string;
+  kind: "new" | "change";
+  task?: string;
+  variant?: string;
+  /** ISO time it was approved. */
+  approvedAt?: string;
+  /** The files written in its folder. */
+  files: string[];
+}
+
+/** The top-level `<publishDir>/index.json`: the latest batch. */
+export interface BatchIndex {
+  batchId: string;
+  /** ISO time the batch ran. */
+  at: string;
+  items: BatchIndexItem[];
+  failed: Array<{ id: string; error: string }>;
+}
+
+/**
+ * Writes `<publishDir>/index.json` (atomic). It lists the latest batch only; the design folders of earlier batches stay
+ * where they are, each with its own meta.json (which names its `batch`).
+ */
+export async function writeBatchIndex(publishDir: string, index: BatchIndex): Promise<string> {
+  await mkdir(publishDir, { recursive: true });
+  const file = join(publishDir, "index.json");
+  await writeAtomic(file, JSON.stringify(index, null, 1));
+  return file;
+}
+
+/** The part of the signed-in Google Drive (google.ts `GoogleDrive`) the batch uses: KesherAI's existing `drive.file` upload, nothing else. */
+export interface DriveTarget {
+  /** Signed in to Google on this PC. */
+  readonly connected: boolean;
+  ensureFolder(name: string, fresh?: boolean, parent?: string): Promise<string>;
+  uploadFile(path: string, folderId: string, onProgress?: undefined, name?: string): Promise<{ id: string; link: string; size: number }>;
+}
+
+/** What the optional Drive upload of a batch did. */
+export interface DriveUpload {
+  /** Files uploaded. */
+  uploaded: number;
+  /** Files that did not go up, with the reason (the batch itself is already written locally). */
+  failed: Array<{ file: string; error: string }>;
+  /** The batch's folder in Drive, when it was made. */
+  link?: string;
+}
+
+/** The top folder KesherAI makes in the user's Drive for design batches. */
+export const DRIVE_TOP_FOLDER = "KesherAI designs";
+
+/**
+ * Uploads a written batch to the user's own Google Drive with KesherAI's existing sign-in (`drive.file`: it only sees
+ * what it makes): `KesherAI designs/<batch id>/<design folder>/<file>` and `index.json` in the batch folder. Each batch
+ * and design folder is new, so nothing is overwritten or merged and nothing is deleted. Never throws: a failure is in
+ * the result, because the local write already succeeded.
+ *
+ * @param drive - The signed-in Drive.
+ * @param batch - The batch id, the publish folder and what was written (each design's folder name and files).
+ */
+export async function uploadBatchToDrive(drive: DriveTarget, batch: { id: string; dir: string; folders: ReadonlyArray<{ folder: string; files: readonly string[] }> }): Promise<DriveUpload> {
+  const out: DriveUpload = { uploaded: 0, failed: [] };
+  let batchFolder: string;
+  try {
+    const top = await drive.ensureFolder(DRIVE_TOP_FOLDER);
+    batchFolder = await drive.ensureFolder(batch.id, true, top);
+    out.link = `https://drive.google.com/drive/folders/${batchFolder}`;
+  } catch (e) {
+    out.failed.push({ file: DRIVE_TOP_FOLDER, error: (e as Error).message });
+    return out;
+  }
+  const send = async (parent: string, rel: string[], file: string): Promise<void> => {
+    try {
+      await drive.uploadFile(join(batch.dir, ...rel, file), parent, undefined, file);
+      out.uploaded++;
+    } catch (e) {
+      out.failed.push({ file: [...rel, file].join("/"), error: (e as Error).message });
+    }
+  };
+  await send(batchFolder, [], "index.json");
+  for (const f of batch.folders) {
+    let sub: string;
+    try {
+      sub = await drive.ensureFolder(f.folder, true, batchFolder);
+    } catch (e) {
+      out.failed.push({ file: f.folder, error: (e as Error).message });
+      continue;
+    }
+    for (const file of f.files) await send(sub, [f.folder], file);
+  }
+  return out;
 }

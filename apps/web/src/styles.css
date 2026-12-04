@@ -5688,3 +5688,11 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .dpub-linetext, .dpub-title, .dpub-main { min-width: 0; overflow-wrap: anywhere; }
 .dpub-copy { min-height: 44px; min-width: 44px; }
 .dpub-input { width: 100%; font-size: 16px; }
+.dpub-all, .dpub-result, .dpub-card { min-width: 0; max-width: 100%; }
+.dpub-card { flex-direction: column; align-items: stretch; width: min(100%, 520px); }
+.dpub-card .row { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.dpub-bad { color: var(--bad); }
+.dpub-hint { overflow-wrap: anywhere; }
+.dpub-drive { display: flex; flex-wrap: nowrap; align-items: flex-start; min-width: 0; gap: 8px; }
+.dpub-drive input { margin-top: 4px; flex: none; }
+.dpub-drive span { flex: 1; min-width: 0; overflow-wrap: anywhere; }

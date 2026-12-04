@@ -10,11 +10,11 @@ const ids = (l: ReadonlyArray<{ id: string }>) => l.map((s) => s.id);
 const nothing = { parts: [], pluginPages: [] };
 
 test("the registry is built from what is installed: an off part or an unloaded plugin is not registered", () => {
-  assert.deepEqual(ids(buildSurfaces(BUILT_IN, nothing)), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "engine-workspace", "provider-usage", "gemini-code", "lead-status"]);
+  assert.deepEqual(ids(buildSurfaces(BUILT_IN, nothing)), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "engine-workspace", "provider-usage", "gemini-code", "lead-status", "design-publish"]);
   const on = buildSurfaces(BUILT_IN, { parts: [{ id: "image-editor", on: true }, { id: "model-editor", on: false }], pluginPages: [{ pluginId: "image-editor" }, { pluginId: "model-editor" }] });
-  assert.deepEqual(ids(on), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "engine-workspace", "provider-usage", "gemini-code", "lead-status", "image-editor"]);
+  assert.deepEqual(ids(on), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "engine-workspace", "provider-usage", "gemini-code", "lead-status", "design-publish", "image-editor"]);
   // A part the server does not list counts as on (as partOn does), but its plugin page must be loaded.
-  assert.deepEqual(ids(buildSurfaces(BUILT_IN, { parts: [], pluginPages: [{ pluginId: "sound-editor" }] })), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "engine-workspace", "provider-usage", "gemini-code", "lead-status", "sound-editor"]);
+  assert.deepEqual(ids(buildSurfaces(BUILT_IN, { parts: [], pluginPages: [{ pluginId: "sound-editor" }] })), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "engine-workspace", "provider-usage", "gemini-code", "lead-status", "design-publish", "sound-editor"]);
 });
 
 test("the surface contract: every surface has an id, kinds, a lazy panel, tools, phone and versions", () => {
@@ -140,4 +140,16 @@ test("lead_status opens the lead-status surface (only its own successful step wi
   const s = BUILT_IN.find((x) => x.id === "lead-status")!;
   assert.deepEqual([s.kinds, s.tools, s.phone], [["lead-status"], ["lead_status"], "view+ask"]);
   assert.deepEqual(s.title, { he: "שיחת ניהול", en: "Lead chat" });
+});
+
+import { DESIGN_PUBLISH_KIND, designPublishFromResult } from "./design-publish-surface.js";
+
+test("design_publish_status opens the design-publish surface (only its own successful step with a read time)", () => {
+  const ok = designPublishFromResult("design_publish_status", true, { surface: { kind: DESIGN_PUBLISH_KIND, data: { at: 1764878400000 } } });
+  assert.deepEqual(ok, { kind: "design-publish", id: "design-publish-1764878400000", title: "Publish folder", data: "{\"at\":1764878400000}" });
+  assert.equal(designPublishFromResult("design_publish_status", false, { surface: { kind: DESIGN_PUBLISH_KIND, data: { at: 1 } } }), undefined);
+  assert.equal(designPublishFromResult("lead_status", true, { surface: { kind: DESIGN_PUBLISH_KIND, data: { at: 1 } } }), undefined);
+  assert.equal(designPublishFromResult("design_publish_status", true, { surface: { kind: DESIGN_PUBLISH_KIND, data: { at: "x" } } }), undefined);
+  const s = BUILT_IN.find((x) => x.id === "design-publish")!;
+  assert.deepEqual([s.kinds, s.tools, s.phone], [["design-publish"], ["design_publish_status"], "view+ask"]);
 });

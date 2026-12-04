@@ -10,6 +10,8 @@ import { api } from "../api";
 import { getLocale } from "../i18n";
 import { toast } from "../library";
 import { clipboardWrite } from "../clipboard";
+import { closePanel } from "../ArtifactPanel";
+import type { SurfacePanelProps } from "../surfaces";
 import type { Proposal } from "./GeminiDesigns";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
@@ -25,11 +27,123 @@ interface IncomingItem {
   folder?: DesignFolderRecord;
 }
 
-/** The folder setting and the intake list (`GET /api/design-proposals/publish-folder`). */
+/** What the PC found about the publish folder (design-publish.ts `PublishDirCheck`). */
+interface DirCheck {
+  exists: boolean;
+  writable: boolean;
+  reason: string;
+  looksLikeDrive: boolean;
+}
+
+/** The last batch, kept on the PC (design-proposals.ts `BatchSummary`). */
+export interface BatchSummary {
+  batchId: string;
+  at: string;
+  dir: string;
+  written: number;
+  failed: Array<{ id: string; error: string }>;
+}
+
+/** The answer of "Publish all to folder" (`POST .../publish-folder/all`). */
+interface BatchResult extends BatchSummary {
+  indexPath: string;
+  drive?: { uploaded: number; failed: Array<{ file: string; error: string }>; link?: string };
+  done: Array<{ id: string; folder: string; path: string; files: string[] }>;
+}
+
+/** The folder setting, its check, the waiting count, the last batch and the intake list (`GET /api/design-proposals/publish-folder`). */
 interface FolderInfo {
   dir: string;
   isDefault: boolean;
+  check: DirCheck;
+  approved: number;
+  lastBatch?: BatchSummary;
+  /** The optional copy to the user's Google Drive: whether the Google sign-in exists and whether the switch is on. */
+  drive: { available: boolean; on: boolean };
   incoming: IncomingItem[];
+}
+
+const INFO_URL = "/api/design-proposals/publish-folder";
+
+/** Loads the folder info (and again on `load()`); null while loading or when the PC cannot answer. */
+function useFolderInfo(): { info: FolderInfo | null; load: () => void } {
+  const [info, setInfo] = useState<FolderInfo | null>(null);
+  const load = useCallback(() => void api<FolderInfo>(INFO_URL).then(setInfo, () => setInfo(null)), []);
+  useEffect(() => { load(); }, [load]);
+  return { info, load };
+}
+
+/** One short line about the folder's check: writable, or why not. */
+function CheckLine({ check }: { check: DirCheck }) {
+  return (
+    <span className={`small dpub-linetext ${check.writable ? "muted" : "dpub-bad"}`} dir="auto" role={check.writable ? undefined : "alert"}>
+      {check.writable ? `✓ ${L("התיקייה זמינה לכתיבה", "The folder can be written to")}${check.exists ? "" : ` (${L("תיווצר בפרסום הראשון", "it is made on the first publish")})`}` : `⚠ ${L("אי אפשר לכתוב לתיקייה", "Cannot write to the folder")}: ${check.reason}`}
+      {check.looksLikeDrive ? ` · ☁ ${L("נראית כתיקיית Google Drive", "looks like a Google Drive folder")}` : ""}
+    </span>
+  );
+}
+
+/**
+ * The result of a batch: how many were written, how many failed and why, and the folder path (with a copy button) so the
+ * user sees where everything went. Read only.
+ *
+ * @param r - The batch (just run, or the last one kept on the PC; `done` is only on a fresh one).
+ */
+function BatchLine({ r }: { r: BatchSummary & Pick<BatchResult, "drive"> }) {
+  return (
+    <div className="stack dpub-result" role="status" aria-live="polite">
+      <span className={`dpub-linetext ${r.failed.length ? "dpub-bad" : ""}`} dir="auto">
+        {r.failed.length ? "⚠" : "✓"} {L(`נכתבו ${r.written}, נכשלו ${r.failed.length}`, `${r.written} written, ${r.failed.length} failed`)} · <bdi dir="ltr">{r.batchId}</bdi> · {when(r.at)}
+      </span>
+      {r.failed.slice(0, 5).map((f) => <span key={f.id} className="small dpub-bad dpub-linetext" dir="auto"><bdi dir="ltr">{f.id}</bdi>: {f.error}</span>)}
+      {r.failed.length > 5 && <span className="small muted">{L(`ועוד ${r.failed.length - 5}`, `and ${r.failed.length - 5} more`)}</span>}
+      {r.drive && (
+        <span className={`small dpub-linetext ${r.drive.failed.length ? "dpub-bad" : "muted"}`} dir="auto">
+          ☁ {L(`Google Drive: הועלו ${r.drive.uploaded} קבצים`, `Google Drive: ${r.drive.uploaded} files uploaded`)}{r.drive.failed.length ? `, ${L("נכשלו", "failed")} ${r.drive.failed.length}: ${r.drive.failed[0]!.error}` : ""}
+          {r.drive.link && <> · <a href={r.drive.link} target="_blank" rel="noreferrer">{L("פתח ב-Drive", "Open in Drive")}</a></>}
+        </span>
+      )}
+      <span className="row wrap small muted dpub-line">
+        <span className="dpub-linetext" dir="auto">📁 {L("התיקייה", "Folder")}:</span>
+        <PathText path={r.dir} />
+        <button type="button" className="ghost dpub-copy" aria-label={L("העתק נתיב", "Copy path")} onClick={() => copyPath(r.dir)}>⧉</button>
+      </span>
+    </div>
+  );
+}
+
+/**
+ * "Publish all to folder": one tap writes every approved design that waits, a folder per design
+ * (`<screen>-<task id>[-variant-<n>]`: board, meta.json and the screenshot when there is one) and a top-level index.json
+ * with a batch id. Then shows the result line (written, failed and why) and the folder path. It is this page's own API
+ * call, so it works from the phone through remote and in the chat the same way.
+ *
+ * @param approved - How many approved designs wait (the count on the button).
+ * @param reload - Reloads the proposals after the batch.
+ */
+export function PublishAllBox({ approved, reload }: { approved: number; reload: () => void }) {
+  const { info, load } = useFolderInfo();
+  const [busy, setBusy] = useState(false);
+  const [fresh, setFresh] = useState<BatchSummary | null>(null);
+  const [err, setErr] = useState("");
+  const go = () => {
+    setBusy(true);
+    setErr("");
+    void api<BatchResult>(`${INFO_URL}/all`, { method: "POST", body: {} })
+      .then((r) => { setFresh(r); reload(); load(); }, (e) => setErr((e as Error).message))
+      .finally(() => setBusy(false));
+  };
+  const last = fresh ?? info?.lastBatch ?? null;
+  return (
+    <div className="stack dpub-all" dir="auto">
+      <div className="row wrap">
+        <button type="button" className="primary" disabled={busy || !approved} onClick={go}>📁 {busy ? L("כותב…", "Writing…") : L(`פרסם הכל לתיקייה (${approved})`, `Publish all to folder (${approved})`)}</button>
+        {info && !info.check.writable && <CheckLine check={info.check} />}
+      </div>
+      {err && <span className="small dpub-bad dpub-linetext" role="alert" dir="auto">⚠ {err}</span>}
+      {last && <BatchLine r={last} />}
+    </div>
+  );
 }
 
 /** Copies a path and says so. */
@@ -80,16 +194,15 @@ export function PublishFolderButton({ p, reload }: { p: Proposal; reload: () => 
  * The publish folder's panel: the path with a copy button and a field to pick another folder, "Publish all approved",
  * and the "From Gemini" list (boards the Gemini design intake saved) with the same button.
  *
- * @param approved - How many approved designs wait (the count on "Publish all approved").
+ * @param approved - How many approved designs wait (the count on "Publish all to folder").
  * @param reload - Reloads the proposals after a write.
+ * @param withBatch - Show the batch button here (false where {@link PublishAllBox} already sits, the Designs tab's "Waiting to publish").
  */
-export function PublishFolderPanel({ approved, reload }: { approved: number; reload: () => void }) {
-  const [info, setInfo] = useState<FolderInfo | null>(null);
+export function PublishFolderPanel({ approved, reload, withBatch = true }: { approved: number; reload: () => void; withBatch?: boolean }) {
+  const { info, load } = useFolderInfo();
   const [edit, setEdit] = useState(false);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
-  const load = useCallback(() => void api<FolderInfo>("/api/design-proposals/publish-folder").then(setInfo, () => setInfo(null)), []);
-  useEffect(() => { load(); }, [load]);
   const run = (job: () => Promise<void>) => {
     setBusy(true);
     void job().catch((e) => toast((e as Error).message)).finally(() => setBusy(false));
@@ -99,11 +212,6 @@ export function PublishFolderPanel({ approved, reload }: { approved: number; rel
     setEdit(false);
     load();
   });
-  const all = () => run(async () => {
-    const r = await api<{ done: unknown[]; failed: Array<{ error: string }> }>("/api/design-proposals/publish-folder/all", { method: "POST", body: {} });
-    toast(r.failed.length ? L(`נכתבו ${r.done.length}, נכשלו ${r.failed.length}: ${r.failed[0]!.error}`, `Written ${r.done.length}, failed ${r.failed.length}: ${r.failed[0]!.error}`) : L(`נכתבו ${r.done.length} עיצובים`, `Written ${r.done.length} designs`));
-    reload();
-  });
   const one = (file: string) => run(async () => {
     const r = await api<{ path: string }>("/api/design-proposals/publish-folder/incoming", { method: "POST", body: { file } });
     toast(`${L("נכתב לתיקייה", "Written to the folder")}: ${r.path}`);
@@ -111,14 +219,22 @@ export function PublishFolderPanel({ approved, reload }: { approved: number; rel
   });
   return (
     <div className="card stack dpub" dir="auto">
-      <b>📁 {L("פרסום לתיקייה", "Publish to folder")}</b>
-      <p className="small muted">{L("המחשב כותב כל עיצוב מאושר ל-<תיקייה>/<מזהה>/ (הלוח, התמונות ו-meta.json) כדי ש-Claude יקרא אותו.", "The PC writes each approved design to <folder>/<id>/ (the board, its pictures and meta.json) so Claude can read it.")}</p>
+      <b>📁 {L("תיקיית פרסום", "Publish folder")}</b>
+      <p className="small muted">{L("המחשב כותב כל עיצוב מאושר לתיקייה משלו (הלוח, התמונות ו-meta.json) ו-index.json אחד לכל פרסום, כדי ש-Claude יקרא אותם.", "The PC writes each approved design to its own folder (the board, its pictures and meta.json) plus one index.json per batch, so Claude can read them.")}</p>
+      <p className="small muted dpub-hint">☁ {L("לשמור ב-Google Drive: התקינו את Google Drive למחשב ובחרו כאן תיקייה בתוך \"הכונן שלי\", למשל ", "To land them in Google Drive: install Google Drive for desktop and pick a folder inside \"My Drive\" here, for example ")}<bdi dir="ltr">G:\My Drive\KesherAI</bdi>{L(". Claude קורא אותה דרך מחבר Drive, בלי הרשאת תיקייה. KesherAI עצמו לא מתחבר ל-Drive ולא שומר סיסמאות או אסימונים.", ". Claude reads it through its Drive connector, with no folder grant. KesherAI itself does not sign in to Drive and stores no passwords or tokens.")}</p>
       {info && (
         <div className="row wrap">
           <PathText path={info.dir} />
           <button type="button" className="ghost dpub-copy" aria-label={L("העתק נתיב", "Copy path")} onClick={() => copyPath(info.dir)}>⧉ {L("העתק", "Copy")}</button>
           {info.isDefault && <span className="small muted">{L("ברירת מחדל", "default")}</span>}
         </div>
+      )}
+      {info && <CheckLine check={info.check} />}
+      {info && (
+        <label className="row dpub-drive">
+          <input type="checkbox" checked={info.drive.on} disabled={busy || (!info.drive.available && !info.drive.on)} onChange={(e) => run(async () => { await api(`${INFO_URL}/drive`, { method: "PUT", body: { on: e.target.checked } }); load(); })} />
+          <span className="small" dir="auto">{L("העתק כל פרסום גם ל-Google Drive שלי (בחיבור ה-Google שכבר קיים; נוצרת תיקייה \"KesherAI designs\")", "Also copy every batch to my Google Drive (uses the Google sign-in you already made; a folder \"KesherAI designs\" is made)")}{!info.drive.available && !info.drive.on ? ` — ${L("התחברו ל-Google בהגדרות קודם", "sign in to Google in Settings first")}` : ""}</span>
+        </label>
       )}
       {edit ? (
         <div className="stack">
@@ -132,9 +248,9 @@ export function PublishFolderPanel({ approved, reload }: { approved: number; rel
       ) : (
         <div className="row wrap">
           <button type="button" onClick={() => { setDraft(info?.isDefault ? "" : info?.dir ?? ""); setEdit(true); }}>✎ {L("בחר תיקייה אחרת", "Pick another folder")}</button>
-          <button type="button" className="primary" disabled={busy || !approved} onClick={all}>📁 {L(`פרסם את כל המאושרים (${approved})`, `Publish all approved (${approved})`)}</button>
         </div>
       )}
+      {withBatch && <PublishAllBox approved={approved} reload={() => { reload(); load(); }} />}
       <b className="small">{L("מ-Gemini", "From Gemini")} ({info?.incoming.length ?? 0})</b>
       {!info?.incoming.length && <p className="small muted">{L("אין לוחות ש-Gemini שמר.", "No boards saved by Gemini.")}</p>}
       {info?.incoming.slice(0, 20).map((b) => (
@@ -146,6 +262,45 @@ export function PublishFolderPanel({ approved, reload }: { approved: number; rel
           <button type="button" disabled={busy} onClick={() => one(b.file)}>📁 {b.folder ? L("כתוב שוב", "Write again") : L("פרסם לתיקייה", "Publish to folder")}</button>
         </div>
       ))}
+    </div>
+  );
+}
+
+/**
+ * The chat card of the `design_publish_status` tool (design-publish-surface.ts): read only. The folder and whether it
+ * can be written to, the approved designs waiting and the last batch, live from the PC; "Open" goes to the Designs tab,
+ * where the batch button acts directly (no chat message, no model turn).
+ */
+export function PublishStatusCard() {
+  const { info } = useFolderInfo();
+  return (
+    <div className="item-card dpub-card" dir="auto">
+      <div className="row">
+        <span className="item-card-icon" aria-hidden="true">📁</span>
+        <span className="item-card-text grow">
+          <strong>{L("תיקיית פרסום עיצובים", "Design publish folder")}</strong>
+          <small>{info ? L(`${info.approved} מאושרים ממתינים`, `${info.approved} approved waiting`) : L("טוען…", "Loading…")}</small>
+        </span>
+        <a className="button" href="#/task-inbox?design">{L("לעיצובים", "Designs")} ›</a>
+      </div>
+      {info && <PathText path={info.dir} />}
+      {info && <CheckLine check={info.check} />}
+      {info?.lastBatch && <BatchLine r={info.lastBatch} />}
+    </div>
+  );
+}
+
+/** The same status in the side panel (full screen on the phone), with the folder panel's setting beside it. */
+export function PublishStatusPanel({ full, onFull }: SurfacePanelProps) {
+  return (
+    <div className="fl-sf">
+      <div className="artifact-bar">
+        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <strong className="grow" dir="auto">📁 {L("תיקיית פרסום עיצובים", "Design publish folder")}</strong>
+        <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
+        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+      </div>
+      <div className="fl-body"><PublishStatusCard /></div>
     </div>
   );
 }
