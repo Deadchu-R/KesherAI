@@ -980,6 +980,7 @@ Not a fit (pay-per-use only): Runware, ElevenLabs API, Meta Muse Ember ($0.10/$0
 - ⬜ Batch jobs that fit Kaggle as is: LoRA fine-tune of a small coding model on KesherAI's own code; big model-test sweeps.
 
 ## Research results 26.11 (Gemini) → tasks
+_4.12: 8 [S] items sent to the PC task inbox (opencode): r-20261204-45…52 (3090 preset, raw-log delete, phone pill, ready-to-show, Hebrew prompt set, router log, light-profile chat cap, Auto → gate role)._
 - r-20261126-02 (Tauri / Rust engines): stay on Electron; llama.cpp stays the only engine; hot spots via napi-rs only if measured.
   - ✅ Baseline `pnpm bench:search` (scripts/bench-search.mjs; numbers kept in RESEARCH_LOG) and ✅ napi-rs log filter: not needed (searches ~30 ms, no stall over 60 ms).
   - ⬜ [S] r-20261126-02 / r-20261129-38 / r-20261130-01 (3090 speed, same task): a "RTX 3090" preset of llama.cpp arguments (`-fa on`, `kv` q8_0, `-b 2048 -ub 512`, threads = physical cores − 2) offered in the model's ⚙ settings, never forced: new `packages/shared/src/gpu-presets.ts` + test; wire the button in `apps/web/src/pages/Models.tsx`. (Args fields already exist in `model-args.ts`.)
