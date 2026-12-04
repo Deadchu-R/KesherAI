@@ -895,7 +895,7 @@ Every area below is its own `## Backlog:` section (one line per feature; ✅ = a
 
 ## Backlog: Study and personal tools
 - ⬜ Study works fully on a phone alone and on weak laptops, including summaries and quizzes without a PC not built
-- 🔨 A "Student" option in the welcome and a complete package to send to a student (roles.ts Student) missing: the package to send to a student
+- ✅ A "Student" option in the welcome and a complete package to send to a student (roles.ts Student; Settings → Study → "Send KesherAI to a student": student-pack.ts, StudentPackCard.tsx, board StudentPack)
 - ✅ Lecture recording, also from the phone (apps/web/src/StudyRecorder.tsx), summaries, quizzes, mock exams
 - ✅ Moodle, My week, slides, writing coach, sources, mind maps, oral exam practice (FUTURE_FEATURES)
 - ⬜ Study: visuals and practical help per lesson (keep refining with a real student's feedback) not built

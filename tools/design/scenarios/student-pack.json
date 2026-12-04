@@ -1,0 +1,32 @@
+{
+ "group": "לימודים · Study",
+ "now": "2026-12-04T10:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/study/recordings",
+   "method": "GET",
+   "json": { "keep": true, "deleteAfter": "semester", "asked": true }
+  },
+  {
+   "url": "**/api/study/goal",
+   "method": "GET",
+   "json": { "on": false, "targets": {}, "remind": "", "phone": false }
+  },
+  {
+   "url": "**/api/study/prefs",
+   "method": "GET",
+   "json": { "simple": true, "welcomed": true, "easyRead": false, "path": true, "readFont": false }
+  }
+ ],
+ "boards": [
+  {
+   "id": "StudentPack",
+   "title": "הגדרות › לימודים: לשלוח את KesherAI לסטודנט (הודעה מוכנה: מה זה, הורדה, שלוש פעולות; העתק, שתף, וואטסאפ, מייל)",
+   "titleEn": "Settings › Study: Send KesherAI to a student (a ready message: what it is, download, three taps; copy, share, WhatsApp, e-mail)",
+   "route": "#/settings/study",
+   "viewports": ["desktop", "phone"],
+   "height": { "desktop": 900, "phone": 1500 },
+   "steps": [{ "wait": ".student-pack" }, { "scroll": ".student-pack" }]
+  }
+ ]
+}

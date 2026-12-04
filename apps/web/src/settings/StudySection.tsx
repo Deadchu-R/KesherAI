@@ -3,6 +3,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { muteStudySounds, studySoundsMuted } from "../celebrate";
+import { StudentPackCard } from "./StudentPackCard";
 import { GOAL_KINDS, type GoalKind, type StudyGoal } from "@kesher/shared";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -76,7 +77,7 @@ export function StudySection() {
   const [s, setS] = useState<RecordingSettings | null>(null);
   useEffect(() => void api<RecordingSettings>("/api/study/recordings").then(setS, () => undefined), []);
   const save = (change: Partial<RecordingSettings>) => void api<RecordingSettings>("/api/study/recordings", { method: "PUT", body: { ...change, asked: true } }).then(setS, (e: Error) => toast(e.message));
-  if (!s) return <><ViewSettings /><GoalSettings /></>;
+  if (!s) return <><ViewSettings /><GoalSettings /><StudentPackCard /></>;
   return (
     <>
     <ViewSettings />
@@ -95,6 +96,7 @@ export function StudySection() {
       </label>
       <p className="muted small">{L("סוף הסמסטר לכל קורס: התאריך שכתבת בקורס, אחרת המבחן האחרון בסילבוס, אחרת תאריך המבחן. ההקלטות נשמרות במחשב; מהטלפון הן עוברות למחשב בסנכרון.", "Each course's semester end: the date you wrote on the course, else its syllabus's last exam, else its exam date. Recordings are kept on the computer; from the phone they move there on sync.")}</p>
     </section>
+    <StudentPackCard />
     </>
   );
 }
