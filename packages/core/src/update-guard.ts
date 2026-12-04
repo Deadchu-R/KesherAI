@@ -62,6 +62,31 @@ export interface GuardState {
   lastRollback?: RollbackRecord;
   /** The last version that passed its check. */
   lastOk?: { version: string; at: number };
+  /** The last install that never happened (the installer ended or quit silently; the old version started again). */
+  lastNotInstalled?: NotInstalledRecord;
+}
+
+/** An install that failed silently, noticed at the next start (the old version still runs), for the Updates card. */
+export interface NotInstalledRecord {
+  /** The version that still runs. */
+  from: string;
+  /** The version the installer was meant to bring. */
+  to: string;
+  /** When the installer was started. */
+  startedAt: number;
+  /** When the next start noticed it. */
+  at: number;
+}
+
+/**
+ * Whether a pending install that did not happen is a silent failure worth telling: the running version is older than
+ * the one being installed (a newer one, installed by hand meanwhile, is not a failure).
+ *
+ * @param pending - The pending install.
+ * @param running - The version that runs now.
+ */
+export function silentInstallFailure(pending: { to: string }, running: string): boolean {
+  return compareVersions(running, pending.to) < 0;
 }
 
 /**
@@ -176,8 +201,9 @@ export class UpdateGuard {
   }
 
   /** @returns The state for the Updates card (bad versions, last rollback, the check now). */
-  view(): { bad: string[]; lastRollback?: RollbackRecord; lastOk?: GuardState["lastOk"]; checking: UpdateGuard["checking"] } {
-    return { bad: [...this.st.bad], ...(this.st.lastRollback ? { lastRollback: this.st.lastRollback } : {}), ...(this.st.lastOk ? { lastOk: this.st.lastOk } : {}), checking: this.checking };
+  view(): { bad: string[]; lastRollback?: RollbackRecord; lastOk?: GuardState["lastOk"]; lastNotInstalled?: NotInstalledRecord; checking: UpdateGuard["checking"] } {
+    const st = this.st;
+    return { bad: [...st.bad], ...(st.lastRollback ? { lastRollback: st.lastRollback } : {}), ...(st.lastOk ? { lastOk: st.lastOk } : {}), ...(st.lastNotInstalled ? { lastNotInstalled: st.lastNotInstalled } : {}), checking: this.checking };
   }
 
   /**
@@ -226,9 +252,15 @@ export class UpdateGuard {
     this.running = running;
     const decision = startDecision(this.st, running);
     if (decision === "rolled-back" || decision === "not-installed") {
+      const pending = this.st.pending;
       delete this.st.rollingBack;
       delete this.st.pending;
+      // The installer watchdog's last step: the app quits while the installer runs, so a silent failure (the installer
+      // ended or quit without installing) is only seen here, when the old version starts again. Record it and tell.
+      const failed = decision === "not-installed" && pending && silentInstallFailure(pending, running) ? pending : undefined;
+      if (failed) this.st.lastNotInstalled = { from: running, to: failed.to, startedAt: failed.at, at: this.now() };
       await this.save();
+      if (failed) await this.tellNotInstalled(running, failed.to);
     }
     if (decision !== "check") {
       // A healthy version newer than every bad one ends the hold by itself (releaseHoldReason); old entries stay listed.
@@ -249,12 +281,43 @@ export class UpdateGuard {
       this.checking = "passed";
       delete this.st.pending;
       this.st.lastOk = { version: running, at: this.now() };
+      // A later install that worked ends the "did not install" note.
+      if (this.st.lastNotInstalled && !silentInstallFailure(this.st.lastNotInstalled, running)) delete this.st.lastNotInstalled;
       await this.save();
       return decision;
     }
     this.checking = "failed";
     await this.rollback(pending, reason);
     return decision;
+  }
+
+  /**
+   * Notes an install that failed while this process still runs (the updater's watchdog told it: stuck, an error code,
+   * or still the old version after the grace). The pending install is dropped, so the next start does not tell again
+   * (the updater already sent the notification).
+   */
+  async installFailedNow(): Promise<void> {
+    const pending = this.st.pending;
+    if (!pending) return;
+    delete this.st.pending;
+    this.st.lastNotInstalled = { from: pending.from, to: pending.to, startedAt: pending.at, at: this.now() };
+    await this.save();
+  }
+
+  /**
+   * Tells the person (the one phone notification) that an update did not install and the old version still runs.
+   *
+   * @param running - The version that still runs.
+   * @param to - The version that was meant to be installed.
+   */
+  private async tellNotInstalled(running: string, to: string): Promise<void> {
+    await Promise.resolve(
+      this.d.notify({
+        title: `Update ${to} did not install / העדכון ${to} לא הותקן`,
+        body: `KesherAI is still on ${running}. Try again from Updates. / KesherAI עדיין בגרסה ${running}. נסה שוב מהעדכונים.`,
+        path: "#/updates",
+      }),
+    ).catch(() => undefined);
   }
 
   /** Marks the version bad, tells the phone and autonomy, and runs the previous installer when it is kept. */

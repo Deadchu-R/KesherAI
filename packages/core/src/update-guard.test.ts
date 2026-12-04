@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { healthFailure, isBadVersion, releaseHoldReason, startDecision, UpdateGuard, type HealthResults } from "./update-guard.js";
+import { healthFailure, isBadVersion, releaseHoldReason, silentInstallFailure, startDecision, UpdateGuard, type HealthResults } from "./update-guard.js";
 
 const ok: HealthResults = { server: true, health: true, web: true, models: true };
 
@@ -93,6 +93,72 @@ test("UpdateGuard: a passing check keeps the version", async () => {
     assert.equal(g.checking, "passed");
     assert.equal(g.isBad("0.6.2"), false);
     assert.equal(probes, 3);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("silentInstallFailure: only an older running version counts", () => {
+  assert.equal(silentInstallFailure({ to: "0.6.2" }, "0.6.1"), true);
+  assert.equal(silentInstallFailure({ to: "0.6.2" }, "0.6.3"), false, "a newer version installed by hand is not a failure");
+});
+
+test("UpdateGuard: an installer that ended silently is recorded and told once at the next start", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-guard-"));
+  try {
+    let version = "0.6.1";
+    const notes: string[] = [];
+    const deps = {
+      file: join(dir, "guard.json"),
+      version: async () => version,
+      hubUp: () => false,
+      probe: async () => ok,
+      previous: async () => undefined,
+      reinstall: async () => assert.fail("no rollback"),
+      notify: (n: { title: string }) => void notes.push(n.title),
+      now: () => 5_000,
+      sleep: async () => undefined,
+    };
+    const g = new UpdateGuard(deps);
+    await g.beforeInstall("0.6.2");
+    // The app quit for the installer; the installer ended without installing, and the old version starts again.
+    assert.equal(await new UpdateGuard(deps).onStart(), "not-installed");
+    assert.equal(notes.length, 1);
+    assert.match(notes[0]!, /Update 0\.6\.2 did not install/);
+    const again = new UpdateGuard(deps);
+    assert.equal(await again.onStart(), "none", "told once");
+    assert.equal(notes.length, 1);
+    assert.deepEqual(again.view().lastNotInstalled, { from: "0.6.1", to: "0.6.2", startedAt: 5_000, at: 5_000 });
+    assert.equal(again.isBad("0.6.2"), false, "a silent failure does not mark the version bad (Retry stays possible)");
+    // A later install that works clears the note.
+    await again.beforeInstall("0.6.2");
+    version = "0.6.2";
+    assert.equal(await again.onStart(), "check");
+    assert.equal(again.view().lastNotInstalled, undefined);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("UpdateGuard: a failure the updater already told drops the pending install (no second note)", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-guard-"));
+  try {
+    const notes: string[] = [];
+    const deps = {
+      file: join(dir, "guard.json"),
+      version: async () => "0.6.1",
+      hubUp: () => false,
+      probe: async () => ok,
+      previous: async () => undefined,
+      reinstall: async () => undefined,
+      notify: (n: { title: string }) => void notes.push(n.title),
+    };
+    const g = new UpdateGuard(deps);
+    await g.beforeInstall("0.6.2");
+    await g.installFailedNow();
+    assert.equal(g.view().lastNotInstalled?.to, "0.6.2");
+    assert.equal(await new UpdateGuard(deps).onStart(), "none");
+    assert.equal(notes.length, 0);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }

@@ -211,6 +211,13 @@ function Updates() {
             : `Update ${ready.guard.lastRollback.from} was rolled back (${clock(ready.guard.lastRollback.at)}): ${ready.guard.lastRollback.reason}. ${ready.guard.lastRollback.reinstalled ? `Back on ${ready.guard.lastRollback.to}.` : "The previous installer was not found."} The automatic update skips it.`}
         </p>
       )}
+      {ready?.guard?.lastNotInstalled && Date.now() - ready.guard.lastNotInstalled.at < 14 * 86_400_000 && (
+        <p className="error small" role="status" dir="auto" style={{ overflowWrap: "anywhere" }}>
+          ✕ {he
+            ? `העדכון ל-${ready.guard.lastNotInstalled.to} לא הותקן (${clock(ready.guard.lastNotInstalled.at)}): ההתקנה הסתיימה בלי להחליף את הגרסה, ו-KesherAI נשאר בגרסה ${ready.guard.lastNotInstalled.from}. אפשר לנסות שוב.`
+            : `The update to ${ready.guard.lastNotInstalled.to} did not install (${clock(ready.guard.lastNotInstalled.at)}): the installer ended without replacing the version, so KesherAI stayed on ${ready.guard.lastNotInstalled.from}. You can try again.`}
+        </p>
+      )}
       {ready?.guard?.checking === "running" && <p className="small muted" role="status">{he ? "בודק שהגרסה החדשה עובדת…" : "Checking that the new version works…"}</p>}
       {check?.lastAttempts?.[0] && !check.lastAttempts[0].ok && (
         <p className="error small" role="status">{getLocale() === "he" ? "ניסיון העדכון האחרון נכשל" : "Last update attempt failed"}: {check.lastAttempts[0].reason}</p>
@@ -252,7 +259,7 @@ interface ReadyState {
   engineBusy?: number;
   whenFree: boolean;
   wait?: { waitingSince?: number; gaveUpUntil?: number; blockedBy: string[] };
-  guard?: { bad: string[]; lastRollback?: { from: string; to: string; at: number; reason: string; reinstalled: boolean }; checking: "idle" | "running" | "passed" | "failed" } | null;
+  guard?: { bad: string[]; lastRollback?: { from: string; to: string; at: number; reason: string; reinstalled: boolean }; lastNotInstalled?: { from: string; to: string; startedAt: number; at: number }; checking: "idle" | "running" | "passed" | "failed" } | null;
 }
 
 /** A time as the clock shows it (with the day when it is not today). */

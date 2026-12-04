@@ -480,7 +480,11 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   const phonePush = new PhonePush(() => config.remote.devices, persist);
   const notifier = buildNotifier({ config, phonePush, watching: (c) => controlWatchers.watching(c), ...(options.notify ? { desktop: options.notify } : {}), tunnel, chats: () => services.conversations, worker, paths });
   // Updates on the phone (a-20261122-04): "KesherAI updated to X" once after an update, and an install that failed.
-  updater.onInstallFailed = (error) => void notifier.send({ phone: true, title: "✕ העדכון של KesherAI נכשל", body: `${error}\nThe update did not install. Open Updates to try again.`, path: "#/updates" }).catch(() => undefined);
+  updater.onInstallFailed = (error) => {
+    // The guard records it and drops the pending install, so the next start does not tell it a second time.
+    void services.updateGuard?.installFailedNow().catch(() => undefined);
+    void notifier.send({ phone: true, title: "✕ העדכון של KesherAI נכשל", body: `${error}\nThe update did not install. Open Updates to try again.`, path: "#/updates" }).catch(() => undefined);
+  };
   void updater
     .version()
     .then(async ({ version }) => {
