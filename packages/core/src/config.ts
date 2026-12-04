@@ -41,6 +41,17 @@ export const KesherConfigSchema = z.object({
       disabled: z.array(z.string().max(40)).max(20).default([]),
       chatFallback: z.boolean().default(false),
       backgroundFallback: z.boolean().default(true),
+      /**
+       * Model-tier policy for scheduled and background runs (`run("background", …)`), against the credit meter
+       * that bills over the plan's included allowance:
+       * - `frontier` (default): background runs may use the full model list, exactly like interactive tasks.
+       * - `small`: background runs take the smallest listed model of each provider; interactive tasks are untouched.
+       * - `free`: background runs never touch a model or provider that can bill overage credits — only a provider
+       *   whose model list says it is free, and only its free models (all of KesherAI's free providers are).
+       *
+       * Interactive turns (`pick`, `chat`) are never restricted by this.
+       */
+      backgroundTier: z.enum(["frontier", "small", "free"]).default("frontier"),
       models: z.record(z.string().max(40), z.string().max(120)).default({}),
       /** Cloudflare's account id (part of its address; not a secret). */
       cloudflareAccountId: z.string().max(64).optional(),

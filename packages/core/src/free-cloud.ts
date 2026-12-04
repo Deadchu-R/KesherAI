@@ -34,6 +34,12 @@ import { guardMessages } from "./privacy-guard.js";
 /** What the pool is used for. `pick`: the user chose "Free cloud" for a chat. `chat`: the local model is busy or off. */
 export type FreeUse = "pick" | "chat" | "background";
 
+/**
+ * How far background and scheduled runs may go on the model tier: `frontier` (every model the pool allows),
+ * `small` (each provider's lightest free model), `free` (nothing that can bill overage credits).
+ */
+export type BackgroundTier = "frontier" | "small" | "free";
+
 /** The settings of the pool (config.freeCloud). */
 export interface FreeCloudSettings {
   /** Provider ids, the order they are tried in. */
@@ -44,9 +50,15 @@ export interface FreeCloudSettings {
   chatFallback: boolean;
   /** Use the pool for background and helper work (research tasks). On by default. */
   backgroundFallback: boolean;
+  /**
+   * Model-tier and overage policy for background and scheduled runs: `frontier` (default) keeps every model,
+   * `small` restricts them to each provider's lightest free model, and `free` refuses anything a listing prices —
+   * so a run never spends overage credits. Interactive tasks are never restricted.
+   */
+  backgroundTier?: BackgroundTier;
   /** The model per provider (empty: the provider's default). */
   models: Record<string, string>;
-}
+  }
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -405,7 +417,21 @@ export class FreeCloudPool {
       if (signal?.aborted) throw new Error("Stopped.");
       const m = this.members.get(id)!;
       const key = this.config(id)?.apiKey;
-      const model = this.modelFor(id);
+      let model = this.modelFor(id);
+      // Overage and model-tier policy (scheduled vs. interactive): background and scheduled runs follow
+      // `settings.backgroundTier`; interactive turns (pick, chat) are never restricted. `small` drops to the
+      // provider's own free default model, `free` refuses anything that can bill overage credits.
+      const tier: BackgroundTier = use === "background" ? this.d.settings().backgroundTier ?? "frontier" : "frontier";
+      if (use === "background" && tier !== "frontier") {
+        const wanted = tier === "small" ? freeProvider(id)?.defaultModel || model : model;
+        const priced = paidModelReason(id, wanted);
+        if (priced) {
+          m.lastError = `Refused (background runs never consume overage credits): ${priced}`;
+          last = m.lastError;
+          continue;
+        }
+        if (wanted !== model) model = wanted;
+      }
       // A model that costs money is refused here, before any call, and the next provider is tried.
       const paid = paidModelReason(id, model);
       if (paid) {

@@ -75,14 +75,14 @@ export async function freeCloudRoutes(app: FastifyInstance, s: KesherServices): 
     const status = pool?.status() ?? [];
     const c = s.config.freeCloud;
     return {
-      settings: { order: status.map((x) => x.id), disabled: c.disabled, chatFallback: c.chatFallback, backgroundFallback: c.backgroundFallback, models: c.models, cloudflareAccountId: c.cloudflareAccountId ?? "", zhipuRegion: c.zhipuRegion },
+      settings: { order: status.map((x) => x.id), disabled: c.disabled, chatFallback: c.chatFallback, backgroundFallback: c.backgroundFallback, backgroundTier: c.backgroundTier ?? "frontier", models: c.models, cloudflareAccountId: c.cloudflareAccountId ?? "", zhipuRegion: c.zhipuRegion },
       providers: FREE_PROVIDERS.map((p) => ({ ...p, status: status.find((x) => x.id === p.id) })),
     };
   };
 
   app.get("/api/free-cloud", async () => view());
 
-  app.put<{ Body: { order?: string[]; disabled?: string[]; chatFallback?: boolean; backgroundFallback?: boolean; models?: Record<string, string>; cloudflareAccountId?: string; zhipuRegion?: string } }>("/api/free-cloud/settings", async (req, reply) => {
+  app.put<{ Body: { order?: string[]; disabled?: string[]; chatFallback?: boolean; backgroundFallback?: boolean; backgroundTier?: string; models?: Record<string, string>; cloudflareAccountId?: string; zhipuRegion?: string } }>("/api/free-cloud/settings", async (req, reply) => {
     if (!localOnly(req)) return reply.code(403).send({ error: "Free cloud settings are changed on the computer that runs KesherAI." });
     const b = req.body ?? {};
     const c = s.config.freeCloud;
@@ -93,6 +93,8 @@ export async function freeCloudRoutes(app: FastifyInstance, s: KesherServices): 
     if (disabled) c.disabled = [...new Set(disabled)];
     if (typeof b.chatFallback === "boolean") c.chatFallback = b.chatFallback;
     if (typeof b.backgroundFallback === "boolean") c.backgroundFallback = b.backgroundFallback;
+    // Model-tier and overage policy for scheduled/background runs; interactive turns are never restricted.
+    if (b.backgroundTier === "frontier" || b.backgroundTier === "small" || b.backgroundTier === "free") c.backgroundTier = b.backgroundTier;
     if (b.models && typeof b.models === "object") {
       for (const [id, model] of Object.entries(b.models)) {
         if (!freeProvider(id) || typeof model !== "string") continue;
