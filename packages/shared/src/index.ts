@@ -101,3 +101,6 @@ export * from "./claude-status.js";
 export * from "./overlay-state.js";
 export * from "./lead-chat.js";
 export * from "./lead-feed.js";
+export * from "./hlc.js";
+export * from "./mutation-outbox.js";
+export * from "./editor-crdt.js";
