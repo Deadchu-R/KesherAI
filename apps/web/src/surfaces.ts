@@ -244,10 +244,24 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panelClass: "scenes-panel",
     tools: Object.keys(SCENE_TOOLS),
   }),
-  // Video and sound open in their own surface (player, waveform, ask); the editor plugins are its "Full editor". Each
-  // trim is a new file in the chat's shared/ folder (MediaSurface.tsx).
-  viewSurface({
-    id: "video",
+  // GE-22 Mobile player shell: fullscreen canvas host with joystick, FPS/heap badge (iOS 512 MB limit) and first-touch
+      // audio unmute. Card shows a "Play on phone" chip; panel is the runtime. No file types yet — opened by name from
+      // the agent or a future web-build route (GE-20).
+      {
+        id: "game",
+        title: { he: "משחק", en: "Game" },
+        kinds: ["game"],
+        card: () => import("./GameLauncher").then((m) => ({ default: m.GameLauncherCard })),
+        panel: () => import("./GameLauncher").then((m) => ({ default: m.GameLauncherPanel })),
+        panelClass: "game-panel",
+        tools: [],
+        phone: "edit",
+        versions: "none",
+      },
+      // Video and sound open in their own surface (player, waveform, ask); the editor plugins are its "Full editor". Each
+      // trim is a new file in the chat's shared/ folder (MediaSurface.tsx).
+      viewSurface({
+        id: "video",
     title: { he: "וידאו", en: "Video" },
     kinds: ["video"],
     fileTypes: VIDEO_FILES,
