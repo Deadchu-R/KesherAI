@@ -22,6 +22,61 @@ export interface DebateOptions {
   tokenBudget?: number;
   /** Most revisions after the critic's first check (default 1). */
   maxRevisions?: number;
+  /**
+   * Stage 2: facts the critic should weigh, found without a model (e.g. {@link quoteEvidence} against the files the
+   * answer relied on, or the output of a test run). Called with the answer; a thrown error or an empty string means
+   * no evidence. The text is cut to 1,500 characters before it reaches the critic.
+   */
+  evidence?: (answer: string) => string | Promise<string>;
+}
+
+/** Model-name families the critic picker tells apart (the first match in a model id wins). */
+const FAMILIES = ["qwen", "llama", "gemma", "mistral", "mixtral", "deepseek", "phi", "glm", "gpt", "claude", "gemini", "dicta", "hebatron", "granite", "command", "olmo", "smollm", "minimax", "kimi"] as const;
+
+/**
+ * The family of a model id: `qwen` for `llamacpp/Qwen3.6-27B-Q4_K_M.gguf`. Unknown names are their own family (the
+ * first word), so two unknown models are not taken for the same family unless they start alike.
+ *
+ * @param id - A model id or file name.
+ * @returns A lower-case family name, or "" for an empty id.
+ */
+export function modelFamily(id: string): string {
+  const name = id.toLowerCase().split(/[/\\]/).pop() ?? "";
+  const known = FAMILIES.find((f) => name.includes(f));
+  return known ?? (/^[a-z]+/.exec(name)?.[0] ?? "");
+}
+
+/**
+ * The default critic: a ready model from another family than the worker (a critic of the same family shares its blind
+ * spots). Same-family models are never chosen; with nothing different, undefined (the caller uses the worker's own).
+ *
+ * @param workerId - The chat's model id.
+ * @param candidates - Ready models, best first (the caller orders them; local before cloud).
+ * @returns The first candidate of a different family, or undefined.
+ */
+export function pickCriticModel(workerId: string, candidates: readonly string[]): string | undefined {
+  const mine = modelFamily(workerId);
+  return candidates.find((c) => c !== workerId && modelFamily(c) !== mine);
+}
+
+/**
+ * Evidence for the critic from quotes: every longer quoted passage in the answer ("...", «...», “...”) must appear in
+ * one of the sources (whitespace and case ignored). Quotes that do not are listed, so the critic checks what is made up.
+ *
+ * @param answer - The worker's answer.
+ * @param sources - Texts the answer was meant to rely on (files read, search results).
+ * @returns One line per quote not found, or "" when all were found or there is nothing to check.
+ */
+export function quoteEvidence(answer: string, sources: readonly string[]): string {
+  const norm = (t: string) => t.replace(/\s+/g, " ").trim().toLowerCase();
+  const haystack = sources.map(norm);
+  if (!haystack.length) return "";
+  const missing: string[] = [];
+  for (const m of answer.matchAll(/"([^"\n]{20,300})"|«([^»\n]{20,300})»|“([^”\n]{20,300})”/g)) {
+    const q = m[1] ?? m[2] ?? m[3] ?? "";
+    if (!haystack.some((h) => h.includes(norm(q))) && !missing.includes(q)) missing.push(q);
+  }
+  return missing.slice(0, 5).map((q) => `Quote not found in the sources: "${q.slice(0, 120)}"`).join("\n");
 }
 
 /** What the critic decided. */
@@ -86,7 +141,9 @@ export function debateTurn(worker: ModelTurn, opts: DebateOptions, enabled: () =
     // The worker's first answer is held back; a turn that ends in tool calls is handed on as it is.
     let out = await worker({ ...request, messages }, signal, () => undefined);
     for (let round = 0; round < maxRevisions && budget > 100 && !out.toolCalls.length && out.text.trim(); round++) {
-      const verdict = parseVerdict(await ask(opts.critic, CRITIC_SYSTEM, `Request:\n${question}\n\nAnswer:\n${out.text}`).catch(() => "OK"));
+      const facts = opts.evidence ? await (async () => opts.evidence!(out.text))().catch(() => "") : "";
+      const evidence = facts.trim() ? `\n\nEvidence found without a model (trust it over the answer):\n${facts.trim().slice(0, 1500)}` : "";
+      const verdict = parseVerdict(await ask(opts.critic, CRITIC_SYSTEM, `Request:\n${question}\n\nAnswer:\n${out.text}${evidence}`).catch(() => "OK"));
       if (verdict.ok) break;
       const revised = await worker({ ...request, messages: [...messages, { role: "assistant", content: out.text }, { role: "user", content: `A reviewer found these problems. Write the corrected answer only.\n${verdict.fixes}` }] }, signal, () => undefined);
       spend(revised.usage, revised.text);

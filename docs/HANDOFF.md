@@ -215,6 +215,7 @@ GitHub: KesherAI signed in through Git Credential Manager (Deadchu-R, 30.11 18:0
 
 - 04.12 models helper: model harness has 20 JSON checks and a video-memory spill verdict (model-harness.ts); the pre-load badge and spill warning were already built (RatingBadge, FitPreview).
 - 04.12 models helper: packages/agent role-report.ts (typed RoleReport contract) and fanout.ts (fanoutSynthesize); code and tests only, not wired into the chat yet.
+- 04.12 models helper: team check critic: `debate.model` "auto" (loaded local model of another family) + evidence hook; card row "Who checks the answer"; board ModelTeamCheck JSON updated, not rendered.
 
 ## History (summary)
 - 21–22.11: research tasks in the inbox, phone approvals and background recording, Open mind, web search fallbacks, translator, engine plugins, hub tasks (0.6.421–0.6.435).
@@ -229,3 +230,4 @@ GitHub: KesherAI signed in through Git Credential Manager (Deadchu-R, 30.11 18:0
 - Duplicate rule lines (2-helper limit, research off Claude, daily review disabled) are kept once, at the top and in the rules sections.
 - Night 01→02.12 permissions (Roee 19:59): agents resume automatically when C: > 30 GB (drive guard pauses < 20 GB); approval cards only in Claude test chats; Unity/Unreal test projects open/close/delete OK; Claude helper agents allowed (save usage but keep efficiency); small Claude use for the morning report + install. 0.6.550 installed 19:50 (janitor, checkpoints cap, drive guard, data drive on E:).
 - TOP PRIORITY (Roee 01.12 21:15): a dedicated "lead" chat inside KesherAI where Roee works at the context level like with Claude in this chat (knows HANDOFF, WORK_LIST, categories, rules, task status; works from the phone). The chat itself runs on a light CPU model that routes each request to whoever is needed (Claude Code on his subscription with short sessions, Gemini, OpenCode, Gemini code, local model, research queue, task inbox actions). Builds on Kesher Companion (stage 1 done, ad8bb9b4) and the task-management chat (2226a3f5). Next release must bump packages/companion/package.json too.
+- 4.12 (phone/hub helper): updates in parts, step 1: signed parts manifest builder (packages/core/src/parts-manifest.ts, scripts/parts-manifest.ts); still needs the release.yml step, the public key and the downloader.

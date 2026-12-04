@@ -7,6 +7,7 @@ import { isMarkedGone } from "./model-gone.js";
 import type { ModelInfo } from "@kesher/shared";
 import type { ProviderRegistry } from "@kesher/providers";
 import type { HelperEngine } from "./chat-helpers.js";
+import { pickCriticModel } from "@kesher/agent";
 import { engineIdOf, loadSeconds, shortModelName } from "./helper-model.js";
 import { SIDE_PROVIDER } from "./side-engine.js";
 import type { AskJson } from "./tool-router.js";
@@ -128,6 +129,19 @@ export class AutoModel {
     this.listing = undefined;
     const rows = (await this.models()).filter((r) => r.id !== failed && !isMarkedGone(r.id) && r.loaded && (!noCloud || r.where !== "cloud"));
     return pickAlternative(rows, failed, this.deps.settings().strengths[failed] ?? defaultStrengths(failed));
+  }
+
+  /**
+   * The critic for the team check when the setting is "auto": a model that is loaded now (no swap, no download) from a
+   * different family than the chat's model, local before cloud. Uses the cached listing, so it is cheap per turn.
+   *
+   * @param workerId - The chat's model id.
+   * @param noCloud - Privacy: never a cloud model.
+   * @returns Its id, or undefined when every loaded model is of the worker's family (the caller uses the worker's own).
+   */
+  async criticFor(workerId: string, noCloud: boolean): Promise<string | undefined> {
+    const rows = (await this.models()).filter((r) => r.loaded && !isMarkedGone(r.id) && (!noCloud || r.where !== "cloud"));
+    return pickCriticModel(workerId, rows.map((r) => r.id));
   }
 
   /**

@@ -222,17 +222,24 @@ export class ConversationManager {
    * @param id - The chat.
    */
   /**
-   * Debate / critic mode (config.debate): wraps the chat's model turn with a planner and a critic. The setting is read at
+   * Debate / critic mode (config.debate): wraps the chat's model turn with a planner and a critic (`model` "auto" = a loaded model of another family). The setting is read at
    * every turn, so turning it on or off applies to chats already open. Chats of an outside agent are not wrapped.
    */
   private withDebate(model: ModelTurn, modelId: string): ModelTurn {
     if (modelId.startsWith("agent/")) return model;
     const cfg = () => this.deps.config.debate;
-    const helper = () => (cfg().model === "main" ? model : modelTurnFor(this.deps.registry, cfg().model, undefined, "helper"));
+    // "auto": a loaded LOCAL model of another family than the chat's (auto-model.ts criticFor; never cloud, the answer stays on the PC), else the chat's own.
+    const resolve = async (): Promise<ModelTurn> => {
+      const want = cfg().model;
+      if (want === "main") return model;
+      if (want !== "auto") return modelTurnFor(this.deps.registry, want, undefined, "helper");
+      const other = await this.auto.criticFor(modelId, true).catch(() => undefined);
+      return other ? modelTurnFor(this.deps.registry, other, undefined, "helper") : model;
+    };
     return debateTurn(model, {
       // The helper is resolved at call time, so a changed helper model applies at once.
-      planner: (r, sg, on) => helper()(r, sg, on),
-      critic: (r, sg, on) => helper()(r, sg, on),
+      planner: async (r, sg, on) => (await resolve())(r, sg, on),
+      critic: async (r, sg, on) => (await resolve())(r, sg, on),
       get tokenBudget() { return cfg().tokenBudget; },
       get maxRevisions() { return cfg().maxRevisions; },
     }, () => cfg().on);

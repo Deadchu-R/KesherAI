@@ -175,8 +175,8 @@
     },
     {
       "id": "ModelTeamCheck",
-      "title": "מודלים: \"בדיקת צוות לתשובות\" דלוק — מתכנן, מודל ומבקר, תקציב טוקנים לעוזרים (800 / 1500 / 3000), תשובה מוצגת רק אחרי הבדיקה",
-      "titleEn": "Models: \"Team check for answers\" on: planner, model and critic, helper token budget (800 / 1500 / 3000), answer shown only after the check",
+      "title": "מודלים: \"בדיקת צוות לתשובות\" דלוק — מתכנן, מודל ומבקר; בחירת מבקר (אותו מודל / משפחה אחרת אם טעון), תקציב טוקנים לעוזרים (800 / 1500 / 3000), תשובה מוצגת רק אחרי הבדיקה",
+      "titleEn": "Models: \"Team check for answers\" on: planner, model and critic; critic choice (same model / another family if loaded), helper token budget (800 / 1500 / 3000), answer shown only after the check",
       "route": "#/models",
       "viewports": [
         "phone",
@@ -261,7 +261,7 @@
           "url": "**/api/chat/debate",
           "json": {
             "on": true,
-            "model": "main",
+            "model": "auto",
             "tokenBudget": 1500,
             "maxRevisions": 1
           }

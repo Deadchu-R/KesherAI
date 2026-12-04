@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { debateTurn, parseVerdict } from "./debate.js";
+import { debateTurn, modelFamily, parseVerdict, pickCriticModel, quoteEvidence } from "./debate.js";
 import type { ModelTurn } from "./session.js";
 
 /** A scripted model: answers in order and remembers what it was asked. */
@@ -67,4 +67,33 @@ test("a turn that calls tools is not criticised, and a tool-result turn passes t
   const m: ModelTurn = async (req) => { seen.push(req.messages.at(-1)!.role); return { text: "ok", toolCalls: [] }; };
   await debateTurn(m, { planner: script([]).model, critic: script([]).model }, () => true)({ messages: [{ role: "tool", toolCallId: "1", toolName: "t", content: "r" }], tools: [] }, new AbortController().signal, () => undefined);
   assert.deepEqual(seen, ["tool"]);
+});
+
+test("modelFamily reads the family from ids and file names", () => {
+  assert.equal(modelFamily("llamacpp/Qwen3.6-27B-Q4_K_M.gguf"), "qwen");
+  assert.equal(modelFamily("C:\\models\\gemma-3-12b.gguf"), "gemma");
+  assert.equal(modelFamily("acme-7b"), "acme");
+  assert.equal(modelFamily(""), "");
+});
+
+test("pickCriticModel takes the first ready model of another family, never the worker's own", () => {
+  assert.equal(pickCriticModel("x/qwen3-27b", ["x/qwen3-27b", "x/qwen3-4b", "x/gemma-3-12b", "x/llama-3"]), "x/gemma-3-12b");
+  assert.equal(pickCriticModel("x/qwen3-27b", ["x/qwen3-4b"]), undefined);
+  assert.equal(pickCriticModel("x/qwen3-27b", []), undefined);
+});
+
+test("quoteEvidence lists quotes missing from the sources and ignores short ones", () => {
+  const src = ["The   budget was approved on Tuesday by the board."];
+  assert.equal(quoteEvidence('He said "the budget was approved on tuesday" and "ok".', src), "");
+  assert.match(quoteEvidence('He said "the budget was rejected on Tuesday by all".', src), /Quote not found in the sources: "the budget was rejected/);
+  assert.equal(quoteEvidence('"a long invented quotation here"', []), "");
+});
+
+test("the critic gets the evidence and a failing evidence hook is ignored", async () => {
+  const c = script(["OK"]);
+  await run(debateTurn(script(["haiku"]).model, { planner: script([""]).model, critic: c.model, evidence: () => "Quote not found: x" }, () => true));
+  assert.match(c.asked[0]!, /Evidence found without a model[\s\S]*Quote not found: x/);
+  const c2 = script(["OK"]);
+  await run(debateTurn(script(["haiku"]).model, { planner: script([""]).model, critic: c2.model, evidence: () => { throw new Error("no"); } }, () => true));
+  assert.doesNotMatch(c2.asked[0]!, /Evidence/);
 });

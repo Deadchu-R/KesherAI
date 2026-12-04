@@ -1,8 +1,8 @@
 /**
  * Models → Chat: "Team check" (debate / critic mode, stage 1). When on, every chat answer goes through a planner and a
  * critic before it is shown, within a token budget; slower but more careful. Off by default. Works from the phone too:
- * it only reads and writes GET/PUT /api/chat/debate. The helper model is the chat's own ("main"); a different model
- * can be set through the same API (a separate model catches more).
+ * it only reads and writes GET/PUT /api/chat/debate. The helper model is the chat's own ("main"); "auto" picks a loaded local model of another family
+ * (a separate family catches more); another model id can be set through the same API.
  */
 import { useEffect, useState } from "react";
 import { api } from "./api";
@@ -31,6 +31,13 @@ export function DebateCard() {
       <p className="muted small">{L("מתכנן כותב תוכנית קצרה, המודל עונה, ומבקר בודק ומבקש תיקון אחד לכל היותר. התשובה מופיעה רק אחרי הבדיקה, לכן היא איטית יותר. תשובות שקוראות לכלים לא נבדקות.", "A planner writes a short plan, the model answers, and a critic checks it and asks for at most one fix. The answer appears only after the check, so it is slower. Answers that call tools are not checked.")}</p>
       {v.on && (
         <div className="stack">
+          <span className="small">{L("מי מבקר את התשובה", "Who checks the answer")}</span>
+          <div className="seg-pills" role="radiogroup" aria-label={L("המבקר", "The critic")}>
+            {([["main", L("אותו מודל", "Same model")], ["auto", L("משפחה אחרת אם טעון", "Another family if loaded")]] as const).map(([id, text]) => (
+              <button key={id} type="button" role="radio" aria-checked={(v.model === "auto" ? "auto" : "main") === id} className={(v.model === "auto" ? "auto" : "main") === id ? "on" : ""} onClick={() => put({ model: id })}>{text}</button>
+            ))}
+          </div>
+          <p className="muted small">{L("מבקר ממשפחה אחרת מזהה טעויות שהמודל לא רואה בעצמו. נבחר רק מודל מקומי שכבר טעון, בלי החלפה והורדה.", "A critic from another family catches mistakes the model cannot see in itself. Only a local model that is already loaded is used, no swap or download.")}</p>
           <span className="small">{L("תקציב טוקנים לעוזרים בכל תשובה", "Helper token budget per answer")}</span>
           <div className="seg-pills" role="radiogroup" aria-label={L("תקציב טוקנים", "Token budget")}>
             {BUDGETS.map((n) => (
