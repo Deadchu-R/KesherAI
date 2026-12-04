@@ -63,6 +63,7 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 
 ## The design docs (split by category 2026-11-22; each Design canvas holds at most 512 files)
 - Design fallback (Roee 2026-12-04): if provider models (OpenCode, GhostCLI, Antigravity) fail a design board, Claude does it itself, or queues it to the Gemini design area (kesher_add_design / Designs tab, Gemini returns it); never leave a design failed.
+- Publishing boards (Roee 2026-12-04): NEVER re-render in the sandbox (doubles usage). Rendered boards live on his PC from the Design page ("צלם שוב"); to publish, first connect the PC folder that holds `tools/design/out/kesher` (ask him to "Add folder" in the desktop app, or device_request_folder_access), stage `publish.json`, `project/` and `shots/`, then publish_files as in Sync. The PC checkout ~/source/repos/KesherAI has no `tools/` folder, so find where the app wrote the out folder before asking.
 - General (chat, app, settings, personal): https://claude.ai/artifact/225udEzmNSSZPHUewaCh7U
 - Kesher cloud, tasks and agents (hub, inbox, helpers, computer tasks, free cloud): https://claude.ai/artifact/1MJnsdiaPC1WWwNt75DS1G
 - Study: https://claude.ai/artifact/VmchG2PaCNxb4hzBUAqncE
