@@ -74,6 +74,42 @@ export async function designProposalRoutes(app: FastifyInstance, store: DesignPr
     }
   });
 
+  // Publish to folder (design-publish.ts): the folder setting, one approved design, every approved one, and the boards the
+  // Gemini intake saved. The phone and the chat card call these same routes.
+  app.get("/api/design-proposals/publish-folder", async () => ({ ...(await store.publishDir()), incoming: await store.incoming() }));
+
+  app.put<{ Body: { dir?: unknown } | null }>("/api/design-proposals/publish-folder", async (req, reply) => {
+    try {
+      return await store.setPublishDir(req.body?.dir);
+    } catch (e) {
+      return fail(reply, e);
+    }
+  });
+
+  app.post("/api/design-proposals/publish-folder/all", async (_req, reply) => {
+    try {
+      return await store.publishAllToFolder();
+    } catch (e) {
+      return fail(reply, e);
+    }
+  });
+
+  app.post<Id>("/api/design-proposals/:id/publish-folder", async (req, reply) => {
+    try {
+      return await store.publishToFolder(req.params.id);
+    } catch (e) {
+      return fail(reply, e);
+    }
+  });
+
+  app.post<{ Body: { file?: unknown } | null }>("/api/design-proposals/publish-folder/incoming", async (req, reply) => {
+    try {
+      return await store.publishIncoming(typeof req.body?.file === "string" ? req.body.file : "");
+    } catch (e) {
+      return fail(reply, e);
+    }
+  });
+
   app.post<Id>("/api/design-proposals/:id/render", async (req, reply) => {
     try {
       if (!(await store.read(req.params.id))) return reply.code(404).send({ error: "not found" });

@@ -12,6 +12,7 @@ import { api, withToken } from "../api";
 import { getLocale } from "../i18n";
 import { clipboardWrite } from "../clipboard";
 import { toast } from "../library";
+import { FolderLine, PublishFolderButton, PublishFolderPanel } from "./DesignPublishFolder";
 import { markProposalPublished, ProposalStateChip, PublishedLine, SandboxPreview, type Proposal } from "./GeminiDesigns";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
@@ -160,6 +161,7 @@ function ProposalRow({ p, reload }: { p: Proposal; reload: () => void }) {
           {p.note && <span className="small research-hint" dir="auto">✎ {p.note}</span>}
           {p.taskId && <span className="small muted">{L("עונה למשימה", "Answers task")} <bdi dir="ltr">{p.taskId}</bdi></span>}
           <PublishedLine p={p} />
+          <FolderLine p={p} />
         </div>
       </div>
       {view && <ProposalSheet p={p} onClose={() => setView(false)} />}
@@ -168,10 +170,14 @@ function ProposalRow({ p, reload }: { p: Proposal; reload: () => void }) {
         {bucket === "ended" ? (
           <button type="button" disabled={busy} onClick={() => void go("reopen")}>↺ {L("פתח מחדש", "Reopen")}</button>
         ) : bucket === "published" ? (
-          <button type="button" disabled={busy} onClick={() => void go("return")}>✎ {L("החזר עם הערה", "Return with a note")}</button>
+          <>
+            <PublishFolderButton p={p} reload={reload} />
+            <button type="button" disabled={busy} onClick={() => void go("return")}>✎ {L("החזר עם הערה", "Return with a note")}</button>
+          </>
         ) : (
           <>
             {bucket === "waiting" && <button type="button" className="primary" disabled={busy} onClick={() => void go("approve")}>✓ {L("אשר לפרסום", "Approve for publishing")}</button>}
+            {bucket === "publish" && <PublishFolderButton p={p} reload={reload} />}
             {bucket === "publish" && <button type="button" className="primary" disabled={busy} onClick={() => void go("publish")}>📤 {L("סמן כפורסם", "Mark as published")}</button>}
             <button type="button" disabled={busy} onClick={() => void go("return")}>✎ {L("החזר עם הערה", "Return with a note")}</button>
             <button type="button" disabled={busy} onClick={() => void go("close")}>✕ {L("סגור", "Close")}</button>
@@ -234,7 +240,7 @@ export function DesignsTab({ tasks, proposals, reload }: { tasks: readonly Inbox
   const waiting = proposals.filter((p) => designBucket(p.state) === "waiting");
   const publish = proposals.filter((p) => designBucket(p.state) === "publish");
   // Newest publish first; the list is long-lived, so it shows the latest few until "show all".
-  const published = proposals.filter((p) => designBucket(p.state) === "published").sort((a, b) => (b.published?.at ?? "").localeCompare(a.published?.at ?? ""));
+  const published = proposals.filter((p) => designBucket(p.state) === "published").sort((a, b) => (b.published?.at ?? b.folder?.at ?? "").localeCompare(a.published?.at ?? a.folder?.at ?? ""));
   const [allPublished, setAllPublished] = useState(false);
   const shownPublished = allPublished ? published : published.slice(0, PUBLISHED_SHOWN);
   return (
@@ -253,6 +259,7 @@ export function DesignsTab({ tasks, proposals, reload }: { tasks: readonly Inbox
       <h2>{L("ממתינים לפרסום", "Waiting to publish")} ({publish.length})</h2>
       <p className="small muted">{L("נכנסים לעדכון מסמך העיצוב של 21:00 ושל כ-10:00.", "They go into the 21:00 and ~10:00 design-doc updates.")}</p>
       {publish.map((p) => <ProposalRow key={p.id} p={p} reload={reload} />)}
+      <PublishFolderPanel approved={publish.length} reload={reload} />
       <h2>{L("פורסמו", "Published")} ({published.length})</h2>
       {!published.length && <p className="muted small">{L("עוד לא פורסם אף עיצוב מאושר.", "No approved design has been published yet.")}</p>}
       {shownPublished.map((p) => <ProposalRow key={p.id} p={p} reload={reload} />)}

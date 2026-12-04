@@ -5680,3 +5680,11 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .harness-title, .harness-wrap { overflow-wrap: anywhere; min-width: 0; }
 .harness-row { flex-wrap: wrap; }
 .harness-row .pill { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+
+/* Publish to folder (DesignPublishFolder.tsx): paths and titles wrap inside their box at 390 px. */
+.dpub { min-width: 0; }
+.dpub-path { display: block; min-width: 0; max-width: 100%; overflow-wrap: anywhere; word-break: break-all; text-align: left; unicode-bidi: plaintext; }
+.dpub-line, .dpub-incoming { min-width: 0; align-items: center; }
+.dpub-linetext, .dpub-title, .dpub-main { min-width: 0; overflow-wrap: anywhere; }
+.dpub-copy { min-height: 44px; min-width: 44px; }
+.dpub-input { width: 100%; font-size: 16px; }

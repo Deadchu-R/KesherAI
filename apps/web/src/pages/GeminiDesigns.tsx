@@ -11,11 +11,12 @@
  * into Gemini.
  */
 import { useEffect, useState } from "react";
-import { PROPOSAL_STATE_WORDS, publishedLine, type DesignProposalState, type DesignPublished } from "@kesher/shared";
+import { PROPOSAL_STATE_WORDS, publishedLine, type DesignFolderRecord, type DesignProposalState, type DesignPublished } from "@kesher/shared";
 import { api, withToken } from "../api";
 import { getLocale } from "../i18n";
 import { toast } from "../library";
 import { clipboardWrite } from "../clipboard";
+import { FolderLine, PublishFolderButton, PublishFolderPanel } from "./DesignPublishFolder";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -39,6 +40,8 @@ export interface Proposal {
   taskId?: string;
   /** When and where it went into the design doc (state "published"). */
   published?: DesignPublished;
+  /** When and where it was written to the publish folder (state "folder"; DesignPublishFolder.tsx). */
+  folder?: DesignFolderRecord;
 }
 
 /**
@@ -131,6 +134,7 @@ function DesignCard({ p, reload }: { p: Proposal; reload: () => void }) {
         <ProposalStateChip state={p.state} />
       </div>
       <PublishedLine p={p} />
+      <FolderLine p={p} />
       <span className="small muted">
         {p.screen} · {p.kind === "change" ? L("שינוי למסך קיים", "Change to a screen") : L("מסך חדש", "New screen")}
         {p.variant ? ` · ${L("וריאנט", "Variant")} ${p.variant}` : ""} · {new Date(p.receivedAt).toLocaleString(getLocale() === "he" ? "he-IL" : "en-GB")}
@@ -162,7 +166,7 @@ function DesignCard({ p, reload }: { p: Proposal; reload: () => void }) {
         <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={L("מה לשנות?", "What should change?")} aria-label={L("הערה", "Note")} />
       )}
       <div className="row wrap">
-        {p.state !== "accepted" && p.state !== "published" && (
+        {p.state !== "accepted" && p.state !== "published" && p.state !== "folder" && (
           <label className="row small">
             <input type="checkbox" checked={task} onChange={(e) => setTask(e.target.checked)} />
             <span>{L("גם משימה \"לבנות את המסך\"", "Also a \"build this screen\" task")}</span>
@@ -170,8 +174,9 @@ function DesignCard({ p, reload }: { p: Proposal; reload: () => void }) {
         )}
       </div>
       <div className="row wrap">
-        {p.state !== "accepted" && p.state !== "published" && <button type="button" className="primary" disabled={busy} onClick={() => void decide("accepted")}>✓ {L("אשר", "Accept")}</button>}
-        {p.state === "accepted" && <button type="button" disabled={busy} onClick={publish}>📤 {L("סמן כפורסם", "Mark as published")}</button>}
+        {p.state !== "accepted" && p.state !== "published" && p.state !== "folder" && <button type="button" className="primary" disabled={busy} onClick={() => void decide("accepted")}>✓ {L("אשר", "Accept")}</button>}
+        <PublishFolderButton p={p} reload={reload} />
+        {(p.state === "accepted" || p.state === "folder") && <button type="button" disabled={busy} onClick={publish}>📤 {L("סמן כפורסם", "Mark as published")}</button>}
         <button type="button" disabled={busy} onClick={() => void decide("changes")}>✎ {L("צריך שינויים", "Needs changes")}</button>
         {p.state !== "rejected" && <button type="button" disabled={busy} onClick={() => void decide("rejected")}>✕ {L("דחה", "Reject")}</button>}
         {(p.render === "failed" || p.render === "no-browser") && <button type="button" onClick={again}>🔄 {L("צייר שוב", "Render again")}</button>}
@@ -204,6 +209,7 @@ export function GeminiDesigns() {
       </div>
       {!data && <p className="muted">{L("טוען…", "Loading…")}</p>}
       {data && !items.length && <p className="muted">{show === "open" ? L("אין עיצובים שממתינים. צרו בקשת עיצוב והדביקו ב-Gemini.", "No designs waiting. Make a design prompt and paste it into Gemini.") : L("עוד לא הוחלט על אף עיצוב.", "No decided designs yet.")}</p>}
+      {show === "decided" && <PublishFolderPanel approved={data?.items.filter((p) => p.state === "accepted").length ?? 0} reload={load} />}
       {items.map((p) => <DesignCard key={p.id} p={p} reload={load} />)}
       {!!data?.candidates && show === "decided" && <p className="small muted" dir="auto">{L("תיקיית המועמדים:", "Candidates folder:")} <code dir="ltr">design-proposals/candidates</code></p>}
     </div>

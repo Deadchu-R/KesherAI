@@ -28,10 +28,18 @@ export function isDesignTask(t: { title?: string; goal?: string; allowedPaths?: 
 }
 
 /**
- * A design proposal's state: `closed` = put away without a decision on the design; `published` = an accepted design whose
+ * A design proposal's state: `folder` = written to the publish folder for Claude to read (`folder` on the proposal); `closed` = put away without a decision on the design; `published` = an accepted design whose
  * boards went into the design doc (the time, doc and version are on the proposal's `published`).
  */
-export type DesignProposalState = "new" | "accepted" | "rejected" | "changes" | "closed" | "published";
+export type DesignProposalState = "new" | "accepted" | "rejected" | "changes" | "closed" | "published" | "folder";
+
+/** Where and when an accepted proposal was written to the publish folder (state `folder`: "published to folder"). */
+export interface DesignFolderRecord {
+  /** The proposal's own folder: `<publishDir>/<id>` (or `<id>-2` after a name clash). */
+  path: string;
+  /** ISO time of the last write. */
+  at: string;
+}
 
 /** Where and when an accepted proposal went into the design doc. */
 export interface DesignPublished {
@@ -57,12 +65,12 @@ export type DesignProposalAction = "approve" | "return" | "close" | "reopen" | "
  * @returns The next state, or an error text (Hebrew) when the action is not allowed.
  */
 export function nextProposalState(from: DesignProposalState, action: DesignProposalAction, note = ""): { state: DesignProposalState } | { error: string } {
-  if (action === "publish") return from === "accepted" || from === "published" ? { state: "published" } : { error: "אפשר לסמן כפורסם רק עיצוב מאושר." };
+  if (action === "publish") return from === "accepted" || from === "published" || from === "folder" ? { state: "published" } : { error: "אפשר לסמן כפורסם רק עיצוב מאושר." };
   if (action === "reopen") return from === "closed" || from === "rejected" ? { state: "new" } : { error: "אפשר לפתוח מחדש רק עיצוב סגור או נדחה." };
   if (action === "return") return note.trim() ? { state: "changes" } : { error: "כתבו מה לשנות." };
   if (from === "closed" || from === "rejected") return { error: "העיצוב סגור: פתחו מחדש קודם." };
   if (action === "close") return { state: "closed" };
-  if (from === "published") return { error: "העיצוב כבר פורסם." };
+  if (from === "published" || from === "folder") return { error: "העיצוב כבר פורסם." };
   return from === "accepted" ? { error: "העיצוב כבר מאושר." } : { state: "accepted" };
 }
 
@@ -75,7 +83,7 @@ export type DesignBucket = "waiting" | "publish" | "published" | "ended";
  *   update), `published` (its boards are in the design doc) or `ended`.
  */
 export function designBucket(state: DesignProposalState): DesignBucket {
-  return state === "new" || state === "changes" ? "waiting" : state === "accepted" ? "publish" : state === "published" ? "published" : "ended";
+  return state === "new" || state === "changes" ? "waiting" : state === "accepted" ? "publish" : state === "published" || state === "folder" ? "published" : "ended";
 }
 
 /** Each state's chip on a proposal card: Hebrew, English and its tone class (`good`, `warn` or none). */
@@ -86,6 +94,7 @@ export const PROPOSAL_STATE_WORDS: Record<DesignProposalState, [he: string, en: 
   changes: ["צריך שינויים", "Needs changes", "warn"],
   closed: ["סגור", "Closed", ""],
   published: ["פורסם", "Published", "good"],
+  folder: ["פורסם לתיקייה", "Published to folder", "good"],
 };
 
 /**

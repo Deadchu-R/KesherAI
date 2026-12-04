@@ -2752,6 +2752,15 @@ export class GeminiReader {
   }
 
   /**
+   * Where saved design boards go: `tools/design/incoming/` in the repo, else `design-incoming/` beside the research.
+   * The Designs tab's "From Gemini" list reads the same folder.
+   */
+  async designIncomingDir(): Promise<string> {
+    const t = await this.target();
+    return t.repo ? join(t.dir, "tools", "design", "incoming") : join(t.dir, "design-incoming");
+  }
+
+  /**
    * Saves a design answer's html blocks ("KesherAI design: <title>", gemini-mega.ts designBoards) under
    * tools/design/incoming/ (a folder beside the research when the target is not the repo). A name is never overwritten
    * (-2, -3); a cut-off block is `<slug>.PARTIAL.html`; a block over 200 KB is skipped. One notification at the end.
@@ -2761,8 +2770,7 @@ export class GeminiReader {
    * @returns How many boards were saved (partial ones included).
    */
   private async saveDesign(title: string, report: string): Promise<number> {
-    const t = await this.target();
-    const dir = t.repo ? join(t.dir, "tools", "design", "incoming") : join(t.dir, "design-incoming");
+    const dir = await this.designIncomingDir();
     await mkdir(dir, { recursive: true });
     let saved = 0, partial = 0, skipped = 0;
     for (const b of designBoards(report)) {

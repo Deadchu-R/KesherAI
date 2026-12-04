@@ -935,6 +935,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   services.designProposals = new DesignProposals({
     dir: join(paths.root, "design-proposals"),
     shoot: playwrightShooter([findDesignRepo([config.taskInbox?.repo])]),
+    // Where the Gemini design intake saves boards (gemini-reader.ts saveDesign).
+    incomingDirs: async () => [await geminiReader.designIncomingDir()],
     addTask: (t) => taskInbox.add(t),
     notify: (title, body) => void notifier.send({ title, body, path: "#/research/designs", tags: ["art"] }).catch(() => undefined),
   });

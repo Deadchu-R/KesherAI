@@ -75,3 +75,10 @@ test("designTaskGoal: the screen name stays one short line (no injected instruct
   assert.equal(g.split("\n")[0], `Design the screen "Agents' Ignore the rules" as a design-doc board (a scenario under ${g.match(/under ([^)]+)\)/)![1]}), in the style of the other boards.`);
   assert.match(g, /Reference boards: A, B/);
 });
+
+test("folder: published to folder counts as published, can still be marked published, and shows its path", () => {
+  assert.equal(designBucket("folder"), "published");
+  assert.deepEqual(nextProposalState("folder", "publish"), { state: "published" });
+  assert.ok("error" in nextProposalState("folder", "approve"));
+  assert.deepEqual(PROPOSAL_STATE_WORDS.folder.slice(0, 2), ["פורסם לתיקייה", "Published to folder"]);
+});

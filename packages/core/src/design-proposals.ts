@@ -19,7 +19,8 @@ import { randomBytes, createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { lockedPage, designIdOf, designKey, type DesignProposalState, type DesignPublished, type DesignSubmission } from "@kesher/shared";
+import { lockedPage, designIdOf, designKey, type DesignFolderRecord, type DesignProposalState, type DesignPublished, type DesignSubmission } from "@kesher/shared";
+import { cleanPublishDir, defaultPublishDir, listIncoming, readIncoming, writeBoardFolder, type IncomingBoard, type PublishResult } from "./design-publish.js";
 import { BOARD_WIDTH, boardHtml } from "./design-canvas.js";
 import { REVISION_PREFIX } from "./design-queue.js";
 
@@ -54,6 +55,19 @@ export interface DesignProposal {
   taskId?: string;
   /** When and where it went into the design doc (state "published"). */
   published?: DesignPublished;
+  /** When and where it was written to the publish folder (state "folder"). */
+  folder?: DesignFolderRecord;
+}
+
+/** The publish-folder setting, and what was written from the Gemini intake (file name to its folder and time). */
+interface PublishSettings {
+  dir?: string;
+  incoming: Record<string, DesignFolderRecord>;
+}
+
+/** An intake board with where it was last written, for the "From Gemini" list. */
+export interface IncomingView extends IncomingBoard {
+  folder?: DesignFolderRecord;
 }
 
 /** Where a publish went: the doc (artifact slug or name) and its version id; both optional. */
@@ -91,6 +105,10 @@ export interface DesignProposalDeps {
   /** A notification on the PC and the phone. */
   notify?: (title: string, body: string) => void;
   now?: () => number;
+  /** The Gemini design intake's folders (`tools/design/incoming/`, `design-incoming/`). */
+  incomingDirs?: () => Promise<readonly string[]>;
+  /** The publish folder when the user has not picked one (default `~/.kesher/design-publish`). */
+  defaultPublishDir?: string;
 }
 
 /** A PNG's width and height (its IHDR). */
@@ -282,6 +300,7 @@ export class DesignProposals {
     let next: DesignProposal = { ...meta, state, decidedAt: new Date(this.now()).toISOString() };
     // A new decision on a published design (e.g. sent back for a redo) ends its published record.
     delete next.published;
+    delete next.folder;
     if (note) next.note = note;
     else delete next.note;
     if (state === "accepted") {
@@ -323,13 +342,127 @@ export class DesignProposals {
     const meta = await this.read(id);
     if (!meta) throw Object.assign(new Error("No such design."), { statusCode: 404 });
     if (meta.state === "published") return meta;
-    if (meta.state !== "accepted") throw Object.assign(new Error("Only an accepted design can be marked published."), { statusCode: 409 });
+    if (meta.state !== "accepted" && meta.state !== "folder") throw Object.assign(new Error("Only an accepted design can be marked published."), { statusCode: 409 });
     const doc = cleanRef(to.doc);
     const version = cleanRef(to.version);
     const next: DesignProposal = { ...meta, state: "published", published: { at: new Date(this.now()).toISOString(), ...(doc ? { doc } : {}), ...(version ? { version } : {}) } };
     await this.removeCandidate(id);
     await this.save(next);
     return next;
+  }
+
+  private get settingsFile(): string {
+    return join(this.deps.dir, "publish-settings.json");
+  }
+
+  private async readSettings(): Promise<PublishSettings> {
+    try {
+      const j = JSON.parse(await readFile(this.settingsFile, "utf8")) as Partial<PublishSettings>;
+      return { ...(typeof j.dir === "string" ? { dir: j.dir } : {}), incoming: j.incoming && typeof j.incoming === "object" ? j.incoming : {} };
+    } catch {
+      return { incoming: {} };
+    }
+  }
+
+  private async writeSettings(st: PublishSettings): Promise<void> {
+    await mkdir(this.deps.dir, { recursive: true });
+    await writeAtomic(this.settingsFile, JSON.stringify(st, null, 1));
+  }
+
+  /**
+   * Where "Publish to folder" writes, and whether that is the default.
+   *
+   * @returns The folder and `isDefault`.
+   */
+  async publishDir(): Promise<{ dir: string; isDefault: boolean }> {
+    const st = await this.readSettings();
+    return st.dir ? { dir: st.dir, isDefault: false } : { dir: this.deps.defaultPublishDir ?? defaultPublishDir(), isDefault: true };
+  }
+
+  /**
+   * Picks another publish folder (or, with an empty value, the default again).
+   *
+   * @param dir - An absolute path (or `~/...`); empty or undefined resets to the default.
+   * @throws With statusCode 400 for a path that is not absolute or is a root.
+   */
+  async setPublishDir(dir: unknown): Promise<{ dir: string; isDefault: boolean }> {
+    const st = await this.readSettings();
+    if (typeof dir === "string" && dir.trim()) st.dir = cleanPublishDir(dir);
+    else delete st.dir;
+    await this.writeSettings(st);
+    return this.publishDir();
+  }
+
+  /**
+   * Writes one approved design to the publish folder (board, screenshots that exist, meta.json) and marks it "published
+   * to folder". A repeat refreshes the same folder. The design-doc candidate stays for the design-doc publish.
+   *
+   * @param id - The proposal; it must be approved (or already written to the folder).
+   * @returns The updated proposal.
+   * @throws With statusCode 404 for an unknown id or a design with no page, 409 when it is not approved.
+   */
+  async publishToFolder(id: string): Promise<DesignProposal> {
+    const meta = await this.read(id);
+    if (!meta) throw Object.assign(new Error("No such design."), { statusCode: 404 });
+    if (meta.state !== "accepted" && meta.state !== "folder") throw Object.assign(new Error("Only an approved design can be published to the folder."), { statusCode: 409 });
+    const html = await readFile(join(this.folder(id), "page.html"), "utf8").catch(() => undefined);
+    if (html === undefined) throw Object.assign(new Error("This design has no page to write."), { statusCode: 404 });
+    const res = await writeBoardFolder((await this.publishDir()).dir, {
+      id, title: meta.title, state: "accepted", html,
+      shots: { "desktop.png": await this.shot(id, "desktop"), "phone.png": await this.shot(id, "phone") },
+    }, this.now);
+    const next: DesignProposal = { ...meta, state: "folder", folder: { path: res.path, at: res.at } };
+    await this.save(next);
+    return next;
+  }
+
+  /**
+   * "Publish all approved": writes every approved design that is not in the folder yet; one failing design does not stop
+   * the others.
+   *
+   * @returns The ids written (with their folders) and the ones that failed (with the reason).
+   */
+  async publishAllToFolder(): Promise<{ done: Array<{ id: string; path: string }>; failed: Array<{ id: string; error: string }> }> {
+    const done: Array<{ id: string; path: string }> = [];
+    const failed: Array<{ id: string; error: string }> = [];
+    for (const p of await this.list()) {
+      if (p.state !== "accepted") continue;
+      try {
+        const r = await this.publishToFolder(p.id);
+        done.push({ id: p.id, path: r.folder?.path ?? "" });
+      } catch (e) {
+        failed.push({ id: p.id, error: (e as Error).message });
+      }
+    }
+    return { done, failed };
+  }
+
+  /**
+   * The boards the Gemini design intake saved, each with where it was last written to the publish folder.
+   *
+   * @returns Newest first.
+   */
+  async incoming(): Promise<IncomingView[]> {
+    const [boards, st] = await Promise.all([listIncoming((await this.deps.incomingDirs?.()) ?? []), this.readSettings()]);
+    return boards.map((b) => (st.incoming[b.file] ? { ...b, folder: st.incoming[b.file] } : b));
+  }
+
+  /**
+   * Writes one intake board (by file name) to the publish folder, as `gemini-<name>`; the "From Gemini" list shows where.
+   *
+   * @param file - The file name from {@link incoming}.
+   * @returns Where it went.
+   * @throws With statusCode 404 for a file that is not in the intake folders.
+   */
+  async publishIncoming(file: string): Promise<PublishResult> {
+    const board = (await this.incoming()).find((b) => b.file === file);
+    const html = board ? await readIncoming((await this.deps.incomingDirs?.()) ?? [], file) : undefined;
+    if (!board || html === undefined) throw Object.assign(new Error("No such board."), { statusCode: 404 });
+    const res = await writeBoardFolder((await this.publishDir()).dir, { id: board.id, title: board.title, state: "from-gemini", html }, this.now);
+    const st = await this.readSettings();
+    st.incoming[file] = { path: res.path, at: res.at };
+    await this.writeSettings(st);
+    return res;
   }
 
   /**
@@ -344,7 +477,7 @@ export class DesignProposals {
     const want = ids ? new Set(ids) : undefined;
     const marked: string[] = [];
     for (const p of await this.list()) {
-      if (p.state !== "accepted" || (want ? !want.has(p.id) : p.render !== "done")) continue;
+      if ((p.state !== "accepted" && p.state !== "folder") || (want ? !want.has(p.id) : p.render !== "done")) continue;
       await this.markPublished(p.id, to);
       marked.push(p.id);
     }
