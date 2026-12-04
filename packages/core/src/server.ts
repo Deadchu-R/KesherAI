@@ -119,6 +119,9 @@ import { speechModelsOnComputer } from "./routes/speech.js";
 import { buildTravel, type PageRead } from "./travel/index.js";
 import { GeminiReader, readerTools } from "./gemini-reader.js";
 import { usageTools } from "./provider-usage-tool.js";
+import { diskTools } from "./disk-tools.js";
+import { loadIndex } from "./disk-index.js";
+import { diskEnv } from "./disk-rules.js";
 import { DesignProposals, playwrightShooter } from "./design-proposals.js";
 import { boardsReader, buildDesignQueue, chatDesignSubmission } from "./design-queue.js";
 import { findDesignRepo } from "./design-render.js";
@@ -673,7 +676,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     engine,
     library,
     projectFacts,
-    conversations: buildConversations({ freeCloud, taskBoard, registry, library, embedder: () => semantic?.embedder(), assets, plugins, config, paths, personas, skills, projectFacts, engine, browser, tor, faults, updater, guard, sd, notifier, telegram, downloads, computer, google, knowledge, whisper, mcp, unityCli, unrealBridge, gameCheckpoints, godot, comfy, coach, memory, canvases, chatTimers, background, travel, readerTools: () => (services.geminiReader ? readerTools(services.geminiReader) : []), usageTools: () => usageTools({ quotas: providerQuotas, failures: (days) => taskInbox.failures(days) }), worker, persist, mainSlot: () => mainSlot, translator, ...(helperEngine ? { helperEngine } : {}), ...(options.renderPdf ? { renderPdf: options.renderPdf } : {}) }),
+    conversations: buildConversations({ freeCloud, taskBoard, registry, library, embedder: () => semantic?.embedder(), assets, plugins, config, paths, personas, skills, projectFacts, engine, browser, tor, faults, updater, guard, sd, notifier, telegram, downloads, computer, google, knowledge, whisper, mcp, unityCli, unrealBridge, gameCheckpoints, godot, comfy, coach, memory, canvases, chatTimers, background, travel, readerTools: () => (services.geminiReader ? readerTools(services.geminiReader) : []), usageTools: () => usageTools({ quotas: providerQuotas, failures: (days) => taskInbox.failures(days) }), diskTools: () => diskTools({ index: () => loadIndex(paths.root), env: diskEnv() }), worker, persist, mainSlot: () => mainSlot, translator, ...(helperEngine ? { helperEngine } : {}), ...(options.renderPdf ? { renderPdf: options.renderPdf } : {}) }),
     coach,
     memory,
     computer,

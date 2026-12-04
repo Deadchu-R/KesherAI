@@ -92,7 +92,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
     - ✅ [S] Size and priority guess on each proposal (important new task vs. noise): `leadEstimate`, shown as chips on the proposal card.
     - ✅ [S] A task that failed on most providers goes to the Claude channel by itself, with its id and last failure (`sendFailedOnMost`, 3 executors).
     - ✅ [S] Alerts to Claude when failures repeat (X failures in a window, or one provider X in a row; one summary per window and kind: provider limit / our guard / model no-output) and a failed GitHub release build or security check; Settings > Task inbox > "Alerts to Claude" (off by default). lead-alerts.ts.
-    - ⬜ [S] "Task too big" goes to the Claude channel when the quota guard stops Claude Code.
+    - ✅ [S] "Task too big" goes to the Claude channel when the quota guard stops Claude Code (`sendTooBigForClaude`, once per task).
     - ⬜ [M] Daily summary card (what finished, what waits for Roee) from the live data.
     - ⬜ [M] Check before add also against docs/research titles (INDEX.md), not only the queue.
     - ⬜ [M] Proactive approval cards: stuck task, expiring quota, a release waiting.

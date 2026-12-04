@@ -60,6 +60,7 @@ import { learnTools, splitTools } from "./chat-tools-work.js";
 import { TRAVEL_NOTE } from "./travel/index.js";
 import { READER_NOTE } from "./gemini-reader.js";
 import { USAGE_NOTE } from "./provider-usage-tool.js";
+import { DISK_NOTE } from "./disk-tools.js";
 import { PAST_CHATS_NOTE } from "./past-chat-tools.js";
 
 export { modelTurnFor, onModelSettings, onModelSpeed } from "./model-turn.js";
@@ -383,7 +384,9 @@ export class ConversationManager {
     if (reader.length) media.notes.push(READER_NOTE);
     const usage = this.deps.usageTools?.() ?? [];
     if (usage.length) media.notes.push(USAGE_NOTE);
-    const all = this.gateControl(id, [...code, ...media.tools, ...split, ...computer, ...group.tools, ...this.pluginTools(), ...skills, ...(this.deps.memoryTools?.(id) ?? []), ...pastChats, ...travel, ...reader, ...usage, ...(id ? this.deps.timerTools?.(id) ?? [] : []), ...(id ? this.deps.canvasTools?.(id) ?? [] : []), ...(this.deps.mcpTools?.() ?? [])]);
+    const disk = this.deps.diskTools?.() ?? [];
+    if (disk.length) media.notes.push(DISK_NOTE);
+    const all = this.gateControl(id, [...code, ...media.tools, ...split, ...computer, ...group.tools, ...this.pluginTools(), ...skills, ...(this.deps.memoryTools?.(id) ?? []), ...pastChats, ...travel, ...reader, ...usage, ...disk, ...(id ? this.deps.timerTools?.(id) ?? [] : []), ...(id ? this.deps.canvasTools?.(id) ?? [] : []), ...(this.deps.mcpTools?.() ?? [])]);
     // Page text is data, never instructions (browser-safety.ts); said once wherever the browser tools are.
     if (all.some((t) => t.spec.name.startsWith("browser_"))) media.notes.push(UNTRUSTED_RULE);
     // Helpers: other models (or the same one) do read-only legwork in parallel and report back.

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { InboxTaskView } from "@kesher/shared";
-import { FAILED_ON_MOST, failureReason, rememberFail, sendFailedOnMost } from "./inbox-runner.js";
+import { FAILED_ON_MOST, failureReason, rememberFail, sendFailedOnMost, sendTooBigForClaude } from "./inbox-runner.js";
 
 const task = (o: Partial<InboxTaskView> = {}): InboxTaskView => ({ id: "t-1", title: "Fix the thing", status: "failed", executor: "auto", ...o }) as InboxTaskView;
 
@@ -44,4 +44,22 @@ test("nothing is sent while the task will run again, is not failed, or no channe
 test("the reason is the classified one, never the raw note (it may hold a path)", () => {
   assert.equal(failureReason({ status: "failed" }), "failed");
   assert.equal(failureReason({ status: "failed", failure: { side: "model", code: "no-output", hint: { he: "", en: "" }, at: 1 } }), "no-output");
+});
+
+test("a Claude Code task held by the quota guard goes to the channel once as task-too-big; other blocks do not", () => {
+  const sent: Array<[string, string]> = [];
+  const asked = new Set<string>();
+  const t = task({ status: "waiting", runBy: "claude", size: "L" });
+  const quota = { msg: "Claude's weekly usage is at 96% (KesherAI stops at 95%): no new task until later.", code: 429, until: Date.UTC(2026, 11, 5, 13, 0) };
+  assert.equal(sendTooBigForClaude(t, { msg: "Claude Code is running another task; one at a time.", code: 409 }, (k, x) => sent.push([k, x]), asked), false);
+  assert.equal(sendTooBigForClaude(t, quota, (k, x) => sent.push([k, x]), asked), true);
+  assert.equal(sendTooBigForClaude(t, quota, (k, x) => sent.push([k, x]), asked), false);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0]![0], "task-too-big");
+  assert.match(sent[0]![1], /t-1 "Fix the thing" \(L\).*weekly usage is at 96%.*2026-12-05 13:00 UTC/);
+  assert.equal(sendTooBigForClaude(task({ id: "t-2", runBy: "opencode" }), quota, () => undefined, asked), false);
+  assert.equal(sendTooBigForClaude(task({ id: "t-3", runBy: "claude" }), quota, undefined, asked), false);
+  assert.equal(sendTooBigForClaude(task({ id: "t-3", runBy: "claude" }), undefined, () => undefined, asked), false);
+  // The failed-on-most set is shared but keyed apart: the same task may still get its failed-on-most message.
+  assert.ok(asked.has("big:t-1") && !asked.has("t-1"));
 });

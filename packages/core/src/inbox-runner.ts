@@ -95,7 +95,8 @@ export interface TaskInboxDeps {
   notify: (title: string, body: string, opts?: { path?: string; actions?: Array<{ label: string; path: string }>; ref?: string; kind?: RunNoteKind; ask?: InboxAskNote; phone?: boolean }) => void;
   /**
    * The lead chat's channel to Claude (lead-inbox.ts, `kesher_lead_inbox`): a task that failed on most providers goes
-   * there by itself with its id and last failure (`failed-on-most-providers`). Absent: nothing is sent there.
+   * there by itself with its id and last failure (`failed-on-most-providers`), and a task on Claude Code that the quota
+   * guard holds (`task-too-big`). Absent: nothing is sent there.
    */
   forClaude?: (kind: string, text: string) => void;
   /**
@@ -3178,7 +3179,10 @@ export class TaskInbox {
     if (t.status === "running" && this.claudeStop?.id === t.id) return t;
     await this.refreshClaude(true);
     const no = RUNNABLE.has(t.status) ? this.claudeBlocked() : { msg: "This task cannot be run now.", code: 409 };
-    if (no) throw fail(no.msg, no.code);
+    if (no) {
+      if (leadAlertSettings(this.d.settings().leadAlerts).on) sendTooBigForClaude(t, no, this.d.forClaude, this.claudeAsked);
+      throw fail(no.msg, no.code);
+    }
     delete t.runAsk;
     this.claudeRun = this.runClaudeTask(t).catch(async (e: unknown) => {
       this.claudeStop = undefined;
@@ -3211,6 +3215,8 @@ export class TaskInbox {
     await this.refreshClaude();
     const no = this.claudeBlocked();
     if (no) {
+      // The quota guard (or a usage limit / today's cap) holds a task routed to Claude: tell the Claude lead once.
+      if (leadAlertSettings(this.d.settings().leadAlerts).on) sendTooBigForClaude(t, no, this.d.forClaude, this.claudeAsked);
       if (t.note !== no.msg) {
         t.note = no.msg;
         await this.save();
@@ -5813,6 +5819,27 @@ export function sendFailedOnMost(t: InboxTaskView, send: ((kind: string, text: s
   if (!send || asked.has(t.id) || t.status !== "failed" || t.retryAt || (t.failedOn?.length ?? 0) < FAILED_ON_MOST) return false;
   asked.add(t.id);
   send("failed-on-most-providers", `Task ${t.id} "${t.title.slice(0, 80)}" failed on ${t.failedOn!.length} executors (${t.failedOn!.join(", ")}) and nothing will run it again. Last: ${failureReason(t)}`);
+  return true;
+}
+
+/**
+ * A task routed to Claude Code (too big or too sensitive for the other executors) that the quota guard holds back
+ * (a usage limit the CLI reported, today's task cap or the 5-hour / weekly threshold: code 429) goes to the Claude
+ * channel as `task-too-big`, once per task, so the Claude lead can take it in a session, split it or move it.
+ * Other blocks (off, not installed, another task running) are not sent: they are not about the task's size.
+ *
+ * @param t - The task that waits for Claude Code.
+ * @param no - Why it cannot start now ({@link InboxRunner} `claudeBlocked`).
+ * @param send - The channel (absent: nothing is sent).
+ * @param asked - The keys already sent (updated here; shared with {@link sendFailedOnMost}, prefixed `big:`).
+ * @returns Whether a message was sent.
+ */
+export function sendTooBigForClaude(t: Pick<InboxTaskView, "id" | "title" | "runBy" | "size">, no: { msg: string; code: number; until?: number } | undefined, send: ((kind: string, text: string) => void) | undefined, asked: Set<string>): boolean {
+  const key = `big:${t.id}`;
+  if (!send || !no || no.code !== 429 || t.runBy !== "claude" || asked.has(key)) return false;
+  asked.add(key);
+  const until = no.until ? ` It waits until ${new Date(no.until).toISOString().slice(0, 16).replace("T", " ")} UTC.` : "";
+  send("task-too-big", `Task ${t.id} "${t.title.slice(0, 80)}"${t.size ? ` (${t.size})` : ""} is routed to Claude Code but the quota guard holds it: ${no.msg.slice(0, 160)}${until} Take it in a session, split it, or move it to another executor.`);
   return true;
 }
 

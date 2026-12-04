@@ -97,6 +97,8 @@ export interface ConversationDeps {
   readerTools?(): AgentTool[];
   /** The provider usage tool (provider-usage-tool.ts): quotas and failures per provider, its page in the chat. */
   usageTools?(): AgentTool[];
+  /** The disk tools (disk-tools.ts): read the drive index and the recommendations; never fix anything themselves. */
+  diskTools?(): AgentTool[];
   /** set_timer and notify_user for a chat (chat-timers.ts). */
   timerTools?(convId: string): AgentTool[];
   /** Background commands (background-commands.ts): their tools for a chat, `run_command` made able to start one, and cleanup. */

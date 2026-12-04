@@ -46,7 +46,7 @@ Phase 1 (done above). Phase 2 and on:
 - ✅ [S] Lead decides "important new task vs. noise": `leadEstimate` (lead-feed.ts; no model) gives size S/M/L and important/noise with the rule that decided (security, fault, big, stuck board task, open work-list line, small, new); the proposal card shows it as chips.
 - ✅ [S] A task that failed on most providers (3 different executors, nothing will run it again) goes to the Claude channel alone (`failed-on-most-providers`, `sendFailedOnMost`), with its id and last failure.
 - ✅ [S] Repeat-failure alerts (`lead-alerts.ts`, kind `failure-summary`): see "Automatic alerts" below.
-- [S] "Task too big" goes to the Claude channel when the code route picks Claude and the quota guard stops it.
+- ✅ [S] "Task too big" goes to the Claude channel when the code route picks Claude and the quota guard stops it (`sendTooBigForClaude`, inbox-runner.ts: a 429 block — usage limit, today's cap, 5-hour/weekly threshold — once per task; with "Alerts to Claude" on).
 - [M] Daily summary card from the lead (what finished, what waits for Roee), from the same live data.
 - [M] Dedupe against docs/research titles (the index file), not only the research queue.
 - [M] Lead asks for approvals proactively: a stuck task, an expiring quota, a release waiting, as one card each.
