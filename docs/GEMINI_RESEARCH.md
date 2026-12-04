@@ -58,3 +58,21 @@ after 2 failed bug fixes, and before finishing a large feature; or a Node script
   grows), "Gemini finished: <title> — N tasks added", and a scheduled research overdue by more than 2 hours. Title prefix
   "🔬 מחקר:", the Android channel "מחקרים" (its own icon, teal colour and group), the research icon on the PC; a tap
   opens `#/task-inbox?research`. Toggle in the Research settings.
+
+## Design boards from Gemini (2026-12-04)
+
+Finished design boards arrive in a standing chat like research reports, with no pasting.
+- **Marker line:** the user message's first line is `KesherAI design: <title>`. Such a segment is never turned into
+  research tasks. Every fenced ```` ```html ```` block in Gemini's answer is saved as `tools/design/incoming/<slug>.html`
+  (`design-incoming/` beside the research when the target is not the repo). The slug is the file name in the block's
+  first-line comment (`<!-- home-screen.html -->`), sanitized to a-z0-9- and at most 60 characters. A name is never
+  overwritten: `-2`, `-3` follow. A block over 200 KB is skipped and reported; a block cut off (no closing `</html>`) is
+  saved as `<slug>.PARTIAL.html` and reported, never treated as complete.
+- **Group sizes:** ask for at most 4 boards in one answer (a longer answer is cut off); for more, send several messages,
+  each with its own marker line (`KesherAI design: <title>, part 2`). End the last answer of a set with the line
+  `KesherAI batch end`, so the reader and the owner can see the set is complete (the reader saves each answer on its own
+  and does not need the line).
+- **Notification:** `Gemini finished design: <title> - N boards saved (M partial)`, same title prefix and channel as
+  research; a tap opens `#/task-inbox?research`.
+- **Connector:** `kesher_submit_design` (one screen design, saved under design-proposals/ and reviewed on
+  `#/research/designs`) is a separate path with its own payload; it does not feed `tools/design/incoming/`.

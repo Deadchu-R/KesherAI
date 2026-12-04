@@ -71,6 +71,18 @@ export function finishedNote(title: string, tasks: number): ResearchNote {
 }
 
 /**
+ * The "Gemini finished design" note: how many boards were saved and how many of them are cut off.
+ *
+ * @param title - The design hand-over's title.
+ * @param saved - Boards saved (partial ones included).
+ * @param partial - How many of those are partial.
+ * @param skipped - Boards skipped as too big (told only when there are some).
+ */
+export function designNote(title: string, saved: number, partial: number, skipped = 0): ResearchNote {
+  return note(`Gemini סיים עיצוב / Gemini finished design: ${title}`, `Gemini finished design: ${title} - ${saved} boards saved (${partial} partial)${skipped ? `, ${skipped} too big, skipped` : ""}`);
+}
+
+/**
  * The scheduled researches overdue by more than {@link OVERDUE_MS} and not told yet, and the note for them.
  *
  * @param scheduled - The scheduled prompts still without a report: a key, a title and when each is due.

@@ -12,9 +12,9 @@ import { categoryOrder, cleanRefill, openCategoryIds, cleanTopic, dayOf, NEXT_RE
 import { slugOf } from "./task-inbox.js";
 import { buildDeepPrompt, buildDeepSubmitPrompt, DEEP_BACKFILL_IDS, isDeepTopic, submitEnding } from "./research-deep.js";
 import { deleteHints, libraryEntry, nextPrompt, promptIdOf, promptStatus, reportParts, reportTasks, researchQueuePlan, withSchedule, type ChatRecord, type DeleteHint, type PromptStatus, type QueuePlanItem, type ReportLinks, type ReportTask } from "./research-status.js";
-import { isMegaChat, MAX_MEGA_CHATS, MEGA_MAX_TEXT, MEGA_TAIL, megaFromHere, megaPending, megaSegments, megaTail, megaText, newMegaSegments, nextMegaMemo, segmentText, type MegaMemo, type MegaSegment } from "./gemini-mega.js";
+import { designBoards, isMegaChat, MAX_MEGA_CHATS, MEGA_MAX_TEXT, MEGA_TAIL, megaFromHere, megaPending, megaSegments, megaTail, megaText, newMegaSegments, nextMegaMemo, segmentText, type MegaMemo, type MegaSegment } from "./gemini-mega.js";
 import { batchIds, buildBatchPrompt, MAX_BATCH, splitBatch, splitBatchWithModel, type BatchItem } from "./research-batch.js";
-import { finishedNote, overdueNote, scheduledDue, waitingNote, type NoteState, type ResearchNote } from "./research-notify.js";
+import { designNote, finishedNote, overdueNote, scheduledDue, waitingNote, type NoteState, type ResearchNote } from "./research-notify.js";
 import type { AskJson } from "./tool-router.js";
 import { pageLinks, type PageRead } from "./travel/site-read.js";
 
@@ -2692,6 +2692,12 @@ export class GeminiReader {
         if (!b.later) handled.push(seg);
         continue;
       }
+      if (seg.kind === "design") {
+        // Finished design boards, not research: saved as files, never turned into tasks.
+        await this.saveDesign(seg.title, seg.report);
+        handled.push(seg);
+        continue;
+      }
       if (seg.kind === "plan") {
         const line = await this.savePlan(seg.title, segmentText(seg).slice(0, MAX_TEXT), signal);
         // A plan with no model now is tried again next run.
@@ -2717,6 +2723,37 @@ export class GeminiReader {
     mega[c.id] = nextMegaMemo(memo, segs, handled, pending, now);
     this.d.log?.(`standing chat: ${segs.length} segments in the tail, ${handled.length} new, ${made.length} saved, ${pending.length} waiting`);
     return made;
+  }
+
+  /**
+   * Saves a design answer's html blocks ("KesherAI design: <title>", gemini-mega.ts designBoards) under
+   * tools/design/incoming/ (a folder beside the research when the target is not the repo). A name is never overwritten
+   * (-2, -3); a cut-off block is `<slug>.PARTIAL.html`; a block over 200 KB is skipped. One notification at the end.
+   *
+   * @param title - The marker line's title.
+   * @param report - The answer's text.
+   * @returns How many boards were saved (partial ones included).
+   */
+  private async saveDesign(title: string, report: string): Promise<number> {
+    const t = await this.target();
+    const dir = t.repo ? join(t.dir, "tools", "design", "incoming") : join(t.dir, "design-incoming");
+    await mkdir(dir, { recursive: true });
+    let saved = 0, partial = 0, skipped = 0;
+    for (const b of designBoards(report)) {
+      if (b.tooBig) { skipped++; continue; }
+      const ext = b.partial ? ".PARTIAL.html" : ".html";
+      // "wx" fails when the name exists, so a board is never overwritten, even by a racing run.
+      for (let n = 1; n < 1000; n++) {
+        const name = `${b.slug}${n > 1 ? `-${n}` : ""}${ext}`;
+        const ok = await writeFile(join(dir, name), scrub(b.html), { flag: "wx" }).then(() => true, (e: NodeJS.ErrnoException) => { if (e.code === "EEXIST") return false; throw e; });
+        if (ok) break;
+      }
+      saved++;
+      if (b.partial) partial++;
+    }
+    this.d.log?.(`design boards from Gemini: ${saved} saved (${partial} partial), ${skipped} too big`);
+    this.tell(designNote(title, saved, partial, skipped));
+    return saved;
   }
 
   /**

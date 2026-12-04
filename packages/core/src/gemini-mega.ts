@@ -41,6 +41,8 @@ const hash = (s: string): string => createHash("sha256").update(s).digest("hex")
 const YOU_SAID = /^(?:you said|אמרת)$/i;
 const ANSWER_START = /^(?:gemini said|gemini אמר|show thinking|הצגת תהליך החשיבה|הצג את תהליך החשיבה)$/i;
 const SCHEDULE = /^schedule this task:/i;
+/** The marker line of a design hand-over ("KesherAI design: <title>"); the title is group 1. */
+const DESIGN_LINE = /^kesherai design:\s*(.+)$/i;
 /** A date or day label Gemini may show beside a message ("Today", "Nov 30", "30.11.2026", "Yesterday"). */
 const DATE_LINE = /^(?:today|yesterday|היום|אתמול|\d{1,2}[./-]\d{1,2}(?:[./-]\d{2,4})?|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{1,2}(?:, \d{4})?|\d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?: \d{4})?)$/i;
 
@@ -48,7 +50,7 @@ const DATE_LINE = /^(?:today|yesterday|היום|אתמול|\d{1,2}[./-]\d{1,2}(?
 export interface MegaSegment {
   /** Its place among the segments read (0 = the oldest one on the page read). */
   index: number;
-  kind: "research" | "plan";
+  kind: "research" | "plan" | "design";
   /** The prompt id ("KesherAI#<n>"), when the line names one. */
   id?: number;
   /** The matching line (the result's title). */
@@ -104,13 +106,16 @@ export function isMegaChat(c: { id: string; title: string }, ids: readonly strin
  * @param kindOf - Recognises a line.
  * @returns The line and its kind, or undefined when the message is not a KesherAI prompt.
  */
-function promptLine(message: readonly string[], kindOf: LineKind): { title: string; kind: "research" | "plan"; id?: number } | undefined {
+function promptLine(message: readonly string[], kindOf: LineKind): { title: string; kind: "research" | "plan" | "design"; id?: number } | undefined {
   for (const raw of message.slice(0, 4)) {
     const l = SCHEDULE.test(raw) ? strip(raw.replace(SCHEDULE, "")) : raw;
     if (!l) continue;
     // A schedule line that carries the start on the same line counts from "KesherAI".
     const at = l.search(/kesherai/i);
     const line = at > 0 ? l.slice(at) : l;
+    // "KesherAI design: <title>": finished design boards (html blocks), not research (see designBoards).
+    const d = DESIGN_LINE.exec(line);
+    if (d) return { kind: "design", title: strip(d[1]!).slice(0, 200) };
     const k = kindOf(line);
     if (k) return { ...k, title: line.slice(0, 200) };
   }
@@ -274,4 +279,63 @@ export function megaFromHere(segs: readonly MegaSegment[], now: number): MegaMem
  */
 export function segmentText(s: MegaSegment): string {
   return `You said\n${s.prompt}\nGemini said\n${s.report}`;
+}
+
+/** The largest design board saved (bytes); a bigger block is skipped and reported. */
+export const MAX_BOARD_BYTES = 200 * 1024;
+
+/** The longest slug of a saved board's file name. */
+const MAX_SLUG = 60;
+
+/** One html code block of a design answer, ready to save. */
+export interface DesignBoard {
+  /** The file's base name (a-z0-9-, at most {@link MAX_SLUG}), before any "-2" or ".PARTIAL". */
+  slug: string;
+  /** The block's html. */
+  html: string;
+  /** The block was cut off (no closing `</html>`): saved as `<slug>.PARTIAL.html`, never treated as complete. */
+  partial: boolean;
+  /** Bigger than {@link MAX_BOARD_BYTES}: not saved, only reported. */
+  tooBig: boolean;
+}
+
+/**
+ * The file-name slug of a board: the first line's HTML comment file name (`<!-- home-screen.html -->`, also
+ * `<!-- file: home.html -->`), sanitized to a-z0-9- and at most {@link MAX_SLUG} characters; `fallback` when there is none.
+ *
+ * @param html - The block's html.
+ * @param fallback - The slug used without a usable comment.
+ */
+export function boardSlug(html: string, fallback: string): string {
+  const first = html.split("\n").find((l) => l.trim()) ?? "";
+  const m = /^\s*<!--\s*(?:file(?:\s*name)?\s*:\s*)?(.+?)\s*-->/i.exec(first);
+  const clean = (m?.[1] ?? "").toLowerCase().replace(/\.html?$/, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, MAX_SLUG).replace(/-+$/, "");
+  return clean || fallback;
+}
+
+/**
+ * Every fenced html code block of a design answer (a fence opened with ```html). A block still open at the end of the
+ * answer, or closed without `</html>`, is partial. Names are not made unique here (the saver adds -2, -3).
+ *
+ * @param report - The answer's text.
+ */
+export function designBoards(report: string): DesignBoard[] {
+  const out: DesignBoard[] = [];
+  let cur: string[] | undefined;
+  const finish = (): void => {
+    if (!cur) return;
+    const html = cur.join("\n").trim();
+    cur = undefined;
+    if (!html) return;
+    out.push({ slug: boardSlug(html, `board-${out.length + 1}`), html, partial: !/<\/html>\s*$/i.test(html), tooBig: Buffer.byteLength(html) > MAX_BOARD_BYTES });
+  };
+  for (const raw of report.split("\n")) {
+    const l = raw.trim();
+    if (cur) {
+      if (/^```\s*$/.test(l)) finish();
+      else cur.push(raw);
+    } else if (/^```\s*html\s*$/i.test(l)) cur = [];
+  }
+  finish();
+  return out;
 }

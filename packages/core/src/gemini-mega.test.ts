@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isMegaChat, megaFromHere, megaPending, megaSegments, megaTail, megaText, newMegaSegments, nextMegaMemo, segmentText, type MegaSegment } from "./gemini-mega.js";
+import { isMegaChat, megaFromHere, megaPending, megaSegments, megaTail, megaText, newMegaSegments, nextMegaMemo, segmentText, type MegaSegment , designBoards, boardSlug, MAX_BOARD_BYTES } from "./gemini-mega.js";
 import { chatKind, READER_DEFAULTS, scheduleConfirmation } from "./gemini-reader.js";
 
 const kindOf = (l: string) => chatKind(l, READER_DEFAULTS);
@@ -79,4 +79,21 @@ test("mega chat: tail reading keeps the page's end and the last K prompts; 'read
   assert.deepEqual(megaTail(many).map((x) => x.id), [6, 7, 8, 9, 10, 11, 12, 13, 14, 15], "the default tail is the last 10");
   const here = megaFromHere(many, 1);
   assert.equal(newMegaSegments(many, here).length, 0);
+});
+
+test("design hand-over: the marker line makes a design segment; html blocks: a duplicate name, a cut-off block, a too-big one", () => {
+  const html = (name: string, end = true) => `<!-- ${name} -->\n<html><body>x</body>${end ? "\n</html>" : ""}`;
+  const answer = ["Here are the boards.", "```html", html("Home Screen.html"), "```", "```html", html("home-screen.html"), "```", "```html", html("settings.html", false), "```", "```html", `<!-- big.html -->\n${"a".repeat(MAX_BOARD_BYTES + 1)}`, "```", "```js", "ignored()", "```"].join("\n");
+  const page = ["You said", "KesherAI design: Settings and home", "Gemini said", answer].join("\n");
+  const segs = megaSegments({ text: page }, () => undefined, () => false);
+  assert.equal(segs.length, 1);
+  assert.equal(segs[0]!.kind, "design");
+  assert.equal(segs[0]!.title, "Settings and home");
+  const boards = designBoards(segs[0]!.report);
+  assert.deepEqual(boards.map((b) => [b.slug, b.partial, b.tooBig]), [["home-screen", false, false], ["home-screen", false, false], ["settings", true, false], ["big", true, true]]);
+  assert.equal(boardSlug("<!-- file: ../Evil Name!!.html -->\n<html>", "x"), "evil-name");
+  assert.equal(boardSlug("<div>", "board-1"), "board-1");
+  assert.equal(boardSlug(`<!-- ${"a".repeat(90)}.html -->`, "x").length, 60);
+  // A block still open at the end (no closing fence) is partial.
+  assert.deepEqual(designBoards("```html\n<!-- a.html -->\n<html>").map((b) => b.partial), [true]);
 });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { finishedNote, OVERDUE_MS, overdueNote, RESEARCH_PATH, RESEARCH_PREFIX, scheduledDue, waitingNote } from "./research-notify.js";
+import { designNote, finishedNote, OVERDUE_MS, overdueNote, RESEARCH_PATH, RESEARCH_PREFIX, scheduledDue, waitingNote } from "./research-notify.js";
 
 test("research notes: 'waiting' at most once a day unless the count grows", () => {
   const a = waitingNote(2, {}, "2026-11-30");
@@ -38,4 +38,12 @@ test("research notes: a schedule line's Israel time sets when it is due; without
   // Seen after the time already passed (the reader runs every few hours): still that day's time.
   assert.equal(new Date(scheduledDue("run it once at 21:00", Date.parse("2026-11-30T21:30:00Z"))).toISOString(), "2026-11-30T19:00:00.000Z");
   assert.equal(scheduledDue("KesherAI#3 x", seen), seen + 24 * 3_600_000);
+});
+
+test("research notes: 'Gemini finished design' says boards saved and partial", () => {
+  const n = designNote("Home", 3, 1);
+  assert.equal(n.body, "Gemini finished design: Home - 3 boards saved (1 partial)");
+  assert.ok(n.title.startsWith(RESEARCH_PREFIX));
+  assert.equal(n.path, RESEARCH_PATH);
+  assert.match(designNote("Home", 2, 0, 1).body, /, 1 too big, skipped$/);
 });
