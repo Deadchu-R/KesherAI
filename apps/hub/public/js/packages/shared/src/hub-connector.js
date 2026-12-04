@@ -1,9 +1,48 @@
 import { cleanProviderQuotas } from "./provider-quotas.js";
 import { parseAssignTo } from "./task-assign.js";
-export const CONNECTOR_OPS = ["tasks", "task", "quotas", "agents", "add", "action", "approvals", "approve"];
+export const CONNECTOR_OPS = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve"];
 export const CONNECTOR_ACTIONS = ["run", "queue", "unqueue", "stop", "assign"];
 /** Executors a new task may name (`auto`: the PC's own routing, the same as "+ Task"). */
 export const CONNECTOR_EXECUTORS = ["auto", "antigravity", "local", "opus", "gemini", "opencode", "ghostcli", "gemini-code"];
+/** Who may do a `kesher_add_code` task (the executors of the task inbox that write code). */
+export const CODE_EXECUTORS = ["auto", "antigravity", "local", "opencode", "ghostcli", "gemini-code", "claude"];
+/** The most allowed paths one `kesher_add_code` task names. */
+export const CODE_PATHS_MAX = 20;
+/** A path (or glob) the connector may name: plain characters only (no spaces, quotes, `~`, backslash, `;`, `,` or braces). */
+const CODE_PATH = /^[\w@+.*/-]{1,120}$/;
+/**
+ * Whether one allowed path of a code task is acceptable: relative, no `..` or `.` segment, no drive letter, plain
+ * characters, not `.git`.
+ *
+ * @param p - The path or glob as Claude wrote it.
+ */
+export function validCodePath(p) {
+    if (!CODE_PATH.test(p) || p.startsWith("/") || /^[a-z]:/i.test(p))
+        return false;
+    return !p.split("/").some((seg) => seg === ".." || seg === "." || seg === "" || seg.toLowerCase() === ".git");
+}
+/**
+ * The first fault of a `kesher_add_code` request's `paths`, `check`, `max_files` and `risk`, in words, or undefined when
+ * all are fine. Both tool lists call it first so Claude gets a clear reason, not "not allowed".
+ *
+ * @param a - The tool's arguments.
+ */
+export function codeArgsFault(a) {
+    if (a.paths !== undefined) {
+        if (!Array.isArray(a.paths) || a.paths.length > CODE_PATHS_MAX)
+            return `paths must be a list of at most ${CODE_PATHS_MAX} relative paths.`;
+        const bad = a.paths.find((p) => typeof p !== "string" || !validCodePath(p));
+        if (bad !== undefined)
+            return `The path "${String(bad).slice(0, 60)}" is not allowed: use relative paths or globs (letters, digits, . _ - @ + * /), with no "..", no absolute path and no .git.`;
+    }
+    if (a.check !== undefined && (typeof a.check !== "string" || /[\p{Cc}`$<>]/u.test(a.check)))
+        return "check must be one line (a test command or a done-when sentence) with no backtick, $, < or >.";
+    if (a.max_files !== undefined && (!Number.isInteger(a.max_files) || a.max_files < 1 || a.max_files > 60))
+        return "max_files must be a whole number from 1 to 60.";
+    if (a.risk !== undefined && a.risk !== "low" && a.risk !== "normal" && a.risk !== "high")
+        return "risk must be low, normal or high.";
+    return undefined;
+}
 /** Limits of the connector's line (the sealed answer must stay under the envelope cap: about 12 KB of plain text). */
 export const CONNECTOR_LIMITS = {
     /** Tasks one `tasks` answer lists. */
@@ -79,8 +118,24 @@ export function parseConnectorQuery(x) {
             const goal = (typeof q.goal === "string" ? q.goal : "").replace(/\p{Cc}/gu, (c) => (c === "\n" || c === "\t" ? c : " ")).slice(0, CONNECTOR_LIMITS.goalChars).trim();
             if (!title)
                 return null;
+            if (q.kind === "code") {
+                // kesher_add_code: the extra fields are checked here, on the hub before sealing and on the PC after opening (a bad one refuses the query).
+                if (codeArgsFault({ ...(q.paths !== undefined ? { paths: q.paths } : {}), ...(q.check !== undefined ? { check: q.check } : {}), ...(q.maxFiles !== undefined ? { max_files: q.maxFiles } : {}), ...(q.risk !== undefined ? { risk: q.risk } : {}) }))
+                    return null;
+                const codeExecutor = CODE_EXECUTORS.find((e) => e === q.executor) ?? "auto";
+                const check = typeof q.check === "string" ? q.check.trim().slice(0, 300) : "";
+                return { ...base, title, goal: goal || title, executor: codeExecutor, kind: "code", ...(check ? { check } : {}), ...(Array.isArray(q.paths) && q.paths.length ? { paths: [...new Set(q.paths)] } : {}), ...(typeof q.maxFiles === "number" ? { maxFiles: q.maxFiles } : {}), ...(q.risk ? { risk: q.risk } : {}) };
+            }
             const executor = CONNECTOR_EXECUTORS.find((e) => e === q.executor) ?? "auto";
-            return { ...base, title, goal: goal || title, executor };
+            return { ...base, title, goal: goal || title, executor, ...(q.kind === "design" ? { kind: "design" } : {}) };
+        }
+        case "research": {
+            // A topic for the research queue (Tasks › Research or Deep Research): the PC builds the prompt, Gemini runs it.
+            const topic = str(q.title, 200).trim();
+            const note = (typeof q.goal === "string" ? q.goal : "").replace(/\p{Cc}/gu, (c) => (c === "\n" || c === "\t" ? c : " ")).slice(0, 1500).trim();
+            if (!topic)
+                return null;
+            return { ...base, title: topic, ...(note ? { goal: note } : {}), ...(q.deep === true ? { deep: true } : {}) };
         }
         case "action": {
             if (typeof q.taskId !== "string" || !ID.test(q.taskId) || !CONNECTOR_ACTIONS.includes(q.action))

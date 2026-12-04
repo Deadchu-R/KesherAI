@@ -26,6 +26,7 @@ export function inboxCounts(tasks, prompts = []) {
         research: waiting.filter((p) => !p.deep).length,
         deep: waiting.filter((p) => p.deep).length,
         code: open.filter((t) => t.kind === "code").length,
+        gcode: open.filter((t) => t.runBy === "gemini-chat").length,
         categories,
     };
 }
