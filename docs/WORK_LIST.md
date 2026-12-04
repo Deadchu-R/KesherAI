@@ -1253,3 +1253,9 @@ The 29.11 scan already covered 9c04349..6b276393; this one read 6b276393..origin
 - ⬜ Phone: read Gemini notifications (Android NotificationListenerService, Gemini package only, title only) → tell the PC through the hub → the Gemini reader runs at once; also a phone notice "research read, N tasks". Needs notification access + battery exemption; the 3-hourly run stays as backup (Roee, 29.11 23:54).
 - ✅ Godot fast path (research 2026-11-30, S): godot_new_project (project.godot config_version=5 + .gitignore + headless --import) and godot_run_script (run or --check-only, errors {file,line,message} read from output even on exit 0) — packages/core/src/godot-fast.ts + test; binary discovery already existed (findGodot).
 - ✅ Unreal UBT errors (research 2026-11-30, S): unreal_compile passes -FromMsBuild and returns structured {file,line,column,code,message} diagnostics (MSVC, clang, LNK, UHT) with project-relative paths — packages/core/src/unreal-build-errors.ts + test; UE 5.x install discovery already existed (launcherEngines/manifestEngines).
+
+### GE-23 Muse-parity asset pipelines (remaining)
+- ✅ S (03.12): DirectX/OpenGL normal convention in `deriveMaps` (`packages/core/src/pbr-flow.ts`): new `NormalConvention` type ("opengl" | "directx"), Y-flip applied when "directx"; default stays OpenGL for Unity/Blender. Test in `pbr-flow.test.ts` confirms green channel flips and red/blue stay. Typecheck and lint pass.
+- ⬜ M: `pbr-packer.ts` — pack albedo+normal+roughness+AO into a single ORM/BC7 texture per engine convention (Unity packed, Unreal ORM, Godot separate); RMBG-2.0 background removal as a pre-pass for sprites and cut-outs.
+- ⬜ M: Humanoid motion pipeline — text-to-BVH generator plus `.meta` importer that retargets to Unity Humanoid/Unreal IK Rig; depends on GE-14.
+- ⬜ M: Sentis exporter — ONNX export plus generated C# wrapper for Unity Sentis runtime; LEAD designs the API surface first.

@@ -271,20 +271,27 @@ export interface DerivedMaps {
   height: Uint8Array;
 }
 
+/**
+ * Normal-map Y-axis convention. OpenGL (green up) is what Unity and Blender read by default; DirectX (green down)
+ * is what Unreal and some older pipelines expect. Flipping Y at export avoids a per-shader fix later.
+ */
+export type NormalConvention = "opengl" | "directx";
+
 const clamp8 = (v: number) => (v < 0 ? 0 : v > 255 ? 255 : Math.round(v));
 
 /**
  * The normal, roughness, AO and height maps of an albedo (every filter wraps, so they tile with it):
  * - height: the albedo's lightness, softened and stretched to the full range (light is high, dark crevices low);
- * - normal: Sobel slopes of the height, OpenGL style (green up), which Unity and Blender read;
+ * - normal: Sobel slopes of the height, OpenGL (green up) or DirectX (green down);
  * - roughness: dark crevices rougher, light tops a little smoother, around 0.6 (a matte starting point);
  * - AO: how far each pixel lies below its surroundings (a wide blur of the height), darkened.
  *
  * @param p - The albedo.
  * @param strength - How steep the normals are (default 2).
+ * @param convention - Normal Y-axis convention (default "opengl").
  * @returns The maps as PNG files (normal RGB, the others grey).
  */
-export function deriveMaps(p: Picture, strength = 2): DerivedMaps {
+export function deriveMaps(p: Picture, strength = 2, convention: NormalConvention = "opengl"): DerivedMaps {
   const { w, h } = p;
   const soft = wrapBlur(luminance(p), w, h, Math.max(1, Math.round(w / 512)));
   let lo = 255;
@@ -302,8 +309,10 @@ export function deriveMaps(p: Picture, strength = 2): DerivedMaps {
       const dx = at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2 * at(x - 1, y) - at(x - 1, y + 1);
       const dy = at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1) - at(x - 1, y - 1) - 2 * at(x, y - 1) - at(x + 1, y - 1);
       // Image rows go down and texture V goes up: a height rising down the picture tilts the normal up (+green).
-      const nx = -dx * strength;
-      const ny = dy * strength;
+              const nx = -dx * strength;
+              const nyRaw = dy * strength;
+              // DirectX flips the green channel relative to OpenGL so the same map reads correctly in both engines.
+              const ny = convention === "directx" ? -nyRaw : nyRaw;
       const len = Math.hypot(nx, ny, 1);
       const i = y * w + x;
       normal[i * 3] = clamp8((nx / len) * 127.5 + 127.5);
