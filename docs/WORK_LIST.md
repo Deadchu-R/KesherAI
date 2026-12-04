@@ -89,8 +89,9 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
     - ⬜ [S] Other drives (D:, E:) and per-drive index; macOS/Linux scan root and rules (getattrlistbulk, ~/Library/Caches, ~/.cache).
     **Lead chat as the manager** (Roee 2.12; docs/LEAD_CHAT.md; research: docs/research/r-20261202-14.md; stage 2 built: pin + badge, live feed, panel,
     approval cards, check before add, channel to Claude `kesher_lead_inbox` / `kesher_lead_reply`):
-    - ⬜ [S] Size and priority guess on each proposal (important new task vs. noise).
-    - ⬜ [S] A task that failed on most providers goes to the Claude channel by itself, with its id and last failure.
+    - ✅ [S] Size and priority guess on each proposal (important new task vs. noise): `leadEstimate`, shown as chips on the proposal card.
+    - ✅ [S] A task that failed on most providers goes to the Claude channel by itself, with its id and last failure (`sendFailedOnMost`, 3 executors).
+    - ✅ [S] Alerts to Claude when failures repeat (X failures in a window, or one provider X in a row; one summary per window and kind: provider limit / our guard / model no-output) and a failed GitHub release build or security check; Settings > Task inbox > "Alerts to Claude" (off by default). lead-alerts.ts.
     - ⬜ [S] "Task too big" goes to the Claude channel when the quota guard stops Claude Code.
     - ⬜ [M] Daily summary card (what finished, what waits for Roee) from the live data.
     - ⬜ [M] Check before add also against docs/research titles (INDEX.md), not only the queue.

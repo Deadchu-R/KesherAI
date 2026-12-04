@@ -835,6 +835,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     draining: () => updateDrain.pending,
     lowSpace: () => driveGuard.paused,
     selfWorkDown: () => services.selfWorkDown === true,
+    // Repeated failures go to Claude through the lead channel (lead-alerts.ts).
+    forClaude: (kind, text) => void services.leadInbox?.send(kind, text),
     // A task a Gemini chat agent may take changed (leased, taken in, refused): the outbox goes out again.
     chatCodeChanged: () => void services.hub?.pushResearchOutbox().catch(() => undefined),
     lightPaused: () => services.lightProfile?.pausesInbox() ?? [],
@@ -846,7 +848,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   services.taskInbox = taskInbox;
   // The autonomy loop's code half (autonomy.ts): PRs for agent work, CI gate, auto-merge of small tasks, self-release.
   services.autonomy = buildAutonomy({
-    config, root: paths.root, inbox: taskInbox, notifier, registry, freeCloud, github,
+    config, root: paths.root, inbox: taskInbox, notifier, registry, freeCloud, github, forClaude: (kind, text) => void services.leadInbox?.send(kind, text),
     githubToken: () => github.pushToken(),
     selfWork: () => services.selfWork?.current,
     releaseHold: () => services.updateGuard?.releaseHoldNow(),

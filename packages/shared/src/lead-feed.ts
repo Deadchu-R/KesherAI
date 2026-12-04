@@ -4,6 +4,9 @@
  * turns them into cards here, and the panel is built from the task board's list and the waiting approvals, so the same
  * code runs on the PC, on a 390 px phone and in remote, and a typed "מה מחכה?" is answered without the model.
  */
+import type { LeadEstimate, LeadEstimateWhy } from "./hub-task-chat.js";
+import { sizeOfRequest } from "./lead-chat.js";
+import { touchesSecurity } from "./task-inbox.js";
 
 /** What a task event card says (its colour and icon in the page). */
 export type LeadCardKind = "started" | "step" | "done" | "failed" | "partial" | "quota" | "retry" | "info";
@@ -234,4 +237,39 @@ export function existingText(x: LeadExisting, he: boolean): string {
     case "work-open": return he ? `כבר קיים ברשימת העבודה: ${x.line}` : `Already on the work list: ${x.line}`;
     case "research": return he ? `כבר קיים מחקר בתור: "${x.title}".` : `A research prompt is already queued: "${x.title}".`;
   }
+}
+
+/** Words of a fault report: something is broken now, so the request matters. */
+const DEFECT = /\b(?:bug|crash\w*|broken|breaks?|fails?|failing|regression|error|hang\w*)\b|שבור|קורס|קריסה|תקלה|באג|נכשל|לא עובד/i;
+
+/**
+ * The lead's guess on one proposal, from the live board and the work list (no model, Roee 2.12: "important new task
+ * or noise"): the size (S/M/L) and whether it matters now, with the rule that decided (`why`, a key the card words).
+ * The order of the rules: security, a fault, big work, something that touches a failed or stuck board task, an open
+ * work-list line, then small (noise) or simply new (noise).
+ *
+ * @param text - The request.
+ * @param kind - The route: code requests are sized from their words; research and design are at least M.
+ * @param have - The board's tasks (title and state) and the work list's text.
+ */
+export function leadEstimate(text: string, kind: "code" | "research" | "design", have: { tasks: ReadonlyArray<{ title: string; state: string }>; workList?: string }): LeadEstimate {
+  const raw = sizeOfRequest(text);
+  const size: LeadEstimate["size"] = kind === "code" ? raw : raw === "S" ? "S" : raw === "L" ? "L" : "M";
+  const make = (priority: LeadEstimate["priority"], why: LeadEstimateWhy): LeadEstimate => ({ size, priority, why });
+  if (touchesSecurity({ title: text })) return make("important", "security");
+  if (DEFECT.test(text)) return make("important", "defect");
+  if (size === "L") return make("important", "big");
+  const w = words(text);
+  const stuck = new Set(["failed", "partial", "deferred-quota", "needs-approval"]);
+  if (have.tasks.some((t) => stuck.has(t.state) && shares(w, words(t.title)))) return make("important", "board");
+  const open = (have.workList ?? "").split("\n").some((l) => /^\s*(?:[-*]\s*)?(?:⬜|\[ \])/.test(l) && shares(w, words(l)));
+  if (open) return make("important", "work-list");
+  return size === "S" ? make("noise", "small") : make("noise", "new");
+}
+
+/** Whether two word lists share at least two words (one for a one-word text). */
+function shares(a: string[], b: string[]): boolean {
+  if (!a.length || !b.length) return false;
+  const set = new Set(b);
+  return a.filter((x) => set.has(x)).length >= Math.min(2, a.length, b.length);
 }

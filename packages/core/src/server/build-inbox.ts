@@ -5,7 +5,7 @@ import { homedir, setPriority, userInfo } from "node:os";
 import { join } from "node:path";
 import { AGENT_GIT_IDENTITY, searchWeb, webFetchTool, type ModelTurn, type ToolContext } from "@kesher/agent";
 import type { ProviderRegistry } from "@kesher/providers";
-import { FREE_PROVIDERS, RELAY_PROVIDERS, OPENCODE_PROVIDER, inboxModelAllowed, redactLeaks, trainingRiskOf, type InboxBusy } from "@kesher/shared";
+import { FREE_PROVIDERS, leadAlertSettings, RELAY_PROVIDERS, OPENCODE_PROVIDER, inboxModelAllowed, redactLeaks, trainingRiskOf, type InboxBusy } from "@kesher/shared";
 import { DispatchLog, DispatchRuns } from "../dispatch-runs.js";
 import { privacyContext } from "../privacy-guard.js";
 import { UsageLog } from "../usage-log.js";
@@ -302,7 +302,7 @@ export function claudeCode(p: { root: string }): NonNullable<TaskInboxDeps["clau
  *   tasks run on its "gemini" provider), and the chats (OpenCode Go code tasks run in code chats).
  * @returns The inbox (fetching starts when it is on).
  */
-export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel"]; config: KesherConfig; root: string; board: TaskBoard; notifier: Notifier; guard: GpuGuard; registry: ProviderRegistry; freeCloud?: FreeCloudPool; chats?: () => ConversationManager; localChat?: () => string | undefined; watchdog?: WatchdogModel; githubToken?: () => string | undefined; draining?: () => boolean; lowSpace?: () => boolean; lightPaused?: () => string[]; selfWorkDown?: () => boolean; chatCodeChanged?: () => void }): TaskInbox {
+export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel"]; config: KesherConfig; root: string; board: TaskBoard; notifier: Notifier; guard: GpuGuard; registry: ProviderRegistry; freeCloud?: FreeCloudPool; chats?: () => ConversationManager; localChat?: () => string | undefined; watchdog?: WatchdogModel; githubToken?: () => string | undefined; draining?: () => boolean; lowSpace?: () => boolean; forClaude?: (kind: string, text: string) => void; lightPaused?: () => string[]; selfWorkDown?: () => boolean; chatCodeChanged?: () => void }): TaskInbox {
   // The inbox's own fetches and pushes use the GitHub device sign-in's token when there is one (through the
   // environment only, never the remote URL); task programs ("run") never get it.
   const git = runner("git", false, (args) => {
@@ -340,6 +340,7 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
   });
   const inbox = new TaskInbox({
     settings: () => p.config.taskInbox,
+    ...(p.forClaude ? { forClaude: p.forClaude } : {}),
     ...(p.draining ? { draining: p.draining } : {}),
     ...(p.lowSpace ? { lowSpace: p.lowSpace } : {}),
     file: join(p.root, "task-inbox.json"),
@@ -439,7 +440,7 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
  *
  * @returns The loop (the routes read and act on it).
  */
-export function buildAutonomy(p: { config: KesherConfig; root: string; inbox: TaskInbox; notifier: Notifier; registry: ProviderRegistry; freeCloud?: FreeCloudPool; localChat?: () => string | undefined; githubToken?: () => string | undefined; github: { getToken: () => Promise<string | undefined>; connected: boolean }; selfWork?: () => SelfWorkState | undefined; releaseHold?: () => string | undefined }): AutonomyLoop {
+export function buildAutonomy(p: { config: KesherConfig; root: string; inbox: TaskInbox; notifier: Notifier; registry: ProviderRegistry; freeCloud?: FreeCloudPool; localChat?: () => string | undefined; githubToken?: () => string | undefined; forClaude?: (kind: string, text: string) => void; github: { getToken: () => Promise<string | undefined>; connected: boolean }; selfWork?: () => SelfWorkState | undefined; releaseHold?: () => string | undefined }): AutonomyLoop {
   const git = runner("git", false, (args) => {
     const token = NETWORK_GIT.has(args[0] ?? "") ? p.githubToken?.() : undefined;
     return token ? githubTokenEnv(token) : {};
@@ -453,6 +454,7 @@ export function buildAutonomy(p: { config: KesherConfig; root: string; inbox: Ta
     ...(p.selfWork ? { selfWork: p.selfWork } : {}),
     ...(p.releaseHold ? { releaseHold: p.releaseHold } : {}),
     gh: new GitHubApi(() => p.github.getToken(), fetch, () => p.github.connected),
+    ...(p.forClaude ? { alerts: { on: () => leadAlertSettings(p.config.taskInbox.leadAlerts).on, send: p.forClaude } } : {}),
     git,
     ask: async (o) => (await helpers.ask({ ...o, signal: AbortSignal.timeout(90_000), canTrain: false }))?.text,
     notify: (n) => void p.notifier.send({ title: n.title, body: n.body, path: n.path, kind: "code" }).catch(() => undefined),

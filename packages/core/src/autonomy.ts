@@ -22,7 +22,7 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { autonomySettingsOf, isSecurityFile, redactLeaks, type AutonomyPr, type AutonomySettings, type AutonomyView, type InboxCheck, type InboxTaskView, type ReleasePlan } from "@kesher/shared";
+import { autonomySettingsOf, failedRunAlerts, isSecurityFile, redactLeaks, type AutonomyPr, type AutonomySettings, type AutonomyView, type InboxCheck, type InboxTaskView, type ReleasePlan } from "@kesher/shared";
 import { parseReview, reviewPrompt } from "./agent-watch.js";
 import type { Checks, PrInfo } from "./github-pr.js";
 import { checkPaths } from "./inbox-policy.js";
@@ -242,6 +242,8 @@ export interface AutonomyGitHub {
   pr(slug: string, n: number): Promise<PrInfo>;
   checks(slug: string, sha: string): Promise<Checks>;
   failedLogs(slug: string, runId: number, maxPerJob?: number): Promise<string>;
+  /** The latest completed runs on main, newest first (the alert to Claude for a failed build or security check). */
+  recentRuns?(slug: string): Promise<Array<{ id: number; name: string; conclusion: string }>>;
   merge(slug: string, n: number, method?: "squash"): Promise<void>;
   close(slug: string, n: number): Promise<void>;
 }
@@ -250,6 +252,8 @@ export interface AutonomyGitHub {
 export interface AutonomyDeps {
   /** The state file. */
   file: string;
+  /** The alert to Claude (lead-alerts.ts): `on` is the settings switch; `send` puts one message in the lead channel. */
+  alerts?: { on: () => boolean; send: (kind: string, text: string) => void };
   settings: () => Partial<AutonomySettings> | undefined;
   /** The inbox: its tasks, its project folder and paths, and the one CI fix. */
   inbox: {
@@ -388,11 +392,27 @@ export class AutonomyLoop {
       await this.follow(w, s, st);
       this.dailyNote(st);
       await this.watchRelease(w.slug, st);
+      await this.watchRuns(w.slug);
       if (releaseDue(st.mergedSinceRelease, st.lastRelease?.at ?? st.since, s, this.now())) await this.release(w, s, st);
       await this.save();
     } finally {
       this.busy = false;
     }
+  }
+
+  /** GitHub run ids already told to Claude (the first look only records what already failed: no flood after a restart). */
+  private toldRuns?: Set<number>;
+
+  /** Tells Claude once about each failed run on main (a release build or the security check), when the alert is on. */
+  private async watchRuns(slug: string): Promise<void> {
+    const a = this.d.alerts;
+    if (!a || !this.d.gh.recentRuns) return;
+    const runs = await this.d.gh.recentRuns(slug).catch(() => undefined);
+    if (!runs) return;
+    const first = !this.toldRuns;
+    this.toldRuns ??= new Set();
+    const msgs = failedRunAlerts(runs, this.toldRuns);
+    if (!first && a.on()) for (const m of msgs) a.send(m.kind, m.text);
   }
 
   /** Finished work not yet in a PR (inbox tasks and the last self-work run), newest work only. */

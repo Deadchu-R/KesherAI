@@ -11,7 +11,7 @@ import { etagMatches, etagOf, lightTask } from "../inbox-light.js";
 import { validBranchName } from "../task-inbox.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
 import { usageQueryOf } from "../usage-log.js";
-import { inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
+import { inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, LEAD_ALERT_LIMITS, leadAlertSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
 
 /**
  * The task inbox (inbox-runner.ts): the queue, a task's page, Run / Stop / Skip, answers to the PC's "Run this task
@@ -330,6 +330,20 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
           fo[k] = cleanFailoverOrder(k, o[k]);
         }
         cur.failover = { enabled: fo.enabled, moveManual: fo.moveManual, code: cleanFailoverOrder("code", fo.code) as Array<"ghostcli" | "opencode" | "gemini-code" | "antigravity" | "local">, research: cleanFailoverOrder("research", fo.research) as Array<"gemini" | "ghostcli" | "antigravity"> };
+      }
+      // Settings › Task inbox › Alerts to Claude (lead-alerts.ts): on/off, how many failures (X) and the window in minutes.
+      if (b.leadAlerts && typeof b.leadAlerts === "object") {
+        const o = b.leadAlerts as Record<string, unknown>;
+        const la = leadAlertSettings(cur.leadAlerts);
+        if (typeof o.on === "boolean") la.on = o.on;
+        for (const k of ["count", "windowMin"] as const) {
+          if (o[k] === undefined) continue;
+          const n = Number(o[k]);
+          const r = LEAD_ALERT_LIMITS[k];
+          if (!Number.isInteger(n) || n < r.min || n > r.max) throw new Error(`leadAlerts.${k} must be ${r.min}–${r.max}.`);
+          la[k] = n;
+        }
+        cur.leadAlerts = la;
       }
       // Settings › Task inbox › Dispatcher (dispatch-order.ts): on/off and how much it tries executors with few runs (0-1).
       if (b.dispatch && typeof b.dispatch === "object") {

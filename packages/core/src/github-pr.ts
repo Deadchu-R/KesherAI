@@ -92,6 +92,12 @@ export class GitHubApi {
     return { runs, state: checksState(runs) };
   }
 
+  /** The latest completed Actions runs on a branch, newest first (a release build or a security check that failed shows here). */
+  async recentRuns(slug: string, branch = "main"): Promise<Array<{ id: number; name: string; conclusion: string }>> {
+    const data = await this.call<{ workflow_runs?: Array<{ id: number; name?: string; conclusion?: string | null }> }>(`/repos/${slug}/actions/runs?branch=${encodeURIComponent(branch)}&status=completed&per_page=20`);
+    return (data.workflow_runs ?? []).map((w) => ({ id: w.id, name: w.name ?? "", conclusion: w.conclusion ?? "" }));
+  }
+
   /**
    * The end of the log of each failed job in a run (for the model to fix).
    *

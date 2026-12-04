@@ -38,7 +38,9 @@ import {
   type TaskChatAction,
   type TaskChatAnswer,
   type TaskChatAsk,
+  type LeadEstimate,
   type TaskChatLead,
+  leadEstimate,
 } from "@kesher/shared";
 import type { TaskChatDesk } from "./hub-task-chat.js";
 
@@ -138,6 +140,12 @@ export class LeadDesk {
     }
   }
 
+  /** The lead's size and priority guess for a request, from the board and work list read for the duplicate check (no model). */
+  private estimate(text: string, kind: "code" | "research" | "design"): LeadEstimate {
+    const have = this.pack?.input;
+    return leadEstimate(text, kind, { tasks: have?.tasks ?? [], ...(have?.workList ? { workList: have.workList } : {}) });
+  }
+
   /** A proposal that passed the duplicate check says so: it is missing, so add it? */
   private missing(a: TaskChatAnswer, he: boolean): TaskChatAnswer {
     return a.proposal ? { ...a, text: `${he ? "חסר" : "Missing"}: ${a.text}`.replace(/ (?:אשרו|Confirm)\.?$/, he ? " להוסיף? אשרו." : " Add it? Confirm.") } : a;
@@ -155,8 +163,9 @@ export class LeadDesk {
   }
 
   /** A proposal with the routing note: the same confirm card as the task chat's. */
-  private propose(ask: TaskChatAsk, route: LeadRoute, text: string, action: TaskChatAction, worker: string, link: string): TaskChatAnswer {
-    return this.tagged(this.deps.tasks.proposeActions(ask, text, [action]), route, worker, link);
+  private propose(ask: TaskChatAsk, route: LeadRoute, text: string, action: TaskChatAction, worker: string, link: string, estimate?: LeadEstimate): TaskChatAnswer {
+    const a = this.tagged(this.deps.tasks.proposeActions(ask, text, [action]), route, worker, link);
+    return estimate && a.lead ? { ...a, lead: { ...a.lead, estimate } } : a;
   }
 
   /** Kesher Companion: open, update, repair, restart or stop KesherAI (confirmed first). */
@@ -170,14 +179,14 @@ export class LeadDesk {
   /** Research: a Gemini prompt in the queue, which orders it by category. */
   private research(ask: TaskChatAsk, text: string, he: boolean): TaskChatAnswer {
     const topic = text.replace(/^(?:תחקור|חקור|מחקר|תעשה מחקר|הוסף מחקר|תוסיף מחקר|research|investigate|look into|find out how)\s*(?:על|ב|את|about|on|into)?\s*/i, "").trim() || text;
-    return this.propose(ask, "research", he ? "אוסיף הנחיית מחקר לתור של Gemini (מסודר לפי קטגוריות). אשרו." : "I will add a research prompt to the Gemini queue (ordered by category). Confirm.", { op: "research", title: shortTitle(topic, 100), topic: topic.slice(0, 300) }, "Gemini", "#/task-inbox?research");
+    return this.propose(ask, "research", he ? "אוסיף הנחיית מחקר לתור של Gemini (מסודר לפי קטגוריות). אשרו." : "I will add a research prompt to the Gemini queue (ordered by category). Confirm.", { op: "research", title: shortTitle(topic, 100), topic: topic.slice(0, 300) }, "Gemini", "#/task-inbox?research", this.estimate(text, "research"));
   }
 
   /** Design: a design task for the Designs tab (the board's title is at most 160 characters). */
   private design(ask: TaskChatAsk, text: string, he: boolean): TaskChatAnswer {
     const title = leadDesignTitle(text);
     const what = title.replace(/^עיצוב:\s*/, "");
-    return this.propose(ask, "design", he ? "אוסיף משימת עיצוב ללשונית העיצובים. אשרו." : "I will add a design task to the Designs tab. Confirm.", { op: "add", title, goal: designTaskGoal({ screen: shortTitle(what, 80), change: text, refs: "" }), executor: "auto", kind: "design" }, he ? "לשונית העיצובים" : "Designs tab", "#/design");
+    return this.propose(ask, "design", he ? "אוסיף משימת עיצוב ללשונית העיצובים. אשרו." : "I will add a design task to the Designs tab. Confirm.", { op: "add", title, goal: designTaskGoal({ screen: shortTitle(what, 80), change: text, refs: "" }), executor: "auto", kind: "design" }, he ? "לשונית העיצובים" : "Designs tab", "#/design", this.estimate(text, "design"));
   }
 
   /** Code work: a task for the right executor, with only the code route's slice of the context. */
@@ -191,7 +200,7 @@ export class LeadDesk {
     const goal = `${text}${slice ? `\n\nProject context (titles and counts only):\n${slice}` : ""}`;
     const worker = pick.executor === "local" ? (he ? "מודל מקומי" : "Local model") : EXECUTOR_NAMES[pick.executor as keyof typeof EXECUTOR_NAMES] ?? pick.executor;
     const note = pick.claude ? (he ? " Claude Code ירוץ רק אחרי לחיצה על הרצה." : " Claude Code runs only after you press Run.") : "";
-    return this.propose(ask, "code", (he ? `אוסיף משימת קוד (${pick.size}) ל-${worker}.` : `I will add a code task (${pick.size}) for ${worker}.`) + note + (he ? " אשרו." : " Confirm."), { op: "add", title: shortTitle(text, 120), goal, size: pick.size, executor: pick.executor }, worker, "#/task-inbox");
+    return this.propose(ask, "code", (he ? `אוסיף משימת קוד (${pick.size}) ל-${worker}.` : `I will add a code task (${pick.size}) for ${worker}.`) + note + (he ? " אשרו." : " Confirm."), { op: "add", title: shortTitle(text, 120), goal, size: pick.size, executor: pick.executor }, worker, "#/task-inbox", this.estimate(text, "code"));
   }
 
   /** "Where are we": counts and state from the pack, without the model. */

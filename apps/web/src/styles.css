@@ -5617,3 +5617,6 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .dtab-preview { overflow: hidden; }
 .gdesign-scaled { height: 60vh; overflow: hidden; margin-inline: auto; }
 .dtab-notes { white-space: pre-wrap; margin: 0; }
+.lead-estimate { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 0; overflow-wrap: anywhere; min-width: 0; }
+.tinbox-lead-alerts { min-width: 0; overflow-wrap: anywhere; }
+.tinbox-lead-alerts select { max-width: 100%; }

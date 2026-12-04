@@ -30,10 +30,22 @@ Claude to lead: MCP tools on KesherAI's own MCP server (same switch as the other
 - `kesher_lead_reply` (`text`, `replyTo`): posts Claude's answer or status as a "Claude" card in the lead chat.
 Texts are cut and stripped of markup; at most 100 items are kept in `lead-inbox.json`.
 
+## Automatic alerts to Claude
+Settings > Task inbox > "Alerts to Claude" (`taskInbox.leadAlerts`: `on`, `count` X, `windowMin`; off by default, X 3, window 60 min).
+- X failures of one kind inside the window, or the same provider failing X runs in a row, send ONE summary per window and kind: task ids,
+  providers, codes and the last reason. Kinds: provider (quota, limits, outage), ours (privacy guard, path rules), model (no output, tests), other.
+  A stop by the user is never counted. The reason is the classified one, never the raw note.
+- A task failed on 3 different executors with no retry left goes alone (`failed-on-most-providers`).
+- With a GitHub account connected, the autonomy tick (every 5 minutes) tells about a failed run on `main` (release build or security
+  check), once per run; the first look after a start only records what already failed.
+- The channel is read only while Claude is in an active session or a scheduled task checks it (`kesher_lead_inbox`); there is no phone push.
+- The settings use the normal settings route, so they work in remote exactly as on the PC.
+
 ## Phased tasks (also in docs/WORK_LIST.md, category 0a)
 Phase 1 (done above). Phase 2 and on:
-- [S] Lead decides "important new task vs. noise": a size and priority guess shown on the proposal (uses `pickCodeExecutor`, `sizeOfRequest`).
-- [S] A task that failed on most providers goes to the Claude channel by itself (`failed-on-most-providers`), with its id and last failure.
+- ✅ [S] Lead decides "important new task vs. noise": `leadEstimate` (lead-feed.ts; no model) gives size S/M/L and important/noise with the rule that decided (security, fault, big, stuck board task, open work-list line, small, new); the proposal card shows it as chips.
+- ✅ [S] A task that failed on most providers (3 different executors, nothing will run it again) goes to the Claude channel alone (`failed-on-most-providers`, `sendFailedOnMost`), with its id and last failure.
+- ✅ [S] Repeat-failure alerts (`lead-alerts.ts`, kind `failure-summary`): see "Automatic alerts" below.
 - [S] "Task too big" goes to the Claude channel when the code route picks Claude and the quota guard stops it.
 - [M] Daily summary card from the lead (what finished, what waits for Roee), from the same live data.
 - [M] Dedupe against docs/research titles (the index file), not only the research queue.

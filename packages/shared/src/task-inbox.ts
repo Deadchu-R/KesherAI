@@ -637,6 +637,8 @@ export interface InboxTaskView extends InboxTaskSpec {
   modelFallback?: string;
   plan?: Array<{ content: string; status: string }>;
   steps?: number;
+  /** The executors whose runs of this task failed (not by the user), for "failed on most providers"; cleared once it is done. */
+  failedOn?: string[];
   /** Times a failure sent it back to the queue by itself (at most 2). */
   autoRetries?: number;
   /** Why the last run did not succeed (kept when the task goes back to the queue), shown in its box; cleared once it is done. */
@@ -787,6 +789,8 @@ export interface InboxSettings {
   claude?: ClaudeSettings;
   /** When a quota runs out: move waiting tasks to an executor with quota left (absent: FAILOVER_DEFAULTS). */
   failover?: Partial<import("./quota-failover.js").FailoverSettings>;
+  /** Alerts to Claude through the lead channel when failures repeat (lead-alerts.ts; absent: off, 3 failures in 60 minutes). */
+  leadAlerts?: Partial<import("./lead-alerts.js").LeadAlertSettings>;
   /** Hand partial work to the next agent (task-handoff.ts; absent: on). */
   handoff?: boolean;
   /** A change to a screen (apps/web/src pages, components, CSS) opens a design task by itself (design-auto.ts; absent: on). */

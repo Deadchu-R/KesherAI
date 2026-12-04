@@ -5,7 +5,7 @@ import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleRunHours, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
+import { FailureWatch, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleRunHours, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
 import type { AcpAgent, AcpHandlers, AcpPermission } from "./acp.js";
 import { optionFor } from "./acp-chat.js";
 import { changesVersion, checkPaths, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
@@ -567,6 +567,20 @@ export class TaskInbox {
   private readonly userStops = new Set<string>();
   /** Tasks already told to the Claude channel for failing on most providers: one message per task (sendFailedOnMost). */
   private readonly claudeAsked = new Set<string>();
+  /** The recent failed runs, for the "failures repeat" alerts to Claude (lead-alerts.ts). */
+  private readonly alertWatch = new FailureWatch();
+
+  /** {@link rememberFail}, then the alert watch: a run's end feeds the repeat-failure summary when the alert is on. */
+  private rememberFail(t: InboxTaskView, status: InboxStatus, at: number): void {
+    rememberFail(t, status, at);
+    const s = leadAlertSettings(this.d.settings().leadAlerts);
+    if (!s.on || !this.d.forClaude) return;
+    const provider = t.runBy ?? t.executor;
+    if (status === "done") return this.alertWatch.ok(provider);
+    if (status !== "failed" && status !== "partial" && status !== "deferred-quota") return;
+    this.alertWatch.fail({ at, taskId: t.id, provider, ...(t.failure ? { side: t.failure.side, code: t.failure.code } : {}), reason: failureReason(t) });
+    for (const m of this.alertWatch.due(at, s)) this.d.forClaude(m.kind, m.text);
+  }
   private geminiStop?: AbortController;
   /** The OpenCode Go loop (one task at a time) and the stop for its running task. */
   private opencodeRun?: Promise<void>;
@@ -2364,12 +2378,12 @@ export class TaskInbox {
     });
     await this.save();
     this.d.notify(`${endIcon(status)} ${t.id} ${endWord(t, status)}`, endBody(t, status), { path: `#/task-inbox/${t.id}`, kind: runEndKind(t, status), phone: bigTask(t) });
-    rememberFail(t, status, this.now());
+    this.rememberFail(t, status, this.now());
     await this.save();
     await this.retryLater(t);
     // A failed run: when most providers already failed on this task and nothing will run it again, tell Claude
     // (lead-inbox.ts `failed-on-most-providers`), once per task (sendFailedOnMost).
-    if (status === "failed") sendFailedOnMost(t, this.d.forClaude, this.claudeAsked);
+    if (status === "failed" && leadAlertSettings(this.d.settings().leadAlerts).on) sendFailedOnMost(t, this.d.forClaude, this.claudeAsked);
     if (t.status === "deferred-quota") await this.quotaFailover().catch(() => undefined);
   }
 
@@ -2579,7 +2593,7 @@ export class TaskInbox {
     const order = ok ? await this.ghostcliOrder(c, t.model) : [];
     if (!order.length) {
       Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now(), note: ok ? "GhostCLI has no model to offer now (check its key in Settings > Connections)." : `Not sent to GhostCLI: the task's text looks sensitive${relayRuleMark(t, researchQuestion(t), this.d.me)}.` });
-      rememberFail(t, "failed", this.now());
+      this.rememberFail(t, "failed", this.now());
       await this.save();
       return;
     }
@@ -2658,7 +2672,7 @@ export class TaskInbox {
         t.note = relayOk ? "GhostCLI has no model to offer now (check its key in Settings > Connections)." : `Not sent to GhostCLI: the task's text looks sensitive (the privacy scan found something)${relayRuleMark(t, prompt, this.d.me)}.`;
         t.status = "failed";
         t.endedAt = this.now();
-        rememberFail(t, "failed", this.now());
+        this.rememberFail(t, "failed", this.now());
         await this.save();
         return;
       }
@@ -2683,7 +2697,7 @@ export class TaskInbox {
         t.note = !clean ? `Not sent to Gemini code: the task's text looks sensitive (the privacy scan found something)${relayRuleMark(t, prompt, this.d.me)}.` : this.gcode.freeTrainingOk === false ? "Not sent to Gemini code: sending to a service that may train is off (Settings > Task inbox)." : `Not sent to Gemini code: ${safeTrain.why ?? "not safe for a service that may train"}.`;
         t.status = "failed";
         t.endedAt = this.now();
-        rememberFail(t, "failed", this.now());
+        this.rememberFail(t, "failed", this.now());
         await this.save();
         return;
       }
@@ -4221,7 +4235,7 @@ export class TaskInbox {
     delete t.failure;
     this.lines.remove(t.id);
     this.log(t, "run-end", "warning", { requests: t.steps ?? 0 }, "stale state: stop found no process");
-    rememberFail(t, "failed", this.now());
+    this.rememberFail(t, "failed", this.now());
     this.userStops.delete(t.id);
     await this.save();
     return true;
@@ -5086,7 +5100,7 @@ export class TaskInbox {
     await this.save();
     // Handed on: the next agent continues from the partial branch (its own notification says where it went).
     if (next) {
-      rememberFail(t, status, this.now());
+      this.rememberFail(t, status, this.now());
       await this.handOff(t, next, files);
       return;
     }
@@ -5096,7 +5110,7 @@ export class TaskInbox {
     if (t.runBy === "claude") this.d.notify(`${icon} Claude Code ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: endKind(status), phone: true });
     else if (t.runBy === "opencode") this.d.notify(`${icon} OpenCode Go ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: endKind(status), phone: bigTask(t) });
     else if (t.runBy !== "antigravity") this.d.notify(`${icon} ${t.id} ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: runEndKind(t, status), phone: bigTask(t) });
-    rememberFail(t, status, this.now());
+    this.rememberFail(t, status, this.now());
     await this.save();
     await this.retryLater(t);
     if (t.status === "deferred-quota") await this.quotaFailover().catch(() => undefined);
@@ -5324,7 +5338,7 @@ export class TaskInbox {
       t.status = "failed";
       t.endedAt = this.now();
       t.note = `The Gemini chat's diff was refused twice: ${reason}`;
-      rememberFail(t, "failed", this.now());
+      this.rememberFail(t, "failed", this.now());
     }
     await this.save();
     this.d.chatCodeChanged?.();
@@ -5731,9 +5745,39 @@ export function relayRuleMark(t: Parameters<typeof safeForRelay>[0], prompt: str
 
 /** Keeps why a run did not succeed on the task (its box shows it even after it goes back to the queue); a done run clears it. */
 export function rememberFail(t: InboxTaskView, status: InboxStatus, at: number): void {
-  if (status === "done") delete t.lastFail;
-  else t.lastFail = { at, status, note: (t.note ?? "").slice(0, 400) || status };
+  if (status === "done") {
+    delete t.lastFail;
+    delete t.failedOn;
+  } else t.lastFail = { at, status, note: (t.note ?? "").slice(0, 400) || status };
   stampFailure(t, at);
+  // The executors that failed this task (not the user's own stop), for "failed on most providers".
+  const who = t.runBy ?? t.executor;
+  if (status !== "done" && isFailureStatus(status) && t.failure?.side !== "user" && !t.failedOn?.includes(who)) t.failedOn = [...(t.failedOn ?? []), who].slice(-10);
+}
+
+/** How many different executors must fail a task for it to count as "failed on most providers". */
+export const FAILED_ON_MOST = 3;
+
+/** The last failure's reason in one short line for the channel: the classified detail or code, never the raw note (it may hold paths). */
+export function failureReason(t: Pick<InboxTaskView, "failure" | "status">): string {
+  const f = t.failure;
+  return (f ? `${f.code}${f.detail ? ` - ${f.detail}` : ""}` : t.status).slice(0, 140);
+}
+
+/**
+ * A task that failed on most providers (at least {@link FAILED_ON_MOST} different executors) and that nothing will
+ * run again goes to the Claude channel alone, with its id, the executors and the last failure. Once per task.
+ *
+ * @param t - The task after its failed run (and after the automatic retry decision).
+ * @param send - The channel (absent: nothing is sent).
+ * @param asked - The ids already sent (updated here).
+ * @returns Whether a message was sent.
+ */
+export function sendFailedOnMost(t: InboxTaskView, send: ((kind: string, text: string) => void) | undefined, asked: Set<string>): boolean {
+  if (!send || asked.has(t.id) || t.status !== "failed" || t.retryAt || (t.failedOn?.length ?? 0) < FAILED_ON_MOST) return false;
+  asked.add(t.id);
+  send("failed-on-most-providers", `Task ${t.id} "${t.title.slice(0, 80)}" failed on ${t.failedOn!.length} executors (${t.failedOn!.join(", ")}) and nothing will run it again. Last: ${failureReason(t)}`);
+  return true;
 }
 
 /**

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CLAUDE_DEFAULTS, cleanFailoverOrder, FAILOVER_DEFAULTS, type FailoverTarget, GEMINI_CHAT_DEFAULTS, GEMINI_CODE_DEFAULTS, GHOSTCLI_DEFAULTS, OPENCODE_DEFAULTS, OPENCODE_MONTHLY_REQUESTS, opencodeModelName, type InboxState } from "@kesher/shared";
+import { CLAUDE_DEFAULTS, leadAlertSettings, cleanFailoverOrder, FAILOVER_DEFAULTS, type FailoverTarget, GEMINI_CHAT_DEFAULTS, GEMINI_CODE_DEFAULTS, GHOSTCLI_DEFAULTS, OPENCODE_DEFAULTS, OPENCODE_MONTHLY_REQUESTS, opencodeModelName, type InboxState } from "@kesher/shared";
 import { ClaudeQuotaLine, claudeWhen } from "../ClaudeCodeCard";
 import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
@@ -294,6 +294,37 @@ const TARGET_NAME: Record<FailoverTarget, () => string> = {
  *
  * @param p - The inbox's state and the settings writer.
  */
+/**
+ * "Alerts to Claude" (lead-alerts.ts): when failures repeat, one summary goes into the lead channel. Off by default.
+ * The settings travel through the same route in remote as on the PC; the note says when Claude reads the channel.
+ */
+function LeadAlertsCard({ s, put }: { s: InboxState; put: (body: Record<string, unknown>) => void }) {
+  const a = leadAlertSettings(s.settings.leadAlerts);
+  const set = (v: Record<string, unknown>) => put({ leadAlerts: v });
+  const pick = (key: "count" | "windowMin", value: number, options: number[], unit: (n: number) => string) => (
+    <select value={value} disabled={!a.on} aria-label={key === "count" ? L("כמות כשלונות", "Number of failures") : L("חלון בדקות", "Window in minutes")} onChange={(e) => set({ [key]: Number(e.target.value) })}>
+      {[...new Set([...options, value])].sort((x, y) => x - y).map((n) => <option key={n} value={n}>{unit(n)}</option>)}
+    </select>
+  );
+  return (
+    <div className="stack tinbox-lead-alerts">
+      <div className="row">
+        <h3 className="grow">🔔 {L("התראות ל-Claude", "Alerts to Claude")}</h3>
+        <label className="row small"><input type="checkbox" role="switch" checked={a.on} onChange={(e) => set({ on: e.target.checked })} /> {L("פעיל", "On")}</label>
+      </div>
+      <p className="small muted" dir="auto">{L("כשמשימות נכשלות שוב ושוב, נשלחת הודעה אחת מסכמת לערוץ המנהל: מזהי המשימות, הספק וסיבת הכישלון האחרון, עם הפרדה בין מגבלה של הספק, שומר הפרטיות שלנו ומודל שלא החזיר כלום. משימה שנכשלה אצל רוב הספקים נשלחת לבד, וגם בנייה או בדיקת אבטחה שנכשלו ב-GitHub (אם חשבון מחובר).", "When tasks keep failing, ONE summary goes to the lead channel: the task ids, the provider and the last failure reason, telling apart a provider's limit, our own privacy guard and a model that returned nothing. A task that failed on most providers is sent alone, and so is a failed release build or security check on GitHub (when an account is connected).")}</p>
+      <div className="row small">
+        <span>{L("התראה אחרי", "Alert after")}</span>
+        {pick("count", a.count, [2, 3, 5, 8, 10], (n) => L(`${n} כשלונות`, `${n} failures`))}
+        <span>{L("בתוך", "within")}</span>
+        {pick("windowMin", a.windowMin, [15, 30, 60, 120, 360], (n) => (n >= 60 && n % 60 === 0 ? L(`${n / 60} שעות`, `${n / 60} h`) : L(`${n} דק׳`, `${n} min`)))}
+        <span>{L("או אותו ספק כך ברצף.", "or the same provider in a row.")}</span>
+      </div>
+      <p className="small muted" dir="auto">{L("הערוץ נקרא רק כש-Claude בשיחה פעילה או כשמשימה מתוזמנת בודקת אותו; אין בו התראת דחיפה לטלפון.", "The channel is read only while Claude is in an active session or a scheduled task checks it; it does not send a phone push.")}</p>
+    </div>
+  );
+}
+
 function FailoverSettingsCard({ s, put }: { s: InboxState; put: (body: Record<string, unknown>) => void }) {
   const f = { ...FAILOVER_DEFAULTS, ...s.settings.failover };
   const set = (v: Record<string, unknown>) => put({ failover: v });
@@ -440,6 +471,7 @@ export function TaskInboxSection() {
       <DispatcherCard s={s} put={put} />
       <GeminiReaderCard />
       <FailoverSettingsCard s={s} put={put} />
+      <LeadAlertsCard s={s} put={put} />
 
       <h3>{L("מבצע לכל סוג משימה", "Who does each kind of task")}</h3>
       <div className="small stack">

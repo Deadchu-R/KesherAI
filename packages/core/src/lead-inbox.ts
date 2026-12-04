@@ -10,10 +10,10 @@ import { readFile, writeFile } from "node:fs/promises";
 import { plainShort } from "@kesher/shared";
 
 /** Why the lead chat wrote to Claude. */
-export type LeadForClaudeKind = "question" | "decision" | "task-too-big" | "failed-on-most-providers";
+export type LeadForClaudeKind = "question" | "decision" | "task-too-big" | "failed-on-most-providers" | "failure-summary";
 
 /** The kinds, for checking input. */
-export const LEAD_FOR_CLAUDE_KINDS: readonly LeadForClaudeKind[] = ["question", "decision", "task-too-big", "failed-on-most-providers"];
+export const LEAD_FOR_CLAUDE_KINDS: readonly LeadForClaudeKind[] = ["question", "decision", "task-too-big", "failed-on-most-providers", "failure-summary"];
 
 /** One item of the channel: either for Claude (`from: "lead"`) or Claude's answer (`from: "claude"`). */
 export interface LeadMessage {

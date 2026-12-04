@@ -41,6 +41,7 @@ test("research: a confirm card first, then the prompt joins the queue, and Undo 
   assert.equal(a.lead?.worker, "Gemini");
   assert.deepEqual(s.did, [], "nothing before Apply");
   assert.equal(a.proposal?.actions[0]?.op, "research");
+  assert.deepEqual(a.lead?.estimate, { size: "M", priority: "noise", why: "new" }, "the proposal carries the lead's size and priority guess");
   const r = await s.ask("apply", { proposalId: a.proposal!.id });
   assert.deepEqual([r.kind, r.done], ["applied", 1]);
   assert.deepEqual(s.did, ["research:איך Photoshop עושה בחירת נושא"]);

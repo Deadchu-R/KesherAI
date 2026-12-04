@@ -12,7 +12,7 @@
  * Works the same on a 390 px phone and over remote (the phone app talks to the PC through the server).
  */
 import { useEffect, useId, useRef, useState } from "react";
-import type { InboxState, InboxTaskView, TaskChatAnswer, TaskChatLead, TaskChatLogRow, TaskChatProposal } from "@kesher/shared";
+import type { InboxState, LeadEstimateWhy, InboxTaskView, TaskChatAnswer, TaskChatLead, TaskChatLogRow, TaskChatProposal } from "@kesher/shared";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
@@ -20,6 +20,17 @@ import { actionText, executorName, pausingGames, scoreText, whyRows, type Dispat
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const isHe = () => getLocale() === "he";
+
+/** The words of the lead's priority guess (the rule that decided it), Hebrew or English. */
+const ESTIMATE_WHY: Record<LeadEstimateWhy, () => string> = {
+  security: () => L("נוגע באבטחה", "touches security"),
+  defect: () => L("תקלה שמפריעה עכשיו", "a fault that gets in the way now"),
+  big: () => L("עבודה גדולה", "big work"),
+  board: () => L("קשור למשימה תקועה בלוח", "related to a stuck task on the board"),
+  "work-list": () => L("קשור לשורה פתוחה ברשימת העבודה", "related to an open work-list line"),
+  small: () => L("קטן וקוסמטי", "small and cosmetic"),
+  new: () => L("בקשה חדשה שלא ברשימה", "a new request that is not on the list"),
+};
 
 /** Settings changes, as the page sends them (PUT /api/task-inbox/settings). */
 type Put = (body: Record<string, unknown>) => void;
@@ -241,6 +252,13 @@ export function DispatchChat({ s, onClose, onChanged, lead = false, local }: { s
               <p className="small muted lead-worker">
                 🧭 {L("נשלח אל", "Sent to")}: <b dir="auto">{l.lead.worker}</b>
                 {l.lead.link && <> · <a href={l.lead.link}>{L("פתח", "Open")}</a></>}
+              </p>
+            )}
+            {l.lead?.estimate && (
+              <p className="small lead-estimate" data-priority={l.lead.estimate.priority}>
+                <span className="tinbox-chip">{L("גודל", "Size")} {l.lead.estimate.size}</span>{" "}
+                <span className={`tinbox-chip ${l.lead.estimate.priority === "important" ? "warn" : ""}`}>{l.lead.estimate.priority === "important" ? L("חשוב", "Important") : L("רעש", "Noise")}</span>{" "}
+                <span className="muted">{ESTIMATE_WHY[l.lead.estimate.why]()}</span>
               </p>
             )}
             {l.log && (

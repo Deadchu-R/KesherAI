@@ -366,6 +366,10 @@ export const KesherConfigSchema = z.object({
           research: z.array(z.enum(["gemini", "ghostcli", "antigravity"])).max(3).optional(),
         })
         .optional(),
+      // Alerts to Claude through the lead channel when failures repeat (lead-alerts.ts): off unless turned on.
+      leadAlerts: z
+        .object({ on: z.boolean().optional(), count: z.number().int().min(2).max(20).optional(), windowMin: z.number().int().min(5).max(1440).optional() })
+        .optional(),
       // Hand partial work to the next agent (task-handoff.ts): on unless turned off.
       handoff: z.boolean().optional(),
       // A screen change opens a design task by itself (design-auto.ts): on unless turned off.
