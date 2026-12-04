@@ -7,10 +7,12 @@ import { connectorTools } from "../mcp-connector-tools.js";
 import { travelMcpTools } from "../mcp-travel-tools.js";
 import { userOnlyApproval } from "../hub-approvals.js";
 import type { FastifyInstance } from "fastify";
-import { branding } from "@kesher/shared";
+import { branding, getMcpBus } from "@kesher/shared";
+import type { McpTool } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { modelTurnFor } from "../conversations.js";
 import { speechTools } from "../speech-tools.js";
+import { browserTools } from "../browser-bridge.js";
 
 /**
  * KesherAI as an MCP server, so other AI apps (Claude Code, Claude Desktop,
@@ -58,9 +60,162 @@ export function summarizeEvents(events: Ev[], since: number, pending: Set<string
   return lines.join("\n").trim();
 }
 
-/** All the server's tools: its own, the travel searches (read-only), then the Claude connector's task tools (the same desk and opt-in as the hub's). */
+/**
+ * Adapts an internal AgentTool to the MCP Tool shape used by this server.
+ * Approval, gating and preview stay the agent loop's job; the MCP surface
+ * here is read/call only, so we run the tool directly with a minimal context.
+ */
+function agentToolAsMcp(t: import("@kesher/agent").AgentTool, s: KesherServices): Tool {
+  return {
+    name: t.spec.name,
+    description: t.spec.description,
+    inputSchema: t.spec.inputSchema as Record<string, unknown>,
+    async run(args, signal) {
+      const ctx = {
+        signal,
+        workspace: undefined,
+        extraRoots: [],
+        config: s.config,
+        paths: s.paths,
+      } as never;
+      const out = await t.run(args, ctx);
+      const content: Array<{ type: "text"; text: string } | { type: "image"; data: string; mimeType: string }> = [];
+      if (typeof out.output === "string" && out.output) content.push({ type: "text", text: out.output });
+      if (Array.isArray(out.images)) {
+        for (const img of out.images) {
+          if (img && typeof img.data === "string" && typeof img.mimeType === "string") {
+            content.push({ type: "image", data: img.data, mimeType: img.mimeType });
+          }
+        }
+      }
+      if (!content.length) content.push({ type: "text", text: "(no output)" });
+      return content;
+    },
+  };
+}
+
+/** Browser tools exposed via MCP (read-only snapshot + click/type subset). */
+function browserMcpTools(s: KesherServices): Tool[] {
+  const bridge = s.browser;
+  if (!bridge) return [];
+  const all = browserTools(bridge);
+  const allowed = new Set([
+    "browser_read",
+    "browser_snapshot",
+    "browser_screenshot",
+    "browser_tabs",
+    "browser_open",
+    "browser_click",
+    "browser_type",
+    "browser_navigate",
+    "browser_wait",
+    "browser_console",
+    "browser_network",
+  ]);
+  return all.filter((t) => allowed.has(t.spec.name)).map((t) => agentToolAsMcp(t, s));
+}
+
+/** PC Health disk-manager tools exposed via MCP (index status, browse, recs). Calls the disk-index module directly instead of going through HTTP. */
+function pcHealthMcpTools(s: KesherServices): Tool[] {
+  const text = (t: string) => [{ type: "text" as const, text: t }];
+  let indexPromise: Promise<import("../disk-index.js").DiskIndex | undefined> | undefined;
+  const getIndex = () =>
+    (indexPromise ??= import("../disk-index.js")
+      .then(async (m) => m.loadIndex(s.paths.root))
+      .catch(() => undefined));
+  return [
+    {
+      name: "pc_health_disk_index",
+      description: "PC Health disk index status: when it last finished, how many entries and bytes it covers.",
+      inputSchema: { type: "object", properties: {} },
+      annotations: { readOnlyHint: true },
+      async run() {
+        const idx = await getIndex();
+        if (!idx) return text("The drive has not been indexed yet.");
+        return text(JSON.stringify({ at: idx.at, ms: idx.ms, root: idx.root, entries: idx.entries, bytes: idx.tree.b }, null, 2));
+      },
+    },
+    {
+      name: "pc_health_disk_browse",
+      description: "Browse a folder from the PC Health disk index. Give path (default: drive root). Returns entries with size and kind.",
+      inputSchema: { type: "object", properties: { path: { type: "string", description: "Folder path to browse." } } },
+      annotations: { readOnlyHint: true },
+      async run(args: Record<string, unknown>) {
+        const idx = await getIndex();
+        if (!idx) throw new Error("The drive has not been indexed yet.");
+        const { browse } = await import("../disk-index.js");
+        const { diskEnv } = await import("../disk-rules.js");
+        const e = diskEnv();
+        const path = typeof args.path === "string" ? args.path : undefined;
+        const b = browse(idx, path, e);
+        if (!b) throw new Error("That folder is not in the index (too small, or not scanned).");
+        return text(JSON.stringify(b, null, 2));
+      },
+    },
+    {
+      name: "pc_health_disk_recs",
+      description: "PC Health disk cleanup recommendations: safe, check and admin buckets with byte totals.",
+      inputSchema: { type: "object", properties: {} },
+      annotations: { readOnlyHint: true },
+      async run() {
+        const idx = await getIndex();
+        if (!idx) return text("The drive has not been indexed yet.");
+        const { recommend, diskEnv } = await import("../disk-rules.js");
+        const e = diskEnv();
+        const list = recommend(idx, e);
+        const sum = (r: string, admin?: boolean) =>
+          list.filter((x) => x.risk === r && x.action !== "advice" && (admin === undefined || x.admin === admin)).reduce((t, x) => t + x.bytes, 0);
+        return text(JSON.stringify({ recs: list, totals: { safe: sum("safe"), safeNeedsAdmin: sum("safe", true), check: sum("check") } }, null, 2));
+      },
+    },
+  ];
+}
+
+/** Research Library (knowledge bases) tools exposed via MCP. */
+function researchLibraryMcpTools(s: KesherServices): Tool[] {
+  const text = (t: string) => [{ type: "text" as const, text: t }];
+  return [
+    {
+      name: "research_library_list",
+      description: "List the user's KesherAI knowledge bases (Research Library): name, folders, URLs and creation date.",
+      inputSchema: { type: "object", properties: {} },
+      annotations: { readOnlyHint: true },
+      async run() {
+        const list = await s.knowledge.list();
+        if (!list.length) return text("No knowledge bases yet (KesherAI → Knowledge).");
+        return text(list.map((b) => `${b.name} — ${b.folders.length} folders, ${b.urls.length} URLs, created ${b.createdAt.slice(0, 10)}`).join("\n"));
+      },
+    },
+    {
+      name: "research_library_search",
+      description: "Search the user's KesherAI knowledge bases (Research Library). Returns passages with source and page; cite them.",
+      inputSchema: { type: "object", properties: { query: { type: "string" }, base: { type: "string", description: "A knowledge base name; leave out for all." } }, required: ["query"] },
+      annotations: { readOnlyHint: true },
+      async run(args: Record<string, unknown>) {
+        const q = String(args.query ?? "").trim();
+        if (!q) throw new Error("Give a query.");
+        const hits = await s.knowledge.search(q, typeof args.base === "string" ? args.base : undefined);
+        if (!hits.length) return text("Nothing found.");
+        return text(hits.map((h, i) => `[${i + 1}] ${h.source}${/^https?:/.test(h.source) ? "" : `, p. ${h.page}`} (${h.base})\n${h.text}`).join("\n\n"));
+      },
+    },
+  ];
+}
+
+/** All the server's tools: its own, Browser, PC Health, Research Library, travel, then the Claude connector's task tools. Also registers them on the in-process MCP bus. */
 function toolsOf(s: KesherServices): Tool[] {
-  return [...ownTools(s), ...travelMcpTools(s.conversations.travelSearchTools()), ...connectorTools(s.hub ? (q) => s.hub!.askConnector(q) : undefined, s.leadInbox && s.hub ? { inbox: s.leadInbox, allowed: () => s.hub!.connectorOn() } : undefined)];
+  const all = [
+    ...ownTools(s),
+    ...browserMcpTools(s),
+    ...pcHealthMcpTools(s),
+    ...researchLibraryMcpTools(s),
+    ...travelMcpTools(s.conversations.travelSearchTools()),
+    ...connectorTools(s.hub ? (q) => s.hub!.askConnector(q) : undefined, s.leadInbox && s.hub ? { inbox: s.leadInbox, allowed: () => s.hub!.connectorOn() } : undefined),
+  ];
+  const bus = getMcpBus();
+  const asMcp: McpTool[] = all.map((t) => ({ spec: { name: t.name, description: t.description, inputSchema: t.inputSchema, annotations: t.annotations }, run: (args, signal) => t.run(args, signal) }));
+  bus.register({ id: "kesher-mcp-server", tools: () => asMcp });
+  return all;
 }
 
 function ownTools(s: KesherServices): Tool[] {

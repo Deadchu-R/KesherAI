@@ -101,3 +101,5 @@ export * from "./claude-status.js";
 export * from "./overlay-state.js";
 export * from "./lead-chat.js";
 export * from "./lead-feed.js";
+export * from "./mcp-bus.interface.js";
+export * from "./mcp-bus.js";
