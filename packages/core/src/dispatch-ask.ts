@@ -18,6 +18,12 @@ import { askJson } from "./ask-json.js";
 export const TIE_MARGIN = 0.05;
 /** The most time one decision may take (all its model calls together). */
 export const ASK_BUDGET_MS = 3000;
+/**
+ * The most time a reason written after the decision may take ({@link DispatchAskDeps.reasonLater}). Measured on the
+ * PC (29.11, Qwen3.5 2B, 4 threads) a decision's p95 was 3.9 s, over {@link ASK_BUDGET_MS}, so a clear win no longer
+ * waits for its reason: the pick is made at once and the line is filled in when it comes, within this time.
+ */
+export const REASON_LATER_MS = 15000;
 /** The most characters of a reason line kept. */
 const REASON_MAX = 140;
 /** The most characters of a task's text shown to the model. */
@@ -41,6 +47,13 @@ export interface DispatchAskDeps {
   paused: () => Promise<boolean>;
   /** The time one decision may take (default {@link ASK_BUDGET_MS}). */
   budgetMs?: number;
+  /**
+   * A clear win (no tie to break) does not wait for its reason: {@link DispatchDecision.later} brings it after the
+   * decision, with its own budget. Off (default, the measure route): the reason is asked within the decision's budget.
+   */
+  reasonLater?: boolean;
+  /** The time a reason written later may take (default {@link REASON_LATER_MS}). */
+  laterBudgetMs?: number;
   /** The clock (ms), for tests. */
   now?: () => number;
 }
@@ -61,7 +74,12 @@ export interface DispatchDecision {
   executor?: DispatchPick["executor"];
   /** The model's one-line reason; undefined: the scorer's own reason stands. */
   reason?: DispatchText;
-  /** Which of the three jobs the model did. */
+  /**
+   * With {@link DispatchAskDeps.reasonLater} on a clear win: the model's reason, asked after the decision. It never
+   * rejects; undefined when the model failed or ran out of {@link REASON_LATER_MS} (the scorer's own reason stands).
+   */
+  later?: Promise<DispatchText | undefined>;
+  /** Which of the three jobs the model did (`reason` is false while the reason is still to come in `later`). */
   did: { classified: boolean; tieBreak: boolean; reason: boolean };
   /** Why the model was not (fully) used: no model, a busy PC, or a failed/slow/bad answer. */
   fellBack?: "off" | "paused" | "failed";
@@ -141,9 +159,13 @@ export class DispatchAsk {
       const [first, second] = ranking.picks;
       let executor: DispatchPick["executor"] | undefined;
       let reason: DispatchText | undefined;
-      if (first && !ctl.signal.aborted) {
-        const tie = second && first.score > 0 && second.score >= first.score * (1 - TIE_MARGIN);
-        const names = tie ? [first.executor, second.executor] : [first.executor];
+      let later: Promise<DispatchText | undefined> | undefined;
+      const tie = !!first && !!second && first.score > 0 && second.score >= first.score * (1 - TIE_MARGIN);
+      if (first && !tie && this.deps.reasonLater) {
+        // A clear win: the pick is the scorer's either way, so only the line waits for the model, after the decision.
+        later = this.reasonLater(ask, task, cls, ranking);
+      } else if (first && !ctl.signal.aborted) {
+        const names = tie && second ? [first.executor, second.executor] : [first.executor];
         const schema = { type: "object", properties: { ...(tie ? { pick: { enum: names } } : {}), ...REASON_PROPS }, required: [...(tie ? ["pick"] : []), "he", "en"], additionalProperties: false };
         const lines = ranking.picks.slice(0, 2).map((p) => `- ${p.executor}: score ${p.score.toFixed(2)}; ${p.reason.en}`).join("\n");
         const user = `${taskText(task)}\nClass: ${cls}\nAllowed executors (best first):\n${lines}\n${tie ? "Pick one of them." : `Explain why ${first.executor} was chosen.`}`;
@@ -159,7 +181,24 @@ export class DispatchAsk {
           did.reason = !!reason;
         } else failed = true;
       }
-      return done({ cls, ranking, ...(executor ? { executor } : {}), ...(reason ? { reason } : {}), did, ...(failed ? { fellBack: "failed" as const } : {}) });
+      return done({ cls, ranking, ...(executor ? { executor } : {}), ...(reason ? { reason } : {}), ...(later ? { later } : {}), did, ...(failed ? { fellBack: "failed" as const } : {}) });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /** The reason for a clear win, asked after the decision within its own budget; never rejects. */
+  private async reasonLater(ask: AskJson, task: AskTask, cls: TaskClass, ranking: DispatchRanking): Promise<DispatchText | undefined> {
+    const first = ranking.picks[0];
+    if (!first) return undefined;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), this.deps.laterBudgetMs ?? REASON_LATER_MS);
+    (timer as { unref?: () => void }).unref?.();
+    try {
+      const schema = { type: "object", properties: { ...REASON_PROPS }, required: ["he", "en"], additionalProperties: false };
+      const user = `${taskText(task)}\nClass: ${cls}\nAllowed executors (best first):\n- ${first.executor}: score ${first.score.toFixed(2)}; ${first.reason.en}\nExplain why ${first.executor} was chosen.`;
+      const o = await this.call(ask, REASON_SYSTEM, user, schema, ctl.signal).catch(() => undefined);
+      return o ? reasonOf(o) : undefined;
     } finally {
       clearTimeout(timer);
     }

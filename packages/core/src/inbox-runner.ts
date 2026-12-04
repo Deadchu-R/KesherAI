@@ -1382,8 +1382,14 @@ export class TaskInbox {
     const chosen = byModel ?? (!top || (kept && kept.score >= top.score) ? kept ?? { executor: routed, score: 0, reason: { he: "", en: "no executor may take it now; the routing table's pick waits" } } : top);
     const to = chosen.executor as Exclude<InboxTaskSpec["executor"], "auto">;
     // The model's reason only describes the executor it was shown as the scorer's pick or its own tie-break choice.
-    const why = dec?.reason && (byModel || chosen === top) ? dec.reason : undefined;
-    void this.d.dispatchLog?.append({ at: this.now(), what: "assign", id: spec.id, executor: to, score: chosen.score, reason: why?.en ?? chosen.reason.en, ...(why ? { reasonHe: why.he } : {}), excluded: r.excluded });
+    const fits = !!byModel || chosen === top;
+    const at = this.now();
+    const write = (why: DispatchText | undefined): void =>
+      void this.d.dispatchLog?.append({ at, what: "assign", id: spec.id, executor: to, score: chosen.score, reason: why?.en ?? chosen.reason.en, ...(why ? { reasonHe: why.he } : {}), excluded: r.excluded });
+    // A clear win's reason comes after the decision (the task does not wait for it): its row is written then, with the
+    // decision's time, or with the scorer's own reason when the model failed or ran out of time.
+    if (dec?.later) void dec.later.then((w) => write(fits ? w : undefined));
+    else write(fits ? dec?.reason : undefined);
     return to;
   }
 
@@ -1392,7 +1398,7 @@ export class TaskInbox {
     const m = this.d.dispatchModel;
     if (!m) return undefined;
     const ask = await m.ask(model, this.dc.threads).catch(() => undefined);
-    return ask ? new DispatchAsk({ ask, paused: () => this.busyNow(), now: () => Date.now() }) : undefined;
+    return ask ? new DispatchAsk({ ask, paused: () => this.busyNow(), now: () => Date.now(), reasonLater: true }) : undefined;
   }
 
   /**

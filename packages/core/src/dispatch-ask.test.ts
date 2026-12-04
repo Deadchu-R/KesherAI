@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DispatchPick, DispatchRanking, TaskClass } from "@kesher/shared";
-import { ASK_BUDGET_MS, DispatchAsk, measureDispatch } from "./dispatch-ask.js";
+import { ASK_BUDGET_MS, DispatchAsk, REASON_LATER_MS, measureDispatch } from "./dispatch-ask.js";
 import type { AskJson } from "./tool-router.js";
 
 const pick = (executor: DispatchPick["executor"], score: number): DispatchPick => ({ executor, score, rate: score, runs: 3, reason: { he: "סיבה", en: `scorer: ${executor}` } });
@@ -136,4 +136,34 @@ test("measure: 10 samples, p50/p95, parsed count, peak memory", async () => {
   assert.equal(bad.parsed, 0);
   assert.equal(bad.withinBudget, 0);
   assert.equal("peakRssMb" in bad, false);
+});
+
+test("reasonLater: a clear win is decided at once, its reason comes after within its own budget", async () => {
+  const f = fake({ delayMs: 120 });
+  const t0 = Date.now();
+  const d = await new DispatchAsk({ ask: f.ask, paused: free, reasonLater: true, budgetMs: 40 }).decide({ title: "t" }, "fix", (c) => ranking(c, pick("ghostcli", 1), pick("opencode", 0.5)));
+  assert.ok(Date.now() - t0 < 100, "the decision does not wait for the reason");
+  assert.equal(d.reason, undefined);
+  assert.equal(d.did.reason, false);
+  assert.equal(d.fellBack, undefined);
+  assert.deepEqual(await d.later, { he: "הסבר קצר", en: "short explanation" });
+  assert.equal(REASON_LATER_MS, 15000);
+});
+
+test("reasonLater: a tie is still broken within the decision; a slow later reason ends at its budget", async () => {
+  const f = fake({ pick: "opencode" });
+  const d = await new DispatchAsk({ ask: f.ask, paused: free, reasonLater: true }).decide({ title: "t" }, "fix", (c) => ranking(c, pick("ghostcli", 1), pick("opencode", 1)));
+  assert.equal(d.executor, "opencode");
+  assert.equal(d.later, undefined);
+  assert.ok(d.reason);
+  const slow: AskJson = () => new Promise((r) => setTimeout(() => r("{\"he\":\"א\",\"en\":\"a\"}"), 400).unref?.());
+  const t0 = Date.now();
+  const e = await new DispatchAsk({ ask: slow, paused: free, reasonLater: true, laterBudgetMs: 40 }).decide({ title: "t" }, "fix", (c) => ranking(c, pick("ghostcli", 1)));
+  assert.equal(await e.later, undefined);
+  assert.ok(Date.now() - t0 < 300);
+  // Paused (a game): nothing is asked, now or later.
+  const g = fake({});
+  const p = await new DispatchAsk({ ask: g.ask, paused: async () => true, reasonLater: true }).decide({ title: "t" }, "fix", (c) => ranking(c, pick("ghostcli", 1)));
+  assert.equal(p.later, undefined);
+  assert.equal(g.calls.length, 0);
 });
