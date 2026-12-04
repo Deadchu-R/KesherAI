@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { appendFile, mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
-import { agentChatLetter, agentLetters, AGENT_LIMITS, classifyCategory, findLeaks, isTaskCategory, looksFakeKey, manualBatchPrompt, parseLeaseEvents, pullUrl, randomB64url, researchKey, scheduleBatchPullPrompt, schedulePrompt, schedulePullPrompt, type AgentPromptItem, type LeaseEvent, type ResearchOutbox, type ResearchSubmission, type TaskCategory } from "@kesher/shared";
+import { agentChatLetter, agentLetters, AGENT_LIMITS, classifyCategory, findLeaks, GEMINI_SCHEDULE_CAP, isTaskCategory, looksFakeKey, manualBatchPrompt, parseLeaseEvents, pullUrl, randomB64url, researchKey, scheduleBatchPullPrompt, scheduleCapError, schedulePrompt, schedulePullPrompt, type AgentPromptItem, type LeaseEvent, type ResearchOutbox, type ResearchSubmission, type TaskCategory } from "@kesher/shared";
 import { agentDesigns, agentReports } from "./gemini-agent-chats.js";
 import { answeredIds, closeInQueue, requestForReport } from "./research-close.js";
 import { agentSlots, applyLeaseEvents, buildOutbox, cleanQueue, itemState, queueAct, queueOrder, QUEUE_DEFAULTS, type AgentSlot, type QueueAction, type QueueItemState, type QueueSaved, type WaitingPrompt } from "./research-queue.js";
@@ -1197,6 +1197,8 @@ export interface AgentQueueView {
   prompts: Array<{ agent: string; prompt?: string; manual: string; batch?: string; manualBatch: string }>;
   /** Whether this PC knows the Gemini connector's address (else the tab asks to paste it, or to make a new one). */
   addressKnown: boolean;
+  /** The Gemini scheduled actions active now and the app's cap (the card shows X / 10; creations past it are blocked). */
+  schedules: { active: number; cap: number };
   /** "Fill the research queue by itself" (research-refill.ts): on, new prompts today of the daily cap, the next check. */
   refill: { on: boolean; addedToday: number; dailyCap: number; low: number; fill: number; nextAt: number };
 }
@@ -2344,9 +2346,16 @@ export class GeminiReader {
     const rule = outputRuleFrom(await readFile(join(dirname(lay.log), "GEMINI_RESEARCH_PROMPTS.md"), "utf8").catch(() => "")) || DEFAULT_OUTPUT_RULE;
     const text = buildBatchPrompt(items, { prefix: this.saved.settings.prefix, context: KESHER_CONTEXT, rule: rule.slice(0, 3000) });
     const at = this.now();
+    const out = typeof input.time === "string" ? withSchedule(text, input.time) : text;
+    // "Copy with schedule" makes one more Gemini scheduled action: past the app's cap it is blocked (a warning the
+    // user sees), an invalid time stays a plain batch exactly as before.
+    if (out !== text) {
+      const err = scheduleCapError(await this.activeSchedules(), 1);
+      if (err) throw new Error(err);
+    }
     for (const i of items) this.saved.requests[String(i.id)]!.batchAt = at;
     await this.save();
-    return { prompt: typeof input.time === "string" ? withSchedule(text, input.time) : text, ids: items.map((i) => i.id) };
+    return { prompt: out, ids: items.map((i) => i.id) };
   }
 
   /**
@@ -2365,6 +2374,20 @@ export class GeminiReader {
 
   private queueState(): QueueSaved {
     return this.saved.queue ?? cleanQueue(QUEUE_DEFAULTS);
+  }
+
+  /**
+   * How many Gemini scheduled actions are active now, as KesherAI can see them: the agents' recurring ones (while
+   * they are on) plus every prompt waiting for its scheduled run. The app allows at most {@link GEMINI_SCHEDULE_CAP}
+   * at once, so a creation past the cap is blocked ({@link scheduleCapError}).
+   *
+   * @returns The count.
+   */
+  private async activeSchedules(): Promise<number> {
+    const chats = await this.chatRecords();
+    const q = this.queueState();
+    const scheduled = Object.values(this.saved.requests).filter((r) => this.statusOf(r, chats) === "scheduled").length;
+    return (q.on ? q.agents : 0) + scheduled;
   }
 
   private refillState(): RefillState {
@@ -2488,6 +2511,7 @@ export class GeminiReader {
         return { agent, ...(url ? { prompt: schedulePullPrompt(agent, url), batch: scheduleBatchPullPrompt(agent, url) } : {}), manual: schedulePrompt(agent), manualBatch: manualBatchPrompt(agent) };
       }),
       addressKnown: !!this.saved.agentAddress,
+        schedules: { active: await this.activeSchedules(), cap: GEMINI_SCHEDULE_CAP },
       refill: (() => {
         const r = this.refillState();
         return { on: r.on, addedToday: r.day === dayOf(now) ? r.addedToday : 0, dailyCap: REFILL.dailyCap, low: REFILL.low, fill: REFILL.fill, nextAt: (r.lastCheckAt ?? now) + (r.lastCheckAt === undefined ? 0 : REFILL.everyMs) };
@@ -2527,7 +2551,14 @@ export class GeminiReader {
     await this.load();
     const o = (input && typeof input === "object" ? input : {}) as Record<string, unknown>;
     const q = this.queueState();
-    this.saved.queue = cleanQueue({ ...q, ...(typeof o.on === "boolean" ? { on: o.on } : {}), ...(o.agents !== undefined ? { agents: Number(o.agents) } : {}), ...(o.leaseHours !== undefined ? { leaseHours: Number(o.leaseHours) } : {}), ...(o.everyHours !== undefined ? { everyHours: Number(o.everyHours) } : {}) });
+    const next = cleanQueue({ ...q, ...(typeof o.on === "boolean" ? { on: o.on } : {}), ...(o.agents !== undefined ? { agents: Number(o.agents) } : {}), ...(o.leaseHours !== undefined ? { leaseHours: Number(o.leaseHours) } : {}), ...(o.everyHours !== undefined ? { everyHours: Number(o.everyHours) } : {}) });
+    // The Gemini app allows at most 10 active scheduled actions (research, 01.12): turning the agents on or adding
+    // one past the cap is blocked with an error the card shows; turning off or lowering is always allowed.
+    if (next.on && next.agents > 0) {
+      const err = scheduleCapError((await this.activeSchedules()) - (q.on ? q.agents : 0), next.agents);
+      if (err) throw new Error(err);
+    }
+    this.saved.queue = next;
     if (typeof o.refill === "boolean") this.saved.refill = { ...this.refillState(), on: o.refill };
     if (o.address !== undefined) this.setAgentAddress(o.address);
     await this.save();

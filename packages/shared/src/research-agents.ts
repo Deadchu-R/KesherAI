@@ -488,8 +488,39 @@ export function parseLeaseEvents(x: unknown): LeaseEvent[] {
   return out;
 }
 
-/** Gemini allows a scheduled action at most once a day, so each agent runs daily at its own hour (Israel time): A 02:00, B 08:00, C 14:00, D 20:00 (E–H repeat the same hours). */
-export const AGENT_RUN_HOURS = ["02:00", "08:00", "14:00", "20:00"] as const;
+/**
+ * The staggered slot planner's windows (research, 01.12): each agent's recurring scheduled action runs daily at its
+ * own hour (Israel time), so the runs are spread across distinct windows and never cluster into one burst — A–D at
+ * the four researched hours, E–H halfway between them, all eight three hours apart.
+ */
+export const AGENT_RUN_HOURS = ["02:00", "08:00", "14:00", "20:00", "05:00", "11:00", "17:00", "23:00"] as const;
+
+/** Gemini's own cap: at most this many active scheduled actions in one account (research, 01.12). */
+export const GEMINI_SCHEDULE_CAP = 10;
+
+/**
+ * The slot planner: the window one recurring schedule runs in, so no two schedules share it.
+ *
+ * @param index - The schedule's place (0-based, by the agent's letter).
+ * @returns The hour it runs at, "HH:MM" (Israel time).
+ */
+export function scheduleSlot(index: number): string {
+  const i = Math.max(0, Math.floor(index)) % AGENT_RUN_HOURS.length;
+  return AGENT_RUN_HOURS[i] ?? AGENT_RUN_HOURS[0];
+}
+
+/**
+ * Checks one creation against Gemini's cap of active scheduled actions: the scheduler warns and blocks instead of
+ * making a schedule Gemini would refuse.
+ *
+ * @param active - How many scheduled actions are active now.
+ * @param adding - How many this creation adds (1 for a single schedule).
+ * @returns An error in words when the cap would be passed, otherwise undefined.
+ */
+export function scheduleCapError(active: number, adding = 1): string | undefined {
+  if (adding <= 0 || active + adding <= GEMINI_SCHEDULE_CAP) return undefined;
+  return `Gemini allows at most ${GEMINI_SCHEDULE_CAP} active scheduled actions; ${active} are active. Delete one in Gemini before adding ${adding} more.`;
+}
 
 /** Pulls one run makes at most (it stops early when the queue is empty). */
 export const AGENT_RUN_PULLS = 3;
@@ -530,7 +561,7 @@ export function agentChatLetter(title: string): string | undefined {
  * @param url - The agent's pull address ({@link pullUrl}).
  */
 export function schedulePullPrompt(agent: string, url: string): string {
-  const at = AGENT_RUN_HOURS[Math.max(0, LETTERS.indexOf(agent)) % AGENT_RUN_HOURS.length];
+  const at = scheduleSlot(Math.max(0, LETTERS.indexOf(agent)));
   return [
     `Schedule this task: run it every day at ${at} (Israel time). Title each chat exactly: KesherAI agent ${agent}.`,
     `Open this link: ${url} . Do the research it describes now, thoroughly (many searches, at least 15 sources), and write the WHOLE report here in this chat, following its format exactly, starting with the line it gives.`,
@@ -545,7 +576,7 @@ export function schedulePullPrompt(agent: string, url: string): string {
  * @param agent - The agent's letter.
  */
 export function schedulePrompt(agent: string): string {
-  const at = AGENT_RUN_HOURS[Math.max(0, LETTERS.indexOf(agent)) % AGENT_RUN_HOURS.length];
+  const at = scheduleSlot(Math.max(0, LETTERS.indexOf(agent)));
   return [
     `Schedule this task: run it every day at ${at} (Israel time). Title each chat exactly: KesherAI agent ${agent}.`,
     `Each run repeats up to ${AGENT_RUN_PULLS} times: call the KesherAI connector tool kesher_next_research with agent "${agent}".`,
@@ -564,7 +595,7 @@ export function schedulePrompt(agent: string): string {
  * @param n - The batch size (default {@link AGENT_LIMITS.batchDefault}).
  */
 export function scheduleBatchPullPrompt(agent: string, url: string, n: number = AGENT_LIMITS.batchDefault): string {
-  const at = AGENT_RUN_HOURS[Math.max(0, LETTERS.indexOf(agent)) % AGENT_RUN_HOURS.length];
+  const at = scheduleSlot(Math.max(0, LETTERS.indexOf(agent)));
   const count = batchCount(n) ?? AGENT_LIMITS.batchDefault;
   return [
     `Schedule this task: run it every day at ${at} (Israel time). Title each chat exactly: KesherAI agent ${agent}.`,

@@ -28,7 +28,7 @@ interface QueueItem { id: number; title: string; topic: string; category: TaskCa
 /** What `GET /api/gemini-reader/agents` answers. */
 /** The queue's own refill (core research-refill.ts): when fewer than `low` wait, new research up to `fill`, `dailyCap` a day. */
 interface Refill { on: boolean; addedToday: number; dailyCap: number; low: number; fill: number; nextAt: number }
-export interface AgentQueueView { on: boolean; agents: number; leaseHours: number; everyHours: number; slots: Slot[]; queue: QueueItem[]; removed: Array<{ id: number; title: string }>; prompts: Array<{ agent: string; prompt?: string; manual: string; batch?: string; manualBatch?: string }>; addressKnown: boolean; refill: Refill }
+export interface AgentQueueView { on: boolean; agents: number; leaseHours: number; everyHours: number; schedules: { active: number; cap: number }; slots: Slot[]; queue: QueueItem[]; removed: Array<{ id: number; title: string }>; prompts: Array<{ agent: string; prompt?: string; manual: string; batch?: string; manualBatch?: string }>; addressKnown: boolean; refill: Refill }
 
 const STATE: Record<ItemState, [string, string]> = { waiting: ["ממתין", "Waiting"], paused: ["מושהה", "Paused"], working: ["בעבודה", "Working"], held: ["נעצר בבדיקת פרטיות", "Held by the privacy scan"] };
 
@@ -49,26 +49,38 @@ export function ResearchAgents() {
   const act = (id: number, action: string) => void api<AgentQueueView>("/api/gemini-reader/queue", { method: "POST", body: { id, action } }).then(setV, (e) => toast((e as Error).message));
   if (!v) return null;
   const working = v.slots.filter((s) => s.state === "working").length;
+  // Gemini's cap on active scheduled actions (research, 01.12): creations past it are blocked server-side too.
+  const cap = v.schedules?.cap ?? 10;
+  const active = v.schedules?.active ?? 0;
+  const others = active - (v.on ? v.agents : 0);
+  const atCap = active >= cap;
 
   return (
     <div className="stack research-agents">
       <details className="card stack research-agents-card" open={v.on}>
         <summary className="row wrap">
           <b className="grow">🤖 {L("סוכני מחקר ב-Gemini", "Gemini research agents")}</b>
-          <span className={`tinbox-chip${v.on ? " research-st-done" : ""}`}>{v.on ? L(`פועלים · ${working}/${v.agents} בעבודה`, `On · ${working}/${v.agents} working`) : L("כבויים", "Off")}</span>
+          <span className="tinbox-chip" title={L("פעולות מתוזמנות פעילות ב-Gemini", "Active scheduled actions in Gemini")}>{atCap ? `⚠ ${active}/${cap}` : `${active}/${cap}`}</span>
+            <span className={`tinbox-chip${v.on ? " research-st-done" : ""}`}>{v.on ? L(`פועלים · ${working}/${v.agents} בעבודה`, `On · ${working}/${v.agents} working`) : L("כבויים", "Off")}</span>
         </summary>
         <p className="small muted">{L(
           "כל סוכן הוא פעולה מתוזמנת חוזרת ב-Gemini: היא פותחת את הקישור של הסוכן, מקבלת את המחקר הבא בתור, חוקרת וכותבת את כל הדוח בצ'אט, ו-KesherAI קורא אותו משם (בלי לכתוב ל-Gemini). היא רצה פעם ביום (A ב-02:00, B ב-08:00, C ב-14:00, D ב-20:00) וחוזרת עד 3 פעמים בריצה, ועוצרת מוקדם כשהתור ריק. מעתיקים פעם אחת לכל סוכן לצ'אט Gemini חדש. בפעולות מתוזמנות אין ל-Gemini את המחבר KesherAI, ולכן הקישור; ההנחיה עם המחבר נשארת לצ'אט ידני. גרסאות האצווה עושות 3 מחקרים בצ'אט אחד (כל אחד דוח מלא משלו), ובצ'אט ידני שולחות את כולם פעם אחת בסוף.",
           "Each agent is a recurring Gemini scheduled action: it opens the agent's link, gets the next research in the queue, researches it and writes the whole report in the chat, and KesherAI reads it from there (it never types into Gemini). It runs once a day (A 02:00, B 08:00, C 14:00, D 20:00), repeating up to 3 times per run and stopping early when the queue is empty. Copy it once per agent into a new Gemini chat. Scheduled runs have no KesherAI connector in Gemini, hence the link; the connector prompt stays for a manual chat. The batch versions do 3 researches in one chat (each its own full report), with one send at the end in a manual chat.",
         )}</p>
-        <div className="row wrap research-agents-settings">
+        <p className="small warn" role="alert" dir="auto">
+            {L(
+              `הגעתם לתקרה: Gemini מרשה עד ${cap} פעולות מתוזמנות פעילות. מחקו אחת ב-Gemini לפני שמוסיפים עוד — KesherAI חוסם יצירה מעל התקרה.`,
+              `At the cap: Gemini allows at most ${cap} active scheduled actions. Delete one in Gemini before adding more — KesherAI blocks creations past it.`,
+            )}
+          </p>
+          <div className="row wrap research-agents-settings">
           <label className="row small">
-            <input type="checkbox" checked={v.on} onChange={(e) => put({ on: e.target.checked })} />
+            <input type="checkbox" checked={v.on} disabled={!v.on && others + v.agents > cap} onChange={(e) => put({ on: e.target.checked })} />
             <span>{L("לחלק מחקרים לסוכנים", "Hand research to the agents")}</span>
           </label>
           <label className="row small">
             <span>{L("סוכנים", "Agents")}</span>
-            <input type="number" min={1} max={8} value={v.agents} onChange={(e) => put({ agents: Number(e.target.value) })} style={{ width: "4em" }} />
+            <input type="number" min={1} max={Math.max(1, Math.min(8, cap - others))} value={v.agents} onChange={(e) => put({ agents: Number(e.target.value) })} style={{ width: "4em" }} />
           </label>
           <label className="row small">
             <span>{L("שמירה לסוכן (שעות)", "Lease (hours)")}</span>
