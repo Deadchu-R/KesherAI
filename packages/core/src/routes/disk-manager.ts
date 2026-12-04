@@ -203,6 +203,7 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
     try {
       const answer = await explainFolder(ask, profile, lang, ac.signal);
       const out = { profile, answer };
+      if (explained.size >= 200) explained.delete(explained.keys().next().value!);
       explained.set(key, out);
       return out;
     } catch (err) {

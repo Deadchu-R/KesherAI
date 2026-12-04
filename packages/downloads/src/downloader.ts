@@ -2,7 +2,7 @@ import { EventEmitter } from "node:events";
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
 import { mkdir, open, readFile, rename, stat, statfs, unlink, writeFile } from "node:fs/promises";
-import { dirname } from "node:path";
+import { dirname, isAbsolute } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { PARALLEL_MIN_BYTES, Pacer, RangesRefused, downloadParts, loadParts, partsFilePath, planParts, probeRanges, removeParts, saveParts } from "./parallel.js";
@@ -109,6 +109,37 @@ export async function fetchRetrying(url: string, init: RequestInit = {}, tries =
     await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt));
     if (init.signal?.aborted) throw new Error("Stopped.");
   }
+}
+
+/**
+ * Rebuilds a download request read back from downloads.json, keeping only known fields of the right type. The file is
+ * data, not trusted: a changed one must not start a download from a non-https address (loopback http is kept for tests), write to a relative or
+ * `..` path, or carry request headers (headers are never kept in the file; see {@link DownloadManager.headersFor}).
+ *
+ * @param x - One saved request.
+ * @returns The cleaned request, or `undefined` when it is not usable.
+ */
+export function cleanRestoredRequest(x: unknown): DownloadRequest | undefined {
+  if (!x || typeof x !== "object") return undefined;
+  const r = x as Record<string, unknown>;
+  if (typeof r.url !== "string" || typeof r.dest !== "string" || r.url.length > 4096 || r.dest.length > 1024) return undefined;
+  try {
+    const u = new URL(r.url);
+    if (u.protocol !== "https:" && !(u.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(u.hostname))) return undefined;
+  } catch {
+    return undefined;
+  }
+  const dest = r.dest;
+  if (dest.includes("\0") || !(isAbsolute(dest) || /^[A-Za-z]:[\\/]/.test(dest)) || dest.split(/[\\/]/).includes("..")) return undefined;
+  const hub = r.hub as { repo?: unknown; path?: unknown } | undefined;
+  return {
+    url: r.url,
+    dest,
+    ...(typeof r.size === "number" && Number.isFinite(r.size) && r.size >= 0 ? { size: r.size } : {}),
+    ...(typeof r.sha256 === "string" && /^[0-9a-f]{64}$/i.test(r.sha256) ? { sha256: r.sha256 } : {}),
+    ...(typeof r.label === "string" ? { label: r.label.slice(0, 300) } : {}),
+    ...(hub && typeof hub.repo === "string" && typeof hub.path === "string" ? { hub: { repo: hub.repo.slice(0, 200), path: hub.path.slice(0, 500) } } : {}),
+  };
 }
 
 /**
@@ -242,9 +273,9 @@ export class DownloadManager extends EventEmitter<{ update: [DownloadJob] }> {
     const rows = (saved as { jobs?: unknown })?.jobs;
     if (!Array.isArray(rows)) return 0;
     let n = 0;
-    for (const r of rows.slice(0, 200) as Array<{ req?: DownloadRequest; status?: string }>) {
-      const req = r?.req;
-      if (!req || typeof req.url !== "string" || typeof req.dest !== "string") continue;
+    for (const r of rows.slice(0, 200) as Array<{ req?: unknown; status?: string }>) {
+      const req = cleanRestoredRequest(r?.req);
+      if (!req) continue;
       if ([...this.jobs.values()].some((e) => e.req.dest === req.dest && !["done", "failed", "cancelled"].includes(e.job.status))) continue;
       const headers = this.headersFor(req);
       this.enqueue({ ...req, ...(headers ? { headers } : {}) }, r.status === "paused" || r.status === "cancelled");

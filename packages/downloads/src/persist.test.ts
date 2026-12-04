@@ -69,3 +69,18 @@ test("restore: no file or a broken one brings back nothing and never throws", as
   await writeFile(join(dir, "odd.json"), JSON.stringify({ jobs: [{ req: { url: 5 } }, null, "x"] }));
   assert.equal(await new DownloadManager(1).restore(join(dir, "odd.json")), 0);
 });
+
+test("restore: a changed file cannot bring back a non-https address, a relative or .. path, or headers", async () => {
+  const { cleanRestoredRequest } = await import("./downloader.js");
+  const ok = { url: "https://huggingface.co/a/b.gguf", dest: join(tmpdir(), "m", "b.gguf"), sha256: "a".repeat(64), headers: { authorization: "Bearer X" }, extra: 1 };
+  const clean = cleanRestoredRequest(ok);
+  assert.ok(clean);
+  assert.equal("headers" in clean, false);
+  assert.equal("extra" in clean, false);
+  assert.equal(cleanRestoredRequest({ ...ok, url: "file:///etc/passwd" }), undefined);
+  assert.equal(cleanRestoredRequest({ ...ok, url: "http://example.com/x" }), undefined);
+  assert.equal(cleanRestoredRequest({ ...ok, dest: "models/b.gguf" }), undefined);
+  assert.equal(cleanRestoredRequest({ ...ok, dest: "/tmp/../etc/x" }), undefined);
+  assert.equal(cleanRestoredRequest({ ...ok, dest: "C:\\Users\\x\\..\\Startup\\a.exe" }), undefined);
+  assert.equal(cleanRestoredRequest({ ...ok, sha256: "zz" })?.sha256, undefined);
+});

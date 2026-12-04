@@ -78,6 +78,13 @@ test("image routes: info, resize (sharp and fallback) and a saved version rememb
     assert.equal((await server.services.assets.list()).length, before);
     assert.equal((await app.inject({ method: "POST", url: "/api/images/version", payload: { parent: first.id, op: "inpaint", from: gen.id } })).statusCode, 404);
     assert.equal((await app.inject({ method: "POST", url: "/api/images/version", payload: { parent: first.id, from: first.id } })).statusCode, 404);
+    // A picture cannot become the version of its own descendant (a loop), and an old picture is never re-labelled.
+    assert.equal((await app.inject({ method: "POST", url: "/api/images/version", payload: { parent: gen.id, op: "inpaint", from: first.id } })).statusCode, 404);
+    const old = await server.services.assets.save(png(64, 64), "image/png", {});
+    const rec = (await server.services.assets.recordOf(old.id))!;
+    const { writeFile: wf } = await import("node:fs/promises");
+    await wf(join(server.services.paths.root, "assets", `${old.id}.json`), JSON.stringify({ ...rec, createdAt: new Date(Date.now() - 2 * 3_600_000).toISOString() }));
+    assert.equal((await app.inject({ method: "POST", url: "/api/images/version", payload: { parent: first.id, op: "inpaint", from: old.id } })).statusCode, 404);
     const root = (await app.inject({ method: "POST", url: "/api/images/version", payload: { op: "import", image } })).json() as { asset: { meta: Record<string, unknown> } };
     assert.deepEqual(root.asset.meta, { version: 1, op: "import" });
   } finally {

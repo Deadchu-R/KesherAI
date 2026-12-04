@@ -8,6 +8,8 @@ export const imageEdit: { sharp?: SharpLoader } = {};
 const ID = /^[0-9a-f-]{36}$/;
 /** The biggest picture a version may be saved from (a phone crop or a PC resize is far below). */
 const MAX_BYTES = 40 * 1024 * 1024;
+/** How long after it was made a picture can still be adopted as a version through `from`. */
+const ADOPT_WINDOW_MS = 60 * 60_000;
 
 /**
  * The image surface's server side (ImagePanel.tsx). Every edit saves a NEW asset that remembers its parent (versions
@@ -63,6 +65,14 @@ export async function imageEditRoutes(app: FastifyInstance, s: KesherServices): 
       const op = /^[a-z-]{1,20}$/.test(b.op ?? "") ? b.op! : "edit";
       const made = typeof b.from === "string" && ID.test(b.from) && b.from !== parent?.asset.id ? await s.assets.recordOf(b.from) : undefined;
       if (!parent || !made || made.kind !== "image" || typeof made.meta?.parent === "string") return reply.code(404).send({ error: "Picture not found" });
+      // "Just made": an older picture (a chat file, a library picture) is never re-labelled by this route; and the
+      // chosen parent must not be one of its own descendants (that would close a loop in the version chain).
+      if (Date.now() - Date.parse(made.createdAt) > ADOPT_WINDOW_MS) return reply.code(404).send({ error: "Picture not found" });
+      for (let at: string | undefined = parent.asset.id, hops = 0; at && hops < 50; hops++) {
+        if (at === made.id) return reply.code(404).send({ error: "Picture not found" });
+        const up: unknown = (await s.assets.recordOf(at))?.meta?.parent;
+        at = typeof up === "string" ? up : undefined;
+      }
       const asset = await s.assets.setMeta(made.id, { ...made.meta, ...versionMeta(parent.asset, op) });
       return { asset };
     }

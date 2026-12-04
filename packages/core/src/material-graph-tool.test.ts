@@ -59,3 +59,19 @@ test("it needs approval (it writes), and says what it will write", async () => {
     assert.match(await t.tool.preview!({ name: "A b", export: "unity" }), /KesherAI\/Shaders\/Ab\.shadergraph/);
   } finally { await t.done(); }
 });
+
+test("a Windows device name is never a file name, and a linked export folder is refused", async () => {
+  assert.equal(graphName("NUL"), "NUL_");
+  assert.equal(graphName("com1"), "com1_");
+  assert.equal(graphName("Console"), "Console");
+  const t = await setup();
+  try {
+    const { symlink } = await import("node:fs/promises");
+    const elsewhere = join(t.dir, "elsewhere");
+    await mkdir(elsewhere);
+    await symlink(elsewhere, join(t.project, "Assets", "KesherAI"), "dir");
+    const r = out(await t.tool.run({ name: "Link", export: "unity" }, {} as never));
+    assert.match(r.output, /leaves the project/);
+    assert.ok(!existsSync(join(elsewhere, "Shaders", "Link.shadergraph")));
+  } finally { await t.done(); }
+});

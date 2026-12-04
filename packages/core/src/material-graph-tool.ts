@@ -8,7 +8,7 @@
  * only file written into a game project is `Assets/KesherAI/Shaders/<name>.shadergraph` (name cleaned to letters,
  * digits, `-`, `_`), and only after the user approves the tool call.
  */
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { join, resolve, sep } from "node:path";
 import type { AgentTool } from "@kesher/agent";
 
@@ -37,7 +37,9 @@ const MAX_OPS = 200;
  * @returns The name (never empty).
  */
 export function graphName(s: unknown): string {
-  return String(s ?? "").replace(/[^\w-]+/g, "").slice(0, 60) || "Material";
+  const n = String(s ?? "").replace(/[^\w-]+/g, "").slice(0, 60) || "Material";
+  // Windows device names (CON, NUL, COM1…) stay devices even with an extension: a graph is never written to one.
+  return /^(con|prn|aux|nul|com\d|lpt\d)$/i.test(n) ? `${n}_` : n;
 }
 
 /**
@@ -116,6 +118,9 @@ export function materialGraphTool(d: MaterialGraphDeps): AgentTool {
           const out = resolve(root, "Assets", "KesherAI", "Shaders", `${name}.shadergraph`);
           if (!out.startsWith(root + sep)) return { output: "The export path leaves the project; nothing was written.", isError: true };
           await mkdir(join(out, ".."), { recursive: true });
+          // A link in the project (Assets/KesherAI pointing elsewhere) must not carry the write outside it.
+          const real = await realpath(join(out, ".."));
+          if (!(real + sep).startsWith((await realpath(root)) + sep)) return { output: "The export folder is a link that leaves the project; nothing was written.", isError: true };
           await writeFile(out, x.text, "utf8");
           lines.push(`Wrote Assets/KesherAI/Shaders/${name}.shadergraph (Unity imports it on focus).`);
         }

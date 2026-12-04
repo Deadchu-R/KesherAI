@@ -120,9 +120,9 @@ export function designTabCount(tasks: ReadonlyArray<{ kind?: string; status: str
  * @returns The task's goal, in English with the user's words as data.
  */
 export function designTaskGoal(f: { screen: string; change: string; refs: string }): string {
-  const refs = f.refs.split(/[\n,]+/).map((x) => x.trim()).filter(Boolean).slice(0, 12);
+  const refs = f.refs.split(/[\n,]+/).map((x) => x.replace(/\s+/g, " ").trim().slice(0, 80)).filter(Boolean).slice(0, 12);
   return [
-    `Design the screen "${f.screen.trim()}" as a design-doc board (a scenario under ${DESIGN_TASK_PATH}), in the style of the other boards.`,
+    `Design the screen "${f.screen.replace(/\s+/g, " ").replace(/"/g, "'").trim().slice(0, 120)}" as a design-doc board (a scenario under ${DESIGN_TASK_PATH}), in the style of the other boards.`,
     `What to change: ${f.change.trim()}`,
     ...(refs.length ? [`Reference boards: ${refs.join(", ")}`] : []),
     "Hebrew and English, 390 px phone and the in-chat view; every board title is at most 160 characters. Claude only reviews and publishes.",
