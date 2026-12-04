@@ -980,15 +980,15 @@ Not a fit (pay-per-use only): Runware, ElevenLabs API, Meta Muse Ember ($0.10/$0
 - ⬜ Batch jobs that fit Kaggle as is: LoRA fine-tune of a small coding model on KesherAI's own code; big model-test sweeps.
 
 ## Research results 26.11 (Gemini) → tasks
-- r-20261126-02 (Tauri / Rust engines): stay on Electron (node-pty and the Fastify server make Tauri costly); keep llama.cpp as the only engine (mistral.rs/Candle don't beat it on a 3090); speed up hot spots with napi-rs Rust modules.
-  - ✅ Measure log search and file indexing on a big workspace (baseline): `pnpm bench:search` (scripts/bench-search.mjs; `--full` = 50,000 files / 1.95 GB and a 10M-line / 669 MB Unreal-style log; temp dir removed after). Before the fixes, full size, this machine (warm disk cache): log cold read+parse 277 ms (loop stalled 263 ms); log search rare / common / regex+since 32 / 27 / 34 ms (the reader keeps the last 16 MB parsed and cached, so a search never scans the 669 MB); first code index 6.9 s (stall 68 ms, capped at 5,000 files, 576 MB RSS); re-index after 100 changed files 163 ms; file-content search for a rare word over all 50k files 11.5 s (stall 8 ms). After: cold parse stall 47-59 ms (parseLogAsync, 1 MB slices), content search 3.4 s (whole-file prefilter before splitting lines, 32 files read at once), the rest unchanged.
-  - ✅ napi-rs prototype for log filtering: not needed (numbers): searches take about 30 ms, no step blocks the loop over 60 ms, and the one slow step (a worst-case content search over 2 GB, 3.4 s) is disk reads, not matching. Revisit only if a real project shows a stall.
-  - ⬜ Tune llama.cpp settings for the RTX 3090 / 9950X3D (context, batch, flash attention, threads).
-- r-20261126-04 (updates in parts): static Electron shell + signed, separately versioned bundles for the server and the web UI (≈2–15 MB instead of 121 MB), Turborepo-style build of only what changed, staged swap with rollback. Native modules stay in the shell.
-  - ⬜ CI publishes core/ui bundles + a signed (Ed25519) manifest next to the installer.
-  - ⬜ The updater reads the manifest, verifies, downloads only changed bundles, swaps them atomically, rolls back if the new part fails to start; running chats/agents keep going (Roee).
-- r-20261126-03 (language per component): cut off before its shortlist → re-asked short: r-20261126-07.
-- r-20261126-05 (runs vs chats): came back empty → re-asked short: r-20261126-06.
+- r-20261126-02 (Tauri / Rust engines): stay on Electron; llama.cpp stays the only engine; hot spots via napi-rs only if measured.
+  - ✅ Baseline `pnpm bench:search` (scripts/bench-search.mjs; numbers kept in RESEARCH_LOG) and ✅ napi-rs log filter: not needed (searches ~30 ms, no stall over 60 ms).
+  - ⬜ [S] r-20261126-02 / r-20261129-38 / r-20261130-01 (3090 speed, same task): a "RTX 3090" preset of llama.cpp arguments (`-fa on`, `kv` q8_0, `-b 2048 -ub 512`, threads = physical cores − 2) offered in the model's ⚙ settings, never forced: new `packages/shared/src/gpu-presets.ts` + test; wire the button in `apps/web/src/pages/Models.tsx`. (Args fields already exist in `model-args.ts`.)
+  - ⬜ [S] Measure the preset on the PC with `llama-bench` (pp / tg for the 27B Q4_K_M, goal pp over 900 t/s) and write the numbers in RESEARCH_LOG (PC only, through KesherAI's task inbox).
+- r-20261126-04 (updates in parts: signed core/ui bundles, ≈2–15 MB instead of 121 MB), split small, in this order:
+  - ⬜ [M] CI step in `.github/workflows/release.yml` zips `packages/core/dist` and `apps/web/dist` into `core-<ver>.zip` / `ui-<ver>.zip` and writes `manifest.json` (name, version, sha256, size, min shell version) next to the installer.
+  - ⬜ [S] Ed25519 signing of that manifest in CI (secret in GitHub, public key in `apps/desktop/src/update-keys.ts`) + a test that a changed byte fails verification.
+  - ⬜ [L] The updater in `apps/desktop/src/` (new `parts-update.ts`, called from `main.ts` next to the 4-hour check): verify the manifest, download only changed parts, swap atomically, roll back if the new server fails to start; running chats and agents keep going. Native modules stay in the shell.
+- r-20261126-03 (language per component): cut off → re-asked as r-20261126-07 (below). r-20261126-05 (runs vs chats): empty → re-asked as r-20261126-06 (below).
 
 ## All platforms, not only Roee's PC (Roee, 26.11 — not urgent)
 KesherAI is for every user. Whatever is faster on another platform goes in, chosen per platform at run time.
@@ -998,23 +998,20 @@ KesherAI is for every user. Whatever is faster on another platform goes in, chos
 - ⬜ Native modules (napi-rs etc.) built for win/mac/linux × x64/arm64, with the TypeScript fallback kept.
 
 ## Research results 26.11 evening (Gemini) → tasks
-- r-20261126-06 (runs vs chats): runs live inside the task, not in the chat list (like Claude's background tasks, Cursor's Agents window, Codex cloud tasks).
-  - ✅ Inbox runs stop crowding the chat list (t-runs, 29.11: run mark + Runs page, c0676ff); ⬜ model attempts nested in one Run.
-  - ✅ Runs page + "Open run" on the task card (c0676ff, 29.11).
-  - ⬜ "Continue as a chat" button: turns a run into a chat only when asked.
-  - ⬜ Phone: one status pill per task, tap → the run view.
-  - ⬜ Retention: keep a summary per attempt; prune raw run logs after 30 days.
-- r-20261126-07 (what to make faster first), ranked:
-  - ✅ 1. Idle unload of the local llama.cpp model: already built (Settings › graphics card guard: unloads after 20 min idle on Roee's PC; measured 26.11: model unloaded, 2.7 GB VRAM used = the desktop only).
-  - ✅ 2. Lazy-load the web UI's heavy pages: 39 were already lazy; Study, Task inbox, Tasks, Code home and Self-work now too — the first bundle went from 1,852 KB to 1,362 KB (−26%) (0.6.486).
-  - ✅ 3. napi-rs Rust module for log search / file indexing: not needed, the baseline shows no stutter (numbers above).
-  - ⬜ 4. Electron window show on ready-to-show; defer background jobs after first paint.
-- r-20261126-08 (engine per platform): llama.cpp CUDA on NVIDIA; MLX on Apple Silicon (≈20–30% faster than llama.cpp Metal); llama.cpp Vulkan for AMD/Intel; CPU builds otherwise. Report was thin on auto-pick.
-  - ⬜ Hardware detection → pick the engine build (CUDA / Vulkan / Metal / CPU), MLX as an option on Apple Silicon.
-  - ⬜ Ship the CPU build in the installer; download the GPU build that fits on first run.
-- r-20261126-09 (Antigravity quota): watchers read it from Antigravity's local language server (process found by name; CSRF token and port from its command line; GetUserStatus returns per-model remaining fraction and reset time). Report lacked the exact endpoint.
-  - ✅ KesherAI reads the quota locally (read-only, every 5 minutes), shows it on the tasks page and the hub's Antigravity chip, sets the real reset time, and lifts the stop (with a notice) when it renews (0.6.485).
-  - ⬜ Check on the PC that the reading works with Antigravity open; the design-doc board for the quota line.
+- r-20261126-06 (runs vs chats): runs live inside the task, not in the chat list.
+  - ✅ Runs stay out of the chat list; Runs page; "Open run" on the task card (c0676ff, 29.11). ✅ "Continue as a chat" (`routes/runs.ts` POST /api/runs/:id/continue, button in `apps/web/src/pages/RunsPage.tsx`). ✅ Retention: finished runs older than 30 days get `archivedAt` (`RUN_ARCHIVE_DAYS`, `packages/core/src/runs.ts`).
+  - ⬜ [S] Raw run logs: delete the log of an archived run, keep the summary line (check `archiveOldRuns` in `packages/core/src/runs.ts`, then add the delete + a test in `runs.test.ts`).
+  - ⬜ [M] Model attempts nested in one Run: the Runs list shows one row per task with its attempts inside (`packages/shared/src/runs.ts` group by task id from the `ocgo-<id>-<attempt>` name; `RunsPage.tsx` expand row).
+  - ⬜ [S] Phone: one status pill per task, tap → the run view (`apps/web/src/pages/TaskInboxPage.tsx`, reuse `pill` classes; 390 px check).
+- r-20261126-07 (what to make faster first):
+  - ✅ 1 idle unload of the local model (20 min). ✅ 2 lazy-load heavy pages (−26% first bundle, 0.6.486). ✅ 3 napi-rs: not needed.
+  - ⬜ [S] 4 Electron main window: `show: false` + `once("ready-to-show", show)` with a 3 s fallback timer (`apps/desktop/src/main.ts` near line 426, not yet done; only the overlay windows do it); then defer the background intervals (main.ts ~178, 320, 992) until after the first paint.
+- r-20261126-08 (engine per platform): CUDA on NVIDIA, MLX on Apple Silicon (~20–30% faster than Metal), Vulkan on AMD/Intel, CPU otherwise.
+  - ✅ Hardware detection picks the build: `pickLlamaAssets` (`packages/core/src/llamacpp.ts`): Windows CUDA / Vulkan / CPU (arm64 Snapdragon too), macOS, Linux Vulkan / CPU, with a hint when Vulkan is missing; tests `llamacpp.test.ts`.
+  - ⬜ [M] MLX as an optional engine on Apple Silicon (new `packages/core/src/mlx.ts` behind the same engine interface; macOS only; needs a Mac to test, so later).
+  - ⬜ [S] Ship the CPU build inside the installer and fetch the GPU build on first run: add the CPU zip to `electron-builder` extraResources (apps/desktop package config) and make `llamacpp.ts` use it before the download finishes.
+- r-20261126-09 (Antigravity quota): ✅ read locally every 5 minutes, shown on the tasks page and the hub chip, lifts the stop on renewal (0.6.485).
+  - ⬜ [S] On the PC with Antigravity open: confirm the reading works (Roee's PC, through KesherAI) and add the design-doc board for the quota line (per-model fraction + reset time).
 
 ## Where it stopped (26.11 19:51 — power cut at Roee's, PC offline)
 - 0.6.487/0.6.488 built; 0.6.489 (model chip picker on Antigravity rows; "ended at once" only ≤3 steps and no quota left) building. Not yet checked on the PC.
@@ -1136,18 +1133,26 @@ in a fresh guest profile of KesherAI's browser, never the user's Chrome, never m
 
 ## Research results 27.11 (Gemini) → tasks
 - r-20261127-02 (auto light profile for heavy apps):
-  - ⬜ S: process snapshot every 1 s in the main process (CPU%, RSS, name); ⬜ S: per-process GPU list (VRAM, 3D engine %) — small native watcher only if Node can't read Windows GPU counters cheaply (measure first).
-  - ⬜ M: fullscreen / exclusive-fullscreen detection per platform; ✅ M: HeavyAppDetector (packages/core/src/heavy-app.ts: game / fullscreen not allow-listed / VRAM > 500 MB and 3D > 30 % rule + parser, hysteresis 2 looks / 60 s; Windows GPU counter reader NOT wired, measure Get-Counter cost on the PC first). ✅ fullscreen read on Windows (one PowerShell every 10 s, Windows only).
-  - ✅ M: profile settings + UI (Settings › Computer, board SettingsLightProfile: per-program light / ignore, status line on the phone too; "cap / small CPU model" rules still ⬜); ✅ unload GPU / keep CPU pool / pause inbox / reload when done wired; ⬜ L: the rest of the actions ( gpu layers/threads, CPU model, inbox pause, ComfyUI priority); ⬜ L: tests with real loads (a game, Blender render, 4K video, cargo build) for false positives and undo time.
-- r-20261127-04 (pool of small CPU models): llama.cpp's own router mode (`llama-server --models-preset` with several models, `--models-max N`, load on demand) is the base — no own scheduler from scratch.
-  - ✅ M: CPU pool on llama-server router mode (cpu-pool.ts, server/build-cpu-pool.ts; one llama-server per role on older builds): watchdog (router 2B), translator, embeddings, a hub task chat slot; `-ngl 0`, at most 2 generating (setting), threads = physical cores − 2, below-normal priority + `--prio -1`, RAM budget, idle unload per role, optional pin to the X3D plain CCD (setting, measure first).
-  - ✅ M: translator device setting processor (default) / graphics card / automatic — covers GhostCLI task g-20261127-13 "translator on the CPU" (close it on the board).
-  - ⬜ S: benchmark each small model on the 9950X3D (256 in / 512 out, tokens/s, RAM) and on a laptop, with and without the CCD pin; ⬜ S: Hebrew quality check Qwen3.5 2B vs Gemma small; ✅ M: priority queue (chat > watchdog > translator > embeddings) and pause while a game runs; ✅ S: per-model load in PC Health ("CPU models" card).
-  - ⬜ S: check the router's real start on the PC (`/models` → status.args shows the preset keys); ⬜ S: move Auto's router model into the pool; ⬜ M: a model for the hub task chat slot.
-- r-20261127-05 (work from the Claude app): ✅ custom connector + task board / quotas / task views (0.6.498).
-  - ✅ S: approvals view (MCP App `ui://kesher/approvals`) with tools `kesher_approvals` / `kesher_approve` on the hub connector (Allow / Deny / Allow for 10 minutes; needs the connector opt-in AND "let the connected app answer approval cards"; dangerous commands and screen control stay the user's); pictures in tools/design/out/connector/. ⬜ L: model jobs gallery view (image/audio/video previews, cancel/retry); ⬜ S: a search/toolset entry so Claude picks the right tool as the list grows.
-  - ✅ M: Claude Desktop extension (.mcpb) for the local MCP server: built on request, "Download for Claude Desktop" in Settings › MCP server, the same six task tools as the hub connector on the local server (docs/CLAUDE_CONNECTOR.md › Claude Desktop (local)). ⬜ S: check the manifest with `mcpb validate` and a real install in Claude Desktop (Roee). ⬜ S: phone smoke test of the connector in the Claude Android app.
-- ⬜ r-20261127-01 and -03 failed again on search (every engine blocked or irrelevant; Gemini fallback result not visible in the note): check the Gemini Google Search fallback on the PC, then rerun.
+  - ✅ Snapshot of processes + per-process GPU list (`heavy-app.ts`, `gpu-watch.ts` GpuReader with `nvidia-smi pmon`, 10 s, only while the profile is on); ✅ fullscreen read on Windows; ✅ HeavyAppDetector (hysteresis 2 looks / 60 s); ✅ profile settings + UI (Settings › Computer, board SettingsLightProfile, phone status line); ✅ unload GPU / keep CPU pool / pause inbox / reload when done.
+  - ⬜ [S] Measure `nvidia-smi pmon` on the RTX 3090 through KesherAI (cost in ms, rows seen) and note it in RESEARCH_LOG.
+  - ⬜ [M] macOS + Linux fullscreen detection (`heavy-app.ts`; today Windows only): `osascript` frontmost-window bounds, `xprop`/`xdotool` on X11; tests with fake output.
+  - ⬜ [S] "Cap / small CPU model" rules: when the light profile is on, send chat to the CPU pool's `chat` role (`config.ts` lightProfile, `heavy-gate.ts`).
+  - ⬜ [M] The remaining actions: lower `--gpu-layers`/threads of a running model, ComfyUI process priority (`heavy-gate.ts`, `config.ts`).
+  - ⬜ [L] Tests with real loads (a game, Blender render, 4K video, cargo build) for false positives and undo time: PC only, results in RESEARCH_LOG.
+- r-20261127-04 (pool of small CPU models, llama.cpp router mode):
+  - ✅ Pool on router mode (`cpu-pool.ts`, `server/build-cpu-pool.ts`), translator device setting, priority queue, "CPU models" card, X3D CCD pin setting, ✅ hub task chat slot (`hub-task-chat.ts` uses the pool's `chat` role; closes the old ⬜ "a model for the hub task chat slot").
+  - ✅ Benchmark harness for the small models together (`cpu-bench.ts`, `build-cpu-bench.ts`).
+  - ⬜ [S] Run it on the 9950X3D (256 in / 512 out, tokens/s, RAM) with and without `pinCcd`, then on a laptop; numbers to RESEARCH_LOG (PC, via KesherAI).
+  - ⬜ [S] Hebrew check Qwen3.5 2B vs a small Gemma: 10 fixed prompts in `evals/` scored by hand, run through the pool.
+  - ⬜ [S] Check on the PC that the router really started (`GET /models` shows the preset keys in `status.args`), add the same check to `build-cpu-pool.ts` as a logged line.
+  - ⬜ [S] Move Auto's router model into the pool: `packages/core/src/auto-model.ts` asks the `gate` role instead of its own instance.
+- r-20261127-05 (work from the Claude app): ✅ hub connector + task board / quotas / task views (0.6.498); ✅ approvals view (`kesher_approvals` / `kesher_approve`); ✅ Claude Desktop extension (.mcpb).
+  - ⬜ [S] Run `mcpb validate` on the built manifest (add the command to `docs/CLAUDE_CONNECTOR.md`, run in CI if the CLI is installable).
+  - ⬜ [S] Real install in Claude Desktop and a phone smoke test in the Claude Android app (Roee, 👤).
+  - ⬜ [S] Tool search entry so Claude picks the right tool as the list grows (`apps/hub/src/connector-views.ts` / hub.ts tools list: a `kesher_tools` helper listing names + one line each).
+  - ⬜ [L] Model jobs gallery view (picture/audio/video previews, cancel/retry) as an MCP App view in `apps/hub/src/connector-views.ts`.
+- r-20261127-01 and -03 (web search failed): ✅ fixed in 27.11 chat 4 ("Research Web search returned nothing": engine cool-down + Gemini grounding, tasks requeue). ⬜ [S] Re-run r-20261127-03 (private flights-and-stays search) from the task inbox and check the report has a Tasks section.
+- r-20261127-07, -08, -10 (travel skill): covered by "Travel skill" T1-T8 above in this file. r-20261127-06 and -09 (chat behaviours): covered by "Chats like Claude". The 27.11 truncated-report fix (-06/-07 writer) is ✅ in 27.11 (chat 4).
 
 ## Chats like Claude — from the 28.11 gap research
 Ordered by user impact (RESEARCH_LOG "2026-11-28 night — chats like Claude, gap research"). Each ships checked in remote (phone) too.

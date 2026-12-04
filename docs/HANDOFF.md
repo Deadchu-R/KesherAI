@@ -209,6 +209,7 @@ GitHub: KesherAI signed in through Git Credential Manager (Deadchu-R, 30.11 18:0
 - 23.11: release 0.6.463; OpenCode Go cooldown + fallback; all model categories checked on the PC; scan 23.11 in SECURITY_REVIEW.md.
 - 24–27.11: releases 0.6.468–0.6.497 (free cloud providers, GhostCLI relay, task inbox progress/filters, Antigravity quota); scans after 0.6.497 and 0.6.502.
 - 26.11: research r-20261126-02…09 turned into tasks in WORK_LIST; OpenCode scratch files dropped; lazy pages.
+- 4.12: WORK_LIST research sections (26.11, 26.11 evening, 27.11) checked against the code: done items ✅ with places, open ones are small [S]/[M]/[L] tasks with files; 8 [S] sent to the task inbox. Research stubs from 29.11 on (docs/research/INDEX.md) still need breaking into tasks.
 - Expired: Antigravity quota out until 29.11; next-focus list of 20.11 (agents in hub, token routing, Unity toolset).
 - Earlier "next for the new chat" lists (22–23.11) and the 22.11 design-doc publish list are replaced by the State section above.
 - Duplicate rule lines (2-helper limit, research off Claude, daily review disabled) are kept once, at the top and in the rules sections.
