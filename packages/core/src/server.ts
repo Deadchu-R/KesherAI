@@ -1455,6 +1455,11 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
 
   // Protect the graphics card, close left-over engines, and bring back the last model (server/start-engines.ts).
   startEngines({ app, services, guard, engine, comfy, config, faults, registry, afterTerminate });
+  // Unfinished downloads come back after the app was closed and opened (downloads.json; running ones start again from
+  // their .part files, paused ones wait for Resume). A Hugging Face download gets the current token, never one from the file.
+  downloads.headersFor = (req) => (req.hub && config.huggingFaceToken ? { authorization: `Bearer ${config.huggingFaceToken}` } : undefined);
+  void downloads.restore(join(paths.root, "downloads.json")).catch(() => 0);
+  app.addHook("onClose", async () => downloads.flush());
 
   let linkWatch: LinkWatch | undefined;
   let linkBeacon: LinkBeaconPoster | undefined;

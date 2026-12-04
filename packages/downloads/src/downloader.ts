@@ -1,7 +1,7 @@
 import { EventEmitter } from "node:events";
 import { createHash, randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
-import { mkdir, open, rename, stat, statfs, unlink } from "node:fs/promises";
+import { mkdir, open, readFile, rename, stat, statfs, unlink, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
@@ -163,6 +163,16 @@ export class DownloadManager extends EventEmitter<{ update: [DownloadJob] }> {
   /** The first wait before a failed part is tried again; it doubles each time (tests shorten it). */
   partBackoffMs = 1000;
 
+  /**
+   * Headers a restored job needs again but that are never written to the list file (a Hugging Face token): the server
+   * sets it, and it reads the current token. Absent or returning nothing: the job restarts without extra headers.
+   */
+  headersFor: (req: DownloadRequest) => Record<string, string> | undefined = () => undefined;
+
+  /** The file that remembers unfinished downloads, once {@link restore} was called. */
+  private storeFile?: string;
+  private storeTimer?: NodeJS.Timeout;
+
   /** @param concurrency - How many downloads run at the same time. */
   constructor(private concurrency = 1) {
     super();
@@ -188,15 +198,16 @@ export class DownloadManager extends EventEmitter<{ update: [DownloadJob] }> {
    * Adds a download to the queue.
    *
    * @param req - What to download.
+   * @param paused - Start it paused (a restored job the user had paused); {@link retry} resumes it.
    * @returns A snapshot of the new job.
    */
-  enqueue(req: DownloadRequest): DownloadJob {
+  enqueue(req: DownloadRequest, paused = false): DownloadJob {
     const job: DownloadJob = {
       id: randomUUID(),
       label: req.label ?? req.dest,
       url: req.url,
       dest: req.dest,
-      status: "queued",
+      status: paused ? "paused" : "queued",
       received: 0,
       ...(req.size !== undefined ? { total: req.size } : {}),
       speed: 0,
@@ -206,8 +217,79 @@ export class DownloadManager extends EventEmitter<{ update: [DownloadJob] }> {
     this.jobs.set(job.id, { job, req });
     this.renumber(job);
     this.emit("update", { ...job });
-    this.pump();
+    this.save();
+    if (!paused) this.pump();
     return { ...job };
+  }
+
+  /**
+   * Remembers unfinished downloads in a file and brings back the ones a closed KesherAI left (Roee 04.12: the list
+   * vanished when the app was closed and opened). Queued and running ones start again (their `.part` files make them
+   * resume where they stopped); paused and cancelled ones come back paused for the user to resume. A download's
+   * headers are not kept in the file ({@link headersFor} supplies them). Call once at start-up, before new downloads.
+   *
+   * @param file - The list file (created when the first download is added).
+   * @returns How many downloads were brought back.
+   */
+  async restore(file: string): Promise<number> {
+    this.storeFile = file;
+    let saved: unknown;
+    try {
+      saved = JSON.parse(await readFile(file, "utf8"));
+    } catch {
+      return 0;
+    }
+    const rows = (saved as { jobs?: unknown })?.jobs;
+    if (!Array.isArray(rows)) return 0;
+    let n = 0;
+    for (const r of rows.slice(0, 200) as Array<{ req?: DownloadRequest; status?: string }>) {
+      const req = r?.req;
+      if (!req || typeof req.url !== "string" || typeof req.dest !== "string") continue;
+      if ([...this.jobs.values()].some((e) => e.req.dest === req.dest && !["done", "failed", "cancelled"].includes(e.job.status))) continue;
+      const headers = this.headersFor(req);
+      this.enqueue({ ...req, ...(headers ? { headers } : {}) }, r.status === "paused" || r.status === "cancelled");
+      n++;
+    }
+    this.pump();
+    this.save();
+    return n;
+  }
+
+  /** Writes the list file now (on a quit); the normal write waits a moment so a burst of changes is one write. */
+  async flush(): Promise<void> {
+    if (this.storeTimer) clearTimeout(this.storeTimer);
+    this.storeTimer = undefined;
+    await this.writeStore();
+  }
+
+  /** Writes the list file soon (once for a burst of changes). */
+  private save(): void {
+    if (!this.storeFile || this.storeTimer) return;
+    this.storeTimer = setTimeout(() => {
+      this.storeTimer = undefined;
+      void this.writeStore();
+    }, 400);
+    this.storeTimer.unref?.();
+  }
+
+  /** Writes the unfinished downloads (not their headers, not finished or failed ones) next to a temporary file, then renames. */
+  private async writeStore(): Promise<void> {
+    const file = this.storeFile;
+    if (!file) return;
+    const jobs = [...this.jobs.values()]
+      .filter((e) => ["queued", "downloading", "paused", "cancelled"].includes(e.job.status) && !e.job.repairing)
+      .map((e) => {
+        const { headers: _headers, ...req } = e.req;
+        return { req, status: e.job.status === "downloading" ? "queued" : e.job.status };
+      });
+    try {
+      await mkdir(dirname(file), { recursive: true });
+      const tmp = `${file}.tmp`;
+      await writeFile(tmp, JSON.stringify({ version: 1, jobs }), "utf8");
+      await rename(tmp, file);
+    } catch {
+      // The list is a convenience: a failed write never stops a download.
+    }
   }
 
   /** @returns Snapshots of all jobs, newest last. */
@@ -351,6 +433,7 @@ export class DownloadManager extends EventEmitter<{ update: [DownloadJob] }> {
     const entry = this.jobs.get(id);
     if (!entry || entry.job.status === "downloading" || entry.job.status === "verifying" || entry.job.status === "queued") return false;
     this.jobs.delete(id);
+    this.save();
     return true;
   }
 
@@ -624,7 +707,10 @@ export class DownloadManager extends EventEmitter<{ update: [DownloadJob] }> {
 
   private update(job: DownloadJob, patch: Partial<DownloadJob>): void {
     Object.assign(job, patch);
-    if ("status" in patch) this.renumber(job);
+    if ("status" in patch) {
+      this.renumber(job);
+      this.save();
+    }
     this.emit("update", { ...job });
   }
 
