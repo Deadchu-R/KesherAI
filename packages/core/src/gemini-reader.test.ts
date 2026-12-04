@@ -1045,3 +1045,33 @@ test("gemini reader: a chat's copy of a report the connector already delivered i
   assert.equal(deliveredSince({}, 1000), false);
   assert.equal(deliveredSince(undefined, undefined), false);
 });
+
+test("gemini reader: a report the task inbox wrote is saved into the library folder once, bad names refused", async () => {
+  const s = await setup({}, { noTarget: true });
+  try {
+    assert.equal(await s.reader.saveInboxReport("2026-12-04-r-20261204-25", "# Freebuff\n\nBody"), true);
+    const dir = await s.reader.researchDir();
+    assert.equal(await readFile(join(dir, "2026-12-04-r-20261204-25.md"), "utf8"), "# Freebuff\n\nBody\n");
+    // Never overwritten, and a name with a path or dots up the tree is refused.
+    assert.equal(await s.reader.saveInboxReport("2026-12-04-r-20261204-25", "# Other"), false);
+    assert.equal(await readFile(join(dir, "2026-12-04-r-20261204-25.md"), "utf8"), "# Freebuff\n\nBody\n");
+    assert.equal(await s.reader.saveInboxReport("../evil", "x"), false);
+    assert.equal(await s.reader.saveInboxReport("a/b", "x"), false);
+  } finally {
+    await rm(s.root, { recursive: true, force: true });
+  }
+});
+
+test("gemini reader: with no project folder the refill takes its topics from the project's work list (workList dep)", async () => {
+  const list = "# Work list\n\n## A\n\n- ⬜ Picture editor to Photoshop and Affinity level: layers, masks, AI tools (research first) not built\n";
+  const s = await setup({}, { noTarget: true, workList: async () => list });
+  try {
+    // The refill works only while the agents' queue is on; turning it on fills the queue at once.
+    await s.reader.configureAgents({ on: true });
+    await s.reader.refill();
+    const asked = (await readFile(join(s.root, "gemini-reader.json"), "utf8")).toLowerCase();
+    assert.ok(asked.includes("photoshop"), "a topic from the work list is queued");
+  } finally {
+    await rm(s.root, { recursive: true, force: true });
+  }
+});

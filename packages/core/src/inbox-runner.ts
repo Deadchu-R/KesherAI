@@ -117,6 +117,8 @@ export interface TaskInboxDeps {
   me?: { username?: string; home?: string };
   /** The set of tasks a Gemini chat agent may take changed (a lease, a diff taken in or refused): the outbox is published again. */
   chatCodeChanged?: () => void;
+  /** Saves a finished research task's report into the research library (the Research page); absent: not saved there. */
+  saveReport?: (name: string, text: string) => Promise<unknown>;
   /** The dispatcher's run-results store (dispatch-runs.ts): one row per ended run. Absent: nothing is recorded. */
   runs?: DispatchRuns;
   /** The dispatcher's decision log (D6, dispatch-runs.ts): one row per "auto" assignment and reorder. Absent: nothing is logged. */
@@ -2317,6 +2319,7 @@ export class TaskInbox {
       if (warn) t.note = `Done with a warning: report incomplete (${(warn[1] || "cut off").trim().slice(0, 120)}). Run it again or finish it by hand.`;
       // Capped like its results file (task-inbox.ts): a model's runaway answer never bloats the saved inbox.
       t.researchReport = clean.slice(0, 60_000);
+      await this.saveToLibrary(t, clean);
       t.summary = clean.slice(0, 2000);
     } catch (e) {
       const msg = (e as Error).message || String(e);
@@ -4495,11 +4498,36 @@ export class TaskInbox {
     }
   }
 
+  /** True once this run put the older finished research reports into the library (saveToLibrary never overwrites). */
+  private libraryBackfilled = false;
+
+  /** Once per run: research tasks that finished before reports were saved to the library get their file too. */
+  private async backfillLibrary(): Promise<void> {
+    if (this.libraryBackfilled || !this.d.saveReport) return;
+    this.libraryBackfilled = true;
+    for (const t of this.saved.tasks) if (t.kind === "research" && t.researchReport) await this.saveToLibrary(t, t.researchReport);
+  }
+
+  /**
+   * Saves a research task's finished report in the research library, so the Research page shows it. A failure here
+   * never fails the task.
+   *
+   * @param t - The research task.
+   * @param report - The report text (without the incomplete-report warning).
+   */
+  private async saveToLibrary(t: InboxTaskView, report: string): Promise<void> {
+    if (!this.d.saveReport) return;
+    const day = new Date(t.endedAt ?? this.now()).toISOString().slice(0, 10);
+    const text = /^# /m.test(report) ? report : `# ${t.title}\n\n${report}`;
+    await this.d.saveReport(`${day}-${t.id}`, text).catch(() => undefined);
+  }
+
   /**
    * Sends the Gemini reports the PC saved to `docs/research/gemini/` on main (research-sync.ts): scrubbed, at most
    * one batch every 30 minutes, nothing when nothing is new. Settings › Task inbox › loop: false turns it off.
    */
   private async syncGeminiReports(): Promise<void> {
+    await this.backfillLibrary();
     const dir = this.d.geminiDir;
     if (!dir || this.s.loop === false || !syncDue(Date.now(), this.saved.geminiSyncAt)) return;
     const names = (await readdir(dir).catch(() => [] as string[])).filter((n) => n.endsWith(".md"));

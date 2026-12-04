@@ -840,6 +840,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     draining: () => updateDrain.pending,
     lowSpace: () => driveGuard.paused,
     selfWorkDown: () => services.selfWorkDown === true,
+    // A finished research task's report also goes into the research library (the Research page).
+    saveReport: (name, text) => services.geminiReader?.saveInboxReport(name, text) ?? Promise.resolve(false),
     // Repeated failures go to Claude through the lead channel (lead-alerts.ts).
     forClaude: (kind, text) => void services.leadInbox?.send(kind, text),
     // A task a Gemini chat agent may take changed (leased, taken in, refused): the outbox goes out again.
@@ -901,6 +903,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     queue: async (items, source, category) => (await taskInbox.addResearchTasks(items, source, category)).map((t) => t.id),
     inboxTitles: async () => (await taskInbox.list()).filter((t) => !(t.kind === "research" && t.executor === "gemini")).map((t) => t.title),
     // Open tasks skipped or waiting until their research arrives: the research queue's refill asks for that research.
+    // The project's work list, read only: the refill's topics when the reader keeps its files in the data folder.
+    workList: async () => { const repo = config.taskInbox.repo; return repo ? readFile(join(repo, "docs", "WORK_LIST.md"), "utf8") : ""; },
     researchWaits: async () => (await taskInbox.list()).filter((t) => t.kind !== "research" && !["done", "partial", "failed", "declined"].includes(t.status) && /\b(?:wait|skip)\w*\b[^.]{0,40}\bresearch\b/i.test(t.note ?? "")).map((t) => t.title),
     // The research agents' outbox (docs/GEMINI_MCP.md, "Research agents"): published again when the queue changes, and
     // every prompt passes the privacy scan (with this computer's names and the "never send" list) before it goes.

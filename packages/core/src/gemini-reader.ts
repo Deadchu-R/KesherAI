@@ -1152,6 +1152,12 @@ export interface ReaderDeps {
   /** The titles of open task-inbox tasks waiting for their research (a refill source, research-refill.ts). */
   researchWaits?: () => Promise<string[]>;
   /**
+   * The project's `docs/WORK_LIST.md` text, read only. The refill uses it when the reader's own folder has none (no
+   * project chosen for the reader: its files then live in KesherAI's data folder, which holds no work list), so the
+   * queue still gets topics from the open items whose research is missing. Absent or failing: no list.
+   */
+  workList?: () => Promise<string>;
+  /**
    * The research queue changed (a prompt made, done or moved, the agents' settings, a lease event): the hub client
    * publishes the outbox again ({@link GeminiReader.researchOutbox}) if it differs from the last one.
    */
@@ -1467,6 +1473,25 @@ export class GeminiReader {
   async researchDir(): Promise<string> {
     await this.load();
     return this.layout(await this.target()).research;
+  }
+
+  /**
+   * Puts a report the task inbox wrote itself (a free-Gemini or free-cloud research task) into the research library's
+   * folder, so the "Research" page lists it next to the ones read from Gemini's chats (Roee 04.12: the page was empty
+   * because those reports lived only in the inbox). Never overwrites a file that exists.
+   *
+   * @param name - The library id, e.g. `2026-12-04-r-20261204-25` (letters, digits, `.`, `_`, `-`).
+   * @param text - The report (Markdown, its title as the first `# ` line).
+   * @returns Whether a new file was written.
+   */
+  async saveInboxReport(name: string, text: string): Promise<boolean> {
+    if (!/^[\w][\w.-]{0,120}$/.test(name) || name.includes("..")) return false;
+    const dir = await this.researchDir();
+    const file = join(dir, `${name}.md`);
+    if (await stat(file).then(() => true, () => false)) return false;
+    await mkdir(dir, { recursive: true });
+    await writeFile(file, text.endsWith("\n") ? text : `${text}\n`, "utf8");
+    return true;
   }
 
   /**
@@ -2398,7 +2423,8 @@ export class GeminiReader {
       return 0;
     }
     const lay = this.layout(await this.target());
-    const list = await readFile(lay.workList, "utf8").catch(() => "");
+    let list = await readFile(lay.workList, "utf8").catch(() => "");
+    if (!list.trim()) list = (await this.d.workList?.().catch(() => "")) ?? "";
     const waits = ((await this.d.researchWaits?.().catch(() => [] as string[])) ?? []).map((t) => ({ topic: cleanTopic(t), ref: "inbox", source: "waiting" as const })).filter((c) => c.topic);
     const candidates: RefillCandidate[] = [...workListResearch(list), ...skippedForResearch(list), ...waits, ...state.next.map((t) => ({ topic: cleanTopic(t), ref: "proposed next", source: "next" as const })).filter((c) => c.topic)];
     // Nothing left to research from the lists: one "what to research next" prompt, unless one already waits.
