@@ -14,7 +14,7 @@ function fake(answers: { cls?: string; pick?: string; reason?: boolean; raw?: st
   const calls: string[] = [];
   const ask: AskJson = async (system, _user, _schema, signal) => {
     calls.push(system.split(" ").slice(0, 3).join(" "));
-    if (answers.delayMs) await new Promise((r) => setTimeout(r, answers.delayMs).unref?.());
+    if (answers.delayMs) await new Promise((r) => setTimeout(r, answers.delayMs));
     if (signal.aborted) throw new Error("aborted");
     if (answers.raw !== undefined) return answers.raw;
     if (system.startsWith("You sort")) return JSON.stringify({ cls: answers.cls ?? "docs" });
@@ -156,7 +156,7 @@ test("reasonLater: a tie is still broken within the decision; a slow later reaso
   assert.equal(d.executor, "opencode");
   assert.equal(d.later, undefined);
   assert.ok(d.reason);
-  const slow: AskJson = () => new Promise((r) => setTimeout(() => r("{\"he\":\"א\",\"en\":\"a\"}"), 400).unref?.());
+  const slow: AskJson = () => new Promise((r) => setTimeout(() => r("{\"he\":\"א\",\"en\":\"a\"}"), 400));
   const t0 = Date.now();
   const e = await new DispatchAsk({ ask: slow, paused: free, reasonLater: true, laterBudgetMs: 40 }).decide({ title: "t" }, "fix", (c) => ranking(c, pick("ghostcli", 1)));
   assert.equal(await e.later, undefined);

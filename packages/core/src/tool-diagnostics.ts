@@ -77,8 +77,9 @@ export async function collectDiagnostics(d: DiagnosticDetectors, timeoutMs = DET
     ROWS.map(async (row): Promise<DiagnosticRow> => {
       let timer: NodeJS.Timeout | undefined;
       const timeout = new Promise<never>((_, reject) => {
+        // Not unref'd: the race is awaited and the timer is always cleared below, and a lookup that never settles
+        // must still end at its timeout instead of leaving the event loop with nothing to wait on.
         timer = setTimeout(() => reject(new Error("the lookup timed out")), timeoutMs);
-        timer.unref?.();
       });
       try {
         const found = await Promise.race([d[row.id as keyof DiagnosticDetectors](), timeout]);

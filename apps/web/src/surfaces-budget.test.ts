@@ -38,6 +38,7 @@ const BUDGET_KB: Record<string, number> = {
   "video-editor": 3,
   "sound-editor": 3,
   "model-editor": 3,
+  "provider-usage": 11, // 2026-12-04: Task inbox "Providers" tab as an in-chat card, measured 8 KB
 };
 /**
  * Gzip budget in KB of the app's first paint (the entry's JS + CSS) and of the chat page (that plus its own chunk,
