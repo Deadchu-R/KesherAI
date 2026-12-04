@@ -598,6 +598,90 @@
      "wait": ".ws-log li"
     }
    ]
+  },
+  {
+   "id": "WorkspaceCode",
+   "title": "סביבת עבודה: קוד — קובצי הפרויקט, עורך עם צבעים ומתאר, ופתיחה בצ׳אט (גם בשלט, גם כשהמנוע סגור)",
+   "route": "#/games",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "mocks": [
+    {
+     "url": "**/api/games/source/files*",
+     "json": {
+      "compile": "unity",
+      "files": [
+       {
+        "path": "Assets/Scripts/Door.cs",
+        "size": 412,
+        "lang": "csharp"
+       },
+       {
+        "path": "Assets/Scripts/Player.cs",
+        "size": 1830,
+        "lang": "csharp"
+       },
+       {
+        "path": "Assets/Scripts/Shaders/Glow.shader",
+        "size": 950,
+        "lang": "shader"
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/games/source/file*",
+     "json": {
+      "text": "using UnityEngine;\n\n/// <summary>Opens and closes the dungeon door.</summary>\npublic class Door : MonoBehaviour\n{\n    public float openSpeed = 2f;\n    bool opened;\n\n    void Update()\n    {\n        if (opened) transform.Translate(Vector3.up * openSpeed * Time.deltaTime);\n    }\n}\n",
+      "mtime": 1,
+      "lang": "csharp",
+      "outline": [
+       {
+        "symbol": "Door",
+        "line": 4
+       },
+       {
+        "symbol": "Update",
+        "line": 9
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".games-card"
+    },
+    {
+     "click": ".games-card >> nth=1 >> button:has-text(\"סביבת עבודה\")"
+    },
+    {
+     "wait": ".ws"
+    },
+    {
+     "click": ".ws-tabs button:has-text(\"קוד\")"
+    },
+    {
+     "click": ".game-source .ue-list li button >> nth=0",
+     "optional": true
+    },
+    {
+     "click": ".game-source .ue-select",
+     "optional": true
+    },
+    {
+     "click": "[role=option]:has-text(\"Door.cs\")",
+     "optional": true
+    },
+    {
+     "click": ".game-source .ue-list li button >> nth=0"
+    },
+    {
+     "wait": ".game-source-path:has-text(\"Door.cs\")"
+    }
+   ]
   }
  ]
 }
