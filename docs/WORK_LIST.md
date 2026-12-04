@@ -862,7 +862,7 @@ Every area below is its own `## Backlog:` section (one line per feature; ✅ = a
   - ✅ (4.12) S: already built: user agents as Markdown files with frontmatter (name, description, model or tier, tools, steps, background) in the project, managed in Settings > Helpers (`packages/core/src/agents.ts` `projectAgents`/`agentFileText`, `routes/helpers.ts`)
   - Left out on purpose (report): open-ended debate without tools, unscripted group chat, role backstories, full-history handoffs
 - ✅ Claude uses KesherAI more and more itself; a KesherAI connector so Claude can send it commands (McpServerSection.tsx) (99a51d5)
-- 🔨 Long-term approvals in chats (for good or for a set time) in every flow, not only commands (agent/permissions.ts) missing: set-time grants in every flow
+- ✅ Long-term approvals in chats (for good or for a set time) in every flow, not only commands: the card's "For how long" picker (This time / this chat / 1 hour / 24 hours / until I revoke) works for every tool, scoped to a folder, site or app (`approval-grants.ts`, `GrantChoice.tsx`, used by ChatCards and ControlApproval; the 24-hour choice added 4.12, board approvals-cooldown title updated, not rendered)
 - ✅ Gemini through the user's Google subscription, Telegram approvals, named agents, heartbeat routines (FUTURE_FEATURES)
 - ✅ Translation model in the team, reply-language settings (FUTURE_FEATURES, chat at Claude/Gemini level)
 

@@ -13,8 +13,8 @@
 import type { MatchableRule } from "./approval-rules.js";
 
 /** What the user chose on a card. */
-export type GrantChoice = "once" | "chat" | "hour" | "revoke";
-export const GRANT_CHOICES: readonly GrantChoice[] = ["once", "chat", "hour", "revoke"];
+export type GrantChoice = "once" | "chat" | "hour" | "day" | "revoke";
+export const GRANT_CHOICES: readonly GrantChoice[] = ["once", "chat", "hour", "day", "revoke"];
 
 /** A saved rule, as the config keeps it. */
 export interface GrantRule extends MatchableRule {
@@ -100,7 +100,7 @@ export function grantTool(r: Pick<GrantRequest, "name" | "scope" | "helper">): s
 
 /**
  * The rule for a choice on a card, or undefined when nothing is kept ("This time", or a request on an always-ask
- * list). "For this chat" and "For 1 hour" hold in the chat; "Until I revoke" holds everywhere until removed in
+ * list). "For this chat", "For 1 hour" and "For 24 hours" hold in the chat; "Until I revoke" holds everywhere until removed in
  * Settings › Approvals, except for a helper, whose grant never leaves its chat.
  *
  * @param r - The request.
@@ -120,7 +120,7 @@ export function grantFor(r: GrantRequest, o: { choice: GrantChoice; conversation
     scope: choice === "revoke" ? "everywhere" : "conversation",
     ...(choice === "revoke" ? {} : { conversationId: o.conversationId }),
     createdAt: new Date(o.now).toISOString(),
-    ...(choice === "hour" ? { until: new Date(o.now + 60 * 60_000).toISOString() } : {}),
+    ...(choice === "hour" || choice === "day" ? { until: new Date(o.now + (choice === "hour" ? 60 : 24 * 60) * 60_000).toISOString() } : {}),
     ...(target ? { target } : {}),
     ...(command ? { command } : {}),
   };

@@ -4,7 +4,7 @@ import { Select } from "./ui/Select";
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 /** How long a yes on an approval card holds (the server's approval-grants.ts `GrantChoice`). */
-export type GrantChoice = "once" | "chat" | "hour" | "revoke";
+export type GrantChoice = "once" | "chat" | "hour" | "day" | "revoke";
 
 /**
  * The words for each choice; a helper's "Until I revoke" holds only in its chat, so it is not offered to helpers.
@@ -16,6 +16,7 @@ export function grantChoices(helper = false): Array<[GrantChoice, string]> {
     ["once", L("הפעם", "This time")],
     ["chat", L("לצ'אט הזה", "For this chat")],
     ["hour", L("לשעה", "For 1 hour")],
+    ["day", L("ליום", "For 24 hours")],
     ...(helper ? [] : [["revoke", L("עד שאבטל", "Until I revoke")] as [GrantChoice, string]]),
   ];
 }
@@ -40,7 +41,7 @@ export function grantWhere(tool: string, input: Record<string, unknown>, scope?:
 }
 
 /**
- * The card's "For how long" picker: This time / For this chat / For 1 hour / Until I revoke. Shown only where the
+ * The card's "For how long" picker: This time / For this chat / For 1 hour / For 24 hours / Until I revoke. Shown only where the
  * server may keep a grant (not on always-ask cards); the server checks again.
  *
  * @param props.value - The current choice.
@@ -70,6 +71,7 @@ export function allowLabel(choice: GrantChoice): string {
   switch (choice) {
     case "chat": return L("אשר לצ'אט הזה", "Allow for this chat");
     case "hour": return L("אשר לשעה", "Allow for 1 hour");
+    case "day": return L("אשר ליום", "Allow for 24 hours");
     case "revoke": return L("אשר עד שאבטל", "Allow until I revoke");
     default: return L("אשר", "Allow");
   }

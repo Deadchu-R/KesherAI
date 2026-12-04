@@ -220,6 +220,7 @@ GitHub: KesherAI signed in through Git Credential Manager (Deadchu-R, 30.11 18:0
 - 04.12 models helper: team check critic: `debate.model` "auto" (loaded local model of another family) + evidence hook; card row "Who checks the answer"; board ModelTeamCheck JSON updated, not rendered.
 - 04.12 models helper: page-warm.ts reads the next GGUF into the OS cache while AutoModel.load swaps models; WORK_LIST lines for cooldown hand-over and auto-route were stale (already built).
 - 04.12 models helper: Models > "Test model" (harness-run.ts, ModelHarness.tsx, /api/models/harness); board ModelHarnessResult added, not rendered (no browser here); not run on the PC.
+- 04.12 models helper: approval card has a "For 24 hours" grant (approval-grants.ts, GrantChoice.tsx); WORK_LIST line for long-term approvals was stale.
 
 ## History (summary)
 - 21–22.11: research tasks in the inbox, phone approvals and background recording, Open mind, web search fallbacks, translator, engine plugins, hub tasks (0.6.421–0.6.435).

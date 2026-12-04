@@ -73,6 +73,10 @@ test("grantFor: each choice, its scope and its end", () => {
   assert.deepEqual([chat.scope, chat.conversationId, chat.until, chat.target], ["conversation", "c1", undefined, "folder:/p/src"]);
   const hour = grantFor(r, { ...o, choice: "hour" })!;
   assert.equal(Date.parse(hour.until!) - NOW, 3_600_000);
+  const day = grantFor(r, { ...o, choice: "day" })!;
+  assert.equal(Date.parse(day.until!) - NOW, 24 * 3_600_000);
+  assert.equal(day.scope, "conversation");
+  assert.equal(day.conversationId, o.conversationId);
   const revoke = grantFor(r, { ...o, choice: "revoke" })!;
   assert.deepEqual([revoke.scope, revoke.conversationId, revoke.until], ["everywhere", undefined, undefined]);
 });

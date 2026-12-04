@@ -636,7 +636,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
       // is answered "allow", so the grant ends when its rule ends or is revoked (the session keeps no copy).
       const grant = req.body?.grant;
       if (d !== "deny" && grant !== undefined) {
-        if (!GRANT_CHOICES.includes(grant)) return reply.code(400).send({ error: "grant must be once, chat, hour or revoke" });
+        if (!GRANT_CHOICES.includes(grant)) return reply.code(400).send({ error: "grant must be once, chat, hour, day or revoke" });
         const ev = opened.session.events.find((e) => e.type === "approval_request" && e.requestId === req.params.requestId);
         if (ev && ev.type === "approval_request") {
           const rule = grantFor(
