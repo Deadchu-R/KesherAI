@@ -69,6 +69,15 @@ test("image routes: info, resize (sharp and fallback) and a saved version rememb
     assert.deepEqual([v.asset.meta.parent, v.asset.meta.version, v.asset.meta.op], [made.asset.id, 3, "crop"]);
     assert.equal((await app.inject({ method: "POST", url: "/api/images/version", payload: { parent: first.id, image: "data:text/html;base64,AAAA" } })).statusCode, 400);
     assert.equal((await app.inject({ method: "POST", url: "/api/images/version", payload: { parent: "x", image } })).statusCode, 404);
+    // `from`: a picture the engine just made is adopted where it is (same id, no second copy), once, never the parent.
+    const gen = await server.services.assets.save(png(64, 64), "image/png", { meta: { prompt: "redo" } });
+    const before = (await server.services.assets.list()).length;
+    const adopted = (await app.inject({ method: "POST", url: "/api/images/version", payload: { parent: first.id, op: "inpaint", from: gen.id } })).json() as { asset: { id: string; meta: Record<string, unknown> } };
+    assert.equal(adopted.asset.id, gen.id);
+    assert.deepEqual([adopted.asset.meta.parent, adopted.asset.meta.version, adopted.asset.meta.op, adopted.asset.meta.prompt], [first.id, 2, "inpaint", "a fox"]);
+    assert.equal((await server.services.assets.list()).length, before);
+    assert.equal((await app.inject({ method: "POST", url: "/api/images/version", payload: { parent: first.id, op: "inpaint", from: gen.id } })).statusCode, 404);
+    assert.equal((await app.inject({ method: "POST", url: "/api/images/version", payload: { parent: first.id, from: first.id } })).statusCode, 404);
     const root = (await app.inject({ method: "POST", url: "/api/images/version", payload: { op: "import", image } })).json() as { asset: { meta: Record<string, unknown> } };
     assert.deepEqual(root.asset.meta, { version: 1, op: "import" });
   } finally {

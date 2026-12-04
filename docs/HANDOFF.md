@@ -191,6 +191,7 @@ GitHub: KesherAI signed in through Git Credential Manager (Deadchu-R, 30.11 18:0
 - 04.12 21:20 STATE: new-chat picker (App.tsx) now has the Fast (CPU)/Auto entries like an open chat (it only had the section order); Cloudflare models listed by @cf name, not UUID. Not released yet.
 - 04.12 22:10 STATE: research KesherAI#76 (feature gaps vs competitors) queued in Tasks › Deep Research (waiting for Gemini); the earlier free-key run r-20261204-44 was stopped (Roee: Gemini only through his plan, never the API key).
 - 04.12 chat helper: chat checks show prompt-cache share per scenario (cacheShareOf, ChatChecksSection); not released.
+- 04.12 chat helper: image panel inpaint/variation adopt the made picture as the next version on the server (no re-upload over remote, no extra asset); not released.
 - Disk manager (helper, 04.12): chat tools disk_browse / disk_recommend (disk-tools.ts; read only, home shown as ~, fixes only by the person on #/health).
 - Disk manager (helper, 04.12): snapshots per scan (disk-snapshots.ts: SQLite, JSON fallback on Electron Node 20) + GET /api/pc-health/disk/growth + "Growing fastest" in DiskManager; big-folders.ts compare still there.
 - Disk manager (helper, 04.12): Tier 1 auto clean (disk-auto-clean.ts, config diskAutoClean, off by default; safe+no admin+no Recycle Bin, every 6 h at most, phone note) in the DiskManager card.

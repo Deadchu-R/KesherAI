@@ -146,9 +146,12 @@ export function ImagePanel({ item, full, onFull }: SurfacePanelProps) {
     return () => { gone = true; };
   }, [head]);
 
-  /** Saves a picture (a data address) as the next version and shows it. */
-  const save = async (image: string, op: string) => {
-    const { asset: a } = await api<{ asset: { id: string } }>("/api/images/version", { method: "POST", body: { parent: head, op, image } });
+  /**
+   * Saves the next version and shows it: a picture sent as a data address, or (`from`) one the engine just made, which
+   * the server adopts where it is (no download and upload again, no second copy in the bank).
+   */
+  const save = async (image: string | undefined, op: string, from?: string) => {
+    const { asset: a } = await api<{ asset: { id: string } }>("/api/images/version", { method: "POST", body: { parent: head, op, ...(from ? { from } : { image }) } });
     setChain((c) => [...c, a.id]);
     setMode("view");
     setRegion(undefined);
@@ -180,9 +183,7 @@ export function ImagePanel({ item, full, onFull }: SurfacePanelProps) {
     const modelId = models[0]?.id;
     if (!modelId) throw new Error(L("אין מודל תמונות. בחרו אחד במודלים.", "No picture model. Pick one under Models."));
     const { assets } = await api<{ assets: Array<{ id: string }> }>("/api/images", { method: "POST", body: { modelId, prompt, steps: 20, width: s.width, height: s.height, initImage: s.image, strength: s.strength, ...(s.mask ? { mask: s.mask } : {}) } });
-    const blob = await (await fetch(asset(assets[0]!.id))).blob();
-    const image = await new Promise<string>((ok) => { const r = new FileReader(); r.onload = () => ok(String(r.result)); r.readAsDataURL(blob); });
-    await save(image, op);
+    await save(undefined, op, assets[0]!.id);
   };
   const inpaint = () => run("inpaint", async () => {
     if (start && change.trim()) await redraw(start, change.trim(), "inpaint");

@@ -89,6 +89,21 @@ export class AssetStore {
   }
 
   /**
+   * Replaces an asset's metadata (its bytes stay).
+   *
+   * @param id - Asset id.
+   * @param meta - The new metadata.
+   * @returns The updated record, or undefined when there is no such asset.
+   */
+  async setMeta(id: string, meta: Record<string, unknown>): Promise<Asset | undefined> {
+    const found = await this.recordOf(id);
+    if (!found) return undefined;
+    const next: Asset = { ...found, meta };
+    await writeFile(join(this.dir, `${id}.json`), JSON.stringify(next, null, 2));
+    return next;
+  }
+
+  /**
    * Deletes an asset (its file and its record).
    *
    * @param id - Asset id.

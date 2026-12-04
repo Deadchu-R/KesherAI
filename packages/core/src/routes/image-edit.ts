@@ -51,11 +51,21 @@ export async function imageEditRoutes(app: FastifyInstance, s: KesherServices): 
     }
   });
 
-  app.post<{ Body: { parent?: string; op?: string; image?: string } }>("/api/images/version", { bodyLimit: MAX_BYTES * 2 }, async (req, reply) => {
+  app.post<{ Body: { parent?: string; op?: string; image?: string; from?: string } }>("/api/images/version", { bodyLimit: MAX_BYTES * 2 }, async (req, reply) => {
     const b = req.body ?? {};
     // No parent: a chat file brought in as the first version.
     const parent = b.parent === undefined ? undefined : typeof b.parent === "string" && ID.test(b.parent) ? ((await s.assets.get(b.parent)) ?? null) : null;
     if (parent === null) return reply.code(404).send({ error: "Picture not found" });
+    // `from`: a picture the engine just made (an inpaint or a variation) becomes the next version where it is, so the
+    // bytes do not travel to the page and back (a phone over remote) and the bank does not get a second copy. Only a
+    // fresh picture (no parent of its own) can be adopted, and never the parent itself.
+    if (b.from !== undefined) {
+      const op = /^[a-z-]{1,20}$/.test(b.op ?? "") ? b.op! : "edit";
+      const made = typeof b.from === "string" && ID.test(b.from) && b.from !== parent?.asset.id ? await s.assets.recordOf(b.from) : undefined;
+      if (!parent || !made || made.kind !== "image" || typeof made.meta?.parent === "string") return reply.code(404).send({ error: "Picture not found" });
+      const asset = await s.assets.setMeta(made.id, { ...made.meta, ...versionMeta(parent.asset, op) });
+      return { asset };
+    }
     const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(typeof b.image === "string" ? b.image : "");
     const data = m ? Buffer.from(m[2]!, "base64") : undefined;
     if (!m || !data?.length || data.length > MAX_BYTES) return reply.code(400).send({ error: "Send the picture as a PNG, JPEG or WebP data address (up to 40 MB)." });
