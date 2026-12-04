@@ -47,7 +47,9 @@ export interface ConnectorDeps {
   /** "Who does it" (task-assign.ts). */
   assign?: (taskId: string, to: AssignTo, confirm: boolean) => Promise<AssignResult>;
   /** "+ Task": a new inbox task (inbox-runner.ts `add`). */
-  addTask?: (t: { title: string; goal: string; executor: string }) => Promise<InboxTaskView>;
+  addTask?: (t: { title: string; goal: string; executor: string; kind?: string }) => Promise<InboxTaskView>;
+  /** Puts a topic into the research queue (normal or deep), as the Research tab's "New research" does; answers the prompt's number and title. */
+  addResearch?: (r: { topic: string; ref?: string; deep: boolean }) => Promise<{ id: number; title: string; deep: boolean }>;
   /** The approval cards waiting on this PC and how to answer one (hub-client.ts `approvals`). */
   approvals?: {
     pending(): PendingApproval[];
@@ -155,9 +157,14 @@ export class ConnectorDesk {
         return { ok: true, agents: await this.agents(at) };
       case "add": {
         if (!this.deps.addTask) return { ok: false, text: "This PC has no task inbox." };
-        const t = await this.deps.addTask({ title: q.title ?? "", goal: q.goal ?? q.title ?? "", executor: q.executor ?? "auto" });
+        const t = await this.deps.addTask({ title: q.title ?? "", goal: q.goal ?? q.title ?? "", executor: q.executor ?? "auto", ...(q.kind ? { kind: q.kind } : {}) });
         const r = hubInboxTask(asReported(t), at);
         return { ok: true, text: `Added to the task inbox as ${t.id}.`, ...(r ? { task: detailOf(r, t) } : {}) };
+      }
+      case "research": {
+        if (!this.deps.addResearch) return { ok: false, text: "This PC has no research queue." };
+        const r = await this.deps.addResearch({ topic: q.title ?? "", ...(q.goal ? { ref: q.goal } : {}), deep: q.deep === true });
+        return { ok: true, text: `Queued as research #${r.id} in ${r.deep ? "Deep Research" : "Research"}: ${r.title}. It waits for Gemini (the user sends it from Tasks › Research, or a standing chat picks it up).` };
       }
       case "approvals": {
         if (!this.deps.approvals) return { ok: false, text: "This PC has no approvals to show." };

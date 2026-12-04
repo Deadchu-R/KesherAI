@@ -268,8 +268,8 @@ test("mcp: initialize, tools/list, notifications, bad requests, a foreign Origin
   assert.ok(result.capabilities.tools);
   assert.equal(((await rpc(hub, access, "initialize", { protocolVersion: "1999-01-01" })).data.result as { protocolVersion: string }).protocolVersion, "2025-11-25");
   const tools = ((await rpc(hub, access, "tools/list")).data.result as { tools: Array<{ name: string }> }).tools.map((t) => t.name);
-  assert.deepEqual(tools, ["list_devices", "get_agent_status", "waiting_for_approval", "list_tasks", "send_task", "kesher_tasks", "kesher_task", "kesher_add_task", "kesher_task_action", "kesher_quotas", "kesher_approvals", "kesher_approve", "kesher_agents"]);
-  const writes = ["send_task", "kesher_add_task", "kesher_task_action", "kesher_approve"];
+  assert.deepEqual(tools, ["list_devices", "get_agent_status", "waiting_for_approval", "list_tasks", "send_task", "kesher_tasks", "kesher_add_design", "kesher_add_research", "kesher_task", "kesher_add_task", "kesher_task_action", "kesher_quotas", "kesher_approvals", "kesher_approve", "kesher_agents"]);
+  const writes = ["send_task", "kesher_add_task", "kesher_add_design", "kesher_add_research", "kesher_task_action", "kesher_approve"];
   assert.ok(MCP_TOOLS.filter((t) => !writes.includes(t.name)).every((t) => t.annotations.readOnlyHint));
   assert.ok(MCP_TOOLS.filter((t) => writes.includes(t.name)).every((t) => !t.annotations.readOnlyHint));
   const note = await call(hub, "POST", "/mcp", { body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }), headers: { authorization: `Bearer ${access}` } });

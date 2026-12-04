@@ -14,7 +14,7 @@ const tool = (tools: ReturnType<typeof connectorTools>, name: string) => tools.f
 
 test("local connector tools: the hub's names, task tools only, read-only ones marked", () => {
   const { tools } = fake(() => ({ ok: true }));
-  assert.deepEqual(tools.map((t) => t.name), ["kesher_tasks", "kesher_task", "kesher_add_task", "kesher_task_action", "kesher_quotas", "kesher_agents"]);
+  assert.deepEqual(tools.map((t) => t.name), ["kesher_tasks", "kesher_task", "kesher_add_task", "kesher_add_design", "kesher_add_research", "kesher_task_action", "kesher_quotas", "kesher_agents"]);
   assert.ok(!tools.some((t) => /approve|settings|file/.test(t.name)), "no approvals, settings or files from here");
   assert.deepEqual(tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name), ["kesher_tasks", "kesher_task", "kesher_quotas", "kesher_agents"]);
 });

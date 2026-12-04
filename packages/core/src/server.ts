@@ -1199,6 +1199,10 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     // The research agents: the outbox the hub hands out, and its lease events back (gemini-reader.ts).
     researchAgents: { outbox: () => geminiReader.researchOutbox(), leases: (events) => geminiReader.leaseEvents(events) },
     addTask: (t) => taskInbox.add(t.executor === "gemini" ? { ...t, kind: "research" } : t),
+    addResearch: async (r) => {
+      const p = await geminiReader.makePrompt({ topic: r.topic, ...(r.ref ? { ref: r.ref } : {}), deep: r.deep });
+      return { id: p.id, title: p.title, deep: p.deep };
+    },
     // The connector's approval cards also need "let the connected app answer approval cards" (Settings › MCP server).
     allowApprovals: () => config.mcpServer.allowApprovals === true,
     // Each connector request goes to the app's log (op, task id, outcome; never a title or text).

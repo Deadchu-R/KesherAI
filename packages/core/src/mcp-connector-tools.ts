@@ -7,6 +7,7 @@
  */
 import { agentsText, parseConnectorQuery, quotasText, taskText, tasksText, CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, type ConnectorAnswer, type ConnectorQuery } from "@kesher/shared";
 import { randomUUID } from "node:crypto";
+import { designTaskGoal } from "@kesher/shared";
 import type { LeadInbox } from "./lead-inbox.js";
 
 /** One tool of the MCP server (the shape routes/mcp-server.ts lists and calls). */
@@ -113,6 +114,38 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
       },
       annotations: { readOnlyHint: false, destructiveHint: false },
       run: (args) => viaDesk(ask, { op: "add", title: args.title, goal: args.goal, executor: args.executor }, (a) => (a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added.")),
+    },
+    {
+      name: "kesher_add_design",
+      description: "Adds a design task to KesherAI's Designs tab: a board for one screen, made by another model (default antigravity, which waits for Run) and only reviewed and published by Claude. Give the screen, what to change, and optional reference boards.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          screen: { type: "string", maxLength: 120, description: "The screen, e.g. ModelMenu." },
+          change: { type: "string", maxLength: 1500, description: "What to change or design." },
+          refs: { type: "string", maxLength: 600, description: "Optional reference boards, comma separated." },
+          executor: { type: "string", description: "Who does it (default antigravity)." },
+        },
+        required: ["screen", "change"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false },
+      run: (args) => {
+        const screen = String(args.screen ?? "").slice(0, 120);
+        return viaDesk(ask, { op: "add", title: `עיצוב: ${screen}`.slice(0, 200), goal: designTaskGoal({ screen, change: String(args.change ?? ""), refs: String(args.refs ?? "") }), executor: args.executor ?? "antigravity", kind: "design" }, (a) => (a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added."));
+      },
+    },
+    {
+      name: "kesher_add_research",
+      description: "Puts a research topic into KesherAI's research queue (Tasks › Research, or Deep Research with deep: true). KesherAI builds the Gemini prompt (its title starts with KesherAI#n); Gemini runs it, never Claude. Use this for broad research instead of researching yourself.",
+      inputSchema: {
+        type: "object",
+        properties: { topic: { type: "string", maxLength: 200, description: "The research topic, one line." }, context: { type: "string", maxLength: 1500, description: "Optional: one or two lines on what KesherAI has today for this topic." }, deep: { type: "boolean", description: "true: Deep Research (in-depth); default false." } },
+        required: ["topic"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false },
+      run: (args) => viaDesk(ask, { op: "research", title: args.topic, goal: args.context, deep: args.deep === true }, (a) => a.text ?? "Queued."),
     },
     {
       name: "kesher_task_action",

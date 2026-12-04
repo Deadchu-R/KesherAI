@@ -194,6 +194,8 @@ export interface HubClientDeps {
    * (hub-connector.ts).
    */
   addTask?: (t: { title: string; goal: string; executor: string; acceptance?: string; size?: string; kind?: string }) => Promise<InboxTaskView>;
+  /** The connector's research queue entry (the Research tab's "New research"). */
+  addResearch?: (r: { topic: string; ref?: string; deep: boolean }) => Promise<{ id: number; title: string; deep: boolean }>;
   /** The Task chat's other changes (hub-task-chat.ts): category, the weight in the order, bringing a skipped task back, and its action log file. */
   taskChatEdit?: Pick<TaskChatDeps, "setCategory" | "setPriority" | "unskip" | "logStore" | "addResearch" | "removeResearch" | "companion">;
   /**
@@ -547,6 +549,7 @@ export class HubClient {
         ...(deps.inboxCommand ? { inboxCommand: deps.inboxCommand } : {}),
         ...(deps.assign ? { assign: deps.assign } : {}),
         ...(deps.addTask ? { addTask: deps.addTask } : {}),
+        ...(deps.addResearch ? { addResearch: deps.addResearch } : {}),
         ...(deps.approvals ? { approvals: { pending: () => deps.approvals!.pending(), answer: (c, r, d, from, m) => deps.approvals!.answer(c, r, d, from, m) } } : {}),
         ...(deps.allowApprovals ? { allowApprovals: deps.allowApprovals } : {}),
         ...(deps.log ? { log: deps.log } : {}),

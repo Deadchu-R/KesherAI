@@ -13,6 +13,7 @@ import { AGENT_LIMITS, batchCount, batchHowTo } from "../../../packages/shared/s
 import { designBatchHowTo } from "../../../packages/shared/src/design-agents.js";
 import { CODE_INPUT_SCHEMA, parseCodeSubmission } from "../../../packages/shared/src/code-agents.js";
 import { DESIGN_INPUT_SCHEMA, parseDesignSubmission, removedWords } from "../../../packages/shared/src/design-submit.js";
+import { designTaskGoal } from "../../../packages/shared/src/design-tab.js";
 import { agentsText, approvalsText, quotasText, taskText, tasksText } from "../../../packages/shared/src/connector-text.js";
 import { MCP_APP_MIME, VIEW_URIS, VIEWS } from "./connector-views.js";
 import { scrubSecrets } from "./diag.js";
@@ -116,6 +117,41 @@ export const MCP_TOOLS = [
     },
     annotations: READ_ONLY,
     _meta: { ui: { resourceUri: VIEW_URIS.board } },
+  },
+  {
+    name: "kesher_add_design",
+    title: "Add a design task",
+    description: "Adds a design task to the PC's Designs tab: a board for one screen, made by another model (default antigravity, which waits for Run) and only reviewed and published by Claude.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        screen: { type: "string", description: "The screen, e.g. ModelMenu.", maxLength: 120 },
+        change: { type: "string", description: "What to change or design.", maxLength: 1500 },
+        refs: { type: "string", description: "Optional reference boards, comma separated.", maxLength: 600 },
+        executor: { type: "string", enum: [...CONNECTOR_EXECUTORS], description: "Who does it (default antigravity)." },
+        device: DEVICE_ARG,
+      },
+      required: ["screen", "change"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
+    name: "kesher_add_research",
+    title: "Queue a research",
+    description: "Puts a research topic into the PC's research queue (Tasks › Research, or Deep Research with deep: true). The PC builds the Gemini prompt (its title starts with KesherAI#n); Gemini runs it, never Claude. Use it for broad research instead of researching yourself.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        topic: { type: "string", description: "The research topic, one line.", maxLength: 200 },
+        context: { type: "string", description: "Optional: one or two lines on what KesherAI has today for this topic.", maxLength: 1500 },
+        deep: { type: "boolean", description: "true: Deep Research (in-depth). Default false." },
+        device: DEVICE_ARG,
+      },
+      required: ["topic"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
   {
     name: "kesher_task",
@@ -229,6 +265,12 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
       return viaPc(hub, grantId, args, { op: "task", taskId: args.taskId }, (a, pc) => ({ data: { pc, ...(a.task ? { task: a.task } : {}) }, text: a.task ? taskText(a) : a.text ?? "No such task." }));
     case "kesher_add_task":
       return viaPc(hub, grantId, args, { op: "add", title: args.title, goal: args.goal, executor: args.executor }, (a, pc) => ({ data: { pc, text: a.text ?? "Added.", ...(a.task ? { task: a.task } : {}) }, text: a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added." }));
+    case "kesher_add_design": {
+      const screen = String(args.screen ?? "").slice(0, 120);
+      return viaPc(hub, grantId, args, { op: "add", title: `עיצוב: ${screen}`.slice(0, 200), goal: designTaskGoal({ screen, change: String(args.change ?? ""), refs: String(args.refs ?? "") }), executor: args.executor ?? "antigravity", kind: "design" }, (a, pc) => ({ data: { pc, text: a.text ?? "Added.", ...(a.task ? { task: a.task } : {}) }, text: a.text ?? "Added." }));
+    }
+    case "kesher_add_research":
+      return viaPc(hub, grantId, args, { op: "research", title: args.topic, goal: args.context, deep: args.deep === true }, (a, pc) => ({ data: { pc, text: a.text ?? "Queued." }, text: a.text ?? "Queued." }));
     case "kesher_task_action":
       return viaPc(hub, grantId, args, { op: "action", taskId: args.taskId, action: args.action, to: args.to, confirm: args.confirm }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Done." }));
     case "kesher_quotas":

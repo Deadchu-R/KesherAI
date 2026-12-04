@@ -71,3 +71,12 @@ test("connector approvals: answers are cleaned, capped, scrubbed and fitted", ()
   const fat = fitConnectorAnswer({ ...a, approvals: Array.from({ length: 10 }, (_, i) => ({ ...a.approvals![0]!, requestId: `r-${i}`, preview: "p".repeat(700), reason: "r".repeat(240), title: "t".repeat(120) })) });
   assert.ok(JSON.stringify(fat).length <= CONNECTOR_LIMITS.answerChars);
 });
+
+test("parseConnectorQuery: research keeps the topic and the deep flag; design is an add with kind design", () => {
+  const base = { queryId: "q-1", at: 1 };
+  assert.deepEqual(parseConnectorQuery({ ...base, op: "research", title: "  gaps vs competitors ", goal: "ctx", deep: true }), { queryId: "q-1", op: "research", at: 1, title: "gaps vs competitors", goal: "ctx", deep: true });
+  assert.equal(parseConnectorQuery({ ...base, op: "research", title: "   " }), null);
+  assert.equal((parseConnectorQuery({ ...base, op: "research", title: "t" }) as { deep?: boolean }).deep, undefined);
+  assert.equal((parseConnectorQuery({ ...base, op: "add", title: "עיצוב: X", goal: "g", kind: "design" }) as { kind?: string }).kind, "design");
+  assert.equal((parseConnectorQuery({ ...base, op: "add", title: "t", kind: "evil" }) as { kind?: string }).kind, undefined);
+});

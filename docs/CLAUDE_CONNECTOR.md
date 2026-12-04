@@ -22,6 +22,8 @@ Claude plan: custom connectors are part of the plan, and the hub runs on Cloudfl
 | `kesher_tasks` | The PC's task inbox: id, title, state, executor, queue place, steps. Filter: open, running, ended, all. Shows the **task board** view. |
 | `kesher_task` | One task: state, model, branch, steps so far, the latest steps, its result or why it failed. Shows the **task** view (progress bar and steps). |
 | `kesher_add_task` | Adds a task the way "+ Task" does (title and goal; executor `auto` by default, `antigravity` waits for Run). |
+| `kesher_add_design` | Adds a design task to the Designs tab (screen, what to change, reference boards; executor `antigravity` by default, waits for Run). Claude only reviews and publishes. |
+| `kesher_add_research` | Queues a research topic in Tasks › Research (or Deep Research with `deep: true`); KesherAI builds the Gemini prompt (`KesherAI#n`), Gemini runs it, never Claude. No screen control needed. |
 | `kesher_task_action` | Run, queue, unqueue, stop, or assign (give it to another executor). Only the buttons the hub page already has. |
 | `kesher_quotas` | What is left of each provider (Antigravity, Claude, OpenCode Go, GhostCLI, Gemini, the local model). Shows the **quotas** view. |
 | `kesher_approvals` | The approval cards waiting in the PC's chats (tool, why, preview). Shows the **approvals** view with Allow, Deny and Allow for 10 minutes. |
