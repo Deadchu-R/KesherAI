@@ -906,11 +906,11 @@ Every area below is its own `## Backlog:` section (one line per feature; ✅ = a
 
 ## Backlog: Platform, security and tests
 - ⬜ Publish @kesher/plugin-sdk to npm with a template repository (needs an npm account) waits on an npm account
-- ⬜ Plugin store with install from the app; clear plugin and fork docs for developers not built
+- ✅ Plugin store with install from the app (plugin-store.ts, routes/plugins.ts, pages/PluginStore.tsx; phone requests, computer approves); plugin and fork docs (docs/PLUGINS.md, docs/FORKING.md)
 - ⬜ Fully modular parts; no single provider needed; less dependence on Ollama and LM Studio over time not built
 - ⬜ Automated test system per version: it works and has no security holes not built
 - 🔨 Full security review and performance pass after every 5 builds (running rule) (460279e scan 168) missing: next scan after 5 builds (scans 169 79c3dbc, 170 b606675 and 171 done after 460279e; next scan after 5 more builds)
-- 🔨 Hardware limits in the UI: RAM and CPU caps, CPU temperature (gpu-guard.ts) missing: RAM and CPU caps, CPU temperature
+- ✅ Hardware limits in the UI: RAM and CPU caps, CPU temperature (gpu-guard.ts systemHold, GuardSection.tsx selects and the live temperature)
 - 🔨 Reset to defaults and a reinstall option checked on every platform (ResetSection.tsx) missing: reinstall check on every platform
 - ✅ Project index: faster search over assets, scripts and Blueprints for big projects (bcbe818 5c302ab e7c3278)
 - ⬜ Browser extension in the Edge and Firefox stores, self-updating not built
