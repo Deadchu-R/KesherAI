@@ -57,6 +57,12 @@ export const AGENT_CLIS: Record<string, string> = {
   // KesherAI's Anthropic-compatible /v1/messages (any model name it sends goes to the active chat model), so no
   // Anthropic account or key is used. The environment comes from LOCAL_ENV.
   "claude-local": "claude",
+  // Freebuff (the free, ad-supported build of Codebuff; Roee 04.12): its threads are kept in Freebuff's cloud, so it is
+  // for work without private data. It is interactive only (no headless mode yet, CodebuffAI/freebuff issue 947), so it
+  // runs here in the terminal and is not a task-inbox executor. Installed and updated from npm.
+  freebuff: "freebuff",
+  "freebuff-install": "npm install -g freebuff",
+  "freebuff-update": "npm install -g freebuff@latest",
 };
 
 /**
@@ -115,7 +121,7 @@ export async function terminalRoutes(app: FastifyInstance, s: KesherServices): P
     return c ? s.conversations.workspaceOf(c) : undefined;
   };
 
-  /** Whether Antigravity CLI and Claude Code are on this computer, for the terminal's buttons. */
+  /** Whether Antigravity CLI, Claude Code and Freebuff are on this computer (and npm, to install Freebuff), for the terminal's buttons. */
   app.get("/api/agent-clis", async () => {
     const find = (cmd: string) =>
       new Promise<string | undefined>((resolve) => {
@@ -126,8 +132,8 @@ export async function terminalRoutes(app: FastifyInstance, s: KesherServices): P
         p.on("close", (code) => resolve(code === 0 ? out.split(/\r?\n/)[0]?.trim() || undefined : undefined));
       });
     const local = agyPath();
-    const [agy, claude, agyLocal] = await Promise.all([find("agy"), find("claude"), local ? stat(local).then(() => true, () => false) : false]);
-    return { agy: { installed: !!agy || agyLocal, canInstall: process.platform === "win32" }, claude: { installed: !!claude } };
+    const [agy, claude, agyLocal, freebuff, npm] = await Promise.all([find("agy"), find("claude"), local ? stat(local).then(() => true, () => false) : false, find("freebuff"), find("npm")]);
+    return { agy: { installed: !!agy || agyLocal, canInstall: process.platform === "win32" }, claude: { installed: !!claude }, freebuff: { installed: !!freebuff, canInstall: !!npm } };
   });
 
   /**

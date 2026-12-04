@@ -5294,3 +5294,15 @@ Stopped at: done (E5 waits for the PC).
 - Tasks: (1) turn it on for a week on the PC with Gemma 3 1B and read the Usage card; (2) if the restore share is
   under ~10%, make it on by default; (3) compare Qwen3 1.7B; (4) register the Usage page as a chat surface.
 - Stopped at: built and unit-tested with a fake model; not yet measured on the PC.
+
+## 2026-12-04: Freebuff as a provider (Claude, short check; r-20261204-25 on Gemini failed twice)
+- Freebuff = the free, ad-supported build of Codebuff (CodebuffAI, MIT, npm `freebuff`). Models (full mode): DeepSeek V4
+  Pro/Flash, MiMo 2.5 (Pro), Kimi K2.7 Code, MiniMax M3; "limited" mode outside the full-access countries or behind a VPN:
+  DeepSeek V4 Flash + MiMo 2.5, 6 one-hour sessions a day. Threads live in its cloud: only work without private data.
+- The CLI is interactive only (TUI, no `--print`/headless; open issue CodebuffAI/freebuff #947). Codebuff's SDK has a
+  programmatic path but needs Codebuff (paid) credits, not Freebuff.
+- Done (04.12): Freebuff in the code page's agent bar (start / update / install via npm), AGENT_CLIS in routes/terminal.ts.
+- Language and weight: nothing runs in KesherAI; Freebuff is its own Node/Bun binary started in KesherAI's terminal (pty).
+  Measure first: its memory and start time on the PC.
+- Tasks: (1) watch issue #947; when a headless/JSON mode ships, add Freebuff as a task-inbox executor for tasks without
+  private data (like GhostCLI), with the privacy guard on. (2) Check whether Israel is in full or limited mode on the PC.

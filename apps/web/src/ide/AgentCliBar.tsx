@@ -11,13 +11,14 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
  * signs in to since Gemini CLI stopped taking it in June 2026): start it in
  * this project, update it, or install it with Google's own installer. It signs
  * in with the user's Google account itself, so KesherAI never holds that
- * sign-in. And Claude Code running on KesherAI's own model when it is installed.
+ * sign-in. And Claude Code running on KesherAI's own model when it is installed. And Freebuff (free,
+ * ad-supported, its threads kept in its cloud; interactive only, so not a task-inbox executor): start, update or install.
  *
  * @param props.onRun - Opens a fresh terminal that starts the named command.
  * @param props.convId - The code chat (its folder is where a new Antigravity chat works).
  */
 export function AgentCliBar({ onRun, convId }: { onRun: (run: string) => void; convId?: string }) {
-  const [st, setSt] = useState<{ agy: { installed: boolean; canInstall: boolean }; claude?: { installed: boolean } } | null>(null);
+  const [st, setSt] = useState<{ agy: { installed: boolean; canInstall: boolean }; claude?: { installed: boolean }; freebuff?: { installed: boolean; canInstall: boolean } } | null>(null);
   const load = () => void api<NonNullable<typeof st>>("/api/agent-clis").then(setSt, () => setSt(null));
   useEffect(load, []);
   if (!st?.agy) return null;
@@ -47,6 +48,18 @@ export function AgentCliBar({ onRun, convId }: { onRun: (run: string) => void; c
           {L("Claude Code על המודל המקומי", "Claude Code on the local model")}
         </button>
       )}
+      {st.freebuff?.installed ? (
+        <>
+          <button type="button" onClick={() => onRun("freebuff")} title={L("פותח טרמינל חדש בתיקיית הפרויקט ומפעיל בו את Freebuff: סוכן קוד חינמי עם פרסומות. השיחות שלו נשמרות בענן שלו, אז רק לעבודה בלי מידע פרטי.", "Opens a new terminal in the project folder and starts Freebuff, a free ad-supported coding agent. Its threads are kept in its cloud, so use it only for work without private data.")}>
+            🆓 Freebuff
+          </button>
+          <button type="button" onClick={() => onRun("freebuff-update")} title="npm install -g freebuff@latest">{L("עדכון Freebuff", "Update Freebuff")}</button>
+        </>
+      ) : st.freebuff?.canInstall ? (
+        <button type="button" onClick={() => { onRun("freebuff-install"); setTimeout(load, 60_000); }} title="npm install -g freebuff">
+          {L("התקנת Freebuff (חינמי, עם פרסומות)", "Install Freebuff (free, with ads)")}
+        </button>
+      ) : null}
       <span className="muted small grow">{L("ההתחברות שלו נשארת אצלו, לא בקשר.", "Its sign-in stays with it, not in KesherAI.")}</span>
       {st.agy.installed || <button type="button" onClick={load}>{L("בדיקה שוב", "Check again")}</button>}
     </div>
