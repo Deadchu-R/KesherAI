@@ -16,6 +16,7 @@ import { BigFoldersCard } from "../BigFoldersCard";
 import { CheckpointsSection } from "../CheckpointsSection";
 import { DataDriveSection } from "../DataDriveSection";
 import { DiskManager } from "../DiskManager";
+import { EngineDiagnosticsCard } from "../EngineDiagnosticsCard";
 import type { HealthSnapshot } from "../health-glance";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -249,6 +250,7 @@ export function HealthPage() {
             {r.gpus.map((g, i) => <Meter key={i} label={`${g.name} · ${g.temp}°C`} used={g.memUsedBytes} total={g.memTotalBytes} note={L(`זיכרון \u2066${gb(g.memUsedBytes)} / ${gb(g.memTotalBytes)} GB\u2069`, `Memory ${gb(g.memUsedBytes)} / ${gb(g.memTotalBytes)} GB`)} />)}
             <p className="muted small">{L(`פועל ${r.uptimeHours} שעות מאז ההפעלה האחרונה`, `Up ${r.uptimeHours} hours since the last restart`)}{r.restartPending ? L(" · עדכון מחכה להפעלה מחדש", " · an update waits for a restart") : ""}</p>
           </section>
+          <EngineDiagnosticsCard />
           {r.kesher.length > 0 && (
             <section className="card stack">
               <h2>{L("התיקיות של KesherAI", "KesherAI's folders")}</h2>

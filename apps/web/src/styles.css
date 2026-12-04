@@ -5620,3 +5620,12 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .lead-estimate { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 0; overflow-wrap: anywhere; min-width: 0; }
 .tinbox-lead-alerts { min-width: 0; overflow-wrap: anywhere; }
 .tinbox-lead-alerts select { max-width: 100%; }
+/* Health › Engines and tools (EngineDiagnosticsCard): name and state wrap inside the card at 390 px and 1280 px. */
+.engine-diag-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.engine-diag-row { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, auto); gap: 4px 8px; align-items: center; }
+.engine-diag-name, .engine-diag-state { min-width: 0; overflow-wrap: anywhere; }
+.engine-diag-state { text-align: end; }
+@media (max-width: 520px) {
+  .engine-diag-row { grid-template-columns: auto minmax(0, 1fr); }
+  .engine-diag-state { grid-column: 2; text-align: start; }
+}
