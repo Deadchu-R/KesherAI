@@ -191,6 +191,7 @@ GitHub: KesherAI signed in through Git Credential Manager (Deadchu-R, 30.11 18:0
 - Later (Roee asked 01.12): a slide deck of everything learned building KesherAI + a guide to writing future prompts (what works with Gemini agents, helpers, PC agents, token savings). Draft content via Gemini/PC agents to save Claude usage; Claude reviews and publishes as a Slides artifact.
 
 ## 04.12 morning (state for the next chat)
+- 04.12 23:00: r-20261204-71 done in code (214af49b, not released, not checked at 390/1280px or from the phone): Designs tab "Publish to folder" writes approved proposals and Gemini boards to ~/.kesher/design-publish (Claude can read it). Next: after the release is installed, Roee approves, then Claude reads that folder and publishes (window: not 00:00-10:00). PC clones in source/repos are old (no tools/design); app config repo = KesherAI.
 - 04.12 lead-chat 0a: "task too big" to the Claude channel when the quota guard holds a Claude Code task (sendTooBigForClaude; not released).
 - 04.12 lead-chat 0a: daily summary card in #/lead (finished in 24 h + waits for Roee; typed "סיכום יומי"); board LeadDailySummary in scenarios/lead-chat.json, not rendered yet.
 - 04.12 lead-chat 0a: check-before-add also against docs/research/INDEX.md (research-done, number first).
