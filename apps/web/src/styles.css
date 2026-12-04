@@ -4757,6 +4757,9 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .lead-panel summary { overflow-wrap: anywhere; }
 .lead-row bdi { min-width: 0; overflow-wrap: anywhere; }
 .lead-worker a { margin-inline-start: 4px; }
+.lead-surface-card { display: flex; flex-direction: column; gap: 8px; align-items: stretch; min-width: 0; }
+.lead-surface-card .row { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.lead-surface-card .item-card-text { min-width: 0; overflow-wrap: anywhere; }
 .tinbox-dlog { list-style: none; margin: 0; padding: 0; }
 .tinbox-dlog li { gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); align-items: flex-start; }
 @media (max-width: 760px) {

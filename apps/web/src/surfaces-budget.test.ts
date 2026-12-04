@@ -40,6 +40,7 @@ const BUDGET_KB: Record<string, number> = {
   "model-editor": 3,
   "engine-workspace": 30, // 2026-12-04: EngineWorkspace + the inspector and source views as one in-chat panel; not measured yet (run `pnpm measure:surfaces` after a build and tighten)
   "provider-usage": 11, // 2026-12-04: Task inbox "Providers" tab as an in-chat card, measured 8 KB
+  "lead-status": 12, // 2026-12-04: lead chat card + live panel (LeadSurface.tsx + LeadLive.tsx + lead-live.ts); not measured yet, set like provider-usage
 };
 /**
  * Gzip budget in KB of the app's first paint (the entry's JS + CSS) and of the chat page (that plus its own chunk,

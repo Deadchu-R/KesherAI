@@ -10,11 +10,11 @@ const ids = (l: ReadonlyArray<{ id: string }>) => l.map((s) => s.id);
 const nothing = { parts: [], pluginPages: [] };
 
 test("the registry is built from what is installed: an off part or an unloaded plugin is not registered", () => {
-  assert.deepEqual(ids(buildSurfaces(BUILT_IN, nothing)), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "engine-workspace", "provider-usage"]);
+  assert.deepEqual(ids(buildSurfaces(BUILT_IN, nothing)), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "engine-workspace", "provider-usage", "lead-status"]);
   const on = buildSurfaces(BUILT_IN, { parts: [{ id: "image-editor", on: true }, { id: "model-editor", on: false }], pluginPages: [{ pluginId: "image-editor" }, { pluginId: "model-editor" }] });
-  assert.deepEqual(ids(on), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "engine-workspace", "provider-usage", "image-editor"]);
+  assert.deepEqual(ids(on), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "engine-workspace", "provider-usage", "lead-status", "image-editor"]);
   // A part the server does not list counts as on (as partOn does), but its plugin page must be loaded.
-  assert.deepEqual(ids(buildSurfaces(BUILT_IN, { parts: [], pluginPages: [{ pluginId: "sound-editor" }] })), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "engine-workspace", "provider-usage", "sound-editor"]);
+  assert.deepEqual(ids(buildSurfaces(BUILT_IN, { parts: [], pluginPages: [{ pluginId: "sound-editor" }] })), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "engine-workspace", "provider-usage", "lead-status", "sound-editor"]);
 });
 
 test("the surface contract: every surface has an id, kinds, a lazy panel, tools, phone and versions", () => {
@@ -127,4 +127,17 @@ test("every built-in surface's reader has an index entry, and the index carries 
   for (const id of Object.keys(READERS)) assert.ok(BUILT_IN.some((s) => s.id === id), `reader for unknown surface "${id}"`);
   // Index entries carry no reader of their own: that half stays out of the index every chat page loads.
   assert.ok(BUILT_IN.every((s) => !s.fromResult && !s.selection));
+});
+
+import { LEAD_DATA_KIND, leadFromResult } from "./lead-surface.js";
+
+test("lead_status opens the lead-status surface (only its own successful step with a read time)", () => {
+  const ok = leadFromResult("lead_status", true, { surface: { kind: LEAD_DATA_KIND, data: { at: 1764878400000 } } });
+  assert.deepEqual(ok, { kind: "lead-status", id: "lead-1764878400000", title: "Lead chat", data: "{\"at\":1764878400000}" });
+  assert.equal(leadFromResult("lead_status", false, { surface: { kind: LEAD_DATA_KIND, data: { at: 1 } } }), undefined);
+  assert.equal(leadFromResult("provider_usage", true, { surface: { kind: LEAD_DATA_KIND, data: { at: 1 } } }), undefined);
+  assert.equal(leadFromResult("lead_status", true, { surface: { kind: LEAD_DATA_KIND, data: { at: "x" } } }), undefined);
+  const s = BUILT_IN.find((x) => x.id === "lead-status")!;
+  assert.deepEqual([s.kinds, s.tools, s.phone], [["lead-status"], ["lead_status"], "view+ask"]);
+  assert.deepEqual(s.title, { he: "שיחת ניהול", en: "Lead chat" });
 });

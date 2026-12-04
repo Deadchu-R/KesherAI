@@ -96,7 +96,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
     - ✅ [M] Daily summary card (what finished, what waits for Roee) from the live data (`buildDaily`, `DailyCard`; typed "סיכום יומי").
     - ✅ [M] Check before add also against docs/research titles (INDEX.md), not only the queue ("כבר נחקר: r-… · …").
     - ✅ [M] Proactive approval cards: stuck task (Stop), expiring quota (Claude week resetting unused: Run), a release waiting (Install now); "Later" per device.
-    - ⬜ [M] Chat surfaces (surfaces.ts) for the panel and the approval cards, with the design board.
+    - ✅ [M] Chat surfaces (surfaces.ts) for the panel and the approval cards, with the design board (`lead_status` tool → `lead-status` surface, board LeadChatSurface).
     - ⬜ [L] A morning pass over the board that proposes re-ordering, splitting and closing.
     - ⬜ [L] A short memory of Roee's decisions, so the same question is not asked twice.
     **Kesher Companion** (Roee 1.12; research: docs/research/gemini/gemini-2026-12-01-kesherai-0a-a-separate-tiny-ke.md): a tiny separate

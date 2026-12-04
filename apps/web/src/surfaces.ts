@@ -377,6 +377,15 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./ProviderUsage").then((m) => ({ default: m.UsagePanel })),
     tools: ["provider_usage"],
   }),
+  // The lead chat's status (lead_status): the "what is waiting" counts and the approvals in the card, the live panel (LeadSurface.tsx).
+  viewSurface({
+    id: "lead-status",
+    title: { he: "שיחת ניהול", en: "Lead chat" },
+    kinds: ["lead-status"],
+    card: () => import("./pages/LeadSurface").then((m) => ({ default: m.LeadStatusCard })),
+    panel: () => import("./pages/LeadSurface").then((m) => ({ default: m.LeadStatusPanel })),
+    tools: ["lead_status"],
+  }),
   ...(Object.keys(EDITOR_SURFACE) as EditorId[]).map(editorSurface),
 ];
 

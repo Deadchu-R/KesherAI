@@ -22,7 +22,7 @@ function Row({ r, extra }: { r: LeadRow; extra?: string }) {
 }
 
 /** An approval waiting for the owner, with Approve and Deny that act at once (POST /api/inbox/answer). */
-function ApprovalCard({ a }: { a: LeadApproval }) {
+export function ApprovalCard({ a }: { a: LeadApproval }) {
   const [busy, setBusy] = useState(false);
   const answer = (decision: "allow" | "deny") => {
     setBusy(true);
