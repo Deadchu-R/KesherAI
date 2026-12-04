@@ -181,6 +181,15 @@ GitHub: KesherAI signed in through Git Credential Manager (Deadchu-R, 30.11 18:0
 - Gemini agent C 14:00 scheduled run: no pull seen; asked Roee for a screenshot of the agent C chat.
 - Later (Roee asked 01.12): a slide deck of everything learned building KesherAI + a guide to writing future prompts (what works with Gemini agents, helpers, PC agents, token savings). Draft content via Gemini/PC agents to save Claude usage; Claude reviews and publishes as a Slides artifact.
 
+## 04.12 morning (state for the next chat)
+- Released 0.6.563 (unique task ids, task search, "waiting for my approval", refresh-now, copy-as-batch, minimizable green agent bar at the bottom) and 0.6.564 (Designs tab "published" section, autoDesign switch, observation masking OFF by default and lossless, usage telemetry + free count_tokens preflight for Anthropic, CI fixes). One release per night session is the rule.
+- Claude stays on Sonnet (recommend a bigger model only when a task needs it; say when a smaller one would do). Weekly usage was about 96% on 04.12, resets Fri 04.12 13:00.
+- On main, not wired yet: `CacheTtl` (task r-20261203-62), `observationMasking` setting (r-20261203-67 measures it), dark-mode.css (only tested, not imported).
+- Waiting in OpenCode (cap 100/day): r-62, r-66 (Distill), r-67, r-51, r-30, r-14, r-45, r-43, r-167; r-69/r-70 (lead-chat estimate, failed-on-most-providers to the Claude channel) pushed incomplete: r-70's branch calls `sendFailedOnMost` which does not exist, so reopen both as one full task. r-72..r-75 failed because the failover sent them to Gemini code (low-risk only).
+- Lessons: an OpenCode "done" can still fail typecheck, so always build before merging its branch. The release script needs more than 3 GB free in the build box (updater tests); delete old /tmp clones first. Windows CI tests: path tests branch on process.platform; the big inbox-opencode test file is split to stay under the per-file 300 s budget.
+- Work list: categories 2 and 3 are done. Night plan went by categories: 0a (Autonomy) four small lead-chat/disk tasks, then 5, 7, 8, 9 each one smallest open item (most did not run yet).
+- Next: merge the finished OpenCode branches one by one after typecheck; reopen r-69/r-70; update the design doc boards for the new screens (search, approvals section, refresh, minimizable bar, published section, autoDesign) through another provider; the PC measure runs for category 3 are optional.
+
 ## History (summary)
 - 21–22.11: research tasks in the inbox, phone approvals and background recording, Open mind, web search fallbacks, translator, engine plugins, hub tasks (0.6.421–0.6.435).
 - 22.11: night summary (design doc 104 new + 55 updated boards); Unreal plugin 0.1.32 in all 5.x projects; release 0.6.443.
