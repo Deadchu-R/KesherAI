@@ -31,7 +31,7 @@ import type { RunView } from "@kesher/shared";
 import { clipboardWrite } from "../clipboard";
 import { RefreshNow } from "../RefreshNow";
 import { ProviderUsage } from "../ProviderUsage";
-import { matchesQuery, taskSearchText, waitingForRun } from "../task-search";
+import { hitPieces, matchesQuery, taskSearchText, waitingForRun } from "../task-search";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -454,7 +454,7 @@ export function TaskInboxPage({ id }: { id?: string }) {
           <span>#</span><span>{L("משימה", "Task")}</span><span>{L("מבצע", "Executor")}</span><span>{L("מצב", "State")}</span><span>{L("ענף", "Branch")}</span><span />
         </div>
         {!shown.length && <p className="muted tinbox-empty">{searching ? L("לא נמצאה משימה כזו.", "No task matches.") : s.tasks.length ? L("אין משימות כאן.", "No tasks here.") : L("עוד אין משימות. Claude כותב אותן לענף kesher-inbox, או הוסיפו אחת כאן.", "No tasks yet. Claude writes them to the kesher-inbox branch, or add one here.")}</p>}
-        {shown.map((t) => <QueueRow key={t.id} t={t} run={runs.get(t.id)} state={s} act={act} busy={busy} onAssigned={load} busyRun={busyRun === t.id} clearBusy={() => setBusyRun(undefined)} />)}
+        {shown.map((t) => <QueueRow key={t.id} t={t} run={runs.get(t.id)} state={s} act={act} busy={busy} onAssigned={load} busyRun={busyRun === t.id} clearBusy={() => setBusyRun(undefined)} q={q} />)}
       </div>
 
       {chat && <DispatchChat s={s} onClose={() => setChat(false)} onChanged={load} />}
@@ -606,8 +606,20 @@ function RunAsk({ t, state, act, busy }: { t: InboxTaskView; state: InboxState; 
   );
 }
 
+/**
+ * One line of a search result, with the query's words highlighted (highlight.ts Hi). Plain text when there is no
+ * query, so the list looks the same as before.
+ *
+ * @param text - The words as the page shows them.
+ * @param q - The query in the search box ("" when the list is not searched).
+ */
+function Hi({ text, q }: { text: string; q: string }): React.ReactNode {
+  if (!q.trim()) return text;
+  return <>{hitPieces(text, q).map((p, i) => (p.hit ? <mark key={i}>{p.text}</mark> : <span key={i}>{p.text}</span>))}</>;
+}
+
 /** One task in the queue: a table row on the computer, a card on the phone. */
-function QueueRow({ t, run, state, act, busy, onAssigned, busyRun, clearBusy }: { t: InboxTaskView; run?: RunView | undefined; state: InboxState; act: Act; busy: boolean; onAssigned: () => void; busyRun?: boolean; clearBusy?: () => void }) {
+function QueueRow({ t, run, state, act, busy, onAssigned, busyRun, clearBusy, q = "" }: { t: InboxTaskView; run?: RunView | undefined; state: InboxState; act: Act; busy: boolean; onAssigned: () => void; busyRun?: boolean; clearBusy?: () => void; q?: string }) {
   const st = statusChip(t);
   const ex = executorChip(t.runBy, t.kind);
   const open = () => (location.hash = `#/task-inbox/${t.id}`);
@@ -618,9 +630,9 @@ function QueueRow({ t, run, state, act, busy, onAssigned, busyRun, clearBusy }: 
   const copy = () => void clipboardWrite(forClaude(t)).then(() => toast(L("הועתק", "Copied")), () => toast(forClaude(t)));
   return (
     <div className="tinbox-row">
-      <span className="tinbox-id small muted" dir="ltr">{t.id}</span>
+      <span className="tinbox-id small muted" dir="ltr"><Hi text={t.id} q={q} /></span>
       <div className="tinbox-title">
-        <RankBadge t={t} /><button type="button" className="link" onClick={open} dir="auto">{t.label?.name || t.title}</button> <CategoryChip t={t} onDone={onAssigned} />
+        <RankBadge t={t} /><button type="button" className="link" onClick={open} dir="auto"><Hi text={t.label?.name || t.title} q={q} /></button> <CategoryChip t={t} onDone={onAssigned} />
         {t.label?.name && <div className="small muted alab-sub" dir="auto">{t.title}</div>}
         {orderLine(t.order, getLocale() === "he") && <div className="small muted tinbox-order" dir="auto">{orderLine(t.order, getLocale() === "he")}</div>}
         {t.label?.note && <div className="small alab-note" dir="auto">📝 {t.label.note}</div>}

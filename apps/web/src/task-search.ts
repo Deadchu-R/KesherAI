@@ -33,6 +33,42 @@ export function matchesQuery(text: string, query: string): boolean {
 }
 
 /**
+ * One piece of a search result: the text and whether the query's words sit in it. For React's key the index is enough
+ * (the pieces are rebuilt on every keystroke, so nothing is kept between renders).
+ */
+export interface SearchHit {
+  text: string;
+  hit: boolean;
+}
+
+/**
+ * Splits a line into pieces around the query's words, to show the matches highlighted: "flight grid" with the query
+ * "grid" gives [{ text: "flight ", hit: false }, { text: "grid", hit: true }]. Every word is found where it really
+ * stands (folded, so niqqud, case and dashes do not matter), left to right, and the rest stays plain text.
+ *
+ * @param line - The words as the page shows them (already {@link fold}ed's source: the raw display text).
+ * @param query - What Roee typed; empty or unmatched words are ignored.
+ * @returns The pieces in order; an unchanged line comes back as one piece.
+ */
+export function hitPieces(line: string, query: string): SearchHit[] {
+  const folded = fold(line);
+  const words = fold(query).split(" ").filter(Boolean);
+  const pieces: SearchHit[] = [];
+  let i = 0;
+  for (const w of words) {
+    const at = folded.indexOf(w, i);
+    if (at < 0) continue;
+    const end = at + w.length;
+    if (at > i) pieces.push({ text: line.slice(i, at), hit: false });
+    pieces.push({ text: line.slice(at, end), hit: true });
+    i = end;
+  }
+  if (!pieces.length) return [{ text: line, hit: false }];
+  if (i < line.length) pieces.push({ text: line.slice(i), hit: false });
+  return pieces;
+}
+
+/**
  * The tasks waiting for Roee's own "Run" (the hub's `waiting-run` state, tasks-sync.ts): Antigravity tasks that wait,
  * that are not queued and have no open ask. They start only on his tap, never by themselves.
  *
