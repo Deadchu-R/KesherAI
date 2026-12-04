@@ -15,6 +15,7 @@ interface Entry { name: string; path: string; bytes: number; kind: "dir" | "file
 interface Browse { path: string; bytes: number; files: number; crumbs: Array<{ name: string; path: string }>; parent?: string; entries: Entry[] }
 interface LogEntry { id: string; at: number; path: string; bytes: number; mode: string; state?: string }
 interface GrowthView { days: number; growth: { from: { at: number }; to: { at: number }; items: Array<{ path: string; grew: number; bytes: number; isNew: boolean }> } | null }
+interface AutoView { on: boolean; minPct: number; minGB: number; last: { at: number; freed: number; done: Array<{ path: string; bytes: number }>; failed: number } | null }
 interface FixResult { done: Array<{ id: string; bytes: number; mode: string }>; failed: Array<{ id: string; error: string }>; freed: number }
 
 /** The three risk words, as a short label with a symbol (so colour is never the only signal). */
@@ -40,6 +41,7 @@ export function DiskManager() {
   const [confirm, setConfirm] = useState<{ ids: string[]; paths: string[]; bytes: number } | undefined>();
   const [msg, setMsg] = useState("");
   const [growth, setGrowth] = useState<GrowthView["growth"]>(null);
+  const [auto, setAuto] = useState<AutoView | undefined>();
 
   const loadRecs = useCallback(async () => {
     const r = await api<RecsView>("/api/pc-health/disk/recs").catch(() => undefined);
@@ -61,6 +63,10 @@ export function DiskManager() {
     return m;
   }, [loadRecs, open, loadLog, loadGrowth]);
   useEffect(() => void refresh(), [refresh]);
+  useEffect(() => void api<AutoView>("/api/pc-health/disk/auto").then(setAuto, () => undefined), []);
+  /** Saves the automatic cleaning settings (acts at once through the API, no chat needed). */
+  const saveAuto = (patch: Partial<Pick<AutoView, "on" | "minPct" | "minGB">>) =>
+    void api<AutoView>("/api/pc-health/disk/auto", { method: "PUT", body: patch }).then(setAuto, (e: Error) => setMsg(e.message));
   // While the PC indexes, ask again every 4 s.
   useEffect(() => {
     if (!meta.scanning) return;
@@ -223,6 +229,29 @@ export function DiskManager() {
               );
             })}
           </ul>
+        </div>
+      )}
+
+      {auto && (
+        <div className="stack disk-auto">
+          <label className="disk-rec-pick">
+            <input type="checkbox" checked={auto.on} onChange={(ev) => saveAuto({ on: ev.target.checked })} />
+            <span className="stack">
+              <strong className="small">{L("ניקוי אוטומטי כשהכונן כמעט מלא", "Clean by itself when the drive is nearly full")}</strong>
+              <span className="muted small" dir="auto">{L("רק מה שמסומן \"בטוח\" ונוצר מחדש לבד (מטמון, קבצים זמניים). בלי סל המיחזור, בלי הרשאת מנהל, פעם ב-6 שעות לכל היותר. הודעה לטלפון עם מה שפונה.", "Only what is marked \"Safe\" and comes back by itself (caches, temp files). Never the Recycle Bin, never admin rights, at most every 6 hours. A phone note says what was freed.")}</span>
+            </span>
+          </label>
+          {auto.on && (
+            <div className="row small disk-auto-limits">
+              <label className="row">{L("כשפנוי פחות מ-", "When free is under ")}
+                <select value={auto.minPct} onChange={(ev) => saveAuto({ minPct: Number(ev.target.value) })} aria-label={L("אחוז פנוי", "Free percent")}>{[5, 10, 15, 20, 25].map((n) => <option key={n} value={n}>{n}%</option>)}</select>
+              </label>
+              <label className="row">{L("או פחות מ-", "or under ")}
+                <select value={auto.minGB} onChange={(ev) => saveAuto({ minGB: Number(ev.target.value) })} aria-label={L("ג׳יגה פנויים", "Free GB")}>{[10, 20, 30, 50, 100].map((n) => <option key={n} value={n}>{n} GB</option>)}</select>
+              </label>
+            </div>
+          )}
+          {auto.last && <p className="muted small" dir="auto">{L(`בפעם האחרונה (${new Date(auto.last.at).toLocaleString("he-IL")}) פונו ${size(auto.last.freed)}`, `Last time (${new Date(auto.last.at).toLocaleString()}) ${size(auto.last.freed)} was freed`)}{auto.last.failed ? L(` · ${auto.last.failed} לא נוקו`, ` · ${auto.last.failed} not cleaned`) : ""}</p>}
         </div>
       )}
 

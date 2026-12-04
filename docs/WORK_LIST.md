@@ -78,7 +78,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
     - ⬜ [L] Rust `kesher-disk-scan`: elevated raw NTFS $MFT reader (one UAC, whole drive in under 3 s) producing the same DiskIndex (`engine: "mft"`), walker as fallback; measure first: cold 1M-file scan time and peak RSS (<120 MB).
     - ⬜ [M] USN journal tail (FSCTL_READ_USN_JOURNAL): live "what just grew" and incremental index updates without rescanning.
     - ✅ [M] (disk-snapshots.ts) Snapshots in SQLite (`scans`, `dir_nodes`, 4 levels): "fastest growing folders" and "what ate 40 GB since Tuesday" from the index (replaces the two-scan compare in big-folders.ts).
-    - ⬜ [M] Tier 1 automatic cleaning of `safe` places below a free-space threshold (<15% or <30 GB), with a phone note of what was freed; off by default until Roee turns it on.
+    - ✅ [M] (disk-auto-clean.ts) Tier 1 automatic cleaning of `safe` places below a free-space threshold (<15% or <30 GB), with a phone note of what was freed; off by default until Roee turns it on.
     - ⬜ [M] Windows handlers: `cleanmgr /sagerun`, `DISM /StartComponentCleanup` (WinSxS), Windows.old, hibernation off, inside the same single elevated helper (fixed command list, no free text).
     - ⬜ [M] WSL / Docker vhdx: "compact" (wsl --shutdown, then Optimize-VHD / diskpart compact vdisk, only after the person approves stopping WSL) and "move to another drive" (wsl --export/--import); NEVER delete.
     - ⬜ [M] CleanerML / winapp2.ini-compatible rule import (declarative rules beyond the built-in table) and dev-artifact detectors with real project checks (a .uproject next to Intermediate, package.json next to node_modules, git state).

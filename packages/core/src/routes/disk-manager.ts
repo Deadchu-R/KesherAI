@@ -1,8 +1,10 @@
+import { statfs } from "node:fs/promises";
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
 import { runHeavy } from "../heavy-jobs.js";
 import { browse, loadIndex, saveIndex, type DiskIndex, type IndexProgress } from "../disk-index.js";
 import { diskEnv, guardPath, GUARD_TEXT, recommend, riskOf, type DiskRec } from "../disk-rules.js";
+import { autoCleanSettings, DiskAutoClean } from "../disk-auto-clean.js";
 import { fastestGrowing, openSnapshots, recordSnapshot, type SnapshotStore } from "../disk-snapshots.js";
 import { emptyRecycleBin, purgeTrash, readLedger, runDiskFixes, runElevated, undoDiskFix, type FixDeps } from "../disk-fix.js";
 
@@ -30,6 +32,7 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
         await saveIndex(s.paths.root, idx);
         await recordSnapshot(await snapshots(), idx, e).catch(() => undefined);
         await purgeTrash(deps).catch(() => undefined);
+        await auto.check().catch(() => undefined);
       })
       .catch(() => undefined)
       .finally(() => {
@@ -78,6 +81,44 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
   });
 
   let fixing = false;
+
+  // Tier 1 automatic cleaning when the drive runs low (disk-auto-clean.ts): off until the person turns it on.
+  const auto = new DiskAutoClean(
+    {
+      settings: () => s.config.diskAutoClean,
+      space: async () => {
+        const st = await statfs(e.drive);
+        return { free: st.bavail * st.bsize, total: st.blocks * st.bsize };
+      },
+      recs,
+      fix: async (chosen) => {
+        if (fixing) return { done: [], failed: [], freed: 0 };
+        fixing = true;
+        try {
+          return await runDiskFixes(chosen, false, deps, "auto");
+        } finally {
+          fixing = false;
+        }
+      },
+      notify: (title, body) => s.notifier.send({ phone: true, title, body, path: "#/health", tags: ["broom"] }).then(() => undefined),
+      lang: () => s.notifier.lang(),
+    },
+    e.drive,
+  );
+  const autoTimer = setInterval(() => void auto.check().catch(() => undefined), 30 * 60_000);
+  autoTimer.unref();
+  app.addHook("onClose", async () => clearInterval(autoTimer));
+  app.get("/api/pc-health/disk/auto", async () => ({ ...autoCleanSettings(s.config.diskAutoClean), last: auto.lastRun() ?? null }));
+  /** Turns automatic cleaning on or off and sets its thresholds; turning it on checks the drive at once. */
+  app.put<{ Body: { on?: unknown; minPct?: unknown; minGB?: unknown } }>("/api/pc-health/disk/auto", async (req) => {
+    const b = req.body ?? {};
+    const cur = s.config.diskAutoClean ?? {};
+    const next = autoCleanSettings({ on: typeof b.on === "boolean" ? b.on : cur.on, minPct: typeof b.minPct === "number" ? b.minPct : cur.minPct, minGB: typeof b.minGB === "number" ? b.minGB : cur.minGB });
+    s.config.diskAutoClean = next;
+    await s.saveConfig();
+    if (next.on) void auto.check().catch(() => undefined);
+    return { ...next, last: auto.lastRun() ?? null };
+  });
   app.post<{ Body: { ids?: unknown; paths?: unknown; confirm?: unknown } }>("/api/pc-health/disk/fix", async (req, reply) => {
     const ids = Array.isArray(req.body?.ids) ? (req.body.ids as unknown[]).map(String).slice(0, 50) : [];
     const paths = Array.isArray(req.body?.paths) ? (req.body.paths as unknown[]).map(String).slice(0, 20) : [];

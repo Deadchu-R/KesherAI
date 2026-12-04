@@ -4,16 +4,16 @@
   "boards": [
     {
       "id": "PcHealthDiskManager",
-      "title": "המחשב: מנהל הדיסק — כל הכונן במקום אחד, מה בטוח לנקות ולמה (בטוח / לבדיקה / לא נוגעים), מה גדל הכי מהר השבוע, עיון בכל תיקייה, WSL מוגן, החזרה",
-      "titleEn": "PC Health: disk manager — whole drive in one place, what is safe to clean and why (safe / check / never), fastest growing folders this week, browse any folder, WSL protected, undo",
+      "title": "המחשב: מנהל הדיסק — כל הכונן במקום אחד, מה בטוח לנקות ולמה (בטוח / לבדיקה / לא נוגעים), מה גדל הכי מהר השבוע, עיון בכל תיקייה, ניקוי אוטומטי כשהכונן כמעט מלא (כבוי כברירת מחדל), WSL מוגן, החזרה",
+      "titleEn": "PC Health: disk manager — whole drive in one place, what is safe to clean and why (safe / check / never), fastest growing folders this week, browse any folder, automatic cleaning when nearly full (off by default), WSL protected, undo",
       "route": "#/health",
       "viewports": [
         "phone",
         "desktop"
       ],
       "height": {
-        "phone": 2550,
-        "desktop": 1950
+        "phone": 2800,
+        "desktop": 2200
       },
       "locale": "he",
       "mocks": [
@@ -420,6 +420,29 @@
                   "isNew": true
                 }
               ]
+            }
+          }
+        },
+        {
+          "url": "**/api/pc-health/disk/auto",
+          "json": {
+            "on": true,
+            "minPct": 15,
+            "minGB": 30,
+            "last": {
+              "at": 1764540000000,
+              "freed": 21474836480,
+              "done": [
+                {
+                  "path": "C:\\Users\\me\\AppData\\Local\\Temp",
+                  "bytes": 17179869184
+                },
+                {
+                  "path": "C:\\Users\\me\\AppData\\Local\\D3DSCache",
+                  "bytes": 4294967296
+                }
+              ],
+              "failed": 0
             }
           }
         }
