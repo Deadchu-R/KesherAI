@@ -348,3 +348,38 @@ export function judge(checks: readonly Check[], turn: CheckedTurn): { check: str
   }
   return undefined;
 }
+
+/** How much of a turn's prompt the model server read from its cache (see {@link cacheShareOf}). */
+export interface CacheShare {
+  /** Prompt tokens of the model calls that reported cache use. */
+  input: number;
+  /** Of `input`, the tokens read from the cache. */
+  cached: number;
+  /** `cached` / `input`, 0 to 1 with three digits. */
+  share: number;
+  /** The same for the turn's first model call only (a new chat's first step; undefined when it did not report). */
+  first?: number;
+}
+
+/**
+ * Sums the prompt-cache use of one turn from its `usage` events. Calls whose provider did not report `cached` are left
+ * out, so a model that never reports gives `undefined` (nothing to show) rather than a false 0 %.
+ *
+ * @param events - The turn's events.
+ * @returns The totals, or undefined when no call reported cache use.
+ */
+export function cacheShareOf(events: readonly AgentEvent[]): CacheShare | undefined {
+  let input = 0;
+  let cached = 0;
+  let first: number | undefined;
+  let seen = false;
+  for (const e of events) {
+    if (e.type !== "usage" || e.role !== "main" || typeof e.cached !== "number" || e.input <= 0) continue;
+    if (!seen) first = Math.round((Math.min(e.cached, e.input) / e.input) * 1000) / 1000;
+    seen = true;
+    input += e.input;
+    cached += Math.min(e.cached, e.input);
+  }
+  if (!seen) return undefined;
+  return { input, cached, share: Math.round((cached / input) * 1000) / 1000, ...(first !== undefined ? { first } : {}) };
+}

@@ -9,7 +9,7 @@ import { randomBytes } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import type { AgentEvent } from "@kesher/shared";
-import { judge } from "./checks.js";
+import { cacheShareOf, judge, type CacheShare } from "./checks.js";
 import { fixtureDecision, listFixtureFiles, startFixtureServer, writeFixtureFiles, type FixtureServer } from "./fixtures.js";
 import { pickScenarios, type Scenario } from "./scenarios.js";
 import { gpuShare } from "./gpu-share.js";
@@ -53,6 +53,8 @@ export interface ChatCheckResult {
   ms?: number;
   /** Set when the GPU was shared with other local-model work during this scenario (rescue hints or other chats). */
   busy?: string;
+  /** How much of the prompt the server read from its cache in this scenario (only when the model reported it). */
+  cache?: CacheShare;
 }
 
 /** One run of the chat checks. */
@@ -225,7 +227,7 @@ export class ChatChecks {
   }
 
   /** Runs one scenario in its own chat and judges it. */
-  private async one(s: Scenario, model: string, server: FixtureServer | undefined): Promise<Pick<ChatCheckResult, "state" | "check" | "reason">> {
+  private async one(s: Scenario, model: string, server: FixtureServer | undefined): Promise<Pick<ChatCheckResult, "state" | "check" | "reason" | "cache">> {
     const h = this.host;
     const chat = await h.createChat({ title: testChatTitle(s.he), model, incognito: !s.pastChat && !s.normalChat, test: true });
     let seeded: string | undefined;
@@ -281,7 +283,8 @@ export class ChatChecks {
       }
       const turn = { events: events.filter((e) => e.seq >= userSeq), files: await listFixtureFiles(chat.folder) };
       const bad = judge(s.checks, turn);
-      return bad ? { state: "fail", ...bad } : { state: "pass" };
+      const cache = cacheShareOf(turn.events);
+      return bad ? { state: "fail", ...bad, ...(cache ? { cache } : {}) } : { state: "pass", ...(cache ? { cache } : {}) };
     } finally {
       unwatch?.();
       await h.deleteChat(chat.id).catch(() => undefined);

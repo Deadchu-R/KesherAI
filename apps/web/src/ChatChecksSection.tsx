@@ -14,6 +14,8 @@ interface CheckResult {
  reason?: string;
  ms?: number;
  busy?: string;
+ /** Prompt-cache use: tokens read from the cache out of the prompt, and the first call's share (0 to 1). */
+ cache?: { input: number; cached: number; share: number; first?: number };
 }
 
 /** One run of the chat checks. */
@@ -122,6 +124,12 @@ export function ChatChecksSection() {
                                         <span className="muted small" style={{ display: "block", overflowWrap: "anywhere" }} dir="ltr">
                                           {r.check ? `${r.check}: ` : ""}
                                           {r.reason}
+                                        </span>
+                                      )}
+                                      {r.cache && (
+                                        <span className="muted small" style={{ display: "block", overflowWrap: "anywhere" }} dir="auto">
+                                          {L("מטמון הפרומפט: ", "Prompt cache: ")}{Math.round(r.cache.share * 100)}%
+                                          {r.cache.first !== undefined && (L(` (צעד ראשון ${Math.round(r.cache.first * 100)}%)`, ` (first step ${Math.round(r.cache.first * 100)}%)`))}
                                         </span>
                                       )}
                                       {r.busy && (

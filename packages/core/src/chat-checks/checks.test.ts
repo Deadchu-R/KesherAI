@@ -6,6 +6,7 @@ import {
   answerLanguage,
   answerMaxLines,
   asksBeforeActing,
+  cacheShareOf,
   doneGateNudged,
   filesExist,
   firstTool,
@@ -178,4 +179,15 @@ test("doneGateNudged: the nudge follows an answer with open steps, once", () => 
   assert.match(doneGateNudged.test(turn([user("x"), todo("done", "pending"), note, note]))!, /2 times/);
   assert.match(doneGateNudged.test(turn([user("x"), todo("done", "done"), note]))!, /every step was done/);
   assert.ok(SCENARIOS.some((sc) => sc.id === "todo-open-end" && sc.checks.includes(doneGateNudged)));
+});
+
+test("cacheShareOf sums the main calls that reported cache use and keeps the first call's share", () => {
+  const u = (input: number, cached?: number, role: "main" | "helper" = "main"): AgentEvent =>
+    ({ seq: 1, at: "", type: "usage", modelId: "m", role, input, output: 5, estimated: false, tools: [], ...(cached !== undefined ? { cached } : {}) }) as unknown as AgentEvent;
+  assert.deepEqual(cacheShareOf([u(1000, 900), u(2000, 1900), u(500, 0, "helper")]), { input: 3000, cached: 2800, share: 0.933, first: 0.9 });
+  // Calls that do not report are left out; none at all means nothing to show.
+  assert.equal(cacheShareOf([u(1000), u(0, 0)]), undefined);
+  assert.equal(cacheShareOf([]), undefined);
+  // A cached count above the input is clamped.
+  assert.equal(cacheShareOf([u(100, 500)])?.share, 1);
 });
