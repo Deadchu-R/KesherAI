@@ -24,6 +24,7 @@ Claude plan: custom connectors are part of the plan, and the hub runs on Cloudfl
 | `kesher_add_task` | Adds a task the way "+ Task" does (title and goal; executor `auto` by default, `antigravity` waits for Run). |
 | `kesher_add_design` | Adds a design task to the Designs tab (screen, what to change, reference boards; executor `antigravity` by default, waits for Run). Claude only reviews and publishes. |
 | `kesher_add_research` | Queues a research topic in Tasks › Research (or Deep Research with `deep: true`); KesherAI builds the Gemini prompt (`KesherAI#n`), Gemini runs it, never Claude. No screen control needed. |
+| `kesher_add_code` | Adds a code task with real value: `check` (done-when or test command), `paths` (relative, no `..`, none forbidden by the inbox settings), `max_files` (1-60), `risk` (low/normal/high), `executor`. Same task as "+ Task". The answer says if it may go to the Gemini code chat (`gemini-code`: low risk, at most 4 files, narrow paths, no security topics); `gemini-code` on a task that is not eligible is refused, not queued. |
 | `kesher_task_action` | Run, queue, unqueue, stop, or assign (give it to another executor). Only the buttons the hub page already has. |
 | `kesher_quotas` | What is left of each provider (Antigravity, Claude, OpenCode Go, GhostCLI, Gemini, the local model). Shows the **quotas** view. |
 | `kesher_approvals` | The approval cards waiting in the PC's chats (tool, why, preview). Shows the **approvals** view with Allow, Deny and Allow for 10 minutes. |

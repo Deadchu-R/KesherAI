@@ -8,9 +8,11 @@ import { basename, dirname, join } from "node:path";
 import { FailureWatch, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleRunHours, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
 import type { AcpAgent, AcpHandlers, AcpPermission } from "./acp.js";
 import { optionFor } from "./acp-chat.js";
-import { changesVersion, checkPaths, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
+import { validCodePath, type ChatCodeSeen, type ChatCodeView } from "@kesher/shared";
+import { changesVersion, checkPaths, matchesAny, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
 import { isPrivacySkip } from "./privacy-guard.js";
 import { buildChatCodeQueue, chatCodeEligible, chatCodeFiles, checkChatDiff, geminiChatRoom } from "./chat-code.js";
+import { buildChatCodeView, checkChatCodeFields, type ChatCodeCheck, type ChatCodeFields } from "./chat-code-view.js";
 import { DispatchAsk, measureDispatch, type DispatchMeasure } from "./dispatch-ask.js";
 import { DispatchLog, DispatchRuns, runRowOf } from "./dispatch-runs.js";
 import type { AskJson } from "./tool-router.js";
@@ -242,6 +244,8 @@ interface Saved {
   geminiCode?: { date: string; used: number; modelUntil?: Record<string, number> };
   /** Gemini chat (a chat agent of the Gemini connector doing small code tasks): diffs taken in today (UTC). */
   geminiChat?: { date: string; used: number };
+  /** The last lease event seen from each Gemini code chat agent (letter), for Tasks > Gemini code. */
+  chatAgents?: Record<string, ChatCodeSeen>;
   /** Claude Code: tasks started today (UTC), and the end of a usage limit its CLI reported (ms since epoch). */
   claude?: { date: string; used: number; until?: number };
   /** The free services (shared FREE_PROVIDERS), by connection id: today's requests (UTC; failed ones too), the day's limit when known, and a stop until a time (402, 429 or the limit). */
@@ -2046,8 +2050,10 @@ export class TaskInbox {
    *
    * @param input - Title, goal and the rest; paths and limits default to Settings. `extraPaths`: more folders the task
    *   may change, only `integrations/<engine>/<folder>/**` (an engine plugin's AI-converted copy, engine-support.ts). `maxFiles`: 1–60 (default 15).
+   *   `paths`: the task's own allowed paths (the Claude connector's `kesher_add_code`), instead of Settings' list; each must be a plain relative path
+   *   inside Settings' allowed paths, or the task is refused.
    */
-  async add(input: { title: string; goal: string; executor?: string; risk?: string; check?: string; acceptance?: string; extraPaths?: string[]; maxFiles?: number; size?: string; kind?: string; source?: string; priority?: string }): Promise<InboxTaskView> {
+  async add(input: { title: string; goal: string; executor?: string; risk?: string; check?: string; acceptance?: string; extraPaths?: string[]; paths?: string[]; maxFiles?: number; size?: string; kind?: string; source?: string; priority?: string}): Promise<InboxTaskView> {
     await this.load();
     const s = this.s;
     const title = String(input.title ?? "").trim().slice(0, 200);
@@ -2062,7 +2068,9 @@ export class TaskInbox {
     const executor = ["auto", "antigravity", "local", "opus", "opencode", "ghostcli", "gemini-code", "claude", "gemini"].includes(String(input.executor)) ? (input.executor as InboxTaskSpec["executor"]) : "auto";
     const size = ["S", "M", "L"].includes(String(input.size)) ? (input.size as InboxTaskSpec["size"]) : undefined;
     const risk = ["low", "medium", "high"].includes(String(input.risk)) ? (input.risk as InboxTaskSpec["risk"]) : "medium";
-    const spec: InboxTaskSpec = { id, title, executor, risk, from: "roee", base: "origin/main", allowedPaths: design ? [`${DESIGN_TASK_PATH}**`] : [...s.allowedPaths, ...(input.extraPaths ?? []).filter((x) => /^integrations\/[a-z]+\/[\w.-]+\/\*\*$/.test(x) && !x.includes("..")).slice(0, 2)], forbiddenPaths: [...s.forbiddenPaths], check: String(input.check ?? "").trim().slice(0, 300), maxMinutes: s.maxMinutes, maxFiles: Math.min(60, Math.max(1, Math.round(Number(input.maxFiles) || 15))), goal, ...(size ? { size } : {}), ...priorityOf(String(input.priority ?? "")), ...(research ? { kind: "research" as const } : design ? { kind: "design" as const } : {}), ...(input.acceptance?.trim() ? { acceptance: input.acceptance.trim().slice(0, 3000) } : {}), ...(input.source && /^[\w./-]{1,200}$/.test(input.source) && !input.source.includes("..") ? { source: input.source } : {}) };
+    const own = (input.paths ?? []).slice(0, 20);
+    if (own.some((p) => !validCodePath(p) || !matchesAny(p.replace(/\*+/g, "x"), s.allowedPaths))) throw fail("A path of the task is not a plain relative path inside the allowed paths.", 400);
+    const spec: InboxTaskSpec = { id, title, executor, risk, from: "roee", base: "origin/main", allowedPaths: design ? [`${DESIGN_TASK_PATH}**`] : own.length ? own : [...s.allowedPaths, ...(input.extraPaths ?? []).filter((x) => /^integrations\/[a-z]+\/[\w.-]+\/\*\*$/.test(x) && !x.includes("..")).slice(0, 2)], forbiddenPaths: [...s.forbiddenPaths], check: String(input.check ?? "").trim().slice(0, 300), maxMinutes: s.maxMinutes, maxFiles: Math.min(60, Math.max(1, Math.round(Number(input.maxFiles) || 15))), goal, ...(size ? { size } : {}), ...priorityOf(String(input.priority ?? "")), ...(research ? { kind: "research" as const } : design ? { kind: "design" as const } : {}), ...(input.acceptance?.trim() ? { acceptance: input.acceptance.trim().slice(0, 3000) } : {}), ...(input.source && /^[\w./-]{1,200}$/.test(input.source) && !input.source.includes("..") ? { source: input.source } : {}) };
     // The same checks as a file from git (the text is data either way).
     const parsed = parseTaskFile(taskFileText(spec), spec.id, s);
     if ("error" in parsed) throw fail(parsed.error, 400);
@@ -5310,6 +5318,13 @@ export class TaskInbox {
     await this.load();
     let changed = false;
     for (const e of events) {
+      if (e.queue === "code" && /^[A-H]$/.test(e.agent)) {
+        const prev = this.saved.chatAgents?.[e.agent];
+        if (!prev || e.at >= prev.at) {
+          (this.saved.chatAgents ??= {})[e.agent] = { at: e.at, event: e.event, ...(e.id ? { id: e.id } : {}), ...(e.event === "leased" && e.until ? { until: e.until } : {}) };
+          changed = true;
+        }
+      }
       if (e.queue !== "code" || !e.id) continue;
       const t = this.saved.tasks.find((x) => x.id === codeTaskId(e.id!));
       if (!t) continue;
@@ -5462,6 +5477,78 @@ export class TaskInbox {
       await this.save();
       this.d.chatCodeChanged?.();
     }
+  }
+
+  /**
+   * The Gemini code lane for Tasks > Gemini code and the chat's `gemini_code_status` tool: the tasks a chat agent holds,
+   * took or was refused, the agent letters and when each last asked for a task (chat-code-view.ts).
+   *
+   * @returns The view.
+   */
+  async chatCodeView(): Promise<ChatCodeView> {
+    await this.load();
+    return buildChatCodeView({ tasks: this.saved.tasks, seen: this.saved.chatAgents ?? {}, ...(this.geminiChatBlocked() ? { blocked: this.geminiChatBlocked()! } : {}), on: this.gchat.enabled, used: this.geminiChatToday().used, dailyCap: this.gchat.dailyCap, now: this.now() });
+  }
+
+  /**
+   * The eligibility of a task about to be added by hand (the same rules as `kesher_next_code`).
+   *
+   * @param f - The form's fields.
+   */
+  async chatCodeCheck(f: ChatCodeFields): Promise<ChatCodeCheck> {
+    await this.load();
+    return checkChatCodeFields(f, this.s.forbiddenPaths);
+  }
+
+  /**
+   * Adds a small code task for the Gemini chat agents by hand (Tasks > Gemini code). Refused with the reason when a chat
+   * agent could not take it; otherwise added like "+ Task" with the executor Gemini code (its free key may take it first).
+   *
+   * @param f - The form's fields.
+   * @returns The new task.
+   */
+  async chatCodeAdd(f: ChatCodeFields): Promise<InboxTaskView> {
+    const c = await this.chatCodeCheck(f);
+    if (!c.ok) throw fail(c.why, 400);
+    return this.add({ title: f.title, goal: f.goal, executor: "gemini-code", risk: "low", check: f.check, maxFiles: f.maxFiles, paths: f.paths, kind: "code" });
+  }
+
+  /**
+   * "Release": a task reserved for an agent letter goes back to the executor it had, at once (the same as an ended
+   * reservation). The hub's own lease for that letter ends by its time.
+   *
+   * @param id - The task.
+   */
+  async chatCodeRelease(id: string): Promise<void> {
+    await this.load();
+    const t = this.find(id);
+    if (t.runBy !== "gemini-chat" || t.status !== "waiting" || !t.chat?.agent) throw fail("This task is not reserved for a Gemini chat agent.", 409);
+    this.chatRelease(t);
+    t.note = "You released the Gemini chat's reservation; the task is back with its executor.";
+    await this.save();
+    this.d.chatCodeChanged?.();
+  }
+
+  /**
+   * "Offer again": a task a chat agent failed twice (or whose checks failed) is offered to a chat agent once more, with
+   * its refusal count cleared.
+   *
+   * @param id - The task.
+   */
+  async chatCodeReoffer(id: string): Promise<void> {
+    await this.load();
+    const t = this.find(id);
+    if (t.status !== "failed" || !t.chat || t.chat.tries < 1) throw fail("Only a task a Gemini chat agent failed can be offered again.", 409);
+    const was = this.chatWas(t);
+    t.chat = { tries: 0, was };
+    t.runBy = was;
+    t.status = was === "local" || was === "opus" ? "queued" : "waiting";
+    t.branch = branchFor(t, was);
+    for (const k of ["endedAt", "failure", "lastFail", "summary", "headSha", "diff", "checks", "files", "pushed"] as const) delete t[k];
+    t.note = "Offered to the Gemini chat agents again (you asked).";
+    if (!chatCodeEligible({ ...t, status: "waiting" }).ok) t.note += " It is not eligible now, so it waits with its executor.";
+    await this.save();
+    this.d.chatCodeChanged?.();
   }
 
   /**

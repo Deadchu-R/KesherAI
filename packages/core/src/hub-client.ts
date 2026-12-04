@@ -193,7 +193,9 @@ export interface HubClientDeps {
    * "+ Task" for the Claude connector (inbox-runner.ts `add`): only reached while the `connector` opt-in is on
    * (hub-connector.ts).
    */
-  addTask?: (t: { title: string; goal: string; executor: string; acceptance?: string; size?: string; kind?: string }) => Promise<InboxTaskView>;
+  addTask?: (t: { title: string; goal: string; executor: string; acceptance?: string; size?: string; kind?: string; risk?: string; check?: string; paths?: string[]; maxFiles?: number }) => Promise<InboxTaskView>;
+  /** The task inbox settings' paths, for the connector's `kesher_add_code` (connector-code.ts). */
+  codeLimits?: () => { allowedPaths: string[]; forbiddenPaths: string[] };
   /** The connector's research queue entry (the Research tab's "New research"). */
   addResearch?: (r: { topic: string; ref?: string; deep: boolean }) => Promise<{ id: number; title: string; deep: boolean }>;
   /** The Task chat's other changes (hub-task-chat.ts): category, the weight in the order, bringing a skipped task back, and its action log file. */
@@ -549,6 +551,7 @@ export class HubClient {
         ...(deps.inboxCommand ? { inboxCommand: deps.inboxCommand } : {}),
         ...(deps.assign ? { assign: deps.assign } : {}),
         ...(deps.addTask ? { addTask: deps.addTask } : {}),
+        ...(deps.codeLimits ? { codeLimits: deps.codeLimits } : {}),
         ...(deps.addResearch ? { addResearch: deps.addResearch } : {}),
         ...(deps.approvals ? { approvals: { pending: () => deps.approvals!.pending(), answer: (c, r, d, from, m) => deps.approvals!.answer(c, r, d, from, m) } } : {}),
         ...(deps.allowApprovals ? { allowApprovals: deps.allowApprovals } : {}),

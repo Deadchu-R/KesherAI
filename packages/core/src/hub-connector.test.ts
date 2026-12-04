@@ -223,3 +223,26 @@ test("connector desk: approve answers only when the user allows connected apps, 
   assert.equal((await on.d.answer({ queryId: "q", op: "approve", conversationId: "c-1", requestId: "q-1", decision: "allow" }, false)).ok, false, "the opt-in gates it");
   assert.ok(on.log.every((l) => !/q-1|Fix the build/.test(l.replace(/approve:\w+/, ""))), "the log has no card text");
 });
+
+test("connector desk: kesher_add_code adds one checked code task and says if the Gemini code chat may take it", async () => {
+  const added: Array<Record<string, unknown>> = [];
+  const { d } = desk({
+    codeLimits: () => ({ allowedPaths: ["apps/**", "packages/*/src/**"], forbiddenPaths: [".github/**"] }),
+    addTask: async (t) => (added.push(t), { ...sampleTasks()[0]!, id: "r-9", title: t.title }),
+  });
+  const q = { queryId: "q", op: "add" as const, kind: "code" as const, title: "Fix label", goal: "Change the label.", executor: "gemini-code", risk: "low" as const, maxFiles: 2, paths: ["apps/web/src/list.ts"], check: "pnpm -s lint" };
+  const ok = await d.answer(q, true);
+  assert.equal(ok.ok, true);
+  assert.match(ok.text!, /Added to the task inbox as r-9\. Eligible for the Gemini code chat/);
+  assert.deepEqual(added, [{ title: "Fix label", goal: "Change the label.", executor: "gemini-code", kind: "code", risk: "low", check: "pnpm -s lint", paths: ["apps/web/src/list.ts"], maxFiles: 2 }]);
+  // Not eligible for gemini-code: refused, nothing queued.
+  const no = await d.answer({ ...q, risk: "high" }, true);
+  assert.equal(no.ok, false);
+  assert.match(no.text!, /not eligible for the Gemini code chat/);
+  // Another executor is queued and told why the Gemini chat cannot take it.
+  const other = await d.answer({ ...q, risk: "high", executor: "claude" }, true);
+  assert.match(other.text!, /Not eligible for the Gemini code chat: only low-risk/);
+  // A forbidden path is refused.
+  assert.equal((await d.answer({ ...q, paths: [".github/workflows/x.yml"] }, true)).ok, false);
+  assert.equal(added.length, 2);
+});

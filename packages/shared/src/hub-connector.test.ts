@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CONNECTOR_LIMITS, connectorQueryStale, fitConnectorAnswer, mapConnectorText, parseConnectorAnswer, parseConnectorQuery } from "./hub-connector.js";
+import { CONNECTOR_LIMITS, codeArgsFault, connectorQueryStale, fitConnectorAnswer, mapConnectorText, parseConnectorAnswer, parseConnectorQuery } from "./hub-connector.js";
 import { DEFAULT_OPT_IN, cleanOptIn, parseSealedBody } from "./hub-protocol.js";
 
 test("connector queries: only the listed ops and the hub page's actions; ids and fields checked", () => {
@@ -79,4 +79,24 @@ test("parseConnectorQuery: research keeps the topic and the deep flag; design is
   assert.equal((parseConnectorQuery({ ...base, op: "research", title: "t" }) as { deep?: boolean }).deep, undefined);
   assert.equal((parseConnectorQuery({ ...base, op: "add", title: "עיצוב: X", goal: "g", kind: "design" }) as { kind?: string }).kind, "design");
   assert.equal((parseConnectorQuery({ ...base, op: "add", title: "t", kind: "evil" }) as { kind?: string }).kind, undefined);
+});
+
+test("parseConnectorQuery: a code add keeps check, paths, max files and risk, and refuses bad paths, checks and numbers", () => {
+  const base = { queryId: "q-1", at: 1, op: "add", kind: "code", title: "Fix\nlabel", goal: "g" };
+  const ok = parseConnectorQuery({ ...base, check: " pnpm -s lint ", paths: ["apps/web/src/a.ts", "apps/web/src/a.ts", "packages/*/src/**"], maxFiles: 3, risk: "low", executor: "claude" });
+  assert.deepEqual(ok, { queryId: "q-1", op: "add", at: 1, title: "Fix label", goal: "g", executor: "claude", kind: "code", check: "pnpm -s lint", paths: ["apps/web/src/a.ts", "packages/*/src/**"], maxFiles: 3, risk: "low" });
+  // A code add takes the code executors only; an unknown one is auto.
+  assert.equal((parseConnectorQuery({ ...base, executor: "opus" }) as { executor?: string }).executor, "auto");
+  for (const paths of [["../x"], ["/etc/passwd"], ["a/../b"], ["C:/x"], ["~/x"], [".git/config"], ["a b"], ["a;rm"], ["a\\b"], [1], "apps/**", Array(21).fill("a")]) assert.equal(parseConnectorQuery({ ...base, paths }), null, JSON.stringify(paths));
+  for (const check of ["a\nb: c", "echo `id`", "x $(id)", "a > b", 5]) assert.equal(parseConnectorQuery({ ...base, check }), null, String(check));
+  for (const maxFiles of [0, 61, 1.5, "3"]) assert.equal(parseConnectorQuery({ ...base, maxFiles }), null, String(maxFiles));
+  assert.equal(parseConnectorQuery({ ...base, risk: "critical" }), null);
+});
+
+test("codeArgsFault: names the first fault in words", () => {
+  assert.equal(codeArgsFault({ paths: ["apps/web/src/**"], check: "pnpm -s test", max_files: 4, risk: "high" }), undefined);
+  assert.match(codeArgsFault({ paths: ["../secret"] })!, /not allowed/);
+  assert.match(codeArgsFault({ check: "a\nb" })!, /one line/);
+  assert.match(codeArgsFault({ max_files: 99 })!, /1 to 60/);
+  assert.match(codeArgsFault({ risk: "medium" })!, /low, normal or high/);
 });

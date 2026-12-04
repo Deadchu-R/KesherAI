@@ -33,6 +33,7 @@ import {
 } from "@kesher/shared";
 import { HELPER_ASKS, INBOX_APPROVALS } from "./agent-activity.js";
 import { hubInboxTask, type PendingApproval } from "./hub-client.js";
+import { geminiNote, planCodeTask, type CodeLimits } from "./connector-code.js";
 
 /** What the connector's answers read and do (the same functions the hub page's commands use). */
 export interface ConnectorDeps {
@@ -47,7 +48,9 @@ export interface ConnectorDeps {
   /** "Who does it" (task-assign.ts). */
   assign?: (taskId: string, to: AssignTo, confirm: boolean) => Promise<AssignResult>;
   /** "+ Task": a new inbox task (inbox-runner.ts `add`). */
-  addTask?: (t: { title: string; goal: string; executor: string; kind?: string }) => Promise<InboxTaskView>;
+  addTask?: (t: { title: string; goal: string; executor: string; kind?: string; risk?: string; check?: string; paths?: string[]; maxFiles?: number }) => Promise<InboxTaskView>;
+  /** The task inbox settings' paths: what `kesher_add_code` checks its paths against (connector-code.ts). */
+  codeLimits?: () => CodeLimits;
   /** Puts a topic into the research queue (normal or deep), as the Research tab's "New research" does; answers the prompt's number and title. */
   addResearch?: (r: { topic: string; ref?: string; deep: boolean }) => Promise<{ id: number; title: string; deep: boolean }>;
   /** The approval cards waiting on this PC and how to answer one (hub-client.ts `approvals`). */
@@ -157,6 +160,15 @@ export class ConnectorDesk {
         return { ok: true, agents: await this.agents(at) };
       case "add": {
         if (!this.deps.addTask) return { ok: false, text: "This PC has no task inbox." };
+        if (q.kind === "code") {
+          // kesher_add_code: paths and Gemini code chat eligibility are checked before anything is queued.
+          if (!this.deps.codeLimits) return { ok: false, text: "This PC has no task inbox settings to check the paths against." };
+          const plan = planCodeTask(q, this.deps.codeLimits());
+          if (!plan.ok) return { ok: false, text: plan.text };
+          const t = await this.deps.addTask(plan.input);
+          const r = hubInboxTask(asReported(t), at);
+          return { ok: true, text: `Added to the task inbox as ${t.id}. ${geminiNote(plan.gemini, plan.input.executor)}`, ...(r ? { task: detailOf(r, t) } : {}) };
+        }
         const t = await this.deps.addTask({ title: q.title ?? "", goal: q.goal ?? q.title ?? "", executor: q.executor ?? "auto", ...(q.kind ? { kind: q.kind } : {}) });
         const r = hubInboxTask(asReported(t), at);
         return { ok: true, text: `Added to the task inbox as ${t.id}.`, ...(r ? { task: detailOf(r, t) } : {}) };

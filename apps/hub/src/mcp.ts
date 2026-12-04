@@ -7,7 +7,7 @@
  * hub page, where the owner's browser opens the sealed content. `send_task` is sealed by the hub with its own key (see
  * {@link Hub.sendConnectorTask}). Every call is written to the hub's activity log (tool name and connection only).
  */
-import { CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, mapConnectorText, redactLeaks, type ConnectorAnswer } from "../../../packages/shared/src/hub.js";
+import { CODE_EXECUTORS, CONNECTOR_ACTIONS, codeArgsFault, CONNECTOR_EXECUTORS, mapConnectorText, redactLeaks, type ConnectorAnswer } from "../../../packages/shared/src/hub.js";
 import { parseResearchCall, RESEARCH_INPUT_SCHEMA, type ResearchSubmission } from "../../../packages/shared/src/research-submit.js";
 import { AGENT_LIMITS, batchCount, batchHowTo } from "../../../packages/shared/src/research-agents.js";
 import { designBatchHowTo } from "../../../packages/shared/src/design-agents.js";
@@ -154,6 +154,27 @@ export const MCP_TOOLS = [
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
   },
   {
+    name: "kesher_add_code",
+    title: "Add a code task",
+    description: "Adds a CODE task to the PC's task inbox, as the app's \"+ Task\" does, with real value: a check (done-when line or test command), the allowed paths (relative, no .., none forbidden by the PC's inbox settings), max_files, risk and executor. The answer says whether the task may go to the Gemini code chat (gemini-code, via kesher_next_code/kesher_submit_code: low risk, at most 4 files, narrow paths, no security or private-data topics); executor gemini-code on a task that is not eligible is refused, not queued.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "Short title, one line.", maxLength: 200 },
+        goal: { type: "string", description: "What to change and why (up to 6000 characters).", maxLength: 6000 },
+        check: { type: "string", description: "Optional: the done-when sentence or test command, one line.", maxLength: 300 },
+        paths: { type: "array", description: "Optional: the only paths the task may change, e.g. packages/core/src/x.ts or apps/web/src/**.", maxItems: 20, items: { type: "string", maxLength: 120 } },
+        max_files: { type: "integer", description: "Most files it may change, 1 to 60 (default 15).", minimum: 1, maximum: 60 },
+        risk: { type: "string", enum: ["low", "normal", "high"], description: "Default normal." },
+        executor: { type: "string", enum: [...CODE_EXECUTORS], description: "Who does it (default auto)." },
+        device: DEVICE_ARG,
+      },
+      required: ["title", "goal"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
     name: "kesher_task",
     title: "One task",
     description: "One task of the PC's inbox in full: state, executor, model, branch, steps so far, the latest steps, and its result or why it failed.",
@@ -268,6 +289,11 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
     case "kesher_add_design": {
       const screen = String(args.screen ?? "").slice(0, 120);
       return viaPc(hub, grantId, args, { op: "add", title: `עיצוב: ${screen}`.slice(0, 200), goal: designTaskGoal({ screen, change: String(args.change ?? ""), refs: String(args.refs ?? "") }), executor: args.executor ?? "antigravity", kind: "design" }, (a, pc) => ({ data: { pc, text: a.text ?? "Added.", ...(a.task ? { task: a.task } : {}) }, text: a.text ?? "Added." }));
+    }
+    case "kesher_add_code": {
+      const fault = codeArgsFault(args);
+      if (fault) return toolError(fault);
+      return viaPc(hub, grantId, args, { op: "add", kind: "code", title: args.title, goal: args.goal, executor: args.executor, check: args.check, paths: args.paths, maxFiles: args.max_files, risk: args.risk }, (a, pc) => ({ data: { pc, text: a.text ?? "Added.", ...(a.task ? { task: a.task } : {}) }, text: a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added." }));
     }
     case "kesher_add_research":
       return viaPc(hub, grantId, args, { op: "research", title: args.topic, goal: args.context, deep: args.deep === true }, (a, pc) => ({ data: { pc, text: a.text ?? "Queued." }, text: a.text ?? "Queued." }));

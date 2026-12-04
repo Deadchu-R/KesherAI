@@ -5,7 +5,7 @@
  * With the opt-in off every tool says so, as the hub's do. Nothing here reaches approvals (the server's own
  * `kesher_approve` does that, behind its own switch), settings or files.
  */
-import { agentsText, parseConnectorQuery, quotasText, taskText, tasksText, CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, type ConnectorAnswer, type ConnectorQuery } from "@kesher/shared";
+import { agentsText, codeArgsFault, parseConnectorQuery, quotasText, taskText, tasksText, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, type ConnectorAnswer, type ConnectorQuery } from "@kesher/shared";
 import { randomUUID } from "node:crypto";
 import { designTaskGoal } from "@kesher/shared";
 import type { LeadInbox } from "./lead-inbox.js";
@@ -84,7 +84,7 @@ function leadTools(lead: LeadChannel | undefined): ConnectorTool[] {
  * The connector's tools for the local MCP server.
  *
  * @param ask - The PC's connector desk.
- * @returns kesher_tasks, kesher_task, kesher_add_task, kesher_task_action, kesher_quotas, kesher_agents.
+ * @returns kesher_tasks, kesher_task, kesher_add_task, kesher_add_design, kesher_add_research, kesher_add_code, kesher_task_action, kesher_quotas, kesher_agents.
  */
 export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel): ConnectorTool[] {
   return [
@@ -146,6 +146,30 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
       },
       annotations: { readOnlyHint: false, destructiveHint: false },
       run: (args) => viaDesk(ask, { op: "research", title: args.topic, goal: args.context, deep: args.deep === true }, (a) => a.text ?? "Queued."),
+    },
+    {
+      name: "kesher_add_code",
+      description: "Adds a CODE task to KesherAI's inbox with real value: title, goal, optional check (done-when line or test command), paths (allowed paths: relative, no .., none forbidden by the inbox settings), max_files (1-60), risk (low|normal|high) and executor (auto, opencode, ghostcli, gemini-code, local, claude, antigravity). Builds the same task as \"+ Task\". The answer says whether the task may go to the Gemini code chat (gemini-code, via kesher_next_code/kesher_submit_code: low risk, at most 4 files, narrow paths, no security or private-data topics); executor gemini-code on a task that is not eligible is refused, not queued.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          title: { type: "string", maxLength: 200, description: "Short title, one line." },
+          goal: { type: "string", maxLength: 6000, description: "What to change and why." },
+          check: { type: "string", maxLength: 300, description: "Optional: the done-when sentence or test command, one line." },
+          paths: { type: "array", maxItems: 20, items: { type: "string", maxLength: 120 }, description: "Optional: the only paths the task may change, e.g. packages/core/src/x.ts or apps/web/src/**." },
+          max_files: { type: "integer", minimum: 1, maximum: 60, description: "Most files it may change (default 15)." },
+          risk: { type: "string", enum: ["low", "normal", "high"], description: "Default normal." },
+          executor: { type: "string", enum: [...CODE_EXECUTORS], description: "Who does it (default auto)." },
+        },
+        required: ["title", "goal"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, destructiveHint: false },
+      run: (args) => {
+        const fault = codeArgsFault(args);
+        if (fault) throw new Error(fault);
+        return viaDesk(ask, { op: "add", kind: "code", title: args.title, goal: args.goal, executor: args.executor, check: args.check, paths: args.paths, maxFiles: args.max_files, risk: args.risk }, (a) => (a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added."));
+      },
     },
     {
       name: "kesher_task_action",
