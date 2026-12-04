@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { CODE_LIMITS } from "@kesher/shared";
-import { buildChatCodeQueue, chatCodeEligible, chatCodeFiles, checkChatDiff, type ChatCodeTask } from "./chat-code.js";
+import { buildChatCodeQueue, chatCodeEligible, chatCodeFiles, checkChatDiff, geminiChatRoom, type ChatCodeTask } from "./chat-code.js";
 import { TaskInbox, type RunCmd } from "./inbox-runner.js";
 import { TaskBoard } from "./task-board.js";
 import { branchFor, pushAllowed, validBranchName } from "./task-inbox.js";
@@ -64,6 +64,23 @@ test("the queue: eligible tasks with goal, done-when, allowed paths and the curr
   assert.match(q.ending, /ONE unified diff/);
   assert.deepEqual(await buildChatCodeQueue({ tasks: [task({ risk: "high" })], files: async () => FILES, sha: "x" }), { codes: [], ending: "" });
   assert.deepEqual(await buildChatCodeQueue({ tasks: [task()], files: async () => FILES, sha: "x", blocked: "off" }), { codes: [], ending: "" });
+});
+
+test("cap guard: the room is the cap minus what was taken in today, never below 0", () => {
+  assert.equal(geminiChatRoom(60, 0), 60);
+  assert.equal(geminiChatRoom(20, 18), 2);
+  assert.equal(geminiChatRoom(20, 25), 0);
+  assert.equal(geminiChatRoom(0, 0), 0);
+});
+
+test("cap guard: the outbox offers at most the room, held tasks first, nothing when no room is left", async () => {
+  const tasks = ["c-1", "c-2", "c-3"].map((id) => task({ id }));
+  tasks[2] = task({ id: "c-3", chat: { tries: 0, agent: "A" } });
+  const one = await buildChatCodeQueue({ tasks, files: async () => FILES, sha: "x", room: 1 });
+  assert.deepEqual(one.codes.map((c) => c.id), ["c-3"]);
+  assert.equal((await buildChatCodeQueue({ tasks, files: async () => FILES, sha: "x", room: 2 })).codes.length, 2);
+  assert.deepEqual(await buildChatCodeQueue({ tasks, files: async () => FILES, sha: "x", room: 0 }), { codes: [], ending: "" });
+  assert.equal((await buildChatCodeQueue({ tasks, files: async () => FILES, sha: "x", room: 50 })).codes.length, Math.min(3, CODE_LIMITS.outboxItems));
 });
 
 test("the queue: held back for a file the agent cannot see, a privacy finding, a taken id; at most 3; a refused one comes back as -r2 with the reason", async () => {

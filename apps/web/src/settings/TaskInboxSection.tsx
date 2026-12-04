@@ -224,7 +224,7 @@ function GeminiChatSettings({ s, put }: { s: InboxState; put: (body: Record<stri
       <label className="row wrap small">
         <span className="grow">{L(`סף יומי (היום ${st?.used ?? 0})`, `Daily limit (today ${st?.used ?? 0})`)}</span>
         <select value={c.dailyCap} disabled={!c.enabled} onChange={(e) => set({ dailyCap: Number(e.target.value) })} aria-label={L("סף יומי לצ'אט Gemini", "Gemini chat daily limit")}>
-          {[...new Set([5, 10, 20, 40, 100, c.dailyCap])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}
+          {[...new Set([5, 10, 20, 40, 60, 100, 200, c.dailyCap])].sort((a, b) => a - b).map((n) => <option key={n} value={n}>{n}</option>)}
         </select>
       </label>
       {!!st?.offered && <p className="small muted">{L(`${st.offered} משימות שמורות לצ'אט עכשיו`, `${st.offered} task(s) held for a chat now`)}</p>}

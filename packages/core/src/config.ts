@@ -343,7 +343,7 @@ export const KesherConfigSchema = z.object({
       geminiChat: z
         .object({
           enabled: z.boolean().default(true),
-          dailyCap: z.number().int().min(0).max(200).default(20),
+          dailyCap: z.number().int().min(0).max(200).default(60),
         })
         .prefault({}),
       // Claude Code on this PC (claude-exec.ts): the user's own subscription; Run tap per task by default.

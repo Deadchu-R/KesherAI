@@ -10,7 +10,7 @@ import type { AcpAgent, AcpHandlers, AcpPermission } from "./acp.js";
 import { optionFor } from "./acp-chat.js";
 import { changesVersion, checkPaths, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
 import { isPrivacySkip } from "./privacy-guard.js";
-import { buildChatCodeQueue, chatCodeEligible, chatCodeFiles, checkChatDiff } from "./chat-code.js";
+import { buildChatCodeQueue, chatCodeEligible, chatCodeFiles, checkChatDiff, geminiChatRoom } from "./chat-code.js";
 import { DispatchAsk, measureDispatch, type DispatchMeasure } from "./dispatch-ask.js";
 import { DispatchLog, DispatchRuns, runRowOf } from "./dispatch-runs.js";
 import type { AskJson } from "./tool-router.js";
@@ -5260,7 +5260,9 @@ export class TaskInbox {
     };
     // Only tasks that start from main: a task that continues another branch is not one a chat agent can see.
     const tasks = this.saved.tasks.filter((t) => t.base === "origin/main" && t.boardState !== "claimed");
-    return buildChatCodeQueue({ tasks, files: (t) => chatCodeFiles(t, cache.tree, read), sha: sha.slice(0, 10), leaks: o.leaks, done: o.done });
+    // The cap guard: never more offered than today's cap still allows (held tasks count; they are offered first).
+    const room = geminiChatRoom(this.gchat.dailyCap, this.geminiChatToday().used);
+    return buildChatCodeQueue({ tasks, files: (t) => chatCodeFiles(t, cache.tree, read), sha: sha.slice(0, 10), leaks: o.leaks, done: o.done, room });
   }
 
   /**

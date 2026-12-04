@@ -41,7 +41,8 @@ const CODE_NAME: Record<FailureCode, { he: string; en: string }> = {
   unknown: { he: "לא זוהה", en: "unrecognised" },
 };
 
-const codeName = (c: FailureCode): string => (CODE_NAME[c] ? L(CODE_NAME[c].he, CODE_NAME[c].en) : c);
+/** A code's short name in the current language (also used by the Provider usage page). */
+export const codeName = (c: FailureCode): string => (CODE_NAME[c] ? L(CODE_NAME[c].he, CODE_NAME[c].en) : c);
 const hintOf = (c: FailureCode, f?: TaskFailure): string => (f ? L(f.hint.he, f.hint.en) : L(FAILURE_HINTS[c].he, FAILURE_HINTS[c].en));
 
 /**

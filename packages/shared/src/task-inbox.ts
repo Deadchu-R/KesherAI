@@ -116,8 +116,8 @@ export interface GeminiChatSettings {
   dailyCap: number;
 }
 
-/** Gemini chat's defaults: on (low-risk tasks only, always), 20 a day. */
-export const GEMINI_CHAT_DEFAULTS: GeminiChatSettings = { enabled: true, dailyCap: 20 };
+/** Gemini chat's defaults: on (low-risk tasks only, always), 60 a day (Roee, 3.12: our own caps are generous; Gemini's own limits are its concern). */
+export const GEMINI_CHAT_DEFAULTS: GeminiChatSettings = { enabled: true, dailyCap: 60 };
 
 /** Gemini chat now, for its settings card and the quotas page. */
 export interface GeminiChatState {

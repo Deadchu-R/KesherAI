@@ -29,6 +29,7 @@ import { FailureChip, SIDE_TEXT, WhyTasksFail } from "../FailureViews";
 import type { RunView } from "@kesher/shared";
 import { clipboardWrite } from "../clipboard";
 import { RefreshNow } from "../RefreshNow";
+import { ProviderUsage } from "../ProviderUsage";
 import { matchesQuery, taskSearchText, waitingForRun } from "../task-search";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -246,7 +247,7 @@ export function TaskInboxPage({ id }: { id?: string }) {
   /** A category chip's filter ("" = every category). */
   const [cat, setCat] = useState<TaskCategory | "">("");
   /** Tasks, Research ("מחקרים": Gemini prompts to paste and their status, ResearchTab.tsx) or Code ("קוד": the PRs, CodeTab.tsx). */
-  const [view, setView] = useState<"tasks" | "research" | "deep" | "code" | "design">(() => (location.hash.includes("?deep") ? "deep" : location.hash.includes("research") ? "research" : location.hash.includes("?code") ? "code" : location.hash.includes("?design") ? "design" : "tasks"));
+  const [view, setView] = useState<"tasks" | "research" | "deep" | "code" | "design" | "usage">(() => (location.hash.includes("?usage") ? "usage" : location.hash.includes("?deep") ? "deep" : location.hash.includes("research") ? "research" : location.hash.includes("?code") ? "code" : location.hash.includes("?design") ? "design" : "tasks"));
   const designs = useDesignProposals();
   const [adding, setAdding] = useState(false);
   const [chat, setChat] = useState(false);
@@ -281,8 +282,8 @@ export function TaskInboxPage({ id }: { id?: string }) {
   const designCount = designTabCount(s?.tasks ?? [], designs.items ?? []);
   const cn = s?.counts;
   /** A tab's count chip (the Designs style); a tab shows its 0 too. */
-  const tab = (v: typeof view, icon: string, he: string, en: string, n: number) => (
-    <button type="button" role="tab" aria-selected={view === v} className={`chip-text tinbox-tab${view === v ? " on" : ""}`} onClick={() => setView(v)}>{icon} {L(he, en)}<span className="tinbox-chip"> {n}</span></button>
+  const tab = (v: typeof view, icon: string, he: string, en: string, n?: number) => (
+    <button type="button" role="tab" aria-selected={view === v} className={`chip-text tinbox-tab${view === v ? " on" : ""}`} onClick={() => setView(v)}>{icon} {L(he, en)}{n !== undefined && <span className="tinbox-chip"> {n}</span>}</button>
   );
   const tabs = (
     <div className="row wrap tinbox-views" role="tablist">
@@ -291,11 +292,13 @@ export function TaskInboxPage({ id }: { id?: string }) {
       {tab("deep", "🔭", "מחקרים מעמיקים", "Deep Research", cn?.deep ?? 0)}
       {tab("code", "🧩", "קוד", "Code", cn?.code ?? 0)}
       {tab("design", "🎨", "עיצובים", "Designs", designCount)}
+      {tab("usage", "📊", "ספקים", "Providers")}
     </div>
   );
   if (view === "research") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<ResearchTab /></div>;
   if (view === "deep") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<ResearchTab mode="deep" /></div>;
   if (view === "design") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<DesignsTab tasks={s?.tasks ?? []} proposals={designs.items ?? []} reload={designs.reload} /></div>;
+  if (view === "usage") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<ProviderUsage /></div>;
   if (view === "code") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<CodeTab /></div>;
   if (!s) return <div className="page"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}</div>;
   if (id) return <TaskPage id={id} state={s} act={act} busy={busy} run={runs.get(id)} />;

@@ -27,7 +27,7 @@ export interface ChatCodeTask {
   readFirst?: string;
   category?: TaskCategory;
   /** A chat agent's earlier try (the first diff was refused): the reason it is offered once more with. */
-  chat?: { tries: number; reason?: string };
+  chat?: { tries: number; reason?: string; agent?: string };
 }
 
 /** Task states a chat agent may take. */
@@ -135,6 +135,24 @@ export interface ChatCodeQueueInput {
   leaks?: (text: string) => boolean;
   /** Item ids already taken in (not offered again). */
   done?: readonly string[];
+  /**
+   * How many more diffs today's cap allows ({@link geminiChatRoom}): the outbox never offers more, so the tasks leased
+   * to chat agents plus those taken in today never pass the cap KesherAI set. Absent: only the outbox's own limit.
+   */
+  room?: number;
+}
+
+/**
+ * The plan/schedule cap guard of Gemini chat (r-20261203-30): how many more tasks the chat agents may be offered today.
+ * The tasks already held for an agent (leased, waiting for its diff) count as planned, so a day's scheduled runs never
+ * take in more than the cap KesherAI itself set (Settings > Task inbox > Gemini chat). Gemini's own limits are not ours.
+ *
+ * @param cap - The daily cap (diffs taken in a day).
+ * @param used - Diffs taken in today.
+ * @returns The room left (0 or more; a held task is offered again within it).
+ */
+export function geminiChatRoom(cap: number, used: number): number {
+  return Math.max(0, Math.floor(cap) - Math.max(0, Math.floor(used)));
 }
 
 /**
@@ -145,13 +163,15 @@ export interface ChatCodeQueueInput {
  * @returns At most {@link CODE_LIMITS.outboxItems} items and the shared rules (empty `codes` when nothing may be offered).
  */
 export async function buildChatCodeQueue(input: ChatCodeQueueInput): Promise<{ codes: AgentPromptItem[]; ending: string }> {
-  if (input.blocked) return { codes: [], ending: "" };
+  if (input.blocked || input.room === 0) return { codes: [], ending: "" };
   const done = new Set(input.done ?? []);
-  const order = input.tasks.filter((t) => chatCodeEligible(t).ok).map((t, i) => ({ t, i, rank: categoryRank(categoryOf(t)) }));
-  order.sort((a, b) => a.rank - b.rank || a.i - b.i);
+  // Tasks already leased to an agent go first: within the cap's room they stay offered, so a lease is never dropped.
+  const order = input.tasks.filter((t) => chatCodeEligible(t).ok).map((t, i) => ({ t, i, held: t.chat?.agent ? 0 : 1, rank: categoryRank(categoryOf(t)) }));
+  order.sort((a, b) => a.held - b.held || a.rank - b.rank || a.i - b.i);
+  const most = Math.min(CODE_LIMITS.outboxItems, input.room ?? Number.POSITIVE_INFINITY);
   const codes: AgentPromptItem[] = [];
   for (const { t } of order) {
-    if (codes.length >= CODE_LIMITS.outboxItems) break;
+    if (codes.length >= most) break;
     const id = t.chat?.reason ? `${t.id}-r2` : t.id;
     if (done.has(id)) continue;
     const files = await input.files(t);

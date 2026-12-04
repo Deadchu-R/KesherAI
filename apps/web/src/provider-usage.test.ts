@@ -1,0 +1,72 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import type { FailureSummary, ProviderQuota } from "@kesher/shared";
+import { barView, failuresOf, inWords, otherFailures, parseUsage, usageFromResult, usageLine } from "./provider-usage.js";
+import { BUILT_IN, findSurface, itemFromResult, loadSurfaceReaders, resultExtra } from "./surfaces.js";
+
+// The readers (what each tool step made) load on first use in the app; load them before the tests read results.
+await loadSurfaceReaders();
+
+const NOW = Date.UTC(2026, 11, 4, 10, 0);
+const rows: ProviderQuota[] = [
+  { id: "opencode", kind: "opencode", group: "tasks", name: "OpenCode Go", state: "low", bars: [{ label: "day", used: 27, limit: 30, resetAt: NOW + 3 * 3_600_000 + 5 * 60_000 }] },
+  { id: "antigravity", kind: "antigravity", group: "tasks", name: "Antigravity", state: "out", bars: [{ label: "Gemini Pro", left: 0, resetAt: NOW + 2 * 86_400_000 + 3_600_000 }] },
+  { id: "local", kind: "local", group: "tasks", name: "Local model", state: "ok", bars: [] },
+];
+const sides = (o: Partial<Record<"ours" | "provider" | "model" | "user" | "unknown", number>>) => ({ ours: 0, provider: 0, model: 0, user: 0, unknown: 0, ...o });
+const failures: FailureSummary = {
+  days: 7,
+  total: 6,
+  bySide: sides({ ours: 1, provider: 3, model: 1, user: 1 }),
+  byCode: [],
+  top: [],
+  byExecutor: [
+    { executor: "opencode", total: 4, bySide: sides({ provider: 3, ours: 1 }), topCode: "rate-limit" },
+    { executor: "opus", total: 1, bySide: sides({ model: 1 }), topCode: "no-output" },
+    { executor: "local", total: 1, bySide: sides({ user: 1 }), topCode: "stopped-by-user" },
+  ],
+};
+
+test("provider usage: a bar says what is left of its window and when it fills again, in both languages", () => {
+  const v = barView(rows[0]!.bars[0]!, NOW);
+  assert.equal(v.pct, 10);
+  assert.deepEqual(v.label, { he: "היום", en: "Today" });
+  assert.equal(barView({ label: "Gemini Pro", left: 1 }, NOW).label.en, "Gemini Pro");
+  assert.deepEqual(v.left, { he: "נשארו 3 מתוך 30", en: "3 of 30 left" });
+  assert.deepEqual(v.reset, { he: "מתמלא בעוד 3 ש׳ 5 ד׳", en: "fills again in 3h 5m" });
+  assert.deepEqual(barView({ label: "week", left: 0.456 }, NOW).left.en, "46% left");
+  assert.equal(barView({ label: "x" }, NOW).left.en, "unknown");
+  assert.equal(barView({ label: "x", used: 2, resetAt: NOW - 1 }, NOW).reset, undefined);
+  assert.equal(inWords(NOW + 2 * 86_400_000 + 3_600_000, NOW).en, "in 2d 1h");
+  assert.equal(inWords(NOW - 5, NOW).en, "now");
+});
+
+test("provider usage: failures by side per provider; the user's own stops are not counted; agents without a row listed", () => {
+  const data = parseUsage({ items: rows, failures, at: NOW })!;
+  assert.equal(data.items.length, 3);
+  assert.equal(failuresOf(data.failures, "opencode")?.bySide.provider, 3);
+  assert.equal(failuresOf(data.failures, "opencode")?.topCode, "rate-limit");
+  assert.equal(failuresOf(data.failures, "local"), undefined);
+  assert.equal(failuresOf(data.failures, "antigravity"), undefined);
+  assert.deepEqual(otherFailures(data).map((e) => e.executor), ["opus"]);
+  assert.deepEqual(usageLine(data.items), { he: "1 נגמרו · 1 כמעט נגמרו", en: "1 out · 1 low" });
+  assert.equal(usageLine([rows[2]!]).en, "1 providers, all with room left");
+});
+
+test("provider usage: bad data is cleaned (the hub's strict reader) or refused", () => {
+  assert.equal(parseUsage(null), undefined);
+  assert.equal(parseUsage({ items: "x" }), undefined);
+  const d = parseUsage({ items: [{ id: "bad id!", kind: "opencode", group: "tasks", name: "x", state: "ok", bars: [] }, rows[0]], failures: { days: 7 }, at: "x" })!;
+  assert.deepEqual(d.items.map((q) => q.id), ["opencode"]);
+  assert.equal(d.failures, undefined);
+  assert.equal(d.at, 0);
+});
+
+test("provider usage surface: a provider_usage step makes the card; the phone views and asks", () => {
+  const extra = { surface: { kind: "provider-usage", data: { items: rows, failures, at: NOW } } };
+  assert.equal(usageFromResult("provider_usage", true, extra)?.kind, "provider-usage");
+  assert.equal(usageFromResult("provider_usage", false, extra), undefined);
+  assert.equal(usageFromResult("research_reader_status", true, extra), undefined);
+  assert.equal(findSurface("provider-usage")?.phone, "view+ask");
+  assert.equal(itemFromResult(BUILT_IN, "provider_usage", true, "", resultExtra({ surface: extra.surface }))?.surface, "provider-usage");
+});

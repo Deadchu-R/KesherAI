@@ -359,6 +359,15 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panelClass: "ea-panel",
     tools: ["engine_agent"],
   }),
+  // Provider usage (r-20261202-43): each provider's quota left, when it fills again, its failures (ProviderUsage.tsx).
+  viewSurface({
+    id: "provider-usage",
+    title: { he: "שימוש בספקים", en: "Provider usage" },
+    kinds: ["provider-usage"],
+    card: () => import("./ProviderUsage").then((m) => ({ default: m.UsageCard })),
+    panel: () => import("./ProviderUsage").then((m) => ({ default: m.UsagePanel })),
+    tools: ["provider_usage"],
+  }),
   ...(Object.keys(EDITOR_SURFACE) as EditorId[]).map(editorSurface),
 ];
 

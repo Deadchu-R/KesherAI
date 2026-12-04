@@ -118,6 +118,7 @@ import { F5Hebrew, classifySpeechModels, vocabBeside } from "./hebrew-tts.js";
 import { speechModelsOnComputer } from "./routes/speech.js";
 import { buildTravel, type PageRead } from "./travel/index.js";
 import { GeminiReader, readerTools } from "./gemini-reader.js";
+import { usageTools } from "./provider-usage-tool.js";
 import { DesignProposals, playwrightShooter } from "./design-proposals.js";
 import { boardsReader, buildDesignQueue, chatDesignSubmission } from "./design-queue.js";
 import { findDesignRepo } from "./design-render.js";
@@ -672,7 +673,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     engine,
     library,
     projectFacts,
-    conversations: buildConversations({ freeCloud, taskBoard, registry, library, embedder: () => semantic?.embedder(), assets, plugins, config, paths, personas, skills, projectFacts, engine, browser, tor, faults, updater, guard, sd, notifier, telegram, downloads, computer, google, knowledge, whisper, mcp, unityCli, unrealBridge, gameCheckpoints, godot, comfy, coach, memory, canvases, chatTimers, background, travel, readerTools: () => (services.geminiReader ? readerTools(services.geminiReader) : []), worker, persist, mainSlot: () => mainSlot, translator, ...(helperEngine ? { helperEngine } : {}), ...(options.renderPdf ? { renderPdf: options.renderPdf } : {}) }),
+    conversations: buildConversations({ freeCloud, taskBoard, registry, library, embedder: () => semantic?.embedder(), assets, plugins, config, paths, personas, skills, projectFacts, engine, browser, tor, faults, updater, guard, sd, notifier, telegram, downloads, computer, google, knowledge, whisper, mcp, unityCli, unrealBridge, gameCheckpoints, godot, comfy, coach, memory, canvases, chatTimers, background, travel, readerTools: () => (services.geminiReader ? readerTools(services.geminiReader) : []), usageTools: () => usageTools({ quotas: providerQuotas, failures: (days) => taskInbox.failures(days) }), worker, persist, mainSlot: () => mainSlot, translator, ...(helperEngine ? { helperEngine } : {}), ...(options.renderPdf ? { renderPdf: options.renderPdf } : {}) }),
     coach,
     memory,
     computer,
@@ -1052,6 +1053,20 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     }, () => undefined);
   });
   // Kesher Cloud hub: off until the user turns it on; tasks from it land on this board (hub-client.ts).
+  /**
+   * What is left of each provider (provider-quotas.ts: names, numbers and times only): one snapshot for the hub page's
+   * Quotas section, the connector's kesher_quotas and the Provider usage page (GET /api/provider-quotas).
+   */
+  const providerQuotas = async () => {
+    const st = await taskInbox.state(false);
+    const eng = engine.status();
+    return buildProviderQuotas({
+      now: Date.now(),
+      inbox: { agQuota: st.agQuota, relay: st.relay, opencode: st.opencode, opencodeDailyCap: st.settings.opencode?.dailyCap, geminiCode: st.geminiCode, geminiCodeDailyCap: st.settings.geminiCode?.dailyCap, geminiChat: st.geminiChat, geminiChatDailyCap: (st.settings.geminiChat ?? GEMINI_CHAT_DEFAULTS).dailyCap, claude: st.claude, free: st.free, quota: st.quota, moves: await taskInbox.quotaMoves() },
+      freeCloud: freeCloud.status().map((p) => ({ ...p, name: freeProvider(p.id)?.name ?? p.id })),
+      local: { loaded: eng.running && !!eng.modelPath, ...(eng.modelPath ? { model: eng.modelPath } : {}) },
+    });
+  };
   const hub = new HubClient({
     activity,
     direct: () => tailscaleWatch.current(),
@@ -1115,17 +1130,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       const running = ((await services.claudeStatus?.read())?.agents ?? []).filter((a) => a.state === "running").map((a) => ({ id: a.id, title: a.title, model: a.model, startedAt: a.startedAt, ...(a.updatedAt ? { updatedAt: a.updatedAt } : {}), ...(a.lastNote ? { lastNote: a.lastNote } : {}) }));
       return { running, sessions: w.map((x) => ({ id: x.id, title: x.title, at: x.at, commits: x.commits.map((c) => ({ sha: c.sha, title: c.title, files: c.files, at: c.at, ...(c.release ? { release: c.release } : {}), ...(c.url ? { url: c.url } : {}) })) })) };
     },
-    // What is left of each provider, for the hub page's Quotas section (provider-quotas.ts: names, numbers, times only).
-    quotas: async () => {
-      const st = await taskInbox.state(false);
-      const eng = engine.status();
-      return buildProviderQuotas({
-        now: Date.now(),
-        inbox: { agQuota: st.agQuota, relay: st.relay, opencode: st.opencode, opencodeDailyCap: st.settings.opencode?.dailyCap, geminiCode: st.geminiCode, geminiCodeDailyCap: st.settings.geminiCode?.dailyCap, geminiChat: st.geminiChat, geminiChatDailyCap: (st.settings.geminiChat ?? GEMINI_CHAT_DEFAULTS).dailyCap, claude: st.claude, free: st.free, quota: st.quota, moves: await taskInbox.quotaMoves() },
-        freeCloud: freeCloud.status().map((p) => ({ ...p, name: freeProvider(p.id)?.name ?? p.id })),
-        local: { loaded: eng.running && !!eng.modelPath, ...(eng.modelPath ? { model: eng.modelPath } : {}) },
-      });
-    },
+    // What is left of each provider, for the hub page's Quotas section (the same snapshot as GET /api/provider-quotas).
+    quotas: providerQuotas,
     // Another device wrote to the user's Google Drive: pull now (tasks-sync.ts).
     onSync: () => services.tasksSync?.onPing(),
     // The Task chat's category / order / bring-back changes and its 24-hour action log (hub-task-chat.ts), kept in a file.
@@ -1403,6 +1409,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   app.addHook("onClose", async () => dispatchEngine.stop());
   app.addHook("onClose", async () => services.autonomy?.stop());
   await claudeUsageRoutes(app, claudeUsage);
+  // The Provider usage page (ProviderUsage.tsx): the same quota snapshot the hub shows, read on the PC or through remote.
+  app.get("/api/provider-quotas", async () => ({ items: await providerQuotas() }));
   await companionRoutes(app, paths.root);
   await resetRoutes(app, { root: paths.root, justReset: resetBackup, restartApp: options.restartApp, canReinstall: !!options.updates, reinstall: () => updater.reinstall() });
   const { accessLog, deviceKeys } = setupRemoteAccess(app, { paths, config, persist, notifier, apiKeys });
