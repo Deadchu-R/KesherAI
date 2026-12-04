@@ -21,6 +21,7 @@ import { MOD_NOTE, modTools } from "./game-mods.js";
 import { VERSE_NOTE, uefnTools } from "./uefn-tools.js";
 import { existsSync } from "node:fs";
 import { gameFindTool } from "./game-index.js";
+import { WORKSPACE_NOTE, gameWorkspaceTool } from "./game-workspace-tool.js";
 import { findGameProjects } from "./game-projects.js";
 import { homedir } from "node:os";
 import type { GameCheckpoints, GameEngine } from "./game-checkpoints.js";
@@ -94,6 +95,12 @@ export function gameTools(p: { deps: ConversationDeps; id?: string; unityInChat:
     () => findGameProjects({ unity: deps.config.unity.projects, ...(deps.unreal?.projectFile ? { unrealFile: deps.unreal.projectFile } : {}) }),
     () => deps.unity?.activeProject ?? (p.unreal.project && deps.unreal?.projectFile ? dirname(deps.unreal.projectFile) : p.unreal.project),
   ));
+  // A project's workspace as a card in the chat (opens by itself, also on the phone; no model turn after it).
+  tools.push(gameWorkspaceTool(
+    () => findGameProjects({ unity: deps.config.unity.projects, ...(deps.unreal?.projectFile ? { unrealFile: deps.unreal.projectFile } : {}) }),
+    () => deps.unity?.activeProject ?? (p.unreal.project && deps.unreal?.projectFile ? dirname(deps.unreal.projectFile) : p.unreal.project),
+  ));
+  notes.push(WORKSPACE_NOTE);
   // Minecraft and Roblox projects (two small tools, one line).
   tools.push(...modTools(join(deps.outputsDir, "..", "engines")));
   notes.push(MOD_NOTE);

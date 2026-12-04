@@ -38,6 +38,7 @@ const BUDGET_KB: Record<string, number> = {
   "video-editor": 3,
   "sound-editor": 3,
   "model-editor": 3,
+  "engine-workspace": 30, // 2026-12-04: EngineWorkspace + the inspector and source views as one in-chat panel; not measured yet (run `pnpm measure:surfaces` after a build and tighten)
   "provider-usage": 11, // 2026-12-04: Task inbox "Providers" tab as an in-chat card, measured 8 KB
 };
 /**

@@ -359,6 +359,15 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panelClass: "ea-panel",
     tools: ["engine_agent"],
   }),
+  // A game project's workspace (game_workspace): scene, view, console, materials, animation, graphs, code (engine/EngineWorkspaceCard.tsx).
+  viewSurface({
+    id: "engine-workspace",
+    title: { he: "סביבת עבודה למשחק", en: "Game workspace" },
+    kinds: ["engine-workspace"],
+    card: () => import("./engine/EngineWorkspaceCard").then((m) => ({ default: m.WorkspaceCard })),
+    panel: () => import("./engine/EngineWorkspaceCard").then((m) => ({ default: m.WorkspacePanel })),
+    tools: ["game_workspace"],
+  }),
   // Provider usage (r-20261202-43): each provider's quota left, when it fills again, its failures (ProviderUsage.tsx).
   viewSurface({
     id: "provider-usage",

@@ -738,6 +738,231 @@
      "wait": ".games-cp-files li"
     }
    ]
+  },
+  {
+   "id": "WorkspaceChatCard",
+   "title": "סביבת עבודה בצ'אט: כרטיס בהודעה (כפתור פתיחה) אחרי game_workspace — בלי עוד תור למודל",
+   "route": "#/c/c51",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 700,
+    "phone": 800
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c51",
+     "method": "GET",
+     "json": {
+      "id": "c51",
+      "projectId": null,
+      "title": "הצגת פרויקט DungeonKeep",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "c51",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "user",
+        "text": "תראה לי את סביבת העבודה של DungeonKeep"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "tool_call",
+        "callId": "w1",
+        "name": "game_workspace",
+        "input": {
+         "project": "DungeonKeep"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "tool_result",
+        "callId": "w1",
+        "name": "game_workspace",
+        "ok": true,
+        "output": "The workspace of DungeonKeep (unity) is shown to the user as a card.",
+        "surface": {
+         "kind": "engine-workspace",
+         "data": {
+          "engine": "unity",
+          "name": "DungeonKeep",
+          "path": "D:/Games/DungeonKeep"
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "הנה סביבת העבודה: סצנה, תצוגה, קונסולה, חומרים, אנימציה, גרפים וקוד. אפשר לדפדף בלי לכתוב לי."
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    }
+   ]
+  },
+  {
+   "id": "WorkspaceChatPanel",
+   "title": "סביבת עבודה בצ'אט: הלוח שנפתח מהכרטיס — כל הלשוניות, במסך מלא בטלפון (גם בשלט)",
+   "route": "#/c/c51",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c51",
+     "method": "GET",
+     "json": {
+      "id": "c51",
+      "projectId": null,
+      "title": "הצגת פרויקט DungeonKeep",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "c51",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "user",
+        "text": "תראה לי את סביבת העבודה של DungeonKeep"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "tool_call",
+        "callId": "w1",
+        "name": "game_workspace",
+        "input": {
+         "project": "DungeonKeep"
+        }
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "tool_result",
+        "callId": "w1",
+        "name": "game_workspace",
+        "ok": true,
+        "output": "The workspace of DungeonKeep (unity) is shown to the user as a card.",
+        "surface": {
+         "kind": "engine-workspace",
+         "data": {
+          "engine": "unity",
+          "name": "DungeonKeep",
+          "path": "D:/Games/DungeonKeep"
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "5m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "הנה סביבת העבודה: סצנה, תצוגה, קונסולה, חומרים, אנימציה, גרפים וקוד. אפשר לדפדף בלי לכתוב לי."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/games/inspect/files*",
+     "json": {
+      "readOnly": false,
+      "files": [
+       {
+        "path": "Assets/Scenes/Dungeon.unity",
+        "size": 9400
+       },
+       {
+        "path": "Assets/Prefabs/Crate.prefab",
+        "size": 1800
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "click": ".item-card >> nth=0"
+    },
+    {
+     "wait": ".ws"
+    },
+    {
+     "wait": ".games-cp-files li"
+    }
+   ]
   }
  ]
 }
