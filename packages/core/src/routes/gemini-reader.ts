@@ -9,7 +9,7 @@ import type { HubClient } from "../hub-client.js";
 import { isLocalRequest } from "../auth.js";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
-import { LIBRARY_ID, libraryEntry, linkedTasks, reportParts, reportTasks, tasksInInbox, type InboxLite, type LibraryEntry } from "../research-status.js";
+import { LIBRARY_ID, activeScheduleCount, GEMINI_SCHEDULE_CAP, libraryEntry, linkedTasks, reportParts, reportTasks, staggeredSlot, tasksInInbox, type InboxLite, type LibraryEntry } from "../research-status.js";
 
 /** Files in the research folder that are not reports. */
 const NOT_REPORTS = /^(?:RESEARCH_LOG|WORK_LIST|PLAN_SUGGESTIONS|GEMINI_RESEARCH_PROMPTS|BACKLOG|README)\.md$/i;
@@ -159,7 +159,14 @@ export async function geminiReaderRoutes(app: FastifyInstance, reader: GeminiRea
       return reply.code(400).send({ error: (e as Error).message });
     }
   });
-  app.get("/api/gemini-reader/chats", async () => ({ chats: await reader.chatList() }));
+  app.get("/api/gemini-reader/chats", async () => {
+    const chats = await reader.chatList();
+    const times = await reader.scheduledTimes();
+    return {
+      chats,
+      schedules: { cap: GEMINI_SCHEDULE_CAP, active: activeScheduleCount(chats), next: staggeredSlot(times), times },
+    };
+  });
   app.post<{ Params: { id: string }; Body: { mark?: unknown } }>("/api/gemini-reader/chats/:id/mark", async (req, reply) => {
     try {
       await reader.markChat(req.params.id, req.body?.mark);

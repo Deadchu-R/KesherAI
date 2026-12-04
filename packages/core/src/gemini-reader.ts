@@ -11,7 +11,7 @@ import { sameTask } from "./research-tasks.js";
 import { categoryOrder, cleanRefill, openCategoryIds, cleanTopic, dayOf, NEXT_REF, nextTopicsPrompt, REFILL, REFILL_DEFAULTS, refillDue, refillPlan, skippedForResearch, workListResearch, type RefillCandidate, type RefillState, type TakenTopic } from "./research-refill.js";
 import { slugOf } from "./task-inbox.js";
 import { buildDeepPrompt, buildDeepSubmitPrompt, DEEP_BACKFILL_IDS, isDeepTopic, submitEnding } from "./research-deep.js";
-import { deleteHints, libraryEntry, nextPrompt, promptIdOf, promptStatus, reportParts, reportTasks, researchQueuePlan, withSchedule, type ChatRecord, type DeleteHint, type PromptStatus, type QueuePlanItem, type ReportLinks, type ReportTask } from "./research-status.js";
+import { deleteHints, libraryEntry, nextPrompt, promptIdOf, promptStatus, reportParts, reportTasks, researchQueuePlan, withSchedule, GEMINI_SCHEDULE_CAP, type ChatRecord, type DeleteHint, type PromptStatus, type QueuePlanItem, type ReportLinks, type ReportTask } from "./research-status.js";
 import { designBoards, isMegaChat, MAX_MEGA_CHATS, MEGA_MAX_TEXT, MEGA_TAIL, megaFromHere, megaPending, megaSegments, megaTail, megaText, newMegaSegments, nextMegaMemo, segmentText, type MegaMemo, type MegaSegment } from "./gemini-mega.js";
 import { batchIds, buildBatchPrompt, MAX_BATCH, splitBatch, splitBatchWithModel, type BatchItem } from "./research-batch.js";
 import { designNote, finishedNote, overdueNote, scheduledDue, waitingNote, type NoteState, type ResearchNote } from "./research-notify.js";
@@ -1462,6 +1462,21 @@ export class GeminiReader {
     this.saved.marks = { ...(this.saved.marks ?? {}), [id]: mark };
     await this.save();
   }
+
+  /**
+   * The "HH:MM" run time of each active Gemini scheduled action (the staggered slot planner's input): a chat that only
+   * has its scheduling confirmation, and a standing chat's pending segment, by the time the reader saw it due.
+   *
+   * @returns The active schedules' times (Israel time), at most {@link GEMINI_SCHEDULE_CAP} of them.
+   */
+  async scheduledTimes(): Promise<string[]> {
+    await this.load();
+    const out: string[] = [];
+    const hm = (t: number): string => `${String(new Date(t).getHours()).padStart(2, "0")}:${String(new Date(t).getMinutes()).padStart(2, "0")}`;
+    for (const [, m] of Object.entries(this.saved.chats)) if (m.scheduled && !m.file && m.dueAt) out.push(hm(m.dueAt));
+    for (const [, m] of Object.entries(this.saved.mega ?? {})) if (m !== "from-here") for (const p of m.pending) if (p.dueAt) out.push(hm(p.dueAt));
+    return out.slice(0, GEMINI_SCHEDULE_CAP);
+    }
 
   /** The folder the saved reports are in (the library reads it). */
   async researchDir(): Promise<string> {

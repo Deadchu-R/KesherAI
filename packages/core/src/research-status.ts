@@ -105,7 +105,77 @@ export function withSchedule(prompt: string, time: string): string {
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return prompt;
   return `Schedule this task: run it once at ${time} (Israel time). Title the chat exactly as the next line.\n${prompt}`;
 }
-
+  
+/**
+ * The Gemini app's cap on active scheduled actions (Gemini app / Antigravity, docs/research/gemini/
+ * gemini-2026-12-01-google-gemini-app-and-antigrav.md): KesherAI counts a schedule as active when a chat only has its
+ * scheduling confirmation (no report yet) and stops at this many.
+ */
+export const GEMINI_SCHEDULE_CAP = 10;
+  
+/**
+ * Counts the active Gemini schedules: every chat the reader found with only its scheduling confirmation (no report yet)
+ * is one active scheduled action in the Gemini app, capped by {@link GEMINI_SCHEDULE_CAP}.
+ *
+ * @param chats - The recognised chats.
+ * @returns How many schedules are active, at most {@link GEMINI_SCHEDULE_CAP}.
+ */
+ export function activeScheduleCount(chats: readonly Pick<ChatRecord, "scheduled" | "file">[]): number {
+  return Math.min(GEMINI_SCHEDULE_CAP, chats.filter((c) => c.scheduled && !c.file).length);
+ }
+  
+/**
+ * Checks a time before a schedule is copied: with `used` schedules already active the next one must be under the
+ * {@link GEMINI_SCHEDULE_CAP} and must not sit in a window another active schedule already uses.
+ *
+ * @param time - The "HH:MM" picked for the schedule.
+ * @param used - The times ("HH:MM") of the schedules already active.
+ * @returns `null` when the schedule may be created, else the sentence to show the user (blocked at the cap, a warning
+ * when the window is already taken but a free one is left).
+ */
+export function scheduleSlotConflict(time: string, used: readonly string[]): string | null {
+  if (used.length >= GEMINI_SCHEDULE_CAP) return `Gemini allows ${GEMINI_SCHEDULE_CAP} active scheduled actions. Delete or finish a schedule in the Gemini app first, then copy this one.`;
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
+  const taken = new Set(used.filter((t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)).map((t) => slotOf(t)));
+  if (!taken.has(slotOf(time))) return null;
+  const free = staggeredSlot(used);
+  return free ? `That window already has a schedule. Pick ${free} so the runs stay apart (Gemini allows ${GEMINI_SCHEDULE_CAP} schedules).` : `That window already has a schedule. Gemini allows ${GEMINI_SCHEDULE_CAP} active scheduled actions, and every one of their windows is taken.`;
+}
+  
+/**
+ * The staggered slot planner's grid: the {@link GEMINI_SCHEDULE_CAP} windows the day is split into for recurring runs,
+ * each one 144 minutes long, so two schedules never run in the same window.
+ *
+ * @param slot - The window's index (0…`GEMINI_SCHEDULE_CAP - 1`), any number (wrapped).
+ * @returns The window's own time, "HH:MM".
+ */
+export function staggeredSlotTime(slot: number): string {
+  const n = GEMINI_SCHEDULE_CAP;
+  const step = (24 * 60) / n;
+  const i = ((Math.round(slot) % n) + n) % n;
+  const m = Math.round(i * step + step / 2) % (24 * 60);
+  return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+}
+  
+/** The window (0…`GEMINI_SCHEDULE_CAP - 1`) a "HH:MM" time falls in. */
+function slotOf(time: string): number {
+  const [h, m] = time.split(":").map(Number) as [number, number];
+  return Math.floor(((h * 60 + m) % (24 * 60)) / ((24 * 60) / GEMINI_SCHEDULE_CAP));
+}
+  
+/**
+ * The planner's pick for the next schedule: the first window no active schedule is in, at that window's own time, so
+ * every recurring run lands in a window of its own.
+ *
+ * @param used - The times ("HH:MM") of the schedules already active.
+ * @returns The next "HH:MM", or undefined when every window is taken.
+ */
+export function staggeredSlot(used: readonly string[]): string | undefined {
+  const taken = new Set(used.filter((t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t)).map((t) => slotOf(t)));
+  for (let i = 0; i < GEMINI_SCHEDULE_CAP; i++) if (!taken.has(i)) return staggeredSlotTime(i);
+  return undefined;
+}
+  
 /** One saved report in the library. */
 export interface LibraryEntry {
   /** The file's name without `.md` (the id in `/api/research/:id`). */
