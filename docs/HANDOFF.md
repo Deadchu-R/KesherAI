@@ -132,6 +132,7 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 - Then send_later ~20 min to check `gh run list -b release` and /api/version → updates 2/3, 3/3.
 
 ## State (update on each move)
+- Game-engines backlog 2026-12-04 (no engine needed): board WorkspaceCode 1d4aa22; Materials/Animation/Graphs tabs c09b8bd; `game_workspace` chat card 80dce5e (surface budget unmeasured); `material_graph` tool 4ae05c4. Left: only PC/Unreal-open items, UE6 and VFX Graph/ProBuilder wait for research.
 - **Open / next (from Chat 4, 2026-11-27; still open):**
   1. Review + merge a-20261122-02's branch (done on GhostCLI Opus); rerun a-20261122-03 (failed on OpenCode mimo — give it GhostCLI or Antigravity Opus).
   2. Load GhostCLI with heavy safe tasks (Roee wants its "unlimited" tested); watch the relay report.
