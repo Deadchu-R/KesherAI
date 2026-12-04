@@ -47,7 +47,7 @@ Phase 1 (done above). Phase 2 and on:
 - ✅ [S] A task that failed on most providers (3 different executors, nothing will run it again) goes to the Claude channel alone (`failed-on-most-providers`, `sendFailedOnMost`), with its id and last failure.
 - ✅ [S] Repeat-failure alerts (`lead-alerts.ts`, kind `failure-summary`): see "Automatic alerts" below.
 - ✅ [S] "Task too big" goes to the Claude channel when the code route picks Claude and the quota guard stops it (`sendTooBigForClaude`, inbox-runner.ts: a 429 block — usage limit, today's cap, 5-hour/weekly threshold — once per task; with "Alerts to Claude" on).
-- [M] Daily summary card from the lead (what finished, what waits for Roee), from the same live data.
+- ✅ [M] Daily summary card from the lead (what finished, what waits for Roee), from the same live data: `buildDaily` / `answerDaily` (lead-feed.ts), `DailyCard` (LeadLive.tsx); last 24 hours, rows open the task; a typed "סיכום יומי" / "daily summary" is answered without the model. Board `LeadDailySummary` (tools/design/scenarios/lead-chat.json).
 - [M] Dedupe against docs/research titles (the index file), not only the research queue.
 - [M] Lead asks for approvals proactively: a stuck task, an expiring quota, a release waiting, as one card each.
 - [M] Surface registration (surfaces.ts): the panel and the approval cards as chat surfaces, with the design board.

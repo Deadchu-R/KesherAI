@@ -80,3 +80,43 @@ test("check before add: open task, ended task, work list, research, and missing"
   assert.match(existingText(findExisting("fix sidebar badge", have)!, true), /^כבר קיים/);
   assert.match(existingText(findExisting("token savings chart", have)!, true), /^כבר עשינו/);
 });
+
+import { answerDaily, buildDaily, dailyText, DAILY_ROWS } from "./lead-feed.js";
+
+test("daily summary: what finished in the last 24 hours and what waits for the owner", () => {
+  const now = Date.UTC(2026, 11, 4, 20);
+  const h = 3_600_000;
+  const tasks: LeadTask[] = [
+    { id: "a", title: "Old done", status: "done", runBy: "opencode", endedAt: now - 30 * h },
+    { id: "b", title: "Done <b>today</b>", status: "done", runBy: "gemini", endedAt: now - 2 * h },
+    { id: "c", title: "Done just now", status: "done", runBy: "local", endedAt: now - 60_000 },
+    { id: "d", title: "Half", status: "partial", runBy: "local", endedAt: now - h },
+    { id: "e", title: "Broke", status: "failed", runBy: "ghostcli", endedAt: now - h },
+    { id: "f", title: "Check me", status: "needs-approval", runBy: "opencode" },
+    { id: "g", title: "Big one", status: "waiting", runBy: "claude", runAsk: { at: 1 } },
+    { id: "h", title: "Plain wait", status: "waiting", runBy: "opencode" },
+  ];
+  const d = buildDaily(tasks, 2, now);
+  assert.equal(d.finishedCount, 2);
+  assert.deepEqual(d.finished.map((r) => r.id), ["c", "b"]);
+  assert.equal(d.finished[1]!.title, "Done today");
+  assert.equal(d.partialCount, 1);
+  assert.equal(d.failedCount, 1);
+  assert.deepEqual(d.waits.map((r) => [r.id, r.why]), [["f", "approval"], ["g", "run"], ["e", "failed"]]);
+  assert.equal(d.approvals, 2);
+  const he = dailyText(d, true);
+  assert.match(he, /2 הסתיימו, 1 חלקית, 1 נכשלו/);
+  assert.match(he, /מחכה לך: 5 \(2 אישורים/);
+  assert.match(dailyText(d, false, (e) => e.toUpperCase()), /Done just now \(LOCAL\)/);
+});
+
+test("daily summary: rows are capped, counts are not; typed asks are answered, other text is not", () => {
+  const now = 1_000_000_000;
+  const many: LeadTask[] = Array.from({ length: DAILY_ROWS + 3 }, (_, i) => ({ id: `t${i}`, title: `T${i}`, status: "done", runBy: "local", endedAt: now - i * 1000 }));
+  const d = buildDaily(many, [], now);
+  assert.equal(d.finished.length, DAILY_ROWS);
+  assert.equal(d.finishedCount, DAILY_ROWS + 3);
+  assert.ok(answerDaily("סיכום יומי", many, 0, now)?.startsWith("ב-24 השעות"));
+  assert.ok(answerDaily("daily summary?", many, 0, now)?.startsWith("Last 24 hours"));
+  assert.equal(answerDaily("summarize the research about maps", many, 0, now), undefined);
+});

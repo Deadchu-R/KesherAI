@@ -1,5 +1,5 @@
 import { useState } from "react";
-import type { LeadApproval, LeadCard, LeadRow } from "@kesher/shared";
+import { buildDaily, type LeadApproval, type LeadCard, type LeadRow, type LeadTask } from "@kesher/shared";
 import { api } from "../api";
 import { executorName } from "../dispatch-view";
 import { getLocale, he$ } from "../i18n";
@@ -46,11 +46,41 @@ function ApprovalCard({ a }: { a: LeadApproval }) {
 }
 
 /**
+ * The lead's daily summary card (Roee, 2.12): what finished in the last 24 hours and what waits for him, from the same
+ * live data as the panel (no model, no extra request). Each row opens its task; it updates with every live event.
+ */
+export function DailyCard({ tasks, approvals }: { tasks: LeadTask[]; approvals: LeadApproval[] }) {
+  const d = buildDaily(tasks, approvals, Date.now());
+  const why = { approval: L("מחכה לאישור", "needs approval"), failed: L("נכשלה", "failed"), run: L("מחכה ל'הרץ'", "waits for Run") } as const;
+  const waitN = d.waits.length + d.approvals;
+  return (
+    <details className="card lead-panel lead-daily" open>
+      <summary>
+        <b>{L("סיכום יומי", "Daily summary")}</b>{" "}
+        <span className="muted small">{L(`24 שעות: ${d.finishedCount} הסתיימו · ${d.failedCount} נכשלו · ${waitN} מחכות לך`, `24 hours: ${d.finishedCount} finished · ${d.failedCount} failed · ${waitN} wait for you`)}</span>
+      </summary>
+      <h4 className="small">{L("הסתיימו", "Finished")}{d.partialCount ? <span className="muted"> · {L(`${d.partialCount} חלקית`, `${d.partialCount} partly`)}</span> : null}</h4>
+      <ul className="lead-list">
+        {d.finished.map((r) => <Row key={`f${r.id}`} r={r} extra="✅" />)}
+        {d.finishedCount > d.finished.length && <li className="muted small">{L(`ועוד ${d.finishedCount - d.finished.length}`, `and ${d.finishedCount - d.finished.length} more`)}</li>}
+        {!d.finishedCount && <li className="muted small">{L("שום דבר לא הסתיים ב-24 השעות האחרונות.", "Nothing finished in the last 24 hours.")}</li>}
+      </ul>
+      <h4 className="small">{L("מחכה לך", "Waiting for you")}</h4>
+      <ul className="lead-list">
+        {d.waits.map((r) => <Row key={`w${r.id}`} r={r} extra={why[r.why]} />)}
+        {d.approvals > 0 && <li className="muted small">{L(`${d.approvals} אישורים בצ'אטים (למטה)`, `${d.approvals} approvals in chats (below)`)}</li>}
+        {!waitN && <li className="muted small">{L("אין כלום שמחכה לך.", "Nothing waits for you.")}</li>}
+      </ul>
+    </details>
+  );
+}
+
+/**
  * The lead chat's live part (Roee, 2.12): the "מה מחכה" panel, the approvals that wait for him (act directly) and the
  * stream of task status cards, from the PC's own notifications (lead-live.ts). 390 px: one column, rows wrap.
  */
 export function LeadLive() {
-  const { cards, panel, approvals, channel } = useLeadLive();
+  const { cards, panel, approvals, channel, tasks } = useLeadLive();
   const w = panel.waiting.reduce((a, x) => a + x.count, 0);
   return (
     <section className="lead-live stack" aria-label={L("מה מחכה", "What is waiting")}>
@@ -63,6 +93,7 @@ export function LeadLive() {
           {!panel.needs.length && !panel.running.length && !panel.waiting.length && <li className="muted small">{L("אין כלום בתור.", "Nothing in line.")}</li>}
         </ul>
       </details>
+      <DailyCard tasks={tasks} approvals={approvals} />
       {approvals.length > 0 && <ul className="lead-list" aria-label={L("אישורים", "Approvals")}>{approvals.map((a) => <ApprovalCard key={a.requestId} a={a} />)}</ul>}
       {channel.length > 0 && (
         <ul className="lead-list lead-cards" aria-label={L("קלוד", "Claude")}>

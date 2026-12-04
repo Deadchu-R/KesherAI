@@ -90,6 +90,10 @@ export interface LeadTask {
   queued?: number;
   steps?: number;
   plan?: Array<{ content: string; status: string }>;
+  /** When its last run ended (ms), for the daily summary. */
+  endedAt?: number;
+  /** Set while a Claude Code task waits for the owner's Run tap (its details do not matter here). */
+  runAsk?: unknown;
 }
 
 /** An approval waiting for the owner (a subset of `InboxApproval`). */
@@ -113,8 +117,8 @@ export interface LeadRow {
   queued?: number;
   /** Step N of M for a running task. */
   step?: { n: number; m: number };
-  /** Why it needs the owner, for the "needs you" rows. */
-  why?: "approval" | "failed";
+  /** Why it needs the owner, for the "needs you" rows (`run`: a Claude Code task waiting for his Run tap). */
+  why?: "approval" | "failed" | "run";
 }
 
 /** The "מה מחכה" panel's data. */
@@ -154,6 +158,99 @@ export function buildPanel(tasks: LeadTask[], approvals: number | LeadApproval[]
   const needs = tasks.filter((t) => t.status === "failed" || t.status === "needs-approval").map((t) => row(t, t.status === "failed" ? "failed" : "approval"));
   const n = typeof approvals === "number" ? approvals : approvals.length;
   return { waiting, running: tasks.filter((t) => t.status === "running").map((t) => row(t)), needs, approvals: n, needCount: n + needs.length };
+}
+
+/** The lead's daily summary card (Roee, 2.12): what finished in the last day and what waits for the owner. */
+export interface LeadDaily {
+  /** The window it covers (ms back from `now`). */
+  windowMs: number;
+  /** Tasks done in the window, newest first (at most {@link DAILY_ROWS}). */
+  finished: LeadRow[];
+  /** How many finished in the window (all of them, also past the rows shown). */
+  finishedCount: number;
+  /** Tasks that ended partly done in the window. */
+  partialCount: number;
+  /** Tasks that failed in the window. */
+  failedCount: number;
+  /** What waits for the owner: failed tasks, tasks waiting for approval and Claude Code tasks waiting for his Run. */
+  waits: Array<LeadRow & { why: NonNullable<LeadRow["why"]> }>;
+  /** Approvals waiting in chats and self-work (shown as their own cards). */
+  approvals: number;
+}
+
+/** The most rows of each list in the daily summary (the counts say the rest). */
+export const DAILY_ROWS = 6;
+
+/** The daily summary's default window: the last 24 hours (no time zone needed, the same on the PC and the phone). */
+export const DAILY_WINDOW_MS = 24 * 3_600_000;
+
+/**
+ * Builds the daily summary card from the same live data as the panel (the board's light list and the approvals).
+ *
+ * @param tasks - The board's tasks.
+ * @param approvals - The approvals waiting now.
+ * @param now - The time now (ms).
+ * @param windowMs - How far back "finished" looks (default 24 hours).
+ */
+export function buildDaily(tasks: LeadTask[], approvals: number | LeadApproval[], now: number, windowMs = DAILY_WINDOW_MS): LeadDaily {
+  const from = now - windowMs;
+  const ended = tasks.filter((t) => (t.endedAt ?? 0) >= from && (t.endedAt ?? 0) <= now);
+  const done = ended.filter((t) => t.status === "done").sort((a, b) => (b.endedAt ?? 0) - (a.endedAt ?? 0));
+  const row = (t: LeadTask): LeadRow => ({ id: t.id, title: plainShort(t.title, 90), executor: t.runBy });
+  const order = { approval: 0, run: 1, failed: 2 } as const;
+  const waits = tasks
+    .flatMap((t): LeadDaily["waits"] => {
+      if (t.status === "needs-approval") return [{ ...row(t), why: "approval" }];
+      if (t.status === "failed") return [{ ...row(t), why: "failed" }];
+      if (t.runAsk && (t.status === "waiting" || t.status === "queued" || t.status === "deferred-quota")) return [{ ...row(t), why: "run" }];
+      return [];
+    })
+    .sort((a, b) => order[a.why] - order[b.why])
+    .slice(0, DAILY_ROWS);
+  return {
+    windowMs,
+    finished: done.slice(0, DAILY_ROWS).map(row),
+    finishedCount: done.length,
+    partialCount: ended.filter((t) => t.status === "partial").length,
+    failedCount: ended.filter((t) => t.status === "failed").length,
+    waits,
+    approvals: typeof approvals === "number" ? approvals : approvals.length,
+  };
+}
+
+/**
+ * The daily summary as a short plain answer (the typed "סיכום יומי" / "daily summary", no model).
+ *
+ * @param d - The summary.
+ * @param he - Hebrew or English.
+ * @param name - Shows an executor's id as its name.
+ */
+export function dailyText(d: LeadDaily, he: boolean, name: (executor: string) => string = (e) => e): string {
+  const waitN = d.waits.length + d.approvals;
+  const fin = d.finished.map((r) => `· ${r.title} (${name(r.executor)})`);
+  const wait = d.waits.map((r) => `· ${r.title} — ${he ? { approval: "מחכה לאישור", failed: "נכשלה", run: "מחכה ל'הרץ'" }[r.why] : { approval: "needs approval", failed: "failed", run: "waits for Run" }[r.why]}`);
+  return [
+    he ? `ב-24 השעות האחרונות: ${d.finishedCount} הסתיימו, ${d.partialCount} חלקית, ${d.failedCount} נכשלו.` : `Last 24 hours: ${d.finishedCount} finished, ${d.partialCount} partly, ${d.failedCount} failed.`,
+    ...fin,
+    he ? `מחכה לך: ${waitN}${d.approvals ? ` (${d.approvals} אישורים בצ'אטים)` : ""}` : `Waiting for you: ${waitN}${d.approvals ? ` (${d.approvals} approvals in chats)` : ""}`,
+    ...wait,
+  ].join("\n");
+}
+
+/**
+ * Answers a typed "סיכום יומי" / "מה הסתיים היום" / "daily summary" from the live data, without the model.
+ *
+ * @param text - What the owner typed.
+ * @param tasks - The board's tasks.
+ * @param approvals - The approvals waiting now.
+ * @param now - The time now (ms).
+ * @param name - Shows an executor's id as its name.
+ * @returns The answer, or undefined when the text is not a summary request.
+ */
+export function answerDaily(text: string, tasks: LeadTask[], approvals: number | LeadApproval[], now: number, name: (executor: string) => string = (e) => e): string | undefined {
+  const t = text.trim();
+  if (!/^(?:סיכום(?: יומי| היום| של היום)?|מה (?:הסתיים|נגמר|קרה) היום|daily summary|today'?s summary|summary|what finished today)\s*[?!.]*$/i.test(t)) return undefined;
+  return dailyText(buildDaily(tasks, approvals, now), /[֐-׿]/.test(t), name);
 }
 
 /**

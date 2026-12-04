@@ -1,0 +1,301 @@
+{
+  "group": "סוכנים · Agents",
+  "now": "2026-12-04T18:00:00Z",
+  "mocks": [
+    {
+      "url": "**/api/task-inbox",
+      "json": {
+        "settings": {
+          "enabled": true,
+          "paused": false,
+          "repo": "D:/Projects/KesherAI",
+          "branch": "kesher-inbox",
+          "fetchMinutes": 5,
+          "dailyCap": 10,
+          "maxMinutes": 120,
+          "model": "",
+          "allowedPaths": [
+            "apps/**",
+            "packages/**"
+          ],
+          "forbiddenPaths": [],
+          "commands": [
+            "pnpm -s typecheck",
+            "pnpm -s lint"
+          ],
+          "notWhileGame": true,
+          "notWhileEditor": false,
+          "gpuBusyPercent": 0,
+          "askBeforeNext": {
+            "antigravity": true,
+            "local": false
+          },
+          "opencode": {
+            "enabled": true,
+            "small": "opencode-go/mimo-v2.6-flash",
+            "strong": "opencode-go/mimo-v2.6-pro",
+            "dailyCap": 15
+          },
+          "claude": {
+            "enabled": true,
+            "askRun": true,
+            "dailyCap": 5,
+            "fiveHourMax": 80,
+            "weekMax": 85,
+            "model": ""
+          },
+          "loop": true
+        },
+        "today": {
+          "date": "2026-11-24",
+          "used": 1
+        },
+        "busy": {
+          "free": true,
+          "reasons": []
+        },
+        "runHere": true,
+        "project": "KesherAI",
+        "lastFetch": {
+          "$agoMs": "2m"
+        },
+        "models": [],
+        "opencode": {
+          "ready": true,
+          "used": 3,
+          "models": [
+            "opencode-go/mimo-v2.6-flash",
+            "opencode-go/mimo-v2.6-pro"
+          ]
+        },
+        "claude": {
+          "installed": true,
+          "version": "2.1.331",
+          "loggedIn": true,
+          "account": "subscription",
+          "plan": "max",
+          "used": 2,
+          "quota": {
+            "fiveHour": {
+              "usedPercentage": 34,
+              "resetsAt": {
+                "$inMs": "2h"
+              }
+            },
+            "sevenDay": {
+              "usedPercentage": 61,
+              "resetsAt": {
+                "$inMs": "3d"
+              }
+            },
+            "at": {
+              "$agoMs": "4m"
+            }
+          },
+          "checkedAt": {
+            "$agoMs": "4m"
+          }
+        },
+        "loop": {
+          "state": "running"
+        },
+        "tasks": [
+          {
+            "id": "r-20261204-02",
+            "title": "טלמטריה ב-Electron על Node 20",
+            "executor": "opencode",
+            "runBy": "opencode",
+            "status": "done",
+            "base": "origin/main",
+            "risk": "low",
+            "from": "claude",
+            "endedAt": {
+              "$agoMs": "40m"
+            }
+          },
+          {
+            "id": "r-20261204-14",
+            "title": "מחקר 14: סיכום מתחרים למנהל משימות",
+            "executor": "gemini",
+            "runBy": "gemini",
+            "status": "done",
+            "base": "origin/main",
+            "risk": "low",
+            "from": "claude",
+            "endedAt": {
+              "$agoMs": "3h"
+            }
+          },
+          {
+            "id": "r-20261204-09",
+            "title": "כפתור 'נקה הכל' ברשימת ההורדות",
+            "executor": "local",
+            "runBy": "local",
+            "status": "done",
+            "base": "origin/main",
+            "risk": "low",
+            "from": "claude",
+            "endedAt": {
+              "$agoMs": "6h"
+            }
+          },
+          {
+            "id": "r-20261204-11",
+            "title": "תרגום מסך הבריאות לאנגלית",
+            "executor": "ghostcli",
+            "runBy": "ghostcli",
+            "status": "partial",
+            "base": "origin/main",
+            "risk": "low",
+            "from": "claude",
+            "endedAt": {
+              "$agoMs": "5h"
+            }
+          },
+          {
+            "id": "r-20261203-72",
+            "title": "פיצול בדיקות inbox-runner לקבצים קטנים",
+            "executor": "opencode",
+            "runBy": "opencode",
+            "status": "failed",
+            "base": "origin/main",
+            "risk": "low",
+            "from": "claude",
+            "endedAt": {
+              "$agoMs": "2h"
+            },
+            "note": "No output"
+          },
+          {
+            "id": "r-20261204-05",
+            "title": "מנהל דיסק: סורק MFT ב-Rust",
+            "executor": "claude",
+            "runBy": "claude",
+            "status": "waiting",
+            "base": "origin/main",
+            "risk": "low",
+            "from": "claude",
+            "size": "L",
+            "runAsk": {
+              "requestId": "a1",
+              "at": {
+                "$agoMs": "10m"
+              },
+              "until": {
+                "$inMs": "20m"
+              },
+              "left": 3
+            }
+          },
+          {
+            "id": "r-20261204-06",
+            "title": "בדיקת פרטיות לקבצי המחקר",
+            "executor": "local",
+            "runBy": "local",
+            "status": "needs-approval",
+            "base": "origin/main",
+            "risk": "low",
+            "from": "claude"
+          },
+          {
+            "id": "r-20261204-07",
+            "title": "כרטיס ספקים בצ'אט",
+            "executor": "opencode",
+            "runBy": "opencode",
+            "status": "running",
+            "base": "origin/main",
+            "risk": "low",
+            "from": "claude",
+            "plan": [
+              {
+                "content": "a",
+                "status": "completed"
+              },
+              {
+                "content": "b",
+                "status": "in_progress"
+              },
+              {
+                "content": "c",
+                "status": "pending"
+              }
+            ]
+          },
+          {
+            "id": "r-20261204-08",
+            "title": "שורת 'לא הותקן' בדף העדכונים",
+            "executor": "gemini-code",
+            "runBy": "gemini-code",
+            "status": "waiting",
+            "base": "origin/main",
+            "risk": "low",
+            "from": "claude",
+            "queued": 1
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/task-inbox/work-list",
+      "json": {
+        "items": []
+      }
+    },
+    {
+      "url": "**/api/approvals",
+      "json": [
+        {
+          "conversationId": "c1",
+          "requestId": "q1",
+          "kind": "chat",
+          "title": "בדיקה: פרויקט Unity",
+          "tool": "run_command",
+          "preview": "pnpm -s typecheck",
+          "at": {
+            "$ago": "5m"
+          }
+        }
+      ]
+    },
+    {
+      "url": "**/api/lead-chat/channel",
+      "json": [
+        {
+          "id": "ab12cd34",
+          "at": {
+            "$agoMs": "12m"
+          },
+          "from": "lead",
+          "kind": "task-too-big",
+          "read": false,
+          "text": "Task r-20261204-05 \"מנהל דיסק: סורק MFT ב-Rust\" (L) is routed to Claude Code but the quota guard holds it: Claude's weekly usage is at 96% (KesherAI stops at 95%). Take it in a session, split it, or move it to another executor."
+        }
+      ]
+    }
+  ],
+  "boards": [
+    {
+      "id": "LeadDailySummary",
+      "title": "שיחת ניהול: כרטיס 'סיכום יומי' (מה הסתיים ב-24 שעות, מה מחכה לך) ו'משימה גדולה מדי' בערוץ לקלוד",
+      "titleEn": "Lead chat: the daily summary card (what finished in 24 hours, what waits for you) and 'task too big' in the Claude channel",
+      "route": "#/lead",
+      "height": {
+        "desktop": 1300,
+        "phone": 1700
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "steps": [
+        {
+          "wait": ".lead-daily"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    }
+  ]
+}

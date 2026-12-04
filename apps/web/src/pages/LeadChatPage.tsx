@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { answerWaiting, type InboxState, type LeadTask } from "@kesher/shared";
+import { answerDaily, answerWaiting, type InboxState, type LeadTask } from "@kesher/shared";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { executorName } from "../dispatch-view";
@@ -21,7 +21,9 @@ export function LeadChatPage() {
   const load = () => void api<InboxState>("/api/task-inbox").then(setS, () => undefined);
   useEffect(load, []);
   const live = useLeadLive();
-  const local = (text: string) => answerWaiting(text, live.panel, live.tasks as LeadTask[], (e) => executorName(e as Parameters<typeof executorName>[0], getLocale() === "he"));
+  const name = (e: string) => executorName(e as Parameters<typeof executorName>[0], getLocale() === "he");
+  // Answered from the live data, no model: "סיכום יומי", "מה מחכה?", "איפה עומדת משימה X".
+  const local = (text: string) => answerDaily(text, live.tasks as LeadTask[], live.approvals, Date.now(), name) ?? answerWaiting(text, live.panel, live.tasks as LeadTask[], name);
   return (
     <div className="page lead-page">
       <p className="muted small">{L("הצ'אט רץ על המודל הקטן במעבד; חלק מהתשובות נבנות בלי מודל. Claude Code נקרא רק לעבודה גדולה, אחרי אישור הרצה, ונעצר ב-95% מהמכסה השבועית.", "The chat runs on the small CPU model; some answers need no model. Claude Code is called only for big work, after your Run, and stops at 95% of the weekly quota.")}</p>
