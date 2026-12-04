@@ -844,14 +844,14 @@ Every area below is its own `## Backlog:` section (one line per feature; ✅ = a
   - ✅ (1.12) per-task picks for this computer, pure ranking with the zero-spillover rule (weights + projector + KV at the largest context that fits + 1.5 GB headroom): `packages/shared/src/model-recommend.ts`, route `GET /api/models/picks`, card `TaskPicksCard.tsx` on Models → Chat; test `model-recommend.test.ts`; board ModelTaskPicks (`tools/design/scenarios/model-task-picks.json`)
   - ⬜ M: apply a pick in one tap (download + load with the shown context, q8_0 KV, Flash Attention) - needs the download
   - ⬜ M: auto-route by task: Hebrew script in the message -> Hebrew slot (Dicta-LM / HEBATRON), image attached -> vision slot, with process swap and page-cache warm of the next GGUF (llama-swap style)
-  - ⬜ S: pre-load memory calculator badge (green/yellow/red) on every model in the picker, reusing `needGb`
-  - ⬜ S: warn before a forced model spills into RAM (5-20x slower)
+  - ✅ (4.12) S: pre-load badge already exists on every local model: `RatingBadge` (green/yellow/red from `estimatePerformance`) in the Models list, phone too (`apps/web/src/Estimate.tsx`, `pages/Models.tsx`); the curated card uses `needGb`
+  - ✅ (4.12) S: spill warning already exists: the red "slow" badge in the list and the fit plan's "parts in system memory: slower" line (`apps/web/src/FitPreview.tsx`), the curated card marks "Slow" (`TaskPicksCard.tsx`)
   - ⬜ S: refresh the curated list when a newer report arrives (the list is data in model-recommend.ts)
 - 🔨 Test DeepSeek V4-Flash and tune Qwen 3.6-27B for the PC; goal is Claude-like quality locally
   - ✅ (1.12) test plan `docs/MODEL_TEST_PLAN.md` and harness `packages/core/src/model-harness.ts` (PP/TG at 512/8K/32K, time to first visible token, JSON suite, Hebrew suite); test `model-harness.test.ts`
   - ⬜ 👤 Roee: approve the download of Qwen 3.6-27B `UD-Q4_K_XL` (~17 GB) and Qwen 3.8-27B `Q4_K_M`; DeepSeek V4-Flash (86-105 GB) only if he wants a batch model
   - ⬜ M: a "Test this model" button on a downloaded model that runs the harness (60 s) through the engine and shows PP/TG/JSON/Hebrew
-  - ⬜ S: grow the JSON suite to ~20 checks; add a WDDM spill check (video memory over 22.8 GB fails the run)
+  - ✅ (4.12) S: JSON suite grown to 20 checks and a WDDM spill check (`judgeSpill`, `SPILL_LIMIT_GB` 22.8, optional `readVramGb` sampled through the run, `spill` in the result): `packages/core/src/model-harness.ts`; tests in `model-harness.test.ts`
 - 🔨 Microsoft Copilot connection for businesses, with an option to use only Copilot (copilot.ts, docs/COPILOT.md) missing: Copilot-only mode
 - 🔨 Models talking to each other: multilingual model plus strong code model as a team
   - ✅ (1.12) stage 1 debate / critic: planner -> worker -> critic with a token budget and at most 1-2 revisions, off by default, held-back answer, tool turns untouched: `packages/agent/src/debate.ts`, `config.debate`, `GET/PUT /api/chat/debate`, card `DebateCard.tsx` (Models → Chat); test `debate.test.ts`; board ModelTeamCheck

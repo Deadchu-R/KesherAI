@@ -211,6 +211,8 @@ GitHub: KesherAI signed in through Git Credential Manager (Deadchu-R, 30.11 18:0
 - Lessons: an OpenCode "done" can still fail typecheck: build before merging its branch; watch OpenCode and take over failures myself (it ran only 4 of 100 tasks overnight, 3 failed on free-cloud quota or no-output). The release script needs more than 3 GB free in the build box (updater tests): delete old /tmp clones first. Parallel agents pushing to main: tell each to re-fetch, re-rebase and rebuild if rejected.
 - Next: when the weekly usage resets (13:00), check CI on main, then merge/finish what is above, one release for the next session, update the design doc through another provider, run the PC measure runs when Roee is free.
 
+- 04.12 models helper: model harness has 20 JSON checks and a video-memory spill verdict (model-harness.ts); the pre-load badge and spill warning were already built (RatingBadge, FitPreview).
+
 ## History (summary)
 - 21–22.11: research tasks in the inbox, phone approvals and background recording, Open mind, web search fallbacks, translator, engine plugins, hub tasks (0.6.421–0.6.435).
 - 22.11: night summary (design doc 104 new + 55 updated boards); Unreal plugin 0.1.32 in all 5.x projects; release 0.6.443.

@@ -17,11 +17,28 @@ export const HARNESS_CONTEXTS: readonly number[] = [512, 8192, 32768];
 
 /** A tool-call check: the model must answer with JSON that has these keys. */
 export interface JsonCheck { prompt: string; keys: string[] }
-/** The JSON suite (short on purpose; the research suggests 20 for a full run, add to this list to grow it). */
+/** The JSON suite: 20 tool-call checks (the research suggests 20 for a full run; add to this list to grow it). */
 export const JSON_CHECKS: readonly JsonCheck[] = [
   { prompt: 'Reply with only JSON: {"tool":"read_file","path":"src/a.ts"} but for the file docs/x.md.', keys: ["tool", "path"] },
   { prompt: 'Reply with only JSON for a call to "run_tests" with fields "pattern" (string) and "watch" (boolean false).', keys: ["tool", "pattern", "watch"] },
   { prompt: 'Reply with only JSON with keys "tool" ("web_search") and "query" (the Hebrew word for apple).', keys: ["tool", "query"] },
+  { prompt: 'Reply with only JSON for a "write_file" call: "path" is "notes/todo.txt", "content" is "buy milk".', keys: ["tool", "path", "content"] },
+  { prompt: 'Reply with only JSON for a "list_dir" call on "src" with "recursive" set to true.', keys: ["tool", "path", "recursive"] },
+  { prompt: 'Reply with only JSON for a "run_command" call: "command" is "git status", "timeoutSec" is 30 (a number).', keys: ["tool", "command", "timeoutSec"] },
+  { prompt: 'Reply with only JSON for a "get_weather" call for the city Haifa with "units" set to "metric".', keys: ["tool", "city", "units"] },
+  { prompt: 'Reply with only JSON for a "set_timer" call: "minutes" is 15 (a number), "label" is "tea".', keys: ["tool", "minutes", "label"] },
+  { prompt: 'Reply with only JSON for a "search_files" call: "pattern" is "TODO", "glob" is "*.ts", "limit" is 20 (a number).', keys: ["tool", "pattern", "glob", "limit"] },
+  { prompt: 'Reply with only JSON for an "edit_file" call: "path" "a.ts", "old" "foo", "new" "bar".', keys: ["tool", "path", "old", "new"] },
+  { prompt: 'Reply with only JSON for an "open_url" call with "url" "https://example.com" and "newTab" false.', keys: ["tool", "url", "newTab"] },
+  { prompt: 'Reply with only JSON for a "translate" call: "text" "good morning", "from" "en", "to" "he".', keys: ["tool", "text", "from", "to"] },
+  { prompt: 'Reply with only JSON for a "send_message" call with "to" "team" and "body" "build is green".', keys: ["tool", "to", "body"] },
+  { prompt: 'Reply with only JSON for a "create_task" call: "title" "fix login", "priority" "high", "tags" an array with "bug".', keys: ["tool", "title", "priority", "tags"] },
+  { prompt: 'Reply with only JSON for a "read_file" call with "path" "package.json", "offset" 0 and "limit" 40 (numbers).', keys: ["tool", "path", "offset", "limit"] },
+  { prompt: 'Reply with only JSON for a "generate_image" call: "prompt" "a red kite", "width" 512, "height" 512 (numbers).', keys: ["tool", "prompt", "width", "height"] },
+  { prompt: 'Reply with only JSON for a "memory_read" call with "key" "favourite_color".', keys: ["tool", "key"] },
+  { prompt: 'Reply with only JSON for a "delete_file" call with "path" "tmp/old.log" and "confirm" true.', keys: ["tool", "path", "confirm"] },
+  { prompt: 'Reply with only JSON for a "convert_units" call: "value" 5 (a number), "from" "km", "to" "mi".', keys: ["tool", "value", "from", "to"] },
+  { prompt: 'Reply with only JSON for a "calendar_add" call: "title" "dentist", "date" "2026-12-10", "time" "09:30".', keys: ["tool", "title", "date", "time"] },
 ];
 
 /** A Hebrew check: `expect` must match the answer; `forbid` must not (e.g. an English fallback). */
@@ -43,6 +60,26 @@ export interface HarnessResult {
   json: { passed: number; total: number };
   /** Hebrew checks passed per axis. */
   hebrew: Array<{ axis: HebrewItem["axis"]; ok: boolean }>;
+  /** Video-memory check, present only when a reader was given: the peak seen during the run against the limit. */
+  spill?: SpillCheck;
+}
+
+/** Result of the WDDM spill check: video memory above the limit means Windows may be paging the model into RAM. */
+export interface SpillCheck { peakGb: number; limitGb: number; ok: boolean }
+
+/** Video memory above this (GB) fails a run on a 24 GB card: Windows starts sharing system RAM near the top (research: 22.8). */
+export const SPILL_LIMIT_GB = 22.8
+
+/**
+ * Judges video-memory samples taken during a run.
+ *
+ * @param samplesGb - Used video memory in GB, one per reading (non-finite values are ignored).
+ * @param limitGb - The failing limit (default SPILL_LIMIT_GB).
+ * @returns The peak, the limit and whether the run stayed under it (no samples counts as ok: nothing was seen).
+ */
+export function judgeSpill(samplesGb: readonly number[], limitGb: number = SPILL_LIMIT_GB): SpillCheck {
+  const peakGb = samplesGb.filter(Number.isFinite).reduce((m, v) => Math.max(m, v), 0);
+  return { peakGb: Math.round(peakGb * 100) / 100, limitGb, ok: peakGb <= limitGb };
 }
 
 /**
@@ -76,8 +113,15 @@ function filler(tokens: number, seed: number): string {
  * @param model - The model's name for the result.
  * @param chat - The call into the loaded model.
  * @param now - Clock in ms (injectable for tests).
+ * @param readVramGb - Optional reader of used video memory (GB); when given it is sampled after every call and the result carries `spill`.
  */
-export async function runHarness(model: string, chat: HarnessChat, now: () => number = () => performance.now()): Promise<HarnessResult> {
+export async function runHarness(model: string, chat: HarnessChat, now: () => number = () => performance.now(), readVramGb?: () => Promise<number | undefined>): Promise<HarnessResult> {
+  const vram: number[] = [];
+  /** Takes one video-memory reading when a reader was given (a failing reader is ignored, never fatal). */
+  const sample = async (): Promise<void> => {
+    if (!readVramGb) return;
+    try { const v = await readVramGb(); if (v !== undefined) vram.push(v); } catch { /* no reading this time */ }
+  };
   const speed: HarnessResult["speed"] = [];
   for (const contextTokens of HARNESS_CONTEXTS) {
     const start = now();
@@ -91,16 +135,19 @@ export async function runHarness(model: string, chat: HarnessChat, now: () => nu
     // PP: the prompt over the time before the first visible token; TG: the output over the rest (both approximate when thinking is hidden).
     speed.push({ contextTokens, ppTps: Math.round((promptTokens / Math.max(1, firstVisibleMs)) * 1000), tgTps: Math.round((outputTokens / Math.max(1, totalMs - firstVisibleMs)) * 1000), firstVisibleMs, totalMs });
   }
+  await sample();
   let passed = 0;
   for (const c of JSON_CHECKS) {
     const r = await chat({ prompt: c.prompt, maxTokens: 200, temperature: 0.2, seed: 42 }, () => undefined);
     const j = extractJson(r.text);
     if (j && c.keys.every((k) => k in j)) passed++;
+    await sample();
   }
   const hebrew: HarnessResult["hebrew"] = [];
   for (const h of HEBREW_ITEMS) {
     const r = await chat({ prompt: h.prompt, maxTokens: 200, temperature: 0.2, seed: 42 }, () => undefined);
     hebrew.push({ axis: h.axis, ok: h.expect.test(r.text) && !(h.forbid && h.forbid.test(r.text)) });
   }
-  return { model, speed, json: { passed, total: JSON_CHECKS.length }, hebrew };
+  await sample();
+  return { model, speed, json: { passed, total: JSON_CHECKS.length }, hebrew, ...(readVramGb ? { spill: judgeSpill(vram) } : {}) };
 }

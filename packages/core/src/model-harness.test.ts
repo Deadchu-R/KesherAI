@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HARNESS_CONTEXTS, HEBREW_ITEMS, JSON_CHECKS, extractJson, runHarness, type HarnessChat } from "./model-harness.js";
+import { HARNESS_CONTEXTS, HEBREW_ITEMS, JSON_CHECKS, extractJson, judgeSpill, SPILL_LIMIT_GB, runHarness, type HarnessChat } from "./model-harness.js";
 
 test("extractJson finds an object in fences or prose and rejects the rest", () => {
   assert.deepEqual(extractJson('Sure:\n```json\n{"tool":"x"}\n```'), { tool: "x" });
@@ -30,4 +30,24 @@ test("an English fallback fails the Hebrew instruction check", async () => {
   const r = await runHarness("bad", async () => ({ text: "Jerusalem is the capital" }), () => 0);
   assert.equal(r.hebrew.find((h) => h.axis === "instruction")!.ok, false);
   assert.equal(r.json.passed, 0);
+});
+
+test("the JSON suite has 20 distinct checks", () => {
+  assert.equal(JSON_CHECKS.length, 20);
+  assert.equal(new Set(JSON_CHECKS.map((c) => c.prompt)).size, 20);
+});
+
+test("judgeSpill fails above the limit, ignores bad readings and passes with none", () => {
+  assert.deepEqual(judgeSpill([20.1, 21.5]), { peakGb: 21.5, limitGb: SPILL_LIMIT_GB, ok: true });
+  assert.equal(judgeSpill([20, 23.4, Number.NaN]).ok, false);
+  assert.equal(judgeSpill([]).ok, true);
+});
+
+test("runHarness adds a spill verdict only with a reader, and survives a failing reader", async () => {
+  const chat: HarnessChat = async (_r, first) => { first(); return { text: "x" }; };
+  assert.equal((await runHarness("m", chat, () => 0)).spill, undefined);
+  const hot = await runHarness("m", chat, () => 0, async () => 23.5);
+  assert.equal(hot.spill?.ok, false);
+  const broken = await runHarness("m", chat, () => 0, async () => { throw new Error("no gpu"); });
+  assert.equal(broken.spill?.ok, true);
 });
