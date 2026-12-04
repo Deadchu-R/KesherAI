@@ -4748,6 +4748,10 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .lead-card.done { border-inline-start-color: var(--ok, #2e8b57); }
 .lead-approval .row { display: flex; gap: 8px; flex-wrap: wrap; }
 .lead-approval .row button { min-height: 44px; flex: 1 1 120px; }
+.lead-approval .row a.button { min-height: 44px; flex: 1 1 120px; display: inline-flex; align-items: center; justify-content: center; }
+.lead-proactive.stuck { border-inline-start: 3px solid var(--danger, #c0392b); }
+.lead-proactive.release, .lead-proactive.quota { border-inline-start: 3px solid var(--accent); }
+.lead-proactive b, .lead-proactive p { overflow-wrap: anywhere; min-width: 0; }
 .lead-badge { margin-inline-start: auto; }
 .lead-daily h4 { margin: 10px 0 4px; font-weight: 600; }
 .lead-panel summary { overflow-wrap: anywhere; }
@@ -5536,8 +5540,8 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 /* Engine workspace: scene / picture / code as tabs (also the phone at 390 px and remote). */
 .ws { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .ws-bar { align-items: center; justify-content: space-between; }
-.ws-tabs { display: flex; gap: 4px; padding: 3px; border: 1px solid var(--border); border-radius: 12px; }
-.ws-tabs button { min-height: 40px; min-width: 64px; border: 0; border-radius: 9px; background: none; color: inherit; cursor: pointer; }
+.ws-tabs { display: flex; gap: 4px; padding: 3px; border: 1px solid var(--border); border-radius: 12px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.ws-tabs button { min-height: 40px; min-width: 56px; padding: 0 10px; white-space: nowrap; flex: none; border: 0; border-radius: 9px; background: none; color: inherit; cursor: pointer; }
 .ws-tabs button.on { background: var(--accent, #3a6df0); color: #fff; }
 .ws-pane { min-width: 0; }
 .ws-view { display: flex; flex-direction: column; gap: 8px; }

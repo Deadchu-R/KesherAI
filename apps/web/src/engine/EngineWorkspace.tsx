@@ -4,10 +4,10 @@ import { getLocale, he$ } from "../i18n";
 import { GameInspector } from "./GameInspector";
 import { GameSource } from "./GameSource";
 import { OpenInChat } from "./OpenInChat";
-import { liveIntervalMs, nextWorkspaceTab, workspaceChatLine, WORKSPACE_TABS, type WorkspaceEngine, type WorkspaceTab } from "./workspace-line";
+import { graphPage, liveIntervalMs, nextWorkspaceTab, workspaceChatLine, WORKSPACE_TABS, type WorkspaceEngine, type WorkspaceTab } from "./workspace-line";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
-const TAB_LABEL: Record<WorkspaceTab, [string, string]> = { scene: ["סצנה", "Scene"], view: ["תצוגה", "View"], console: ["קונסולה", "Console"], code: ["קוד", "Code"] };
+const TAB_LABEL: Record<WorkspaceTab, [string, string]> = { scene: ["סצנה", "Scene"], view: ["תצוגה", "View"], console: ["קונסולה", "Console"], materials: ["חומרים", "Materials"], animation: ["אנימציה", "Animation"], graphs: ["גרפים", "Graphs"], code: ["קוד", "Code"] };
 /** Remote and phone pictures are fetched smaller (the server resizes with ?w=). */
 const REMOTE_W = 640;
 
@@ -110,6 +110,24 @@ function ConsolePane({ engine, project }: { engine: WorkspaceEngine; project: st
 }
 
 /**
+ * The graphs pane: the node editors (Unity's Visual Scripting and C# nodes, Unreal's Blueprints) are pages of their
+ * own that work with the engine closed; this links to the engine's page (Godot has none yet, and says so).
+ *
+ * @param p.engine - The project's engine.
+ */
+function GraphsPane({ engine }: { engine: WorkspaceEngine }) {
+  const page = graphPage(engine);
+  return (
+    <div className="card stack ws-graphs">
+      <p className="small" dir="auto">{page
+        ? L("עורך הצמתים של המנוע (גרפים, Visual Scripting ו-Blueprints) הוא עמוד נפרד. הוא עובד גם כשהמנוע סגור, ובשלט מהטלפון.", "The engine's node editor (graphs, Visual Scripting and Blueprints) is a page of its own. It works with the engine closed, and from the phone in remote.")
+        : L("ל-Godot אין עדיין עורך צמתים ב-KesherAI. הקוד (GDScript) זמין בלשונית ״קוד״.", "Godot has no node editor in KesherAI yet. Its code (GDScript) is in the Code tab.")}</p>
+      {page && <a className="button primary" href={page}>{L("פתיחת עורך הצמתים", "Open the node editor")}</a>}
+    </div>
+  );
+}
+
+/**
  * A Unity-like workspace for one game project (research: gemini-2026-11-30-game-engines-a-unity-like-work): the scene
  * tree and its properties, the engine's picture, and the code, as tabs that fit a 390 px phone and remote, with
  * "Open in chat" always at hand. It reuses the existing inspector and source views (no new engine API), so it
@@ -130,6 +148,8 @@ export function EngineWorkspace({ engine, name, project }: { engine: WorkspaceEn
     mq.addEventListener("change", on);
     return () => mq.removeEventListener("change", on);
   }, []);
+  // With seven tabs the strip scrolls on a phone: keep the chosen one in view.
+  useEffect(() => { document.getElementById(`ws-tab-${tab}`)?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [tab]);
   const onKey = (e: React.KeyboardEvent) => {
     if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
     e.preventDefault();
@@ -151,6 +171,8 @@ export function EngineWorkspace({ engine, name, project }: { engine: WorkspaceEn
           : <GameInspector engine={engine} project={project} />)}
         {tab === "view" && <ViewPane engine={engine} project={project} />}
         {tab === "console" && <ConsolePane engine={engine} project={project} />}
+        {(tab === "materials" || tab === "animation") && <GameInspector key={tab} engine={engine} project={project} only={tab} />}
+        {tab === "graphs" && <GraphsPane engine={engine} />}
         {tab === "code" && <GameSource engine={engine} project={project} />}
       </div>
     </div>

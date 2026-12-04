@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { inPane, type FilePane } from "./workspace-line";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -46,8 +47,9 @@ const SHOWN = 300;
  * @param p.engine - The project's engine.
  * @param p.project - The project folder.
  * @param p.initialPath - A file to open at once (a search result).
+ * @param p.only - Show only the project's materials or animation files, read-only (the workspace's panes).
  */
-export function GameInspector({ engine, project, initialPath }: { engine: "unity" | "unreal" | "godot"; project: string; initialPath?: string }) {
+export function GameInspector({ engine, project, initialPath, only }: { engine: "unity" | "unreal" | "godot"; project: string; initialPath?: string; only?: FilePane }) {
   const [files, setFiles] = useState<{ files: FileItem[]; note?: string } | null>(null);
   const [fileQ, setFileQ] = useState("");
   const [view, setView] = useState<View | null>(null);
@@ -82,7 +84,7 @@ export function GameInspector({ engine, project, initialPath }: { engine: "unity
   }, [view]);
 
   if (!view) {
-    const shown = (files?.files ?? []).filter((f) => !fileQ || `${f.path} ${f.kind ?? ""} ${f.parent ?? ""}`.toLowerCase().includes(fileQ.toLowerCase()));
+    const shown = (files?.files ?? []).filter((f) => !only || inPane(engine, only, f)).filter((f) => !fileQ || `${f.path} ${f.kind ?? ""} ${f.parent ?? ""}`.toLowerCase().includes(fileQ.toLowerCase()));
     return (
       <div className="games-inspector">
         <p className="muted small games-sub">{engine === "unreal" ? L("כל ה-.uasset וה-.umap של הפרויקט, נקראים מהקובץ גם כש-Unreal סגור (קריאה בלבד).", "Every .uasset and .umap of the project, read from the file also with Unreal closed (read only).") : L(`הערכים נקראים מהקבצים, גם כש-${ENGINE_NAME[engine]} סגור. ערך ששונה כאן מחכה ל"סנכרן עכשיו".`, `Values are read from the files, also with ${ENGINE_NAME[engine]} closed. A value changed here waits for "Sync now".`)}</p>
@@ -180,7 +182,7 @@ export function GameInspector({ engine, project, initialPath }: { engine: "unity
                                 ) : (
                                   <>
                                     {p ? <><s className="muted">{f.value}</s> → <b>{p.to}</b></> : f.value}
-                                    {!view.readOnly && f.editable && <button type="button" className="ghost small" onClick={() => setEdit({ target: c.target, name: f.name, value: (p?.to ?? f.value).replace(/^"(.*)"$/, "$1"), from: p?.to ?? f.value })} aria-label={L(`שנה ${f.name}`, `Change ${f.name}`)}>✎</button>}
+                                    {!view.readOnly && !only && f.editable && <button type="button" className="ghost small" onClick={() => setEdit({ target: c.target, name: f.name, value: (p?.to ?? f.value).replace(/^"(.*)"$/, "$1"), from: p?.to ?? f.value })} aria-label={L(`שנה ${f.name}`, `Change ${f.name}`)}>✎</button>}
                                     {p && <button type="button" className="ghost small" onClick={() => drop(p)} aria-label={L("בטל את השינוי", "Undo this change")}>✕</button>}
                                     {p?.clash && <span className="games-chip bad">{L("התנגשות", "Clash")}</span>}
                                   </>

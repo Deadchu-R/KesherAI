@@ -22,7 +22,7 @@ import { usersOf, withUnrealKinds } from "../unreal-assets.js";
  */
 
 /** The files the inspector reads, per engine. */
-const FILES: Record<"unity" | "godot", RegExp> = { unity: /\.(unity|prefab|asset|mat)$/i, godot: /\.(tscn|tres)$/i };
+const FILES: Record<"unity" | "godot", RegExp> = { unity: /\.(unity|prefab|asset|mat|anim|controller)$/i, godot: /\.(tscn|tres)$/i };
 const SKIP = /^(Library|Temp|Logs|obj|Build|Builds|UserSettings|node_modules)$/i;
 /** Bigger files are not read here (a huge baked lighting asset is no use in an inspector). */
 const MAX_BYTES = 30 * 1024 * 1024;

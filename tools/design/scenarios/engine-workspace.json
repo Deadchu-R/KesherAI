@@ -682,6 +682,62 @@
      "wait": ".game-source-path:has-text(\"Door.cs\")"
     }
    ]
+  },
+  {
+   "id": "WorkspaceMaterials",
+   "title": "סביבת עבודה: חומרים ואנימציה (קריאה בלבד) וגרפים — שבע לשוניות שנגללות בטלפון, בשלט ובלי שהמנוע פתוח",
+   "route": "#/games",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "mocks": [
+    {
+     "url": "**/api/games/inspect/files*",
+     "json": {
+      "readOnly": false,
+      "files": [
+       {
+        "path": "Assets/Scenes/Dungeon.unity",
+        "size": 9400
+       },
+       {
+        "path": "Assets/Materials/Wall.mat",
+        "size": 1200
+       },
+       {
+        "path": "Assets/Materials/Torch.mat",
+        "size": 1100
+       },
+       {
+        "path": "Assets/Animations/DoorOpen.anim",
+        "size": 3300
+       },
+       {
+        "path": "Assets/Animations/Hero.controller",
+        "size": 2700
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".games-card"
+    },
+    {
+     "click": ".games-card >> nth=1 >> button:has-text(\"סביבת עבודה\")"
+    },
+    {
+     "wait": ".ws"
+    },
+    {
+     "click": ".ws-tabs button:has-text(\"חומרים\")"
+    },
+    {
+     "wait": ".games-cp-files li"
+    }
+   ]
   }
  ]
 }

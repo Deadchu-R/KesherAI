@@ -2,7 +2,7 @@
 export type WorkspaceEngine = "unity" | "unreal" | "godot";
 
 /** The panes of the workspace, in tab order. */
-export const WORKSPACE_TABS = ["scene", "view", "console", "code"] as const;
+export const WORKSPACE_TABS = ["scene", "view", "console", "materials", "animation", "graphs", "code"] as const;
 export type WorkspaceTab = (typeof WORKSPACE_TABS)[number];
 
 /**
@@ -41,4 +41,38 @@ export function nextWorkspaceTab(tab: WorkspaceTab, dir: 1 | -1): WorkspaceTab {
 export function liveIntervalMs(remote: boolean, failures = 0): number {
   const base = remote ? 1500 : 700;
   return Math.min(8000, base * 2 ** Math.min(failures, 4));
+}
+
+/** The panes that list one kind of project file, read-only. */
+export type FilePane = "materials" | "animation";
+
+/** What the file list of the inspector knows about a file. */
+export interface PaneFile { path: string; kind?: string }
+
+/**
+ * Whether a project file belongs in a read-only pane. Unity is told by extension (.mat; .anim and .controller),
+ * Unreal by the class its header gives ("material", "material instance", "anim sequence", "anim montage"...), and
+ * Godot, whose resources all share .tres, by the word in the file name (mat/material; anim/animation).
+ *
+ * @param engine - The project's engine.
+ * @param pane - The pane.
+ * @param f - The file as the inspector lists it.
+ */
+export function inPane(engine: WorkspaceEngine, pane: FilePane, f: PaneFile): boolean {
+  const word = pane === "materials" ? /mat(erial)?/i : /anim/i;
+  if (engine === "unity") return pane === "materials" ? /\.mat$/i.test(f.path) : /\.(anim|controller)$/i.test(f.path);
+  if (engine === "unreal") return word.test(f.kind ?? "");
+  const name = f.path.split("/").pop() ?? "";
+  return /\.(tres|material)$/i.test(name) && word.test(name);
+}
+
+/**
+ * The page with the node editors of an engine (Unity's Visual Scripting and C# nodes, Unreal's Blueprints), which
+ * work with the engine closed; Godot has none yet.
+ *
+ * @param engine - The project's engine.
+ * @returns The hash route, or undefined.
+ */
+export function graphPage(engine: WorkspaceEngine): string | undefined {
+  return engine === "unity" ? "#/unity" : engine === "unreal" ? "#/unreal" : undefined;
 }
