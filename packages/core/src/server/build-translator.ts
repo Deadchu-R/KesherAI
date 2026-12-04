@@ -14,6 +14,7 @@ import { modelTurnFor } from "../model-turn.js";
 import { translatorModelId, type SideEngine } from "../side-engine.js";
 import { TRANSLATION_MODEL, Translator, pickFlash } from "../translate.js";
 import { CPU_PROVIDER, type CpuModels } from "./build-cpu-pool.js";
+import type { GameWatch } from "../game-watch.js";
 
 /** The translator's model id while it runs in the CPU pool. */
 export const CPU_TRANSLATOR = `${CPU_PROVIDER}/translator`;
@@ -84,13 +85,16 @@ export function translatorChosenAndPresent(config: Pick<KesherConfig, "translato
  * @param p.cpu - The pool of CPU models: the translation model runs there when Settings say so (processor, or
  *   "automatic" while a game runs or the main model is loaded); otherwise beside the main model on the card.
  */
-export function buildTranslator(p: { registry: ProviderRegistry; engine: LlamaEngine; side: () => SideEngine; config: KesherConfig; modelsDir: () => string; cpu?: () => CpuModels | undefined }): Translator {
+export function buildTranslator(p: { registry: ProviderRegistry; engine: LlamaEngine; side: () => SideEngine; config: KesherConfig; modelsDir: () => string; cpu?: () => CpuModels | undefined; games?: Pick<GameWatch, "running"> }): Translator {
   let flash: { at: number; id: string | undefined } | undefined;
   return new Translator({
     localChat: () => {
       const st = p.engine.status();
       return st.running && st.modelPath && !st.job ? `llamacpp/${basename(st.modelPath).replace(/\.gguf$/i, "").replace(/[\s/]+/g, "-")}` : undefined;
     },
+    translatorDevice: () => (p.config.cpuPool?.enabled ? p.config.cpuPool.translatorDevice : undefined),
+          // GameWatch.running() is async; pickTranslator treats undefined as false (no game running).
+          gameRunning: undefined,
     gemini: async (signal) => {
       const provider = p.registry.get("gemini");
       if (!provider) return undefined;

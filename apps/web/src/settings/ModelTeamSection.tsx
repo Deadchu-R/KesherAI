@@ -13,27 +13,38 @@ interface Model { id: string; name: string; category?: string }
  * translator puts the prose into the user's language and leaves code, files and commands as they are.
  */
 export function ModelTeamSection() {
-  const [translator, setTranslator] = useState<string | null>(null);
-  const [toolCap, setToolCap] = useState(24);
-  const [smallTurns, setSmallTurns] = useState(true);
-  const [shortAnswers, setShortAnswers] = useState(true);
-  const [stopOnLow, setStopOnLow] = useState(true);
-  const [guardAdvise, setGuardAdvise] = useState(true);
-  const [models, setModels] = useState<Model[]>([]);
-  // Downloaded translation models (TranslateGemma…): chosen by file, loaded beside the main model when needed.
-  const [files, setFiles] = useState<Array<{ path: string; name: string }>>([]);
-  useEffect(() => {
-    void api<{ translator: string; toolCap?: number; smallTurns?: boolean; shortAnswers?: boolean; stopOnLowMemory?: boolean; runGuardAdvise?: boolean }>("/api/model-team").then((r) => {
-      setTranslator(r.translator);
-      if (r.toolCap) setToolCap(r.toolCap);
-      setSmallTurns(r.smallTurns !== false);
-      setShortAnswers(r.shortAnswers !== false);
-      setStopOnLow(r.stopOnLowMemory !== false);
-      setGuardAdvise(r.runGuardAdvise !== false);
-    }, () => undefined);
-    void api<{ models: Model[] }>("/api/models").then((r) => setModels(r.models.filter((m) => (m.category ?? "chat") === "chat")), () => undefined);
-    void api<Array<{ path: string; name: string; gguf?: boolean; source?: string }>>("/api/models/local").then((r) => setFiles(r.filter((m) => m.gguf && m.source === "KesherAI" && /translat/i.test(m.name)).map((m) => ({ path: m.path, name: m.name.split(/[\\/]/).pop()!.replace(/\.gguf$/i, "") }))), () => undefined);
-  }, []);
+ const [translator, setTranslator] = useState<string | null>(null);
+ const [toolCap, setToolCap] = useState(24);
+ const [smallTurns, setSmallTurns] = useState(true);
+ const [shortAnswers, setShortAnswers] = useState(true);
+ const [stopOnLow, setStopOnLow] = useState(true);
+ const [guardAdvise, setGuardAdvise] = useState(true);
+ const [models, setModels] = useState<Model[]>([]);
+ // Downloaded translation models (TranslateGemma…): chosen by file, loaded beside the main model when needed.
+ const [files, setFiles] = useState<Array<{ path: string; name: string }>>([]);
+ const [device, setDevice] = useState<"cpu" | "gpu" | "auto">("cpu");
+ const [last, setLast] = useState<{ at: number; via: string; device: "cpu" | "gpu"; ms: number; len: number } | null>(null);
+ useEffect(() => {
+ void api<{ translator: string; toolCap?: number; smallTurns?: boolean; shortAnswers?: boolean; stopOnLowMemory?: boolean; runGuardAdvise?: boolean }>("/api/model-team").then((r) => {
+ setTranslator(r.translator);
+ if (r.toolCap) setToolCap(r.toolCap);
+ setSmallTurns(r.smallTurns !== false);
+ setShortAnswers(r.shortAnswers !== false);
+ setStopOnLow(r.stopOnLowMemory !== false);
+ setGuardAdvise(r.runGuardAdvise !== false);
+ }, () => undefined);
+ void api<{ models: Model[] }>("/api/models").then((r) => setModels(r.models.filter((m) => (m.category ?? "chat") === "chat")), () => undefined);
+ void api<Array<{ path: string; name: string; gguf?: boolean; source?: string }>>("/api/models/local").then((r) => setFiles(r.filter((m) => m.gguf && m.source === "KesherAI" && /translat/i.test(m.name)).map((m) => ({ path: m.path, name: m.name.split(/[\\/]/).pop()!.replace(/\.gguf$/i, "") }))), () => undefined);
+ void api<{ available?: boolean; settings?: { translatorDevice?: "cpu" | "gpu" | "auto" } }>("/api/cpu-pool").then((r) => {
+ if (r.settings?.translatorDevice) setDevice(r.settings.translatorDevice);
+ }, () => undefined);
+ const poll = setInterval(() => {
+ void api<{ value?: { at: number; via: string; device: "cpu" | "gpu"; ms: number; len: number } }>("/api/translator-last").then((r) => {
+ if (r.value) setLast(r.value);
+ }, () => undefined);
+ }, 5000);
+ return () => clearInterval(poll);
+ }, []);
   if (translator === null) return null;
   const save = (v: string) => {
     setTranslator(v);
@@ -73,6 +84,16 @@ export function ModelTeamSection() {
         </select>
       </label>
       <p className="muted small">{L("מודל תרגום קטן (TranslateGemma) מהיר יותר מהמודל הגדול. הורד אותו מעמוד המודלים ובחר אותו כאן.", "A small translation model (TranslateGemma) is faster than the big one. Download it on the Models page and choose it here.")}</p>
+ <label className="row">
+ <span className="grow">⚙️ {L("הרצה על", "Run on")}</span>
+ <select value={device} onChange={(e) => { const v = e.target.value as "cpu" | "gpu" | "auto"; setDevice(v); void api("/api/cpu-pool", { method: "PUT", body: { translatorDevice: v } }).catch((err: Error) => toast(err.message)); }} aria-label={L("הרצה על", "Run on")}>
+ <option value="cpu">{L("מעבד (ברירת מחדל)", "Processor (default)")}</option>
+ <option value="gpu">{L("כרטיס מסך", "Graphics card")}</option>
+ <option value="auto">{L("אוטומטי (קצר → מעבד, ארוך → כרטיס)", "Automatic (short → CPU, long → GPU)")}</option>
+ </select>
+ </label>
+ <p className="muted small">{L("מעבד: המתרגם רץ ב-llama.cpp קטן עם -ngl 0 ולא מטעין את המודל הגדול. אוטומטי: טקסט קצר (<1,500 תווים) או כשמשחק/מודל ראשי טוען → מעבד; טקסט ארוך בכרטיס פנוי → כרטיס.", "Processor: the translator runs in a small llama.cpp with -ngl 0 and never loads the big model. Automatic: short text (<1,500 chars) or when a game/main model is loaded → CPU; long text on an idle card → GPU.")}</p>
+ {last && <p className="muted small" dir="auto">{L(`תרגום אחרון: ${last.via === "local" ? "מודל מקומי" : last.via === "chat" ? "מודל צ'אט" : "Gemini"} · ${last.device === "cpu" ? "מעבד" : "כרטיס"} · ${last.ms}ms · ${last.len} תווים`, `Last translate: ${last.via === "local" ? "local model" : last.via === "chat" ? "chat model" : "Gemini"} · ${last.device === "cpu" ? "CPU" : "GPU"} · ${last.ms}ms · ${last.len} chars`)}</p>}
       <label className="row">
         <span className="grow">🧰 {L("כלים מלאים בכל סבב", "Tools in full per turn")}</span>
         <select value={toolCap} onChange={(e) => saveCap(Number(e.target.value))} aria-label={L("כלים מלאים בכל סבב", "Tools in full per turn")}>

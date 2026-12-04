@@ -10,13 +10,25 @@ test("notEnglish and autoTarget", () => {
   assert.equal(autoTarget("hello world"), "he");
 });
 
-test("pickTranslator: the chosen file, then the loaded chat model, then a local file, then Gemini", () => {
-  assert.deepEqual(pickTranslator({ localChat: "llamacpp/a", gemini: "gemini/flash", translatorFile: "/m/t.gguf", chosen: true }), { via: "local", model: "/m/t.gguf" });
-  assert.deepEqual(pickTranslator({ localChat: "llamacpp/a", gemini: "gemini/flash", translatorFile: "/m/t.gguf" }), { via: "chat", model: "llamacpp/a" });
-  assert.deepEqual(pickTranslator({ gemini: "gemini/flash", translatorFile: "/m/t.gguf" }), { via: "local", model: "/m/t.gguf" });
-  assert.deepEqual(pickTranslator({ gemini: "gemini/flash" }), { via: "gemini", model: "gemini/flash" });
-  assert.deepEqual(pickTranslator({ translatorFile: "/m/t.gguf" }), { via: "local", model: "/m/t.gguf" });
-  assert.equal(pickTranslator({}), undefined);
+test("pickTranslator: default (cpu) never uses the chat model; gpu keeps old order; auto picks by length and load", () => {
+  // Default device is "cpu": chosen file → local file → gemini; chat model is skipped.
+  assert.deepEqual(pickTranslator({ localChat: "llamacpp/a", gemini: "gemini/flash", translatorFile: "/m/t.gguf", chosen: true }), { via: "local", model: "/m/t.gguf", device: "cpu" });
+  assert.deepEqual(pickTranslator({ localChat: "llamacpp/a", gemini: "gemini/flash", translatorFile: "/m/t.gguf" }), { via: "local", model: "/m/t.gguf", device: "cpu" });
+  assert.deepEqual(pickTranslator({ localChat: "llamacpp/a", gemini: "gemini/flash" }), { via: "gemini", model: "gemini/flash", device: "cpu" });
+  assert.equal(pickTranslator({ localChat: "llamacpp/a" }), undefined);
+
+  // Explicit "gpu": chosen → chat → local → gemini.
+  assert.deepEqual(pickTranslator({ device: "gpu", localChat: "llamacpp/a", gemini: "gemini/flash", translatorFile: "/m/t.gguf", chosen: true }), { via: "local", model: "/m/t.gguf", device: "gpu" });
+  assert.deepEqual(pickTranslator({ device: "gpu", localChat: "llamacpp/a", gemini: "gemini/flash", translatorFile: "/m/t.gguf" }), { via: "chat", model: "llamacpp/a", device: "gpu" });
+  assert.deepEqual(pickTranslator({ device: "gpu", gemini: "gemini/flash", translatorFile: "/m/t.gguf" }), { via: "local", model: "/m/t.gguf", device: "gpu" });
+  assert.deepEqual(pickTranslator({ device: "gpu", gemini: "gemini/flash" }), { via: "gemini", model: "gemini/flash", device: "gpu" });
+
+  // "auto": short text or busy GPU → cpu path; long idle text → gpu path.
+  assert.deepEqual(pickTranslator({ device: "auto", len: 100, localChat: "llamacpp/a", translatorFile: "/m/t.gguf" }), { via: "local", model: "/m/t.gguf", device: "cpu" });
+  assert.deepEqual(pickTranslator({ device: "auto", len: 5000, gameRunning: true, localChat: "llamacpp/a", translatorFile: "/m/t.gguf" }), { via: "local", model: "/m/t.gguf", device: "cpu" });
+  assert.deepEqual(pickTranslator({ device: "auto", len: 5000, mainLoaded: true, localChat: "llamacpp/a", translatorFile: "/m/t.gguf" }), { via: "local", model: "/m/t.gguf", device: "cpu" });
+  assert.deepEqual(pickTranslator({ device: "auto", len: 5000, localChat: "llamacpp/a", translatorFile: "/m/t.gguf" }), { via: "chat", model: "llamacpp/a", device: "gpu" });
+  assert.deepEqual(pickTranslator({ device: "auto", len: 5000, translatorFile: "/m/t.gguf" }), { via: "local", model: "/m/t.gguf", device: "gpu" });
 });
 
 test("pickFlash skips lite, image and tts models", () => {
