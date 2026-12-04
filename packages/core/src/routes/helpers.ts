@@ -141,7 +141,7 @@ export async function helperRoutes(app: FastifyInstance, s: KesherServices): Pro
       ...s.library.listProjects().flatMap((p) => (p.workspace ? projectAgents(p.workspace, true).map((a: AgentDef) => ({ name: a.name, description: a.description, source: "project" as const, project: p.id, projectName: p.name, file: a.file, model: a.model ?? a.tier ?? "inherit", instructions: a.instructions, tools: a.tools, background: !!a.background, maxTurns: a.maxTurns, maxMinutes: a.maxMinutes })) : [])),
     ].slice(0, 60);
     return {
-      settings: { models: h.models, steps: h.steps, atOnce: h.atOnce ?? null, minutes: h.minutes, cloudProjects: Object.keys(h.cloudProjects).length },
+      settings: { models: h.models, steps: h.steps, atOnce: h.atOnce ?? null, minutes: h.minutes, cloudProjects: Object.keys(h.cloudProjects).length, observationMasking: s.config.observationMasking === true },
       explain,
       models,
       mine,
@@ -149,7 +149,7 @@ export async function helperRoutes(app: FastifyInstance, s: KesherServices): Pro
     };
   });
 
-  app.put<{ Body: { models?: Record<string, string>; steps?: Record<string, number>; atOnce?: number | null; minutes?: number; forgetCloud?: boolean } }>("/api/helpers/settings", async (req, reply) => {
+  app.put<{ Body: { models?: Record<string, string>; steps?: Record<string, number>; atOnce?: number | null; minutes?: number; forgetCloud?: boolean; observationMasking?: boolean } }>("/api/helpers/settings", async (req, reply) => {
     const h = s.config.helpers;
     const b = req.body ?? {};
     for (const k of ["lookup", "research", "build"] as const) {
@@ -166,6 +166,8 @@ export async function helperRoutes(app: FastifyInstance, s: KesherServices): Pro
     if (typeof b.minutes === "number" && Number.isFinite(b.minutes)) h.minutes = Math.min(60, Math.max(1, Math.round(b.minutes)));
     // "Ask again": the per-project answers for cloud helpers are forgotten.
     if (b.forgetCloud) h.cloudProjects = {};
+    // Hide old tool results from the model (agent projection.ts); off unless turned on.
+    if (typeof b.observationMasking === "boolean") s.config.observationMasking = b.observationMasking;
     await s.saveConfig();
     return { ok: true };
   });

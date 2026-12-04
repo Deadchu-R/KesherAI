@@ -450,6 +450,11 @@ export const KesherConfigSchema = z.object({
   smallTurns: z.boolean().optional(),
   /** "Keep answers short like Claude" (agent turn-shape.ts): on local models, one rewrite of a long step-by-step recap or a wrong-language answer. On unless false. */
   shortAnswers: z.boolean().optional(),
+  /**
+   * Settings › Agents: the provider projection (agent projection.ts, task r-20261203-67) — repeated tool calls are
+   * deduplicated and older tool results are hidden from the model, each restorable with `tool_output`. Off unless true.
+   */
+  observationMasking: z.boolean().optional(),
   /** Background commands are stopped (newest first) when the computer runs low on memory (background-commands.ts). On unless false. */
   stopOnLowMemory: z.boolean().optional(),
   /**

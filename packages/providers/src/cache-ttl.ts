@@ -6,7 +6,7 @@
  * - `preflight` — nothing cached yet: run the free `count_tokens` call first (heavy payloads also learn their
  *   exact size), which pre-warms the cache before the real call.
  * - `keep-alive` — the cache is inside its keep-alive window (5m TTL after 4 minutes, 1h TTL after 50): refresh
- *   it with the same free `count_tokens` call — zero output tokens, the "max_tokens:0" pre-warm.
+ *   it with a `max_tokens: 0` Messages call on the same prefix (a cache read, zero output tokens; CacheKeeper).
  * - `switch-1h` — the keep-alive fired {@link SWITCH_AFTER} times inside {@link SWITCH_WINDOW}: the prefix is
  *   long-lived, so the next call writes its breakpoints with `ttl: "1h"` and the window moves to 50 minutes.
  * - `none` — fresh cache, just run the call.
@@ -94,6 +94,29 @@ export class CacheTtl {
     // A real call: keep the mode while the prefix is still warm, back to 5m after an expiry.
     const warm = s ? now - s.touched < TTL_MS[s.mode] : false;
     this.states.set(key, { mode: s && warm ? s.mode : "5m", touched: now, kept: s && warm ? s.kept : [] });
+  }
+
+  /**
+   * How long until the key enters its keep-alive window (4 minutes after the last touch for 5m, 50 for 1h).
+   * Read-only: it never changes the state, unlike {@link decide}.
+   *
+   * @param key - What the cache prefix belongs to.
+   * @param now - The clock (ms since 1970).
+   * @returns Milliseconds to wait (0 when already inside the window), or `undefined` for an unknown key.
+   */
+  keepAliveIn(key: string, now: number): number | undefined {
+    const s = this.states.get(key);
+    if (!s) return undefined;
+    return Math.max(0, s.touched + KEEP_ALIVE_AFTER[s.mode] - now);
+  }
+
+  /**
+   * Forgets one key (its prefix is no longer worth keeping, e.g. a keep-alive failed).
+   *
+   * @param key - What the cache prefix belongs to.
+   */
+  forget(key: string): void {
+    this.states.delete(key);
   }
 
   /**

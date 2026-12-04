@@ -1060,6 +1060,8 @@ export class ConversationManager {
       },
       // The per-turn cap on tools sent in full (Settings → Models → the model team).
       toolCap: () => this.deps.config.toolCap,
+      // Settings › Agents › "Hide old tool results" (agent projection.ts): lossless, off unless turned on.
+      observationMasking: () => this.deps.config.observationMasking === true,
       // Routing by meaning (tool-router.ts): the tools a message points at, and a note when what it needs is not installed.
       route: async (text, signal) => {
         const r = await this.router.route(text, this.sessions.get(id)?.toolNames() ?? [], this.deps.library.summary(id)?.toolsOff ?? [], !!toolSearch()?.length, signal);

@@ -9,6 +9,8 @@ import type {
 } from "./provider.js";
 import { parseToolArguments } from "./tool-args.js";
 import { fetchOk, readSSE } from "./sse.js";
+import type { CacheTtlMode } from "./cache-ttl.js";
+import { CacheKeeper } from "./cache-keeper.js";
 
 const API_VERSION = "2023-06-01";
 
@@ -89,7 +91,9 @@ async function streamPreflightError(
  * - `defaultMaxTokens` (number, default 4096): used when the request sets none,
  *   since the Messages API requires `max_tokens`.
  * - `promptCache` (boolean, default true): mark prompt-cache breakpoints (see {@link addCacheBreakpoints}),
- *   so repeated turns read the unchanged prefix at a tenth of the input price.
+ *   so repeated turns read the unchanged prefix at a tenth of the input price. With it on, an idle chat's cache
+ *   is kept alive after 4 minutes and moves to the 1-hour TTL when that is worthwhile (see {@link CacheKeeper});
+ *   off: no breakpoints, no keep-alive.
  */
 export class AnthropicProvider implements Provider {
   readonly id: string;
@@ -100,6 +104,14 @@ export class AnthropicProvider implements Provider {
   private readonly apiKey: string;
   private readonly defaultMaxTokens: number;
   private readonly promptCache: boolean;
+  /** Keeps each model + slot's prompt cache warm between turns; every keep-alive is measured by the telemetry hook. */
+  private readonly keeper = new CacheKeeper((r) =>
+    telemetryHook?.({
+      surface: "cache-keep-alive",
+      usage: { ...r.usage, action: r.action, mode: r.mode },
+      tokens: typeof r.usage.cache_read_input_tokens === "number" ? r.usage.cache_read_input_tokens : 0,
+    }),
+  );
 
   /**
    * @param config - Needs `apiKey`. `baseUrl` defaults to `https://api.anthropic.com/v1`.
@@ -197,20 +209,27 @@ export class AnthropicProvider implements Provider {
   ): Promise<ProviderToolChatResult> {
     const converted = toAnthropicMessages(request.messages);
     const plainTools = request.tools.map((t): AnthropicTool => ({ name: t.name, description: t.description, input_schema: t.inputSchema }));
-    const { system, messages, tools } = this.promptCache
-      ? addCacheBreakpoints(converted.systemParts, converted.messages, plainTools)
-      : { system: converted.system, messages: converted.messages, tools: plainTools };
-    const bodyText = JSON.stringify({
-      model: request.providerModelId,
-      max_tokens: request.maxTokens ?? Math.max(this.defaultMaxTokens, 8192),
-      temperature: request.temperature,
-      // Claude takes temperature or top_p, not both; stop texts are its stop_sequences.
-      ...("stop" in request && request.stop?.length ? { stop_sequences: request.stop } : {}),
-      ...(system.length > 0 ? { system } : {}),
-      messages,
-      ...(tools.length > 0 ? { tools } : {}),
-      stream: true,
-    });
+    // The cache key: one warm prefix per model and slot (the chat's main model, a helper, other).
+    const cacheKey = `${request.providerModelId}|${request.slotKind ?? "other"}`;
+    const mode = this.promptCache ? this.keeper.begin(cacheKey) : "5m";
+    /** The request body; `prewarm` is the keep-alive's copy (same prefix, `max_tokens: 0`, not streamed). */
+    const bodyOf = (ttl: CacheTtlMode, prewarm = false): string => {
+      const { system, messages, tools } = this.promptCache
+        ? addCacheBreakpoints(converted.systemParts, converted.messages, plainTools, ttl)
+        : { system: converted.system, messages: converted.messages, tools: plainTools };
+      return JSON.stringify({
+        model: request.providerModelId,
+        max_tokens: prewarm ? 0 : request.maxTokens ?? Math.max(this.defaultMaxTokens, 8192),
+        temperature: request.temperature,
+        // Claude takes temperature or top_p, not both; stop texts are its stop_sequences.
+        ...("stop" in request && request.stop?.length ? { stop_sequences: request.stop } : {}),
+        ...(system.length > 0 ? { system } : {}),
+        messages,
+        ...(tools.length > 0 ? { tools } : {}),
+        ...(prewarm ? {} : { stream: true }),
+      });
+    };
+    const bodyText = bodyOf(mode);
     const authError = await streamPreflightError(this.baseUrl, this.headers, bodyText, signal);
     if (authError) throw new Error(authError);
     const res = await fetchOk(`${this.baseUrl}/messages`, {
@@ -253,6 +272,10 @@ export class AnthropicProvider implements Provider {
       .sort(([a], [b]) => a - b)
       .map(([, b]) => ({ id: b.id, name: b.name, arguments: parseToolArguments(b.json) }));
     const result = usage.result();
+    if (this.promptCache) {
+      const cached = (result.cachedTokens ?? 0) + (result.cacheWriteTokens ?? 0) > 0;
+      this.keeper.end(cacheKey, cached, (ttl) => this.prewarm(bodyOf(ttl, true)));
+    }
     telemetryHook?.({
       surface: request.slotKind ?? "other",
       usage: {
@@ -264,6 +287,20 @@ export class AnthropicProvider implements Provider {
       tokens: result.inputTokens ?? 0,
     });
     return { text, toolCalls, usage: result };
+  }
+
+  /**
+   * The keep-alive: a `max_tokens: 0` Messages call with the same prefix. Anthropic reads the cached prefix (which
+   * refreshes its TTL), writes any breakpoint not cached yet, and answers with no output — zero output tokens.
+   *
+   * @param bodyText - The pre-warm body (not streamed, `max_tokens: 0`).
+   * @returns The response's usage fields.
+   * @throws Error when the call fails (the keeper then stops keeping this prefix).
+   */
+  private async prewarm(bodyText: string): Promise<Record<string, unknown>> {
+    const res = await fetchOk(`${this.baseUrl}/messages`, { method: "POST", headers: this.headers, signal: AbortSignal.timeout(60_000), body: bodyText });
+    const json = (await res.json()) as { usage?: Record<string, unknown> };
+    return json.usage ?? {};
   }
 }
 
@@ -310,9 +347,10 @@ class UsageReader {
 
 /** A tool definition as the Messages API takes it. */
 type AnthropicTool = { name: string; description: string; input_schema: unknown; cache_control?: CacheControl };
-/** Marks the end of a cached prefix (5 minutes, refreshed on every hit). */
-type CacheControl = { type: "ephemeral" };
+/** Marks the end of a cached prefix (5 minutes by default, or 1 hour; refreshed on every hit). */
+type CacheControl = { type: "ephemeral"; ttl?: "1h" };
 const EPHEMERAL: CacheControl = { type: "ephemeral" };
+const EPHEMERAL_1H: CacheControl = { type: "ephemeral", ttl: "1h" };
 /** The Messages API takes at most four cache breakpoints per request. */
 const MAX_BREAKPOINTS = 4;
 
@@ -328,30 +366,33 @@ const MAX_BREAKPOINTS = 4;
  * @param systemParts - The system messages' texts, in order.
  * @param messages - Converted messages (from {@link toAnthropicMessages}); not changed.
  * @param tools - Tool definitions; not changed.
+ * @param ttl - The TTL every breakpoint carries: `5m` (the default, no `ttl` field) or `1h` (CacheKeeper's switch).
  * @returns Copies with the breakpoints: `system` as text blocks, `messages`, and `tools`.
  */
 export function addCacheBreakpoints(
   systemParts: string[],
   messages: Array<{ role: "user" | "assistant"; content: AnthropicBlock[] }>,
   tools: AnthropicTool[],
+  ttl: CacheTtlMode = "5m",
 ): {
   system: Array<{ type: "text"; text: string; cache_control?: CacheControl }>;
   messages: Array<{ role: "user" | "assistant"; content: AnthropicBlock[] }>;
   tools: AnthropicTool[];
 } {
+  const mark = ttl === "1h" ? EPHEMERAL_1H : EPHEMERAL;
   let left = MAX_BREAKPOINTS;
   const lastTool = tools.length - 1;
-  const outTools = tools.map((t, i) => (i === lastTool && left-- > 0 ? { ...t, cache_control: EPHEMERAL } : t));
+  const outTools = tools.map((t, i) => (i === lastTool && left-- > 0 ? { ...t, cache_control: mark } : t));
   const system = systemParts
     .filter((text) => text.length > 0)
-    .map((text, i) => (i === 0 && left-- > 0 ? { type: "text" as const, text, cache_control: EPHEMERAL } : { type: "text" as const, text }));
+    .map((text, i) => (i === 0 && left-- > 0 ? { type: "text" as const, text, cache_control: mark } : { type: "text" as const, text }));
   const userTurns = messages.flatMap((m, i) => (m.role === "user" ? [i] : [])).slice(-2).reverse();
   const marked = new Set<number>();
   for (const i of userTurns) if (left-- > 0) marked.add(i);
   const outMessages = messages.map((m, i) => {
     if (!marked.has(i) || m.content.length === 0) return m;
     const content = m.content.slice();
-    content[content.length - 1] = { ...content[content.length - 1]!, cache_control: EPHEMERAL };
+    content[content.length - 1] = { ...content[content.length - 1]!, cache_control: mark };
     return { ...m, content };
   });
   return { system, messages: outMessages, tools: outTools };

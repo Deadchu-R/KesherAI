@@ -22,7 +22,7 @@ import fastifyStatic from "@fastify/static";
 import { appendFileSync, existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { ensureMemoryWatchdog } from "./memory-watchdog.js";
-import { BUILT_IN_FACTORIES, ProviderRegistry } from "@kesher/providers";
+import { BUILT_IN_FACTORIES, onUsageTelemetry, ProviderRegistry } from "@kesher/providers";
 import { DownloadManager } from "@kesher/downloads";
 import { ASSIGN_CHOICES, beaconSecret, branding, buildProviderQuotas, features, findLeaks, GEMINI_CHAT_DEFAULTS, looksFakeKey, helperHandoff, parseWorkList, ROUTER_MODEL } from "@kesher/shared";
 import type { HelperRunInfo } from "@kesher/shared";
@@ -1381,6 +1381,16 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // The Claude plan's usage (Roee 27.11): checked every 30 minutes when Claude Code is installed and signed in.
   const claudeUsage = new ClaudeUsageWatch({ root: paths.root, log: (l) => app.log.info(l) });
   claudeUsage.start();
+  // Anthropic usage telemetry (r-20261203-35/62): every answer, preflight and prompt-cache keep-alive becomes a row
+  // in telemetry.db (TelemetryDb.cacheKeepAlive reads the keep-alive measurement); 30 days are kept.
+  // Loaded on demand: `node:sqlite` needs Node 22.13+, and the desktop app's Electron 33 runs Node 20, where a static
+  // import would stop the whole server from starting. There the telemetry is simply not recorded.
+  const telemetry = await import("./telemetry-db.js").then((m) => new m.TelemetryDb(join(paths.root, "telemetry.db"))).catch(() => undefined);
+  if (telemetry) {
+    telemetry.prune(Date.now() - 30 * 24 * 3600_000);
+    onUsageTelemetry((e) => telemetry.log(e.surface, e.usage, e.tokens));
+    app.addHook("onClose", async () => { onUsageTelemetry(undefined); telemetry.close(); });
+  }
   // Background work started before the app existed: the reader's timer stops, and the gate's plan restore is awaited,
   // so nothing touches the data folder after close (tests remove it right after; Windows refused while it was open).
   app.addHook("onClose", async () => { services.geminiReader?.stop(); await gateRestore; });

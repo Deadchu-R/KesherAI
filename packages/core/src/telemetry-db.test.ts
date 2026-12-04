@@ -50,3 +50,18 @@ test("a failed telemetry write never throws", () => {
   // After close the write fails; it must be swallowed, not thrown at the caller.
   assert.doesNotThrow(() => db.log("main", { input_tokens: 1 }));
 });
+
+test("cacheKeepAlive sums the measured keep-alives and prune drops old rows", () => {
+  let now = 1_000;
+  const db = new TelemetryDb(":memory:", () => now);
+  db.log("cache-keep-alive", { cache_read_input_tokens: 4000, cache_creation_input_tokens: 0, action: "keep-alive", mode: "5m" }, 4000);
+  now = 2_000;
+  db.log("cache-keep-alive", { cache_read_input_tokens: 4000, cache_creation_input_tokens: 4000, action: "switch-1h", mode: "1h" }, 4000);
+  db.log("main", { input_tokens: 10, cache_read_input_tokens: 999 });
+  assert.deepEqual(db.cacheKeepAlive(), { keepAlives: 2, switches1h: 1, readTokens: 8000, writeTokens: 4000 });
+  assert.equal(db.cacheKeepAlive(2_000).keepAlives, 1);
+  db.prune(2_000);
+  assert.equal(db.rows().length, 2);
+  db.close();
+  assert.deepEqual(db.cacheKeepAlive(), { keepAlives: 0, switches1h: 0, readTokens: 0, writeTokens: 0 });
+});

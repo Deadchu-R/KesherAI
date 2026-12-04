@@ -18,7 +18,7 @@ interface Why { he: string; en: string }
 interface Pick { how: "inherit" | "beside" | "swap" | "id"; why: Why; name?: string; modelId?: string }
 interface Mine { name: string; description: string; source: "persona" | "project"; project?: string; projectName?: string; file?: string; model: string; icon?: string; instructions?: string; tools?: string[]; background?: boolean; maxTurns?: number; maxMinutes?: number }
 interface State {
-  settings: { models: Record<Kind, string>; steps: Record<Kind, number>; atOnce: number | null; minutes: number; cloudProjects: number };
+  settings: { models: Record<Kind, string>; steps: Record<Kind, number>; atOnce: number | null; minutes: number; cloudProjects: number; observationMasking?: boolean };
   explain: { vramGiB: number; lead: string; atOnce: number; picks: Record<Kind, Pick> };
   models: string[];
   mine: Mine[];
@@ -109,6 +109,16 @@ export function HelpersSection() {
           {s.cloudProjects > 0 && <button type="button" className="small" onClick={() => save({ forgetCloud: true })}>{L(`לשאול שוב (${s.cloudProjects} פרויקטים)`, `Ask again (${s.cloudProjects} projects)`)}</button>}
         </div>
         <span className="muted small">{L("סוכן משנה לא מפעיל סוכנים אחרים. \"עצור\" בצ׳אט עוצר גם את כל סוכני המשנה שלו.", "A sub-agent never starts other agents. Stop in the chat stops all its sub-agents too.")}</span>
+      </div>
+
+      {/* Observation masking (agent projection.ts, r-20261203-67): lossless, off by default. */}
+      <div className="hs-sec">
+        <h3>{L("הקשר", "Context")}</h3>
+        <label className="row check-row hs-line">
+          <input type="checkbox" checked={s.observationMasking === true} onChange={(ev) => save({ observationMasking: ev.target.checked })} />
+          <span className="grow">{L("להסתיר מהמודל תוצאות כלים ישנות", "Hide old tool results from the model")}</span>
+        </label>
+        <span className="muted small">{L("פחות טוקנים בכל צעד: קריאה חוזרת לאותו כלי נשלחת פעם אחת, ותוצאות כלים ישנות מוחלפות בשורה קצרה. שום דבר לא נמחק: כל תוצאה מוסתרת אפשר להחזיר (המודל פותח אותה שוב עם tool_output). כבוי כברירת מחדל.", "Fewer tokens on every step: a repeated call to the same tool is sent once, and old tool results are replaced by a short line. Nothing is deleted: every hidden result can be restored (the model opens it again with tool_output). Off by default.")}</span>
       </div>
 
       <div className="hs-sec">

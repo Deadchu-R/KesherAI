@@ -106,6 +106,44 @@ export class TelemetryDb {
     }));
   }
 
+  /**
+   * The prompt-cache keep-alive measurement (task r-20261203-62), from the `cache-keep-alive` rows the Anthropic
+   * provider logs: how many keep-alives ran, how many of them moved a prefix to the 1-hour TTL, and the cache
+   * tokens they read (refreshed at 0.1× input price) and wrote (5m 1.25×, 1h 2×). Measured, never estimated.
+   *
+   * @param since - Only rows logged at or after this time (ms since 1970); all when unset.
+   * @returns The counts and token sums.
+   */
+  cacheKeepAlive(since = 0): { keepAlives: number; switches1h: number; readTokens: number; writeTokens: number } {
+    const out = { keepAlives: 0, switches1h: 0, readTokens: 0, writeTokens: 0 };
+    try {
+      const found = this.db.prepare("SELECT usage FROM telemetry WHERE surface = 'cache-keep-alive' AND at >= ?").all(since) as Array<{ usage: string }>;
+      for (const r of found) {
+        const u = JSON.parse(r.usage) as Record<string, unknown>;
+        out.keepAlives++;
+        if (u.action === "switch-1h") out.switches1h++;
+        if (typeof u.cache_read_input_tokens === "number") out.readTokens += u.cache_read_input_tokens;
+        if (typeof u.cache_creation_input_tokens === "number") out.writeTokens += u.cache_creation_input_tokens;
+      }
+    } catch {
+      // Best effort: a broken row or file reads as no measurement.
+    }
+    return out;
+  }
+
+  /**
+   * Deletes rows older than a time, so the file stays small (best effort).
+   *
+   * @param before - Rows logged before this time (ms since 1970) are removed.
+   */
+  prune(before: number): void {
+    try {
+      this.db.prepare("DELETE FROM telemetry WHERE at < ?").run(before);
+    } catch {
+      // Best effort.
+    }
+  }
+
   /** Closes the database (tests and shutdown). */
   close(): void {
     this.db.close();
