@@ -936,6 +936,22 @@ a.btn.primary { background: var(--accent); color: var(--accent-ink); }
 .mcp-row input[type="checkbox"], .mcp-tools input[type="checkbox"], .dialog input[type="radio"] { width: auto; margin: 0; }
 .mcp-row .mono { word-break: break-all; }
 
+/* MCP connector status dashboard (research r-20261127-09, T8): live counts and the data flow */
+.mcp-dash { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1px solid var(--border); border-radius: calc(12px * var(--r-scale, 1)); background: var(--panel-2); }
+.mcp-dash-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 8px; }
+.mcp-dash-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; text-align: center; padding: 8px 4px; border: 1px solid var(--border); border-radius: calc(10px * var(--r-scale, 1)); }
+.mcp-dash-tile strong { font-size: 20px; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.mcp-dash-tile.good { color: var(--good); border-color: color-mix(in srgb, var(--good) 35%, transparent); }
+.mcp-dash-tile.warn { color: var(--live); border-color: color-mix(in srgb, var(--live) 35%, transparent); }
+.mcp-dash-tile.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 35%, transparent); }
+.mcp-dash-flow { display: flex; flex-direction: column; gap: 4px; }
+.mcp-dash-bar { display: block; height: 8px; min-width: 40px; border-radius: calc(4px * var(--r-scale, 1)); background: var(--panel); border: 1px solid var(--border); overflow: hidden; }
+.mcp-dash-bar > span { display: block; height: 100%; background: var(--accent); transition: width .3s ease; }
+.mcp-dash-row { display: grid; grid-template-columns: minmax(60px, 140px) minmax(40px, 1fr) 34px; gap: 8px; align-items: center; font-size: 13.5px; }
+.mcp-dash-row .mcp-dash-bar > span { background: var(--good); }
+.mcp-dash-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mcp-dash-num { color: var(--muted); text-align: end; font-variant-numeric: tabular-nums; }
+
 /* My day (journal) */
 .day-page { max-width: 1180px; }
 .day-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
