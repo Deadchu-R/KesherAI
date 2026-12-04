@@ -5,6 +5,7 @@ import { toast } from "./library";
 import { signInConnector } from "./chat/ConnectorSignInCard";
 import { checkConnectorUrl, connectorId, signInLine, type SignInInfo } from "./chat/connector-sign-in";
 import { clipboardWrite } from "./clipboard";
+import { mcpDashLine, mcpDashTiles, mcpDashboard, type McpDashLevel, type McpDashTile } from "./mcp-dashboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -61,6 +62,8 @@ export function McpSection() {
     <section className="card stack">
       <h2>{t("mcpTitle")}</h2>
       <p className="muted small">{t("mcpIntro")}</p>
+
+      <ConnectorDash servers={servers} />
 
       {servers.length > 0 && (
         <div className="mcp-list">
@@ -152,10 +155,66 @@ export function McpSection() {
         />
       )}
     </section>
-  );
-}
+    );
+    }
 
-function AddDialog({ what, onClose, onDone }: { what: Preset | "custom" | "import"; onClose: () => void; onDone: (id: string, signIn: boolean | "if-asked") => Promise<void> }) {
+    /** The tiles' labels (Hebrew, English) of the connector status dashboard. */
+    const DASH_LABELS: Record<McpDashTile["id"], [he: string, en: string]> = {
+    active: ["מחוברות", "Connected"],
+    waiting: ["ממתינות", "Waiting"],
+    failed: ["תקלות", "Failed"],
+    tools: ["כלים", "Tools"],
+    };
+    const DASH_LEVEL: Record<McpDashLevel, string> = { ok: "good", warn: "warn", bad: "bad", idle: "muted" };
+
+    /**
+    * The connector status dashboard above the list (docs/research/r-20261127-09.md, T8): how many
+    * connectors are connected, waiting or failed, how many tools they give the chats, and the flow of
+    * tools between them as bars — one for all the connectors together and one per connected connector.
+    * It is computed from the servers the page already re-reads every 3 seconds, so it is live.
+    *
+    * @param servers - Every configured connector, with its state and tools.
+    */
+    function ConnectorDash({ servers }: { servers: Server[] }) {
+    const d = mcpDashboard(servers);
+    if (d.total === 0) return null;
+    const he = getLocale() === "he";
+    const line = mcpDashLine(
+    d,
+    he
+    ? { connected: ["מחובר", "מחוברים"], waiting: ["ממתינה", "ממתינות"], failed: ["תקלה", "תקלות"], tools: ["כלי", "כלים"], none: "אין מחברים" }
+    : { connected: ["connected", "connected"], waiting: ["waiting", "waiting"], failed: ["failed", "failed"], tools: ["tool", "tools"], none: "No connectors" },
+    );
+    const flow = `${Math.round(d.flow * 100)}%`;
+    return (
+    <div className="mcp-dash" role="group" aria-label={line}>
+    <div className="mcp-dash-tiles">
+      {mcpDashTiles(d).map((tl) => (
+        <div key={tl.id} className={`mcp-dash-tile ${DASH_LEVEL[tl.level]}`}>
+          <strong>{tl.value}</strong>
+          <span className="small">{L(DASH_LABELS[tl.id][0], DASH_LABELS[tl.id][1])}</span>
+        </div>
+      ))}
+    </div>
+    <div className="mcp-dash-flow" title={line}>
+      <span className="mcp-dash-bar"><span style={{ width: flow }} /></span>
+      <span className="small muted">{he ? "כיצד הכלים מתחלקים בין המחברות המחוברות" : "How the tools are spread between the connected connectors"}</span>
+    </div>
+    {d.rows
+      .filter((r) => r.level === "ok")
+      .map((r) => (
+        <div key={r.id} className="mcp-dash-row">
+          <span className="mcp-dash-name">{r.name}</span>
+          <span className="mcp-dash-bar" title={`${r.name}: ${r.tools} ${he ? (r.tools === 1 ? "כלי" : "כלים") : r.tools === 1 ? "tool" : "tools"}`}><span style={{ width: `${Math.round(r.share * 100)}%` }} /></span>
+          <span className="mono small mcp-dash-num" dir="ltr">{r.tools}</span>
+        </div>
+      ))}
+    <p className="muted small">{line}</p>
+    </div>
+    );
+    }
+
+    function AddDialog({ what, onClose, onDone }: { what: Preset | "custom" | "import"; onClose: () => void; onDone: (id: string, signIn: boolean | "if-asked") => Promise<void> }) {
   const preset = typeof what === "object" ? what : undefined;
   const [vals, setVals] = useState<Record<string, string>>({});
   const [custom, setCustom] = useState({ id: "", name: "", transport: "http" as "http" | "stdio", url: "", command: "", args: "", token: "", clientId: "", clientSecret: "" });
