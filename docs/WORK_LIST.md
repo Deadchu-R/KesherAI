@@ -1096,7 +1096,7 @@ official APIs with the user's own free key first (Amadeus Self-Service, Duffel s
 in a fresh guest profile of KesherAI's browser, never the user's Chrome, never more often than the polling budget.
 - ✅ T1 (M, Amadeus + Duffel done, Kiwi not; Roee needs a free Amadeus Self-Service key+secret from developers.amadeus.com, or a Duffel token; Boards ChatTravelResults/SettingsTravel in chat-travel.json, PNGs not rendered yet; BoI endpoint unverified from the sandbox; stays only via Amadeus; chat tools + Settings › Travel done, T6-T8 not) Providers: Amadeus / Duffel / Kiwi adapters behind one `searchFlights` / `searchStays` shape; keys in Settings › Travel
 - ✅ T2 (S) Prices in ₪: Bank of Israel daily rates (official, free) with a 24 h cache; show the source currency too
-- ⬜ T3 (S) Israel first: TLV as the default origin; El Al / Israir / Arkia flagged in results
+- ✅ T3 (S) Israel first (checked 4.12, already in the code): TLV is the default origin (`travel.origin` in config.ts, the Travel page placeholder, chat tool defaults); El Al / Israir / Arkia flagged ★ in results (`travel/carriers.ts` `isIsraeli`, Amadeus + Duffel rows, chat table, FlightOffers card); tests `travel.test.ts`
 - ✅ T4 (M) Price watch: saved routes/dates, polling budget (default every 6 h, max 4 watches per provider per day), price history
 - ✅ T5 (S) Alerts: phone notification on a drop ≥ threshold (default 8% or ₪150), de-duplicated per watch per day
 - ⬜ T6 (L) Browser-assisted fallback: read a results page the user opened (or a fresh guest profile), no cookies, no logins
