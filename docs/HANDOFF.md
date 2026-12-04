@@ -95,6 +95,7 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 - Every research report must end in tasks: the research prompt asks for a `## Tasks` section. When a report is merged,
   Claude checks its tasks against the code and WORK_LIST and adds the real ones to docs/WORK_LIST.md (with the report's
   file name), then hands them out: S and precise → local self-work, M code → Antigravity (Opus), L → Claude.
+- HOW research is started (Roee 04.12 22:01): never by pasting a prompt for him and never by Claude researching. Claude sends it as a task from the Tasks page into the research column (normal research) or the deep-research column (in-depth research), so Gemini runs it; the research number goes first in its name. In-depth prompts live in tools/research/ (deep-gap-prompt.md). The report comes back through KesherAI's Gemini reader into docs/research and is then broken into tasks.
 - docs/research/SYNTHESIS-2026-11-22.md holds the breakdown of all research up to that day, with a coverage table.
 
 ## Autonomy loop (Roee 2026-11-22, at 70% Claude usage)
