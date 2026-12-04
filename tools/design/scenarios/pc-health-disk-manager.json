@@ -4,16 +4,16 @@
   "boards": [
     {
       "id": "PcHealthDiskManager",
-      "title": "המחשב: מנהל הדיסק — כל הכונן במקום אחד, מה בטוח לנקות ולמה (בטוח / לבדיקה / לא נוגעים), מה גדל הכי מהר השבוע, עיון בכל תיקייה, ניקוי אוטומטי כשהכונן כמעט מלא (כבוי כברירת מחדל), WSL מוגן, החזרה",
-      "titleEn": "PC Health: disk manager — whole drive in one place, what is safe to clean and why (safe / check / never), fastest growing folders this week, browse any folder, automatic cleaning when nearly full (off by default), WSL protected, undo",
+      "title": "המחשב: מנהל הדיסק — כל הכונן במקום אחד, מה בטוח לנקות ולמה (בטוח / לבדיקה / לא נוגעים), מה גדל הכי מהר השבוע, עיון בכל תיקייה, קבצים כפולים בתיקייה שבוחרים, ניקוי אוטומטי כשהכונן כמעט מלא (כבוי כברירת מחדל), WSL מוגן, החזרה",
+      "titleEn": "PC Health: disk manager — whole drive in one place, what is safe to clean and why (safe / check / never), fastest growing folders this week, browse any folder, duplicate files in a chosen folder, automatic cleaning when nearly full (off by default), WSL protected, undo",
       "route": "#/health",
       "viewports": [
         "phone",
         "desktop"
       ],
       "height": {
-        "phone": 2800,
-        "desktop": 2200
+        "phone": 3300,
+        "desktop": 2700
       },
       "locale": "he",
       "mocks": [
@@ -443,6 +443,57 @@
                 }
               ],
               "failed": 0
+            }
+          }
+        },
+        {
+          "url": "**/api/pc-health/disk/dupes",
+          "json": {
+            "running": false,
+            "result": {
+              "at": "2026-12-01T09:00:00Z",
+              "folders": [
+                "C:\\Users\\me\\Pictures"
+              ],
+              "files": 18234,
+              "groups": [
+                {
+                  "bytes": 4294967296,
+                  "hash": "a1",
+                  "files": [
+                    {
+                      "path": "C:\\Users\\me\\Pictures\\Trip 2024\\video-001.mp4",
+                      "modified": 1720000000000
+                    },
+                    {
+                      "path": "C:\\Users\\me\\Pictures\\Backup\\Trip 2024 copy\\a very long folder name that must not leave its box on a phone\\video-001.mp4",
+                      "modified": 1730000000000
+                    }
+                  ],
+                  "wasted": 4294967296
+                },
+                {
+                  "bytes": 524288000,
+                  "hash": "b2",
+                  "files": [
+                    {
+                      "path": "C:\\Users\\me\\Pictures\\raw\\IMG_2231.CR3",
+                      "modified": 1700000000000
+                    },
+                    {
+                      "path": "C:\\Users\\me\\Pictures\\export\\IMG_2231.CR3",
+                      "modified": 1710000000000
+                    },
+                    {
+                      "path": "C:\\Users\\me\\Pictures\\old\\IMG_2231.CR3",
+                      "modified": 1715000000000
+                    }
+                  ],
+                  "wasted": 1048576000
+                }
+              ],
+              "wasted": 5343543296,
+              "partial": false
             }
           }
         }

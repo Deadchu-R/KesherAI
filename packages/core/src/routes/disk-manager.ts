@@ -1,9 +1,11 @@
-import { statfs } from "node:fs/promises";
+import { readFile, stat, statfs, writeFile } from "node:fs/promises";
+import { isAbsolute, join, parse } from "node:path";
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
 import { runHeavy } from "../heavy-jobs.js";
 import { browse, loadIndex, saveIndex, type DiskIndex, type IndexProgress } from "../disk-index.js";
 import { diskEnv, guardPath, GUARD_TEXT, recommend, riskOf, type DiskRec } from "../disk-rules.js";
+import type { DupeProgress, DupeResult } from "../disk-dupes.js";
 import { autoCleanSettings, DiskAutoClean } from "../disk-auto-clean.js";
 import { fastestGrowing, openSnapshots, recordSnapshot, type SnapshotStore } from "../disk-snapshots.js";
 import { emptyRecycleBin, purgeTrash, readLedger, runDiskFixes, runElevated, undoDiskFix, type FixDeps } from "../disk-fix.js";
@@ -147,6 +149,35 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
   app.post<{ Body: { id?: unknown; all?: unknown } }>("/api/pc-health/disk/undo", async (req, reply) => {
     const r = await undoDiskFix(String(req.body?.id ?? ""), deps);
     return r.ok ? r : reply.code(400).send(r);
+  });
+  // Duplicate files in folders the person chooses (disk-dupes.ts), in the low-priority child process; only finds.
+  const dupesFile = join(s.paths.root, "disk-dupes.json");
+  let dupes: DupeResult | undefined;
+  let dupesRun: Promise<void> | undefined;
+  let dupesProgress: DupeProgress | undefined;
+  const lastDupes = async () => (dupes ??= await readFile(dupesFile, "utf8").then((t) => JSON.parse(t) as DupeResult, () => undefined));
+  app.get("/api/pc-health/disk/dupes", async () => ({ running: !!dupesRun, ...(dupesProgress ? { progress: dupesProgress } : {}), result: (await lastDupes()) ?? null }));
+  /** Starts a search in up to 10 chosen folders (absolute, existing, not a drive root). */
+  app.post<{ Body: { folders?: unknown } }>("/api/pc-health/disk/dupes", async (req, reply) => {
+    if (dupesRun) return reply.code(409).send({ error: "Already searching." });
+    const raw = Array.isArray(req.body?.folders) ? (req.body.folders as unknown[]).map(String).map((f) => f.trim()).filter(Boolean).slice(0, 10) : [];
+    const folders: string[] = [];
+    for (const f of raw) {
+      if (!isAbsolute(f) || f.includes("\0") || parse(f).root === f || !(await stat(f).then((x) => x.isDirectory(), () => false))) return reply.code(400).send({ error: `Not a folder that can be searched: ${f}` });
+      folders.push(f);
+    }
+    if (!folders.length) return reply.code(400).send({ error: "Choose at least one folder." });
+    dupesRun = runHeavy({ kind: "dupes", folders }, { onProgress: (p) => (dupesProgress = p as DupeProgress) })
+      .then(async (r) => {
+        dupes = r;
+        await writeFile(dupesFile, JSON.stringify(r), "utf8");
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        dupesRun = undefined;
+        dupesProgress = undefined;
+      });
+    return { running: true, result: (await lastDupes()) ?? null };
   });
   /** Frees the quarantine now (instead of after 7 days). */
   app.post("/api/pc-health/disk/trash/free", async () => ({ freed: await purgeTrash(deps, true) }));

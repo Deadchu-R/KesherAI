@@ -84,7 +84,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
     - ⬜ [M] CleanerML / winapp2.ini-compatible rule import (declarative rules beyond the built-in table) and dev-artifact detectors with real project checks (a .uproject next to Intermediate, package.json next to node_modules, git state).
     - ⬜ [S] AI unknown-folder explainer: for a big folder no rule knows, send only the anonymised folder name, parent pattern, extensions and age spread to the model; answer owner + safe_cache / rebuildable_dev / user_data (never file contents).
     - ⬜ [M] Canvas squarified treemap synced with the folder list, growth badges (+18 GB this week), "Reclaim X GB" card; drive-full alert on the phone opens it.
-    - ⬜ [S] Duplicate finder limited to chosen folders (same size, then first/last 4 KB, then hash), hardlink option; large media / old ISO review in the chat.
+    - ✅ [S] (disk-dupes.ts; hardlink option and media/ISO review in the chat still open) Duplicate finder limited to chosen folders (same size, then first/last 4 KB, then hash), hardlink option; large media / old ISO review in the chat.
     - ✅ [S] (disk-tools.ts) Chat tool so the model can read the index (`disk_browse`, `disk_recommend`) and ask the person to confirm a fix; the Health page card in the chat already shows the manager.
     - ⬜ [S] Other drives (D:, E:) and per-drive index; macOS/Linux scan root and rules (getattrlistbulk, ~/Library/Caches, ~/.cache).
     **Lead chat as the manager** (Roee 2.12; docs/LEAD_CHAT.md; research: docs/research/r-20261202-14.md; stage 2 built: pin + badge, live feed, panel,

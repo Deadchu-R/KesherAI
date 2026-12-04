@@ -16,6 +16,8 @@ interface Browse { path: string; bytes: number; files: number; crumbs: Array<{ n
 interface LogEntry { id: string; at: number; path: string; bytes: number; mode: string; state?: string }
 interface GrowthView { days: number; growth: { from: { at: number }; to: { at: number }; items: Array<{ path: string; grew: number; bytes: number; isNew: boolean }> } | null }
 interface AutoView { on: boolean; minPct: number; minGB: number; last: { at: number; freed: number; done: Array<{ path: string; bytes: number }>; failed: number } | null }
+interface DupeGroup { bytes: number; hash: string; files: Array<{ path: string; modified: number }>; wasted: number }
+interface DupesView { running: boolean; progress?: { step: "list" | "edges" | "hash"; done: number; total: number }; result: { at: string; folders: string[]; files: number; groups: DupeGroup[]; wasted: number; partial: boolean } | null }
 interface FixResult { done: Array<{ id: string; bytes: number; mode: string }>; failed: Array<{ id: string; error: string }>; freed: number }
 
 /** The three risk words, as a short label with a symbol (so colour is never the only signal). */
@@ -42,6 +44,9 @@ export function DiskManager() {
   const [msg, setMsg] = useState("");
   const [growth, setGrowth] = useState<GrowthView["growth"]>(null);
   const [auto, setAuto] = useState<AutoView | undefined>();
+  const [dupes, setDupes] = useState<DupesView | undefined>();
+  /** Copies removed in this visit (the saved result is not searched again for that). */
+  const [gone, setGone] = useState<Set<string>>(new Set());
 
   const loadRecs = useCallback(async () => {
     const r = await api<RecsView>("/api/pc-health/disk/recs").catch(() => undefined);
@@ -64,6 +69,19 @@ export function DiskManager() {
   }, [loadRecs, open, loadLog, loadGrowth]);
   useEffect(() => void refresh(), [refresh]);
   useEffect(() => void api<AutoView>("/api/pc-health/disk/auto").then(setAuto, () => undefined), []);
+  const loadDupes = useCallback(() => api<DupesView>("/api/pc-health/disk/dupes").then(setDupes, () => undefined), []);
+  useEffect(() => void loadDupes(), [loadDupes]);
+  // While the PC searches for duplicates, ask again every 3 s.
+  useEffect(() => {
+    if (!dupes?.running) return;
+    const t = setTimeout(() => void loadDupes(), 3000);
+    return () => clearTimeout(t);
+  }, [dupes, loadDupes]);
+  /** Searches the folder being browsed for duplicate files (only finds; removing a copy is a separate, confirmed tap). */
+  const findDupes = (folder: string) => {
+    setMsg("");
+    void api<DupesView>("/api/pc-health/disk/dupes", { method: "POST", body: { folders: [folder] } }).then(setDupes, (e: Error) => setMsg(e.message));
+  };
   /** Saves the automatic cleaning settings (acts at once through the API, no chat needed). */
   const saveAuto = (patch: Partial<Pick<AutoView, "on" | "minPct" | "minGB">>) =>
     void api<AutoView>("/api/pc-health/disk/auto", { method: "PUT", body: patch }).then(setAuto, (e: Error) => setMsg(e.message));
@@ -99,6 +117,8 @@ export function DiskManager() {
     setMsg("");
     try {
       const r = await api<FixResult>("/api/pc-health/disk/fix", { method: "POST", body: { ids, paths, confirm: ok } });
+      const okPaths = paths.filter((p) => r.done.some((d) => d.id === `custom:${p}`));
+      if (okPaths.length) setGone((g) => new Set([...g, ...okPaths]));
       const moved = r.done.filter((d) => d.mode === "quarantined").reduce((t, d) => t + d.bytes, 0);
       setMsg(
         [
@@ -207,6 +227,7 @@ export function DiskManager() {
             ))}
           </nav>
           <p className="muted small" dir="auto">{L(`${size(view.bytes)} ב-${view.files.toLocaleString()} קבצים`, `${size(view.bytes)} in ${view.files.toLocaleString()} files`)}</p>
+          {view.parent && <button type="button" className="small disk-remove" disabled={dupes?.running} onClick={() => findDupes(view.path)}>{L("חפש קבצים כפולים כאן", "Find duplicate files here")}</button>}
           <ul className="disk-entries">
             {view.entries.map((x) => {
               const pct = Math.min(100, Math.round(x.share * 100));
@@ -231,6 +252,33 @@ export function DiskManager() {
           </ul>
         </div>
       )}
+
+      {dupes && (dupes.running || dupes.result) && (() => {
+        const groups = (dupes.result?.groups ?? []).map((g) => ({ ...g, files: g.files.filter((f) => !gone.has(f.path)) })).filter((g) => g.files.length > 1);
+        const step = dupes.progress ? { list: L("סופר קבצים", "Listing files"), edges: L("משווה התחלה וסוף", "Comparing starts and ends"), hash: L("משווה תוכן מלא", "Comparing full content") }[dupes.progress.step] : "";
+        return (
+          <div className="stack">
+            <strong>{L("קבצים כפולים", "Duplicate files")}</strong>
+            {dupes.running && <p className="muted small" role="status" dir="auto">{L("מחפש ברקע", "Searching in the background")}{step ? ` · ${step}` : ""}{dupes.progress?.total ? ` ${dupes.progress.done}/${dupes.progress.total}` : ""}</p>}
+            {dupes.result && !dupes.running && (
+              <p className="muted small" dir="auto">
+                {/* Block, so a long path is cut with "…" instead of leaving the card (390 px). */}
+                {dupes.result.folders.map((f) => <bdi key={f} dir="ltr" className="disk-path" style={{ display: "block" }}>{f}</bdi>)}
+                {L(`${groups.length} קבוצות, ${size(groups.reduce((t, g) => t + g.bytes * (g.files.length - 1), 0))} כפולים`, `${groups.length} groups, ${size(groups.reduce((t, g) => t + g.bytes * (g.files.length - 1), 0))} in copies`)}{dupes.result.partial ? L(" · נעצר במגבלה", " · stopped at a limit") : ""}
+              </p>
+            )}
+            <ul className="disk-entries">
+              {groups.slice(0, 20).map((g) => (
+                <li key={g.hash} className="disk-entry">
+                  <span className="row small"><span className="grow" dir="auto">{L(`${g.files.length} עותקים של ${size(g.bytes)}`, `${g.files.length} copies of ${size(g.bytes)}`)}</span></span>
+                  {g.files.map((f, i) => <bdi key={f.path} dir="ltr" className={`small disk-path${i === 0 ? "" : " muted"}`}>{i === 0 ? "★ " : ""}{f.path}</bdi>)}
+                  <button type="button" className="small disk-remove" disabled={busy} onClick={() => ask([], g.files.slice(1).map((f) => f.path))}>{L("השאר את הוותיק (★), הסר את השאר (עם החזרה)", "Keep the oldest (★), remove the rest (with undo)")}</button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        );
+      })()}
 
       {auto && (
         <div className="stack disk-auto">

@@ -3,7 +3,7 @@
  * right after an install: the first-start cleanup of tens of thousands of old temp folders and the disk scans ran as
  * thousands of file-system callbacks on the same event loop that serves the API).
  *
- * Every job (temp sweep, retention, disk index, big-folder scan) runs in its own short-lived child process
+ * Every job (temp sweep, retention, disk index, big-folder scan, duplicate finder) runs in its own short-lived child process
  * (`heavy-worker.ts`) at a lower priority, one at a time through a queue. The server only forwards a job and waits
  * for its answer, so its event loop stays free whatever the job does. The job functions themselves stay ordinary
  * exported functions of their own modules (the child just calls them), so they are tested and used in-process too.
@@ -19,13 +19,15 @@ import type { RetentionKind } from "./retention.js";
 import type { IndexProgress, DiskIndex } from "./disk-index.js";
 import type { BigFoldersScan, ScanProgress, ScanRoot } from "./big-folders.js";
 import type { SweepResult } from "./temp-janitor.js";
+import type { DupeProgress, DupeResult } from "./disk-dupes.js";
 
 /** A job and its (JSON-able) inputs. */
 export type HeavyJob =
   | { kind: "sweepTemp"; dir?: string; now?: number; maxAgeMs?: number; anyName?: boolean }
   | { kind: "retention"; layout: DataLayout | undefined; kinds?: RetentionKind[]; now?: number }
   | { kind: "diskIndex"; root: string; maxMs?: number; maxEntries?: number; concurrency?: number }
-  | { kind: "bigFolders"; roots: ScanRoot[]; maxMs?: number; maxDepth?: number };
+  | { kind: "bigFolders"; roots: ScanRoot[]; maxMs?: number; maxDepth?: number }
+  | { kind: "dupes"; folders: string[]; minBytes?: number; maxMs?: number };
 
 /** What each job answers. */
 export interface HeavyResult {
@@ -33,10 +35,11 @@ export interface HeavyResult {
   retention: Record<RetentionKind, number>;
   diskIndex: DiskIndex;
   bigFolders: BigFoldersScan;
+  dupes: DupeResult;
 }
 
 /** Progress a job reports (the scans do; the sweeps do not). */
-export type HeavyProgress = IndexProgress | ScanProgress;
+export type HeavyProgress = IndexProgress | ScanProgress | DupeProgress;
 
 /** Messages the child sends to the server. */
 export type WorkerMessage = { type: "progress"; progress: HeavyProgress } | { type: "done"; result: unknown } | { type: "error"; message: string };
@@ -47,6 +50,7 @@ const PRIORITY: Record<HeavyJob["kind"], number> = {
   retention: constants.priority.PRIORITY_BELOW_NORMAL,
   diskIndex: constants.priority.PRIORITY_LOW,
   bigFolders: constants.priority.PRIORITY_LOW,
+  dupes: constants.priority.PRIORITY_LOW,
 };
 
 /** The longest a child may run before it is stopped (a hung disk must not hold the queue forever). */

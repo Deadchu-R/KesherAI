@@ -4,6 +4,7 @@
  */
 import { buildIndex } from "./disk-index.js";
 import { scanBigFolders } from "./big-folders.js";
+import { findDuplicates } from "./disk-dupes.js";
 import { runRetention } from "./retention.js";
 import { sweepTemp } from "./temp-janitor.js";
 import type { HeavyJob, HeavyProgress, WorkerMessage } from "./heavy-jobs.js";
@@ -37,6 +38,10 @@ async function run(job: HeavyJob): Promise<unknown> {
     case "bigFolders": {
       const { kind: _k, roots, ...o } = job;
       return scanBigFolders(roots, { ...o, onProgress });
+    }
+    case "dupes": {
+      const { kind: _k, folders, ...o } = job;
+      return findDuplicates(folders, { ...o, onProgress });
     }
   }
 }
