@@ -7,7 +7,7 @@ import { standbyText, useStandby } from "./standby";
 import { thinkingLevels, type ThinkingLevel } from "@kesher/shared";
 import { getLocale, he$, t } from "./i18n";
 import { TrainTag } from "./privacy";
-import { gateEntry, type GatePickView } from "./chat/gate-pick";
+import { gateEntry, gateMatches, sections, type GatePickView } from "./chat/gate-pick";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -124,6 +124,14 @@ export function ModelMenu({ models, value, onChange, thinking, auto, gate }: { m
     return [...map.values()].sort((a, b) => (WHERE_ORDER[a.where] ?? 3) - (WHERE_ORDER[b.where] ?? 3) || a.label.localeCompare(b.label));
   }, [models, q, names, where, devices]);
 
+  /** "Auto" picks a model per message: it heads the providers section, below this computer's models (Roee 04.12). */
+  const autoSlot = auto && !q.trim() && (
+    <button type="button" role="option" aria-selected={auto.on && !gate?.on} className={`model-auto-opt${auto.on && !gate?.on ? " on" : ""}`} onClick={() => { setOpen(false); if (!auto.on || gate?.on) auto.onChange(true); }}>
+      <span className="grow">✨ {L("אוטומטי", "Auto")}<span className="muted small model-auto-hint">{L("בוחר את המודל המתאים לכל הודעה", "Picks the right model for each message")}</span></span>
+      {auto.on && !gate?.on && <span aria-hidden="true">✓</span>}
+    </button>
+  );
+  const secs = useMemo(() => sections(groups), [groups]);
   const whereLabel = (w: ModelInfo["location"]) => (w === "cloud" ? t("whereCloud") : w === "server" ? t("whereServer") : t("whereLocal"));
 
   return (
@@ -139,6 +147,8 @@ export function ModelMenu({ models, value, onChange, thinking, auto, gate }: { m
       </button>
       {open && (
         <div className="model-pop kmenu" role="listbox" aria-label={t("pickModel")}>
+          {/* Search first (Roee 04.12): on a new chat and an open one alike, the list below filters as you type. */}
+          <input autoFocus placeholder={t("searchModels")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("searchModels")} />
           {devices.length > 0 && (
             <div className="segmented model-where" role="group" aria-label={t("runWhere")}>
               <button type="button" className={where === "" ? "on" : ""} aria-pressed={where === ""} onClick={() => setWhere("")}>💻 {t("thisComputer")}</button>
@@ -160,9 +170,8 @@ export function ModelMenu({ models, value, onChange, thinking, auto, gate }: { m
               </div>
             </div>
           )}
-          <input autoFocus placeholder={t("searchModels")} value={q} onChange={(e) => setQ(e.target.value)} aria-label={t("searchModels")} />
           <div className="model-pop-list">
-            {gate && !q.trim() && (() => {
+            {gate && gateMatches(q, gateView) && (() => {
               const e = gateEntry(gateView);
               const name = e.model ? <bdi dir="ltr">{e.model}</bdi> : null;
               return e.usable ? (
@@ -185,38 +194,39 @@ export function ModelMenu({ models, value, onChange, thinking, auto, gate }: { m
                 </div>
               );
             })()}
-            {auto && !q.trim() && (
-              <button type="button" role="option" aria-selected={auto.on && !gate?.on} className={`model-auto-opt${auto.on && !gate?.on ? " on" : ""}`} onClick={() => { setOpen(false); if (!auto.on || gate?.on) auto.onChange(true); }}>
-                <span className="grow">✨ {L("אוטומטי", "Auto")}<span className="muted small model-auto-hint">{L("בוחר את המודל המתאים לכל הודעה", "Picks the right model for each message")}</span></span>
-                {auto.on && !gate?.on && <span aria-hidden="true">✓</span>}
-              </button>
-            )}
             {groups.length === 0 && <p className="muted small">{t("noModelsMatch")}</p>}
-            {groups.map((g) => (
-              <div key={g.key} className="model-group" role="group" aria-label={g.label}>
-                <div className="model-group-head">
-                  <span>{g.label}</span>
-                  <span className={`where-tag ${g.where}`}>{whereLabel(g.where)}</span>
-                </div>
-                {g.models.map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    role="option"
-                    aria-selected={m.id === value && !auto?.on}
-                    className={m.id === value && !auto?.on ? "on" : ""}
-                    onClick={() => {
-                      setOpen(false);
-                      if (m.id !== value || auto?.on) onChange(m.id);
-                    }}
-                  >
-                    <span dir="ltr">{m.name}</span>
-                    <TrainTag modelId={m.id} />
-                    {m.id === value && !auto?.on && <span aria-hidden="true">✓</span>}
-                  </button>
+            {secs.map((sec) => (
+              <div key={sec.id} className="model-section" role="group" aria-label={L(sec.he, sec.en)}>
+                <div className="model-section-head">{L(sec.he, sec.en)}</div>
+                {sec.id === "providers" && autoSlot}
+                {sec.groups.map((g) => (
+                  <div key={g.key} className="model-group" role="group" aria-label={g.label}>
+                    <div className="model-group-head">
+                      <span>{g.label}</span>
+                      <span className={`where-tag ${g.where}`}>{whereLabel(g.where)}</span>
+                    </div>
+                    {g.models.map((m) => (
+                      <button
+                        key={m.id}
+                        type="button"
+                        role="option"
+                        aria-selected={m.id === value && !auto?.on}
+                        className={m.id === value && !auto?.on ? "on" : ""}
+                        onClick={() => {
+                          setOpen(false);
+                          if (m.id !== value || auto?.on) onChange(m.id);
+                        }}
+                      >
+                        <span dir="ltr">{m.name}</span>
+                        <TrainTag modelId={m.id} />
+                        {m.id === value && !auto?.on && <span aria-hidden="true">✓</span>}
+                      </button>
+                    ))}
+                  </div>
                 ))}
               </div>
             ))}
+            {!secs.some((x) => x.id === "providers") && autoSlot}
           </div>
           <button type="button" className="model-pop-foot small" disabled={finding} onClick={() => {
             setFinding(true);

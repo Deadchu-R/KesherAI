@@ -552,6 +552,9 @@ html, body { overflow-x: hidden; }
 .model-pop > input { height: 36px; }
 .model-pop-list { overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
 .model-group { display: flex; flex-direction: column; gap: 1px; }
+.model-section-head { padding: 6px 8px 2px; font-size: 11.5px; font-weight: 600; letter-spacing: .02em; color: var(--text); opacity: .8; text-transform: uppercase; }
+.model-section { display: flex; flex-direction: column; gap: 8px; }
+.model-section + .model-section { border-top: 1px solid var(--border); padding-top: 6px; }
 .model-group-head { display: flex; justify-content: space-between; align-items: center; padding: 4px 8px; font-size: 12px; color: var(--muted); }
 .where-tag { font-size: 11px; padding: 1px 7px; border-radius: calc(999px * var(--r-scale, 1)); background: var(--raised); }
 .where-tag.cloud { color: var(--accent); }
