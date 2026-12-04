@@ -62,6 +62,7 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 - Usage credits: he may spend credits already loaded, never reload or buy more; stop when they run out.
 
 ## The design docs (split by category 2026-11-22; each Design canvas holds at most 512 files)
+- Design fallback (Roee 2026-12-04): if provider models (OpenCode, GhostCLI, Antigravity) fail a design board, Claude does it itself, or queues it to the Gemini design area (kesher_add_design / Designs tab, Gemini returns it); never leave a design failed.
 - General (chat, app, settings, personal): https://claude.ai/artifact/225udEzmNSSZPHUewaCh7U
 - Kesher cloud, tasks and agents (hub, inbox, helpers, computer tasks, free cloud): https://claude.ai/artifact/1MJnsdiaPC1WWwNt75DS1G
 - Study: https://claude.ai/artifact/VmchG2PaCNxb4hzBUAqncE
