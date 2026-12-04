@@ -137,6 +137,7 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 - Then send_later ~20 min to check `gh run list -b release` and /api/version → updates 2/3, 3/3.
 
 ## State (update on each move)
+- Gemini code tab (04.12): Tasks › Gemini code (`GeminiCodeTab.tsx`, `GET /api/task-inbox/chat-code`, actions add/release/reoffer, chat tool `gemini_code_status`, boards in `task-inbox-gemini-code.json` not rendered yet; surface budget unmeasured). Release only frees the PC side; the hub's lease for that letter ends by its time.
 - Security scan 04.12 (WORK_LIST): fixed downloads.json restore checks, image `from` age/loop, material_graph device names + link export, design goal one-line screen, explain cache cap; left: research queue cap, parts manifest size bound.
 - Game-engines backlog 2026-12-04 (no engine needed): board WorkspaceCode 1d4aa22; Materials/Animation/Graphs tabs c09b8bd; `game_workspace` chat card 80dce5e (surface budget unmeasured); `material_graph` tool 4ae05c4. Left: only PC/Unreal-open items, UE6 and VFX Graph/ProBuilder wait for research.
 - **Open / next (from Chat 4, 2026-11-27; still open):**

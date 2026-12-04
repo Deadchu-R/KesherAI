@@ -21,6 +21,7 @@ import { compareFromResult } from "./travel-compare-surface";
 import { toursFromResult } from "./tours-surface";
 import { readerFromResult } from "./research-reader-surface";
 import { usageFromResult } from "./provider-usage";
+import { gcodeFromResult } from "./gemini-code-page";
 import { leadFromResult } from "./lead-surface";
 import { workspaceFromResult } from "./engine/workspace-surface";
 import { engineAgentFromResult } from "./engine-agent-surface";
@@ -86,6 +87,7 @@ export const READERS: Readonly<Record<string, SurfaceReader>> = {
   "research-reader": { fromResult: (tool, ok, _output, extra) => readerFromResult(tool, ok, extra) },
   "engine-agent": { fromResult: (tool, ok, _output, extra) => engineAgentFromResult(tool, ok, extra) },
   "engine-workspace": { fromResult: (tool, ok, _output, extra) => workspaceFromResult(tool, ok, extra) },
+  "gemini-code": { fromResult: (tool, ok, _output, extra) => gcodeFromResult(tool, ok, extra) },
   "provider-usage": { fromResult: (tool, ok, _output, extra) => usageFromResult(tool, ok, extra) },
   "lead-status": { fromResult: (tool, ok, _output, extra) => leadFromResult(tool, ok, extra) },
 };

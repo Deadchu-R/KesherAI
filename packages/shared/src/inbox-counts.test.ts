@@ -12,10 +12,13 @@ test("counts open tasks, per category, and waiting research split into regular a
       { status: "done", category: "0a" },
       { status: "needs-approval", category: "3" },
       { status: "waiting", category: "bogus" },
+      { status: "running", runBy: "gemini-chat" },
+      { status: "done", runBy: "gemini-chat" },
     ],
     [{ status: "not-sent" }, { status: "sent", deep: true }, { status: "scheduled" }, { status: "done", deep: true }],
   );
-  assert.equal(c.tasks, 5);
+  assert.equal(c.gcode, 1);
+  assert.equal(c.tasks, 6);
   assert.equal(c.code, 1);
   assert.deepEqual(c.categories, { "0a": 2, "3": 1 });
   assert.equal(c.research, 2);
@@ -23,5 +26,5 @@ test("counts open tasks, per category, and waiting research split into regular a
 });
 
 test("no prompts and no tasks give zeros", () => {
-  assert.deepEqual(inboxCounts([]), { tasks: 0, research: 0, deep: 0, code: 0, categories: {} });
+  assert.deepEqual(inboxCounts([]), { tasks: 0, research: 0, deep: 0, code: 0, gcode: 0, categories: {} });
 });

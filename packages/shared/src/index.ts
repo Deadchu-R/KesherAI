@@ -104,3 +104,4 @@ export * from "./overlay-state.js";
 export * from "./lead-chat.js";
 export * from "./lead-feed.js";
 export * from "./lead-alerts.js";
+export * from "./gemini-code-view.js";

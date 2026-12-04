@@ -166,6 +166,25 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     return inbox.add({ title: String(b.title ?? ""), goal: String(b.goal ?? ""), ...(b.executor ? { executor: b.executor } : {}), ...(b.risk ? { risk: b.risk } : {}), ...(b.check ? { check: b.check } : {}), ...(b.acceptance ? { acceptance: b.acceptance } : {}), ...(b.kind ? { kind: b.kind } : {}), ...(b.priority ? { priority: String(b.priority) } : {}) }).catch((e) => failed(reply, e));
   });
 
+  // Tasks > Gemini code (chat-code-view.ts): the lane's view and its actions. Every one is its own call (no model), and
+  // they are the same on the phone in remote.
+  app.get("/api/task-inbox/chat-code", async (_req, reply) => {
+    reply.header("cache-control", "no-store");
+    return inbox.chatCodeView();
+  });
+  const codeFields = (b: Record<string, unknown> | undefined) => ({
+    title: String(b?.title ?? "").slice(0, 200),
+    goal: String(b?.goal ?? "").slice(0, 6000),
+    check: String(b?.check ?? "").slice(0, 300),
+    paths: Array.isArray(b?.paths) ? b.paths.filter((p): p is string => typeof p === "string").slice(0, 20) : [],
+    maxFiles: Math.round(Number(b?.maxFiles)) || 1,
+    risk: String(b?.risk ?? "low"),
+  });
+  app.post<{ Body: Record<string, unknown> }>("/api/task-inbox/chat-code/check", async (req) => inbox.chatCodeCheck(codeFields(req.body)));
+  app.post<{ Body: Record<string, unknown> }>("/api/task-inbox/chat-code/tasks", async (req, reply) => inbox.chatCodeAdd(codeFields(req.body)).catch((e) => failed(reply, e)));
+  app.post<{ Params: { id: string } }>("/api/task-inbox/chat-code/tasks/:id/release", async (req, reply) => inbox.chatCodeRelease(req.params.id).then(() => ({ ok: true }), (e) => failed(reply, e)));
+  app.post<{ Params: { id: string } }>("/api/task-inbox/chat-code/tasks/:id/reoffer", async (req, reply) => inbox.chatCodeReoffer(req.params.id).then(() => ({ ok: true }), (e) => failed(reply, e)));
+
   /** Run on the PC itself. On the phone, Run is the answer to the PC's ask (`/run-answer`). */
   app.post<{ Params: { id: string } }>("/api/task-inbox/tasks/:id/run", async (req, reply) => inbox.run(req.params.id, { here: isLocalRequest(req) }).catch((e) => failed(reply, e)));
 

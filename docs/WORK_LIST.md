@@ -6,6 +6,9 @@ The running list of what is being worked on, what is next and what waits on Roee
 every task (and tells Roee in the chat what changed). Status: ✅ done · 🔨 in progress · ⬜ next · 👤 waits on Roee.
 Longer-term plans are in [FUTURE_FEATURES.md](FUTURE_FEATURES.md); research in [RESEARCH_LOG.md](RESEARCH_LOG.md).
 
+- ✅ 04.12 Gemini code in the app (Roee: every system Gemini supports also lives in KesherAI): Tasks › Gemini code tab (task states, agents E–H last seen + prompts, add with eligibility, release, offer again, open PR/branch), phone/remote through the same routes, chat tool `gemini_code_status` + surface card, design boards `task-inbox-gemini-code.json`.
+- ⬜ Render the 4 Gemini code boards on the PC (Design page) and publish; measure the `gemini-code` surface budget (`pnpm measure:surfaces`); a hub-side release of a lease would need a protocol change (not done).
+
 ## E2E flakiness (28.11)
 - ✅ (28.11) e2e flakiness: the first answer is held by the fake model (`arm()`/`release()`) so the live line and the queue are seen on any machine, every element wait has a 3x ceiling (`T()`), the fixed 1.5 s sleeps wait on the page instead, and a 502 from `/api/hub/` (no internet) is a note, not a failure. Ran 3 times in a row.
 

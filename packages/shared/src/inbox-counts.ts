@@ -14,6 +14,8 @@ export interface InboxCounts {
   deep: number;
   /** Open code tasks. */
   code: number;
+  /** Open code tasks held for or taken by a Gemini chat agent (Tasks > Gemini code). */
+  gcode: number;
   /** Open tasks per category (only categories that have one). */
   categories: Partial<Record<TaskCategory, number>>;
 }
@@ -31,7 +33,7 @@ export interface CountPrompt { status: string; deep?: boolean }
  * @param prompts - The Gemini research prompts (status, deep); empty when the reader is off.
  * @returns The numbers for the tabs and category chips.
  */
-export function inboxCounts(tasks: ReadonlyArray<{ status: string; kind?: string; category?: string }>, prompts: readonly CountPrompt[] = []): InboxCounts {
+export function inboxCounts(tasks: ReadonlyArray<{ status: string; kind?: string; category?: string; runBy?: string }>, prompts: readonly CountPrompt[] = []): InboxCounts {
   const open = tasks.filter((t) => OPEN.has(t.status));
   const categories: Partial<Record<TaskCategory, number>> = {};
   for (const t of open) {
@@ -44,6 +46,7 @@ export function inboxCounts(tasks: ReadonlyArray<{ status: string; kind?: string
     research: waiting.filter((p) => !p.deep).length,
     deep: waiting.filter((p) => p.deep).length,
     code: open.filter((t) => t.kind === "code").length,
+    gcode: open.filter((t) => t.runBy === "gemini-chat").length,
     categories,
   };
 }

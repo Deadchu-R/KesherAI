@@ -377,6 +377,15 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./ProviderUsage").then((m) => ({ default: m.UsagePanel })),
     tools: ["provider_usage"],
   }),
+  // Tasks > Gemini code (gemini_code_status): the Gemini chat agents' small code tasks; the card shows the counts, the panel is the live page (pages/GeminiCodeTab.tsx).
+  viewSurface({
+    id: "gemini-code",
+    title: { he: "Gemini קוד", en: "Gemini code" },
+    kinds: ["gemini-code"],
+    card: () => import("./pages/GeminiCodeTab").then((m) => ({ default: m.GeminiCodeCard })),
+    panel: () => import("./pages/GeminiCodeTab").then((m) => ({ default: m.GeminiCodePanel })),
+    tools: ["gemini_code_status"],
+  }),
   // The lead chat's status (lead_status): the "what is waiting" counts and the approvals in the card, the live panel (LeadSurface.tsx).
   viewSurface({
     id: "lead-status",

@@ -1,0 +1,1121 @@
+{
+ "group": "סוכנים · Agents",
+ "now": "2026-12-04T18:00:00Z",
+ "mocks": [],
+ "boards": [
+  {
+   "id": "TasksGeminiCode",
+   "title": "משימות › Gemini קוד: מצב כל משימה לצ'אטים של Gemini, סוכנים E–H ומתי נראו, הוספה, שחרור והצעה מחדש בלי מודל",
+   "titleEn": "Tasks › Gemini code: each task's state for Gemini chats, agents E–H and when seen, add, release and offer again with no model",
+   "route": "#/task-inbox?gcode",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1900,
+    "phone": 3600
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 5,
+       "dailyCap": 10,
+       "maxMinutes": 120,
+       "model": "",
+       "allowedPaths": [
+        "apps/**",
+        "packages/**"
+       ],
+       "forbiddenPaths": [],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s lint"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0,
+       "askBeforeNext": {
+        "antigravity": true,
+        "local": false
+       },
+       "opencode": {
+        "enabled": true,
+        "small": "opencode-go/mimo-v2.6-flash",
+        "strong": "opencode-go/mimo-v2.6-pro",
+        "dailyCap": 15
+       },
+       "claude": {
+        "enabled": true,
+        "askRun": true,
+        "dailyCap": 5,
+        "fiveHourMax": 80,
+        "weekMax": 85,
+        "model": ""
+       },
+       "loop": true
+      },
+      "today": {
+       "date": "2026-11-24",
+       "used": 1
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "models": [],
+      "opencode": {
+       "ready": true,
+       "used": 3,
+       "models": [
+        "opencode-go/mimo-v2.6-flash",
+        "opencode-go/mimo-v2.6-pro"
+       ]
+      },
+      "claude": {
+       "installed": true,
+       "loggedIn": true,
+       "account": "subscription",
+       "used": 1,
+       "quota": {
+        "at": {
+         "$agoMs": "5m"
+        },
+        "fiveHour": {
+         "usedPercentage": 12,
+         "resetsAt": {
+          "$inMs": "3h"
+         }
+        },
+        "sevenDay": {
+         "usedPercentage": 38,
+         "resetsAt": {
+          "$inMs": "7h"
+         }
+        }
+       }
+      },
+      "loop": {
+       "state": "running"
+      },
+      "tasks": [],
+      "counts": {
+       "tasks": 6,
+       "research": 2,
+       "deep": 1,
+       "code": 4,
+       "gcode": 3,
+       "categories": {}
+      }
+     }
+    },
+    {
+     "url": "**/api/task-inbox/chat-code",
+     "method": "GET",
+     "json": {
+      "on": true,
+      "used": 4,
+      "dailyCap": 60,
+      "agents": [
+       {
+        "letter": "E",
+        "state": "idle",
+        "lastSeenAt": {
+         "$agoMs": "4m"
+        }
+       },
+       {
+        "letter": "F",
+        "state": "idle",
+        "lastSeenAt": {
+         "$agoMs": "1m"
+        }
+       },
+       {
+        "letter": "G",
+        "state": "holding",
+        "lastSeenAt": {
+         "$agoMs": "20m"
+        },
+        "taskId": "c-20261204-05",
+        "until": {
+         "$inMs": "160m"
+        }
+       },
+       {
+        "letter": "H",
+        "state": "never"
+       }
+      ],
+      "tasks": [
+       {
+        "id": "c-20261204-07",
+        "title": "שנה את תווית הכפתור ברשימת המשימות",
+        "state": "checks",
+        "agent": "E",
+        "tries": 0,
+        "branch": "gem/c-20261204-07-button-label",
+        "checks": {
+         "ok": 1,
+         "total": 3
+        },
+        "at": {
+         "$agoMs": "3m"
+        }
+       },
+       {
+        "id": "c-20261204-06",
+        "title": "Add a Hebrew title to the empty state",
+        "state": "diff",
+        "agent": "F",
+        "tries": 0,
+        "branch": "gem/c-20261204-06-empty-title",
+        "at": {
+         "$agoMs": "1m"
+        }
+       },
+       {
+        "id": "c-20261204-05",
+        "title": "תקן ריווח בכרטיס הספקים",
+        "state": "reserved",
+        "agent": "G",
+        "until": {
+         "$inMs": "160m"
+        },
+        "tries": 0,
+        "branch": "gem/c-20261204-05-card-gap",
+        "at": {
+         "$agoMs": "20m"
+        }
+       },
+       {
+        "id": "c-20261204-04",
+        "title": "Rename a prop in the usage card",
+        "state": "refused",
+        "agent": "E",
+        "tries": 1,
+        "reason": "The diff does not apply to the current main (hunk 2 failed). Keep every context line exactly as shown in the files.",
+        "at": {
+         "$agoMs": "40m"
+        }
+       },
+       {
+        "id": "c-20261204-03",
+        "title": "הוסף aria-label לכפתור הסגירה",
+        "state": "waiting",
+        "tries": 0,
+        "at": {
+         "$agoMs": "50m"
+        }
+       },
+       {
+        "id": "c-20261204-02",
+        "title": "Fix the date format in the quota line",
+        "state": "pushed",
+        "agent": "E",
+        "tries": 0,
+        "branch": "gem/c-20261204-02-date-format",
+        "checks": {
+         "ok": 3,
+         "total": 3
+        },
+        "at": {
+         "$agoMs": "3h"
+        }
+       },
+       {
+        "id": "c-20261203-11",
+        "title": "Unify two helper names",
+        "state": "failed",
+        "agent": "F",
+        "tries": 2,
+        "note": "The Gemini chat's diff was refused twice: a path outside the task.",
+        "at": {
+         "$agoMs": "1d"
+        }
+       }
+      ],
+      "more": 3,
+      "at": {
+       "$agoMs": "0s"
+      }
+     }
+    },
+    {
+     "url": "**/api/autonomy",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "prs": true,
+       "autoMerge": true,
+       "maxFiles": 8,
+       "maxLines": 300,
+       "release": "off",
+       "releaseAfter": 5,
+       "releaseHours": 12
+      },
+      "prs": [
+       {
+        "taskId": "c-20261204-02",
+        "number": 52,
+        "url": "https://github.com/o/r/pull/52",
+        "title": "Fix the date format",
+        "branch": "gem/c-20261204-02-date-format",
+        "sha": "abc1234",
+        "executor": "gemini-chat",
+        "size": "S",
+        "files": 1,
+        "lines": 6,
+        "ci": "success",
+        "stage": "needs-roee",
+        "why": []
+       }
+      ],
+      "mergedSinceRelease": 0
+     }
+    },
+    {
+     "url": "**/api/task-inbox/chat-code/check",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gcode-row"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "TasksGeminiCodeAdd",
+   "title": "משימות › Gemini קוד: טופס הוספה פתוח, הבדיקה מראה מראש אם צ'אט של Gemini יכול לקחת את המשימה ולמה לא",
+   "titleEn": "Tasks › Gemini code: the add form open; the check shows beforehand whether a Gemini chat may take the task, and why not",
+   "route": "#/task-inbox?gcode",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 1100,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 5,
+       "dailyCap": 10,
+       "maxMinutes": 120,
+       "model": "",
+       "allowedPaths": [
+        "apps/**",
+        "packages/**"
+       ],
+       "forbiddenPaths": [],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s lint"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0,
+       "askBeforeNext": {
+        "antigravity": true,
+        "local": false
+       },
+       "opencode": {
+        "enabled": true,
+        "small": "opencode-go/mimo-v2.6-flash",
+        "strong": "opencode-go/mimo-v2.6-pro",
+        "dailyCap": 15
+       },
+       "claude": {
+        "enabled": true,
+        "askRun": true,
+        "dailyCap": 5,
+        "fiveHourMax": 80,
+        "weekMax": 85,
+        "model": ""
+       },
+       "loop": true
+      },
+      "today": {
+       "date": "2026-11-24",
+       "used": 1
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "models": [],
+      "opencode": {
+       "ready": true,
+       "used": 3,
+       "models": [
+        "opencode-go/mimo-v2.6-flash",
+        "opencode-go/mimo-v2.6-pro"
+       ]
+      },
+      "claude": {
+       "installed": true,
+       "loggedIn": true,
+       "account": "subscription",
+       "used": 1,
+       "quota": {
+        "at": {
+         "$agoMs": "5m"
+        },
+        "fiveHour": {
+         "usedPercentage": 12,
+         "resetsAt": {
+          "$inMs": "3h"
+         }
+        },
+        "sevenDay": {
+         "usedPercentage": 38,
+         "resetsAt": {
+          "$inMs": "7h"
+         }
+        }
+       }
+      },
+      "loop": {
+       "state": "running"
+      },
+      "tasks": [],
+      "counts": {
+       "tasks": 6,
+       "research": 2,
+       "deep": 1,
+       "code": 4,
+       "gcode": 3,
+       "categories": {}
+      }
+     }
+    },
+    {
+     "url": "**/api/task-inbox/chat-code",
+     "method": "GET",
+     "json": {
+      "on": true,
+      "used": 0,
+      "dailyCap": 60,
+      "agents": [
+       {
+        "letter": "E",
+        "state": "never"
+       },
+       {
+        "letter": "F",
+        "state": "never"
+       },
+       {
+        "letter": "G",
+        "state": "never"
+       },
+       {
+        "letter": "H",
+        "state": "never"
+       }
+      ],
+      "tasks": [],
+      "more": 0,
+      "at": {
+       "$agoMs": "0s"
+      }
+     }
+    },
+    {
+     "url": "**/api/autonomy",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "prs": true,
+       "autoMerge": true,
+       "maxFiles": 8,
+       "maxLines": 300,
+       "release": "off",
+       "releaseAfter": 5,
+       "releaseHours": 12
+      },
+      "prs": [
+       {
+        "taskId": "c-20261204-02",
+        "number": 52,
+        "url": "https://github.com/o/r/pull/52",
+        "title": "Fix the date format",
+        "branch": "gem/c-20261204-02-date-format",
+        "sha": "abc1234",
+        "executor": "gemini-chat",
+        "size": "S",
+        "files": 1,
+        "lines": 6,
+        "ci": "success",
+        "stage": "needs-roee",
+        "why": []
+       }
+      ],
+      "mergedSinceRelease": 0
+     }
+    },
+    {
+     "url": "**/api/task-inbox/chat-code/check",
+     "method": "POST",
+     "json": {
+      "ok": false,
+      "why": "only low-risk tasks go to a chat agent",
+      "whyHe": "רק משימות בסיכון נמוך עוברות לצ'אט"
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gcode-add"
+    },
+    {
+     "click": ".gcode-add summary"
+    },
+    {
+     "fill": ".gcode-add input",
+     "value": "Fix label"
+    },
+    {
+     "waitMs": 900
+    }
+   ]
+  },
+  {
+   "id": "TasksGeminiCodeOff",
+   "title": "משימות › Gemini קוד: הנתיב כבוי או שנגמרה המכסה היומית, ההסבר למעלה והסוכנים עוד לא נראו",
+   "titleEn": "Tasks › Gemini code: the lane is off or today's cap is reached, the reason on top, agents not seen yet",
+   "route": "#/task-inbox?gcode",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 900,
+    "phone": 1500
+   },
+   "mocks": [
+    {
+     "url": "**/api/task-inbox",
+     "json": {
+      "settings": {
+       "enabled": true,
+       "paused": false,
+       "repo": "D:/Projects/KesherAI",
+       "branch": "kesher-inbox",
+       "fetchMinutes": 5,
+       "dailyCap": 10,
+       "maxMinutes": 120,
+       "model": "",
+       "allowedPaths": [
+        "apps/**",
+        "packages/**"
+       ],
+       "forbiddenPaths": [],
+       "commands": [
+        "pnpm -s typecheck",
+        "pnpm -s lint"
+       ],
+       "notWhileGame": true,
+       "notWhileEditor": false,
+       "gpuBusyPercent": 0,
+       "askBeforeNext": {
+        "antigravity": true,
+        "local": false
+       },
+       "opencode": {
+        "enabled": true,
+        "small": "opencode-go/mimo-v2.6-flash",
+        "strong": "opencode-go/mimo-v2.6-pro",
+        "dailyCap": 15
+       },
+       "claude": {
+        "enabled": true,
+        "askRun": true,
+        "dailyCap": 5,
+        "fiveHourMax": 80,
+        "weekMax": 85,
+        "model": ""
+       },
+       "loop": true
+      },
+      "today": {
+       "date": "2026-11-24",
+       "used": 1
+      },
+      "busy": {
+       "free": true,
+       "reasons": []
+      },
+      "runHere": true,
+      "project": "KesherAI",
+      "lastFetch": {
+       "$agoMs": "2m"
+      },
+      "models": [],
+      "opencode": {
+       "ready": true,
+       "used": 3,
+       "models": [
+        "opencode-go/mimo-v2.6-flash",
+        "opencode-go/mimo-v2.6-pro"
+       ]
+      },
+      "claude": {
+       "installed": true,
+       "loggedIn": true,
+       "account": "subscription",
+       "used": 1,
+       "quota": {
+        "at": {
+         "$agoMs": "5m"
+        },
+        "fiveHour": {
+         "usedPercentage": 12,
+         "resetsAt": {
+          "$inMs": "3h"
+         }
+        },
+        "sevenDay": {
+         "usedPercentage": 38,
+         "resetsAt": {
+          "$inMs": "7h"
+         }
+        }
+       }
+      },
+      "loop": {
+       "state": "running"
+      },
+      "tasks": [],
+      "counts": {
+       "tasks": 6,
+       "research": 2,
+       "deep": 1,
+       "code": 4,
+       "gcode": 3,
+       "categories": {}
+      }
+     }
+    },
+    {
+     "url": "**/api/task-inbox/chat-code",
+     "method": "GET",
+     "json": {
+      "on": false,
+      "blocked": "Gemini chat is off (Settings > Task inbox).",
+      "used": 4,
+      "dailyCap": 60,
+      "agents": [
+       {
+        "letter": "E",
+        "state": "never"
+       },
+       {
+        "letter": "F",
+        "state": "never"
+       },
+       {
+        "letter": "G",
+        "state": "never"
+       },
+       {
+        "letter": "H",
+        "state": "never"
+       }
+      ],
+      "tasks": [],
+      "more": 0,
+      "at": {
+       "$agoMs": "0s"
+      }
+     }
+    },
+    {
+     "url": "**/api/autonomy",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "prs": true,
+       "autoMerge": true,
+       "maxFiles": 8,
+       "maxLines": 300,
+       "release": "off",
+       "releaseAfter": 5,
+       "releaseHours": 12
+      },
+      "prs": [
+       {
+        "taskId": "c-20261204-02",
+        "number": 52,
+        "url": "https://github.com/o/r/pull/52",
+        "title": "Fix the date format",
+        "branch": "gem/c-20261204-02-date-format",
+        "sha": "abc1234",
+        "executor": "gemini-chat",
+        "size": "S",
+        "files": 1,
+        "lines": 6,
+        "ci": "success",
+        "stage": "needs-roee",
+        "why": []
+       }
+      ],
+      "mergedSinceRelease": 0
+     }
+    },
+    {
+     "url": "**/api/task-inbox/chat-code/check",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".gcode-agents"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "GeminiCodeChatSurface",
+   "title": "Gemini קוד בתוך צ'אט: כרטיס בהודעה אחרי gemini_code_status ופאנל צד עם אותו עמוד, הכפתורים פועלים ישר",
+   "titleEn": "Gemini code inside a chat: the card after gemini_code_status and the side panel with the same page; the buttons act directly",
+   "route": "#/c/c71",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c71",
+     "method": "GET",
+     "json": {
+      "id": "c71",
+      "projectId": null,
+      "title": "מה קורה עם הקוד של Gemini",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "30m"
+      },
+      "updatedAt": {
+       "$ago": "2m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "c71",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "user",
+        "text": "מה המצב של משימות הקוד ב-Gemini?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_call",
+        "callId": "g1",
+        "name": "gemini_code_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "tool_result",
+        "callId": "g1",
+        "name": "gemini_code_status",
+        "ok": true,
+        "output": "Gemini chat code: on, 4 of 60 diffs taken in today.",
+        "surface": {
+         "kind": "gemini-code",
+         "data": {
+          "on": true,
+          "used": 4,
+          "dailyCap": 60,
+          "agents": [
+           {
+            "letter": "E",
+            "state": "idle",
+            "lastSeenAt": {
+             "$agoMs": "4m"
+            }
+           },
+           {
+            "letter": "F",
+            "state": "idle",
+            "lastSeenAt": {
+             "$agoMs": "1m"
+            }
+           },
+           {
+            "letter": "G",
+            "state": "holding",
+            "lastSeenAt": {
+             "$agoMs": "20m"
+            },
+            "taskId": "c-20261204-05",
+            "until": {
+             "$inMs": "160m"
+            }
+           },
+           {
+            "letter": "H",
+            "state": "never"
+           }
+          ],
+          "tasks": [
+           {
+            "id": "c-20261204-07",
+            "title": "שנה את תווית הכפתור ברשימת המשימות",
+            "state": "checks",
+            "agent": "E",
+            "tries": 0,
+            "branch": "gem/c-20261204-07-button-label",
+            "checks": {
+             "ok": 1,
+             "total": 3
+            },
+            "at": {
+             "$agoMs": "3m"
+            }
+           },
+           {
+            "id": "c-20261204-06",
+            "title": "Add a Hebrew title to the empty state",
+            "state": "diff",
+            "agent": "F",
+            "tries": 0,
+            "branch": "gem/c-20261204-06-empty-title",
+            "at": {
+             "$agoMs": "1m"
+            }
+           },
+           {
+            "id": "c-20261204-05",
+            "title": "תקן ריווח בכרטיס הספקים",
+            "state": "reserved",
+            "agent": "G",
+            "until": {
+             "$inMs": "160m"
+            },
+            "tries": 0,
+            "branch": "gem/c-20261204-05-card-gap",
+            "at": {
+             "$agoMs": "20m"
+            }
+           },
+           {
+            "id": "c-20261204-04",
+            "title": "Rename a prop in the usage card",
+            "state": "refused",
+            "agent": "E",
+            "tries": 1,
+            "reason": "The diff does not apply to the current main (hunk 2 failed). Keep every context line exactly as shown in the files.",
+            "at": {
+             "$agoMs": "40m"
+            }
+           },
+           {
+            "id": "c-20261204-03",
+            "title": "הוסף aria-label לכפתור הסגירה",
+            "state": "waiting",
+            "tries": 0,
+            "at": {
+             "$agoMs": "50m"
+            }
+           },
+           {
+            "id": "c-20261204-02",
+            "title": "Fix the date format in the quota line",
+            "state": "pushed",
+            "agent": "E",
+            "tries": 0,
+            "branch": "gem/c-20261204-02-date-format",
+            "checks": {
+             "ok": 3,
+             "total": 3
+            },
+            "at": {
+             "$agoMs": "3h"
+            }
+           },
+           {
+            "id": "c-20261203-11",
+            "title": "Unify two helper names",
+            "state": "failed",
+            "agent": "F",
+            "tries": 2,
+            "note": "The Gemini chat's diff was refused twice: a path outside the task.",
+            "at": {
+             "$agoMs": "1d"
+            }
+           }
+          ],
+          "more": 3,
+          "at": {
+           "$agoMs": "0s"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "משימה אחת בבדיקות, אחת התקבלה, אחת שמורה לסוכן G ואחת נדחתה ומוצעת שוב. אפשר לשחרר או להציע מחדש מהכרטיס, בלי להמתין למודל."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/task-inbox/chat-code",
+     "method": "GET",
+     "json": {
+      "on": true,
+      "used": 4,
+      "dailyCap": 60,
+      "agents": [
+       {
+        "letter": "E",
+        "state": "idle",
+        "lastSeenAt": {
+         "$agoMs": "4m"
+        }
+       },
+       {
+        "letter": "F",
+        "state": "idle",
+        "lastSeenAt": {
+         "$agoMs": "1m"
+        }
+       },
+       {
+        "letter": "G",
+        "state": "holding",
+        "lastSeenAt": {
+         "$agoMs": "20m"
+        },
+        "taskId": "c-20261204-05",
+        "until": {
+         "$inMs": "160m"
+        }
+       },
+       {
+        "letter": "H",
+        "state": "never"
+       }
+      ],
+      "tasks": [
+       {
+        "id": "c-20261204-07",
+        "title": "שנה את תווית הכפתור ברשימת המשימות",
+        "state": "checks",
+        "agent": "E",
+        "tries": 0,
+        "branch": "gem/c-20261204-07-button-label",
+        "checks": {
+         "ok": 1,
+         "total": 3
+        },
+        "at": {
+         "$agoMs": "3m"
+        }
+       },
+       {
+        "id": "c-20261204-06",
+        "title": "Add a Hebrew title to the empty state",
+        "state": "diff",
+        "agent": "F",
+        "tries": 0,
+        "branch": "gem/c-20261204-06-empty-title",
+        "at": {
+         "$agoMs": "1m"
+        }
+       },
+       {
+        "id": "c-20261204-05",
+        "title": "תקן ריווח בכרטיס הספקים",
+        "state": "reserved",
+        "agent": "G",
+        "until": {
+         "$inMs": "160m"
+        },
+        "tries": 0,
+        "branch": "gem/c-20261204-05-card-gap",
+        "at": {
+         "$agoMs": "20m"
+        }
+       },
+       {
+        "id": "c-20261204-04",
+        "title": "Rename a prop in the usage card",
+        "state": "refused",
+        "agent": "E",
+        "tries": 1,
+        "reason": "The diff does not apply to the current main (hunk 2 failed). Keep every context line exactly as shown in the files.",
+        "at": {
+         "$agoMs": "40m"
+        }
+       },
+       {
+        "id": "c-20261204-03",
+        "title": "הוסף aria-label לכפתור הסגירה",
+        "state": "waiting",
+        "tries": 0,
+        "at": {
+         "$agoMs": "50m"
+        }
+       },
+       {
+        "id": "c-20261204-02",
+        "title": "Fix the date format in the quota line",
+        "state": "pushed",
+        "agent": "E",
+        "tries": 0,
+        "branch": "gem/c-20261204-02-date-format",
+        "checks": {
+         "ok": 3,
+         "total": 3
+        },
+        "at": {
+         "$agoMs": "3h"
+        }
+       },
+       {
+        "id": "c-20261203-11",
+        "title": "Unify two helper names",
+        "state": "failed",
+        "agent": "F",
+        "tries": 2,
+        "note": "The Gemini chat's diff was refused twice: a path outside the task.",
+        "at": {
+         "$agoMs": "1d"
+        }
+       }
+      ],
+      "more": 3,
+      "at": {
+       "$agoMs": "0s"
+      }
+     }
+    },
+    {
+     "url": "**/api/autonomy",
+     "method": "GET",
+     "json": {
+      "settings": {
+       "prs": true,
+       "autoMerge": true,
+       "maxFiles": 8,
+       "maxLines": 300,
+       "release": "off",
+       "releaseAfter": 5,
+       "releaseHours": 12
+      },
+      "prs": [
+       {
+        "taskId": "c-20261204-02",
+        "number": 52,
+        "url": "https://github.com/o/r/pull/52",
+        "title": "Fix the date format",
+        "branch": "gem/c-20261204-02-date-format",
+        "sha": "abc1234",
+        "executor": "gemini-chat",
+        "size": "S",
+        "files": 1,
+        "lines": 6,
+        "ci": "success",
+        "stage": "needs-roee",
+        "why": []
+       }
+      ],
+      "mergedSinceRelease": 0
+     }
+    },
+    {
+     "url": "**/api/task-inbox/chat-code/check",
+     "method": "POST",
+     "json": {
+      "ok": true
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".item-card"
+    },
+    {
+     "waitMs": 300
+    },
+    {
+     "click": ".item-card"
+    },
+    {
+     "wait": ".fl-sf .gcode-row"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  }
+ ]
+}

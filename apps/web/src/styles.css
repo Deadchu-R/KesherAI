@@ -5665,6 +5665,16 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .pu-bar meter { width: 100%; height: 8px; }
 .pu-fails { gap: 4px; }
 
+/* Tasks > Gemini code (GeminiCodeTab.tsx): every text breaks inside its box at 390 px and 1280 px; the form fills the width. */
+.gcode-tab, .gcode-row, .gcode-agent, .gcode-add, .gcode-field { min-width: 0; }
+.gcode-row, .gcode-agents, .gcode-add { overflow: hidden; }
+.gcode-field input, .gcode-field textarea, .gcode-field select { width: 100%; max-width: 100%; box-sizing: border-box; }
+.gcode-add summary { cursor: pointer; overflow-wrap: anywhere; }
+.gcode-ok { color: var(--good); }
+.gcode-agent button, .gcode-row .button { max-width: 100%; }
+.gcode-refused { border-color: rgba(255, 184, 107, 0.45); }
+.gcode-failed { border-color: rgba(255, 143, 143, 0.45); }
+
 /* Models: "Test model" dialog (ModelHarness.tsx): no text leaves its box at 390 px. */
 .harness-dialog { width: min(520px, calc(100vw - 16px)); }
 .harness-title, .harness-wrap { overflow-wrap: anywhere; min-width: 0; }
