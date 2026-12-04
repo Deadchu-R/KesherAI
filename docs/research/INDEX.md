@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261204-25 | מחקר: Freebuff כמבצע חינמי בתיבת המשימות | [r-20261204-25.md](r-20261204-25.md) |
 | r-20261203-27 | Gemini research: להחליף את כל התכונות של Windows Copilot ב־KesherAI בצורה מהירה וקלה | [r-20261203-27.md](r-20261203-27.md) |
 | r-20261203-61 | Gemini research: תמיכה מלאה בניהול גרסאות ופרויקטים ב־KesherAI | [r-20261203-61.md](r-20261203-61.md) |
 | r-20261203-07 | Gemini research: How to build a proper design-catalog… | [r-20261203-07.md](r-20261203-07.md) |
