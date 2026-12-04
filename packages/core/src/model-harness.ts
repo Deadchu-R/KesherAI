@@ -68,7 +68,7 @@ export interface HarnessResult {
 export interface SpillCheck { peakGb: number; limitGb: number; ok: boolean }
 
 /** Video memory above this (GB) fails a run on a 24 GB card: Windows starts sharing system RAM near the top (research: 22.8). */
-export const SPILL_LIMIT_GB = 22.8
+export const SPILL_LIMIT_GB = 22.8;
 
 /**
  * Judges video-memory samples taken during a run.
@@ -114,19 +114,28 @@ function filler(tokens: number, seed: number): string {
  * @param chat - The call into the loaded model.
  * @param now - Clock in ms (injectable for tests).
  * @param readVramGb - Optional reader of used video memory (GB); when given it is sampled after every call and the result carries `spill`.
+ * @param spillLimitGb - The failing video-memory level (default SPILL_LIMIT_GB; the caller scales it for a card that is not 24 GB).
  */
-export async function runHarness(model: string, chat: HarnessChat, now: () => number = () => performance.now(), readVramGb?: () => Promise<number | undefined>): Promise<HarnessResult> {
+export async function runHarness(model: string, chat: HarnessChat, now: () => number = () => performance.now(), readVramGb?: () => Promise<number | undefined>, spillLimitGb?: number): Promise<HarnessResult> {
   const vram: number[] = [];
   /** Takes one video-memory reading when a reader was given (a failing reader is ignored, never fatal). */
   const sample = async (): Promise<void> => {
     if (!readVramGb) return;
     try { const v = await readVramGb(); if (v !== undefined) vram.push(v); } catch { /* no reading this time */ }
   };
+  // One failing call (a context bigger than the engine was loaded with, a timeout) loses only its own row or check;
+  // when no call worked at all the engine is the problem and the last error is thrown.
+  let worked = 0;
+  let lastError: unknown;
+  const call = async (req: Parameters<HarnessChat>[0], onFirst: () => void): Promise<Awaited<ReturnType<HarnessChat>> | undefined> => {
+    try { const r = await chat(req, onFirst); worked++; return r; } catch (e) { lastError = e; return undefined; }
+  };
   const speed: HarnessResult["speed"] = [];
   for (const contextTokens of HARNESS_CONTEXTS) {
     const start = now();
     let first = 0;
-    const r = await chat({ prompt: `${filler(contextTokens, contextTokens)}\nSummarise the text above in two sentences.`, maxTokens: 128, temperature: 0.2, seed: 42 }, () => { if (!first) first = now(); });
+    const r = await call({ prompt: `${filler(contextTokens, contextTokens)}\nSummarise the text above in two sentences.`, maxTokens: 128, temperature: 0.2, seed: 42 }, () => { if (!first) first = now(); });
+    if (!r) continue;
     const end = now();
     const firstVisibleMs = Math.round((first || end) - start);
     const totalMs = Math.round(end - start);
@@ -138,16 +147,17 @@ export async function runHarness(model: string, chat: HarnessChat, now: () => nu
   await sample();
   let passed = 0;
   for (const c of JSON_CHECKS) {
-    const r = await chat({ prompt: c.prompt, maxTokens: 200, temperature: 0.2, seed: 42 }, () => undefined);
-    const j = extractJson(r.text);
+    const r = await call({ prompt: c.prompt, maxTokens: 200, temperature: 0.2, seed: 42 }, () => undefined);
+    const j = r ? extractJson(r.text) : undefined;
     if (j && c.keys.every((k) => k in j)) passed++;
     await sample();
   }
   const hebrew: HarnessResult["hebrew"] = [];
   for (const h of HEBREW_ITEMS) {
-    const r = await chat({ prompt: h.prompt, maxTokens: 200, temperature: 0.2, seed: 42 }, () => undefined);
-    hebrew.push({ axis: h.axis, ok: h.expect.test(r.text) && !(h.forbid && h.forbid.test(r.text)) });
+    const r = await call({ prompt: h.prompt, maxTokens: 200, temperature: 0.2, seed: 42 }, () => undefined);
+    hebrew.push({ axis: h.axis, ok: !!r && h.expect.test(r.text) && !(h.forbid && h.forbid.test(r.text)) });
   }
   await sample();
-  return { model, speed, json: { passed, total: JSON_CHECKS.length }, hebrew, ...(readVramGb ? { spill: judgeSpill(vram) } : {}) };
+  if (!worked) throw lastError instanceof Error ? lastError : new Error("The engine did not answer.");
+  return { model, speed, json: { passed, total: JSON_CHECKS.length }, hebrew, ...(readVramGb ? { spill: judgeSpill(vram, spillLimitGb) } : {}) };
 }

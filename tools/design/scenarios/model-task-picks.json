@@ -278,6 +278,116 @@
           "wait": ".task-picks"
         }
       ]
+    },
+    {
+      "id": "ModelHarnessResult",
+      "title": "מודלים: \"בדוק מודל\" ליד כל מודל שיחה — דיאלוג עם מהירות בשלושה גדלי הקשר, 20 קריאות כלים, עברית וזיכרון הכרטיס (רץ דקה-שתיים ברקע, גם מהטלפון)",
+      "titleEn": "Models: \"Test model\" next to every chat model: a dialog with speed at three context sizes, 20 tool calls, Hebrew and video memory (runs a minute or two in the background, also from the phone)",
+      "route": "#/models",
+      "viewports": [
+        "phone",
+        "desktop"
+      ],
+      "height": {
+        "phone": 1100,
+        "desktop": 900
+      },
+      "locale": "he",
+      "mocks": [
+        {
+          "url": "**/api/models/local",
+          "method": "GET",
+          "json": [
+            {
+              "path": "/models/Qwen3.6-27B-Q4_K_M.gguf",
+              "name": "Qwen3.6-27B-Q4_K_M.gguf",
+              "size": 17716740096,
+              "gguf": true,
+              "source": "KesherAI"
+            }
+          ]
+        },
+        {
+          "url": "**/api/models/harness**",
+          "method": "GET",
+          "json": {
+            "state": "done",
+            "at": {
+              "$agoMs": "20s"
+            },
+            "result": {
+              "model": "Qwen3.6-27B-Q4_K_M.gguf",
+              "speed": [
+                {
+                  "contextTokens": 512,
+                  "ppTps": 1450,
+                  "tgTps": 31,
+                  "firstVisibleMs": 380,
+                  "totalMs": 4300
+                },
+                {
+                  "contextTokens": 8192,
+                  "ppTps": 1210,
+                  "tgTps": 27,
+                  "firstVisibleMs": 6900,
+                  "totalMs": 11800
+                },
+                {
+                  "contextTokens": 32768,
+                  "ppTps": 820,
+                  "tgTps": 19,
+                  "firstVisibleMs": 40100,
+                  "totalMs": 46800
+                }
+              ],
+              "json": {
+                "passed": 18,
+                "total": 20
+              },
+              "hebrew": [
+                {
+                  "axis": "instruction",
+                  "ok": true
+                },
+                {
+                  "axis": "mixed",
+                  "ok": true
+                },
+                {
+                  "axis": "rtl-code",
+                  "ok": true
+                },
+                {
+                  "axis": "summary",
+                  "ok": false
+                }
+              ],
+              "spill": {
+                "peakGb": 21.4,
+                "limitGb": 22.8,
+                "ok": true
+              }
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "local": {
+            "key": "kesher-token",
+            "value": "design"
+          }
+        },
+        {
+          "wait": ".harness-open"
+        },
+        {
+          "click": ".harness-open"
+        },
+        {
+          "wait": ".harness-dialog .harness-row"
+        }
+      ]
     }
   ]
 }

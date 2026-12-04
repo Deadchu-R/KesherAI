@@ -132,6 +132,7 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 - Then send_later ~20 min to check `gh run list -b release` and /api/version → updates 2/3, 3/3.
 
 ## State (update on each move)
+- Security scan 04.12 (WORK_LIST): fixed downloads.json restore checks, image `from` age/loop, material_graph device names + link export, design goal one-line screen, explain cache cap; left: research queue cap, parts manifest size bound.
 - Game-engines backlog 2026-12-04 (no engine needed): board WorkspaceCode 1d4aa22; Materials/Animation/Graphs tabs c09b8bd; `game_workspace` chat card 80dce5e (surface budget unmeasured); `material_graph` tool 4ae05c4. Left: only PC/Unreal-open items, UE6 and VFX Graph/ProBuilder wait for research.
 - **Open / next (from Chat 4, 2026-11-27; still open):**
   1. Review + merge a-20261122-02's branch (done on GhostCLI Opus); rerun a-20261122-03 (failed on OpenCode mimo — give it GhostCLI or Antigravity Opus).
@@ -218,6 +219,7 @@ GitHub: KesherAI signed in through Git Credential Manager (Deadchu-R, 30.11 18:0
 - 04.12 models helper: packages/agent role-report.ts (typed RoleReport contract) and fanout.ts (fanoutSynthesize); code and tests only, not wired into the chat yet.
 - 04.12 models helper: team check critic: `debate.model` "auto" (loaded local model of another family) + evidence hook; card row "Who checks the answer"; board ModelTeamCheck JSON updated, not rendered.
 - 04.12 models helper: page-warm.ts reads the next GGUF into the OS cache while AutoModel.load swaps models; WORK_LIST lines for cooldown hand-over and auto-route were stale (already built).
+- 04.12 models helper: Models > "Test model" (harness-run.ts, ModelHarness.tsx, /api/models/harness); board ModelHarnessResult added, not rendered (no browser here); not run on the PC.
 
 ## History (summary)
 - 21–22.11: research tasks in the inbox, phone approvals and background recording, Open mind, web search fallbacks, translator, engine plugins, hub tasks (0.6.421–0.6.435).

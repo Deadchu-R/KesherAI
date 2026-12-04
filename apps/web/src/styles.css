@@ -5664,3 +5664,9 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .pu-state.out { color: #ff8f8f; } .pu-state.low { color: #ffb86b; } .pu-state.ok { color: var(--good); } .pu-state.off, .pu-state.unknown { color: var(--muted, #9aa); }
 .pu-bar meter { width: 100%; height: 8px; }
 .pu-fails { gap: 4px; }
+
+/* Models: "Test model" dialog (ModelHarness.tsx): no text leaves its box at 390 px. */
+.harness-dialog { width: min(520px, calc(100vw - 16px)); }
+.harness-title, .harness-wrap { overflow-wrap: anywhere; min-width: 0; }
+.harness-row { flex-wrap: wrap; }
+.harness-row .pill { max-width: 100%; overflow-wrap: anywhere; white-space: normal; }

@@ -12,6 +12,7 @@ import { enginePlatform, findLlamaRelease, vulkanIcds, waitForDownload, type Loa
 import { insideAny, looksLikeGguf, matchRecommended, scanComputer, scanFolder, type FoundModel } from "../model-scan.js";
 import { bySpeed, planGpus, type Gpu } from "../gpus.js";
 import { RECOMMENDED_VIDEO_MODEL, comfyWanStatus, ensureImageModel, ensureVideoModel, setupComfyWan, videoStatus } from "../sdcpp.js";
+import { HarnessJobs, runOnEngine } from "../harness-run.js";
 import { BENCH_SET, BENCH_SYSTEM, benchRight } from "../bench-set.js";
 import { SideEngine, sideEngineOf } from "../side-engine.js";
 
@@ -366,6 +367,33 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
     } catch (err) {
       return reply.code(500).send({ error: (err as Error).message });
     }
+  });
+
+  /**
+   * "Test this model" (Models, phone too): the model harness (model-harness.ts) on this computer: speed at 512, 8K and
+   * 32K tokens, 20 tool-call JSON checks, 4 Hebrew checks and the video-memory spill check. It runs in the background
+   * (1-2 minutes); POST starts it (loading the model first when another one runs), GET answers its state. One test at
+   * a time, the last outcome per file is kept in memory.
+   */
+  const harness = new HarnessJobs();
+  app.post<{ Body: { modelPath?: string } }>("/api/models/harness", async (req, reply) => {
+    const path = req.body?.modelPath ?? "";
+    if (!allowedModelPath(s, path)) return reply.code(400).send({ error: "Only models in KesherAI's models folder or a folder you added can be tested" });
+    if (!(await looksLikeGguf(path))) return reply.code(400).send({ error: "The test runs on GGUF files" });
+    if (engineBusy(s)) return reply.code(409).send({ error: "The engine is busy. Wait for the current step to finish." });
+    const name = basename(path);
+    const started = harness.start(name, async () => {
+      if (s.engine.status().modelPath !== path || !s.engine.status().running) await loadModel(s, path, undefined, { kind: "benchmark" });
+      s.guard.touch("llamacpp");
+      return runOnEngine(name, s.engine.baseUrl, s.engine.apiKey);
+    });
+    if (!started) return reply.code(409).send({ error: "Another model test is running. Wait for it to finish." });
+    return reply.code(202).send(harness.get(name));
+  });
+  app.get<{ Querystring: { path?: string } }>("/api/models/harness", async (req, reply) => {
+    const path = req.query.path ?? "";
+    if (!allowedModelPath(s, path)) return reply.code(400).send({ error: "Only models in KesherAI's models folder or a folder you added can be tested" });
+    return harness.get(basename(path));
   });
 
   /**

@@ -19,6 +19,7 @@ import { TaskPicksCard } from "../TaskPicksCard";
 import { DebateCard } from "../DebateCard";
 import { CalibrateButton, FitButton } from "../FitPreview";
 import { LoadSettingsButton } from "../ModelLoadSettings";
+import { HarnessButton } from "../ModelHarness";
 import { ModelFolders } from "../ModelFolders";
 import { RouterModelCard } from "../settings/AutoModelSection";
 import { standbyText, useStandby } from "../standby";
@@ -468,6 +469,7 @@ export function ModelsPage() {
                     <span className="muted mono" dir="ltr">{gb(f.size)}</span>
                     {f.estimate && f.gguf && <RatingBadge e={f.estimate} measured={f.measured} />}
                     {kindOf(tab) === "chat" && f.gguf && <BenchButton path={f.path} onDone={refreshLocal} />}
+                    {kindOf(tab) === "chat" && f.gguf && !(f.parts && f.parts.have < f.parts.of) && <HarnessButton path={f.path} name={f.name.split(/[\\/]/).pop() ?? f.name} />}
                     {f.parts && f.parts.have < f.parts.of && <span className="pill warn" title={getLocale() === "he" ? "ההורדה לא הסתיימה. מצאו את המודל למטה ולחצו שוב על הורדה: היא ממשיכה מאיפה שנעצרה." : "The download did not finish. Find the model below and press Download again: it continues where it stopped."}>{getLocale() === "he" ? `חסרים חלקים (${f.parts.have}/${f.parts.of})` : `Parts missing (${f.parts.have}/${f.parts.of})`}</span>}
                     {kindOf(tab) === "chat" && f.gguf && !(f.parts && f.parts.have < f.parts.of) && <FitButton path={f.path} name={f.name.split(/[\\/]/).pop() ?? f.name} />}
                     {kindOf(tab) === "chat" && f.gguf && !(f.parts && f.parts.have < f.parts.of) && <CalibrateButton path={f.path} name={f.name.split(/[\\/]/).pop() ?? f.name} />}

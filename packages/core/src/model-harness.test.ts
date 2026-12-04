@@ -51,3 +51,14 @@ test("runHarness adds a spill verdict only with a reader, and survives a failing
   const broken = await runHarness("m", chat, () => 0, async () => { throw new Error("no gpu"); });
   assert.equal(broken.spill?.ok, true);
 });
+
+test("a context the engine cannot take loses its row only; an engine that answers nothing throws", async () => {
+  const chat: HarnessChat = async (req, first) => {
+    if (req.prompt.length > 100_000) throw new Error("context too small");
+    first();
+    return { text: "{}" };
+  };
+  const r = await runHarness("m", chat, () => 0);
+  assert.deepEqual(r.speed.map((s) => s.contextTokens), [512, 8192]);
+  await assert.rejects(runHarness("m", async () => { throw new Error("engine gone"); }, () => 0), /engine gone/);
+});

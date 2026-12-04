@@ -352,7 +352,8 @@ export interface Unloadable {
 /** Reads the cards; replaceable in tests. */
 export type SmiReader = () => Promise<string>;
 
-const realSmi: SmiReader = () =>
+/** Reads the cards with nvidia-smi (the guard's own reader; also used by the model test's video-memory check). */
+export const realSmi: SmiReader = () =>
   new Promise((resolve, reject) =>
     execFile(
       "nvidia-smi",
