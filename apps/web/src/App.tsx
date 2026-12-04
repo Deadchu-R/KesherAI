@@ -149,6 +149,9 @@ function Home() {
     return () => removeEventListener("hashchange", onHash);
   }, []);
   const [modelId, setModelId] = useState("");
+  // "Fast (CPU) · routes" and "Auto" in the model picker (Roee 04.12: the same top entries as an open chat): one is
+  // on at a time, choosing a model clears both; they are set on the chat when it is made.
+  const [route, setRoute] = useState<"" | "gate" | "auto">("");
   const [personaId, setPersonaId] = useState<string | undefined>();
   const [busy, setBusy] = useState(false);
   const [web, setWeb] = useWebSearch();
@@ -193,6 +196,7 @@ function Home() {
     try {
       const id = draftId ?? (await createConversation({ kind: "chat", ...(modelId ? { modelId } : {}), ...(personaId ? { personaId } : {}), ...(incognito ? { incognito: true } : {}), mode }));
       if (!id) return;
+      if (route) await api(`/api/conversations/${id}`, { method: "PATCH", body: route === "gate" ? { gate: true, auto: true } : { auto: true, gate: false } }).catch(() => undefined);
       if (draftId) {
         // Made by an attachment: the model or persona may have changed since, and now the chat opens.
         await api(`/api/conversations/${id}`, { method: "PATCH", body: { ...(modelId ? { modelId } : {}), personaId: personaId ?? null } }).catch(() => undefined);
@@ -244,7 +248,7 @@ function Home() {
             onWeb={setWeb}
             onDictate={(txt) => setText((v) => (v ? `${v.trimEnd()} ${txt}` : txt))}
             persona={{ value: personaId, onChange: (p) => { setPersonaId(p?.id); if (p?.modelId) setModelId(p.modelId); } }}
-            model={{ models, value: modelId, onChange: setModelId }}
+            model={{ models, value: modelId, onChange: (m) => { setModelId(m); setRoute(""); }, auto: { on: route === "auto" || route === "gate", onChange: (on) => setRoute(on ? "auto" : "") }, gate: { on: route === "gate", onChange: (on) => setRoute(on ? "gate" : "") } }}
             mode={{ value: mode, onChange: (m) => { setMode(m); if (draftId) void api(`/api/conversations/${draftId}`, { method: "PATCH", body: { mode: m } }).catch(() => undefined); } }}
             modeInMenu
             extra={

@@ -158,3 +158,9 @@ test("the paid-model guard also stops a call made straight on the provider", asy
   assert.match(freeBaseUrl("fc-cloudflare", { accountId: "abcdef0123456789" }) ?? "", /accounts\/abcdef0123456789\/ai\/v1$/);
   assert.equal(freeBaseUrl("fc-cloudflare", { accountId: "../evil" }), undefined);
 });
+
+test("parseModelList: Cloudflare rows are named by their @cf name, not their UUID", () => {
+  const json = { result: [{ id: "fd81c856-07a9-4965-9241-a124f369826c", name: "@cf/meta/llama-3.1-8b-instruct" }, { id: "plain-id", name: "x" }] };
+  const ids = parseModelList("fc-cloudflare", json).map((m) => m.id);
+  assert.deepEqual(ids, ["@cf/meta/llama-3.1-8b-instruct", "plain-id"]);
+});

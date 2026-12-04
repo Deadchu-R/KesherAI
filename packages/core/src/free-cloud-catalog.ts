@@ -194,7 +194,10 @@ export function parseModelList(providerId: string, json: unknown): ListedModel[]
   const rows = (Array.isArray(o.data) ? o.data : Array.isArray(o.result) ? o.result : []) as Array<Record<string, unknown>>;
   const out: ListedModel[] = [];
   for (const m of rows) {
-    const id = typeof m.id === "string" ? m.id : typeof m.name === "string" ? m.name : "";
+    // Cloudflare's rows carry a UUID in `id` and the model's real name ("@cf/meta/…") in `name`: the name is what
+    // chat calls use and what the picker shows (Roee 04.12 saw only UUIDs).
+    const named = typeof m.name === "string" && /^@(cf|hf)\//.test(m.name);
+    const id = named ? (m.name as string) : typeof m.id === "string" ? m.id : typeof m.name === "string" ? m.name : "";
     if (!id || NOT_CHAT.test(id)) continue;
     const pricing = m.pricing as { prompt?: unknown; completion?: unknown } | undefined;
     const price = (v: unknown) => (v === undefined || v === null || v === "" ? 0 : Number(v));
