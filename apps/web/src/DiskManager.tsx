@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { DiskTreemap, type TreemapNode } from "./DiskTreemap";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const GB = 1024 ** 3;
@@ -38,6 +39,23 @@ export function DiskManager() {
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<{ ids: string[]; paths: string[]; bytes: number } | undefined>();
   const [msg, setMsg] = useState("");
+  const [freedLive, setFreedLive] = useState(0);
+  const [treemapRoots, setTreemapRoots] = useState<TreemapNode[]>([]);
+
+  /** Maps the disk index/browse tree into treemap nodes, attaching growth badges from /api/pc-health/disk. */
+  const buildTreemap = useCallback(async () => {
+    const idx = await api<{ index?: { bytes: number }; scanning: boolean }>("/api/pc-health/disk/index").catch(() => undefined);
+    if (!idx?.index || idx.scanning) { setTreemapRoots([]); return; }
+    const browse = await api<Browse>("/api/pc-health/disk/browse").catch(() => undefined);
+    const grew = await api<{ growing?: Array<{ path: string; grewBytes: number; nowBytes: number; hours: number }> }>("/api/pc-health/disk").catch(() => ({}));
+    const grewMap = new Map((grew?.growing ?? []).map((g) => [g.path, g]));
+    const toNode = (e: Entry): TreemapNode => {
+      const g = grewMap.get(e.path);
+      return { name: e.name, path: e.path, bytes: e.bytes, ...(g ? { grewBytes: g.grewBytes, grewHours: g.hours } : {}) };
+    };
+    const roots: TreemapNode[] = (browse?.entries ?? []).filter((e) => e.kind === "dir" && e.bytes > 0).map(toNode);
+    setTreemapRoots(roots);
+  }, []);
 
   const loadRecs = useCallback(async () => {
     const r = await api<RecsView>("/api/pc-health/disk/recs").catch(() => undefined);
@@ -51,9 +69,9 @@ export function DiskManager() {
   const refresh = useCallback(async () => {
     const m = await api<IndexMeta>("/api/pc-health/disk/index").catch(() => undefined);
     if (m) setMeta(m);
-    if (m?.index && !m.scanning) await Promise.all([loadRecs(), open(), loadLog()]);
-    return m;
-  }, [loadRecs, open, loadLog]);
+          if (m?.index && !m.scanning) await Promise.all([loadRecs(), open(), loadLog(), buildTreemap()]);
+          return m;
+        }, [loadRecs, open, loadLog, buildTreemap]);
   useEffect(() => void refresh(), [refresh]);
   // While the PC indexes, ask again every 4 s.
   useEffect(() => {
@@ -87,8 +105,9 @@ export function DiskManager() {
     setMsg("");
     try {
       const r = await api<FixResult>("/api/pc-health/disk/fix", { method: "POST", body: { ids, paths, confirm: ok } });
-      const moved = r.done.filter((d) => d.mode === "quarantined").reduce((t, d) => t + d.bytes, 0);
-      setMsg(
+              const moved = r.done.filter((d) => d.mode === "quarantined").reduce((t, d) => t + d.bytes, 0);
+              if (r.freed > 0 || moved > 0) setFreedLive((v) => v + r.freed + moved);
+              setMsg(
         [
           r.freed > 0 ? L(`שוחררו ${size(r.freed)}`, `Freed ${size(r.freed)}`) : "",
           moved > 0 ? L(`${size(moved)} הועברו להסגר ל-7 ימים (אפשר להחזיר)`, `${size(moved)} moved to quarantine for 7 days (can be undone)`) : "",
@@ -103,7 +122,7 @@ export function DiskManager() {
     }
   };
   const undo = (id: string) => void api("/api/pc-health/disk/undo", { method: "POST", body: { id } }).then(() => { toast(L("הוחזר", "Restored")); void Promise.all([loadRecs(), open(view?.path), loadLog()]); }, (e: Error) => setMsg(e.message));
-  const freeTrash = () => void api<{ freed: number }>("/api/pc-health/disk/trash/free", { method: "POST" }).then((r) => { setMsg(L(`שוחררו ${size(r.freed)} מההסגר`, `Freed ${size(r.freed)} from quarantine`)); void loadLog(); }, (e: Error) => setMsg(e.message));
+  const freeTrash = () => void api<{ freed: number }>("/api/pc-health/disk/trash/free", { method: "POST" }).then((r) => { if (r.freed > 0) setFreedLive((v) => v + r.freed); setMsg(L(`שוחררו ${size(r.freed)} מההסגר`, `Freed ${size(r.freed)} from quarantine`)); void loadLog(); }, (e: Error) => setMsg(e.message));
 
   const idx = meta.index;
   const actionable = (recs?.recs ?? []).filter((r) => r.risk !== "never" && r.action !== "advice");
@@ -122,7 +141,31 @@ export function DiskManager() {
       {meta.scanning && <p className="muted small" role="status" dir="auto">{L("הסריקה רצה ברקע", "Scanning in the background")}{meta.progress ? ` · ${meta.progress.folders.toLocaleString()} ${L("תיקיות", "folders")} · ${size(meta.progress.bytes)}` : ""}</p>}
       {idx && !meta.scanning && <p className="muted small" dir="auto">{L(`נסרק ${new Date(idx.at).toLocaleString("he-IL")} · ${Math.round(idx.ms / 1000)} שניות · ${idx.entries.toLocaleString()} פריטים`, `Scanned ${new Date(idx.at).toLocaleString()} · ${Math.round(idx.ms / 1000)} s · ${idx.entries.toLocaleString()} items`)}{idx.partial ? L(" · נעצר במגבלה, הגדלים לפחות כך", " · stopped at a limit, sizes are at least that") : ""}</p>}
       {msg && <p className="small" role="status" dir="auto">{msg}</p>}
-      {!idx && !meta.scanning && <p className="muted small">{L("עוד לא נסרק. הסריקה לוקחת כמה דקות ולא פוגעת בכלום (רק קוראת שמות וגדלים).", "Not scanned yet. The scan takes a few minutes and changes nothing (it only reads names and sizes).")}</p>}
+              {!idx && !meta.scanning && <p className="muted small">{L("עוד לא נסרק. הסריקה לוקחת כמה דקות ולא פוגעת בכלום (רק קוראת שמות וגדלים).", "Not scanned yet. The scan takes a few minutes and changes nothing (it only reads names and sizes).")}</p>}
+
+              {treemapRoots.length > 0 && (
+                <div className="stack">
+                  <div className="row">
+                    <strong className="grow">{L("מפת שימוש בדיסק", "Disk usage map")}</strong>
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={busy || actionable.length === 0}
+                      onClick={() => ask(actionable.map((r) => r.id), [])}
+                    >
+                      {busy
+                        ? L("מנקה…", "Cleaning…")
+                        : freedLive > 0
+                          ? L(`שוחררו ${size(freedLive)}`, `Freed ${size(freedLive)}`)
+                          : L(`פנה מקום (${size(chosenBytes)})`, `Reclaim space (${size(chosenBytes)})`)}
+                    </button>
+                  </div>
+                  <DiskTreemap
+                    roots={treemapRoots}
+                    onReclaim={(path) => ask([], [path])}
+                  />
+                </div>
+              )}
 
       {recs && (actionable.length > 0 || advice.length > 0) && (
         <div className="stack">
