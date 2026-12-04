@@ -41,6 +41,7 @@ import { readMedia, speechTools } from "../speech-tools.js";
 import { planGpus } from "../gpus.js";
 import { modelSize, nvidiaGpus } from "./build-engines.js";
 import { SideEngine, sideEngineOf, smallerBeside, translatorModelId } from "../side-engine.js";
+import { distillAsk, llamaOnDemand } from "../distill-model.js";
 import { parkChatFor, vramShort } from "../slot-park.js";
 import { type AgentTool } from "@kesher/agent";
 import { ComfyUIProvider } from "@kesher/providers";
@@ -239,6 +240,9 @@ export function buildConversations(p: ConversationParts): ConversationManager {
     smallModel: () => smallerBeside(sideEngineOf(registry, () => new SideEngine({ dir: paths.engines, binary: () => engine.status().binaryPath, ...(config.engines.llamaVersion ? { version: config.engines.llamaVersion } : {}), args: config.engines.llamaServerArgs, gpuPlan: async (modelPath) => planGpus(await nvidiaGpus(), config.engines.gpus, await modelSize(modelPath)), registry })).status(), engine.status().modelPath, fileSize),
     // The translator, when it is a GGUF file (Settings → Chats → Model team): loaded beside the main model.
     translatorModel: (pick: string) => translatorModelId(sideEngineOf(registry, () => new SideEngine({ dir: paths.engines, binary: () => engine.status().binaryPath, ...(config.engines.llamaVersion ? { version: config.engines.llamaVersion } : {}), args: config.engines.llamaServerArgs, gpuPlan: async (modelPath) => planGpus(await nvidiaGpus(), config.engines.gpus, await modelSize(modelPath)), registry })), pick),
+    // The distill layer's small model (agent distill.ts; Settings → Chats → Model team): a chosen GGUF file loaded
+    // only for the call, else the model already beside the main one. Not in a self-work worker (not its engine).
+    ...(worker ? {} : { distillAsk: distillAsk({ file: () => config.distill?.model, beside: () => sideEngineOf(registry, () => new SideEngine({ dir: paths.engines, binary: () => engine.status().binaryPath, ...(config.engines.llamaVersion ? { version: config.engines.llamaVersion } : {}), args: config.engines.llamaServerArgs, gpuPlan: async (modelPath) => planGpus(await nvidiaGpus(), config.engines.gpus, await modelSize(modelPath)), registry })).endpoint(), engine: () => llamaOnDemand({ dir: paths.engines, binary: () => engine.status().binaryPath, ...(config.engines.llamaVersion ? { version: config.engines.llamaVersion } : {}), args: config.engines.llamaServerArgs }) }) }),
     tor,
     faults,
     doctorState: async () => {

@@ -140,6 +140,8 @@ export interface ConversationDeps {
    * smaller than the main model; never loads one by itself.
    */
   smallModel?(): string | undefined;
+  /** The distill layer's small local model (distill-model.ts); undefined: none can be made here. */
+  distillAsk?: import("@kesher/agent").DistillAsk;
   /** An attached recording or video, read for the model: its transcript and a few frames (speech-tools.ts readMedia). */
   readMedia?(path: string): Promise<{ transcript: string; engine?: string; frames: Buffer[] }>;
   /** Tor, for pages that do not open directly (when installed). */

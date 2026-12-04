@@ -620,6 +620,7 @@ html, body { overflow-x: hidden; }
 .usage-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .usage-stats > div { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; border: 1px solid var(--border); border-radius: calc(14px * var(--r-scale, 1)); background: var(--panel); }
 .usage-stats .big { font-size: 26px; font-weight: 500; }
+.usage-stats > div > span { min-width: 0; overflow-wrap: anywhere; }
 .usage-stats .big.waste { color: var(--live); }
 .usage h2 { font-size: 16px; font-weight: 500; margin: 0 0 10px; }
 .hbars { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }

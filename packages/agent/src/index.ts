@@ -24,6 +24,7 @@ export { buildExecutableTool } from "./build.js";
 export * from "./context.js";
 export * from "./debate.js";
 export { DEFAULT_TOOL_CAP, TOOL_OUTPUT_TOOL } from "./budget.js";
+export { DISTILL_MIN_CHARS, RESTORE_TOOL, distillTotals, type DistillAsk, type DistillTotals } from "./distill.js";
 
 export { documentText, formatPages, readDocumentTool, type DocumentText } from "./documents.js";
 export { csvRows, docxHtml, openZip, pptxSlides, sheetText, xlsxSheets, type Sheet } from "./office.js";

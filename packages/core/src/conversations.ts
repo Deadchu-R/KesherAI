@@ -1062,6 +1062,12 @@ export class ConversationManager {
       toolCap: () => this.deps.config.toolCap,
       // Settings › Agents › "Hide old tool results" (agent projection.ts): lossless, off unless turned on.
       observationMasking: () => this.deps.config.observationMasking === true,
+      // Long command output shortened by a small local model (agent distill.ts); off unless turned on in the model team.
+      distill: () => {
+        const d = this.deps.config.distill;
+        const ask = this.deps.distillAsk;
+        return d?.on === true && ask ? { ask, ...(d.minChars ? { minChars: d.minChars } : {}) } : undefined;
+      },
       // Routing by meaning (tool-router.ts): the tools a message points at, and a note when what it needs is not installed.
       route: async (text, signal) => {
         const r = await this.router.route(text, this.sessions.get(id)?.toolNames() ?? [], this.deps.library.summary(id)?.toolsOff ?? [], !!toolSearch()?.length, signal);

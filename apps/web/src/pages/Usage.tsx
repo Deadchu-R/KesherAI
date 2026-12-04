@@ -16,6 +16,8 @@ interface UsageReport {
   helpers?: { runs: number; calls: number; inputTokens: number; outputTokens: number; cachedTokens: number; estimated: boolean; byRole: Record<string, { runs: number; tokens: number }>; byModel: Record<string, number> };
   /** Each model's prompt-cache hits over the last day: prompt tokens and those read from the cache (older servers leave it out). */
   cacheByModel?: Record<string, { input: number; cached: number }>;
+  /** Long command output shortened by the small local model (agent distill.ts; older servers leave it out). */
+  distill?: { distilled: number; passed: number; restored: number; savedChars: number };
 }
 
 interface Profile {
@@ -79,6 +81,7 @@ export function UsagePage() {
       {Object.keys(u?.cacheByModel ?? {}).length > 0 && <CacheCard byModel={u!.cacheByModel!} />}
 
       {!!u?.helpers?.runs && <HelperUsageCard h={u.helpers} />}
+      {!!u?.distill && u.distill.distilled + u.distill.passed > 0 && <DistillCard d={u.distill} />}
 
       {Object.keys(u?.byDay ?? {}).length > 0 && <UsageHeatmap byDay={u!.byDay} />}
 
@@ -246,6 +249,29 @@ function HelperUsageCard({ h }: { h: NonNullable<UsageReport["helpers"]> }) {
       <ul className="hbars">{roles.map(([k, r]) => bar(`r-${k}`, roleName[k] ? L(roleName[k][0], roleName[k][1]) : k, r.tokens, ` · ${r.runs}×`))}</ul>
       <h3 className="small">{L("לפי מודל", "By model")}</h3>
       <ul className="hbars">{models.map(([m, n]) => bar(`m-${m}`, m, n))}</ul>
+    </section>
+  );
+}
+
+/**
+ * The distill layer's measure (agent distill.ts): tokens the agent's model did not read because a small local model
+ * shortened long command output, and how often the agent opened the original again (a high share means the short
+ * answers miss what it needs, so the setting should stay off).
+ *
+ * @param p.d - The totals from `GET /api/usage`.
+ */
+function DistillCard({ d }: { d: NonNullable<UsageReport["distill"]> }) {
+  const restorePct = d.distilled ? Math.round((d.restored / d.distilled) * 100) : 0;
+  return (
+    <section className="card usage-distill">
+      <h2>{L("קיצור פלט פקודות (מודל מקומי)", "Command output shortened (local model)")}</h2>
+      <div className="usage-stats">
+        <div><span className="big">{tokens(Math.round(d.savedChars / 4))}</span><span className="muted small">{L("טוקנים שנחסכו (בערך)", "tokens saved (about)")}</span></div>
+        <div><span className="big">{d.distilled}</span><span className="muted small">{L("פלטים שקוצרו", "outputs shortened")}</span></div>
+        <div><span className={restorePct > 20 ? "big waste" : "big"}>{restorePct}%</span><span className="muted small">{L(`נפתחו שוב במלואם (${d.restored})`, `opened again in full (${d.restored})`)}</span></div>
+        <div><span className="big">{d.passed}</span><span className="muted small">{L("עברו בלי שינוי (אין מודל או קיצור חלש)", "passed unchanged (no model or a weak summary)")}</span></div>
+      </div>
+      <p className="muted small">{L("פתיחה חוזרת של המקור היא סימן שהקיצור החסיר משהו. אם האחוז גבוה, כדאי לכבות את ההגדרה (הגדרות › צ'אטים › צוות המודלים).", "Opening the original again is a sign the short version missed something. If the share is high, turn the setting off (Settings › Chats › Model team).")}</p>
     </section>
   );
 }

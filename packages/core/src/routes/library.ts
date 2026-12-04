@@ -6,7 +6,7 @@ import { HELPER_RULE } from "../delegate.js";
 import { activeGrants, GRANT_CHOICES, grantFor, withGrant, type GrantChoice } from "../approval-grants.js";
 import { mkdir, stat, writeFile } from "node:fs/promises";
 import { createReadStream, existsSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve as resolvePath, sep as pathSep } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { AgentEvent, ConversationKind, PermissionMode, Project, Teammate, ThinkingLevel } from "@kesher/shared";
 import { THINKING_LEVELS } from "@kesher/shared";
@@ -987,9 +987,9 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   });
   // The model team (design ModelTeam): which model translates an answer written in another language than the user's.
   // Also the token budget's per-turn tool cap (budget.ts in the agent package) and model size per turn.
-  const team = () => ({ translator: s.config.translator ?? "main", toolCap: s.config.toolCap ?? DEFAULT_TOOL_CAP, smallTurns: s.config.smallTurns !== false, shortAnswers: s.config.shortAnswers !== false, shortAnswerLines: s.config.shortAnswerLines ?? 25, stopOnLowMemory: s.config.stopOnLowMemory !== false, runGuardAdvise: s.config.chat?.runGuardAdvise !== false });
+  const team = () => ({ translator: s.config.translator ?? "main", toolCap: s.config.toolCap ?? DEFAULT_TOOL_CAP, smallTurns: s.config.smallTurns !== false, shortAnswers: s.config.shortAnswers !== false, shortAnswerLines: s.config.shortAnswerLines ?? 25, stopOnLowMemory: s.config.stopOnLowMemory !== false, runGuardAdvise: s.config.chat?.runGuardAdvise !== false, distill: s.config.distill?.on === true, distillModel: s.config.distill?.model ?? "" });
   app.get("/api/model-team", async () => team());
-  app.put<{ Body: { translator?: string; toolCap?: number; smallTurns?: boolean; shortAnswers?: boolean; shortAnswerLines?: number; stopOnLowMemory?: boolean; runGuardAdvise?: boolean } }>("/api/model-team", async (req, reply) => {
+  app.put<{ Body: { translator?: string; toolCap?: number; smallTurns?: boolean; shortAnswers?: boolean; shortAnswerLines?: number; stopOnLowMemory?: boolean; runGuardAdvise?: boolean; distill?: boolean; distillModel?: string } }>("/api/model-team", async (req, reply) => {
     if (req.body?.translator !== undefined) {
       const t = String(req.body.translator).trim();
       if (!t || t.length > 300) return reply.code(400).send({ error: "Choose a translator." });
@@ -1003,6 +1003,17 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     if (typeof req.body?.smallTurns === "boolean") s.config.smallTurns = req.body.smallTurns;
     if (typeof req.body?.shortAnswers === "boolean") s.config.shortAnswers = req.body.shortAnswers;
     if (typeof req.body?.stopOnLowMemory === "boolean") s.config.stopOnLowMemory = req.body.stopOnLowMemory;
+    if (typeof req.body?.distill === "boolean") s.config.distill = { ...s.config.distill, on: req.body.distill };
+    if (req.body?.distillModel !== undefined) {
+      // "" = the model beside the main one; otherwise a GGUF file on this computer (loaded only for the call).
+      const m = String(req.body.distillModel).trim();
+      // Only a model in KesherAI's models folder or a folder the user added for models (never any path sent in).
+      const inModels = (f: string) => [s.paths.models, ...s.config.modelFolders.map((x) => x.folder)].some((d) => resolvePath(f).startsWith(resolvePath(d) + pathSep));
+      if (m && (m.length > 1000 || !/\.gguf$/i.test(m) || !inModels(m) || !existsSync(m))) return reply.code(400).send({ error: "Choose a downloaded GGUF model." });
+      const { model: _old, ...rest } = s.config.distill ?? {};
+      void _old;
+      s.config.distill = m ? { ...rest, model: m } : rest;
+    }
     if (typeof req.body?.runGuardAdvise === "boolean") s.config.chat = { ...s.config.chat, runGuardAdvise: req.body.runGuardAdvise };
     if (req.body?.shortAnswerLines !== undefined) {
       const n = Number(req.body.shortAnswerLines);

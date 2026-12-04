@@ -142,7 +142,9 @@ export function pruneToolOutputs(messages: readonly AgentMessage[], opts: { keep
   let prunedChars = 0;
   let superseded = 0;
   const ids: string[] = [];
-  const out = messages.map((m, i) => {
+  const out = messages.map((x, i) => {
+    // A distilled output's original (distill.ts) is never sent to a model.
+    const m = x.original === undefined ? x : withoutOriginal(x);
     if (i === lastTool || m.role !== "tool" || !m.toolCallId || opts.pinned?.has(m.toolCallId)) return m;
     const stalePath = stale.get(m.toolCallId);
     if (stalePath !== undefined) {
@@ -172,6 +174,13 @@ export function pruneToolOutputs(messages: readonly AgentMessage[], opts: { keep
     return { ...rest, content };
   });
   return { messages: out, prunedChars: Math.max(0, prunedChars), ids, superseded };
+}
+
+/** @returns The message without its distilled original. */
+function withoutOriginal(m: AgentMessage): AgentMessage {
+  const { original: _drop, ...rest } = m;
+  void _drop;
+  return rest;
 }
 
 /**

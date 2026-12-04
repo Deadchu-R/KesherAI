@@ -115,6 +115,11 @@ export interface AgentMessage {
   toolName?: string;
   /** Pictures the model should see (e.g. a screenshot a tool took), base64. Only models with vision use them. */
   images?: Array<{ mimeType: string; data: string }>;
+  /**
+   * For a `tool` message the local model shortened (agent distill.ts): the full output, kept for `full_output`.
+   * Never sent to a model.
+   */
+  original?: string;
 }
 
 /** A tool as offered to a model. */
@@ -486,6 +491,12 @@ export type AgentEvent = EventBase &
      * pruned to its summary line (packages/agent/src/budget.ts).
      */
     | { type: "tool_pin"; callId: string; pinned: boolean }
+    /**
+     * Long command output and the small local model (agent distill.ts): `distilled` (given in short), `passed` (asked,
+     * but sent unchanged: no model or a low-quality answer, `why`), `restored` (the agent opened the original again).
+     * `chars` is the original's length, `kept` what the model read.
+     */
+    | { type: "distill"; callId: string; step: "distilled" | "passed" | "restored"; tool: string; chars: number; kept: number; why?: string }
     /** A saved state of the project folder, taken before the next message (coding sessions). */
     | { type: "checkpoint"; id: string; files: number }
     | {

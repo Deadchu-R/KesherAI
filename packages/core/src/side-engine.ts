@@ -66,6 +66,12 @@ export class SideEngine {
     return e ? engineAsk({ baseUrl: () => e.baseUrl, apiKey: e.apiKey, ready: () => e.status().running && !!e.status().modelPath }) : undefined;
   }
 
+  /** @returns Its server while a model is loaded (the distill layer calls it directly), else undefined. */
+  endpoint(): { baseUrl: string; apiKey: string } | undefined {
+    const e = this.engine;
+    return e && e.status().running && e.status().modelPath ? { baseUrl: e.baseUrl, apiKey: e.apiKey } : undefined;
+  }
+
   /** Unloads it (frees its memory) and stops offering it. */
   async stop(): Promise<void> {
     this.deps.registry.remove(SIDE_PROVIDER);

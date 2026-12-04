@@ -37,6 +37,7 @@ Measured parts: caching numbers and research count/cost. The rest are stated ass
 - 2026-11-22 KesherAI: llama.cpp host-RAM prompt cache 20 GB (`--cache-ram`, `--cache-idle-slots`) on 64 GB computers; measured: pending (engine log prompt time / `promptTps` when returning to a chat)
 - 2026-11-23 KesherAI: thinking off for short helper calls (router, inline code, translator, titles): fewer local tokens and no empty answers
 - 2026-11-23 ComfyUI flow smoke runs through KesherAI (one call, a ✓ back) instead of Claude driving ComfyUI on screen
+- 2026-12-04 KesherAI: long command/test/build output (over 3000 characters) shortened by a small local model for the agent's goal, the original one `full_output` call away (r-20261203-66). Off by default; no measured numbers yet (the local model has not run it on the PC), so nothing goes in the charts until the Usage page card has real numbers.
 
 ## Not counted as savings
 - OpenCode Go and other paid plans (Roee, 23.11): moving work to a service he pays for is not a token saving, so it stays out of the deck and the charts.

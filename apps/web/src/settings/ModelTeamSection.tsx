@@ -19,20 +19,30 @@ export function ModelTeamSection() {
   const [shortAnswers, setShortAnswers] = useState(true);
   const [stopOnLow, setStopOnLow] = useState(true);
   const [guardAdvise, setGuardAdvise] = useState(true);
+  // Long command output shortened by a small local model (agent distill.ts): off by default; "" = the model beside.
+  const [distill, setDistill] = useState(false);
+  const [distillModel, setDistillModel] = useState("");
+  const [ggufs, setGgufs] = useState<Array<{ path: string; name: string }>>([]);
   const [models, setModels] = useState<Model[]>([]);
   // Downloaded translation models (TranslateGemma…): chosen by file, loaded beside the main model when needed.
   const [files, setFiles] = useState<Array<{ path: string; name: string }>>([]);
   useEffect(() => {
-    void api<{ translator: string; toolCap?: number; smallTurns?: boolean; shortAnswers?: boolean; stopOnLowMemory?: boolean; runGuardAdvise?: boolean }>("/api/model-team").then((r) => {
+    void api<{ translator: string; toolCap?: number; smallTurns?: boolean; shortAnswers?: boolean; stopOnLowMemory?: boolean; runGuardAdvise?: boolean; distill?: boolean; distillModel?: string }>("/api/model-team").then((r) => {
       setTranslator(r.translator);
       if (r.toolCap) setToolCap(r.toolCap);
       setSmallTurns(r.smallTurns !== false);
       setShortAnswers(r.shortAnswers !== false);
       setStopOnLow(r.stopOnLowMemory !== false);
       setGuardAdvise(r.runGuardAdvise !== false);
+      setDistill(r.distill === true);
+      setDistillModel(r.distillModel ?? "");
     }, () => undefined);
     void api<{ models: Model[] }>("/api/models").then((r) => setModels(r.models.filter((m) => (m.category ?? "chat") === "chat")), () => undefined);
-    void api<Array<{ path: string; name: string; gguf?: boolean; source?: string }>>("/api/models/local").then((r) => setFiles(r.filter((m) => m.gguf && m.source === "KesherAI" && /translat/i.test(m.name)).map((m) => ({ path: m.path, name: m.name.split(/[\\/]/).pop()!.replace(/\.gguf$/i, "") }))), () => undefined);
+    void api<Array<{ path: string; name: string; gguf?: boolean; source?: string }>>("/api/models/local").then((r) => {
+      const short = (m: { path: string; name: string }) => ({ path: m.path, name: m.name.split(/[\\/]/).pop()!.replace(/\.gguf$/i, "") });
+      setFiles(r.filter((m) => m.gguf && m.source === "KesherAI" && /translat/i.test(m.name)).map(short));
+      setGgufs(r.filter((m) => m.gguf).map(short));
+    }, () => undefined);
   }, []);
   if (translator === null) return null;
   const save = (v: string) => {
@@ -50,6 +60,11 @@ export function ModelTeamSection() {
   const saveGuard = (on: boolean) => {
     setGuardAdvise(on);
     void api("/api/model-team", { method: "PUT", body: { runGuardAdvise: on } }).catch((e: Error) => toast(e.message));
+  };
+  const saveDistill = (body: { distill?: boolean; distillModel?: string }) => {
+    if (body.distill !== undefined) setDistill(body.distill);
+    if (body.distillModel !== undefined) setDistillModel(body.distillModel);
+    void api("/api/model-team", { method: "PUT", body }).catch((e: Error) => toast(e.message));
   };
   const saveStopOnLow = (on: boolean) => {
     setStopOnLow(on);
@@ -95,6 +110,20 @@ export function ModelTeamSection() {
         <span className="grow">🧠 {L("לעצור פקודות ברקע כשהזיכרון נגמר", "Stop background commands when memory runs low")}</span>
       </label>
       <p className="muted small">{L("כשהמחשב כמעט בלי זיכרון פנוי, הפקודה החדשה ביותר שרצה ברקע נעצרת ראשונה, והצ'אט והטלפון מקבלים הודעה.", "When the computer is almost out of free memory, the newest background command is stopped first, and the chat and the phone are told.")}</p>
+      <label className="row">
+        <input type="checkbox" checked={distill} onChange={(e) => saveDistill({ distill: e.target.checked })} />
+        <span className="grow" dir="auto">🗜️ {L("לקצר פלט ארוך של פקודות במודל מקומי קטן", "Shorten long command output with a small local model")}</span>
+      </label>
+      <p className="muted small" dir="auto">{L("פלט של פקודה, בדיקות או בנייה מעל 3000 תווים נשלח עם המטרה שלך למודל קטן, והסוכן מקבל רק את השגיאות, הקבצים, המספרים ושורת הסיום. המקור המלא נשמר והסוכן יכול לפתוח אותו. שגיאות אבטחה, מפתחות ופלט שביקשת במלואו לא מקוצרים, ובלי מודל הפלט עובר כמו שהוא. המדידה בדף השימוש.", "Command, test or build output over 3000 characters goes with your goal to a small model, and the agent gets only the errors, files, numbers and the last line. The full original is kept and the agent can open it. Security errors, keys and output you asked for in full are never shortened; with no model the output passes unchanged. The measure is on the Usage page.")}</p>
+      {distill && (
+        <label className="row">
+          <span className="grow" dir="auto">{L("המודל המקצר", "Shortening model")}</span>
+          <select value={distillModel} onChange={(e) => saveDistill({ distillModel: e.target.value })} style={{ maxWidth: "60%", minWidth: 0 }}>
+            <option value="">{L("המודל שטעון ליד הראשי", "The model beside the main one")}</option>
+            {ggufs.map((f) => <option key={f.path} value={f.path}>{f.name} ({L("נטען רק לקריאה", "loaded only for the call")})</option>)}
+          </select>
+        </label>
+      )}
       <label className="row">
         <input type="checkbox" checked={guardAdvise} onChange={(e) => saveGuard(e.target.checked)} />
         <span className="grow" dir="auto">🧭 {L("להגיד כשנראה שהסוכן תקוע", "Say when the agent may be stuck")}</span>

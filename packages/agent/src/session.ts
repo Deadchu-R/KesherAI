@@ -24,7 +24,8 @@ import type { Reviewer } from "./reviewer.js";
 import { CHARS_PER_TOKEN, SUMMARY_PROMPT, cutPoint, shortenOldToolOutputs, sizeOf, transcript } from "./context.js";
 import { DEDUPED_MARK, MASKED_MARK, projectProviderHistory } from "./projection.js";
 import { SAY_ONLY_NUDGE, cleanSaid, SAY_FIRST_STEPS_NUDGE, STEPS_NOTE, TURN_SHAPE_PROMPT, asksManySteps, finishFollowUp, needsSayFirst, shapeFollowUp, silentToolStart } from "./turn-shape.js";
-import { DEFAULT_TOOL_CAP, OPEN_CHARS, PRUNED_MARK, SUPERSEDED_MARK, TOOL_OUTPUT_TOOL, capTools, openToolOutput, pinnedBefore, pinnedOutputs, pruneToolOutputs } from "./budget.js";
+import { DISTILLED_MARK, RESTORE_TOOL, distillOutput, openOriginal, type DistillAsk } from "./distill.js";
+import { DEFAULT_TOOL_CAP, OPEN_CHARS, PRUNED_MARK, SUPERSEDED_MARK, TOOL_OUTPUT_TOOL, capTools, isTurnStart, openToolOutput, pinnedBefore, pinnedOutputs, pruneToolOutputs } from "./budget.js";
 import { ASK_USER_TOOL, TODO_TOOL, offersTodo, todoSpec, makeDiff, undoHunk, PRESENT_PLAN_TOOL, REQUEST_ACCESS_TOOL, askUserSpec, presentPlanSpec, requestAccessSpec, truncate, type AgentTool, type GateResult, type ToolContext } from "./tools.js";
 
 import { splitPrompt } from "./prompt.js";
@@ -194,6 +195,11 @@ export interface AgentSessionOptions {
    * unset = off. Lossless for tool results: every masked or deduplicated one is opened again with `tool_output`.
    */
   observationMasking?: () => boolean;
+  /**
+   * Query-aware compression of long command output (distill.ts): the small local model and the threshold, read for
+   * each tool result; undefined = off (the default until the measure shows no harm).
+   */
+  distill?: () => { ask: DistillAsk; minChars?: number } | undefined;
   modelId: string;
   model: ModelTurn;
   /** Set for a conversation run by an outside agent: `model` and the tools are then not used. */
@@ -323,6 +329,13 @@ const toolOutputSpec: ToolSpec = {
   name: TOOL_OUTPUT_TOOL,
   description: `Opens the full output of an earlier tool call that is shown to you as a "${PRUNED_MARK} <id>]", "${MASKED_MARK} …]" or "${DEDUPED_MARK} …]" line. Use it only when you need that output's details again; at most ${OPEN_CHARS} characters at a time.`,
   inputSchema: { type: "object", properties: { id: { type: "string", description: "The id from the line." }, from: { type: "number", description: "The first character, for the rest of a long output (default 0)." } }, required: ["id"] },
+};
+
+/** Gives back a distilled output's exact original (distill.ts). */
+const restoreSpec: ToolSpec = {
+  name: RESTORE_TOOL,
+  description: `Gives back the exact original of a tool output shown to you as a "${DISTILLED_MARK} <id>: …]" line (it was shortened by a local model). Use it when the short version lacks a detail you need: grep for lines, tail_lines for the end, or from for the next part; at most ${OPEN_CHARS} characters at a time.`,
+  inputSchema: { type: "object", properties: { id: { type: "string", description: "The id from the line." }, grep: { type: "string", description: "Only lines matching this pattern." }, tail_lines: { type: "number", description: "Only the last this many lines." }, from: { type: "number", description: "The first character (default 0)." } }, required: ["id"] },
 };
 
 /**
@@ -597,6 +610,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     this.id = opts.id;
     this.modelId = opts.modelId;
     this.observationMasking = opts.observationMasking;
+    this.distill = opts.distill;
     this.model = opts.model;
     if (opts.external) this.external = opts.external;
     this.mode = opts.mode;
@@ -1261,6 +1275,26 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     return this.observationMasking?.() === true;
   }
 
+  /** The distill layer's model (AgentSessionOptions.distill); off when unset. */
+  private readonly distill?: AgentSessionOptions["distill"];
+
+  /**
+   * One tool result through the distill layer (distill.ts): the short answer when the setting is on and the small
+   * model gave a good one, else the output unchanged. Records a `distill` event whenever the model was asked.
+   *
+   * @param call - The tool call.
+   * @param output - Its full output.
+   * @param signal - Stops the model call.
+   */
+  private async distilled(call: ToolCall, output: string, signal: AbortSignal): Promise<string> {
+    const d = this.distill?.();
+    if (!d) return output;
+    const goal = this.messages.findLast((m) => isTurnStart(m))?.content ?? "";
+    const r = await distillOutput({ id: call.id, tool: call.name, args: call.arguments, output, goal, ask: d.ask, ...(d.minChars ? { minChars: d.minChars } : {}), signal });
+    if (r.step) this.push({ type: "distill", callId: call.id, step: r.step, tool: call.name, chars: output.length, kept: r.content.length, ...(r.reason ? { why: r.reason } : {}) });
+    return r.content;
+  }
+
   /** Characters the last fitted prompt left out (pruned tool outputs), for the usage event. */
   private lastPrunedChars = 0;
 
@@ -1654,7 +1688,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     // The tools every chat sends come first and never move (the chat template puts them right after the system turn,
     // so they are part of the prompt cache's start); what depends on this chat or message comes after them.
     const always = [askUserSpec, requestAccessSpec];
-    const extra = [...todo, ...(this.mode === "plan" ? [presentPlanSpec] : []), ...(this.pruned().ids.length || (this.masking() && this.messages.some((m) => m.role === "tool")) ? [toolOutputSpec] : [])];
+    const extra = [...todo, ...(this.mode === "plan" ? [presentPlanSpec] : []), ...(this.pruned().ids.length || (this.masking() && this.messages.some((m) => m.role === "tool")) ? [toolOutputSpec] : []), ...(this.messages.some((m) => m.original !== undefined) ? [restoreSpec] : [])];
     if (!core?.length) return [...always, ...all, ...extra];
     // Tool search: the core tools and the ones loaded so far in full; the rest by name only. Loaded tools come after
     // the core ones, so loading one changes only the end of the list.
@@ -1992,7 +2026,9 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
         }
         for (const [i, call] of result.toolCalls.entries()) {
           this.pendingImages = undefined;
-          const output = outputs ? outputs[i]! : await this.execute(call, abort.signal);
+          const raw = outputs ? outputs[i]! : await this.execute(call, abort.signal);
+          // Long command output goes to the small local model first, when the setting is on (distill.ts).
+          const output = await this.distilled(call, raw, abort.signal);
           const images = this.pendingImages as Array<{ mimeType: string; data: string }> | undefined;
           if (images) {
             // Screenshots are big: only the newest one stays in the conversation.
@@ -2000,7 +2036,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
           }
           // While the `todo` list has open steps, its short state ends each tool result (recitation for small models).
           const open = call.name !== TODO_TOOL && this.shortAnswers?.() ? todoOpenLine(latestTodo(this.events)) : undefined;
-          this.messages.push({ role: "tool", toolCallId: call.id, toolName: call.name, content: open ? `${output}\n\n${open}` : output, ...(images ? { images } : {}) });
+          this.messages.push({ role: "tool", toolCallId: call.id, toolName: call.name, content: open ? `${output}\n\n${open}` : output, ...(images ? { images } : {}), ...(output !== raw ? { original: raw } : {}) });
           // The loop guard (from Microsoft's TokenEconomizer): the same step failing the same way three times gets one
           // note to stop and change course, instead of the model trying it again (small local models do).
           const key = failureKey(call.name, output);
@@ -2260,6 +2296,21 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     };
     if (typeof call.arguments._invalidJson === "string") return fail("Your tool arguments were not valid JSON. Send them again as a JSON object.");
 
+    if (call.name === RESTORE_TOOL) {
+      try {
+        const id = String(call.arguments.id ?? "").trim();
+        const output = openOriginal(this.messages, id, { from: Number(call.arguments.from ?? 0), tail_lines: Number(call.arguments.tail_lines ?? 0), ...(typeof call.arguments.grep === "string" && call.arguments.grep ? { grep: call.arguments.grep } : {}) });
+        this.push({ type: "tool_result", callId: call.id, name: call.name, ok: true, output: truncate(output) });
+        // The measure counts each distilled output opened again once (a sign the short answer missed something).
+        if (!this.events.some((e) => e.type === "distill" && e.step === "restored" && e.callId === id)) {
+          const m = this.messages.find((x) => x.toolCallId === id);
+          this.push({ type: "distill", callId: id, step: "restored", tool: m?.toolName ?? "", chars: m?.original?.length ?? 0, kept: m?.content.length ?? 0 });
+        }
+        return output;
+      } catch (err) {
+        return fail((err as Error).message);
+      }
+    }
     if (call.name === TOOL_OUTPUT_TOOL) {
       try {
         const output = openToolOutput(this.messages, String(call.arguments.id ?? "").trim(), Number(call.arguments.from ?? 0));

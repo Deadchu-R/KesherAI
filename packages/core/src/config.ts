@@ -455,6 +455,12 @@ export const KesherConfigSchema = z.object({
    * deduplicated and older tool results are hidden from the model, each restorable with `tool_output`. Off unless true.
    */
   observationMasking: z.boolean().optional(),
+  /**
+   * Query-aware compression of long command output (agent distill.ts): `on` (off unless true, until the measure on
+   * the usage page shows no harm), `model` (a GGUF file loaded only for the call; unset: the model beside the main
+   * one), `minChars` (the threshold, default 3000).
+   */
+  distill: z.object({ on: z.boolean().optional(), model: z.string().max(1000).optional(), minChars: z.number().int().min(1000).max(100_000).optional() }).optional(),
   /** Background commands are stopped (newest first) when the computer runs low on memory (background-commands.ts). On unless false. */
   stopOnLowMemory: z.boolean().optional(),
   /**

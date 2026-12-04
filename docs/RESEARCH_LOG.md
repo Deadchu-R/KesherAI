@@ -5272,3 +5272,25 @@ Gemini research (read by KesherAI 30.11) on why the 29.11 PC run (new project, R
 6. Language and weight: all Node (no new process besides Unity) + one C# editor script; the gain is fewer model turns (target < 8 min, < 25 calls); measure on the PC first: create time, warm-editor boot, refresh→ready latency.
 **Tasks:** E1 ✅ `unity_create_project` (unity-hub.ts, unity-fast.ts); E2 ✅ KesherLink.cs + unity-link.ts + `unity_wait_ready`; E3 ✅ project folder granted to the chat (write_file into Assets/) + `unity_build_and_preview`; E4 ✅ `unity_add_package`; E5 ⬜ re-run the 29.11 task on the PC and compare.
 Stopped at: done (E5 waits for the PC).
+
+## 2026-12-04 — r-20261203-66: query-aware compression of long command output (distill)
+- samuelfaj/distill: pipes a command's output with a question to a small model; today it has grown into a full agent
+  harness with a "utility model" tier for extraction, summaries and compression. Take: the question (the agent's goal)
+  goes with the output; the small model answers only what the goal needs. Leave: the harness.
+- dshakes/distil: a digest is served only when it passes checks; originals stay in a local store and `distil_expand`
+  returns the exact bytes; retention is measured as facts visible vs recoverable; with no passing check, full context.
+  Take: the restore tool, the "pass unchanged" fallback and measuring restores. Leave: the gateway and statistics.
+- Built: agent `distill.ts` (threshold 3000 chars; run_command, check_code, build_executable; never security output,
+  secrets, or output asked for in full; checks: no invented paths, at least one error line verbatim, under 50% of the
+  original; the exit line always appended), `full_output` (grep / tail_lines / from, like command_output), `distill`
+  events, core `distill-model.ts` (a GGUF loaded only for the call and stopped right after, or the model already beside
+  the main one), Settings → Chats → Model team (off by default), Usage page card (tokens saved, restore share).
+- Small model for Hebrew + English: command output is English, only the goal may be Hebrew, so the model must read
+  Hebrew, not write it. Candidates: Gemma 3 1B / Gemma 3n E2B (multilingual, Hebrew in training) and Qwen3 1.7B
+  (119 languages, thinking switched off with enable_thinking=false). Measure first: restore share and wrong-path
+  rejections per model on real build/test logs.
+- Language and weight: the logic is plain TypeScript in the agent (no cost); the model runs in llama.cpp (C++, the
+  fastest local runtime on every platform, CUDA/Metal/Vulkan/CPU); one slot, no thinking, max 700 tokens.
+- Tasks: (1) turn it on for a week on the PC with Gemma 3 1B and read the Usage card; (2) if the restore share is
+  under ~10%, make it on by default; (3) compare Qwen3 1.7B; (4) register the Usage page as a chat surface.
+- Stopped at: built and unit-tested with a fake model; not yet measured on the PC.

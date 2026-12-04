@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import { distillTotals } from "@kesher/agent";
 import { cacheByModel, emptyHelperUsage, helperUsage, requestStats, type CacheByModel } from "../coach.js";
 import { modelTurnFor } from "../conversations.js";
 import type { KesherServices } from "../services.js";
@@ -49,11 +50,15 @@ export async function coachRoutes(app: FastifyInstance, s: KesherServices): Prom
     // Each model's prompt-cache hits over the last day (calls whose engine reported its cache).
     const since = new Date(Date.now() - 24 * 3600_000).toISOString();
     const cache: CacheByModel = {};
+    // Long command output shortened by the small local model (agent distill.ts): what it saved and how often the agent
+    // had to open the original again (a sign the short answer hurt).
+    const distill = distillTotals([]);
     for (const summary of s.library.listConversations()) {
       const c = await s.library.getConversation(summary.id);
       if (!c) continue;
       helperUsage(c.events, helpers);
       cacheByModel(c.events, since, cache);
+      distillTotals(c.events, distill);
       const stats = requestStats(c.events);
       const days = c.events.filter((e) => e.type === "user").map((e) => e.at.slice(0, 10));
       stats.forEach((r, i) => {
@@ -72,7 +77,7 @@ export async function coachRoutes(app: FastifyInstance, s: KesherServices): Prom
       });
     }
     costly.sort((a, b) => b.tokens - a.tokens);
-    return { totals, byModel, byDay, costly: costly.slice(0, 10), helpers, cacheByModel: cache };
+    return { totals, byModel, byDay, costly: costly.slice(0, 10), helpers, cacheByModel: cache, distill };
   });
 
   /** What the coach has learned about how the user works. */
