@@ -22,6 +22,7 @@ import { VERSE_NOTE, uefnTools } from "./uefn-tools.js";
 import { existsSync } from "node:fs";
 import { gameFindTool } from "./game-index.js";
 import { WORKSPACE_NOTE, gameWorkspaceTool } from "./game-workspace-tool.js";
+import { MATERIAL_GRAPH_NOTE, loadMaterialDoc, materialGraphTool } from "./material-graph-tool.js";
 import { findGameProjects } from "./game-projects.js";
 import { homedir } from "node:os";
 import type { GameCheckpoints, GameEngine } from "./game-checkpoints.js";
@@ -101,6 +102,12 @@ export function gameTools(p: { deps: ConversationDeps; id?: string; unityInChat:
     () => deps.unity?.activeProject ?? (p.unreal.project && deps.unreal?.projectFile ? dirname(deps.unreal.projectFile) : p.unreal.project),
   ));
   notes.push(WORKSPACE_NOTE);
+  // The 3D editor's node material graph as a chat tool (only while that plugin is active).
+  const matDoc = deps.plugins.fileOf("model-editor", "ui/material-doc.js");
+  if (matDoc) {
+    tools.push(materialGraphTool({ load: () => loadMaterialDoc(matDoc), dir: join(deps.outputsDir, id ?? "chat", "material-graphs"), unityProject: () => deps.unity?.activeProject }));
+    notes.push(MATERIAL_GRAPH_NOTE);
+  }
   // Minecraft and Roblox projects (two small tools, one line).
   tools.push(...modTools(join(deps.outputsDir, "..", "engines")));
   notes.push(MOD_NOTE);
