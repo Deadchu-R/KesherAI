@@ -217,6 +217,7 @@ GitHub: KesherAI signed in through Git Credential Manager (Deadchu-R, 30.11 18:0
 - 04.12 models helper: model harness has 20 JSON checks and a video-memory spill verdict (model-harness.ts); the pre-load badge and spill warning were already built (RatingBadge, FitPreview).
 - 04.12 models helper: packages/agent role-report.ts (typed RoleReport contract) and fanout.ts (fanoutSynthesize); code and tests only, not wired into the chat yet.
 - 04.12 models helper: team check critic: `debate.model` "auto" (loaded local model of another family) + evidence hook; card row "Who checks the answer"; board ModelTeamCheck JSON updated, not rendered.
+- 04.12 models helper: page-warm.ts reads the next GGUF into the OS cache while AutoModel.load swaps models; WORK_LIST lines for cooldown hand-over and auto-route were stale (already built).
 
 ## History (summary)
 - 21–22.11: research tasks in the inbox, phone approvals and background recording, Open mind, web search fallbacks, translator, engine plugins, hub tasks (0.6.421–0.6.435).

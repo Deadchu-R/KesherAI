@@ -8,6 +8,7 @@ import type { ModelInfo } from "@kesher/shared";
 import type { ProviderRegistry } from "@kesher/providers";
 import type { HelperEngine } from "./chat-helpers.js";
 import { pickCriticModel } from "@kesher/agent";
+import { warmFile } from "./page-warm.js";
 import { engineIdOf, loadSeconds, shortModelName } from "./helper-model.js";
 import { SIDE_PROVIDER } from "./side-engine.js";
 import type { AskJson } from "./tool-router.js";
@@ -177,7 +178,10 @@ export class AutoModel {
     const engine = this.deps.engine();
     if (!engine) throw new Error("No built-in engine.");
     const at = Date.now();
-    const id = await engine.loadMain(path, { kind: "chat", chats: [chatTitle] });
+    // While the engine unloads the old model, the next file is read into the OS cache (page-warm.ts); stopped at once when the load is done.
+    const warm = new AbortController();
+    void warmFile(path, { signal: warm.signal }).catch(() => undefined);
+    const id = await engine.loadMain(path, { kind: "chat", chats: [chatTitle] }).finally(() => warm.abort());
     this.measured.set(path, Math.max(3, Math.round((Date.now() - at) / 1000)));
     this.listing = undefined;
     return id;
