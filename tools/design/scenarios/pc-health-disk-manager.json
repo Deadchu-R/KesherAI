@@ -4,7 +4,7 @@
   "boards": [
     {
       "id": "PcHealthDiskManager",
-      "title": "המחשב: מנהל הדיסק — כל הכונן במקום אחד, מה בטוח לנקות ולמה (בטוח / לבדיקה / לא נוגעים), מה גדל הכי מהר השבוע, עיון בכל תיקייה, קבצים כפולים בתיקייה שבוחרים, ניקוי אוטומטי כשהכונן כמעט מלא (כבוי כברירת מחדל), \"מה זה?\" לתיקייה לא מוכרת (המודל המקומי, רק תיאור אנונימי), WSL מוגן, החזרה",
+      "title": "המחשב: מנהל הדיסק — כל הכונן במקום אחד: מה בטוח לנקות, מה גדל הכי מהר, קבצים כפולים, ניקוי אוטומטי (כבוי כברירת מחדל) ו\"מה זה?\"",
       "titleEn": "PC Health: disk manager — whole drive in one place, what is safe to clean and why (safe / check / never), fastest growing folders this week, browse any folder, duplicate files in a chosen folder, automatic cleaning when nearly full (off by default), \"What is this?\" for an unknown folder (local model, anonymised description only), WSL protected, undo",
       "route": "#/health",
       "viewports": [
