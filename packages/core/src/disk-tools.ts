@@ -12,6 +12,7 @@
 import type { AgentTool } from "@kesher/agent";
 import { browse, type DiskIndex } from "./disk-index.js";
 import { recommend, riskOf, type DiskEnv } from "./disk-rules.js";
+import type { Growth } from "./disk-snapshots.js";
 
 /** The one line the model gets when the tools are offered. */
 export const DISK_NOTE =
@@ -26,6 +27,8 @@ export interface DiskToolDeps {
   index: () => Promise<DiskIndex | undefined>;
   /** The places of this computer. */
   env: DiskEnv;
+  /** The fastest growing folders of the last week (disk-snapshots.ts), when there are two scans to compare. */
+  growth?: () => Promise<Growth | undefined>;
   /** The time now (tests give their own). */
   now?: () => number;
 }
@@ -107,19 +110,21 @@ export function diskTools(d: DiskToolDeps): AgentTool[] {
       risk: "read",
       spec: {
         name: "disk_recommend",
-        description: "Lists what can be freed on the drive (caches, temp, old installers, build leftovers), safest and largest first, with the risk, whether it needs admin, and the total. Read only: the person confirms any fix on the Health page.",
+        description: "Lists what can be freed on the drive (caches, temp, old installers, build leftovers), safest and largest first, with the risk, whether it needs admin, and the total, plus the folders growing fastest this week. Read only: the person confirms any fix on the Health page.",
         inputSchema: { type: "object", properties: {} },
       },
       async run() {
         const idx = await d.index();
         if (!idx) return { output: noIndex };
         const recs = recommend(idx, d.env, d.now?.() ?? Date.now());
-        if (!recs.length) return { output: `Nothing known to free (index of ${idx.at}). ${SEES_IT}` };
+        const g = await d.growth?.().catch(() => undefined);
+        const grew = g?.items.length ? [`Growing fastest since ${new Date(g.from.at).toISOString().slice(0, 10)}:`, ...g.items.slice(0, 5).map((x) => `- ${hideHome(x.path, d.env)} +${sizeWords(x.grew)} (now ${sizeWords(x.bytes)})${x.isNew ? ", new" : ""}`)] : [];
+        if (!recs.length) return { output: [`Nothing known to free (index of ${idx.at}).`, ...grew, SEES_IT].join("\n") };
         const total = (r: string) => recs.filter((x) => x.risk === r && x.action !== "advice").reduce((t, x) => t + x.bytes, 0);
         const lines = recs.slice(0, MAX_LINES).map((r) => `- ${hideHome(r.path, d.env)} ${sizeWords(r.bytes)}, risk ${r.risk}, ${r.action}${r.admin ? ", needs admin" : ""}: ${r.en}`);
         const more = recs.length > MAX_LINES ? [`…and ${recs.length - MAX_LINES} more.`] : [];
         const head = `Can be freed: ${sizeWords(total("safe"))} safe, ${sizeWords(total("check"))} to check (index of ${idx.at}).`;
-        return { output: [head, ...lines, ...more, "Nothing was changed. Ask the person to confirm on the Health page's disk manager.", SEES_IT].join("\n") };
+        return { output: [head, ...lines, ...more, ...grew, "Nothing was changed. Ask the person to confirm on the Health page's disk manager.", SEES_IT].join("\n") };
       },
     },
   ];

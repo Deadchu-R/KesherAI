@@ -38,6 +38,13 @@ test("disk_recommend: read only, lists what can be freed and asks the person to 
   assert.doesNotMatch(out, /\/home\/u/);
 });
 
+test("disk_recommend: adds the fastest growing folders when there are two scans", async () => {
+  const growth = async () => ({ from: { id: 1, at: Date.parse("2026-11-27T00:00:00Z"), bytes: 0 }, to: { id: 2, at: 0, bytes: 0 }, items: [{ path: "/home/u/.cache/pip", depth: 2, grew: 2 * GB, bytes: 3 * GB, isNew: false }] });
+  const t = diskTools({ index: async () => idx, env: e, growth }).find((x) => x.spec.name === "disk_recommend")!;
+  const out = ((await t.run({}, {} as never)) as { output: string }).output;
+  assert.match(out, /Growing fastest since 2026-11-27:\n- ~\/\.cache\/pip \+2\.0 GB \(now 3\.0 GB\)/);
+});
+
 test("no index yet: both tools ask for a scan", async () => {
   assert.match(await run("disk_browse", {}, null), /not been indexed/);
   assert.match(await run("disk_recommend", {}, null), /not been indexed/);

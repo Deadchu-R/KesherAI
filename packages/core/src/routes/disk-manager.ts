@@ -3,6 +3,7 @@ import type { KesherServices } from "../services.js";
 import { runHeavy } from "../heavy-jobs.js";
 import { browse, loadIndex, saveIndex, type DiskIndex, type IndexProgress } from "../disk-index.js";
 import { diskEnv, guardPath, GUARD_TEXT, recommend, riskOf, type DiskRec } from "../disk-rules.js";
+import { fastestGrowing, openSnapshots, recordSnapshot, type SnapshotStore } from "../disk-snapshots.js";
 import { emptyRecycleBin, purgeTrash, readLedger, runDiskFixes, runElevated, undoDiskFix, type FixDeps } from "../disk-fix.js";
 
 /**
@@ -17,12 +18,17 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
   let scanning: Promise<void> | undefined;
   let progress: IndexProgress | undefined;
   const current = async () => (index ??= await loadIndex(s.paths.root));
+  // Folder sizes of every scan, for "fastest growing folders" (disk-snapshots.ts); opened on first use.
+  let snaps: Promise<SnapshotStore> | undefined;
+  const snapshots = () => (snaps ??= openSnapshots(s.paths.root));
+  app.addHook("onClose", async () => void (await snaps)?.close());
 
   const startScan = () =>
     (scanning ??= runHeavy({ kind: "diskIndex", root: e.drive }, { onProgress: (p) => (progress = p as IndexProgress) }) // in a low-priority child process (heavy-jobs.ts)
       .then(async (idx) => {
         index = idx;
         await saveIndex(s.paths.root, idx);
+        await recordSnapshot(await snapshots(), idx, e).catch(() => undefined);
         await purgeTrash(deps).catch(() => undefined);
       })
       .catch(() => undefined)
@@ -51,6 +57,14 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
     if (!b) return reply.code(404).send({ error: "That folder is not in the index (too small, or not scanned)." });
     const now = Date.now();
     return { ...b, entries: b.entries.map((x) => ({ ...x, ...(x.kind === "other" ? {} : { risk: riskOf(x.path, x.kind, e, x.modified ? (now - x.modified) / 86_400_000 : undefined) }) })) };
+  });
+
+  /** The fastest growing folders: the newest scan against one `days` back (default 7, 1 to 90). */
+  app.get<{ Querystring: { days?: string } }>("/api/pc-health/disk/growth", async (req) => {
+    const days = Math.min(90, Math.max(1, Number(req.query.days) || 7));
+    const idx = await current();
+    const g = idx ? await fastestGrowing(await snapshots(), idx.root, days, { caseless: e.plat === "win32" }).catch(() => undefined) : undefined;
+    return { days, growth: g ?? null };
   });
 
   const recs = async (): Promise<DiskRec[]> => {

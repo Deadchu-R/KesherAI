@@ -14,6 +14,7 @@ interface IndexMeta { scanning: boolean; progress?: { folders: number; bytes: nu
 interface Entry { name: string; path: string; bytes: number; kind: "dir" | "file" | "other"; files?: number; share: number; open: boolean; risk?: { risk: Risk | "none"; ruleId?: string; action?: string; protectedReason?: string } }
 interface Browse { path: string; bytes: number; files: number; crumbs: Array<{ name: string; path: string }>; parent?: string; entries: Entry[] }
 interface LogEntry { id: string; at: number; path: string; bytes: number; mode: string; state?: string }
+interface GrowthView { days: number; growth: { from: { at: number }; to: { at: number }; items: Array<{ path: string; grew: number; bytes: number; isNew: boolean }> } | null }
 interface FixResult { done: Array<{ id: string; bytes: number; mode: string }>; failed: Array<{ id: string; error: string }>; freed: number }
 
 /** The three risk words, as a short label with a symbol (so colour is never the only signal). */
@@ -38,6 +39,7 @@ export function DiskManager() {
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<{ ids: string[]; paths: string[]; bytes: number } | undefined>();
   const [msg, setMsg] = useState("");
+  const [growth, setGrowth] = useState<GrowthView["growth"]>(null);
 
   const loadRecs = useCallback(async () => {
     const r = await api<RecsView>("/api/pc-health/disk/recs").catch(() => undefined);
@@ -45,15 +47,19 @@ export function DiskManager() {
     setPick(new Set((r?.recs ?? []).filter((x) => x.risk === "safe" && x.action !== "advice").map((x) => x.id)));
   }, []);
   const open = useCallback(async (path?: string) => {
-    setView(await api<Browse>(`/api/pc-health/disk/browse${path ? `?path=${encodeURIComponent(path)}` : ""}`).catch(() => undefined));
+    const b = await api<Browse>(`/api/pc-health/disk/browse${path ? `?path=${encodeURIComponent(path)}` : ""}`).catch(() => undefined);
+    // A folder no longer in the index (it shrank) keeps the current view instead of emptying it.
+    if (b || !path) setView(b);
+    else toast(L("התיקייה לא נמצאת באינדקס (קטנה מדי). סרוק שוב.", "That folder is not in the index (too small). Scan again."));
   }, []);
+  const loadGrowth = useCallback(() => api<GrowthView>("/api/pc-health/disk/growth?days=7").then((r) => setGrowth(r.growth), () => undefined), []);
   const loadLog = useCallback(() => api<{ log: LogEntry[] }>("/api/pc-health/disk/log").then((r) => setLog(r.log), () => undefined), []);
   const refresh = useCallback(async () => {
     const m = await api<IndexMeta>("/api/pc-health/disk/index").catch(() => undefined);
     if (m) setMeta(m);
-    if (m?.index && !m.scanning) await Promise.all([loadRecs(), open(), loadLog()]);
+    if (m?.index && !m.scanning) await Promise.all([loadRecs(), open(), loadLog(), loadGrowth()]);
     return m;
-  }, [loadRecs, open, loadLog]);
+  }, [loadRecs, open, loadLog, loadGrowth]);
   useEffect(() => void refresh(), [refresh]);
   // While the PC indexes, ask again every 4 s.
   useEffect(() => {
@@ -150,6 +156,27 @@ export function DiskManager() {
             ))}
           </ul>
           {actionable.length > 0 && <button type="button" className="primary" disabled={busy || !chosen.length} onClick={() => ask(chosen, [])}>{busy ? L("מנקה…", "Cleaning…") : L(`נקה את הנבחרים (${size(chosenBytes)})`, `Clean the chosen (${size(chosenBytes)})`)}</button>}
+        </div>
+      )}
+
+      {growth && growth.items.length > 0 && (
+        <div className="stack">
+          <strong>{L("מה גדל הכי מהר", "Growing fastest")}</strong>
+          <p className="muted small" dir="auto">{L(`מאז ${new Date(growth.from.at).toLocaleDateString("he-IL")}, לפי הסריקות השמורות`, `Since ${new Date(growth.from.at).toLocaleDateString()}, from the saved scans`)}</p>
+          <ul className="disk-entries">
+            {growth.items.map((g) => (
+              <li key={g.path} className="disk-entry">
+                <button type="button" className="disk-open" onClick={() => void open(g.path)} aria-label={`${L("פתח", "Open")} ${g.path}`}>
+                  <span className="row small disk-entry-head">
+                    <span aria-hidden="true">📈</span>
+                    <bdi className="grow disk-path" dir="ltr">{g.path}</bdi>
+                    <bdi className="disk-risk check" dir="ltr">+{size(g.grew)}</bdi>
+                  </span>
+                  <span className="muted small" dir="auto">{L(`עכשיו ${size(g.bytes)}`, `Now ${size(g.bytes)}`)}{g.isNew ? L(" · חדש", " · new") : ""}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 

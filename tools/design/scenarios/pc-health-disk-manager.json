@@ -4,16 +4,16 @@
   "boards": [
     {
       "id": "PcHealthDiskManager",
-      "title": "המחשב: מנהל הדיסק — כל הכונן במקום אחד, מה בטוח לנקות ולמה (בטוח / לבדיקה / לא נוגעים), עיון בכל תיקייה, WSL מוגן, החזרה",
-      "titleEn": "PC Health: disk manager — whole drive in one place, what is safe to clean and why (safe / check / never), browse any folder, WSL protected, undo",
+      "title": "המחשב: מנהל הדיסק — כל הכונן במקום אחד, מה בטוח לנקות ולמה (בטוח / לבדיקה / לא נוגעים), מה גדל הכי מהר השבוע, עיון בכל תיקייה, WSL מוגן, החזרה",
+      "titleEn": "PC Health: disk manager — whole drive in one place, what is safe to clean and why (safe / check / never), fastest growing folders this week, browse any folder, WSL protected, undo",
       "route": "#/health",
       "viewports": [
         "phone",
         "desktop"
       ],
       "height": {
-        "phone": 2100,
-        "desktop": 1500
+        "phone": 2550,
+        "desktop": 1950
       },
       "locale": "he",
       "mocks": [
@@ -381,6 +381,47 @@
         {
           "url": "**/api/faults",
           "json": []
+        },
+        {
+          "url": "**/api/pc-health/disk/growth*",
+          "json": {
+            "days": 7,
+            "growth": {
+              "from": {
+                "id": 1,
+                "at": 1764000000000,
+                "bytes": 0
+              },
+              "to": {
+                "id": 2,
+                "at": 1764568800000,
+                "bytes": 0
+              },
+              "items": [
+                {
+                  "path": "C:\\Users\\me\\AppData\\Local\\pip\\cache",
+                  "depth": 5,
+                  "grew": 19756849561,
+                  "bytes": 24159191040,
+                  "isNew": false
+                },
+                {
+                  "path": "C:\\Users\\me\\Documents\\Unreal Projects\\MyGame\\DerivedDataCache",
+                  "depth": 4,
+                  "grew": 8589934592,
+                  "bytes": 12884901888,
+                  "isNew": false
+                },
+                {
+                  "path": "C:\\ProgramData\\Microsoft\\Windows\\WER\\ReportQueue",
+                  "depth": 4,
+                  "grew": 2147483648,
+                  "bytes": 2147483648,
+                  "isNew": true
+                }
+              ]
+            }
+          }
         }
       ],
       "steps": [
