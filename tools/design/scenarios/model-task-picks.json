@@ -175,8 +175,8 @@
     },
     {
       "id": "ModelTeamCheck",
-      "title": "מודלים: \"בדיקת צוות לתשובות\" דלוק — מתכנן, מודל ומבקר; בחירת מבקר (אותו מודל / משפחה אחרת אם טעון), תקציב טוקנים לעוזרים (800 / 1500 / 3000), תשובה מוצגת רק אחרי הבדיקה",
-      "titleEn": "Models: \"Team check for answers\" on: planner, model and critic; critic choice (same model / another family if loaded), helper token budget (800 / 1500 / 3000), answer shown only after the check",
+      "title": "מודלים: \"בדיקת צוות\" דלוק — מתכנן, מודל ומבקר; בחירת מבקר (אותו מודל / משפחה אחרת), תקציב טוקנים (800 / 1500 / 3000)",
+      "titleEn": "Models: \"Team check\" on: planner, model and critic; critic choice (same model / another family), token budget (800 / 1500 / 3000)",
       "route": "#/models",
       "viewports": [
         "phone",
@@ -282,7 +282,7 @@
     {
       "id": "ModelHarnessResult",
       "title": "מודלים: \"בדוק מודל\" ליד כל מודל שיחה — דיאלוג עם מהירות בשלושה גדלי הקשר, 20 קריאות כלים, עברית וזיכרון הכרטיס (רץ דקה-שתיים ברקע, גם מהטלפון)",
-      "titleEn": "Models: \"Test model\" next to every chat model: a dialog with speed at three context sizes, 20 tool calls, Hebrew and video memory (runs a minute or two in the background, also from the phone)",
+      "titleEn": "Models: \"Test model\" next to every chat model: a dialog with speed at three context sizes, 20 tool calls, Hebrew and video memory",
       "route": "#/models",
       "viewports": [
         "phone",
