@@ -7,7 +7,7 @@
  * Every button is a direct API call (routes/design-proposals.ts), never a chat message; the same page is in the chat.
  */
 import { useEffect, useRef, useState } from "react";
-import { DESIGN_INDEX_URL, defaultProposalViewport, designBucket, EXECUTOR_NAMES, manualDesignPrompt, nextProposalState, PROPOSAL_VIEWPORT_WIDTH, proposalOpenLabel, proposalPreviewScale, type ProposalViewport, type DesignProposalAction, type InboxTaskView } from "@kesher/shared";
+import { DESIGN_INDEX_URL, defaultProposalViewport, designBucket, EXECUTOR_NAMES, manualDesignPrompt, nextProposalState, PROPOSAL_VIEWPORT_WIDTH, proposalOpenLabel, proposalPreviewScale, PREVIEW_ZOOM, stepZoom, type ProposalViewport, type DesignProposalAction, type InboxTaskView } from "@kesher/shared";
 import { api, withToken } from "../api";
 import { getLocale } from "../i18n";
 import { clipboardWrite } from "../clipboard";
@@ -33,12 +33,34 @@ function ProposalSheet({ p, onClose }: { p: Proposal; onClose: () => void }) {
   const [vp, setVp] = useState<ProposalViewport>(() => defaultProposalViewport(window.innerWidth));
   const [notesOpen, setNotesOpen] = useState(() => window.innerWidth > 760);
   const [avail, setAvail] = useState(0);
+  // Full window (Roee 04.12) and zoom (a multiple of the fit-to-width scale; 1 = fits).
+  const [full, setFull] = useState(false);
+  const [zoom, setZoom] = useState(1);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const k = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const k = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return full ? setFull(false) : onClose();
+      if (e.target instanceof HTMLElement && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+      if (e.key === "+" || e.key === "=") setZoom((z) => stepZoom(z, 1));
+      else if (e.key === "-") setZoom((z) => stepZoom(z, -1));
+      else if (e.key === "0") setZoom(1);
+      else if (e.key === "f" || e.key === "F") setFull((f) => !f);
+    };
     window.addEventListener("keydown", k);
     return () => window.removeEventListener("keydown", k);
-  }, [onClose]);
+  }, [onClose, full]);
+  // Ctrl + wheel (and a trackpad pinch) zooms the design instead of the page.
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const wheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      setZoom((z) => stepZoom(z, e.deltaY < 0 ? 1 : -1));
+    };
+    el.addEventListener("wheel", wheel, { passive: false });
+    return () => el.removeEventListener("wheel", wheel);
+  }, []);
   // The width the preview may use; the desktop page is scaled down to it.
   useEffect(() => {
     const el = box.current;
@@ -51,10 +73,10 @@ function ProposalSheet({ p, onClose }: { p: Proposal; onClose: () => void }) {
     return () => ro.disconnect();
   }, []);
   const width = PROPOSAL_VIEWPORT_WIDTH[vp];
-  const scale = proposalPreviewScale(avail, width);
+  const scale = proposalPreviewScale(avail, width) * zoom;
   return (
     <div className="fl-sheet-bg" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={`fl-sheet dtab-sheet${vp === "desktop" ? " dtab-sheet-wide" : ""}`} role="dialog" aria-modal="true" aria-label={p.title} dir="auto">
+      <div className={`fl-sheet dtab-sheet${vp === "desktop" ? " dtab-sheet-wide" : ""}${full ? " dtab-full" : ""}`} role="dialog" aria-modal="true" aria-label={p.title} dir="auto">
         <div className="row">
           <h2 className="grow" dir="auto">{p.title}</h2>
           <button type="button" className="ghost" aria-label={L("סגור", "Close")} onClick={onClose} autoFocus>✕</button>
@@ -63,8 +85,15 @@ function ProposalSheet({ p, onClose }: { p: Proposal; onClose: () => void }) {
           <button type="button" aria-pressed={vp === "phone"} className={vp === "phone" ? "on" : ""} onClick={() => setVp("phone")}>📱 {L("טלפון", "Phone")}</button>
           <button type="button" aria-pressed={vp === "desktop"} className={vp === "desktop" ? "on" : ""} onClick={() => setVp("desktop")}>🖥️ {L("דסקטופ", "Desktop")}</button>
         </div>
+        <div className="row wrap dtab-zoom" role="group" aria-label={L("זום ומסך מלא", "Zoom and full screen")}>
+          <button type="button" aria-pressed={full} className={full ? "on" : ""} onClick={() => setFull((f) => !f)} title={L("מסך מלא (F). Esc חוזר", "Full screen (F). Esc goes back")}>⛶ {full ? L("יציאה ממסך מלא", "Exit full screen") : L("מסך מלא", "Full screen")}</button>
+          <button type="button" aria-label={L("הקטנה", "Zoom out")} disabled={zoom <= PREVIEW_ZOOM.min} onClick={() => setZoom((z) => stepZoom(z, -1))}>−</button>
+          <span className="small dtab-zoom-pct" aria-live="polite">{Math.round(zoom * 100)}%</span>
+          <button type="button" aria-label={L("הגדלה", "Zoom in")} disabled={zoom >= PREVIEW_ZOOM.max} onClick={() => setZoom((z) => stepZoom(z, 1))}>+</button>
+          <button type="button" disabled={zoom === 1} onClick={() => setZoom(1)} title="0">{L("התאמה", "Fit")}</button>
+        </div>
         <div ref={box} className="dtab-preview">
-          <SandboxPreview id={p.id} width={width} scale={scale} />
+          <SandboxPreview id={p.id} width={width} scale={scale} height={full ? "calc(100dvh - 190px)" : "60vh"} />
         </div>
         <span className="small muted" dir="auto">{L("מסך", "Screen")}: {p.screen} · {p.kind === "change" ? L("שינוי", "Change") : L("חדש", "New")}</span>
         {p.notes && (

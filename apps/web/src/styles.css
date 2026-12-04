@@ -5618,7 +5618,14 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .dtab-sheet.dtab-sheet-wide { width: min(1100px, 100%); }
 .dtab-vp button, .dtab-notes-btn { min-height: 44px; min-width: 44px; }
 .dtab-vp button.on { border-color: var(--accent); }
-.dtab-preview { overflow: hidden; }
+.dtab-preview { overflow: auto; max-width: 100%; }
+.dtab-zoom button { min-height: 44px; min-width: 44px; }
+.dtab-zoom button.on { border-color: var(--accent); }
+.dtab-zoom-pct { min-width: 48px; text-align: center; font-variant-numeric: tabular-nums; }
+/* Full window (Roee 04.12): the sheet covers the screen, the design fills the rest and scrolls when zoomed in. */
+.fl-sheet-bg:has(.dtab-full) { padding: 0; align-items: stretch; }
+.dtab-sheet.dtab-full { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; border: 0; }
+.dtab-full .dtab-preview { flex: 1; min-height: 0; }
 .gdesign-scaled { height: 60vh; overflow: hidden; margin-inline: auto; }
 .dtab-notes { white-space: pre-wrap; margin: 0; }
 .lead-estimate { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 0; overflow-wrap: anywhere; min-width: 0; }

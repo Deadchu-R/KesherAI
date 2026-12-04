@@ -165,3 +165,19 @@ export function proposalPreviewScale(available: number, frameWidth: number): num
   if (!(available > 0) || !(frameWidth > 0)) return 1;
   return Math.min(1, Math.max(0.1, available / frameWidth));
 }
+
+/** The zoom range of the design preview (a multiple of the fit-to-width scale) and its step. */
+export const PREVIEW_ZOOM = { min: 0.5, max: 4, step: 1.25 } as const;
+
+/**
+ * The next zoom of the design preview (Roee 04.12: full screen and zoom on the designs page).
+ *
+ * @param zoom - The current zoom (1 = fits the width).
+ * @param dir - 1 to zoom in, -1 to zoom out, 0 to go back to fit.
+ * @returns The new zoom, kept inside {@link PREVIEW_ZOOM} and rounded to two decimals.
+ */
+export function stepZoom(zoom: number, dir: -1 | 0 | 1): number {
+  if (dir === 0 || !Number.isFinite(zoom) || zoom <= 0) return 1;
+  const next = dir > 0 ? zoom * PREVIEW_ZOOM.step : zoom / PREVIEW_ZOOM.step;
+  return Math.round(Math.min(PREVIEW_ZOOM.max, Math.max(PREVIEW_ZOOM.min, next)) * 100) / 100;
+}

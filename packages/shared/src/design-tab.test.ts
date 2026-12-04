@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { designBucket, designTabCount, PROPOSAL_STATE_WORDS, publishedLine, designTaskGoal, isDesignTask, nextProposalState, proposalOpenLabel, defaultProposalViewport, proposalPreviewScale } from "./design-tab.js";
+import { designBucket, designTabCount, PROPOSAL_STATE_WORDS, publishedLine, designTaskGoal, isDesignTask, nextProposalState, proposalOpenLabel, defaultProposalViewport, proposalPreviewScale, stepZoom, PREVIEW_ZOOM } from "./design-tab.js";
 
 test("the classifier marks board and mockup tasks as design, not code tasks", () => {
   assert.equal(isDesignTask({ title: "Design board for the agents page", goal: "x" }), true);
@@ -58,4 +58,14 @@ test("proposal sheet: default viewport and preview scale", () => {
   assert.equal(proposalPreviewScale(10, 1280), 0.1);
   assert.equal(proposalPreviewScale(0, 1280), 1);
   assert.equal(proposalPreviewScale(Number.NaN, 390), 1);
+});
+
+test("stepZoom: steps by 1.25, stays in range, 0 or a bad value goes back to fit", () => {
+  assert.equal(stepZoom(1, 1), 1.25);
+  assert.equal(stepZoom(1, -1), 0.8);
+  assert.equal(stepZoom(1.25, 0), 1);
+  assert.equal(stepZoom(PREVIEW_ZOOM.max, 1), PREVIEW_ZOOM.max);
+  assert.equal(stepZoom(PREVIEW_ZOOM.min, -1), PREVIEW_ZOOM.min);
+  assert.equal(stepZoom(Number.NaN, 1), 1);
+  assert.equal(stepZoom(-3, -1), 1);
 });
