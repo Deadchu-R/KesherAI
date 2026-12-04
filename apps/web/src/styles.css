@@ -5472,6 +5472,8 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .research-st-done { color: var(--ok, #3fb950); }
 /* Research tab: the batch bar and the standing-chat settings (ResearchTab.tsx). */
 .research-batch { position: sticky; top: 0; z-index: 2; gap: 8px; }
+/* The card's own "Copy as batch" (pages/CopyBatchButton.tsx): inside the card on a 390 px phone, one line, tap-sized. */
+.research-card-batch { min-height: 44px; padding: 0 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .research-settings summary { cursor: pointer; font-weight: 600; }
 .research-standing { gap: 8px; }
 .research-standing span { overflow-wrap: anywhere; }

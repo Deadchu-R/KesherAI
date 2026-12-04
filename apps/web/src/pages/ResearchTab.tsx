@@ -25,6 +25,7 @@ import { DesignPromptCard } from "./GeminiDesigns";
 import { ResearchAgents } from "./ResearchAgents";
 import { clipboardWrite } from "../clipboard";
 import { batchable, cardBatchIds, MAX_BATCH } from "../research-batch-pick";
+import { CopyBatchButton } from "./CopyBatchButton";
 import { RefreshNow } from "../RefreshNow";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
@@ -144,14 +145,6 @@ function PromptSections({ list, nextId, picked, setPicked, onLoad }: { list: Pro
  function PromptCard({ p, next, picked, onPick, onLoad, batchIds, onBatched }: { p: PromptItem; next: boolean; picked?: boolean; onPick?: (on: boolean) => void; onLoad?: () => void; batchIds?: number[]; onBatched?: () => void }) {
   const [time, setTime] = useState("");
   const [open, setOpen] = useState(p.status === "not-sent");
-  const [batching, setBatching] = useState(false);
-  const batch = async () => {
-    if (!batchIds) return;
-    setBatching(true);
-    const ok = await copyBatch(batchIds);
-    setBatching(false);
-    if (ok) onBatched?.();
-  };
   return (
     <div className={`card stack research-prompt${next ? " research-next" : ""}`}>
       <div className="row wrap">
@@ -165,7 +158,7 @@ function PromptSections({ list, nextId, picked, setPicked, onLoad }: { list: Pro
       {open ? <pre className="research-text" dir="ltr">{p.prompt}</pre> : <button type="button" className="chip-text" onClick={() => setOpen(true)}>{L("הצג את הבקשה", "Show the prompt")}</button>}
       {p.deep && p.deepSubmit ? <DeepSteps p={p} submit={p.deepSubmit} /> : <div className="row wrap">
                 <button type="button" onClick={() => copy(p.prompt)}>📋 {L("העתק", "Copy")}</button>
-                {batchIds && <button type="button" className="research-card-batch" disabled={batching || batchIds.length < 2} onClick={() => void batch()} title={batchIds.length < 2 ? L("אין עוד בקשות ממתינות לאצווה", "No other waiting prompts for a batch") : batchIds.map((i) => `KesherAI#${i}`).join(" ")}>📦 {L(`העתק כאצווה (${batchIds.length})`, `Copy as batch (${batchIds.length})`)}</button>}
+                <CopyBatchButton ids={batchIds ?? []} onCopy={copyBatch} onCopied={onBatched} />
                 <label className="row small">
                   <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label={L("שעה לתזמון", "Time to schedule")} />
                   <button type="button" disabled={!time} onClick={() => copy(withSchedule(p.prompt, time))}>⏰ {L("העתק עם תזמון", "Copy with schedule")}</button>
