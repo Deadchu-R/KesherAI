@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import type { ToolSpec } from "@kesher/shared";
 import { childEnv } from "./child-env.js";
 import { HttpTransport, McpNeedsSignIn, PROTOCOL, presetHelp, StdioTransport, type Json, type Transport } from "./mcp-transports.js";
-import { authorizeUrl, discoverAuth, exchangeCode, mergeScopes, pkcePair, refreshTokens, registerClient, revokeSignIn, startLoopback, TokenError, type AuthChallenge, type OAuthClient } from "./mcp-oauth.js";
+import { authorizeUrl, discoverAuth, exchangeCode, mergeScopes, metadataDocumentClient, pkcePair, refreshTokens, registerClient, revokeSignIn, startLoopback, TokenError, type AuthChallenge, type OAuthClient } from "./mcp-oauth.js";
 import { sealText, unsealText } from "./config.js";
 import { remoteBridge } from "./mcp-import.js";
 
@@ -642,7 +642,10 @@ export class McpManager {
     let client: OAuthClient;
     try {
       const secret = this.clientSecrets[id];
+      const cimd = metadataDocumentClient(d);
       if (cfg.oauth?.clientId) client = { clientId: cfg.oauth.clientId, ...(secret ? { clientSecret: secret } : {}) };
+      // The server accepts KesherAI's metadata document address as its id (CIMD): nothing to register or keep.
+      else if (cimd) client = cimd;
       else if (cached) client = { clientId: cached.clientId, ...(cached.clientSecret ? { clientSecret: cached.clientSecret } : {}) };
       else {
         client = await registerClient(d, lb.redirectUri);

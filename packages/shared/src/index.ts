@@ -73,6 +73,7 @@ export * from "./inbox-counts.js";
 export * from "./claude-code.js";
 export * from "./provider-quotas.js";
 export * from "./connector-text.js";
+export * from "./oauth-client-metadata.js";
 export * from "./quota-failover.js";
 export * from "./dispatch-score.js";
 export * from "./dispatch-order.js";

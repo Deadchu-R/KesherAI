@@ -8,7 +8,9 @@
  *    It names the authorization server. Its `resource` must belong to the server's own address.
  * 3. Authorization server metadata (RFC 8414, OpenID Connect discovery as the fallback). Its `issuer` must be exactly
  *    the one asked about, and every endpoint must be https (http only on this computer).
- * 4. Dynamic client registration (RFC 7591) when the user gave no client id: a public client, no secret.
+ * 4. The client id when the user gave none: KesherAI's Client ID Metadata Document address (CIMD, served by the hub)
+ *    when the server says it supports it (`client_id_metadata_document_supported`), else dynamic client registration
+ *    (RFC 7591): a public client, no secret.
  * 5. Authorization code + PKCE S256, with `state` and the `resource` parameter (RFC 8707), in the system browser.
  * 6. The browser comes back to a one-shot listener on 127.0.0.1 at a random port: it checks the `state` (and `iss`,
  *    RFC 9207, when the server sends it), answers once and closes.
@@ -21,6 +23,8 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
+import { clientMetadataUrl } from "@kesher/shared";
+import { HUB_PUBLIC_ORIGIN } from "./design-hub.js";
 
 /** The MCP protocol version sent on discovery requests. */
 const MCP_VERSION = "2025-06-18";
@@ -28,6 +32,8 @@ const MCP_VERSION = "2025-06-18";
 const REQUEST_MS = 15_000;
 /** How long KesherAI waits for the browser to come back. */
 export const SIGN_IN_WAIT_MS = 10 * 60_000;
+/** KesherAI's client id for servers that accept a Client ID Metadata Document: the hub's public address of it. */
+export const KESHER_CLIENT_ID_URL = clientMetadataUrl(HUB_PUBLIC_ORIGIN);
 
 /** What the server's 401 said. */
 export interface AuthChallenge {
@@ -52,6 +58,8 @@ export interface AuthDiscovery {
   scope?: string;
   /** Whether the server sends `iss` back with the code (RFC 9207), so it must be checked. */
   issInResponse: boolean;
+  /** Whether the server accepts an https address as the client id (CIMD), so no registration is needed. */
+  clientIdMetadata: boolean;
 }
 
 /** A registered (or user-given) OAuth client. */
@@ -258,6 +266,7 @@ export async function discoverAuth(serverUrl: string, challenge: AuthChallenge =
     resource,
     ...(scope ? { scope } : {}),
     issInResponse: as.authorization_response_iss_parameter_supported === true,
+    clientIdMetadata: as.client_id_metadata_document_supported === true,
   };
 }
 
@@ -272,6 +281,17 @@ async function serviceError(res: Response): Promise<{ code?: string; text: strin
   } catch {
     return { text: String(res.status) };
   }
+}
+
+/**
+ * KesherAI's client when the server accepts a Client ID Metadata Document: its https address is the client id, no
+ * registration and nothing to keep. A public client (no secret), like a registered one.
+ *
+ * @param d - What discovery found.
+ * @returns The client, or undefined when the server does not support CIMD (then register, or use the user's id).
+ */
+export function metadataDocumentClient(d: Pick<AuthDiscovery, "clientIdMetadata">): OAuthClient | undefined {
+  return d.clientIdMetadata ? { clientId: KESHER_CLIENT_ID_URL } : undefined;
 }
 
 /**

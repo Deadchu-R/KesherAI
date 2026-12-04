@@ -4,7 +4,7 @@ import { createServer, request as httpRequest, type IncomingMessage, type Server
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { authorizeUrl, discoverAuth, isSafeAuthUrl, mergeScopes, parseChallenge, pkceChallenge, pkcePair, registerClient, resourceMatches, startLoopback, stateMatches, type AuthDiscovery } from "./mcp-oauth.js";
+import { authorizeUrl, discoverAuth, isSafeAuthUrl, KESHER_CLIENT_ID_URL, mergeScopes, metadataDocumentClient, parseChallenge, pkceChallenge, pkcePair, registerClient, resourceMatches, startLoopback, stateMatches, type AuthDiscovery } from "./mcp-oauth.js";
 import { McpManager, mcpResultText, readAuthStore, writeAuthStore } from "./mcp.js";
 import { useSecretBox } from "./config.js";
 import { fileSecretBox } from "./secret-file.js";
@@ -152,7 +152,7 @@ test("challenge, PKCE and safe addresses", () => {
 });
 
 test("authorize URL carries PKCE S256, state, resource (RFC 8707) and scope", () => {
-  const d: AuthDiscovery = { issuer: "https://as.dev", authorizationEndpoint: "https://as.dev/authorize?tenant=1", tokenEndpoint: "https://as.dev/token", resource: "https://a.dev/mcp", scope: "tools", issInResponse: false };
+  const d: AuthDiscovery = { issuer: "https://as.dev", authorizationEndpoint: "https://as.dev/authorize?tenant=1", tokenEndpoint: "https://as.dev/token", resource: "https://a.dev/mcp", scope: "tools", issInResponse: false, clientIdMetadata: false };
   const u = new URL(authorizeUrl(d, { clientId: "c" }, { redirectUri: "http://127.0.0.1:5/callback", state: "s", challenge: "ch" }));
   assert.equal(u.searchParams.get("tenant"), "1");
   for (const [k, v] of Object.entries({ response_type: "code", client_id: "c", state: "s", code_challenge: "ch", code_challenge_method: "S256", resource: "https://a.dev/mcp", scope: "tools" })) assert.equal(u.searchParams.get(k), v);
@@ -310,6 +310,31 @@ test("end to end: 401 → discovery → DCR → PKCE → loopback → token → 
   }
   const all = logged.join("\n");
   for (const secret of ["access-secret", "refresh-secret", "code-1"]) assert.ok(!all.includes(secret), `no ${secret} in the logs`);
+});
+
+test("CIMD: a server that accepts a client metadata document gets KesherAI's https address as the id, no registration", async () => {
+  assert.equal(metadataDocumentClient({ clientIdMetadata: false }), undefined);
+  assert.deepEqual(metadataDocumentClient({ clientIdMetadata: true }), { clientId: KESHER_CLIENT_ID_URL });
+  assert.match(KESHER_CLIENT_ID_URL, /^https:\/\/[^/]+\/kesherai-client\.json$/);
+  const f = await fake({ as: { client_id_metadata_document_supported: true } });
+  assert.equal((await discoverAuth(`${f.base}/mcp`)).clientIdMetadata, true);
+  const dir = await mkdtemp(join(tmpdir(), "kesher-oauth-"));
+  const mcp = new McpManager(join(dir, "mcp.json"), join(dir, "mcp-auth.json"));
+  try {
+    await mcp.load();
+    await mcp.upsert({ id: "cimd", name: "CIMD", transport: "http", url: `${f.base}/mcp`, enabled: false });
+    const { url, done } = await mcp.startSignIn("cimd");
+    assert.equal(new URL(url).searchParams.get("client_id"), KESHER_CLIENT_ID_URL);
+    assert.equal(f.registered, 0, "no dynamic registration");
+    assert.equal((await approve(url)).status, 200);
+    assert.equal(await done, "CIMD");
+    assert.equal(f.tokenForms[0]!.get("client_id"), KESHER_CLIENT_ID_URL);
+    await mcp.connect("cimd");
+    assert.equal(mcp.statusOf("cimd").state, "ready");
+  } finally {
+    mcp.close();
+    f.close();
+  }
 });
 
 test("a server's own OAuth client id skips registration; its secret is kept sealed, not in mcp.json or the list", async () => {
