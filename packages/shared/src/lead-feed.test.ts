@@ -120,3 +120,29 @@ test("daily summary: rows are capped, counts are not; typed asks are answered, o
   assert.ok(answerDaily("daily summary?", many, 0, now)?.startsWith("Last 24 hours"));
   assert.equal(answerDaily("summarize the research about maps", many, 0, now), undefined);
 });
+
+import { researchIndexTitles } from "./lead-feed.js";
+
+test("check before add: a research already done (INDEX.md) is found by its topic, number first", () => {
+  const md = [
+    "# Research index",
+    "| Id | Topic | File |",
+    "|---|---|---|",
+    "| r-20261204-25 | מחקר: Freebuff כמבצע חינמי בתיבת המשימות | [r-20261204-25.md](r-20261204-25.md) |",
+    "| r-20261203-56 | Gemini research: Light/heavy GPU profile switching for a local AI app… | [r-20261203-56.md](r-20261203-56.md) |",
+    "| x-bad | not a research | [../../etc.md](../../etc.md) |",
+    "| r-20261201-01 | Bad link | [x](../secret.md) |",
+  ].join("\n");
+  const idx = researchIndexTitles(md);
+  assert.deepEqual(idx.map((x) => x.id), ["r-20261204-25", "r-20261203-56", "r-20261201-01"]);
+  assert.equal(idx[1]!.title, "Gemini research: Light/heavy GPU profile switching for a local AI app");
+  assert.equal(idx[2]!.file, undefined);
+  const hit = findExisting("research GPU profile switching for the local app", { tasks: [], researchIndex: idx });
+  assert.deepEqual(hit && { kind: hit.kind, ...(hit.kind === "research-done" ? { id: hit.id } : {}) }, { kind: "research-done", id: "r-20261203-56" });
+  assert.match(existingText(hit!, true), /^כבר נחקר: r-20261203-56 · "Gemini research/);
+  assert.equal(findExisting("לחקור Freebuff כמבצע חינמי", { tasks: [], researchIndex: idx })?.kind, "research-done");
+  // The words every topic has ("Gemini", "research") alone are not a match.
+  assert.equal(findExisting("Gemini research on maps", { tasks: [], researchIndex: idx }), undefined);
+  // A task on the board still wins over the index.
+  assert.equal(findExisting("GPU profile switching", { tasks: [{ title: "GPU profile switching", state: "waiting" }], researchIndex: idx })?.kind, "task");
+});

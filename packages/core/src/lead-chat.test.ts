@@ -24,7 +24,7 @@ function setup(o: { quota?: ClaudeQuota; model?: string } = {}) {
     inboxCommand: async (a, id) => (did.push(`${a}:${id}`), { ok: true, text: "ok" }),
   };
   const tasks = new TaskChatDesk(deps, () => now);
-  const input: LeadContextInput = { handoff: "## State\n- Released 0.6.1.", workList: "## Alpha\n- ⬜ build it", tasks: [] };
+  const input: LeadContextInput = { handoff: "## State\n- Released 0.6.1.", workList: "## Alpha\n- ⬜ build it", tasks: [], researchIndex: [{ id: "r-20261203-56", title: "Gemini research: Light/heavy GPU profile switching for a local AI app" }] };
   const lead = new LeadDesk(
     { tasks, gather: async () => input, ...(o.quota ? { claudeQuota: async () => o.quota } : {}), ...(o.model ? { complete: async (m) => (asked.push(m.map((x) => x.content).join("\n")), o.model!), hasModel: () => true } : {}) },
     () => now,
@@ -131,4 +131,13 @@ test("status and next come from the context pack without the model; a question u
   const q = await s.ask("say", { text: "איפה שמור קובץ ההגדרות?" });
   assert.equal(q.text, "Two items.");
   assert.match(s.asked[0]!, /Context:\nSTATE: /);
+});
+
+test("check before add: a research already in docs/research/INDEX.md is answered with its number, nothing proposed", async () => {
+  const s = setup();
+  const a = await s.ask("say", { text: "תחקור GPU profile switching for a local app" });
+  assert.equal(a.lead?.route, "research");
+  assert.equal(a.proposal, undefined);
+  assert.match(a.text ?? "", /^כבר נחקר: r-20261203-56 · /);
+  assert.deepEqual(s.did, []);
 });

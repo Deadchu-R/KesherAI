@@ -12,6 +12,7 @@
  */
 import { claudeQuotaBlock, type ClaudeQuota } from "./claude-code.js";
 import { shortTitle, type ChatBoardTask, type TaskChatExecutor } from "./hub-task-chat.js";
+import type { ResearchIndexEntry } from "./lead-feed.js";
 import { parseIntent, type QuotaLine } from "./task-chat-intent.js";
 import { touchesSecurity } from "./task-inbox.js";
 import { parseWorkList } from "./work-list.js";
@@ -161,6 +162,8 @@ export interface LeadContextInput {
   tasks: readonly ChatBoardTask[];
   /** Research prompts waiting for Gemini, in the queue's order (titles). */
   research?: readonly string[];
+  /** Research already done (`docs/research/INDEX.md`, read by `researchIndexTitles`): only for the duplicate check. */
+  researchIndex?: readonly ResearchIndexEntry[];
   /** The providers' room. */
   quotas?: readonly QuotaLine[];
 }

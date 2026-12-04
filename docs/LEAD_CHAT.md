@@ -8,7 +8,7 @@ page lists the tasks already built so nothing is added twice.
 The lead chat does most of what the Claude lead does, except writing code, designing screens and doing research:
 project manager + product manager + task manager + a professional Roee can talk to. It
 - understands whether a request is a new and important task, already done, or something missing;
-- checks before it adds: the board (title fuzzy match), the work list and the research queue ("כבר קיים: …", "כבר עשינו ב-…", "חסר — להוסיף?");
+- checks before it adds: the board (title fuzzy match), the work list, the research queue and the research index (docs/research/INDEX.md) ("כבר קיים: …", "כבר עשינו ב-…", "חסר — להוסיף?");
 - asks Roee for approvals (approval cards with Approve / Deny that act directly);
 - reports status ("מה מחכה?", "איפה עומדת משימה X", the status and next-in-line answers) without the model where it can;
 - routes work: code to OpenCode / GhostCLI / Gemini-code / local; design to the design agents; research to Gemini; big,
@@ -48,7 +48,7 @@ Phase 1 (done above). Phase 2 and on:
 - ✅ [S] Repeat-failure alerts (`lead-alerts.ts`, kind `failure-summary`): see "Automatic alerts" below.
 - ✅ [S] "Task too big" goes to the Claude channel when the code route picks Claude and the quota guard stops it (`sendTooBigForClaude`, inbox-runner.ts: a 429 block — usage limit, today's cap, 5-hour/weekly threshold — once per task; with "Alerts to Claude" on).
 - ✅ [M] Daily summary card from the lead (what finished, what waits for Roee), from the same live data: `buildDaily` / `answerDaily` (lead-feed.ts), `DailyCard` (LeadLive.tsx); last 24 hours, rows open the task; a typed "סיכום יומי" / "daily summary" is answered without the model. Board `LeadDailySummary` (tools/design/scenarios/lead-chat.json).
-- [M] Dedupe against docs/research titles (the index file), not only the research queue.
+- ✅ [M] Dedupe against docs/research titles (the index file), not only the research queue: `researchIndexTitles` + `findExisting` kind `research-done` (lead-feed.ts); the lead reads docs/research/INDEX.md through git with HANDOFF and WORK_LIST (5-minute cache) and answers "כבר נחקר: r-… · topic" (number first). Topic words every research has (Gemini, research, מחקר…) do not count.
 - [M] Lead asks for approvals proactively: a stuck task, an expiring quota, a release waiting, as one card each.
 - [M] Surface registration (surfaces.ts): the panel and the approval cards as chat surfaces, with the design board.
 - [L] Lead as a scheduled manager: a morning pass over the board that proposes re-ordering, splitting and closing.

@@ -75,6 +75,7 @@ import {
   type TaskChatAnswer,
   type TaskChatAsk,
   unpackGeminiSubmission,
+  researchIndexTitles,
   type CodeSubmission,
   type DesignSubmission,
   type ResearchSubmission,
@@ -200,7 +201,7 @@ export interface HubClientDeps {
    * the last Claude Code usage. Without it the lead chat still routes, with an empty context pack.
    */
   lead?: {
-    docs?: () => Promise<{ handoff?: string; workList?: string }>;
+    docs?: () => Promise<{ handoff?: string; workList?: string; researchIndex?: string }>;
     research?: () => Promise<string[]>;
     claudeQuota?: () => Promise<import("@kesher/shared").ClaudeQuota | undefined>;
     /** Puts a request in the "for Claude" queue (lead-inbox.ts). */
@@ -569,8 +570,8 @@ export class HubClient {
       {
         tasks: this.chat,
         gather: async () => {
-          const [docs, research, quotas, tasks] = await Promise.all([deps.lead?.docs?.().catch((): { handoff?: string; workList?: string } => ({})), deps.lead?.research?.().catch(() => []), deps.quotas?.().catch(() => []), deps.inboxTasks?.().catch(() => [])]);
-          return { ...(docs?.handoff ? { handoff: docs.handoff } : {}), ...(docs?.workList ? { workList: docs.workList } : {}), tasks: boardTasksOf(tasks ?? []), research: research ?? [], quotas: (quotas ?? []).map(quotaLineOf) };
+          const [docs, research, quotas, tasks] = await Promise.all([deps.lead?.docs?.().catch((): { handoff?: string; workList?: string; researchIndex?: string } => ({})), deps.lead?.research?.().catch(() => []), deps.quotas?.().catch(() => []), deps.inboxTasks?.().catch(() => [])]);
+          return { ...(docs?.handoff ? { handoff: docs.handoff } : {}), ...(docs?.workList ? { workList: docs.workList } : {}), ...(docs?.researchIndex ? { researchIndex: researchIndexTitles(docs.researchIndex) } : {}), tasks: boardTasksOf(tasks ?? []), research: research ?? [], quotas: (quotas ?? []).map(quotaLineOf) };
         },
         ...(deps.lead?.claudeQuota ? { claudeQuota: deps.lead.claudeQuota } : {}),
         ...(deps.lead?.forClaude ? { forClaude: deps.lead.forClaude } : {}),

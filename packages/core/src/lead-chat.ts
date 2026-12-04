@@ -121,11 +121,12 @@ export class LeadDesk {
       this.deps.forClaude("question", toClaude[1]!);
       return this.reply(ask, route, he ? "נשלח לקלוד. התשובה תופיע כאן." : "Sent to Claude. The answer will show here.", { worker: "Claude", link: "#/lead" });
     }
-    // Check before add (Roee, 2.12): a new request is looked up on the board, the work list and the research queue first.
+    // Check before add (Roee, 2.12): a new request is looked up on the board, the work list, the research queue and the
+    // research already done (docs/research/INDEX.md) first.
     if (route === "research" || route === "design" || route === "code") {
       await this.context();
       const have = this.pack?.input;
-      const dup = have && findExisting(text, { tasks: have.tasks, ...(have.workList ? { workList: have.workList } : {}), ...(have.research ? { research: have.research } : {}) });
+      const dup = have && findExisting(text, { tasks: have.tasks, ...(have.workList ? { workList: have.workList } : {}), ...(have.research ? { research: have.research } : {}), ...(have.researchIndex ? { researchIndex: have.researchIndex } : {}) });
       if (dup) return this.reply(ask, route, existingText(dup, he), { worker: he ? "הקשר הפרויקט" : "Project context", link: "#/task-inbox" });
     }
     switch (route) {

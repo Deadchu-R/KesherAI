@@ -1156,15 +1156,15 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
         save: (rows) => writeFile(join(paths.root, "task-chat-log.json"), JSON.stringify(rows)),
       },
     },
-    // The lead chat's context: HANDOFF and WORK_LIST (read through git, cached for five minutes), the waiting research
+    // The lead chat's context: HANDOFF, WORK_LIST and the research index (read through git, cached for five minutes), the waiting research
     // prompts' titles and Claude Code's last usage (lead-chat.ts; titles and counts only reach the pack).
     lead: {
       docs: (() => {
-        let cached: { at: number; v: { handoff?: string; workList?: string } } | undefined;
+        let cached: { at: number; v: { handoff?: string; workList?: string; researchIndex?: string } } | undefined;
         return async () => {
           if (cached && Date.now() - cached.at < 5 * 60_000) return cached.v;
-          const d = await taskInbox.docFiles(["HANDOFF.md", "WORK_LIST.md"]);
-          cached = { at: Date.now(), v: { ...(d["HANDOFF.md"] ? { handoff: d["HANDOFF.md"] } : {}), ...(d["WORK_LIST.md"] ? { workList: d["WORK_LIST.md"] } : {}) } };
+          const d = await taskInbox.docFiles(["HANDOFF.md", "WORK_LIST.md", "research/INDEX.md"]);
+          cached = { at: Date.now(), v: { ...(d["HANDOFF.md"] ? { handoff: d["HANDOFF.md"] } : {}), ...(d["WORK_LIST.md"] ? { workList: d["WORK_LIST.md"] } : {}), ...(d["research/INDEX.md"] ? { researchIndex: d["research/INDEX.md"] } : {}) } };
           return cached.v;
         };
       })(),

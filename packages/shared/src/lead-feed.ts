@@ -288,7 +288,38 @@ export type LeadExisting =
   | { kind: "done-task"; title: string; state: string }
   | { kind: "work-done"; line: string }
   | { kind: "work-open"; line: string }
-  | { kind: "research"; title: string };
+  | { kind: "research"; title: string }
+  | { kind: "research-done"; id: string; title: string; file?: string };
+
+/** One finished research from `docs/research/INDEX.md`: its number and topic. */
+export interface ResearchIndexEntry {
+  id: string;
+  title: string;
+  /** Its report, relative to `docs/research/` (only a plain relative `.md` path is kept). */
+  file?: string;
+}
+
+/**
+ * Reads the research index (`docs/research/INDEX.md`: a table of `| Id | Topic | File |`) into its entries. Rows whose
+ * id is not a research number (`r-…`, `c-…`, `a-…`, `gemini-…`) are skipped; the topic is cut and stripped of markup.
+ *
+ * @param md - The index file's text.
+ * @param max - The most entries kept (the newest are at the top of the file).
+ */
+export function researchIndexTitles(md: string, max = 400): ResearchIndexEntry[] {
+  const out: ResearchIndexEntry[] = [];
+  for (const line of md.split("\n")) {
+    const m = /^\|\s*([\w.-]{3,64})\s*\|\s*(.+?)\s*\|\s*\[[^\]]*\]\(([^)\s]*)\)/.exec(line);
+    if (!m || !/^(?:[rca]-\d|gemini-)/i.test(m[1]!)) continue;
+    const file = /^(?:[\w-]{1,40}\/)?[\w.-]{1,120}\.md$/.test(m[3]!) && !m[3]!.includes("..") ? m[3]! : undefined;
+    out.push({ id: m[1]!, title: plainShort(m[2]!.replace(/…$/, ""), 120), ...(file ? { file } : {}) });
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+/** Words every research topic has (a source or the word "research"): they do not make two topics the same. */
+const RESEARCH_STOP = new Set(["gemini", "research", "מחקר", "לחקור", "תחקור", "design", "board", "לוח", "עיצוב", "antigravity", "what", "how"]);
 
 const STOP = new Set(["the", "and", "for", "with", "add", "make", "build", "fix", "של", "את", "עם", "על", "תוסיף", "הוסף", "תבנה", "בנה", "תקן", "תתקן", "משימה", "task"]);
 const words = (s: string): string[] => [...new Set(s.toLowerCase().match(/[\p{L}\p{N}]{3,}/gu)?.filter((w) => !STOP.has(w)) ?? [])];
@@ -303,13 +334,14 @@ function similar(a: string[], b: string[]): boolean {
 
 /**
  * Looks for what a new request already is before it is added: a task on the board (open, or ended), a line of the work
- * list (done or open) or a research prompt in the queue, by fuzzy title match (Hebrew and English). Tasks first.
+ * list (done or open), a research prompt in the queue or a research already done (`docs/research/INDEX.md`), by fuzzy
+ * title match (Hebrew and English). Tasks first.
  *
  * @param text - The request.
- * @param have - The board's tasks, the work list's text and the research titles.
+ * @param have - The board's tasks, the work list's text, the queued research titles and the research index's entries.
  * @returns The first match, or undefined when it is missing.
  */
-export function findExisting(text: string, have: { tasks: ReadonlyArray<{ title: string; state: string }>; workList?: string; research?: readonly string[] }): LeadExisting | undefined {
+export function findExisting(text: string, have: { tasks: ReadonlyArray<{ title: string; state: string }>; workList?: string; research?: readonly string[]; researchIndex?: readonly ResearchIndexEntry[] }): LeadExisting | undefined {
   const w = words(text);
   const ended = new Set(["done", "skipped", "declined"]);
   const task = have.tasks.find((t) => similar(w, words(t.title)));
@@ -317,7 +349,11 @@ export function findExisting(text: string, have: { tasks: ReadonlyArray<{ title:
   const line = (have.workList ?? "").split("\n").find((l) => /^\s*(?:[-*]\s*)?(?:✅|⬜|\[[ x]\])/.test(l) && similar(w, words(l)));
   if (line) return { kind: /✅|\[x\]/.test(line) ? "work-done" : "work-open", line: plainShort(line.replace(/^\s*(?:[-*]\s*)?(?:✅|⬜|\[[ x]\])\s*/, ""), 90) };
   const r = (have.research ?? []).find((x) => similar(w, words(x)));
-  return r ? { kind: "research", title: plainShort(r, 80) } : undefined;
+  if (r) return { kind: "research", title: plainShort(r, 80) };
+  // Research already done (docs/research/INDEX.md), matched without the words every topic has.
+  const rw = w.filter((x) => !RESEARCH_STOP.has(x));
+  const done = (have.researchIndex ?? []).find((x) => similar(rw, words(x.title).filter((y) => !RESEARCH_STOP.has(y))));
+  return done ? { kind: "research-done", id: done.id, title: plainShort(done.title, 80), ...(done.file ? { file: done.file } : {}) } : undefined;
 }
 
 /**
@@ -333,6 +369,8 @@ export function existingText(x: LeadExisting, he: boolean): string {
     case "work-done": return he ? `כבר עשינו ברשימת העבודה: ${x.line}` : `Already done in the work list: ${x.line}`;
     case "work-open": return he ? `כבר קיים ברשימת העבודה: ${x.line}` : `Already on the work list: ${x.line}`;
     case "research": return he ? `כבר קיים מחקר בתור: "${x.title}".` : `A research prompt is already queued: "${x.title}".`;
+    // The research's number goes first wherever its name is shown (Roee, 3.12).
+    case "research-done": return he ? `כבר נחקר: ${x.id} · "${x.title}" (docs/research/${x.file ?? `${x.id}.md`}).` : `Already researched: ${x.id} · "${x.title}" (docs/research/${x.file ?? `${x.id}.md`}).`;
   }
 }
 

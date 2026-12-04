@@ -1809,7 +1809,8 @@ export class TaskInbox {
     if (fetched.code !== 0 && (await this.d.git(repo, ["rev-parse", "--verify", "--quiet", ref])).code !== 0) return {};
     const out: Record<string, string> = {};
     for (const name of names) {
-      if (!/^[\w-]{1,40}\.md$/.test(name)) continue;
+      // A file in docs/ or one folder below it (research/INDEX.md); never a path that climbs out.
+      if (!/^(?:[\w-]{1,40}\/)?[\w-]{1,40}\.md$/.test(name)) continue;
       const size = await this.d.git(repo, ["cat-file", "-s", `${ref}:docs/${name}`]);
       if (size.code !== 0 || Number(size.out.trim()) > 512 * 1024) continue;
       const body = await this.d.git(repo, ["show", `${ref}:docs/${name}`]);
