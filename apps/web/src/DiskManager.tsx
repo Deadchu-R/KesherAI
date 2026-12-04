@@ -18,6 +18,7 @@ interface GrowthView { days: number; growth: { from: { at: number }; to: { at: n
 interface AutoView { on: boolean; minPct: number; minGB: number; last: { at: number; freed: number; done: Array<{ path: string; bytes: number }>; failed: number } | null }
 interface DupeGroup { bytes: number; hash: string; files: Array<{ path: string; modified: number }>; wasted: number }
 interface DupesView { running: boolean; progress?: { step: "list" | "edges" | "hash"; done: number; total: number }; result: { at: string; folders: string[]; files: number; groups: DupeGroup[]; wasted: number; partial: boolean } | null }
+interface Explain { profile?: { name: string; parent: string; exts: Array<{ ext: string; share: number }> }; answer?: { owner: string; category: "safe_cache" | "rebuildable_dev" | "user_data" | "unknown"; reason: string; confidence: number }; error?: string; loading?: boolean }
 interface FixResult { done: Array<{ id: string; bytes: number; mode: string }>; failed: Array<{ id: string; error: string }>; freed: number }
 
 /** The three risk words, as a short label with a symbol (so colour is never the only signal). */
@@ -25,6 +26,26 @@ function RiskTag({ risk }: { risk: Risk | "none" }) {
   if (risk === "none") return null;
   const t = risk === "safe" ? L("✓ בטוח", "✓ Safe") : risk === "check" ? L("⚠ לבדיקה", "⚠ Check") : L("🔒 לא נוגעים", "🔒 Never");
   return <span className={`disk-risk ${risk}`}>{t}</span>;
+}
+
+/** The local model's guess about a folder, and what was sent to it (so the person sees nothing private left). */
+function ExplainLine({ e }: { e: Explain }) {
+  if (e.loading) return <span className="muted small" role="status">{L("שואל את המודל…", "Asking the model…")}</span>;
+  if (e.error || !e.answer) return <span className="muted small" role="status" dir="auto">{e.error ?? L("אין תשובה", "No answer")}</span>;
+  const cat = { safe_cache: L("מטמון שנוצר מחדש", "a cache that comes back"), rebuildable_dev: L("תוצרי פיתוח שאפשר לבנות שוב", "build output that can be made again"), user_data: L("קבצים שלך: לא לנקות בלי לבדוק", "your own files: do not clean without a look"), unknown: L("לא ידוע", "unknown") }[e.answer.category];
+  return (
+    <span className="stack small disk-explain-line" role="status" dir="auto">
+      <span><strong>{e.answer.owner}</strong> · {cat}{e.answer.confidence < 0.5 ? L(" (ניחוש)", " (a guess)") : ""}</span>
+      {e.answer.reason && <span className="muted">{e.answer.reason}</span>}
+      {e.profile && (
+        <details className="muted">
+          <summary>{L("מה נשלח למודל", "What the model was told")}</summary>
+          <bdi dir="ltr" className="disk-path" style={{ display: "block" }}>{e.profile.parent}/{e.profile.name}</bdi>
+          <span dir="ltr">{e.profile.exts.map((x) => `.${x.ext || "—"} ${Math.round(x.share * 100)}%`).join(" · ")}</span>
+        </details>
+      )}
+    </span>
+  );
 }
 
 /**
@@ -47,6 +68,15 @@ export function DiskManager() {
   const [dupes, setDupes] = useState<DupesView | undefined>();
   /** Copies removed in this visit (the saved result is not searched again for that). */
   const [gone, setGone] = useState<Set<string>>(new Set());
+  const [explain, setExplain] = useState<Record<string, Explain>>({});
+  /** Asks the PC's local model what a big unknown folder is (only an anonymised description of it is sent). */
+  const ask4 = (path: string) => {
+    setExplain((x) => ({ ...x, [path]: { loading: true } }));
+    void api<Explain>("/api/pc-health/disk/explain", { method: "POST", body: { path, lang: getLocale() === "he" ? "he" : "en" } }).then(
+      (r) => setExplain((x) => ({ ...x, [path]: r })),
+      (e: Error) => setExplain((x) => ({ ...x, [path]: { error: e.message } })),
+    );
+  };
 
   const loadRecs = useCallback(async () => {
     const r = await api<RecsView>("/api/pc-health/disk/recs").catch(() => undefined);
@@ -245,6 +275,8 @@ export function DiskManager() {
                   {x.kind === "dir" && x.open ? <button type="button" className="disk-open" onClick={() => void open(x.path)} aria-label={`${L("פתח", "Open")} ${x.name}`}>{head}</button> : head}
                   <div className="health-bar" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={`${x.name}: ${pct}%`}><span style={{ width: `${pct}%` }} /></div>
                   {x.risk?.protectedReason && <span className="muted small" dir="auto">{L("מוגן: לא נמחק מכאן", "Protected: not removable here")}</span>}
+                  {x.kind === "dir" && x.risk?.risk === "none" && x.bytes >= GB && !explain[x.path] && <button type="button" className="small disk-remove disk-explain" onClick={() => ask4(x.path)}>{L("מה זה? (שאל את המודל המקומי)", "What is this? (ask the local model)")}</button>}
+                  {explain[x.path] && <ExplainLine e={explain[x.path]!} />}
                   {removable && x.kind !== "other" && <button type="button" className="small disk-remove" disabled={busy} onClick={() => ask([], [x.path])}>{L("הסר (עם החזרה)", "Remove (with undo)")}</button>}
                 </li>
               );

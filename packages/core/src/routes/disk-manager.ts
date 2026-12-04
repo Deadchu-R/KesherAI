@@ -6,6 +6,8 @@ import { runHeavy } from "../heavy-jobs.js";
 import { browse, loadIndex, saveIndex, type DiskIndex, type IndexProgress } from "../disk-index.js";
 import { diskEnv, guardPath, GUARD_TEXT, recommend, riskOf, type DiskRec } from "../disk-rules.js";
 import type { DupeProgress, DupeResult } from "../disk-dupes.js";
+import { explainFolder, folderProfile, type FolderExplanation, type FolderProfile } from "../disk-explain.js";
+import { engineAsk } from "../tool-router.js";
 import { autoCleanSettings, DiskAutoClean } from "../disk-auto-clean.js";
 import { fastestGrowing, openSnapshots, recordSnapshot, type SnapshotStore } from "../disk-snapshots.js";
 import { emptyRecycleBin, purgeTrash, readLedger, runDiskFixes, runElevated, undoDiskFix, type FixDeps } from "../disk-fix.js";
@@ -178,6 +180,36 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
         dupesProgress = undefined;
       });
     return { running: true, result: (await lastDupes()) ?? null };
+  });
+  // "What is this folder?" for a big folder no rule knows (disk-explain.ts): only an anonymised profile goes to the
+  // local model (name, parent pattern, extension and age shares), never contents or the full path. Advice only.
+  const explained = new Map<string, { profile: FolderProfile; answer: FolderExplanation }>();
+  app.post<{ Body: { path?: unknown; lang?: unknown } }>("/api/pc-health/disk/explain", async (req, reply) => {
+    const path = String(req.body?.path ?? "");
+    const lang = req.body?.lang === "en" ? "en" : "he";
+    const idx = await current();
+    if (!idx) return reply.code(404).send({ error: "The drive has not been indexed yet." });
+    // Only a folder the index has, and only one no rule knows (the known ones already say what they are).
+    if (!path || !browse(idx, path, e)) return reply.code(404).send({ error: "That folder is not in the index." });
+    if (riskOf(path, "dir", e).risk !== "none") return reply.code(400).send({ error: "KesherAI already knows this folder." });
+    const key = `${lang}:${path}`;
+    const hit = explained.get(key);
+    if (hit) return hit;
+    const ask = s.worker ? undefined : engineAsk({ baseUrl: () => s.engine.baseUrl, apiKey: s.engine.apiKey, ready: () => s.engine.status().running && !!s.engine.status().modelPath, slots: () => s.engine.slots(), parallelChats: () => s.engine.parallelChats(), maxTokens: 400 });
+    if (!ask) return reply.code(503).send({ error: "Load a local model first (Models page): the folder is described to it only, on this computer." });
+    const profile = await folderProfile(path, e);
+    const ac = new AbortController();
+    const t = setTimeout(() => ac.abort(), 60_000);
+    try {
+      const answer = await explainFolder(ask, profile, lang, ac.signal);
+      const out = { profile, answer };
+      explained.set(key, out);
+      return out;
+    } catch (err) {
+      return reply.code(502).send({ error: `The model did not answer: ${(err as Error).message}` });
+    } finally {
+      clearTimeout(t);
+    }
   });
   /** Frees the quarantine now (instead of after 7 days). */
   app.post("/api/pc-health/disk/trash/free", async () => ({ freed: await purgeTrash(deps, true) }));

@@ -4,16 +4,16 @@
   "boards": [
     {
       "id": "PcHealthDiskManager",
-      "title": "המחשב: מנהל הדיסק — כל הכונן במקום אחד, מה בטוח לנקות ולמה (בטוח / לבדיקה / לא נוגעים), מה גדל הכי מהר השבוע, עיון בכל תיקייה, קבצים כפולים בתיקייה שבוחרים, ניקוי אוטומטי כשהכונן כמעט מלא (כבוי כברירת מחדל), WSL מוגן, החזרה",
-      "titleEn": "PC Health: disk manager — whole drive in one place, what is safe to clean and why (safe / check / never), fastest growing folders this week, browse any folder, duplicate files in a chosen folder, automatic cleaning when nearly full (off by default), WSL protected, undo",
+      "title": "המחשב: מנהל הדיסק — כל הכונן במקום אחד, מה בטוח לנקות ולמה (בטוח / לבדיקה / לא נוגעים), מה גדל הכי מהר השבוע, עיון בכל תיקייה, קבצים כפולים בתיקייה שבוחרים, ניקוי אוטומטי כשהכונן כמעט מלא (כבוי כברירת מחדל), \"מה זה?\" לתיקייה לא מוכרת (המודל המקומי, רק תיאור אנונימי), WSL מוגן, החזרה",
+      "titleEn": "PC Health: disk manager — whole drive in one place, what is safe to clean and why (safe / check / never), fastest growing folders this week, browse any folder, duplicate files in a chosen folder, automatic cleaning when nearly full (off by default), \"What is this?\" for an unknown folder (local model, anonymised description only), WSL protected, undo",
       "route": "#/health",
       "viewports": [
         "phone",
         "desktop"
       ],
       "height": {
-        "phone": 3300,
-        "desktop": 2700
+        "phone": 3450,
+        "desktop": 2850
       },
       "locale": "he",
       "mocks": [
@@ -496,6 +496,48 @@
               "partial": false
             }
           }
+        },
+        {
+          "url": "**/api/pc-health/disk/explain",
+          "json": {
+            "profile": {
+              "name": "Users",
+              "parent": "C:",
+              "bytes": 227633266688,
+              "files": 412000,
+              "exts": [
+                {
+                  "ext": "mp4",
+                  "share": 0.41
+                },
+                {
+                  "ext": "uasset",
+                  "share": 0.22
+                },
+                {
+                  "ext": "vhdx",
+                  "share": 0.18
+                },
+                {
+                  "ext": "jpg",
+                  "share": 0.07
+                }
+              ],
+              "age": {
+                "week": 0.05,
+                "month": 0.12,
+                "year": 0.43,
+                "older": 0.4
+              },
+              "sampled": true
+            },
+            "answer": {
+              "owner": "Windows",
+              "category": "user_data",
+              "reason": "תיקיית המשתמשים של Windows: הקבצים שלך, הגדרות ותוכנות. לא לנקות בלי לבדוק כל תיקייה בנפרד.",
+              "confidence": 0.95
+            }
+          }
         }
       ],
       "steps": [
@@ -507,6 +549,12 @@
         },
         {
           "wait": ".disk-manager"
+        },
+        {
+          "click": ".disk-explain"
+        },
+        {
+          "wait": ".disk-explain-line"
         }
       ]
     }
