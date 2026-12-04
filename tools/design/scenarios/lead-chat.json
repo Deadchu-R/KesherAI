@@ -70,30 +70,25 @@
         },
         "claude": {
           "installed": true,
-          "version": "2.1.331",
           "loggedIn": true,
           "account": "subscription",
-          "plan": "max",
-          "used": 2,
+          "used": 1,
           "quota": {
+            "at": {
+              "$agoMs": "5m"
+            },
             "fiveHour": {
-              "usedPercentage": 34,
+              "usedPercentage": 12,
               "resetsAt": {
-                "$inMs": "2h"
+                "$inMs": "3h"
               }
             },
             "sevenDay": {
-              "usedPercentage": 61,
+              "usedPercentage": 38,
               "resetsAt": {
-                "$inMs": "3d"
+                "$inMs": "7h"
               }
-            },
-            "at": {
-              "$agoMs": "4m"
             }
-          },
-          "checkedAt": {
-            "$agoMs": "4m"
           }
         },
         "loop": {
@@ -219,7 +214,10 @@
                 "content": "c",
                 "status": "pending"
               }
-            ]
+            ],
+            "startedAt": {
+              "$agoMs": "2h"
+            }
           },
           {
             "id": "r-20261204-08",
@@ -271,6 +269,26 @@
           "text": "Task r-20261204-05 \"מנהל דיסק: סורק MFT ב-Rust\" (L) is routed to Claude Code but the quota guard holds it: Claude's weekly usage is at 96% (KesherAI stops at 95%). Take it in a session, split it, or move it to another executor."
         }
       ]
+    },
+    {
+      "url": "**/api/updates/ready",
+      "json": {
+        "chats": 0,
+        "selfWork": false,
+        "downloads": 0,
+        "updating": false,
+        "agentTask": "כרטיס ספקים בצ'אט",
+        "whenFree": true,
+        "wait": {
+          "waitingSince": {
+            "$agoMs": "50m"
+          },
+          "blockedBy": [
+            "משימת סוכן רצה"
+          ]
+        },
+        "guard": null
+      }
     }
   ],
   "boards": [
@@ -291,6 +309,29 @@
       "steps": [
         {
           "wait": ".lead-daily"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "LeadProactive",
+      "title": "שיחת ניהול: כרטיסי החלטה יזומים — משימה תקועה (עצור), גרסה שמחכה (התקן עכשיו), מכסת קלוד שמתאפסת לא מנוצלת (הרץ), 'אחר כך'",
+      "titleEn": "Lead chat: proactive decision cards — a stuck task (Stop), a release waiting (Install now), Claude's quota resetting unused (Run), Later",
+      "route": "#/lead",
+      "height": {
+        "desktop": 1000,
+        "phone": 1300
+      },
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "steps": [
+        {
+          "wait": ".lead-proactive"
         },
         {
           "waitMs": 400

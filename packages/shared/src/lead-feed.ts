@@ -6,6 +6,8 @@
  */
 import type { LeadEstimate, LeadEstimateWhy } from "./hub-task-chat.js";
 import { sizeOfRequest } from "./lead-chat.js";
+import type { ClaudeQuota } from "./claude-code.js";
+import { CLAUDE_STUCK_MS } from "./claude-status.js";
 import { touchesSecurity } from "./task-inbox.js";
 
 /** What a task event card says (its colour and icon in the page). */
@@ -94,6 +96,8 @@ export interface LeadTask {
   endedAt?: number;
   /** Set while a Claude Code task waits for the owner's Run tap (its details do not matter here). */
   runAsk?: unknown;
+  /** When its current run started (ms), for the "stuck" card. */
+  startedAt?: number;
 }
 
 /** An approval waiting for the owner (a subset of `InboxApproval`). */
@@ -235,6 +239,70 @@ export function dailyText(d: LeadDaily, he: boolean, name: (executor: string) =>
     he ? `מחכה לך: ${waitN}${d.approvals ? ` (${d.approvals} אישורים בצ'אטים)` : ""}` : `Waiting for you: ${waitN}${d.approvals ? ` (${d.approvals} approvals in chats)` : ""}`,
     ...wait,
   ].join("\n");
+}
+
+/** A card the lead puts up by itself, asking the owner to decide (Roee, 2.12): one per stuck task, quota or release. */
+export type LeadProactive =
+  /** A task has run far longer than a normal run with no end: stop it, or open it to look. */
+  | { kind: "stuck"; id: string; task: LeadRow; minutes: number }
+  /** Claude's weekly window resets soon with much of it unused, and Claude Code tasks wait: run the next one? */
+  | { kind: "quota"; id: string; used: number; resetsAt: number; waiting: number; next: LeadRow }
+  /** A new KesherAI version is ready but waits for a free moment (or gave up for today): install now? */
+  | { kind: "release"; id: string; since?: number; gaveUpUntil?: number; blockedBy: string[] };
+
+/** The live data the proactive cards read (the board, Claude Code's quota reading and the update's wait). */
+export interface LeadProactiveInput {
+  tasks: LeadTask[];
+  /** `InboxState.claude.quota` and the weekly stop line (Settings › Task inbox › Claude Code, `weekMax`). */
+  claude?: { quota?: ClaudeQuota; weekMax?: number };
+  /** `GET /api/updates/ready` → `wait`. */
+  update?: { waitingSince?: number; gaveUpUntil?: number; blockedBy?: string[] };
+  /** Cards the owner put off ("Later"): their ids. */
+  dismissed?: ReadonlySet<string>;
+}
+
+/** When the proactive cards speak up (exported for tests and the design board). */
+export const PROACTIVE = {
+  /** A running task older than this is "stuck" (the same line the agents page uses). */
+  stuckMs: CLAUDE_STUCK_MS,
+  /** The weekly window counts as "expiring" this long before it resets. */
+  quotaSoonMs: 24 * 3_600_000,
+  /** ... and only with at least this many points left below the stop line. */
+  quotaRoom: 25,
+  /** An update that has waited this long gets a card. */
+  releaseWaitMs: 30 * 60_000,
+  /** The most "stuck" cards at once. */
+  maxStuck: 3,
+} as const;
+
+/**
+ * The cards the lead raises by itself, from the live data only (no model, no timer: built on each live refresh).
+ * Each has a stable id, so "Later" hides it until the situation changes (a new run, a new window, a new wait).
+ *
+ * @param input - The live data.
+ * @param now - The time now (ms).
+ * @returns The cards, most urgent first: stuck tasks, then the release, then the quota.
+ */
+export function proactiveCards(input: LeadProactiveInput, now: number): LeadProactive[] {
+  const out: LeadProactive[] = [];
+  const row = (t: LeadTask): LeadRow => ({ id: t.id, title: plainShort(t.title, 90), executor: t.runBy });
+  const stuck = input.tasks
+    .filter((t) => t.status === "running" && t.startedAt && now - t.startedAt > PROACTIVE.stuckMs)
+    .sort((a, b) => (a.startedAt ?? 0) - (b.startedAt ?? 0))
+    .slice(0, PROACTIVE.maxStuck);
+  for (const t of stuck) out.push({ kind: "stuck", id: `stuck:${t.id}:${t.startedAt}`, task: row(t), minutes: Math.floor((now - t.startedAt!) / 60_000) });
+  const u = input.update;
+  if (u && (u.gaveUpUntil !== undefined || (u.waitingSince !== undefined && now - u.waitingSince >= PROACTIVE.releaseWaitMs))) {
+    out.push({ kind: "release", id: `release:${u.waitingSince ?? u.gaveUpUntil}`, ...(u.waitingSince !== undefined ? { since: u.waitingSince } : {}), ...(u.gaveUpUntil !== undefined ? { gaveUpUntil: u.gaveUpUntil } : {}), blockedBy: (u.blockedBy ?? []).slice(0, 4).map((b) => plainShort(b, 40)) });
+  }
+  const w = input.claude?.quota?.sevenDay;
+  const stop = input.claude?.weekMax ?? 85;
+  const waiting = input.tasks.filter((t) => t.runBy === "claude" && (t.status === "waiting" || t.status === "deferred-quota"));
+  if (w && waiting.length && w.resetsAt > now && w.resetsAt - now <= PROACTIVE.quotaSoonMs && stop - w.usedPercentage >= PROACTIVE.quotaRoom) {
+    const next = waiting.slice().sort((a, b) => (a.queued ?? 1e9) - (b.queued ?? 1e9))[0]!;
+    out.push({ kind: "quota", id: `quota:${w.resetsAt}`, used: Math.round(w.usedPercentage), resetsAt: w.resetsAt, waiting: waiting.length, next: row(next) });
+  }
+  return out.filter((c) => !input.dismissed?.has(c.id));
 }
 
 /**

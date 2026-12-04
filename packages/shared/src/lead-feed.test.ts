@@ -146,3 +146,41 @@ test("check before add: a research already done (INDEX.md) is found by its topic
   // A task on the board still wins over the index.
   assert.equal(findExisting("GPU profile switching", { tasks: [{ title: "GPU profile switching", state: "waiting" }], researchIndex: idx })?.kind, "task");
 });
+
+import { PROACTIVE, proactiveCards } from "./lead-feed.js";
+
+test("proactive cards: a stuck task, a release that waits, an expiring Claude week with tasks waiting", () => {
+  const now = Date.UTC(2026, 11, 4, 18);
+  const m = 60_000;
+  const tasks: LeadTask[] = [
+    { id: "s1", title: "Long run", status: "running", runBy: "opencode", startedAt: now - 120 * m },
+    { id: "s2", title: "Fresh run", status: "running", runBy: "local", startedAt: now - 10 * m },
+    { id: "c1", title: "Big Claude job", status: "waiting", runBy: "claude", queued: 2 },
+    { id: "c2", title: "First Claude job", status: "deferred-quota", runBy: "claude", queued: 1 },
+  ];
+  const input = {
+    tasks,
+    claude: { quota: { at: now, sevenDay: { usedPercentage: 40.4, resetsAt: now + 6 * 60 * m } }, weekMax: 85 },
+    update: { waitingSince: now - 45 * m, blockedBy: ["agent task"] },
+  };
+  const cards = proactiveCards(input, now);
+  assert.deepEqual(cards.map((c) => c.kind), ["stuck", "release", "quota"]);
+  const st = cards[0]!;
+  assert.ok(st.kind === "stuck" && st.task.id === "s1" && st.minutes === 120);
+  const q = cards[2]!;
+  assert.ok(q.kind === "quota" && q.used === 40 && q.waiting === 2 && q.next.id === "c2");
+  // "Later" hides a card until its situation changes (a new id).
+  assert.deepEqual(proactiveCards({ ...input, dismissed: new Set([st.id, cards[1]!.id]) }, now).map((c) => c.kind), ["quota"]);
+});
+
+test("proactive cards stay quiet: a short wait, a busy week, a window far from reset, no Claude task waiting", () => {
+  const now = 10_000_000_000;
+  const h = 3_600_000;
+  const claudeTask: LeadTask = { id: "c", title: "C", status: "waiting", runBy: "claude" };
+  assert.deepEqual(proactiveCards({ tasks: [], update: { waitingSince: now - PROACTIVE.releaseWaitMs + 1000 } }, now), []);
+  assert.equal(proactiveCards({ tasks: [], update: { gaveUpUntil: now + h } }, now)[0]?.kind, "release");
+  const week = (used: number, inH: number) => ({ quota: { at: now, sevenDay: { usedPercentage: used, resetsAt: now + inH * h } }, weekMax: 85 });
+  assert.deepEqual(proactiveCards({ tasks: [claudeTask], claude: week(70, 5) }, now), [], "too little room left");
+  assert.deepEqual(proactiveCards({ tasks: [claudeTask], claude: week(20, 48) }, now), [], "not resetting soon");
+  assert.deepEqual(proactiveCards({ tasks: [], claude: week(20, 5) }, now), [], "nothing to run");
+});

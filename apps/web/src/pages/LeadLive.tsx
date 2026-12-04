@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { buildDaily, type LeadApproval, type LeadCard, type LeadRow, type LeadTask } from "@kesher/shared";
+import { useState, type ReactNode } from "react";
+import { buildDaily, proactiveCards, type LeadApproval, type LeadCard, type LeadProactive, type LeadRow, type LeadTask } from "@kesher/shared";
 import { api } from "../api";
 import { executorName } from "../dispatch-view";
 import { getLocale, he$ } from "../i18n";
@@ -43,6 +43,92 @@ function ApprovalCard({ a }: { a: LeadApproval }) {
       </div>
     </li>
   );
+}
+
+/** Clock time for a card (HH:MM, the device's own zone). */
+const hhmm = (ms: number) => new Date(ms).toLocaleTimeString(getLocale() === "he" ? "he-IL" : "en-GB", { hour: "2-digit", minute: "2-digit" });
+
+/** One proactive card (Roee, 2.12): what happened, and buttons that act at once through the PC's own API. */
+function ProactiveCard({ c, later }: { c: LeadProactive; later: (id: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  const act = (path: string, body?: object) => {
+    setBusy(true);
+    void api(path, { method: "POST", ...(body ? { body } : {}) })
+      .then(() => later(c.id))
+      .catch((e: Error) => toast(e.message))
+      .finally(() => {
+        setBusy(false);
+        void refreshLead();
+      });
+  };
+  const task = (id: string) => `/api/task-inbox/tasks/${encodeURIComponent(id)}`;
+  let head: string;
+  let body: ReactNode;
+  let buttons: ReactNode;
+  if (c.kind === "stuck") {
+    head = L(`⏱ משימה רצה ${c.minutes} דקות בלי לסיים`, `⏱ A task has run ${c.minutes} minutes without ending`);
+    body = <a href={`#/task-inbox?task=${encodeURIComponent(c.task.id)}`} className="lead-row"><bdi>{c.task.title}</bdi> <span className="muted small">{exName(c.task.executor)}</span></a>;
+    buttons = <button type="button" className="primary" disabled={busy} onClick={() => act(`${task(c.task.id)}/stop`)}>{L("עצור", "Stop")}</button>;
+  } else if (c.kind === "release") {
+    head = c.gaveUpUntil ? L("⬇ גרסה חדשה מחכה: ההתקנה האוטומטית ויתרה להיום", "⬇ A new version waits: the automatic install gave up for today") : L(`⬇ גרסה חדשה מחכה מ-${hhmm(c.since ?? Date.now())} לרגע פנוי`, `⬇ A new version has waited since ${hhmm(c.since ?? Date.now())} for a free moment`);
+    body = c.blockedBy.length ? <p className="small muted"><bdi>{L("מחכה ל: ", "Waiting for: ")}{c.blockedBy.join(", ")}</bdi></p> : null;
+    buttons = (
+      <>
+        <button type="button" className="primary" disabled={busy} onClick={() => act("/api/updates/apply", { force: true })}>{L("התקן עכשיו", "Install now")}</button>
+        <a className="button" href="#/updates">{L("פרטים", "Details")}</a>
+      </>
+    );
+  } else {
+    head = L(`⏳ המכסה השבועית של קלוד מתאפסת ב-${hhmm(c.resetsAt)} וכבר בשימוש רק ${c.used}%`, `⏳ Claude's weekly quota resets at ${hhmm(c.resetsAt)} and only ${c.used}% is used`);
+    body = <p className="small"><bdi>{L(`${c.waiting} משימות מחכות לקלוד. להריץ את הבאה: `, `${c.waiting} tasks wait for Claude. Run the next: `)}{c.next.title}</bdi></p>;
+    buttons = <button type="button" className="primary" disabled={busy} onClick={() => act(`${task(c.next.id)}/run`)}>{L("הרץ", "Run")}</button>;
+  }
+  return (
+    <li className={`lead-approval lead-proactive card ${c.kind}`}>
+      <div><b><bdi>{head}</bdi></b></div>
+      {body}
+      <div className="row">
+        {buttons}
+        <button type="button" disabled={busy} onClick={() => later(c.id)}>{L("אחר כך", "Later")}</button>
+      </div>
+    </li>
+  );
+}
+
+/** Where "Later" is kept on this device (ids of the cards put off; at most 50). */
+const LATER_KEY = "kesher.lead.later";
+
+/** The cards put off on this device. */
+function readLater(): string[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(LATER_KEY) ?? "[]") as unknown;
+    return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(-50) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The cards the lead raises by itself (Roee, 2.12): a stuck task, a release that waits, Claude's weekly quota about to
+ * reset unused. Built from the live data on every refresh (proactiveCards, lead-feed.ts); "Later" hides a card on this
+ * device until its situation changes.
+ */
+export function ProactiveCards() {
+  const { tasks, claude, update } = useLeadLive();
+  const [dismissed, setDismissed] = useState<string[]>(readLater);
+  const cards = proactiveCards({ tasks, ...(claude ? { claude } : {}), ...(update ? { update } : {}), dismissed: new Set(dismissed) }, Date.now());
+  if (!cards.length) return null;
+  const later = (id: string) =>
+    setDismissed((d) => {
+      const next = [...d.filter((x) => x !== id), id].slice(-50);
+      try {
+        localStorage.setItem(LATER_KEY, JSON.stringify(next));
+      } catch {
+        /* private mode: kept for this visit only */
+      }
+      return next;
+    });
+  return <ul className="lead-list" aria-label={L("החלטות שמחכות לך", "Decisions waiting for you")}>{cards.map((c) => <ProactiveCard key={c.id} c={c} later={later} />)}</ul>;
 }
 
 /**
@@ -93,6 +179,7 @@ export function LeadLive() {
           {!panel.needs.length && !panel.running.length && !panel.waiting.length && <li className="muted small">{L("אין כלום בתור.", "Nothing in line.")}</li>}
         </ul>
       </details>
+      <ProactiveCards />
       <DailyCard tasks={tasks} approvals={approvals} />
       {approvals.length > 0 && <ul className="lead-list" aria-label={L("אישורים", "Approvals")}>{approvals.map((a) => <ApprovalCard key={a.requestId} a={a} />)}</ul>}
       {channel.length > 0 && (

@@ -1,11 +1,21 @@
 import { useEffect, useState } from "react";
-import { buildPanel, type InboxState, type LeadApproval, type LeadCard, type LeadPanel, type LeadTask } from "@kesher/shared";
+import { buildPanel, type InboxState, type LeadApproval, type LeadCard, type LeadPanel, type LeadProactiveInput, type LeadTask } from "@kesher/shared";
 import { api, withToken } from "./api";
 
 /** What the lead chat shows live: the status cards, the panel, the approvals and the board's tasks. */
 /** One item of the channel to Claude (core lead-inbox.ts). */
 export interface ChannelItem { id: string; at: number; from: "lead" | "claude"; kind?: string; text: string; read?: boolean }
-export interface LeadLive { cards: LeadCard[]; panel: LeadPanel; approvals: LeadApproval[]; tasks: LeadTask[]; channel: ChannelItem[] }
+export interface LeadLive {
+  cards: LeadCard[];
+  panel: LeadPanel;
+  approvals: LeadApproval[];
+  tasks: LeadTask[];
+  channel: ChannelItem[];
+  /** Claude Code's last quota reading and the weekly stop line, for the "expiring quota" card. */
+  claude?: LeadProactiveInput["claude"];
+  /** The update's wait (`GET /api/updates/ready` → `wait`), for the "release waiting" card. */
+  update?: LeadProactiveInput["update"];
+}
 
 const EMPTY: LeadLive = { cards: [], panel: buildPanel([], 0), approvals: [], tasks: [], channel: [] };
 let state: LeadLive = EMPTY;
@@ -20,11 +30,19 @@ const set = (s: LeadLive) => {
 
 /** Reads the board (light list, ETag) and the approvals once; called after each event, never on a timer. */
 export async function refreshLead(): Promise<void> {
-  const [inbox, approvals] = await Promise.all([api<InboxState>("/api/task-inbox").catch(() => undefined), api<LeadApproval[]>("/api/approvals").catch(() => undefined)]);
+  const [inbox, approvals, ready] = await Promise.all([
+    api<InboxState>("/api/task-inbox").catch(() => undefined),
+    api<LeadApproval[]>("/api/approvals").catch(() => undefined),
+    api<{ wait?: LeadProactiveInput["update"] }>("/api/updates/ready").catch(() => undefined),
+  ]);
   const channel = await api<ChannelItem[]>("/api/lead-chat/channel").catch(() => state.channel);
   const tasks = (inbox?.tasks ?? state.tasks) as LeadTask[];
   const list = approvals ?? state.approvals;
-  set({ ...state, channel, tasks, approvals: list, panel: buildPanel(tasks, list) });
+  const claude = inbox ? { ...(inbox.claude?.quota ? { quota: inbox.claude.quota } : {}), ...(inbox.settings?.claude?.weekMax !== undefined ? { weekMax: inbox.settings.claude.weekMax } : {}) } : state.claude;
+  const update = ready ? ready.wait : state.update;
+  // A read that answered without a wait (or without a quota) clears the old one; a failed read keeps it.
+  const { claude: _c, update: _u, ...rest } = state;
+  set({ ...rest, channel, tasks, approvals: list, panel: buildPanel(tasks, list), ...(claude ? { claude } : {}), ...(update ? { update } : {}) });
 }
 
 /** One refresh a moment after the last event (a burst of notes makes one read). */

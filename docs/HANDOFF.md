@@ -186,6 +186,7 @@ GitHub: KesherAI signed in through Git Credential Manager (Deadchu-R, 30.11 18:0
 - 04.12 lead-chat 0a: "task too big" to the Claude channel when the quota guard holds a Claude Code task (sendTooBigForClaude; not released).
 - 04.12 lead-chat 0a: daily summary card in #/lead (finished in 24 h + waits for Roee; typed "סיכום יומי"); board LeadDailySummary in scenarios/lead-chat.json, not rendered yet.
 - 04.12 lead-chat 0a: check-before-add also against docs/research/INDEX.md (research-done, number first).
+- 04.12 lead-chat 0a: proactive cards in #/lead (stuck task, release waiting, Claude week resetting unused); board LeadProactive.
 - 04.12 19:02 STATE: released 0.6.565 (success, on the PC) and 0.6.566 (a0baf88: model picker reorder + Freebuff in the code page agent bar; build running). Freebuff is interactive only (no headless, issue #947), so not an inbox executor yet: RESEARCH_LOG 2026-12-04. Next: Gemini design prompt rebuild, design boards r-26.
 - 04.12 20:30 STATE: downloads now survive closing KesherAI (DownloadManager.restore/flush, downloads.json in the data dir, no HF token in the file; running/queued restart from .part, paused stay paused). Not yet released (goes in the next set with 0.6.567 follow-ups). Next: Distill GGUF download on the PC, design boards.
 - 04.12 21:20 STATE: new-chat picker (App.tsx) now has the Fast (CPU)/Auto entries like an open chat (it only had the section order); Cloudflare models listed by @cf name, not UUID. Not released yet.

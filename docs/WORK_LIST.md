@@ -95,7 +95,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
     - ✅ [S] "Task too big" goes to the Claude channel when the quota guard stops Claude Code (`sendTooBigForClaude`, once per task).
     - ✅ [M] Daily summary card (what finished, what waits for Roee) from the live data (`buildDaily`, `DailyCard`; typed "סיכום יומי").
     - ✅ [M] Check before add also against docs/research titles (INDEX.md), not only the queue ("כבר נחקר: r-… · …").
-    - ⬜ [M] Proactive approval cards: stuck task, expiring quota, a release waiting.
+    - ✅ [M] Proactive approval cards: stuck task (Stop), expiring quota (Claude week resetting unused: Run), a release waiting (Install now); "Later" per device.
     - ⬜ [M] Chat surfaces (surfaces.ts) for the panel and the approval cards, with the design board.
     - ⬜ [L] A morning pass over the board that proposes re-ordering, splitting and closing.
     - ⬜ [L] A short memory of Roee's decisions, so the same question is not asked twice.
