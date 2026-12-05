@@ -132,3 +132,27 @@ test("usage log lines: event, task, model, reason and numbers in the message; ex
   assert.deepEqual([a!.level, a!.cat, a!.msg, a!.t], ["error", "opencode", "stop r-1 (go/beam-free): no progress for 20 min [steps=40]", 1764000000000]);
   assert.deepEqual([b!.level, b!.msg], ["info", "saving (suggestion)"]);
 });
+
+test("an ignored pattern that surges 3x comes back flagged; a calm one stays ignored", async () => {
+  const base = await mkdtemp(join(tmpdir(), "kesher-logs-"));
+  try {
+    const root = join(base, "data");
+    await mkdir(join(root, "logs"), { recursive: true });
+    const now = Date.parse("2026-11-24T12:00:00Z");
+    // 12 errors spread over the first 9 hours of the span, then 9 in the last 3 hours.
+    const calm = Array.from({ length: 9 }, (_, i) => `2026-11-24T0${i}:30:00Z [ERROR] Hub answered 502 for /a${i}`);
+    const burst = Array.from({ length: 9 }, (_, i) => `2026-11-24T1${Math.floor(i / 3)}:${10 + (i % 3) * 10}:00Z [ERROR] Hub answered 502 for /b${i}`);
+    await writeFile(join(root, "logs", "main.log"), [...calm, ...burst].join("\n") + "\n");
+    const r = new LogReader({ root, home: join(base, "home"), platform: process.platform, env: {}, now: () => now });
+    const p = (await r.patterns("kesher-main")).patterns.find((x) => x.level === "error")!;
+    assert.equal(p.surging, undefined); // not ignored yet: no flag
+    await r.setLabel("kesher-main", p.id, "ignore");
+    const again = (await r.patterns("kesher-main")).patterns.find((x) => x.level === "error")!;
+    assert.equal(again.label, "ignore");
+    assert.equal(again.surging, true);
+    await utimes(join(root, "logs", "main.log"), now / 1000, now / 1000);
+    assert.equal((await r.recentErrors()).length, 1); // a surging ignored pattern is in the error summary
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
+});

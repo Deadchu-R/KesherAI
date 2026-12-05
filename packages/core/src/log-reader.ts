@@ -14,7 +14,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { join } from "node:path";
 import { carriedTimes, parseLogAsync, type LogEntry, type LogLevel } from "./log-parse.js";
-import { groupPatterns, PATTERN_LABELS, templateMatches, type LogPattern, type PatternLabel } from "./log-patterns.js";
+import { groupPatterns, isSurging, PATTERN_LABELS, templateMatches, type LogPattern, type PatternLabel } from "./log-patterns.js";
 import { DEFAULT_HITS, MAX_HITS, searchEntries, type LogQuery, type LogSearchResult } from "./log-search.js";
 import { findProjectLog } from "./unreal-log.js";
 import { editorLogPath } from "./unity-compile.js";
@@ -517,6 +517,7 @@ export class LogReader {
     for (const p of patterns) {
       const l = labels.find((x) => x.id === p.id) ?? labels.find((x) => x.level === p.level && (x.cat ?? "") === (p.cat ?? "") && templateMatches(x.template, p.template));
       if (l) p.label = l.label;
+      if (l?.label === "ignore" && isSurging(p.trend)) p.surging = true;
       if (seen && !seenSet.has(p.id)) p.isNew = true;
     }
     if (opts.look !== false) {
@@ -603,7 +604,7 @@ export class LogReader {
    * The error patterns of the last hour across the sources written to in that hour, for "summarize the errors".
    *
    * @param ms - How far back (default one hour).
-   * @returns Up to 25 patterns (not the ignored ones) with their source's name.
+   * @returns Up to 25 patterns (not the ignored ones, unless one is surging) with their source's name.
    */
   async recentErrors(ms = 3_600_000): Promise<Array<LogPattern & { sourceName: string }>> {
     const since = (this.deps.now ?? Date.now)() - ms;
@@ -612,6 +613,12 @@ export class LogReader {
       if (s.info.modified !== undefined && s.info.modified < since) continue;
       const { patterns } = await this.patterns(s.info.id, { levels: ["error"], since, look: false }).catch(() => ({ patterns: [] as LogPattern[] }));
       out.push(...patterns.filter((p) => p.label !== "ignore").map((p) => ({ ...p, sourceName: s.info.name })));
+      // An ignored pattern is judged on the whole read (a one-hour window has no "usual rate" to compare with).
+      if (patterns.some((p) => p.label === "ignore")) {
+        const whole = await this.patterns(s.info.id, { levels: ["error"], look: false }).catch(() => ({ patterns: [] as LogPattern[] }));
+        const inWindow = new Set(patterns.map((p) => p.id));
+        out.push(...whole.patterns.filter((p) => p.surging && inWindow.has(p.id)).map((p) => ({ ...p, sourceName: s.info.name })));
+      }
     }
     return out.sort((a, b) => b.count - a.count).slice(0, 25);
   }

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseLog } from "./log-parse.js";
-import { groupPatterns, maskMessage, patternId, templateMatches, TREND_BUCKETS } from "./log-patterns.js";
+import { groupPatterns, isSurging, maskMessage, patternId, templateMatches, TREND_BUCKETS } from "./log-patterns.js";
 
 test("masking hides numbers, ids, paths (both kinds), hex, quoted values, urls and addresses", () => {
   assert.equal(maskMessage('took 12 ms for "a b.png"'), "took <num> ms for <str>");
@@ -49,4 +49,12 @@ test("rising: most of the lines in the last quarter of the time read", () => {
 test("a saved template still matches after more <*> appear", () => {
   assert.equal(templateMatches("Failed to load model alpha after <num> tries", "Failed to load model <*> after <num> tries"), true);
   assert.equal(templateMatches("Failed to load model alpha", "Something else entirely here"), false);
+});
+
+test("isSurging: the last three slices at 3x the usual rate, never one stray line", () => {
+  assert.equal(isSurging([1, 1, 1, 1, 1, 1, 1, 1, 1, 3, 3, 3]), true); // 3/slice against 1/slice
+  assert.equal(isSurging([1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2]), false); // only 2x
+  assert.equal(isSurging([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]), false); // one stray line
+  assert.equal(isSurging([0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2]), true); // silent, then a burst
+  assert.equal(isSurging([5, 5, 5]), false); // no trend to compare
 });

@@ -15,7 +15,7 @@ interface Entry { n: number; t?: number; level: LogLevel; cat?: string; msg: str
 interface Hit { entry: Entry; before: Entry[]; after: Entry[] }
 interface SearchResult { hits: Hit[]; matched: number; truncated: boolean; total: number; readTruncated: boolean; cats: string[] }
 type Label = "bug" | "known" | "ignore";
-interface Pattern { id: string; template: string; level: LogLevel; cat?: string; count: number; first?: number; last?: number; trend: number[]; rising: boolean; sample: string; label?: Label; isNew?: boolean }
+interface Pattern { id: string; template: string; level: LogLevel; cat?: string; count: number; first?: number; last?: number; trend: number[]; rising: boolean; sample: string; label?: Label; isNew?: boolean; surging?: boolean }
 interface Explained { text: string; model: string | null; hidden: number }
 
 const GROUPS: Array<[Source["group"], string, string]> = [
@@ -153,9 +153,9 @@ export function LogsPage() {
   const shown = useMemo(() => {
     const list = patterns?.patterns ?? [];
     const q = f.q.trim().toLowerCase();
-    return list.filter((p) => (showIgnored || p.label !== "ignore") && (!f.cat || p.cat === f.cat) && (!q || p.template.toLowerCase().includes(q) || p.sample.toLowerCase().includes(q)));
+    return list.filter((p) => (showIgnored || p.label !== "ignore" || p.surging) && (!f.cat || p.cat === f.cat) && (!q || p.template.toLowerCase().includes(q) || p.sample.toLowerCase().includes(q)));
   }, [patterns, showIgnored, f.q, f.cat]);
-  const ignored = (patterns?.patterns ?? []).filter((p) => p.label === "ignore").length;
+  const ignored = (patterns?.patterns ?? []).filter((p) => p.label === "ignore" && !p.surging).length;
   const cats = useMemo(() => [...new Set([...(found?.cats ?? []), ...(patterns?.patterns ?? []).map((p) => p.cat).filter((c): c is string => !!c)])].sort(), [found, patterns]);
 
   const toggleLevel = (l: LogLevel) => setF((x) => ({ ...x, levels: x.levels.includes(l) ? x.levels.filter((y) => y !== l) : [...x.levels, l] }));
@@ -349,10 +349,11 @@ export function LogsPage() {
                   const lines = open[p.id];
                   const ex = explained[p.id];
                   return (
-                    <li key={p.id} className={`card log-pattern lvl-${p.level}${p.isNew ? " is-new" : ""}${p.label === "ignore" ? " dim" : ""}`}>
+                    <li key={p.id} className={`card log-pattern lvl-${p.level}${p.isNew ? " is-new" : ""}${p.label === "ignore" && !p.surging ? " dim" : ""}`}>
                       <div className="row log-pattern-head">
                         <span className={`log-count lvl-${p.level}`} dir="ltr">×{p.count}</span>
                         {p.isNew && <span className="pill log-new">{L("חדש", "New")}</span>}
+                        {p.surging && <span className="pill log-rising" title={L("סומן להתעלם, אבל קצבו עלה פי 3 ומעלה", "Marked ignore, but its rate is 3× or more above usual")}>{L("⚠ התעלמת, אבל זה זינק", "⚠ Ignored, but surging")}</span>}
                         {p.rising && <span className="pill log-rising">{L("↗ עולה", "↗ Rising")}</span>}
                         {p.cat && <span className="muted small" dir="ltr">{p.cat}</span>}
                         <span className="grow" />

@@ -36,6 +36,30 @@ export interface LogPattern {
   label?: PatternLabel;
   /** Not in the patterns seen at the last look. */
   isNew?: boolean;
+  /** An ignored pattern whose recent rate is at least {@link SURGE_FACTOR}× its usual rate: it comes back flagged. */
+  surging?: boolean;
+}
+
+/** How many times above its usual rate an ignored pattern must climb to come back (Roee's l-02: 3×). */
+export const SURGE_FACTOR = 3;
+/** The fewest lines in the recent slices for a surge (a single stray line is not one). */
+export const SURGE_MIN_LINES = 6;
+
+/**
+ * Whether a pattern's recent rate is at least {@link SURGE_FACTOR}× its usual rate: the last three trend slices
+ * against the average of the slices before them (a floor of half a line per slice, so a pattern that was silent
+ * and then bursts counts, but one stray line does not).
+ *
+ * @param trend - The pattern's counts per slice, oldest first ({@link TREND_BUCKETS} of them, or empty).
+ * @returns True when it is surging.
+ */
+export function isSurging(trend: readonly number[]): boolean {
+  if (trend.length < 6) return false;
+  const tail = trend.slice(-3);
+  const head = trend.slice(0, -3);
+  const tailSum = tail.reduce((a, b) => a + b, 0);
+  const usual = Math.max(0.5, head.reduce((a, b) => a + b, 0) / head.length);
+  return tailSum >= SURGE_MIN_LINES && tailSum / tail.length >= SURGE_FACTOR * usual;
 }
 
 /** Slices in a pattern's trend. */
