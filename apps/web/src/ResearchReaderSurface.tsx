@@ -1,9 +1,12 @@
+import { lazy, Suspense } from "react";
 import { closePanel, openSurface } from "./ArtifactPanel";
 import { getLocale } from "./i18n";
 import { parseReader, statusText } from "./research-reader-surface";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { GeminiReaderCard } from "./settings/GeminiReaderCard";
-import { ResearchTab } from "./pages/ResearchTab";
+
+// The two research lists (library, designs, agents: ~25 KB gzip) load only when the panel opens, not with the chat card.
+const ResearchTab = lazy(() => import("./pages/ResearchTab").then((m) => ({ default: m.ResearchTab })));
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -48,9 +51,9 @@ export function ReaderPanel({ item, full, onFull }: SurfacePanelProps) {
       <div className="fl-body">
         <GeminiReaderCard {...(parseReader(safe(item.data)) ? { initial: parseReader(safe(item.data))! } : {})} />
         <h3>🔬 {L("מחקרים", "Research")}</h3>
-        <ResearchTab />
+        <Suspense fallback={<p className="small muted">…</p>}><ResearchTab /></Suspense>
         <h3>🔭 {L("מחקרים מעמיקים", "Deep Research")}</h3>
-        <ResearchTab mode="deep" />
+        <Suspense fallback={<p className="small muted">…</p>}><ResearchTab mode="deep" /></Suspense>
       </div>
     </div>
   );

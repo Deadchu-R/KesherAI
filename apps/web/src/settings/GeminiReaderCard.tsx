@@ -10,7 +10,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { SHOW_BROWSER_EVENT, showBrowserPage } from "../open-in-browser";
 import { GeminiConnectorCard } from "./GeminiConnectorCard";
-import { GeminiBatchLimit } from "../pages/GeminiBatch";
+import { GeminiBatchLimit } from "../pages/GeminiBatchLimit";
 import { parseReader, statusText, type ReaderData, type ReaderSettingsData } from "../research-reader-surface";
 import { clipboardWrite } from "../clipboard";
 

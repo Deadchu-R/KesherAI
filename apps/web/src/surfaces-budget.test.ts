@@ -32,7 +32,7 @@ const BUDGET_KB: Record<string, number> = {
   stays: 14, // 2026-11-29: StaysSurface.tsx + stays-surface.ts + the shared travel-ui measured 5.7 KB
   "travel-compare": 14, // 2026-11-29: TravelCompare.tsx + travel-saved.ts measured 7.0 KB
   tours: 15, // 2026-11-29: ToursSurface.tsx + tours-surface.ts measured 5.3 KB
-  "research-reader": 10, // 2026-11-30: + GeminiConnectorCard 5.2 KB; 2026-11-29: ResearchReaderSurface.tsx + GeminiReaderCard.tsx + research-reader-surface.ts measured 3.7 KB
+  "research-reader": 10, // 2026-12-05: ResearchTab is lazy inside the panel (measured 9.7 KB; eager it was 33.5); 2026-11-30: + GeminiConnectorCard 5.2 KB; 2026-11-29: ResearchReaderSurface.tsx + GeminiReaderCard.tsx + research-reader-surface.ts measured 3.7 KB
   "engine-agent": 4, // 2026-11-29: EngineAgentCard.tsx + engine-agent-surface.ts measured 2 KB
   "image-editor": 3,
   "video-editor": 3,
@@ -42,10 +42,10 @@ const BUDGET_KB: Record<string, number> = {
   "provider-usage": 11, // 2026-12-04: Task inbox "Providers" tab as an in-chat card, measured 8 KB
   "gemini-code": 9, // 2026-12-04: Tasks > Gemini code in the chat (GeminiCodeTab.tsx + gemini-code-page.ts); not measured yet, set like provider-usage
   "design-publish": 11, // 2026-12-04: read-only status card + panel (DesignPublishFolder.tsx, shared with the Designs tab); not measured yet, set like provider-usage
-  "gemini-batch": 4, // 2026-12-05: bulk copy of design tasks for Gemini (GeminiBatch.tsx + gemini-batch.css), card + panel in one chunk; not measured yet (run `pnpm measure:surfaces` after a build and tighten)
+  "gemini-batch": 7, // 2026-12-05: measured 6.3 KB (GeminiBatch.tsx + gemini-batch.css + gemini-batch-pick, card + panel in one chunk); GeminiBatchLimit lives in its own file so Settings/research-reader do not pull this chunk
   "remote-control": 19, // 2026-12-05: card + panel + RemotePage and the live viewer (RemoteViewer.tsx + remote-view.ts) in one chunk; not measured yet (run `pnpm measure:surfaces` after a build and tighten); measured 15.7 KB 2026-12-05
   "plugin-sandbox": 4, // 2026-12-05: card + panel share PluginSandbox.tsx (badge, setting, network switch); not measured yet, set like companion; measured 2.8 KB 2026-12-05
-  companion: 3, // 2026-12-05: card + panel share the Companion page (CompanionPage.tsx); not measured yet, set like provider-usage; measured 2.6 KB 2026-12-05
+  companion: 5, // 2026-12-05 (later): measured 4.8 KB after the Companion chat + restored lines; 2026-12-05: card + panel share the Companion page (CompanionPage.tsx); not measured yet, set like provider-usage; measured 2.6 KB 2026-12-05
   "lead-status": 2, // 2026-12-04: lead chat card + live panel (LeadSurface.tsx + LeadLive.tsx + lead-live.ts); not measured yet, set like provider-usage; measured 0.9 KB 2026-12-05
 };
 /**

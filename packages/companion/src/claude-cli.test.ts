@@ -11,6 +11,16 @@ function fake(pid: number | undefined = 42) {
 const j = (o: unknown) => `${JSON.stringify(o)}\n`;
 const baseOpts = { prompt: "hello", cwd: "/work", allowedTools: ["Read"], timeoutMs: 5000 };
 
+/**
+ * Keeps the event loop alive while a test waits on the runner's timers. The runner unrefs its timeouts on purpose (in
+ * production the real child process holds the loop open); with a fake child nothing does, and Node's test runner would
+ * cancel the test with "event loop has already resolved". Call the returned function when the wait is over.
+ */
+function keepAlive(): () => void {
+  const t = setInterval(() => undefined, 1000);
+  return () => clearInterval(t);
+}
+
 function runner(child: ChildLike, kills: Array<[number, boolean]> = [], env: NodeJS.ProcessEnv = {}) {
   const seen: { args?: string[]; env?: NodeJS.ProcessEnv; cwd?: string } = {};
   const r = new ClaudeCliRunner({ spawn: (_c, args, o) => ((seen.args = args), (seen.env = o.env), (seen.cwd = o.cwd), child), killTree: async (pid, force) => void kills.push([pid, force]), bin: "claude", env, graceMs: 10 });
@@ -57,7 +67,8 @@ test("the hard timeout stops it politely, then by force, and says so", async () 
   const child = fake();
   const kills: Array<[number, boolean]> = [];
   const { r } = runner(child, kills);
-  const out = await r.run({ ...baseOpts, timeoutMs: 20 });
+  const done = keepAlive();
+  const out = await r.run({ ...baseOpts, timeoutMs: 20 }).finally(done);
   assert.equal(out.timedOut, true);
   assert.equal(out.ok, false);
   assert.ok(kills.some(([, force]) => !force));
