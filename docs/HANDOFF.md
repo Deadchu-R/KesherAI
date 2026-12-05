@@ -238,6 +238,7 @@ GitHub: KesherAI signed in through Git Credential Manager (Deadchu-R, 30.11 18:0
 - 04.12 models helper: approval card has a "For 24 hours" grant (approval-grants.ts, GrantChoice.tsx); WORK_LIST line for long-term approvals was stale.
 
 ## History (summary)
+- 5.12 COMPETITORS.md checked against v0.6.569: stale rows fixed, "Next up" now lists only what is still missing (signed installer, real-ComfyUI runs, other training kinds, Magic Tab in any app, start-screen layout, reviewed-plugin mark, VS Code inside KesherAI); shipped items marked, nothing deleted.
 - 21–22.11: research tasks in the inbox, phone approvals and background recording, Open mind, web search fallbacks, translator, engine plugins, hub tasks (0.6.421–0.6.435).
 - 22.11: night summary (design doc 104 new + 55 updated boards); Unreal plugin 0.1.32 in all 5.x projects; release 0.6.443.
 - 22.11: autonomy loop built in 0.6.448 (research-tasks.ts, GET /api/task-inbox/research).

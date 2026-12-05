@@ -2,7 +2,9 @@
 
 This is the list we build from. Every row names something another app does, where it falls short, and the upgrade KesherAI aims for. **Rule: we take ideas, never code** — several of these projects use licences (AGPL, proprietary) whose code we may not copy. See [LEGAL.md](LEGAL.md).
 
-Last reviewed: November 2026. Status: ✅ done in KesherAI · 🟡 partly · ⬜ planned.
+**Last checked: 2026-12-05 against v0.6.569.** Every row below was compared with the code and the work list on that day.
+
+Last full competitor review: November 2026. Status: ✅ done in KesherAI · 🟡 partly · ⏳ built, waits for a real-PC try · ⬜ not built yet.
 
 ## Who is out there
 
@@ -24,9 +26,9 @@ Last reviewed: November 2026. Status: ✅ done in KesherAI · 🟡 partly · ⬜
 | Idea (who) | Their weak spot | KesherAI upgrade | Status |
 | --- | --- | --- | --- |
 | Bundled llama.cpp engine (Off Grid, Locally Uncensored) | One big GPU pack up front (Locally Uncensored downloads 7.5 GB for all GPU engines at once) | Download each engine only when first needed: chat on NVIDIA is ~680 MB (CUDA build + runtime), other GPUs ~38 MB (Vulkan) | ✅ |
-| One-click model download (LM Studio) | Chat models only | Every category; "Start here" list that installs the engine, downloads and loads in one click | ✅ chat · ⬜ others |
+| One-click model download (LM Studio) | Chat models only | Every category; "Start here" list that installs the engine, downloads and loads in one click | ✅ chat, speech to text, search by meaning, pictures and video ("Set it up for me") · music and 3D: the chat offers them and downloads only after a yes |
 | "Fits my hardware" badge (LM Studio, Locally Uncensored) | Yes/no only | Good / OK / slow / too big, plus expected time for a short answer, a long answer, reading a file and loading the model | ✅ |
-| Guided first-run setup with a resource level (Off Grid: Conservative / Balanced / Extreme, models per category, total download) | — | Same levels, picked from our own speed estimate for this computer, separate coding-agent pick when the chat model is weak at tools; nothing downloads before you press the button | ✅ chat, code, speech to text, embeddings · ⬜ video |
+| Guided first-run setup with a resource level (Off Grid: Conservative / Balanced / Extreme, models per category, total download) | — | Same levels, picked from our own speed estimate for this computer, separate coding-agent pick when the chat model is weak at tools; nothing downloads before you press the button | ✅ chat, code, speech to text, embeddings, pictures, video |
 | Disk-space check before a download (Locally Uncensored) | — | Same, and show it per file | ✅ |
 | Pause / resume / "skip for now" on big downloads (Locally Uncensored) | — | Pause and resume in the downloads circle (resumes from the part file) | ✅ |
 | Use the app while a big download runs (Locally Uncensored) | — | Already true: downloads run in the background queue | ✅ |
@@ -51,7 +53,7 @@ Last reviewed: November 2026. Status: ✅ done in KesherAI · 🟡 partly · ⬜
 | Idea (who) | Their weak spot | KesherAI upgrade | Status |
 | --- | --- | --- | --- |
 | The model sees the screen and clicks and types (Off Grid "Computer Use", Claude) | Cloud-only, or a closed app | Local vision models (Qwen-VL, UI-TARS) through the built-in engine, or Claude / OpenAI computer-use APIs. You allow each app first; browsers and terminals get read-only or click-only access; a big Stop button and a hotkey; it never types passwords or payment details; every action is logged and can be replayed | ✅ |
-| Drive it from the phone | — | Watch the screen and approve actions from the Android app | ⬜ |
+| Drive it from the phone | — | Watch the screen and approve actions from the phone ("Watch and approve" page, live screen, Stop); also a PIN-protected remote desktop for the whole computer | ✅ |
 
 ### Conversations, projects, memory
 
@@ -60,7 +62,7 @@ Last reviewed: November 2026. Status: ✅ done in KesherAI · 🟡 partly · ⬜
 | Projects with conversations (Bionic, Jan) | — | Projects carry a folder and instructions every conversation inherits | ✅ |
 | Cloud backup | Usually needs the vendor's cloud and an account | Any synced folder (Google Drive for desktop, OneDrive, Dropbox), no account | ✅ |
 | Google sign-in backup (Claude-style connector) | — | `drive.file` only: KesherAI sees just its own folder, never the rest of your Drive | ✅ Google · ✅ OneDrive (`Files.ReadWrite.AppFolder`: only its own app folder) |
-| Document chat with cited sources (Off Grid, AnythingLLM) | — | PDF and Word by page with page citations (also from Drive); a knowledge base over whole folders next | ✅ |
+| Document chat with cited sources (Off Grid, AnythingLLM) | — | PDF and Word by page with page citations (also from Drive); a Knowledge page over whole folders and web pages, with the `search_knowledge` tool | ✅ |
 | Search across all conversations | — | Full-text search over conversations and the day journal (My day → Search) | ✅ |
 | Second brain: Day, Replay, Reflect, Entities, Actions (Off Grid) | macOS-first; Search still "coming" | My day: opt-in screen journal kept on this computer (Windows OCR built in, no download), local model by default, skips password managers, private windows and sign-in/bank pages, delete the last 15 minutes or any day, unified search with conversations | ✅ Windows · 🟡 macOS/Linux (no OCR without tesseract) |
 | Meeting notes (Off Grid) | — | Record a meeting in My day: microphone plus the call's sound (desktop loopback), transcribed every half minute by the speech engine, then summary, decisions and action items; the audio is not kept | ✅ |
@@ -71,7 +73,7 @@ Last reviewed: November 2026. Status: ✅ done in KesherAI · 🟡 partly · ⬜
 | --- | --- | --- | --- |
 | Built-in image engine (Off Grid, Locally Uncensored via ComfyUI) | A big Python/PyTorch install | stable-diffusion.cpp downloaded for your GPU on first use (no Python); Qwen-Image and Flux get their VAE and text encoders automatically; works from the chat | ✅ |
 | Managed ComfyUI (Locally Uncensored) | — | Optional, for node workflows; install ComfyUI as a separate program (GPL-3.0) | ✅ |
-| Chat model calls the image model | Separate screens in most apps | Active model per category; the chat model gets `generate_image` automatically | ✅ image, video, speech · ⬜ music |
+| Chat model calls the image model | Separate screens in most apps | Active model per category; the chat model gets `generate_image` automatically | ✅ image, video, speech, music (`make_music`, ACE-Step through ComfyUI), 3D (`make_3d`) |
 | Whisper and TTS (Off Grid) | — | Same, as active models with tools (`transcribe`, `speak`) | ✅ |
 | Pipelines between models | Only ComfyUI, and only inside ComfyUI | Node editor across all categories; save a pipeline as a tool | ✅ |
 
@@ -84,7 +86,7 @@ Last reviewed: November 2026. Status: ✅ done in KesherAI · 🟡 partly · ⬜
 | Approve agent actions from the phone | Rare | Same approval and question cards on the phone | ✅ |
 | Cloudflare tunnel (Locally Uncensored) | Exposes the computer to the internet | Prefer Tailscale; built-in TLS before any public option | ✅ |
 | Wake the computer from the phone | Nobody does it | Wake-on-LAN button in the Android app, plus "keep awake while remote access is on" | ✅ |
-| Push notification when a long job ends | — | Planned with the Android app | ✅ |
+| Push notification when a long job ends | — | Notification to the phone (ntfy and the phone app), also Approve / Deny buttons | ✅ |
 
 ### Openness
 
@@ -92,11 +94,23 @@ Last reviewed: November 2026. Status: ✅ done in KesherAI · 🟡 partly · ⬜
 | --- | --- | --- | --- |
 | Plugins (Locally Uncensored, Open WebUI) | Undocumented or app-specific | Documented SDK, manifest, example plugin, `pnpm create-plugin` | ✅ |
 | Skills | Each app its own format | Standard `SKILL.md`, compatible with Claude Code, Codex and LobeHub | ✅ |
-| OpenAI-compatible API (most) | — | Same, plus Anthropic-style later; Kesher as an MCP server next | ✅ |
+| OpenAI-compatible API (most) | — | Same, plus an Anthropic-style API (`/v1/messages`, `kai-` keys per app) and KesherAI as an MCP server (`/mcp`) | ✅ |
 | Hebrew and RTL | None of them | Full Hebrew interface, RTL layout | ✅ |
-| Updates inside the app (Locally Uncensored: signed updates) | — | Check and install from Settings today; signed installers later | 🟡 |
+| Updates inside the app (Locally Uncensored: signed updates) | — | Checks GitHub releases every few hours and installs from Settings; the release workflow can sign the Windows installer through SignPath, but the application is not approved yet, so it is unsigned today | 🟡 |
 
 ## Next up, in order
+
+Only what is truly still missing at v0.6.569, in the order of the categories in [WORK_LIST.md](WORK_LIST.md). The old list that stood here (managed ComfyUI, measured speed, plan mode, speech tools, engine detection, search, push notifications, TLS) is all built; it is kept below as history.
+
+1. **Autonomy and releases.** A signed Windows installer: the workflow step is ready, SignPath has not approved the application yet ([CODE_SIGNING.md](CODE_SIGNING.md)). Signed updates in parts: the manifest builder exists, the release step and public key do not.
+2. **Phone and hub.** Checks on Roee's real phone (Google sign-in in the PC browser pane, the Run / Approve buttons from a notification).
+3. **Editors and media.** The ComfyUI flows (music, 3D, video, sound effects, paint a model) have automated tests but have not been run in a real ComfyUI on the PC (⏳). Voice training: no voice is trained; a voice of your own is copied from a short clip (Chatterbox).
+4. **Models and agents.** Training: picture LoRA and an experimental chat LoRA exist; the other kinds are open ([TRAINING.md](TRAINING.md)). As-you-type suggestions in any app (Magic Tab): only designed, plus a first try; suggestions inside the code editor are built.
+5. **Chat and UI.** Arranging the start screen and the bars in Appearance.
+6. **Platform and security.** Plugin store that marks reviewed plugins (permissions are already shown and enforced). Chrome Web Store listing (Roee's $5 and account). macOS and Linux: My day reads the screen with Tesseract (a download), no built-in OCR like Windows.
+7. **Far future.** VS Code itself inside KesherAI (the code panel uses CodeMirror and opens files in VS Code, Cursor, Rider and Visual Studio).
+
+### The old list (history, all shipped)
 
 0. Category tabs on the Models screen, conversation search, integrations (MCP), and computer use with local vision models.
 
@@ -106,7 +120,7 @@ Last reviewed: November 2026. Status: ✅ done in KesherAI · 🟡 partly · ⬜
 4. Whisper, TTS and embeddings as active models with tools, added to "Set it up for me". ✅
 5. More engine auto-detection (Jan, KoboldCpp, vLLM). ✅
 6. Conversation search and document chat. ✅
-7. Push notifications and built-in TLS for the phone. ✅ notifications · ⬜ TLS (future list)
+7. Push notifications and built-in TLS for the phone. ✅ notifications · ✅ HTTPS through Tailscale (checked 2026-12-05)
 
 ## From the November 2026 review (Msty, LM Studio, AnythingLLM, Open WebUI)
 
@@ -129,7 +143,7 @@ Working on now, in this order:
 
 Later (priority to be decided):
 
-- Built-in TLS for remote access ✅ (HTTPS through Tailscale); signed installers (needs a code-signing certificate) ⬜
+- Built-in TLS for remote access ✅ (HTTPS through Tailscale); signed installers (needs a code-signing certificate) ⬜ (SignPath application pending, 2026-12-05)
 - OneDrive backup ✅ (one-click cloud folders: OneDrive, Google Drive, Dropbox, iCloud)
 - A command line (`kesher chat`) and a window-less server mode (LM Studio llmster) ✅ (docs/CLI.md)
 
@@ -176,11 +190,11 @@ The app stays free: nothing on this list needs a paid service. One list, in orde
 7b. Video through ComfyUI too (Wan 2.1, sharing the model file with the built-in engine; the Video tab picks which one makes videos) ✅
 7c. A node viewer inside KesherAI: ComfyUI's own editor on the Nodes page, to see and work with the nodes (also from the phone, behind the access token) ✅
 7d. Editing the nodes with prompts to the local model: a line above the editor changes the flow in words, checked against the nodes ComfyUI has, with Undo ✅
-7e. Tried against a real ComfyUI on Roee's computer ⏳ (tested with automated tests and a stand-in server)
+7e. Tried against a real ComfyUI on Roee's computer ⏳ (still open on 2026-12-05: automated tests and a stand-in server only)
 7f. Ready-made flows for music (ACE-Step) and 3D (Hunyuan3D) to load on the Nodes page ✅ (📂 on the Nodes page; models download on first use)
 8. Kokoro text to speech on this computer: a natural local voice for answers and voice conversations (Off Grid) ✅ (English voices; Hebrew stays with the system voice)
 9. Images: edit with a mask (inpainting) and image to image (LU, Off Grid) ✅ (Images page: start from a picture, paint what to change, strength)
-10. Music generation, as a tool the chat can call (LU) ⬜ (later: acestep.cpp, MIT, ~7.7 GB of models, has no stable prebuilt release; we would build it)
+10. Music generation, as a tool the chat can call (LU) ✅ shipped (checked 2026-12-05): `make_music` runs ACE-Step 1.5 through ComfyUI (see item 32), not acestep.cpp as first thought
 11. Hardware benchmark: tokens per second for each model on this computer (LU, PocketPal) ✅ ("Measure speed" next to each chat model; the phone already measures)
 
 **3. High-importance features**
@@ -204,26 +218,26 @@ The app stays free: nothing on this list needs a paid service. One list, in orde
 20. Pages: a document written together with the agent (LobeHub) ✅ (the Pages page)
 21. A meeting transcript that follows playback (keeps the recording, as an option) ✅ (My day → the recorder's "Keep the recording")
 22. OneDrive sign-in, like Google ✅ (code done; the project needs its free Microsoft app id, docs/ONEDRIVE.md)
-23. Signed Windows installer through SignPath (waiting for the application) ⬜
-24. Chrome Web Store listing for the extension (a one-time $5 fee; only if it is worth it) ⬜
+23. Signed Windows installer through SignPath ⬜ (the release workflow step and docs/CODE_SIGNING.md are ready; still waiting for the application, checked 2026-12-05)
+24. Chrome Web Store listing for the extension (a one-time $5 fee; only if it is worth it) ⬜ (steps written in docs/CHROME_WEB_STORE.md; not published, Roee's call)
 25. Gentle on the graphics card: automatic limits by hardware (memory, heat, power), pause and resume of running prompts and queues, light in the background, and unloading what is not needed in steps when idle ✅ (Settings → Protect the graphics card)
 26. Unreal Blueprints in KesherAI: the KesherAI Bridge editor plugin connects by itself; see the graphs, change them in words (one undo step), compile, save; with Unreal closed, a saved copy and a queue of changes ✅ (docs/UNREAL.md)
 27. Unity Visual Scripting through Unity's CLI (Pipeline package + KesherAI Bridge commands): Script and State Graphs, graphs inside scenes and prefabs; open editor or a batch run when closed ✅ (docs/UNITY.md)
 28. A tidier menu: pages in groups (Create, Work and knowledge, Your assistant, Models and settings) that fold ✅
-29. Train models from KesherAI (future): choose what to train — fine-tune a chat model (LoRA/QLoRA on your texts and chats), a picture LoRA (style or a character from 10–30 pictures), a voice (from a few minutes of speech) — and see for each kind what this computer can train (memory needed, time, which engines: e.g. unsloth/axolotl for text, kohya/ai-toolkit or ComfyUI for pictures), and whether the result plugs into a category (chat, pictures, voice) as a model you can pick, or merges into one that is ⬜
+29. Train models from KesherAI (future): choose what to train — fine-tune a chat model (LoRA/QLoRA on your texts and chats), a picture LoRA (style or a character from 10–30 pictures), a voice (from a few minutes of speech) — and see for each kind what this computer can train (memory needed, time, which engines: e.g. unsloth/axolotl for text, kohya/ai-toolkit or ComfyUI for pictures), and whether the result plugs into a category (chat, pictures, voice) as a model you can pick, or merges into one that is 🟡 (checked 2026-12-05: picture LoRA from your pictures through ComfyUI, and an experimental chat LoRA with unsloth that lands in the chat models, both in the Training page, docs/TRAINING.md; a voice is copied from a short clip, not trained; other kinds open)
 30. Microsoft 365 Copilot as a chat model (work account, Copilot Chat API) and business mode: only allowed connections stay on, enforced by the server, lockable by an administrator's policy.json ✅ (docs/COPILOT.md)
-31. Godot support (future): the same idea as Unreal — an editor plugin (GDScript/C#) so KesherAI sees scenes, nodes and scripts and changes them in words ⬜
+31. Godot support (future): the same idea as Unreal — an editor plugin (GDScript/C#) so KesherAI sees scenes, nodes and scripts and changes them in words ✅ shipped (checked 2026-12-05: Godot bridge addon, scenes, nodes, scripts, run and log, `godot_edit`, screenshots)
 32. Music and 3D from the chat: make_music (ACE-Step) and make_3d (Hunyuan3D 2) run the ready-made ComfyUI flows; a song player and a GLB to download in the chat; a missing model downloads only after the user agrees ✅
-33. Make it yours (like SteamOS): looks, colours, fonts, sizes, spacing, background and the order of the tool groups, in Settings → Appearance or in words to the local model (change_look) ✅ (docs/APPEARANCE.md); still to come: arranging the start screen and the bars, saved themes to share ⬜
+33. Make it yours (like SteamOS): looks, colours, fonts, sizes, spacing, background and the order of the tool groups, in Settings → Appearance or in words to the local model (change_look) ✅ (docs/APPEARANCE.md); saved themes to share ✅ (theme files, `.kesher-theme.json`); still to come: arranging the start screen and the bars ⬜
 34. First-run welcome (role, starting tools, phone account), pages that load only when opened, and a tidier layout on computer and phone ✅
-35. From OpenClaw (openclaw.ai, MIT, a personal agent you talk to through chat apps): talk to KesherAI from Telegram (a bot of your own, free) and later other chat apps, with approvals as buttons there ⬜
-36. From OpenClaw: a heartbeat — the assistant checks in on a schedule (mail, calendar, a folder, a page) and writes only when something needs you ⬜
-37. From OpenClaw: the assistant writes a new skill for itself when asked ("learn to do X"), shown to the user and approved before it is saved ⬜
-38. From OpenClaw's skill-store troubles (skills that stole keys): every community plugin and skill shows what it may touch, runs with only that, and the store marks reviewed ones ⬜
-39. Deeper looks: animations, a background picture (made in the chat or uploaded), your own icons for each tool, theme files to share, Figma variables and design screenshots turned into a look — looks only (data and cleaned CSS, no code, nothing loaded from outside) ⬜
-40. A full security review of every part, and a performance pass (start time, memory, bundle size, long lists) ⬜
-41. Remote desktop (future, a separate plugin from the store): see and control this computer from the phone or another computer, like Google Remote Desktop, each monitor in its own window; WebRTC (encrypted), only through KesherAI's pairing, approved on the computer each time, a clear "someone is in control" bar with Stop ⬜
-42. The code editor built on an existing IDE (future): the code session's editor from VS Code's own parts — Monaco (MIT) for editing, or the whole VS Code in the browser (OpenVSCode Server / Code - OSS, MIT) shown like the ComfyUI page, with extensions from Open VSX; plus "open in Visual Studio / VS Code" for the project (Visual Studio itself is not open source, so it is opened, not built in) ⬜
+35. From OpenClaw (openclaw.ai, MIT, a personal agent you talk to through chat apps): talk to KesherAI from Telegram (a bot of your own, free), with approvals as buttons there ✅ shipped (checked 2026-12-05: packages/core/src/telegram.ts, docs/TELEGRAM.md; other chat apps ⬜)
+36. From OpenClaw: a heartbeat — the assistant checks in on a schedule (mail, calendar, a folder, a page) and writes only when something needs you ✅ shipped (checked 2026-12-05: heartbeat routines in Routines)
+37. From OpenClaw: the assistant writes a new skill for itself when asked ("learn to do X"), shown to the user and approved before it is saved ✅ shipped (checked 2026-12-05: the `learn_skill` chat tool)
+38. From OpenClaw's skill-store troubles (skills that stole keys): every community plugin and skill shows what it may touch, runs with only that, and the store marks reviewed ones 🟡 (checked 2026-12-05: a plugin's `permissions` (network, filesystem, shell) are shown before it is turned on and it runs with only those; a "reviewed" mark in the store is not built)
+39. Deeper looks: animations, a background picture (made in the chat or uploaded), your own icons for each tool, theme files to share, Figma variables and design screenshots turned into a look — looks only (data and cleaned CSS, no code, nothing loaded from outside) ✅ shipped (checked 2026-12-05: motion, background picture, own icons, theme files, Figma variables and links, colours from a picture; docs/APPEARANCE.md)
+40. A full security review of every part, and a performance pass (start time, memory, bundle size, long lists) 🟡 (checked 2026-12-05: a running rule, a scan after every 5 builds, the latest on 05.12 in WORK_LIST; some low findings still open)
+41. Remote desktop (future, a separate plugin from the store): see and control this computer from the phone or another computer, like Google Remote Desktop, each monitor in its own window; WebRTC (encrypted), only through KesherAI's pairing, approved on the computer each time, a clear "someone is in control" bar with Stop ✅ shipped (checked 2026-12-05: `remote-desktop.ts`: off until switched on at the computer, a PIN of 6+ digits, one session, a banner on the computer, several monitors, H.264 video to the phone, optional Google account check; not WebRTC)
+42. The code editor built on an existing IDE (future): the code session's editor from VS Code's own parts — Monaco (MIT) for editing, or the whole VS Code in the browser (OpenVSCode Server / Code - OSS, MIT) shown like the ComfyUI page, with extensions from Open VSX; plus "open in Visual Studio / VS Code" for the project (Visual Studio itself is not open source, so it is opened, not built in) 🟡 (checked 2026-12-05: "open in VS Code, Cursor, Antigravity, Rider or Visual Studio" and their colours in KesherAI's code panel are built; the panel itself uses CodeMirror with inline suggestions and next edit; VS Code inside KesherAI is not built)
 
 
 ## Fourth review, November 2026 (LM Studio Bionic 1.2, Open WebUI 0.11, Msty Studio 2.9, AnythingLLM 1.15–1.16, the new ChatGPT desktop app)
@@ -258,7 +272,7 @@ What they added since the third review, and what KesherAI already has:
 2. Select text in any app → a small window with Summarize / Translate / Rewrite / Ask, on the local model (Magic Beacon) ✅ (0.6.199: Ctrl+Alt+K on the computer, "KesherAI" in Android's selection menu; Replace pastes the answer back)
 3. Previews of Word, Excel, PowerPoint, CSV and HTML attachments in the chat (Bionic) ✅ (0.6.207: chips in the message open a table, the slides, a Word page or HTML in a frame without scripts; the model now reads Excel and PowerPoint too)
 4. A `notify` tool and chat timers: the agent can send a notification, or bring a chat back at a time ("check the build in an hour") (Open WebUI) ✅ (0.6.203: `set_timer`, `notify_user`; waiting timers listed in the chat with Cancel)
-5. A chat's preview on hover in the sidebar (Open WebUI) ⬜
+5. A chat's preview on hover in the sidebar (Open WebUI) ✅ shipped (checked 2026-12-05: the sidebar's chat preview, desktop only)
 6. Remappable keyboard shortcuts with conflict warnings (Open WebUI) ✅ (0.6.209: Settings → Keyboard, record keys, Off, Default, conflicts, global keys another program holds are shown)
 7. Automatic descriptions and tags for attachments and Knowledge files, read before the whole file (Msty Dynamic Mode) ◐ (checked 2026-11-15: Knowledge already finds the exact passage by meaning, with its page, which is finer than reading descriptions first; pictures in a knowledge folder are now described by the local vision model and searched like text, 0.6.210; Excel and PowerPoint files are read there too; videos still are not) ✅
 8. Routines on an event: a file changed, a page changed, a download finished (ChatGPT scheduled tasks) ✅ (0.6.208: page checked without a model and run only on a change, folder watcher, download finished)
@@ -268,7 +282,7 @@ What they added since the third review, and what KesherAI already has:
     anywhere" only; made by the user from the chat's menu (never by the model), 7 days by default, revocable in
     Settings → Phone with a view count; the page is plain HTML with no app script, a strict CSP and noindex; attached
     files show by name only (no paths, which hold the Windows user name), tool steps and approvals are left out.
-11. As-you-type suggestions in any app (Magic Tab), later: heavy, needs a small fast model always loaded ⬜
+11. As-you-type suggestions in any app (Magic Tab), later: heavy, needs a small fast model always loaded ⬜ (2026-12-05: only designed plus a first try; the same idea inside the code editor is built: Tab inserts, plus next edit)
 
 Sources: lmstudio.ai/changelog; openwebui.com/blog/v0-11-0-the-interface-reorganized; msty.ai/blog/msty-studio-2.9.0;
 newreleases.io AnythingLLM v1.15.0; theneuron.ai GPT-5.6 desktop guide.
