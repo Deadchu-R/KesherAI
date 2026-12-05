@@ -935,6 +935,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     record: (i) => taskInbox.recordResearch(i),
     unrecord: (sources) => taskInbox.dropResearch(sources),
     queue: async (items, source, category) => (await taskInbox.addResearchTasks(items, source, category)).map((t) => t.id),
+    // Waiting research tasks for Gemini get a prompt in Tasks › Research at once; one sent by hand leaves the inbox queue.
+    inboxResearch: async () => (await taskInbox.list()).filter((t) => t.kind === "research" && (t.executor === "gemini" || t.runBy === "gemini") && ["waiting", "queued", "deferred-quota"].includes(t.status)).map((t) => ({ id: t.id, title: t.title, kind: "research", executor: "gemini", status: t.status })),
+    closeInboxTask: (id, note) => taskInbox.skip(id, note),
     inboxTitles: async () => (await taskInbox.list()).filter((t) => !(t.kind === "research" && t.executor === "gemini")).map((t) => t.title),
     // Open tasks skipped or waiting until their research arrives: the research queue's refill asks for that research.
     // The project's work list, read only: the refill's topics when the reader keeps its files in the data folder.

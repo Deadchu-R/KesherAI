@@ -3,6 +3,7 @@ import { getLocale } from "./i18n";
 import { parseReader, statusText } from "./research-reader-surface";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 import { GeminiReaderCard } from "./settings/GeminiReaderCard";
+import { ResearchTab } from "./pages/ResearchTab";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -46,6 +47,10 @@ export function ReaderPanel({ item, full, onFull }: SurfacePanelProps) {
       </div>
       <div className="fl-body">
         <GeminiReaderCard {...(parseReader(safe(item.data)) ? { initial: parseReader(safe(item.data))! } : {})} />
+        <h3>🔬 {L("מחקרים", "Research")}</h3>
+        <ResearchTab />
+        <h3>🔭 {L("מחקרים מעמיקים", "Deep Research")}</h3>
+        <ResearchTab mode="deep" />
       </div>
     </div>
   );
