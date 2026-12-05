@@ -2,7 +2,7 @@
 
 This is the list we build from. Every row names something another app does, where it falls short, and the upgrade KesherAI aims for. **Rule: we take ideas, never code** — several of these projects use licences (AGPL, proprietary) whose code we may not copy. See [LEGAL.md](LEGAL.md).
 
-**Last checked: 2026-12-05 against v0.6.570 and the changes after it.** Every row below was compared with the code and the work list on that day.
+**Last checked: 2026-12-05 against v0.6.573 and the changes after it.** Every row below was compared with the code and the work list on that day.
 
 Last full competitor review: November 2026. Status: ✅ done in KesherAI · 🟡 partly · ⏳ built, waits for a real-PC try · ⬜ not built yet.
 
@@ -36,6 +36,9 @@ Last full competitor review: November 2026. Status: ✅ done in KesherAI · 🟡
 | Choose the models folder, scan for models other apps downloaded (LM Studio: own folder only) | Each app re-downloads the same model | Scan LM Studio, Ollama (reads its manifests, so `llama3.2:3b` loads in our engine), Hugging Face cache, Jan, GPT4All, ComfyUI; use files in place, never copied | ✅ |
 | Measure real speed after a model runs | Nobody does it | Replace the estimate with measured words/second from the user's own runs | ✅ |
 | Disk manager for models and virtual disks (not yet compared with competitors) | — | Treemap of what fills the drive, growth since the last scans, a "reclaim" total; WSL and Docker disks compacted or moved only after you approve | ✅ |
+| Cleaner lists and dev-project cleanup (CCleaner, BleachBit, WinDirStat, npkill) | Rules are fixed in the app, or are shell commands you must trust; the space tools only show sizes | Import winapp2.ini and CleanerML as text only (folders, exact files and plain file-name masks like `*.log`, never commands or registry; every target sandboxed to the user's folders); dev projects (`node_modules`, build output) checked before removal; other drives listed and managed, macOS and Linux rules; anything not safe goes to a 7-day quarantine (`.kesher_trash` on the same volume, also on mounted volumes outside Windows) with undo | ✅ |
+| Duplicate files (dupeGuru, CCleaner, Windows hard-link tools) | Delete only, or hard links with no checks | Find identical files, then keep the oldest and remove the rest with undo, or replace the copies with hard links (every name stays, bytes stored once); each copy is checked again just before (same drive, same size and bytes, not a link, never-delete guard); chat tools `disk_media_review` and `disk_dupes` read the results | ✅ |
+| "Drive almost full" alert (Windows Storage Sense, CleanMyMac) | Opens a generic settings page | The phone alert opens PC Health at the drive map (`#/health/disk`) | ✅ |
 
 ### Coding agent
 
@@ -79,6 +82,14 @@ Last full competitor review: November 2026. Status: ✅ done in KesherAI · 🟡
 | Whisper and TTS (Off Grid) | — | Same, as active models with tools (`transcribe`, `speak`) | ✅ |
 | Pipelines between models | Only ComfyUI, and only inside ComfyUI | Node editor across all categories; save a pipeline as a tool | ✅ |
 
+### Gemini batches and speed (v0.6.573)
+
+| Idea (who) | Their weak spot | KesherAI upgrade | Status |
+| --- | --- | --- | --- |
+| Send many tasks to one chat (Gemini web, Antigravity, Cursor background agents) | One task per paste; no record of what came back | "Copy many for Gemini": one selection across design, research, Deep Research and Gemini code tasks becomes ONE batch prompt; a limit on how many wait at Gemini (default 10, in the card and Settings); an "In progress at Gemini" section; waiting research tasks show at once on the research tabs | ✅ |
+| Fast screens on a big repo (VS Code, GitHub Desktop) | A git process per file; slow on Windows | Git file reads batched into one process, one `git add`, one `pnpm install` per lockfile, shared web GET cache, a `[perf]` spawns-per-minute line in the log to find what is still slow | ✅ |
+| Tray icon and quick chat that stay light (Ollama, LM Studio tray) | Electron tray uses far more memory | Native tray (Rust `tray-icon`, about 15-25 MB) with a quick chat window replacing the PowerShell tray: built on a branch only, not released | ⏳ |
+
 ### Phone and remote
 
 | Idea (who) | Their weak spot | KesherAI upgrade | Status |
@@ -89,6 +100,8 @@ Last full competitor review: November 2026. Status: ✅ done in KesherAI · 🟡
 | Cloudflare tunnel (Locally Uncensored) | Exposes the computer to the internet | Prefer Tailscale; built-in TLS before any public option | ✅ |
 | Wake the computer from the phone | Nobody does it | Wake-on-LAN button in the Android app, plus "keep awake while remote access is on" | ✅ |
 | Push notification when a long job ends | — | Notification to the phone (ntfy and the phone app), also Approve / Deny buttons | ✅ |
+| Floating "agents are working" indicator (Claude desktop, Cursor background agents) | A fixed panel that covers the work | Agent bar on the phone and a window on the PC: card, thin row, or a small corner dot (the "–" button; optional shrink by itself after a quiet time); a run that waits for approval opens it again; sits under any open window or sheet | ✅ |
+| Blank page after an update or a failed request (every web app on a service worker) | The page stays white and the user must clear site data | Error boundary with Retry and "Copy details", web faults logged, safer service worker, timeouts and Retry instead of empty parts | ✅ |
 
 ### Openness
 
