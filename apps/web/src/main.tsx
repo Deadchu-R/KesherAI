@@ -24,6 +24,7 @@ import { refocusAfterDialogs } from "./ui/refocus";
 import { startKeyboardInset } from "./ui/keyboard-inset";
 import { recoverFromStale, watchVersion } from "./stale-shell";
 import { PageBoundary } from "./PageBoundary";
+import { SurfaceProvider } from "./SurfaceContext";
 
 setLocale(getLocale());
 refocusAfterDialogs();
@@ -57,11 +58,13 @@ watchVersion(typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : undefined);
 // A phone with a mouse lays the page out as the computer does (desktop-view.ts).
 startDesktopView();
 createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    {/* A guest of a shared project (an invite link, or one who joined) sees only the guest page. */}
-    <PageBoundary page="app">{isGuest() ? <GuestApp /> : <App />}</PageBoundary>
-  </StrictMode>,
-);
+    <StrictMode>
+      <SurfaceProvider>
+        {/* A guest of a shared project (an invite link, or one who joined) sees only the guest page. */}
+        <PageBoundary page="app">{isGuest() ? <GuestApp /> : <App />}</PageBoundary>
+      </SurfaceProvider>
+    </StrictMode>,
+  );
 
 // Installable on phones: register the service worker (not during development,
 // where it would fight Vite's hot reload).

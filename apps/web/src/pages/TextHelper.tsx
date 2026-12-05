@@ -6,6 +6,7 @@ import { ConversationPage } from "./Conversation";
 import { LineIcon } from "../ui/Glyph";
 import { actionPrompt } from "../text-helper-prompts";
 import { clipboardWrite } from "../clipboard";
+import { SurfaceProvider } from "../SurfaceContext";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -102,14 +103,15 @@ export function TextHelper({ hash }: { hash: string }) {
   ];
 
   return (
-    <div className="text-helper">
-      <header className="row text-head">
-        <LineIcon name="pencil" />
-        <span className="grow text-title">{L("עוזר טקסט", "Text helper")}</span>
-        <button type="button" className="icon-btn" onClick={() => (inWindow ? window.close() : history.back())} aria-label={L("סגירה (Esc)", "Close (Esc)")} title={L("סגירה (Esc)", "Close (Esc)")}>
-          <LineIcon name="close" size={16} />
-        </button>
-      </header>
+        <SurfaceProvider>
+          <div className="text-helper">
+            <header className="row text-head">
+              <LineIcon name="pencil" />
+              <span className="grow text-title">{L("עוזר טקסט", "Text helper")}</span>
+              <button type="button" className="icon-btn" onClick={() => (inWindow ? window.close() : history.back())} aria-label={L("סגירה (Esc)", "Close (Esc)")} title={L("סגירה (Esc)", "Close (Esc)")}>
+                <LineIcon name="close" size={16} />
+              </button>
+            </header>
       {text === null ? (
         <p className="muted small">{L("קורא…", "Reading…")}</p>
       ) : t ? (
@@ -156,8 +158,9 @@ export function TextHelper({ hash }: { hash: string }) {
         </div>
       )}
       <div className="text-chat">
-        <ConversationPage id={chatId} />
-      </div>
-    </div>
-  );
-}
+                  <ConversationPage id={chatId} />
+                </div>
+              </div>
+            </SurfaceProvider>
+          );
+        }
