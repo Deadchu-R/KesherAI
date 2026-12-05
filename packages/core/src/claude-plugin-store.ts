@@ -349,7 +349,8 @@ export class ClaudePluginStore {
    */
   async sandboxHook(h: HookCommand, cwd: string | undefined): Promise<SandboxPlan | undefined> {
     const st = this.state.plugins[h.plugin];
-    if (!this.sandbox || !st || process.platform === "win32") return undefined;
+    // The runtime decides by its own platform (Windows: no tool, so the plan is "none" and the hook runs as it is).
+    if (!this.sandbox || !st) return undefined;
     const data = this.dataDir(h.plugin);
     await mkdir(data, { recursive: true });
     const plan = await this.sandbox.plan("/bin/sh", ["-c", h.command], { readDirs: [h.root, ...runtimeDirs(process.env.PATH)], writeDirs: [data, ...(cwd && cwd !== h.root ? [cwd] : [])], network: st.network === true, ...(cwd ? { cwd } : {}), trusted: [this.dir] });

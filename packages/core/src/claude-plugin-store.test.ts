@@ -285,7 +285,9 @@ test("userConfig in hook commands: safe values are pasted in, others only reach 
   assert.equal((await store.list())[0]!.hooksHash, info.hooksHash, "the approval still fits: it is tied to the commands as written");
 });
 
-test("sandbox: a plugin's server and hooks get the OS sandbox command line; the network follows the user's switch", async () => {
+// The plan accepts only POSIX absolute paths, and the store builds its folders with the host's own path rules, so this
+// case (a fake `bwrap` on a fake linux) runs on hosts with POSIX paths; Windows is covered by the next test.
+test("sandbox: a plugin's server and hooks get the OS sandbox command line; the network follows the user's switch", { skip: process.platform === "win32" && "host paths are not POSIX" }, async () => {
   const { store, dir } = await setup();
   const { SandboxRuntime } = await import("./sandbox-runtime.js");
   store.setSandbox(new SandboxRuntime({ enabled: () => true, env: { home: "/home/u", dataRoot: "/home/u/.kd" }, platform: "linux", find: () => "/usr/bin/bwrap", probe: async () => true }));
@@ -308,6 +310,21 @@ test("sandbox: a plugin's server and hooks get the OS sandbox command line; the 
   assert.equal((await store.sandboxServer({ ...cfg, transport: "http" }, {})).command, "node");
   store.setSandbox(undefined);
   assert.equal((await store.sandboxServer(cfg, {})).command, "node");
+});
+
+test("sandbox: on Windows the programs run as they are and the plugin is marked unsupported-os, whatever the host", async () => {
+  const { store, dir } = await setup();
+  const { SandboxRuntime } = await import("./sandbox-runtime.js");
+  // A tool that would work elsewhere is offered, and still must not be used on a win32 runtime.
+  store.setSandbox(new SandboxRuntime({ enabled: () => true, env: { home: "C:/Users/u", dataRoot: "C:/d" }, platform: "win32", find: () => "C:/tools/bwrap.exe", probe: async () => true }));
+  const info = await store.installFolder(await folder(plugin()));
+  assert.equal(info.sandbox.state, "unsupported-os");
+  assert.equal(info.sandbox.tool, undefined);
+  const cfg: McpServerConfig = { id: "x", name: "db", transport: "stdio", command: "node", args: ["db.js"], enabled: true, managed: { kind: "plugin", id: "acme:db" } };
+  const run = await store.sandboxServer(cfg, {});
+  assert.equal(run.command, "node");
+  assert.deepEqual(run.args, ["db.js"]);
+  assert.equal(await store.sandboxHook({ plugin: "acme", root: join(dir, "plugins", "acme"), event: "PreToolUse", command: "echo hi", timeoutMs: 1000 }, undefined), undefined);
 });
 
 test("sandbox: when the computer has no tool the plugin is marked with the reason, never silently", async () => {
