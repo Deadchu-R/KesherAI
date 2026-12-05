@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { PageRead } from "./travel/site-read.js";
 import type { AskJson } from "./tool-router.js";
-import { GeminiReader, GEMINI_HOME, chatPathOk, contentMatches, distinctiveWords, mixedConversations, probeView, reportOf, MENU_BUTTON, accountSeen, chatLinkRef, chatLoaded, firstUserMessage, logEntry, pageHash, findButton, type ReaderTab, MAX_PLAIN_PROBES_PER_RUN, MAX_PROBES_PER_RUN, addToWorkList, buildPrompt, deliveredSince, outputRuleFrom, chatKind, cleanSettings, hasPrefix, latestAnswer, messageKind, newLines, parseChats, scheduleConfirmation, stillWriting, pickAsk, planFileText, scrub, signedOut, topLinks, type ReaderDeps } from "./gemini-reader.js";
+import { GeminiReader, GEMINI_HOME, MAX_WAITING_PROMPTS, chatPathOk, contentMatches, distinctiveWords, mixedConversations, probeView, reportOf, MENU_BUTTON, accountSeen, chatLinkRef, chatLoaded, firstUserMessage, logEntry, pageHash, findButton, type ReaderTab, MAX_PLAIN_PROBES_PER_RUN, MAX_PROBES_PER_RUN, addToWorkList, buildPrompt, deliveredSince, outputRuleFrom, chatKind, cleanSettings, hasPrefix, latestAnswer, messageKind, newLines, parseChats, scheduleConfirmation, stillWriting, pickAsk, planFileText, scrub, signedOut, topLinks, type ReaderDeps } from "./gemini-reader.js";
 import { submitEnding } from "./research-deep.js";
 
 const chatLink = (n: number, id: string, title: string) => `${n}: link "${title}" → https://gemini.google.com/app/${id}`;
@@ -226,6 +226,18 @@ test("gemini reader: the prompt generator counts up, titles follow the format an
     const again = new GeminiReader({ file: join(s.root, "gemini-reader.json"), dataDir: s.root, pane: () => true, read: async () => undefined, cpuAsk: () => undefined, gpuAsk: () => undefined, notify: () => undefined, record: async () => undefined });
     assert.equal((await again.makePrompt({ topic: "next" })).id, 3);
     assert.equal(buildPrompt({ id: 4, kind: "research", topic: "A very long topic about many things that goes on and on forever" }).title, "KesherAI#4 A very long topic about many things…");
+  } finally {
+    await rm(s.root, { recursive: true, force: true });
+  }
+});
+
+test("gemini reader: only MAX_WAITING_PROMPTS prompts may wait for their chat at once", async () => {
+  const s = await setup({});
+  try {
+    for (let i = 0; i < MAX_WAITING_PROMPTS; i++) await s.reader.makePrompt({ topic: `topic ${i}` });
+    assert.equal(s.reader.askedCount(), MAX_WAITING_PROMPTS);
+    await assert.rejects(s.reader.makePrompt({ topic: "one more" }), /already waiting/);
+    assert.equal(s.reader.askedCount(), MAX_WAITING_PROMPTS, "the refused one is not stored");
   } finally {
     await rm(s.root, { recursive: true, force: true });
   }

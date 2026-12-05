@@ -311,6 +311,8 @@ const READ_HEADER = /^# [^\n]*\n\nSource: Gemini scheduled action, read by Keshe
 const READ_LOG = "(read by KesherAI's research reader)";
 /** The most first-message probes remembered. */
 const MAX_PROBES_KEPT = 500;
+/** Prompts that may wait for their Gemini chat at once; a connector looping at 30/min cannot grow the file past it. */
+export const MAX_WAITING_PROMPTS = 150;
 /** The most saved-line hashes kept per chat. */
 const MAX_LINES_KEPT = 3000;
 
@@ -1367,6 +1369,7 @@ export class GeminiReader {
     const kind = input.kind === "plan" ? "plan" : "research";
     const topic = oneLine(input.topic, 300);
     if (kind === "research" && !topic) throw new Error("Say what to research.");
+    if (this.askedCount() >= MAX_WAITING_PROMPTS) throw new Error(`${MAX_WAITING_PROMPTS} prompts are already waiting for their Gemini chat; wait for the reader or clear some first.`);
     const id = ++this.saved.counter;
     const lay = this.layout(await this.target());
     const rule = outputRuleFrom(await readFile(join(dirname(lay.log), "GEMINI_RESEARCH_PROMPTS.md"), "utf8").catch(() => ""));
@@ -1381,6 +1384,11 @@ export class GeminiReader {
     await this.save();
     this.d.agentsChanged?.();
     return { id, ...made, deep };
+  }
+
+  /** How many prompts were made and have no Gemini result yet (status "asked"). */
+  askedCount(): number {
+    return Object.values(this.saved.requests).filter((r) => r.status === "asked").length;
   }
 
   /**
@@ -2371,7 +2379,10 @@ export class GeminiReader {
         const id = inboxIdOf(r.ref);
         if (id) linked.set(id, r);
       }
-      for (const t of needingPrompt(tasks, new Set(linked.keys()))) await this.makePrompt({ topic: t.title, ref: inboxRef(t.id) });
+      for (const t of needingPrompt(tasks, new Set(linked.keys()))) {
+        if (this.askedCount() >= MAX_WAITING_PROMPTS) break;
+        await this.makePrompt({ topic: t.title, ref: inboxRef(t.id) });
+      }
       if (this.d.closeInboxTask) {
         const chats = await this.chatRecords();
         for (const t of tasks) {
@@ -2556,6 +2567,7 @@ export class GeminiReader {
     for (const c of plan.add) {
       // The outbox's privacy scan runs again before anything leaves; a topic it would hold is not made at all.
       if (this.leaks(c.topic)) continue;
+      if (this.askedCount() >= MAX_WAITING_PROMPTS) break;
       await this.makePrompt({ topic: c.topic, ref: c.ref, ...(c.category ? { category: c.category } : {}) });
       made.push(c.topic);
     }
