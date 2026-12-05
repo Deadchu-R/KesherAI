@@ -10,7 +10,9 @@ import { explainFolder, folderProfile, type FolderExplanation, type FolderProfil
 import { engineAsk } from "../tool-router.js";
 import { autoCleanSettings, DiskAutoClean } from "../disk-auto-clean.js";
 import { fastestGrowing, openSnapshots, recordSnapshot, type SnapshotStore } from "../disk-snapshots.js";
-import { emptyRecycleBin, purgeTrash, readLedger, runDiskFixes, runElevated, undoDiskFix, type FixDeps } from "../disk-fix.js";
+import { bytesOf, emptyRecycleBin, note, purgeTrash, readLedger, runDiskFixes, runElevated, runElevatedScript, undoDiskFix, type FixDeps } from "../disk-fix.js";
+import { runWinTask, winTaskCards } from "../disk-win-tasks.js";
+import { runVhdxCompact, vhdxPlan } from "../disk-vhdx.js";
 
 /**
  * PC Health's disk manager API (works from the phone too, behind the usual key): the whole-drive index, browsing any
@@ -122,6 +124,55 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
     await s.saveConfig();
     if (next.on) void auto.check().catch(() => undefined);
     return { ...next, last: auto.lastRun() ?? null };
+  });
+  // Windows' own cleaning tools from a fixed list (disk-win-tasks.ts): the request carries only an id and the confirmation.
+  app.get("/api/pc-health/disk/win-tasks", async () => ({ available: e.plat === "win32", tasks: winTaskCards() }));
+  app.post<{ Body: { id?: unknown; confirm?: unknown } }>("/api/pc-health/disk/win-task", async (req, reply) => {
+    if (fixing) return reply.code(409).send({ error: "Already fixing." });
+    fixing = true;
+    try {
+      const r = await runWinTask(req.body?.id, req.body?.confirm === true, {
+        e,
+        elevatedScript: (script) => runElevatedScript(script, e, 60 * 60_000),
+        freeBytes: async () => {
+          const st = await statfs(e.drive);
+          return st.bavail * st.bsize;
+        },
+        note: ({ task, bytes }) => note(s.paths.root, { id: `${task}@${Date.now()}`, at: Date.now(), path: task, rule: task, bytes, mode: "system-task", by: "person" }),
+      });
+      return r;
+    } catch (err) {
+      return reply.code(400).send({ error: (err as Error).message });
+    } finally {
+      fixing = false;
+    }
+  });
+  // WSL / Docker virtual disks: a plan (compact or move) for a disk the index found; compact runs only after approval. Never deleted.
+  const vhdxOf = async (path: unknown) => (await recs()).find((r) => r.ruleId === "vhdx" && r.path === path);
+  app.get<{ Querystring: { path?: string; kind?: string } }>("/api/pc-health/disk/vhdx", async (req, reply) => {
+    const rec = await vhdxOf(req.query.path);
+    if (!rec) return reply.code(404).send({ error: "That virtual disk is not in the index." });
+    const kind = req.query.kind === "move" ? "move" : "compact";
+    const p = vhdxPlan(kind, rec.path, e);
+    return p.ok ? { kind, path: rec.path, bytes: rec.bytes, steps: p.steps } : reply.code(400).send(p);
+  });
+  app.post<{ Body: { path?: unknown; approveStopWsl?: unknown } }>("/api/pc-health/disk/vhdx/compact", async (req, reply) => {
+    const rec = await vhdxOf(req.body?.path);
+    if (!rec) return reply.code(404).send({ error: "That virtual disk is not in the index." });
+    if (fixing) return reply.code(409).send({ error: "Already fixing." });
+    fixing = true;
+    try {
+      return await runVhdxCompact(rec.path, req.body?.approveStopWsl === true, {
+        e,
+        elevatedScript: (script) => runElevatedScript(script, e, 60 * 60_000),
+        sizeOf: (p) => bytesOf(p),
+        note: ({ path, bytes }) => note(s.paths.root, { id: `vhdx-compact@${Date.now()}`, at: Date.now(), path, rule: "vhdx", bytes, mode: "vhdx-compact", by: "person" }),
+      });
+    } catch (err) {
+      return reply.code(400).send({ error: (err as Error).message });
+    } finally {
+      fixing = false;
+    }
   });
   app.post<{ Body: { ids?: unknown; paths?: unknown; confirm?: unknown } }>("/api/pc-health/disk/fix", async (req, reply) => {
     const ids = Array.isArray(req.body?.ids) ? (req.body.ids as unknown[]).map(String).slice(0, 50) : [];

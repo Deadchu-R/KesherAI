@@ -85,11 +85,11 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
     - ⬜ [M] USN journal tail (FSCTL_READ_USN_JOURNAL): live "what just grew" and incremental index updates without rescanning.
     - ✅ [M] (disk-snapshots.ts) Snapshots in SQLite (`scans`, `dir_nodes`, 4 levels): "fastest growing folders" and "what ate 40 GB since Tuesday" from the index (replaces the two-scan compare in big-folders.ts).
     - ✅ [M] (disk-auto-clean.ts) Tier 1 automatic cleaning of `safe` places below a free-space threshold (<15% or <30 GB), with a phone note of what was freed; off by default until Roee turns it on.
-    - ⬜ [M] Windows handlers: `cleanmgr /sagerun`, `DISM /StartComponentCleanup` (WinSxS), Windows.old, hibernation off, inside the same single elevated helper (fixed command list, no free text).
-    - ⬜ [M] WSL / Docker vhdx: "compact" (wsl --shutdown, then Optimize-VHD / diskpart compact vdisk, only after the person approves stopping WSL) and "move to another drive" (wsl --export/--import); NEVER delete.
+    - ✅ [M] (disk-win-tasks.ts) Windows handlers: `cleanmgr /sagerun`, `DISM /StartComponentCleanup` (WinSxS), Windows.old, hibernation off, inside the same single elevated helper (fixed command list, no free text).
+    - ✅ [M] (disk-vhdx.ts, DiskWinTools.tsx) WSL / Docker vhdx: "compact" (wsl --shutdown, then Optimize-VHD / diskpart compact vdisk, only after the person approves stopping WSL) and "move to another drive" (wsl --export/--import); NEVER delete.
     - ⬜ [M] CleanerML / winapp2.ini-compatible rule import (declarative rules beyond the built-in table) and dev-artifact detectors with real project checks (a .uproject next to Intermediate, package.json next to node_modules, git state).
     - ✅ [S] (disk-explain.ts) AI unknown-folder explainer: for a big folder no rule knows, send only the anonymised folder name, parent pattern, extensions and age spread to the model; answer owner + safe_cache / rebuildable_dev / user_data (never file contents).
-    - ⬜ [M] Canvas squarified treemap synced with the folder list, growth badges (+18 GB this week), "Reclaim X GB" card; drive-full alert on the phone opens it.
+    - ✅ [M] (treemap.ts, DiskTreemap.tsx; the phone alert opening it is still open) Canvas squarified treemap synced with the folder list, growth badges (+18 GB this week), "Reclaim X GB" card; drive-full alert on the phone opens it.
     - ✅ [S] (disk-dupes.ts; hardlink option and media/ISO review in the chat still open) Duplicate finder limited to chosen folders (same size, then first/last 4 KB, then hash), hardlink option; large media / old ISO review in the chat.
     - ✅ [S] (disk-tools.ts) Chat tool so the model can read the index (`disk_browse`, `disk_recommend`) and ask the person to confirm a fix; the Health page card in the chat already shows the manager.
     - ⬜ [S] Other drives (D:, E:) and per-drive index; macOS/Linux scan root and rules (getattrlistbulk, ~/Library/Caches, ~/.cache).

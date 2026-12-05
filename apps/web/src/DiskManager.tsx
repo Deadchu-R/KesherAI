@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "./api";
-import { getLocale, he$ } from "./i18n";
+import { getLocale } from "./i18n";
 import { toast } from "./library";
-
-const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
-const GB = 1024 ** 3;
-const size = (b: number) => (b >= 10 * GB ? `${Math.round(b / GB)} GB` : b >= GB ? `${(b / GB).toFixed(1)} GB` : `${Math.max(1, Math.round(b / 1048576))} MB`);
+import { GB, L, size } from "./disk-ui";
+import { DiskTreemap } from "./DiskTreemap";
+import { DiskWinTools } from "./DiskWinTools";
+import { growthFor } from "./treemap";
 
 type Risk = "safe" | "check" | "never";
 interface Rec { id: string; ruleId: string; path: string; bytes: number; risk: Risk; action: string; admin: boolean; he: string; en: string }
@@ -69,6 +69,8 @@ export function DiskManager() {
   /** Copies removed in this visit (the saved result is not searched again for that). */
   const [gone, setGone] = useState<Set<string>>(new Set());
   const [explain, setExplain] = useState<Record<string, Explain>>({});
+  /** The entry lit in both the treemap and the list (hover or tap on either). */
+  const [hot, setHot] = useState<string | undefined>();
   /** Asks the PC's local model what a big unknown folder is (only an anonymised description of it is sent). */
   const ask4 = (path: string) => {
     setExplain((x) => ({ ...x, [path]: { loading: true } }));
@@ -170,6 +172,10 @@ export function DiskManager() {
   const idx = meta.index;
   const actionable = (recs?.recs ?? []).filter((r) => r.risk !== "never" && r.action !== "advice");
   const advice = (recs?.recs ?? []).filter((r) => r.risk === "never" || r.action === "advice");
+  const safeIds = actionable.filter((r) => r.risk === "safe").map((r) => r.id);
+  /** Everything that could be given back: the safe part and the "check" part (the latter via quarantine). */
+  const reclaim = recs ? recs.totals.safe + recs.totals.check : 0;
+  const growthItems = growth?.items ?? [];
   const chosen = [...pick];
   const chosenBytes = actionable.filter((r) => pick.has(r.id)).reduce((t, r) => t + r.bytes, 0);
   const inTrash = log.filter((l) => l.mode === "quarantined" && !l.state);
@@ -185,6 +191,14 @@ export function DiskManager() {
       {idx && !meta.scanning && <p className="muted small" dir="auto">{L(`נסרק ${new Date(idx.at).toLocaleString("he-IL")} · ${Math.round(idx.ms / 1000)} שניות · ${idx.entries.toLocaleString()} פריטים`, `Scanned ${new Date(idx.at).toLocaleString()} · ${Math.round(idx.ms / 1000)} s · ${idx.entries.toLocaleString()} items`)}{idx.partial ? L(" · נעצר במגבלה, הגדלים לפחות כך", " · stopped at a limit, sizes are at least that") : ""}</p>}
       {msg && <p className="small" role="status" dir="auto">{msg}</p>}
       {!idx && !meta.scanning && <p className="muted small">{L("עוד לא נסרק. הסריקה לוקחת כמה דקות ולא פוגעת בכלום (רק קוראת שמות וגדלים).", "Not scanned yet. The scan takes a few minutes and changes nothing (it only reads names and sizes).")}</p>}
+
+      {recs && reclaim > 0 && (
+        <div className="disk-reclaim stack" role="status" aria-label={L("כמה אפשר להחזיר", "What can be reclaimed")} dir="auto">
+          <strong className="disk-reclaim-num">{L(`אפשר להחזיר ${size(reclaim)}`, `Reclaim ${size(reclaim)}`)}</strong>
+          <span className="muted small">{L(`${size(recs.totals.safe)} בטוחים לניקוי עכשיו · ${size(recs.totals.check)} לבדיקה (עוברים להסגר ל-7 ימים)`, `${size(recs.totals.safe)} safe to clean now · ${size(recs.totals.check)} to check (moved to quarantine for 7 days)`)}</span>
+          {safeIds.length > 0 && <button type="button" className="primary" disabled={busy} onClick={() => ask(safeIds, [])}>{busy ? L("מנקה…", "Cleaning…") : L(`נקה את הבטוחים (${size(recs.totals.safe)})`, `Clean the safe ones (${size(recs.totals.safe)})`)}</button>}
+        </div>
+      )}
 
       {recs && (actionable.length > 0 || advice.length > 0) && (
         <div className="stack">
@@ -214,6 +228,8 @@ export function DiskManager() {
           {actionable.length > 0 && <button type="button" className="primary" disabled={busy || !chosen.length} onClick={() => ask(chosen, [])}>{busy ? L("מנקה…", "Cleaning…") : L(`נקה את הנבחרים (${size(chosenBytes)})`, `Clean the chosen (${size(chosenBytes)})`)}</button>}
         </div>
       )}
+
+      <DiskWinTools recs={recs?.recs ?? []} onDone={(m) => { setMsg(m); void Promise.all([loadRecs(), open(view?.path), loadLog()]); }} />
 
       {growth && growth.items.length > 0 && (
         <div className="stack">
@@ -257,6 +273,7 @@ export function DiskManager() {
             ))}
           </nav>
           <p className="muted small" dir="auto">{L(`${size(view.bytes)} ב-${view.files.toLocaleString()} קבצים`, `${size(view.bytes)} in ${view.files.toLocaleString()} files`)}</p>
+          <DiskTreemap entries={view.entries} growth={growthItems} hover={hot} onHover={setHot} onOpen={(p) => void open(p)} />
           {view.parent && <button type="button" className="small disk-remove" disabled={dupes?.running} onClick={() => findDupes(view.path)}>{L("חפש קבצים כפולים כאן", "Find duplicate files here")}</button>}
           <ul className="disk-entries">
             {view.entries.map((x) => {
@@ -267,11 +284,12 @@ export function DiskManager() {
                   <span aria-hidden="true">{x.kind === "dir" ? "📁" : x.kind === "file" ? "📄" : "…"}</span>
                   <bdi className="grow disk-path" dir="ltr">{x.kind === "other" ? L(`${(x.files ?? 0).toLocaleString()} פריטים קטנים`, `${(x.files ?? 0).toLocaleString()} small items`) : x.name}</bdi>
                   {x.risk && <RiskTag risk={x.risk.risk} />}
+                  {x.kind === "dir" && growthFor(x.path, growthItems) > 0 && <bdi className="disk-risk check" dir="ltr" title={L("גדל השבוע", "Grew this week")}>+{size(growthFor(x.path, growthItems))}</bdi>}
                   <bdi className="muted" dir="ltr">{size(x.bytes)}</bdi>
                 </span>
               );
               return (
-                <li key={`${x.kind}:${x.name}`} className="disk-entry">
+                <li key={`${x.kind}:${x.name}`} className={`disk-entry${hot && hot === (x.path || x.name) ? " hot" : ""}`} onPointerEnter={() => setHot(x.path || x.name)} onPointerLeave={() => setHot(undefined)}>
                   {x.kind === "dir" && x.open ? <button type="button" className="disk-open" onClick={() => void open(x.path)} aria-label={`${L("פתח", "Open")} ${x.name}`}>{head}</button> : head}
                   <div className="health-bar" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={`${x.name}: ${pct}%`}><span style={{ width: `${pct}%` }} /></div>
                   {x.risk?.protectedReason && <span className="muted small" dir="auto">{L("מוגן: לא נמחק מכאן", "Protected: not removable here")}</span>}

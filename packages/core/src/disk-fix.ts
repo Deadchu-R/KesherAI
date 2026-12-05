@@ -39,7 +39,7 @@ export interface LedgerEntry {
   rule: string;
   /** Bytes freed (or moved aside, for quarantine). */
   bytes: number;
-  mode: "deleted" | "cleaned" | "quarantined" | "recycle-emptied";
+  mode: "deleted" | "cleaned" | "quarantined" | "recycle-emptied" | "system-task" | "vhdx-compact";
   /** Where a quarantined item is now. */
   trash?: string;
   by: "person" | "auto";
@@ -75,7 +75,8 @@ export async function readLedger(dataRoot: string, limit = 100): Promise<LedgerE
 /** A ledger id: the recommendation id plus the time, so fixing the same place twice gives two records. */
 const lid = (id: string, at: number) => `${id}@${at}`;
 
-const note = (root: string, line: object) => appendFile(ledgerFile(root), JSON.stringify(line) + "\n", "utf8");
+/** Writes one line to the ledger (also used by the Windows tasks and the virtual disk steps). */
+export const note = (root: string, line: object) => appendFile(ledgerFile(root), JSON.stringify(line) + "\n", "utf8");
 
 /** Bytes in a folder or file (links not followed). */
 export async function bytesOf(path: string): Promise<number> {
@@ -238,17 +239,24 @@ export function elevatedScript(ids: string[], e: DiskEnv): string {
 }
 
 /**
- * Runs the administrator helper: PowerShell asks Windows for rights (the one prompt), runs {@link elevatedScript} and
- * ends. The script goes in as an encoded command (no file another program could change in between).
+ * Runs a PowerShell script elevated: PowerShell asks Windows for rights (the one prompt), runs it and ends. The script
+ * goes in as an encoded command (no file another program could change in between). Callers pass only constant or
+ * list-built text (see {@link elevatedScript}, disk-win-tasks.ts, disk-vhdx.ts), never text from a request.
  */
+export function runElevatedScript(script: string, e: DiskEnv, timeoutMs = 10 * 60_000): Promise<void> {
+  if (e.plat !== "win32" || !script.trim()) return Promise.reject(new Error("The administrator helper runs on Windows only."));
+  const encoded = Buffer.from(script, "utf16le").toString("base64");
+  const outer = `$p = Start-Process -FilePath powershell.exe -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile','-NonInteractive','-EncodedCommand','${encoded}'; exit $p.ExitCode`;
+  return new Promise((done, fail) =>
+    execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", outer], { windowsHide: true, timeout: timeoutMs }, (err) => (err ? fail(new Error("Windows did not give administrator rights (or it was refused, or the tool failed).")) : done())),
+  );
+}
+
+/** Runs the administrator helper for the clean-up targets (one Windows prompt); see {@link elevatedScript}. */
 export function runElevated(ids: string[], e: DiskEnv): Promise<void> {
   const script = elevatedScript(ids, e);
-  if (e.plat !== "win32" || script.split("\n").length < 2) return Promise.reject(new Error("The administrator helper runs on Windows only."));
-  const encoded = Buffer.from(script, "utf16le").toString("base64");
-  const outer = `Start-Process -FilePath powershell.exe -Verb RunAs -Wait -WindowStyle Hidden -ArgumentList '-NoProfile','-NonInteractive','-EncodedCommand','${encoded}'`;
-  return new Promise((done, fail) =>
-    execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", outer], { windowsHide: true, timeout: 10 * 60_000 }, (err) => (err ? fail(new Error("Windows did not give administrator rights (or it was refused).")) : done())),
-  );
+  if (script.split("\n").length < 2) return Promise.reject(new Error("The administrator helper runs on Windows only."));
+  return runElevatedScript(script, e);
 }
 
 /** Empties the current user's Recycle Bin (no administrator rights needed). */
