@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentOverlayHtml, agentOverlayView, elapsedText, overlayKey, type AgentOverlayFrame } from "./index.js";
+import { agentOverlayHtml, agentOverlayView, elapsedText, overlayKey, overlayMode, type AgentOverlayFrame } from "./index.js";
 
 const run = (id: string, startedAt: number, extra = {}) => ({ kind: "task" as const, id, title: `משימה ${id}`, executor: "Antigravity", startedAt, ...extra });
 
@@ -43,4 +43,36 @@ test("agentOverlayHtml: every text is escaped and the buttons are the overlay's 
   assert.ok(!html.includes("<img") && html.includes("&lt;img") && html.includes("A&amp;B"));
   assert.ok(html.includes("kesher-ao://stop/task/a%3Cb") && html.includes("kesher-ao://pause"));
   assert.ok(html.includes("default-src 'none'"));
+});
+
+test("overlayMode: a saved dot stays, a waiting approval opens the card, quiet time shrinks, a window leaves the row", () => {
+  const base = { saved: "full" as const, windowOpen: false, waiting: 0, idleMs: 0, autoSec: 0 };
+  assert.equal(overlayMode(base), "full");
+  assert.equal(overlayMode({ ...base, saved: "dot" }), "dot");
+  assert.equal(overlayMode({ ...base, saved: "dot", waiting: 1 }), "full");
+  assert.equal(overlayMode({ ...base, saved: "dot", waiting: 1, windowOpen: true }), "row");
+  assert.equal(overlayMode({ ...base, autoSec: 10, idleMs: 9_999 }), "full");
+  assert.equal(overlayMode({ ...base, autoSec: 10, idleMs: 10_000 }), "dot");
+  assert.equal(overlayMode({ ...base, autoSec: 10, idleMs: 99_000, waiting: 1 }), "full");
+  assert.equal(overlayMode({ ...base, autoSec: 0, idleMs: 99_000 }), "full");
+  assert.equal(overlayMode({ ...base, windowOpen: true }), "row");
+  assert.equal(overlayMode({ ...base, saved: "row" }), "row");
+});
+
+test("agentOverlayView: waiting runs, the auto-shrink delay (clamped) and the PC's saved dot", () => {
+  const f: AgentOverlayFrame = { enabled: true, paused: false, runs: [run("a", 0), run("b", 1, { waiting: true })], autoMinSec: 30, pcMin: true };
+  const v = agentOverlayView(f, 1000);
+  assert.deepEqual([v.waiting, v.waitingKey, v.autoMinSec, v.pcMin], [1, "task:b", 30, true]);
+  assert.equal(agentOverlayView({ ...f, autoMinSec: -5 }, 0).autoMinSec, 0);
+  assert.equal(agentOverlayView({ ...f, autoMinSec: 99999 }, 0).autoMinSec, 3600);
+  assert.equal(agentOverlayView(undefined, 0).waiting, 0);
+});
+
+test("overlayKey and agentOverlayHtml: the size is part of the key; the dot page has one link and the count; the card a Minimize link", () => {
+  const v = agentOverlayView({ enabled: true, paused: false, runs: [run("a", 0), run("b", 1)] }, 1000);
+  assert.notEqual(overlayKey(v, "full"), overlayKey(v, "dot"));
+  const dot = agentOverlayHtml(v, "dot");
+  assert.ok(dot.includes("kesher-ao://max") && dot.includes("<bdi>2</bdi>") && !dot.includes("//stop"));
+  const card = agentOverlayHtml(v);
+  assert.ok(card.includes("kesher-ao://min") && card.includes("kesher-ao://pause"));
 });

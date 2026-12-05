@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { AGENT_BAR_MIN_KEY, agentBarMinimized, readAgentBarMin, writeAgentBarMin } from "./agent-bar-state";
+import { AGENT_BAR_MIN_KEY, readAgentBarMin, readAgentBarMode, writeAgentBarMin, writeAgentBarMode } from "./agent-bar-state";
 
 /** A Map-backed storage; `broken` makes every call throw (private mode, full storage). */
 function kv(broken = false) {
@@ -29,8 +29,16 @@ test("agent bar: a storage that throws never breaks it", () => {
   assert.equal(readAgentBarMin(undefined), true);
 });
 
-test("agent bar: minimized while a window or sheet is open, else as saved", () => {
-  assert.equal(agentBarMinimized(false, true), true);
-  assert.equal(agentBarMinimized(false, false), false);
-  assert.equal(agentBarMinimized(true, false), true);
+test("agent bar: the three sizes are kept (card, thin row, dot) and read back", () => {
+  const s = kv();
+  assert.equal(readAgentBarMode(s), "row");
+  for (const m of ["full", "dot", "row"] as const) {
+    writeAgentBarMode(m, s);
+    assert.equal(readAgentBarMode(s), m);
+  }
+  writeAgentBarMode("dot", s);
+  assert.equal(s.m.get(AGENT_BAR_MIN_KEY), "2");
+  assert.equal(readAgentBarMin(s), true);
+  assert.equal(readAgentBarMode(kv(true)), "row");
+  assert.doesNotThrow(() => writeAgentBarMode("dot", kv(true)));
 });

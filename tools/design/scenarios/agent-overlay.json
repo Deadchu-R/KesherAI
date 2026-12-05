@@ -1,0 +1,28 @@
+{
+ "group": "סוכנים · Agents",
+ "target": "hub",
+ "now": "2026-12-05T21:00:00Z",
+ "boards": [
+  {
+   "id": "AgentOverlayMinimize",
+   "title": "חלון הסוכנים הפועלים: הקטנה לנקודה (טלפון, מחשב, הגדרה) · Agents overlay: shrink to a dot",
+   "route": "/design/agent-overlay-minimize",
+   "hub": {},
+   "height": {
+    "desktop": 1500,
+    "phone": 1700
+   },
+   "steps": [
+    {
+     "wait": ".newest"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/design/agent-overlay-minimize",
+     "body": "<!DOCTYPE html><html lang=\"he\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>*{box-sizing:border-box}body{margin:0;background:#12151b;font-family:system-ui,sans-serif;color:#e8eaed;padding:14px}h3{font-size:13px;color:#9aa3b5;margin:18px 0 6px;font-weight:600}.newest{background:#4ade80;color:#06210f;font-weight:700;padding:6px 10px;border-radius:8px;margin-bottom:8px;font-size:14px}.ph{width:100%;max-width:390px;background:#0d0f14;border:1px solid #2b2f38;border-radius:14px;padding:10px;min-height:150px;position:relative;overflow:hidden}.pc{width:100%;max-width:390px;background:#0d0f14;border:1px solid #2b2f38;border-radius:14px;height:150px;position:relative}.pg{color:#6b7385;font-size:12px;overflow-wrap:anywhere}.bar{display:flex;flex-direction:column;background:#1d2a22;border-top:1px solid #333;font-size:13px;margin:8px -10px -10px}.top{display:flex;align-items:center}.hd{flex:1;min-width:0;display:flex;gap:8px;align-items:center;padding:8px 12px}.hd span:nth-child(2){flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.d{width:8px;height:8px;border-radius:50%;background:#4ade80;flex:none}.sh{padding:6px 12px;font-size:17px}.run{display:flex;align-items:center;gap:8px;padding:0 12px 8px}.run .t{flex:1;min-width:0;overflow-wrap:anywhere}.run small{display:block;color:#9aa3b5}.stop{background:#b3261e;border-radius:12px;padding:4px 10px;font-weight:600;white-space:nowrap}.pip{position:absolute;inset-inline-end:10px;bottom:10px;display:inline-flex;gap:6px;align-items:center;background:#1d2a22;border:1px solid #333;border-radius:18px;padding:8px 14px;font-weight:700;font-size:13px}.pill{position:absolute;inset-inline-end:10px;bottom:10px;width:230px;background:rgba(24,26,32,.92);border:1px solid #444;border-radius:14px;padding:6px 8px;font-size:12px}.pill .r{display:flex;gap:6px;align-items:center;margin-top:4px}.btn{background:#444;border-radius:12px;padding:3px 8px;font-weight:600}.set{background:#1a1d24;border-radius:10px;padding:10px;font-size:13px;display:flex;gap:8px;align-items:center;justify-content:space-between}.set span{overflow-wrap:anywhere}.set b{background:#2b2f38;border-radius:8px;padding:4px 10px;white-space:nowrap}</style></head><body><div class=\"newest\">החדש ביותר · Newest: מזעור חלון הסוכנים · minimize the agents overlay</div><h3>טלפון · Phone: כרטיס (עם כפתור \"–\") · card (with the \"–\" button)</h3><div class=\"ph\"><div class=\"pg\">הדף שהאדם עובד בו · the page being used</div><div class=\"bar\"><div class=\"top\"><div class=\"hd\"><span class=\"d\"></span><span>2 סוכנים פועלים על המחשב · 2 agents are working on this PC</span><span>▾</span></div><span class=\"sh\">–</span></div><div class=\"run\"><span class=\"d\"></span><span class=\"t\">בדיקת מסך הבריאות<small>Antigravity · 3:05</small></span><span class=\"stop\">■ עצור · Stop</span></div><div class=\"run\"><span class=\"d\"></span><span class=\"t\">שליטה במחשב: לפתוח את ההגדרות<small>Gemini · 0:41 · ממתין לך · waits for you</small></span><span class=\"stop\">■ עצור · Stop</span></div></div></div><h3>טלפון: שורה דקה · thin row</h3><div class=\"ph\"><div class=\"pg\">הדף שהאדם עובד בו · the page being used</div><div class=\"bar\"><div class=\"top\"><div class=\"hd\"><span class=\"d\"></span><span>2 סוכנים פועלים על המחשב · 2 agents are working on this PC</span><span>▴</span></div><span class=\"sh\">–</span></div></div></div><h3>טלפון: נקודה בפינה · dot in the corner (a tap opens the row; a waiting approval opens the card by itself)</h3><div class=\"ph\"><div class=\"pg\">הדף שהאדם עובד בו · the page being used</div><div class=\"pip\"><span class=\"d\"></span><b>2</b></div></div><h3>מחשב: חלון הפינה, מורחב · PC corner window, open (the \"–\" shrinks it)</h3><div class=\"pc\"><div class=\"pill\"><div style=\"display:flex;justify-content:space-between;gap:6px;font-weight:600\"><span>2 סוכנים פועלים</span><span style=\"display:flex;gap:4px\"><span class=\"btn\">השהה · Pause all</span><span class=\"btn\">–</span></span></div><div class=\"r\"><span class=\"d\"></span><span>בדיקת מסך הבריאות</span></div></div></div><h3>מחשב: נקודה · PC dot</h3><div class=\"pc\"><div class=\"pip\"><span class=\"d\"></span><b>2</b></div></div><h3>הגדרות · Settings › Task inbox</h3><div class=\"set\"><span>הקטנה לנקודה לבד אחרי · Shrink to a dot by itself after</span><b>30 שניות · 30 s</b></div></body></html>"
+    }
+   ]
+  }
+ ]
+}

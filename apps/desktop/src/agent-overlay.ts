@@ -9,14 +9,28 @@
  * buttons are links caught here and never opened, and the elapsed times are updated from here.
  */
 import { BrowserWindow, screen } from "electron";
-import { agentOverlayHtml, AGENT_OVERLAY_SCHEME, overlayKey, type AgentOverlayView } from "@kesher/shared";
+import { agentOverlayHtml, AGENT_OVERLAY_SCHEME, overlayKey, overlayMode, type AgentOverlayView, type OverlayMode } from "@kesher/shared";
 
 let win: BrowserWindow | undefined;
 let shownKey = "";
 let shownDisplay: string | undefined;
+/** When the overlay last changed or the person last touched it (auto-shrink counts quiet time from here). */
+let touchedAt = Date.now();
+/** The waiting runs the person already saw (shrinking the card dismisses them until a new one waits). */
+let seenWaiting = "";
+/** The last runs-and-waiting key, to see a change. */
+let lastRuns = "";
+/** The waiting key of the last view ("kind:id,…"). */
+let lastWaiting = "";
+/** The person's click until the PC's saved setting shows it (so the window answers at once, not at the next poll). */
+let pendingMin: boolean | undefined;
+/** The last view, to redraw at once after a click. */
+let lastView: AgentOverlayView | undefined;
 
 const WIDTH = 360;
 const SCHEME = AGENT_OVERLAY_SCHEME;
+
+const DOT = { width: 56, height: 32 };
 
 /** Height of the window for a view. */
 function heightOf(v: AgentOverlayView): number {
@@ -33,27 +47,46 @@ function targetDisplay(id: string | undefined): Electron.Display {
  * Shows, updates or hides the overlay (called with each poll of the tray, every few seconds).
  *
  * @param view - The view model; not visible: the window is closed.
- * @param actions - What the buttons do: stop one run, pause all.
+ * @param actions - What the buttons do: stop one run, pause all, save "shrunk to a dot" (true) or "open" (false).
  */
-export function agentOverlay(view: AgentOverlayView, actions: { stop: (kind: string, id: string) => void; pause: () => void }): void {
+export function agentOverlay(view: AgentOverlayView, actions: { stop: (kind: string, id: string) => void; pause: () => void; setMin: (min: boolean) => void }): void {
+  lastView = view;
   if (!view.visible) {
     if (win && !win.isDestroyed()) win.destroy();
     win = undefined;
     shownKey = "";
     return;
   }
+  // A new run, a finished one or a new waiting approval counts as a change (the quiet time starts again).
+  const runs = `${view.rows.map((r) => `${r.kind}:${r.id}`).join(",")}|${view.more}|${view.waitingKey}`;
+  if (runs !== lastRuns) {
+    lastRuns = runs;
+    touchedAt = Date.now();
+  }
+  lastWaiting = view.waitingKey;
+  if (pendingMin === view.pcMin) pendingMin = undefined;
+  const pcMin = pendingMin ?? view.pcMin;
+  const mode: OverlayMode = overlayMode({
+    saved: pcMin ? "dot" : "full",
+    windowOpen: false,
+    waiting: view.waitingKey && view.waitingKey !== seenWaiting ? view.waiting : 0,
+    idleMs: Date.now() - touchedAt,
+    autoSec: view.autoMinSec,
+  });
+  const dot = mode === "dot";
   const d = targetDisplay(view.display);
-  const h = heightOf(view);
-  const bounds = { x: d.workArea.x + d.workArea.width - WIDTH - 12, y: d.workArea.y + d.workArea.height - h - 12, width: WIDTH, height: h };
-  const key = overlayKey(view);
+  const w = dot ? DOT.width : WIDTH;
+  const h = dot ? DOT.height : heightOf(view);
+  const bounds = { x: d.workArea.x + d.workArea.width - w - 12, y: d.workArea.y + d.workArea.height - h - 12, width: w, height: h };
+  const key = overlayKey(view, mode);
   if (win && !win.isDestroyed()) {
     if (key !== shownKey) {
       shownKey = key;
       win.setBounds(bounds);
-      void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(agentOverlayHtml(view))}`);
+      void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(agentOverlayHtml(view, mode))}`);
     } else {
       if (String(d.id) !== shownDisplay) win.setBounds(bounds);
-      void win.webContents.executeJavaScript(`${JSON.stringify(view.rows.map((r) => r.elapsed))}.forEach((t,i)=>{const e=document.getElementById("e"+i);if(e)e.textContent=t})`).catch(() => undefined);
+      if (!dot) void win.webContents.executeJavaScript(`${JSON.stringify(view.rows.map((r) => r.elapsed))}.forEach((t,i)=>{const e=document.getElementById("e"+i);if(e)e.textContent=t})`).catch(() => undefined);
     }
     shownDisplay = String(d.id);
     return;
@@ -83,10 +116,21 @@ export function agentOverlay(view: AgentOverlayView, actions: { stop: (kind: str
     e.preventDefault();
     if (!url.startsWith(SCHEME)) return;
     const parts = url.slice(SCHEME.length + 2).split("/");
-    if (parts[0] === "pause") actions.pause();
+    touchedAt = Date.now();
+    if (parts[0] === "min") {
+      seenWaiting = lastWaiting;
+      pendingMin = true;
+      actions.setMin(true);
+      if (lastView) agentOverlay(lastView, actions);
+    } else if (parts[0] === "max") {
+      seenWaiting = "";
+      pendingMin = false;
+      actions.setMin(false);
+      if (lastView) agentOverlay(lastView, actions);
+    } else if (parts[0] === "pause") actions.pause();
     else if (parts[0] === "stop" && parts[1] && parts[2]) actions.stop(parts[1], decodeURIComponent(parts[2]));
   });
   contents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.once("ready-to-show", () => win?.showInactive());
-  void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(agentOverlayHtml(view))}`);
+  void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(agentOverlayHtml(view, mode))}`);
 }

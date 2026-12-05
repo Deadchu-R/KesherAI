@@ -988,6 +988,7 @@ function setupTray(coreUrl: string): void {
       agentOverlay(agentOverlayView(ao, Date.now()), {
         stop: (kind, id) => post("/api/agent-overlay/stop", { kind, id }),
         pause: () => post("/api/agent-overlay/pause-all"),
+        setMin: (pcMin) => void fetch(`${base}/api/agent-overlay/settings`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ pcMin }) }).catch(() => undefined),
       });
       const n = Object.keys(activity).length;
       status = [n ? `${n} chat${n > 1 ? "s" : ""} working` : "", active.size ? `${active.size} download${active.size > 1 ? "s" : ""}` : ""].filter(Boolean).join(" · ");

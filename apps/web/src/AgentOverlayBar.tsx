@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { agentOverlayView, type AgentOverlayFrame } from "@kesher/shared";
+import { agentOverlayView, overlayMode, type AgentOverlayFrame, type OverlayMode } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
-import { OPEN_WINDOW_SELECTOR, agentBarMinimized, readAgentBarMin, writeAgentBarMin } from "./agent-bar-state";
+import { OPEN_WINDOW_SELECTOR, readAgentBarMode, writeAgentBarMode } from "./agent-bar-state";
 import "./agent-overlay.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -13,16 +13,22 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
  * window, apps/desktop/src/agent-overlay.ts): while self-work, a task-inbox run or a computer-control task acts on the
  * PC. Minimized it is one thin row above the phone's nav bar (green dot, "N agents working", chevron); expanded it is
  * a compact card (at most ~35% of the screen, its own scroll) with one line per run (title up to 2 lines, executor,
- * elapsed time, a small Stop) and "Pause all". It sits under any open window or sheet and shows minimized while one is
- * open; the state is kept in localStorage (agent-bar-state.ts). Hidden when nothing runs or the setting is off. It only
+ * elapsed time, a small Stop) and "Pause all". A "–" button shrinks it further to a small corner dot (the count; a tap
+ * opens the thin row), and with the setting "shrink by itself" (Settings > Task inbox) it becomes a dot after N quiet
+ * seconds; a run that waits for the person opens the card by itself ({@link overlayMode}). It sits under any open
+ * window or sheet and shows as the thin row while one is open; the size is kept in localStorage (agent-bar-state.ts). Hidden when nothing runs or the setting is off. It only
  * reads `/api/agent-overlay` (every 4 s while the tab is open, 1 s tick for the clock), so it works the same on the
  * phone over remote. The view model is the pure `agentOverlayView` (packages/shared).
  */
 export function AgentOverlayBar() {
   const [frame, setFrame] = useState<AgentOverlayFrame | undefined>();
-  const [savedMin, setSavedMin] = useState(readAgentBarMin);
+  const [saved, setSaved] = useState<OverlayMode>(readAgentBarMode);
   const [windowOpen, setWindowOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  /** When the bar last changed or was touched (the quiet time for the auto-shrink counts from here). */
+  const [touched, setTouched] = useState(() => Date.now());
+  /** The waiting runs the person already saw (touching the bar dismisses them until a new one waits). */
+  const [ack, setAck] = useState("");
   useEffect(() => {
     const load = () => !document.hidden && void api<AgentOverlayFrame>("/api/agent-overlay").then(setFrame, () => setFrame(undefined));
     load();
@@ -30,6 +36,8 @@ export function AgentOverlayBar() {
     return () => window.clearInterval(poll);
   }, []);
   const view = agentOverlayView(frame, now);
+  const runsKey = `${view.rows.map((r) => `${r.kind}:${r.id}`).join(",")}|${view.more}|${view.waitingKey}`;
+  useEffect(() => { setTouched(Date.now()); }, [runsKey]);
   // One 1 s tick while the bar shows: the elapsed clocks, and whether a window or sheet is open over the page.
   useEffect(() => {
     if (!view.visible) return;
@@ -47,19 +55,35 @@ export function AgentOverlayBar() {
       () => api<AgentOverlayFrame>("/api/agent-overlay").then(setFrame, () => undefined),
       (e: Error) => toast(e.message),
     );
-  const min = agentBarMinimized(savedMin, windowOpen);
-  const toggle = () => {
-    writeAgentBarMin(!min);
-    setSavedMin(!min);
+  const mode = overlayMode({ saved, windowOpen, waiting: view.waitingKey && view.waitingKey !== ack ? view.waiting : 0, idleMs: now - touched, autoSec: view.autoMinSec });
+  const min = mode !== "full";
+  /** Saves a size the person chose, and counts it as a touch. */
+  const choose = (m: OverlayMode) => {
+    writeAgentBarMode(m);
+    setSaved(m);
+    setTouched(Date.now());
+    setAck(view.waitingKey);
   };
+  const toggle = () => choose(mode === "full" ? "row" : "full");
   const head = L(view.headHe, view.headEn);
+  if (mode === "dot") {
+    return (
+      <button type="button" className="ao-pip" role="status" onClick={() => choose("row")} aria-label={`${head}: ${L("הרחב", "Expand")}`} title={head}>
+        <span className="ao-dot" aria-hidden="true" />
+        <bdi>{view.rows.length + view.more}</bdi>
+      </button>
+    );
+  }
   return (
     <section className={`ao-bar${min ? " ao-min" : ""}`} role="status" aria-label={head}>
-      <button type="button" className="ao-head" aria-expanded={!min} onClick={toggle} aria-label={`${head}: ${min ? L("הרחב", "Expand") : L("מזער", "Minimize")}`}>
-        <span className="ao-dot" aria-hidden="true" />
-        <span className="ao-count" dir="auto">{head}</span>
-        <span className="ao-chev" aria-hidden="true">{min ? "▴" : "▾"}</span>
-      </button>
+      <div className="ao-top">
+        <button type="button" className="ao-head" aria-expanded={!min} onClick={toggle} aria-label={`${head}: ${min ? L("הרחב", "Expand") : L("מזער", "Minimize")}`}>
+          <span className="ao-dot" aria-hidden="true" />
+          <span className="ao-count" dir="auto">{head}</span>
+          <span className="ao-chev" aria-hidden="true">{min ? "▴" : "▾"}</span>
+        </button>
+        <button type="button" className="ao-shrink" onClick={() => choose("dot")} aria-label={L("הקטן לנקודה", "Shrink to a dot")} title={L("הקטן לנקודה", "Shrink to a dot")}>–</button>
+      </div>
       {!min && (
         <div className="ao-list">
           {view.rows.map((r) => (
@@ -87,14 +111,27 @@ export function AgentOverlayBar() {
  */
 export function AgentOverlayToggle() {
   const [on, setOn] = useState<boolean | undefined>();
+  const [auto, setAuto] = useState(0);
   useEffect(() => {
-    void api<AgentOverlayFrame>("/api/agent-overlay").then((f) => setOn(f.enabled), () => undefined);
+    void api<AgentOverlayFrame>("/api/agent-overlay").then((f) => { setOn(f.enabled); setAuto(f.autoMinSec ?? 0); }, () => undefined);
   }, []);
   if (on === undefined) return null;
+  const setAutoSec = (v: number) => void api<{ autoMinSec: number }>("/api/agent-overlay/settings", { method: "PUT", body: { autoMinSec: v } }).then((r) => setAuto(r.autoMinSec), (e: Error) => toast(e.message));
   const set = (v: boolean) => void api<{ enabled: boolean }>("/api/agent-overlay/settings", { method: "PUT", body: { on: v } }).then((r) => setOn(r.enabled), (e: Error) => toast(e.message));
   return (
-    <label className="row small">
-      <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} /> {L("חלון צף על המחשב (ופס בטלפון) כשסוכנים פועלים לבד", "Floating window on the PC (and a bar on the phone) while agents act by themselves")}
-    </label>
+    <>
+      <label className="row small">
+        <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} /> {L("חלון צף על המחשב (ופס בטלפון) כשסוכנים פועלים לבד", "Floating window on the PC (and a bar on the phone) while agents act by themselves")}
+      </label>
+      {on && (
+        <label className="row small ao-auto">
+          <span>{L("הקטנה לנקודה לבד אחרי", "Shrink to a dot by itself after")}</span>
+          <select value={auto} onChange={(e) => setAutoSec(Number(e.target.value))} aria-label={L("הקטנה לנקודה לבד", "Shrink to a dot by itself")}>
+            <option value={0}>{L("לעולם לא", "never")}</option>
+            {[10, 30, 60, 300].map((n) => <option key={n} value={n}>{n < 60 ? `${n} ${L("שניות", "s")}` : `${n / 60} ${L("דקות", "min")}`}</option>)}
+          </select>
+        </label>
+      )}
+    </>
   );
 }

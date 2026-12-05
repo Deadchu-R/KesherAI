@@ -22,18 +22,29 @@ export async function agentOverlayRoutes(app: FastifyInstance, s: KesherServices
     const sw = s.selfWork?.current;
     if (sw && sw.status === "running") runs.push({ kind: "selfwork", id: sw.id, title: `עבודה עצמית: ${sw.goal}`, executor: "המודל המקומי", startedAt: sw.startedAt });
     const cur = s.controlTasks?.current();
-    if (cur && (cur.status === "running" || cur.status === "needs-you")) runs.push({ kind: "computer", id: cur.id, title: `שליטה במחשב: ${cur.goal}`, executor: cur.planner === "local" ? "המודל המקומי" : "Gemini", startedAt: cur.startedAt });
-    return { enabled: enabled(), paused: !!s.config.taskInbox.paused && runs.length === 0, runs };
+    if (cur && (cur.status === "running" || cur.status === "needs-you")) runs.push({ kind: "computer", id: cur.id, title: `שליטה במחשב: ${cur.goal}`, executor: cur.planner === "local" ? "המודל המקומי" : "Gemini", startedAt: cur.startedAt, ...(cur.status === "needs-you" ? { waiting: true } : {}) });
+    return { enabled: enabled(), paused: !!s.config.taskInbox.paused && runs.length === 0, runs, autoMinSec: s.config.agentOverlayAutoMin ?? 0, pcMin: !!s.config.agentOverlayPcMin };
   };
 
   app.get("/api/agent-overlay", async () => frame());
 
-  app.put<{ Body: { on?: unknown } }>("/api/agent-overlay/settings", async (req) => {
-    if (typeof req.body?.on === "boolean") {
-      s.config.agentOverlay = req.body.on;
-      await s.saveConfig();
+  app.put<{ Body: { on?: unknown; autoMinSec?: unknown; pcMin?: unknown } }>("/api/agent-overlay/settings", async (req) => {
+    const b = req.body ?? {};
+    let changed = false;
+    if (typeof b.on === "boolean") {
+      s.config.agentOverlay = b.on;
+      changed = true;
     }
-    return { enabled: enabled() };
+    if (typeof b.autoMinSec === "number" && Number.isFinite(b.autoMinSec)) {
+      s.config.agentOverlayAutoMin = Math.max(0, Math.min(3600, Math.round(b.autoMinSec)));
+      changed = true;
+    }
+    if (typeof b.pcMin === "boolean") {
+      s.config.agentOverlayPcMin = b.pcMin;
+      changed = true;
+    }
+    if (changed) await s.saveConfig();
+    return { enabled: enabled(), autoMinSec: s.config.agentOverlayAutoMin ?? 0, pcMin: !!s.config.agentOverlayPcMin };
   });
 
   app.post<{ Body: { kind?: unknown; id?: unknown } }>("/api/agent-overlay/stop", async (req, reply) => {

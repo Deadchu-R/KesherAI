@@ -1,9 +1,11 @@
+import type { OverlayMode } from "@kesher/shared";
+
 /**
- * The running-agents bar's minimized/expanded state (AgentOverlayBar.tsx): kept in localStorage so it stays as Roee
+ * The running-agents bar's size (card, thin row or dot) (AgentOverlayBar.tsx): kept in localStorage so it stays as Roee
  * left it, read and written in try/catch (private mode, a full or blocked storage never breaks the bar).
  */
 
-/** localStorage key of the bar's state ("1" = minimized, "0" = expanded). */
+/** localStorage key of the bar's state ("0" = card, "1" = thin row, "2" = small dot). */
 export const AGENT_BAR_MIN_KEY = "kesher.agentBar.min";
 
 /** The part of `Storage` the helpers use (a fake in tests). */
@@ -45,15 +47,33 @@ export function writeAgentBarMin(min: boolean, kv: KV | undefined = storage()): 
   }
 }
 
-/** CSS selector of an open window or sheet (dialogs, bottom sheets, the app's modals). */
-export const OPEN_WINDOW_SELECTOR = ".dialog-backdrop, .hsheet-wrap, [aria-modal=\"true\"], dialog[open]";
+/**
+ * The size the bar was left at. Nothing saved (or no storage): the thin row.
+ *
+ * @param kv - The storage to read (the page's localStorage when left out).
+ */
+export function readAgentBarMode(kv: KV | undefined = storage()): OverlayMode {
+  try {
+    const v = kv?.getItem(AGENT_BAR_MIN_KEY);
+    return v === "0" ? "full" : v === "2" ? "dot" : "row";
+  } catch {
+    return "row";
+  }
+}
 
 /**
- * How the bar shows: minimized while a window or sheet is open (it sits under it anyway), otherwise as saved.
+ * Saves the bar's size; a storage error is ignored (the size then lasts only while the page is open).
  *
- * @param savedMin - The saved state ({@link readAgentBarMin}).
- * @param windowOpen - Whether a window or sheet is open on the page.
+ * @param mode - The size.
+ * @param kv - The storage to write (the page's localStorage when left out).
  */
-export function agentBarMinimized(savedMin: boolean, windowOpen: boolean): boolean {
-  return windowOpen || savedMin;
+export function writeAgentBarMode(mode: OverlayMode, kv: KV | undefined = storage()): void {
+  try {
+    kv?.setItem(AGENT_BAR_MIN_KEY, mode === "full" ? "0" : mode === "dot" ? "2" : "1");
+  } catch {
+    /* storage full or blocked: keep it in memory only */
+  }
 }
+
+/** CSS selector of an open window or sheet (dialogs, bottom sheets, the app's modals). */
+export const OPEN_WINDOW_SELECTOR = ".dialog-backdrop, .hsheet-wrap, [aria-modal=\"true\"], dialog[open]";

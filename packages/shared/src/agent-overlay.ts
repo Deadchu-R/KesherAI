@@ -23,6 +23,8 @@ export interface OverlayRunFrame {
   startedAt: number;
   /** The monitor it acts on (Electron display id), when known; else the one under the cursor. */
   display?: string;
+  /** The run waits for the person (a computer-control task asking "needs you"): the overlay opens by itself. */
+  waiting?: boolean;
 }
 
 /** What `/api/agent-overlay` returns. */
@@ -32,7 +34,14 @@ export interface AgentOverlayFrame {
   /** Everything runs is paused (the inbox is paused and self-work stopped) and nothing runs now. */
   paused: boolean;
   runs: OverlayRunFrame[];
+  /** Seconds without a change after which the overlay shrinks to a dot by itself; 0 or absent = never. */
+  autoMinSec?: number;
+  /** The PC window was left shrunk to a dot (kept on the PC so it survives a restart). */
+  pcMin?: boolean;
 }
+
+/** How big the overlay shows: the card, the thin row (phone bar only) or a small corner dot. */
+export type OverlayMode = "full" | "row" | "dot";
 
 /** One row the overlay draws. */
 export interface OverlayRow {
@@ -44,6 +53,8 @@ export interface OverlayRow {
   /** "3:05" or "1:02:09". */
   elapsed: string;
   display?: string;
+  /** Waits for the person. */
+  waiting?: boolean;
 }
 
 /** The overlay's view model. */
@@ -60,6 +71,14 @@ export interface AgentOverlayView {
   display?: string;
   /** Whether "Pause all" is worth showing (something runs). */
   canPause: boolean;
+  /** Ids of the runs that wait for the person ("kind:id", sorted, comma-joined); "" when none. */
+  waitingKey: string;
+  /** How many wait. */
+  waiting: number;
+  /** Auto-shrink delay in seconds (0 = off), from the frame. */
+  autoMinSec: number;
+  /** The PC window's saved choice: true = a dot. */
+  pcMin: boolean;
 }
 
 /** Rows shown at most. */
@@ -102,9 +121,11 @@ export function agentOverlayView(f: AgentOverlayFrame | undefined, now: number):
     executor: cut(r.executor, 24),
     elapsed: elapsedText(now - r.startedAt),
     ...(r.display ? { display: r.display } : {}),
+    ...(r.waiting ? { waiting: true } : {}),
   }));
   const visible = !!f?.enabled && runs.length > 0;
   const n = runs.length;
+  const waitIds = runs.filter((r) => r.waiting).map((r) => `${r.kind}:${r.id}`).sort();
   return {
     visible,
     rows: visible ? rows : [],
@@ -113,7 +134,40 @@ export function agentOverlayView(f: AgentOverlayFrame | undefined, now: number):
     headEn: n === 1 ? "An agent is working on this PC" : `${n} agents are working on this PC`,
     ...(rows[0]?.display ? { display: rows[0].display } : {}),
     canPause: visible,
+    waitingKey: visible ? waitIds.join(",") : "",
+    waiting: visible ? waitIds.length : 0,
+    autoMinSec: Math.max(0, Math.min(3600, Math.floor(f?.autoMinSec ?? 0) || 0)),
+    pcMin: !!f?.pcMin,
   };
+}
+
+/** What decides how big the overlay shows ({@link overlayMode}). */
+export interface OverlayModeInput {
+  /** The size the person chose (remembered). */
+  saved: OverlayMode;
+  /** A window or sheet is open over the app (the phone bar then stays out of its way). */
+  windowOpen: boolean;
+  /** How many runs wait for the person and were not yet seen (the caller drops the ones the person dismissed). */
+  waiting: number;
+  /** Milliseconds since the overlay last changed or the person last touched it. */
+  idleMs: number;
+  /** Auto-shrink delay in seconds (0 = off). */
+  autoSec: number;
+}
+
+/**
+ * The size the overlay shows now. A waiting approval opens the card by itself (also from a dot) unless a window is open
+ * (then the thin row, which still shows it); a saved dot stays a dot; after `autoSec` of quiet the card or row becomes
+ * a dot; an open window shrinks the card to the row; otherwise the saved choice.
+ *
+ * @param o - The inputs.
+ */
+export function overlayMode(o: OverlayModeInput): OverlayMode {
+  if (o.waiting > 0) return o.windowOpen ? "row" : "full";
+  if (o.saved === "dot") return "dot";
+  if (o.autoSec > 0 && o.idleMs >= o.autoSec * 1000) return "dot";
+  if (o.windowOpen) return "row";
+  return o.saved;
 }
 
 /**
@@ -121,9 +175,10 @@ export function agentOverlayView(f: AgentOverlayFrame | undefined, now: number):
  * repaints them on its own timer): the window reloads its page only when this changes.
  *
  * @param v - The view.
+ * @param mode - The size shown (a new size reloads the page).
  */
-export function overlayKey(v: AgentOverlayView): string {
-  return v.visible ? `${v.more}|${v.rows.map((r) => `${r.kind}:${r.id}:${r.title}:${r.executor}`).join("|")}` : "";
+export function overlayKey(v: AgentOverlayView, mode: OverlayMode = "full"): string {
+  return v.visible ? `${mode}|${v.more}|${v.waitingKey}|${v.rows.map((r) => `${r.kind}:${r.id}:${r.title}:${r.executor}`).join("|")}` : "";
 }
 
 /** The scheme of the page's buttons (`kesher-ao://stop/<kind>/<id>`, `kesher-ao://pause`). */
@@ -139,8 +194,18 @@ function esc(s: string): string {
  * window catches). See apps/desktop/src/agent-overlay.ts.
  *
  * @param v - The view model (visible).
+ * @param mode - "dot" draws a small round button with the count (a click opens the card); anything else the card, with a
+ *   "Minimize" link.
  */
-export function agentOverlayHtml(v: AgentOverlayView): string {
+export function agentOverlayHtml(v: AgentOverlayView, mode: OverlayMode = "full"): string {
+  const n = v.rows.length + v.more;
+  if (mode === "dot") {
+    return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<style>html,body{margin:0;background:transparent;font:13px system-ui,sans-serif;user-select:none;overflow:hidden}
+a{box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:5px;width:100%;height:100%;border-radius:22px;background:rgba(24,26,32,.92);border:1px solid rgba(255,255,255,.2);color:#fff;text-decoration:none;font-weight:700}
+i{width:9px;height:9px;border-radius:50%;background:#4ade80;display:block}</style></head>
+<body><a href="${AGENT_OVERLAY_SCHEME}//max" title="${esc(v.headHe)} · ${esc(v.headEn)}"><i></i><bdi>${n}</bdi></a></body></html>`;
+  }
   const rows = v.rows
     .map(
       (r, i) =>
@@ -154,7 +219,7 @@ export function agentOverlayHtml(v: AgentOverlayView): string {
 .h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 4px 4px;font-weight:600}
 .r{display:flex;align-items:center;gap:8px;height:34px}.d{width:8px;height:8px;border-radius:50%;background:#4ade80;flex:none}
 .t{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.t small{opacity:.7}
-a{color:#fff;background:#b3261e;border-radius:12px;padding:4px 10px;text-decoration:none;font-weight:600;white-space:nowrap}a.pa{background:#444}
+a{color:#fff;background:#b3261e;border-radius:12px;padding:4px 10px;text-decoration:none;font-weight:600;white-space:nowrap}a.pa,a.mn{background:#444}.hb{display:flex;gap:6px;flex:none}
 .m{opacity:.7;padding:0 4px}</style></head>
-<body><div class="p"><div class="h"><span><bdi>${esc(v.headHe)}</bdi></span><a class="pa" href="${AGENT_OVERLAY_SCHEME}//pause">השהה הכול · Pause all</a></div>${rows}${more}</div></body></html>`;
+<body><div class="p"><div class="h"><span><bdi>${esc(v.headHe)}</bdi></span><span class="hb"><a class="pa" href="${AGENT_OVERLAY_SCHEME}//pause">השהה הכול · Pause all</a><a class="mn" href="${AGENT_OVERLAY_SCHEME}//min" title="הקטן · Minimize">&#8211;</a></span></div>${rows}${more}</div></body></html>`;
 }
