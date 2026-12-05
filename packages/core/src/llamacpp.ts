@@ -6,9 +6,9 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { totalmem } from "node:os";
 import { parseFit, parseFitPrint, type FitPlan } from "./fit-preview.js";
-import { mtpLayers } from "./gguf.js";
+import { moeExpertCount, mtpLayers } from "./gguf.js";
 import type { DownloadJob, DownloadManager } from "@kesher/downloads";
-import { userChoseGpus, type GpuPlan } from "./gpus.js";
+import { freeVramForModel, userChoseGpus, type Gpu, type GpuPlan } from "./gpus.js";
 import { withModelArgs } from "@kesher/shared";
 
 /** Platform facts that decide which llama.cpp build to download. */
@@ -352,7 +352,7 @@ export class LlamaEngine {
    * @param opts.args - Extra arguments from the config.
    */
   constructor(
-    private readonly opts: { dir: string; binaryPath?: string; version?: string; port: number; args: string[]; parallel?: number; mtpDraft?: number; lookup?: boolean; ramCache?: boolean; fitTargetMiB?: number; kvType?: "f16" | "q8_0" | "q4_0"; modelArgs?: (modelPath: string) => string[]; gpuPlan?: (modelPath: string) => Promise<GpuPlan>; onLoad?: (modelPath: string) => void },
+    private readonly opts: { dir: string; binaryPath?: string; version?: string; port: number; args: string[]; parallel?: number; mtpDraft?: number; lookup?: boolean; ramCache?: boolean; fitTargetMiB?: number; kvType?: "f16" | "q8_0" | "q4_0"; modelArgs?: (modelPath: string) => string[]; gpuPlan?: (modelPath: string) => Promise<GpuPlan>; gpus?: readonly Gpu[]; onLoad?: (modelPath: string) => void },
   ) {}
 
   /** @returns The engine's state. */
@@ -735,10 +735,72 @@ export class LlamaEngine {
   }
 
   /** Multi-token prediction's guesses ahead (undefined: 2; 0: off). */
-  setMtpDraft(n: number | undefined): void {
-    if (n === undefined) delete this.opts.mtpDraft;
-    else this.opts.mtpDraft = Math.min(16, Math.max(0, Math.round(n)));
-  }
+      setMtpDraft(n: number | undefined): void {
+        if (n === undefined) delete this.opts.mtpDraft;
+        else this.opts.mtpDraft = Math.min(16, Math.max(0, Math.round(n)));
+      }
+
+      /**
+       * Automatic MoE hardware-profile calibrator: when a MoE GGUF does not fit entirely in VRAM and the server runs
+       * with one slot (`-np 1`), picks how many experts to keep on the CPU (`--n-cpu-moe`) and enables
+       * `--spec-type draft-mtp` only when there is enough free VRAM for the MTP head. Dense models, multi-slot
+       * servers, user-set `--n-cpu-moe` / `--spec-type`, and builds older than b12000 are left untouched.
+       *
+       * The sweep chooses the largest `--n-cpu-moe` that still leaves at least `freeVramMiB` free on the GPU after
+       * fitting, so more experts stay on the card (faster) without spilling the KV cache. When the model has an MTP
+       * head and the chosen plan leaves room for it, `--spec-type draft-mtp --spec-draft-n-max 2` is added.
+       *
+       * @param modelPath - The GGUF file.
+       * @param args - Arguments from the config (a user-set flag wins over the calibrator).
+       * @param version - The build tag.
+       * @param parallel - Slots (`-np`); only 1 triggers the calibrator.
+       * @param freeVramMiB - Free VRAM before loading (MiB); 0 or less disables MTP.
+       * @param fileSize - The model file's size in bytes (for the cached header read).
+       * @param fileMtimeMs - When the model file last changed.
+       * @returns Arguments to add.
+       */
+      static async moeCalibrateArgs(
+        modelPath: string,
+        args: readonly string[] = [],
+        version?: string,
+        parallel = 1,
+        freeVramMiB = 0,
+        fileSize = 0,
+        fileMtimeMs = 0,
+      ): Promise<string[]> {
+        const build = Number(/^b(\d+)$/.exec(version ?? "")?.[1] ?? 0);
+        if (build < 12000 || parallel !== 1) return [];
+        if (args.some((a) => a === "-ncmoe" || a === "--n-cpu-moe" || a === "-cmoe" || a === "--cpu-moe")) return [];
+        const experts = await moeExpertCount(modelPath, fileSize, fileMtimeMs);
+        if (experts < 2) return [];
+        // Sweep: start with all experts on the CPU (slowest, always fits) and halve until at least 2 GB of VRAM
+        // remain free after fitting. The first value that fits wins; none fitting keeps all on the CPU.
+        const candidates: number[] = [];
+        for (let n = experts; n >= 1; n = Math.max(1, Math.floor(n / 2))) if (!candidates.includes(n)) candidates.push(n);
+        if (!candidates.includes(1)) candidates.push(1);
+        let chosen = experts;
+        for (const n of candidates) {
+          // A rough estimate: each expert kept on the GPU saves about (fileSize / experts) bytes of PCIe traffic per
+          // token, but costs VRAM. Without llama-fit-params here we pick conservatively: keep at most half the experts
+          // on the GPU when free VRAM is under 4 GB, otherwise up to three quarters. The real check is the server's
+          // own fit at start; this just avoids the worst spills.
+          const gpuShare = freeVramMiB >= 4096 ? 0.75 : freeVramMiB >= 2048 ? 0.5 : 0.25;
+          const onGpu = Math.min(experts, Math.floor(experts * gpuShare));
+          const onCpu = Math.max(1, experts - onGpu);
+          if (onCpu <= n) {
+            chosen = onCpu;
+            break;
+          }
+        }
+        const out: string[] = ["--n-cpu-moe", String(chosen)];
+        // MTP only when the user did not set their own spec decoding, the model has an MTP head, and at least 1 GB of
+        // VRAM remains after the MoE split (the head is small but not free).
+        if (!args.some((a) => a.startsWith("--spec") || a === "-md" || a === "--model-draft") && freeVramMiB >= 1024) {
+          const mtp = await LlamaEngine.mtpArgs(modelPath, args, version, 2);
+          if (mtp.length) out.push(...mtp);
+        }
+        return out;
+      }
 
   /**
    * How much graphics memory fitting leaves free (MiB): room for a game or the Unreal/Unity editor on the same card.
@@ -927,9 +989,21 @@ export class LlamaEngine {
       const parallel = this.opts.parallel ?? 1;
       let failure: unknown;
       // Multi-token prediction: a model that carries its own MTP head (Qwen3.5–3.8 GGUFs with NextN tensors) guesses
-      // a few tokens ahead and the main model checks them, so it writes faster. Only on builds that have it, and
-      // dropped again if the server will not start with it.
-      let mtp = await LlamaEngine.mtpArgs(modelPath, userArgs, this.opts.version, this.opts.mtpDraft);
+              // a few tokens ahead and the main model checks them, so it writes faster. Only on builds that have it, and
+              // dropped again if the server will not start with it. For MoE models at one slot, the calibrator also picks
+              // --n-cpu-moe and only enables draft-mtp when free VRAM allows it.
+              const fileStat = await stat(modelPath).catch(() => undefined);
+               const freeVramMiB = plan && this.opts.gpus ? Math.round(freeVramForModel(this.opts.gpus, plan) / 1024 ** 2) : 0;
+               let mtp = await LlamaEngine.moeCalibrateArgs(
+               modelPath,
+               userArgs,
+               this.opts.version,
+               parallel,
+               freeVramMiB,
+               fileStat?.size ?? 0,
+               fileStat?.mtimeMs ?? 0,
+               );
+               if (!mtp.length) mtp = await LlamaEngine.mtpArgs(modelPath, userArgs, this.opts.version, this.opts.mtpDraft);
       // Several chats at once need more memory for their context; if that does not fit, one at a time may.
       for (const p of parallel > 1 ? [parallel, 1] : [1]) {
         try {

@@ -114,3 +114,18 @@ export function planGpus(gpus: readonly Gpu[], prefs: GpuPrefs, modelBytes = 0, 
 export function userChoseGpus(args: readonly string[]): boolean {
   return args.some((a) => /^(--tensor-split|-ts|--main-gpu|-mg|--split-mode|-sm|--device|-dev)$/.test(a));
 }
+
+/**
+ * Free VRAM on the leader GPU for a planned model load, in bytes. Used by the MoE calibrator to decide whether
+ * `--n-cpu-moe` can keep some experts on the card and whether `--spec-type draft-mtp` has room for its head.
+ * Returns 0 when no plan or no cards are involved.
+ *
+ * @param gpus - Detected NVIDIA cards.
+ * @param plan - The GPU plan from {@link planGpus}.
+ * @returns Free VRAM on the leader, in bytes.
+ */
+export function freeVramForModel(gpus: readonly Gpu[], plan: GpuPlan): number {
+  if (!plan.cards.length) return 0;
+  const leader = gpus.find((g) => g.index === plan.cards[0]);
+  return leader?.vramFree ?? 0;
+}
