@@ -9,6 +9,7 @@
  * logged.
  */
 import type { DisplayInfo, DisplayShot, DisplaySource, Rect } from "@kesher/core";
+import { isDarkBitmap } from "./frame-blank.js";
 
 /** The part of an Electron display used here. */
 export interface ElectronDisplay {
@@ -30,7 +31,30 @@ export interface ScreenApi {
 /** The part of a `desktopCapturer` source used here. */
 export interface CaptureSource {
   display_id: string;
-  thumbnail: { isEmpty(): boolean; getSize(): { width: number; height: number }; toJPEG(quality: number): Buffer };
+  thumbnail: CaptureImage;
+}
+
+/** The part of Electron's `NativeImage` used here (`resize` is absent in some tests). */
+export interface CaptureImage {
+  isEmpty(): boolean;
+  getSize(): { width: number; height: number };
+  toJPEG(quality: number): Buffer;
+  resize?(options: { width: number; quality?: "good" | "better" | "best" }): { toBitmap(): Buffer; getSize(): { width: number; height: number } };
+}
+
+/**
+ * Whether a captured picture is all black (monitor asleep or off, computer locked), from a 32 px wide copy (well
+ * under a millisecond; the full picture is never read pixel by pixel).
+ */
+export function looksDark(img: CaptureImage): boolean {
+  if (!img.resize) return false;
+  try {
+    const small = img.resize({ width: 32, quality: "good" });
+    const { width, height } = small.getSize();
+    return isDarkBitmap(small.toBitmap(), width, height);
+  } catch {
+    return false;
+  }
 }
 
 /** The part of Electron's `desktopCapturer` used here. */
@@ -95,10 +119,12 @@ export function matchSources<T extends { display_id: string }>(sources: T[], dis
  * @param screen - Electron's `screen`.
  * @param capture - Electron's `desktopCapturer.getSources`.
  * @param platform - `process.platform`.
+ * @param onView - Called on each picture the phone gets (main.ts keeps the monitors awake while someone watches).
  */
-export function displaySource(screen: ScreenApi, capture: Capturer, platform: string): DisplaySource {
+export function displaySource(screen: ScreenApi, capture: Capturer, platform: string, onView?: () => void): DisplaySource {
   return {
     list: () => listDisplays(screen, platform),
+    ...(onView ? { viewing: onView } : {}),
     async capture(maxWidth: number, ids?: string[]): Promise<DisplayShot[]> {
       const all = screen.getAllDisplays();
       const want = ids ? all.filter((d) => ids.includes(String(d.id))) : all;
@@ -113,7 +139,8 @@ export function displaySource(screen: ScreenApi, capture: Capturer, platform: st
         const img = sources.get(String(d.id))?.thumbnail;
         if (!img || img.isEmpty()) continue;
         const size = img.getSize();
-        shots.push({ id: String(d.id), image: img.toJPEG(width <= 200 ? 60 : 75), type: "image/jpeg", width: size.width, height: size.height });
+        const dark = looksDark(img);
+        shots.push({ id: String(d.id), image: img.toJPEG(width <= 200 ? 60 : 75), type: "image/jpeg", width: size.width, height: size.height, ...(dark ? { dark } : {}) });
       }
       return shots;
     },

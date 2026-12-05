@@ -2,7 +2,7 @@
  * The child process of {@link runHeavy} (heavy-jobs.ts): receives one job, runs it with the ordinary function of its
  * module, sends back the result (and, for the scans, progress about once a second) and ends.
  */
-import { buildIndex } from "./disk-index.js";
+import { buildIndexFast } from "./disk-mft.js";
 import { scanBigFolders } from "./big-folders.js";
 import { findDuplicates } from "./disk-dupes.js";
 import { runRetention } from "./retention.js";
@@ -33,7 +33,7 @@ async function run(job: HeavyJob): Promise<unknown> {
       return runRetention(job.layout, { ...(job.kinds ? { kinds: job.kinds } : {}), ...(job.now !== undefined ? { now: job.now } : {}) });
     case "diskIndex": {
       const { kind: _k, root, ...o } = job;
-      return buildIndex(root, { ...o, onProgress });
+      return buildIndexFast(root, { ...o, onProgress }); // the fast helper first when `mft` is given (disk-mft.ts)
     }
     case "bigFolders": {
       const { kind: _k, roots, ...o } = job;

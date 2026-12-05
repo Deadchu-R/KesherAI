@@ -2,10 +2,11 @@ import type { FastifyInstance } from "fastify";
 import "@fastify/websocket";
 import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
-import { RemoteDesktop, deviceHash, hashPin, type RemoteInput } from "../remote-desktop.js";
+import { CaptureError, RemoteDesktop, deviceHash, hashPin, type RemoteInput } from "../remote-desktop.js";
 import { GoogleKeys, emailHash, verifyIdToken } from "../remote-google.js";
 import { googlePoll, googleStart } from "../guests.js";
 import { findFfmpeg } from "../ffmpeg.js";
+import { CaptureMeter } from "../capture-meter.js";
 import { ffmpegExec } from "../media-prep.js";
 import { EncoderPicker, type VideoEncoder } from "../video-encoder.js";
 import { BITRATE_STEPS, LiveVideo, spawnFfmpeg, stepBitrate, streamArgs, type RateState } from "../remote-video.js";
@@ -257,8 +258,11 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
     if (d === null) return reply.code(400).send({ error: "Unknown monitor." });
     try {
       const f = await rd.frame(String(req.query.s ?? ""), Number(req.query.w), d);
+      if (f.dark) reply.header("x-dark", "1");
       return reply.type(f.type).header("cache-control", "no-store").header("x-width", String(f.width)).header("x-height", String(f.height)).header("x-display", f.display).header("x-displays", f.key).send(f.image);
     } catch (err) {
+      // 503: the session is fine but nothing could be captured (reason: no-display / failed).
+      if (err instanceof CaptureError) return reply.code(503).header("cache-control", "no-store").send({ error: err.message, reason: err.reason });
       return reply.code(403).send({ error: (err as Error).message });
     }
   });
@@ -280,6 +284,14 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
     if (typeof d !== "string" || !/^[\w.-]{1,40}$/.test(d) || d === "all") return reply.code(400).send({ error: "Unknown monitor." });
     try {
       return { result: await rd.pullWindow(String(req.body?.s ?? ""), d) };
+    } catch (err) {
+      return reply.code(403).send({ error: (err as Error).message });
+    }
+  });
+  // Monitors asleep (the picture is black): a mouse nudge on the computer wakes them.
+  app.post<{ Body: { s?: string } }>("/api/remote-desktop/wake", { bodyLimit: 1024 }, async (req, reply) => {
+    try {
+      return { ok: await rd.wake(String(req.body?.s ?? "")) };
     } catch (err) {
       return reply.code(403).send({ error: (err as Error).message });
     }
@@ -323,7 +335,7 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
     };
     // H.264 when the phone can decode it and FFmpeg is here: the pictures go through one live encoder (remote-video.ts);
     // when it cannot start or gives no frame, the session goes on with JPEG/PNG as before.
-    type Meta = { display: string; key: string; width: number; height: number };
+    type Meta = { display: string; key: string; width: number; height: number; dark?: boolean };
     let live: LiveVideo<Meta> | undefined;
     let rate: RateState = { level: 2, up: 0 };
     let videoOff = false;
@@ -348,6 +360,8 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
         },
       });
     };
+    let captureFailed = false;
+    const meter = new CaptureMeter();
     // Pictures, one at a time (the next only after the last was sent and the phone's link has room).
     void (async () => {
       while (open && socket.readyState === 1) {
@@ -356,17 +370,24 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
           if (socket.bufferedAmount < 512 * 1024) {
             const f = await rd.frame(token, view.w, view.d);
             if (!open) return;
-            const meta: Meta = { display: f.display, key: f.key, width: f.width, height: f.height };
+            const meta: Meta = { display: f.display, key: f.key, width: f.width, height: f.height, ...(f.dark ? { dark: true } : {}) };
+            captureFailed = false;
             if (view.video && !videoOff) live ??= await startLive();
             if (live) live.setBitrate(BITRATE_STEPS[rate.level]!);
             if (live && view.video && !videoOff) live.feed(f.image, f.type === "image/png" ? "image/png" : "image/jpeg", f.width, f.height, meta);
             else {
               say({ t: "frame", ...meta });
               socket.send(f.image);
+              meter.record(Date.now(), Date.now() - started, f.image.length);
             }
           }
         } catch (err) {
-          return ends(err);
+          if (!(err instanceof CaptureError)) return ends(err);
+          // Nothing to capture (monitors off or none attached): say so once, then try again every 3 s.
+          if (!captureFailed) say({ t: "no-capture", reason: err.reason });
+          captureFailed = true;
+          await new Promise((r) => setTimeout(r, 3000));
+          continue;
         }
         // A few seconds after the last touch it drops to the idle rate, even if the phone did not say so.
         const active = view.active && Date.now() - lastTouch < 4000;
@@ -397,7 +418,8 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
       const m = parseLive(data.toString("utf8"));
       if (!m) return;
       lastTouch = Date.now();
-      if (m.t === "ping") return void say({ t: "pong", n: m.n });
+      // stats: the JPEG path's frame time, fps, bandwidth and CPU (the baseline for native capture, docs/REMOTE_CAPTURE.md).
+      if (m.t === "ping") return void say({ t: "pong", n: m.n, stats: meter.summary() });
       if (m.t === "keyframe") return live?.keyframe();
       if (m.t === "view") {
         view = { w: Math.min(1920, Math.max(320, Math.round(m.w ?? view.w))), d: m.d ?? view.d, active: m.active === true, video: m.video ?? view.video };

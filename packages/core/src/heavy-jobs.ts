@@ -25,7 +25,7 @@ import type { DupeProgress, DupeResult } from "./disk-dupes.js";
 export type HeavyJob =
   | { kind: "sweepTemp"; dir?: string; now?: number; maxAgeMs?: number; anyName?: boolean }
   | { kind: "retention"; layout: DataLayout | undefined; kinds?: RetentionKind[]; now?: number }
-  | { kind: "diskIndex"; root: string; maxMs?: number; maxEntries?: number; concurrency?: number }
+  | { kind: "diskIndex"; root: string; maxMs?: number; maxEntries?: number; concurrency?: number; mft?: { binary: string; dir: string; watchMinutes?: number } }
   | { kind: "bigFolders"; roots: ScanRoot[]; maxMs?: number; maxDepth?: number }
   | { kind: "dupes"; folders: string[]; minBytes?: number; maxMs?: number };
 

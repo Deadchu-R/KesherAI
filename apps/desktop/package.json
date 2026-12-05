@@ -40,6 +40,10 @@
         "to": "softcam"
       },
       {
+        "from": "disk-scan",
+        "to": "disk-scan"
+      },
+      {
         "from": "../../tools/lipsync",
         "to": "lipsync"
       },
@@ -91,7 +95,8 @@
         "from": "../../packages/companion/dist",
         "to": "companion",
         "filter": [
-          "*.js"
+          "*.js",
+          "kesher-tray.exe"
         ]
       },
       {

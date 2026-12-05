@@ -93,6 +93,20 @@ export function RemotePage() {
   return isRemote() ? <RemoteControl /> : <RemoteSetup />;
 }
 
+/**
+ * Monitors off or none attached (docs/REMOTE_CAPTURE.md): what KesherAI does by itself, and the opt-in ways that need
+ * the owner (an HDMI dummy plug, a virtual display driver). KesherAI never installs a driver.
+ */
+function MonitorsOffHelp() {
+  return (
+    <details className="remote-help">
+      <summary>{L("המסכים כבויים או שאין מסך מחובר?", "Monitors off, or none connected?")}</summary>
+      <p className="muted small">{L("בזמן שהטלפון צופה, KesherAI לא נותן למסכים להירדם. אם הם כבר ישנים, בטלפון יש כפתור ״להעיר את המסך״. מחשב נעול אי אפשר לצלם: צריך לפתוח אותו קודם.", "While the phone watches, KesherAI keeps the monitors from sleeping. If they are already asleep, the phone has a “Wake the screen” button. A locked PC cannot be captured: unlock it first.")}</p>
+      <p className="muted small">{L("מסך שכבה בכפתור או נותק נעלם מהמערכת, ואז אין מה לצלם. שתי דרכים, לבחירתכם: תקע HDMI או DisplayPort דמה (הכי בטוח, בלי תוכנה), או דרייבר מסך וירטואלי (Windows: מבוסס IddCx). KesherAI לא מתקין דרייברים בעצמו.", "A monitor switched off at its button or unplugged leaves the system, and then there is nothing to capture. Two ways, your choice: an HDMI or DisplayPort dummy plug (safest, no software), or a virtual display driver (Windows: IddCx-based). KesherAI never installs drivers by itself.")}</p>
+    </details>
+  );
+}
+
 /** On the computer: on/off and the PIN. */
 function RemoteSetup() {
   const [st, setSt] = useState<Status | null>(null);
@@ -153,6 +167,7 @@ function RemoteSetup() {
           </div>
         )}
         <p className="muted small">{L("בלי קוד: הטלפון מבקש, ומאשרים כאן או בהתראה בטלפון שלכם (פעם אחת / תמיד / דחה). ", "Without a PIN: the phone asks, and you answer here or in the notification on your phone (once / always / deny). ")}{L("חמש טעויות בקוד נועלות ל-10 דקות. סשן נגמר אחרי 15 דקות בלי פעולה. כשהטלפון שולט, מופיע פס למעלה בחלון של KesherAI עם “נתק”.", "Five wrong PINs lock it for 10 minutes. A session ends after 15 idle minutes. While the phone is in control, a bar at the top of KesherAI's window has “Disconnect”.")}</p>
+        <MonitorsOffHelp />
       </section>
     </div>
   );

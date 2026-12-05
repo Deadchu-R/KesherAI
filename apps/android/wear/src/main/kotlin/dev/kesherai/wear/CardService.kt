@@ -21,11 +21,11 @@ class CardService : WearableListenerService() {
         val text = String(event.data, Charsets.UTF_8)
         when (event.path) {
             PATH_CARD -> Card.parse(text)?.let { show(it); acknowledge(event.sourceNodeId, it.id) }
-            PATH_CLEAR -> JSONObject(text).optString("id").takeIf { it.isNotEmpty() }?.let { CardStore.remove(it); NotificationManagerCompat.from(this).cancel(it, 0) }
+            PATH_CLEAR -> JSONObject(text).optString("id").takeIf { it.isNotEmpty() }?.let { CardStore.remove(this, it); NotificationManagerCompat.from(this).cancel(it, 0) }
             PATH_ANSWERED -> {
                 val o = JSONObject(text)
                 val status = o.optInt("status", -1)
-                if (status in 200..299 || status == 410) { CardStore.remove(o.optString("id")); NotificationManagerCompat.from(this).cancel(o.optString("id"), 0) }
+                if (status in 200..299 || status == 410) { CardStore.remove(this, o.optString("id")); NotificationManagerCompat.from(this).cancel(o.optString("id"), 0) }
                 CardStore.note.value = when (status) { in 200..299 -> R.string.sent; 410 -> R.string.already; else -> R.string.failed }
             }
         }
@@ -37,7 +37,7 @@ class CardService : WearableListenerService() {
     }
 
     private fun show(c: Card) {
-        CardStore.put(c)
+        CardStore.put(this, c)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.notif_title), NotificationManager.IMPORTANCE_HIGH))
         val open = PendingIntent.getActivity(this, c.id.hashCode(), Intent(this, MainActivity::class.java).putExtra("id", c.id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -55,11 +55,11 @@ class CardService : WearableListenerService() {
     }
 
     companion object {
-        const val PATH_CARD = "/kesher/approval"
-        const val PATH_CLEAR = "/kesher/approval/clear"
-        const val PATH_ANSWERED = "/kesher/answered"
-        const val PATH_ANSWER = "/kesher/answer"
-        const val PATH_SEEN = "/kesher/answer/seen"
+        const val PATH_CARD = WearPaths.CARD
+        const val PATH_CLEAR = WearPaths.CLEAR
+        const val PATH_ANSWERED = WearPaths.ANSWERED
+        const val PATH_ANSWER = WearPaths.ANSWER
+        const val PATH_SEEN = WearPaths.SEEN
         const val CAPABILITY_PHONE = "kesher_phone"
         private const val CHANNEL = "approvals"
     }

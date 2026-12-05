@@ -74,6 +74,21 @@ export type RemoteInput =
 
 const IDLE_MS = 15 * 60_000;
 
+/**
+ * The screen could not be captured, though the session is fine: `no-display` when no monitor is on or attached,
+ * `failed` for any other refusal. The live view tells the phone and tries again instead of ending the session.
+ */
+export class CaptureError extends Error {
+  /**
+   * @param reason - `no-display` (no monitor on or attached) or `failed`.
+   * @param message - The system's own message.
+   */
+  constructor(readonly reason: "no-display" | "failed", message: string) {
+    super(message);
+    this.name = "CaptureError";
+  }
+}
+
 /** The remote session: PIN check, pictures, input. */
 export class RemoteDesktop {
   private session: { token: string; at: number; started: number; device: string; display?: string; sub?: string } | undefined;
@@ -254,24 +269,47 @@ export class RemoteDesktop {
    * ("all", or no monitor list). A monitor that is gone falls back to the main one; `display` says which was taken.
    * Pictures are never kept or written anywhere.
    */
-  async frame(token: string, maxWidth: number, display?: string): Promise<{ image: Buffer; type: string; width: number; height: number; display: string; key: string }> {
+  async frame(token: string, maxWidth: number, display?: string): Promise<{ image: Buffer; type: string; width: number; height: number; display: string; key: string; dark?: boolean }> {
     this.check(token);
     const w = Math.min(1920, Math.max(320, Math.round(maxWidth) || 1280));
     const list = this.monitors();
     const key = topologyKey(list);
     const src = this.screens();
+    src?.viewing?.();
     if (src && list.length && display !== "all") {
       const d = list.find((x) => x.id === display) ?? list.find((x) => x.primary) ?? list[0]!;
-      const [shot] = await src.capture(w, [d.id]);
+      const [shot] = await src.capture(w, [d.id]).catch(() => []);
       if (shot) {
         this.session!.display = d.id;
-        return { image: shot.image, type: shot.type, width: shot.width, height: shot.height, display: d.id, key };
+        return { image: shot.image, type: shot.type, width: shot.width, height: shot.height, display: d.id, key, ...(shot.dark ? { dark: true } : {}) };
       }
     }
-    const shot = await this.be().screenshot(w);
+    let shot: Awaited<ReturnType<Backend["screenshot"]>>;
+    try {
+      shot = await this.be().screenshot(w);
+    } catch (err) {
+      // No monitor on or attached (or the capture is refused): the session stays; the phone says why and tries again.
+      throw new CaptureError(list.length ? "failed" : "no-display", (err as Error).message);
+    }
     this.map = { scale: shot.scale || 1, left: shot.left ?? 0, top: shot.top ?? 0 };
     if (this.session) this.session.display = "all";
     return { image: shot.png, type: "image/png", width: shot.width, height: shot.height, display: "all", key };
+  }
+
+  /**
+   * Wakes the monitors when the picture is black (they went to sleep): moves the mouse onto the spot where it already
+   * is, which counts as input to the system, as a touch on a real mouse would. It cannot unlock a locked computer.
+   *
+   * @returns false when the cursor could not be read (nothing was done).
+   */
+  async wake(token: string): Promise<boolean> {
+    this.check(token, true);
+    this.screens()?.viewing?.();
+    const be = this.be();
+    const at = await be.cursor?.().catch(() => undefined);
+    if (!at) return false;
+    await be.move(at[0], at[1]);
+    return true;
   }
 
   /**

@@ -159,6 +159,15 @@ function fullscreenElement(): Element | null {
   return document.fullscreenElement ?? (document as unknown as { webkitFullscreenElement?: Element }).webkitFullscreenElement ?? null;
 }
 
+/** Why there is no usable picture: black (asleep/off/locked), no monitor at all, or the capture refused. */
+type ScreenNote = "dark" | "no-display" | "failed";
+
+const SCREEN_NOTES: Record<ScreenNote, () => string> = {
+  dark: () => L("המסך שחור: כנראה שהמסך במחשב כבוי או ישן, או שהמחשב נעול (את מסך הנעילה אי אפשר לצלם).", "The screen is black: the PC's monitor is probably off or asleep, or the PC is locked (the lock screen cannot be captured)."),
+  "no-display": () => L("אין מה לצלם: אין במחשב מסך דולק או מחובר. הדליקו מסך, או חברו תקע HDMI דמה או מסך וירטואלי (הסבר בעמוד ״שליטה מרחוק״ במחשב).", "Nothing to capture: no monitor is on or connected to the PC. Turn one on, or add an HDMI dummy plug or a virtual display (see the Remote control page on the PC)."),
+  failed: () => L("המחשב לא מצליח לצלם את המסך כרגע. מנסה שוב כל כמה שניות.", "The PC cannot capture the screen right now. Trying again every few seconds."),
+};
+
 /**
  * The phone's live view of the computer's screen, Chrome Remote Desktop style: one WebSocket brings the picture of the
  * chosen monitor (faster while touched, slower when idle) and takes the input without a request per event. The picture
@@ -214,6 +223,15 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
   const modsRef = useRef<string[]>([]);
   const [text, setText] = useState("");
   const [frozen, setFrozen] = useState<string | null>(null);
+  /** Why the picture is missing or black (monitors asleep/off, none attached); null while the picture is fine. */
+  const [screenNote, setScreenNoteState] = useState<ScreenNote | null>(null);
+  const noteRef = useRef<ScreenNote | null>(null);
+  const setScreenNote = (n: ScreenNote | null) => {
+    if (noteRef.current === n) return;
+    noteRef.current = n;
+    setScreenNoteState(n);
+  };
+  const [waking, setWaking] = useState(false);
   const composing = useRef(false);
 
   const setMode = (m: Mode) => {
@@ -421,8 +439,10 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
       s.onmessage = (e) => {
         lastMsg = Date.now();
         if (typeof e.data === "string") {
-          const m = JSON.parse(e.data) as { t: string; error?: string; display?: string; key?: string; video?: boolean; codec?: string; keyframe?: boolean; width?: number; height?: number; n?: number };
-          if (m.t === "frame") meta = { display: m.display ?? "all", key: m.key ?? "", ...(m.video ? { video: true, codec: m.codec, keyframe: m.keyframe, width: m.width, height: m.height } : {}) };
+          const m = JSON.parse(e.data) as { t: string; error?: string; reason?: string; dark?: boolean; display?: string; key?: string; video?: boolean; codec?: string; keyframe?: boolean; width?: number; height?: number; n?: number };
+          if (m.t === "frame") setScreenNote(m.dark ? "dark" : null);
+          if (m.t === "no-capture") setScreenNote(m.reason === "no-display" ? "no-display" : "failed");
+          else if (m.t === "frame") meta = { display: m.display ?? "all", key: m.key ?? "", ...(m.video ? { video: true, codec: m.codec, keyframe: m.keyframe, width: m.width, height: m.height } : {}) };
           else if (m.t === "pong" && typeof m.n === "number") {
             const r = performance.now() - m.n;
             rtt.current = rtt.current ? rtt.current * 0.7 + r * 0.3 : r;
@@ -742,6 +762,21 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
   const mid = () => ({ x: Math.round(nat.current.w / 2), y: Math.round(nat.current.h / 2) });
 
   const picker = monitors.length > 1 && <MonitorPicker token={token} monitors={monitors} current={mon && (mon === "all" || monitors.some((m) => m.id === mon)) ? mon : shown.current.display} onPick={pickMonitor} />;
+  /** Wakes the PC's monitors (a mouse nudge there); the next picture clears the note when it worked. */
+  const wake = () => {
+    setWaking(true);
+    void api<{ ok: boolean }>("/api/remote-desktop/wake", { method: "POST", body: { s: token } })
+      .then((r) => { if (!r.ok) toast(L("לא הצלחתי להעיר את המסך. אפשר לגעת במסך המגע או להקליד משהו.", "Could not wake the screen. Try a tap or typing something.")); }, () => toast(L("לא הצלחתי להעיר את המסך.", "Could not wake the screen.")))
+      .finally(() => setWaking(false));
+  };
+
+  const note = screenNote && (
+    <div className="remote-note row wrap" role="status">
+      <p className="grow">{SCREEN_NOTES[screenNote]()}</p>
+      {screenNote === "dark" && <button type="button" className="primary" disabled={waking} onClick={wake}>☀ {L("להעיר את המסך", "Wake the screen")}</button>}
+    </div>
+  );
+
   const bar = (
     <div className="remote-keys row wrap">
       <div className="row remote-modes" role="tablist" aria-label={L("מצב קלט", "Input mode")}>
@@ -780,6 +815,7 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
   return (
     <div ref={desk} className={`remote-desk${full ? " full" : ""}`}>
       {(!full || hud) && picker}
+      {note}
       <div
         ref={box}
         className="remote-screen"

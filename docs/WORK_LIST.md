@@ -83,8 +83,8 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
       recommendations with Hebrew/English reason and risk (safe/check/never); never-delete guard (Windows, Program Files, user folders,
       WSL/Docker/.vhdx, pagefile); one-tap fix (safe = deleted, rest = confirm + 7-day quarantine with undo); one UAC helper built only
       from a fixed list of system places; ledger of every action.
-    - ⬜ [L] Rust `kesher-disk-scan`: elevated raw NTFS $MFT reader (one UAC, whole drive in under 3 s) producing the same DiskIndex (`engine: "mft"`), walker as fallback; measure first: cold 1M-file scan time and peak RSS (<120 MB).
-    - ⬜ [M] USN journal tail (FSCTL_READ_USN_JOURNAL): live "what just grew" and incremental index updates without rescanning.
+    - 🟨 [L] Rust `kesher-disk-scan` (branch `night/rust-disk`, not merged): tools/kesher-disk-scan (no crates; MFT/fixup/runs parsing unit-tested) + core/disk-mft.ts (one UAC via Start-Process RunAs, only for a scan asked on the PC, walker fallback on any failure) + CI `disk-scan.yml` + release step packing `disk-scan/`. Left: CI must compile win.rs (not compiled in the sandbox); Roee on the PC: one UAC prompt, time on C: (target <3 s for 1M files), peak RSS (<120 MB), sizes vs. the walker.
+    - 🟨 [M] USN journal tail (same branch): the helper keeps watching 30 min after a fast scan (journal every 5 s, background priority), rewrites the index each minute (no rescan) and `c.growth.json`; `GET /api/pc-health/disk/live` + "Grew since" list in the disk manager. Left: check on the PC; design board for the fast-scan line and the "Grew since" list.
     - ✅ [M] (disk-snapshots.ts) Snapshots in SQLite (`scans`, `dir_nodes`, 4 levels): "fastest growing folders" and "what ate 40 GB since Tuesday" from the index (replaces the two-scan compare in big-folders.ts).
     - ✅ [M] (disk-auto-clean.ts) Tier 1 automatic cleaning of `safe` places below a free-space threshold (<15% or <30 GB), with a phone note of what was freed; off by default until Roee turns it on.
     - ✅ [M] (disk-win-tasks.ts) Windows handlers: `cleanmgr /sagerun`, `DISM /StartComponentCleanup` (WinSxS), Windows.old, hibernation off, inside the same single elevated helper (fixed command list, no free text).
@@ -119,12 +119,11 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
     - ✅ [M] Reach the Companion from the phone while KesherAI is down: the Companion is its own paired hub device (kind `companion`, own key, same code + fingerprint pairing) that polls `POST /api/companion/poll` over HTTPS (no port); the phone/hub page seals `companion-open|repair|restart|update|stop` (allow-list), the Companion checks expiry, one-use id, rate limit (6 per 10 min) and a pinned phone key, runs it and seals the result back; poll backoff 10 s to 60 s idle, 30 s to 10 min on failure; the hub queues at most 5 tiny 5-minute entries. Pure logic packages/shared/src/companion-remote.ts (copied byte-equal into the Companion by tools/sync-companion-helpers.mjs), packages/companion/src/remote.ts, apps/hub (hub.ts `companionPoll`), hub page card "KesherAI is off — start it" (apps/hub/page/companion.ts), pairing from `#/companion` (CompanionPhoneLink.tsx). To check on the PC: pair from the Companion page, approve on the hub page, close KesherAI, press Start on the phone.
     - ✅ [S] Entry points: a link to `#/companion` in the sidebar (System group) / Apps and PC Health, and a chat surface (`companion`: card + panel, tool `companion_status`, surfaces.ts, pages/CompanionPage.tsx). In-chat design board still to add.
     - ✅ [S] The Companion restarts itself after an update (it sees its package.json version change and starts again, platform.ts `relaunchSelf`) and KesherAI's own in-app update starts it again too (apps/desktop/src/companion-restart.ts: a note before the installer, the new app starts it). To check on the PC with the item above.
-    - ⬜ [M] Native tray: Rust `tray-icon` + `tokio` (research: 15-25 MB RSS) replacing the PowerShell tray; needs the Rust toolchain in CI; the
-      menu (tray.ts `trayMenu`) and the API stay. macOS / Linux: process finder, tray (menu-bar / AppIndicator), autostart, installer.
+    - 🔶 [M] Native tray (branch `night/rust-tray`, 05.12): `packages/companion/native` (Rust tray-icon + tao, no tokio), same stdio protocol, PowerShell fallback, CI build; to check on the PC (icon, menu, notices). Still: macOS / Linux process finder, autostart, installer.
     - ✅ [M] Stage 2 (`chat`): `ClaudeCliRunner` (packages/companion/src/claude-cli.ts: official `claude -p --output-format stream-json`, prompt through stdin, `--allowedTools` read-only by default, hard timeout, tree kill, API-key variables removed, never touches `~/.claude`; injectable spawn/kill for tests).
     - ✅ [M] Stage 2: `HandoffManager` (handoff.ts: <800-token rolling handoff per folder, 12 turns, 8 folders, atomic JSON file because the Companion has Node built-ins only and `node:sqlite` is not in every Electron; `--resume` is used to continue after an approval).
     - ✅ [S] Stage 2: approved folders (`FolderBook`: no drive root / home / `.claude`) + Approve/Deny card on the phone (chat.ts, pages/CompanionChat.tsx in `#/companion` and the chat panel; shell or unknown tool = high risk with number match: 3 numbers on the phone, the right one in the PC tray notice, a wrong pick cancels). Commands `chat`, `chat-state`, `chat-approve`, `chat-stop`, `folders` also work through KesherAI's relay.
-    - ⬜ [S] Stage 2: quick-chat hotkey window: hook is `ChatService.handle("chat", { text })` on the local API (see chat.ts header); needs a global hotkey (PowerShell `RegisterHotKey`) + a small window opening `http://127.0.0.1:<port>/#t=<key>`. In-chat design board for the chat card still to add.
+    - 🔶 [S] (built on `night/rust-tray`: Ctrl+Alt+K in the native tray + tray item open `/quick` in an Edge app window; to check on the PC) Stage 2: quick-chat hotkey window: hook is `ChatService.handle("chat", { text })` on the local API (see chat.ts header); needs a global hotkey (PowerShell `RegisterHotKey`) + a small window opening `http://127.0.0.1:<port>/#t=<key>`. In-chat design board for the chat card still to add.
     - ✅ [S] Move the pure update helpers (compareVersions, installSpaceError, expectedSha512) to one shared file the app and the Companion both
       use (packages/shared/src/update-helpers.ts; the Companion's byte-equal copy is made by tools/sync-companion-helpers.mjs in its build and checked by updater.test.ts); packages/companion/package.json is in the release version bump (autonomy.ts VERSION_FILES).
 0b. **Remote control of the PC with several monitors** (was far future): pick a monitor, switch, the phone sees and drives it.
@@ -140,8 +139,15 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
    - ✅ Remote control as a chat surface: `remote_control_status` tool -> card (state, monitors) + panel = the Remote page (monitor picker, live picture, taps/trackpad, keys), `remote-control` in surfaces.ts (RemoteSurface.tsx, remote-surface.ts, core/remote-control-tool.ts).
    - ✅ Trackpad mode (relative cursor, drag = move, tap = click, two-finger scroll) next to direct touch, toggle kept per device (localStorage); pinch-zoom with inverse mapping of taps (RemoteViewer.tsx + remote-view.ts, tested).
    - ✅ "Pull the focused window here" (button under the picker; `POST /api/remote-desktop/pull-window`, Windows/Linux/macOS backends, window centred on the monitor, maximized stays maximized) and follow-the-cursor monitor switching (toggle, off by default, kept per device; `GET /api/remote-desktop/cursor`, Windows/Linux). Pure logic tested (displayAt, placeWindow, followMonitor); not tried on the real PC.
-   - ⬜ Virtual display when monitors are off.
-   - ⬜ Native capture + hardware H.264 over WebRTC (Rust napi-rs addon; research L task) when JPEG pictures are too slow.
+   - ✅ Monitors off (05.12 night, docs/REMOTE_CAPTURE.md part 1): monitors kept awake while the phone watches
+     (powerSaveBlocker prevent-display-sleep, 30 s after the last picture), black picture detected (32 px check) ->
+     note + "Wake the screen" on the phone (`POST /api/remote-desktop/wake`, mouse nudge in place), no monitor at all ->
+     "nothing to capture" note and retry every 3 s instead of ending the session; help on the PC's Remote control page
+     (dummy plug / virtual display driver as the owner's own opt-in, never installed by KesherAI). Not tried on the real PC.
+   - 🔨 Native capture + hardware H.264 (docs/REMOTE_CAPTURE.md part 2): design + measurement plan, Rust pure crate
+     `native/remote-capture` (pick/annexb/rate/stats, cargo test), napi binding skeleton (not built), JS selector +
+     FallbackGuard (`native-capture.ts`, `KESHER_NATIVE_CAPTURE=1`), JPEG baseline numbers in the live `pong`.
+     Waiting on Roee: approve napi deps; then the Windows DXGI + Media Foundation backend (tasks in the doc).
    - ✅ Remote control as a chat surface (every page inside the chat).
 0c. **Approvals from a watch** (Wear OS, was far future): approve / deny / run from the watch.
    - ✅ Light path (30.11, research docs/research/gemini/gemini-2026-11-30-approvals-from-a-wear-os-watch.md): the
@@ -150,8 +156,11 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
      ask (askRisk: dangerous command, sensitive step, screen control) keeps Approve on the phone only — the watch gets
      Deny + "Open on phone", ntfy gets Deny only; a late tap shows "Already answered" on the watch. Board: scenario
      watch-approvals.json (not rendered yet). Needs a check on a real watch with the next phone build.
-   - ⬜ Native Wear OS app (research Tier B, [L]): kesher-wear module (Compose for Wear, Data Layer, hold-to-approve,
-     wrist-lock), then a Tile + complication with the pending count [S]. Needs the Android SDK build; not started.
+   - 🟡 Native Wear OS app (research Tier B, [L]), branch `night/wear` (5.12, not on main): apps/android/wear (Compose
+     for Wear, Data Layer, 1.5 s hold-to-approve, wrist-lock + screen-lock rule, countdown); high-risk asks keep
+     Approve on the phone (Deny + "Open on phone" -> kesherai://open?path=#/…); "Approvals waiting" Tile + watch-face
+     complication with the pending count [S]; message contract apps/android/wear/CONTRACT.md + shared fixture tested by
+     both sides. Not compiled here (no Android SDK / Maven): CI builds it on the branch. Needs a real watch check.
    - ✅ Number match for high-risk asks (5.12): the PC card shows a 2-digit code, another device picks it among 3 before Approve works (wrong = Deny + log; single use, tied to the ask, ends with its 15-min ttl, never in a notification); on by default, Settings > Phone to turn off (this PC only). shared/number-match.ts, GET .../approvals/:id/match, chat/NumberMatch.tsx in both approval cards. Not yet checked on a real phone.
 Finish one category, release it as a set, then the next. PC agents take the small items of the category in progress.
 1. **Check what shipped today** (0.6.511): chat checks re-run (was 11/15), web search re-timed (was 37 s / error),

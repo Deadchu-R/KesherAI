@@ -85,6 +85,17 @@ const androidApp = (window as unknown as { Capacitor?: { Plugins?: { App?: DeepL
 // Any app on the phone can open such a link, so it is only followed after the person confirms the host on a card
 // (server-link-card.ts), and only for https or a private-network address (packages/shared server-link.ts).
 androidApp?.addListener("appUrlOpen", ({ url }) => {
+  // kesherai://open?path=#/… ("Open on phone" from the Wear OS app): show that page of this app, nothing else.
+  try {
+    const u = new URL(url);
+    const page = u.host === "open" ? u.searchParams.get("path") : null;
+    if (page && /^#\/[\w\-./?=&%:]{0,200}$/.test(page)) {
+      location.hash = page.slice(1);
+      return;
+    }
+  } catch {
+    // not a link of the open kind: fall through to the connect check
+  }
   confirmServerLink(url, (server) => {
     try {
       localStorage.setItem("kesherai-server", server);

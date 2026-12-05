@@ -32,15 +32,19 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * The approval cards, one list: per card its title, the question, "High risk" when it is, then Deny (first, the default,
- * one tap) and Approve (press and hold; a progress bar fills while held, 1.5 s, 2.5 s for a high-risk ask; letting go
- * early sends nothing). Nothing can be sent after a card expired; Approve is refused on a locked watch.
+ * The approval cards, one list: per card its title, the question, "High risk" when it is, the time left, then Deny
+ * (first, the default, one tap) and Approve (press and hold 1.5 s; a progress bar fills while held; letting go early
+ * sends nothing). A high-risk ask has no Approve here: "Open on phone" shows it in the phone app, where the number
+ * match and the phone's unlock guard it. Nothing can be sent after a card expired; Approve is refused on a locked
+ * watch (off the wrist) and on a watch with no screen lock (nothing would lock it when taken off).
  *
  * @param locked - Whether the watch is locked (off the wrist), read when a button is used.
+ * @param secure - Whether the watch has a screen lock (PIN, pattern), so wrist-off locks it.
  * @param send - Sends the answer to the phone.
+ * @param openOnPhone - Opens the card's page in the phone app.
  */
 @Composable
-fun ApprovalScreen(locked: () -> Boolean, send: (Card, Button) -> Unit) {
+fun ApprovalScreen(locked: () -> Boolean, secure: () -> Boolean, send: (Card, Button) -> Unit, openOnPhone: (Card) -> Unit) {
     val cards by CardStore.cards.collectAsState()
     val note by CardStore.note.collectAsState()
     // A second ticks the clock so an expired card turns off by itself.
@@ -56,12 +60,21 @@ fun ApprovalScreen(locked: () -> Boolean, send: (Card, Button) -> Unit) {
                 c.question?.let { q -> item(key = "q-${c.id}") { Text(q, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 8.dp)) } }
                 if (c.high) item(key = "h-${c.id}") { Text(stringResource(R.string.high_risk), color = Color(0xFFFF6B6B), textAlign = TextAlign.Center) }
                 if (c.expired(now)) item(key = "x-${c.id}") { Text(stringResource(R.string.expired), textAlign = TextAlign.Center) }
+                else c.secondsLeft(now)?.let { s -> item(key = "s-${c.id}") { Text(stringResource(R.string.time_left, s / 60, s % 60), color = Color(0xFFB0B0B0), textAlign = TextAlign.Center) } }
+                // Approve needs the watch on the wrist and a screen lock that wrist-off would turn on.
+                val approveBlocked = locked() || !secure()
                 for (b in c.buttons) item(key = "b-${c.id}-${b.path}") {
-                    val ok = c.usable(b, now, if (b.isApprove) locked() else false)
+                    val ok = c.usable(b, now, if (b.isApprove) approveBlocked else false)
                     if (b.isApprove) HoldButton(label = b.label.ifEmpty { stringResource(R.string.approve) }, holdMs = c.holdMs(), high = c.high, enabled = ok) { send(c, b) }
                     else WearButton(onClick = { send(c, b) }, enabled = ok, modifier = Modifier.fillMaxWidth().height(44.dp)) { Text(b.label.ifEmpty { stringResource(R.string.deny) }) }
                 }
-                if (locked() && c.buttons.any { it.isApprove }) item(key = "l-${c.id}") { Text(stringResource(R.string.locked), textAlign = TextAlign.Center) }
+                if (c.phoneOnly) {
+                    item(key = "p-${c.id}") {
+                        WearButton(onClick = { openOnPhone(c) }, enabled = !c.expired(now), colors = ButtonDefaults.secondaryButtonColors(), modifier = Modifier.fillMaxWidth().height(44.dp)) { Text(stringResource(R.string.open_on_phone)) }
+                    }
+                    item(key = "pn-${c.id}") { Text(stringResource(R.string.phone_only), color = Color(0xFFB0B0B0), textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 8.dp)) }
+                }
+                if (c.buttons.any { it.isApprove } && approveBlocked) item(key = "l-${c.id}") { Text(stringResource(if (locked()) R.string.locked else R.string.no_lock), textAlign = TextAlign.Center) }
             }
         }
     }

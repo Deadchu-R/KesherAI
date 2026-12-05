@@ -12,7 +12,7 @@
  *
  * Quick-chat hotkey (design hook, not wired): a global hotkey needs a native window or `RegisterHotKey`, which the
  * Companion does not ship yet. The hook is `ChatService.handle("chat", { text })` over the local API, so a future
- * overlay is only a window that opens `http://127.0.0.1:<port>/#t=<key>` and calls it. Work list: stage 2 hotkey.
+ * overlay is only a window that opens `http://127.0.0.1:<port>/#k=<one-time ticket>` and calls it. Work list: stage 2 hotkey.
  */
 import { randomInt, randomUUID } from "node:crypto";
 import type { ClaudeCliRunner, Denial, RunOutcome } from "./claude-cli.js";

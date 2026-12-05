@@ -1,7 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
-import { createApi, type ApiDeps } from "./api.js";
+import { createApi, TICKET_MS, Tickets, type ApiDeps } from "./api.js";
+
+let clock = 1_000_000;
+const tickets = new Tickets(() => clock);
 
 const deps: ApiDeps = {
   token: "secret-key",
@@ -9,6 +12,8 @@ const deps: ApiDeps = {
   status: async () => ({}) as never,
   command: async (name) => ({ ok: name !== "chat", say: { en: `ran ${String(name)}`, he: "" } }),
   page: async () => "<html>page</html>",
+  quickPage: async () => "<html>quick</html>",
+  tickets,
 };
 
 async function withApi(fn: (call: (path: string, init?: RequestInit & { key?: string | null }) => Promise<Response>) => Promise<void>): Promise<void> {
@@ -35,6 +40,9 @@ test("health and the page need no key; the page holds no data", async () => {
   await withApi(async (call) => {
     assert.deepEqual(await (await call("/health", { key: null })).json(), { ok: true, companion: true, version: "9.9.9" });
     assert.match(await (await call("/", { key: null })).text(), /page/);
+    const quick = await call("/quick", { key: null });
+    assert.match(await quick.text(), /quick/);
+    assert.match(quick.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
   });
 });
 
@@ -43,6 +51,23 @@ test("the API refuses a missing or wrong key", async () => {
     assert.equal((await call("/api/companion/status", { key: null })).status, 401);
     assert.equal((await call("/api/companion/status", { key: "nope" })).status, 401);
     assert.equal((await call("/api/companion/status")).status, 200);
+  });
+});
+
+test("the pages get the key for a one-time ticket, never in their address", async () => {
+  await withApi(async (call) => {
+    const trade = (ticket: unknown) => call("/api/ticket", { key: null, method: "POST", body: JSON.stringify({ ticket }) });
+    const t = tickets.issue();
+    assert.match(t, /^[0-9a-f]{32}$/);
+    assert.deepEqual(await (await trade(t)).json(), { key: "secret-key" });
+    assert.equal((await trade(t)).status, 401, "used once only");
+    const late = tickets.issue();
+    clock += TICKET_MS + 1;
+    assert.equal((await trade(late)).status, 401, "expired");
+    assert.equal((await trade("not-a-ticket")).status, 401);
+    assert.equal((await trade(42)).status, 401);
+    const other = await fetch(new URL("/api/ticket", (await call("/health", { key: null })).url), { method: "POST", headers: { origin: "http://evil.example" }, body: JSON.stringify({ ticket: tickets.issue() }) });
+    assert.equal(other.status, 403, "another website cannot trade a ticket");
   });
 });
 

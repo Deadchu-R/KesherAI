@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kesher · צ'אט מהיר</title>
+<!--
+  The Companion's quick-chat window (Hebrew and English). The tray's hotkey (Ctrl+Alt+K) or its "Quick chat" item
+  opens it as a small window (http://127.0.0.1:<port>/quick, a one-time ticket after #k=, traded for the key). It sends one message to Claude Code
+  through the Companion's own commands (`chat`, `chat-state`, `chat-approve`, `chat-stop`; see
+  packages/companion/src/chat.ts) and shows the progress, the answer and the Approve/Deny card. It holds no data,
+  writes text only as text (never as HTML), and fits a 390 px phone too. Esc closes it.
+-->
+<style>
+  :root { --bg:#121213; --panel:#18181a; --raised:#29292d; --border:rgb(255 255 255 / .09); --text:#ededee; --muted:#94949c; --accent:#98a3ff; --good:#6fd3a5; --warn:#f2b66d; --bad:#f08a8a; font-family:Heebo,Rubik,system-ui,sans-serif; font-size:15px; line-height:1.5; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--text); }
+  main { max-width:560px; min-height:100%; margin:0 auto; padding:12px; display:flex; flex-direction:column; gap:10px; }
+  h1 { font-size:16px; margin:0; display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; }
+  h1 span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:12px; display:grid; gap:8px; min-width:0; }
+  .text { white-space:pre-wrap; overflow-wrap:anywhere; max-height:45vh; overflow:auto; }
+  .note { color:var(--muted); font-size:13px; overflow-wrap:anywhere; }
+  .bad { color:var(--bad); }
+  .progress { margin:0; padding:0; list-style:none; display:grid; gap:2px; font-size:13px; color:var(--muted); }
+  .progress li { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  code { direction:ltr; unicode-bidi:isolate; background:var(--raised); border-radius:6px; padding:2px 6px; overflow-wrap:anywhere; white-space:pre-wrap; }
+  textarea, select { font:inherit; color:var(--text); background:var(--raised); border:1px solid var(--border); border-radius:10px; padding:8px 10px; width:100%; min-width:0; }
+  textarea { resize:vertical; min-height:72px; }
+  .row { display:flex; gap:8px; flex-wrap:wrap; }
+  .row > * { flex:1 1 0; min-width:0; }
+  button { font:inherit; color:var(--text); background:var(--raised); border:1px solid var(--border); border-radius:10px; min-height:44px; padding:8px 12px; cursor:pointer; overflow-wrap:anywhere; }
+  button.primary { background:var(--accent); color:#121213; border:none; font-weight:600; }
+  button:disabled { opacity:.45; cursor:default; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1><span data-t="צ'אט מהיר עם Claude Code|Quick chat with Claude Code">Quick chat with Claude Code</span><button id="close" type="button" aria-label="Close" style="flex:none;min-height:36px">✕</button></h1>
+  <select id="folder" hidden aria-label="Folder"></select>
+  <div id="nofolder" class="card note" hidden data-t="אין עדיין תיקייה מאושרת. אשרו תיקייה בדף הצ'אט של ה-Companion ב-KesherAI (גם מהטלפון).|No approved folder yet. Approve one in KesherAI's Companion chat page (also from the phone)."></div>
+  <textarea id="text" maxlength="4000" rows="3" aria-label="Message"></textarea>
+  <div class="row">
+    <button id="send" class="primary" type="button" data-t="שלח (Enter)|Send (Enter)">Send (Enter)</button>
+    <button id="stop" type="button" hidden data-t="עצור|Stop">Stop</button>
+  </div>
+  <div id="say" class="note" role="status" aria-live="polite"></div>
+  <div id="pending" class="card" hidden>
+    <b data-t="Claude מבקש לבצע פעולה|Claude wants to act">Claude wants to act</b>
+    <code id="what"></code>
+    <span id="pick" class="note" hidden data-t="על המחשב הופיעה הודעה עם מספר. בחרו אותו כדי לאשר:|A notice with a number appeared on this PC. Pick it to approve:"></span>
+    <div id="choices" class="row"></div>
+    <div class="row">
+      <button id="approve" class="primary" type="button" data-t="אשר|Approve">Approve</button>
+      <button id="deny" type="button" data-t="דחה|Deny">Deny</button>
+    </div>
+  </div>
+  <ul id="progress" class="progress" aria-label="Progress"></ul>
+  <div id="answer" class="card" hidden><div id="reply" class="text"></div></div>
+</main>
+<script>
+(() => {
+  const he = !(navigator.language || "he").startsWith("en");
+  document.documentElement.lang = he ? "he" : "en";
+  document.documentElement.dir = he ? "rtl" : "ltr";
+  const L = (h, e) => (he ? h : e);
+  for (const el of document.querySelectorAll("[data-t]")) { const [h, e] = el.dataset.t.split("|"); el.textContent = he ? h : e; }
+  document.title = L("Kesher · צ'אט מהיר", "Kesher · Quick chat");
+  // The address holds a one-time ticket after #k= (never the key): it is traded once for the key, which stays in this
+  // window's sessionStorage only. A used or expired ticket in history is worth nothing.
+  let key = sessionStorage.getItem("companion-key") || "";
+  const ticket = new URLSearchParams(location.hash.slice(1)).get("k");
+  if (ticket) history.replaceState(null, "", location.pathname);
+  const ready = !ticket ? Promise.resolve() : fetch("/api/ticket", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ticket }) })
+    .then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && typeof j.key === "string") { key = j.key; sessionStorage.setItem("companion-key", key); } }).catch(() => undefined);
+  const $ = (id) => document.getElementById(id);
+  const say = (text, bad) => { $("say").textContent = text || ""; $("say").className = "note" + (bad ? " bad" : ""); };
+  let state = null;
+  let timer = 0;
+
+  async function cmd(name, arg) {
+    try {
+      await ready;
+      const r = await fetch("/api/companion/command", { method: "POST", headers: { authorization: "Bearer " + key, "content-type": "application/json" }, body: JSON.stringify({ name, arg }) });
+      if (r.status === 401) { say(L("מפתח חסר או שגוי — פתחו מהתפריט של ה-Companion.", "Missing or wrong key: open this from the Companion's menu."), true); return null; }
+      const j = await r.json();
+      if (j.chat) show(j.chat);
+      return j;
+    } catch { say(L("אין חיבור ל-Companion.", "Cannot reach the Companion."), true); return null; }
+  }
+
+  function show(s) {
+    state = s;
+    const sel = $("folder");
+    const keep = sel.value;
+    sel.replaceChildren(...s.folders.map((f) => { const o = document.createElement("option"); o.value = f; o.textContent = f; return o; }));
+    if (s.folders.includes(keep)) sel.value = keep; else if (s.folder && s.folders.includes(s.folder)) sel.value = s.folder;
+    sel.hidden = s.folders.length < 2;
+    $("nofolder").hidden = s.folders.length > 0;
+    $("send").disabled = s.busy || s.folders.length === 0;
+    $("stop").hidden = !s.busy && !s.pending;
+    $("progress").replaceChildren(...s.progress.slice(-6).map((p) => { const li = document.createElement("li"); li.textContent = (p.kind === "tool" ? "• " : "") + p.text; return li; }));
+    $("answer").hidden = s.reply === undefined;
+    $("reply").textContent = s.reply || "";
+    if (s.error) say(he ? s.error.he : s.error.en, true);
+    const p = s.pending;
+    $("pending").hidden = !p;
+    if (p) {
+      $("what").textContent = p.tool + (p.summary ? ": " + p.summary : "");
+      const high = p.risk === "high";
+      $("pick").hidden = !high;
+      $("approve").hidden = high;
+      $("choices").replaceChildren(...(high ? p.choices || [] : []).map((n) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.textContent = String(n);
+        b.addEventListener("click", () => void cmd("chat-approve", { id: p.id, allow: true, code: n }).then(after));
+        return b;
+      }));
+    }
+    clearTimeout(timer);
+    // Poll only while Claude works or waits for an answer; otherwise the window is quiet.
+    if (s.busy || s.pending) timer = setTimeout(() => void cmd("chat-state"), 1500);
+  }
+
+  function after(j) { if (j && j.say) say(he ? j.say.he : j.say.en, !j.ok); }
+
+  async function send() {
+    const text = $("text").value.trim();
+    if (!text || !state || state.busy) return;
+    say("…");
+    const j = await cmd("chat", { text, ...($("folder").value ? { folder: $("folder").value } : {}) });
+    after(j);
+    if (j && j.ok) $("text").value = "";
+  }
+
+  $("send").addEventListener("click", () => void send());
+  $("text").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); void send(); } });
+  $("stop").addEventListener("click", () => void cmd("chat-stop").then(after));
+  $("approve").addEventListener("click", () => state && state.pending && void cmd("chat-approve", { id: state.pending.id, allow: true }).then(after));
+  $("deny").addEventListener("click", () => state && state.pending && void cmd("chat-approve", { id: state.pending.id, allow: false }).then(after));
+  $("close").setAttribute("aria-label", L("סגור", "Close"));
+  $("close").addEventListener("click", () => window.close());
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") window.close(); });
+  $("text").placeholder = L("מה לבקש מ-Claude Code?", "What should Claude Code do?");
+  $("text").focus();
+  void cmd("chat-state");
+})();
+</script>
+</body>
+</html>

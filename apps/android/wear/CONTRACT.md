@@ -1,0 +1,37 @@
+# Phone <-> watch messages (Wearable Data Layer)
+
+One place for the messages between the phone app (`plugins/notify`: `WearBridge.java`, `WearAnswerService.java`) and
+the Wear OS app (`CardService.kt`, `MainActivity.kt`). All are `MessageClient` messages with a UTF-8 JSON body; nothing
+is polled. The same paths live in `WearPaths.kt`, `WearBridge.java` and `WATCH_PATHS` (packages/core/src/watch-card.ts).
+
+| Path | Direction | Body | Meaning |
+| --- | --- | --- | --- |
+| `/kesher/approval` | phone -> watch | a card (below) | Show this ask; one card per `id` (a newer one replaces it). |
+| `/kesher/approval/clear` | phone -> watch | `{id}` | The ask was answered or ended elsewhere: take the card away. |
+| `/kesher/answer/seen` | watch -> phone | `{id}` | The card was shown (the phone then keeps its own bridged note off the watch for 24 h). |
+| `/kesher/answer` | watch -> phone | `{id, path}` | An answer: `path` must be one of that open card's button paths; the phone posts it once to the computer. |
+| `/kesher/answered` | phone -> watch | `{id, status}` | How it went: 2xx sent, 410 already answered (or not an open card), anything else failed. |
+
+## The card (`v: 1`, built by the computer: `watchCardOf` in packages/core/src/watch-card.ts)
+
+`{v, id, title (<=60), q? (<=120), risk: "high"|"normal", phoneOnly?: true, open?: "#/…", expiresAt? (ms), buttons}`;
+each button `{kind: "deny"|"approve", label (<=20), path, hold}`.
+
+Rules both sides keep:
+- Deny first and the default focus; an `approve` (anything that says yes) needs a 1.5 s press-and-hold on the watch.
+- A high-risk ask never carries an `approve`: its yes stays on the phone (where the number match and the phone's unlock
+  guard it). The card says `phoneOnly`, and the watch shows Deny and "Open on phone". The watch also drops any
+  `approve` from a high-risk card itself, should one come.
+- "Open on phone" starts `kesherai://open?path=<encoded open>` on the phone (RemoteActivityHelper); the phone app
+  shows that page (apps/web/src/main.tsx accepts only an app page `#/…`).
+- Approve is refused on a locked watch (off the wrist) and on a watch without a screen lock. Nothing is sent after
+  `expiresAt`; a card without one gets 15 minutes on the watch (the computer's one-time codes last that long).
+- A card never carries the step's text, a command's output or a file.
+- Unknown `v`, an empty `id`, or no buttons (and not `phoneOnly`): the watch ignores the card.
+
+## The shared test fixture
+
+`src/test/resources/watch-contract.json` holds the paths, the open link, the answer body, example messages with the
+card each must build, and cards the watch must refuse. `packages/core/src/watch-card.test.ts` checks the computer
+builds those cards; `src/test/kotlin/.../CardContractTest.kt` checks the watch reads them. Change the fixture and both
+sides together.
