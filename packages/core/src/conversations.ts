@@ -22,6 +22,7 @@ import { detectHardwareCached } from "@kesher/downloads";
 import { branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, type ThinkingLevel, type AgentEvent, type AgentMessage, type Conversation, type ConversationKind, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark } from "@kesher/shared";
 import { UNITY_TOOL_NAMES } from "./unity-tools.js";
 import { UNREAL_TOOL_NAMES } from "./unreal-tools.js";
+import { fanoutTool } from "./fanout-tool.js";
 import { continueHelperRun, HELPER_RULE, helperToolsFor, resumeHelperRun, type DelegateOptions } from "./delegate.js";
 import { engineAgentTools } from "./engine-agent.js";
 import { guardDirect } from "./engine-specialists.js";
@@ -624,7 +625,7 @@ export class ConversationManager {
     // Specialised engine agents (game project settings, auto by default): the chat routes engine jobs to them.
     const engine = this.deps.config.engineAgents === "off" ? [] : engineAgentTools(o, { screenshot: () => this.deps.config.engineAgentShots === true });
     if (engine.length) guardDirect(tools);
-    return [...helperToolsFor(o), ...engine, deepResearchTool(o)];
+    return [...helperToolsFor(o), ...engine, deepResearchTool(o), fanoutTool(o)];
   }
 
   /**

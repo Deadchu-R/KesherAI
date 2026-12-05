@@ -50,6 +50,7 @@ const TOOLS: Record<string, ToolInfo> = {
   remember: { icon: "🧠", he: "שמירה בזיכרון", en: "Save to memory" },
   delegate: { icon: "👥", he: "הפניה לעוזרים", en: "Delegate to helpers" },
   deep_research: { icon: "🔬", he: "מחקר מעמיק", en: "Deep research" },
+  fanout_synthesize: { icon: "🧩", he: "שאלה מכמה זוויות", en: "Several angles" },
   request_access: { icon: "🔑", he: "בקשת גישה", en: "Request access" },
   offer_install: { icon: "📦", he: "הצעת התקנה", en: "Offer install" },
   android_run_on_phone: { icon: "📱", he: "הרצה בטלפון", en: "Run on phone" },
@@ -178,7 +179,7 @@ export function formatDuration(ms: number): string {
 }
 
 /** Tools whose cards stay single (they have their own card or are not tools to the reader). */
-const NEVER_GROUPED = /^(ask_user|ask_member|delegate|deep_research)$/;
+const NEVER_GROUPED = /^(ask_user|ask_member|delegate|deep_research|fanout_synthesize)$/;
 
 /** One run of calls in a group of steps: one call (shown as a card) or several of the same tool. */
 export interface ToolRun<S> { name: string; steps: S[] }
