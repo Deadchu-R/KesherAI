@@ -40,6 +40,10 @@
         "to": "softcam"
       },
       {
+        "from": "disk-scan",
+        "to": "disk-scan"
+      },
+      {
         "from": "../../tools/lipsync",
         "to": "lipsync"
       },
