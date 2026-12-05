@@ -12,7 +12,6 @@ import { api, withToken } from "../api";
 import { getLocale } from "../i18n";
 import { clipboardWrite } from "../clipboard";
 import { toast } from "../library";
-import { DesignBatchPanel } from "./DesignBatch";
 import { FolderLine, PublishAllBox, PublishFolderButton, PublishFolderPanel } from "./DesignPublishFolder";
 import { markProposalPublished, ProposalStateChip, PublishedLine, SandboxPreview, type Proposal } from "./GeminiDesigns";
 
@@ -251,11 +250,6 @@ export function DesignsTab({ tasks, proposals, reload }: { tasks: readonly Inbox
         <a className="button" href={DESIGN_INDEX_URL} target="_blank" rel="noreferrer">🌐 {L("פתח את כל המסכים", "Open all screens")}</a>
       </div>
       <DesignPromptCard />
-      <div className="card stack dtab-prompt">
-        <b>📦 {L("העתקה מרוכזת ל-Gemini", "Copy many for Gemini")}</b>
-        <p className="small muted" dir="auto">{L("בחרו הרבה משימות עיצוב (הכול, לפי קטגוריה או רק הממתינות) והעתיקו הנחיה אחת, מחולקת להעתקות כשהיא ארוכה.", "Pick many design tasks (all, by category or only the waiting) and copy ONE prompt, split into copies when it is long.")}</p>
-        <DesignBatchPanel />
-      </div>
       <h2>{L("משימות עיצוב", "Design tasks")} ({mine.length})</h2>
       {!mine.length && <p className="muted small">{L("אין משימות עיצוב פתוחות. ＋ משימה › עיצוב.", "No open design tasks. ＋ Task › Design.")}</p>}
       {mine.map((t) => <TaskRow key={t.id} t={t} />)}

@@ -8,16 +8,16 @@
  *
  * Plain data and validators only (no Node or browser API): the Worker and the PC share this copy.
  */
-import { parseDesignBatchRequest } from "./design-batch-request.js";
+import { parseBatchRequest } from "./gemini-batch-request.js";
 import type { ProviderQuota } from "./provider-quotas.js";
 import { cleanProviderQuotas } from "./provider-quotas.js";
 import { parseAssignTo, type AssignTo } from "./task-assign.js";
 import type { StepNote } from "./task-steps.js";
 
 /** What the connector may ask a PC for (anything else is refused before it is sealed, and again on the PC). */
-export type ConnectorOp = "tasks" | "task" | "quotas" | "agents" | "add" | "research" | "action" | "approvals" | "approve" | "designs" | "design-batch";
+export type ConnectorOp = "tasks" | "task" | "quotas" | "agents" | "add" | "research" | "action" | "approvals" | "approve" | "batch-items" | "batch-plan";
 
-export const CONNECTOR_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "designs", "design-batch"];
+export const CONNECTOR_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan"];
 
 /** The task actions the hub page already offers, and nothing else: Run, add to / take out of the queue, Stop, "Who does it". */
 export type ConnectorAction = "run" | "queue" | "unqueue" | "stop" | "assign";
@@ -130,8 +130,9 @@ export interface ConnectorQuery {
   paths?: string[];
   maxFiles?: number;
   risk?: CodeRisk;
-  /** `design-batch`: which designs (the ids win; else a scope, with `category` for "category"). `designs` lists the same ones. */
+  /** `batch-plan` / `batch-items` ("Copy many for Gemini"): which items (the keys `<kind>:<id>` in `ids` win; else `kinds` and a scope, with `category` for "category"). */
   scope?: "all" | "waiting" | "category";
+  kinds?: Array<"design" | "research" | "deep" | "code">;
   category?: string;
   ids?: string[];
   /** `action`: what to do; `assign` also names who (`to`), and `confirm` says yes to stopping a running task first. */
@@ -278,10 +279,10 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
       if (!topic) return null;
       return { ...base, title: topic, ...(note ? { goal: note } : {}), ...(q.deep === true ? { deep: true } : {}) };
     }
-    case "designs":
-    case "design-batch": {
-      const r = parseDesignBatchRequest({ scope: q.scope, category: q.category, ids: q.ids });
-      return r.ok ? { ...base, ...(r.sel.scope ? { scope: r.sel.scope } : {}), ...(r.sel.category ? { category: r.sel.category } : {}), ...(r.sel.ids ? { ids: [...r.sel.ids] } : {}) } : null;
+    case "batch-items":
+    case "batch-plan": {
+      const r = parseBatchRequest({ scope: q.scope, category: q.category, kinds: q.kinds, ids: q.ids });
+      return r.ok ? { ...base, ...(r.sel.scope ? { scope: r.sel.scope } : {}), ...(r.sel.category ? { category: r.sel.category } : {}), ...(r.sel.kinds ? { kinds: [...r.sel.kinds] } : {}), ...(r.sel.ids ? { ids: [...r.sel.ids] } : {}) } : null;
     }
     case "action": {
       if (typeof q.taskId !== "string" || !ID.test(q.taskId) || !CONNECTOR_ACTIONS.includes(q.action as ConnectorAction)) return null;

@@ -264,8 +264,8 @@ export interface KesherServices {
   geminiReader?: import("./gemini-reader.js").GeminiReader;
   /** Screen designs Gemini sent through its connector, rendered for review (design-proposals.ts). */
   designProposals?: import("./design-proposals.js").DesignProposals;
-  /** "Copy all for Gemini": the design tasks as one batch prompt (design-batch.ts). */
-  designBatches?: import("./design-batch.js").DesignBatches;
+  /** "Copy all for Gemini": the design tasks as one batch prompt (gemini-batch.ts). */
+  geminiBatches?: import("./gemini-batch.js").GeminiBatches;
   /** The processor temperature reader the user may install (cpu-temp.ts; Windows). */
   cpuTemp: import("./cpu-temp.js").CpuTempSource;
   /** The automatic light profile (heavy-app.ts), started with the engines. */

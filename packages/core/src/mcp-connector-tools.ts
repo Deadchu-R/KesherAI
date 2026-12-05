@@ -10,20 +10,21 @@ import { randomUUID } from "node:crypto";
 import { designTaskGoal } from "@kesher/shared";
 import type { LeadInbox } from "./lead-inbox.js";
 
-/** The arguments that pick design tasks (`kesher_designs`, `kesher_design_batch`). */
-const DESIGN_SELECT = {
+/** The arguments that pick items for "Copy many for Gemini" (`kesher_batch_items`, `kesher_batch_plan`). */
+const BATCH_SELECT = {
   type: "object",
   properties: {
+    kinds: { type: "array", items: { type: "string", enum: ["design", "research", "deep", "code"] }, description: "Only these kinds (default: all): design tasks, research, Deep Research, Gemini code." },
     scope: { type: "string", enum: ["all", "waiting", "category"], description: "all (default), only the waiting (never copied), or one category." },
     category: { type: "string", maxLength: 16, description: "For scope category: the task category id (e.g. 0a, 3, engines) or rev (sent back with a note)." },
-    ids: { type: "array", items: { type: "string", pattern: "^[\\w-]{1,64}$" }, maxItems: 200, description: "Exact design ids; they win over scope." },
+    ids: { type: "array", items: { type: "string", pattern: "^(design|research|deep|code):[\\w-]{1,64}$" }, maxItems: 200, description: "Exact item keys <kind>:<id> (as kesher_batch_items shows them); they win over kinds and scope." },
   },
   additionalProperties: false,
 } as const;
 
 /** The selection fields of a design tool call, as the query carries them. */
-function designPick(args: Record<string, unknown>): Record<string, unknown> {
-  return { scope: args.scope, category: args.category, ids: args.ids };
+function batchPick(args: Record<string, unknown>): Record<string, unknown> {
+  return { scope: args.scope, category: args.category, kinds: args.kinds, ids: args.ids };
 }
 
 /** One tool of the MCP server (the shape routes/mcp-server.ts lists and calls). */
@@ -100,7 +101,7 @@ function leadTools(lead: LeadChannel | undefined): ConnectorTool[] {
  * The connector's tools for the local MCP server.
  *
  * @param ask - The PC's connector desk.
- * @returns kesher_tasks, kesher_task, kesher_add_task, kesher_add_design, kesher_designs, kesher_design_batch, kesher_add_research, kesher_add_code, kesher_task_action, kesher_quotas, kesher_agents.
+ * @returns kesher_tasks, kesher_task, kesher_add_task, kesher_add_design, kesher_batch_items, kesher_batch_plan, kesher_add_research, kesher_add_code, kesher_task_action, kesher_quotas, kesher_agents.
  */
 export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel): ConnectorTool[] {
   return [
@@ -152,18 +153,18 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
       },
     },
     {
-      name: "kesher_designs",
-      description: "Lists the design tasks waiting for Gemini (Tasks › Designs): id, screen, category and whether the owner already copied it (waiting / asked). Pick them by scope (all, waiting, category) or ids. Never returns the briefs.",
-      inputSchema: DESIGN_SELECT,
+      name: "kesher_batch_items",
+      description: "Lists what can go to Gemini in one \"Copy many\" batch (Tasks): design tasks, research, Deep Research and Gemini code tasks: key (<kind>:<id>), title, category and whether the owner already copied it (waiting / asked). Pick by kinds, scope (all, waiting, category) or keys. Never returns the briefs.",
+      inputSchema: BATCH_SELECT,
       annotations: READ_ONLY,
-      run: (args) => viaDesk(ask, { op: "designs", ...designPick(args) }, (a) => (a.tasks?.length ? a.tasks.map((t) => `${t.taskId}  ${t.state}  ${t.title}`).join("\n") : a.text ?? "No design task waits for Gemini.")),
+      run: (args) => viaDesk(ask, { op: "batch-items", ...batchPick(args) }, (a) => (a.tasks?.length ? a.tasks.map((t) => `${t.taskId}  ${t.state}  ${t.title}`).join("\n") : a.text ?? "Nothing waits for Gemini.")),
     },
     {
-      name: "kesher_design_batch",
-      description: "Plans the bulk copy of design tasks for Gemini: how many designs the selection holds and into how many copies the one batch prompt splits (shared rules once, each design as KesherAI#<id> design: <screen>, ending through kesher_submit_design). The prompt itself is copied by the owner in KesherAI › Tasks › Designs › Copy all for Gemini (it is too long for this line and stays on the PC).",
-      inputSchema: DESIGN_SELECT,
+      name: "kesher_batch_plan",
+      description: "Plans \"Copy many for Gemini\": how many items of each kind the selection holds and into how many copies the ONE batch prompt splits (rules once per kind, each item as KesherAI#<id> <kind>: <title>, each kind sent back through its own tool). The prompt itself is copied by the owner in KesherAI › Tasks › Copy many for Gemini (too long for this line; it stays on the PC).",
+      inputSchema: BATCH_SELECT,
       annotations: READ_ONLY,
-      run: (args) => viaDesk(ask, { op: "design-batch", ...designPick(args) }, (a) => a.text ?? "Done."),
+      run: (args) => viaDesk(ask, { op: "batch-plan", ...batchPick(args) }, (a) => a.text ?? "Done."),
     },
     {
       name: "kesher_add_research",

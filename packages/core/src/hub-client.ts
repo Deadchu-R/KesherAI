@@ -196,8 +196,8 @@ export interface HubClientDeps {
   addTask?: (t: { title: string; goal: string; executor: string; acceptance?: string; size?: string; kind?: string; risk?: string; check?: string; paths?: string[]; maxFiles?: number }) => Promise<InboxTaskView>;
   /** The task inbox settings' paths, for the connector's `kesher_add_code` (connector-code.ts). */
   codeLimits?: () => { allowedPaths: string[]; forbiddenPaths: string[] };
-  /** The Designs tab's bulk copy for Gemini, for the connector's `kesher_designs` / `kesher_design_batch` (design-batch.ts). */
-  designBatch?: ConnectorDeps["designBatch"];
+  /** The Designs tab's bulk copy for Gemini, for the connector's `kesher_batch_items` / `kesher_batch_plan` (gemini-batch.ts). */
+  geminiBatch?: ConnectorDeps["geminiBatch"];
   /** The connector's research queue entry (the Research tab's "New research"). */
   addResearch?: (r: { topic: string; ref?: string; deep: boolean }) => Promise<{ id: number; title: string; deep: boolean }>;
   /** The Task chat's other changes (hub-task-chat.ts): category, the weight in the order, bringing a skipped task back, and its action log file. */
@@ -555,7 +555,7 @@ export class HubClient {
         ...(deps.addTask ? { addTask: deps.addTask } : {}),
         ...(deps.codeLimits ? { codeLimits: deps.codeLimits } : {}),
         ...(deps.addResearch ? { addResearch: deps.addResearch } : {}),
-        ...(deps.designBatch ? { designBatch: deps.designBatch } : {}),
+        ...(deps.geminiBatch ? { geminiBatch: deps.geminiBatch } : {}),
         ...(deps.approvals ? { approvals: { pending: () => deps.approvals!.pending(), answer: (c, r, d, from, m) => deps.approvals!.answer(c, r, d, from, m) } } : {}),
         ...(deps.allowApprovals ? { allowApprovals: deps.allowApprovals } : {}),
         ...(deps.log ? { log: deps.log } : {}),

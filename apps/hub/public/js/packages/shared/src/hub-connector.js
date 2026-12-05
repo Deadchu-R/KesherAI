@@ -8,10 +8,10 @@
  *
  * Plain data and validators only (no Node or browser API): the Worker and the PC share this copy.
  */
-import { parseDesignBatchRequest } from "./design-batch-request.js";
+import { parseBatchRequest } from "./gemini-batch-request.js";
 import { cleanProviderQuotas } from "./provider-quotas.js";
 import { parseAssignTo } from "./task-assign.js";
-export const CONNECTOR_OPS = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "designs", "design-batch"];
+export const CONNECTOR_OPS = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan"];
 export const CONNECTOR_ACTIONS = ["run", "queue", "unqueue", "stop", "assign"];
 /** Executors a new task may name (`auto`: the PC's own routing, the same as "+ Task"). */
 export const CONNECTOR_EXECUTORS = ["auto", "antigravity", "local", "opus", "gemini", "opencode", "ghostcli", "gemini-code"];
@@ -148,10 +148,10 @@ export function parseConnectorQuery(x) {
                 return null;
             return { ...base, title: topic, ...(note ? { goal: note } : {}), ...(q.deep === true ? { deep: true } : {}) };
         }
-        case "designs":
-        case "design-batch": {
-            const r = parseDesignBatchRequest({ scope: q.scope, category: q.category, ids: q.ids });
-            return r.ok ? { ...base, ...(r.sel.scope ? { scope: r.sel.scope } : {}), ...(r.sel.category ? { category: r.sel.category } : {}), ...(r.sel.ids ? { ids: [...r.sel.ids] } : {}) } : null;
+        case "batch-items":
+        case "batch-plan": {
+            const r = parseBatchRequest({ scope: q.scope, category: q.category, kinds: q.kinds, ids: q.ids });
+            return r.ok ? { ...base, ...(r.sel.scope ? { scope: r.sel.scope } : {}), ...(r.sel.category ? { category: r.sel.category } : {}), ...(r.sel.kinds ? { kinds: [...r.sel.kinds] } : {}), ...(r.sel.ids ? { ids: [...r.sel.ids] } : {}) } : null;
         }
         case "action": {
             if (typeof q.taskId !== "string" || !ID.test(q.taskId) || !CONNECTOR_ACTIONS.includes(q.action))

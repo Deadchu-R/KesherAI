@@ -1,39 +1,42 @@
 /**
- * Bulk copy of design tasks for Gemini (Roee, 5.12): many design tasks as ONE batch prompt on the clipboard, like the
- * research batch (packages/core/src/research-batch.ts) but for designs. The shared rules (KesherAI's style, sizes, RTL,
- * the in-chat view, the page rules) go once per copy, then each design as `## KesherAI#<id> design: <screen>` with its
- * brief, and one ending that sends each design back through `kesher_submit_design` with its exact title and `task_id`.
- * A long batch is split into several copies ("copy 1 of 3"), each complete and usable on its own. Anything private is
- * held back (the same scan as the outbox). Pure: no I/O, no clock; the PC's service (core design-batch.ts) feeds it.
+ * "Copy many for Gemini" (Roee, 5.12): many tasks as ONE batch prompt on the clipboard, mixing kinds: design tasks,
+ * research (normal and deep) and Gemini code tasks, like the research batch (packages/core/src/research-batch.ts) but
+ * for everything Gemini takes. Each kind present brings its rules once per copy, then each item is
+ * `## KesherAI#<id> <kind>: <title>` with its `Title:`, `task_id:` and brief, and each kind's own ending sends the result
+ * back its own way (design: kesher_submit_design; research: kesher_submit_research; code: kesher_submit_code). A long batch
+ * is split into several copies ("copy 1 of 3"), each complete on its own. Anything private is held back. Pure: no I/O, no
+ * clock; the PC's service (core gemini-batch.ts) feeds it with the prompts the single-task paths already build.
  */
 import { DESIGN_ID_LINE } from "./design-agents.js";
-import { DESIGN_ID, type DesignBatchSelection } from "./design-batch-request.js";
-
 import { TASK_CATEGORY_NAMES, type TaskCategory } from "./task-category.js";
-import type { AgentPromptItem } from "./research-agents.js";
+import { BATCH_ID, BATCH_KINDS, batchKey, type BatchKind, type BatchSelection } from "./gemini-batch-request.js";
 
-export { DESIGN_ID, parseDesignBatchRequest, type DesignBatchScope, type DesignBatchSelection } from "./design-batch-request.js";
+export { BATCH_ID, BATCH_KEY, BATCH_KINDS, batchKey, parseBatchRequest, type BatchKind, type BatchScope, type BatchSelection } from "./gemini-batch-request.js";
 
 /** Limits of one copy. */
-export const DESIGN_BATCH = {
-  /** The most designs in one copy (each answer is a whole page, so Gemini's reply must stay within its limit). */
+export const GEMINI_BATCH = {
+  /** The most items in one copy (each answer is a whole page or report, so Gemini's reply must stay within its limit). */
   maxItems: 4,
-  /** The most characters in one copy (the rules, the briefs and the ending). */
+  /** The most characters in one copy (the rules, the briefs and the endings). */
   maxChars: 26_000,
   /** The shortest a copy may be told to be (below this the rules alone would not fit). */
   minChars: 9_000,
 } as const;
 
-/** The tool the designs go back through (docs/GEMINI_MCP.md, "Designs"). */
-export const DESIGN_SUBMIT_TOOL = "kesher_submit_design";
+/** The connector tools each kind goes back through. */
+export const BATCH_SUBMIT_TOOL: Record<BatchKind, string> = { design: "kesher_submit_design", research: "kesher_submit_research", deep: "kesher_submit_research", code: "kesher_submit_code" };
 
 /** The pseudo category of designs sent back with a note. */
 export const REVISION_CATEGORY = "rev";
 
-/** One design as the list shows it (no prompt text: that is built when copying). */
-export interface DesignBatchRow {
+/** One item as the list shows it (no prompt text: that is built when copying). */
+export interface GeminiBatchRow {
+  /** `<kind>:<id>` ({@link batchKey}). */
+  key: string;
+  kind: BatchKind;
   id: string;
-  screen: string;
+  /** The screen, topic or task title, without its `KesherAI…#<id>` prefix. */
+  title: string;
   /** A task category id, {@link REVISION_CATEGORY}, or "" when the task has none. */
   category: string;
   /** "waiting": never copied; "asked": copied before (ISO time in `askedAt`). */
@@ -46,27 +49,41 @@ export interface DesignBatchRow {
 }
 
 /** One copy of a batch. */
-export interface DesignBatchCopy {
+export interface GeminiBatchCopy {
   /** 1-based place and the number of copies. */
   index: number;
   total: number;
   text: string;
-  /** The design ids this copy asks for. */
+  /** The item keys this copy asks for. */
   ids: string[];
   chars: number;
 }
 
+/** One item to build: its kind, id, the title it is sent back under, and its own prompt (without the kind's rules). */
+export interface GeminiBatchItem {
+  kind: BatchKind;
+  id: string;
+  title: string;
+  prompt: string;
+}
+
 const MARKS = /[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
 const oneLine = (s: string): string => s.replace(MARKS, "").replace(/\s+/g, " ").trim();
+const PREFIX = /^KesherAI(?:-[A-Z])?#\S+\s*/;
 
-/** @returns The tag of a design in a batch: `KesherAI#<id>`. */
-export function designBatchTag(id: string): string {
+/** @returns The tag of an item in a batch: `KesherAI#<id>`. */
+export function batchTag(id: string): string {
   return `KesherAI#${id}`;
 }
 
-/** @returns The heading line of one design: `KesherAI#<id> design: <screen>`. */
-export function designBatchHeading(id: string, screen: string): string {
-  return `${designBatchTag(id)} design: ${oneLine(screen).slice(0, 120)}`;
+/** @returns The title without its `KesherAI…#<id>` prefix, on one line. */
+export function batchLabel(title: string): string {
+  return oneLine(title.replace(PREFIX, "")) || oneLine(title);
+}
+
+/** @returns The heading line of one item: `KesherAI#<id> <kind>: <title>`. */
+export function batchHeading(kind: BatchKind, id: string, title: string): string {
+  return `${batchTag(id)} ${kind}: ${batchLabel(title).slice(0, 120)}`;
 }
 
 /**
@@ -75,122 +92,158 @@ export function designBatchHeading(id: string, screen: string): string {
  * @param c - The row's category.
  * @param he - True for Hebrew.
  */
-export function designCategoryName(c: string, he: boolean): string {
+export function batchCategoryName(c: string, he: boolean): string {
   if (c === REVISION_CATEGORY) return he ? "הוחזר עם הערה" : "Sent back with a note";
   const n = TASK_CATEGORY_NAMES[c as TaskCategory];
   return n ? (he ? n.he : n.en) : he ? "ללא קטגוריה" : "No category";
 }
 
 /**
- * The rows a bulk copy takes. Held rows are never taken. Ticked ids win and keep the list's order; otherwise "waiting"
- * takes the rows never copied, "category" those of one category and "all" every row.
+ * The kind's name for a button or chip.
+ *
+ * @param k - The kind.
+ * @param he - True for Hebrew.
+ */
+export function batchKindName(k: BatchKind, he: boolean): string {
+  return { design: he ? "עיצוב" : "Design", research: he ? "מחקר" : "Research", deep: he ? "מחקר מעמיק" : "Deep Research", code: he ? "קוד Gemini" : "Gemini code" }[k];
+}
+
+/**
+ * The rows a bulk copy takes. Held rows are never taken. Ticked keys win and keep the list's order; otherwise the kinds
+ * filter applies, then "waiting" takes the rows never copied, "category" those of one category and "all" every row.
  *
  * @param rows - The list, in queue order.
  * @param sel - What the owner chose.
  */
-export function selectDesignRows(rows: readonly DesignBatchRow[], sel: DesignBatchSelection): DesignBatchRow[] {
+export function selectBatchRows(rows: readonly GeminiBatchRow[], sel: BatchSelection): GeminiBatchRow[] {
   const ok = rows.filter((r) => !r.held);
   if (sel.ids?.length) {
     const want = new Set(sel.ids);
-    return ok.filter((r) => want.has(r.id));
+    return ok.filter((r) => want.has(r.key));
   }
-  if (sel.scope === "waiting") return ok.filter((r) => r.state === "waiting");
-  if (sel.scope === "category") return ok.filter((r) => r.category === (sel.category ?? ""));
-  return ok;
+  const kinds = sel.kinds?.length ? ok.filter((r) => sel.kinds!.includes(r.kind)) : ok;
+  if (sel.scope === "waiting") return kinds.filter((r) => r.state === "waiting");
+  if (sel.scope === "category") return kinds.filter((r) => r.category === (sel.category ?? ""));
+  return kinds;
 }
 
+/** The final line every ending asks for. */
+const closing = (items: ReadonlyArray<{ id: string }>): string => `- Finish with one line: "Sent: <the tags that went, e.g. ${items.map((i) => batchTag(i.id)).slice(0, 2).join(" ")}>. Not sent: <the tags that did not, or none>."`;
+
 /**
- * The ending shared by every copy: send each design back with its own call, retry once, keep the design in the chat when
- * there is no tool (the PC's reader saves it from there), and close with one line that says which ids went.
+ * The design ending: send each design back with its own call, retry once, keep the design in the chat when there is no tool
+ * (the PC's reader saves it from there).
  *
  * @param items - The designs of this copy, in order.
  */
-export function designBatchEnding(items: ReadonlyArray<Pick<AgentPromptItem, "id" | "title">>): string {
+export function designBatchEnding(items: ReadonlyArray<{ id: string }>): string {
   const many = items.length > 1;
   return [
-    "Delivery (do this last):",
-    `- Send ${many ? "each design" : "the design"} with the KesherAI connector's ${DESIGN_SUBMIT_TOOL} tool, once per variant${many ? ", separate calls per design (never merge two designs)" : ""}. Its title must be exactly the "Title" line given under ${many ? "its" : "the"} heading and its task_id exactly the "task_id" given there.`,
+    "Delivery of the design tasks:",
+    `- Send ${many ? "each design" : "the design"} with the KesherAI connector's ${BATCH_SUBMIT_TOOL.design} tool, once per variant${many ? ", separate calls per design (never merge two designs)" : ""}. Its title must be exactly the "Title" line given under ${many ? "its" : "the"} heading and its task_id exactly the "task_id" given there.`,
     `- If a call fails, try it once more. If you have no tool access, write ${many ? "each design" : "the design"} in this chat instead: the Title line, then the line "${DESIGN_ID_LINE} <task_id>", then 3-6 lines of notes, then one complete \`\`\`html block per variant (inline CSS only).`,
-    `- Finish with one line: "Sent: <the tags that went, e.g. ${items.map((i) => designBatchTag(i.id)).slice(0, 2).join(" ")}>. Not sent: <the tags that did not, or none>."`,
+    closing(items),
   ].join("\n");
 }
 
-/** The text of one copy. */
-function copyText(items: readonly AgentPromptItem[], rules: string, index: number, total: number): string {
-  const tags = items.map((i) => designBatchTag(i.id)).join(" ");
-  const part = total > 1 ? ` (copy ${index} of ${total})` : "";
+/**
+ * The code ending: one diff per task, its own call with its task_id, one retry with the refusal's reason.
+ *
+ * @param items - The code tasks of this copy, in order.
+ */
+export function codeBatchEnding(items: ReadonlyArray<{ id: string }>): string {
+  const many = items.length > 1;
   return [
-    `KesherAI design batch ${tags}${part}`,
-    "",
-    `${items.length} design task${items.length > 1 ? "s" : ""} for KesherAI${total > 1 ? `; this is copy ${index} of ${total} of one batch, the other copies come in this chat: design only the tasks below` : ""}. Design every task fully and separately: no merging, no shortening, no placeholder pages.`,
-    "",
-    "Rules for EVERY design below (they are given once):",
-    rules.trim(),
-    "",
-    ...items.flatMap((i, n) => [
-      `${n + 1}. ## ${designBatchHeading(i.id, i.title.replace(/^KesherAI-D#\S+\s*/, ""))}`,
-      `Title: ${oneLine(i.title)}`,
-      `task_id: ${i.id}`,
-      i.prompt.trim(),
-      "",
-    ]),
-    designBatchEnding(items),
+    "Delivery of the code tasks:",
+    `- For ${many ? "each task" : "the task"} write ONE unified diff in git format (nothing else around it) and send it with the KesherAI connector's ${BATCH_SUBMIT_TOOL.code} tool: task_id exactly the "task_id" given under ${many ? "its" : "the"} heading, diff = the whole diff${many ? ". One call per task; never merge two tasks into one diff" : ""}.`,
+    "- If the tool answers with a reason, fix exactly that and send once more.",
+    closing(items),
   ].join("\n");
 }
 
-/** What {@link buildDesignBatches} needs. */
-export interface DesignBatchOptions {
-  /** The shared design rules ({@link designRules}); sent once per copy. */
+/** What a kind adds to a copy: its rules (once per copy) and its ending (given the kind's items of that copy). */
+export interface GeminiBatchKindText {
   rules: string;
+  ending: (items: ReadonlyArray<GeminiBatchItem>) => string;
+}
+
+/** The names of the kinds in the order the sections of a copy appear. */
+const KIND_ORDER = BATCH_KINDS;
+
+function copyText(items: readonly GeminiBatchItem[], kinds: Partial<Record<BatchKind, GeminiBatchKindText>>, index: number, total: number): string {
+  const tags = items.map((i) => batchTag(i.id)).join(" ");
+  const part = total > 1 ? ` (copy ${index} of ${total})` : "";
+  const present = KIND_ORDER.filter((k) => items.some((i) => i.kind === k));
+  const names = present.join(", ");
+  const rules = present.flatMap((k) => (kinds[k]?.rules.trim() ? [`Rules for the ${k} tasks below (given once):`, kinds[k]!.rules.trim(), ""] : []));
+  const endings = present.flatMap((k) => {
+    const e = kinds[k]?.ending(items.filter((i) => i.kind === k)).trim();
+    return e ? [e, ""] : [];
+  });
+  return [
+    `KesherAI batch ${tags}${part}`,
+    "",
+    `${items.length} task${items.length > 1 ? "s" : ""} for KesherAI (${names})${total > 1 ? `; this is copy ${index} of ${total} of one batch, the other copies come in this chat: do only the tasks below` : ""}. Do every task fully and separately: no merging, no shortening, no placeholder results. Each task has its own heading, Title and task_id; send each back as its kind's delivery section at the end says.`,
+    "",
+    ...rules,
+    ...items.flatMap((i, n) => [`${n + 1}. ## ${batchHeading(i.kind, i.id, i.title)}`, `Title: ${oneLine(i.title)}`, `task_id: ${i.id}`, i.prompt.trim(), ""]),
+    ...endings,
+  ].join("\n").trimEnd();
+}
+
+/** What {@link buildGeminiBatches} needs. */
+export interface GeminiBatchOptions {
+  /** The rules and ending of each kind present. */
+  kinds: Partial<Record<BatchKind, GeminiBatchKindText>>;
   maxItems?: number;
   maxChars?: number;
   /** The privacy scan: true when a text holds something private. */
   leaks?: (text: string) => boolean;
 }
 
-/** The result: the copies, and the ids held back (private text or an id the prompt cannot carry). */
-export interface DesignBatchResult {
-  copies: DesignBatchCopy[];
+/** The result: the copies, and the keys held back (private text or an id the prompt cannot carry). */
+export interface GeminiBatchResult {
+  copies: GeminiBatchCopy[];
   held: string[];
 }
 
 /**
- * The batch prompt, split into copies. A design goes in the first copy that still has room (by count and by size); one
- * bigger than a copy goes alone. Designs whose text is private are held back; when the rules themselves are private
- * nothing is built (an error, never a half copy).
+ * The batch prompt, split into copies. An item goes in the first copy that still has room (by count and by size); one
+ * bigger than a copy goes alone. Items whose text is private are held back; when a kind's rules are private nothing is
+ * built (an error, never a half copy).
  *
- * @param items - The designs, in the order Gemini should do them (the queue's order).
- * @param o - The rules and the limits.
+ * @param items - The items, in the order Gemini should do them.
+ * @param o - The kinds' rules and endings and the limits.
  * @throws When the shared rules hold something private.
  */
-export function buildDesignBatches(items: readonly AgentPromptItem[], o: DesignBatchOptions): DesignBatchResult {
-  if (o.leaks?.(o.rules)) throw new Error("The design rules hold something private; nothing was copied.");
-  const maxItems = Math.max(1, Math.min(o.maxItems ?? DESIGN_BATCH.maxItems, 12));
-  const maxChars = Math.max(DESIGN_BATCH.minChars, o.maxChars ?? DESIGN_BATCH.maxChars);
+export function buildGeminiBatches(items: readonly GeminiBatchItem[], o: GeminiBatchOptions): GeminiBatchResult {
+  for (const k of KIND_ORDER) if (o.leaks?.(o.kinds[k]?.rules ?? "")) throw new Error("The rules hold something private; nothing was copied.");
+  const maxItems = Math.max(1, Math.min(o.maxItems ?? GEMINI_BATCH.maxItems, 12));
+  const maxChars = Math.max(GEMINI_BATCH.minChars, o.maxChars ?? GEMINI_BATCH.maxChars);
   const held: string[] = [];
   const seen = new Set<string>();
-  const usable: AgentPromptItem[] = [];
+  const usable: GeminiBatchItem[] = [];
   for (const i of items) {
-    if (!DESIGN_ID.test(i.id) || seen.has(i.id)) continue;
-    seen.add(i.id);
-    if (o.leaks?.(`${i.title}\n${i.prompt}`)) held.push(i.id);
+    const key = batchKey(i.kind, i.id);
+    if (!BATCH_ID.test(i.id) || seen.has(key)) continue;
+    seen.add(key);
+    if (o.leaks?.(`${i.title}\n${i.prompt}`)) held.push(key);
     else usable.push(i);
   }
-  const groups: AgentPromptItem[][] = [];
-  let cur: AgentPromptItem[] = [];
+  const groups: GeminiBatchItem[][] = [];
+  let cur: GeminiBatchItem[] = [];
   for (const i of usable) {
     const next = [...cur, i];
-    if (cur.length && (next.length > maxItems || copyText(next, o.rules, 9, 9).length > maxChars)) {
+    if (cur.length && (next.length > maxItems || copyText(next, o.kinds, 9, 9).length > maxChars)) {
       groups.push(cur);
       cur = [i];
     } else cur = next;
   }
   if (cur.length) groups.push(cur);
-  const copies = groups.map((g, n): DesignBatchCopy => {
-    const text = copyText(g, o.rules, n + 1, groups.length);
-    return { index: n + 1, total: groups.length, text, ids: g.map((i) => i.id), chars: text.length };
+  const copies = groups.map((g, n): GeminiBatchCopy => {
+    const text = copyText(g, o.kinds, n + 1, groups.length);
+    return { index: n + 1, total: groups.length, text, ids: g.map((i) => batchKey(i.kind, i.id)), chars: text.length };
   });
-  const bad = copies.find((c) => o.leaks?.(c.text));
-  if (bad) throw new Error("A copy holds something private; nothing was copied.");
+  if (copies.some((c) => o.leaks?.(c.text))) throw new Error("A copy holds something private; nothing was copied.");
   return { copies, held };
 }

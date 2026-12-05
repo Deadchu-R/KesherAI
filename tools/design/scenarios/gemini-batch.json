@@ -3,27 +3,33 @@
  "now": "2026-12-05T18:00:00Z",
  "mocks": [
   {
-   "url": "**/api/design-batch",
+   "url": "**/api/gemini-batch",
    "method": "GET",
    "json": {
     "rows": [
      {
+      "key": "design:t-chat",
+      "kind": "design",
       "id": "t-chat",
-      "screen": "מסך הצ'אט",
+      "title": "מסך הצ'אט",
       "category": "2",
       "state": "waiting",
       "chars": 1800
      },
      {
+      "key": "design:t-models",
+      "kind": "design",
       "id": "t-models",
-      "screen": "תפריט המודלים",
+      "title": "תפריט המודלים",
       "category": "2",
       "state": "waiting",
       "chars": 1920
      },
      {
+      "key": "design:t-tasks",
+      "kind": "design",
       "id": "t-tasks",
-      "screen": "תיבת המשימות",
+      "title": "תיבת המשימות",
       "category": "0a",
       "state": "asked",
       "chars": 2040,
@@ -32,102 +38,103 @@
       }
      },
      {
-      "id": "t-remote",
-      "screen": "שליטה מרחוק",
-      "category": "0b",
+      "key": "research:12",
+      "kind": "research",
+      "id": "12",
+      "title": "השוואת מתחרים לעורך תמונות",
+      "category": "8",
       "state": "waiting",
       "chars": 2160
      },
      {
-      "id": "t-travel",
-      "screen": "חיפוש טיסות",
-      "category": "7",
+      "key": "research:14",
+      "kind": "research",
+      "id": "14",
+      "title": "מחירי ענן למודלים",
+      "category": "10",
       "state": "waiting",
       "chars": 2280
      },
      {
-      "id": "rev-d-20261205-aa11bb",
-      "screen": "הגדרות Companion",
-      "category": "rev",
+      "key": "deep:15",
+      "kind": "deep",
+      "id": "15",
+      "title": "שוק עורכי הווידאו",
+      "category": "8",
       "state": "waiting",
       "chars": 2400
      },
      {
-      "id": "t-disk",
-      "screen": "מנהל הדיסק",
-      "category": "10",
+      "key": "code:c-chip",
+      "kind": "code",
+      "id": "c-chip",
+      "title": "תיקון שבב ComfyUI",
+      "category": "2",
       "state": "waiting",
       "chars": 2520
      },
      {
-      "id": "t-editor",
-      "screen": "עורך תמונות",
-      "category": "editors",
-      "state": "asked",
-      "chars": 2640,
-      "askedAt": {
-       "$ago": "2h"
-      }
+      "key": "code:c-disk",
+      "kind": "code",
+      "id": "c-disk",
+      "title": "סדר ברירת מחדל בדיסק",
+      "category": "10",
+      "state": "waiting",
+      "chars": 2640
      }
     ],
     "categories": [
      {
       "id": "2",
-      "count": 2
+      "count": 3
      },
      {
       "id": "0a",
       "count": 1
      },
      {
-      "id": "0b",
-      "count": 1
-     },
-     {
-      "id": "7",
-      "count": 1
-     },
-     {
-      "id": "rev",
-      "count": 1
+      "id": "8",
+      "count": 2
      },
      {
       "id": "10",
-      "count": 1
-     },
-     {
-      "id": "editors",
-      "count": 1
+      "count": 2
      }
-    ]
+    ],
+    "kinds": {
+     "design": 3,
+     "research": 2,
+     "deep": 1,
+     "code": 2
+    }
    }
   },
   {
-   "url": "**/api/design-batch",
+   "url": "**/api/gemini-batch",
    "method": "POST",
    "json": {
     "copies": [
      {
       "index": 1,
       "total": 2,
-      "text": "KesherAI design batch …",
+      "text": "KesherAI batch …",
       "ids": [
-       "t-chat",
-       "t-models",
-       "t-tasks",
-       "t-remote"
+       "design:t-chat",
+       "design:t-models",
+       "design:t-tasks",
+       "research:12"
       ],
       "chars": 21000
      },
      {
       "index": 2,
       "total": 2,
-      "text": "KesherAI design batch …",
+      "text": "KesherAI batch …",
       "ids": [
-       "t-travel",
-       "rev-d-20261205-aa11bb",
-       "t-disk",
-       "t-editor"
+       "research:14",
+       "deep:15",
+       "code:c-chip",
+       "code:c-disk"
       ],
       "chars": 21000
      }
@@ -137,7 +144,7 @@
    }
   },
   {
-   "url": "**/api/design-batch/asked",
+   "url": "**/api/gemini-batch/asked",
    "method": "POST",
    "json": {
     "marked": 4
@@ -146,28 +153,34 @@
  ],
  "boards": [
   {
-   "id": "TaskInboxDesignsBulkCopy",
-   "title": "משימות › עיצובים: העתקה מרוכזת ל-Gemini. בחירת הכול / לפי קטגוריה / רק הממתינות, הנחיה אחת מחולקת להעתקות (העתקה 1 מתוך 2), סימון \"הועתק\"",
+   "id": "TaskInboxGeminiBatch",
+   "title": "משימות › העתקה מרוכזת ל-Gemini: בחירה אחת על פני עיצוב, מחקר, מחקר מעמיק וקוד Gemini (סוג, קטגוריה, רק הממתינים), הנחיה אחת מחולקת להעתקות (העתקה 1 מתוך 2)",
    "route": "#/task-inbox?design",
    "height": {
     "desktop": 1500,
-    "phone": 2400
+    "phone": 2500
    },
    "steps": [
     {
-     "wait": ".dbatch-row"
+     "wait": ".gbatch-head"
     },
     {
-     "click": ".dbatch-tools button:nth-of-type(2)"
+     "click": ".gbatch-head"
     },
     {
-     "click": ".dbatch-copies button.primary"
+     "wait": ".gbatch-row"
     },
     {
-     "wait": ".dbatch-copies button:nth-of-type(2)"
+     "click": ".gbatch-tools:nth-of-type(2) button:nth-of-type(2)"
     },
     {
-     "top": ".dbatch"
+     "click": ".gbatch-copies button.primary"
+    },
+    {
+     "wait": ".gbatch-copies button:nth-of-type(2)"
+    },
+    {
+     "top": ".gbatch-card"
     },
     {
      "waitMs": 500

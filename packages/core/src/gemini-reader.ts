@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { inboxIdOf, inboxRef, needingPrompt, type AdoptTask } from "./research-adopt.js";
 import { appendFile, mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
@@ -1147,6 +1148,13 @@ export interface ReaderDeps {
    * tasks' ids. Undefined: reports make no inbox tasks (the work list still gets them).
    */
   queue?: (items: readonly QueuePlanItem[], source?: string, category?: TaskCategory) => Promise<string[]>;
+  /**
+   * The inbox's research tasks for Gemini ({@link needingPrompt} picks the waiting ones): each gets its own prompt in
+   * Tasks › Research. Absent: inbox tasks make no prompts.
+   */
+  inboxResearch?: () => Promise<AdoptTask[]>;
+  /** Takes an inbox task off its queue because its prompt was sent to Gemini by hand (no second answer from the free key). */
+  closeInboxTask?: (id: string, note: string) => Promise<unknown>;
   /** The titles already in the task inbox (for the fuzzy de-duplication). */
   inboxTitles?: () => Promise<string[]>;
   /** The titles of open task-inbox tasks waiting for their research (a refill source, research-refill.ts). */
@@ -1399,6 +1407,7 @@ export class GeminiReader {
    */
   async promptList(): Promise<{ prompts: Array<{ id: number; kind: "research" | "plan"; title: string; topic: string; ref?: string; at: number; prompt: string; status: PromptStatus; file?: string; deep?: boolean; deepSubmit?: string }>; next?: number }> {
         await this.load();
+        await this.adoptInboxTasks();
         const chats = await this.chatRecords();
         const lay = this.layout(await this.target());
         const rule = outputRuleFrom(await readFile(join(dirname(lay.log), "GEMINI_RESEARCH_PROMPTS.md"), "utf8").catch(() => ""));
@@ -2345,9 +2354,56 @@ export class GeminiReader {
     return r.batchAt ? "sent" : st;
   }
 
+  /** The pass in progress (two polls at once share it, so a task never gets two prompts). */
+  private adopting?: Promise<void>;
+
+  /**
+   * Makes a prompt for every waiting inbox research task that has none (so it shows in Tasks › Research at once, with its
+   * number, instead of only when it reaches the front of the inbox), and takes an inbox task off its queue once its prompt
+   * was sent by hand. Never throws: a failing inbox leaves the prompts as they are.
+   */
+  private adoptInboxTasks(): Promise<void> {
+    if (!this.d.inboxResearch) return Promise.resolve();
+    this.adopting ??= (async () => {
+      const tasks = await this.d.inboxResearch!();
+      const linked = new Map<string, ResearchRequest>();
+      for (const r of Object.values(this.saved.requests)) {
+        const id = inboxIdOf(r.ref);
+        if (id) linked.set(id, r);
+      }
+      for (const t of needingPrompt(tasks, new Set(linked.keys()))) await this.makePrompt({ topic: t.title, ref: inboxRef(t.id) });
+      if (this.d.closeInboxTask) {
+        const chats = await this.chatRecords();
+        for (const t of tasks) {
+          const r = linked.get(t.id);
+          if (r && this.statusOf(r, chats) !== "not-sent") await this.d.closeInboxTask(t.id, `Sent to Gemini by hand as KesherAI#${r.id}.`).catch(() => undefined);
+        }
+      }
+    })().catch((e) => this.d.log?.(`research prompts for inbox tasks: ${(e as Error).message}`)).finally(() => { this.adopting = undefined; });
+    return this.adopting;
+  }
+
+  /**
+   * Marks a waiting prompt as sent to Gemini by hand (the card's "Mark as sent"): it moves from "not sent" to "sent" and
+   * its inbox task, if any, leaves the queue on the next look.
+   *
+   * @param id - The prompt's id.
+   */
+  async markSent(id: unknown): Promise<void> {
+    await this.load();
+    const n = Number(id);
+    const r = this.saved.requests[String(n)];
+    if (!Number.isInteger(n) || !r) throw new Error("No such prompt.");
+    if (this.statusOf(r, await this.chatRecords()) !== "not-sent") return;
+    r.batchAt = this.now();
+    await this.save();
+    this.d.agentsChanged?.();
+  }
+
   /** @returns How many prompts are waiting to be sent to Gemini (the Research entry's badge). */
   async waitingCount(): Promise<number> {
     await this.load();
+    await this.adoptInboxTasks();
     const chats = await this.chatRecords();
     return Object.values(this.saved.requests).filter((r) => this.statusOf(r, chats) === "not-sent").length;
   }
@@ -2372,6 +2428,42 @@ export class GeminiReader {
     for (const i of items) this.saved.requests[String(i.id)]!.batchAt = at;
     await this.save();
     return { prompt: typeof input.time === "string" ? withSchedule(text, input.time) : text, ids: items.map((i) => i.id) };
+  }
+
+  /**
+   * The research prompts a "Copy many for Gemini" batch may take (gemini-batch.ts): every research not sent yet, normal and
+   * Deep Research, with the context and the output rule that go once per copy. Deep prompts are the standalone ones
+   * ({@link buildDeepPrompt}); the same text the Research tab copies for one prompt.
+   */
+  async batchSource(): Promise<{ items: Array<{ id: number; title: string; topic: string; category: string; deep: boolean; prompt: string }>; context: string; rule: string }> {
+    await this.load();
+    const chats = await this.chatRecords();
+    const rule = await this.outputRule();
+    const items = Object.values(this.saved.requests)
+      .filter((r) => r.kind === "research" && this.statusOf(r, chats) === "not-sent")
+      .map((r) => ({ id: r.id, title: r.title, topic: r.topic, category: categoryOfRequest(r), deep: !!r.deep, prompt: r.deep ? buildDeepPrompt({ id: r.id, title: r.title, topic: r.topic, context: KESHER_CONTEXT, rule }) : `Research topic: ${r.topic}` }));
+    return { items, context: KESHER_CONTEXT, rule };
+  }
+
+  /**
+   * Marks research prompts as sent in a batch (the same mark as {@link GeminiReader.batch}), so they leave the waiting list.
+   *
+   * @param ids - The prompt numbers.
+   * @returns How many were marked.
+   */
+  async markBatchSent(ids: readonly number[]): Promise<number> {
+    await this.load();
+    const at = this.now();
+    let n = 0;
+    for (const id of ids) {
+      const r = this.saved.requests[String(id)];
+      if (r && r.kind === "research" && r.status !== "done") {
+        r.batchAt = at;
+        n++;
+      }
+    }
+    if (n) await this.save();
+    return n;
   }
 
   /**

@@ -101,11 +101,12 @@ test("codeArgsFault: names the first fault in words", () => {
   assert.match(codeArgsFault({ risk: "medium" })!, /low, normal or high/);
 });
 
-test("parseConnectorQuery: designs and design-batch keep a checked selection", () => {
+test("parseConnectorQuery: batch-items and batch-plan keep a checked selection (kinds, scope, keys)", () => {
   const base = { queryId: "q-1", at: 1 };
-  assert.deepEqual(parseConnectorQuery({ ...base, op: "designs" }), { queryId: "q-1", op: "designs", at: 1 });
-  assert.deepEqual(parseConnectorQuery({ ...base, op: "design-batch", scope: "category", category: "0a" }), { queryId: "q-1", op: "design-batch", at: 1, scope: "category", category: "0a" });
-  assert.deepEqual(parseConnectorQuery({ ...base, op: "design-batch", ids: ["a", "a", "b"] }), { queryId: "q-1", op: "design-batch", at: 1, ids: ["a", "b"] });
-  assert.equal(parseConnectorQuery({ ...base, op: "design-batch", scope: "everything" }), null);
-  assert.equal(parseConnectorQuery({ ...base, op: "designs", ids: ["../x"] }), null);
+  assert.deepEqual(parseConnectorQuery({ ...base, op: "batch-items" }), { queryId: "q-1", op: "batch-items", at: 1 });
+  assert.deepEqual(parseConnectorQuery({ ...base, op: "batch-plan", scope: "category", category: "0a", kinds: ["code", "code", "deep"] }), { queryId: "q-1", op: "batch-plan", at: 1, scope: "category", category: "0a", kinds: ["code", "deep"] });
+  assert.deepEqual(parseConnectorQuery({ ...base, op: "batch-plan", ids: ["design:a", "design:a", "research:7"] }), { queryId: "q-1", op: "batch-plan", at: 1, ids: ["design:a", "research:7"] });
+  assert.equal(parseConnectorQuery({ ...base, op: "batch-plan", scope: "everything" }), null);
+  assert.equal(parseConnectorQuery({ ...base, op: "batch-items", ids: ["a"] }), null);
+  assert.equal(parseConnectorQuery({ ...base, op: "batch-items", kinds: ["video"] }), null);
 });
