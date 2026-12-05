@@ -8,7 +8,7 @@ import { answeredIds, closeInQueue, requestForReport } from "./research-close.js
 import { agentSlots, applyLeaseEvents, buildOutbox, cleanQueue, itemState, queueAct, queueOrder, QUEUE_DEFAULTS, type AgentSlot, type QueueAction, type QueueItemState, type QueueSaved, type WaitingPrompt } from "./research-queue.js";
 import { askJson } from "./ask-json.js";
 import { sameTask } from "./research-tasks.js";
-import { categoryOrder, cleanRefill, openCategoryIds, cleanTopic, dayOf, NEXT_REF, nextTopicsPrompt, REFILL, REFILL_DEFAULTS, refillDue, refillPlan, skippedForResearch, workListResearch, type RefillCandidate, type RefillState, type TakenTopic } from "./research-refill.js";
+import { categoryOrder, cleanRefill, openCategoryIds, cleanTopic, dayOf, NEXT_REF, nextTopicsPrompt, PROPOSALS_KEEP, REFILL, REFILL_DEFAULTS, refillDue, refillPlan, reportProposals, skippedForResearch, workListResearch, type ProposedTopic, type RefillCandidate, type RefillState, type TakenTopic } from "./research-refill.js";
 import { slugOf } from "./task-inbox.js";
 import { buildDeepPrompt, buildDeepSubmitPrompt, DEEP_BACKFILL_IDS, isDeepTopic, submitEnding } from "./research-deep.js";
 import { deleteHints, libraryEntry, nextPrompt, promptIdOf, promptStatus, reportParts, reportTasks, researchQueuePlan, withSchedule, type ChatRecord, type DeleteHint, type PromptStatus, type QueuePlanItem, type ReportLinks, type ReportTask } from "./research-status.js";
@@ -56,6 +56,8 @@ export interface ReaderSettings {
   targetDir: string;
   /** The research notifications (research-notify.ts): prompts waiting, Gemini finished, a scheduled one overdue. */
   notifyOn: boolean;
+  /** Suggest research topics from a finished report's "what to research next" section (default on). */
+  proposeOn: boolean;
   /**
    * The standing research chats (gemini-mega.ts, any number), by chat id, picked from the recognised chats: many prompts
    * in one chat, read by their new parts only. A chat titled "KesherAI hub…" is one too.
@@ -66,7 +68,7 @@ export interface ReaderSettings {
 }
 
 /** The defaults. */
-export const READER_DEFAULTS: ReaderSettings = { on: false, intervalHours: 3, prefix: "KesherAI research:", planOn: true, planPrefix: "KesherAI plan:", targetDir: "", notifyOn: true, megaChatIds: [], megaTail: MEGA_TAIL };
+export const READER_DEFAULTS: ReaderSettings = { on: false, intervalHours: 3, prefix: "KesherAI research:", planOn: true, planPrefix: "KesherAI plan:", targetDir: "", notifyOn: true, proposeOn: true, megaChatIds: [], megaTail: MEGA_TAIL };
 
 /**
  * Where the reader stands: not run yet, signed in (the account or the chats were seen), Gemini wants a sign-in, the page
@@ -234,6 +236,8 @@ interface ReaderSaved {
   queue?: QueueSaved;
   /** The research queue's own refill (research-refill.ts). */
   refill?: RefillState;
+  /** Suggested follow-up topics from finished reports (research-refill.ts {@link ProposedTopic}), not prompts. */
+  proposals?: ProposedTopic[];
 }
 
 /** What the settings card and the chat page show. */
@@ -1048,11 +1052,35 @@ export function cleanSettings(raw: unknown, base: ReaderSettings = READER_DEFAUL
     planOn: typeof o.planOn === "boolean" ? o.planOn : base.planOn,
     planPrefix: text("planPrefix", 60, base.planPrefix),
     notifyOn: typeof o.notifyOn === "boolean" ? o.notifyOn : base.notifyOn,
+    proposeOn: typeof o.proposeOn === "boolean" ? o.proposeOn : base.proposeOn,
     megaChatIds: Array.isArray(o.megaChatIds) ? [...new Set(o.megaChatIds.filter((x): x is string => typeof x === "string" && /^[\w-]{1,64}$/.test(x)))].slice(0, MAX_MEGA_CHATS) : [...base.megaChatIds],
     megaTail: Number.isFinite(Number(o.megaTail)) && Number(o.megaTail) > 0 ? Math.min(50, Math.max(2, Math.round(Number(o.megaTail)))) : base.megaTail,
     // A folder: absolute, no `..`, no control characters; empty means the default place.
     targetDir: !dir || (isAbsolute(dir) && !dir.split(/[\\/]/).includes("..") && ![...dir].some((ch) => ch.charCodeAt(0) < 32)) ? dir : base.targetDir,
   };
+}
+
+/**
+ * The report-suggested research topics kept in the data file, cleaned like every prompt's text (cleanTopic): one
+ * line each, at most 300 characters, only topics that are still public.
+ *
+ * @param o - The saved list (`proposals` in the reader's file), maybe damaged or from an older version.
+ * @returns The suggestions the reader keeps, the newest last ({@link PROPOSALS_KEEP} at most).
+ */
+function cleanProposals(o: unknown): ProposedTopic[] {
+  if (!Array.isArray(o)) return [];
+  return o
+    .filter((t) => typeof t === "object" && t !== null)
+    .map((t) => t as Partial<ProposedTopic>)
+    .map((t) => ({
+      title: cleanTopic(String(t.title ?? "")),
+      why: cleanTopic(String(t.why ?? "")).slice(0, 300),
+      deep: !!t.deep,
+      ...(typeof t.approvedAt === "number" ? { approvedAt: t.approvedAt } : {}),
+      ...(typeof t.rejectedAt === "number" ? { rejectedAt: t.rejectedAt } : {}),
+    }))
+    .filter((t) => !!t.title)
+    .slice(-PROPOSALS_KEEP);
 }
 
 /** What every generated prompt asks of the answer, when the project has no GEMINI_RESEARCH_PROMPTS.md. */
@@ -1291,7 +1319,7 @@ export class GeminiReader {
     this.loaded = true;
     try {
       const raw = JSON.parse(await readFile(this.d.file, "utf8")) as Partial<ReaderSaved>;
-      this.saved = { ...this.saved, ...raw, settings: cleanSettings(raw.settings), chats: raw.chats && typeof raw.chats === "object" ? raw.chats : {}, requests: raw.requests && typeof raw.requests === "object" ? raw.requests : {}, probed: raw.probed && typeof raw.probed === "object" ? raw.probed : {}, counter: Number(raw.counter) || 0, results: Array.isArray(raw.results) ? raw.results.slice(-10) : [], submitted: Array.isArray(raw.submitted) ? raw.submitted.filter((k): k is string => typeof k === "string").slice(-100) : [], reportHashes: Array.isArray(raw.reportHashes) ? raw.reportHashes.filter((k): k is string => typeof k === "string").slice(-20) : [], ...(raw.queue ? { queue: cleanQueue(raw.queue) } : {}), ...(raw.refill ? { refill: cleanRefill(raw.refill) } : {}) };
+      this.saved = { ...this.saved, ...raw, settings: cleanSettings(raw.settings), chats: raw.chats && typeof raw.chats === "object" ? raw.chats : {}, requests: raw.requests && typeof raw.requests === "object" ? raw.requests : {}, probed: raw.probed && typeof raw.probed === "object" ? raw.probed : {}, counter: Number(raw.counter) || 0, results: Array.isArray(raw.results) ? raw.results.slice(-10) : [], submitted: Array.isArray(raw.submitted) ? raw.submitted.filter((k): k is string => typeof k === "string").slice(-100) : [], reportHashes: Array.isArray(raw.reportHashes) ? raw.reportHashes.filter((k): k is string => typeof k === "string").slice(-20) : [], ...(raw.queue ? { queue: cleanQueue(raw.queue) } : {}), ...(raw.refill ? { refill: cleanRefill(raw.refill) } : {}), ...(raw.proposals ? { proposals: cleanProposals(raw.proposals) } : {}) };
     } catch {
       // No file yet (or a damaged one): the defaults.
     }
@@ -1436,6 +1464,18 @@ export class GeminiReader {
           await this.save();
         }
       }
+
+  /**
+   * The suggestions the reports left (one topic each, newest last), with what was already approved or rejected, so
+   * the research tab can show a "suggested by the reports" section that leads straight to a research prompt (Roee,
+   * 30.11). It only reads: nothing is sent.
+   *
+   * @returns The list, or `[]` when there is no data file yet.
+   */
+  async proposalList(): Promise<ProposedTopic[]> {
+    await this.load();
+    return cleanProposals(this.saved.proposals);
+  }
 
   /**
    * The recognised chats for the research tab, each with its prompt's status and a delete suggestion when there is one.
