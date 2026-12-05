@@ -11,7 +11,7 @@ import { mergeLightSettings } from "../heavy-app.js";
  * @param s - Services.
  */
 export async function lightProfileRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
-  const view = () => ({ ...(s.lightProfile?.status() ?? { on: false, enabled: s.config.lightProfile.enabled, apps: [], unloaded: [] }), settings: s.config.lightProfile });
+  const view = () => ({ ...(s.lightProfile?.status() ?? { on: false, enabled: s.config.lightProfile.enabled, apps: [], unloaded: [], chatOnCpu: false }), settings: s.config.lightProfile });
 
   app.get("/api/light-profile", async () => view());
 

@@ -21,6 +21,11 @@ export interface LightProfileSettings {
   keepCpuPool: boolean;
   /** On heavy: all new LOCAL work waits (self-work, local-model tasks, ComfyUI and media jobs); cloud executors go on. */
   pauseInbox: boolean;
+  /**
+   * On heavy: chat goes to the small CPU model (the gate/chat role stays loaded even when the CPU pool is stopped), so
+   * a chat does not load the big model back into the game's card. Only for chats on a local model.
+   */
+  chatOnCpu: boolean;
   /** When done (a minute after the game closes): load the main chat model back (otherwise models load when something asks). */
   reloadWhenDone: boolean;
   /** Which defaults the saved settings were last migrated to (see `migrateGameMode`); not shown. */
@@ -33,7 +38,10 @@ export interface LightProfileSettings {
 export const LIGHT_DEFAULTS_V1 = { enabled: true, unloadGpu: true, keepCpuPool: true, pauseInbox: false, reloadWhenDone: false } as const;
 
 /** The defaults: the full game mode ("while I play: all models off, tasks paused, everything freed"). */
-export const LIGHT_DEFAULTS: LightProfileSettings = { enabled: true, unloadGpu: true, keepCpuPool: false, pauseInbox: true, reloadWhenDone: true, v: 2, programs: {} };
+export const LIGHT_DEFAULTS: LightProfileSettings = { enabled: true, unloadGpu: true, keepCpuPool: false, pauseInbox: true, reloadWhenDone: true, chatOnCpu: true, v: 2, programs: {} };
+
+/** The CPU roles that answer a chat on the small model (the gate's model is the chat role's copy or its own). */
+export const CHAT_ROLES = ["chat", "gate"] as const;
 
 /** How long after the game closes the chat model is loaded back. */
 export const RELOAD_DELAY_MS = 60_000;
@@ -185,7 +193,7 @@ export class HeavyAppDetector {
 export function mergeLightSettings(cur: LightProfileSettings, body: unknown): LightProfileSettings {
   const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
   const out: LightProfileSettings = { ...cur, programs: { ...cur.programs } };
-  for (const k of ["enabled", "unloadGpu", "keepCpuPool", "pauseInbox", "reloadWhenDone"] as const) if (typeof b[k] === "boolean") out[k] = b[k];
+  for (const k of ["enabled", "unloadGpu", "keepCpuPool", "pauseInbox", "reloadWhenDone", "chatOnCpu"] as const) if (typeof b[k] === "boolean") out[k] = b[k];
   if (b.programs && typeof b.programs === "object" && !Array.isArray(b.programs)) {
     const next: Record<string, ProgramRule> = {};
     for (const [name, rule] of Object.entries(b.programs)) {
@@ -204,7 +212,7 @@ export interface LightActions {
   /** Loads those back. */
   reloadGpu(names: string[]): Promise<void>;
   /** Unloads the CPU models and keeps every job off them (`on`), or lets them work again; the roles unloaded now. */
-  stopCpu?(on: boolean): Promise<string[]>;
+  stopCpu?(on: boolean, keep?: string[]): Promise<string[]>;
   /** Holds (or lets go of) all new local work. */
   holdLocal?(on: boolean): void;
 }
@@ -228,6 +236,8 @@ export interface LightStatus {
   apps: string[];
   /** Models unloaded by the profile, waiting to come back. */
   unloaded: string[];
+  /** Chat goes to the small CPU model now (see {@link LightProfileSettings.chatOnCpu}). */
+  chatOnCpu: boolean;
   /** Everything freed now: the models above and the CPU models. */
   freed: string[];
   /** What waits while it is on: `local-work` (new local tasks, media jobs), `cpu-models` (no job runs on them). */
@@ -252,6 +262,8 @@ export class LightProfile {
   /** CPU models unloaded by the profile (roles). */
   private cpuFreed: string[] = [];
   private cpuStopped = false;
+  /** The CPU roles left running by the stop (the chat on the small model), as a key. */
+  private cpuKeep = "";
   private localHeld = false;
   /** What a scheduled reload will load, and how to cancel it. */
   private pending: string[] = [];
@@ -311,9 +323,11 @@ export class LightProfile {
   /** Holds the CPU models and the local work as the settings say (each only when it changes). */
   private async applyHolds(s: LightProfileSettings): Promise<void> {
     const stopCpu = !s.keepCpuPool;
-    if (stopCpu !== this.cpuStopped && this.d.actions.stopCpu) {
-      const roles = await this.d.actions.stopCpu(stopCpu).catch(() => []);
+    const keep = stopCpu && s.chatOnCpu ? [...CHAT_ROLES] : [];
+    if ((stopCpu !== this.cpuStopped || keep.join() !== this.cpuKeep) && this.d.actions.stopCpu) {
+      const roles = await this.d.actions.stopCpu(stopCpu, keep).catch(() => []);
       this.cpuStopped = stopCpu;
+      this.cpuKeep = keep.join();
       this.cpuFreed = stopCpu ? [...new Set([...this.cpuFreed, ...roles])] : [];
     }
     if (s.pauseInbox !== this.localHeld && this.d.actions.holdLocal) {
@@ -334,6 +348,7 @@ export class LightProfile {
     if (this.cpuStopped) await this.d.actions.stopCpu?.(false).catch(() => []);
     if (this.localHeld) this.d.actions.holdLocal?.(false);
     this.cpuStopped = false;
+    this.cpuKeep = "";
     this.localHeld = false;
     this.cpuFreed = [];
     const names = this.unloaded;
@@ -373,6 +388,11 @@ export class LightProfile {
     return this.state.heavy && !this.d.settings().keepCpuPool ? this.state.apps : [];
   }
 
+  /** @returns The programs that send chat to the small CPU model (empty when light or when the setting is off). */
+  chatsOnCpu(): string[] {
+    return this.state.heavy && this.d.settings().chatOnCpu ? this.state.apps : [];
+  }
+
   /** @returns The programs that hold the task inbox's local runs (empty when light or when the setting is off). */
   pausesInbox(): string[] {
     return this.state.heavy && this.d.settings().pauseInbox ? this.state.apps : [];
@@ -386,6 +406,7 @@ export class LightProfile {
       apps: this.state.apps,
       unloaded: this.unloaded,
       freed: [...this.unloaded, ...this.cpuFreed],
+      chatOnCpu: this.chatsOnCpu().length > 0,
       waits: this.state.heavy ? [...(this.localHeld ? (["local-work"] as const) : []), ...(this.cpuStopped ? (["cpu-models"] as const) : [])] : [],
       ...(this.reloadAt ? { reloadAt: this.reloadAt } : {}),
       ...(!this.state.heavy && this.back && (this.d.now ?? Date.now)() - this.back.at < BACK_SHOW_MS ? { back: this.back } : {}),

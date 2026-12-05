@@ -6,8 +6,8 @@ import { modelsBackLine, type ModelsBack } from "./models-back";
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 type Rule = "light" | "ignore";
-interface Settings { enabled: boolean; unloadGpu: boolean; keepCpuPool: boolean; pauseInbox: boolean; reloadWhenDone: boolean; programs: Record<string, Rule> }
-interface Info { on: boolean; enabled: boolean; apps: string[]; unloaded: string[]; freed?: string[]; waits?: Array<"local-work" | "cpu-models">; reloadAt?: number; back?: ModelsBack; settings: Settings }
+interface Settings { enabled: boolean; unloadGpu: boolean; keepCpuPool: boolean; pauseInbox: boolean; reloadWhenDone: boolean; chatOnCpu: boolean; programs: Record<string, Rule> }
+interface Info { on: boolean; enabled: boolean; apps: string[]; unloaded: string[]; chatOnCpu?: boolean; freed?: string[]; waits?: Array<"local-work" | "cpu-models">; reloadAt?: number; back?: ModelsBack; settings: Settings }
 
 /**
  * The status line of the light profile ("Light profile: on (Slay the Spire 2)"), also shown on the phone.
@@ -27,11 +27,12 @@ export function lightLine(p: Pick<Info, "on" | "enabled" | "apps">): string {
  * @param now - The time now (ms), for the minute before the chat model returns.
  * @returns The line, or an empty string when nothing was freed and nothing waits.
  */
-export function lightDetail(p: Pick<Info, "on" | "unloaded" | "freed" | "waits" | "reloadAt" | "back">, now = Date.now()): string {
+export function lightDetail(p: Pick<Info, "on" | "unloaded" | "chatOnCpu" | "freed" | "waits" | "reloadAt" | "back">, now = Date.now()): string {
   const freed = p.freed ?? p.unloaded;
   const waits = [...(p.waits?.includes("local-work") ? [L("משימות ויצירות מקומיות", "local tasks and media jobs")] : []), ...(p.waits?.includes("cpu-models") ? [L("המודלים הקטנים על המעבד", "the small CPU models")] : [])];
   const parts = [
     freed.length ? L(`שוחררו: ${freed.join(", ")}`, `Freed: ${freed.join(", ")}`) : "",
+    p.on && p.chatOnCpu ? L("הצ'אט עונה במודל הקטן על המעבד", "Chat answers on the small CPU model") : "",
     p.on && waits.length ? L(`ממתינים: ${waits.join(", ")} (משימות בענן ממשיכות)`, `Waiting: ${waits.join(", ")} (cloud tasks go on)`) : "",
     !p.on && p.reloadAt && p.reloadAt > now ? L("מודל הצ'אט חוזר בעוד דקה", "The chat model comes back in a minute") : "",
     !p.on && p.back ? modelsBackLine(p.back, getLocale() === "he") : "",
@@ -82,6 +83,7 @@ export function LightProfileSection() {
       <p className="muted small">{L("מצב משחק מלא: משחק או תוכנה במסך מלא מפעילים אותו; הוא נגמר דקה אחרי שהמחשב שקט, ורק אז, אחרי עוד דקה, מודל הצ'אט חוזר.", "Full game mode: a game or a full-screen program turns it on; it ends a minute after the computer is quiet, and a minute later the chat model comes back.")}</p>
       {flag("unloadGpu", "לשחרר את המודלים מכרטיס המסך", "Unload the models from the graphics card")}
       {flag("keepCpuPool", "להשאיר את המודלים הקטנים על המעבד פועלים (כבוי: הם נפרקים וכלום לא רץ עליהם)", "Keep the small models on the processor running (off: they are unloaded and nothing runs on them)")}
+      {flag("chatOnCpu", "בזמן המשחק, הצ'אט עונה במודל הקטן על המעבד (נשאר טעון) ולא טוען את המודל הגדול", "While it is on, chat answers on the small CPU model (kept loaded), not the big one")}
       {flag("pauseInbox", "להשהות עבודה מקומית (משימות עצמיות, מודל מקומי, תמונות ווידאו); משימות בענן ממשיכות", "Pause local work (self-work, local-model tasks, pictures and video); cloud tasks go on")}
       {flag("reloadWhenDone", "לטעון את מודל הצ'אט חזרה דקה אחרי שהמשחק נסגר", "Load the chat model back a minute after the game closes")}
       <h3>{L("תוכנות", "Programs")}</h3>

@@ -818,6 +818,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     gateRestore = services.conversations.restoreGatePlans().catch(() => undefined);
     // Started with the gate on: its model loads in the background (only while it is on).
     services.conversations.gate.warm();
+    // While the light profile is on, chat goes to the small model (conversations.ts `gateRoute`).
+    services.conversations.chatOnCpu = () => (services.lightProfile?.chatsOnCpu().length ?? 0) > 0;
   }
   const watchdog = buildWatchdog({
     paths,

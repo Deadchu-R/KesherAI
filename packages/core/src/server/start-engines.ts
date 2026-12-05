@@ -12,6 +12,7 @@ import type { KesherConfig } from "../config.js";
 import type { FaultLog } from "../fault-log.js";
 import type { GpuGuard } from "../gpu-guard.js";
 import type { LlamaEngine } from "../llamacpp.js";
+import type { CpuRole } from "../cpu-pool.js";
 import { GameWatch } from "../game-watch.js";
 import { GpuReader } from "../gpu-watch.js";
 import { LightProfile, readFullscreen } from "../heavy-app.js";
@@ -41,7 +42,7 @@ export function startEngines(p: { app: FastifyInstance; services: KesherServices
       // After the game only the main chat model comes back by itself; the others load when something asks.
       reloadGpu: (names) => guard.reloadNamed(names.filter((n) => n === "chat model")),
       // The full game mode: the CPU models off and no job on them; all new local work waits (media jobs, local tasks).
-      stopCpu: async (on) => (await services.cpuModels?.pool.setStopped(on)) ?? [],
+      stopCpu: async (on, keep) => (await services.cpuModels?.pool.setStopped(on, (keep ?? []) as CpuRole[])) ?? [],
       holdLocal: (on) => guard.holdForGame(on),
     },
     look: async () => {

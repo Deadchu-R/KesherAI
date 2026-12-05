@@ -104,6 +104,8 @@ export interface PoolStatus {
   throttle: "none" | "half" | "pause";
   /** The full game mode: every model is unloaded and no job runs until the game ends. */
   stopped: boolean;
+  /** The roles that still work while `stopped` (the light profile's "chat on the small model"); empty otherwise. */
+  keep: CpuRole[];
 }
 
 interface Loaded {
@@ -135,6 +137,8 @@ export class CpuPool {
   private pressure: "none" | "half" | "pause" = "none";
   /** The full game mode: nothing loaded, nothing runs. */
   private stopped = false;
+  /** The roles the full game mode leaves running (see {@link setStopped}). */
+  private keep = new Set<CpuRole>();
   private readonly tps = new Map<CpuRole, number>();
   private readonly known = new Map<CpuRole, RoleSpec>();
 
@@ -159,9 +163,14 @@ export class CpuPool {
     return cap && cap > 0 ? Math.max(1, Math.min(cap, n)) : n;
   }
 
-  /** Whether no job may start now (the full game mode, or the processor at its limit). */
+  /** Whether no job may start now (the processor at its limit). */
   private get blocked(): boolean {
-    return this.stopped || this.pressure === "pause";
+    return this.pressure === "pause";
+  }
+
+  /** Whether the full game mode holds this role's jobs and keeps its model unloaded. */
+  private heldByGame(role: CpuRole): boolean {
+    return this.stopped && !this.keep.has(role);
   }
 
   /** Unloads idle models whose thread count no longer fits (they load again with the new count). */
@@ -187,16 +196,20 @@ export class CpuPool {
    * The full game mode: every model is unloaded (a running job's model when it ends) and no job starts until it is off.
    *
    * @param on - True while a game runs and the light profile frees the CPU models.
+   * @param keep - Roles that go on working while it is on (the chat on the small model); called again it changes them.
    * @returns The roles that were unloaded now.
    */
-  async setStopped(on: boolean): Promise<CpuRole[]> {
-    if (on === this.stopped) return [];
+  async setStopped(on: boolean, keep: readonly CpuRole[] = []): Promise<CpuRole[]> {
+    const same = keep.length === this.keep.size && keep.every((r) => this.keep.has(r));
+    if (on === this.stopped && (!on || same)) return [];
     this.stopped = on;
+    this.keep = new Set(on ? keep : []);
     if (!on) {
       this.pump();
       return [];
     }
-    const idle = [...this.loaded].filter(([, l]) => !l.busy).map(([r]) => r);
+    this.pump();
+    const idle = [...this.loaded].filter(([r, l]) => !l.busy && !this.keep.has(r)).map(([r]) => r);
     await Promise.all(idle.map((r) => this.release(r, "game mode")));
     return idle;
   }
@@ -262,7 +275,7 @@ export class CpuPool {
       l.lastUsed = now();
       if (this.loaded.get(role) === l) this.scheduleIdle(role, l);
       // The full game mode started while it ran: its model goes now.
-      if (this.stopped && this.loaded.get(role) === l && !l.busy) void this.release(role, "game mode");
+      if (this.heldByGame(role) && this.loaded.get(role) === l && !l.busy) void this.release(role, "game mode");
       this.pump();
     }
   }
@@ -287,6 +300,7 @@ export class CpuPool {
     for (const w of [...this.queue]) {
       if (this.running >= this.max()) break;
       if (this.playing && !INTERACTIVE.has(w.role)) continue;
+      if (this.heldByGame(w.role)) continue;
       let l = this.loaded.get(w.role);
       // The role's model changed (another translator file): the old one goes once it is idle.
       if (l && l.spec.file !== w.spec.file) {
@@ -430,7 +444,7 @@ export class CpuPool {
         queued: this.queue.filter((w) => w.role === role).length,
       };
     });
-    return { roles, running: this.running, maxGenerating: this.max(), ramUsedMb: Math.round(this.ramUsed()), ramBudgetMb: this.d.settings().ramBudgetMb, threadsBudget: this.threadsBudget, playing: this.playing, throttle: this.pressure, stopped: this.stopped };
+    return { roles, running: this.running, maxGenerating: this.max(), ramUsedMb: Math.round(this.ramUsed()), ramBudgetMb: this.d.settings().ramBudgetMb, threadsBudget: this.threadsBudget, playing: this.playing, throttle: this.pressure, stopped: this.stopped, keep: [...this.keep] };
   }
 
   /**

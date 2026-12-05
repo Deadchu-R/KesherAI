@@ -480,6 +480,8 @@ export class ConversationManager {
 
   /** The chat gate (gate/chat-gate.ts), set by the server once the CPU pool is up; it acts only while `gate.on`. */
   gate?: ChatGate;
+  /** True while the light profile sends chat to the small CPU model (set by the server; see {@link gateRoute}). */
+  chatOnCpu?: () => boolean;
   /** Chats whose next message goes to the big model whatever the gate thinks ("answer with the big model"). */
   private readonly bigNext = new Set<string>();
 
@@ -1690,7 +1692,9 @@ export class ConversationManager {
     const g = this.gate;
     const session = this.sessions.get(id);
     // A chat in gate mode (its own `gate` flag, the picker's "Fast (CPU) · routes") uses the gate whatever `gate.on` says.
-    const force = !!this.deps.library.summary(id)?.gate;
+    // The light profile (a game runs, the big model is unloaded) sends a chat on a local model to the small CPU model too.
+    const light = !!this.chatOnCpu?.() && (await this.auto.models().catch(() => [])).find((r) => r.id === session?.modelId)?.where === "local";
+    const force = !!this.deps.library.summary(id)?.gate || light;
     if (!g?.on(force) || !session) return undefined;
     const kind = this.deps.library.summary(id)?.kind ?? "chat";
     if (kind !== "chat" || this.guestTurns.has(id)) {
@@ -1708,6 +1712,12 @@ export class ConversationManager {
     if (big || session.messages.at(-1)?.images?.length) {
       g.note("big", text.length, big ? "asked for big" : "picture");
       return forBig();
+    }
+    if (light) {
+      // No sorting and no big model (it would load back into the game's card): the small model answers with the light tools.
+      g.note("quick", text.length, undefined, 0);
+      const t = g.quickTurn(session.toolNames(), true);
+      return t ? { gate: t } : forBig();
     }
     const d = await g.decide(text, signal, force, session.toolNames().includes("flight_prices") || session.toolNames().includes("travel_search_flights"));
     if (d.route === "quick") {

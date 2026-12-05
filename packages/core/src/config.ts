@@ -553,6 +553,8 @@ export const KesherConfigSchema = z.object({
       keepCpuPool: z.boolean().default(false),
       pauseInbox: z.boolean().default(true),
       reloadWhenDone: z.boolean().default(true),
+      /** On heavy: chat goes to the small CPU model, which stays loaded (heavy-app.ts `chatOnCpu`). */
+      chatOnCpu: z.boolean().default(true),
       /** Which defaults these were migrated to (heavy-app.ts `migrateGameMode`); undefined = not yet. */
       v: z.number().int().optional(),
       programs: z.record(z.string().max(120), z.enum(["light", "ignore"])).default({}),

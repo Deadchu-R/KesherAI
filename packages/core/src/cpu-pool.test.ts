@@ -227,3 +227,25 @@ test("the full game mode: every model is unloaded, a running job's model when it
   await later;
   assert.equal(ran, true);
 });
+
+test("the full game mode with `keep`: the kept role still runs and stays loaded, the others are held; changing keep applies at once", async () => {
+  const { pool, e } = makePool();
+  await pool.run("watchdog", async () => undefined);
+  await pool.run("chat", async () => undefined);
+  const freed = await pool.setStopped(true, ["chat", "gate"]);
+  assert.deepEqual(freed, ["watchdog"], "only the roles that are not kept are unloaded");
+  assert.deepEqual(pool.status().keep.sort(), ["chat", "gate"]);
+  assert.equal(await pool.run("chat", async () => "answer"), "answer", "the kept role still works");
+  assert.ok(!e.calls.includes("unload chat"), "and its model stays loaded");
+  let held = false;
+  const other = pool.run("translator", async () => void (held = true));
+  await flush();
+  assert.equal(held, false, "the others wait");
+  // Changed while stopped: the chat role is no longer kept, the waiting one is still held.
+  assert.deepEqual(await pool.setStopped(true, []), ["chat"]);
+  assert.deepEqual(await pool.setStopped(true, []), [], "the same call twice is nothing");
+  await pool.setStopped(false);
+  await other;
+  assert.equal(held, true);
+  assert.deepEqual(pool.status().keep, []);
+});

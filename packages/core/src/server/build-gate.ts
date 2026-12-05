@@ -56,7 +56,8 @@ export function buildGate(p: {
     store: new GateStore(p.scheduledFile),
     paused: () => {
       const st = p.cpu.pool.status();
-      return st.stopped || st.throttle === "pause";
+      // The full game mode holds it unless the light profile keeps the chat on the small model.
+      return (st.stopped && !st.keep.includes("gate")) || st.throttle === "pause";
     },
     // The role it runs on (the chat role's copy when it is the same file): loaded, busy, or not loaded yet.
     modelState: async () => {

@@ -199,3 +199,38 @@ test("after the game: \"the models are back\" once the chat model loaded back, g
   await quick.tick(); await quick.tick();
   assert.equal(quick.status().back, undefined);
 });
+
+test("chat on the small CPU model: the stop keeps the chat roles, follows the setting, and the status says so", async () => {
+  let s: LightProfileSettings = { ...LIGHT_DEFAULTS };
+  const stops: string[] = [];
+  const lp = new LightProfile({
+    settings: () => s,
+    look: async () => ({ games: ["G"] }),
+    actions: {
+      unloadGpu: async () => [],
+      reloadGpu: async () => undefined,
+      stopCpu: async (on, keep) => (stops.push(`${on}:${(keep ?? []).join("+")}`), []),
+    },
+  });
+  assert.deepEqual(lp.chatsOnCpu(), [], "not while the computer is free");
+  await lp.tick();
+  const st = await lp.tick();
+  assert.equal(st.chatOnCpu, true);
+  assert.deepEqual(lp.chatsOnCpu(), ["G"]);
+  assert.deepEqual(stops, ["true:chat+gate"]);
+  // Turned off during the game: the pool is stopped for every role.
+  s = { ...s, chatOnCpu: false };
+  assert.equal((await lp.tick()).chatOnCpu, false);
+  assert.deepEqual(stops, ["true:chat+gate", "true:"]);
+  // The CPU pool kept running anyway: nothing to stop or keep.
+  s = { ...s, chatOnCpu: true, keepCpuPool: true };
+  await lp.tick();
+  assert.deepEqual(stops.at(-1), "false:", "the pool is let go; chat still goes to the small model");
+  assert.deepEqual(lp.chatsOnCpu(), ["G"]);
+});
+
+test("the setting merges as a boolean and defaults on", () => {
+  assert.equal(LIGHT_DEFAULTS.chatOnCpu, true);
+  assert.equal(mergeLightSettings(LIGHT_DEFAULTS, { chatOnCpu: false }).chatOnCpu, false);
+  assert.equal(mergeLightSettings(LIGHT_DEFAULTS, { chatOnCpu: "no" }).chatOnCpu, true);
+});
