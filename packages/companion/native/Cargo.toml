@@ -1,0 +1,23 @@
+[package]
+name = "kesher-tray"
+version = "0.1.0"
+description = "Kesher Companion native tray icon and quick-chat hotkey"
+license = "Apache-2.0"
+publish = false
+edition = "2024"
+
+[dependencies]
+global-hotkey = "0.11.0"
+notify-rust = "4.19.0"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+tao = "0.38.0"
+tray-icon = "0.28.0"
+
+# Small and lean: the tray runs all day.
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
