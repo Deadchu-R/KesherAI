@@ -275,7 +275,7 @@ fn parse_file_name(v: &[u8]) -> Option<FileName> {
     let chars = *v.get(0x40)? as usize;
     let namespace = *v.get(0x41)?;
     let raw = v.get(0x42..0x42 + chars * 2)?;
-    let units: Vec<u16> = raw.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+    let units: Vec<u16> = raw.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
     debug_assert!(matches!(namespace, NS_POSIX | NS_WIN32 | NS_DOS | 3));
     Some(FileName { parent, name: String::from_utf16_lossy(&units), namespace })
 }

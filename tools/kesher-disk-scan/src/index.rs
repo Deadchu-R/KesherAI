@@ -145,7 +145,8 @@ impl Table {
         self.size.get(no as usize).copied().unwrap_or(0)
     }
 
-    /// Whether the record is a folder.
+    /// Whether the record is a folder (used by the tests).
+    #[cfg(test)]
     pub fn is_dir(&self, no: u32) -> bool {
         self.flags.get(no as usize).is_some_and(|f| f & DIR != 0)
     }

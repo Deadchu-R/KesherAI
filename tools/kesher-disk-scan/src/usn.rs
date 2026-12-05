@@ -62,7 +62,7 @@ pub fn parse_record(b: &[u8]) -> Option<Change> {
     };
     let (len, off) = (u16_at(b, nl)? as usize, u16_at(b, no)? as usize);
     let raw = b.get(off..off + len)?;
-    let units: Vec<u16> = raw.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+    let units: Vec<u16> = raw.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
     Some(Change {
         file_ref: u64_at(b, fr)?,
         record: crate::mft::record_of(u64_at(b, fr)?),
