@@ -89,7 +89,7 @@ export const GLYPHS: Record<string, string[]> = {
 /** Emoji and signs used across the app, and the drawing that stands for each. */
 const FROM_TEXT: Record<string, string> = {
   "+": "plus", "＋": "plus", "</>": "code", "▦": "grid", "⚙": "gear", "⚙️": "gear", "🔗": "link", "🎮": "gamepad", "🕹": "joystick", "🧠": "layers",
-  "📁": "folder", "💬": "chat", "🎨": "palette", "✏": "pencil", "✏️": "pencil", "✎": "pencil", "🤖": "bot", "🛡": "shield", "🛡️": "shield", "🗑": "trash", "🗑️": "trash",
+  "📁": "folder", "💬": "chat", "🎨": "palette", "✏": "pencil", "✏️": "pencil", "✎": "pencil", "🤖": "bot", "🛡": "shield", "🛟": "shield", "🛡️": "shield", "🗑": "trash", "🗑️": "trash",
   "🖥": "monitor", "🖥️": "monitor", "📎": "paperclip", "🌐": "globe", "🧭": "compass", "✈": "plane", "✈️": "plane", "⬇": "download", "⟳": "refresh", "↻": "refresh", "🧩": "nodes", "🖍": "crayon", "🔬": "microscope",
   "🔧": "wrench", "🔔": "bell", "🔌": "plug", "📷": "camera", "📱": "phone", "📲": "phone", "📦": "box", "📜": "scroll", "📚": "book", "📋": "clipboard", "📄": "page", "📝": "page", "📑": "chart", "🔍": "microscope",
   "🏢": "building", "🌙": "moon", "⭐": "star", "✨": "sparkle", "✦": "sparkle", "✕": "close", "✅": "check", "☁": "cloud", "☁️": "cloud", "◐": "half", "▶": "play", "⇄": "swap", "⌨": "keyboard", "⑂": "branch", "🔊": "speaker", "■": "stop", "⌨️": "keyboard",
