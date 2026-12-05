@@ -5,7 +5,8 @@
  *   1. The custom property tokens for dark mode — the four surface tiers plus the
  *      text, accent and status colours, all defined as CSS custom properties.
  *   2. The Hebrew/English font pairing — Heebo (one family for both scripts) for UI
- *      text, IBM Plex Mono for code, paths, times and telemetry.
+ *      text with Inter as the Latin fallback, JetBrains Mono for code, paths, times
+ *      and telemetry (IBM Plex Mono, then the platform mono, behind it).
  *   3. The direction provider — `dir` on `<html>` (Hebrew → rtl, English → ltr) is
  *      the single source of truth; everything mirrors off it through CSS logical
  *      properties, so one toggle flips every margin, padding, icon and drawer with
@@ -16,9 +17,10 @@
  * shadow. Text sits on them in three weights (text → text-2 → muted); nothing lighter
  * than 85% alpha goes on the top tier (WCAG 1.4.3).
  *
- * These tokens match styles.css `:root` exactly (that file applies them today);
- * dark-mode.css is the canonical definition, kept identical so loading it is a no-op
- * until it replaces them.
+ * These tokens start from styles.css `:root` (that file applies them today); where
+ * the two differ, this file is ahead — its text and accent colours are tuned to
+ * clear WCAG AAA (7:1) on all four tiers, and styles.css picks them up when the
+ * tokens are adopted here.
  */
 
 :root {
@@ -41,43 +43,46 @@
   --border: rgb(255 255 255 / 0.07);
   --border-strong: rgb(255 255 255 / 0.12);
 
-  /* Text, in three weights for the three tiers of importance. */
+  /* Text, in three weights for the three tiers of importance. Every text token
+     clears WCAG AAA (7:1) on all four surface tiers — --muted is the tightest
+     call and still sits at 7.03:1 on --raised, the lightest tier. */
   --text: #ededee;
-  --text-2: #c9c9cf;
-  --muted: #94949c;
+  --text-2: #d4d4da;
+  --muted: #b4b4bc;
 
   /* Accent (links, primary buttons, selected) and the running/live marker. */
-  --accent: #8f9cf0;
-  --warn: #e9b44c;
-  --ok: #4fd1a0;
-  --danger: #e5484d;
+  --accent: #adb6f8;
+  --warn: #f0c36a;
+  --ok: #5fdfb4;
+  --danger: #f9a6ab;
 
-  /* Brand and live, plus the 12%-alpha washes the status pills sit on. */
-  --brand: #5e6ad2;
+  /* Brand and live, plus the 12%-alpha washes the status pills sit on. Text sits on
+     the washes, so the AAA ratios above are what counts there, not the wash colour. */
+  --brand: #aab3f5;
   --brand-2: #7c86e0;
   --live: #45d59a;
   --ok-bg: rgb(69 213 154 / 0.12);
-  --warn-bg: rgb(233 180 76 / 0.12);
-  --danger-bg: rgb(229 72 77 / 0.12);
+  --warn-bg: rgb(240 195 106 / 0.12);
+  --danger-bg: rgb(249 166 171 / 0.12);
 
   /* --- The Hebrew/English font pairing ---
      Heebo carries both Hebrew and Latin in one family: its Hebrew and Latin cuts are
      designed together, so the line-height, weight and metrics match across a locale
-     switch instead of the page reflowing. Rubik (also dual-script) is the first
-     fallback, then the system stack. */
-  font-family: Heebo, Rubik, system-ui, sans-serif;
+     switch instead of the page reflowing. Inter (also dual-script, Latin-first) is
+     the next fallback, then the system stack. */
+  font-family: Heebo, Inter, system-ui, sans-serif;
 }
 
-/* --- Code, paths, times and telemetry: IBM Plex Mono, always LTR ---
-   LTR text reads correctly inside an RTL line, but an RTL base direction reorders the
-   characters of a code fragment. `direction: ltr` + `unicode-bidi: isolate` pins the
-   reading order and keeps the fragment from bleeding into the surrounding text. */
+/* --- Code, paths, times and telemetry: JetBrains Mono, always LTR ---
+LTR text reads correctly inside an RTL line, but an RTL base direction reorders the
+characters of a code fragment. `direction: ltr` + `unicode-bidi: isolate` pins the
+reading order and keeps the fragment from bleeding into the surrounding text. */
 code,
 pre,
 .mono,
 kbd,
 samp {
-  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-family: "JetBrains Mono", "IBM Plex Mono", ui-monospace, monospace;
   direction: ltr;
   unicode-bidi: isolate;
 }
