@@ -9,7 +9,7 @@ import { createReadStream, existsSync } from "node:fs";
 import { basename, dirname, join, resolve as resolvePath, sep as pathSep } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { AgentEvent, ConversationKind, PermissionMode, Project, Teammate, ThinkingLevel } from "@kesher/shared";
-import { THINKING_LEVELS } from "@kesher/shared";
+import { NumberMatchStore, phoneView, THINKING_LEVELS } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { startSSE } from "../sse.js";
 import { assertFolder, NoModelError } from "../conversations.js";
@@ -22,6 +22,8 @@ import { join as joinPath } from "node:path";
 import { conversationHtml, conversationMarkdown, exportFileName } from "../chat-export.js";
 import { assertWritableFolder } from "../library.js";
 import { isLocalRequest } from "../auth.js";
+import { ASK_CODE_MS } from "../ask-note.js";
+import { askRisk } from "../notify.js";
 import { DEFAULT_TOOL_CAP } from "@kesher/agent";
 import { blockingChats, InstallWhenFree, type FreeState } from "../install-when-free.js";
 import { unityCompilingCount } from "../unity-fast.js";
@@ -624,13 +626,44 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     return { ok: true };
   });
 
-  app.post<{ Params: { id: string; requestId: string }; Body: { decision?: "allow" | "always" | "deny"; feedback?: string; scope?: "conversation" | "model" | "everywhere"; minutes?: number; command?: string; grant?: GrantChoice } }>(
+  // Number match for high-risk asks (shared number-match.ts): the PC shows a code, the phone picks it before Approve works.
+  const numberMatch = new NumberMatchStore();
+  /** The conversation's waiting ask that needs a number match, or undefined (setting off, not high risk, or not waiting). */
+  const matchAsk = (events: readonly AgentEvent[], requestId: string) => {
+    if (!s.config.numberMatch) return undefined;
+    const ev = events.find((e) => e.type === "approval_request" && e.requestId === requestId);
+    if (!ev || ev.type !== "approval_request" || !askRisk(ev)) return undefined;
+    return events.some((e) => e.type === "approval_result" && e.requestId === requestId) ? undefined : ev;
+  };
+  app.get<{ Params: { id: string; requestId: string } }>("/api/conversations/:id/approvals/:requestId/match", async (req, reply) => {
+    const opened = await s.conversations.open(req.params.id);
+    if (!opened) return reply.code(404).send({ error: "Conversation not found" });
+    if (!matchAsk(opened.session.events, req.params.requestId)) return { required: false };
+    const v = numberMatch.issue(req.params.requestId, ASK_CODE_MS);
+    if (!v) return { required: true, spent: true };
+    // The code goes only to a request from this computer; the phone gets the numbers to choose from.
+    return isLocalRequest(req) ? { required: true, ...v } : { required: true, ...phoneView(v) };
+  });
+
+  app.post<{ Params: { id: string; requestId: string }; Body: { decision?: "allow" | "always" | "deny"; match?: string; feedback?: string; scope?: "conversation" | "model" | "everywhere"; minutes?: number; command?: string; grant?: GrantChoice } }>(
     "/api/conversations/:id/approvals/:requestId",
     async (req, reply) => {
       const opened = await s.conversations.open(req.params.id);
       let d = req.body?.decision;
       if (!opened) return reply.code(404).send({ error: "Conversation not found" });
       if (d !== "allow" && d !== "always" && d !== "deny") return reply.code(400).send({ error: "decision must be allow, always or deny" });
+      // A high-risk ask from another device (the phone) needs the matching number first: a wrong one is a Deny, logged.
+      if (d !== "deny" && !isLocalRequest(req) && matchAsk(opened.session.events, req.params.requestId)) {
+        const picked = req.body.match;
+        if (typeof picked !== "string" || !picked) return reply.code(428).send({ error: "Pick the number shown on the computer first.", needsMatch: true });
+        const r = numberMatch.check(req.params.requestId, picked);
+        if (r === "wrong") {
+          app.log.warn({ conversationId: req.params.id, requestId: req.params.requestId }, "number match: wrong pick, ask denied");
+          opened.session.approve(req.params.requestId, "deny", "Wrong number picked on the phone");
+          return reply.code(403).send({ error: "Wrong number: the ask was denied.", denied: true });
+        }
+        if (r !== "ok") return reply.code(409).send({ error: "That code is no longer valid.", match: r });
+      }
       // The card's "This time / For this chat / For 1 hour / Until I revoke" (approval-grants.ts): one grant for the
       // tool and where it acts, a helper's kept apart and stricter, never for an always-ask step. The session itself
       // is answered "allow", so the grant ends when its rule ends or is revoked (the session keeps no copy).
@@ -1102,13 +1135,17 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     activeModels: s.config.activeModels,
     syncFolder: s.config.syncFolder ?? null,
     remote: { enabled: s.config.remote.enabled, keepAwake: s.config.remote.keepAwake },
+    numberMatch: s.config.numberMatch,
   }));
 
   /** Cloud folders found on this computer (OneDrive, Google Drive, Dropbox, iCloud), to back up to with one click. */
   app.get("/api/sync/suggestions", async () => cloudFolders());
 
-  app.put<{ Body: { activeModels?: Record<string, string>; syncFolder?: string | null; remote?: { enabled?: boolean; keepAwake?: boolean } } }>("/api/settings", async (req, reply) => {
+  app.put<{ Body: { activeModels?: Record<string, string>; syncFolder?: string | null; remote?: { enabled?: boolean; keepAwake?: boolean }; numberMatch?: boolean } }>("/api/settings", async (req, reply) => {
     const b = req.body ?? {};
+    // Turning the check off is a security choice: only on this computer (a stolen phone must not be able to).
+    if (b.numberMatch !== undefined && !isLocalRequest(req)) return reply.code(403).send({ error: "The number match can only be changed on this computer." });
+    if (typeof b.numberMatch === "boolean") s.config.numberMatch = b.numberMatch;
     if (b.remote && !isLocalRequest(req)) return reply.code(403).send({ error: "Remote access can only be changed on this computer." });
     let firewall: FirewallResult | undefined;
     if (typeof b.remote?.enabled === "boolean") {

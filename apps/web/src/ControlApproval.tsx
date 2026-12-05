@@ -3,6 +3,7 @@ import type { AgentEvent } from "@kesher/shared";
 import { api, withToken } from "./api";
 import { getLocale, he$, t } from "./i18n";
 import { helperAskerName } from "./Helpers";
+import { useNumberMatch } from "./chat/NumberMatch";
 import { allowLabel, GrantPicker, type GrantChoice } from "./GrantChoice";
 import "./control-card.css";
 
@@ -120,6 +121,7 @@ export function ControlApproval({ convId, ev, pending, result }: { convId: strin
   // How long "Allow" holds (approval-grants.ts): this time, this chat, 1 hour, or until revoked.
   const [grant, setGrant] = useState<GrantChoice>("once");
   const left = useLeft(c.expiresAt);
+  const nm = useNumberMatch(convId, ev.requestId, pending);
   // While the card waits on a screen that is in front, the computer is told so: no phone notification for it then.
   useEffect(() => {
     if (!pending) return;
@@ -130,7 +132,7 @@ export function ControlApproval({ convId, ev, pending, result }: { convId: strin
   }, [pending, convId]);
   const decide = async (decision: "allow" | "deny", choice: GrantChoice = "once") => {
     setBusy(true);
-    await api(`/api/conversations/${convId}/approvals/${ev.requestId}`, { method: "POST", body: { decision, ...(decision === "allow" && choice !== "once" ? { grant: choice } : {}), ...(note ? { feedback: note } : {}) } }).catch(() => undefined);
+    await api(`/api/conversations/${convId}/approvals/${ev.requestId}`, { method: "POST", body: { decision, ...(decision === "allow" ? nm.body : {}), ...(decision === "allow" && choice !== "once" ? { grant: choice } : {}), ...(note ? { feedback: note } : {}) } }).catch(nm.fail);
     setBusy(false);
   };
   const stopAll = async () => {
@@ -184,8 +186,9 @@ export function ControlApproval({ convId, ev, pending, result }: { convId: strin
       {/* The reviewer's own words (a model's text, in whatever language it answered). */}
       {c.why.includes("review") && reviewerSaid(ev.reason) && <p className="muted small" dir="auto">{L("הבודק:", "Reviewer:")} <bdi>{reviewerSaid(ev.reason)}</bdi></p>}
       <input placeholder={t("noteForAgent")} value={note} onChange={(e) => setNote(e.target.value)} aria-label={t("noteForAgent")} />
+      {nm.panel}
       <div className="cc-buttons">
-        <button type="button" className="primary" disabled={busy} onClick={() => void decide("allow", canAlways ? grant : "once")}>{canAlways ? allowLabel(grant) : L("אשר פעם אחת", "Allow once")}</button>
+        <button type="button" className="primary" disabled={busy || nm.blocked} onClick={() => void decide("allow", canAlways ? grant : "once")}>{canAlways ? allowLabel(grant) : L("אשר פעם אחת", "Allow once")}</button>
         {/* Only there (this site or app): this time, this chat, 1 hour, or until revoked in Settings › Approvals. */}
         {canAlways && <GrantPicker value={grant} onChange={setGrant} helper={!!ev.helper} where={c.kind === "browser" ? L(`ב-${where}`, `on ${where}`) : L(`ב-${where}`, `in ${where}`)} />}
         <button type="button" disabled={busy} onClick={() => void decide("deny")}>{t("deny")}</button>

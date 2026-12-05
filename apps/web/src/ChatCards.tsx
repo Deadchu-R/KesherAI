@@ -18,6 +18,7 @@ import { helperAskerName } from "./Helpers";
 import { SceneDiffCard } from "./SceneDiffCard";
 import { ScheduleConfirmCard } from "./chat/ScheduleConfirmCard";
 import { parseSchedulePreview } from "./schedule-confirm";
+import { useNumberMatch } from "./chat/NumberMatch";
 
 /*
  * The cards a chat shows between messages: a tool the model ran (with its
@@ -303,12 +304,13 @@ export function ApprovalCard({ convId, ev, pending, result }: { convId: string; 
   const firstCmd = ev.name === "run_command" && typeof ev.input.command === "string" ? ev.input.command.trim() : "";
   const [onlyCmd, setOnlyCmd] = useState(!!firstCmd);
   const [prefix, setPrefix] = useState(() => firstCmd.split(/\s+/).slice(0, firstCmd.split(/\s+/).length > 2 ? 2 : 3).join(" ").split(/[;&|]/)[0]!.trim());
+  const nm = useNumberMatch(convId, ev.requestId, pending);
   const decide = async (decision: "allow" | "always" | "deny", scope?: "conversation" | "model" | "everywhere", choice?: GrantChoice) => {
     setBusy(true);
     const onlyThis = firstCmd && onlyCmd && prefix.trim() ? { command: prefix.trim() } : {};
     const always = decision === "always" ? { ...(minutes > 0 ? { minutes } : {}), ...onlyThis } : {};
     const granted = decision === "allow" && choice && choice !== "once" ? { grant: choice, ...onlyThis } : {};
-    await api(`/api/conversations/${convId}/approvals/${ev.requestId}`, { method: "POST", body: { decision, ...(scope ? { scope } : {}), ...always, ...granted, ...(note ? { feedback: note } : {}) } }).catch(() => undefined);
+    await api(`/api/conversations/${convId}/approvals/${ev.requestId}`, { method: "POST", body: { decision, ...(decision === "deny" ? {} : nm.body), ...(scope ? { scope } : {}), ...always, ...granted, ...(note ? { feedback: note } : {}) } }).catch(nm.fail);
     setBusy(false);
   };
   if (!pending) {
@@ -378,12 +380,13 @@ export function ApprovalCard({ convId, ev, pending, result }: { convId: string; 
         </p>
       )}
       <input placeholder={t("noteForAgent")} value={note} onChange={(e) => setNote(e.target.value)} aria-label={t("noteForAgent")} />
+      {nm.panel}
       <div className="row">
         {/* Allow, and for how long: this time, this chat, 1 hour, or until revoked in Settings › Approvals. */}
-        <button type="button" className="primary" disabled={busy} onClick={() => void decide("allow", undefined, canGrant ? grant : "once")}>{allowLabel(canGrant ? grant : "once")}</button>
+        <button type="button" className="primary" disabled={busy || nm.blocked} onClick={() => void decide("allow", undefined, canGrant ? grant : "once")}>{allowLabel(canGrant ? grant : "once")}</button>
         {canGrant && <GrantPicker value={grant} onChange={setGrant} helper={!!ev.helper} {...(where ? { where } : {})} />}
         {/* More choices (for this model, everywhere, other times) for tools without a narrower place. */}
-        {!ev.scope && !danger && <button type="button" disabled={busy} aria-expanded={scopeOpen} onClick={() => setScopeOpen(!scopeOpen)}>{L("עוד", "More")} ▾</button>}
+        {!ev.scope && !danger && <button type="button" disabled={busy || nm.blocked} aria-expanded={scopeOpen} onClick={() => setScopeOpen(!scopeOpen)}>{L("עוד", "More")} ▾</button>}
         <button type="button" disabled={busy} onClick={() => void decide("deny")}>{t("deny")}</button>
       </div>
       {canGrant && grant !== "once" && where && <p className="muted small grant-where" dir="auto">{L(`רק ${where}`, `Only ${where}`)}{grant === "revoke" ? L(" · אפשר לבטל בהגדרות › אישורים", " · Revoke in Settings › Approvals") : ""}</p>}

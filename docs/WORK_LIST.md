@@ -150,7 +150,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
      watch-approvals.json (not rendered yet). Needs a check on a real watch with the next phone build.
    - ⬜ Native Wear OS app (research Tier B, [L]): kesher-wear module (Compose for Wear, Data Layer, hold-to-approve,
      wrist-lock), then a Tile + complication with the pending count [S]. Needs the Android SDK build; not started.
-   - ⬜ Number match for high-risk asks (2-digit code shown on the PC) — after the native app.
+   - ✅ Number match for high-risk asks (5.12): the PC card shows a 2-digit code, another device picks it among 3 before Approve works (wrong = Deny + log; single use, tied to the ask, ends with its 15-min ttl, never in a notification); on by default, Settings > Phone to turn off (this PC only). shared/number-match.ts, GET .../approvals/:id/match, chat/NumberMatch.tsx in both approval cards. Not yet checked on a real phone.
 Finish one category, release it as a set, then the next. PC agents take the small items of the category in progress.
 1. **Check what shipped today** (0.6.511): chat checks re-run (was 11/15), web search re-timed (was 37 s / error),
    every in-chat tool tried on the real phone over remote, 3D part tap with a GPU, real video playback.

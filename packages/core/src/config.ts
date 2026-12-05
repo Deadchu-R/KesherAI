@@ -659,6 +659,12 @@ export const KesherConfigSchema = z.object({
       clientId: z.string().optional(),
     })
     .prefault({}),
+  /**
+   * Number match for high-risk asks (packages/shared number-match.ts): a dangerous command, a sensitive step or screen
+   * control is approved from the phone only after picking the 2-digit code the PC shows. On by default; only this
+   * computer can turn it off (Settings > Phone).
+   */
+  numberMatch: z.boolean().default(true),
   /** A cloud-synced folder (Google Drive for desktop, OneDrive, Dropbox) to mirror projects and conversations to. */
   syncFolder: z.string().optional(),
   /** A folder with an installer this computer built (electron-builder's output: latest.yml and the installer), passed on to my other computers. */

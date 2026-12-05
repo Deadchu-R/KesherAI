@@ -5738,3 +5738,10 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .disk-wintools, .disk-steps { min-inline-size: 0; }
 .disk-step-list { margin: 0; padding-inline-start: 1.2em; display: grid; gap: 6px; overflow-wrap: anywhere; }
 .disk-cmd { display: block; max-inline-size: 100%; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, monospace; }
+
+/* Number match for high-risk asks (chat/NumberMatch.tsx): the PC's code, and the phone's three numbers. */
+.nm-box { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 8px 10px; border-radius: 8px; background: var(--hover, rgba(127,127,127,.1)); overflow-wrap: anywhere; }
+.nm-code { font-size: 2rem; line-height: 1.1; letter-spacing: 0.12em; font-variant-numeric: tabular-nums; }
+.nm-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.nm-choices button { min-width: 64px; min-height: 44px; font-size: 1.2rem; }
+.nm-err { margin: 0; overflow-wrap: anywhere; }
