@@ -414,6 +414,15 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./pages/DesignPublishFolder").then((m) => ({ default: m.PublishStatusPanel })),
     tools: ["design_publish_status"],
   }),
+  // "Copy all for Gemini" (design_batch_status): the Designs tab's bulk copy as a chat card; the buttons act directly (pages/DesignBatch.tsx).
+  viewSurface({
+    id: "design-batch",
+    title: { he: "העתקת עיצובים ל-Gemini", en: "Copy designs for Gemini" },
+    kinds: ["design-batch"],
+    card: () => import("./pages/DesignBatch").then((m) => ({ default: m.DesignBatchCard })),
+    panel: () => import("./pages/DesignBatch").then((m) => ({ default: m.DesignBatchSurfacePanel })),
+    tools: ["design_batch_status"],
+  }),
   // Kesher Companion (companion_status): the PC program that keeps KesherAI running; the card shows its state, the panel has the page's buttons (pages/CompanionPage.tsx).
   viewSurface({
     id: "companion",

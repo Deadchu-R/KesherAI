@@ -44,6 +44,8 @@ export interface DesignQueueInput {
   leaks?: (text: string) => boolean;
   /** Design ids already saved from an agent's chat (not offered again before the hub closes the lease). */
   done?: readonly string[];
+  /** The most items (default {@link AGENT_LIMITS.outboxItems}, what the outbox holds; the bulk copy lists more). */
+  limit?: number;
 }
 
 /** The prefix of a revision item's id (a proposal sent back with a note). */
@@ -86,7 +88,7 @@ export function buildDesignQueue(input: DesignQueueInput): { designs: AgentPromp
     const it = make(t.id, { id: "", screen, kind: boardFor(screen).boardUrl ? "change" : "new", change: t.title, why: t.goal ?? "" }, screen);
     if (it) items.push(it);
   }
-  const designs = items.slice(0, AGENT_LIMITS.outboxItems);
+  const designs = items.slice(0, input.limit ?? AGENT_LIMITS.outboxItems);
   return { designs, ending: designs.length ? designRules() : "" };
 }
 

@@ -1,0 +1,178 @@
+{
+ "group": "משימות · Tasks",
+ "now": "2026-12-05T18:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/design-batch",
+   "method": "GET",
+   "json": {
+    "rows": [
+     {
+      "id": "t-chat",
+      "screen": "מסך הצ'אט",
+      "category": "2",
+      "state": "waiting",
+      "chars": 1800
+     },
+     {
+      "id": "t-models",
+      "screen": "תפריט המודלים",
+      "category": "2",
+      "state": "waiting",
+      "chars": 1920
+     },
+     {
+      "id": "t-tasks",
+      "screen": "תיבת המשימות",
+      "category": "0a",
+      "state": "asked",
+      "chars": 2040,
+      "askedAt": {
+       "$ago": "2h"
+      }
+     },
+     {
+      "id": "t-remote",
+      "screen": "שליטה מרחוק",
+      "category": "0b",
+      "state": "waiting",
+      "chars": 2160
+     },
+     {
+      "id": "t-travel",
+      "screen": "חיפוש טיסות",
+      "category": "7",
+      "state": "waiting",
+      "chars": 2280
+     },
+     {
+      "id": "rev-d-20261205-aa11bb",
+      "screen": "הגדרות Companion",
+      "category": "rev",
+      "state": "waiting",
+      "chars": 2400
+     },
+     {
+      "id": "t-disk",
+      "screen": "מנהל הדיסק",
+      "category": "10",
+      "state": "waiting",
+      "chars": 2520
+     },
+     {
+      "id": "t-editor",
+      "screen": "עורך תמונות",
+      "category": "editors",
+      "state": "asked",
+      "chars": 2640,
+      "askedAt": {
+       "$ago": "2h"
+      }
+     }
+    ],
+    "categories": [
+     {
+      "id": "2",
+      "count": 2
+     },
+     {
+      "id": "0a",
+      "count": 1
+     },
+     {
+      "id": "0b",
+      "count": 1
+     },
+     {
+      "id": "7",
+      "count": 1
+     },
+     {
+      "id": "rev",
+      "count": 1
+     },
+     {
+      "id": "10",
+      "count": 1
+     },
+     {
+      "id": "editors",
+      "count": 1
+     }
+    ]
+   }
+  },
+  {
+   "url": "**/api/design-batch",
+   "method": "POST",
+   "json": {
+    "copies": [
+     {
+      "index": 1,
+      "total": 2,
+      "text": "KesherAI design batch …",
+      "ids": [
+       "t-chat",
+       "t-models",
+       "t-tasks",
+       "t-remote"
+      ],
+      "chars": 21000
+     },
+     {
+      "index": 2,
+      "total": 2,
+      "text": "KesherAI design batch …",
+      "ids": [
+       "t-travel",
+       "rev-d-20261205-aa11bb",
+       "t-disk",
+       "t-editor"
+      ],
+      "chars": 21000
+     }
+    ],
+    "held": [],
+    "matched": 8
+   }
+  },
+  {
+   "url": "**/api/design-batch/asked",
+   "method": "POST",
+   "json": {
+    "marked": 4
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "TaskInboxDesignsBulkCopy",
+   "title": "משימות › עיצובים: העתקה מרוכזת ל-Gemini. בחירת הכול / לפי קטגוריה / רק הממתינות, הנחיה אחת מחולקת להעתקות (העתקה 1 מתוך 2), סימון \"הועתק\"",
+   "route": "#/task-inbox?design",
+   "height": {
+    "desktop": 1500,
+    "phone": 2400
+   },
+   "steps": [
+    {
+     "wait": ".dbatch-row"
+    },
+    {
+     "click": ".dbatch-tools button:nth-of-type(2)"
+    },
+    {
+     "click": ".dbatch-copies button.primary"
+    },
+    {
+     "wait": ".dbatch-copies button:nth-of-type(2)"
+    },
+    {
+     "top": ".dbatch"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  }
+ ]
+}

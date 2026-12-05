@@ -100,3 +100,12 @@ test("codeArgsFault: names the first fault in words", () => {
   assert.match(codeArgsFault({ max_files: 99 })!, /1 to 60/);
   assert.match(codeArgsFault({ risk: "medium" })!, /low, normal or high/);
 });
+
+test("parseConnectorQuery: designs and design-batch keep a checked selection", () => {
+  const base = { queryId: "q-1", at: 1 };
+  assert.deepEqual(parseConnectorQuery({ ...base, op: "designs" }), { queryId: "q-1", op: "designs", at: 1 });
+  assert.deepEqual(parseConnectorQuery({ ...base, op: "design-batch", scope: "category", category: "0a" }), { queryId: "q-1", op: "design-batch", at: 1, scope: "category", category: "0a" });
+  assert.deepEqual(parseConnectorQuery({ ...base, op: "design-batch", ids: ["a", "a", "b"] }), { queryId: "q-1", op: "design-batch", at: 1, ids: ["a", "b"] });
+  assert.equal(parseConnectorQuery({ ...base, op: "design-batch", scope: "everything" }), null);
+  assert.equal(parseConnectorQuery({ ...base, op: "designs", ids: ["../x"] }), null);
+});

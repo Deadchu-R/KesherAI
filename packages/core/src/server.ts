@@ -127,6 +127,8 @@ import { companionStatusTools } from "./companion-status-tool.js";
 import { remoteControlTools } from "./remote-control-tool.js";
 import { leadStatusTools } from "./lead-status-tool.js";
 import { designPublishTools } from "./design-publish-tool.js";
+import { designBatchTools } from "./design-batch-tool.js";
+import { DesignBatches } from "./design-batch.js";
 import { geminiCodeTools } from "./gemini-code-tool.js";
 import { diskTools } from "./disk-tools.js";
 import { loadIndexFor } from "./disk-drives.js";
@@ -693,7 +695,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     engine,
     library,
     projectFacts,
-    conversations: buildConversations({ freeCloud, taskBoard, registry, library, embedder: () => semantic?.embedder(), assets, plugins, config, paths, personas, skills, projectFacts, engine, browser, tor, faults, updater, guard, sd, notifier, telegram, downloads, computer, google, knowledge, whisper, mcp, unityCli, unrealBridge, gameCheckpoints, godot, comfy, coach, memory, canvases, chatTimers, background, travel, readerTools: () => (services.geminiReader ? readerTools(services.geminiReader) : []), usageTools: () => [...usageTools({ quotas: providerQuotas, failures: (days) => taskInbox.failures(days) }), ...geminiCodeTools({ view: () => taskInbox.chatCodeView() }), ...leadStatusTools({ tasks: () => taskInbox.list(), approvals: () => services.conversations.pendingApprovals().length }), ...companionStatusTools({ status: () => readCompanionStatus(paths.root) }), ...pluginSandboxTools({ plugins: () => claudePlugins.list(), status: () => pluginSandbox.status() }), ...remoteControlTools({ settings: () => ({ enabled: !!config.remoteDesktop.enabled, hasPin: !!config.remoteDesktop.pinHash }), monitors: () => services.displays?.list() ?? [] }), ...designPublishTools({ store: () => services.designProposals })], diskTools: () => diskTools({ index: (drive) => loadIndexFor(paths.root, drive, diskEnv()), extra: () => loadImportedSource(paths.root, diskEnv()), env: diskEnv(), growth: () => diskGrowth(paths.root) }), worker, persist, mainSlot: () => mainSlot, translator, ...(helperEngine ? { helperEngine } : {}), ...(options.renderPdf ? { renderPdf: options.renderPdf } : {}) }),
+    conversations: buildConversations({ freeCloud, taskBoard, registry, library, embedder: () => semantic?.embedder(), assets, plugins, config, paths, personas, skills, projectFacts, engine, browser, tor, faults, updater, guard, sd, notifier, telegram, downloads, computer, google, knowledge, whisper, mcp, unityCli, unrealBridge, gameCheckpoints, godot, comfy, coach, memory, canvases, chatTimers, background, travel, readerTools: () => (services.geminiReader ? readerTools(services.geminiReader) : []), usageTools: () => [...usageTools({ quotas: providerQuotas, failures: (days) => taskInbox.failures(days) }), ...geminiCodeTools({ view: () => taskInbox.chatCodeView() }), ...leadStatusTools({ tasks: () => taskInbox.list(), approvals: () => services.conversations.pendingApprovals().length }), ...companionStatusTools({ status: () => readCompanionStatus(paths.root) }), ...pluginSandboxTools({ plugins: () => claudePlugins.list(), status: () => pluginSandbox.status() }), ...remoteControlTools({ settings: () => ({ enabled: !!config.remoteDesktop.enabled, hasPin: !!config.remoteDesktop.pinHash }), monitors: () => services.displays?.list() ?? [] }), ...designPublishTools({ store: () => services.designProposals }), ...designBatchTools({ list: () => services.designBatches?.list() })], diskTools: () => diskTools({ index: (drive) => loadIndexFor(paths.root, drive, diskEnv()), extra: () => loadImportedSource(paths.root, diskEnv()), env: diskEnv(), growth: () => diskGrowth(paths.root) }), worker, persist, mainSlot: () => mainSlot, translator, ...(helperEngine ? { helperEngine } : {}), ...(options.renderPdf ? { renderPdf: options.renderPdf } : {}) }),
     coach,
     memory,
     computer,
@@ -968,6 +970,14 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     addTask: (t) => taskInbox.add(t),
     notify: (title, body) => void notifier.send({ title, body, path: "#/research/designs", tags: ["art"] }).catch(() => undefined),
   });
+  // "Copy all for Gemini" (design-batch.ts): the design tasks as one batch prompt in copies, and which ones were copied.
+  const askedFile = join(paths.root, "design-batch-asked.json");
+  services.designBatches = new DesignBatches({
+    source: async () => ({ tasks: await taskInbox.list(), proposals: (await services.designProposals?.list()) ?? [], boards: await readBoards() }),
+    leaks: (text) => findLeaks(text, privacyContext().ctx).some((h) => !(h.kind === "key" && looksFakeKey(text.slice(h.start, h.end)))),
+    load: async () => JSON.parse(await readFile(askedFile, "utf8").catch(() => "{}")) as Record<string, string>,
+    save: (marks) => writeFile(askedFile, JSON.stringify(marks)),
+  });
   // Runs (runs.ts). Once: the run chats the task inbox made before runs had a mark leave the chat list for the Runs page
   // (only chats whose folder is a worktree of a task the inbox knows). Then, at start and every 24 hours: finished runs
   // older than 30 days are archived and the worktrees the inbox left behind are swept (clean and pushed ones only).
@@ -1232,6 +1242,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     researchAgents: { outbox: () => geminiReader.researchOutbox(), leases: (events) => geminiReader.leaseEvents(events) },
     addTask: (t) => taskInbox.add(t.executor === "gemini" ? { ...t, kind: "research" } : t),
     codeLimits: () => ({ allowedPaths: config.taskInbox.allowedPaths ?? [], forbiddenPaths: config.taskInbox.forbiddenPaths ?? [] }),
+    designBatch: { list: async () => services.designBatches!.list(), build: async (sel) => services.designBatches!.build(sel) },
     addResearch: async (r) => {
       const p = await geminiReader.makePrompt({ topic: r.topic, ...(r.ref ? { ref: r.ref } : {}), deep: r.deep });
       return { id: p.id, title: p.title, deep: p.deep };

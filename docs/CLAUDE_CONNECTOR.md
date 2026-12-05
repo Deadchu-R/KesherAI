@@ -23,6 +23,8 @@ Claude plan: custom connectors are part of the plan, and the hub runs on Cloudfl
 | `kesher_task` | One task: state, model, branch, steps so far, the latest steps, its result or why it failed. Shows the **task** view (progress bar and steps). |
 | `kesher_add_task` | Adds a task the way "+ Task" does (title and goal; executor `auto` by default, `antigravity` waits for Run). |
 | `kesher_add_design` | Adds a design task to the Designs tab (screen, what to change, reference boards; executor `antigravity` by default, waits for Run). Claude only reviews and publishes. |
+| `kesher_designs` | Lists the design tasks waiting for Gemini (id, screen, category, waiting / asked); scope all, waiting or category, or ids. Read only, never the briefs. |
+| `kesher_design_batch` | Plans the bulk copy for Gemini (how many designs, how many copies); the owner copies the prompt in Tasks › Designs › Copy all for Gemini. Read only. |
 | `kesher_add_research` | Queues a research topic in Tasks › Research (or Deep Research with `deep: true`); KesherAI builds the Gemini prompt (`KesherAI#n`), Gemini runs it, never Claude. No screen control needed. |
 | `kesher_add_code` | Adds a code task with real value: `check` (done-when or test command), `paths` (relative, no `..`, none forbidden by the inbox settings), `max_files` (1-60), `risk` (low/normal/high), `executor`. Same task as "+ Task". The answer says if it may go to the Gemini code chat (`gemini-code`: low risk, at most 4 files, narrow paths, no security topics); `gemini-code` on a task that is not eligible is refused, not queued. |
 | `kesher_task_action` | Run, queue, unqueue, stop, or assign (give it to another executor). Only the buttons the hub page already has. |

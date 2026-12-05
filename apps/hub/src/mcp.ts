@@ -50,6 +50,16 @@ const NO_INPUT = { type: "object", properties: {}, additionalProperties: false }
 /** Why content is not here: said in each read tool's answer, so the model tells the owner where to look. */
 const SEALED_NOTE = "Task text, results, approvals and agent steps are end-to-end encrypted between KesherAI's devices; the hub cannot read them. Open the link to see them on the hub page (the browser decrypts).";
 
+/** The arguments that pick design tasks (`kesher_designs`, `kesher_design_batch`; the PC checks them again). */
+const DESIGN_SELECT = {
+  type: "object",
+  properties: {
+    scope: { type: "string", enum: ["all", "waiting", "category"], description: "all (default), only the waiting (never copied), or one category." },
+    category: { type: "string", maxLength: 16, description: "For scope category: the task category id (e.g. 0a, 3, engines) or rev (sent back with a note)." },
+    ids: { type: "array", items: { type: "string", pattern: "^[\\w-]{1,64}$" }, maxItems: 200, description: "Exact design ids; they win over scope." },
+  },
+  additionalProperties: false,
+} as const;
 const DEVICE_ARG = { type: "string", description: "The PC's id or name (optional when one PC lets the connector in)." } as const;
 const TASK_ID_ARG = { type: "string", description: "The task's id (from kesher_tasks).", pattern: "^[\\w-]{1,64}$" } as const;
 
@@ -135,6 +145,20 @@ export const MCP_TOOLS = [
       additionalProperties: false,
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
+    name: "kesher_designs",
+    title: "Design tasks for Gemini",
+    description: "Lists the design tasks waiting for Gemini on the PC (Tasks › Designs): id, screen, category and whether the owner already copied it (waiting / asked). Pick them by scope (all, waiting, category) or ids. Never returns the briefs.",
+    inputSchema: { ...DESIGN_SELECT, properties: { ...DESIGN_SELECT.properties, device: DEVICE_ARG } },
+    annotations: READ_ONLY,
+  },
+  {
+    name: "kesher_design_batch",
+    title: "Plan the bulk copy of designs",
+    description: "Plans the bulk copy of design tasks for Gemini: how many designs the selection holds and into how many copies the one batch prompt splits (shared rules once, each design as KesherAI#<id> design: <screen>, ending through kesher_submit_design). The prompt itself is copied by the owner in KesherAI › Tasks › Designs › Copy all for Gemini (too long for this line; it stays on the PC).",
+    inputSchema: { ...DESIGN_SELECT, properties: { ...DESIGN_SELECT.properties, device: DEVICE_ARG } },
+    annotations: READ_ONLY,
   },
   {
     name: "kesher_add_research",
@@ -290,6 +314,10 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
       const screen = String(args.screen ?? "").slice(0, 120);
       return viaPc(hub, grantId, args, { op: "add", title: `עיצוב: ${screen}`.slice(0, 200), goal: designTaskGoal({ screen, change: String(args.change ?? ""), refs: String(args.refs ?? "") }), executor: args.executor ?? "antigravity", kind: "design" }, (a, pc) => ({ data: { pc, text: a.text ?? "Added.", ...(a.task ? { task: a.task } : {}) }, text: a.text ?? "Added." }));
     }
+    case "kesher_designs":
+      return viaPc(hub, grantId, args, { op: "designs", scope: args.scope, category: args.category, ids: args.ids }, (a, pc) => ({ data: { pc, designs: a.tasks ?? [], ...(a.text ? { text: a.text } : {}) }, text: a.tasks?.length ? a.tasks.map((t) => `${t.taskId}  ${t.state}  ${t.title}`).join("\n") : a.text ?? "No design task waits for Gemini." }));
+    case "kesher_design_batch":
+      return viaPc(hub, grantId, args, { op: "design-batch", scope: args.scope, category: args.category, ids: args.ids }, (a, pc) => ({ data: { pc, text: a.text ?? "" }, text: a.text ?? "Done." }));
     case "kesher_add_code": {
       const fault = codeArgsFault(args);
       if (fault) return toolError(fault);

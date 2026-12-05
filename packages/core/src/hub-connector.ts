@@ -34,6 +34,7 @@ import {
 import { HELPER_ASKS, INBOX_APPROVALS } from "./agent-activity.js";
 import { hubInboxTask, type PendingApproval } from "./hub-client.js";
 import { geminiNote, planCodeTask, type CodeLimits } from "./connector-code.js";
+import type { DesignBatchBuilt, DesignBatchList } from "./design-batch.js";
 
 /** What the connector's answers read and do (the same functions the hub page's commands use). */
 export interface ConnectorDeps {
@@ -53,6 +54,8 @@ export interface ConnectorDeps {
   codeLimits?: () => CodeLimits;
   /** Puts a topic into the research queue (normal or deep), as the Research tab's "New research" does; answers the prompt's number and title. */
   addResearch?: (r: { topic: string; ref?: string; deep: boolean }) => Promise<{ id: number; title: string; deep: boolean }>;
+  /** The Designs tab's bulk copy for Gemini (design-batch.ts): the list, and the batch a selection would copy (never the text itself). */
+  designBatch?: { list(): Promise<DesignBatchList>; build(sel: { scope?: "all" | "waiting" | "category"; category?: string; ids?: readonly string[] }): Promise<DesignBatchBuilt> };
   /** The approval cards waiting on this PC and how to answer one (hub-client.ts `approvals`). */
   approvals?: {
     pending(): PendingApproval[];
@@ -177,6 +180,23 @@ export class ConnectorDesk {
         if (!this.deps.addResearch) return { ok: false, text: "This PC has no research queue." };
         const r = await this.deps.addResearch({ topic: q.title ?? "", ...(q.goal ? { ref: q.goal } : {}), deep: q.deep === true });
         return { ok: true, text: `Queued as research #${r.id} in ${r.deep ? "Deep Research" : "Research"}: ${r.title}. It waits for Gemini (the user sends it from Tasks › Research, or a standing chat picks it up).` };
+      }
+      case "designs": {
+        if (!this.deps.designBatch) return { ok: false, text: "This PC has no design queue." };
+        const all = (await this.deps.designBatch.list()).rows;
+        const rows = q.ids?.length ? all.filter((r) => q.ids!.includes(r.id)) : q.scope === "waiting" ? all.filter((r) => r.state === "waiting") : q.scope === "category" ? all.filter((r) => r.category === (q.category ?? "")) : all;
+        // A row: id, the screen with its category, "waiting" / "asked" (never the brief's text). Held ones are marked in the title.
+        return { ok: true, tasks: rows.slice(0, CONNECTOR_LIMITS.tasks).map((r) => ({ taskId: r.id, title: `${r.screen}${r.category ? ` [${r.category}]` : ""}${r.held ? " (held: private text)" : ""}`, state: r.state, executor: "gemini" })) };
+      }
+      case "design-batch": {
+        if (!this.deps.designBatch) return { ok: false, text: "This PC has no design queue." };
+        try {
+          const b = await this.deps.designBatch.build({ ...(q.scope ? { scope: q.scope } : {}), ...(q.category ? { category: q.category } : {}), ...(q.ids ? { ids: q.ids } : {}) });
+          // The prompt itself is too big for this line and never leaves the PC here: the user copies it in Tasks › Designs.
+          return { ok: true, text: `${b.matched} design(s) fit ${b.copies.length} copy(ies) of about ${Math.round(Math.max(...b.copies.map((c) => c.chars)) / 1000)}k characters${b.held.length ? `; ${b.held.length} held back (private text)` : ""}. The user copies them in KesherAI › Tasks › Designs › Copy all for Gemini.` };
+        } catch (e) {
+          return { ok: false, text: (e as Error).message.slice(0, 280) };
+        }
       }
       case "approvals": {
         if (!this.deps.approvals) return { ok: false, text: "This PC has no approvals to show." };

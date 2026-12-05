@@ -111,6 +111,14 @@ The design half of the research agents (shared `design-agents.ts`, core `design-
   notes and one ```html block per variant in a chat titled `KesherAI design <letter>` (or `agent`); the Gemini reader saves it as
   a proposal and sends the id in `designDone`.
 - The Designs tab shows the prompt to paste ("take a design task from KesherAI and design it") with a Copy button.
+- **Copy all for Gemini** (Roee 5.12; shared `design-batch.ts`, core `design-batch.ts`, pages/DesignBatch.tsx): tick many design
+  tasks (all, per category, only the waiting) and ONE batch prompt goes on the clipboard: the rules once, each design as
+  `## KesherAI#<id> design: <screen>` with its `Title:` and `task_id:`, and an ending that sends each through
+  `kesher_submit_design` (or writes it in the chat with the `KESHER-DESIGN-ID:` line when there is no tool). Long batches
+  split into copies ("Copy 1 of 3", at most 4 designs / 26k characters each); a copy that reached the clipboard marks its
+  designs "copied" (`design-batch-asked.json`). Private text is held back (the outbox scan). Routes `GET/POST /api/design-batch`,
+  `POST /api/design-batch/asked`; chat tool `design_batch_status` (card `design-batch`); connector tools `kesher_designs`
+  (list) and `kesher_design_batch` (plan: counts and copies; the prompt text stays on the PC, it is too long for the sealed line).
 
 ## Code (a Gemini chat does one small code task, Roee 2.12)
 

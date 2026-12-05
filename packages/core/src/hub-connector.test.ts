@@ -246,3 +246,29 @@ test("connector desk: kesher_add_code adds one checked code task and says if the
   assert.equal((await d.answer({ ...q, paths: [".github/workflows/x.yml"] }, true)).ok, false);
   assert.equal(added.length, 2);
 });
+
+test("connector desk: designs lists rows without briefs; design-batch plans the copies and never returns the prompt", async () => {
+  const rows = [
+    { id: "t1", screen: "Chat", category: "2", state: "waiting" as const, chars: 900 },
+    { id: "t2", screen: "Models", category: "0a", state: "asked" as const, chars: 900 },
+    { id: "t3", screen: "Disk", category: "2", state: "waiting" as const, chars: 900, held: true },
+  ];
+  let built: unknown;
+  const { d } = desk({
+    designBatch: {
+      list: async () => ({ rows, categories: [] }),
+      build: async (sel) => ((built = sel), { copies: [{ index: 1, total: 1, text: "SECRET PROMPT TEXT", ids: ["t1"], chars: 21_000 }], held: ["t3"], matched: 2 }),
+    },
+  });
+  const all = await d.answer({ queryId: "q", op: "designs" }, true);
+  assert.deepEqual(all.tasks!.map((t) => `${t.taskId}:${t.state}`), ["t1:waiting", "t2:asked", "t3:waiting"]);
+  assert.match(all.tasks![2]!.title, /held/);
+  assert.deepEqual((await d.answer({ queryId: "q", op: "designs", scope: "waiting" }, true)).tasks!.map((t) => t.taskId), ["t1", "t3"]);
+  assert.deepEqual((await d.answer({ queryId: "q", op: "designs", scope: "category", category: "0a" }, true)).tasks!.map((t) => t.taskId), ["t2"]);
+  const plan = await d.answer({ queryId: "q", op: "design-batch", scope: "waiting" }, true);
+  assert.equal(plan.ok, true);
+  assert.match(plan.text!, /2 design\(s\) fit 1 copy\(ies\).*1 held back/);
+  assert.ok(!JSON.stringify(plan).includes("SECRET PROMPT"));
+  assert.deepEqual(built, { scope: "waiting" });
+  assert.equal((await desk().d.answer({ queryId: "q", op: "designs" }, true)).ok, false, "no queue on this PC");
+});

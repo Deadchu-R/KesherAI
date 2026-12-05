@@ -42,6 +42,7 @@ const BUDGET_KB: Record<string, number> = {
   "provider-usage": 11, // 2026-12-04: Task inbox "Providers" tab as an in-chat card, measured 8 KB
   "gemini-code": 9, // 2026-12-04: Tasks > Gemini code in the chat (GeminiCodeTab.tsx + gemini-code-page.ts); not measured yet, set like provider-usage
   "design-publish": 11, // 2026-12-04: read-only status card + panel (DesignPublishFolder.tsx, shared with the Designs tab); not measured yet, set like provider-usage
+  "design-batch": 4, // 2026-12-05: bulk copy of design tasks for Gemini (DesignBatch.tsx + design-batch.css), card + panel in one chunk; not measured yet (run `pnpm measure:surfaces` after a build and tighten)
   "remote-control": 19, // 2026-12-05: card + panel + RemotePage and the live viewer (RemoteViewer.tsx + remote-view.ts) in one chunk; not measured yet (run `pnpm measure:surfaces` after a build and tighten); measured 15.7 KB 2026-12-05
   "plugin-sandbox": 4, // 2026-12-05: card + panel share PluginSandbox.tsx (badge, setting, network switch); not measured yet, set like companion; measured 2.8 KB 2026-12-05
   companion: 3, // 2026-12-05: card + panel share the Companion page (CompanionPage.tsx); not measured yet, set like provider-usage; measured 2.6 KB 2026-12-05

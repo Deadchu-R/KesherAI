@@ -83,7 +83,7 @@ import {
 import { inboxRunId, type ActivityBatch, type AgentActivity } from "./agent-activity.js";
 import type { KesherConfig } from "./config.js";
 import { hubBoardSnapshot } from "./hub-board.js";
-import { ConnectorDesk } from "./hub-connector.js";
+import { ConnectorDesk, type ConnectorDeps } from "./hub-connector.js";
 import { TaskChatDesk, boardTasksOf, quotaLineOf, type TaskChatDeps } from "./hub-task-chat.js";
 import { LeadDesk } from "./lead-chat.js";
 import { parseHubDiag, type HubDiagSnapshot } from "./hub-diag.js";
@@ -196,6 +196,8 @@ export interface HubClientDeps {
   addTask?: (t: { title: string; goal: string; executor: string; acceptance?: string; size?: string; kind?: string; risk?: string; check?: string; paths?: string[]; maxFiles?: number }) => Promise<InboxTaskView>;
   /** The task inbox settings' paths, for the connector's `kesher_add_code` (connector-code.ts). */
   codeLimits?: () => { allowedPaths: string[]; forbiddenPaths: string[] };
+  /** The Designs tab's bulk copy for Gemini, for the connector's `kesher_designs` / `kesher_design_batch` (design-batch.ts). */
+  designBatch?: ConnectorDeps["designBatch"];
   /** The connector's research queue entry (the Research tab's "New research"). */
   addResearch?: (r: { topic: string; ref?: string; deep: boolean }) => Promise<{ id: number; title: string; deep: boolean }>;
   /** The Task chat's other changes (hub-task-chat.ts): category, the weight in the order, bringing a skipped task back, and its action log file. */
@@ -553,6 +555,7 @@ export class HubClient {
         ...(deps.addTask ? { addTask: deps.addTask } : {}),
         ...(deps.codeLimits ? { codeLimits: deps.codeLimits } : {}),
         ...(deps.addResearch ? { addResearch: deps.addResearch } : {}),
+        ...(deps.designBatch ? { designBatch: deps.designBatch } : {}),
         ...(deps.approvals ? { approvals: { pending: () => deps.approvals!.pending(), answer: (c, r, d, from, m) => deps.approvals!.answer(c, r, d, from, m) } } : {}),
         ...(deps.allowApprovals ? { allowApprovals: deps.allowApprovals } : {}),
         ...(deps.log ? { log: deps.log } : {}),

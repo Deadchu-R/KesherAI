@@ -27,6 +27,7 @@ import { companionFromResult } from "./companion-surface";
 import { sandboxFromResult } from "./plugin-sandbox-view";
 import { leadFromResult } from "./lead-surface";
 import { designPublishFromResult } from "./design-publish-surface";
+import { designBatchFromResult } from "./design-batch-surface";
 import { workspaceFromResult } from "./engine/workspace-surface";
 import { engineAgentFromResult } from "./engine-agent-surface";
 import type { SurfaceReader } from "./surfaces";
@@ -98,4 +99,5 @@ export const READERS: Readonly<Record<string, SurfaceReader>> = {
   companion: { fromResult: (tool, ok, _output, extra) => companionFromResult(tool, ok, extra) },
   "plugin-sandbox": { fromResult: (tool, ok, _output, extra) => sandboxFromResult(tool, ok, extra) },
   "design-publish": { fromResult: (tool, ok, _output, extra) => designPublishFromResult(tool, ok, extra) },
+  "design-batch": { fromResult: (tool, ok, _output, extra) => designBatchFromResult(tool, ok, extra) },
 };

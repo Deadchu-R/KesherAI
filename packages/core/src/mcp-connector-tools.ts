@@ -10,6 +10,22 @@ import { randomUUID } from "node:crypto";
 import { designTaskGoal } from "@kesher/shared";
 import type { LeadInbox } from "./lead-inbox.js";
 
+/** The arguments that pick design tasks (`kesher_designs`, `kesher_design_batch`). */
+const DESIGN_SELECT = {
+  type: "object",
+  properties: {
+    scope: { type: "string", enum: ["all", "waiting", "category"], description: "all (default), only the waiting (never copied), or one category." },
+    category: { type: "string", maxLength: 16, description: "For scope category: the task category id (e.g. 0a, 3, engines) or rev (sent back with a note)." },
+    ids: { type: "array", items: { type: "string", pattern: "^[\\w-]{1,64}$" }, maxItems: 200, description: "Exact design ids; they win over scope." },
+  },
+  additionalProperties: false,
+} as const;
+
+/** The selection fields of a design tool call, as the query carries them. */
+function designPick(args: Record<string, unknown>): Record<string, unknown> {
+  return { scope: args.scope, category: args.category, ids: args.ids };
+}
+
 /** One tool of the MCP server (the shape routes/mcp-server.ts lists and calls). */
 export interface ConnectorTool {
   name: string;
@@ -84,7 +100,7 @@ function leadTools(lead: LeadChannel | undefined): ConnectorTool[] {
  * The connector's tools for the local MCP server.
  *
  * @param ask - The PC's connector desk.
- * @returns kesher_tasks, kesher_task, kesher_add_task, kesher_add_design, kesher_add_research, kesher_add_code, kesher_task_action, kesher_quotas, kesher_agents.
+ * @returns kesher_tasks, kesher_task, kesher_add_task, kesher_add_design, kesher_designs, kesher_design_batch, kesher_add_research, kesher_add_code, kesher_task_action, kesher_quotas, kesher_agents.
  */
 export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel): ConnectorTool[] {
   return [
@@ -134,6 +150,20 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
         const screen = String(args.screen ?? "").slice(0, 120);
         return viaDesk(ask, { op: "add", title: `עיצוב: ${screen}`.slice(0, 200), goal: designTaskGoal({ screen, change: String(args.change ?? ""), refs: String(args.refs ?? "") }), executor: args.executor ?? "antigravity", kind: "design" }, (a) => (a.task ? `${a.text ?? "Added."}\n${taskText(a)}` : a.text ?? "Added."));
       },
+    },
+    {
+      name: "kesher_designs",
+      description: "Lists the design tasks waiting for Gemini (Tasks › Designs): id, screen, category and whether the owner already copied it (waiting / asked). Pick them by scope (all, waiting, category) or ids. Never returns the briefs.",
+      inputSchema: DESIGN_SELECT,
+      annotations: READ_ONLY,
+      run: (args) => viaDesk(ask, { op: "designs", ...designPick(args) }, (a) => (a.tasks?.length ? a.tasks.map((t) => `${t.taskId}  ${t.state}  ${t.title}`).join("\n") : a.text ?? "No design task waits for Gemini.")),
+    },
+    {
+      name: "kesher_design_batch",
+      description: "Plans the bulk copy of design tasks for Gemini: how many designs the selection holds and into how many copies the one batch prompt splits (shared rules once, each design as KesherAI#<id> design: <screen>, ending through kesher_submit_design). The prompt itself is copied by the owner in KesherAI › Tasks › Designs › Copy all for Gemini (it is too long for this line and stays on the PC).",
+      inputSchema: DESIGN_SELECT,
+      annotations: READ_ONLY,
+      run: (args) => viaDesk(ask, { op: "design-batch", ...designPick(args) }, (a) => a.text ?? "Done."),
     },
     {
       name: "kesher_add_research",

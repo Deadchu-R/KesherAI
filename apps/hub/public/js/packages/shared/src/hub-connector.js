@@ -1,6 +1,17 @@
+/**
+ * The Claude connector's line to a PC (Roee, 27.11, "option A"): the one exception to the hub's end-to-end sealing
+ * besides `send_task` and the Claude cloud path. While a PC's `connector` opt-in is on (Settings › Kesher Cloud, off by
+ * default), the hub may seal a {@link ConnectorQuery} to it with the hub's own key; the PC answers with a
+ * {@link ConnectorAnswer} sealed to the hub. The hub opens the answer in memory for that one MCP call only: it is never
+ * queued, stored or logged (hub.ts `connectorAsk`). The PC is the real gate: it refuses every query while the opt-in is
+ * off, takes only the ops below, rate-limits them and notes each in its own log (hub-client.ts).
+ *
+ * Plain data and validators only (no Node or browser API): the Worker and the PC share this copy.
+ */
+import { parseDesignBatchRequest } from "./design-batch-request.js";
 import { cleanProviderQuotas } from "./provider-quotas.js";
 import { parseAssignTo } from "./task-assign.js";
-export const CONNECTOR_OPS = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve"];
+export const CONNECTOR_OPS = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "designs", "design-batch"];
 export const CONNECTOR_ACTIONS = ["run", "queue", "unqueue", "stop", "assign"];
 /** Executors a new task may name (`auto`: the PC's own routing, the same as "+ Task"). */
 export const CONNECTOR_EXECUTORS = ["auto", "antigravity", "local", "opus", "gemini", "opencode", "ghostcli", "gemini-code"];
@@ -136,6 +147,11 @@ export function parseConnectorQuery(x) {
             if (!topic)
                 return null;
             return { ...base, title: topic, ...(note ? { goal: note } : {}), ...(q.deep === true ? { deep: true } : {}) };
+        }
+        case "designs":
+        case "design-batch": {
+            const r = parseDesignBatchRequest({ scope: q.scope, category: q.category, ids: q.ids });
+            return r.ok ? { ...base, ...(r.sel.scope ? { scope: r.sel.scope } : {}), ...(r.sel.category ? { category: r.sel.category } : {}), ...(r.sel.ids ? { ids: [...r.sel.ids] } : {}) } : null;
         }
         case "action": {
             if (typeof q.taskId !== "string" || !ID.test(q.taskId) || !CONNECTOR_ACTIONS.includes(q.action))

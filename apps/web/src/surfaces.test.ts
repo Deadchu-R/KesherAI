@@ -10,11 +10,11 @@ const ids = (l: ReadonlyArray<{ id: string }>) => l.map((s) => s.id);
 const nothing = { parts: [], pluginPages: [] };
 
 test("the registry is built from what is installed: an off part or an unloaded plugin is not registered", () => {
-  assert.deepEqual(ids(buildSurfaces(BUILT_IN, nothing)), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "remote-control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "engine-workspace", "provider-usage", "gemini-code", "lead-status", "design-publish", "companion", "plugin-sandbox"]);
+  assert.deepEqual(ids(buildSurfaces(BUILT_IN, nothing)), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "remote-control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "engine-workspace", "provider-usage", "gemini-code", "lead-status", "design-publish", "design-batch", "companion", "plugin-sandbox"]);
   const on = buildSurfaces(BUILT_IN, { parts: [{ id: "image-editor", on: true }, { id: "model-editor", on: false }], pluginPages: [{ pluginId: "image-editor" }, { pluginId: "model-editor" }] });
-  assert.deepEqual(ids(on), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "remote-control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "engine-workspace", "provider-usage", "gemini-code", "lead-status", "design-publish", "companion", "plugin-sandbox", "image-editor"]);
+  assert.deepEqual(ids(on), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "remote-control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "engine-workspace", "provider-usage", "gemini-code", "lead-status", "design-publish", "design-batch", "companion", "plugin-sandbox", "image-editor"]);
   // A part the server does not list counts as on (as partOn does), but its plugin page must be loaded.
-  assert.deepEqual(ids(buildSurfaces(BUILT_IN, { parts: [], pluginPages: [{ pluginId: "sound-editor" }] })), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "remote-control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "engine-workspace", "provider-usage", "gemini-code", "lead-status", "design-publish", "companion", "plugin-sandbox", "sound-editor"]);
+  assert.deepEqual(ids(buildSurfaces(BUILT_IN, { parts: [], pluginPages: [{ pluginId: "sound-editor" }] })), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "remote-control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "engine-workspace", "provider-usage", "gemini-code", "lead-status", "design-publish", "design-batch", "companion", "plugin-sandbox", "sound-editor"]);
 });
 
 test("the surface contract: every surface has an id, kinds, a lazy panel, tools, phone and versions", () => {
@@ -185,4 +185,16 @@ test("the remote-control card says its state in Hebrew and English", () => {
   assert.match(remoteCardLine({ ...on, enabled: false }, 0, false), /^Off/);
   assert.match(remoteCardLine({ ...on, hasPin: false }, 0, true), /דרוש קוד/);
   assert.equal(remoteCardLine(undefined, 0, false), "Checking…");
+});
+
+import { DESIGN_BATCH_KIND, designBatchFromResult } from "./design-batch-surface.js";
+
+test("design_batch_status opens the design-batch surface (only its own successful step with a read time)", () => {
+  const ok = designBatchFromResult("design_batch_status", true, { surface: { kind: DESIGN_BATCH_KIND, data: { at: 1764878400000 } } });
+  assert.deepEqual(ok, { kind: "design-batch", id: "design-batch-1764878400000", title: "Copy designs for Gemini", data: "{\"at\":1764878400000}" });
+  assert.equal(designBatchFromResult("design_batch_status", false, { surface: { kind: DESIGN_BATCH_KIND, data: { at: 1 } } }), undefined);
+  assert.equal(designBatchFromResult("design_publish_status", true, { surface: { kind: DESIGN_BATCH_KIND, data: { at: 1 } } }), undefined);
+  assert.equal(designBatchFromResult("design_batch_status", true, { surface: { kind: DESIGN_BATCH_KIND, data: { at: "x" } } }), undefined);
+  const s = BUILT_IN.find((x) => x.id === "design-batch")!;
+  assert.deepEqual([s.kinds, s.tools, s.phone], [["design-batch"], ["design_batch_status"], "view+ask"]);
 });

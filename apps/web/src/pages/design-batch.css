@@ -1,0 +1,12 @@
+/* "Copy all for Gemini" (DesignBatch.tsx): rows and buttons wrap, so nothing leaves its box at 390 px or 1280 px. */
+.dbatch { min-width: 0; }
+.dbatch-list { display: flex; flex-direction: column; gap: 6px; max-height: 340px; overflow-y: auto; min-width: 0; }
+.dbatch-row { display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 44px; padding: 6px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--panel-2); cursor: pointer; }
+.dbatch-row input { flex: none; width: 20px; height: 20px; }
+.dbatch-screen { flex: 1 1 8rem; min-width: 0; overflow-wrap: anywhere; }
+.dbatch-chip { flex: none; max-width: 100%; overflow-wrap: anywhere; }
+.dbatch-held { opacity: 0.6; cursor: default; }
+.dbatch-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-width: 0; }
+.dbatch-tools select { min-width: 0; max-width: 100%; }
+.dbatch-tools button, .dbatch-copies button { min-height: 44px; max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+.dbatch-copies { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
