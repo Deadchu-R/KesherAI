@@ -72,6 +72,128 @@ export function kvCacheBytes(billions: number, contextTokens: number, kvBytes = 
   return 45 * 1024 * Math.sqrt(Math.max(0.1, billions)) * contextTokens * (kvBytes / 2);
 }
 
+/** The shape of a chat model's attention, as read from its GGUF header: what its KV cache needs. */
+export interface GgufKvShape {
+  /** Transformer blocks (`.block_count`). */
+  layers: number;
+  /** Key/value heads after grouped-query attention (`.attention.key_value_head_count`). */
+  kvHeads: number;
+  /** Elements per key head (`.attention.key_length`). */
+  keyLength: number;
+  /** Elements per value head (`.attention.value_length`). */
+  valueLength: number;
+}
+
+/**
+ * The KV-cache shape out of a GGUF header (from `readGgufHeader`): the keys are
+ * `<arch>.block_count`, `<arch>.attention.head_count`, `.key_value_head_count`,
+ * `.key_length`, `.value_length` — any architecture. Numbers may arrive as bigint.
+ *
+ * @param header - The header's key/value map.
+ * @returns The shape, or undefined when the header is not a chat model's.
+ */
+export function ggufKvShape(header: ReadonlyMap<string, unknown>): GgufKvShape | undefined {
+  const arch = header.get("general.architecture");
+  if (typeof arch !== "string" || !arch) return undefined;
+  const num = (suffix: string): number | undefined => {
+    const v = header.get(`${arch}.${suffix}`);
+    const n = typeof v === "bigint" ? Number(v) : typeof v === "number" ? v : undefined;
+    return n !== undefined && Number.isFinite(n) && n > 0 ? n : undefined;
+  };
+  const layers = num("block_count");
+  const heads = num("attention.head_count");
+  const kvHeads = num("attention.key_value_head_count") ?? heads;
+  const keyLength = num("attention.key_length") ?? num("attention.head_dim");
+  const valueLength = num("attention.value_length") ?? keyLength;
+  if (!layers || !kvHeads || !keyLength || !valueLength) return undefined;
+  return { layers, kvHeads, keyLength, valueLength };
+}
+
+/** Bytes per element of the KV cache types KesherAI offers (llama.cpp's own block sizes). */
+const KV_TYPE_BYTES: Record<string, number> = { f16: 2, q8_0: 8.5 / 8, q4_0: 4.5 / 8 };
+
+/** The KV cache types an engine can store context in. */
+export type KvType = "f16" | "q8_0" | "q4_0";
+
+/**
+ * The exact KV cache of one context: layers × kv heads × (key length + value length)
+ * × bytes per element × tokens. At `q8_0` (KesherAI's default) an element is 8.5 bits.
+ *
+ * @param shape - From {@link ggufKvShape}.
+ * @param contextTokens - Context length in tokens.
+ * @param kvType - Cache type (default "q8_0").
+ * @returns Bytes.
+ */
+export function kvCacheExactBytes(shape: GgufKvShape, contextTokens: number, kvType: KvType = "q8_0"): number {
+  const per = KV_TYPE_BYTES[kvType] ?? KV_TYPE_BYTES.q8_0!;
+  return Math.ceil(shape.layers * shape.kvHeads * (shape.keyLength + shape.valueLength) * per * contextTokens);
+}
+
+/** Options for {@link exactVramFit}. */
+export interface ExactFitOptions {
+  /** The shape from the model's own GGUF header; without it the cache is estimated from the size. */
+  shape?: GgufKvShape | undefined;
+  /** Context length the engine starts with (default 8192). */
+  contextTokens?: number;
+  /** KV cache type; KesherAI runs q8_0 (default "q8_0"). */
+  kvType?: KvType;
+  /** The vision projector beside the model (`--mmproj`), in bytes (default 0). */
+  mmprojBytes?: number;
+  /** System memory, for the partial mark (from {@link detectHardware}). */
+  ram?: number;
+  /** Graphics memory to keep free for the desktop and the driver (default 1.5 GB, the research's reserve). */
+  reserveBytes?: number;
+  /** Scratch the server allocates besides the cache (default 512 MB). */
+  computeBytes?: number;
+}
+
+/** The result of {@link exactVramFit}. */
+export interface ExactFitEstimate {
+  fit: RunFit;
+  /** Weights + mmproj + KV cache + compute buffer, in bytes (before the desktop reserve). */
+  needBytes: number;
+  /** The KV cache's exact size, in bytes. */
+  kvBytes: number;
+  /** Free VRAM after the reserve, in bytes. */
+  usableBytes: number;
+  /** Whether the numbers came from the model's own header (exact) or were estimated. */
+  exact: boolean;
+}
+
+/**
+ * Whether a model fits the graphics memory actually free right now: the real file
+ * size + the exact Q8_0 KV cache from the GGUF header + the mmproj file + scratch,
+ * against NVML's free VRAM minus the desktop reserve. This is the calculator the
+ * model picker uses; `estimateRunFit` stays the cheap guess for search results.
+ *
+ * @param fileBytes - Size of the weights (all parts of a split file together).
+ * @param freeVram - Free VRAM right now in bytes, from {@link nvmlGpus} / `detectHardware`.
+ * @param opts - Shape, context, KV type, mmproj, RAM, reserve.
+ * @returns The mark, what it needs, the cache size and whether it is exact.
+ *
+ * @example
+ * ```ts
+ * exactVramFit(15 * 1024 ** 3, 24 * 1024 ** 3, { shape, mmprojBytes: 1.16 * 1024 ** 3 }).fit; // "gpu"
+ * ```
+ */
+export function exactVramFit(fileBytes: number, freeVram: number, opts: ExactFitOptions = {}): ExactFitEstimate {
+  const ctx = opts.contextTokens ?? 8192;
+  const kvType = opts.kvType ?? "q8_0";
+  const exact = !!opts.shape;
+  const kvBytes = opts.shape
+    ? kvCacheExactBytes(opts.shape, ctx, kvType)
+    : // Without a header: estimate the shape from the size, then charge the same cache (see kvCacheBytes).
+      kvCacheBytes(fileBytes / GB / 0.6, ctx, KV_TYPE_BYTES[kvType] ?? 2);
+  const need = fileBytes + (opts.mmprojBytes ?? 0) + kvBytes + (opts.computeBytes ?? 0.5 * GB);
+  const usable = Math.max(0, freeVram - (opts.reserveBytes ?? 1.5 * GB));
+  if (!(fileBytes > 0)) return { fit: "unknown", needBytes: 0, kvBytes, usableBytes: usable, exact };
+  if (usable > 0 && need <= usable) return { fit: "gpu", needBytes: need, kvBytes, usableBytes: usable, exact };
+  // Not enough graphics memory: the engine keeps the rest of the layers in system memory.
+  const spill = (opts.ram ?? 0) * 0.6;
+  const fit: RunFit = need <= usable + spill ? "partial" : "too-big";
+  return { fit, needBytes: need, kvBytes, usableBytes: usable, exact };
+}
+
 /**
  * How a model of a given size runs on a given budget.
  *

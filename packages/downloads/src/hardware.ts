@@ -86,33 +86,134 @@ async function windowsGpus(): Promise<HardwareInfo["gpus"]> {
 }
 
 /**
- * Detects RAM and graphics cards: NVIDIA through `nvidia-smi`; AMD and Intel through the kernel (Linux) or the
- * driver's registry entries (Windows). Never throws: what cannot be read is left out.
+ * A PowerShell script that talks to NVIDIA's NVML library directly (P/Invoke into
+ * `nvml.dll` / `libnvidia-ml.so.1`, what `nvidia-smi` itself uses): free and total
+ * VRAM per card and the CUDA compute capability, as JSON. The class is compiled
+ * once per process and reused; any failure exits non-zero so the caller falls back.
+ *
+ * @param dll - The library to load, by the name the platform resolves it under.
+ * @returns The script text.
+ */
+function nvmlScript(dll: string): string {
+  return `
+if (-not ('KesherNvml' -as [type])) { Add-Type -TypeDefinition @"
+using System;
+using System.Runtime.InteropServices;
+public static class KesherNvml {
+  [DllImport("${dll}", CallingConvention = CallingConvention.Cdecl)]
+  public static extern int nvmlInit_v2();
+  [DllImport("${dll}", CallingConvention = CallingConvention.Cdecl)]
+  public static extern int nvmlShutdown();
+  [DllImport("${dll}", CallingConvention = CallingConvention.Cdecl)]
+  public static extern int nvmlDeviceGetCount_v2(out uint count);
+  [DllImport("${dll}", CallingConvention = CallingConvention.Cdecl)]
+  public static extern int nvmlDeviceGetHandleByIndex_v2(uint index, out IntPtr device);
+  [DllImport("${dll}", CallingConvention = CallingConvention.Cdecl)]
+  public static extern int nvmlDeviceGetName(IntPtr device, byte[] name, uint length);
+  [DllImport("${dll}", CallingConvention = CallingConvention.Cdecl)]
+  public static extern int nvmlDeviceGetMemoryInfo(IntPtr device, out KesherMem memory);
+  [DllImport("${dll}", CallingConvention = CallingConvention.Cdecl)]
+  public static extern int nvmlDeviceGetCudaComputeCapability(IntPtr device, out int major, out int minor);
+}
+public struct KesherMem { public ulong total; public ulong used; public ulong free; }
+"@
+}
+try {
+  if ([KesherNvml]::nvmlInit_v2() -ne 0) { exit 1 }
+  [uint32]$count = 0
+  if ([KesherNvml]::nvmlDeviceGetCount_v2([ref]$count) -ne 0) { exit 1 }
+  $gpus = @()
+  for ([uint32]$i = 0; $i -lt $count; $i++) {
+    $h = [IntPtr]::Zero
+    if ([KesherNvml]::nvmlDeviceGetHandleByIndex_v2($i, [ref]$h) -ne 0) { continue }
+    $buf = New-Object byte[] 96
+    if ([KesherNvml]::nvmlDeviceGetName($h, $buf, 96) -ne 0) { continue }
+    $name = [System.Text.Encoding]::UTF8.GetString($buf).TrimEnd([char]0, ' ')
+    $mem = New-Object KesherMem
+    if ([KesherNvml]::nvmlDeviceGetMemoryInfo($h, [ref]$mem) -ne 0) { continue }
+    $obj = [ordered]@{ index = [int]$i; name = $name; total = [double]$mem.total; free = [double]$mem.free }
+    $maj = 0; $min = 0
+    if ([KesherNvml]::nvmlDeviceGetCudaComputeCapability($h, [ref]$maj, [ref]$min) -eq 0 -and $maj -gt 0) {
+      $obj.computeCap = [math]::Round($maj + ($min / 10.0), 1)
+    }
+    $gpus += [pscustomobject]$obj
+  }
+  [void][KesherNvml]::nvmlShutdown()
+  ConvertTo-Json -InputObject $gpus -Compress
+} catch { exit 1 }`;
+}
+
+/**
+ * NVIDIA cards through NVML itself (not `nvidia-smi`): exact free VRAM right now,
+ * the compute capability, in NVML index order. Never throws; an empty array means
+ * "no NVML" (no driver, no NVIDIA card, or the library would not load) and the
+ * caller falls back to `nvidia-smi`.
+ *
+ * @returns The NVIDIA cards found.
+ */
+export async function nvmlGpus(): Promise<HardwareInfo["gpus"]> {
+  const dll = platform() === "win32" ? "nvml.dll" : "libnvidia-ml.so.1";
+  const { stdout } = await run(
+    platform() === "win32" ? "powershell.exe" : "pwsh",
+    ["-NoProfile", "-NonInteractive", "-Command", nvmlScript(dll)],
+    { timeout: 5000, windowsHide: true },
+  ).catch(() => ({ stdout: "" }));
+  try {
+    const rows = JSON.parse(stdout.trim() || "[]") as Array<{
+      index?: number;
+      name?: string;
+      total?: number;
+      free?: number;
+      computeCap?: number;
+    }>;
+    if (!Array.isArray(rows)) return [];
+    return rows
+      .filter((r) => r.name && typeof r.total === "number" && typeof r.free === "number")
+      .map((r) => ({
+        name: r.name!,
+        vramTotal: r.total!,
+        vramFree: r.free!,
+        ...(typeof r.index === "number" ? { index: r.index } : {}),
+        ...(typeof r.computeCap === "number" && r.computeCap > 0 ? { computeCap: r.computeCap } : {}),
+        vendor: "nvidia" as const,
+      }));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Detects RAM and graphics cards: NVIDIA through NVML (`nvmlGpus`) with `nvidia-smi` as the fallback; AMD and Intel
+ * through the kernel (Linux) or the driver's registry entries (Windows). Never throws: what cannot be read is left out.
  *
  * @returns Hardware summary.
  */
 export async function detectHardware(): Promise<HardwareInfo> {
   const gpus: HardwareInfo["gpus"] = [];
-  for (const fields of ["index,name,memory.total,memory.free,compute_cap", "index,name,memory.total,memory.free"]) {
-    try {
-      const { stdout } = await run("nvidia-smi", [`--query-gpu=${fields}`, "--format=csv,noheader,nounits"], { timeout: 3000 });
-      for (const line of stdout.trim().split("\n")) {
-        const [index, name, total, free, cap] = line.split(",").map((s) => s.trim());
-        if (name && total && free) {
-          // DGX Spark (GB10) and other unified-memory machines report "[N/A]": the card uses the computer's RAM.
-          const shared = Number.isNaN(Number(total));
-          gpus.push({
-            name,
-            vramTotal: shared ? totalmem() : Number(total) * 1024 ** 2,
-            vramFree: shared ? freemem() : Number(free) * 1024 ** 2,
-            ...(index && /^\d+$/.test(index) ? { index: Number(index) } : {}),
-            ...(cap && !Number.isNaN(Number(cap)) ? { computeCap: Number(cap) } : {}),
-          });
+  // NVML first: it is exact (free VRAM as the driver sees it) and one process, not a CLI start.
+  gpus.push(...(await nvmlGpus().catch(() => [] as HardwareInfo["gpus"])));
+  if (!gpus.length) {
+    for (const fields of ["index,name,memory.total,memory.free,compute_cap", "index,name,memory.total,memory.free"]) {
+      try {
+        const { stdout } = await run("nvidia-smi", [`--query-gpu=${fields}`, "--format=csv,noheader,nounits"], { timeout: 3000 });
+        for (const line of stdout.trim().split("\n")) {
+          const [index, name, total, free, cap] = line.split(",").map((s) => s.trim());
+          if (name && total && free) {
+            // DGX Spark (GB10) and other unified-memory machines report "[N/A]": the card uses the computer's RAM.
+            const shared = Number.isNaN(Number(total));
+            gpus.push({
+              name,
+              vramTotal: shared ? totalmem() : Number(total) * 1024 ** 2,
+              vramFree: shared ? freemem() : Number(free) * 1024 ** 2,
+              ...(index && /^\d+$/.test(index) ? { index: Number(index) } : {}),
+              ...(cap && !Number.isNaN(Number(cap)) ? { computeCap: Number(cap) } : {}),
+            });
+          }
         }
+        break;
+      } catch {
+        // Older drivers do not know compute_cap: try without it. No driver at all: no GPUs.
       }
-      break;
-    } catch {
-      // Older drivers do not know compute_cap: try without it. No driver at all: no GPUs.
     }
   }
   for (const g of gpus) g.vendor = "nvidia";
