@@ -49,8 +49,10 @@ export interface QueuedEdit {
    * { op: "material", actor, component, slot, material }. "spawn": actors placed in a level by the Level design
    * specialist (unreal_blockout): `path` is the level, `ops` the actors for `level_spawn`. "vfx": a Niagara system
    * made by the VFX specialist (unreal_vfx): `path` is the new asset, `ops` has one spec for `vfx_create`.
+   * "probuilder": a ProBuilder mesh mutation (unity_probuilder_*): `path` is the scene or prefab, `ops` has the
+   * mesh operation specs; grouped under one Undo group in the Unity Editor.
    */
-  kind?: "create" | "material" | "spawn" | "vfx";
+  kind?: "create" | "material" | "spawn" | "vfx" | "probuilder";
   /** For "create": the parent class (Actor, Pawn, Character, GameModeBase, PlayerController, ActorComponent, UserWidget…). */
   parent?: string;
   at: string;
