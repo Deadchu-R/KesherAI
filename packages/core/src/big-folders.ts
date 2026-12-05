@@ -239,6 +239,12 @@ export function growingFast(prev: BigFoldersScan | undefined, cur: BigFoldersSca
   return out.sort((a, b) => b.grewBytes - a.grewBytes).slice(0, limit);
 }
 
+/**
+ * Where the phone's "drive almost full" alert opens: PC Health scrolled to the drive map (the treemap of the disk
+ * manager). Must stay a plain `#/word/word` path, the only shape the phone app opens from a notification.
+ */
+export const DISK_ALERT_PATH = "#/health/disk";
+
 /** Below this much free space on the system drive the phone is told (once per half a day while it lasts). */
 export const LOW_DISK_BYTES = 30 * 1024 ** 3;
 

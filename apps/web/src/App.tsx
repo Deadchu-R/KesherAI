@@ -364,7 +364,7 @@ export function App() {
   else if (hash === "#/images") page = <ImagesPage />;
   else if (hash === "#/batch") page = <BatchImagesPage />;
   else if (hash === "#/memory") page = <MemoryPage />;
-  else if (hash === "#/health") page = <HealthPage />;
+  else if (hash === "#/health" || hash === "#/health/disk") page = <HealthPage focus={hash === "#/health/disk" ? "disk" : undefined} />;
   else if (hash === "#/companion") page = <CompanionPage />;
   else if (hash === "#/lead") page = <LeadChatPage />;
   else if (hash === "#/logs" || hash.startsWith("#/logs?")) page = <LogsPage />;

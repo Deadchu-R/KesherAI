@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { growingFast, scanBigFolders, scanFolder, scanRoots, shouldWarnLowDisk, LOW_DISK_BYTES, type BigFoldersScan } from "./big-folders.js";
+import { DISK_ALERT_PATH, growingFast, scanBigFolders, scanFolder, scanRoots, shouldWarnLowDisk, LOW_DISK_BYTES, type BigFoldersScan } from "./big-folders.js";
 
 test("scanFolder: sizes add up the tree, deeper files count into their level-2 folder, skipped names left out", async () => {
   const root = await mkdtemp(join(tmpdir(), "bigf-test-"));
@@ -115,4 +115,9 @@ test("wholeDriveRoots: every top-level folder, ProgramData left out, the user's 
   } finally {
     await rm(d, { recursive: true, force: true });
   }
+});
+
+test("the drive-full alert opens the disk map: a path shape the phone app accepts from a notification", () => {
+  assert.equal(DISK_ALERT_PATH, "#/health/disk");
+  assert.match(DISK_ALERT_PATH, /^#\/[\w\-/]*$/);
 });

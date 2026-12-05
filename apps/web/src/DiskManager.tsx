@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
 import { getLocale } from "./i18n";
 import { toast } from "./library";
@@ -62,8 +62,10 @@ function ExplainLine({ e }: { e: Explain }) {
  * drive from the PC's index (instant, also from the phone and inside the chat, since it only calls the PC's API), and
  * fixes in one tap. Safe items are deleted for good, anything else needs a confirmation and goes to a quarantine kept
  * 7 days with undo. WSL/Docker disks and system files are shown and explained, never removed. Everything is logged.
+ *
+ * @param focus - True when opened from the phone's "drive almost full" alert: the page scrolls to the drive map.
  */
-export function DiskManager() {
+export function DiskManager({ focus }: { focus?: boolean } = {}) {
   const [meta, setMeta] = useState<IndexMeta>({ scanning: false });
   const [recs, setRecs] = useState<RecsView | undefined>();
   const [pick, setPick] = useState<Set<string>>(new Set());
@@ -81,6 +83,14 @@ export function DiskManager() {
   /** The entry lit in both the treemap and the list (hover or tap on either). */
   const [hot, setHot] = useState<string | undefined>();
   /** The drive being managed: `""` is the system drive, otherwise a root the PC listed (`D:\\`). */
+  /** The drive map's box: the phone's "drive almost full" alert (`#/health/disk`) scrolls it into view once. */
+  const mapRef = useRef<HTMLDivElement>(null);
+  const scrolledToMap = useRef(false);
+  useEffect(() => {
+    if (!focus || !view || scrolledToMap.current) return;
+    scrolledToMap.current = true;
+    mapRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [focus, view]);
   const [drive, setDrive] = useState("");
   const [drives, setDrives] = useState<DriveItem[]>([]);
   const dq = drive ? `drive=${encodeURIComponent(drive)}` : "";
@@ -303,7 +313,7 @@ export function DiskManager() {
       )}
 
       {view && (
-        <div className="stack">
+        <div className="stack" ref={mapRef}>
           <strong>{L("עיון בכונן", "Browse the drive")}</strong>
           <nav className="disk-crumbs" aria-label={L("נתיב", "Path")}>
             {view.crumbs.map((c, i) => (
