@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { expandTemplate, importedSource, MAX_RULES_BYTES, parseCleanerMl, parseRulesFile, parseWinapp2 } from "./disk-import-rules.js";
+import { expandTemplate, fileMasks, importedSource, MAX_RULES_BYTES, parseCleanerMl, parseRulesFile, parseWinapp2 } from "./disk-import-rules.js";
 import { diskEnv, matchRule, recommend, riskOf, type DiskRec } from "./disk-rules.js";
 import type { DiskIndex, IndexNode } from "./disk-index.js";
 
@@ -37,7 +37,7 @@ test("winapp2: whole-folder and exact-file targets kept, masks, registry, exclud
   const r = parseWinapp2(INI, W);
   assert.equal(r.total, 5);
   assert.deepEqual(r.rules.map((x) => [x.name, x.targets.map((t) => `${t.kind}:${t.tpl}`)]), [
-    ["Foo Cache *", ["dir:%LocalAppData%\\Foo\\Cache", "dir:%LocalAppData%\\Foo\\Profiles\\*\\cache2"]],
+    ["Foo Cache *", ["dir:%LocalAppData%\\Foo\\Cache", "file:%AppData%\\Foo\\logs\\*.log", "dir:%LocalAppData%\\Foo\\Profiles\\*\\cache2"]],
     ["Bar Settings *", ["file:%LocalAppData%\\Bar\\state.dat"]],
   ]);
   const why = (n: string) => r.skipped.filter((s) => s.name === n).map((s) => s.reason);
@@ -126,4 +126,43 @@ test("many rules stay quick", () => {
   for (let i = 0; i < 2000; i++) src.match(`C:\\Users\\me\\Other\\Folder${i}`, "dir", W);
   assert.ok(Date.now() - t < 1500);
   assert.equal(src.match("C:\\Users\\me\\AppData\\Local\\App7\\Cache", "dir", W)?.id, "imp-r7");
+});
+
+test("file masks: plain names with * and ? only; paths, regex-looking text and bare wildcards are refused", () => {
+  assert.deepEqual(fileMasks("*.log;*.tmp"), ["*.log", "*.tmp"]);
+  assert.deepEqual(fileMasks("crash?.dmp"), ["crash?.dmp"]);
+  assert.deepEqual(fileMasks("*"), []);
+  assert.deepEqual(fileMasks("*.*"), []);
+  assert.deepEqual(fileMasks("a\\b*.log"), []);
+  assert.deepEqual(fileMasks("../*.log"), []);
+  assert.deepEqual(fileMasks("(a|b).log"), []);
+  assert.deepEqual(fileMasks("*.log;*.tmp;*.old;*.bak;*.dmp"), [], "too many masks in one key");
+  assert.deepEqual(fileMasks("state.dat"), [], "an exact name is not a mask");
+});
+
+test("winapp2 masks become file targets (RECURSE below); a mask on a root is refused by the sandbox", () => {
+  const r = parseWinapp2(`[Logs *]
+FileKey1=%LocalAppData%\\Foo|*.log;*.dmp|RECURSE
+FileKey2=%LocalAppData%\\Bar|*.old
+FileKey3=%LocalAppData%|*.log
+`, W);
+  assert.deepEqual(r.rules[0]!.targets.map((t) => `${t.tpl}${t.recurse ? " (recurse)" : ""}`), ["%LocalAppData%\\Foo\\*.log (recurse)", "%LocalAppData%\\Foo\\*.dmp (recurse)", "%LocalAppData%\\Bar\\*.old"]);
+  assert.equal(r.skipped.length, 1, "the root-level mask is refused with a reason");
+  const src = importedSource(r.rules, W);
+  const dm = (p: string) => src.match(p, "file", W);
+  assert.ok(dm("C:\\Users\\me\\AppData\\Local\\Foo\\big.log"), "in the folder");
+  assert.ok(dm("C:\\Users\\me\\AppData\\Local\\Foo\\sub\\deep\\x.DMP"), "recursive, any case");
+  assert.equal(dm("C:\\Users\\me\\AppData\\Local\\Foo\\big.txt"), undefined);
+  assert.ok(dm("C:\\Users\\me\\AppData\\Local\\Bar\\a.old"));
+  assert.equal(dm("C:\\Users\\me\\AppData\\Local\\Bar\\sub\\a.old"), undefined, "no RECURSE: only the folder itself");
+  assert.equal(dm("C:\\Users\\me\\AppData\\Local\\Foo\\big.log")?.risk, "check");
+});
+
+test("CleanerML: a glob with a file-name mask in a plain folder is a file target; a wildcard folder is not", () => {
+  const r = parseCleanerMl(`<cleaner id="x"><label>X</label><option id="l"><label>Logs</label>
+    <action command="delete" search="glob" path="~/.cache/x/*.log"/>
+    <action command="delete" search="glob" path="~/.cache/y*/*.log"/>
+  </option></cleaner>`, L);
+  assert.deepEqual(r.rules[0]!.targets.map((t) => `${t.kind}:${t.tpl}`), ["file:~/.cache/x/*.log"]);
+  assert.ok(importedSource(r.rules, L).match("/home/me/.cache/x/big.log", "file", L));
 });

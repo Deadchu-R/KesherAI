@@ -5,8 +5,10 @@
  * cache": `winapp2.ini` (the CCleaner/BleachBit-compatible list, Windows) and CleanerML (BleachBit's XML, Linux and
  * Windows). A file is text, never code, and every line is treated as untrusted:
  * - The file is limited in size ({@link MAX_RULES_BYTES}) and in how many rules are kept ({@link MAX_RULES}).
- * - Only `delete`-style whole-folder or exact-file targets are used; masks such as `*.log`, registry keys, shell
- *   commands and anything else are skipped and counted, never run.
+ * - Only `delete`-style whole-folder, exact-file and plain file-name mask targets are used (a mask is a file name with
+ *   `*` and `?` only, such as `*.log`, never a path or a regular expression; it matches the big files the index keeps,
+ *   in the folder or, with RECURSE, below it); registry keys, shell commands and anything else are skipped and
+ *   counted, never run.
  * - Every target is sandboxed to the known roots of this computer (home, AppData, ProgramData, temp), strictly
  *   below a root and with no `..`; a target outside them is refused with the reason.
  * - An imported rule is never `safe`: it is `check` with the quarantine (7-day undo), and the never-delete guard
@@ -31,6 +33,8 @@ export interface ImportedTarget {
   /** The path template: Windows `%Var%\\...` or `~/...`; may hold `*` in a folder name. */
   tpl: string;
   kind: "dir" | "file";
+  /** A file-name mask target (`...\\*.log`): the match also covers the folders below (winapp2 RECURSE). */
+  recurse?: boolean;
 }
 
 /** One imported rule. */
@@ -54,6 +58,27 @@ export interface ImportResult {
   skipped: ImportSkip[];
   /** Entries in the file, used or not. */
   total: number;
+}
+
+/** The longest mask kept, and the most masks taken from one `*.a;*.b` list. */
+const MASK_MAX = 40;
+const MASKS_PER_KEY = 4;
+
+/**
+ * The file-name masks of a winapp2 mask field (`*.log;*.tmp`): each is a plain file name with `*` and `?` and at least
+ * one fixed character, so `*`, `*.*` and anything with a path or odd character is dropped (a whole folder has its own
+ * target kind).
+ *
+ * @param field - The text between the pipes.
+ * @returns The masks kept (at most {@link MASKS_PER_KEY}); empty when the field is not a mask list.
+ */
+export function fileMasks(field: string): string[] {
+  const out: string[] = [];
+  for (const m of field.split(";").map((x) => x.trim()).filter(Boolean)) {
+    if (m.length > MASK_MAX || !/^[\w .()~*?-]+$/.test(m) || !/[*?]/.test(m) || !/[A-Za-z0-9]/.test(m)) return [];
+    out.push(m);
+  }
+  return out.length <= MASKS_PER_KEY ? out : [];
 }
 
 const short = (s: string) => createHash("sha1").update(s).digest("hex").slice(0, 8);
@@ -114,14 +139,15 @@ export function expandTemplate(tpl: string, e: DiskEnv): Expanded {
   return { ok: true, abs: p };
 }
 
-/** A template turned into a regular expression over the normalized "/" path (a `*` is one folder name). */
-function patternOf(abs: string, e: DiskEnv): RegExp {
+/**
+ * A template turned into a regular expression over the normalized "/" path (a `*` is one folder name, or part of the
+ * file name in the last segment). With `recurse` a file mask also matches in any folder below the one it names.
+ */
+function patternOf(abs: string, e: DiskEnv, recurse = false): RegExp {
   const s = normPath(abs, e).replace(/\\/g, "/").toLowerCase();
-  const re = s
-    .split("/")
-    .map((seg) => seg.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]+").replace(/\?/g, "[^/]"))
-    .join("/");
-  return new RegExp(`^${re}$`);
+  const segs = s.split("/").map((seg) => seg.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, "[^/]+").replace(/\?/g, "[^/]"));
+  const last = segs.pop() ?? "";
+  return new RegExp(`^${segs.join("/")}/${recurse ? "(?:.+/)?" : ""}${last}$`);
 }
 
 /** The attribute pairs of one XML tag's text. */
@@ -155,15 +181,21 @@ export function parseWinapp2(text: string, e: DiskEnv): ImportResult {
       const exact = !!mask && !/[*?]/.test(mask) && !mask.includes(";");
       const whole = !mask || mask === "*.*" || mask === "*";
       if (!dir) continue;
+      if (flags.toUpperCase().includes("REMOVESELF") && !whole) continue;
       if (!whole && !exact) {
-        masked++;
+        const masks = fileMasks(mask);
+        if (!masks.length) {
+          masked++;
+          continue;
+        }
+        const recurse = flags.toUpperCase().includes("RECURSE");
+        for (const m of masks) targets.push({ tpl: `${dir}\\${m}`, kind: "file", ...(recurse ? { recurse: true } : {}) });
         continue;
       }
-      if (flags.toUpperCase().includes("REMOVESELF") && !whole) continue;
       targets.push(exact ? { tpl: `${dir}\\${mask}`, kind: "file" } : { tpl: dir, kind: "dir" });
     }
     const nm = clean(name);
-    const why = excluded ? "Has ExcludeKey lines (not supported)" : !targets.length ? (masked ? "Only file masks (not supported)" : "No file targets (registry or detection only)") : "";
+    const why = excluded ? "Has ExcludeKey lines (not supported)" : !targets.length ? (masked ? "Only file masks that are not plain names (not supported)" : "No file targets (registry or detection only)") : "";
     if (why) skipped.push({ name: nm, reason: why });
     else if (rules.length < MAX_RULES) {
       const safeTargets: ImportedTarget[] = [];
@@ -231,6 +263,7 @@ export function parseCleanerMl(text: string, e: DiskEnv): ImportResult {
         const search = a.search ?? "file";
         if (search === "walk.all" || search === "walk.files") targets.push({ tpl: path, kind: "dir" });
         else if (search === "glob" && /[\\/]\*$/.test(path) && !/[*?]/.test(path.slice(0, -2))) targets.push({ tpl: path.slice(0, -2), kind: "dir" });
+        else if (search === "glob" && !/[*?]/.test(path.replace(/[\\/][^\\/]*$/, "")) && fileMasks(path.replace(/^.*[\\/]/, "")).length === 1) targets.push({ tpl: path, kind: "file" });
         else if (search === "file" && !/[*?]/.test(path)) targets.push({ tpl: path, kind: "file" });
         else unsupported++;
       }
@@ -290,7 +323,7 @@ export function importedSource(imported: ImportedRule[], e: DiskEnv): RuleSource
         en: `From the ${label} list: ${r.name}. Kept 7 days to undo`,
       };
       if (/[*?]/.test(x.abs)) {
-        const re = patternOf(x.abs, e);
+        const re = patternOf(x.abs, e, t.recurse);
         wild.push({ prefix: normPath(x.abs, e).replace(/\\/g, "/").toLowerCase().split(/[*?]/)[0]!, re, rule });
       } else exact.set(`${t.kind}:${normPath(x.abs, e)}`, rule);
     }
