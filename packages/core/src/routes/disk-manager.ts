@@ -9,6 +9,7 @@ import { envForDrive, listDrives, pickDrive, type DriveInfo } from "../disk-driv
 import { checkDevArtifacts, fsProbe, type Withheld } from "../disk-dev-projects.js";
 import { importedSource, MAX_RULES_BYTES, rulesFileOf, parseRulesFile, type ImportedRule, type ImportSkip } from "../disk-import-rules.js";
 import type { DupeProgress, DupeResult } from "../disk-dupes.js";
+import { hardlinkCopies } from "../disk-hardlink.js";
 import { explainFolder, folderProfile, type FolderExplanation, type FolderProfile } from "../disk-explain.js";
 import { engineAsk } from "../tool-router.js";
 import { autoCleanSettings, DiskAutoClean } from "../disk-auto-clean.js";
@@ -340,6 +341,32 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
         dupesProgress = undefined;
       });
     return { running: true, result: (await lastDupes()) ?? null };
+  });
+  // Identical copies become hard links to the oldest one (disk-hardlink.ts): every name stays, the bytes are stored once.
+  // The group comes from the saved search by its content hash (a request never carries a path), and every copy is checked
+  // again on disk before it changes.
+  app.post<{ Body: { hash?: unknown } }>("/api/pc-health/disk/dupes/link", async (req, reply) => {
+    const hash = String(req.body?.hash ?? "");
+    const group = (await lastDupes())?.groups.find((g) => g.hash === hash);
+    if (!group || group.files.length < 2) return reply.code(404).send({ error: "That group is not in the last search any more." });
+    if (fixing || dupesRun) return reply.code(409).send({ error: "Busy: wait for the current job." });
+    fixing = true;
+    try {
+      const [keep, ...rest] = group.files;
+      const out = await hardlinkCopies(keep!.path, rest.map((f) => f.path), group.bytes, e);
+      const now = Date.now();
+      for (const o of out) if (o.result === "linked") await note(s.paths.root, { id: `dupe-link:${o.path}@${now}`, at: now, path: o.path, rule: "dupe-link", bytes: o.freed, mode: "hardlinked", by: "person" });
+      // The linked copies are done: the group keeps only the kept copy and the ones that were left alone.
+      const left = group.files.filter((f, i) => i === 0 || out[i - 1]?.result !== "linked");
+      if (dupes) {
+        dupes = { ...dupes, groups: dupes.groups.flatMap((g) => (g.hash !== hash ? [g] : left.length > 1 ? [{ ...g, files: left, wasted: g.bytes * (left.length - 1) }] : [])) };
+        dupes.wasted = dupes.groups.reduce((t, g) => t + g.wasted, 0);
+        await writeFile(dupesFile, JSON.stringify(dupes), "utf8");
+      }
+      return { linked: out.filter((o) => o.result === "linked").length, freed: out.reduce((t, o) => t + o.freed, 0), skipped: out.filter((o) => o.result === "skipped").map((o) => ({ path: o.path, reason: o.reason })) };
+    } finally {
+      fixing = false;
+    }
   });
   // "What is this folder?" for a big folder no rule knows (disk-explain.ts): only an anonymised profile goes to the
   // local model (name, parent pattern, extension and age shares), never contents or the full path. Advice only.

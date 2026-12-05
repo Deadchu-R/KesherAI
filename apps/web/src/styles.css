@@ -5603,7 +5603,7 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .disk-entry { display: grid; gap: 4px; }
 .disk-open { display: block; width: 100%; min-height: 44px; text-align: start; background: none; border: 0; padding: 4px 0; color: inherit; font: inherit; cursor: pointer; }
 .disk-entry-head { align-items: center; gap: 8px; min-width: 0; }
-.disk-remove { justify-self: start; min-height: 36px; }
+.disk-remove { justify-self: start; min-height: 36px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: start; }
 /* Drive chips and the imported-rules card: wrap inside the card at 390 px, long names never leave their box. */
 .disk-drives { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
 .disk-drive { display: flex; flex-direction: column; align-items: flex-start; gap: 0; min-height: 44px; min-width: 0; max-width: 100%; padding: 4px 12px; }

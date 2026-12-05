@@ -204,6 +204,17 @@ export function DiskManager({ focus }: { focus?: boolean } = {}) {
       setBusy(false);
     }
   };
+  /** Replaces a duplicate group's extra copies with hard links to the oldest one (same drive only; checked again on the PC). */
+  const linkGroup = (hash: string) => {
+    setBusy(true);
+    void api<{ linked: number; freed: number; skipped: Array<{ path: string; reason: string }> }>("/api/pc-health/disk/dupes/link", { method: "POST", body: { hash } })
+      .then((r) => {
+        setMsg(L(`${r.linked} עותקים הוחלפו בקישור, ${size(r.freed)} התפנו${r.skipped.length ? `; ${r.skipped.length} לא שונו: ${r.skipped[0]!.reason}` : ""}`, `${r.linked} copies linked, ${size(r.freed)} freed${r.skipped.length ? `; ${r.skipped.length} left alone: ${r.skipped[0]!.reason}` : ""}`));
+        return Promise.all([api<DupesView>("/api/pc-health/disk/dupes").then(setDupes, () => undefined), loadLog()]);
+      })
+      .catch((e: Error) => setMsg(e.message))
+      .finally(() => setBusy(false));
+  };
   const undo = (id: string) => void api("/api/pc-health/disk/undo", { method: "POST", body: { id } }).then(() => { toast(L("הוחזר", "Restored")); void Promise.all([loadRecs(), open(view?.path), loadLog()]); }, (e: Error) => setMsg(e.message));
   const freeTrash = () => void api<{ freed: number }>("/api/pc-health/disk/trash/free", { method: "POST" }).then((r) => { setMsg(L(`שוחררו ${size(r.freed)} מההסגר`, `Freed ${size(r.freed)} from quarantine`)); void loadLog(); }, (e: Error) => setMsg(e.message));
 
@@ -370,6 +381,7 @@ export function DiskManager({ focus }: { focus?: boolean } = {}) {
                 <li key={g.hash} className="disk-entry">
                   <span className="row small"><span className="grow" dir="auto">{L(`${g.files.length} עותקים של ${size(g.bytes)}`, `${g.files.length} copies of ${size(g.bytes)}`)}</span></span>
                   {g.files.map((f, i) => <bdi key={f.path} dir="ltr" className={`small disk-path${i === 0 ? "" : " muted"}`}>{i === 0 ? "★ " : ""}{f.path}</bdi>)}
+                  <button type="button" className="small disk-remove" disabled={busy} onClick={() => linkGroup(g.hash)} title={L("כל השמות נשארים ופותחים את אותו תוכן; המקום מתפנה. לא ניתן לביטול, אבל שום תוכן לא הולך לאיבוד. ההרשאות והזמן משותפים.", "Every name stays and opens the same content; the space comes back. Not undoable, but no content is lost. Permissions and times are shared.")}>{L("החלף בקישור לוותיק (שומר את כל השמות)", "Replace with links to the oldest (keeps every name)")}</button>
                   <button type="button" className="small disk-remove" disabled={busy} onClick={() => ask([], g.files.slice(1).map((f) => f.path))}>{L("השאר את הוותיק (★), הסר את השאר (עם החזרה)", "Keep the oldest (★), remove the rest (with undo)")}</button>
                 </li>
               ))}
@@ -409,7 +421,7 @@ export function DiskManager({ focus }: { focus?: boolean } = {}) {
             {log.slice(0, 20).map((l) => (
               <li key={l.id} className="disk-entry">
                 <span className="row small"><bdi className="grow disk-path" dir="ltr">{l.path}</bdi><bdi className="muted" dir="ltr">{size(l.bytes)}</bdi></span>
-                <span className="row small muted"><span className="grow">{new Date(l.at).toLocaleString(getLocale() === "he" ? "he-IL" : undefined)} · {l.state === "undone" ? L("הוחזר", "restored") : l.state === "purged" ? L("נמחק מההסגר", "removed from quarantine") : l.mode === "quarantined" ? L("בהסגר", "in quarantine") : L("נוקה", "cleaned")}</span>{l.mode === "quarantined" && !l.state && <button type="button" className="small" onClick={() => undo(l.id)}>{L("החזר", "Restore")}</button>}</span>
+                <span className="row small muted"><span className="grow">{new Date(l.at).toLocaleString(getLocale() === "he" ? "he-IL" : undefined)} · {l.state === "undone" ? L("הוחזר", "restored") : l.state === "purged" ? L("נמחק מההסגר", "removed from quarantine") : l.mode === "quarantined" ? L("בהסגר", "in quarantine") : l.mode === "hardlinked" ? L("הוחלף בקישור", "replaced with a link") : L("נוקה", "cleaned")}</span>{l.mode === "quarantined" && !l.state && <button type="button" className="small" onClick={() => undo(l.id)}>{L("החזר", "Restore")}</button>}</span>
               </li>
             ))}
           </ul>

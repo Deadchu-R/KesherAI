@@ -39,7 +39,7 @@ export interface LedgerEntry {
   rule: string;
   /** Bytes freed (or moved aside, for quarantine). */
   bytes: number;
-  mode: "deleted" | "cleaned" | "quarantined" | "recycle-emptied" | "system-task" | "vhdx-compact";
+  mode: "deleted" | "cleaned" | "quarantined" | "recycle-emptied" | "system-task" | "vhdx-compact" | "hardlinked";
   /** Where a quarantined item is now. */
   trash?: string;
   by: "person" | "auto";

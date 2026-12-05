@@ -10,13 +10,14 @@
  * back by the model is turned into the home folder again.
  */
 import type { AgentTool } from "@kesher/agent";
-import { browse, type DiskIndex } from "./disk-index.js";
+import type { DupeResult } from "./disk-dupes.js";
+import { browse, type DiskIndex, type IndexNode } from "./disk-index.js";
 import { recommend, riskOf, type DiskEnv, type RuleSource } from "./disk-rules.js";
 import type { Growth } from "./disk-snapshots.js";
 
 /** The one line the model gets when the tools are offered. */
 export const DISK_NOTE =
-  "Disk: disk_browse reads the drive index (any folder, largest first, with its risk: safe / check / never) and disk_recommend lists what can be freed. They only read. You never delete or clean anything yourself: tell the person what you suggest and ask them to confirm it on the Health page's disk manager (it opens in the chat), where anything not 'safe' asks again and can be undone for 7 days.";
+  "Disk: disk_browse reads the drive index (any folder, largest first, with its risk: safe / check / never), disk_recommend lists what can be freed, disk_media_review lists the biggest videos, installer images and archives, and disk_dupes the identical files of the last search. They only read. You never delete or clean anything yourself: tell the person what you suggest and ask them to confirm it on the Health page's disk manager (it opens in the chat), where anything not 'safe' asks again and can be undone for 7 days.";
 
 /** Where the result opens in the chat: the Health page, whose disk manager does the fixes (page-surface.ts reads this line). */
 const SEES_IT = "The user sees it at #/health";
@@ -31,8 +32,53 @@ export interface DiskToolDeps {
   env: DiskEnv;
   /** The fastest growing folders of the last week (disk-snapshots.ts), when there are two scans to compare. */
   growth?: () => Promise<Growth | undefined>;
+  /** The last duplicate-file search (disk-dupes.ts), when there was one. */
+  dupes?: () => Promise<DupeResult | undefined>;
   /** The time now (tests give their own). */
   now?: () => number;
+}
+
+/** One big media file, installer image or archive found in the index. */
+export interface MediaItem {
+  path: string;
+  bytes: number;
+  /** Days since it was last modified. */
+  ageDays: number;
+  kind: "image" | "video" | "audio" | "archive";
+}
+
+/** File name endings by kind. `.iso` and friends are installer images, the usual forgotten gigabytes. */
+const MEDIA_KINDS: Array<[MediaItem["kind"], RegExp]> = [
+  ["image", /\.(iso|img|wim|esd|vhd|dmg)$/i],
+  ["video", /\.(mkv|mp4|mov|avi|wmv|webm|m4v)$/i],
+  ["audio", /\.(wav|flac|aiff)$/i],
+  ["archive", /\.(zip|7z|rar|tar|tgz|gz|bz2|xz)$/i],
+];
+
+/** The smallest media file listed (smaller ones are not worth a review). */
+export const MEDIA_MIN_BYTES = 100 * 1024 ** 2;
+
+/**
+ * The large media files, installer images and archives of an index, biggest first: what a person reviews to decide
+ * "do I still need this?". Only files the index kept (large ones), so it needs no new scan and reads nothing from disk.
+ *
+ * @param idx - The drive index.
+ * @param now - The time now (ms), for the age.
+ * @param limit - The most items returned.
+ * @param minBytes - The smallest file listed.
+ */
+export function mediaReview(idx: DiskIndex, now: number, limit = MAX_LINES, minBytes = MEDIA_MIN_BYTES): MediaItem[] {
+  const sep = /^[A-Za-z]:|\\/.test(idx.root) ? "\\" : "/";
+  const out: MediaItem[] = [];
+  const walk = (n: IndexNode, path: string) => {
+    for (const f of n.f ?? []) {
+      const kind = f.b >= minBytes ? MEDIA_KINDS.find(([, re]) => re.test(f.n))?.[0] : undefined;
+      if (kind) out.push({ path: `${path.replace(/[\\/]+$/, "")}${sep}${f.n}`, bytes: f.b, ageDays: Math.max(0, Math.floor((now - f.m) / 86_400_000)), kind });
+    }
+    for (const k of n.k ?? []) walk(k, `${path.replace(/[\\/]+$/, "")}${sep}${k.n}`);
+  };
+  walk(idx.tree, idx.tree.n);
+  return out.sort((a, b) => b.bytes - a.bytes).slice(0, limit);
 }
 
 /**
@@ -127,6 +173,37 @@ export function diskTools(d: DiskToolDeps): AgentTool[] {
         const more = recs.length > MAX_LINES ? [`…and ${recs.length - MAX_LINES} more.`] : [];
         const head = `Can be freed: ${sizeWords(total("safe"))} safe, ${sizeWords(total("check"))} to check (index of ${idx.at}).`;
         return { output: [head, ...lines, ...more, ...grew, "Nothing was changed. Ask the person to confirm on the Health page's disk manager.", SEES_IT].join("\n") };
+      },
+    },
+    {
+      risk: "read",
+      spec: {
+        name: "disk_media_review",
+        description: "Lists the biggest video, audio, installer images (ISO, IMG, WIM), disk images and archives on the drive, with size and how long since they changed (from the saved index, no new scan). Read only: the person decides what to keep and removes on the Health page (with a 7-day undo).",
+        inputSchema: { type: "object", properties: { drive: { type: "string", description: "Another drive's root (for example D:\\); empty for the system drive." } } },
+      },
+      async run(input) {
+        const idx = await d.index(typeof input.drive === "string" ? input.drive : undefined);
+        if (!idx) return { output: noIndex };
+        const items = mediaReview(idx, d.now?.() ?? Date.now());
+        if (!items.length) return { output: [`No media, installer image or archive of ${sizeWords(MEDIA_MIN_BYTES)} or more in the index of ${idx.at}.`, SEES_IT].join("\n") };
+        const lines = items.map((m) => `- ${hideHome(m.path, d.env)} ${sizeWords(m.bytes)}, ${m.kind}, untouched ${m.ageDays} days${m.kind === "image" && m.ageDays > 90 ? " (an old installer image: often safe to remove)" : ""}`);
+        return { output: [`Biggest media and images (index of ${idx.at}), total ${sizeWords(items.reduce((t, m) => t + m.bytes, 0))}:`, ...lines, "Nothing was changed. Ask the person to choose on the Health page's disk manager.", SEES_IT].join("\n") };
+      },
+    },
+    {
+      risk: "read",
+      spec: {
+        name: "disk_dupes",
+        description: "Lists the groups of identical files from the last duplicate search the person ran on the Health page (what each group wastes). Read only: it never searches or removes; the person can keep the oldest copy and remove the rest with a 7-day undo, or replace the copies with links that keep every name.",
+        inputSchema: { type: "object", properties: {} },
+      },
+      async run() {
+        const r = await d.dupes?.().catch(() => undefined);
+        if (!r) return { output: `No duplicate search yet: ask the person to choose folders and tap "Find duplicate files here" in the disk manager. ${SEES_IT}` };
+        if (!r.groups.length) return { output: `The search of ${r.at.slice(0, 10)} found no identical files. ${SEES_IT}` };
+        const lines = r.groups.slice(0, 10).map((g) => `- ${g.files.length} copies of ${sizeWords(g.bytes)} (wastes ${sizeWords(g.wasted)}): ${g.files.slice(0, 3).map((f) => hideHome(f.path, d.env)).join(", ")}${g.files.length > 3 ? ", …" : ""}`);
+        return { output: [`${r.groups.length} groups of identical files, ${sizeWords(r.wasted)} wasted (search of ${r.at.slice(0, 10)}${r.partial ? ", partial" : ""}):`, ...lines, "Nothing was changed. Ask the person to choose on the Health page.", SEES_IT].join("\n") };
       },
     },
   ];
