@@ -102,6 +102,7 @@ export function ControlTaskCard({ task, enabled, onChange }: { task: ControlTask
           <div className="ct-answer">
             <input dir="auto" value={answer} maxLength={1000} onChange={(e) => setAnswer(e.target.value)} onKeyDown={(e) => e.key === "Enter" && answer.trim() && void reply()} placeholder={L("התשובה שלך (כן, או מה לעשות)", "Your answer (yes, or what to do)")} aria-label={L("התשובה שלך", "Your answer")} />
             <button type="button" disabled={busy} onClick={() => void send(async () => { await api(`/api/control/tasks/${task.id}/answer`, { method: "POST", body: { text: "yes" } }); })}>{L("כן", "Yes")}</button>
+            <button type="button" disabled={busy} onClick={() => void send(async () => { await api(`/api/control/tasks/${task.id}/answer`, { method: "POST", body: { text: "no" } }); })}>{L("לא", "No")}</button>
             <button type="button" className="primary" disabled={busy || !answer.trim()} onClick={() => void reply()}>{L("שלח", "Send")}</button>
           </div>
         </div>
