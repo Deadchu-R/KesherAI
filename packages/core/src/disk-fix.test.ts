@@ -119,7 +119,7 @@ test("quarantine lives on the same volume: mounted volumes get their own .kesher
   assert.equal(mountedVolumeRoot("D:\\a\\b", { plat: "win32", home: "C:\\Users\\someone" }), undefined);
   const e = diskEnv("linux", {}, "/home/someone", "/tmp");
   assert.equal(trashRoot("/media/someone/USB/proj/node_modules", { dataRoot: "/data", e }), "/media/someone/USB/.kesher_trash");
-  assert.equal(trashRoot("/home/someone/proj/node_modules", { dataRoot: "/data", e }), "/data/disk-trash");
+  assert.equal(trashRoot("/home/someone/proj/node_modules", { dataRoot: "/data", e }), join("/data", "disk-trash"));
 });
 
 test("undo and purge refuse a ledger record whose trash path only shares the quarantine folder's name prefix", { skip: process.platform === "win32" && "fake Linux home on a Windows temp path" }, async () => {

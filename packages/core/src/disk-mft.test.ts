@@ -25,7 +25,7 @@ const fakeHelper = (write: (out: string) => Promise<void>): { elevate: Elevate; 
 test("disk-mft: the helper is looked for on Windows only, next to the app first", () => {
   assert.equal(findDiskScanner("linux", "/res", () => true), undefined);
   assert.equal(findDiskScanner("darwin", "/res", () => true), undefined);
-  assert.equal(findDiskScanner("win32", "/res", (p) => p.startsWith("/res")), join("/res", "disk-scan", "kesher-disk-scan.exe"));
+  assert.equal(findDiskScanner("win32", "/res", (p) => p.replaceAll("\\", "/").startsWith("/res")), join("/res", "disk-scan", "kesher-disk-scan.exe"));
   assert.equal(findDiskScanner("win32", "/res", () => false), undefined, "no helper packed: the walker is used");
 });
 
