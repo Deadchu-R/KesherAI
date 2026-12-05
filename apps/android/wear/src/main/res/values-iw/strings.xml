@@ -12,4 +12,15 @@
     <string name="failed">לא הצלחתי להגיע לטלפון</string>
     <string name="none">אין אישורים שממתינים</string>
     <string name="notif_title">KesherAI שואל</string>
+    <string name="open_on_phone">פתח בטלפון</string>
+    <string name="phone_only">סיכון גבוה: מאשרים בטלפון</string>
+    <string name="opened">נפתח בטלפון</string>
+    <string name="no_lock">הגדר נעילת מסך בשעון כדי לאשר</string>
+    <string name="time_left">נותרו %1$d:%2$02d</string>
+    <string name="tile_label">אישורים ממתינים</string>
+    <string name="tile_waiting">ממתינים לך</string>
+    <string name="tile_phone">אחד צריך את הטלפון</string>
+    <string name="complication_label">אישורי KesherAI</string>
+    <string name="complication_title">קשר</string>
+    <string name="complication_desc">%1$s אישורים ממתינים</string>
 </resources>

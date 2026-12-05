@@ -5,11 +5,30 @@
  * the notification's button uses (ActionReceiver), so a tap on the watch goes through the existing approve API.
  *
  * Rules: Deny comes first and is the default (the one in focus); an Approve (or Run, or any answer that is not a plain
- * Deny / cancel) needs a hold on the watch (`hold`; longer for a high-risk ask); a card carries no more than a short
+ * Deny / cancel) needs a hold on the watch (`hold`); a button the computer kept off watches (`watch: false`: the Approve
+ * of a high-risk ask, which also needs the number match on another device) never reaches the card: the card says
+ * `phoneOnly` and the watch offers Deny and "Open on phone" (`open`, the app page). A card carries no more than a short
  * title, the one-line question, the risk and the buttons (never the step's text or a file); it expires with its
  * buttons' codes, and an expired or unknown answer is never sent.
+ *
+ * The Data Layer messages between the phone and the watch: apps/android/wear/CONTRACT.md; the shared test fixture
+ * (read by this file's test and the watch app's): apps/android/wear/src/test/resources/watch-contract.json.
  */
 import type { PhoneMessage } from "./phone-push.js";
+
+/** The Wearable Data Layer message paths (apps/android/wear/CONTRACT.md). The phone and watch apps use the same. */
+export const WATCH_PATHS = {
+  /** Phone -> watch: a card (JSON {@link WatchCard}). */
+  card: "/kesher/approval",
+  /** Phone -> watch: take a card away ({id}). */
+  clear: "/kesher/approval/clear",
+  /** Watch -> phone: an answer ({id, path}). */
+  answer: "/kesher/answer",
+  /** Watch -> phone: a card was shown ({id}). */
+  seen: "/kesher/answer/seen",
+  /** Phone -> watch: how an answer went ({id, status}: 2xx sent, 410 already answered, else failed). */
+  answered: "/kesher/answered",
+} as const;
 
 /** One button on the watch. */
 export interface WatchButton {
@@ -32,8 +51,12 @@ export interface WatchCard {
   title: string;
   /** The question line, when there is one. */
   q?: string;
-  /** `high`: a destructive or sensitive step (longer hold, red). */
+  /** `high`: a destructive or sensitive step (red; its Approve stays on the phone). */
   risk: "high" | "normal";
+  /** Some answer (an Approve of a high-risk ask) is on the phone only: the watch shows "Open on phone". */
+  phoneOnly?: true;
+  /** The app page of the ask (`#/…`), for "Open on phone" (kesherai://open?path=…). */
+  open?: string;
   /** When the buttons stop working (ms since 1970), from the ask's own time limit. */
   expiresAt?: number;
   /** Deny first; the first button is the default focus. */
@@ -67,17 +90,32 @@ function isDeny(path: string): boolean {
 export function watchCardOf(m: PhoneMessage, now = Date.now()): WatchCard | undefined {
   if (m.t !== "show" || m.ch !== "waiting" || !m.actions?.length) return undefined;
   const high = m.risk === "high";
-  const buttons: WatchButton[] = m.actions
+  const all: WatchButton[] = m.actions
     .slice(0, 3)
-    .filter((a) => isWatchAnswerPath(a.path))
+    .filter((a) => a.watch !== false && isWatchAnswerPath(a.path))
     .map((a) => {
       const deny = isDeny(a.path);
       return { kind: deny ? ("deny" as const) : ("approve" as const), label: a.label.slice(0, 20), path: a.path, hold: !deny };
     })
     .sort((a, b) => Number(a.kind === "approve") - Number(b.kind === "approve"));
+  // A button kept off watches stays on the phone, and so does any yes of a high-risk ask (it also needs the number
+  // match): the watch gets "Open on phone" for it.
+  const buttons = high ? all.filter((b) => b.kind === "deny") : all;
+  const phoneOnly = m.actions.slice(0, 3).some((a) => a.watch === false) || buttons.length < all.length;
   if (!buttons.length) return undefined;
   const q = (m.q ?? "").slice(0, 120);
-  return { v: 1, id: m.id, title: (m.title ?? "KesherAI").slice(0, 60), ...(q ? { q } : {}), risk: high ? "high" : "normal", ...(m.ttl ? { expiresAt: now + m.ttl } : {}), buttons };
+  const open = m.path && /^#\/[\w\-./?=&%:]{0,200}$/.test(m.path) ? m.path : undefined;
+  return {
+    v: 1,
+    id: m.id,
+    title: (m.title ?? "KesherAI").slice(0, 60),
+    ...(q ? { q } : {}),
+    risk: high ? "high" : "normal",
+    ...(phoneOnly ? { phoneOnly: true as const } : {}),
+    ...(open ? { open } : {}),
+    ...(m.ttl ? { expiresAt: now + m.ttl } : {}),
+    buttons,
+  };
 }
 
 /** How long a card the watch app acknowledged keeps it trusted to show the next ones (24 h). */

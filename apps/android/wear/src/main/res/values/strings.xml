@@ -12,4 +12,15 @@
     <string name="failed">Could not reach the phone</string>
     <string name="none">No approvals waiting</string>
     <string name="notif_title">KesherAI is asking</string>
+    <string name="open_on_phone">Open on phone</string>
+    <string name="phone_only">High risk: approve on the phone</string>
+    <string name="opened">Opened on the phone</string>
+    <string name="no_lock">Set a screen lock on the watch to approve</string>
+    <string name="time_left">%1$d:%2$02d left</string>
+    <string name="tile_label">Approvals waiting</string>
+    <string name="tile_waiting">waiting for you</string>
+    <string name="tile_phone">One needs the phone</string>
+    <string name="complication_label">KesherAI approvals</string>
+    <string name="complication_title">Kesher</string>
+    <string name="complication_desc">%1$s approvals waiting</string>
 </resources>
