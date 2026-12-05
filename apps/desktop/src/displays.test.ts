@@ -39,3 +39,18 @@ test("displaySource.capture: only the chosen monitor, never wider than it", asyn
   assert.equal(asked!.width, 1920);
   assert.deepEqual(await src.capture(800, ["nope"]), []);
 });
+
+test("displaySource: a black monitor is marked dark, each picture reports the viewer", async () => {
+  let views = 0;
+  const img = (v: number) => ({
+    isEmpty: () => false,
+    getSize: () => ({ width: 1280, height: 720 }),
+    toJPEG: () => Buffer.from("j"),
+    resize: () => ({ getSize: () => ({ width: 32, height: 18 }), toBitmap: () => Buffer.alloc(32 * 18 * 4, v) }),
+  });
+  const src = displaySource(screen, async () => [{ display_id: "11", thumbnail: img(0) }, { display_id: "22", thumbnail: img(90) }], "win32", () => void views++);
+  const shots = await src.capture(800);
+  assert.deepEqual(shots.map((s) => [s.id, !!s.dark]), [["11", true], ["22", false]]);
+  src.viewing?.();
+  assert.equal(views, 1);
+});
