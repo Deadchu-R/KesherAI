@@ -9,6 +9,7 @@ import type { TaskInbox } from "../inbox-runner.js";
 import type { KesherServices } from "../services.js";
 import { etagMatches, etagOf, lightTask } from "../inbox-light.js";
 import { validBranchName } from "../task-inbox.js";
+import { rateWindow } from "../rate-window.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
 import { usageQueryOf } from "../usage-log.js";
 import { inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
@@ -200,7 +201,12 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     risk: String(b?.risk ?? "low"),
   });
   app.post<{ Body: Record<string, unknown> }>("/api/task-inbox/chat-code/check", async (req) => inbox.chatCodeCheck(codeFields(req.body)));
-  app.post<{ Body: Record<string, unknown> }>("/api/task-inbox/chat-code/tasks", async (req, reply) => inbox.chatCodeAdd(codeFields(req.body)).catch((e) => failed(reply, e)));
+  // Same 30 per minute as the connector path, so a looping page or phone cannot fill the queue.
+  const chatCodeRate = rateWindow(30, 60_000);
+  app.post<{ Body: Record<string, unknown> }>("/api/task-inbox/chat-code/tasks", async (req, reply) => {
+    if (!chatCodeRate.take()) return reply.code(429).send({ error: "Too many tasks added in a minute; try again shortly." });
+    return inbox.chatCodeAdd(codeFields(req.body)).catch((e) => failed(reply, e));
+  });
   app.post<{ Params: { id: string } }>("/api/task-inbox/chat-code/tasks/:id/release", async (req, reply) => inbox.chatCodeRelease(req.params.id).then(() => ({ ok: true }), (e) => failed(reply, e)));
   app.post<{ Params: { id: string } }>("/api/task-inbox/chat-code/tasks/:id/reoffer", async (req, reply) => inbox.chatCodeReoffer(req.params.id).then(() => ({ ok: true }), (e) => failed(reply, e)));
 
