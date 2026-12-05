@@ -249,6 +249,22 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
   // KesherAI's own recent faults (already cleaned of secrets and home paths), for the Health page.
   app.get("/api/faults", async () => s.faults.recent({ limit: 15 }));
   /**
+   * A page of the web interface that crashed or could not load its code (the error boundary sends it), so it shows in
+   * the Health page's faults and in faults.jsonl. Body: `{ where, error, stack?, device? }`. At most 20 a minute, so a
+   * page that keeps failing cannot flood the log; the fault log redacts secrets and the home folder's path.
+   */
+  let webFaults: number[] = [];
+  app.post<{ Body: { where?: string; error?: string; stack?: string; device?: string } }>("/api/faults", async (req, reply) => {
+    const b = req.body ?? {};
+    if (typeof b.error !== "string" || !b.error) return reply.code(400).send({ error: "No error to report." });
+    const now = Date.now();
+    webFaults = webFaults.filter((t) => now - t < 60_000);
+    if (webFaults.length >= 20) return reply.code(429).send({ error: "Too many reports." });
+    webFaults.push(now);
+    s.faults.add({ kind: "web", where: `${String(b.where ?? "page").slice(0, 80)} · ${String(b.device ?? "").slice(0, 80)}`, message: `${b.error.slice(0, 500)}\n${String(b.stack ?? "").slice(0, 1400)}` });
+    return { ok: true };
+  });
+  /**
    * The phone app's last crash, sent when it connects again (its native part writes it down: found when the app
    * closed on connect with nothing to read). Behind the usual key, like every /api route; the error and its stack
    * only, through the fault log's redaction.

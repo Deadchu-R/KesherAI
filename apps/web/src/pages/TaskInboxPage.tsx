@@ -6,6 +6,7 @@
  * KesherAI's checks and the result). Everything goes through `/api/task-inbox`, so the phone in remote gets the same
  * page; at 390 px the table becomes cards.
  */
+import { LoadState } from "../ui/LoadState";
 import { useEffect, useState } from "react";
 import { ResearchPrompt } from "../settings/GeminiReaderCard";
 import { ResearchTab } from "./ResearchTab";
@@ -241,6 +242,7 @@ const startingNow = (t: InboxTaskView): boolean => runStarting(runTapped.get(t.i
 /** The page. */
 export function TaskInboxPage({ id }: { id?: string }) {
   const [s, setS] = useState<InboxState | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [filter, setFilter] = useState<"all" | "open" | "waiting" | "running" | "ask" | "ended">("open");
   const [prov, setProv] = useState("");
   /** The search box: finds a task by id (partial), title, executor, status or category, across every filter. */
@@ -257,10 +259,10 @@ export function TaskInboxPage({ id }: { id?: string }) {
   const [busyRun, setBusyRun] = useState<string | undefined>();
   // Each task's newest agent run (one request for the whole list): the card's "Open run" (RunsPage.tsx).
   const runs = useTaskRuns();
-  const load = () => void api<InboxState>("/api/task-inbox").then(setS, () => undefined);
+  const load = () => void api<InboxState>("/api/task-inbox").then((r) => { setS(r); setLoadFailed(false); }, () => setLoadFailed(true));
   // Every 3 s while the tab is open, every 10 s while it is hidden (poll.ts); the answer is a light list with an ETag.
   useEffect(() => {
-    return startPolling(() => api<InboxState>("/api/task-inbox").then(setS, () => undefined), 3000);
+    return startPolling(() => api<InboxState>("/api/task-inbox").then((r) => { setS(r); setLoadFailed(false); }, () => setLoadFailed(true)), 3000);
   }, []);
   const act = async (path: string, body: unknown = {}, runOf?: string) => {
     setBusy(true);
@@ -303,7 +305,7 @@ export function TaskInboxPage({ id }: { id?: string }) {
   if (view === "usage") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<ProviderUsage /></div>;
   if (view === "gcode") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<GeminiCodeTab /></div>;
   if (view === "code") return <div className="page stack tinbox"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<CodeTab /></div>;
-  if (!s) return <div className="page"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}</div>;
+  if (!s) return <div className="page"><h1>📥 {L("תיבת משימות", "Task inbox")}</h1>{tabs}<LoadState failed={loadFailed} what={L("המשימות", "the tasks")} onRetry={load} /></div>;
   if (id) return <TaskPage id={id} state={s} act={act} busy={busy} run={runs.get(id)} />;
 
   // Open: everything not finished — waiting, queued, running, waiting for an answer, or put off until a model is free

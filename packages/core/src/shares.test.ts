@@ -108,6 +108,27 @@ test("the phone app's crash report goes to the fault log (behind the key from ou
   }
 });
 
+test("a crashed web page is reported as a web fault, needs the key from outside and is rate limited", async () => {
+  const { createKesherServer } = await import("./server.js");
+  const server = await createKesherServer({ dataDir: await mkdtemp(join(tmpdir(), "kesher-web-fault-")), autodetect: false, pluginRoots: [] });
+  try {
+    assert.equal((await server.app.inject({ method: "POST", url: "/api/faults", payload: { error: "x" }, remoteAddress: "203.0.113.9" })).statusCode, 401);
+    assert.equal((await server.app.inject({ method: "POST", url: "/api/faults", payload: {} })).statusCode, 400);
+    const ok = await server.app.inject({ method: "POST", url: "/api/faults", payload: { error: "TypeError: x is undefined", stack: "at RunsPage", where: "page #/runs", device: "Chrome" } });
+    assert.equal(ok.statusCode, 200);
+    await new Promise((r) => setTimeout(r, 200));
+    const faults = (await server.app.inject({ method: "GET", url: "/api/faults" })).json() as Array<{ kind: string; where: string; message: string }>;
+    const f = faults.find((x) => x.kind === "web")!;
+    assert.match(f.where, /page #\/runs · Chrome/);
+    assert.match(f.message, /TypeError[\s\S]*RunsPage/);
+    let last = 200;
+    for (let i = 0; i < 25; i++) last = (await server.app.inject({ method: "POST", url: "/api/faults", payload: { error: "again" } })).statusCode;
+    assert.equal(last, 429, "a page that keeps failing cannot flood the log");
+  } finally {
+    await server.app.close();
+  }
+});
+
 test("the phone app's connection log goes to the fault log, kinds and results only", async () => {
   const { createKesherServer } = await import("./server.js");
   const server = await createKesherServer({ dataDir: await mkdtemp(join(tmpdir(), "kesher-phone-connect-")), autodetect: false, pluginRoots: [] });

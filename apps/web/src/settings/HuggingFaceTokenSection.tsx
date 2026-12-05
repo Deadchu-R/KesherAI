@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { LoadState } from "../ui/LoadState";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -14,11 +15,14 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 export function HuggingFaceTokenSection() {
   const [set, setSet] = useState<boolean | null>(null);
   const [draft, setDraft] = useState("");
+  const [failed, setFailed] = useState(false);
   const remote = isRemote();
-  useEffect(() => {
-    void api<{ set: boolean }>("/api/hf-token").then((r) => setSet(r.set), () => undefined);
-  }, []);
-  if (set === null) return null;
+  const load = () => {
+    setFailed(false);
+    void api<{ set: boolean }>("/api/hf-token").then((r) => setSet(r.set), () => setFailed(true));
+  };
+  useEffect(load, []);
+  if (set === null) return <section className="card stack" id="hf-token"><h2>Hugging Face</h2><LoadState failed={failed} what="Hugging Face" onRetry={load} /></section>;
   const save = (token: string | null) =>
     void api<{ set: boolean }>("/api/hf-token", { method: "PUT", body: { token } }).then((r) => { setSet(r.set); setDraft(""); toast(L("נשמר.", "Saved.")); }, (e: Error) => toast(e.message));
   return (

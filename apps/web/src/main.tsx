@@ -23,6 +23,7 @@ import { startAppLock } from "./appLock";
 import { refocusAfterDialogs } from "./ui/refocus";
 import { startKeyboardInset } from "./ui/keyboard-inset";
 import { recoverFromStale, watchVersion } from "./stale-shell";
+import { PageBoundary } from "./PageBoundary";
 
 setLocale(getLocale());
 refocusAfterDialogs();
@@ -45,8 +46,9 @@ startTabSwipes();
 // a part that loads later is gone. Clear the kept copies and load the page again once (not in a loop)
 // instead of showing an error (stale-shell.ts).
 // eslint-disable-next-line no-restricted-syntax -- the page's entry, never loaded by tests
-window.addEventListener("vite:preloadError", (e) => {
-  e.preventDefault();
+window.addEventListener("vite:preloadError", () => {
+  // Not prevented: the failed import then throws its own readable error into the page's boundary
+  // (prevented, it resolved to nothing and the page showed "Cannot read properties of undefined").
   void recoverFromStale();
 });
 // Back on the page (or the network) and the computer runs another version: the same.
@@ -57,7 +59,7 @@ startDesktopView();
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     {/* A guest of a shared project (an invite link, or one who joined) sees only the guest page. */}
-    {isGuest() ? <GuestApp /> : <App />}
+    <PageBoundary page="app">{isGuest() ? <GuestApp /> : <App />}</PageBoundary>
   </StrictMode>,
 );
 

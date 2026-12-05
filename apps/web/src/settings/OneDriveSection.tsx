@@ -1,17 +1,19 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { t } from "../i18n";
+import { LoadState } from "../ui/LoadState";
 
 interface OneDriveStatus { configured: boolean; connected: boolean; email: string | null; lastSync: string | null; lastError: string | null; customClient: boolean }
 
 /** "Connect OneDrive": the Microsoft twin of {@link GoogleDriveSection}. */
 export function OneDriveSection() {
   const [o, setO] = useState<OneDriveStatus | null>(null);
+  const [failed, setFailed] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [clientId, setClientId] = useState("");
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
-  const load = () => void api<OneDriveStatus>("/api/onedrive").then(setO).catch(() => setO(null));
+  const load = () => void api<OneDriveStatus>("/api/onedrive").then((s) => { setO(s); setFailed(false); }).catch(() => setFailed(true));
   useEffect(load, []);
   useEffect(() => {
     if (!waiting) return;
@@ -23,7 +25,7 @@ export function OneDriveSection() {
     }, 2000);
     return () => clearInterval(timer);
   }, [waiting]);
-  if (!o) return null;
+  if (!o) return <section className="card stack"><h2>OneDrive</h2><LoadState failed={failed} what="OneDrive" onRetry={load} /></section>;
 
   const run = async (f: () => Promise<void>) => {
     setError("");

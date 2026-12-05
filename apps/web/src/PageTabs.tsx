@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { safeDecode } from "./stale-shell";
 import { createConversation } from "./library";
 import { getLocale, he$, t } from "./i18n";
 import { useActivity, useLibrary } from "./library";
@@ -41,7 +42,7 @@ function useTitles(): (hash: string) => { icon: string; title: string; chatId?: 
     if (page) return { icon: NAV_ICONS[page.href] ?? "•", title: page.label };
     if (place.startsWith("#/settings")) return { icon: "⚙", title: t("settings") };
     if (place === "#/apps") return { icon: "▦", title: t("allTools") };
-    return { icon: "•", title: decodeURIComponent(place.slice(2)).slice(0, 40) };
+    return { icon: "•", title: safeDecode(place.slice(2)).slice(0, 40) };
   };
 }
 

@@ -1,17 +1,19 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { t } from "../i18n";
+import { LoadState } from "../ui/LoadState";
 
 interface GoogleStatus { configured: boolean; connected: boolean; email: string | null; lastSync: string | null; lastError: string | null; customClient: boolean }
 
 /** "Connect Google Drive": the folder the chats are mirrored to, with the app’s OAuth or your own client. */
 export function GoogleDriveSection() {
   const [g, setG] = useState<GoogleStatus | null>(null);
+  const [failed, setFailed] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [client, setClient] = useState({ clientId: "", clientSecret: "" });
   const [msg, setMsg] = useState("");
   const [error, setError] = useState("");
-  const load = () => void api<GoogleStatus>("/api/google").then(setG).catch(() => setG(null));
+  const load = () => void api<GoogleStatus>("/api/google").then((s) => { setG(s); setFailed(false); }).catch(() => setFailed(true));
   useEffect(load, []);
   useEffect(() => {
     if (!waiting) return;
@@ -23,7 +25,7 @@ export function GoogleDriveSection() {
     }, 2000);
     return () => clearInterval(timer);
   }, [waiting]);
-  if (!g) return null;
+  if (!g) return <section className="card stack"><h2>Google Drive</h2><LoadState failed={failed} what="Google Drive" onRetry={load} /></section>;
 
   const connect = async () => {
     setError("");

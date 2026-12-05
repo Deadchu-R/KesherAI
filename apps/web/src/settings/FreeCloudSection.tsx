@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { LoadState } from "../ui/LoadState";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -57,14 +58,15 @@ function stateOf(p: FreeProvider): { text: string; cls: string } {
  */
 export function FreeCloudSection() {
   const [view, setView] = useState<FreeView | null>(null);
+  const [failed, setFailed] = useState(false);
   const remote = isRemote();
-  const load = useCallback(() => void api<FreeView>("/api/free-cloud").then(setView, () => undefined), []);
+  const load = useCallback(() => void api<FreeView>("/api/free-cloud").then((v) => { setView(v); setFailed(false); }, () => setFailed(true)), []);
   useEffect(() => {
     load();
     const t = setInterval(load, 15_000);
     return () => clearInterval(t);
   }, [load]);
-  if (!view) return null;
+  if (!view) return <section className="card stack" id="free-cloud"><LoadState failed={failed} what={L("ענני חינם", "free clouds")} onRetry={load} /></section>;
   const put = (body: object) => void api<FreeView>("/api/free-cloud/settings", { method: "PUT", body }).then(setView, (e: Error) => toast(e.message));
   const s = view.settings;
   const move = (id: string, by: -1 | 1) => {

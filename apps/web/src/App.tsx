@@ -41,7 +41,8 @@ import { CopySheet } from "./CopySheet";
 import { createConversation, refreshLibrary, toast, useLibrary, useToast } from "./library";
 import { useModels } from "./useModels";
 import { PairPrompt } from "./PairPrompt";
-import { PageBoundary } from "./PageBoundary";
+import { PageBoundary, SlowLoading } from "./PageBoundary";
+import { safeDecode } from "./stale-shell";
 import { Reconnecting } from "./Reconnect";
 import { PcDrop } from "./PcDrop";
 import { UpdatedCard } from "./UpdatedCard";
@@ -367,7 +368,7 @@ export function App() {
   else if (hash === "#/companion") page = <CompanionPage />;
   else if (hash === "#/lead") page = <LeadChatPage />;
   else if (hash === "#/logs" || hash.startsWith("#/logs?")) page = <LogsPage />;
-  else if (hash === "#/research" || hash.startsWith("#/research/")) page = <ResearchLibraryPage key={hash} {...(hash.length > 11 ? { id: decodeURIComponent(hash.slice(11)) } : {})} />;
+  else if (hash === "#/research" || hash.startsWith("#/research/")) page = <ResearchLibraryPage key={hash} {...(hash.length > 11 ? { id: safeDecode(hash.slice(11)) } : {})} />;
   else if (hash === "#/canvas" || hash.startsWith("#/canvas/")) page = <CanvasPage key={hash} {...(hash.length > 9 ? { id: hash.slice(9) } : {})} />;
   else if (hash === "#/remote") page = <RemotePage />;
   else if (hash === "#/nodes") page = <NodesPage />;
@@ -375,8 +376,8 @@ export function App() {
   else if (hash === "#/code") page = <CodeHome />;
   else if (hash === "#/self-work") page = <SelfWorkPage />;
   // A tab by its query (?research, ?deep, ?code, ?design) or one task by its id (#/task-inbox/<id>).
-  else if (hash === "#/task-inbox" || hash.startsWith("#/task-inbox?") || hash.startsWith("#/task-inbox/")) page = <TaskInboxPage key={hash} {...(hash.startsWith("#/task-inbox/") && hash.length > 13 ? { id: decodeURIComponent(hash.slice(13)) } : {})} />;
-  else if (hash === "#/runs" || hash.startsWith("#/runs/")) page = <RunsPage {...(hash.length > 7 ? { id: decodeURIComponent(hash.slice(7)) } : {})} />;
+  else if (hash === "#/task-inbox" || hash.startsWith("#/task-inbox?") || hash.startsWith("#/task-inbox/")) page = <TaskInboxPage key={hash} {...(hash.startsWith("#/task-inbox/") && hash.length > 13 ? { id: safeDecode(hash.slice(13)) } : {})} />;
+  else if (hash === "#/runs" || hash.startsWith("#/runs/")) page = <RunsPage {...(hash.length > 7 ? { id: safeDecode(hash.slice(7)) } : {})} />;
   else if (hash === "#/tasks") page = <TasksPage />;
   else if (hash === "#/archived") page = <ArchivedPage />;
   else if (hash === "#/study" || hash.startsWith("#/study/")) page = <StudyPage hash={hash.split("?")[0]!} />;
@@ -450,9 +451,9 @@ export function App() {
       <AskFromUrl />
       <CommandPalette />
       <PadHints />
-      <AppBar hash={hash} online={online} sidebarOpen={narrow() ? menuOpen : !sidebarHidden} onSidebar={toggleSidebar} onLocale={() => rerender((n) => n + 1)} />
-      <Sidebar hash={hash} online={online} open={menuOpen} onLocale={() => rerender((n) => n + 1)} />
-      <ArtifactPanel />
+      <PageBoundary page="chrome:AppBar" silent><AppBar hash={hash} online={online} sidebarOpen={narrow() ? menuOpen : !sidebarHidden} onSidebar={toggleSidebar} onLocale={() => rerender((n) => n + 1)} /></PageBoundary>
+      <PageBoundary page="chrome:Sidebar" silent><Sidebar hash={hash} online={online} open={menuOpen} onLocale={() => rerender((n) => n + 1)} /></PageBoundary>
+      <PageBoundary page="chrome:ArtifactPanel" silent><ArtifactPanel /></PageBoundary>
       <PairPrompt />
       <Reconnecting />
       <PcDrop />
@@ -469,8 +470,8 @@ export function App() {
             <button type="button" onClick={() => location.reload()}>{t("reconnectNow")}</button>
           </p>
         )}
-        <PageTabs hash={hash} />
-        <PageBoundary page={hash}><Suspense fallback={<div className="page-loading" aria-busy="true" />}>{page}</Suspense></PageBoundary>
+        <PageBoundary page="chrome:PageTabs" silent><PageTabs hash={hash} /></PageBoundary>
+        <PageBoundary page={hash}><Suspense fallback={<SlowLoading />}>{page}</Suspense></PageBoundary>
       </main>
       {message && <div className="toast" role="status">{message}</div>}
       <CopySheet />
@@ -482,7 +483,7 @@ export function App() {
       <PluginStyles />
       <DownloadsButton />
       <StopSpeakingBar />
-      <PhoneTabs hash={hash} onChats={() => setMenuOpen(true)} />
+      <PageBoundary page="chrome:PhoneTabs" silent><PhoneTabs hash={hash} onChats={() => setMenuOpen(true)} /></PageBoundary>
       <Welcome onLocale={() => rerender((n) => n + 1)} />
     </div>
   );

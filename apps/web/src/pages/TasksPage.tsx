@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast, useLibrary } from "../library";
+import { LoadState } from "../ui/LoadState";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -29,7 +30,8 @@ const since = (ms: number) => {
 
 /** Reads each part on its own: one that fails (an older computer) leaves the rest. */
 async function readNow(): Promise<Now> {
-  const get = <T,>(path: string, fallback: T) => api<T>(path).catch(() => fallback);
+  // Each part has its own short timeout: one slow answer from a busy computer must not keep the whole page empty.
+  const get = <T,>(path: string, fallback: T) => api<T>(path, { signal: AbortSignal.timeout(6000) }).catch(() => fallback);
   const [activity, approvals, downloads, sw, routines, jobs, update] = await Promise.all([
     get<Now["activity"]>("/api/conversations/activity", {}),
     get<Now["approvals"]>("/api/approvals", []),
@@ -56,8 +58,9 @@ async function readNow(): Promise<Now> {
  */
 export function TasksPage() {
   const [now, setNow] = useState<Now | null>(null);
+  const [failed, setFailed] = useState(false);
   const { conversations } = useLibrary();
-  const load = () => void readNow().then(setNow);
+  const load = () => void readNow().then(setNow, () => setFailed(true));
   useEffect(() => {
     load();
     const id = setInterval(() => {
@@ -74,7 +77,7 @@ export function TasksPage() {
       (e: Error) => toast(e.message),
     );
   const titleOf = (id: string) => conversations.find((c) => c.id === id)?.title || L("צ'אט", "Chat");
-  if (!now) return <div className="page"><p className="muted">…</p></div>;
+  if (!now) return <div className="page"><h1>{L("משימות", "Tasks")}</h1><LoadState failed={failed} what={L("המשימות", "the tasks")} onRetry={load} /></div>;
   // A chat waiting for an approval is listed once, as the approval.
   const chats = Object.entries(now.activity).filter(([id]) => !now.approvals.some((a) => a.conversationId === id));
   const count = chats.length + now.approvals.length + now.downloads.length + (now.selfWork ? 1 : 0) + now.routines.length + now.jobs.length + (now.update ? 1 : 0);

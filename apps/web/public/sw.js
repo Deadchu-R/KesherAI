@@ -1,7 +1,7 @@
 // Service worker: makes KesherAI installable and lets the app shell open
 // instantly. It never caches the API — everything under /api and /v1 always
 // goes to the computer, so the phone never shows stale conversations.
-const CACHE = "kesherai-shell-v3";
+const CACHE = "kesherai-shell-v4";
 
 // When the computer is starting (after an update or a restart) the internet link answers
 // 502/503/504/530. Instead of that error page, show a short "starting" page that tries again.
@@ -30,7 +30,10 @@ self.addEventListener("fetch", (event) => {
     fetch(event.request.mode === "navigate" ? new Request(event.request, { cache: "no-cache" }) : event.request)
       .then((res) => {
         if (event.request.mode === "navigate" && DOWN.includes(res.status)) return new Response(WAITING, { status: 503, headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
-        if (res.ok) {
+        // Keep only real files: a code file that is gone must never be kept as the page's HTML (that would break the
+        // import for good), and an answer that is not ok is never kept.
+        const isCode = /\.(js|css|mjs)$/.test(url.pathname);
+        if (res.ok && !(isCode && (res.headers.get("content-type") || "").includes("text/html"))) {
           const copy = res.clone();
           caches.open(CACHE).then((c) => c.put(event.request, copy));
         }

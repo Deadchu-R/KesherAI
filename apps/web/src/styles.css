@@ -5773,3 +5773,10 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .sandbox-network { min-height: 36px; }
 .sandbox-body, .sandbox-panel .fl-body { min-width: 0; overflow-wrap: anywhere; }
 .sandbox-card .item-card-text strong, .sandbox-card .item-card-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* The error card of a page or panel that failed (PageBoundary.tsx): the long error text wraps, never leaves the box. */
+.error-card { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.error-card h1 { font-size: 1.25rem; margin: 0; }
+.error-card.compact { padding: 12px 14px; border: 1px solid var(--border, #333); border-radius: 12px; display: flex; flex-direction: column; gap: 8px; }
+.error-card-text { margin: 0; max-height: 8em; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+.error-card-actions { flex-wrap: wrap; gap: 8px; margin: 0; }

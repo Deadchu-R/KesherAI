@@ -79,17 +79,49 @@ export async function recoverFromStale(): Promise<boolean> {
 }
 
 /**
- * Tells the computer about an error that blanked a page, so it shows in the Health page's faults and the logs
- * (the computer redacts secrets and paths). Never throws.
+ * decodeURIComponent that never throws: a malformed address (a stray "%") is returned as it is instead of
+ * crashing the render of the whole app.
+ * @param text - A piece of the address.
+ */
+export function safeDecode(text: string): string {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
+
+/** Errors already sent in this visit (a page that fails on every render must not send it again and again). */
+const reported = new Set<string>();
+
+/**
+ * Tells the computer about an error that blanked a page or panel, so it shows in the Health page's faults and in
+ * faults.jsonl as kind "web" (the computer redacts secrets and paths). Sent once per error and place; never throws.
  * @param error - What went wrong.
- * @param where - The page (its address hash) it happened on.
+ * @param where - The page (its address hash) or panel it happened in.
  */
 export function reportClientError(error: Error, where: string): void {
-  void api("/api/faults/phone", {
+  const key = `${where}|${error.message}`;
+  if (reported.has(key) || reported.size > 50) return;
+  reported.add(key);
+  void api("/api/faults", {
     method: "POST",
-    body: { where: `page ${where}`.slice(0, 80), error: error.message, stack: error.stack ?? "", device: navigator.userAgent.slice(0, 80), at: Date.now() },
+    body: { where: `page ${where}`.slice(0, 80), error: error.message, stack: error.stack ?? "", device: navigator.userAgent.slice(0, 80) },
   }).catch(() => undefined);
 }
+
+/**
+ * The text "Copy details" puts on the clipboard: what failed, where, which version and browser, and the stack.
+ * @param error - What went wrong.
+ * @param where - The page or panel.
+ * @param version - The app version built into this page (may be empty).
+ */
+export function errorDetails(error: Error, where: string, version?: string): string {
+  return [`KesherAI ${version || "?"} · ${where}`, navigator.userAgent, `${error.name}: ${error.message}`, (error.stack ?? "").split("\n").slice(0, 12).join("\n")].join("\n").trim();
+}
+
+/** How long a page may stay "loading" before it says so and offers a reload (a code file that never arrives). */
+export const SLOW_LOAD_MS = 15_000;
 
 /**
  * Watches the computer's version: when the phone comes back to the page, or the network returns, and the computer now

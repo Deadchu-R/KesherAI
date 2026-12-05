@@ -5,6 +5,7 @@
  * `?token=…` (shown on the desktop's Connections screen); the token is kept
  * in localStorage and sent with every request.
  */
+import { getCache } from "./api-cache";
 import type { ChatMessage, ChatStreamEvent, ModelInfo, Asset } from "@kesher/shared";
 
 const TOKEN_KEY = "kesher-token";
@@ -137,6 +138,9 @@ export function withToken(url: string): string {
   return tk ? `${url}${url.includes("?") ? "&" : "?"}token=${encodeURIComponent(tk)}` : url;
 }
 
+/** How long a plain read (GET) waits for the computer before it gives up. */
+export const GET_TIMEOUT_MS = 30_000;
+
 /**
  * Calls the API and parses JSON. Throws with the server's error message.
  *
@@ -145,6 +149,15 @@ export function withToken(url: string): string {
  * @returns Parsed JSON.
  */
 export async function api<T>(path: string, init: Omit<RequestInit, "body"> & { body?: unknown } = {}): Promise<T> {
+  const method = (init.method ?? "GET").toUpperCase();
+  // A change drops every saved reading; a plain GET shares requests and slow data (api-cache.ts).
+  if (method !== "GET") getCache.clear();
+  else if (init.body === undefined && !init.signal && init.cache !== "no-store") return getCache.get(path, () => send<T>(path, init));
+  return send<T>(path, init);
+}
+
+/** The request itself: the token, the JSON body, the parsed answer or the server's error. */
+async function send<T>(path: string, init: Omit<RequestInit, "body"> & { body?: unknown }): Promise<T> {
   const headers: Record<string, string> = { ...(init.headers as Record<string, string>) };
   const tk = token();
   if (tk) headers.authorization = `Bearer ${tk}`;
@@ -153,7 +166,10 @@ export async function api<T>(path: string, init: Omit<RequestInit, "body"> & { b
     headers["content-type"] = "application/json";
     body = JSON.stringify(init.body);
   }
-  const res = await fetch(path, { ...init, headers, body });
+  // A read that gets no answer (a computer that is very busy) fails after a while instead of leaving the page empty
+  // for ever; writes and calls with their own signal are left alone (a long install must not be cut).
+  const signal = init.signal ?? ((init.method ?? "GET") === "GET" && typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(GET_TIMEOUT_MS) : undefined);
+  const res = await fetch(path, { ...init, headers, body, ...(signal ? { signal } : {}) });
   const json = (await res.json().catch(() => ({}))) as T & { error?: string; code?: string; category?: string };
   if (!res.ok) throw new ApiError(json.error ?? `${res.status} ${res.statusText}`, res.status, json.code, json.category, json as Record<string, unknown>);
   return json;

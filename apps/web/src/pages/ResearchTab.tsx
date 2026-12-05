@@ -14,6 +14,7 @@
  *
  * Research agents and the research queue (30.11, ResearchAgents.tsx): recurring Gemini chats pull the queue's prompts.
  */
+import { LoadState } from "../ui/LoadState";
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale } from "../i18n";
@@ -249,12 +250,13 @@ export function ResearchTab({ mode = "regular" }: { mode?: "regular" | "deep" })
   const deepMode = mode === "deep";
   const [prompts, setPrompts] = useState<{ prompts: PromptItem[]; next?: number } | null>(null);
   const [chats, setChats] = useState<ChatItem[]>([]);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [topic, setTopic] = useState("");
   const [busy, setBusy] = useState(false);
   const [picked, setPicked] = useState<number[]>([]);
   const load = () => {
     refreshResearchWaiting();
-    void api<{ prompts: PromptItem[]; next?: number }>("/api/gemini-reader/prompts").then(setPrompts, () => undefined);
+    void api<{ prompts: PromptItem[]; next?: number }>("/api/gemini-reader/prompts").then((r) => { setPrompts(r); setLoadFailed(false); }, () => setLoadFailed(true));
     void api<{ chats: ChatItem[] }>("/api/gemini-reader/chats").then((r) => setChats(r.chats), () => undefined);
   };
   useEffect(() => {
@@ -314,7 +316,7 @@ export function ResearchTab({ mode = "regular" }: { mode?: "regular" | "deep" })
       )}
       {filter === "all" && <>
       <h2>{deepMode ? L("מחקרים מעמיקים ממתינים", "Deep Research waiting") : L("ממתינים למחקר", "Waiting for research")} ({waiting.length})</h2>
-      {!prompts && <p className="muted">{L("טוען…", "Loading…")}</p>}
+      {!prompts && <LoadState failed={loadFailed} what={L("המחקרים", "the research list")} onRetry={load} />}
       {prompts && !waiting.length && <p className="muted">{deepMode ? L("אין מחקרים מעמיקים ממתינים — הוסף מחקר חדש", "No Deep Research waiting — add a new research") : L("אין בקשות שממתינות. כתבו נושא למעלה.", "Nothing waiting. Write a topic above.")}</p>}
       {picked.length > 0 && <BatchBar ids={picked} done={() => { setPicked([]); load(); }} />}
       <PromptSections list={waiting} picked={picked} setPicked={setPicked} {...(prompts?.next !== undefined ? { nextId: prompts.next } : {})} onLoad={load} />
