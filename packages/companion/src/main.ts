@@ -17,6 +17,7 @@ import { ClaudeCliRunner, defaultBin, defaultKillTree, defaultSpawn } from "./cl
 import { commandHandler, type CommandDeps } from "./commands.js";
 import { FolderBook, HandoffManager } from "./handoff.js";
 import * as platform from "./platform.js";
+import { CompanionRemote } from "./remote.js";
 import { startTray } from "./tray.js";
 import type { CommandResult, CompanionStatus, Say, UpdatePhase } from "./types.js";
 import { companionFilesChanged, updateKesher } from "./updater.js";
@@ -54,6 +55,16 @@ async function loadToken(file: string): Promise<string> {
     /* none yet */
   }
   return randomBytes(32).toString("hex");
+}
+
+/** The hub address KesherAI itself uses (`hub.url` in its config.json), offered when pairing the Companion. */
+async function hubUrlOf(root: string): Promise<string | undefined> {
+  try {
+    const url = (JSON.parse(await readFile(join(root, "config.json"), "utf8")) as { hub?: { url?: unknown } }).hub?.url;
+    return typeof url === "string" ? url : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Whether a Companion already answers on a port (the single-instance check). */
@@ -131,6 +142,10 @@ async function main(): Promise<void> {
       }),
   };
   const run = commandHandler(deps);
+  // The phone's sealed commands through the hub (remote.ts): polls only once it was paired from the Companion page.
+  const remote = new CompanionRemote({ file: join(root, "companion-hub.json"), defaultUrl: () => hubUrlOf(root), run: (name) => run(name) });
+  await remote.load();
+  remote.start();
 
   const page = async () => {
     for (const p of [join(RESOURCES, "web", "companion.html"), join(HERE, "..", "..", "..", "apps", "web", "public", "companion.html")]) {
@@ -148,7 +163,7 @@ async function main(): Promise<void> {
   let server: ReturnType<typeof createApi> | undefined;
   for (; port < FIRST_PORT + 5 && !server; port++) {
     if (await companionOn(port)) return;
-    const candidate = createApi({ token, version, status: readStatus, command: run, page }, port);
+    const candidate = createApi({ token, version, status: readStatus, command: run, page, remote }, port);
     const listening = await new Promise<boolean>((resolve) => {
       candidate.once("error", () => resolve(false));
       candidate.listen(port, "127.0.0.1", () => resolve(true));
@@ -196,6 +211,7 @@ async function main(): Promise<void> {
 
   const shutdown = () => {
     clearInterval(timer);
+    remote.stop();
     tray?.close();
     server?.close();
     setTimeout(() => process.exit(0), 1500).unref();

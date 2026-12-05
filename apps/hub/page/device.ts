@@ -6,6 +6,7 @@
  * as the PC and the phone app (`packages/shared/src/hub-*.ts`, compiled with this page).
  */
 import { generateHubKeys, keyFingerprint, openEnvelope, randomB64url, ReplayGuard, sealMessage, type HubCryptoKey } from "../../../packages/shared/src/hub-crypto.js";
+import { CompanionDesk } from "./companion.js";
 import { dropLocalPush } from "./push.js";
 import { get, put, type PcKeys } from "./kv.js";
 import type { TaskChatAnswer } from "../../../packages/shared/src/hub-task-chat.js";
@@ -126,6 +127,8 @@ const REFUSAL: Record<HubRefusal, { he: string; en: string }> = {
 /** The browser's device: identity, socket, presence and tasks. One per page. */
 export class HubDevice {
   private ident?: Identity;
+  /** The sealed commands to the Kesher Companion ("KesherAI is off — start it", companion.ts). */
+  readonly companion = new CompanionDesk({ ident: () => this.ident, peer: () => this.presence.find((d) => d.kind === "companion"), send: (e) => this.sendEnv(e), changed: () => this.changed() });
   /** The PC keys last written for the service worker (see keepPcKeys). */
   private pcKeysText = "";
   private ws?: WebSocket;
@@ -860,6 +863,7 @@ export class HubDevice {
     if (body.type === "quotas") return this.onQuotas(env.from, body.items, body.at);
     if (body.type === "claude_work") return this.onClaudeWork(env.from, body.sessions, body.running ?? [], body.at);
     if (body.type === "taskchat_answer") return void (env.from && this.chatListener?.(env.from, body));
+    if (body.type === "companion_result") return this.companion.onResult(body);
     if (body.type === "command_result") return this.onCommandResult(body.commandId, body.taskId, body.ok, body.text, body.ask);
     if (body.type === "inbox_task") return this.onInboxTask(env.from, body);
     if (body.type === "relays") return this.onRelayKeys(env.from, body.keys, body.at);

@@ -14,6 +14,7 @@
  * Inside an app's WebView (the KesherAI app, or any Android `; wv)` WebView) Google blocks its sign-in, so the page
  * offers pairing by code there instead, plus a button that opens the hub in the phone's own browser.
  */
+import { companionCard } from "./companion.js";
 import { copyText } from "./clipboard.js";
 import { keyFingerprint } from "../../../packages/shared/src/hub-crypto.js";
 import { BUSY_RUN_TEXT } from "../../../packages/shared/src/task-inbox.js";
@@ -516,7 +517,7 @@ function deviceRows(full: boolean): HTMLElement[] {
     // What this PC takes (its own opt-in), as one chip beside its agents.
     const takes = [d.optIn.acceptLocal && L("מקומי", "local"), d.optIn.acceptAntigravity && "Antigravity"].filter(Boolean).join(", ");
     const optIn = d.kind === "pc" ? [d.optIn.acceptTasks ? L("📥 מקבל משימות", "📥 Takes tasks") + (takes ? `: ${takes}` : "") : L("📥 לא מקבל משימות", "📥 Takes no tasks")] : [];
-    const sub = [d.kind === "pc" ? (d.version ? `KesherAI ${d.version}` : "") : d.kind === "claude-chat" ? L("מדווח על הסוכנים של צ׳אט Claude", "Reports the Claude chat's agents") : me ? L("הדף הזה פתוח בו עכשיו", "This page is open on it now") : "", !d.online && d.lastSeen ? L("נראה לאחרונה ", "last seen ") + when(d.lastSeen) : "", full && fp ? L("טביעת אצבע ", "fingerprint ") + fp : ""].filter(Boolean).join(" · ");
+    const sub = [d.kind === "pc" ? (d.version ? `KesherAI ${d.version}` : "") : d.kind === "claude-chat" ? L("מדווח על הסוכנים של צ׳אט Claude", "Reports the Claude chat's agents") : d.kind === "companion" ? L("מפעיל את KesherAI מהטלפון כשהוא כבוי", "Starts KesherAI from the phone when it is off") : me ? L("הדף הזה פתוח בו עכשיו", "This page is open on it now") : "", !d.online && d.lastSeen ? L("נראה לאחרונה ", "last seen ") + when(d.lastSeen) : "", full && fp ? L("טביעת אצבע ", "fingerprint ") + fp : ""].filter(Boolean).join(" · ");
     const why = offReason(d);
     return h(
       "div",
@@ -645,6 +646,7 @@ function dashboard(): HTMLElement {
     { class: "page" },
     h("div", { class: "row wrap" }, h("h1", null, L("שלום", "Hello")), h("span", { class: "mut" }, L(`· ${on} מחוברים, ${off} כבויים · ${open.length} משימות פתוחות`, `· ${on} online, ${off} off · ${open.length} open tasks`)), h("span", { class: "grow" }), h("a", { class: "btn pri big hide-sm", href: "#new" }, L("＋ שלח משימה", "＋ Send a task"))),
     relay(),
+    ...(pcOff() ? [companionCard(device.companion, devices().find((d) => d.kind === "companion"), device.connected)] : []).filter((c): c is HTMLElement => !!c),
     ...updatedCards(),
     waitingSection(waitingView),
     ...nowNextSections(workView).slice(0, 1),

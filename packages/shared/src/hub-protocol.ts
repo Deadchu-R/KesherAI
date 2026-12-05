@@ -15,6 +15,7 @@ import { cleanRelayKeys, type RelayKeys } from "./relay-keys.js";
 import { cleanProviderQuotas, type ProviderQuota } from "./provider-quotas.js";
 import { parseTaskChatAnswer, parseTaskChatAsk, type TaskChatAnswer, type TaskChatAsk } from "./hub-task-chat.js";
 import { RESEARCH_LIMITS } from "./research-submit.js";
+import { parseCompanionCmd, parseCompanionResult, type CompanionCmd, type CompanionResult } from "./companion-remote.js";
 import { parseLeaseEvents, type LeaseEvent } from "./research-agents.js";
 
 /** The most parts one research agents' outbox may take (research-agents.ts; 10 prompts fit in far fewer). */
@@ -86,7 +87,7 @@ export const HUB_LIMITS = {
  * What a paired device is. `claude-chat` is the Claude chat that develops KesherAI (a cloud container running
  * `tools/hub-report`): it only reports its helper agents' activity; it never receives tasks or answers approvals.
  */
-export type HubDeviceKind = "pc" | "phone" | "claude-chat";
+export type HubDeviceKind = "pc" | "phone" | "claude-chat" | "companion";
 
 /**
  * The device kind a pairing request asks for (anything unknown is a PC, as before the kind existed).
@@ -95,13 +96,13 @@ export type HubDeviceKind = "pc" | "phone" | "claude-chat";
  * @returns The kind.
  */
 export function cleanDeviceKind(x: unknown): HubDeviceKind {
-  return x === "phone" || x === "claude-chat" ? x : "pc";
+  return x === "phone" || x === "claude-chat" || x === "companion" ? x : "pc";
 }
 
 /** What a sealed envelope carries (the hub routes by this; the content stays sealed). */
-export type SealedKind = "task" | "progress" | "result" | "cancel" | "approval_request" | "approval_answer" | "cloud" | "cloud_started" | "agent_event" | "inbox_task" | "approvals" | "command" | "command_result" | "ask_note" | "board" | "relays" | "quotas" | "claude_work" | "connector_query" | "connector_answer" | "taskchat" | "taskchat_answer" | "research_part" | "research_outbox" | "research_lease";
+export type SealedKind = "task" | "progress" | "result" | "cancel" | "approval_request" | "approval_answer" | "cloud" | "cloud_started" | "agent_event" | "inbox_task" | "approvals" | "command" | "command_result" | "ask_note" | "board" | "relays" | "quotas" | "claude_work" | "connector_query" | "connector_answer" | "taskchat" | "taskchat_answer" | "research_part" | "research_outbox" | "research_lease" | "companion_cmd" | "companion_result";
 
-const SEALED_KINDS: readonly SealedKind[] = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "relays", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer", "research_part", "research_outbox", "research_lease"];
+const SEALED_KINDS: readonly SealedKind[] = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "relays", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer", "research_part", "research_outbox", "research_lease", "companion_cmd", "companion_result"];
 
 /** A message the hub relays without reading: `ct` is AES-GCM under a key only the two devices can derive. */
 export interface SealedEnvelope {
@@ -241,6 +242,8 @@ export type HubIfOffline = "wait" | "cloud";
 
 /** The plain content inside a sealed envelope. */
 export type SealedBody =
+  | CompanionCmd
+  | CompanionResult
   | { type: "task"; taskId: string; title: string; spec: string; executor: HubExecutor; ifOffline: HubIfOffline; createdAt: string }
   | { type: "progress"; taskId: string; line: string }
   | { type: "result"; taskId: string; status: "done" | "failed" | "blocked" | "cancelled"; text: string; branch?: string; link?: string }
@@ -573,6 +576,8 @@ export const BODY_FOR_KIND: Record<SealedKind, SealedBody["type"]> = {
   research_part: "research_part",
   research_outbox: "research_outbox",
   research_lease: "research_lease",
+  companion_cmd: "companion_cmd",
+  companion_result: "companion_result",
 };
 
 const ID = /^[\w-]{1,64}$/;
@@ -653,7 +658,7 @@ export function cleanAgents(x: unknown, reportLinks: boolean): HubAgent[] {
  * @returns Seconds, at least 60.
  */
 export function ttlFor(kind: SealedKind, asked: unknown): number {
-  const max = kind === "approval_request" || kind === "approval_answer" || kind === "approvals" || kind === "board" || kind === "command" || kind === "command_result" || kind === "ask_note" || kind === "relays" || kind === "quotas" || kind === "claude_work" || kind === "taskchat" || kind === "taskchat_answer" ? HUB_LIMITS.approvalTtl : kind === "connector_query" || kind === "connector_answer" ? 60 : HUB_LIMITS.maxTtl;
+  const max = kind === "approval_request" || kind === "approval_answer" || kind === "approvals" || kind === "board" || kind === "command" || kind === "command_result" || kind === "ask_note" || kind === "relays" || kind === "quotas" || kind === "claude_work" || kind === "taskchat" || kind === "taskchat_answer" ? HUB_LIMITS.approvalTtl : kind === "connector_query" || kind === "connector_answer" ? 60 : kind === "companion_cmd" || kind === "companion_result" ? 300 : HUB_LIMITS.maxTtl;
   const n = typeof asked === "number" && Number.isFinite(asked) ? Math.floor(asked) : HUB_LIMITS.defaultTtl;
   return Math.max(60, Math.min(max, n));
 }
@@ -805,6 +810,10 @@ export function parseSealedBody(x: unknown, kind: SealedKind): SealedBody | null
       }
       if (b.action === "agent-label") return { type: "command", commandId: b.commandId, action: b.action, taskId: b.taskId, label: cleanAgentLabel(b.label) };
       return { type: "command", commandId: b.commandId, action: b.action as HubCommandAction, taskId: b.taskId };
+    case "companion_cmd":
+      return parseCompanionCmd(b);
+    case "companion_result":
+      return parseCompanionResult(b);
     case "command_result":
       if (!isHubId(b.commandId) || !isHubId(b.taskId)) return null;
       return { type: "command_result", commandId: b.commandId, taskId: b.taskId, ok: b.ok === true, text: str(b.text, 300), ...(b.ask === "running" || b.ask === "finished" ? { ask: b.ask } : {}) };

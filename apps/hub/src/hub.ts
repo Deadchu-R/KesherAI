@@ -21,6 +21,7 @@ import {
   openEnvelope,
   parseDeviceFrame,
   parseEnvelope,
+  isHubId,
   randomB64url,
   sealMessage,
   sha256Hex,
@@ -73,12 +74,16 @@ import { MemoryStore, type AuditRow, type DeviceRow, type HubStore, type QueuedR
 import { cleanPushSub, PUSH, sendPush, type StoredPushSub, type VapidKeys } from "./web-push.js";
 
 /** A device's name when pairing gave none. */
-const DEFAULT_NAME: Record<HubDeviceKind, string> = { pc: "PC", phone: "Phone", "claude-chat": "Claude chat" };
+const DEFAULT_NAME: Record<HubDeviceKind, string> = { pc: "PC", phone: "Phone", "claude-chat": "Claude chat", companion: "Kesher Companion" };
 
 /** The Claude chat's fixed opt-in: it appears and reports agent activity, and accepts nothing. */
 const CLAUDE_CHAT_OPT_IN = { ...DEFAULT_OPT_IN, reportActivity: true } as const;
 
 const MIN = 60_000;
+/** A Companion that polled within this long counts as on (it polls at least once a minute). */
+const COMPANION_ONLINE_MS = 150_000;
+/** Commands waiting for the Companion at once (each is a few hundred bytes and lives five minutes). */
+const COMPANION_QUEUE_MAX = 5;
 const HOUR = 60 * MIN;
 const DAY = 24 * HOUR;
 
@@ -972,7 +977,7 @@ export class Hub {
         name: d.name,
         kind: d.kind,
         publicKey: d.publicKey,
-        online: this.sockets.isOnline(d.id),
+        online: this.sockets.isOnline(d.id) || (d.kind === "companion" && !!d.lastSeen && this.now() - d.lastSeen < COMPANION_ONLINE_MS),
         ...(d.lastSeen ? { lastSeen: new Date(d.lastSeen).toISOString() } : {}),
         busy: d.busy,
         optIn: d.optIn,
@@ -1180,6 +1185,14 @@ export class Hub {
     if (!to || to.id === from.id || !Hub.reachable(to)) return refuse("no-recipient", env.id);
     // The Claude chat only reports activity (`agents` frames): it neither sends nor gets relayed messages.
     if (from.kind === "claude-chat" || to.kind === "claude-chat") return refuse("not-allowed", env.id);
+    // The Companion channel (companion-remote.ts): a command from a paired phone or hub page to the Companion only, its
+    // result back the other way. A few small, short-lived entries at most wait for a Companion that is off.
+    if (env.kind === "companion_cmd" || env.kind === "companion_result") {
+      const cmd = env.kind === "companion_cmd";
+      if (cmd ? from.kind !== "phone" || to.kind !== "companion" : from.kind !== "companion" || to.kind !== "phone") return refuse("not-allowed", env.id);
+      if (!this.limits.take(`command:${from.id}`, LIMITS.command)) return refuse("rate-limited", env.id);
+      if (cmd && this.store.queued(to.id).filter((q) => q.kind === "companion_cmd").length >= COMPANION_QUEUE_MAX) return refuse("rate-limited", env.id);
+    } else if (from.kind === "companion" || to.kind === "companion") return refuse("not-allowed", env.id);
     if (env.kind === "task" && (to.kind !== "pc" || !to.optIn.appear || !to.optIn.acceptTasks)) return refuse("not-accepting", env.id);
     // A task-inbox report, the approvals waiting on a PC, its shared task board and its providers' quotas go from a PC to the owner's phones (and the hub page) only.
     if ((env.kind === "inbox_task" || env.kind === "approvals" || env.kind === "approval_request" || env.kind === "board" || env.kind === "quotas" || env.kind === "claude_work") && (from.kind !== "pc" || to.kind !== "phone")) return refuse("not-allowed", env.id);
@@ -1352,6 +1365,37 @@ export class Hub {
     if (refused === "storage-limit") throw new HubStorageError("hub-storage-limit", new Error("the answer could not be queued"));
     if (refused) return fail(refused === "rate-limited" ? 429 : refused === "no-recipient" ? 404 : 403, refused);
     return { ok: true, queued: !this.sockets.isOnline(env.to) };
+  }
+
+  // ---- the Companion's poll ----
+
+  /**
+   * One poll from the Kesher Companion (a separate tiny program that polls over HTTPS and opens no port): it hands in
+   * the ids it has handled (`ack`, removed from the queue) and its sealed results (`out`, relayed like a socket
+   * `send`), and gets the sealed commands waiting for it, the paired phones' keys (to check who sent a command) and
+   * whether its token is due to rotate. Everything is sealed device to device; the hub reads nothing.
+   *
+   * @param bearer - The Companion's device token.
+   * @param body - `{ack?: string[], out?: SealedEnvelope[]}`.
+   * @returns The waiting commands and phones, or an error.
+   */
+  async companionPoll(bearer: string | undefined, body: unknown): Promise<{ envs: SealedEnvelope[]; phones: Array<{ id: string; publicKey: string }>; rotateDue: boolean } | HubError> {
+    const d = await this.deviceForToken(bearer);
+    if (!d || d.kind !== "companion") return fail(401, "Unknown device.");
+    if (this.paused) return fail(503, "The hub is paused.");
+    if (!this.limits.take(`companionPoll:${d.id}`, LIMITS.companionPoll)) return fail(429, "rate-limited");
+    const b = body && typeof body === "object" ? (body as { ack?: unknown; out?: unknown }) : {};
+    const t = this.now();
+    this.live.set(d.id, { busy: false, agents: [], lastSeen: t });
+    if (!d.lastSeen || t - d.lastSeen > WRITE_PACE.lastSeenMs) this.saveDeviceSoft({ ...d, lastSeen: t });
+    for (const id of Array.isArray(b.ack) ? b.ack.slice(0, 10) : []) if (isHubId(id)) this.store.dequeue(d.id, id);
+    for (const raw of Array.isArray(b.out) ? b.out.slice(0, 3) : []) {
+      const env = parseEnvelope(raw);
+      if (env && env.kind === "companion_result" && env.from === d.id) await this.relay(d, env, () => undefined);
+    }
+    const envs = this.store.queued(d.id).filter((q) => q.kind === "companion_cmd" && q.expiresAt > t).slice(0, COMPANION_QUEUE_MAX).map((q) => JSON.parse(q.env) as SealedEnvelope);
+    const phones = this.store.devices().filter((x) => x.kind === "phone" && Hub.reachable(x)).slice(0, 8).map((x) => ({ id: x.id, publicKey: x.publicKey }));
+    return { envs, phones, rotateDue: t - d.tokenIssuedAt > HUB_TIMES.rotateAfter };
   }
 
   // ---- Web Push ("N waiting for you" on a phone whose page is closed) ----

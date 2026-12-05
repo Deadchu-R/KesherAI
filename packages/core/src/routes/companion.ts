@@ -81,7 +81,7 @@ export function commandArg(arg: unknown): { arg?: boolean | Record<string, unkno
 /**
  * Passes the phone's (and the page's) calls on to Kesher Companion, so "open / update / repair KesherAI" and the
  * Companion's status work through the same relay as everything else while KesherAI is up. (When KesherAI is down the
- * Companion answers on its own port; reaching it from the phone then is task 0a-hub in the work list.) The call
+ * phone reaches the Companion through the hub with sealed commands: packages/companion/src/remote.ts.) The call
  * passed KesherAI's own key check first; the Companion's key never leaves this PC.
  *
  * @param app - Fastify instance.
@@ -102,6 +102,17 @@ export async function companionRoutes(app: FastifyInstance, root: string, call: 
   /** The Companion's status (KesherAI, version, free space, watchdog, update). */
   app.get("/api/companion/status", async (_req, reply) => {
     const r = await forward("/api/companion/status", { method: "GET" });
+    return reply.code(r.code).send(r.body);
+  });
+  /** The hub link for the phone's sealed commands while KesherAI is down: its state, and `{ action: "pair" | "unlink", url? }`. */
+  app.get("/api/companion/remote", async (_req, reply) => {
+    const r = await forward("/api/companion/remote", { method: "GET" });
+    return reply.code(r.code).send(r.body);
+  });
+  app.post<{ Body: { action?: unknown; url?: unknown } | undefined }>("/api/companion/remote", async (req, reply) => {
+    const action = req.body?.action === "unlink" ? "unlink" : "pair";
+    const url = typeof req.body?.url === "string" ? req.body.url.slice(0, 200) : undefined;
+    const r = await forward("/api/companion/remote", { method: "POST", body: JSON.stringify({ action, ...(url ? { url } : {}) }) });
     return reply.code(r.code).send(r.body);
   });
   /** One command: `{ name, arg? }`; the Companion allows only its own list (open, start, stop, restart, repair, update...). */

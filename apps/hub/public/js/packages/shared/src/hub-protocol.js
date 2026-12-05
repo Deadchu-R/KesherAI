@@ -15,6 +15,7 @@ import { cleanRelayKeys } from "./relay-keys.js";
 import { cleanProviderQuotas } from "./provider-quotas.js";
 import { parseTaskChatAnswer, parseTaskChatAsk } from "./hub-task-chat.js";
 import { RESEARCH_LIMITS } from "./research-submit.js";
+import { parseCompanionCmd, parseCompanionResult } from "./companion-remote.js";
 import { parseLeaseEvents } from "./research-agents.js";
 /** The most parts one research agents' outbox may take (research-agents.ts; 10 prompts fit in far fewer). */
 export const OUTBOX_PARTS = 8;
@@ -85,9 +86,9 @@ export const HUB_LIMITS = {
  * @returns The kind.
  */
 export function cleanDeviceKind(x) {
-    return x === "phone" || x === "claude-chat" ? x : "pc";
+    return x === "phone" || x === "claude-chat" || x === "companion" ? x : "pc";
 }
-const SEALED_KINDS = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "relays", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer", "research_part", "research_outbox", "research_lease"];
+const SEALED_KINDS = ["task", "progress", "result", "cancel", "approval_request", "approval_answer", "cloud", "cloud_started", "agent_event", "inbox_task", "approvals", "command", "command_result", "ask_note", "board", "relays", "quotas", "claude_work", "connector_query", "connector_answer", "taskchat", "taskchat_answer", "research_part", "research_outbox", "research_lease", "companion_cmd", "companion_result"];
 /** The opt-in a new PC starts with. */
 export const DEFAULT_OPT_IN = { appear: true, acceptTasks: false, acceptLocal: false, acceptAntigravity: false, reportLinks: false, reportActivity: false, reportFileNames: false, connector: false };
 const EXECUTORS = ["auto", "claude-cloud", "pc-local", "pc-antigravity", "pc-any"];
@@ -169,6 +170,8 @@ export const BODY_FOR_KIND = {
     research_part: "research_part",
     research_outbox: "research_outbox",
     research_lease: "research_lease",
+    companion_cmd: "companion_cmd",
+    companion_result: "companion_result",
 };
 const ID = /^[\w-]{1,64}$/;
 const B64URL = /^[A-Za-z0-9_-]+$/;
@@ -247,7 +250,7 @@ export function cleanAgents(x, reportLinks) {
  * @returns Seconds, at least 60.
  */
 export function ttlFor(kind, asked) {
-    const max = kind === "approval_request" || kind === "approval_answer" || kind === "approvals" || kind === "board" || kind === "command" || kind === "command_result" || kind === "ask_note" || kind === "relays" || kind === "quotas" || kind === "claude_work" || kind === "taskchat" || kind === "taskchat_answer" ? HUB_LIMITS.approvalTtl : kind === "connector_query" || kind === "connector_answer" ? 60 : HUB_LIMITS.maxTtl;
+    const max = kind === "approval_request" || kind === "approval_answer" || kind === "approvals" || kind === "board" || kind === "command" || kind === "command_result" || kind === "ask_note" || kind === "relays" || kind === "quotas" || kind === "claude_work" || kind === "taskchat" || kind === "taskchat_answer" ? HUB_LIMITS.approvalTtl : kind === "connector_query" || kind === "connector_answer" ? 60 : kind === "companion_cmd" || kind === "companion_result" ? 300 : HUB_LIMITS.maxTtl;
     const n = typeof asked === "number" && Number.isFinite(asked) ? Math.floor(asked) : HUB_LIMITS.defaultTtl;
     return Math.max(60, Math.min(max, n));
 }
@@ -418,6 +421,10 @@ export function parseSealedBody(x, kind) {
             if (b.action === "agent-label")
                 return { type: "command", commandId: b.commandId, action: b.action, taskId: b.taskId, label: cleanAgentLabel(b.label) };
             return { type: "command", commandId: b.commandId, action: b.action, taskId: b.taskId };
+        case "companion_cmd":
+            return parseCompanionCmd(b);
+        case "companion_result":
+            return parseCompanionResult(b);
         case "command_result":
             if (!isHubId(b.commandId) || !isHubId(b.taskId))
                 return null;

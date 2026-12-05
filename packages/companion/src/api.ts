@@ -3,6 +3,8 @@
  *  - `GET /health`            no key: `{ ok, companion, version }` (the second copy of the Companion uses it to see
  *                             that one already runs, so there is a single instance).
  *  - `GET /` (the status page) no key: the page holds no data; it reads the key from the address after `#t=`.
+ *  - `GET /api/companion/remote` (the hub link: paired, pairing code, last poll) and `POST /api/companion/remote`
+ *    `{ action: "pair", url? }` or `{ action: "unlink" }`.
  *  - `GET /api/companion/status`, `POST /api/companion/command` `{ name, arg? }`, `POST /mcp` (JSON-RPC): need
  *    `Authorization: Bearer <key>` (the key is in `companion.json` in KesherAI's data folder; the KesherAI app reads
  *    it to pass the phone's calls on through its own relay).
@@ -11,6 +13,7 @@
  */
 import { timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { CompanionRemote } from "./remote.js";
 import { mcpHandle, type RunCommand } from "./mcp.js";
 import type { CommandResult, CompanionStatus } from "./types.js";
 
@@ -22,6 +25,8 @@ export interface ApiDeps {
   command: RunCommand;
   /** The status page's HTML, or undefined when it is not installed. */
   page: () => Promise<string | undefined>;
+  /** The phone's sealed command channel through the hub (remote.ts). */
+  remote?: CompanionRemote;
   now?: () => number;
 }
 
@@ -85,6 +90,24 @@ export function createApi(d: ApiDeps, port: number): Server {
         return send(res, 401, { error: "Missing or wrong key." });
       }
       if (req.method === "GET" && url.pathname === "/api/companion/status") return send(res, 200, await d.status());
+      if (d.remote && url.pathname === "/api/companion/remote") {
+        if (req.method === "GET") return send(res, 200, d.remote.status());
+        if (req.method === "POST") {
+          let b: { action?: unknown; url?: unknown } = {};
+          try {
+            b = JSON.parse((await readBody(req)) || "{}") as typeof b;
+          } catch {
+            return send(res, 400, { error: "Send a small JSON body." });
+          }
+          try {
+            if (b.action === "pair") return send(res, 200, { ...d.remote.status(), pairing: await d.remote.pair(typeof b.url === "string" ? b.url : undefined) });
+            if (b.action === "unlink") return await d.remote.unlink(), send(res, 200, d.remote.status());
+          } catch (e) {
+            return send(res, 400, { error: (e as Error).message.slice(0, 160) });
+          }
+          return send(res, 400, { error: "Which action?" });
+        }
+      }
       if (req.method === "POST" && (url.pathname === "/api/companion/command" || url.pathname === "/mcp")) {
         const text = await readBody(req);
         let body: unknown;

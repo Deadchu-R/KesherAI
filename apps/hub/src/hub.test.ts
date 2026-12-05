@@ -58,7 +58,7 @@ async function setup(config: Partial<HubConfig> = {}, fire = async () => ({ ok: 
 }
 
 /** Pairs a device through the full code flow and returns its id, token and keys. */
-async function pair(hub: Hub, kind: "pc" | "phone" | "claude-chat", name: string): Promise<{ id: string; token: string; keys: HubKeyPair }> {
+async function pair(hub: Hub, kind: "pc" | "phone" | "claude-chat" | "companion", name: string): Promise<{ id: string; token: string; keys: HubKeyPair }> {
   const keys = await generateHubKeys(true);
   const start = await hub.pairStart("1.2.3.4", { publicKey: keys.publicKey, kind, name });
   assert.ok(!isHubError(start));
@@ -830,4 +830,47 @@ test("HUB_TOKEN_SECRET: new tokens come from it; a token signed before it still 
   const short = await setup({ tokenSecret: "short" }, undefined, { store });
   const t3 = await short.hub.issueTicket(pc.token);
   assert.ok(!isHubError(t3) && t3.rotateDue === false);
+});
+
+test("Companion channel: a phone's sealed command waits for the Companion's poll, the result goes back, nothing else passes", async () => {
+  const { hub, store, sockets } = await setup();
+  const phone = await pair(hub, "phone", "Phone");
+  const pc = await pair(hub, "pc", "PC");
+  const comp = await pair(hub, "companion", "Kesher Companion");
+  sockets.on.add(phone.id);
+  const cmd: SealedBody = { type: "companion_cmd", cmdId: "c1", action: "companion-open", exp: 2_000_000 };
+  const env = await sealMessage({ from: phone.id, to: comp.id, kind: "companion_cmd" }, cmd, phone.keys.privateKey, comp.keys.publicKey);
+  await hub.onFrame(phone.id, JSON.stringify({ t: "send", env }));
+  assert.deepEqual(sockets.frames(phone.id, "sent").map((f) => (f as { queued?: boolean }).queued), [true], "queued: the Companion is not on a socket");
+  assert.equal(env.ttl <= 300, true);
+  // The Companion polls with its token: it gets the envelope and the phone's key; the hub holds it sealed.
+  const poll = await hub.companionPoll(comp.token, {});
+  assert.ok(!isHubError(poll));
+  assert.equal(poll.envs.length, 1);
+  assert.deepEqual(poll.phones.map((p) => p.id), [phone.id]);
+  assert.equal(await openEnvelope(poll.envs[0]!, comp.keys.privateKey, phone.keys.publicKey).then((b) => (b as { cmdId: string }).cmdId), "c1");
+  assert.ok(!JSON.stringify(store.queued(comp.id)).includes("companion-open"), "the queue holds ciphertext only");
+  // A PC or a phone cannot poll as the Companion.
+  assert.ok(isHubError(await hub.companionPoll(pc.token, {})));
+  assert.ok(isHubError(await hub.companionPoll(phone.token, {})));
+  // The result goes back to the phone with the ack; the queue is empty after.
+  const result = await sealMessage({ from: comp.id, to: phone.id, kind: "companion_result" }, { type: "companion_result", cmdId: "c1", ok: true, he: "הופעל", en: "Started" }, comp.keys.privateKey, phone.keys.publicKey);
+  const second = await hub.companionPoll(comp.token, { ack: [env.id], out: [result] });
+  assert.ok(!isHubError(second) && second.envs.length === 0);
+  assert.equal(sockets.frames(phone.id, "deliver").length, 1);
+  // The Companion is listed as on while it polls.
+  assert.equal(hub.presence().find((d) => d.id === comp.id)?.online, true);
+  // Wrong directions and other kinds are refused: a phone cannot send a result, the Companion cannot send a task or a command.
+  const bad = await sealMessage({ from: phone.id, to: comp.id, kind: "companion_result" }, { type: "companion_result", cmdId: "c2", ok: true, he: "", en: "" }, phone.keys.privateKey, comp.keys.publicKey);
+  await hub.onFrame(phone.id, JSON.stringify({ t: "send", env: bad }));
+  assert.equal(sockets.frames(phone.id, "refused").length, 1);
+  const toPc = await sealMessage({ from: phone.id, to: pc.id, kind: "companion_cmd" }, cmd, phone.keys.privateKey, pc.keys.publicKey);
+  await hub.onFrame(phone.id, JSON.stringify({ t: "send", env: toPc }));
+  assert.equal(sockets.frames(phone.id, "refused").length, 2, "a companion command to a PC");
+  // At most a few commands wait at once.
+  for (let i = 0; i < 8; i++) {
+    const e = await sealMessage({ from: phone.id, to: comp.id, kind: "companion_cmd" }, { ...cmd, cmdId: `m${i}` } as SealedBody, phone.keys.privateKey, comp.keys.publicKey);
+    await hub.onFrame(phone.id, JSON.stringify({ t: "send", env: e }));
+  }
+  assert.equal(store.queued(comp.id).length, 5);
 });

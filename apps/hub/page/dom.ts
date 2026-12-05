@@ -115,5 +115,5 @@ export function when(t: number | string | undefined): string {
  * @returns The icon.
  */
 export function deviceIcon(kind: string | undefined): string {
-  return kind === "phone" ? "📱" : kind === "claude-chat" ? "💬" : "🖥";
+  return kind === "phone" ? "📱" : kind === "claude-chat" ? "💬" : kind === "companion" ? "🧰" : "🖥";
 }

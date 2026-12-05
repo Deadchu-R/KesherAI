@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { closePanel, openSurface } from "../ArtifactPanel";
 import { CompanionChat } from "./CompanionChat";
+import { CompanionPhoneLink } from "./CompanionPhoneLink";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -159,6 +160,7 @@ function CompanionBody() {
           <span>{L("התחל עם Windows", "Start with Windows")}</span>
         </label>
       )}
+      {!gone && <CompanionPhoneLink />}
       <section className="card stack">
         <strong>{L("תפריט סמל המגש במחשב (ליד השעון)", "The PC's tray icon menu (by the clock)")}</strong>
         <ul className="small" style={{ margin: 0, paddingInlineStart: 18 }}>

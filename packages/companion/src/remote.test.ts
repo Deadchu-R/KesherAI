@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import { readFile, stat } from "node:fs/promises";
+import { join } from "node:path";
+import { test } from "node:test";
+import { tmpdir } from "node:os";
+import { mkdtempSync } from "node:fs";
+import { generateHubKeys, openEnvelope, sealMessage } from "../../shared/src/hub-crypto.js";
+import { makeCompanionCmd, type CompanionEnvelope } from "./companion-remote.js";
+import { CompanionRemote, cleanHubAddress } from "./remote.js";
+
+const NOW = 1_800_000_000_000;
+
+test("the Companion's copy of companion-remote.ts equals the shared file", async () => {
+  assert.equal(await readFile(join(import.meta.dirname, "companion-remote.ts"), "utf8"), await readFile(join(import.meta.dirname, "../../shared/src/companion-remote.ts"), "utf8"));
+});
+
+test("hub addresses: https only, no credentials", () => {
+  assert.equal(cleanHubAddress("https://hub.example.workers.dev/"), "https://hub.example.workers.dev");
+  assert.equal(cleanHubAddress("http://hub.example.com"), undefined);
+  assert.equal(cleanHubAddress("https://u:p@hub.example.com"), undefined);
+  assert.equal(cleanHubAddress("http://127.0.0.1:8787"), "http://127.0.0.1:8787");
+});
+
+/** A tiny pretend hub: pairing, the poll queue, and what the Companion sent back. */
+function fakeHub(phoneId: string, phonePublic: string) {
+  const hub = { queue: [] as CompanionEnvelope[], got: [] as CompanionEnvelope[], acked: [] as string[], companionKey: "", deviceId: "comp1" };
+  const f = (async (url: string, init: { body: string }) => {
+    const path = new URL(url).pathname;
+    const body = JSON.parse(init.body) as { publicKey?: string; ack?: string[]; out?: CompanionEnvelope[] };
+    const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status });
+    if (path === "/api/pair/start") return (hub.companionKey = body.publicKey!), json({ code: "ABC-123", pollSecret: "s", expiresIn: 300 });
+    if (path === "/api/pair/poll") return json({ status: "paired", deviceId: hub.deviceId, token: "kh_tok" });
+    if (path === "/api/companion/poll") {
+      hub.acked.push(...(body.ack ?? []));
+      hub.got.push(...(body.out ?? []));
+      const envs = hub.queue.filter((e) => !hub.acked.includes(e.id));
+      return json({ envs, phones: [{ id: phoneId, publicKey: phonePublic }], rotateDue: false });
+    }
+    return json({}, 404);
+  }) as unknown as typeof fetch;
+  return { hub, f };
+}
+
+test("pair, then a sealed command runs once, is answered sealed, and a replay does nothing", async () => {
+  const phone = await generateHubKeys(true);
+  const { hub, f } = fakeHub("phone1", phone.publicKey);
+  const dir = mkdtempSync(join(tmpdir(), "kesher-remote-"));
+  const file = join(dir, "companion-hub.json");
+  const ran: string[] = [];
+  const now = NOW;
+  const r = new CompanionRemote({ file, defaultUrl: async () => "https://hub.example.workers.dev", fetch: f, now: () => now, run: async (n) => (ran.push(n), { ok: true, say: { he: "הופעל", en: "Started" } }) });
+  const p = await r.pair();
+  assert.equal(p.code, "ABC-123");
+  assert.match(p.fingerprint, /^\d{3} \d{3}$/);
+  await new Promise((res) => setTimeout(res, 50));
+  assert.equal(r.status().linked, true);
+  assert.equal((await stat(file)).mode & 0o077 && process.platform !== "win32" ? "open" : "private", "private");
+  r.stop();
+
+  const env = await sealMessage({ from: "phone1", to: "comp1", kind: "companion_cmd" }, makeCompanionCmd("companion-open", "cmd1", now), phone.privateKey, hub.companionKey);
+  hub.queue.push(env as unknown as CompanionEnvelope);
+  assert.equal(await r.pollOnce(), true);
+  assert.deepEqual(ran, ["start"]);
+  assert.equal(hub.got.length, 1);
+  const body = await openEnvelope(hub.got[0] as never, phone.privateKey, hub.companionKey);
+  assert.deepEqual(body, { type: "companion_result", cmdId: "cmd1", ok: true, he: "הופעל", en: "Started" });
+  // The hub hands the same envelope again (a replay): acknowledged, not run.
+  hub.acked.length = 0;
+  hub.got.length = 0;
+  await r.pollOnce();
+  assert.deepEqual(ran, ["start"]);
+  const second = await openEnvelope(hub.got[0] as never, phone.privateKey, hub.companionKey);
+  assert.equal((second as { ok: boolean }).ok, false);
+  r.stop();
+});
+
+test("a command from a key that is not the pinned phone's gets no answer and runs nothing", async () => {
+  const phone = await generateHubKeys(true);
+  const evil = await generateHubKeys(true);
+  const { hub, f } = fakeHub("phone1", phone.publicKey);
+  const dir = mkdtempSync(join(tmpdir(), "kesher-remote-"));
+  const ran: string[] = [];
+  const r = new CompanionRemote({ file: join(dir, "c.json"), defaultUrl: async () => "https://hub.example.workers.dev", fetch: f, now: () => NOW, run: async (n) => (ran.push(n), { ok: true, say: { he: "", en: "" } }) });
+  await r.pair();
+  await new Promise((res) => setTimeout(res, 50));
+  r.stop();
+  const forged = await sealMessage({ from: "phone1", to: "comp1", kind: "companion_cmd" }, makeCompanionCmd("companion-stop", "bad1", NOW), evil.privateKey, hub.companionKey);
+  hub.queue.push(forged as unknown as CompanionEnvelope);
+  await r.pollOnce();
+  assert.deepEqual(ran, []);
+  assert.equal(hub.got.length, 0);
+});

@@ -8,6 +8,7 @@
  *   `POST /api/push/subscribe` `{endpoint, keys, lang}` and `POST /api/push/unsubscribe` (this device's notifications).
  *   `POST /api/answer` `{env}`: one sealed `approval_answer` from a phone's notification (its service worker).
  *   `POST /api/gemini-connector` `{action: create|revoke|status}`: a PC's Gemini connector (docs/GEMINI_MCP.md).
+ *   `POST /api/companion/poll` `{ack?, out?}`: the Kesher Companion's sealed command poll (companion-remote.ts).
  *   Socket: `GET /ws/device?ticket=…`.
  * - Signed-in owner (session cookie + same Origin for changes): `GET /api/state`, `POST /api/signout`,
  *   `POST /api/pair/check`, `POST /api/pair/approve`, `POST /api/devices/:id/revoke`, `POST /api/kill`.
@@ -233,6 +234,7 @@ export class HubObject {
       // The address is built here, on the hub's own origin; the secret is in it and is shown to the PC once.
       return answer(!isHubError(r) && r.secret ? { ...r, url: `${url.origin}${GEMINI_PATH}/${r.secret}` } : r);
     }
+    if (req.method === "POST" && path === "/api/companion/poll") return answer(await this.hub.companionPoll(bearer(req), await readJson(req)));
     if (req.method === "POST" && path === "/api/push/unsubscribe") return answer(await this.hub.pushUnsubscribe(bearer(req)));
     if (req.method === "GET" && path === "/api/agents") return answer(await this.hub.agentsSince(bearer(req), url.searchParams.get("since")));
 
