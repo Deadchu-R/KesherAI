@@ -2,7 +2,7 @@
  * Where a request comes from: this computer (not through a tunnel) or a paired device.
  * Kept apart from auth.ts so routes can ask without pulling in the auth hook.
  */
-import { hostname } from "node:os";
+import { hostname, networkInterfaces } from "node:os";
 import type { FastifyRequest } from "fastify";
 
 /**
@@ -19,6 +19,17 @@ export function isLoopback(ip: string): boolean {
 const FORWARDED = ["cf-connecting-ip", "cf-ray", "x-forwarded-for", "forwarded", "x-real-ip", "x-forwarded-proto", "tailscale-user-login", "tailscale-headers-info", "tailscale-funnel-request"];
 
 /**
+ * Whether a tunnel or proxy passed the request on (Cloudflare, Tailscale funnel, any forwarder): the
+ * request came from outside this computer even if it reached us over a loopback address.
+ *
+ * @param headers - `request.headers`.
+ * @returns `true` when a forwarding header is present.
+ */
+export function forwardedByTunnel(headers: Record<string, unknown>): boolean {
+  return FORWARDED.some((h) => headers[h] !== undefined);
+}
+
+/**
  * Whether a request really comes from this computer: from a loopback
  * address and not forwarded by a tunnel (Cloudflare connects over
  * 127.0.0.1, so the address alone is not enough).
@@ -27,7 +38,7 @@ const FORWARDED = ["cf-connecting-ip", "cf-ray", "x-forwarded-for", "forwarded",
  * @returns `true` only for requests made on this computer.
  */
 export function isLocalRequest(request: Pick<FastifyRequest, "ip" | "headers">): boolean {
-  return isLoopback(request.ip) && !FORWARDED.some((h) => request.headers[h] !== undefined) && localHost(request.headers.host);
+  return isLoopback(request.ip) && !forwardedByTunnel(request.headers) && localHost(request.headers.host);
 }
 
 /**

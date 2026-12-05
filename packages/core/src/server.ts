@@ -9,7 +9,7 @@ import { LeadInbox } from "./lead-inbox.js";
 import { ClaudeUsageWatch } from "./claude-usage.js";
 import { claudeUsageRoutes } from "./routes/claude-usage.js";
 import { companionRoutes, runCompanionCommand } from "./routes/companion.js";
-import { hostname, tmpdir } from "node:os";
+import { hostname, networkInterfaces, tmpdir } from "node:os";
 import { LinkWatch } from "./link-watch.js";
 import { LinkBeaconPoster } from "./link-beacon-post.js";
 import { LipSync } from "./lipsync.js";
@@ -154,6 +154,7 @@ import { ExtensionStore } from "./mcpb.js";
 import { ClaudePluginStore } from "./claude-plugin-store.js";
 import { HookRunner } from "./plugin-hooks.js";
 import { allowedOrigin, isLocalRequest } from "./auth.js";
+import { forwardedByTunnel, localHost } from "./request-origin.js";
 import type { KesherServices } from "./services.js";
 import { TERMINATED_FILE } from "./routes/system.js";
 import { WEB_CSP, type KesherServer, type KesherServerOptions } from "./server/options.js";
@@ -174,6 +175,20 @@ import { TailscaleWatch } from "./tailscale-watch.js";
 export { amdCardOnLinux } from "./server/build-engines.js";
 
 export { WEB_CSP, type KesherServer, type KesherServerOptions } from "./server/options.js";
+
+/**
+ * The `Host` headers (names only, without a port) the desktop API answers to, beyond this computer's own
+ * name (localhost / the hostname, in request-origin.ts' `localHost`): the LAN addresses of this computer, so
+ * a paired phone on the same Wi-Fi can reach it by IP. A request that arrives directly (not through the
+ * tunnel) with any other Host is refused with 403 in `listen()` — a site whose name resolves to this
+ * computer (DNS rebinding) or a stranger on the LAN cannot use the API even with a valid key.
+ */
+const TRUSTED_HOSTS = new Set(
+  Object.values(networkInterfaces())
+    .flat()
+    .filter((i): i is NonNullable<typeof i> => !!i && !i.internal)
+    .map((i) => i.address.toLowerCase()),
+);
 
 /**
  * Builds the core server. This is the one place where services are created
@@ -1484,6 +1499,21 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     services,
     async listen() {
       const host = features.remote && config.remote.enabled ? "0.0.0.0" : "127.0.0.1";
+      // Trusted Host / LAN origin allowlist (Jan v0.8.8 style): a request that arrives directly — not
+      // through the tunnel — must name this computer in its Host header (localhost, the hostname, or one
+      // of this computer's own LAN addresses in TRUSTED_HOSTS). Any other Host (a DNS-rebound site, a
+      // stranger on the LAN) is refused with 403 before the token check, so even a valid key cannot
+      // open the API through a mismatched Host. Tunnel requests are exempt: they are let through here
+      // and still need the remote token in registerRemoteAuth.
+      app.addHook("onRequest", async (request, reply) => {
+        if (forwardedByTunnel(request.headers)) return;
+        const hostHeader = request.headers.host;
+        if (hostHeader === undefined) return;
+        const name = hostHeader.replace(/:\d+$/, "").replace(/^\[|\]$/g, "").toLowerCase();
+        if (!localHost(hostHeader) && !TRUSTED_HOSTS.has(name)) {
+          await reply.code(403).send({ error: "Untrusted host" });
+        }
+      });
       await app.listen({ port: config.port, host });
       // After an update: the self-check within 3 minutes, and the rollback when it fails (update-guard.ts).
       if (!options.worker) void services.updateGuard?.onStart().catch((err: Error) => console.warn(`[update-guard] ${err.message}`));
