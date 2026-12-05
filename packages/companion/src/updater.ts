@@ -19,6 +19,17 @@ import { compareVersions, expectedSha512, installSpaceError, MIN_INSTALL_FREE, M
 
 export { compareVersions, expectedSha512, installSpaceError, MIN_INSTALL_FREE, MIN_INSTALL_FREE_AFTER_CLEANUP };
 
+/**
+ * Whether the Companion's own files were replaced by a newer release while it runs (an update's installer copied the
+ * new ones over the old, and the process still holds the old code). It then starts itself again.
+ *
+ * @param loaded - The version this process started with.
+ * @param onDisk - The version in the Companion's package.json now ("0.0.0" when it cannot be read: no restart).
+ */
+export function companionFilesChanged(loaded: string, onDisk: string): boolean {
+  return compareVersions(onDisk, loaded) > 0;
+}
+
 /** The Windows installer in a list of file names (the Setup .exe). */
 export function windowsInstaller(names: string[]): string | undefined {
   return names.find((n) => /setup.*\.exe$/i.test(n)) ?? names.find((n) => /\.exe$/i.test(n));

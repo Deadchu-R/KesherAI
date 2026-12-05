@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { compareVersions as coreCompare, expectedSha512 as coreSha, installSpaceError as coreSpace, MIN_INSTALL_FREE as coreMin } from "../../core/src/updates.js";
 import { compareVersions as sharedCompare, expectedSha512 as sharedSha, installSpaceError as sharedSpace } from "../../shared/src/update-helpers.js";
-import { compareVersions, expectedSha512, installSpaceError, installerPath, MIN_INSTALL_FREE, MIN_INSTALL_FREE_AFTER_CLEANUP, parseLatest, updateKesher, type UpdateEnv } from "./updater.js";
+import { compareVersions, expectedSha512, installSpaceError, installerPath, MIN_INSTALL_FREE, MIN_INSTALL_FREE_AFTER_CLEANUP, companionFilesChanged, parseLatest, updateKesher, type UpdateEnv } from "./updater.js";
 
 const SHA = createHash("sha512").update("installer-bytes").digest("base64");
 const YML = `version: 0.6.560\nfiles:\n  - url: KesherAI-Setup-0.6.560.exe\n    sha512: ${SHA}\n    size: 15\npath: KesherAI-Setup-0.6.560.exe\nsha512: ${SHA}\n`;
@@ -107,4 +107,11 @@ test("an unreachable GitHub is a message, not a crash", async () => {
   const r = await updateKesher(e);
   assert.equal(r.ok, false);
   assert.match(r.say.en, /could not be reached/);
+});
+
+test("the Companion starts itself again only when its files on disk are newer than the code it runs", () => {
+  assert.equal(companionFilesChanged("0.6.569", "0.6.570"), true);
+  assert.equal(companionFilesChanged("0.6.569", "0.6.569"), false);
+  assert.equal(companionFilesChanged("0.6.570", "0.6.569"), false);
+  assert.equal(companionFilesChanged("0.6.569", "0.0.0"), false);
 });

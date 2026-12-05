@@ -116,15 +116,15 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
       (WMI start), watchdog restart after killing KesherAI; then idle RAM (target <30 MB; measure PowerShell tray + Node-mode Electron).
     - ⬜ [M] Reach the Companion from the phone while KesherAI is down: sealed command poll to the hub (same pairing as hub-client.ts), commands
       `companion-open|update|repair`; until then the phone calls it through KesherAI (`/api/companion/*`) and Claude through MCP on the PC.
-    - ⬜ [S] Entry points: a link to `#/companion` in the sidebar/Apps and PC Health, and a chat surface (card + panel, surfaces.ts) for it.
-    - ⬜ [S] The Companion restarts itself after an update (its files change under it) and KesherAI's own in-app update starts it again too.
+    - ✅ [S] Entry points: a link to `#/companion` in the sidebar (System group) / Apps and PC Health, and a chat surface (`companion`: card + panel, tool `companion_status`, surfaces.ts, pages/CompanionPage.tsx). In-chat design board still to add.
+    - ✅ [S] The Companion restarts itself after an update (it sees its package.json version change and starts again, platform.ts `relaunchSelf`) and KesherAI's own in-app update starts it again too (apps/desktop/src/companion-restart.ts: a note before the installer, the new app starts it). To check on the PC with the item above.
     - ⬜ [M] Native tray: Rust `tray-icon` + `tokio` (research: 15-25 MB RSS) replacing the PowerShell tray; needs the Rust toolchain in CI; the
       menu (tray.ts `trayMenu`) and the API stay. macOS / Linux: process finder, tray (menu-bar / AppIndicator), autostart, installer.
     - ⬜ [M] Stage 2 (`chat` stub): `ClaudeCliRunner` (`claude -p --output-format stream-json`, `--allowedTools`, hard timeout, no orphans).
     - ⬜ [M] Stage 2: SQLite `HandoffManager` (<800-token rolling handoff, optional `--resume`).
     - ⬜ [S] Stage 2: approved folders + Approve/Deny card on the phone for write/shell actions; quick-chat hotkey window.
-    - ⬜ [S] Move the pure update helpers (compareVersions, installSpaceError, expectedSha512) to one shared file the app and the Companion both
-      use (today copies, kept equal by packages/companion/src/updater.test.ts); add packages/companion/package.json to the release version bump.
+    - ✅ [S] Move the pure update helpers (compareVersions, installSpaceError, expectedSha512) to one shared file the app and the Companion both
+      use (packages/shared/src/update-helpers.ts; the Companion's byte-equal copy is made by tools/sync-companion-helpers.mjs in its build and checked by updater.test.ts); packages/companion/package.json is in the release version bump (autonomy.ts VERSION_FILES).
 0b. **Remote control of the PC with several monitors** (was far future): pick a monitor, switch, the phone sees and drives it.
    - ✅ Monitor list (Electron screen: bounds, DPI scale, primary, numbered left→right), live: a key on each picture
      changes when monitors are added/moved/rescaled and the phone reloads the list (apps/desktop/src/displays.ts).

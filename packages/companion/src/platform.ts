@@ -134,6 +134,21 @@ export async function runInstaller(file: string, launcher: string): Promise<void
   await powershell(`Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = '${line.replace(/'/g, "''")}' } | Out-Null`);
 }
 
+/**
+ * Starts the Companion again a few seconds from now, with no parent (WMI, like {@link runInstaller}), so the caller can
+ * close its own port first: a second Companion on the same port would think one already runs and quit.
+ *
+ * @param launcher - The Companion's launcher script (kesher-companion.vbs).
+ * @param delaySeconds - How long to wait before the launcher runs.
+ * @returns Whether a new start was scheduled (false off Windows).
+ */
+export async function relaunchSelf(launcher: string, delaySeconds = 4): Promise<boolean> {
+  if (process.platform !== "win32") return false;
+  const line = `cmd.exe /d /c "ping -n ${Math.max(1, Math.round(delaySeconds)) + 1} 127.0.0.1 >nul & wscript.exe "${launcher}""`;
+  await powershell(`Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = '${line.replace(/'/g, "''")}' } | Out-Null`);
+  return true;
+}
+
 /** Whether the Companion starts with Windows. */
 export async function autostartOn(): Promise<boolean> {
   if (process.platform !== "win32") return false;

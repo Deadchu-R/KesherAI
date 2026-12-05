@@ -26,6 +26,7 @@ import { agentOverlay } from "./agent-overlay.js";
 import { automationSwitches } from "./user-agent.js";
 import { connectComputer, forgetComputer, listComputers, openComputer } from "./computers.js";
 import { WORKER_PORT, workerHost } from "./worker.js";
+import { companionLauncher, markCompanionForRestart, pidAlive, restartCompanionIfMarked } from "./companion-restart.js";
 import { pasteText, readSelection } from "./text-keys.js";
 import { startMainLog, watchChildren, watchHeap } from "./main-log.js";
 
@@ -205,6 +206,12 @@ let readyInstaller: { file: string; version?: string } | undefined;
 let updatingTo: string | undefined;
 let refreshTrayMenu: () => void = () => undefined;
 
+/** KesherAI's data folder (the same one the server uses). */
+const kesherDataDir = () => process.env.KESHER_DATA_DIR ?? join(app.getPath("home"), `.${branding.appId}`);
+
+/** Before an update's installer closes every KesherAI.exe: notes that Kesher Companion runs, so the new app starts it again. */
+const noteCompanion = () => markCompanionForRestart(kesherDataDir(), { alive: pidAlive }).catch(() => false);
+
 /** Runs a downloaded installer: silently on Windows (then the app starts again), opened on a Mac. */
 async function runInstaller(file: string): Promise<void | { exited: Promise<number | null> }> {
   if (process.platform === "darwin") {
@@ -216,6 +223,7 @@ async function runInstaller(file: string): Promise<void | { exited: Promise<numb
   // The new version starts by itself: keep the tunnel so the phone's link keeps working.
   if (server) server.services.restarting = true;
   updatingTo = latestSeen;
+  await noteCompanion();
   // NSIS: /S installs without questions, --force-run opens the new version when done.
   const child = spawn(file, process.platform === "win32" ? ["/S", "--force-run"] : [], { detached: true, stdio: "ignore" });
   child.unref();
@@ -1185,6 +1193,9 @@ app.whenReady().then(async () => {
       void announce("awake");
       setTimeout(() => void announce("awake"), 5000);
     });
+    // After an update: start Kesher Companion again when it ran before the installer closed it.
+    const launcher = app.isPackaged ? companionLauncher(process.resourcesPath) : undefined;
+    if (launcher) void restartCompanionIfMarked(kesherDataDir(), { alive: pidAlive, launch: () => spawn("wscript.exe", [launcher], { detached: true, stdio: "ignore", windowsHide: true }).unref() }).catch(() => undefined);
     // The global keys (stop computer control, Game / Text helper, dictation), from Settings → Keyboard.
     // Notes on the defaults: Ctrl+Alt+G, not Ctrl+Shift+G (VS Code's Source Control, scan 61); Ctrl+Alt+K, as
     // Cmd+Option+K is a browser's developer console on a Mac; Ctrl+Alt+D, not Alt+Z (NVIDIA's overlay).
@@ -1258,6 +1269,7 @@ app.on("before-quit", (event) => {
     const { file } = readyInstaller;
     updatingTo = readyInstaller.version;
     readyInstaller = undefined;
+    void noteCompanion();
     spawn(file, process.platform === "win32" ? ["/S"] : [], { detached: true, stdio: "ignore" }).unref();
   }
   if (!server) return;

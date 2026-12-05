@@ -98,6 +98,7 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 
 ## Work order (Roee 2026-12-05)
 - ALWAYS work by the priority categories of docs/WORK_LIST.md "Order of work by whole categories" (0a Autonomy, 0b, 0c, then 1, 2, 3 …, then the backlog categories 7–14 in that order). Finish a category, release it as a set, then the next. Give every helper agent an item of the category in progress; do not spread agents over new requests unless Roee says so. Taking over a failed provider task: do it, but keep the category order for new picks.
+- Companion (0a) 05.12: entry points done (sidebar System group, Apps, PC Health link, chat surface `companion` via the `companion_status` tool); it restarts itself when its files change, and KesherAI's in-app update starts it again (apps/desktop/src/companion-restart.ts, note in the data folder); update helpers now one file packages/shared/src/update-helpers.ts (the Companion's copy is made by tools/sync-companion-helpers.mjs, checked by its test); version bump covers 6 files. Still to check on the PC: the restart after an update.
 
 ## Research → tasks (Roee 2026-11-22)
 - Every research report must end in tasks: the research prompt asks for a `## Tasks` section. When a report is merged,

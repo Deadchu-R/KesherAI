@@ -16,7 +16,7 @@ import { commandHandler, type CommandDeps } from "./commands.js";
 import * as platform from "./platform.js";
 import { startTray } from "./tray.js";
 import type { CommandResult, CompanionStatus, Say, UpdatePhase } from "./types.js";
-import { updateKesher } from "./updater.js";
+import { companionFilesChanged, updateKesher } from "./updater.js";
 import { Watchdog } from "./watchdog.js";
 import { tmpdir } from "node:os";
 
@@ -158,7 +158,17 @@ async function main(): Promise<void> {
   };
   const tray = await startTray(join(root, "companion"), (id) => void act(id));
 
+  /** Its own files were replaced by an update: start again from the new ones (after closing the port), then leave. */
+  let relaunching = false;
+  const relaunchIfUpdated = async () => {
+    if (relaunching || !companionFilesChanged(version, await ownVersion())) return;
+    relaunching = true;
+    if (await platform.relaunchSelf(LAUNCHER).catch(() => false)) shutdown();
+    else relaunching = false;
+  };
+
   const sample = async () => {
+    await relaunchIfUpdated();
     const s = await readStatus();
     tray?.menu(s);
     const a = watchdog.tick(s.app.running, Date.now());
