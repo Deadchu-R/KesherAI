@@ -191,7 +191,7 @@ export function playerPage(id: string, lang: "he" | "en"): string {
 <html lang="${lang}" dir="${he ? "rtl" : "ltr"}">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${he ? "משחק" : "Game"}</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; }
