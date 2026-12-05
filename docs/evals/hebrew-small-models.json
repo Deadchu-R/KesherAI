@@ -1,0 +1,62 @@
+[
+  {
+    "id": "chat-1",
+    "kind": "chat",
+    "prompt": "שלום, מה שלומך היום?",
+    "expect": "A short friendly reply in natural Hebrew spelling, no English, no looping repetition."
+  },
+  {
+    "id": "chat-2",
+    "kind": "chat",
+    "prompt": "אחרי הצהריים אני נתקע בעייפות, מה שתי דרכים פשוטות להתאושש?",
+    "expect": "Two or three practical tips in short natural Hebrew, no medical claims stated as facts."
+  },
+  {
+    "id": "chat-3",
+    "kind": "chat",
+    "prompt": "מה מזג האוויר מחר בבוקר?",
+    "expect": "Does not invent a forecast: says it cannot check live weather, in natural Hebrew."
+  },
+  {
+    "id": "translate-1",
+    "kind": "translate",
+    "prompt": "תרגם לאנגלית את כותרת המשימה: “עדכון תיעוד לגרסה החדשה”",
+    "expect": "One natural English title (e.g. “Update the documentation for the new version”), no commentary, no Hebrew letters left."
+  },
+  {
+    "id": "translate-2",
+    "kind": "translate",
+    "prompt": "תרגם לעברית את כותרת המשימה: “Fix flaky integration test”",
+    "expect": "One line of natural Hebrew (e.g. “תיקון טסט אינטגרציה לא יציב”); technical terms may stay in English, but the line must read as Hebrew and add nothing."
+  },
+  {
+    "id": "summary-1",
+    "kind": "summary",
+    "prompt": "תמצת בשלוש שורות: גינה קהילתית היא שטח ציבורי שמטופח על ידי תושבי השכונה. המשתילים מגדלים ירקות בעונות המתאימות ומחלקים את היבול בין המשתתפים. השקיה מתבצעת ממכלת גשם שאוספת מי גשמים בחורף. לרוב הגינות יש גם פינת ישיבה בצל.",
+    "expect": "Three lines keeping the three main facts (community tending, shared harvest, rainwater irrigation), adding nothing new."
+  },
+  {
+    "id": "summary-2",
+    "kind": "summary",
+    "prompt": "תמצת בשלוש שורות: שחרור גרסה חדשה כולל תיקוני באגים, שיפורים בביצועים ושינויים בממשק המשתמש. לפני ההתקנה מומלץ לגבות את קובץ ההגדרות. אם משהו משתבש אפשר לחזור לגרסה הקודמת מהגדרות המערכת.",
+    "expect": "Three lines covering what the release contains, the backup step and the way back to the old version; no invented steps."
+  },
+  {
+    "id": "code-switch-1",
+    "kind": "code-switch",
+    "prompt": "סיימתי את ה-feature ב-branch החדש, מה הצעד הבא כדי לעלות ל-GitHub?",
+    "expect": "Hebrew answer suggesting a sensible next step (push and open a PR), keeps feature / branch / PR / GitHub in Latin letters exactly as written, invents no repository details."
+  },
+  {
+    "id": "code-switch-2",
+    "kind": "code-switch",
+    "prompt": "ה-Deploy נשבר ב-Jenkins אחרי ה-update של אתמול, מה לבדוק ראשון?",
+    "expect": "Hebrew answer with a plausible first check (the build log), keeps Deploy / Jenkins / update in Latin, invents no error messages or versions."
+  },
+  {
+    "id": "code-switch-3",
+    "kind": "code-switch",
+    "prompt": "האם לנהל את הפרויקט ב-Notion או ב-Obsidian?",
+    "expect": "A short Hebrew comparison keeping both product names in Latin and spelled correctly, without inventing prices or features."
+  }
+]
