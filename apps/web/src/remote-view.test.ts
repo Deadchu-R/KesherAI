@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { clampView, fitSize, fitView, followCursor, isTap, moveCursor, onPicture, toPicture, trackpadGain, wheelSteps, zoomAround, MAX_ZOOM } from "./remote-view.js";
+import { followMonitor, pullMessage, clampView, fitSize, fitView, followCursor, isTap, moveCursor, onPicture, toPicture, trackpadGain, wheelSteps, zoomAround, MAX_ZOOM } from "./remote-view.js";
 
 const nat = { w: 1920, h: 1080 };
 const vp = { w: 390, h: 600 };
@@ -124,4 +124,29 @@ test("neighbour: the monitor beside an edge, entered where the desktop lines up 
   assert.equal(neighbour(mons, "M", "up", { u: 0.5, v: 0 }), undefined, "nothing above");
   assert.equal(neighbour(mons, "L", "left", { u: 0, v: 0.5 }), undefined);
   assert.equal(neighbour(mons, "gone", "left", { u: 0, v: 0 }), undefined);
+});
+
+test("followMonitor switches only when the cursor changes monitor (a hand-picked monitor stays)", () => {
+  const known = ["1", "2"];
+  // First look: remembers where the cursor is and shows it.
+  let r = followMonitor({}, "2", "1", known);
+  assert.deepEqual(r, { st: { last: "2" }, pick: "2" });
+  // Same monitor again after the user picked monitor 1 by hand: no snapping back.
+  r = followMonitor(r.st, "2", "1", known);
+  assert.deepEqual(r, { st: { last: "2" } });
+  // The cursor crosses to monitor 1: follow.
+  r = followMonitor(r.st, "1", "2", known);
+  assert.equal(r.pick, "1");
+  // Already showing it: nothing to pick. Unknown / missing cursor: nothing changes. "All" is never left.
+  assert.equal(followMonitor({ last: "1" }, "2", "2", known).pick, undefined);
+  assert.deepEqual(followMonitor({ last: "1" }, undefined, "1", known), { st: { last: "1" } });
+  assert.deepEqual(followMonitor({ last: "1" }, "9", "1", known), { st: { last: "1" } });
+  assert.deepEqual(followMonitor({ last: "1" }, "2", "all", known), { st: { last: "2" } });
+});
+
+test("pullMessage speaks every answer in both languages, with a fallback", () => {
+  for (const k of ["moved", "here", "no-window", "no-monitor", "unsupported", "weird"]) {
+    assert.ok(pullMessage(k, true).length > 3 && pullMessage(k, false).length > 3);
+    assert.notEqual(pullMessage(k, true), pullMessage(k, false));
+  }
 });

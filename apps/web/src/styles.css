@@ -2628,6 +2628,9 @@ main h1[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
 .remote-mons { padding: 6px; border-bottom: 1px solid var(--border); }
 .remote-mons > .row { gap: 6px; overflow-x: auto; flex-wrap: nowrap; }
 .remote-mons > .row button { min-height: 36px; min-width: 44px; padding: 0 10px; flex: none; }
+.remote-mon-tools { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 6px; }
+.remote-mon-tools button { min-height: 36px; padding: 0 10px; max-width: 100%; overflow-wrap: anywhere; }
+.remote-mon-tools button.on { border: 1px solid var(--accent); }
 .remote-mon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; padding-top: 8px; max-height: 40dvh; overflow-y: auto; }
 .remote-mon-grid button { display: flex; flex-direction: column; gap: 4px; padding: 4px; text-align: start; border: 2px solid var(--border); border-radius: 8px; background: none; }
 .remote-mon-grid button.on { border-color: var(--accent); }
@@ -5341,6 +5344,9 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .scenes-obj { width: 100%; background: none; border: 0; text-align: start; color: inherit; min-height: 36px; }
 .scenes-card { min-height: 52px; }
 /* Computer-control surface (ControlSurface.tsx): the live view scrolls; the ask row stays at the bottom. */
+.remote-sf { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
+.remote-sf-body { flex: 1; min-height: 0; min-width: 0; overflow: auto; }
+.remote-card .item-card-text { min-width: 0; overflow-wrap: anywhere; }
 .control-sf { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .control-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; flex: none; }
 .control-body { flex: 1; min-height: 0; overflow: auto; padding: 4px 8px; }

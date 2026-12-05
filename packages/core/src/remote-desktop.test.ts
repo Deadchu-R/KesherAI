@@ -176,3 +176,39 @@ test("live messages: ping, keyframe and the viewer's video ability and round tri
   assert.deepEqual(parseLive('{"t":"view","video":true,"rtt":99999,"active":false}'), { t: "view", active: false, video: true, rtt: 10000 });
   assert.equal(parseLive('{"t":"ping","n":"x"}'), null);
 });
+
+test("pull the focused window here and follow the cursor: only the front window moves, to the chosen monitor", async () => {
+  const placed: Array<{ x: number; y: number; width: number; height: number; max: boolean }> = [];
+  let fg: { rect: { x: number; y: number; width: number; height: number }; maximized: boolean } | undefined = { rect: { x: -1500, y: 400, width: 800, height: 600 }, maximized: false };
+  let cursor: [number, number] | undefined = [-10, 500];
+  const be = {
+    foregroundRect: async () => fg,
+    placeForeground: async (r: { x: number; y: number; width: number; height: number }, max: boolean) => (placed.push({ ...r, max }), true),
+    cursor: async () => cursor,
+  } as unknown as Backend;
+  const list = [
+    { id: "2", index: 1, label: "left", bounds: { x: -1920, y: 240, width: 1920, height: 1200 }, input: { x: -1920, y: 240, width: 1920, height: 1200 }, scaleFactor: 1, primary: false },
+    { id: "1", index: 2, label: "main", bounds: { x: 0, y: 0, width: 1707, height: 960 }, input: { x: 0, y: 0, width: 2560, height: 1440 }, scaleFactor: 1.5, primary: true },
+  ];
+  const rd = new RemoteDesktop(() => ({ enabled: true, pinHash: hashPin("246810") }), () => be, () => ({ list: () => list, capture: async () => [] }));
+  const s = rd.start("246810", "phone");
+  assert.equal(await rd.pullWindow(s, "1"), "moved");
+  assert.deepEqual(placed.at(-1), { x: 880, y: 420, width: 800, height: 600, max: false });
+  assert.equal(await rd.pullWindow(s, "9"), "no-monitor");
+  fg = { rect: { x: 100, y: 100, width: 800, height: 600 }, maximized: false };
+  assert.equal(await rd.pullWindow(s, "1"), "here");
+  fg = { rect: { x: -1920, y: 240, width: 1920, height: 1200 }, maximized: true };
+  assert.equal(await rd.pullWindow(s, "1"), "moved");
+  assert.deepEqual(placed.at(-1), { x: 0, y: 0, width: 2560, height: 1440, max: true });
+  fg = undefined;
+  assert.equal(await rd.pullWindow(s, "1"), "no-window");
+  assert.equal(placed.length, 2, "nothing else was moved");
+  assert.equal(await rd.cursorDisplay(s), "2");
+  cursor = [100, 100];
+  assert.equal(await rd.cursorDisplay(s), "1");
+  cursor = [9000, 9000];
+  assert.equal(await rd.cursorDisplay(s), undefined);
+  cursor = undefined;
+  assert.equal(await rd.cursorDisplay(s), undefined);
+  await assert.rejects(() => rd.cursorDisplay("wrong-token"), /session ended/);
+});

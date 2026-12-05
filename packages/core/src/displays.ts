@@ -78,3 +78,32 @@ export function pictureToDesktop(rect: Rect, picW: number, picH: number, x: numb
   const bottom = rect.y + Math.max(0, rect.height - 1);
   return [Math.min(right, Math.round(rect.x + u * rect.width)), Math.min(bottom, Math.round(rect.y + v * rect.height))];
 }
+
+/**
+ * The monitor a desktop point is on, in the input code's units (where the cursor is, for "follow the cursor").
+ *
+ * @param list - The monitors now.
+ * @returns The monitor, or undefined when the point is on none (between monitors).
+ */
+export function displayAt(list: readonly DisplayInfo[], x: number, y: number): DisplayInfo | undefined {
+  return list.find((d) => x >= d.input.x && x < d.input.x + d.input.width && y >= d.input.y && y < d.input.y + d.input.height);
+}
+
+/**
+ * Where a window goes when it is pulled to a monitor: the same size (never bigger than the monitor) in the monitor's
+ * middle. A window whose middle is already on that monitor stays where it is. A maximized window takes the whole monitor.
+ *
+ * @param win - The window now.
+ * @param target - The monitor (`DisplayInfo.input`).
+ * @param maximized - The window is maximized.
+ * @returns The new place, or undefined when the window is already on that monitor.
+ */
+export function placeWindow(win: Rect, target: Rect, maximized = false): Rect | undefined {
+  const cx = win.x + win.width / 2;
+  const cy = win.y + win.height / 2;
+  if (cx >= target.x && cx < target.x + target.width && cy >= target.y && cy < target.y + target.height) return undefined;
+  if (maximized) return { ...target };
+  const width = Math.min(win.width, target.width);
+  const height = Math.min(win.height, target.height);
+  return { x: Math.round(target.x + (target.width - width) / 2), y: Math.round(target.y + (target.height - height) / 2), width, height };
+}

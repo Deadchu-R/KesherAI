@@ -217,3 +217,35 @@ export function neighbour(mons: readonly Mon[], curId: string, edge: Edge, at: {
   const v = horiz ? clamp((py - n.y) / n.height) : edge === "down" ? 0.01 : 0.99;
   return { id: n.id, u, v };
 }
+
+/** Where "follow the cursor" stands: the monitor the cursor was on at the last check. */
+export interface FollowState { last?: string }
+
+/**
+ * One step of "follow the cursor": the phone shows the monitor the mouse cursor is on. It switches only when the cursor
+ * moved to another monitor since the last check, so a monitor picked by hand stays until the cursor changes monitor
+ * again. Nothing changes while the whole desktop ("all") is shown, or when the cursor is on no known monitor.
+ *
+ * @param st - The state from the last check.
+ * @param cursorOn - The monitor the cursor is on now (undefined: unknown).
+ * @param shown - The monitor shown now ("all" = the whole desktop).
+ * @param known - The monitors' ids.
+ * @returns The new state and the monitor to switch to, when there is one.
+ */
+export function followMonitor(st: FollowState, cursorOn: string | undefined, shown: string, known: readonly string[]): { st: FollowState; pick?: string } {
+  if (!cursorOn || !known.includes(cursorOn) || cursorOn === st.last) return { st };
+  return { st: { last: cursorOn }, ...(shown !== "all" && shown !== cursorOn ? { pick: cursorOn } : {}) };
+}
+
+/** What the phone says after "Pull the focused window here" (the server's answer), in Hebrew and English. */
+export function pullMessage(result: string, he: boolean): string {
+  const m: Record<string, [string, string]> = {
+    moved: ["החלון הובא למסך הזה.", "The window is here now."],
+    here: ["החלון כבר במסך הזה.", "The window is already on this monitor."],
+    "no-window": ["אין חלון פעיל להביא.", "There is no window in front to bring."],
+    "no-monitor": ["המסך הזה כבר לא מחובר.", "That monitor is not connected any more."],
+    unsupported: ["המחשב הזה עוד לא יודע להזיז חלונות.", "This computer cannot move windows yet."],
+  };
+  const t = m[result] ?? ["לא הצלחתי להזיז את החלון.", "Could not move the window."];
+  return he ? t[0] : t[1];
+}

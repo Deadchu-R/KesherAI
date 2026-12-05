@@ -11,7 +11,7 @@
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { screenControl, type Backend } from "./computer.js";
 import { GoogleGate, type LinkedGoogle } from "./remote-google.js";
-import { pictureToDesktop, topologyKey, type DisplayInfo, type DisplaySource } from "./displays.js";
+import { displayAt, pictureToDesktop, placeWindow, topologyKey, type DisplayInfo, type DisplaySource } from "./displays.js";
 
 /** What is kept in the config. */
 export interface RemoteDesktopSettings {
@@ -346,5 +346,38 @@ export class RemoteDesktop {
         await be.key(i.combo);
         return true;
     }
+  }
+
+  /**
+   * Brings the window in front on the computer to a monitor ("pull the focused window here"): the same size in the
+   * monitor's middle (a maximized one is maximized there). Nothing else is touched, and nothing is done for the desktop
+   * or the taskbar.
+   *
+   * @param display - The monitor's id.
+   * @returns "moved", "here" (already on that monitor), "no-window", "no-monitor" (gone or unknown) or "unsupported".
+   */
+  async pullWindow(token: string, display: string): Promise<"moved" | "here" | "no-window" | "no-monitor" | "unsupported"> {
+    this.check(token, true);
+    const to = this.monitors().find((d) => d.id === display);
+    if (!to) return "no-monitor";
+    const be = this.be();
+    if (!be.foregroundRect || !be.placeForeground) return "unsupported";
+    const fg = await be.foregroundRect().catch(() => undefined);
+    if (!fg) return "no-window";
+    const at = placeWindow(fg.rect, to.input, fg.maximized);
+    if (!at) return "here";
+    return (await be.placeForeground(at, fg.maximized).catch(() => false)) ? "moved" : "no-window";
+  }
+
+  /**
+   * The monitor the mouse cursor is on, for "follow the cursor" (the phone asks every second or so while it is on).
+   *
+   * @returns The monitor's id, or undefined when it cannot be read or the cursor is between monitors.
+   */
+  async cursorDisplay(token: string): Promise<string | undefined> {
+    this.check(token);
+    const be = this.be();
+    const at = await be.cursor?.().catch(() => undefined);
+    return at ? displayAt(this.monitors(), at[0], at[1])?.id : undefined;
   }
 }

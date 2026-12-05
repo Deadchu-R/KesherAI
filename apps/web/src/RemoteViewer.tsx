@@ -3,7 +3,7 @@ import { api, withToken } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { DrawChange } from "./DrawChange";
-import { edgePush, neighbour, clampView, fitSize, fitView, followCursor, isTap, moveCursor, onPicture, pair, panBy, toPicture, wheelSteps, zoomAround, type Edge, type Pt, type Size, type View } from "./remote-view";
+import { edgePush, neighbour, clampView, fitSize, fitView, followCursor, followMonitor, pullMessage, isTap, moveCursor, onPicture, pair, panBy, toPicture, wheelSteps, zoomAround, type Edge, type FollowState, type Pt, type Size, type View } from "./remote-view";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -19,6 +19,16 @@ type Input =
 
 /** One of the computer's monitors, as the phone's picker shows it. */
 interface Monitor { id: string; index: number; label: string; x: number; y: number; width: number; height: number; scaleFactor: number; primary: boolean }
+
+const FOLLOW_KEY = "kesher.remoteFollow";
+/** Whether "follow the cursor" was left on on this phone (off until the user turns it on). */
+function savedFollow(): boolean {
+  try {
+    return localStorage.getItem(FOLLOW_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
 
 /** The monitor chosen on this phone ("all" = the whole desktop), kept for this tab. */
 function savedMonitor(): string {
@@ -51,6 +61,48 @@ function MonitorPicker({ token, monitors, current, onPick }: { token: string; mo
     onPick(id);
     setOpen(false);
   };
+  // "Follow the cursor" (off by default, remembered on this device): the picture goes to the monitor the mouse is on.
+  const [follow, setFollowState] = useState(savedFollow);
+  const setFollow = (on: boolean) => {
+    setFollowState(on);
+    try {
+      localStorage.setItem(FOLLOW_KEY, on ? "1" : "0");
+    } catch {
+      // only this phone
+    }
+  };
+  const now = useRef({ current, onPick, ids: monitors.map((m) => m.id) });
+  now.current = { current, onPick, ids: monitors.map((m) => m.id) };
+  useEffect(() => {
+    if (!follow) return;
+    let st: FollowState = {};
+    let live = true;
+    const look = () => {
+      if (document.hidden) return;
+      void api<{ display: string | null }>(`/api/remote-desktop/cursor?s=${token}`).then((r) => {
+        if (!live) return;
+        const step = followMonitor(st, r.display ?? undefined, now.current.current, now.current.ids);
+        st = step.st;
+        if (step.pick) now.current.onPick(step.pick);
+      }, () => undefined);
+    };
+    look();
+    const timer = setInterval(look, 1000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [follow, token]);
+  const [pulling, setPulling] = useState(false);
+  /** Brings the window in front on the computer to the monitor shown here. */
+  const pull = () => {
+    if (current === "all" || pulling) return;
+    setPulling(true);
+    void api<{ result: string }>("/api/remote-desktop/pull-window", { method: "POST", body: { s: token, d: current } }).then(
+      (r) => toast(pullMessage(r.result, getLocale() === "he")),
+      (e: Error) => toast(e.message),
+    ).finally(() => setPulling(false));
+  };
   const name = (m: Monitor) => `${m.index}${m.primary ? " ★" : ""}`;
   return (
     <div className="remote-mons">
@@ -60,6 +112,10 @@ function MonitorPicker({ token, monitors, current, onPick }: { token: string; mo
         ))}
         <button type="button" role="tab" aria-selected={current === "all"} className={current === "all" ? "primary" : ""} onClick={() => pick("all")}>{L("הכל", "All")}</button>
         <button type="button" className="ghost" aria-expanded={open} aria-label={L("תמונות של המסכים", "Pictures of the monitors")} onClick={() => setOpen(!open)}>▦</button>
+      </div>
+      <div className="remote-mon-tools">
+        <button type="button" className="ghost" disabled={current === "all" || pulling} title={L("מביא את החלון שבפוקוס במחשב למסך שמוצג כאן", "Brings the focused window on the computer to the monitor shown here")} onClick={pull}>⇥ {L("משוך חלון לכאן", "Pull window here")}</button>
+        <button type="button" className={follow ? "ghost on" : "ghost"} aria-pressed={follow} title={L("התמונה עוברת למסך שבו עכבר המחשב נמצא", "The picture goes to the monitor the computer's mouse is on")} onClick={() => setFollow(!follow)}>{follow ? "✓ " : ""}{L("עקוב אחרי הסמן", "Follow cursor")}</button>
       </div>
       {open && (
         <div className="remote-mon-grid">

@@ -222,3 +222,14 @@ test("computer_find: the local vision model's point maps to the same screen pixe
   await tool("computer_click").run({ x: 640, y: 360 }, ctx);
   assert.deepEqual(f.done, ["click 1280,720"]);
 });
+
+import { parseShellNumbers, parseWindowRect } from "./computer.js";
+
+test("window places are read from PowerShell, AppleScript and xdotool output (and refused when odd)", () => {
+  assert.deepEqual(parseWindowRect("100 -200 800 600 1\r\n"), { x: 100, y: -200, width: 800, height: 600 });
+  assert.deepEqual(parseWindowRect("10, 20, 300, 400"), { x: 10, y: 20, width: 300, height: 400 });
+  assert.equal(parseWindowRect(""), undefined);
+  assert.equal(parseWindowRect("1 2 0 5"), undefined, "no size");
+  assert.equal(parseWindowRect("a b c d"), undefined);
+  assert.deepEqual(parseShellNumbers("WINDOW=123\nX=-5\nY=40\nWIDTH=800\nHEIGHT=600\nSCREEN=0\n"), { WINDOW: 123, X: -5, Y: 40, WIDTH: 800, HEIGHT: 600, SCREEN: 0 });
+});

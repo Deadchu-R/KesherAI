@@ -74,6 +74,34 @@ export interface Foreground {
   title: string;
 }
 
+/** A window's place on the desktop (the input code's units). */
+export interface WindowRect {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Reads four whole numbers (x, y, width, height) from a command's output such as `100, 200, 800, 600` or
+ * `100 200 800 600`; other text gives undefined.
+ *
+ * @param text - What the command printed.
+ */
+export function parseWindowRect(text: string): WindowRect | undefined {
+  const n = text.trim().split(/[\s,]+/).map(Number);
+  if (n.length < 4 || n.slice(0, 4).some((v) => !Number.isFinite(v))) return undefined;
+  const [x, y, width, height] = n as [number, number, number, number];
+  return width > 0 && height > 0 ? { x, y, width, height } : undefined;
+}
+
+/** Reads `KEY=number` lines (xdotool's `--shell` output) into a map. */
+export function parseShellNumbers(text: string): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const m of text.matchAll(/^([A-Z]+)=(-?\d+)\s*$/gm)) out[m[1]!] = Number(m[2]);
+  return out;
+}
+
 /** What a platform must do. Coordinates are physical screen pixels. */
 export interface Backend {
   /** left/top: where the picture starts on the desktop (a monitor left of or above the main one makes them negative). */
@@ -101,6 +129,12 @@ export interface Backend {
   /** A cheap hash of the current screen frame (e.g. a small thumbnail hash). Returns undefined when not supported. */
   frameHash?(): Promise<string | undefined>;
   foreground(): Promise<Foreground>;
+  /** The window in front: its place (the input code's units) and whether it is maximized; absent for the desktop/taskbar or where unsupported. */
+  foregroundRect?(): Promise<{ rect: WindowRect; maximized: boolean } | undefined>;
+  /** Moves (and, when `maximize`, maximizes) the window in front to `rect`. Returns false when there was nothing to move. */
+  placeForeground?(rect: WindowRect, maximize: boolean): Promise<boolean>;
+  /** Where the mouse cursor is now (the input code's units), or undefined where it cannot be read. */
+  cursor?(): Promise<[number, number] | undefined>;
   click(
     x: number,
     y: number,
@@ -150,7 +184,14 @@ public static class K {
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
   [DllImport("user32.dll")] public static extern bool ShowWindowAsync(IntPtr h, int c);
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out R4 r);
+  [DllImport("user32.dll")] public static extern bool GetCursorPos(out P2 p);
+  [DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h);
+  [DllImport("user32.dll")] public static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int hh, uint f);
 }
+public struct R4 { public int L, T, R, B; }
+public struct P2 { public int X, Y; }
 '@
 [K]::SetProcessDpiAwareness(2) | Out-Null
 `;
@@ -336,6 +377,32 @@ Write-Output "$name"; Write-Output $sb.ToString()`);
     const [app = "", ...title] = out.split(/\r?\n/);
     return { app: app.trim(), title: title.join(" ").trim() };
   },
+  async foregroundRect() {
+    // Not the desktop or the taskbar (they are not windows the user means).
+    const out = await ps(`
+$h = [K]::GetForegroundWindow(); if ($h -eq [IntPtr]::Zero) { exit 0 }
+$c = New-Object System.Text.StringBuilder 128; [K]::GetClassName($h, $c, 128) | Out-Null
+if ($c.ToString() -match '^(Progman|WorkerW|Shell_TrayWnd|Shell_SecondaryTrayWnd)$') { exit 0 }
+$r = New-Object R4; [K]::GetWindowRect($h, [ref]$r) | Out-Null
+Write-Output "$($r.L) $($r.T) $($r.R - $r.L) $($r.B - $r.T) $([int][K]::IsZoomed($h))"`);
+    const rect = parseWindowRect(out);
+    return rect ? { rect, maximized: out.trim().split(/\s+/).pop() === "1" } : undefined;
+  },
+  async placeForeground(r, maximize) {
+    const [x, y, w, h] = [r.x, r.y, r.width, r.height].map((n) => Math.round(n));
+    const out = await ps(`
+$h = [K]::GetForegroundWindow(); if ($h -eq [IntPtr]::Zero) { Write-Output "none"; exit 0 }
+[K]::ShowWindowAsync($h, 9) | Out-Null; Start-Sleep -Milliseconds 80
+[K]::SetWindowPos($h, [IntPtr]::Zero, ${x}, ${y}, ${w}, ${h}, 0x0014) | Out-Null
+${maximize ? "Start-Sleep -Milliseconds 80; [K]::ShowWindowAsync($h, 3) | Out-Null" : ""}
+Write-Output "moved"`);
+    return /moved/.test(out);
+  },
+  async cursor() {
+    const out = await ps(`$p = New-Object P2; [K]::GetCursorPos([ref]$p) | Out-Null; Write-Output "$($p.X) $($p.Y)"`);
+    const [x, y] = out.trim().split(/\s+/).map(Number);
+    return Number.isFinite(x) && Number.isFinite(y) ? [x!, y!] : undefined;
+  },
   async click(x, y, button, double) {
     const b = button === "right" ? "right" : "left";
     const press = [{ op: "button", button: b, down: true }, { op: "button", button: b, down: false }] as const;
@@ -428,6 +495,20 @@ const mac: Backend = {
     ).catch(() => "");
     const [app = "", title = ""] = out.split("\n");
     return { app: app.trim(), title: title.trim() };
+  },
+  async foregroundRect() {
+    const out = await osa(
+      'tell application "System Events" to tell (first application process whose frontmost is true) to get {position, size} of front window',
+    ).catch(() => "");
+    const rect = parseWindowRect(out);
+    return rect ? { rect, maximized: false } : undefined;
+  },
+  async placeForeground(r) {
+    const [x, y, w, h] = [r.x, r.y, r.width, r.height].map((n) => Math.round(n));
+    await osa(
+      `tell application "System Events" to tell (first application process whose frontmost is true) to tell front window to set {position, size} to {{${x}, ${y}}, {${w}, ${h}}}`,
+    );
+    return true;
   },
   async click(x, y, button, double) {
     const what =
@@ -550,6 +631,21 @@ const linux: Backend = {
       ? (await readFile(`/proc/${pid}/comm`, "utf8").catch(() => "")).trim()
       : "";
     return { app, title };
+  },
+  async foregroundRect() {
+    const g = parseShellNumbers(await run("xdotool", ["getactivewindow", "getwindowgeometry", "--shell"]).catch(() => ""));
+    return g.WIDTH && g.HEIGHT && g.X !== undefined && g.Y !== undefined ? { rect: { x: g.X, y: g.Y, width: g.WIDTH, height: g.HEIGHT }, maximized: false } : undefined;
+  },
+  async placeForeground(r) {
+    const [x, y, w, h] = [r.x, r.y, r.width, r.height].map((n) => String(Math.round(n)));
+    return run("xdotool", ["getactivewindow", "windowmove", x!, y!, "windowsize", w!, h!]).then(
+      () => true,
+      () => false,
+    );
+  },
+  async cursor() {
+    const g = parseShellNumbers(await run("xdotool", ["getmouselocation", "--shell"]).catch(() => ""));
+    return g.X !== undefined && g.Y !== undefined ? [g.X, g.Y] : undefined;
   },
   async click(x, y, button, double) {
     await run("xdotool", [

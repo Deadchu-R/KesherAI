@@ -135,8 +135,10 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
      tools/design/scenarios/remote-monitors.json (not rendered yet).
    - ✅ PC bar "📱 Controlled from the phone · Disconnect", always on top on the controlled monitor, out of the pictures.
    - ⬜ Real-device check on Roee's PC + phone: 2+ monitors, a monitor left of the main one, 150 % + 100 % mix.
-   - ⬜ Trackpad mode (relative cursor, default in the research) next to direct touch; pinch-zoom with inverse mapping.
-   - ⬜ "Pull the focused window here", follow-the-cursor switching, virtual display when monitors are off.
+   - ✅ Remote control as a chat surface: `remote_control_status` tool -> card (state, monitors) + panel = the Remote page (monitor picker, live picture, taps/trackpad, keys), `remote-control` in surfaces.ts (RemoteSurface.tsx, remote-surface.ts, core/remote-control-tool.ts).
+   - ✅ Trackpad mode (relative cursor, drag = move, tap = click, two-finger scroll) next to direct touch, toggle kept per device (localStorage); pinch-zoom with inverse mapping of taps (RemoteViewer.tsx + remote-view.ts, tested).
+   - ✅ "Pull the focused window here" (button under the picker; `POST /api/remote-desktop/pull-window`, Windows/Linux/macOS backends, window centred on the monitor, maximized stays maximized) and follow-the-cursor monitor switching (toggle, off by default, kept per device; `GET /api/remote-desktop/cursor`, Windows/Linux). Pure logic tested (displayAt, placeWindow, followMonitor); not tried on the real PC.
+   - ⬜ Virtual display when monitors are off.
    - ⬜ Native capture + hardware H.264 over WebRTC (Rust napi-rs addon; research L task) when JPEG pictures are too slow.
    - ⬜ Remote control as a chat surface (every page inside the chat).
 0c. **Approvals from a watch** (Wear OS, was far future): approve / deny / run from the watch.

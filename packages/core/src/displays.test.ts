@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { pictureToDesktop, topologyKey, type DisplayInfo } from "./displays.js";
+import { displayAt, pictureToDesktop, placeWindow, topologyKey, type DisplayInfo } from "./displays.js";
 
 test("pictureToDesktop: a share of the picture to the monitor, kept inside it", () => {
   const left = { x: -1920, y: 240, width: 1920, height: 1200 };
@@ -16,4 +16,26 @@ test("topologyKey: the same for the same monitors, new when one changes", () => 
   assert.equal(topologyKey([d]), topologyKey([{ ...d }]));
   assert.notEqual(topologyKey([d]), topologyKey([{ ...d, scaleFactor: 1 }]));
   assert.notEqual(topologyKey([d]), topologyKey([]));
+});
+
+const two: DisplayInfo[] = [
+  { id: "2", index: 1, label: "left", bounds: { x: -1920, y: 240, width: 1920, height: 1200 }, input: { x: -1920, y: 240, width: 1920, height: 1200 }, scaleFactor: 1, primary: false },
+  { id: "1", index: 2, label: "main", bounds: { x: 0, y: 0, width: 1707, height: 960 }, input: { x: 0, y: 0, width: 2560, height: 1440 }, scaleFactor: 1.5, primary: true },
+];
+
+test("displayAt: the monitor under a point (negative offsets, edges, between monitors)", () => {
+  assert.equal(displayAt(two, -1, 500)?.id, "2");
+  assert.equal(displayAt(two, 0, 500)?.id, "1");
+  assert.equal(displayAt(two, 2559, 1439)?.id, "1");
+  assert.equal(displayAt(two, 2560, 10), undefined, "past the right edge");
+  assert.equal(displayAt(two, -100, 100), undefined, "above the left monitor, which starts lower");
+});
+
+test("placeWindow: centred on the monitor, never bigger than it, left alone when already there", () => {
+  const main = two[1]!.input;
+  assert.deepEqual(placeWindow({ x: -1500, y: 400, width: 800, height: 600 }, main), { x: 880, y: 420, width: 800, height: 600 });
+  assert.deepEqual(placeWindow({ x: -3000, y: 0, width: 4000, height: 3000 }, main), { x: 0, y: 0, width: 2560, height: 1440 }, "too big: shrunk to the monitor");
+  assert.equal(placeWindow({ x: 100, y: 100, width: 800, height: 600 }, main), undefined, "already on it");
+  assert.equal(placeWindow({ x: -300, y: 100, width: 800, height: 600 }, main), undefined, "its middle is on it: leave it");
+  assert.deepEqual(placeWindow({ x: -1920, y: 240, width: 1920, height: 1200 }, main, true), { ...main }, "maximized: the whole monitor");
 });

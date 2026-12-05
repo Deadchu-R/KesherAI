@@ -14,6 +14,7 @@ import { wordFromResult } from "./word-file";
 import { ENGINE_TITLE, objectAskMessage, sceneFromResult } from "./scene-surface";
 import { fromAssets } from "./media-surface";
 import { controlFromResult } from "./control-surface";
+import { remoteFromResult } from "./remote-surface";
 import { pageFromResult } from "./page-surface";
 import { flightsFromResult } from "./flights-surface";
 import { staysFromResult } from "./stays-surface";
@@ -80,6 +81,7 @@ export const READERS: Readonly<Record<string, SurfaceReader>> = {
   video: { fromResult: fromAssets("video", /^(generate_video|animate_picture)$/) },
   sound: { fromResult: fromAssets("audio", /^(make_music|make_sound|speak_text)$/) },
   control: { fromResult: (tool, ok) => controlFromResult(tool, ok) },
+  "remote-control": { fromResult: (tool, ok, _output, extra) => remoteFromResult(tool, ok, extra) },
   word: { fromResult: (tool, ok, output) => wordFromResult(tool, ok, output) },
   page: { fromResult: (tool, ok, output) => pageFromResult(tool, ok, output) },
   flights: { fromResult: (tool, ok, _output, extra) => flightsFromResult(tool, ok, extra) },

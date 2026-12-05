@@ -274,6 +274,24 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
       return reply.code(403).send({ error: (err as Error).message });
     }
   });
+  // "Pull the focused window here": the window in front on the computer comes to the monitor the phone shows.
+  app.post<{ Body: { s?: string; d?: string } }>("/api/remote-desktop/pull-window", { bodyLimit: 1024 }, async (req, reply) => {
+    const d = req.body?.d;
+    if (typeof d !== "string" || !/^[\w.-]{1,40}$/.test(d) || d === "all") return reply.code(400).send({ error: "Unknown monitor." });
+    try {
+      return { result: await rd.pullWindow(String(req.body?.s ?? ""), d) };
+    } catch (err) {
+      return reply.code(403).send({ error: (err as Error).message });
+    }
+  });
+  // Follow the cursor: which monitor the mouse is on now (the phone switches its picture to it while the option is on).
+  app.get<{ Querystring: { s?: string } }>("/api/remote-desktop/cursor", async (req, reply) => {
+    try {
+      return reply.header("cache-control", "no-store").send({ display: (await rd.cursorDisplay(String(req.query.s ?? ""))) ?? null });
+    } catch (err) {
+      return reply.code(403).send({ error: (err as Error).message });
+    }
+  });
   /** FFmpeg and the encoder for the live H.264 stream, found once (undefined: no FFmpeg here, the viewer gets JPEG). */
   let setup: Promise<{ ff: string; enc: VideoEncoder } | undefined> | undefined;
   const videoSetup = () =>
