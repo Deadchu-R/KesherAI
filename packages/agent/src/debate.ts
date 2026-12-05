@@ -10,6 +10,7 @@
  *    evidence only helps when it is a different model or has a tool; here it is another model when the user picks one).
  * The answer is held back until the critic is done, so a chat with this on shows the final answer, not the first draft.
  */
+import type { AgentMessage } from "@kesher/shared";
 import type { ModelTurn } from "./session.js";
 
 /** The settings of one debate wrapper. */
@@ -25,9 +26,10 @@ export interface DebateOptions {
   /**
    * Stage 2: facts the critic should weigh, found without a model (e.g. {@link quoteEvidence} against the files the
    * answer relied on, or the output of a test run). Called with the answer; a thrown error or an empty string means
-   * no evidence. The text is cut to 1,500 characters before it reaches the critic.
+   * no evidence. The text is cut to 1,500 characters before it reaches the critic. The second argument is the
+   * conversation so far (see {@link toolOutputSources} for the texts the answer relied on).
    */
-  evidence?: (answer: string) => string | Promise<string>;
+  evidence?: (answer: string, messages: readonly AgentMessage[]) => string | Promise<string>;
   /**
    * Called once a turn's answer has been shown, when the critic really checked it (not when the debate was off, the
    * turn ended in tool calls, or the budget ran out first). `revised` says whether the critic's findings changed the answer.
@@ -82,6 +84,29 @@ export function quoteEvidence(answer: string, sources: readonly string[]): strin
     if (!haystack.some((h) => h.includes(norm(q))) && !missing.includes(q)) missing.push(q);
   }
   return missing.slice(0, 5).map((q) => `Quote not found in the sources: "${q.slice(0, 120)}"`).join("\n");
+}
+
+/**
+ * The texts an answer could have relied on: what the tools returned in this conversation (a file read, a search
+ * result), the full output when the model was shown a shortened one. The newest come first and the total is capped,
+ * so a long chat does not make the quote check slow.
+ *
+ * @param messages - The conversation so far.
+ * @param maxChars - Most characters kept in all (default 200,000).
+ * @returns One text per tool result, newest first.
+ */
+export function toolOutputSources(messages: readonly AgentMessage[], maxChars = 200_000): string[] {
+  const out: string[] = [];
+  let left = maxChars;
+  for (let i = messages.length - 1; i >= 0 && left > 0; i--) {
+    const m = messages[i]!;
+    if (m.role !== "tool") continue;
+    const text = (m.original ?? m.content).slice(0, left);
+    if (!text) continue;
+    out.push(text);
+    left -= text.length;
+  }
+  return out;
 }
 
 /** What the critic decided. */
@@ -148,7 +173,7 @@ export function debateTurn(worker: ModelTurn, opts: DebateOptions, enabled: () =
     // The worker's first answer is held back; a turn that ends in tool calls is handed on as it is.
     let out = await worker({ ...request, messages }, signal, () => undefined);
     for (let round = 0; round < maxRevisions && budget > 100 && !out.toolCalls.length && out.text.trim(); round++) {
-      const facts = opts.evidence ? await (async () => opts.evidence!(out.text))().catch(() => "") : "";
+      const facts = opts.evidence ? await (async () => opts.evidence!(out.text, messages))().catch(() => "") : "";
       const evidence = facts.trim() ? `\n\nEvidence found without a model (trust it over the answer):\n${facts.trim().slice(0, 1500)}` : "";
       const verdict = parseVerdict(await ask(opts.critic, CRITIC_SYSTEM, `Request:\n${question}\n\nAnswer:\n${out.text}${evidence}`).catch(() => "OK"));
       checked = true;

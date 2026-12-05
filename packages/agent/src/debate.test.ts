@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { debateTurn, modelFamily, parseVerdict, pickCriticModel, quoteEvidence } from "./debate.js";
+import { debateTurn, modelFamily, parseVerdict, pickCriticModel, quoteEvidence, toolOutputSources } from "./debate.js";
 import type { ModelTurn } from "./session.js";
 
 /** A scripted model: answers in order and remembers what it was asked. */
@@ -109,4 +109,26 @@ test("onChecked: tells once the critic really checked, and whether it changed th
   // Off: nothing was checked, nothing is reported.
   await run(debateTurn(script(["x"]).model, { planner: script([]).model, critic: script([]).model, onChecked: (i) => seen.push(i) }, () => false));
   assert.equal(seen.length, 2);
+});
+
+test("toolOutputSources: tool results newest first, the full output of a shortened one, capped", () => {
+  const msgs = [
+    { role: "user" as const, content: "q" },
+    { role: "tool" as const, content: "short a", original: "the full text of a" },
+    { role: "assistant" as const, content: "ignored" },
+    { role: "tool" as const, content: "b result" },
+  ];
+  assert.deepEqual(toolOutputSources(msgs), ["b result", "the full text of a"]);
+  assert.deepEqual(toolOutputSources(msgs, 10), ["b result", "th"]);
+});
+
+test("evidence gets the conversation, so a quote no tool returned reaches the critic", async () => {
+  const seen: string[] = [];
+  const critic = script(["OK"]);
+  const req = { messages: [{ role: "tool" as const, content: "The release notes say the cache is cleared nightly." }, { role: "user" as const, content: "what do the notes say?" }], tools: [] };
+  const t = debateTurn(script(['It says "the cache is cleared nightly" and "all drives are encrypted by default".']).model, { planner: script(["plan"]).model, critic: critic.model, evidence: (a, m) => { const e = quoteEvidence(a, toolOutputSources(m)); seen.push(e); return e; } }, () => true);
+  await t(req, new AbortController().signal, () => undefined);
+  assert.match(seen[0]!, /all drives are encrypted by default/);
+  assert.doesNotMatch(seen[0]!, /cache is cleared/);
+  assert.match(critic.asked[0]!, /Quote not found in the sources/);
 });
