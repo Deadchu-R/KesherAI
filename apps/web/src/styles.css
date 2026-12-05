@@ -4693,6 +4693,8 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .claude-quota { overflow-wrap: anywhere; }
 .tinbox-claude select, .tinbox-claude input { max-width: 100%; min-width: 0; }
 .tinbox-st { display: inline-block; padding: 2px 9px; border-radius: calc(999px * var(--r-scale, 1)); font-size: 12px; background: var(--panel-2); color: var(--text-2); }
+.tinbox-st-link { text-decoration: none; max-width: 100%; overflow-wrap: anywhere; min-height: 24px; }
+.tinbox-st-link:hover { filter: brightness(1.15); }
 .tinbox-st.run { color: var(--accent); }
 .tinbox-st.ask { color: var(--warn); }
 .tinbox-st.good { color: var(--good); }

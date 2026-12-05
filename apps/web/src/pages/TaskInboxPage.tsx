@@ -30,6 +30,7 @@ import { startPolling } from "../poll";
 import { RunWidget, useTaskRuns } from "./RunsPage";
 import { FailureChip, SIDE_TEXT, WhyTasksFail } from "../FailureViews";
 import type { RunView } from "@kesher/shared";
+import { statusPillHref } from "../task-status-link";
 import { clipboardWrite } from "../clipboard";
 import { RefreshNow } from "../RefreshNow";
 import { ProviderUsage } from "../ProviderUsage";
@@ -636,7 +637,7 @@ function QueueRow({ t, run, state, act, busy, onAssigned, busyRun, clearBusy }: 
         <RunWidget run={run} />
       </div>
       <span><span className={`tinbox-ex ${ex.cls}`}>{ex.text}{t.executor === "auto" && <span className="tinbox-auto" title={L("המתזמן בחר", "Picked by the dispatcher")}>{L("אוטו", "auto")}</span>}</span>{modelProp(t, state).model ? <ModelPick id={t.id} label={t.model ?? null} model={modelProp(t, state).model!} onDone={onAssigned} /> : modelLine(t) && <span className="small muted tinbox-model" dir="ltr" title={t.modelFallback}>{modelLine(t)}</span>}</span>
-      <span><span className={`tinbox-st ${st.cls}`}>{st.text}</span></span>
+      <span><a className={`tinbox-st tinbox-st-link ${st.cls}`} href={statusPillHref(t.id, run?.id)} title={run ? L("פתח את הריצה", "Open the run") : L("פתח את המשימה", "Open the task")}>{st.text}</a></span>
       <span className="tinbox-branch small muted" dir="ltr" title={t.branch}>{t.branch}</span>
       <span className="row tinbox-actions">
         {(t.status === "running" || t.status === "needs-approval") && t.runBy !== "gemini" && <button type="button" className="danger" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/stop`)}>■ {L("עצור", "Stop")}</button>}

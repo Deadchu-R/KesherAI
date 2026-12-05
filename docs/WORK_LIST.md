@@ -1016,7 +1016,7 @@ KesherAI is for every user. Whatever is faster on another platform goes in, chos
   - ✅ Runs stay out of the chat list; Runs page; "Open run" on the task card (c0676ff, 29.11). ✅ "Continue as a chat" (`routes/runs.ts` POST /api/runs/:id/continue, button in `apps/web/src/pages/RunsPage.tsx`). ✅ Retention: finished runs older than 30 days get `archivedAt` (`RUN_ARCHIVE_DAYS`, `packages/core/src/runs.ts`).
   - ⬜ [S] Raw run logs: delete the log of an archived run, keep the summary line (check `archiveOldRuns` in `packages/core/src/runs.ts`, then add the delete + a test in `runs.test.ts`).
   - ⬜ [M] Model attempts nested in one Run: the Runs list shows one row per task with its attempts inside (`packages/shared/src/runs.ts` group by task id from the `ocgo-<id>-<attempt>` name; `RunsPage.tsx` expand row).
-  - ⬜ [S] Phone: one status pill per task, tap → the run view (`apps/web/src/pages/TaskInboxPage.tsx`, reuse `pill` classes; 390 px check).
+  - ✅ [S] (05.12 night) Phone: the status pill of each task is a link to its run view (else the task page): `task-status-link.ts` (tested), `TaskInboxPage.tsx` QueueRow, `.tinbox-st-link` in styles.css (wraps, no overflow at 390 px by design; not checked on a screen).
 - r-20261126-07 (what to make faster first):
   - ✅ 1 idle unload of the local model (20 min). ✅ 2 lazy-load heavy pages (−26% first bundle, 0.6.486). ✅ 3 napi-rs: not needed.
   - ⬜ [S] 4 Electron main window: `show: false` + `once("ready-to-show", show)` with a 3 s fallback timer (`apps/desktop/src/main.ts` near line 426, not yet done; only the overlay windows do it); then defer the background intervals (main.ts ~178, 320, 992) until after the first paint.
