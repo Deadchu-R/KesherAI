@@ -73,6 +73,8 @@ function Meter({ label, used, total, note }: { label: string; used: number; tota
 export function HealthPage() {
   const [data, setData] = useState<{ reading: Reading; items: Item[]; live?: Live; shutdown?: Shutdown; heavy?: Heavy; running?: HealthSnapshot["running"]; disk?: HealthSnapshot["disk"] } | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Why the reading could not be loaded: shown in the page (with a retry), not as a passing toast. */
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [advice, setAdvice] = useState<string | null>(null);
   const [thinking, setThinking] = useState(false);
   const [reporting, setReporting] = useState(false);
@@ -84,7 +86,7 @@ export function HealthPage() {
   const load = (fresh = false) => {
     setBusy(true);
     void api<{ reading: Reading; items: Item[]; live?: Live }>(`/api/pc-health?lang=${getLocale()}${fresh ? "&fresh=1" : ""}`)
-      .then(setData, (e: Error) => toast(e.message))
+      .then((d) => { setLoadError(null); setData(d); }, (e: Error) => setLoadError(e.message || "Error"))
       .finally(() => setBusy(false));
     void api<typeof faults>("/api/faults").then(setFaults, () => undefined);
     // In the phone app: the phone's own health too (Android's APIs, through the app).
@@ -155,7 +157,17 @@ export function HealthPage() {
           <button type="button" role="tab" aria-selected={tab === "storage"} className={tab === "storage" ? "on" : ""} onClick={() => setTab("storage")}>{L("אחסון ותוכנות", "Storage and programs")}</button>
         </nav>
       )}
-      {device === "pc" && tab === "overview" && !data && <p className="muted">{L("בודק את המחשב…", "Checking the computer…")}</p>}
+      {device === "pc" && loadError && (
+        <section className="card" role="alert">
+          <strong dir="auto">{L("לא הצלחתי לקרוא את בריאות המחשב", "Could not read the PC's health")}</strong>
+          <p className="muted small" dir="auto">{loadError}</p>
+          <button type="button" disabled={busy} onClick={() => load(true)}>{L("נסה שוב", "Try again")}</button>
+        </section>
+      )}
+      {device === "pc" && !!(data as { unavailable?: string[] } | null)?.unavailable?.length && (
+        <p className="muted small" role="status" dir="auto">{L("חלק מהנתונים לא זמינים כרגע (", "Some parts are not available right now (")}{(data as { unavailable?: string[] }).unavailable!.join(", ")}{L("); השאר מוצג.", "); the rest is shown.")}</p>
+      )}
+      {device === "pc" && tab === "overview" && !data && !loadError && <p className="muted">{L("בודק את המחשב…", "Checking the computer…")}</p>}
       {/* At a glance first (built for the phone): temperatures, memory, every drive, models loaded, what runs now. */}
       {device === "pc" && tab === "overview" && data && <HealthGlance data={data} onFix={() => setFixing(true)} />}
       {/* What's big on the system drive, and what grew fast (big-folders.ts on the PC). */}

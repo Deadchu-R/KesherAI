@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { readFile, statfs, writeFile } from "node:fs/promises";
+import { statfs } from "node:fs/promises";
 import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
@@ -14,6 +14,7 @@ import { healthDigest, healthItems, healthPrompt, readHealth, type HealthReading
 import { runHeavy } from "../heavy-jobs.js";
 import { growingFast, scanRoots, shouldWarnLowDisk, wholeDriveRoots, type BigFoldersScan, type ScanProgress } from "../big-folders.js";
 import { freeDrop, pushFree, readSystemDisk, type FreePoint, type SystemDisk } from "../disk-system.js";
+import { isRecord, readJsonOr, writeJsonAtomic } from "../safe-json.js";
 import { fixActions, liveUse, parseGpuApps, processParent, runFixes, type FixContext } from "../pc-fix.js";
 
 /** What runs on the PC now, for the health screen (the phone shows it): counts, and the running tasks' titles. */
@@ -61,12 +62,12 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
   const toldFile = join(s.paths.root, "pc-health-told.json");
   const check = async () => {
     try {
-      const told = JSON.parse(await readFile(toldFile, "utf8").catch(() => "null")) as { at: number; titles: string[] } | null;
+      const told = await readJsonOr<{ at: number; titles: string[] } | null>(toldFile, null, (v): v is { at: number; titles: string[] } => isRecord(v) && typeof v.at === "number" && Array.isArray(v.titles));
       const r = await read(true);
       const note = healthDigest(healthItems(r, false), told ?? undefined);
       if (!note) return;
       await s.notifier.send({ title: note.title, body: note.body, path: "#/health", tags: ["computer"] });
-      await writeFile(toldFile, JSON.stringify({ at: Date.now(), titles: note.titles }), "utf8");
+      await writeJsonAtomic(toldFile, { at: Date.now(), titles: note.titles });
     } catch {
       /* the next check tries again */
     }
@@ -80,7 +81,14 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
   let scans: { last?: BigFoldersScan; prev?: BigFoldersScan; system?: SystemDisk } | undefined;
   let scanning: Promise<void> | undefined;
   let progress: (ScanProgress & { startedAt: string }) | undefined;
-  const loadScans = async () => (scans ??= (JSON.parse(await readFile(scanFile, "utf8").catch(() => "{}")) as { last?: BigFoldersScan; prev?: BigFoldersScan; system?: SystemDisk }));
+  // A missing, empty or cut-off file (the drive was full when it was written) counts as "no scan yet".
+  // A scan of another shape (an older version's) is dropped as well: the next scan writes a good one.
+  const isScan = (v: unknown): v is BigFoldersScan => isRecord(v) && typeof v.at === "string" && Number.isFinite(Date.parse(v.at)) && Array.isArray(v.roots);
+  const loadScans = async () => {
+    if (scans) return scans;
+    const raw = await readJsonOr<Record<string, unknown>>(scanFile, {}, isRecord);
+    return (scans = { ...(isScan(raw.last) ? { last: raw.last } : {}), ...(isScan(raw.prev) ? { prev: raw.prev } : {}), ...(isRecord(raw.system) ? { system: raw.system as unknown as SystemDisk } : {}) });
+  };
   const scanDisk = (): Promise<void> =>
     (scanning ??= (async () => {
       const had = await loadScans();
@@ -90,7 +98,7 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
       const cur = await runHeavy({ kind: "bigFolders", roots, ...(process.platform === "win32" ? { maxMs: 600_000 } : {}) }, { onProgress: (p) => (progress = { ...(p as ScanProgress), startedAt }) }); // low-priority child process (heavy-jobs.ts)
       const system = await readSystemDisk().catch(() => undefined);
       scans = { last: cur, ...(had.last ? { prev: had.last } : {}), ...((system ?? had.system) ? { system: (system ?? had.system)! } : {}) };
-      await writeFile(scanFile, JSON.stringify(scans), "utf8");
+      await writeJsonAtomic(scanFile, scans);
     })()
       .catch(() => undefined)
       .finally(() => {
@@ -114,13 +122,13 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
   // Free space of the system drive every 10 minutes, 48 hours back (survives a restart): "C: dropped X GB since HH:MM".
   const freeFile = join(s.paths.root, "disk-free-history.json");
   let freeHistory: FreePoint[] | undefined;
-  const loadFree = async () => (freeHistory ??= (JSON.parse(await readFile(freeFile, "utf8").catch(() => "[]")) as FreePoint[]).filter((p) => Number.isFinite(p?.at) && Number.isFinite(p?.free)));
+  const loadFree = async () => (freeHistory ??= (await readJsonOr<FreePoint[]>(freeFile, [], Array.isArray)).filter((p) => Number.isFinite(p?.at) && Number.isFinite(p?.free)));
   const sampleFree = async () => {
     try {
       const st = await statfs(process.platform === "win32" ? `${process.env.SystemDrive ?? "C:"}\\` : "/");
       const was = await loadFree();
       freeHistory = pushFree(was, { at: Date.now(), free: st.bavail * st.bsize });
-      if (freeHistory !== was) await writeFile(freeFile, JSON.stringify(freeHistory), "utf8");
+      if (freeHistory !== was) await writeJsonAtomic(freeFile, freeHistory);
     } catch {
       /* the next sample tries again */
     }
@@ -157,13 +165,41 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
       execFile("nvidia-smi", ["--query-compute-apps=pid,process_name,used_memory", "--format=csv,noheader,nounits"], { windowsHide: true, timeout: 8000 }, (err, out) => done(err ? [] : parseGpuApps(String(out)))),
     );
 
-  app.get<{ Querystring: { lang?: string; fresh?: string } }>("/api/pc-health", async (req) => {
-    const r = await read(req.query.fresh === "1");
+  app.get<{ Querystring: { lang?: string; fresh?: string } }>("/api/pc-health", async (req, reply) => {
+    // The reading itself is the page's core: when it fails the page gets a readable reason (and the fault log the stack).
+    let r: HealthReading;
+    try {
+      r = await read(req.query.fresh === "1");
+      JSON.stringify(r);
+    } catch (err) {
+      s.faults.add({ kind: "server", where: "GET /api/pc-health (reading)", message: `${(err as Error).message}\n${((err as Error).stack ?? "").split("\n").slice(1, 7).join("\n")}`.trim() });
+      last = undefined;
+      return reply.code(503).send({ error: `The computer could not be read: ${(err as Error).message}` });
+    }
+    // Each part stands alone: one that fails (an exception, or a value JSON cannot carry) is left out and named in
+    // `unavailable`, with its stack in the fault log, and the rest of the page still shows.
+    const unavailable: string[] = [];
+    const part = async <T,>(name: string, make: () => T | Promise<T>): Promise<T | undefined> => {
+      try {
+        const v = await make();
+        JSON.stringify(v); // a BigInt or a cycle would otherwise fail the whole answer later, in the serializer
+        return v;
+      } catch (err) {
+        unavailable.push(name);
+        s.faults.add({ kind: "server", where: `GET /api/pc-health (${name})`, message: `${(err as Error).message}\n${((err as Error).stack ?? "").split("\n").slice(1, 7).join("\n")}`.trim() });
+        return undefined;
+      }
+    };
     // The loaded model and what is on the card are live (not part of the cached reading); the phone shows them too.
-    const live = liveUse(s.engine.status().modelPath, await gpuApps(), s.guard.ownPids());
-    // How the last run ended, and what the heavy-job gate runs and holds back (the phone sees both).
-    // What runs now (downloads, tasks, self-work): the phone's health screen and the chat's health card show it.
-    return { reading: r, items: healthItems(r, req.query.lang === "he"), live, shutdown: await readShutdownInfo(s.paths.root), heavy: heavyGate.status(), running: await runningNow(s), disk: await diskView() };
+    const live = await part("live", async () => liveUse(s.engine.status().modelPath, await gpuApps(), s.guard.ownPids()));
+    const items = (await part("items", () => healthItems(r, req.query.lang === "he"))) ?? [];
+    // How the last run ended, what the heavy-job gate runs and holds back, and what runs now (downloads, tasks,
+    // self-work) are shown by the phone's health screen and the chat's health card too.
+    const shutdown = await part("shutdown", () => readShutdownInfo(s.paths.root));
+    const heavy = await part("heavy", () => heavyGate.status());
+    const running = await part("running", () => runningNow(s));
+    const disk = await part("disk", () => diskView());
+    return { reading: r, items, live, shutdown, heavy, running, disk, ...(unavailable.length ? { unavailable } : {}) };
   });
   /** "What's big on C": the last scan and "growing fast"; POST starts a new scan (answers at once, scans in the background). */
   app.get("/api/pc-health/disk", async () => diskView());

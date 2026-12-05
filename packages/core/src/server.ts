@@ -1322,12 +1322,12 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
 
   // 25 MB for a request (model APIs with pictures); the few routes that take more say so themselves.
   const app = Fastify({ logger: options.logger ?? false, bodyLimit: 25 * 1024 * 1024 });
-  // Server errors go into the fault log (the route and the message; never the request's body).
+  // Server errors go into the fault log (the route, the message and the top of the stack; never the request's body).
   app.addHook("onError", async (req, _reply, err) => {
     // Only real failures: an answer like "not set up yet" (a 4xx the page explains) is not a fault (audit 2026-11:
     // a Unity project without the Bridge package filled the log).
     if ((err.statusCode ?? 500) < 500) return;
-    services.faults.add({ kind: "server", where: `${req.method} ${req.routeOptions?.url ?? req.url.split("?")[0]}`, message: err.message });
+    services.faults.add({ kind: "server", where: `${req.method} ${req.routeOptions?.url ?? req.url.split("?")[0]}`, message: `${err.message}\n${(err.stack ?? "").split("\n").slice(1, 7).join("\n")}`.trim() });
   });
   injectRef.app = app;
   // Cross-origin access: the model API (/v1) for web apps of any origin (they need an access key);
