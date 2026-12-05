@@ -8,5 +8,8 @@ import { choosePath, cleanTailscaleDirect, directUrls, hubUsable, PATH_LABELS, T
 
 import { addAttempt, attemptLines, CHECK_LABELS, cleanAttempts, connectChecks, connectTailscale, diagnoseConnection, shouldAutoTailscale } from "../../packages/shared/src/connect-why.ts";
 
+import { parseServerLink, serverFromDeepLink, serverLinkText } from "../../packages/shared/src/server-link.ts";
+
 (globalThis as unknown as { kesherPath: unknown }).kesherPath = { choosePath, cleanTailscaleDirect, directUrls, hubUsable, PATH_LABELS, TAILSCALE_HINT };
+(globalThis as unknown as { kesherLink: unknown }).kesherLink = { parseServerLink, serverFromDeepLink, serverLinkText };
 (globalThis as unknown as { kesherWhy: unknown }).kesherWhy = { addAttempt, attemptLines, CHECK_LABELS, cleanAttempts, connectChecks, connectTailscale, diagnoseConnection, shouldAutoTailscale };

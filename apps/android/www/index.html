@@ -613,17 +613,65 @@
     try {
       const u = new URL(link);
       if (u.protocol !== "kesherai:") return null;
-      const server = u.searchParams.get("server");
-      // `ts`: the computer's tailnet-only HTTPS address, kept by rememberComputer for the direct path.
+      // Checked by the shared parser (packages/shared server-link.ts): https, or http only on a private network, no
+      // user name in the address, no look-alike host. Without the parser (not bundled) nothing is followed.
+      const r = globalThis.kesherLink?.serverFromDeepLink(link);
+      if (!r?.ok) return null;
+      // `ts`: the computer's tailnet-only HTTPS address, kept by rememberComputer for the direct path. Returned, not
+      // saved: it is applied only once the person has accepted this link.
       const ts = u.searchParams.get("ts");
-      if (ts && globalThis.kesherPath?.cleanTailscaleDirect({ url: ts })) sessionStorage.setItem("kesherai-pending-ts", ts);
-      return server && /^https?:\/\//.test(server) ? server : null;
+      return { server: r.server, host: r.host, ts: ts && globalThis.kesherPath?.cleanTailscaleDirect({ url: ts }) ? ts : "" };
     } catch { return null; }
+  }
+  /** Connects to a checked deep-link server and keeps its `ts` address for the direct path. */
+  function connectDeepLink(d) {
+    if (d.ts) sessionStorage.setItem("kesherai-pending-ts", d.ts);
+    $("url").value = d.server;
+    connect(d.server);
+  }
+  /**
+   * A link opened by ANOTHER app (any app on the phone can send one) is never followed by itself: a card shows the
+   * host and only "Connect" switches. Text through textContent; the host wraps inside the box.
+   */
+  function askToConnect(d) {
+    const he = lang === "he";
+    const t = (k) => globalThis.kesherLink.serverLinkText(k, he, d.host);
+    document.getElementById("serverLinkCard")?.remove();
+    const veil = document.createElement("div");
+    veil.id = "serverLinkCard";
+    veil.setAttribute("role", "alertdialog");
+    veil.setAttribute("aria-modal", "true");
+    veil.dir = he ? "rtl" : "ltr";
+    veil.style.cssText = "position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;background:rgba(0,0,0,.6)";
+    const box = document.createElement("div");
+    box.style.cssText = "box-sizing:border-box;width:100%;max-width:420px;max-height:100%;overflow:auto;padding:20px;border-radius:14px;background:#1b1b1f;color:#fff;font:15px/1.5 system-ui,sans-serif;overflow-wrap:anywhere";
+    const h = document.createElement("h2");
+    h.textContent = t("title");
+    h.style.cssText = "margin:0 0 8px;font-size:18px";
+    const p = document.createElement("p");
+    p.textContent = t("body");
+    p.style.cssText = "margin:0 0 16px";
+    const row = document.createElement("div");
+    row.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end";
+    const btn = (label, tap) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = label;
+      b.style.cssText = "min-height:44px;padding:0 16px;border-radius:10px;border:1px solid currentColor;background:transparent;color:inherit;font:inherit";
+      b.onclick = tap;
+      return b;
+    };
+    const no = btn(t("cancel"), () => veil.remove());
+    row.append(no, btn(t("connect"), () => { veil.remove(); connectDeepLink(d); }));
+    box.append(h, p, row);
+    veil.append(box);
+    document.body.append(veil);
+    no.focus();
   }
   const App = window.Capacitor?.Plugins?.App;
   App?.addListener("appUrlOpen", (e) => {
-    const server = fromDeepLink(e.url);
-    if (server) { $("url").value = server; connect(server); }
+    const d = fromDeepLink(e.url);
+    if (d && globalThis.kesherLink) askToConnect(d);
   });
   // ---------- Scan the QR code from Settings → Phone on the computer ----------
   const Scanner = window.Capacitor?.Plugins?.BarcodeScanner;
@@ -647,10 +695,13 @@
       const { barcodes } = await Scanner.scan({ formats: ["QR_CODE"] });
       const value = barcodes?.[0]?.rawValue ?? "";
       if (!value) return;
-      const server = fromDeepLink(value) || (/^https?:\/\/.+token=/.test(value) ? value : null);
-      if (!server) { $("status").textContent = tr.notKesher[lang]; $("status").className = "error"; return; }
-      $("url").value = server;
-      connect(server);
+      // Scanning is the person's own act (the camera is pointed at the code), so it connects at once, but a code
+      // goes through the same checks (https or a private network, no user name, no look-alike host).
+      const d = fromDeepLink(value);
+      const plain = !d && /^https?:\/\/.+token=/.test(value) ? globalThis.kesherLink?.parseServerLink(value) : null;
+      if (d) connectDeepLink(d);
+      else if (plain?.ok) { $("url").value = plain.server; connect(plain.server); }
+      else { $("status").textContent = tr.notKesher[lang]; $("status").className = "error"; return; }
     } catch (e) {
       const msg = e?.message || String(e);
       if (!/cancel/i.test(msg)) { $("status").textContent = tr.scanFailed[lang] + msg; $("status").className = "error"; }

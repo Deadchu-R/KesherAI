@@ -24,6 +24,7 @@ import { refocusAfterDialogs } from "./ui/refocus";
 import { startKeyboardInset } from "./ui/keyboard-inset";
 import { recoverFromStale, watchVersion } from "./stale-shell";
 import { PageBoundary } from "./PageBoundary";
+import { confirmServerLink } from "./server-link-card";
 
 setLocale(getLocale());
 refocusAfterDialogs();
@@ -81,18 +82,15 @@ installSlideMenus();
 // (kesherai://connect?server=…) switches to that computer.
 type DeepLinkApp = { addListener(event: "appUrlOpen", cb: (e: { url: string }) => void): unknown };
 const androidApp = (window as unknown as { Capacitor?: { Plugins?: { App?: DeepLinkApp } } }).Capacitor?.Plugins?.App;
+// Any app on the phone can open such a link, so it is only followed after the person confirms the host on a card
+// (server-link-card.ts), and only for https or a private-network address (packages/shared server-link.ts).
 androidApp?.addListener("appUrlOpen", ({ url }) => {
-  try {
-    const server = new URL(url).searchParams.get("server");
-    if (server && /^https?:\/\//.test(server)) {
-      try {
-        localStorage.setItem("kesherai-server", server);
-      } catch {
-        // the saved link is only a convenience
-      }
-      location.href = server;
+  confirmServerLink(url, (server) => {
+    try {
+      localStorage.setItem("kesherai-server", server);
+    } catch {
+      // the saved link is only a convenience
     }
-  } catch {
-    // not a KesherAI link
-  }
+    location.href = server;
+  });
 });
