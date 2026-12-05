@@ -748,6 +748,7 @@ Order (from the deep research c-20261121-38, RESEARCH_LOG 2026-11-21; S first):
 Every area below is its own `## Backlog:` section (one line per feature; ✅ = already in the code, with where).
 
 ## Backlog: Chat and UI
+- ⬜ [S] (Roee 2026-12-05) Minimize for the "agent working on the PC" overlay (green bar / label): it hides important parts of the screen. Button to shrink it to a small dot/icon in the corner, optional auto-minimize (mouse near it or after N s, setting), choice remembered, expands by itself for a waiting approval; also on phone/remote and as a chat surface; he/en; no text escaping its box (390/1280); design board first.
 - ✅ Typed chat blocks: fold consecutive tool calls into one line ("7 steps"), like Claude's step list (in code: Activity.tsx ActivityGroup)
 - ✅ Live progress and preview of a media job inside the chat bubble (4fd5f94 ComfyUI socket steps, preview frames, Cancel; checked 2026-11-21)
 - ✅ Inline zero-token action buttons under a result (Import to Unity, Apply, 4 variations) (c7ae62b file chips) (ccacb66 4fd5f94)
