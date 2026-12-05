@@ -253,6 +253,12 @@ test("flight_prices: returns the surface data and a short summary", async () => 
   assert.match((await t.run({ to: "FCO", month: "2020-01" }, { signal: new AbortController().signal } as never)).output, /in the past/);
 });
 
+test("cleanFlightPricesQuery: shekels are the default second currency, USD alone only when asked", () => {
+  assert.equal(cleanFlightPricesQuery({ to: "ROM", month: "2027-03" }, "TLV", NOW).currency2, "ILS");
+  assert.equal(cleanFlightPricesQuery({ to: "ROM", month: "2027-03", currency2: "eur" }, "TLV", NOW).currency2, "EUR");
+  assert.equal(cleanFlightPricesQuery({ to: "ROM", month: "2027-03", currency2: "usd" }, "TLV", NOW).currency2, undefined);
+});
+
 test("cleanFlightPricesQuery: codes, months, hubs", () => {
   assert.deepEqual(cleanFlightPricesQuery({ to: "rom", month: "2027-03", return_month: "2027-04", currency2: "ils", hubs: ["ath", "ATH", "TLV"] }, "TLV", NOW), { from: "TLV", to: "ROM", month: "2027-03", returnMonth: "2027-04", currency2: "ILS", hubs: ["ATH"] });
   assert.throws(() => cleanFlightPricesQuery({ to: "ROM", month: "2027-03", return_month: "2027-02" }, "TLV", NOW), /before month/);

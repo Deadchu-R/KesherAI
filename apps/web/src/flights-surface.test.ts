@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   calendarPrices,
+  defaultCurrencyMode,
   cheapestDay,
   cheapestDirect,
   filterOptions,
@@ -226,4 +227,12 @@ test("grid: cheaper nearby pairs than the chosen one, cheapest first, with the s
   assert.deepEqual(cheaperNearby(g, 2), [{ depart: "2027-03-09", back: "2027-03-16", price: 440, saving: 160 }, { depart: "2027-03-09", back: "2027-03-17", price: 520, saving: 80 }]);
   assert.deepEqual(cheaperNearby({ ...g, chosen: undefined }), []);
   assert.deepEqual(cheaperNearby(g, 1, 1).length, 1);
+});
+
+test("defaultCurrencyMode: shekels first, another currency beside USD, USD alone without a rate", () => {
+  const rate = { rate: 3.6, date: "2026-11-27", stale: false };
+  assert.equal(defaultCurrencyMode({ currency: "ILS", ...rate }), "second");
+  assert.equal(defaultCurrencyMode({ currency: "EUR", ...rate }), "both");
+  assert.equal(defaultCurrencyMode(null), "usd");
+  assert.equal(defaultCurrencyMode(undefined), "usd");
 });

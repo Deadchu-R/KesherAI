@@ -137,11 +137,10 @@ export function cleanFlightPricesQuery(raw: Record<string, unknown>, origin: str
     if (r < m) throw new TravelError("bad-input", "return_month is before month.");
     q.returnMonth = r;
   }
-  if (raw.currency2) {
-    const c = String(raw.currency2).trim().toUpperCase().replace(/^NIS$/, "ILS");
-    if (!/^[A-Z]{3}$/.test(c)) throw new TravelError("bad-input", "currency2 must be a 3-letter currency code (ILS, EUR).");
-    if (c !== "USD") q.currency2 = c;
-  }
+  // Prices are shown in shekels unless another currency (or "USD" for dollars alone) is asked for.
+  const c = String(raw.currency2 || "ILS").trim().toUpperCase().replace(/^NIS$/, "ILS");
+  if (!/^[A-Z]{3}$/.test(c)) throw new TravelError("bad-input", "currency2 must be a 3-letter currency code (ILS, EUR).");
+  if (c !== "USD") q.currency2 = c;
   if (Array.isArray(raw.hubs)) {
     const hubs = [...new Set(raw.hubs.map((h) => code(h, "hubs")))].filter((h) => h !== from && h !== to);
     if (hubs.length > 3) throw new TravelError("bad-input", "At most 3 hubs.");
@@ -314,7 +313,7 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
           risk: "read",
           spec: {
             name: "flight_prices",
-            description: "USE THIS for \"when is it cheapest\", flexible dates, a whole month or a date grid (search only, no booking). Gives the month price calendar (cheapest price per departure day), and for a return trip the DATE GRID (rows = departure days, columns = return days, the cheapest round trip in each cell, from Travelpayouts), plus the cheapest ways to make the trip ranked: direct, one ticket with a connection, return ticket, two separate one-ways, and self-made connections through hub cities split by 0-3 days (separate tickets: always tell the user the risks). Give `month` (+ `return_month`) for a whole month, or `depart` + `return` (YYYY-MM-DD) for a grid of ± `spread_days` around those days. Prices in USD, plus currency2 (e.g. ILS) beside them. Needs the free Travelpayouts key. The user sees the calendar and the grid, and moves between months in them by themselves. For flights on exact dates use travel_search_flights instead.",
+            description: "USE THIS for \"when is it cheapest\", flexible dates, a whole month or a date grid (search only, no booking). Gives the month price calendar (cheapest price per departure day), and for a return trip the DATE GRID (rows = departure days, columns = return days, the cheapest round trip in each cell, from Travelpayouts), plus the cheapest ways to make the trip ranked: direct, one ticket with a connection, return ticket, two separate one-ways, and self-made connections through hub cities split by 0-3 days (separate tickets: always tell the user the risks). Give `month` (+ `return_month`) for a whole month, or `depart` + `return` (YYYY-MM-DD) for a grid of ± `spread_days` around those days. Prices in USD, plus shekels (ILS, the default) or currency2 beside them. Needs the free Travelpayouts key. The user sees the calendar and the grid, and moves between months in them by themselves. For flights on exact dates use travel_search_flights instead.",
             inputSchema: {
               type: "object",
               properties: {

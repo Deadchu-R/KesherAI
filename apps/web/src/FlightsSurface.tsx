@@ -4,6 +4,7 @@ import { closePanel, openSurface } from "./ArtifactPanel";
 import {
   OPTION_KINDS,
   calendarPrices,
+  defaultCurrencyMode,
   cheapestDay,
   cheapestDirect,
   filterOptions,
@@ -110,7 +111,7 @@ export function FlightsCard({ item }: SurfaceCardProps) {
   if (!d) return null;
   const low = cheapestDay(d.calendar.out);
   const direct = cheapestDirect(d.calendar.out);
-  const mode: CurrencyMode = d.second ? "both" : "usd";
+  const mode: CurrencyMode = defaultCurrencyMode(d.second);
   return (
     <button type="button" className="item-card fl-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("טיסות", "Flights")} ${d.from} ${d.to}`}>
       <span className="item-card-icon" aria-hidden="true">✈</span>
@@ -297,7 +298,7 @@ export function FlightsPanel({ item, full, onFull }: SurfacePanelProps) {
   const [view, setView] = useState<"calendar" | "grid">("calendar");
   const seen = useRef(new Map<string, FlightData>());
   const d = live ?? first;
-  const [mode, setMode] = useState<CurrencyMode>(d?.second ? "both" : "usd");
+  const [mode, setMode] = useState<CurrencyMode>(defaultCurrencyMode(d?.second));
   const [on, setOn] = useState<ReadonlySet<OptionKind>>(new Set());
   const [day, setDay] = useState<string>();
   const [warn, setWarn] = useState<FlightOption>();

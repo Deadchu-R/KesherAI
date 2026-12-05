@@ -1,0 +1,26 @@
+{
+ "group": "טיסות ומסעות · Travel",
+ "boards": [
+  {
+   "target": "hub",
+   "id": "TravelFlightsShekelFirst",
+   "title": "טיסות בצ'אט: המחירים בשקלים כברירת מחדל (דולר בלחיצה); המעבר בין חודשים רץ במחשב בלי מודל, גם מרחוק",
+   "titleEn": "Flights in chat: prices in shekels by default (USD on a tap); month switching runs on the PC with no model, also remote",
+   "route": "/__tr/TravelFlightsShekelFirst.html",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "height": {
+    "desktop": 620,
+    "phone": 820
+   },
+   "mocks": [
+    {
+     "url": "**/__tr/TravelFlightsShekelFirst.html",
+     "body": "<!doctype html><html lang=\"he\" dir=\"rtl\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>tr</title><style>:root{--bg:#121213;--panel:#18181a;--border:rgb(255 255 255/.12);--text:#ededee;--muted:#94949c;--accent:#98a3ff;--good:#6fd3a5}\n*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 Heebo,Rubik,system-ui,sans-serif}bdi{unicode-bidi:isolate}\n.w{max-width:560px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}\n.card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:14px;min-width:0;overflow-wrap:anywhere}\nh3{margin:0 0 4px;font-size:16px}.s{color:var(--muted);font-size:13px}.big{font-size:22px;font-weight:700;color:var(--good)}\n.g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin-top:10px}.d{border:1px solid var(--border);border-radius:8px;padding:4px;text-align:center;min-width:0}.d i{display:block;font-style:normal;font-size:11px;color:var(--muted)}.d b{font-size:11px}.d.lo{border-color:var(--good)}\n.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.chip{border:1px solid var(--border);border-radius:99px;padding:4px 12px;font-size:13px}.chip.on{color:var(--accent);border-color:var(--accent)}\n.note{font-size:12.5px;color:var(--muted);margin-top:8px}</style></head><body><div class=\"w\"><div class=\"card\"><h3>✈ <bdi>TLV</bdi> → <bdi>ROM</bdi> · מרץ 2027</h3><div class=\"big\"><bdi>₪1,298</bdi></div><div class=\"s\">היום הזול ביותר: 12 במרץ · ישיר מ-<bdi>₪1,460</bdi></div></div><div class=\"card\"><h3>לוח מחירים לחודש</h3><div class=\"row\"><span class=\"chip\">USD</span><span class=\"chip on\">₪</span><span class=\"chip\">USD + ₪</span></div><div class=\"g\"><div class=\"d\"><i>1</i><b><bdi>₪1,483</bdi></b></div><div class=\"d\"><i>2</i><b><bdi>₪1,433</bdi></b></div><div class=\"d\"><i>3</i><b><bdi>₪1,638</bdi></b></div><div class=\"d\"><i>4</i><b><bdi>₪1,368</bdi></b></div><div class=\"d\"><i>5</i><b><bdi>₪1,339</bdi></b></div><div class=\"d\"><i>6</i><b><bdi>₪1,843</bdi></b></div><div class=\"d\"><i>7</i><b><bdi>₪1,908</bdi></b></div><div class=\"d\"><i>8</i><b><bdi>₪1,447</bdi></b></div><div class=\"d lo\"><i>9</i><b><bdi>₪1,314</bdi></b></div><div class=\"d lo\"><i>10</i><b><bdi>₪1,300</bdi></b></div><div class=\"d\"><i>11</i><b><bdi>₪1,404</bdi></b></div><div class=\"d lo\"><i>12</i><b><bdi>₪1,278</bdi></b></div><div class=\"d\"><i>13</i><b><bdi>₪1,757</bdi></b></div><div class=\"d\"><i>14</i><b><bdi>₪1,804</bdi></b></div></div><div class=\"note\">המחירים בשקלים כברירת מחדל; המעבר בין חודשים והחיפוש רצים במחשב, בלי מודל, וגם בטלפון מרחוק.</div></div></div></body></html>"
+    }
+   ]
+  }
+ ]
+}

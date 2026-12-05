@@ -189,6 +189,17 @@ export function flightsFromResult(tool: string, ok: boolean, extra?: ResultExtra
 export type CurrencyMode = "usd" | "both" | "second";
 
 /**
+ * The currency toggle's first position: the second currency alone when it is shekels (the prices the owner reads),
+ * both when it is another currency, USD alone when there is no rate.
+ *
+ * @param second - The second currency and its rate (null or undefined: none).
+ * @returns The mode to start in.
+ */
+export function defaultCurrencyMode(second: SecondCurrency | null | undefined): CurrencyMode {
+  return !second ? "usd" : second.currency === "ILS" ? "second" : "both";
+}
+
+/**
  * One amount in a currency, per locale, without cents (compact "$12K" from 10,000 when `compact`).
  *
  * @param n - The amount.
