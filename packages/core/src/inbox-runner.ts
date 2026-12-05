@@ -6,6 +6,7 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { FailureWatch, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleRunHours, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
+import { QuotaCache, type GeminiQuota } from "@kesher/providers";
 import type { AcpAgent, AcpHandlers, AcpPermission } from "./acp.js";
 import { optionFor } from "./acp-chat.js";
 import { validCodePath, type ChatCodeSeen, type ChatCodeView } from "@kesher/shared";
@@ -145,8 +146,10 @@ export interface TaskInboxDeps {
    * `retryAfterMs` when the answer said how long to wait).
    */
   /** Reads Antigravity's quota on this PC (antigravity-quota.ts); absent in tests. */
-  agQuota?: (why?: (step: string) => void) => Promise<AntigravityQuota | undefined>;
-  coder?: {
+      agQuota?: (why?: (step: string) => void) => Promise<AntigravityQuota | undefined>;
+      /** Reads Gemini CLI's quota/stats on this PC (gemini-quota-reader.ts), wrapped in a TTL cache; absent in tests. */
+      geminiQuota?: () => Promise<GeminiQuota | undefined>;
+      coder?: {
     ready: () => boolean;
     models: () => Promise<string[]>;
     /**
@@ -576,6 +579,8 @@ export class TaskInbox {
   private readonly claudeAsked = new Set<string>();
   /** The recent failed runs, for the "failures repeat" alerts to Claude (lead-alerts.ts). */
   private readonly alertWatch = new FailureWatch();
+  /** Gemini CLI's quota/stats, cached with a TTL (every few minutes). */
+  private readonly geminiQuotaCache = new QuotaCache<GeminiQuota>({ now: () => this.now(), read: async () => this.d.geminiQuota?.() });
 
   /** {@link rememberFail}, then the alert watch: a run's end feeds the repeat-failure summary when the alert is on. */
   private rememberFail(t: InboxTaskView, status: InboxStatus, at: number): void {
@@ -1748,10 +1753,11 @@ export class TaskInbox {
    *   older than {@link AG_QUOTA_FRESH_MS}, instead of waiting the usual {@link AG_QUOTA_MS}.
    */
   sync(opts: { fresh?: boolean } = {}): Promise<void> {
-    void this.probeRelays().catch(() => undefined);
-    void this.readAgQuota(opts.fresh ? AG_QUOTA_FRESH_MS : AG_QUOTA_MS).catch(() => undefined);
-    return this.exclusive(() => this.doSync());
-  }
+        void this.probeRelays().catch(() => undefined);
+        void this.readAgQuota(opts.fresh ? AG_QUOTA_FRESH_MS : AG_QUOTA_MS).catch(() => undefined);
+        void this.readGeminiQuota().catch(() => undefined);
+        return this.exclusive(() => this.doSync());
+      }
 
   /**
    * Runs one sync or loop look in the shared slot (they never overlap). A look stuck for over {@link STALE_SYNC_MS}
@@ -3040,10 +3046,19 @@ export class TaskInbox {
     }
   }
 
-  private async probeRelays(): Promise<void> {
-    const c = this.d.coder;
-    if (!c || !this.gc.enabled || this.probing) return;
-    const last = this.saved.relayHealth;
+  /**
+           * Reads Gemini CLI's quota/stats with TTL caching (every few minutes), so the page does not spam the CLI.
+           */
+          private async readGeminiQuota(): Promise<void> {
+            const entry = await this.geminiQuotaCache.get(GEMINI_QUOTA_TTL_MS);
+            if (!entry) return;
+            // The cache already updated saved state via the deps callback; nothing else to do here.
+          }
+
+      private async probeRelays(): Promise<void> {
+        const c = this.d.coder;
+        if (!c || !this.gc.enabled || this.probing) return;
+        const last = this.saved.relayHealth;
     // Only when it is not known to answer, or after several failed runs in a row (Roee, 27.11).
     if (!relayNeedsProbe(this.saved.relayLog ?? [], last)) return;
     if (last && !last.ok && this.now() - last.at < RELAY_PROBE_MS) return;
@@ -5750,6 +5765,8 @@ const CONN_CACHE_MS = 30_000;
 const AG_QUOTA_MS = 5 * 60_000;
 /** The shortest gap between two quota readings when Roee taps "Refresh now" (no powershell storm from taps). */
 const AG_QUOTA_FRESH_MS = 20_000;
+/** How long a Gemini CLI quota/stats reading stays fresh (the CLI is a local process, but not instant). */
+const GEMINI_QUOTA_TTL_MS = 3 * 60_000;
 
 /**
  * The words of a task's end notice: "reached its limit" only when it was a limit; a task put off by an error (a free

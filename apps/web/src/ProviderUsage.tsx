@@ -116,7 +116,10 @@ function UsageRow({ q, sum, now }: { q: ProviderQuota; sum: FailureSummary | und
           </div>
         );
       })}
-      {!q.bars.length && <span className="small muted pu-text">{q.model ? <bdi>{q.model}</bdi> : L("אין מונה לספק הזה", "No counter for this provider")}</span>}
+      {!q.bars.length && <span className="small muted pu-text">{q.model ? <bdi>{q.model}</bdi> : q.source === "unreported" ? L("לספק אין מונה (שימוש הוגן)", "No counter (fair-use)") : L("אין מונה לספק הזה", "No counter for this provider")}</span>}
+                {q.source === "verified" && q.bars.length > 0 && <span className="small muted pu-text">✓ {L("מאושר", "Verified")}</span>}
+                {q.source === "estimated" && <span className="small muted pu-text">~ {L("משוער", "Estimated")}</span>}
+                {q.source === "unreported" && <span className="small muted pu-text">? {L("לא מדווח", "Unreported")}</span>}
       {typeof q.until === "number" && q.until > now && <span className="small warn pu-text">{L("שום דבר לא מתחיל", "Nothing starts")} {W(inWords(q.until, now))}</span>}
       {q.movedTo?.length ? <span className="small muted pu-text">{L("העבודה עברה אל:", "Work moved to:")} {q.movedTo.map((m) => `${m.name} (${m.tasks})`).join(", ")}</span> : null}
       {fails && (

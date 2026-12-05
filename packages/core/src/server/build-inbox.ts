@@ -33,6 +33,7 @@ import { findGamesAndStoreApps } from "../pc-games.js";
 import { githubTokenEnv } from "../git-credential.js";
 import type { TaskBoard } from "../task-board.js";
 import { readAntigravityQuota } from "../antigravity-quota.js";
+import { QuotaCache, readGeminiQuota } from "@kesher/providers";
 import { gpuShare } from "../chat-checks/gpu-share.js";
 import { AutonomyLoop } from "../autonomy.js";
 import { INBOX_DEFAULTS } from "../task-inbox.js";
@@ -353,8 +354,10 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
     dispatchLog: new DispatchLog(join(p.root, "dispatch-log.jsonl")),
     ...(p.dispatchModel ? { dispatchModel: p.dispatchModel } : {}),
     // Antigravity's quota from its own local language server, read-only (antigravity-quota.ts).
-    agQuota: (why) => readAntigravityQuota(why ? { why } : {}),
-    git,
+          agQuota: (why) => readAntigravityQuota(why ? { why } : {}),
+          // Gemini CLI's quota/stats, cached with a TTL (every few minutes).
+          geminiQuota: () => readGeminiQuota(),
+          git,
     run: runner("run", true),
     // The unmodified Antigravity CLI in ACP mode, in the task's worktree only; no token or key passes through KesherAI.
     startAgent: async (cwd, h) => {
