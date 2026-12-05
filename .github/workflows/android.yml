@@ -8,7 +8,8 @@ name: Android APK
 
 on:
   push:
-    branches: [main]
+    # night/wear: the Wear OS app's Tile/complication work builds here before it reaches main (publishing stays main-only).
+    branches: [main, night/wear]
     tags: ["v*"]
     paths:
       - "apps/android/**"

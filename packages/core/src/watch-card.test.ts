@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cardReplacesBridge, isWatchAnswerPath, watchCardOf, WATCH_ACK_TTL_MS } from "./watch-card.js";
+import { readFileSync } from "node:fs";
+import { cardReplacesBridge, isWatchAnswerPath, watchCardOf, WATCH_ACK_TTL_MS, WATCH_PATHS } from "./watch-card.js";
 import { phoneMessage, type PhoneMessage } from "./phone-push.js";
 
 const code = "a".repeat(32);
@@ -25,10 +26,39 @@ test("watchCardOf: Deny first and the default, Approve needs a hold, the card ca
   assert.equal(Object.keys(c).includes("body"), false);
 });
 
-test("watchCardOf: a high-risk ask keeps its Approve on the card (the watch app holds), marked high", () => {
-  const c = watchCardOf(ask({ risk: "high", actions: [{ label: "Approve", path: `api/quick-approve/${code}?d=allow`, watch: false }, { label: "Deny", path: `api/quick-approve/${code}?d=deny` }] }))!;
-  assert.equal(c.risk, "high");
-  assert.deepEqual(c.buttons.map((b) => b.kind), ["deny", "approve"]);
+test("watchCardOf: a high-risk ask keeps its Approve on the phone: Deny only, phoneOnly, the page to open", () => {
+  const c = watchCardOf(ask({ risk: "high", path: "#/chat/c1", actions: [{ label: "Approve", path: `api/quick-approve/${code}?d=allow`, watch: false }, { label: "Deny", path: `api/quick-approve/${code}?d=deny` }] }))!;
+  assert.deepEqual([c.risk, c.phoneOnly, c.open], ["high", true, "#/chat/c1"]);
+  assert.deepEqual(c.buttons.map((b) => b.kind), ["deny"]);
+  // Even when the producer forgot `watch: false`, a high-risk yes never reaches the watch.
+  const d = watchCardOf(ask({ risk: "high" }))!;
+  assert.deepEqual([d.buttons.map((b) => b.kind), d.phoneOnly], [["deny"], true]);
+  assert.equal(watchCardOf(ask({ risk: "high", actions: [{ label: "Approve", path: `api/quick-approve/${code}?d=allow` }] })), undefined, "no Deny left: no card");
+});
+
+test("watchCardOf: only an app page (#/…) is kept as the page to open", () => {
+  assert.equal(watchCardOf(ask({ path: "https://evil.example/" }))!.open, undefined);
+  assert.equal(watchCardOf(ask({ path: "#/chat/<script>" }))!.open, undefined);
+  assert.equal(watchCardOf(ask({ path: "#/inbox" }))!.open, "#/inbox");
+});
+
+/** The shared Data Layer fixture (apps/android/wear/CONTRACT.md); the watch app's CardContractTest.kt reads the same. */
+const contract = JSON.parse(readFileSync(new URL("../../../apps/android/wear/src/test/resources/watch-contract.json", import.meta.url), "utf8")) as {
+  paths: Record<string, string>;
+  openUrl: { path: string; url: string };
+  answer: { id: string; path: string; json: string };
+  cases: Array<{ name: string; now: number; message: PhoneMessage; card: unknown }>;
+};
+
+test("contract: the message paths, the open link and the answer are the shared fixture's", () => {
+  assert.deepEqual(contract.paths, { ...WATCH_PATHS });
+  assert.equal(`kesherai://open?path=${encodeURIComponent(contract.openUrl.path)}`, contract.openUrl.url);
+  assert.equal(new URL(contract.openUrl.url).searchParams.get("path"), contract.openUrl.path);
+  assert.equal(JSON.stringify({ id: contract.answer.id, path: contract.answer.path }), contract.answer.json);
+});
+
+test("contract: every fixture message builds exactly the fixture's card", () => {
+  for (const c of contract.cases) assert.deepEqual(watchCardOf(c.message, c.now), c.card, c.name);
 });
 
 test("watchCardOf: Run and Not now (inbox ask), a cancel answers no; anything else that says yes needs a hold", () => {

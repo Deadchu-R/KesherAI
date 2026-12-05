@@ -1,0 +1,184 @@
+{
+  "_about": "The Data Layer contract between the phone app and the Wear OS app (apps/android/wear/CONTRACT.md). Read by packages/core/src/watch-card.test.ts (the computer builds the cards) and the watch app's CardContractTest.kt (it reads them). Change both sides with this file.",
+  "paths": {
+    "card": "/kesher/approval",
+    "clear": "/kesher/approval/clear",
+    "answer": "/kesher/answer",
+    "seen": "/kesher/answer/seen",
+    "answered": "/kesher/answered"
+  },
+  "openUrl": {
+    "path": "#/chat/c1",
+    "url": "kesherai://open?path=%23%2Fchat%2Fc1"
+  },
+  "answer": {
+    "id": "c1",
+    "path": "p",
+    "json": "{\"id\":\"c1\",\"path\":\"p\"}"
+  },
+  "cases": [
+    {
+      "name": "normal ask: Deny first, Approve held",
+      "now": 1000,
+      "message": {
+        "t": "show",
+        "id": "c1",
+        "ch": "waiting",
+        "title": "Run a command?",
+        "q": "Delete the build folder?",
+        "path": "#/chat/c1",
+        "ttl": 900000,
+        "actions": [
+          {
+            "label": "Approve",
+            "path": "api/quick-approve/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?d=allow"
+          },
+          {
+            "label": "Deny",
+            "path": "api/quick-approve/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?d=deny"
+          }
+        ]
+      },
+      "card": {
+        "v": 1,
+        "id": "c1",
+        "title": "Run a command?",
+        "q": "Delete the build folder?",
+        "risk": "normal",
+        "open": "#/chat/c1",
+        "expiresAt": 901000,
+        "buttons": [
+          {
+            "kind": "deny",
+            "label": "Deny",
+            "path": "api/quick-approve/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?d=deny",
+            "hold": false
+          },
+          {
+            "kind": "approve",
+            "label": "Approve",
+            "path": "api/quick-approve/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?d=allow",
+            "hold": true
+          }
+        ]
+      },
+      "watch": {
+        "kinds": [
+          "deny",
+          "approve"
+        ],
+        "high": false,
+        "phoneOnly": false,
+        "open": "#/chat/c1"
+      }
+    },
+    {
+      "name": "high-risk ask: Approve stays on the phone, Deny + Open on phone",
+      "now": 1000,
+      "message": {
+        "t": "show",
+        "id": "c2",
+        "ch": "waiting",
+        "title": "Run a command?",
+        "q": "rm -rf build",
+        "path": "#/chat/c2",
+        "risk": "high",
+        "ttl": 900000,
+        "actions": [
+          {
+            "label": "Approve",
+            "path": "api/quick-approve/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?d=allow",
+            "watch": false
+          },
+          {
+            "label": "Deny",
+            "path": "api/quick-approve/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?d=deny"
+          }
+        ]
+      },
+      "card": {
+        "v": 1,
+        "id": "c2",
+        "title": "Run a command?",
+        "q": "rm -rf build",
+        "risk": "high",
+        "phoneOnly": true,
+        "open": "#/chat/c2",
+        "expiresAt": 901000,
+        "buttons": [
+          {
+            "kind": "deny",
+            "label": "Deny",
+            "path": "api/quick-approve/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?d=deny",
+            "hold": false
+          }
+        ]
+      },
+      "watch": {
+        "kinds": [
+          "deny"
+        ],
+        "high": true,
+        "phoneOnly": true,
+        "open": "#/chat/c2"
+      }
+    },
+    {
+      "name": "inbox ask: Run and Not now, no time limit",
+      "now": 1000,
+      "message": {
+        "t": "show",
+        "id": "c3",
+        "ch": "waiting",
+        "title": "Start the task?",
+        "path": "#/inbox",
+        "actions": [
+          {
+            "label": "Run",
+            "path": "api/quick-run/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          },
+          {
+            "label": "Not now",
+            "path": "api/quick-cancel/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ]
+      },
+      "card": {
+        "v": 1,
+        "id": "c3",
+        "title": "Start the task?",
+        "risk": "normal",
+        "open": "#/inbox",
+        "buttons": [
+          {
+            "kind": "deny",
+            "label": "Not now",
+            "path": "api/quick-cancel/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "hold": false
+          },
+          {
+            "kind": "approve",
+            "label": "Run",
+            "path": "api/quick-run/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "hold": true
+          }
+        ]
+      },
+      "watch": {
+        "kinds": [
+          "deny",
+          "approve"
+        ],
+        "high": false,
+        "phoneOnly": false,
+        "open": "#/inbox"
+      }
+    }
+  ],
+  "invalid": [
+    "{\"v\":2,\"id\":\"c1\",\"buttons\":[{\"kind\":\"deny\",\"label\":\"Deny\",\"path\":\"p\"}]}",
+    "{\"v\":1,\"id\":\"\",\"buttons\":[{\"kind\":\"deny\",\"label\":\"Deny\",\"path\":\"p\"}]}",
+    "{\"v\":1,\"id\":\"c1\",\"buttons\":[]}",
+    "not json"
+  ]
+}

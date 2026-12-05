@@ -83,7 +83,14 @@ type DeepLinkApp = { addListener(event: "appUrlOpen", cb: (e: { url: string }) =
 const androidApp = (window as unknown as { Capacitor?: { Plugins?: { App?: DeepLinkApp } } }).Capacitor?.Plugins?.App;
 androidApp?.addListener("appUrlOpen", ({ url }) => {
   try {
-    const server = new URL(url).searchParams.get("server");
+    // kesherai://open?path=#/… ("Open on phone" from the Wear OS app): show that page of this app, nothing else.
+    const u = new URL(url);
+    const page = u.host === "open" ? u.searchParams.get("path") : null;
+    if (page && /^#\/[\w\-./?=&%:]{0,200}$/.test(page)) {
+      location.hash = page.slice(1);
+      return;
+    }
+    const server = u.searchParams.get("server");
     if (server && /^https?:\/\//.test(server)) {
       try {
         localStorage.setItem("kesherai-server", server);

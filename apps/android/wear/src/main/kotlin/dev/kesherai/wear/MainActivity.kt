@@ -1,19 +1,48 @@
 package dev.kesherai.wear
 
 import android.app.KeyguardManager
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.wear.remote.interactions.RemoteActivityHelper
+import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
 
 /** The one screen: the open approval cards (ApprovalScreen). Answers go to the phone over the Data Layer. */
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        CardStore.attach(this)
         val keyguard = getSystemService(KeyguardManager::class.java)
         setContent {
-            ApprovalScreen(locked = { keyguard.isDeviceLocked }, send = { card, button -> send(card, button) })
+            ApprovalScreen(
+                locked = { keyguard.isDeviceLocked },
+                secure = { keyguard.isDeviceSecure },
+                send = { card, button -> send(card, button) },
+                openOnPhone = { card -> openOnPhone(card) },
+            )
         }
+    }
+
+    /**
+     * Opens the card's page in the phone app (kesherai://open?path=…, the app's own link filter), on the phone node
+     * that has the KesherAI app; the watch shows "Opened on the phone". Wear OS's RemoteActivityHelper starts it, so
+     * the phone's background-start limits do not apply.
+     */
+    private fun openOnPhone(card: Card) {
+        val intent = Intent(Intent.ACTION_VIEW)
+            .addCategory(Intent.CATEGORY_BROWSABLE)
+            .setData(Uri.parse(Card.openUrl(card.open ?: "#/inbox")))
+        val helper = RemoteActivityHelper(this)
+        Wearable.getCapabilityClient(this).getCapability(CardService.CAPABILITY_PHONE, CapabilityClient.FILTER_REACHABLE)
+            .addOnSuccessListener { info ->
+                val node = info.nodes.firstOrNull()?.id
+                helper.startRemoteActivity(intent, node)
+                CardStore.note.value = R.string.opened
+            }
+            .addOnFailureListener { CardStore.note.value = R.string.failed }
     }
 
     /** Sends the answer to the phone (the node with the phone capability, else every connected node). */
