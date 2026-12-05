@@ -23,6 +23,10 @@ export interface ApiDeps {
   /** The status page's HTML, or undefined when it is not installed. */
   page: () => Promise<string | undefined>;
   now?: () => number;
+  /** Starts KesherAI headless when chat arrives while it is closed. */
+  startApp?: (headless: boolean) => Promise<void>;
+  /** The port KesherAI listens on (so the Companion can proxy to it). */
+  appPort?: () => Promise<number>;
 }
 
 const MAX_BODY = 4096;
@@ -85,23 +89,91 @@ export function createApi(d: ApiDeps, port: number): Server {
       }
       if (req.method === "GET" && url.pathname === "/api/companion/status") return send(res, 200, await d.status());
       if (req.method === "POST" && (url.pathname === "/api/companion/command" || url.pathname === "/mcp")) {
-        const text = await readBody(req);
-        let body: unknown;
-        try {
-          body = text === undefined ? undefined : JSON.parse(text || "{}");
-        } catch {
-          body = undefined;
-        }
-        if (body === undefined) return send(res, 400, { error: "Send a small JSON body." });
-        if (url.pathname === "/mcp") {
-          const answer = await mcpHandle(body, d.command, d.version);
-          return answer ? send(res, 200, answer) : (res.writeHead(202).end(), undefined);
-        }
-        const b = body as { name?: unknown; arg?: unknown };
-        const r: CommandResult = await d.command(b.name as string, b.arg);
-        return send(res, r.ok ? 200 : 409, r);
-      }
-      return send(res, 404, { error: "Not found." });
+                const text = await readBody(req);
+                let body: unknown;
+                try {
+                  body = text === undefined ? undefined : JSON.parse(text || "{}");
+                } catch {
+                  body = undefined;
+                }
+                if (body === undefined) return send(res, 400, { error: "Send a small JSON body." });
+                if (url.pathname === "/mcp") {
+                  const answer = await mcpHandle(body, d.command, d.version);
+                  return answer ? send(res, 200, answer) : (res.writeHead(202).end(), undefined);
+                }
+                const b = body as { name?: unknown; arg?: unknown };
+                const r: CommandResult = await d.command(b.name as string, b.arg);
+                return send(res, r.ok ? 200 : 409, r);
+              }
+              if (req.method === "POST" && url.pathname === "/api/companion/chat") {
+                const text = await readBody(req);
+                let body: unknown;
+                try {
+                  body = text === undefined ? undefined : JSON.parse(text || "{}");
+                } catch {
+                  body = undefined;
+                }
+                if (body === undefined || typeof body !== "object") return send(res, 400, { error: "Send a small JSON body." });
+                if (!d.startApp || !d.appPort) return send(res, 503, { error: "Chat relay is not configured." });
+                // Start KesherAI headless when it is down; wait until its API answers (or give up after ~30 s).
+                const port = await d.appPort();
+                let up = false;
+                for (let i = 0; i < 60; i++) {
+                  try {
+                    const h = await fetch(`http://127.0.0.1:${port}/api/health`, { signal: AbortSignal.timeout(1000) });
+                    if (h.ok) {
+                      up = true;
+                      break;
+                    }
+                  } catch {
+                    /* not yet */
+                  }
+                  if (i === 0) await d.startApp(true).catch(() => undefined);
+                  await new Promise((r) => setTimeout(r, 500));
+                }
+                if (!up) return send(res, 503, { error: "KesherAI did not start in time." });
+                res.writeHead(200, {
+                  "content-type": "text/event-stream; charset=utf-8",
+                  "cache-control": "no-cache, no-transform",
+                  connection: "keep-alive",
+                  "x-accel-buffering": "no",
+                });
+                const ac = new AbortController();
+                req.on("close", () => ac.abort());
+                try {
+                  const upstream = await fetch(`http://127.0.0.1:${port}/api/chat`, {
+                    method: "POST",
+                    headers: { "content-type": "application/json" },
+                    body: JSON.stringify(body),
+                    signal: ac.signal,
+                  });
+                  if (!upstream.body) {
+                    res.write(`data: ${JSON.stringify({ type: "error", message: "KesherAI did not stream." })}\n\n`);
+                    return res.end();
+                  }
+                  const reader = upstream.body.getReader();
+                      const decoder = new TextDecoder();
+                      let buf = "";
+                      for (;;) {
+                        const chunk = await reader.read().catch(() => ({ done: true, value: undefined as Uint8Array | undefined }));
+                        if (chunk.done || !chunk.value) break;
+                        buf += decoder.decode(chunk.value, { stream: true });
+                        let idx: number;
+                        while ((idx = buf.indexOf("\n\n")) !== -1) {
+                          const block = buf.slice(0, idx);
+                          buf = buf.slice(idx + 2);
+                          const lines = block.split("\n").filter((l) => l.startsWith("data:"));
+                          for (const l of lines) res.write(`${l}\n\n`);
+                        }
+                      }
+                } catch (err) {
+                  if (!ac.signal.aborted) res.write(`data: ${JSON.stringify({ type: "error", message: err instanceof Error ? err.message : String(err) })}\n\n`);
+                } finally {
+                  res.end();
+                }
+                return undefined;
+              }
+              return send(res, 404, { error: "Not found." });
     })().catch(() => {
       if (!res.headersSent) send(res, 500, { error: "Something went wrong." });
     });

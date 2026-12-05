@@ -102,7 +102,8 @@ async function run(d: CommandDeps, name: Exclude<CommandName, "status">, arg: un
       return { ok: true, say: arg ? say("The Companion will start with Windows.", "ה-Companion יופעל עם Windows.") : say("The Companion will not start with Windows.", "ה-Companion לא יופעל עם Windows.") };
     }
     case "chat":
-      // Stage 2 (chat with Claude Code from the phone, even when KesherAI is closed): not built yet.
-      return { ok: false, say: say("Chat with Claude Code is not built yet (Companion stage 2).", "צ'אט עם Claude Code עוד לא נבנה (שלב 2 של ה-Companion).") };
+      // Streaming chat lives at POST /api/companion/chat (SSE); this command slot is kept for backwards compatibility
+      // and now points callers at the streaming endpoint instead of returning a stub error.
+      return { ok: true, say: say("Use POST /api/companion/chat for streaming chat.", "השתמשו ב-POST /api/companion/chat לצ'אט בזרימה.") };
   }
 }

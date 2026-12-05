@@ -136,7 +136,7 @@ async function main(): Promise<void> {
   let server: ReturnType<typeof createApi> | undefined;
   for (; port < FIRST_PORT + 5 && !server; port++) {
     if (await companionOn(port)) return;
-    const candidate = createApi({ token, version, status: readStatus, command: run, page }, port);
+    const candidate = createApi({ token, version, status: readStatus, command: run, page, startApp: platform.startApp, appPort: () => platform.appPort(root) }, port);
     const listening = await new Promise<boolean>((resolve) => {
       candidate.once("error", () => resolve(false));
       candidate.listen(port, "127.0.0.1", () => resolve(true));
