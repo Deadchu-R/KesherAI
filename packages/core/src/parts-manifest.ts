@@ -46,6 +46,9 @@ const VERSION = /^\d+\.\d+\.\d+$/;
 const SHA256 = /^[0-9a-f]{64}$/;
 const FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.zip$/;
 
+/** The biggest single part a manifest may name (the whole installer is about 120 MB); stops a signed-but-absurd size. */
+export const MAX_PART_BYTES = 600 * 1024 * 1024;
+
 /** @returns The lowercase hex sha256 of some bytes. */
 export function sha256Hex(bytes: Uint8Array): string {
   return createHash("sha256").update(bytes).digest("hex");
@@ -85,7 +88,7 @@ export function manifestProblem(m: unknown): string | undefined {
     seen.add(p.name);
     if (typeof p.file !== "string" || !FILE.test(p.file)) return `bad file name for ${p.name}`;
     if (typeof p.sha256 !== "string" || !SHA256.test(p.sha256)) return `bad sha256 for ${p.name}`;
-    if (!Number.isSafeInteger(p.size) || p.size <= 0) return `bad size for ${p.name}`;
+    if (!Number.isSafeInteger(p.size) || p.size <= 0 || p.size > MAX_PART_BYTES) return `bad size for ${p.name}`;
   }
   return undefined;
 }

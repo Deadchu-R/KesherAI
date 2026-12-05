@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
 import { test } from "node:test";
-import { buildManifest, canonicalManifest, manifestProblem, partMatches, planPartsUpdate, signManifest, verifyManifest } from "./parts-manifest.js";
+import { buildManifest, canonicalManifest, manifestProblem, MAX_PART_BYTES, partMatches, planPartsUpdate, signManifest, verifyManifest } from "./parts-manifest.js";
 
 /** A throwaway key pair as raw base64 values, the format the CI secret and the app use. */
 function keys() {
@@ -38,6 +38,8 @@ test("manifestProblem refuses unsafe names, repeats and bad numbers", () => {
   assert.match(manifestProblem({ ...m, parts: [{ ...m.parts[0]!, name: "shell" }] })!, /part name/);
   assert.match(manifestProblem({ ...m, parts: [m.parts[0], m.parts[0]] })!, /twice/);
   assert.match(manifestProblem({ ...m, parts: [{ ...m.parts[0]!, size: 0 }] })!, /size/);
+  assert.match(manifestProblem({ ...m, parts: [{ ...m.parts[0]!, size: MAX_PART_BYTES + 1 }] })!, /size/);
+  assert.equal(manifestProblem({ ...m, parts: [{ ...m.parts[0]!, size: MAX_PART_BYTES }] }), undefined);
   assert.match(manifestProblem({ ...m, version: "1.2" })!, /version/);
   assert.match(manifestProblem({ ...m, format: 2 })!, /format/);
   assert.throws(() => buildManifest("x", "0.7.0", files));
