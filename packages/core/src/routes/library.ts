@@ -474,7 +474,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
     }
   });
 
-  app.patch<{ Params: { id: string }; Body: { title?: string; modelId?: string; mode?: PermissionMode; projectId?: string | null; team?: Teammate[]; group?: string[]; personaId?: string | null; web?: unknown; bar?: unknown; toolsOff?: unknown; thinking?: unknown; archived?: unknown; auto?: unknown; gate?: unknown; test?: unknown; pinned?: unknown } }>(
+  app.patch<{ Params: { id: string }; Body: { title?: string; modelId?: string; mode?: PermissionMode; projectId?: string | null; team?: Teammate[]; group?: string[]; personaId?: string | null; web?: unknown; bar?: unknown; toolsOff?: unknown; thinking?: unknown; debate?: unknown; archived?: unknown; auto?: unknown; gate?: unknown; test?: unknown; pinned?: unknown } }>(
     "/api/conversations/:id",
     async (req, reply) => {
       const b = req.body ?? {};
@@ -491,6 +491,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
       const toolsOff = b.toolsOff as string[] | undefined;
       // The thinking level (thinking.ts; null = the model's default) and archive (true/false) are checked here.
       if (b.thinking !== undefined && b.thinking !== null && !THINKING_LEVELS.includes(b.thinking as ThinkingLevel)) return reply.code(400).send({ error: "thinking is off, low, high or null." });
+      if (b.debate !== undefined && b.debate !== null && b.debate !== "on" && b.debate !== "off") return reply.code(400).send({ error: "debate is on, off or null." });
       if (b.archived !== undefined && typeof b.archived !== "boolean") return reply.code(400).send({ error: "archived is true or false." });
       if (b.test !== undefined && typeof b.test !== "boolean") return reply.code(400).send({ error: "test is true or false." });
       if (b.pinned !== undefined && typeof b.pinned !== "boolean") return reply.code(400).send({ error: "pinned is true or false." });
@@ -498,7 +499,7 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
       if (b.gate !== undefined && typeof b.gate !== "boolean") return reply.code(400).send({ error: "gate is true or false." });
       const rest = Object.fromEntries((["title", "modelId", "mode", "projectId", "team", "group", "personaId"] as const).filter((k) => b[k] !== undefined).map((k) => [k, b[k]])) as Partial<Pick<typeof b, "title" | "modelId" | "mode" | "projectId" | "team" | "group" | "personaId">>;
       if (rest.title !== undefined && typeof rest.title !== "string") return reply.code(400).send({ error: "title must be text" });
-      const c = await s.conversations.update(req.params.id, { ...rest, ...(web !== undefined ? { web: cleanWebPrefs(web) } : {}), ...(bar !== undefined ? { bar: cleanBar(bar) } : {}), ...(toolsOff ? { toolsOff: [...new Set(toolsOff)] } : {}), ...(b.thinking !== undefined ? { thinking: b.thinking as ThinkingLevel | null } : {}), ...(typeof b.archived === "boolean" ? { archived: b.archived } : {}), ...(typeof b.test === "boolean" ? { test: b.test } : {}), ...(typeof b.pinned === "boolean" ? { pinned: b.pinned } : {}), ...(typeof b.auto === "boolean" ? { auto: b.auto } : {}), ...(typeof b.gate === "boolean" ? { gate: b.gate } : {}) });
+      const c = await s.conversations.update(req.params.id, { ...rest, ...(web !== undefined ? { web: cleanWebPrefs(web) } : {}), ...(bar !== undefined ? { bar: cleanBar(bar) } : {}), ...(toolsOff ? { toolsOff: [...new Set(toolsOff)] } : {}), ...(b.debate !== undefined ? { debate: b.debate as "on" | "off" | null } : {}), ...(b.thinking !== undefined ? { thinking: b.thinking as ThinkingLevel | null } : {}), ...(typeof b.archived === "boolean" ? { archived: b.archived } : {}), ...(typeof b.test === "boolean" ? { test: b.test } : {}), ...(typeof b.pinned === "boolean" ? { pinned: b.pinned } : {}), ...(typeof b.auto === "boolean" ? { auto: b.auto } : {}), ...(typeof b.gate === "boolean" ? { gate: b.gate } : {}) });
       if (!c) return reply.code(404).send({ error: "Conversation not found" });
       const { messages: _m, events: _e, ...summary } = c;
       return summary;

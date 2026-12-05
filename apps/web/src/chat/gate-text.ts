@@ -69,6 +69,8 @@ export function reviewHeldText(review: string, L: Pick): string {
 const NOTE_HE: Record<string, string> = {
   "The model returned an empty answer; it was asked again.": "המודל החזיר תשובה ריקה; הוא התבקש לענות שוב.",
   "The model returned an empty answer — try again.": "המודל החזיר תשובה ריקה — נסו שוב.",
+  "Checked by a critic: the answer was corrected.": "נבדק על ידי מבקר: התשובה תוקנה.",
+  "Checked by a critic: no problems found.": "נבדק על ידי מבקר: לא נמצאו בעיות.",
 };
 
 /**

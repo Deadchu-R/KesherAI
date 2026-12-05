@@ -157,6 +157,7 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 - Then send_later ~20 min to check `gh run list -b release` and /api/version → updates 2/3, 3/3.
 
 ## State (update on each move)
+- Team check per chat (05.12 night): `Conversation.debate` "on"/"off" over the global switch (model menu row "Team check", PATCH /api/conversations/:id), grey note after a checked answer (`onChecked`). Board for the menu row still to draw (ModelTeamCheck).
 - Logs l-02 (05.12 night): an ignored pattern whose last 3 trend slices run at 3x the earlier rate (and 6+ lines) is flagged "Ignored, but surging" and shown again; `isSurging` in `log-patterns.ts`, set in `LogReader.patterns`, also in `recentErrors`. Left: the opt-in phone note for a new error pattern in KesherAI's own log.
 - Phone status pill (05.12 night): the status chip in a task row is a link, to the run (`#/runs/<id>`) when the task has one, else to the task page (`task-status-link.ts`, `TaskInboxPage.tsx` QueueRow; same page in chat and remote; no new board).
 - Remote control, 0b (05.12): chat surface `remote-control` (tool `remote_control_status`, RemoteSurface.tsx), "Pull window here" + "Follow cursor" under the monitor picker (core `RemoteDesktop.pullWindow/cursorDisplay`, backend `foregroundRect/placeForeground/cursor`); trackpad/pinch were already there. New/changed screens: the picker's second row and the in-chat card/panel (design boards not drawn). Not tried on the real PC.

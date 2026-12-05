@@ -7,6 +7,7 @@ import { join } from "node:path";
 import type { ProviderFactory } from "@kesher/providers";
 import type { AgentMessage } from "@kesher/shared";
 import { createKesherServer } from "./server.js";
+import { debateOn } from "./conversations.js";
 
 /**
  * A provider whose model writes a file when asked to, then summarises.
@@ -665,4 +666,11 @@ test("a voice turn without a small voice model asks the main model for a short s
   } finally {
     await server.close();
   }
+});
+
+test("the team check: a chat's own choice beats the global setting", () => {
+  assert.equal(debateOn(undefined, true), true);
+  assert.equal(debateOn(undefined, false), false);
+  assert.equal(debateOn("on", false), true);
+  assert.equal(debateOn("off", true), false);
 });

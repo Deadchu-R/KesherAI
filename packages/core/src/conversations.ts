@@ -225,7 +225,7 @@ export class ConversationManager {
    * Debate / critic mode (config.debate): wraps the chat's model turn with a planner and a critic (`model` "auto" = a loaded model of another family). The setting is read at
    * every turn, so turning it on or off applies to chats already open. Chats of an outside agent are not wrapped.
    */
-  private withDebate(model: ModelTurn, modelId: string): ModelTurn {
+  private withDebate(model: ModelTurn, modelId: string, chatId: string): ModelTurn {
     if (modelId.startsWith("agent/")) return model;
     const cfg = () => this.deps.config.debate;
     // "auto": a loaded LOCAL model of another family than the chat's (auto-model.ts criticFor; never cloud, the answer stays on the PC), else the chat's own.
@@ -242,7 +242,9 @@ export class ConversationManager {
       critic: async (r, sg, on) => (await resolve())(r, sg, on),
       get tokenBudget() { return cfg().tokenBudget; },
       get maxRevisions() { return cfg().maxRevisions; },
-    }, () => cfg().on);
+      // Under the answer: a grey note that the critic checked it (and changed it, or found it fine).
+      onChecked: ({ revised }) => this.sessions.get(chatId)?.note(revised ? "Checked by a critic: the answer was corrected." : "Checked by a critic: no problems found."),
+    }, () => debateOn(this.deps.library.summary(chatId)?.debate, cfg().on));
   }
 
   private freeOpts(id: string): { noCloud: () => boolean; fallback: () => ModelTurn | undefined; unattended: () => boolean; gone: (failed: string) => Promise<ModelTurn | undefined> } {
@@ -1047,7 +1049,7 @@ export class ConversationManager {
       id,
       modelId: conversation.modelId,
       ...(outside ? { external: outside } : {}),
-      model: this.withDebate(modelTurnFor(this.deps.registry, conversation.modelId, this.deps.personas?.get(conversation.personaId)?.params, "main", { thinking: () => this.deps.library.summary(id)?.thinking, ...this.freeOpts(id) }), conversation.modelId),
+      model: this.withDebate(modelTurnFor(this.deps.registry, conversation.modelId, this.deps.personas?.get(conversation.personaId)?.params, "main", { thinking: () => this.deps.library.summary(id)?.thinking, ...this.freeOpts(id) }), conversation.modelId, id),
       mode: conversation.mode,
       ...(workspace ? { workspace } : {}),
       tools,
@@ -1884,11 +1886,11 @@ export class ConversationManager {
    * @param patch - Fields to change.
    * @returns The updated conversation.
    */
-  async update(id: string, patch: Partial<Pick<Conversation, "title" | "modelId" | "mode" | "projectId" | "team" | "group" | "prWatch" | "web" | "bar" | "toolsOff">> & { personaId?: string | null; thinking?: ThinkingLevel | null; archived?: boolean; auto?: boolean; gate?: boolean; test?: boolean; pinned?: boolean }): Promise<Conversation | undefined> {
+  async update(id: string, patch: Partial<Pick<Conversation, "title" | "modelId" | "mode" | "projectId" | "team" | "group" | "prWatch" | "web" | "bar" | "toolsOff">> & { personaId?: string | null; thinking?: ThinkingLevel | null; debate?: "on" | "off" | null; archived?: boolean; auto?: boolean; gate?: boolean; test?: boolean; pinned?: boolean }): Promise<Conversation | undefined> {
     const opened = await this.open(id);
     if (!opened) return undefined;
     const { session, conversation } = opened;
-    const { personaId, thinking, archived, auto, gate, test, pinned, ...rest } = patch;
+    const { personaId, thinking, debate, archived, auto, gate, test, pinned, ...rest } = patch;
     let next: Conversation = { ...conversation, ...rest };
     // "Auto" on or off; off (the user picked a model) also forgets the choice kept for the task.
     if (auto !== undefined) {
@@ -1912,6 +1914,11 @@ export class ConversationManager {
     if (thinking !== undefined) {
       const { thinking: _t, ...without } = next;
       next = thinking ? { ...without, thinking } : without;
+    }
+    // The team check for this chat: "on" / "off" over the global setting; null follows the setting again.
+    if (debate !== undefined) {
+      const { debate: _d, ...without } = next;
+      next = debate ? { ...without, debate } : without;
     }
     if (test !== undefined) {
       const { test: _t, ...without } = next;
@@ -2553,4 +2560,14 @@ export function withFilter(web: import("@kesher/shared").WebPrefs | undefined, f
   const never = [...new Set([...(web?.never ?? []), ...f.blocked])];
   const out = { ...(web ?? {}), ...(never.length ? { never } : {}), ...(f.safeSearch !== "moderate" ? { safeSearch: f.safeSearch } : {}), ...(f.onion && tor ? { onion: true } : {}) };
   return Object.keys(out).length ? out : undefined;
+}
+
+/**
+ * Whether the team check (debate) runs for a chat: the chat's own choice, else the global setting.
+ *
+ * @param chat - The chat's `debate` ("on", "off" or unset).
+ * @param global - Settings' team-check switch.
+ */
+export function debateOn(chat: "on" | "off" | undefined, global: boolean): boolean {
+  return chat === "on" ? true : chat === "off" ? false : global;
 }

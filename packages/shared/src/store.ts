@@ -105,6 +105,11 @@ export interface Conversation {
   group?: string[];
   /** The persona this chat talks as (its instructions join the system prompt). */
   personaId?: string;
+  /**
+   * The team check (agent debate.ts: planner and critic) for this chat only: "on" or "off" over Settings' global
+   * switch; unset follows the setting.
+   */
+  debate?: "on" | "off";
   /** How much a local reasoning model thinks before it answers (thinking.ts); unset: the model's own default. */
   thinking?: ThinkingLevel;
   /** Archived: out of the sidebar's lists and the palette, kept with everything in it (the Archived view restores it). */

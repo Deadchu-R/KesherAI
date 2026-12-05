@@ -97,3 +97,16 @@ test("the critic gets the evidence and a failing evidence hook is ignored", asyn
   await run(debateTurn(script(["haiku"]).model, { planner: script([""]).model, critic: c2.model, evidence: () => { throw new Error("no"); } }, () => true));
   assert.doesNotMatch(c2.asked[0]!, /Evidence/);
 });
+
+test("onChecked: tells once the critic really checked, and whether it changed the answer", async () => {
+  const seen: Array<{ revised: boolean }> = [];
+  const ok = script(["draft"]);
+  await run(debateTurn(ok.model, { planner: script(["plan"]).model, critic: script(["OK"]).model, onChecked: (i) => seen.push(i) }, () => true));
+  assert.deepEqual(seen, [{ revised: false }]);
+  const fix = script(["draft", "better"]);
+  await run(debateTurn(fix.model, { planner: script(["plan"]).model, critic: script(["FIX: 1. wrong"]).model, onChecked: (i) => seen.push(i) }, () => true));
+  assert.deepEqual(seen[1], { revised: true });
+  // Off: nothing was checked, nothing is reported.
+  await run(debateTurn(script(["x"]).model, { planner: script([]).model, critic: script([]).model, onChecked: (i) => seen.push(i) }, () => false));
+  assert.equal(seen.length, 2);
+});

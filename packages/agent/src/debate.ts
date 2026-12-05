@@ -28,6 +28,11 @@ export interface DebateOptions {
    * no evidence. The text is cut to 1,500 characters before it reaches the critic.
    */
   evidence?: (answer: string) => string | Promise<string>;
+  /**
+   * Called once a turn's answer has been shown, when the critic really checked it (not when the debate was off, the
+   * turn ended in tool calls, or the budget ran out first). `revised` says whether the critic's findings changed the answer.
+   */
+  onChecked?: (info: { revised: boolean }) => void;
 }
 
 /** Model-name families the critic picker tells apart (the first match in a model id wins). */
@@ -132,6 +137,8 @@ export function debateTurn(worker: ModelTurn, opts: DebateOptions, enabled: () =
       return r.text.trim();
     };
     const question = typeof last.content === "string" ? last.content : "";
+    let checked = false;
+    let revisedAnswer = false;
     let messages = request.messages;
     if (question && budget > 100) {
       const plan = await ask(opts.planner, PLANNER_SYSTEM, question).catch(() => "");
@@ -144,13 +151,16 @@ export function debateTurn(worker: ModelTurn, opts: DebateOptions, enabled: () =
       const facts = opts.evidence ? await (async () => opts.evidence!(out.text))().catch(() => "") : "";
       const evidence = facts.trim() ? `\n\nEvidence found without a model (trust it over the answer):\n${facts.trim().slice(0, 1500)}` : "";
       const verdict = parseVerdict(await ask(opts.critic, CRITIC_SYSTEM, `Request:\n${question}\n\nAnswer:\n${out.text}${evidence}`).catch(() => "OK"));
+      checked = true;
       if (verdict.ok) break;
       const revised = await worker({ ...request, messages: [...messages, { role: "assistant", content: out.text }, { role: "user", content: `A reviewer found these problems. Write the corrected answer only.\n${verdict.fixes}` }] }, signal, () => undefined);
       spend(revised.usage, revised.text);
       if (!revised.text.trim()) break;
       out = { ...out, text: revised.text, toolCalls: revised.toolCalls, ...(revised.usage ? { usage: revised.usage } : {}) };
+      revisedAnswer = true;
     }
     if (out.text) onText(out.text);
+    if (checked) opts.onChecked?.({ revised: revisedAnswer });
     return out;
   };
 }

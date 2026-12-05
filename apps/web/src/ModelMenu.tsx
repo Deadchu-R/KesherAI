@@ -55,7 +55,7 @@ export function shortModelName(id: string): string {
  * @param props.gate - Gate mode (core gate/chat-gate.ts): whether this chat is in it and its setter. The menu offers
  *   "Fast (CPU) · routes" at the very top, the recommended entry; it is on top of Auto (the page keeps `auto` on too).
  */
-export function ModelMenu({ models, value, onChange, thinking, auto, gate }: { models: ModelInfo[]; value: string; onChange: (id: string) => void; thinking?: { value?: ThinkingLevel; onChange: (level: ThinkingLevel | null) => void }; auto?: { on: boolean; onChange: (on: boolean) => void }; gate?: { on: boolean; onChange: (on: boolean) => void } }) {
+export function ModelMenu({ models, value, onChange, thinking, auto, gate, debate }: { models: ModelInfo[]; value: string; onChange: (id: string) => void; thinking?: { value?: ThinkingLevel; onChange: (level: ThinkingLevel | null) => void }; auto?: { on: boolean; onChange: (on: boolean) => void }; gate?: { on: boolean; onChange: (on: boolean) => void }; debate?: { value?: "on" | "off"; onChange: (v: "on" | "off" | null) => void } }) {
   const [open, setOpen] = useState(false);
   const [finding, setFinding] = useState(false);
   const [findLine, setFindLine] = useState("");
@@ -158,6 +158,17 @@ export function ModelMenu({ models, value, onChange, thinking, auto, gate }: { m
             </div>
           )}
           {where && <p className="muted small model-where-note">{t("runsOnNote", { name: deviceName(where) })}</p>}
+          {debate && (
+            // The team check (a planner and a critic around the answer) for this chat only; "Settings" follows the global switch.
+            <div className="model-think">
+              <span className="small muted">{L("בדיקת צוות", "Team check")}</span>
+              <div className="segmented" role="group" aria-label={L("בדיקת צוות לצ'אט הזה", "Team check for this chat")}>
+                <button type="button" className={!debate.value ? "on" : ""} aria-pressed={!debate.value} title={L("לפי ההגדרות", "Follow Settings")} onClick={() => debate.onChange(null)}>{L("לפי הגדרות", "Settings")}</button>
+                <button type="button" className={debate.value === "on" ? "on" : ""} aria-pressed={debate.value === "on"} onClick={() => debate.onChange("on")}>{L("פעיל", "On")}</button>
+                <button type="button" className={debate.value === "off" ? "on" : ""} aria-pressed={debate.value === "off"} onClick={() => debate.onChange("off")}>{L("כבוי", "Off")}</button>
+              </div>
+            </div>
+          )}
           {levels.length > 0 && thinking && (
             // How much this reasoning model thinks before answering, for this chat (thinking.ts).
             <div className="model-think">

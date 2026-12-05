@@ -31,3 +31,8 @@ test("the empty-answer notes read in Hebrew", () => {
   assert.equal(gateNoteText("The model returned an empty answer — try again.", he), "המודל החזיר תשובה ריקה — נסו שוב.");
   assert.equal(gateNoteText("The model returned an empty answer — try again.", en), "The model returned an empty answer — try again.");
 });
+
+test("the critic's note under an answer reads in Hebrew", () => {
+  assert.equal(gateNoteText("Checked by a critic: no problems found.", he), "נבדק על ידי מבקר: לא נמצאו בעיות.");
+  assert.equal(gateNoteText("Checked by a critic: the answer was corrected.", en), "Checked by a critic: the answer was corrected.");
+});
