@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { RemoteDesktop, hashPin, pinMatches } from "./remote-desktop.js";
+import { CaptureError, RemoteDesktop, hashPin, pinMatches } from "./remote-desktop.js";
 import type { Backend } from "./computer.js";
 
 test("the PIN is kept hashed; wrong PINs lock after five", () => {
@@ -211,4 +211,39 @@ test("pull the focused window here and follow the cursor: only the front window 
   cursor = undefined;
   assert.equal(await rd.cursorDisplay(s), undefined);
   await assert.rejects(() => rd.cursorDisplay("wrong-token"), /session ended/);
+});
+
+test("monitors off: a black picture is marked, no monitor is a capture error (not the end), wake nudges the mouse", async () => {
+  const done: string[] = [];
+  let shotFails = true;
+  const be = {
+    screenshot: async () => {
+      if (shotFails) throw new Error("no screen");
+      return { png: Buffer.from("x"), scale: 1, width: 800, height: 450 };
+    },
+    cursor: async () => [40, 50] as [number, number],
+    move: async (x: number, y: number) => void done.push(`move ${x},${y}`),
+  } as unknown as Backend;
+  const one = [{ id: "1", index: 1, label: "main", bounds: { x: 0, y: 0, width: 1920, height: 1080 }, input: { x: 0, y: 0, width: 1920, height: 1080 }, scaleFactor: 1, primary: true }];
+  let list = one;
+  let views = 0;
+  const screens = {
+    list: () => list,
+    capture: async (w: number) => [{ id: "1", image: Buffer.from("j"), type: "image/jpeg" as const, width: w, height: 450, dark: true }],
+    viewing: () => void views++,
+  };
+  const rd = new RemoteDesktop(() => ({ enabled: true, pinHash: hashPin("246810") }), () => be, () => screens);
+  const s = rd.start("246810", "phone");
+  assert.equal((await rd.frame(s, 800)).dark, true);
+  assert.equal(views, 1, "each picture tells the desktop app someone watches (keeps monitors awake)");
+  list = [];
+  const err = await rd.frame(s, 800).catch((e: unknown) => e);
+  assert.ok(err instanceof CaptureError);
+  assert.equal(err.reason, "no-display");
+  assert.equal(rd.status().active, true, "the session goes on");
+  shotFails = false;
+  assert.equal((await rd.frame(s, 800)).dark, undefined);
+  assert.equal(await rd.wake(s), true);
+  assert.deepEqual(done, ["move 40,50"], "the cursor stays where it was");
+  await assert.rejects(rd.wake("nope"), /ended/);
 });

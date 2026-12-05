@@ -14,13 +14,15 @@ import { virtualCamera } from "./virtual-camera.js";
 import { app, BrowserWindow, shell, dialog, ipcMain, powerSaveBlocker, globalShortcut, Tray, Menu, Notification, nativeImage, desktopCapturer, powerMonitor, safeStorage, screen as displays } from "electron";
 import { join, resolve, sep } from "node:path";
 import { chmod, copyFile, readFile, rename, stat, writeFile } from "node:fs/promises";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
 import { totalmem } from "node:os";
 import type { KesherServer } from "@kesher/core";
 import { SHORTCUTS, agentOverlayView, branding, shortcutKey, toAccelerator, type AgentOverlayFrame, type ShortcutMap } from "@kesher/shared";
 import { BrowserPane } from "./browser-pane.js";
 import { displaySource } from "./displays.js";
+import { NATIVE_SWITCH, addonFile, loadAddon, pickCapturePath } from "./native-capture.js";
 import { controlBar } from "./control-bar.js";
 import { agentOverlay } from "./agent-overlay.js";
 import { automationSwitches } from "./user-agent.js";
@@ -49,6 +51,8 @@ async function googleClient(): Promise<{ googleClient?: { clientId: string; clie
 }
 
 let server: KesherServer | undefined;
+/** When the phone last got a picture of a monitor (remote control); 0: never. */
+let lastViewed = 0;
 
 /** Folder of bundled resources: `resources/` when packaged, the repo when not. */
 function resourcesDir(): string {
@@ -114,7 +118,8 @@ async function startCore(): Promise<string> {
       },
     },
     // Remote control with several monitors: the list and one picture per monitor (Electron's capture).
-    displays: displaySource(displays, (o) => desktopCapturer.getSources(o), process.platform),
+    // lastViewed: the monitors are kept awake while the phone watches (the loop near powerSaveBlocker below).
+    displays: displaySource(displays, (o) => desktopCapturer.getSources(o), process.platform, () => (lastViewed = Date.now())),
     // Keys at rest (S2): connection keys and tokens in config.json are encrypted with Windows' own protection (DPAPI).
     ...(secretBox() ? { secrets: secretBox()! } : {}),
     // Self-work runs in the worker (an installed copy only), so an update never stops it.
@@ -365,6 +370,12 @@ else {
   mainLog = startMainLog(app, join(process.env.KESHER_DATA_DIR ?? join(app.getPath("home"), `.${branding.appId}`), "logs", "main.log"));
   watchChildren(mainLog);
   void watchHeap(mainLog);
+  // Remote control's capture path (docs/REMOTE_CAPTURE.md): JPEG unless the experimental native addon is switched on
+  // and works; the addon is only looked for when switched on.
+  const nativeOn = process.env[NATIVE_SWITCH] === "1";
+  const nativeAddon = nativeOn ? loadAddon(addonFile(process.resourcesPath ?? "", process.platform, process.arch), existsSync, createRequire(import.meta.url)) : undefined;
+  const capturePath = pickCapturePath(nativeOn, nativeAddon);
+  if (nativeOn) mainLog(`remote capture: ${capturePath.path === "native" ? `native (${capturePath.capture} + ${capturePath.encoder})` : `JPEG (${capturePath.reason})`}`);
 }
 /** `--headless` (or `--server`): run KesherAI without a window, as a server for the phone and other computers (the tray icon opens the window). */
 const headless = process.argv.includes("--headless") || process.argv.includes("--server");
@@ -1133,6 +1144,7 @@ ipcMain.handle("kesher:restart", (event) => {
 // "Keep this computer awake while remote access is on" (Settings → Phone).
 // Checked every few seconds so the setting applies without a restart.
 let awakeBlocker: number | undefined;
+let screenBlocker: number | undefined;
 setInterval(() => {
   const remote = server?.services.config.remote;
   // Also while serving other apps and devices through the API, until a minute after the last request.
@@ -1145,6 +1157,14 @@ setInterval(() => {
   if (!want && awakeBlocker !== undefined) {
     powerSaveBlocker.stop(awakeBlocker);
     awakeBlocker = undefined;
+  }
+  // Remote control: while the phone watches (a picture in the last 30 s) the monitors must not go to sleep, or the
+  // capture turns black (docs/REMOTE_CAPTURE.md). The system's own display timer, no driver; released right after.
+  const watched = Date.now() - lastViewed < 30_000;
+  if (watched && screenBlocker === undefined) screenBlocker = powerSaveBlocker.start("prevent-display-sleep");
+  if (!watched && screenBlocker !== undefined) {
+    powerSaveBlocker.stop(screenBlocker);
+    screenBlocker = undefined;
   }
 }, 5000);
 

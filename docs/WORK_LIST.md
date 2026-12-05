@@ -139,8 +139,15 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
    - ✅ Remote control as a chat surface: `remote_control_status` tool -> card (state, monitors) + panel = the Remote page (monitor picker, live picture, taps/trackpad, keys), `remote-control` in surfaces.ts (RemoteSurface.tsx, remote-surface.ts, core/remote-control-tool.ts).
    - ✅ Trackpad mode (relative cursor, drag = move, tap = click, two-finger scroll) next to direct touch, toggle kept per device (localStorage); pinch-zoom with inverse mapping of taps (RemoteViewer.tsx + remote-view.ts, tested).
    - ✅ "Pull the focused window here" (button under the picker; `POST /api/remote-desktop/pull-window`, Windows/Linux/macOS backends, window centred on the monitor, maximized stays maximized) and follow-the-cursor monitor switching (toggle, off by default, kept per device; `GET /api/remote-desktop/cursor`, Windows/Linux). Pure logic tested (displayAt, placeWindow, followMonitor); not tried on the real PC.
-   - ⬜ Virtual display when monitors are off.
-   - ⬜ Native capture + hardware H.264 over WebRTC (Rust napi-rs addon; research L task) when JPEG pictures are too slow.
+   - ✅ Monitors off (05.12 night, docs/REMOTE_CAPTURE.md part 1): monitors kept awake while the phone watches
+     (powerSaveBlocker prevent-display-sleep, 30 s after the last picture), black picture detected (32 px check) ->
+     note + "Wake the screen" on the phone (`POST /api/remote-desktop/wake`, mouse nudge in place), no monitor at all ->
+     "nothing to capture" note and retry every 3 s instead of ending the session; help on the PC's Remote control page
+     (dummy plug / virtual display driver as the owner's own opt-in, never installed by KesherAI). Not tried on the real PC.
+   - 🔨 Native capture + hardware H.264 (docs/REMOTE_CAPTURE.md part 2): design + measurement plan, Rust pure crate
+     `native/remote-capture` (pick/annexb/rate/stats, cargo test), napi binding skeleton (not built), JS selector +
+     FallbackGuard (`native-capture.ts`, `KESHER_NATIVE_CAPTURE=1`), JPEG baseline numbers in the live `pong`.
+     Waiting on Roee: approve napi deps; then the Windows DXGI + Media Foundation backend (tasks in the doc).
    - ✅ Remote control as a chat surface (every page inside the chat).
 0c. **Approvals from a watch** (Wear OS, was far future): approve / deny / run from the watch.
    - ✅ Light path (30.11, research docs/research/gemini/gemini-2026-11-30-approvals-from-a-wear-os-watch.md): the

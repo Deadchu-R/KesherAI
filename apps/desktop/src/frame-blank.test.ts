@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { FrameMemo, isBlankBitmap } from "./frame-blank.js";
+import { FrameMemo, isBlankBitmap, isDarkBitmap } from "./frame-blank.js";
 
 const bitmap = (w: number, h: number, fill: number) => new Uint8Array(w * h * 4).fill(fill);
 
@@ -33,4 +33,15 @@ test("FrameMemo: the same picture of the same tab is 'same'; any pixel, size or 
   assert.equal(m.check(2, 390, 800, Buffer.from(b)).same, true);
   m.clear();
   assert.equal(m.check(2, 390, 800, Buffer.from(b)).same, false, "after clear the next one is encoded");
+});
+
+test("isDarkBitmap: only a flat near-black picture, never an empty one", () => {
+  const flat = (w: number, h: number, v: number) => new Uint8Array(w * h * 4).fill(v);
+  assert.equal(isDarkBitmap(flat(32, 18, 0), 32, 18), true);
+  assert.equal(isDarkBitmap(flat(32, 18, 12), 32, 18), true);
+  assert.equal(isDarkBitmap(flat(32, 18, 255), 32, 18), false, "flat white is blank, not dark");
+  const lit = flat(32, 18, 0);
+  lit.fill(200, (9 * 32 + 16) * 4, (9 * 32 + 17) * 4);
+  assert.equal(isDarkBitmap(lit, 32, 18), false, "a lit spot on the sampled grid: not dark");
+  assert.equal(isDarkBitmap(new Uint8Array(0), 0, 0), false);
 });

@@ -32,6 +32,23 @@ export function isBlankBitmap(bitmap: Uint8Array, width: number, height: number)
   return true;
 }
 
+/** The brightest a channel may be (0-255) for a flat picture to count as black. */
+const DARK_MAX = 16;
+
+/**
+ * Whether a raw bitmap is one flat, near-black colour: a monitor that is asleep or off, or a locked computer (its
+ * sign-in screen cannot be captured). Remote control shows "wake the screen" then (docs/REMOTE_CAPTURE.md).
+ *
+ * @param bitmap - 4 bytes a pixel (BGRA or RGBA; alpha is not read).
+ * @param width - The bitmap's width in pixels.
+ * @param height - The bitmap's height in pixels.
+ * @returns False for an empty bitmap (nothing is known about it).
+ */
+export function isDarkBitmap(bitmap: Uint8Array, width: number, height: number): boolean {
+  if (width <= 0 || height <= 0 || bitmap.length < width * height * 4) return false;
+  return bitmap[0]! <= DARK_MAX && bitmap[1]! <= DARK_MAX && bitmap[2]! <= DARK_MAX && isBlankBitmap(bitmap, width, height);
+}
+
 /**
  * The last raw picture of the tab the phone watches, so an unchanged page is not encoded again (scan 29.11: the pane
  * encoded a JPEG every 100 ms even when nothing changed, and the core dropped it after encoding). The bitmaps are

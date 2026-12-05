@@ -1,0 +1,14 @@
+# KesherAI's native screen capture + hardware H.264 for remote control (docs/REMOTE_CAPTURE.md).
+# This crate holds the pure, platform-free parts (no dependencies, `cargo test` runs anywhere). The Node binding is a
+# separate crate in node/ (napi-rs), so testing this one never downloads anything.
+[package]
+name = "kesher-remote-capture"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]

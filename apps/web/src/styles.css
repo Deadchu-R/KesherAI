@@ -2621,6 +2621,11 @@ main h1[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
 /* Remote control from the phone */
 .remote-desk { display: flex; flex-direction: column; height: calc(100dvh - var(--bar-h) - 64px); }
 .remote-screen { flex: 1; min-height: 0; background: #000; display: flex; align-items: flex-start; justify-content: center; }
+/* Why the picture is black or missing (monitors asleep/off, none attached); text wraps, never escapes at 390 px. */
+.remote-note { gap: 8px; align-items: center; padding: 8px 10px; margin: 4px 0; border-radius: 8px; background: var(--panel, #1e1e24); border: 1px solid var(--border, #444); }
+.remote-note p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.remote-help summary { cursor: pointer; }
+.remote-help p { overflow-wrap: anywhere; }
 .remote-screen img { display: block; max-width: none; touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; }
 .remote-keys { padding: 6px; gap: 6px; border-top: 1px solid var(--border); }
 .remote-keys button { min-height: 36px; padding: 0 10px; }

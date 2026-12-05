@@ -40,6 +40,11 @@ export interface DisplayShot {
   type: "image/jpeg" | "image/png";
   width: number;
   height: number;
+  /**
+   * The picture is all black (one flat, near-black colour): the monitor is probably asleep or off, or the computer is
+   * locked (Windows does not let an app capture the sign-in screen). The phone shows a note and a "Wake" button.
+   */
+  dark?: boolean;
 }
 
 /** The monitors, from the desktop app. */
@@ -52,6 +57,11 @@ export interface DisplaySource {
    * @param ids - Only these monitors (all when absent).
    */
   capture(maxWidth: number, ids?: string[]): Promise<DisplayShot[]>;
+  /**
+   * Called on every picture the phone gets, so the desktop app keeps the monitors awake while someone watches
+   * (monitors off: docs/REMOTE_CAPTURE.md).
+   */
+  viewing?(): void;
 }
 
 /**
