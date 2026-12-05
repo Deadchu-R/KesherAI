@@ -61,6 +61,7 @@ import {
   type SealedKind,
 } from "../../../packages/shared/src/hub.js";
 import type { TailscaleDirect } from "../../../packages/shared/src/direct-path.js";
+import { AuditBatcher } from "./audit-batch.js";
 import { CachedStore } from "./cached-store.js";
 import { claudeTrigger, fireText, type ClaudeTrigger, type FireResult } from "./claude-cloud.js";
 import { deriveHmacKey, issueDeviceToken, SIGNED_TOKEN_PREFIX, verifyDeviceToken, type DeviceTokenClaims } from "./device-token.js";
@@ -335,25 +336,28 @@ export class Hub {
   private cleanedAt = -Infinity;
   private cleanedWrites = 0;
   /** When each device's "connect" was last audited. */
-  private readonly connectAudited = new Map<string, number>();
+      private readonly connectAudited = new Map<string, number>();
+      /** Batches audit rows in memory and flushes at most once per minute to stay under the 100k row-write quota. */
+      private readonly auditBatcher: AuditBatcher;
 
-  /** @param deps - Storage, sockets, setup values and the outside calls. */
-  constructor(private readonly deps: HubDeps) {
-    this.store = deps.store instanceof CachedStore ? deps.store : new CachedStore(deps.store);
-    this.sockets = deps.sockets;
-    this.now = deps.now ?? Date.now;
-    this.limits = new RateLimiter(this.now);
-    this.schedule =
-      deps.schedule ??
-      ((fn, ms) => {
-        const timer = setTimeout(fn, ms) as { unref?: () => void };
-        timer.unref?.();
-      });
-    this.agentRing = new MemoryStore(this.now());
-    this.connector = new ConnectorAuth(this.store, this.now, (action, grantId) => this.audit(action, grantId ? { deviceId: grantId } : {}));
-    this.geminiTrace = new GeminiTrace(this.store, this.now);
-    this.migrateOnce();
-  }
+      /** @param deps - Storage, sockets, setup values and the outside calls. */
+      constructor(private readonly deps: HubDeps) {
+        this.store = deps.store instanceof CachedStore ? deps.store : new CachedStore(deps.store);
+        this.sockets = deps.sockets;
+        this.now = deps.now ?? Date.now;
+        this.limits = new RateLimiter(this.now);
+        this.schedule =
+          deps.schedule ??
+          ((fn, ms) => {
+            const timer = setTimeout(fn, ms) as { unref?: () => void };
+            timer.unref?.();
+          });
+        this.agentRing = new MemoryStore(this.now());
+        this.auditBatcher = new AuditBatcher({ store: this.store, now: this.now, schedule: this.schedule, warn: deps.warn });
+        this.connector = new ConnectorAuth(this.store, this.now, (action, grantId) => this.audit(action, grantId ? { deviceId: grantId } : {}));
+        this.geminiTrace = new GeminiTrace(this.store, this.now);
+        this.migrateOnce();
+      }
 
   /**
    * One-time fixes, each run once per hub (a settings flag), on the first start after a deploy. Never throws: a
@@ -385,8 +389,8 @@ export class Hub {
   }
 
   private audit(action: string, extra: Omit<AuditRow, "ts" | "action"> = {}): void {
-    this.bestEffort(() => this.store.audit({ ts: this.now(), action, ...extra }));
-  }
+   this.auditBatcher.add({ ts: this.now(), action, ...extra });
+   }
 
   /** A setting, or undefined when storage refuses to read it (a switch then reads as off). */
   private softSetting(key: string): string | undefined {
