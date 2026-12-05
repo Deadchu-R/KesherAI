@@ -281,3 +281,20 @@ test("store: Drive upload is off by default, needs the Google sign-in, and rides
     await Promise.all([dir, pub].map((x) => rm(x, { recursive: true, force: true })));
   }
 });
+
+test("a Windows device name or a trailing dot is not a design folder", async () => {
+  const dir = await tmp();
+  for (const id of ["CON", "nul.txt", "COM1", "lpt9", "board."]) await assert.rejects(writeBoardFolder(dir, { id, title: "t", state: "accepted", html: "<p>x</p>" }, NOW), /valid design id/);
+  await writeBoardFolder(dir, { id: "console-1", title: "t", state: "accepted", html: "<p>x</p>" }, NOW);
+});
+
+test("a link in the publish folder is not written through", { skip: process.platform === "win32" }, async () => {
+  const dir = await tmp();
+  const elsewhere = await tmp();
+  await writeFile(join(elsewhere, "meta.json"), JSON.stringify({ id: "d-1" }));
+  const { symlink } = await import("node:fs/promises");
+  await symlink(elsewhere, join(dir, "d-1"), "dir");
+  const r = await writeBoardFolder(dir, { id: "d-1", title: "t", state: "accepted", html: "<p>x</p>" }, NOW);
+  assert.equal(r.name, "d-1-2");
+  assert.equal(await exists(join(elsewhere, "board.html")), false);
+});

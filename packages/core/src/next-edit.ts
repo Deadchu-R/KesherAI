@@ -33,6 +33,9 @@ export function editWindow(text: string, cursorLine: number): { body: string; fi
 
 /** What the model is asked: the numbered code, the cursor's line, and the exact JSON answer. */
 export function nextEditPrompt(o: { language: string; path: string; text: string; cursorLine: number }): string {
+  // The language and path are one-line labels: a line break in them must not become an instruction line.
+  const label = (v: string) => v.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").trim();
+  o = { ...o, language: label(o.language), path: label(o.path) };
   return [
     `Suggest the single most useful NEXT small edit in ${o.path || "this file"} (${o.language}) after the person's last change near line ${o.cursorLine}`,
     "(for example a caller, a test, an import or a sibling line that must follow the change).",

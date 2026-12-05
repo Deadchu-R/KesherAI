@@ -8,7 +8,7 @@
  * design intake saved (`tools/design/incoming/`, gemini-reader.ts `saveDesign`).
  */
 import { randomBytes } from "node:crypto";
-import { access, constants, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { access, constants, lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join, normalize, resolve, sep } from "node:path";
 
@@ -42,6 +42,8 @@ export interface PublishResult {
 }
 
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/;
+/** Windows device names: a folder called `con`, `NUL.x`, `COM1`... cannot be made there (or means the device). */
+const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)/i;
 const SHOT_NAMES = new Set(["desktop.png", "phone.png"]);
 
 /** The default folder: `~/.kesher/design-publish` (the user's home, whatever it is on this PC). */
@@ -72,7 +74,7 @@ export function cleanPublishDir(input: unknown): string {
 
 /** @returns The id when it is a safe folder name, else throws with statusCode 400. */
 function folderNameOf(id: string): string {
-  if (!SAFE_ID.test(id) || id.includes("..")) throw Object.assign(new Error("Not a valid design id."), { statusCode: 400 });
+  if (!SAFE_ID.test(id) || id.includes("..") || id.endsWith(".") || WINDOWS_RESERVED.test(id)) throw Object.assign(new Error("Not a valid design id."), { statusCode: 400 });
   return id;
 }
 
@@ -113,7 +115,8 @@ export async function writeBoardFolder(publishDir: string, entry: PublishEntry, 
     name = n === 1 ? base : `${base}-${n}`;
     dir = join(publishDir, name);
     const made = await mkdir(dir).then(() => true, (e: NodeJS.ErrnoException) => { if (e.code === "EEXIST") return false; throw e; });
-    if (made || (await ownerOf(dir)) === entry.id) break;
+    // A link (symlink or junction) in the publish folder is never written through, even one that names this id.
+    if (made || (!(await lstat(dir)).isSymbolicLink() && (await ownerOf(dir)) === entry.id)) break;
     if (n === 999) throw Object.assign(new Error("Too many folders with this name."), { statusCode: 409 });
   }
   const at = new Date(now()).toISOString();

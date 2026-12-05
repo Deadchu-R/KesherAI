@@ -490,6 +490,15 @@ export class DesignProposals {
    * @throws With statusCode 409 when no approved design waits or the folder cannot be written to.
    */
   async publishBatch(): Promise<BatchResult> {
+    // One batch at a time: a second tap (or a phone and the PC together) gets the running batch's answer, not a second run.
+    if (this.batchRun) return this.batchRun;
+    this.batchRun = this.runBatch().finally(() => { this.batchRun = undefined; });
+    return this.batchRun;
+  }
+
+  private batchRun?: Promise<BatchResult>;
+
+  private async runBatch(): Promise<BatchResult> {
     const dir = (await this.publishDir()).dir;
     const check = await checkPublishDir(dir, true);
     if (!check.writable) throw Object.assign(new Error(check.reason), { statusCode: 409 });
