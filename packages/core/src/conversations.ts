@@ -40,6 +40,7 @@ import { mcpToolName } from "./mcp.js";
 import { intentNote, isSimpleTurn, missingNote, musicNote, scheduleNote, SEARCH_TOOLS, ToolRouter, type Route } from "./tool-router.js";
 import { READING_ACK_MIN_SEC, ackLoading, ackProgress, ackReading, readingSeconds, type ChatGate, type PlanChat } from "./gate/chat-gate.js";
 import { buildManifest, MEDIA_DEFAULTS } from "./gate/manifest.js";
+import { busyGateTurn } from "./gate/busy-turn.js";
 import { OFFER_INSTALL_TOOL, offerInstallTool } from "./installables.js";
 import { analyzeChatTool } from "./chat-stats.js";
 import { taskBoardTool } from "./task-board-tool.js";
@@ -1722,7 +1723,8 @@ export class ConversationManager {
       // No sorting and no big model (it would load back into the game's card): the small model answers with the light tools.
       g.note("quick", text.length, undefined, 0);
       const t = g.quickTurn(session.toolNames(), true);
-      return t ? { gate: t } : forBig();
+      // The small model has no turn (the gate is paused): say so; never fall through to the chat's own local model.
+      return { gate: t ?? busyGateTurn(text) };
     }
     const d = await g.decide(text, signal, force, session.toolNames().includes("flight_prices") || session.toolNames().includes("travel_search_flights"));
     if (d.route === "quick") {

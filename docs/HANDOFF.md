@@ -158,6 +158,7 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 - Then send_later ~20 min to check `gh run list -b release` and /api/version → updates 2/3, 3/3.
 
 ## State (update on each move)
+- Light profile (05.12 night, platform): no small-model turn in light mode now answers "the small model is busy" (`busyGateTurn`, gate/busy-turn.ts) instead of loading the chat's model into the game's card; picture/"big" messages still go to the big model.
 - Parts manifest (05.12 night, platform): a part larger than `MAX_PART_BYTES` (600 MB) makes the manifest unusable (parts-manifest.ts); anti-rollback still undecided.
 - Research queue cap (05.12 night, platform): at most 150 "asked" prompts (`MAX_WAITING_PROMPTS`, gemini-reader.ts); the manual route answers 400 with the reason, auto adopt/refill stop quietly.
 - Rate limit (05.12 night, platform): `/api/task-inbox/chat-code/tasks` allows 30 per minute (429 after); reusable sliding window `rateWindow` in packages/core/src/rate-window.ts.
