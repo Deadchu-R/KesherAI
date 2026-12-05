@@ -423,6 +423,15 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./pages/CompanionPage").then((m) => ({ default: m.CompanionPanel })),
     tools: ["companion_status"],
   }),
+  // Plugin sandbox (plugin_sandbox_status): the OS sandbox of plugin programs; the card counts the sandboxed ones, the panel has the setting, each plugin's badge and network switch (PluginSandbox.tsx).
+  viewSurface({
+    id: "plugin-sandbox",
+    title: { he: "ארגז חול לתוספים", en: "Plugin sandbox" },
+    kinds: ["plugin-sandbox"],
+    card: () => import("./PluginSandbox").then((m) => ({ default: m.SandboxCard })),
+    panel: () => import("./PluginSandbox").then((m) => ({ default: m.SandboxPanel })),
+    tools: ["plugin_sandbox_status"],
+  }),
   ...(Object.keys(EDITOR_SURFACE) as EditorId[]).map(editorSurface),
 ];
 

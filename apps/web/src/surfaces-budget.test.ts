@@ -43,6 +43,7 @@ const BUDGET_KB: Record<string, number> = {
   "gemini-code": 9, // 2026-12-04: Tasks > Gemini code in the chat (GeminiCodeTab.tsx + gemini-code-page.ts); not measured yet, set like provider-usage
   "design-publish": 11, // 2026-12-04: read-only status card + panel (DesignPublishFolder.tsx, shared with the Designs tab); not measured yet, set like provider-usage
   "remote-control": 22, // 2026-12-05: card + panel + RemotePage and the live viewer (RemoteViewer.tsx + remote-view.ts) in one chunk; not measured yet (run `pnpm measure:surfaces` after a build and tighten)
+  "plugin-sandbox": 6, // 2026-12-05: card + panel share PluginSandbox.tsx (badge, setting, network switch); not measured yet, set like companion
   companion: 6, // 2026-12-05: card + panel share the Companion page (CompanionPage.tsx); not measured yet, set like provider-usage
   "lead-status": 12, // 2026-12-04: lead chat card + live panel (LeadSurface.tsx + LeadLive.tsx + lead-live.ts); not measured yet, set like provider-usage
 };

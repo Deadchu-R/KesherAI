@@ -44,8 +44,8 @@ export interface HookResult {
   timedOut: boolean;
 }
 
-/** Runs one command (tests give a fake). */
-export type HookExec = (o: { command: string; cwd: string | undefined; env: Record<string, string>; stdin: string; timeoutMs: number }) => Promise<HookResult>;
+/** Runs one command (tests give a fake). `launch` is the command line of the OS sandbox around it (no shell then). */
+export type HookExec = (o: { command: string; cwd: string | undefined; env: Record<string, string>; stdin: string; timeoutMs: number; launch?: { command: string; args: string[] } }) => Promise<HookResult>;
 
 /** Claude Code's names for KesherAI's tools, so a plugin's `matcher: "Bash"` or `"Edit|Write"` works. */
 const CLAUDE_NAMES: Record<string, string> = {
@@ -92,7 +92,8 @@ export const runHookCommand: HookExec = (o) =>
     let stdout = "";
     let stderr = "";
     let timedOut = false;
-    const p = spawn(o.command, { shell: true, cwd: o.cwd, env: childEnv(process.env, o.env), stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
+    const opts = { cwd: o.cwd, env: childEnv(process.env, o.env), stdio: ["pipe", "pipe", "pipe"] as ["pipe", "pipe", "pipe"], windowsHide: true };
+    const p = o.launch ? spawn(o.launch.command, o.launch.args, opts) : spawn(o.command, { ...opts, shell: true });
     const timer = setTimeout(() => {
       timedOut = true;
       p.kill("SIGKILL");
@@ -149,10 +150,12 @@ export class HookRunner {
   /**
    * @param commands - The commands that may run now (enabled and approved plugins only; read each time).
    * @param exec - Runs one command.
+   * @param sandbox - The OS sandbox command line for a hook (undefined: it runs as it is).
    */
   constructor(
     private readonly commands: () => HookCommand[],
     private readonly exec: HookExec = runHookCommand,
+    private readonly sandbox?: (h: HookCommand, cwd: string | undefined) => Promise<{ command: string; args: string[] } | undefined>,
   ) {}
 
   /**
@@ -167,7 +170,8 @@ export class HookRunner {
     const out: Verdict = {};
     for (const h of this.commands().filter((c) => c.event === event && (tool === undefined || matchesTool(c.matcher, tool)))) {
       const stdin = JSON.stringify({ session_id: base.sessionId, ...(base.cwd ? { cwd: base.cwd } : {}), hook_event_name: event, ...payload });
-      const r = await this.exec({ command: h.command, cwd: base.cwd ?? h.root, env: { ...h.env, CLAUDE_PLUGIN_ROOT: h.root, ...(base.cwd ? { CLAUDE_PROJECT_DIR: base.cwd } : {}) }, stdin, timeoutMs: Math.min(Math.max(h.timeoutMs, 1000), HOOK_MAX_MS) }).catch(
+      const launch = await this.sandbox?.(h, base.cwd).catch(() => undefined);
+      const r = await this.exec({ ...(launch ? { launch: { command: launch.command, args: launch.args } } : {}), command: h.command, cwd: base.cwd ?? h.root, env: { ...h.env, CLAUDE_PLUGIN_ROOT: h.root, ...(base.cwd ? { CLAUDE_PROJECT_DIR: base.cwd } : {}) }, stdin, timeoutMs: Math.min(Math.max(h.timeoutMs, 1000), HOOK_MAX_MS) }).catch(
         (): HookResult => ({ code: null, stdout: "", stderr: "", timedOut: false }),
       );
       const v = readVerdict(r, event);

@@ -79,6 +79,26 @@ export async function extensionRoutes(app: FastifyInstance, s: KesherServices): 
     });
   });
 
+  // The OS sandbox for plugin programs: the setting and what this computer can do. Any device may look; only this computer changes it.
+  app.get("/api/claude-plugins/sandbox", async () => ({ on: s.config.claudePlugins.sandbox !== false, status: await s.pluginSandbox?.status() }));
+  app.put<{ Body: { on?: boolean } }>("/api/claude-plugins/sandbox", async (req, reply) => {
+    if (refuse(req)) return reply.code(403).send({ error: localOnly });
+    if (typeof req.body?.on !== "boolean") return reply.code(400).send({ error: "on: true or false." });
+    s.config.claudePlugins.sandbox = req.body.on;
+    await s.saveConfig();
+    return { on: req.body.on, status: await s.pluginSandbox?.status() };
+  });
+
+  // Whether one plugin's programs may use the network (off until the user allows it).
+  app.post<{ Params: { name: string }; Body: { network?: boolean } }>("/api/claude-plugins/:name/network", async (req, reply) => {
+    if (refuse(req)) return reply.code(403).send({ error: localOnly });
+    if (typeof req.body?.network !== "boolean") return reply.code(400).send({ error: "network: true or false." });
+    return guarded(reply, async () => {
+      await s.claudePlugins.setNetwork(req.params.name, req.body.network!);
+      return { ok: true };
+    });
+  });
+
   app.post<{ Params: { name: string }; Body: { enabled?: boolean } }>("/api/claude-plugins/:name/enable", async (req, reply) => {
     if (refuse(req)) return reply.code(403).send({ error: localOnly });
     return guarded(reply, async () => {

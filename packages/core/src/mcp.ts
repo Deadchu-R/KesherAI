@@ -224,7 +224,18 @@ export class McpManager {
     private readonly fetcher: typeof fetch = fetch,
   ) {}
 
+  /** Puts a packaged plugin server's command in the OS sandbox (set by the server; none in tests). */
+  private sandboxer?: (cfg: McpServerConfig, env: NodeJS.ProcessEnv) => Promise<McpServerConfig>;
   private resolver?: (cfg: McpServerConfig) => Promise<McpServerConfig>;
+
+  /**
+   * Sets how a plugin's stdio server is put in the OS sandbox when it starts.
+   *
+   * @param wrap - Takes the resolved server and its environment, returns the one to spawn (the same when there is no sandbox).
+   */
+  setSandbox(wrap: ((cfg: McpServerConfig, env: NodeJS.ProcessEnv) => Promise<McpServerConfig>) | undefined): void {
+    this.sandboxer = wrap;
+  }
 
   /**
    * Sets how a managed server (an extension's or a plugin's) gets its real command when it starts.
@@ -404,9 +415,10 @@ export class McpManager {
       // A packaged server (an extension's or a plugin's) gets only what a program needs, never KesherAI's keys.
       const shellEnv = cfg.transport === "stdio" ? await this.spawnEnv(process.env) : process.env;
       const baseEnv = stored.managed ? childEnv(shellEnv) : shellEnv;
+      const spawnCfg = cfg.transport === "stdio" && stored.managed?.kind === "plugin" && this.sandboxer ? await this.sandboxer(cfg, { ...baseEnv, ...cfg.env }) : cfg;
       const t: Transport =
         cfg.transport === "stdio"
-          ? new StdioTransport(cfg, (why) => {
+          ? new StdioTransport(spawnCfg, (why) => {
               if (this.live.get(id)?.t === t) this.setStatus(id, { state: "error", error: why, tools: [] });
             }, baseEnv)
           : new HttpTransport(cfg, async () => (await this.tokenFor(id)) ?? (cfg.headers?.Authorization || cfg.headers?.authorization ? undefined : this.presetToken(cfg)), () => this.refreshToken(id));

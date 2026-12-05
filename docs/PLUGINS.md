@@ -333,3 +333,13 @@ Where Node's own file sandbox cannot be used (the installed desktop app runs plu
 runner limits the file functions itself: a plugin that did not declare "filesystem" can read its own folder and read
 and write its data folder (`ctx.dataDir`). Bundle the packages your plugin uses into its `dist/` (a bundler such as
 esbuild), so nothing outside its folder has to be read.
+
+## OS sandbox for Claude Code plugins' programs
+
+The MCP servers and hooks a Claude Code plugin brings run inside the operating system's sandbox when the computer has
+one: `bwrap` on Linux, `sandbox-exec` on macOS (setting "Run plugin programs in an OS sandbox", on by default). The
+program reads its own folder, writes its own data folder and the folders its settings name, and has **no network**
+until the user switches it on for that plugin. `~/.ssh`, `~/.claude`, other credential folders and KesherAI's data folder
+are never reachable. On Windows there is no such tool in plain Node/PowerShell (a job object with a low-integrity
+token needs native code), and a computer without a working tool is the same: the plugin card shows a visible
+"Not sandboxed" badge with the reason, never silently. The planner is `packages/core/src/sandbox-plan.ts` (pure).

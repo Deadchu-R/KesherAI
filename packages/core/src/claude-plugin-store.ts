@@ -13,6 +13,8 @@ import { tmpdir } from "node:os";
 import type { AgentDef } from "./agents.js";
 import { insidePlugin, loadPlugin, withPluginRoot, type LoadedPlugin, type PluginCommand, type PluginMcp } from "./claude-plugin.js";
 import { HOOK_EVENTS, type HookCommand } from "./plugin-hooks.js";
+import type { SandboxPlan, SandboxReason } from "./sandbox-plan.js";
+import { runtimeDirs, type SandboxRuntime } from "./sandbox-runtime.js";
 import type { McpServerConfig } from "./mcp.js";
 import { checkUserConfig, type McpbField, type McpbValue } from "./mcpb.js";
 import { sealText, unsealText } from "./config.js";
@@ -159,6 +161,8 @@ interface PluginState {
   /** Stays at this version: no update until it is released. */
   pinned?: boolean;
   installedAt: string;
+  /** The user allowed this plugin's programs to use the network (off by default; Claude plugins cannot declare it). */
+  network?: boolean;
   /** What the user entered for the plugin's `userConfig`: plain values, and the sensitive ones sealed (JSON each). */
   config?: { values: Record<string, McpbValue>; sealed: Record<string, string> };
 }
@@ -196,6 +200,13 @@ export interface PluginInfo {
   mcp: "none" | "needs-approval" | "approved";
   /** Identifies the exact MCP servers; the page sends it back with an approval. */
   mcpHash: string;
+  /** How its programs (MCP servers, hooks) run: in the OS sandbox or not, and whether the network is open to them. */
+  sandbox: {
+    /** `on`: sandboxed; `off`: the setting is off; `no-tool`: this computer has no working sandbox tool; `unsupported-os`: no way on this system (Windows); `none`: it brings no programs. */
+    state: "on" | "none" | SandboxReason;
+    tool?: "bwrap" | "sandbox-exec";
+    network: boolean;
+  };
   /** The settings the plugin asks for; a sensitive value is never sent back (`has` says it is saved). */
   fields: Array<McpbField & { key: string; has: boolean; value?: McpbValue }>;
   /** False while a required setting is empty (its MCP servers stay off). */
@@ -260,6 +271,7 @@ export class ClaudePluginStore {
   private state: StateFile = { plugins: {}, marketplaces: [] };
   private loaded = new Map<string, LoadedPlugin>();
   private ready?: Promise<void>;
+  private sandbox?: SandboxRuntime;
 
   /**
    * @param dir - `<data>/claude-plugins`.
@@ -274,6 +286,75 @@ export class ClaudePluginStore {
     private readonly fetcher: typeof fetch = fetch,
     private readonly seal: { seal(t: string): string; unseal(t: string): string | undefined } = { seal: sealText, unseal: unsealText },
   ) {}
+
+  /** Where the plugin's programs run: the OS sandbox (when the computer has one and the setting is on). */
+  setSandbox(rt: SandboxRuntime | undefined): void {
+    this.sandbox = rt;
+  }
+
+  /** The folder a plugin's sandboxed programs may write to. */
+  private dataDir(name: string): string {
+    return join(this.dir, "data", name);
+  }
+
+  /**
+   * Lets a plugin's programs use the network (or not). They are started again with the new rule the next time they
+   * connect.
+   *
+   * @param name - The plugin.
+   * @param on - Whether the network is open to it.
+   * @throws {PluginError} When there is no such plugin.
+   */
+  async setNetwork(name: string, on: boolean): Promise<void> {
+    await this.load();
+    const st = this.state.plugins[name];
+    if (!st) throw new PluginError("No such plugin.");
+    st.network = on;
+    await this.save();
+  }
+
+  /**
+   * Wraps a plugin MCP server's command in the OS sandbox: it reads its own folder, writes its own data folder and the
+   * folders its settings name, and has no network unless the user allowed it. Without a working sandbox it comes back
+   * as it was (the plugin card says so).
+   *
+   * @param cfg - The server (`managed.id` is `plugin:server`), already resolved.
+   * @param env - The environment it starts with (its `PATH` is read for the program's own folders).
+   */
+  async sandboxServer(cfg: McpServerConfig, env: NodeJS.ProcessEnv): Promise<McpServerConfig> {
+    const plugin = (cfg.managed?.id ?? "").split(":")[0] ?? "";
+    const st = this.state.plugins[plugin];
+    const p = this.loaded.get(plugin);
+    if (!this.sandbox || cfg.transport !== "stdio" || !cfg.command || !st || !p) return cfg;
+    const root = resolve(this.pluginDir(plugin));
+    const data = this.dataDir(plugin);
+    await mkdir(data, { recursive: true });
+    const read = [root, ...runtimeDirs(env.PATH ?? env.Path)];
+    const write = [data];
+    // A setting that names a folder or file ("notes folder") is the folder the user chose for this plugin.
+    for (const [k, v] of Object.entries(this.optionsOf(plugin, p).values)) {
+      const f = p.userConfig[k];
+      for (const one of Array.isArray(v) ? v : [v]) if (typeof one === "string" && one.startsWith("/")) (f?.type === "directory" ? write : f?.type === "file" ? read : []).push(one);
+    }
+    const plan = await this.sandbox.plan(cfg.command, cfg.args ?? [], { readDirs: read, writeDirs: write, network: st.network === true, trusted: [this.dir] });
+    return plan.kind === "none" ? cfg : { ...cfg, command: plan.command, args: plan.args };
+  }
+
+  /**
+   * The command line for one hook under the OS sandbox: a shell in the sandbox that reads the plugin's folder, writes
+   * the project folder and the plugin's data folder; no network unless allowed. Undefined: run it as it is.
+   *
+   * @param h - The hook.
+   * @param cwd - The folder it starts in.
+   */
+  async sandboxHook(h: HookCommand, cwd: string | undefined): Promise<SandboxPlan | undefined> {
+    const st = this.state.plugins[h.plugin];
+    if (!this.sandbox || !st || process.platform === "win32") return undefined;
+    const data = this.dataDir(h.plugin);
+    await mkdir(data, { recursive: true });
+    const plan = await this.sandbox.plan("/bin/sh", ["-c", h.command], { readDirs: [h.root, ...runtimeDirs(process.env.PATH)], writeDirs: [data, ...(cwd && cwd !== h.root ? [cwd] : [])], network: st.network === true, ...(cwd ? { cwd } : {}), trusted: [this.dir] });
+    return plan.kind === "none" ? undefined : plan;
+  }
 
   private pluginDir(name: string): string {
     if (!/^[a-z0-9][a-z0-9._-]{0,59}$/.test(name)) throw new PluginError("No such plugin.");
@@ -349,6 +430,7 @@ export class ClaudePluginStore {
   /** @returns The installed plugins. */
   async list(): Promise<PluginInfo[]> {
     await this.load();
+    const sb = await this.sandbox?.status();
     return Object.entries(this.state.plugins).flatMap(([name, st]) => {
       const p = this.loaded.get(name);
       if (!p) return [];
@@ -376,6 +458,12 @@ export class ClaudePluginStore {
           hooks: !used.length ? ("none" as const) : st.hooksApproved === hooksHash(p.hooks) ? ("approved" as const) : ("needs-approval" as const),
           mcpHash: mcpHash(p.mcpServers),
           mcp: !Object.keys(p.mcpServers).length ? ("none" as const) : this.mcpOk(name) ? ("approved" as const) : ("needs-approval" as const),
+          sandbox: {
+            // HTTP servers run elsewhere; only stdio servers and hooks are programs on this computer.
+            state: !used.length && !Object.values(p.mcpServers).some((m) => m.transport === "stdio") ? ("none" as const) : sb?.active ? ("on" as const) : (sb?.reason ?? "no-tool"),
+            ...(sb?.tool ? { tool: sb.tool } : {}),
+            network: st.network === true,
+          },
           fields: this.fieldsOf(name, p),
           ready: !Object.keys(checkUserConfig(p.userConfig, this.valuesOf(name)).errors).length,
           warnings: p.warnings,

@@ -284,3 +284,39 @@ test("userConfig in hook commands: safe values are pasted in, others only reach 
   assert.equal(h!.env?.CLAUDE_PLUGIN_OPTION_REGION, "il-1");
   assert.equal((await store.list())[0]!.hooksHash, info.hooksHash, "the approval still fits: it is tied to the commands as written");
 });
+
+test("sandbox: a plugin's server and hooks get the OS sandbox command line; the network follows the user's switch", async () => {
+  const { store, dir } = await setup();
+  const { SandboxRuntime } = await import("./sandbox-runtime.js");
+  store.setSandbox(new SandboxRuntime({ enabled: () => true, env: { home: "/home/u", dataRoot: "/home/u/.kd" }, platform: "linux", find: () => "/usr/bin/bwrap", probe: async () => true }));
+  const info = await store.installFolder(await folder(plugin()));
+  assert.deepEqual(info.sandbox, { state: "on", tool: "bwrap", network: false });
+  const cfg: McpServerConfig = { id: "x", name: "db", transport: "stdio", command: "node", args: ["db.js"], enabled: true, managed: { kind: "plugin", id: "acme:db" } };
+  const run = await store.sandboxServer(cfg, { PATH: "/usr/bin:/opt/tools/node/bin" });
+  assert.equal(run.command, "/usr/bin/bwrap");
+  assert.ok(run.args!.includes("--unshare-all") && !run.args!.includes("--share-net"));
+  assert.ok(run.args!.join(" ").includes(`--bind-try ${join(dir, "data", "acme")}`));
+  assert.ok(run.args!.includes("/opt/tools/node/bin") && !run.args!.some((a) => a.includes(".ssh")));
+  assert.deepEqual(run.args!.slice(-2), ["node", "db.js"]);
+  await store.setNetwork("acme", true);
+  assert.ok((await store.sandboxServer(cfg, {})).args!.includes("--share-net"));
+  const hook = await store.sandboxHook({ plugin: "acme", root: join(dir, "plugins", "acme"), event: "PreToolUse", command: "echo hi", timeoutMs: 1000 }, "/work/proj");
+  assert.equal(hook?.command, "/usr/bin/bwrap");
+  assert.deepEqual(hook?.args.slice(-3), ["/bin/sh", "-c", "echo hi"]);
+  assert.ok(hook!.args.join(" ").includes("--bind-try /work/proj /work/proj"));
+  // A plugin of another store without a sandbox, or an HTTP server, is left alone.
+  assert.equal((await store.sandboxServer({ ...cfg, transport: "http" }, {})).command, "node");
+  store.setSandbox(undefined);
+  assert.equal((await store.sandboxServer(cfg, {})).command, "node");
+});
+
+test("sandbox: when the computer has no tool the plugin is marked with the reason, never silently", async () => {
+  const { store } = await setup();
+  const { SandboxRuntime } = await import("./sandbox-runtime.js");
+  store.setSandbox(new SandboxRuntime({ enabled: () => true, env: { home: "/home/u", dataRoot: "/home/u/.kd" }, platform: "linux", find: () => undefined }));
+  assert.equal((await store.installFolder(await folder(plugin()))).sandbox.state, "no-tool");
+  store.setSandbox(new SandboxRuntime({ enabled: () => true, env: { home: "C:/Users/u", dataRoot: "C:/d" }, platform: "win32" }));
+  assert.equal((await store.list())[0]!.sandbox.state, "unsupported-os");
+  store.setSandbox(new SandboxRuntime({ enabled: () => false, env: { home: "/h", dataRoot: "/d" }, platform: "linux" }));
+  assert.equal((await store.list())[0]!.sandbox.state, "off");
+});

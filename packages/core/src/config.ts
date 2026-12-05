@@ -869,6 +869,13 @@ export const KesherConfigSchema = z.object({
       allowApprovals: z.boolean().default(false),
     })
     .prefault({}),
+  /** Claude Code plugins (Settings > Connections). */
+  claudePlugins: z
+    .object({
+      /** Run the programs a plugin brings (MCP servers, hooks) in an OS sandbox where the computer has one (bwrap, sandbox-exec); a visible badge says when it cannot. */
+      sandbox: z.boolean().default(true),
+    })
+    .prefault({}),
   /** Notifications when long work ends or KesherAI waits for an answer. */
   notifications: z
     .object({

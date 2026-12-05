@@ -148,6 +148,8 @@ export interface KesherServices {
   extensions: import("./mcpb.js").ExtensionStore;
   /** Claude Code plugins installed in KesherAI (skills, commands, agents, hooks, MCP servers) and their marketplaces. */
   claudePlugins: import("./claude-plugin-store.js").ClaudePluginStore;
+  /** The OS sandbox for plugin programs (its status is on the plugin cards). */
+  pluginSandbox?: import("./sandbox-runtime.js").SandboxRuntime;
   /** Node.js and uv for MCP servers, installed by KesherAI on request. */
   runtimes: Runtimes;
   /** Measured writing speed per model on this computer. */

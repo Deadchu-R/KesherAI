@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { api, isRemote, withToken } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { NetworkSwitch, SandboxBadge, SandboxSetting } from "./PluginSandbox";
+import type { PluginSandboxInfo } from "./plugin-sandbox-view";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -58,6 +60,8 @@ export interface Plug {
   hooksHash: string;
   /** The plugin's MCP servers stay off until approved on the same card as the hooks. */
   mcp: "none" | "needs-approval" | "approved";
+  /** How its programs run: in the OS sandbox or not (always shown), and the network switch. */
+  sandbox?: PluginSandboxInfo;
   /** The settings the plugin asks for (its `userConfig`); a secret is never sent back. */
   fields?: ExtField[];
   /** False while a required setting is empty. */
@@ -92,12 +96,14 @@ export function ClaudeExtensions() {
   const [view, setView] = useState<Plug | null>(null);
   const [drag, setDrag] = useState(false);
   const [source, setSource] = useState("");
+  const [sbx, setSbx] = useState<{ on: boolean; status?: { active: boolean; tool?: string; reason?: string } } | null>(null);
   const [market, setMarket] = useState("");
   const file = useRef<HTMLInputElement>(null);
 
   const load = async () => {
     const [e, p] = await Promise.all([api<{ extensions: Ext[] }>("/api/extensions"), api<{ plugins: Plug[]; marketplaces: Market[] }>("/api/claude-plugins")]).catch(() => [undefined, undefined] as const);
     if (e) setExts(e.extensions);
+    void api<{ on: boolean; status?: { active: boolean; tool?: string; reason?: string } }>("/api/claude-plugins/sandbox").then(setSbx, () => undefined);
     if (p) {
       setPlugins(p.plugins);
       setMarkets(p.marketplaces);
@@ -175,6 +181,7 @@ export function ClaudeExtensions() {
       ))}
 
       <h3>{L("תוספים של Claude Code", "Claude Code plugins")}</h3>
+      <SandboxSetting state={sbx} onChange={() => void load()} />
       {plugins.length === 0 && <p className="muted small">{L("עוד לא הותקנו תוספים.", "No plugins installed yet.")}</p>}
       {plugins.map((p) => (
         <div key={p.name} className="mcp-row">
@@ -187,6 +194,8 @@ export function ClaudeExtensions() {
             </label>
           </div>
           {p.description && <p className="muted small" dir="auto">{p.description}</p>}
+          {p.sandbox && <SandboxBadge info={p.sandbox} />}
+          {p.sandbox && <NetworkSwitch name={p.name} info={p.sandbox} onChange={() => void load()} />}
           <p className="muted small" dir="ltr">{p.source.where}{p.commit ? ` @ ${p.commit.slice(0, 7)}` : ""}{p.pinned ? ` · ${L("נעוץ", "pinned")}` : ""}</p>
           <div className="row">
             <button type="button" className="claude-adds-btn" onClick={() => setView(p)}>{L("מה התוסף מוסיף", "What it adds")}</button>
