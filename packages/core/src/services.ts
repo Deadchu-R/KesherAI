@@ -80,6 +80,8 @@ export interface KesherServices {
   pluginInstallRequests: InstallRequests;
   /** The built-in llama.cpp engine. */
   engine: LlamaEngine;
+  /** Hot-swap supervisor with RAM page-cache warming (optional; absent in tests and when disabled). */
+  modelSupervisor?: import("./model-supervisor.js").ModelSupervisor;
   /** The chat model files on this computer (KesherAI's own and the scanned folders), cached for 5 minutes. */
   localModels?: () => Promise<Array<{ path: string; name: string; size: number }>>;
   /** Saved projects and conversations. */

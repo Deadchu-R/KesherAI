@@ -100,6 +100,8 @@ export async function loadModel(s: KesherServices, modelPath: string, name?: str
   // Before too: the guard checks every few seconds, and a load takes up to a minute; after a long idle time it
   // stopped the server while it was still loading (found on the PC: "stopped: unused for a while" twice in a row).
   s.guard.touch("llamacpp");
+  // Warm the OS page cache ahead of the engine read when the supervisor is available; degrades to a no-op when not.
+  if (s.modelSupervisor) await s.modelSupervisor.warm(modelPath);
   // A big model (8 GB and more) is a heavy job: it waits for a running build or install, and they wait for it.
   const big = ((await stat(modelPath).catch(() => undefined))?.size ?? 0) >= 8 * 1024 ** 3;
   if (big) await heavyGate.run({ en: `loading ${basename(modelPath)}`, he: `טעינת המודל ${basename(modelPath)}` }, () => s.engine.load(modelPath));
