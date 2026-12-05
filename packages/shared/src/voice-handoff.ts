@@ -24,6 +24,10 @@ export const VOICE_TARGETS = {
   total: 2300,
   /** Speaking over an answer stops it within this time (barge-in). */
   bargeIn: 300,
+  /** Stage 1: TTS volume duck must happen within this many ms of speech onset. */
+  bargeInDuck: 90,
+  /** Stage 2: hard cancel of TTS + LLM stream must complete within this many ms of confirmed barge-in. */
+  bargeInCancel: 180,
 } as const;
 
 /** Longest spoken reply, in characters (about two short sentences). */
@@ -60,8 +64,10 @@ export interface VoiceState {
   liveFrom: number;
   liveSaid: number;
   /** The user stopped the direct answer (barge-in) or it got too long: the rest is not said. */
-  hushed: boolean;
-}
+   hushed: boolean;
+   /** TTS is currently ducked (stage 1 barge-in); restored on unduck or hard cancel. */
+   ducked: boolean;
+  }
 
 /** Something that happened, from the microphone, the speech engines, the voice model or the chat. */
 export type VoiceEvent =
@@ -92,6 +98,12 @@ export type VoiceEvent =
 export type VoiceEffect =
   | { do: "say"; text: string }
   | { do: "stopSpeaking" }
+  /** Stage 1 barge-in: lower TTS volume at once (within {@link VOICE_TARGETS.bargeInDuck} ms) so the user hears themselves. */
+  | { do: "duckTts" }
+  /** Restore TTS volume after a false barge-in or when speaking ends. */
+  | { do: "unduckTts" }
+  /** Stage 2 barge-in: hard-cancel TTS playback and abort the active LLM stream (within {@link VOICE_TARGETS.bargeInCancel} ms). */
+  | { do: "cancelStream" }
   | { do: "transcribe" }
   /** Ask the small voice model (`working`: a job is still running, so it can say so). */
   | { do: "ask"; text: string; working: boolean }
@@ -127,7 +139,20 @@ export const VOICE_BRIEF =
  * @param o.lastSeq - The latest answer already in the chat (not read aloud).
  */
 export function voiceStart(o: { he: boolean; fallback: boolean; lastSeq: number }): VoiceState {
-  return { he: o.he, phase: "ready", job: "none", direct: false, fallback: o.fallback, announced: [], queue: [], lastSeq: o.lastSeq, heard: "", liveFrom: 0, liveSaid: 0, hushed: false };
+ return { he: o.he, phase: "ready", job: "none", direct: false, fallback: o.fallback, announced: [], queue: [], lastSeq: o.lastSeq, heard: "", liveFrom: 0, liveSaid: 0, hushed: false, ducked: false };
+}
+
+/**
+ * Whether a short utterance during TTS is likely a backchannel ("uh-huh", "mm", "כן") rather than a real barge-in.
+ * Backchannels should not trigger hard cancel; they may still duck briefly for comfort.
+ *
+ * @param text - The partial or final transcript heard while TTS was playing.
+ */
+export function isBackchannel(text: string): boolean {
+ const words = text.trim().toLowerCase().replace(/[^\p{L}\p{N}\s']/gu, " ").split(/\s+/).filter(Boolean);
+ if (!words.length || words.length > 3) return false;
+ const BACK = new Set(["uh", "uhhuh", "uh-huh", "mhm", "mm", "mmm", "hmm", "yeah", "yep", "yup", "ok", "okay", "right", "sure", "aha", "ah", "oh", "ken", "כן", "אוקיי", "סבבה", "בסדר"]);
+ return words.every((w) => BACK.has(w) || BACK.has(w.replace(/^[ו]/, "")));
 }
 
 const line = (s: VoiceState, k: keyof typeof VOICE_LINES) => VOICE_LINES[k][s.he ? "he" : "en"];
@@ -176,10 +201,24 @@ function sayLive(s: VoiceState, text: string, final: boolean, fx: VoiceEffect[])
   return n;
 }
 
-/** Speech over the voice: stop now, drop the waiting lines and the rest of a direct answer. */
+/**
+ * Stage 1 barge-in: duck TTS volume at once so the user hears themselves; the hard cancel waits for confirmation.
+ * Called as soon as speech onset is detected while TTS is playing (within {@link VOICE_TARGETS.bargeInDuck} ms).
+ */
+function duckOnSpeech(s: VoiceState, fx: VoiceEffect[]): VoiceState {
+ if (!s.ducked) fx.push({ do: "duckTts" });
+ return { ...s, ducked: true };
+}
+
+/**
+ * Stage 2 barge-in: hard-cancel TTS playback and abort the active LLM stream after sustained speech confirms intent.
+ * Drops queued lines and marks direct answers as hushed so their remainder is not spoken.
+ */
 function bargeIn(s: VoiceState, fx: VoiceEffect[]): VoiceState {
-  fx.push({ do: "stopSpeaking" });
-  return { ...s, queue: [], hushed: s.hushed || (s.direct && s.job !== "none") };
+ if (s.ducked) fx.push({ do: "unduckTts" });
+ fx.push({ do: "cancelStream" });
+ fx.push({ do: "stopSpeaking" });
+ return { ...s, queue: [], hushed: s.hushed || (s.direct && s.job !== "none"), ducked: false };
 }
 
 /**
@@ -198,18 +237,26 @@ export function voiceStep(s: VoiceState, e: VoiceEvent): { state: VoiceState; ef
   const fx: VoiceEffect[] = [];
   let n = s;
   switch (e.type) {
-    case "speechStart":
-      n = { ...(s.phase === "speaking" ? bargeIn(s, fx) : s), phase: "hearing" };
-      break;
+        case "speechStart":
+          // Stage 1: duck TTS at once on speech onset while speaking; hard cancel waits for sustained confirmation.
+          n = s.phase === "speaking" ? duckOnSpeech(s, fx) : s;
+          n = { ...n, phase: "hearing" };
+          break;
     case "speechEnd":
-      if (s.phase !== "hearing") break;
-      // A click or a cough: nothing to transcribe.
-      if (e.seconds < 0.4) n = free(s, fx);
-      else {
-        fx.push({ do: "transcribe" });
-        n = { ...s, phase: "transcribing" };
-      }
-      break;
+            if (s.phase !== "hearing") break;
+            // A click, a cough, or a backchannel while TTS was playing: unduck and keep speaking.
+            if (e.seconds < 0.4) {
+              if (s.ducked) {
+                fx.push({ do: "unduckTts" });
+                n = { ...s, ducked: false, phase: "speaking" };
+              } else {
+                n = free(s, fx);
+              }
+              break;
+            }
+            fx.push({ do: "transcribe" });
+            n = { ...s, phase: "transcribing" };
+            break;
     case "transcript": {
       const text = e.text.trim();
       if (s.phase !== "transcribing") break;
@@ -252,11 +299,12 @@ export function voiceStep(s: VoiceState, e: VoiceEvent): { state: VoiceState; ef
       if (s.phase === "speaking") n = free({ ...s, phase: "ready" }, fx);
       break;
     case "bargeIn":
-      if (s.phase === "speaking") {
-        n = bargeIn(s, fx);
-        n = { ...n, phase: n.direct && n.job !== "none" ? "replying" : "ready" };
-      }
-      break;
+            if (s.phase === "speaking") {
+              // Explicit barge-in (tap/esc): go straight to stage 2 hard cancel.
+              n = bargeIn(s, fx);
+              n = { ...n, phase: n.direct && n.job !== "none" ? "replying" : "ready" };
+            }
+            break;
     case "approvals": {
       const fresh = e.ids.filter((id) => !s.announced.includes(id));
       if (fresh.length) {
