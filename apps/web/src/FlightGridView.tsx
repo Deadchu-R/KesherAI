@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./api";
+import { setBounded } from "./bounded-cache";
 import {
   cheaperNearby, gridLayout, gridKey, gridRange, gridRequest, heatStep, parseGrid, priceText, safeFlightUrl, searchUrl, shiftView, tripDays, viewOf, withAdults, withSpread, withTripLength,
   type CurrencyMode, type FlightGridData, type GridCellData, type GridView, type SecondCurrency,
@@ -30,6 +31,8 @@ interface GridAnswer {
 
 /** How long a grid already fetched is reused (ms): moving back to a month shows it at once. */
 const KEEP_MS = 10 * 60_000;
+/** The most grids kept at once (each is a whole month of prices); older ones are dropped (bounded-cache.ts). */
+const MAX_CACHED = 30;
 const cache = new Map<string, { at: number; value: { grid: FlightGridData; second?: SecondCurrency | null; errors: string[] } }>();
 
 /** @returns The name of a source for people. */
@@ -101,7 +104,7 @@ export function FlightGridView({ grid, from, to, second, onPick }: { grid: Fligh
       const g = parseGrid(r.grid);
       if (!g) throw new Error(L("התשובה לא הייתה לוח מחירים.", "The answer was not a price grid."));
       if (mine !== seq.current) return;
-      cache.set(path, { at: Date.now(), value: { grid: g, second: r.second, errors: r.errors ?? [] } });
+      setBounded(cache, path, { at: Date.now(), value: { grid: g, second: r.second, errors: r.errors ?? [] } }, MAX_CACHED, KEEP_MS);
       setData({ grid: g, second: r.second });
     } catch (e) {
       if (mine === seq.current) setError((e as Error).message);
