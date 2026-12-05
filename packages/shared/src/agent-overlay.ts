@@ -10,6 +10,12 @@
 /** What is acting: self-work, a task-inbox run, or a computer-control task. */
 export type OverlayRunKind = "selfwork" | "task" | "computer";
 
+/** How one run goes, as the chip reads it: working, waiting for Roee, or failed just now. */
+export type OverlayRunState = "running" | "waiting" | "failed";
+
+/** Where the overlay appears on the PC (the setting): a window (default), the small chip, or only the tray menu. */
+export type OverlayMode = "window" | "chip" | "tray";
+
 /** One thing running now, as the PC reports it. */
 export interface OverlayRunFrame {
   kind: OverlayRunKind;
@@ -23,12 +29,16 @@ export interface OverlayRunFrame {
   startedAt: number;
   /** The monitor it acts on (Electron display id), when known; else the one under the cursor. */
   display?: string;
+  /** How it goes (the chip's color and the row's dot): working, waiting for Roee, or failed just now. */
+  state?: OverlayRunState;
 }
 
 /** What `/api/agent-overlay` returns. */
 export interface AgentOverlayFrame {
   /** Settings: the overlay is on (default). */
   enabled: boolean;
+  /** How the PC shows it (the setting): window (default), chip, or only the tray menu. */
+  mode?: OverlayMode;
   /** Everything runs is paused (the inbox is paused and self-work stopped) and nothing runs now. */
   paused: boolean;
   runs: OverlayRunFrame[];
@@ -44,12 +54,31 @@ export interface OverlayRow {
   /** "3:05" or "1:02:09". */
   elapsed: string;
   display?: string;
+  /** How it goes, when not plainly working: waiting for Roee, or failed just now (the dot's color). */
+  state?: OverlayRunState;
 }
+
+/** The small round chip the window shrinks to (minimize): how many agents act and its calm color. */
+export interface OverlayChip {
+  /** How many agents act now (all the runs, not only the rows). */
+  count: number;
+  /** "ok" while every run works, "wait" while one waits for Roee, "fail" only when one failed. */
+  tone: "ok" | "wait" | "fail";
+  /** The chip's background color for its tone. */
+  color: string;
+}
+
+/** The chip's calm colors: green while all is fine, amber while something waits, red only on a failure. */
+export const CHIP_COLORS: Record<OverlayChip["tone"], string> = { ok: "#2f9e44", wait: "#f0a020", fail: "#d64545" };
 
 /** The overlay's view model. */
 export interface AgentOverlayView {
   /** Whether to show anything: on, and something runs. */
   visible: boolean;
+  /** How the PC shows it (the setting): window (default), chip, or only the tray menu. */
+  mode: OverlayMode;
+  /** The chip this view shrinks to (its count is all the runs). */
+  chip: OverlayChip;
   rows: OverlayRow[];
   /** Runs past the rows shown ("+2"). */
   more: number;
@@ -87,6 +116,23 @@ function cut(s: string, max: number): string {
 }
 
 /**
+ * The chip of what runs now: how many agents act (all the runs) and its color — green while everything runs fine,
+ * amber while something waits for Roee, red only when something failed (never red while all is well).
+ *
+ * @param f - What the PC says runs now (absent: nothing acts; an empty green chip).
+ * @returns The chip's count, tone and color.
+ */
+export function overlayChip(f: AgentOverlayFrame | undefined): OverlayChip {
+  const runs = f?.runs ?? [];
+  const tone: OverlayChip["tone"] = runs.some((r) => r.state === "failed")
+    ? "fail"
+    : runs.some((r) => r.state === "waiting")
+      ? "wait"
+      : "ok";
+  return { count: runs.length, tone, color: CHIP_COLORS[tone] };
+}
+
+/**
  * Turns the PC's frame into what the overlay draws: the oldest runs first (stable while others come and go), at most
  * {@link OVERLAY_MAX_ROWS} rows and a "+N" for the rest. Hidden when the setting is off or nothing runs.
  *
@@ -102,11 +148,14 @@ export function agentOverlayView(f: AgentOverlayFrame | undefined, now: number):
     executor: cut(r.executor, 24),
     elapsed: elapsedText(now - r.startedAt),
     ...(r.display ? { display: r.display } : {}),
+    ...(r.state && r.state !== "running" ? { state: r.state } : {}),
   }));
   const visible = !!f?.enabled && runs.length > 0;
   const n = runs.length;
   return {
     visible,
+    mode: f?.mode === "chip" || f?.mode === "tray" ? f.mode : "window",
+    chip: overlayChip(f),
     rows: visible ? rows : [],
     more: visible ? Math.max(0, n - rows.length) : 0,
     headHe: n === 1 ? "סוכן פועל על המחשב" : `${n} סוכנים פועלים על המחשב`,
@@ -123,7 +172,9 @@ export function agentOverlayView(f: AgentOverlayFrame | undefined, now: number):
  * @param v - The view.
  */
 export function overlayKey(v: AgentOverlayView): string {
-  return v.visible ? `${v.more}|${v.rows.map((r) => `${r.kind}:${r.id}:${r.title}:${r.executor}`).join("|")}` : "";
+  return v.visible
+    ? `${v.mode}|${v.chip.tone}|${v.chip.count}|${v.more}|${v.rows.map((r) => `${r.kind}:${r.id}:${r.title}:${r.executor}:${r.state ?? ""}`).join("|")}`
+    : "";
 }
 
 /** The scheme of the page's buttons (`kesher-ao://stop/<kind>/<id>`, `kesher-ao://pause`). */
@@ -144,7 +195,7 @@ export function agentOverlayHtml(v: AgentOverlayView): string {
   const rows = v.rows
     .map(
       (r, i) =>
-        `<div class="r"><span class="d"></span><span class="t"><bdi>${esc(r.title)}</bdi><small><bdi>${esc(r.executor)}</bdi> · <span id="e${i}">${esc(r.elapsed)}</span></small></span><a href="${AGENT_OVERLAY_SCHEME}//stop/${r.kind}/${encodeURIComponent(r.id)}">עצור · Stop</a></div>`,
+        `<div class="r"><span class="d${r.state === "waiting" ? " w" : r.state === "failed" ? " f" : ""}"></span><span class="t"><bdi>${esc(r.title)}</bdi><small><bdi>${esc(r.executor)}</bdi> · <span id="e${i}">${esc(r.elapsed)}</span></small></span><a href="${AGENT_OVERLAY_SCHEME}//stop/${r.kind}/${encodeURIComponent(r.id)}">עצור · Stop</a></div>`,
     )
     .join("");
   const more = v.more ? `<div class="m">+${v.more}</div>` : "";
@@ -153,8 +204,10 @@ export function agentOverlayHtml(v: AgentOverlayView): string {
 .p{box-sizing:border-box;margin:0;padding:6px 8px;border-radius:14px;background:rgba(24,26,32,.92);border:1px solid rgba(255,255,255,.15)}
 .h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 4px 4px;font-weight:600}
 .r{display:flex;align-items:center;gap:8px;height:34px}.d{width:8px;height:8px;border-radius:50%;background:#4ade80;flex:none}
+.d.w{background:#f0a020}.d.f{background:#d64545}
 .t{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.t small{opacity:.7}
-a{color:#fff;background:#b3261e;border-radius:12px;padding:4px 10px;text-decoration:none;font-weight:600;white-space:nowrap}a.pa{background:#444}
+a{color:#fff;background:#b3261e;border-radius:12px;padding:4px 10px;text-decoration:none;font-weight:600;white-space:nowrap}a.pa,a.mn{background:#444}
+.bt{display:flex;gap:6px;align-items:center}
 .m{opacity:.7;padding:0 4px}</style></head>
-<body><div class="p"><div class="h"><span><bdi>${esc(v.headHe)}</bdi></span><a class="pa" href="${AGENT_OVERLAY_SCHEME}//pause">השהה הכול · Pause all</a></div>${rows}${more}</div></body></html>`;
+<body><div class="p"><div class="h"><span><bdi>${esc(v.headHe)}</bdi></span><span class="bt"><a class="mn" href="${AGENT_OVERLAY_SCHEME}//minimize" title="הקטן לצ׳יפ · Minimize">—</a><a class="pa" href="${AGENT_OVERLAY_SCHEME}//pause">השהה הכול · Pause all</a></span></div>${rows}${more}</div></body></html>`;
 }
