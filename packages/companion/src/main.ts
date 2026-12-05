@@ -113,7 +113,16 @@ async function main(): Promise<void> {
   };
   const isUp = async () => (await readStatus()).app.running;
 
+  // Stage 2: chat with Claude Code through the official CLI (claude-cli.ts), a short handoff and approved folders (handoff.ts).
+  const chat = new ChatService({
+    runner: new ClaudeCliRunner({ spawn: defaultSpawn, killTree: defaultKillTree, bin: process.env.KESHER_CLAUDE_BIN ?? defaultBin() }),
+    handoff: new HandoffManager(join(root, "companion-handoff.json")),
+    folders: new FolderBook(join(root, "companion-folders.json"), async (p) => statSync(p, { throwIfNoEntry: false })?.isDirectory() === true, homedir()),
+    notify: (s) => tray?.balloon("Kesher Companion", `${s.he}\n${s.en}`),
+  });
+
   const deps: CommandDeps = {
+    chat: (name, arg) => chat.handle(name, arg),
     watchdog,
     now: Date.now,
     status: readStatus,
@@ -124,16 +133,7 @@ async function main(): Promise<void> {
       updateKesher({
         repo: REPO,
         tmp: tmpdir(),
-  // Stage 2: chat with Claude Code through the official CLI (claude-cli.ts), a short handoff and approved folders (handoff.ts).
-  const chat = new ChatService({
-    runner: new ClaudeCliRunner({ spawn: defaultSpawn, killTree: defaultKillTree, bin: process.env.KESHER_CLAUDE_BIN ?? defaultBin() }),
-    handoff: new HandoffManager(join(root, "companion-handoff.json")),
-    folders: new FolderBook(join(root, "companion-folders.json"), async (p) => statSync(p, { throwIfNoEntry: false })?.isDirectory() === true, homedir()),
-    notify: (s) => tray?.balloon("Kesher Companion", `${s.he}\n${s.en}`),
-  });
-
         currentVersion: async () => (await readStatus()).app.version ?? version,
-    chat: (name, arg) => chat.handle(name, arg),
         fetch,
         free: platform.freeBytes,
         stopApp: () => platform.stopApp(isUp),

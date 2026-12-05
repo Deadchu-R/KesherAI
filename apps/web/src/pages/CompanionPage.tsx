@@ -169,7 +169,7 @@ function CompanionBody() {
           <li>{L("מצב מלא (חלון), התחל עם Windows, סגור את ה-Companion", "Full status (window), Start with Windows, Quit Companion")}</li>
         </ul>
       </section>
+      {!gone && <CompanionChat />}
     </>
   );
-      {!gone && <CompanionChat />}
 }

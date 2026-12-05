@@ -202,10 +202,10 @@ export { WEB_CSP, type KesherServer, type KesherServerOptions } from "./server/o
  */
 export async function createKesherServer(options: KesherServerOptions = {}): Promise<KesherServer> {
   const { paths, config, resetBackup } = await openDataDir(options);
-  const worker = options.worker;
-  // The bulky data drive (data-drive.ts): temp for every agent, task and worker goes to `<drive>\\KesherAI-data\\tmp`, and what an earlier
   // One line a minute in main.log: how many programs were started, by kind (spawn-stats.ts).
   const stopSpawnStats = options.worker ? undefined : installSpawnStats();
+  const worker = options.worker;
+  // The bulky data drive (data-drive.ts): temp for every agent, task and worker goes to `<drive>\\KesherAI-data\\tmp`, and what an earlier
   // "move to the data drive" copied is removed from the old place.
   const dataLayout = await initDataLayout(paths.root, config.dataDrive);
   if (!options.worker) void finishMoves(paths.root, dataLayout).catch(() => undefined);
@@ -1503,6 +1503,10 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     app.setNotFoundHandler((req, reply) =>
       req.url.startsWith("/api/") || req.url.startsWith("/v1/")
         ? reply.code(404).send({ error: "Not found" })
+        // A missing code, style or image file is a 404, never the page's HTML: after an update an old page asks for
+        // files that are gone, and an HTML answer to a script is an unreadable MIME error (and could be kept as the file).
+        : /\.(?:m?js|css|map|png|jpe?g|svg|webp|woff2?|json)(?:\?|$)/i.test(req.url) && req.url.startsWith("/assets/")
+        ? reply.code(404).send({ error: "Not found" })
         : reply.header("content-security-policy", WEB_CSP).header("cache-control", "no-cache").sendFile("index.html"),
     );
   }
@@ -1516,10 +1520,6 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // Protect the graphics card, close left-over engines, and bring back the last model (server/start-engines.ts).
   startEngines({ app, services, guard, engine, comfy, config, faults, registry, afterTerminate });
   // Unfinished downloads come back after the app was closed and opened (downloads.json; running ones start again from
-        ? reply.code(404).send({ error: "Not found" })
-        // A missing code, style or image file is a 404, never the page's HTML: after an update an old page asks for
-        // files that are gone, and an HTML answer to a script is an unreadable MIME error (and could be kept as the file).
-        : /\.(?:m?js|css|map|png|jpe?g|svg|webp|woff2?|json)(?:\?|$)/i.test(req.url) && req.url.startsWith("/assets/")
   // their .part files, paused ones wait for Resume). A Hugging Face download gets the current token, never one from the file.
   downloads.headersFor = (req) => (req.hub && config.huggingFaceToken ? { authorization: `Bearer ${config.huggingFaceToken}` } : undefined);
   void downloads.restore(join(paths.root, "downloads.json")).catch(() => 0);
@@ -1578,6 +1578,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       // A restart (from the phone, or to install an update) keeps the tunnel, so its address stays the same.
       if (services.restarting) services.tunnel.detach();
       else services.tunnel.stop();
+      stopSpawnStats?.();
       services.externalAgents?.close();
       await webBuilds.close();
       mcp.close();
@@ -1589,7 +1590,6 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       telegram.stop();
       void background.stopAll();
       hub.stop();
-      stopSpawnStats?.();
       void comfy.stop();
       services.f5Hebrew.stop();
       routines.close();
