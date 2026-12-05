@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { getLocale, he$ } from "./i18n";
+import { reorderOver } from "./list-order";
 import { DEFAULT_PINS, NAV_ICONS, setPinOrder, useNavItems, usePins } from "./Sidebar";
 import { ShortcutForm, describeShortcut, saveShortcuts, useShortcuts, type Shortcut } from "./SidebarShortcuts";
 import { createPortal } from "react-dom";
@@ -40,11 +41,8 @@ function useHandleDrag(ids: string[], onOrder: (next: string[]) => void) {
     if (!dragging) return;
     const move = (e: PointerEvent) => {
       const over = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-edit-id]")?.dataset.editId;
-      const now = order.current;
-      if (!over || over === dragging || !now.includes(over)) return;
-      const next = now.filter((x) => x !== dragging);
-      next.splice(next.indexOf(over) + (now.indexOf(over) > now.indexOf(dragging) ? 1 : 0), 0, dragging);
-      save.current(next);
+      const next = over ? reorderOver(order.current, dragging, over) : null;
+      if (next) save.current(next);
     };
     const end = () => setDragging(null);
     addEventListener("pointermove", move);

@@ -25,6 +25,7 @@ import { AccountButton } from "./AccountButton";
 import { RESEARCH_HREF, useResearchWaiting } from "./research-waiting";
 import { Select } from "./ui/Select";
 import { Menu, MenuItem, MenuSeparator } from "./ui/Menu";
+import { reorderOver } from "./list-order";
 
 /** A dialog for a new code session or a new project. */
 function NewDialog({ kind, onClose }: { kind: "code" | "project"; onClose: () => void }) {
@@ -414,11 +415,8 @@ function useDragOrder(order: string[], onOrder: (next: string[]) => void) {
       }
       e.preventDefault();
       const over = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>("[data-drag-id]")?.dataset.dragId;
-      if (!over || over === dragging || !order.includes(over)) return;
-      const next = order.filter((x) => x !== dragging);
-      const at = next.indexOf(over) + (order.indexOf(over) > order.indexOf(dragging) ? 1 : 0);
-      next.splice(at, 0, dragging);
-      onOrder(next);
+      const next = over ? reorderOver(order, dragging, over) : null;
+      if (next) onOrder(next);
     },
     onPointerUp: () => {
       cancel();
