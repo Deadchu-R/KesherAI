@@ -2,7 +2,7 @@
 
 This is the list we build from. Every row names something another app does, where it falls short, and the upgrade KesherAI aims for. **Rule: we take ideas, never code** — several of these projects use licences (AGPL, proprietary) whose code we may not copy. See [LEGAL.md](LEGAL.md).
 
-**Last checked: 2026-12-05 against v0.6.569.** Every row below was compared with the code and the work list on that day.
+**Last checked: 2026-12-05 against v0.6.570 and the changes after it.** Every row below was compared with the code and the work list on that day.
 
 Last full competitor review: November 2026. Status: ✅ done in KesherAI · 🟡 partly · ⏳ built, waits for a real-PC try · ⬜ not built yet.
 
@@ -35,6 +35,7 @@ Last full competitor review: November 2026. Status: ✅ done in KesherAI · 🟡
 | Detect existing engines (Locally Uncensored: 12) | — | LM Studio, LM Studio Bionic, Ollama, Jan, KoboldCpp, vLLM, text-generation-webui, GPT4All, LocalAI/llamafile, ComfyUI | ✅ |
 | Choose the models folder, scan for models other apps downloaded (LM Studio: own folder only) | Each app re-downloads the same model | Scan LM Studio, Ollama (reads its manifests, so `llama3.2:3b` loads in our engine), Hugging Face cache, Jan, GPT4All, ComfyUI; use files in place, never copied | ✅ |
 | Measure real speed after a model runs | Nobody does it | Replace the estimate with measured words/second from the user's own runs | ✅ |
+| Disk manager for models and virtual disks (not yet compared with competitors) | — | Treemap of what fills the drive, growth since the last scans, a "reclaim" total; WSL and Docker disks compacted or moved only after you approve | ✅ |
 
 ### Coding agent
 
@@ -53,7 +54,7 @@ Last full competitor review: November 2026. Status: ✅ done in KesherAI · 🟡
 | Idea (who) | Their weak spot | KesherAI upgrade | Status |
 | --- | --- | --- | --- |
 | The model sees the screen and clicks and types (Off Grid "Computer Use", Claude) | Cloud-only, or a closed app | Local vision models (Qwen-VL, UI-TARS) through the built-in engine, or Claude / OpenAI computer-use APIs. You allow each app first; browsers and terminals get read-only or click-only access; a big Stop button and a hotkey; it never types passwords or payment details; every action is logged and can be replayed | ✅ |
-| Drive it from the phone | — | Watch the screen and approve actions from the phone ("Watch and approve" page, live screen, Stop); also a PIN-protected remote desktop for the whole computer | ✅ |
+| Drive it from the phone | — | Watch the screen and approve actions from the phone ("Watch and approve" page, live screen, Stop); also a PIN-protected remote desktop for the whole computer, which is also a chat card, can pull the focused window to the phone's screen, follow the mouse across monitors, and has a trackpad mode | ✅ |
 
 ### Conversations, projects, memory
 
@@ -66,6 +67,7 @@ Last full competitor review: November 2026. Status: ✅ done in KesherAI · 🟡
 | Search across all conversations | — | Full-text search over conversations and the day journal (My day → Search) | ✅ |
 | Second brain: Day, Replay, Reflect, Entities, Actions (Off Grid) | macOS-first; Search still "coming" | My day: opt-in screen journal kept on this computer (Windows OCR built in, no download), local model by default, skips password managers, private windows and sign-in/bank pages, delete the last 15 minutes or any day, unified search with conversations | ✅ Windows · 🟡 macOS/Linux (no OCR without tesseract) |
 | Meeting notes (Off Grid) | — | Record a meeting in My day: microphone plus the call's sound (desktop loopback), transcribed every half minute by the speech engine, then summary, decisions and action items; the audio is not kept | ✅ |
+| Morning pass over the task board (no competitor checked yet) | — | Once a day, opt-in: proposals (re-order, split, close) wait as approval cards in the lead chat; answers are remembered on the PC so a proposal is not asked twice; no model used | ✅ |
 
 ### Media
 
@@ -83,7 +85,7 @@ Last full competitor review: November 2026. Status: ✅ done in KesherAI · 🟡
 | --- | --- | --- | --- |
 | QR pairing (Locally Uncensored) | — | QR for every address, Tailscale first | ✅ |
 | Android app (Locally Uncensored, AnythingLLM) | — | APK built by GitHub Actions on every change | ✅ |
-| Approve agent actions from the phone | Rare | Same approval and question cards on the phone | ✅ |
+| Approve agent actions from the phone | Rare | Same approval and question cards on the phone; high-risk asks need a number match (the phone picks the PC's 2-digit code before Approve works) | ✅ |
 | Cloudflare tunnel (Locally Uncensored) | Exposes the computer to the internet | Prefer Tailscale; built-in TLS before any public option | ✅ |
 | Wake the computer from the phone | Nobody does it | Wake-on-LAN button in the Android app, plus "keep awake while remote access is on" | ✅ |
 | Push notification when a long job ends | — | Notification to the phone (ntfy and the phone app), also Approve / Deny buttons | ✅ |
@@ -96,11 +98,11 @@ Last full competitor review: November 2026. Status: ✅ done in KesherAI · 🟡
 | Skills | Each app its own format | Standard `SKILL.md`, compatible with Claude Code, Codex and LobeHub | ✅ |
 | OpenAI-compatible API (most) | — | Same, plus an Anthropic-style API (`/v1/messages`, `kai-` keys per app) and KesherAI as an MCP server (`/mcp`) | ✅ |
 | Hebrew and RTL | None of them | Full Hebrew interface, RTL layout | ✅ |
-| Updates inside the app (Locally Uncensored: signed updates) | — | Checks GitHub releases every few hours and installs from Settings; the release workflow can sign the Windows installer through SignPath, but the application is not approved yet, so it is unsigned today | 🟡 |
+| Updates inside the app (Locally Uncensored: signed updates) | — | Checks GitHub releases every few hours and installs from Settings, then restarts itself; Kesher Companion (a small PC program) opens, repairs, restarts, stops or updates KesherAI from the chat too; the release workflow can sign the Windows installer through SignPath, but the application is not approved yet, so it is unsigned today | 🟡 |
 
 ## Next up, in order
 
-Only what is truly still missing at v0.6.569, in the order of the categories in [WORK_LIST.md](WORK_LIST.md). The old list that stood here (managed ComfyUI, measured speed, plan mode, speech tools, engine detection, search, push notifications, TLS) is all built; it is kept below as history.
+Only what is truly still missing at v0.6.570, in the order of the categories in [WORK_LIST.md](WORK_LIST.md). The old list that stood here (managed ComfyUI, measured speed, plan mode, speech tools, engine detection, search, push notifications, TLS) is all built; it is kept below as history.
 
 1. **Autonomy and releases.** A signed Windows installer: the workflow step is ready, SignPath has not approved the application yet ([CODE_SIGNING.md](CODE_SIGNING.md)). Signed updates in parts: the manifest builder exists, the release step and public key do not.
 2. **Phone and hub.** Checks on Roee's real phone (Google sign-in in the PC browser pane, the Run / Approve buttons from a notification).
@@ -236,7 +238,7 @@ The app stays free: nothing on this list needs a paid service. One list, in orde
 38. From OpenClaw's skill-store troubles (skills that stole keys): every community plugin and skill shows what it may touch, runs with only that, and the store marks reviewed ones 🟡 (checked 2026-12-05: a plugin's `permissions` (network, filesystem, shell) are shown before it is turned on and it runs with only those; a "reviewed" mark in the store is not built)
 39. Deeper looks: animations, a background picture (made in the chat or uploaded), your own icons for each tool, theme files to share, Figma variables and design screenshots turned into a look — looks only (data and cleaned CSS, no code, nothing loaded from outside) ✅ shipped (checked 2026-12-05: motion, background picture, own icons, theme files, Figma variables and links, colours from a picture; docs/APPEARANCE.md)
 40. A full security review of every part, and a performance pass (start time, memory, bundle size, long lists) 🟡 (checked 2026-12-05: a running rule, a scan after every 5 builds, the latest on 05.12 in WORK_LIST; some low findings still open)
-41. Remote desktop (future, a separate plugin from the store): see and control this computer from the phone or another computer, like Google Remote Desktop, each monitor in its own window; WebRTC (encrypted), only through KesherAI's pairing, approved on the computer each time, a clear "someone is in control" bar with Stop ✅ shipped (checked 2026-12-05: `remote-desktop.ts`: off until switched on at the computer, a PIN of 6+ digits, one session, a banner on the computer, several monitors, H.264 video to the phone, optional Google account check; not WebRTC)
+41. Remote desktop (future, a separate plugin from the store): see and control this computer from the phone or another computer, like Google Remote Desktop, each monitor in its own window; WebRTC (encrypted), only through KesherAI's pairing, approved on the computer each time, a clear "someone is in control" bar with Stop ✅ shipped (checked 2026-12-05: `remote-desktop.ts`: off until switched on at the computer, a PIN of 6+ digits, one session, a banner on the computer, several monitors, H.264 video to the phone, optional Google account check; not WebRTC). Checked 2026-12-05: also a chat surface, pull the focused window here, follow the cursor, and trackpad mode on the phone (`RemoteViewer.tsx`, `routes/remote-desktop.ts`)
 42. The code editor built on an existing IDE (future): the code session's editor from VS Code's own parts — Monaco (MIT) for editing, or the whole VS Code in the browser (OpenVSCode Server / Code - OSS, MIT) shown like the ComfyUI page, with extensions from Open VSX; plus "open in Visual Studio / VS Code" for the project (Visual Studio itself is not open source, so it is opened, not built in) 🟡 (checked 2026-12-05: "open in VS Code, Cursor, Antigravity, Rider or Visual Studio" and their colours in KesherAI's code panel are built; the panel itself uses CodeMirror with inline suggestions and next edit; VS Code inside KesherAI is not built)
 
 
