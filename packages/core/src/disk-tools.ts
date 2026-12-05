@@ -11,7 +11,7 @@
  */
 import type { AgentTool } from "@kesher/agent";
 import { browse, type DiskIndex } from "./disk-index.js";
-import { recommend, riskOf, type DiskEnv } from "./disk-rules.js";
+import { recommend, riskOf, type DiskEnv, type RuleSource } from "./disk-rules.js";
 import type { Growth } from "./disk-snapshots.js";
 
 /** The one line the model gets when the tools are offered. */
@@ -24,7 +24,9 @@ const SEES_IT = "The user sees it at #/health";
 /** What the tools read. */
 export interface DiskToolDeps {
   /** The cached whole-drive index, `undefined` before the first scan. */
-  index: () => Promise<DiskIndex | undefined>;
+  index: (drive?: string) => Promise<DiskIndex | undefined>;
+  /** Imported rule lists (disk-import-rules.ts), tried after the built-in rules. */
+  extra?: () => Promise<RuleSource | undefined>;
   /** The places of this computer. */
   env: DiskEnv;
   /** The fastest growing folders of the last week (disk-snapshots.ts), when there are two scans to compare. */
@@ -86,10 +88,10 @@ export function diskTools(d: DiskToolDeps): AgentTool[] {
       spec: {
         name: "disk_browse",
         description: "Lists one folder of the drive index, largest first: each folder or large file with its size, share and risk (safe / check / never; never = protected). Instant (reads the saved index, no new scan). Read only.",
-        inputSchema: { type: "object", properties: { path: { type: "string", description: "A folder (\"~\" is the home folder); empty for the whole drive." } } },
+        inputSchema: { type: "object", properties: { path: { type: "string", description: "A folder (\"~\" is the home folder); empty for the whole drive." }, drive: { type: "string", description: "Another drive's root (for example D:\\); empty for the system drive." } } },
       },
       async run(input) {
-        const idx = await d.index();
+        const idx = await d.index(typeof input.drive === "string" ? input.drive : undefined);
         if (!idx) return { output: noIndex };
         const raw = typeof input.path === "string" ? input.path.trim() : "";
         const b = browse(idx, raw ? showHome(raw, d.env) : undefined, d.env);
@@ -111,12 +113,12 @@ export function diskTools(d: DiskToolDeps): AgentTool[] {
       spec: {
         name: "disk_recommend",
         description: "Lists what can be freed on the drive (caches, temp, old installers, build leftovers), safest and largest first, with the risk, whether it needs admin, and the total, plus the folders growing fastest this week. Read only: the person confirms any fix on the Health page.",
-        inputSchema: { type: "object", properties: {} },
+        inputSchema: { type: "object", properties: { drive: { type: "string", description: "Another drive's root (for example D:\\); empty for the system drive." } } },
       },
-      async run() {
-        const idx = await d.index();
+      async run(input) {
+        const idx = await d.index(typeof input.drive === "string" ? input.drive : undefined);
         if (!idx) return { output: noIndex };
-        const recs = recommend(idx, d.env, d.now?.() ?? Date.now());
+        const recs = recommend(idx, d.env, d.now?.() ?? Date.now(), undefined, await d.extra?.().catch(() => undefined));
         const g = await d.growth?.().catch(() => undefined);
         const grew = g?.items.length ? [`Growing fastest since ${new Date(g.from.at).toISOString().slice(0, 10)}:`, ...g.items.slice(0, 5).map((x) => `- ${hideHome(x.path, d.env)} +${sizeWords(x.grew)} (now ${sizeWords(x.bytes)})${x.isNew ? ", new" : ""}`)] : [];
         if (!recs.length) return { output: [`Nothing known to free (index of ${idx.at}).`, ...grew, SEES_IT].join("\n") };

@@ -263,12 +263,12 @@ export function browse(idx: DiskIndex, path: string | undefined, e: DiskEnv): Br
 }
 
 /** Where the index is kept. */
-export const indexFile = (root: string) => join(root, "disk-index.json");
+export const indexFile = (root: string, key = "") => join(root, key ? `disk-index-${key}.json` : "disk-index.json");
 
-/** Reads the cached index; `undefined` when there is none or it is unreadable. */
-export async function loadIndex(dataRoot: string): Promise<DiskIndex | undefined> {
+/** Reads the cached index of a drive (`key` from disk-drives.ts, none = the system drive); `undefined` when there is none or it is unreadable. */
+export async function loadIndex(dataRoot: string, key = ""): Promise<DiskIndex | undefined> {
   try {
-    const idx = JSON.parse(await readFile(indexFile(dataRoot), "utf8")) as DiskIndex;
+    const idx = JSON.parse(await readFile(indexFile(dataRoot, key), "utf8")) as DiskIndex;
     return idx?.tree && typeof idx.root === "string" ? idx : undefined;
   } catch {
     return undefined;
@@ -276,8 +276,8 @@ export async function loadIndex(dataRoot: string): Promise<DiskIndex | undefined
 }
 
 /** Keeps the index on disk (the next start, and the phone, read it from there). */
-export async function saveIndex(dataRoot: string, idx: DiskIndex): Promise<void> {
-  await writeFile(indexFile(dataRoot), JSON.stringify(idx), "utf8");
+export async function saveIndex(dataRoot: string, idx: DiskIndex, key = ""): Promise<void> {
+  await writeFile(indexFile(dataRoot, key), JSON.stringify(idx), "utf8");
 }
 
 /** The path separator of the running system, for callers that build paths. */

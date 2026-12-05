@@ -3,13 +3,15 @@ import { api } from "./api";
 import { getLocale } from "./i18n";
 import { toast } from "./library";
 import { GB, L, size } from "./disk-ui";
+import { DiskDrives, type DriveItem } from "./DiskDrives";
+import { DiskRulesImport } from "./DiskRulesImport";
 import { DiskTreemap } from "./DiskTreemap";
 import { DiskWinTools } from "./DiskWinTools";
 import { growthFor } from "./treemap";
 
 type Risk = "safe" | "check" | "never";
-interface Rec { id: string; ruleId: string; path: string; bytes: number; risk: Risk; action: string; admin: boolean; he: string; en: string }
-interface RecsView { recs: Rec[]; totals: { safe: number; safeNeedsAdmin: number; check: number } }
+interface Rec { id: string; ruleId: string; path: string; bytes: number; risk: Risk; action: string; admin: boolean; he: string; en: string; project?: { marker: string; git: "clean" | "dirty" | "none" | "unknown" } }
+interface RecsView { recs: Rec[]; withheld?: Array<{ path: string; ruleId: string; reason: string; project?: string }>; totals: { safe: number; safeNeedsAdmin: number; check: number } }
 interface IndexMeta { scanning: boolean; progress?: { folders: number; bytes: number }; index?: { at: string; ms: number; engine: string; entries: number; partial: boolean; bytes: number } }
 interface Entry { name: string; path: string; bytes: number; kind: "dir" | "file" | "other"; files?: number; share: number; open: boolean; risk?: { risk: Risk | "none"; ruleId?: string; action?: string; protectedReason?: string } }
 interface Browse { path: string; bytes: number; files: number; crumbs: Array<{ name: string; path: string }>; parent?: string; entries: Entry[] }
@@ -26,6 +28,13 @@ function RiskTag({ risk }: { risk: Risk | "none" }) {
   if (risk === "none") return null;
   const t = risk === "safe" ? L("✓ בטוח", "✓ Safe") : risk === "check" ? L("⚠ לבדיקה", "⚠ Check") : L("🔒 לא נוגעים", "🔒 Never");
   return <span className={`disk-risk ${risk}`}>{t}</span>;
+}
+
+/** For a dev artifact: which project was found next to it and its git state (a short line, both languages). */
+function ProjectLine({ r }: { r: Rec }) {
+  if (!r.project) return null;
+  const git = { clean: L("git נקי", "git clean"), none: L("אין git", "no git"), unknown: L("מצב git לא ידוע", "git state unknown"), dirty: L("שינויים לא שמורים", "uncommitted changes") }[r.project.git];
+  return <span className="small muted" dir="auto">{L("פרויקט נמצא", "Project found")}: <bdi dir="ltr">{r.project.marker}</bdi> · {git}</span>;
 }
 
 /** The local model's guess about a folder, and what was sent to it (so the person sees nothing private left). */
@@ -71,6 +80,10 @@ export function DiskManager() {
   const [explain, setExplain] = useState<Record<string, Explain>>({});
   /** The entry lit in both the treemap and the list (hover or tap on either). */
   const [hot, setHot] = useState<string | undefined>();
+  /** The drive being managed: `""` is the system drive, otherwise a root the PC listed (`D:\\`). */
+  const [drive, setDrive] = useState("");
+  const [drives, setDrives] = useState<DriveItem[]>([]);
+  const dq = drive ? `drive=${encodeURIComponent(drive)}` : "";
   /** Asks the PC's local model what a big unknown folder is (only an anonymised description of it is sent). */
   const ask4 = (path: string) => {
     setExplain((x) => ({ ...x, [path]: { loading: true } }));
@@ -81,25 +94,40 @@ export function DiskManager() {
   };
 
   const loadRecs = useCallback(async () => {
-    const r = await api<RecsView>("/api/pc-health/disk/recs").catch(() => undefined);
+    const r = await api<RecsView>(`/api/pc-health/disk/recs${dq ? `?${dq}` : ""}`).catch(() => undefined);
     setRecs(r);
     setPick(new Set((r?.recs ?? []).filter((x) => x.risk === "safe" && x.action !== "advice").map((x) => x.id)));
-  }, []);
+  }, [dq]);
   const open = useCallback(async (path?: string) => {
-    const b = await api<Browse>(`/api/pc-health/disk/browse${path ? `?path=${encodeURIComponent(path)}` : ""}`).catch(() => undefined);
+    const qs = [path ? `path=${encodeURIComponent(path)}` : "", dq].filter(Boolean).join("&");
+    const b = await api<Browse>(`/api/pc-health/disk/browse${qs ? `?${qs}` : ""}`).catch(() => undefined);
     // A folder no longer in the index (it shrank) keeps the current view instead of emptying it.
     if (b || !path) setView(b);
     else toast(L("התיקייה לא נמצאת באינדקס (קטנה מדי). סרוק שוב.", "That folder is not in the index (too small). Scan again."));
-  }, []);
-  const loadGrowth = useCallback(() => api<GrowthView>("/api/pc-health/disk/growth?days=7").then((r) => setGrowth(r.growth), () => undefined), []);
+  }, [dq]);
+  // Growth comes from the system drive's saved scans only.
+  const loadGrowth = useCallback(() => (drive ? Promise.resolve(setGrowth(null)) : api<GrowthView>("/api/pc-health/disk/growth?days=7").then((r) => setGrowth(r.growth), () => undefined)), [drive]);
   const loadLog = useCallback(() => api<{ log: LogEntry[] }>("/api/pc-health/disk/log").then((r) => setLog(r.log), () => undefined), []);
   const refresh = useCallback(async () => {
-    const m = await api<IndexMeta>("/api/pc-health/disk/index").catch(() => undefined);
+    const m = await api<IndexMeta>(`/api/pc-health/disk/index${dq ? `?${dq}` : ""}`).catch(() => undefined);
     if (m) setMeta(m);
     if (m?.index && !m.scanning) await Promise.all([loadRecs(), open(), loadLog(), loadGrowth()]);
     return m;
-  }, [loadRecs, open, loadLog, loadGrowth]);
+  }, [dq, loadRecs, open, loadLog, loadGrowth]);
   useEffect(() => void refresh(), [refresh]);
+  const loadDrives = useCallback(() => api<{ drives: DriveItem[] }>("/api/pc-health/disk/drives").then((r) => setDrives(r.drives), () => undefined), []);
+  useEffect(() => void loadDrives(), [loadDrives]);
+  /** Switches the manager to another drive: its own index, recommendations and folders. */
+  const pickDrive = (root: string) => {
+    if (root === drive) return;
+    setDrive(root);
+    setMeta({ scanning: false });
+    setRecs(undefined);
+    setView(undefined);
+    setPick(new Set());
+    setMsg("");
+    setGrowth(null);
+  };
   useEffect(() => void api<AutoView>("/api/pc-health/disk/auto").then(setAuto, () => undefined), []);
   const loadDupes = useCallback(() => api<DupesView>("/api/pc-health/disk/dupes").then(setDupes, () => undefined), []);
   useEffect(() => void loadDupes(), [loadDupes]);
@@ -126,7 +154,7 @@ export function DiskManager() {
 
   const startIndex = () => {
     setMsg("");
-    void api<IndexMeta>("/api/pc-health/disk/index", { method: "POST" }).then(setMeta, (e: Error) => setMsg(e.message));
+    void api<IndexMeta>(`/api/pc-health/disk/index${dq ? `?${dq}` : ""}`, { method: "POST" }).then((m) => { setMeta(m); void loadDrives(); }, (e: Error) => setMsg(e.message));
   };
   const toggle = (id: string) =>
     setPick((p) => {
@@ -148,7 +176,7 @@ export function DiskManager() {
     setBusy(true);
     setMsg("");
     try {
-      const r = await api<FixResult>("/api/pc-health/disk/fix", { method: "POST", body: { ids, paths, confirm: ok } });
+      const r = await api<FixResult>("/api/pc-health/disk/fix", { method: "POST", body: { ids, paths, confirm: ok, drive } });
       const okPaths = paths.filter((p) => r.done.some((d) => d.id === `custom:${p}`));
       if (okPaths.length) setGone((g) => new Set([...g, ...okPaths]));
       const moved = r.done.filter((d) => d.mode === "quarantined").reduce((t, d) => t + d.bytes, 0);
@@ -186,6 +214,7 @@ export function DiskManager() {
         <h2 className="grow">{L("מנהל הדיסק", "Disk manager")}</h2>
         <button type="button" disabled={meta.scanning} onClick={startIndex}>{meta.scanning ? L("סורק…", "Scanning…") : idx ? L("סרוק שוב", "Scan again") : L("סרוק את הכונן", "Scan the drive")}</button>
       </div>
+      <DiskDrives drives={drives} active={drive} onPick={pickDrive} />
       <p className="muted small" dir="auto">{L("כל הכונן במקום אחד: מה תופס מקום, למה, ומה בטוח לנקות. אחרי סריקה אחת אפשר לפתוח כל תיקייה מיד, גם מהטלפון.", "The whole drive in one place: what takes space, why, and what is safe to clean. After one scan any folder opens at once, also from the phone.")}</p>
       {meta.scanning && <p className="muted small" role="status" dir="auto">{L("הסריקה רצה ברקע", "Scanning in the background")}{meta.progress ? ` · ${meta.progress.folders.toLocaleString()} ${L("תיקיות", "folders")} · ${size(meta.progress.bytes)}` : ""}</p>}
       {idx && !meta.scanning && <p className="muted small" dir="auto">{L(`נסרק ${new Date(idx.at).toLocaleString("he-IL")} · ${Math.round(idx.ms / 1000)} שניות · ${idx.entries.toLocaleString()} פריטים`, `Scanned ${new Date(idx.at).toLocaleString()} · ${Math.round(idx.ms / 1000)} s · ${idx.entries.toLocaleString()} items`)}{idx.partial ? L(" · נעצר במגבלה, הגדלים לפחות כך", " · stopped at a limit, sizes are at least that") : ""}</p>}
@@ -212,6 +241,7 @@ export function DiskManager() {
                   <span className="stack">
                     <span className="row small"><RiskTag risk={r.risk} /><bdi className="grow disk-path" dir="ltr">{r.path}</bdi><bdi className="muted" dir="ltr">{size(r.bytes)}</bdi></span>
                     <span className="muted small" dir="auto">{L(r.he, r.en)}{r.admin ? L(" · דורש הרשאת מנהל", " · needs administrator rights") : ""}</span>
+                    <ProjectLine r={r} />
                   </span>
                 </label>
               </li>
@@ -225,9 +255,17 @@ export function DiskManager() {
               </li>
             ))}
           </ul>
+          {(recs.withheld?.length ?? 0) > 0 && (
+            <details className="muted small">
+              <summary>{L(`${recs.withheld!.length} תיקיות פיתוח ממתינות: יש בפרויקט שינויים שלא נשמרו ב-git`, `${recs.withheld!.length} dev folders are waiting: the project has uncommitted git changes`)}</summary>
+              <ul className="disk-skipped">{recs.withheld!.slice(0, 20).map((w) => <li key={w.path}><bdi dir="ltr" className="disk-path" style={{ display: "block" }}>{w.path}</bdi></li>)}</ul>
+            </details>
+          )}
           {actionable.length > 0 && <button type="button" className="primary" disabled={busy || !chosen.length} onClick={() => ask(chosen, [])}>{busy ? L("מנקה…", "Cleaning…") : L(`נקה את הנבחרים (${size(chosenBytes)})`, `Clean the chosen (${size(chosenBytes)})`)}</button>}
         </div>
       )}
+
+      <DiskRulesImport onChange={() => void loadRecs()} />
 
       <DiskWinTools recs={recs?.recs ?? []} onDone={(m) => { setMsg(m); void Promise.all([loadRecs(), open(view?.path), loadLog()]); }} />
 

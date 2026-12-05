@@ -1,10 +1,13 @@
-import { readFile, stat, statfs, writeFile } from "node:fs/promises";
+import { readdir, readFile, stat, statfs, writeFile } from "node:fs/promises";
 import { isAbsolute, join, parse } from "node:path";
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
 import { runHeavy } from "../heavy-jobs.js";
 import { browse, loadIndex, saveIndex, type DiskIndex, type IndexProgress } from "../disk-index.js";
-import { diskEnv, guardPath, GUARD_TEXT, recommend, riskOf, type DiskRec } from "../disk-rules.js";
+import { diskEnv, guardPath, GUARD_TEXT, MIN_REC_BYTES, recommend, riskOf, type DiskRec } from "../disk-rules.js";
+import { envForDrive, listDrives, pickDrive, type DriveInfo } from "../disk-drives.js";
+import { checkDevArtifacts, fsProbe, type Withheld } from "../disk-dev-projects.js";
+import { importedSource, MAX_RULES_BYTES, rulesFileOf, parseRulesFile, type ImportedRule, type ImportSkip } from "../disk-import-rules.js";
 import type { DupeProgress, DupeResult } from "../disk-dupes.js";
 import { explainFolder, folderProfile, type FolderExplanation, type FolderProfile } from "../disk-explain.js";
 import { engineAsk } from "../tool-router.js";
@@ -22,68 +25,165 @@ import { runVhdxCompact, vhdxPlan } from "../disk-vhdx.js";
 export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
   const e = diskEnv();
   const deps: FixDeps = { dataRoot: s.paths.root, e, elevated: (ids) => runElevated(ids, e), ...(e.plat === "win32" ? { emptyRecycle: emptyRecycleBin } : {}) };
-  let index: DiskIndex | undefined;
-  let scanning: Promise<void> | undefined;
-  let progress: IndexProgress | undefined;
-  const current = async () => (index ??= await loadIndex(s.paths.root));
+  // One index per drive (disk-drives.ts): the system drive keeps the original file, the others `disk-index-<key>.json`.
+  interface DriveState {
+    index?: DiskIndex;
+    scanning?: Promise<void>;
+    progress?: IndexProgress;
+  }
+  const states = new Map<string, DriveState>();
+  const st = (d: DriveInfo) => states.get(d.key) ?? states.set(d.key, {}).get(d.key)!;
+  const driveProbe = { exists: (p: string) => stat(p).then(() => true, () => false), list: (d: string) => readdir(d).catch(() => [] as string[]) };
+  let driveList: { at: number; list: DriveInfo[] } | undefined;
+  /** The drives that can be scanned (cached for 30 s: probing 24 letters is cheap but not free). */
+  const drives = async () => {
+    if (!driveList || Date.now() - driveList.at > 30_000) driveList = { at: Date.now(), list: await listDrives(e, driveProbe) };
+    return driveList.list;
+  };
+  /** The drive a request names (the system drive when it names none); only a listed drive is accepted. */
+  const driveOf = async (q: unknown) => pickDrive(await drives(), q);
+  const current = async (d: DriveInfo) => (st(d).index ??= await loadIndex(s.paths.root, d.key));
+  const systemDrive = async () => (await drives())[0]!;
   // Folder sizes of every scan, for "fastest growing folders" (disk-snapshots.ts); opened on first use.
   let snaps: Promise<SnapshotStore> | undefined;
   const snapshots = () => (snaps ??= openSnapshots(s.paths.root));
   app.addHook("onClose", async () => void (await snaps)?.close());
 
-  const startScan = () =>
-    (scanning ??= runHeavy({ kind: "diskIndex", root: e.drive }, { onProgress: (p) => (progress = p as IndexProgress) }) // in a low-priority child process (heavy-jobs.ts)
+  // Imported rule lists (disk-import-rules.ts): kept as templates in one file, matched through a prebuilt lookup.
+  interface ImportedFile {
+    at: string;
+    name: string;
+    total: number;
+    rules: ImportedRule[];
+    skipped: ImportSkip[];
+  }
+  const rulesFile = rulesFileOf(s.paths.root);
+  let imported: ImportedFile | null | undefined;
+  let importedSrc: ReturnType<typeof importedSource> | undefined;
+  const loadImported = async () => {
+    if (imported === undefined) imported = await readFile(rulesFile, "utf8").then((t) => JSON.parse(t) as ImportedFile, () => null);
+    return imported;
+  };
+  const extra = async () => {
+    const f = await loadImported();
+    if (!f) return undefined;
+    return (importedSrc ??= importedSource(f.rules, e));
+  };
+
+  const startScan = (d: DriveInfo) => {
+    const state = st(d);
+    return (state.scanning ??= runHeavy({ kind: "diskIndex", root: d.root }, { onProgress: (p) => (state.progress = p as IndexProgress) }) // in a low-priority child process (heavy-jobs.ts)
       .then(async (idx) => {
-        index = idx;
-        await saveIndex(s.paths.root, idx);
+        state.index = idx;
+        await saveIndex(s.paths.root, idx, d.key);
+        if (!d.system) return;
         await recordSnapshot(await snapshots(), idx, e).catch(() => undefined);
         await purgeTrash(deps).catch(() => undefined);
         await auto.check().catch(() => undefined);
       })
       .catch(() => undefined)
       .finally(() => {
-        scanning = undefined;
-        progress = undefined;
+        state.scanning = undefined;
+        state.progress = undefined;
       }));
+  };
   // The quarantine is emptied of what is older than 7 days once a day.
   setInterval(() => void purgeTrash(deps).catch(() => undefined), 24 * 3_600_000).unref();
 
-  const meta = async () => {
-    const idx = await current();
-    return { scanning: !!scanning, ...(progress ? { progress } : {}), ...(idx ? { index: { at: idx.at, ms: idx.ms, root: idx.root, engine: idx.engine, entries: idx.entries, partial: idx.partial, bytes: idx.tree.b } } : {}) };
+  const meta = async (d: DriveInfo) => {
+    const idx = await current(d);
+    const state = st(d);
+    return { drive: d.root, scanning: !!state.scanning, ...(state.progress ? { progress: state.progress } : {}), ...(idx ? { index: { at: idx.at, ms: idx.ms, root: idx.root, engine: idx.engine, entries: idx.entries, partial: idx.partial, bytes: idx.tree.b } } : {}) };
   };
+  const noDrive = { error: "That drive is not in the list." };
 
-  app.get("/api/pc-health/disk/index", async () => meta());
-  app.post("/api/pc-health/disk/index", async () => {
-    void startScan();
-    return { ...(await meta()), scanning: true };
+  /** The drives that can be scanned, each with its free and total space and whether it has an index. */
+  app.get("/api/pc-health/disk/drives", async () => {
+    const list = await drives();
+    return {
+      drives: await Promise.all(
+        list.map(async (d) => {
+          const sp = await statfs(d.root).then((x) => ({ free: x.bavail * x.bsize, total: x.blocks * x.bsize }), () => undefined);
+          const idx = await current(d);
+          return { root: d.root, key: d.key, label: d.label, system: d.system, ...(sp ?? {}), indexed: !!idx, scanning: !!st(d).scanning };
+        }),
+      ),
+    };
   });
 
-  app.get<{ Querystring: { path?: string } }>("/api/pc-health/disk/browse", async (req, reply) => {
-    const idx = await current();
+  app.get<{ Querystring: { drive?: string } }>("/api/pc-health/disk/index", async (req, reply) => {
+    const d = await driveOf(req.query.drive);
+    return d ? meta(d) : reply.code(400).send(noDrive);
+  });
+  app.post<{ Querystring: { drive?: string } }>("/api/pc-health/disk/index", async (req, reply) => {
+    const d = await driveOf(req.query.drive);
+    if (!d) return reply.code(400).send(noDrive);
+    void startScan(d);
+    return { ...(await meta(d)), scanning: true };
+  });
+
+  app.get<{ Querystring: { path?: string; drive?: string } }>("/api/pc-health/disk/browse", async (req, reply) => {
+    const d = await driveOf(req.query.drive);
+    if (!d) return reply.code(400).send(noDrive);
+    const idx = await current(d);
     if (!idx) return reply.code(404).send({ error: "The drive has not been indexed yet." });
-    const b = browse(idx, req.query.path || undefined, e);
+    const ed = envForDrive(e, d.root);
+    const src = await extra();
+    const b = browse(idx, req.query.path || undefined, ed);
     if (!b) return reply.code(404).send({ error: "That folder is not in the index (too small, or not scanned)." });
     const now = Date.now();
-    return { ...b, entries: b.entries.map((x) => ({ ...x, ...(x.kind === "other" ? {} : { risk: riskOf(x.path, x.kind, e, x.modified ? (now - x.modified) / 86_400_000 : undefined) }) })) };
+    return { ...b, entries: b.entries.map((x) => ({ ...x, ...(x.kind === "other" ? {} : { risk: riskOf(x.path, x.kind, ed, x.modified ? (now - x.modified) / 86_400_000 : undefined, src) }) })) };
   });
 
   /** The fastest growing folders: the newest scan against one `days` back (default 7, 1 to 90). */
   app.get<{ Querystring: { days?: string } }>("/api/pc-health/disk/growth", async (req) => {
     const days = Math.min(90, Math.max(1, Number(req.query.days) || 7));
-    const idx = await current();
+    const idx = await current(await systemDrive());
     const g = idx ? await fastestGrowing(await snapshots(), idx.root, days, { caseless: e.plat === "win32" }).catch(() => undefined) : undefined;
     return { days, growth: g ?? null };
   });
 
-  const recs = async (): Promise<DiskRec[]> => {
-    const idx = await current();
-    return idx ? recommend(idx, e) : [];
+  const probe = fsProbe();
+  /** The recommendations of one drive: built-in and imported rules, dev artifacts only next to a real project. */
+  const recsOf = async (d: DriveInfo): Promise<{ recs: DiskRec[]; withheld: Withheld[] }> => {
+    const idx = await current(d);
+    if (!idx) return { recs: [], withheld: [] };
+    return checkDevArtifacts(recommend(idx, envForDrive(e, d.root), Date.now(), MIN_REC_BYTES, await extra()), probe, e);
   };
-  app.get("/api/pc-health/disk/recs", async () => {
-    const list = await recs();
+  const recs = async (d?: DriveInfo): Promise<DiskRec[]> => (await recsOf(d ?? (await systemDrive()))).recs;
+  app.get<{ Querystring: { drive?: string } }>("/api/pc-health/disk/recs", async (req, reply) => {
+    const d = await driveOf(req.query.drive);
+    if (!d) return reply.code(400).send(noDrive);
+    const { recs: list, withheld } = await recsOf(d);
     const sum = (r: DiskRec["risk"], admin?: boolean) => list.filter((x) => x.risk === r && x.action !== "advice" && (admin === undefined || x.admin === admin)).reduce((t, x) => t + x.bytes, 0);
-    return { recs: list, totals: { safe: sum("safe"), safeNeedsAdmin: sum("safe", true), check: sum("check") } };
+    return { drive: d.root, recs: list, withheld, totals: { safe: sum("safe"), safeNeedsAdmin: sum("safe", true), check: sum("check") } };
+  });
+
+  // Imported rule lists (winapp2.ini / CleanerML): text in, declarative rules out, never run; see disk-import-rules.ts.
+  const rulesView = async () => {
+    const f = await loadImported();
+    return f ? { imported: true, at: f.at, name: f.name, total: f.total, count: f.rules.length, skipped: f.skipped.length, skippedList: f.skipped.slice(0, 50), rules: f.rules.slice(0, 100).map((r) => ({ id: r.id, name: r.name, source: r.source, targets: r.targets.length })), maxBytes: MAX_RULES_BYTES } : { imported: false, maxBytes: MAX_RULES_BYTES };
+  };
+  app.get("/api/pc-health/disk/rules", async () => rulesView());
+  app.post<{ Body: { text?: unknown; name?: unknown } }>("/api/pc-health/disk/rules", { bodyLimit: MAX_RULES_BYTES + 4096 }, async (req, reply) => {
+    const text = typeof req.body?.text === "string" ? req.body.text : "";
+    if (!text) return reply.code(400).send({ error: "Send the file's text." });
+    try {
+      const r = parseRulesFile(text, e);
+      if (!r.rules.length) return reply.code(400).send({ error: "No rule in the file can be used here.", skipped: r.skipped.slice(0, 20) });
+      imported = { at: new Date().toISOString(), name: String(req.body?.name ?? "rules").replace(/[^\w .()-]/g, "").slice(0, 60) || "rules", total: r.total, rules: r.rules, skipped: r.skipped };
+      importedSrc = undefined;
+      await writeFile(rulesFile, JSON.stringify(imported), "utf8");
+      return rulesView();
+    } catch (err) {
+      return reply.code(400).send({ error: (err as Error).message });
+    }
+  });
+  app.delete("/api/pc-health/disk/rules", async () => {
+    imported = null;
+    importedSrc = undefined;
+    await writeFile(rulesFile, "null", "utf8");
+    return rulesView();
   });
 
   let fixing = false;
@@ -148,7 +248,13 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
     }
   });
   // WSL / Docker virtual disks: a plan (compact or move) for a disk the index found; compact runs only after approval. Never deleted.
-  const vhdxOf = async (path: unknown) => (await recs()).find((r) => r.ruleId === "vhdx" && r.path === path);
+  const vhdxOf = async (path: unknown) => {
+    for (const d of await drives()) {
+      const hit = (await recs(d)).find((r) => r.ruleId === "vhdx" && r.path === path);
+      if (hit) return hit;
+    }
+    return undefined;
+  };
   app.get<{ Querystring: { path?: string; kind?: string } }>("/api/pc-health/disk/vhdx", async (req, reply) => {
     const rec = await vhdxOf(req.query.path);
     if (!rec) return reply.code(404).send({ error: "That virtual disk is not in the index." });
@@ -174,17 +280,20 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
       fixing = false;
     }
   });
-  app.post<{ Body: { ids?: unknown; paths?: unknown; confirm?: unknown } }>("/api/pc-health/disk/fix", async (req, reply) => {
+  app.post<{ Body: { ids?: unknown; paths?: unknown; confirm?: unknown; drive?: unknown } }>("/api/pc-health/disk/fix", async (req, reply) => {
+    const drive = await driveOf(req.body?.drive);
+    if (!drive) return reply.code(400).send(noDrive);
+    const ed = envForDrive(e, drive.root);
     const ids = Array.isArray(req.body?.ids) ? (req.body.ids as unknown[]).map(String).slice(0, 50) : [];
     const paths = Array.isArray(req.body?.paths) ? (req.body.paths as unknown[]).map(String).slice(0, 20) : [];
     if (!ids.length && !paths.length) return reply.code(400).send({ error: "Nothing chosen." });
     if (fixing) return reply.code(409).send({ error: "Already fixing." });
     // Ids are looked up again in the fresh list; a path the person picked while browsing becomes a quarantine move.
-    const known = await recs();
+    const known = await recs(drive);
     const chosen: DiskRec[] = known.filter((r) => ids.includes(r.id));
     const unknown = ids.filter((id) => !chosen.some((r) => r.id === id)).map((id) => ({ id, error: "Not on the list any more." }));
     for (const p of paths) {
-      const g = guardPath(p, e);
+      const g = guardPath(p, ed);
       if (!g.ok) {
         unknown.push({ id: `custom:${p}`, error: GUARD_TEXT[g.reason].en });
         continue;
@@ -193,7 +302,7 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
     }
     fixing = true;
     try {
-      const r = await runDiskFixes(chosen, req.body?.confirm === true, deps);
+      const r = await runDiskFixes(chosen, req.body?.confirm === true, { ...deps, e: ed });
       return { ...r, failed: [...r.failed, ...unknown] };
     } finally {
       fixing = false;
@@ -238,7 +347,7 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
   app.post<{ Body: { path?: unknown; lang?: unknown } }>("/api/pc-health/disk/explain", async (req, reply) => {
     const path = String(req.body?.path ?? "");
     const lang = req.body?.lang === "en" ? "en" : "he";
-    const idx = await current();
+    const idx = await current(await systemDrive());
     if (!idx) return reply.code(404).send({ error: "The drive has not been indexed yet." });
     // Only a folder the index has, and only one no rule knows (the known ones already say what they are).
     if (!path || !browse(idx, path, e)) return reply.code(404).send({ error: "That folder is not in the index." });

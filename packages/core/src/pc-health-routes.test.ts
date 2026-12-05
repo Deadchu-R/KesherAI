@@ -97,3 +97,25 @@ test("disk manager endpoints answer with a real index and several snapshots (bro
     await server.close();
   }
 });
+
+test("disk manager: drives list, a drive that is not listed is refused, rules import and clear", async () => {
+  const dataDir = await mkdtemp(join(tmpdir(), "kesher-core-"));
+  const server = await createKesherServer({ dataDir, autodetect: false, pluginRoots: [] });
+  try {
+    const drives = (await server.app.inject({ method: "GET", url: "/api/pc-health/disk/drives" })).json() as { drives: Array<{ system: boolean }> };
+    assert.equal(drives.drives[0]?.system, true);
+    for (const u of ["/api/pc-health/disk/index?drive=Q%3A%5CNope", "/api/pc-health/disk/recs?drive=%2Fetc", "/api/pc-health/disk/browse?drive=zzz"]) assert.equal((await server.app.inject({ method: "GET", url: u })).statusCode, 400, u);
+    assert.equal((await server.app.inject({ method: "POST", url: "/api/pc-health/disk/fix", payload: { ids: ["a"], drive: "/etc" } })).statusCode, 400);
+    assert.equal((await server.app.inject({ method: "GET", url: "/api/pc-health/disk/rules" })).json<{ imported: boolean }>().imported, false);
+    assert.equal((await server.app.inject({ method: "POST", url: "/api/pc-health/disk/rules", payload: { text: "hello" } })).statusCode, 400);
+    const ini = "[Foo *]\nFileKey1=%LocalAppData%\\Foo\\Cache|*.*\n[Bad *]\nFileKey1=%SystemRoot%\\System32|*.*\n";
+    const up = await server.app.inject({ method: "POST", url: "/api/pc-health/disk/rules", payload: { text: ini, name: "winapp2.ini" } });
+    // The env of a Windows list needs a Windows computer; elsewhere nothing in it fits (a clear 400), never a crash.
+    assert.ok(up.statusCode === 200 || up.statusCode === 400, up.body);
+    if (up.statusCode === 200) assert.equal(up.json<{ count: number }>().count, 1);
+    const cleared = await server.app.inject({ method: "DELETE", url: "/api/pc-health/disk/rules" });
+    assert.equal(cleared.json<{ imported: boolean }>().imported, false);
+  } finally {
+    await server.close();
+  }
+});

@@ -121,7 +121,7 @@ export function guardPath(path: string, e: DiskEnv): { ok: true } | { ok: false;
   const home = normPath(e.home, e);
   if (p === home) return { ok: false, reason: "home" };
   if (e.plat === "win32") {
-    if (within(p, normPath(e.windir, e), e)) return { ok: false, reason: "system" };
+    if (within(p, normPath(e.windir, e), e) || within(p, normPath(`${e.drive}Windows`, e), e)) return { ok: false, reason: "system" };
     for (const pf of ["Program Files", "Program Files (x86)"]) if (within(p, normPath(`${e.drive}${pf}`, e), e)) return { ok: false, reason: "program-files" };
     if (within(p, normPath(`${e.drive}Users`, e), e) && !within(p, home, e)) {
       // Another user's folder: not ours to touch.
@@ -133,6 +133,8 @@ export function guardPath(path: string, e: DiskEnv): { ok: true } | { ok: false;
     if (/\/(docker|wsl)(\/|$)/.test(low) && /\/(appdata|programdata)\//.test(low)) return { ok: false, reason: "wsl-docker" };
     if (/\/appdata\/local\/packages\/(canonicalgrouplimited|thedebianproject|kalilinux|mkopensuse|wsl)[^/]*(\/|$)/.test(low)) return { ok: false, reason: "wsl-docker" };
   }
+  // macOS / Linux: the system's own folders (a mounted drive's root is a drive-root already).
+  if (e.plat !== "win32" && /^\/(system|usr|bin|sbin|etc|boot|library|applications|proc|sys|dev)(\/|$)/i.test(p) && !within(p, normPath(e.home, e), e)) return { ok: false, reason: "system" };
   // The home folder's direct children (Documents, Desktop, Downloads itself, .ssh, AppData…) and AppData's own roots.
   if (m.dirname(p) === home) return { ok: false, reason: "user-folder" };
   if (new Set([normPath(e.local, e), normPath(e.roaming, e), normPath(m.dirname(e.local), e)]).has(p)) return { ok: false, reason: "user-folder" };
@@ -156,6 +158,16 @@ export interface DiskRule {
   kind?: "dir" | "file";
   /** The entry must be at least this many days old (by its modified time; skipped when the age is not known). */
   minAgeDays?: number;
+}
+
+/**
+ * An extra source of rules (imported lists, see disk-import-rules.ts). Consulted after the built-in table, so a
+ * built-in rule always wins, and its rules still pass through the never-delete guard in {@link toRec}.
+ */
+export interface RuleSource {
+  match(path: string, kind: "dir" | "file", e: DiskEnv): DiskRule | undefined;
+  /** How many rules it holds. */
+  size?: number;
 }
 
 /**
@@ -199,6 +211,35 @@ export const DISK_RULES: DiskRule[] = [
   { id: "winsxs", risk: "never", action: "advice", kind: "dir", pattern: /\/windows\/winsxs$/i, he: "מאגר הרכיבים של Windows. לא נמחק ידנית. 'DISM /StartComponentCleanup' מנקה אותו בבטחה", en: "Windows' component store. Never deleted by hand. 'DISM /StartComponentCleanup' cleans it safely" },
 ];
 
+/** The paths of a rule on one platform only (empty elsewhere). */
+const only = (plat: NodeJS.Platform, ...rel: string[]) => (e: DiskEnv) => (e.plat === plat ? rel.map((r) => posix.join(e.home, r)) : []);
+const onlyUnix = (...rel: string[]) => (e: DiskEnv) => (e.plat === "win32" ? [] : rel.map((r) => posix.join(e.home, r)));
+
+/**
+ * macOS and Linux places (pure rows, like the Windows ones). `~/.cache` as a whole is not listed: it also holds
+ * things that are slow to get back (Hugging Face and LM Studio models), so only its known parts are.
+ */
+export const UNIX_RULES: DiskRule[] = [
+  { id: "mac-caches", risk: "safe", action: "clean", kind: "dir", paths: only("darwin", "Library/Caches"), he: "מטמון התוכנות ב-macOS (Library/Caches). נבנה מחדש לפי הצורך", en: "macOS app caches (Library/Caches). Rebuilt when needed" },
+  { id: "mac-logs", risk: "safe", action: "clean", kind: "dir", paths: only("darwin", "Library/Logs"), he: "קבצי יומן של תוכנות ב-macOS", en: "macOS app logs" },
+  { id: "mac-xcode-derived", risk: "safe", action: "clean", kind: "dir", paths: only("darwin", "Library/Developer/Xcode/DerivedData", "Library/Developer/CoreSimulator/Caches"), he: "קבצי בנייה של Xcode (DerivedData). נבנים מחדש, הבנייה הבאה איטית", en: "Xcode build files (DerivedData). Rebuilt, the next build is slow" },
+  { id: "mac-xcode-archives", risk: "check", action: "quarantine", kind: "dir", paths: only("darwin", "Library/Developer/Xcode/iOS DeviceSupport", "Library/Developer/Xcode/Archives"), he: "ארכיונים ותמיכת מכשירים של Xcode. הארכיונים לא נבנים מחדש בקלות. נשמר 7 ימים להחזרה", en: "Xcode archives and device support. Archives are not easy to rebuild. Kept 7 days to undo" },
+  { id: "unix-trash", risk: "check", action: "quarantine", kind: "dir", paths: onlyUnix(".Trash", ".local/share/Trash/files"), he: "הפח: קבצים שמחקת. בדוק שאין בו משהו שצריך. נשמר 7 ימים להחזרה", en: "The Trash: files you deleted. Check there is nothing you need. Kept 7 days to undo" },
+  { id: "linux-cache", risk: "safe", action: "clean", kind: "dir", paths: onlyUnix(".cache/pip", ".cache/yarn", ".cache/pnpm", ".cache/thumbnails", ".cache/mesa_shader_cache", ".cache/nvidia/GLCache", ".cache/fontconfig", ".cache/go-build", ".cache/electron", ".cache/node-gyp", ".cache/typescript", ".npm/_cacache", ".cargo/registry/cache", ".gradle/caches"), he: "מטמון של מנהלי חבילות, תמונות ממוזערות ושיידרים. נבנה או יורד מחדש כשצריך", en: "Package manager, thumbnail and shader caches. Rebuilt or downloaded again when needed" },
+  { id: "linux-browser-cache", risk: "safe", action: "clean", kind: "dir", pattern: /\/\.cache\/(google-chrome|chromium|microsoft-edge|brave-browser|vivaldi|mozilla\/firefox)[^/]*\/[^/]+\/(cache|code cache|gpucache|shadercache|grshadercache|cache2)$/i, he: "מטמון הדפדפן. נבנה מחדש בגלישה. ההתחברויות וההיסטוריה לא נפגעות", en: "Browser cache. Rebuilt while browsing. Sign-ins and history are not touched" },
+  { id: "unix-model-cache", risk: "check", action: "quarantine", kind: "dir", paths: onlyUnix(".cache/huggingface", ".cache/torch", ".cache/lm-studio"), he: "מודלים שהורדו (Hugging Face / PyTorch). אפשר להוריד שוב, אבל זה גדול וארוך. נשמר 7 ימים להחזרה", en: "Downloaded models (Hugging Face / PyTorch). Can be downloaded again, but it is big and slow. Kept 7 days to undo" },
+  { id: "unix-pkg-big", risk: "check", action: "quarantine", kind: "dir", paths: onlyUnix(".m2/repository", ".cargo/registry/src", ".local/share/pnpm/store"), he: "מאגר חבילות מקומי (Maven / Cargo / pnpm). חוזר בהורדה. נשמר 7 ימים להחזרה", en: "A local package store (Maven / Cargo / pnpm). Comes back by downloading. Kept 7 days to undo" },
+];
+
+/**
+ * Dev artifacts that only count as one when a real project sits next to them (a `target` folder is just a name until
+ * a `Cargo.toml` is beside it). {@link recommend} offers them; the route checks the project (disk-dev-projects.ts).
+ */
+export const PROJECT_RULES: DiskRule[] = [
+  { id: "cargo-target", risk: "check", action: "quarantine", kind: "dir", pattern: /\/target$/, he: "תוצרי בנייה של Rust (target). נבנים מחדש עם cargo build, אבל הבנייה הבאה ארוכה. נשמר 7 ימים להחזרה", en: "Rust build output (target). Rebuilt by cargo build, but the next build is long. Kept 7 days to undo" },
+  { id: "unreal-saved-junk", risk: "check", action: "quarantine", kind: "dir", pattern: /\/saved\/(logs|crashes|autosaves|webcache[^/]*)$/i, he: "יומנים, קריסות ושמירות אוטומטיות של פרויקט Unreal (Saved). שמירות המשחק וההגדרות לא נכללות. נשמר 7 ימים להחזרה", en: "An Unreal project's logs, crashes and autosaves (Saved). Save games and settings are not included. Kept 7 days to undo" },
+];
+
 /** A path in "/" form, lower case, for the rules' patterns. */
 const slashed = (p: string) => p.replace(/\\/g, "/").toLowerCase();
 
@@ -209,18 +250,25 @@ const slashed = (p: string) => p.replace(/\\/g, "/").toLowerCase();
  * @param kind - Folder or file.
  * @param e - The places of this computer.
  * @param ageDays - Days since the file was modified, when known (rules with `minAgeDays` need it).
+ * @param extra - Imported rules, tried after the built-in ones.
  * @returns The first matching rule, if any.
  */
-export function matchRule(path: string, kind: "dir" | "file", e: DiskEnv, ageDays?: number): DiskRule | undefined {
+export function matchRule(path: string, kind: "dir" | "file", e: DiskEnv, ageDays?: number, extra?: RuleSource): DiskRule | undefined {
   const p = normPath(path, e);
   const s = slashed(p);
-  for (const r of DISK_RULES) {
+  for (const r of e.plat === "win32" ? DISK_RULES : [...DISK_RULES, ...UNIX_RULES]) {
     if (r.kind && r.kind !== kind) continue;
     if (r.minAgeDays !== undefined && (ageDays === undefined || ageDays < r.minAgeDays)) continue;
     if (r.paths?.(e).some((x) => normPath(x, e) === p)) return r;
     if (r.pattern?.test(s)) return r;
   }
-  return undefined;
+  return extra?.match(path, kind, e);
+}
+
+/** The dev-artifact rule for a folder (needs the project check afterwards), if any. */
+function matchProjectRule(path: string, e: DiskEnv): DiskRule | undefined {
+  const s = slashed(normPath(path, e));
+  return PROJECT_RULES.find((r) => r.pattern?.test(s));
 }
 
 /** One recommendation: a place, what it is and what to do, with the risk after the guard. */
@@ -237,6 +285,8 @@ export interface DiskRec {
   admin: boolean;
   he: string;
   en: string;
+  /** For a dev artifact: the project found next to it and the git state (disk-dev-projects.ts). */
+  project?: { marker: string; git: "clean" | "dirty" | "none" | "unknown" };
 }
 
 /**
@@ -271,19 +321,20 @@ export const MIN_REC_BYTES = 20 * 1024 ** 2;
  * @param e - The places of this computer.
  * @param now - The time now (ms), for the age of files.
  * @param minBytes - Smaller places are left out.
+ * @param extra - Imported rules, tried after the built-in ones.
  */
-export function recommend(idx: DiskIndex, e: DiskEnv, now = Date.now(), minBytes = MIN_REC_BYTES): DiskRec[] {
+export function recommend(idx: DiskIndex, e: DiskEnv, now = Date.now(), minBytes = MIN_REC_BYTES, extra?: RuleSource): DiskRec[] {
   const m = pathOf(e);
   const out: DiskRec[] = [];
   const walk = (n: IndexNode, path: string) => {
     for (const f of n.f ?? []) {
       const fp = m.join(path, f.n);
-      const r = matchRule(fp, "file", e, (now - f.m) / 86_400_000);
+      const r = matchRule(fp, "file", e, (now - f.m) / 86_400_000, extra);
       if (r && f.b >= minBytes) out.push(toRec(r, fp, "file", f.b, e));
     }
     for (const k of n.k ?? []) {
       const kp = m.join(path, k.n);
-      const r = matchRule(kp, "dir", e);
+      const r = matchRule(kp, "dir", e, undefined, extra) ?? matchProjectRule(kp, e);
       if (r) {
         if (k.b >= minBytes) out.push(toRec(r, kp, "dir", k.b, e));
         continue;
@@ -310,8 +361,8 @@ export interface EntryRisk {
  * The risk of one line while browsing. A protected path is `never`; a known place has its rule's risk; anything else is
  * `none` (it can still be removed by choice, with a confirmation and an undo, if the guard allows it).
  */
-export function riskOf(path: string, kind: "dir" | "file", e: DiskEnv, ageDays?: number): EntryRisk {
-  const r = matchRule(path, kind, e, ageDays);
+export function riskOf(path: string, kind: "dir" | "file", e: DiskEnv, ageDays?: number, extra?: RuleSource): EntryRisk {
+  const r = matchRule(path, kind, e, ageDays, extra);
   const g = guardPath(path, e);
   if (r) {
     const rec = toRec(r, path, kind, 0, e);
