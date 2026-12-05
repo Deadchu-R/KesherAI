@@ -1,0 +1,39 @@
+name: Disk scanner
+
+# Checks the Rust fast disk scanner (tools/kesher-disk-scan) on every push that changes it, on any branch:
+# the unit tests on Linux and Windows, clippy, and a Windows release build kept as an artifact for a week.
+# The installers build it again in release.yml.
+
+on:
+  push:
+    paths: ["tools/kesher-disk-scan/**", ".github/workflows/disk-scan.yml"]
+  pull_request:
+    paths: ["tools/kesher-disk-scan/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: tools/kesher-disk-scan
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup component add clippy
+      - run: cargo test --locked
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - if: runner.os == 'Windows'
+        run: cargo build --locked --release
+      - if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: kesher-disk-scan
+          path: tools/kesher-disk-scan/target/release/kesher-disk-scan.exe
+          retention-days: 7

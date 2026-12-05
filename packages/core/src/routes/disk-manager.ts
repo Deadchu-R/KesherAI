@@ -16,6 +16,7 @@ import { fastestGrowing, openSnapshots, recordSnapshot, type SnapshotStore } fro
 import { bytesOf, emptyRecycleBin, note, purgeTrash, readLedger, runDiskFixes, runElevated, runElevatedScript, undoDiskFix, type FixDeps } from "../disk-fix.js";
 import { runWinTask, winTaskCards } from "../disk-win-tasks.js";
 import { runVhdxCompact, vhdxPlan } from "../disk-vhdx.js";
+import { driveLetterOf, findDiskScanner, readGrowth, readLiveIndex, stopWatch } from "../disk-mft.js";
 
 /**
  * PC Health's disk manager API (works from the phone too, behind the usual key): the whole-drive index, browsing any
@@ -30,6 +31,8 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
     index?: DiskIndex;
     scanning?: Promise<void>;
     progress?: IndexProgress;
+    /** While the fast scanner watches the drive's change journal: picks up the index it keeps current. */
+    follow?: NodeJS.Timeout;
   }
   const states = new Map<string, DriveState>();
   const st = (d: DriveInfo) => states.get(d.key) ?? states.set(d.key, {}).get(d.key)!;
@@ -70,12 +73,45 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
     return (importedSrc ??= importedSource(f.rules, e));
   };
 
-  const startScan = (d: DriveInfo) => {
+  // The fast scanner (disk-mft.ts): Windows only, NTFS drive letters only, and only when it is packed with the app.
+  const scanner = e.plat === "win32" ? findDiskScanner() : undefined;
+  const mftDir = join(s.paths.root, "disk-mft");
+  const canFast = (d: DriveInfo) => !!scanner && !!driveLetterOf(d.root);
+  /** Minutes the fast scanner keeps the index current from the change journal after a scan. */
+  const WATCH_MINUTES = 30;
+  /** Every minute while the scanner watches: its newer index replaces the cached one (no new scan). */
+  const followLive = (d: DriveInfo, letter: string) => {
     const state = st(d);
-    return (state.scanning ??= runHeavy({ kind: "diskIndex", root: d.root }, { onProgress: (p) => (state.progress = p as IndexProgress) }) // in a low-priority child process (heavy-jobs.ts)
+    clearInterval(state.follow);
+    const until = Date.now() + (WATCH_MINUTES + 2) * 60_000;
+    state.follow = setInterval(() => {
+      if (Date.now() > until || state.scanning) return clearInterval(state.follow);
+      void readLiveIndex(mftDir, letter, state.index?.at ?? "").then(async (live) => {
+        if (!live || state.scanning) return;
+        state.index = live;
+        await saveIndex(s.paths.root, live, d.key);
+      }).catch(() => undefined);
+    }, 60_000);
+    state.follow.unref();
+  };
+  app.addHook("onClose", async () => {
+    for (const [, state] of states) clearInterval(state.follow);
+    for (const d of (driveList?.list ?? [])) {
+      const letter = driveLetterOf(d.root);
+      if (letter && st(d).follow) await stopWatch(mftDir, letter);
+    }
+  });
+
+  /** Scans a drive in the background. `fast`: the person asked on the PC itself, so the one Windows prompt can be answered. */
+  const startScan = (d: DriveInfo, fast = false) => {
+    const state = st(d);
+    const letter = driveLetterOf(d.root);
+    const mft = fast && scanner && letter ? { binary: scanner, dir: mftDir, watchMinutes: WATCH_MINUTES } : undefined;
+    return (state.scanning ??= runHeavy({ kind: "diskIndex", root: d.root, ...(mft ? { mft } : {}) }, { onProgress: (p) => (state.progress = p as IndexProgress) }) // in a low-priority child process (heavy-jobs.ts)
       .then(async (idx) => {
         state.index = idx;
         await saveIndex(s.paths.root, idx, d.key);
+        if (idx.engine === "mft" && letter) followLive(d, letter);
         if (!d.system) return;
         await recordSnapshot(await snapshots(), idx, e).catch(() => undefined);
         await purgeTrash(deps).catch(() => undefined);
@@ -93,7 +129,7 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
   const meta = async (d: DriveInfo) => {
     const idx = await current(d);
     const state = st(d);
-    return { drive: d.root, scanning: !!state.scanning, ...(state.progress ? { progress: state.progress } : {}), ...(idx ? { index: { at: idx.at, ms: idx.ms, root: idx.root, engine: idx.engine, entries: idx.entries, partial: idx.partial, bytes: idx.tree.b } } : {}) };
+    return { drive: d.root, scanning: !!state.scanning, fastScan: canFast(d), ...(state.progress ? { progress: state.progress } : {}), ...(idx ? { index: { at: idx.at, ms: idx.ms, root: idx.root, engine: idx.engine, entries: idx.entries, partial: idx.partial, bytes: idx.tree.b } } : {}) };
   };
   const noDrive = { error: "That drive is not in the list." };
 
@@ -115,10 +151,17 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
     const d = await driveOf(req.query.drive);
     return d ? meta(d) : reply.code(400).send(noDrive);
   });
-  app.post<{ Querystring: { drive?: string } }>("/api/pc-health/disk/index", async (req, reply) => {
+  /** "What just grew" on a drive since its fast scan (the change journal; null without one). */
+  app.get<{ Querystring: { drive?: string } }>("/api/pc-health/disk/live", async (req, reply) => {
     const d = await driveOf(req.query.drive);
     if (!d) return reply.code(400).send(noDrive);
-    void startScan(d);
+    const letter = driveLetterOf(d.root);
+    return { watching: !!st(d).follow, growth: (letter && scanner && (await readGrowth(mftDir, letter))) || null };
+  });
+  app.post<{ Querystring: { drive?: string; fast?: string } }>("/api/pc-health/disk/index", async (req, reply) => {
+    const d = await driveOf(req.query.drive);
+    if (!d) return reply.code(400).send(noDrive);
+    void startScan(d, req.query.fast === "1");
     return { ...(await meta(d)), scanning: true };
   });
 

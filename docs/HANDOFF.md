@@ -154,6 +154,7 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 - Then send_later ~20 min to check `gh run list -b release` and /api/version → updates 2/3, 3/3.
 
 ## State (update on each move)
+- Fast disk scan, 0a (05.12 night, branch `night/rust-disk`, not merged): Rust `tools/kesher-disk-scan` (MFT reader + USN watch) + `core/disk-mft.ts`; merge after CI `disk-scan.yml` is green on Windows and Roee tried one scan on the PC.
 - Remote control, 0b (05.12): chat surface `remote-control` (tool `remote_control_status`, RemoteSurface.tsx), "Pull window here" + "Follow cursor" under the monitor picker (core `RemoteDesktop.pullWindow/cursorDisplay`, backend `foregroundRect/placeForeground/cursor`); trackpad/pinch were already there. New/changed screens: the picker's second row and the in-chat card/panel (design boards not drawn). Not tried on the real PC.
 - Lead morning pass + decision memory (05.12, 0a): `shared/lead-morning.ts`, `core/lead-morning.ts` (+ tests), `MorningCards` in LeadLive.tsx, Settings > Task inbox > Morning pass (off by default); routes `GET /api/lead-chat/morning`, `POST .../decide`, `POST .../run`. New card on the lead chat/surface and a settings card: design board still owed (LeadMorning). Not measured: surface size budget.
 - Next-edit on the phone (05.12, r-20261201-10): code editor toolbar "Next edit" -> `POST /api/code/next-edit` (`next-edit.ts` core) -> `NextEditSheet.tsx` bottom sheet (Apply/Dismiss, swipe down, tap code); board `next-edit-sheet.json` (not rendered). Chat IDE panel uses the same editor.

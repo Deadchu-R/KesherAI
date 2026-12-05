@@ -1,0 +1,18 @@
+[package]
+name = "kesher-disk-scan"
+version = "0.1.0"
+edition = "2021"
+description = "KesherAI's fast disk index: reads the NTFS master file table (read-only) and tails the USN journal."
+license = "Apache-2.0"
+publish = false
+
+# No dependencies on purpose: the parsers are plain Rust and the few Windows calls are declared in src/win.rs,
+# so the helper builds offline, stays small and has nothing to audit but this folder.
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
