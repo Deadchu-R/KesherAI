@@ -5475,7 +5475,6 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .research-item { text-decoration: none; color: inherit; }
 .research-body { overflow-wrap: anywhere; }
 .research-prompt, .research-task { overflow-wrap: anywhere; }
-.research-title { min-width: 0; overflow-wrap: anywhere; }
 .research-task { gap: 2px; padding-block: 6px; border-top: 1px solid var(--border); }
 .research-task .chip { align-self: flex-start; text-decoration: none; }
 .research-made { gap: 4px; overflow-wrap: anywhere; }

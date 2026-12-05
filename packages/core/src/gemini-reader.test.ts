@@ -1075,31 +1075,3 @@ test("gemini reader: with no project folder the refill takes its topics from the
     await rm(s.root, { recursive: true, force: true });
   }
 });
-
-test("gemini reader: waiting inbox research tasks get a prompt at once, once, and leave the inbox when sent by hand", async () => {
-  const inbox = [
-    { id: "r-1", title: "Research topic 1", kind: "research", executor: "gemini", status: "waiting" },
-    { id: "r-2", title: "Deep research on local video models", kind: "research", executor: "gemini", status: "queued" },
-    { id: "c-3", title: "A code task", kind: "code", executor: "gemini", status: "waiting" },
-    { id: "r-4", title: "Already done", kind: "research", executor: "gemini", status: "done" },
-  ];
-  const closed: string[] = [];
-  const s = await setup({}, { inboxResearch: async () => inbox, closeInboxTask: async (id) => void closed.push(id) });
-  try {
-    const first = await s.reader.promptList();
-    assert.deepEqual(first.prompts.map((p) => p.ref).sort(), ["inbox:r-1", "inbox:r-2"]);
-    assert.ok(first.prompts.every((p) => p.status === "not-sent" && p.prompt.includes(p.title)));
-    // Looking again (a poll, the badge) makes no second prompt for the same task.
-    await Promise.all([s.reader.promptList(), s.reader.waitingCount()]);
-    assert.equal((await s.reader.promptList()).prompts.length, 2);
-    assert.equal(await s.reader.waitingCount(), 2);
-    assert.deepEqual(closed, []);
-    // Marked as sent by hand: no longer waiting, and its inbox task leaves the queue (no second answer from the free key).
-    await s.reader.markSent(first.prompts.find((p) => p.ref === "inbox:r-1")!.id);
-    assert.equal(await s.reader.waitingCount(), 1);
-    assert.deepEqual(closed, ["r-1"]);
-    await assert.rejects(s.reader.markSent(99), /No such prompt/);
-  } finally {
-    await rm(s.root, { recursive: true, force: true });
-  }
-});

@@ -106,15 +106,6 @@ export async function geminiReaderRoutes(app: FastifyInstance, reader: GeminiRea
           return reply.code(400).send({ error: (e as Error).message });
         }
       });
-      // "Mark as sent": the owner pasted the prompt into Gemini by hand, so it stops showing as waiting.
-      app.post<{ Params: { id: string } }>("/api/gemini-reader/prompts/:id/sent", async (req, reply) => {
-        try {
-          await reader.markSent(req.params.id);
-          return { ok: true };
-        } catch (e) {
-          return reply.code(400).send({ error: (e as Error).message });
-        }
-      });
       // Cancel a prompt that was not sent yet: marks it removed so it never appears again and is never sent to Gemini.
       app.delete<{ Params: { id: string } }>("/api/gemini-reader/prompts/:id", async (req, reply) => {
         try {

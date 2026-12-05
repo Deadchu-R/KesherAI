@@ -27,7 +27,6 @@ import { ResearchAgents } from "./ResearchAgents";
 import { clipboardWrite } from "../clipboard";
 import { batchable, cardBatchIds, MAX_BATCH } from "../research-batch-pick";
 import { RefreshNow } from "../RefreshNow";
-import { INBOX_REF, shownResearchTitle } from "../research-title";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -158,17 +157,15 @@ function PromptSections({ list, nextId, picked, setPicked, onLoad }: { list: Pro
     <div className={`card stack research-prompt${next ? " research-next" : ""}`}>
       <div className="row wrap">
         {onPick && <input type="checkbox" checked={!!picked} onChange={(e) => onPick(e.target.checked)} aria-label={L("לצרף לאצווה", "Add to a batch")} title={L("לצרף לאצווה", "Add to a batch")} />}
-        <b className="grow research-title" dir="auto">{shownResearchTitle(p.title)}</b>
+        <b className="grow">{p.title}</b>
         <span className={`tinbox-chip research-st-${p.status}`}>{L(...STATUS[p.status])}</span>
         {p.deep && <span className="tinbox-chip research-deep-badge">🔭 {L("מחקר מעמיק", "Deep Research")}</span>}
         {next && <span className="tinbox-chip">▶ {L("הבא בתור", "Next")}</span>}
       </div>
-      {p.ref && <span className="small muted">{INBOX_REF.test(p.ref) ? L("ממתין בתיבת המשימות · אפשר לשלוח עכשיו ל-Gemini", "Waiting in the task inbox · you can send it to Gemini now") : <>{L("קשור ל:", "For:")} {p.ref}</>}{p.status === "done" ? ` · ${L("שוחרר", "unblocked")}` : ""}</span>}
+      {p.ref && <span className="small muted">{L("קשור ל:", "For:")} {p.ref}{p.status === "done" ? ` · ${L("שוחרר", "unblocked")}` : ""}</span>}
       {open ? <pre className="research-text" dir="ltr">{p.prompt}</pre> : <button type="button" className="chip-text" onClick={() => setOpen(true)}>{L("הצג את הבקשה", "Show the prompt")}</button>}
       {p.deep && p.deepSubmit ? <DeepSteps p={p} submit={p.deepSubmit} /> : <div className="row wrap">
                 <button type="button" onClick={() => copy(p.prompt)}>📋 {L("העתק", "Copy")}</button>
-                {p.status === "not-sent" && <button type="button" onClick={() => void openInBrowser("https://gemini.google.com/app")}>↗ {L("פתח את Gemini", "Open Gemini")}</button>}
-                {p.status === "not-sent" && <button type="button" onClick={() => void api(`/api/gemini-reader/prompts/${p.id}/sent`, { method: "POST", body: {} }).then(() => onLoad?.(), (e) => toast((e as Error).message))}>✔ {L("סמן כנשלח", "Mark as sent")}</button>}
                 {batchIds && <button type="button" className="research-card-batch" disabled={batching || batchIds.length < 2} onClick={() => void batch()} title={batchIds.length < 2 ? L("אין עוד בקשות ממתינות לאצווה", "No other waiting prompts for a batch") : batchIds.map((i) => `KesherAI#${i}`).join(" ")}>📦 {L(`העתק כאצווה (${batchIds.length})`, `Copy as batch (${batchIds.length})`)}</button>}
                 <label className="row small">
                   <input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label={L("שעה לתזמון", "Time to schedule")} />
