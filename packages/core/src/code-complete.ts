@@ -15,6 +15,43 @@ export function inlinePrompt(o: { language: string; path: string; prefix: string
   ].join("\n");
 }
 
+/**
+ * The next-edit sheet's "Why?": what the model is asked to say about the edit it just suggested — one short sentence,
+ * in the user's language, about why applying it at the cursor is a good idea.
+ *
+ * @param o - the file's language and path, the code around the cursor, the suggestion, and the language to answer in
+ * (`"he"` for Hebrew, anything else for English).
+ * @returns the prompt for the model; the answer is a sentence, not code.
+ */
+export function whyPrompt(o: { language: string; path: string; prefix: string; suffix: string; suggestion: string; lang: string }): string {
+  return [
+    `An editor in ${o.path || "this file"} (${o.language}) suggests inserting this:`,
+    "```",
+    o.suggestion.slice(0, 3000),
+    "```",
+    "The cursor is here:",
+    "```",
+    `${o.prefix.slice(-1500)}<CURSOR>${o.suffix.slice(0, 800)}`,
+    "```",
+    `Answer in ${o.lang === "he" ? "Hebrew" : "English"} with ONE short sentence of at most 20 words saying why applying this edit at the cursor is a good idea. No code, no markdown, no preamble.`,
+  ].join("\n");
+}
+
+/** The model's "Why?" answer made one safe line: fences, cursor tags, thinking and surrounding quotes removed, at most 240 characters. */
+export function cleanWhy(answer: string): string {
+  let t = answer.replace(/<think>[\s\S]*?<\/think>/g, "");
+  const fence = /```[\w+#-]*[^\S\n]*\n([\s\S]*?)(?:```|$)/.exec(t);
+  if (fence) t = fence[1]!;
+  t = t.replace(/<CURSOR>/g, "");
+  t = t
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join(" ");
+  t = t.replace(/^[\s*«"'`]+/, "").replace(/[\s*»"'`]+$/, "");
+  return t.slice(0, 240);
+}
+
 /** The model's answer made safe to insert: fences, thinking and repeated text before the cursor removed, at most 12 lines. */
 export function cleanInline(answer: string, prefix: string, suffix: string): string {
   let t = answer.replace(/<think>[\s\S]*?<\/think>/g, "");
