@@ -28,8 +28,8 @@ data class Card(val id: String, val title: String, val question: String?, val hi
     fun usable(b: Button, now: Long, locked: Boolean): Boolean = !expired(now) && !(b.isApprove && locked)
 
     companion object {
-        const val HOLD_MS = 1500L
-        const val HOLD_HIGH_MS = 2500L
+              const val HOLD_MS = 1500L
+              const val HOLD_HIGH_MS = 1500L
 
         /**
          * Reads the phone's card.

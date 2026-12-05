@@ -38,9 +38,10 @@ class CardTest {
         assertFalse(c.usable(approve, 5000, false))
     }
 
-    @Test fun normalRiskHoldIsShorter() {
-        assertEquals(Card.HOLD_MS, Card.parse(json.replace("high", "normal"))!!.holdMs())
-    }
+    @Test fun highAndNormalRiskBothUseOneAndHalfSecondHold() {
+              assertEquals(1500L, Card.parse(json)!!.holdMs())
+              assertEquals(1500L, Card.parse(json.replace("high", "normal"))!!.holdMs())
+          }
 
     @Test fun answerIsIdAndPath() {
         assertEquals("""{"id":"c1","path":"p"}""", Card.answer("c1", "p"))

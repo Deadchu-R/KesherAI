@@ -56,6 +56,10 @@ fun ApprovalScreen(locked: () -> Boolean, send: (Card, Button) -> Unit) {
                 c.question?.let { q -> item(key = "q-${c.id}") { Text(q, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 8.dp)) } }
                 if (c.high) item(key = "h-${c.id}") { Text(stringResource(R.string.high_risk), color = Color(0xFFFF6B6B), textAlign = TextAlign.Center) }
                 if (c.expired(now)) item(key = "x-${c.id}") { Text(stringResource(R.string.expired), textAlign = TextAlign.Center) }
+                  else c.expiresAt?.let { exp ->
+                      val left = ((exp - now) / 1000).coerceAtLeast(0)
+                      item(key = "cd-${c.id}") { Text("${left}s", color = Color(0xFFAAAAAA), textAlign = TextAlign.Center) }
+                  }
                 for (b in c.buttons) item(key = "b-${c.id}-${b.path}") {
                     val ok = c.usable(b, now, if (b.isApprove) locked() else false)
                     if (b.isApprove) HoldButton(label = b.label.ifEmpty { stringResource(R.string.approve) }, holdMs = c.holdMs(), high = c.high, enabled = ok) { send(c, b) }
