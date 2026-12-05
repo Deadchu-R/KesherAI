@@ -128,6 +128,54 @@ export function mergeSynced<T>(local: Record<string, T>, remote: Record<string, 
   return { apply, merged };
 }
 
+/**
+ * The Wake-on-LAN magic packet for a MAC address: 6 bytes of `0xFF` followed by the
+ * 6-byte address repeated 16 times (102 bytes) — the payload every network card wakes on.
+ *
+ * @param mac - The address with `:` or `-` separators, in any case.
+ * @returns The packet bytes.
+ * @throws If the address is not six hex octets.
+ */
+export function magicPacket(mac: string): Buffer {
+  const parts = mac.trim().split(/[:-]/);
+  if (parts.length !== 6 || parts.some((p) => !/^[0-9a-f]{2}$/i.test(p))) throw new Error(`Invalid MAC address: ${mac}`);
+  const addr = Buffer.from(parts.join(""), "hex");
+  return Buffer.concat([Buffer.alloc(6, 0xff), ...Array.from({ length: 16 }, () => addr)]);
+}
+
+/**
+ * Wakes a sleeping computer: sends its magic packet by UDP broadcast on port 9 (the
+ * Wake-on-LAN port). Broadcast never crosses the internet, so this only reaches a
+ * computer on the network this machine is on now.
+ *
+ * @param mac - The sleeping computer's MAC address.
+ * @param broadcast - The network's broadcast address (default `255.255.255.255`).
+ * @param port - The UDP port to send on (default 9).
+ * @returns Resolves once the packet is handed to the network.
+ * @throws If the address is not six hex octets, or the socket cannot send.
+ */
+export async function sendMagicPacket(mac: string, broadcast = "255.255.255.255", port = 9): Promise<void> {
+  const packet = magicPacket(mac);
+  const sock = createSocket("udp4");
+  try {
+    await new Promise<void>((resolve, reject) => {
+      sock.once("error", reject);
+      try {
+        sock.setBroadcast(true);
+      } catch {
+        // no broadcast permission: sending to a unicast address still works
+      }
+      sock.send(packet, port, broadcast, (err) => (err ? reject(err) : resolve()));
+    });
+  } finally {
+    try {
+      sock.close();
+    } catch {
+      // already closed
+    }
+  }
+}
+
 /** Finds and uses the user's other computers, and syncs their connections. */
 export class Devices {
   private timer?: NodeJS.Timeout;
