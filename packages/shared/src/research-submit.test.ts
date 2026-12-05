@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { packResearch, parseResearchSubmission, RESEARCH_LIMITS, researchKey, unpackResearch } from "./research-submit.js";
+import { packResearch, parseResearchSubmission, RESEARCH_LIMITS, researchKey, tasksFromReport, unpackResearch } from "./research-submit.js";
 
 const good = () => ({
   title: "  Voice   modes in chat apps ",
@@ -50,4 +50,30 @@ test("the dedupe key ignores the title's case, not the report", async () => {
   assert.equal(a, await researchKey({ title: "VOICE", report_markdown: "r" }));
   assert.notEqual(a, await researchKey({ title: "Voice", report_markdown: "r2" }));
   assert.match(a, /^[0-9a-f]{64}$/);
+});
+
+test("tasksFromReport: the submission's own tasks first, else the report's task lines with their checks", () => {
+  const withTasks = parseResearchSubmission({ ...good(), tasks: [{ size: "M", task: "Build the panel", done_check: "it opens" }] });
+  assert.ok(withTasks.ok);
+  assert.deepEqual(tasksFromReport(withTasks.value), [{ size: "M", task: "Build the panel", done_check: "it opens" }]);
+
+  const report = [
+    "# Report",
+    "",
+    "Findings go here.",
+    "",
+    "## Tasks",
+    "",
+    "- S: Add the button (done when: it works)",
+    "- M — Wire the panel — How to check: it opens",
+    "- **L** — Rework the flow — Done when: it passes",
+    "- S: Add the button (done when: it works)",
+  ].join("\n");
+  const parsed = parseResearchSubmission({ ...good(), report_markdown: report, tasks: [] });
+  assert.ok(parsed.ok);
+  assert.deepEqual(tasksFromReport(parsed.value), [
+    { size: "S", task: "Add the button", done_check: "it works" },
+    { size: "M", task: "Wire the panel", done_check: "it opens" },
+    { size: "L", task: "Rework the flow", done_check: "it passes" },
+  ]);
 });

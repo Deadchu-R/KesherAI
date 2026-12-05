@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { appendFile, mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
-import { agentChatLetter, agentLetters, AGENT_LIMITS, classifyCategory, findLeaks, isTaskCategory, looksFakeKey, manualBatchPrompt, parseLeaseEvents, pullUrl, randomB64url, researchKey, scheduleBatchPullPrompt, schedulePrompt, schedulePullPrompt, type AgentPromptItem, type LeaseEvent, type ResearchOutbox, type ResearchSubmission, type TaskCategory } from "@kesher/shared";
+import { agentChatLetter, agentLetters, AGENT_LIMITS, classifyCategory, findLeaks, isTaskCategory, looksFakeKey, manualBatchPrompt, parseLeaseEvents, pullUrl, randomB64url, researchKey, scheduleBatchPullPrompt, schedulePrompt, schedulePullPrompt, tasksFromReport, type AgentPromptItem, type LeaseEvent, type ResearchOutbox, type ResearchSubmission, type TaskCategory } from "@kesher/shared";
 import { agentDesigns, agentReports } from "./gemini-agent-chats.js";
 import { answeredIds, closeInQueue, requestForReport } from "./research-close.js";
 import { agentSlots, applyLeaseEvents, buildOutbox, cleanQueue, itemState, queueAct, queueOrder, QUEUE_DEFAULTS, type AgentSlot, type QueueAction, type QueueItemState, type QueueSaved, type WaitingPrompt } from "./research-queue.js";
@@ -996,7 +996,7 @@ export function submissionText(sub: ResearchSubmission): string {
  * @returns At most {@link MAX_TASKS} × 2 tasks (Gemini made them; no local model is needed).
  */
 export function submissionTasks(sub: ResearchSubmission): SplitTask[] {
-  return sub.tasks.slice(0, MAX_TASKS * 2).map((t) => ({ title: scrub(`${t.task}${t.done_check ? ` (done when: ${t.done_check})` : ""}`).slice(0, 400), size: t.size, category: "from Gemini" }));
+  return tasksFromReport(sub).slice(0, MAX_TASKS * 2).map((t) => ({ title: scrub(`${t.task}${t.done_check ? ` (done when: ${t.done_check})` : ""}`).slice(0, 400), size: t.size, category: "from Gemini" }));
 }
 
 /** @returns The RESEARCH_LOG entry for a result. */
@@ -2307,7 +2307,7 @@ export class GeminiReader {
     const key = await researchKey(sub);
     if (this.saved.submitted?.includes(key)) return { saved: false, title: sub.title };
     const tasks = submissionTasks(sub);
-    const title = await this.saveResearch(scrub(sub.title), submissionText(sub), new AbortController().signal, { tasks, raw: sub.tasks.map((t): ReportTask => ({ size: t.size, title: scrub(t.task).slice(0, 300), check: scrub(t.done_check).slice(0, 300) })), links: sub.sources.slice(0, 5).map((x) => x.url), via: "connector", ...(sub.research_id ? { researchId: sub.research_id } : {}) });
+    const title = await this.saveResearch(scrub(sub.title), submissionText(sub), new AbortController().signal, { tasks, raw: tasksFromReport(sub).map((t): ReportTask => ({ size: t.size, title: scrub(t.task).slice(0, 300), check: scrub(t.done_check).slice(0, 300) })), links: sub.sources.slice(0, 5).map((x) => x.url), via: "connector", ...(sub.research_id ? { researchId: sub.research_id } : {}) });
     const file = this.saved.results.at(-1)?.file;
     // A research agent's report names its prompt by research_id too (even when Gemini changed the title).
     // Else by the "KesherAI#<n>" its title starts with (the prompts' ending asks for that title).
