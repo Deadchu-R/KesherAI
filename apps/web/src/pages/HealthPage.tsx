@@ -70,7 +70,7 @@ function Meter({ label, used, total, note }: { label: string; used: number; tota
  * request), then the numbers: drives, memory, processor and cards, KesherAI's own folders, startup programs. Only
  * reads; every fix is a step the user takes. Works from the phone too (it shows the computer).
  */
-export function HealthPage() {
+export function HealthPage({ focus }: { focus?: "disk" } = {}) {
   const [data, setData] = useState<{ reading: Reading; items: Item[]; live?: Live; shutdown?: Shutdown; heavy?: Heavy; running?: HealthSnapshot["running"]; disk?: HealthSnapshot["disk"] } | null>(null);
   const [busy, setBusy] = useState(false);
   /** Why the reading could not be loaded: shown in the page (with a retry), not as a passing toast. */
@@ -171,7 +171,7 @@ export function HealthPage() {
       {/* At a glance first (built for the phone): temperatures, memory, every drive, models loaded, what runs now. */}
       {device === "pc" && tab === "overview" && data && <HealthGlance data={data} onFix={() => setFixing(true)} />}
       {/* What's big on the system drive, and what grew fast (big-folders.ts on the PC). */}
-      {device === "pc" && tab === "overview" && data && <DiskManager />}
+      {device === "pc" && tab === "overview" && data && <DiskManager focus={focus === "disk"} />}
       {device === "pc" && tab === "overview" && data && <BigFoldersCard initial={data.disk} />}
       {device === "pc" && tab === "overview" && data && <DataDriveSection />}
       {device === "pc" && tab === "overview" && data && <CheckpointsSection />}

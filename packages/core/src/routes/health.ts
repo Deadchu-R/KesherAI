@@ -12,7 +12,7 @@ import { readShutdownInfo } from "../shutdown-info.js";
 import { installNoctaliaPlugin, noctaliaStatus } from "../noctalia.js";
 import { healthDigest, healthItems, healthPrompt, readHealth, type HealthReading } from "../pc-health.js";
 import { runHeavy } from "../heavy-jobs.js";
-import { growingFast, scanRoots, shouldWarnLowDisk, wholeDriveRoots, type BigFoldersScan, type ScanProgress } from "../big-folders.js";
+import { DISK_ALERT_PATH, growingFast, scanRoots, shouldWarnLowDisk, wholeDriveRoots, type BigFoldersScan, type ScanProgress } from "../big-folders.js";
 import { freeDrop, pushFree, readSystemDisk, type FreePoint, type SystemDisk } from "../disk-system.js";
 import { isRecord, readJsonOr, writeJsonAtomic } from "../safe-json.js";
 import { fixActions, liveUse, parseGpuApps, processParent, runFixes, type FixContext } from "../pc-fix.js";
@@ -150,7 +150,7 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
       if (!shouldWarnLowDisk(free, lowToldAt)) return;
       lowToldAt = Date.now();
       const gbFree = (free / 1024 ** 3).toFixed(1);
-      await s.notifier.send({ title: `💽 ${systemDrive.replace(/\\$/, "")} כמעט מלא: ${gbFree} GB פנויים`, body: "בריאות המחשב מראה מה גדול ומה גדל מהר. / The system drive is almost full: PC Health shows what is big and what grows fast.", path: "#/health", tags: ["computer"], phone: true });
+      await s.notifier.send({ title: `💽 ${systemDrive.replace(/\\$/, "")} כמעט מלא: ${gbFree} GB פנויים`, body: "בריאות המחשב מראה מה גדול ומה גדל מהר. / The system drive is almost full: PC Health shows what is big and what grows fast.", path: DISK_ALERT_PATH, tags: ["computer"], phone: true });
       void scanDisk();
     } catch {
       /* the next check tries again */
