@@ -121,3 +121,19 @@ test("quarantine lives on the same volume: mounted volumes get their own .kesher
   assert.equal(trashRoot("/media/someone/USB/proj/node_modules", { dataRoot: "/data", e }), "/media/someone/USB/.kesher_trash");
   assert.equal(trashRoot("/home/someone/proj/node_modules", { dataRoot: "/data", e }), "/data/disk-trash");
 });
+
+test("undo and purge refuse a ledger record whose trash path only shares the quarantine folder's name prefix", { skip: process.platform === "win32" && "fake Linux home on a Windows temp path" }, async () => {
+  const { base, home, d } = await setup();
+  try {
+    const evil = join(d.dataRoot, "disk-trash-evil", "1-a");
+    await mkdir(evil, { recursive: true });
+    await writeFile(join(evil, "keep.txt"), "x");
+    const path = join(home, "proj", "gone");
+    await writeFile(join(d.dataRoot, "disk-fix-log.jsonl"), JSON.stringify({ id: "forged", at: 1, path, rule: "r", bytes: 1, mode: "quarantined", trash: join(evil, "gone"), by: "person" }) + "\n");
+    assert.equal((await undoDiskFix("forged", d)).ok, false);
+    assert.equal(await purgeTrash(d, true), 0);
+    assert.equal(await exists(join(evil, "keep.txt")), true, "nothing outside the quarantine folder is removed");
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
+});

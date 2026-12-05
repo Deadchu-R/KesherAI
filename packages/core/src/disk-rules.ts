@@ -72,7 +72,7 @@ export function normPath(p: string, e: DiskEnv): string {
 }
 
 /** Whether `child` is `parent` or inside it (both already normalized). */
-function within(child: string, parent: string, e: DiskEnv): boolean {
+export function within(child: string, parent: string, e: DiskEnv): boolean {
   const s = pathOf(e).sep;
   return child === parent || child.startsWith(parent.endsWith(s) ? parent : parent + s);
 }

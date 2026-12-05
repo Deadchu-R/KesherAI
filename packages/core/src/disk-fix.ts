@@ -14,7 +14,7 @@
 import { execFile } from "node:child_process";
 import { appendFile, lstat, mkdir, readdir, readFile, rename, rm } from "node:fs/promises";
 import { basename, dirname, join, posix, win32 } from "node:path";
-import { ELEVATED_TARGETS, GUARD_TEXT, guardPath, normPath, type DiskEnv, type DiskRec } from "./disk-rules.js";
+import { ELEVATED_TARGETS, GUARD_TEXT, guardPath, normPath, within, type DiskEnv, type DiskRec } from "./disk-rules.js";
 
 /** How long a quarantined item is kept for undo. */
 export const TRASH_KEEP_MS = 7 * 86_400_000;
@@ -219,7 +219,7 @@ export async function undoDiskFix(id: string, d: Pick<FixDeps, "dataRoot" | "e" 
   if (!item?.trash) return { ok: false, error: "Nothing to undo for that." };
   // The trash path must be inside the quarantine folder (the ledger is a file; do not trust it blindly).
   const root = normPath(trashRoot(item.path, d), d.e);
-  if (!normPath(item.trash, d.e).startsWith(root) || !guardPath(item.path, d.e).ok) return { ok: false, error: "Refused: the record does not match the quarantine." };
+  if (!within(normPath(item.trash, d.e), root, d.e) || !guardPath(item.path, d.e).ok) return { ok: false, error: "Refused: the record does not match the quarantine." };
   if (await lstat(item.path).then(() => true, () => false)) return { ok: false, error: "Something is already there; not overwritten." };
   try {
     await mkdir(dirname(item.path), { recursive: true });
@@ -243,7 +243,7 @@ export async function purgeTrash(d: Pick<FixDeps, "dataRoot" | "e" | "now">, all
   for (const item of await readLedger(d.dataRoot, 5000)) {
     if (item.mode !== "quarantined" || item.state || !item.trash) continue;
     if (!all && now - item.at < TRASH_KEEP_MS) continue;
-    if (!normPath(item.trash, d.e).startsWith(normPath(trashRoot(item.path, d), d.e))) continue;
+    if (!within(normPath(item.trash, d.e), normPath(trashRoot(item.path, d), d.e), d.e)) continue;
     await rm(dirname(item.trash), { recursive: true, force: true }).catch(() => undefined);
     await note(d.dataRoot, { id: item.id, at: now, event: "purged" });
     freed += item.bytes;
