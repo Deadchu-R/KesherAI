@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261205-257 | Benchmark 20-prompt Hebrew + code-switching test suite on Snapdragon 8 Elite (16 GB) recording TTFT, tok/s,… | [r-20261205-257.md](r-20261205-257.md) |
 | r-20261205-83 | Research topic 4: Local GPU VRAM and unified-memory scheduling when running LLMs, image/video generators,… | [r-20261205-83.md](r-20261205-83.md) |
 | r-20261205-85 | Research topic 6: Sub-300 ms full-duplex voice conversation with barge-in on desktop and phone | [r-20261205-85.md](r-20261205-85.md) |
 | r-20261204-32 | Gemini research: research what competetors do and what… | [r-20261204-32.md](r-20261204-32.md) |
