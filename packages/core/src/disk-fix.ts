@@ -5,7 +5,7 @@
  * - A request carries only ids (a recommendation's id) or, for something the person picked while browsing, a path.
  *   Both go through {@link guardPath} (the never-delete list) here, again, just before anything is touched.
  * - `safe` places are deleted for good (they come back by themselves); everything else needs `confirm` and is moved
- *   to quarantine (`.kesher_trash` on the same drive, kept 7 days) so it can be undone with {@link undoDiskFix}.
+ *   to quarantine (`.kesher_trash` on the same drive, kept 7 days; on a mounted volume outside Windows the same-volume `.kesher_trash` at the volume's root) so it can be undone with {@link undoDiskFix}.
  * - What needs administrator rights (Windows\Temp and a few more) is done by ONE elevated helper (one Windows prompt).
  *   Its script is built only from {@link ELEVATED_TARGETS} by id, never from a path in the request.
  * - Every action is written to the ledger (`disk-fix-log.jsonl`): what, how much, how, and whether it can be undone.
@@ -13,7 +13,7 @@
  */
 import { execFile } from "node:child_process";
 import { appendFile, lstat, mkdir, readdir, readFile, rename, rm } from "node:fs/promises";
-import { basename, dirname, join, win32 } from "node:path";
+import { basename, dirname, join, posix, win32 } from "node:path";
 import { ELEVATED_TARGETS, GUARD_TEXT, guardPath, normPath, type DiskEnv, type DiskRec } from "./disk-rules.js";
 
 /** How long a quarantined item is kept for undo. */
@@ -93,9 +93,37 @@ async function emptyFolder(dir: string): Promise<void> {
   for (const e of await readdir(dir, { withFileTypes: true }).catch(() => [])) await rm(join(dir, e.name), { recursive: true, force: true, maxRetries: 1 }).catch(() => undefined);
 }
 
-/** The quarantine folder for a path: on the same drive (so moving is instant), `.kesher_trash`. */
+/**
+ * The mounted volume a path is on, outside Windows: `/Volumes/<name>` (macOS), `/media/<user>/<name>`,
+ * `/run/media/<user>/<name>` or `/mnt/<name>` (Linux), the same places the drive list scans (disk-drives.ts).
+ *
+ * @param path - A path to a file or folder.
+ * @param e - The machine's places (the user name comes from the home folder; the macOS boot volume is not a mount here).
+ * @returns The volume's root, or `undefined` when the path is on the system drive (or is the volume root itself).
+ */
+export function mountedVolumeRoot(path: string, e: Pick<DiskEnv, "plat" | "home">): string | undefined {
+  if (e.plat === "win32") return undefined;
+  const user = posix.basename(e.home);
+  const parents = e.plat === "darwin" ? ["/Volumes"] : [`/media/${user}`, `/run/media/${user}`, "/mnt"];
+  const p = posix.normalize(path);
+  for (const parent of parents) {
+    if (!p.startsWith(`${parent}/`)) continue;
+    const [name, ...rest] = p.slice(parent.length + 1).split("/").filter(Boolean);
+    if (!name || !rest.length || name.startsWith(".") || (e.plat === "darwin" && name === "Macintosh HD")) continue;
+    return posix.join(parent, name);
+  }
+  return undefined;
+}
+
+/**
+ * The quarantine folder for a path: `.kesher_trash` on the same volume, so moving is an instant rename (a move across
+ * volumes would copy the whole item, or fail). Windows: the drive root. macOS / Linux: the root of the mounted volume the
+ * path is on ({@link mountedVolumeRoot}); anything else is on the system drive, where the data folder is.
+ */
 export function trashRoot(path: string, d: Pick<FixDeps, "dataRoot" | "e">): string {
-  return d.e.plat === "win32" ? join(win32.parse(path).root, ".kesher_trash") : join(d.dataRoot, "disk-trash");
+  if (d.e.plat === "win32") return join(win32.parse(path).root, ".kesher_trash");
+  const vol = mountedVolumeRoot(path, d.e);
+  return vol ? posix.join(vol, ".kesher_trash") : join(d.dataRoot, "disk-trash");
 }
 
 /** What came of a fix call. */

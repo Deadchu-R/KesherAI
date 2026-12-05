@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { elevatedScript, purgeTrash, readLedger, runDiskFixes, undoDiskFix, type FixDeps } from "./disk-fix.js";
+import { elevatedScript, mountedVolumeRoot, purgeTrash, trashRoot, readLedger, runDiskFixes, undoDiskFix, type FixDeps } from "./disk-fix.js";
 import { diskEnv, toRec, DISK_RULES, type DiskRec } from "./disk-rules.js";
 
 const exists = (p: string) => stat(p).then(() => true, () => false);
@@ -101,4 +101,23 @@ test("the ledger file is one JSON object per line", { skip: process.platform ===
   } finally {
     await rm(base, { recursive: true, force: true });
   }
+});
+
+test("quarantine lives on the same volume: mounted volumes get their own .kesher_trash, the system drive uses the data folder", () => {
+  const lin = { plat: "linux" as const, home: "/home/someone" };
+  assert.equal(mountedVolumeRoot("/media/someone/USB/proj/node_modules", lin), "/media/someone/USB");
+  assert.equal(mountedVolumeRoot("/run/media/someone/Data/a/b", lin), "/run/media/someone/Data");
+  assert.equal(mountedVolumeRoot("/mnt/games/x", lin), "/mnt/games");
+  assert.equal(mountedVolumeRoot("/media/other/USB/x", lin), undefined, "another user's mount is not this one");
+  assert.equal(mountedVolumeRoot("/mnt/games", lin), undefined, "the volume root itself is not quarantined");
+  assert.equal(mountedVolumeRoot("/home/someone/proj", lin), undefined);
+  assert.equal(mountedVolumeRoot("/mnt/games/../../etc/x", lin), undefined, "dot-dot is resolved first");
+  const mac = { plat: "darwin" as const, home: "/Users/someone" };
+  assert.equal(mountedVolumeRoot("/Volumes/Backup/proj/target", mac), "/Volumes/Backup");
+  assert.equal(mountedVolumeRoot("/Volumes/Macintosh HD/Users/x/y", mac), undefined, "the boot volume is the system drive");
+  assert.equal(mountedVolumeRoot("/Volumes/.hidden/x/y", mac), undefined);
+  assert.equal(mountedVolumeRoot("D:\\a\\b", { plat: "win32", home: "C:\\Users\\someone" }), undefined);
+  const e = diskEnv("linux", {}, "/home/someone", "/tmp");
+  assert.equal(trashRoot("/media/someone/USB/proj/node_modules", { dataRoot: "/data", e }), "/media/someone/USB/.kesher_trash");
+  assert.equal(trashRoot("/home/someone/proj/node_modules", { dataRoot: "/data", e }), "/data/disk-trash");
 });
