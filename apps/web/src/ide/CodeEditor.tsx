@@ -3,6 +3,8 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import type { EditorHandle, EditorProps } from "./editor-types";
+import NextEditSheet from "./NextEditSheet";
+import { applyNextEdit, type NextEdit } from "./next-edit";
 import { chooseIde, chosenIde, ides, openInChosenIde, type IdeInfo } from "./ide-look";
 
 export type { CodeProblem } from "./editor-types";
@@ -24,6 +26,9 @@ export default function CodeEditor(p: EditorProps) {
   const ref = useRef<EditorHandle>(null);
   const [onTouch] = useState(touch);
   const [completing, setCompleting] = useState(false);
+  // The model's suggested next edit (card; a bottom sheet on a phone), with the text it was made for.
+  const [nextEdit, setNextEdit] = useState<{ edit: NextEdit; doc: string } | null>(null);
+  const [asking, setAsking] = useState(false);
   const Engine = onTouch ? TouchEditor : MonacoEditor;
   // The person's own code editors (VS Code, Cursor, Rider…): their look here, and opening this file in one.
   const [editors, setEditors] = useState<IdeInfo[]>([]);
@@ -75,12 +80,42 @@ export default function CodeEditor(p: EditorProps) {
       setCompleting(false);
     }
   };
+  /** Asks the model for the next edit after the one just made; shows it as a card to apply or dismiss. */
+  const askNextEdit = async () => {
+    const h = ref.current;
+    if (!h || asking) return;
+    setAsking(true);
+    setNextEdit(null);
+    try {
+      const doc = p.value;
+      const r = await api<{ edit: NextEdit | null; off?: boolean }>("/api/code/next-edit", { method: "POST", body: { text: doc, line: h.line(), language: p.language ?? "", path: p.path } });
+      if (r.off) toast(L("בחרו מודל להצעות קוד בהגדרות ← מודלים פעילים ← \"הצעות קוד תוך כדי כתיבה\".", "Choose a model for code suggestions in Settings → Active models → \"Code suggestions while typing\"."));
+      else if (r.edit) {
+        setNextEdit({ edit: r.edit, doc });
+        h.goTo(r.edit.startLine);
+      } else toast(L("אין עריכה נוספת להציע כאן.", "No further edit to suggest here."));
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setAsking(false);
+    }
+  };
+  /** Applies the card's edit when the file is still the one it was made for; otherwise says so. */
+  const applyNext = () => {
+    const n = nextEdit;
+    setNextEdit(null);
+    if (!n) return;
+    const out = n.doc === p.value ? applyNextEdit(p.value, n.edit) : null;
+    if (out === null) toast(L("הקובץ השתנה מאז ההצעה. בקשו עריכה חדשה.", "The file changed since the suggestion. Ask again."));
+    else p.onChange(out);
+  };
   return (
     <div className="code-editor-wrap">
       {!p.readOnly && (
         <div className="row code-toolbar" dir="ltr" role="toolbar" aria-label={L("כלי עריכה", "Editing tools")}>
           <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => ref.current?.suggest()} title={L("השלמה (Ctrl+Space)", "Suggestions (Ctrl+Space)")}>💡 {L("השלמה", "Suggest")}</button>
           <button type="button" onMouseDown={(e) => e.preventDefault()} disabled={completing} onClick={() => void complete()} title={L("המודל ממשיך את הקוד מהסמן", "The model continues the code at the cursor")}>{completing ? "…" : `✨ ${L("השלם", "Complete")}`}</button>
+          <button type="button" onMouseDown={(e) => e.preventDefault()} disabled={asking} onClick={() => void askNextEdit()} title={L("המודל מציע את העריכה הבאה", "The model suggests the next edit")}>{asking ? "…" : `🪄 ${L("עריכה הבאה", "Next edit")}`}</button>
           <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => ref.current?.insert("    ")} title="Tab">⇥</button>
           <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => ref.current?.undo()} title={L("בטל (Ctrl+Z)", "Undo (Ctrl+Z)")} aria-label={L("בטל", "Undo")}>↶</button>
           <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => ref.current?.redo()} title={L("חזור (Ctrl+Y)", "Redo (Ctrl+Y)")} aria-label={L("חזור", "Redo")}>↷</button>
@@ -101,6 +136,7 @@ export default function CodeEditor(p: EditorProps) {
       <Suspense fallback={<div className={`code-editor ${p.className ?? ""}`} />}>
         <Engine ref={ref} {...p} />
       </Suspense>
+      {nextEdit && <NextEditSheet path={p.path} doc={nextEdit.doc} edit={nextEdit.edit} onApply={applyNext} onDismiss={() => setNextEdit(null)} />}
     </div>
   );
 }

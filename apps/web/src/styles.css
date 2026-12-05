@@ -5696,3 +5696,20 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .dpub-drive { display: flex; flex-wrap: nowrap; align-items: flex-start; min-width: 0; gap: 8px; }
 .dpub-drive input { margin-top: 4px; flex: none; }
 .dpub-drive span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* The next-edit card of the code editor: a bottom sheet in the thumb zone on a phone, a card in the flow on a wide screen. */
+.next-edit-sheet { display: grid; gap: 8px; min-width: 0; max-width: 100%; padding: 10px 12px; border: 1px solid var(--border, #2c2d33); border-radius: 12px; background: var(--panel, #1b1c21); }
+.next-edit-grip { display: none; width: 36px; height: 4px; border-radius: 2px; background: var(--border, #2c2d33); justify-self: center; }
+.next-edit-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; min-width: 0; font-size: 14px; }
+.next-edit-title { flex: 1 1 140px; min-width: 0; overflow-wrap: anywhere; }
+.next-edit-stats { font-size: 12px; opacity: .8; }
+.next-edit-diff { margin: 0; max-height: 28dvh; overflow: auto; padding: 6px 8px; border-radius: 8px; background: rgba(0, 0, 0, .25); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+.next-edit-old { color: var(--danger, #ff7b7b); }
+.next-edit-new { color: var(--ok, #7bd88f); }
+.next-edit-actions { display: flex; gap: 8px; }
+.next-edit-actions button { flex: 1 1 0; min-width: 0; min-height: 44px; font-size: 15px; }
+@media (max-width: 700px) {
+  .next-edit-sheet { position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 60; border-radius: 16px 16px 0 0; border-block-end: 0; padding-block-end: max(12px, env(safe-area-inset-bottom)); box-shadow: 0 -8px 24px rgba(0, 0, 0, .35); animation: next-edit-up .18s ease-out; }
+  .next-edit-grip { display: block; }
+}
+@keyframes next-edit-up { from { transform: translateY(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .next-edit-sheet { animation: none; } }

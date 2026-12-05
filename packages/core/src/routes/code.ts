@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
 import { modelTurnFor } from "../conversations.js";
 import { cleanInline, inlinePrompt } from "../code-complete.js";
+import { nextEditPrompt, parseNextEdit } from "../next-edit.js";
 
 /**
  * Copilot-style suggestions for KesherAI's code editor. The model is the one
@@ -29,6 +30,30 @@ export function codeRoutes(app: FastifyInstance, s: KesherServices): void {
       return { text: cleanInline(r.text || streamed, prefix, suffix), model };
     } catch (err) {
       if (stop.signal.aborted) return { text: "" };
+      return reply.code(502).send({ error: (err as Error).message });
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+
+  /**
+   * The next small edit the model suggests (shown as a card with Apply / Dismiss; on a phone a bottom sheet).
+   * Same model as the inline suggestions. Answers `{ edit: null }` when there is none, `{ off: true }` without a model.
+   */
+  app.post<{ Body: { text?: string; line?: number; language?: string; path?: string; model?: string } }>("/api/code/next-edit", async (req, reply) => {
+    const model = (typeof req.body?.model === "string" && req.body.model) || s.config.activeModels.codeInline;
+    if (!model) return { edit: null, off: true };
+    const text = String(req.body?.text ?? "").slice(0, 200_000);
+    if (!text.trim()) return { edit: null };
+    const line = Math.max(1, Math.floor(Number(req.body?.line) || 1));
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), 25_000);
+    req.raw.on("close", () => stop.abort());
+    try {
+      const r = await modelTurnFor(s.registry, model)({ messages: [{ role: "user", content: nextEditPrompt({ language: String(req.body?.language ?? "code").slice(0, 40), path: String(req.body?.path ?? "").slice(0, 300), text, cursorLine: line }) }], tools: [] }, stop.signal, () => undefined);
+      return { edit: parseNextEdit(r.text, text), model };
+    } catch (err) {
+      if (stop.signal.aborted) return { edit: null };
       return reply.code(502).send({ error: (err as Error).message });
     } finally {
       clearTimeout(timer);

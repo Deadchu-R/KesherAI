@@ -473,6 +473,7 @@ runs). Builds on: the hub task chat (8a5f061, CPU chat role, Apply/Cancel propos
 - [ ] Mobile phone/remote check for every overlay piece (S): a step line + yes/no buttons in the phone app for bubbles that wait while the user is away.
 - [ ] Editors, first slice from c-11 (L, pick one per editor): picture = WebGL2 layer compositor + masks; 3D = modifier stack with manifold-3d; sound = AudioWorklet multitrack + Basic Pitch hum to MIDI (S spike first); video = WebCodecs decode + keyframe curves. Heavy generation stays on the local daemons.
 - [ ] Editors on the phone (M): fixed-centre playhead, bottom action sheets, touch axis buttons in the 3D editor (c-11 §5.2) — as a design board first.
+  - ✅ (05.12, r-20261201-10) Next-edit bottom sheet in the code editor (c-20261122-35 §4.3): `packages/core/src/next-edit.ts` + route `/api/code/next-edit`, `apps/web/src/ide/{next-edit.ts,NextEditSheet.tsx,CodeEditor.tsx}`, tests next-edit.test.ts (core and web), board `next-edit-sheet.json` (not rendered). Left: ghost-diff in Monaco on desktop, edit-history context, small draft model.
 - [ ] Live co-editing rule from c-12 (S): write into COLLAB_PLAN.md the decision server-authoritative last-writer-wins per property + soft lock while dragging (no Yjs/Automerge for transforms); then step 3 (locks) can start.
 - [ ] Generated assets into a closed Unity project (S): write the file plus a `.meta` with a deterministic path-based GUID (c-12 §C), so results land without the editor.
 - [ ] Web build on the phone (M): serve with COOP/COEP + Brotli headers from the local server, a launcher with touch joystick and a memory gauge (iOS 512 MB limit) — see the not-built line below.
@@ -1144,7 +1145,7 @@ in a fresh guest profile of KesherAI's browser, never the user's Chrome, never m
   - ✅ Snapshot of processes + per-process GPU list (`heavy-app.ts`, `gpu-watch.ts` GpuReader with `nvidia-smi pmon`, 10 s, only while the profile is on); ✅ fullscreen read on Windows; ✅ HeavyAppDetector (hysteresis 2 looks / 60 s); ✅ profile settings + UI (Settings › Computer, board SettingsLightProfile, phone status line); ✅ unload GPU / keep CPU pool / pause inbox / reload when done.
   - ⬜ [S] Measure `nvidia-smi pmon` on the RTX 3090 through KesherAI (cost in ms, rows seen) and note it in RESEARCH_LOG.
   - ⬜ [M] macOS + Linux fullscreen detection (`heavy-app.ts`; today Windows only): `osascript` frontmost-window bounds, `xprop`/`xdotool` on X11; tests with fake output.
-  - ⬜ [S] "Cap / small CPU model" rules: when the light profile is on, send chat to the CPU pool's `chat` role (`config.ts` lightProfile, `heavy-gate.ts`).
+  - ✅ [S] "Small CPU model" rule (5.12, r-20261204-51): while the light profile is on, chat on a local model goes to the CPU pool's chat/gate role (`lightProfile.chatOnCpu`, default on; `cpu-pool.ts` `setStopped(on, keep)`, `conversations.ts` `gateRoute`, toggle in Settings › Computer); real-game check on the PC still open.
   - ⬜ [M] The remaining actions: lower `--gpu-layers`/threads of a running model, ComfyUI process priority (`heavy-gate.ts`, `config.ts`).
   - ⬜ [L] Tests with real loads (a game, Blender render, 4K video, cargo build) for false positives and undo time: PC only, results in RESEARCH_LOG.
 - r-20261127-04 (pool of small CPU models, llama.cpp router mode):
