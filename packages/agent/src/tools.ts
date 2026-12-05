@@ -49,10 +49,16 @@ export interface ToolContext {
   /** Aborted when the user presses Stop. */
   signal: AbortSignal;
   /**
-   * Records a file's content before a change, so Undo can restore it.
-   * Pass `null` for a file that did not exist.
-   */
-  recordChange(absolutePath: string, before: string | null): void;
+       * Records a file's content before a change, so Undo can restore it.
+       * Pass `null` for a file that did not exist.
+       */
+      recordChange(absolutePath: string, before: string | null): void;
+      /**
+       * Runs a quick diagnostic check on a file after it is written or edited.
+       * Returns a short summary of errors/warnings to append to the tool output,
+       * or undefined if no check is available or needed.
+       */
+      postEditCheck?(absolutePath: string): Promise<string | undefined>;
   /** Shows live output of a long tool while it runs (builds, commands). Optional. */
   progress?(text: string): void;
   /** Reports a media job's step, phase and preview frame (shown in the chat bubble, not saved). Optional. */
@@ -463,9 +469,14 @@ const writeFileTool: AgentTool = {
     guardPlaceholders(str(input, "path"), before, content);
     await mkdir(dirname(path), { recursive: true });
     ctx.recordChange(path, before);
-    await writeFile(path, content, "utf8");
-    const rel = displayPath(root, path);
-    return { output: `${before === null ? "Created" : "Wrote"} ${rel} (${content.split("\n").length} lines).\nNow ${changeSummary(before, content)}.`, diff: makeDiff(rel, before, content) };
+          await writeFile(path, content, "utf8");
+          const rel = displayPath(root, path);
+          let out = `${before === null ? "Created" : "Wrote"} ${rel} (${content.split("\n").length} lines).\nNow ${changeSummary(before, content)}.`;
+          if (ctx.postEditCheck) {
+            const diag = await ctx.postEditCheck(path).catch(() => undefined);
+            if (diag) out += `\n\nDiagnostics:\n${diag}`;
+          }
+          return { output: out, diff: makeDiff(rel, before, content) };
   },
 };
 
@@ -582,9 +593,14 @@ const editFileTool: AgentTool = {
   },
   async run(input, ctx) {
     const e = await applyEdit(ctx, input);
-    ctx.recordChange(e.path, e.before);
-    await writeFile(e.path, e.after, "utf8");
-    return { output: `Edited ${e.rel}.\nNow ${changeSummary(e.before, e.after)}.`, diff: makeDiff(e.rel, e.before, e.after) };
+          ctx.recordChange(e.path, e.before);
+          await writeFile(e.path, e.after, "utf8");
+          let out = `Edited ${e.rel}.\nNow ${changeSummary(e.before, e.after)}.`;
+          if (ctx.postEditCheck) {
+            const diag = await ctx.postEditCheck(e.path).catch(() => undefined);
+            if (diag) out += `\n\nDiagnostics:\n${diag}`;
+          }
+          return { output: out, diff: makeDiff(e.rel, e.before, e.after) };
   },
 };
 
