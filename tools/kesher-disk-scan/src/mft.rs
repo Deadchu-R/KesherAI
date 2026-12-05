@@ -23,7 +23,9 @@ pub const IO_REPARSE_TAG_SYMLINK: u32 = 0xA000_000C;
 pub const IO_REPARSE_TAG_MOUNT_POINT: u32 = 0xA000_0003;
 
 /// File-name namespaces. A file with a long name also has a DOS 8.3 alias, which is ignored.
+#[allow(dead_code)] // documents the namespace values; only the DOS alias is compared
 const NS_POSIX: u8 = 0;
+#[allow(dead_code)]
 const NS_WIN32: u8 = 1;
 const NS_DOS: u8 = 2;
 
