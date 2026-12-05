@@ -6,7 +6,7 @@
 <title>Kesher · צ'אט מהיר</title>
 <!--
   The Companion's quick-chat window (Hebrew and English). The tray's hotkey (Ctrl+Alt+K) or its "Quick chat" item
-  opens it as a small window (http://127.0.0.1:<port>/quick, key after #t=). It sends one message to Claude Code
+  opens it as a small window (http://127.0.0.1:<port>/quick, a one-time ticket after #k=, traded for the key). It sends one message to Claude Code
   through the Companion's own commands (`chat`, `chat-state`, `chat-approve`, `chat-stop`; see
   packages/companion/src/chat.ts) and shows the progress, the answer and the Approve/Deny card. It holds no data,
   writes text only as text (never as HTML), and fits a 390 px phone too. Esc closes it.
@@ -68,10 +68,13 @@
   const L = (h, e) => (he ? h : e);
   for (const el of document.querySelectorAll("[data-t]")) { const [h, e] = el.dataset.t.split("|"); el.textContent = he ? h : e; }
   document.title = L("Kesher · צ'אט מהיר", "Kesher · Quick chat");
-  // The key comes after #t= and is moved out of the address at once (kept for this window only).
-  const fromHash = new URLSearchParams(location.hash.slice(1)).get("t");
-  if (fromHash) { sessionStorage.setItem("companion-key", fromHash); history.replaceState(null, "", location.pathname); }
-  const key = sessionStorage.getItem("companion-key") || "";
+  // The address holds a one-time ticket after #k= (never the key): it is traded once for the key, which stays in this
+  // window's sessionStorage only. A used or expired ticket in history is worth nothing.
+  let key = sessionStorage.getItem("companion-key") || "";
+  const ticket = new URLSearchParams(location.hash.slice(1)).get("k");
+  if (ticket) history.replaceState(null, "", location.pathname);
+  const ready = !ticket ? Promise.resolve() : fetch("/api/ticket", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ticket }) })
+    .then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && typeof j.key === "string") { key = j.key; sessionStorage.setItem("companion-key", key); } }).catch(() => undefined);
   const $ = (id) => document.getElementById(id);
   const say = (text, bad) => { $("say").textContent = text || ""; $("say").className = "note" + (bad ? " bad" : ""); };
   let state = null;
@@ -79,6 +82,7 @@
 
   async function cmd(name, arg) {
     try {
+      await ready;
       const r = await fetch("/api/companion/command", { method: "POST", headers: { authorization: "Bearer " + key, "content-type": "application/json" }, body: JSON.stringify({ name, arg }) });
       if (r.status === 401) { say(L("מפתח חסר או שגוי — פתחו מהתפריט של ה-Companion.", "Missing or wrong key: open this from the Companion's menu."), true); return null; }
       const j = await r.json();

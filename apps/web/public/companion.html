@@ -6,7 +6,7 @@
 <title>Kesher Companion</title>
 <!--
   The Companion's status page (Hebrew and English). The same file is served by the Companion itself
-  (http://127.0.0.1:<port>/, key after #t=) and by KesherAI (/companion.html, which passes the calls on to the
+  (http://127.0.0.1:<port>/, a one-time ticket after #k=, traded for the key) and by KesherAI (/companion.html, which passes the calls on to the
   Companion; the key is the app's own, from this browser's storage). It holds no data and works on a 390 px phone.
 -->
 <style>
@@ -60,13 +60,16 @@
   document.documentElement.dir = he ? "rtl" : "ltr";
   const L = (h, e) => (he ? h : e);
   for (const el of document.querySelectorAll("[data-t]")) { const [h, e] = el.dataset.t.split("|"); el.textContent = he ? h : e; }
-  // The key: after #t= when the Companion serves this page; the app's own key when KesherAI does.
-  const fromHash = new URLSearchParams(location.hash.slice(1)).get("t");
-  if (fromHash) { sessionStorage.setItem("companion-key", fromHash); history.replaceState(null, "", location.pathname); }
-  const key = sessionStorage.getItem("companion-key") || localStorage.getItem("kesher-token") || "";
+  // The key: when the Companion serves this page, its tray puts a one-time ticket after #k= (never the key, which
+  // browser history would keep), traded once for the key; the app's own key when KesherAI serves it.
+  let key = sessionStorage.getItem("companion-key") || localStorage.getItem("kesher-token") || "";
+  const ticket = new URLSearchParams(location.hash.slice(1)).get("k");
+  if (ticket) history.replaceState(null, "", location.pathname);
+  const ready = !ticket ? Promise.resolve() : fetch("/api/ticket", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ ticket }) })
+    .then((r) => (r.ok ? r.json() : null)).then((j) => { if (j && typeof j.key === "string") { key = j.key; sessionStorage.setItem("companion-key", key); } }).catch(() => undefined);
   const $ = (id) => document.getElementById(id);
   const gb = (b) => (b == null ? "?" : (b / 1024 ** 3).toFixed(0) + " GB");
-  const call = (path, body) => fetch("/api/companion/" + path, { method: body ? "POST" : "GET", headers: { authorization: "Bearer " + key, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  const call = async (path, body) => (await ready, fetch("/api/companion/" + path, { method: body ? "POST" : "GET", headers: { authorization: "Bearer " + key, ...(body ? { "content-type": "application/json" } : {}) }, body: body ? JSON.stringify(body) : undefined }));
   const say = (text, bad) => { $("say").textContent = text; $("say").className = "note" + (bad ? " bad" : ""); };
   function show(s) {
     const up = s.app.running, ans = s.app.apiAnswering;

@@ -11,7 +11,7 @@ import { existsSync, statSync } from "node:fs";
 import { chmod, readFile, writeFile, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createApi } from "./api.js";
+import { createApi, Tickets } from "./api.js";
 import { ChatService } from "./chat.js";
 import { ClaudeCliRunner, defaultBin, defaultKillTree, defaultSpawn } from "./claude-cli.js";
 import { commandHandler, type CommandDeps } from "./commands.js";
@@ -160,10 +160,12 @@ async function main(): Promise<void> {
 
   // One Companion only: the first free port from FIRST_PORT; a port a Companion already answers on means "already running".
   let port = FIRST_PORT;
+  /** One-time tickets for the pages the tray opens (the key never goes into an address). */
+  const tickets = new Tickets();
   let server: ReturnType<typeof createApi> | undefined;
   for (; port < FIRST_PORT + 5 && !server; port++) {
     if (await companionOn(port)) return;
-    const candidate = createApi({ token, version, status: readStatus, command: run, page, quickPage: () => page("companion-quick.html"), remote }, port);
+    const candidate = createApi({ token, version, status: readStatus, command: run, page, quickPage: () => page("companion-quick.html"), remote, tickets }, port);
     const listening = await new Promise<boolean>((resolve) => {
       candidate.once("error", () => resolve(false));
       candidate.listen(port, "127.0.0.1", () => resolve(true));
@@ -178,8 +180,9 @@ async function main(): Promise<void> {
 
   const act = async (id: string) => {
     if (id === "quit") return shutdown();
-    if (id === "status") return platform.openUrl(`http://127.0.0.1:${port}/#t=${token}`);
-    if (id === "quick-chat") return platform.openAppWindow(`http://127.0.0.1:${port}/quick#t=${token}`);
+    // A one-time ticket in the address, never the key (browser history keeps addresses): api.ts Tickets.
+    if (id === "status") return platform.openUrl(`http://127.0.0.1:${port}/#k=${tickets.issue()}`);
+    if (id === "quick-chat") return platform.openAppWindow(`http://127.0.0.1:${port}/quick#k=${tickets.issue()}`);
     if (id === "autostart-on" || id === "autostart-off") return void (await run("autostart", id === "autostart-on"));
     const r = await run(id);
     tray?.balloon("Kesher Companion", `${r.say.he}\n${r.say.en}`);
