@@ -1,0 +1,13 @@
+[package]
+name = "tauri-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+kesher-core = { path = "../kesher-core" }
+serde = { workspace = true }
+ts-rs = { workspace = true }
+
+[build-dependencies]
+ts-rs = { workspace = true }
