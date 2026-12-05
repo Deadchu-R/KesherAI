@@ -8,7 +8,7 @@
 
 </div>
 
-> **Status: v0.2.** Runs local models with no other app installed, a coding agent with approvals, projects and conversations with cloud-folder backup, active models per category, the phone app, in-app updates. MCP, video/audio and Pipelines are on the [roadmap](#roadmap).
+> **Status: v0.6.** A chat that uses tools with approvals, local models and a small CPU model, helper agents and a task inbox, Unreal / Unity / Godot workspaces, flight and trip tools, the phone app, MCP connectors, in-app updates. See the [roadmap](#roadmap) for what is next.
 
 ## Why
 
@@ -123,7 +123,7 @@ API reference generated from the code comments: `pnpm docs:api`, published after
 
 0. **Foundations** — monorepo, core server, local chat, cloud APIs, OpenAI-compatible API. ✅
 1. **Run without other apps** — built-in llama.cpp engine, one-click models, hardware ratings. ✅ (images: managed ComfyUI next)
-2. **Code agent, conversations, projects** — tools, permissions, approvals, questions, undo, cloud-folder backup. ✅ (MCP next)
+2. **Code agent, conversations, projects** — tools, permissions, approvals, questions, undo, cloud-folder backup. ✅ (MCP connector in)
 3. **Phone** — Android app, QR pairing, approvals from the phone. ✅ (notifications, TLS next)
 4. **Video, audio & Pipelines** — video models, Whisper, TTS, a node editor connecting models.
 5. **Community** — plugin marketplace, new categories, KesherAI as an MCP server.
