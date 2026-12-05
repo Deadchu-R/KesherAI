@@ -5,11 +5,12 @@
  * `endLine = startLine - 1` inserts before `startLine`).
  */
 
-/** One suggested edit from `/api/code/next-edit`. */
+/** One suggested edit from `/api/code/next-edit`. `reason` is the model's one short sentence about why (shown behind "Why"). */
 export interface NextEdit {
   startLine: number;
   endLine: number;
   text: string;
+  reason?: string;
 }
 
 /**

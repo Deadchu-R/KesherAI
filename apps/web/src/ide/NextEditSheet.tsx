@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getLocale, he$ } from "../i18n";
 import { editPreview, editStats, isSwipeDown, type NextEdit } from "./next-edit";
 
@@ -6,14 +6,15 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 /**
  * The "next edit" card of the code editor. On a phone it is a bottom sheet in the thumb zone (no Tab or Esc key
- * there): "Suggested edit in FILE (line N) +2/-1" with a small preview and big Apply / Dismiss buttons. Tapping the
- * code outside it or swiping it down dismisses it; Esc does too. On a wide screen it is the same card, in the flow.
- * It acts by itself (no chat message): Apply changes the editor's text through `onApply`.
+ * there): "Suggested edit in FILE (line N) +2/-1" with a small preview and three big actions — Accept (apply it),
+ * Skip (close) and Why (one line about why the model suggested it). Tapping the code outside it or swiping it down
+ * dismisses it; Esc does too. On a wide screen it is the same card, in the flow.
+ * It acts by itself (no chat message): Accept changes the editor's text through `onApply`.
  *
  * @param props.path - The file's name as shown (the folder part is cut).
  * @param props.doc - The text the edit refers to (for the preview and counts).
- * @param props.edit - The suggested edit.
- * @param props.onApply - Apply the edit.
+ * @param props.edit - The suggested edit (its `reason`, when the model gave one, is shown behind "Why").
+ * @param props.onApply - Accept the edit.
  * @param props.onDismiss - Close without applying.
  */
 export default function NextEditSheet(p: { path: string; doc: string; edit: NextEdit; onApply: () => void; onDismiss: () => void }) {
@@ -24,6 +25,7 @@ export default function NextEditSheet(p: { path: string; doc: string; edit: Next
   const name = p.path.replace(/\\/g, "/").split("/").pop() || p.path;
   const dismiss = useRef(p.onDismiss);
   dismiss.current = p.onDismiss;
+  const [why, setWhy] = useState(false);
 
   // Esc, and a tap anywhere outside the card (the code), close it without touching the keyboard.
   useEffect(() => {
@@ -61,14 +63,24 @@ export default function NextEditSheet(p: { path: string; doc: string; edit: Next
           {L("עריכה מוצעת ב-", "Suggested edit in ")}<bdi className="mono" dir="ltr">{name}</bdi> {L(`(שורה ${p.edit.startLine})`, `(line ${p.edit.startLine})`)}
         </span>
         <span className="next-edit-stats mono" dir="ltr">+{added}/-{removed}</span>
-      </div>
-      <pre className="next-edit-diff" dir="ltr">
+        </div>
+        {why && (
+        <p className="next-edit-why">
+          {p.edit.reason ||
+            L(
+              `המודל המקומי קרא את הקובץ סביב שורה ${p.edit.startLine} והציע את השינוי הבא אחרי העריכה האחרונה שלך.`,
+              `The local model read the file around line ${p.edit.startLine} and proposed the next change after your last edit.`,
+            )}
+        </p>
+        )}
+        <pre className="next-edit-diff" dir="ltr">
         {old.map((l, i) => <span key={`o${i}`} className="next-edit-old">{`- ${l}\n`}</span>)}
         {next.map((l, i) => <span key={`n${i}`} className="next-edit-new">{`+ ${l}\n`}</span>)}
       </pre>
       <div className="next-edit-actions">
-        <button type="button" className="primary" onClick={p.onApply}>✓ {L("החל", "Apply")}</button>
-        <button type="button" onClick={p.onDismiss}>✕ {L("דחה", "Dismiss")}</button>
+        <button type="button" className="primary" onClick={p.onApply}>✓ {L("קבל", "Accept")}</button>
+        <button type="button" onClick={p.onDismiss}>✕ {L("דלג", "Skip")}</button>
+        <button type="button" onClick={() => setWhy((w) => !w)} aria-expanded={why}>? {L("למה", "Why")}</button>
       </div>
     </div>
   );

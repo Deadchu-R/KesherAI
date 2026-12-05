@@ -146,9 +146,10 @@
    "url": "**/api/code/next-edit",
    "json": {
     "edit": {
-     "startLine": 6,
-     "endLine": 6,
-     "text": "  return Math.abs(fox.x - this.x) < 16 && Math.abs(fox.y - this.y) < 16;"
+      "startLine": 6,
+      "endLine": 6,
+      "text": "  return Math.abs(fox.x - this.x) < 16 && Math.abs(fox.y - this.y) < 16;",
+      "reason": "אחרי בדיקת המרחק, ההשוואה צריכה לכסות גם את הרוחב"
     },
     "model": "qwen3"
    }
@@ -157,8 +158,8 @@
  "boards": [
   {
    "id": "NextEditSheet",
-   "title": "עורך קוד: עריכה הבאה בטלפון — גיליון תחתון עם 'עריכה מוצעת בקובץ (שורה) +2/-1', תצוגה מקדימה, החל/דחה, החלקה למטה סוגרת",
-   "titleEn": "Code editor: next edit on the phone — bottom sheet 'Suggested edit in FILE (line) +2/-1', preview, Apply/Dismiss, swipe down closes",
+   "title": "עורך קוד: עריכה הבאה בטלפון — גיליון תחתון עם 'עריכה מוצעת בקובץ (שורה) +2/-1', תצוגה מקדימה, קבל/דלג/למה, החלקה למטה סוגרת",
+   "titleEn": "Code editor: next edit on the phone — bottom sheet 'Suggested edit in FILE (line) +2/-1', preview, Accept/Skip/Why, swipe down closes",
    "route": "#/c/c9",
    "viewports": [
     "desktop",
@@ -179,12 +180,18 @@
      "wait": ".code-hunk"
     },
     {
-     "click": ".code-toolbar button:nth-child(3)"
+      "click": ".code-toolbar button:nth-child(3)"
     },
     {
-     "wait": ".next-edit-sheet"
+      "wait": ".next-edit-sheet"
+    },
+    {
+      "click": ".next-edit-actions button:nth-child(3)"
+    },
+    {
+      "wait": ".next-edit-why"
     }
-   ]
+    ]
   }
  ]
 }
