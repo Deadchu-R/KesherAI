@@ -192,6 +192,7 @@ test("provider 5xx and HTML error pages are transient and shown short", () => {
   assert.equal(isProviderTransientError(html), true);
   assert.equal(isProviderTransientError("<html><body>oops</body></html>"), true);
   assert.equal(isProviderTransientError("Error 524 timeout"), true);
+  assert.equal(isProviderTransientError("POST https://ghostcli.cloud/v1/chat/completions → 529 <none>: {\"error\":{\"type\":\"server_error\",\"message\":\"Claude Sonnet 5.5 upstream rejected the request. Retry shortly.\",\"code\":\"upstream_error\"}}"), true);
   assert.equal(isProviderTransientError("invalid api key"), false);
   assert.equal(ghostcliErrorClass(html, false), "provider-5xx");
   assert.equal(cleanProviderError(html), "GhostCLI server unavailable (502)");
