@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
 import { modelTurnFor } from "../conversations.js";
-import { cleanInline, inlinePrompt } from "../code-complete.js";
+import { cleanInline, concurrencyGate, inlinePrompt, pickCodeModel } from "../code-complete.js";
 import { nextEditPrompt, parseNextEdit } from "../next-edit.js";
 
 /**
@@ -11,12 +11,17 @@ import { nextEditPrompt, parseNextEdit } from "../next-edit.js";
  * names. Off when none is chosen.
  */
 export function codeRoutes(app: FastifyInstance, s: KesherServices): void {
+  // A newer keystroke aborts the older call, so a few at once is plenty; more is a loop or abuse (429).
+  const inlineGate = concurrencyGate(3);
+  const nextEditGate = concurrencyGate(2);
   app.post<{ Body: { prefix?: string; suffix?: string; language?: string; path?: string; model?: string } }>("/api/code/complete", async (req, reply) => {
-    const model = (typeof req.body?.model === "string" && req.body.model) || s.config.activeModels.codeInline;
+    const model = pickCodeModel(s.registry, req.body?.model, s.config.activeModels.codeInline);
     if (!model) return { text: "", off: true };
     const prefix = String(req.body?.prefix ?? "").slice(-6000);
     const suffix = String(req.body?.suffix ?? "").slice(0, 2000);
     if (!prefix.trim()) return { text: "" };
+    const leave = inlineGate.enter();
+    if (!leave) return reply.code(429).send({ error: "Too many suggestions at once; try again in a moment." });
     const stop = new AbortController();
     const timer = setTimeout(() => stop.abort(), 20_000);
     req.raw.on("close", () => stop.abort());
@@ -33,6 +38,7 @@ export function codeRoutes(app: FastifyInstance, s: KesherServices): void {
       return reply.code(502).send({ error: (err as Error).message });
     } finally {
       clearTimeout(timer);
+      leave();
     }
   });
 
@@ -41,11 +47,13 @@ export function codeRoutes(app: FastifyInstance, s: KesherServices): void {
    * Same model as the inline suggestions. Answers `{ edit: null }` when there is none, `{ off: true }` without a model.
    */
   app.post<{ Body: { text?: string; line?: number; language?: string; path?: string; model?: string } }>("/api/code/next-edit", async (req, reply) => {
-    const model = (typeof req.body?.model === "string" && req.body.model) || s.config.activeModels.codeInline;
+    const model = pickCodeModel(s.registry, req.body?.model, s.config.activeModels.codeInline);
     if (!model) return { edit: null, off: true };
     const text = String(req.body?.text ?? "").slice(0, 200_000);
     if (!text.trim()) return { edit: null };
     const line = Math.max(1, Math.floor(Number(req.body?.line) || 1));
+    const leave = nextEditGate.enter();
+    if (!leave) return reply.code(429).send({ error: "Too many suggestions at once; try again in a moment." });
     const stop = new AbortController();
     const timer = setTimeout(() => stop.abort(), 25_000);
     req.raw.on("close", () => stop.abort());
@@ -57,6 +65,7 @@ export function codeRoutes(app: FastifyInstance, s: KesherServices): void {
       return reply.code(502).send({ error: (err as Error).message });
     } finally {
       clearTimeout(timer);
+      leave();
     }
   });
 }

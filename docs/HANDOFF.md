@@ -158,6 +158,7 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 - Then send_later ~20 min to check `gh run list -b release` and /api/version → updates 2/3, 3/3.
 
 ## State (update on each move)
+- Code-editor routes (05.12 night, platform): `/api/code/complete` and `/next-edit` take a caller's `model` only when it is not a cloud model (`pickCodeModel`), and refuse a 4th/3rd simultaneous call with 429 (`concurrencyGate`); code-complete.ts.
 - Team check per chat (05.12 night): `Conversation.debate` "on"/"off" over the global switch (model menu row "Team check", PATCH /api/conversations/:id), grey note after a checked answer (`onChecked`). Board for the menu row still to draw (ModelTeamCheck).
 - Critic evidence (05.12 night): `evidence(answer, messages)`; `toolOutputSources` feeds `quoteEvidence` with the chat's tool outputs, so made-up quotes reach the critic.
 - Logs l-02 (05.12 night): an ignored pattern whose last 3 trend slices run at 3x the earlier rate (and 6+ lines) is flagged "Ignored, but surging" and shown again; `isSurging` in `log-patterns.ts`, set in `LogReader.patterns`, also in `recentErrors`. Left: the opt-in phone note for a new error pattern in KesherAI's own log.
