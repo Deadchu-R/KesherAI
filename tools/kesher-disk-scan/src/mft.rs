@@ -27,6 +27,9 @@ const NS_POSIX: u8 = 0;
 const NS_WIN32: u8 = 1;
 const NS_DOS: u8 = 2;
 
+/// The largest NTFS cluster (2 MB); a bigger value means a damaged boot sector.
+const MAX_CLUSTER: u64 = 2 * 1024 * 1024;
+
 /// Milliseconds between 1601-01-01 (FILETIME's epoch) and 1970-01-01.
 const FILETIME_EPOCH_MS: i64 = 11_644_473_600_000;
 
@@ -69,14 +72,16 @@ pub fn parse_boot_sector(b: &[u8]) -> Option<BootSector> {
     let bytes_per_sector = u16_at(b, 0x0B)? as u32;
     let sectors_per_cluster = *b.get(0x0D)?;
     // Above 128 the byte is a negative power of two (clusters of 64 KB and larger on new volumes).
-    let spc: u64 = if sectors_per_cluster <= 0x80 { sectors_per_cluster as u64 } else { 1u64 << (256 - sectors_per_cluster as u32) };
-    let bytes_per_cluster = bytes_per_sector as u64 * spc;
+    // Shifts and products are checked: a damaged boot sector must give `None`, never an overflow.
+    let spc: u64 = if sectors_per_cluster <= 0x80 { sectors_per_cluster as u64 } else { 1u64.checked_shl(256 - sectors_per_cluster as u32)? };
+    let bytes_per_cluster = (bytes_per_sector as u64).checked_mul(spc)?;
     let mft_lcn = u64_at(b, 0x30)?;
     let cpr = *b.get(0x40)? as i8;
-    let record_size = if cpr > 0 { (cpr as u64 * bytes_per_cluster) as u32 } else { 1u32 << (-(cpr as i32)) };
-    if !bytes_per_sector.is_power_of_two() || bytes_per_sector < 256 || bytes_per_cluster == 0 || !(256..=65536).contains(&record_size) {
+    let record_size: u64 = if cpr > 0 { (cpr as u64).checked_mul(bytes_per_cluster)? } else { 1u64.checked_shl(-(cpr as i32) as u32)? };
+    if !bytes_per_sector.is_power_of_two() || bytes_per_sector < 256 || bytes_per_cluster == 0 || bytes_per_cluster > MAX_CLUSTER || !(256..=65536).contains(&record_size) {
         return None;
     }
+    let record_size = record_size as u32;
     Some(BootSector { bytes_per_sector, bytes_per_cluster, mft_lcn, record_size })
 }
 
@@ -276,7 +281,6 @@ fn parse_file_name(v: &[u8]) -> Option<FileName> {
     let namespace = *v.get(0x41)?;
     let raw = v.get(0x42..0x42 + chars * 2)?;
     let units: Vec<u16> = raw.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect();
-    debug_assert!(matches!(namespace, NS_POSIX | NS_WIN32 | NS_DOS | 3));
     Some(FileName { parent, name: String::from_utf16_lossy(&units), namespace })
 }
 
@@ -307,12 +311,14 @@ pub fn parse_attr_list(v: &[u8]) -> Vec<ListEntry> {
 
 /// The byte offset on the volume of a VCN of an attribute laid out in `runs` (`None` past the end or sparse).
 pub fn vcn_to_offset(runs: &[Run], vcn: u64, bytes_per_cluster: u64) -> Option<u64> {
+    // Checked: run lengths and starts come from the disk, so a damaged run gives `None` instead of wrapping.
     let mut start = 0u64;
     for r in runs {
-        if vcn < start + r.clusters {
-            return r.lcn.map(|l| (l + (vcn - start)) * bytes_per_cluster);
+        let end = start.checked_add(r.clusters)?;
+        if vcn < end {
+            return r.lcn?.checked_add(vcn - start)?.checked_mul(bytes_per_cluster);
         }
-        start += r.clusters;
+        start = end;
     }
     None
 }

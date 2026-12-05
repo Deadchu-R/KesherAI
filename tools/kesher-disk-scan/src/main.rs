@@ -22,6 +22,8 @@ mod index;
 mod mft;
 mod scan;
 mod usn;
+#[cfg(test)]
+mod robustness;
 #[cfg(windows)]
 mod win;
 

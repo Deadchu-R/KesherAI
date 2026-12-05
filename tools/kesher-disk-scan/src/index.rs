@@ -33,6 +33,9 @@ pub struct Table {
     modified: Vec<i64>,
     flags: Vec<u8>,
     names: HashMap<u32, Box<str>>,
+    /// Records the MFT scan may number (set by `with_capacity`; 0: no limit). A damaged extension record whose base
+    /// number is past it is ignored, so it cannot make the table grow to billions of slots.
+    limit: usize,
 }
 
 /// A file kept by name (`IndexFile`).
@@ -57,7 +60,9 @@ pub struct Node {
 impl Table {
     /// An empty table with room for `records` records.
     pub fn with_capacity(records: usize) -> Self {
-        Table { parent: Vec::with_capacity(records), size: Vec::with_capacity(records), modified: Vec::with_capacity(records), flags: Vec::with_capacity(records), names: HashMap::new() }
+        // At most 16 M slots up front; a larger MFT still grows as its records are read.
+        let reserve = records.min(1 << 24);
+        Table { parent: Vec::with_capacity(reserve), size: Vec::with_capacity(reserve), modified: Vec::with_capacity(reserve), flags: Vec::with_capacity(reserve), names: HashMap::new(), limit: records }
     }
 
     fn ensure(&mut self, i: usize) {
@@ -73,6 +78,9 @@ impl Table {
     pub fn add_record(&mut self, no: u64, r: &Record) {
         if r.base != 0 {
             if let (Some(s), Ok(base)) = (r.size, u32::try_from(r.base)) {
+                if base == NONE || (self.limit > 0 && base as usize >= self.limit) {
+                    return;
+                }
                 self.ensure(base as usize);
                 self.size[base as usize] = s;
             }

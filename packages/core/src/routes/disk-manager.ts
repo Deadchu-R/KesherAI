@@ -16,6 +16,7 @@ import { fastestGrowing, openSnapshots, recordSnapshot, type SnapshotStore } fro
 import { bytesOf, emptyRecycleBin, note, purgeTrash, readLedger, runDiskFixes, runElevated, runElevatedScript, undoDiskFix, type FixDeps } from "../disk-fix.js";
 import { runWinTask, winTaskCards } from "../disk-win-tasks.js";
 import { runVhdxCompact, vhdxPlan } from "../disk-vhdx.js";
+import { isLocalRequest } from "../request-origin.js";
 import { driveLetterOf, findDiskScanner, readGrowth, readLiveIndex, stopWatch } from "../disk-mft.js";
 
 /**
@@ -161,7 +162,9 @@ export async function diskManagerRoutes(app: FastifyInstance, s: KesherServices)
   app.post<{ Querystring: { drive?: string; fast?: string } }>("/api/pc-health/disk/index", async (req, reply) => {
     const d = await driveOf(req.query.drive);
     if (!d) return reply.code(400).send(noDrive);
-    void startScan(d, req.query.fast === "1");
+    // The fast scan shows a Windows prompt on the PC: only honoured for a request made on the PC itself, so a
+    // phone (or anything else reaching the server) cannot pop elevation prompts at the person.
+    void startScan(d, req.query.fast === "1" && isLocalRequest(req));
     return { ...(await meta(d)), scanning: true };
   });
 

@@ -45,6 +45,10 @@ pub fn scan_volume<V: Volume>(v: &mut V) -> Result<Table, ScanError> {
         // Only very old or tiny volumes (512-byte clusters): a record could span two runs. The walker handles them.
         return Err(ScanError::Unsupported("clusters smaller than an MFT record"));
     }
+    if bpc % rs != 0 {
+        // A damaged boot sector (NTFS clusters are a power of two): records would straddle clusters.
+        return Err(ScanError::Unsupported("clusters not a whole number of MFT records"));
+    }
 
     // Record 0 is $MFT itself: its $DATA runs say where every other record is.
     let first = read_record(v, &[Run { lcn: Some(bs.mft_lcn), clusters: u64::MAX / bpc / 2 }], 0, rs, bpc)?;
@@ -70,20 +74,26 @@ pub fn scan_volume<V: Volume>(v: &mut V) -> Result<Table, ScanError> {
         runs = extents.into_iter().flat_map(|(_, r)| r).collect();
     }
 
-    let count = total / rs;
+    // `total` comes from the disk: the records read are bounded by the runs, and table numbers are u32.
+    let in_runs = runs.iter().fold(0u64, |a, r| a.saturating_add(r.clusters)).saturating_mul(bpc) / rs;
+    let count = (total / rs).min(in_runs).min(u32::MAX as u64);
     let mut table = Table::with_capacity(count as usize);
     let mut no = 0u64;
     let mut buf = vec![0u8; CHUNK as usize];
     for run in &runs {
         let run_bytes = run.clusters.saturating_mul(bpc);
         let mut done = 0u64;
+        if run.lcn.is_none() {
+            // Sparse: no records here; skipped whole (a damaged run can be huge, so no zero-filled reads).
+            no = no.saturating_add(run_bytes / rs).min(count);
+            continue;
+        }
         while done < run_bytes && no < count {
             let len = (run_bytes - done).min(CHUNK).min((count - no) * rs).next_multiple_of(bpc).min(run_bytes - done);
             let slice = &mut buf[..len as usize];
-            match run.lcn {
-                Some(lcn) => v.read_at(lcn * bpc + done, slice)?,
-                None => slice.fill(0), // sparse: no records here
-            }
+            let lcn = run.lcn.unwrap_or_default(); // sparse runs were skipped above
+            let at = lcn.checked_mul(bpc).and_then(|o| o.checked_add(done)).ok_or(ScanError::Unsupported("MFT run past the volume"))?;
+            v.read_at(at, slice)?;
             for rec in slice.chunks_exact_mut(rs as usize) {
                 if no >= count {
                     break;
@@ -103,14 +113,14 @@ pub fn scan_volume<V: Volume>(v: &mut V) -> Result<Table, ScanError> {
 
 /// Reads MFT record `no` (whole clusters around it) with fixups applied.
 fn read_record<V: Volume>(v: &mut V, runs: &[Run], no: u64, rs: u64, bpc: u64) -> Result<Vec<u8>, ScanError> {
-    let byte = no * rs;
+    let byte = no.checked_mul(rs).ok_or(ScanError::Unsupported("MFT record number out of range"))?;
     let span = rs.max(bpc).next_multiple_of(bpc);
     let vcn = byte / bpc;
     let off = mft::vcn_to_offset(runs, vcn, bpc).ok_or(ScanError::Unsupported("MFT record outside its runs"))?;
     let mut buf = vec![0u8; span as usize];
     v.read_at(off, &mut buf)?;
     let at = (byte % bpc) as usize;
-    let mut rec = buf[at..at + rs as usize].to_vec();
+    let mut rec = buf.get(at..at + rs as usize).ok_or(ScanError::Unsupported("MFT record across clusters"))?.to_vec();
     if !mft::apply_fixups(&mut rec) {
         return Err(ScanError::Unsupported("torn MFT record"));
     }
