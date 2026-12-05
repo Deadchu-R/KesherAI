@@ -262,7 +262,10 @@ export function RichText({ text }: { text: string }) {
       out.push(graph ? <Suspense key={`c${i}`} fallback={null}><FunctionGraph spec={graph} /></Suspense> : chart ? <Suspense key={`c${i}`} fallback={null}><ChartView spec={chart} /></Suspense> : parts[i + 1] === "mermaid" ? <MermaidView key={`c${i}`} code={parts[i + 2]!} fallback={code} /> : code);
     }
   }
-  return <div className="msg-text">{out}</div>;
+  // The outermost container. `dir="auto"` takes the direction from the first strong letter that is
+  // not inside an isolated run (code, links and `<bdi dir="ltr">` carry their own `dir`), so a
+  // message lays out and aligns by its own language instead of inheriting the page's.
+  return <div className="msg-text" dir="auto">{out}</div>;
 }
 
 

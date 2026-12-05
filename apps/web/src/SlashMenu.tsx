@@ -231,6 +231,7 @@ export const PromptTextarea = forwardRef<HTMLTextAreaElement, Props>(function Pr
       )}
       <textarea
         ref={ref}
+        dir="auto"
         value={value}
         onChange={(e) => onValue(e.target.value)}
         onKeyDown={(e) => {
