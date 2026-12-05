@@ -370,6 +370,8 @@ export const KesherConfigSchema = z.object({
       leadAlerts: z
         .object({ on: z.boolean().optional(), count: z.number().int().min(2).max(20).optional(), windowMin: z.number().int().min(5).max(1440).optional() })
         .optional(),
+      // The lead's morning pass over the board (lead-morning.ts): proposals only, off unless turned on; time is HH:MM.
+      leadMorning: z.object({ on: z.boolean().optional(), time: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional() }).optional(),
       // Hand partial work to the next agent (task-handoff.ts): on unless turned off.
       handoff: z.boolean().optional(),
       // A screen change opens a design task by itself (design-auto.ts): on unless turned off.

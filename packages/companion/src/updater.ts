@@ -3,10 +3,10 @@
  * to the installer; not limited like GitHub's API), makes room, downloads the installer, checks its sha512, closes
  * KesherAI, runs the installer and starts the Companion again behind it.
  *
- * The small pure helpers here (compareVersions, installSpaceError, expectedSha512, installerFor) are copies of the ones
- * in packages/core/src/updates.ts: the Companion has to run with nothing but Node's own modules, so it cannot import
- * KesherAI's core. updater.test.ts runs both side by side so a change in one that is missing in the other fails the
- * tests. The numbers (5 GB, 3 GB) are the same ones the in-app update uses.
+ * The small pure helpers (compareVersions, installSpaceError, expectedSha512 and the 5 GB / 3 GB numbers) are the ones
+ * KesherAI's own update uses: one source, packages/shared/src/update-helpers.ts. The Companion has to run with nothing
+ * but Node's own modules, so it cannot import @kesher/shared; `src/update-helpers.ts` here is a byte-for-byte copy
+ * made by `node tools/sync-companion-helpers.mjs` (run by this package's build), and updater.test.ts fails when it differs.
  */
 import { createHash } from "node:crypto";
 import { createWriteStream } from "node:fs";
@@ -15,45 +15,9 @@ import { basename, join } from "node:path";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import type { CommandResult, Say, UpdatePhase } from "./types.js";
+import { compareVersions, expectedSha512, installSpaceError, MIN_INSTALL_FREE, MIN_INSTALL_FREE_AFTER_CLEANUP } from "./update-helpers.js";
 
-/** Below this much free space an update does not start (the download, the unpacking and the old copy need room). */
-export const MIN_INSTALL_FREE = 5 * 1024 ** 3;
-/** The least free space after the temp cleanup has run. */
-export const MIN_INSTALL_FREE_AFTER_CLEANUP = 3 * 1024 ** 3;
-
-/** Compares two versions like `0.4.1` and `0.10.0`: positive when `a` is newer. */
-export function compareVersions(a: string, b: string): number {
-  const pa = a.replace(/^v/, "").split(/[.-]/).map((x) => Number.parseInt(x, 10) || 0);
-  const pb = b.replace(/^v/, "").split(/[.-]/).map((x) => Number.parseInt(x, 10) || 0);
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) - (pb[i] ?? 0);
-  return 0;
-}
-
-/** The message when a drive is too full to update, or undefined when there is room. */
-export function installSpaceError(freeBytes: number, min = MIN_INSTALL_FREE): Say | undefined {
-  if (!Number.isFinite(freeBytes) || freeBytes >= min) return undefined;
-  const gb = (freeBytes / 1024 ** 3).toFixed(1);
-  const need = (min / 1024 ** 3).toFixed(0);
-  return {
-    en: `Not enough free space to update: ${gb} GB free, at least ${need} GB is needed. Free some space (PC Health shows what is big), then try again.`,
-    he: `אין מספיק מקום פנוי לעדכון: ${gb} GB פנויים, צריך לפחות ${need} GB. פנו מקום (בריאות המחשב מראה מה גדול) ונסו שוב.`,
-  };
-}
-
-/** The sha512 (base64) the update feed gives for one file. */
-export function expectedSha512(yml: string, name: string): string | undefined {
-  const lines = yml.split(/\r?\n/);
-  for (let i = 0; i < lines.length; i++) {
-    const url = /^\s*-?\s*url:\s*['"]?([^'"\s]+)/.exec(lines[i]!)?.[1];
-    if (url !== name) continue;
-    for (let j = i + 1; j < Math.min(lines.length, i + 4); j++) {
-      const sha = /^\s*sha512:\s*['"]?([A-Za-z0-9+/=]+)/.exec(lines[j]!)?.[1];
-      if (sha) return sha;
-    }
-  }
-  const path = /^path:\s*['"]?([^'"\s]+)/m.exec(yml)?.[1];
-  return path === name ? /^sha512:\s*['"]?([A-Za-z0-9+/=]+)/m.exec(yml)?.[1] : undefined;
-}
+export { compareVersions, expectedSha512, installSpaceError, MIN_INSTALL_FREE, MIN_INSTALL_FREE_AFTER_CLEANUP };
 
 /** The Windows installer in a list of file names (the Setup .exe). */
 export function windowsInstaller(names: string[]): string | undefined {

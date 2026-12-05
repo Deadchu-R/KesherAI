@@ -11,7 +11,7 @@ import { etagMatches, etagOf, lightTask } from "../inbox-light.js";
 import { validBranchName } from "../task-inbox.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
 import { usageQueryOf } from "../usage-log.js";
-import { inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, LEAD_ALERT_LIMITS, leadAlertSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
+import { inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
 
 /**
  * The task inbox (inbox-runner.ts): the queue, a task's page, Run / Stop / Skip, answers to the PC's "Run this task
@@ -134,10 +134,12 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
       sse.send({ tick: n.at });
     });
     const offChannel = s.leadInbox?.watch(() => sse.send({ channel: 1 }));
+    const offMorning = s.leadMorning?.watch(() => sse.send({ morning: 1 }));
     const beat = setInterval(() => sse.send({ ping: 1 }), 25_000);
     sse.closed.addEventListener("abort", () => {
       off();
       offChannel?.();
+      offMorning?.();
       clearInterval(beat);
     });
   });
@@ -150,6 +152,23 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     if (!text || !s.leadInbox) return reply.code(400).send({ error: "Write what Claude should look at." });
     return s.leadInbox.send(String(req.body?.kind ?? "question"), text);
   });
+
+  /**
+   * The lead's morning pass (lead-morning.ts): the proposals waiting as approval cards, the owner's answer to one
+   * (approve acts, reject and later are remembered) and "Check now". Each is its own call, no model, the same in remote.
+   */
+  app.get("/api/lead-chat/morning", async () => ({ proposals: s.leadMorning?.list() ?? [], remembered: s.leadMorning?.memorySize() ?? 0 }));
+  app.post<{ Body: { id?: unknown; decision?: unknown } }>("/api/lead-chat/morning/decide", async (req, reply) => {
+    const { id, decision } = req.body ?? {};
+    if (typeof id !== "string" || id.length > 120 || (decision !== "approve" && decision !== "reject" && decision !== "later")) return reply.code(400).send({ error: "Pick a proposal and approve, reject or later." });
+    try {
+      if (!(await s.leadMorning?.decide(id, decision))) return reply.code(404).send({ error: "That proposal was already answered." });
+      return { ok: true };
+    } catch (e) {
+      return failed(reply, e);
+    }
+  });
+  app.post("/api/lead-chat/morning/run", async (_req, reply) => (s.leadMorning ? { proposals: await s.leadMorning.run().catch((e) => failed(reply, e)) } : reply.code(503).send({ error: "The lead is not ready on this PC yet." })));
 
   /** "Check now" / "Refresh now": `{ fresh: true }` also reads Antigravity's quota again (inbox-runner.ts sync). */
   app.post<{ Body: { fresh?: unknown } }>("/api/task-inbox/sync", async (req, reply) => {
@@ -363,6 +382,17 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
           la[k] = n;
         }
         cur.leadAlerts = la;
+      }
+      // Settings › Task inbox › Morning pass (lead-morning.ts): on/off and the time of day (HH:MM).
+      if (b.leadMorning && typeof b.leadMorning === "object") {
+        const o = b.leadMorning as Record<string, unknown>;
+        const lm = leadMorningSettings(cur.leadMorning);
+        if (typeof o.on === "boolean") lm.on = o.on;
+        if (o.time !== undefined) {
+          if (!isClockTime(o.time)) throw new Error("leadMorning.time must be HH:MM.");
+          lm.time = o.time;
+        }
+        cur.leadMorning = lm;
       }
       // Settings › Task inbox › Dispatcher (dispatch-order.ts): on/off and how much it tries executors with few runs (0-1).
       if (b.dispatch && typeof b.dispatch === "object") {

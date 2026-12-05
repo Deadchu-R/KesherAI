@@ -11,6 +11,11 @@
       "source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./update-helpers": {
+      "source": "./src/update-helpers.ts",
+      "types": "./dist/update-helpers.d.ts",
+      "default": "./dist/update-helpers.js"
     }
   },
   "files": [

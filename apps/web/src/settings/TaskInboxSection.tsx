@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CLAUDE_DEFAULTS, leadAlertSettings, cleanFailoverOrder, FAILOVER_DEFAULTS, type FailoverTarget, GEMINI_CHAT_DEFAULTS, GEMINI_CODE_DEFAULTS, GHOSTCLI_DEFAULTS, OPENCODE_DEFAULTS, OPENCODE_MONTHLY_REQUESTS, opencodeModelName, type InboxState } from "@kesher/shared";
+import { CLAUDE_DEFAULTS, leadAlertSettings, leadMorningSettings, cleanFailoverOrder, FAILOVER_DEFAULTS, type FailoverTarget, GEMINI_CHAT_DEFAULTS, GEMINI_CODE_DEFAULTS, GHOSTCLI_DEFAULTS, OPENCODE_DEFAULTS, OPENCODE_MONTHLY_REQUESTS, opencodeModelName, type InboxState } from "@kesher/shared";
 import { ClaudeQuotaLine, claudeWhen } from "../ClaudeCodeCard";
 import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
@@ -325,6 +325,28 @@ function LeadAlertsCard({ s, put }: { s: InboxState; put: (body: Record<string, 
   );
 }
 
+/**
+ * "Morning pass" (lead-morning.ts): once a day at the set time the lead looks at the board and proposes re-ordering,
+ * splitting and closing as approval cards in the lead chat. Proposals only; off by default. Same route in remote.
+ */
+function LeadMorningCard({ s, put }: { s: InboxState; put: (body: Record<string, unknown>) => void }) {
+  const m = leadMorningSettings(s.settings.leadMorning);
+  const set = (v: Record<string, unknown>) => put({ leadMorning: v });
+  return (
+    <div className="stack tinbox-lead-morning">
+      <div className="row">
+        <h3 className="grow">☀ {L("סבב בוקר של המנהל", "Morning pass")}</h3>
+        <label className="row small"><input type="checkbox" role="switch" checked={m.on} onChange={(e) => set({ on: e.target.checked })} /> {L("פעיל", "On")}</label>
+      </div>
+      <p className="small muted" dir="auto">{L("פעם ביום המנהל עובר על הלוח ומציע: לסדר מחדש לפי סדר הקטגוריות, לפצל משימה גדולה, לסגור כפילות או משימה שמחכה שבועות. הכול הצעות בכרטיסי אישור בשיחת הניהול; שום דבר לא קורה בלי אישור שלך, והתשובות (אשר / דחה / אחר כך) נשמרות רק במחשב כדי שלא ישאל שוב אותו דבר.", "Once a day the lead looks at the board and proposes: re-order by the category order, split a big task, close a duplicate or a task that has waited for weeks. They are approval cards in the lead chat; nothing happens without your approval, and your answers (approve / reject / later) are kept only on this PC so the same thing is not asked twice.")}</p>
+      <label className="row small">
+        <span>{L("שעה", "Time")}</span>
+        <input type="time" value={m.time} disabled={!m.on} aria-label={L("שעת הסבב", "Time of the pass")} onChange={(e) => e.target.value && set({ time: e.target.value })} />
+      </label>
+    </div>
+  );
+}
+
 function FailoverSettingsCard({ s, put }: { s: InboxState; put: (body: Record<string, unknown>) => void }) {
   const f = { ...FAILOVER_DEFAULTS, ...s.settings.failover };
   const set = (v: Record<string, unknown>) => put({ failover: v });
@@ -472,6 +494,7 @@ export function TaskInboxSection() {
       <GeminiReaderCard />
       <FailoverSettingsCard s={s} put={put} />
       <LeadAlertsCard s={s} put={put} />
+      <LeadMorningCard s={s} put={put} />
 
       <h3>{L("מבצע לכל סוג משימה", "Who does each kind of task")}</h3>
       <div className="small stack">

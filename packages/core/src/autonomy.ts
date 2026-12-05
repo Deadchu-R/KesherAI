@@ -11,7 +11,7 @@
  *    the "Needs Roee" list (a phone note once a day with the count, channel "קוד"), with Merge / Close from the phone.
  * 4. Failed CI on an automatic PR: the task goes back to its executor once with the failing log; a second failure
  *    goes to "Needs Roee".
- * 5. Self-release ({@link releaseDue}): after K merges or H hours, with CI on main green, the version is bumped in the 5
+ * 5. Self-release ({@link releaseDue}): after K merges or H hours, with CI on main green, the version is bumped in the 6
  *    package.json files, the release commit (Desktop-he / Phone-he from the local model) is pushed to main and the
  *    `release` branch is force-updated (the project's release recipe; the only force push), then the Release workflow
  *    is watched. Dry run first (default): it only writes what it would do.
@@ -35,8 +35,8 @@ export const CODE_PREFIX = "🧩 קוד:";
 /** Where the notes open: the task inbox's Code view (the "Needs Roee" list). */
 export const CODE_PATH = "#/task-inbox?code";
 
-/** The 5 package.json files a release bumps (the project's release recipe, AGENTS.md). */
-export const VERSION_FILES = ["package.json", "apps/desktop/package.json", "apps/web/package.json", "packages/agent/package.json", "packages/core/package.json"] as const;
+/** The 6 package.json files a release bumps (the Companion's is the sixth: its in-app version is the app's) (the project's release recipe, AGENTS.md). */
+export const VERSION_FILES = ["package.json", "apps/desktop/package.json", "apps/web/package.json", "packages/agent/package.json", "packages/core/package.json", "packages/companion/package.json"] as const;
 
 /** The base branch PRs go to. */
 const BASE = "main";
@@ -593,7 +593,7 @@ export class AutonomyLoop {
   }
 
   /**
-   * The self-release: CI on main must be green; bump the 5 versions, write the release commit, push main (never forced),
+   * The self-release: CI on main must be green; bump the 6 versions, write the release commit, push main (never forced),
    * force-update `release`. In dry-run mode it only writes the plan (once per set of merged PRs).
    */
   private async release(w: { repo: string; slug: string }, s: AutonomySettings, st: State): Promise<void> {

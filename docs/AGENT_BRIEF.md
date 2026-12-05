@@ -46,5 +46,5 @@ when the task needs it: [CODE_GUIDE.md](CODE_GUIDE.md), [ARCHITECTURE.md](ARCHIT
 - After test runs, the disk can fill with temp folders: `find /tmp -maxdepth 1 -name 'kesher-*' -mmin +5 -exec rm -rf {} +`.
 
 ## What stays with the lead
-- Talking to Roee, the work list ([WORK_LIST.md](WORK_LIST.md)), the design doc, releases (version bump in the five
+- Talking to Roee, the work list ([WORK_LIST.md](WORK_LIST.md)), the design doc, releases (version bump in the six
   package.json files, full checks, push `main` and `release`), and the security scan every 5 builds.

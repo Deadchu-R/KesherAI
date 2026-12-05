@@ -791,6 +791,8 @@ export interface InboxSettings {
   failover?: Partial<import("./quota-failover.js").FailoverSettings>;
   /** Alerts to Claude through the lead channel when failures repeat (lead-alerts.ts; absent: off, 3 failures in 60 minutes). */
   leadAlerts?: Partial<import("./lead-alerts.js").LeadAlertSettings>;
+  /** The lead's morning pass over the board (lead-morning.ts; absent: off, 07:30). It only proposes; the owner approves each card. */
+  leadMorning?: Partial<import("./lead-morning.js").LeadMorningSettings>;
   /** Hand partial work to the next agent (task-handoff.ts; absent: on). */
   handoff?: boolean;
   /** A change to a screen (apps/web/src pages, components, CSS) opens a design task by itself (design-auto.ts; absent: on). */

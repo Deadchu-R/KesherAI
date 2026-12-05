@@ -9,6 +9,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { promisify } from "node:util";
 import { runTempJanitor } from "./temp-janitor.js";
 import { dataLayout } from "./data-drive.js";
+import { compareVersions, expectedSha512, installSpaceError as sharedSpaceError, MIN_INSTALL_FREE, MIN_INSTALL_FREE_AFTER_CLEANUP } from "@kesher/shared/update-helpers";
 import { feedName, keepForFeed, keepPrevious, parseFeed } from "./update-feed.js";
 
 const exec = promisify(execFile);
@@ -107,18 +108,6 @@ export interface UpdatePeer {
   token: string;
 }
 
-/**
- * Compares two versions like `0.4.1` and `0.10.0`.
- *
- * @returns Positive when `a` is newer.
- */
-export function compareVersions(a: string, b: string): number {
-  const pa = a.replace(/^v/, "").split(/[.-]/).map((x) => Number.parseInt(x, 10) || 0);
-  const pb = b.replace(/^v/, "").split(/[.-]/).map((x) => Number.parseInt(x, 10) || 0);
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) if ((pa[i] ?? 0) !== (pb[i] ?? 0)) return (pa[i] ?? 0) - (pb[i] ?? 0);
-  return 0;
-}
-
 /** One try to run an installer, as the updates status lists it (newest first, at most {@link MAX_ATTEMPTS}). */
 export interface UpdateAttempt {
   /** When the installer ended or was stopped (ISO time). */
@@ -161,23 +150,19 @@ export function installerFor(names: string[], platform = process.platform, arch 
 /** The janitor run before an update's space check: items KesherAI left in the temp folder, quiet for 10 minutes, go. */
 const tempCleanup = () => runTempJanitor(() => undefined, { maxAgeMs: 10 * 60_000 });
 
-/** Below this much free space an update does not start: the download, the unpacking and the old copy need room. */
-export const MIN_INSTALL_FREE = 5 * 1024 ** 3;
-/** The least free space when the temp janitor ran first (it frees what it can before the check). */
-export const MIN_INSTALL_FREE_AFTER_CLEANUP = 3 * 1024 ** 3;
+// The version order, the space numbers and the feed checksum are the shared ones (kept under their old names here).
+export { compareVersions, expectedSha512, MIN_INSTALL_FREE, MIN_INSTALL_FREE_AFTER_CLEANUP };
 
 /**
- * The message when a drive an update needs is too full, or undefined when there is room. A cut-off install on a full
- * drive left KesherAI broken on the PC (2026-12, 0.6.544), so an update now refuses to start instead.
+ * The message when a drive an update needs is too full, or undefined when there is room: the shared check
+ * (packages/shared/src/update-helpers.ts, also the Companion's) as one line, English then Hebrew.
  *
  * @param freeBytes - The free space on the fullest of the drives the update uses.
  * @param min - The least free space allowed (default {@link MIN_INSTALL_FREE}).
- * @returns The message (English, then Hebrew), or undefined.
  */
 export function installSpaceError(freeBytes: number, min = MIN_INSTALL_FREE): string | undefined {
-  if (!Number.isFinite(freeBytes) || freeBytes >= min) return undefined;
-  const gb = (freeBytes / 1024 ** 3).toFixed(1);
-  return `Not enough free space to update: ${gb} GB free, at least ${(min / 1024 ** 3).toFixed(0)} GB is needed. Free some space (PC Health shows what is big), then try again. / אין מספיק מקום פנוי לעדכון: ${gb} GB פנויים, צריך לפחות 5 GB. פנו מקום (בריאות המחשב מראה מה גדול) ונסו שוב.`;
+  const say = sharedSpaceError(freeBytes, min);
+  return say && `${say.en} / ${say.he}`;
 }
 
 /**
@@ -689,26 +674,6 @@ export class Updater {
     child.unref();
     return this.status();
   }
-}
-
-/**
- * The sha512 (base64) the update feed (latest.yml) gives for one file.
- *
- * @param yml - The feed's text.
- * @param name - The installer's file name.
- */
-export function expectedSha512(yml: string, name: string): string | undefined {
-  const lines = yml.split(/\r?\n/);
-  for (let i = 0; i < lines.length; i++) {
-    const url = /^\s*-?\s*url:\s*['"]?([^'"\s]+)/.exec(lines[i]!)?.[1];
-    if (url !== name) continue;
-    for (let j = i + 1; j < Math.min(lines.length, i + 4); j++) {
-      const sha = /^\s*sha512:\s*['"]?([A-Za-z0-9+/=]+)/.exec(lines[j]!)?.[1];
-      if (sha) return sha;
-    }
-  }
-  const path = /^path:\s*['"]?([^'"\s]+)/m.exec(yml)?.[1];
-  return path === name ? /^sha512:\s*['"]?([A-Za-z0-9+/=]+)/m.exec(yml)?.[1] : undefined;
 }
 
 /**

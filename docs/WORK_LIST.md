@@ -103,8 +103,8 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
     - ✅ [M] Check before add also against docs/research titles (INDEX.md), not only the queue ("כבר נחקר: r-… · …").
     - ✅ [M] Proactive approval cards: stuck task (Stop), expiring quota (Claude week resetting unused: Run), a release waiting (Install now); "Later" per device.
     - ✅ [M] Chat surfaces (surfaces.ts) for the panel and the approval cards, with the design board (`lead_status` tool → `lead-status` surface, board LeadChatSurface).
-    - ⬜ [L] A morning pass over the board that proposes re-ordering, splitting and closing.
-    - ⬜ [L] A short memory of Roee's decisions, so the same question is not asked twice.
+    - ✅ [L] A morning pass over the board that proposes re-ordering (priority against the category order), splitting (size L / huge goal: goes to Claude's channel) and closing (duplicates, 45 days stale), as approval cards; once a day at a set time, off by default, proposals only (`lead-morning.ts` shared + core, `MorningCards`, Settings > Task inbox > "Morning pass").
+    - ✅ [S] Short memory of Roee's answers (approve 30 d / reject 90 d / later 20 h, 200 entries, task ids only, `lead-morning.json` on the PC) so the same proposal is not asked twice.
     **Kesher Companion** (Roee 1.12; research: docs/research/gemini/gemini-2026-12-01-kesherai-0a-a-separate-tiny-ke.md): a tiny separate
     tray program that keeps running when KesherAI is closed; stage 2 wraps the official `claude -p` (no token scraping, never touch `~/.claude`).
     - ✅ Stage 1 (packages/companion, apps/web/public/companion.html, pages/CompanionPage.tsx `#/companion`, routes/companion.ts, board

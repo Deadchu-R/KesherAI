@@ -132,7 +132,7 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 - docs/WORK_LIST.md (now / next / waiting on Roee) and docs/FUTURE_FEATURES.md (longer term).
 
 ## Release recipe
-- Version in the five package.json files (root, apps/desktop, apps/web, packages/agent, packages/core); commit `0.6.NN: …`
+- Version in the six package.json files (root, apps/desktop, apps/web, packages/agent, packages/core, packages/companion); commit `0.6.NN: …`
   with the Desktop-he / Phone-he lines (AGENTS.md "Commits").
 - In a clean clone: pull --rebase → lint → build → hub build:page → full tests (NODE_OPTIONS=--max-old-space-size=4096)
   → bump all package.json → commit with the repo's configured git identity (name and GitHub nickname only; no email)
@@ -140,6 +140,7 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 - Then send_later ~20 min to check `gh run list -b release` and /api/version → updates 2/3, 3/3.
 
 ## State (update on each move)
+- Lead morning pass + decision memory (05.12, 0a): `shared/lead-morning.ts`, `core/lead-morning.ts` (+ tests), `MorningCards` in LeadLive.tsx, Settings > Task inbox > Morning pass (off by default); routes `GET /api/lead-chat/morning`, `POST .../decide`, `POST .../run`. New card on the lead chat/surface and a settings card: design board still owed (LeadMorning). Not measured: surface size budget.
 - Next-edit on the phone (05.12, r-20261201-10): code editor toolbar "Next edit" -> `POST /api/code/next-edit` (`next-edit.ts` core) -> `NextEditSheet.tsx` bottom sheet (Apply/Dismiss, swipe down, tap code); board `next-edit-sheet.json` (not rendered). Chat IDE panel uses the same editor.
 - Gemini code tab (04.12): Tasks › Gemini code (`GeminiCodeTab.tsx`, `GET /api/task-inbox/chat-code`, actions add/release/reoffer, chat tool `gemini_code_status`, boards in `task-inbox-gemini-code.json` not rendered yet; surface budget unmeasured). Release only frees the PC side; the hub's lease for that letter ends by its time.
 - Security scan 04.12 (WORK_LIST): fixed downloads.json restore checks, image `from` age/loop, material_graph device names + link export, design goal one-line screen, explain cache cap; left: research queue cap, parts manifest size bound.

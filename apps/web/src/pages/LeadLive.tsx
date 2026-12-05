@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { buildDaily, proactiveCards, type LeadApproval, type LeadCard, type LeadProactive, type LeadRow, type LeadTask } from "@kesher/shared";
+import { buildDaily, proactiveCards, type LeadApproval, type LeadCard, type LeadProactive, type LeadRow, type LeadTask, type MorningProposal } from "@kesher/shared";
 import { api } from "../api";
 import { executorName } from "../dispatch-view";
 import { getLocale, he$ } from "../i18n";
@@ -132,6 +132,43 @@ export function ProactiveCards() {
 }
 
 /**
+ * The morning pass's proposal cards (Roee, 5.12): re-order, split or close a task. Nothing happens until he answers:
+ * Approve acts through the PC's own API (no chat message), Reject and Later are remembered on the PC so the same
+ * proposal is not asked twice (lead-morning.ts). Same card in the lead chat page, the chat surface and remote.
+ */
+export function MorningCards({ proposals }: { proposals: MorningProposal[] }) {
+  const [busy, setBusy] = useState<string>();
+  if (!proposals.length) return null;
+  const answer = (id: string, decision: "approve" | "reject" | "later") => {
+    setBusy(id);
+    void api("/api/lead-chat/morning/decide", { method: "POST", body: { id, decision } })
+      .catch((e: Error) => toast(e.message))
+      .finally(() => {
+        setBusy(undefined);
+        void refreshLead();
+      });
+  };
+  const head = { reorder: L("↕ לסדר מחדש לפי הקטגוריות", "↕ Re-order by the categories"), split: L("✂ לפצל משימה גדולה", "✂ Split a big task"), close: L("🗑 לסגור משימה", "🗑 Close a task") } as const;
+  const yes = { reorder: L("החל", "Apply"), split: L("שלח לקלוד לפיצול", "Send to Claude to split"), close: L("סגור", "Close") } as const;
+  return (
+    <ul className="lead-list" aria-label={L("הצעות הבוקר", "Morning proposals")}>
+      {proposals.map((p) => (
+        <li key={p.id} className="lead-approval lead-proactive card morning">
+          <div><b>{head[p.kind]}</b></div>
+          <a href={`#/task-inbox?task=${encodeURIComponent(p.task.id)}`} className="lead-row"><bdi>{p.task.title}</bdi></a>
+          <p className="small muted"><bdi>{L(p.reason.he, p.reason.en)}</bdi></p>
+          <div className="row">
+            <button type="button" className="primary" disabled={busy === p.id} onClick={() => answer(p.id, "approve")}>{yes[p.kind]}</button>
+            <button type="button" disabled={busy === p.id} onClick={() => answer(p.id, "reject")}>{L("דחה", "Reject")}</button>
+            <button type="button" disabled={busy === p.id} onClick={() => answer(p.id, "later")}>{L("אחר כך", "Later")}</button>
+          </div>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
  * The lead's daily summary card (Roee, 2.12): what finished in the last 24 hours and what waits for him, from the same
  * live data as the panel (no model, no extra request). Each row opens its task; it updates with every live event.
  */
@@ -166,7 +203,7 @@ export function DailyCard({ tasks, approvals }: { tasks: LeadTask[]; approvals: 
  * stream of task status cards, from the PC's own notifications (lead-live.ts). 390 px: one column, rows wrap.
  */
 export function LeadLive() {
-  const { cards, panel, approvals, channel, tasks } = useLeadLive();
+  const { cards, panel, approvals, channel, tasks, morning } = useLeadLive();
   const w = panel.waiting.reduce((a, x) => a + x.count, 0);
   return (
     <section className="lead-live stack" aria-label={L("מה מחכה", "What is waiting")}>
@@ -180,6 +217,7 @@ export function LeadLive() {
         </ul>
       </details>
       <ProactiveCards />
+      <MorningCards proposals={morning} />
       <DailyCard tasks={tasks} approvals={approvals} />
       {approvals.length > 0 && <ul className="lead-list" aria-label={L("אישורים", "Approvals")}>{approvals.map((a) => <ApprovalCard key={a.requestId} a={a} />)}</ul>}
       {channel.length > 0 && (

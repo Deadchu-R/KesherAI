@@ -4,22 +4,33 @@ import { createHash } from "node:crypto";
 import { mkdtemp, readFile, readdir, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { compareVersions as coreCompare, expectedSha512 as coreSha, installSpaceError as coreSpace, MIN_INSTALL_FREE as coreMin, MIN_INSTALL_FREE_AFTER_CLEANUP as coreMinAfter } from "../../core/src/updates.js";
+import { compareVersions as coreCompare, expectedSha512 as coreSha, installSpaceError as coreSpace, MIN_INSTALL_FREE as coreMin } from "../../core/src/updates.js";
+import { compareVersions as sharedCompare, expectedSha512 as sharedSha, installSpaceError as sharedSpace } from "../../shared/src/update-helpers.js";
 import { compareVersions, expectedSha512, installSpaceError, installerPath, MIN_INSTALL_FREE, MIN_INSTALL_FREE_AFTER_CLEANUP, parseLatest, updateKesher, type UpdateEnv } from "./updater.js";
 
 const SHA = createHash("sha512").update("installer-bytes").digest("base64");
 const YML = `version: 0.6.560\nfiles:\n  - url: KesherAI-Setup-0.6.560.exe\n    sha512: ${SHA}\n    size: 15\npath: KesherAI-Setup-0.6.560.exe\nsha512: ${SHA}\n`;
 
-test("the copied helpers agree with the ones in core (so a change in one cannot be forgotten in the other)", () => {
-  for (const [a, b] of [["0.6.551", "0.6.552"], ["0.10.0", "0.9.9"], ["v1.0.0", "1.0.0"], ["0.6.551", "0.6.551"]] as const) {
-    assert.equal(Math.sign(compareVersions(a, b)), Math.sign(coreCompare(a, b)));
-  }
-  assert.equal(MIN_INSTALL_FREE, coreMin);
-  assert.equal(MIN_INSTALL_FREE_AFTER_CLEANUP, coreMinAfter);
-  for (const free of [0, 1e9, 4.9 * 1024 ** 3, 5 * 1024 ** 3, 100 * 1024 ** 3]) {
-    assert.equal(installSpaceError(free) === undefined, coreSpace(free) === undefined);
-  }
-  assert.equal(expectedSha512(YML, "KesherAI-Setup-0.6.560.exe"), coreSha(YML, "KesherAI-Setup-0.6.560.exe"));
+test("the Companion's helpers are the shared ones, and its copy of the file is equal to the source", async () => {
+  assert.equal(await readFile(join(import.meta.dirname, "update-helpers.ts"), "utf8"), await readFile(join(import.meta.dirname, "../../shared/src/update-helpers.ts"), "utf8"));
+  assert.deepEqual(installSpaceError(1024 ** 3), sharedSpace(1024 ** 3));
+  assert.equal(Math.sign(compareVersions("0.6.551", "0.6.552")), Math.sign(sharedCompare("0.6.551", "0.6.552")));
+  assert.equal(expectedSha512(YML, "KesherAI-Setup-0.6.560.exe"), sharedSha(YML, "KesherAI-Setup-0.6.560.exe"));
+  assert.equal(MIN_INSTALL_FREE, 5 * 1024 ** 3);
+  assert.equal(MIN_INSTALL_FREE_AFTER_CLEANUP, 3 * 1024 ** 3);
+});
+
+test("core's update uses the shared helpers (one line, English then Hebrew)", () => {
+  assert.equal(coreCompare, sharedCompare);
+  assert.equal(coreSha, sharedSha);
+  assert.equal(coreMin, MIN_INSTALL_FREE);
+  assert.equal(coreSpace(10 * 1024 ** 3), undefined);
+  const say = sharedSpace(1024 ** 3)!;
+  assert.equal(coreSpace(1024 ** 3), `${say.en} / ${say.he}`);
+  assert.match(say.en, /1\.0 GB free, at least 5 GB/);
+  assert.equal(sharedSpace(Number.NaN), undefined);
+  assert.ok(compareVersions("0.10.0", "0.9.9") > 0 && compareVersions("v1.0.0", "1.0.0") === 0);
+  assert.equal(expectedSha512(YML, "KesherAI-Setup-0.6.560.exe"), SHA);
 });
 
 test("the feed gives the version, the Setup file and its checksum", () => {

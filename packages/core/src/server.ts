@@ -5,6 +5,7 @@
  * and the UI. The desktop app and `pnpm dev` both start here. See docs/CODE_GUIDE.md (Hebrew) and
  * docs/ARCHITECTURE.md for the walk-through.
  */
+import { LeadMorning } from "./lead-morning.js";
 import { LeadInbox } from "./lead-inbox.js";
 import { ClaudeUsageWatch } from "./claude-usage.js";
 import { claudeUsageRoutes } from "./routes/claude-usage.js";
@@ -863,6 +864,15 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     },
   });
   services.taskInbox = taskInbox;
+  // The lead's morning pass (lead-morning.ts): once a day, at the time in Settings, proposals as approval cards. Off by default.
+  services.leadMorning = await new LeadMorning({
+    file: join(paths.root, "lead-morning.json"),
+    settings: () => (config.taskInbox.enabled ? config.taskInbox.leadMorning : undefined),
+    tasks: async () => (await taskInbox.list()).map((t) => ({ id: t.id, title: t.title, goal: t.goal, status: t.status, runBy: t.runBy, ...(t.kind ? { kind: t.kind } : {}), ...(t.size ? { size: t.size } : {}), ...(t.priority ? { priority: t.priority } : {}), ...(t.category ? { category: t.category } : {}), ...(t.addedAt ? { addedAt: t.addedAt } : {}), ...(t.standing ? { standing: true } : {}) })),
+    actors: { setPriority: (id, p) => taskInbox.setPriority(id, p), skip: (id, note) => taskInbox.skip(id, note), forClaude: (kind, text) => services.leadInbox?.send(kind, text) },
+    notify: (n) => void notifier.send({ title: `☀ ${n} הצעות מהבוקר / ${n} morning proposals`, body: "שיחת ניהול / Lead chat", path: "#/lead" }).catch(() => undefined),
+  }).load();
+  services.leadMorning.start();
   // The autonomy loop's code half (autonomy.ts): PRs for agent work, CI gate, auto-merge of small tasks, self-release.
   services.autonomy = buildAutonomy({
     config, root: paths.root, inbox: taskInbox, notifier, registry, freeCloud, github, forClaude: (kind, text) => void services.leadInbox?.send(kind, text),
@@ -1431,6 +1441,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   app.addHook("onClose", async () => services.cpuModels?.stop());
   app.addHook("onClose", async () => dispatchEngine.stop());
   app.addHook("onClose", async () => services.autonomy?.stop());
+  app.addHook("onClose", async () => services.leadMorning?.stop());
   await claudeUsageRoutes(app, claudeUsage);
   // The Provider usage page (ProviderUsage.tsx): the same quota snapshot the hub shows, read on the PC or through remote.
   app.get("/api/provider-quotas", async () => ({ items: await providerQuotas() }));

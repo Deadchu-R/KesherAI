@@ -35,7 +35,7 @@ Every 5 minutes while the task inbox is on and not paused:
    lands on a new branch, the new PR replaces the old one (closed). A second failure, a failed fix run, Claude Code
    tasks and self-work PRs go to Needs Roee.
 5. **Self-release.** When ≥ 5 PRs were merged since the last release, or 12 hours passed with at least one merge, and
-   CI on `main` is green: the version is bumped (patch) in the 5 package.json files, the release commit gets
+   CI on `main` is green: the version is bumped (patch) in the 6 package.json files (the Companion's too), the release commit gets
    `Desktop-he` / `Phone-he` lines written by the local model from the merged PR titles, `main` is pushed (never forced;
    refused if main moved, then it tries again next pass) and `release` is force-pushed (the project's recipe; the only
    force push). Then the Release workflow is watched: "is building", then "is out" or "failed".
