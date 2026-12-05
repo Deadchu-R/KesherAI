@@ -22,6 +22,11 @@ export const DESIGN_STYLE_VARS: ReadonlyArray<readonly [string, string]> = [
   ["--radius-sm","calc(10px * var(--r-scale, 1))"],
   ["--shadow-1","0 1px 2px rgb(0 0 0 / 0.3), 0 8px 24px rgb(0 0 0 / 0.22)"],
   ["--shadow-2","0 2px 6px rgb(0 0 0 / 0.35), 0 24px 64px rgb(0 0 0 / 0.45)"],
+  ["--z-agent-dock","20"],
+  ["--z-sheet","40"],
+  ["--z-modal","50"],
+  ["--safe-top","env(safe-area-inset-top, 0px)"],
+  ["--safe-bottom","env(safe-area-inset-bottom, 0px)"],
 ];
 
 /** The interface's base font stack, size and line height. */

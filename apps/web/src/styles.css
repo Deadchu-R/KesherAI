@@ -38,6 +38,14 @@
   --brand-b2: light-dark(#6a49e0, #8f7dff);
   --brand-l1: light-dark(#b9c2ff, #ffffff);
   --brand-l2: light-dark(#8f9cff, #cdd5ff);
+  /* Layering of anything fixed over the page, bottom up: the running-agents dock (agent-overlay.css),
+     then the bottom sheets, then modals. The phone nav bar sits between the dock and the sheets. */
+  --z-agent-dock: 20;
+  --z-sheet: 40;
+  --z-modal: 50;
+  /* Safe-area insets, for anything pinned to a screen edge (viewport-fit=cover). */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -164,9 +172,9 @@ label { font-size: 12.5px; color: var(--muted); display: flex; flex-direction: c
 .btn { display: inline-flex; align-items: center; text-decoration: none; }
 
 /* ---------- dialogs and toast ---------- */
-.dialog-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: flex; align-items: center; justify-content: center; z-index: 20; padding: 16px; }
+.dialog-backdrop { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); display: flex; align-items: center; justify-content: center; z-index: var(--z-modal); padding: 16px; }
 .dialog { width: min(520px, 100%); display: flex; flex-direction: column; gap: 12px; }
-.toast { position: fixed; bottom: 20px; inset-inline: 0; margin: 0 auto; width: max-content; max-width: calc(100% - 32px); background: #3a1d24; color: var(--bad); padding: 10px 16px; border-radius: calc(10px * var(--r-scale, 1)); z-index: 30; }
+.toast { position: fixed; bottom: 20px; inset-inline: 0; margin: 0 auto; width: max-content; max-width: calc(100% - 32px); background: #3a1d24; color: var(--bad); padding: 10px 16px; border-radius: calc(10px * var(--r-scale, 1)); z-index: 60; }
 
 /* ---------- conversation ---------- */
 .title-btn { background: none; border: none; font-size: 16px; font-weight: 600; text-align: start; padding: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -1571,7 +1579,7 @@ button.big { padding: 12px 22px; font-size: 16px; border-radius: calc(12px * var
 /* Phone bottom bar */
 .phone-tabs { display: none; }
 @media (max-width: 760px) {
-  .phone-tabs { position: fixed; z-index: 40; inset-inline: 0; bottom: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--bg) calc(0.86 * 100%), transparent); backdrop-filter: saturate(140%) blur(14px); -webkit-backdrop-filter: saturate(140%) blur(14px); border-top: 1px solid var(--border); }
+  .phone-tabs { position: fixed; z-index: 30; inset-inline: 0; bottom: 0; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 6px 6px calc(6px + var(--safe-bottom)); background: color-mix(in srgb, var(--bg) calc(0.86 * 100%), transparent); backdrop-filter: saturate(140%) blur(14px); -webkit-backdrop-filter: saturate(140%) blur(14px); border-top: 1px solid var(--border); }
   .phone-tabs .tab { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; background: none; border: 0; color: var(--muted); text-decoration: none; border-radius: calc(12px * var(--r-scale, 1)); font: inherit; }
   .phone-tabs .tab span { font-size: 19px; line-height: 1; }
   .phone-tabs .tab small { font-size: 11px; }
@@ -4578,7 +4586,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .hx { width: 22px; height: 22px; min-height: 0; padding: 0; border-radius: 7px; font-size: 10px; color: #ff9a9a; display: inline-flex; align-items: center; justify-content: center; }
 .hdone { white-space: nowrap; padding: 0 4px; }
 .hstop-all { flex: none; }
-.hsheet-wrap { position: fixed; inset: 0; z-index: 300; background: rgba(0, 0, 0, .45); display: flex; align-items: flex-end; justify-content: center; }
+.hsheet-wrap { position: fixed; inset: 0; z-index: var(--z-sheet); background: rgba(0, 0, 0, .45); display: flex; align-items: flex-end; justify-content: center; }
 .hsheet { width: 100%; max-width: 560px; max-height: 82vh; overflow-y: auto; background: var(--panel); border: 1px solid var(--border); border-bottom: none; border-radius: 20px 20px 0 0; padding: 10px 16px 18px; display: flex; flex-direction: column; gap: 10px; box-sizing: border-box; }
 /* "Draw a change" (DrawChange.tsx): the marked-up picture fits the sheet; buttons wrap on a 390 px phone. */
 .draw-change-preview { width: 100%; max-height: 38vh; object-fit: contain; border-radius: 10px; border: 1px solid var(--border); background: #000; }
@@ -5658,7 +5666,7 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 }
 
 /* Phone status bar: with viewport-fit=cover the app bar starts under the status bar, so it grows by the inset and pads its content down. */
-:root { --safe-top: env(safe-area-inset-top, 0px); --bar-h: calc(48px + var(--safe-top)); }
+:root { --bar-h: calc(48px + var(--safe-top)); }
 .appbar { padding-top: var(--safe-top); }
 .dtab-thumb-btn { padding: 0; border: 0; background: none; min-width: 44px; min-height: 44px; flex: none; cursor: pointer; border-radius: var(--radius-sm); }
 .dtab-title { text-align: start; min-height: 44px; }
@@ -5744,7 +5752,7 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .next-edit-actions { display: flex; gap: 8px; }
 .next-edit-actions button { flex: 1 1 0; min-width: 0; min-height: 44px; font-size: 15px; }
 @media (max-width: 700px) {
-  .next-edit-sheet { position: fixed; inset-inline: 0; inset-block-end: 0; z-index: 60; border-radius: 16px 16px 0 0; border-block-end: 0; padding-block-end: max(12px, env(safe-area-inset-bottom)); box-shadow: 0 -8px 24px rgba(0, 0, 0, .35); animation: next-edit-up .18s ease-out; }
+  .next-edit-sheet { position: fixed; inset-inline: 0; inset-block-end: 0; z-index: var(--z-sheet); border-radius: 16px 16px 0 0; border-block-end: 0; padding-block-end: max(12px, env(safe-area-inset-bottom)); box-shadow: 0 -8px 24px rgba(0, 0, 0, .35); animation: next-edit-up .18s ease-out; }
   .next-edit-grip { display: block; }
 }
 @keyframes next-edit-up { from { transform: translateY(24px); opacity: 0; } }
