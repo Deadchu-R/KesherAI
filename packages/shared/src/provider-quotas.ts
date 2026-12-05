@@ -19,6 +19,14 @@ export type QuotaKind = "antigravity" | "ghostcli" | "opencode" | "gemini" | "ge
 /** A row's overall state: room left, under a fifth left, used up (or blocked), switched off / not set up, or unknown. */
 export type QuotaState = "ok" | "low" | "out" | "off" | "unknown";
 
+/**
+ * How a quota number was obtained, for honest UI labels:
+ * - `verified`: the provider reported this exact number (an API answer, a local server).
+ * - `estimated`: inferred from error texts, rate-limit headers or past behaviour (not a direct reading).
+ * - `unreported`: the provider does not publish quota; the plan is fair-use or unlimited as far as we know.
+ */
+export type QuotaSource = "verified" | "estimated" | "unreported";
+
 /** One bar of a row: a share left (0..1) or a count against a limit, and when it fills again. */
 export interface QuotaBar {
   /** What the bar measures: a model group ("Gemini Pro"), or a window (`5h`, `week`, `day`). */
@@ -31,6 +39,8 @@ export interface QuotaBar {
   limit?: number;
   /** When it fills again (ms since epoch), when known. */
   resetAt?: number;
+  /** How the numbers were obtained; absent means `verified` (the default for rows that always read a real source). */
+  source?: QuotaSource;
 }
 
 /** Counts of agent runs (GhostCLI's trial report). */
@@ -67,9 +77,11 @@ export interface ProviderQuota {
   /** The model in use (the local engine's file name, without its folder). */
   model?: string;
   /** When the numbers were read (ms); absent: not known. */
-  readAt?: number;
-  /** Why an `off` row is off, when it is one the page can name (Claude Code: not installed, not signed in, an API key). */
-  offWhy?: QuotaOffWhy;
+      readAt?: number;
+      /** How the row's numbers were obtained; absent means `verified`. Bars may carry their own source too. */
+      source?: QuotaSource;
+      /** Why an `off` row is off, when it is one the page can name (Claude Code: not installed, not signed in, an API key). */
+      offWhy?: QuotaOffWhy;
   /** Where its waiting work went while it was out of quota (the quota failover): each executor's name and how many tasks. */
   movedTo?: Array<{ name: string; tasks: number }>;
 }
@@ -206,7 +218,7 @@ export function buildProviderQuotas(input: ProviderQuotaInput): ProviderQuota[] 
       ...(r.lastRateLimitAt ? { lastRateLimitAt: r.lastRateLimitAt } : {}),
       ...(r.recent[0] ? { readAt: Math.max(r.recent[0].at, h?.at ?? 0) } : h ? { readAt: h.at } : {}),
     });
-  } else out.push({ id: "ghostcli", kind: "ghostcli", group: "tasks", name: "GhostCLI", state: "unknown", bars: [] });
+  } else out.push({ id: "ghostcli", kind: "ghostcli", group: "tasks", name: "GhostCLI", state: "unknown", source: "unreported", bars: [] });
 
   // OpenCode Go: today's tasks against the daily cap; blocked after a 429 or a used-up plan. The monthly share is not reported.
   const oc = inbox.opencode;
@@ -287,6 +299,7 @@ export function buildProviderQuotas(input: ProviderQuotaInput): ProviderQuota[] 
 const KINDS: readonly QuotaKind[] = ["antigravity", "ghostcli", "opencode", "gemini", "gemini-code", "gemini-chat", "free", "local", "claude"];
 const STATES: readonly QuotaState[] = ["ok", "low", "out", "off", "unknown"];
 const OFF_WHY: readonly QuotaOffWhy[] = ["not-installed", "signed-out", "api-key"];
+const SOURCES: readonly QuotaSource[] = ["verified", "estimated", "unreported"];
 const ID = /^[\w-]{1,64}$/;
 /** A whole number of at least 0, below 2^53; anything else is undefined. */
 const n0 = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v >= 0 && v <= Number.MAX_SAFE_INTEGER ? Math.floor(v) : undefined);
@@ -320,7 +333,8 @@ function cleanBar(x: unknown): QuotaBar | null {
   const label = line(b.label, QUOTA_LIMITS.labelChars);
   if (!label) return null;
   const left = typeof b.left === "number" && Number.isFinite(b.left) ? Math.max(0, Math.min(1, b.left)) : undefined;
-  return { label, ...opt("left", left), ...opt("used", n0(b.used)), ...opt("limit", n0(b.limit) || undefined), ...opt("resetAt", n0(b.resetAt) || undefined) };
+  const source = SOURCES.includes(b.source as QuotaSource) ? (b.source as QuotaSource) : undefined;
+  return { label, ...opt("left", left), ...opt("used", n0(b.used)), ...opt("limit", n0(b.limit) || undefined), ...opt("resetAt", n0(b.resetAt) || undefined), ...opt("source", source) };
 }
 
 /**
@@ -360,9 +374,10 @@ export function cleanProviderQuotas(x: unknown): ProviderQuota[] {
       ...opt("lastRateLimitAt", n0(q.lastRateLimitAt) || undefined),
       ...opt("model", model || undefined),
       ...opt("readAt", n0(q.readAt) || undefined),
-      ...opt("offWhy", OFF_WHY.includes(q.offWhy as QuotaOffWhy) ? (q.offWhy as QuotaOffWhy) : undefined),
-      ...opt("movedTo", cleanMoves(q.movedTo)),
-    });
+              ...opt("source", SOURCES.includes(q.source as QuotaSource) ? (q.source as QuotaSource) : undefined),
+              ...opt("offWhy", OFF_WHY.includes(q.offWhy as QuotaOffWhy) ? (q.offWhy as QuotaOffWhy) : undefined),
+              ...opt("movedTo", cleanMoves(q.movedTo)),
+            });
   }
   return out;
 }
