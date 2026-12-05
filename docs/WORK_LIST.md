@@ -918,6 +918,7 @@ Every area below is its own `## Backlog:` section (one line per feature; ✅ = a
 - ✅ AI-based PC Health, screen lens (Ctrl+Alt+L), personal knowledge tools (FUTURE_FEATURES)
 
 ## Backlog: Platform, security and tests
+- ⬜ 🔧 night/platform Security: the older `kesherai://connect?server=` deep link (apps/web main.tsx `appUrlOpen`, apps/android/www/index.html `fromDeepLink`) let any app on the phone switch the app's server (and so send the pairing token to its host). Fix: shared parser `packages/shared/src/server-link.ts` (https, or http only on a private LAN/tailnet address; no userinfo, no look-alike hosts), a confirmation card showing the host before any switch from an intent, QR scan in the app still pairs.
 - ⬜ Publish @kesher/plugin-sdk to npm with a template repository (needs an npm account) waits on an npm account
 - ✅ Plugin store with install from the app (plugin-store.ts, routes/plugins.ts, pages/PluginStore.tsx; phone requests, computer approves); plugin and fork docs (docs/PLUGINS.md, docs/FORKING.md)
 - ⬜ Fully modular parts; no single provider needed; less dependence on Ollama and LM Studio over time not built
