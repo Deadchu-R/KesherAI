@@ -481,7 +481,7 @@ html, body { overflow-x: hidden; }
 .app { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: var(--bar-h) 1fr; grid-template-areas: "bar bar" "side main"; }
 .app > .sidebar { grid-area: side; width: var(--side-w, 264px); }
 .app > .main { grid-area: main; min-width: 0; }
-.appbar { grid-area: bar; height: var(--bar-h); display: flex; position: sticky; top: 0; z-index: 20; background: var(--bg); border-bottom: 1px solid var(--border); }
+.appbar { grid-area: bar; min-height: var(--bar-h); display: flex; position: sticky; top: 0; z-index: 20; background: var(--bg); border-bottom: 1px solid var(--border); padding-top: env(safe-area-inset-top, 0px); }
 .appbar-start { flex: 0 0 264px; display: flex; align-items: center; gap: 2px; padding: 0 8px; background: var(--panel); border-inline-end: 1px solid var(--border); }
 .app.sidebar-hidden .appbar-start { flex-basis: auto; background: transparent; border-inline-end: 0; }
 .app.sidebar-hidden .sidebar { display: none; }
@@ -4717,7 +4717,16 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .tinbox-settings textarea { width: 100%; font-family: ui-monospace, monospace; font-size: 12.5px; }
 .tinbox-settings .locked { opacity: 0.6; }
 /* Task dispatcher (WORK_LIST D5; pages/Dispatcher.tsx, settings/DispatcherCard.tsx). */
-.tinbox-dispatch { gap: 10px; padding: 10px 14px; border: 1px solid var(--border); border-radius: calc(12px * var(--r-scale, 1)); background: var(--panel-2); }
+  .tinbox-dispatch { gap: 10px; padding: 10px 14px; border: 1px solid var(--border); border-radius: calc(12px * var(--r-scale, 1)); background: var(--panel-2); }
+  @media (max-width: 600px) {
+    .tinbox-dispatch { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+    .tinbox-dispatch > label.row { width: 100%; }
+    .tinbox-dispatch > span.grow { width: 100%; flex-basis: auto; }
+    .tinbox-dispatch > button, .tinbox-dispatch > a.chip-text { min-height: 44px; width: 100%; text-align: center; justify-content: center; }
+    .tinbox-paused { flex-direction: column; align-items: stretch; }
+    .tinbox-paused > span.grow { width: 100%; }
+    .tinbox-paused > button { min-height: 44px; width: 100%; }
+  }
 .tinbox-paused { gap: 10px; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); border-radius: calc(12px * var(--r-scale, 1)); background: color-mix(in srgb, var(--warn) 8%, var(--panel)); }
 .tinbox-paused b { color: var(--warn); }
 .tinbox-rank { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-inline-end: 6px; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--border-strong); font-size: 12px; font-weight: 600; vertical-align: middle; }
