@@ -71,9 +71,61 @@ export async function companionRoutes(app: FastifyInstance, root: string, call: 
     return reply.code(r.code).send(r.body);
   });
   /** One command: `{ name, arg? }`; the Companion allows only its own list (open, start, stop, restart, repair, update...). */
-  app.post<{ Body: { name?: unknown; arg?: unknown } | undefined }>("/api/companion/command", async (req, reply) => {
-    const name = typeof req.body?.name === "string" ? req.body.name.slice(0, 20) : "";
-    const r = await forward("/api/companion/command", { method: "POST", body: JSON.stringify({ name, ...(typeof req.body?.arg === "boolean" ? { arg: req.body.arg } : {}) }) });
-    return reply.code(r.code).send(r.body);
-  });
-}
+      app.post<{ Body: { name?: unknown; arg?: unknown } | undefined }>("/api/companion/command", async (req, reply) => {
+        const name = typeof req.body?.name === "string" ? req.body.name.slice(0, 20) : "";
+        const r = await forward("/api/companion/command", { method: "POST", body: JSON.stringify({ name, ...(typeof req.body?.arg === "boolean" ? { arg: req.body.arg } : {}) }) });
+        return reply.code(r.code).send(r.body);
+      });
+      /**
+       * Streams a chat completion through the Companion when KesherAI is closed. The phone and the desktop quick-chat
+       * overlay call this path; the Companion starts KesherAI headless if needed and pipes SSE events back. When KesherAI
+       * is already up, callers should use `/api/chat` directly (this relay is for the closed-app case only).
+       */
+      app.post("/api/companion/chat", async (req, reply) => {
+        const info = await readCompanionInfo(root);
+        if (!info) return reply.code(503).send({ error: "Kesher Companion is not running on this PC. / ה-Companion לא רץ במחשב.", companion: false });
+        reply.hijack();
+        reply.raw.writeHead(200, {
+          "content-type": "text/event-stream; charset=utf-8",
+          "cache-control": "no-cache, no-transform",
+          connection: "keep-alive",
+          "x-accel-buffering": "no",
+        });
+        const ac = new AbortController();
+        reply.raw.on("close", () => {
+          if (!reply.raw.writableFinished) ac.abort();
+        });
+        try {
+          const upstream = await call(`http://127.0.0.1:${info.port}/api/companion/chat`, {
+            method: "POST",
+            headers: { authorization: `Bearer ${info.token}`, "content-type": "application/json" },
+            body: JSON.stringify(req.body ?? {}),
+            signal: ac.signal,
+          });
+          if (!upstream.body) {
+            reply.raw.write(`data: ${JSON.stringify({ type: "error", message: "Kesher Companion did not stream." })}\n\n`);
+            return reply.raw.end();
+          }
+          const reader = upstream.body.getReader();
+           const decoder = new TextDecoder();
+           let buf = "";
+           for (;;) {
+           const chunk = await reader.read().catch(() => ({ done: true, value: undefined as Uint8Array | undefined }));
+           if (chunk.done || !chunk.value) break;
+           buf += decoder.decode(chunk.value, { stream: true });
+           let idx: number;
+           while ((idx = buf.indexOf("\n\n")) !== -1) {
+           const block = buf.slice(0, idx);
+           buf = buf.slice(idx + 2);
+           const lines = block.split("\n").filter((l) => l.startsWith("data:"));
+           for (const l of lines) reply.raw.write(`${l}\n\n`);
+           }
+           }
+        } catch (err) {
+          if (!ac.signal.aborted) reply.raw.write(`data: ${JSON.stringify({ type: "error", message: err instanceof Error ? err.message : String(err) })}\n\n`);
+        } finally {
+          reply.raw.end();
+        }
+        return undefined;
+      });
+    }
