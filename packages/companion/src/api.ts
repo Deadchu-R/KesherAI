@@ -25,7 +25,8 @@ export interface ApiDeps {
   now?: () => number;
 }
 
-const MAX_BODY = 4096;
+/** Big enough for a chat message of 4000 characters (Hebrew letters take 6 bytes each in JSON escapes at worst). */
+const MAX_BODY = 32 * 1024;
 const MAX_WRONG_PER_MINUTE = 10;
 
 /** Compares two secrets in constant time. */

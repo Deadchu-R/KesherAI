@@ -4,7 +4,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Fastify from "fastify";
-import { companionRoutes, readCompanionInfo, readCompanionStatus } from "./companion.js";
+import { commandArg, companionRoutes, readCompanionInfo, readCompanionStatus } from "./companion.js";
 
 const TOKEN = "a".repeat(64);
 
@@ -52,4 +52,13 @@ test("readCompanionStatus sends the key and gives undefined when the Companion i
   assert.equal(auth, `Bearer ${TOKEN}`);
   assert.equal(await readCompanionStatus(root, (async () => new Response("{}", { status: 500 })) as typeof fetch), undefined);
   assert.equal(await readCompanionStatus(root, (async () => { throw new Error("down"); }) as typeof fetch), undefined);
+});
+
+test("commandArg passes a boolean or a small plain object and drops everything else", () => {
+  assert.deepEqual(commandArg(true), { arg: true });
+  assert.deepEqual(commandArg({ text: "hi", folder: "/p" }), { arg: { text: "hi", folder: "/p" } });
+  assert.deepEqual(commandArg("x"), {});
+  assert.deepEqual(commandArg([1]), {});
+  assert.deepEqual(commandArg(null), {});
+  assert.deepEqual(commandArg({ text: "x".repeat(8000) }), {});
 });

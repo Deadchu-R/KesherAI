@@ -1,24 +1,27 @@
 /**
  * Kesher Companion: a tiny program that stays running when KesherAI is closed. It shows a tray icon, watches KesherAI
  * (restarts it after a crash: 3 times an hour at most), and offers start / stop / restart / repair / update through a
- * local API and an MCP endpoint (api.ts, mcp.ts). Stage 2 (chat with Claude Code from the phone) is `chat`, a stub.
+ * local API and an MCP endpoint (api.ts, mcp.ts). Stage 2 (chat with Claude Code from the phone) is chat.ts.
  *
  * It runs on KesherAI's own program file in Node mode (`ELECTRON_RUN_AS_NODE=1 KesherAI.exe companion\main.js`, see
  * kesher-companion.vbs), so there is no second runtime to ship; it uses Node's own modules only.
  */
 import { randomBytes } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import { chmod, readFile, writeFile, mkdir } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createApi } from "./api.js";
+import { ChatService } from "./chat.js";
+import { ClaudeCliRunner, defaultBin, defaultKillTree, defaultSpawn } from "./claude-cli.js";
 import { commandHandler, type CommandDeps } from "./commands.js";
+import { FolderBook, HandoffManager } from "./handoff.js";
 import * as platform from "./platform.js";
 import { startTray } from "./tray.js";
 import type { CommandResult, CompanionStatus, Say, UpdatePhase } from "./types.js";
 import { companionFilesChanged, updateKesher } from "./updater.js";
 import { Watchdog } from "./watchdog.js";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 /** The folder KesherAI's installer calls `resources` (the Companion sits in `resources/companion`). */
@@ -110,7 +113,16 @@ async function main(): Promise<void> {
       updateKesher({
         repo: REPO,
         tmp: tmpdir(),
+  // Stage 2: chat with Claude Code through the official CLI (claude-cli.ts), a short handoff and approved folders (handoff.ts).
+  const chat = new ChatService({
+    runner: new ClaudeCliRunner({ spawn: defaultSpawn, killTree: defaultKillTree, bin: process.env.KESHER_CLAUDE_BIN ?? defaultBin() }),
+    handoff: new HandoffManager(join(root, "companion-handoff.json")),
+    folders: new FolderBook(join(root, "companion-folders.json"), async (p) => statSync(p, { throwIfNoEntry: false })?.isDirectory() === true, homedir()),
+    notify: (s) => tray?.balloon("Kesher Companion", `${s.he}\n${s.en}`),
+  });
+
         currentVersion: async () => (await readStatus()).app.version ?? version,
+    chat: (name, arg) => chat.handle(name, arg),
         fetch,
         free: platform.freeBytes,
         stopApp: () => platform.stopApp(isUp),

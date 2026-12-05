@@ -62,6 +62,22 @@ export async function readCompanionStatus(root: string, call: typeof fetch = fet
   }
 }
 
+/** The largest argument passed on (the chat's message is up to 4000 characters; the Companion reads 8 KB at most). */
+const MAX_ARG_JSON = 7000;
+
+/**
+ * The part of a command's argument that is passed on: a true/false (autostart) or a small plain object (the chat's
+ * message, folders and approvals). Anything else is dropped; the Companion checks the fields itself.
+ *
+ * @param arg - What the page sent.
+ * @returns `{ arg }` to spread into the body, or nothing.
+ */
+export function commandArg(arg: unknown): { arg?: boolean | Record<string, unknown> } {
+  if (typeof arg === "boolean") return { arg };
+  if (typeof arg !== "object" || arg === null || Array.isArray(arg)) return {};
+  return JSON.stringify(arg).length <= MAX_ARG_JSON ? { arg: arg as Record<string, unknown> } : {};
+}
+
 /**
  * Passes the phone's (and the page's) calls on to Kesher Companion, so "open / update / repair KesherAI" and the
  * Companion's status work through the same relay as everything else while KesherAI is up. (When KesherAI is down the
@@ -91,7 +107,7 @@ export async function companionRoutes(app: FastifyInstance, root: string, call: 
   /** One command: `{ name, arg? }`; the Companion allows only its own list (open, start, stop, restart, repair, update...). */
   app.post<{ Body: { name?: unknown; arg?: unknown } | undefined }>("/api/companion/command", async (req, reply) => {
     const name = typeof req.body?.name === "string" ? req.body.name.slice(0, 20) : "";
-    const r = await forward("/api/companion/command", { method: "POST", body: JSON.stringify({ name, ...(typeof req.body?.arg === "boolean" ? { arg: req.body.arg } : {}) }) });
+    const r = await forward("/api/companion/command", { method: "POST", body: JSON.stringify({ name, ...commandArg(req.body?.arg) }) });
     return reply.code(r.code).send(r.body);
   });
 }

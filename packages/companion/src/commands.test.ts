@@ -27,6 +27,7 @@ function setup(running: boolean, answering = running) {
     stopApp: async () => void calls.push("stop"),
     updateApp: async (): Promise<CommandResult> => (calls.push("update"), { ok: true, say: { en: "u", he: "u" } }),
     setAutostart: async (on) => void calls.push(`autostart:${on}`),
+    chat: async (name, arg) => (calls.push(`chat:${name}:${JSON.stringify(arg)}`), { ok: true, say: { en: "c", he: "c" } }),
   };
   return { calls, watchdog, run: commandHandler(deps) };
 }
@@ -89,10 +90,11 @@ test("autostart needs a true or false", async () => {
   assert.deepEqual(calls, ["autostart:true"]);
 });
 
-test("chat is a stub for stage 2", async () => {
-  const r = await setup(false).run("chat");
-  assert.equal(r.ok, false);
-  assert.match(r.say.en, /stage 2/);
+test("chat commands go to the chat, never wait for another command and carry their argument", async () => {
+  const { run, calls } = setup(false);
+  assert.equal((await run("chat", { text: "hi" })).ok, true);
+  assert.equal((await run("chat-state")).ok, true);
+  assert.deepEqual(calls, ['chat:chat:{"text":"hi"}', "chat:chat-state:undefined"]);
 });
 
 test("a second command while one runs is told to wait", async () => {

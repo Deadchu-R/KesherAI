@@ -37,9 +37,44 @@ export interface CommandResult {
   ok: boolean;
   say: Say;
   status?: CompanionStatus;
+  /** The chat's state (the chat commands answer with it; see chat.ts). */
+  chat?: ChatState;
+}
+
+/** A progress line of the running chat: a tool Claude is using, or text it said. */
+export interface ChatProgress {
+  kind: "tool" | "text";
+  text: string;
+}
+
+/** An action Claude wants that needs the user's yes (shown as an Approve/Deny card on the phone). */
+export interface ChatPending {
+  id: string;
+  tool: string;
+  /** What it wants to do (the command or the file), short. */
+  summary: string;
+  /** `high`: a shell command or an unknown tool, so the phone must pick the number shown on the PC. */
+  risk: "medium" | "high";
+  /** For `high` only: three numbers to pick from; the right one is shown on the PC (tray notice), not here. */
+  choices?: number[];
+}
+
+/** What the phone shows for the chat with Claude Code. */
+export interface ChatState {
+  /** Whether a message is being worked on now. */
+  busy: boolean;
+  /** The folders the user approved. */
+  folders: string[];
+  /** The folder of the current or last message. */
+  folder?: string;
+  progress: ChatProgress[];
+  /** Claude's last answer. */
+  reply?: string;
+  error?: Say;
+  pending?: ChatPending;
 }
 
 /** The commands that may be called from outside (tray, phone, Claude). Anything else is refused. */
-export const COMMANDS = ["status", "open", "start", "stop", "restart", "repair", "update", "autostart", "chat"] as const;
+export const COMMANDS = ["status", "open", "start", "stop", "restart", "repair", "update", "autostart", "chat", "chat-state", "chat-approve", "chat-stop", "folders"] as const;
 /** One of {@link COMMANDS}. */
 export type CommandName = (typeof COMMANDS)[number];

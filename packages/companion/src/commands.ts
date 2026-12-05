@@ -24,7 +24,15 @@ export interface CommandDeps {
   updateApp: () => Promise<CommandResult>;
   /** Turns "start with Windows" on or off. */
   setAutostart: (on: boolean) => Promise<void>;
+  /** The chat with Claude Code (chat.ts `ChatService.handle`): its commands never wait for the others. */
+  chat: (name: ChatCommandName, arg: unknown) => Promise<CommandResult>;
 }
+
+/** The commands that belong to the chat (stage 2). */
+export const CHAT_COMMANDS = ["chat", "chat-state", "chat-approve", "chat-stop", "folders"] as const;
+/** One of {@link CHAT_COMMANDS}. */
+export type ChatCommandName = (typeof CHAT_COMMANDS)[number];
+const isChatCommand = (n: CommandName): n is ChatCommandName => (CHAT_COMMANDS as readonly string[]).includes(n);
 
 const say = (en: string, he: string): Say => ({ en, he });
 
@@ -46,6 +54,8 @@ export function commandHandler(d: CommandDeps): (name: unknown, arg?: unknown) =
     if (!isCommand(name)) return { ok: false, say: say("Unknown command.", "פקודה לא מוכרת.") };
     // Reading the status never conflicts with a running command.
     if (name === "status") return { ok: true, say: say("Status read.", "המצב נקרא."), status: await d.status() };
+    // The chat answers at once (it works in the background) and is never blocked by an update or a restart.
+    if (isChatCommand(name)) return d.chat(name, arg).catch((err: Error) => ({ ok: false, say: say(`Failed: ${err.message}`, `נכשל: ${err.message}`) }));
     if (running) return { ok: false, say: say("Another command is still running; try again in a moment.", "פקודה אחרת עדיין רצה; נסו שוב בעוד רגע.") };
     running = true;
     try {
@@ -59,7 +69,7 @@ export function commandHandler(d: CommandDeps): (name: unknown, arg?: unknown) =
   };
 }
 
-async function run(d: CommandDeps, name: Exclude<CommandName, "status">, arg: unknown): Promise<CommandResult> {
+async function run(d: CommandDeps, name: Exclude<CommandName, "status" | ChatCommandName>, arg: unknown): Promise<CommandResult> {
   const before = await d.status();
   switch (name) {
     case "open":
@@ -101,8 +111,5 @@ async function run(d: CommandDeps, name: Exclude<CommandName, "status">, arg: un
       await d.setAutostart(arg);
       return { ok: true, say: arg ? say("The Companion will start with Windows.", "ה-Companion יופעל עם Windows.") : say("The Companion will not start with Windows.", "ה-Companion לא יופעל עם Windows.") };
     }
-    case "chat":
-      // Stage 2 (chat with Claude Code from the phone, even when KesherAI is closed): not built yet.
-      return { ok: false, say: say("Chat with Claude Code is not built yet (Companion stage 2).", "צ'אט עם Claude Code עוד לא נבנה (שלב 2 של ה-Companion).") };
   }
 }

@@ -3,6 +3,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { closePanel, openSurface } from "../ArtifactPanel";
+import { CompanionChat } from "./CompanionChat";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -165,8 +166,8 @@ function CompanionBody() {
           <li>{L("פתח · הפעל מחדש · סגור · תקן · התקן עדכון", "Open · Restart · Stop · Repair · Install update")}</li>
           <li>{L("מצב מלא (חלון), התחל עם Windows, סגור את ה-Companion", "Full status (window), Start with Windows, Quit Companion")}</li>
         </ul>
-        <span className="muted small">{L("צ'אט עם Claude Code דרך ה-Companion יגיע בשלב 2.", "Chat with Claude Code through the Companion comes in stage 2.")}</span>
       </section>
     </>
   );
+      {!gone && <CompanionChat />}
 }
