@@ -3,6 +3,7 @@ import type { KesherServices } from "../services.js";
 import { isLocalRequest, pairedDeviceIdOf, pairedDeviceOf } from "../auth.js";
 import { Notifier } from "../notify.js";
 import { checkEndpoint } from "../phone-push.js";
+import { buildAwayDigest } from "../services/whileYouWereAway.js";
 
 /**
  * Notification settings and a test: on this computer, and from a paired
@@ -109,8 +110,17 @@ export async function notificationRoutes(app: FastifyInstance, s: KesherServices
     return s.phonePush.status(device(req)!.id);
   });
   app.delete("/api/phone-push/endpoint", { preHandler: deviceOnly }, async (req) => {
-    delete device(req)!.push;
-    await s.saveConfig();
-    return s.phonePush.status(device(req)!.id);
-  });
-}
+        delete device(req)!.push;
+        await s.saveConfig();
+        return s.phonePush.status(device(req)!.id);
+      });
+
+      /**
+       * "While You Were Away" digest: agent completions, failures and approvals since `since` (ms epoch, default 1 hour ago).
+       * Used by the home-screen card and the phone app to show what happened while the user was away.
+       */
+       app.get<{ Querystring: { since?: string } }>("/api/notifications/digest", async (req) => {
+       const since = req.query?.since ? Number(req.query.since) : undefined;
+       return buildAwayDigest(s.notifier.sent, since);
+       });
+       }
