@@ -636,7 +636,7 @@ function QueueRow({ t, run, state, act, busy, onAssigned, busyRun, clearBusy }: 
         <RunWidget run={run} />
       </div>
       <span><span className={`tinbox-ex ${ex.cls}`}>{ex.text}{t.executor === "auto" && <span className="tinbox-auto" title={L("המתזמן בחר", "Picked by the dispatcher")}>{L("אוטו", "auto")}</span>}</span>{modelProp(t, state).model ? <ModelPick id={t.id} label={t.model ?? null} model={modelProp(t, state).model!} onDone={onAssigned} /> : modelLine(t) && <span className="small muted tinbox-model" dir="ltr" title={t.modelFallback}>{modelLine(t)}</span>}</span>
-      <span><span className={`tinbox-st ${st.cls}`}>{st.text}</span></span>
+      <button type="button" className={`pill tinbox-st ${st.cls}`} onClick={open} title={L("פתח הרצה", "Open run")} dir="auto">{st.text}</button>
       <span className="tinbox-branch small muted" dir="ltr" title={t.branch}>{t.branch}</span>
       <span className="row tinbox-actions">
         {(t.status === "running" || t.status === "needs-approval") && t.runBy !== "gemini" && <button type="button" className="danger" disabled={busy} onClick={() => void act(`/api/task-inbox/tasks/${t.id}/stop`)}>■ {L("עצור", "Stop")}</button>}
