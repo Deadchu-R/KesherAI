@@ -26,6 +26,54 @@ export const GEMINI_BATCH = {
 /** The connector tools each kind goes back through. */
 export const BATCH_SUBMIT_TOOL: Record<BatchKind, string> = { design: "kesher_submit_design", research: "kesher_submit_research", deep: "kesher_submit_research", code: "kesher_submit_code" };
 
+/** The limits of what goes to Gemini (the owner's own caps, raised in the card or in Settings). */
+export interface GeminiBatchLimits {
+  /** The most items in progress at Gemini at once (sent, answer not back yet). */
+  maxInFlight: number;
+  /** The most items in one copy. */
+  perCopy: number;
+}
+
+/** The defaults and the allowed range of {@link GeminiBatchLimits}. */
+export const GEMINI_BATCH_LIMITS = { defaults: { maxInFlight: 10, perCopy: GEMINI_BATCH.maxItems } as GeminiBatchLimits, maxInFlight: { min: 1, max: 100 }, perCopy: { min: 1, max: 8 } } as const;
+
+/**
+ * Checks limits from untrusted input (the settings route): whole numbers inside the range, the rest keeps `base`.
+ *
+ * @param x - The parsed JSON.
+ * @param base - The current limits.
+ * @returns The limits.
+ */
+export function cleanBatchLimits(x: unknown, base: GeminiBatchLimits = GEMINI_BATCH_LIMITS.defaults): GeminiBatchLimits {
+  const o = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+  const pick = (v: unknown, r: { min: number; max: number }, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.max(r.min, Math.min(r.max, Math.floor(v))) : d);
+  return { maxInFlight: pick(o.maxInFlight, GEMINI_BATCH_LIMITS.maxInFlight, base.maxInFlight), perCopy: pick(o.perCopy, GEMINI_BATCH_LIMITS.perCopy, base.perCopy) };
+}
+
+/**
+ * How many items may still be sent now, and which of the wanted ones fit.
+ *
+ * @param keys - The wanted item keys, in order.
+ * @param rows - The list.
+ * @param max - The in-flight cap.
+ * @returns The free slots, the keys that fit (items already in progress cost nothing) and how many were left out.
+ */
+export function fitSlots(keys: readonly string[], rows: readonly GeminiBatchRow[], max: number): { free: number; fit: string[]; over: number } {
+  const used = rows.filter((r) => r.state === "sent").length;
+  const sent = new Set(rows.filter((r) => r.state === "sent").map((r) => r.key));
+  const free = Math.max(0, max - used);
+  const fit: string[] = [];
+  let left = free;
+  for (const k of keys) {
+    if (sent.has(k)) fit.push(k);
+    else if (left > 0) {
+      fit.push(k);
+      left--;
+    }
+  }
+  return { free, fit, over: keys.length - fit.length };
+}
+
 /** The pseudo category of designs sent back with a note. */
 export const REVISION_CATEGORY = "rev";
 
@@ -39,9 +87,10 @@ export interface GeminiBatchRow {
   title: string;
   /** A task category id, {@link REVISION_CATEGORY}, or "" when the task has none. */
   category: string;
-  /** "waiting": never copied; "asked": copied before (ISO time in `askedAt`). */
-  state: "waiting" | "asked";
-  askedAt?: string;
+  /** The one state model: "waiting" (not sent) → "sent" (in progress at Gemini, since `sentAt`) → done or returned; an item whose answer arrives leaves the list by itself. */
+  state: "waiting" | "sent";
+  /** When it was copied / sent (ISO time), while it is "sent". */
+  sentAt?: string;
   /** True when the prompt holds something private: it is never copied. */
   held?: boolean;
   /** The prompt's size in characters. */
@@ -110,7 +159,7 @@ export function batchKindName(k: BatchKind, he: boolean): string {
 
 /**
  * The rows a bulk copy takes. Held rows are never taken. Ticked keys win and keep the list's order; otherwise the kinds
- * filter applies, then "waiting" takes the rows never copied, "category" those of one category and "all" every row.
+ * filter applies, then "category" takes those of one category and "all" / "waiting" every item not sent yet.
  *
  * @param rows - The list, in queue order.
  * @param sel - What the owner chose.
@@ -121,8 +170,8 @@ export function selectBatchRows(rows: readonly GeminiBatchRow[], sel: BatchSelec
     const want = new Set(sel.ids);
     return ok.filter((r) => want.has(r.key));
   }
-  const kinds = sel.kinds?.length ? ok.filter((r) => sel.kinds!.includes(r.kind)) : ok;
-  if (sel.scope === "waiting") return kinds.filter((r) => r.state === "waiting");
+  // Without explicit keys only items that are not sent yet are taken: what is in progress at Gemini is never asked twice.
+  const kinds = (sel.kinds?.length ? ok.filter((r) => sel.kinds!.includes(r.kind)) : ok).filter((r) => r.state === "waiting");
   if (sel.scope === "category") return kinds.filter((r) => r.category === (sel.category ?? ""));
   return kinds;
 }

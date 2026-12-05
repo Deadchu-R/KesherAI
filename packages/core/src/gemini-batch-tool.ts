@@ -17,15 +17,15 @@ export const GEMINI_BATCH_KIND = "gemini-batch";
  * @param l - What {@link GeminiBatches.list} returned.
  */
 export function geminiBatchText(l: GeminiBatchList): string {
-  if (!l.rows.length) return "Nothing waits for Gemini.";
+  if (!l.rows.length) return `Nothing waits for Gemini (${l.used} of ${l.limits.maxInFlight} slots used).`;
   const waiting = l.rows.filter((r) => r.state === "waiting" && !r.held).length;
-  const asked = l.rows.filter((r) => r.state === "asked").length;
+  const inProgress = l.rows.filter((r) => r.state === "sent").length;
   const held = l.rows.filter((r) => r.held).length;
   return [
-    `${l.rows.length} task(s) can go to Gemini: ${waiting} waiting, ${asked} already copied${held ? `, ${held} held back (private text)` : ""}.`,
+    `${l.rows.length} task(s) for Gemini: ${waiting} waiting, ${inProgress} in progress at Gemini (${l.used} of ${l.limits.maxInFlight} slots used)${held ? `, ${held} held back (private text)` : ""}.`,
     `By kind: ${Object.entries(l.kinds).map(([k, n]) => `${k} ${n}`).join(", ")}.`,
     `By category: ${l.categories.map((c) => `${batchCategoryName(c.id, false)} ${c.count}`).join(", ")}.`,
-    "The card has the buttons: select all, per kind, per category or only the waiting, then Copy many for Gemini (split into copies when long).",
+    "The card has the buttons: select (waiting items only, within the free slots), then Copy many for Gemini; items in progress have Mark done, Return to waiting and Copy again (split into copies when long).",
   ].join("\n");
 }
 

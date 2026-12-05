@@ -2435,13 +2435,14 @@ export class GeminiReader {
    * Deep Research, with the context and the output rule that go once per copy. Deep prompts are the standalone ones
    * ({@link buildDeepPrompt}); the same text the Research tab copies for one prompt.
    */
-  async batchSource(): Promise<{ items: Array<{ id: number; title: string; topic: string; category: string; deep: boolean; prompt: string }>; context: string; rule: string }> {
+  async batchSource(): Promise<{ items: Array<{ id: number; title: string; topic: string; category: string; deep: boolean; prompt: string; sentAt?: number }>; context: string; rule: string }> {
     await this.load();
     const chats = await this.chatRecords();
     const rule = await this.outputRule();
     const items = Object.values(this.saved.requests)
-      .filter((r) => r.kind === "research" && this.statusOf(r, chats) === "not-sent")
-      .map((r) => ({ id: r.id, title: r.title, topic: r.topic, category: categoryOfRequest(r), deep: !!r.deep, prompt: r.deep ? buildDeepPrompt({ id: r.id, title: r.title, topic: r.topic, context: KESHER_CONTEXT, rule }) : `Research topic: ${r.topic}` }));
+      // Not sent, or sent and not answered yet (an answered or scheduled one is not offered).
+      .filter((r) => r.kind === "research" && ["not-sent", "sent"].includes(this.statusOf(r, chats)))
+      .map((r) => ({ id: r.id, title: r.title, topic: r.topic, category: categoryOfRequest(r), deep: !!r.deep, ...(r.batchAt ? { sentAt: r.batchAt } : {}), prompt: r.deep ? buildDeepPrompt({ id: r.id, title: r.title, topic: r.topic, context: KESHER_CONTEXT, rule }) : `Research topic: ${r.topic}` }));
     return { items, context: KESHER_CONTEXT, rule };
   }
 
@@ -2463,6 +2464,30 @@ export class GeminiReader {
       }
     }
     if (n) await this.save();
+    return n;
+  }
+
+  /**
+   * Puts research prompts back to "not sent" (a batch item returned to waiting): clears the sent mark. A prompt that is done
+   * or sits in a standing chat's schedule is left as it is.
+   *
+   * @param ids - The prompt numbers.
+   * @returns How many were put back.
+   */
+  async unmarkBatchSent(ids: readonly number[]): Promise<number> {
+    await this.load();
+    let n = 0;
+    for (const id of ids) {
+      const r = this.saved.requests[String(id)];
+      if (r && r.kind === "research" && r.status !== "done" && r.batchAt) {
+        delete r.batchAt;
+        n++;
+      }
+    }
+    if (n) {
+      await this.save();
+      this.d.agentsChanged?.();
+    }
     return n;
   }
 

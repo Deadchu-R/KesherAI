@@ -3,7 +3,7 @@
  * phone; server: packages/core gemini-batch.ts): which rows a quick button ticks, the one selection shared by every tab, and
  * the words of the copy buttons. Pure, so it is tested without the page.
  */
-import { selectBatchRows, type BatchKind, type GeminiBatchRow, type BatchScope } from "@kesher/shared";
+import { fitSlots, selectBatchRows, type BatchKind, type GeminiBatchRow, type BatchScope } from "@kesher/shared";
 
 /** The quick buttons that tick many rows at once. */
 export type QuickPick = { scope: Exclude<BatchScope, "category"> } | { scope: "category"; category: string };
@@ -28,6 +28,30 @@ export function quickPickKeys(rows: readonly GeminiBatchRow[], pick: QuickPick, 
 export function liveTicked(rows: readonly GeminiBatchRow[], ticked: readonly string[]): string[] {
   const t = new Set(ticked);
   return rows.filter((r) => t.has(r.key) && !r.held).map((r) => r.key);
+}
+
+/**
+ * What a "Select all"-style button may tick: the wanted keys cut to the free slots at Gemini (items already in progress cost
+ * none), and how many were left out so the page can say so.
+ *
+ * @param keys - The keys the button would tick.
+ * @param rows - The list.
+ * @param max - The owner's in-flight limit.
+ */
+export function ticksWithinLimit(keys: readonly string[], rows: readonly GeminiBatchRow[], max: number): { keys: string[]; over: number; free: number } {
+  const r = fitSlots(keys, rows, max);
+  return { keys: r.fit, over: r.over, free: r.free };
+}
+
+/**
+ * The slots line: "3 of 10 slots used".
+ *
+ * @param used - Items in progress at Gemini.
+ * @param max - The limit.
+ * @param he - True for Hebrew.
+ */
+export function slotsLabel(used: number, max: number, he: boolean): string {
+  return he ? `${used} מתוך ${max} מקומות תפוסים` : `${used} of ${max} slots used`;
 }
 
 /**

@@ -119,9 +119,11 @@ The design half of the research agents (shared `design-agents.ts`, core `design-
   `kesher_submit_design`, or the `KESHER-DESIGN-ID:` chat format; research: `kesher_submit_research` via `submitEnding`; code:
   `kesher_submit_code`, one diff per task). The prompts are the single-task ones (design-queue, the reader's research prompts and
   `buildDeepPrompt`, chat-code). Long batches split into copies ("Copy 1 of 3", at most 4 items / 26k characters each); a copy
-  that reached the clipboard marks its items "copied" (`gemini-batch-asked.json`; research is marked sent in the reader, so it
-  leaves the waiting list). Private text is held back (the outbox scan). Routes `GET/POST /api/gemini-batch`,
-  `POST /api/gemini-batch/asked`; chat tool `gemini_batch_status` (card `gemini-batch`); connector tools `kesher_batch_items`
+  that reached the clipboard moves its items to "In progress at Gemini" (one state model for every kind: waiting → sent → done
+  or returned; `gemini-batch-asked.json` holds the marks and the limits; research is also marked sent in the reader; an item whose
+  answer arrives leaves the section by itself). The owner's limits (default 10 items at Gemini at once, 4 per copy; Settings ›
+  research card or the card itself) block "Select all" beyond the free slots; the section has Mark done, Return to waiting, Copy again. Private text is held back (the outbox scan). Routes `GET/POST /api/gemini-batch`,
+  `POST /api/gemini-batch/state` (`sent` / `waiting` / `done`), `GET/PUT /api/gemini-batch/limits`; chat tool `gemini_batch_status` (card `gemini-batch`); connector tools `kesher_batch_items`
   (list, keys `<kind>:<id>`) and `kesher_batch_plan` (counts per kind and copies; the prompt text stays on the PC, it is too long
   for the sealed line).
 

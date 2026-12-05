@@ -186,7 +186,7 @@ export class ConnectorDesk {
         const all = (await this.deps.geminiBatch.list()).rows;
         const byKind = q.kinds?.length ? all.filter((r) => q.kinds!.includes(r.kind)) : all;
         const rows = q.ids?.length ? all.filter((r) => q.ids!.includes(r.key)) : q.scope === "waiting" ? byKind.filter((r) => r.state === "waiting") : q.scope === "category" ? byKind.filter((r) => r.category === (q.category ?? "")) : byKind;
-        // A row: its id, the kind as "executor", "waiting" / "asked", and the key (`<kind>:<id>`, what `ids` takes) with the title; never the brief's text.
+        // A row: its id, the kind as "executor", "waiting" / "sent", and the key (`<kind>:<id>`, what `ids` takes) with the title; never the brief's text.
         return { ok: true, tasks: rows.slice(0, CONNECTOR_LIMITS.tasks).map((r) => ({ taskId: r.id, title: `${r.key}  ${r.title}${r.category ? ` [${r.category}]` : ""}${r.held ? " (held: private text)" : ""}`, state: r.state, executor: r.kind })) };
       }
       case "batch-plan": {

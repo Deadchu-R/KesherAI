@@ -3,7 +3,7 @@
  * mark that a copy was copied. Plain API calls, never chat messages (the page, the chat card and the phone use the same).
  */
 import type { FastifyInstance } from "fastify";
-import { parseBatchRequest } from "@kesher/shared";
+import { BATCH_KEY, parseBatchRequest } from "@kesher/shared";
 import type { GeminiBatches } from "../gemini-batch.js";
 
 /**
@@ -21,9 +21,15 @@ export async function geminiBatchRoutes(app: FastifyInstance, batches: GeminiBat
       return reply.code(400).send({ error: (e as Error).message });
     }
   });
-  app.post<{ Body: { ids?: unknown } | null }>("/api/gemini-batch/asked", async (req, reply) => {
+  // The one state model: "sent" (a copy reached the clipboard), "waiting" (returned) or "done" (hidden until the answer arrives).
+  app.post<{ Body: { ids?: unknown; action?: unknown } | null }>("/api/gemini-batch/state", async (req, reply) => {
     const ids = req.body?.ids;
-    if (!Array.isArray(ids) || ids.length > 200 || ids.some((i) => typeof i !== "string")) return reply.code(400).send({ error: "ids must be a list of item keys (<kind>:<id>)." });
-    return { marked: await batches.markAsked(ids as string[]) };
+    const action = req.body?.action;
+    if (!Array.isArray(ids) || ids.length > 200 || ids.some((i) => typeof i !== "string" || !BATCH_KEY.test(i))) return reply.code(400).send({ error: "ids must be a list of item keys (<kind>:<id>)." });
+    if (action !== "sent" && action !== "waiting" && action !== "done") return reply.code(400).send({ error: "action must be sent, waiting or done." });
+    return { changed: await batches.setState(ids as string[], action) };
   });
+  // The owner's limits (items in progress at Gemini at once, items per copy): raised in the card or in Settings.
+  app.get("/api/gemini-batch/limits", async () => batches.limits());
+  app.put<{ Body: unknown }>("/api/gemini-batch/limits", async (req) => batches.setLimits(req.body));
 }

@@ -31,9 +31,9 @@
       "id": "t-tasks",
       "title": "תיבת המשימות",
       "category": "0a",
-      "state": "asked",
+      "state": "sent",
       "chars": 2040,
-      "askedAt": {
+      "sentAt": {
        "$ago": "2h"
       }
      },
@@ -43,8 +43,11 @@
       "id": "12",
       "title": "השוואת מתחרים לעורך תמונות",
       "category": "8",
-      "state": "waiting",
-      "chars": 2160
+      "state": "sent",
+      "chars": 2160,
+      "sentAt": {
+       "$ago": "40m"
+      }
      },
      {
       "key": "research:14",
@@ -89,24 +92,25 @@
       "count": 3
      },
      {
-      "id": "0a",
-      "count": 1
+      "id": "10",
+      "count": 2
      },
      {
       "id": "8",
-      "count": 2
-     },
-     {
-      "id": "10",
-      "count": 2
+      "count": 1
      }
     ],
     "kinds": {
-     "design": 3,
-     "research": 2,
+     "design": 2,
+     "research": 1,
      "deep": 1,
      "code": 2
-    }
+    },
+    "limits": {
+     "maxInFlight": 10,
+     "perCopy": 4
+    },
+    "used": 2
    }
   },
   {
@@ -144,17 +148,25 @@
    }
   },
   {
-   "url": "**/api/gemini-batch/asked",
+   "url": "**/api/gemini-batch/state",
    "method": "POST",
    "json": {
-    "marked": 4
+    "changed": 4
+   }
+  },
+  {
+   "url": "**/api/gemini-batch/limits",
+   "method": "GET",
+   "json": {
+    "maxInFlight": 10,
+    "perCopy": 4
    }
   }
  ],
  "boards": [
   {
    "id": "TaskInboxGeminiBatch",
-   "title": "משימות › העתקה מרוכזת ל-Gemini: בחירה אחת על פני עיצוב, מחקר, מחקר מעמיק וקוד Gemini (סוג, קטגוריה, רק הממתינים), הנחיה אחת מחולקת להעתקות (העתקה 1 מתוך 2)",
+   "title": "משימות › העתקה מרוכזת ל-Gemini: בחירה אחת על פני כל הסוגים עם מגבלה (X מתוך N מקומות), ממתינות בנפרד מ\"בתהליך ב-Gemini\" (זמן שליחה, סמן כהושלם / החזר להמתנה / העתק שוב), הנחיה מחולקת להעתקות",
    "route": "#/task-inbox?design",
    "height": {
     "desktop": 1500,

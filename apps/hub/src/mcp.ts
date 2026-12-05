@@ -150,7 +150,7 @@ export const MCP_TOOLS = [
   {
     name: "kesher_batch_items",
     title: "Items for Gemini",
-    description: "Lists what can go to Gemini in one \"Copy many\" batch (Tasks): design tasks, research, Deep Research and Gemini code tasks: key (<kind>:<id>), title, category and whether the owner already copied it (waiting / asked). Pick by kinds, scope (all, waiting, category) or keys. Never returns the briefs.",
+    description: "Lists what can go to Gemini in one \"Copy many\" batch (Tasks): design tasks, research, Deep Research and Gemini code tasks: key (<kind>:<id>), title, category and whether the owner already copied it (waiting / sent). Pick by kinds, scope (all, waiting, category) or keys. Never returns the briefs.",
     inputSchema: { ...BATCH_SELECT, properties: { ...BATCH_SELECT.properties, device: DEVICE_ARG } },
     annotations: READ_ONLY,
   },

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildGeminiBatches, codeBatchEnding, designBatchEnding, GEMINI_BATCH, batchHeading, parseBatchRequest, selectBatchRows, type GeminiBatchItem, type GeminiBatchKindText, type GeminiBatchRow } from "./gemini-batch.js";
+import { buildGeminiBatches, cleanBatchLimits, fitSlots, codeBatchEnding, designBatchEnding, GEMINI_BATCH, batchHeading, parseBatchRequest, selectBatchRows, type GeminiBatchItem, type GeminiBatchKindText, type GeminiBatchRow } from "./gemini-batch.js";
 
 const item = (kind: GeminiBatchItem["kind"], id: string, size = 200): GeminiBatchItem => ({ kind, id, title: kind === "design" ? `KesherAI-D#${id} מסך ${id}` : kind === "code" ? `KesherAI-C#${id} task ${id}` : `KesherAI#${id} topic ${id}`, prompt: `Brief ${id}: ${"x".repeat(size)}` });
 const row = (kind: GeminiBatchRow["kind"], id: string, over: Partial<GeminiBatchRow> = {}): GeminiBatchRow => ({ key: `${kind}:${id}`, kind, id, title: id, category: "3", state: "waiting", chars: 100, ...over });
@@ -13,11 +13,12 @@ const KINDS: Partial<Record<GeminiBatchItem["kind"], GeminiBatchKindText>> = {
 const count = (t: string, s: string) => t.split(s).length - 1;
 
 test("select: keys win and keep list order; kinds, waiting, category, all; held never", () => {
-  const rows = [row("design", "a"), row("research", "7", { state: "asked" }), row("code", "c", { category: "0a" }), row("deep", "9", { held: true })];
-  assert.deepEqual(selectBatchRows(rows, { scope: "all" }).map((r) => r.key), ["design:a", "research:7", "code:c"]);
+  const rows = [row("design", "a"), row("research", "7", { state: "sent" }), row("code", "c", { category: "0a" }), row("deep", "9", { held: true })];
+  assert.deepEqual(selectBatchRows(rows, { scope: "all" }).map((r) => r.key), ["design:a", "code:c"], "in progress is never taken again without its key");
   assert.deepEqual(selectBatchRows(rows, { scope: "waiting" }).map((r) => r.key), ["design:a", "code:c"]);
   assert.deepEqual(selectBatchRows(rows, { scope: "category", category: "0a" }).map((r) => r.key), ["code:c"]);
-  assert.deepEqual(selectBatchRows(rows, { kinds: ["research", "code"] }).map((r) => r.key), ["research:7", "code:c"]);
+  assert.deepEqual(selectBatchRows(rows, { kinds: ["research", "code"] }).map((r) => r.key), ["code:c"]);
+  assert.deepEqual(selectBatchRows(rows, { ids: ["research:7"] }).map((r) => r.key), ["research:7"], "copy again by key");
   assert.deepEqual(selectBatchRows(rows, { ids: ["code:c", "design:a", "deep:9"], scope: "waiting" }).map((r) => r.key), ["design:a", "code:c"]);
   assert.deepEqual(selectBatchRows([row("design", "7"), row("research", "7")], { ids: ["research:7"] }).map((r) => r.key), ["research:7"], "same id, other kind");
 });
@@ -91,4 +92,14 @@ test("request: kinds, scope, category, keys and limits are checked", () => {
   assert.deepEqual(parseBatchRequest({ ids: ["design:a", "design:a", "deep:9"] }), { ok: true, sel: { ids: ["design:a", "deep:9"] } });
   for (const bad of [{ scope: "none" }, { scope: "category" }, { ids: ["a"] }, { ids: ["../x"] }, { ids: "a" }, { kinds: ["video"] }]) assert.equal(parseBatchRequest(bad).ok, false, JSON.stringify(bad));
   assert.deepEqual(parseBatchRequest(null), { ok: true, sel: {} });
+});
+
+test("limits: clamped to the range, partial patches keep the rest; slots: items in progress cost none", () => {
+  assert.deepEqual(cleanBatchLimits(undefined), { maxInFlight: 10, perCopy: 4 });
+  assert.deepEqual(cleanBatchLimits({ maxInFlight: 500, perCopy: 0 }), { maxInFlight: 100, perCopy: 1 });
+  assert.deepEqual(cleanBatchLimits({ maxInFlight: 12.9 }, { maxInFlight: 3, perCopy: 6 }), { maxInFlight: 12, perCopy: 6 });
+  assert.deepEqual(cleanBatchLimits({ maxInFlight: "x" }, { maxInFlight: 3, perCopy: 6 }), { maxInFlight: 3, perCopy: 6 });
+  const rows = [row("design", "a", { state: "sent" }), row("design", "b"), row("design", "c"), row("code", "d")];
+  assert.deepEqual(fitSlots(["design:b", "design:c", "code:d"], rows, 3), { free: 2, fit: ["design:b", "design:c"], over: 1 });
+  assert.deepEqual(fitSlots(["design:a", "design:b"], rows, 1), { free: 0, fit: ["design:a"], over: 1 });
 });

@@ -249,16 +249,16 @@ test("connector desk: kesher_add_code adds one checked code task and says if the
 
 test("connector desk: batch-items lists rows of every kind without briefs; batch-plan counts kinds and never returns the prompt", async () => {
   const mk = (kind: "design" | "research" | "deep" | "code", id: string, o: object = {}) => ({ key: `${kind}:${id}`, kind, id, title: `T ${id}`, category: "2", state: "waiting" as const, chars: 900, ...o });
-  const rows = [mk("design", "t1"), mk("research", "12", { state: "asked", category: "0a" }), mk("code", "c1", { held: true })];
+  const rows = [mk("design", "t1"), mk("research", "12", { state: "sent", category: "0a" }), mk("code", "c1", { held: true })];
   let built: unknown;
   const { d } = desk({
     geminiBatch: {
-      list: async () => ({ rows, categories: [], kinds: {} }),
+      list: async () => ({ rows, categories: [], kinds: {}, limits: { maxInFlight: 10, perCopy: 4 }, used: 1 }),
       build: async (sel) => ((built = sel), { copies: [{ index: 1, total: 1, text: "SECRET PROMPT TEXT", ids: ["design:t1"], chars: 21_000 }], held: ["code:c1"], matched: 2, kinds: { design: 1, research: 1 } }),
     },
   });
   const all = await d.answer({ queryId: "q", op: "batch-items" }, true);
-  assert.deepEqual(all.tasks!.map((t) => `${t.taskId}:${t.executor}:${t.state}`), ["t1:design:waiting", "12:research:asked", "c1:code:waiting"]);
+  assert.deepEqual(all.tasks!.map((t) => `${t.taskId}:${t.executor}:${t.state}`), ["t1:design:waiting", "12:research:sent", "c1:code:waiting"]);
   assert.match(all.tasks![0]!.title, /^design:t1 /);
   assert.match(all.tasks![2]!.title, /held/);
   assert.deepEqual((await d.answer({ queryId: "q", op: "batch-items", kinds: ["research", "code"], scope: "waiting" }, true)).tasks!.map((t) => t.taskId), ["c1"]);

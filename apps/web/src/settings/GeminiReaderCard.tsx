@@ -10,6 +10,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { SHOW_BROWSER_EVENT, showBrowserPage } from "../open-in-browser";
 import { GeminiConnectorCard } from "./GeminiConnectorCard";
+import { GeminiBatchLimit } from "../pages/GeminiBatch";
 import { parseReader, statusText, type ReaderData, type ReaderSettingsData } from "../research-reader-surface";
 import { clipboardWrite } from "../clipboard";
 
@@ -185,6 +186,7 @@ export function GeminiReaderCard({ initial }: { initial?: ReaderData }) {
         </div>
       ))}
       <GeminiConnectorCard />
+      <div className="stack"><b>{L("שליחה מרוכזת ל-Gemini", "Sending many to Gemini")}</b><GeminiBatchLimit /></div>
       {err && <p className="small danger">{err}</p>}
     </div>
   );

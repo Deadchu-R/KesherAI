@@ -154,7 +154,7 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
     },
     {
       name: "kesher_batch_items",
-      description: "Lists what can go to Gemini in one \"Copy many\" batch (Tasks): design tasks, research, Deep Research and Gemini code tasks: key (<kind>:<id>), title, category and whether the owner already copied it (waiting / asked). Pick by kinds, scope (all, waiting, category) or keys. Never returns the briefs.",
+      description: "Lists what can go to Gemini in one \"Copy many\" batch (Tasks): design tasks, research, Deep Research and Gemini code tasks: key (<kind>:<id>), title, category and whether the owner already copied it (waiting / sent). Pick by kinds, scope (all, waiting, category) or keys. Never returns the briefs.",
       inputSchema: BATCH_SELECT,
       annotations: READ_ONLY,
       run: (args) => viaDesk(ask, { op: "batch-items", ...batchPick(args) }, (a) => (a.tasks?.length ? a.tasks.map((t) => `${t.taskId}  ${t.state}  ${t.title}`).join("\n") : a.text ?? "Nothing waits for Gemini.")),

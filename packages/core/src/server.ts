@@ -979,10 +979,11 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     source: async () => ({ tasks: await taskInbox.list(), proposals: (await services.designProposals?.list()) ?? [], boards: await readBoards() }),
     research: () => geminiReader.batchSource(),
     markResearch: (ids) => geminiReader.markBatchSent(ids),
+    unmarkResearch: (ids) => geminiReader.unmarkBatchSent(ids),
     code: () => taskInbox.chatCodeQueue({ done: [], leaks: () => false }),
     leaks: (text) => findLeaks(text, privacyContext().ctx).some((h) => !(h.kind === "key" && looksFakeKey(text.slice(h.start, h.end)))),
-    load: async () => JSON.parse(await readFile(askedFile, "utf8").catch(() => "{}")) as Record<string, string>,
-    save: (marks) => writeFile(askedFile, JSON.stringify(marks)),
+    load: async () => ({ marks: {}, ...(JSON.parse(await readFile(askedFile, "utf8").catch(() => "{}")) as object) }),
+    save: (state) => writeFile(askedFile, JSON.stringify(state)),
   });
   // Runs (runs.ts). Once: the run chats the task inbox made before runs had a mark leave the chat list for the Runs page
   // (only chats whose folder is a worktree of a task the inbox knows). Then, at start and every 24 hours: finished runs
