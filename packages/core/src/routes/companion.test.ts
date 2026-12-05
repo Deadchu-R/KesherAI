@@ -4,7 +4,7 @@ import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import Fastify from "fastify";
-import { companionRoutes, readCompanionInfo } from "./companion.js";
+import { companionRoutes, readCompanionInfo, readCompanionStatus } from "./companion.js";
 
 const TOKEN = "a".repeat(64);
 
@@ -37,4 +37,19 @@ test("calls are passed to the Companion with its key; a missing Companion is a 5
   assert.equal(seen[0]!.auth, `Bearer ${TOKEN}`);
   assert.deepEqual(seen[1]!.body, { name: "repair" });
   await app.close();
+});
+
+test("readCompanionStatus sends the key and gives undefined when the Companion is missing or fails", async () => {
+  const root = await mkdtemp(join(tmpdir(), "kesher-comp-route-"));
+  assert.equal(await readCompanionStatus(root), undefined);
+  await writeFile(join(root, "companion.json"), JSON.stringify({ port: 47831, token: TOKEN }));
+  let auth: string | null = null;
+  const ok = (async (_u: string, init: RequestInit) => {
+    auth = new Headers(init.headers).get("authorization");
+    return new Response(JSON.stringify({ app: { running: true } }), { status: 200 });
+  }) as typeof fetch;
+  assert.deepEqual(await readCompanionStatus(root, ok), { app: { running: true } });
+  assert.equal(auth, `Bearer ${TOKEN}`);
+  assert.equal(await readCompanionStatus(root, (async () => new Response("{}", { status: 500 })) as typeof fetch), undefined);
+  assert.equal(await readCompanionStatus(root, (async () => { throw new Error("down"); }) as typeof fetch), undefined);
 });

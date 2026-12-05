@@ -4760,6 +4760,14 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .lead-surface-card { display: flex; flex-direction: column; gap: 8px; align-items: stretch; min-width: 0; }
 .lead-surface-card .row { display: flex; gap: 8px; align-items: center; min-width: 0; }
 .lead-surface-card .item-card-text { min-width: 0; overflow-wrap: anywhere; }
+/* Kesher Companion (page, chat card and panel): nothing leaves its box at 390 px or 1280 px. */
+.companion-page, .companion-panel .fl-body { min-width: 0; overflow-wrap: anywhere; }
+.companion-page .row, .companion-panel .row { min-width: 0; }
+.companion-page .row strong, .companion-panel .row strong { min-width: 0; text-align: end; overflow-wrap: anywhere; }
+.companion-lead-link { display: inline-flex; align-items: center; min-height: 44px; padding: 6px 14px; border-radius: 10px; max-width: 100%; box-sizing: border-box; }
+.companion-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.companion-buttons button { min-width: 0; overflow-wrap: anywhere; }
+.companion-card .item-card-text strong, .companion-card .item-card-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tinbox-dlog { list-style: none; margin: 0; padding: 0; }
 .tinbox-dlog li { gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); align-items: flex-start; }
 @media (max-width: 760px) {
@@ -5713,3 +5721,14 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 }
 @keyframes next-edit-up { from { transform: translateY(24px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .next-edit-sheet { animation: none; } }
+
+/* Disk manager: treemap, reclaim card, Windows tools. Nothing may leave its box at 390 px: long text wraps or is cut. */
+.disk-treemap { inline-size: 100%; max-inline-size: 100%; overflow: hidden; display: grid; gap: 4px; }
+.disk-treemap canvas { display: block; max-inline-size: 100%; border-radius: 8px; cursor: pointer; touch-action: manipulation; color: var(--text, #ededee); }
+.disk-treemap-note { overflow-wrap: anywhere; }
+.disk-entry.hot { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 8px; }
+.disk-reclaim { padding: 12px; border: 1px solid #3fa56b; border-radius: 12px; min-inline-size: 0; overflow-wrap: anywhere; }
+.disk-reclaim-num { font-size: 1.25rem; }
+.disk-wintools, .disk-steps { min-inline-size: 0; }
+.disk-step-list { margin: 0; padding-inline-start: 1.2em; display: grid; gap: 6px; overflow-wrap: anywhere; }
+.disk-cmd { display: block; max-inline-size: 100%; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-family: ui-monospace, monospace; }

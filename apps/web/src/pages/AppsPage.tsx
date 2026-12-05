@@ -36,6 +36,7 @@ const PAGE_LINES: Record<string, { he: string; en: string }> = {
   "#/research": { he: "כל דוחות המחקר שנשמרו מ-Gemini: חיפוש, סיכום וקריאה מלאה.", en: "Every research report saved from Gemini: search, summary and the full text." },
   "#/logs": { he: "כל היומנים במקום אחד: חיפוש, תבניות והסבר עם המודל המקומי.", en: "Every log in one place: search, patterns and Explain with the local model." },
   "#/health": { he: "מצב הזיכרון, הדיסק וכרטיס המסך, ומה אפשר לשחרר.", en: "Memory, disk and graphics card, and what can be freed." },
+  "#/companion": { he: "תוכנה קטנה במחשב שפותחת, מתקנת ומעדכנת את KesherAI, גם כשהוא סגור.", en: "A small PC program that opens, repairs and updates KesherAI, even when it is closed." },
   "#/remote": { he: "לראות ולהפעיל את המחשב הזה מהטלפון.", en: "See and use this computer from the phone." },
   "#/updates": { he: "הגרסה המותקנת, מה חדש, והתקנת עדכון.", en: "The installed version, what is new, and installing an update." },
   "#/settings": { he: "כל ההגדרות, מסודרות לפי נושא.", en: "Every setting, by subject." },

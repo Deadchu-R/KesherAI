@@ -10,11 +10,11 @@ const ids = (l: ReadonlyArray<{ id: string }>) => l.map((s) => s.id);
 const nothing = { parts: [], pluginPages: [] };
 
 test("the registry is built from what is installed: an off part or an unloaded plugin is not registered", () => {
-  assert.deepEqual(ids(buildSurfaces(BUILT_IN, nothing)), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "engine-workspace", "provider-usage", "gemini-code", "lead-status", "design-publish"]);
+  assert.deepEqual(ids(buildSurfaces(BUILT_IN, nothing)), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "engine-workspace", "provider-usage", "gemini-code", "lead-status", "design-publish", "companion"]);
   const on = buildSurfaces(BUILT_IN, { parts: [{ id: "image-editor", on: true }, { id: "model-editor", on: false }], pluginPages: [{ pluginId: "image-editor" }, { pluginId: "model-editor" }] });
-  assert.deepEqual(ids(on), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "engine-workspace", "provider-usage", "gemini-code", "lead-status", "design-publish", "image-editor"]);
+  assert.deepEqual(ids(on), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "engine-workspace", "provider-usage", "gemini-code", "lead-status", "design-publish", "companion", "image-editor"]);
   // A part the server does not list counts as on (as partOn does), but its plugin page must be loaded.
-  assert.deepEqual(ids(buildSurfaces(BUILT_IN, { parts: [], pluginPages: [{ pluginId: "sound-editor" }] })), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "engine-workspace", "provider-usage", "gemini-code", "lead-status", "design-publish", "sound-editor"]);
+  assert.deepEqual(ids(buildSurfaces(BUILT_IN, { parts: [], pluginPages: [{ pluginId: "sound-editor" }] })), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "engine-workspace", "provider-usage", "gemini-code", "lead-status", "design-publish", "companion", "sound-editor"]);
 });
 
 test("the surface contract: every surface has an id, kinds, a lazy panel, tools, phone and versions", () => {
@@ -152,4 +152,16 @@ test("design_publish_status opens the design-publish surface (only its own succe
   assert.equal(designPublishFromResult("design_publish_status", true, { surface: { kind: DESIGN_PUBLISH_KIND, data: { at: "x" } } }), undefined);
   const s = BUILT_IN.find((x) => x.id === "design-publish")!;
   assert.deepEqual([s.kinds, s.tools, s.phone], [["design-publish"], ["design_publish_status"], "view+ask"]);
+});
+
+import { COMPANION_DATA_KIND, companionFromResult } from "./companion-surface.js";
+
+test("companion_status opens the companion surface (only its own successful step with a read time)", () => {
+  const ok = companionFromResult("companion_status", true, { surface: { kind: COMPANION_DATA_KIND, data: { at: 1764878400000 } } });
+  assert.deepEqual(ok, { kind: "companion", id: "companion-1764878400000", title: "Kesher Companion", data: "{\"at\":1764878400000}" });
+  assert.equal(companionFromResult("companion_status", false, { surface: { kind: COMPANION_DATA_KIND, data: { at: 1 } } }), undefined);
+  assert.equal(companionFromResult("lead_status", true, { surface: { kind: COMPANION_DATA_KIND, data: { at: 1 } } }), undefined);
+  assert.equal(companionFromResult("companion_status", true, { surface: { kind: COMPANION_DATA_KIND, data: { at: "x" } } }), undefined);
+  const s = BUILT_IN.find((x) => x.id === "companion")!;
+  assert.deepEqual([s.kinds, s.tools, s.phone], [["companion"], ["companion_status"], "view+ask"]);
 });

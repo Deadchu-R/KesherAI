@@ -404,6 +404,15 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./pages/DesignPublishFolder").then((m) => ({ default: m.PublishStatusPanel })),
     tools: ["design_publish_status"],
   }),
+  // Kesher Companion (companion_status): the PC program that keeps KesherAI running; the card shows its state, the panel has the page's buttons (pages/CompanionPage.tsx).
+  viewSurface({
+    id: "companion",
+    title: { he: "Kesher Companion", en: "Kesher Companion" },
+    kinds: ["companion"],
+    card: () => import("./pages/CompanionPage").then((m) => ({ default: m.CompanionCard })),
+    panel: () => import("./pages/CompanionPage").then((m) => ({ default: m.CompanionPanel })),
+    tools: ["companion_status"],
+  }),
   ...(Object.keys(EDITOR_SURFACE) as EditorId[]).map(editorSurface),
 ];
 

@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { closePanel, openSurface } from "../ArtifactPanel";
+import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const GB = 1024 ** 3;
@@ -25,16 +27,20 @@ const BUTTONS: Array<{ id: string; he: string; en: string; primary?: boolean; ne
   { id: "update", he: "התקן עדכון", en: "Install update", wide: true },
 ];
 
+/** How the Companion's state reads in the page's language. */
+function stateText(s: CompanionStatus | null): string {
+  if (!s) return L("בודק…", "Checking…");
+  return !s.app.running ? L("סגור", "Closed") : s.app.apiAnswering ? L("רץ ועונה", "Running") : L("רץ אך לא עונה", "Running, not answering");
+}
+
 /**
- * Kesher Companion: the small PC program that keeps KesherAI running and can open, repair and update it even when
- * KesherAI is closed. This page shows its status and sends it commands through KesherAI's own relay
- * (`/api/companion/*`), so it works from the phone too. The same buttons are on the Companion's own window (the tray
- * icon), which stays available while KesherAI is down.
+ * The Companion's live status, read now and every 10 s (through KesherAI's relay, so it also works from the phone).
+ *
+ * @returns The status (null until the first answer), whether the Companion is unreachable, and a reload.
  */
-export function CompanionPage() {
+function useCompanion() {
   const [s, setS] = useState<CompanionStatus | null>(null);
   const [gone, setGone] = useState(false);
-  const [busy, setBusy] = useState("");
   const load = useCallback(async () => {
     try {
       setS(await api<CompanionStatus>("/api/companion/status"));
@@ -48,6 +54,66 @@ export function CompanionPage() {
     const id = setInterval(() => void load(), 10_000);
     return () => { clearInterval(id); };
   }, [load]);
+  return { s, setS, gone };
+}
+
+/**
+ * The chat's card for the Companion (the `companion_status` tool, companion-surface.ts): its state and version in one
+ * line, live; Open shows the buttons in the side panel (full screen on the phone and in remote).
+ *
+ * @param props - `item`: the companion item the tool made.
+ */
+export function CompanionCard({ item }: SurfaceCardProps) {
+  const { s, gone } = useCompanion();
+  const sub = gone ? L("לא רץ במחשב", "Not running on the PC") : `${stateText(s)}${s?.app.version ? ` · ${s.app.version}` : ""}${s?.update.available ? ` · ${L("יש עדכון", "update available")}` : ""}`;
+  return (
+    <button type="button" className="item-card companion-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: Kesher Companion`}>
+      <span className="item-card-icon" aria-hidden="true">🛟</span>
+      <span className="item-card-text" dir="auto"><strong>Kesher Companion</strong><small>{sub}</small></span>
+      <span className="item-card-open">{L("פתיחה", "Open")} ›</span>
+    </button>
+  );
+}
+
+/**
+ * The panel: the same status and buttons as the page, inside the chat, with a link to the page itself.
+ *
+ * @param props - `full` / `onFull`: full screen.
+ */
+export function CompanionPanel({ full, onFull }: SurfacePanelProps) {
+  return (
+    <div className="fl-sf companion-panel">
+      <div className="artifact-bar">
+        <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
+        <strong className="grow" dir="auto">🛟 Kesher Companion</strong>
+        <a className="button" href="#/companion" onClick={closePanel}>{L("לעמוד", "Open the page")}</a>
+        <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
+        <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
+      </div>
+      <div className="fl-body"><CompanionBody /></div>
+    </div>
+  );
+}
+
+/** The Companion page. */
+export function CompanionPage() {
+  return (
+    <div className="page companion-page">
+      <h1>Kesher Companion</h1>
+      <CompanionBody />
+    </div>
+  );
+}
+
+/**
+ * Kesher Companion: the small PC program that keeps KesherAI running and can open, repair and update it even when
+ * KesherAI is closed. The status and buttons send commands through KesherAI's own relay
+ * (`/api/companion/*`), so they work from the phone too, on the page and in the chat's panel. The same buttons are on
+ * the Companion's own window (the tray icon), which stays available while KesherAI is down.
+ */
+function CompanionBody() {
+  const { s, setS, gone } = useCompanion();
+  const [busy, setBusy] = useState("");
 
   /** Sends one command and shows the Companion's own answer in the page's language. */
   async function run(name: string, arg?: boolean) {
@@ -64,11 +130,10 @@ export function CompanionPage() {
   }
 
   const up = !!s?.app.running;
-  const state = !s ? L("בודק…", "Checking…") : !up ? L("סגור", "Closed") : s.app.apiAnswering ? L("רץ ועונה", "Running") : L("רץ אך לא עונה", "Running, not answering");
+  const state = stateText(s);
   return (
-    <div className="page companion-page">
-      <h1>Kesher Companion</h1>
-      <a className="primary" href="#/lead" style={{ display: "inline-flex", alignItems: "center", minHeight: 44, padding: "0 14px", borderRadius: 10 }}>{L("🧭 שיחת ניהול: לפתוח, לעדכן או לתקן בשיחה", "🧭 Lead chat: open, update or repair by chat")}</a>
+    <>
+      <a className="primary companion-lead-link" href="#/lead">{L("🧭 שיחת ניהול: לפתוח, לעדכן או לתקן בשיחה", "🧭 Lead chat: open, update or repair by chat")}</a>
       <p className="muted">{L("תוכנה קטנה שרצה ברקע במחשב, גם כש-KesherAI סגור: פותחת, מתקנת ומעדכנת אותו, ומפעילה אותו מחדש אם קרס (עד 3 פעמים בשעה).", "A small program that runs on the PC even when KesherAI is closed: it opens, repairs and updates KesherAI, and restarts it after a crash (at most 3 times an hour).")}</p>
       {gone && <p className="muted" role="status">{L("ה-Companion לא רץ במחשב. פתחו אותו מתפריט התחל (Kesher Companion).", "The Companion is not running on the PC. Open it from the Start menu (Kesher Companion).")}</p>}
       {s && (
@@ -80,7 +145,7 @@ export function CompanionPage() {
           <div className="row small"><span className="muted grow">{L("עדכון", "Update")}</span><strong>{s.update.phase !== "idle" && s.update.phase !== "error" ? s.update.phase : s.update.available ? L(`זמין ${s.update.latest ?? ""}`, `Available ${s.update.latest ?? ""}`) : L("מעודכן", "Up to date")}</strong></div>
         </section>
       )}
-      <div className="companion-buttons" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+      <div className="companion-buttons">
         {BUTTONS.map((b) => (
           <button key={b.id} className={b.primary ? "primary" : ""} style={b.wide ? { gridColumn: "1 / -1" } : undefined} disabled={!!busy || gone || (b.needsApp && !up)} onClick={() => void run(b.id)}>
             {busy === b.id ? "…" : L(b.he, b.en)}
@@ -102,6 +167,6 @@ export function CompanionPage() {
         </ul>
         <span className="muted small">{L("צ'אט עם Claude Code דרך ה-Companion יגיע בשלב 2.", "Chat with Claude Code through the Companion comes in stage 2.")}</span>
       </section>
-    </div>
+    </>
   );
 }

@@ -24,7 +24,7 @@ export const TOOL_CATEGORIES: ToolCategory[] = [
   { id: "writing", icon: "✍️", title: { en: "Writing and creating", he: "כתיבה ויצירה" }, pages: ["#/docs", "#/slides", "#/sheets", "#/prompts", "#/personas"] },
   { id: "research", icon: "🔬", title: { en: "Research and knowledge", he: "מחקר וידע" }, pages: ["#/knowledge", "#/libraries", "#/browser", "#/compare", "#/chat-reports"] },
   { id: "everyday", icon: "☀️", title: { en: "Everyday", he: "יומיומי" }, pages: ["#/day", "#/travel", "#/inbox", "#/memory", "#/community", "#/stremio", "#/usage"] },
-  { id: "system", icon: "⚙", title: { en: "System", he: "מערכת" }, pages: ["#/models", "#/connections", "#/health", "#/remote", "#/updates", "#/settings"] },
+  { id: "system", icon: "⚙", title: { en: "System", he: "מערכת" }, pages: ["#/models", "#/connections", "#/health", "#/companion", "#/remote", "#/updates", "#/settings"] },
 ];
 
 /** Where pages that no category names go (new pages, plugin pages), so nothing disappears. */

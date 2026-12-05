@@ -136,6 +136,9 @@ export function HealthPage() {
         <button type="button" className="primary" onClick={() => setFixing(true)}>{L("🛠 תקן לי", "🛠 Fix it for me")}</button>
         <button type="button" disabled={busy} onClick={() => load(true)}>{busy ? L("בודק…", "Checking…") : L("בדוק שוב", "Check again")}</button>
       </div>
+      {device === "pc" && (
+        <a className="companion-lead-link" href="#/companion">{L("🛟 Companion: פותח, מתקן ומעדכן את KesherAI גם כשהוא סגור", "🛟 Companion: opens, repairs and updates KesherAI even when it is closed")}</a>
+      )}
       <p className="muted">{L("מה חסר למחשב ומה לעשות. \"תקן לי\" עושה בעצמו את מה שבטוח, רק בדברים של KesherAI ורק אחרי שתאשר. כל השאר הם צעדים שאתה עושה.", "What the computer is short of and what to do. \"Fix it for me\" does the safe part itself, only with KesherAI's own things and only after you confirm; the rest are steps you take.")}</p>
       {(device === "phone" ? !!phone : !!data) && (
         <section className="card health-score">
