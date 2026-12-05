@@ -187,6 +187,99 @@
      "json": null
     }
    ]
+  },
+  {
+   "id": "SceneDiffProBuilder",
+   "title": "אישור ProBuilder ב-Unity: מדרגות ובליטת קיר, כרטיס אחד לפני שרצים",
+   "route": "#/c/sd3",
+   "height": {
+    "desktop": 1000,
+    "phone": 1500
+   },
+   "steps": [
+    {
+     "wait": ".sd-card"
+    }
+   ],
+   "mocks": [
+    {
+     "url": "**/api/conversations/sd3",
+     "json": {
+      "id": "sd3",
+      "projectId": null,
+      "title": "חדר עם מדרגות",
+      "kind": "chat",
+      "modelId": "qwen3-8b",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "20m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "sd3",
+       "status": "waiting",
+       "modelId": "qwen3-8b",
+       "mode": "ask",
+       "pendingApprovals": [
+        "r1"
+       ],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "4m"
+        },
+        "type": "user",
+        "text": "תעשה חדר בגריי-בוקס עם מדרגות ותבליט את הקיר הקדמי"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "3m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "הנה מה ש-ProBuilder יוסיף, הכול בצעד Undo אחד:"
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "1m"
+        },
+        "type": "approval_request",
+        "requestId": "r1",
+        "callId": "k1",
+        "name": "unity_probuilder",
+        "input": {
+         "action": "create"
+        },
+        "preview": "Unity scene: 1 added, 1 changed\n+ Room/Stairs (ProBuilder stair)\n    position (m): [0, 0, 2]\n~ Room/FrontWall (ProBuilderMesh)\n    faces facing front: extruded 0.5 m\n<!--kesher-scene {\"engine\":\"unity\",\"objects\":[{\"kind\":\"added\",\"name\":\"Room/Stairs\",\"type\":\"ProBuilder stair\",\"props\":[{\"name\":\"position (m)\",\"to\":\"[0, 0, 2]\"},{\"name\":\"size (m)\",\"to\":\"[2, 3, 4]\"},{\"name\":\"steps\",\"to\":\"6\"}]},{\"kind\":\"changed\",\"name\":\"Room/FrontWall\",\"type\":\"ProBuilderMesh\",\"props\":[{\"name\":\"faces facing front\",\"to\":\"extruded 0.5 m\"}]}],\"undo\":\"undo\",\"readBefore\":false}-->",
+        "reason": "Changes ProBuilder meshes in the open Unity scene."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/sd3/helpers",
+     "json": {
+      "runs": [],
+      "agents": []
+     }
+    },
+    {
+     "url": "**/api/conversations/sd3/events*",
+     "json": null
+    }
+   ],
+   "titleEn": "Unity ProBuilder approval: stairs and a wall extrusion, one card before it runs"
   }
  ]
 }

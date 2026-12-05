@@ -26,5 +26,5 @@ test("the runner reports pass / fail and retries with a scripted model (no engin
   assert.deepEqual(results.map((r) => [r.id, r.pass, r.retried, r.routed]), [["ok", true, true, "level"], ["bad", false, false, "level"]]);
   assert.match(results[1]!.reasons.join(), /did not call unity_vfx/);
   assert.equal(evalSummary(results), "1/2 passed, 1 retried");
-  assert.equal(fakeEngine(jobs[0]!).tools.filter((t) => t.risk === "write").length, 8);
+  assert.equal(fakeEngine(jobs[0]!).tools.filter((t) => t.risk === "write").length, 9);
 });

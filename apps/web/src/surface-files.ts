@@ -23,7 +23,7 @@ export const BLUEPRINT_TOOLS: readonly string[] = ["unreal_change_graph", "unity
 
 /** The scene tools whose results open the scenes surface, with their engine (a tool of another engine never does). */
 export const SCENE_TOOLS: Record<string, SceneEngine> = {
-  unity_scene: "unity", unity_modify_scene: "unity", unity_create_gameobject: "unity", unity_add_component: "unity", unity_inspect_object: "unity", unity_blockout: "unity", unity_vfx: "unity",
+  unity_scene: "unity", unity_modify_scene: "unity", unity_create_gameobject: "unity", unity_add_component: "unity", unity_inspect_object: "unity", unity_blockout: "unity", unity_probuilder: "unity", unity_vfx: "unity",
   godot_scene: "godot", godot_tree: "godot", godot_get: "godot", godot_edit: "godot",
   unreal_inspect_level: "unreal", unreal_apply_material: "unreal", unreal_blockout: "unreal", unreal_vfx: "unreal", level_move: "unreal", level_arrange: "unreal", level_describe: "unreal", level_check: "unreal",
 };

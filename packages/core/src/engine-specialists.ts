@@ -31,7 +31,7 @@ const UNREAL_MCP_CALL = /(^|_)call_tool$/;
 export const SPECIALIST_TOOLS: Readonly<Record<SpecialistId, RegExp>> = {
   materials: /^(make_pbr_texture|unity_create_pbr_material|unity_texture_settings|unity_scene|unreal_apply_material|godot_edit)$/,
   vfx: /^(unity_vfx|unreal_vfx|unity_modify_scene|unity_scene|godot_edit)$/,
-  level: /^(level_arrange|level_move|unity_blockout|unreal_blockout|unity_create_gameobject|unity_modify_scene|unity_scene|godot_edit|godot_scene)$/,
+  level: /^(level_arrange|level_move|unity_blockout|unity_probuilder|unreal_blockout|unity_create_gameobject|unity_modify_scene|unity_scene|godot_edit|godot_scene)$/,
 };
 
 /** Each role's Unreal MCP toolsets (named in its instructions; `describe_toolset` gives their exact tools). */
@@ -62,7 +62,7 @@ const STEPS: Record<SpecialistId, string> = {
   ].join("\n"),
   level: [
     "You are the Level design specialist for a game project: block-outs from a description, a lighting pass and the navmesh.",
-    "Steps: 1) Plan on a grid first (cell size in meters, rooms, corridors, heights, the player's start) and write the plan as a short list. 2) Place it with unity_blockout or unreal_blockout in one call (floors, walls, ramps, cover; prefabs or Blueprints the project has, by path; one parent named Blockout). Keep cells aligned; walls 3 m high and 0.2 m thick unless asked. 3) Lighting pass: one directional light (sun) and a few point or spot lights for focus areas, in the same tool's lights list. 4) Navmesh: navmesh true (a NavMeshSurface in Unity when AI Navigation is installed, a NavMeshBoundsVolume in Unreal). 5) Look at it with a screenshot and fix what is off with unity_modify_scene or another blockout call.",
+    "Steps: 1) Plan on a grid first (cell size in meters, rooms, corridors, heights, the player's start) and write the plan as a short list. 2) Place it with unity_blockout or unreal_blockout in one call (floors, walls, ramps, cover; in Unity with the ProBuilder package, unity_probuilder makes stairs, prisms and extrudes faces by direction; prefabs or Blueprints the project has, by path; one parent named Blockout). Keep cells aligned; walls 3 m high and 0.2 m thick unless asked. 3) Lighting pass: one directional light (sun) and a few point or spot lights for focus areas, in the same tool's lights list. 4) Navmesh: navmesh true (a NavMeshSurface in Unity when AI Navigation is installed, a NavMeshBoundsVolume in Unreal). 5) Look at it with a screenshot and fix what is off with unity_modify_scene or another blockout call.",
     "Each placement shows the user the objects it adds before it runs, and the level is kept in a checkpoint (↺ in the chat). Save the scene only when the user's task says so (unity_scene save).",
   ].join("\n"),
 };
@@ -141,7 +141,7 @@ const INNER = Symbol("engine-agent-inner");
 type Guarded = AgentTool & { [INNER]?: AgentTool };
 
 /** The engine tools that only a specialist uses when the specialised agents are on (the shared ones stay the chat's). */
-export const AGENT_ONLY = /^(unity_create_pbr_material|unity_texture_settings|unreal_apply_material|unity_vfx|unreal_vfx|unity_blockout|unreal_blockout|level_arrange)$/;
+export const AGENT_ONLY = /^(unity_create_pbr_material|unity_texture_settings|unreal_apply_material|unity_vfx|unreal_vfx|unity_blockout|unity_probuilder|unreal_blockout|level_arrange)$/;
 
 /**
  * "Use a specialised agent: auto" (game project settings): the chat's own copies of the agents' engine tools refuse
