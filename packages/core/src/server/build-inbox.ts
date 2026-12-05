@@ -30,6 +30,7 @@ import { inboxAskButtons } from "../notify.js";
 import { inboxRunAnswer } from "../ask-note.js";
 import { commandPlan, findGit, gitPlan, startErrorText } from "../inbox-spawn.js";
 import { findGamesAndStoreApps } from "../pc-games.js";
+import { batchReader } from "../git-blobs.js";
 import { githubTokenEnv } from "../git-credential.js";
 import type { TaskBoard } from "../task-board.js";
 import { readAntigravityQuota } from "../antigravity-quota.js";
@@ -355,6 +356,8 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
     // Antigravity's quota from its own local language server, read-only (antigravity-quota.ts).
     agQuota: (why) => readAntigravityQuota(why ? { why } : {}),
     git,
+    // Many files out of git with one process (git-blobs.ts), not two per file.
+    blobs: batchReader(() => findGit()),
     run: runner("run", true),
     // The unmodified Antigravity CLI in ACP mode, in the task's worktree only; no token or key passes through KesherAI.
     startAgent: async (cwd, h) => {

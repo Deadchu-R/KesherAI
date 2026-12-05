@@ -429,10 +429,10 @@ export class GpuGuard {
     }
     this.lastCpu = { idle, total };
     const cpu = this.cpuSamples.length ? this.cpuSamples.reduce((a, b) => a + b, 0) / this.cpuSamples.length : 0;
-    // The old reader costs a process start on Windows: read it only when its limit is on, at most every 15 s. The
+    // The old reader costs a process start on Windows: read it only when its limit is on, at most every minute. The
     // installed reader (cpu-temp.ts) is a local HTTP request: asked at every check.
     let cpuTemp = this.sys.cpuTemp;
-    if (cfg.maxCpuTemp > 0 && (this.cpuTemp.cheap || Date.now() - this.lastTempAt > 15_000)) {
+    if (cfg.maxCpuTemp > 0 && (this.cpuTemp.cheap || Date.now() - this.lastTempAt > 60_000)) {
       this.lastTempAt = Date.now();
       cpuTemp = await this.cpuTemp().catch(() => undefined);
     }

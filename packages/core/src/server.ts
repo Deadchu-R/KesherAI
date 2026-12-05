@@ -99,6 +99,7 @@ import { answerFromHub, isDangerousReason, userOnlyApproval } from "./hub-approv
 import { boardCommand } from "./hub-board.js";
 import { agentLabelCommand, inboxCommand } from "./hub-commands.js";
 import type { TaskChatLogEntry } from "./hub-task-chat.js";
+import { installSpawnStats } from "./spawn-stats.js";
 import { ExternalAgents, gitIn } from "./external-agents.js";
 import { ClaudeWorkReader } from "./claude-work.js";
 import { ClaudeStatusReader } from "./claude-status.js";
@@ -201,6 +202,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   const { paths, config, resetBackup } = await openDataDir(options);
   const worker = options.worker;
   // The bulky data drive (data-drive.ts): temp for every agent, task and worker goes to `<drive>\\KesherAI-data\\tmp`, and what an earlier
+  // One line a minute in main.log: how many programs were started, by kind (spawn-stats.ts).
+  const stopSpawnStats = options.worker ? undefined : installSpawnStats();
   // "move to the data drive" copied is removed from the old place.
   const dataLayout = await initDataLayout(paths.root, config.dataDrive);
   if (!options.worker) void finishMoves(paths.root, dataLayout).catch(() => undefined);
@@ -1568,6 +1571,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       telegram.stop();
       void background.stopAll();
       hub.stop();
+      stopSpawnStats?.();
       void comfy.stop();
       services.f5Hebrew.stop();
       routines.close();

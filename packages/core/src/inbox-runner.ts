@@ -37,6 +37,7 @@ import { NotifyBurst } from "./inbox-burst.js";
 import { NO_SEARCH_START } from "./research-search.js";
 import { dailySummary, LINE_TARGET, localDay, LOOP_TICK_MS, loopState, standingDue, STANDING_LOOP_NOTE, summaryDue, type LoopState } from "./work-loop.js";
 import type { TaskBoard } from "./task-board.js";
+import { pairReader, type BlobRead, type BlobReader } from "./git-blobs.js";
 import { capTasks, isClosedStatus, parseResultFile, rememberClosed } from "./inbox-closed.js";
 import { idDay, nextTaskId, raiseSeq, type IdSeq } from "./inbox-ids.js";
 import { agentPrompt, boardSizeFor, branchFor, checkParts, INBOX_DEFAULTS, parseTaskFile, priorityOf, pushRef, resultFileText, routeTask, slugOf, taskFileText, taskSize, validBranchName, validTaskId } from "./task-inbox.js";
@@ -90,6 +91,8 @@ export interface TaskInboxDeps {
   git: RunCmd;
   /** Runs one check command (an argument list), at low priority. */
   run: RunCmd;
+  /** Reads many files out of git with one process (git-blobs.ts); absent: one pair of git commands per file. */
+  blobs?: BlobReader;
   /** Starts the unmodified `agy acp` in the folder (it signs in by itself; no token passes through KesherAI). */
   startAgent: (cwd: string, h: AcpHandlers) => Promise<AcpAgent>;
   board?: TaskBoard;
@@ -1807,20 +1810,56 @@ export class TaskInbox {
     } catch {
       return {};
     }
+    // Asked again within a minute (the lead chat, the work list sync, the chat queue): the same answer, no git process.
+    const key = names.join("|");
+    const hit = this.docCache.get(key);
+    if (hit && this.now() - hit.at < 60_000) return hit.v;
     const ref = "refs/remotes/origin/main";
     const fetched = await fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin", `+refs/heads/main:${ref}`], repairLog);
     // Offline: the last fetched copy still counts (it is what the PC knew).
     if (fetched.code !== 0 && (await this.d.git(repo, ["rev-parse", "--verify", "--quiet", ref])).code !== 0) return {};
+    // A file in docs/ or one folder below it (research/INDEX.md); never a path that climbs out. One git process for all.
+    const wanted = names.filter((name) => /^(?:[\w-]{1,40}\/)?[\w-]{1,40}\.md$/.test(name));
+    const read = await this.blobReader()(repo, wanted.map((n) => `${ref}:docs/${n}`), 512 * 1024);
     const out: Record<string, string> = {};
-    for (const name of names) {
-      // A file in docs/ or one folder below it (research/INDEX.md); never a path that climbs out.
-      if (!/^(?:[\w-]{1,40}\/)?[\w-]{1,40}\.md$/.test(name)) continue;
-      const size = await this.d.git(repo, ["cat-file", "-s", `${ref}:docs/${name}`]);
-      if (size.code !== 0 || Number(size.out.trim()) > 512 * 1024) continue;
-      const body = await this.d.git(repo, ["show", `${ref}:docs/${name}`]);
-      if (body.code === 0) out[name] = body.out;
+    for (const name of wanted) {
+      const text = read.get(`${ref}:docs/${name}`)?.text;
+      if (text !== undefined) out[name] = text;
     }
+    // Only a complete answer is kept: a file that is not there yet is looked for again at the next ask.
+    if (Object.keys(out).length === wanted.length) this.docCache.set(key, { at: this.now(), v: out });
     return out;
+  }
+
+  private docCache = new Map<string, { at: number; v: Record<string, string> }>();
+
+  private installing: Promise<void> = Promise.resolve();
+
+  /**
+   * Installs a task folder's packages from its lockfile (checks need them). Skipped when this exact lockfile was
+   * already installed there (a stamp in node_modules; a re-run of a task reuses its folder), and only one install runs
+   * at a time, at low priority, so two tasks never load the disk together (0.6.572: `pnpm install` on every start).
+   *
+   * @param dir - The task's worktree.
+   */
+  private installDeps(dir: string): Promise<void> {
+    const run = async (): Promise<void> => {
+      const lock = join(dir, "pnpm-lock.yaml");
+      if (!existsSync(lock)) return;
+      const stamp = join(dir, "node_modules", ".kesher-lock");
+      const hash = createHash("sha256").update(await readFile(lock)).digest("hex");
+      if ((await readFile(stamp, "utf8").catch(() => "")) === hash) return;
+      const r = await this.d.run(dir, ["pnpm", "install", "--frozen-lockfile", "--prefer-offline", "--ignore-scripts"], 10 * 60_000).catch(() => undefined);
+      if (r?.code === 0) await writeFile(stamp, hash).catch(() => undefined);
+    };
+    const next = this.installing.then(run, run);
+    this.installing = next.catch(() => undefined);
+    return next;
+  }
+
+  /** The git file reader: the one-process reader when the app gave one, else one pair of commands per file. */
+  private blobReader(): BlobReader {
+    return this.d.blobs ?? pairReader(this.d.git);
   }
 
   private async doSync(): Promise<void> {
@@ -1859,17 +1898,19 @@ export class TaskInbox {
       this.saved.idSeq = raiseSeq(this.saved.idSeq, idDay(this.now()), [...all.map((l) => l.slice(6, -3)), ...resulted]);
       if (rs.code === 0) await this.repairReadded(repo, br, resulted);
       const names = (ls.code === 0 && rs.code !== 0 ? [] : all).filter((l) => !known.has(l.slice(6, -3)) && !resulted.has(l.slice(6, -3)) && !ledger.has(l.slice(6, -3)) && fresh(l.slice(6, -3))).slice(0, 200);
+      // One git process reads every new task file (it was two processes per file).
+      const spec = (name: string) => `refs/remotes/origin/${br}:${name}`;
+      const files = await this.blobReader()(repo, names.filter((n) => validTaskId(n.slice(6, -3))).map(spec), 32 * 1024);
       for (const name of names) {
         const id = name.slice(6, -3);
         if (!validTaskId(id)) continue;
-        const size = await this.d.git(repo, ["cat-file", "-s", `refs/remotes/origin/${br}:${name}`]);
-        if (size.code !== 0 || Number(size.out.trim()) > 32 * 1024) {
+        const f = files.get(spec(name));
+        if (!f) continue;
+        if (f.text === undefined) {
           this.declined(id, "The task file is bigger than 32 KB.");
           continue;
         }
-        const body = await this.d.git(repo, ["show", `refs/remotes/origin/${br}:${name}`]);
-        if (body.code !== 0) continue;
-        const parsed = parseTaskFile(body.out, id, s);
+        const parsed = parseTaskFile(f.text, id, s);
         if ("error" in parsed) this.declined(id, parsed.error);
         else await this.enqueue(parsed.spec);
       }
@@ -2240,8 +2281,9 @@ export class TaskInbox {
       if (reasons.length) throw new Error(`The file would show ${reasons.map((r) => r.kind).join(", ")}; not written.`);
       await mkdir(dirname(join(wt, path)), { recursive: true });
       await writeFile(join(wt, path), text);
-      await this.d.git(wt, ["add", "--", path]);
     }
+    // One `git add` for all the files (it was one process per file).
+    if (files.length) await this.d.git(wt, ["add", "--", ...files.map(([path]) => path)]);
     const c = await this.d.git(wt, [...AUTHOR, "commit", "--quiet", "--no-verify", "-m", message]);
     if (c.code !== 0 && !/nothing to commit|no changes added/i.test(c.out)) throw new Error(c.out.slice(0, 300));
     await pushRef(this.d.git, wt, br, br);
@@ -2784,7 +2826,7 @@ export class TaskInbox {
     if (resume) t.note = `Continuing from the partial branch ${resume.replace(/^refs\/(heads|remotes\/origin)\//, "")}.`;
     await this.save();
     this.d.notify(`${icon} ${lane} התחיל משימה`, `${t.title} · ${opencodeModelName(model)}`, { path: `#/task-inbox/${t.id}` });
-    if (existsSync(join(wt.path, "pnpm-lock.yaml"))) await this.d.run(wt.path, ["pnpm", "install", "--frozen-lockfile", "--prefer-offline", "--ignore-scripts"], 10 * 60_000).catch(() => undefined);
+    await this.installDeps(wt.path);
     const run: { id: string; ctl: AbortController; why?: "stop" | StopReason } = { id: t.id, ctl: new AbortController() };
     if (gh) this.ghostcliStops.set(t.id, run);
     else if (gem) this.geminiCodeStop = run;
@@ -3277,7 +3319,7 @@ export class TaskInbox {
     this.claudeToday().used++;
     await this.save();
     this.d.notify("✳ Claude Code התחיל משימה", t.title, { path: `#/task-inbox/${t.id}`, phone: true });
-    if (existsSync(join(wt.path, "pnpm-lock.yaml"))) await this.d.run(wt.path, ["pnpm", "install", "--frozen-lockfile", "--prefer-offline", "--ignore-scripts"], 10 * 60_000).catch(() => undefined);
+    await this.installDeps(wt.path);
     const prompt = agentPrompt(t, wt.branch);
     const canTrain = this.s.opencode?.freeTrainingOk !== false && safeForTrainingProvider({ ...t, size: taskSize(t) }).ok && scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
     let send: ((text: string) => Promise<void>) | undefined;
@@ -3830,7 +3872,7 @@ export class TaskInbox {
   private async work(t: InboxTaskView, a: Active, worktree: string, base: string, repo: string): Promise<void> {
     const s = this.s;
     // Packages for the checks (the project's own lockfile, from the store; no new ones).
-    if (existsSync(join(worktree, "pnpm-lock.yaml"))) await this.d.run(worktree, ["pnpm", "install", "--frozen-lockfile", "--prefer-offline", "--ignore-scripts"], 10 * 60_000).catch(() => undefined);
+    await this.installDeps(worktree);
     const ctx = { worktree, allowedPaths: t.allowedPaths, forbiddenPaths: t.forbiddenPaths, commands: s.commands, ...(t.kind === "research" ? { research: true } : {}) };
     const toolIds = new Set<string>();
     let text = "";
@@ -4636,16 +4678,19 @@ export class TaskInbox {
     await fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin", `+refs/heads/main:${ref}`], repairLog);
     const ls = await this.d.git(repo, ["ls-tree", ref, "docs/research/"]);
     if (ls.code !== 0) return;
+    const found: Array<{ blob: string; path: string }> = [];
     for (const line of ls.out.split(/\r?\n/)) {
       const m = /^\d+ blob ([0-9a-f]{7,64})\t(docs\/research\/[\w.-]+\.md)$/.exec(line.trim());
       // INDEX.md lists reports; BACKLOG.md is read like a report (its `## Tasks`), and its tasks come first.
-      if (!m || /\/INDEX\.md$/.test(m[2]!) || r.seen[m[2]!] === m[1]) continue;
-      const size = await this.d.git(repo, ["cat-file", "-s", m[1]!]);
-      if (size.code !== 0 || Number(size.out.trim()) > 512 * 1024) continue;
-      const body = await this.d.git(repo, ["show", m[1]!]);
-      if (body.code !== 0) continue;
-      r.seen[m[2]!] = m[1]!;
-      for (const t of parseResearchTasks(body.out, m[2]!.slice("docs/research/".length))) {
+      if (m && !/\/INDEX\.md$/.test(m[2]!) && r.seen[m[2]!] !== m[1]) found.push({ blob: m[1]!, path: m[2]! });
+    }
+    // One git process reads every changed report (it was two processes per report).
+    const files = found.length ? await this.blobReader()(repo, found.map((f) => f.blob), 512 * 1024) : new Map<string, BlobRead>();
+    for (const { blob, path } of found) {
+      const body = files.get(blob)?.text;
+      if (body === undefined) continue;
+      r.seen[path] = blob;
+      for (const t of parseResearchTasks(body, path.slice("docs/research/".length))) {
         if (t.status === "done" || r.made.includes(t.key) || r.backlog.some((b) => b.key === t.key || sameTask(b.title, t.title))) continue;
         if (this.saved.tasks.some((x) => sameTask(x.title, t.title) || titleKey(x.title) === titleKey(t.title))) continue;
         r.backlog.push(t);
@@ -5466,7 +5511,7 @@ export class TaskInbox {
     await this.save();
     this.d.chatCodeChanged?.();
     this.d.notify("✧ Gemini צ'אט שלח שינוי", `${t.title} · ${wt.branch}`, { path: `#/task-inbox/${t.id}` });
-    if (existsSync(join(wt.path, "pnpm-lock.yaml"))) await this.d.run(wt.path, ["pnpm", "install", "--frozen-lockfile", "--prefer-offline", "--ignore-scripts"], 10 * 60_000).catch(() => undefined);
+    await this.installDeps(wt.path);
     await this.finish(t, wt.path, baseSha, repo, true, "");
     // Checks that failed: the one more try (with the failing checks as the reason), else it stays failed with them in its note.
     if ((t.status as InboxStatus) === "failed" && (t.checks ?? []).some((x) => !x.ok) && (t.chat?.tries ?? 0) < 1) {
