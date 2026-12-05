@@ -4,6 +4,7 @@
  * process calls answer "not running" and starting uses KESHER_APP_EXE.
  */
 import { execFile, spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { readFile, statfs } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
@@ -166,6 +167,22 @@ export async function setAutostart(on: boolean, launcher: string): Promise<void>
   const key = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
   if (on) await exec("reg.exe", ["add", key, "/v", RUN_KEY_NAME, "/t", "REG_SZ", "/d", `wscript.exe "${launcher}"`, "/f"], { windowsHide: true });
   else await exec("reg.exe", ["delete", key, "/v", RUN_KEY_NAME, "/f"], { windowsHide: true }).catch(() => undefined);
+}
+
+/**
+ * Opens a local page as a small window of its own (the quick chat): Edge's app mode, which every Windows 10 and 11
+ * has, so no browser tabs or address bar; the default browser when Edge is not found.
+ *
+ * @param url - The address (the Companion's own page on 127.0.0.1).
+ */
+export function openAppWindow(url: string): void {
+  if (process.platform !== "win32") return;
+  const edge = [process.env["ProgramFiles(x86)"], process.env.ProgramFiles]
+    .filter((d): d is string => !!d)
+    .map((d) => join(d, "Microsoft", "Edge", "Application", "msedge.exe"))
+    .find((p) => existsSync(p));
+  if (!edge) return openUrl(url);
+  spawn(edge, [`--app=${url}`, "--window-size=440,600"], { detached: true, stdio: "ignore" }).unref();
 }
 
 /** Opens an address in the default browser. */

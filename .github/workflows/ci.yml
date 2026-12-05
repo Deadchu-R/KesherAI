@@ -30,6 +30,13 @@ jobs:
       - run: pnpm -w build:packages && node --no-experimental-require-module -e "import('@kesher/core').then(() => console.log('core loads without require(esm)'))"
         working-directory: apps/desktop
       # The real server, started empty: it answers, serves the interface, and refuses foreign websites.
+      # The Companion's native tray (Rust): its tests, then the release build (a failure here shows in CI; the app
+      # itself falls back to the PowerShell tray when the file is missing).
+      - name: Companion native tray
+        working-directory: packages/companion/native
+        run: |
+          cargo test --locked
+          cargo build --release --locked
       - run: node scripts/smoke.mjs
       # The interface on every version: every main screen at computer and phone width, no page errors,
       # nothing wider than the screen. The pictures are kept when it fails.

@@ -9,6 +9,7 @@ const deps: ApiDeps = {
   status: async () => ({}) as never,
   command: async (name) => ({ ok: name !== "chat", say: { en: `ran ${String(name)}`, he: "" } }),
   page: async () => "<html>page</html>",
+  quickPage: async () => "<html>quick</html>",
 };
 
 async function withApi(fn: (call: (path: string, init?: RequestInit & { key?: string | null }) => Promise<Response>) => Promise<void>): Promise<void> {
@@ -35,6 +36,9 @@ test("health and the page need no key; the page holds no data", async () => {
   await withApi(async (call) => {
     assert.deepEqual(await (await call("/health", { key: null })).json(), { ok: true, companion: true, version: "9.9.9" });
     assert.match(await (await call("/", { key: null })).text(), /page/);
+    const quick = await call("/quick", { key: null });
+    assert.match(await quick.text(), /quick/);
+    assert.match(quick.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
   });
 });
 

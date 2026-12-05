@@ -2,7 +2,8 @@
  * The Companion's local HTTP API, on 127.0.0.1 only:
  *  - `GET /health`            no key: `{ ok, companion, version }` (the second copy of the Companion uses it to see
  *                             that one already runs, so there is a single instance).
- *  - `GET /` (the status page) no key: the page holds no data; it reads the key from the address after `#t=`.
+ *  - `GET /` (the status page) and `GET /quick` (the quick-chat window, opened by the tray's hotkey) no key: the pages
+ *    hold no data; they read the key from the address after `#t=`.
  *  - `GET /api/companion/remote` (the hub link: paired, pairing code, last poll) and `POST /api/companion/remote`
  *    `{ action: "pair", url? }` or `{ action: "unlink" }`.
  *  - `GET /api/companion/status`, `POST /api/companion/command` `{ name, arg? }`, `POST /mcp` (JSON-RPC): need
@@ -25,6 +26,8 @@ export interface ApiDeps {
   command: RunCommand;
   /** The status page's HTML, or undefined when it is not installed. */
   page: () => Promise<string | undefined>;
+  /** The quick-chat window's HTML, or undefined when it is not installed. */
+  quickPage?: () => Promise<string | undefined>;
   /** The phone's sealed command channel through the hub (remote.ts). */
   remote?: CompanionRemote;
   now?: () => number;
@@ -79,6 +82,10 @@ export function createApi(d: ApiDeps, port: number): Server {
       if (req.method === "GET" && (url.pathname === "/" || url.pathname === "/companion.html")) {
         const html = await d.page();
         return html ? send(res, 200, html, "text/html") : send(res, 404, { error: "The status page is not installed." });
+      }
+      if (req.method === "GET" && url.pathname === "/quick") {
+        const html = await d.quickPage?.();
+        return html ? send(res, 200, html, "text/html") : send(res, 404, { error: "The quick chat is not installed." });
       }
       const guarded = url.pathname === "/mcp" || url.pathname.startsWith("/api/companion/");
       if (!guarded) return send(res, 404, { error: "Not found." });

@@ -91,7 +91,8 @@
         "from": "../../packages/companion/dist",
         "to": "companion",
         "filter": [
-          "*.js"
+          "*.js",
+          "kesher-tray.exe"
         ]
       },
       {

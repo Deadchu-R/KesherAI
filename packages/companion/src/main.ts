@@ -18,7 +18,7 @@ import { commandHandler, type CommandDeps } from "./commands.js";
 import { FolderBook, HandoffManager } from "./handoff.js";
 import * as platform from "./platform.js";
 import { CompanionRemote } from "./remote.js";
-import { startTray } from "./tray.js";
+import { NATIVE_TRAY_FILE, startTray } from "./tray.js";
 import type { CommandResult, CompanionStatus, Say, UpdatePhase } from "./types.js";
 import { companionFilesChanged, updateKesher } from "./updater.js";
 import { Watchdog } from "./watchdog.js";
@@ -147,8 +147,8 @@ async function main(): Promise<void> {
   await remote.load();
   remote.start();
 
-  const page = async () => {
-    for (const p of [join(RESOURCES, "web", "companion.html"), join(HERE, "..", "..", "..", "apps", "web", "public", "companion.html")]) {
+  const page = async (file = "companion.html") => {
+    for (const p of [join(RESOURCES, "web", file), join(HERE, "..", "..", "..", "apps", "web", "public", file)]) {
       try {
         return await readFile(p, "utf8");
       } catch {
@@ -163,7 +163,7 @@ async function main(): Promise<void> {
   let server: ReturnType<typeof createApi> | undefined;
   for (; port < FIRST_PORT + 5 && !server; port++) {
     if (await companionOn(port)) return;
-    const candidate = createApi({ token, version, status: readStatus, command: run, page, remote }, port);
+    const candidate = createApi({ token, version, status: readStatus, command: run, page, quickPage: () => page("companion-quick.html"), remote }, port);
     const listening = await new Promise<boolean>((resolve) => {
       candidate.once("error", () => resolve(false));
       candidate.listen(port, "127.0.0.1", () => resolve(true));
@@ -179,11 +179,14 @@ async function main(): Promise<void> {
   const act = async (id: string) => {
     if (id === "quit") return shutdown();
     if (id === "status") return platform.openUrl(`http://127.0.0.1:${port}/#t=${token}`);
+    if (id === "quick-chat") return platform.openAppWindow(`http://127.0.0.1:${port}/quick#t=${token}`);
     if (id === "autostart-on" || id === "autostart-off") return void (await run("autostart", id === "autostart-on"));
     const r = await run(id);
     tray?.balloon("Kesher Companion", `${r.say.he}\n${r.say.en}`);
   };
-  const tray = await startTray(join(root, "companion"), (id) => void act(id));
+  // The native tray next to the Companion's files (installed), or as cargo builds it (from the source tree).
+  const nativeTray = [join(HERE, NATIVE_TRAY_FILE), join(HERE, "..", "native", "target", "release", NATIVE_TRAY_FILE)];
+  const tray = await startTray(join(root, "companion"), (id) => void act(id), nativeTray);
 
   /** Its own files were replaced by an update: start again from the new ones (after closing the port), then leave. */
   let relaunching = false;

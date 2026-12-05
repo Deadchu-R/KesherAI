@@ -83,6 +83,16 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           Copy-Item "$env:RUNNER_TEMP\softcam\LICENSE" "$out\LICENSE-softcam.txt"
           Get-ChildItem $out
+      # The Companion's native tray (Rust, packages/companion/native), next to its files. A problem here never stops a
+      # release: without the file the Companion uses its PowerShell tray.
+      - if: runner.os == 'Windows'
+        name: Build the Companion's native tray
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          cargo build --release --locked --manifest-path packages/companion/native/Cargo.toml
+          if ($LASTEXITCODE) { exit 1 }
+          Copy-Item packages/companion/native/target/release/kesher-tray.exe packages/companion/dist/
       # The Google sign-in client comes from the repository's secrets, so it is in the app but never in the source.
       - name: Add the Google and GitHub sign-in clients
         env:
