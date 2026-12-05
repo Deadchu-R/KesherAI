@@ -24,6 +24,7 @@ export const SHORTCUTS: readonly ShortcutDef[] = [
   { id: "screenLens", scope: "global", key: "Ctrl+Alt+L", mac: "Ctrl+Alt+L", en: "Screen lens (ask, search, translate a part of the screen)", he: "עדשת מסך (לשאול, לחפש, לתרגם חלק מהמסך)" },
   { id: "dictate", scope: "global", key: "Ctrl+Alt+D", mac: "Ctrl+Alt+D", en: "Dictation into any app", he: "הכתבה לכל אפליקציה" },
   { id: "gameHelper", scope: "global", key: "Ctrl+Alt+G", mac: "Cmd+Alt+G", en: "Game helper", he: "עוזר משחקים" },
+  { id: "quickChat", scope: "global", key: "Ctrl+Alt+C", mac: "Cmd+Alt+C", en: "Quick chat with Kesher Companion", he: "צ'אט מהיר עם Kesher Companion" },
   { id: "stopComputer", scope: "global", key: "Ctrl+Alt+Escape", mac: "Cmd+Shift+Escape", en: "Stop computer control", he: "עצירת שליטה במחשב" },
 ];
 

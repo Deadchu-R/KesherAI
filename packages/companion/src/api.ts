@@ -9,10 +9,11 @@
  * Other websites cannot use it: a request must carry this server's own Host, and an Origin header (a browser page)
  * must be this server too. Wrong keys are limited to 10 a minute.
  */
+import { randomUUID } from "node:crypto";
 import { timingSafeEqual } from "node:crypto";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { mcpHandle, type RunCommand } from "./mcp.js";
-import type { CommandResult, CompanionStatus } from "./types.js";
+import type { ChatEvent, ChatRequest, CommandResult, CompanionStatus } from "./types.js";
 
 /** What the API needs. */
 export interface ApiDeps {
@@ -84,7 +85,29 @@ export function createApi(d: ApiDeps, port: number): Server {
         return send(res, 401, { error: "Missing or wrong key." });
       }
       if (req.method === "GET" && url.pathname === "/api/companion/status") return send(res, 200, await d.status());
-      if (req.method === "POST" && (url.pathname === "/api/companion/command" || url.pathname === "/mcp")) {
+              if (req.method === "POST" && url.pathname === "/api/companion/chat") {
+                const text = await readBody(req);
+                let body: ChatRequest | undefined;
+                try {
+                  body = text === undefined ? undefined : (JSON.parse(text || "{}") as ChatRequest);
+                } catch {
+                  body = undefined;
+                }
+                if (!body || typeof body.message !== "string" || !body.message.trim()) return send(res, 400, { error: "Send { message }." });
+                res.writeHead(200, { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+                const id = randomUUID();
+                const write = (e: ChatEvent) => res.write(`${JSON.stringify(e)}\n`);
+                write({ type: "start", id });
+                // Stage 2 placeholder: real ClaudeCliRunner streams tool_use/text from `claude -p --output-format stream-json`.
+                // This stub proves the streaming contract end-to-end so the phone and desktop overlay can connect now.
+                write({ type: "tool", name: "companion.chat", state: "start" });
+                const echo = body.message.trim().slice(0, 200);
+                write({ type: "text", delta: `(companion stub) ${echo}` });
+                write({ type: "tool", name: "companion.chat", state: "end", ok: true });
+                write({ type: "end", id });
+                return res.end();
+              }
+              if (req.method === "POST" && (url.pathname === "/api/companion/command" || url.pathname === "/mcp")) {
         const text = await readBody(req);
         let body: unknown;
         try {

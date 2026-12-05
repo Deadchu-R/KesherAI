@@ -43,3 +43,17 @@ export interface CommandResult {
 export const COMMANDS = ["status", "open", "start", "stop", "restart", "repair", "update", "autostart", "chat"] as const;
 /** One of {@link COMMANDS}. */
 export type CommandName = (typeof COMMANDS)[number];
+
+/** A single event in a companion chat stream (NDJSON line). */
+export type ChatEvent =
+  | { type: "start"; id: string }
+  | { type: "text"; delta: string }
+  | { type: "tool"; name: string; state: "start" | "end"; ok?: boolean }
+  | { type: "error"; message: string }
+  | { type: "end"; id: string };
+
+/** Body of POST /api/companion/chat. */
+export interface ChatRequest {
+  message: string;
+  session?: string;
+}

@@ -71,9 +71,47 @@ export async function companionRoutes(app: FastifyInstance, root: string, call: 
     return reply.code(r.code).send(r.body);
   });
   /** One command: `{ name, arg? }`; the Companion allows only its own list (open, start, stop, restart, repair, update...). */
-  app.post<{ Body: { name?: unknown; arg?: unknown } | undefined }>("/api/companion/command", async (req, reply) => {
-    const name = typeof req.body?.name === "string" ? req.body.name.slice(0, 20) : "";
-    const r = await forward("/api/companion/command", { method: "POST", body: JSON.stringify({ name, ...(typeof req.body?.arg === "boolean" ? { arg: req.body.arg } : {}) }) });
-    return reply.code(r.code).send(r.body);
-  });
-}
+      app.post<{ Body: { name?: unknown; arg?: unknown } | undefined }>("/api/companion/command", async (req, reply) => {
+        const name = typeof req.body?.name === "string" ? req.body.name.slice(0, 20) : "";
+        const r = await forward("/api/companion/command", { method: "POST", body: JSON.stringify({ name, ...(typeof req.body?.arg === "boolean" ? { arg: req.body.arg } : {}) }) });
+        return reply.code(r.code).send(r.body);
+      });
+      /**
+       * Streaming chat with the Companion (NDJSON). The phone and the desktop quick-chat overlay call this so they work
+       * through KesherAI's relay while it is up; when KesherAI is closed they hit the Companion directly on its port.
+       */
+      app.post<{ Body: { message?: unknown; session?: unknown } | undefined }>("/api/companion/chat", async (req, reply) => {
+        const info = await readCompanionInfo(root);
+        if (!info) return reply.code(503).send({ error: "Kesher Companion is not running on this PC. / ה-Companion לא רץ במחשב.", companion: false });
+        const message = typeof req.body?.message === "string" ? req.body.message.slice(0, 4000) : "";
+        if (!message.trim()) return reply.code(400).send({ error: "Send { message }." });
+        const session = typeof req.body?.session === "string" ? req.body.session.slice(0, 64) : undefined;
+        try {
+          const upstream = await call(`http://127.0.0.1:${info.port}/api/companion/chat`, {
+            method: "POST",
+            headers: { authorization: `Bearer ${info.token}`, "content-type": "application/json" },
+            body: JSON.stringify({ message, ...(session ? { session } : {}) }),
+            signal: AbortSignal.timeout(10 * 60_000),
+          });
+          if (!upstream.ok || !upstream.body) return reply.code(upstream.status || 503).send({ error: "Kesher Companion did not answer the chat stream.", companion: false });
+              reply.raw.writeHead(upstream.status, {
+                "content-type": upstream.headers.get("content-type") ?? "application/x-ndjson; charset=utf-8",
+                "cache-control": "no-store",
+                "x-content-type-options": "nosniff",
+              });
+              const reader = upstream.body.getReader();
+              try {
+                while (true) {
+                  const { done, value } = await reader.read();
+                  if (done) break;
+                  reply.raw.write(value);
+                }
+              } finally {
+                reader.releaseLock();
+              }
+              return reply.raw.end();
+        } catch {
+          return reply.code(503).send({ error: "Kesher Companion did not answer. / ה-Companion לא ענה.", companion: false });
+        }
+      });
+    }
