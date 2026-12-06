@@ -264,6 +264,133 @@ export function nextTopicsPrompt(categories: readonly string[]): string {
 /** How many open categories (the current one and the next ones) the refill keeps the queue filled for. */
 export const LOOK_AHEAD = 3;
 
+/** At most this many topics one report's "what to research next" section becomes ({@link reportProposals}). */
+export const PROPOSAL_CAP = 8;
+
+/** How many suggested topics the reader keeps in all; the oldest are dropped past it. */
+export const PROPOSALS_KEEP = 40;
+
+/**
+ * A follow-up research topic a finished report proposed: shown in Research as a suggestion to approve or reject (the
+ * state "proposed"). Not a prompt yet — never sent to Gemini and never counted in the queue. Approving it makes a
+ * normal prompt (gemini-reader.ts `proposalAction`).
+ */
+export interface ProposedTopic {
+  /** The topic to research: public text only ({@link cleanTopic}), one line, at most 300 characters. */
+  title: string;
+  /** Why it is worth researching, in the report's own words (one line, at most 300 characters). */
+  why: string;
+  /** Deep Research needed: the topic or the report says so — never the topic's length. */
+  deep: boolean;
+  /** Set when Research approves it (a prompt was made and sent from it). */
+  approvedAt?: number;
+  /** Set when Research rejects it: kept so it is never offered again. */
+  rejectedAt?: number;
+}
+
+/** A report section listing what to research next, in the shapes the models write it (English and Hebrew). */
+const NEXT_HEADING =
+  /^(?:what\s+to\s+research\s+next|what\s+else\s+to\s+research|next\s+research\s+(?:topics|questions|ideas|steps)?|research\s+(?:topics|questions)\s+(?:for\s+)?(?:follow[ -]?up|next|further|to\s+explore)|topics?\s+to\s+research|further\s+research\s+(?:topics|questions|ideas)?|suggested\s+(?:follow[ -]?up\s+)?research|רעיונות?\s+למחקר|הצעות?\s+(?:ל|של)?מחקר|מה\s+(?:עוד\s+)?ל(?:מחקר|חקור)|נושאי?\s+מחקים?\s+(?:הבאים|להמשך|הבא))/i;
+
+/** Whether a report line is the heading of a "what to research next" section (its markdown decoration ignored). */
+function isNextHeading(line: string): boolean {
+  const t = line
+    .replace(/^#{1,6}\s+/, "")
+    .replace(/^\s*(?:>\s*)+/, "")
+    .replace(/[*_`]+/g, "")
+    .replace(/\s*[:—–-]\s*$/, "")
+    .trim();
+  return !!t && NEXT_HEADING.test(t);
+}
+
+/**
+ * The lines of a report's "what to research next" section: from its heading to the next heading (or the end), else [].
+ *
+ * @param text - The whole report.
+ */
+function nextSectionLines(text: string): string[] {
+  const lines = text.split(/\r?\n/);
+  const start = lines.findIndex((l) => isNextHeading(l));
+  if (start < 0) return [];
+  const out: string[] = [];
+  for (let i = start + 1; i < lines.length; i++) {
+    const l = lines[i]!;
+    if (/^#{1,6}\s+\S/.test(l) || /^\*\*[^*]+\*\*\s*$/.test(l.trim()) || /^(?:-{3,}|={3,})\s*$/.test(l.trim())) break;
+    out.push(l);
+  }
+  return out;
+}
+
+/** One suggested item's line into its topic and its why: bold, dash or colon separates them. */
+function splitSuggestion(raw: string): { title: string; why: string } {
+  const t = raw.replace(/\*\*/g, "").replace(/\s+/g, " ").trim();
+  const m = /^(.{3,160}?)(?:\s+(?:—|–|-)\s+|\s*:\s+)([\s\S]*)$/.exec(t);
+  return { title: (m?.[1] ?? t).trim(), why: (m?.[2] ?? "").trim().slice(0, 300) };
+}
+
+/** The item's own words saying it needs Deep Research (the topic says deep / מעמיק). */
+const DEEP_ITEM = /\bdeep(?:\s+research)?\b|מעמיק/i;
+/** The item saying Deep Research is NOT needed, so "deep" elsewhere in it does not decide. */
+const DEEP_ITEM_NO = /\bdeep\s+research\s*(?::|–|-)?\s*(?:no|false|not\s+needed|unnecessary|skip)\b|מחקר\s+מעמיק\s*(?::|–|-)?\s*לא/i;
+/** The report itself saying these suggestions need Deep Research. */
+const DEEP_REPORT =
+  /\bdeep\s+research\s+(?:is\s+)?(?:needed|required|necessary)\b|\bneeds?\s+deep\s+research\b|deep\s+research\s+(?:is\s+)?(?:for|on|of)\s+(?:all|each|these|them)\b|נדרש(?:ה)?\s+מחקר\s+מעמיק|מחקר\s+מעמיק\s+נדרש/i;
+
+/**
+ * The "what to research next" suggestions of a finished research report: up to {@link PROPOSAL_CAP} topics, each with
+ * its why and whether it needs Deep Research. Private text is dropped (cleanTopic, like every prompt), and a topic
+ * already asked (`taken`: the prompts' titles and topics) or already proposed is not suggested again.
+ *
+ * @param text - The whole report.
+ * @param taken - Topics already asked or researched, and suggestions already proposed.
+ * @returns The suggestions in the report's order; [] when the report has no such section.
+ */
+export function reportProposals(text: string, taken: readonly string[] = []): ProposedTopic[] {
+  const section = nextSectionLines(text);
+  if (!section.length) return [];
+  const paras = section.filter((l) => l.trim());
+  const raws: string[] = [];
+  if (paras.some((l) => /^[-*]\s+|\d+[.)]\s+/.test(l.trim()))) {
+    // Bulleted or numbered: each item starts at its marker, its following lines continue it.
+    let cur: string | undefined;
+    const push = () => {
+      if (cur?.trim()) raws.push(cur.trim());
+      cur = undefined;
+    };
+    for (const l of paras) {
+      const b = /^([-*]|\d+[.)])\s+(.*)$/.exec(l.trim());
+      if (b) {
+        push();
+        cur = b[2]!;
+      } else if (cur !== undefined) cur += ` ${l.trim()}`;
+      else push();
+    }
+    push();
+  } else {
+    // No markers: each blank-line-separated paragraph is one suggestion.
+    let cur: string[] = [];
+    for (const l of section) {
+      if (l.trim()) cur.push(l.trim());
+      else if (cur.length) {
+        raws.push(cur.join(" "));
+        cur = [];
+      }
+    }
+    if (cur.length) raws.push(cur.join(" "));
+  }
+  const deepReport = DEEP_REPORT.test(text);
+  const out: ProposedTopic[] = [];
+  for (const raw of raws) {
+    const { title: rawTitle, why } = splitSuggestion(raw);
+    const title = cleanTopic(rawTitle);
+    if (!title) continue;
+    if (taken.some((t) => sameTask(t, title)) || out.some((p) => sameTask(p.title, title))) continue;
+    out.push({ title, why, deep: deepReport || (DEEP_ITEM.test(raw) && !DEEP_ITEM_NO.test(raw)) });
+    if (out.length >= PROPOSAL_CAP) break;
+  }
+  return out;
+}
+
 /**
  * The categories still open in "Order of work by whole categories", in that order (`0a`, `0b`, `0c`, `1`…`10`). A
  * category is open unless its block (its line and the lines under it, up to the next category) has a ✅ and no ⬜.
