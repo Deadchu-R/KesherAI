@@ -950,6 +950,7 @@ Every area below is its own `## Backlog:` section (one line per feature; ✅ = a
 - ✅ Project index: code_map, find_symbol, find_assets cached by file time (FUTURE_FEATURES)
 
 ## Backlog: Far future
+- ⬜ "Share a place from social media" (idea from the RYOKO app launch, Roee 06.12): share a Reel/post/story from Instagram etc. to KesherAI like to a friend (Android share target + phone), the local model + Gemini research identify the place (caption, location tag, visible text), pin it on a personal map sorted by category, city and country, then plan a trip from the saved places with an assistant that also suggests unsaved places that fit the trip's style; works for local places too (a coffee cart on the way to Jerusalem). Not built. First step: research via Gemini (competitors: RYOKO, Wanderlog, Pinterest/Google Maps lists; on-device place recognition; privacy: nothing leaves the PC except what Roee allows). Must also work in remote and in chat.
 - ⬜ Remote control of the computer with several monitors, as a plugin (like Google Remote Desktop) not built → moved up to 0b/0c (30.11)
 - ⬜ Anyone can host their own hub from KesherAI's hub builder, after the builder exists not built
 - ⬜ Live avatar instead of the camera in video calls, with a warning to the user not built
