@@ -1,9 +1,12 @@
+import { homedir } from "node:os";
 import { basename } from "node:path";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { redactLeaks } from "@kesher/shared";
 import { isLocalRequest } from "../auth.js";
 import { modelTurnFor } from "../model-turn.js";
 import { findGameProjects } from "../game-projects.js";
+import { findIdes, openInIde } from "../ide.js";
+import { resolveLogFile } from "../log-open.js";
 import { LOG_LEVELS, type LogLevel } from "../log-parse.js";
 import { PATTERN_LABELS, type PatternLabel } from "../log-patterns.js";
 import { explainPrompt, LogReader, summaryPrompt } from "../log-reader.js";
@@ -34,6 +37,7 @@ function fail(reply: FastifyReply, err: unknown, status = 400) {
  * - GET /api/logs/patterns?source=&levels=&since=&look=0 · GET /api/logs/patterns/:id/lines?source=&limit=
  * - PUT /api/logs/patterns/:id/label { source, label: "bug" | "known" | "ignore" | null }
  * - POST /api/logs/explain { kind: "pattern" | "hour", source?, patternId?, modelId?, lang? }
+ * - POST /api/logs/open { file, line } (the computer itself only: opens a file named in a line in the code editor)
  * - POST /api/logs/files { path } · DELETE /api/logs/files/:id
  *
  * @param app - Fastify instance.
@@ -193,6 +197,25 @@ export function logRoutes(app: FastifyInstance, s: KesherServices): void {
       return { text: out.text.replace(/<think>[\s\S]*?<\/think>\s*/g, "").trim(), model: model.id, hidden };
     } catch (err) {
       return reply.code(502).send({ error: (err as Error).message });
+    }
+  });
+
+  /**
+   * Opens a source file named in a log line at its line in the first code editor found (log-open.ts checks the
+   * path). On the computer itself only: the editor opens on its screen.
+   */
+  app.post<{ Body: { file?: string; line?: number } }>("/api/logs/open", async (req, reply) => {
+    if (!isLocalRequest(req)) return reply.code(403).send({ error: "Open the file on the computer itself." });
+    try {
+      const roots = (await findGameProjects({ ...(s.unreal.projectFile ? { unrealFile: s.unreal.projectFile } : {}) })).map((p) => p.path);
+      const file = await resolveLogFile(String(req.body?.file ?? ""), roots, homedir());
+      const ide = (await findIdes())[0];
+      if (!ide) return reply.code(404).send({ error: "No code editor was found on this computer." });
+      const line = Math.floor(Number(req.body?.line));
+      openInIde(ide, file, line >= 1 && line <= 1_000_000 ? line : 1);
+      return { ok: true, editor: ide.name };
+    } catch (err) {
+      return fail(reply, err);
     }
   });
 

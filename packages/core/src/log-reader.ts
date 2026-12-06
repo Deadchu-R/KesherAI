@@ -131,7 +131,7 @@ export function isInside(folder: string, file: string, platform: NodeJS.Platform
 }
 
 /** File names never read: keys, passwords and settings that hold secrets. */
-const SECRET_NAME = /(^\.env(\..*)?$)|(^id_[a-z0-9]+$)|\.(pem|key|p12|pfx|kdbx|keystore|jks)$|credential|secret|password|token|cookies?(\.sqlite)?$/i;
+export const SECRET_NAME = /(^\.env(\..*)?$)|(^id_[a-z0-9]+$)|\.(pem|key|p12|pfx|kdbx|keystore|jks)$|credential|secret|password|token|cookies?(\.sqlite)?$/i;
 
 /**
  * Checks a file the user wants to add as a log source.

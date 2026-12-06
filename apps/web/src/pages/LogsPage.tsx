@@ -3,8 +3,9 @@ import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { RichText } from "../RichText";
-import { ago, LEVELS, linkedSource, loadSavedFilters, logQuery, matchesIncludeExclude, patternFromLine, RANGES, saveSavedFilters, sizeText, trendPath, type LogFilters, type LogLevel, type LogRange, type SavedFilter } from "../logs-view";
+import { ago, fileRefs, LEVELS, linkedSource, loadSavedFilters, logQuery, MERGE_MAX, mergedQuery, matchesIncludeExclude, patternFromLine, RANGES, saveSavedFilters, sizeText, trendPath, type LogFilters, type LogLevel, type LogRange, type SavedFilter } from "../logs-view";
 import type { ModelInfo, ModelListing } from "../api";
+import { UsageLogView } from "./UsageLogView";
 import "./logs-page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -15,6 +16,7 @@ interface Entry { n: number; t?: number; level: LogLevel; cat?: string; msg: str
 interface Hit { entry: Entry; before: Entry[]; after: Entry[] }
 interface SearchResult { hits: Hit[]; matched: number; truncated: boolean; total: number; readTruncated: boolean; cats: string[] }
 type Label = "bug" | "known" | "ignore";
+interface MergedResult { lines: Array<{ source: string; entry: Entry }>; matched: number; truncated: boolean; readTruncated: boolean }
 interface Pattern { id: string; template: string; level: LogLevel; cat?: string; count: number; first?: number; last?: number; trend: number[]; rising: boolean; sample: string; label?: Label; isNew?: boolean; surging?: boolean }
 interface Explained { text: string; model: string | null; hidden: number }
 
@@ -34,11 +36,23 @@ const nameOf = (s: Source) => (he() ? s.nameHe : s.name);
 const timeText = (t?: number) => (t ? new Date(t).toLocaleString([], { dateStyle: "short", timeStyle: "medium" }) : "");
 
 /** One entry: its level, time, category and message, and its stack trace folded. */
-function EntryLine({ e, dim, onInclude, onExclude }: { e: Entry; dim?: boolean; onInclude?: (msg: string) => void; onExclude?: (msg: string) => void }) {
+function EntryLine({ e, dim, tag, onInclude, onExclude }: { e: Entry; dim?: boolean; tag?: string; onInclude?: (msg: string) => void; onExclude?: (msg: string) => void }) {
+  // A file:line in the message opens in the code editor on the computer (not from the phone: the editor opens there).
+  const openRef = (file: string, line: number) =>
+    void api("/api/logs/open", { method: "POST", body: { file, line } }).then(() => undefined, (err: Error) => toast(err.message));
   return (
     <div className={`log-line lvl-${e.level}${dim ? " dim" : ""}`}>
       <span className="log-meta" dir="ltr">{e.t ? new Date(e.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) : `#${e.n}`}{e.cat ? ` ${e.cat}` : ""}</span>
-      <span className="log-msg" dir="auto">{e.msg}</span>
+      {tag && <span className="pill log-src-tag" dir="auto" title={tag}>{tag}</span>}
+      <span className="log-msg" dir="auto">
+        {fileRefs(e.msg).map((part, i) =>
+          "file" in part && !isRemote() ? (
+            <button key={i} type="button" className="link-btn log-ref" dir="ltr" title={L("פתח בעורך הקוד במחשב", "Open in the code editor on the computer")} onClick={() => openRef(part.file, part.line)}>{part.text}</button>
+          ) : (
+            <span key={i}>{part.text}</span>
+          ),
+        )}
+      </span>
       {!dim && onInclude && onExclude && (
         <span className="log-line-actions">
           <button type="button" className="chip-text log-line-btn" title={L("רק זה", "Only this")} aria-label={L("רק זה", "Only this")} onClick={() => onInclude(e.msg)}>+</button>
@@ -90,6 +104,14 @@ export function LogsPage() {
   const [addPath, setAddPath] = useState("");
   const [savedFilters, setSavedFilters] = useState<SavedFilter[]>([]);
   const [newFilterName, setNewFilterName] = useState("");
+  // Merge mode (l-04, like lnav): several logs' lines in one time-ordered list, each line tagged with its log.
+  const [usageView, setUsageView] = useState(false);
+  const [merging, setMerging] = useState(false);
+  const [mergeIds, setMergeIds] = useState<string[]>([]);
+  const [merged, setMerged] = useState<MergedResult | null>(null);
+  const mergeOn = merging && mergeIds.length > 0;
+  const toggleMerge = (id: string) => setMergeIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : cur.length < MERGE_MAX ? [...cur, id] : cur));
+  const pickSource = (id: string) => (merging ? toggleMerge(id) : setSource(id));
 
   useEffect(() => {
     setSavedFilters(loadSavedFilters());
@@ -137,13 +159,15 @@ export function LogsPage() {
     if (!source) return;
     setBusy(true);
     const done = () => setBusy(false);
-    if (tab === "patterns") {
+    if (mergeOn) {
+      void api<MergedResult>(`/api/logs/merged?${mergedQuery(mergeIds, f, Date.now(), { limit: 300 })}`).then(setMerged, (e: Error) => toast(e.message)).finally(done);
+    } else if (tab === "patterns") {
       void api<{ patterns: Pattern[]; total: number; readTruncated: boolean }>(`/api/logs/patterns?${logQuery(source, { levels: f.levels, range: f.range })}`).then(setPatterns, (e: Error) => toast(e.message)).finally(done);
     } else {
       void api<SearchResult>(`/api/logs/search?${logQuery(source, f, Date.now(), { context: 2, limit: 200 })}`).then(setFound, (e: Error) => toast(e.message)).finally(done);
     }
   };
-  useEffect(load, [source, tab, f]);
+  useEffect(load, [source, tab, f, mergeOn, mergeIds]);
   useEffect(() => {
     setOpen({});
     setExplained({});
@@ -212,6 +236,7 @@ export function LogsPage() {
       <div className="row logs-head">
         <h1 className="grow">{L("יומנים", "Logs")}</h1>
         <button type="button" className="primary" disabled={summary === "loading"} onClick={summarize}>{summary === "loading" ? L("מסכם…", "Summarizing…") : L("✨ סכם את השגיאות של השעה האחרונה", "✨ Summarize the last hour's errors")}</button>
+        <button type="button" aria-pressed={usageView} className={usageView ? "on" : ""} onClick={() => setUsageView((x) => !x)}>{usageView ? L("חזרה ליומנים", "Back to logs") : L("📈 יומן שימוש", "📈 Usage log")}</button>
         <button type="button" disabled={busy} onClick={() => { loadSources(); load(); }}>{L("רענן", "Refresh")}</button>
       </div>
       <p className="muted small">{L("כל היומנים של KesherAI, המנועים, הסוכנים ו-Unreal/Unity במקום אחד: חיפוש, קיבוץ לתבניות והסבר עם המודל המקומי. רק קריאה; שום יומן לא נשלח לענן אלא אם בחרת מודל ענן.", "Every log of KesherAI, the engines, the agents and Unreal/Unity in one place: search, grouping into patterns, and Explain with the local model. Read only; no log goes to the cloud unless you pick a cloud model.")}</p>
@@ -224,8 +249,10 @@ export function LogsPage() {
         </section>
       )}
 
-      <div className="logs-body">
+      {usageView ? <UsageLogView /> : (
+      <div className={`logs-body${merging ? " merging" : ""}`}>
         <aside className="logs-sources card" aria-label={L("מקורות", "Sources")}>
+          {merging && <p className="muted small">{L(`סמנו עד ${MERGE_MAX} יומנים למיזוג (${mergeIds.length} מסומנים)`, `Tick up to ${MERGE_MAX} logs to merge (${mergeIds.length} ticked)`)}</p>}
           {GROUPS.map(([g, gHe, gEn]) => {
             const list = (sources ?? []).filter((s) => s.group === g);
             if (!list.length) return null;
@@ -233,9 +260,9 @@ export function LogsPage() {
               <div key={g} className="logs-group">
                 <div className="muted small logs-group-title">{L(gHe, gEn)}</div>
                 {list.map((s) => (
-                  <div key={s.id} className={`logs-source${s.id === source ? " on" : ""}`}>
-                    <button type="button" className="logs-source-pick" aria-pressed={s.id === source} onClick={() => setSource(s.id)}>
-                      <span className="grow" dir="auto">{nameOf(s)}</span>
+                  <div key={s.id} className={`logs-source${(merging ? mergeIds.includes(s.id) : s.id === source) ? " on" : ""}`}>
+                    <button type="button" className="logs-source-pick" aria-pressed={merging ? mergeIds.includes(s.id) : s.id === source} onClick={() => pickSource(s.id)}>
+                      <span className="grow" dir="auto">{merging && <span className="logs-source-tick" aria-hidden="true">{mergeIds.includes(s.id) ? "☑ " : "☐ "}</span>}{nameOf(s)}</span>
                       <span className="muted small" dir="ltr">{[sizeText(s.size), s.modified ? ago(s.modified, he()) : ""].filter(Boolean).join(" · ")}</span>
                     </button>
                     {s.removable && !isRemote() && <button type="button" className="chip" aria-label={L("הסר מהרשימה", "Remove from the list")} onClick={() => removeFile(s)}>✕</button>}
@@ -263,10 +290,11 @@ export function LogsPage() {
           </select>
           <div className="row logs-tabs">
             <div className="seg-pills" role="tablist" aria-label={L("תצוגה", "View")}>
-              <button type="button" role="tab" aria-selected={tab === "patterns"} className={tab === "patterns" ? "on" : ""} onClick={() => setTab("patterns")}>{L("תבניות", "Patterns")}</button>
-              <button type="button" role="tab" aria-selected={tab === "lines"} className={tab === "lines" ? "on" : ""} onClick={() => setTab("lines")}>{L("שורות", "Lines")}</button>
+              <button type="button" role="tab" aria-selected={tab === "patterns" && !merging} className={tab === "patterns" && !merging ? "on" : ""} onClick={() => { setMerging(false); setTab("patterns"); }}>{L("תבניות", "Patterns")}</button>
+              <button type="button" role="tab" aria-selected={tab === "lines" && !merging} className={tab === "lines" && !merging ? "on" : ""} onClick={() => { setMerging(false); setTab("lines"); }}>{L("שורות", "Lines")}</button>
+              <button type="button" role="tab" aria-selected={merging} className={merging ? "on" : ""} title={L("שורות של כמה יומנים ברצף אחד לפי זמן", "Lines of several logs in one list by time")} onClick={() => { setMerging((x) => !x); setMergeIds((cur) => (cur.length ? cur : source ? [source] : [])); }}>{L("מיזוג", "Merge")}</button>
             </div>
-            {current && <span className="muted small grow" dir="auto">{nameOf(current)}{current.modified ? ` · ${L("נכתב", "written")} ${ago(current.modified, he())}` : ""}</span>}
+            {current && !merging && <span className="muted small grow" dir="auto">{nameOf(current)}{current.modified ? ` · ${L("נכתב", "written")} ${ago(current.modified, he())}` : ""}</span>}
           </div>
 
           <div className="logs-filters">
@@ -331,7 +359,25 @@ export function LogsPage() {
 
                       {busy && !patterns && !found && <p className="muted">{L("קורא…", "Reading…")}</p>}
 
-          {tab === "patterns" && patterns && (
+          {merging && !mergeOn && <p className="muted">{L("סמנו לפחות יומן אחד.", "Tick at least one log.")}</p>}
+          {mergeOn && merged && (
+            <>
+              <p className="muted small">
+                {L(`${merged.matched} שורות מתאימות מ-${mergeIds.length} יומנים, לפי זמן`, `${merged.matched} matching lines from ${mergeIds.length} logs, by time`)}
+                {merged.truncated ? L(` · מוצגות ${merged.lines.length} האחרונות`, ` · showing the last ${merged.lines.length}`) : ""}
+                {merged.readTruncated ? L(" · נקראו רק 16 MB האחרונים", " · only the last 16 MB were read") : ""}
+              </p>
+              <div className="log-lines card">
+                {merged.lines.filter((l) => matchesIncludeExclude(l.entry.msg, f.include, f.exclude)).map((l, i) => {
+                  const s = sources?.find((x) => x.id === l.source);
+                  return <EntryLine key={`${l.source}-${l.entry.n}-${i}`} e={l.entry} tag={s ? nameOf(s) : l.source} onInclude={addInclude} onExclude={addExclude} />;
+                })}
+                {!merged.lines.filter((l) => matchesIncludeExclude(l.entry.msg, f.include, f.exclude)).length && <p className="muted">{L("לא נמצא.", "Nothing found.")}</p>}
+              </div>
+            </>
+          )}
+
+          {!merging && tab === "patterns" && patterns && (
             <>
               <p className="muted small">
                 {L(`${shown.length} תבניות מתוך ${patterns.total} שורות`, `${shown.length} patterns from ${patterns.total} lines`)}
@@ -384,7 +430,7 @@ export function LogsPage() {
             </>
           )}
 
-          {tab === "lines" && found && (
+          {!merging && tab === "lines" && found && (
             <>
               <p className="muted small">
                 {L(`${found.matched} שורות מתאימות מתוך ${found.total}`, `${found.matched} matching lines of ${found.total}`)}
@@ -405,6 +451,7 @@ export function LogsPage() {
           )}
         </section>
       </div>
+      )}
     </div>
   );
 }

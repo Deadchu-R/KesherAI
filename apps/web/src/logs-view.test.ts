@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ago, linkedSource, logQuery, matchesIncludeExclude, patternFromLine, sizeText, trendPath } from "./logs-view";
+import { ago, fileRefs, linkedSource, logQuery, mergedQuery, matchesIncludeExclude, patternFromLine, sizeText, trendPath } from "./logs-view";
 
 test("logQuery: only what is set; all four levels is no filter; the range becomes since", () => {
   assert.equal(logQuery("kesher-main", {}), "source=kesher-main");
@@ -46,3 +46,24 @@ test("ago, sizeText and links to a source", () => {
       assert.equal(matchesIncludeExclude("user * logged in", ["user * logged in"]), true);
       assert.equal(matchesIncludeExclude("USER 123 LOGGED IN", ["user * logged in"]), true);
     });
+
+test("fileRefs: compiler and stack-trace references become parts; the text stays whole", () => {
+  const cs = fileRefs("Assets/Scripts/Player.cs(12,5): error CS1002: ; expected");
+  assert.deepEqual(cs[0], { text: "Assets/Scripts/Player.cs(12,5)", file: "Assets/Scripts/Player.cs", line: 12 });
+  assert.equal(cs.map((p) => p.text).join(""), "Assets/Scripts/Player.cs(12,5): error CS1002: ; expected");
+  const win = fileRefs("at D:\\proj\\Source\\Weapon.cpp:88:3 in Fire");
+  assert.deepEqual(win[1], { text: "D:\\proj\\Source\\Weapon.cpp:88:3", file: "D:\\proj\\Source\\Weapon.cpp", line: 88 });
+  assert.equal(fileRefs("UnityEngine.Debug:Log (object) (at Assets/A.cs:7)").filter((p) => "file" in p).length, 1);
+  // No line, no link; a plain message is one part.
+  assert.deepEqual(fileRefs("see Player.cs for details"), [{ text: "see Player.cs for details" }]);
+  assert.deepEqual(fileRefs(""), [{ text: "" }]);
+});
+
+test("mergedQuery: the sources joined, the same filters as one log, at most five", () => {
+  const q = new URLSearchParams(mergedQuery(["a", "b", "c", "d", "e", "f"], { q: "boom", levels: ["error"], range: "all" }, 0, { limit: 300 }));
+  assert.equal(q.get("sources"), "a,b,c,d,e");
+  assert.equal(q.get("source"), null);
+  assert.equal(q.get("q"), "boom");
+  assert.equal(q.get("levels"), "error");
+  assert.equal(q.get("limit"), "300");
+});

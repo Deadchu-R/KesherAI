@@ -73,4 +73,29 @@
   .logs-page .logs-head h1 { flex-basis: 100%; }
   .logs-page .logs-head button { flex: 1 1 auto; }
   .log-when { display: none; }
+  /* Merge mode: the picker becomes the list of logs to tick, on top. */
+  .logs-body.merging .logs-sources { display: flex; position: static; max-height: 40vh; }
+  .logs-body.merging .logs-source-select { display: none; }
 }
+/* Merging logs (l-04): a tick on each chosen log, and each line tagged with its log's name. */
+.logs-source-tick { flex: none; width: 18px; text-align: center; color: var(--muted); }
+.logs-source.on .logs-source-tick { color: var(--text); }
+.log-src-tag { max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; align-self: flex-start; font-size: 11px; }
+/* The usage log view: a totals card per executor, then the entries; warnings and errors stand out. */
+.usage-log { min-width: 0; }
+.usage-log-head { flex-wrap: wrap; gap: 8px; }
+.usage-task-box { min-width: 0; flex: 1 1 140px; }
+.usage-totals { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: 8px; }
+.usage-total { display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; min-width: 0; overflow-wrap: anywhere; }
+.usage-bad { color: var(--danger, #e5484d); }
+.usage-warn { color: var(--warn, #d9a21b); }
+.usage-tip { color: var(--accent, #3b82f6); }
+.usage-entries { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.usage-entry { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; padding: 3px 6px; border-inline-start: 2px solid transparent; min-width: 0; overflow-wrap: anywhere; }
+.usage-entry .pill { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.usage-why { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.usage-e-error { border-inline-start-color: var(--danger, #e5484d); background: color-mix(in srgb, var(--danger, #e5484d) 8%, transparent); }
+.usage-e-warning { border-inline-start-color: var(--warn, #d9a21b); background: color-mix(in srgb, var(--warn, #d9a21b) 8%, transparent); }
+.usage-e-suggestion { border-inline-start-color: var(--accent, #3b82f6); }
+/* A file:line in a message (l-03): a link, kept inside its box. */
+.log-ref { display: inline; padding: 0; height: auto; background: transparent; border: 0; font: inherit; text-align: start; overflow-wrap: anywhere; white-space: normal; text-decoration: underline; cursor: pointer; }

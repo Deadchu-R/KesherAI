@@ -178,3 +178,48 @@ export function linkedSource(hash: string, sources: ReadonlyArray<{ id: string; 
   if (ue) return sources.find((s) => s.group === "unreal" && s.name === `Unreal · ${ue}`)?.id;
   return undefined;
 }
+
+/** The most logs merged into one view (the route's limit). */
+export const MERGE_MAX = 5;
+
+/**
+ * The query string for GET /api/logs/merged: the same filters as {@link logQuery}, over several sources.
+ *
+ * @param sources - The sources' ids (at most {@link MERGE_MAX} are sent).
+ * @param f - The filters.
+ * @param now - The time now (ms), for the range.
+ * @param extra - More parameters (limit).
+ */
+export function mergedQuery(sources: readonly string[], f: Partial<LogFilters>, now = Date.now(), extra: Record<string, string | number> = {}): string {
+  const p = new URLSearchParams(logQuery("x", f, now, extra));
+  p.delete("source");
+  p.set("sources", sources.slice(0, MERGE_MAX).join(","));
+  return p.toString();
+}
+
+/** A piece of a log message: plain text, or a `file:line` reference in source code. */
+export type MessagePart = { text: string } | { text: string; file: string; line: number };
+
+// A path ending in a source-file extension, then a line: `Foo.cs(12,5)` (C#, MSVC), `Foo.cpp:34` or `Foo.ts:7:3`.
+const FILE_REF = /((?:[A-Za-z]:[\\/]|\/)?(?:[\w.@+-]+[\\/])*[\w.@+-]+\.(?:cs|cpp|cc|cxx|c|h|hpp|inl|ts|tsx|js|jsx|mjs|py|rs|go|java|kt|gd|lua|hlsl|cginc|usf|ush|shader))(?:\((\d{1,6})(?:,\d+)?\)|:(\d{1,6})(?::\d+)?)/g;
+
+/**
+ * Splits a log message at the source-code references in it (compiler and stack-trace lines), so the page can make
+ * each one a link that opens the file at its line in the code editor on the computer.
+ *
+ * @param msg - The message.
+ * @returns The parts in order (joined, their text is the message again).
+ */
+export function fileRefs(msg: string): MessagePart[] {
+  const parts: MessagePart[] = [];
+  let at = 0;
+  for (const m of msg.matchAll(FILE_REF)) {
+    const line = Number(m[2] ?? m[3]);
+    if (!line || m.index === undefined) continue;
+    if (m.index > at) parts.push({ text: msg.slice(at, m.index) });
+    parts.push({ text: m[0], file: m[1]!, line });
+    at = m.index + m[0].length;
+  }
+  if (at < msg.length) parts.push({ text: msg.slice(at) });
+  return parts.length ? parts : [{ text: msg }];
+}
