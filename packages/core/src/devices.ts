@@ -31,6 +31,8 @@ export interface DeviceEntry {
   urls: string[];
   token: string;
   gpu?: string;
+  /** MAC address, so another computer on the same network can wake this one (Wake-on-LAN). */
+  mac?: string;
   version?: string;
   updatedAt: string;
 }
@@ -91,6 +93,73 @@ export const networkSignature = (): string =>
     .sort()
     .join(",");
 const isLocalUrl = (u?: string) => !!u && /^https?:\/\/(localhost|127\.|\[::1\]|0\.0\.0\.0)/i.test(u);
+/** This computer's MAC address (the first non-internal IPv4 adapter), for Wake-on-LAN. */
+const localMac = (): string | undefined =>
+  Object.values(networkInterfaces())
+    .flatMap((l) => l ?? [])
+    .find((a) => a.family === "IPv4" && !a.internal && a.mac && a.mac !== "00:00:00:00:00:00")?.mac;
+
+/**
+ * Builds a Wake-on-LAN magic packet: six 0xFF bytes followed by the MAC
+ * address repeated sixteen times (102 bytes in all).
+ *
+ * @param mac - The sleeping computer's MAC address (`aa:bb:cc:dd:ee:ff`, dashes also accepted).
+ * @returns The packet bytes, ready to send as a UDP broadcast.
+ * @throws When the address is not a MAC address.
+ */
+export function wakePacket(mac: string): Buffer {
+  const parts = mac.trim().split(/[:-]/);
+  if (parts.length !== 6 || parts.some((p) => !/^[0-9a-f]{2}$/i.test(p))) throw new Error("Not a MAC address.");
+  const addr = Buffer.from(parts.map((p) => parseInt(p, 16)));
+  return Buffer.concat([Buffer.alloc(6, 0xff), ...Array.from({ length: 16 }, () => addr)]);
+}
+
+/**
+ * Sends a Wake-on-LAN magic packet so a sleeping computer on this network turns on.
+ * Never throws: a machine that cannot send just resolves.
+ *
+ * @param mac - The sleeping computer's MAC address.
+ * @param bcast - Where to send it (default: this network's broadcast address, else 255.255.255.255).
+ * @param port - UDP port to send on (9, the Wake-on-LAN port).
+ */
+export function sendWakeOnLan(mac: string, bcast?: string, port = 9): Promise<void> {
+  const packet = wakePacket(mac);
+  const target =
+    bcast ??
+    (() => {
+      for (const a of Object.values(networkInterfaces()).flatMap((l) => l ?? [])) {
+        if (a.family !== "IPv4" || a.internal || !a.netmask) continue;
+        const ip = a.address.split(".").map(Number);
+        const mask = a.netmask.split(".").map(Number);
+        return ip.map((x, i) => (x & (mask[i] ?? 0)) | (~(mask[i] ?? 0) & 255)).join(".");
+      }
+      return "255.255.255.255";
+    })();
+  return new Promise((resolve) => {
+    let sock: Socket;
+    try {
+      sock = createSocket("udp4");
+    } catch {
+      resolve();
+      return;
+    }
+    const done = () => {
+      try {
+        sock.close();
+      } catch {
+        /* already closed */
+      }
+      resolve();
+    };
+    sock.on("error", done);
+    try {
+      sock.setBroadcast(true);
+    } catch {
+      /* not needed for a unicast target */
+    }
+    sock.send(packet, port, target, done);
+  });
+}
 
 /**
  * Merges this computer's items with the ones in Drive: the newer change wins
@@ -519,7 +588,8 @@ export class Devices {
         const https = await this.d.httpsUrl?.().catch(() => undefined);
         const urls = [...(https ? [https] : []), ...(tunnel ? [tunnel] : []), ...this.lanUrls()];
         const gpu = await this.d.gpu().catch(() => undefined);
-        devices = [...devices, { id: this.id, name: hostname(), platform: process.platform, urls, token: this.d.remote.token, ...(gpu ? { gpu } : {}), version: await this.d.version(), updatedAt: new Date().toISOString() }];
+        const mac = localMac();
+        devices = [...devices, { id: this.id, name: hostname(), platform: process.platform, urls, token: this.d.remote.token, ...(gpu ? { gpu } : {}), ...(mac ? { mac } : {}), version: await this.d.version(), updatedAt: new Date().toISOString() }];
       }
       this.step = "checking which computers answer";
       for (const x of devices) if (x.id !== this.id) this.checking.set(x.id, { name: x.name, state: "checking" });
