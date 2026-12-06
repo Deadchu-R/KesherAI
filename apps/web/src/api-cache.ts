@@ -23,6 +23,12 @@ export const SLOW_PATHS: ReadonlyArray<readonly [RegExp, number]> = [
   [/^\/api\/inbox(\?|$)/, 15_000],
   [/^\/api\/approvals(\?|$)/, 5_000],
   [/^\/api\/self-work(\?|$)/, 10_000],
+  // 2026-12-06 (the phone in remote barely answered while the PC was loaded): the lists that the task inbox page, the
+  // lead panel, the side list and the runs page each read on their own now share one reading for a few seconds. Only
+  // the list paths (a single conversation, task or run is still read fresh).
+  [/^\/api\/conversations(\?|$)/, 5_000],
+  [/^\/api\/task-inbox(\?|$)/, 2_500],
+  [/^\/api\/runs(\?|$)/, 3_000],
 ];
 
 /** How long a reading of a slow path may be reused while the tab is hidden (ms). */

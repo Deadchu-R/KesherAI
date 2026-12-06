@@ -10,6 +10,16 @@ test("reuseMs: only slow paths, longer while hidden, jittered by at most 10 %", 
   assert.ok(reuseMs("/api/journal/day", false, 0) === 27_000 && reuseMs("/api/journal/day", false, 0.999) <= 33_000);
 });
 
+test("reuseMs: the shared lists are reused briefly, a single item is always read fresh", () => {
+  assert.equal(reuseMs("/api/conversations", false, 0.5), 5_000);
+  assert.equal(reuseMs("/api/task-inbox", false, 0.5), 2_500);
+  assert.equal(reuseMs("/api/runs?limit=200", false, 0.5), 3_000);
+  assert.equal(reuseMs("/api/conversations/activity", false, 0.5), 0);
+  assert.equal(reuseMs("/api/conversations/abc", false, 0.5), 0);
+  assert.equal(reuseMs("/api/task-inbox/tasks/t1", false, 0.5), 0);
+  assert.equal(reuseMs("/api/runs/r1/transcript", false, 0.5), 0);
+});
+
 test("GetCache: shares a request in flight, reuses a slow reading, drops it after a change", async () => {
   let t = 0;
   let calls = 0;

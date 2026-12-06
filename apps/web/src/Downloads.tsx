@@ -56,9 +56,11 @@ function connect(): void {
   // Some ways in (a phone through a tunnel or a proxy) hold live events back: then ask every few seconds.
   source.onerror = () => startPolling();
   // And while something downloads, check every few seconds anyway (cheap, and covers a stream that went quiet).
+  // A hidden tab (the phone in a pocket) does not ask; coming back reads once (2026-12-06).
   setInterval(() => {
-    if ([...jobs.values()].some((j) => ACTIVE.has(j.status))) void poll();
+    if (!document.hidden && [...jobs.values()].some((j) => ACTIVE.has(j.status))) void poll();
   }, 5000);
+  document.addEventListener("visibilitychange", () => void (!document.hidden && poll()));
   setTimeout(() => void poll(), 3000);
 }
 
@@ -75,7 +77,7 @@ async function poll(): Promise<void> {
 }
 
 function startPolling(): void {
-  polling ??= setInterval(() => void poll(), 3000);
+  polling ??= setInterval(() => void (!document.hidden && poll()), 3000);
 }
 
 /** @returns All downloads, newest first. Re-renders on every change. */

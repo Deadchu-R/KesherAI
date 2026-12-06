@@ -834,6 +834,11 @@ export interface InboxSettings {
    * queued task by itself (false). Antigravity defaults to asking (Roee, 2026-11-22); the local model to starting by itself.
    */
   askBeforeNext: { antigravity: boolean; local: boolean };
+  /**
+   * Seconds a start from the phone, the hub or the connector waits after an Antigravity run that failed within 3
+   * minutes (agy-start.ts; absent: 90, 0: off). A press of Run on the PC itself never waits.
+   */
+  agyRestartGapSec?: number;
   /** Busy rules: Run waits while a game, an editor, or a busy graphics card is on. */
   notWhileGame: boolean;
   notWhileEditor: boolean;

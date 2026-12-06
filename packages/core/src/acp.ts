@@ -152,10 +152,26 @@ export function mapUpdate(u: SessionUpdate): AcpUpdate | undefined {
 }
 
 /** Agents' processes, ended when KesherAI quits. */
-const running = new Set<ChildProcess>();
+const running = new Map<ChildProcess, string>();
 process.once("exit", () => {
-  for (const c of running) c.kill();
+  for (const c of running.keys()) c.kill();
 });
+
+/**
+ * How many agent processes of one program run now (the `[perf]` log lines, so the PC's load can be measured).
+ *
+ * @param program - The program's name without folder or extension, e.g. `agy` (matches `…\agy.exe` too).
+ */
+export function runningAgents(program: string): number {
+  let n = 0;
+  for (const cmd of running.values()) if (programName(cmd) === program.toLowerCase()) n++;
+  return n;
+}
+
+/** A command's program name: no folder, no `.exe`/`.cmd`, lower case. */
+export function programName(command: string): string {
+  return (command.split(/[\\/]/).pop() ?? command).replace(/\.(exe|cmd|bat)$/i, "").toLowerCase();
+}
 
 /** A connection to one ACP agent, with one session at a time. */
 export class AcpAgent {
@@ -224,7 +240,7 @@ export class AcpAgent {
    */
   static async spawn(command: string, args: string[], cwd: string, h: AcpHandlers, env: NodeJS.ProcessEnv = process.env): Promise<AcpAgent> {
     const child = spawn(command, args, { cwd, env, stdio: ["pipe", "pipe", "pipe"], windowsHide: true });
-    running.add(child);
+    running.set(child, command);
     child.once("exit", () => running.delete(child));
     child.stderr?.resume();
     await new Promise<void>((resolve, reject) => {

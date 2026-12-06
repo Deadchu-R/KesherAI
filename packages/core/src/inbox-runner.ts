@@ -6,7 +6,8 @@ import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { FailureWatch, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleRunHours, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
-import type { AcpAgent, AcpHandlers, AcpPermission } from "./acp.js";
+import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
+import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
 import { validCodePath, type ChatCodeSeen, type ChatCodeView } from "@kesher/shared";
 import { changesVersion, checkPaths, matchesAny, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
@@ -572,6 +573,8 @@ export class TaskInbox {
   private timer?: ReturnType<typeof setInterval>;
   /** The work loop's one light timer (every {@link LOOP_TICK_MS}): feeds the lines, the standing task, the summary. */
   private loopTimer?: ReturnType<typeof setInterval>;
+  /** The end of the last Antigravity run since the start (agy-start.ts: the wait after a quick failure). */
+  private lastAgyEnd?: AgyRunEnd;
   /** A dispatcher-model measure is running ({@link dispatchMeasure}). */
   private measuring = false;
   /** Asks for one message to Antigravity from a chat's agent (kept in memory: a restart drops them, nothing runs). */
@@ -3864,6 +3867,15 @@ export class TaskInbox {
     if (this.active && this.active.id !== id && !this.lines.has(id)) throw fail(BUSY_RUN_TEXT.he, 409);
     const no = this.cannotRun(t);
     if (no) throw fail(no.msg, no.code);
+    // A run that just failed quickly is not started again at once from the phone, the hub or the connector (each start
+    // is an agy process and a worktree on the PC); a press on the PC itself and the user's own queue tap still start it.
+    if ("approvedBy" in how && how.approvedBy !== "queue") {
+      const wait = agyRestartWait(this.lastAgyEnd, this.now(), this.s.agyRestartGapSec);
+      if (wait > 0) {
+        const sec = Math.ceil(wait / 1000);
+        throw fail(`הריצה הקודמת נכשלה מהר; אפשר להריץ שוב בעוד ${sec} שניות. / The last run failed quickly; run again in ${sec} s.`, 429);
+      }
+    }
     // Drop the ask for good and show the task as started at once (the hub and the phone follow every save): the fetch
     // below can take a while, and until then the hub page would still list the task as "waiting for Run" and offer
     // Run (and the phone's "Run this?" ask) a second time.
@@ -3910,6 +3922,8 @@ export class TaskInbox {
     const branch = `${branchFor(t, "antigravity")}${attempt > 1 ? `-r${attempt}` : ""}`;
     if (!validBranchName(branch)) throw fail("Bad branch name.", 400);
     const wt = await createSessionWorktree(repo, `agy-${t.id}-${attempt}`.slice(0, 60), this.gitStrict, { branch, base, copyIncluded: false });
+    // The load on the PC, measurable from main.log: agy processes running with this one (chats included).
+    console.info(agyStartLine({ task: t.id, running: runningAgents("agy") + 1, attempt }));
     const baseSha = await runBaseCommit(this.gitStrict, repo, base, taskBase).catch(() => wt.base);
     t.baseSha = baseSha;
     Object.assign(t, { status: "running" as InboxStatus, branch: wt.branch, startedAt: now, plan: [], steps: 0, decisions: [], checks: [], files: [], pushed: false, resultWritten: false });
@@ -3926,6 +3940,7 @@ export class TaskInbox {
     if (!active.quiet) this.d.notify("✦ Antigravity started", `${t.id}: ${t.title}`, { path: `#/task-inbox/${t.id}`, ref: progressRef(t.id), phone: true });
     void this.work(t, active, wt.path, baseSha, repo).finally(async () => {
       this.active = undefined;
+      this.lastAgyEnd = { startedAt: now, endedAt: this.now(), status: t.status };
       // The next task of the line is asked about or started by the user's own queue tap (the ask is made before `idle` resolves).
       await this.slotFreed(t).catch(() => undefined);
       end();

@@ -396,6 +396,8 @@ export const KesherConfigSchema = z.object({
       forbiddenPaths: z.array(z.string().max(120)).max(60).optional(),
       commands: z.array(z.string().max(120)).max(40).optional(),
       askBeforeNext: z.object({ antigravity: z.boolean().default(true), local: z.boolean().default(false) }).prefault({}),
+      // Wait after an Antigravity run that failed quickly, before a remote start (agy-start.ts; absent: 90 s, 0: off).
+      agyRestartGapSec: z.number().int().min(0).max(3600).optional(),
       // Research → tasks loop (research-tasks.ts): on unless turned off.
       loop: z.boolean().optional(),
       // The autonomy loop's code half (autonomy.ts): PRs, CI gate, auto-merge of small tasks, self-release (dry run first).

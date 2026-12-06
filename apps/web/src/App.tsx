@@ -500,7 +500,7 @@ function RemoteBanner() {
     if (isRemote()) return;
     const read = () => void api<{ active: boolean; waiting?: Array<{ code: string; device: string }> }>("/api/remote-desktop").then((s) => { setOn(s.active); setAsks(s.waiting ?? []); }, () => undefined);
     read();
-    const id = setInterval(read, 5000);
+    const id = setInterval(() => !document.hidden && read(), 5000);
     return () => clearInterval(id);
   }, []);
   const he = getLocale() === "he";
