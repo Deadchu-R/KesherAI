@@ -123,12 +123,18 @@ const STEPS_CACHE_MAX = 300;
  * Reads the agent's step list of run conversations for the run list, cached by the conversation's `updatedAt`, so a
  * list polled every few seconds reads a conversation from disk only after it changed.
  *
+ * An open (running) chat is read from memory instead: its `updatedAt` changes with every save, so the file cache missed
+ * on every poll and the whole multi-MB chat was read, unzipped and parsed each time (06.12 loop blockers).
+ *
  * @param library - The library to read conversations from.
+ * @param live - The events of an open chat from memory (ConversationManager.liveEvents), or undefined when not open.
  * @returns The reader for {@link RunSources.steps}.
  */
-export function runStepsReader(library: Pick<Library, "getConversation">): NonNullable<RunSources["steps"]> {
+export function runStepsReader(library: Pick<Library, "getConversation">, live?: (id: string) => readonly AgentEvent[] | undefined): NonNullable<RunSources["steps"]> {
   const cache = new Map<string, { at: string; steps: RunSteps | undefined }>();
   return async (id, at) => {
+    const mem = live?.(id);
+    if (mem) return runStepsOf(mem);
     const hit = cache.get(id);
     if (hit && hit.at === at) return hit.steps;
     const c = await library.getConversation(id).catch(() => undefined);

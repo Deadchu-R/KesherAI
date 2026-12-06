@@ -141,7 +141,7 @@ export function buildTelegram(p: { config: KesherConfig; persist: () => Promise<
     alert: (title, body) => void notifier.send({ title, body, path: "#/settings/phone", tags: ["warning"], priority: 4 }).catch(() => undefined),
     allowed: () => registry.permitted("telegram"),
     saveFile: async (convId, name, data) => {
-      const conv = await library.getConversation(convId);
+      const conv = library.summary(convId);
       const folder = conv ? chats().workspaceOf(conv) : undefined;
       if (!folder) throw new Error("This chat has no folder.");
       await mkdir(join(folder, "shared"), { recursive: true });

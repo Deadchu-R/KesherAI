@@ -58,8 +58,9 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
   let cutting = false;
   // Finding shot changes decodes the whole video, so one at a time too.
   let scanning = false;
+  // The folder comes from the chat's saved summary in memory: no read of the (possibly MBs) chat file per request.
   const folderOf = async (id: string): Promise<string | undefined> => {
-    const c = await s.library.getConversation(id);
+    const c = s.library.summary(id);
     return c ? s.conversations.workspaceOf(c) : undefined;
   };
 
@@ -392,7 +393,7 @@ export async function fileRoutes(app: FastifyInstance, s: KesherServices): Promi
     const entries: Record<string, Uint8Array> = {};
     for (const f of files) entries[f.path] = await readFile(join(root, f.path));
     const zip = zipSync(entries, { level: 6 });
-    const c = await s.library.getConversation(req.params.id);
+    const c = s.library.summary(req.params.id);
     const name = `${(c?.title ?? "files").replace(/[^\p{L}\p{N} _-]+/gu, "").trim() || "files"}.zip`;
     return reply
       .header("content-type", "application/zip")

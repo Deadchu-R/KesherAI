@@ -14,7 +14,8 @@ import { parseReview, reviewPrompt } from "../code-review.js";
  */
 export async function gitRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
   const repoOf = async (id: string, reply: FastifyReply): Promise<{ repo: string; modelId?: string } | undefined> => {
-    const c = await s.library.getConversation(id);
+    // From the chat's summary in memory, not its file (git status is polled while a chat is open).
+    const c = s.library.summary(id);
     const repo = c ? s.conversations.workspaceOf(c) : undefined;
     if (!c || !repo) {
       void reply.code(404).send({ error: "This chat has no project folder." });

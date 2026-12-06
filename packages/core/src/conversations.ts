@@ -2075,7 +2075,7 @@ export class ConversationManager {
       ids.push(id);
       const title = chat.branchOf ? `${chat.title.slice(0, 116)} ↳` : chat.title.slice(0, 120);
       titles.set(chat.originalId, title);
-      if (await this.deps.library.getConversation(id)) {
+      if (this.deps.library.summary(id)) {
         skipped++;
         continue;
       }
@@ -2271,7 +2271,7 @@ export class ConversationManager {
    * @param id - Conversation.
    */
   async worktreeWorkOf(id: string): Promise<{ branch: string; path: string; changed: number; commits: number } | undefined> {
-    const c = await this.deps.library.getConversation(id);
+    const c = this.deps.library.summary(id);
     if (!c?.worktree) return undefined;
     const w = await worktreeWork(c.worktree, this.git).catch(() => ({ changed: 0, commits: 0, gone: true }));
     return { branch: c.worktree.branch, path: c.worktree.path, changed: w.changed, commits: w.commits };
@@ -2283,7 +2283,7 @@ export class ConversationManager {
    *   removed only when it holds no work.
    */
   async delete(id: string, worktree: "remove" | "keep" | "auto" = "auto"): Promise<void> {
-    const c = await this.deps.library.getConversation(id);
+    const c = this.deps.library.summary(id);
     this.sessions.get(id)?.stop();
     this.sessions.delete(id);
     this.helpers.runs.stopAll(id);
@@ -2421,6 +2421,18 @@ export class ConversationManager {
       if (i.status === "running" || i.status === "waiting") out[id] = { status: i.status, since: i.statusSince ?? Date.now() };
     }
     return out;
+  }
+
+  /**
+   * The step log of an open chat, from memory (06.12 loop blockers: the Runs list and a run's transcript read and
+   * parsed a running chat's whole file every poll, because its `updatedAt` changes with every save). The saved file
+   * holds the same events (`saveNow` writes `session.events`).
+   *
+   * @param id - The chat.
+   * @returns The live events (do not change them), or undefined when the chat is not open.
+   */
+  liveEvents(id: string): readonly AgentEvent[] | undefined {
+    return this.opening.has(id) ? undefined : this.sessions.get(id)?.events;
   }
 
   /**

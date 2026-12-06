@@ -116,8 +116,9 @@ function pipeShell(cwd: string): Pty {
  * @param s - Services.
  */
 export async function terminalRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
+  // From the chat's summary in memory, not its file.
   const folderOf = async (id: string) => {
-    const c = await s.library.getConversation(id);
+    const c = s.library.summary(id);
     return c ? s.conversations.workspaceOf(c) : undefined;
   };
 

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { parseVoiceReply, shortSpoken, voiceSummaryPrompt, voiceTurnPrompt } from "@kesher/shared";
+import { parseVoiceReply, shortSpoken, voiceSummaryPrompt, voiceTurnPrompt, type AgentEvent } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { modelTurnFor } from "../conversations.js";
 import { guestUntrusted } from "../shared-chat.js";
@@ -33,12 +33,14 @@ export function voiceRoutes(app: FastifyInstance, s: KesherServices): void {
   app.post<{ Params: { id: string }; Body: { text?: string; working?: boolean; he?: boolean } }>("/api/voice/:id/turn", { bodyLimit: 32 * 1024 }, async (req, reply) => {
     const text = String(req.body?.text ?? "").trim().slice(0, 2000);
     if (!text) return reply.code(400).send({ error: "Say something first." });
-    const c = await s.library.getConversation(req.params.id);
-    if (!c) return reply.code(404).send({ error: "Conversation not found" });
-    const m = await modelOf(c.id);
+    // An open chat's events come from memory; only a closed one is read from its file.
+    const mem = s.library.summary(req.params.id) ? s.conversations.liveEvents(req.params.id) : undefined;
+    const events: readonly AgentEvent[] | undefined = mem ?? (await s.library.getConversation(req.params.id))?.events;
+    if (!events) return reply.code(404).send({ error: "Conversation not found" });
+    const m = await modelOf(req.params.id);
     if (!m) return reply.code(409).send({ fallback: true, error: "No small voice model on this computer." });
     const he = req.body?.he === true;
-    const recent = c.events
+    const recent = events
       .filter((e): e is typeof e & { type: "user" | "assistant"; text: string } => (e.type === "user" || e.type === "assistant") && typeof (e as { text?: unknown }).text === "string")
       .slice(-6)
       // A guest's message in a shared chat (shared-chat.ts) goes marked as untrusted, with its speaker.

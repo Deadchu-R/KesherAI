@@ -7,8 +7,11 @@ import type { KesherServices } from "../services.js";
 /** Services with only what the voice routes touch: one chat, and a voice model or none. */
 function fake(voiceModel: { modelId: string; label: string } | undefined, text = "SAY: On it.\nHANDOFF: Build the level"): KesherServices {
   return {
-    conversations: { helpers: { voiceModel: async () => voiceModel } },
-    library: { getConversation: async (id: string) => (id === "c1" ? { id, events: [{ type: "user", text: "hi" }, { type: "assistant", text: "Hello" }] } : undefined) },
+    conversations: { helpers: { voiceModel: async () => voiceModel }, liveEvents: () => undefined },
+    library: {
+      summary: (id: string) => (id === "c1" ? { id } : undefined),
+      getConversation: async (id: string) => (id === "c1" ? { id, events: [{ type: "user", text: "hi" }, { type: "assistant", text: "Hello" }] } : undefined),
+    },
     registry: { resolve: () => ({ provider: { location: "local", chat: async () => ({ text }) }, model: { providerModelId: "m" } }) },
   } as unknown as KesherServices;
 }

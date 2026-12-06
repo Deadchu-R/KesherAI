@@ -6,6 +6,7 @@
  * in localStorage and sent with every request.
  */
 import { getCache } from "./api-cache";
+import { inboxDeltas, isDeltaPath } from "./inbox-delta";
 import type { ChatMessage, ChatStreamEvent, ModelInfo, Asset } from "@kesher/shared";
 
 const TOKEN_KEY = "kesher-token";
@@ -152,7 +153,10 @@ export async function api<T>(path: string, init: Omit<RequestInit, "body"> & { b
   const method = (init.method ?? "GET").toUpperCase();
   // A change drops every saved reading; a plain GET shares requests and slow data (api-cache.ts).
   if (method !== "GET") getCache.clear();
-  else if (init.body === undefined && !init.signal && init.cache !== "no-store") return getCache.get(path, () => send<T>(path, init));
+  else if (init.body === undefined && !init.signal && init.cache !== "no-store") {
+    // The task list asks only for what changed since its last reading (inbox-delta.ts).
+    return getCache.get(path, () => (isDeltaPath(path) ? inboxDeltas.get<T>(path, (p) => send<unknown>(p, init)) : send<T>(path, init)));
+  }
   return send<T>(path, init);
 }
 

@@ -230,7 +230,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
     const { docxRoutes } = await import("../routes/docx.js");
     const { docxRoots } = await import("../docx-service.js");
     await docxRoutes(app, { docs, assets: services.assets, roots: docxRoots }, async (id) => {
-      const c = await services.library.getConversation(id);
+      const c = services.library.summary(id);
       return c ? services.conversations.workspaceOf(c) : undefined;
     });
   }
@@ -266,7 +266,7 @@ export async function registerRoutes(app: FastifyInstance, services: KesherServi
   await githubRoutes(app, services);
   await deviceRoutes(app, services);
   await libraryRoutes(app, services);
-  await editorUploadRoutes(app, async (id) => { const c = await services.library.getConversation(id); return c ? services.conversations.workspaceOf(c) : undefined; });
+  await editorUploadRoutes(app, async (id) => { const c = services.library.summary(id); return c ? services.conversations.workspaceOf(c) : undefined; });
   await helperRoutes(app, services);
   await resumeRoutes(app, services);
   if (services.taskInbox) await taskInboxRoutes(app, services, services.taskInbox, ((r) => (r ? () => r.promptList().then((l) => l.prompts) : undefined))(services.geminiReader));

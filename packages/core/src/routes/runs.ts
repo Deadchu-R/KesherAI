@@ -14,7 +14,7 @@ export async function runsRoutes(app: FastifyInstance, s: KesherServices): Promi
     library: s.library,
     approvals: () => new Set(s.conversations.pendingApprovals().map((a) => a.conversationId)),
     tasks: async () => (s.taskInbox ? s.taskInbox.list() : []),
-    steps: runStepsReader(s.library),
+    steps: runStepsReader(s.library, (id) => s.conversations.liveEvents(id)),
   };
   const one = async (id: string) => (await listRuns(src, { limit: 200 })).find((r) => r.id === id) ?? (await listRuns(src, { limit: 200, archived: true })).find((r) => r.id === id);
 
@@ -38,9 +38,11 @@ export async function runsRoutes(app: FastifyInstance, s: KesherServices): Promi
   /** A run's transcript, read-only (read from the saved conversation; no session is opened for it). */
   app.get<{ Params: { id: string } }>("/api/runs/:id/transcript", async (req, reply) => {
     if (!s.library.summary(req.params.id)?.run) return reply.code(404).send({ error: "Run not found" });
+    // A working run is read from memory (its file is rewritten every few seconds, MBs to read and parse each poll).
+    const mem = s.conversations.liveEvents(req.params.id);
+    if (mem) return { lines: transcriptOf(mem) };
     const c = await s.library.getConversation(req.params.id);
     if (!c) return reply.code(404).send({ error: "Run not found" });
-    // A working run saves its chat every few seconds, so the page's poll follows it closely enough.
     return { lines: transcriptOf(c.events) };
   });
 

@@ -7,7 +7,8 @@ import { isLocalRequest, pairedDeviceIdOf, pairedDeviceOf } from "../auth.js";
 import { inboxRunId } from "../agent-activity.js";
 import type { TaskInbox } from "../inbox-runner.js";
 import type { KesherServices } from "../services.js";
-import { etagMatches, etagOf, lightTask } from "../inbox-light.js";
+import { etagMatches, lightTask } from "../inbox-light.js";
+import { InboxDeltas } from "../inbox-delta.js";
 import { validBranchName } from "../task-inbox.js";
 import { rateWindow } from "../rate-window.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
@@ -29,6 +30,8 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     const code = (e as { code?: unknown }).code;
     return reply.code(typeof code === "number" && code >= 400 && code < 600 ? code : 400).send({ error: (e as Error).message });
   };
+  /** The last list states, so a poll with `?since=` gets only the changed tasks (inbox-delta.ts). */
+  const deltas = new InboxDeltas();
   /** Who answered, as verified: this computer, or the paired device whose key the request carried. */
   const verifiedBy = (req: FastifyRequest): string | undefined => (isLocalRequest(req) ? "pc" : pairedDeviceIdOf(req) ?? pairedDeviceOf(req));
 
@@ -47,17 +50,21 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
 
   /**
    * The inbox state with a LIGHT task list (inbox-light.ts; `?full=1` for the whole tasks). It carries an ETag: a poll
-   * that sends `If-None-Match` and finds nothing new gets an empty 304.
+   * that sends `If-None-Match` and finds nothing new gets an empty 304. Every answer has `rev`; a poll with
+   * `?since=<rev>` gets only the tasks changed since then (inbox-delta.ts).
    */
-  app.get<{ Querystring: { full?: string } }>("/api/task-inbox", async (req, reply) => {
+  app.get<{ Querystring: { full?: string; since?: string } }>("/api/task-inbox", async (req, reply) => {
     const st = await inbox.state(isLocalRequest(req), tzOf(req));
     const full = req.query.full === "1";
     const prompts = researchPrompts ? await researchPrompts().catch(() => [] as CountPrompt[]) : [];
-    const body = JSON.stringify({ ...st, counts: inboxCounts(st.tasks, prompts), tasks: st.tasks.map((t) => (full ? labelled(t) : lightTask(labelled(t)))) });
-    const etag = etagOf(body);
+    const { tasks, ...rest } = st;
+    const since = !full && typeof req.query.since === "string" && req.query.since.length <= 64 ? req.query.since : undefined;
+    const ans = deltas.answer({ ...rest, counts: inboxCounts(tasks, prompts) }, tasks.map((t) => (full ? labelled(t) : lightTask(labelled(t)))), since);
+    if (ans.delta) return reply.header("cache-control", "no-store").type("application/json; charset=utf-8").send(ans.body);
+    const etag = `W/"${full ? "f" : ""}${ans.rev}"`;
     reply.header("etag", etag).header("cache-control", "no-cache");
     if (etagMatches(req.headers["if-none-match"], etag)) return reply.code(304).send();
-    return reply.type("application/json; charset=utf-8").send(body);
+    return reply.type("application/json; charset=utf-8").send(ans.body);
   });
 
   /** The inbox digest (inbox-digest.ts): what finished, failed or waits per executor, and the quotas, written by the digest routine. */

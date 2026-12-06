@@ -441,10 +441,22 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
 
   // "Continue on the phone" when the computer drops: the chat's title and last messages, kept by the page ahead of
   // time (the computer is gone when she taps the button). Text only, at most 12 messages and 12000 characters.
+  /**
+   * A chat's step log: from memory while it is open (no read of its possibly MBs file), else from its file.
+   *
+   * @param id - The chat.
+   * @returns The events, or undefined when there is no such chat.
+   */
+  const eventsOf = async (id: string): Promise<readonly AgentEvent[] | undefined> => {
+    if (!s.library.summary(id)) return undefined;
+    return s.conversations.liveEvents(id) ?? (await s.library.getConversation(id))?.events;
+  };
+
   app.get<{ Params: { id: string } }>("/api/conversations/:id/handoff", async (req, reply) => {
-    const c = await s.library.getConversation(req.params.id);
-    if (!c) return reply.code(404).send({ error: "Conversation not found" });
-    const turns = c.events.filter((e): e is Extract<typeof e, { type: "user" | "assistant" }> => (e.type === "user" || e.type === "assistant") && !!e.text.trim()).slice(-12);
+    // An open chat answers from memory; only a closed one is read from its file.
+    const events = await eventsOf(req.params.id);
+    if (!events) return reply.code(404).send({ error: "Conversation not found" });
+    const turns = events.filter((e): e is Extract<typeof e, { type: "user" | "assistant" }> => (e.type === "user" || e.type === "assistant") && !!e.text.trim()).slice(-12);
     const out: Array<{ role: "user" | "assistant"; content: string }> = [];
     let room = 12_000;
     for (const e of [...turns].reverse()) {
@@ -453,14 +465,14 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
       out.unshift({ role: e.type, content: text });
       room -= text.length;
     }
-    return { title: String(c.title ?? "").slice(0, 120), messages: out };
+    return { title: String(s.library.summary(req.params.id)?.title ?? "").slice(0, 120), messages: out };
   });
 
   // The sidebar's preview on hover: the last three messages as plain text, read from disk (no session is opened).
   app.get<{ Params: { id: string } }>("/api/conversations/:id/peek", async (req, reply) => {
-    const c = await s.library.getConversation(req.params.id);
-    if (!c) return reply.code(404).send({ error: "Conversation not found" });
-    const last = c.events.filter((e): e is Extract<typeof e, { type: "user" | "assistant" }> => (e.type === "user" || e.type === "assistant") && !!e.text.trim()).slice(-3);
+    const events = await eventsOf(req.params.id);
+    if (!events) return reply.code(404).send({ error: "Conversation not found" });
+    const last = events.filter((e): e is Extract<typeof e, { type: "user" | "assistant" }> => (e.type === "user" || e.type === "assistant") && !!e.text.trim()).slice(-3);
     return { messages: last.map((e) => ({ who: e.type, text: e.text.replace(/```[\s\S]*?```/g, " [code] ").replace(/\s+/g, " ").trim().slice(0, 240) })) };
   });
 

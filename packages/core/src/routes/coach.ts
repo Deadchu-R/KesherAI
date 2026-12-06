@@ -14,6 +14,9 @@ import type { KesherServices } from "../services.js";
 export async function coachRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
   /** Per-request tokens, waste, failed steps and tools for one conversation. */
   app.get<{ Params: { id: string } }>("/api/conversations/:id/usage", async (req, reply) => {
+    // An open chat answers from memory, without reading its (possibly MBs) file.
+    const mem = s.library.summary(req.params.id) ? s.conversations.liveEvents(req.params.id) : undefined;
+    if (mem) return requestStats(mem);
     const c = await s.library.getConversation(req.params.id);
     if (!c) return reply.code(404).send({ error: "Conversation not found" });
     const live = (await s.conversations.open(req.params.id))?.session.events ?? c.events;

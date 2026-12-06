@@ -132,6 +132,17 @@ test("runs list: the newest run of a task carries the agent's step list; the rea
   assert.equal(reads, 2);
 });
 
+test("run steps of an open chat come from memory, the file is not read", async () => {
+  let reads = 0;
+  const mem = [{ type: "todo", items: [{ id: "1", title: "Read", state: "done" }, { id: "2", title: "Edit", state: "pending" }] }];
+  const steps = runStepsReader({ getConversation: async () => (reads++, { events: [] }) as never }, (id) => (id === "live" ? (mem as never) : undefined));
+  assert.deepEqual(await steps("live", "t1"), { done: 1, total: 2 });
+  assert.deepEqual(await steps("live", "t2"), { done: 1, total: 2 });
+  assert.equal(reads, 0);
+  await steps("saved", "t1");
+  assert.equal(reads, 1);
+});
+
 test("a run's transcript: messages, one line per tool step (its target only), errors", () => {
   const lines = transcriptOf([
     { seq: 1, type: "user", text: "Do it" },
