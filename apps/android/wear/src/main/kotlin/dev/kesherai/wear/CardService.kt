@@ -7,9 +7,7 @@ import android.content.Intent
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import com.google.android.gms.wearable.MessageEvent
-import com.google.android.gms.wearable.Wearable
 import com.google.android.gms.wearable.WearableListenerService
-import org.json.JSONObject
 
 /**
  * Receives the phone's messages: a card (`/kesher/approval`), its removal (`/kesher/approval/clear`) and the result of
@@ -17,27 +15,17 @@ import org.json.JSONObject
  * opens the app on the card.
  */
 class CardService : WearableListenerService() {
+    private val handler by lazy { ApprovalHandler(this) }
+
     override fun onMessageReceived(event: MessageEvent) {
-        val text = String(event.data, Charsets.UTF_8)
-        when (event.path) {
-            PATH_CARD -> Card.parse(text)?.let { show(it); acknowledge(event.sourceNodeId, it.id) }
-            PATH_CLEAR -> JSONObject(text).optString("id").takeIf { it.isNotEmpty() }?.let { CardStore.remove(this, it); NotificationManagerCompat.from(this).cancel(it, 0) }
-            PATH_ANSWERED -> {
-                val o = JSONObject(text)
-                val status = o.optInt("status", -1)
-                if (status in 200..299 || status == 410) { CardStore.remove(this, o.optString("id")); NotificationManagerCompat.from(this).cancel(o.optString("id"), 0) }
-                CardStore.note.value = when (status) { in 200..299 -> R.string.sent; 410 -> R.string.already; else -> R.string.failed }
-            }
+        handler.onMessage(event)
+        // Show notification for new cards
+        if (event.path == CardService.PATH_CARD) {
+            Card.parse(String(event.data, Charsets.UTF_8))?.let { show(it) }
         }
     }
 
-    /** Tells the phone this card was shown, so it can keep its own bridged copy off the watch (for 24 h). */
-    private fun acknowledge(node: String, id: String) {
-        Wearable.getMessageClient(this).sendMessage(node, PATH_SEEN, JSONObject().put("id", id).toString().toByteArray(Charsets.UTF_8))
-    }
-
     private fun show(c: Card) {
-        CardStore.put(this, c)
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.notif_title), NotificationManager.IMPORTANCE_HIGH))
         val open = PendingIntent.getActivity(this, c.id.hashCode(), Intent(this, MainActivity::class.java).putExtra("id", c.id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)

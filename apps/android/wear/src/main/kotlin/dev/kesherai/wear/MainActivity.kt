@@ -1,6 +1,5 @@
 package dev.kesherai.wear
 
-import android.app.KeyguardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -12,15 +11,26 @@ import com.google.android.gms.wearable.Wearable
 
 /** The one screen: the open approval cards (ApprovalScreen). Answers go to the phone over the Data Layer. */
 class MainActivity : ComponentActivity() {
+    private lateinit var handler: ApprovalHandler
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CardStore.attach(this)
-        val keyguard = getSystemService(KeyguardManager::class.java)
+        handler = ApprovalHandler(
+            context = this,
+            onAnswerResult = { status ->
+                CardStore.note.value = when (status) {
+                    in 200..299 -> R.string.sent
+                    410 -> R.string.already
+                    else -> R.string.failed
+                }
+            }
+        )
         setContent {
             ApprovalScreen(
-                locked = { keyguard.isDeviceLocked },
-                secure = { keyguard.isDeviceSecure },
-                send = { card, button -> send(card, button) },
+                locked = { handler.isApproveBlocked() && handler.isDeviceLocked() },
+                secure = { handler.isDeviceSecure() },
+                send = { card, button -> handler.sendAnswer(card, button) },
                 openOnPhone = { card -> openOnPhone(card) },
             )
         }
@@ -41,19 +51,6 @@ class MainActivity : ComponentActivity() {
                 val node = info.nodes.firstOrNull()?.id
                 helper.startRemoteActivity(intent, node)
                 CardStore.note.value = R.string.opened
-            }
-            .addOnFailureListener { CardStore.note.value = R.string.failed }
-    }
-
-    /** Sends the answer to the phone (the node with the phone capability, else every connected node). */
-    private fun send(card: Card, button: Button) {
-        val data = Card.answer(card.id, button.path).toByteArray(Charsets.UTF_8)
-        val messages = Wearable.getMessageClient(this)
-        Wearable.getCapabilityClient(this).getCapability(CardService.CAPABILITY_PHONE, com.google.android.gms.wearable.CapabilityClient.FILTER_REACHABLE)
-            .addOnSuccessListener { info ->
-                val ids = info.nodes.map { it.id }
-                if (ids.isNotEmpty()) ids.forEach { messages.sendMessage(it, CardService.PATH_ANSWER, data) }
-                else Wearable.getNodeClient(this).connectedNodes.addOnSuccessListener { ns -> ns.forEach { messages.sendMessage(it.id, CardService.PATH_ANSWER, data) } }
             }
             .addOnFailureListener { CardStore.note.value = R.string.failed }
     }
