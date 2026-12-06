@@ -1,14 +1,24 @@
 /**
- * Batches the task inbox's git commits (Roee, 06.12: 91 `git commit` calls in two hours, each with a pull, a push and a
- * credential lookup). Writes that arrive within a short window go out as one commit; every caller's promise settles
- * when that commit does, so "written" still means "committed".
+ * Batches the task inbox's git commits (Roee, 06.12: 91 `git commit` calls in two hours, then ~28 in 17 minutes, each
+ * with an add, a pull, a push and a credential lookup). The files themselves are written at once (readable right
+ * away); only the commit waits. It goes out when no write came for `quietMs` (a trailing debounce), and at the latest
+ * `maxWaitMs` after the first write it carries, so a steady stream of results still lands every few minutes. One
+ * commit stages every pending path together; a batch whose files changed nothing makes no commit at all.
  */
 
-/** One file of the inbox branch: its path and text. */
-export type BatchFile = [path: string, text: string];
+/**
+ * Makes the commit for a batch: stages every pending path, commits with the message and pushes. It is expected to do
+ * nothing (no commit, no pull, no push) when nothing changed.
+ */
+export type BatchCommit = (message: string) => Promise<void>;
 
-/** Makes the commit for a batch (files merged, one message). */
-export type BatchCommit = (files: BatchFile[], message: string) => Promise<void>;
+/** The timing of a {@link CommitBatcher}. */
+export interface BatchTiming {
+  /** How long after the last write the commit goes out (0: at once, with the write; the default for tests). */
+  quietMs: number;
+  /** The longest a write waits for its commit while more keep coming (default: 5 minutes). */
+  maxWaitMs?: number;
+}
 
 /**
  * Joins the messages of the writes in a batch into one commit message.
@@ -24,60 +34,95 @@ export function batchMessage(messages: readonly string[]): string {
   return `inbox: ${unique.length} updates\n\n${shown.join("\n")}`;
 }
 
-/** Collects writes for `delayMs`, then commits them together. */
+/**
+ * Collects the inbox's writes and commits them together. Writes and commits run one at a time through
+ * {@link CommitBatcher.exclusive}, so a file is never written while a commit pulls or rebases its folder.
+ */
 export class CommitBatcher {
-  private pending: Array<{ files: BatchFile[]; message: string; ok: () => void; fail: (e: unknown) => void }> = [];
+  /** The messages of the writes that wait for a commit. */
+  private pending: string[] = [];
+  /** When the first of them came (the max-wait clock), or undefined when none waits. */
+  private firstAt: number | undefined;
   private timer: unknown;
+  /** Writes and commits, one after another. */
+  private chain: Promise<unknown> = Promise.resolve();
+  private readonly maxWaitMs: number;
 
   /**
    * @param commit - Makes one commit for a batch.
-   * @param delayMs - How long a write waits for others (0: only writes of the same moment are joined).
-   * @param setTimer - A timer (tests pass a fake).
+   * @param timing - The debounce and the longest wait.
+   * @param onError - Told when a commit fails (its writes stay pending and go out with the next batch).
+   * @param now - The clock (tests pass a fake).
+   * @param setTimer - A timer (tests pass a fake). Unref'd: a write no longer waits on it, and a commit missed when
+   *   the app ends is made by the next one (the files stay in the folder, and every pending path is staged).
    * @param clearTimer - Cancels it.
    */
   constructor(
     private readonly commit: BatchCommit,
-    private readonly delayMs: number,
-    // Not unref'd: callers wait on this timer, so the process stays up until the batch is committed (a few seconds).
-    private readonly setTimer: (fn: () => void, ms: number) => unknown = (fn, ms) => setTimeout(fn, ms),
+    private readonly timing: BatchTiming,
+    private readonly onError: (e: unknown) => void = () => undefined,
+    private readonly now: () => number = Date.now,
+    private readonly setTimer: (fn: () => void, ms: number) => unknown = (fn, ms) => setTimeout(fn, ms).unref(),
     private readonly clearTimer: (t: unknown) => void = (t) => clearTimeout(t as ReturnType<typeof setTimeout>),
-  ) {}
+  ) {
+    this.maxWaitMs = Math.max(timing.quietMs, timing.maxWaitMs ?? 5 * 60_000);
+  }
 
   /**
-   * Queues a write.
+   * Runs `fn` when no commit or other write is running (for writing the files of a batch).
    *
-   * @param files - Its files (a later write of the same path replaces an earlier one in the batch).
-   * @param message - Its commit message.
-   * @returns Settles when the batch it went out in was committed (or failed).
+   * @param fn - The work.
+   * @returns What `fn` returns.
    */
-  add(files: BatchFile[], message: string): Promise<void> {
-    return new Promise<void>((ok, fail) => {
-      this.pending.push({ files, message, ok, fail });
-      this.timer ??= this.setTimer(() => void this.flush(), this.delayMs);
-    });
+  exclusive<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.chain.then(fn, fn);
+    this.chain = run.catch(() => undefined);
+    return run;
   }
 
-  /** Commits what waits now (also called when the app closes, so nothing is lost). */
-  async flush(): Promise<void> {
+  /**
+   * Notes a write whose files are already in place; its commit goes out with the batch.
+   *
+   * @param message - Its commit message.
+   * @returns Settles at once, or (with `quietMs` 0) when the commit was made; a failed commit rejects only then.
+   */
+  async mark(message: string): Promise<void> {
+    const at = this.now();
+    this.pending.push(message);
+    this.firstAt ??= at;
+    if (this.timing.quietMs <= 0) return this.flush(true);
+    if (this.timer !== undefined) this.clearTimer(this.timer);
+    const wait = Math.max(0, Math.min(this.timing.quietMs, this.firstAt + this.maxWaitMs - at));
+    this.timer = this.setTimer(() => void this.flush(), wait);
+  }
+
+  /** How many writes wait for a commit. */
+  get waiting(): number {
+    return this.pending.length;
+  }
+
+  /**
+   * Commits what waits now (also called when the app closes, so nothing is left uncommitted).
+   *
+   * @param rethrow - Reject when the commit fails (it is reported to `onError` either way).
+   */
+  async flush(rethrow = false): Promise<void> {
     if (this.timer !== undefined) this.clearTimer(this.timer);
     this.timer = undefined;
+    if (!this.pending.length) return;
     const batch = this.pending;
     this.pending = [];
-    if (!batch.length) return;
-    const files = new Map<string, string>();
-    for (const w of batch) for (const [path, text] of w.files) files.set(path, text);
-    // One commit at a time: a batch that fills while another is being pushed waits for it.
-    const run = this.chain.then(async () => {
+    this.firstAt = undefined;
+    await this.exclusive(async () => {
       try {
-        await this.commit([...files], batchMessage(batch.map((w) => w.message)));
-        for (const w of batch) w.ok();
+        await this.commit(batchMessage(batch));
       } catch (e) {
-        for (const w of batch) w.fail(e);
+        // Kept for the next batch (not retried on a timer of its own, so a lasting failure is not a loop).
+        this.pending = [...batch, ...this.pending];
+        this.firstAt ??= this.now();
+        this.onError(e);
+        if (rethrow) throw e;
       }
     });
-    this.chain = run;
-    await run;
   }
-
-  private chain: Promise<void> = Promise.resolve();
 }

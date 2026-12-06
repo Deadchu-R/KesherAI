@@ -202,10 +202,12 @@ export interface TaskInboxDeps {
   /** The least time between two such pushes (default 15 minutes). */
   burstGapMs?: number;
   /**
-   * How long writes to the inbox branch wait for others, so one commit, one pull and one push carry them all
-   * (default 0: only writes of the same moment go together).
+   * How long after the last write to the inbox branch its commit goes out, so one add, commit, pull and push carry
+   * them all (a trailing debounce; default 0: each write is committed at once, before its caller goes on).
    */
   commitBatchMs?: number;
+  /** The longest a write waits for its commit while more keep coming (default 5 minutes). */
+  commitBatchMaxMs?: number;
 }
 
 /** The commit author for everything the inbox commits (never the user's own name or email). */
@@ -637,7 +639,14 @@ export class TaskInbox {
 
   /** @param d - What the inbox needs from KesherAI. */
   constructor(private readonly d: TaskInboxDeps) {
-    this.commits = new CommitBatcher((files, message) => this.commitNow(files, message), d.commitBatchMs ?? 0);
+    this.commits = new CommitBatcher(
+      (message) => this.commitNow(message),
+      { quietMs: d.commitBatchMs ?? 0, ...(d.commitBatchMaxMs !== undefined ? { maxWaitMs: d.commitBatchMaxMs } : {}) },
+      (e) => {
+        this.saved.lastError = `Could not commit to the inbox branch: ${(e as Error).message.slice(0, 160)}`;
+      },
+      () => this.now(),
+    );
     this.burst = new NotifyBurst((n) => d.notify(n.title, n.body, { path: n.path, ...(n.phone ? { phone: true } : {}) }), d.burstMs ?? 0, d.burstGapMs ?? 15 * 60_000, () => this.now());
   }
 
@@ -2267,17 +2276,30 @@ export class TaskInbox {
   }
 
   /**
-   * Writes files to the inbox branch in its own worktree (`.kesher/worktrees/inbox`), commits them as KesherAI and
-   * pushes that one branch. One writer per file (Claude writes tasks/, KesherAI results/), so a rebase never conflicts.
+   * Writes files to the inbox branch in its own worktree (`.kesher/worktrees/inbox`) at once, and queues their commit
+   * as KesherAI (commit-batch.ts: one add, commit, pull and push for every write of a few minutes). One writer per file
+   * (Claude writes tasks/, KesherAI results/), so a rebase never conflicts. A write whose files already read the same
+   * queues nothing.
    */
   private async commitToInbox(files: Array<[string, string]>, message: string): Promise<void> {
-    // Checked per write, so a bad file fails its own caller and not the batch it would have joined.
+    // Checked per write, so a bad file fails its own caller and nothing is written.
     for (const [path, text] of files) {
       if (!/^(tasks|results)\/[a-z0-9-]+\.md$/.test(path)) throw new Error("Bad inbox path.");
       const reasons = scanDiff(text.split("\n").map((l) => `+${l}`).join("\n"), this.d.me);
       if (reasons.length) throw new Error(`The file would show ${reasons.map((r) => r.kind).join(", ")}; not written.`);
     }
-    await this.commits.add(files, message);
+    const changed = await this.commits.exclusive(async () => {
+      const wt = await this.inboxWorktree();
+      let n = 0;
+      for (const [path, text] of files) {
+        if ((await readFile(join(wt, path), "utf8").catch(() => undefined)) === text) continue;
+        await mkdir(dirname(join(wt, path)), { recursive: true });
+        await writeFile(join(wt, path), text);
+        n++;
+      }
+      return n;
+    });
+    if (changed) await this.commits.mark(message);
   }
 
   /** Commits the writes that still wait for others (the app is closing). */
@@ -2285,35 +2307,50 @@ export class TaskInbox {
     return this.commits.flush();
   }
 
-  /** The commit for one batch of writes (see {@link commitToInbox}); files that already read the same are not touched. */
-  private async commitNow(allFiles: Array<[string, string]>, message: string): Promise<void> {
+  /** The inbox branch's own worktree, made (from the local or remote branch, or as a new orphan) when missing. */
+  private async inboxWorktree(): Promise<string> {
     const repo = this.repo();
     const br = this.branch();
     const wt = worktreeFolder(repo, "inbox");
+    if (existsSync(wt)) return wt;
     const remote = (await this.d.git(repo, ["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${br}`])).code === 0;
-    if (!existsSync(wt)) {
-      await excludeWorktrees(repo, this.gitStrict);
-      await mkdir(dirname(wt), { recursive: true });
-      await this.d.git(repo, ["worktree", "prune"]);
-      const local = (await this.d.git(repo, ["rev-parse", "--verify", "--quiet", `refs/heads/${br}`])).code === 0;
-      const made = local ? await this.d.git(repo, ["worktree", "add", wt, br]) : remote ? await this.d.git(repo, ["worktree", "add", "-b", br, wt, `refs/remotes/origin/${br}`]) : await this.d.git(repo, ["worktree", "add", "--orphan", "-b", br, wt]);
-      if (made.code !== 0) throw new Error(made.out.slice(0, 300));
+    await excludeWorktrees(repo, this.gitStrict);
+    await mkdir(dirname(wt), { recursive: true });
+    await this.d.git(repo, ["worktree", "prune"]);
+    const local = (await this.d.git(repo, ["rev-parse", "--verify", "--quiet", `refs/heads/${br}`])).code === 0;
+    const made = local ? await this.d.git(repo, ["worktree", "add", wt, br]) : remote ? await this.d.git(repo, ["worktree", "add", "-b", br, wt, `refs/remotes/origin/${br}`]) : await this.d.git(repo, ["worktree", "add", "--orphan", "-b", br, wt]);
+    if (made.code !== 0) throw new Error(made.out.slice(0, 300));
+    return wt;
+  }
+
+  /**
+   * The commit for one batch of writes (see {@link commitToInbox}): one `git add` of every changed file under tasks/
+   * and results/ (also any left by an app that closed before its commit), one commit, then a pull and a push. Nothing
+   * changed and nothing left unpushed: no git work beyond the status look.
+   */
+  private async commitNow(message: string): Promise<void> {
+    const repo = this.repo();
+    const br = this.branch();
+    const wt = worktreeFolder(repo, "inbox");
+    if (!existsSync(wt)) return;
+    const status = await this.d.git(wt, ["status", "--porcelain", "--", "tasks", "results"]);
+    if (status.code !== 0) throw new Error(status.out.slice(0, 300));
+    const remote = (await this.d.git(repo, ["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${br}`])).code === 0;
+    if (status.out.trim()) {
+      await this.d.git(wt, ["add", "-A", "--", "tasks", "results"]);
+      const c = await this.d.git(wt, [...AUTHOR, "commit", "--quiet", "--no-verify", "-m", message]);
+      if (c.code !== 0 && !/nothing to commit|no changes added/i.test(c.out)) throw new Error(c.out.slice(0, 300));
+    } else if (remote) {
+      // Nothing new: push only when an earlier push failed and left commits behind.
+      const ahead = await this.d.git(wt, ["rev-list", "--count", `refs/remotes/origin/${br}..HEAD`]);
+      if (ahead.code === 0 && ahead.out.trim() === "0") return;
+    } else if ((await this.d.git(wt, ["rev-parse", "--verify", "--quiet", "HEAD"])).code !== 0) {
+      return;
     }
-    // A file that already reads the same needs no commit: if none differs, no pull, commit, push or credential lookup.
-    const files: Array<[string, string]> = [];
-    for (const [path, text] of allFiles) {
-      if ((await readFile(join(wt, path), "utf8").catch(() => undefined)) !== text) files.push([path, text]);
+    if (remote) {
+      const pulled = await this.d.git(wt, ["-c", "rebase.autoStash=true", ...AUTHOR, "pull", "--quiet", "--rebase", "origin", br], 60_000);
+      if (pulled.code !== 0) await this.d.git(wt, ["rebase", "--abort"]).catch(() => undefined);
     }
-    if (!files.length) return;
-    if (remote) await this.d.git(wt, ["-c", "rebase.autoStash=true", ...AUTHOR, "pull", "--quiet", "--rebase", "origin", br], 60_000);
-    for (const [path, text] of files) {
-      await mkdir(dirname(join(wt, path)), { recursive: true });
-      await writeFile(join(wt, path), text);
-    }
-    // One `git add` for all the files (it was one process per file).
-    await this.d.git(wt, ["add", "--", ...files.map(([path]) => path)]);
-    const c = await this.d.git(wt, [...AUTHOR, "commit", "--quiet", "--no-verify", "-m", message]);
-    if (c.code !== 0 && !/nothing to commit|no changes added/i.test(c.out)) throw new Error(c.out.slice(0, 300));
     await pushRef(this.d.git, wt, br, br);
   }
 

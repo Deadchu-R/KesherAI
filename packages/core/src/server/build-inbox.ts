@@ -349,8 +349,10 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
     geminiDir: join(p.root, "gemini-research"),
     // New-task pushes in one burst (a research report) go out as one digest after 90 s, at most one per 15 minutes.
     burstMs: 90_000,
-    // Writes to the inbox branch within 20 s go out as one commit, pull and push (commit-batch.ts).
-    commitBatchMs: 20_000,
+    // Inbox files are written at once; their commit, pull and push go out 2 minutes after the last write, at most
+    // 5 minutes after the first (commit-batch.ts; 06.12: ~28 commits in 17 minutes at 20 s).
+    commitBatchMs: 120_000,
+    commitBatchMaxMs: 5 * 60_000,
     // The dispatcher's run results (dispatch-runs.ts), next to the queue in the data folder.
     runs: new DispatchRuns(join(p.root, "dispatch-runs.jsonl")),
     // The dispatcher's decision log (D6): each "auto" assignment and reorder, newest 1000 kept.
