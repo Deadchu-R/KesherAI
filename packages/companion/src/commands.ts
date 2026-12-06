@@ -5,6 +5,7 @@
  * run it without processes.
  */
 import { COMMANDS, type CommandName, type CommandResult, type CompanionStatus, type Say } from "./types.js";
+import type { RepairReport } from "./platform.js";
 import type { Watchdog } from "./watchdog.js";
 
 /** How long the watchdog stays quiet while a restart or an update takes KesherAI down on purpose. */
@@ -24,6 +25,11 @@ export interface CommandDeps {
   updateApp: () => Promise<CommandResult>;
   /** Turns "start with Windows" on or off. */
   setAutostart: (on: boolean) => Promise<void>;
+  /**
+   * One-click diagnostics for repair: clears stale lock files, validates the local SQLite databases and checks the
+   * runtime paths. Optional so the tray, phone and tests can run without it; missing means "nothing to report".
+   */
+  diagnose?: (appRunning: boolean) => Promise<RepairReport>;
   /** The chat with Claude Code (chat.ts `ChatService.handle`): its commands never wait for the others. */
   chat: (name: ChatCommandName, arg: unknown) => Promise<CommandResult>;
 }

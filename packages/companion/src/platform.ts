@@ -5,10 +5,11 @@
  */
 import { execFile, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { readFile, statfs } from "node:fs/promises";
+import { open, readdir, readFile, rm, stat, statfs } from "node:fs/promises";
 import { homedir } from "node:os";
 import { basename, join } from "node:path";
 import { promisify } from "node:util";
+import type { Say } from "./types.js";
 
 const exec = promisify(execFile);
 
@@ -114,6 +115,130 @@ export async function stopApp(isUp: () => Promise<boolean>, graceMs = 8000): Pro
 export async function freeBytes(folder: string): Promise<number> {
   const s = await statfs(folder);
   return s.bavail * s.bsize;
+}
+
+/** What {@link repairData} found: how many files it cleared and the lines to show, in both languages. */
+export interface RepairReport {
+  /** Lock files that were left behind by a run that ended badly and are now removed. */
+  cleared: number;
+  /** The problems found (a corrupt database, a folder that vanished) — nothing found means it is clean. */
+  issues: Say[];
+}
+
+/** Side files SQLite leaves beside a database when a run dies mid-write (on a clean close they are gone). */
+const SQLITE_SIDECARS = ["-wal", "-shm", "-journal"];
+/** The first bytes of every SQLite file; anything else is not a database. */
+const SQLITE_MAGIC = "SQLite format 3";
+
+/**
+ * Reads the first bytes of a file without loading it all (so a large database is not read into memory).
+ *
+ * @param file - The file to read.
+ * @param bytes - How many bytes to read.
+ * @returns Those bytes, or undefined when the file could not be read.
+ */
+async function head(file: string, bytes: number): Promise<Buffer | undefined> {
+  let h;
+  try {
+    h = await open(file, "r");
+  } catch {
+    return undefined;
+  }
+  try {
+    const buf = Buffer.alloc(bytes);
+    const { bytesRead } = await h.read(buf, 0, bytes, 0);
+    return buf.subarray(0, bytesRead);
+  } catch {
+    return undefined;
+  } finally {
+    await h.close().catch(() => undefined);
+  }
+}
+
+/**
+ * Checks a database file: a real SQLite file (its header), or nothing there yet (empty or gone). Anything else is
+ * corruption that makes the app fail in ways that look like a broken install.
+ *
+ * @param file - The database's path.
+ * @returns A problem to show, or undefined when the file is fine or absent.
+ */
+async function dbIssue(file: string): Promise<Say | undefined> {
+  const s = await stat(file).catch(() => undefined);
+  if (!s) return undefined;
+  if (s.size === 0) return undefined;
+  const head8 = (await head(file, 8))?.toString("latin1");
+  if (head8 === undefined || !head8.startsWith(SQLITE_MAGIC)) {
+    return { en: `Not a valid SQLite database: ${file}`, he: `קובץ בסיס נתונים פגום (לא SQLite תקין): ${file}` };
+  }
+  return undefined;
+}
+
+/**
+ * The one-click repair's check of the data folder: clears lock files a crashed run left behind, verifies every local
+ * SQLite database is really a SQLite file, and reports the runtime paths the app needs. It never touches a file while
+ * KesherAI itself is running (only its own side files of a previous, dead run).
+ *
+ * @param root - The data folder (see {@link dataRoot}).
+ * @param appRunning - Whether KesherAI is running now (then nothing is cleared).
+ * @returns How many lock files were cleared and what should be shown, in both languages.
+ */
+export async function repairData(root: string, appRunning: boolean): Promise<RepairReport> {
+  const issues: Say[] = [];
+  const files = await readdir(root).catch(() => [] as string[]);
+  if (!files.length && !existsSync(root)) {
+    issues.push({ en: `The data folder does not exist: ${root}`, he: `התיקייה עם הנתונים לא נמצאה: ${root}` });
+    return { cleared: 0, issues };
+  }
+  const names = new Set(files);
+  const database = files.filter((f) => f.endsWith(".db"));
+  // Stale locks: SQLite's side files of a dead run, and leftover update downloads/copies of a run that ended badly.
+  const stale = appRunning
+    ? []
+    : [
+        ...database.flatMap((db) => SQLITE_SIDECARS.filter((s) => names.has(db + s)).map((s) => db + s)),
+        ...files.filter((f) => f.endsWith(".lock") || /\.copying-\d+$/.test(f)),
+      ];
+  let cleared = 0;
+  for (const f of stale) {
+    const removed = await rm(join(root, f), { force: true }).then(() => true, () => false);
+    if (removed) {
+      cleared++;
+      issues.push({ en: `Removed a stale lock: ${f}`, he: `הוסר קובץ נעילה ישן: ${f}` });
+    }
+  }
+  let invalid = 0;
+  for (const db of database) {
+    const i = await dbIssue(join(root, db));
+    if (i) {
+      invalid++;
+      issues.push(i);
+    }
+  }
+  if (database.length) {
+    issues.push({ en: `Databases checked: ${database.length}, valid: ${database.length - invalid}.`, he: `נבדקו ${database.length} בסיסי נתונים, תקינים: ${database.length - invalid}.` });
+  }
+  // Runtime paths: the data folder must be writable, the program file and the settings the app reads must be there.
+  const exe = appExe();
+  if (process.platform === "win32" && !existsSync(exe)) issues.push({ en: `KesherAI's program file is missing: ${exe}`, he: `קובץ התוכנית של KesherAI חסר: ${exe}` });
+  if (existsSync(root)) {
+    const probe = join(root, ".repair-probe");
+    const writable = await open(probe, "w")
+      .then((h) => h.close().then(() => true), () => false)
+      .then(async (ok) => (ok ? rm(probe, { force: true }).then(() => true, () => false) : ok));
+    if (!writable) issues.push({ en: `Cannot write to the data folder: ${root}`, he: `אין הרשאה לכתוב בתיקיית הנתונים: ${root}` });
+  }
+  const config = join(root, "config.json");
+  if (existsSync(config)) {
+    const text = await readFile(config, "utf8").catch(() => undefined);
+    if (text === undefined) issues.push({ en: `Cannot read the settings: ${config}`, he: `לא ניתן לקרוא את ההגדרות: ${config}` });
+    else
+      try {
+        JSON.parse(text);
+      } catch {
+        issues.push({ en: `The settings file is not valid JSON: ${config}`, he: `קובץ ההגדרות לא תקין (לא JSON): ${config}` });
+      }
+  }
+  return { cleared, issues };
 }
 
 /** Runs a PowerShell script without any quoting trouble (as -EncodedCommand). */
