@@ -5,7 +5,7 @@ import { advise, parseBench, type CalAdvice, type CalRow } from "../calibrate.js
 import type { FastifyInstance } from "fastify";
 import { existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { RECOMMENDED_MODELS, ROUTER_MODEL, recommendPerTask, checkLoadSettings, samplingSummary, suggestModel, type ModelLoadSettings, toolNeed, type ModelTool, type RecommendedModel } from "@kesher/shared";
+import { RECOMMENDED_MODELS, ROUTER_MODEL, PICK_MODELS, mergePickModels, parseCuratedUpdate, recommendPerTask, checkLoadSettings, samplingSummary, suggestModel, type ModelLoadSettings, toolNeed, type ModelTool, type RecommendedModel } from "@kesher/shared";
 import { detectHardware, detectHardwareCached, estimatePerformance, listHubFiles } from "@kesher/downloads";
 import type { KesherServices } from "../services.js";
 import { enginePlatform, findLlamaRelease, vulkanIcds, waitForDownload, type LoadKind, type LoadReason } from "../llamacpp.js";
@@ -631,7 +631,9 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
     const vramGb = Math.max(0, ...hw.gpus.map((g) => g.vramTotal / 1024 ** 3));
     const ramGb = hw.ramTotal / 1024 ** 3;
     const round = (n: number) => Math.round(n * 10) / 10;
-    return { vramGb: round(vramGb), ramGb: round(ramGb), tasks: recommendPerTask({ vramGb, ramGb }).map((t) => ({ task: t.task, rows: t.rows.map((r) => ({ id: r.model.id, name: r.model.name, quant: r.model.quant, score: r.score, fitsVram: r.fitsVram, contextTokens: r.contextTokens, needGb: r.needGb, tokensPerSecond: r.tokensPerSecond })) })) };
+    // A newer curated list from a research report: `curated-models.json` in the data folder replaces or adds models by id (a broken file or row is ignored).
+    const update = parseCuratedUpdate(await readFile(join(s.paths.root, "curated-models.json"), "utf8").then((t) => JSON.parse(t) as unknown, () => []).catch(() => []));
+    return { vramGb: round(vramGb), ramGb: round(ramGb), tasks: recommendPerTask({ vramGb, ramGb }, 3, mergePickModels(PICK_MODELS, update)).map((t) => ({ task: t.task, rows: t.rows.map((r) => ({ id: r.model.id, name: r.model.name, quant: r.model.quant, score: r.score, fitsVram: r.fitsVram, contextTokens: r.contextTokens, needGb: r.needGb, tokensPerSecond: r.tokensPerSecond })) })) };
   });
 
   /**

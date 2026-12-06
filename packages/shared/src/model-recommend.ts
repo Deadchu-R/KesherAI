@@ -130,6 +130,52 @@ export function rankForTask(task: PickTask, hw: PickHardware, models: readonly P
  * @param top - How many rows to keep per task (default 3).
  * @returns Each task with its ranked rows (empty when nothing can run for it).
  */
-export function recommendPerTask(hw: PickHardware, top = 3): Array<{ task: PickTask; rows: PickRow[] }> {
-  return PICK_TASKS.map((task) => ({ task, rows: rankForTask(task, hw).slice(0, top) }));
+export function recommendPerTask(hw: PickHardware, top = 3, models: readonly PickModel[] = PICK_MODELS): Array<{ task: PickTask; rows: PickRow[] }> {
+  return PICK_TASKS.map((task) => ({ task, rows: rankForTask(task, hw, models).slice(0, top) }));
+}
+
+/**
+ * Reads a newer curated list (the JSON a research report was turned into: an array of models, or `{ models: [...] }`).
+ * Entries that are malformed (a missing id/name/quant, a size that is not a positive number, no valid quality) are
+ * dropped one by one, so one bad row never costs the rest. Quality values are clamped to 0-100.
+ *
+ * @param raw - The parsed JSON.
+ * @returns The valid models (possibly none).
+ */
+export function parseCuratedUpdate(raw: unknown): PickModel[] {
+  const list = Array.isArray(raw) ? raw : raw && typeof raw === "object" && Array.isArray((raw as { models?: unknown }).models) ? (raw as { models: unknown[] }).models : [];
+  const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : undefined);
+  const out: PickModel[] = [];
+  for (const item of list.slice(0, 100)) {
+    if (!item || typeof item !== "object") continue;
+    const m = item as Record<string, unknown>;
+    const weightsGb = num(m.weightsGb);
+    const kvGbPer32k = num(m.kvGbPer32k);
+    const refTps = num(m.refTps);
+    if (typeof m.id !== "string" || !/^[a-z0-9][a-z0-9._-]{0,63}$/.test(m.id) || typeof m.name !== "string" || !m.name.trim() || typeof m.quant !== "string" || !m.quant.trim()) continue;
+    if (!weightsGb || weightsGb <= 0 || kvGbPer32k === undefined || !refTps || refTps <= 0) continue;
+    const quality: Partial<Record<PickTask, number>> = {};
+    const q = m.quality && typeof m.quality === "object" ? (m.quality as Record<string, unknown>) : {};
+    for (const task of PICK_TASKS) {
+      const v = num(q[task]);
+      if (v !== undefined) quality[task] = Math.min(100, v);
+    }
+    if (!Object.keys(quality).length) continue;
+    out.push({ id: m.id, name: m.name.trim().slice(0, 60), quant: m.quant.trim().slice(0, 20), weightsGb, mmprojGb: num(m.mmprojGb) ?? 0, kvGbPer32k, refTps, quality });
+  }
+  return out;
+}
+
+/**
+ * The curated list with a newer one laid over it: a model with the same id is replaced, a new id is added.
+ *
+ * @param base - The built-in list.
+ * @param update - Models from {@link parseCuratedUpdate}.
+ * @returns The merged list (the base order first, new models after).
+ */
+export function mergePickModels(base: readonly PickModel[], update: readonly PickModel[]): PickModel[] {
+  const byId = new Map(update.map((m) => [m.id, m] as const));
+  const merged = base.map((m) => byId.get(m.id) ?? m);
+  for (const m of update) if (!base.some((b) => b.id === m.id)) merged.push(m);
+  return merged;
 }
