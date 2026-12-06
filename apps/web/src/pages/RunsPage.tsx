@@ -62,8 +62,15 @@ function useRuns(): { runs: RunView[] | null; failed: boolean; reload: () => voi
     let timer: ReturnType<typeof setTimeout> | undefined;
     const get = () =>
       api<RunView[]>("/api/runs?limit=200").then(
-        (r) => {
+        (raw) => {
           if (!live) return;
+          // A busy or restarting server can answer something that is not a list: keep the last list, never crash the page.
+          const r = Array.isArray(raw) ? raw : undefined;
+          if (!r) {
+            setFailed(true);
+            timer = setTimeout(get, 15_000);
+            return;
+          }
           setRuns(r);
           setFailed(false);
           timer = setTimeout(get, pollDelay(r.some((x) => x.state === "working" || x.state === "approval") ? 4000 : 15_000, document.visibilityState === "hidden"));
