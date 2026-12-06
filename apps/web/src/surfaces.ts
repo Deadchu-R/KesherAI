@@ -369,6 +369,15 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panelClass: "ea-panel",
     tools: ["engine_agent"],
   }),
+  // A team answer (fanout_synthesize): the planner, workers and synthesizer hops stored with the step (FanoutTrace.tsx).
+  viewSurface({
+    id: "fanout-trace",
+    title: { he: "תשובת צוות", en: "Team answer" },
+    kinds: ["fanout-trace"],
+    card: () => import("./FanoutTrace").then((m) => ({ default: m.FanoutTraceCard })),
+    panel: () => import("./FanoutTrace").then((m) => ({ default: m.FanoutTracePanel })),
+    tools: ["fanout_synthesize"],
+  }),
   // A game project's workspace (game_workspace): scene, view, console, materials, animation, graphs, code (engine/EngineWorkspaceCard.tsx).
   viewSurface({
     id: "engine-workspace",

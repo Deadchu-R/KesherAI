@@ -33,6 +33,7 @@ const BUDGET_KB: Record<string, number> = {
   "travel-compare": 14, // 2026-11-29: TravelCompare.tsx + travel-saved.ts measured 7.0 KB
   tours: 15, // 2026-11-29: ToursSurface.tsx + tours-surface.ts measured 5.3 KB
   "research-reader": 10, // 2026-12-06: measured 9.9 KB (10137 B), at the edge: shave before the next addition; 2026-12-05: ResearchTab is lazy inside the panel (measured 9.7 KB; eager it was 33.5); 2026-11-30: + GeminiConnectorCard 5.2 KB; 2026-11-29: ResearchReaderSurface.tsx + GeminiReaderCard.tsx + research-reader-surface.ts measured 3.7 KB
+  "fanout-trace": 4, // 2026-12-06: FanoutTrace.tsx + fanout-surface.ts + css; not measured yet, set like engine-agent
   "engine-agent": 4, // 2026-11-29: EngineAgentCard.tsx + engine-agent-surface.ts measured 2 KB
   "image-editor": 3,
   "video-editor": 3,

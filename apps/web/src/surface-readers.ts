@@ -33,6 +33,7 @@ import { designPublishFromResult } from "./design-publish-surface";
 import { geminiBatchFromResult } from "./gemini-batch-surface";
 import { workspaceFromResult } from "./engine/workspace-surface";
 import { engineAgentFromResult } from "./engine-agent-surface";
+import { fanoutFromResult } from "./fanout-surface";
 import type { SurfaceReader } from "./surfaces";
 
 /** A document, sheet or deck: its own tool's results and `open_in_chat` on its page; the selection asks or changes through that tool. */
@@ -95,6 +96,7 @@ export const READERS: Readonly<Record<string, SurfaceReader>> = {
   tours: { fromResult: (tool, ok, _output, extra) => toursFromResult(tool, ok, extra) },
   "research-reader": { fromResult: (tool, ok, _output, extra) => readerFromResult(tool, ok, extra) },
   "engine-agent": { fromResult: (tool, ok, _output, extra) => engineAgentFromResult(tool, ok, extra) },
+  "fanout-trace": { fromResult: (tool, ok, _output, extra) => fanoutFromResult(tool, ok, extra) },
   "engine-workspace": { fromResult: (tool, ok, _output, extra) => workspaceFromResult(tool, ok, extra) },
   "gemini-code": { fromResult: (tool, ok, _output, extra) => gcodeFromResult(tool, ok, extra) },
   "provider-usage": { fromResult: (tool, ok, _output, extra) => usageFromResult(tool, ok, extra) },

@@ -1,11 +1,13 @@
 import { fanoutSynthesize, type AgentTool, type FanoutHop } from "@kesher/agent";
+import { FANOUT_TRACE_KIND, parseFanoutTrace, type FanoutTrace } from "@kesher/shared";
 import type { DelegateOptions } from "./delegate.js";
 
 /**
  * The lead's `fanout_synthesize` tool (research 1.12, "models talking to each other"): the chat's model hands a
  * question to a planner -> small isolated workers -> synthesizer run (packages/agent/src/fanout.ts) and gets one
  * answer back. Every hop is shown as live progress on the tool's card (desktop, phone and remote alike) and listed
- * under the answer, so the user sees who did what. Nothing here gives a role tools; it is for questions that need
+ * under the answer, so the user sees who did what; the hops are also stored with the step as a trace (FanoutTrace in
+ * the shared package), which the chat shows as a card and a details panel after the run, a reload or on the phone. Nothing here gives a role tools; it is for questions that need
  * several angles from the model's own knowledge, not for work in files (that is `delegate`).
  */
 
@@ -28,6 +30,36 @@ export function hopsSummary(hops: readonly FanoutHop[]): string {
     .sort((a, b) => (a.index ?? 0) - (b.index ?? 0))
     .map((h) => `- ${(h.index ?? 0) + 1}. ${h.failed ? "(failed) " : ""}${(h.subtask ?? "").slice(0, 120)}`)
     .join("\n");
+}
+
+/**
+ * The run as stored with the chat (the step's `surface`; the chat shows it as the "Team answer" card and panel).
+ *
+ * @param question - The question that was asked.
+ * @param hops - Each finished hop with the model that ran it and when it finished (ms since the start).
+ * @param ms - The whole run's time.
+ * @param at - When it finished (ms since the epoch).
+ * @returns The trace, cut to the stored caps (FANOUT_TRACE_LIMITS).
+ */
+export function fanoutTrace(question: string, hops: readonly { hop: FanoutHop; model: string; ms: number }[], ms: number, at: number): FanoutTrace | undefined {
+  return parseFanoutTrace({
+    question,
+    at,
+    ms,
+    hops: hops.map(({ hop, model, ms: t }) => ({
+      role: hop.role,
+      index: hop.index,
+      subtask: hop.subtask,
+      model,
+      ms: t,
+      failed: hop.failed,
+      // A worker's report says it better than its raw JSON; the planner's list is shown as its subtasks.
+      text: hop.report || hop.role === "planner" ? undefined : hop.text,
+      findings: hop.report?.findings,
+      confidence: hop.report?.confidence,
+      openQuestions: hop.report?.openQuestions,
+    })),
+  });
 }
 
 /**
@@ -59,6 +91,8 @@ export function fanoutTool(o: Pick<DelegateOptions, "currentModel" | "turnFor" |
       // The workers use the research role's model from Settings (the user's choice), else the chat's.
       const workerId = o.modelFor ? (await o.modelFor({ kind: "research" })).modelId : lead;
       const leadTurn = o.turnFor(lead);
+      const start = Date.now();
+      const done: { hop: FanoutHop; model: string; ms: number }[] = [];
       const r = await fanoutSynthesize(
         question,
         {
@@ -66,13 +100,19 @@ export function fanoutTool(o: Pick<DelegateOptions, "currentModel" | "turnFor" |
           worker: workerId === lead ? leadTurn : o.turnFor(workerId),
           synthesizer: leadTurn,
           ...(typeof input.workers === "number" ? { workers: input.workers } : {}),
-          onHop: (h) => ctx.progress?.(hopLine(h)),
+          onHop: (h) => {
+            done.push({ hop: h, model: h.role === "worker" ? workerId : lead, ms: Date.now() - start });
+            ctx.progress?.(hopLine(h));
+          },
         },
         ctx.signal,
       );
       if (ctx.signal.aborted) throw new Error("Stopped.");
-      if (!r.answer) return { output: "No worker produced anything. Tell the user, and answer from your own knowledge or offer to narrow the question." };
-      return { output: `${r.answer}\n\nSteps (${r.reports.length} of ${r.hops.filter((h) => h.role === "worker").length} workers reported):\n${hopsSummary(r.hops)}` };
+      // The hops are kept with the chat (the step's surface data), so the trace still opens after a reload or on the phone.
+      const trace = fanoutTrace(question, done, Date.now() - start, Date.now());
+      const surface = trace ? { surface: { kind: FANOUT_TRACE_KIND, data: trace } } : {};
+      if (!r.answer) return { output: "No worker produced anything. Tell the user, and answer from your own knowledge or offer to narrow the question.", ...surface };
+      return { output: `${r.answer}\n\nSteps (${r.reports.length} of ${r.hops.filter((h) => h.role === "worker").length} workers reported):\n${hopsSummary(r.hops)}`, ...surface };
     },
   };
 }
