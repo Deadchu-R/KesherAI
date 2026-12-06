@@ -450,6 +450,33 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./PluginUpdates").then((m) => ({ default: m.UpdatesPanel })),
     tools: ["plugin_update_status"],
   }),
+  // The Updates page (app_update_status): installed version, the wait for a free moment, the last rollback (AppUpdatesSurface.tsx).
+  viewSurface({
+    id: "app-updates",
+    title: { he: "עדכונים", en: "Updates" },
+    kinds: ["app-updates"],
+    card: () => import("./AppUpdatesSurface").then((m) => ({ default: m.AppUpdatesCard })),
+    panel: () => import("./AppUpdatesSurface").then((m) => ({ default: m.AppUpdatesPanel })),
+    tools: ["app_update_status"],
+  }),
+  // Tasks › Code's autonomy (autonomy_status): the four PR counts, the auto-merge rule, the self-release (pages/AutonomySurface.tsx).
+  viewSurface({
+    id: "autonomy",
+    title: { he: "אוטונומיה של קוד", en: "Code autonomy" },
+    kinds: ["autonomy"],
+    card: () => import("./pages/AutonomySurface").then((m) => ({ default: m.AutonomyCard })),
+    panel: () => import("./pages/AutonomySurface").then((m) => ({ default: m.AutonomyPanel })),
+    tools: ["autonomy_status"],
+  }),
+  // Settings › Task inbox's "move tasks that wait too long" (stale_move_status): hours, backup agent, history line (settings/StaleMoveSurface.tsx).
+  viewSurface({
+    id: "stale-move",
+    title: { he: "משימות שמחכות יותר מדי", en: "Tasks waiting too long" },
+    kinds: ["stale-move"],
+    card: () => import("./settings/StaleMoveSurface").then((m) => ({ default: m.StaleMoveCard })),
+    panel: () => import("./settings/StaleMoveSurface").then((m) => ({ default: m.StaleMovePanel })),
+    tools: ["stale_move_status"],
+  }),
   ...(Object.keys(EDITOR_SURFACE) as EditorId[]).map(editorSurface),
 ];
 

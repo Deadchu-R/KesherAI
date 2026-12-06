@@ -10,6 +10,7 @@ import type { AutonomyPr, AutonomyView, ReleaseMode } from "@kesher/shared";
 import { api } from "../api";
 import { getLocale } from "../i18n";
 import { toast } from "../library";
+import { autonomyCounts } from "../status-surfaces-view";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -23,8 +24,13 @@ const STAGE: Record<AutonomyPr["stage"], [string, string]> = {
 const CI: Record<AutonomyPr["ci"], string> = { none: "—", pending: "⏳", success: "✅", failure: "❌" };
 const RELEASE: Record<ReleaseMode, [string, string]> = { off: ["כבוי", "Off"], "dry-run": ["ניסיון בלבד", "Dry run"], on: ["אמיתי", "On"] };
 
-/** One PR row: title, who did it, size and stats, CI, why it waits, and Merge / Close while it is open. */
-function PrRow({ p, act, busy }: { p: AutonomyPr; act: (n: number, a: "merge" | "close") => void; busy: boolean }) {
+/**
+ * One PR row: title, who did it, size and stats, CI, why it waits, and Merge / Close while it is open (also the
+ * autonomy chat surface's panel, AutonomySurface.tsx).
+ *
+ * @param props - The PR `p`, `act` (merge or close it) and `busy` while an action runs.
+ */
+export function PrRow({ p, act, busy }: { p: AutonomyPr; act: (n: number, a: "merge" | "close") => void; busy: boolean }) {
   const open = p.stage === "needs-roee" || p.stage === "watching" || p.stage === "fixing";
   return (
     <div className={`card stack code-pr code-pr-${p.stage}`}>
@@ -82,15 +88,16 @@ export function CodeTab() {
   const going = v.prs.filter((p) => p.stage === "watching" || p.stage === "fixing");
   const ended = v.prs.filter((p) => p.stage === "merged" || p.stage === "closed").slice(0, 10);
   const s = v.settings;
+  const n = autonomyCounts(v.prs);
   return (
     <div className="stack code-tab">
       {v.blocked && <div className="card small code-blocked">⚠ {v.blocked}</div>}
       {/* The agents' PR snapshot at a glance (the board's top row): open, CI running, merged, needs Roee. */}
       <div className="row wrap code-snapshot small" role="status">
-        <span className="chip-text">{L("פתוחות", "Open")}: {waiting.length + going.length}</span>
-        <span className="chip-text">{L("CI רץ", "CI running")}: {v.prs.filter((p) => p.ci === "pending" && p.stage !== "merged" && p.stage !== "closed").length}</span>
-        <span className="chip-text">{L("מוזגו", "Merged")}: {v.prs.filter((p) => p.stage === "merged").length}</span>
-        <span className={`chip-text${waiting.length ? " on" : ""}`}>{L("מחכות לך", "Needs Roee")}: {waiting.length}</span>
+        <span className="chip-text">{L("פתוחות", "Open")}: {n.open}</span>
+        <span className="chip-text">{L("CI רץ", "CI running")}: {n.ci}</span>
+        <span className="chip-text">{L("מוזגו", "Merged")}: {n.merged}</span>
+        <span className={`chip-text${n.waiting ? " on" : ""}`}>{L("מחכות לך", "Needs Roee")}: {n.waiting}</span>
       </div>
       <h2>{L(`מחכות לך (${waiting.length})`, `Needs Roee (${waiting.length})`)}</h2>
       {waiting.length ? waiting.map((p) => <PrRow key={p.number} p={p} act={(n, a) => void act(n, a)} busy={busy} />) : <p className="small muted">{L("אין בקשות מיזוג שמחכות לך.", "No pull requests wait for you.")}</p>}

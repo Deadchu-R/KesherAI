@@ -5799,6 +5799,17 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .updates-body, .updates-panel .fl-body, .updates-setting span, .updates-last { min-width: 0; overflow-wrap: anywhere; }
 .updates-setting select { min-height: 44px; max-width: 100%; }
 .updates-card .item-card-text strong, .updates-card .item-card-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Status surfaces (StatusSurfaceShell.tsx: app updates, code autonomy, tasks waiting too long): the card is at most
+   560 px wide, and every line, chip, version and history line wraps inside it and the panel at 390 px and 1280 px. */
+.status-card { width: min(100%, 560px); max-width: 560px; margin: 6px 0; gap: 6px; min-width: 0; box-sizing: border-box; }
+.status-card-head { gap: 8px; min-width: 0; }
+.status-card-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status-card .item-card-open { min-height: 44px; flex-shrink: 0; }
+.status-lines, .status-lines > *, .status-note, .status-counts, .status-panel .fl-body, .status-panel .fl-body > * { min-width: 0; overflow-wrap: anywhere; }
+.status-lines bdi, .status-panel .update-rollback-list dd { overflow-wrap: anywhere; word-break: break-word; }
+.status-counts .chip-text { white-space: nowrap; }
+.status-panel .code-release-msg { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; }
+.status-switch input, .status-panel button { min-height: 44px; }
 
 /* The error card of a page or panel that failed (PageBoundary.tsx): the long error text wraps, never leaves the box. */
 .error-card { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }

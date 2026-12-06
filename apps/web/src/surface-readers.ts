@@ -26,6 +26,7 @@ import { gcodeFromResult } from "./gemini-code-page";
 import { companionFromResult } from "./companion-surface";
 import { sandboxFromResult } from "./plugin-sandbox-view";
 import { updatesFromResult } from "./plugin-updates-view";
+import { statusFromResult } from "./status-surfaces-view";
 import { leadFromResult } from "./lead-surface";
 import { designPublishFromResult } from "./design-publish-surface";
 import { geminiBatchFromResult } from "./gemini-batch-surface";
@@ -100,6 +101,9 @@ export const READERS: Readonly<Record<string, SurfaceReader>> = {
   companion: { fromResult: (tool, ok, _output, extra) => companionFromResult(tool, ok, extra) },
   "plugin-sandbox": { fromResult: (tool, ok, _output, extra) => sandboxFromResult(tool, ok, extra) },
   "plugin-updates": { fromResult: (tool, ok, _output, extra) => updatesFromResult(tool, ok, extra) },
+  "app-updates": { fromResult: (tool, ok, _output, extra) => statusFromResult("app-updates", tool, ok, extra) },
+  autonomy: { fromResult: (tool, ok, _output, extra) => statusFromResult("autonomy", tool, ok, extra) },
+  "stale-move": { fromResult: (tool, ok, _output, extra) => statusFromResult("stale-move", tool, ok, extra) },
   "design-publish": { fromResult: (tool, ok, _output, extra) => designPublishFromResult(tool, ok, extra) },
   "gemini-batch": { fromResult: (tool, ok, _output, extra) => geminiBatchFromResult(tool, ok, extra) },
 };

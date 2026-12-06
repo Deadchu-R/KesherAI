@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { AUTONOMY_DEFAULTS, type AutonomyPr, type AutonomyView } from "@kesher/shared";
+import { autonomyText, staleMoveText, statusSurfaceTools, updatesText } from "./status-surface-tools.js";
+
+const DAY = 86_400_000;
+
+test("the updates text names the version and a recent rollback only", () => {
+  const r = { from: "0.6.9", to: "0.6.8", at: 0, reason: "did not start", reinstalled: true };
+  assert.match(updatesText({ version: "0.6.8", commit: "abc" }, { bad: ["0.6.9"], lastRollback: r }, DAY), /v0\.6\.8 \(abc\)[\s\S]*0\.6\.9 → 0\.6\.8[\s\S]*Skipped versions: 0\.6\.9/);
+  assert.match(updatesText({ version: "0.6.8" }, { bad: [], lastRollback: r }, 15 * DAY), /No rollback in the last 14 days/);
+  assert.match(updatesText({ version: "0.6.8" }, undefined, 0), /No rollback/);
+});
+
+test("the autonomy text has the four counts, the rule and the release", () => {
+  const prs = [{ stage: "needs-roee", ci: "success" }, { stage: "watching", ci: "pending" }, { stage: "merged", ci: "success" }] as AutonomyPr[];
+  const v: AutonomyView = { settings: AUTONOMY_DEFAULTS, prs, mergedSinceRelease: 1, releaseHold: "0.6.9 rolled back" };
+  const t = autonomyText(v);
+  assert.match(t, /2 open, 1 CI running, 1 merged, 1 need Roee/);
+  assert.match(t, /≤8 files and ≤300 lines/);
+  assert.match(t, /Self-release: dry-run \(on hold: 0\.6\.9 rolled back\)/);
+  assert.match(autonomyText({ ...v, settings: { ...AUTONOMY_DEFAULTS, autoMerge: false } }), /Auto-merge: off/);
+});
+
+test("the stale-move text: off, the default 12 h, and the history line", () => {
+  assert.match(staleMoveText({ moveStaleHours: 0 }), /off/);
+  assert.match(staleMoveText({}), /over 12 h move to .+History line: "moved after 12 h without Run → /);
+});
+
+test("each tool opens its own surface and is read only", async () => {
+  const tools = statusSurfaceTools({ version: async () => ({ version: "1.0.0" }), guard: () => undefined, autonomy: () => undefined, inbox: () => ({ moveStaleHours: 3 }), now: () => 42 });
+  assert.deepEqual(tools.map((t) => [t.spec.name, t.risk]), [["app_update_status", "read"], ["autonomy_status", "read"], ["stale_move_status", "read"]]);
+  const out = await Promise.all(tools.map((t) => t.run({}, {} as never)));
+  assert.deepEqual(out.map((o) => o.surface), [{ kind: "app-updates", data: { at: 42 } }, { kind: "autonomy", data: { at: 42 } }, { kind: "stale-move", data: { at: 42 } }]);
+  assert.equal(out[1]!.output, "The autonomy loop is not running.");
+});
