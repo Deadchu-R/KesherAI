@@ -20,6 +20,7 @@ import { DispatchLog, DispatchRuns, runRowOf } from "./dispatch-runs.js";
 import type { AskJson } from "./tool-router.js";
 import type { RunNoteKind } from "./run-notify.js";
 import { createSessionWorktree, excludeWorktrees, runBaseCommit, sweepWorktrees, tidyWorktreesRoot, worktreeFolder, type Git } from "./session-worktrees.js";
+import { WorktreePool, worktreePerfLine } from "./worktree-pool.js";
 import { heavyGate } from "./heavy-gate.js";
 import { UsageLog, baselineOf, overBaseline, type UsageEntry } from "./usage-log.js";
 import { findSavings } from "./savings.js";
@@ -1614,6 +1615,48 @@ export class TaskInbox {
     return r.out;
   };
 
+  private poolInst?: WorktreePool;
+
+  /** The reused work folders of the task runs (worktree-pool.ts), one set per executor. */
+  private get pool(): WorktreePool {
+    return (this.poolInst ??= new WorktreePool(this.gitStrict));
+  }
+
+  /**
+   * A task run's work folder: a reused one of its executor's pool when one is free (worktree-pool.ts), else a new one
+   * per task as before (createSessionWorktree, which also handles a branch left by an earlier run).
+   *
+   * @param repo - The project.
+   * @param t - The task (its executor is the pool's lane).
+   * @param name - The per-task folder name of the old path.
+   * @param branch - The run's branch.
+   * @param base - What the branch starts from.
+   */
+  private async taskWorktree(repo: string, t: InboxTaskView, name: string, branch: string, base: string): Promise<Awaited<ReturnType<typeof createSessionWorktree>>> {
+    const pooled = await this.pool.take(repo, t.runBy, t.id, { branch, base }).catch(() => undefined);
+    if (pooled) return pooled;
+    const t0 = Date.now();
+    const wt = await createSessionWorktree(repo, name, this.gitStrict, { branch, base, copyIncluded: false });
+    console.info(worktreePerfLine("add", Date.now() - t0, t.runBy));
+    return wt;
+  }
+
+  /**
+   * Once a day while no task runs: `git gc --auto` for the project (every inbox and checkpoint git run turns automatic
+   * gc off, so loose objects would otherwise pile up). It packs only when git's own limits are passed, in the
+   * foreground (not detached) and through the inbox's git line, at below-normal priority like every git child.
+   *
+   * @returns true when it ran (false: a task is running; tried again at the next loop tick).
+   */
+  async gcIdleOnce(): Promise<boolean> {
+    const busy = !!this.active || !!this.claudeStop || !!this.opencodeStop || !!this.geminiCodeStop || this.ghostcliStops.size > 0 || this.pool.busyCount > 0;
+    if (busy) return false;
+    const t0 = Date.now();
+    const r = await this.d.git(this.repo(), ["-c", "gc.auto=6700", "-c", "gc.autoDetach=false", "gc", "--auto", "--quiet"], 30 * 60_000);
+    console.info(`[perf] git op=gc-auto ms=${Date.now() - t0}${r.code ? ` code=${r.code}` : ""}`);
+    return true;
+  }
+
   /**
    * The queue and its state for the page.
    *
@@ -2902,6 +2945,8 @@ export class TaskInbox {
    * models, counters, cooldowns and stop.
    */
   private async runOpencode(t: InboxTaskView, c: NonNullable<TaskInboxDeps["coder"]>): Promise<void> {
+    // A second start of a task that already works in a pooled folder: the first run goes on, nothing new is made.
+    if (this.pool.holds(t.id)) return void console.info(`[task-inbox] ${t.id} is already running; the second start was dropped.`);
     const gh = t.runBy === "ghostcli";
     const gem = t.runBy === "gemini-code";
     const lane = gh ? "GhostCLI" : gem ? "Gemini code" : "OpenCode Go";
@@ -2991,6 +3036,13 @@ export class TaskInbox {
       await this.quotaFailover().catch(() => undefined);
       return;
     }
+    if (![model, ...order].some((m) => inboxModelAllowed(m, trainOk, relayOk))) {
+      // No model the inbox may use unattended: it fails here, before a fetch and a work folder (the first attempt would refuse it).
+      Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now(), note: `The task inbox may not use ${model}.` });
+      this.rememberFail(t, "failed", this.now());
+      await this.save();
+      return;
+    }
     const repo = this.repo();
     await fetchRepairing(this.d.git, repo, ["fetch", "--quiet", "--no-tags", "origin"], repairLog);
     const taskBase = t.base.startsWith("origin/") ? `refs/remotes/${t.base}` : t.base;
@@ -3006,7 +3058,7 @@ export class TaskInbox {
     let wt: Awaited<ReturnType<typeof createSessionWorktree>>;
     try {
       if (!validBranchName(branch)) throw new Error("Bad branch name.");
-      wt = await createSessionWorktree(repo, `${gh ? "gcli" : "ocgo"}-${t.id}-${attempt}`.slice(0, 60), this.gitStrict, { branch, base, copyIncluded: false });
+      wt = await this.taskWorktree(repo, t, `${gh ? "gcli" : "ocgo"}-${t.id}-${attempt}`.slice(0, 60), branch, base);
     } catch (e) {
       Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now(), note: `Could not make the work folder: ${(e as Error).message.slice(0, 200)}` });
       await this.save();
@@ -3478,6 +3530,7 @@ export class TaskInbox {
    */
   private async runClaudeTask(t: InboxTaskView): Promise<void> {
     const c = this.d.claude!;
+    if (this.pool.holds(t.id)) return void console.info(`[task-inbox] ${t.id} is already running; the second start was dropped.`);
     const repo = this.repo();
     // Stop works from here on (also while the worktree is made and the packages are installed).
     const run: { id: string; ctl: AbortController; why?: "stop" | StopReason } = { id: t.id, ctl: new AbortController() };
@@ -3496,7 +3549,7 @@ export class TaskInbox {
     let wt: Awaited<ReturnType<typeof createSessionWorktree>>;
     try {
       if (!validBranchName(branch)) throw new Error("Bad branch name.");
-      wt = await createSessionWorktree(repo, `claude-${t.id}-${attempt}`.slice(0, 60), this.gitStrict, { branch, base, copyIncluded: false });
+      wt = await this.taskWorktree(repo, t, `claude-${t.id}-${attempt}`.slice(0, 60), branch, base);
     } catch (e) {
       this.claudeStop = undefined;
       Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now(), note: `Could not make the work folder: ${(e as Error).message.slice(0, 200)}` });
@@ -3652,6 +3705,8 @@ export class TaskInbox {
 
   /** The day the savings finder last ran (once a day, in memory: a restart may run it once more, never twice the same text). */
   private savingsDay = "";
+  /** The local day the idle `git gc --auto` last ran ({@link gcIdleOnce}). */
+  private gcDay = "";
 
   /** Task ids whose run was on a free or local model (false) for the usage log; absent: paid. */
   private paidRuns = new Map<string, boolean>();
@@ -4047,7 +4102,7 @@ export class TaskInbox {
     const attempt = (t.decisions?.length || t.startedAt) ? (Number(/-r(\d+)$/.exec(t.branch.replace(/-partial$/, ""))?.[1] ?? 1) + 1) : 1;
     const branch = `${branchFor(t, "antigravity")}${attempt > 1 ? `-r${attempt}` : ""}`;
     if (!validBranchName(branch)) throw fail("Bad branch name.", 400);
-    const wt = await createSessionWorktree(repo, `agy-${t.id}-${attempt}`.slice(0, 60), this.gitStrict, { branch, base, copyIncluded: false });
+    const wt = await this.taskWorktree(repo, t, `agy-${t.id}-${attempt}`.slice(0, 60), branch, base);
     // The load on the PC, measurable from main.log: agy processes running with this one (chats included).
     console.info(agyStartLine({ task: t.id, running: runningAgents("agy") + 1, attempt }));
     const baseSha = await runBaseCommit(this.gitStrict, repo, base, taskBase).catch(() => wt.base);
@@ -4191,7 +4246,7 @@ export class TaskInbox {
         stop = await agent.prompt(researchNudge(report));
       }
       // A code task that ends having changed nothing gets the same one more chance (same session).
-      if (!report && !a.why && stop === "end_turn" && !(await worktreeChanged(worktree))) {
+      if (!report && !a.why && stop === "end_turn" && !(await worktreeChanged(this.d.git, worktree))) {
         stop = await agent.prompt(codeNudge());
       }
     } catch (e) {
@@ -5098,7 +5153,7 @@ export class TaskInbox {
       const r = await this.d.git(cwd, args);
       if (r.code) throw new Error(r.out.trim());
       return r.out;
-    }, { isBusy: (p) => ids.some((id) => p.includes(id)) });
+    }, { isBusy: (p) => ids.some((id) => p.includes(id)) || this.pool.isBusy(p) });
     await tidyWorktreesRoot();
     for (const w of gone) void this.d.usage?.append({ level: "info", executor: "inbox", event: "cleanup", why: `Removed ${w.orphan ? "leftover worktree folder" : "finished worktree"} ${basename(w.path)}${w.branch ? ` (${w.branch})` : ""}${w.orphan ? "" : ": pushed and clean"}.` });
     return gone.map((w) => w.path);
@@ -5117,6 +5172,8 @@ export class TaskInbox {
       await this.savingsPass().catch(() => undefined);
       await this.sweepWorktreesOnce().catch(() => undefined);
     }
+    // The daily `git gc --auto`, at the first tick of the day with no task running.
+    if (this.gcDay !== day && (await this.gcIdleOnce().catch(() => true))) this.gcDay = day;
     await this.feedFromResearch().catch(() => undefined);
     await this.offerWaiting().catch(() => undefined);
     await this.loopStanding().catch(() => undefined);
@@ -5387,11 +5444,16 @@ export class TaskInbox {
     delete t.pending;
     // The branch keeps the work; the folder goes once the work is pushed or there is nothing to keep. It stays when the
     // work was blocked or the push failed (the only copy), until the daily sweep finds it safe on the remote.
+    // A pooled folder (worktree-pool.ts) is given back for the executor's next task instead of being removed.
     if (!blocked && (t.pushed || !files.length)) {
-      await this.d.git(repo, ["worktree", "remove", "--force", worktree]).catch(() => undefined);
-      await this.d.git(repo, ["worktree", "prune"]).catch(() => undefined);
-      await tidyWorktreesRoot();
-    }
+      if (!(await this.pool.release(worktree))) {
+        const t0 = Date.now();
+        await this.d.git(repo, ["worktree", "remove", "--force", worktree]).catch(() => undefined);
+        await this.d.git(repo, ["worktree", "prune"]).catch(() => undefined);
+        console.info(worktreePerfLine("remove", Date.now() - t0, t.runBy));
+        await tidyWorktreesRoot();
+      }
+    } else this.pool.keep(worktree);
     await this.save();
     if (t.boardId && this.d.board) {
       const line = `${status}${t.pushed ? `: branch ${t.branch} (${(t.headSha ?? "").slice(0, 7)})` : ""}${t.note ? ` — ${t.note}` : ""}`.slice(0, 1000);
@@ -5686,15 +5748,18 @@ export class TaskInbox {
     let wt: Awaited<ReturnType<typeof createSessionWorktree>>;
     try {
       if (!validBranchName(branch)) throw new Error("Bad branch name.");
-      wt = await createSessionWorktree(repo, `gem-${t.id}-${attempt}`.slice(0, 60), this.gitStrict, { branch, base, copyIncluded: false });
+      wt = await this.taskWorktree(repo, t, `gem-${t.id}-${attempt}`.slice(0, 60), branch, base);
     } catch (e) {
       Object.assign(t, { status: "failed" as InboxStatus, endedAt: this.now(), note: `Could not make the work folder: ${(e as Error).message.slice(0, 200)}` });
       await this.save();
       return;
     }
     const drop = async (): Promise<void> => {
-      await this.d.git(repo, ["worktree", "remove", "--force", wt.path]).catch(() => undefined);
-      await this.d.git(repo, ["worktree", "prune"]).catch(() => undefined);
+      // A pooled folder is given back (detached, so its branch can go); any other is removed as before.
+      if (!(await this.pool.release(wt.path))) {
+        await this.d.git(repo, ["worktree", "remove", "--force", wt.path]).catch(() => undefined);
+        await this.d.git(repo, ["worktree", "prune"]).catch(() => undefined);
+      }
       // The branch has no commit of its own yet: it goes with the folder.
       await this.d.git(repo, ["branch", "-D", wt.branch]).catch(() => undefined);
     };
@@ -6274,13 +6339,14 @@ export function codeNudge(): string {
   ].join("\n");
 }
 
-/** Whether the agent changed anything in its worktree (tracked changes or new files). */
-async function worktreeChanged(worktree: string): Promise<boolean> {
-  try {
-    const { execFile } = await import("node:child_process");
-    const out = await new Promise<string>((res, rej) => execFile("git", ["status", "--porcelain"], { cwd: worktree, windowsHide: true }, (e, so) => (e ? rej(e) : res(so))));
-    return out.trim().length > 0;
-  } catch {
-    return true;
-  }
+/**
+ * Whether the agent changed anything in its worktree (tracked changes or new files); through the inbox's own git
+ * runner (its line and light settings). A git error counts as a change (nothing is thrown away on a doubt).
+ *
+ * @param git - The inbox's git runner.
+ * @param worktree - The task's folder.
+ */
+async function worktreeChanged(git: RunCmd, worktree: string): Promise<boolean> {
+  const r = await git(worktree, ["status", "--porcelain"]).catch(() => ({ code: -1, out: "" }));
+  return r.code !== 0 || r.out.trim().length > 0;
 }

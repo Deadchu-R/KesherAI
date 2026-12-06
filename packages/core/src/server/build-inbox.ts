@@ -29,6 +29,7 @@ import type { Notifier } from "../notify.js";
 import { inboxAskButtons } from "../notify.js";
 import { inboxRunAnswer } from "../ask-note.js";
 import { commandPlan, findGit, gitPlan, startErrorText } from "../inbox-spawn.js";
+import { inboxGit } from "../bg-git.js";
 import { findGamesAndStoreApps } from "../pc-games.js";
 import { batchReader } from "../git-blobs.js";
 import { githubTokenEnv } from "../git-credential.js";
@@ -55,7 +56,7 @@ const NETWORK_GIT = new Set(["push", "fetch", "pull", "ls-remote"]);
  */
 function runner(kind: "git" | "run", lowPriority: boolean, extraEnv: (args: string[]) => Record<string, string> = () => ({})): RunCmd {
   let git: string | undefined;
-  return (cwd, args, timeoutMs = 10 * 60_000) =>
+  const once: RunCmd = (cwd, args, timeoutMs = 10 * 60_000) =>
     new Promise((resolve) => {
       const plan = kind === "git" ? gitPlan((git ??= findGit()), args) : commandPlan(args);
       if ("refused" in plan) return resolve({ code: -1, out: plan.refused });
@@ -87,6 +88,8 @@ function runner(kind: "git" | "run", lowPriority: boolean, extraEnv: (args: stri
         resolve({ code: code ?? -1, out });
       });
     });
+  // The inbox's git waits in its own line (bg-git.ts `inboxGit`, two at a time); check commands run as before.
+  return kind === "git" ? (cwd, args, timeoutMs) => inboxGit.run(() => once(cwd, args, timeoutMs)) : once;
 }
 
 /**

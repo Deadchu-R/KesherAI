@@ -1,6 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fastGitArgs, GIT_FAST_FLAGS, Limiter } from "./bg-git.js";
+import { fastGitArgs, GIT_FAST_FLAGS, inboxGit, Limiter } from "./bg-git.js";
+
+test("the inbox's git line runs two at a time; a later -c (the daily gc) overrides the light gc.auto=0", async () => {
+  let most = 0;
+  const job = async () => {
+    most = Math.max(most, inboxGit.load.running);
+    await new Promise((r) => setTimeout(r, 5));
+  };
+  await Promise.all([1, 2, 3, 4].map(() => inboxGit.run(job)));
+  assert.equal(most, 2);
+  const args = fastGitArgs(["-c", "gc.auto=6700", "gc", "--auto"]);
+  assert.ok(args.lastIndexOf("gc.auto=6700") > args.indexOf("gc.auto=0"));
+});
 
 test("fastGitArgs puts the light settings first, once", () => {
   const a = fastGitArgs(["status", "--porcelain"]);

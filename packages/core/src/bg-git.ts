@@ -60,3 +60,9 @@ export class Limiter {
 
 /** The app-wide line for background git runs (checkpoints, their packing): three at a time. */
 export const backgroundGit = new Limiter(3);
+
+/**
+ * The task inbox's own line for git (fetches, pushes, task worktrees, the inbox branch, the autonomy pass): two at a
+ * time, so a task start, a sync and a finished task's push never run five git processes together (Roee, 06.12).
+ */
+export const inboxGit = new Limiter(2);
