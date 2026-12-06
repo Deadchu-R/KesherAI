@@ -35,9 +35,9 @@ test("a packaged (managed) server does not get KesherAI's environment; one the u
   await writeFile(script, FAKE_STDIO.replace("process.env.SECRET", "process.env.KESHER_TEST_LEAK"));
   process.env.KESHER_TEST_LEAK = "leaked";
   try {
+    mcp.setResolver(async (cfg) => ({ ...cfg, command: process.execPath, args: [script] }));
     await mcp.upsert({ id: "own", name: "Own", transport: "stdio", command: process.execPath, args: [script], enabled: true });
     await mcp.upsert({ id: "pkg", name: "Pkg", transport: "stdio", command: "plugin", args: [], env: {}, enabled: true, managed: { kind: "plugin", id: "p" } });
-    mcp.setResolver(async (cfg) => ({ ...cfg, command: process.execPath, args: [script] }));
     assert.equal(mcpResultText(await mcp.call("own", "echo", { text: "a" })).text, "you said a (leaked)");
     assert.equal(mcpResultText(await mcp.call("pkg", "echo", { text: "b" })).text, "you said b (undefined)");
   } finally {
