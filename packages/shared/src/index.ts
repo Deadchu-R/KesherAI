@@ -8,6 +8,7 @@ export * from "./categories.js";
 export * from "./models.js";
 export * from "./model-fit.js";
 export * from "./model-recommend.js";
+export * from "./hardware-presets.js";
 export * from "./model-args.js";
 export * from "./gpu-presets.js";
 export * from "./sampling-presets.js";
