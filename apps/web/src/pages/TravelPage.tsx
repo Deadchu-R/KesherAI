@@ -15,6 +15,7 @@ import {
   DEFAULT_HUBS, FLIGHT_SOURCES, TRAVEL_TABS, buildFlights, buildLink, buildStays, buildTours, chatContext, panelItem, watchBody,
   type Built, type FlightsForm, type FlightsExactBody, type StaysForm, type ToursForm, type TravelFormError, type TravelTab,
 } from "../travel-page";
+import { PREFILL_EVENT, takePrefill } from "../travel-prefill";
 import "../flights.css";
 import "../travel-sites.css";
 import "../travel-page.css";
@@ -147,8 +148,8 @@ function ExactResult({ found, onPick }: { found: Found; onPick: (depart: string,
 }
 
 /** Tab 1: flights. Set dates give the airlines' offers (Amadeus or Duffel) and the month calendar (Travelpayouts). */
-function FlightsTab({ st, reload }: { st: TravelState; reload: () => void }) {
-  const [f, setF] = useState<FlightsForm>({ from: "", to: "", depart: "", back: "", flexible: false, adults: 1, hubs: "", sources: [], split: false, flex: 0 });
+function FlightsTab({ st, reload, init }: { st: TravelState; reload: () => void; init?: Partial<FlightsForm> }) {
+  const [f, setF] = useState<FlightsForm>({ from: "", to: "", depart: "", back: "", flexible: false, adults: 1, hubs: "", sources: [], split: false, flex: 0, ...init });
   const [month, goMonth, resetMonth] = useSearch();
   const [exact, goExact, resetExact] = useSearch();
   const [asked, setAsked] = useState<FlightsExactBody>();
@@ -253,8 +254,8 @@ function FlightsTab({ st, reload }: { st: TravelState; reload: () => void }) {
 }
 
 /** Tab 2: stays (hotel, hostel, dorm, apartment), the chat's `stay_search`. */
-function StaysTab() {
-  const [f, setF] = useState<StaysForm>({ city: "", area: "", near: "", checkin: "", checkout: "", guests: 2, type: "any", maxPrice: "" });
+function StaysTab({ init }: { init?: Partial<StaysForm> }) {
+  const [f, setF] = useState<StaysForm>({ city: "", area: "", near: "", checkin: "", checkout: "", guests: 2, type: "any", maxPrice: "", ...init });
   const [run, go] = useSearch();
   const [err, setErr] = useState<TravelFormError>();
   const set = (p: Partial<StaysForm>) => setF((x) => ({ ...x, ...p }));
@@ -288,8 +289,8 @@ function StaysTab() {
 }
 
 /** Tab 3: tours and places, the chat's `tour_search`. */
-function ToursTab() {
-  const [f, setF] = useState<ToursForm>({ city: "", date: "", interests: "", maxPrice: "" });
+function ToursTab({ init }: { init?: Partial<ToursForm> }) {
+  const [f, setF] = useState<ToursForm>({ city: "", date: "", interests: "", maxPrice: "", ...init });
   const [run, go] = useSearch();
   const [err, setErr] = useState<TravelFormError>();
   const set = (p: Partial<ToursForm>) => setF((x) => ({ ...x, ...p }));
@@ -380,10 +381,25 @@ const TAB_LABEL: Record<TravelTab, () => string> = {
  * one line with a link to Settings › Travel. The page also opens inside a chat (page-surface.ts) and works over remote.
  */
 export function TravelPage() {
-  const [tab, setTab] = useState<TravelTab>("flights");
+  // A search handed over from a chat's flights, stays or tours panel (travel-prefill.ts): its tab opens with the form
+  // filled. `seed` remounts the tabs when a new hand-off comes while the page is already open (in the chat's panel).
+  const [pre, setPre] = useState(() => takePrefill(sessionStorage));
+  const [seed, setSeed] = useState(0);
+  const [tab, setTab] = useState<TravelTab>(pre?.tab ?? "flights");
   const [st, setSt] = useState<TravelState | null>(null);
   const load = useCallback(() => void api<TravelState>("/api/travel").then(setSt, (e: Error) => toast(e.message)), []);
   useEffect(load, [load]);
+  useEffect(() => {
+    const take = () => {
+      const p = takePrefill(sessionStorage);
+      if (!p) return;
+      setPre(p);
+      setTab(p.tab);
+      setSeed((n) => n + 1);
+    };
+    window.addEventListener(PREFILL_EVENT, take);
+    return () => window.removeEventListener(PREFILL_EVENT, take);
+  }, []);
   return (
     <div className="page travel-page">
       <div className="page-head">
@@ -395,9 +411,9 @@ export function TravelPage() {
       </div>
       {!st ? <p className="muted">{L("טוען…", "Loading…")}</p> : (
         <>
-          {tab === "flights" && <FlightsTab st={st} reload={load} />}
-          {tab === "stays" && <StaysTab />}
-          {tab === "tours" && <ToursTab />}
+          {tab === "flights" && <FlightsTab key={seed} st={st} reload={load} init={pre?.tab === "flights" ? pre.flights : undefined} />}
+          {tab === "stays" && <StaysTab key={seed} init={pre?.tab === "stays" ? pre.stays : undefined} />}
+          {tab === "tours" && <ToursTab key={seed} init={pre?.tab === "tours" ? pre.tours : undefined} />}
           {tab === "link" && <LinkTab />}
           {tab === "saved" && <SavedTab />}
           <Watches st={st} reload={load} />

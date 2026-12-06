@@ -24,6 +24,8 @@ import {
 } from "./flights-surface";
 import { FlightGridView } from "./FlightGridView";
 import { getLocale, he$ } from "./i18n";
+import { TravelPageButton } from "./travel-ui";
+import { prefillFromFlights } from "./travel-prefill";
 import { toast } from "./library";
 import { openInBrowser, privateChoice } from "./open-in-browser";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
@@ -336,6 +338,7 @@ export function FlightsPanel({ item, full, onFull }: SurfacePanelProps) {
       <div className="artifact-bar">
         <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
         <strong className="grow" dir="auto">✈ {L("טיסות", "Flights")} · <bdi>{monthText(d.month)}</bdi></strong>
+        <TravelPageButton prefill={prefillFromFlights(d)} />
         <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
         <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
       </div>

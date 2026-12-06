@@ -4,7 +4,8 @@ import { durationParts, filterTours, mapsUrl, parseToursData, type TourCardData,
 import { safeSiteUrl } from "./stays-surface";
 import { getLocale } from "./i18n";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
-import { L, Price, agoText, dayText, openLabel, openPage, readNoteText } from "./travel-ui";
+import { L, Price, TravelPageButton, agoText, dayText, openLabel, openPage, readNoteText } from "./travel-ui";
+import { prefillFromTours } from "./travel-prefill";
 import "./flights.css";
 import "./travel-sites.css";
 
@@ -107,6 +108,7 @@ export function ToursPanel({ item, full, onFull }: SurfacePanelProps) {
       <div className="artifact-bar">
         <button type="button" className="ghost artifact-back" onClick={closePanel}>‹ {L("חזרה לצ'אט", "Back to chat")}</button>
         <strong className="grow" dir="auto">🏛 {L("סיורים ומקומות", "Tours and places")} · <bdi>{d.query.city}</bdi></strong>
+        <TravelPageButton prefill={prefillFromTours(d.query)} />
         <button type="button" className="ghost artifact-wide-only" title={L("מסך מלא", "Full screen")} aria-label={L("מסך מלא", "Full screen")} aria-pressed={full} onClick={onFull}>⛶</button>
         <button type="button" className="ghost artifact-close" title={L("סגור", "Close")} aria-label={L("סגור", "Close")} onClick={closePanel}>✕</button>
       </div>

@@ -2,6 +2,8 @@ import { getLocale, he$ } from "./i18n";
 import { priceText, type CurrencyMode, type SecondCurrency } from "./flights-surface";
 import { toast } from "./library";
 import { openInBrowser, privateChoice } from "./open-in-browser";
+import { openSurface } from "./ArtifactPanel";
+import { PREFILL_EVENT, savePrefill, travelOpenTarget, type TravelPrefill } from "./travel-prefill";
 
 /**
  * Small parts the stays and tours surfaces share (StaysSurface.tsx, ToursSurface.tsx): words in the interface language,
@@ -26,6 +28,28 @@ export function openPage(url: string | undefined): void {
     (how) => how === undefined && toast(L("אין קישור לדף הזה.", "This page has no link.")),
     (e: Error) => toast(e.message),
   );
+}
+
+/**
+ * The "Open in the Travel page" button of the flights, stays and tours panels: hands the search to the Travel page
+ * (travel-prefill.ts), which opens on the same tab with the form filled; inside a chat it opens in the side panel,
+ * elsewhere as the page. An icon only, so the panel's top bar never overflows on a 390 px phone. Not shown on the
+ * Travel page itself (its own tabs already hold the search).
+ *
+ * @param props - `prefill`: the search to hand over.
+ */
+export function TravelPageButton({ prefill }: { prefill: TravelPrefill }) {
+  if (location.hash === "#/travel") return null;
+  const label = L("פתח בעמוד הטיולים, עם החיפוש הזה", "Open in the Travel page, with this search");
+  const open = () => {
+    savePrefill(prefill, sessionStorage);
+    const to = travelOpenTarget(location.hash);
+    if ("panel" in to) openSurface(to.panel);
+    else location.hash = to.hash;
+    // A Travel page already open (in the panel) takes the new search too.
+    window.dispatchEvent(new Event(PREFILL_EVENT));
+  };
+  return <button type="button" className="ghost" title={label} aria-label={label} onClick={open}>✈↗</button>;
 }
 
 /** @returns "12 min ago" in the interface language. */
