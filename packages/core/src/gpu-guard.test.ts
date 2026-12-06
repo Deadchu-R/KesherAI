@@ -262,6 +262,36 @@ test("game hold: new local work waits while the full game mode is on, and goes o
   assert.equal(ran, true);
 });
 
+test("heavy jobs wait while a card is too hot (thermal guard) and run once it cools", async () => {
+  let temp = 90;
+  const cfg: GuardConfig = { ...NO_CPU, unloadAfterMinutes: 0 };
+  const guard = new GpuGuard(() => cfg, async () => `0, RTX, ${temp}, 50, 1000, 24000, 200, 350`);
+  await guard.check();
+  assert.equal(guard.status().cooling, true);
+  assert.equal(guard.status().heavyThermalHold, true);
+
+  let ran = false;
+  const p = guard.heavy("generateImage", "comfyui", async () => { ran = true; return "ok"; });
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(ran, false, "heavy job waits while hot");
+
+  temp = 70;
+  await guard.check();
+  const result = await p;
+  assert.equal(result, "ok");
+  assert.equal(ran, true);
+  assert.equal(guard.status().heavyThermalHold, undefined);
+});
+
+test("setLastShutdownReason surfaces in status() for PC Health and phone", () => {
+  const guard = new GpuGuard(() => NO_CPU, async () => { throw new Error("no card"); });
+  assert.equal(guard.status().lastShutdownReason, undefined);
+  guard.setLastShutdownReason("GPU over-temperature shutdown at 2026-12-01T22:14Z");
+  assert.equal(guard.status().lastShutdownReason, "GPU over-temperature shutdown at 2026-12-01T22:14Z");
+  guard.setLastShutdownReason(undefined);
+  assert.equal(guard.status().lastShutdownReason, undefined);
+});
+
 test("linuxHwmonCpuTemp: k10temp Tctl first, coretemp package next, nothing when no processor driver", async () => {
   const { mkdtemp, mkdir, writeFile } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
