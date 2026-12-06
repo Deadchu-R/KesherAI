@@ -141,9 +141,73 @@ async function messageKey(ownPrivate, otherPublic, id, use) {
     return subtle().deriveKey({ name: "HKDF", hash: "SHA-256", salt: enc.encode(id), info: enc.encode("kesher-hub v1") }, base, { name: "AES-GCM", length: 256 }, false, [use]);
 }
 /**
+ * Bodies shorter than this stay plain even when compression is asked for: gzip's 18-byte frame and the dictionary
+ * warm-up make small JSON bigger or barely smaller, and the hub's frame limit is far away.
+ */
+export const SEAL_COMPRESS_MIN_BYTES = 512;
+/**
+ * The most bytes a compressed body may open to. A sealed body is at most {@link HUB_LIMITS.ctChars} base64url
+ * characters (about 12 KB), and JSON rarely packs better than 10 to 1, so 256 KB leaves room for any real body while a
+ * gzip bomb (a few KB opening to gigabytes) stops here, while it is still being unpacked.
+ */
+export const SEAL_PLAIN_MAX_BYTES = 256 * 1024;
+/** Kinds the Companion opens with its own import-free copy (companion-remote.ts), which reads plain bodies only. */
+const PLAIN_ONLY_KINDS = new Set(["companion_cmd", "companion_result"]);
+/** Gzip's first two bytes. A plain body is JSON and always starts with `{`, so the two can never be confused. */
+const GZIP_MAGIC = [0x1f, 0x8b];
+/** Runs bytes through a (de)compression stream, stopping with an error once more than `max` bytes come out. */
+async function throughStream(bytes, stream, max) {
+    const reader = new Blob([bytes]).stream().pipeThrough(stream).getReader();
+    const chunks = [];
+    let size = 0;
+    for (;;) {
+        const { done, value } = await reader.read();
+        if (done)
+            break;
+        size += value.length;
+        if (size > max) {
+            await reader.cancel().catch(() => undefined);
+            throw new Error("The message is too big once unpacked.");
+        }
+        chunks.push(value);
+    }
+    const out = new Uint8Array(size);
+    let at = 0;
+    for (const c of chunks) {
+        out.set(c, at);
+        at += c.length;
+    }
+    return out;
+}
+/**
+ * The bytes that get sealed for a body: its JSON, gzipped when asked for, long enough and actually smaller.
+ *
+ * @param body - The plain content.
+ * @param compress - Whether compression may be used.
+ * @returns The bytes to encrypt (gzip starts with 0x1f 0x8b, plain JSON with `{`).
+ */
+export async function packPlain(body, compress) {
+    const json = enc.encode(JSON.stringify(body));
+    if (!compress || json.length < SEAL_COMPRESS_MIN_BYTES)
+        return json;
+    const packed = await throughStream(json, new CompressionStream("gzip"), json.length + 1024);
+    return packed.length < json.length ? packed : json;
+}
+/**
+ * Opens the bytes {@link packPlain} made: gzip is unpacked (at most {@link SEAL_PLAIN_MAX_BYTES}), plain JSON is read
+ * as it is, so envelopes from senders that never compress open exactly as before.
+ *
+ * @param bytes - The decrypted bytes.
+ * @returns The JSON text.
+ */
+export async function unpackPlain(bytes) {
+    const gz = bytes.length >= 2 && bytes[0] === GZIP_MAGIC[0] && bytes[1] === GZIP_MAGIC[1];
+    return dec.decode(gz ? await throughStream(bytes, new DecompressionStream("gzip"), SEAL_PLAIN_MAX_BYTES) : bytes);
+}
+/**
  * Seals a message for one recipient.
  *
- * @param head - Sender, recipient, kind, id and ttl.
+ * @param head - Sender, recipient, kind, id, ttl and whether the body may be compressed first.
  * @param body - The plain content (its type must fit the kind).
  * @param senderPrivate - The sender's private key.
  * @param recipientPublic - The recipient's public key (raw base64url).
@@ -156,7 +220,9 @@ export async function sealMessage(head, body, senderPrivate, recipientPublic) {
     const meta = { id, from: head.from, to: head.to, kind: head.kind };
     const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
     const key = await messageKey(senderPrivate, recipientPublic, id, "encrypt");
-    const ct = await subtle().encrypt({ name: "AES-GCM", iv, additionalData: aad(meta) }, key, enc.encode(JSON.stringify(body)));
+    // Compress, then seal: encrypted bytes look random and cannot be compressed afterwards.
+    const plain = await packPlain(body, head.compress === true && !PLAIN_ONLY_KINDS.has(head.kind));
+    const ct = await subtle().encrypt({ name: "AES-GCM", iv, additionalData: aad(meta) }, key, plain);
     return { v: HUB_PROTOCOL, ...meta, ttl: ttlFor(head.kind, head.ttl), iv: toB64url(iv), ct: toB64url(ct) };
 }
 /**
@@ -176,7 +242,14 @@ export async function openEnvelope(env, recipientPrivate, senderPublic) {
     catch {
         throw new Error("The message could not be opened (changed, or not for this device).");
     }
-    const body = parseSealedBody(JSON.parse(dec.decode(plain)), env.kind);
+    let text;
+    try {
+        text = await unpackPlain(new Uint8Array(plain));
+    }
+    catch {
+        throw new Error("The message does not fit its kind.");
+    }
+    const body = parseSealedBody(JSON.parse(text), env.kind);
     if (!body)
         throw new Error("The message does not fit its kind.");
     return body;
