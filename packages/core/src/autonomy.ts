@@ -195,6 +195,31 @@ export function releaseDue(merged: number, lastAt: number, s: Pick<AutonomySetti
   return merged >= s.releaseAfter || now - lastAt >= s.releaseHours * 3_600_000;
 }
 
+/** Clean merges needed before the self-release is offered as ready to go from dry run to real (Roee 30.11: "2–3"). */
+export const CLEAN_MERGES_FOR_REAL = 3;
+
+/**
+ * The PRs that merged cleanly: merged with green CI, no CI fix run, and nothing that sent them to Roee.
+ * A PR merged on GitHub by hand (CI unknown) or after a "Needs Roee" reason does not count.
+ *
+ * @param prs - The loop's PR list.
+ */
+export function cleanMerges(prs: readonly AutonomyPr[]): AutonomyPr[] {
+  return prs.filter((p) => p.stage === "merged" && p.ci === "success" && p.fixes === 0 && p.why.length === 0);
+}
+
+/**
+ * Whether the self-release is ready to go from dry run to real: it is still a dry run and enough PRs merged cleanly.
+ * Only a suggestion: the switch itself stays Roee's (Settings › Task inbox › Autonomy).
+ *
+ * @param prs - The loop's PR list.
+ * @param mode - The release setting.
+ * @param need - Clean merges needed (default {@link CLEAN_MERGES_FOR_REAL}).
+ */
+export function readyForRealRelease(prs: readonly AutonomyPr[], mode: AutonomySettings["release"], need = CLEAN_MERGES_FOR_REAL): boolean {
+  return mode === "dry-run" && cleanMerges(prs).length >= need;
+}
+
 /** What the local model is asked for the release's two Hebrew lines. */
 export function releaseNotesPrompt(titles: readonly string[]): { system: string; prompt: string } {
   return {
@@ -232,6 +257,8 @@ interface State {
   /** The day ("YYYY-MM-DD") and count of the last "Needs Roee" note. */
   noteDay?: string;
   noteCount?: number;
+  /** The "ready for the real self-release" note went out (once; again only after the mode leaves dry run and comes back). */
+  realReadyNoted?: boolean;
 }
 
 /** GitHub as the loop uses it (github-pr.ts GitHubApi; a fake in tests). */
@@ -391,6 +418,7 @@ export class AutonomyLoop {
       if (s.prs) await this.openNew(w, s, st);
       await this.follow(w, s, st);
       this.dailyNote(st);
+      this.realReadyNote(s, st);
       await this.watchRelease(w.slug, st);
       await this.watchRuns(w.slug);
       if (releaseDue(st.mergedSinceRelease, st.lastRelease?.at ?? st.since, s, this.now())) await this.release(w, s, st);
@@ -558,6 +586,24 @@ export class AutonomyLoop {
     st.noteDay = today;
     st.noteCount = n;
     this.note(n === 1 ? "בקשת מיזוג אחת מחכה לך / 1 PR waits for you" : `${n} בקשות מיזוג מחכות לך / ${n} PRs wait for you`, "Tap to Merge or Close them from here: no GitHub sign-in needed.");
+  }
+
+  /**
+   * Once enough PRs merged cleanly while the release is a dry run, tells Roee's phone and Claude's lead channel that
+   * the self-release can be switched to real. Nothing is switched here.
+   */
+  private realReadyNote(s: AutonomySettings, st: State): void {
+    if (s.release !== "dry-run") {
+      st.realReadyNoted = false;
+      return;
+    }
+    if (st.realReadyNoted || !readyForRealRelease(st.prs, s.release)) return;
+    st.realReadyNoted = true;
+    const n = cleanMerges(st.prs).length;
+    const body = `${n} PRs merged cleanly (green CI, no fix run). Switch the self-release from dry run to real in Settings › Task inbox › Autonomy.`;
+    this.note(`השחרור העצמי מוכן לגרסה אמיתית / Self-release ready to go real`, body);
+    const a = this.d.alerts;
+    if (a?.on()) a.send("release-ready", `Self-release ready to go real: ${body}`);
   }
 
   /**

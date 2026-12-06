@@ -222,7 +222,8 @@ Every chat Claude (or a chat check) opens on the PC for testing gets a test name
 
 ## Night permissions (Roee, 29.11 23:57; renewed 30.11 18:11)
 
-Self-release (Roee 30.11 18:11): switch autonomy `release` from dry-run to real once 2–3 agent PRs merge cleanly.
+Self-release (Roee 30.11 18:11): switch autonomy `release` from dry-run to real once 2–3 agent PRs merge cleanly
+(06.12: the loop sends "Self-release ready to go real" to the phone and the lead channel at 3 clean merges).
 GitHub: KesherAI signed in through Git Credential Manager (Deadchu-R, 30.11 18:05); the GitHub MCP in chats is ready.
 
 - Claude may answer KesherAI approval cards itself ONLY in its own test chats (actions on test projects, opening/closing Unity/Unreal). Never sending, paying or deleting outside the test project.

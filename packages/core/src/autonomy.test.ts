@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { AUTONOMY_DEFAULTS, type AutonomySettings, type InboxTaskView } from "@kesher/shared";
-import { AutonomyLoop, autoMergeWhy, bumpVersion, githubSlug, prPushAllowed, prText, releaseDue, releaseMessage, setVersion, VERSION_FILES, type AutonomyGitHub } from "./autonomy.js";
+import { AUTONOMY_DEFAULTS, type AutonomyPr, type AutonomySettings, type InboxTaskView } from "@kesher/shared";
+import { AutonomyLoop, autoMergeWhy, bumpVersion, cleanMerges, githubSlug, prPushAllowed, prText, readyForRealRelease, releaseDue, releaseMessage, setVersion, VERSION_FILES, type AutonomyGitHub } from "./autonomy.js";
 import type { Checks, PrInfo } from "./github-pr.js";
 
 const S = { autoMerge: true, maxFiles: 8, maxLines: 300 };
@@ -107,7 +107,7 @@ function task(over: Partial<InboxTaskView> = {}): InboxTaskView {
   } as InboxTaskView;
 }
 
-async function setup(o: { tasks: InboxTaskView[]; settings?: Partial<AutonomySettings>; review?: string }) {
+async function setup(o: { tasks: InboxTaskView[]; settings?: Partial<AutonomySettings>; review?: string; alerts?: { on: () => boolean; send: (kind: string, text: string) => void } }) {
   const dir = await mkdtemp(join(tmpdir(), "autonomy-"));
   const f = fakeGitHub();
   const git: string[][] = [];
@@ -116,6 +116,7 @@ async function setup(o: { tasks: InboxTaskView[]; settings?: Partial<AutonomySet
   let now = 1_000;
   const loop = new AutonomyLoop({
     file: join(dir, "autonomy.json"),
+    ...(o.alerts ? { alerts: o.alerts } : {}),
     settings: () => o.settings,
     inbox: { list: async () => o.tasks, repoFolder: () => dir, ciFix: async (id, note) => void fixes.push({ id, note }) },
     paths: () => PATHS,
@@ -270,5 +271,36 @@ test("main CI red: no release", async () => {
   await env.loop.tick();
   await env.loop.tick();
   assert.equal((await env.loop.view()).plan, undefined);
+  assert.ok(!env.git.some((a) => a[0] === "push"));
+});
+
+test("cleanMerges / readyForRealRelease: only green, unfixed, unflagged merges count, and only in dry run", () => {
+  const pr = (over: Partial<AutonomyPr>): AutonomyPr => ({
+    taskId: "t", number: 1, url: "u", title: "x", branch: "b", sha: "s", executor: "local", size: "S", files: 1, lines: 5,
+    ci: "success", stage: "merged", why: [], fixes: 0, openedAt: 1, ...over,
+  });
+  const prs = [pr({}), pr({ fixes: 1 }), pr({ why: ["CI failed"] }), pr({ ci: "none" }), pr({ stage: "closed" }), pr({ stage: "watching" }), pr({})];
+  assert.equal(cleanMerges(prs).length, 2);
+  assert.equal(readyForRealRelease(prs, "dry-run"), false, "2 < 3");
+  assert.equal(readyForRealRelease([...prs, pr({})], "dry-run"), true);
+  assert.equal(readyForRealRelease([...prs, pr({})], "on"), false, "already real");
+  assert.equal(readyForRealRelease([...prs, pr({})], "off"), false);
+  assert.equal(readyForRealRelease(prs, "dry-run", 2), true);
+});
+
+test("after 3 clean merges in dry run: one note to the phone and one alert to Claude; nothing is switched or pushed", async () => {
+  const tasks = [1, 2, 3].map((i) => task({ id: `a-${i}`, branch: `ocgo/a-${i}-fix`, headSha: String(i).repeat(40) }));
+  const sent: Array<{ kind: string; text: string }> = [];
+  const env = await setup({ tasks, alerts: { on: () => true, send: (kind, text) => void sent.push({ kind, text }) } });
+  await env.loop.tick();
+  for (const t of tasks) env.f.ci.set(t.headSha!, env.f.green(t.headSha!));
+  await env.loop.tick();
+  const v = await env.loop.view();
+  assert.equal(v.prs.filter((p) => p.stage === "merged").length, 3);
+  assert.equal(v.settings.release, "dry-run");
+  assert.equal(env.notes.filter((n) => /ready to go real/.test(n)).length, 1);
+  assert.deepEqual(sent.map((s) => s.kind), ["release-ready"]);
+  await env.loop.tick();
+  assert.equal(env.notes.filter((n) => /ready to go real/.test(n)).length, 1, "told once");
   assert.ok(!env.git.some((a) => a[0] === "push"));
 });
