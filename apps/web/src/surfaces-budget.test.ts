@@ -50,7 +50,7 @@ const BUDGET_KB: Record<string, number> = {
   "plugin-updates": 3, // 2026-12-06: card + panel share PluginUpdates.tsx (switch, interval, Check now); measured 2.3 KB
   "app-updates": 5, // 2026-12-06: AppUpdatesSurface.tsx + the shared StatusSurfaceShell.tsx and status-surfaces-view.ts; measured 4.0 KB (4125 B, just over 4)
   autonomy: 5, // 2026-12-06: pages/AutonomySurface.tsx + PrRow.tsx + the shared shell; measured 4.5 KB (6.1 before PrRow left CodeTab.tsx)
-  "stale-move": 4, // 2026-12-06: settings/StaleMoveSurface.tsx + the shared shell; measured 3.7 KB
+  "stale-move": 5, // 2026-12-06: settings/StaleMoveSurface.tsx + the shared shell + the backup chain list; measured 4.5 KB
   dispatcher: 11, // 2026-12-06: pages/DispatcherSurface.tsx + Dispatcher.tsx (bar, why?, its chat) + dispatch-view + css; measured 9.7 KB
   companion: 5, // 2026-12-05 (later): measured 4.8 KB after the Companion chat + restored lines; 2026-12-05: card + panel share the Companion page (CompanionPage.tsx); not measured yet, set like provider-usage; measured 2.6 KB 2026-12-05
   "lead-status": 2, // 2026-12-04: lead chat card + live panel (LeadSurface.tsx + LeadLive.tsx + lead-live.ts); not measured yet, set like provider-usage; measured 0.9 KB 2026-12-05
