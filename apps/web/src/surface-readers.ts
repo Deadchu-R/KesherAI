@@ -30,6 +30,7 @@ import { designPublishFromResult } from "./design-publish-surface";
 import { geminiBatchFromResult } from "./gemini-batch-surface";
 import { workspaceFromResult } from "./engine/workspace-surface";
 import { engineAgentFromResult } from "./engine-agent-surface";
+import { moduleFromResult } from "./module-surface-reader";
 import type { SurfaceReader } from "./surfaces";
 
 /** A document, sheet or deck: its own tool's results and `open_in_chat` on its page; the selection asks or changes through that tool. */
@@ -100,4 +101,12 @@ export const READERS: Readonly<Record<string, SurfaceReader>> = {
   "plugin-sandbox": { fromResult: (tool, ok, _output, extra) => sandboxFromResult(tool, ok, extra) },
   "design-publish": { fromResult: (tool, ok, _output, extra) => designPublishFromResult(tool, ok, extra) },
   "gemini-batch": { fromResult: (tool, ok, _output, extra) => geminiBatchFromResult(tool, ok, extra) },
+  "module-task-inbox": { fromResult: (tool, ok, output, extra) => moduleFromResult(tool, ok, output, extra) },
+  "module-research": { fromResult: (tool, ok, output, extra) => moduleFromResult(tool, ok, output, extra) },
+  "module-health": { fromResult: (tool, ok, output, extra) => moduleFromResult(tool, ok, output, extra) },
+  "module-remote": { fromResult: (tool, ok, output, extra) => moduleFromResult(tool, ok, output, extra) },
+  "module-editors": { fromResult: (tool, ok, output, extra) => moduleFromResult(tool, ok, output, extra) },
+  "module-travel": { fromResult: (tool, ok, output, extra) => moduleFromResult(tool, ok, output, extra) },
+  "module-models": { fromResult: (tool, ok, output, extra) => moduleFromResult(tool, ok, output, extra) },
+  "module-browser": { fromResult: (tool, ok, output, extra) => moduleFromResult(tool, ok, output, extra) },
 };

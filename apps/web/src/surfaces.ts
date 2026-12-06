@@ -433,16 +433,82 @@ export const BUILT_IN: readonly ChatSurface[] = [
     tools: ["companion_status"],
   }),
   // Plugin sandbox (plugin_sandbox_status): the OS sandbox of plugin programs; the card counts the sandboxed ones, the panel has the setting, each plugin's badge and network switch (PluginSandbox.tsx).
-  viewSurface({
-    id: "plugin-sandbox",
-    title: { he: "ארגז חול לתוספים", en: "Plugin sandbox" },
-    kinds: ["plugin-sandbox"],
-    card: () => import("./PluginSandbox").then((m) => ({ default: m.SandboxCard })),
-    panel: () => import("./PluginSandbox").then((m) => ({ default: m.SandboxPanel })),
-    tools: ["plugin_sandbox_status"],
-  }),
-  ...(Object.keys(EDITOR_SURFACE) as EditorId[]).map(editorSurface),
-];
+      viewSurface({
+        id: "plugin-sandbox",
+        title: { he: "ארגז חול לתוספים", en: "Plugin sandbox" },
+        kinds: ["plugin-sandbox"],
+        card: () => import("./PluginSandbox").then((m) => ({ default: m.SandboxCard })),
+        panel: () => import("./PluginSandbox").then((m) => ({ default: m.SandboxPanel })),
+        tools: ["plugin_sandbox_status"],
+      }),
+      // ModuleSurface modules: the 8 pages that operate inside chat and full-screen (ModuleSurface.tsx).
+       // Each module gets a card (inline) and panel (sheet) loader; the page mode is reached via the panel's expand button.
+       viewSurface({
+       id: "module-task-inbox",
+       title: { he: "תיבת משימות", en: "Task Inbox" },
+       kinds: ["module"],
+       card: () => import("./ModuleSurface").then((m) => ({ default: m.ModuleCardTaskInbox })),
+       panel: () => import("./ModuleSurface").then((m) => ({ default: m.ModulePanelTaskInbox })),
+       tools: [],
+       }),
+       viewSurface({
+       id: "module-research",
+       title: { he: "ספריית מחקר", en: "Research Library" },
+       kinds: ["module"],
+       card: () => import("./ModuleSurface").then((m) => ({ default: m.ModuleCardResearch })),
+       panel: () => import("./ModuleSurface").then((m) => ({ default: m.ModulePanelResearch })),
+       tools: [],
+       }),
+       viewSurface({
+       id: "module-health",
+       title: { he: "בריאות המחשב", en: "PC Health" },
+       kinds: ["module"],
+       card: () => import("./ModuleSurface").then((m) => ({ default: m.ModuleCardHealth })),
+       panel: () => import("./ModuleSurface").then((m) => ({ default: m.ModulePanelHealth })),
+       tools: [],
+       }),
+       viewSurface({
+       id: "module-remote",
+       title: { he: "שליטה מהטלפון", en: "Remote Control" },
+       kinds: ["module"],
+       card: () => import("./ModuleSurface").then((m) => ({ default: m.ModuleCardRemote })),
+       panel: () => import("./ModuleSurface").then((m) => ({ default: m.ModulePanelRemote })),
+       tools: ["remote_control_status"],
+       }),
+       viewSurface({
+       id: "module-editors",
+       title: { he: "עורכים", en: "Editors" },
+       kinds: ["module"],
+       card: () => import("./ModuleSurface").then((m) => ({ default: m.ModuleCardEditors })),
+       panel: () => import("./ModuleSurface").then((m) => ({ default: m.ModulePanelEditors })),
+       tools: [],
+       }),
+       viewSurface({
+       id: "module-travel",
+       title: { he: "טיולים", en: "Travel" },
+       kinds: ["module"],
+       card: () => import("./ModuleSurface").then((m) => ({ default: m.ModuleCardTravel })),
+       panel: () => import("./ModuleSurface").then((m) => ({ default: m.ModulePanelTravel })),
+       tools: ["flight_prices", "stay_search", "tour_search"],
+       }),
+       viewSurface({
+       id: "module-models",
+       title: { he: "ניהול מודלים", en: "Model Manager" },
+       kinds: ["module"],
+       card: () => import("./ModuleSurface").then((m) => ({ default: m.ModuleCardModels })),
+       panel: () => import("./ModuleSurface").then((m) => ({ default: m.ModulePanelModels })),
+       tools: [],
+       }),
+       viewSurface({
+       id: "module-browser",
+       title: { he: "דפדפן", en: "Browser" },
+       kinds: ["module"],
+       card: () => import("./ModuleSurface").then((m) => ({ default: m.ModuleCardBrowser })),
+       panel: () => import("./ModuleSurface").then((m) => ({ default: m.ModulePanelBrowser })),
+       tools: [],
+       }),
+      ...(Object.keys(EDITOR_SURFACE) as EditorId[]).map(editorSurface),
+    ];
 
 /** What is installed: the parts and whether each is on, and the plugin pages that are loaded. */
 export interface Installed {
