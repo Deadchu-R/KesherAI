@@ -30,7 +30,8 @@ import { clipboardWrite } from "../clipboard";
 import { batchable, cardBatchIds, MAX_BATCH } from "../research-batch-pick";
 import { RefreshNow } from "../RefreshNow";
 import { INBOX_REF, shownResearchTitle } from "../research-title";
-import { canMoveDeep, moveDeepLabel, moveDeepRequest } from "../research-deep-toggle";
+import { modeChip } from "../research-deep-toggle";
+import { ResearchMoveButton, ResearchMoveUndo } from "./ResearchMove";
 import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
@@ -164,12 +165,12 @@ function PromptSections({ list, nextId, picked, setPicked, onLoad }: { list: Pro
         {onPick && <input type="checkbox" checked={!!picked} onChange={(e) => onPick(e.target.checked)} aria-label={L("לצרף לאצווה", "Add to a batch")} title={L("לצרף לאצווה", "Add to a batch")} />}
         <b className="grow research-title" dir="auto">{shownResearchTitle(p.title)}</b>
         <span className={`tinbox-chip research-st-${p.status}`}>{L(...STATUS[p.status])}</span>
-        {p.deep && <span className="tinbox-chip research-deep-badge">🔭 {L("מחקר מעמיק", "Deep Research")}</span>}
+        {p.kind === "research" && <span className={`tinbox-chip research-mode-chip${p.deep ? " research-deep-badge" : ""}`}>{modeChip(p.deep, getLocale() === "he")}</span>}
         {next && <span className="tinbox-chip">▶ {L("הבא בתור", "Next")}</span>}
       </div>
       {p.ref && <span className="small muted">{INBOX_REF.test(p.ref) ? L("ממתין בתיבת המשימות · אפשר לשלוח עכשיו ל-Gemini", "Waiting in the task inbox · you can send it to Gemini now") : <>{L("קשור ל:", "For:")} {p.ref}</>}{p.status === "done" ? ` · ${L("שוחרר", "unblocked")}` : ""}</span>}
       {open ? <pre className="research-text" dir="ltr">{p.prompt}</pre> : <button type="button" className="chip-text" onClick={() => setOpen(true)}>{L("הצג את הבקשה", "Show the prompt")}</button>}
-      {canMoveDeep(p) && <div className="row wrap research-move-row"><button type="button" className="research-move-deep" onClick={() => { const r = moveDeepRequest(p.id, p); void api(r.path, { method: "POST", body: r.body }).then(() => { toast(L("הועבר", "Moved")); onLoad?.(); }, (e) => toast((e as Error).message)); }}>{p.deep ? "📄" : "🔭"} {moveDeepLabel(p, getLocale() === "he")}</button></div>}
+      <ResearchMoveButton p={p} {...(onLoad ? { onLoad } : {})} />
       {p.deep && p.deepSubmit ? <DeepSteps p={p} submit={p.deepSubmit} /> : <div className="row wrap">
                 <button type="button" onClick={() => copy(p.prompt)}>📋 {L("העתק", "Copy")}</button>
                 {p.status === "not-sent" && <button type="button" onClick={() => void openInBrowser("https://gemini.google.com/app")}>↗ {L("פתח את Gemini", "Open Gemini")}</button>}
@@ -318,6 +319,7 @@ export function ResearchTab({ mode = "regular" }: { mode?: "regular" | "deep" })
           </button>
         ))}
       </div>
+      <ResearchMoveUndo onLoad={load} />
       {filter !== "all" && (
         <div className="stack">
           <PromptSections list={list.filter(inFilter)} {...(prompts?.next !== undefined ? { nextId: prompts.next } : {})} onLoad={load} />

@@ -5558,6 +5558,9 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 }
 /* "Move to deep / regular research": a 44 px target whose text wraps inside the card instead of escaping it. */
 .research-move-deep { min-height: 44px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.research-move-why, .research-move-undo span { min-width: 0; overflow-wrap: anywhere; }
+.research-move-undo { align-items: center; gap: 8px; padding: 8px 12px; }
+.research-move-undo button { min-height: 44px; }
 .research-sub { font-size: .95rem; margin: .5rem 0 0; }
 .research-design-row { gap: 6px; min-width: 0; }
 .research-q-paused, .research-q-held { opacity: .7; }

@@ -38,3 +38,39 @@ export function moveDeepLabel(p: Pick<DeepToggleItem, "deep">, he: boolean): str
 export function moveDeepRequest(id: number, p: Pick<DeepToggleItem, "deep">): { path: string; body: { deep: boolean } } {
   return { path: `/api/gemini-reader/prompts/${id}/deep`, body: { deep: !p.deep } };
 }
+
+/** How long the "Moved … · Undo" line stays (board ResearchMoveMode). */
+export const MOVE_UNDO_MS = 8000;
+
+/**
+ * Why a research card's move button is greyed out, in words (board ResearchMoveMode), or undefined when it can move.
+ * A plan prompt has no mode and shows no button at all (see `canMoveDeep`); this is only for research prompts.
+ *
+ * @param p - The prompt.
+ * @param he - true for Hebrew.
+ */
+export function moveDeepBlocked(p: DeepToggleItem, he: boolean): string | undefined {
+  if (p.kind !== "research" || p.status === "not-sent") return undefined;
+  if (p.status === "done") return he ? "המחקר הסתיים, אין מה להעביר" : "This research is done, nothing to move";
+  return he ? "כבר נשלח ל-Gemini. החזירו אותו להמתנה קודם" : "Already sent to Gemini, return it to waiting first";
+}
+
+/**
+ * The confirmation after a move, by where the prompt went.
+ *
+ * @param toDeep - true when it moved to Deep Research.
+ * @param he - true for Hebrew.
+ */
+export function movedText(toDeep: boolean, he: boolean): string {
+  return toDeep ? (he ? "הועבר למחקר מעמיק" : "Moved to Deep Research") : he ? "הועבר למחקר רגיל" : "Moved to regular research";
+}
+
+/**
+ * The mode chip on a research card, so the mode is clear on either tab.
+ *
+ * @param deep - The prompt's mode.
+ * @param he - true for Hebrew.
+ */
+export function modeChip(deep: boolean | undefined, he: boolean): string {
+  return deep ? (he ? "🔭 מעמיק" : "🔭 Deep") : he ? "📄 רגיל" : "📄 Regular";
+}
