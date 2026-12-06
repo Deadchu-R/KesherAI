@@ -77,6 +77,8 @@ export const KesherConfigSchema = z.object({
       /** The GGUF file loaded last, loaded again on start-up when `autoLoadLast` is on. */
       lastModel: z.string().optional(),
       autoLoadLast: z.boolean().default(true),
+      /** Install the llama.cpp build for this computer's hardware by itself when it is missing (unset: on; false: only by hand). */
+      autoInstall: z.boolean().optional(),
       /** The last model was unloaded for being unused (or stopped by hand): not loaded again at start-up, only when a
        * request needs it (an update's restart filled the graphics card again with a model nobody was using). */
       lastUnloaded: z.boolean().optional(),

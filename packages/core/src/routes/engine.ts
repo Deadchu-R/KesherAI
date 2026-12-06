@@ -15,6 +15,7 @@ import { RECOMMENDED_VIDEO_MODEL, comfyWanStatus, ensureImageModel, ensureVideoM
 import { HarnessJobs, runOnEngine } from "../harness-run.js";
 import { BENCH_SET, BENCH_SYSTEM, benchRight } from "../bench-set.js";
 import { SideEngine, sideEngineOf } from "../side-engine.js";
+import { autoEngineDue } from "../engine-auto.js";
 
 /**
  * Installs the llama.cpp engine if it is missing. Shared by the install
@@ -305,6 +306,17 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
     const text = await readFile(s.sd.logFile, "utf8").catch(() => "");
     return reply.type("text/plain; charset=utf-8").send(text || "The image engine has not run yet.");
   });
+
+  // No engine yet: install the build that fits this computer's card in the background, no button (a little after
+  // start, so the server answers first). One try per run; a failure shows on the engine status and the button stays.
+  const quiet = setTimeout(() => {
+    if (!autoEngineDue({ installed: s.engine.status().installed, autoInstall: s.config.engines.autoInstall, busy: engineBusy(s), failedBefore: quietFailed })) return;
+    void ensureEngine(s).catch((err) => {
+      quietFailed = true;
+      s.engine.fail(err);
+    });
+  }, 25_000);
+  quiet.unref?.();
 
   // On Linux, an engine installed for the processor alone is replaced once a graphics card can be used (AMD and
   // Intel were not detected before 0.6.126). A little after start, so the server answers first.
@@ -733,6 +745,9 @@ export function engineBusy(s: KesherServices): boolean {
   const job = s.engine.status().job;
   return !!job && job.phase !== "error";
 }
+
+/** Whether the quiet engine install failed in this run. */
+let quietFailed = false;
 
 /** The setup download running now, so "Skip for now" can skip it. */
 let setupJob: { id: string; skipped: boolean } | undefined;
