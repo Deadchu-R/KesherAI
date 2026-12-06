@@ -1,8 +1,8 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { isLocalRequest, isLoopback, markPairedDevice } from "./request-origin.js";
+import { isLocalRequest, isLoopback, markPairedDevice, trustedOrigin } from "./request-origin.js";
 
-export { isLocalRequest, isLoopback, localHost, pairedDeviceIdOf, pairedDeviceOf } from "./request-origin.js";
+export { isLocalRequest, isLoopback, localHost, pairedDeviceIdOf, pairedDeviceOf, trustedHost, trustedOrigin } from "./request-origin.js";
 
 /**
  * The key in a plugin page's own address (`/api/plugin-files/<key>/…`): random for each start of KesherAI, it opens
@@ -124,6 +124,15 @@ export function registerRemoteAuth(
       return;
     }
     path = path.replace(/\/{2,}/g, "/");
+    // Trusted Host / LAN origin allowlist (request-origin.ts): a request from this computer or
+    // the LAN must be addressed to this computer — its own name or address. A page on another
+    // site pointed here (DNS rebinding) or a device probing the API under a foreign name is
+    // refused with 403 before it reaches any route, with or without a key. The internet link
+    // keeps its own checks (the token and the tunnel).
+    if (/^\/(api|v1|mcp|comfy-ui)(\/|$)/.test(path) && !trustedOrigin(request)) {
+      await reply.code(403).send({ error: "This server only answers under this computer's own name or address." });
+      return;
+    }
     // What the request presented as its key, read once so every refusal below can log the key's kind (never the value).
     const token = getToken();
     const xKey = request.headers["x-api-key"];

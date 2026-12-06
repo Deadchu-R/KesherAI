@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import Fastify from "fastify";
-import { PLUGIN_FILES_KEY, allowedOrigin, clientAddress, isLocalRequest, registerRemoteAuth } from "./auth.js";
+import { PLUGIN_FILES_KEY, allowedOrigin, clientAddress, isLocalRequest, registerRemoteAuth, trustedHost } from "./auth.js";
 
 async function app() {
   const a = Fastify();
@@ -46,13 +46,33 @@ test("the plugin files key opens a plugin's files from another device, and nothi
   await a.close();
 });
 
-test("DNS rebinding: a request to this computer under another site's name is not local", async () => {
+test("DNS rebinding: a request under another site's name is refused with 403, the paired phone gets in", async () => {
   const a = await app();
-  assert.equal((await a.inject({ url: "/api/settings", headers: { host: "evil.example:7420" } })).statusCode, 401);
-  assert.equal((await a.inject({ url: "/api/settings", headers: { host: "evil.example:7420", authorization: "Bearer secret-token-123" } })).statusCode, 200);
+  // From this computer under another site's name: refused before any route, even with the token.
+  assert.equal((await a.inject({ url: "/api/settings", headers: { host: "evil.example:7420" } })).statusCode, 403);
+  assert.equal((await a.inject({ url: "/api/settings", headers: { host: "evil.example:7420", authorization: "Bearer secret-token-123" } })).statusCode, 403);
+  // An unauthorized device on the LAN under a foreign name: refused too.
+  assert.equal((await a.inject({ url: "/api/settings", remoteAddress: "192.168.1.77", headers: { host: "evil.example:7420", authorization: "Bearer secret-token-123" } })).statusCode, 403);
+  // The paired phone on the home network, under this computer's own address: in with its key.
+  assert.equal((await a.inject({ url: "/api/settings", remoteAddress: "192.168.1.50", headers: { host: "192.168.1.5:7420", authorization: "Bearer secret-token-123" } })).statusCode, 200);
+  // The internet link with a tunnel vouching for the name: its own checks (the token), not this one.
+  assert.equal((await a.inject({ url: "/api/settings", headers: { host: "kesher.example", "cf-connecting-ip": "203.0.113.9" } })).statusCode, 401);
   assert.ok(isLocalRequest({ ip: "127.0.0.1", headers: { host: "127.0.0.1:7420" } }));
   assert.ok(!isLocalRequest({ ip: "127.0.0.1", headers: { host: "attacker.example" } }));
   await a.close();
+});
+
+test("trustedHost: the allowlist of this computer's own names and addresses", () => {
+  assert.ok(trustedHost("localhost:7420"), "localhost");
+  assert.ok(trustedHost("127.0.0.1"), "loopback");
+  assert.ok(trustedHost("[::1]:7420"), "IPv6 loopback");
+  assert.ok(trustedHost("192.168.1.5:7420"), "a LAN address, this machine's own kind");
+  assert.ok(trustedHost("100.64.1.1"), "a Tailscale address");
+  assert.ok(trustedHost("pc.tail123.ts.net"), "a Tailscale name");
+  assert.ok(trustedHost("app.trycloudflare.com"), "a Cloudflare tunnel");
+  assert.ok(trustedHost(undefined), "no Host header at all");
+  assert.ok(!trustedHost("evil.example:7420"), "another site's name");
+  assert.ok(!trustedHost("printer"), "another device on the LAN");
 });
 
 test("encoded paths are checked as the router reads them", async () => {
