@@ -6,6 +6,7 @@ import { basename, extname, join } from "node:path";
 import { resolveForTool, type AgentTool } from "@kesher/agent";
 import type { ProviderConfig } from "@kesher/providers";
 import { detectWav, myLanguages, summarizeParts, transcribeInParts, type DetectEngine } from "./lang-detect.js";
+import type { MoonshineEngine } from "./moonshine.js";
 import { cloudTranscribe, type WhisperEngine } from "./whisper.js";
 
 /**
@@ -38,6 +39,8 @@ function run(cmd: string, args: string[], timeout = 600_000, env?: Record<string
 /** What the speech tools need. */
 export interface SpeechDeps {
   whisper: WhisperEngine;
+  /** Moonshine v2 streaming INT8 for sub-70 ms English STT on CPU. Undefined when not set up. */
+  moonshine?: MoonshineEngine;
   /** The user's choice: `auto`, `local` or `cloud:<id>`; and the spoken language. */
   speech: () => { stt: string; language: string; /** "My languages" (empty: the app's language plus English). */ languages?: string[] };
   providers: () => ProviderConfig[];
@@ -92,6 +95,16 @@ export async function transcribeWith(d: SpeechDeps, data: Buffer, ext: string, l
     const p = d.providers().find((x) => x.id === cloudId);
     if (!p?.apiKey) throw new Error(`The ${cloudId} connection has no API key.`);
     return { text: await cloudTranscribe(p.baseUrl ?? CLOUD_STT[cloudId]?.base ?? "https://api.openai.com/v1", p.apiKey, CLOUD_STT[cloudId]?.model ?? "whisper-1", data, hinted), engine: cloudId };
+  }
+  // Route English to Moonshine v2 INT8 for sub-70 ms finalization on CPU; Hebrew/other fall back to Whisper.
+  const useMoonshine = d.moonshine?.status().ready && ext.toLowerCase() === ".wav" && (hinted === "en" || (hinted === "auto" && opts.hint !== "he"));
+  if (useMoonshine) {
+    try {
+      const text = await d.moonshine!.transcribe(data);
+      if (text.trim()) return { text, engine: "moonshine", detected: { lang: "en", langs: ["en"], outside: false, ranked: mine, retried: false } };
+    } catch {
+      // Fall through to Whisper on Moonshine failure.
+    }
   }
   if (!local.engine || !local.model) throw new Error("Speech to text is not set up yet: turn it on in Settings → Speech (KesherAI downloads whisper.cpp and a model), or connect Groq or OpenAI.");
   if (language === "auto" && ext.toLowerCase() === ".wav") {
