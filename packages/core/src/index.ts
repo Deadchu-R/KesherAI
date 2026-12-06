@@ -27,3 +27,4 @@ export * from "./tunnel.js";
 export { allowThroughFirewall, type FirewallResult } from "./firewall.js";
 export * from "./sdcpp.js";
 export type { DisplayInfo, DisplayShot, DisplaySource, Rect } from "./displays.js";
+export { DisplayTopologyService, type DisplayChangeEvent, type DisplayMap, type DisplayTopologyChannel, type DisplayTopologyScreen } from "./display-topology-service.js";
