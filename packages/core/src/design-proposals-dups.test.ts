@@ -55,6 +55,7 @@ test("variants of one arrival share the key but never supersede each other", asy
   const r = await rig();
   try {
     const ids = await r.store.add(sub({ variants: [{ label: "B", html: "<div>b</div>" }] }));
+    await r.store.idle();
     const m = await byId(r.store);
     assert.ok(ids.every((id) => m.get(id)!.state === "new"));
   } finally {

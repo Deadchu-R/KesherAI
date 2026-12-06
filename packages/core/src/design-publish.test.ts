@@ -181,7 +181,7 @@ test("store: a batch writes a folder per design (variants both), meta.json, the 
     const ids = await store.add(r.value);
     const [solo] = await store.add(sub("Solo"));
     await store.idle();
-    for (const id of [...ids, solo!]) await store.decide(id, "accepted");
+    for (const id of [...ids, solo!]) await store.decide(id, "accepted", { approved: "keep" });
     const res = await store.publishBatch();
     assert.equal(res.written, 3);
     assert.deepEqual(res.failed, []);
