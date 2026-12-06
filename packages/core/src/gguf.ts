@@ -145,3 +145,32 @@ export async function activeFractionOf(path: string, size: number, mtimeMs: numb
   fractions.set(key, f);
   return f;
 }
+
+const moeCounts = new Map<string, number>();
+
+/**
+ * The total number of experts in a MoE GGUF (`<arch>.expert_count`), for deciding how many to keep on the CPU when
+ * the model does not fit in VRAM. Dense models return 0.
+ *
+ * @param path - A `.gguf` file.
+ * @param size - Its size in bytes.
+ * @param mtimeMs - When it last changed.
+ * @returns The expert count, or 0 for dense / unreadable files.
+ */
+export async function moeExpertCount(path: string, size: number, mtimeMs: number): Promise<number> {
+  const key = `${path}|${size}|${mtimeMs}`;
+  const cached = moeCounts.get(key);
+  if (cached !== undefined) return cached;
+  const h = path.toLowerCase().endsWith(".gguf") ? await readGgufHeader(path, 4 * 1024 ** 2, (k) => k.startsWith("tokenizer.")).catch(() => undefined) : undefined;
+  let count = 0;
+  if (h) {
+    for (const [k, v] of h) {
+      if (k.endsWith(".expert_count")) {
+        count = Number(v) || 0;
+        break;
+      }
+    }
+  }
+  moeCounts.set(key, count);
+  return count;
+}
