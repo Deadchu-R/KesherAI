@@ -8,8 +8,11 @@ export const CSS_KINDS = ["brightness", "contrast", "saturate", "hue-rotate", "g
 /** The tone adjustments driven by the same slider as a lookup table: an S-curve, and lifting shadows / recovering highlights. */
 export const TONE_KINDS = ["curves", "shadows", "highlights"];
 
-/** Every kind an adjustment layer may hold (the CSS ones, levels which is a lookup table, and the tone ones). */
-export const ADJ_KINDS = [...CSS_KINDS, "levels", ...TONE_KINDS];
+/** The colour adjustments that work per pixel (they need the pixel's own colour): vibrance and warmth. Same 0-200 slider. */
+export const COLOR_KINDS = ["vibrance", "warmth"];
+
+/** Every kind an adjustment layer may hold (the CSS ones, levels which is a lookup table, the tone ones and the colour ones). */
+export const ADJ_KINDS = [...CSS_KINDS, "levels", ...TONE_KINDS, ...COLOR_KINDS];
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
@@ -73,6 +76,35 @@ export function applyLut(data, lut) {
     data[i] = lut[data[i]];
     data[i + 1] = lut[data[i + 1]];
     data[i + 2] = lut[data[i + 2]];
+  }
+  return data;
+}
+
+/**
+ * Run a per-pixel colour adjustment over RGBA bytes in place (alpha is left alone); 100 on the slider = no change.
+ * `vibrance`: like saturation but gentle on colours that are already strong (so skin and skies do not burn), and
+ * above 100 it lifts the dull colours most; below 100 it mutes the dull colours first.
+ * `warmth`: above 100 warmer (more red, less blue), below 100 cooler; green stays, so the grey axis tilts, not the whole picture.
+ * @param {Uint8ClampedArray} data RGBA bytes  @param {string} kind  @param {number} amount 0-200
+ * @returns {Uint8ClampedArray} the same array
+ */
+export function colorPixels(data, kind, amount) {
+  const s = (clamp(Number(amount) || 0, 0, 200) - 100) / 100;
+  if (s === 0 || !COLOR_KINDS.includes(kind)) return data;
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i], g = data[i + 1], b = data[i + 2];
+    if (kind === "warmth") {
+      data[i] = r + s * 40;
+      data[i + 2] = b - s * 40;
+    } else {
+      const max = Math.max(r, g, b);
+      const sat = max === 0 ? 0 : (max - Math.min(r, g, b)) / max;
+      const k = 1 + s * (1 - sat);
+      const grey = 0.299 * r + 0.587 * g + 0.114 * b;
+      data[i] = grey + (r - grey) * k;
+      data[i + 1] = grey + (g - grey) * k;
+      data[i + 2] = grey + (b - grey) * k;
+    }
   }
   return data;
 }

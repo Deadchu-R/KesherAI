@@ -995,6 +995,11 @@
       const d = t.getImageData(0, 0, tmp.width, tmp.height);
       A.applyLut(d.data, A.toneLut(f, a));
       t.putImageData(d, 0, 0);
+    } else if (A?.COLOR_KINDS.includes(f)) {
+      t.drawImage(l.canvas, 0, 0);
+      const d = t.getImageData(0, 0, tmp.width, tmp.height);
+      A.colorPixels(d.data, f, a);
+      t.putImageData(d, 0, 0);
     } else {
       const css = { brightness: `brightness(${a}%)`, contrast: `contrast(${a}%)`, saturate: `saturate(${a}%)`, "hue-rotate": `hue-rotate(${Math.round(a * 1.8)}deg)`, blur: `blur(${(a / 20).toFixed(1)}px)`, grayscale: `grayscale(${Math.min(100, a)}%)`, sepia: `sepia(${Math.min(100, a)}%)`, invert: `invert(${Math.min(100, a)}%)` }[f];
       t.filter = css;
@@ -1025,6 +1030,11 @@
       g.drawImage(base, 0, 0);
       const d = g.getImageData(0, 0, out.width, out.height);
       A.applyLut(d.data, A.toneLut(l.adj.kind, l.adj.amount));
+      g.putImageData(d, 0, 0);
+    } else if (A.COLOR_KINDS.includes(l.adj.kind)) {
+      g.drawImage(base, 0, 0);
+      const d = g.getImageData(0, 0, out.width, out.height);
+      A.colorPixels(d.data, l.adj.kind, l.adj.amount);
       g.putImageData(d, 0, 0);
     } else {
       g.filter = A.adjFilter(l.adj) || "none";
@@ -1902,7 +1912,7 @@
     document.documentElement.dir = "rtl";
     document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = T(el.dataset.t, el.textContent)));
     document.querySelectorAll("[data-tp]").forEach((el) => (el.placeholder = T(el.dataset.tp, el.placeholder)));
-    const OPT = { brightness: "בהירות", contrast: "ניגודיות", saturate: "רוויה", "hue-rotate": "גוון", blur: "טשטוש", grayscale: "שחור-לבן", sepia: "ספיה", invert: "היפוך", sharpen: "חידוד", curves: "עקומה (S)", shadows: "צללים (הארה)", highlights: "אורות (שחזור)", "source-over": "רגיל", multiply: "הכפלה", screen: "מסך", overlay: "שכבת-על", darken: "הכהיה", lighten: "הבהרה", "color-dodge": "הבהרת צבע", "color-burn": "צריבת צבע", "soft-light": "אור רך", difference: "הפרש", color: "צבע", luminosity: "בהירות אור" };
+    const OPT = { brightness: "בהירות", contrast: "ניגודיות", saturate: "רוויה", "hue-rotate": "גוון", blur: "טשטוש", grayscale: "שחור-לבן", sepia: "ספיה", invert: "היפוך", sharpen: "חידוד", curves: "עקומה (S)", shadows: "צללים (הארה)", highlights: "אורות (שחזור)", vibrance: "חיוניות צבע", warmth: "חום (חם / קר)", "source-over": "רגיל", multiply: "הכפלה", screen: "מסך", overlay: "שכבת-על", darken: "הכהיה", lighten: "הבהרה", "color-dodge": "הבהרת צבע", "color-burn": "צריבת צבע", "soft-light": "אור רך", difference: "הפרש", color: "צבע", luminosity: "בהירות אור" };
     document.querySelectorAll("#filter option, #blend option").forEach((o) => (o.textContent = OPT[o.value] ?? o.textContent));
     if (doc.layers[0]) doc.layers[0].name = T("background", "Background");
     renderLayers();

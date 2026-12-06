@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { adjFilter, applyLut, levelsLut, makeAdj, toneLut } from "../../../plugins/image-editor/ui/adjust.js";
+import { adjFilter, applyLut, colorPixels, levelsLut, makeAdj, toneLut } from "../../../plugins/image-editor/ui/adjust.js";
 
 test("adjFilter maps kinds and clamps the amount", () => {
   assert.equal(adjFilter({ kind: "brightness", amount: 120 }), "brightness(120%)");
@@ -48,4 +48,18 @@ test("tone tables: 100 is no change, each kind moves the right tones, all stay r
   assert.ok(toneLut("curves", 150)[64] < 64 && toneLut("curves", 150)[192] > 192, "S-curve darkens darks, brightens lights");
   assert.ok(toneLut("shadows", 150)[64] > 64 && toneLut("shadows", 150)[230] - 230 < 4, "shadows lift darks only");
   assert.ok(toneLut("highlights", 150)[200] < 200 && Math.abs(toneLut("highlights", 150)[30] - 30) < 4, "highlights pull lights down only");
+});
+
+test("colour pixels: 100 is no change, vibrance spares strong colours, warmth tilts red/blue, alpha and unknown kinds are left", () => {
+  const px = () => new Uint8ClampedArray([200, 100, 50, 9, 120, 125, 130, 9]);
+  for (const kind of ["vibrance", "warmth"]) assert.deepEqual([...colorPixels(px(), kind, 100)], [...px()], `${kind} at 100`);
+  const v = colorPixels(px(), "vibrance", 200);
+  assert.ok((v[6] - v[4]) / 10 > 1.8, "the dull pixel is pushed apart a lot");
+  assert.ok((v[0] - v[2]) / 150 < 1.3, "the strong colour gains little");
+  const w = colorPixels(px(), "warmth", 200);
+  assert.ok(w[0] === 240 && w[2] === 10 && w[1] === 100, "warmer: more red, less blue, green stays");
+  assert.deepEqual([...colorPixels(px(), "warmth", 0).slice(0, 3)], [160, 100, 90]);
+  assert.equal(w[3], 9);
+  assert.deepEqual([...colorPixels(px(), "evil", 200)], [...px()]);
+  assert.equal(makeAdj("vibrance", 150)?.amount, 150);
 });
