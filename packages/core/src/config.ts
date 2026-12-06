@@ -915,6 +915,11 @@ export const KesherConfigSchema = z.object({
       approveButtons: z.boolean().default(true),
       /** Seconds an agent waits for an approval before the phone is told. */
       waitingSeconds: z.number().int().min(0).max(3600).default(60),
+      /**
+       * What reaches the phone, per category (see NOTIFY_CATEGORIES in @kesher/shared). Missing = the category's
+       * default (6 on, 3 quiet). Off: its notes stay in this computer's list only.
+       */
+      categories: z.record(z.string(), z.boolean()).default({}),
     })
     .prefault({}),
   /** Parts of KesherAI turned off (Settings → Parts); see PARTS in @kesher/shared. Missing = on. */

@@ -1,5 +1,6 @@
 import { dataLayout } from "./data-drive.js";
 import { findLeftovers } from "./retention.js";
+import { designTaskKey, findOpenDesignProposal, findOpenDesignTask, mergeDesignGoal, planDesignDedupe } from "@kesher/shared";
 import { createHash, randomBytes } from "node:crypto";
 import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
@@ -9,7 +10,7 @@ import { FailureWatch, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAu
 import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
 import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
-import { validCodePath, type ChatCodeSeen, type ChatCodeView } from "@kesher/shared";
+import { validCodePath, type ChatCodeSeen, type ChatCodeView, type NotifyCategory } from "@kesher/shared";
 import { changesVersion, checkPaths, matchesAny, decideStep, isResearchReport, redactReport, scanDiff } from "./inbox-policy.js";
 import { isPrivacySkip } from "./privacy-guard.js";
 import { buildChatCodeQueue, chatCodeEligible, chatCodeFiles, checkChatDiff, geminiChatRoom } from "./chat-code.js";
@@ -99,7 +100,8 @@ export interface TaskInboxDeps {
   startAgent: (cwd: string, h: AcpHandlers) => Promise<AcpAgent>;
   board?: TaskBoard;
   /** Tells the user (PC and phone); `path` is where a tap on it goes in the app (default Settings). */
-  notify: (title: string, body: string, opts?: { path?: string; actions?: Array<{ label: string; path: string }>; ref?: string; kind?: RunNoteKind; ask?: InboxAskNote; phone?: boolean }) => void;
+  /** `category`: what kind of note it is for "What reaches the phone" (NOTIFY_CATEGORIES in @kesher/shared). */
+  notify: (title: string, body: string, opts?: { path?: string; actions?: Array<{ label: string; path: string }>; ref?: string; kind?: RunNoteKind; ask?: InboxAskNote; phone?: boolean; category?: NotifyCategory }) => void;
   /**
    * The lead chat's channel to Claude (lead-inbox.ts, `kesher_lead_inbox`): a task that failed on most providers goes
    * there by itself with its id and last failure (`failed-on-most-providers`), and a task on Claude Code that the quota
@@ -1152,7 +1154,7 @@ export class TaskInbox {
       } else if (d.action === "ask" && (!t.quotaAskAt || this.now() - t.quotaAskAt > 6 * 3_600_000)) {
         t.quotaAskAt = this.now();
         t.note = `${EXECUTOR_NAMES[t.runBy]} is out of quota${d.back ? ` (back at ${hhmmUtc(d.back)})` : ""}; ${EXECUTOR_NAMES[d.to]} has quota: move it with "Who does it" (you picked this executor by hand).`;
-        this.d.notify(`↪ ${EXECUTOR_NAMES[t.runBy]} is out of quota`, `${t.id}: ${t.title} · move it to ${EXECUTOR_NAMES[d.to]}?`, { path: `#/task-inbox/${t.id}`, phone: true });
+        this.d.notify(`↪ ${EXECUTOR_NAMES[t.runBy]} is out of quota`, `${t.id}: ${t.title} · move it to ${EXECUTOR_NAMES[d.to]}?`, { path: `#/task-inbox/${t.id}`, phone: true, category: "quotas" });
         changed = true;
       }
     }
@@ -1290,6 +1292,8 @@ export class TaskInbox {
     this.branchRequeue = requeueBranchFailures(this.saved.tasks);
     // Tasks that ended before failures were tracked: classified once from their notes, so the panel is not empty.
     backfillFailures(this.saved.tasks, this.now());
+    // Design tasks opened twice for one screen before the duplicate guard: folded into the oldest (06.12).
+    await this.foldDuplicateDesigns();
     // Runs that ended before this start are already in the run-results store (or predate it).
     for (const t of this.saved.tasks) if (isEnded(t.status) && t.startedAt !== undefined) this.runSeen.set(t.id, t.startedAt);
   }
@@ -2142,12 +2146,18 @@ export class TaskInbox {
     const title = String(input.title ?? "").trim().slice(0, 200);
     const goal = String(input.goal ?? "").trim().slice(0, 6000);
     if (!title || !goal) throw fail("A task needs a title and a goal.", 400);
-    const id = this.newTaskId();
     // A research task ("research only", no code) is marked so: free Gemini and Antigravity take it (25.11: four research
     // tasks went to the Claude queue as code tasks).
     const research = input.kind === "research" || (input.kind === undefined && /^research\b|^מחקר/i.test(input.title.trim()) && /research only|no code|רק מחקר/i.test(input.goal));
     // A design task (its output is a design-doc board or a mockup) is marked so for the task inbox's design tab.
     const design = !research && (input.kind === "design" || (input.kind === undefined && isDesignTask({ title, goal, allowedPaths: input.extraPaths ?? [] })));
+    // One open design task per screen (the connector's kesher_add_design, the lead chat and "+ Task" all come here).
+    if (design) {
+      const same = await this.openDesignFor(title, goal);
+      if (same && "task" in same) return same.task;
+      if (same) throw fail(`A design proposal for this screen waits for review (${same.proposal}, Designs tab), so no new design task was made.`, 409);
+    }
+    const id = this.newTaskId();
     const executor = ["auto", "antigravity", "local", "opus", "opencode", "ghostcli", "gemini-code", "claude", "gemini"].includes(String(input.executor)) ? (input.executor as InboxTaskSpec["executor"]) : "auto";
     const size = ["S", "M", "L"].includes(String(input.size)) ? (input.size as InboxTaskSpec["size"]) : undefined;
     const risk = ["low", "medium", "high"].includes(String(input.risk)) ? (input.risk as InboxTaskSpec["risk"]) : "medium";
@@ -2167,6 +2177,76 @@ export class TaskInbox {
     // to a minute), so the caller does not (06.12: the connector's add timed out on the hub while a push ran).
     this.mirror([[`tasks/${spec.id}.md`, taskFileText(parsed.spec)]], `inbox: task ${spec.id}`, "the task");
     return t;
+  }
+
+  /** The Designs tab's proposals (set by the server once they exist; useDesignProposals). */
+  private designProposals: () => Promise<ReadonlyArray<{ id: string; screen: string; state: string }>> = async () => [];
+
+  /**
+   * Lets the duplicate guard see the Designs tab's proposals: a screen whose proposal waits for review gets no new
+   * design task (design-auto.ts findOpenDesignProposal).
+   *
+   * @param list - Reads the proposals (a failed read counts as none).
+   */
+  useDesignProposals(list: () => Promise<ReadonlyArray<{ id: string; screen: string; state: string }>>): void {
+    this.designProposals = list;
+  }
+
+  /**
+   * The duplicate guard of every design task add (Roee, 06.12): a design task for a screen that already has an open one
+   * (not started yet) adds its change to that task's goal, once, and returns it instead; a screen whose proposal waits
+   * for review is named. Running tasks are not joined (their run already read the goal).
+   *
+   * @param title - The new task's title (`עיצוב: <screen>`).
+   * @param goal - The new task's goal (designTaskGoal).
+   * @param sha - The commit of the change, when it came from one.
+   * @returns The open task (marked `existing`), the waiting proposal's id, or undefined to make the task.
+   */
+  private async openDesignFor(title: string, goal: string, sha?: string): Promise<{ task: InboxTaskView } | { proposal: string } | undefined> {
+    const key = designTaskKey({ title, goal });
+    const same = findOpenDesignTask(this.saved.tasks, key);
+    if (same) {
+      const merged = mergeDesignGoal(same.goal, goal, sha);
+      if (merged !== same.goal) {
+        same.goal = merged;
+        await this.save();
+        this.mirror([[`tasks/${same.id}.md`, taskFileText(same)]], `inbox: ${same.id} also takes a new change of its screen`, "the task");
+      }
+      return { task: { ...same, existing: true } };
+    }
+    const proposal = findOpenDesignProposal(await this.designProposals().catch(() => []), key);
+    return proposal ? { proposal: proposal.id } : undefined;
+  }
+
+  /**
+   * Folds the duplicate design tasks made before the guard (once per start; idempotent): per screen the oldest open
+   * task stays with the others' changes in its goal, and every later one that never ran and no Gemini agent holds is
+   * skipped with a note naming it. Running and ended tasks are never touched.
+   *
+   * @returns The folded ids, `<id>→<kept id>`.
+   */
+  private async foldDuplicateDesigns(): Promise<string[]> {
+    const { folds, goals } = planDesignDedupe(this.saved.tasks);
+    if (!folds.length) return [];
+    for (const [id, goal] of goals) {
+      const t = this.saved.tasks.find((x) => x.id === id);
+      if (t) t.goal = goal;
+    }
+    for (const f of folds) {
+      const t = this.saved.tasks.find((x) => x.id === f.id);
+      if (!t) continue;
+      t.status = "skipped";
+      t.endedAt = this.now();
+      t.note = `A duplicate of ${f.into} (the same screen): its change was added to that task.`;
+      this.lines.remove(t.id);
+      delete t.runAsk;
+      t.resultWritten = false;
+      if (t.boardId) await this.d.board?.change("roee", [{ op: "block", id: t.boardId, result: `A duplicate of ${f.into} in the task inbox.` }]).catch(() => undefined);
+    }
+    const ids = folds.map((f) => `${f.id}→${f.into}`);
+    console.info(`[task-inbox] folded duplicate design tasks: ${ids.join(", ")}`);
+    await this.save().catch(() => undefined);
+    return ids;
   }
 
   /** Every branch write the adds started without waiting, chained (tests and closing wait for it). */
@@ -2552,7 +2632,7 @@ export class TaskInbox {
       this.saved.lastError = `Could not write the result: ${(e as Error).message.slice(0, 160)}`;
     });
     await this.save();
-    this.d.notify(`${endIcon(status)} ${t.id} ${endWord(t, status)}`, endBody(t, status), { path: `#/task-inbox/${t.id}`, kind: runEndKind(t, status), phone: bigTask(t) });
+    this.d.notify(`${endIcon(status)} ${t.id} ${endWord(t, status)}`, endBody(t, status), { path: `#/task-inbox/${t.id}`, kind: runEndKind(t, status), phone: bigTask(t), category: bigTask(t) ? "bigTasks" : "smallTasks" });
     this.rememberFail(t, status, this.now());
     await this.save();
     await this.retryLater(t);
@@ -2939,7 +3019,7 @@ export class TaskInbox {
     for (const k of ["endedAt", "note", "summary", "headSha", "diff", "modelFallback", "mayTrain", "retryAt", "plan", "decisions", "watchLog", "review"] as const) delete t[k];
     if (resume) t.note = `Continuing from the partial branch ${resume.replace(/^refs\/(heads|remotes\/origin)\//, "")}.`;
     await this.save();
-    this.d.notify(`${icon} ${lane} התחיל משימה`, `${t.title} · ${opencodeModelName(model)}`, { path: `#/task-inbox/${t.id}` });
+    this.d.notify(`${icon} ${lane} התחיל משימה`, `${t.title} · ${opencodeModelName(model)}`, { path: `#/task-inbox/${t.id}`, category: "smallTasks" });
     await this.installDeps(wt.path);
     const run: { id: string; ctl: AbortController; why?: "stop" | StopReason } = { id: t.id, ctl: new AbortController() };
     if (gh) this.ghostcliStops.set(t.id, run);
@@ -3190,7 +3270,7 @@ export class TaskInbox {
       if (s.left <= 0 && s.resetAt && s.resetAt > this.now()) this.saved.quota = { until: s.resetAt, estimated: false, ...(this.saved.quota?.taskId ? { taskId: this.saved.quota.taskId } : {}) };
       else if (s.left > 0 && this.saved.quota && this.saved.quota.until > this.now()) delete this.saved.quota;
       await this.save();
-      if (was !== undefined && was <= 0 && s.left > 0) this.d.notify("✦ Antigravity is back", `Its quota renewed (${Math.round(s.left * 100)}% left).`, { path: "#/task-inbox" });
+      if (was !== undefined && was <= 0 && s.left > 0) this.d.notify("✦ Antigravity is back", `Its quota renewed (${Math.round(s.left * 100)}% left).`, { path: "#/task-inbox", category: "quotas" });
     } finally {
       this.agReading = false;
     }
@@ -3432,7 +3512,7 @@ export class TaskInbox {
     // A started task counts toward today's cap (a failed one too: it used the limits).
     this.claudeToday().used++;
     await this.save();
-    this.d.notify("✳ Claude Code התחיל משימה", t.title, { path: `#/task-inbox/${t.id}`, phone: true });
+    this.d.notify("✳ Claude Code התחיל משימה", t.title, { path: `#/task-inbox/${t.id}`, phone: true, category: "bigTasks" });
     await this.installDeps(wt.path);
     const prompt = agentPrompt(t, wt.branch);
     const canTrain = this.s.opencode?.freeTrainingOk !== false && safeForTrainingProvider({ ...t, size: taskSize(t) }).ok && scanDiff(prompt.split("\n").map((l) => `+${l}`).join("\n"), this.d.me).length === 0;
@@ -3983,7 +4063,7 @@ export class TaskInbox {
     delete t.diff;
     today.used++;
     await this.save();
-    if (!active.quiet) this.d.notify("✦ Antigravity started", `${t.id}: ${t.title}`, { path: `#/task-inbox/${t.id}`, ref: progressRef(t.id), phone: true });
+    if (!active.quiet) this.d.notify("✦ Antigravity started", `${t.id}: ${t.title}`, { path: `#/task-inbox/${t.id}`, ref: progressRef(t.id), phone: true, category: "bigTasks" });
     void this.work(t, active, wt.path, baseSha, repo).finally(async () => {
       this.active = undefined;
       this.lastAgyEnd = { startedAt: now, endedAt: this.now(), status: t.status };
@@ -4327,7 +4407,7 @@ export class TaskInbox {
     t.pending = pending;
     t.status = "needs-approval";
     await this.save();
-    this.d.notify("🔔 Antigravity asks", `${t.id}: ${v.what}`, { kind: "run-approval", phone: true });
+    this.d.notify("🔔 Antigravity asks", `${t.id}: ${v.what}`, { kind: "run-approval", phone: true, category: "approvals" });
     const answer = await new Promise<"allow" | "deny" | "timeout">((resolve) => {
       const timer = setTimeout(() => resolve("timeout"), ms);
       a.answer = (d) => {
@@ -4650,7 +4730,7 @@ export class TaskInbox {
     // button; starting any task drops the ask, so a late tap starts nothing and is told "Already answered").
     const ask = target && target.status === "waiting" ? this.askNote(target) : undefined;
     // The same id as the ended task's progress notification: this one replaces it on the phone.
-    this.d.notify(n.title, n.body, { path: target ? `#/task-inbox/${target.id}` : "#/task-inbox", kind: endKind(ended.status), ...(ask ? { ask } : {}), ref: progressRef(ended.id), phone: true });
+    this.d.notify(n.title, n.body, { path: target ? `#/task-inbox/${target.id}` : "#/task-inbox", kind: endKind(ended.status), ...(ask ? { ask } : {}), ref: progressRef(ended.id), phone: true, category: "bigTasks" });
   }
 
   /**
@@ -4853,6 +4933,13 @@ export class TaskInbox {
     this.feeding = true;
     try {
       for (const p of plan) {
+        // The screen already has an open design task (any day, any path that made it): the change joins its goal; or
+        // its proposal waits for review: nothing is opened.
+        const same = await this.openDesignFor(p.title, p.goal, source.sha);
+        if (same) {
+          a.keys[p.key] = "task" in same ? same.task.id : `proposal:${same.proposal}`;
+          continue;
+        }
         const spec: InboxTaskSpec = { id: this.newTaskId(), title: p.title, executor: "antigravity", onlyThis: true, kind: "design", size: "S", risk: "low", from: "self-work", base: "origin/main", allowedPaths: [`${DESIGN_TASK_PATH}**`], forbiddenPaths: [...s.forbiddenPaths], check: "", maxMinutes: s.maxMinutes, maxFiles: 6, goal: p.goal };
         const parsed = parseTaskFile(taskFileText(spec), spec.id, s);
         if ("error" in parsed) continue;
@@ -5325,9 +5412,9 @@ export class TaskInbox {
     const icon = endIcon(status);
     const body = endBody(t, status);
     // An Antigravity task's end is told by the freed-slot notification (slotFreed), one per slot.
-    if (t.runBy === "claude") this.d.notify(`${icon} Claude Code ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: endKind(status), phone: true });
-    else if (t.runBy === "opencode") this.d.notify(`${icon} OpenCode Go ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: endKind(status), phone: bigTask(t) });
-    else if (t.runBy !== "antigravity") this.d.notify(`${icon} ${t.id} ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: runEndKind(t, status), phone: bigTask(t) });
+    if (t.runBy === "claude") this.d.notify(`${icon} Claude Code ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: endKind(status), phone: true, category: "bigTasks" });
+    else if (t.runBy === "opencode") this.d.notify(`${icon} OpenCode Go ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: endKind(status), phone: bigTask(t), category: bigTask(t) ? "bigTasks" : "smallTasks" });
+    else if (t.runBy !== "antigravity") this.d.notify(`${icon} ${t.id} ${endWord(t, status)}`, body, { path: `#/task-inbox/${t.id}`, kind: runEndKind(t, status), phone: bigTask(t), category: bigTask(t) ? "bigTasks" : "smallTasks" });
     this.rememberFail(t, status, this.now());
     await this.save();
     await this.retryLater(t);

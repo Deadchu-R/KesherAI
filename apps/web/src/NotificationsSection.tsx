@@ -4,6 +4,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { Select } from "./ui/Select";
 import { PhoneAppNotifications } from "./PhoneAppNotifications";
+import { PhoneCategories } from "./PhoneCategories";
 import { clipboardWrite } from "./clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -69,6 +70,8 @@ export function NotificationsSection() {
     <>
     <PhoneAppNotifications />
     <PhoneApps />
+    {/* What reaches the phone, per category (approved board "Phone notifications settings"). */}
+    <section className="card"><PhoneCategories /></section>
     <section className="card stack">
       <h2>{L("התראות", "Notifications")}</h2>
       <p className="muted">{L("הודעה כשעבודה ארוכה מסתיימת (צ׳אט, סוכן או הורדה), או כשסוכן מחכה לאישור שלכם — גם כשאתם רחוקים מהמחשב.", "A message when long work ends (a chat, an agent or a download), or when an agent waits for your approval — even away from the computer.")}</p>

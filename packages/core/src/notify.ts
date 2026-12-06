@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { readFile, writeFile } from "node:fs/promises";
-import type { AgentEvent, HelperRunInfo } from "@kesher/shared";
+import type { AgentEvent, HelperRunInfo, NotifyCategory } from "@kesher/shared";
+import { categoryOfNote, categoryReachesPhone } from "@kesher/shared";
 import type { KesherConfig } from "./config.js";
 import type { PhoneMessage } from "./phone-push.js";
 import { phoneMessage } from "./phone-push.js";
@@ -58,6 +59,11 @@ export interface Note {
    * background work such as hand-offs, quota, self-work steps and small tasks never buzzes the phone.
    */
   phone?: boolean;
+  /**
+   * What kind of note this is for "What reaches the phone" (NOTIFY_CATEGORIES in @kesher/shared). Missing: told
+   * from the note itself ({@link phoneAllowed}). A category switched off keeps the note on this computer only.
+   */
+  category?: NotifyCategory;
   /** A progress bar for the phone app (see PhoneMessage `pg`); sent with {@link Notifier.phone}. */
   progress?: { v: number; max: number };
   /**
@@ -140,6 +146,19 @@ export function downloadNote(job: DownloadEnd): Note | undefined {
  */
 export function phoneWorthy(n: Pick<Note, "phone" | "actions" | "question" | "kind">): boolean {
   return !!n.phone || !!n.actions?.length || !!n.question || n.kind === "research";
+}
+
+/**
+ * Whether a note may go to the phone (the app or ntfy) with the user's category switches. A note whose category
+ * cannot be told (an untagged phone alert: disk, update, security) always may, so no switch silences those.
+ *
+ * @param n - The note.
+ * @param switches - config.notifications.categories.
+ * @returns True when the phone may get it.
+ */
+export function phoneAllowed(n: Note, switches?: Record<string, boolean>): boolean {
+  const cat = categoryOfNote(n);
+  return cat === undefined ? phoneWorthy(n) : categoryReachesPhone(cat, switches);
 }
 
 type Settings = KesherConfig["notifications"];
@@ -248,6 +267,8 @@ export class Notifier {
   async phone(n: Note): Promise<boolean> {
     this.emit(n);
     if (!this.opts.app || !this.opts.app.hasReceivers()) return false;
+    // A progress update is a phone note by nature: only its category's switch can keep it off the phone.
+    if (!phoneAllowed({ ...n, phone: true },this.settings().categories)) return false;
     return this.opts.app.deliver(phoneMessage(n)).catch(() => false);
   }
 
@@ -259,8 +280,9 @@ export class Notifier {
    * @returns The channels it went to.
    */
   async send(n: Note, force = false): Promise<string[]> {
-    if (!force && !n.test && !n.computerOnly && !phoneWorthy(n)) n = { ...n, computerOnly: true };
     const s = this.settings();
+    // Background notes and categories switched off stay on this computer (still in its list); a test always goes.
+    if (!force && !n.test && !n.computerOnly && !phoneAllowed(n, s.categories)) n = { ...n, computerOnly: true };
     const channels: string[] = [];
     const jobs: Array<Promise<unknown>> = [];
     if (s.desktop && this.opts.desktop) {
@@ -369,6 +391,7 @@ export class Notifier {
       const text = s.includeText ? resultExcerpt(lastAnswer(), scheduled ? undefined : 200) : "";
       void this.send({
         phone: true,
+        category: "chats",
         title: failed ? `Stopped with an error: ${title()}` : `Done: ${title()}`,
         body: text || (failed ? e.message ?? "Open KesherAI to see what happened." : `Finished after ${minutes(Date.now() - t0)}.`),
         path: `#/c/${convId}`,
@@ -466,6 +489,7 @@ export class Notifier {
       const he = isHebrew(`${chatTitle} ${run.title}`);
       void this.send({
         phone: true,
+        category: "approvals",
         title: he ? `סוכן משנה מחכה לך: ${run.title}` : `A sub-agent waits for you: ${run.title}`,
         body: `${chatTitle} · ${he ? "ענו בכרטיס שלו בצ׳אט." : "Answer on its card in the chat."}`,
         path: helperPath(run),
@@ -570,6 +594,8 @@ export class Notifier {
     const question = askQuestionLine(a.question);
     return this.send({
       phone: true,
+      // A "Run this task?" ask is a task to run; every other ask waits for an approval or an answer.
+      category: a.kind === "run" ? "tasks" : "approvals",
       title: a.title,
       body: a.body,
       path: a.path,

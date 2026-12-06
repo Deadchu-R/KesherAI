@@ -3,6 +3,7 @@ import type { KesherServices } from "../services.js";
 import { isLocalRequest, pairedDeviceIdOf, pairedDeviceOf } from "../auth.js";
 import { Notifier } from "../notify.js";
 import { checkEndpoint } from "../phone-push.js";
+import { categorySwitches, cleanCategorySwitches } from "@kesher/shared";
 
 /**
  * Notification settings and a test: on this computer, and from a paired
@@ -20,10 +21,11 @@ export async function notificationRoutes(app: FastifyInstance, s: KesherServices
   const view = () => {
     const n = s.config.notifications;
     const topic = n.ntfy.topic ?? "";
-    return { ...n, subscribeUrl: `${n.ntfy.server.replace(/\/$/, "")}/${topic}`, recent: s.notifier.sent.slice(-10).reverse() };
+    // All nine "What reaches the phone" switches, defaults filled in.
+    return { ...n, categories: categorySwitches(n.categories), subscribeUrl: `${n.ntfy.server.replace(/\/$/, "")}/${topic}`, recent: s.notifier.sent.slice(-10).reverse() };
   };
   app.get("/api/notifications", { preHandler: local }, async () => view());
-  app.put<{ Body: { ntfy?: { enabled?: boolean; server?: string }; desktop?: boolean; minSeconds?: number; includeText?: boolean; waiting?: boolean; agents?: boolean; approveButtons?: boolean; runDone?: boolean; runFailed?: boolean; runApproval?: boolean; waitingSeconds?: number; newTopic?: boolean } }>(
+  app.put<{ Body: { ntfy?: { enabled?: boolean; server?: string }; desktop?: boolean; minSeconds?: number; includeText?: boolean; waiting?: boolean; agents?: boolean; approveButtons?: boolean; runDone?: boolean; runFailed?: boolean; runApproval?: boolean; waitingSeconds?: number; newTopic?: boolean; categories?: Record<string, unknown> } }>(
     "/api/notifications",
     { preHandler: local },
     async (req, reply) => {
@@ -48,6 +50,9 @@ export async function notificationRoutes(app: FastifyInstance, s: KesherServices
       if (b.runApproval !== undefined) n.runApproval = !!b.runApproval;
       if (b.approveButtons !== undefined) n.approveButtons = !!b.approveButtons;
       if (b.waitingSeconds !== undefined) n.waitingSeconds = Math.min(3600, Math.max(0, Math.round(Number(b.waitingSeconds) || 0)));
+      // What reaches the phone, per category: changeable from the phone too (untagged alerts are not affected,
+      // so a phone cannot silence the security notes). Unknown ids and non-boolean values are ignored.
+      if (b.categories !== undefined) n.categories = { ...n.categories, ...cleanCategorySwitches(b.categories) };
       if (b.minSeconds !== undefined) n.minSeconds = Math.min(3600, Math.max(0, Math.round(Number(b.minSeconds) || 0)));
       await s.saveConfig();
       return view();

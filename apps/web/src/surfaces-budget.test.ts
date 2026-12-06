@@ -45,6 +45,7 @@ const BUDGET_KB: Record<string, number> = {
   "gemini-batch": 7.5, // 2026-12-06: 7.1 KB after "Copy next for Gemini" grew gemini-batch-pick (priority picker); 2026-12-05: measured 6.3 KB (GeminiBatch.tsx + gemini-batch.css + gemini-batch-pick, card + panel in one chunk); GeminiBatchLimit lives in its own file so Settings/research-reader do not pull this chunk
   "remote-control": 19, // 2026-12-06: measured 16.9 KB after pull-window/follow-cursor; 2026-12-05: card + panel + RemotePage and the live viewer (RemoteViewer.tsx + remote-view.ts) in one chunk, measured 15.7 KB
   "plugin-sandbox": 4, // 2026-12-05: card + panel share PluginSandbox.tsx (badge, setting, network switch); not measured yet, set like companion; measured 2.8 KB 2026-12-05
+  "notify-categories": 4, // 2026-12-06: card + panel share PhoneCategories.tsx (9 switches, 4 states); not measured yet, set like plugin-sandbox
   "plugin-updates": 3, // 2026-12-06: card + panel share PluginUpdates.tsx (switch, interval, Check now); measured 2.3 KB
   "app-updates": 4, // 2026-12-06: AppUpdatesSurface.tsx + the shared StatusSurfaceShell.tsx and status-surfaces-view.ts; not measured yet (web build ran out of memory)
   autonomy: 5, // 2026-12-06: pages/AutonomySurface.tsx + CodeTab.tsx (PrRow) + the shared shell; not measured yet

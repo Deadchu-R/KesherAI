@@ -32,3 +32,35 @@ test("/api/phone-push is only for a paired device with its own key", async () =>
   assert.equal(gone.statusCode, 401);
   await app.close();
 });
+
+test("What reaches the phone: nine category switches with defaults, saved from the PC and from a paired phone", async () => {
+  const key = `kd_test-phone-${"b".repeat(32)}`;
+  const devices: DeviceKey[] = [{ id: "phone-1", name: "Test phone", hash: "h", createdAt: "2026-01-01T00:00:00.000Z" }];
+  const notifications = { ntfy: { enabled: true, server: "https://ntfy.sh", topic: "kesher-t" }, desktop: true, minSeconds: 60, includeText: false, waiting: true, categories: {} as Record<string, boolean> };
+  let saves = 0;
+  const app = Fastify();
+  registerRemoteAuth(app, () => "the-token-123", {}, undefined, { find: (k) => (k === key ? { id: "phone-1", name: "Test phone" } : undefined), seen: () => undefined, devicesOnly: () => false, idleDays: () => 0 });
+  await notificationRoutes(app, { config: { notifications, remote: { devices } }, notifier: { sent: [] }, saveConfig: async () => void saves++ } as unknown as KesherServices);
+  await app.ready();
+  const local = { host: "127.0.0.1:7420" };
+  // Defaults: the board's split, 6 reach the phone, 3 stay quiet.
+  const first = (await app.inject({ url: "/api/notifications", headers: local })).json() as { categories: Record<string, boolean> };
+  assert.equal(Object.keys(first.categories).length, 9);
+  assert.equal(first.categories.approvals, true);
+  assert.equal(first.categories.quotas, false);
+  // The PC turns quotas on; unknown ids and non-boolean values are ignored.
+  const put = await app.inject({ method: "PUT", url: "/api/notifications", headers: local, payload: { categories: { quotas: true, evil: true, research: "no" } } });
+  assert.equal(put.statusCode, 200);
+  assert.deepEqual(notifications.categories, { quotas: true });
+  assert.equal((put.json() as { categories: Record<string, boolean> }).categories.research, true);
+  // The paired phone can change a category too…
+  const phone = { host: "x.trycloudflare.com", "cf-connecting-ip": "203.0.113.7", authorization: `Bearer ${key}` };
+  const fromPhone = await app.inject({ method: "PUT", url: "/api/notifications", remoteAddress: "203.0.113.7", headers: phone, payload: { categories: { research: false } } });
+  assert.equal(fromPhone.statusCode, 200);
+  assert.deepEqual(notifications.categories, { quotas: true, research: false });
+  // …but still not turn phone notifications off as a whole.
+  const off = await app.inject({ method: "PUT", url: "/api/notifications", remoteAddress: "203.0.113.7", headers: phone, payload: { ntfy: { enabled: false } } });
+  assert.equal(off.statusCode, 403);
+  assert.equal(saves, 2);
+  await app.close();
+});

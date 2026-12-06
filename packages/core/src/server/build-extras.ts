@@ -123,7 +123,7 @@ export function buildRoutines(p: { paths: DataPaths; pipelines: Pipelines; injec
         }
       }
     },
-    notify: async (title, body, path) => void (await notifier.send({ title, body: config.notifications.includeText ? body : body.length > 80 ? "Done — open KesherAI to read it." : body, path, tags: ["alarm_clock"] })),
+    notify: async (title, body, path) => void (await notifier.send({ title, category: "reminders", body: config.notifications.includeText ? body : body.length > 80 ? "Done — open KesherAI to read it." : body, path, tags: ["alarm_clock"] })),
     discard: async (link) => {
       const id = /^#\/c\/([\w-]+)$/.exec(link)?.[1];
       if (id) await chats().delete(id);

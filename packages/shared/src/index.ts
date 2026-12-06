@@ -96,6 +96,7 @@ export * from "./diff-review.js";
 export * from "./scene-diff.js";
 export * from "./chat-queue.js";
 export * from "./number-match.js";
+export * from "./notify-categories.js";
 export * from "./todo-list.js";
 export * from "./thinking.js";
 export * from "./span-edit.js";

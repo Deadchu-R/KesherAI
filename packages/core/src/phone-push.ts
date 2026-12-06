@@ -4,6 +4,7 @@ import { lookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import type { ServerResponse } from "node:http";
 import type { DeviceKey } from "./device-keys.js";
+import { channelOfCategory } from "@kesher/shared";
 import type { Note } from "./notify.js";
 
 /**
@@ -143,7 +144,9 @@ export function phoneMessage(n: Note): PhoneMessage {
   // A test goes as the "waiting" kind: the phone app hides the other kinds while it is open on screen, and a test
   // sent with the app open looked as if nothing arrived.
   const id = n.ref ?? chat ?? (n.path === "#/models" ? "downloads" : `n-${n.title.slice(0, 40)}`);
-  const ch = n.test || n.tags?.includes("raised_hand") || (n.priority ?? 3) >= 4 ? "waiting" : n.kind === "research" ? "research" : n.kind === "code" ? "code" : n.tags?.includes("inbox_tray") || n.path === "#/models" ? "downloads" : "done";
+  // A tagged category picks its Android channel (approvals, tasks to run and reminders pop up; research has its own);
+  // otherwise the note's kind and tags decide as before.
+  const ch = n.test || n.tags?.includes("raised_hand") || (n.priority ?? 3) >= 4 ? "waiting" : n.kind === "research" ? "research" : n.kind === "code" ? "code" : n.category ? channelOfCategory(n.category) : n.tags?.includes("inbox_tray") || n.path === "#/models" ? "downloads" : "done";
   const m: PhoneMessage = { t: "show", id, ch, title: n.title.slice(0, 120), body: n.body.slice(0, 600), path: n.path?.startsWith("#/") ? n.path : "#/inbox", ...(n.actions?.length ? { actions: n.actions } : {}), ...(n.question ? { q: n.question.slice(0, 120) } : {}), ...(n.risk ? { risk: n.risk } : {}), ...(n.ttl && n.actions?.length ? { ttl: n.ttl } : {}), ...(n.progress ? { pg: { v: Math.max(0, Math.round(n.progress.v)), max: Math.max(0, Math.round(n.progress.max)) } } : {}) };
   const card = watchCardOf(m);
   if (card) m.wear = card;

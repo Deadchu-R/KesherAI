@@ -346,3 +346,37 @@ test("onNote: a listener hears every sent note, including the phone-only ones, a
   await n.send({ title: "three", body: "", computerOnly: true });
   assert.deepEqual(heard, ["one", "two"]);
 });
+
+test("What reaches the phone: a quiet category never reaches ntfy or the app, a switched-on one does, alerts always do", async () => {
+  const posts: string[] = [];
+  const app: PhoneMessage[] = [];
+  const cats: Record<string, boolean> = {};
+  const n = new Notifier(() => ({ ...settings, desktop: false, categories: cats }) as never, {
+    fetch: (async (_url: string, init: RequestInit) => (posts.push(String((init.headers as Record<string, string>).Title)), new Response("{}"))) as unknown as typeof fetch,
+    app: { deliver: async (m) => (app.push(m), false), hasReceivers: () => true },
+  });
+  // Quotas are quiet by default: still in this computer's list, never on the phone (even marked phone).
+  await n.send({ title: "quota", body: "", phone: true, category: "quotas" });
+  assert.equal(posts.length, 0);
+  assert.equal(app.length, 0);
+  assert.equal(n.sent.at(-1)?.title, "quota");
+  // Approvals reach the phone by default; the app gets it in the pop-up channel.
+  await n.send({ title: "approve", body: "", phone: true, category: "approvals" });
+  assert.equal(posts.length, 1);
+  assert.equal(app.at(-1)?.ch, "waiting");
+  // Switched off: kept on the computer; switched on: a quiet category goes out.
+  cats.approvals = false;
+  cats.quotas = true;
+  await n.send({ title: "approve2", body: "", phone: true, category: "approvals" });
+  await n.send({ title: "quota2", body: "", category: "quotas" });
+  assert.equal(posts.length, 2);
+  // An untagged phone alert (a security or disk note) is never silenced by a switch.
+  cats.smallTasks = false;
+  await n.send({ title: "alert", body: "", phone: true });
+  assert.equal(posts.length, 3);
+  // A progress update follows its category too.
+  cats.bigTasks = false;
+  assert.equal(await n.phone({ title: "p", body: "", ref: "r", category: "bigTasks" }), false);
+  assert.equal(app.filter((m) => m.title === "p").length, 0);
+  n.close();
+});
