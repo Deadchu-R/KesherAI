@@ -7,10 +7,11 @@
  * The summary per (executor, model, class) is {@link summarizeRuns} (packages/shared), which the scorer reads.
  * The dispatcher's decision log (D6, {@link DispatchLog}) is the same kind of capped file.
  */
-import { appendFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { DISPATCH_RUN_ENDS, redactLeaks, summarizeRuns, taskClassOf, type DispatchLogRow, type DispatchRunRow, type DispatchRunStatus, type DispatchStat, type InboxTaskView } from "@kesher/shared";
 import { redactReport } from "./inbox-policy.js";
+import { replaceFile } from "./replace-file.js";
 
 /** The most rows kept. */
 export const RUNS_CAP = 2000;
@@ -114,7 +115,7 @@ export class CappedJsonl<T> {
         const keep = rows.slice(-this.cap);
         const tmp = `${this.file}.${process.pid}.tmp`;
         await writeFile(tmp, keep.map((r) => JSON.stringify(r)).join("\n") + "\n");
-        await rename(tmp, this.file);
+        await replaceFile(tmp, this.file);
         this.cache = keep;
       }
     }).catch(() => undefined);

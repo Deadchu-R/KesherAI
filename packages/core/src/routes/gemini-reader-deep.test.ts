@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { rmRetry } from "../test-util.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -45,7 +46,7 @@ test("deep toggle: a narrow topic with a size prefix and a done-when tail is reg
     const again = new GeminiReader({ file: join(s.root, "gemini-reader.json"), dataDir: s.root, pane: () => true, read: async () => undefined, cpuAsk: () => undefined, gpuAsk: () => undefined, notify: () => undefined, record: async () => undefined });
     assert.equal((await again.promptList()).prompts.find((p) => p.id === made.id)?.deep, true);
   } finally {
-    await rm(s.root, { recursive: true, force: true });
+    await rmRetry(s.root);
   }
 });
 
@@ -63,7 +64,7 @@ test("deep toggle: bad input, unknown ids, plans and sent prompts are refused", 
     assert.equal(sent.statusCode, 400);
     assert.match(sent.json().error, /already sent/);
   } finally {
-    await rm(s.root, { recursive: true, force: true });
+    await rmRetry(s.root);
   }
 });
 
@@ -77,6 +78,6 @@ test("deep toggle: a regular override keeps a long topic out of the batch source
     assert.equal(src.items.find((i) => i.id === a.id)?.deep, false);
     assert.equal(src.items.find((i) => i.id === a.id)?.prompt, "Research topic: deep dive into editors");
   } finally {
-    await rm(s.root, { recursive: true, force: true });
+    await rmRetry(s.root);
   }
 });

@@ -5,11 +5,12 @@
  * steps, approvals or instructions; attached files by name only; local paths and anything that looks like a key are
  * hidden. The token (128 bits) is the only key, so each share can be revoked on its own, and expires (7 days by default).
  */
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname } from "node:path";
 import { randomBytes } from "node:crypto";
 import type { ShareReplies } from "./shared-chat.js";
+import { replaceFile } from "./replace-file.js";
 
 /** One message in a share. */
 export interface SharedMessage {
@@ -108,7 +109,7 @@ export class ShareStore {
       await mkdir(dirname(this.file), { recursive: true });
       const tmp = `${this.file}.${process.pid}.tmp`;
       await writeFile(tmp, JSON.stringify(this.shares ?? []), { mode: 0o600 });
-      await rename(tmp, this.file);
+      await replaceFile(tmp, this.file);
     });
     this.writes = run.catch(() => undefined);
     return run;

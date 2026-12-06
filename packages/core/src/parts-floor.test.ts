@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { rmRetry } from "./test-util.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -21,6 +22,6 @@ test("the floor starts empty, only rises, and a damaged file counts as none", as
     await writeFile(floorFile(root), JSON.stringify({ version: "latest" }));
     assert.equal(await readPartsFloor(root), undefined);
   } finally {
-    await rm(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });

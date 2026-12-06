@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { nextRun, parseSchedule, scheduleText } from "../chat-schedule.js";
 import type { FlightQuery, StayQuery } from "./types.js";
+import { replaceFile } from "../replace-file.js";
 
 /**
  * Price watches: a saved route (or stay) with dates and a highest price; KesherAI looks again every few hours
@@ -228,7 +229,7 @@ export class TravelWatches {
     await mkdir(dirname(this.file), { recursive: true });
     const tmp = `${this.file}.tmp`;
     await writeFile(tmp, JSON.stringify({ watches: this.list }, null, 1), { mode: 0o600 });
-    await rename(tmp, this.file);
+    await replaceFile(tmp, this.file);
   }
 
   /** @returns All watches (a copy). */

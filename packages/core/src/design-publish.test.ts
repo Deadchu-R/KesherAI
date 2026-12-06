@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { rmRetry } from "./test-util.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseDesignSubmission, type DesignSubmission } from "@kesher/shared";
@@ -29,7 +30,7 @@ test("writer: two designs get their own folders with board, shots and meta.json"
     assert.equal(await readFile(join(a.path, "board.html"), "utf8"), "<a/>");
     assert.deepEqual(JSON.parse(await readFile(join(b.path, "meta.json"), "utf8")), { id: "d-2", title: "B", state: "accepted", time: "2026-12-04T10:00:00.000Z" });
   } finally {
-    await rm(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -52,7 +53,7 @@ test("writer: a name clash never writes into another design's folder; the same i
     assert.equal(clash.name, "x-2");
     assert.equal(JSON.parse(await readFile(join(root, "x", "meta.json"), "utf8")).id, "someone-else");
   } finally {
-    await rm(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -66,7 +67,7 @@ test("writer: a missing screenshot is skipped, and an old one does not stay besi
     for (const id of ["../x", "a/b", "", ".hidden", "a..b"]) await assert.rejects(writeBoardFolder(root, { id, title: "t", state: "s", html: "" }, NOW), { statusCode: 400 });
     assert.deepEqual((await readdir(root)).sort(), ["d-3"]);
   } finally {
-    await rm(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 
@@ -167,7 +168,7 @@ test("checkPublishDir: a missing folder under a writable one is fine, a file is 
     assert.deepEqual(await readdir(join(root, "G", "My Drive", "kesher")), [], "the probe file is removed");
     assert.equal((await checkPublishDir(join(root, "afile", "inside"), true)).writable, false, "cannot make a folder under a file");
   } finally {
-    await rm(root, { recursive: true, force: true });
+    await rmRetry(root);
   }
 });
 

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { inboxIdOf, inboxRef, needingPrompt, type AdoptTask } from "./research-adopt.js";
-import { appendFile, mkdir, readdir, readFile, rename, stat, unlink, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import type { AgentTool } from "@kesher/agent";
 import { agentChatLetter, agentLetters, AGENT_LIMITS, classifyCategory, findLeaks, isTaskCategory, looksFakeKey, manualBatchPrompt, parseLeaseEvents, pullUrl, randomB64url, researchKey, scheduleBatchPullPrompt, schedulePrompt, schedulePullPrompt, type AgentPromptItem, type LeaseEvent, type ResearchOutbox, type ResearchSubmission, type TaskCategory } from "@kesher/shared";
@@ -18,6 +18,7 @@ import { batchIds, buildBatchPrompt, MAX_BATCH, splitBatch, splitBatchWithModel,
 import { designNote, finishedNote, overdueNote, scheduledDue, waitingNote, type NoteState, type ResearchNote } from "./research-notify.js";
 import type { AskJson } from "./tool-router.js";
 import { pageLinks, type PageRead } from "./travel/site-read.js";
+import { replaceFile } from "./replace-file.js";
 
 /**
  * The Gemini research reader (Roee, 29.11): research runs as scheduled actions in the Gemini web app, signed in inside
@@ -1336,7 +1337,7 @@ export class GeminiReader {
     await mkdir(this.d.dataDir, { recursive: true });
     const tmp = `${this.d.file}.tmp`;
     await writeFile(tmp, JSON.stringify(this.saved));
-    await rename(tmp, this.d.file);
+    await replaceFile(tmp, this.d.file);
   }
 
   /** @returns What the card and the chat page show. */

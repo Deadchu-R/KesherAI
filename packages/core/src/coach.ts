@@ -1,8 +1,9 @@
-import { readFile, writeFile, rename } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { AgentEvent, Conversation } from "@kesher/shared";
 import type { ModelTurn } from "@kesher/agent";
 import { guestUntrusted } from "./shared-chat.js";
+import { replaceFile } from "./replace-file.js";
 
 /**
  * The coach: looks at how a conversation went (what the user asked, what
@@ -224,7 +225,7 @@ export class Coach {
   async save(p: CoachProfile): Promise<void> {
     const tmp = `${this.file}.tmp`;
     await writeFile(tmp, JSON.stringify(p, null, 2));
-    await rename(tmp, this.file);
+    await replaceFile(tmp, this.file);
   }
 
   /** Forgets everything learned. */

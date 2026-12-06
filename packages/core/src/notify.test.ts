@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import type { AgentEvent } from "@kesher/shared";
 import { Notifier, askRisk, downloadNote } from "./notify.js";
 import type { PhoneMessage } from "./phone-push.js";
+import { waitFor } from "./test-util.js";
 
 const settings = { ntfy: { enabled: true, server: "https://ntfy.example", topic: "kesher-abc" }, desktop: true, minSeconds: 0, includeText: false, waiting: true, approveButtons: true, waitingSeconds: 60 };
 const ev = (e: Record<string, unknown>) => ({ seq: 1, at: "", ...e }) as AgentEvent;
@@ -20,7 +21,7 @@ test("long work ends: one notification to the phone and the desktop, title only 
   });
   n.onConversationEvent("c1", () => "שיחה על Unity", ev({ type: "status", status: "running" }), () => "secret answer");
   n.onConversationEvent("c1", () => "שיחה על Unity", ev({ type: "status", status: "idle" }), () => "secret answer");
-  await new Promise((r) => setTimeout(r, 20));
+  await waitFor(() => posts.length > 0);
   assert.equal(posts.length, 1);
   assert.equal(posts[0]!.url, "https://ntfy.example/kesher-abc");
   assert.match(posts[0]!.headers.Title!, /^=\?UTF-8\?B\?/);
@@ -54,7 +55,7 @@ test("an approval waiting: Approve / Deny buttons that work once", async () => {
     fetch: (async (url: string, init: RequestInit) => (posts.push({ url, body: String(init.body) }), new Response("{}"))) as unknown as typeof fetch,
   });
   n.onConversationEvent("c1", () => "Build", ev({ type: "approval_request", requestId: "r1", callId: "x", name: "run_command", input: {}, preview: "rm -rf build" }), () => undefined);
-  await new Promise((r) => setTimeout(r, 30));
+  await waitFor(() => posts.length > 0);
   assert.equal(posts.length, 1);
   assert.equal(posts[0]!.url, "https://ntfy.example");
   const j = JSON.parse(posts[0]!.body) as { topic: string; message: string; actions: Array<{ label: string; url: string; method: string }> };

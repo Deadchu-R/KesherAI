@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { waitFor } from "../../../packages/core/src/test-util.js";
 import { LogBuffer } from "./log-buffer.js";
 
 test("lines are written in the background in order, a burst at once, and what is left on flushSync", async () => {
@@ -10,7 +11,7 @@ test("lines are written in the background in order, a burst at once, and what is
   const log = new LogBuffer(file, 20, 3);
   log.push("a\n");
   assert.equal(await readFile(file, "utf8").catch(() => ""), "", "nothing written synchronously");
-  await new Promise((r) => setTimeout(r, 60));
+  await waitFor(async () => (await readFile(file, "utf8").catch(() => "")) !== ""); // polled: a fixed sleep is too short on a slow runner
   assert.equal(await readFile(file, "utf8"), "a\n");
   log.push("b\n");
   log.push("c\n");

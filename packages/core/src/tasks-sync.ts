@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname } from "node:path";
 import {
@@ -23,6 +23,7 @@ import {
 } from "@kesher/shared";
 import type { RunSnapshot } from "./agent-activity.js";
 import { syncWorkList, WORK_LIST_EVERY_MS, type WorkListSentMap } from "./work-list-sync.js";
+import { replaceFile } from "./replace-file.js";
 
 /**
  * "Tasks on all your devices" on the PC (docs/RESEARCH_LOG.md, "Tasks in Roee's Google Drive instead of the hub",
@@ -294,7 +295,7 @@ export class TasksSync {
         await mkdir(dirname(this.d.file), { recursive: true });
         const tmp = `${this.d.file}.${process.pid}.tmp`;
         await writeFile(tmp, body, { mode: 0o600 });
-        await rename(tmp, this.d.file);
+        await replaceFile(tmp, this.d.file);
       })
       .catch(() => undefined);
     this.queued = next;

@@ -16,13 +16,14 @@
  * so the next night's merge does not carry them again.
  */
 import { randomBytes, createHash } from "node:crypto";
-import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { lockedPage, designIdOf, designKey, designKeyCounts, dupKeys, isApprovedState, resolveDuplicates, type DesignFolderRecord, type DesignProposalState, type DesignPublished, type DesignSubmission } from "@kesher/shared";
 import { batchFolderName, uploadBatchToDrive, type DriveTarget, type DriveUpload, checkPublishDir, cleanPublishDir, defaultPublishDir, listIncoming, newBatchId, readIncoming, writeBatchIndex, writeBoardFolder, type BatchIndexItem, type IncomingBoard, type PublishDirCheck, type PublishResult } from "./design-publish.js";
 import { BOARD_WIDTH, boardHtml } from "./design-canvas.js";
 import { REVISION_PREFIX } from "./design-queue.js";
+import { replaceFile } from "./replace-file.js";
 
 /** Where a proposal stands. "changes" = Roee asked for changes (with a note). */
 export type ProposalState = DesignProposalState;
@@ -155,7 +156,7 @@ function pngSize(png: Buffer): { w: number; h: number } {
 async function writeAtomic(file: string, data: string | Buffer): Promise<void> {
   const tmp = `${file}.${randomBytes(4).toString("hex")}.tmp`;
   await writeFile(tmp, data);
-  await rename(tmp, file);
+  await replaceFile(tmp, file);
 }
 
 /** The design-doc board name of a proposal (BOARD_NAME in design-render.ts accepts it). */

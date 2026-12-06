@@ -15,6 +15,7 @@ import { cp, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { replaceFile } from "./replace-file.js";
 
 const ID = "kesherai";
 /** The v5 plugin's id (`<author>/<plugin>`). */
@@ -150,7 +151,7 @@ async function installV4(source: string, home: string, env: Env): Promise<string
   states[ID] = { ...((states[ID] as object | undefined) ?? {}), enabled: true, sourceUrl: "https://github.com/Deadchu-R/KesherAI" };
   const tmp = `${list}.tmp`;
   await writeFile(tmp, JSON.stringify(states, null, 2));
-  await rename(tmp, list);
+  await replaceFile(tmp, list);
   return "KesherAI's plugin is in Noctalia. Restart Noctalia, then add the KesherAI widget to the bar in Noctalia → Settings → Bar.";
 }
 

@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { batchReader, pairReader, parseBatch } from "./git-blobs.js";
 import { flushSpawnStats, installSpawnStats } from "./spawn-stats.js";
+import { rmRetry } from "./test-util.js";
 
 test("parseBatch reads sizes in bytes (Hebrew), skips missing and over-limit text", () => {
   const he = "שלום";
@@ -63,7 +64,7 @@ test("one batch process replaces two per file (measured: 30 files)", async () =>
     assert.equal(before.get("HEAD:f7.md")?.text?.trim(), after.get("HEAD:f7.md")?.text?.trim());
     console.info(`[perf-measure] git processes for 30 files: before=${pairCalls} after=1`);
   } finally {
-    rmSync(repo, { recursive: true, force: true });
+    await rmRetry(repo); // a git batch process may still hold the folder for a moment on Windows
   }
 });
 

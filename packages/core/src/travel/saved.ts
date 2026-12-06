@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { cleanChildAges } from "./service.js";
 import type { Cabin, FlightQuery, StayQuery } from "./types.js";
+import { replaceFile } from "../replace-file.js";
 
 /**
  * Saved travel options ("☆ Save" on a flight or stay card): a copy of what the card showed, with the search it came
@@ -217,7 +218,7 @@ export class SavedTravel {
     await mkdir(dirname(this.file), { recursive: true });
     const tmp = `${this.file}.tmp`;
     await writeFile(tmp, JSON.stringify({ saved: this.list }, null, 1), { mode: 0o600 });
-    await rename(tmp, this.file);
+    await replaceFile(tmp, this.file);
   }
 
   /** @returns Every saved option, newest first (a copy). */

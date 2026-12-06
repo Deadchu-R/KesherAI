@@ -11,9 +11,10 @@
  * - Topics can be merged and facts moved between them (shared/memory-topics.ts). The monthly recap ("what I learned
  *   about you this month") is opt-in and shows only on the Memory page, never in a notification.
  */
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { mergeTopics, monthKey, monthlyRecap, moveFact, type FactRef } from "@kesher/shared";
+import { replaceFile } from "./replace-file.js";
 
 /** One remembered fact and where it came from. */
 export interface MemoryFact {
@@ -81,7 +82,7 @@ export class MemoryStore {
     this.writes = this.writes.then(async () => {
       const tmp = `${this.file}.tmp`;
       await writeFile(tmp, JSON.stringify(this.cache, null, 1));
-      await rename(tmp, this.file);
+      await replaceFile(tmp, this.file);
     });
     return this.writes;
   }

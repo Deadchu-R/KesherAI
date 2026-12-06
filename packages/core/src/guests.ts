@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { replaceFile } from "./replace-file.js";
 
 /**
  * Working together on one project (docs/COLLABORATION.md, approved by Roee 2026-11-18), stage 1: a one-time invite
@@ -83,7 +84,7 @@ export class GuestInvites {
     // Invites that ended over a week ago are dropped.
     const keep = list.filter((i) => Date.parse(i.expiresAt) > Date.now() - 7 * 86_400_000 || i.usedAt);
     await writeFile(tmp, JSON.stringify(keep, null, 1), { mode: 0o600 });
-    await rename(tmp, this.file);
+    await replaceFile(tmp, this.file);
   }
 
   /**

@@ -1,6 +1,7 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { raisedFloor } from "./parts-manifest.js";
+import { replaceFile } from "./replace-file.js";
 
 /**
  * The anti-rollback floor of "updates in parts": the highest manifest version this app ever accepted
@@ -43,6 +44,6 @@ export async function rememberPartsFloor(root: string, accepted: string): Promis
   await mkdir(dirname(file), { recursive: true });
   const tmp = `${file}.tmp`;
   await writeFile(tmp, JSON.stringify({ version: now }), { mode: 0o600 });
-  await rename(tmp, file);
+  await replaceFile(tmp, file);
   return now;
 }

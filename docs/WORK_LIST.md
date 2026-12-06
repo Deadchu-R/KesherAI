@@ -39,6 +39,7 @@ Longer-term plans are in [FUTURE_FEATURES.md](FUTURE_FEATURES.md); research in [
 
 ## E2E flakiness (28.11)
 - ✅ (28.11) e2e flakiness: the first answer is held by the fake model (`arm()`/`release()`) so the live line and the queue are seen on any machine, every element wait has a 3x ceiling (`T()`), the fixed 1.5 s sleeps wait on the page instead, and a 502 from `/api/hub/` (no internet) is a note, not a failure. Ran 3 times in a row.
+- ✅ (06.12) Windows CI test hardening after 0.6.579/0.6.581: `packages/core/src/test-util.ts` (`retry`, `rmRetry`, `waitFor`, `lf`) used by the changed tests instead of fixed sleeps and bare `rm`; 20 core state writers now swap files with the retrying `replaceFile` (the design-proposals EPERM on rename was a product race). New tests: use these helpers for temp folders and background waits.
 
 ## Night 29→30.11 plan (Roee 20:39; until 07:00)
 Rules for tonight (Roee): research ONLY through Gemini (KesherAI# chats + the research reader); a task whose research is

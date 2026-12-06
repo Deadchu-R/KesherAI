@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
+import { rmRetry } from "../../core/src/test-util.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { checkerFor, clearCodeIntelCache, CODE_INDEX_LIMITS, codeIntelCacheSize, codeMap, indexProject, problemsFrom, symbolsOf } from "./code-intel.js";
@@ -57,7 +58,7 @@ test("code map ranks the files others use, finds symbols and game assets", async
 });
 
 test("check_code holds only the changed C++ files to Unreal's rules in a project with its own checker", async () => {
-  const { mkdtemp, mkdir: md, writeFile: wf, rm } = await import("node:fs/promises");
+  const { mkdtemp, mkdir: md, writeFile: wf } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");
   const { join: j } = await import("node:path");
   const { execFileSync } = await import("node:child_process");
@@ -79,7 +80,7 @@ test("check_code holds only the changed C++ files to Unreal's rules in a project
     const after = await checkCodeTool.run({}, ctx);
     assert.match(after.output, /Unreal C\+\+ rules: 1 problem/);
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await rmRetry(dir);
   }
 });
 

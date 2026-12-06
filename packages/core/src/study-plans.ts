@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
 import type { PlanStep } from "@kesher/shared";
+import { replaceFile } from "./replace-file.js";
 
 /** Plans and checking the model's steps live in @kesher/shared (study-plan.ts), shared with the phone. */
 export { checkPlan, planPrompt, type PlanStep } from "@kesher/shared";
@@ -24,7 +25,7 @@ export class StudyPlans {
     await mkdir(dirname(this.file), { recursive: true });
     const tmp = `${this.file}.${randomUUID()}.tmp`;
     await writeFile(tmp, JSON.stringify(plans));
-    await rename(tmp, this.file);
+    await replaceFile(tmp, this.file);
   }
 
   /** Minutes already planned per day (open steps of other plans). */

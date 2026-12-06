@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runIn } from "./run-in.js";
+import { retry } from "./test-util.js";
 import { setWorktreesRoot, type Git } from "./session-worktrees.js";
 import { freeSlotStatus, WorktreePool, worktreePerfLine } from "./worktree-pool.js";
 
@@ -98,7 +99,7 @@ test("a slot whose .git link is gone is removed, never reset: the user's own che
   setWorktreesRoot(undefined);
   const wt = await pool.take(repo, "opencode", "t9", { branch: "ocgo/t9", base: "main" });
   assert.ok(wt && wt.path.startsWith(repo));
-  await rm(join(wt.path, ".git"), { force: true });
+  await retry(() => rm(join(wt.path, ".git"), { force: true })); // git may hold the link for a moment on Windows
   await writeFile(join(repo, "a.txt"), "the user's unsaved change\n");
   assert.equal(await pool.release(wt.path), true);
   assert.equal(await readFile(join(repo, "a.txt"), "utf8"), "the user's unsaved change\n");

@@ -1,6 +1,7 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { isQuotaError, quotaUntil } from "./inbox-runner.js";
+import { replaceFile } from "./replace-file.js";
 
 /**
  * The local model carries tasks while Claude cools down (WORK_LIST "Local model carries tasks during Claude's weekly
@@ -296,7 +297,7 @@ export class CooldownHandoff {
     await mkdir(dirname(this.d.file), { recursive: true });
     const tmp = `${this.d.file}.${process.pid}.tmp`;
     await writeFile(tmp, JSON.stringify(this.s, null, 2));
-    await rename(tmp, this.d.file);
+    await replaceFile(tmp, this.d.file);
   }
 
   /** Runs `fn` after everything before it (steps and signals never overlap). */

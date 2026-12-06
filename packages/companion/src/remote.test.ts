@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { mkdtempSync } from "node:fs";
 import { generateHubKeys, openEnvelope, sealMessage } from "../../shared/src/hub-crypto.js";
 import { makeCompanionCmd, type CompanionEnvelope } from "./companion-remote.js";
+import { waitFor } from "../../core/src/test-util.js";
 import { CompanionRemote, cleanHubAddress } from "./remote.js";
 
 const NOW = 1_800_000_000_000;
@@ -52,7 +53,8 @@ test("pair, then a sealed command runs once, is answered sealed, and a replay do
   const p = await r.pair();
   assert.equal(p.code, "ABC-123");
   assert.match(p.fingerprint, /^\d{3} \d{3}$/);
-  await new Promise((res) => setTimeout(res, 50));
+  // The pairing finishes in the background and is saved just after: polled, not a fixed sleep.
+  await waitFor(async () => r.status().linked && (await stat(file).then(() => true, () => false)));
   assert.equal(r.status().linked, true);
   assert.equal((await stat(file)).mode & 0o077 && process.platform !== "win32" ? "open" : "private", "private");
   r.stop();
@@ -82,7 +84,7 @@ test("a command from a key that is not the pinned phone's gets no answer and run
   const ran: string[] = [];
   const r = new CompanionRemote({ file: join(dir, "c.json"), defaultUrl: async () => "https://hub.example.workers.dev", fetch: f, now: () => NOW, run: async (n) => (ran.push(n), { ok: true, say: { he: "", en: "" } }) });
   await r.pair();
-  await new Promise((res) => setTimeout(res, 50));
+  await waitFor(() => r.status().linked); // the pairing finishes in the background; polled, not a fixed sleep
   r.stop();
   const forged = await sealMessage({ from: "phone1", to: "comp1", kind: "companion_cmd" }, makeCompanionCmd("companion-stop", "bad1", NOW), evil.privateKey, hub.companionKey);
   hub.queue.push(forged as unknown as CompanionEnvelope);
@@ -106,7 +108,7 @@ test("the state is saved before a command runs, and the rate limit survives a re
   } });
   const r = make();
   await r.pair();
-  await new Promise((res) => setTimeout(res, 50));
+  await waitFor(() => r.status().linked); // the pairing finishes in the background; polled, not a fixed sleep
   r.stop();
   const send = async (id: string) => hub.queue.push((await sealMessage({ from: "phone1", to: "comp1", kind: "companion_cmd" }, makeCompanionCmd("companion-restart", id, NOW), phone.privateKey, hub.companionKey)) as unknown as CompanionEnvelope);
   for (const id of ["a1", "a2", "a3", "a4", "a5", "a6"]) await send(id);

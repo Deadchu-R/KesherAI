@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp } from "node:fs/promises";
+import { rmRetry } from "./test-util.js";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { generateHubKeys, importPrivateJwk, openEnvelope, sealMessage, type InboxTaskView, type SealedEnvelope } from "@kesher/shared";
@@ -121,7 +122,7 @@ test("hub client: a connector query opens only from the hub, is refused while th
   });
   t.after(async () => {
     client.stop();
-    await rm(dir, { recursive: true, force: true });
+    await rmRetry(dir);
   });
   await client.pair();
   for (let i = 0; i < 100 && !client.status().connected; i++) await new Promise((r) => setTimeout(r, 50));

@@ -8,9 +8,10 @@
  * design intake saved (`tools/design/incoming/`, gemini-reader.ts `saveDesign`).
  */
 import { randomBytes } from "node:crypto";
-import { access, constants, lstat, mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { access, constants, lstat, mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join, normalize, resolve, sep } from "node:path";
+import { replaceFile } from "./replace-file.js";
 
 /** One design to write. */
 export interface PublishEntry {
@@ -81,7 +82,7 @@ function folderNameOf(id: string): string {
 async function writeAtomic(file: string, data: string | Buffer): Promise<void> {
   const tmp = `${file}.${randomBytes(4).toString("hex")}.tmp`;
   await writeFile(tmp, data);
-  await rename(tmp, file);
+  await replaceFile(tmp, file);
 }
 
 /** The `id` a folder's meta.json names, or undefined (no meta.json, or not ours). */

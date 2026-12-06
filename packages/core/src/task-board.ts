@@ -1,5 +1,6 @@
-import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { replaceFile } from "./replace-file.js";
 
 /**
  * The task board KesherAI's self-work agent and Claude share: one JSON file
@@ -260,7 +261,7 @@ export class TaskBoard {
       // Write then rename, so a reader never sees half a file.
       const tmp = `${this.file}.${process.pid}.tmp`;
       await writeFile(tmp, JSON.stringify(b, null, 2));
-      await rename(tmp, this.file);
+      await replaceFile(tmp, this.file);
       for (const cb of this.listeners) {
         try {
           cb();

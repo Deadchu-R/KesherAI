@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { PeopleChat, PersonMessage } from "./people-chats.js";
+import { replaceFile } from "./replace-file.js";
 
 /**
  * Chat reports, like What Brandon Thinks (RESEARCH_LOG "Chat reports"; Roee, 2026-11-17): a chat with people
@@ -552,7 +553,7 @@ export class ChatReports {
     // Windows refuses to replace a file while the page is reading it (EPERM / EBUSY): try again a few times.
     for (let i = 0; ; i++) {
       try {
-        await rename(tmp, join(this.folder(r.id), "report.json"));
+        await replaceFile(tmp, join(this.folder(r.id), "report.json"));
         break;
       } catch (e) {
         if (i >= 20 || !["EPERM", "EBUSY", "EACCES"].includes((e as NodeJS.ErrnoException).code ?? "")) throw e;

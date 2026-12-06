@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { runIn } from "./run-in.js";
+import { retry, rmRetry } from "./test-util.js";
 import { gitdirOf, isOwnWorktree, type GitText } from "./worktree-guard.js";
 
 const git: GitText = async (cwd, args) => {
@@ -35,21 +36,8 @@ test("isOwnWorktree: a real worktree of the repo passes", async () => {
   const { repo, wt } = await repoWithWorktree();
   assert.equal(await isOwnWorktree(wt, repo, git), true);
   assert.equal(await isOwnWorktree(wt, wt, git), true, "the repo may be given as any of its worktrees");
-  await rm(repo, { recursive: true, force: true });
+  await rmRetry(repo);
 });
-
-/** Windows can hold a file for a moment after git touched it (EPERM): try again a few times. */
-async function retry(f: () => Promise<unknown>): Promise<void> {
-  for (let i = 0; ; i++) {
-    try {
-      await f();
-      return;
-    } catch (e) {
-      if (i >= 8) throw e;
-      await new Promise((r) => setTimeout(r, 150));
-    }
-  }
-}
 
 test("isOwnWorktree: a lost .git link, the main checkout, another repo's worktree or a plain folder fail", async () => {
   const { repo, wt } = await repoWithWorktree();
@@ -61,6 +49,6 @@ test("isOwnWorktree: a lost .git link, the main checkout, another repo's worktre
   assert.equal(await isOwnWorktree(wt, repo, git), false, "a broken .git file");
   await retry(() => rm(join(wt, ".git"), { force: true }));
   assert.equal(await isOwnWorktree(wt, repo, git), false, "no .git: git would walk up to the user's checkout");
-  await rm(repo, { recursive: true, force: true });
-  await rm(other.repo, { recursive: true, force: true });
+  await rmRetry(repo);
+  await rmRetry(other.repo);
 });

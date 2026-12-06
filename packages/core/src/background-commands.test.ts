@@ -7,6 +7,7 @@ import { PassThrough } from "node:stream";
 import { test } from "node:test";
 import type { AgentTool } from "@kesher/agent";
 import type { ChildProcess } from "node:child_process";
+import { waitFor } from "./test-util.js";
 import { BackgroundCommands, duration, isLowMemory, LOW_MEMORY_NOTE, RUNNING_PER_CHAT, RUNNING_TOTAL, tailLines } from "./background-commands.js";
 
 /** A fake process: write to `out`, end it with `exit(code)`. */
@@ -108,7 +109,7 @@ test("an exit wakes the chat with the last 30 lines, once, and tells the phone",
   s.procs[0]!.stdout.write(Array.from({ length: 50 }, (_, i) => `line ${i}`).join("\n") + "\n");
   s.tick(134_000);
   s.procs[0]!.exit(2);
-  await flush();
+  await waitFor(() => s.sent.length > 0); // a fixed 30 ms was too short on a slow CI runner
   assert.equal(c.state, "exited");
   assert.equal(c.exit, 2);
   assert.equal(s.sent.length, 1);
@@ -140,8 +141,7 @@ test("deleting the chat kills its processes and removes its files", async () => 
   assert.equal(s.procs[1]!.killed, false);
   assert.equal(bg.list("c1").length, 0);
   assert.equal(bg.list("c2")[0]!.id, b.id);
-  await flush();
-  await assert.rejects(stat(a.file));
+  await waitFor(() => stat(a.file).then(() => false, () => true));
   assert.equal(s.sent.length, 0);
 });
 
