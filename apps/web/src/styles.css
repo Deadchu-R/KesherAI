@@ -5519,21 +5519,26 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .research-agent-working { border-inline-start: 3px solid var(--accent); }
 .research-agent-batch { gap: 2px 8px; border-top: 1px solid var(--border); padding-top: 4px; }
 .research-queue { list-style: none; margin: 0; padding: 0; gap: 6px; }
-.research-queue-item { gap: 6px; min-width: 0; overflow-wrap: anywhere; padding-block: 8px; }
+.research-queue-item { flex-wrap: wrap; gap: 6px; min-width: 0; overflow-wrap: anywhere; padding-block: 8px; }
 /* The title takes the row's remaining width (never squeezed to a sliver, which wrapped one letter per line on a phone):
-   it wraps by words, a long one is cut after 2 lines, and the chip and the buttons drop to the next line when they don't fit. */
-.research-queue-item .grow { flex: 1 1 140px; min-width: min(140px, 100%); overflow-wrap: break-word; word-break: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
-.research-queue-actions { gap: 2px; margin-inline-start: auto; }
+   it wraps by words, a long one is cut after 2 lines with an ellipsis, min-width: 0 lets it shrink instead of pushing
+   the buttons out of the card, and the chip and the buttons drop to the next line when they don't fit. */
+.research-queue-item .grow { flex: 1 1 140px; min-width: 0; overflow-wrap: break-word; word-break: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.research-queue-actions { gap: 2px; margin-inline-start: auto; min-width: 0; }
 .research-queue-meta { gap: 6px; flex-wrap: wrap; min-width: 0; }
-.research-queue-actions button { white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
+.research-queue-actions button { flex-shrink: 0; white-space: nowrap; display: inline-flex; align-items: center; gap: 4px; }
 /* A 390 px phone: the title line, a compact meta line (status + category, never wrapped letter by letter), then the
    buttons on their own wrapping line with 44 px targets. */
 @media (max-width: 600px) {
+  /* One line per row, as tall as its content: the title keeps its own height here (not the desktop flex-basis,
+     which left empty space), and the list ends with room so the bottom bubble never covers the last row. */
+  .research-queue { padding-bottom: 72px; }
   .research-queue-item { flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
+  .research-queue-item .grow { flex: 0 0 auto; }
   .research-queue-meta { flex-wrap: nowrap; overflow: hidden; }
   .research-queue-meta > * { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; min-width: 0; flex: 0 1 auto; }
   .research-queue-actions { flex-wrap: wrap; margin-inline-start: 0; gap: 6px; }
-  .research-queue-actions button { min-height: 44px; min-width: 44px; justify-content: center; }
+  .research-queue-actions button { min-height: 44px; min-width: 44px; flex: none; justify-content: center; }
   .research-deep-steps button, .research-design-row button, .research-design-row .button { min-height: 44px; }
 }
 /* "Move to deep / regular research": a 44 px target whose text wraps inside the card instead of escaping it. */
