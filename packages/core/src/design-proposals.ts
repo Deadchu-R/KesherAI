@@ -169,6 +169,8 @@ export function boardName(id: string, viewport: "desktop" | "phone"): string {
  */
 export class DesignProposals {
   private queue: Promise<void> = Promise.resolve();
+  /** Serializes every read-modify-write of a `proposal.json` (see `locked`). */
+  private metaLock: Promise<unknown> = Promise.resolve();
   private readonly now: () => number;
 
   /**
@@ -223,10 +225,12 @@ export class DesignProposals {
     }
     await writeAtomic(seenFile, JSON.stringify([...list, key].slice(-SEEN_KEEP)));
     // A redo of a design sent back with a note ("rev-<proposal>") puts the old one away: the new one waits for a decision.
-    const old = taskId?.startsWith(REVISION_PREFIX) ? await this.read(taskId.slice(REVISION_PREFIX.length)).catch(() => undefined) : undefined;
-    if (old && old.state === "changes") await this.save({ ...old, state: "closed", decidedAt: new Date(t).toISOString() });
     // The same screen for the same task again: the older ones are superseded, the new one is the one to decide on.
-    await this.resolveDuplicates();
+    await this.locked(async () => {
+      const old = taskId?.startsWith(REVISION_PREFIX) ? await this.read(taskId.slice(REVISION_PREFIX.length)).catch(() => undefined) : undefined;
+      if (old && old.state === "changes") await this.save({ ...old, state: "closed", decidedAt: new Date(t).toISOString() });
+      await this.resolveDuplicatesNow();
+    });
     for (const id of ids) void this.render(id);
     this.deps.notify?.("עיצוב חדש מ-Gemini · New Gemini design", `${d.title} (${ids.length})`);
     return ids;
@@ -246,7 +250,7 @@ export class DesignProposals {
       if (!meta) return;
       const html = lockedPage(await readFile(join(dir, "page.html"), "utf8"));
       if (!this.deps.shoot) {
-        await this.save({ ...meta, render: "no-browser" });
+        await this.patchRender(id, { render: "no-browser" });
         return;
       }
       try {
@@ -256,18 +260,46 @@ export class DesignProposals {
           await writeAtomic(join(dir, `${vp}.png`), png);
           sizes[vp] = pngSize(png);
         }
-        const rest: DesignProposal = { ...meta };
-        delete rest.renderError;
-        await this.save({ ...rest, render: "done", sizes });
+        const fresh = await this.patchRender(id, { render: "done", sizes }, ["renderError"]);
         // A design accepted before its pictures existed gets its boards now.
-        if (meta.state === "accepted") await this.writeCandidate({ ...rest, render: "done", sizes });
+        if (fresh?.state === "accepted") await this.writeCandidate(fresh);
       } catch (e) {
         const msg = (e as Error).message ?? String(e);
-        await this.save({ ...meta, render: msg === "no-browser" ? "no-browser" : "failed", ...(msg === "no-browser" ? {} : { renderError: msg.split("\n")[0]!.slice(0, 300) }) });
+        await this.patchRender(id, { render: msg === "no-browser" ? "no-browser" : "failed", ...(msg === "no-browser" ? {} : { renderError: msg.split("\n")[0]!.slice(0, 300) }) });
       }
     };
     this.queue = this.queue.then(run, run).catch(() => undefined);
     return this.queue;
+  }
+
+  /**
+   * Runs one read-modify-write of proposal files after all earlier ones. A render finishing in the background must never
+   * save a stale copy over a decision or a supersede that landed while it was working.
+   */
+  private locked<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.metaLock.then(fn, fn);
+    this.metaLock = run.catch(() => undefined);
+    return run;
+  }
+
+  /**
+   * Writes only the render fields onto the proposal as it is now (re-read under the lock), so state, notes and the
+   * duplicate marks are never overwritten by a render that began earlier.
+   *
+   * @param id - The proposal.
+   * @param patch - The render fields to set.
+   * @param drop - Fields to remove.
+   * @returns The saved proposal, or undefined when it is gone.
+   */
+  private patchRender(id: string, patch: Partial<DesignProposal>, drop: (keyof DesignProposal)[] = []): Promise<DesignProposal | undefined> {
+    return this.locked(async () => {
+      const cur = await this.read(id);
+      if (!cur) return undefined;
+      const next: DesignProposal = { ...cur, ...patch };
+      for (const k of drop) delete next[k];
+      await this.save(next);
+      return next;
+    });
   }
 
   /** Resolves when every queued render is done (tests, shutdown). */
@@ -317,7 +349,12 @@ export class DesignProposals {
    *
    * @returns The ids changed.
    */
-  async resolveDuplicates(): Promise<string[]> {
+  resolveDuplicates(): Promise<string[]> {
+    return this.locked(() => this.resolveDuplicatesNow());
+  }
+
+  /** `resolveDuplicates` for a caller already holding the lock. */
+  private async resolveDuplicatesNow(): Promise<string[]> {
     const all = await this.readAll();
     const byId = new Map(all.map((p) => [p.id, p] as const));
     const changed: string[] = [];
@@ -369,7 +406,12 @@ export class DesignProposals {
    * @returns The updated proposal.
    * @throws With statusCode 400/404 for a bad decision or an unknown id.
    */
-  async decide(id: string, state: ProposalState, o: { note?: string; task?: boolean; approved?: ApprovedChoice } = {}): Promise<DesignProposal> {
+  decide(id: string, state: ProposalState, o: { note?: string; task?: boolean; approved?: ApprovedChoice } = {}): Promise<DesignProposal> {
+    return this.locked(() => this.decideNow(id, state, o));
+  }
+
+  /** `decide` for a caller already holding the lock. */
+  private async decideNow(id: string, state: ProposalState, o: { note?: string; task?: boolean; approved?: ApprovedChoice }): Promise<DesignProposal> {
     const meta = await this.read(id);
     if (!meta) throw Object.assign(new Error("No such design."), { statusCode: 404 });
     if (!["new", "accepted", "rejected", "changes", "closed"].includes(state)) throw Object.assign(new Error("state must be accepted, rejected, changes, closed or new (mark published with /published)."), { statusCode: 400 });
@@ -422,7 +464,7 @@ export class DesignProposals {
     } else await this.removeCandidate(id);
     await this.save(next);
     // An accepted update no longer points at the design it replaced; a decided one is no longer an update.
-    await this.resolveDuplicates();
+    await this.resolveDuplicatesNow();
     return (await this.read(id)) ?? next;
   }
 

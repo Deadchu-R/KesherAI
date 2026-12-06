@@ -77,6 +77,34 @@ test("a new arrival after an approved design keeps the approved one and is marke
   }
 });
 
+test("a render finishing after a decision or a supersede never writes the old state back", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-gdup-"));
+  let t = Date.parse("2026-12-04T09:00:00Z");
+  let release!: () => void;
+  const gate = new Promise<void>((ok) => (release = ok));
+  const png = Buffer.alloc(32);
+  const store = new DesignProposals({ dir, now: () => (t += 60_000), defaultPublishDir: join(dir, "publish"), shoot: async () => (await gate, png) });
+  try {
+    const [a] = await store.add(sub());
+    await store.decide(a!, "accepted");
+    const [b] = await store.add(sub());
+    release();
+    await store.idle();
+    const m = await byId(store);
+    assert.equal(m.get(a!)!.state, "accepted");
+    assert.equal(m.get(a!)!.render, "done");
+    assert.equal(m.get(b!)!.updateOf, a);
+    const [c] = await store.add(sub());
+    await store.idle();
+    const m2 = await byId(store);
+    assert.equal(m2.get(b!)!.state, "superseded");
+    assert.equal(m2.get(b!)!.supersededBy, c);
+    assert.equal(m2.get(b!)!.render, "done");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("accepting while an approved one exists needs the choice: replace supersedes it, keep both keeps it", async () => {
   const r = await rig();
   try {
