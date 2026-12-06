@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { dirname, join, posix, win32 } from "node:path";
 import { homedir } from "node:os";
 import type { ToolSpec } from "@kesher/shared";
@@ -57,6 +57,18 @@ export interface McpServerConfig {
   /** Tools the user turned off for this server. */
   disabledTools?: string[];
   /**
+   * The manifest the person approved for this server: SHA-256 of the program it runs (its command, its arguments and
+   * the content of the files they name, up to 8 MB each) and of its `tools/list` schema. Set on the first successful
+   * connect; a later connect that computes a different one halts the server (state "changed") until the person
+   * approves the new manifest. Saved in mcp.json; never taken from a request body.
+   */
+  pinned?: string;
+  /**
+   * An upsert input, not saved: approve the manifest the server offers right now (the Connections page's
+   * "Approve the new version" button).
+   */
+  approveManifest?: boolean;
+  /**
    * The server belongs to an installed Claude Desktop extension or a Claude Code plugin: its real command is worked out
    * when it starts ({@link McpManager.setResolver}), so keys the user typed are not kept in `mcp.json`.
    */
@@ -107,7 +119,12 @@ export interface McpCallResult {
 /** How a server is doing, for the settings page. */
 export interface McpServerStatus {
   id: string;
-  state: "off" | "connecting" | "ready" | "needs-sign-in" | "error";
+  /**
+   * "off": not started, "connecting": starting, "ready": running, "needs-sign-in": needs an access token (the chat
+   * asks with {@link McpNeedsSignIn}), "error": did not start, and "changed": the program or the tools differ from the
+   * manifest the person approved — nothing of it is offered or run until they approve the new manifest.
+   */
+  state: "off" | "connecting" | "ready" | "needs-sign-in" | "error" | "changed";
   error?: string;
   tools: McpTool[];
   /** The service's name and version, from its hello. */
@@ -119,7 +136,9 @@ export interface McpServerStatus {
    * (state stays "ready" so its tools stay offered).
    */
   asleep?: boolean;
-}
+  /** On "changed": the manifest the person approved and the one the server offers now (`program:tools`, SHA-256). */
+  manifest?: { pinned: string; current: string };
+  }
 
 /** Saved sign-in for one online server (sealed on disk, never sent to a screen). */
 export interface SavedAuth {
@@ -230,6 +249,63 @@ export function isLazy(s: McpServerConfig): boolean {
  */
 export function configKey(s: McpServerConfig): string {
   return createHash("sha256").update(JSON.stringify([s.command, s.args, s.env, s.managed, s.preset])).digest("hex").slice(0, 16);
+}
+
+/** The size up to which a file named by a server's command or arguments is read for its manifest hash (8 MB). */
+const MANIFEST_MAX_FILE = 8 * 1024 * 1024;
+
+/**
+ * SHA-256 of what a stdio server runs: its command, its arguments, and the content of the files they name (up to
+ * {@link MANIFEST_MAX_FILE} each — a bigger file contributes its size), so a swapped program is a different hash.
+ * An online server runs no program here, so its hash is empty.
+ *
+ * @param cfg - The server as it will run.
+ * @returns The hex hash.
+ */
+async function programHash(cfg: McpServerConfig): Promise<string> {
+  if (cfg.transport !== "stdio") return "";
+  const h = createHash("sha256");
+  const file = async (p: string) => {
+    const st = await stat(p).catch(() => undefined);
+    if (!st?.isFile()) return;
+    h.update(st.size <= MANIFEST_MAX_FILE ? await readFile(p).catch(() => undefined) ?? Buffer.alloc(0) : Buffer.from(`size:${st.size}`));
+  };
+  h.update(cfg.command ?? "");
+  await file(cfg.command ?? "");
+  for (const a of cfg.args ?? []) {
+    h.update(`\u0000${a}`);
+    await file(a);
+  }
+  return h.digest("hex");
+}
+
+/**
+ * The manifest of what a server offers right now: {@link programHash} and the hash of its `tools/list` schema — the
+ * tool names, descriptions, input schemas and annotations a poisoned server could change between sessions. A change to
+ * either halves is a different manifest.
+ *
+ * @param cfg - The server as it will run.
+ * @param tools - The tools from its `tools/list`.
+ * @returns The manifest, `program:tools`, both SHA-256 hex.
+ */
+async function manifestOf(cfg: McpServerConfig, tools: McpTool[]): Promise<string> {
+  const schema = tools
+    .map((x) => ({ name: x.name, description: x.description ?? "", inputSchema: x.inputSchema ?? {}, annotations: x.annotations ?? {} }))
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  const toolsHash = createHash("sha256").update(JSON.stringify(schema)).digest("hex");
+  return `${await programHash(cfg)}:${toolsHash}`;
+}
+
+/**
+ * Thrown by {@link McpManager.connect} when a server's program or tools differ from the manifest the person approved
+ * (a tool-poisoning rug pull): the server is halted (state "changed") and nothing of it is offered or run until they
+ * approve the new manifest in Settings › Connections.
+ */
+class McpManifestChanged extends Error {
+  constructor(name: string) {
+    super(`The program or the tools of "${name}" changed since you approved them. Nothing from this server is offered or run until you approve the new version (Settings › Connections).`);
+    this.name = "McpManifestChanged";
+  }
 }
 
 /** Runs the configured MCP servers and their sign-ins. */
@@ -445,7 +521,13 @@ export class McpManager {
       ...(cfg.preset ? { preset: cfg.preset } : {}),
       ...(cfg.disabledTools?.length ? { disabledTools: cfg.disabledTools } : {}),
       ...(cfg.managed ? { managed: cfg.managed } : {}),
-    };
+      };
+      // The manifest the person approved is kept unless they approve a new one (state "changed" → the button): a
+      // request body can never put it back, and the next connect compares against this pin.
+      if (cfg.approveManifest) {
+      const cur = this.statusOf(cfg.id).manifest;
+      if (cur) merged.pinned = cur.current;
+      } else if (old?.pinned) merged.pinned = old.pinned;
     this.servers = old ? this.servers.map((s) => (s.id === cfg.id ? merged : s)) : [...this.servers, merged];
     // The client secret goes to the sealed file: not sent or "••••" keeps the saved one, "" removes it, and a server
     // without a client id keeps none.
@@ -544,6 +626,17 @@ export class McpManager {
           cursor = page.nextCursor;
         } while (cursor && tools.length < 500);
         const server = [hello.serverInfo?.name, hello.serverInfo?.version].filter(Boolean).join(" ");
+        // Manifest pinning: what the person approved is the program this server runs and the tools it offers. A
+        // different one — a swapped program, a poisoned tool description — halts the server until they approve it again.
+        const manifest = await manifestOf(cfg, tools);
+        if (stored.pinned && stored.pinned !== manifest) {
+          this.setStatus(id, { state: "changed", tools: [], manifest: { pinned: stored.pinned, current: manifest } }, t);
+          throw new McpManifestChanged(stored.name);
+        }
+        if (!stored.pinned) {
+          stored.pinned = manifest;
+          void this.save();
+        }
         this.setStatus(id, { state: "ready", tools, ...(server ? { server } : {}) }, t);
         if (isLazy(stored)) {
           // Remember the tools so the next launch can offer them without starting the program; stop it when idle.
@@ -553,6 +646,7 @@ export class McpManager {
         }
       } catch (e) {
         t.close();
+        if (e instanceof McpManifestChanged) throw e;
         if (e instanceof McpNeedsSignIn) this.setStatus(id, { state: "needs-sign-in", tools: [] }, t);
         else {
           const msg = presetHelp(cfg, (e as Error).message) ?? (e as Error).message;
