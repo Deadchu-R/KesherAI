@@ -57,5 +57,24 @@ export function applyGpuPreset(current: ModelLoadSettings, preset: GpuPreset): M
   return { ...current, ...(preset.settings.flash ? { flash: preset.settings.flash } : {}), ...(preset.settings.kv ? { kv: preset.settings.kv } : {}), ...(extra.length ? { extra } : {}) };
 }
 
+/** A field of the load-settings dialog that a preset can fill. */
+export type PresetField = "flash" | "kv" | "extra";
+
+/**
+ * The dialog fields a preset changed, so each one can carry a "from preset" mark until the user edits it.
+ * A field the preset left as it was (already the same value) gets no mark.
+ *
+ * @param before - The settings before the preset.
+ * @param after - The settings after `applyGpuPreset`.
+ * @returns The changed fields, in the dialog's order.
+ */
+export function presetChangedFields(before: ModelLoadSettings, after: ModelLoadSettings): PresetField[] {
+  const out: PresetField[] = [];
+  if (before.flash !== after.flash) out.push("flash");
+  if (before.kv !== after.kv) out.push("kv");
+  if ((before.extra ?? []).join("\u0000") !== (after.extra ?? []).join("\u0000")) out.push("extra");
+  return out;
+}
+
 /** The spellings of the arguments a preset sets. */
 const FLAG_SPELLINGS = [["-b", "--batch-size"], ["-ub", "--ubatch-size"], ["-t", "--threads"]];

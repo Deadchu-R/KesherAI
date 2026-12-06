@@ -162,6 +162,7 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 - Then send_later ~20 min to check `gh run list -b release` and /api/version → updates 2/3, 3/3.
 
 ## State (update on each move)
+- 06.12 night design audit (not released): ModelLoadSettings3090 marks built (`presetChangedFields`, ModelLoadSettings.tsx); board render on the PC still owed.
 - 06.12 server in its own process (not released, untried on Windows): Electron utilityProcess `server-host.ts` + supervisor + bridge (apps/desktop), `server.separateProcess` default on with automatic in-process fallback; web busy strip ServerBusy.tsx needs a design board; see WORK_LIST "white window".
 - 06.12 dispatcher in the chat (not released): `dispatcher_status` tool → `dispatcher` surface (pages/DispatcherSurface.tsx: on/off, order with reasons, "why?", its chat); design board needed. Lint fails on apps/web/public/boot-guard.js (commit 478c027, not this work).
 - 06.12 phone model P7 (not released): voice note in the phone's Voice tab, dictate → tidy on Gemini Nano or plain rules (`voiceNoteBlock` in local.html; shared phone-model.ts `voiceNotePrompt`/`readVoiceNote`/`basicTidy`); design board needed; untried on a phone.

@@ -4391,7 +4391,12 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 @media (max-width: 600px) { .load-settings-grid { grid-template-columns: 1fr; } }
 /* Nothing leaves the dialog at 390 px: grid cells and fields may shrink, long words and arguments wrap. */
 .load-settings-grid > *, .load-settings .stack, .load-settings input { min-width: 0; max-width: 100%; }
-.load-settings p, .load-settings .small, .load-settings strong { overflow-wrap: anywhere; }/* Tabs for the open pages (design TabsImageEditor). On a phone the row hides and the counter opens the cards. */
+.load-settings p, .load-settings .small, .load-settings strong { overflow-wrap: anywhere; }
+/* RTX 3090 preset (board ModelLoadSettings3090): the "from preset" mark beside each filled field; a full-width button on a phone. */
+.load-settings .preset-mark { display: inline-block; margin-inline-start: 6px; padding: 0 6px; border-radius: 999px; border: 1px solid var(--accent, currentColor); font-weight: 600; white-space: nowrap; }
+.load-settings .gpu-preset-filled { color: var(--text, inherit); }
+@media (max-width: 600px) { .load-settings .gpu-preset-row > button { flex: 1 1 100%; min-height: 44px; } }
+/* Tabs for the open pages (design TabsImageEditor). On a phone the row hides and the counter opens the cards. */
 /* Quiet pills, as Arc, Zed and Linear: no boxes, no rule under them; the open one is a soft fill (design TabsImageEditor). */
 .page-tabs { display: flex; align-items: center; gap: 4px; padding: 4px 10px; background: var(--bg); min-width: 0; height: 34px; box-sizing: border-box; }
 .page-tabs-row { display: flex; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }

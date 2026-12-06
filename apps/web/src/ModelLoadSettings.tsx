@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { applyGpuPreset, checkExtraArgs, rtx3090Preset, splitEngineArgs, type ModelLoadSettings, type SamplingValues } from "@kesher/shared";
+import { applyGpuPreset, checkExtraArgs, presetChangedFields, rtx3090Preset, splitEngineArgs, type ModelLoadSettings, type PresetField, type SamplingValues } from "@kesher/shared";
 import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
@@ -52,6 +52,9 @@ function LoadSettingsDialog({ path, name, onClose }: { path: string; name: strin
   const [moe, setMoe] = useState("");
   const [extra, setExtra] = useState("");
   const [busy, setBusy] = useState(false);
+  // Fields the RTX 3090 preset just filled; each keeps a "from preset" mark until the user changes it.
+  const [marks, setMarks] = useState<ReadonlySet<PresetField>>(new Set());
+  const unmark = (f: PresetField) => setMarks((m) => { if (!m.has(f)) return m; const n = new Set(m); n.delete(f); return n; });
   useEffect(() => {
     void api<{ settings: ModelLoadSettings; sampling?: SamplingInfo }>(`/api/models/load-settings?path=${encodeURIComponent(path)}`).then(
       ({ settings, sampling: sm }) => {
@@ -93,7 +96,9 @@ function LoadSettingsDialog({ path, name, onClose }: { path: string; name: strin
   // hyper-threading), and a phone over remote knows the computer's not at all, so there no thread count is set.
   const applyPreset = () => {
     const cores = isRemote() ? undefined : Math.floor((navigator.hardwareConcurrency || 0) / 2) || undefined;
-    const next = applyGpuPreset(current(), rtx3090Preset(cores));
+    const before = current();
+    const next = applyGpuPreset(before, rtx3090Preset(cores));
+    setMarks(new Set(presetChangedFields(before, next)));
     setS({ ...(s ?? {}), ...next });
     setExtra((next.extra ?? []).map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(" "));
   };
@@ -113,28 +118,34 @@ function LoadSettingsDialog({ path, name, onClose }: { path: string; name: strin
                 <input type="number" inputMode="numeric" min={512} step={1024} dir="ltr" placeholder={L("אוטומטי", "Auto")} value={ctx} onChange={(e) => setCtx(e.target.value)} />
               </label>
               <div className="stack">
-                <span className="small">{L("זיכרון ההקשר", "Context memory")}</span>
-                <Pills label={L("זיכרון ההקשר", "Context memory")} value={s.kv} onChange={(kv) => setS({ ...s, ...{ kv } })} options={[[undefined, L("אוטומטי", "Auto")], ["f16", L("16 ביט", "16-bit")], ["q8_0", L("8 ביט", "8-bit")], ["q4_0", L("4 ביט", "4-bit")]]} />
+                <span className="small">{L("זיכרון ההקשר", "Context memory")}{marks.has("kv") && <PresetMark />}</span>
+                <Pills label={L("זיכרון ההקשר", "Context memory")} value={s.kv} onChange={(kv) => (setS({ ...s, ...{ kv } }), unmark("kv"))} options={[[undefined, L("אוטומטי", "Auto")], ["f16", L("16 ביט", "16-bit")], ["q8_0", L("8 ביט", "8-bit")], ["q4_0", L("4 ביט", "4-bit")]]} />
               </div>
               <label className="stack">
                 <span className="small">{L("שכבות מומחים (MoE) על המעבד", "Expert (MoE) layers on the processor")}</span>
                 <input type="number" inputMode="numeric" min={0} dir="ltr" placeholder={L("אוטומטי", "Auto")} value={moe} onChange={(e) => setMoe(e.target.value)} />
               </label>
               <div className="stack">
-                <span className="small">Flash attention</span>
-                <Pills label="Flash attention" value={s.flash} onChange={(flash) => setS({ ...s, ...{ flash } })} options={[[undefined, L("אוטומטי", "Auto")], ["on", L("פועל", "On")], ["off", L("כבוי", "Off")]]} />
+                <span className="small">Flash attention{marks.has("flash") && <PresetMark />}</span>
+                <Pills label="Flash attention" value={s.flash} onChange={(flash) => (setS({ ...s, ...{ flash } }), unmark("flash"))} options={[[undefined, L("אוטומטי", "Auto")], ["on", L("פועל", "On")], ["off", L("כבוי", "Off")]]} />
               </div>
             </div>
             {/* A ready-made set for an RTX 3090: fills the fields above, saved only with the buttons below. */}
             <div className="stack" data-testid="gpu-preset">
-              <div className="row wrap">
+              <div className="row wrap gpu-preset-row">
                 <button type="button" disabled={busy} onClick={applyPreset}>{L("טען הגדרות RTX 3090", "Use RTX 3090 settings")}</button>
               </div>
               <span className="muted small" dir="auto">{L("הצעה, לא כפייה: Flash attention, זיכרון הקשר 8 ביט וקבוצות של 2048/512. אפשר לשנות לפני השמירה.", "A suggestion, never forced: flash attention, 8-bit context memory and batches of 2048/512. Change anything before saving.")}</span>
+              {marks.size > 0 && (
+                <span className="small gpu-preset-filled" role="status" dir="auto">
+                  {L("השדות המסומנים מולאו מההגדרה המוכנה ועוד לא נשמרו.", "The marked fields were filled from the preset and are not saved yet.")}
+                  {isRemote() && L(" מהטלפון לא נקבע מספר תהליכונים (-t): הטלפון לא יודע כמה ליבות יש למחשב.", " From the phone no thread count (-t) is set: the phone does not know the computer's cores.")}
+                </span>
+              )}
             </div>
             <label className="stack">
-              <span className="small">{L("ארגומנטים נוספים ל-llama.cpp", "More llama.cpp arguments")}</span>
-              <input dir="ltr" className="mono" placeholder="--temp 0.7 --top-k 20" value={extra} onChange={(e) => setExtra(e.target.value)} aria-invalid={!!extraWrong} />
+              <span className="small">{L("ארגומנטים נוספים ל-llama.cpp", "More llama.cpp arguments")}{marks.has("extra") && <PresetMark />}</span>
+              <input dir="ltr" className="mono" placeholder="--temp 0.7 --top-k 20" value={extra} onChange={(e) => (setExtra(e.target.value), unmark("extra"))} aria-invalid={!!extraWrong} />
               <span className={extraWrong ? "error small" : "muted small"} dir="auto">{extraWrong ? <>{L("יש כאן ארגומנט שלא מותר, או בלי ערך: ", "")}<span dir="ltr">{extraWrong}</span></> : L("רק הגדרות של טעינה ודגימה; קבצים, פורטים ומפתחות נדחים.", "Only load and sampling settings; files, ports and keys are refused.")}</span>
             </label>
             {/* Sampling: where it comes from (the vendor's preset, the user's own, or llama.cpp's defaults). The phone only reads it. */}
@@ -169,4 +180,9 @@ function LoadSettingsDialog({ path, name, onClose }: { path: string; name: strin
       </form>
     </div>
   );
+}
+
+/** The small "from preset" mark beside a field the RTX 3090 preset filled (icon + word, never colour alone). */
+function PresetMark() {
+  return <span className="preset-mark small">✓ {L("מההגדרה המוכנה", "from preset")}</span>;
 }
