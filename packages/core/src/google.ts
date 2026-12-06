@@ -98,6 +98,10 @@ export class GoogleDrive {
   private pending = new Map<string, { verifier: string; redirectUri: string; at: number; services: GoogleService[] }>();
   private access?: { token: string; expires: number };
   private fileIds = new Map<string, string>();
+  /** The refresh in progress (concurrent callers share it). */
+  private renewing?: Promise<string>;
+  /** A rotated refresh token that could not be written to the config yet. */
+  private unsaved = false;
 
   /**
    * @param config - The `google` section of the app config (mutated on sign-in).
@@ -241,7 +245,28 @@ export class GoogleDrive {
   private async token(): Promise<string> {
     if (this.access && Date.now() < this.access.expires) return this.access.token;
     if (!this.config.refreshToken) throw new Error("Not connected to Google Drive.");
-    const json = await this.tokenRequest({ grant_type: "refresh_token", refresh_token: this.config.refreshToken });
+    // One refresh at a time: with a rotating refresh token, two requests that both send the old one would make Google
+    // refuse the second (or end the grant), so callers that arrive meanwhile wait for the first answer.
+    return (this.renewing ??= this.renew().finally(() => (this.renewing = undefined)));
+  }
+
+  /**
+   * Gets a new access token with the refresh token. When Google sends a NEW refresh token (rotation) it replaces the
+   * old one at once and is saved before the access token is used (the config is written to a new file and renamed
+   * over the old one, so a crash leaves the old or the new, never a broken file). A refresh token is never logged or
+   * put in an error message; if the save fails the new token stays in memory (the old one may already be dead) and
+   * the save is tried again on the next refresh.
+   */
+  private async renew(): Promise<string> {
+    const used = this.config.refreshToken!;
+    const json = await this.tokenRequest({ grant_type: "refresh_token", refresh_token: used });
+    // Signed out (or signed in again) while Google was answering: that answer must not bring the old sign-in back.
+    if (this.config.refreshToken !== used) throw new Error("Not connected to Google Drive.");
+    if (json.refresh_token && json.refresh_token !== used) {
+      this.config.refreshToken = json.refresh_token;
+      this.unsaved = true;
+    }
+    if (this.unsaved) this.unsaved = !(await this.save().then(() => true, () => false));
     this.access = { token: json.access_token, expires: Date.now() + (json.expires_in - 60) * 1000 };
     return json.access_token;
   }

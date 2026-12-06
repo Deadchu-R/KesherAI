@@ -148,6 +148,54 @@ export function partMatches(part: ManifestPart, bytes: Uint8Array): boolean {
   return bytes.length === part.size && sha256Hex(bytes) === part.sha256;
 }
 
+/** What the updater knows about the running app (the input of {@link planPartsUpdate} and {@link vetManifest}). */
+export interface InstalledParts {
+  /** The running release version. */
+  version: string;
+  /** The desktop shell's version. */
+  shell: string;
+  /** The sha256 of each installed part (missing = unknown). */
+  hashes: Partial<Record<PartName, string>>;
+}
+
+/** The answer of {@link vetManifest}. */
+export type ManifestVerdict =
+  | { ok: true; manifest: PartsManifest; plan: PartsPlan }
+  | { ok: false; reason: "unverified" }
+  /** A genuine, signed manifest of a release older than the installed one (or than the highest ever accepted): a downgrade. */
+  | { ok: false; reason: "rollback"; version: string; floor: string };
+
+/**
+ * The anti-rollback gate for the parts updater: a signed manifest is old news for ever, and an attacker who can serve
+ * files (a hijacked release asset, a mirror) could otherwise replay an old but genuine manifest whose parts have known
+ * holes. The manifest must verify, and its version may not be older than the installed version nor than `floor`, the
+ * highest version this app ever accepted (kept by the updater, see parts-floor.ts, so it also holds after a rollback
+ * of the installer). The same version is not a rollback; it just plans nothing new.
+ *
+ * @param manifestJson - The text of `manifest.json` as downloaded.
+ * @param signatureBase64 - The detached signature, base64.
+ * @param publicKeyBase64 - The raw 32-byte Ed25519 public key built into the app.
+ * @param installed - What runs now.
+ * @param floor - The highest manifest version accepted before (absent: only the installed version counts).
+ */
+export function vetManifest(manifestJson: string, signatureBase64: string, publicKeyBase64: string, installed: InstalledParts, floor?: string): ManifestVerdict {
+  const manifest = verifyManifest(manifestJson, signatureBase64, publicKeyBase64);
+  if (!manifest) return { ok: false, reason: "unverified" };
+  const high = floor && VERSION.test(floor) && compareVersions(floor, installed.version) > 0 ? floor : installed.version;
+  if (compareVersions(manifest.version, high) < 0) return { ok: false, reason: "rollback", version: manifest.version, floor: high };
+  return { ok: true, manifest, plan: planPartsUpdate(manifest, installed) };
+}
+
+/**
+ * The floor to keep after a manifest was accepted: never lower than before, so it only ever rises.
+ *
+ * @param floor - The floor kept so far (absent: none).
+ * @param accepted - The version of the manifest just accepted.
+ */
+export function raisedFloor(floor: string | undefined, accepted: string): string {
+  return floor && VERSION.test(floor) && compareVersions(floor, accepted) > 0 ? floor : accepted;
+}
+
 /** What the updater should do with a manifest. */
 export interface PartsPlan {
   /** `parts`: download these; `installer`: the shell is too old, use the full installer; `none`: nothing newer. */
@@ -161,7 +209,7 @@ export interface PartsPlan {
  * @param m - A verified manifest.
  * @param installed - The running version, the shell version and the sha256 of each installed part (missing = unknown).
  */
-export function planPartsUpdate(m: PartsManifest, installed: { version: string; shell: string; hashes: Partial<Record<PartName, string>> }): PartsPlan {
+export function planPartsUpdate(m: PartsManifest, installed: InstalledParts): PartsPlan {
   if (compareVersions(m.version, installed.version) <= 0) return { action: "none", changed: [] };
   if (compareVersions(installed.shell, m.minShell) < 0) return { action: "installer", changed: [] };
   const changed = m.parts.filter((p) => installed.hashes[p.name] !== p.sha256);
