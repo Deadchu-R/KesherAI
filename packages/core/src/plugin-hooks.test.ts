@@ -94,6 +94,20 @@ test("SessionStart runs once before the first message, its output is context and
   assert.deepEqual(b, { context: "project notes" });
 });
 
+test("Notification and PreCompact hooks get their fields and can never refuse", async () => {
+  const seen: Array<Record<string, unknown>> = [];
+  const exec: HookExec = async (o) => (seen.push(JSON.parse(o.stdin)), result({ code: 2, stderr: "no" }));
+  const h = new HookRunner(() => [hook({ event: "Notification" }), hook({ event: "PreCompact" })], exec).forSession({ sessionId: "s" });
+  await h.notification!({ message: "needs permission", kind: "permission_prompt" });
+  await h.preCompact!("auto");
+  assert.equal(seen.length, 2);
+  assert.equal(seen[0]!.hook_event_name, "Notification");
+  assert.equal(seen[0]!.message, "needs permission");
+  assert.equal(seen[0]!.notification_type, "permission_prompt");
+  assert.equal(seen[1]!.hook_event_name, "PreCompact");
+  assert.equal(seen[1]!.trigger, "auto");
+});
+
 test("a hook gets the plugin's options in its environment", async () => {
   let env: Record<string, string> = {};
   const exec: HookExec = async (o) => ((env = o.env), result());

@@ -880,6 +880,10 @@ export const KesherConfigSchema = z.object({
     .object({
       /** Run the programs a plugin brings (MCP servers, hooks) in an OS sandbox where the computer has one (bwrap, sandbox-exec); a visible badge says when it cannot. */
       sandbox: z.boolean().default(true),
+      /** Re-read the marketplaces and update their plugins by a timer (off until the owner turns it on; a changed hook or server still asks for approval). */
+      autoUpdate: z.boolean().default(false),
+      /** Hours between two automatic passes (1 to 720). */
+      autoUpdateHours: z.number().int().min(1).max(720).default(24),
     })
     .prefault({}),
   /** Notifications when long work ends or KesherAI waits for an answer. */

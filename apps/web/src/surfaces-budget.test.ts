@@ -45,6 +45,7 @@ const BUDGET_KB: Record<string, number> = {
   "gemini-batch": 7, // 2026-12-05: measured 6.3 KB (GeminiBatch.tsx + gemini-batch.css + gemini-batch-pick, card + panel in one chunk); GeminiBatchLimit lives in its own file so Settings/research-reader do not pull this chunk
   "remote-control": 19, // 2026-12-05: card + panel + RemotePage and the live viewer (RemoteViewer.tsx + remote-view.ts) in one chunk; not measured yet (run `pnpm measure:surfaces` after a build and tighten); measured 15.7 KB 2026-12-05
   "plugin-sandbox": 4, // 2026-12-05: card + panel share PluginSandbox.tsx (badge, setting, network switch); not measured yet, set like companion; measured 2.8 KB 2026-12-05
+  "plugin-updates": 3, // 2026-12-06: card + panel share PluginUpdates.tsx (switch, interval, Check now); not measured yet
   companion: 5, // 2026-12-05 (later): measured 4.8 KB after the Companion chat + restored lines; 2026-12-05: card + panel share the Companion page (CompanionPage.tsx); not measured yet, set like provider-usage; measured 2.6 KB 2026-12-05
   "lead-status": 2, // 2026-12-04: lead chat card + live panel (LeadSurface.tsx + LeadLive.tsx + lead-live.ts); not measured yet, set like provider-usage; measured 0.9 KB 2026-12-05
 };

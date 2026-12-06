@@ -124,6 +124,8 @@ import { buildTravel, type PageRead } from "./travel/index.js";
 import { GeminiReader, readerTools } from "./gemini-reader.js";
 import { usageTools } from "./provider-usage-tool.js";
 import { pluginSandboxTools } from "./plugin-sandbox-tool.js";
+import { PluginAutoUpdater } from "./plugin-auto-update.js";
+import { pluginUpdateTools } from "./plugin-update-tool.js";
 import { SandboxRuntime } from "./sandbox-runtime.js";
 import { companionStatusTools } from "./companion-status-tool.js";
 import { remoteControlTools } from "./remote-control-tool.js";
@@ -296,6 +298,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // The programs of plugins (MCP servers, hooks) run in an OS sandbox where there is one (setting claudePlugins.sandbox).
   const pluginSandbox = new SandboxRuntime({ enabled: () => config.claudePlugins.sandbox !== false, env: { home: homedir(), dataRoot: paths.root } });
   claudePlugins.setSandbox(pluginSandbox);
+  // One in-process timer (hourly check, no scheduled task): updates marketplace plugins when claudePlugins.autoUpdate is on.
+  const pluginUpdater = new PluginAutoUpdater(claudePlugins, () => config.claudePlugins);
+  pluginUpdater.start();
   mcp.setSandbox((cfg, env) => claudePlugins.sandboxServer(cfg, env));
   const pluginHooks = new HookRunner(() => claudePlugins.hookCommands(), undefined, (h, cwd) => claudePlugins.sandboxHook(h, cwd));
   void claudePlugins.load().then(() => undefined, () => undefined);
@@ -697,7 +702,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     engine,
     library,
     projectFacts,
-    conversations: buildConversations({ freeCloud, taskBoard, registry, library, embedder: () => semantic?.embedder(), assets, plugins, config, paths, personas, skills, projectFacts, engine, browser, tor, faults, updater, guard, sd, notifier, telegram, downloads, computer, google, knowledge, whisper, mcp, unityCli, unrealBridge, gameCheckpoints, godot, comfy, coach, memory, canvases, chatTimers, background, travel, readerTools: () => (services.geminiReader ? readerTools(services.geminiReader) : []), usageTools: () => [...usageTools({ quotas: providerQuotas, failures: (days) => taskInbox.failures(days) }), ...geminiCodeTools({ view: () => taskInbox.chatCodeView() }), ...leadStatusTools({ tasks: () => taskInbox.list(), approvals: () => services.conversations.pendingApprovals().length }), ...companionStatusTools({ status: () => readCompanionStatus(paths.root) }), ...pluginSandboxTools({ plugins: () => claudePlugins.list(), status: () => pluginSandbox.status() }), ...remoteControlTools({ settings: () => ({ enabled: !!config.remoteDesktop.enabled, hasPin: !!config.remoteDesktop.pinHash }), monitors: () => services.displays?.list() ?? [] }), ...designPublishTools({ store: () => services.designProposals }), ...geminiBatchTools({ list: () => services.geminiBatches?.list() })], diskTools: () => diskTools({ index: (drive) => loadIndexFor(paths.root, drive, diskEnv()), extra: () => loadImportedSource(paths.root, diskEnv()), env: diskEnv(), growth: () => diskGrowth(paths.root), dupes: () => readFile(join(paths.root, "disk-dupes.json"), "utf8").then((t) => JSON.parse(t) as DupeResult, () => undefined) }), worker, persist, mainSlot: () => mainSlot, translator, ...(helperEngine ? { helperEngine } : {}), ...(options.renderPdf ? { renderPdf: options.renderPdf } : {}) }),
+    conversations: buildConversations({ freeCloud, taskBoard, registry, library, embedder: () => semantic?.embedder(), assets, plugins, config, paths, personas, skills, projectFacts, engine, browser, tor, faults, updater, guard, sd, notifier, telegram, downloads, computer, google, knowledge, whisper, mcp, unityCli, unrealBridge, gameCheckpoints, godot, comfy, coach, memory, canvases, chatTimers, background, travel, readerTools: () => (services.geminiReader ? readerTools(services.geminiReader) : []), usageTools: () => [...usageTools({ quotas: providerQuotas, failures: (days) => taskInbox.failures(days) }), ...geminiCodeTools({ view: () => taskInbox.chatCodeView() }), ...leadStatusTools({ tasks: () => taskInbox.list(), approvals: () => services.conversations.pendingApprovals().length }), ...companionStatusTools({ status: () => readCompanionStatus(paths.root) }), ...pluginSandboxTools({ plugins: () => claudePlugins.list(), status: () => pluginSandbox.status() }), ...pluginUpdateTools({ settings: () => config.claudePlugins, last: () => pluginUpdater.lastResult(), marketplaces: () => claudePlugins.marketplaces() }), ...remoteControlTools({ settings: () => ({ enabled: !!config.remoteDesktop.enabled, hasPin: !!config.remoteDesktop.pinHash }), monitors: () => services.displays?.list() ?? [] }), ...designPublishTools({ store: () => services.designProposals }), ...geminiBatchTools({ list: () => services.geminiBatches?.list() })], diskTools: () => diskTools({ index: (drive) => loadIndexFor(paths.root, drive, diskEnv()), extra: () => loadImportedSource(paths.root, diskEnv()), env: diskEnv(), growth: () => diskGrowth(paths.root), dupes: () => readFile(join(paths.root, "disk-dupes.json"), "utf8").then((t) => JSON.parse(t) as DupeResult, () => undefined) }), worker, persist, mainSlot: () => mainSlot, translator, ...(helperEngine ? { helperEngine } : {}), ...(options.renderPdf ? { renderPdf: options.renderPdf } : {}) }),
     coach,
     memory,
     computer,
@@ -705,6 +710,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     extensions,
     claudePlugins,
     pluginSandbox,
+    pluginUpdater,
     speeds,
     runtimes,
     github,

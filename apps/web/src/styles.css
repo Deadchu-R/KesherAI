@@ -2047,6 +2047,9 @@ body[style*="gradient"] .sidebar { background: color-mix(in srgb, var(--bg) 55%,
 .claude-import-row .grow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .claude-import-row .grow > .muted:not(.small) { flex-basis: 100%; }
 .claude-import-row .grow > span.muted.small { flex-basis: 100%; }
+/* A hook's command in "Hooks in Claude Code's settings" wraps inside its row at 390 px and 1280 px. */
+.claude-import-cmd { flex-basis: 100%; min-width: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.85em; }
+.claude-import-hooks, .claude-import-hooks li, .claude-import-hooks p { min-width: 0; overflow-wrap: anywhere; }
 .claude-adds { gap: 8px; }
 .claude-import-bar { position: sticky; bottom: 0; padding: 10px 0; background: var(--bg, inherit); flex-wrap: wrap; }
 @media (max-width: 480px) { .claude-import-bar button { flex: 1 1 100%; } .claude-adds, .claude-ext .dialog { width: 100%; } }
@@ -5785,6 +5788,10 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .sandbox-network { min-height: 36px; }
 .sandbox-body, .sandbox-panel .fl-body { min-width: 0; overflow-wrap: anywhere; }
 .sandbox-card .item-card-text strong, .sandbox-card .item-card-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Plugin updates (PluginUpdates.tsx): switch, interval and last pass wrap inside their box at 390 px and 1280 px. */
+.updates-body, .updates-panel .fl-body, .updates-setting span, .updates-last { min-width: 0; overflow-wrap: anywhere; }
+.updates-setting select { min-height: 44px; max-width: 100%; }
+.updates-card .item-card-text strong, .updates-card .item-card-text small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* The error card of a page or panel that failed (PageBoundary.tsx): the long error text wraps, never leaves the box. */
 .error-card { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }

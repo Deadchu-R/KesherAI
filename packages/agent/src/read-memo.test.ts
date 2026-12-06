@@ -140,6 +140,29 @@ test("plugin hooks: a UserPromptSubmit hook can refuse the message, and the mode
   assert.ok(session.events.some((e) => e.type === "note" && e.text === "Not allowed here."));
 });
 
+test("plugin hooks: PreCompact is told before /compact, and a failing hook never stops the summary", async () => {
+  const ws = await mkdtemp(join(tmpdir(), "kesher-memo-"));
+  const session = new AgentSession({ id: "s", modelId: "m", model: async () => ({ text: "a summary", toolCalls: [] }), mode: "auto", workspace: ws, tools: [...CODE_TOOLS], systemPrompt: "sys", contextTokens: 100_000 });
+  const told: string[] = [];
+  session.setHooks({ preCompact: async (t) => void told.push(t) });
+  for (const text of ["first", "second"]) {
+    await new Promise<void>((resolve) => {
+      const on = (e: AgentEvent) => e.type === "status" && e.status === "idle" && (session.off("event", on), resolve());
+      session.on("event", on);
+      session.send(text);
+    });
+  }
+  assert.equal((await session.compactNow()).summary, "a summary");
+  assert.deepEqual(told, ["manual"]);
+  session.setHooks({ preCompact: async () => Promise.reject(new Error("boom")) });
+  await new Promise<void>((resolve) => {
+    const on = (e: AgentEvent) => e.type === "status" && e.status === "idle" && (session.off("event", on), resolve());
+    session.on("event", on);
+    session.send("third");
+  });
+  assert.equal((await session.compactNow()).summary, "a summary");
+});
+
 test("proposedCommand finds a check the model said it would run but did not", () => {
   assert.equal(proposedCommand("Now I'll run the checks:\n```\npnpm -s typecheck && pnpm -s lint\n```"), "pnpm -s typecheck && pnpm -s lint");
   assert.equal(proposedCommand("Let me verify with `pnpm -s test`."), "pnpm -s test");

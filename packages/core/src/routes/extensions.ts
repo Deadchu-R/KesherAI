@@ -4,6 +4,8 @@ import { isLocalRequest } from "../auth.js";
 import { McpbError } from "../mcpb.js";
 import { PluginError } from "../claude-plugin-store.js";
 import { importFromClaude, scanClaude } from "../claude-import.js";
+import { importSettingsHooks, scanSettingsHooks } from "../claude-settings-hooks.js";
+import { join } from "node:path";
 
 /**
  * Claude Desktop extensions (`.mcpb`), Claude Code plugins with their marketplaces, and "Import from Claude". Everyone
@@ -87,6 +89,25 @@ export async function extensionRoutes(app: FastifyInstance, s: KesherServices): 
     s.config.claudePlugins.sandbox = req.body.on;
     await s.saveConfig();
     return { on: req.body.on, status: await s.pluginSandbox?.status() };
+  });
+
+  // Automatic updates of marketplace plugins: the setting and the last pass. Any device may look; only this computer changes it or runs a pass.
+  const autoState = () => ({ on: s.config.claudePlugins.autoUpdate, hours: s.config.claudePlugins.autoUpdateHours, last: s.pluginUpdater?.lastResult() ?? null });
+  app.get("/api/claude-plugins/auto-update", async () => autoState());
+  app.put<{ Body: { on?: boolean; hours?: number } }>("/api/claude-plugins/auto-update", async (req, reply) => {
+    if (refuse(req)) return reply.code(403).send({ error: localOnly });
+    const { on, hours } = req.body ?? {};
+    if (on !== undefined && typeof on !== "boolean") return reply.code(400).send({ error: "on: true or false." });
+    if (hours !== undefined && (typeof hours !== "number" || !Number.isInteger(hours) || hours < 1 || hours > 720)) return reply.code(400).send({ error: "hours: a whole number from 1 to 720." });
+    if (on !== undefined) s.config.claudePlugins.autoUpdate = on;
+    if (hours !== undefined) s.config.claudePlugins.autoUpdateHours = hours;
+    await s.saveConfig();
+    return autoState();
+  });
+  app.post("/api/claude-plugins/auto-update/run", async (req, reply) => {
+    if (refuse(req)) return reply.code(403).send({ error: localOnly });
+    const r = await s.pluginUpdater?.runNow();
+    return { ...autoState(), ran: !!r };
   });
 
   // Whether one plugin's programs may use the network (off until the user allows it).
@@ -175,5 +196,17 @@ export async function extensionRoutes(app: FastifyInstance, s: KesherServices): 
     if (refuse(req)) return reply.code(403).send({ error: localOnly });
     const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter((x): x is string => typeof x === "string") : [];
     return { results: await importFromClaude(importDeps(), ids) };
+  });
+
+  // The hooks in Claude Code's settings file: read only when the user presses the button on the import page (this computer only), saved only after they confirm the list.
+  const hooksDeps = () => ({ plugins: s.claudePlugins, workDir: join(s.paths.root, "tmp-import") });
+  app.get("/api/claude-import/hooks", async (req, reply) => {
+    if (refuse(req)) return reply.code(403).send({ error: localOnly });
+    return { hooks: await scanSettingsHooks(hooksDeps()) };
+  });
+  app.post<{ Body: { ids?: string[] } }>("/api/claude-import/hooks", async (req, reply) => {
+    if (refuse(req)) return reply.code(403).send({ error: localOnly });
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter((x): x is string => typeof x === "string") : [];
+    return { results: await importSettingsHooks(hooksDeps(), ids) };
   });
 }

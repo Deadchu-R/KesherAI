@@ -24,6 +24,99 @@ const STATUS: Record<Result["status"], [string, string, string]> = {
   not: ["✕ לא יובא", "✕ Not imported", "bad"],
 };
 
+interface HookRow { id: string; event: string; matcher?: string; preview: string; timeoutSec: number; supported: boolean; secret: boolean; have: boolean }
+
+/**
+ * The hooks in Claude Code's settings file. Nothing is read until the button is pressed; then each hook is shown with its
+ * (secret-masked) command, the user ticks, sees a summary and confirms before anything is saved. Imported hooks do not run
+ * until they are approved on Connections. Computer only: the phone never gets a command.
+ */
+function SettingsHooks() {
+  const [rows, setRows] = useState<HookRow[] | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [confirm, setConfirm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [results, setResults] = useState<Record<string, { status: "partly" | "not"; why: string }>>({});
+  const [error, setError] = useState("");
+  const look = async () => {
+    setBusy(true);
+    setError("");
+    setResults({});
+    try {
+      const r = await api<{ hooks: HookRow[] }>("/api/claude-import/hooks");
+      setRows(r.hooks);
+      setPicked(new Set(r.hooks.filter((h) => h.supported && !h.secret && !h.have).map((h) => h.id)));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const save = async () => {
+    setBusy(true);
+    try {
+      const r = await api<{ results: Array<{ id: string; status: "partly" | "not"; why: string }> }>("/api/claude-import/hooks", { method: "POST", body: { ids: [...picked] } });
+      setResults(Object.fromEntries(r.results.map((x) => [x.id, x])));
+      setConfirm(false);
+      await look().catch(() => undefined);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const chosen = (rows ?? []).filter((h) => picked.has(h.id));
+  return (
+    <section className="card stack claude-import-hooks">
+      <h2>{L("הוקים בהגדרות של Claude Code", "Hooks in Claude Code's settings")}</h2>
+      <p className="muted small" dir="auto">{L("הקובץ ‎~/.claude/settings.json נקרא רק כשלוחצים כאן, ולעולם לא נכתב. סודות שבתוך פקודה מוסתרים והפקודה לא מיובאת. הוקים מיובאים לא רצים עד שתאשרו אותם בחיבורים.", "The file ~/.claude/settings.json is read only when you press here, and never written. Secrets inside a command are hidden and that command is not imported. Imported hooks do not run until you approve them on Connections.")}</p>
+      <div className="row"><button type="button" disabled={busy} onClick={() => void look()}>{rows ? L("קריאה מחדש", "Read again") : L("הצגת ההוקים בהגדרות", "Show the hooks in the settings")}</button></div>
+      {rows && rows.length === 0 && <p className="muted">{L("לא נמצאו הוקים בקובץ ההגדרות.", "No hooks were found in the settings file.")}</p>}
+      {rows && rows.length > 0 && (
+        <ul className="list">
+          {rows.map((h) => {
+            const r = results[h.id];
+            return (
+              <li key={h.id} className="claude-import-row">
+                <label className="row mcp-found-item">
+                  <input type="checkbox" checked={picked.has(h.id)} disabled={busy || !h.supported || h.secret} onChange={(e) => { setConfirm(false); setPicked((p) => { const n = new Set(p); if (e.target.checked) n.add(h.id); else n.delete(h.id); return n; }); }} />
+                  <span className="grow">
+                    <strong dir="ltr">{h.event}{h.matcher ? ` · ${h.matcher}` : ""}</strong>
+                    {h.have && <span className="pill">{L("כבר ב-KesherAI", "Already in KesherAI")}</span>}
+                    {!h.supported && <span className="pill warn">{L("האירוע לא נתמך", "Event not supported")}</span>}
+                    {h.secret && <span className="pill warn">{L("יש סוד בפקודה: לא יובא", "Secret in the command: not imported")}</span>}
+                    <code className="claude-import-cmd" dir="ltr">{h.preview}</code>
+                    {r && <span className={`pill ${r.status === "partly" ? "warn" : "bad"}`}>{r.status === "partly" ? L("◐ נשמר, ממתין לאישור", "◐ Saved, waits for approval") : L("✕ לא יובא", "✕ Not imported")}</span>}
+                    {r?.why && <span className="muted small" dir="auto">{r.why}</span>}
+                  </span>
+                </label>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {confirm && (
+        <div className="stack" role="group" aria-label={L("אישור הייבוא", "Confirm the import")}>
+          <p dir="auto"><strong>{L(`לשמור ${chosen.length} הוקים כתוסף ״claude-settings-hooks״?`, `Save ${chosen.length} hooks as the plugin “claude-settings-hooks”?`)}</strong></p>
+          <ul className="small">{chosen.map((h) => <li key={h.id} dir="ltr">{h.event}{h.matcher ? ` · ${h.matcher}` : ""}</li>)}</ul>
+          <p className="muted small" dir="auto">{L("הם לא ירוצו עד שתאשרו את הפקודות המדויקות בעמוד החיבורים.", "They will not run until you approve these exact commands on Connections.")}</p>
+        </div>
+      )}
+      {error && <p className="error small" role="alert">{error}</p>}
+      {rows && rows.length > 0 && (
+        <div className="row claude-import-bar">
+          {!confirm
+            ? <button type="button" className="primary" disabled={!picked.size || busy} onClick={() => setConfirm(true)}>{L(`סקירה ושמירה (${picked.size})`, `Review and save (${picked.size})`)}</button>
+            : <>
+                <button type="button" className="primary" disabled={busy} onClick={() => void save()}>{busy ? L("שומר…", "Saving…") : L("אישור ושמירה", "Confirm and save")}</button>
+                <button type="button" disabled={busy} onClick={() => setConfirm(false)}>{L("ביטול", "Cancel")}</button>
+              </>}
+        </div>
+      )}
+    </section>
+  );
+}
+
 /**
  * "Import from Claude": one checklist of what Claude Desktop and Claude Code left on this PC (connectors, extensions,
  * plugins and marketplaces, skills, commands); tick what to bring, and each item gets a result with its reason. Nothing is
@@ -100,6 +193,7 @@ export function ClaudeImportPage() {
           </section>
         );
       })}
+      {!remote && <SettingsHooks />}
       {error && <p className="error small" role="alert">{error}</p>}
       {Object.keys(results).length > 0 && <p className="small" role="status">{L(`${counts.works ?? 0} עובדים · ${counts.partly ?? 0} חלקית · ${counts.not ?? 0} לא יובאו`, `${counts.works ?? 0} work · ${counts.partly ?? 0} partly · ${counts.not ?? 0} not imported`)}</p>}
       {!remote && (items?.length ?? 0) > 0 && (

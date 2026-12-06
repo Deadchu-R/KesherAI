@@ -1,7 +1,8 @@
 /**
  * Hooks from Claude Code plugins (`hooks/hooks.json`): shell commands that run when something happens in a chat.
  * Supported events: SessionStart (runs once, before the chat's first message; what it prints is context for the model, it cannot refuse), PreToolUse (may refuse a tool call), PostToolUse, UserPromptSubmit (may refuse a message or add
- * text for the model) and Stop. Each command gets the event as JSON on its standard input, a timeout, and
+ * text for the model), Stop, Notification (the agent waits for an approval; the plugin is only told) and PreCompact (the chat is about
+ * to be summarised; cannot refuse). Each command gets the event as JSON on its standard input, a timeout, and
  * `CLAUDE_PLUGIN_ROOT` (the plugin's folder) in its environment.
  *
  * Safety: a hook is a program the plugin's author chose, so it runs only after the user approved that plugin's exact
@@ -14,7 +15,7 @@ import type { SessionHooks } from "@kesher/agent";
 import { childEnv } from "./child-env.js";
 
 /** The events KesherAI runs. Others in a plugin are listed as not used. */
-export const HOOK_EVENTS = ["SessionStart", "PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop"] as const;
+export const HOOK_EVENTS = ["SessionStart", "PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop", "Notification", "PreCompact"] as const;
 /** One of {@link HOOK_EVENTS}. */
 export type HookEvent = (typeof HOOK_EVENTS)[number];
 
@@ -175,7 +176,7 @@ export class HookRunner {
         (): HookResult => ({ code: null, stdout: "", stderr: "", timedOut: false }),
       );
       const v = readVerdict(r, event);
-      if (v.block && event !== "SessionStart") return { block: `[${h.plugin}] ${v.block}` };
+      if (v.block && event !== "SessionStart" && event !== "Notification" && event !== "PreCompact") return { block: `[${h.plugin}] ${v.block}` };
       if (v.context) out.context = [out.context, v.context].filter(Boolean).join("\n");
     }
     return out;
@@ -206,6 +207,12 @@ export class HookRunner {
       },
       stop: async () => {
         await this.fire("Stop", undefined, { stop_hook_active: false }, base);
+      },
+      notification: async (n) => {
+        await this.fire("Notification", undefined, { message: n.message, notification_type: n.kind }, base);
+      },
+      preCompact: async (trigger) => {
+        await this.fire("PreCompact", undefined, { trigger, custom_instructions: "" }, base);
       },
     };
   }

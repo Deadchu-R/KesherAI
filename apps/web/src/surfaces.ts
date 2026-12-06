@@ -441,6 +441,15 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./PluginSandbox").then((m) => ({ default: m.SandboxPanel })),
     tools: ["plugin_sandbox_status"],
   }),
+  // Plugin updates (plugin_update_status): the timer that updates marketplace plugins; the card says what waits, the panel has the switch, the interval and Check now (PluginUpdates.tsx).
+  viewSurface({
+    id: "plugin-updates",
+    title: { he: "עדכוני תוספים", en: "Plugin updates" },
+    kinds: ["plugin-updates"],
+    card: () => import("./PluginUpdates").then((m) => ({ default: m.UpdatesCard })),
+    panel: () => import("./PluginUpdates").then((m) => ({ default: m.UpdatesPanel })),
+    tools: ["plugin_update_status"],
+  }),
   ...(Object.keys(EDITOR_SURFACE) as EditorId[]).map(editorSurface),
 ];
 

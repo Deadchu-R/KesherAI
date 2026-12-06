@@ -160,6 +160,10 @@ export interface SessionHooks {
   postTool?(call: { name: string; input: Record<string, unknown> }, result: { ok: boolean; output: string }): Promise<void>;
   /** The agent finished answering. */
   stop?(): Promise<void>;
+  /** The agent waits for the user (an approval card). Only tells the plugin; it cannot answer or refuse. */
+  notification?(n: { message: string; kind: "permission_prompt" }): Promise<void>;
+  /** The earlier part of the chat is about to be summarised (`auto` when the context is full, `manual` for "/compact"). It cannot refuse. */
+  preCompact?(trigger: "auto" | "manual"): Promise<void>;
 }
 
 /** How a session is set up. */
@@ -1572,6 +1576,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       // Summarise what is new since the last summary, together with that summary.
       const from = last && last.upTo < cut ? last.upTo : 0;
       const earlier = last && last.upTo < cut ? `Earlier summary:\n${last.summary}\n\nThen:\n` : "";
+      await this.hooks?.preCompact?.("auto").catch(() => undefined);
       try {
         const r = await this.model(
           { messages: [{ role: "system", content: SUMMARY_PROMPT }, { role: "user", content: earlier + transcript(msgs.slice(from, cut), Math.floor(budget * 0.8), this.untrustedUser) }], tools: [] },
@@ -1604,6 +1609,7 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
     const from = last ? last.upTo : 0;
     const earlier = last ? `Earlier summary:\n${last.summary}\n\nThen:\n` : "";
     const budget = this.contextTokens * this.charsPerToken;
+    await this.hooks?.preCompact?.("manual").catch(() => undefined);
     const r = await this.model(
       { messages: [{ role: "system", content: SUMMARY_PROMPT }, { role: "user", content: earlier + transcript(this.messages.slice(from, cut), Math.floor(budget * 0.8), this.untrustedUser) }], tools: [] },
       AbortSignal.timeout(300_000),
@@ -2539,6 +2545,8 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
         const folder = tool.risk === "exec" ? this.workspace : undefined;
         this.push({ type: "approval_request", requestId, callId: call.id, name: call.name, input: call.arguments, preview, reason: verdict.reason, ...(purpose ? { purpose } : {}), ...(folder ? { folder } : {}), ...(scope ? { scope } : {}), ...(noAlways ? { noAlways: true } : {}), ...(gate?.control ? { control: gate.control } : {}) });
         this.setStatus("waiting");
+        // Plugin "Notification" hook: tells the plugin the agent waits for the user (not awaited, it cannot answer).
+        void this.hooks?.notification?.({ message: `KesherAI needs your permission to use ${call.name}`, kind: "permission_prompt" }).catch(() => undefined);
       });
       // "Always" where the card offers none (a sensitive site, a helper without the setting) counts as once.
       const decision: ApprovalDecision = answered === "always" && noAlways ? "allow" : answered;

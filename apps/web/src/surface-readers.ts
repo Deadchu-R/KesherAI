@@ -25,6 +25,7 @@ import { usageFromResult } from "./provider-usage";
 import { gcodeFromResult } from "./gemini-code-page";
 import { companionFromResult } from "./companion-surface";
 import { sandboxFromResult } from "./plugin-sandbox-view";
+import { updatesFromResult } from "./plugin-updates-view";
 import { leadFromResult } from "./lead-surface";
 import { designPublishFromResult } from "./design-publish-surface";
 import { geminiBatchFromResult } from "./gemini-batch-surface";
@@ -98,6 +99,7 @@ export const READERS: Readonly<Record<string, SurfaceReader>> = {
   "lead-status": { fromResult: (tool, ok, _output, extra) => leadFromResult(tool, ok, extra) },
   companion: { fromResult: (tool, ok, _output, extra) => companionFromResult(tool, ok, extra) },
   "plugin-sandbox": { fromResult: (tool, ok, _output, extra) => sandboxFromResult(tool, ok, extra) },
+  "plugin-updates": { fromResult: (tool, ok, _output, extra) => updatesFromResult(tool, ok, extra) },
   "design-publish": { fromResult: (tool, ok, _output, extra) => designPublishFromResult(tool, ok, extra) },
   "gemini-batch": { fromResult: (tool, ok, _output, extra) => geminiBatchFromResult(tool, ok, extra) },
 };

@@ -3,6 +3,8 @@ import { api, isRemote, withToken } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { NetworkSwitch, SandboxBadge, SandboxSetting } from "./PluginSandbox";
+import { UpdatesSetting } from "./PluginUpdates";
+import type { AutoUpdateState } from "./plugin-updates-view";
 import type { PluginSandboxInfo } from "./plugin-sandbox-view";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -97,6 +99,7 @@ export function ClaudeExtensions() {
   const [drag, setDrag] = useState(false);
   const [source, setSource] = useState("");
   const [sbx, setSbx] = useState<{ on: boolean; status?: { active: boolean; tool?: string; reason?: string } } | null>(null);
+  const [upd, setUpd] = useState<AutoUpdateState | null>(null);
   const [market, setMarket] = useState("");
   const file = useRef<HTMLInputElement>(null);
 
@@ -104,6 +107,7 @@ export function ClaudeExtensions() {
     const [e, p] = await Promise.all([api<{ extensions: Ext[] }>("/api/extensions"), api<{ plugins: Plug[]; marketplaces: Market[] }>("/api/claude-plugins")]).catch(() => [undefined, undefined] as const);
     if (e) setExts(e.extensions);
     void api<{ on: boolean; status?: { active: boolean; tool?: string; reason?: string } }>("/api/claude-plugins/sandbox").then(setSbx, () => undefined);
+    void api<AutoUpdateState>("/api/claude-plugins/auto-update").then(setUpd, () => undefined);
     if (p) {
       setPlugins(p.plugins);
       setMarkets(p.marketplaces);
@@ -182,6 +186,7 @@ export function ClaudeExtensions() {
 
       <h3>{L("תוספים של Claude Code", "Claude Code plugins")}</h3>
       <SandboxSetting state={sbx} onChange={() => void load()} />
+      <UpdatesSetting state={upd} onChange={() => void load()} />
       {plugins.length === 0 && <p className="muted small">{L("עוד לא הותקנו תוספים.", "No plugins installed yet.")}</p>}
       {plugins.map((p) => (
         <div key={p.name} className="mcp-row">

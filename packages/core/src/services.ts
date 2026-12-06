@@ -150,6 +150,8 @@ export interface KesherServices {
   claudePlugins: import("./claude-plugin-store.js").ClaudePluginStore;
   /** The OS sandbox for plugin programs (its status is on the plugin cards). */
   pluginSandbox?: import("./sandbox-runtime.js").SandboxRuntime;
+  /** The timer that updates marketplace plugins (setting `claudePlugins.autoUpdate`). */
+  pluginUpdater?: import("./plugin-auto-update.js").PluginAutoUpdater;
   /** Node.js and uv for MCP servers, installed by KesherAI on request. */
   runtimes: Runtimes;
   /** Measured writing speed per model on this computer. */
