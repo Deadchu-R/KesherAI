@@ -95,7 +95,7 @@ export function dispatcherText(s: Partial<InboxSettings>): string {
  * The tools.
  *
  * @param d - Where the state comes from.
- * @returns `app_update_status`, `autonomy_status`, `stale_move_status` and `dispatcher_status` (all read only).
+ * @returns `app_update_status`, `autonomy_status`, `stale_move_status` and `dispatcher_status` and `logs_status` (all read only).
  */
 export function statusSurfaceTools(d: StatusSurfaceDeps): AgentTool[] {
   const now = () => (d.now ?? Date.now)();
@@ -131,6 +131,14 @@ export function statusSurfaceTools(d: StatusSurfaceDeps): AgentTool[] {
       async run() {
         const at = now();
         return { output: dispatcherText(d.inbox()), surface: { kind: "dispatcher", data: { at } } };
+      },
+    },
+    {
+      risk: "read",
+      spec: { name: "logs_status", description: "Shows the Logs page: the ignored log patterns that are surging again and the most frequent patterns of a log. The card has Keep ignoring, Stop ignoring and Show lines.", inputSchema: { type: "object", properties: {} } },
+      async run() {
+        const at = now();
+        return { output: "The logs card is open: ignored-but-surging patterns first, then the top patterns of the log.", surface: { kind: "logs", data: { at } } };
       },
     },
   ];

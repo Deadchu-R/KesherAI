@@ -14,7 +14,7 @@ test("each tool's result opens only its own surface", () => {
   assert.equal(statusFromResult("stale-move", "stale_move_status", true, { surface: { kind: "stale-move", data: { at: 1.4 } } })?.id, "stale-move-1");
   assert.equal(statusFromResult("dispatcher", "dispatcher_status", true, { surface: { kind: "dispatcher", data: { at: 9 } } })?.title, "Task dispatcher");
   assert.equal(statusFromResult("dispatcher", "stale_move_status", true, { surface: { kind: "dispatcher", data: { at: 9 } } }), undefined);
-  for (const [id, tool] of [["app-updates", "app_update_status"], ["autonomy", "autonomy_status"], ["stale-move", "stale_move_status"], ["dispatcher", "dispatcher_status"]]) {
+  for (const [id, tool] of [["app-updates", "app_update_status"], ["autonomy", "autonomy_status"], ["stale-move", "stale_move_status"], ["dispatcher", "dispatcher_status"], ["logs", "logs_status"]]) {
     const s = BUILT_IN.find((x) => x.id === id)!;
     assert.deepEqual([s.kinds, s.tools, s.phone, typeof s.card], [[id], [tool], "view+ask", "function"]);
   }

@@ -507,6 +507,15 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./pages/DispatcherSurface").then((m) => ({ default: m.DispatcherPanel })),
     tools: ["dispatcher_status"],
   }),
+  // The Logs page (logs_status): ignored-but-surging patterns and the top patterns of a log, with Keep ignoring / Stop ignoring / Show lines (pages/LogsSurface.tsx).
+  viewSurface({
+    id: "logs",
+    title: { he: "יומנים", en: "Logs" },
+    kinds: ["logs"],
+    card: () => import("./pages/LogsSurface").then((m) => ({ default: m.LogsCard })),
+    panel: () => import("./pages/LogsSurface").then((m) => ({ default: m.LogsPanel })),
+    tools: ["logs_status"],
+  }),
   ...(Object.keys(EDITOR_SURFACE) as EditorId[]).map(editorSurface),
 ];
 

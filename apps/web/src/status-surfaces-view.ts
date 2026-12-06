@@ -14,13 +14,14 @@ export const STATUS_TOOL_KIND = {
   autonomy_status: "autonomy",
   stale_move_status: "stale-move",
   dispatcher_status: "dispatcher",
+  logs_status: "logs",
 } as const;
 
 /** One of the three surfaces' data kinds (also its surface id). */
 export type StatusKind = (typeof STATUS_TOOL_KIND)[keyof typeof STATUS_TOOL_KIND];
 
 /** The English titles of the items (the cards show the owner's language themselves). */
-const TITLE: Record<StatusKind, string> = { "app-updates": "Updates", autonomy: "Code autonomy", "stale-move": "Tasks waiting too long", dispatcher: "Task dispatcher" };
+const TITLE: Record<StatusKind, string> = { "app-updates": "Updates", autonomy: "Code autonomy", "stale-move": "Tasks waiting too long", dispatcher: "Task dispatcher", logs: "Logs" };
 
 /**
  * The waiting tasks the dispatcher has placed, in its order (rank 1 first), at most `max` of them.

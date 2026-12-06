@@ -1,0 +1,10 @@
+/* The Logs page as a chat surface (LogsSurface.tsx). Nothing escapes its box at 390 and 1280 px. */
+.logs-surface-list { margin: 0; padding: 0; list-style: none; gap: 8px; }
+.logs-surface-item { gap: 4px; min-width: 0; }
+.logs-surface-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; min-width: 0; }
+.logs-surface-text { min-width: 0; overflow-wrap: anywhere; }
+.logs-surface-text code { white-space: pre-wrap; overflow-wrap: anywhere; }
+.logs-surface-trend { vertical-align: middle; margin-inline-start: 6px; }
+.logs-surface-actions { gap: 6px; }
+.logs-surface-actions button, .logs-surface-panel select { min-height: 44px; }
+.logs-surface-lines { margin: 0; max-width: 100%; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }

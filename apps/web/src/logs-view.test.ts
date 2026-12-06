@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ago, fileRefs, linkedSource, logQuery, mergedQuery, matchesIncludeExclude, patternFromLine, sizeText, surgeText, surgingFirst, trendPath } from "./logs-view";
+import { ago, defaultLogSource, ignoredSurging, topPatterns, fileRefs, linkedSource, logQuery, mergedQuery, matchesIncludeExclude, patternFromLine, sizeText, surgeText, surgingFirst, trendPath } from "./logs-view";
 
 test("surgingFirst: ignored-but-surging patterns on top by rate, the rest in their order", () => {
   const list = [{ id: "a" }, { id: "b", surging: true, surgeRatio: 3.2 }, { id: "c" }, { id: "d", surging: true, surgeRatio: 7 }];
@@ -78,4 +78,21 @@ test("mergedQuery: the sources joined, the same filters as one log, at most five
   assert.equal(q.get("q"), "boom");
   assert.equal(q.get("levels"), "error");
   assert.equal(q.get("limit"), "300");
+});
+
+test("ignoredSurging keeps only ignored patterns that surge, fastest first", () => {
+  const list = [{ id: "a", label: "ignore" as const }, { id: "b", label: "ignore" as const, surging: true, surgeRatio: 3 }, { id: "c", surging: true, surgeRatio: 9 }, { id: "d", label: "ignore" as const, surging: true, surgeRatio: 5 }];
+  assert.deepEqual(ignoredSurging(list).map((p) => p.id), ["d", "b"]);
+});
+
+test("topPatterns skips ignored ones, orders by count and caps the list", () => {
+  const list = [{ id: "a", count: 2 }, { id: "b", count: 9, label: "ignore" as const }, { id: "c", count: 7 }, { id: "d", count: 4 }];
+  assert.deepEqual(topPatterns(list, 2).map((p) => p.id), ["c", "d"]);
+  assert.deepEqual(topPatterns(list, 0), []);
+});
+
+test("defaultLogSource prefers KesherAI's own log, then the first, then nothing", () => {
+  assert.equal(defaultLogSource([{ id: "u", group: "unreal" }, { id: "k", group: "kesher" }]), "k");
+  assert.equal(defaultLogSource([{ id: "u", group: "unreal" }]), "u");
+  assert.equal(defaultLogSource([]), "");
 });

@@ -248,3 +248,44 @@ export function fileRefs(msg: string): MessagePart[] {
   if (at < msg.length) parts.push({ text: msg.slice(at) });
   return parts.length ? parts : [{ text: msg }];
 }
+
+/** The part of a log pattern (GET /api/logs/patterns) the in-chat logs card reads. */
+export interface LogPatternLite {
+  id: string;
+  template: string;
+  level: LogLevel;
+  count: number;
+  label?: "bug" | "known" | "ignore";
+  surging?: boolean;
+  surgeRatio?: number;
+  trend: number[];
+}
+
+/**
+ * The patterns the owner ignored that are surging again, the fastest climb first.
+ *
+ * @param list - The patterns as the server sent them.
+ */
+export function ignoredSurging<T extends Pick<LogPatternLite, "label" | "surging" | "surgeRatio">>(list: readonly T[]): T[] {
+  return surgingFirst(list.filter((p) => p.surging && p.label === "ignore")).filter((p) => p.surging);
+}
+
+/**
+ * The most frequent patterns that are not ignored (the ones that still need a look), at most `max`, by count.
+ *
+ * @param list - The patterns as the server sent them.
+ * @param max - How many to keep.
+ */
+export function topPatterns<T extends Pick<LogPatternLite, "label" | "count">>(list: readonly T[], max: number): T[] {
+  return list.filter((p) => p.label !== "ignore").sort((a, b) => b.count - a.count).slice(0, Math.max(0, max));
+}
+
+/**
+ * The source the in-chat card opens on: KesherAI's own log, else the first source.
+ *
+ * @param sources - The sources from GET /api/logs/sources.
+ * @returns Its id, or "" when there are none.
+ */
+export function defaultLogSource(sources: ReadonlyArray<{ id: string; group: string }>): string {
+  return (sources.find((s) => s.group === "kesher") ?? sources[0])?.id ?? "";
+}
