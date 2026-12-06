@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -62,7 +62,7 @@ test("a released slot is reused for the next task: new branch at base, changes g
   assert.equal(second?.path, first.path, "the same folder");
   assert.equal((await git(second.path, ["rev-parse", "HEAD"])).trim(), base);
   assert.equal((await git(second.path, ["branch", "--show-current"])).trim(), "ocgo/t2");
-  assert.equal(await readFile(join(second.path, "a.txt"), "utf8"), "a\n");
+  assert.equal((await readFile(join(second.path, "a.txt"), "utf8")).replace(/\r\n/g, "\n"), "a\n");
   assert.equal(existsSync(join(second.path, "b.txt")) || existsSync(join(second.path, "scratch.txt")) || existsSync(join(second.path, "dist")), false);
   assert.equal(existsSync(join(second.path, "node_modules", ".kesher-lock")), true, "packages stay");
   assert.deepEqual(lines.map((l) => l.replace(/ms=\d+/, "ms=N")), ["[perf] worktree add ms=N lane=opencode", "[perf] worktree reset ms=N lane=opencode", "[perf] worktree reuse ms=N lane=opencode"]);
@@ -90,4 +90,18 @@ test("kept work is never reused; a busy pool or an existing branch falls back to
   // A folder that is not a slot is the caller's to remove; a bad lane never makes a folder.
   assert.equal(await pool.release(join(repo, "elsewhere")), false);
   assert.equal(await pool.take(repo, "Bad Lane", "t7", { branch: "x/t7", base: "main" }), undefined);
+});
+
+test("a slot whose .git link is gone is removed, never reset: the user's own checkout keeps its changes", async () => {
+  const { repo, pool } = await setup();
+  // Slots inside the repo (the default without a worktrees folder): git in a broken slot would reach the repo itself.
+  setWorktreesRoot(undefined);
+  const wt = await pool.take(repo, "opencode", "t9", { branch: "ocgo/t9", base: "main" });
+  assert.ok(wt && wt.path.startsWith(repo));
+  await rm(join(wt.path, ".git"), { force: true });
+  await writeFile(join(repo, "a.txt"), "the user's unsaved change\n");
+  assert.equal(await pool.release(wt.path), true);
+  assert.equal(await readFile(join(repo, "a.txt"), "utf8"), "the user's unsaved change\n");
+  assert.equal((await git(repo, ["rev-parse", "--abbrev-ref", "HEAD"])).trim(), "main", "the user's branch stays checked out");
+  assert.equal(existsSync(`${wt.path}.free`), false, "not offered for reuse");
 });

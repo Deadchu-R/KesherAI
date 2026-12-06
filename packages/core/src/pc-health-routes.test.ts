@@ -44,7 +44,7 @@ for (const damage of [false, true]) {
       const main = await get("/api/pc-health");
       assert.equal(main.code, 200);
       const disk = (main.body as { disk: { freeHistory: unknown[]; scanning: boolean } }).disk;
-      assert.deepEqual(disk.freeHistory, []);
+      assert.ok(disk.freeHistory.length <= 1, "first run: at most the sample taken at start");
       const posts: Array<[string, object]> = [["/api/pc-health/disk/win-task", { id: "dism-cleanup" }], ["/api/pc-health/disk/vhdx/compact", { path: "x" }], ["/api/pc-health/disk/trash/free", {}], ["/api/pc-health/disk/undo", {}], ["/api/pc-health/disk/fix", { ids: ["a"] }], ["/api/pc-health/disk/explain", { path: "/x" }]];
       for (const [u, b] of posts) assert.ok((await post(u, b)) < 500, u);
     });
