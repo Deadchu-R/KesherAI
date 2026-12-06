@@ -450,6 +450,18 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./PluginUpdates").then((m) => ({ default: m.UpdatesPanel })),
     tools: ["plugin_update_status"],
   }),
+  // What reaches the phone (notify_categories_status): a switch per notification category, in the card itself; the
+  // phone changes it too, so "edit" (PhoneCategories.tsx).
+  {
+    id: "notify-categories",
+    title: { he: "מה מגיע לטלפון", en: "What reaches the phone" },
+    kinds: ["notify-categories"],
+    card: () => import("./PhoneCategories").then((m) => ({ default: m.PhoneCategoriesCard })),
+    panel: () => import("./PhoneCategories").then((m) => ({ default: m.PhoneCategoriesPanel })),
+    tools: ["notify_categories_status"],
+    phone: "edit",
+    versions: "none",
+  },
   // The Updates page (app_update_status): installed version, the wait for a free moment, the last rollback (AppUpdatesSurface.tsx).
   viewSurface({
     id: "app-updates",
