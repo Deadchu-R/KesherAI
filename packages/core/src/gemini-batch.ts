@@ -135,6 +135,22 @@ export class GeminiBatches {
   /** @param d - The sources, the privacy scan and where the asked marks are kept. */
   constructor(private readonly d: GeminiBatchDeps) {}
 
+  /** The tail of the read-change-write chain: every change of the saved marks waits for the one before it. */
+  private writes: Promise<unknown> = Promise.resolve();
+
+  /**
+   * Runs one read-change-write of the saved state after the previous one has finished. Without it two Gemini chats
+   * claiming at the same moment both read the same marks, both get the item accepted and the last save wins.
+   *
+   * @param fn - The change (loads, changes, saves).
+   * @returns What `fn` returns.
+   */
+  private serial<T>(fn: () => Promise<T>): Promise<T> {
+    const run = this.writes.then(fn, fn);
+    this.writes = run.catch(() => undefined);
+    return run;
+  }
+
   /** The last read of the slow sources (shared by callers while it is fresh or still being read). */
   private snap?: { at: number; p: Promise<Sources> };
 
@@ -251,11 +267,13 @@ export class GeminiBatches {
    * @param patch - `maxInFlight` and / or `perCopy`; checked and clamped.
    * @returns The new limits.
    */
-  async setLimits(patch: unknown): Promise<GeminiBatchLimits> {
-    const st = await this.d.load();
-    const limits = cleanBatchLimits(patch, savedLimits(st));
-    await this.d.save({ ...st, limits, limitsVersion: 2 });
-    return limits;
+  setLimits(patch: unknown): Promise<GeminiBatchLimits> {
+    return this.serial(async () => {
+      const st = await this.d.load();
+      const limits = cleanBatchLimits(patch, savedLimits(st));
+      await this.d.save({ ...st, limits, limitsVersion: 2 });
+      return limits;
+    });
   }
 
   /** @returns The list: waiting items first, then those in progress at Gemini, with their kind, category, send time and whether they are held back. */
@@ -327,36 +345,38 @@ export class GeminiBatches {
    * @param action - The new state.
    * @returns How many items changed.
    */
-  async setState(keys: readonly string[], action: GeminiBatchAction): Promise<number> {
-    const good = [...new Set(keys)].filter((k) => /^(?:design|research|deep|code):/.test(k) && BATCH_ID.test(k.split(":")[1] ?? ""));
-    const [{ entries, src }, st] = await Promise.all([this.entries(), this.d.load()]);
-    const byKey = new Map(entries.map((e) => [batchKey(e.item.kind, e.item.id), e] as const));
-    const at = new Date((this.d.now ?? Date.now)()).toISOString();
-    // Only settled marks are dropped (answer seen, or too old), so the file never grows and a sent item keeps its slot.
-    const { settled } = await this.away(new Set(byKey.keys()), src, st.marks);
-    const marks: GeminiBatchSaved["marks"] = {};
-    for (const [k, v] of Object.entries(st.marks)) if (!settled.has(k)) marks[k] = v;
-    // An item is known when its source offers it, or it is still in flight from an earlier copy.
-    const mine = good.filter((k) => byKey.has(k) || k in marks);
-    const research = mine.filter((k) => k.startsWith("research:") || k.startsWith("deep:")).map((k) => Number(k.split(":")[1])).filter(Number.isInteger);
-    for (const k of mine) {
-      const e = byKey.get(k);
-      if (action === "waiting") delete marks[k];
-      else if (action === "done") marks[k] = { ...marks[k], at: marks[k]?.at ?? at, done: true };
-      // The title and category go with the mark, so the row still shows if its source stops offering it before the answer.
-      // A copy is "sent, unconfirmed" until Gemini claims it; copying a claimed item again keeps its claim.
-      else {
-        const prev = marks[k];
-        const claim = prev?.claimedAt ? { claimedAt: prev.claimedAt, ...(prev.by ? { by: prev.by } : {}), ...(prev.copy ? { copy: prev.copy } : {}), ...(prev.plan ? { plan: prev.plan } : {}) } : { copied: true as const };
-        marks[k] = { at, ...claim, ...(e ? { title: batchLabel(e.item.title).slice(0, 120), category: e.category } : { ...(prev?.title ? { title: prev.title } : {}), ...(prev?.category ? { category: prev.category } : {}) }) };
+  setState(keys: readonly string[], action: GeminiBatchAction): Promise<number> {
+    return this.serial(async () => {
+      const good = [...new Set(keys)].filter((k) => /^(?:design|research|deep|code):/.test(k) && BATCH_ID.test(k.split(":")[1] ?? ""));
+      const [{ entries, src }, st] = await Promise.all([this.entries(), this.d.load()]);
+      const byKey = new Map(entries.map((e) => [batchKey(e.item.kind, e.item.id), e] as const));
+      const at = new Date((this.d.now ?? Date.now)()).toISOString();
+      // Only settled marks are dropped (answer seen, or too old), so the file never grows and a sent item keeps its slot.
+      const { settled } = await this.away(new Set(byKey.keys()), src, st.marks);
+      const marks: GeminiBatchSaved["marks"] = {};
+      for (const [k, v] of Object.entries(st.marks)) if (!settled.has(k)) marks[k] = v;
+      // An item is known when its source offers it, or it is still in flight from an earlier copy.
+      const mine = good.filter((k) => byKey.has(k) || k in marks);
+      const research = mine.filter((k) => k.startsWith("research:") || k.startsWith("deep:")).map((k) => Number(k.split(":")[1])).filter(Number.isInteger);
+      for (const k of mine) {
+        const e = byKey.get(k);
+        if (action === "waiting") delete marks[k];
+        else if (action === "done") marks[k] = { ...marks[k], at: marks[k]?.at ?? at, done: true };
+        // The title and category go with the mark, so the row still shows if its source stops offering it before the answer.
+        // A copy is "sent, unconfirmed" until Gemini claims it; copying a claimed item again keeps its claim.
+        else {
+          const prev = marks[k];
+          const claim = prev?.claimedAt ? { claimedAt: prev.claimedAt, ...(prev.by ? { by: prev.by } : {}), ...(prev.copy ? { copy: prev.copy } : {}), ...(prev.plan ? { plan: prev.plan } : {}) } : { copied: true as const };
+          marks[k] = { at, ...claim, ...(e ? { title: batchLabel(e.item.title).slice(0, 120), category: e.category } : { ...(prev?.title ? { title: prev.title } : {}), ...(prev?.category ? { category: prev.category } : {}) }) };
+        }
       }
-    }
-    if (research.length) {
-      if (action === "waiting") await this.d.unmarkResearch?.(research);
-      else await this.d.markResearch?.(research);
-    }
-    await this.d.save({ ...st, marks });
-    return mine.length;
+      if (research.length) {
+        if (action === "waiting") await this.d.unmarkResearch?.(research);
+        else await this.d.markResearch?.(research);
+      }
+      await this.d.save({ ...st, marks });
+      return mine.length;
+    });
   }
 
   /**
@@ -367,24 +387,26 @@ export class GeminiBatches {
    * @param a - The keys, the copy's id and Gemini's optional short plan (checked by `parseBatchClaim`).
    * @returns What happened to each key.
    */
-  async claim(a: BatchClaimArgs): Promise<BatchClaimResult> {
-    const st = await this.d.load();
-    const at = new Date((this.d.now ?? Date.now)()).toISOString();
-    const marks = { ...st.marks };
-    const r: BatchClaimResult = { accepted: [], taken: [], unknown: [] };
-    for (const k of new Set(a.ids)) {
-      const m = marks[k];
-      if (!m || m.done) r.unknown.push(k);
-      // Claimed before: the same copy again is a repeat; another copy (or an old claim without one) is refused.
-      else if (m.claimedAt) (a.copy && m.copy === a.copy ? r.accepted : r.taken).push(k);
-      else {
-        const { copied: _copied, ...rest } = m;
-        marks[k] = { ...rest, claimedAt: at, by: "gemini", ...(a.copy ? { copy: a.copy } : {}), ...(a.plan ? { plan: a.plan } : {}) };
-        r.accepted.push(k);
+  claim(a: BatchClaimArgs): Promise<BatchClaimResult> {
+    return this.serial(async () => {
+      const st = await this.d.load();
+      const at = new Date((this.d.now ?? Date.now)()).toISOString();
+      const marks = { ...st.marks };
+      const r: BatchClaimResult = { accepted: [], taken: [], unknown: [] };
+      for (const k of new Set(a.ids)) {
+        const m = marks[k];
+        if (!m || m.done) r.unknown.push(k);
+        // Claimed before: the same copy again is a repeat; another copy (or an old claim without one) is refused.
+        else if (m.claimedAt) (a.copy && m.copy === a.copy ? r.accepted : r.taken).push(k);
+        else {
+          const { copied: _copied, ...rest } = m;
+          marks[k] = { ...rest, claimedAt: at, by: "gemini", ...(a.copy ? { copy: a.copy } : {}), ...(a.plan ? { plan: a.plan } : {}) };
+          r.accepted.push(k);
+        }
       }
-    }
-    if (r.accepted.length) await this.d.save({ ...st, marks });
-    return r;
+      if (r.accepted.length) await this.d.save({ ...st, marks });
+      return r;
+    });
   }
 
   /**
@@ -394,20 +416,22 @@ export class GeminiBatches {
    * @param a - The keys (and the copy's id, not needed to match).
    * @returns Which keys matched, were done already, or are not in progress here.
    */
-  async finish(a: Pick<BatchClaimArgs, "ids">): Promise<BatchDoneResult> {
-    const st = await this.d.load();
-    const marks = { ...st.marks };
-    const r: BatchDoneResult = { matched: [], already: [], unmatched: [] };
-    for (const k of new Set(a.ids)) {
-      const m = marks[k];
-      if (!m) r.unmatched.push(k);
-      else if (m.done) r.already.push(k);
-      else {
-        marks[k] = { ...m, done: true };
-        r.matched.push(k);
+  finish(a: Pick<BatchClaimArgs, "ids">): Promise<BatchDoneResult> {
+    return this.serial(async () => {
+      const st = await this.d.load();
+      const marks = { ...st.marks };
+      const r: BatchDoneResult = { matched: [], already: [], unmatched: [] };
+      for (const k of new Set(a.ids)) {
+        const m = marks[k];
+        if (!m) r.unmatched.push(k);
+        else if (m.done) r.already.push(k);
+        else {
+          marks[k] = { ...m, done: true };
+          r.matched.push(k);
+        }
       }
-    }
-    if (r.matched.length) await this.d.save({ ...st, marks });
-    return r;
+      if (r.matched.length) await this.d.save({ ...st, marks });
+      return r;
+    });
   }
 }

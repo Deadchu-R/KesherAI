@@ -233,6 +233,20 @@ test("handshake: a copy is 'sent, unconfirmed'; Gemini's claim makes it claimed;
   assert.equal(store.state.marks["design:t1"]!.claimedAt !== undefined, true);
 });
 
+test("handshake: two copies claiming the same item at the same moment: only one gets it, no write is lost", async () => {
+  const { svc, store } = make([task("t1"), task("t2")]);
+  await svc.setState(["design:t1", "design:t2"], "sent");
+  // A slow store: without the write chain both claims read the same marks before either saves.
+  const load = async () => (await new Promise((r) => setTimeout(r, 5)), JSON.parse(JSON.stringify(store.state)) as GeminiBatchSaved);
+  const slow = new GeminiBatches({ source: async () => ({ tasks: [task("t1"), task("t2")], proposals: [] }), leaks: () => false, load, save: async (st) => void (store.state = st), now: () => NOW });
+  const [a, b, c] = await Promise.all([slow.claim({ ids: ["design:t1"], copy: "a-1" }), slow.claim({ ids: ["design:t1"], copy: "b-2" }), slow.finish({ ids: ["design:t2"] })]);
+  assert.deepEqual([a.accepted, b.taken], [["design:t1"], ["design:t1"]]);
+  assert.deepEqual(c.matched, ["design:t2"]);
+  assert.equal(store.state.marks["design:t1"]!.copy, "a-1");
+  assert.equal(store.state.marks["design:t2"]!.done, true, "the done call's write is kept");
+  void svc;
+});
+
 test("handshake: an unclaimed copy is offered again after the claim window; a claimed one keeps its slot; a late claim still works", async () => {
   let now = NOW;
   const { svc } = make([task("t1"), task("t2")], { now: () => now });
