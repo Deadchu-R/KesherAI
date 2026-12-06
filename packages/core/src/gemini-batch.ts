@@ -12,8 +12,13 @@
  * failed once used to drop the mark and free the slot while Gemini was still working). The marks and the owner's limits are
  * one small JSON file; research is also marked sent in the reader (so the Research tab agrees). At most `maxInFlight` items
  * may be in progress at once.
+ *
+ * The handshake (6.12, shared gemini-batch-claim.ts): a clipboard copy marks its items "sent, unconfirmed"; Gemini claims the
+ * ones it takes ({@link GeminiBatches.claim}) and says when they are delivered ({@link GeminiBatches.finish}). An unclaimed
+ * copy is offered again after `BATCH_CLAIM.unconfirmedMinutes` (no slot held), so two chats never take the same task.
  */
 import { BATCH_ID, batchKey, buildGeminiBatches, cleanBatchLimits, GEMINI_BATCH, GEMINI_BATCH_LIMITS, type GeminiBatchLimits, categoryOf, codeBatchEnding, codeRules, designBatchEnding, designRules, REVISION_CATEGORY, selectBatchRows, batchLabel, type BatchKind, type BatchSelection, type GeminiBatchCopy, type GeminiBatchItem, type GeminiBatchKindText, type GeminiBatchRow, type AgentPromptItem } from "@kesher/shared";
+import { batchClaimPhase, type BatchClaimArgs, type BatchClaimResult, type BatchDoneResult } from "@kesher/shared";
 import { buildDesignQueue, REVISION_PREFIX, type DesignQueueInput } from "./design-queue.js";
 import { submitEnding } from "./research-deep.js";
 
@@ -67,7 +72,7 @@ interface Sources {
 /** What is saved: which items are in progress at Gemini (or done), and the owner's limits. */
 export interface GeminiBatchSaved {
   /** `<kind>:<id>` → when it was sent (ISO time) and its title and category (shown while its source no longer offers it); `done` hides it until its answer arrives. */
-  marks: Record<string, { at: string; done?: true; title?: string; category?: string }>;
+  marks: Record<string, { at: string; done?: true; title?: string; category?: string; copied?: true; claimedAt?: string; by?: "gemini"; copy?: string; plan?: string }>;
   limits?: GeminiBatchLimits;
   /** 2 once the limits were saved with ten per copy as the default (older files kept the old default of 4). */
   limitsVersion?: number;
@@ -192,7 +197,10 @@ export class GeminiBatches {
       // A "done" mark stays hidden (no row, no slot) but is kept until its answer is seen, so a source that failed once
       // cannot bring the item back as waiting.
       if (done || m.done) continue;
-      rows.push({ key, kind, id, title: m.title ?? `#${id}`, category: m.category ?? "", state: "sent", sentAt: m.at, chars: 0 });
+      // An unclaimed copy whose item left its source holds no slot once the claim window passed.
+      const phase = batchClaimPhase(m, now);
+      if (phase === "stale") continue;
+      rows.push({ key, kind, id, title: m.title ?? `#${id}`, category: m.category ?? "", state: "sent", sentAt: m.at, chars: 0, claim: phase === "claimed" ? "claimed" : "unconfirmed" });
     }
     return { rows, settled };
   }
@@ -215,7 +223,9 @@ export class GeminiBatches {
     const key = batchKey(e.item.kind, e.item.id);
     const m = marks[key];
     if (m?.done) return undefined;
-    const sentAt = m?.at ?? e.sentAt;
+    // A copy Gemini never claimed is offered again after the claim window (it keeps its mark, so a late claim still counts).
+    const phase = m ? batchClaimPhase(m, (this.d.now ?? Date.now)()) : undefined;
+    const sentAt = phase === "stale" ? undefined : (m?.at ?? e.sentAt);
     return {
       key,
       kind: e.item.kind,
@@ -224,6 +234,7 @@ export class GeminiBatches {
       category: e.category,
       state: sentAt ? "sent" : "waiting",
       ...(sentAt ? { sentAt } : {}),
+      ...(phase ? { claim: phase === "claimed" ? "claimed" : "unconfirmed" } : {}),
       ...(this.leaks(`${e.item.title}\n${e.item.prompt}`) ? { held: true } : {}),
       chars: e.item.prompt.length,
     };
@@ -284,7 +295,9 @@ export class GeminiBatches {
     const fresh = [...picked].filter((k) => rows.find((r) => r.key === k)?.state !== "sent").length;
     const free = Math.max(0, limits.maxInFlight - rows.filter((r) => r.state === "sent").length - away.rows.length);
     if (fresh > free) throw new Error(`Only ${free} of ${limits.maxInFlight} slots at Gemini are free, and ${fresh} were picked. Pick fewer, mark some as done, or raise the limit.`);
-    const items = entries.filter((e) => picked.has(batchKey(e.item.kind, e.item.id))).map((e) => e.item);
+    // Keys asked for by name keep the asked order (the automatic list's priority, or the owner's own moves).
+    const asked = new Map((sel.ids ?? []).map((k, i) => [k, i] as const));
+    const items = entries.filter((e) => picked.has(batchKey(e.item.kind, e.item.id))).map((e) => e.item).sort((a, b) => (asked.get(batchKey(a.kind, a.id)) ?? asked.size) - (asked.get(batchKey(b.kind, b.id)) ?? asked.size));
     const kinds: Partial<Record<BatchKind, GeminiBatchKindText>> = {
       design: { rules: designRules(), ending: designBatchEnding },
       code: { rules: codeRules(), ending: codeBatchEnding },
@@ -294,7 +307,9 @@ export class GeminiBatches {
     };
     // The owner's "Most per copy" (a saved value below the default is shown in the card with a one-tap "use 10").
     const perCopy = o.maxItems ?? limits.perCopy;
-    const r = buildGeminiBatches(items, { kinds, leaks: (t) => this.leaks(t), maxItems: perCopy, ...(o.maxChars ? { maxChars: o.maxChars } : {}) });
+    // The stamp names each copy (`<stamp>-<n>`) for Gemini's claim (gemini-batch-claim.ts).
+    const stamp = (this.d.now ?? Date.now)().toString(36);
+    const r = buildGeminiBatches(items, { kinds, leaks: (t) => this.leaks(t), maxItems: perCopy, stamp, ...(o.maxChars ? { maxChars: o.maxChars } : {}) });
     if (!r.copies.length) throw new Error("Every matching item holds something private, so none was copied.");
     const count: Partial<Record<BatchKind, number>> = {};
     for (const c of r.copies) for (const k of c.ids) count[k.split(":")[0] as BatchKind] = (count[k.split(":")[0] as BatchKind] ?? 0) + 1;
@@ -329,7 +344,12 @@ export class GeminiBatches {
       if (action === "waiting") delete marks[k];
       else if (action === "done") marks[k] = { ...marks[k], at: marks[k]?.at ?? at, done: true };
       // The title and category go with the mark, so the row still shows if its source stops offering it before the answer.
-      else marks[k] = { at, ...(e ? { title: batchLabel(e.item.title).slice(0, 120), category: e.category } : { ...(marks[k]?.title ? { title: marks[k]!.title } : {}), ...(marks[k]?.category ? { category: marks[k]!.category } : {}) }) };
+      // A copy is "sent, unconfirmed" until Gemini claims it; copying a claimed item again keeps its claim.
+      else {
+        const prev = marks[k];
+        const claim = prev?.claimedAt ? { claimedAt: prev.claimedAt, ...(prev.by ? { by: prev.by } : {}), ...(prev.copy ? { copy: prev.copy } : {}), ...(prev.plan ? { plan: prev.plan } : {}) } : { copied: true as const };
+        marks[k] = { at, ...claim, ...(e ? { title: batchLabel(e.item.title).slice(0, 120), category: e.category } : { ...(prev?.title ? { title: prev.title } : {}), ...(prev?.category ? { category: prev.category } : {}) }) };
+      }
     }
     if (research.length) {
       if (action === "waiting") await this.d.unmarkResearch?.(research);
@@ -337,5 +357,57 @@ export class GeminiBatches {
     }
     await this.d.save({ ...st, marks });
     return mine.length;
+  }
+
+  /**
+   * Gemini's claim (the connector's `kesher_batch_claim`): the copied items it takes become in progress, claimed by Gemini.
+   * Only copied items can be claimed; an item another copy claimed first is refused, so no task is done twice. Repeating
+   * the same claim (same copy) accepts it again and changes nothing (idempotent).
+   *
+   * @param a - The keys, the copy's id and Gemini's optional short plan (checked by `parseBatchClaim`).
+   * @returns What happened to each key.
+   */
+  async claim(a: BatchClaimArgs): Promise<BatchClaimResult> {
+    const st = await this.d.load();
+    const at = new Date((this.d.now ?? Date.now)()).toISOString();
+    const marks = { ...st.marks };
+    const r: BatchClaimResult = { accepted: [], taken: [], unknown: [] };
+    for (const k of new Set(a.ids)) {
+      const m = marks[k];
+      if (!m || m.done) r.unknown.push(k);
+      // Claimed before: the same copy again is a repeat; another copy (or an old claim without one) is refused.
+      else if (m.claimedAt) (a.copy && m.copy === a.copy ? r.accepted : r.taken).push(k);
+      else {
+        const { copied: _copied, ...rest } = m;
+        marks[k] = { ...rest, claimedAt: at, by: "gemini", ...(a.copy ? { copy: a.copy } : {}), ...(a.plan ? { plan: a.plan } : {}) };
+        r.accepted.push(k);
+      }
+    }
+    if (r.accepted.length) await this.d.save({ ...st, marks });
+    return r;
+  }
+
+  /**
+   * Gemini's "delivered" (the connector's `kesher_batch_done`): the items leave "in progress" (hidden until their answer is
+   * seen, like the owner's Mark done). Repeating it changes nothing.
+   *
+   * @param a - The keys (and the copy's id, not needed to match).
+   * @returns Which keys matched, were done already, or are not in progress here.
+   */
+  async finish(a: Pick<BatchClaimArgs, "ids">): Promise<BatchDoneResult> {
+    const st = await this.d.load();
+    const marks = { ...st.marks };
+    const r: BatchDoneResult = { matched: [], already: [], unmatched: [] };
+    for (const k of new Set(a.ids)) {
+      const m = marks[k];
+      if (!m) r.unmatched.push(k);
+      else if (m.done) r.already.push(k);
+      else {
+        marks[k] = { ...m, done: true };
+        r.matched.push(k);
+      }
+    }
+    if (r.matched.length) await this.d.save({ ...st, marks });
+    return r;
   }
 }

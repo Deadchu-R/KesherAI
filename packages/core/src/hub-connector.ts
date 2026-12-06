@@ -17,6 +17,12 @@ import {
   fitConnectorAnswer,
   mapConnectorText,
   redactLeaks,
+  batchClaimAck,
+  batchDoneAck,
+  GEMINI_CONNECTOR_OPS,
+  type BatchClaimArgs,
+  type BatchClaimResult,
+  type BatchDoneResult,
   type AssignResult,
   type AssignTo,
   type ConnectorAgent,
@@ -62,7 +68,13 @@ export interface ConnectorDeps {
   /** Cancels a research prompt that was not sent yet (the card's "Cancel research"). */
   cancelResearch?: (id: number) => Promise<void>;
   /** The Designs tab's bulk copy for Gemini (gemini-batch.ts): the list, and the batch a selection would copy (never the text itself). */
-  geminiBatch?: { list(): Promise<GeminiBatchList>; build(sel: { scope?: "all" | "waiting" | "category"; category?: string; kinds?: readonly ("design" | "research" | "deep" | "code")[]; ids?: readonly string[] }): Promise<GeminiBatchBuilt> };
+  geminiBatch?: {
+    list(): Promise<GeminiBatchList>;
+    build(sel: { scope?: "all" | "waiting" | "category"; category?: string; kinds?: readonly ("design" | "research" | "deep" | "code")[]; ids?: readonly string[] }): Promise<GeminiBatchBuilt>;
+    /** Gemini's handshake (gemini-batch-claim.ts): claim copied items, then say they were delivered. */
+    claim?(a: BatchClaimArgs): Promise<BatchClaimResult>;
+    finish?(a: Pick<BatchClaimArgs, "ids">): Promise<BatchDoneResult>;
+  };
   /** The approval cards waiting on this PC and how to answer one (hub-client.ts `approvals`). */
   approvals?: {
     pending(): PendingApproval[];
@@ -126,7 +138,8 @@ export class ConnectorDesk {
       this.deps.log?.(`Claude connector: ${what} -> ${a.ok ? "ok" : "refused"}`);
       return fitConnectorAnswer(mapConnectorText({ queryId: q.queryId, at, ...a }, this.scrub));
     };
-    if (!optedIn) return done({ ok: false, text: "This PC does not let the Claude connector in (on the PC: Settings › Kesher Cloud › Claude connector may read and run)." });
+    // Gemini's claim / done only mark copied items (the Gemini connector is its own setup), so the Claude opt-in does not gate them.
+    if (!optedIn && !GEMINI_CONNECTOR_OPS.includes(q.op)) return done({ ok: false, text: "This PC does not let the Claude connector in (on the PC: Settings › Kesher Cloud › Claude connector may read and run)." });
     this.calls = this.calls.filter((t) => at - t < 60_000);
     if (this.calls.length >= CONNECTOR_LIMITS.perMinute) return done({ ok: false, text: "Too many requests in a minute; try again shortly." });
     this.calls.push(at);
@@ -236,7 +249,7 @@ export class ConnectorDesk {
         const byKind = q.kinds?.length ? all.filter((r) => q.kinds!.includes(r.kind)) : all;
         const rows = q.ids?.length ? all.filter((r) => q.ids!.includes(r.key)) : q.scope === "waiting" ? byKind.filter((r) => r.state === "waiting") : q.scope === "category" ? byKind.filter((r) => r.category === (q.category ?? "")) : byKind;
         // A row: its id, the kind as "executor", "waiting" / "sent", and the key (`<kind>:<id>`, what `ids` takes) with the title; never the brief's text.
-        return { ok: true, tasks: rows.slice(0, CONNECTOR_LIMITS.tasks).map((r) => ({ taskId: r.id, title: `${r.key}  ${r.title}${r.category ? ` [${r.category}]` : ""}${r.held ? " (held: private text)" : ""}`, state: r.state, executor: r.kind })) };
+        return { ok: true, tasks: rows.slice(0, CONNECTOR_LIMITS.tasks).map((r) => ({ taskId: r.id, title: `${r.key}  ${r.title}${r.category ? ` [${r.category}]` : ""}${r.held ? " (held: private text)" : ""}`, state: r.claim === "claimed" ? "claimed" : r.claim === "unconfirmed" && r.state === "sent" ? "sent-unconfirmed" : r.state, executor: r.kind })) };
       }
       case "batch-plan": {
         if (!this.deps.geminiBatch) return { ok: false, text: "This PC has no Gemini batch." };
@@ -251,6 +264,14 @@ export class ConnectorDesk {
         } catch (e) {
           return { ok: false, text: (e as Error).message.slice(0, 280) };
         }
+      }
+      case "batch-claim": {
+        if (!this.deps.geminiBatch?.claim) return { ok: false, text: "This PC has no Gemini batch (an older KesherAI)." };
+        return { ok: true, text: batchClaimAck(await this.deps.geminiBatch.claim({ ids: q.ids ?? [], ...(q.copy ? { copy: q.copy } : {}), ...(q.plan ? { plan: q.plan } : {}) })) };
+      }
+      case "batch-done": {
+        if (!this.deps.geminiBatch?.finish) return { ok: false, text: "This PC has no Gemini batch (an older KesherAI)." };
+        return { ok: true, text: batchDoneAck(await this.deps.geminiBatch.finish({ ids: q.ids ?? [] })) };
       }
       case "approvals": {
         if (!this.deps.approvals) return { ok: false, text: "This PC has no approvals to show." };

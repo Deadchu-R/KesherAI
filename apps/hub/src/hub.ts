@@ -18,6 +18,7 @@ import {
   CONNECTOR_LIMITS,
   parseConnectorQuery,
   type ConnectorAnswer,
+  type ConnectorQuery,
   openEnvelope,
   parseDeviceFrame,
   parseEnvelope,
@@ -1622,6 +1623,35 @@ export class Hub {
     const pc = on[0]!;
     if (!pc.optIn.connector) return { error: `"${pc.name}" does not let the Claude connector in. On the PC: Settings › Kesher Cloud › tick "Claude connector may read and run".` };
     if (!this.limits.take(`connectorAsk:${grantId}`, LIMITS.connectorAsk)) return { error: "Too many requests in a minute; try again shortly." };
+    return this.askPc(pc, q, wait);
+  }
+
+  /**
+   * The Gemini connector's `kesher_batch_claim` / `kesher_batch_done` (shared gemini-batch-claim.ts): asks the PC the Gemini
+   * connector belongs to, the same sealed way as {@link connectorAsk}, and returns its acknowledgement in words. Needs that PC
+   * online (the claim is a live handshake: never queued); without it, the copy stays "sent, unconfirmed" on the PC.
+   *
+   * @param op - "batch-claim" or "batch-done".
+   * @param args - The checked arguments (ids, copy, plan).
+   * @returns The PC's answer text, or an error in words.
+   */
+  async geminiBatchAsk(op: "batch-claim" | "batch-done", args: { ids: string[]; copy?: string; plan?: string }): Promise<{ text: string; pc: string } | { error: string }> {
+    if (this.paused) return { error: "The hub is paused." };
+    const row = this.geminiRow();
+    if (!row || !this.store.device(row.deviceId)) return { error: "The Gemini connector is not set up (KesherAI › Settings › Kesher Cloud › Connect Gemini)." };
+    const pc = this.presence().find((d) => d.id === row.deviceId);
+    if (!pc?.online) return { error: "KesherAI's PC is not online now, so the claim was not recorded. Write the line \"Taking: <keys>\" and go on." };
+    if (!this.limits.take(`batchClaim:${row.deviceId}`, LIMITS.connectorAsk)) return { error: "Too many claim calls in a minute; try again shortly." };
+    const q = parseConnectorQuery({ op, ...args, queryId: randomB64url(12), at: this.now() });
+    if (!q) return { error: "Those ids are not allowed." };
+    this.audit(`mcp-kesher_${op.replace("-", "_")}`, { deviceId: row.deviceId });
+    const r = await this.askPc(pc, q, CONNECTOR_LIMITS.waitMs);
+    if ("error" in r) return r;
+    return r.answer.ok ? { text: r.answer.text ?? "Received.", pc: r.pc } : { error: r.answer.text ?? "The PC refused." };
+  }
+
+  /** Seals one checked query to a PC over its open socket (never queued) and waits for its answer. */
+  private async askPc(pc: { id: string; name: string; publicKey: string }, q: ConnectorQuery, wait: number): Promise<{ answer: ConnectorAnswer; pc: string } | { error: string }> {
     const key = await this.ownKey();
     if (!key) return { error: "The hub has no key yet." };
     const { queryId, ...rest } = q;

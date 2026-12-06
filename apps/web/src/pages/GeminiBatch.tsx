@@ -8,13 +8,13 @@
  * same on the Tasks tabs, in the chat card and on the phone in remote.
  */
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { BATCH_KINDS, batchCategoryName, batchKindName, GEMINI_BATCH, GEMINI_BATCH_LIMITS, type BatchKind, type GeminiBatchLimits, type GeminiBatchCopy, type GeminiBatchRow } from "@kesher/shared";
+import { autoBatchKeys, BATCH_KINDS, batchCategoryName, batchPriority, moveInOrder, batchKindName, GEMINI_BATCH, GEMINI_BATCH_LIMITS, type BatchKind, type GeminiBatchLimits, type GeminiBatchCopy, type GeminiBatchRow } from "@kesher/shared";
 import { api } from "../api";
 import { getLocale } from "../i18n";
 import { toast } from "../library";
 import { copyText } from "../clipboard";
 import { closePanel } from "../ArtifactPanel";
-import { copyRangeLabel, getTicked, liveTicked, lowPerCopyNote, markRowsSent, moreCopiesLabel, nextCopy, quickPickKeys, setTicked, shownRows, slotsLabel, subscribeTicked, ticksWithinLimit } from "../gemini-batch-pick";
+import { copyRangeLabel, getTicked, liveTicked, lowPerCopyNote, markRowsSent, moreCopiesLabel, nextBlockedReason, nextCopy, quickPickKeys, setTicked, shownRows, slotsLabel, subscribeTicked, ticksWithinLimit } from "../gemini-batch-pick";
 import type { SurfacePanelProps } from "../surfaces";
 import { GeminiBatchLimit } from "./GeminiBatchLimit";
 import "./gemini-batch.css";
@@ -68,6 +68,8 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
   const [done, setDone] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState("");
+  // The owner's own order of the automatic list (↑ / ↓), on top of the priority order (shared gemini-batch-auto.ts).
+  const [order, setOrder] = useState<string[]>([]);
   const load = useCallback(() => void api<BatchList>("/api/gemini-batch").then(setList, (e) => toast((e as Error).message)), []);
   useEffect(load, [load]);
   useEffect(() => {
@@ -116,8 +118,8 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
     const at = new Date().toISOString();
     if (list) shareList(markRowsSent(list, c.ids, at));
     const range = copyRangeLabel(copies, c.index, he);
-    if (ok) toast(c.total > 1 ? L(`הועתק: ${range} · ${c.ids.length} בתהליך ב-Gemini`, `Copied: ${range} · ${c.ids.length} in progress at Gemini`) : L(`הועתק · ${c.ids.length} בתהליך ב-Gemini`, `Copied · ${c.ids.length} in progress at Gemini`));
-    else toast(L("העתיקו מהחלון שנפתח. הפריטים סומנו בתהליך ב-Gemini.", "Copy it from the sheet that opened. The items are marked in progress at Gemini."));
+    if (ok) toast(c.total > 1 ? L(`הועתק: ${range} · ${c.ids.length} ממתינים לאישור Gemini`, `Copied: ${range} · ${c.ids.length} awaiting Gemini's claim`) : L(`הועתק · ${c.ids.length} ממתינים לאישור Gemini`, `Copied · ${c.ids.length} awaiting Gemini's claim`));
+    else toast(L("העתיקו מהחלון שנפתח. הפריטים ממתינים לאישור Gemini.", "Copy it from the sheet that opened. The items await Gemini's claim."));
     await act(c.ids, "sent");
   };
   /** Builds the batch for some keys; the first copy goes to the clipboard at once, the others have buttons. */
@@ -147,15 +149,40 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
   const nextOne = built ? nextCopy(built.copies, done) : undefined;
   const chip = (k: BatchKind) => <span className="tinbox-chip gbatch-chip">{batchKindName(k, he)}</span>;
   const num = (r: GeminiBatchRow) => <bdi dir="ltr" className="gbatch-num">#{r.id} </bdi>;
+  // The next copy, filled by itself from the waiting pool in priority order (no ticking); ↑ / ↓ change the order.
+  const pool = batchPriority(waitingRows.filter((r) => !r.held), order).map((r) => r.key);
+  const auto = autoBatchKeys(all, list.limits, { kinds: shown, order });
+  const byKey = new Map(all.map((r) => [r.key, r] as const));
+  const awaiting = all.filter((r) => r.state === "sent" && r.claim === "unconfirmed").length;
   return (
     <div className="stack gbatch">
-      <div className={`gbatch-slots small${slotsFull ? " gbatch-full" : ""}`} role="status" dir="auto">{slotsLabel(list.used, max, he)}{slotsFull ? ` · ${L("אין מקום פנוי", "no free slot")}` : ""}</div>
+      <div className={`gbatch-slots small${slotsFull ? " gbatch-full" : ""}`} role="status" dir="auto">{slotsLabel(list.used, max, he)}{slotsFull ? ` · ${L("אין מקום פנוי", "no free slot")}` : ""}{list.used ? ` · ${L(`Gemini לקח ${list.used - awaiting} מתוך ${list.used}`, `claimed ${list.used - awaiting} of ${list.used} by Gemini`)}` : ""}{awaiting ? ` · ${L(`${awaiting} נשלחו, ממתינים לאישור`, `${awaiting} sent, awaiting claim`)}` : ""}</div>
       <div className="gbatch-tools" role="group" aria-label={L("סוג משימה", "Task kind")}>
         {kindsIn.map((k) => (
           <button key={k} type="button" className={shown.includes(k) ? "on" : ""} aria-pressed={shown.includes(k)} onClick={() => toggleKind(k)}>{batchKindName(k, he)} ({all.filter((r) => r.kind === k && r.state === "waiting").length}+{all.filter((r) => r.kind === k && r.state === "sent").length})</button>
         ))}
       </div>
-      <b dir="auto">⏳ {L(`ממתינות (${waiting})`, `Waiting (${waiting})`)}</b>
+      <b dir="auto">🤖 {L(`הבאות בתור ל-Gemini (${auto.keys.length})`, `Next for Gemini (${auto.keys.length})`)}</b>
+      <div className="gbatch-list" style={compact ? { maxHeight: 220 } : undefined}>
+        {!auto.keys.length && <span className="small muted" dir="auto">{nextBlockedReason(auto, max, he)}</span>}
+        {auto.keys.map((k, i) => {
+          const r = byKey.get(k)!;
+          return (
+            <div key={k} className="gbatch-row">
+              <span className="gbatch-title" dir="auto">{i + 1}. {num(r)}{r.title}</span>
+              {chip(r.kind)}
+              <span className="gbatch-actions">
+                <button type="button" aria-label={L("הזז למעלה", "Move up")} disabled={!i} onClick={() => setOrder(moveInOrder(pool, k, -1))}>↑</button>
+                <button type="button" aria-label={L("הזז למטה", "Move down")} disabled={pool.indexOf(k) >= pool.length - 1} onClick={() => setOrder(moveInOrder(pool, k, 1))}>↓</button>
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="gbatch-copies">
+        <button type="button" className="primary" disabled={busy || !auto.keys.length} onClick={() => void make(auto.keys)}>📋 {busy ? L("בונה…", "Building…") : L(`העתק ל-Gemini (${auto.keys.length})`, `Copy for Gemini (${auto.keys.length})`)}</button>
+      </div>
+      <b dir="auto">⏳ {L(`ממתינות (${waiting}) · בחירה ידנית, לא חובה`, `Waiting (${waiting}) · pick by hand, optional`)}</b>
       <div className="gbatch-tools" role="group" aria-label={L("בחירה מהירה", "Quick select")}>
         <button type="button" disabled={!waiting || slotsFull} onClick={() => pick([...new Set([...ids, ...quickPickKeys(all, { scope: "all" }, shown)])])}>☑ {L("בחר הכול", "Select all")}</button>
         <button type="button" disabled={!waiting || slotsFull} onClick={() => pick([...new Set([...ids, ...quickPickKeys(all, { scope: "waiting" }, shown)])])}>⏳ {L("רק הממתינים", "Only waiting")}</button>
@@ -179,7 +206,7 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
         ))}
       </div>
       <div className="gbatch-copies">
-        <button type="button" className="primary" disabled={busy || !ids.length} onClick={() => void make(ids)}>📋 {busy ? L("בונה…", "Building…") : L(`העתק הכול ל-Gemini (${ids.length})`, `Copy many for Gemini (${ids.length})`)}</button>
+        <button type="button" disabled={busy || !ids.length} onClick={() => void make(ids)}>📋 {busy ? L("בונה…", "Building…") : L(`העתק את הנבחרות (${ids.length})`, `Copy selected (${ids.length})`)}</button>
       </div>
       {lowNote && (
         <div className="gbatch-tools" role="status">
@@ -216,6 +243,7 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
             <span className="gbatch-title" dir="auto">{num(r)}{r.title}</span>
             {chip(r.kind)}
             <span className="tinbox-chip gbatch-chip" dir="auto">📨 {sentWhen(r.sentAt, he)}</span>
+            <span className="tinbox-chip gbatch-chip" dir="auto">{r.claim === "unconfirmed" ? `⏳ ${L("ממתין לאישור", "awaiting claim")}` : `✓ ${L("Gemini לקח", "claimed")}`}</span>
             <span className="gbatch-actions">
               <button type="button" onClick={() => void act([r.key], "done")}>✓ {L("סמן כהושלם", "Mark done")}</button>
               <button type="button" onClick={() => void act([r.key], "waiting")}>↩ {L("החזר להמתנה", "Return to waiting")}</button>

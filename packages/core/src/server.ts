@@ -1273,7 +1273,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     researchAgents: { outbox: () => geminiReader.researchOutbox(), leases: (events) => geminiReader.leaseEvents(events) },
     addTask: (t) => taskInbox.add(t.executor === "gemini" ? { ...t, kind: "research" } : t),
     codeLimits: () => ({ allowedPaths: config.taskInbox.allowedPaths ?? [], forbiddenPaths: config.taskInbox.forbiddenPaths ?? [] }),
-    geminiBatch: { list: async () => services.geminiBatches!.list(), build: async (sel) => services.geminiBatches!.build(sel) },
+    geminiBatch: { list: async () => services.geminiBatches!.list(), build: async (sel) => services.geminiBatches!.build(sel), claim: async (a) => services.geminiBatches!.claim(a), finish: async (a) => services.geminiBatches!.finish(a) },
     addResearch: async (r) => {
       const p = await geminiReader.makePrompt({ topic: r.topic, ...(r.ref ? { ref: r.ref } : {}), deep: r.deep });
       return { id: p.id, title: p.title, deep: p.deep };

@@ -21,11 +21,12 @@ export function geminiBatchText(l: GeminiBatchList): string {
   const waiting = l.rows.filter((r) => r.state === "waiting" && !r.held).length;
   const inProgress = l.rows.filter((r) => r.state === "sent").length;
   const held = l.rows.filter((r) => r.held).length;
+  const awaiting = l.rows.filter((r) => r.state === "sent" && r.claim === "unconfirmed").length;
   return [
-    `${l.rows.length} task(s) for Gemini: ${waiting} waiting, ${inProgress} in progress at Gemini (${l.used} of ${l.limits.maxInFlight} slots used)${held ? `, ${held} held back (private text)` : ""}.`,
+    `${l.rows.length} task(s) for Gemini: ${waiting} waiting, ${inProgress} in progress at Gemini (${inProgress - awaiting} claimed by Gemini, ${awaiting} copied and awaiting its claim; ${l.used} of ${l.limits.maxInFlight} slots used)${held ? `, ${held} held back (private text)` : ""}.`,
     `By kind: ${Object.entries(l.kinds).map(([k, n]) => `${k} ${n}`).join(", ")}.`,
     `By category: ${l.categories.map((c) => `${batchCategoryName(c.id, false)} ${c.count}`).join(", ")}.`,
-    "The card has the buttons: select (waiting items only, within the free slots), then Copy many for Gemini; items in progress have Mark done, Return to waiting and Copy again (split into copies when long).",
+    "The card fills the next copy by itself in priority order (the owner may move items up or down), and Copy for Gemini copies it; Gemini then claims the tasks it takes through its connector. Picking by hand stays optional; items in progress have Mark done, Return to waiting and Copy again (split into copies when long).",
   ].join("\n");
 }
 

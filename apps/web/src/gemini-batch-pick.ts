@@ -3,7 +3,7 @@
  * phone; server: packages/core gemini-batch.ts): which rows a quick button ticks, the one selection shared by every tab, and
  * the words of the copy buttons. Pure, so it is tested without the page.
  */
-import { categoryRank, fitSlots, GEMINI_BATCH, isTaskCategory, selectBatchRows, TASK_CATEGORIES, type BatchKind, type GeminiBatchLimits, type GeminiBatchRow, type BatchScope } from "@kesher/shared";
+import { autoBatchKeys, fitSlots, GEMINI_BATCH, selectBatchRows, type BatchKind, type GeminiBatchLimits, type GeminiBatchRow, type BatchScope } from "@kesher/shared";
 
 /** The quick buttons that tick many rows at once. */
 export type QuickPick = { scope: Exclude<BatchScope, "category"> } | { scope: "category"; category: string };
@@ -86,7 +86,7 @@ export function markRowsSent<T extends { rows: GeminiBatchRow[]; used: number; k
   return {
     ...list,
     // Waiting rows first, then those in progress (the PC's own order), the new ones at the top of that section.
-    rows: [...rest.filter((r) => r.state === "waiting"), ...moved.map((r) => ({ ...r, state: "sent" as const, sentAt: at })), ...rest.filter((r) => r.state !== "waiting")],
+    rows: [...rest.filter((r) => r.state === "waiting"), ...moved.map((r) => ({ ...r, state: "sent" as const, sentAt: at, claim: "unconfirmed" as const })), ...rest.filter((r) => r.state !== "waiting")],
     kinds,
     categories: list.categories.map((c) => ({ ...c, count: cats.get(c.id) ?? 0 })).filter((c) => c.count > 0),
     used: list.used + moved.length,
@@ -179,13 +179,8 @@ export interface NextPick {
  * @param limits - The owner's limits (`maxInFlight`, `perCopy`).
  */
 export function pickNextForGemini(rows: readonly GeminiBatchRow[], kind: "research" | "deep", limits: GeminiBatchLimits): NextPick {
-  const used = rows.filter((r) => r.state === "sent").length;
-  const free = Math.max(0, limits.maxInFlight - used);
-  const rank = (r: GeminiBatchRow) => (isTaskCategory(r.category) ? categoryRank(r.category) : TASK_CATEGORIES.length);
-  const waiting = rows.filter((r) => r.kind === kind && r.state === "waiting" && !r.held).sort((a, b) => rank(a) - rank(b) || Number(a.id) - Number(b.id));
-  if (!waiting.length) return { keys: [], blocked: "none", free, used };
-  if (!free) return { keys: [], blocked: "full", free, used };
-  return { keys: waiting.slice(0, Math.max(1, Math.min(limits.perCopy, free))).map((r) => r.key), free, used };
+  // The same automatic pick as the "Copy for Gemini" card (shared gemini-batch-auto.ts), for this tab's kind only.
+  return autoBatchKeys(rows, limits, { kinds: [kind] });
 }
 
 /**

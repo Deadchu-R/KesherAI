@@ -240,10 +240,10 @@ test("tokens: a Gemini token is refused on /mcp and works on /mcp/gemini with on
   const g = await connectGemini(hub);
   assert.equal(g.scope, GEMINI_SCOPE);
   const onHub = await rpc(hub, "/mcp", "tools/list", {}, g.access);
-  assert.deepEqual(((onHub.data.result as { tools: Array<{ name: string }> }).tools).map((t) => t.name).sort(), ["kesher_next_code", "kesher_next_design", "kesher_next_research", "kesher_submit_code", "kesher_submit_design", "kesher_submit_research"], "a Gemini token never opens the full connector: on /mcp it gets the research inbox only");
+  assert.deepEqual(((onHub.data.result as { tools: Array<{ name: string }> }).tools).map((t) => t.name).sort(), ["kesher_batch_claim", "kesher_batch_done", "kesher_next_code", "kesher_next_design", "kesher_next_research", "kesher_submit_code", "kesher_submit_design", "kesher_submit_research"], "a Gemini token never opens the full connector: on /mcp it gets the research inbox only");
   const list = await rpc(hub, GEMINI_PATH, "tools/list", {}, g.access);
   assert.equal(list.status, 200);
-  assert.deepEqual(((list.data.result as { tools: Array<{ name: string }> }).tools).map((t) => t.name).sort(), ["kesher_next_code", "kesher_next_design", "kesher_next_research", "kesher_submit_code", "kesher_submit_design", "kesher_submit_research"]);
+  assert.deepEqual(((list.data.result as { tools: Array<{ name: string }> }).tools).map((t) => t.name).sort(), ["kesher_batch_claim", "kesher_batch_done", "kesher_next_code", "kesher_next_design", "kesher_next_research", "kesher_submit_code", "kesher_submit_design", "kesher_submit_research"]);
   const other = await rpc(hub, GEMINI_PATH, "tools/call", { name: "send_task", arguments: {} }, g.access);
   assert.equal((other.data.error as { message: string }).message, "Unknown tool.");
   // The refreshed token keeps the scope and the audience.

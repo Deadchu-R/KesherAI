@@ -290,3 +290,21 @@ test("connector desk: batch-items lists rows of every kind without briefs; batch
   assert.deepEqual(built, { scope: "waiting", kinds: ["design", "research"] });
   assert.equal((await desk().d.answer({ queryId: "q", op: "batch-items" }, true)).ok, false, "no batch on this PC");
 });
+
+test("connector desk: Gemini's batch-claim and batch-done answer with the acknowledgement, without the Claude opt-in; other ops still need it", async () => {
+  const asked: unknown[] = [];
+  const { d } = desk({
+    geminiBatch: {
+      list: async () => ({ rows: [], categories: [], kinds: {}, limits: { maxInFlight: 10, perCopy: 4 }, used: 0 }),
+      build: async () => ({ copies: [], held: [], matched: 0, kinds: {} }),
+      claim: async (a) => (asked.push(a), { accepted: ["design:t1"], taken: ["design:t2"], unknown: [] }),
+      finish: async () => ({ matched: ["design:t1"], already: [], unmatched: [] }),
+    },
+  });
+  const c = await d.answer({ queryId: "q", op: "batch-claim", ids: ["design:t1", "design:t2"], copy: "a-1", plan: "p" }, false);
+  assert.equal(c.ok, true);
+  assert.match(c.text!, /Accepted \(yours now, do these\): design:t1\..*\n.*another copy.*design:t2/);
+  assert.deepEqual(asked, [{ ids: ["design:t1", "design:t2"], copy: "a-1", plan: "p" }]);
+  assert.match((await d.answer({ queryId: "q", op: "batch-done", ids: ["design:t1"] }, false)).text!, /1 matched, 0 unmatched/);
+  assert.equal((await d.answer({ queryId: "q", op: "batch-items" }, false)).ok, false, "the Claude ops still need the opt-in");
+});

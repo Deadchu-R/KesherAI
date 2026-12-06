@@ -9,15 +9,22 @@
  * Plain data and validators only (no Node or browser API): the Worker and the PC share this copy.
  */
 import { parseBatchRequest } from "./gemini-batch-request.js";
+import { parseBatchClaim } from "./gemini-batch-claim.js";
 import type { ProviderQuota } from "./provider-quotas.js";
 import { cleanProviderQuotas } from "./provider-quotas.js";
 import { parseAssignTo, type AssignTo } from "./task-assign.js";
 import type { StepNote } from "./task-steps.js";
 
 /** What the connector may ask a PC for (anything else is refused before it is sealed, and again on the PC). */
-export type ConnectorOp = "tasks" | "task" | "quotas" | "agents" | "add" | "research" | "action" | "approvals" | "approve" | "batch-items" | "batch-plan" | "research-move" | "cancel";
+export type ConnectorOp = "tasks" | "task" | "quotas" | "agents" | "add" | "research" | "action" | "approvals" | "approve" | "batch-items" | "batch-plan" | "research-move" | "cancel" | "batch-claim" | "batch-done";
 
-export const CONNECTOR_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel"];
+export const CONNECTOR_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done"];
+
+/**
+ * The ops the Gemini connector sends (its `kesher_batch_claim` / `kesher_batch_done`, gemini-batch-claim.ts), not the
+ * Claude connector: they only mark copied items claimed or delivered, so the PC takes them without the Claude opt-in.
+ */
+export const GEMINI_CONNECTOR_OPS: readonly ConnectorOp[] = ["batch-claim", "batch-done"];
 
 /** What a task is, as `kesher_tasks` shows it and filters by (a Deep Research is told apart from a regular research). */
 export type ConnectorKind = "research" | "deep-research" | "design" | "code" | "task";
@@ -142,6 +149,9 @@ export interface ConnectorQuery {
   kinds?: Array<"design" | "research" | "deep" | "code">;
   category?: string;
   ids?: string[];
+  /** `batch-claim` / `batch-done` (Gemini's handshake, with `ids`): the copy's id, and the claim's optional short plan. */
+  copy?: string;
+  plan?: string;
   /** `action`: what to do; `assign` also names who (`to`), and `confirm` says yes to stopping a running task first. */
   action?: ConnectorAction;
   to?: AssignTo;
@@ -302,6 +312,11 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
     case "batch-plan": {
       const r = parseBatchRequest({ scope: q.scope, category: q.category, kinds: q.kinds, ids: q.ids });
       return r.ok ? { ...base, ...(r.sel.scope ? { scope: r.sel.scope } : {}), ...(r.sel.category ? { category: r.sel.category } : {}), ...(r.sel.kinds ? { kinds: [...r.sel.kinds] } : {}), ...(r.sel.ids ? { ids: [...r.sel.ids] } : {}) } : null;
+    }
+    case "batch-claim":
+    case "batch-done": {
+      const r = parseBatchClaim({ ids: q.ids, ...(q.copy !== undefined ? { copy: q.copy } : {}), ...(base.op === "batch-claim" && q.plan !== undefined ? { plan: q.plan } : {}) });
+      return r.ok ? { ...base, ids: r.value.ids, ...(r.value.copy ? { copy: r.value.copy } : {}), ...(r.value.plan ? { plan: r.value.plan } : {}) } : null;
     }
     case "action": {
       if (typeof q.taskId !== "string" || !ID.test(q.taskId) || !CONNECTOR_ACTIONS.includes(q.action as ConnectorAction)) return null;

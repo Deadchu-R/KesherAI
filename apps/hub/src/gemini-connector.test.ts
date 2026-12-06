@@ -72,14 +72,22 @@ test("Gemini connector: only a PC makes it; the secret is shown once and only it
   assert.ok(!isHubError(status) && !("secret" in status));
 });
 
-test("scope: the Gemini address lists its six tools and refuses every other tool and method; its secret opens nothing on /mcp", async () => {
+test("scope: the Gemini address lists its eight tools and refuses every other tool and method; its secret opens nothing on /mcp", async () => {
   const { hub, pair } = await setup();
   const pc = await pair("pc", "Desk");
   const made = await hub.geminiConnector(pc.token, { action: "create" });
   assert.ok(!isHubError(made) && made.secret);
   const path = `${GEMINI_PATH}/${made.secret}`;
   const list = await rpc(hub, path, "tools/list");
-  assert.deepEqual(((list.data.result as { tools: Array<{ name: string }> }).tools).map((t) => t.name), ["kesher_submit_research", "kesher_submit_design", "kesher_next_research", "kesher_next_design", "kesher_next_code", "kesher_submit_code"]);
+  assert.deepEqual(((list.data.result as { tools: Array<{ name: string }> }).tools).map((t) => t.name), ["kesher_submit_research", "kesher_submit_design", "kesher_next_research", "kesher_next_design", "kesher_next_code", "kesher_submit_code", "kesher_batch_claim", "kesher_batch_done"]);
+  // The batch handshake: arguments are checked on the hub; with the PC off the claim is refused in words (nothing is kept).
+  const claim = async (args: Record<string, unknown>) => (await rpc(hub, path, "tools/call", { name: "kesher_batch_claim", arguments: args })).data.result as { isError?: boolean; content: Array<{ text: string }> };
+  assert.match((await claim({ ids: ["nope"], copy: "a-1" })).content[0]!.text, /task keys/);
+  const off = await claim({ ids: ["design:t1"], copy: "a-1" });
+  assert.equal(off.isError, true);
+  assert.match(off.content[0]!.text, /not online now.*Taking:/);
+  const done = (await rpc(hub, path, "tools/call", { name: "kesher_batch_done", arguments: { ids: ["design:t1"], copy: "a-1", plan: "x" } })).data.result as { isError?: boolean; content: Array<{ text: string }> };
+  assert.match(done.content[0]!.text, /Unknown field "plan"/);
   for (const name of ["kesher_tasks", "kesher_add_task", "kesher_task_action", "kesher_approve", "send_task", "list_devices"]) {
     const r = await rpc(hub, path, "tools/call", { name, arguments: {} });
     assert.equal((r.data.error as { message: string }).message, "Unknown tool.", name);

@@ -10,6 +10,7 @@
 import { DESIGN_ID_LINE } from "./design-agents.js";
 import { TASK_CATEGORY_NAMES, type TaskCategory } from "./task-category.js";
 import { BATCH_ID, BATCH_KINDS, batchKey, type BatchKind, type BatchSelection } from "./gemini-batch-request.js";
+import { batchClaimSteps } from "./gemini-batch-claim.js";
 
 export { BATCH_ID, BATCH_KEY, BATCH_KINDS, batchKey, parseBatchRequest, type BatchKind, type BatchScope, type BatchSelection } from "./gemini-batch-request.js";
 
@@ -99,6 +100,8 @@ export interface GeminiBatchRow {
   state: "waiting" | "sent";
   /** When it was copied / sent (ISO time), while it is "sent". */
   sentAt?: string;
+  /** The handshake (gemini-batch-claim.ts): "claimed" by Gemini, or copied and "unconfirmed" (a "waiting" one was copied but never claimed). */
+  claim?: "claimed" | "unconfirmed";
   /** True when the prompt holds something private: it is never copied. */
   held?: boolean;
   /** The prompt's size in characters. */
@@ -114,6 +117,8 @@ export interface GeminiBatchCopy {
   /** The item keys this copy asks for. */
   ids: string[];
   chars: number;
+  /** The copy's id Gemini claims with (`<stamp>-<index>`), when the build had a stamp. */
+  copyId?: string;
 }
 
 /** One item to build: its kind, id, the title it is sent back under, and its own prompt (without the kind's rules). */
@@ -227,7 +232,7 @@ export interface GeminiBatchKindText {
 /** The names of the kinds in the order the sections of a copy appear. */
 const KIND_ORDER = BATCH_KINDS;
 
-function copyText(items: readonly GeminiBatchItem[], kinds: Partial<Record<BatchKind, GeminiBatchKindText>>, index: number, total: number): string {
+function copyText(items: readonly GeminiBatchItem[], kinds: Partial<Record<BatchKind, GeminiBatchKindText>>, index: number, total: number, stamp?: string): string {
   const tags = items.map((i) => batchTag(i.id)).join(" ");
   const part = total > 1 ? ` (copy ${index} of ${total})` : "";
   const present = KIND_ORDER.filter((k) => items.some((i) => i.kind === k));
@@ -242,6 +247,8 @@ function copyText(items: readonly GeminiBatchItem[], kinds: Partial<Record<Batch
     "",
     `${items.length} task${items.length > 1 ? "s" : ""} for KesherAI (${names})${total > 1 ? `; this is copy ${index} of ${total} of one batch, the other copies come in this chat: do only the tasks below` : ""}. Do every task fully and separately: no merging, no shortening, no placeholder results. Each task has its own heading, Title and task_id; send each back as its kind's delivery section at the end says.`,
     "",
+    // The handshake goes first: Gemini claims before it answers, so two chats never do the same task.
+    ...(stamp ? [batchClaimSteps(`${stamp}-${index}`, items.map((i) => batchKey(i.kind, i.id))), ""] : []),
     ...rules,
     ...items.flatMap((i, n) => [`${n + 1}. ## ${batchHeading(i.kind, i.id, i.title)}`, `Title: ${oneLine(i.title)}`, `task_id: ${i.id}`, i.prompt.trim(), ""]),
     ...endings,
@@ -282,6 +289,8 @@ export interface GeminiBatchOptions {
   designItemChars?: number;
   /** The privacy scan: true when a text holds something private. */
   leaks?: (text: string) => boolean;
+  /** A short stamp (`[a-z0-9]{1,16}`, e.g. the time in base 36): each copy gets the id `<stamp>-<index>` and the claim steps (gemini-batch-claim.ts). */
+  stamp?: string;
 }
 
 /** The result: the copies, and the keys held back (private text or an id the prompt cannot carry). */
@@ -319,15 +328,15 @@ export function buildGeminiBatches(items: readonly GeminiBatchItem[], o: GeminiB
   let cur: GeminiBatchItem[] = [];
   for (const i of usable) {
     const next = [...cur, i];
-    if (cur.length && (next.length > maxItems || copyText(next, o.kinds, 9, 9).length > maxChars)) {
+    if (cur.length && (next.length > maxItems || copyText(next, o.kinds, 9, 9, o.stamp).length > maxChars)) {
       groups.push(cur);
       cur = [i];
     } else cur = next;
   }
   if (cur.length) groups.push(cur);
   const copies = groups.map((g, n): GeminiBatchCopy => {
-    const text = copyText(g, o.kinds, n + 1, groups.length);
-    return { index: n + 1, total: groups.length, text, ids: g.map((i) => batchKey(i.kind, i.id)), chars: text.length };
+    const text = copyText(g, o.kinds, n + 1, groups.length, o.stamp);
+    return { index: n + 1, total: groups.length, text, ids: g.map((i) => batchKey(i.kind, i.id)), chars: text.length, ...(o.stamp ? { copyId: `${o.stamp}-${n + 1}` } : {}) };
   });
   if (copies.some((c) => o.leaks?.(c.text))) throw new Error("A copy holds something private; nothing was copied.");
   return { copies, held };

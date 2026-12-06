@@ -14,6 +14,7 @@ import { designBatchHowTo } from "../../../packages/shared/src/design-agents.js"
 import { CODE_INPUT_SCHEMA, parseCodeSubmission } from "../../../packages/shared/src/code-agents.js";
 import { DESIGN_INPUT_SCHEMA, parseDesignSubmission, removedWords } from "../../../packages/shared/src/design-submit.js";
 import { designTaskGoal } from "../../../packages/shared/src/design-tab.js";
+import { BATCH_CLAIM, BATCH_COPY_ID, parseBatchClaim } from "../../../packages/shared/src/gemini-batch-claim.js";
 import { agentsText, approvalsText, quotasText, taskText, tasksText } from "../../../packages/shared/src/connector-text.js";
 import { MCP_APP_MIME, VIEW_URIS, VIEWS } from "./connector-views.js";
 import { scrubSecrets } from "./diag.js";
@@ -541,6 +542,20 @@ export async function handleRpc(hub: Hub, msg: unknown, hubUrl: string, grantId:
 
 // ---- the Gemini connector: submit-only tools and the research agents' pull, nothing else (docs/GEMINI_MCP.md) ----
 
+/** The arguments of `kesher_batch_claim` (with `plan`) and `kesher_batch_done` (shared gemini-batch-claim.ts checks them again). */
+function BATCH_CLAIM_SCHEMA(plan: boolean) {
+  return {
+    type: "object",
+    properties: {
+      copy: { type: "string", pattern: BATCH_COPY_ID.source, description: "The copy id the prompt gives (e.g. m4k2x1-1)." },
+      ids: { type: "array", items: { type: "string", pattern: "^(design|research|deep|code):[\\w-]{1,64}$" }, minItems: 1, maxItems: BATCH_CLAIM.maxIds, description: "Task keys exactly as the copy lists them (<kind>:<id>)." },
+      ...(plan ? { plan: { type: "string", maxLength: BATCH_CLAIM.planChars, description: "Optional: one short line per task on how you will do it." } } : {}),
+    },
+    required: ["copy", "ids"],
+    additionalProperties: false,
+  } as const;
+}
+
 /** The most design tasks one `kesher_next_design` call may take (each prompt carries the full rules). */
 export const DESIGN_BATCH_MAX = 3;
 
@@ -624,6 +639,21 @@ export const RESEARCH_TOOLS = [
     inputSchema: CODE_INPUT_SCHEMA,
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
+  {
+    name: "kesher_batch_claim",
+    title: "Claim tasks of a KesherAI copy",
+    description:
+      "For a \"KesherAI batch\" prompt pasted into this chat: BEFORE answering, claim the tasks you will do fully now (up to the copy's count) with the copy id and their keys (<kind>:<id>) as the prompt lists them, and optionally a short plan. KesherAI answers which keys are accepted (yours: do only these), which another copy already claimed and which are not offered; wait for that answer. Calling again with the same copy changes nothing.",
+    inputSchema: BATCH_CLAIM_SCHEMA(true),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: "kesher_batch_done",
+    title: "Say the claimed tasks were delivered",
+    description: "After the claimed tasks of a KesherAI batch were delivered (each through its own submit tool), call this with the copy id and their keys. KesherAI answers how many matched, moves them from in progress to done, and says which keys it did not find. Calling again changes nothing.",
+    inputSchema: BATCH_CLAIM_SCHEMA(false),
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
 ] as const;
 
 /** The OAuth scope each Gemini connector tool needs (oauth.ts `GEMINI_SCOPES`). */
@@ -636,6 +666,9 @@ export const RESEARCH_TOOL_SCOPE: Record<(typeof RESEARCH_TOOLS)[number]["name"]
   // The code tools ride the same scope too (the owner's setting on the PC decides whether any task is offered).
   kesher_next_code: "design:submit",
   kesher_submit_code: "design:submit",
+  // The batch handshake rides it too: a connection that can send designs can claim the copies it is given.
+  kesher_batch_claim: "design:submit",
+  kesher_batch_done: "design:submit",
 };
 
 /**
@@ -664,7 +697,7 @@ export async function handleResearchRpc(hub: Hub, msg: unknown, scopes: Readonly
         protocolVersion: (MCP_VERSIONS as readonly string[]).includes(asked) ? asked : MCP_VERSIONS[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "kesher-research", title: "KesherAI research inbox", version: "1.0.0" },
-        instructions: "KesherAI's research, design and code inbox. When a research is done, call kesher_submit_research once with the title, the whole report, the sources and the tasks. For a screen design, call kesher_submit_design once per variant with one self-contained HTML page; a design agent first calls kesher_next_design with its letter and sends the design back with the task_id it got. A code agent calls kesher_next_code with its letter and sends ONE unified diff back with kesher_submit_code and the task_id it got. A research agent calls kesher_next_research with its letter, researches the prompt it gets and submits it with its research_id. Nothing else is possible here.",
+        instructions: "KesherAI's research, design and code inbox. When a research is done, call kesher_submit_research once with the title, the whole report, the sources and the tasks. For a screen design, call kesher_submit_design once per variant with one self-contained HTML page; a design agent first calls kesher_next_design with its letter and sends the design back with the task_id it got. A code agent calls kesher_next_code with its letter and sends ONE unified diff back with kesher_submit_code and the task_id it got. A research agent calls kesher_next_research with its letter, researches the prompt it gets and submits it with its research_id. For a pasted KesherAI batch copy: first kesher_batch_claim the tasks you will do and wait for its answer, deliver only the accepted ones, then kesher_batch_done. Nothing else is possible here.",
       });
     }
     case "ping":
@@ -714,6 +747,16 @@ export async function handleResearchRpc(hub: Hub, msg: unknown, scopes: Readonly
         const until = new Date(item.until).toISOString();
         const agent = String(a.agent).trim().toUpperCase();
         return ok(toolResult({ id: item.id, title: item.title, prompt: item.prompt, until, text: `Code task "${item.title}" (task_id ${item.id}), reserved for you until ${until}. Write ONE unified diff in git format, then send it with kesher_submit_code (task_id "${item.id}", agent "${agent}").` }));
+      }
+      if (params.name === "kesher_batch_claim" || params.name === "kesher_batch_done") {
+        const claim = params.name === "kesher_batch_claim";
+        const a = { ...((params.arguments ?? {}) as Record<string, unknown>) };
+        if (!claim && "plan" in a) return ok(toolError('Unknown field "plan".'));
+        const c = parseBatchClaim(a);
+        if (!c.ok) return ok(toolError(c.error));
+        const r = await hub.geminiBatchAsk(claim ? "batch-claim" : "batch-done", c.value);
+        if ("error" in r) return ok(toolError(r.error));
+        return ok(toolResult({ ok: true, pc: r.pc, text: r.text }));
       }
       if (params.name === "kesher_submit_code") {
         const c = parseCodeSubmission(params.arguments ?? {});

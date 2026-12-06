@@ -9,9 +9,15 @@
  * Plain data and validators only (no Node or browser API): the Worker and the PC share this copy.
  */
 import { parseBatchRequest } from "./gemini-batch-request.js";
+import { parseBatchClaim } from "./gemini-batch-claim.js";
 import { cleanProviderQuotas } from "./provider-quotas.js";
 import { parseAssignTo } from "./task-assign.js";
-export const CONNECTOR_OPS = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel"];
+export const CONNECTOR_OPS = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel", "batch-claim", "batch-done"];
+/**
+ * The ops the Gemini connector sends (its `kesher_batch_claim` / `kesher_batch_done`, gemini-batch-claim.ts), not the
+ * Claude connector: they only mark copied items claimed or delivered, so the PC takes them without the Claude opt-in.
+ */
+export const GEMINI_CONNECTOR_OPS = ["batch-claim", "batch-done"];
 export const CONNECTOR_KINDS = ["research", "deep-research", "design", "code", "task"];
 export const CONNECTOR_ACTIONS = ["run", "queue", "unqueue", "stop", "assign"];
 /** Executors a new task may name (`auto`: the PC's own routing, the same as "+ Task"). */
@@ -166,6 +172,11 @@ export function parseConnectorQuery(x) {
         case "batch-plan": {
             const r = parseBatchRequest({ scope: q.scope, category: q.category, kinds: q.kinds, ids: q.ids });
             return r.ok ? { ...base, ...(r.sel.scope ? { scope: r.sel.scope } : {}), ...(r.sel.category ? { category: r.sel.category } : {}), ...(r.sel.kinds ? { kinds: [...r.sel.kinds] } : {}), ...(r.sel.ids ? { ids: [...r.sel.ids] } : {}) } : null;
+        }
+        case "batch-claim":
+        case "batch-done": {
+            const r = parseBatchClaim({ ids: q.ids, ...(q.copy !== undefined ? { copy: q.copy } : {}), ...(base.op === "batch-claim" && q.plan !== undefined ? { plan: q.plan } : {}) });
+            return r.ok ? { ...base, ids: r.value.ids, ...(r.value.copy ? { copy: r.value.copy } : {}), ...(r.value.plan ? { plan: r.value.plan } : {}) } : null;
         }
         case "action": {
             if (typeof q.taskId !== "string" || !ID.test(q.taskId) || !CONNECTOR_ACTIONS.includes(q.action))

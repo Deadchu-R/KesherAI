@@ -64,7 +64,7 @@ test("build: a long mixed selection is split and every copy carries its kinds' r
 test("state: sent gets the clock and goes to the reader; waiting clears; done hides; stale marks and unknown keys are dropped", async () => {
   const { svc, store } = make([task("t1"), task("t2")], { research, marks: { "design:gone": { at: "old" }, "design:t1": { at: "older" } } });
   assert.equal(await svc.setState(["design:t1", "research:12", "design:nope", "bad id", "code:zz"], "sent"), 2);
-  assert.deepEqual(store.state.marks, { "design:t1": { at: "2026-12-05T18:00:00.000Z", title: "Screen t1", category: "future" }, "research:12": { at: "2026-12-05T18:00:00.000Z", title: "Quotas", category: "10" } }, "the mark keeps the row's title and category");
+  assert.deepEqual(store.state.marks, { "design:t1": { at: "2026-12-05T18:00:00.000Z", copied: true, title: "Screen t1", category: "future" }, "research:12": { at: "2026-12-05T18:00:00.000Z", copied: true, title: "Quotas", category: "10" } }, "the mark keeps the row's title and category, and awaits Gemini's claim");
   assert.deepEqual(store.sent, [12]);
   assert.equal(await svc.setState(["research:12"], "waiting"), 1);
   assert.deepEqual(store.back, [12]);
@@ -206,11 +206,62 @@ test("limits: a per-copy limit the owner saved himself is kept", async () => {
 test("chat tool: counts per kind as text and the surface kind; not ready is an error", async () => {
   const { svc } = make([task("t1", { category: "3" })], { research, code, marks: { "design:t1": { at: "x" } } });
   const text = geminiBatchText(await svc.list());
-  assert.match(text, /4 task\(s\) for Gemini: 2 waiting, 2 in progress at Gemini \(2 of 10 slots used\)/);
+  assert.match(text, /4 task\(s\) for Gemini: 2 waiting, 2 in progress at Gemini \(2 claimed by Gemini, 0 copied and awaiting its claim; 2 of 10 slots used\)/);
   assert.match(text, /By kind: research 1, code 1/);
   const [tool] = geminiBatchTools({ list: () => svc.list(), now: () => 7 });
   const r = await tool!.run({}, {} as never);
   assert.deepEqual(r.surface, { kind: "gemini-batch", data: { at: 7 } });
   assert.equal((await geminiBatchTools({ list: () => undefined })[0]!.run({}, {} as never)).isError, true);
   assert.match(geminiBatchText({ rows: [], categories: [], kinds: {}, limits: { maxInFlight: 10, perCopy: 4 }, used: 0 }), /Nothing waits/);
+});
+
+test("handshake: a copy is 'sent, unconfirmed'; Gemini's claim makes it claimed; another copy is refused; repeats change nothing", async () => {
+  const { svc, store } = make([task("t1"), task("t2"), task("t3")]);
+  await svc.setState(["design:t1", "design:t2"], "sent");
+  let l = await svc.list();
+  assert.deepEqual(l.rows.filter((r) => r.state === "sent").map((r) => [r.key, r.claim]), [["design:t1", "unconfirmed"], ["design:t2", "unconfirmed"]]);
+  const r = await svc.claim({ ids: ["design:t1", "design:t3"], copy: "abc-1", plan: "one board" });
+  assert.deepEqual(r, { accepted: ["design:t1"], taken: [], unknown: ["design:t3"] }, "an item never copied is not offered");
+  assert.equal(store.state.marks["design:t1"]!.by, "gemini");
+  assert.equal(store.state.marks["design:t1"]!.copied, undefined);
+  assert.deepEqual(await svc.claim({ ids: ["design:t1"], copy: "abc-1" }), { accepted: ["design:t1"], taken: [], unknown: [] }, "the same copy again: accepted, idempotent");
+  assert.deepEqual(await svc.claim({ ids: ["design:t1"], copy: "xyz-2" }), { accepted: [], taken: ["design:t1"], unknown: [] }, "another copy cannot take it twice");
+  l = await svc.list();
+  assert.deepEqual(l.rows.filter((x) => x.state === "sent").map((x) => [x.key, x.claim]), [["design:t1", "claimed"], ["design:t2", "unconfirmed"]]);
+  // Copying a claimed item again keeps its claim.
+  await svc.setState(["design:t1"], "sent");
+  assert.equal(store.state.marks["design:t1"]!.claimedAt !== undefined, true);
+});
+
+test("handshake: an unclaimed copy is offered again after the claim window; a claimed one keeps its slot; a late claim still works", async () => {
+  let now = NOW;
+  const { svc } = make([task("t1"), task("t2")], { now: () => now });
+  await svc.setState(["design:t1", "design:t2"], "sent");
+  await svc.claim({ ids: ["design:t2"], copy: "a-1" });
+  now += 31 * 60_000;
+  const l = await svc.list();
+  assert.deepEqual(l.rows.map((r) => [r.key, r.state, r.claim]), [["design:t1", "waiting", "unconfirmed"], ["design:t2", "sent", "claimed"]]);
+  assert.equal(l.used, 1, "the stale copy holds no slot");
+  const b = await svc.build({ scope: "waiting" });
+  assert.deepEqual(b.copies.flatMap((c) => c.ids), ["design:t1"], "only the unclaimed one is offered again");
+  assert.match(b.copies[0]!.copyId ?? "", /^[a-z0-9]+-1$/);
+  assert.match(b.copies[0]!.text, /kesher_batch_claim/);
+  assert.deepEqual((await svc.claim({ ids: ["design:t1"], copy: "a-1" })).accepted, ["design:t1"], "a late claim from the first chat still counts");
+});
+
+test("handshake: done moves claimed items out of progress; repeats say 'already'; unknown keys are unmatched", async () => {
+  const { svc } = make([task("t1"), task("t2")]);
+  await svc.setState(["design:t1"], "sent");
+  await svc.claim({ ids: ["design:t1"], copy: "a-1" });
+  assert.deepEqual(await svc.finish({ ids: ["design:t1", "design:t9"] }), { matched: ["design:t1"], already: [], unmatched: ["design:t9"] });
+  assert.deepEqual(await svc.finish({ ids: ["design:t1"] }), { matched: [], already: ["design:t1"], unmatched: [] });
+  const l = await svc.list();
+  assert.deepEqual(l.rows.map((r) => [r.key, r.state]), [["design:t2", "waiting"]], "done is hidden until its answer arrives");
+  assert.deepEqual(await svc.claim({ ids: ["design:t1"], copy: "a-1" }), { accepted: [], taken: [], unknown: ["design:t1"] }, "a done item cannot be claimed");
+});
+
+test("build: keys asked by name keep the asked order (the automatic list's priority)", async () => {
+  const { svc } = make([task("t1"), task("t2"), task("t3")]);
+  const b = await svc.build({ ids: ["design:t3", "design:t1"] });
+  assert.deepEqual(b.copies[0]!.ids, ["design:t3", "design:t1"]);
 });
