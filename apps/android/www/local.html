@@ -1104,16 +1104,20 @@
       if (!raw || !PM) return;
       tidy.disabled = true;
       await nanoStatus();
-      if (nanoState === "ready") {
-        out.textContent = T("Gemini Nano מסדר…", "Gemini Nano is tidying…");
+      // Same order as the router (routePhoneModel): Gemini Nano, then a model already running on the phone (never an
+      // API model: the note stays on the phone), then plain rules.
+      const local = current?.item && !current.item.api ? current.item : null;
+      const name = nanoState === "ready" ? "Gemini Nano" : local && (local.native || wllama.isModelLoaded()) ? local.name || T("מודל הטלפון", "the phone model") : "";
+      if (name) {
+        out.textContent = T(`${name} מסדר…`, `${name} is tidying…`);
         let got = "";
-        try { got = (await NANO.generate({ prompt: PM.voiceNotePrompt(raw) }))?.text ?? ""; } catch { /* the rules below */ }
+        try { got = (nanoState === "ready" ? (await NANO.generate({ prompt: PM.voiceNotePrompt(raw) }))?.text : await askLong(local, [{ role: "user", content: PM.voiceNotePrompt(raw) }])) ?? ""; } catch { /* the rules below */ }
         const r = PM.readVoiceNote(got, raw);
         text.value = r.text;
-        out.textContent = r.model ? T("סודר ב-Gemini Nano, בטלפון.", "Tidied by Gemini Nano, on the phone.") : T("התשובה של המודל לא התאימה, אז סודר בכללים פשוטים.", "The model's answer did not fit, so simple rules tidied it.");
+        out.textContent = r.model ? T(`סודר ב-${name}, בטלפון.`, `Tidied by ${name}, on the phone.`) : T("התשובה של המודל לא התאימה, אז סודר בכללים פשוטים.", "The model's answer did not fit, so simple rules tidied it.");
       } else {
         text.value = PM.basicTidy(raw);
-        out.textContent = T("סודר בכללים פשוטים (Gemini Nano לא זמין בטלפון הזה).", "Tidied with simple rules (Gemini Nano is not available on this phone).");
+        out.textContent = T("סודר בכללים פשוטים (אין מודל פתוח בטלפון).", "Tidied with simple rules (no model is open on the phone).");
       }
       tidy.disabled = false;
     });
