@@ -93,6 +93,7 @@ async function fakeRun(turns: string[], steps: Record<number, GateCall[]> = {}, 
       return { status: "idle", last: turns[Math.min(turn, turns.length) - 1] ?? "" };
     },
     stopTurn: () => void (stopped = true),
+    ownWorktree: async () => true,
     git: async (_r, args) => ({ code: 0, out: args[0] === "rev-parse" ? "abc\n" : "" }),
     check: async () => ({ code: 0, out: "" }),
     notify: async () => undefined,
