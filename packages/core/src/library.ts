@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
-import { gunzipSync, gzipSync } from "node:zlib";
+import { gunzip, gzip } from "node:zlib";
+import { promisify } from "node:util";
 import { copyFile, mkdir, readdir, readFile, rename, rm, stat, unlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Conversation, ConversationSummary, Project } from "@kesher/shared";
@@ -17,10 +18,23 @@ export const SYNC_SUBFOLDER = "KesherAI";
 /** Files above this size are stored gzip-compressed (losslessly); JSON text shrinks 5–10×. */
 const COMPRESS_ABOVE = 64 * 1024;
 
-async function writeJsonAtomic(path: string, value: unknown): Promise<void> {
-  const tmp = `${path}.${randomUUID()}.tmp`;
+const gzipAsync = promisify(gzip);
+const gunzipAsync = promisify(gunzip);
+
+/**
+ * A library file's bytes: plain JSON, or gzip above {@link COMPRESS_ABOVE}. The compression runs on Node's thread pool,
+ * not the main thread (a long run's chat is several MB; gzipSync held every request up while it saved, 06.12).
+ *
+ * @param value - What to store.
+ */
+export async function encodeJson(value: unknown): Promise<string | Buffer> {
   const text = JSON.stringify(value);
-  await writeFile(tmp, text.length > COMPRESS_ABOVE ? gzipSync(text, { level: 6 }) : text);
+  return text.length > COMPRESS_ABOVE ? gzipAsync(text, { level: 6 }) : text;
+}
+
+async function writeJsonAtomic(path: string, value: unknown, body?: string | Buffer): Promise<void> {
+  const tmp = `${path}.${randomUUID()}.tmp`;
+  await writeFile(tmp, body ?? (await encodeJson(value)));
   // Windows: a reader or a virus scanner holding the file makes the rename fail for a moment; try again.
   for (let i = 0; ; i++) {
     try {
@@ -51,7 +65,7 @@ async function readJson<T>(path: string): Promise<T | undefined> {
         await new Promise((r) => setTimeout(r, 25 * (i + 1)));
       }
     }
-    const text = buf[0] === 0x1f && buf[1] === 0x8b ? gunzipSync(buf).toString("utf8") : buf.toString("utf8");
+    const text = buf[0] === 0x1f && buf[1] === 0x8b ? (await gunzipAsync(buf)).toString("utf8") : buf.toString("utf8");
     return JSON.parse(text) as T;
   } catch {
     return undefined;
@@ -205,12 +219,14 @@ export class Library {
 
   private async persist(kind: Kind, id: string, value: unknown): Promise<void> {
     await mkdir(join(this.dir, kind), { recursive: true });
-    await writeJsonAtomic(this.path(kind, id), value);
+    // Encoded once for both copies (the sync folder's copy compressed it a second time before).
+    const body = await encodeJson(value);
+    await writeJsonAtomic(this.path(kind, id), value, body);
     const root = this.syncRoot();
     if (root) {
       try {
         await mkdir(join(root, kind), { recursive: true });
-        await writeJsonAtomic(this.path(kind, id, root), value);
+        await writeJsonAtomic(this.path(kind, id, root), value, body);
       } catch (err) {
         console.warn(`[library] could not write to the sync folder: ${(err as Error).message}`);
       }

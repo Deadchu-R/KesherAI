@@ -102,6 +102,7 @@ import { boardCommand } from "./hub-board.js";
 import { agentLabelCommand, inboxCommand } from "./hub-commands.js";
 import type { TaskChatLogEntry } from "./hub-task-chat.js";
 import { installSpawnStats } from "./spawn-stats.js";
+import { logSlowRoutes, startLoopLagMonitor } from "./perf-monitor.js";
 import { ExternalAgents, gitIn } from "./external-agents.js";
 import { ClaudeWorkReader } from "./claude-work.js";
 import { ClaudeStatusReader } from "./claude-status.js";
@@ -208,6 +209,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   const { paths, config, resetBackup } = await openDataDir(options);
   // One line a minute in main.log: how many programs were started, by kind (spawn-stats.ts).
   const stopSpawnStats = options.worker ? undefined : installSpawnStats();
+  // `[perf] loop-lag` lines in main.log when the event loop is held up (06.12: the remote barely answered under load).
+  const stopLoopLag = options.worker ? undefined : startLoopLagMonitor();
   const worker = options.worker;
   // The bulky data drive (data-drive.ts): temp for every agent, task and worker goes to `<drive>\\KesherAI-data\\tmp`, and what an earlier
   // "move to the data drive" copied is removed from the old place.
@@ -1378,6 +1381,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     if ((err.statusCode ?? 500) < 500) return;
     services.faults.add({ kind: "server", where: `${req.method} ${req.routeOptions?.url ?? req.url.split("?")[0]}`, message: `${err.message}\n${(err.stack ?? "").split("\n").slice(1, 7).join("\n")}`.trim() });
   });
+  // `[perf] slow route=… ms=…` for any answer over a second (the route pattern, never ids or query strings).
+  logSlowRoutes(app);
   injectRef.app = app;
   // Cross-origin access: the model API (/v1) for web apps of any origin (they need an access key);
   // KesherAI's own API only for its own pages, the Android app and, for /api/browser, the extension.
@@ -1608,6 +1613,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       if (services.restarting) services.tunnel.detach();
       else services.tunnel.stop();
       stopSpawnStats?.();
+      stopLoopLag?.();
       services.externalAgents?.close();
       await webBuilds.close();
       mcp.close();

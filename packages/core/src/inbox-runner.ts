@@ -1237,9 +1237,18 @@ export class TaskInbox {
       .map((t) => ({ from: t.movedFrom!.from, to: t.runBy }));
   }
 
-  /** Reads the queue file once; a run cut off by a restart is marked failed (its worktree stays for a look). */
-  private async load(): Promise<void> {
-    if (this.loaded) return;
+  /**
+   * Reads the queue file once; a run cut off by a restart is marked failed (its worktree stays for a look). Calls that
+   * come while the first read is out wait for it (06.12: an add during the first read went into the empty list, and
+   * the read then replaced the list without it).
+   */
+  private load(): Promise<void> {
+    return (this.loading ??= this.loadOnce());
+  }
+
+  private loading: Promise<void> | undefined;
+
+  private async loadOnce(): Promise<void> {
     this.loaded = true;
     try {
       const raw = JSON.parse(await readFile(this.d.file, "utf8")) as Saved;
@@ -1483,15 +1492,26 @@ export class TaskInbox {
     for (const cb of this.listeners) cb();
     this.noteRunEnds();
     this.noteClosedAsks();
-    const body = JSON.stringify(this.saved, null, 1);
-    this.saving = this.saving.then(async () => {
+    // A burst of saves while a write is out shares one next write, which takes the queue as it is when it starts: the
+    // file (up to 300 tasks with their diffs and reports, several MB) is serialized once per write, not once per call
+    // (06.12: dozens of saves a minute held the server's loop up). Every caller still settles only after a write that
+    // started after its call.
+    if (this.nextSave) return this.nextSave;
+    const next = this.saving.then(async () => {
+      this.nextSave = undefined;
+      const body = JSON.stringify(this.saved, null, 1);
       await mkdir(dirname(this.d.file), { recursive: true });
       const tmp = `${this.d.file}.${process.pid}.tmp`;
       await writeFile(tmp, body);
       await rename(tmp, this.d.file);
     }).catch(() => undefined);
-    return this.saving;
+    this.nextSave = next;
+    this.saving = next;
+    return next;
   }
+
+  /** The write that has not started yet (later saves join it), or undefined. */
+  private nextSave: Promise<void> | undefined;
 
   /**
    * Tells which asks ended since the last save (every path that ends an ask saves, or ends a message ask), so their
@@ -2142,10 +2162,20 @@ export class TaskInbox {
     void this.pumpOpencode().catch(() => undefined);
     void this.pumpGhostcli().catch(() => undefined);
     void this.pumpGeminiCode().catch(() => undefined);
-    if (s.enabled && s.repo) await this.commitToInbox([[`tasks/${spec.id}.md`, taskFileText(parsed.spec)]], `inbox: task ${spec.id}`).catch((e) => {
+    // The branch copy is a mirror: the task is saved above. Its write waits behind a running commit (pull and push, up
+    // to a minute), so the caller does not (06.12: the connector's add timed out on the hub while a push ran).
+    if (s.enabled && s.repo) this.mirrorWrites = this.commitToInbox([[`tasks/${spec.id}.md`, taskFileText(parsed.spec)]], `inbox: task ${spec.id}`).catch((e) => {
       this.saved.lastError = `Could not write the task to ${s.branch}: ${(e as Error).message.slice(0, 160)}`;
     });
     return t;
+  }
+
+  /** The last branch write {@link add} started without waiting (tests and closing wait for it). */
+  private mirrorWrites: Promise<void> = Promise.resolve();
+
+  /** Settles when the branch writes that adds started are done (or failed; failures are in `lastError`). */
+  mirrorSettled(): Promise<void> {
+    return this.mirrorWrites;
   }
 
   /**
@@ -2340,7 +2370,8 @@ export class TaskInbox {
     if (status.code !== 0) throw new Error(status.out.slice(0, 300));
     const remote = (await this.d.git(repo, ["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${br}`])).code === 0;
     if (status.out.trim()) {
-      await this.d.git(wt, ["add", "-A", "--", "tasks", "results"]);
+      // Only the folders that exist: a missing one fails the whole add (a new branch has no results/ yet).
+      await this.d.git(wt, ["add", "-A", "--", ...["tasks", "results"].filter((p) => existsSync(join(wt, p)))]);
       const c = await this.d.git(wt, [...AUTHOR, "commit", "--quiet", "--no-verify", "-m", message]);
       if (c.code !== 0 && !/nothing to commit|no changes added/i.test(c.out)) throw new Error(c.out.slice(0, 300));
     } else if (remote) {
