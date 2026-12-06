@@ -61,7 +61,10 @@ test("pair, then a sealed command runs once, is answered sealed, and a replay do
 
   const env = await sealMessage({ from: "phone1", to: "comp1", kind: "companion_cmd" }, makeCompanionCmd("companion-open", "cmd1", now), phone.privateKey, hub.companionKey);
   hub.queue.push(env as unknown as CompanionEnvelope);
-  assert.equal(await r.pollOnce(), true);
+  // The pairing's own first poll may still hold the busy flag (pollOnce answers false then): try again until it takes.
+  let got = false;
+  await waitFor(async () => (got = await r.pollOnce()));
+  assert.equal(got, true);
   assert.deepEqual(ran, ["start"]);
   assert.equal(hub.got.length, 1);
   const body = await openEnvelope(hub.got[0] as never, phone.privateKey, hub.companionKey);
