@@ -525,6 +525,33 @@ test("an outside agent's session id is saved with its chat (so a restart resumes
   }
 });
 
+test("saves of one chat asked for meanwhile are folded into one more write, and the latest state lands last", async () => {
+  const { server } = await setup();
+  try {
+    const m = server.services.conversations as unknown as { saveNow: (id: string) => Promise<void>; open: (id: string) => Promise<{ session: { messages: AgentMessage[] } } | undefined> };
+    await server.app.inject({ method: "PUT", url: "/api/settings", payload: { activeModels: { chat: "fake/m" } } });
+    const c = (await server.app.inject({ method: "POST", url: "/api/conversations", payload: { kind: "chat" } })).json() as { id: string };
+    const opened = await m.open(c.id);
+    assert.ok(opened);
+    const library = server.services.library;
+    const real = library.saveConversation.bind(library);
+    let writes = 0;
+    library.saveConversation = async (conv) => {
+      writes++;
+      return real(conv);
+    };
+    const first = m.saveNow(c.id);
+    opened.session.messages.push({ role: "user", content: "newest" } as AgentMessage);
+    const rest = [m.saveNow(c.id), m.saveNow(c.id), m.saveNow(c.id)];
+    await Promise.all([first, ...rest]);
+    assert.equal(writes, 2);
+    const saved = await library.getConversation(c.id);
+    assert.equal(saved?.messages.at(-1)?.content, "newest");
+  } finally {
+    await server.close();
+  }
+});
+
 test("a code session in its own worktree: setup runs first, variables reach commands, delete keeps work unless told", async () => {
   const { server } = await setup();
   const { runIn } = await import("./run-in.js");

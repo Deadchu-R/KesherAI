@@ -189,6 +189,9 @@ export class ConversationManager {
   /** "Keep going until done": a conversation's goal, and how many times it was sent back to work. */
   private readonly goals = new Map<string, { goal: string; rounds: number; checking?: boolean }>();
   private readonly saveTimers = new Map<string, NodeJS.Timeout>();
+  /** The write in progress per chat ({@link saveNow}), and the chats asked to save again once it ends. */
+  private readonly saving = new Map<string, Promise<void>>();
+  private readonly saveAgain = new Set<string>();
   /** The Unreal project the chats work on (shared, like Unity's active project). */
   private readonly unrealState: { project?: string } = {};
   /** Each chat's current turn (its message), so a turn's engine writes share one game checkpoint. */
@@ -2312,8 +2315,37 @@ export class ConversationManager {
   async saveNow(id: string): Promise<void> {
     clearTimeout(this.saveTimers.get(id));
     this.saveTimers.delete(id);
+    // One write per chat at a time: a save asked for meanwhile is folded into one more write after it (a run's chat is
+    // several MB to build and compress; overlapping saves built it twice and could land an older copy last).
+    const running = this.saving.get(id);
+    if (running) {
+      this.saveAgain.add(id);
+      return running;
+    }
+    const write = (async () => {
+      try {
+        do {
+          this.saveAgain.delete(id);
+          await this.writeSession(id);
+        } while (this.saveAgain.has(id));
+      } finally {
+        this.saving.delete(id);
+        this.saveAgain.delete(id);
+      }
+    })();
+    this.saving.set(id, write);
+    return write;
+  }
+
+  /**
+   * Writes one session's state. The record around the messages comes from the library's in-memory summary, not the
+   * file: reading and parsing a multi-MB run chat every 300 ms held the server's main thread (06.12).
+   *
+   * @param id - Conversation id.
+   */
+  private async writeSession(id: string): Promise<void> {
     const session = this.sessions.get(id);
-    const conversation = await this.deps.library.getConversation(id);
+    const conversation = this.deps.library.summary(id);
     if (!session || !conversation) return;
     await this.deps.library.saveConversation({
       ...conversation,
