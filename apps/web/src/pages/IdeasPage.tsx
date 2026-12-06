@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Idea, IdeaKind, IdeaProgress, IdeaSession, IdeaStage, IdeaVerdict } from "@kesher/shared";
 import { api, withToken } from "../api";
+import { startPolling } from "../poll";
 import { getLocale, he$ } from "../i18n";
 import { langName } from "../DetectedLang";
 import { Select } from "../ui/Select";
@@ -257,8 +258,8 @@ function SessionView({ id, onBack }: { id: string; onBack: () => void }) {
   const live = !!s && (s.status === "transcribing" || s.status === "sorting" || !!s.researchAll || s.ideas.some((i) => i.research?.status === "running"));
   useEffect(() => {
     if (!live) return;
-    const t = window.setInterval(load, 4000);
-    return () => window.clearInterval(t);
+    // 10 s while the tab is hidden (poll.ts).
+    return startPolling(load, 4000);
   }, [live, id]);
   if (!s) return <p className="muted">…</p>;
   /** Calls the server and shows the session it answers with; errors as a toast. */

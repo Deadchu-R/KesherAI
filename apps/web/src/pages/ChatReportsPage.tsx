@@ -2,6 +2,7 @@ import { originalSections } from "../chat-report-text";
 import { Fragment, useEffect, useRef, useState, type ReactNode } from "react";
 import { ModelSuggest } from "../ModelSuggest";
 import { api } from "../api";
+import { startPolling } from "../poll";
 import { getLocale, he$ } from "../i18n";
 import { text, unzipSome, waTitle } from "../ImportPeopleChats";
 import { toast } from "../library";
@@ -369,8 +370,8 @@ function ReportView({ id, onGone }: { id: string; onGone: () => void }) {
   useEffect(load, [id]);
   useEffect(() => {
     if (!r || r.status === "done" || r.status === "error") return;
-    const t = setInterval(load, 3000);
-    return () => clearInterval(t);
+    // 10 s while the tab is hidden (poll.ts).
+    return startPolling(load, 3000);
   }, [r?.status]);
   if (!r) return <p className="muted">{L("טוען…", "Loading…")}</p>;
   const n = r.numbers;

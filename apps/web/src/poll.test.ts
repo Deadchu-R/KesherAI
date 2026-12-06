@@ -1,6 +1,33 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HIDDEN_POLL_MS, pollDelay } from "./poll.js";
+import { HIDDEN_POLL_MS, nextPollDelay, pollDelay, startPolling } from "./poll.js";
+
+test("a paused poll waits for the tab to show; a slow one keeps polling", () => {
+  assert.equal(nextPollDelay(4000, false, "pause"), 4000);
+  assert.equal(nextPollDelay(4000, true, "pause"), undefined);
+  assert.equal(nextPollDelay(4000, true, "slow"), HIDDEN_POLL_MS);
+  assert.equal(nextPollDelay(4000, true), HIDDEN_POLL_MS);
+});
+
+test("startPolling calls at once, never twice at the same time, and stops", async () => {
+  let calls = 0;
+  let open = 0;
+  let most = 0;
+  const stop = startPolling(async () => {
+    calls++;
+    open++;
+    most = Math.max(most, open);
+    await new Promise((r) => setTimeout(r, 15));
+    open--;
+  }, 5);
+  await new Promise((r) => setTimeout(r, 80));
+  stop();
+  const seen = calls;
+  await new Promise((r) => setTimeout(r, 40));
+  assert.ok(seen >= 2, `polled ${seen} times`);
+  assert.equal(most, 1);
+  assert.equal(calls, seen);
+});
 
 test("a visible tab keeps its pace, a hidden one polls every 10 s at most", () => {
   assert.equal(pollDelay(3000, false), 3000);

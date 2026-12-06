@@ -1,6 +1,7 @@
 import { previewText } from "@kesher/shared";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { api } from "../api";
+import { startPolling } from "../poll";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { BarPopover } from "../ui/BarPopover";
@@ -40,12 +41,11 @@ export function useInbox(every = 5000): [Inbox, () => void] {
   const [n, setN] = useState(0);
   useEffect(() => {
     let alive = true;
-    const tick = () => !document.hidden && api<Inbox>("/api/inbox").then((b) => alive && setBox(b), () => undefined);
-    void tick();
-    const id = setInterval(tick, every);
+    // The bell is on every page: no polling while the tab is hidden, one read as soon as it shows (poll.ts).
+    const stop = startPolling(() => api<Inbox>("/api/inbox").then((b) => alive && setBox(b), () => undefined), every, { whenHidden: "pause" });
     return () => {
       alive = false;
-      clearInterval(id);
+      stop();
     };
   }, [every, n]);
   return [box, () => setN((x) => x + 1)];

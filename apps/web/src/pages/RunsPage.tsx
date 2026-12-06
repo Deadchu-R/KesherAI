@@ -12,6 +12,7 @@ import "../runs-page.css";
 import { useEffect, useMemo, useState } from "react";
 import { describeStep, EXECUTOR_NAMES, groupRunsByTask, RUN_STATES, type RunLine, type RunState, type RunView } from "@kesher/shared";
 import { api } from "../api";
+import { startPolling } from "../poll";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { FailureChip, WhyTasksFail } from "../FailureViews";
@@ -191,12 +192,12 @@ function RunTranscript({ run, onBack, onContinued }: { run: RunView; onBack: () 
   const live = run.state === "working" || run.state === "approval";
   useEffect(() => {
     let on = true;
-    const get = () => void api<{ lines: RunLine[] }>(`/api/runs/${encodeURIComponent(run.id)}/transcript`).then((r) => on && setLines(r.lines), () => on && setLines((l) => l ?? []));
-    get();
-    const timer = live ? setInterval(get, 4000) : undefined;
+    const get = () => api<{ lines: RunLine[] }>(`/api/runs/${encodeURIComponent(run.id)}/transcript`).then((r) => on && setLines(r.lines), () => on && setLines((l) => l ?? []));
+    // A live run is followed every 4 s (10 s while the tab is hidden, never two reads at once: poll.ts); a finished one is read once.
+    const stop = live ? startPolling(get, 4000) : (void get(), undefined);
     return () => {
       on = false;
-      clearInterval(timer);
+      stop?.();
     };
   }, [run.id, live]);
   const promote = () => {

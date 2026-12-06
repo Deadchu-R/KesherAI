@@ -30,6 +30,7 @@ import { PrivacyHitHost } from "./privacy";
 import { Suspense, lazy, useEffect, useState } from "react";
 import { SaveToCourse, type WebClip } from "./SaveToCourse";
 import { api, isRemote } from "./api";
+import { startPolling } from "./poll";
 import { getLocale, t } from "./i18n";
 import { Sidebar } from "./Sidebar";
 import { useAppMenu } from "./AppMenu";
@@ -498,10 +499,8 @@ function RemoteBanner() {
   const [asks, setAsks] = useState<Array<{ code: string; device: string }>>([]);
   useEffect(() => {
     if (isRemote()) return;
-    const read = () => void api<{ active: boolean; waiting?: Array<{ code: string; device: string }> }>("/api/remote-desktop").then((s) => { setOn(s.active); setAsks(s.waiting ?? []); }, () => undefined);
-    read();
-    const id = setInterval(() => !document.hidden && read(), 5000);
-    return () => clearInterval(id);
+    // No polling while the window is hidden; one read as soon as it shows (poll.ts).
+    return startPolling(() => api<{ active: boolean; waiting?: Array<{ code: string; device: string }> }>("/api/remote-desktop").then((s) => { setOn(s.active); setAsks(s.waiting ?? []); }, () => undefined), 5000, { whenHidden: "pause" });
   }, []);
   const he = getLocale() === "he";
   const decide = (code: string, d: "once" | "always" | "deny") => void api(`/api/remote-desktop/decide/${code}?d=${d}`, { method: "POST" }).then(() => setAsks((a) => a.filter((x) => x.code !== code)));

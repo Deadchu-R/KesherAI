@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
+import { startPolling } from "./poll";
 import { getLocale, t, he$ } from "./i18n";
 import { Select } from "./ui/Select";
 import { standbyText, type Standby } from "./standby";
@@ -35,12 +36,11 @@ function useGuard(ms: number): [GuardStatus | null, (g: GuardStatus) => void] {
   const [g, setG] = useState<GuardStatus | null>(null);
   useEffect(() => {
     let alive = true;
-    const load = () => void api<GuardStatus>("/api/guard").then((x) => alive && setG(x), () => undefined);
-    load();
-    const timer = setInterval(load, ms);
+    // The guard banner is on every page: no polling while the tab is hidden, one read as soon as it shows (poll.ts).
+    const stop = startPolling(() => api<GuardStatus>("/api/guard").then((x) => alive && setG(x), () => undefined), ms, { whenHidden: "pause" });
     return () => {
       alive = false;
-      clearInterval(timer);
+      stop();
     };
   }, [ms]);
   return [g, setG];

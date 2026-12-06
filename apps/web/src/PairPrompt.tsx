@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, isRemote } from "./api";
+import { startPolling } from "./poll";
 import { getLocale, he$ } from "./i18n";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -12,16 +13,21 @@ export function PairPrompt() {
   useEffect(() => {
     // Only the computer itself answers pairing requests (a phone's view never asks).
     let stop = isRemote();
+    if (stop) return;
+    let end = () => {};
     const load = () =>
       api<Request[]>("/api/pair").then(
         (r) => !stop && setReqs(r),
-        () => (stop = true), // not this computer (a phone's view): nothing to ask
+        () => {
+          stop = true; // not this computer (a phone's view): nothing to ask
+          end();
+        },
       );
-    void load();
-    const id = setInterval(() => !stop && void load(), 3000);
+    // No polling while the window is hidden; a request waiting shows as soon as it is looked at again (poll.ts).
+    end = startPolling(load, 3000, { whenHidden: "pause" });
     return () => {
       stop = true;
-      clearInterval(id);
+      end();
     };
   }, []);
   const r = reqs[0];

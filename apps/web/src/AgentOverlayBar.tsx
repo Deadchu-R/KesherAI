@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { agentOverlayView, overlayMode, type AgentOverlayFrame, type OverlayMode } from "@kesher/shared";
 import { api } from "./api";
+import { startPolling } from "./poll";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { OPEN_WINDOW_SELECTOR, readAgentBarMode, writeAgentBarMode } from "./agent-bar-state";
@@ -30,10 +31,8 @@ export function AgentOverlayBar() {
   /** The waiting runs the person already saw (touching the bar dismisses them until a new one waits). */
   const [ack, setAck] = useState("");
   useEffect(() => {
-    const load = () => !document.hidden && void api<AgentOverlayFrame>("/api/agent-overlay").then(setFrame, () => setFrame(undefined));
-    load();
-    const poll = window.setInterval(load, 4000);
-    return () => window.clearInterval(poll);
+    // Every page carries this bar, so it does not poll at all while the tab is hidden (startPolling, poll.ts).
+    return startPolling(() => api<AgentOverlayFrame>("/api/agent-overlay").then(setFrame, () => setFrame(undefined)), 4000, { whenHidden: "pause" });
   }, []);
   const view = agentOverlayView(frame, now);
   const runsKey = `${view.rows.map((r) => `${r.kind}:${r.id}`).join(",")}|${view.more}|${view.waitingKey}`;

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, withToken } from "../api";
+import { startPolling } from "../poll";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import "./design-page.css";
@@ -46,8 +47,7 @@ export function DesignPage() {
   // While a render runs, follow it.
   useEffect(() => {
     if (!s?.running) return;
-    const t = setInterval(() => void load(), 2000);
-    return () => clearInterval(t);
+    return startPolling(load, 2000);
   }, [s?.running, load]);
 
   const render = async () => {

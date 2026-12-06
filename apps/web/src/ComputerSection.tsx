@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
+import { startPolling } from "./poll";
 import { getLocale, he$, t } from "./i18n";
 import type { LiveState } from "./control-live-view";
 
@@ -82,12 +83,11 @@ export function ComputerBanner({ hidden }: { hidden?: boolean }) {
   const [s, setS] = useState<LiveState | null>(null);
   useEffect(() => {
     let alive = true;
-    const tick = () => !document.hidden && api<LiveState>("/api/control/live?lite=1").then((x) => alive && setS(x), () => undefined);
-    void tick();
-    const id = setInterval(tick, 2000);
+    // A bar on every page: no polling while the tab is hidden, one read as soon as it shows (poll.ts).
+    const stop = startPolling(() => api<LiveState>("/api/control/live?lite=1").then((x) => alive && setS(x), () => undefined), 2000, { whenHidden: "pause" });
     return () => {
       alive = false;
-      clearInterval(id);
+      stop();
     };
   }, []);
   const active = !!s && (s.browser.active || (s.computer.enabled && s.computer.active));

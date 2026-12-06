@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
+import { startPolling } from "./poll";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { Select } from "./ui/Select";
@@ -30,12 +31,11 @@ function useHandoff(ms: number): [HandoffView | null, (v: HandoffView) => void] 
   const [v, setV] = useState<HandoffView | null>(null);
   useEffect(() => {
     let alive = true;
-    const load = () => !document.hidden && void api<HandoffView>("/api/cooldown").then((r) => alive && setV(r), () => alive && setV(null));
-    load();
-    const id = window.setInterval(load, ms);
+    // Not while the tab is hidden; one read as soon as it shows (poll.ts).
+    const stop = startPolling(() => api<HandoffView>("/api/cooldown").then((r) => alive && setV(r), () => alive && setV(null)), ms, { whenHidden: "pause" });
     return () => {
       alive = false;
-      window.clearInterval(id);
+      stop();
     };
   }, [ms]);
   return [v, setV];

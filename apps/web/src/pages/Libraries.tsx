@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { startPolling } from "../poll";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 
@@ -36,8 +37,7 @@ export function LibrariesPage() {
   const busy = data?.catalog.some((c) => c.installing) ?? false;
   useEffect(() => {
     if (!busy) return;
-    const t = setInterval(() => void load(), 2000);
-    return () => clearInterval(t);
+    return startPolling(load, 2000);
   }, [busy]);
   const install = async (body: Record<string, string>) => {
     try {

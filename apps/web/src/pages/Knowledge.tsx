@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { startPolling } from "../poll";
 import { getLocale, he$ } from "../i18n";
 import { desktop, toast } from "../library";
 
@@ -70,10 +71,9 @@ export function KnowledgePage() {
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<Hit[] | null>(null);
   const load = () => api<{ bases: Base[]; semantic: Semantic }>("/api/knowledge").then((r) => { setBases(r.bases); setSem(r.semantic); }, (e: Error) => toast(e.message));
+  // Every 4 s while shown, 10 s while the tab is hidden, never two reads at once (poll.ts).
   useEffect(() => {
-    void load();
-    const t = setInterval(() => void load(), 4000);
-    return () => clearInterval(t);
+    return startPolling(load, 4000);
   }, []);
   const search = async () => {
     if (!query.trim()) return;
