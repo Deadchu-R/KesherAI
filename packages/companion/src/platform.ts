@@ -169,6 +169,38 @@ export async function setAutostart(on: boolean, launcher: string): Promise<void>
   else await exec("reg.exe", ["delete", key, "/v", RUN_KEY_NAME, "/f"], { windowsHide: true }).catch(() => undefined);
 }
 
+/** What the "start with Windows" entry points at, for the startup toggle's diagnostics. */
+export interface StartupState {
+  /** Whether the entry exists in this user's Run list (always false off Windows). */
+  on: boolean;
+  /** The command the entry runs (`wscript.exe "C:\…\kesher-companion.vbs"`), empty when there is none. */
+  target: string;
+  /** Whether the file the entry points at still exists (false after a move, an uninstall or a broken install). */
+  targetExists: boolean;
+}
+
+/**
+ * Reads the "start with Windows" entry as one picture for the toggle: whether it is set, what it would run and
+ * whether what it names still exists, so a "start with Windows" that would silently fail can be shown.
+ *
+ * @returns The entry's state (off, no target off Windows and on other systems).
+ */
+export async function startupState(): Promise<StartupState> {
+  if (process.platform !== "win32") return { on: false, target: "", targetExists: false };
+  const key = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
+  let out = "";
+  try {
+    out = await exec("reg.exe", ["query", key, "/v", RUN_KEY_NAME], { windowsHide: true }).then((r) => r.stdout);
+  } catch {
+    return { on: false, target: "", targetExists: false }; // no entry
+  }
+  const line = out.split(/\r?\n/).find((l) => l.includes(RUN_KEY_NAME)) ?? "";
+  const m = line.match(/REG_SZ\s+(.+)$/);
+  const target = (m?.[1] ?? "").trim();
+  const file = target.match(/"([^"]+)"/)?.[1] ?? target.replace(/^wscript\.exe\s+/i, "").trim();
+  return { on: !!target, target, targetExists: !!file && existsSync(file) };
+}
+
 /**
  * Opens a local page as a small window of its own (the quick chat): Edge's app mode, which every Windows 10 and 11
  * has, so no browser tabs or address bar; the default browser when Edge is not found.

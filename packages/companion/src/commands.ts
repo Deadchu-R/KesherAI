@@ -4,6 +4,11 @@
  * everywhere and the rules live in one place. Everything it touches comes in through {@link CommandDeps}, so the tests
  * run it without processes.
  */
+import { existsSync } from "node:fs";
+import { readdir, readFile, rm, stat } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { appExe, dataRoot, freeBytes, startupState } from "./platform.js";
 import { COMMANDS, type CommandName, type CommandResult, type CompanionStatus, type Say } from "./types.js";
 import type { Watchdog } from "./watchdog.js";
 
@@ -35,6 +40,157 @@ export type ChatCommandName = (typeof CHAT_COMMANDS)[number];
 const isChatCommand = (n: CommandName): n is ChatCommandName => (CHAT_COMMANDS as readonly string[]).includes(n);
 
 const say = (en: string, he: string): Say => ({ en, he });
+
+/** What one "repair" found while checking the computer (the routine itself never throws). */
+export interface RepairReport {
+  /** Lock files whose recorded process id is gone, so their lock was left behind by a crash. */
+  staleLocks: string[];
+  /** SQLite files checked and their answer (`ok` = the file is sound). */
+  dbFiles: Array<{ file: string; ok: boolean; detail: string }>;
+  /** Runtime paths that are missing or unreachable. */
+  paths: Array<{ path: string; detail: string }>;
+  /** True when nothing was found wrong. */
+  clean: boolean;
+}
+
+/** A lock file that records which process holds it (`{ pid }`, written next to what it locks). */
+interface LockFile {
+  pid: unknown;
+}
+
+/** Whether a process id is alive: on Windows only, since this Companion is a Windows tray program. */
+function processAlive(pid: number): boolean {
+  if (process.platform !== "win32") return true; // unknown elsewhere: never remove a lock we are not sure of
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code !== "ESRCH";
+  }
+}
+
+/** Removes the stale SQLite journal files (`-wal`, `-shm`) an unclean shutdown leaves beside a database. */
+async function cleanJournal(file: string, stale: string[]): Promise<void> {
+  for (const tail of ["-wal", "-shm"]) {
+    const side = `${file}${tail}`;
+    if (!existsSync(side)) continue;
+    await rm(side, { force: true }).then(
+      () => stale.push(side),
+      () => undefined,
+    );
+  }
+}
+
+/** Runs `PRAGMA integrity_check` on one SQLite file through `node:sqlite` (read-only, so repair never changes data). */
+async function checkSqlite(file: string): Promise<{ file: string; ok: boolean; detail: string }> {
+  let db: { prepare(sql: string): { get(): unknown }; close(): void } | undefined;
+  try {
+    const sqlite = (await import("node:sqlite")) as unknown as { DatabaseSync: new (path: string, options?: object) => unknown };
+    db = new sqlite.DatabaseSync(file, { readOnly: true }) as typeof db;
+    const row = db!.prepare("PRAGMA integrity_check").get() as Record<string, unknown> | undefined;
+    const first = row ? String(Object.values(row)[0] ?? "") : "";
+    return { file, ok: first === "ok", detail: first === "ok" ? "ok" : first || "no answer" };
+  } catch (err) {
+    return { file, ok: false, detail: (err as Error).message };
+  } finally {
+    try {
+      db?.close();
+    } catch {
+      /* already closed */
+    }
+  }
+}
+
+/**
+ * The one-click repair routine: clears stale lock files, validates the local SQLite databases and reports the
+ * runtime paths it depends on. It only reports — it never deletes a lock whose process is still alive, and a broken
+ * database is named, not repaired.
+ *
+ * @returns What was found (never throws, so pressing Repair always answers).
+ */
+export async function repairRoutine(): Promise<RepairReport> {
+  const report: RepairReport = { staleLocks: [], dbFiles: [], paths: [], clean: true };
+  const root = dataRoot();
+
+  // Lock files: only the ones naming their holder's process id, so a live lock is never touched.
+  try {
+    for (const name of await readdir(root)) {
+      if (!name.endsWith(".lock")) continue;
+      const file = join(root, name);
+      let lock: LockFile | undefined;
+      try {
+        lock = JSON.parse(await readFile(file, "utf8")) as LockFile;
+      } catch {
+        continue; // not ours to judge
+      }
+      const pid = typeof lock.pid === "number" ? lock.pid : Number(lock.pid);
+      if (!Number.isInteger(pid) || pid <= 0 || processAlive(pid)) continue;
+      await rm(file, { force: true }).then(
+        () => report.staleLocks.push(name),
+        () => undefined,
+      );
+    }
+  } catch {
+    // data folder unreadable: reported below as a path problem
+  }
+
+  // SQLite state: every database in the data folder, read-only.
+  try {
+    for (const name of await readdir(root)) {
+      if (!name.endsWith(".db")) continue;
+      const file = join(root, name);
+      report.dbFiles.push(await checkSqlite(file));
+      await cleanJournal(file, report.staleLocks);
+    }
+  } catch {
+    /* covered by the path checks below */
+  }
+
+  // Runtime paths: the data folder, this program and the app the Companion starts, plus a drive with room to work.
+  const checks = [
+    { path: root, detail: existsSync(root) ? "exists" : "missing" },
+    { path: appExe(), detail: existsSync(appExe()) ? "exists" : "missing" },
+    { path: tmpdir(), detail: existsSync(tmpdir()) ? "exists" : "missing" },
+  ];
+  for (const c of checks) if (c.detail !== "exists") report.paths.push(c);
+  try {
+    const boot = await startupState();
+    if (boot.on && !boot.targetExists) report.paths.push({ path: boot.target, detail: "start with Windows points at a file that no longer exists" });
+  } catch {
+    /* diagnostics never fail the repair */
+  }
+  try {
+    const free = await freeBytes(root);
+    if (free < 5 * 1024 ** 3) report.paths.push({ path: root, detail: `low on space: ${Math.round(free / 1024 ** 2)} MB free` });
+  } catch {
+    /* not a failure on every platform */
+  }
+
+  report.clean = !report.staleLocks.length && !report.dbFiles.some((d) => !d.ok) && !report.paths.length;
+  return report;
+}
+
+/** The repair report as one message in both languages (shown with whatever the repair itself did). */
+export function repairReportText(r: RepairReport): Say {
+  const broken = r.dbFiles.filter((d) => !d.ok);
+  const en = [
+    r.clean ? "Everything checked out." : "",
+    r.staleLocks.length ? `Cleared ${r.staleLocks.length} stale lock file(s).` : "",
+    r.dbFiles.length ? `${r.dbFiles.length} database(s) verified${broken.length ? `, ${broken.length} broken: ${broken.map((d) => d.file).join(", ")}` : ""}` : "",
+    r.paths.length ? `Path problems: ${r.paths.map((p) => `${p.path} (${p.detail})`).join(", ")}` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const he = [
+    r.clean ? "הכול תקין." : "",
+    r.staleLocks.length ? `נוקו ${r.staleLocks.length} קובצי נעילה ישנים.` : "",
+    r.dbFiles.length ? `${r.dbFiles.length} מסד/י נתונים אומתו${broken.length ? `, ${broken.length} פגומים: ${broken.map((d) => d.file).join(", ")}` : ""}` : "",
+    r.paths.length ? `בעיות בנתיבים: ${r.paths.map((p) => `${p.path} (${p.detail})`).join(", ")}` : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  return say(en, he);
+}
 
 /** Whether a name from outside is one of the commands. */
 export function isCommand(name: unknown): name is CommandName {
@@ -94,13 +250,18 @@ async function run(d: CommandDeps, name: Exclude<CommandName, "status" | ChatCom
       return { ok: true, say: say("Restarting KesherAI.", "מפעיל מחדש את KesherAI.") };
     }
     case "repair": {
+      // One click first checks the computer itself: stale locks, the SQLite state, the runtime paths. That runs
+      // before anything is started or stopped, and always reports.
+      const found = await repairRoutine();
+      const report = repairReportText(found);
+      const add = (en: string, he: string): Say => say(`${report.en} ${en}`.trim(), `${report.he} ${he}`.trim());
       // Healthy: leave it alone. Down: start it. Running but not answering (hung): close it and start it again.
-      if (before.app.running && before.app.apiAnswering) return { ok: true, say: say("KesherAI is healthy; nothing to repair.", "KesherAI תקין; אין מה לתקן.") };
+      if (before.app.running && before.app.apiAnswering) return { ok: true, say: add("KesherAI is healthy; nothing to repair.", "KesherAI תקין; אין מה לתקן.") };
       d.watchdog.pauseFor(d.now(), HOLD_MS);
       if (before.app.running) await d.stopApp();
       d.watchdog.userStarted();
       await d.startApp(false);
-      return { ok: true, say: before.app.running ? say("KesherAI did not answer: restarted it.", "KesherAI לא ענה: הופעל מחדש.") : say("KesherAI was down: started it.", "KesherAI היה כבוי: הופעל.") };
+      return { ok: true, say: before.app.running ? add("KesherAI did not answer: restarted it.", "KesherAI לא ענה: הופעל מחדש.") : add("KesherAI was down: started it.", "KesherAI היה כבוי: הופעל.") };
     }
     case "update": {
       d.watchdog.pauseFor(d.now(), HOLD_MS);
