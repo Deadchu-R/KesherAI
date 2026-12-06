@@ -56,7 +56,7 @@ Fast CPU model (gate) and the Gemini research reader turned on on the PC tonight
 4. ⬜ Live scene view ✅ S5 (server downscale for the phone); ✅ S6 benchmark tool built (1.12); ⬜ run it on the PC with Unity, then Godot (Unreal gives no picture).
 5. ⬜ Engine agents on a real Unity project (material + level jobs) through KesherAI; Qwen eval harness run on the PC.
 6. ⬜ Connectors: KesherAI's own hub connector end-to-end from a KesherAI chat (docs/CLAUDE_CONNECTOR.md).
-7. ⬜ Gemini prompt-generator kinds "code" and "design" (no new research needed: internal).
+7. ✅ (checked 07.12) Gemini prompt-generator kinds "code" and "design": built (gemini-batch.ts, `codeRules`/`designRules` in packages/shared/src/design-agents.ts).
 8. ⬜ KesherAI ships a release itself — trial on the morning release (Claude watches every step).
 9. ⬜ Security + performance scan (due after the 5 releases since the last scan).
 10. ⬜ Morning: design-doc publish ~10:00 with tonight's boards; morning report.
@@ -766,7 +766,7 @@ Order (from the deep research c-20261121-38, RESEARCH_LOG 2026-11-21; S first):
   browser; the token is stored sealed and used by KesherAI's git operations (push, PRs, the inbox runners); sign-out
   revokes it; phone: sign in through the remote browser.
 ## Waiting on Roee 👤
-- ⬜ M (Roee 29.11 17:46) Gemini designs screens too: the prompt generator gets a "design" kind ("KesherAI#<n> design: <screen>")
+- ✅ (checked 07.12: design kind + rules with tokens, 390 px, RTL are built, see gemini-batch.ts / design-agents.ts) M (Roee 29.11 17:46) Gemini designs screens too: the prompt generator gets a "design" kind ("KesherAI#<n> design: <screen>")
   whose prompt carries KesherAI's design tokens (colours, fonts, radius, spacing from styles.css), the 390 px phone rule,
   Hebrew RTL and an existing board picture as reference; Gemini (Canvas) answers with one self-contained HTML mock-up;
   the reader saves it to tools/design/mockups/<id>.html, renders it to PNG (desktop + 390 px) and adds it to the design
