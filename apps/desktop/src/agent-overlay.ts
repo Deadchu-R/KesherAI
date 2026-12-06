@@ -9,7 +9,7 @@
  * buttons are links caught here and never opened, and the elapsed times are updated from here.
  */
 import { BrowserWindow, screen } from "electron";
-import { agentOverlayHtml, AGENT_OVERLAY_SCHEME, overlayKey, overlayMode, type AgentOverlayView, type OverlayMode } from "@kesher/shared";
+import { agentOverlayHtml, AGENT_OVERLAY_SCHEME, cursorNear, overlayKey, overlayMode, type AgentOverlayView, type OverlayMode } from "@kesher/shared";
 
 let win: BrowserWindow | undefined;
 let shownKey = "";
@@ -27,6 +27,17 @@ let pendingMin: boolean | undefined;
 /** The last view, to redraw at once after a click. */
 let lastView: AgentOverlayView | undefined;
 
+/** The mouse is near the window, so a dot shows as the card (see {@link overlayMode} `peek`). */
+let peek = false;
+/** Polls the mouse while the window exists. */
+let peekTimer: NodeJS.Timeout | undefined;
+/** The buttons' actions of the last call, for the redraw when the mouse comes or goes. */
+let lastActions: Parameters<typeof agentOverlay>[1] | undefined;
+
+/** How close the mouse must come to the window (pixels) and how often it is checked (ms). */
+const PEEK_MARGIN = 28;
+const PEEK_POLL_MS = 250;
+
 const WIDTH = 360;
 const SCHEME = AGENT_OVERLAY_SCHEME;
 
@@ -43,6 +54,26 @@ function targetDisplay(id: string | undefined): Electron.Display {
   return all.find((d) => String(d.id) === id) ?? screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
 }
 
+/** Starts checking the mouse (once) so the dot opens when it comes near. */
+function startPeekWatch(): void {
+  if (peekTimer) return;
+  peekTimer = setInterval(() => {
+    if (!win || win.isDestroyed() || !lastView || !lastActions) return;
+    const near = cursorNear(screen.getCursorScreenPoint(), win.getBounds(), PEEK_MARGIN);
+    if (near === peek) return;
+    peek = near;
+    agentOverlay(lastView, lastActions);
+  }, PEEK_POLL_MS);
+  peekTimer.unref();
+}
+
+/** Stops checking the mouse (the window is gone). */
+function stopPeekWatch(): void {
+  if (peekTimer) clearInterval(peekTimer);
+  peekTimer = undefined;
+  peek = false;
+}
+
 /**
  * Shows, updates or hides the overlay (called with each poll of the tray, every few seconds).
  *
@@ -51,12 +82,15 @@ function targetDisplay(id: string | undefined): Electron.Display {
  */
 export function agentOverlay(view: AgentOverlayView, actions: { stop: (kind: string, id: string) => void; pause: () => void; setMin: (min: boolean) => void }): void {
   lastView = view;
+  lastActions = actions;
   if (!view.visible) {
     if (win && !win.isDestroyed()) win.destroy();
     win = undefined;
     shownKey = "";
+    stopPeekWatch();
     return;
   }
+  startPeekWatch();
   // A new run, a finished one or a new waiting approval counts as a change (the quiet time starts again).
   const runs = `${view.rows.map((r) => `${r.kind}:${r.id}`).join(",")}|${view.more}|${view.waitingKey}`;
   if (runs !== lastRuns) {
@@ -72,6 +106,7 @@ export function agentOverlay(view: AgentOverlayView, actions: { stop: (kind: str
     waiting: view.waitingKey && view.waitingKey !== seenWaiting ? view.waiting : 0,
     idleMs: Date.now() - touchedAt,
     autoSec: view.autoMinSec,
+    peek,
   });
   const dot = mode === "dot";
   const d = targetDisplay(view.display);

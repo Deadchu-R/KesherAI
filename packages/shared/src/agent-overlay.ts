@@ -170,21 +170,36 @@ export interface OverlayModeInput {
   idleMs: number;
   /** Auto-shrink delay in seconds (0 = off). */
   autoSec: number;
+  /** The mouse is near the overlay (PC window only): a dot opens as the card for as long as it stays near. */
+  peek?: boolean;
 }
 
 /**
  * The size the overlay shows now. A waiting approval opens the card by itself (also from a dot) unless a window is open
- * (then the thin row, which still shows it); a saved dot stays a dot; after `autoSec` of quiet the card or row becomes
+ * (then the thin row, which still shows it); the mouse near it (`peek`) opens it the same way; a saved dot stays a dot; after `autoSec` of quiet the card or row becomes
  * a dot; an open window shrinks the card to the row; otherwise the saved choice.
  *
  * @param o - The inputs.
  */
 export function overlayMode(o: OverlayModeInput): OverlayMode {
   if (o.waiting > 0) return o.windowOpen ? "row" : "full";
+  if (o.peek) return o.windowOpen ? "row" : "full";
   if (o.saved === "dot") return "dot";
   if (o.autoSec > 0 && o.idleMs >= o.autoSec * 1000) return "dot";
   if (o.windowOpen) return "row";
   return o.saved;
+}
+
+/**
+ * Whether the mouse is near a window (inside its rectangle grown by `margin` on every side). The PC overlay uses it to
+ * open the dot as the card while the mouse is close, and to shrink it again once the mouse leaves.
+ *
+ * @param cursor - The mouse position in screen pixels.
+ * @param rect - The window's bounds in screen pixels.
+ * @param margin - How far outside the window still counts as near (pixels).
+ */
+export function cursorNear(cursor: { x: number; y: number }, rect: { x: number; y: number; width: number; height: number }, margin: number): boolean {
+  return cursor.x >= rect.x - margin && cursor.x <= rect.x + rect.width + margin && cursor.y >= rect.y - margin && cursor.y <= rect.y + rect.height + margin;
 }
 
 /**

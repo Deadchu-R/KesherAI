@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentOverlayHtml, agentOverlayView, elapsedText, overlayKey, overlayMode, runsOnPc, type AgentOverlayFrame } from "./index.js";
+import { agentOverlayHtml, cursorNear, agentOverlayView, elapsedText, overlayKey, overlayMode, runsOnPc, type AgentOverlayFrame } from "./index.js";
 
 const run = (id: string, startedAt: number, extra = {}) => ({ kind: "task" as const, id, title: `משימה ${id}`, executor: "Antigravity", startedAt, ...extra });
 
@@ -80,4 +80,21 @@ test("overlayKey and agentOverlayHtml: the size is part of the key; the dot page
 test("runsOnPc counts only executors that physically work on the PC", () => {
   for (const ex of ["local", "antigravity", "claude"]) assert.equal(runsOnPc(ex), true, ex);
   for (const ex of ["gemini", "gemini-chat", "gemini-code", "opencode", "ghostcli", "opus", "auto", "", undefined]) assert.equal(runsOnPc(ex), false, String(ex));
+});
+
+test("overlayMode peek: the mouse near a dot opens the card (row under a window); without it the dot stays", () => {
+  const base = { saved: "dot", windowOpen: false, waiting: 0, idleMs: 0, autoSec: 0 } as const;
+  assert.equal(overlayMode({ ...base, peek: true }), "full");
+  assert.equal(overlayMode({ ...base, peek: true, windowOpen: true }), "row");
+  assert.equal(overlayMode({ ...base, peek: false }), "dot");
+  assert.equal(overlayMode({ ...base, saved: "full", autoSec: 5, idleMs: 9000, peek: true }), "full");
+});
+
+test("cursorNear: inside the window grown by the margin, not beyond it", () => {
+  const r = { x: 100, y: 100, width: 56, height: 32 };
+  assert.equal(cursorNear({ x: 110, y: 110 }, r, 0), true);
+  assert.equal(cursorNear({ x: 90, y: 110 }, r, 0), false);
+  assert.equal(cursorNear({ x: 90, y: 110 }, r, 20), true);
+  assert.equal(cursorNear({ x: 160, y: 140 }, r, 28), true);
+  assert.equal(cursorNear({ x: 200, y: 140 }, r, 28), false);
 });
