@@ -7,6 +7,7 @@
  * Research: docs/research/r-20261127-02.md.
  */
 import { execFile } from "node:child_process";
+import { FULLSCREEN_PLATFORMS, fullscreenPlatformOf, readLinuxFullscreen, readMacFullscreen, type FullscreenPlatform } from "./fullscreen-posix.js";
 
 /** What a program in the per-program list does: always counts as heavy ("light"), or never does ("ignore"). */
 export type ProgramRule = "light" | "ignore";
@@ -32,6 +33,8 @@ export interface LightProfileSettings {
   v?: number;
   /** Program (game or process name, lower case, no .exe) → rule. */
   programs: Record<string, ProgramRule>;
+  /** Platforms whose full-screen reader is switched off (a reader that misbehaves on one system); none by default. */
+  fullscreenOff?: FullscreenPlatform[];
 }
 
 /** The defaults of before the full game mode (Roee, 29.11); saved settings equal to these move to {@link LIGHT_DEFAULTS}. */
@@ -194,6 +197,7 @@ export function mergeLightSettings(cur: LightProfileSettings, body: unknown): Li
   const b = (body && typeof body === "object" ? body : {}) as Record<string, unknown>;
   const out: LightProfileSettings = { ...cur, programs: { ...cur.programs } };
   for (const k of ["enabled", "unloadGpu", "keepCpuPool", "pauseInbox", "reloadWhenDone", "chatOnCpu"] as const) if (typeof b[k] === "boolean") out[k] = b[k];
+  if (Array.isArray(b.fullscreenOff)) out.fullscreenOff = FULLSCREEN_PLATFORMS.filter((p) => (b.fullscreenOff as unknown[]).includes(p));
   if (b.programs && typeof b.programs === "object" && !Array.isArray(b.programs)) {
     const next: Record<string, ProgramRule> = {};
     for (const [name, rule] of Object.entries(b.programs)) {
@@ -437,11 +441,17 @@ public static class KFg {
 `;
 
 /**
- * The foreground app's name when it covers its whole screen (Windows only; elsewhere and on any failure: undefined).
- * Compiles a small helper each time, so call it no more often than every few seconds and never twice at once.
+ * The foreground app's name when it covers its whole screen (Windows: a PowerShell helper; macOS: osascript; Linux on
+ * X11: xprop, see fullscreen-posix.ts; on any failure or other system: undefined). Call it no more often than every few
+ * seconds and never twice at once (Windows compiles a small helper each time).
+ *
+ * @param off - The platforms switched off in the settings (`fullscreenOff`); the reader of such a platform answers undefined.
  */
-export function readFullscreen(): Promise<string | undefined> {
-  if (process.platform !== "win32") return Promise.resolve(undefined);
+export function readFullscreen(off: readonly FullscreenPlatform[] = []): Promise<string | undefined> {
+  const platform = fullscreenPlatformOf(process.platform);
+  if (!platform || off.includes(platform)) return Promise.resolve(undefined);
+  if (platform === "macos") return readMacFullscreen();
+  if (platform === "linux") return readLinuxFullscreen();
   return new Promise((ok) =>
     execFile("powershell", ["-NoProfile", "-NonInteractive", "-Command", FULLSCREEN_PS], { windowsHide: true, timeout: 15_000 }, (_e, out) => ok(String(out ?? "").trim() || undefined)),
   );

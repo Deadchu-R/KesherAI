@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { generateHubKeys, openEnvelope, sealMessage, type HubFrame, type HubKeyPair, type SealedEnvelope } from "../../../packages/shared/src/hub.js";
 import { connectorOwnerRoute, connectorRoute } from "./connector.js";
 import { Hub, isHubError, type DeviceSockets } from "./hub.js";
-import { MCP_TOOLS } from "./mcp.js";
+import { MCP_TOOLS, toolDirectory } from "./mcp.js";
 import { allowedRedirect, CONNECTOR, pkceS256, redirectMatches } from "./oauth.js";
 import { MemoryStore } from "./store.js";
 
@@ -259,6 +259,23 @@ test("revocation: Connected apps lists the connection; Revoke and Disconnect-all
   assert.equal((await hub.state()).connections.length, CONNECTOR.maxGrants);
 });
 
+test("kesher_tools: lists every tool with one line, filters by a word, asks no device", async () => {
+  const all = toolDirectory(MCP_TOOLS);
+  assert.equal(all.length, MCP_TOOLS.length);
+  assert.ok(all.every((t) => t.summary.length > 0 && t.summary.length <= 160));
+  const approv = toolDirectory(MCP_TOOLS, "APPROV").map((t) => t.name);
+  assert.ok(approv.includes("kesher_approvals") && approv.includes("kesher_approve"));
+  assert.ok(approv.length < MCP_TOOLS.length);
+  assert.deepEqual(toolDirectory(MCP_TOOLS, "zzz-nothing"), []);
+  const { hub } = setup();
+  const { access } = await connect(hub);
+  const res = (await rpc(hub, access, "tools/call", { name: "kesher_tools", arguments: { query: "quota" } })).data.result as { structuredContent: { tools: Array<{ name: string }> } };
+  assert.ok(res.structuredContent.tools.some((t) => t.name === "kesher_quotas"));
+  const none = (await rpc(hub, access, "tools/call", { name: "kesher_tools", arguments: { query: "zzz-nothing" } })).data.result as { structuredContent: { tools: unknown[]; note?: string } };
+  assert.deepEqual(none.structuredContent.tools, []);
+  assert.ok(none.structuredContent.note);
+});
+
 test("mcp: initialize, tools/list, notifications, bad requests, a foreign Origin", async () => {
   const { hub } = setup();
   const { access } = await connect(hub);
@@ -268,7 +285,7 @@ test("mcp: initialize, tools/list, notifications, bad requests, a foreign Origin
   assert.ok(result.capabilities.tools);
   assert.equal(((await rpc(hub, access, "initialize", { protocolVersion: "1999-01-01" })).data.result as { protocolVersion: string }).protocolVersion, "2025-11-25");
   const tools = ((await rpc(hub, access, "tools/list")).data.result as { tools: Array<{ name: string }> }).tools.map((t) => t.name);
-  assert.deepEqual(tools, ["list_devices", "get_agent_status", "waiting_for_approval", "list_tasks", "send_task", "kesher_tasks", "kesher_add_design", "kesher_batch_items", "kesher_batch_plan", "kesher_add_research", "kesher_research_move", "kesher_cancel", "kesher_add_code", "kesher_task", "kesher_add_task", "kesher_task_action", "kesher_quotas", "kesher_approvals", "kesher_approve", "kesher_agents"]);
+  assert.deepEqual(tools, ["list_devices", "get_agent_status", "waiting_for_approval", "list_tasks", "send_task", "kesher_tasks", "kesher_add_design", "kesher_batch_items", "kesher_batch_plan", "kesher_add_research", "kesher_research_move", "kesher_cancel", "kesher_add_code", "kesher_task", "kesher_add_task", "kesher_task_action", "kesher_quotas", "kesher_approvals", "kesher_approve", "kesher_agents", "kesher_tools"]);
   const writes = ["send_task", "kesher_add_task", "kesher_add_design", "kesher_add_research", "kesher_research_move", "kesher_cancel", "kesher_add_code", "kesher_task_action", "kesher_approve"];
   assert.ok(MCP_TOOLS.filter((t) => !writes.includes(t.name)).every((t) => t.annotations.readOnlyHint));
   assert.ok(MCP_TOOLS.filter((t) => writes.includes(t.name)).every((t) => !t.annotations.readOnlyHint));

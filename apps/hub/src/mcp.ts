@@ -317,9 +317,39 @@ export const MCP_TOOLS = [
     inputSchema: { type: "object", properties: { device: DEVICE_ARG }, additionalProperties: false },
     annotations: READ_ONLY,
   },
+  {
+    name: "kesher_tools",
+    title: "Find a KesherAI tool",
+    description: "Lists this connector's tools with one line each, optionally only those matching a word (task, research, design, approve, quota…). Call it first when unsure which tool fits; it asks no device.",
+    inputSchema: { type: "object", properties: { query: { type: "string", maxLength: 60, description: "A word to look for in tool names and descriptions (any language of the tool text); empty lists all." } }, additionalProperties: false },
+    annotations: READ_ONLY,
+  },
 ] as const;
 
 type ToolName = (typeof MCP_TOOLS)[number]["name"];
+
+/** One tool's directory line: its name and the first sentence of its description (at most 160 characters). */
+export interface ToolLine {
+  name: string;
+  summary: string;
+}
+
+/**
+ * The tool directory behind `kesher_tools`: every tool of the list with a one-line summary, filtered by a word.
+ *
+ * @param tools - The tools (name and description).
+ * @param query - The word to look for (case-insensitive, in the name, title and description); empty keeps all.
+ * @returns The matching tools in list order.
+ */
+export function toolDirectory(tools: ReadonlyArray<{ name: string; title?: string; description: string }>, query = ""): ToolLine[] {
+  const q = query.trim().toLowerCase().slice(0, 60);
+  return tools
+    .filter((t) => !q || `${t.name} ${t.title ?? ""} ${t.description}`.toLowerCase().includes(q))
+    .map((t) => {
+      const first = /^.*?[.!?](?=\s|$)/s.exec(t.description)?.[0] ?? t.description;
+      return { name: t.name, summary: first.length > 160 ? `${first.slice(0, 157)}...` : first };
+    });
+}
 
 const str = (v: unknown, max: number): string => (typeof v === "string" ? v.slice(0, max) : "");
 
@@ -370,6 +400,10 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
         data: { pc, quotas: a.quotas ?? [] },
         text: quotasText(a.quotas ?? []),
       }));
+    case "kesher_tools": {
+      const found = toolDirectory(MCP_TOOLS, str(args.query, 60));
+      return toolResult({ tools: found, ...(found.length ? {} : { note: "No tool matches; call kesher_tools with no query to list them all." }) });
+    }
     case "kesher_agents":
       return viaPc(hub, grantId, args, { op: "agents" }, (a, pc) => ({
         data: { pc, agents: a.agents ?? [] },

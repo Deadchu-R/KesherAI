@@ -564,6 +564,8 @@ export const KesherConfigSchema = z.object({
       /** Which defaults these were migrated to (heavy-app.ts `migrateGameMode`); undefined = not yet. */
       v: z.number().int().optional(),
       programs: z.record(z.string().max(120), z.enum(["light", "ignore"])).default({}),
+      /** Platforms whose full-screen reader is switched off (fullscreen-posix.ts); none by default. */
+      fullscreenOff: z.array(z.enum(["windows", "macos", "linux"])).max(3).optional(),
     })
     .prefault({}),
   /**

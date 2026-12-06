@@ -34,6 +34,7 @@ Claude plan: custom connectors are part of the plan, and the hub runs on Cloudfl
 | `kesher_approvals` | The approval cards waiting in the PC's chats (tool, why, preview). Shows the **approvals** view with Allow, Deny and Allow for 10 minutes. |
 | `kesher_approve` | Allows or denies one card. Needs the connector opt-in **and** "let the connected app answer approval cards" (Settings › Use KesherAI from other apps). Dangerous commands and screen control are never answered from here; Deny always works. "For N minutes" keeps the tool allowed in that chat, as the hub page's "Allow for a while". |
 | `kesher_agents` | The PC's agents and the task each works on, with its last step. |
+| `kesher_tools` | Tool search: every tool with one line, or only those matching a word. Asks no device. |
 | `list_devices`, `get_agent_status`, `waiting_for_approval`, `list_tasks`, `send_task` | The earlier tools: what the hub itself sees (metadata only), and sending a task to a PC. |
 
 Views (MCP Apps): where Claude shows apps, the board, quotas and task views appear in the chat. Their buttons (Run,

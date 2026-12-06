@@ -26,5 +26,7 @@ One markdown file per board. Claude sends each through `kesher_add_design` (Desi
 | 9 | RemoteWakeNote | [09-wake-screen-note.md](09-wake-screen-note.md) | U |
 | 10 | WearTileComplication | [10-wear-tile-complication.md](10-wear-tile-complication.md) | N |
 | 11 | ResearchMoveMode | [11-research-move-button.md](11-research-move-button.md) | U |
+| 12 | ModelLoadSettings3090 | [12-rtx3090-preset.md](12-rtx3090-preset.md) | U |
+| 13 | RunsAttemptsFold | [13-runs-attempts-fold.md](13-runs-attempts-fold.md) | U |
 
 Scenario files that already exist for some of these (render side, not part of the prompt): `tools/design/scenarios/pc-health-disk-extra.json`, `gemini-batch.json`, `agent-overlay.json`.

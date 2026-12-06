@@ -46,7 +46,7 @@ export function startEngines(p: { app: FastifyInstance; services: KesherServices
       holdLocal: (on) => guard.holdForGame(on),
     },
     look: async () => {
-      const [g, fullscreen, gpu] = await Promise.all([games.running(), readFullscreen(), config.lightProfile.enabled ? gpuReader.read() : []]);
+      const [g, fullscreen, gpu] = await Promise.all([games.running(), readFullscreen(config.lightProfile.fullscreenOff), config.lightProfile.enabled ? gpuReader.read() : []]);
       return { games: g, programs: games.programNames(), ...(fullscreen ? { fullscreen } : {}), ...(gpu.length ? { gpu } : {}) };
     },
     log: (line) => app.log.info(line),
