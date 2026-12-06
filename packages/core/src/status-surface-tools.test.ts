@@ -24,7 +24,8 @@ test("the autonomy text has the four counts, the rule and the release", () => {
 
 test("the stale-move text: off, the default 12 h, and the history line", () => {
   assert.match(staleMoveText({ moveStaleHours: 0 }), /off/);
-  assert.match(staleMoveText({}), /over 12 h move to .+History line: "moved after 12 h without Run → /);
+  assert.match(staleMoveText({}), /over 12 h go, in order, to: GhostCLI → Another available agent → Claude \(lead\)\..+History line: "moved after 12 h without Run → GhostCLI"/);
+  assert.match(staleMoveText({ staleChain: ["claude", "auto"] }), /to: Claude \(lead\) → Another available agent\..+→ Claude \(lead\)"/);
 });
 
 test("the dispatcher text: off, on with defaults, the small model and the game rule", () => {

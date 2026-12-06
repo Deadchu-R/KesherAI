@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CLAUDE_DEFAULTS, leadAlertSettings, leadMorningSettings, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, staleBackup, staleMoveLine, staleRunHours, type FailoverTarget, GEMINI_CHAT_DEFAULTS, GEMINI_CODE_DEFAULTS, GHOSTCLI_DEFAULTS, OPENCODE_DEFAULTS, OPENCODE_MONTHLY_REQUESTS, opencodeModelName, type InboxState } from "@kesher/shared";
+import { CLAUDE_DEFAULTS, leadAlertSettings, leadMorningSettings, cleanFailoverOrder, FAILOVER_DEFAULTS, staleChainOf, staleMoveLine, staleRunHours, type FailoverTarget, GEMINI_CHAT_DEFAULTS, GEMINI_CODE_DEFAULTS, GHOSTCLI_DEFAULTS, OPENCODE_DEFAULTS, OPENCODE_MONTHLY_REQUESTS, opencodeModelName, type InboxState } from "@kesher/shared";
 import { ClaudeQuotaLine, claudeWhen } from "../ClaudeCodeCard";
 import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
@@ -9,6 +9,7 @@ import { DispatcherCard } from "./DispatcherCard";
 import { GeminiReaderCard } from "./GeminiReaderCard";
 import { GhostCliHours } from "./GhostCliHours";
 import { GhostCliTrialCard } from "./GhostCliTrialCard";
+import { StaleChainList } from "./StaleChain";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -352,7 +353,7 @@ function FailoverSettingsCard({ s, put }: { s: InboxState; put: (body: Record<st
   /** The hours field as typed (before it is saved on blur), so the preview follows each key. */
   const [staleDraft, setStaleDraft] = useState<string | undefined>(undefined);
   const staleHours = staleRunHours(staleDraft === undefined ? s.settings.moveStaleHours : Math.floor(Number(staleDraft) || 0));
-  const backup = staleBackup(f.code);
+  const chain = staleChainOf(s.settings.staleChain, f.code);
   const set = (v: Record<string, unknown>) => put({ failover: v });
   const order = (kind: "code" | "research") => {
     const list = cleanFailoverOrder(kind, f[kind]);
@@ -398,13 +399,13 @@ function FailoverSettingsCard({ s, put }: { s: InboxState; put: (body: Record<st
           onChange={(e) => setStaleDraft(e.target.value)}
           onBlur={(e) => { const n = Math.min(168, Math.max(0, Math.floor(Number(e.target.value) || 0))); setStaleDraft(undefined); if (n !== (s.settings.moveStaleHours ?? 12)) put({ moveStaleHours: n }); }} />
       </label>
-      {/* The backup agent and a live preview of the history line the move writes (the same text: staleMoveLine). */}
+      {/* The backup chain (reorderable) and a live preview of the history line the move writes (the same text: staleMoveLine). */}
+      <StaleChainList chain={chain} disabled={staleHours <= 0} onChange={(next) => put({ staleChain: next })} />
       <p className="small muted tinbox-stale-preview" dir="auto">
         {staleHours <= 0 ? L("כבוי: משימות מחכות ל-Run בלי הגבלה.", "Off: tasks wait for Run with no limit.")
-          : backup ? <>{L("סוכן גיבוי", "Backup agent")}: <b>{EXECUTOR_NAMES[backup]}</b> {L("(הראשון בסדר הקוד שיש לו מכסה)", "(the first in the code order with quota)")}<br />{L("שורת ההיסטוריה", "History line")}: <bdi dir="ltr" className="mono">{staleMoveLine(staleHours, backup)}</bdi></>
-          : L("אין בסדר הקוד סוכן שמתחיל לבד, אז שום משימה לא תעבור.", "The code order has no agent that starts by itself, so nothing will move.")}
+          : <>{L("שורת ההיסטוריה", "History line")}: <bdi dir="ltr" className="mono">{staleMoveLine(staleHours, chain[0]!)}</bdi></>}
       </p>
-      <p className="small muted">{L("אחרי הזמן הזה משימה של Antigravity עוברת למבצע אוטומטי עם מכסה (בלי התראה). משימות עם מידע פרטי או אבטחה נשארות; Antigravity לא מתחיל בלי הלחיצה שלך.", "After this time an Antigravity task moves to an automatic executor with quota (no notification). Private and security tasks stay; Antigravity never starts without your tap.")}</p>
+      <p className="small muted">{L("אחרי הזמן הזה משימה של Antigravity עוברת לצעד הראשון בשרשרת שיכול לקחת אותה (בלי התראה); אם אף סוכן לא יכול, היא נשלחת פעם אחת ל-Claude בערוץ המנהל. משימות עם מידע פרטי או אבטחה הולכות רק ל-Claude; Antigravity לא מתחיל בלי הלחיצה שלך.", "After this time an Antigravity task moves to the first step in the chain that can take it (no notification); if no agent can, it is sent once to Claude in the lead channel. Private and security tasks go only to Claude; Antigravity never starts without your tap.")}</p>
       <label className="row wrap small tinbox-handoff-set">
         <input type="checkbox" role="switch" checked={s.settings.handoff !== false} onChange={(e) => put({ handoff: e.target.checked })} />
         <span className="grow">{L("להעביר עבודה חלקית לסוכן הבא", "Hand partial work to the next agent")}</span>

@@ -1,15 +1,16 @@
 /**
  * Settings › Task inbox's "move tasks that wait for Run too long" inside the chat (the `stale_move_status` tool): the
- * hours (0 = off), the backup agent (the first in the code order that starts by itself) and a live preview of the
- * history line the move writes (`staleMoveLine`, the same text the server writes). The panel saves the hours through
+ * hours (0 = off), the backup chain (GhostCLI → another available agent → Claude, reorderable) and a live preview of the
+ * history line the move writes (`staleMoveLine`, the same text the server writes). The panel saves the hours and the chain through
  * `/api/task-inbox/settings` (no model turn); the phone can change it too, as on the Settings page.
  */
 import { useState } from "react";
-import { EXECUTOR_NAMES, FAILOVER_DEFAULTS, staleBackup, staleMoveLine, staleRunHours, type InboxState } from "@kesher/shared";
+import { FAILOVER_DEFAULTS, staleChainOf, staleMoveLine, staleRunHours, type InboxState } from "@kesher/shared";
 import { api } from "../api";
 import { toast } from "../library";
 import { L, StateNote, StatusCard, StatusPanel, useLive } from "../StatusSurfaceShell";
 import { loadState } from "../status-surfaces-view";
+import { StaleChainList, stepLabel } from "./StaleChain";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
 
 const read = () => api<InboxState>(`/api/task-inbox?tz=${new Date().getTimezoneOffset()}`);
@@ -17,16 +18,18 @@ const read = () => api<InboxState>(`/api/task-inbox?tz=${new Date().getTimezoneO
 /** The words of the off state. */
 const offWords = () => L("כבוי: משימות מחכות ל-Run בלי הגבלה.", "Off: tasks wait for Run with no limit.");
 
-/** The backup agent and the history line for these hours (shared by the card and the panel). */
-function Preview({ s, hours }: { s: InboxState; hours: number }) {
-  const backup = staleBackup({ ...FAILOVER_DEFAULTS, ...s.settings.failover }.code);
+/** The backup chain as saved (or moved from the older single backup). */
+const chainOf = (s: InboxState) => staleChainOf(s.settings.staleChain, { ...FAILOVER_DEFAULTS, ...s.settings.failover }.code);
+
+/** The chain (as one line, when `list` is off) and the history line for these hours (shared by the card and the panel). */
+function Preview({ s, hours, list }: { s: InboxState; hours: number; list?: boolean }) {
+  const chain = chainOf(s);
   if (hours <= 0) return <p className="small muted status-lines" dir="auto">{offWords()}</p>;
-  if (!backup) return <p className="small muted status-lines" dir="auto">{L("אין בסדר הקוד סוכן שמתחיל לבד, אז שום משימה לא תעבור.", "The code order has no agent that starts by itself, so nothing will move.")}</p>;
   return (
     <div className="stack small status-lines">
       <span dir="auto">{L(`מעבירה אחרי ${hours} שעות בלי Run`, `Moves after ${hours} h without Run`)}</span>
-      <span dir="auto">{L("סוכן גיבוי", "Backup agent")}: <b>{EXECUTOR_NAMES[backup]}</b> {L("(הראשון בסדר הקוד שיש לו מכסה)", "(the first in the code order with quota)")}</span>
-      <span dir="auto">{L("שורת ההיסטוריה", "History line")}: <bdi dir="ltr" className="mono">{staleMoveLine(hours, backup)}</bdi></span>
+      {!list && <span dir="auto">{L("שרשרת גיבוי", "Backup chain")}: <b>{chain.map(stepLabel).join(" → ")}</b></span>}
+      <span dir="auto">{L("שורת ההיסטוריה", "History line")}: <bdi dir="ltr" className="mono">{staleMoveLine(hours, chain[0]!)}</bdi></span>
     </div>
   );
 }
@@ -75,8 +78,9 @@ export function StaleMovePanel({ full, onFull }: SurfacePanelProps) {
               onChange={(e) => setDraft(e.target.value)}
               onBlur={(e) => save(e.target.value)} />
           </label>
-          <Preview s={data} hours={hours} />
-          <p className="small muted">{L("משימות עם מידע פרטי או אבטחה נשארות; Antigravity לא מתחיל בלי הלחיצה שלך.", "Private and security tasks stay; Antigravity never starts without your tap.")}</p>
+          <StaleChainList chain={chainOf(data)} disabled={hours <= 0} onChange={(next) => void api<InboxState>("/api/task-inbox/settings", { method: "PUT", body: { staleChain: next } }).then(reload, (e: Error) => toast(e.message))} />
+          <Preview s={data} hours={hours} list />
+          <p className="small muted">{L("משימות עם מידע פרטי או אבטחה הולכות רק ל-Claude; Antigravity לא מתחיל בלי הלחיצה שלך.", "Private and security tasks go only to Claude; Antigravity never starts without your tap.")}</p>
         </>
       )}
     </StatusPanel>

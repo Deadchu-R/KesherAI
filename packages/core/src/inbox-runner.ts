@@ -6,7 +6,7 @@ import { AGENT_GIT_IDENTITY } from "@kesher/agent";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import { FailureWatch, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
+import { FailureWatch, leadAlertSettings, DESIGN_TASK_PATH, isDesignTask, planAutoDesign, pruneAutoDesignKeys, failoverBlock, pickStaleMove, staleChainOf, staleRunHours, staleMoveLine, RELAY_PIN, relayNeedsProbe, GHOSTCLI_DEFAULTS, ghostcliCompat, type GhostcliSettings, type GhostcliState, GEMINI_CODE_DEFAULTS, GEMINI_CODE_SIZES, type GeminiCodeSettings, type GeminiCodeState, GEMINI_CHAT_DEFAULTS, type GeminiChatSettings, type GeminiChatState, codeTaskId, CODE_RETRY_SUFFIX, type CodeSubmission, type LeaseEvent, type AgentPromptItem, matchModel, isSecurityFile, antigravityQuotaSummary, type AntigravityQuota, defaultFamilyFor, familyOf, isModelUnavailable, type ModelFamily, modelChain, pickableModels, BUSY_RUN_TEXT, INBOX_GIT_MISSING, OPENCODE_DEFAULTS, isFreeOpencodeModel, OPENCODE_PROVIDER, FREE_PROVIDERS, RELAY_PROVIDERS, relayProviderOf, safeForRelay, touchesSecurity, stepNote, relayReport, addRelayHour, allowedRelayBands, decayRelayHours, nextAllowedBand, relayHoursFromLog, type GhostcliHours, type RelayHourBand, type RelayRun, type RelayProbe, freeModelsFor, freeProviderOf, inboxModelAllowed, safeForTrainingProvider, trainingRiskOf, type FreeProviderState, opencodeFreeFirst, opencodeFreeModel, opencodeModelFor, opencodeModelOrder, opencodeModelName, type OpencodeSettings, type OpencodeState, type InboxApprovalAsk, type InboxBusy, type InboxRunAsk, type InboxCheck, type InboxModel, type InboxSettings, type InboxState, type InboxStatus, type InboxTaskSpec, type InboxTaskView, CLAUDE_DEFAULTS, claudeQuotaBlock, type ClaudeQuota, type ClaudeSettings, type ClaudeState, cleanFailoverOrder, EXECUTOR_NAMES, FAILOVER_DEFAULTS, failoverWhy, pickFailover, type ExecutorRoom, type FailoverSettings, type FailoverTarget, type FailoverTask, buildHandoffNote, handoffPromptHead, handoffWorth, leftoverSize, pickHandoff, type HandoffTarget, type InboxHandoff, scoreExecutors, taskClassOf, type DispatchRanking, type DispatchStat, type DispatchHourStat, summarizeHourBand, dispatchConfigOf, orderQueue, categoryOf, categoryRank, classifyCategory, isTaskCategory, type TaskCategory, type DispatchConfig, type DispatchLogRow, type DispatchText, type OrderEntry, type OrderInput, classifyFailure, isFailureStatus, summarizeFailures, type FailureSummary } from "@kesher/shared";
 import { runningAgents, type AcpAgent, type AcpHandlers, type AcpPermission } from "./acp.js";
 import { agyRestartWait, agyStartLine, type AgyRunEnd } from "./agy-start.js";
 import { optionFor } from "./acp-chat.js";
@@ -1166,25 +1166,41 @@ export class TaskInbox {
   /**
    * Moves Antigravity tasks that wait too long for the user's Run tap (Settings > Task inbox > "Move tasks that wait for
    * Run too long", default 12 h, 0 = off) to the next automatic executor with quota that may take them. Antigravity itself
-   * is never started here: only a task that still waits is moved, so a tap that came first changes nothing. Private and
-   * security tasks stay (see `pickStaleMove`). No notification: the task's note and history say it.
+   * is never started here: only a task that still waits is moved, so a tap that came first changes nothing. Where it goes
+   * follows the backup chain (`staleChain`, default GhostCLI → another available agent → Claude): when no executor step
+   * can take it, the `claude` step sends it once to Claude's lead channel (`waited-too-long`) and it keeps waiting where it
+   * is, so a later pass can still move it when an executor is free. Private and security tasks only reach that step (see
+   * `pickStaleMove`). No notification: the task's note and history say it.
    *
    * @param fo - The failover settings (the order of executors).
    */
   private async stalePass(fo: FailoverSettings): Promise<void> {
     const hours = staleRunHours(this.s.moveStaleHours);
     if (hours <= 0) return;
+    const chain = staleChainOf(this.s.staleChain, fo.code);
     const now = this.now();
+    let changed = false;
     // Most important category first (task-category.ts), so it is the first to move when the target has room for few.
     for (const t of [...this.saved.tasks].sort((a, b) => categoryRank(categoryOf(a)) - categoryRank(categoryOf(b)))) {
       if (t.runBy !== "antigravity" || t.status !== "waiting" || this.active?.id === t.id) continue;
       // Waiting since the last time it (re)entered the line; unknown (old tasks without a date): never moved.
       const since = Math.max(t.addedAt ?? 0, t.movedFrom?.at ?? 0, t.endedAt ?? 0, t.startedAt ?? 0);
       if (!since) continue;
-      const d = pickStaleMove(this.failoverTask(t), this.failoverRooms(t), fo, now - since, hours);
-      if (d.action !== "move") continue;
-      await this.moveForQuota(t, d.to, undefined, undefined, { staleHours: hours });
+      // Sent to Claude after it last (re)entered the line: that step is done for this wait.
+      const leadSent = (t.staleLeadAt ?? 0) >= since;
+      const d = pickStaleMove(this.failoverTask(t), this.failoverRooms(t), fo, now - since, hours, chain, leadSent);
+      if (d.action === "move") await this.moveForQuota(t, d.to, undefined, undefined, { staleHours: hours });
+      else if (d.action === "lead" && this.d.forClaude) {
+        this.d.forClaude("waited-too-long", staleLeadText(t, hours));
+        const line = staleMoveLine(hours, "claude");
+        t.staleLeadAt = now;
+        t.watchLog = [...(t.watchLog ?? []), { at: now, text: line }].slice(-30);
+        t.note = `M${line.slice(1)}. Claude takes it from the lead channel; a Run tap here still starts it in Antigravity.`;
+        this.log(t, "quota", "info", {}, "sent to Claude's lead channel after waiting for Run");
+        changed = true;
+      }
     }
+    if (changed) await this.save();
   }
 
   /**
@@ -6247,6 +6263,18 @@ export function sendFailedOnMost(t: InboxTaskView, send: ((kind: string, text: s
   asked.add(t.id);
   send("failed-on-most-providers", `Task ${t.id} "${t.title.slice(0, 80)}" failed on ${t.failedOn!.length} executors (${t.failedOn!.join(", ")}) and nothing will run it again. Last: ${failureReason(t)}`);
   return true;
+}
+
+/**
+ * The lead-channel message of the stale-Run chain's `claude` step: the task's id, title and size only (never its prompt
+ * or note, which may hold paths).
+ *
+ * @param t - The Antigravity task that waited too long for the Run tap.
+ * @param hours - How long it waited (the setting).
+ * @returns The text for `kesher_lead_inbox`.
+ */
+export function staleLeadText(t: Pick<InboxTaskView, "id" | "title" | "size">, hours: number): string {
+  return `Task ${t.id} "${t.title.slice(0, 80)}"${t.size ? ` (${t.size})` : ""} waited over ${hours} h for the Run tap in Antigravity and no backup agent could take it. Take it in a session, or tap Run.`;
 }
 
 /**

@@ -212,11 +212,23 @@ export function staleRunHours(saved: unknown): number {
  * preview, so both always read the same.
  *
  * @param hours - How long the task waited, from {@link staleRunHours}.
- * @param to - The executor it moved to.
+ * @param to - The executor it moved to, or a chain step (`claude`: Claude's lead channel; `auto` only in the preview).
  * @returns The line, e.g. "moved after 12 h without Run → OpenCode Go".
  */
-export function staleMoveLine(hours: number, to: FailoverTarget): string {
-  return `moved after ${hours} h without Run → ${EXECUTOR_NAMES[to]}`;
+export function staleMoveLine(hours: number, to: FailoverTarget | StaleStep): string {
+  return `moved after ${hours} h without Run → ${to === "antigravity" || to === "gemini" ? EXECUTOR_NAMES[to] : staleStepName(to)}`;
+}
+
+/** The name of the chain's last step in lines and lists (Claude's lead channel, not the Claude Code executor). */
+export const STALE_LEAD_NAME = "Claude (lead)";
+
+/**
+ * A chain step's name in English (the page shows Hebrew next to it).
+ *
+ * @param step - The step.
+ */
+export function staleStepName(step: StaleStep): string {
+  return step === "auto" ? "Another available agent" : step === "claude" ? STALE_LEAD_NAME : EXECUTOR_NAMES[step];
 }
 
 /**
@@ -231,29 +243,86 @@ export function staleBackup(order: readonly FailoverTarget[] | undefined): Failo
 }
 
 /**
- * Decides whether an Antigravity task that waits for the user's Run tap has waited too long and moves to an executor
- * that starts by itself. Antigravity must never start without the user's tap, so only the waiting is cut short, never
- * the rule. Never for a private or security-restricted task (it keeps its restrictions), a hand-locked one ("only this
- * executor"), or one that already moved too often; never to a target that itself needs a tap. Uses the same order, safety
- * checks and ranking as {@link pickFailover}.
+ * One step of the stale-Run backup chain (Settings > Task inbox > "Move tasks that wait for Run too long"): an executor
+ * that starts by itself, `auto` (the executor with the most quota left among those in the code order that may take the
+ * task, as {@link pickFailover} ranks them) or `claude` (the task goes to Claude's lead channel, `kesher_lead_inbox`).
+ */
+export type StaleStep = Exclude<FailoverTarget, "antigravity" | "gemini"> | "auto" | "claude";
+
+/** The steps a saved chain may hold (anything else is dropped). */
+export const STALE_STEPS: readonly StaleStep[] = ["ghostcli", "opencode", "gemini-code", "local", "auto", "claude"];
+
+/** The default chain (Roee, 6.12): GhostCLI first, then any other available executor, and if none, Claude takes it. */
+export const STALE_CHAIN_DEFAULTS: readonly StaleStep[] = ["ghostcli", "auto", "claude"];
+
+/**
+ * A saved chain, cleaned: only known steps, each once; `auto` and `claude` are always there (added at the end when left
+ * out), so a task never waits forever because of an edited chain.
+ *
+ * @param saved - What was saved (anything).
+ * @returns The chain.
+ */
+export function cleanStaleChain(saved: unknown): StaleStep[] {
+  const given = Array.isArray(saved) ? saved.filter((x): x is StaleStep => STALE_STEPS.includes(x as StaleStep)) : [];
+  if (!given.length) return [...STALE_CHAIN_DEFAULTS];
+  return [...new Set<StaleStep>([...given, "auto", "claude"])];
+}
+
+/**
+ * The chain to use, with the move from older settings: a saved chain is cleaned; an older single backup agent (one
+ * value instead of a list) becomes the chain with the same first step; with nothing saved, the first step is the agent
+ * the older setting used (the first in the code order that starts by itself), so a customized code order keeps its
+ * backup first. With the default code order this is {@link STALE_CHAIN_DEFAULTS}.
+ *
+ * @param saved - `InboxSettings.staleChain` as stored (a list, a single step, or absent).
+ * @param codeOrder - The code failover order as saved, for settings from before the chain.
+ * @returns The chain.
+ */
+export function staleChainOf(saved: unknown, codeOrder?: readonly FailoverTarget[]): StaleStep[] {
+  if (Array.isArray(saved)) return cleanStaleChain(saved);
+  const first = typeof saved === "string" ? saved : staleBackup(codeOrder);
+  return cleanStaleChain(first ? [first, ...STALE_CHAIN_DEFAULTS] : []);
+}
+
+/** What a stale-Run pass does with a task: stay, move to an executor, or send it to Claude's lead channel. */
+export type StaleDecision = FailoverDecision | { action: "lead"; why: string };
+
+/**
+ * Decides whether an Antigravity task that waits for the user's Run tap has waited too long and where it goes, walking
+ * the backup chain in order: an executor step moves it there when that executor is open and may take it; `auto` moves
+ * it to the roomiest automatic executor of the code order (the same safety checks and ranking as {@link pickFailover});
+ * `claude` sends it to Claude's lead channel. Antigravity must never start without the user's tap, so only the waiting
+ * is cut short, never the rule; never to a target that itself needs a tap. A private or security-restricted task keeps
+ * its restrictions: it skips every executor step and can only reach `claude`. A hand-locked task ("only this executor")
+ * or one that already moved too often stays.
  *
  * @param t - The task.
  * @param rooms - Each executor's room now.
  * @param s - The failover settings (the order of executors).
  * @param waitedMs - How long the task has waited for the tap (ms).
  * @param hours - The threshold from {@link staleRunHours}; 0 = off.
- * @returns `stay` (with why) or `move` to an executor.
+ * @param chain - The backup chain ({@link staleChainOf}); default {@link STALE_CHAIN_DEFAULTS}.
+ * @param leadSent - The task was already sent to Claude's channel: the `claude` step is passed over (no second message).
+ * @returns `stay` (with why), `move` to an executor, or `lead`.
  */
-export function pickStaleMove(t: FailoverTask, rooms: Partial<Record<Exclude<InboxExecutor, "auto">, ExecutorRoom>>, s: FailoverSettings, waitedMs: number, hours: number): FailoverDecision {
+export function pickStaleMove(t: FailoverTask, rooms: Partial<Record<Exclude<InboxExecutor, "auto">, ExecutorRoom>>, s: FailoverSettings, waitedMs: number, hours: number, chain: readonly StaleStep[] = STALE_CHAIN_DEFAULTS, leadSent = false): StaleDecision {
   if (hours <= 0) return { action: "stay", why: "moving stale tasks is off" };
   if (t.runBy !== "antigravity" || t.status !== "waiting") return { action: "stay", why: "it is not an Antigravity task waiting for Run" };
   if (waitedMs < hours * 3_600_000) return { action: "stay", why: "it has not waited long enough" };
   if (t.onlyThis) return { action: "stay", why: "only this executor" };
-  if (t.sensitive || !t.relayOk || !t.trainOk) return { action: "stay", why: "private or security-restricted" };
   if ((t.moves ?? 0) >= MAX_QUOTA_MOVES) return { action: "stay", why: "it already moved too many times without starting" };
-  const ok = failoverOrder(t, s).filter((to) => to !== "antigravity" && !rooms[to]?.needsTap && to !== t.movedFrom?.from && !t.movedFrom?.via?.includes(to) && !failoverBlock(t, to, rooms[to]));
-  const to = [...ok].sort((a, b) => (rooms[b]?.left ?? 0.5) - (rooms[a]?.left ?? 0.5))[0];
-  return to ? { action: "move", to } : { action: "stay", why: "no automatic executor has quota and may take it" };
+  const restricted = t.sensitive || !t.relayOk || !t.trainOk;
+  const order = failoverOrder(t, s);
+  const fits = (to: FailoverTarget) => !restricted && order.includes(to) && to !== "antigravity" && !rooms[to]?.needsTap && to !== t.movedFrom?.from && !t.movedFrom?.via?.includes(to) && !failoverBlock(t, to, rooms[to]);
+  for (const step of cleanStaleChain(chain)) {
+    if (step === "claude") {
+      if (!leadSent) return { action: "lead", why: restricted ? "private or security-restricted: only Claude may take it" : "no automatic executor has quota and may take it" };
+    } else if (step === "auto") {
+      const to = order.filter(fits).sort((a, b) => (rooms[b]?.left ?? 0.5) - (rooms[a]?.left ?? 0.5))[0];
+      if (to) return { action: "move", to };
+    } else if (fits(step)) return { action: "move", to: step };
+  }
+  return { action: "stay", why: restricted ? "private or security-restricted" : "no automatic executor has quota and may take it" };
 }
 
 /**

@@ -13,7 +13,7 @@ import { validBranchName } from "../task-inbox.js";
 import { rateWindow } from "../rate-window.js";
 import { DIGEST_FILE } from "../inbox-digest.js";
 import { usageQueryOf } from "../usage-log.js";
-import { inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
+import { inboxCounts, type CountPrompt, cardOfNote, cleanFailoverOrder, cleanStaleChain, DISPATCH_MODEL_PATTERN, dispatchConfigOf, parseTaskChatAsk, FAILOVER_DEFAULTS, FAILOVER_TARGETS, isClockTime, LEAD_ALERT_LIMITS, leadAlertSettings, leadMorningSettings, parseAssignTo, parseWorkList, type InboxTaskView } from "@kesher/shared";
 
 /**
  * The task inbox (inbox-runner.ts): the queue, a task's page, Run / Stop / Skip, answers to the PC's "Run this task
@@ -447,6 +447,11 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
         const n = Number(b.moveStaleHours);
         if (!Number.isFinite(n) || n < 0 || n > 168) throw new Error("The wait before moving a task must be 0–168 hours (0 = off).");
         cur.moveStaleHours = n;
+      }
+      // Settings › Task inbox › the backup chain of that move (cleaned: known steps, each once, auto and Claude kept).
+      if (b.staleChain !== undefined) {
+        if (!Array.isArray(b.staleChain)) throw new Error("The backup chain must be a list of agents.");
+        cur.staleChain = cleanStaleChain(b.staleChain);
       }
       // GhostCLI (Settings › Task inbox card): on/off, the daily cap, the model order (only `ghostcli/…` ids), heavy tasks to it.
       if (b.ghostcli && typeof b.ghostcli === "object") {

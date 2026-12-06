@@ -701,6 +701,8 @@ export interface InboxTaskView extends InboxTaskSpec {
    * executor is expected back (the row shows "↪ moved from X (quota)").
    */
   movedFrom?: InboxMove;
+  /** When a stale-Run pass sent it to Claude's lead channel (the chain's `claude` step; sent once per task). */
+  staleLeadAt?: number;
   /** Quota moves since the task last started (quota-failover.ts: at most 3 without a start in between). */
   moves?: number;
   /** When the PC last asked whether to move this hand-picked task (once per quota stop). */
@@ -807,6 +809,12 @@ export interface InboxSettings {
    * and security tasks never move; absent: 12; 0: off). See `pickStaleMove` in quota-failover.ts.
    */
   moveStaleHours?: number;
+  /**
+   * Where such a task goes, in order (Roee, 6.12): executor steps, `auto` (the roomiest other one) and `claude` (Claude's
+   * lead channel). Absent: from the older single backup (see `staleChainOf` in quota-failover.ts), by default
+   * GhostCLI → another available agent → Claude.
+   */
+  staleChain?: Array<import("./quota-failover.js").StaleStep>;
   /** The task dispatcher: queue order and "auto" routing (dispatch-order.ts; absent: DISPATCH_CONFIG_DEFAULTS). */
   dispatch?: Partial<import("./dispatch-order.js").DispatchConfig>;
   /** Research → tasks loop: tasks from research reports fill the Antigravity and local lines by themselves (default on). */

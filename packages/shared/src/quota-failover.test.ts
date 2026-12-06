@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanFailoverOrder, failoverBlock, failoverOrder, failoverWhy, FAILOVER_DEFAULTS, MAX_QUOTA_MOVES, pickFailover, pickStaleMove, staleBackup, staleMoveLine, staleRunHours, type ExecutorRoom, type FailoverTask } from "./quota-failover.js";
+import { cleanFailoverOrder, cleanStaleChain, STALE_CHAIN_DEFAULTS, staleChainOf, failoverBlock, failoverOrder, failoverWhy, FAILOVER_DEFAULTS, MAX_QUOTA_MOVES, pickFailover, pickStaleMove, staleBackup, staleMoveLine, staleRunHours, type ExecutorRoom, type FailoverTask } from "./quota-failover.js";
 
 const task = (o: Partial<FailoverTask> = {}): FailoverTask => ({ kind: "code", size: "M", risk: "low", status: "waiting", executor: "auto", runBy: "antigravity", relayOk: true, trainOk: false, sensitive: false, ...o });
 const open: ExecutorRoom = { open: true };
@@ -174,26 +174,53 @@ test("privacy rule: a task without security issues or private data may run on AN
   assert.equal((pickFailover({ ...t, trainOk: false, sensitive: true }, r, FAILOVER_DEFAULTS) as { to: string }).to, "antigravity");
 });
 
-test("stale Run: moves a waiting Antigravity task after the threshold to the roomiest automatic executor, never to a tap-only one", () => {
+test("stale Run chain: GhostCLI first, then the roomiest other automatic executor, then Claude's lead channel; never a tap-only one", () => {
   const h = 3_600_000;
+  const t = task({ trainOk: true });
   const r = rooms({ antigravity: { open: true, needsTap: true }, ghostcli: { open: true, relay: true, left: 0.2 }, opencode: { open: true, left: 0.8 }, gemini: { open: false, training: true } });
-  assert.deepEqual(pickStaleMove(task({ trainOk: true }), r, FAILOVER_DEFAULTS, 12 * h, 12), { action: "move", to: "opencode" });
-  assert.equal(pickStaleMove(task({ trainOk: true }), r, FAILOVER_DEFAULTS, 12 * h - 1, 12).action, "stay", "not yet");
-  assert.equal(pickStaleMove(task({ trainOk: true }), rooms({ antigravity: { open: true, needsTap: true }, ghostcli: { open: false }, opencode: { open: false }, local: { open: true, needsTap: true } }), FAILOVER_DEFAULTS, 99 * h, 12).action, "stay", "only tap-only executors are open");
+  assert.deepEqual(pickStaleMove(t, r, FAILOVER_DEFAULTS, 12 * h, 12), { action: "move", to: "ghostcli" }, "GhostCLI first even with less left");
+  assert.equal(pickStaleMove(t, r, FAILOVER_DEFAULTS, 12 * h - 1, 12).action, "stay", "not yet");
+  // GhostCLI capped: auto picks the roomiest of the rest.
+  const noGc = rooms({ antigravity: { open: true, needsTap: true }, ghostcli: { open: false, relay: true }, opencode: { open: true, left: 0.3 }, "gemini-code": { open: true, training: true, left: 0.9, maxSize: "M" } });
+  assert.deepEqual(pickStaleMove(t, noGc, FAILOVER_DEFAULTS, 99 * h, 12), { action: "move", to: "gemini-code" });
+  // Nothing automatic open: Claude, once.
+  const none = rooms({ antigravity: { open: true, needsTap: true }, ghostcli: { open: false }, opencode: { open: false }, "gemini-code": { open: false }, local: { open: true, needsTap: true } });
+  assert.equal(pickStaleMove(t, none, FAILOVER_DEFAULTS, 99 * h, 12).action, "lead");
+  assert.equal(pickStaleMove(t, none, FAILOVER_DEFAULTS, 99 * h, 12, undefined, true).action, "stay", "already sent to Claude");
+  // A reordered chain: Claude before the others.
+  assert.equal(pickStaleMove(t, r, FAILOVER_DEFAULTS, 99 * h, 12, ["claude", "ghostcli", "auto"]).action, "lead");
+  assert.deepEqual(pickStaleMove(t, r, FAILOVER_DEFAULTS, 99 * h, 12, ["claude", "auto", "ghostcli"], true), { action: "move", to: "opencode" }, "after Claude was told, auto is next");
+  // The task never moves back to where it came from.
+  assert.deepEqual(pickStaleMove({ ...t, movedFrom: { from: "ghostcli" } }, r, FAILOVER_DEFAULTS, 99 * h, 12), { action: "move", to: "opencode" });
 });
 
-test("stale Run: off with 0, and private, security, hand-locked, running or over-moved tasks stay", () => {
+test("stale Run: off with 0; hand-locked, running or over-moved tasks stay; private and security ones go only to Claude", () => {
   const h = 3_600_000;
   const r = rooms();
   const t = task({ trainOk: true });
   assert.equal(pickStaleMove(t, r, FAILOVER_DEFAULTS, 99 * h, 0).action, "stay");
-  for (const o of [{ sensitive: true }, { relayOk: false }, { trainOk: false }, { onlyThis: true }, { status: "running" as const }, { runBy: "opencode" as const }, { moves: MAX_QUOTA_MOVES }]) {
+  for (const o of [{ onlyThis: true }, { status: "running" as const }, { runBy: "opencode" as const }, { moves: MAX_QUOTA_MOVES }]) {
     assert.equal(pickStaleMove({ ...t, ...o }, r, FAILOVER_DEFAULTS, 99 * h, 12).action, "stay", JSON.stringify(o));
   }
+  for (const o of [{ sensitive: true }, { relayOk: false }, { trainOk: false }]) {
+    assert.equal(pickStaleMove({ ...t, ...o }, r, FAILOVER_DEFAULTS, 99 * h, 12).action, "lead", JSON.stringify(o));
+    assert.equal(pickStaleMove({ ...t, ...o }, r, FAILOVER_DEFAULTS, 99 * h, 12, undefined, true).action, "stay", `${JSON.stringify(o)}, Claude told`);
+  }
+});
+
+test("stale chain: cleaning, and the move from the older single backup agent", () => {
+  assert.deepEqual(STALE_CHAIN_DEFAULTS, ["ghostcli", "auto", "claude"]);
+  assert.deepEqual(cleanStaleChain(undefined), ["ghostcli", "auto", "claude"]);
+  assert.deepEqual(cleanStaleChain(["claude", "bogus", "antigravity", "claude", "opencode"]), ["claude", "opencode", "auto"], "unknown, tap-only and repeated steps dropped; auto kept");
+  assert.deepEqual(staleChainOf(undefined), ["ghostcli", "auto", "claude"], "nothing saved: the default");
+  assert.deepEqual(staleChainOf(undefined, ["antigravity", "opencode", "ghostcli"]), ["opencode", "ghostcli", "auto", "claude"], "an older custom code order keeps its backup first");
+  assert.deepEqual(staleChainOf("local"), ["local", "ghostcli", "auto", "claude"], "a single saved value becomes the chain with the same first");
+  assert.deepEqual(staleChainOf(["auto", "claude"], ["opencode"]), ["auto", "claude"], "a saved chain wins over the code order");
 });
 
 test("staleMoveLine and staleBackup: the history line and the first agent that starts by itself", () => {
   assert.equal(staleMoveLine(12, "opencode"), "moved after 12 h without Run → OpenCode Go");
+  assert.equal(staleMoveLine(12, "claude"), "moved after 12 h without Run → Claude (lead)");
   assert.equal(staleBackup(["antigravity", "opencode"]), "opencode");
   assert.notEqual(staleBackup(undefined), "antigravity");
 });

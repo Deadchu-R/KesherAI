@@ -378,6 +378,8 @@ export const KesherConfigSchema = z.object({
       autoDesign: z.boolean().optional(),
       // Hours an Antigravity task waits for the Run tap before it moves to an automatic executor (0 = off; absent: 12).
       moveStaleHours: z.number().min(0).max(168).optional(),
+      // Where such a task goes, in order (staleChainOf in quota-failover.ts; absent: GhostCLI → auto → Claude).
+      staleChain: z.array(z.enum(["ghostcli", "opencode", "gemini-code", "local", "auto", "claude"])).max(6).optional(),
       // The task dispatcher (dispatch-order.ts): queue order and "auto" routing; off = the order and routing from before it.
       dispatch: z
         .object({

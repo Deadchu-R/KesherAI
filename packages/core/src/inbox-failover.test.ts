@@ -170,3 +170,32 @@ test("stale Run: an Antigravity task that waits over 12 h for the Run tap moves 
     }
   }
 });
+
+test("stale Run chain: a security task that no agent may take goes once to Claude's lead channel and keeps waiting for Run; a plain one still moves", { skip: process.platform === "win32" ? "slow on Windows CI; covered on Linux" : false }, async () => {
+  const H = 3_600_000;
+  const tasks = { "c-20261206-01": TASK("c-20261206-01", "antigravity"), "c-20261206-02": TASK("c-20261206-02", "antigravity").replace("risk: medium", "risk: high") };
+  const { root, repo } = await setup(tasks);
+  const { coder } = fakeCoder({ listed: ["opencode-go/mimo-v2.6-pro"] });
+  const sent: Array<{ kind: string; text: string }> = [];
+  let clock = Date.now();
+  const { inbox } = inboxFor(repo, root, coder, { opencode: { enabled: true, useFree: false, useRelay: false, dailyCap: 60 } }, () => clock, { forClaude: (kind, text) => void sent.push({ kind, text }) });
+  try {
+    await inbox.sync();
+    clock += 13 * H;
+    await inbox.sync();
+    await inbox.idle();
+    await inbox.sync();
+    await inbox.idle();
+    const plain = await inbox.task("c-20261206-01");
+    assert.equal(plain.movedFrom?.reason, "stale-run");
+    assert.notEqual(plain.runBy, "antigravity");
+    const risky = await inbox.task("c-20261206-02");
+    assert.equal(risky.runBy, "antigravity", "it keeps waiting for Run");
+    assert.ok(risky.staleLeadAt);
+    assert.ok(risky.watchLog?.some((l) => l.text === "moved after 12 h without Run → Claude (lead)"));
+    assert.deepEqual(sent.map((m) => m.kind), ["waited-too-long"], "one message, for the security task only");
+    assert.match(sent[0]!.text, /c-20261206-02/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

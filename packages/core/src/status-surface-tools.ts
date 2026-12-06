@@ -8,7 +8,7 @@
  * pages/DispatcherSurface.tsx) read the live state and act through the pages' own API routes, without a model turn.
  */
 import type { AgentTool } from "@kesher/agent";
-import { dispatchConfigOf, EXECUTOR_NAMES, FAILOVER_DEFAULTS, staleBackup, staleMoveLine, staleRunHours, type AutonomyView, type InboxSettings } from "@kesher/shared";
+import { dispatchConfigOf, FAILOVER_DEFAULTS, STALE_LEAD_NAME, staleChainOf, staleMoveLine, staleRunHours, staleStepName, type AutonomyView, type InboxSettings } from "@kesher/shared";
 
 /** Where the tools read from (each may be missing while that part of the server is off). */
 export interface StatusSurfaceDeps {
@@ -70,9 +70,8 @@ export function autonomyText(v: AutonomyView): string {
 export function staleMoveText(s: Partial<InboxSettings>): string {
   const hours = staleRunHours(s.moveStaleHours);
   if (hours <= 0) return "Moving tasks that wait for Run too long is off.";
-  const backup = staleBackup({ ...FAILOVER_DEFAULTS, ...s.failover }.code);
-  if (!backup) return `Tasks waiting for Run over ${hours} h would move, but the code order has no agent that starts by itself.`;
-  return `Tasks waiting for Run over ${hours} h move to ${EXECUTOR_NAMES[backup]}. History line: "${staleMoveLine(hours, backup)}".`;
+  const chain = staleChainOf(s.staleChain, { ...FAILOVER_DEFAULTS, ...s.failover }.code);
+  return `Tasks waiting for Run over ${hours} h go, in order, to: ${chain.map(staleStepName).join(" → ")}. Private and security tasks go only to ${STALE_LEAD_NAME}. History line: "${staleMoveLine(hours, chain[0]!)}".`;
 }
 
 /**
@@ -120,7 +119,7 @@ export function statusSurfaceTools(d: StatusSurfaceDeps): AgentTool[] {
     },
     {
       risk: "read",
-      spec: { name: "stale_move_status", description: "Shows after how many hours a task waiting for Run moves to a backup agent, which agent, and the history line it writes. The card changes the hours.", inputSchema: { type: "object", properties: {} } },
+      spec: { name: "stale_move_status", description: "Shows after how many hours a task waiting for Run moves on, the backup chain (GhostCLI → another available agent → Claude by default), and the history line it writes. The card changes the hours and the chain order.", inputSchema: { type: "object", properties: {} } },
       async run() {
         const at = now();
         return { output: staleMoveText(d.inbox()), surface: { kind: "stale-move", data: { at } } };
