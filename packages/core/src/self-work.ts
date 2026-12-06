@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { limitsFor, rescuePrompt, RunGuard, RunWatch, stopNote, type AgentStep, type GuardHooks, type StopReason } from "./agent-watch.js";
 import { heavyGate } from "./heavy-gate.js";
 import { addWorktreeOnBranch } from "./session-worktrees.js";
+import { isOwnWorktree } from "./worktree-guard.js";
 import { EXPLORE_STEPS, ExploreBudget, planFrom, withItemPlan, type GateCall } from "./explore-budget.js";
 import { isRateLimitError, limitBackoffMs } from "@kesher/providers";
 
@@ -126,6 +127,11 @@ export interface SelfWorkDeps {
   gate?: (convId: string, gate: ((c: GateCall) => string | undefined) | undefined) => Promise<void>;
   /** Read/search steps an item may take before its first write (config `selfWork.exploreSteps`; unset: 12). */
   exploreSteps?: () => number | undefined;
+  /**
+   * Whether the run's folder is still its own worktree of the project (worktree-guard.ts), checked before its changes
+   * are thrown away. Tests replace it; unset: the real check with `git`.
+   */
+  ownWorktree?: (worktree: string, repo: string) => Promise<boolean>;
 }
 
 /** How often the run guard looks at the clock and the worktree during a turn (ms). */
@@ -622,6 +628,13 @@ export class SelfWork {
     const r = this.run_!;
     r.skipped ??= [];
     if (!r.worktree || r.skipped.length >= MAX_SKIPS) return false;
+    // The reset and clean below run only in the run's own worktree: one whose `.git` link is gone would make git walk
+    // up to the user's own checkout and throw its changes away. Then nothing is undone and the run ends instead.
+    const own = this.d.ownWorktree ?? ((wt, repo) => isOwnWorktree(wt, repo, async (cwd, args) => {
+      const g = await this.d.git(cwd, args);
+      return g.code === 0 ? g.out : "";
+    }));
+    if (!(await own(r.worktree, r.repo).catch(() => false))) return false;
     r.skipped.push({ at: Date.now(), why: why.slice(0, 300) });
     r.failures = 0;
     r.limitHits = 0;

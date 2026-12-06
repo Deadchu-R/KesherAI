@@ -44,6 +44,7 @@ async function looping(rescue: boolean) {
     check: async () => ({ code: 0, out: "" }),
     notify: async () => undefined,
     sleep: async () => undefined,
+    ownWorktree: async () => true,
     watch: async (_id, f) => {
       onStep = f;
       return () => void (onStep = undefined);

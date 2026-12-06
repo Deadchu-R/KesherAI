@@ -20,6 +20,7 @@ import { DispatchLog, DispatchRuns, runRowOf } from "./dispatch-runs.js";
 import type { AskJson } from "./tool-router.js";
 import type { RunNoteKind } from "./run-notify.js";
 import { createSessionWorktree, excludeWorktrees, runBaseCommit, sweepWorktrees, tidyWorktreesRoot, worktreeFolder, type Git } from "./session-worktrees.js";
+import { isOwnWorktree, type GitText } from "./worktree-guard.js";
 import { WorktreePool, worktreePerfLine } from "./worktree-pool.js";
 import { heavyGate } from "./heavy-gate.js";
 import { UsageLog, baselineOf, overBaseline, type UsageEntry } from "./usage-log.js";
@@ -4841,6 +4842,36 @@ export class TaskInbox {
   }
 
   /**
+   * The worktree research reports are committed from (detached on origin/main), made when missing. syncReports and
+   * publishResearch reset it by force, so it is used only while it is still its own worktree of the repo
+   * (worktree-guard.ts): one whose `.git` link is gone would make git reset the user's own checkout. Such a folder is
+   * removed through git; when it cannot be, nothing runs (undefined) and the user's files stay as they are.
+   *
+   * @param repo - The KesherAI repo.
+   * @returns The worktree folder, or undefined when it could not be made or is not safe to reset.
+   */
+  private async researchWorktree(repo: string): Promise<string | undefined> {
+    const wt = worktreeFolder(repo, "research-main");
+    const text: GitText = async (cwd, args) => {
+      const g = await this.d.git(cwd, args);
+      return g.code === 0 ? g.out : "";
+    };
+    if (existsSync(wt) && !(await isOwnWorktree(wt, repo, text))) {
+      await this.d.git(repo, ["worktree", "remove", "--force", wt]);
+      await this.d.git(repo, ["worktree", "prune"]);
+      if (existsSync(wt)) return undefined;
+    }
+    if (!existsSync(wt)) {
+      await excludeWorktrees(repo, this.gitStrict);
+      await mkdir(dirname(wt), { recursive: true });
+      await this.d.git(repo, ["worktree", "prune"]);
+      const made = await this.d.git(repo, ["worktree", "add", "--detach", wt, "refs/remotes/origin/main"]);
+      if (made.code !== 0) return undefined;
+    }
+    return (await isOwnWorktree(wt, repo, text)) ? wt : undefined;
+  }
+
+  /**
    * Sends the Gemini reports the PC saved to `docs/research/gemini/` on main (research-sync.ts): scrubbed, at most
    * one batch every 30 minutes, nothing when nothing is new. Settings › Task inbox › loop: false turns it off.
    */
@@ -4854,15 +4885,8 @@ export class TaskInbox {
     const fresh = newReports(files, sent);
     this.saved.geminiSyncAt = Date.now();
     if (!fresh.length) return;
-    const repo = this.repo();
-    const wt = worktreeFolder(repo, "research-main");
-    if (!existsSync(wt)) {
-      await excludeWorktrees(repo, this.gitStrict);
-      await mkdir(dirname(wt), { recursive: true });
-      await this.d.git(repo, ["worktree", "prune"]);
-      const made = await this.d.git(repo, ["worktree", "add", "--detach", wt, "refs/remotes/origin/main"]);
-      if (made.code !== 0) return;
-    }
+    const wt = await this.researchWorktree(this.repo());
+    if (!wt) return;
     await syncReports(
       this.d.git,
       wt,
@@ -4897,14 +4921,8 @@ export class TaskInbox {
         if (shown.code === 0) text = shown.out;
       }
       if (!text?.trim()) continue;
-      const wt = worktreeFolder(repo, "research-main");
-      if (!existsSync(wt)) {
-        await excludeWorktrees(repo, this.gitStrict);
-        await mkdir(dirname(wt), { recursive: true });
-        await this.d.git(repo, ["worktree", "prune"]);
-        const made = await this.d.git(repo, ["worktree", "add", "--detach", wt, "refs/remotes/origin/main"]);
-        if (made.code !== 0) return;
-      }
+      const wt = await this.researchWorktree(repo);
+      if (!wt) return;
       try {
         const sha = await publishResearch(
           this.d.git,

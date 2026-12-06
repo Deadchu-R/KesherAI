@@ -16,9 +16,10 @@
  * task ({@link WorktreePool.take} returns undefined).
  */
 import { existsSync } from "node:fs";
-import { mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { dirname, join } from "node:path";
 import { excludeWorktrees, getWorktreesRoot, worktreeFolder, type Git, type SessionWorktree } from "./session-worktrees.js";
+import { isOwnWorktree } from "./worktree-guard.js";
 
 /** How many reused folders one lane may keep (more tasks at once fall back to a folder per task). */
 export const POOL_SLOTS = 4;
@@ -172,23 +173,6 @@ export class WorktreePool {
   }
 
   /**
-   * Whether git, run in the folder, works on that folder's own worktree (its top level is the folder itself).
-   *
-   * @param path - The slot's folder.
-   */
-  private async ownCheckout(path: string): Promise<boolean> {
-    if (!existsSync(join(path, ".git"))) return false;
-    const top = (await this.git(path, ["rev-parse", "--show-toplevel"]).catch(() => "")).trim();
-    if (!top) return false;
-    // Real paths on both sides (git prints the real one: /private/var on macOS, forward slashes on Windows).
-    const same = async (p: string) => {
-      const r = await realpath(resolve(p)).catch(() => resolve(p));
-      return process.platform === "win32" ? r.toLowerCase() : r;
-    };
-    return (await same(top)) === (await same(path));
-  }
-
-  /**
    * Gives a task's folder back after its work is safe (pushed, or nothing to keep): everything in it is thrown away
    * except `node_modules`, and it waits detached for the next task. A folder that is not a pool slot is left to the
    * caller (false). A slot that is not its own worktree any more is removed instead of reset.
@@ -203,7 +187,7 @@ export class WorktreePool {
     try {
       // The forced checkout and clean run only in the slot itself: a slot whose `.git` link is gone (a task deleted it,
       // or the folder broke) would make git walk up to the user's own checkout and throw its changes away.
-      if (!(await this.ownCheckout(path))) throw new Error("Not the slot's own worktree.");
+      if (!(await isOwnWorktree(path, h.repo, this.git))) throw new Error("Not the slot's own worktree.");
       // One forced checkout drops the changes and frees the branch; clean drops new and ignored files but the packages.
       await this.git(path, ["checkout", "--quiet", "--force", "--detach"]);
       await this.git(path, ["clean", "-ffdxq", "-e", "node_modules"]);

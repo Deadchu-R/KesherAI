@@ -12,7 +12,7 @@ test("reads the model's outcome line", () => {
   assert.equal(readOutcome("just talking").kind, "none");
 });
 
-async function setup(answers: string[], opts: { dirty?: boolean; checks?: number[]; changed?: boolean } = {}) {
+async function setup(answers: string[], opts: { dirty?: boolean; checks?: number[]; changed?: boolean; own?: boolean } = {}) {
   const root = await mkdtemp(join(tmpdir(), "selfwork-"));
   const repo = join(root, "repo");
   await mkdir(join(repo, ".git"), { recursive: true });
@@ -38,6 +38,7 @@ async function setup(answers: string[], opts: { dirty?: boolean; checks?: number
     check: async () => ({ code: checks.shift() ?? 0, out: "1 test failed" }),
     notify: async (title) => void notes.push(title),
     sleep: async () => undefined,
+    ownWorktree: async () => opts.own ?? true,
   };
   return { sw: new SelfWork(join(root, "selfwork.json"), d), repo, git, sent, notes };
 }
@@ -71,6 +72,15 @@ test("refuses a project git cannot read; after 3 failed checks it undoes the ite
   assert.ok(reset >= 0, "the failed item's changes are undone");
   assert.equal(failing.git.slice(0, reset).filter((a) => a[0] === "commit").length, 0, "nothing committed while the check fails");
   assert.ok(failing.sent.some((m) => /could not be finished/.test(m)), "the model is told to go on with the next item");
+});
+
+test("never undoes changes in a folder that is no longer the run's own worktree: the run ends instead", async () => {
+  const broken = await setup(["ITEM DONE: x", "ITEM DONE: x", "ITEM DONE: x", "ALL DONE"], { checks: [1, 1, 1, 0], own: false });
+  await broken.sw.start({ repo: broken.repo, goal: "x", check: "pnpm test" });
+  await broken.sw.settled();
+  assert.ok(!broken.git.some((a) => a[0] === "reset" || a[0] === "clean"), "no reset or clean that git could run in the user's checkout");
+  assert.equal(broken.sw.current?.status, "blocked");
+  assert.equal(broken.sw.current?.skipped?.length ?? 0, 0);
 });
 
 test("a BLOCKED answer ends the run and tells the user", async () => {
