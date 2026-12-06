@@ -14,7 +14,9 @@ import { scenePreview } from "@kesher/shared";
 import { unrealLevelFile } from "./game-sync.js";
 import { unrealMaterialDiff, type UnrealSlots } from "./scene-diff-build.js";
 import { readUassetFile, type UassetHeader } from "./uasset.js";
+import type { Phone } from "./phones.js";
 import type { UnrealBridge } from "./unreal-bridge.js";
+import { profileLevel, profileText } from "./unreal-profile.js";
 
 /** A level actor as the bridge's `level` command reads it (KesherLevel.cpp). */
 export interface LevelActor {
@@ -158,6 +160,8 @@ export interface UnrealLevelDeps {
   bridge?: UnrealBridge;
   /** The project folder (with the .uproject), for reading levels with Unreal closed. */
   projectDir: () => string | undefined;
+  /** The target phones the user chose (Settings → For developers); none means the budget tool says to choose some. */
+  phones?: () => Phone[];
 }
 
 /**
@@ -234,6 +238,29 @@ export function unrealLevelTools(d: UnrealLevelDeps): AgentTool[] {
         if (actors.length > limit) lines.push(`… ${actors.length - limit} more: narrow with filter or raise limit.`);
         if (materials.length) lines.push(`Materials the level uses: ${materials.slice(0, 40).join(", ")}${materials.length > 40 ? "…" : ""}`);
         return { output: [head, ...lines].join("\n") };
+      },
+    },
+    {
+      risk: "read",
+      spec: {
+        name: "unreal_phone_budget",
+        description: "Check an Unreal level against the user's chosen target phones: counts local lights, mesh actors, draw calls (mesh slots), skeletal meshes, particle systems, post-process volumes and distinct materials, compares them with a guideline for the weakest phone's tier, and suggests the Android device profile. A guideline count, not a measurement. Works with Unreal closed (classes and materials from the saved .umap).",
+        inputSchema: { type: "object", properties: { level: { type: "string", description: "The level's /Game path, e.g. /Game/Maps/Arena (unreal_inspect_level lists them)." } }, required: ["level"] },
+      },
+      run: async (input) => {
+        const level = String(input.level ?? "").trim().split(".")[0]!;
+        if (!LEVEL.test(level)) return { output: "level is a /Game path, e.g. /Game/Maps/Arena." };
+        const phones = d.phones?.() ?? [];
+        if (!phones.length) return { output: "No target phones are chosen: the user ticks them in Settings → For developers → Target phones." };
+        const read = await quickLevel(level);
+        if (read) return { output: profileText(level, profileLevel(read.actors, phones)) };
+        const dir = d.projectDir();
+        if (!dir) return { output: "No Unreal project is in use: unreal_use_project first." };
+        const file = unrealLevelFile(dir, level);
+        const h = file ? await readUassetFile(file).catch(() => undefined) : undefined;
+        if (!h?.ok || !h.isMap) return { output: `No level file for ${level} in this project (Content/…/*.umap).` };
+        const { actors, materials } = levelFromHeader(h);
+        return { output: profileText(level, profileLevel(actors, phones, materials)) };
       },
     },
     {
