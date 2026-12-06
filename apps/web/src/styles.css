@@ -2864,6 +2864,9 @@ html.handheld .palette-list button { min-height: 44px; }
 .side-tests-toggle { flex: 1; min-height: 32px; display: flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .side-tests .count-badge { min-width: 20px; padding: 0 6px; border-radius: 10px; background: var(--surface-2, rgba(127,127,127,.18)); font-size: 11px; line-height: 18px; text-align: center; }
 .side-tests-clean { height: 28px; padding: 0 6px; white-space: nowrap; }
+/* "Show more" under a list drawn a part at a time (list-window.ts); a whole row wide so a thumb finds it on a phone. */
+.show-more-rows { display: block; width: 100%; min-height: 40px; text-align: center; overflow-wrap: anywhere; }
+.tinbox-table > .show-more-rows { grid-column: 1 / -1; }
 .conv-pin { font-size: 11px; flex: none; }
 
 /* The graph's wire style menu (Electronic Nodes-like), under the toolbar. */

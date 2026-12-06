@@ -19,6 +19,7 @@ import { api } from "../api";
 import { getLocale } from "../i18n";
 import { toast } from "../library";
 import { clipboardWrite } from "../clipboard";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -44,8 +45,8 @@ export function ResearchAgents() {
   const load = () => void api<AgentQueueView>("/api/gemini-reader/agents").then(setV, () => undefined);
   useEffect(() => {
     load();
-    const t = setInterval(load, 20_000);
-    return () => clearInterval(t);
+    const t = startPolling(load, 20_000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, []);
   const put = (patch: Partial<Pick<AgentQueueView, "on" | "agents" | "leaseHours" | "everyHours">> & { refill?: boolean; address?: string | null }) => void api<AgentQueueView>("/api/gemini-reader/agents", { method: "PUT", body: patch }).then(setV, (e) => toast((e as Error).message));
   const act = (id: number, action: string) => void api<AgentQueueView>("/api/gemini-reader/queue", { method: "POST", body: { id, action } }).then(setV, (e) => toast((e as Error).message));

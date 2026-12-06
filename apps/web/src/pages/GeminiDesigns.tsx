@@ -18,6 +18,7 @@ import { getLocale } from "../i18n";
 import { toast } from "../library";
 import { clipboardWrite } from "../clipboard";
 import { FolderLine, PublishFolderButton, PublishFolderPanel } from "./DesignPublishFolder";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -291,8 +292,8 @@ export function GeminiDesigns() {
   const load = () => void api<{ items: Proposal[]; candidates: string }>("/api/design-proposals").then(setData, () => setData({ items: [], candidates: "" }));
   useEffect(() => {
     load();
-    const t = setInterval(load, 20_000);
-    return () => clearInterval(t);
+    const t = startPolling(load, 20_000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, []);
   // One card per design (screen and task): its newest pages, with the older arrivals folded on the first one.
   const cards = data ? dupCards(data.items) : [];

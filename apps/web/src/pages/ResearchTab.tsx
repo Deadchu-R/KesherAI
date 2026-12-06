@@ -15,6 +15,7 @@
  * Research agents and the research queue (30.11, ResearchAgents.tsx): recurring Gemini chats pull the queue's prompts.
  */
 import { LoadState } from "../ui/LoadState";
+import { WindowedRows } from "../ShowMoreRows";
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale } from "../i18n";
@@ -30,6 +31,7 @@ import { batchable, cardBatchIds, MAX_BATCH } from "../research-batch-pick";
 import { RefreshNow } from "../RefreshNow";
 import { INBOX_REF, shownResearchTitle } from "../research-title";
 import { canMoveDeep, moveDeepLabel, moveDeepRequest } from "../research-deep-toggle";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -90,8 +92,8 @@ function DesignSection({ filter }: { filter: "all" | "not-sent" | "sent" | "done
       void api<{ items: Array<{ id: string; title: string; state: string }> }>("/api/design-proposals").then((r) => setProps(r.items), () => undefined);
     };
     load();
-    const t = setInterval(load, 20_000);
-    return () => clearInterval(t);
+    const t = startPolling(load, 20_000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, []);
   // Not sent: waiting for an agent. Sent: an agent's design waits for a decision. Done: decided.
   const sent = props.filter((p) => p.state === "new");
@@ -267,8 +269,8 @@ export function ResearchTab({ mode = "regular" }: { mode?: "regular" | "deep" })
   };
   useEffect(() => {
     load();
-    const t = setInterval(load, 15_000);
-    return () => clearInterval(t);
+    const t = startPolling(load, 15_000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, []);
   const add = async () => {
     if (!topic.trim()) return;
@@ -344,7 +346,7 @@ export function ResearchTab({ mode = "regular" }: { mode?: "regular" | "deep" })
       {!deepMode && <>
       <h2>{L("צ'אטים ב-Gemini", "Gemini chats")} ({shown.length})</h2>
       <p className="small muted">{L("רק צ'אטים ש-KesherAI זיהה כשלו. KesherAI לא מוחק ב-Gemini: פתחו ומחקו בעצמכם, ואז סמנו.", "Only chats KesherAI recognised as its own. KesherAI never deletes in Gemini: open, delete it yourself, then mark it.")}</p>
-      {shown.map((c) => (
+      <WindowedRows items={shown} render={(c) => (
         <div key={c.id} className={`card stack research-chat${c.hint && !c.mark ? " research-del" : ""}`}>
           <div className="row wrap">
             <b className="grow">{c.title}</b>
@@ -359,7 +361,7 @@ export function ResearchTab({ mode = "regular" }: { mode?: "regular" | "deep" })
             {c.mark !== "keep" && <button type="button" onClick={() => mark(c.id, "keep")}>📌 {L("להשאיר", "Keep")}</button>}
           </div>
         </div>
-      ))}
+      )} />
       </>}
     </div>
   );

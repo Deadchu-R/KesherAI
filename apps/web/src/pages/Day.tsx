@@ -6,6 +6,7 @@ import { createConversation, toast } from "../library";
 import { MeetingRecorder } from "../MeetingRecorder";
 import { Entities } from "../Entities";
 import { Select } from "../ui/Select";
+import { startPolling } from "../poll";
 
 /** Hebrew or English, for this page's own words. */
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -62,14 +63,14 @@ export function DayPage() {
   const loadDay = () => api<DayData>(`/api/journal/day/${day}`).then(setData, () => undefined);
   useEffect(() => {
     void loadInfo();
-    const id = setInterval(loadInfo, 10_000);
-    return () => clearInterval(id);
+    const id = startPolling(loadInfo, 10_000, { whenHidden: "pause", skipFirst: true });
+    return id;
   }, []);
   useEffect(() => {
     void loadDay();
     if (day !== today()) return;
-    const id = setInterval(loadDay, 30_000);
-    return () => clearInterval(id);
+    const id = startPolling(loadDay, 30_000, { whenHidden: "pause", skipFirst: true });
+    return id;
   }, [day]);
 
   if (phoneOff)

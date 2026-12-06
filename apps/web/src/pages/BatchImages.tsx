@@ -4,6 +4,7 @@ import { zipSync } from "fflate";
 import { api, withToken } from "../api";
 import { t } from "../i18n";
 import { Select } from "../ui/Select";
+import { startPolling } from "../poll";
 
 /** How many images one batch takes. */
 const MAX = 50;
@@ -74,8 +75,8 @@ export function BatchImagesPage() {
   useEffect(refreshUpscaler, []);
   useEffect(() => {
     if (!upscaler?.busy) return;
-    const id = setInterval(refreshUpscaler, 3000);
-    return () => clearInterval(id);
+    const id = startPolling(refreshUpscaler, 3000, { whenHidden: "pause", skipFirst: true });
+    return id;
   }, [upscaler?.busy]);
 
   const add = (files: FileList | null) => {

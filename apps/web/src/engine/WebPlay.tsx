@@ -3,6 +3,7 @@ import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { openInBrowser } from "../open-in-browser";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -34,8 +35,8 @@ export function WebPlay({ project }: { project: { engine: string; path: string }
     load();
     // Quicker while a build runs (a Unity web build takes minutes).
     if (!running) return;
-    const t = setInterval(load, 4000);
-    return () => clearInterval(t);
+    const t = startPolling(load, 4000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, [load, running]);
 
   const build = () =>

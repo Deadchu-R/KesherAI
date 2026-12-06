@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { modelsBackLine, type ModelsBack } from "./models-back";
+import { startPolling } from "./poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -53,8 +54,8 @@ export function LightProfileSection() {
   const load = () => void api<Info>("/api/light-profile").then(setInfo, () => undefined);
   useEffect(() => {
     load();
-    const t = setInterval(load, 5000);
-    return () => clearInterval(t);
+    const t = startPolling(load, 5000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, []);
   if (!info) return null;
   const s = info.settings;

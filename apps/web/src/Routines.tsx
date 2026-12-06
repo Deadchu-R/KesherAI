@@ -4,6 +4,7 @@ import { getLocale, he$ } from "./i18n";
 import { desktop, toast } from "./library";
 import { usePersonas } from "./Personas";
 import { Select } from "./ui/Select";
+import { startPolling } from "./poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -60,8 +61,8 @@ export function RoutinesSection({ pipelines }: { pipelines: Array<{ id?: string;
   const load = () => api<Routine[]>("/api/routines").then(setList, () => undefined);
   useEffect(() => {
     void load();
-    const id = setInterval(() => void load(), 5000);
-    return () => clearInterval(id);
+    const id = startPolling(() => void load(), 5000, { whenHidden: "pause", skipFirst: true });
+    return id;
   }, []);
   const save = async (r: Routine) => {
     try {
@@ -267,8 +268,8 @@ function ChatTimers() {
   const load = () => api<{ timers: Array<{ id: string; convId: string; prompt: string; due: number }> }>("/api/timers").then((r) => setTimers([...r.timers].sort((a, b) => a.due - b.due)), () => undefined);
   useEffect(() => {
     void load();
-    const id = setInterval(() => void load(), 30_000);
-    return () => clearInterval(id);
+    const id = startPolling(() => void load(), 30_000, { whenHidden: "pause", skipFirst: true });
+    return id;
   }, []);
   if (!timers.length) return null;
   return (

@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { startPolling } from "./poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const GB = 1024 ** 3;
@@ -468,8 +469,8 @@ export function StorageSection() {
   const shownDrive = driveScans.find((d) => d.id === shown);
   useEffect(() => {
     if (!comp?.running && !comp?.queue.length && !comp?.checking) return;
-    const t = setInterval(loadComp, 2000);
-    return () => clearInterval(t);
+    const t = startPolling(loadComp, 2000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, [comp?.running, comp?.queue.length, comp?.checking]);
   const total = scan ? KINDS.reduce((n, k) => n + scan.kinds[k], 0) : 0;
   const trashOriginal = async (id: string) => {

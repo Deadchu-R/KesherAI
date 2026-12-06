@@ -4,6 +4,7 @@ import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { ComfySection } from "../ComfySection";
 import { toast } from "../library";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -91,8 +92,8 @@ export function NodesPage() {
   useEffect(() => {
     if (state !== "ready") return;
     loadFlows();
-    const id = setInterval(loadFlows, 15_000);
-    return () => clearInterval(id);
+    const id = startPolling(loadFlows, 15_000, { whenHidden: "pause", skipFirst: true });
+    return id;
   }, [state]);
   useEffect(() => {
     document.documentElement.classList.toggle("nodes-full", full);

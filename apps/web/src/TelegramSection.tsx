@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { startPolling } from "./poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -34,8 +35,8 @@ export function TelegramSection() {
   const load = () => void api<Status>("/api/telegram").then(setS, () => undefined);
   useEffect(() => {
     load();
-    const t = setInterval(load, 4000);
-    return () => clearInterval(t);
+    const t = startPolling(load, 4000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, []);
   const run = async (f: () => Promise<unknown>) => {
     setBusy(true);

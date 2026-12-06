@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { openCamera as openCameraStream } from "../mic-access";
 import { clipboardWrite } from "../clipboard";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -258,8 +259,8 @@ function LipSyncCard() {
   const load = () => void api<LipSyncStatus>("/api/study/avatar/lipsync").then((x) => { setSt(x); setCable((c) => c || x.cable || ""); }, () => setSt(null));
   useEffect(() => {
     load();
-    const id = setInterval(load, 3000);
-    return () => clearInterval(id);
+    const id = startPolling(load, 3000, { whenHidden: "pause", skipFirst: true });
+    return id;
   }, []);
   if (!st?.possible) return null;
   const act = async (body: Record<string, unknown>) => {

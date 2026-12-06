@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { startPolling } from "./poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -35,8 +36,8 @@ export function HeavyFolderSection() {
   useEffect(load, []);
   useEffect(() => {
     if (!info?.copy.running) return;
-    const t = setInterval(load, 2000);
-    return () => clearInterval(t);
+    const t = startPolling(load, 2000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, [info?.copy.running]);
   if (isRemote() || !info) return null;
   const onC = info.folders.filter((f) => !f.linked && f.bytes > 0 && !info.pending.some((p) => p.name === f.name));

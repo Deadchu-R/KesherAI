@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -88,8 +89,8 @@ export function RouterModelCard() {
   // While it downloads or loads, the card checks every few seconds.
   useEffect(() => {
     if (!r?.job || r.job.phase === "error") return;
-    const id = setInterval(load, 3000);
-    return () => clearInterval(id);
+    const id = startPolling(load, 3000, { whenHidden: "pause", skipFirst: true });
+    return id;
   }, [r?.job?.phase]);
   if (!r) return null;
   const note = getLocale() === "he" && r.model.note.he ? he$(r.model.note.he) : r.model.note.en;

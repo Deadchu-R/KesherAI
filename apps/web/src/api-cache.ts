@@ -31,6 +31,9 @@ export const SLOW_PATHS: ReadonlyArray<readonly [RegExp, number]> = [
   [/^\/api\/runs(\?|$)/, 3_000],
 ];
 
+/** The most readings the cache keeps; the oldest go first. */
+export const MAX_SAVED = 100;
+
 /** How long a reading of a slow path may be reused while the tab is hidden (ms). */
 export const HIDDEN_REUSE_MS = 120_000;
 
@@ -80,11 +83,29 @@ export class GetCache {
     this.flying.set(path, p);
     try {
       const value = await p;
-      if (ttl > 0 && gen === this.gen) this.saved.set(path, { at: this.now(), value: structuredClone(value) });
+      if (ttl > 0 && gen === this.gen) this.save(path, value);
       return value;
     } finally {
       if (this.flying.get(path) === p) this.flying.delete(path);
     }
+  }
+
+  /**
+   * Keeps a reading, newest last; past {@link MAX_SAVED} the oldest go (a search typed letter by letter or a journal
+   * day by day made a new path each time, and the readings stayed for the whole session).
+   */
+  private save(path: string, value: unknown): void {
+    this.saved.delete(path);
+    this.saved.set(path, { at: this.now(), value: structuredClone(value) });
+    for (const old of this.saved.keys()) {
+      if (this.saved.size <= MAX_SAVED) break;
+      this.saved.delete(old);
+    }
+  }
+
+  /** How many readings are kept (tests). */
+  get savedCount(): number {
+    return this.saved.size;
   }
 
   /** Forgets every reading (after a change, so the next read is fresh). */

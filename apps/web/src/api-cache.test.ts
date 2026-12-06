@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { GetCache, reuseMs } from "./api-cache.js";
+import { GetCache, MAX_SAVED, reuseMs } from "./api-cache.js";
 
 test("reuseMs: only slow paths, longer while hidden, jittered by at most 10 %", () => {
   assert.equal(reuseMs("/api/models", false, 0.5), 0);
@@ -43,4 +43,13 @@ test("GetCache: a failed request is not kept, and a caller's edits do not reach 
   const first = await c.get<{ a: number[] }>("/api/guard", async () => ({ a: [1] }));
   first.a.push(2);
   assert.deepEqual((await c.get<{ a: number[] }>("/api/guard", async () => ({ a: [9] }))).a, [1]);
+});
+
+test("GetCache: keeps at most MAX_SAVED readings, the newest", async () => {
+  const c = new GetCache(() => 0, () => false);
+  for (let i = 0; i < MAX_SAVED + 50; i++) await c.get(`/api/journal/day-${i}`, async () => ({ i }));
+  assert.equal(c.savedCount, MAX_SAVED);
+  let asked = false;
+  await c.get(`/api/journal/day-${MAX_SAVED + 49}`, async () => ((asked = true), { i: -1 }));
+  assert.equal(asked, false);
 });

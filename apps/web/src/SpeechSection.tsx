@@ -4,6 +4,7 @@ import { getLocale, t } from "./i18n";
 import { langName, SPEECH_LANGS } from "./DetectedLang";
 import { HebrewVoicePicker, VoicePicker } from "./Speak";
 import { Select } from "./ui/Select";
+import { startPolling } from "./poll";
 
 interface Info {
   choice: string;
@@ -22,8 +23,8 @@ export function SpeechSection() {
   const load = () => api<Info>(`/api/speech/stt?app=${getLocale()}`).then(setInfo, () => undefined);
   useEffect(() => {
     void load();
-    const id = setInterval(load, 5000);
-    return () => clearInterval(id);
+    const id = startPolling(load, 5000, { whenHidden: "pause", skipFirst: true });
+    return id;
   }, []);
   if (!info) return null;
   // The first time: keep the default (the app's language plus English) as the saved choice.

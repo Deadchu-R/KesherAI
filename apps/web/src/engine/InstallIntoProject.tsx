@@ -5,6 +5,7 @@ import type { Job } from "./types";
 import { desktop, toast } from "../library";
 import { ConvertWithAI, unsupportedOf, type Unsupported } from "./ConvertWithAI";
 import { ConvertedCopy } from "./ConvertedCopy";
+import { startPolling } from "../poll";
 
 /** One project in "Install in all projects" (packages/core/src/unreal-install.ts, BatchItem). */
 interface BatchItem { name: string; path: string; engine?: string; state: "queued" | "installing" | "done" | "skipped" | "unsupported" | "failed"; message?: string; errors?: string[]; mcp?: boolean }
@@ -27,8 +28,8 @@ export function InstallIntoProject() {
   const running = info?.job?.state === "building" || info?.job?.state === "copying" || !!info?.batch?.running;
   useEffect(() => {
     if (!running) return;
-    const id = setInterval(load, 2000);
-    return () => clearInterval(id);
+    const id = startPolling(load, 2000, { whenHidden: "pause", skipFirst: true });
+    return id;
   }, [running]);
   // The Unreal projects found on this computer, with the plugin version in each: one click installs or updates it (from the phone too).
   const [found, setFound] = useState<{ latest: string; projects: Array<{ name: string; path: string; engine?: string; plugin: string | null; open: boolean; support?: { supported: boolean; full: boolean } }> } | null>(null);

@@ -3,6 +3,7 @@ import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { clipboardWrite } from "./clipboard";
+import { startPolling } from "./poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -49,8 +50,8 @@ export function GitHubCard() {
   // While a sign-in waits, the page checks every few seconds (GitHub or GCM finishes it on the server).
   useEffect(() => {
     if (!waiting) return;
-    const id = setInterval(() => void load(), 2500);
-    return () => clearInterval(id);
+    const id = startPolling(() => void load(), 2500, { whenHidden: "pause", skipFirst: true });
+    return id;
   }, [waiting]);
   useEffect(() => {
     if (st?.connected) void api<{ count: number; more: boolean; names: string[] }>("/api/github/repos").then(setRepos, () => setRepos(null));

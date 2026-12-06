@@ -42,9 +42,11 @@ export function nextPollDelay(baseMs: number, hidden: boolean, whenHidden: Hidde
  * @param opts.whenHidden - "slow" (default) or "pause". Use "slow" for anything that must reach the person while the
  *   window is hidden or in the tray (pairing requests, the guard); "pause" only for purely visual bars.
  * @param opts.hiddenMs - The slowest pace while hidden for "slow" (default 10 s).
+ * @param opts.skipFirst - Do not call `fn` now, only after the first wait (the caller already loaded once; this is
+ *   what a plain `setInterval` did, so pages that moved from one keep their first reading as it was).
  * @returns Stops the polling.
  */
-export function startPolling(fn: () => unknown, baseMs: number, opts: { whenHidden?: HiddenPolling; hiddenMs?: number } = {}): () => void {
+export function startPolling(fn: () => unknown, baseMs: number, opts: { whenHidden?: HiddenPolling; hiddenMs?: number; skipFirst?: boolean } = {}): () => void {
   let stopped = false;
   let running = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -68,7 +70,9 @@ export function startPolling(fn: () => unknown, baseMs: number, opts: { whenHidd
   const onShow = () => !hidden() && !stopped && void run();
   if (typeof document !== "undefined") document.addEventListener("visibilitychange", onShow);
   // A paused poll that starts in a hidden tab waits for the tab to show (the first answer is not needed before then).
-  if (!(hidden() && opts.whenHidden === "pause")) void run();
+  if (opts.skipFirst) {
+    if (!(hidden() && opts.whenHidden === "pause")) timer = setTimeout(() => void run(), baseMs);
+  } else if (!(hidden() && opts.whenHidden === "pause")) void run();
   return () => {
     stopped = true;
     clearTimeout(timer);

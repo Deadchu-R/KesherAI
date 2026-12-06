@@ -3,6 +3,7 @@ import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { sizeText } from "./GameCheckpoints";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -63,8 +64,8 @@ export function NightBuilds() {
   const load = () => void api<NonNullable<typeof data>>("/api/games/night").then(setData, (e: Error) => toast(e.message));
   useEffect(() => {
     load();
-    const t = setInterval(load, 15_000);
-    return () => clearInterval(t);
+    const t = startPolling(load, 15_000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, []);
   const save = (p: NightProject, patch: Partial<NightProject["settings"]>) =>
     void api("/api/games/night", { method: "PUT", body: { project: p.path, ...patch } }).then(load, (e: Error) => toast(e.message));

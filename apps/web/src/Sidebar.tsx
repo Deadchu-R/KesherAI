@@ -26,6 +26,7 @@ import { RESEARCH_HREF, useResearchWaiting } from "./research-waiting";
 import { Select } from "./ui/Select";
 import { Menu, MenuItem, MenuSeparator } from "./ui/Menu";
 import { reorderOver } from "./list-order";
+import { WindowedRows } from "./ShowMoreRows";
 
 /** A dialog for a new code session or a new project. */
 function NewDialog({ kind, onClose }: { kind: "code" | "project"; onClose: () => void }) {
@@ -273,7 +274,7 @@ function TestChatsSection({ chats, activeId }: { chats: ConversationSummary[]; a
           <button type="button" className="link-btn side-tests-clean" onClick={() => void clean()}>{he ? "נקה בדיקות" : "Clean tests"}</button>
         )}
       </div>
-      {shown && chats.map((c) => <ConversationLink key={c.id} c={c} active={c.id === activeId} />)}
+      {shown && <WindowedRows items={chats} keep={(c) => c.id === activeId} moreClassName="side-more" render={(c) => <ConversationLink key={c.id} c={c} active={c.id === activeId} />} />}
     </div>
   );
 }
@@ -598,9 +599,8 @@ export function Sidebar({ hash, online, open: menuOpen, onLocale }: { hash: stri
           <span>{t("recents")}</span>
         </div>
         {loose.length === 0 && <p className="muted" style={{ padding: "0 12px" }}>{t("noConversations")}</p>}
-        {loose.map((c) => (
-          <ConversationLink key={c.id} c={c} active={c.id === activeId} />
-        ))}
+        {/* Hundreds of conversations drew on every list refresh; the first ones, the open one and "show more" (list-window.ts). */}
+        <WindowedRows items={loose} keep={(c) => c.id === activeId} moreClassName="side-more" render={(c) => <ConversationLink key={c.id} c={c} active={c.id === activeId} />} />
         {byRoutine.length > 0 && (
           <details className="side-routines" open={byRoutine.some((c) => c.id === activeId) || undefined}>
             <summary className="section-head"><span>{getLocale() === "he" ? `משגרות (${byRoutine.length})` : `From routines (${byRoutine.length})`}</span></summary>

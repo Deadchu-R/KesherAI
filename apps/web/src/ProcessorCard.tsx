@@ -3,6 +3,7 @@ import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { stepView, type StepState } from "./cpu-temp-steps";
+import { startPolling } from "./poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -123,8 +124,8 @@ export function ProcessorCard() {
   useEffect(() => {
     load();
     // Faster while the install card is open: its live state follows the permission prompt.
-    const timer = setInterval(load, steps ? 1500 : 5000);
-    return () => clearInterval(timer);
+    const timer = startPolling(load, steps ? 1500 : 5000, { whenHidden: "pause", skipFirst: true });
+    return timer;
   }, [steps]);
   const act = (what: "install" | "start" | "stop" | "remove") => {
     // The answer comes when the step ends (the permission prompt can take a while); the status shows the busy line.

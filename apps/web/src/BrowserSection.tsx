@@ -4,6 +4,7 @@ import { api, withToken } from "./api";
 import { desktop } from "./library";
 import { getLocale, he$ } from "./i18n";
 import { clipboardWrite } from "./clipboard";
+import { startPolling } from "./poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -16,8 +17,8 @@ export function BrowserSection() {
   useEffect(() => {
     const load = () => void api<Info>("/api/browser").then(setInfo, () => undefined);
     load();
-    const id = setInterval(load, 4000);
-    return () => clearInterval(id);
+    const id = startPolling(load, 4000, { whenHidden: "pause", skipFirst: true });
+    return id;
   }, []);
   if (!info) return null;
   // "connected" also counts KesherAI's own browser pane; this card is about the extension.

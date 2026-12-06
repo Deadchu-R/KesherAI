@@ -3,6 +3,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { desktop, toast } from "./library";
 import { isRemote } from "./api";
+import { startPolling } from "./poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -22,8 +23,8 @@ export function DevicesSection() {
   const load = () => api<Status>("/api/devices").then(setSt, () => undefined);
   useEffect(() => {
     void load();
-    const id = setInterval(load, 15_000);
-    return () => clearInterval(id);
+    const id = startPolling(load, 15_000, { whenHidden: "pause", skipFirst: true });
+    return id;
   }, []);
   if (!st) return null;
   const set = async (body: Record<string, boolean>) => {

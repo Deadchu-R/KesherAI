@@ -35,6 +35,17 @@ test("startPolling calls at once, never twice at the same time, and stops", asyn
   assert.equal(calls, seen);
 });
 
+test("skipFirst waits one round before the first call, like setInterval did", async () => {
+  let calls = 0;
+  const stop = startPolling(() => void calls++, 30, { whenHidden: "pause", skipFirst: true });
+  assert.equal(calls, 0);
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(calls, 0);
+  await new Promise((r) => setTimeout(r, 70));
+  stop();
+  assert.ok(calls >= 1, `polled ${calls} times`);
+});
+
 test("a visible tab keeps its pace, a hidden one polls every 10 s at most", () => {
   assert.equal(pollDelay(3000, false), 3000);
   assert.equal(pollDelay(3000, true), HIDDEN_POLL_MS);

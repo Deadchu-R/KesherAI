@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { GeminiConnectorCard } from "./GeminiConnectorCard";
 import { BackupRelays, type RelaysLive, type RelaysStatus } from "./BackupRelays";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -106,8 +107,8 @@ export function CloudHubSection() {
   useEffect(() => {
     load();
     // Faster while a code waits for approval, so "paired" shows as soon as it happens.
-    const t = setInterval(load, 3000);
-    return () => clearInterval(t);
+    const t = startPolling(load, 3000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, []);
   const run = async (f: () => Promise<unknown>) => {
     setBusy(true);

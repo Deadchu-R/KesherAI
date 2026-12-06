@@ -4,6 +4,7 @@ import { getLocale, he$ } from "./i18n";
 import { encodeWav } from "./Mic";
 import { toast } from "./library";
 import { openMic } from "./mic-access";
+import { startPolling } from "./poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const PIECE_SEC = 30;
@@ -203,8 +204,8 @@ function SpeakersOption() {
   useEffect(load, []);
   useEffect(() => {
     if (!st?.busy) return;
-    const id = setInterval(load, 3000);
-    return () => clearInterval(id);
+    const id = startPolling(load, 3000, { whenHidden: "pause", skipFirst: true });
+    return id;
   }, [st?.busy]);
   if (!st) return null;
   return (

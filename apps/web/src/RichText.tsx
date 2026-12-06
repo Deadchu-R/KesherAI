@@ -1,5 +1,5 @@
 import type React from "react";
-import { lazy, Suspense, useState } from "react";
+import { lazy, memo, Suspense, useState } from "react";
 import { CodeView } from "./ide/CodeView";
 import { getLocale, he$ } from "./i18n";
 import { withToken } from "./api";
@@ -157,7 +157,7 @@ function table(lines: string[], k: string): React.ReactNode {
 }
 
 /** Renders a reply's Markdown: headings, lists, tables, bold, code blocks and inline code. */
-export function RichText({ text }: { text: string }) {
+function RichTextView({ text }: { text: string }) {
   const parts = text.split(/```(\w*)\n?([\s\S]*?)(?:```|$)/g);
   const out: React.ReactNode[] = [];
   for (let i = 0; i < parts.length; i += 3) {
@@ -265,6 +265,11 @@ export function RichText({ text }: { text: string }) {
   return <div className="msg-text">{out}</div>;
 }
 
+/**
+ * {@link RichTextView}, memoised on its text (2026-12-06, never-crash): while an answer streams the chat re-draws on
+ * every piece, and every earlier message parsed its Markdown again each time; now only a changed message is parsed.
+ */
+export const RichText = memo(RichTextView);
 
 /** A link on its own line, as a card: the site's name and the address (nothing is fetched from the site). */
 function LinkCard({ href }: { href: string }) {

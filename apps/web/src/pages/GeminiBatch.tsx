@@ -18,6 +18,7 @@ import { copyRangeLabel, getTicked, liveTicked, lowPerCopyNote, markRowsSent, mo
 import type { SurfacePanelProps } from "../surfaces";
 import { GeminiBatchLimit } from "./GeminiBatchLimit";
 import "./gemini-batch.css";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -78,8 +79,8 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
   }, []);
   // An answer that arrives moves its item out of the section by itself: look again every 20 s while the card is open.
   useEffect(() => {
-    const t = setInterval(load, 20_000);
-    return () => clearInterval(t);
+    const t = startPolling(load, 20_000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, [load]);
   const he = getLocale() === "he";
   const all = list?.rows ?? [];

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
+import { startPolling } from "./poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -59,8 +60,8 @@ export function ChatChecksSection() {
   const going = !!info?.running;
   useEffect(() => {
     if (!going) return;
-    const t = setInterval(load, 3000);
-    return () => clearInterval(t);
+    const t = startPolling(load, 3000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, [going]);
   if (!info) return null;
   const run = info.runs.find((r) => r.id === open) ?? info.runs[0];

@@ -12,6 +12,7 @@ import { getLocale } from "../i18n";
 import { toast } from "../library";
 import { autonomyCounts } from "../status-surfaces-view";
 import { PrRow } from "./PrRow";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -24,8 +25,8 @@ export function CodeTab() {
   const load = () => void api<AutonomyView>("/api/autonomy").then(setV, () => undefined);
   useEffect(() => {
     load();
-    const t = setInterval(load, 15_000);
-    return () => clearInterval(t);
+    const t = startPolling(load, 15_000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, []);
   const act = async (n: number, a: "merge" | "close") => {
     if (a === "merge" && !confirm(L(`למזג את #${n} ל-main?`, `Merge #${n} into main?`))) return;

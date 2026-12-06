@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
+import { startPolling } from "./poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -19,8 +20,8 @@ export function CopilotSection() {
   useEffect(load, []);
   useEffect(() => {
     if (!waiting) return;
-    const id = setInterval(load, 2000);
-    return () => clearInterval(id);
+    const id = startPolling(load, 2000, { whenHidden: "pause", skipFirst: true });
+    return id;
   }, [waiting]);
   if (!c) return null;
   const run = async (f: () => Promise<unknown>) => {

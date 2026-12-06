@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { startPolling } from "./poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const GB = 1024 ** 3;
@@ -32,8 +33,8 @@ export function DataDriveSection() {
   useEffect(load, []);
   useEffect(() => {
     if (info?.move.state !== "running") return;
-    const t = setInterval(load, 2000);
-    return () => clearInterval(t);
+    const t = startPolling(load, 2000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, [info?.move.state]);
   if (!info) return null;
   const choose = (setting: string) => void api<Info>("/api/storage/data-drive", { method: "PUT", body: { setting } }).then(setInfo, (e: Error) => toast(e.message));

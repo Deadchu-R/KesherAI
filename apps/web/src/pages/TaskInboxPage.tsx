@@ -33,6 +33,7 @@ import type { RunView } from "@kesher/shared";
 import { statusPillHref } from "../task-status-link";
 import { clipboardWrite } from "../clipboard";
 import { RefreshNow } from "../RefreshNow";
+import { WindowedRows } from "../ShowMoreRows";
 import { ProviderUsage } from "../ProviderUsage";
 import { matchesQuery, taskSearchText, waitingForRun } from "../task-search";
 
@@ -458,7 +459,7 @@ export function TaskInboxPage({ id }: { id?: string }) {
           <span>#</span><span>{L("משימה", "Task")}</span><span>{L("מבצע", "Executor")}</span><span>{L("מצב", "State")}</span><span>{L("ענף", "Branch")}</span><span />
         </div>
         {!shown.length && <p className="muted tinbox-empty">{searching ? L("לא נמצאה משימה כזו.", "No task matches.") : s.tasks.length ? L("אין משימות כאן.", "No tasks here.") : L("עוד אין משימות. Claude כותב אותן לענף kesher-inbox, או הוסיפו אחת כאן.", "No tasks yet. Claude writes them to the kesher-inbox branch, or add one here.")}</p>}
-        {shown.map((t) => <QueueRow key={t.id} t={t} run={runs.get(t.id)} state={s} act={act} busy={busy} onAssigned={load} busyRun={busyRun === t.id} clearBusy={() => setBusyRun(undefined)} />)}
+        <WindowedRows items={shown} resetKey={`${filter}|${prov}|${cat}|${q}`} moreClassName="tinbox-more" render={(t) => <QueueRow key={t.id} t={t} run={runs.get(t.id)} state={s} act={act} busy={busy} onAssigned={load} busyRun={busyRun === t.id} clearBusy={() => setBusyRun(undefined)} />} />
       </div>
 
       {chat && <DispatchChat s={s} onClose={() => setChat(false)} onChanged={load} />}

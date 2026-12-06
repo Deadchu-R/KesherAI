@@ -3,6 +3,7 @@ import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { benchLines, type BenchView } from "./cpu-bench-view";
+import { startPolling } from "./poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -54,8 +55,8 @@ export function CpuModelsCard() {
   useEffect(() => {
     load();
     // Live while the page is open: loads, speeds and queues change as jobs run.
-    const t = setInterval(load, 5000);
-    return () => clearInterval(t);
+    const t = startPolling(load, 5000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, []);
   const put = (body: Partial<PoolView["settings"]>) => void api<PoolView>("/api/cpu-pool", { method: "PUT", body }).then(setV, (e: Error) => toast(e.message));
   const unload = (role: Role) => void api<PoolView>("/api/cpu-pool/unload", { method: "POST", body: { role } }).then(setV, (e: Error) => toast(e.message));

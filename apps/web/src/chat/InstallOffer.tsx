@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -41,8 +42,8 @@ export function InstallOffer({ id, why, convId }: { id: string; why?: string; co
   const installing = state === "installing" || (!!info?.busy && !info.ready);
   useEffect(() => {
     if (!installing) return;
-    const t = setInterval(() => void load(), 4000);
-    return () => clearInterval(t);
+    const t = startPolling(() => void load(), 4000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, [installing, id]);
   const name = info ? (getLocale() === "he" ? he$(info.he) : info.en) : id;
   const install = async () => {

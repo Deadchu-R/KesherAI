@@ -10,6 +10,7 @@ import { getLocale, he$ } from "./i18n";
 import { DownloadsMatching, useDownloads } from "./Downloads";
 import { toast } from "./library";
 import { Select } from "./ui/Select";
+import { startPolling } from "./poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -67,8 +68,8 @@ export function ModelKindCard({ kind }: { kind: keyof Kinds }) {
   useEffect(load, [done]);
   useEffect(() => {
     if (!k?.[kind]?.busy) return;
-    const id = setInterval(load, 3000);
-    return () => clearInterval(id);
+    const id = startPolling(load, 3000, { whenHidden: "pause", skipFirst: true });
+    return id;
   }, [k?.[kind]?.busy]);
   const x = k?.[kind];
   const text = TEXT[kind]!;

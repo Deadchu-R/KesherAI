@@ -11,6 +11,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { useDownloads } from "../Downloads";
 import { toast } from "../library";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -59,8 +60,8 @@ export function ModelJobsSection() {
   const anyBusy = !!d?.jobs.some((j) => j.state === "busy");
   useEffect(() => {
     if (!anyBusy) return;
-    const id = setInterval(load, 4000);
-    return () => clearInterval(id);
+    const id = startPolling(load, 4000, { whenHidden: "pause", skipFirst: true });
+    return id;
   }, [anyBusy]);
   if (!d) return null;
 

@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { desktop, toast } from "../library";
 import { StandInScenes } from "../StandInScenes";
 import { GameSource } from "../engine/GameSource";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -34,8 +35,8 @@ export function GodotPage() {
   };
   useEffect(() => {
     load();
-    const t = setInterval(load, 5000);
-    return () => clearInterval(t);
+    const t = startPolling(load, 5000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, []);
   const connect = async (csharp: boolean) => {
     const dir = await desktop()?.pickFolder();

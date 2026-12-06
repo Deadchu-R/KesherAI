@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -40,8 +41,8 @@ export function TasksSyncSection() {
   const load = () => void api<TasksSyncStatus>("/api/tasks-sync").then(setS, () => undefined);
   useEffect(() => {
     load();
-    const t = setInterval(load, 10_000);
-    return () => clearInterval(t);
+    const t = startPolling(load, 10_000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, []);
   const run = async (f: () => Promise<unknown>) => {
     setBusy(true);

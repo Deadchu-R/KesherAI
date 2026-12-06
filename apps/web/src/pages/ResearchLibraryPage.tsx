@@ -7,6 +7,7 @@
  * `#/research/designs` is the "עיצובים מ-Gemini" view (GeminiDesigns.tsx): screen designs sent with kesher_submit_design.
  */
 import { useEffect, useState } from "react";
+import { WindowedRows } from "../ShowMoreRows";
 import { api } from "../api";
 import { getLocale } from "../i18n";
 import { RichText } from "../RichText";
@@ -159,7 +160,7 @@ export function ResearchLibraryPage({ id }: { id?: string }) {
           </div>
           {!items && <p className="muted">{L("טוען…", "Loading…")}</p>}
           {items && !items.length && <p className="muted">{L("עוד אין מחקרים שמורים.", "No saved research yet.")}</p>}
-          {items?.filter((e) => entryMatches(e, q)).map((e) => (
+          {items && <WindowedRows items={items.filter((e) => entryMatches(e, q))} resetKey={q} render={(e) => (
             <a key={e.id} className="card stack research-item" href={`#/research/${encodeURIComponent(e.id)}`}>
               <b>{e.title}</b>
               <span className="small muted">
@@ -169,7 +170,7 @@ export function ResearchLibraryPage({ id }: { id?: string }) {
               </span>
               {e.summary && <span className="small">{e.summary}</span>}
             </a>
-          ))}
+          )} />}
         </>
       )}
     </div>

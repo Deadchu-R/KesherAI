@@ -13,6 +13,7 @@ import { GeminiConnectorCard } from "./GeminiConnectorCard";
 import { GeminiBatchLimit } from "../pages/GeminiBatchLimit";
 import { parseReader, statusText, type ReaderData, type ReaderSettingsData } from "../research-reader-surface";
 import { clipboardWrite } from "../clipboard";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const when = (ms?: number) => (ms ? new Date(ms).toLocaleString(getLocale() === "he" ? "he-IL" : "en-GB", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false }) : "—");
@@ -113,8 +114,8 @@ export function GeminiReaderCard({ initial }: { initial?: ReaderData }) {
   // While a read runs the state is asked again every few seconds (a read takes about a minute).
   useEffect(() => {
     if (!d?.running) return;
-    const t = setInterval(() => void load(), 4000);
-    return () => clearInterval(t);
+    const t = startPolling(() => void load(), 4000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, [d?.running, load]);
   useEffect(() => {
     if (!d) return;

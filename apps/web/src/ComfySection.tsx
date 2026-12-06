@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { desktop } from "./library";
+import { startPolling } from "./poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -18,8 +19,8 @@ export function ComfySection() {
   }, []);
   useEffect(() => {
     if (!s?.phase || s.phase === "error") return;
-    const id = setInterval(() => void load(), 1500);
-    return () => clearInterval(id);
+    const id = startPolling(() => void load(), 1500, { whenHidden: "pause", skipFirst: true });
+    return id;
   }, [s?.phase]);
   if (!s) return null;
   const act = async (path: string, body?: unknown) => {

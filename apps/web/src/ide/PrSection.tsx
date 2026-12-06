@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -40,8 +41,8 @@ export function PrSection({ convId, refresh }: { convId: string; refresh: number
   // While checks run, look again every 30 seconds.
   useEffect(() => {
     if (v?.checks?.state !== "pending") return;
-    const tm = setInterval(load, 30_000);
-    return () => clearInterval(tm);
+    const tm = startPolling(load, 30_000, { whenHidden: "pause", skipFirst: true });
+    return tm;
   }, [v?.checks?.state]);
   if (!v?.github) return null;
 

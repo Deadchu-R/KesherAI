@@ -4,6 +4,7 @@ import { getLocale, he$, t } from "./i18n";
 import { toast } from "./library";
 import { Select } from "./ui/Select";
 import { LineIcon } from "./ui/Glyph";
+import { startPolling } from "./poll";
 
 const VOICE_KEY = "kesher-tts-voice"; // "system:<voiceURI>" | "cloud:openai:<voice>" | ""
 // A new key (0.5.47): reading aloud by itself starts off for everyone; turn it on in Settings → Accessibility.
@@ -305,8 +306,8 @@ export function VoicePicker({ clouds }: { clouds: string[] }) {
   useEffect(loadLocal, []);
   useEffect(() => {
     if (!local?.busy) return;
-    const id = setInterval(loadLocal, 3000);
-    return () => clearInterval(id);
+    const id = startPolling(loadLocal, 3000, { whenHidden: "pause", skipFirst: true });
+    return id;
   }, [local?.busy]);
   const sorted = [...voices].sort((a, b) => Number(/^he|^iw/i.test(b.lang)) - Number(/^he|^iw/i.test(a.lang)) || a.lang.localeCompare(b.lang));
   return (
@@ -351,8 +352,8 @@ export function HebrewVoicePicker() {
   const busy = info?.f5.phase === "installing";
   useEffect(() => {
     if (!busy) return;
-    const id = setInterval(load, 4000);
-    return () => clearInterval(id);
+    const id = startPolling(load, 4000, { whenHidden: "pause", skipFirst: true });
+    return id;
   }, [busy]);
   if (!info) return null;
   const he = getLocale() === "he";

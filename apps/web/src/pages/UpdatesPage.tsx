@@ -3,6 +3,7 @@ import { api, ApiError, isRemote } from "../api";
 import { desktop } from "../library";
 import { reconnect } from "../Reconnect";
 import { getLocale, t } from "../i18n";
+import { startPolling } from "../poll";
 
 interface UpdateCheck { version: string; commit?: string; install: string; newCommits: Array<{ hash: string; subject: string }>; latestVersion?: string; localChanges: string[]; building?: string; lastAttempts?: Array<{ at: string; from: string; to: string; exitCode: number | null; ok: boolean; reason: string }> }
 interface UpdateProgress { running: boolean; step?: string; log: string[]; error?: string; restartRequired?: boolean; fromSource?: boolean; finishedAt?: string; installFailed?: boolean }
@@ -36,8 +37,8 @@ function Updates() {
     // After "Done" an installed copy keeps looking: if the installer ends and the app does not restart, the PC says so (installFailed).
     if (!progress?.running && !(progress?.step === "Done" && !progress.error && !progress.installFailed)) return;
     // The server may restart during the update; keep polling through the gap.
-    const timer = setInterval(() => void api<UpdateProgress>("/api/updates/progress").then(setProgress).catch(() => undefined), 1000);
-    return () => clearInterval(timer);
+    const timer = startPolling(() => void api<UpdateProgress>("/api/updates/progress").then(setProgress).catch(() => undefined), 1000, { whenHidden: "pause", skipFirst: true });
+    return timer;
   }, [progress?.running, progress?.step, progress?.error, progress?.installFailed]);
 
   // When the update is done, open the new version by itself.
@@ -125,8 +126,8 @@ function Updates() {
   useEffect(loadReady, []);
   useEffect(() => {
     if (!ready?.whenFree) return;
-    const timer = setInterval(loadReady, 10_000);
-    return () => clearInterval(timer);
+    const timer = startPolling(loadReady, 10_000, { whenHidden: "pause", skipFirst: true });
+    return timer;
   }, [ready?.whenFree]);
   const setWhenFree = async (on: boolean) => {
     setError("");

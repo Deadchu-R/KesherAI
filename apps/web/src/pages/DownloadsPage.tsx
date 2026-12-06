@@ -4,6 +4,7 @@ import { api, isRemote } from "../api";
 import { DontSlowToggle, ErrorCard, JobMeters, PhaseTrack, VerifyActions, eta, gb, mbps, refreshDownloads, useDownloads, type Job } from "../Downloads";
 import { getLocale, t, he$, type StringKey } from "../i18n";
 import { Select } from "../ui/Select";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -71,8 +72,8 @@ export function DownloadsPage() {
     void api<{ on: boolean; share: number }>("/api/downloads/busy").then(setBusy).catch(() => undefined);
     void api<{ on: boolean }>("/api/downloads/verify-auto").then((r) => setVerifyBig(r.on)).catch(() => undefined);
     // Free space changes as files land: look again every half minute.
-    const timer = setInterval(loadDrives, 30_000);
-    return () => clearInterval(timer);
+    const timer = startPolling(loadDrives, 30_000, { whenHidden: "pause", skipFirst: true });
+    return timer;
   }, [loadDrives]);
   useEffect(() => void refreshDownloads(), []);
 

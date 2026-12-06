@@ -5,6 +5,7 @@ import { toast } from "./library";
 import { signInConnector } from "./chat/ConnectorSignInCard";
 import { asleepBadge, checkConnectorUrl, connectorId, signInLine, type SignInInfo } from "./chat/connector-sign-in";
 import { clipboardWrite } from "./clipboard";
+import { startPolling } from "./poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -50,8 +51,8 @@ export function McpSection() {
   };
   useEffect(() => {
     void load();
-    const id = setInterval(load, 3000);
-    return () => clearInterval(id);
+    const id = startPolling(load, 3000, { whenHidden: "pause", skipFirst: true });
+    return id;
   }, []);
 
   const remote = isRemote();
@@ -283,8 +284,8 @@ function GoogleApps() {
   useEffect(() => void load(), []);
   useEffect(() => {
     if (!waiting) return;
-    const id = setInterval(() => void api<GoogleStatus>("/api/google").then((s) => { setG(s); if (s.services.includes(waiting)) setWaiting(null); }), 2000);
-    return () => clearInterval(id);
+    const id = startPolling(() => void api<GoogleStatus>("/api/google").then((s) => { setG(s); if (s.services.includes(waiting)) setWaiting(null); }), 2000, { whenHidden: "pause", skipFirst: true });
+    return id;
   }, [waiting]);
   if (!g) return null;
   const connect = async (service: string) => {

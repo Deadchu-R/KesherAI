@@ -5,6 +5,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast, useLibrary } from "../library";
 import { Select } from "../ui/Select";
 import { VoiceCloneSection } from "../VoiceCloneSection";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -69,8 +70,8 @@ export function TrainingPage() {
   const loadChat = () => void api<NonNullable<typeof chat>>("/api/training/chat").then((c) => { setChat(c); setChatBase((b) => b || c.bases[0]?.id || ""); }, () => undefined);
   useEffect(() => {
     loadChat();
-    const t = setInterval(loadChat, 4000);
-    return () => clearInterval(t);
+    const t = startPolling(loadChat, 4000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, []);
   const buildDataset = async () => {
     try {
@@ -84,8 +85,8 @@ export function TrainingPage() {
   const load = () => void api<{ kinds: Kind[]; jobs: Job[] }>("/api/training").then((r) => { setKinds(r.kinds); setJobs(r.jobs); setBase((b) => b || r.kinds[0]?.bases?.find((x) => x.family !== "other")?.name || r.kinds[0]?.bases?.[0]?.name || ""); }, () => undefined);
   useEffect(() => {
     load();
-    const t = setInterval(load, 5000);
-    return () => clearInterval(t);
+    const t = startPolling(load, 5000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, []);
   const pic = kinds.find((k) => k.id === "image-lora");
   const running = jobs.some((j) => j.status === "running");

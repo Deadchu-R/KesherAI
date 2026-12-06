@@ -49,9 +49,14 @@ function connect(): void {
   if (source) return;
   source = new EventSource(withToken("/api/downloads/events"));
   source.onmessage = (e) => {
-    const job = JSON.parse(e.data as string) as Job;
+    let job: Job;
+    try {
+      job = JSON.parse(e.data as string) as Job;
+    } catch {
+      return; // A cut or odd event is skipped; the next one or the next poll brings the state.
+    }
     jobs.set(job.id, job);
-    listeners.forEach((l) => l());
+    notify();
   };
   // Some ways in (a phone through a tunnel or a proxy) hold live events back: then ask every few seconds.
   source.onerror = () => startPolling();
@@ -72,8 +77,26 @@ export async function refreshDownloads(): Promise<void> {
 async function poll(): Promise<void> {
   const list = await api<Job[]>("/api/downloads").catch(() => undefined);
   if (!list) return;
+  // The server's list is the whole truth: a job it no longer has (cleared, removed) leaves the page's memory too.
+  const ids = new Set(list.map((j) => j.id));
+  for (const id of jobs.keys()) if (!ids.has(id)) jobs.delete(id);
   for (const j of list) jobs.set(j.id, j);
-  listeners.forEach((l) => l());
+  notify();
+}
+
+/** How often at most the pages that show downloads re-draw while progress events stream in (ms). */
+const NOTIFY_MS = 250;
+let notifyTimer: ReturnType<typeof setTimeout> | undefined;
+
+/**
+ * Tells the pages that a job changed, at most every {@link NOTIFY_MS}: a download sends progress many times a second
+ * and every page with a downloads bar re-drew on each one (2026-12-06, never-crash).
+ */
+function notify(): void {
+  notifyTimer ??= setTimeout(() => {
+    notifyTimer = undefined;
+    listeners.forEach((l) => l());
+  }, NOTIFY_MS);
 }
 
 function startPolling(): void {

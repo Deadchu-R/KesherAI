@@ -3,6 +3,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { clipboardWrite } from "../clipboard";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -35,8 +36,8 @@ export function TranslatePage() {
   // While the model downloads, look again every 10 s.
   useEffect(() => {
     if (!state?.model.downloading) return;
-    const t = setInterval(load, 10_000);
-    return () => clearInterval(t);
+    const t = startPolling(load, 10_000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, [state?.model.downloading]);
 
   const translate = async () => {

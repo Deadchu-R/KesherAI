@@ -14,6 +14,7 @@ import { clipboardWrite } from "../clipboard";
 import { toast } from "../library";
 import { FolderLine, PublishAllBox, PublishFolderButton, PublishFolderPanel } from "./DesignPublishFolder";
 import { ApprovedChoiceBox, ArrivalsChip, decideProposal, markProposalPublished, OlderVersions, ProposalStateChip, PublishedLine, SandboxPreview, UpdateOfBox, type Proposal } from "./GeminiDesigns";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -23,8 +24,8 @@ export function useDesignProposals(): { items: Proposal[] | null; reload: () => 
   const reload = () => void api<{ items: Proposal[] }>("/api/design-proposals").then((r) => setItems(r.items), () => setItems((cur) => cur ?? []));
   useEffect(() => {
     reload();
-    const t = setInterval(reload, 20_000);
-    return () => clearInterval(t);
+    const t = startPolling(reload, 20_000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, []);
   return { items, reload };
 }

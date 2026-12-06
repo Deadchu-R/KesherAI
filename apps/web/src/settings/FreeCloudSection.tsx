@@ -3,6 +3,7 @@ import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { LoadState } from "../ui/LoadState";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -63,8 +64,8 @@ export function FreeCloudSection() {
   const load = useCallback(() => void api<FreeView>("/api/free-cloud").then((v) => { setView(v); setFailed(false); }, () => setFailed(true)), []);
   useEffect(() => {
     load();
-    const t = setInterval(load, 15_000);
-    return () => clearInterval(t);
+    const t = startPolling(load, 15_000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, [load]);
   if (!view) return <section className="card stack" id="free-cloud"><LoadState failed={failed} what={L("ענני חינם", "free clouds")} onRetry={load} /></section>;
   const put = (body: object) => void api<FreeView>("/api/free-cloud/settings", { method: "PUT", body }).then(setView, (e: Error) => toast(e.message));

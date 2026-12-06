@@ -4,6 +4,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { encodeWav } from "./Mic";
 import { openMic } from "./mic-access";
+import { startPolling } from "./poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 interface State { installed: boolean; phase?: string; message?: string; log: string[]; voices: string[]; langs: string[] }
@@ -22,8 +23,8 @@ export function VoiceCloneSection() {
   const load = () => void api<State>("/api/voice-clone").then(setSt, () => undefined);
   useEffect(() => {
     load();
-    const t = setInterval(load, 4000);
-    return () => clearInterval(t);
+    const t = startPolling(load, 4000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, []);
   const keep = async (wav: Blob) => {
     if (!name.trim()) return toast(L("תנו שם לקול.", "Give the voice a name."));

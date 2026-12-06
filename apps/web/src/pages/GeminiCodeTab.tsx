@@ -17,6 +17,7 @@ import { getLocale } from "../i18n";
 import { toast } from "../library";
 import { agoWords, EMPTY_FORM, formBody, gcodeLine, openLink, STATE_WORDS, type CodeForm, type Words } from "../gemini-code-page";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 const W = (w: Words) => L(w.he, w.en);
@@ -112,8 +113,8 @@ export function GeminiCodeTab({ initial }: { initial?: ChatCodeView }) {
   const load = () => void api<unknown>("/api/task-inbox/chat-code").then((r) => setV(parseChatCodeView(r) ?? undefined), () => undefined);
   useEffect(() => {
     load();
-    const t = setInterval(load, 10_000);
-    return () => clearInterval(t);
+    const t = startPolling(load, 10_000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, []);
   // Pull requests only say where the repository is; a missing answer just hides the links.
   useEffect(() => void api<AutonomyView>("/api/autonomy").then((a) => setPrs(a.prs ?? []), () => undefined), []);

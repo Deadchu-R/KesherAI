@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { formatMb, type AppMemory } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale } from "./i18n";
+import { startPolling } from "./poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -19,8 +20,8 @@ export function AppMemoryCard() {
     if (!open) return;
     const load = () => void api<AppMemory>("/api/pc-health/app-memory").then((r) => { setData(r); setFailed(false); }, () => setFailed(true));
     load();
-    const t = setInterval(load, 10_000);
-    return () => clearInterval(t);
+    const t = startPolling(load, 10_000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, [open]);
   return (
     <details className="card app-memory" onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)}>

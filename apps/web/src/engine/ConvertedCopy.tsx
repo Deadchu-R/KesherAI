@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -44,8 +45,8 @@ export function ConvertedCopy({ engine, projects }: { engine: "unity" | "unreal"
   const load = () => void api<Info>(`/api/engine-plugins/converted?engine=${engine}`).then(setInfo, () => setInfo(null));
   useEffect(() => {
     load();
-    const id = setInterval(load, info?.job && (info.job.state === "reading" || info.job.state === "installing") ? 3000 : 20000);
-    return () => clearInterval(id);
+    const id = startPolling(load, info?.job && (info.job.state === "reading" || info.job.state === "installing") ? 3000 : 20000, { whenHidden: "pause", skipFirst: true });
+    return id;
   }, [engine, info?.job?.state]);
   if (!info) return null;
   const name = engine === "unity" ? "Unity" : "Unreal";

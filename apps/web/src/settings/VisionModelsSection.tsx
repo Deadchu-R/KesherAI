@@ -3,6 +3,7 @@ import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import "../control-card.css";
 import "./vision-models.css";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -68,8 +69,8 @@ export function VisionModelsSection({ compact = false }: { compact?: boolean }) 
   const live = !!s && (s.bench.running || s.models.some((m) => m.busy));
   useEffect(() => {
     if (!live) return;
-    const id = setInterval(() => void load(), 3000);
-    return () => clearInterval(id);
+    const id = startPolling(() => void load(), 3000, { whenHidden: "pause", skipFirst: true });
+    return id;
   }, [live]);
   if (!s) return null;
   const install = (m: VisionModelView) =>

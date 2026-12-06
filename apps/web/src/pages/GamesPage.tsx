@@ -12,6 +12,7 @@ import { DrawChange } from "../DrawChange";
 import { NightBuilds } from "../engine/NightBuilds";
 import { EngineAgentsSetting } from "../engine/EngineAgentsSetting";
 import { WebPlay } from "../engine/WebPlay";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -89,8 +90,8 @@ export function GamesPage({ sync = false }: { sync?: boolean }) {
   useEffect(() => {
     load();
     // Quicker while a sync runs (a batch Unity or a headless Unreal takes a minute or more).
-    const t = setInterval(load, busy ? 3000 : 15_000);
-    return () => clearInterval(t);
+    const t = startPolling(load, busy ? 3000 : 15_000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, [busy]);
   const syncNow = (p: Project) =>
     void api("/api/games/sync", { method: "POST", body: { engine: p.engine, project: p.path } }).then(() => {

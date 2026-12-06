@@ -3,6 +3,7 @@ import { api, isRemote } from "../api";
 import { refreshPluginUi } from "../plugins";
 import { getLocale } from "../i18n";
 import { toast } from "../library";
+import { startPolling } from "../poll";
 
 /** One plugin in the store index (plugins/index.json), with what is installed here. */
 interface StoreItem {
@@ -73,8 +74,8 @@ export function PluginStore() {
   useEffect(() => {
     void load();
     // The computer sees a phone's request without a refresh.
-    const t = setInterval(() => void load(), 8000);
-    return () => clearInterval(t);
+    const t = startPolling(() => void load(), 8000, { whenHidden: "pause", skipFirst: true });
+    return t;
   }, []);
 
   const run = async (key: string, fn: () => Promise<unknown>, done: string) => {
