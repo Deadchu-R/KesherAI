@@ -1,4 +1,4 @@
-import { figmaFrame, figmaTokens, parseFigmaLink } from "../figma.js";
+import { figmaComments, figmaFrame, figmaPostComment, figmaTokens, parseFigmaLink } from "../figma.js";
 import { LOOK_ICON_PAGES, styleLook } from "../look-pictures.js";
 import type { FastifyInstance } from "fastify";
 import { PARTS, partOn, cleanAppearance, type Appearance } from "@kesher/shared";
@@ -147,6 +147,32 @@ export async function partsRoutes(app: FastifyInstance, s: KesherServices): Prom
     if (!f) return reply.code(400).send({ error: "Paste the link of a Figma file (figma.com/design/…)." });
     try {
       return await figmaTokens(token, f.key);
+    } catch (err) {
+      return reply.code(502).send({ error: (err as Error).message });
+    }
+  });
+  /** A Figma file's comments (collaboration, stage 2). Body: `{ link }`. */
+  app.post<{ Body: { link?: unknown } }>("/api/figma/comments", async (req, reply) => {
+    const token = s.config.figma.token;
+    if (!token) return reply.code(400).send({ error: "Connect Figma first (paste a personal access token)." });
+    const f = parseFigmaLink(String(req.body?.link ?? ""));
+    if (!f) return reply.code(400).send({ error: "Paste the link of a Figma file (figma.com/design/…)." });
+    try {
+      return { comments: await figmaComments(token, f.key) };
+    } catch (err) {
+      return reply.code(502).send({ error: (err as Error).message });
+    }
+  });
+  /** Writes a comment or a reply on a Figma file, only on this computer. Body: `{ link, message, replyTo? }`. */
+  app.post<{ Body: { link?: unknown; message?: unknown; replyTo?: unknown } }>("/api/figma/comment", async (req, reply) => {
+    if (!isLocalRequest(req)) return reply.code(403).send({ error: "Comment on Figma from the computer that runs KesherAI." });
+    const token = s.config.figma.token;
+    if (!token) return reply.code(400).send({ error: "Connect Figma first (paste a personal access token)." });
+    const f = parseFigmaLink(String(req.body?.link ?? ""));
+    if (!f) return reply.code(400).send({ error: "Paste the link of a Figma file (figma.com/design/…)." });
+    const replyTo = typeof req.body?.replyTo === "string" && /^\d{1,20}$/.test(req.body.replyTo) ? req.body.replyTo : undefined;
+    try {
+      return { id: await figmaPostComment(token, f.key, String(req.body?.message ?? ""), replyTo) };
     } catch (err) {
       return reply.code(502).send({ error: (err as Error).message });
     }

@@ -7,7 +7,7 @@ import { LineIcon } from "./ui/Glyph";
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 /** A saved persona, as the server returns it. */
-export interface Persona { id: string; name: string; icon?: string; instructions: string; modelId?: string; knowledge?: string; params?: { temperature?: number; topP?: number; stop?: string[] }; starters?: string[]; agentWhen?: string; agentWrite?: boolean }
+export interface Persona { id: string; name: string; icon?: string; instructions: string; modelId?: string; knowledge?: string; params?: { temperature?: number; topP?: number; stop?: string[] }; starters?: string[]; sources?: Array<{ title: string; url: string }>; agentWhen?: string; agentWrite?: boolean }
 
 let cache: Persona[] | null = null;
 const listeners = new Set<(p: Persona[]) => void>();

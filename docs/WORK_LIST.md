@@ -906,12 +906,14 @@ Every area below is its own `## Backlog:` section (one line per feature; ✅ = a
 - ⬜ Picture editor to Photoshop and Affinity level: layers, masks, AI tools (research first) not built
   - ✅ (1.12) research sync: Gemini reports saved on the PC go to `docs/research/gemini/` by themselves (scrubbed, one batch per 30 min, nothing when nothing is new): `research-sync.ts`, wired in `inbox-runner.ts` (`syncGeminiReports`), test `research-sync.test.ts`.
   - ✅ (1.12) live adjustment layers (brightness, contrast, saturation, hue, B&W, sepia, invert, blur; levels in the engine, no panel yet): `adjust.js`, compose() in editor.js, saved in the project file, undo; test `image-adjust.test.ts`, board ImageAdjustmentLayer. Left from r-20261130-76: WebGL2 tile compositor + `.kesherimg`, curves/HSL, blend-mode set.
+  - ✅ (6.12) curves (S-curve), shadows (lift) and highlights (recover) as live adjustment layers and as Apply: `toneLut` in `plugins/image-editor/ui/adjust.js`, options in editor.html, Hebrew names, test `image-adjust.test.ts`. Left: free-drawn curve points, HSL, WebGL2 compositor.
   - ✅ (1.12) step 2 of the plan: repaint a selection in 3 versions (task bar ×3, ‹ 1/3 › Keep / Again; `plugins/image-editor/ui/versions.js`, test `image-versions.test.ts`, board ImageVersions in editors.json). Layers, masks, selection, tap-to-select, remove background, expand were already built. Left: adjustment layers + WebGL2 compositor (r-20261130-76 tasks; its report file is missing, so skipped), Harmonize, Find distractions. The 3D, sound and video editors: no research file for the pro level, skipped.
 - ⬜ 3D editor to Blender, Max and Maya level: all modifiers, rigging, animation (research first) not built
 - ⬜ Sound editor with instruments, hum or whistle to instrument, mixing and effects at DAW level not built
 - ⬜ Video editor to a pro level: keyframes, colour, titles, audio ducking not built
 - ✅ Editors call each other ("Edit in…": texture to the picture editor, audio to the sound editor, picture to 3D when a tool exists) and offer to install a missing one, with a Return chip (apps/web/src/editor-handoff.ts, InstallWindow.tsx; board group "Editors")
 - 🔨 Figma integration with careful security; share and collaborate like Figma (stages 2-3) (figma-umg.ts) missing: share and collaborate, stages 2-3
+  - ✅ (6.12) stage 2 engine: read and write comments of a Figma file (`figmaComments`, `figmaPostComment` in `packages/core/src/figma.ts`; routes `POST /api/figma/comments` and `/api/figma/comment` in `routes/parts.ts`, writing only on this computer; test `figma-comments.test.ts`). Left: the comments screen and its chat surface (needs a design board), share links, stage 3.
 - ✅ Picture, video, sound and 3D editors opened from chat results as tabs, with Send to the chat (plugins/*-editor)
 - ✅ Camera avatar page and lip-sync (apps/web/src/pages/AvatarCamera.tsx, packages/core/src/lipsync.ts)
 - ✅ Asset bank of everything made, with Edit in... under each chat result (#/bank)
@@ -925,6 +927,7 @@ Every area below is its own `## Backlog:` section (one line per feature; ✅ = a
 - ✅ Relationship analysis with imports and an analyst persona; WhatsApp and Instagram import (FUTURE_FEATURES)
 - ✅ Films for you: Stremio, Letterboxd and MyAnimeList taste (#/stremio)
 - 🔨 Persona from AskBrandon-style analysis kept as a reusable persona (persona-research.ts) missing: reusable AskBrandon-style persona
+  - ✅ (6.12) the web sources the Agent Builder read now stay with the saved persona (`sources` in `packages/core/src/personas.ts`, `cleanSources` http(s) only, max 8; shown in `PersonasPage.tsx`; test `persona-sources.test.ts`). Left: "refresh research" button.
 - ✅ AI-based PC Health, screen lens (Ctrl+Alt+L), personal knowledge tools (FUTURE_FEATURES)
 
 ## Backlog: Platform, security and tests
