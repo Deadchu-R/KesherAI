@@ -25,9 +25,11 @@ export type HiddenPolling = "slow" | "pause";
  * @param baseMs - The wait while the tab is visible.
  * @param hidden - Whether the tab is hidden.
  * @param whenHidden - "slow" (default) or "pause".
+ * @param hiddenMs - The slowest pace while hidden for "slow" (default 10 s).
  */
-export function nextPollDelay(baseMs: number, hidden: boolean, whenHidden: HiddenPolling = "slow"): number | undefined {
-  return hidden && whenHidden === "pause" ? undefined : pollDelay(baseMs, hidden);
+export function nextPollDelay(baseMs: number, hidden: boolean, whenHidden: HiddenPolling = "slow", hiddenMs = HIDDEN_POLL_MS): number | undefined {
+  if (!hidden) return baseMs;
+  return whenHidden === "pause" ? undefined : Math.max(baseMs, hiddenMs);
 }
 
 /**
@@ -37,10 +39,12 @@ export function nextPollDelay(baseMs: number, hidden: boolean, whenHidden: Hidde
  *
  * @param fn - What to poll (a rejection is ignored; the next poll still comes).
  * @param baseMs - The wait while the tab is visible.
- * @param opts.whenHidden - "slow" (default) or "pause".
+ * @param opts.whenHidden - "slow" (default) or "pause". Use "slow" for anything that must reach the person while the
+ *   window is hidden or in the tray (pairing requests, the guard); "pause" only for purely visual bars.
+ * @param opts.hiddenMs - The slowest pace while hidden for "slow" (default 10 s).
  * @returns Stops the polling.
  */
-export function startPolling(fn: () => unknown, baseMs: number, opts: { whenHidden?: HiddenPolling } = {}): () => void {
+export function startPolling(fn: () => unknown, baseMs: number, opts: { whenHidden?: HiddenPolling; hiddenMs?: number } = {}): () => void {
   let stopped = false;
   let running = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -58,7 +62,7 @@ export function startPolling(fn: () => unknown, baseMs: number, opts: { whenHidd
     } finally {
       running = false;
     }
-    const wait = nextPollDelay(baseMs, hidden(), opts.whenHidden);
+    const wait = nextPollDelay(baseMs, hidden(), opts.whenHidden, opts.hiddenMs);
     if (!stopped && wait !== undefined) timer = setTimeout(() => void run(), wait);
   };
   const onShow = () => !hidden() && !stopped && void run();

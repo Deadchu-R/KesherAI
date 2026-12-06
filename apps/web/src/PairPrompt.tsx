@@ -23,8 +23,8 @@ export function PairPrompt() {
           end();
         },
       );
-    // No polling while the window is hidden; a request waiting shows as soon as it is looked at again (poll.ts).
-    end = startPolling(load, 3000, { whenHidden: "pause" });
+    // Keeps asking while the window is hidden or in the tray (every 15 s then), so a phone's pairing never stalls (poll.ts).
+    end = startPolling(load, 3000, { hiddenMs: 15_000 });
     return () => {
       stop = true;
       end();

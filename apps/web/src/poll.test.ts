@@ -9,6 +9,12 @@ test("a paused poll waits for the tab to show; a slow one keeps polling", () => 
   assert.equal(nextPollDelay(4000, true), HIDDEN_POLL_MS);
 });
 
+test("pairing and guard keep polling while hidden, at their own slower pace", () => {
+  assert.equal(nextPollDelay(3000, true, "slow", 15_000), 15_000);
+  assert.equal(nextPollDelay(3000, false, "slow", 15_000), 3000);
+  assert.equal(nextPollDelay(20_000, true, "slow", 15_000), 20_000);
+});
+
 test("startPolling calls at once, never twice at the same time, and stops", async () => {
   let calls = 0;
   let open = 0;

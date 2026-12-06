@@ -36,8 +36,8 @@ function useGuard(ms: number): [GuardStatus | null, (g: GuardStatus) => void] {
   const [g, setG] = useState<GuardStatus | null>(null);
   useEffect(() => {
     let alive = true;
-    // The guard banner is on every page: no polling while the tab is hidden, one read as soon as it shows (poll.ts).
-    const stop = startPolling(() => api<GuardStatus>("/api/guard").then((x) => alive && setG(x), () => undefined), ms, { whenHidden: "pause" });
+    // Keeps reading while the window is hidden or in the tray (every 15 s then), so a guard alert never waits (poll.ts).
+    const stop = startPolling(() => api<GuardStatus>("/api/guard").then((x) => alive && setG(x), () => undefined), ms, { hiddenMs: 15_000 });
     return () => {
       alive = false;
       stop();
