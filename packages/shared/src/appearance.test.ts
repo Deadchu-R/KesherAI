@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanAppearance, cleanColor, isLight, resolveAppearance } from "./appearance.js";
+import { agentBarOn, cleanAppearance, cleanColor, isLight, resolveAppearance } from "./appearance.js";
 
 test("cleanAppearance keeps only valid looks", () => {
   const a = cleanAppearance({
@@ -54,4 +54,15 @@ test("cleanCss keeps looks and drops everything that could reach out or hide the
   assert.match(css, /@media \(max-width: 600px\) \{ \.card \{ padding: 4px !important \} \}/);
   assert.match(css, /@keyframes drift \{ from \{ transform: translateY\(0\) \}/);
   assert.match(css, /\.z \{ color: blue !important \}/);
+});
+
+test("the running-agents bar is off by default and on only when explicitly true", () => {
+  assert.equal(agentBarOn(undefined), false);
+  assert.equal(agentBarOn({}), false);
+  // A look saved before the setting existed (no field) keeps it off.
+  assert.equal(agentBarOn(cleanAppearance({ preset: "graphite", pageTabs: false })), false);
+  assert.equal(agentBarOn(cleanAppearance({ agentBar: "yes" })), false);
+  assert.equal(agentBarOn(cleanAppearance({ agentBar: false })), false);
+  assert.deepEqual(cleanAppearance({ agentBar: false }), { agentBar: false });
+  assert.equal(agentBarOn(cleanAppearance({ agentBar: true })), true);
 });

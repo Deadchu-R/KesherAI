@@ -254,6 +254,7 @@ export function lookTools(deps: Pick<ConversationDeps, "look" | "assets">, notes
             homeOrder: { type: "array", items: { type: "string", enum: ["ideas", "recent", "pins"] }, description: "The start screen under the message box, top to bottom: ideas, recent chats, pinned tools." },
             homeHide: { type: "array", items: { type: "string", enum: ["ideas", "recent", "pins"] }, description: "Start-screen parts to hide." },
             tabsOrder: { type: "array", items: { type: "string", enum: ["chats", "new", "tools", "settings"] }, description: "The phone's bottom bar, start to end." },
+            agentBar: { type: "boolean", description: "The green bar at the bottom while an agent works on the PC itself (off by default)." },
             reset: { type: "boolean", description: "Back to the default look." },
             undo: { type: "boolean", description: "Go back one step." },
           },

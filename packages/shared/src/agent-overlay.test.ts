@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { agentOverlayHtml, agentOverlayView, elapsedText, overlayKey, overlayMode, type AgentOverlayFrame } from "./index.js";
+import { agentOverlayHtml, agentOverlayView, elapsedText, overlayKey, overlayMode, runsOnPc, type AgentOverlayFrame } from "./index.js";
 
 const run = (id: string, startedAt: number, extra = {}) => ({ kind: "task" as const, id, title: `משימה ${id}`, executor: "Antigravity", startedAt, ...extra });
 
@@ -75,4 +75,9 @@ test("overlayKey and agentOverlayHtml: the size is part of the key; the dot page
   assert.ok(dot.includes("kesher-ao://max") && dot.includes("<bdi>2</bdi>") && !dot.includes("//stop"));
   const card = agentOverlayHtml(v);
   assert.ok(card.includes("kesher-ao://min") && card.includes("kesher-ao://pause"));
+});
+
+test("runsOnPc counts only executors that physically work on the PC", () => {
+  for (const ex of ["local", "antigravity", "claude"]) assert.equal(runsOnPc(ex), true, ex);
+  for (const ex of ["gemini", "gemini-chat", "gemini-code", "opencode", "ghostcli", "opus", "auto", "", undefined]) assert.equal(runsOnPc(ex), false, String(ex));
 });

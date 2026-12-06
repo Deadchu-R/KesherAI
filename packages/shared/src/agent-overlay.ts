@@ -81,6 +81,23 @@ export interface AgentOverlayView {
   pcMin: boolean;
 }
 
+/**
+ * Task-inbox executors that physically work on this PC (Roee, 06.12): the local model, the Antigravity app and Claude
+ * Code, each a process of its own on the PC. Cloud and remote-provider runs (Gemini research and chats, OpenCode Go,
+ * GhostCLI, the Gemini code key, Claude's cloud helpers) are left out: they act from elsewhere, so the overlay does not
+ * count them (the Tasks tab still shows them).
+ */
+export const PC_EXECUTORS: ReadonlySet<string> = new Set(["local", "antigravity", "claude"]);
+
+/**
+ * Whether a task-inbox run counts as an agent working on this PC (see {@link PC_EXECUTORS}).
+ *
+ * @param runBy - The task's executor id (`runBy`).
+ */
+export function runsOnPc(runBy: string | undefined): boolean {
+  return !!runBy && PC_EXECUTORS.has(runBy);
+}
+
 /** Rows shown at most. */
 export const OVERLAY_MAX_ROWS = 3;
 /** A title's length in the overlay. */

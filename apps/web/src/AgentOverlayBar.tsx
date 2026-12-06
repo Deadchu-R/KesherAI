@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { agentOverlayView, overlayMode, type AgentOverlayFrame, type OverlayMode } from "@kesher/shared";
+import { agentBarOn, agentOverlayView, overlayMode, type AgentOverlayFrame, type OverlayMode } from "@kesher/shared";
 import { api } from "./api";
 import { startPolling } from "./poll";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { useAppearance } from "./appearance";
 import { OPEN_WINDOW_SELECTOR, readAgentBarMode, writeAgentBarMode } from "./agent-bar-state";
 import "./agent-overlay.css";
 
@@ -17,11 +18,16 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
  * elapsed time, a small Stop) and "Pause all". A "–" button shrinks it further to a small corner dot (the count; a tap
  * opens the thin row), and with the setting "shrink by itself" (Settings > Task inbox) it becomes a dot after N quiet
  * seconds; a run that waits for the person opens the card by itself ({@link overlayMode}). It sits under any open
- * window or sheet and shows as the thin row while one is open; the size is kept in localStorage (agent-bar-state.ts). Hidden when nothing runs or the setting is off. It only
+ * window or sheet and shows as the thin row while one is open; the size is kept in localStorage (agent-bar-state.ts).
+ * Off by default (Roee, 06.12): it shows only with Settings > Appearance "running-agents bar" on (`agentBarOn`), and only
+ * for agents that physically work on the PC (the server leaves cloud and remote-provider runs out, `runsOnPc`). While
+ * hidden it renders nothing, so the page's room for it (agent-overlay.css `:has(.ao-bar)`) goes too. It only
  * reads `/api/agent-overlay` (every 4 s while the tab is open, 1 s tick for the clock), so it works the same on the
  * phone over remote. The view model is the pure `agentOverlayView` (packages/shared).
  */
 export function AgentOverlayBar() {
+  // Off unless turned on in Settings > Appearance (or the chat's change_look); while off it does not even poll.
+  const barOn = agentBarOn(useAppearance());
   const [frame, setFrame] = useState<AgentOverlayFrame | undefined>();
   const [saved, setSaved] = useState<OverlayMode>(readAgentBarMode);
   const [windowOpen, setWindowOpen] = useState(false);
@@ -32,9 +38,14 @@ export function AgentOverlayBar() {
   const [ack, setAck] = useState("");
   useEffect(() => {
     // Every page carries this bar, so it does not poll at all while the tab is hidden (startPolling, poll.ts).
+    if (!barOn) {
+      setFrame(undefined);
+      return;
+    }
     return startPolling(() => api<AgentOverlayFrame>("/api/agent-overlay").then(setFrame, () => setFrame(undefined)), 4000, { whenHidden: "pause" });
-  }, []);
-  const view = agentOverlayView(frame, now);
+  }, [barOn]);
+  // The bar has its own setting (appearance), so the PC window's on/off (`enabled`) does not hide it.
+  const view = agentOverlayView(frame && { ...frame, enabled: barOn }, now);
   const runsKey = `${view.rows.map((r) => `${r.kind}:${r.id}`).join(",")}|${view.more}|${view.waitingKey}`;
   useEffect(() => { setTouched(Date.now()); }, [runsKey]);
   // One 1 s tick while the bar shows: the elapsed clocks, and whether a window or sheet is open over the page.
@@ -120,7 +131,7 @@ export function AgentOverlayToggle() {
   return (
     <>
       <label className="row small">
-        <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} /> {L("חלון צף על המחשב (ופס בטלפון) כשסוכנים פועלים לבד", "Floating window on the PC (and a bar on the phone) while agents act by themselves")}
+        <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} /> {L("חלון צף על המחשב כשסוכנים פועלים עליו לבד (הפס הירוק באפליקציה: הגדרות › מראה)", "Floating window on the PC while agents act on it by themselves (the in-app green bar: Settings › Appearance)")}
       </label>
       {on && (
         <label className="row small ao-auto">

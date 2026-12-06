@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import type { AgentOverlayFrame, OverlayRunFrame } from "@kesher/shared";
+import { runsOnPc, type AgentOverlayFrame, type OverlayRunFrame } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 
 /**
@@ -11,11 +11,15 @@ import type { KesherServices } from "../services.js";
 export async function agentOverlayRoutes(app: FastifyInstance, s: KesherServices): Promise<void> {
   const enabled = () => s.config.agentOverlay !== false;
 
-  /** What runs now. Cheap: in-memory lists. */
-  const frame = async (): Promise<AgentOverlayFrame> => {
+  /**
+   * What runs now. Cheap: in-memory lists. The overlay shows only what physically works on this PC ({@link runsOnPc}:
+   * self-work, a computer-control task, and inbox runs of local executors); `all` adds the cloud and remote-provider
+   * inbox runs too, for "Pause all", which still stops everything.
+   */
+  const frame = async (all = false): Promise<AgentOverlayFrame> => {
     const runs: OverlayRunFrame[] = [];
     if (s.taskInbox) {
-      for (const t of (await s.taskInbox.list().catch(() => [])).filter((x) => x.status === "running")) {
+      for (const t of (await s.taskInbox.list().catch(() => [])).filter((x) => x.status === "running" && (all || runsOnPc(x.runBy)))) {
         runs.push({ kind: "task", id: t.id, title: t.label?.name || t.title, executor: executorName(t.runBy), startedAt: t.startedAt ?? Date.now() });
       }
     }
@@ -26,7 +30,7 @@ export async function agentOverlayRoutes(app: FastifyInstance, s: KesherServices
     return { enabled: enabled(), paused: !!s.config.taskInbox.paused && runs.length === 0, runs, autoMinSec: s.config.agentOverlayAutoMin ?? 0, pcMin: !!s.config.agentOverlayPcMin };
   };
 
-  app.get("/api/agent-overlay", async () => frame());
+  app.get("/api/agent-overlay", async () => frame(false));
 
   app.put<{ Body: { on?: unknown; autoMinSec?: unknown; pcMin?: unknown } }>("/api/agent-overlay/settings", async (req) => {
     const b = req.body ?? {};
@@ -69,7 +73,7 @@ export async function agentOverlayRoutes(app: FastifyInstance, s: KesherServices
   app.post("/api/agent-overlay/pause-all", async () => {
     s.config.taskInbox.paused = true;
     await s.saveConfig();
-    const f = await frame();
+    const f = await frame(true);
     const results = await Promise.all(
       f.runs.map(async (r) => {
         if (r.kind === "task") return (await s.taskInbox?.stop(r.id).catch(() => false)) ?? false;

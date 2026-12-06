@@ -61,6 +61,11 @@ export interface Appearance {
   tabsOrder?: PhoneTab[];
   /** Tabs for open pages (chats, editors, documents) above the page; on unless turned off. */
   pageTabs?: boolean;
+  /**
+   * The green "agents are working on this PC" bar at the bottom of the app (AgentOverlayBar.tsx). Off unless true
+   * (Roee, 06.12: it hid part of the screen), so a look saved before this setting existed keeps it off; see {@link agentBarOn}.
+   */
+  agentBar?: boolean;
   /** How the graph editors (Unreal Blueprints, Unity graphs, C# as nodes) draw wires, like Electronic Nodes. */
   wires?: GraphWires;
 }
@@ -199,8 +204,19 @@ export function cleanAppearance(input: unknown): Appearance {
   const to = pick(o.tabsOrder, PHONE_TABS);
   if (to?.length) out.tabsOrder = [...to, ...PHONE_TABS.filter((t) => !to.includes(t))];
   if (o.pageTabs === false) out.pageTabs = false;
+  if (typeof o.agentBar === "boolean") out.agentBar = o.agentBar;
   if (typeof o.name === "string" && o.name.trim()) out.name = o.name.trim().replace(/[<>]/g, "").slice(0, 60);
   return out;
+}
+
+/**
+ * Whether the running-agents bar shows (Settings > Appearance, or the chat's change_look). Off by default for everyone:
+ * only an explicit `true` turns it on, so older saved looks (no such field) and a reset look have it off.
+ *
+ * @param a - The look (absent: the default look).
+ */
+export function agentBarOn(a: Appearance | undefined): boolean {
+  return a?.agentBar === true;
 }
 
 const ASSET_ID = /^[0-9a-f-]{36}$/i;

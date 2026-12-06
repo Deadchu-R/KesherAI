@@ -332,6 +332,11 @@ export function AppearanceSection() {
         <input type="checkbox" checked={look.pageTabs !== false} onChange={(e) => patch({ pageTabs: e.target.checked ? undefined : false }, true)} />
         <span>{L("טאבים לעמודים הפתוחים (צ'אטים, עורכים, מסמכים)", "Tabs for open pages (chats, editors, documents)")}</span>
       </label>
+      {/* The green running-agents bar at the bottom (AgentOverlayBar.tsx): off by default; only agents that work on the PC itself. */}
+      <label className="row">
+        <input type="checkbox" checked={look.agentBar === true} onChange={(e) => patch({ agentBar: e.target.checked }, true)} />
+        <span>{L("פס ירוק בתחתית כשסוכן עובד על המחשב עצמו", "Green bar at the bottom while an agent works on the PC itself")}</span>
+      </label>
 
       <h3>{L("הפס התחתון בטלפון", "The phone's bottom bar")}</h3>
       <ol className="look-order">
