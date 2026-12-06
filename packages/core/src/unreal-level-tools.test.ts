@@ -68,7 +68,7 @@ function fakeBridge(connected: boolean, seen: unknown[]) {
 test("apply_material: the card shows old → new; open = one undo step, closed = queued for the sync", async () => {
   for (const connected of [true, false]) {
     const seen: unknown[] = [];
-    const [, apply] = unrealLevelTools({ bridge: fakeBridge(connected, seen), projectDir: () => undefined });
+    const apply = unrealLevelTools({ bridge: fakeBridge(connected, seen), projectDir: () => undefined }).find((t) => t.spec.name === "unreal_apply_material");
     const input = { level: "/Game/Maps/Arena", actor: "Crate", material: "/Game/MI_Glass", slot: "Body" };
     const card = parseScenePreview(await apply!.preview!(input, ctx))!.diff;
     assert.deepEqual(card.objects[0]!.props, [{ name: "StaticMeshComponent0 slot Body", from: "/Game/M_Wood.M_Wood", to: "/Game/MI_Glass" }]);
@@ -87,7 +87,7 @@ test("apply_material: the card shows old → new; open = one undo step, closed =
 });
 
 test("apply_material refuses paths outside /Game and /Engine", async () => {
-  const [, apply] = unrealLevelTools({ bridge: fakeBridge(true, []), projectDir: () => undefined });
+  const apply = unrealLevelTools({ bridge: fakeBridge(true, []), projectDir: () => undefined }).find((t) => t.spec.name === "unreal_apply_material");
   assert.match((await apply!.run({ level: "C:/x", actor: "A", material: "/Game/M" }, ctx)).output, /^level is/);
   assert.match((await apply!.run({ level: "/Game/A", actor: "A", material: "/Script/../M" }, ctx)).output, /^material is/);
   assert.match((await apply!.run({ level: "/Game/../../Secret", actor: "A", material: "/Game/M" }, ctx)).output, /^level is/, "no .. part (scan 169)");
