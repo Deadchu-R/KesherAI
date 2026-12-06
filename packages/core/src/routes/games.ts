@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { benchLine, summarizeBench, type BenchSample } from "../capture-bench.js";
 import { projectFileInFolder } from "../project-path.js";
 import { existsSync } from "node:fs";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import type { KesherServices } from "../services.js";
@@ -86,6 +86,51 @@ export interface GameClash {
 const shortName = (path: string) => (path.split("#")[0]!.split("/").pop() ?? path).replace(/\.[^.]*$/, "") + (path.includes("#") ? ` · ${path.split("#")[1]}` : "");
 
 /**
+ * GE-13: after a successful batch, capture the engine's viewport as WebP and send a card to the collaborator (phone).
+ * Saves the shot under `<heavy>/game-shots/<engine>-<name>-last.webp` so the phone can fetch it by path.
+ *
+ * @param s - Services (unity, godot, notifier, paths).
+ * @param r - The sync report that just finished.
+ */
+export async function renderBackAfterBatch(s: KesherServices, r: SyncReport): Promise<void> {
+  const p: GameProject | undefined = await (async () => {
+    const godotEditor = s.godot.status().editor;
+    const list = findGameProjects({
+      unity: s.config.unity.projects,
+      ...(s.unreal.projectFile ? { unrealFile: s.unreal.projectFile } : {}),
+      ...(godotEditor?.projectFile ? { godot: [dirname(godotEditor.projectFile)] } : {}),
+    });
+    return (await list).find((x) => x.kind === r.engine && sameFolder(x.path, r.project));
+  })();
+  if (!p) return;
+  // Capture the engine's own view (Unity through the CLI, Godot through the bridge); Unreal has none yet.
+  let png: Buffer | undefined;
+  if (p.kind === "godot" && s.godot.status().connected) {
+    png = await s.godot.request<{ png: string }>("screenshot", { view: "3d" }, 20_000).then((x) => Buffer.from(x.png, "base64"), () => undefined);
+  } else if (p.kind === "unity" && s.unity.hasProject(p.path)) {
+    const dir = await mkdtemp(join(tmpdir(), "kesher-rb-"));
+    png = await unityCapture(s.unity, p.path, "scene", join(dir, "rb.png")).catch(() => undefined);
+    await rm(dir, { recursive: true, force: true }).catch(() => undefined);
+  }
+  if (!png?.length) return;
+  const frame = await phoneFrame(png, { width: 960, format: "webp" }).catch(() => undefined);
+  if (!frame) return;
+  const shotsDir = join(s.paths.root, "game-shots");
+  await mkdir(shotsDir, { recursive: true }).catch(() => undefined);
+  const safeName = basename(r.project).replace(/[^a-z0-9_-]/gi, "_");
+  const file = join(shotsDir, `${r.engine}-${safeName}-last.webp`);
+  await writeFile(file, frame.data);
+  const name = r.engine === "unreal" ? r.project : basename(r.project);
+  void s.notifier.send({
+    title: `תמונה חדשה מהסצנה · Viewport updated: ${name}`,
+    body: `${r.applied} שינויים הוחלו, הסצנה עודכנה. · ${r.applied} change(s) applied, scene updated.`,
+    path: "#/games?shot=1",
+    tags: ["camera"],
+    phone: true,
+  }).catch(() => undefined);
+}
+
+/**
  * The note for a sync that failed or found a clash (none otherwise: Roee asked for notifications only then).
  *
  * @param r - How the sync ended.
@@ -108,10 +153,12 @@ export function syncNote(r: SyncReport): { title: string; body: string } | undef
  */
 export async function gamesRoutes(app: FastifyInstance, s: KesherServices, unityProcesses: () => Promise<UnityProcesses | undefined> = runningUnity): Promise<void> {
   // Notify only on a failure or a clash; tapping the note opens the Sync and conflicts sheet.
-  const onSync = (r: SyncReport) => {
-    const n = syncNote(r);
-    if (n) void s.notifier.send({ ...n, path: "#/games?sync=1", tags: [r.clashes ? "twisted_rightwards_arrows" : "warning"], priority: 4 }).catch(() => undefined);
-  };
+      const onSync = (r: SyncReport) => {
+        const n = syncNote(r);
+        if (n) void s.notifier.send({ ...n, path: "#/games?sync=1", tags: [r.clashes ? "twisted_rightwards_arrows" : "warning"], priority: 4 }).catch(() => undefined);
+        // GE-13: after a successful batch, capture the viewport as WebP and notify the collaborator (phone card).
+        if (r.applied > 0 && !r.error && !r.clashes) void renderBackAfterBatch(s, r).catch(() => undefined);
+      };
   s.unreal.onSync = onSync;
   s.unity.onSync = onSync;
 
