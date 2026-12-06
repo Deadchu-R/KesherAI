@@ -9,8 +9,8 @@
  */
 import { pollDelay } from "../poll";
 import "../runs-page.css";
-import { useEffect, useState } from "react";
-import { describeStep, EXECUTOR_NAMES, RUN_STATES, type RunLine, type RunState, type RunView } from "@kesher/shared";
+import { useEffect, useMemo, useState } from "react";
+import { describeStep, EXECUTOR_NAMES, groupRunsByTask, RUN_STATES, type RunLine, type RunState, type RunView } from "@kesher/shared";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
@@ -101,6 +101,15 @@ export function RunsPage({ id }: { id?: string }) {
   };
   const run = runs?.find((r) => r.id === picked);
   const now = Date.now();
+  // One row per task, its earlier attempts folded inside (open or closed per row).
+  const groups = useMemo(() => groupRunsByTask(runs ?? []), [runs]);
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const toggle = (rid: string) => setExpanded((s) => { const n = new Set(s); if (!n.delete(rid)) n.add(rid); return n; });
+  // An attempt that is picked (from a link) opens its row, so it can be seen.
+  useEffect(() => {
+    const g = groups.find((x) => x.attempts.some((a) => a.id === picked));
+    if (g) setExpanded((s) => (s.has(g.head.id) ? s : new Set(s).add(g.head.id)));
+  }, [groups, picked]);
   return (
     <div className={`page stack runs${picked ? " runs-picked" : ""}`}>
       <div className="row wrap runs-head">
@@ -116,23 +125,50 @@ export function RunsPage({ id }: { id?: string }) {
           <div className="runs-list">
             {!runs.length && <p className="muted small runs-empty" dir="auto">{L("עוד אין ריצות. משימה מתיבת המשימות שסוכן מריץ תופיע כאן.", "No runs yet. A task-inbox task an agent runs shows up here.")}</p>}
             {RUN_STATES.map((st) => {
-              const rows = runs.filter((r) => r.state === st);
+              const rows = groups.filter((g) => g.head.state === st);
               if (!rows.length) return null;
               return (
                 <section key={st} className="runs-group" aria-label={L(STATE_TEXT[st].he, STATE_TEXT[st].en)}>
                   <h2 className="small"><span className={`runs-dot ${STATE_TEXT[st].cls}`} aria-hidden />{L(STATE_TEXT[st].he, STATE_TEXT[st].en)} <span className="muted">· {rows.length}</span></h2>
-                  {rows.map((r) => (
-                    <button key={r.id} type="button" className={`runs-row${r.id === picked ? " on" : ""}`} aria-pressed={r.id === picked} onClick={() => open(r.id)}>
-                      <span className="runs-row-top">
-                        <b className="grow" dir="auto">{r.title}</b>
-                        <span className="small muted runs-time">{elapsed(r, now)}</span>
-                      </span>
-                      <span className="small muted runs-who" dir="ltr">{agentName(r.executor)} · {modelName(r.model)}</span>
-                      {r.failure && <FailureChip f={r.failure} flat />}
-                      {r.lastStep && <span className="small runs-last" dir="auto">{describeStep(r.lastStep, getLocale() === "he")}</span>}
-                      {r.branch && <span className="small muted runs-branch" dir="ltr">⎇ {r.branch}</span>}
-                    </button>
-                  ))}
+                  {rows.map((g) => {
+                    const r = g.head;
+                    const shown = expanded.has(r.id);
+                    return (
+                      <div key={r.id} className="runs-item">
+                        <button type="button" className={`runs-row${r.id === picked ? " on" : ""}`} aria-pressed={r.id === picked} onClick={() => open(r.id)}>
+                          <span className="runs-row-top">
+                            <b className="grow" dir="auto">{r.title}</b>
+                            <span className="small muted runs-time">{elapsed(r, now)}</span>
+                          </span>
+                          <span className="small muted runs-who" dir="ltr">{agentName(r.executor)} · {modelName(r.model)}</span>
+                          {r.failure && <FailureChip f={r.failure} flat />}
+                          {r.lastStep && <span className="small runs-last" dir="auto">{describeStep(r.lastStep, getLocale() === "he")}</span>}
+                          {r.branch && <span className="small muted runs-branch" dir="ltr">⎇ {r.branch}</span>}
+                        </button>
+                        {!!g.attempts.length && (
+                          <>
+                            <button type="button" className="ghost small runs-attempts-toggle" aria-expanded={shown} onClick={() => toggle(r.id)}>
+                              {shown ? "▾" : "▸"} {L(`${g.attempts.length} ניסיונות קודמים`, `${g.attempts.length} earlier ${g.attempts.length === 1 ? "attempt" : "attempts"}`)}
+                            </button>
+                            {shown && (
+                              <div className="runs-attempts" role="group" aria-label={L("ניסיונות קודמים", "Earlier attempts")}>
+                                {g.attempts.map((a) => (
+                                  <button key={a.id} type="button" className={`runs-row runs-attempt${a.id === picked ? " on" : ""}`} aria-pressed={a.id === picked} onClick={() => open(a.id)}>
+                                    <span className="runs-row-top">
+                                      <span className={`runs-dot ${STATE_TEXT[a.state].cls}`} aria-hidden />
+                                      <span className="small grow runs-who" dir="ltr">{agentName(a.executor)} · {modelName(a.model)}</span>
+                                      <span className="small muted runs-time">{L(STATE_ONE[a.state].he, STATE_ONE[a.state].en)} · {elapsed(a, now)}</span>
+                                    </span>
+                                    {a.failure && <FailureChip f={a.failure} flat />}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    );
+                  })}
                 </section>
               );
             })}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { oldRunTitle, runState, runStepsOf, taskProgress, type TaskProgressInput } from "./runs.js";
+import { groupRunsByTask, oldRunTitle, runState, runStepsOf, taskProgress, type RunView, type TaskProgressInput } from "./runs.js";
 import { estimateTaskSteps } from "./task-steps.js";
 
 test("old run chat titles: the inbox's lanes only", () => {
@@ -9,6 +9,13 @@ test("old run chat titles: the inbox's lanes only", () => {
   assert.equal(oldRunTitle("◈ notes"), undefined);
   assert.equal(oldRunTitle("👻 ghost story · part 2"), undefined);
   assert.equal(oldRunTitle("Plain chat"), undefined);
+});
+
+test("runs grouped by task: the newest run is the row, the earlier attempts nest inside, no-task runs stay alone", () => {
+  const run = (id: string, taskId?: string) => ({ id, ...(taskId ? { taskId } : {}) }) as unknown as RunView;
+  const groups = groupRunsByTask([run("a3", "t1"), run("solo"), run("b1", "t2"), run("a2", "t1"), run("a1", "t1"), run("solo2")]);
+  assert.deepEqual(groups.map((g) => [g.head.id, g.attempts.map((x) => x.id)]), [["a3", ["a2", "a1"]], ["solo", []], ["b1", []], ["solo2", []]]);
+  assert.deepEqual(groupRunsByTask([]), []);
 });
 
 test("a run's state: approval first, then the task's outcome, else its own mark", () => {

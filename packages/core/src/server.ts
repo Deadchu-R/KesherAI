@@ -34,7 +34,7 @@ import { PluginHost } from "./plugins.js";
 import { InstallRequests } from "./plugin-store.js";
 import { extractArchive, findMmproj } from "./llamacpp.js";
 import { Library } from "./library.js";
-import { archiveOldRuns, markOldRunChats } from "./runs.js";
+import { archiveOldRuns, deleteArchivedRunLogs, markOldRunChats } from "./runs.js";
 import { runTempJanitor, startTempJanitor } from "./temp-janitor.js";
 import { finishMoves, initDataLayout } from "./data-drive.js";
 import { startRetention } from "./retention.js";
@@ -993,6 +993,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   const runsHousekeeping = async (): Promise<void> => {
     const folders = await archiveOldRuns(library, (id, patch) => services.conversations.setRun(id, patch));
     if (folders.length) await taskInbox.sweepWorktreesOnce();
+    await deleteArchivedRunLogs(library);
   };
   void taskInbox.list().then((tasks) => markOldRunChats(library, join(paths.root, "runs-migrated.json"), tasks.length ? new Set(tasks.map((t) => t.id)) : undefined)).catch((e: Error) => console.warn(`[runs] could not mark old run chats: ${e.message}`)).finally(() => void runsHousekeeping().catch((e: Error) => console.warn(`[runs] archive failed: ${e.message}`)));
   setInterval(() => void runsHousekeeping().catch(() => undefined), 24 * 3600_000).unref?.();

@@ -23,6 +23,11 @@
 .runs-time { flex: none; }
 .runs-who, .runs-branch, .runs-last { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .runs-who, .runs-branch { text-align: start; }
+.runs-item { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.runs-attempts-toggle { align-self: flex-start; min-height: 44px; padding: 0 8px; }
+.runs-attempts { display: flex; flex-direction: column; gap: 4px; margin-inline-start: 14px; min-width: 0; }
+.runs-attempt { min-height: 44px; padding: 6px 10px; }
+.runs-attempt .runs-row-top { align-items: center; }
 .runs-side { min-width: 0; position: sticky; top: 8px; max-height: calc(100vh - 120px); overflow: auto; }
 .runs-side-head b { overflow-wrap: anywhere; }
 .runs-back { min-height: 44px; }

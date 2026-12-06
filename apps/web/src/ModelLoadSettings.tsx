@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { checkExtraArgs, splitEngineArgs, type ModelLoadSettings, type SamplingValues } from "@kesher/shared";
+import { applyGpuPreset, checkExtraArgs, rtx3090Preset, splitEngineArgs, type ModelLoadSettings, type SamplingValues } from "@kesher/shared";
 import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
@@ -89,6 +89,14 @@ function LoadSettingsDialog({ path, name, onClose }: { path: string; name: strin
     ...(extraArgs.length ? { extra: extraArgs } : {}),
     ...(s?.samplingOff ? { samplingOff: true } : {}),
   });
+  // The 3090 preset fills the form. Threads = physical cores - 2; the page only knows logical cores (half of them with
+  // hyper-threading), and a phone over remote knows the computer's not at all, so there no thread count is set.
+  const applyPreset = () => {
+    const cores = isRemote() ? undefined : Math.floor((navigator.hardwareConcurrency || 0) / 2) || undefined;
+    const next = applyGpuPreset(current(), rtx3090Preset(cores));
+    setS({ ...(s ?? {}), ...next });
+    setExtra((next.extra ?? []).map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(" "));
+  };
   // The saved choice, then what the server reports (a typed --temp in the arguments makes it the user's own).
   const samplingState = sampling.state === "custom" ? "custom" : s?.samplingOff ? "off" : sampling.label ? "preset" : "none";
   const short = name.replace(/\.gguf$/i, "");
@@ -116,6 +124,13 @@ function LoadSettingsDialog({ path, name, onClose }: { path: string; name: strin
                 <span className="small">Flash attention</span>
                 <Pills label="Flash attention" value={s.flash} onChange={(flash) => setS({ ...s, ...{ flash } })} options={[[undefined, L("אוטומטי", "Auto")], ["on", L("פועל", "On")], ["off", L("כבוי", "Off")]]} />
               </div>
+            </div>
+            {/* A ready-made set for an RTX 3090: fills the fields above, saved only with the buttons below. */}
+            <div className="stack" data-testid="gpu-preset">
+              <div className="row wrap">
+                <button type="button" disabled={busy} onClick={applyPreset}>{L("טען הגדרות RTX 3090", "Use RTX 3090 settings")}</button>
+              </div>
+              <span className="muted small" dir="auto">{L("הצעה, לא כפייה: Flash attention, זיכרון הקשר 8 ביט וקבוצות של 2048/512. אפשר לשנות לפני השמירה.", "A suggestion, never forced: flash attention, 8-bit context memory and batches of 2048/512. Change anything before saving.")}</span>
             </div>
             <label className="stack">
               <span className="small">{L("ארגומנטים נוספים ל-llama.cpp", "More llama.cpp arguments")}</span>

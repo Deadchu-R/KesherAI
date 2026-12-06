@@ -34,10 +34,15 @@ export interface RunMark {
   endedAt?: number;
   /** When it was archived (a finished run older than {@link RUN_ARCHIVE_DAYS}); archived runs are left out of the Runs list. */
   archivedAt?: number;
+  /** When the raw step log (the chat's `events`) of this archived run was deleted; the summary and messages stay. */
+  logDeletedAt?: number;
 }
 
 /** A finished run is archived once it ended this many days ago. */
 export const RUN_ARCHIVE_DAYS = 30;
+
+/** The raw step log of an archived run is deleted this many days after it was archived. */
+export const RUN_LOG_DAYS = 7;
 
 /** One run as GET /api/runs lists it. The run's id is its conversation's id. */
 export interface RunView {
@@ -174,4 +179,35 @@ export function taskProgress(t: TaskProgressInput, run: Pick<RunView, "steps"> |
   if (t.status === "done") return { done: ran, total: ran, exact: true, pct: 100, live: false };
   const pct = ran > 0 ? Math.min(95, Math.round((ran / total) * 100)) : 0;
   return { done: ran, total, exact: false, pct, ...(lastText ? { current: lastText } : {}), live };
+}
+
+/** One row of the Runs list: a task's newest run, with its earlier attempts (other models, retries) nested inside. */
+export interface RunGroup {
+  /** The newest run of the task (or a run with no task, alone). It sets the row's state and the section it is in. */
+  head: RunView;
+  /** The task's earlier runs, newest first (empty for a task with one run). */
+  attempts: RunView[];
+}
+
+/**
+ * Groups the Runs list by task: every run of one task becomes one row (the newest run) with the others as its
+ * attempts. A run with no task stays alone.
+ *
+ * @param runs - The runs, newest first (as GET /api/runs answers).
+ * @returns The rows in the order of their newest runs.
+ */
+export function groupRunsByTask(runs: readonly RunView[]): RunGroup[] {
+  const byTask = new Map<string, RunGroup>();
+  const out: RunGroup[] = [];
+  for (const r of runs) {
+    const g = r.taskId ? byTask.get(r.taskId) : undefined;
+    if (g) {
+      g.attempts.push(r);
+      continue;
+    }
+    const fresh: RunGroup = { head: r, attempts: [] };
+    if (r.taskId) byTask.set(r.taskId, fresh);
+    out.push(fresh);
+  }
+  return out;
 }

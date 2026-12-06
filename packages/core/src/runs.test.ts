@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Conversation, InboxTaskView, RunView } from "@kesher/shared";
 import { Library } from "./library.js";
-import { archiveOldRuns, listRuns, markOldRunChats, parseRunStates, runStepsReader, transcriptOf } from "./runs.js";
+import { archiveOldRuns, deleteArchivedRunLogs, listRuns, markOldRunChats, parseRunStates, runStepsReader, transcriptOf } from "./runs.js";
 import { createKesherServer } from "./server.js";
 
 const at = "2026-11-20T10:00:00.000Z";
@@ -61,6 +61,29 @@ test("archiveOldRuns: finished runs over 30 days get archivedAt, the rest stay; 
   const src = { library: { listConversations: () => sums }, approvals: () => new Set<string>(), tasks: async () => [] };
   assert.deepEqual((await listRuns(src)).map((r) => r.id).sort(), ["fresh", "stale-working"]);
   assert.deepEqual((await listRuns(src, { archived: true })).map((r) => r.id).sort(), ["again", "old-done", "old-failed"]);
+});
+
+test("deleteArchivedRunLogs: the step log goes 7 days after archiving, the messages and the mark stay, once only", async () => {
+  const day = 86_400_000;
+  const now = Date.now();
+  const dir = await mkdtemp(join(tmpdir(), "kesher-runlog-"));
+  const lib = new Library(join(dir, "library"), () => undefined);
+  await lib.load();
+  const events = [{ type: "text", text: "step" }] as unknown as Conversation["events"];
+  const run = (archivedAt?: number) => ({ executor: "opencode", model: "m", status: "done" as const, startedAt: 1, endedAt: 2, ...(archivedAt ? { archivedAt } : {}) });
+  const messages = [{ role: "assistant", content: "Done: fixed the login." }] as unknown as Conversation["messages"];
+  await lib.saveConversation(conv("old", "x", { events, messages, run: run(now - 8 * day) }));
+  await lib.saveConversation(conv("recent", "x", { events, run: run(now - 2 * day) }));
+  await lib.saveConversation(conv("live", "x", { events, run: { ...run(), status: "working" } }));
+  assert.deepEqual(await deleteArchivedRunLogs(lib, now), ["old"]);
+  const old = await lib.getConversation("old");
+  assert.deepEqual(old?.events, []);
+  assert.equal(old?.messages.length, 1);
+  assert.equal(old?.run?.logDeletedAt, now);
+  assert.equal(old?.run?.archivedAt, now - 8 * day);
+  assert.equal((await lib.getConversation("recent"))?.events.length, 1);
+  assert.equal((await lib.getConversation("live"))?.events.length, 1);
+  assert.deepEqual(await deleteArchivedRunLogs(lib, now + day), []);
 });
 
 test("runs list newest first; the newest run of a task takes its status and last step; filters work", async () => {

@@ -9,6 +9,7 @@ export * from "./models.js";
 export * from "./model-fit.js";
 export * from "./model-recommend.js";
 export * from "./model-args.js";
+export * from "./gpu-presets.js";
 export * from "./sampling-presets.js";
 export * from "./prompt-fields.js";
 export * from "./command-args.js";

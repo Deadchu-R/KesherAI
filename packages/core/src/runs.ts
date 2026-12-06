@@ -5,7 +5,7 @@
  */
 import { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
-import { oldRunTitle, runState, runStepsOf, RUN_ARCHIVE_DAYS, RUN_STATES, type AgentEvent, type RunSteps, type Conversation, type ConversationSummary, type InboxTaskView, type RunLine, type RunState, type RunView } from "@kesher/shared";
+import { oldRunTitle, runState, runStepsOf, RUN_ARCHIVE_DAYS, RUN_LOG_DAYS, RUN_STATES, type AgentEvent, type RunSteps, type Conversation, type ConversationSummary, type InboxTaskView, type RunLine, type RunState, type RunView } from "@kesher/shared";
 import type { Library } from "./library.js";
 
 /**
@@ -80,6 +80,29 @@ export async function archiveOldRuns(library: Pick<Library, "listConversations">
     if (dir) folders.push(dir);
   }
   return folders;
+}
+
+/**
+ * Deletes the raw step log (the conversation's `events`) of archived runs {@link RUN_LOG_DAYS} days after they were
+ * archived. The run's mark and its messages (the summary line) stay, so the run is still listed under "archived"; the
+ * mark gets `logDeletedAt` so the run is never looked at again.
+ *
+ * @param library - The loaded library.
+ * @param now - The time (ms).
+ * @returns The ids of the runs whose log was deleted.
+ */
+export async function deleteArchivedRunLogs(library: Pick<Library, "listConversations" | "getConversation" | "saveConversation">, now = Date.now()): Promise<string[]> {
+  const limit = now - RUN_LOG_DAYS * 86_400_000;
+  const ids: string[] = [];
+  for (const s of library.listConversations()) {
+    const r = s.run;
+    if (!r?.archivedAt || r.logDeletedAt || r.archivedAt > limit) continue;
+    const c = await library.getConversation(s.id);
+    if (!c?.run) continue;
+    await library.saveConversation({ ...c, events: [], run: { ...c.run, logDeletedAt: now } });
+    ids.push(s.id);
+  }
+  return ids;
 }
 
 /** What the run list needs from the rest of the app. */
