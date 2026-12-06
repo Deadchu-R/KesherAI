@@ -1499,7 +1499,8 @@ export class TaskInbox {
     if (this.nextSave) return this.nextSave;
     const next = this.saving.then(async () => {
       this.nextSave = undefined;
-      const body = JSON.stringify(this.saved, null, 1);
+      // No indent: the file is read by code only, and the indent made it ~15% bigger to build and write (06.12).
+      const body = JSON.stringify(this.saved);
       await mkdir(dirname(this.d.file), { recursive: true });
       const tmp = `${this.d.file}.${process.pid}.tmp`;
       await writeFile(tmp, body);
@@ -2164,14 +2165,30 @@ export class TaskInbox {
     void this.pumpGeminiCode().catch(() => undefined);
     // The branch copy is a mirror: the task is saved above. Its write waits behind a running commit (pull and push, up
     // to a minute), so the caller does not (06.12: the connector's add timed out on the hub while a push ran).
-    if (s.enabled && s.repo) this.mirrorWrites = this.commitToInbox([[`tasks/${spec.id}.md`, taskFileText(parsed.spec)]], `inbox: task ${spec.id}`).catch((e) => {
-      this.saved.lastError = `Could not write the task to ${s.branch}: ${(e as Error).message.slice(0, 160)}`;
-    });
+    this.mirror([[`tasks/${spec.id}.md`, taskFileText(parsed.spec)]], `inbox: task ${spec.id}`, "the task");
     return t;
   }
 
-  /** The last branch write {@link add} started without waiting (tests and closing wait for it). */
+  /** Every branch write the adds started without waiting, chained (tests and closing wait for it). */
   private mirrorWrites: Promise<void> = Promise.resolve();
+
+  /**
+   * Writes new task files to the inbox branch without making the caller wait: the tasks are already saved locally, and
+   * the branch write can sit behind a running commit (pull and push, up to a minute). Used by every add path (a task,
+   * a report's tasks, design tasks) so none holds a route or the server's work up (06.12 loop blockers).
+   *
+   * @param files - The branch files to write (`tasks/<id>.md` and their text).
+   * @param message - The commit message.
+   * @param what - What the files are, for `lastError` ("the task", "the tasks", "the design tasks").
+   */
+  private mirror(files: Array<[string, string]>, message: string, what: string): void {
+    const s = this.s;
+    if (!s.enabled || !s.repo || !files.length) return;
+    const write = this.commitToInbox(files, message).catch((e) => {
+      this.saved.lastError = `Could not write ${what} to ${s.branch}: ${(e as Error).message.slice(0, 160)}`;
+    });
+    this.mirrorWrites = Promise.all([this.mirrorWrites, write]).then(() => undefined);
+  }
 
   /** Settles when the branch writes that adds started are done (or failed; failures are in `lastError`). */
   mirrorSettled(): Promise<void> {
@@ -2266,9 +2283,7 @@ export class TaskInbox {
     this.d.notify("📥 New tasks from research", `${out.length} task${out.length === 1 ? "" : "s"}: ${out.map((t) => t.title).join("; ")}`.slice(0, 300));
     void this.pumpGemini().catch(() => undefined);
     void this.pumpGhostcli().catch(() => undefined);
-    if (s.enabled && s.repo) await this.commitToInbox(files, `inbox: ${out.length} task${out.length === 1 ? "" : "s"} from research`).catch((e) => {
-      this.saved.lastError = `Could not write the tasks to ${s.branch}: ${(e as Error).message.slice(0, 160)}`;
-    });
+    this.mirror(files, `inbox: ${out.length} task${out.length === 1 ? "" : "s"} from research`, "the tasks");
     return out;
   }
 
@@ -4851,9 +4866,7 @@ export class TaskInbox {
     await this.save();
     if (!made.length) return made;
     this.d.notify(`🎨 ${made.length === 1 ? "A design task opened" : `${made.length} design tasks opened`}`, made.map((t) => `${t.id}: ${t.title}`).join("\n").slice(0, 400), { path: "#/design" });
-    if (s.enabled && s.repo) await this.commitToInbox(written, `inbox: ${written.length} design task${written.length === 1 ? "" : "s"} from a screen change`).catch((e) => {
-      this.saved.lastError = `Could not write the design tasks to ${s.branch}: ${(e as Error).message.slice(0, 160)}`;
-    });
+    this.mirror(written, `inbox: ${written.length} design task${written.length === 1 ? "" : "s"} from a screen change`, "the design tasks");
     return made;
   }
 

@@ -41,6 +41,39 @@ test("add answers while the inbox branch's push still runs, and the branch gets 
   assert.ok(files.split("\n").includes(`tasks/${added.id}.md`), files);
 });
 
+test("a report's tasks are added while the push still runs, and reach the branch after", async () => {
+  const { root, repo } = await setup({});
+  let release!: () => void;
+  const held = new Promise<void>((r) => (release = r));
+  let hold = false;
+  const slowGit: RunCmd = async (cwd, args) => {
+    if (hold && args.includes("push")) await held;
+    return git(cwd, args);
+  };
+  const { inbox } = inboxFor(repo, root, undefined, {}, () => Date.now(), { git: slowGit });
+  await inbox.sync();
+  hold = true;
+  const added = await Promise.race([
+    inbox.addResearchTasks([{ title: "Add a copy button", goal: "Add a copy button.", check: "", size: "S", kind: "code", executor: "local" }], "docs/research/x.md"),
+    new Promise<"late">((r) => setTimeout(() => r("late"), 5000)),
+  ]);
+  assert.notEqual(added, "late", "the research add must not wait for the push");
+  if (added === "late") return;
+  assert.equal(added.length, 1);
+  release();
+  await inbox.mirrorSettled();
+  const files = await sh(root, "--git-dir", join(root, "origin.git"), "ls-tree", "-r", "--name-only", "kesher-inbox");
+  assert.ok(files.split("\n").includes(`tasks/${added[0]!.id}.md`), files);
+});
+
+test("the queue file is written without indent", async () => {
+  const { root, repo } = await setup({});
+  const { inbox } = inboxFor(repo, root, undefined, { enabled: false });
+  await inbox.add({ title: "One task", goal: "Goal.", executor: "antigravity" });
+  const text = readFileSync(join(root, "inbox.json"), "utf8");
+  assert.ok(!text.includes("\n"), "one line");
+});
+
 test("saves made together all land, and the file holds the last state", async () => {
   const { root, repo } = await setup({});
   const { inbox } = inboxFor(repo, root, undefined, { enabled: false });
