@@ -90,3 +90,38 @@ test("a command from a key that is not the pinned phone's gets no answer and run
   assert.deepEqual(ran, []);
   assert.equal(hub.got.length, 0);
 });
+
+test("the state is saved before a command runs, and the rate limit survives a restart of the Companion", async () => {
+  const phone = await generateHubKeys(true);
+  const { hub, f } = fakeHub("phone1", phone.publicKey);
+  const dir = mkdtempSync(join(tmpdir(), "kesher-remote-"));
+  const file = join(dir, "c.json");
+  const ran: string[] = [];
+  const savedBeforeRun: boolean[] = [];
+  const make = () => new CompanionRemote({ file, defaultUrl: async () => "https://hub.example.workers.dev", fetch: f, now: () => NOW, run: async (n) => {
+    const s = JSON.parse(await readFile(file, "utf8")) as { nonces: Array<[string, number]>; rate?: number[] };
+    savedBeforeRun.push(s.nonces.length > ran.length && (s.rate?.length ?? 0) > ran.length);
+    ran.push(n);
+    return { ok: true, say: { he: "", en: "" } };
+  } });
+  const r = make();
+  await r.pair();
+  await new Promise((res) => setTimeout(res, 50));
+  r.stop();
+  const send = async (id: string) => hub.queue.push((await sealMessage({ from: "phone1", to: "comp1", kind: "companion_cmd" }, makeCompanionCmd("companion-restart", id, NOW), phone.privateKey, hub.companionKey)) as unknown as CompanionEnvelope);
+  for (const id of ["a1", "a2", "a3", "a4", "a5", "a6"]) await send(id);
+  await r.pollOnce();
+  await r.pollOnce();
+  assert.equal(ran.length, 6, "six commands fit in the window");
+  assert.ok(savedBeforeRun.every(Boolean), "the replay memory and the rate count are on disk before each command runs");
+  // The Companion restarts (a new object reads the file): the seventh command is still refused.
+  const again = make();
+  await again.load();
+  hub.got.length = 0;
+  await send("a7");
+  await again.pollOnce();
+  assert.equal(ran.length, 6);
+  const answer = (await openEnvelope(hub.got[0] as never, phone.privateKey, hub.companionKey)) as { ok: boolean; en: string };
+  assert.equal(answer.ok, false);
+  assert.match(answer.en, /Too many commands/);
+});

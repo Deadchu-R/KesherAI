@@ -2230,3 +2230,17 @@ dispatcher's model (`dispatch-ask.ts`) and the scorer's hard rules.
   page 2.0, editors 2.1, control 1.0. Every surface is lazy.
 - Checks: typecheck, lint, packages and web build, the changed tests (docx-io, build-dispatch-engine, inbox-runner
   dispatcher, agent-watch, routes/docx, chat-run-guard, self-work-guard), e2e 79/79.
+
+## 2026-12-06 scan (aea7ee7..75ea248, release 0.6.574)
+Scope: remote control (displays, pull-window, wake, cursor), the Companion's sealed remote channel and the hub's poll,
+the disk fast scan and the elevated helpers (Windows tasks, virtual disks, hard links), the deep-link handler, the Gemini
+batch and research routes, the new connector tools. Details and open items: WORK_LIST "Security & performance scan 06.12".
+- **Fixed (medium): the Companion's replay memory and rate count were saved after a command ran.** A command that ends
+  the Companion ("restart", "update") lost both, so a stuck phone could repeat it past the 6 per 10 minutes. Both are now
+  saved before the command runs and the rate times are kept on disk (`companion-hub.json`, 0600). Test in `remote.test.ts`.
+- **Fixed (low): inbox research titles skipped the privacy scan** when they became Gemini prompts. Same scan as the refill.
+- **Fixed (hardening): Google's rotated refresh token** is stored (atomically, before use, one refresh at a time, never
+  logged); **parts manifest anti-rollback** (`vetManifest`, a floor that only rises).
+- **Open:** the elevated disk helper runs from a user-writable folder (pin it like cpu-temp); phone-started administrator
+  tasks leave a prompt waiting on the PC.
+- Privacy: no email, Windows user name or personal path in the diff or the commit authors.

@@ -1115,3 +1115,16 @@ test("gemini reader: waiting inbox research tasks get a prompt at once, once, an
     await rm(s.root, { recursive: true, force: true });
   }
 });
+
+test("gemini reader: an inbox research task whose title holds private text makes no prompt", async () => {
+  const inbox = [
+    { id: "r-1", title: "Research topic 1", kind: "research", executor: "gemini", status: "waiting" },
+    { id: "r-2", title: "Research topic with SECRET-MARK inside", kind: "research", executor: "gemini", status: "waiting" },
+  ];
+  const s = await setup({}, { inboxResearch: async () => inbox, leaks: (t) => t.includes("SECRET-MARK") });
+  try {
+    assert.deepEqual((await s.reader.promptList()).prompts.map((p) => p.ref), ["inbox:r-1"]);
+  } finally {
+    await rm(s.root, { recursive: true, force: true });
+  }
+});

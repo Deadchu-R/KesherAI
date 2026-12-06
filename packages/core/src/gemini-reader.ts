@@ -2381,6 +2381,8 @@ export class GeminiReader {
       }
       for (const t of needingPrompt(tasks, new Set(linked.keys()))) {
         if (this.askedCount() >= MAX_WAITING_PROMPTS) break;
+        // Same privacy scan as the refill and the outbox: a title with a key or private text makes no prompt (the task stays in the inbox).
+        if (this.leaks(t.title)) continue;
         await this.makePrompt({ topic: t.title, ref: inboxRef(t.id) });
       }
       if (this.d.closeInboxTask) {

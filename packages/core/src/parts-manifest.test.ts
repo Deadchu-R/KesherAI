@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
 import { test } from "node:test";
-import { buildManifest, canonicalManifest, manifestProblem, MAX_PART_BYTES, partMatches, planPartsUpdate, signManifest, verifyManifest } from "./parts-manifest.js";
+import { buildManifest, canonicalManifest, manifestProblem, MAX_PART_BYTES, partMatches, planPartsUpdate, raisedFloor, signManifest, verifyManifest, vetManifest } from "./parts-manifest.js";
 
 /** A throwaway key pair as raw base64 values, the format the CI secret and the app use. */
 function keys() {
@@ -63,4 +63,39 @@ test("planPartsUpdate: only changed parts, old shell, nothing newer", () => {
   assert.equal(planPartsUpdate(m, { version: "0.6.9", shell: "0.6.9", hashes: {} }).action, "installer");
   assert.equal(planPartsUpdate(m, { version: "0.7.1", shell: "0.7.1", hashes: {} }).action, "none");
   assert.equal(planPartsUpdate(m, { version: "0.7.0", shell: "0.7.0", hashes: { core: core!.sha256, ui: ui!.sha256 } }).action, "none");
+});
+
+test("vetManifest: a genuine but older manifest is a rollback; the same or a newer one is not", () => {
+  const { priv, pub } = keys();
+  const old = buildManifest("0.7.0", "0.7.0", files);
+  const cur = buildManifest("0.7.1", "0.7.0", files);
+  const next = buildManifest("0.7.2", "0.7.0", files);
+  const installed = { version: "0.7.1", shell: "0.7.1", hashes: {} };
+  const vet = (m: typeof old, floor?: string) => vetManifest(JSON.stringify(m), signManifest(m, priv), pub, installed, floor);
+  // Older than the installed version: refused as a rollback, whatever its parts are.
+  assert.deepEqual(vet(old), { ok: false, reason: "rollback", version: "0.7.0", floor: "0.7.1" });
+  // The same version is not a rollback; there is just nothing new to plan.
+  const same = vet(cur);
+  assert.ok(same.ok && same.plan.action === "none");
+  // A newer one is planned as before.
+  const newer = vet(next);
+  assert.ok(newer.ok && newer.plan.action === "parts");
+  // A forged or badly signed manifest is "unverified", never a rollback verdict.
+  assert.deepEqual(vetManifest(JSON.stringify(next), signManifest(next, keys().priv), pub, installed), { ok: false, reason: "unverified" });
+});
+
+test("vetManifest: the floor (highest ever accepted) also holds when the installed version went back", () => {
+  const { priv, pub } = keys();
+  const m = buildManifest("0.7.1", "0.7.0", files);
+  // The installer was rolled back to 0.7.0, but 0.7.2 was accepted once: the signed 0.7.1 manifest is refused.
+  const installed = { version: "0.7.0", shell: "0.7.0", hashes: {} };
+  const v = vetManifest(JSON.stringify(m), signManifest(m, priv), pub, installed, "0.7.2");
+  assert.deepEqual(v, { ok: false, reason: "rollback", version: "0.7.1", floor: "0.7.2" });
+  // A lower or malformed floor changes nothing.
+  assert.ok(vetManifest(JSON.stringify(m), signManifest(m, priv), pub, installed, "0.6.0").ok);
+  assert.ok(vetManifest(JSON.stringify(m), signManifest(m, priv), pub, installed, "garbage").ok);
+  assert.equal(raisedFloor(undefined, "0.7.1"), "0.7.1");
+  assert.equal(raisedFloor("0.7.2", "0.7.1"), "0.7.2");
+  assert.equal(raisedFloor("0.7.1", "0.7.2"), "0.7.2");
+  assert.equal(raisedFloor("bad", "0.7.2"), "0.7.2");
 });

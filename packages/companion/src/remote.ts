@@ -42,6 +42,8 @@ export interface RemoteState {
   pins: Record<string, string>;
   /** Command ids already handled, with their expiry (the replay memory). */
   nonces: Array<[string, number]>;
+  /** When the commands counted by the rate limit ran (so a restart of the Companion does not reset the limit). */
+  rate?: number[];
 }
 
 /** What the page and the API show. */
@@ -93,7 +95,7 @@ export class CompanionRemote {
   /** The private key just made, until pairing saves it. */
   private newJwk?: string;
   private nonces = new CompanionNonces();
-  private readonly limit = new CompanionRateLimit();
+  private limit = new CompanionRateLimit();
   private pairing?: RemoteStatus["pairing"];
   private pairTimer?: NodeJS.Timeout;
   private timer?: NodeJS.Timeout;
@@ -119,6 +121,7 @@ export class CompanionRemote {
       if (typeof s.url === "string" && typeof s.keyJwk === "string") {
         this.state = { url: s.url, keyJwk: s.keyJwk, ...(s.deviceId && s.token ? { deviceId: s.deviceId, token: s.token } : {}), pins: s.pins && typeof s.pins === "object" ? s.pins : {}, nonces: Array.isArray(s.nonces) ? s.nonces : [] };
         this.nonces = new CompanionNonces(this.state.nonces);
+        this.limit = new CompanionRateLimit(undefined, undefined, Array.isArray(s.rate) ? s.rate : []);
       }
     } catch {
       /* not linked yet */
@@ -129,6 +132,7 @@ export class CompanionRemote {
   private async save(): Promise<void> {
     if (!this.state) return;
     this.state.nonces = this.nonces.snapshot();
+    this.state.rate = this.limit.snapshot();
     const tmp = `${this.d.file}.tmp`;
     await writeFile(tmp, JSON.stringify(this.state), { mode: 0o600 });
     await chmod(tmp, 0o600).catch(() => undefined);
@@ -322,6 +326,8 @@ export class CompanionRemote {
       const say = refusalSay(refused);
       result = { type: "companion_result", cmdId: cmd.cmdId, ok: false, ...say };
     } else {
+      // Saved BEFORE it runs: "restart" / "update" may end this process, and the replay memory and the rate count must survive that.
+      await this.save();
       const r = await this.d.run(COMPANION_ACTION_COMMAND[cmd.action]).catch((e: Error) => ({ ok: false, say: { he: `נכשל: ${e.message}`, en: `Failed: ${e.message}` } }) as CommandResult);
       result = { type: "companion_result", cmdId: cmd.cmdId, ok: r.ok, he: r.say.he, en: r.say.en };
     }
