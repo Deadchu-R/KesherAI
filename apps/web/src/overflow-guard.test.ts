@@ -10,6 +10,7 @@ import { readFileSync } from "node:fs";
 const read = (rel: string): string => readFileSync(new URL(rel, import.meta.url), "utf8");
 const styles = read("./styles.css");
 const runsCss = read("./runs-page.css");
+const containerCss = read("./container.css");
 const runsTsx = read("./pages/RunsPage.tsx");
 const loadTsx = read("./ModelLoadSettings.tsx");
 
@@ -49,4 +50,18 @@ test("Runs list: rows and attempts can shrink, long names and models are cut, th
 test("Runs list: every user-facing name in a row has dir=auto or dir=ltr", () => {
   assert.match(runsTsx, /<b className="grow" dir="auto">\{r\.title\}<\/b>/);
   assert.equal((runsTsx.match(/className="small[^"]*runs-who" dir="ltr"/g) ?? []).length, 2);
+});
+
+test("chat cards: container queries keep embedded cards inside narrow panes and 390 px screens (container.css)", () => {
+  // The chat column is a query container, and embedded cards can never be wider than it.
+  assert.match(ruleBody(containerCss, ".chat"), /container-type:\s*inline-size/);
+  assert.match(containerCss, /\.chat \.card, \.chat \.item-card[^{]*\{[^}]*max-width:\s*100%/);
+  assert.match(containerCss, /\.chat \.card, \.chat \.item-card[^{]*\{[^}]*overflow:\s*hidden/);
+  // The narrow-container rules and the 390 px viewport fallback both exist.
+  assert.match(containerCss, /@container chat \(max-width: 760px\)/);
+  assert.match(containerCss, /@container chat \(max-width: 430px\)/);
+  assert.match(containerCss, /@media \(max-width: 390px\)/);
+  assert.match(containerCss, /@supports not \(container-type: inline-size\)/);
+  // Buttons in a card's row keep a tap target and wrap instead of clipping.
+  assert.match(containerCss, /min-height:\s*44px/);
 });

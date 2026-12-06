@@ -1,0 +1,50 @@
+/* Container-query rules for embedded chat cards (task r-20261205-215, research gemini-2026-12-02-text-overflow):
+   the chat column is a query container, so its embedded cards (surface item-cards, tool and gate cards, approval and
+   question cards) adapt to the pane they are in — a narrow desktop side pane, the chat's side panel, or a 390 px phone —
+   without horizontal overflow or clipped buttons. Loaded after a11y.css so it can raise the guards. Logical properties only. */
+
+/* The chat column itself is the container: cards in a message answer to its real width, not the viewport's. */
+.chat { container-type: inline-size; container-name: chat; min-width: 0; }
+
+/* Any card embedded in a message can never be wider than its chat column. */
+.chat .card, .chat .item-card, .chat .tool, .chat .approval, .chat .question, .chat .md-img-ask {
+  max-width: 100%;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+/* Narrow chat column (side pane on the desktop, side panel, phone): rows wrap and buttons keep their tap size. */
+@container chat (max-width: 760px) {
+  .chat .card, .chat .item-card, .chat .tool, .chat .approval, .chat .question { padding-inline: 12px; }
+  .chat .item-card, .chat .surface-open-card { flex-wrap: wrap; }
+  .chat .item-card-open, .chat .chip-text { min-height: 44px; display: inline-flex; align-items: center; }
+  .chat .row { flex-wrap: wrap; }
+  .chat .row > * { min-width: 0; }
+  .chat .row > button, .chat .row > .btn { flex: 1 1 auto; min-height: 44px; justify-content: center; }
+  .chat .grow { min-width: min(180px, 100%); }
+  .chat img, .chat video, .chat iframe, .chat table, .chat pre, .chat .code { max-width: 100%; }
+  .chat table { display: block; overflow-x: auto; }
+}
+
+/* Very narrow — a 390 px phone or a pane under ~430 px: no horizontal overflow at all, even from a wide child. */
+@container chat (max-width: 430px) {
+  .chat { padding-inline: 12px; }
+  .chat .card, .chat .item-card, .chat .tool, .chat .approval, .chat .question, .chat .md-img-ask {
+    max-width: 100%;
+    overflow: hidden;
+  }
+  .chat .msg.user { max-width: 100%; }
+  .chat .row > button, .chat .row > .btn { flex: 1 1 100%; }
+}
+
+/* Viewport fallback for browsers without container queries: the same guards keyed to the screen width (390 px phone). */
+@supports not (container-type: inline-size) {
+  @media (max-width: 390px) {
+    .chat .card, .chat .item-card, .chat .tool, .chat .approval, .chat .question, .chat .md-img-ask {
+      max-width: 100%;
+      overflow: hidden;
+    }
+    .chat .item-card, .chat .surface-open-card { flex-wrap: wrap; }
+    .chat .row > button, .chat .row > .btn { flex: 1 1 100%; min-height: 44px; }
+  }
+}
