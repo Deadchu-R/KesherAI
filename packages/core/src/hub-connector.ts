@@ -181,9 +181,18 @@ export class ConnectorDesk {
           const r = hubInboxTask(asReported(t), at);
           return { ok: true, text: `Added to the task inbox as ${t.id}. ${geminiNote(plan.gemini, plan.input.executor)}`, ...(r ? { task: detailOf(r, t) } : {}) };
         }
-        const t = await this.deps.addTask({ title: q.title ?? "", goal: q.goal ?? q.title ?? "", executor: q.executor ?? "auto", ...(q.kind ? { kind: q.kind } : {}) });
+        let t: Awaited<ReturnType<NonNullable<typeof this.deps.addTask>>>;
+        try {
+          t = await this.deps.addTask({ title: q.title ?? "", goal: q.goal ?? q.title ?? "", executor: q.executor ?? "auto", ...(q.kind ? { kind: q.kind } : {}) });
+        } catch (e) {
+          // The design duplicate guard's refusal (a proposal for the screen waits for review) is said as it is.
+          if ((e as { code?: number }).code === 409) return { ok: false, text: (e as Error).message.slice(0, 280) };
+          throw e;
+        }
         const r = hubInboxTask(asReported(t), at);
-        return { ok: true, text: `Added to the task inbox as ${t.id}.`, ...(r ? { task: detailOf(r, t) } : {}) };
+        // A design task for a screen that already has an open one: no new task, the change went into that one's goal.
+        const text = t.existing ? `A design task for this screen is already open: ${t.id}. The change was added to its goal; no new task was made.` : `Added to the task inbox as ${t.id}.`;
+        return { ok: true, text, ...(r ? { task: detailOf(r, t) } : {}) };
       }
       case "research": {
         if (!this.deps.addResearch) return { ok: false, text: "This PC has no research queue." };

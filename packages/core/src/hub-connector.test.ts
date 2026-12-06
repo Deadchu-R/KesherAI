@@ -247,6 +247,26 @@ test("connector desk: kesher_add_code adds one checked code task and says if the
   assert.equal(added.length, 2);
 });
 
+test("connector desk: kesher_add_design for a screen with an open design task names that task; a waiting proposal is said", async () => {
+  let open = false;
+  const { d } = desk({
+    addTask: async (t) => {
+      if (t.title.includes("Runs")) throw Object.assign(new Error("A design proposal for this screen waits for review (p-7, Designs tab), so no new design task was made."), { code: 409 });
+      const was = open;
+      open = true;
+      return { ...sampleTasks()[0]!, id: "r-9", title: t.title, kind: "design" as const, ...(was ? { existing: true as const } : {}) };
+    },
+  });
+  const q = { queryId: "q", op: "add" as const, kind: "design", title: "עיצוב: Health", goal: "Design the screen \"Health\"", executor: "antigravity" };
+  assert.match((await d.answer(q, true)).text!, /^Added to the task inbox as r-9\./);
+  const again = await d.answer(q, true);
+  assert.equal(again.ok, true);
+  assert.match(again.text!, /already open: r-9\. The change was added to its goal; no new task/);
+  const refused = await d.answer({ ...q, title: "עיצוב: Runs" }, true);
+  assert.equal(refused.ok, false);
+  assert.match(refused.text!, /p-7/);
+});
+
 test("connector desk: batch-items lists rows of every kind without briefs; batch-plan counts kinds and never returns the prompt", async () => {
   const mk = (kind: "design" | "research" | "deep" | "code", id: string, o: object = {}) => ({ key: `${kind}:${id}`, kind, id, title: `T ${id}`, category: "2", state: "waiting" as const, chars: 900, ...o });
   const rows = [mk("design", "t1"), mk("research", "12", { state: "sent", category: "0a" }), mk("code", "c1", { held: true })];

@@ -625,6 +625,11 @@ export interface InboxTaskView extends InboxTaskSpec {
   queued?: number;
   /** When it came into the queue (ms; absent on tasks from before the dispatcher: their id's date counts). */
   addedAt?: number;
+  /**
+   * Set by an add that made no new task: a design task for the same screen was already open, so the new change went
+   * into its goal and this is that task (design-auto.ts findOpenDesignTask; added by the add, never stored).
+   */
+  existing?: true;
   /** A waiting task's place in the dispatcher's order (dispatch-order.ts; added by the PC's list, never stored; absent while the dispatcher is off). */
   order?: { rank: number; reason: import("./dispatch-score.js").DispatchText };
   /** A local-model task's board item while it is not ended: open = waits for the local agent, claimed = it works on it. */

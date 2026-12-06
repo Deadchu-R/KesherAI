@@ -987,6 +987,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     addTask: (t) => taskInbox.add(t),
     notify: (title, body) => void notifier.send({ title, body, path: "#/research/designs", tags: ["art"] }).catch(() => undefined),
   });
+  // The design-task duplicate guard: a screen whose proposal waits for review gets no new design task (design-auto.ts).
+  taskInbox.useDesignProposals(async () => (await services.designProposals?.list()) ?? []);
   // "Copy many for Gemini" (gemini-batch.ts): design, research and Gemini code tasks as one batch prompt in copies, and which ones were copied.
   const askedFile = join(paths.root, "gemini-batch-asked.json");
   services.geminiBatches = new GeminiBatches({
