@@ -153,7 +153,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
       use (packages/shared/src/update-helpers.ts; the Companion's byte-equal copy is made by tools/sync-companion-helpers.mjs in its build and checked by updater.test.ts); packages/companion/package.json is in the release version bump (autonomy.ts VERSION_FILES).
     - ✅ (06.12, helper) Built: shared notify-categories.ts, `category` on notes (inbox-runner, Notifier asks/chats, timers,
       study, routines, progress), `notifications.categories` + route tests, PhoneCategories.tsx in Settings and chat surface
-      `notify-categories`. ⬜ board update (in-chat card, PC-only labels), ⬜ budget measure, ⬜ real phone check. Was:
+      `notify-categories`. ⬜ board update (in-chat card, PC-only labels), ✅ budget measured (3.2 KB of 4, surfaces-budget.test.ts), ⬜ real phone check. Was:
     - [M] Phone notification categories (approved board "Phone notifications settings", 06.12; checked: MISSING — today
       Settings › Notifications has only on/off switches per event type (runDone/runFailed/agents/waiting) and Android channels):
       (1) shared `NOTIFY_CATEGORIES` in packages/shared (approvals, tasks to run, start/end of big tasks, finished chats,
@@ -336,7 +336,7 @@ connected from a KesherAI chat — sign in, list tools, run kesher_tasks.
   McpSection.tsx add-by-URL + status, board connectors-oauth.json); ✅ T2–T3 .mcpb / .dxt install (safe-zip.ts: size caps, no `..`/absolute/backslash names, no symlinks; mcpb.ts: manifest
   validation, `${__dirname}`/`${user_config.x}`/platform overrides, settings form with sealed `sensitive` values, server added to the MCP list and
   started with its real command only on connect via `McpManager.setResolver`; routes/extensions.ts; ClaudeExtensions.tsx file pick + drop on
-  Connections; ✅ (6.12) packaged servers (.mcpb and plugin stdio) start lazily: tools from the last start (`mcp-tools-cache.json`, keyed by the settings' hash), the program starts on the first call and stops after 10 min idle (`isLazy`, `armIdle` in mcp.ts; status `asleep`; ⬜ show "asleep" on Connections — web); partly: no signature check; python/binary
+  Connections; ✅ (6.12) packaged servers (.mcpb and plugin stdio) start lazily: tools from the last start (`mcp-tools-cache.json`, keyed by the settings' hash), the program starts on the first call and stops after 10 min idle (`isLazy`, `armIdle` in mcp.ts; status `asleep`; ✅ "asleep" pill on Connections (McpSection.tsx `asleepBadge`)); partly: no signature check; python/binary
   servers need their runtime on the PC); ✅ T4–T9 Claude Code plugin loader (claude-plugin.ts, claude-plugin-store.ts: skills → SkillStore extra roots,
   commands → `/plugin:command` with `$ARGUMENTS`/`$1..` (shared command-args.ts, also for imported commands), agents → `@plugin:name`, hooks
   (plugin-hooks.ts: PreToolUse/PostToolUse/UserPromptSubmit/Stop, JSON on stdin, timeout, only after the user approves the exact commands, model cannot add
