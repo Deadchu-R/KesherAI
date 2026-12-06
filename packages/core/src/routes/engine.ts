@@ -5,7 +5,7 @@ import { advise, parseBench, type CalAdvice, type CalRow } from "../calibrate.js
 import type { FastifyInstance } from "fastify";
 import { existsSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { RECOMMENDED_MODELS, ROUTER_MODEL, PICK_MODELS, mergePickModels, parseCuratedUpdate, recommendPerTask, checkLoadSettings, samplingSummary, suggestModel, type ModelLoadSettings, toolNeed, type ModelTool, type RecommendedModel } from "@kesher/shared";
+import { RECOMMENDED_MODELS, ROUTER_MODEL, PICK_MODELS, PICK_TASKS, mergePickModels, parseCuratedUpdate, planPick, rankForTask, recommendPerTask, type PickTask, checkLoadSettings, samplingSummary, suggestModel, type ModelLoadSettings, toolNeed, type ModelTool, type RecommendedModel } from "@kesher/shared";
 import { detectHardware, detectHardwareCached, estimatePerformance, listHubFiles } from "@kesher/downloads";
 import type { KesherServices } from "../services.js";
 import { enginePlatform, findLlamaRelease, vulkanIcds, waitForDownload, type LoadKind, type LoadReason } from "../llamacpp.js";
@@ -638,14 +638,37 @@ export async function engineRoutes(app: FastifyInstance, s: KesherServices): Pro
    * "Best model per task" for the Models page: the curated picks (shared model-recommend) ranked for this computer's
    * video memory and RAM. Nothing is downloaded or loaded; it only reads the hardware.
    */
-  app.get("/api/models/picks", async () => {
+  /** This computer's memory and the curated list (a newer `curated-models.json` in the data folder replaces or adds models by id; a broken file or row is ignored). */
+  const picksBasis = async () => {
     const hw = await detectHardwareCached();
     const vramGb = Math.max(0, ...hw.gpus.map((g) => g.vramTotal / 1024 ** 3));
     const ramGb = hw.ramTotal / 1024 ** 3;
-    const round = (n: number) => Math.round(n * 10) / 10;
-    // A newer curated list from a research report: `curated-models.json` in the data folder replaces or adds models by id (a broken file or row is ignored).
     const update = parseCuratedUpdate(await readFile(join(s.paths.root, "curated-models.json"), "utf8").then((t) => JSON.parse(t) as unknown, () => []).catch(() => []));
-    return { vramGb: round(vramGb), ramGb: round(ramGb), tasks: recommendPerTask({ vramGb, ramGb }, 3, mergePickModels(PICK_MODELS, update)).map((t) => ({ task: t.task, rows: t.rows.map((r) => ({ id: r.model.id, name: r.model.name, quant: r.model.quant, score: r.score, fitsVram: r.fitsVram, contextTokens: r.contextTokens, needGb: r.needGb, tokensPerSecond: r.tokensPerSecond })) })) };
+    return { vramGb, ramGb, models: mergePickModels(PICK_MODELS, update) };
+  };
+  app.get("/api/models/picks", async () => {
+    const { vramGb, ramGb, models } = await picksBasis();
+    const round = (n: number) => Math.round(n * 10) / 10;
+    return { vramGb: round(vramGb), ramGb: round(ramGb), tasks: recommendPerTask({ vramGb, ramGb }, 3, models).map((t) => ({ task: t.task, rows: t.rows.map((r) => ({ id: r.model.id, name: r.model.name, quant: r.model.quant, score: r.score, fitsVram: r.fitsVram, contextTokens: r.contextTokens, needGb: r.needGb, tokensPerSecond: r.tokensPerSecond, canApply: !!planPick(r, t.task), downloadGb: r.model.weightsGb })) })) };
+  });
+
+  /**
+   * "Use it" on a pick: downloads the pick's file if it is not on this computer, then loads it with the context it
+   * was sized for, the context memory at 8 bits and Flash Attention (saved as the model's own load settings). The
+   * client sends only the pick's id and task; the repo, file and settings are worked out here from the curated list,
+   * so nothing the client sends reaches a URL or a path. Runs in the background; progress is in
+   * GET /api/engines/llamacpp. Body: `{ id, task }`.
+   */
+  app.post<{ Body: { id?: unknown; task?: unknown } }>("/api/models/picks/apply", async (req, reply) => {
+    const { id, task } = req.body ?? {};
+    if (typeof id !== "string" || typeof task !== "string" || !(PICK_TASKS as readonly string[]).includes(task)) return reply.code(400).send({ error: "Choose a model and a job" });
+    const { vramGb, ramGb, models } = await picksBasis();
+    const row = rankForTask(task as PickTask, { vramGb, ramGb }, models).find((r) => r.model.id === id);
+    const plan = row && planPick(row, task as PickTask);
+    if (!plan) return reply.code(404).send({ error: "This model cannot be set up from here yet" });
+    if (engineBusy(s)) return reply.code(409).send({ error: "The engine is busy. Wait for the current step to finish." });
+    void setUp(s, [plan.model], plan.settings).catch((err) => s.engine.fail(err));
+    return reply.code(202).send(s.engine.status());
   });
 
   /**
@@ -752,8 +775,14 @@ let quietFailed = false;
 /** The setup download running now, so "Skip for now" can skip it. */
 let setupJob: { id: string; skipped: boolean } | undefined;
 
-/** Installs the engine, downloads each model if missing (skipping any the user skips), and loads the first one there is. */
-async function setUp(s: KesherServices, models: RecommendedModel[]): Promise<void> {
+/**
+ * Installs the engine, downloads each model if missing (skipping any the user skips), and loads the first one there is.
+ *
+ * @param s - Services.
+ * @param models - The models to set up, in order.
+ * @param settings - Load settings saved for the first model's file before it loads (a tapped pick: its context, 8-bit context memory, Flash Attention).
+ */
+async function setUp(s: KesherServices, models: RecommendedModel[], settings?: ModelLoadSettings): Promise<void> {
   await ensureEngine(s);
   const paths: string[] = [];
   for (const model of models) {
@@ -792,6 +821,10 @@ async function setUp(s: KesherServices, models: RecommendedModel[]): Promise<voi
   if (!paths.length) {
     s.engine.fail(new Error("Setup skipped. You can download a model any time from this page."));
     return;
+  }
+  if (settings && !checkLoadSettings(settings)) {
+    s.config.engines.modelSettings[basename(paths[0]!)] = settings;
+    await s.saveConfig();
   }
   await loadModel(s, paths[0]!, undefined, { kind: "setup" });
 }

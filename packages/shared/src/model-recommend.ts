@@ -8,6 +8,7 @@
  * The qualities are rough 0–100 ratings taken from the report's per-task order (not benchmarks); the speeds are the
  * report's reference speeds for a card with about 936 GB/s of memory bandwidth (RTX 3090) and are only a ranking aid.
  */
+import { isRepoId } from "./pick-source.js";
 
 /** The tasks a pick is made for. */
 export type PickTask = "chat" | "code" | "vision" | "hebrew" | "router";
@@ -33,6 +34,8 @@ export interface PickModel {
   refTps: number;
   /** Quality per task, 0–100; a task missing here means the model is not for it (e.g. no vision). */
   quality: Partial<Record<PickTask, number>>;
+  /** Hugging Face repo of the GGUF files (`owner/name`), when a newer curated list names it; see pick-source.ts. */
+  repo?: string;
 }
 
 /** The curated list (research 1.12). Update it with the research, not with the code around it. */
@@ -161,7 +164,7 @@ export function parseCuratedUpdate(raw: unknown): PickModel[] {
       if (v !== undefined) quality[task] = Math.min(100, v);
     }
     if (!Object.keys(quality).length) continue;
-    out.push({ id: m.id, name: m.name.trim().slice(0, 60), quant: m.quant.trim().slice(0, 20), weightsGb, mmprojGb: num(m.mmprojGb) ?? 0, kvGbPer32k, refTps, quality });
+    out.push({ id: m.id, name: m.name.trim().slice(0, 60), quant: m.quant.trim().slice(0, 20), weightsGb, mmprojGb: num(m.mmprojGb) ?? 0, kvGbPer32k, refTps, quality, ...(isRepoId(m.repo) ? { repo: m.repo } : {}) });
   }
   return out;
 }
