@@ -19,7 +19,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { AgentSession, CODE_TOOLS, modelReviewer, debateTurn, buildSystemPrompt, quoteEvidence, runEvidence, toolOutputSources, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type TeamMember } from "@kesher/agent";
 import { detectHardwareCached } from "@kesher/downloads";
-import { branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, type ThinkingLevel, type AgentEvent, type AgentMessage, type Conversation, type ConversationKind, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark } from "@kesher/shared";
+import { branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, type ThinkingLevel, type AgentEvent, type AgentMessage, type Conversation, type ConversationKind, type ConversationSummary, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark } from "@kesher/shared";
 import { UNITY_TOOL_NAMES } from "./unity-tools.js";
 import { UNREAL_TOOL_NAMES } from "./unreal-tools.js";
 import { fanoutTool } from "./fanout-tool.js";
@@ -994,6 +994,24 @@ export class ConversationManager {
   envFor(id: string): Record<string, string> {
     const c = this.deps.library.summary(id);
     return (c ? this.environmentOf(c)?.env : undefined) ?? {};
+  }
+
+  /**
+   * The session and the saved summary of a conversation, without reading its file when the session is already open
+   * (06.12 loop blockers: every open of a chat, on the PC or over remote, read, unzipped and parsed the whole file, MBs
+   * for a run chat, only to drop its messages and events again). A chat not open yet is opened as by {@link open}.
+   *
+   * @param id - Conversation id.
+   * @returns The session and the conversation without its messages and events, or `undefined`.
+   */
+  async openSummary(id: string): Promise<{ session: AgentSession; summary: ConversationSummary } | undefined> {
+    const live = this.sessions.get(id);
+    const known = this.deps.library.summary(id);
+    if (live && known && !this.opening.has(id)) return { session: live, summary: known };
+    const opened = await this.open(id);
+    if (!opened) return undefined;
+    const { messages: _m, events: _e, ...summary } = opened.conversation;
+    return { session: opened.session, summary };
   }
 
   /**

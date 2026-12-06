@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, readFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -66,7 +66,7 @@ async function until<T>(fn: () => Promise<T | undefined>, ms = 3000): Promise<T>
 process.env.KESHER_CHECKPOINTS_MIN_FREE_GB = "0";
 
 test("chat conversation: create, send, get the reply, list, rename, delete", async () => {
-  const { server } = await setup();
+  const { server, dataDir } = await setup();
   const app = server.app;
   try {
     const noModel = await app.inject({ method: "POST", url: "/api/conversations", payload: { kind: "chat" } });
@@ -88,6 +88,14 @@ test("chat conversation: create, send, get the reply, list, rename, delete", asy
     });
     assert.equal(reply.events.find((e) => e.type === "assistant")?.text, "You said: שלום עולם");
     assert.equal(reply.title, "שלום עולם", "first message titles the conversation");
+    // An open chat answers from memory: its file is not read again (06.12 loop blockers), so even a broken file does not matter.
+    const file = join(dataDir, "library", "conversations", `${created.id}.json`);
+    const kept = await readFile(file);
+    await writeFile(file, "{");
+    const fromMemory = await app.inject({ method: "GET", url: `/api/conversations/${created.id}` });
+    await writeFile(file, kept);
+    assert.equal(fromMemory.statusCode, 200, fromMemory.body);
+    assert.equal((fromMemory.json() as { title: string; events: Array<{ type: string }> }).events.filter((e) => e.type === "assistant").length, 1);
     // The sidebar's preview reads the last messages from disk, without opening the chat.
     const peek = await until(async () => {
       const r = (await app.inject({ method: "GET", url: `/api/conversations/${created.id}/peek` })).json() as { messages?: Array<{ who: string; text: string }> };

@@ -431,9 +431,10 @@ export async function libraryRoutes(app: FastifyInstance, s: KesherServices): Pr
   );
 
   app.get<{ Params: { id: string } }>("/api/conversations/:id", async (req, reply) => {
-    const opened = await s.conversations.open(req.params.id);
+    // An open chat answers from memory (its session and saved summary), with no file read and parse.
+    const opened = await s.conversations.openSummary(req.params.id);
     if (!opened) return reply.code(404).send({ error: "Conversation not found" });
-    const { messages: _m, events: _e, ...summary } = opened.conversation;
+    const { summary } = opened;
     const interrupted = (await s.conversations.interrupted()).find((x) => x.id === req.params.id);
     return { ...summary, session: opened.session.info(), events: opened.session.events, ...(interrupted ? { interruptedAt: interrupted.at } : {}) };
   });
