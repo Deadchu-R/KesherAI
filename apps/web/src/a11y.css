@@ -33,14 +33,16 @@ html, .messages, .page, .chat { scroll-padding-block: 64px 96px; }
 /* Wide screens: a line of chat stays readable (about 70 characters). */
 @media (min-width: 1100px) { .msg-text p, .msg-text li { max-inline-size: 72ch; } }
 
-/* A finger: 16 px text in fields (iOS Safari zooms the page for anything smaller), 44 px targets, no double-tap delay. */
+/* A finger: 16 px text in fields (iOS Safari zooms the page for anything smaller), 44 px targets, no double-tap delay.
+   16 px is unconditional, not only on coarse pointers: a phone UA can report a fine pointer, and a small field still
+   makes iOS zoom on focus. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+select, textarea, .composer textarea { font-size: 16px; }
+button, a, [role="button"], summary, label { touch-action: manipulation; }
 @media (pointer: coarse) {
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
-  select, textarea, .composer textarea { font-size: 16px; }
   button, .btn, .bar-btn, .bar-status, .qm-btn, .project-btn { min-height: 44px; height: 44px; }
   .button { min-height: 44px; }
   .ideas button { min-height: 52px; height: auto; }
-  button, a, [role="button"], summary, label { touch-action: manipulation; }
   /* Small round tools keep their look; the touch area grows to 44 px around them without moving neighbours. */
   .icon-btn, .say-btn, .msg-tool { position: relative; }
   .icon-btn::after, .say-btn::after, .msg-tool::after {

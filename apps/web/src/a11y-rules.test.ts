@@ -38,8 +38,9 @@ test("viewport: covers the notch, resizes with the keyboard, never blocks zoom",
 });
 
 test("phone rules: 16 px fields, 44 px targets and the keyboard inset exist", () => {
+  assert.match(a11y, /textarea[^{]*\{\s*font-size:\s*16px/, "16 px fields are unconditional, so iOS never zooms on focus");
+  assert.match(a11y, /button,\s*a,[^{]*\{\s*touch-action:\s*manipulation/, "no double-tap delay on buttons and links");
   const coarse = a11y.slice(a11y.indexOf("@media (pointer: coarse)"));
-  assert.match(coarse, /textarea[^{]*\{\s*font-size:\s*16px/);
   assert.match(coarse, /min-height:\s*44px/);
   assert.match(coarse, /var\(--kb-inset/);
 });
