@@ -837,6 +837,7 @@ const en = {
   firewallHint: "Phone cannot connect? On Windows, run scripts\\windows\\allow-phone.cmd from the KesherAI folder once: it checks KesherAI is listening and allows it through the firewall on your home network.",
   downloadApk: "Download the APK",
   saved: "Saved",
+  ghostDiffBadge: "Tab to Accept · Esc to Dismiss",
 } as const;
 
 /** A key of the strings table. */
@@ -1670,6 +1671,7 @@ const he: Record<StringKey, string> = {
   firewallHint: "הטלפון לא מצליח להתחבר? ב-Windows הפעל פעם אחת את scripts\\windows\\allow-phone.cmd מתיקיית KesherAI: הוא בודק ש-KesherAI מאזין ומאשר אותו בחומת האש ברשת הביתית.",
   downloadApk: "הורד APK",
   saved: "נשמר",
+  ghostDiffBadge: "Tab להחלה · Esc לביטול",
 };
 
 const tables: Record<Locale, Record<StringKey, string>> = { en, he };
