@@ -2493,10 +2493,27 @@ export class GeminiReader {
     const chats = await this.chatRecords();
     const rule = await this.outputRule();
     const items = Object.values(this.saved.requests)
-      // Not sent, or sent and not answered yet (an answered or scheduled one is not offered).
-      .filter((r) => r.kind === "research" && ["not-sent", "sent"].includes(this.statusOf(r, chats)))
+      // Not sent, or sent and not answered yet. A scheduled one is not offered, unless a batch copy sent it: then Gemini
+      // scheduling it is still "in progress" and it keeps its slot until the report arrives (6.12).
+      .filter((r) => r.kind === "research" && (["not-sent", "sent"].includes(this.statusOf(r, chats)) || (!!r.batchAt && this.statusOf(r, chats) === "scheduled")))
       .map((r) => ({ id: r.id, title: r.title, topic: r.topic, category: categoryOfRequest(r), deep: !!r.deep, ...(r.batchAt ? { sentAt: r.batchAt } : {}), prompt: r.deep ? buildDeepPrompt({ id: r.id, title: r.title, topic: r.topic, context: KESHER_CONTEXT, rule }) : `Research topic: ${r.topic}` }));
     return { items, context: KESHER_CONTEXT, rule };
+  }
+
+  /**
+   * Of some research prompts, those whose answer is in (report saved, marked done) or that no longer exist: a "Copy many for
+   * Gemini" slot they held is free again (gemini-batch.ts).
+   *
+   * @param ids - The prompt numbers.
+   * @returns The ids that are done or gone.
+   */
+  async batchDone(ids: readonly number[]): Promise<number[]> {
+    await this.load();
+    const chats = await this.chatRecords();
+    return ids.filter((id) => {
+      const r = this.saved.requests[String(id)];
+      return !r || r.kind !== "research" || this.statusOf(r, chats) === "done";
+    });
   }
 
   /**

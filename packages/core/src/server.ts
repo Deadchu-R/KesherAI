@@ -988,6 +988,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     research: () => geminiReader.batchSource(),
     markResearch: (ids) => geminiReader.markBatchSent(ids),
     unmarkResearch: (ids) => geminiReader.unmarkBatchSent(ids),
+    researchDone: (ids) => geminiReader.batchDone(ids),
     code: () => taskInbox.chatCodeQueue({ done: [], leaks: () => false }),
     leaks: (text) => findLeaks(text, privacyContext().ctx).some((h) => !(h.kind === "key" && looksFakeKey(text.slice(h.start, h.end)))),
     load: async () => ({ marks: {}, ...(JSON.parse(await readFile(askedFile, "utf8").catch(() => "{}")) as object) }),

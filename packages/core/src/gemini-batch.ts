@@ -6,11 +6,14 @@
  * source on this PC is simply absent. Everything is privacy-scanned with the outbox's scan.
  *
  * ONE state model for every kind: waiting → sent ("in progress at Gemini", since a time) → done (hidden) or returned to
- * waiting; an item whose answer arrives (a proposal, a report, a diff) is no longer offered by its source, so it leaves the
- * list by itself and its mark is dropped. The marks and the owner's limits are one small JSON file; research is also marked
- * sent in the reader (so the Research tab agrees). At most `maxInFlight` items may be in progress at once.
+ * waiting. A sent item holds a slot until its answer is seen (a proposal for the design, the task done for code, the report
+ * saved for research; {@link GeminiBatches} `settled`), the owner marks it done or returns it, or `GEMINI_BATCH.inFlightHours`
+ * pass. Leaving its source is NOT enough (6.12: a research Gemini scheduled, a code queue at today's cap or a source that
+ * failed once used to drop the mark and free the slot while Gemini was still working). The marks and the owner's limits are
+ * one small JSON file; research is also marked sent in the reader (so the Research tab agrees). At most `maxInFlight` items
+ * may be in progress at once.
  */
-import { BATCH_ID, batchKey, buildGeminiBatches, cleanBatchLimits, type GeminiBatchLimits, categoryOf, codeBatchEnding, codeRules, designBatchEnding, designRules, REVISION_CATEGORY, selectBatchRows, batchLabel, type BatchKind, type BatchSelection, type GeminiBatchCopy, type GeminiBatchItem, type GeminiBatchKindText, type GeminiBatchRow, type AgentPromptItem } from "@kesher/shared";
+import { BATCH_ID, batchKey, buildGeminiBatches, cleanBatchLimits, GEMINI_BATCH, GEMINI_BATCH_LIMITS, type GeminiBatchLimits, categoryOf, codeBatchEnding, codeRules, designBatchEnding, designRules, REVISION_CATEGORY, selectBatchRows, batchLabel, type BatchKind, type BatchSelection, type GeminiBatchCopy, type GeminiBatchItem, type GeminiBatchKindText, type GeminiBatchRow, type AgentPromptItem } from "@kesher/shared";
 import { buildDesignQueue, REVISION_PREFIX, type DesignQueueInput } from "./design-queue.js";
 import { submitEnding } from "./research-deep.js";
 
@@ -35,6 +38,8 @@ export interface GeminiBatchDeps {
   markResearch?: (ids: number[]) => Promise<number>;
   /** Puts research prompts back to waiting (clears the sent mark). */
   unmarkResearch?: (ids: number[]) => Promise<number>;
+  /** Of these research prompts, the ones answered (report saved) or gone; absent: a sent research waits for the time limit. */
+  researchDone?: (ids: number[]) => Promise<number[]>;
   /** The Gemini code queue (chat-code.ts); absent or empty: no code here. */
   code?: () => Promise<{ codes: AgentPromptItem[] }>;
   /** True when a text holds something private (the outbox privacy scan). */
@@ -47,10 +52,28 @@ export interface GeminiBatchDeps {
 
 /** What is saved: which items are in progress at Gemini (or done), and the owner's limits. */
 export interface GeminiBatchSaved {
-  /** `<kind>:<id>` → when it was sent (ISO time); `done` hides it from the list until its answer arrives. */
-  marks: Record<string, { at: string; done?: true }>;
+  /** `<kind>:<id>` → when it was sent (ISO time) and its title and category (shown while its source no longer offers it); `done` hides it until its answer arrives. */
+  marks: Record<string, { at: string; done?: true; title?: string; category?: string }>;
   limits?: GeminiBatchLimits;
+  /** 2 once the limits were saved with ten per copy as the default (older files kept the old default of 4). */
+  limitsVersion?: number;
 }
+
+/** The per-copy default before 6.12; a file that still holds it gets the new default (he never chose 4 himself). */
+const OLD_PER_COPY = 4;
+
+/**
+ * The owner's limits from the saved file: the old default per copy (4, from before 6.12) becomes the new one.
+ *
+ * @param st - The saved state.
+ */
+export function savedLimits(st: Pick<GeminiBatchSaved, "limits" | "limitsVersion">): GeminiBatchLimits {
+  const l = cleanBatchLimits(st.limits);
+  return (st.limitsVersion ?? 1) < 2 && l.perCopy === OLD_PER_COPY ? { ...l, perCopy: GEMINI_BATCH_LIMITS.defaults.perCopy } : l;
+}
+
+/** Inbox statuses after which a task's answer is in (or will never come): its slot is free. */
+const FINISHED = new Set(["done", "partial", "failed", "declined", "skipped"]);
 
 /** The actions on items. */
 export type GeminiBatchAction = "sent" | "waiting" | "done";
@@ -92,7 +115,7 @@ export class GeminiBatches {
   constructor(private readonly d: GeminiBatchDeps) {}
 
   /** Every item of every kind, in list order: designs, research, deep research, code. */
-  private async entries(): Promise<{ entries: Entry[]; research: BatchResearchSource | undefined }> {
+  private async entries(): Promise<{ entries: Entry[]; research: BatchResearchSource | undefined; src: Awaited<ReturnType<GeminiBatchDeps["source"]>> }> {
     const src = await this.d.source();
     const out: Entry[] = [];
     const dq = buildDesignQueue({ ...src, limit: GEMINI_BATCH_LIST_MAX });
@@ -102,7 +125,45 @@ export class GeminiBatches {
     for (const deep of [false, true]) for (const r of research?.items ?? []) if (r.deep === deep) out.push({ item: { kind: deep ? "deep" : "research", id: String(r.id), title: r.title, prompt: r.prompt }, category: r.category, ...(r.sentAt ? { sentAt: new Date(r.sentAt).toISOString() } : {}) });
     const cq = await this.d.code?.().catch(() => undefined);
     for (const c of (cq?.codes ?? []).slice(0, GEMINI_BATCH_LIST_MAX)) out.push({ item: { kind: "code", id: c.id, title: c.title, prompt: c.prompt }, category: cat.get(c.id.replace(/-r2$/, "")) ?? "" });
-    return { entries: out, research };
+    return { entries: out, research, src };
+  }
+
+  /**
+   * The marks whose item its source no longer offers, split into those still in flight (shown as "sent", holding a slot)
+   * and those settled (answer seen, task finished or gone, or older than {@link GEMINI_BATCH.inFlightHours}: dropped).
+   *
+   * @param live - The keys the sources offer now.
+   * @param src - The tasks and proposals (to see a design's or a code task's answer).
+   * @param marks - The saved marks.
+   */
+  private async away(live: ReadonlySet<string>, src: Awaited<ReturnType<GeminiBatchDeps["source"]>>, marks: GeminiBatchSaved["marks"]): Promise<{ rows: GeminiBatchRow[]; settled: Set<string> }> {
+    const gone = Object.entries(marks).filter(([k]) => !live.has(k));
+    const settled = new Set<string>();
+    if (!gone.length) return { rows: [], settled };
+    const now = (this.d.now ?? Date.now)();
+    const tasks = new Map(src.tasks.map((t) => [t.id, t.status] as const));
+    const proposals = new Map(src.proposals.map((p) => [p.id, p.state] as const));
+    const answered = new Set(src.proposals.flatMap((p) => (p.taskId ? [p.taskId] : [])));
+    const researchIds = gone.filter(([k]) => /^(?:research|deep):/.test(k)).map(([k]) => Number(k.split(":")[1])).filter(Number.isInteger);
+    // A failing reader answers nothing: the research stays in flight (never freed by an error).
+    const researchDone = new Set(researchIds.length ? await this.d.researchDone?.(researchIds).catch(() => []) ?? [] : []);
+    const rows: GeminiBatchRow[] = [];
+    for (const [key, m] of gone) {
+      const [kind, id = ""] = key.split(":") as [BatchKind, string];
+      let done = now - Date.parse(m.at) > GEMINI_BATCH.inFlightHours * 3600_000;
+      if (kind === "design" && id.startsWith(REVISION_PREFIX)) done ||= proposals.get(id.slice(REVISION_PREFIX.length)) !== "changes";
+      else if (kind === "design") done ||= answered.has(id) || !tasks.has(id) || FINISHED.has(tasks.get(id)!);
+      else if (kind === "code") {
+        const base = id.replace(/-r2$/, "");
+        done ||= !tasks.has(base) || FINISHED.has(tasks.get(base)!);
+      } else done ||= researchDone.has(Number(id));
+      if (done) settled.add(key);
+      // A "done" mark stays hidden (no row, no slot) but is kept until its answer is seen, so a source that failed once
+      // cannot bring the item back as waiting.
+      if (done || m.done) continue;
+      rows.push({ key, kind, id, title: m.title ?? `#${id}`, category: m.category ?? "", state: "sent", sentAt: m.at, chars: 0 });
+    }
+    return { rows, settled };
   }
 
   /** The row of an entry; undefined when the owner marked it done (hidden until its answer arrives). */
@@ -126,7 +187,7 @@ export class GeminiBatches {
 
   /** @returns The owner's limits (the defaults until he changes them). */
   async limits(): Promise<GeminiBatchLimits> {
-    return cleanBatchLimits((await this.d.load()).limits);
+    return savedLimits(await this.d.load());
   }
 
   /**
@@ -137,15 +198,17 @@ export class GeminiBatches {
    */
   async setLimits(patch: unknown): Promise<GeminiBatchLimits> {
     const st = await this.d.load();
-    const limits = cleanBatchLimits(patch, cleanBatchLimits(st.limits));
-    await this.d.save({ ...st, limits });
+    const limits = cleanBatchLimits(patch, savedLimits(st));
+    await this.d.save({ ...st, limits, limitsVersion: 2 });
     return limits;
   }
 
   /** @returns The list: waiting items first, then those in progress at Gemini, with their kind, category, send time and whether they are held back. */
   async list(): Promise<GeminiBatchList> {
-    const [{ entries }, st] = await Promise.all([this.entries(), this.d.load()]);
-    const rows = entries.flatMap((e) => this.rowOf(e, st.marks) ?? []);
+    const [{ entries, src }, st] = await Promise.all([this.entries(), this.d.load()]);
+    // Sent items their source no longer offers still hold their slot until their answer is seen (shown as "sent").
+    const away = await this.away(new Set(entries.map((e) => batchKey(e.item.kind, e.item.id))), src, st.marks);
+    const rows = [...entries.flatMap((e) => this.rowOf(e, st.marks) ?? []), ...away.rows];
     const cats = new Map<string, number>();
     const kinds: Partial<Record<BatchKind, number>> = {};
     for (const r of rows) {
@@ -153,7 +216,7 @@ export class GeminiBatches {
       cats.set(r.category, (cats.get(r.category) ?? 0) + 1);
       kinds[r.kind] = (kinds[r.kind] ?? 0) + 1;
     }
-    return { rows, categories: [...cats].map(([id, count]) => ({ id, count })), kinds, limits: cleanBatchLimits(st.limits), used: rows.filter((r) => r.state === "sent").length };
+    return { rows, categories: [...cats].map(([id, count]) => ({ id, count })), kinds, limits: savedLimits(st), used: rows.filter((r) => r.state === "sent").length };
   }
 
   /**
@@ -165,14 +228,16 @@ export class GeminiBatches {
    * @throws When nothing matches or a kind's rules hold something private.
    */
   async build(sel: BatchSelection, o: { maxChars?: number; maxItems?: number } = {}): Promise<GeminiBatchBuilt> {
-    const [{ entries, research }, st] = await Promise.all([this.entries(), this.d.load()]);
-    const limits = cleanBatchLimits(st.limits);
+    const [{ entries, research, src }, st] = await Promise.all([this.entries(), this.d.load()]);
+    const limits = savedLimits(st);
     const rows = entries.flatMap((e) => this.rowOf(e, st.marks) ?? []).map((r) => ({ ...r, held: false }));
     const picked = new Set(selectBatchRows(rows, sel).map((r) => r.key));
     if (!picked.size) throw new Error("Nothing matches. Add a task, or pick another group or kind.");
-    // Items already in progress cost no slot ("Copy again"); new ones must fit under the owner's cap.
+    // Items already in progress cost no slot ("Copy again"); new ones must fit under the owner's cap. Sent items their
+    // source no longer offers still count (their answer is not in yet).
+    const away = await this.away(new Set(entries.map((e) => batchKey(e.item.kind, e.item.id))), src, st.marks);
     const fresh = [...picked].filter((k) => rows.find((r) => r.key === k)?.state !== "sent").length;
-    const free = Math.max(0, limits.maxInFlight - rows.filter((r) => r.state === "sent").length);
+    const free = Math.max(0, limits.maxInFlight - rows.filter((r) => r.state === "sent").length - away.rows.length);
     if (fresh > free) throw new Error(`Only ${free} of ${limits.maxInFlight} slots at Gemini are free, and ${fresh} were picked. Pick fewer, mark some as done, or raise the limit.`);
     const items = entries.filter((e) => picked.has(batchKey(e.item.kind, e.item.id))).map((e) => e.item);
     const kinds: Partial<Record<BatchKind, GeminiBatchKindText>> = {
@@ -200,17 +265,22 @@ export class GeminiBatches {
    */
   async setState(keys: readonly string[], action: GeminiBatchAction): Promise<number> {
     const good = [...new Set(keys)].filter((k) => /^(?:design|research|deep|code):/.test(k) && BATCH_ID.test(k.split(":")[1] ?? ""));
-    const [{ entries }, st] = await Promise.all([this.entries(), this.d.load()]);
-    const live = new Set(entries.map((e) => batchKey(e.item.kind, e.item.id)));
+    const [{ entries, src }, st] = await Promise.all([this.entries(), this.d.load()]);
+    const byKey = new Map(entries.map((e) => [batchKey(e.item.kind, e.item.id), e] as const));
     const at = new Date((this.d.now ?? Date.now)()).toISOString();
+    // Only settled marks are dropped (answer seen, or too old), so the file never grows and a sent item keeps its slot.
+    const { settled } = await this.away(new Set(byKey.keys()), src, st.marks);
     const marks: GeminiBatchSaved["marks"] = {};
-    for (const [k, v] of Object.entries(st.marks)) if (live.has(k)) marks[k] = v;
-    const mine = good.filter((k) => live.has(k));
+    for (const [k, v] of Object.entries(st.marks)) if (!settled.has(k)) marks[k] = v;
+    // An item is known when its source offers it, or it is still in flight from an earlier copy.
+    const mine = good.filter((k) => byKey.has(k) || k in marks);
     const research = mine.filter((k) => k.startsWith("research:") || k.startsWith("deep:")).map((k) => Number(k.split(":")[1])).filter(Number.isInteger);
     for (const k of mine) {
+      const e = byKey.get(k);
       if (action === "waiting") delete marks[k];
-      else if (action === "done") marks[k] = { at: marks[k]?.at ?? at, done: true };
-      else marks[k] = { at };
+      else if (action === "done") marks[k] = { ...marks[k], at: marks[k]?.at ?? at, done: true };
+      // The title and category go with the mark, so the row still shows if its source stops offering it before the answer.
+      else marks[k] = { at, ...(e ? { title: batchLabel(e.item.title).slice(0, 120), category: e.category } : { ...(marks[k]?.title ? { title: marks[k]!.title } : {}), ...(marks[k]?.category ? { category: marks[k]!.category } : {}) }) };
     }
     if (research.length) {
       if (action === "waiting") await this.d.unmarkResearch?.(research);

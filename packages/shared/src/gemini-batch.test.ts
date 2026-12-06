@@ -45,9 +45,10 @@ test("rules only for the kinds present; a copy of only research has no design ru
 });
 
 test("split by count: copy k of n, each with its kinds' rules once; the order is kept", () => {
-  const items = Array.from({ length: 9 }, (_, i) => item(i % 2 ? "research" : "design", `${i + 1}`));
+  const items = Array.from({ length: 21 }, (_, i) => item(i % 2 ? "research" : "design", `${i + 1}`));
   const r = buildGeminiBatches(items, { kinds: KINDS });
-  assert.deepEqual(r.copies.map((c) => c.ids.length), [4, 4, 1]);
+  assert.deepEqual(r.copies.map((c) => c.ids.length), [10, 10, 1], "ten per copy by default");
+  assert.deepEqual(buildGeminiBatches(items, { kinds: KINDS, maxItems: 50 }).copies.map((c) => c.ids.length), [12, 9], "never more than the range's top");
   assert.deepEqual(r.copies.flatMap((c) => c.ids), items.map((i) => `${i.kind}:${i.id}`));
   r.copies.forEach((c, n) => {
     assert.match(c.text.split("\n")[0]!, new RegExp(`\\(copy ${n + 1} of 3\\)$`));
@@ -95,7 +96,8 @@ test("request: kinds, scope, category, keys and limits are checked", () => {
 });
 
 test("limits: clamped to the range, partial patches keep the rest; slots: items in progress cost none", () => {
-  assert.deepEqual(cleanBatchLimits(undefined), { maxInFlight: 10, perCopy: 4 });
+  assert.deepEqual(cleanBatchLimits(undefined), { maxInFlight: 10, perCopy: 10 });
+  assert.equal(cleanBatchLimits({ perCopy: 99 }).perCopy, 12);
   assert.deepEqual(cleanBatchLimits({ maxInFlight: 500, perCopy: 0 }), { maxInFlight: 100, perCopy: 1 });
   assert.deepEqual(cleanBatchLimits({ maxInFlight: 12.9 }, { maxInFlight: 3, perCopy: 6 }), { maxInFlight: 12, perCopy: 6 });
   assert.deepEqual(cleanBatchLimits({ maxInFlight: "x" }, { maxInFlight: 3, perCopy: 6 }), { maxInFlight: 3, perCopy: 6 });

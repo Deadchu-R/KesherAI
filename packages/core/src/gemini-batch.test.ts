@@ -30,7 +30,7 @@ test("list: designs, research, deep and code in one list with kinds, categories,
   assert.deepEqual(l.rows.map((r) => [r.key, r.category, r.state, !!r.held]), [["design:t2", "0a", "sent", false], ["design:t1", "3", "waiting", true], ["research:12", "10", "waiting", false], ["deep:13", "8", "sent", false], ["code:c1", "2", "waiting", false]]);
   assert.deepEqual(l.kinds, { design: 1, research: 1, code: 1 }, "counts are of the waiting items");
   assert.equal(l.rows[3]!.sentAt, "2026-12-05T17:00:00.000Z", "research keeps the reader's own sent time");
-  assert.deepEqual([l.used, l.limits], [2, { maxInFlight: 10, perCopy: 4 }]);
+  assert.deepEqual([l.used, l.limits], [2, { maxInFlight: 10, perCopy: 10 }], "ten per copy by default");
   assert.equal(l.rows[2]!.title, "Quotas");
 });
 
@@ -54,9 +54,9 @@ test("build: a mixed selection is one prompt with each kind's rules once; waitin
 });
 
 test("build: a long mixed selection is split and every copy carries its kinds' rules once", async () => {
-  const { svc } = make(Array.from({ length: 9 }, (_, i) => task(`t${i + 1}`)), { research, limits: { maxInFlight: 20, perCopy: 4 } });
+  const { svc } = make(Array.from({ length: 9 }, (_, i) => task(`t${i + 1}`)), { research, limits: { maxInFlight: 20, perCopy: 5 } });
   const b = await svc.build({ scope: "all" });
-  assert.equal(b.copies.length, 3);
+  assert.equal(b.copies.length, 2);
   assert.equal(b.matched, 10, "deep:13 is already at Gemini");
   for (const c of b.copies) assert.equal(c.text.split("KesherAI design rules (follow them exactly").length - 1, 1);
 });
@@ -64,7 +64,7 @@ test("build: a long mixed selection is split and every copy carries its kinds' r
 test("state: sent gets the clock and goes to the reader; waiting clears; done hides; stale marks and unknown keys are dropped", async () => {
   const { svc, store } = make([task("t1"), task("t2")], { research, marks: { "design:gone": { at: "old" }, "design:t1": { at: "older" } } });
   assert.equal(await svc.setState(["design:t1", "research:12", "design:nope", "bad id", "code:zz"], "sent"), 2);
-  assert.deepEqual(store.state.marks, { "design:t1": { at: "2026-12-05T18:00:00.000Z" }, "research:12": { at: "2026-12-05T18:00:00.000Z" } });
+  assert.deepEqual(store.state.marks, { "design:t1": { at: "2026-12-05T18:00:00.000Z", title: "Screen t1", category: "future" }, "research:12": { at: "2026-12-05T18:00:00.000Z", title: "Quotas", category: "10" } }, "the mark keeps the row's title and category");
   assert.deepEqual(store.sent, [12]);
   assert.equal(await svc.setState(["research:12"], "waiting"), 1);
   assert.deepEqual(store.back, [12]);
@@ -80,10 +80,57 @@ test("limits: the cap on items at Gemini blocks a build that would pass it; copy
   await assert.rejects(svc.build({ ids: ["design:t2", "design:t3"] }), /Only 1 of 2 slots at Gemini are free, and 2 were picked/);
   assert.equal((await svc.build({ ids: ["design:t2"] })).matched, 1);
   assert.equal((await svc.build({ ids: ["design:t1"] })).matched, 1, "copy again of what is already at Gemini");
-  assert.deepEqual(await svc.setLimits({ maxInFlight: 12 }), { maxInFlight: 12, perCopy: 4 });
+  assert.deepEqual(await svc.setLimits({ maxInFlight: 12 }), { maxInFlight: 12, perCopy: 10 }, "the old default of 4 becomes 10");
   assert.equal((await svc.build({ ids: ["design:t2", "design:t3"] })).matched, 2);
   assert.equal((await svc.setLimits({ perCopy: 2 })).perCopy, 2);
   assert.deepEqual((await svc.build({ ids: ["design:t1", "design:t2", "design:t3"] })).copies.map((c) => c.ids.length), [2, 1], "the per-copy limit is the owner's");
+});
+
+test("ten per copy: one copy of 10 marks all 10 and takes all 10 slots; the next build is refused", async () => {
+  const tasks = Array.from({ length: 12 }, (_, i) => task(`t${i + 1}`));
+  const { svc } = make(tasks);
+  const keys = tasks.slice(0, 10).map((t) => `design:${t.id}`);
+  const b = await svc.build({ ids: keys });
+  assert.deepEqual([b.copies.length, b.copies[0]!.ids.length, b.copies[0]!.total], [1, 10, 1], "ten designs fit one copy");
+  assert.equal(await svc.setState(b.copies[0]!.ids, "sent"), 10);
+  const l = await svc.list();
+  assert.deepEqual([l.used, l.rows.filter((r) => r.state === "waiting").length], [10, 2]);
+  await assert.rejects(svc.build({ scope: "waiting" }), /Only 0 of 10 slots/);
+});
+
+test("in flight until answered: a sent item its source stops offering keeps its slot until its answer is seen", async () => {
+  const at = new Date(NOW - 3600_000).toISOString();
+  const tasks = [task("t1"), { id: "c1", title: "Fix chip", kind: "code", status: "waiting" } as DesignQueueTask];
+  const proposals: Array<{ id: string; title: string; screen: string; kind: "new"; state: string; taskId?: string }> = [];
+  let done: number[] = [];
+  let failing = false;
+  const { svc, store } = make(tasks, {
+    // The research left the source (Gemini scheduled it), the code queue is empty (today's cap), the design task was taken.
+    source: async () => ({ tasks, proposals }),
+    research: async () => (failing ? Promise.reject(new Error("reader down")) : { items: [], context: "c", rule: "r" }),
+    researchDone: async () => (failing ? Promise.reject(new Error("reader down")) : done),
+    marks: { "research:20": { at, title: "Quotas", category: "10" }, "code:c1": { at }, "design:t1": { at }, "design:t9": { at }, "deep:21": { at: new Date(NOW - 49 * 3600_000).toISOString() } },
+  });
+  const l = await svc.list();
+  assert.deepEqual(l.rows.filter((r) => r.state === "sent").map((r) => r.key).sort(), ["code:c1", "design:t1", "research:20"], "t9 is gone and deep:21 is past the time limit");
+  assert.equal(l.used, 3);
+  assert.deepEqual([l.rows.find((r) => r.key === "research:20")!.title, l.rows.find((r) => r.key === "research:20")!.category], ["Quotas", "10"]);
+  failing = true;
+  await svc.setState(["design:t1"], "sent");
+  assert.equal("research:20" in store.state.marks, true, "a failing reader never frees a slot");
+  failing = false;
+  done = [20];
+  proposals.push({ id: "p1", title: "x", screen: "Screen t1", kind: "new", state: "new", taskId: "t1" });
+  tasks[1] = { ...tasks[1]!, status: "done" };
+  await svc.setState([], "sent");
+  assert.deepEqual(Object.keys(store.state.marks), [], "report saved, proposal in, code task done: every slot is free");
+  assert.equal((await svc.list()).used, 0);
+});
+
+test("limits: a per-copy limit the owner saved himself is kept", async () => {
+  const { svc, store } = make([task("t1")], { limits: { maxInFlight: 10, perCopy: 4 } });
+  store.state.limitsVersion = 2;
+  assert.equal((await svc.limits()).perCopy, 4);
 });
 
 test("chat tool: counts per kind as text and the surface kind; not ready is an error", async () => {

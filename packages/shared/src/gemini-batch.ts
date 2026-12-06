@@ -15,12 +15,14 @@ export { BATCH_ID, BATCH_KEY, BATCH_KINDS, batchKey, parseBatchRequest, type Bat
 
 /** Limits of one copy. */
 export const GEMINI_BATCH = {
-  /** The most items in one copy (each answer is a whole page or report, so Gemini's reply must stay within its limit). */
-  maxItems: 4,
-  /** The most characters in one copy (the rules, the briefs and the endings). */
-  maxChars: 26_000,
+  /** The default most items in one copy (Roee, 6.12: ten in one copy, was 4); the owner's `perCopy` setting overrides it. */
+  maxItems: 10,
+  /** The most characters in one copy (the rules, the briefs and the endings): room for ten briefs, so the count, not the size, splits a copy. */
+  maxChars: 60_000,
   /** The shortest a copy may be told to be (below this the rules alone would not fit). */
   minChars: 9_000,
+  /** How long a sent item whose answer cannot be seen any more (it left its source) still holds a slot, unless marked done. */
+  inFlightHours: 48,
 } as const;
 
 /** The connector tools each kind goes back through. */
@@ -35,7 +37,7 @@ export interface GeminiBatchLimits {
 }
 
 /** The defaults and the allowed range of {@link GeminiBatchLimits}. */
-export const GEMINI_BATCH_LIMITS = { defaults: { maxInFlight: 10, perCopy: GEMINI_BATCH.maxItems } as GeminiBatchLimits, maxInFlight: { min: 1, max: 100 }, perCopy: { min: 1, max: 8 } } as const;
+export const GEMINI_BATCH_LIMITS = { defaults: { maxInFlight: 10, perCopy: GEMINI_BATCH.maxItems } as GeminiBatchLimits, maxInFlight: { min: 1, max: 100 }, perCopy: { min: 1, max: 12 } } as const;
 
 /**
  * Checks limits from untrusted input (the settings route): whole numbers inside the range, the rest keeps `base`.
@@ -267,7 +269,7 @@ export interface GeminiBatchResult {
  */
 export function buildGeminiBatches(items: readonly GeminiBatchItem[], o: GeminiBatchOptions): GeminiBatchResult {
   for (const k of KIND_ORDER) if (o.leaks?.(o.kinds[k]?.rules ?? "")) throw new Error("The rules hold something private; nothing was copied.");
-  const maxItems = Math.max(1, Math.min(o.maxItems ?? GEMINI_BATCH.maxItems, 12));
+  const maxItems = Math.max(1, Math.min(o.maxItems ?? GEMINI_BATCH.maxItems, GEMINI_BATCH_LIMITS.perCopy.max));
   const maxChars = Math.max(GEMINI_BATCH.minChars, o.maxChars ?? GEMINI_BATCH.maxChars);
   const held: string[] = [];
   const seen = new Set<string>();
