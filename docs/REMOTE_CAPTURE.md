@@ -97,12 +97,28 @@ long web page), for JPEG, FFmpeg H.264 and native.
 Ship rule: native goes on by default on a platform only when it beats JPEG on CPU and latency in all four runs and
 nothing visual breaks (mixed DPI, a monitor left of the main one, portrait). Until then it stays behind the switch.
 
-### Next steps (tasks)
+### Implementation status
 
-1. [S] Roee: approve napi / napi-derive / napi-build (and, per platform, `windows` crate for DXGI + Media Foundation).
-2. [M] Windows backend: DXGI duplication of the chosen output + Media Foundation H.264 (then NVENC/AMF via their SDK
-   headers), `open(displayId)`, `next()`, `switchDisplay()` with forced IDR, `close()`.
-3. [S] CI: build the addon for win32-x64 into `resources/native/`; the app keeps working when it is missing.
-4. [M] Feed native access units into the live WebSocket (same `frame` + binary messages as the FFmpeg path).
-5. [M] Measure (table above), then decide default per platform; macOS and Linux backends after Windows.
-6. [L] WebRTC transport, only if the WebSocket path is the bottleneck after native capture.
+  The Rust pure crate (`native/remote-capture/`) has the platform-free parts: `pick` (backend choice), `annexb` (NAL splitting), `rate` (adaptive bitrate) and `stats` (timing/bandwidth). The napi-rs binding skeleton (`native/remote-capture/node/`) exports `apiVersion()` and `probe()` but **is not built yet** because napi/napi-derive/napi-build are new dependencies requiring Roee's approval (AGENTS.md).
+
+  **Platform backends needed** (cannot be added without dependency approval):
+  - **Windows**: `windows` crate for DXGI Desktop Duplication (`IDXGIOutputDuplication`) + Media Foundation H.264 encoder, or NVENC/AMF via vendor SDKs.
+  - **macOS**: `objc2` + `ScreenCaptureKit` framework bindings for per-display capture + VideoToolbox H.264 encoder.
+  - **Linux**: `pipewire` crate for screencast portal + VA-API/NVENC encoder.
+
+  Each backend implements: `list_displays()`, `start_capture(display_id)`, `capture_frame()` → BGRA bytes + metadata, `switch_display(display_id)` with forced IDR keyframe, `stop_capture()`.
+
+  ### Next steps (tasks)
+
+  1. **[S] Roee**: approve dependencies in `native/remote-capture/Cargo.toml` and `native/remote-capture/node/Cargo.toml`:
+     - Core: `napi = "2"`, `napi-derive = "2"`, `napi-build = "2"` (build-dep)
+     - Windows: `windows = { version = "0.58", features = ["Win32_Graphics_Dxgi", "Win32_Graphics_Direct3D11", "Win32_System_Com", "Win32_Foundation"] }`
+     - macOS: `objc2 = "0.5"`, `objc2-foundation = "0.2"`
+     - Linux: `pipewire = "0.8"` (optional)
+  2. **[M]** Implement Windows DXGI backend in `native/remote-capture/src/windows.rs`: enumerate outputs via `IDXGIFactory1`, duplicate chosen output, acquire frames as `ID3D11Texture2D`, map to CPU for BGRA.
+  3. **[M]** Implement hardware H.264 encoder wrapper (Media Foundation first, then NVENC/AMF) producing Annex-B NAL units with forced IDR on `switch_display()`.
+  4. **[M]** Wire capture + encode into napi-rs binding: `open(display_id)`, `next()` → `{ data: Uint8Array, keyframe: bool, width, height }`, `switchDisplay(id)`, `close()`.
+  5. **[S]** CI: build addon for win32-x64/win32-arm64/darwin-x64/darwin-arm64/linux-x64 into `resources/native/`; app falls back to JPEG when missing.
+  6. **[M]** Feed native access units into the live WebSocket (same `frame` + binary messages as the FFmpeg path).
+  7. **[M]** Measure (table above on Roee's PC), then decide default per platform; complete macOS and Linux backends after Windows ships.
+  8. **[L]** WebRTC transport, only if the WebSocket path is the bottleneck after native capture.
