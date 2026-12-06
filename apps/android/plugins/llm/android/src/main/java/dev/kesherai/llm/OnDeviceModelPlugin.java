@@ -70,16 +70,40 @@ public class OnDeviceModelPlugin extends Plugin {
         }
     }
 
+    /** Most characters that reach the model: its window is under 4,000 tokens (same as PHONE_MODEL_PROMPT_CHARS in phone-model.ts). */
+    static final int MAX_PROMPT_CHARS = 9000;
+    /** How much of the start (the instruction) is kept when a prompt is cut; the rest of the room goes to the newest end. */
+    private static final int KEEP_HEAD_CHARS = 1500;
+
+    /**
+     * Caps a prompt before it reaches the model, whatever the page sent: the start (the instruction) and the end (the
+     * newest turn) are kept, the middle is cut out. A short prompt is returned as it is.
+     *
+     * @param prompt the text the page sent
+     * @return the prompt, at most {@link #MAX_PROMPT_CHARS} characters, never cutting a character in half
+     */
+    static String capPrompt(String prompt) {
+        if (prompt.length() <= MAX_PROMPT_CHARS) return prompt;
+        int head = KEEP_HEAD_CHARS;
+        if (Character.isHighSurrogate(prompt.charAt(head - 1))) head--;
+        int tail = MAX_PROMPT_CHARS - head - 1;
+        int from = prompt.length() - tail;
+        if (Character.isLowSurrogate(prompt.charAt(from))) from++;
+        return prompt.substring(0, head) + "\n" + prompt.substring(from);
+    }
+
     @PluginMethod
     public void generate(PluginCall call) {
         String prompt = call.getString("prompt", "");
         if (prompt == null || prompt.isEmpty()) { call.reject("Nothing to answer."); return; }
+        prompt = capPrompt(prompt);
+        final String capped = prompt;
         final long started = System.currentTimeMillis();
         final long[] first = { 0 };
         final StringBuilder all = new StringBuilder();
         final int[] chunks = { 0 };
         try {
-            nano().generate(prompt, new GeminiNano.Sink() {
+            nano().generate(capped, new GeminiNano.Sink() {
                 @Override
                 public void token(String text) {
                     if (first[0] == 0) first[0] = System.currentTimeMillis() - started;

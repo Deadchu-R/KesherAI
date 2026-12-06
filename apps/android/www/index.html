@@ -912,7 +912,7 @@
         Updater.install({ url: latest.apkUrl, open: false }).catch(() => sessionStorage.removeItem("kesherai-update-bg"));
       }
     }
-    const saved = launch || localStorage.getItem(KEY);
+    const saved = localStorage.getItem(KEY);
     if (saved) $("url").value = saved;
     // "Switch computer" in the interface comes back here with ?switch=1: show the list, do not reconnect.
     // "Disconnect from this computer" comes back with ?forget=<its address>: drop it from the list.
@@ -935,7 +935,9 @@
     if (whyQ.get("why") === "1" && recent && globalThis.KesherWhy) {
       return globalThis.KesherWhy.explain(recent, { hint: { pc: whyQ.get("pc"), ver: whyQ.get("ver"), seen: whyQ.get("seen") }, onRetry: () => connectComputer(recent) });
     }
-    if (launch) return connect(launch);
+    // The app was opened by a kesherai://connect link (any app can send one): never followed by itself, the confirm
+    // card shows the host first and only "Connect" switches (the same card as a link that arrives while open).
+    if (launch && globalThis.kesherLink) return askToConnect(launch);
     // A computer tab in the side menu: open that saved computer (its addresses in turn).
     // From the Cloud tab when the hub did not answer: straight to the computer through Tailscale.
     if (new URLSearchParams(location.search).get("direct") === "1" && recent) return connectComputer(recent, true);
