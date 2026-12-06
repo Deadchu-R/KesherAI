@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { SHOW_BROWSER_EVENT } from "../open-in-browser";
 import { needingSignIn, type ConnectorLike } from "./connector-sign-in";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -17,20 +18,34 @@ function readDismissed(): Set<string> {
   }
 }
 
+/** The remembered choice: finish the sign-in in KesherAI's own browser instead of the system one. */
+const BUILT_IN_KEY = "kesher.connectorSignIn.builtIn";
+
+function readBuiltIn(): boolean {
+  try {
+    return localStorage.getItem(BUILT_IN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Starts a connector's sign-in from this screen.
  * - On the PC: the consent page opens in the system browser; the PC takes the answer by itself.
- * - On the phone (remote) with `pcBrowser`: the page opens in KesherAI's browser on the PC and the phone shows it
- *   (#/browser) to finish there. The phone never gets the address or a token.
+ * - With `pcBrowser` (the card's toggle on the PC, or always on the phone): the page opens in KesherAI's own browser —
+ *   its pane beside the chat on the PC, or #/browser elsewhere (the phone shows the PC's pane there) to finish there.
+ *   The phone never gets the address or a token.
  *
  * @param id - The connector.
- * @param pcBrowser - From the phone: open the PC's browser.
+ * @param pcBrowser - Open the consent page in KesherAI's own browser instead of the system one.
  */
 export async function signInConnector(id: string, pcBrowser = false): Promise<void> {
   try {
     if (pcBrowser) {
       await api(`/api/mcp/servers/${encodeURIComponent(id)}/sign-in`, { method: "POST", body: { where: "pc-browser" } });
-      location.hash = "#/browser";
+      // On the PC in a chat the pane opens beside it; anywhere else it has its own page.
+      if (!isRemote() && location.hash.startsWith("#/c/")) window.dispatchEvent(new Event(SHOW_BROWSER_EVENT));
+      else location.hash = "#/browser";
       return;
     }
     const { url } = await api<{ url: string }>(`/api/mcp/servers/${encodeURIComponent(id)}/sign-in`, { method: "POST" });
@@ -49,6 +64,7 @@ export async function signInConnector(id: string, pcBrowser = false): Promise<vo
 export function ConnectorSignInCard() {
   const [servers, setServers] = useState<ConnectorLike[]>([]);
   const [dismissed, setDismissed] = useState(readDismissed);
+  const [builtIn, setBuiltIn] = useState(readBuiltIn);
   const remote = isRemote();
   useEffect(() => {
     let alive = true;
@@ -72,6 +88,15 @@ export function ConnectorSignInCard() {
       /* private mode */
     }
   };
+  /** Remembers where the PC finishes the sign-in: the system browser, or KesherAI's own browser. */
+  const pickBuiltIn = (on: boolean) => {
+    setBuiltIn(on);
+    try {
+      localStorage.setItem(BUILT_IN_KEY, on ? "1" : "0");
+    } catch {
+      /* private mode: the choice lasts for this screen */
+    }
+  };
   return (
     <div className="connector-signin-list">
       {waiting.map((s) => (
@@ -85,7 +110,13 @@ export function ConnectorSignInCard() {
             {remote ? (
               <button type="button" className="primary" dir="auto" onClick={() => void signInConnector(s.id, true)}>{L("פתח את הדפדפן של המחשב", "Open the PC's browser")}</button>
             ) : (
-              <button type="button" className="primary" dir="auto" onClick={() => void signInConnector(s.id)}>{L("התחבר", "Sign in")}</button>
+              <>
+                <label className="row small" dir="auto">
+                  <input type="checkbox" checked={builtIn} onChange={(e) => pickBuiltIn(e.target.checked)} />
+                  {L("דרך הדפדפן של KesherAI", "Through KesherAI's browser")}
+                </label>
+                <button type="button" className="primary" dir="auto" onClick={() => void signInConnector(s.id, builtIn)}>{L("התחבר", "Sign in")}</button>
+              </>
             )}
             <button type="button" dir="auto" onClick={() => hide(s.id)}>{L("לא עכשיו", "Not now")}</button>
           </span>
