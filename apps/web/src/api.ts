@@ -7,6 +7,7 @@
  */
 import { getCache } from "./api-cache";
 import { inboxDeltas, isDeltaPath } from "./inbox-delta";
+import { netFailure, netFailureText, shouldRetry } from "./net-errors";
 import type { ChatMessage, ChatStreamEvent, ModelInfo, Asset } from "@kesher/shared";
 
 const TOKEN_KEY = "kesher-token";
@@ -172,11 +173,53 @@ async function send<T>(path: string, init: Omit<RequestInit, "body"> & { body?: 
   }
   // A read that gets no answer (a computer that is very busy) fails after a while instead of leaving the page empty
   // for ever; writes and calls with their own signal are left alone (a long install must not be cut).
-  const signal = init.signal ?? ((init.method ?? "GET") === "GET" && typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(GET_TIMEOUT_MS) : undefined);
-  const res = await fetch(path, { ...init, headers, body, ...(signal ? { signal } : {}) });
+  const method = (init.method ?? "GET").toUpperCase();
+  const timed = () => (method === "GET" && typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(GET_TIMEOUT_MS) : undefined);
+  let res: Response;
+  try {
+    res = await fetchOnce(path, { ...init, headers, body }, init.signal, timed, method);
+  } catch (e) {
+    // The browser's raw text ("signal timed out", "Failed to fetch") becomes a friendly one (net-errors.ts); a stop
+    // the caller asked for keeps its AbortError so the caller can ignore it.
+    rethrowFriendly(e);
+  }
   const json = (await res.json().catch(() => ({}))) as T & { error?: string; code?: string; category?: string };
   if (!res.ok) throw new ApiError(json.error ?? `${res.status} ${res.statusText}`, res.status, json.code, json.category, json as Record<string, unknown>);
   return json;
+}
+
+/** The wait before the one automatic retry of a read that timed out or found no network (ms). */
+export const RETRY_DELAY_MS = 1_500;
+
+/**
+ * One fetch, and for a plain read that timed out or found no network one more try after a short wait (a write is
+ * never sent twice: it may have happened already). A read with its own signal is retried only if that signal is
+ * not stopped.
+ */
+async function fetchOnce(path: string, init: RequestInit, own: AbortSignal | null | undefined, timed: () => AbortSignal | undefined, method: string): Promise<Response> {
+  const go = () => {
+    const signal = own ?? timed();
+    return fetch(path, { ...init, ...(signal ? { signal } : {}) });
+  };
+  try {
+    return await go();
+  } catch (e) {
+    // A caller's own timeout signal stays fired, so only reads without one (or with a live one) are tried again.
+    if (!shouldRetry(netFailure(e), method) || own?.aborted) throw e;
+    await new Promise((r) => setTimeout(r, RETRY_DELAY_MS));
+    return go();
+  }
+}
+
+/**
+ * Throws a network failure of a stream as a friendly {@link ApiError} (a stop the caller asked for stays an AbortError).
+ *
+ * @param e - What `fetch` threw.
+ */
+function rethrowFriendly(e: unknown): never {
+  const kind = netFailure(e);
+  if (!kind || kind === "aborted") throw e;
+  throw new ApiError(netFailureText(kind, isRemote()), 0, kind);
 }
 
 /** An error from the server, with its machine-readable `code` when it sent one (e.g. `no-model`). */
@@ -210,7 +253,7 @@ export async function streamChat(
   const headers: Record<string, string> = { "content-type": "application/json" };
   const tk = token();
   if (tk) headers.authorization = `Bearer ${tk}`;
-  const res = await fetch("/api/chat", { method: "POST", headers, body: JSON.stringify({ modelId, messages }), signal });
+  const res = await fetch("/api/chat", { method: "POST", headers, body: JSON.stringify({ modelId, messages }), signal }).catch(rethrowFriendly);
   if (!res.ok || !res.body) {
     const err = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(err.error ?? `${res.status}`);
@@ -244,7 +287,7 @@ export async function streamPost<T>(path: string, body: unknown, onEvent: (e: T)
   const headers: Record<string, string> = { "content-type": "application/json" };
   const tk = token();
   if (tk) headers.authorization = `Bearer ${tk}`;
-  const res = await fetch(path, { method: "POST", headers, body: JSON.stringify(body), signal });
+  const res = await fetch(path, { method: "POST", headers, body: JSON.stringify(body), signal }).catch(rethrowFriendly);
   if (!res.ok || !res.body) {
     const err = (await res.json().catch(() => ({}))) as { error?: string };
     throw new Error(err.error ?? `${res.status}`);
