@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261206-15 | עיצוב: RemoteWakeNote | [r-20261206-15.md](r-20261206-15.md) |
 | r-20261205-71 | Benchmark Gemma-3-4B-it-Q4_K_M and Qwen2.5-3B-Instruct-Q4_K_M on Snapdragon 8 Elite using llama.cpp Android… | [r-20261205-71.md](r-20261205-71.md) |
 | r-20261205-257 | Benchmark 20-prompt Hebrew + code-switching test suite on Snapdragon 8 Elite (16 GB) recording TTFT, tok/s,… | [r-20261205-257.md](r-20261205-257.md) |
 | r-20261205-83 | Research topic 4: Local GPU VRAM and unified-memory scheduling when running LLMs, image/video generators,… | [r-20261205-83.md](r-20261205-83.md) |
