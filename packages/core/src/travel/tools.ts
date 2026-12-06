@@ -352,7 +352,7 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
           risk: "read",
           spec: {
             name: "stay_search",
-            description: "Search places to stay (hotel, hostel, dorm, apartment; search only, never booking) on Booking.com and Hostelworld. Gives the search links with the dates, guests and filters, and, when KesherAI's private browser is on this computer, the first results page of each read in a fresh private session: cards with price per night and total, rating, distance and cancellation, ranked cheapest first or closest to `near`. The user sees the cards; this is separate from flights. Ask the user what they will do there (near which place, how much) before searching when it is not clear.",
+            description: "Search places to stay (hotel, hostel, dorm, apartment; search only, never booking) on Booking.com and Hostelworld (read), with search links to Airbnb, Agoda and Hotels.com too. Gives the search links with the dates, guests and filters, and, when KesherAI's private browser is on this computer, the first results page of each read in a fresh private session: cards with price per night and total, rating, distance and cancellation, ranked cheapest first or closest to `near`. The user sees the cards; this is separate from flights. Ask the user what they will do there (near which place, how much) before searching when it is not clear.",
             inputSchema: {
               type: "object",
               properties: {

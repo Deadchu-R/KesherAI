@@ -6,7 +6,7 @@ import { durationParts, filterTours, mapsUrl, parseToursData, toursFromResult, t
 const stay = (id: string, p: Partial<StayCardData> = {}): StayCardData => ({ id, site: "booking", name: id, kind: "hotel", room: "unknown", url: "https://www.booking.com/hotel/it/a.html", ...p });
 const data = {
   query: { city: "Rome", near: "Colosseum", checkin: "2026-12-10", checkout: "2026-12-15", nights: 5, guests: 2, type: "any" },
-  links: [{ site: "booking", url: "https://www.booking.com/searchresults.html?ss=Rome" }, { site: "booking", url: "https://evil.example/x" }],
+  links: [{ site: "booking", url: "https://www.booking.com/searchresults.html?ss=Rome" }, { site: "booking", url: "https://evil.example/x" }, { site: "airbnb", url: "https://www.airbnb.com/s/Rome/homes" }, { site: "agoda", url: "https://www.booking.com/x" }],
   stays: [stay("a", { perNight: 118, rating: 8.9, distanceM: 350, freeCancel: true }), stay("b", { site: "hostelworld", url: "https://www.hostelworld.com/hostels/Rome/B/1", perNight: 29, room: "dorm", rating: 8.1, distanceM: 3200, freeCancel: false }), stay("evil", { url: "https://evil.example/hotel/x.html" }), stay("c", { perNight: 52, rating: 9.2, distanceM: 1400 })],
   picks: { near: 0, cheap: 1, balanced: 99 },
   read: true,
@@ -18,7 +18,7 @@ const data = {
 test("parseStaysData: only cards and links on the right site, picks inside the list, second currency checked", () => {
   const d = parseStaysData(JSON.parse(JSON.stringify(data)))!;
   assert.deepEqual(d.stays.map((s) => s.id), ["a", "b", "c"]);
-  assert.equal(d.links.length, 1);
+  assert.deepEqual(d.links.map((l) => l.site), ["booking", "airbnb"]);
   assert.deepEqual(d.picks, { near: 0, cheap: 1 });
   assert.equal(d.second?.currency, "ILS");
   assert.equal(parseStaysData({ query: { city: "R" } }), undefined);

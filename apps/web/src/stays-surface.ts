@@ -11,6 +11,9 @@ import type { ResultExtra } from "./surfaces";
 /** The sites a stay comes from. */
 export type StaySite = "booking" | "hostelworld";
 
+/** The sites a search links to: the read ones and the link-only ones (stays.ts `StayLinkSite`). */
+export type StayLinkSite = StaySite | "airbnb" | "agoda" | "hotels";
+
 /** One stay (stays.ts `StayCard`); prices in USD. */
 export interface StayCardData {
   id: string;
@@ -31,7 +34,7 @@ export interface StayCardData {
 /** What the surface shows (stays.ts `StaysResult`). */
 export interface StaysData {
   query: { city: string; area?: string; near?: string; checkin: string; checkout: string; nights: number; guests: number; type: string; maxPrice?: number };
-  links: Array<{ site: StaySite; url: string }>;
+  links: Array<{ site: StayLinkSite; url: string }>;
   stays: StayCardData[];
   picks: { near?: number; cheap?: number; balanced?: number };
   read: boolean;
@@ -48,11 +51,11 @@ const num = (v: unknown): v is number => typeof v === "number" && Number.isFinit
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 /** The hosts each site's pages may be on: an address from anywhere else never opens. */
-const HOSTS: Record<StaySite, string> = { booking: "booking.com", hostelworld: "hostelworld.com" };
+const HOSTS: Record<StayLinkSite, string> = { booking: "booking.com", hostelworld: "hostelworld.com", airbnb: "airbnb.com", agoda: "agoda.com", hotels: "hotels.com" };
 
 /** @returns The address when it is an https page of that site (or a sub-domain of it), else undefined. */
-export function safeSiteUrl(url: unknown, site: StaySite | "getyourguide" | "viator"): string | undefined {
-  const host = site === "booking" || site === "hostelworld" ? HOSTS[site] : `${site}.com`;
+export function safeSiteUrl(url: unknown, site: StayLinkSite | "getyourguide" | "viator"): string | undefined {
+  const host = Object.hasOwn(HOSTS, site) ? HOSTS[site as StayLinkSite] : `${site}.com`;
   try {
     const u = new URL(String(url));
     return u.protocol === "https:" && !u.username && !u.password && (u.hostname === host || u.hostname.endsWith(`.${host}`)) ? u.href : undefined;
@@ -77,7 +80,8 @@ export function parseStaysData(raw: unknown): StaysData | undefined {
     ? raw.stays.filter((c): c is StayCardData => isObj(c) && typeof c.id === "string" && site(c.site) && typeof c.name === "string" && !!safeSiteUrl(c.url, c.site as StaySite))
         .map((c) => ({ ...c, kind: c.kind === "hostel" || c.kind === "apartment" ? c.kind : "hotel", room: c.room === "dorm" || c.room === "private" ? c.room : "unknown" }) as StayCardData)
     : [];
-  const links = Array.isArray(raw.links) ? raw.links.filter((l): l is { site: StaySite; url: string } => isObj(l) && site(l.site) && !!safeSiteUrl(l.url, l.site as StaySite)) : [];
+  const linkSite = (s: unknown): s is StayLinkSite => site(s) || s === "airbnb" || s === "agoda" || s === "hotels";
+  const links = Array.isArray(raw.links) ? raw.links.filter((l): l is { site: StayLinkSite; url: string } => isObj(l) && linkSite(l.site) && !!safeSiteUrl(l.url, l.site as StayLinkSite)) : [];
   const p = isObj(raw.picks) ? raw.picks : {};
   const idx = (v: unknown) => (num(v) && Number.isInteger(v) && v >= 0 && v < stays.length ? v : undefined);
   const s = raw.second;

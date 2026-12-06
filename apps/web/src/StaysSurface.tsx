@@ -15,7 +15,7 @@ import "./travel-sites.css";
  * the buttons open the site's page, in a private tab of KesherAI's browser on the computer, plainly on the phone.
  */
 
-const SITE_NAME = { booking: "Booking", hostelworld: "Hostelworld" } as const;
+const SITE_NAME = { booking: "Booking", hostelworld: "Hostelworld", airbnb: "Airbnb", agoda: "Agoda", hotels: "Hotels.com" } as const;
 
 /** "☆ Save", loaded on first use so this surface stays one lazy chunk (the Travel page shares the button). */
 const SaveStay = lazy(() => import("./SaveButton").then((m) => ({ default: m.SaveStay })));

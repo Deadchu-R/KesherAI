@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { EcbRates } from "./flights.js";
 import { distanceIn, moneyIn, onSite, pageLinks, ratingIn, toNumber, type PageRead, type PrivateReader } from "./site-read.js";
-import { cleanStaySearch, currentPrice, extractStays, rankStays, StaySearchService, stayLinks, stayUrl, type StayCard } from "./stays.js";
+import { cleanStaySearch, currentPrice, extractStays, isReadSite, moreStayLinks, rankStays, StaySearchService, stayLinks, stayUrl, type StayCard } from "./stays.js";
 import { cleanTourSearch, durationIn, extractTours, rankTours, starsIn, TourSearchService, tourLinks, tourUrl } from "./tours.js";
 import { staysSearchText, toursSearchText, travelTools } from "./tools.js";
 import type { HttpFetch } from "./types.js";
@@ -66,11 +66,33 @@ test("stayLinks: every parameter reaches Booking and Hostelworld; hotels get no 
   assert.equal(hu.searchParams.get("to"), "2026-12-15");
   assert.equal(hu.searchParams.get("guests"), "2");
   const hotel = stayLinks({ ...q, near: undefined, type: "hotel" });
-  assert.equal(hotel.length, 1);
+  assert.deepEqual(hotel.map((l) => l.site), ["booking", "agoda", "hotels"]);
   assert.equal(new URL(hotel[0]!.url).searchParams.get("order"), "price");
   assert.equal(new URL(hotel[0]!.url).searchParams.get("nflt"), "ht_id=204");
   assert.equal(new URL(stayLinks({ ...q, type: "hostel" })[0]!.url).searchParams.get("nflt"), "ht_id=203");
   assert.equal(new URL(stayLinks({ ...q, type: "apartment" })[0]!.url).searchParams.get("nflt"), "ht_id=201");
+});
+
+test("stayLinks: Airbnb, Agoda and Hotels.com links carry the place, dates and guests, by type of stay", () => {
+  const sites = (type: "hotel" | "hostel" | "apartment" | "any") => stayLinks({ ...q, type }).map((l) => l.site);
+  assert.deepEqual(sites("any"), ["booking", "hostelworld", "airbnb", "agoda", "hotels"]);
+  assert.deepEqual(sites("hostel"), ["booking", "hostelworld"]);
+  assert.deepEqual(sites("apartment"), ["booking", "airbnb", "agoda"]);
+  const [a, g, h] = moreStayLinks({ ...q, type: "any", maxPrice: 90 }).map((l) => new URL(l.url));
+  assert.equal(a!.hostname, "www.airbnb.com");
+  assert.match(a!.pathname, /^\/s\/.+\/homes$/);
+  assert.equal(a!.searchParams.get("checkin"), q.checkin);
+  assert.equal(a!.searchParams.get("adults"), "2");
+  assert.equal(a!.searchParams.get("price_max"), "90");
+  assert.equal(new URL(moreStayLinks({ ...q, type: "apartment" })[0]!.url).searchParams.get("room_types[]"), "Entire home/apt");
+  assert.equal(g!.hostname, "www.agoda.com");
+  assert.equal(g!.searchParams.get("checkOut"), q.checkout);
+  assert.equal(g!.searchParams.get("los"), String(q.nights));
+  assert.equal(h!.hostname, "www.hotels.com");
+  assert.equal(h!.searchParams.get("startDate"), q.checkin);
+  assert.equal(h!.searchParams.get("adults"), "2");
+  assert.equal(isReadSite("booking"), true);
+  assert.equal(isReadSite("airbnb"), false);
 });
 
 test("site-read parsers: numbers, money, rating, distance, links, hosts", () => {
@@ -163,9 +185,9 @@ test("StaySearchService: reads each site once, ranks, caches for 10 minutes; lin
   const logs: string[] = [];
   const svc = new StaySearchService({ reader: () => r.read, rates: rates(), now: () => t, log: (h, ok, n) => logs.push(`${h} ${ok} ${n}`) });
   const res = await svc.search(q);
-  assert.equal(r.reads.length, 2);
+  assert.equal(r.reads.length, 2, "only Booking and Hostelworld are read; Airbnb, Agoda and Hotels.com are links");
   assert.equal(res.read, true);
-  assert.equal(res.links.length, 2);
+  assert.equal(res.links.length, 5);
   assert.equal(res.stays[0]!.distanceM, 350, "ranked by distance from the named place");
   assert.equal(res.stays.length, 4);
   assert.match(logs[0]!, /www\.booking\.com true 3 stays/);
@@ -178,11 +200,11 @@ test("StaySearchService: reads each site once, ranks, caches for 10 minutes; lin
   const none = await new StaySearchService({ rates: rates(), now: () => NOW }).search(q);
   assert.equal(none.read, false);
   assert.equal(none.readNote, "no-browser");
-  assert.equal(none.links.length, 2);
+  assert.equal(none.links.length, 5);
   assert.deepEqual(none.stays, []);
   const blocked = await new StaySearchService({ reader: () => reader({}).read, rates: rates(), now: () => NOW }).search(q);
   assert.equal(blocked.readNote, "blocked");
-  assert.equal(blocked.links.length, 2);
+  assert.equal(blocked.links.length, 5);
   const boom = await new StaySearchService({ reader: () => async () => { throw new Error("tab crashed"); }, rates: rates(), now: () => NOW }).search(q);
   assert.equal(boom.readNote, "error");
 });

@@ -40,9 +40,12 @@ export interface StaySearchQuery {
 /** The sites a stay card comes from. */
 export type StaySite = "booking" | "hostelworld";
 
+/** The sites a search links to: the read ones and the link-only ones (Airbnb, Agoda, Hotels.com). */
+export type StayLinkSite = StaySite | "airbnb" | "agoda" | "hotels";
+
 /** The public search page of one site. */
 export interface StayLink {
-  site: StaySite;
+  site: StayLinkSite;
   url: string;
 }
 
@@ -162,8 +165,40 @@ export function stayLinks(q: StaySearchQuery): StayLink[] {
     const h = new URLSearchParams({ q: [q.area, q.city].filter(Boolean).join(", "), type: "city", from: q.checkin, to: q.checkout, guests: String(q.guests), currency: "USD" });
     links.push({ site: "hostelworld", url: `https://www.hostelworld.com/s?${h}` });
   }
-  return links;
+  return [...links, ...moreStayLinks(q)];
 }
+
+/**
+ * The search pages of the sites KesherAI only links to (not read: their pages are built by script and change often):
+ * Airbnb (apartments and any), Agoda (hotels, apartments, any) and Hotels.com (hotels and any). Each carries the place,
+ * the dates and the guests, in dollars, cheapest first where the site takes an order, with the price limit where it
+ * takes one. Opened in the private browser like the others.
+ *
+ * @param q - The query.
+ * @returns The links for the query's type of stay.
+ */
+export function moreStayLinks(q: StaySearchQuery): StayLink[] {
+  const where = [q.area, q.city].filter(Boolean).join(", ");
+  const out: StayLink[] = [];
+  if (q.type === "apartment" || q.type === "any") {
+    const a = new URLSearchParams({ checkin: q.checkin, checkout: q.checkout, adults: String(q.guests), currency: "USD" });
+    if (q.maxPrice) a.set("price_max", String(q.maxPrice));
+    if (q.type === "apartment") a.append("room_types[]", "Entire home/apt");
+    out.push({ site: "airbnb", url: `https://www.airbnb.com/s/${encodeURIComponent(where)}/homes?${a}` });
+  }
+  if (q.type !== "hostel") {
+    const g = new URLSearchParams({ textToSearch: where, checkIn: q.checkin, checkOut: q.checkout, los: String(q.nights), adults: String(q.guests), rooms: "1", currencyCode: "USD", sort: "priceLowToHigh" });
+    out.push({ site: "agoda", url: `https://www.agoda.com/search?${g}` });
+  }
+  if (q.type === "hotel" || q.type === "any") {
+    const h = new URLSearchParams({ destination: where, startDate: q.checkin, endDate: q.checkout, adults: String(q.guests), rooms: "1", sort: "PRICE_LOW_TO_HIGH" });
+    out.push({ site: "hotels", url: `https://www.hotels.com/Hotel-Search?${h}` });
+  }
+  return out;
+}
+
+/** Whether KesherAI reads this site's results page (Booking, Hostelworld) or only links to it. */
+export const isReadSite = (site: StayLinkSite): site is StaySite => site === "booking" || site === "hostelworld";
 
 /** What an item link of each site looks like (a stay's own page, not a list or a help page). */
 const ITEM: Record<StaySite, RegExp> = {
@@ -345,6 +380,7 @@ export class StaySearchService {
     if (reader) {
       for (const l of links) {
         if (signal?.aborted) break;
+        if (!isReadSite(l.site)) continue;
         let cards = this.cache.get(l.url);
         if (!cards) {
           const host = new URL(l.url).hostname;
