@@ -24,7 +24,11 @@
 .runs-who, .runs-branch, .runs-last { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .runs-who, .runs-branch { text-align: start; }
 .runs-item { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.runs-attempts-toggle { align-self: flex-start; min-height: 44px; padding: 0 8px; }
+.runs-attempts-toggle { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 8px; }
+.runs-chevron { flex: none; transition: transform .15s; }
+[dir="rtl"] .runs-chevron { transform: scaleX(-1); }
+.runs-attempts-toggle[aria-expanded="true"] .runs-chevron { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .runs-chevron { transition: none; } }
 .runs-attempts { display: flex; flex-direction: column; gap: 4px; margin-inline-start: 14px; min-width: 0; }
 .runs-attempt { min-height: 44px; padding: 6px 10px; }
 .runs-attempt .runs-row-top { align-items: center; }

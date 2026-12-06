@@ -155,11 +155,13 @@ export function RunsPage({ id }: { id?: string }) {
                         </button>
                         {!!g.attempts.length && (
                           <>
-                            <button type="button" className="ghost small runs-attempts-toggle" aria-expanded={shown} onClick={() => toggle(r.id)}>
-                              {shown ? "▾" : "▸"} {L(`${g.attempts.length} ניסיונות קודמים`, `${g.attempts.length} earlier ${g.attempts.length === 1 ? "attempt" : "attempts"}`)}
+                            <button type="button" className="ghost small runs-attempts-toggle" aria-expanded={shown} aria-controls={`runs-att-${r.id}`} onClick={() => toggle(r.id)}>
+                              {/* A line chevron that points to the reading side (▸ pointed backwards in Hebrew) and turns down when open. */}
+                              <svg className="runs-chevron" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                              {L(`${g.attempts.length} ניסיונות קודמים`, `${g.attempts.length} earlier ${g.attempts.length === 1 ? "attempt" : "attempts"}`)}
                             </button>
                             {shown && (
-                              <div className="runs-attempts" role="group" aria-label={L("ניסיונות קודמים", "Earlier attempts")}>
+                              <div id={`runs-att-${r.id}`} className="runs-attempts" role="group" aria-label={L("ניסיונות קודמים", "Earlier attempts")}>
                                 {g.attempts.map((a) => (
                                   <button key={a.id} type="button" className={`runs-row runs-attempt${a.id === picked ? " on" : ""}`} aria-pressed={a.id === picked} onClick={() => open(a.id)}>
                                     <span className="runs-row-top">
