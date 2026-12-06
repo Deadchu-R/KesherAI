@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { designKeyCounts, dupCards, dupKeys, proposalDupKey, resolveDuplicates, type DupResolveFields } from "./design-tab.js";
 import { designBucket, designTabCount, PROPOSAL_STATE_WORDS, publishedLine, designTaskGoal, isDesignTask, nextProposalState, proposalOpenLabel, defaultProposalViewport, proposalPreviewScale, stepZoom, PREVIEW_ZOOM } from "./design-tab.js";
 
 test("the classifier marks board and mockup tasks as design, not code tasks", () => {
@@ -81,4 +82,47 @@ test("folder: published to folder counts as published, can still be marked publi
   assert.deepEqual(nextProposalState("folder", "publish"), { state: "published" });
   assert.ok("error" in nextProposalState("folder", "approve"));
   assert.deepEqual(PROPOSAL_STATE_WORDS.folder.slice(0, 2), ["פורסם לתיקייה", "Published to folder"]);
+});
+
+const dp = (id: string, over: Partial<DupResolveFields> = {}): DupResolveFields => ({ id, group: `g-${id}`, title: "KesherAI-D#r-1 Usage", screen: "Usage", taskId: "r-1", state: "new", receivedAt: `2026-12-04T0${id}:00:00Z`, ...over });
+
+test("duplicate key: screen and task, case and spacing ignored; title fallback without a task; a redo shares its original's key", () => {
+  assert.equal(proposalDupKey({ screen: "Health Page", title: "a", taskId: "r-10" }), proposalDupKey({ screen: "healthpage", title: "b", taskId: "r-10" }));
+  assert.notEqual(proposalDupKey({ screen: "Usage", title: "a", taskId: "r-10" }), proposalDupKey({ screen: "Usage", title: "a", taskId: "r-11" }));
+  assert.equal(proposalDupKey({ screen: "Usage", title: "KesherAI-D#x-1 Usage page" }), proposalDupKey({ screen: "usage", title: "usage page" }));
+  assert.notEqual(proposalDupKey({ screen: "Usage", title: "Usage page" }), proposalDupKey({ screen: "Usage", title: "Usage chart" }));
+  const keys = dupKeys([dp("1"), dp("2", { taskId: "rev-1" }), dp("3", { taskId: "rev-2" }), dp("4", { taskId: "rev-9" })]);
+  assert.equal(keys.get("2"), keys.get("1"));
+  assert.equal(keys.get("3"), keys.get("1"));
+  assert.notEqual(keys.get("4"), keys.get("1"));
+});
+
+test("resolveDuplicates: the newest group stands, the newest approved one wins, and a second pass changes nothing", () => {
+  const list = [dp("1", { state: "accepted" }), dp("2", { state: "published" }), dp("3"), dp("4"), dp("5", { group: "g-4", receivedAt: "2026-12-04T04:00:00Z" })];
+  const ch = resolveDuplicates(list);
+  const sup = ch.filter((c) => c.supersede).map((c) => c.id).sort();
+  assert.deepEqual(sup, ["1", "3"]);
+  assert.deepEqual(ch.filter((c) => c.updateOf).map((c) => [c.id, c.updateOf]).sort(), [["4", "2"], ["5", "2"]]);
+  const after = list.map((p) => {
+    const c = ch.find((x) => x.id === p.id);
+    return c?.supersede ? { ...p, state: "superseded" as const } : c?.updateOf ? { ...p, updateOf: c.updateOf } : p;
+  });
+  assert.deepEqual(resolveDuplicates(after), []);
+  // "Keep both" pages are never superseded.
+  assert.deepEqual(resolveDuplicates([dp("1", { state: "accepted", keep: true }), dp("2", { state: "accepted" })]), []);
+});
+
+test("dupCards and counters: one card per key with its arrivals, older ones folded; counts by key", () => {
+  const list = [dp("1", { state: "superseded" }), dp("2", { state: "accepted" }), dp("3", { updateOf: "2" }), dp("4", { group: "g-3" }), dp("5", { screen: "Other", taskId: "r-2" })];
+  const cards = dupCards(list);
+  assert.equal(cards.length, 2);
+  const usage = cards.find((c) => c.current.some((p) => p.id === "3"))!;
+  assert.deepEqual(usage.current.map((p) => p.id).sort(), ["3", "4"]);
+  assert.deepEqual(usage.standing.map((p) => p.id), ["2"]);
+  assert.deepEqual(usage.older.map((p) => p.id), ["1"]);
+  assert.equal(usage.arrivals, 3);
+  assert.deepEqual(designKeyCounts(list), { waiting: 2, publish: 1, published: 0 });
+  assert.equal(designTabCount([], list), 2);
+  assert.ok("error" in nextProposalState("superseded", "approve"));
+  assert.equal(designBucket("superseded"), "ended");
 });

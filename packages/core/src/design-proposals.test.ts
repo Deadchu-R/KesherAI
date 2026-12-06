@@ -161,7 +161,8 @@ test("published: marked with time, doc and version; idempotent; boards leave the
     const [c] = await r.store.add(sub({ title: "Other", html: "<main>c</main>" }));
     await r.store.idle();
     await r.store.decide(a!, "accepted");
-    await r.store.decide(b!, "accepted");
+    // Both variants of one design: the second approval needs the "keep both" choice (never a silent double approval).
+    await r.store.decide(b!, "accepted", { approved: "keep" });
     await assert.rejects(r.store.markPublished(c!), (e: Error & { statusCode?: number }) => e.statusCode === 409);
     await assert.rejects(r.store.decide(a!, "published" as never), /mark published/);
 
@@ -208,7 +209,8 @@ test("routes: mark one published, the publish flow needs a version, the list sho
     const [a, b] = await r.store.add(sub({ variants: [{ label: "B", html: "<div>b</div>" }] }));
     await r.store.idle();
     await r.store.decide(a!, "accepted");
-    await r.store.decide(b!, "accepted");
+    // Both variants of one design: the second approval needs the "keep both" choice (never a silent double approval).
+    await r.store.decide(b!, "accepted", { approved: "keep" });
     const one = await app.inject({ method: "POST", url: `/api/design-proposals/${a}/published`, payload: { version: "v-9" } });
     assert.equal(one.statusCode, 200);
     assert.equal(one.json().state, "published");

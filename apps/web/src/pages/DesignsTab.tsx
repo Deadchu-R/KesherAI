@@ -7,13 +7,13 @@
  * Every button is a direct API call (routes/design-proposals.ts), never a chat message; the same page is in the chat.
  */
 import { useEffect, useRef, useState } from "react";
-import { DESIGN_INDEX_URL, defaultProposalViewport, designBucket, EXECUTOR_NAMES, manualDesignPrompt, nextProposalState, PROPOSAL_VIEWPORT_WIDTH, proposalOpenLabel, proposalPreviewScale, PREVIEW_ZOOM, stepZoom, type ProposalViewport, type DesignProposalAction, type InboxTaskView } from "@kesher/shared";
+import { DESIGN_INDEX_URL, defaultProposalViewport, designBucket, dupCards, EXECUTOR_NAMES, type DesignBucket, manualDesignPrompt, nextProposalState, PROPOSAL_VIEWPORT_WIDTH, proposalOpenLabel, proposalPreviewScale, PREVIEW_ZOOM, stepZoom, type ProposalViewport, type DesignProposalAction, type InboxTaskView } from "@kesher/shared";
 import { api, withToken } from "../api";
 import { getLocale } from "../i18n";
 import { clipboardWrite } from "../clipboard";
 import { toast } from "../library";
 import { FolderLine, PublishAllBox, PublishFolderButton, PublishFolderPanel } from "./DesignPublishFolder";
-import { markProposalPublished, ProposalStateChip, PublishedLine, SandboxPreview, type Proposal } from "./GeminiDesigns";
+import { ApprovedChoiceBox, ArrivalsChip, decideProposal, markProposalPublished, OlderVersions, ProposalStateChip, PublishedLine, SandboxPreview, UpdateOfBox, type Proposal } from "./GeminiDesigns";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -111,13 +111,28 @@ function ProposalSheet({ p, onClose }: { p: Proposal; onClose: () => void }) {
 }
 
 /** One proposal: a thumbnail (phone width), its screen, and the buttons its state allows. */
-function ProposalRow({ p, reload }: { p: Proposal; reload: () => void }) {
+function ProposalRow({ p, reload, all = [], older = [], arrivals = 1 }: { p: Proposal; reload: () => void; all?: readonly Proposal[]; older?: readonly Proposal[]; arrivals?: number }) {
   const [note, setNote] = useState(p.note ?? "");
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** Accepting while an approved design of the same screen exists: "replace" (default) or "keep both". */
+  const [choosing, setChoosing] = useState(false);
   /** The proposal's preview in a sheet (works at 390 px, in remote and in the chat: it is a plain overlay). */
   const [view, setView] = useState(false);
   const bucket = designBucket(p.state);
+  const approve = async (approved: "replace" | "keep") => {
+    setBusy(true);
+    try {
+      await decideProposal(p.id, { state: "accepted", approved });
+      toast(approved === "replace" ? L("אושר: מחליף את העיצוב הקודם", "Approved: replaces the earlier design") : L("אושר: שני העיצובים נשמרו", "Approved: both designs kept"));
+      setChoosing(false);
+      reload();
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   const go = async (action: DesignProposalAction) => {
     const next = nextProposalState(p.state, action, note);
     if ("error" in next) {
@@ -132,7 +147,10 @@ function ProposalRow({ p, reload }: { p: Proposal; reload: () => void }) {
         reload();
         return;
       }
-      await api(`/api/design-proposals/${encodeURIComponent(p.id)}/decide`, { method: "POST", body: { state: next.state, note: action === "return" ? note : "" } });
+      if ((await decideProposal(p.id, { state: next.state, note: action === "return" ? note : "" })) === "choose") {
+        setChoosing(true);
+        return;
+      }
       toast(action === "approve" ? L("אושר: ממתין לפרסום", "Approved: waiting to publish") : L("נשמר", "Saved"));
       setAsking(false);
       reload();
@@ -155,6 +173,7 @@ function ProposalRow({ p, reload }: { p: Proposal; reload: () => void }) {
         <div className="stack grow dtab-main">
           <div className="row wrap dtab-head">
             <button type="button" className="link dtab-title grow" onClick={() => setView(true)} dir="auto">{p.title}</button>
+            <ArrivalsChip n={arrivals} />
             <ProposalStateChip state={p.state} />
           </div>
           <span className="small muted" dir="auto">{L("מסך", "Screen")}: {p.screen} · {p.kind === "change" ? L("שינוי", "Change") : L("חדש", "New")}{p.variant ? ` · ${p.variant}` : ""}</span>
@@ -164,6 +183,7 @@ function ProposalRow({ p, reload }: { p: Proposal; reload: () => void }) {
           <FolderLine p={p} />
         </div>
       </div>
+      <UpdateOfBox p={p} all={all} />
       {view && <ProposalSheet p={p} onClose={() => setView(false)} />}
       {asking && <textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={L("מה לשנות?", "What should change?")} aria-label={L("הערה", "Note")} />}
       <div className="row wrap">
@@ -184,8 +204,18 @@ function ProposalRow({ p, reload }: { p: Proposal; reload: () => void }) {
           </>
         )}
       </div>
+      {choosing && <ApprovedChoiceBox busy={busy} onPick={(c) => void approve(c)} onCancel={() => setChoosing(false)} />}
+      <OlderVersions older={older} />
     </div>
   );
+}
+
+/** One row of a section: the proposal, its duplicate key, and (on the card's lead row) the folded older arrivals and their count. */
+interface DupRow {
+  p: Proposal;
+  key: string;
+  older: readonly Proposal[];
+  arrivals: number;
 }
 
 /** How many published proposals the tab shows before "show all". */
@@ -237,12 +267,20 @@ function DesignPromptCard() {
  */
 export function DesignsTab({ tasks, proposals, reload }: { tasks: readonly InboxTaskView[]; proposals: readonly Proposal[]; reload: () => void }) {
   const mine = tasks.filter((t) => t.kind === "design" && !["done", "declined", "skipped"].includes(t.status));
-  const waiting = proposals.filter((p) => designBucket(p.state) === "waiting");
-  const publish = proposals.filter((p) => designBucket(p.state) === "publish");
+  // One card per design (screen and task, shared `dupCards`): the newest arrival to decide on, the older ones folded.
+  const cards = dupCards(proposals);
+  const section = (b: DesignBucket): DupRow[] => cards.flatMap((c) => [...c.current, ...c.standing].filter((p) => p.state !== "superseded" && designBucket(p.state) === b).map((p, i) => {
+    const lead = i === 0 && c.current.includes(p);
+    return { p, key: c.key, older: lead ? c.older : [], arrivals: lead ? c.arrivals : 1 };
+  }));
+  const keysOf = (rows: readonly DupRow[]) => new Set(rows.map((r) => r.key)).size;
+  const waiting = section("waiting");
+  const publish = section("publish");
   // Newest publish first; the list is long-lived, so it shows the latest few until "show all".
-  const published = proposals.filter((p) => designBucket(p.state) === "published").sort((a, b) => (b.published?.at ?? b.folder?.at ?? "").localeCompare(a.published?.at ?? a.folder?.at ?? ""));
+  const published = section("published").sort((a, b) => (b.p.published?.at ?? b.p.folder?.at ?? "").localeCompare(a.p.published?.at ?? a.p.folder?.at ?? ""));
   const [allPublished, setAllPublished] = useState(false);
   const shownPublished = allPublished ? published : published.slice(0, PUBLISHED_SHOWN);
+  const row = (r: DupRow) => <ProposalRow key={r.p.id} p={r.p} reload={reload} all={proposals} older={r.older} arrivals={r.arrivals} />;
   return (
     <div className="stack dtab">
       <div className="row wrap">
@@ -253,17 +291,17 @@ export function DesignsTab({ tasks, proposals, reload }: { tasks: readonly Inbox
       <h2>{L("משימות עיצוב", "Design tasks")} ({mine.length})</h2>
       {!mine.length && <p className="muted small">{L("אין משימות עיצוב פתוחות. ＋ משימה › עיצוב.", "No open design tasks. ＋ Task › Design.")}</p>}
       {mine.map((t) => <TaskRow key={t.id} t={t} />)}
-      <h2>{L("הצעות שהגיעו", "Proposals that arrived")} ({waiting.length})</h2>
+      <h2>{L("הצעות שהגיעו", "Proposals that arrived")} ({keysOf(waiting)})</h2>
       {!waiting.length && <p className="muted small">{L("אין הצעות שממתינות להחלטה.", "No proposals waiting for a decision.")}</p>}
-      {waiting.map((p) => <ProposalRow key={p.id} p={p} reload={reload} />)}
-      <h2>{L("ממתינים לפרסום", "Waiting to publish")} ({publish.length})</h2>
+      {waiting.map(row)}
+      <h2>{L("ממתינים לפרסום", "Waiting to publish")} ({keysOf(publish)})</h2>
       <p className="small muted">{L("נכנסים לעדכון מסמך העיצוב של 21:00 ושל כ-10:00.", "They go into the 21:00 and ~10:00 design-doc updates.")}</p>
-      <PublishAllBox approved={publish.length} reload={reload} />
-      {publish.map((p) => <ProposalRow key={p.id} p={p} reload={reload} />)}
-      <PublishFolderPanel approved={publish.length} reload={reload} withBatch={false} />
-      <h2>{L("פורסמו", "Published")} ({published.length})</h2>
+      <PublishAllBox approved={keysOf(publish)} reload={reload} />
+      {publish.map(row)}
+      <PublishFolderPanel approved={keysOf(publish)} reload={reload} withBatch={false} />
+      <h2>{L("פורסמו", "Published")} ({keysOf(published)})</h2>
       {!published.length && <p className="muted small">{L("עוד לא פורסם אף עיצוב מאושר.", "No approved design has been published yet.")}</p>}
-      {shownPublished.map((p) => <ProposalRow key={p.id} p={p} reload={reload} />)}
+      {shownPublished.map(row)}
       {published.length > PUBLISHED_SHOWN && (
         <button type="button" className="ghost dtab-more" aria-expanded={allPublished} onClick={() => setAllPublished((v) => !v)}>
           {allPublished ? L("הצג פחות", "Show fewer") : L(`הצג הכול (${published.length})`, `Show all (${published.length})`)}

@@ -1,0 +1,13 @@
+/* Duplicate designs (GeminiDesigns.tsx, DesignsTab.tsx): the "×3" chip, "update of an approved design" (old vs new),
+   the replace / keep-both choice and the folded older versions. Nothing escapes its box at 390 px. */
+.ddup-count { flex: none; font-variant-numeric: tabular-nums; }
+.ddup-update, .ddup-choice, .ddup-older { min-width: 0; overflow-wrap: anywhere; }
+.ddup-update { border-inline-start: 3px solid var(--accent); padding-inline-start: 8px; }
+.ddup-pair { gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+.ddup-fig { margin: 0; gap: 4px; align-items: center; min-width: 0; }
+.ddup-choice { border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 8px; }
+.ddup-choice button { min-height: 44px; }
+.ddup-older summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.ddup-old { gap: 8px; align-items: center; min-width: 0; }
+.ddup-old .dtab-thumb { width: 48px; height: 75px; }
+.ddup-old-main { min-width: 0; overflow-wrap: anywhere; }

@@ -29,9 +29,10 @@ export function isDesignTask(t: { title?: string; goal?: string; allowedPaths?: 
 
 /**
  * A design proposal's state: `folder` = written to the publish folder for Claude to read (`folder` on the proposal); `closed` = put away without a decision on the design; `published` = an accepted design whose
- * boards went into the design doc (the time, doc and version are on the proposal's `published`).
+ * boards went into the design doc (the time, doc and version are on the proposal's `published`); `superseded` = a newer
+ * proposal for the same screen and task arrived (or was approved instead): kept for the old-vs-new view, never deleted.
  */
-export type DesignProposalState = "new" | "accepted" | "rejected" | "changes" | "closed" | "published" | "folder";
+export type DesignProposalState = "new" | "accepted" | "rejected" | "changes" | "closed" | "published" | "folder" | "superseded";
 
 /** Where and when an accepted proposal was written to the publish folder (state `folder`: "published to folder"). */
 export interface DesignFolderRecord {
@@ -65,6 +66,7 @@ export type DesignProposalAction = "approve" | "return" | "close" | "reopen" | "
  * @returns The next state, or an error text (Hebrew) when the action is not allowed.
  */
 export function nextProposalState(from: DesignProposalState, action: DesignProposalAction, note = ""): { state: DesignProposalState } | { error: string } {
+  if (from === "superseded") return { error: "זו גרסה ישנה: החליטו על החדשה." };
   if (action === "publish") return from === "accepted" || from === "published" || from === "folder" ? { state: "published" } : { error: "אפשר לסמן כפורסם רק עיצוב מאושר." };
   if (action === "reopen") return from === "closed" || from === "rejected" ? { state: "new" } : { error: "אפשר לפתוח מחדש רק עיצוב סגור או נדחה." };
   if (action === "return") return note.trim() ? { state: "changes" } : { error: "כתבו מה לשנות." };
@@ -95,6 +97,7 @@ export const PROPOSAL_STATE_WORDS: Record<DesignProposalState, [he: string, en: 
   closed: ["סגור", "Closed", ""],
   published: ["פורסם", "Published", "good"],
   folder: ["פורסם לתיקייה", "Published to folder", "good"],
+  superseded: ["גרסה ישנה", "Older version", ""],
 };
 
 /**
@@ -117,9 +120,170 @@ export function publishedLine(p: DesignPublished, he: boolean, when: (iso: strin
  * @param tasks - The inbox tasks (kind and status).
  * @param proposals - The proposals (state).
  */
-export function designTabCount(tasks: ReadonlyArray<{ kind?: string; status: string }>, proposals: ReadonlyArray<{ state: DesignProposalState }>): number {
+export function designTabCount(tasks: ReadonlyArray<{ kind?: string; status: string }>, proposals: ReadonlyArray<{ state: DesignProposalState } & Partial<DupKeyFields>>): number {
   const ended = ["done", "partial", "failed", "declined", "skipped"];
-  return tasks.filter((t) => t.kind === "design" && !ended.includes(t.status)).length + proposals.filter((p) => designBucket(p.state) === "waiting").length;
+  return tasks.filter((t) => t.kind === "design" && !ended.includes(t.status)).length + designKeyCounts(proposals).waiting;
+}
+
+/** The proposal fields the duplicate key reads (design-proposals.ts `DesignProposal`). */
+export interface DupKeyFields {
+  id: string;
+  /** Pages sent in one call (a design and its variants) share a group. */
+  group: string;
+  title: string;
+  screen: string;
+  /** The design task it answers, or `rev-<proposal>` for a redo of a proposal sent back with a note. */
+  taskId?: string;
+}
+
+/** States of an approved design (approved, in the design doc, or written to the publish folder). */
+export function isApprovedState(state: DesignProposalState): boolean {
+  return state === "accepted" || state === "published" || state === "folder";
+}
+
+/** Text for a key: letters and digits only, lower case (so "HealthPage", "Health page" and "health-page" match). */
+function keyText(s: string): string {
+  return s.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+const TITLE_ID = /^\W*KesherAI-D#[\w-]{1,64}\s*[:\-–—]?\s*/i;
+
+/**
+ * A proposal's own duplicate key: the same screen for the same task is the same design, whenever it arrives and however
+ * many variants it has. Without a task id: the screen and the title (without its `KesherAI-D#<id>` prefix). The arrival
+ * time, the group and the variant are not part of it (a group's variants share the key).
+ *
+ * @param p - The proposal's screen, title and task id.
+ * @returns The key (`t:<task>|s:<screen>` or `s:<screen>|n:<title>`). A redo (`rev-…` task id) gets its own key here;
+ *   {@link dupKeys} gives it the key of the proposal it redoes.
+ */
+export function proposalDupKey(p: Pick<DupKeyFields, "screen" | "title" | "taskId">): string {
+  const screen = keyText(p.screen);
+  const task = p.taskId?.trim();
+  return task ? `t:${task}|s:${screen}` : `s:${screen}|n:${keyText(p.title.replace(TITLE_ID, ""))}`;
+}
+
+/**
+ * Every proposal's duplicate key. A redo of a proposal sent back with a note (`rev-<proposal>`) shares the key of the
+ * proposal it redoes (followed through redo chains); when that one is gone it keeps its own key.
+ *
+ * @param list - The proposals.
+ * @returns The key of each proposal by id.
+ */
+export function dupKeys(list: ReadonlyArray<Pick<DupKeyFields, "id" | "screen" | "title" | "taskId">>): Map<string, string> {
+  const byId = new Map(list.map((p) => [p.id, p] as const));
+  const out = new Map<string, string>();
+  const keyOf = (p: Pick<DupKeyFields, "id" | "screen" | "title" | "taskId">, seen: Set<string>): string => {
+    const done = out.get(p.id);
+    if (done) return done;
+    const orig = p.taskId?.startsWith("rev-") ? byId.get(p.taskId.slice(4)) : undefined;
+    seen.add(p.id);
+    const k = orig && !seen.has(orig.id) ? keyOf(orig, seen) : proposalDupKey(p);
+    out.set(p.id, k);
+    return k;
+  };
+  for (const p of list) keyOf(p, new Set());
+  return out;
+}
+
+/** What {@link resolveDuplicates} changes on one proposal. */
+export interface DupChange {
+  id: string;
+  /** Set to `superseded` (the state it had goes into `was`). */
+  supersede?: { by: string; was: DesignProposalState };
+  /** The approved proposal this newer one would replace (an "update of an approved design"); null clears it. */
+  updateOf?: string | null;
+}
+
+/** The proposal fields {@link resolveDuplicates} reads. */
+export type DupResolveFields = DupKeyFields & { state: DesignProposalState; receivedAt: string; updateOf?: string; keep?: boolean };
+
+/**
+ * The duplicate rules, for the one-time pass over old proposals and for each new arrival (idempotent: a second run on
+ * its own result changes nothing). Per key, the newest group (its pages: the design and its variants) is the one to
+ * decide on. The newest group that holds an approved page keeps its approved pages (the newest approved design wins);
+ * when that group is older than the newest one, the newest group's undecided pages point to it as an update of the
+ * approved design. Every other page is superseded, except those kept with "keep both" (`keep`).
+ *
+ * @param list - The proposals (any order).
+ * @returns The changes to save (empty when nothing changes).
+ */
+export function resolveDuplicates(list: readonly DupResolveFields[]): DupChange[] {
+  const keys = dupKeys(list);
+  const byKey = new Map<string, DupResolveFields[]>();
+  for (const p of list) byKey.set(keys.get(p.id)!, [...(byKey.get(keys.get(p.id)!) ?? []), p]);
+  const changes: DupChange[] = [];
+  for (const group of byKey.values()) {
+    // A group's time is its newest page's (the pages of one call arrive together).
+    const groupAt = new Map<string, string>();
+    for (const p of group) if ((groupAt.get(p.group) ?? "") < p.receivedAt) groupAt.set(p.group, p.receivedAt);
+    const order = [...groupAt.keys()].sort((a, b) => groupAt.get(b)!.localeCompare(groupAt.get(a)!) || b.localeCompare(a));
+    const head = order[0]!;
+    const approvedGroup = order.find((g) => group.some((p) => p.group === g && isApprovedState(p.state)));
+    const approved = approvedGroup ? group.filter((p) => p.group === approvedGroup && isApprovedState(p.state)).sort((a, b) => b.receivedAt.localeCompare(a.receivedAt) || a.id.localeCompare(b.id))[0] : undefined;
+    const headPages = group.filter((p) => p.group === head && p.state !== "superseded");
+    const by = headPages.find((p) => isApprovedState(p.state))?.id ?? [...headPages].sort((a, b) => a.id.localeCompare(b.id))[0]?.id ?? approved?.id ?? "";
+    for (const p of group) {
+      if (p.state === "superseded" || p.group === head || p.keep) continue;
+      if (p.group === approvedGroup && isApprovedState(p.state)) continue;
+      changes.push({ id: p.id, supersede: { by, was: p.state } });
+    }
+    for (const p of headPages) {
+      const want = approved && approvedGroup !== head && (p.state === "new" || p.state === "changes") ? approved.id : undefined;
+      if ((p.updateOf ?? undefined) !== want) changes.push({ id: p.id, updateOf: want ?? null });
+    }
+  }
+  return changes;
+}
+
+/** One card of the Designs tab: the pages to decide on and the older arrivals of the same key, folded. */
+export interface DupCard<P> {
+  key: string;
+  /** The newest group's pages that are not superseded (the design and its variants). */
+  current: P[];
+  /** Older pages of the key that still stand (an approved design a newer one would update, or one kept with "keep both"). */
+  standing: P[];
+  /** The superseded pages of the key, newest first (folded on the card). */
+  older: P[];
+  /** How many times this design arrived (its groups): the "×3" chip. */
+  arrivals: number;
+}
+
+/**
+ * The tab's cards: one per duplicate key, the newest design first.
+ *
+ * @param list - The proposals.
+ * @returns The cards; a key whose pages are all superseded shows its newest group as current.
+ */
+export function dupCards<P extends DupKeyFields & { state: DesignProposalState; receivedAt: string }>(list: readonly P[]): Array<DupCard<P>> {
+  const keys = dupKeys(list);
+  const newest = (a: P, b: P) => b.receivedAt.localeCompare(a.receivedAt) || a.id.localeCompare(b.id);
+  const byKey = new Map<string, P[]>();
+  for (const p of [...list].sort(newest)) byKey.set(keys.get(p.id)!, [...(byKey.get(keys.get(p.id)!) ?? []), p]);
+  return [...byKey.entries()].map(([key, pages]) => {
+    const head = (pages.find((p) => p.state !== "superseded") ?? pages[0]!).group;
+    const live = pages.some((p) => p.group === head && p.state !== "superseded");
+    const current = pages.filter((p) => p.group === head && (!live || p.state !== "superseded"));
+    const rest = pages.filter((p) => !current.includes(p));
+    return { key, current, standing: rest.filter((p) => p.state !== "superseded"), older: rest.filter((p) => p.state === "superseded"), arrivals: new Set(pages.map((p) => p.group)).size };
+  });
+}
+
+/**
+ * The tab's counters, by key (a design that arrived three times counts once): waiting for a decision, approved and
+ * waiting to publish, published. Superseded proposals are not counted.
+ *
+ * @param list - The proposals (without the key fields each proposal counts on its own).
+ */
+export function designKeyCounts(list: ReadonlyArray<{ state: DesignProposalState } & Partial<DupKeyFields>>): { waiting: number; publish: number; published: number } {
+  const full = list.every((p) => p.id && p.screen !== undefined && p.title !== undefined);
+  const keys = full ? dupKeys(list as ReadonlyArray<DupKeyFields>) : undefined;
+  const sets = { waiting: new Set<string>(), publish: new Set<string>(), published: new Set<string>() };
+  list.forEach((p, i) => {
+    const b = designBucket(p.state);
+    if (b !== "ended") sets[b].add(keys?.get(p.id!) ?? `#${i}`);
+  });
+  return { waiting: sets.waiting.size, publish: sets.publish.size, published: sets.published.size };
 }
 
 /**

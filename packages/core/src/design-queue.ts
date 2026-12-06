@@ -51,6 +51,9 @@ export interface DesignQueueInput {
 /** The prefix of a revision item's id (a proposal sent back with a note). */
 export const REVISION_PREFIX = "rev-";
 
+/** Proposal states that hold their task back from the queue (a duplicate design of it would only be superseded). */
+const BLOCKING = new Set(["new", "accepted", "published", "folder", "changes"]);
+
 /** Task statuses a Gemini agent may take (a running or finished task is somebody else's). */
 const OFFERABLE = new Set(["waiting", "queued", "deferred-quota"]);
 
@@ -67,7 +70,15 @@ function screenOf(t: DesignQueueTask): string {
  */
 export function buildDesignQueue(input: DesignQueueInput): { designs: AgentPromptItem[]; ending: string } {
   const done = new Set(input.done ?? []);
-  const blocked = new Set(input.proposals.filter((p) => p.taskId && (p.state === "new" || p.state === "accepted")).map((p) => p.taskId!));
+  // A task is not offered again while it has a live design: waiting, approved, published, or sent back (its redo is offered
+  // as `rev-…`). Superseded (older) proposals never block and are never redone; a rejected or closed one frees the task.
+  // A redo (`rev-<proposal>`) blocks the task of the proposal it redoes.
+  const byId = new Map(input.proposals.map((p) => [p.id, p] as const));
+  const rootTask = (taskId: string, hops = 0): string => {
+    const orig = taskId.startsWith(REVISION_PREFIX) ? byId.get(taskId.slice(REVISION_PREFIX.length)) : undefined;
+    return orig?.taskId && hops < 20 ? rootTask(orig.taskId, hops + 1) : taskId;
+  };
+  const blocked = new Set(input.proposals.filter((p) => p.taskId && BLOCKING.has(p.state)).map((p) => rootTask(p.taskId!)));
   const boardFor = (screen: string) => (input.boards ? { boardUrl: boardImageFor(input.boards, screen, "desktop"), boardPhoneUrl: boardImageFor(input.boards, screen, "phone") } : {});
   const make = (id: string, job: Parameters<typeof designTaskPrompt>[0], screen: string): AgentPromptItem | undefined => {
     if (done.has(id)) return undefined;

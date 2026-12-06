@@ -15,7 +15,11 @@ type Id = { Params: { id: string } };
  * @param store - The design proposals.
  */
 export async function designProposalRoutes(app: FastifyInstance, store: DesignProposals): Promise<void> {
-  const fail = (reply: { code(n: number): { send(b: unknown): unknown } }, e: unknown) => reply.code((e as { statusCode?: number }).statusCode ?? 500).send({ error: (e as Error).message });
+  const fail = (reply: { code(n: number): { send(b: unknown): unknown } }, e: unknown) => {
+    // "approved-exists" carries the approved ids, so the card can offer "replace" / "keep both".
+    const x = e as { statusCode?: number; code?: unknown; approved?: unknown };
+    return reply.code(x.statusCode ?? 500).send({ error: (e as Error).message, ...(x.code === "approved-exists" ? { code: x.code, approved: x.approved } : {}) });
+  };
 
   app.get("/api/design-proposals", async () => ({ items: await store.list(), candidates: store.candidatesDir }));
 
@@ -41,10 +45,13 @@ export async function designProposalRoutes(app: FastifyInstance, store: DesignPr
     }
   });
 
-  app.post<Id & { Body: { state?: unknown; note?: unknown; task?: unknown } | null }>("/api/design-proposals/:id/decide", async (req, reply) => {
+  // Accepting a design whose screen and task already have an approved one answers 409 "approved-exists" until the
+  // caller picks `approved: "replace"` (the old one is superseded) or `"keep"` (both stay approved).
+  app.post<Id & { Body: { state?: unknown; note?: unknown; task?: unknown; approved?: unknown } | null }>("/api/design-proposals/:id/decide", async (req, reply) => {
     try {
       const b = req.body ?? {};
-      return await store.decide(req.params.id, String(b.state ?? "") as ProposalState, { note: typeof b.note === "string" ? b.note : "", task: b.task === true });
+      const approved = b.approved === "replace" || b.approved === "keep" ? b.approved : undefined;
+      return await store.decide(req.params.id, String(b.state ?? "") as ProposalState, { note: typeof b.note === "string" ? b.note : "", task: b.task === true, ...(approved ? { approved } : {}) });
     } catch (e) {
       return fail(reply, e);
     }

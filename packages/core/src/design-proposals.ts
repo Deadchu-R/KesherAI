@@ -19,7 +19,7 @@ import { randomBytes, createHash } from "node:crypto";
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { join } from "node:path";
-import { lockedPage, designIdOf, designKey, type DesignFolderRecord, type DesignProposalState, type DesignPublished, type DesignSubmission } from "@kesher/shared";
+import { lockedPage, designIdOf, designKey, designKeyCounts, dupKeys, isApprovedState, resolveDuplicates, type DesignFolderRecord, type DesignProposalState, type DesignPublished, type DesignSubmission } from "@kesher/shared";
 import { batchFolderName, uploadBatchToDrive, type DriveTarget, type DriveUpload, checkPublishDir, cleanPublishDir, defaultPublishDir, listIncoming, newBatchId, readIncoming, writeBatchIndex, writeBoardFolder, type BatchIndexItem, type IncomingBoard, type PublishDirCheck, type PublishResult } from "./design-publish.js";
 import { BOARD_WIDTH, boardHtml } from "./design-canvas.js";
 import { REVISION_PREFIX } from "./design-queue.js";
@@ -57,7 +57,17 @@ export interface DesignProposal {
   published?: DesignPublished;
   /** When and where it was written to the publish folder (state "folder"). */
   folder?: DesignFolderRecord;
+  /** An approved proposal of the same screen and task that this newer one would replace ("update of an approved design"). */
+  updateOf?: string;
+  /** State `superseded`: the newer proposal that took its place, and the state it had before. */
+  supersededBy?: string;
+  was?: ProposalState;
+  /** Kept with "keep both" when a newer design of the same key was approved: never superseded by the duplicate rules. */
+  keep?: boolean;
 }
+
+/** On accept, when an approved design of the same key already exists: replace it (supersede it) or keep both. */
+export type ApprovedChoice = "replace" | "keep";
 
 /** The publish-folder setting, and what was written from the Gemini intake (file name to its folder and time). */
 interface PublishSettings {
@@ -214,6 +224,8 @@ export class DesignProposals {
     // A redo of a design sent back with a note ("rev-<proposal>") puts the old one away: the new one waits for a decision.
     const old = taskId?.startsWith(REVISION_PREFIX) ? await this.read(taskId.slice(REVISION_PREFIX.length)).catch(() => undefined) : undefined;
     if (old && old.state === "changes") await this.save({ ...old, state: "closed", decidedAt: new Date(t).toISOString() });
+    // The same screen for the same task again: the older ones are superseded, the new one is the one to decide on.
+    await this.resolveDuplicates();
     for (const id of ids) void this.render(id);
     this.deps.notify?.("עיצוב חדש מ-Gemini · New Gemini design", `${d.title} (${ids.length})`);
     return ids;
@@ -282,9 +294,48 @@ export class DesignProposals {
    * @returns The proposals' metas.
    */
   async list(): Promise<DesignProposal[]> {
+    // The one-time pass over proposals saved before the duplicate rules (idempotent; once per start).
+    this.migrated ??= this.resolveDuplicates().then(() => undefined, () => undefined);
+    await this.migrated;
+    return this.readAll();
+  }
+
+  private migrated?: Promise<void>;
+
+  /** Every proposal as saved, newest first (no duplicate pass). */
+  private async readAll(): Promise<DesignProposal[]> {
     const names = await readdir(this.deps.dir).catch(() => [] as string[]);
     const all = await Promise.all(names.filter((n) => ID.test(n)).map((n) => this.read(n)));
     return all.filter((p): p is DesignProposal => !!p).sort((a, b) => b.receivedAt.localeCompare(a.receivedAt) || a.id.localeCompare(b.id));
+  }
+
+  /**
+   * Applies the duplicate rules (shared `resolveDuplicates`): per screen and task, older arrivals become `superseded`
+   * (kept, with `supersededBy` and the state they had in `was`; a superseded approved design leaves the design-doc
+   * candidates), and a newer one that would replace an approved design is marked `updateOf` it. Idempotent.
+   *
+   * @returns The ids changed.
+   */
+  async resolveDuplicates(): Promise<string[]> {
+    const all = await this.readAll();
+    const byId = new Map(all.map((p) => [p.id, p] as const));
+    const changed: string[] = [];
+    for (const c of resolveDuplicates(all)) {
+      const cur = byId.get(c.id);
+      if (!cur) continue;
+      const next: DesignProposal = { ...cur };
+      if (c.supersede) {
+        Object.assign(next, { state: "superseded", supersededBy: c.supersede.by, was: c.supersede.was });
+        delete next.updateOf;
+        if (c.supersede.was === "accepted") await this.removeCandidate(c.id);
+      }
+      if (c.updateOf === null) delete next.updateOf;
+      else if (c.updateOf) next.updateOf = c.updateOf;
+      byId.set(c.id, next);
+      await this.save(next);
+      changed.push(c.id);
+    }
+    return changed;
   }
 
   /**
@@ -317,12 +368,30 @@ export class DesignProposals {
    * @returns The updated proposal.
    * @throws With statusCode 400/404 for a bad decision or an unknown id.
    */
-  async decide(id: string, state: ProposalState, o: { note?: string; task?: boolean } = {}): Promise<DesignProposal> {
+  async decide(id: string, state: ProposalState, o: { note?: string; task?: boolean; approved?: ApprovedChoice } = {}): Promise<DesignProposal> {
     const meta = await this.read(id);
     if (!meta) throw Object.assign(new Error("No such design."), { statusCode: 404 });
     if (!["new", "accepted", "rejected", "changes", "closed"].includes(state)) throw Object.assign(new Error("state must be accepted, rejected, changes, closed or new (mark published with /published)."), { statusCode: 400 });
+    if (meta.state === "superseded") throw Object.assign(new Error("This is an older version: decide on the newest one."), { statusCode: 409 });
     const note = String(o.note ?? "").replace(/\s+/g, " ").trim().slice(0, 1000);
     if (state === "changes" && !note) throw Object.assign(new Error("Write what to change."), { statusCode: 400 });
+    // Never a silent double approval: an approved design of the same screen and task is replaced or kept, by choice.
+    if (state === "accepted" && !isApprovedState(meta.state)) {
+      const all = await this.readAll();
+      const keys = dupKeys(all);
+      const others = all.filter((p) => p.id !== id && keys.get(p.id) === keys.get(id) && isApprovedState(p.state));
+      if (others.length && o.approved !== "replace" && o.approved !== "keep") {
+        throw Object.assign(new Error("An approved design of this screen already exists: choose replace or keep both."), { statusCode: 409, code: "approved-exists", approved: others.map((p) => p.id) });
+      }
+      for (const p of others) {
+        if (o.approved === "replace") {
+          if (p.state === "accepted") await this.removeCandidate(p.id);
+          const rest: DesignProposal = { ...p, state: "superseded", supersededBy: id, was: p.state };
+          delete rest.keep;
+          await this.save(rest);
+        } else await this.save({ ...p, keep: true });
+      }
+    }
     let next: DesignProposal = { ...meta, state, decidedAt: new Date(this.now()).toISOString() };
     // A new decision on a published design (e.g. sent back for a redo) ends its published record.
     delete next.published;
@@ -351,7 +420,9 @@ export class DesignProposals {
       await this.writeCandidate(next);
     } else await this.removeCandidate(id);
     await this.save(next);
-    return next;
+    // An accepted update no longer points at the design it replaced; a decided one is no longer an update.
+    await this.resolveDuplicates();
+    return (await this.read(id)) ?? next;
   }
 
   /**
@@ -430,7 +501,7 @@ export class DesignProposals {
    */
   async publishStatus(): Promise<{ dir: string; isDefault: boolean; check: PublishDirCheck; approved: number; lastBatch?: BatchSummary; drive: { available: boolean; on: boolean } }> {
     const [where, st, all] = await Promise.all([this.publishDir(), this.readSettings(), this.list()]);
-    return { ...where, check: await checkPublishDir(where.dir), approved: all.filter((p) => p.state === "accepted").length, ...(st.lastBatch ? { lastBatch: st.lastBatch } : {}), drive: { available: !!this.deps.drive?.connected, on: st.drive === true } };
+    return { ...where, check: await checkPublishDir(where.dir), approved: designKeyCounts(all).publish, ...(st.lastBatch ? { lastBatch: st.lastBatch } : {}), drive: { available: !!this.deps.drive?.connected, on: st.drive === true } };
   }
 
   /**

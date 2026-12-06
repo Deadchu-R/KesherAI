@@ -24,6 +24,19 @@ test("queue: a task with a waiting or approved proposal is not offered again; a 
   assert.deepEqual(q.designs.map((d) => d.id), ["t3"]);
 });
 
+test("queue: a published design or a redo blocks its task; superseded proposals neither block nor get redone", () => {
+  const t = [task("t1"), task("t2"), task("t3"), task("t4")];
+  const q = buildDesignQueue({ tasks: t, proposals: [
+    proposal({ id: "d-20261201-000001", taskId: "t1", state: "published" }),
+    proposal({ id: "d-20261201-000002", taskId: "t2", state: "superseded" }),
+    proposal({ id: "d-20261201-000003", taskId: "t3", state: "superseded", note: "old note" }),
+    // t4's first design was sent back and closed; its redo (rev-…) waits: t4 stays blocked.
+    proposal({ id: "d-20261201-000004", taskId: "t4", state: "superseded" }),
+    proposal({ id: "d-20261201-000005", taskId: "rev-d-20261201-000004", state: "new" }),
+  ] });
+  assert.deepEqual(q.designs.map((d) => d.id), ["t2", "t3"]);
+});
+
 test("queue: the board picture, done ids and the privacy scan", () => {
   const boards = [{ title: "Screen t1", images: [{ viewport: "desktop", url: "https://deadchu-r.github.io/KesherAI/design/img/t1.png" }, { viewport: "phone", url: "https://deadchu-r.github.io/KesherAI/design/img/t1p.png" }] }];
   const q = buildDesignQueue({ tasks: [task("t1"), task("t2"), task("t3")], proposals: [], boards, done: ["t3"], leaks: (text) => text.includes("Screen t2") });

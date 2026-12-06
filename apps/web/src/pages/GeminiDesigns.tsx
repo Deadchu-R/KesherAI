@@ -11,8 +11,9 @@
  * into Gemini.
  */
 import { useEffect, useState } from "react";
-import { PROPOSAL_STATE_WORDS, publishedLine, type DesignFolderRecord, type DesignProposalState, type DesignPublished } from "@kesher/shared";
-import { api, withToken } from "../api";
+import { designKeyCounts, dupCards, PROPOSAL_STATE_WORDS, publishedLine, type DesignFolderRecord, type DesignProposalState, type DesignPublished } from "@kesher/shared";
+import { api, ApiError, withToken } from "../api";
+import "./design-dups.css";
 import { getLocale } from "../i18n";
 import { toast } from "../library";
 import { clipboardWrite } from "../clipboard";
@@ -42,6 +43,95 @@ export interface Proposal {
   published?: DesignPublished;
   /** When and where it was written to the publish folder (state "folder"; DesignPublishFolder.tsx). */
   folder?: DesignFolderRecord;
+  /** The approved proposal of the same screen and task this newer one would replace. */
+  updateOf?: string;
+  /** State "superseded": the newer proposal that took its place, and the state it had. */
+  supersededBy?: string;
+  was?: State;
+  /** Kept with "keep both". */
+  keep?: boolean;
+}
+
+/**
+ * Sends a decision. Accepting a design whose screen and task already have an approved one needs the owner's choice
+ * (never a silent double approval): without `approved` the PC answers "approved-exists" and this returns "choose".
+ *
+ * @param id - The proposal.
+ * @param body - The state, note, task flag and, after the choice, `approved: "replace" | "keep"`.
+ * @returns "done", or "choose" when the replace / keep-both choice is needed.
+ */
+export async function decideProposal(id: string, body: { state: State; note?: string; task?: boolean; approved?: "replace" | "keep" }): Promise<"done" | "choose"> {
+  try {
+    await api(`/api/design-proposals/${encodeURIComponent(id)}/decide`, { method: "POST", body });
+    return "done";
+  } catch (e) {
+    if (e instanceof ApiError && e.code === "approved-exists") return "choose";
+    throw e;
+  }
+}
+
+/** The one-tap choice when an approved design of the same screen exists: replace it (default, focused) or keep both. */
+export function ApprovedChoiceBox({ busy, onPick, onCancel }: { busy: boolean; onPick: (c: "replace" | "keep") => void; onCancel: () => void }) {
+  return (
+    <div className="stack ddup-choice" role="group" aria-label={L("כבר יש עיצוב מאושר", "An approved design exists")}>
+      <span className="small" dir="auto">{L("כבר יש עיצוב מאושר למסך ולמשימה האלה. מה לעשות?", "This screen and task already have an approved design. What now?")}</span>
+      <div className="row wrap">
+        <button type="button" className="primary" autoFocus disabled={busy} onClick={() => onPick("replace")}>⇄ {L("החלף את המאושר", "Replace the approved one")}</button>
+        <button type="button" disabled={busy} onClick={() => onPick("keep")}>⧉ {L("השאר את שניהם", "Keep both")}</button>
+        <button type="button" className="ghost" disabled={busy} onClick={onCancel}>{L("ביטול", "Cancel")}</button>
+      </div>
+    </div>
+  );
+}
+
+/** A small phone-width picture of a proposal (or a placeholder before it is rendered). */
+function MiniShot({ p }: { p: Proposal }) {
+  return p.render === "done"
+    ? <img className="dtab-thumb" src={withToken(`/api/design-proposals/${encodeURIComponent(p.id)}/shot/phone`)} alt="" loading="lazy" />
+    : <span className="dtab-thumb dtab-nothumb small muted" aria-hidden>🎨</span>;
+}
+
+/** "Update of an approved design": the approved design's picture next to the new one's, so the two can be compared. */
+export function UpdateOfBox({ p, all }: { p: Proposal; all: readonly Proposal[] }) {
+  const old = p.updateOf ? all.find((x) => x.id === p.updateOf) : undefined;
+  if (!old) return null;
+  return (
+    <div className="stack ddup-update">
+      <span className="small" dir="auto">⇄ {L("עדכון לעיצוב מאושר: הישן מול החדש", "Update of an approved design: old vs new")}</span>
+      <div className="row ddup-pair">
+        <figure className="stack ddup-fig"><MiniShot p={old} /><figcaption className="small muted">{L("מאושר כעת", "Approved now")}</figcaption></figure>
+        <figure className="stack ddup-fig"><MiniShot p={p} /><figcaption className="small muted">{L("חדש", "New")}</figcaption></figure>
+      </div>
+    </div>
+  );
+}
+
+/** The "×3" chip: how many times the same design (screen and task) arrived. */
+export function ArrivalsChip({ n }: { n: number }) {
+  if (n < 2) return null;
+  return <span className="tinbox-chip ddup-count" title={L(`הגיע ${n} פעמים`, `Arrived ${n} times`)} aria-label={L(`הגיע ${n} פעמים`, `Arrived ${n} times`)}>×{n}</span>;
+}
+
+/** The older arrivals of a design, folded: picture, state and date of each (never deleted). */
+export function OlderVersions({ older }: { older: readonly Proposal[] }) {
+  if (!older.length) return null;
+  const he = getLocale() === "he";
+  return (
+    <details className="ddup-older">
+      <summary className="small">{L(`גרסאות קודמות (${older.length})`, `Older versions (${older.length})`)}</summary>
+      <div className="stack">
+        {older.map((o) => (
+          <div key={o.id} className="row ddup-old">
+            <MiniShot p={o} />
+            <div className="stack grow ddup-old-main">
+              <span className="small" dir="auto">{o.variant ? `${o.variant} · ` : ""}{new Date(o.receivedAt).toLocaleString(he ? "he-IL" : "en-GB", { dateStyle: "short", timeStyle: "short" })}</span>
+              <span className="small muted" dir="auto">{o.was ? L(`היה: ${PROPOSAL_STATE_WORDS[o.was]?.[0] ?? o.was}`, `Was: ${PROPOSAL_STATE_WORDS[o.was]?.[1] ?? o.was}`) : L(PROPOSAL_STATE_WORDS[o.state]?.[0] ?? o.state, PROPOSAL_STATE_WORDS[o.state]?.[1] ?? o.state)}</span>
+            </div>
+          </div>
+        ))}
+      </div>
+    </details>
+  );
 }
 
 /**
@@ -75,7 +165,7 @@ export function PublishedLine({ p }: { p: Proposal }) {
  * @param show - "open" (new and needs changes) or "decided" (accepted, published, rejected and closed).
  */
 export function filterProposals(items: readonly Proposal[], show: "open" | "decided"): Proposal[] {
-  return items.filter((p) => (show === "open" ? p.state === "new" || p.state === "changes" : p.state !== "new" && p.state !== "changes"));
+  return items.filter((p) => p.state !== "superseded" && (show === "open" ? p.state === "new" || p.state === "changes" : p.state !== "new" && p.state !== "changes"));
 }
 
 const phoneNow = () => typeof matchMedia === "function" && matchMedia("(max-width: 760px)").matches;
@@ -99,20 +189,25 @@ export function SandboxPreview({ id, width, scale, height = "60vh" }: { id: stri
 }
 
 /** One design card. */
-function DesignCard({ p, reload }: { p: Proposal; reload: () => void }) {
+function DesignCard({ p, reload, all = [], older = [], arrivals = 1 }: { p: Proposal; reload: () => void; all?: readonly Proposal[]; older?: readonly Proposal[]; arrivals?: number }) {
   const [vp, setVp] = useState<"desktop" | "phone">(phoneNow() ? "phone" : "desktop");
   const [note, setNote] = useState(p.note ?? "");
   const [task, setTask] = useState(true);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const decide = async (state: State) => {
+  const [choosing, setChoosing] = useState(false);
+  const decide = async (state: State, approved?: "replace" | "keep") => {
     if (state === "changes" && !note.trim()) {
       setAsking(true);
       return;
     }
     setBusy(true);
     try {
-      await api(`/api/design-proposals/${encodeURIComponent(p.id)}/decide`, { method: "POST", body: { state, note, task: state === "accepted" && task } });
+      if ((await decideProposal(p.id, { state, note, task: state === "accepted" && task, ...(approved ? { approved } : {}) })) === "choose") {
+        setChoosing(true);
+        return;
+      }
+      setChoosing(false);
       toast(state === "accepted" ? L("אושר: נוסף למועמדים למסמך העיצוב", "Accepted: added to the design-doc candidates") : L("נשמר", "Saved"));
       setAsking(false);
       reload();
@@ -131,8 +226,10 @@ function DesignCard({ p, reload }: { p: Proposal; reload: () => void }) {
     <div className={`card stack gdesign-card gdesign-${p.state}`}>
       <div className="row wrap">
         <b className="grow" dir="auto">{p.title}</b>
+        <ArrivalsChip n={arrivals} />
         <ProposalStateChip state={p.state} />
       </div>
+      <UpdateOfBox p={p} all={all} />
       <PublishedLine p={p} />
       <FolderLine p={p} />
       <span className="small muted">
@@ -181,6 +278,8 @@ function DesignCard({ p, reload }: { p: Proposal; reload: () => void }) {
         {p.state !== "rejected" && <button type="button" disabled={busy} onClick={() => void decide("rejected")}>✕ {L("דחה", "Reject")}</button>}
         {(p.render === "failed" || p.render === "no-browser") && <button type="button" onClick={again}>🔄 {L("צייר שוב", "Render again")}</button>}
       </div>
+      {choosing && <ApprovedChoiceBox busy={busy} onPick={(c) => void decide("accepted", c)} onCancel={() => setChoosing(false)} />}
+      <OlderVersions older={older} />
     </div>
   );
 }
@@ -195,8 +294,12 @@ export function GeminiDesigns() {
     const t = setInterval(load, 20_000);
     return () => clearInterval(t);
   }, []);
-  const items = data ? filterProposals(data.items, show) : [];
-  const open = data ? filterProposals(data.items, "open").length : 0;
+  // One card per design (screen and task): its newest pages, with the older arrivals folded on the first one.
+  const cards = data ? dupCards(data.items) : [];
+  const rows = cards.flatMap((c) => filterProposals([...c.current, ...c.standing], show).map((p, i) => ({ p, older: i ? [] : c.older, arrivals: i ? 1 : c.arrivals })));
+  const items = rows.map((r) => r.p);
+  const counts = designKeyCounts(data?.items ?? []);
+  const open = counts.waiting;
   return (
     <div className="stack gdesigns">
       <a href="#/research">← {L("כל המחקרים", "All research")}</a>
@@ -204,13 +307,13 @@ export function GeminiDesigns() {
       <p className="small muted">{L("עיצובי מסכים ש-Gemini שלח דרך המחבר (kesher_submit_design). מאושרים עוברים למועמדים למסמך העיצוב.", "Screen designs Gemini sent through the connector (kesher_submit_design). Accepted ones become design-doc candidates.")}</p>
       <div className="row wrap">
         <button type="button" className={show === "open" ? "on" : ""} onClick={() => setShow("open")}>{L("ממתינים", "Waiting")} ({open})</button>
-        <button type="button" className={show === "decided" ? "on" : ""} onClick={() => setShow("decided")}>{L("הוחלט", "Decided")} ({(data?.items.length ?? 0) - open})</button>
+        <button type="button" className={show === "decided" ? "on" : ""} onClick={() => setShow("decided")}>{L("הוחלט", "Decided")} ({new Set(cards.filter((c) => filterProposals([...c.current, ...c.standing], "decided").length).map((c) => c.key)).size})</button>
         <a className="button" href="#/task-inbox?research">✨ {L("בקשת עיצוב", "Design prompt")}</a>
       </div>
       {!data && <p className="muted">{L("טוען…", "Loading…")}</p>}
       {data && !items.length && <p className="muted">{show === "open" ? L("אין עיצובים שממתינים. צרו בקשת עיצוב והדביקו ב-Gemini.", "No designs waiting. Make a design prompt and paste it into Gemini.") : L("עוד לא הוחלט על אף עיצוב.", "No decided designs yet.")}</p>}
-      {show === "decided" && <PublishFolderPanel approved={data?.items.filter((p) => p.state === "accepted").length ?? 0} reload={load} />}
-      {items.map((p) => <DesignCard key={p.id} p={p} reload={load} />)}
+      {show === "decided" && <PublishFolderPanel approved={counts.publish} reload={load} />}
+      {rows.map((r) => <DesignCard key={r.p.id} p={r.p} reload={load} all={data?.items ?? []} older={r.older} arrivals={r.arrivals} />)}
       {!!data?.candidates && show === "decided" && <p className="small muted" dir="auto">{L("תיקיית המועמדים:", "Candidates folder:")} <code dir="ltr">design-proposals/candidates</code></p>}
     </div>
   );
