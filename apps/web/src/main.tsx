@@ -57,6 +57,8 @@ watchVersion(typeof __APP_VERSION__ === "string" ? __APP_VERSION__ : undefined);
 
 // A phone with a mouse lays the page out as the computer does (desktop-view.ts).
 startDesktopView();
+// The boot guard (public/boot-guard.js) shows a Reload note if this line is never reached.
+(window as { __kesherBooted?: boolean }).__kesherBooted = true;
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     {/* A guest of a shared project (an invite link, or one who joined) sees only the guest page. */}

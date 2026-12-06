@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { HIDDEN_POLL_MS, nextPollDelay, pollDelay, startPolling } from "./poll.js";
+import { HIDDEN_POLL_MS, keepIfSame, nextPollDelay, pollDelay, startPolling } from "./poll.js";
 
 test("a paused poll waits for the tab to show; a slow one keeps polling", () => {
   assert.equal(nextPollDelay(4000, false, "pause"), 4000);
@@ -50,4 +50,12 @@ test("a visible tab keeps its pace, a hidden one polls every 10 s at most", () =
   assert.equal(pollDelay(3000, false), 3000);
   assert.equal(pollDelay(3000, true), HIDDEN_POLL_MS);
   assert.equal(pollDelay(15_000, true), 15_000);
+});
+
+test("keepIfSame keeps the old object for an equal answer, takes a changed one", () => {
+  const old = { tasks: [{ id: "a", status: "open" }] };
+  assert.equal(keepIfSame(old, { tasks: [{ id: "a", status: "open" }] }), old);
+  const changed = { tasks: [{ id: "a", status: "done" }] };
+  assert.equal(keepIfSame(old, changed), changed);
+  assert.equal(keepIfSame<typeof old | undefined>(undefined, old), old);
 });

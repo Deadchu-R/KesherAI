@@ -26,7 +26,7 @@ import { RunUndoButton } from "./RunUndoButton";
 import { DispatchBar, DispatchChat, PausedStrip, RankBadge, WhyButton } from "./Dispatcher";
 import { orderLine, rankSlots } from "../dispatch-view";
 import { ClaudeQuotaLine } from "../ClaudeCodeCard";
-import { startPolling } from "../poll";
+import { keepIfSame, startPolling } from "../poll";
 import { RunWidget, useTaskRuns } from "./RunsPage";
 import { FailureChip, SIDE_TEXT, WhyTasksFail } from "../FailureViews";
 import type { RunView } from "@kesher/shared";
@@ -262,10 +262,11 @@ export function TaskInboxPage({ id }: { id?: string }) {
   const [busyRun, setBusyRun] = useState<string | undefined>();
   // Each task's newest agent run (one request for the whole list): the card's "Open run" (RunsPage.tsx).
   const runs = useTaskRuns();
-  const load = () => void api<InboxState>("/api/task-inbox").then((r) => { setS(r); setLoadFailed(false); }, () => setLoadFailed(true));
+  // The same answer keeps the old object, so a poll that changed nothing does not re-draw every row (poll.ts keepIfSame).
+  const load = () => void api<InboxState>("/api/task-inbox").then((r) => { setS((old) => keepIfSame(old, r)); setLoadFailed(false); }, () => setLoadFailed(true));
   // Every 3 s while the tab is open, every 10 s while it is hidden (poll.ts); the answer is a light list with an ETag.
   useEffect(() => {
-    return startPolling(() => api<InboxState>("/api/task-inbox").then((r) => { setS(r); setLoadFailed(false); }, () => setLoadFailed(true)), 3000);
+    return startPolling(() => api<InboxState>("/api/task-inbox").then((r) => { setS((old) => keepIfSame(old, r)); setLoadFailed(false); }, () => setLoadFailed(true)), 3000, { whenHidden: "pause" });
   }, []);
   const act = async (path: string, body: unknown = {}, runOf?: string) => {
     setBusy(true);
@@ -773,8 +774,8 @@ function TaskPage({ id, state, act, busy, run }: { id: string; state: InboxState
   const [t, setT] = useState<InboxTaskView | null>(null);
   const [editing, setEditing] = useState(false);
   useEffect(() => {
-    const get = () => api<InboxTaskView>(`/api/task-inbox/tasks/${encodeURIComponent(id)}`).then(setT, () => setT(null));
-    return startPolling(get, 3000);
+    const get = () => api<InboxTaskView>(`/api/task-inbox/tasks/${encodeURIComponent(id)}`).then((r) => setT((old) => keepIfSame(old, r)), () => setT(null));
+    return startPolling(get, 3000, { whenHidden: "pause" });
   }, [id]);
   if (!t) return <div className="page"><p><a href="#/task-inbox">📥 {L("תיבת משימות", "Task inbox")}</a></p></div>;
   const st = statusChip(t);

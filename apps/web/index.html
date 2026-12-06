@@ -11,9 +11,16 @@
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <title>KesherAI</title>
+    <!-- No white flash while the app loads: the dark (or light) page colour before any CSS file arrives. -->
+    <style>
+      html, body { background: #121213; color: #e8e8ea; }
+      @media (prefers-color-scheme: light) { html, body { background: #fafafa; color: #1d1d1f; } }
+    </style>
+    <!-- A white window for ever becomes a note with Reload (public/boot-guard.js). -->
+    <script src="./boot-guard.js"></script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div data-boot-wait style="margin:20vh auto 0;text-align:center;font:15px system-ui,sans-serif;opacity:.6">KesherAI…</div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

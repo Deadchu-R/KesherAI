@@ -79,3 +79,20 @@ export function startPolling(fn: () => unknown, baseMs: number, opts: { whenHidd
     if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onShow);
   };
 }
+
+/**
+ * The old answer when a poll brought the same one, else the new answer: `setX((old) => keepIfSame(old, next))` keeps
+ * React from re-drawing a whole page (the task inbox: hundreds of rows every 3 s) when nothing changed.
+ *
+ * @param prev - The answer on screen.
+ * @param next - The new answer.
+ * @returns `prev` when both are equal as JSON, otherwise `next`.
+ */
+export function keepIfSame<T>(prev: T, next: T): T {
+  if (prev === next || prev === undefined || prev === null) return next;
+  try {
+    return JSON.stringify(prev) === JSON.stringify(next) ? prev : next;
+  } catch {
+    return next;
+  }
+}
