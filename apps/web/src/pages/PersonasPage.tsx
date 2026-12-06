@@ -8,7 +8,7 @@ import { useModels } from "../useModels";
 import { Select } from "../ui/Select";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
-type Draft = Omit<Persona, "id"> & { id?: string; sources?: Array<{ title: string; url: string }> };
+type Draft = Omit<Persona, "id"> & { id?: string };
 const HE_NAMES: Record<string, string> = { "Unity mentor": "מנטור Unity", "Code reviewer": "סוקר קוד", Translator: "מתרגם", Editor: "עורך לשון", Teacher: "מורה" };
 const localName = (n: string) => (getLocale() === "he" ? HE_NAMES[n] ?? n : n);
 
@@ -42,8 +42,8 @@ export function PersonasPage() {
   const save = async () => {
     if (!draft) return;
     try {
-      const { sources: _sources, ...persona } = draft;
-      await api("/api/personas", { method: "POST", body: persona });
+      // The web sources the builder read stay with the persona, so it can be reused and checked later.
+      await api("/api/personas", { method: "POST", body: draft });
       setDraft(null);
       await refreshPersonas();
     } catch (e) {
@@ -70,7 +70,7 @@ export function PersonasPage() {
           {draft.sources?.length ? (
             <details className="small">
               <summary>{L(`נכתב בעזרת ${draft.sources.length} מקורות מהאינטרנט`, `Written with ${draft.sources.length} web sources`)}</summary>
-              <ul>{draft.sources.map((x) => <li key={x.url}><a href={x.url} target="_blank" rel="noreferrer noopener" dir="auto">{x.title || x.url}</a></li>)}</ul>
+              <ul>{draft.sources.map((x) => <li key={x.url} style={{ overflowWrap: "anywhere" }}><a href={x.url} target="_blank" rel="noreferrer noopener" dir="auto">{x.title || x.url}</a></li>)}</ul>
             </details>
           ) : null}
           <div className="row">

@@ -5,8 +5,11 @@
 /** The adjustments that become one CSS/canvas `filter` string. `amount` is the slider, 0-200, 100 = no change. */
 export const CSS_KINDS = ["brightness", "contrast", "saturate", "hue-rotate", "grayscale", "sepia", "invert", "blur"];
 
-/** Every kind an adjustment layer may hold (the CSS ones, and levels which is a lookup table). */
-export const ADJ_KINDS = [...CSS_KINDS, "levels"];
+/** The tone adjustments driven by the same slider as a lookup table: an S-curve, and lifting shadows / recovering highlights. */
+export const TONE_KINDS = ["curves", "shadows", "highlights"];
+
+/** Every kind an adjustment layer may hold (the CSS ones, levels which is a lookup table, and the tone ones). */
+export const ADJ_KINDS = [...CSS_KINDS, "levels", ...TONE_KINDS];
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
@@ -39,6 +42,28 @@ export function levelsLut(black, white, gamma) {
   const g = clamp(Number(gamma) || 1, 0.1, 5);
   const lut = new Uint8ClampedArray(256);
   for (let i = 0; i < 256; i++) lut[i] = Math.round(255 * Math.pow(clamp((i - b) / (w - b), 0, 1), 1 / g));
+  return lut;
+}
+
+/**
+ * A 256-entry lookup table for a tone adjustment, from the slider (0-200, 100 = no change).
+ * `curves`: above 100 an S-curve (more contrast in the middle), below 100 the flatter opposite.
+ * `shadows`: above 100 lifts the dark tones. `highlights`: above 100 pulls the bright tones down (recovery).
+ * Every table stays rising, so no tone flips.
+ * @param {string} kind  @param {number} amount
+ * @returns {Uint8ClampedArray}
+ */
+export function toneLut(kind, amount) {
+  const s = (clamp(Number(amount) || 0, 0, 200) - 100) / 100;
+  const lut = new Uint8ClampedArray(256);
+  for (let i = 0; i < 256; i++) {
+    const x = i / 255;
+    let y = x;
+    if (kind === "curves") y = x + s * (x * x * (3 - 2 * x) - x);
+    else if (kind === "shadows") y = x + s * 1.5 * x * (1 - x) * (1 - x);
+    else if (kind === "highlights") y = x - s * 1.5 * x * x * (1 - x);
+    lut[i] = Math.round(255 * clamp(y, 0, 1));
+  }
   return lut;
 }
 

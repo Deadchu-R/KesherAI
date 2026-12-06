@@ -101,6 +101,70 @@ export async function figmaFrame(token: string, key: string, node: string, f: ty
   return data;
 }
 
+/** One comment on a Figma file (a reply has `replyTo`). */
+export interface FigmaComment {
+  id: string;
+  message: string;
+  author: string;
+  createdAt: string;
+  resolved: boolean;
+  replyTo?: string;
+  /** The frame the comment is pinned to, when it is. */
+  node?: string;
+}
+
+/**
+ * A file's comments, oldest first (the token needs Figma's "file comments: read" scope).
+ *
+ * @param token - The user's personal access token.
+ * @param key - The file key.
+ * @returns At most 200 comments.
+ */
+export async function figmaComments(token: string, key: string, f: typeof fetch = fetch): Promise<FigmaComment[]> {
+  const r = await get<{ comments?: Array<{ id?: unknown; message?: unknown; user?: { handle?: unknown }; created_at?: unknown; resolved_at?: unknown; parent_id?: unknown; client_meta?: { node_id?: unknown } }> }>(`/files/${key}/comments`, token, f);
+  if (r.status === 404) throw new Error("Figma has no such file, or this token cannot open it.");
+  if (r.status === 403) throw new Error("This token may not read comments: make a token with the \"file comments\" scope.");
+  if (!r.body) throw new Error(`Figma answered ${r.status}.`);
+  const out: FigmaComment[] = [];
+  for (const c of r.body.comments ?? []) {
+    if (typeof c.id !== "string" || typeof c.message !== "string") continue;
+    const node = c.client_meta?.node_id;
+    out.push({
+      id: c.id,
+      message: c.message.slice(0, 2000),
+      author: typeof c.user?.handle === "string" ? c.user.handle.slice(0, 80) : "",
+      createdAt: typeof c.created_at === "string" ? c.created_at : "",
+      resolved: typeof c.resolved_at === "string",
+      ...(typeof c.parent_id === "string" && c.parent_id ? { replyTo: c.parent_id } : {}),
+      ...(typeof node === "string" ? { node } : {}),
+    });
+  }
+  return out.sort((a, b) => a.createdAt.localeCompare(b.createdAt)).slice(-200);
+}
+
+/**
+ * Writes a comment (or a reply) on a Figma file as the token's owner; the token needs the "file comments: write" scope.
+ *
+ * @param message - The text, 1 to 2000 characters.
+ * @param replyTo - The id of the comment to answer, if any.
+ * @returns The new comment's id.
+ */
+export async function figmaPostComment(token: string, key: string, message: string, replyTo?: string, f: typeof fetch = fetch): Promise<string> {
+  const text = message.trim().slice(0, 2000);
+  if (!text) throw new Error("Write the comment first.");
+  const res = await f(`${API}/files/${key}/comments`, {
+    method: "POST",
+    headers: { "x-figma-token": token, "content-type": "application/json" },
+    body: JSON.stringify({ message: text, ...(replyTo ? { comment_id: replyTo } : {}) }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (res.status === 403) throw new Error("This token may not write comments: make a token with the \"file comments\" write scope.");
+  if (res.status === 429) throw new Error("Figma says too many requests: wait a minute and try again.");
+  if (!res.ok) throw new Error(`Figma answered ${res.status}.`);
+  const body = (await res.json().catch(() => ({}))) as { id?: unknown };
+  return typeof body.id === "string" ? body.id : "";
+}
+
 /**
  * One node of a Figma file with everything inside it (for Figma → Unreal widgets).
  *

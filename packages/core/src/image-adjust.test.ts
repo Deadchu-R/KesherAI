@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS, no types
-import { adjFilter, applyLut, levelsLut, makeAdj } from "../../../plugins/image-editor/ui/adjust.js";
+import { adjFilter, applyLut, levelsLut, makeAdj, toneLut } from "../../../plugins/image-editor/ui/adjust.js";
 
 test("adjFilter maps kinds and clamps the amount", () => {
   assert.equal(adjFilter({ kind: "brightness", amount: 120 }), "brightness(120%)");
@@ -32,4 +32,20 @@ test("applyLut leaves alpha and makeAdj refuses unknown kinds", () => {
   assert.equal(makeAdj("sharpen", 100), null);
   assert.deepEqual(makeAdj("levels", 0), { kind: "levels", black: 0, white: 255, gamma: 1 });
   assert.equal(makeAdj("contrast", 500)?.amount, 200);
+});
+
+test("tone tables: 100 is no change, each kind moves the right tones, all stay rising", () => {
+  for (const kind of ["curves", "shadows", "highlights"]) {
+    assert.deepEqual([...toneLut(kind, 100)], Array.from({ length: 256 }, (_, i) => i), `${kind} at 100`);
+    for (const amount of [0, 60, 150, 200, 999]) {
+      const lut = toneLut(kind, amount);
+      for (let i = 1; i < 256; i++) assert.ok(lut[i] >= lut[i - 1], `${kind} ${amount} rises at ${i}`);
+      assert.equal(lut[0], 0);
+      assert.equal(lut[255], 255);
+    }
+    assert.deepEqual(makeAdj(kind, 130), { kind, amount: 130 });
+  }
+  assert.ok(toneLut("curves", 150)[64] < 64 && toneLut("curves", 150)[192] > 192, "S-curve darkens darks, brightens lights");
+  assert.ok(toneLut("shadows", 150)[64] > 64 && toneLut("shadows", 150)[230] - 230 < 4, "shadows lift darks only");
+  assert.ok(toneLut("highlights", 150)[200] < 200 && Math.abs(toneLut("highlights", 150)[30] - 30) < 4, "highlights pull lights down only");
 });

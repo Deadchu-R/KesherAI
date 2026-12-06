@@ -36,6 +36,40 @@ export function cleanParams(p: unknown): PersonaParams | undefined {
   return Object.keys(out).length ? out : undefined;
 }
 
+/** A web page a persona was researched from. */
+export interface PersonaSource {
+  title: string;
+  url: string;
+}
+
+/**
+ * Cleans the sources of a persona: only http(s) links, trimmed, no repeats, at most 8.
+ *
+ * @param input - Anything the page or the builder sent.
+ * @returns The valid sources, or an empty list.
+ */
+export function cleanSources(input: unknown): PersonaSource[] {
+  if (!Array.isArray(input)) return [];
+  const seen = new Set<string>();
+  const out: PersonaSource[] = [];
+  for (const x of input) {
+    if (!x || typeof x !== "object") continue;
+    const { title, url } = x as { title?: unknown; url?: unknown };
+    if (typeof url !== "string") continue;
+    let u: URL;
+    try {
+      u = new URL(url.trim());
+    } catch {
+      continue;
+    }
+    if ((u.protocol !== "https:" && u.protocol !== "http:") || seen.has(u.href)) continue;
+    seen.add(u.href);
+    out.push({ title: (typeof title === "string" && title.trim() ? title.trim() : u.hostname).slice(0, 120), url: u.href.slice(0, 500) });
+    if (out.length >= 8) break;
+  }
+  return out;
+}
+
 /** A saved assistant. */
 export interface Persona {
   id: string;
@@ -52,6 +86,8 @@ export interface Persona {
   params?: PersonaParams;
   /** Opening messages offered when a chat starts with it (Open WebUI's prompt suggestions, Modelfile examples). */
   starters?: string[];
+  /** Pages the Agent Builder's web research read to write this persona (kept so it can be reused and checked later). */
+  sources?: PersonaSource[];
   /** When set, the persona is also an agent: a chat's model hands it work when this fits (like a subagent's description). */
   agentWhen?: string;
   /** As an agent, it may change files (in its own copy of a code chat's project; its changes come back as a diff). */
@@ -130,6 +166,10 @@ export class Personas {
       ...((): { starters?: string[] } => {
         const starters = (Array.isArray(input.starters) ? input.starters : []).filter((x): x is string => typeof x === "string" && !!x.trim()).map((x) => x.trim().slice(0, 300)).slice(0, 6);
         return starters.length ? { starters } : {};
+      })(),
+      ...((): { sources?: PersonaSource[] } => {
+        const sources = cleanSources(input.sources);
+        return sources.length ? { sources } : {};
       })(),
       ...(input.agentWhen?.trim() ? { agentWhen: input.agentWhen.trim().slice(0, 500) } : {}),
       ...(input.agentWhen?.trim() && input.agentWrite === true ? { agentWrite: true } : {}),
