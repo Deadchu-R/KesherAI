@@ -58,4 +58,9 @@ test("keepIfSame keeps the old object for an equal answer, takes a changed one",
   const changed = { tasks: [{ id: "a", status: "done" }] };
   assert.equal(keepIfSame(old, changed), changed);
   assert.equal(keepIfSame<typeof old | undefined>(undefined, old), old);
+  // With a state tag only the tag counts.
+  const tagged = { rev: "r1", tasks: [1] };
+  assert.equal(keepIfSame(tagged, { rev: "r1", tasks: [1] }), tagged);
+  const next = { rev: "r2", tasks: [1] };
+  assert.equal(keepIfSame(tagged, next), next);
 });

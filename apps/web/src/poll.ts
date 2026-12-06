@@ -90,6 +90,11 @@ export function startPolling(fn: () => unknown, baseMs: number, opts: { whenHidd
  */
 export function keepIfSame<T>(prev: T, next: T): T {
   if (prev === next || prev === undefined || prev === null) return next;
+  // An answer with a state tag (`rev`, the task inbox: a hash of the whole state) is compared by it, without turning a
+  // list of hundreds of tasks into text twice every poll.
+  const a = (prev as { rev?: unknown }).rev;
+  const b = (next as { rev?: unknown } | null)?.rev;
+  if (typeof a === "string" && typeof b === "string") return a === b ? prev : next;
   try {
     return JSON.stringify(prev) === JSON.stringify(next) ? prev : next;
   } catch {

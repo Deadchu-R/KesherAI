@@ -11,6 +11,7 @@
  * into Gemini.
  */
 import { useEffect, useState } from "react";
+import { WindowedRows } from "../ShowMoreRows";
 import { designKeyCounts, dupCards, PROPOSAL_STATE_WORDS, publishedLine, type DesignFolderRecord, type DesignProposalState, type DesignPublished } from "@kesher/shared";
 import { api, ApiError, withToken } from "../api";
 import "./design-dups.css";
@@ -314,7 +315,7 @@ export function GeminiDesigns() {
       {!data && <p className="muted">{L("טוען…", "Loading…")}</p>}
       {data && !items.length && <p className="muted">{show === "open" ? L("אין עיצובים שממתינים. צרו בקשת עיצוב והדביקו ב-Gemini.", "No designs waiting. Make a design prompt and paste it into Gemini.") : L("עוד לא הוחלט על אף עיצוב.", "No decided designs yet.")}</p>}
       {show === "decided" && <PublishFolderPanel approved={counts.publish} reload={load} />}
-      {rows.map((r) => <DesignCard key={r.p.id} p={r.p} reload={load} all={data?.items ?? []} older={r.older} arrivals={r.arrivals} />)}
+      <WindowedRows items={rows} step={20} resetKey={show} render={(r) => <DesignCard key={r.p.id} p={r.p} reload={load} all={data?.items ?? []} older={r.older} arrivals={r.arrivals} />} />
       {!!data?.candidates && show === "decided" && <p className="small muted" dir="auto">{L("תיקיית המועמדים:", "Candidates folder:")} <code dir="ltr">design-proposals/candidates</code></p>}
     </div>
   );

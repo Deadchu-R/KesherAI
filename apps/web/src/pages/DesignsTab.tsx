@@ -6,7 +6,8 @@
  * already in the design doc, with when and which doc version. Plus the public index of every screen.
  * Every button is a direct API call (routes/design-proposals.ts), never a chat message; the same page is in the chat.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { WindowedRows } from "../ShowMoreRows";
 import { DESIGN_INDEX_URL, defaultProposalViewport, designBucket, dupCards, EXECUTOR_NAMES, type DesignBucket, manualDesignPrompt, nextProposalState, PROPOSAL_VIEWPORT_WIDTH, proposalOpenLabel, proposalPreviewScale, PREVIEW_ZOOM, stepZoom, type ProposalViewport, type DesignProposalAction, type InboxTaskView } from "@kesher/shared";
 import { api, withToken } from "../api";
 import { getLocale } from "../i18n";
@@ -235,7 +236,7 @@ function TaskRow({ t }: { t: InboxTaskView }) {
 
 /**
  * The prompt to paste into a Gemini chat that has the KesherAI connector on ("take a design task from KesherAI and design
- * it"), with a Copy button: one task, or up to three at once. The agent takes the next task with `kesher_next_design`, gets
+ * it"), with a Copy button: one task, or up to ten at once. The agent takes the next task with `kesher_next_design`, gets
  * the full prompt (the screen, why, KesherAI's style and principles, the sizes, the current board) and sends the design
  * back with `kesher_submit_design`; it then appears below as a proposal. A scheduled Gemini chat uses the research link
  * of its agent with `/design` added (no tools needed).
@@ -251,7 +252,7 @@ function DesignPromptCard() {
       <div className="row wrap">
         <label className="small row">{L("משימות", "Tasks")}
           <select value={n} onChange={(e) => setN(Number(e.target.value))} aria-label={L("כמה משימות", "How many tasks")}>
-            {[1, 2, 3].map((x) => <option key={x} value={x}>{x}</option>)}
+            {[1, 2, 3, 5, 8, 10].map((x) => <option key={x} value={x}>{x}</option>)}
           </select>
         </label>
         <button type="button" className="primary" onClick={() => void clipboardWrite(prompt).then(() => toast(L("הועתק", "Copied")), () => toast(L("ההעתקה נכשלה", "Copy failed")))}>⧉ {L("העתק", "Copy")}</button>
@@ -267,9 +268,9 @@ function DesignPromptCard() {
  * @param p - The inbox's tasks, the proposals and a reload for the proposals.
  */
 export function DesignsTab({ tasks, proposals, reload }: { tasks: readonly InboxTaskView[]; proposals: readonly Proposal[]; reload: () => void }) {
-  const mine = tasks.filter((t) => t.kind === "design" && !["done", "declined", "skipped"].includes(t.status));
+  const mine = useMemo(() => tasks.filter((t) => t.kind === "design" && !["done", "declined", "skipped"].includes(t.status)), [tasks]);
   // One card per design (screen and task, shared `dupCards`): the newest arrival to decide on, the older ones folded.
-  const cards = dupCards(proposals);
+  const cards = useMemo(() => dupCards(proposals), [proposals]);
   const section = (b: DesignBucket): DupRow[] => cards.flatMap((c) => [...c.current, ...c.standing].filter((p) => p.state !== "superseded" && designBucket(p.state) === b).map((p, i) => {
     const lead = i === 0 && c.current.includes(p);
     return { p, key: c.key, older: lead ? c.older : [], arrivals: lead ? c.arrivals : 1 };
@@ -291,14 +292,15 @@ export function DesignsTab({ tasks, proposals, reload }: { tasks: readonly Inbox
       <DesignPromptCard />
       <h2>{L("משימות עיצוב", "Design tasks")} ({mine.length})</h2>
       {!mine.length && <p className="muted small">{L("אין משימות עיצוב פתוחות. ＋ משימה › עיצוב.", "No open design tasks. ＋ Task › Design.")}</p>}
-      {mine.map((t) => <TaskRow key={t.id} t={t} />)}
+      {/* Hundreds of design tasks and proposals with pictures drew at once; now a part at a time (list-window.ts). */}
+      <WindowedRows items={mine} step={30} render={(t) => <TaskRow key={t.id} t={t} />} />
       <h2>{L("הצעות שהגיעו", "Proposals that arrived")} ({keysOf(waiting)})</h2>
       {!waiting.length && <p className="muted small">{L("אין הצעות שממתינות להחלטה.", "No proposals waiting for a decision.")}</p>}
-      {waiting.map(row)}
+      <WindowedRows items={waiting} step={20} render={row} />
       <h2>{L("ממתינים לפרסום", "Waiting to publish")} ({keysOf(publish)})</h2>
       <p className="small muted">{L("נכנסים לעדכון מסמך העיצוב של 21:00 ושל כ-10:00.", "They go into the 21:00 and ~10:00 design-doc updates.")}</p>
       <PublishAllBox approved={keysOf(publish)} reload={reload} />
-      {publish.map(row)}
+      <WindowedRows items={publish} step={20} render={row} />
       <PublishFolderPanel approved={keysOf(publish)} reload={reload} withBatch={false} />
       <h2>{L("פורסמו", "Published")} ({keysOf(published)})</h2>
       {!published.length && <p className="muted small">{L("עוד לא פורסם אף עיצוב מאושר.", "No approved design has been published yet.")}</p>}

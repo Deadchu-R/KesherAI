@@ -7,7 +7,7 @@
  * page; at 390 px the table becomes cards.
  */
 import { LoadState } from "../ui/LoadState";
-import { useEffect, useState } from "react";
+import { useDeferredValue, useEffect, useState } from "react";
 import { ResearchPrompt } from "../settings/GeminiReaderCard";
 import { ResearchTab } from "./ResearchTab";
 import { CodeTab } from "./CodeTab";
@@ -250,6 +250,8 @@ export function TaskInboxPage({ id }: { id?: string }) {
   const [prov, setProv] = useState("");
   /** The search box: finds a task by id (partial), title, executor, status or category, across every filter. */
   const [q, setQ] = useState("");
+  // The list filters by a deferred copy: typing stays quick while hundreds of tasks are searched (React draws it after).
+  const dq = useDeferredValue(q);
   /** A category chip's filter ("" = every category). */
   const [cat, setCat] = useState<TaskCategory | "">("");
   /** Tasks, Research ("מחקרים": Gemini prompts to paste and their status, ResearchTab.tsx) or Code ("קוד": the PRs, CodeTab.tsx). */
@@ -333,10 +335,10 @@ export function TaskInboxPage({ id }: { id?: string }) {
   const provs = [...new Set(s.tasks.map(providerOf))].sort((a, b) => PROVIDERS.indexOf(a) - PROVIDERS.indexOf(b));
   // Waiting rows the dispatcher ranked go in its order (dispatch-view.ts rankSlots); the others stay where they are.
   // A search looks through every task (an ended one too), whatever filter is on.
-  const searching = q.trim() !== "";
+  const searching = dq.trim() !== "";
   const found = (t: InboxTaskView): boolean => {
     const c = t.category && Object.hasOwn(TASK_CATEGORY_NAMES, t.category) ? TASK_CATEGORY_NAMES[t.category] : undefined;
-    return matchesQuery(taskSearchText(t, [statusChip(t).text, executorChip(t.runBy, t.kind).text, exName(t.runBy), ...(c ? [c.he, c.en] : [])]), q);
+    return matchesQuery(taskSearchText(t, [statusChip(t).text, executorChip(t.runBy, t.kind).text, exName(t.runBy), ...(c ? [c.he, c.en] : [])]), dq);
   };
   const shown = searching ? rankSlots(s.tasks.filter(found)) : rankSlots(s.tasks.filter((t) => inFilter(t, filter) && (!prov || providerOf(t) === prov) && (!cat || t.category === cat)));
   // "Waiting for my approval": Antigravity tasks that start only on Roee's own Run tap (never by themselves).
@@ -460,7 +462,7 @@ export function TaskInboxPage({ id }: { id?: string }) {
           <span>#</span><span>{L("משימה", "Task")}</span><span>{L("מבצע", "Executor")}</span><span>{L("מצב", "State")}</span><span>{L("ענף", "Branch")}</span><span />
         </div>
         {!shown.length && <p className="muted tinbox-empty">{searching ? L("לא נמצאה משימה כזו.", "No task matches.") : s.tasks.length ? L("אין משימות כאן.", "No tasks here.") : L("עוד אין משימות. Claude כותב אותן לענף kesher-inbox, או הוסיפו אחת כאן.", "No tasks yet. Claude writes them to the kesher-inbox branch, or add one here.")}</p>}
-        <WindowedRows items={shown} resetKey={`${filter}|${prov}|${cat}|${q}`} moreClassName="tinbox-more" render={(t) => <QueueRow key={t.id} t={t} run={runs.get(t.id)} state={s} act={act} busy={busy} onAssigned={load} busyRun={busyRun === t.id} clearBusy={() => setBusyRun(undefined)} />} />
+        <WindowedRows items={shown} resetKey={`${filter}|${prov}|${cat}|${dq}`} moreClassName="tinbox-more" render={(t) => <QueueRow key={t.id} t={t} run={runs.get(t.id)} state={s} act={act} busy={busy} onAssigned={load} busyRun={busyRun === t.id} clearBusy={() => setBusyRun(undefined)} />} />
       </div>
 
       {chat && <DispatchChat s={s} onClose={() => setChat(false)} onChanged={load} />}
