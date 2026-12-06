@@ -17,7 +17,8 @@ import { chmod, copyFile, readFile, rename, stat, writeFile } from "node:fs/prom
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { spawn } from "node:child_process";
-import { totalmem } from "node:os";
+import { totalmem, tmpdir } from "node:os";
+import { RequestLogGate, isUpdaterInstaller } from "./host-guards.js";
 import type { KesherServer } from "@kesher/core";
 import { SHORTCUTS, agentOverlayView, branding, shortcutKey, toAccelerator, type AgentOverlayFrame, type ShortcutMap } from "@kesher/shared";
 import { BrowserPane } from "./browser-pane.js";
@@ -230,14 +231,12 @@ async function startCore(inProcess = false): Promise<string> {
       : {}),
   });
   // Each request in the log (a path at most every 30 s), to see what came just before the app was ended.
-  const lastReq = new Map<string, number>();
+  const reqGate = new RequestLogGate();
   try {
     s.app.addHook("onRequest", (req, _reply, done) => {
     // The Stremio addon's address holds an app key: never written to the log.
     const path = (req.url.split("?")[0] ?? "").replace(/^\/stremio\/[^/]+/, "/stremio/…");
-    const now = Date.now();
-    if ((lastReq.get(path) ?? 0) < now - 30_000) {
-      lastReq.set(path, now);
+    if (reqGate.shouldLog(path)) {
       mainLog?.(`request: ${req.method} ${path.slice(0, 120)} from ${req.ip === "127.0.0.1" || req.ip === "::1" ? "this computer" : "outside"}`);
     }
     done();
@@ -518,6 +517,8 @@ function separateHooks(root: string, camera: ReturnType<typeof virtualCamera>): 
     },
     install: async (req) => {
       // The server process's own update check found it: the same choice as in-process (keep it, or install now).
+      // Only an installer the updater downloaded: the server process is separate and may not name any file to run.
+      if (!isUpdaterInstaller(req.file, tmpdir())) throw new Error("That file is not an update installer.");
       if (req.latestSeen) upd.latestSeen = req.latestSeen;
       if (req.notes.length) upd.notes = req.notes.map(String).slice(0, 50);
       if (req.auto) {

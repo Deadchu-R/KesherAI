@@ -1191,7 +1191,8 @@ export class TaskInbox {
       const d = pickStaleMove(this.failoverTask(t), this.failoverRooms(t), fo, now - since, hours, chain, leadSent);
       if (d.action === "move") await this.moveForQuota(t, d.to, undefined, undefined, { staleHours: hours });
       else if (d.action === "lead" && this.d.forClaude) {
-        this.d.forClaude("waited-too-long", staleLeadText(t, hours));
+        const ft = this.failoverTask(t);
+        this.d.forClaude("waited-too-long", staleLeadText(t, hours, !!ft.sensitive || !ft.relayOk || !ft.trainOk));
         const line = staleMoveLine(hours, "claude");
         t.staleLeadAt = now;
         t.watchLog = [...(t.watchLog ?? []), { at: now, text: line }].slice(-30);
@@ -6267,14 +6268,16 @@ export function sendFailedOnMost(t: InboxTaskView, send: ((kind: string, text: s
 
 /**
  * The lead-channel message of the stale-Run chain's `claude` step: the task's id, title and size only (never its prompt
- * or note, which may hold paths).
+ * or note, which may hold paths). A private or security-restricted task is named by its id and size alone: its title
+ * stays on this computer (the lead reads the task itself through the PC connector).
  *
  * @param t - The Antigravity task that waited too long for the Run tap.
  * @param hours - How long it waited (the setting).
+ * @param restricted - The task is private or security-restricted.
  * @returns The text for `kesher_lead_inbox`.
  */
-export function staleLeadText(t: Pick<InboxTaskView, "id" | "title" | "size">, hours: number): string {
-  return `Task ${t.id} "${t.title.slice(0, 80)}"${t.size ? ` (${t.size})` : ""} waited over ${hours} h for the Run tap in Antigravity and no backup agent could take it. Take it in a session, or tap Run.`;
+export function staleLeadText(t: Pick<InboxTaskView, "id" | "title" | "size">, hours: number, restricted = false): string {
+  return `Task ${t.id}${restricted ? "" : ` "${t.title.slice(0, 80)}"`}${t.size ? ` (${t.size})` : ""} waited over ${hours} h for the Run tap in Antigravity and no backup agent could take it. Take it in a session, or tap Run.`;
 }
 
 /**

@@ -2244,3 +2244,11 @@ batch and research routes, the new connector tools. Details and open items: WORK
 - **Open:** the elevated disk helper runs from a user-writable folder (pin it like cpu-temp); phone-started administrator
   tasks leave a prompt waiting on the PC.
 - Privacy: no email, Windows user name or personal path in the diff or the commit authors.
+
+## Scan (2026-12-07): since v0.6.582 (08e92bf..HEAD): server process, picks, inbox, backup chain
+- Clean: `/api/models/picks/apply` takes only `id` + `task` (task from a fixed list); repo, file pattern and settings come from the curated list on this computer, repo checked by `isRepoId`, quant by `QUANT_RE`, so no client URL, path or SSRF. Level tools: `LEVEL` regex refuses `..`. Task-inbox `?fields=summary`/`limit` (1-1000) and logs `rebase` are bounded; Gemini batch claim/done validate keys and fields (unchanged). Commit authors are `Claude`/`noreply`; no email, Windows user name or personal path in tracked files; no keys found.
+- **Fixed (medium): the server process could name any file for the window process to run** (`update-install`). Now only a file inside `<temp>/kesher-installer` is accepted (`isUpdaterInstaller`, host-guards.ts; test in host-guards.test.ts).
+- **Fixed (medium, perf): the request log remembered every distinct path forever** (server-host.ts, main.ts), and the server is reachable from outside, so endless paths grew memory. Now `RequestLogGate` (500 paths cap).
+- **Fixed (low, privacy): the backup chain's `claude` step sent a private or security-restricted task's title to Claude.** Now id and size only (`staleLeadText`); the lead reads the task through the PC connector. Nothing else leaves: only that text goes to `forClaude`.
+- Open (low): the server process's `unseal-legacy` request opens any safeStorage text it is given (by design: it runs the same code as before the split).
+- Not run (shell approval was unavailable): the changed tests and eslint; run `node tools/test-changed.js` and `pnpm -s lint` before the next build.

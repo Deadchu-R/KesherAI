@@ -12,6 +12,7 @@ import { homedir } from "node:os";
 import type { CdpTransport, DisplayShot, KesherServer, KesherServerOptions } from "@kesher/core";
 import { branding } from "@kesher/shared";
 import { IpcBridge, type BridgePort } from "./ipc-bridge.js";
+import { RequestLogGate } from "./host-guards.js";
 import { revive, type HostInit, type HostStatus, type InstallRequest } from "./server-protocol.js";
 import { hybridBox, sealedBlobs } from "./server-secrets.js";
 import { startAutoUpdate, type AutoUpdateState } from "./auto-update.js";
@@ -185,14 +186,12 @@ async function main(): Promise<void> {
   });
 
   // Each request in the log (a path at most every 30 s), to see what came just before the app was ended.
-  const lastReq = new Map<string, number>();
+  const reqGate = new RequestLogGate();
   try {
     s.app.addHook("onRequest", (req, _reply, done) => {
       // The Stremio addon's address holds an app key: never written to the log.
       const path = (req.url.split("?")[0] ?? "").replace(/^\/stremio\/[^/]+/, "/stremio/…");
-      const now = Date.now();
-      if ((lastReq.get(path) ?? 0) < now - 30_000) {
-        lastReq.set(path, now);
+      if (reqGate.shouldLog(path)) {
         log(`request: ${req.method} ${path.slice(0, 120)} from ${req.ip === "127.0.0.1" || req.ip === "::1" ? "this computer" : "outside"}`);
       }
       done();
