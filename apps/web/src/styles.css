@@ -2955,6 +2955,11 @@ html.handheld .palette-list button { min-height: 44px; }
 
 /* Updates: is the computer free for the restart (the redesign's "ready" card). */
 .update-ready { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; background: var(--panel-2, var(--panel)); }
+/* Updates: the last rollback's technical details (term / value rows; values wrap on a 390 px phone). */
+.update-rollback { border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; }
+.update-rollback-list { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 8px 0 0; }
+.update-rollback-list dt { color: var(--muted); }
+.update-rollback-list dd { margin: 0; overflow-wrap: anywhere; min-width: 0; }
 .ready-checks { display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 13px; }
 .ready-checks span { display: inline-flex; align-items: center; gap: 8px; }
 .ready-checks span::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--good); }
@@ -4562,6 +4567,8 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .assign-list .assign-models .chip-text { height: auto; min-height: 32px; padding: 4px 10px; white-space: normal; text-align: start; }
 .assign-list .assign-models .chip-text.on { outline: 1px solid var(--accent); }
 .tinbox-model { display: block; overflow-wrap: anywhere; margin-top: 2px; }
+/* Settings > Task inbox: the stale-Run backup agent and history-line preview; the line wraps on a 390 px phone. */
+.tinbox-stale-preview { overflow-wrap: anywhere; }
 .assign-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
 .assign-t > span { display: block; line-height: 1.35; } /* the grey sub-line sat on the title (button line-height) */
 .tinbox-wl-item { display: flex; gap: 8px; align-items: flex-start; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 8px; }

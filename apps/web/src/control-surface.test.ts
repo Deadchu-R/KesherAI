@@ -4,7 +4,7 @@ import { BUILT_IN, buildSurfaces, itemFromResult, loadSurfaceReaders } from "./s
 
 // The readers (what each tool step made) load on first use in the app; load them before the tests read results.
 await loadSurfaceReaders();
-import { controlAskMessage, controlFromResult } from "./control-surface.js";
+import { cardSteps, controlAskMessage, controlFromResult } from "./control-surface.js";
 
 const list = buildSurfaces(BUILT_IN, { parts: [], pluginPages: [] });
 
@@ -35,4 +35,14 @@ test("control surface: a successful browser step with a live view opens the same
 test("controlAskMessage: the question under a one-line note, in Hebrew and English, with the task when there is one", () => {
   assert.equal(controlAskMessage(" מה על המסך? ", true), "על מה שקורה עכשיו במחשב:\n\nמה על המסך?");
   assert.equal(controlAskMessage("Is it stuck?", false, "Install Unreal"), "About what is on the computer now (task: Install Unreal):\n\nIs it stuck?");
+});
+
+test("cardSteps: the newest step is now, the three before it newest first; an empty log has none", () => {
+  const step = (n: number) => ({ at: String(n), kind: "browser" as const, action: "click", ok: true });
+  const log = [1, 2, 3, 4, 5].map(step);
+  const r = cardSteps(log);
+  assert.equal(r.now?.at, "5");
+  assert.deepEqual(r.recent.map((s) => s.at), ["4", "3", "2"]);
+  assert.deepEqual(cardSteps([step(1)]).recent, []);
+  assert.deepEqual(cardSteps([]), { recent: [] });
 });

@@ -15,6 +15,7 @@
  */
 import { randomB64url } from "../../../packages/shared/src/hub-crypto.js";
 import { ASSIGN_CHOICES } from "../../../packages/shared/src/task-assign.js";
+import { TASK_CHAT_STARTERS, applyStarter } from "../../../packages/shared/src/task-chat-starters.js";
 import { boardStatus, TASK_CHAT_LIMITS, type ChatBoardTask, type TaskChatAction, type TaskChatAnswer, type TaskChatLogRow } from "../../../packages/shared/src/hub-task-chat.js";
 import { boardStateOf, parsePhoneModelUse, phoneModelState, phoneTaskChat, PHONE_MODEL_USE_KEY, shouldUsePhoneModel, type PhoneModelState, type PhoneModelUse } from "../../../packages/shared/src/phone-model.js";
 import { getLocale, h, L } from "./dom.js";
@@ -477,6 +478,15 @@ export function taskChatPanel(v: TaskChatView): HTMLElement {
       h("button", { type: "button", class: "btn xs", disabled: !pc, onclick: () => void sayChip(v, L("מה תקוע?", "What is stuck?"), "stuck more than a day") }, L("מה תקוע?", "What is stuck?")),
       h("button", { type: "button", class: "btn xs", disabled: !pc, onclick: () => void askLog(v) }, L("מה שיניתי?", "What changed?")),
       h("button", { type: "button", class: "btn xs", disabled: !pc, onclick: () => void undoChange(v) }, L("בטל אחרון", "Undo last")), phonePlugin() && phone.state && phone.state !== "unsupported" ? phoneUseSelect(v) : null),
+    // Starter chips (design "Task chat on the CPU model"): they only start the sentence in the box; the owner adds the task's name.
+    h("div", { class: "row wrap", role: "group", "aria-label": L("התחלות הודעה", "Message starters") }, ...TASK_CHAT_STARTERS.map((st) =>
+      h("button", { type: "button", class: "btn xs", disabled: !can, onclick: () => {
+        const next = applyStarter(input.value, L(st.text.he, st.text.en));
+        input.value = next.text;
+        chat.draft = next.text;
+        input.focus();
+        input.setSelectionRange(next.caret, next.caret);
+      } }, L(st.label.he, st.label.en)))),
     h("div", { class: "row tc-send" }, input, h("button", { type: "button", class: "btn pri", disabled: !can, onclick: send }, L("שלח", "Send"))),
     chat.msgs.length ? h("button", { type: "button", class: "btn xs tc-clear", onclick: () => { chat.msgs = []; save(); v.render(); } }, L("נקה שיחה", "Clear chat")) : null,
   );

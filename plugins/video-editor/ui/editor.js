@@ -10,7 +10,7 @@
   // ---------- words (English / Hebrew) ----------
   const HE = {
     editIn: "✎ ערוך ב…", editInT: "פותח את העורך השני; \"חזרה ל…\" שם מחזירה אותך", editAudio: "ערוך סאונד בעורך הסאונד", editAudioHint: "חוזר אל ציר הזמן",
-    addB: "＋ הוסף", addS: "הוסף", addAt: "נכנס במקום הסמן", fromDevice: "מהמחשב / מהטלפון", fromChat: "מהקבצים של הצ׳אט", fromBank: "מבנק היצירות", fromProject: "מפרויקט משחק", dragToo: "גם גרירה", picClip: "תמונה כקליפ", speedL: "מהירות", clipVol: "עוצמה", picWords: "תמונה ממילים", picWordsHint: "מודל התמונות, 5 שנ׳", picWordsAsk: "מה לצייר? (למשל: שקיעה מעל הים, בסגנון קולנועי)", picMaking: "מצייר… (דקה-שתיים)", textOver: "טקסט על הסרטון", textHint: "מהסמן, 3 שנ׳", textAsk: "מה לכתוב?", textLane: "🔤 טקסט", textDrag: "גרירה: מתי הוא מופיע · לחיצה כפולה: עריכה", textStyle: "סגנון", sBox: "רקע כהה", sPlain: "קו מתאר", sBig: "גדול", pBottom: "למטה", pCenter: "באמצע", pTop: "למעלה", textDel: "מחיקת הטקסט", textPos: "מיקום", noMusicYet: "קודם בוחרים מוזיקה (מוזיקה בצד)", musicHere: "המוזיקה מתחילה כאן", kMusic: "מוזיקה מכאן", dip: "דהייה לשחור בין הקליפים", titleCard: "כרטיס כותרת", freeze: "הקפאת פריים", aiClip: "✦ עם AI…", aiH: "הקליפ הזה, עם AI", aiPicture: "תמונה ממילים במקומו (מודל התמונות, דקה-שתיים)", aiRestyle: "השוט הזה בסגנון אחר (הפריים שלו, מצויר מחדש)", aiContinue: "המשך את השוט הזה (הפריים האחרון שלו בתנועה, דרך הצ׳אט; נכנס אחריו)", aiVideo: "קליפ וידאו ממילים במקומו (דרך הצ׳אט, כמה דקות; נכנס לבד)", aiWhat: "מה זה צריך להיות?", aiGo: "צור", aiNoWords: "כתוב מה זה צריך להיות", aiWaiting: "ביקשתי מהצ׳אט; הקליפ ייכנס לבד כשיהיה מוכן (כמה דקות)", aiLate: "הקליפ לא הגיע תוך 20 דקות; הוסף אותו מקבצי הצ׳אט כשיגיע", saveFrame: "שמירת הפריים כתמונה", saveFrameHint: "לצ׳אט ולבנק", frameSaved: "הפריים נשמר בקבצי הצ׳אט (ובבנק)", freezeHint: "הפריים כאן, 2 שנ׳", freezeNone: "קודם שמים את הסמן על קליפ וידאו", titleHint: "טקסט על רקע, 3 שנ׳", titleAsk: "מה לכתוב בכרטיס?", picHint: "5 שנ׳, מקצרים בקיצוץ", addedClip: (n) => `נוסף: ${n}`, needChat: "כדי להוסיף קליפים, פתח את עורך הווידאו מצ׳אט", startVideo: "התחל מסרטון: תמונה נכנסת אחרי שיש וידאו", cantPlay: "את הסרטון הזה אי אפשר לנגן כאן",
+    addB: "＋ הוסף", addS: "הוסף", addAt: "נכנס במקום הסמן", fromDevice: "מהמחשב / מהטלפון", fromChat: "מהקבצים של הצ׳אט", fromBank: "מבנק היצירות", fromProject: "מפרויקט משחק", dragToo: "גם גרירה", picClip: "תמונה כקליפ", speedL: "מהירות", clipVol: "עוצמה", picWords: "תמונה ממילים", picWordsHint: "מודל התמונות, 5 שנ׳", picWordsAsk: "מה לצייר? (למשל: שקיעה מעל הים, בסגנון קולנועי)", picMaking: "מצייר… (דקה-שתיים)", textOver: "טקסט על הסרטון", textHint: "מהסמן, 3 שנ׳", textAsk: "מה לכתוב?", textLane: "🔤 טקסט", textDrag: "גרירה: מתי הוא מופיע · לחיצה כפולה: עריכה", textStyle: "סגנון", sBox: "רקע כהה", sPlain: "קו מתאר", sBig: "גדול", pBottom: "למטה", pCenter: "באמצע", pTop: "למעלה", textDel: "מחיקת הטקסט", textPos: "מיקום", textFont: "גופן", fSans: "נקי", fSerif: "קלאסי", fMono: "מכונת כתיבה", textSize: "גודל", zAuto: "לפי הסגנון", zS: "קטן", zM: "בינוני", zL: "גדול", textStart: "מ- (שנ׳)", textEnd: "עד (שנ׳)", noMusicYet: "קודם בוחרים מוזיקה (מוזיקה בצד)", musicHere: "המוזיקה מתחילה כאן", kMusic: "מוזיקה מכאן", dip: "דהייה לשחור בין הקליפים", titleCard: "כרטיס כותרת", freeze: "הקפאת פריים", aiClip: "✦ עם AI…", aiH: "הקליפ הזה, עם AI", aiPicture: "תמונה ממילים במקומו (מודל התמונות, דקה-שתיים)", aiRestyle: "השוט הזה בסגנון אחר (הפריים שלו, מצויר מחדש)", aiContinue: "המשך את השוט הזה (הפריים האחרון שלו בתנועה, דרך הצ׳אט; נכנס אחריו)", aiVideo: "קליפ וידאו ממילים במקומו (דרך הצ׳אט, כמה דקות; נכנס לבד)", aiWhat: "מה זה צריך להיות?", aiGo: "צור", aiNoWords: "כתוב מה זה צריך להיות", aiWaiting: "ביקשתי מהצ׳אט; הקליפ ייכנס לבד כשיהיה מוכן (כמה דקות)", aiLate: "הקליפ לא הגיע תוך 20 דקות; הוסף אותו מקבצי הצ׳אט כשיגיע", saveFrame: "שמירת הפריים כתמונה", saveFrameHint: "לצ׳אט ולבנק", frameSaved: "הפריים נשמר בקבצי הצ׳אט (ובבנק)", freezeHint: "הפריים כאן, 2 שנ׳", freezeNone: "קודם שמים את הסמן על קליפ וידאו", titleHint: "טקסט על רקע, 3 שנ׳", titleAsk: "מה לכתוב בכרטיס?", picHint: "5 שנ׳, מקצרים בקיצוץ", addedClip: (n) => `נוסף: ${n}`, needChat: "כדי להוסיף קליפים, פתח את עורך הווידאו מצ׳אט", startVideo: "התחל מסרטון: תמונה נכנסת אחרי שיש וידאו", cantPlay: "את הסרטון הזה אי אפשר לנגן כאן",
     export: "ייצוא", toChat: "שלח לצ'אט", empty: "פתח וידאו מצ'אט: \"עריכה בעורך הווידאו\" בתצוגה שלו.", clipH: "הקליפ הנבחר",
     split: "✂ פיצול", delete: "⌫ מחיקה", trimStart: "⇤ קיצוץ התחלה", trimEnd: "קיצוץ סוף ⇥", moveLeft: "◀ הזזה", moveRight: "הזזה ▶",
     soonH: "בקרוב", soon: "התמלול (מוחקים מילים כדי לחתוך), כתוביות מהדיבור, ו\"מה לעשות כאן?\" עם מודל הווידאו.",
@@ -369,6 +369,8 @@
       d.ondblclick = (e) => { e.stopPropagation(); const v = window.prompt(T("textAsk", "What should it say?"), t.text); if (v?.trim()) { t.text = v.trim(); textPics.delete(t.id); void saveEdit(); render(); } };
       return d;
     }));
+    // The inspector's text fields follow a drag on the lane.
+    if (chosenText !== null) showTextTools();
     const c = clips[chosen];
     $("speed").value = String(spd(c));
     $("clipVol").value = String(Math.round((c?.vol ?? 1) * 100));
@@ -510,18 +512,23 @@
   let nextText = 1;
   let chosenText = null;
   const textPics = new Map();
+  // A text's font and size (inspector; optional fields of a text, so older saved edits keep their look). Fonts the
+  // computer and the phone both have, with Hebrew; the size is the frame's height divided by this.
+  const TEXT_FONTS = { sans: "Heebo, Arial, sans-serif", serif: "'Frank Ruhl Libre', 'David Libre', Georgia, 'Times New Roman', serif", mono: "'Courier New', Courier, monospace" };
+  const TEXT_SIZES = { s: 24, m: 17, l: 10 };
   /** The frame's size: the opened video's own. */
   const frameSize = () => ({ w: media[0] && loadedM === 0 && video.videoWidth ? video.videoWidth : source?.w ?? 1920, h: media[0] && loadedM === 0 && video.videoHeight ? video.videoHeight : source?.h ?? 1080 });
   /** A text drawn on a clear frame, as a PNG data URL. */
   function textPic(t) {
     const { w, h } = frameSize();
-    const key = `${t.text}|${t.style}|${t.pos}|${w}x${h}`;
+    const key = `${t.text}|${t.style}|${t.pos}|${t.font ?? ""}|${t.size ?? ""}|${w}x${h}`;
     if (textPics.get(t.id)?.key === key) return textPics.get(t.id).url;
     const c = document.createElement("canvas");
     c.width = w; c.height = h;
     const g = c.getContext("2d");
-    const size = Math.round(h / (t.style === "big" ? 8 : 17));
-    g.font = `700 ${size}px Heebo, Arial, sans-serif`;
+    // Size: the chosen one (small / medium / large), else the look's own ("big" is large).
+    const size = Math.round(h / (TEXT_SIZES[t.size] ?? (t.style === "big" ? 8 : 17)));
+    g.font = `700 ${size}px ${TEXT_FONTS[t.font] ?? TEXT_FONTS.sans}`;
     g.textAlign = "center"; g.textBaseline = "middle";
     g.direction = /[\u0590-\u05FF\u0600-\u06FF]/.test(t.text) ? "rtl" : "ltr";
     const lines = [];
@@ -978,7 +985,18 @@
     if (!t) return;
     $("textStyle").value = t.style;
     $("textPos").value = t.pos;
+    $("textFont").value = t.font ?? "sans";
+    $("textSize").value = t.size ?? "";
+    // The times follow a drag on the text lane, but not while one of them is being typed into.
+    for (const [id, v] of [["textStart", t.start], ["textEnd", t.end]]) if (document.activeElement !== $(id)) $(id).value = v.toFixed(1);
   }
+  /** Changes one field of the chosen text, then saves and draws again. */
+  const setChosenText = (fn) => { const t = texts.find((x) => x.id === chosenText); if (t) { fn(t); void saveEdit(); render(); } };
+  $("textFont").onchange = () => setChosenText((t) => { t.font = $("textFont").value; });
+  $("textSize").onchange = () => setChosenText((t) => { if ($("textSize").value) t.size = $("textSize").value; else delete t.size; });
+  // Start and end in seconds: kept inside the edit, the end at least 0.2 s after the start.
+  $("textStart").onchange = () => setChosenText((t) => { const v = Number($("textStart").value); if (Number.isFinite(v)) t.start = Math.max(0, Math.min(v, t.end - 0.2)); $("textStart").value = t.start.toFixed(1); });
+  $("textEnd").onchange = () => setChosenText((t) => { const v = Number($("textEnd").value); if (Number.isFinite(v)) t.end = Math.min(total(), Math.max(v, t.start + 0.2)); $("textEnd").value = t.end.toFixed(1); });
   $("textStyle").onchange = () => { const t = texts.find((x) => x.id === chosenText); if (t) { t.style = $("textStyle").value; void saveEdit(); render(); } };
   $("textPos").onchange = () => { const t = texts.find((x) => x.id === chosenText); if (t) { t.pos = $("textPos").value; void saveEdit(); render(); } };
   $("textDel").onclick = () => { texts = texts.filter((x) => x.id !== chosenText); chosenText = null; showTextTools(); void saveEdit(); render(); };

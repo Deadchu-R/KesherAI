@@ -38,6 +38,9 @@
         <div id="textTools" class="stack" hidden>
           <label class="row"><span data-t="textStyle">Look</span> <select id="textStyle"><option value="box" data-t="sBox">Dark box</option><option value="plain" data-t="sPlain">Outline</option><option value="big" data-t="sBig">Big</option></select></label>
           <label class="row"><span data-t="textPos">Place</span> <select id="textPos"><option value="bottom" data-t="pBottom">Bottom</option><option value="center" data-t="pCenter">Middle</option><option value="top" data-t="pTop">Top</option></select></label>
+          <label class="row"><span data-t="textFont">Font</span> <select id="textFont"><option value="sans" data-t="fSans">Clean</option><option value="serif" data-t="fSerif">Classic</option><option value="mono" data-t="fMono">Typewriter</option></select></label>
+          <label class="row"><span data-t="textSize">Size</span> <select id="textSize"><option value="" data-t="zAuto">As the look</option><option value="s" data-t="zS">Small</option><option value="m" data-t="zM">Medium</option><option value="l" data-t="zL">Large</option></select></label>
+          <div class="row wrap"><label class="row"><span data-t="textStart">From (s)</span> <input type="number" id="textStart" min="0" step="0.1" inputmode="decimal" dir="ltr" /></label><label class="row"><span data-t="textEnd">To (s)</span> <input type="number" id="textEnd" min="0" step="0.1" inputmode="decimal" dir="ltr" /></label></div>
           <button id="textDel" data-t="textDel">Delete the text</button>
         </div>
         <div class="row"><button id="trimStart" data-t="trimStart">⇤ Trim start</button><button id="trimEnd" data-t="trimEnd">Trim end ⇥</button></div>

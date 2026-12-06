@@ -12,7 +12,7 @@
  * Works the same on a 390 px phone and over remote (the phone app talks to the PC through the server).
  */
 import { useEffect, useId, useRef, useState } from "react";
-import type { InboxState, LeadEstimateWhy, InboxTaskView, TaskChatAnswer, TaskChatLead, TaskChatLogRow, TaskChatProposal } from "@kesher/shared";
+import { TASK_CHAT_STARTERS, applyStarter, type InboxState, type LeadEstimateWhy, type InboxTaskView, type TaskChatAnswer, type TaskChatLead, type TaskChatLogRow, type TaskChatProposal } from "@kesher/shared";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
@@ -308,6 +308,16 @@ export function DispatchChat({ s, onClose, onChanged, lead = false, local }: { s
         ))}
         <button type="button" className="chip-text" disabled={sending} onClick={() => void ask({ op: "log" })}>{L("מה שיניתי?", "What changed?")}</button>
         <button type="button" className="chip-text" disabled={sending} onClick={() => void ask({ op: "undo" })}>{L("בטל אחרון", "Undo last")}</button>
+      </div>
+      {/* Starter chips (design "Task chat on the CPU model"): they only start the sentence in the box; the owner adds the task's name. */}
+      <div className="row wrap" role="group" aria-label={L("התחלות הודעה", "Message starters")}>
+        {TASK_CHAT_STARTERS.map((st) => (
+          <button key={st.id} type="button" className="chip-text" disabled={sending} onClick={() => {
+            const next = applyStarter(text, he ? st.text.he : st.text.en);
+            setText(next.text);
+            requestAnimationFrame(() => { input.current?.focus(); input.current?.setSelectionRange(next.caret, next.caret); });
+          }}>{he ? st.label.he : st.label.en}</button>
+        ))}
       </div>
       <form className="row tinbox-chat-send" onSubmit={(e) => (e.preventDefault(), send())}>
         <textarea ref={input} className="grow" rows={1} dir="auto" value={text} maxLength={600} placeholder={lead ? L("מה לעשות? שאלה, מחקר, עיצוב, קוד…", "What to do? A question, research, design, code…") : L("שאלו או בקשו שינוי בתור…", "Ask, or ask for a change in the queue…")} aria-label={lead ? L("הודעה לשיחת הניהול", "Message to the lead chat") : L("הודעה למתזמן", "Message to the dispatcher")}

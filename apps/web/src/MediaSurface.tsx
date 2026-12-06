@@ -8,7 +8,7 @@ import { fileUrl } from "./MediaView";
 import { pageInput } from "./page-input";
 import { offerPart, PluginFrame, usePluginUi } from "./plugins";
 import type { SoundOp } from "@kesher/shared";
-import { clockText, cutOps, fadeOps, fraction, gainOps, markRange, muteOps, normalizeOps, SPEED_MAX, SPEED_MIN, speedOps, rangeAsk, rangeMessage, spriteCell, waveColumns, type Marks, type PrepInfo } from "./media-surface";
+import { clockText, cutOps, edgeAt, fadeOps, fraction, gainOps, markRange, muteOps, normalizeOps, SPEED_MAX, SPEED_MIN, speedOps, rangeAsk, rangeMessage, spriteCell, waveColumns, type Marks, type PrepInfo } from "./media-surface";
 import type { SurfaceCardProps, SurfaceItem, SurfacePanelProps } from "./surfaces";
 
 /*
@@ -151,11 +151,19 @@ function Wave({ peaks, duration, height, at = 0, marks, onPick, label }: WavePro
       g.fillRect(0, mid - 1, w, 2);
       g.globalAlpha = 1;
     }
+    if (marks && onPick) {
+      // The range's two handles: a bar with a grip, so the edges can be dragged one at a time.
+      g.fillStyle = accent;
+      for (const x of [lo, hi]) {
+        g.fillRect(x - 1, 0, 2, height);
+        g.fillRect(x - 4, mid - 9, 8, 18);
+      }
+    }
     if (at > 0) {
       g.fillStyle = accent;
       g.fillRect(fraction(at, duration) * w - 1, 0, 2, height);
     }
-  }, [peaks, w, height, at, marks, duration]);
+  }, [peaks, w, height, at, marks, duration, onPick]);
   const timeAt = (e: ReactPointerEvent): number => {
     const r = box.current!.getBoundingClientRect();
     return fraction(e.clientX - r.left, r.width) * duration;
@@ -174,7 +182,10 @@ function Wave({ peaks, duration, height, at = 0, marks, onPick, label }: WavePro
       {...(onPick ? {
         onPointerDown: (e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
-          drag.current = { from: timeAt(e), x: e.clientX, moved: false };
+          // A press on a handle keeps the other edge fixed and moves this one; elsewhere it starts a new range.
+          const r = box.current!.getBoundingClientRect();
+          const edge = marks ? edgeAt(e.clientX - r.left, fraction(marks.start, duration) * r.width, fraction(marks.end, duration) * r.width) : undefined;
+          drag.current = edge && marks ? { from: edge === "start" ? marks.end : marks.start, x: e.clientX, moved: true } : { from: timeAt(e), x: e.clientX, moved: false };
         },
         onPointerMove: (e) => {
           const d = drag.current;
@@ -484,6 +495,10 @@ function MediaPanel({ item, full, onFull, video }: SurfacePanelProps & { video: 
             <button type="button" onClick={() => void soundEdit("normalize", normalizeOps(marks), true)} disabled={!canEdit} title={marks ? "" : L("בלי סימון: כל הקובץ", "Nothing marked: the whole file")}>{busy === "normalize" ? L("מנרמל…", "Normalizing…") : L("נרמול", "Normalize")}</button>
             <button type="button" onClick={() => marks && void soundEdit("mute", muteOps(marks))} disabled={!marks || !canEdit}>{busy === "mute" ? L("משתיק…", "Muting…") : L("השתקה", "Silence")}</button>
             <button type="button" onClick={() => setSheet({ kind: "speed", value: 1 })} disabled={!canEdit}>{busy === "speed" ? L("משנה מהירות…", "Changing speed…") : L("מהירות", "Speed")}</button>
+            {/* Undo: every tool saves a new version, so undo steps back to the one before (nothing is deleted). */}
+            {versions.indexOf(path ?? "") > 0 && (
+              <button type="button" className="ghost" onClick={() => { setPath(versions[versions.indexOf(path ?? "") - 1]); setMarks(undefined); }} disabled={!!busy}>↶ {L("ביטול פעולה", "Undo")}</button>
+            )}
           </>
         )}
         {video && <button type="button" onClick={() => info && setEditing({ info })} disabled={!info?.ready.proxy}>✎ {L("עריכה", "Edit")}</button>}

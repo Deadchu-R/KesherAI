@@ -58,6 +58,7 @@ function TraceList({ rows }: { rows: TraceRow[] }) {
                   <b>{t.step ?? "?"}</b>
                   <bdi>{t.method} {t.path}</bdi>
                   <b className={bad ? "danger" : ""}>{t.status ?? "?"}</b>
+                  {typeof t.status === "number" && <span className={`chip-text${bad ? " danger" : ""}`}>{bad ? L("נדחה", "rejected") : L("תקין", "ok")}</span>}
                   {t.error && <bdi className="danger">{t.error}</bdi>}
                 </div>
                 {t.reason && <div><bdi>{t.reason}</bdi></div>}

@@ -4,7 +4,7 @@ import { BUILT_IN, buildSurfaces, itemFromResult, loadSurfaceReaders, openTarget
 
 // The readers (what each tool step made) load on first use in the app; load them before the tests read results.
 await loadSurfaceReaders();
-import { clockText, fadeOps, fraction, gainOps, markRange, rangeAsk, rangeMessage, spriteCell, waveColumns } from "./media-surface.js";
+import { clockText, edgeAt, fadeOps, fraction, gainOps, markRange, rangeAsk, rangeMessage, spriteCell, waveColumns } from "./media-surface.js";
 
 const list = buildSurfaces(BUILT_IN, { parts: [], pluginPages: [] });
 
@@ -58,6 +58,14 @@ test("clockText, fraction and markRange", () => {
   assert.deepEqual(markRange(12.345, 4, 30), { start: 4, end: 12.35 });
   assert.deepEqual(markRange(-5, 99, 30), { start: 0, end: 30 });
   assert.equal(markRange(5, 5.05, 30), undefined);
+});
+
+test("edgeAt grabs the nearer handle within reach only", () => {
+  assert.equal(edgeAt(102, 100, 200), "start");
+  assert.equal(edgeAt(190, 100, 200), "end");
+  assert.equal(edgeAt(150, 100, 200), undefined);
+  assert.equal(edgeAt(20, 100, 200), undefined);
+  assert.equal(edgeAt(105, 100, 108), "end");
 });
 
 test("spriteCell: one thumbnail per `every` seconds, row by row, clamped to the last", () => {

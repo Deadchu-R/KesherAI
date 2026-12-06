@@ -25,6 +25,29 @@ export function controlFromResult(tool: string, ok: boolean): { kind: string; id
   return ok && (CONTROL_TOOLS.test(tool) || BROWSER_LIVE_TOOLS.test(tool)) ? { kind: "control", id: CONTROL_ITEM, title: "Computer control" } : undefined;
 }
 
+/** One action of the live log as the server gives it (`GET /api/control/live`, control-live-view.ts `LiveState`). */
+export interface CardStep {
+  at: string;
+  kind: "browser" | "computer";
+  action: string;
+  where?: string;
+  target?: string;
+  ok: boolean;
+}
+
+/**
+ * What the live card in the message shows (design "Browser step control card"): the current step with its page, and
+ * the steps before it, newest first.
+ *
+ * @param log - The live log, oldest first.
+ * @param before - How many earlier steps to list (the board shows 3).
+ * @returns The current step (undefined when there is none yet) and up to `before` earlier ones.
+ */
+export function cardSteps<T extends CardStep>(log: readonly T[], before = 3): { now?: T; recent: T[] } {
+  const now = log.at(-1);
+  return now ? { now, recent: log.slice(Math.max(0, log.length - 1 - before), -1).reverse() } : { recent: [] };
+}
+
 /**
  * The message "Ask about this" sends: the question, with a note of which screen it is about.
  *

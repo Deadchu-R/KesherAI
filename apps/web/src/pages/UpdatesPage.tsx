@@ -157,7 +157,9 @@ function Updates() {
           {ready.wait?.gaveUpUntil ? (
             <p className="small" style={{ color: "var(--warn)" }} role="status">{he ? `לא נמצא רגע פנוי במשך 6 שעות: העדכון האוטומטי ינסה שוב מחר (${clock(ready.wait.gaveUpUntil)}). "עדכן עכשיו" מתקין מיד.` : `No free moment for 6 hours: the automatic update tries again tomorrow (${clock(ready.wait.gaveUpUntil)}). "Update now" installs at once.`}</p>
           ) : ready.wait?.waitingSince ? (
-            <p className="small" role="status">⏳ {he ? `ממתין לרגע פנוי (מאז ${clock(ready.wait.waitingSince)})` : `Waiting for a free moment (since ${clock(ready.wait.waitingSince)})`}</p>
+            <p className="small" role="status" dir="auto" style={{ overflowWrap: "anywhere" }}>
+              {version && <bdi className="mono">v{version.version}</bdi>}{version && " · "}⏳ {he ? `ממתין לרגע פנוי (מאז ${clock(ready.wait.waitingSince)})` : `Waiting for a free moment (since ${clock(ready.wait.waitingSince)})`}
+            </p>
           ) : null}
           {ready.whenFree ? (
             <div className="row">
@@ -210,6 +212,20 @@ function Updates() {
             ? `העדכון ${ready.guard.lastRollback.from} בוטל (${clock(ready.guard.lastRollback.at)}): ${ready.guard.lastRollback.reason}. ${ready.guard.lastRollback.reinstalled ? `חזרה ל-${ready.guard.lastRollback.to}.` : "ההתקנה הקודמת לא נמצאה."} העדכון האוטומטי ידלג עליו.`
             : `Update ${ready.guard.lastRollback.from} was rolled back (${clock(ready.guard.lastRollback.at)}): ${ready.guard.lastRollback.reason}. ${ready.guard.lastRollback.reinstalled ? `Back on ${ready.guard.lastRollback.to}.` : "The previous installer was not found."} The automatic update skips it.`}
         </p>
+      )}
+      {/* The last rollback's technical details, folded (the board's "last rollback" card); wraps on a 390 px phone. */}
+      {ready?.guard?.lastRollback && Date.now() - ready.guard.lastRollback.at < 14 * 86_400_000 && (
+        <details className="update-rollback small">
+          <summary className="muted">{he ? "פרטים טכניים על הביטול" : "Rollback technical details"}</summary>
+          <dl className="update-rollback-list">
+            <dt>{he ? "גרסה שבוטלה" : "Rolled back"}</dt><dd><bdi className="mono">{ready.guard.lastRollback.from}</bdi></dd>
+            <dt>{he ? "חזרה לגרסה" : "Back to"}</dt><dd><bdi className="mono">{ready.guard.lastRollback.to}</bdi></dd>
+            <dt>{he ? "מתי" : "When"}</dt><dd><bdi>{new Date(ready.guard.lastRollback.at).toLocaleString(he ? "he-IL" : "en-GB")}</bdi></dd>
+            <dt>{he ? "סיבה" : "Reason"}</dt><dd dir="auto">{ready.guard.lastRollback.reason}</dd>
+            <dt>{he ? "התקנה קודמת" : "Previous installer"}</dt><dd>{ready.guard.lastRollback.reinstalled ? (he ? "הותקנה מחדש" : "Reinstalled") : he ? "לא נמצאה" : "Not found"}</dd>
+            {ready.guard.bad.length > 0 && <><dt>{he ? "גרסאות שמדלגים עליהן" : "Skipped versions"}</dt><dd><bdi className="mono">{ready.guard.bad.join(", ")}</bdi></dd></>}
+          </dl>
+        </details>
       )}
       {ready?.guard?.lastNotInstalled && Date.now() - ready.guard.lastNotInstalled.at < 14 * 86_400_000 && (
         <p className="error small" role="status" dir="auto" style={{ overflowWrap: "anywhere" }}>

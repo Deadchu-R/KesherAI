@@ -107,6 +107,13 @@ function ReportView({ id }: { id: string }) {
         {r.prompts.map((p) => <span key={p}>· KesherAI#{p}</span>)}
         <a href="#/task-inbox">· {L("משימות בתיבה", "Tasks in the inbox")}</a>
       </div>
+      {/* The summary is pinned above the details (tasks, prompt, full report), as the library board shows it. */}
+      {!!r.summary && (
+        <div className="card stack research-summary">
+          <b className="small">{L("תקציר", "Summary")}</b>
+          <span dir="auto">{r.summary}</span>
+        </div>
+      )}
       {(!!r.created?.length || !!r.needsRoee?.length) && <div className="card"><MadeTasks tasks={r.created} needsRoee={r.needsRoee} /></div>}
       {!!r.taskList?.length && (
         <div className="card stack research-tasks">

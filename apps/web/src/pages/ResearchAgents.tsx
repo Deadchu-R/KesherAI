@@ -33,6 +33,8 @@ export interface AgentQueueView { on: boolean; agents: number; leaseHours: numbe
 const STATE: Record<ItemState, [string, string]> = { waiting: ["ממתין", "Waiting"], paused: ["מושהה", "Paused"], working: ["בעבודה", "Working"], held: ["נעצר בבדיקת פרטיות", "Held by the privacy scan"] };
 
 const time = (ms?: number) => (ms ? new Date(ms).toLocaleString(getLocale() === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "numeric", hour: "2-digit", minute: "2-digit" }) : "");
+/** Each agent's daily run time in Gemini (the same times the explanation above names; set in Gemini, not here). */
+const RUN_AT: Readonly<Record<string, string>> = { A: "02:00", B: "08:00", C: "14:00", D: "20:00" };
 const copy = (text: string) => void clipboardWrite(text).then(() => toast(L("הועתק", "Copied")), () => toast(L("ההעתקה נכשלה", "Copy failed")));
 
 /** The research agents card and the research queue. */
@@ -117,9 +119,11 @@ export function ResearchAgents() {
               <div key={s.agent} className={`card stack research-agent research-agent-${s.state}`}>
                 <div className="row wrap">
                   <b className="grow">{L(`סוכן ${s.agent}`, `Agent ${s.agent}`)}</b>
+                  {RUN_AT[s.agent] && <span className="tinbox-chip" title={L("שעת הריצה היומית ב-Gemini", "The daily run time in Gemini")}>⏰ <bdi>{RUN_AT[s.agent]}</bdi></span>}
                   <span className={`tinbox-chip${s.state === "working" ? " research-st-sent" : ""}`}>{s.state === "working" ? L("בעבודה", "Working") : L("פנוי", "Idle")}</span>
                 </div>
                 {s.state === "working" && <span className="small" dir="auto">{s.title} · {L("מאז", "since")} {time(s.since)}</span>}
+                {!!s.lastPullAt && <span className="small muted">{L("משך לאחרונה:", "Last pulled:")} {time(s.lastPullAt)}</span>}
                 <span className="small muted">{s.lastSubmitAt ? `${L("נשלח לאחרונה:", "Last submitted:")} ${time(s.lastSubmitAt)}${s.lastTitle ? ` · ${s.lastTitle}` : ""}` : L("עוד לא שלח מחקר", "No research sent yet")}</span>
                 <button type="button" disabled={!p?.prompt} onClick={() => p?.prompt && copy(p.prompt)} title={p?.prompt ? L("פעולה מתוזמנת בלי כלים: פותחת את הקישור של הסוכן וכותבת את הדוח בצ'אט", "Scheduled action without tools: opens the agent's link and writes the report in the chat") : L("הדביקו קודם את כתובת המחבר", "Paste the connector address first")}>📋 {L("העתק פעולה מתוזמנת", "Copy scheduled action")}</button>
                 <button type="button" className="chip-text small" onClick={() => p && copy(p.manual)} title={p?.manual}>{L("צ'אט ידני (עם האפליקציה KesherAI)", "Manual chat (with the KesherAI app)")}</button>

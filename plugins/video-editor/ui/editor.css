@@ -91,3 +91,5 @@ dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
 
 /* The transition's preview in the player: the ending clip's last frame over the next, taken away the chosen way. */
 .viewer .veil { position: absolute; inset: 0; margin: auto; max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; pointer-events: none; }
+/* The chosen text's start and end, in seconds (inspector). */
+#textStart, #textEnd { width: 6em; min-width: 0; }

@@ -127,6 +127,27 @@ export function staleRunHours(saved) {
     return Number.isFinite(n) && n > 0 ? Math.min(168, n) : 0;
 }
 /**
+ * The history line a stale-Run move writes on the task (the runner) and that Settings > Task inbox shows as a live
+ * preview, so both always read the same.
+ *
+ * @param hours - How long the task waited, from {@link staleRunHours}.
+ * @param to - The executor it moved to.
+ * @returns The line, e.g. "moved after 12 h without Run → OpenCode Go".
+ */
+export function staleMoveLine(hours, to) {
+    return `moved after ${hours} h without Run → ${EXECUTOR_NAMES[to]}`;
+}
+/**
+ * The executor a stale-Run move goes to first: the first one in the code order that starts by itself (not Antigravity,
+ * which needs a tap). The move still skips it when it has no quota then (see {@link pickStaleMove}).
+ *
+ * @param order - The code failover order as saved (cleaned here).
+ * @returns The executor, or undefined when the order has none that starts by itself.
+ */
+export function staleBackup(order) {
+    return cleanFailoverOrder("code", order).find((x) => x !== "antigravity");
+}
+/**
  * Decides whether an Antigravity task that waits for the user's Run tap has waited too long and moves to an executor
  * that starts by itself. Antigravity must never start without the user's tap, so only the waiting is cut short, never
  * the rule. Never for a private or security-restricted task (it keeps its restrictions), a hand-locked one ("only this

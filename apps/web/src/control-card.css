@@ -81,3 +81,12 @@
 .ct-new > summary { cursor: pointer; font-weight: 600; min-height: 32px; }
 .ct-new textarea, .ct-new input { width: 100%; box-sizing: border-box; min-height: 40px; }
 .ct-new > * + * { margin-top: 6px; }
+
+/* The live step strip under the computer-control card in the message (ControlSurface.tsx ControlStepStrip). Works at 390 px: wraps, nothing escapes. */
+.item-card.control-steps { flex-direction: column; align-items: stretch; gap: 8px; }
+.control-steps .cl-now { min-width: 0; }
+.control-steps-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.control-steps-buttons button { flex: 1 1 90px; min-height: 40px; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+.control-steps-list { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 2px; }
+.control-steps-list li { overflow-wrap: anywhere; line-height: 1.4; }
+.control-steps-list li.bad { color: var(--live); }

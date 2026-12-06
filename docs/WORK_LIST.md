@@ -134,6 +134,15 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
     - 🔶 [S] (built on `night/rust-tray`: Ctrl+Alt+K in the native tray + tray item open `/quick` in an Edge app window; to check on the PC) Stage 2: quick-chat hotkey window: hook is `ChatService.handle("chat", { text })` on the local API (see chat.ts header); needs a global hotkey (PowerShell `RegisterHotKey`) + a small window opening `http://127.0.0.1:<port>/#t=<key>`. In-chat design board for the chat card still to add.
     - ✅ [S] Move the pure update helpers (compareVersions, installSpaceError, expectedSha512) to one shared file the app and the Companion both
       use (packages/shared/src/update-helpers.ts; the Companion's byte-equal copy is made by tools/sync-companion-helpers.mjs in its build and checked by updater.test.ts); packages/companion/package.json is in the release version bump (autonomy.ts VERSION_FILES).
+    - ⬜ [M] Phone notification categories (approved board "Phone notifications settings", 06.12; checked: MISSING — today
+      Settings › Notifications has only on/off switches per event type (runDone/runFailed/agents/waiting) and Android channels):
+      (1) shared `NOTIFY_CATEGORIES` in packages/shared (approvals, tasks to run, start/end of big tasks, finished chats,
+      research, reminders = reach the phone; handoffs, quotas, small tasks = quiet) with a `categoryOfNote()` helper + tests;
+      (2) tag every notify call in core (inbox-runner, autonomy, gemini-reader, routines, chats) with its category and drop
+      quiet ones before ntfy / the app channel (still in the in-app list); (3) a "What reaches the phone" card in
+      NotificationsSection.tsx: 9 rows with a switch each, the 3 quiet ones off by default, L(he,en), 390 px; saved through
+      PUT /api/notifications `categories`; (4) the same card in the chat (notifications surface) and remote (setting is
+      changeable from the phone). Check: a quiet-category note never reaches ntfy in a core test.
 0b. **Remote control of the PC with several monitors** (was far future): pick a monitor, switch, the phone sees and drives it.
    - ✅ Monitor list (Electron screen: bounds, DPI scale, primary, numbered left→right), live: a key on each picture
      changes when monitors are added/moved/rescaled and the phone reloads the list (apps/desktop/src/displays.ts).

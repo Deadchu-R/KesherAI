@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "./api";
 import { closePanel, openSurface } from "./ArtifactPanel";
-import { ControlLive } from "./ControlLive";
-import { controlAskMessage } from "./control-surface";
+import { ControlLive, lineText } from "./ControlLive";
+import { cardSteps, controlAskMessage } from "./control-surface";
+import type { LiveState } from "./control-live-view";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
@@ -17,6 +18,78 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
  * @param props - `item`: the control item.
  */
 export function ControlCard({ item, live }: SurfaceCardProps) {
+  return (
+    <>
+      <ControlCardOpen item={item} live={live} />
+      {live && <ControlStepStrip />}
+    </>
+  );
+}
+
+/**
+ * The live part of the card while the model drives the browser or the computer (design "Browser step control card"):
+ * the current step with its page, Pause / Take over / Stop, and the last 3 steps. It reads `GET /api/control/live`
+ * every 2 seconds while it is on screen (only while the model's turn runs) and acts through the same calls as the live
+ * view (ControlLive.tsx), never through the chat.
+ */
+function ControlStepStrip() {
+  const [st, setSt] = useState<LiveState | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const read = () => !document.hidden && api<LiveState>("/api/control/live").then((s) => alive && setSt(s), () => undefined);
+    void read();
+    const id = setInterval(read, 2000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, []);
+  if (!st) return null;
+  const { now, recent } = cardSteps(st.log);
+  const run = async (fn: () => Promise<Partial<LiveState>>) => {
+    setBusy(true);
+    try {
+      const r = await fn();
+      setSt((s) => (s ? { ...s, ...r } : s));
+    } catch (e) {
+      toast((e as Error).message);
+    }
+    setBusy(false);
+  };
+  const pause = () => run(() => api<{ paused: boolean }>("/api/control/pause", { method: "POST", body: { on: !st.paused } }));
+  const takeOver = () => run(() => api<{ takenOver: boolean }>("/api/browser/takeover", { method: "POST", body: { on: !st.takenOver } }));
+  const stop = () =>
+    run(() =>
+      Promise.all([api("/api/browser/stop", { method: "POST" }), api("/api/computer/stop", { method: "POST" })]).then(() => {
+        toast(L("נעצר: הדפדפן והמחשב.", "Stopped: the browser and the computer."));
+        return { browser: { ...st.browser, active: false }, computer: { ...st.computer, active: false } };
+      }),
+    );
+  return (
+    <div className="item-card control-steps" role="group" aria-label={L("שליטה בצעדים", "Step control")}>
+      <p className={`cl-now${st.paused ? " paused" : now ? " on" : ""}`} role="status" dir="auto">
+        <span className="cl-k">{st.paused ? L("מושהה", "Paused") : st.takenOver ? L("אצלך", "Yours") : L("עכשיו", "Now")}</span>{" "}
+        {now ? lineText(now) : L("עוד אין צעדים.", "No steps yet.")}
+      </p>
+      <div className="control-steps-buttons">
+        <button type="button" disabled={busy} onClick={() => void pause()}>{st.paused ? `▶ ${L("המשך", "Resume")}` : `⏸ ${L("השהיה", "Pause")}`}</button>
+        {st.browser.pane && <button type="button" disabled={busy} onClick={() => void takeOver()}>{st.takenOver ? `↩ ${L("החזרה למודל", "Give back")}` : `✋ ${L("השתלטות", "Take over")}`}</button>}
+        <button type="button" className="danger" disabled={busy} onClick={() => void stop()}>⏹ {L("עצור", "Stop")}</button>
+      </div>
+      {recent.length > 0 && (
+        <ol className="control-steps-list small muted">
+          {recent.map((a) => (
+            <li key={a.at} dir="auto" className={a.ok ? "" : "bad"}>{lineText(a)}</li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+/** The card's Open row: "Computer control", one line, Open. */
+function ControlCardOpen({ item, live }: SurfaceCardProps) {
   return (
     <button type="button" className="item-card control-card" onClick={() => openSurface(item)} aria-label={`${L("פתיחה", "Open")}: ${L("שליטה במחשב", "Computer control")}`}>
       <span className="item-card-text">

@@ -34,8 +34,8 @@ function computerWord(action: string): string {
   return x ? L(x[0], x[1]) : action;
 }
 
-/** One log line in words. */
-function lineText(a: LiveState["log"][number]): string {
+/** One log line in words (also the live card in the message, ControlSurface.tsx). */
+export function lineText(a: LiveState["log"][number]): string {
   const word = a.kind === "browser" ? actionWord(a.action) : computerWord(a.action);
   return `${word}${a.target ? `: ${a.target}` : ""}${a.where ? ` · ${a.where}` : ""}`;
 }

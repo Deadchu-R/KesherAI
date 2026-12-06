@@ -92,6 +92,21 @@ export function markRange(a: number, b: number, duration: number): Marks | undef
   return hi - lo >= 0.1 ? { start: Math.round(lo * 100) / 100, end: Math.round(hi * 100) / 100 } : undefined;
 }
 
+/**
+ * Which handle of a marked range a press grabs, so a drag moves only that edge (the board's handle-selected range).
+ * @param x - Where the press is, in px from the bar's start.
+ * @param lo - The range's start edge, in px.
+ * @param hi - The range's end edge, in px.
+ * @param slop - How near counts as on the handle, in px (big enough for a finger on a 390 px phone).
+ * @returns `start` or `end` for the nearer handle in reach, else undefined (a new range or a seek).
+ */
+export function edgeAt(x: number, lo: number, hi: number, slop = 14): "start" | "end" | undefined {
+  const dl = Math.abs(x - lo);
+  const dh = Math.abs(x - hi);
+  if (Math.min(dl, dh) > slop) return undefined;
+  return dl < dh ? "start" : "end";
+}
+
 /** Where a time is on a bar, 0 to 1. */
 export const fraction = (t: number, duration: number): number => (duration > 0 ? Math.min(1, Math.max(0, t / duration)) : 0);
 

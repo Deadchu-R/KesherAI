@@ -85,6 +85,13 @@ export function CodeTab() {
   return (
     <div className="stack code-tab">
       {v.blocked && <div className="card small code-blocked">⚠ {v.blocked}</div>}
+      {/* The agents' PR snapshot at a glance (the board's top row): open, CI running, merged, needs Roee. */}
+      <div className="row wrap code-snapshot small" role="status">
+        <span className="chip-text">{L("פתוחות", "Open")}: {waiting.length + going.length}</span>
+        <span className="chip-text">{L("CI רץ", "CI running")}: {v.prs.filter((p) => p.ci === "pending" && p.stage !== "merged" && p.stage !== "closed").length}</span>
+        <span className="chip-text">{L("מוזגו", "Merged")}: {v.prs.filter((p) => p.stage === "merged").length}</span>
+        <span className={`chip-text${waiting.length ? " on" : ""}`}>{L("מחכות לך", "Needs Roee")}: {waiting.length}</span>
+      </div>
       <h2>{L(`מחכות לך (${waiting.length})`, `Needs Roee (${waiting.length})`)}</h2>
       {waiting.length ? waiting.map((p) => <PrRow key={p.number} p={p} act={(n, a) => void act(n, a)} busy={busy} />) : <p className="small muted">{L("אין בקשות מיזוג שמחכות לך.", "No pull requests wait for you.")}</p>}
       {going.length > 0 && <h2>{L("בבדיקה", "In progress")}</h2>}

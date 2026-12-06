@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanFailoverOrder, failoverBlock, failoverOrder, failoverWhy, FAILOVER_DEFAULTS, MAX_QUOTA_MOVES, pickFailover, pickStaleMove, staleRunHours, type ExecutorRoom, type FailoverTask } from "./quota-failover.js";
+import { cleanFailoverOrder, failoverBlock, failoverOrder, failoverWhy, FAILOVER_DEFAULTS, MAX_QUOTA_MOVES, pickFailover, pickStaleMove, staleBackup, staleMoveLine, staleRunHours, type ExecutorRoom, type FailoverTask } from "./quota-failover.js";
 
 const task = (o: Partial<FailoverTask> = {}): FailoverTask => ({ kind: "code", size: "M", risk: "low", status: "waiting", executor: "auto", runBy: "antigravity", relayOk: true, trainOk: false, sensitive: false, ...o });
 const open: ExecutorRoom = { open: true };
@@ -190,6 +190,12 @@ test("stale Run: off with 0, and private, security, hand-locked, running or over
   for (const o of [{ sensitive: true }, { relayOk: false }, { trainOk: false }, { onlyThis: true }, { status: "running" as const }, { runBy: "opencode" as const }, { moves: MAX_QUOTA_MOVES }]) {
     assert.equal(pickStaleMove({ ...t, ...o }, r, FAILOVER_DEFAULTS, 99 * h, 12).action, "stay", JSON.stringify(o));
   }
+});
+
+test("staleMoveLine and staleBackup: the history line and the first agent that starts by itself", () => {
+  assert.equal(staleMoveLine(12, "opencode"), "moved after 12 h without Run → OpenCode Go");
+  assert.equal(staleBackup(["antigravity", "opencode"]), "opencode");
+  assert.notEqual(staleBackup(undefined), "antigravity");
 });
 
 test("staleRunHours: absent = 12, 0 or a bad value = off, capped at a week", () => {
