@@ -3,7 +3,7 @@ import { api, isRemote } from "./api";
 import { getLocale, t, he$ } from "./i18n";
 import { toast } from "./library";
 import { signInConnector } from "./chat/ConnectorSignInCard";
-import { checkConnectorUrl, connectorId, signInLine, type SignInInfo } from "./chat/connector-sign-in";
+import { asleepBadge, checkConnectorUrl, connectorId, signInLine, type SignInInfo } from "./chat/connector-sign-in";
 import { clipboardWrite } from "./clipboard";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -13,12 +13,19 @@ interface Server {
   id: string; name: string; transport: "stdio" | "http"; command?: string; args?: string[]; url?: string;
   env?: Record<string, string>; headers?: Record<string, string>; enabled: boolean; preset?: string; disabledTools?: string[];
   signedIn: boolean; signIn?: SignInInfo; oauth?: { clientId: string; scope?: string }; hasClientSecret?: boolean;
-  status: { state: "off" | "connecting" | "ready" | "needs-sign-in" | "error"; error?: string; tools: Tool[]; server?: string; needsScope?: string };
+  /** `asleep`: a packaged program offered from its last start, woken by the first call (core mcp.ts). */
+  status: { state: "off" | "connecting" | "ready" | "needs-sign-in" | "error"; error?: string; tools: Tool[]; server?: string; needsScope?: string; asleep?: boolean };
 }
 interface Field { key: string; label: string; secret?: boolean; target: string; help?: string; prefix?: string }
 interface Preset { id: string; name: string; he: string; en: string; transport: "stdio" | "http"; url?: string; command?: string; args?: string[]; fields?: Field[]; signIn?: boolean; needs?: string; link?: string }
 
 const STATE_CLASS: Record<Server["status"]["state"], string> = { ready: "good", error: "bad", "needs-sign-in": "warn", connecting: "", off: "" };
+
+/** The small "asleep" pill beside a packaged program's state (no badge when it runs). */
+function asleep(status: Server["status"]) {
+  const b = asleepBadge(status, getLocale() === "he");
+  return b ? <span className="pill" title={b.hint} aria-label={b.hint}>💤 {b.text}</span> : null;
+}
 
 /**
  * Connections → MCP: tools from other apps (Notion, GitHub, Jira, Unity…)
@@ -69,6 +76,7 @@ export function McpSection() {
               <div className="row">
                 <strong className="grow">{s.name}</strong>
                 <span className={`pill ${STATE_CLASS[s.status.state]}`} title={s.status.error}>{t(`mcpState_${s.status.state.replace(/-/g, "_")}` as "mcpState_ready", { n: String(s.status.tools.length) })}</span>
+                {asleep(s.status)}
               </div>
               <span className="mono muted small" dir="ltr">{s.transport === "http" ? s.url : [s.command, ...(s.args ?? [])].join(" ")}</span>
               {s.signIn && <span className="muted small mcp-signin-line" dir="auto">{signInLine(s.signIn, getLocale() === "he")}</span>}

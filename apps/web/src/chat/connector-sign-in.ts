@@ -39,6 +39,21 @@ export function needingSignIn<T extends ConnectorLike>(servers: readonly T[], di
 }
 
 /**
+ * The "asleep" badge of a packaged program (.mcpb / plugin server, core mcp.ts lazy start): its tools are offered from
+ * the last start and the first call wakes it; it stops again after 10 minutes idle. Only a ready server can be asleep.
+ *
+ * @param status - The server's status from `/api/mcp`.
+ * @param he - Hebrew.
+ * @returns The badge's text and its hover/reader hint, or undefined when it is not asleep.
+ */
+export function asleepBadge(status: { state: string; asleep?: boolean }, he: boolean): { text: string; hint: string } | undefined {
+  if (status.state !== "ready" || status.asleep !== true) return undefined;
+  return he
+    ? { text: "ישן", hint: "התוכנה לא רצה עכשיו. הכלים מוצעים כרגיל, והיא תתעורר בשימוש הראשון ותיעצר שוב אחרי 10 דקות בלי שימוש." }
+    : { text: "asleep", hint: "The program is not running now. Its tools are offered as usual; it wakes on the first call and stops again after 10 idle minutes." };
+}
+
+/**
  * The status line under a signed-in connector: who, where, and until when.
  *
  * @param info - The sign-in.

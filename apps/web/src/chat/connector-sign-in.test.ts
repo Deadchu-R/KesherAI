@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkConnectorUrl, connectorId, needingSignIn, signInLine } from "./connector-sign-in";
+import { asleepBadge, checkConnectorUrl, connectorId, needingSignIn, signInLine } from "./connector-sign-in";
 
 const conn = (id: string, state: string, extra: Partial<{ enabled: boolean; transport: "stdio" | "http" }> = {}) => ({ id, name: id, enabled: true, transport: "http" as const, status: { state }, ...extra });
 
@@ -31,4 +31,13 @@ test("add by URL: https only (http for this computer), ids from names", () => {
   assert.deepEqual(checkConnectorUrl(""), { error: "empty" });
   assert.equal(connectorId("My Hub (PC)"), "my-hub-pc");
   assert.equal(connectorId("שלום"), "connector");
+});
+
+test("asleepBadge: only a ready packaged program that is not running gets the badge, in both languages", () => {
+  assert.equal(asleepBadge({ state: "ready", asleep: true }, false)?.text, "asleep");
+  assert.equal(asleepBadge({ state: "ready", asleep: true }, true)?.text, "ישן");
+  assert.match(asleepBadge({ state: "ready", asleep: true }, false)!.hint, /first call/);
+  assert.equal(asleepBadge({ state: "ready" }, false), undefined);
+  assert.equal(asleepBadge({ state: "ready", asleep: false }, true), undefined);
+  assert.equal(asleepBadge({ state: "error", asleep: true }, false), undefined);
 });
