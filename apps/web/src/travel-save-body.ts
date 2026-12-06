@@ -2,7 +2,7 @@
  * What "☆ Save" sends for a flight or stay card (`POST /api/travel/saved`, core saved.ts checks it again). Pure and
  * tiny, so the chat surfaces that show the button load almost nothing for it.
  */
-import type { FlightRowData, FlightRowsData } from "./flight-filters";
+import { seatsOf, type FlightRowData, type FlightRowsData } from "./flight-filters";
 import type { StayCardData, StaysData } from "./stays-surface";
 import type { TourCardData, ToursData } from "./tours-surface";
 
@@ -19,8 +19,8 @@ export function flightSaveBody(r: FlightRowData, data: Pick<FlightRowsData, "que
   const q = data.query;
   return {
     kind: "flight",
-    query: { from: q.from, to: q.to, depart: q.depart, ...(q.return ? { return: q.return } : {}), adults: q.adults, cabin: q.cabin },
-    card: { name: r.airline, source: r.source, price: r.price, currency: r.currency, ...(r.ils !== undefined ? { ils: r.ils } : {}), perPerson: PER_PERSON.has(r.source), people: q.adults, out: r.out, ...(r.back ? { back: r.back } : {}), ...(r.bags !== undefined ? { bags: r.bags } : {}), ...(r.url ? { url: r.url } : {}) },
+    query: { from: q.from, to: q.to, depart: q.depart, ...(q.return ? { return: q.return } : {}), adults: q.adults, ...(q.childAges?.length ? { child_ages: q.childAges } : {}), cabin: q.cabin },
+    card: { name: r.airline, source: r.source, price: r.price, currency: r.currency, ...(r.ils !== undefined ? { ils: r.ils } : {}), perPerson: PER_PERSON.has(r.source), people: seatsOf(q), out: r.out, ...(r.back ? { back: r.back } : {}), ...(r.bags !== undefined ? { bags: r.bags } : {}), ...(r.url ? { url: r.url } : {}) },
   };
 }
 

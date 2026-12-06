@@ -47,6 +47,7 @@ const FORM_ERRORS: Record<TravelFormError, [string, string]> = {
   "date-needed": ["חסר תאריך.", "A date is missing."],
   "month-needed": ["חסר חודש.", "A month is missing."],
   "date-order": ["תאריך החזרה לפני היציאה.", "The return is before the departure."],
+  "kids-ages": ["גילי הילדים: מספרים 0-17 (למשל 8, 1), עד 9 נוסעים, תינוק אחד לכל מבוגר.", "Children's ages: numbers 0-17 (e.g. 8, 1), up to 9 travellers, one infant per adult."],
   "date-past": ["התאריך כבר עבר.", "That date is in the past."],
   "city-needed": ["חסרה עיר.", "A city is missing."],
   "url-invalid": ["צריך קישור שמתחיל ב-https://", "A link that starts with https:// is needed."],
@@ -201,7 +202,8 @@ function FlightsTab({ st, reload, init }: { st: TravelState; reload: () => void;
         <Field label={L("אל", "To")}><input dir="ltr" value={f.to} maxLength={3} placeholder="ROM" autoCapitalize="characters" onChange={(e) => set({ to: e.target.value })} /></Field>
         <Field label={f.flexible ? L("חודש יציאה", "Departure month") : L("יציאה", "Depart")}><input type={f.flexible ? "month" : "date"} min={f.flexible ? todayDate().slice(0, 7) : todayDate()} value={f.depart} onChange={(e) => set({ depart: e.target.value })} /></Field>
         <Field label={f.flexible ? L("חודש חזרה (לא חובה)", "Return month (optional)") : L("חזרה (לא חובה)", "Return (optional)")}><input type={f.flexible ? "month" : "date"} min={f.depart || undefined} value={f.back} onChange={(e) => set({ back: e.target.value })} /></Field>
-        {!f.flexible && <Field label={L("נוסעים", "Passengers")}><input type="number" min={1} max={9} inputMode="numeric" value={f.adults} onChange={(e) => set({ adults: Number(e.target.value) })} /></Field>}
+        {!f.flexible && <Field label={L("מבוגרים", "Adults")}><input type="number" min={1} max={9} inputMode="numeric" value={f.adults} onChange={(e) => set({ adults: Number(e.target.value) })} /></Field>}
+        {!f.flexible && <Field label={L("גילי ילדים (לא חובה)", "Children's ages (optional)")}><input dir="ltr" value={f.kids ?? ""} maxLength={30} inputMode="numeric" placeholder={L("למשל 8, 1", "e.g. 8, 1")} title={L("גיל כל ילד ביום הטיסה; מתחת ל-2 = תינוק על הברכיים", "Each child's age on the travel day; under 2 = lap infant")} onChange={(e) => set({ kids: e.target.value })} /></Field>}
         {!f.flexible && f.back && (
           <Field label={L("גמישות בתאריכים", "Flexible dates")}>
             <select value={f.flex ?? 0} onChange={(e) => set({ flex: Number(e.target.value) })}>

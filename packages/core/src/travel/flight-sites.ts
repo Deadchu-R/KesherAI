@@ -17,7 +17,7 @@
 import type { FlightGrid } from "./flight-grid.js";
 import type { EcbRates } from "./flights.js";
 import { moneyIn, onSite, pageLines, ReadCache, shortId, type PageRead, type PrivateReader } from "./site-read.js";
-import type { FlightOffer, FlightQuery, Layover } from "./types.js";
+import { passengersText, type FlightOffer, type FlightQuery, type Layover } from "./types.js";
 
 /** The sites whose pages are read. */
 export type FlightSite = "google" | "skyscanner" | "kayak";
@@ -95,10 +95,12 @@ const yymmdd = (d: string): string => d.slice(2, 4) + d.slice(5, 7) + d.slice(8,
  */
 export function flightSiteLinks(q: FlightQuery): FlightSiteLink[] {
   const cabin = q.cabin === "premium_economy" ? "premiumeconomy" : q.cabin;
-  const text = `Flights from ${q.from} to ${q.to} on ${q.depart}${q.return ? ` through ${q.return}` : ""} for ${q.adults} adult${q.adults === 1 ? "" : "s"}${q.cabin === "economy" ? "" : ` ${q.cabin.replace("_", " ")}`}`;
+  // Children by age: Skyscanner takes the ages joined by "|"; Kayak "children-8-1L" (1L = a lap infant under 2).
+  const kids = q.childAges ?? [];
+  const text = `Flights from ${q.from} to ${q.to} on ${q.depart}${q.return ? ` through ${q.return}` : ""} for ${passengersText(q)}${q.cabin === "economy" ? "" : ` ${q.cabin.replace("_", " ")}`}`;
   const google = `https://www.google.com/travel/flights?q=${encodeURIComponent(text)}&curr=USD&hl=en`;
-  const skyscanner = `https://www.skyscanner.com/transport/flights/${q.from.toLowerCase()}/${q.to.toLowerCase()}/${yymmdd(q.depart)}/${q.return ? `${yymmdd(q.return)}/` : ""}?adultsv2=${q.adults}&cabinclass=${cabin}&currency=USD&rtn=${q.return ? 1 : 0}`;
-  const kayak = `https://www.kayak.com/flights/${q.from}-${q.to}/${q.depart}${q.return ? `/${q.return}` : ""}/${q.adults}adults${q.cabin === "economy" ? "" : `/${cabin}`}?sort=price_a&currency=USD`;
+  const skyscanner = `https://www.skyscanner.com/transport/flights/${q.from.toLowerCase()}/${q.to.toLowerCase()}/${yymmdd(q.depart)}/${q.return ? `${yymmdd(q.return)}/` : ""}?adultsv2=${q.adults}${kids.length ? `&childrenv2=${kids.join("|")}` : ""}&cabinclass=${cabin}&currency=USD&rtn=${q.return ? 1 : 0}`;
+  const kayak = `https://www.kayak.com/flights/${q.from}-${q.to}/${q.depart}${q.return ? `/${q.return}` : ""}/${q.adults}adults${kids.length ? `/children-${kids.map((a) => (a < 2 ? "1L" : String(a))).join("-")}` : ""}${q.cabin === "economy" ? "" : `/${cabin}`}?sort=price_a&currency=USD`;
   return [{ site: "google", url: google }, { site: "skyscanner", url: skyscanner }, { site: "kayak", url: kayak }];
 }
 
@@ -346,7 +348,7 @@ const legText = (l: RowLeg): string => [l.depart ? (l.arrive ? `${l.depart}-${l.
  */
 export function flightRowsText(r: FlightRowsResult, max = 10): string {
   const q = r.query;
-  const lines = [`Flights ${q.from} -> ${q.to} · ${q.depart}${q.return ? ` to ${q.return}` : " one way"} · ${q.adults} adult${q.adults === 1 ? "" : "s"} · sources: ${r.used.map(sourceName).join(", ") || "none gave prices"}`];
+  const lines = [`Flights ${q.from} -> ${q.to} · ${q.depart}${q.return ? ` to ${q.return}` : " one way"} · ${passengersText(q)} · sources: ${r.used.map(sourceName).join(", ") || "none gave prices"}`];
   if (!r.rows.length) lines.push("No flights found.");
   else {
     lines.push("| # | Source | Airline | Out | Back | Price |", "| - | - | - | - | - | - |");

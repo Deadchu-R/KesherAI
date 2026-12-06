@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildFlights, buildLink, buildStays, buildTours, chatContext, CHAT_CONTEXT_MAX, panelItem, watchBody, type FlightsForm } from "./travel-page";
+import { buildFlights, buildLink, parseKidAges, buildStays, buildTours, chatContext, CHAT_CONTEXT_MAX, panelItem, watchBody, type FlightsForm } from "./travel-page";
 import { parsePageRef, pageTitle } from "./page-surface";
 
 const NOW = Date.parse("2026-11-29T10:00:00");
@@ -125,4 +125,17 @@ test("flights: ± days go to the set-date search as spread_days (return trips on
   const none = buildFlights(flights({ hubs: "ATH" }), "TLV", NOW);
   assert.ok(none.ok);
   assert.equal(none.body.month.hubs, undefined);
+});
+
+test("flights: children's ages are read (commas or spaces), wrong ages are named, and none means no field", () => {
+  const r = buildFlights(flights({ adults: 2, kids: "8, 1" }), "TLV", NOW);
+  assert.ok(r.ok && r.body.exact);
+  assert.deepEqual(r.body.exact.child_ages, [8, 1]);
+  const none = buildFlights(flights({ kids: " " }), "TLV", NOW);
+  assert.ok(none.ok && none.body.exact && !("child_ages" in none.body.exact));
+  const bad = buildFlights(flights({ adults: 1, kids: "0 1" }), "TLV", NOW);
+  assert.ok(!bad.ok && bad.error === "kids-ages");
+  assert.equal(parseKidAges("18", 1), undefined);
+  assert.equal(parseKidAges("5 5 5 5 5 5 5 5 5", 1), undefined);
+  assert.deepEqual(parseKidAges("12 3", 1), [12, 3]);
 });

@@ -13,7 +13,38 @@ export interface FlightQuery {
   depart: string;
   return?: string;
   adults: number;
+  /**
+   * Children's ages on the travel day, 0-17, like Skyscanner's "children and ages" (left out: none). Under 2 is an
+   * infant on a lap; 2-11 a child; 12-17 pays as an adult on most airlines (Amadeus counts them as adults).
+   */
+  childAges?: number[];
   cabin: Cabin;
+}
+
+/** Most travellers in one search (adults + children), the limit the fare sites and APIs share. */
+export const MAX_TRAVELLERS = 9;
+
+/**
+ * The passengers of a query in words, for headers and the Google Flights search text.
+ *
+ * @param q - The query (adults and children's ages).
+ * @returns For example "2 adults, 2 children (8, 1)".
+ */
+export function passengersText(q: Pick<FlightQuery, "adults" | "childAges">): string {
+  const kids = q.childAges ?? [];
+  const a = `${q.adults} adult${q.adults === 1 ? "" : "s"}`;
+  return kids.length ? `${a}, ${kids.length} ${kids.length === 1 ? "child" : "children"} (${kids.join(", ")})` : a;
+}
+
+/**
+ * The passengers who take a seat and pay a fare: adults and children aged 2 or more (a lap infant pays only a small
+ * fee). Used to turn a per-person price into a group price.
+ *
+ * @param q - The query.
+ * @returns At least 1.
+ */
+export function seatedTravellers(q: Pick<FlightQuery, "adults" | "childAges">): number {
+  return Math.max(1, q.adults + (q.childAges ?? []).filter((a) => a >= 2).length);
 }
 
 /** A stay search. `city` is a name ("Rome") or a 3-letter IATA city code ("ROM"). */

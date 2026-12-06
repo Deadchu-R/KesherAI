@@ -1,6 +1,6 @@
 import type { SearchResult } from "./service.js";
 import { NO_KEY_TEXT } from "./service.js";
-import type { FlightOffer, FlightQuery, Leg, StayOffer, StayQuery } from "./types.js";
+import { passengersText, type FlightOffer, type FlightQuery, type Leg, type StayOffer, type StayQuery } from "./types.js";
 
 /**
  * The result of a search as text: a short header and a compact Markdown table the model reads and the chat shows as a
@@ -52,7 +52,7 @@ function notes(r: SearchResult<unknown>): string[] {
  */
 export function flightsText(q: FlightQuery, r: SearchResult<FlightOffer>): string {
   if (r.noKey) return NO_KEY_TEXT;
-  const head = `Flights ${q.from} -> ${q.to} · ${q.depart}${q.return ? ` to ${q.return}` : " one way"} · ${q.adults} adult${q.adults === 1 ? "" : "s"} · ${q.cabin.replace("_", " ")} · ${r.used.join(" + ") || "no provider answered"}`;
+  const head = `Flights ${q.from} -> ${q.to} · ${q.depart}${q.return ? ` to ${q.return}` : " one way"} · ${passengersText(q)} · ${q.cabin.replace("_", " ")} · ${r.used.join(" + ") || "no provider answered"}`;
   if (!r.offers.length) return [head, "No flights found.", ...notes(r)].join("\n");
   const rows = r.offers.slice(0, MAX_ROWS).map((o, i) => `| ${i + 1} | ${o.airlineName} ${o.airline}${o.israeli ? " ★" : ""} | ${legText(o.out)} | ${o.back ? legText(o.back) : "-"} | ${o.out.stops} | ${priceText(o.price, o.currency, o.ils)} |`);
   const first = r.offers[0]!;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { layoverCitiesOf, layoversOf, stopoverOf, secondFrom, airlinesOf, applyFilters, cardOf, dayPartOf, detailsOf, durationText, filtersOn, longestHours, noFilters, parseFlightRows, pricesOf, sortRows, stopsOf, totalMinutes, type FlightFilters, type FlightRowData } from "./flight-filters";
+import { layoverCitiesOf, layoversOf, stopoverOf, secondFrom, airlinesOf, applyFilters, cardOf, dayPartOf, detailsOf, durationText, filtersOn, longestHours, noFilters, parseFlightRows, pricesOf, sortRows, stopsOf, totalMinutes, type FlightFilters, type FlightRowData, seatsOf } from "./flight-filters";
 
 const row = (id: string, over: Partial<FlightRowData> = {}): FlightRowData => ({ id, source: "google", airline: "Wizz Air", out: { depart: "06:10", arrive: "09:05", stops: 0, minutes: 235 }, price: 200, currency: "USD", ils: 720, ...over });
 const ROWS = [
@@ -153,4 +153,9 @@ test("flight details: known layovers and bags drop the 'unknown' notes and list 
   const p = parseFlightRows({ query: { from: "TLV", to: "FCO", depart: "2027-03-10" }, rows: [{ ...LAY[2], out: { ...LAY[2]!.out, layovers: [{ at: "IST", minutes: 1560 }, { at: "bad" }] } }] })!;
   assert.deepEqual(p.rows[0]!.out.layovers, [{ at: "IST", minutes: 1560 }]);
   assert.equal(p.rows[0]!.bags, true);
+});
+
+test("seatsOf: adults and children 2+ pay a seat, a lap infant does not", () => {
+  assert.equal(seatsOf({ adults: 2, childAges: [8, 1] }), 3);
+  assert.equal(seatsOf({ adults: 1 }), 1);
 });

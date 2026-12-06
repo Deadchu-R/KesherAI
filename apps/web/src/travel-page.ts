@@ -9,7 +9,7 @@ export type TravelTab = "flights" | "stays" | "tours" | "link" | "saved";
 export const TRAVEL_TABS: readonly TravelTab[] = ["flights", "stays", "tours", "link", "saved"];
 
 /** What can be wrong with a form (shown by the page in Hebrew or English). */
-export type TravelFormError = "from-to" | "same-airport" | "date-needed" | "month-needed" | "date-order" | "date-past" | "city-needed" | "url-invalid" | "hubs-many";
+export type TravelFormError = "from-to" | "same-airport" | "date-needed" | "month-needed" | "date-order" | "date-past" | "city-needed" | "url-invalid" | "hubs-many" | "kids-ages";
 
 /** A form turned into a request body, or the first thing wrong with it. */
 export type Built<T> = { ok: true; body: T } | { ok: false; error: TravelFormError };
@@ -42,6 +42,8 @@ export interface FlightsForm {
   /** Flexible: the whole month, the cheapest days on a calendar, instead of one set date. */
   flexible: boolean;
   adults: number;
+  /** Children's ages, as typed ("8, 1"; under 2 = lap infant); "" or unset for none. Set days only. */
+  kids?: string;
   /** Self-transfer hubs for the calendar ("ATH, IST"): flexible, or set days with `split`. */
   hubs: string;
   /** Set days: also look for cheaper split tickets via a hub (the hubs above, or {@link DEFAULT_HUBS}). */
@@ -53,7 +55,7 @@ export interface FlightsForm {
 }
 
 /** Body of `/api/travel/search/flights` (the chat's `travel_search_flights`). */
-export interface FlightsExactBody { from: string; to: string; depart: string; return?: string; adults: number; sources?: string[]; spread_days?: number }
+export interface FlightsExactBody { from: string; to: string; depart: string; return?: string; adults: number; child_ages?: number[]; sources?: string[]; spread_days?: number }
 
 /** Hubs tried for split tickets when the user names none (common cheap self-transfer cities from Israel). */
 export const DEFAULT_HUBS: readonly string[] = ["ATH", "LCA", "IST"];
@@ -95,11 +97,30 @@ export function buildFlights(f: FlightsForm, origin: string, now: number = Date.
   month.month = f.depart.slice(0, 7);
   if (f.back) month.return_month = f.back.slice(0, 7);
   const exact: FlightsExactBody = { from, to, depart: f.depart, adults: Math.min(9, Math.max(1, Math.round(f.adults) || 1)) };
+  const kids = parseKidAges(f.kids ?? "", exact.adults);
+  if (!kids) return fail("kids-ages");
+  if (kids.length) exact.child_ages = kids;
   if (f.back) exact.return = f.back;
   if (f.sources?.length) exact.sources = f.sources;
   const flex = Math.round(f.flex ?? 0);
   if (f.back && flex >= 1 && flex <= 7) exact.spread_days = flex;
   return { ok: true, body: { month, exact } };
+}
+
+/**
+ * Reads the children's ages field: numbers 0-17 split by commas or spaces, at most 9 travellers in all and one lap
+ * infant (under 2) per adult (the same rule as the server's `cleanChildAges`).
+ *
+ * @param text - What was typed ("8, 1"); empty = no children.
+ * @param adults - The adults in the form.
+ * @returns The ages, `[]` for none, or `undefined` when the field is wrong.
+ */
+export function parseKidAges(text: string, adults: number): number[] | undefined {
+  const parts = text.split(/[\s,;]+/).filter(Boolean);
+  const ages = parts.map(Number);
+  if (ages.some((a) => !Number.isInteger(a) || a < 0 || a > 17)) return undefined;
+  if (adults + ages.length > 9 || ages.filter((a) => a < 2).length > adults) return undefined;
+  return ages;
 }
 
 /**

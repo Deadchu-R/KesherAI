@@ -9,6 +9,7 @@ import { rowFromOffer } from "./flight-sites.js";
 import { flightsText } from "./format.js";
 import { IlsRates, parseBoi } from "./ils.js";
 import { buildTravel } from "./index.js";
+import { passengersText, seatedTravellers } from "./types.js";
 import { cleanFlightQuery, cleanStayQuery, NO_KEY_TEXT, TravelService, type TravelSettings } from "./service.js";
 import { travelTools } from "./tools.js";
 import type { HttpFetch, HttpInit } from "./types.js";
@@ -348,4 +349,21 @@ test("watches: a scheduled tracking polls on its own schedule, stops after its l
   now = Date.parse("2027-01-12T10:00:00Z");
   assert.equal(await w.pollDue(), 0);
   assert.equal((await w.all())[0]!.expired, true, "its last day passed");
+});
+
+test("cleanFlightQuery: children by age (array or text), at most 9 travellers, one lap infant per adult", () => {
+  const base = { from: "TLV", to: "FCO", depart: "2099-03-10", adults: 2 };
+  assert.deepEqual(cleanFlightQuery({ ...base, child_ages: [8, 1] }, "TLV").childAges, [8, 1]);
+  assert.deepEqual(cleanFlightQuery({ ...base, child_ages: "12, 0" }, "TLV").childAges, [12, 0]);
+  assert.equal("childAges" in cleanFlightQuery({ ...base, child_ages: [] }, "TLV"), false);
+  assert.throws(() => cleanFlightQuery({ ...base, child_ages: [18] }, "TLV"), /0-17/);
+  assert.throws(() => cleanFlightQuery({ ...base, child_ages: [1.5] }, "TLV"), /0-17/);
+  assert.throws(() => cleanFlightQuery({ ...base, child_ages: [0, 1, 1] }, "TLV"), /infant/);
+  assert.throws(() => cleanFlightQuery({ ...base, adults: 8, child_ages: [5, 6] }, "TLV"), /9 travellers/);
+});
+
+test("passengers: the header text and the seats that pay (a lap infant does not)", () => {
+  assert.equal(passengersText({ adults: 1 }), "1 adult");
+  assert.equal(passengersText({ adults: 2, childAges: [8] }), "2 adults, 1 child (8)");
+  assert.equal(seatedTravellers({ adults: 2, childAges: [8, 1] }), 3);
 });

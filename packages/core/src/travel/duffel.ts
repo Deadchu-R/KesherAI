@@ -41,7 +41,7 @@ export function duffel(o: { token: string; http: HttpFetch }): TravelProvider {
     label: "Duffel",
     async searchFlights(q: FlightQuery, signal?: AbortSignal): Promise<FlightOffer[]> {
       const slices = [{ origin: q.from, destination: q.to, departure_date: q.depart }, ...(q.return ? [{ origin: q.to, destination: q.from, departure_date: q.return }] : [])];
-      const body = JSON.stringify({ data: { slices, passengers: Array.from({ length: q.adults }, () => ({ type: "adult" })), cabin_class: q.cabin } });
+      const body = JSON.stringify({ data: { slices, passengers: [...Array.from({ length: q.adults }, () => ({ type: "adult" })), ...(q.childAges ?? []).map((age) => ({ age }))], cabin_class: q.cabin } });
       const res = await o.http(`${DUFFEL_URL}/air/offer_requests?return_offers=true&supplier_timeout=15000`, {
         method: "POST",
         headers: { Authorization: `Bearer ${o.token}`, "Duffel-Version": "v2", "Content-Type": "application/json", Accept: "application/json" },

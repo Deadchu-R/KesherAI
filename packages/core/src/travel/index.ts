@@ -7,7 +7,7 @@ import { StaySearchService } from "./stays.js";
 import { TourSearchService } from "./tours.js";
 import { NO_KEY_TEXT, TravelService, type TravelSettings } from "./service.js";
 import { TravelWatches, type Watch } from "./watches.js";
-import type { FlightQuery, HttpFetch, StayQuery } from "./types.js";
+import { seatedTravellers, type FlightQuery, type HttpFetch, type StayQuery } from "./types.js";
 import { TripWeather } from "./weather.js";
 import { SavedTravel } from "./saved.js";
 
@@ -89,7 +89,7 @@ async function cheapest(service: TravelService, w: Watch, flights?: FlightPrices
     const q = w.query as FlightQuery;
     const fare = (await flights.exact({ from: q.from, to: q.to, depart: q.depart, ...(q.return ? { return: q.return } : {}) }).catch(() => []))[0];
     const rate = fare ? await ecb?.usdTo("ILS").catch(() => undefined) : undefined;
-    if (fare && rate) return { ils: Math.round(fare.price * rate.rate * q.adults), who: `${fare.airline} (Travelpayouts)` };
+    if (fare && rate) return { ils: Math.round(fare.price * rate.rate * seatedTravellers(q)), who: `${fare.airline} (Travelpayouts)` };
   }
   if (r.noKey) return { error: NO_KEY_TEXT };
   if (!best) return { error: r.errors[0] ?? "No price found." };

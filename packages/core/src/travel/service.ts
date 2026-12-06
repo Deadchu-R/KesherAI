@@ -1,7 +1,7 @@
 import { amadeus } from "./amadeus.js";
 import { duffel } from "./duffel.js";
 import { IlsRates } from "./ils.js";
-import { TravelError, type Cabin, type FlightOffer, type FlightQuery, type HttpFetch, type StayOffer, type StayQuery, type TravelProvider } from "./types.js";
+import { MAX_TRAVELLERS, TravelError, type Cabin, type FlightOffer, type FlightQuery, type HttpFetch, type StayOffer, type StayQuery, type TravelProvider } from "./types.js";
 
 /** The user's travel settings (the `travel` part of the config; keys are sealed on disk, see config.ts). */
 export interface TravelSettings {
@@ -79,9 +79,29 @@ export function cleanFlightQuery(raw: Record<string, unknown>, origin: string, n
   if (ret && ret < depart) throw new TravelError("bad-input", "return is before depart.");
   const adults = Math.floor(Number(raw.adults ?? 1));
   if (!(adults >= 1 && adults <= 9)) throw new TravelError("bad-input", "adults must be 1 to 9.");
+  const childAges = cleanChildAges(raw.child_ages ?? raw.childAges, adults);
   const cabin = String(raw.cabin ?? "economy").toLowerCase() as Cabin;
   if (!CABINS.includes(cabin)) throw new TravelError("bad-input", `cabin must be one of ${CABINS.join(", ")}.`);
-  return { from, to, depart, ...(ret ? { return: ret } : {}), adults, cabin };
+  return { from, to, depart, ...(ret ? { return: ret } : {}), adults, ...(childAges.length ? { childAges } : {}), cabin };
+}
+
+/**
+ * Checks children's ages: whole numbers 0-17 (a list, or text such as "8, 1"), at most 9 travellers in all, and no
+ * more lap infants (under 2) than adults, as airlines allow one infant per adult.
+ *
+ * @param raw - The ages as given (array, number or text); missing or empty means no children.
+ * @param adults - The adults already checked.
+ * @returns The ages in the order given.
+ * @throws TravelError "bad-input" with what to fix.
+ */
+export function cleanChildAges(raw: unknown, adults: number): number[] {
+  if (raw === undefined || raw === null || raw === "") return [];
+  const list = Array.isArray(raw) ? raw : typeof raw === "number" ? [raw] : String(raw).split(/[\s,;]+/).filter(Boolean);
+  const ages = list.map((v) => Number(v));
+  if (ages.some((a) => !Number.isInteger(a) || a < 0 || a > 17)) throw new TravelError("bad-input", "child_ages must be whole ages 0-17 (e.g. [8, 1]).");
+  if (adults + ages.length > MAX_TRAVELLERS) throw new TravelError("bad-input", `at most ${MAX_TRAVELLERS} travellers (adults + children).`);
+  if (ages.filter((a) => a < 2).length > adults) throw new TravelError("bad-input", "one lap infant (under 2) per adult at most.");
+  return ages;
 }
 
 /**

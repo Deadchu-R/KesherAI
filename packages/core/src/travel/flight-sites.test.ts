@@ -32,6 +32,13 @@ test("links: each site's public search page carries the airports, the dates and 
   assert.match(flightSiteLinks(ONE_WAY)[2]!.url, /TLV-FCO\/2027-03-10\/1adults/);
 });
 
+test("links: children by age go to every site (Skyscanner ages by |, Kayak 1L for a lap infant, Google in words)", () => {
+  const [g, s, k] = flightSiteLinks({ ...Q, childAges: [8, 1] });
+  assert.match(new URL(g!.url).searchParams.get("q")!, /for 2 adults, 2 children \(8, 1\)/);
+  assert.match(s!.url, /adultsv2=2&childrenv2=8\|1&cabinclass/);
+  assert.match(k!.url, /\/2adults\/children-8-1L\?/);
+});
+
 test("small parsers: duration and stops", () => {
   assert.equal(durationIn("3 hr 55 min"), 235);
   assert.equal(durationIn("5h 10m"), 310);

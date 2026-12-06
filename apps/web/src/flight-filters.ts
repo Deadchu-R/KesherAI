@@ -43,7 +43,8 @@ export interface FlightRowData {
 
 /** What the exact-days search answers (the `surface.data` of `travel_search_flights`). */
 export interface FlightRowsData {
-  query: { from: string; to: string; depart: string; return?: string; adults: number; cabin: string };
+  /** `childAges`: children by age (under 2 = lap infant), when the search had children. */
+  query: { from: string; to: string; depart: string; return?: string; adults: number; childAges?: number[]; cabin: string };
   rows: FlightRowData[];
   links: Array<{ site: string; url: string }>;
   used: string[];
@@ -82,7 +83,7 @@ export function parseFlightRows(raw: unknown): FlightRowsData | undefined {
     rows.push({ id: r.id, source: r.source, airline: typeof r.airline === "string" ? r.airline : "", ...(r.israeli === true ? { israeli: true } : {}), out, ...(back ? { back } : {}), price: r.price, currency: r.currency, ...(num(r.ils) ? { ils: r.ils } : {}), ...(typeof r.bags === "boolean" ? { bags: r.bags } : {}), ...(typeof r.url === "string" ? { url: r.url } : {}) });
   }
   return {
-    query: { from: q.from as string, to: q.to as string, depart: q.depart as string, ...(typeof q.return === "string" ? { return: q.return } : {}), adults: num(q.adults) ? q.adults : 1, cabin: typeof q.cabin === "string" ? q.cabin : "economy" },
+    query: { from: q.from as string, to: q.to as string, depart: q.depart as string, ...(typeof q.return === "string" ? { return: q.return } : {}), adults: num(q.adults) ? q.adults : 1, ...(Array.isArray(q.childAges) && q.childAges.every(num) ? { childAges: q.childAges as number[] } : {}), cabin: typeof q.cabin === "string" ? q.cabin : "economy" },
     rows,
     links: Array.isArray(raw.links) ? raw.links.filter((l): l is { site: string; url: string } => isObj(l) && typeof l.site === "string" && !!safeFlightUrl(typeof l.url === "string" ? l.url : undefined)) : [],
     used: Array.isArray(raw.used) ? raw.used.filter((u): u is string => typeof u === "string") : [],
@@ -285,6 +286,17 @@ export interface Amount {
 }
 
 /**
+ * The travellers who pay a seat: adults plus children aged 2 or more (a lap infant pays only a small fee), so the
+ * group price of a per-person fare counts them.
+ *
+ * @param q - The search's passengers.
+ * @returns 1-9.
+ */
+export function seatsOf(q: { adults: number; childAges?: readonly number[] }): number {
+  return Math.min(9, Math.max(1, q.adults + (q.childAges ?? []).filter((a) => a >= 2).length));
+}
+
+/**
  * The price per person and for the whole group of a row.
  *
  * @param r - The row.
@@ -362,7 +374,7 @@ export interface FlightDetails {
  * @param data - The search it came from (the adults, the sites' search pages).
  */
 export function detailsOf(r: FlightRowData, data: Pick<FlightRowsData, "query" | "links">): FlightDetails {
-  const card = cardOf(r, data.query.adults);
+  const card = cardOf(r, seatsOf(data.query));
   const via = (l: RowLegData) => (l.layovers ?? []).map((x) => (x.minutes === undefined ? x.at : `${x.at} ${durationText(x.minutes)}`));
   const legs: DetailLeg[] = [{ label: "out", ...(r.out.depart ? { depart: r.out.depart } : {}), ...(r.out.arrive ? { arrive: r.out.arrive } : {}), stops: r.out.stops, duration: durationText(r.out.minutes), via: via(r.out) }];
   if (r.back) legs.push({ label: "back", ...(r.back.depart ? { depart: r.back.depart } : {}), ...(r.back.arrive ? { arrive: r.back.arrive } : {}), stops: r.back.stops, duration: durationText(r.back.minutes), via: via(r.back) });

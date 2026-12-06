@@ -297,7 +297,8 @@ export function travelTools(d: TravelToolDeps): AgentTool[] {
     to: { type: "string", description: "Arrival airport, 3-letter IATA code (e.g. FCO for Rome)." },
     depart: { type: "string", description: "Departure date, YYYY-MM-DD." },
     return: { type: "string", description: "Return date, YYYY-MM-DD; leave out for one way." },
-    adults: { type: "integer", description: "Passengers, 1-9 (default 1)." },
+    adults: { type: "integer", description: "Adult passengers, 1-9 (default 1)." },
+    child_ages: { type: "array", items: { type: "integer", minimum: 0, maximum: 17 }, description: "Children's ages on the travel day, one number per child (e.g. [8, 1]; under 2 = lap infant, one per adult). Leave out when no children. Adults + children at most 9." },
     cabin: { type: "string", enum: ["economy", "premium_economy", "business", "first"], description: "Default economy." },
   };
   const stayProps = {

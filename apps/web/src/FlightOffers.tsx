@@ -4,6 +4,7 @@ import type { SecondCurrency } from "./flights-surface";
 import {
   DAY_PARTS, SOURCE_NAMES, airlinesOf, layoverCitiesOf, amountText, applyFilters, cardOf, detailsOf, filtersOn, longestHours, noFilters, sortRows,
   type DayPart, type FlightCard, type FlightFilters, type FlightRowData, type FlightRowsData, type SortBy,
+  seatsOf,
 } from "./flight-filters";
 import { L, dayText, openLabel, openPage } from "./travel-ui";
 import { SaveFlight } from "./SaveButton";
@@ -85,7 +86,7 @@ function Sheet({ r, data, second, onClose }: { r: FlightRowData; data: FlightRow
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-  const adults = data.query.adults;
+  const adults = seatsOf(data.query);
   const NOTE = {
     "layover-unknown": L("המקור לא מציג את אורך ההמתנה בחיבור ואת העיר: בדקו באתר.", "The source does not show how long the layover is or in which city: check on the site."),
     "bags-unknown": L("המקור לא אומר מה כלול במזוודות: בדקו באתר.", "The source does not say what bags are included: check on the site."),
@@ -138,7 +139,7 @@ export function FlightOffers({ data, second }: { data: FlightRowsData; second?: 
   const [by, setBy] = useState<SortBy>("best");
   const [open, setOpen] = useState<string>();
   const [more, setMore] = useState(false);
-  const adults = data.query.adults;
+  const adults = seatsOf(data.query);
   const airlines = useMemo(() => airlinesOf(data.rows), [data.rows]);
   const top = useMemo(() => longestHours(data.rows), [data.rows]);
   const cities = useMemo(() => layoverCitiesOf(data.rows), [data.rows]);

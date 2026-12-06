@@ -93,6 +93,14 @@ export function amadeus(o: AmadeusOptions): TravelProvider {
     async searchFlights(q: FlightQuery, signal?: AbortSignal): Promise<FlightOffer[]> {
       const params: Record<string, string> = { originLocationCode: q.from, destinationLocationCode: q.to, departureDate: q.depart, adults: String(q.adults), travelClass: CABIN[q.cabin] ?? "ECONOMY", max: "20" };
       if (q.return) params.returnDate = q.return;
+      // Amadeus counts by kind, not age: under 2 = infants, 2-11 = children, 12-17 pay as adults.
+      const ages = q.childAges ?? [];
+      const infants = ages.filter((a) => a < 2).length;
+      const children = ages.filter((a) => a >= 2 && a <= 11).length;
+      const teens = ages.filter((a) => a >= 12).length;
+      if (teens) params.adults = String(q.adults + teens);
+      if (children) params.children = String(children);
+      if (infants) params.infants = String(infants);
       const j = await get("/v2/shopping/flight-offers", params, signal);
       const names = obj(obj(j.dictionaries).carriers);
       const out: FlightOffer[] = [];

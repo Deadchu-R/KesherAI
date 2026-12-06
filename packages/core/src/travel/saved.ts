@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
+import { cleanChildAges } from "./service.js";
 import type { Cabin, FlightQuery, StayQuery } from "./types.js";
 
 /**
@@ -85,6 +86,23 @@ const CODE = /^[A-Z]{3}$/;
 const TIME = /^\d{2}:\d{2}$/;
 const CABINS: readonly Cabin[] = ["economy", "premium_economy", "business", "first"];
 
+/**
+ * The children's ages of a saved flight, checked like a search's; ages that do not pass are dropped (the card still
+ * saves, as a search with adults only).
+ *
+ * @param raw - The ages the page sent.
+ * @param adults - The saved adults.
+ * @returns `{ childAges }` when there are good ages, else nothing to spread.
+ */
+function savedChildAges(raw: unknown, adults: number): { childAges?: number[] } {
+  try {
+    const ages = cleanChildAges(raw, adults);
+    return ages.length ? { childAges: ages } : {};
+  } catch {
+    return {};
+  }
+}
+
 /** @returns A checked leg, or undefined. */
 function cleanLeg(v: unknown): SavedLeg | undefined {
   if (!isObj(v)) return undefined;
@@ -119,7 +137,7 @@ export function cleanSaved(body: unknown): Omit<SavedItem, "id" | "savedAt"> | {
     const depart = typeof q.depart === "string" && DAY.test(q.depart) ? q.depart : "";
     const ret = typeof q.return === "string" && DAY.test(q.return) && q.return >= depart ? q.return : undefined;
     if (!CODE.test(from) || !CODE.test(to) || !depart) return { error: "A saved flight needs from, to and the departure day." };
-    query = { from, to, depart, ...(ret ? { return: ret } : {}), adults: Math.round(num(q.adults, 1, 9) ?? 1), cabin: CABINS.includes(q.cabin as Cabin) ? (q.cabin as Cabin) : "economy" };
+    query = { from, to, depart, ...(ret ? { return: ret } : {}), adults: Math.round(num(q.adults, 1, 9) ?? 1), ...savedChildAges(q.child_ages ?? q.childAges, Math.round(num(q.adults, 1, 9) ?? 1)), cabin: CABINS.includes(q.cabin as Cabin) ? (q.cabin as Cabin) : "economy" };
     title = `${from} → ${to} · ${depart}${ret ? ` – ${ret}` : ""}`;
   } else if (kind === "tour") {
     const city = text(q.city, 60);
