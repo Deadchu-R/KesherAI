@@ -560,9 +560,13 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       return h?.on ? h.url : undefined;
     },
     startTunnel: () => tunnel.start(config.port),
+    // The gpu string another computer shows: the cards plus their memory, so the LAN cluster card can pool it.
     gpu: async () => {
       const nv = await nvidiaGpus();
-      return nv.length ? nv.map((g) => g.name).join(" + ") : undefined;
+      if (nv.length) return nv.map((g) => `${g.name} (${Math.round(g.vramTotal / 1024 ** 3)} GB)`).join(" + ");
+      const { detectHardwareCached } = await import("@kesher/downloads");
+      const hw = await detectHardwareCached().catch(() => undefined);
+      return hw?.unifiedMemory && hw.ramTotal > 0 ? `Unified memory (${Math.round(hw.ramTotal / 1024 ** 3)} GB)` : undefined;
     },
     version: async () => (await updater.version()).version,
     save: persist,
