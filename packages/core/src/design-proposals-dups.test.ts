@@ -113,8 +113,10 @@ test("the route answers 409 approved-exists with the approved ids, and takes the
   try {
     await designProposalRoutes(app, r.store);
     const [a] = await r.store.add(sub());
+    await r.store.idle();
     await r.store.decide(a!, "accepted");
     const [b] = await r.store.add(sub());
+    await r.store.idle();
     const first = await app.inject({ method: "POST", url: `/api/design-proposals/${b}/decide`, payload: { state: "accepted" } });
     assert.equal(first.statusCode, 409);
     assert.deepEqual({ code: first.json().code, approved: first.json().approved }, { code: "approved-exists", approved: [a] });

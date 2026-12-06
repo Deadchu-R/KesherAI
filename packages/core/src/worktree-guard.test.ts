@@ -38,15 +38,28 @@ test("isOwnWorktree: a real worktree of the repo passes", async () => {
   await rm(repo, { recursive: true, force: true });
 });
 
+/** Windows can hold a file for a moment after git touched it (EPERM): try again a few times. */
+async function retry(f: () => Promise<unknown>): Promise<void> {
+  for (let i = 0; ; i++) {
+    try {
+      await f();
+      return;
+    } catch (e) {
+      if (i >= 8) throw e;
+      await new Promise((r) => setTimeout(r, 150));
+    }
+  }
+}
+
 test("isOwnWorktree: a lost .git link, the main checkout, another repo's worktree or a plain folder fail", async () => {
   const { repo, wt } = await repoWithWorktree();
   const other = await repoWithWorktree();
   assert.equal(await isOwnWorktree(repo, repo, git), false, "the user's own checkout (a .git folder) is never reset");
   assert.equal(await isOwnWorktree(other.wt, repo, git), false, "a worktree of another repo");
   assert.equal(await isOwnWorktree(join(repo, "missing"), repo, git), false);
-  await writeFile(join(wt, ".git"), "not a link\n");
+  await retry(async () => { await rm(join(wt, ".git"), { force: true }); await writeFile(join(wt, ".git"), "not a link\n"); });
   assert.equal(await isOwnWorktree(wt, repo, git), false, "a broken .git file");
-  await rm(join(wt, ".git"));
+  await retry(() => rm(join(wt, ".git"), { force: true }));
   assert.equal(await isOwnWorktree(wt, repo, git), false, "no .git: git would walk up to the user's checkout");
   await rm(repo, { recursive: true, force: true });
   await rm(other.repo, { recursive: true, force: true });
