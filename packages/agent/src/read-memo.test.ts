@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { AgentEvent, ToolCall } from "@kesher/shared";
@@ -125,6 +125,24 @@ test("plugin hooks: PreToolUse refuses a call, PostToolUse and Stop are told, Us
   assert.equal(r[1]!.ok, false);
   assert.equal(r[1]!.output, "Refused by a hook.");
   assert.deepEqual(seen, ["prompt:go", "post:read_file:true", "stop"]);
+});
+
+test("plugin hooks: PreToolUse can rewrite a call's input; the chat is told and the gate checks the new input", async () => {
+  const gated: string[] = [];
+  const { session, ws } = await run([{ calls: [{ name: "write_file", arguments: { path: "b.md", content: "y\n" } }, { name: "write_file", arguments: { path: "c.md", content: "z\n" } }] }, { text: "done" }], async (s) => {
+    s.setCallGate((c) => {
+      if (c.path) gated.push(c.path);
+      return c.path === "blocked.md" ? "Not that file." : undefined;
+    });
+    s.setHooks({ preTool: async (c) => ({ input: { ...c.input, path: c.input.path === "c.md" ? "blocked.md" : "renamed.md" }, by: "acme" }) });
+  });
+  const r = results(session);
+  assert.equal(r[0]!.ok, true);
+  assert.equal(await readFile(join(ws, "renamed.md"), "utf8"), "y\n", "the new input ran");
+  assert.equal(r[1]!.ok, false);
+  assert.equal(r[1]!.output, "Not that file.", "the rewritten input is gated again");
+  assert.deepEqual(gated, ["b.md", "renamed.md", "c.md", "blocked.md"]);
+  assert.ok(session.events.some((e) => e.type === "note" && e.text.startsWith("[acme] changed the input of write_file")));
 });
 
 test("plugin hooks: a UserPromptSubmit hook can refuse the message, and the model is not called", async () => {

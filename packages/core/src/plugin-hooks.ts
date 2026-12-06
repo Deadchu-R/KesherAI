@@ -1,6 +1,7 @@
 /**
  * Hooks from Claude Code plugins (`hooks/hooks.json`): shell commands that run when something happens in a chat.
- * Supported events: SessionStart (runs once, before the chat's first message; what it prints is context for the model, it cannot refuse), PreToolUse (may refuse a tool call), PostToolUse, UserPromptSubmit (may refuse a message or add
+ * Supported events: SessionStart (runs once, before the chat's first message; what it prints is context for the model, it cannot refuse), PreToolUse (may refuse a tool call, or rewrite its input with `updatedInput`; the new input still goes through every
+ * KesherAI check and approval, and the chat shows that it changed), PostToolUse, UserPromptSubmit (may refuse a message or add
  * text for the model), Stop, Notification (the agent waits for an approval; the plugin is only told) and PreCompact (the chat is about
  * to be summarised; cannot refuse). Each command gets the event as JSON on its standard input, a timeout, and
  * `CLAUDE_PLUGIN_ROOT` (the plugin's folder) in its environment.
@@ -120,11 +121,31 @@ interface Verdict {
   block?: string;
   /** Text for the model (UserPromptSubmit). */
   context?: string;
+  /** A new input for the tool call (PreToolUse `updatedInput`); it replaces the old input whole. */
+  input?: Record<string, unknown>;
+  /** The plugin whose hook gave the last new input. */
+  changedBy?: string;
+}
+
+/** The largest rewritten tool input a hook may give (bytes of JSON); a bigger one is ignored. */
+export const HOOK_INPUT_MAX = 100_000;
+
+/**
+ * Reads a PreToolUse hook's `updatedInput`: kept only when it is a plain JSON object of at most {@link HOOK_INPUT_MAX}
+ * bytes. `permissionDecision: "allow"` never skips KesherAI's own approvals: the new input is checked and asked about
+ * like any other call.
+ *
+ * @param v - The `updatedInput` value the hook printed.
+ */
+function readUpdatedInput(v: unknown): Record<string, unknown> | undefined {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+  return JSON.stringify(v).length <= HOOK_INPUT_MAX ? (v as Record<string, unknown>) : undefined;
 }
 
 /**
  * Reads a hook's answer: exit code 2 refuses with its error text; exit 0 may print JSON (`decision: "block"`,
- * `hookSpecificOutput.permissionDecision: "deny"`, `additionalContext`); for UserPromptSubmit plain output is context.
+ * `hookSpecificOutput.permissionDecision: "deny"`, `additionalContext`, and for PreToolUse `updatedInput`); for
+ * UserPromptSubmit plain output is context.
  *
  * @param r - What the command gave.
  * @param event - The event it ran for.
@@ -136,11 +157,14 @@ export function readVerdict(r: HookResult, event: string): Verdict {
   const out = r.stdout.trim();
   if (!out) return {};
   try {
-    const j = JSON.parse(out) as { decision?: string; reason?: string; hookSpecificOutput?: { permissionDecision?: string; permissionDecisionReason?: string; additionalContext?: string } };
+    const j = JSON.parse(out) as { decision?: string; reason?: string; hookSpecificOutput?: { permissionDecision?: string; permissionDecisionReason?: string; additionalContext?: string; updatedInput?: unknown } };
     const h = j.hookSpecificOutput;
     if (j.decision === "block" || h?.permissionDecision === "deny") return { block: String(j.reason ?? h?.permissionDecisionReason ?? "A plugin hook refused this.").slice(0, 2000) };
-    if (h?.additionalContext) return { context: String(h.additionalContext).slice(0, 8000) };
-    return {};
+    const input = event === "PreToolUse" ? readUpdatedInput(h?.updatedInput) : undefined;
+    const v: Verdict = {};
+    if (h?.additionalContext) v.context = String(h.additionalContext).slice(0, 8000);
+    if (input) v.input = input;
+    return v;
   } catch {
     return event === "UserPromptSubmit" || event === "SessionStart" ? { context: out.slice(0, 8000) } : {};
   }
@@ -170,7 +194,8 @@ export class HookRunner {
   async fire(event: HookEvent, tool: string | undefined, payload: Record<string, unknown>, base: { sessionId: string; cwd?: string }): Promise<Verdict> {
     const out: Verdict = {};
     for (const h of this.commands().filter((c) => c.event === event && (tool === undefined || matchesTool(c.matcher, tool)))) {
-      const stdin = JSON.stringify({ session_id: base.sessionId, ...(base.cwd ? { cwd: base.cwd } : {}), hook_event_name: event, ...payload });
+      // A hook after one that rewrote the input sees the new input.
+      const stdin = JSON.stringify({ session_id: base.sessionId, ...(base.cwd ? { cwd: base.cwd } : {}), hook_event_name: event, ...payload, ...(out.input ? { tool_input: out.input } : {}) });
       const launch = await this.sandbox?.(h, base.cwd).catch(() => undefined);
       const r = await this.exec({ ...(launch ? { launch: { command: launch.command, args: launch.args } } : {}), command: h.command, cwd: base.cwd ?? h.root, env: { ...h.env, CLAUDE_PLUGIN_ROOT: h.root, ...(base.cwd ? { CLAUDE_PROJECT_DIR: base.cwd } : {}) }, stdin, timeoutMs: Math.min(Math.max(h.timeoutMs, 1000), HOOK_MAX_MS) }).catch(
         (): HookResult => ({ code: null, stdout: "", stderr: "", timedOut: false }),
@@ -178,6 +203,10 @@ export class HookRunner {
       const v = readVerdict(r, event);
       if (v.block && event !== "SessionStart" && event !== "Notification" && event !== "PreCompact") return { block: `[${h.plugin}] ${v.block}` };
       if (v.context) out.context = [out.context, v.context].filter(Boolean).join("\n");
+      if (v.input && event === "PreToolUse") {
+        out.input = v.input;
+        out.changedBy = h.plugin;
+      }
     }
     return out;
   }
@@ -201,7 +230,11 @@ export class HookRunner {
         const context = [first?.context, v.context].filter(Boolean).join("\n");
         return context ? { context } : undefined;
       },
-      preTool: async (call) => (await this.fire("PreToolUse", call.name, { tool_name: claudeToolName(call.name), tool_input: call.input }, base)).block,
+      preTool: async (call) => {
+        const v = await this.fire("PreToolUse", call.name, { tool_name: claudeToolName(call.name), tool_input: call.input }, base);
+        if (v.block) return v.block;
+        return v.input ? { input: v.input, by: v.changedBy ?? "plugin" } : undefined;
+      },
       postTool: async (call, result) => {
         await this.fire("PostToolUse", call.name, { tool_name: claudeToolName(call.name), tool_input: call.input, tool_response: { success: result.ok, output: result.output.slice(0, 20_000) } }, base);
       },

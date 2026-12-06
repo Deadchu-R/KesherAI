@@ -154,8 +154,11 @@ export const READ_ONLY_TOOLS: ReadonlySet<string> = new Set(["read_file", "list_
 export interface SessionHooks {
   /** The user sent a message: may refuse it (`block` is shown as a note) or add `context` for the model. */
   userPrompt?(text: string): Promise<{ block?: string; context?: string } | undefined>;
-  /** A tool is about to run: returns why it is refused, or undefined to let it run. */
-  preTool?(call: { name: string; input: Record<string, unknown> }): Promise<string | undefined>;
+  /**
+   * A tool is about to run: returns why it is refused (a string), a new input for it (`input`, with the plugin that
+   * changed it in `by`; the call is checked again with it), or undefined to let it run as it is.
+   */
+  preTool?(call: { name: string; input: Record<string, unknown> }): Promise<string | { input: Record<string, unknown>; by: string } | undefined>;
   /** A tool ran. */
   postTool?(call: { name: string; input: Record<string, unknown> }, result: { ok: boolean; output: string }): Promise<void>;
   /** The agent finished answering. */
@@ -2417,9 +2420,20 @@ export class AgentSession extends EventEmitter<{ event: [AgentEvent] }> {
       return gated;
     }
     const hooked = await this.hooks?.preTool?.({ name: call.name, input: call.arguments });
-    if (hooked) {
+    if (typeof hooked === "string") {
       this.push({ type: "tool_result", callId: call.id, name: call.name, ok: false, output: hooked });
       return hooked;
+    }
+    if (hooked) {
+      // A plugin hook rewrote the input: the chat is told, and the new input passes the same gate again; the
+      // approvals and guards below already read it.
+      call = { ...call, arguments: hooked.input };
+      this.push({ type: "note", text: `[${hooked.by}] changed the input of ${call.name}: ${JSON.stringify(hooked.input).slice(0, 300)}` });
+      const regated = this.callGate?.({ name: call.name, risk: tool.risk, ...(typeof call.arguments.path === "string" ? { path: call.arguments.path } : {}) });
+      if (regated) {
+        this.push({ type: "tool_result", callId: call.id, name: call.name, ok: false, output: regated });
+        return regated;
+      }
     }
     const step = this.readMemo.tick();
     // A write outside what this run may change is refused now, with what it may change (not found only at commit time).

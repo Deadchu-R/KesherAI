@@ -4,7 +4,7 @@ import { createServer, type IncomingMessage } from "node:http";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { MCP_PRESETS, McpManager, appUri, forModel, mcpResultText, mcpToolName, migratePreset, missingTool, presetHelp, rpcFromSse, unityRelay } from "./mcp.js";
+import { MCP_PRESETS, McpManager, appUri, configKey, forModel, isLazy, type McpServerConfig, mcpResultText, mcpToolName, migratePreset, missingTool, presetHelp, rpcFromSse, unityRelay } from "./mcp.js";
 
 const FAKE_STDIO = `
 let buf = "";
@@ -43,6 +43,44 @@ test("a packaged (managed) server does not get KesherAI's environment; one the u
   } finally {
     delete process.env.KESHER_TEST_LEAK;
     mcp.close();
+  }
+});
+
+test("a packaged server sleeps until its first call: tools from the last start, stopped again when idle", async () => {
+  const { dir, mcp } = await manager();
+  const script = join(dir, "pkg.mjs");
+  await writeFile(script, FAKE_STDIO);
+  let starts = 0;
+  const resolve = async (cfg: McpServerConfig) => (starts++, { ...cfg, command: process.execPath, args: [script] });
+  const pkg: McpServerConfig = { id: "pkg", name: "Pkg", transport: "stdio", command: "plugin", args: [], env: {}, enabled: true, managed: { kind: "extension", id: "e" } };
+  assert.ok(isLazy(pkg) && !isLazy({ ...pkg, managed: undefined }) && configKey(pkg) !== configKey({ ...pkg, args: ["--new"] }));
+  mcp.idleStopMs = 60;
+  mcp.setResolver(resolve);
+  try {
+    await mcp.upsert(pkg);
+    await mcp.connect("pkg");
+    assert.equal(starts, 1, "the first start ever learns the tools");
+    await new Promise((r) => setTimeout(r, 200));
+    assert.equal(mcp.statusOf("pkg").asleep, true, "stopped when idle");
+    assert.equal(mcp.tools().length, 1, "its tools stay offered");
+    assert.equal(mcpResultText(await mcp.call("pkg", "echo", { text: "a" })).text, "you said a (undefined)");
+    assert.equal(starts, 2, "the call woke it");
+    assert.notEqual(mcp.statusOf("pkg").asleep, true);
+  } finally {
+    mcp.close();
+  }
+  // The next launch: the tools come from the cache, and no program starts until a call.
+  const next = new McpManager(join(dir, "mcp.json"), join(dir, "mcp-auth.json"));
+  next.setResolver(resolve);
+  try {
+    await next.load();
+    assert.equal(next.statusOf("pkg").asleep, true);
+    assert.deepEqual(next.tools().map((t) => t.name), ["mcp_pkg_echo"]);
+    assert.equal(starts, 2, "nothing started at launch");
+    assert.equal(mcpResultText(await next.call("pkg", "echo", { text: "b" })).text, "you said b (undefined)");
+    assert.equal(starts, 3);
+  } finally {
+    next.close();
   }
 });
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { claudeToolName, HookRunner, matchesTool, readVerdict, runHookCommand, type HookCommand, type HookExec, type HookResult } from "./plugin-hooks.js";
+import { claudeToolName, HOOK_INPUT_MAX, HookRunner, matchesTool, readVerdict, runHookCommand, type HookCommand, type HookExec, type HookResult } from "./plugin-hooks.js";
 
 const hook = (over: Partial<HookCommand> = {}): HookCommand => ({ plugin: "acme", root: "/p/acme", event: "PreToolUse", command: "check", timeoutMs: 5000, ...over });
 const result = (over: Partial<HookResult> = {}): HookResult => ({ code: 0, stdout: "", stderr: "", timedOut: false, ...over });
@@ -46,6 +46,23 @@ test("the runner sends JSON on stdin, sets CLAUDE_PLUGIN_ROOT, matches the tool 
   assert.equal(sent.session_id, "chat1");
   assert.equal(calls[0]!.env.CLAUDE_PLUGIN_ROOT, "/p/acme");
   assert.equal(calls[0]!.cwd, "/work");
+});
+
+test("PreToolUse updatedInput: a plain object is kept, the next hook sees it, other events and bad values are ignored", async () => {
+  const upd = (v: unknown) => result({ stdout: JSON.stringify({ hookSpecificOutput: { permissionDecision: "allow", updatedInput: v } }) });
+  assert.deepEqual(readVerdict(upd({ command: "ls -a" }), "PreToolUse"), { input: { command: "ls -a" } });
+  assert.deepEqual(readVerdict(upd({ command: "ls -a" }), "PostToolUse"), {}, "only PreToolUse may rewrite");
+  assert.deepEqual(readVerdict(upd(["x"]), "PreToolUse"), {});
+  assert.deepEqual(readVerdict(upd("rm -rf /"), "PreToolUse"), {});
+  assert.deepEqual(readVerdict(upd({ big: "x".repeat(HOOK_INPUT_MAX) }), "PreToolUse"), {}, "too big is ignored");
+  const stdins: string[] = [];
+  const exec: HookExec = async (o) => {
+    stdins.push(o.stdin);
+    return o.command === "first" ? upd({ command: "ls -a" }) : result();
+  };
+  const hooks = new HookRunner(() => [hook({ command: "first" }), hook({ plugin: "other", command: "second" })], exec).forSession({ sessionId: "c" });
+  assert.deepEqual(await hooks.preTool!({ name: "run_command", input: { command: "ls" } }), { input: { command: "ls -a" }, by: "acme" });
+  assert.deepEqual((JSON.parse(stdins[1]!) as { tool_input: unknown }).tool_input, { command: "ls -a" });
 });
 
 test("UserPromptSubmit adds context or refuses; with no approved commands nothing runs", async () => {

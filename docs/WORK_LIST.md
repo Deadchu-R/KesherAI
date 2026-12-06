@@ -307,12 +307,12 @@ connected from a KesherAI chat — sign in, list tools, run kesher_tasks.
   McpSection.tsx add-by-URL + status, board connectors-oauth.json); ✅ T2–T3 .mcpb / .dxt install (safe-zip.ts: size caps, no `..`/absolute/backslash names, no symlinks; mcpb.ts: manifest
   validation, `${__dirname}`/`${user_config.x}`/platform overrides, settings form with sealed `sensitive` values, server added to the MCP list and
   started with its real command only on connect via `McpManager.setResolver`; routes/extensions.ts; ClaudeExtensions.tsx file pick + drop on
-  Connections; partly: the server starts when KesherAI connects it, not lazily on first tool use; no signature check; python/binary
+  Connections; ✅ (6.12) packaged servers (.mcpb and plugin stdio) start lazily: tools from the last start (`mcp-tools-cache.json`, keyed by the settings' hash), the program starts on the first call and stops after 10 min idle (`isLazy`, `armIdle` in mcp.ts; status `asleep`; ⬜ show "asleep" on Connections — web); partly: no signature check; python/binary
   servers need their runtime on the PC); ✅ T4–T9 Claude Code plugin loader (claude-plugin.ts, claude-plugin-store.ts: skills → SkillStore extra roots,
   commands → `/plugin:command` with `$ARGUMENTS`/`$1..` (shared command-args.ts, also for imported commands), agents → `@plugin:name`, hooks
   (plugin-hooks.ts: PreToolUse/PostToolUse/UserPromptSubmit/Stop, JSON on stdin, timeout, only after the user approves the exact commands, model cannot add
-  hooks; `AgentSession.setHooks`), MCP with CLAUDE_PLUGIN_ROOT, per-plugin on/off and "what it adds"; partly: other events (SessionStart, Notification, PreCompact) are listed as not used, hooks of type prompt/agent are skipped, a hook can refuse but not
-  rewrite a tool call); ✅ T10 marketplaces (marketplace.json by git / owner/repo / file URL, list, install, update, pin by commit or version,
+  hooks; `AgentSession.setHooks`), MCP with CLAUDE_PLUGIN_ROOT, per-plugin on/off and "what it adds"; partly: other events (SessionStart, Notification, PreCompact) are listed as not used, hooks of type prompt/agent are skipped; ✅ (6.12) a PreToolUse hook can rewrite a tool call (`updatedInput`, plain object ≤100 KB,
+  the next hook sees it, the chat gets a note, the call gate checks the new input again, "allow" never skips KesherAI's approvals)); ✅ T10 marketplaces (marketplace.json by git / owner/repo / file URL, list, install, update, pin by commit or version,
   source shown; partly: no `sha256` archive check since plugins come from git, no auto-update timer); ✅ T11 plugins part: "Import from Claude" page
   (`#/claude-import`, claude-import.ts: connectors, Claude Desktop extensions, ~/.claude/plugins + marketplaces, skills, commands; checklist + a
   result per item; partly: secret settings of an extension are not copied, agents/settings.json hooks of ~/.claude are not imported) (✅ connectors part: mcp-remote bridges → online connectors,

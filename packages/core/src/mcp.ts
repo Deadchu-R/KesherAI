@@ -1,6 +1,6 @@
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { dirname, posix, win32 } from "node:path";
+import { dirname, join, posix, win32 } from "node:path";
 import { homedir } from "node:os";
 import type { ToolSpec } from "@kesher/shared";
 import { childEnv } from "./child-env.js";
@@ -114,6 +114,11 @@ export interface McpServerStatus {
   server?: string;
   /** A tool needed more access than the sign-in has (403 insufficient_scope): sign in again for these scopes. */
   needsScope?: string;
+  /**
+   * A packaged program that is not running now: `tools` is the list from its last start, and the first call starts it
+   * (state stays "ready" so its tools stay offered).
+   */
+  asleep?: boolean;
 }
 
 /** Saved sign-in for one online server (sealed on disk, never sent to a screen). */
@@ -193,6 +198,40 @@ export function mcpResultText(r: McpCallResult): { text: string; images: Array<{
   return { text: parts.join("\n\n") || (images.length ? "(an image)" : "(no output)"), images };
 }
 
+/** The transport of a server with no connection (asleep, or not started yet): every request fails. */
+const NOT_CONNECTED: Transport = { request: () => Promise.reject(new Error("Not connected.")), notify: async () => undefined, close: () => undefined };
+
+/** A packaged server stops after this long without a tool call (10 minutes); its tools stay listed. */
+export const MCP_IDLE_STOP_MS = 10 * 60_000;
+
+/** A packaged server's tool list from its last start, kept in `mcp-tools-cache.json` beside `mcp.json`. */
+interface CachedTools {
+  /** {@link configKey} of the server when the list was read: any change to its settings makes the list stale. */
+  key: string;
+  tools: McpTool[];
+  server?: string;
+}
+
+/**
+ * Whether a server starts only when a tool of it is first called (and stops again when idle): the packaged programs of
+ * Claude Desktop extensions (.mcpb) and Claude Code plugins. Servers added by hand and online ones keep their
+ * connection, as before.
+ *
+ * @param s - The saved server.
+ */
+export function isLazy(s: McpServerConfig): boolean {
+  return s.transport === "stdio" && !!s.managed;
+}
+
+/**
+ * A short fingerprint of a saved server's settings (the cached tool list is used only while it matches).
+ *
+ * @param s - The saved server.
+ */
+export function configKey(s: McpServerConfig): string {
+  return createHash("sha256").update(JSON.stringify([s.command, s.args, s.env, s.managed, s.preset])).digest("hex").slice(0, 16);
+}
+
 /** Runs the configured MCP servers and their sign-ins. */
 export class McpManager {
   private servers: McpServerConfig[] = [];
@@ -208,6 +247,12 @@ export class McpManager {
   /** Refreshes in flight, by server (two at once would spend a rotated refresh token twice). */
   private refreshing = new Map<string, Promise<boolean>>();
   private loaded?: Promise<void>;
+  /** The last tool list of each packaged server, so it can sleep until its first call ({@link isLazy}). */
+  private toolCache: Record<string, CachedTools> = {};
+  /** Packaged servers' "stop when idle" timers and how many calls each has running. */
+  private idle = new Map<string, { timer?: NodeJS.Timeout; busy: number }>();
+  /** How long a packaged server may sit without a call before it is stopped (tests make it short). */
+  idleStopMs = MCP_IDLE_STOP_MS;
 
   /**
    * @param file - Where the server list is saved (`mcp.json`).
@@ -258,9 +303,72 @@ export class McpManager {
       this.auth = store.signIns;
       this.clientSecrets = store.clientSecrets;
       this.clients = store.clients ?? {};
-      for (const s of this.servers) if (s.enabled) void this.connect(s.id).catch(() => undefined);
+      try {
+        this.toolCache = (JSON.parse(await readFile(this.cacheFile(), "utf8")) as Record<string, CachedTools>) ?? {};
+      } catch {
+        this.toolCache = {};
+      }
+      for (const s of this.servers) {
+        if (!s.enabled) continue;
+        // A packaged program whose tools are known waits for its first call (no process, no memory until then).
+        const cached = isLazy(s) ? this.toolCache[s.id] : undefined;
+        if (cached?.key === configKey(s) && Array.isArray(cached.tools)) this.setStatus(s.id, { state: "ready", asleep: true, tools: cached.tools, ...(cached.server ? { server: cached.server } : {}) });
+        else void this.connect(s.id).catch(() => undefined);
+      }
     })();
     return this.loaded;
+  }
+
+  /** Where the packaged servers' tool lists are kept. */
+  private cacheFile(): string {
+    return join(dirname(this.file), "mcp-tools-cache.json");
+  }
+
+  /** Saves the packaged servers' tool lists (best effort: without the file they start once at the next launch). */
+  private async saveToolCache(): Promise<void> {
+    const ids = new Set(this.servers.map((s) => s.id));
+    for (const id of Object.keys(this.toolCache)) if (!ids.has(id)) delete this.toolCache[id];
+    await mkdir(dirname(this.file), { recursive: true }).catch(() => undefined);
+    await writeFile(this.cacheFile(), JSON.stringify(this.toolCache)).catch(() => undefined);
+  }
+
+  /**
+   * Starts (or restarts) the idle timer of a packaged server; when it runs out with no call in flight, the program is
+   * stopped and the server goes back to sleep with the same tools.
+   *
+   * @param id - The server.
+   */
+  private armIdle(id: string): void {
+    const s = this.servers.find((x) => x.id === id);
+    if (!s || !isLazy(s)) return;
+    const st = this.idle.get(id) ?? { busy: 0 };
+    clearTimeout(st.timer);
+    st.timer = setTimeout(() => {
+      const cur = this.live.get(id);
+      if (st.busy > 0 || this.connecting.has(id) || cur?.status.state !== "ready" || cur.status.asleep) return;
+      cur.t.close();
+      this.live.set(id, { t: NOT_CONNECTED, status: { ...cur.status, asleep: true } });
+    }, this.idleStopMs);
+    st.timer.unref?.();
+    this.idle.set(id, st);
+  }
+
+  /**
+   * Counts a call that needs a server running, so the idle timer never stops it in the middle.
+   *
+   * @param id - The server.
+   * @param run - The call.
+   */
+  private async busy<T>(id: string, run: () => Promise<T>): Promise<T> {
+    const st = this.idle.get(id) ?? { busy: 0 };
+    this.idle.set(id, st);
+    st.busy++;
+    try {
+      return await run();
+    } finally {
+      st.busy--;
+      this.armIdle(id);
+    }
   }
 
   private async save() {
@@ -360,7 +468,7 @@ export class McpManager {
     delete this.auth[id];
     delete this.clientSecrets[id];
     delete this.clients[id];
-    await Promise.all([this.save(), this.saveAuth()]);
+    await Promise.all([this.save(), this.saveAuth(), this.saveToolCache()]);
     // Removing a connector also cancels its sign-in at the service, when the service allows it (best effort).
     if (saved) void revokeSignIn(saved, this.fetcher);
   }
@@ -387,11 +495,13 @@ export class McpManager {
     this.live.get(id)?.t.close();
     this.live.delete(id);
     this.connecting.delete(id);
+    clearTimeout(this.idle.get(id)?.timer);
+    this.idle.delete(id);
   }
 
   private setStatus(id: string, status: Omit<McpServerStatus, "id">, t?: Transport) {
     const cur = this.live.get(id);
-    this.live.set(id, { t: t ?? cur?.t ?? { request: () => Promise.reject(new Error("Not connected.")), notify: async () => undefined, close: () => undefined }, status: { id, ...status } });
+    this.live.set(id, { t: t ?? cur?.t ?? NOT_CONNECTED, status: { id, ...status } });
   }
 
   /** Connects (or reconnects) a server and reads its tools. */
@@ -435,6 +545,12 @@ export class McpManager {
         } while (cursor && tools.length < 500);
         const server = [hello.serverInfo?.name, hello.serverInfo?.version].filter(Boolean).join(" ");
         this.setStatus(id, { state: "ready", tools, ...(server ? { server } : {}) }, t);
+        if (isLazy(stored)) {
+          // Remember the tools so the next launch can offer them without starting the program; stop it when idle.
+          this.toolCache[id] = { key: configKey(stored), tools, ...(server ? { server } : {}) };
+          void this.saveToolCache();
+          this.armIdle(id);
+        }
       } catch (e) {
         t.close();
         if (e instanceof McpNeedsSignIn) this.setStatus(id, { state: "needs-sign-in", tools: [] }, t);
@@ -479,9 +595,14 @@ export class McpManager {
    * @param signal - Stops the call.
    * @returns The result.
    */
-  async call(serverId: string, tool: string, args: Json, signal?: AbortSignal): Promise<McpCallResult> {
+  call(serverId: string, tool: string, args: Json, signal?: AbortSignal): Promise<McpCallResult> {
+    return this.busy(serverId, () => this.callNow(serverId, tool, args, signal));
+  }
+
+  /** {@link call}, once the call is counted (a sleeping packaged server is started here). */
+  private async callNow(serverId: string, tool: string, args: Json, signal?: AbortSignal): Promise<McpCallResult> {
     let entry = this.live.get(serverId);
-    if (entry?.status.state !== "ready") {
+    if (entry?.status.state !== "ready" || entry.status.asleep) {
       await this.connect(serverId);
       entry = this.live.get(serverId);
     }
@@ -548,9 +669,14 @@ export class McpManager {
    * @param uri - The resource.
    * @returns Its text (HTML) and mime type, or undefined when the server has none.
    */
-  async readResource(serverId: string, uri: string): Promise<{ text: string; mimeType?: string; meta?: unknown } | undefined> {
+  readResource(serverId: string, uri: string): Promise<{ text: string; mimeType?: string; meta?: unknown } | undefined> {
+    return this.busy(serverId, () => this.readResourceNow(serverId, uri));
+  }
+
+  /** {@link readResource}, once the call is counted. */
+  private async readResourceNow(serverId: string, uri: string): Promise<{ text: string; mimeType?: string; meta?: unknown } | undefined> {
     let entry = this.live.get(serverId);
-    if (entry?.status.state !== "ready") {
+    if (entry?.status.state !== "ready" || entry.status.asleep) {
       await this.connect(serverId);
       entry = this.live.get(serverId);
     }

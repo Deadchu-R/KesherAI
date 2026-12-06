@@ -160,6 +160,7 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 - Then send_later ~20 min to check `gh run list -b release` and /api/version → updates 2/3, 3/3.
 
 ## State (update on each move)
+- 06.12 cat 8 leftovers (not released): PreToolUse hooks can rewrite a call's input (`updatedInput`; re-gated, chat note; plugin-hooks.ts, session.ts `SessionHooks.preTool`); packaged MCP servers (.mcpb/plugin) sleep until the first call and stop after 10 min idle (mcp.ts `isLazy`, `mcp-tools-cache.json`, status `asleep`). Web: "asleep" label on Connections still to add. Categories 0b/0c have only device checks left.
 - 06.12 loop blockers 1 + 3 (not released): `/api/task-inbox?since=<rev>` sends only changed tasks (core + web inbox-delta.ts, through api.ts); Runs steps/transcript, peek, handoff, voice, usage read an open chat's events from memory (`liveEvents`), folder lookups use `library.summary`. 6 confirmed on the PC (0 perf lines, 4 commits/15 min). Left: 2 rest (stringify of run events).
 - 06.12 pollers (not released): every-page bars pause while the tab is hidden (`startPolling` `whenHidden: "pause"`, poll.ts); 6 fast page polls on `startPolling`. No screen change. WORK_LIST cat 0 "slow screens".
 - 06.12 loop blocker 4 (not released): sealed hub bodies can be gzipped before sealing (`SealTo.compress`, off everywhere; readers open both) — turn it on in senders after the next release + hub deploy. Surface budgets measured and tightened (engine-workspace 22, gemini-code 7, design-publish 5).
