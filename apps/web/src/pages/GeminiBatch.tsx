@@ -8,13 +8,13 @@
  * same on the Tasks tabs, in the chat card and on the phone in remote.
  */
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import { BATCH_KINDS, batchCategoryName, batchKindName, GEMINI_BATCH_LIMITS, type BatchKind, type GeminiBatchLimits, type GeminiBatchCopy, type GeminiBatchRow } from "@kesher/shared";
+import { BATCH_KINDS, batchCategoryName, batchKindName, GEMINI_BATCH, GEMINI_BATCH_LIMITS, type BatchKind, type GeminiBatchLimits, type GeminiBatchCopy, type GeminiBatchRow } from "@kesher/shared";
 import { api } from "../api";
 import { getLocale } from "../i18n";
 import { toast } from "../library";
 import { copyText } from "../clipboard";
 import { closePanel } from "../ArtifactPanel";
-import { copyButtonLabel, getTicked, liveTicked, markRowsSent, quickPickKeys, setTicked, shownRows, slotsLabel, subscribeTicked, ticksWithinLimit } from "../gemini-batch-pick";
+import { copyRangeLabel, getTicked, liveTicked, lowPerCopyNote, markRowsSent, moreCopiesLabel, nextCopy, quickPickKeys, setTicked, shownRows, slotsLabel, subscribeTicked, ticksWithinLimit } from "../gemini-batch-pick";
 import type { SurfacePanelProps } from "../surfaces";
 import { GeminiBatchLimit } from "./GeminiBatchLimit";
 import "./gemini-batch.css";
@@ -35,6 +35,8 @@ interface Built {
   copies: GeminiBatchCopy[];
   held: string[];
   matched: number;
+  /** The most items per copy the build used. */
+  perCopy?: number;
 }
 
 /** Every open panel (a Tasks tab, the chat card, the side panel): a new list from one goes to all at once. */
@@ -108,12 +110,13 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
    * the clipboard refuses (a phone page over plain http), the copy-by-hand sheet opens with the text and the items are
    * marked too, since he copies them from there ("Return to waiting" undoes it).
    */
-  const copyPart = async (c: GeminiBatchCopy): Promise<void> => {
+  const copyPart = async (c: GeminiBatchCopy, copies: readonly GeminiBatchCopy[] = built?.copies ?? [c]): Promise<void> => {
     const ok = await copyText(c.text);
     setDone((d) => [...new Set([...d, c.index])]);
     const at = new Date().toISOString();
     if (list) shareList(markRowsSent(list, c.ids, at));
-    if (ok) toast(c.total > 1 ? L(`הועתק ${c.index} מתוך ${c.total} · ${c.ids.length} בתהליך ב-Gemini`, `Copied ${c.index} of ${c.total} · ${c.ids.length} in progress at Gemini`) : L(`הועתק · ${c.ids.length} בתהליך ב-Gemini`, `Copied · ${c.ids.length} in progress at Gemini`));
+    const range = copyRangeLabel(copies, c.index, he);
+    if (ok) toast(c.total > 1 ? L(`הועתק: ${range} · ${c.ids.length} בתהליך ב-Gemini`, `Copied: ${range} · ${c.ids.length} in progress at Gemini`) : L(`הועתק · ${c.ids.length} בתהליך ב-Gemini`, `Copied · ${c.ids.length} in progress at Gemini`));
     else toast(L("העתיקו מהחלון שנפתח. הפריטים סומנו בתהליך ב-Gemini.", "Copy it from the sheet that opened. The items are marked in progress at Gemini."));
     await act(c.ids, "sent");
   };
@@ -125,19 +128,23 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
       setBuilt(b);
       setDone([]);
       if (b.held.length) toast(L(`${b.held.length} הוחזקו (טקסט פרטי)`, `${b.held.length} held back (private text)`));
-      if (b.copies[0]) await copyPart(b.copies[0]);
+      if (b.copies[0]) await copyPart(b.copies[0], b.copies);
     } catch (e) {
       toast((e as Error).message);
     } finally {
       setBusy(false);
     }
   };
+  /** One tap back to the default per copy (a saved low value is why a selection splits into several copies). */
+  const resetPerCopy = (): void => void api("/api/gemini-batch/limits", { method: "PUT", body: { perCopy: GEMINI_BATCH.maxItems } }).then(() => { setBuilt(null); setDone([]); load(); }, (e) => toast((e as Error).message));
   if (!list) return <p className="small muted">{L("טוען…", "Loading…")}</p>;
   if (!all.length) return <><p className="small muted" dir="auto">{L("אין משימות שממתינות ל-Gemini.", "Nothing waits for Gemini.")}</p><GeminiBatchLimit onChange={load} /></>;
   const toggleKind = (k: BatchKind) => setShown((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
   const waiting = waitingRows.filter((r) => !r.held).length;
   const kindsIn = BATCH_KINDS.filter((k) => all.some((r) => r.kind === k));
   const slotsFull = free === 0;
+  const lowNote = lowPerCopyNote(list.limits.perCopy, ids.length, he);
+  const nextOne = built ? nextCopy(built.copies, done) : undefined;
   const chip = (k: BatchKind) => <span className="tinbox-chip gbatch-chip">{batchKindName(k, he)}</span>;
   const num = (r: GeminiBatchRow) => <bdi dir="ltr" className="gbatch-num">#{r.id} </bdi>;
   return (
@@ -174,16 +181,30 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
       <div className="gbatch-copies">
         <button type="button" className="primary" disabled={busy || !ids.length} onClick={() => void make(ids)}>📋 {busy ? L("בונה…", "Building…") : L(`העתק הכול ל-Gemini (${ids.length})`, `Copy many for Gemini (${ids.length})`)}</button>
       </div>
-      {built && built.copies.length > 1 && (
+      {lowNote && (
+        <div className="gbatch-tools" role="status">
+          <span className="small research-hint grow" dir="auto">{lowNote}</span>
+          <button type="button" onClick={resetPerCopy}>{L(`השתמש ב-${GEMINI_BATCH.maxItems}`, `Use ${GEMINI_BATCH.maxItems}`)}</button>
+        </div>
+      )}
+      {built && built.copies.length > 0 && (
         <div className="stack">
-          <span className="small muted" dir="auto">{L(`ההנחיה ארוכה, אז היא מחולקת ל-${built.copies.length} העתקות. הדביקו כל אחת בצ'אט של Gemini, לפי הסדר.`, `The prompt is long, so it is split into ${built.copies.length} copies. Paste each into the Gemini chat, in order.`)}</span>
-          <div className="gbatch-copies">
-            {built.copies.map((c) => (
-              <button key={c.index} type="button" className={done.includes(c.index) ? "on" : ""} aria-pressed={done.includes(c.index)} onClick={() => void copyPart(c)}>
-                {done.includes(c.index) ? "✓ " : "⧉ "}{copyButtonLabel(c.index, c.total, c.ids.length, he)}
-              </button>
-            ))}
-          </div>
+          {/* Every build says plainly which items each copy holds, so none is left out without a word. */}
+          <span className="small muted" role="status" dir="auto">
+            {built.copies.length > 1
+              ? L(`${built.copies.reduce((n, c) => n + c.ids.length, 0)} פריטים ב-${built.copies.length} העתקות (עד ${built.perCopy ?? list.limits.perCopy} בהעתקה). הדביקו כל אחת בצ'אט של Gemini, לפי הסדר.`, `${built.copies.reduce((n, c) => n + c.ids.length, 0)} items in ${built.copies.length} copies (up to ${built.perCopy ?? list.limits.perCopy} per copy). Paste each into the Gemini chat, in order.`)
+              : `✓ ${copyRangeLabel(built.copies, 1, he)}`}
+          </span>
+          {built.copies.length > 1 && (
+            <div className="gbatch-copies">
+              {nextOne && <button type="button" className="primary" onClick={() => void copyPart(nextOne)}>⧉ {moreCopiesLabel(built.copies.length - done.length, he)}</button>}
+              {built.copies.map((c) => (
+                <button key={c.index} type="button" className={done.includes(c.index) ? "on" : ""} aria-pressed={done.includes(c.index)} onClick={() => void copyPart(c)}>
+                  {done.includes(c.index) ? "✓ " : "⧉ "}{copyRangeLabel(built.copies, c.index, he)}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
       {built && built.held.length > 0 && <span className="small research-hint" dir="auto">🔒 {L(`${built.held.length} משימות לא נכללו: יש בהן טקסט פרטי.`, `${built.held.length} task(s) left out: they hold private text.`)}</span>}
@@ -203,7 +224,7 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
           </div>
         ))}
       </div>
-      <GeminiBatchLimit onChange={load} />
+      <GeminiBatchLimit key={`${list.limits.perCopy}-${list.limits.maxInFlight}`} onChange={load} />
       <span className="small muted" dir="auto">{L("אחרי ההדבקה Gemini מחזיר כל תוצאה לכאן דרך המחבר: עיצובים ב\"הצעות שהגיעו\", מחקרים בספריית המחקר, קוד בלשונית קוד Gemini. כשהתשובה מגיעה הפריט יוצא מ\"בתהליך\" לבד.", "After you paste it, Gemini sends each result back here through the connector: designs under \"Proposals that arrived\", research in the research library, code in the Gemini code tab. When the answer arrives the item leaves \"In progress\" by itself.")}</span>
     </div>
   );

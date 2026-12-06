@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildGeminiBatches, cleanBatchLimits, fitSlots, codeBatchEnding, designBatchEnding, GEMINI_BATCH, batchHeading, parseBatchRequest, selectBatchRows, type GeminiBatchItem, type GeminiBatchKindText, type GeminiBatchRow } from "./gemini-batch.js";
+import { buildGeminiBatches, cleanBatchLimits, fitSlots, codeBatchEnding, designBatchEnding, GEMINI_BATCH, batchHeading, parseBatchRequest, selectBatchRows, shortDesignBrief, SHORTENED_MARK, type GeminiBatchItem, type GeminiBatchKindText, type GeminiBatchRow } from "./gemini-batch.js";
 
 const item = (kind: GeminiBatchItem["kind"], id: string, size = 200): GeminiBatchItem => ({ kind, id, title: kind === "design" ? `KesherAI-D#${id} מסך ${id}` : kind === "code" ? `KesherAI-C#${id} task ${id}` : `KesherAI#${id} topic ${id}`, prompt: `Brief ${id}: ${"x".repeat(size)}` });
 const row = (kind: GeminiBatchRow["kind"], id: string, over: Partial<GeminiBatchRow> = {}): GeminiBatchRow => ({ key: `${kind}:${id}`, kind, id, title: id, category: "3", state: "waiting", chars: 100, ...over });
@@ -56,12 +56,35 @@ test("split by count: copy k of n, each with its kinds' rules once; the order is
   });
 });
 
+test("ten long design briefs (6.12 bug: only 3 landed in the copy): one copy holds all ten, each shortened to its essentials", () => {
+  // As designTaskPrompt builds them: the screen, what to change, a long why, then the board pictures block.
+  const brief = (i: number) => [`Design task KesherAI-D#d${i}: a new look for an existing KesherAI screen: "מסך ${i}".`, `What to change:\n${"שינוי ארוך ".repeat(250)}`, `Why (the goal or the research finding behind it):\n${"research finding ".repeat(400)}`, `The current board (a picture; open it to see the screen as it is now): https://example.test/b${i}.png\nAll boards: https://example.test/`].join("\n\n");
+  const items = Array.from({ length: 10 }, (_, i): GeminiBatchItem => ({ kind: "design", id: `d${i}`, title: `KesherAI-D#d${i} מסך ${i}`, prompt: brief(i) }));
+  assert.ok(items.every((i) => i.prompt.length > 9_000), "each full brief is long");
+  const r = buildGeminiBatches(items, { kinds: { ...KINDS, design: { rules: "R".repeat(6_500), ending: designBatchEnding } } });
+  assert.equal(r.copies.length, 1, "one copy");
+  assert.deepEqual(r.copies[0]!.ids, items.map((i) => `design:${i.id}`), "all ten, in order");
+  assert.ok(r.copies[0]!.chars <= GEMINI_BATCH.maxChars);
+  for (let i = 0; i < 10; i++) assert.match(r.copies[0]!.text, new RegExp(`https://example\\.test/b${i}\\.png`), "the board pictures are kept");
+  assert.equal(count(r.copies[0]!.text, SHORTENED_MARK.trim()), 10, "each says it was shortened");
+  assert.equal(count(r.copies[0]!.text, "R".repeat(6_500)), 1, "the rules once");
+});
+
+test("shortDesignBrief: unchanged when it fits; cut in the head, the board block kept whole, within the size", () => {
+  assert.equal(shortDesignBrief("short brief"), "short brief");
+  const p = `Head line.\n\nWhat to change:\n${"x".repeat(5000)}\n\nNo board exists for this screen yet. All boards: https://example.test/`;
+  const s = shortDesignBrief(p, 1000);
+  assert.ok(s.length <= 1000, `${s.length}`);
+  assert.ok(s.startsWith("Head line.") && s.endsWith("No board exists for this screen yet. All boards: https://example.test/"));
+  assert.ok(!/[\ud800-\udbff]$/.test(shortDesignBrief(`${"a".repeat(10)}${"😀".repeat(2000)}`, 300).split(SHORTENED_MARK)[0]!), "no half emoji");
+});
+
 test("split by size: within the limit; an item bigger than a copy goes alone", () => {
-  const items = [item("design", "a", 4000), item("code", "b", 4000), item("research", "c", 4000), item("design", "big", 20_000), item("code", "d", 100)];
+  const items = [item("design", "a", 4000), item("code", "b", 4000), item("research", "c", 4000), item("code", "big", 20_000), item("code", "d", 100)];
   const r = buildGeminiBatches(items, { kinds: KINDS, maxChars: GEMINI_BATCH.minChars });
   for (const c of r.copies) assert.ok(c.ids.length === 1 || c.chars <= GEMINI_BATCH.minChars, `${c.ids} fits`);
-  assert.deepEqual(r.copies.flatMap((c) => c.ids), ["design:a", "code:b", "research:c", "design:big", "code:d"]);
-  assert.deepEqual(r.copies.find((c) => c.ids.includes("design:big"))!.ids, ["design:big"]);
+  assert.deepEqual(r.copies.flatMap((c) => c.ids), ["design:a", "code:b", "research:c", "code:big", "code:d"]);
+  assert.deepEqual(r.copies.find((c) => c.ids.includes("code:big"))!.ids, ["code:big"]);
 });
 
 test("ids: bad or repeated ids are dropped, the same id of two kinds is kept; the heading is one line", () => {

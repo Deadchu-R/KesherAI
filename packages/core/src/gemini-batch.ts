@@ -54,7 +54,7 @@ export interface GeminiBatchDeps {
    * many seconds). Research is always read fresh (its sent marks change with every copy). 0 (default): never reused.
    */
   cacheMs?: number;
-  /** Where the timing line goes (`[perf] gemini-batch build items=N ms=N`); absent: console.info. */
+  /** Where the timing line goes (`[perf] gemini-batch build items=N chars=N copies=N ms=N`); absent: console.info. */
   log?: (line: string) => void;
 }
 
@@ -113,6 +113,8 @@ export interface GeminiBatchBuilt {
   matched: number;
   /** How many of each kind the copies hold. */
   kinds: Partial<Record<BatchKind, number>>;
+  /** The most items per copy this build used (the owner's setting, or the request's own). */
+  perCopy: number;
 }
 
 /** An item with the text to build and the row to show. */
@@ -290,12 +292,15 @@ export class GeminiBatches {
       // A Deep Research prompt is the standalone one (its own rule and ending inside it); Google blocks Deep Research together with the connector.
       deep: { rules: "", ending: () => "" },
     };
-    const r = buildGeminiBatches(items, { kinds, leaks: (t) => this.leaks(t), maxItems: o.maxItems ?? limits.perCopy, ...(o.maxChars ? { maxChars: o.maxChars } : {}) });
+    // The owner's "Most per copy" (a saved value below the default is shown in the card with a one-tap "use 10").
+    const perCopy = o.maxItems ?? limits.perCopy;
+    const r = buildGeminiBatches(items, { kinds, leaks: (t) => this.leaks(t), maxItems: perCopy, ...(o.maxChars ? { maxChars: o.maxChars } : {}) });
     if (!r.copies.length) throw new Error("Every matching item holds something private, so none was copied.");
     const count: Partial<Record<BatchKind, number>> = {};
     for (const c of r.copies) for (const k of c.ids) count[k.split(":")[0] as BatchKind] = (count[k.split(":")[0] as BatchKind] ?? 0) + 1;
-    (this.d.log ?? console.info)(`[perf] gemini-batch build items=${items.length} ms=${Math.round(performance.now() - t0)}`);
-    return { copies: r.copies, held: r.held, matched: items.length, kinds: count };
+    const chars = r.copies.reduce((n, c) => n + c.chars, 0);
+    (this.d.log ?? console.info)(`[perf] gemini-batch build items=${items.length} chars=${chars} copies=${r.copies.length} ms=${Math.round(performance.now() - t0)}`);
+    return { copies: r.copies, held: r.held, matched: items.length, kinds: count, perCopy };
   }
 
   /**

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { GeminiBatchRow } from "@kesher/shared";
-import { copiedNextLine, copyButtonLabel, markRowsSent, getTicked, nextBlockedReason, pickNextForGemini, liveTicked, quickPickKeys, setTicked, shownRows, slotsLabel, subscribeTicked, ticksWithinLimit } from "./gemini-batch-pick.js";
+import { copiedNextLine, copyButtonLabel, copyRangeLabel, lowPerCopyNote, moreCopiesLabel, nextCopy, markRowsSent, getTicked, nextBlockedReason, pickNextForGemini, liveTicked, quickPickKeys, setTicked, shownRows, slotsLabel, subscribeTicked, ticksWithinLimit } from "./gemini-batch-pick.js";
 
 const row = (kind: GeminiBatchRow["kind"], id: string, o: Partial<GeminiBatchRow> = {}): GeminiBatchRow => ({ key: `${kind}:${id}`, kind, id, title: id, category: "3", state: "waiting", chars: 10, ...o });
 const rows = [row("design", "a"), row("design", "b", { state: "sent" }), row("research", "7", { category: "0a" }), row("deep", "9"), row("code", "c", { held: true })];
@@ -64,6 +64,29 @@ test("copy button words: one copy and a split one, in both languages", () => {
   assert.equal(copyButtonLabel(2, 3, 4, false), "Copy 2 of 3 (4)");
   assert.equal(copyButtonLabel(2, 3, 4, true), "העתקה 2 מתוך 3 (4)");
   assert.match(copyButtonLabel(1, 1, 5, true), /^העתק הכול ל-Gemini/);
+});
+
+test("copy labels: 'copy 1 of N: items a-b', the 'more copies' button and the next copy", () => {
+  const c = (index: number, n: number, total: number) => ({ index, total, ids: Array.from({ length: n }, (_, i) => `design:${index}-${i}`) });
+  const copies = [c(1, 3, 4), c(2, 3, 4), c(3, 3, 4), c(4, 1, 4)];
+  assert.equal(copyRangeLabel(copies, 1, false), "Copy 1 of 4: items 1-3");
+  assert.equal(copyRangeLabel(copies, 3, false), "Copy 3 of 4: items 7-9");
+  assert.equal(copyRangeLabel(copies, 4, false), "Copy 4 of 4: item 10");
+  assert.equal(copyRangeLabel(copies, 2, true), "העתקה 2 מתוך 4: פריטים 4-6");
+  assert.equal(copyRangeLabel([c(1, 10, 1)], 1, false), "Copy 1 of 1: items 1-10");
+  assert.equal(moreCopiesLabel(3, false), "3 more copies");
+  assert.equal(moreCopiesLabel(1, false), "1 more copy");
+  assert.equal(moreCopiesLabel(2, true), "עוד 2 העתקות");
+  assert.equal(nextCopy(copies, [1, 2])?.index, 3);
+  assert.equal(nextCopy(copies, [1, 2, 3, 4]), undefined);
+});
+
+test("a saved 'Most per copy' below 10 is said plainly, with how the selection splits", () => {
+  assert.equal(lowPerCopyNote(10, 10, false), "");
+  assert.equal(lowPerCopyNote(12, 10, true), "");
+  assert.equal(lowPerCopyNote(3, 10, false), '"Most per copy" is set to 3. The 10 picked go in 4 copies.');
+  assert.equal(lowPerCopyNote(3, 2, false), '"Most per copy" is set to 3.');
+  assert.match(lowPerCopyNote(3, 10, true), /מוגדר ל-3\. 10 שנבחרו יתחלקו ל-4 העתקות\./);
 });
 
 test("the shared selection is one list for every tab and tells its listeners", () => {

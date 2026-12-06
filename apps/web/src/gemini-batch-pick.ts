@@ -3,7 +3,7 @@
  * phone; server: packages/core gemini-batch.ts): which rows a quick button ticks, the one selection shared by every tab, and
  * the words of the copy buttons. Pure, so it is tested without the page.
  */
-import { categoryRank, fitSlots, isTaskCategory, selectBatchRows, TASK_CATEGORIES, type BatchKind, type GeminiBatchLimits, type GeminiBatchRow, type BatchScope } from "@kesher/shared";
+import { categoryRank, fitSlots, GEMINI_BATCH, isTaskCategory, selectBatchRows, TASK_CATEGORIES, type BatchKind, type GeminiBatchLimits, type GeminiBatchRow, type BatchScope } from "@kesher/shared";
 
 /** The quick buttons that tick many rows at once. */
 export type QuickPick = { scope: Exclude<BatchScope, "category"> } | { scope: "category"; category: string };
@@ -104,6 +104,57 @@ export function markRowsSent<T extends { rows: GeminiBatchRow[]; used: number; k
 export function copyButtonLabel(index: number, total: number, count: number, he: boolean): string {
   if (total <= 1) return he ? `העתק הכול ל-Gemini (${count})` : `Copy many for Gemini (${count})`;
   return he ? `העתקה ${index} מתוך ${total} (${count})` : `Copy ${index} of ${total} (${count})`;
+}
+
+/**
+ * One copy's plain label with the items it holds, counted over the whole selection: "Copy 1 of 3: items 1-10".
+ *
+ * @param copies - Every copy of the build, in order (only their `ids` and `total` are read).
+ * @param index - The copy's place (1-based).
+ * @param he - True for Hebrew.
+ */
+export function copyRangeLabel(copies: ReadonlyArray<{ ids: readonly string[]; total: number }>, index: number, he: boolean): string {
+  const start = copies.slice(0, index - 1).reduce((n, c) => n + c.ids.length, 0) + 1;
+  const end = start + (copies[index - 1]?.ids.length ?? 1) - 1;
+  const total = copies[0]?.total ?? copies.length;
+  const items = start === end ? (he ? `פריט ${start}` : `item ${start}`) : he ? `פריטים ${start}-${end}` : `items ${start}-${end}`;
+  return he ? `העתקה ${index} מתוך ${total}: ${items}` : `Copy ${index} of ${total}: ${items}`;
+}
+
+/**
+ * The button that copies the next part of a split batch: "2 more copies".
+ *
+ * @param left - The copies not copied yet.
+ * @param he - True for Hebrew.
+ */
+export function moreCopiesLabel(left: number, he: boolean): string {
+  if (left === 1) return he ? "עוד העתקה אחת" : "1 more copy";
+  return he ? `עוד ${left} העתקות` : `${left} more copies`;
+}
+
+/**
+ * The note shown when the owner's "Most per copy" is below the default (6.12: a saved low value split ten designs into
+ * several copies without a word); empty when it is not.
+ *
+ * @param perCopy - The owner's setting.
+ * @param selected - How many items are ticked.
+ * @param he - True for Hebrew.
+ */
+export function lowPerCopyNote(perCopy: number, selected: number, he: boolean): string {
+  if (perCopy >= GEMINI_BATCH.maxItems) return "";
+  const copies = selected > perCopy ? Math.ceil(selected / perCopy) : 0;
+  const split = copies ? (he ? ` ${selected} שנבחרו יתחלקו ל-${copies} העתקות.` : ` The ${selected} picked go in ${copies} copies.`) : "";
+  return he ? `"מקסימום בהעתקה אחת" מוגדר ל-${perCopy}.${split}` : `"Most per copy" is set to ${perCopy}.${split}`;
+}
+
+/**
+ * The next copy to put on the clipboard: the first one not copied yet.
+ *
+ * @param copies - The copies of the build.
+ * @param done - The indexes already copied.
+ */
+export function nextCopy<C extends { index: number }>(copies: readonly C[], done: readonly number[]): C | undefined {
+  return copies.find((c) => !done.includes(c.index));
 }
 
 /** What "Copy next for Gemini" takes now: the keys in priority order, and why nothing is taken (if so). */

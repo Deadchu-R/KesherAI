@@ -17,8 +17,14 @@ export { BATCH_ID, BATCH_KEY, BATCH_KINDS, batchKey, parseBatchRequest, type Bat
 export const GEMINI_BATCH = {
   /** The default most items in one copy (Roee, 6.12: ten in one copy, was 4); the owner's `perCopy` setting overrides it. */
   maxItems: 10,
-  /** The most characters in one copy (the rules, the briefs and the endings): room for ten briefs, so the count, not the size, splits a copy. */
+  /** The most characters in one copy (the rules, the briefs and the endings): room for twelve short briefs, so the count, not the size, splits a copy. */
   maxChars: 60_000,
+  /**
+   * The most characters of one design item's own brief in a batch (6.12: the full briefs split a selection of 10 into several
+   * copies). The shared design rules go once per copy; each item keeps its screen, what to change, the start of why, and its
+   * board pictures. The full brief stays on the task.
+   */
+  designItemChars: 2_500,
   /** The shortest a copy may be told to be (below this the rules alone would not fit). */
   minChars: 9_000,
   /** How long a sent item whose answer cannot be seen any more (it left its source) still holds a slot, unless marked done. */
@@ -242,12 +248,38 @@ function copyText(items: readonly GeminiBatchItem[], kinds: Partial<Record<Batch
   ].join("\n").trimEnd();
 }
 
+/** The line a shortened design brief carries where its text was cut. */
+export const SHORTENED_MARK = "\n[… shortened for the batch; the full brief stays on the task in KesherAI]";
+
+/**
+ * One design item's brief, shortened for a batch: the shared rules are already given once per copy, so the item keeps its
+ * essentials. The head (screen, what to change, then why) is cut at the end, and the board pictures block at its end (the
+ * current board or "No board exists", `designTaskPrompt`) is always kept whole.
+ *
+ * @param prompt - The item's own brief (design-agents.ts `designTaskPrompt`).
+ * @param max - The most characters (default {@link GEMINI_BATCH.designItemChars}).
+ * @returns The brief, unchanged when it already fits.
+ */
+export function shortDesignBrief(prompt: string, max: number = GEMINI_BATCH.designItemChars): string {
+  const p = prompt.trim();
+  if (p.length <= max) return p;
+  const cut = Math.max(p.lastIndexOf("\n\nThe current board"), p.lastIndexOf("\n\nNo board exists"));
+  const tail = cut > 0 ? p.slice(cut) : "";
+  const body = cut > 0 ? p.slice(0, cut) : p;
+  let head = body.slice(0, Math.max(200, max - tail.length - SHORTENED_MARK.length)).trimEnd();
+  // Never leave half of a surrogate pair (an emoji) at the cut.
+  if (/[\ud800-\udbff]$/.test(head)) head = head.slice(0, -1);
+  return `${head}${SHORTENED_MARK}${tail}`;
+}
+
 /** What {@link buildGeminiBatches} needs. */
 export interface GeminiBatchOptions {
   /** The rules and ending of each kind present. */
   kinds: Partial<Record<BatchKind, GeminiBatchKindText>>;
   maxItems?: number;
   maxChars?: number;
+  /** The most characters of one design item's brief (default {@link GEMINI_BATCH.designItemChars}); see {@link shortDesignBrief}. */
+  designItemChars?: number;
   /** The privacy scan: true when a text holds something private. */
   leaks?: (text: string) => boolean;
 }
@@ -260,7 +292,8 @@ export interface GeminiBatchResult {
 
 /**
  * The batch prompt, split into copies. An item goes in the first copy that still has room (by count and by size); one
- * bigger than a copy goes alone. Items whose text is private are held back; when a kind's rules are private nothing is
+ * bigger than a copy goes alone. Design briefs are shortened first ({@link shortDesignBrief}), so the count, not the
+ * size, decides the split. Every usable item lands in exactly one copy (none is left out silently). Items whose text is private are held back; when a kind's rules are private nothing is
  * built (an error, never a half copy).
  *
  * @param items - The items, in the order Gemini should do them.
@@ -279,7 +312,8 @@ export function buildGeminiBatches(items: readonly GeminiBatchItem[], o: GeminiB
     if (!BATCH_ID.test(i.id) || seen.has(key)) continue;
     seen.add(key);
     if (o.leaks?.(`${i.title}\n${i.prompt}`)) held.push(key);
-    else usable.push(i);
+    // A design item keeps its essentials (its rules come once per copy), so a selection of ten fits one copy.
+    else usable.push(i.kind === "design" ? { ...i, prompt: shortDesignBrief(i.prompt, o.designItemChars) } : i);
   }
   const groups: GeminiBatchItem[][] = [];
   let cur: GeminiBatchItem[] = [];

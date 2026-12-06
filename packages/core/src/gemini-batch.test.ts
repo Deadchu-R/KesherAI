@@ -127,6 +127,25 @@ test("in flight until answered: a sent item its source stops offering keeps its 
   assert.equal((await svc.list()).used, 0);
 });
 
+test("ten design tasks with long goals (6.12 bug): ONE copy holds all ten; a saved low 'Most per copy' splits and says so", async () => {
+  const goal = (i: number) => `Design the screen "Screen ${i}" as a board. ${"A long research finding with many details. ".repeat(150)}`;
+  const tasks = Array.from({ length: 10 }, (_, i) => task(`t${i}`, { title: `עיצוב: ${"כותרת ארוכה ".repeat(60)}${i}`, goal: goal(i) }));
+  const keys = tasks.map((t) => `design:${t.id}`);
+  const logs: string[] = [];
+  const full = await make(tasks, { limits: { maxInFlight: 20, perCopy: 10 }, log: (l) => logs.push(l) }).svc.build({ ids: keys });
+  assert.deepEqual([full.copies.length, full.copies[0]!.ids, full.perCopy], [1, keys, 10], "all ten in one copy");
+  assert.match(logs[0]!, /^\[perf\] gemini-batch build items=10 chars=(\d+) copies=1 ms=\d+$/);
+  assert.equal(Number(/chars=(\d+)/.exec(logs[0]!)![1]), full.copies[0]!.chars);
+  // A value saved on the PC below the default (never mapped like the old default of 4) is kept, and the build reports it.
+  const { svc } = make(tasks, { limits: { maxInFlight: 20, perCopy: 3 } });
+  assert.equal((await svc.list()).limits.perCopy, 3);
+  const low = await svc.build({ ids: keys });
+  assert.deepEqual([low.copies.map((c) => c.ids.length), low.perCopy], [[3, 3, 3, 1], 3], "split by the saved count, nothing left out");
+  assert.deepEqual(low.copies.flatMap((c) => c.ids), keys);
+  assert.deepEqual(await svc.setLimits({ perCopy: 10 }), { maxInFlight: 20, perCopy: 10 }, "one tap back to ten");
+  assert.equal((await svc.build({ ids: keys })).copies.length, 1);
+});
+
 test("design tasks for Antigravity (waiting-run on the hub): copying 10 marks exactly those 10 as in progress, the rest stay waiting", async () => {
   // The hub's "waiting-run" is the PC's "waiting" (or "deferred-quota") with runBy antigravity (hub-client.ts).
   const ids = [...Array.from({ length: 10 }, (_, i) => `r-20261206-${89 + i}`), ...Array.from({ length: 5 }, (_, i) => `r-20261206-${143 + i}`)];
@@ -138,7 +157,7 @@ test("design tasks for Antigravity (waiting-run on the hub): copying 10 marks ex
   const pick = ids.slice(0, 10).map((id) => `design:${id}`);
   const b = await svc.build({ ids: pick });
   assert.deepEqual([b.copies.length, b.copies[0]!.ids], [1, pick], "ten per copy: one copy");
-  assert.match(logs[0]!, /^\[perf\] gemini-batch build items=10 ms=\d+$/);
+  assert.match(logs[0]!, /^\[perf\] gemini-batch build items=10 chars=\d+ copies=1 ms=\d+$/);
   assert.equal(await svc.setState(b.copies[0]!.ids, "sent"), 10);
   assert.deepEqual(Object.keys(store.state.marks).sort(), [...pick].sort());
   const after = await svc.list();
