@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyBoardNotes, boardHtml, diffRenders, emptyCanvas, mergeCanvas, notePlace, readCanvas, type Canvas, type RenderedBoard } from "./design-canvas.js";
+import { applyBoardNotes, boardHtml, canvasSnapshot, diffRenders, emptyCanvas, mergeCanvas, notePlace, readCanvas, SNAPSHOT_FORMAT, type Canvas, type RenderedBoard } from "./design-canvas.js";
 
 const rb = (hash: string, title = "t"): RenderedBoard => ({ title, group: "g", viewport: "desktop", w: 1200, h: 700, hash, changedAt: "2026-11-20T10:00:00Z" });
 
@@ -60,4 +60,40 @@ test("boards are escaped and sized; canvas text is read safely", () => {
   assert.match(h, /"\$preview":\{"width":390,"height":900\}/);
   assert.deepEqual(readCanvas("").boards, {});
   assert.throws(() => readCanvas("[]"), /not an object/);
+});
+
+test("a Markdown and a JSON snapshot of the canvas describe the same state", () => {
+  const c = emptyCanvas();
+  c.title = "KesherAI — design";
+  c.boards["login.dc.html"] = { x: 10, y: 20, w: 1200, h: 700, title: "Login" };
+  c.order = ["login.dc.html"];
+  c.notes["t-1"] = { x: 1, y: 2, w: 260, text: "row one | here" };
+  c.noteOrder = ["t-1"];
+  const listed = [{ name: "login.dc.html", title: "Login", group: "Auth", viewport: "desktop" as const, newest: true, note: "a note" }];
+  const snap = canvasSnapshot(c, listed, "2026-12-07T00:00:00.000Z");
+
+  const j = JSON.parse(snap.json) as { format: string; exportedAt: string; boards: Array<{ name: string; newest: boolean }>; notes: Array<{ text: string }> };
+  assert.equal(j.format, SNAPSHOT_FORMAT);
+  assert.equal(j.exportedAt, "2026-12-07T00:00:00.000Z");
+  assert.equal(j.boards.length, 1);
+  assert.equal(j.boards[0]!.name, "login.dc.html");
+  assert.equal(j.boards[0]!.newest, true);
+  assert.equal(j.notes[0]!.text, "row one | here");
+
+  // The Markdown holds the same state: the board, its newest flag, its place and the note text.
+  assert.match(snap.markdown, /^# KesherAI — design$/m);
+  assert.match(snap.markdown, /1 \| login\.dc\.html \| Login \| Auth \| desktop \| 10,20 \| 1200×700 \| 🆕 \| a note \|/);
+  assert.match(snap.markdown, /- \*\*t-1\*\*: row one \| here/);
+  assert.ok(!snap.markdown.includes("undefined"));
+});
+
+test("a snapshot of an empty canvas is still valid Markdown and JSON", () => {
+  const snap = canvasSnapshot(emptyCanvas(), [], "2026-12-07T00:00:00.000Z");
+  const j = JSON.parse(snap.json) as { counts: { boards: number; notes: number } };
+  assert.equal(j.counts.boards, 0);
+  assert.match(snap.markdown, /^# /m);
+  assert.match(snap.markdown, /^\| --- \| --- \|/m);
+  // A board only the canvas knows (no rendered state) is still exported.
+  const orphan = canvasSnapshot(readCanvas(JSON.stringify({ boards: { "old.dc.html": { x: 0, y: 0, w: 390, h: 800, title: "Old" } }, order: ["old.dc.html"] })), []);
+  assert.equal((JSON.parse(orphan.json) as { boards: Array<{ name: string }> }).boards[0]!.name, "old.dc.html");
 });

@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { canvasSnapshot, readCanvas } from "../design-canvas.js";
 import { BOARD_NAME, findDesignRepo, OUT_DIR, readDesignOut, renderDesign, setBoardNote } from "../design-render.js";
 import type { KesherServices } from "../services.js";
 
@@ -53,4 +54,25 @@ export async function designRoutes(app: FastifyInstance, s: KesherServices): Pro
     await setBoardNote(o, req.params.name, String(req.body?.note ?? ""));
     return { ok: true };
   });
-}
+
+  /**
+   * A snapshot of the design canvas as it is now, in `format` `md` (Markdown, the default) or `json`, so board
+   * updates can be kept and compared. Works from the phone too.
+   */
+  app.get<{ Querystring: { format?: string } }>("/api/design/export", async (req, reply) => {
+    const o = out();
+    if (!o) return reply.code(404).send({ error: "not found" });
+    const json = String(req.query?.format ?? "md").toLowerCase() === "json";
+    const [{ boards }, canvas] = await Promise.all([readDesignOut(o), readCanvas(await readFile(join(o, "project", "canvas.json"), "utf8").catch(() => ""))]);
+    const snap = canvasSnapshot(
+      canvas,
+      boards.map((b) => ({ name: b.name, title: b.title, group: b.group, viewport: b.viewport, newest: b.newest, note: b.note ?? "" })),
+    );
+    const body = json ? snap.json : snap.markdown;
+    const ext = json ? "json" : "md";
+    return reply
+      .type(json ? "application/json; charset=utf-8" : "text/markdown; charset=utf-8")
+      .header("content-disposition", `attachment; filename="design-canvas.${ext}"`)
+      .send(body);
+  });
+  }

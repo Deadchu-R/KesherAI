@@ -233,3 +233,93 @@ export function applyBoardNotes(canvas: Canvas, notes: Record<string, string>): 
   }
   return c;
 }
+
+/** One board as the Design page lists it (readDesignOut in design-render.ts), for a snapshot. */
+export interface SnapshotBoard {
+  name: string;
+  title: string;
+  group: string;
+  viewport: "desktop" | "phone";
+  newest: boolean;
+  note: string;
+}
+
+/** The two snapshots of the design canvas: the same state as Markdown and as JSON. */
+export interface CanvasSnapshot {
+  markdown: string;
+  json: string;
+}
+
+/** The JSON snapshot's marker, so a snapshot can be told apart from any other JSON file. */
+export const SNAPSHOT_FORMAT = "kesher-design-canvas";
+
+/** One cell of a Markdown table: no pipes, no line breaks. */
+const cell = (s: string) => s.replace(/\|/g, "\\|").replace(/\r?\n/g, " ").trim();
+
+/**
+ * A Markdown and a JSON snapshot of the design canvas as it is now: every board with its place on the canvas, its
+ * group, viewport, "newest" flag and note, plus the canvas's own notes. Both describe the same state, so a snapshot
+ * can be checked against a later one.
+ *
+ * @param canvas The canvas (the design-out folder's project/canvas.json).
+ * @param boards The boards as the Design page lists them; a board only the canvas knows is still in the snapshot.
+ * @param exportedAt When to stamp the snapshot (ISO 8601); defaults to now.
+ * @returns The Markdown text and the JSON text of the same state.
+ */
+export function canvasSnapshot(canvas: Canvas, boards: SnapshotBoard[], exportedAt = new Date().toISOString()): CanvasSnapshot {
+  const listed = new Map(boards.map((b) => [b.name, b]));
+  const order = canvas.order.filter((n) => canvas.boards[n]);
+  for (const n of Object.keys(canvas.boards)) if (!order.includes(n)) order.push(n);
+  for (const n of listed.keys()) if (!order.includes(n)) order.push(n);
+  const rows = order.map((name) => {
+    const p = canvas.boards[name];
+    const b = listed.get(name);
+    const title = p?.title || b?.title || name;
+    return {
+      name,
+      title,
+      group: b?.group ?? "",
+      viewport: b?.viewport ?? ((p?.w ?? 1200) <= 480 ? "phone" : "desktop"),
+      x: p?.x ?? null,
+      y: p?.y ?? null,
+      w: p?.w ?? null,
+      h: p?.h ?? null,
+      newest: b?.newest ?? false,
+      note: b?.note ?? "",
+    };
+  });
+  const notes = canvas.noteOrder.filter((k) => canvas.notes[k]).map((k) => ({ id: k, text: canvas.notes[k]!.text }));
+  for (const k of Object.keys(canvas.notes)) if (!notes.some((n) => n.id === k)) notes.push({ id: k, text: canvas.notes[k]!.text });
+  const title = typeof canvas.title === "string" && canvas.title ? canvas.title : "KesherAI — design";
+  const newest = rows.filter((r) => r.newest).length;
+  const json = JSON.stringify({
+    format: SNAPSHOT_FORMAT,
+    version: typeof canvas.v === "number" ? canvas.v : null,
+    title,
+    exportedAt,
+    counts: { boards: rows.length, notes: notes.length, newest },
+    boards: rows,
+    notes,
+  }, null, 1);
+
+  const head = `| # | Board | Title | Group | Viewport | Place | Size | Newest | Note |`;
+  const rule = `| --- | --- | --- | --- | --- | --- | --- | --- | --- |`;
+  const lines = rows.map((r, i) => `| ${i + 1} | ${cell(r.name)} | ${cell(r.title)} | ${cell(r.group)} | ${r.viewport} | ${r.x === null ? "—" : `${r.x},${r.y}`} | ${r.w === null ? "—" : `${r.w}×${r.h}`} | ${r.newest ? "🆕" : ""} | ${cell(r.note)} |`);
+  const markdown = [
+    `# ${title}`,
+    "",
+    `Exported ${exportedAt} · ${rows.length} boards · ${notes.length} notes · ${newest} newest`,
+    "",
+    head,
+    rule,
+    ...lines,
+    "",
+    "## Canvas notes",
+    "",
+    ...(notes.length ? notes.map((n) => `- **${n.id}**: ${cell(n.text)}`) : ["_None._"]),
+    "",
+    `Exported as JSON too: \`${SNAPSHOT_FORMAT}\` (${rows.length} boards, ${notes.length} notes).`,
+    "",
+  ].join("\n");
+  return { markdown, json };
+}
