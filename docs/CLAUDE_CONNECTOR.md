@@ -19,13 +19,15 @@ Claude plan: custom connectors are part of the plan, and the hub runs on Cloudfl
 
 | Tool | What it does |
 | --- | --- |
-| `kesher_tasks` | The PC's task inbox: id, title, state, executor, queue place, steps. Filter: open, running, ended, all. Shows the **task board** view. |
+| `kesher_tasks` | The PC's task inbox: id, kind (`research`, `deep-research`, `design`, `code`, `task`), title, state, executor, queue place, steps. Filters: `filter` open, running, ended, all; `kind` (one of the five). Shows the **task board** view. |
 | `kesher_task` | One task: state, model, branch, steps so far, the latest steps, its result or why it failed. Shows the **task** view (progress bar and steps). |
 | `kesher_add_task` | Adds a task the way "+ Task" does (title and goal; executor `auto` by default, `antigravity` waits for Run). |
 | `kesher_add_design` | Adds a design task to the Designs tab (screen, what to change, reference boards; executor `antigravity` by default, waits for Run). Claude only reviews and publishes. |
 | `kesher_batch_items` | Lists what can go to Gemini in one "Copy many" batch (design tasks, research, Deep Research, Gemini code): key `<kind>:<id>`, title, category, waiting / sent; pick by kinds, scope or keys. Read only, never the briefs. |
 | `kesher_batch_plan` | Plans the batch copy (items per kind, how many copies); the owner copies the prompt in Tasks › Copy many for Gemini. Read only. |
-| `kesher_add_research` | Queues a research topic in Tasks › Research (or Deep Research with `deep: true`); KesherAI builds the Gemini prompt (`KesherAI#n`), Gemini runs it, never Claude. No screen control needed. |
+| `kesher_add_research` | Queues a research topic in Tasks › Research (or Deep Research with `deep: true`); KesherAI builds the Gemini prompt (`KesherAI#n`), Gemini runs it, never Claude. `deep` is an explicit `false` by default: through the connector a topic is never made deep because it is long. No screen control needed. |
+| `kesher_research_move` | Moves a waiting research between Research and Deep Research (`taskId`: the prompt's number or its inbox task id; `deep`: true/false, required), keeping its `KesherAI#n`. Same code as the card's "Move to deep / regular research" button (`POST /api/gemini-reader/prompts/:id/deep`); a prompt already sent or done is refused. |
+| `kesher_cancel` | Cancels a waiting or queued task, or a research prompt not sent to Gemini yet (`taskId`). A running task is stopped only with `confirm: true`; an ended task or a sent research is refused. Same checks as the hub page's Stop. |
 | `kesher_add_code` | Adds a code task with real value: `check` (done-when or test command), `paths` (relative, no `..`, none forbidden by the inbox settings), `max_files` (1-60), `risk` (low/normal/high), `executor`. Same task as "+ Task". The answer says if it may go to the Gemini code chat (`gemini-code`: low risk, at most 4 files, narrow paths, no security topics); `gemini-code` on a task that is not eligible is refused, not queued. |
 | `kesher_task_action` | Run, queue, unqueue, stop, or assign (give it to another executor). Only the buttons the hub page already has. |
 | `kesher_quotas` | What is left of each provider (Antigravity, Claude, OpenCode Go, GhostCLI, Gemini, the local model). Shows the **quotas** view. |

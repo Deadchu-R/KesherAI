@@ -7,7 +7,7 @@
  * hub page, where the owner's browser opens the sealed content. `send_task` is sealed by the hub with its own key (see
  * {@link Hub.sendConnectorTask}). Every call is written to the hub's activity log (tool name and connection only).
  */
-import { CODE_EXECUTORS, CONNECTOR_ACTIONS, codeArgsFault, CONNECTOR_EXECUTORS, mapConnectorText, redactLeaks, type ConnectorAnswer } from "../../../packages/shared/src/hub.js";
+import { CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_KINDS, codeArgsFault, CONNECTOR_EXECUTORS, mapConnectorText, redactLeaks, type ConnectorAnswer } from "../../../packages/shared/src/hub.js";
 import { parseResearchCall, RESEARCH_INPUT_SCHEMA, type ResearchSubmission } from "../../../packages/shared/src/research-submit.js";
 import { AGENT_LIMITS, batchCount, batchHowTo } from "../../../packages/shared/src/research-agents.js";
 import { designBatchHowTo } from "../../../packages/shared/src/design-agents.js";
@@ -116,11 +116,12 @@ export const MCP_TOOLS = [
   {
     name: "kesher_tasks",
     title: "Task inbox",
-    description: "Lists the PC's task inbox: id, title, state, executor, queue place and steps. filter: open (waiting/queued), running, ended, or all (default). Needs the PC's \"Claude connector may read and run\" setting.",
+    description: "Lists the PC's task inbox: id, kind (research, deep-research, design, code or task), title, state, executor, queue place and steps. filter: open (waiting/queued), running, ended, or all (default); kind: only that kind. Needs the PC's \"Claude connector may read and run\" setting.",
     inputSchema: {
       type: "object",
       properties: {
         filter: { type: "string", enum: ["open", "running", "ended", "all"], description: "Which tasks (default all)." },
+        kind: { type: "string", enum: [...CONNECTOR_KINDS], description: "Only this kind of task." },
         executor: { type: "string", description: "Only this executor's tasks: antigravity, local, opencode, ghostcli, gemini, claude." },
         device: DEVICE_ARG,
       },
@@ -170,13 +171,45 @@ export const MCP_TOOLS = [
       properties: {
         topic: { type: "string", description: "The research topic, one line.", maxLength: 200 },
         context: { type: "string", description: "Optional: one or two lines on what KesherAI has today for this topic.", maxLength: 1500 },
-        deep: { type: "boolean", description: "true: Deep Research (in-depth). Default false." },
+        deep: { type: "boolean", default: false, description: "true: Deep Research (in-depth). Default false (explicit): a topic is never made deep because it is long; say deep: true only for a broad market, competitor or landscape study. A wrong choice is fixed with kesher_research_move." },
         device: DEVICE_ARG,
       },
       required: ["topic"],
       additionalProperties: false,
     },
     annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
+  },
+  {
+    name: "kesher_research_move",
+    title: "Move a research between Research and Deep Research",
+    description: "Moves a WAITING research between Research and Deep Research (the card's \"Move to deep research\" / \"Move to regular research\" button), keeping its KesherAI#n number. taskId: the prompt's number (e.g. 15) or the inbox task it was made for. deep: true for Deep Research, false for regular. A prompt already sent to Gemini or done is refused.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        taskId: { type: "string", description: "The research prompt's number (KesherAI#n without the #) or its inbox task's id.", pattern: "^[\\w-]{1,64}$" },
+        deep: { type: "boolean", description: "true: move to Deep Research; false: move to regular research." },
+        device: DEVICE_ARG,
+      },
+      required: ["taskId", "deep"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  },
+  {
+    name: "kesher_cancel",
+    title: "Cancel a waiting task or research",
+    description: "Cancels a waiting or queued task, or a research prompt that was not sent to Gemini yet (taskId: the inbox task's id, or the research's number). A RUNNING task is stopped only with confirm: true. Same checks as the hub page's Stop; an ended task or a sent research is refused.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        taskId: { type: "string", description: "The inbox task's id (kesher_tasks) or a research prompt's number.", pattern: "^[\\w-]{1,64}$" },
+        confirm: { type: "boolean", description: "yes to stopping a task that is running now." },
+        device: DEVICE_ARG,
+      },
+      required: ["taskId"],
+      additionalProperties: false,
+    },
+    annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
   },
   {
     name: "kesher_add_code",
@@ -303,7 +336,7 @@ const str = (v: unknown, max: number): string => (typeof v === "string" ? v.slic
 export async function callTool(hub: Hub, name: ToolName, args: Record<string, unknown>, hubUrl: string, grantId: string): Promise<Record<string, unknown>> {
   switch (name) {
     case "kesher_tasks":
-      return viaPc(hub, grantId, args, { op: "tasks", filter: args.filter, executor: args.executor }, (a, pc) => ({
+      return viaPc(hub, grantId, args, { op: "tasks", filter: args.filter, executor: args.executor, kind: args.kind }, (a, pc) => ({
         data: { pc, tasks: a.tasks ?? [], ...(a.text ? { text: a.text } : {}) },
         text: tasksText(a.tasks ?? []),
       }));
@@ -326,6 +359,10 @@ export async function callTool(hub: Hub, name: ToolName, args: Record<string, un
     }
     case "kesher_add_research":
       return viaPc(hub, grantId, args, { op: "research", title: args.topic, goal: args.context, deep: args.deep === true }, (a, pc) => ({ data: { pc, text: a.text ?? "Queued." }, text: a.text ?? "Queued." }));
+    case "kesher_research_move":
+      return viaPc(hub, grantId, args, { op: "research-move", taskId: args.taskId, deep: args.deep }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Moved." }));
+    case "kesher_cancel":
+      return viaPc(hub, grantId, args, { op: "cancel", taskId: args.taskId, confirm: args.confirm }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Cancelled." }));
     case "kesher_task_action":
       return viaPc(hub, grantId, args, { op: "action", taskId: args.taskId, action: args.action, to: args.to, confirm: args.confirm }, (a, pc) => ({ data: { pc, ok: a.ok, text: a.text ?? "" }, text: a.text ?? "Done." }));
     case "kesher_quotas":

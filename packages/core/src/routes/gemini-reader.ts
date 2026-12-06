@@ -115,6 +115,14 @@ export async function geminiReaderRoutes(app: FastifyInstance, reader: GeminiRea
           return reply.code(400).send({ error: (e as Error).message });
         }
       });
+      // "Make regular" / "Make deep": the owner's explicit mode for a waiting research prompt (wins over the guess).
+      app.post<{ Params: { id: string }; Body: { deep?: unknown } }>("/api/gemini-reader/prompts/:id/deep", async (req, reply) => {
+        try {
+          return await reader.setDeep(req.params.id, req.body?.deep);
+        } catch (e) {
+          return reply.code(400).send({ error: (e as Error).message });
+        }
+      });
       // Cancel a prompt that was not sent yet: marks it removed so it never appears again and is never sent to Gemini.
       app.delete<{ Params: { id: string } }>("/api/gemini-reader/prompts/:id", async (req, reply) => {
         try {

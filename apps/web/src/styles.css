@@ -5536,6 +5536,8 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
   .research-queue-actions button { min-height: 44px; min-width: 44px; justify-content: center; }
   .research-deep-steps button, .research-design-row button, .research-design-row .button { min-height: 44px; }
 }
+/* "Move to deep / regular research": a 44 px target whose text wraps inside the card instead of escaping it. */
+.research-move-deep { min-height: 44px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .research-sub { font-size: .95rem; margin: .5rem 0 0; }
 .research-design-row { gap: 6px; min-width: 0; }
 .research-q-paused, .research-q-held { opacity: .7; }

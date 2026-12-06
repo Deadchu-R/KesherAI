@@ -268,8 +268,8 @@ test("mcp: initialize, tools/list, notifications, bad requests, a foreign Origin
   assert.ok(result.capabilities.tools);
   assert.equal(((await rpc(hub, access, "initialize", { protocolVersion: "1999-01-01" })).data.result as { protocolVersion: string }).protocolVersion, "2025-11-25");
   const tools = ((await rpc(hub, access, "tools/list")).data.result as { tools: Array<{ name: string }> }).tools.map((t) => t.name);
-  assert.deepEqual(tools, ["list_devices", "get_agent_status", "waiting_for_approval", "list_tasks", "send_task", "kesher_tasks", "kesher_add_design", "kesher_batch_items", "kesher_batch_plan", "kesher_add_research", "kesher_add_code", "kesher_task", "kesher_add_task", "kesher_task_action", "kesher_quotas", "kesher_approvals", "kesher_approve", "kesher_agents"]);
-  const writes = ["send_task", "kesher_add_task", "kesher_add_design", "kesher_add_research", "kesher_add_code", "kesher_task_action", "kesher_approve"];
+  assert.deepEqual(tools, ["list_devices", "get_agent_status", "waiting_for_approval", "list_tasks", "send_task", "kesher_tasks", "kesher_add_design", "kesher_batch_items", "kesher_batch_plan", "kesher_add_research", "kesher_research_move", "kesher_cancel", "kesher_add_code", "kesher_task", "kesher_add_task", "kesher_task_action", "kesher_quotas", "kesher_approvals", "kesher_approve", "kesher_agents"]);
+  const writes = ["send_task", "kesher_add_task", "kesher_add_design", "kesher_add_research", "kesher_research_move", "kesher_cancel", "kesher_add_code", "kesher_task_action", "kesher_approve"];
   assert.ok(MCP_TOOLS.filter((t) => !writes.includes(t.name)).every((t) => t.annotations.readOnlyHint));
   assert.ok(MCP_TOOLS.filter((t) => writes.includes(t.name)).every((t) => !t.annotations.readOnlyHint));
   const note = await call(hub, "POST", "/mcp", { body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" }), headers: { authorization: `Bearer ${access}` } });
@@ -423,6 +423,30 @@ test("kesher_* tools: refused until the PC opts in; then asked sealed, answered 
   assert.equal(store.queueCount(), 0);
   assert.ok(!JSON.stringify(store.auditList(200)).includes("Fix the hub page"), "no task text in the log");
   assert.ok(store.auditList(200).some((a) => a.action === "mcp-kesher_tasks"));
+});
+
+test("kesher_tasks kind filter, kesher_research_move and kesher_cancel: checked on the hub, sent as their own ops", async () => {
+  const { hub, sockets } = setup();
+  const { access } = await connect(hub);
+  const pc = await pair(hub, "pc", "Desk");
+  sockets.on.add(pc.id);
+  await hub.onOpen(pc.id);
+  await hub.onFrame(pc.id, JSON.stringify({ t: "hello", version: "0.6.497", busy: false, optIn: { appear: true, connector: true }, agents: [] }));
+  const seen = fakePc(hub, sockets, pc, (q) => (q.op === "tasks" ? { ok: true, tasks: [{ taskId: "r-9", title: "Map", state: "waiting", executor: "gemini", kind: "deep-research" }] } : { ok: true, text: "done" }));
+  const list = await tool(hub, access, "kesher_tasks", { kind: "deep-research" });
+  assert.equal(seen.at(-1)!.taskKind, "deep-research");
+  assert.match(list.text, /r-9 \[waiting\] Map \(deep-research, gemini\)/);
+  const bad = await tool(hub, access, "kesher_tasks", { kind: "evil" });
+  assert.equal(bad.isError, false, "an unknown kind is dropped, not sent");
+  assert.equal(seen.at(-1)!.taskKind, undefined);
+  await tool(hub, access, "kesher_research_move", { taskId: "15", deep: true });
+  assert.deepEqual({ op: seen.at(-1)!.op, taskId: seen.at(-1)!.taskId, deep: seen.at(-1)!.deep }, { op: "research-move", taskId: "15", deep: true });
+  const before = seen.length;
+  assert.equal((await tool(hub, access, "kesher_research_move", { taskId: "15" })).isError, true, "deep is required");
+  assert.equal((await tool(hub, access, "kesher_cancel", { taskId: "../x" })).isError, true);
+  assert.equal(seen.length, before, "nothing sealed for a bad request");
+  await tool(hub, access, "kesher_cancel", { taskId: "r-1", confirm: true });
+  assert.deepEqual({ op: seen.at(-1)!.op, taskId: seen.at(-1)!.taskId, confirm: seen.at(-1)!.confirm }, { op: "cancel", taskId: "r-1", confirm: true });
 });
 
 test("kesher_* tools: disallowed requests are refused before sealing; another PC's answer and a device's query are not taken", async () => {

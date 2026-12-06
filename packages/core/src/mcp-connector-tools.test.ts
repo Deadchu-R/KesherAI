@@ -14,7 +14,7 @@ const tool = (tools: ReturnType<typeof connectorTools>, name: string) => tools.f
 
 test("local connector tools: the hub's names, task tools only, read-only ones marked", () => {
   const { tools } = fake(() => ({ ok: true }));
-  assert.deepEqual(tools.map((t) => t.name), ["kesher_tasks", "kesher_task", "kesher_add_task", "kesher_add_design", "kesher_batch_items", "kesher_batch_plan", "kesher_add_research", "kesher_add_code", "kesher_task_action", "kesher_quotas", "kesher_agents"]);
+  assert.deepEqual(tools.map((t) => t.name), ["kesher_tasks", "kesher_task", "kesher_add_task", "kesher_add_design", "kesher_batch_items", "kesher_batch_plan", "kesher_add_research", "kesher_research_move", "kesher_cancel", "kesher_add_code", "kesher_task_action", "kesher_quotas", "kesher_agents"]);
   assert.ok(!tools.some((t) => /approve|settings|file/.test(t.name)), "no approvals, settings or files from here");
   assert.deepEqual(tools.filter((t) => t.annotations?.readOnlyHint).map((t) => t.name), ["kesher_tasks", "kesher_task", "kesher_batch_items", "kesher_batch_plan", "kesher_quotas", "kesher_agents"]);
 });
@@ -26,6 +26,23 @@ test("local connector tools: a call becomes a checked query for the desk, and th
   assert.deepEqual({ op: asked[0]!.op, filter: asked[0]!.filter }, { op: "tasks", filter: "open" });
   assert.ok(asked[0]!.at && /^[\w-]{1,64}$/.test(asked[0]!.queryId), "a fresh id and time");
   assert.equal((await tool(tools, "kesher_task_action").run({ taskId: "r-1", action: "run" }, signal))[0]!.text, "Started on the PC.");
+});
+
+test("local connector tools: kind filter, research move and cancel become checked queries; deep is explicit false by default", async () => {
+  const { tools, asked } = fake((q) => (q.op === "tasks" ? { ok: true, tasks: [{ taskId: "t-1", title: "Map", state: "waiting", executor: "gemini", kind: "deep-research" }] } : { ok: true, text: "done" }));
+  assert.equal((await tool(tools, "kesher_tasks").run({ kind: "deep-research" }, signal))[0]!.text, "t-1 [waiting] Map (deep-research, gemini)");
+  assert.equal(asked[0]!.taskKind, "deep-research");
+  await tool(tools, "kesher_research_move").run({ taskId: "15", deep: true }, signal);
+  assert.deepEqual({ op: asked[1]!.op, taskId: asked[1]!.taskId, deep: asked[1]!.deep }, { op: "research-move", taskId: "15", deep: true });
+  await assert.rejects(() => tool(tools, "kesher_research_move").run({ taskId: "15" }, signal), /not allowed/);
+  await tool(tools, "kesher_cancel").run({ taskId: "r-1", confirm: true }, signal);
+  assert.deepEqual({ op: asked[2]!.op, confirm: asked[2]!.confirm }, { op: "cancel", confirm: true });
+  // A long topic is never made deep by the connector: the request carries an explicit false.
+  await tool(tools, "kesher_add_research").run({ topic: "x".repeat(190) }, signal);
+  assert.equal(asked[3]!.op, "research");
+  assert.equal(asked[3]!.deep, undefined, "no deep flag means regular (the PC passes an explicit false)");
+  const add = tool(tools, "kesher_add_research").inputSchema as { properties: { deep: { default?: boolean } } };
+  assert.equal(add.properties.deep.default, false);
 });
 
 test("local connector tools: a request outside the allow-list never reaches the desk; a refusal is an error in words", async () => {

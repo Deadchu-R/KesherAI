@@ -2411,6 +2411,46 @@ export class GeminiReader {
     this.d.agentsChanged?.();
   }
 
+  /**
+   * The card's "Make regular" / "Make deep": the owner's explicit choice, which wins over the guess
+   * ({@link isDeepTopic}) and is saved. The prompt text (step 1 and step 2) is rebuilt from the record by
+   * {@link promptList} through {@link buildPrompt} for the chosen mode. Only a research prompt that was not sent yet.
+   *
+   * @param id - The prompt's id.
+   * @param deep - true for a Deep Research, false for a regular one.
+   */
+  async setDeep(id: unknown, deep: unknown): Promise<{ id: number; deep: boolean }> {
+    await this.load();
+    const n = Number(id);
+    const r = this.saved.requests[String(n)];
+    if (!Number.isInteger(n) || !r) throw new Error("No such prompt.");
+    if (typeof deep !== "boolean") throw new Error("deep must be true or false.");
+    if (r.kind !== "research") throw new Error("Only a research prompt can change mode.");
+    if (this.statusOf(r, await this.chatRecords()) !== "not-sent") throw new Error("The prompt was already sent; it cannot change mode.");
+    r.deep = deep;
+    await this.save();
+    this.d.agentsChanged?.();
+    return { id: n, deep };
+  }
+
+  /**
+   * The prompt a connector reference names: a prompt's number ("15") or the inbox task it was made for.
+   *
+   * @param ref - The number or the inbox task's id.
+   * @returns The prompt's id, or undefined when none matches.
+   */
+  async promptIdFor(ref: string): Promise<number | undefined> {
+    await this.load();
+    if (/^\d{1,9}$/.test(ref)) return this.saved.requests[String(Number(ref))] ? Number(ref) : undefined;
+    return Object.values(this.saved.requests).find((r) => r.kind === "research" && inboxIdOf(r.ref) === ref)?.id;
+  }
+
+  /** @returns Every research prompt's number, inbox link and mode (light: no prompt texts), for the connector's task kinds. */
+  async researchModes(): Promise<Array<{ id: number; ref?: string; deep: boolean }>> {
+    await this.load();
+    return Object.values(this.saved.requests).filter((r) => r.kind === "research").map((r) => ({ id: r.id, ...(r.ref ? { ref: r.ref } : {}), deep: r.deep === true }));
+  }
+
   /** @returns How many prompts are waiting to be sent to Gemini (the Research entry's badge). */
   async waitingCount(): Promise<number> {
     await this.load();

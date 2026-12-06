@@ -15,9 +15,14 @@ import { parseAssignTo, type AssignTo } from "./task-assign.js";
 import type { StepNote } from "./task-steps.js";
 
 /** What the connector may ask a PC for (anything else is refused before it is sealed, and again on the PC). */
-export type ConnectorOp = "tasks" | "task" | "quotas" | "agents" | "add" | "research" | "action" | "approvals" | "approve" | "batch-items" | "batch-plan";
+export type ConnectorOp = "tasks" | "task" | "quotas" | "agents" | "add" | "research" | "action" | "approvals" | "approve" | "batch-items" | "batch-plan" | "research-move" | "cancel";
 
-export const CONNECTOR_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan"];
+export const CONNECTOR_OPS: readonly ConnectorOp[] = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel"];
+
+/** What a task is, as `kesher_tasks` shows it and filters by (a Deep Research is told apart from a regular research). */
+export type ConnectorKind = "research" | "deep-research" | "design" | "code" | "task";
+
+export const CONNECTOR_KINDS: readonly ConnectorKind[] = ["research", "deep-research", "design", "code", "task"];
 
 /** The task actions the hub page already offers, and nothing else: Run, add to / take out of the queue, Stop, "Who does it". */
 export type ConnectorAction = "run" | "queue" | "unqueue" | "stop" | "assign";
@@ -116,7 +121,9 @@ export interface ConnectorQuery {
   /** `tasks`: which tasks, and only one executor's when set. */
   filter?: ConnectorFilter;
   executor?: string;
-  /** `task`, `action`: the inbox task. */
+  /** `tasks`: only this kind of task (see {@link ConnectorKind}). */
+  taskKind?: ConnectorKind;
+  /** `task`, `action`, `research-move`, `cancel`: the inbox task (`research-move` and `cancel` also take a research prompt's number). */
   taskId?: string;
   /** `add`: the new task's title and goal, and who does it (default `auto`). */
   title?: string;
@@ -159,6 +166,8 @@ export interface ConnectorTaskRow {
   steps?: number;
   estSteps?: number;
   model?: string;
+  /** What it is (research, deep-research, design, code or task). */
+  kind?: ConnectorKind;
 }
 
 /** One task in full, for `kesher_task` and the task view: the short fields, its branch, result, cause and newest steps. */
@@ -168,7 +177,6 @@ export interface ConnectorTaskDetail extends ConnectorTaskRow {
   result?: string;
   /** The one-line cause of a failed, partial or deferred task. */
   cause?: string;
-  kind?: string;
   startedAt?: number;
   endedAt?: number;
   /** The newest steps, oldest first (tool, short target, time, failed). */
@@ -250,7 +258,9 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
     case "tasks": {
       const filter = (["open", "running", "ended", "all"] as const).find((f) => f === q.filter) ?? "all";
       const executor = typeof q.executor === "string" && /^[a-z][a-z-]{0,23}$/.test(q.executor) ? q.executor : undefined;
-      return { ...base, filter, ...(executor ? { executor } : {}) };
+      // The tool says `kind`; a query that was parsed once already (the hub's, sealed to the PC) says `taskKind`.
+      const taskKind = CONNECTOR_KINDS.find((k) => k === (q.taskKind ?? q.kind));
+      return { ...base, filter, ...(executor ? { executor } : {}), ...(taskKind ? { taskKind } : {}) };
     }
     case "task":
       return typeof q.taskId === "string" && ID.test(q.taskId) ? { ...base, taskId: q.taskId } : null;
@@ -278,6 +288,15 @@ export function parseConnectorQuery(x: unknown): ConnectorQuery | null {
       const note = (typeof q.goal === "string" ? q.goal : "").replace(/\p{Cc}/gu, (c) => (c === "\n" || c === "\t" ? c : " ")).slice(0, 1500).trim();
       if (!topic) return null;
       return { ...base, title: topic, ...(note ? { goal: note } : {}), ...(q.deep === true ? { deep: true } : {}) };
+    }
+    case "research-move": {
+      // kesher_research_move: an inbox task's id or a research prompt's number, and the mode (explicit, never guessed).
+      if (typeof q.taskId !== "string" || !ID.test(q.taskId) || typeof q.deep !== "boolean") return null;
+      return { ...base, taskId: q.taskId, deep: q.deep };
+    }
+    case "cancel": {
+      if (typeof q.taskId !== "string" || !ID.test(q.taskId)) return null;
+      return { ...base, taskId: q.taskId, ...(q.confirm === true ? { confirm: true } : {}) };
     }
     case "batch-items":
     case "batch-plan": {
@@ -319,7 +338,8 @@ function cleanRow(x: unknown): ConnectorTaskRow | undefined {
   const title = str(r.title, CONNECTOR_LIMITS.titleChars).trim() || r.taskId;
   const state = /^[a-z-]{1,16}$/.test(String(r.state)) ? String(r.state) : "waiting";
   const executor = /^[a-z][a-z-]{0,23}$/.test(String(r.executor)) ? String(r.executor) : "claude";
-  return { taskId: r.taskId, title, state, executor, ...optNum("queuePos", r.queuePos), ...optNum("steps", r.steps), ...optNum("estSteps", r.estSteps), ...optStr("model", r.model, 60) };
+  const kind = CONNECTOR_KINDS.find((k) => k === r.kind);
+  return { taskId: r.taskId, title, state, executor, ...(kind ? { kind } : {}), ...optNum("queuePos", r.queuePos), ...optNum("steps", r.steps), ...optNum("estSteps", r.estSteps), ...optStr("model", r.model, 60) };
 }
 
 /**
@@ -339,7 +359,7 @@ export function parseConnectorAnswer(x: unknown): ConnectorAnswer | null {
     const row = cleanRow({ ...t, title: str(t.title, 200) });
     if (row) {
       const steps = Array.isArray(t.stepLog) ? t.stepLog.slice(-CONNECTOR_LIMITS.steps).map(cleanStep).filter((s): s is StepNote => !!s) : [];
-      out.task = { ...row, title: str(t.title, 200).trim() || row.title, ...optStr("branch", t.branch, 200), ...optStr("result", t.result, 300), ...optStr("cause", t.cause, 160), ...optStr("kind", t.kind, 20), ...optNum("startedAt", t.startedAt), ...optNum("endedAt", t.endedAt), stepLog: steps };
+      out.task = { ...row, title: str(t.title, 200).trim() || row.title, ...optStr("branch", t.branch, 200), ...optStr("result", t.result, 300), ...optStr("cause", t.cause, 160), ...optNum("startedAt", t.startedAt), ...optNum("endedAt", t.endedAt), stepLog: steps };
     }
   }
   if (Array.isArray(a.quotas)) out.quotas = cleanProviderQuotas(a.quotas);

@@ -159,6 +159,7 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 - Then send_later ~20 min to check `gh run list -b release` and /api/version → updates 2/3, 3/3.
 
 ## State (update on each move)
+- Research mode (06.12): a waiting research moves between Research and Deep Research with the card button or `kesher_research_move` (explicit `deep` wins over `isDeepTopic`, which now reads the topic only); `kesher_tasks` shows `kind`; `kesher_cancel` added; `kesher_add_research` never guesses deep.
 - Deep-link security (05.12 night, platform): `kesherai://connect?server=` from another app now shows a confirm card with the host (new screen: apps/web server-link-card.ts + launcher `askToConnect`; needs a design board); parser `packages/shared/src/server-link.ts`; in-app QR scan still pairs directly. Not seen on a real phone.
 - Flight grid cache (05.12 night, platform): the page cache keeps at most 30 grids (`setBounded`, apps/web/src/bounded-cache.ts); reusable for other page-lifetime Maps.
 - Light profile (05.12 night, platform): no small-model turn in light mode now answers "the small model is busy" (`busyGateTurn`, gate/busy-turn.ts) instead of loading the chat's model into the game's card; picture/"big" messages still go to the big model.

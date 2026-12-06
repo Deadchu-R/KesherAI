@@ -28,6 +28,7 @@ import { clipboardWrite } from "../clipboard";
 import { batchable, cardBatchIds, MAX_BATCH } from "../research-batch-pick";
 import { RefreshNow } from "../RefreshNow";
 import { INBOX_REF, shownResearchTitle } from "../research-title";
+import { canMoveDeep, moveDeepLabel, moveDeepRequest } from "../research-deep-toggle";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
@@ -165,6 +166,7 @@ function PromptSections({ list, nextId, picked, setPicked, onLoad }: { list: Pro
       </div>
       {p.ref && <span className="small muted">{INBOX_REF.test(p.ref) ? L("ממתין בתיבת המשימות · אפשר לשלוח עכשיו ל-Gemini", "Waiting in the task inbox · you can send it to Gemini now") : <>{L("קשור ל:", "For:")} {p.ref}</>}{p.status === "done" ? ` · ${L("שוחרר", "unblocked")}` : ""}</span>}
       {open ? <pre className="research-text" dir="ltr">{p.prompt}</pre> : <button type="button" className="chip-text" onClick={() => setOpen(true)}>{L("הצג את הבקשה", "Show the prompt")}</button>}
+      {canMoveDeep(p) && <div className="row wrap research-move-row"><button type="button" className="research-move-deep" onClick={() => { const r = moveDeepRequest(p.id, p); void api(r.path, { method: "POST", body: r.body }).then(() => { toast(L("הועבר", "Moved")); onLoad?.(); }, (e) => toast((e as Error).message)); }}>{p.deep ? "📄" : "🔭"} {moveDeepLabel(p, getLocale() === "he")}</button></div>}
       {p.deep && p.deepSubmit ? <DeepSteps p={p} submit={p.deepSubmit} /> : <div className="row wrap">
                 <button type="button" onClick={() => copy(p.prompt)}>📋 {L("העתק", "Copy")}</button>
                 {p.status === "not-sent" && <button type="button" onClick={() => void openInBrowser("https://gemini.google.com/app")}>↗ {L("פתח את Gemini", "Open Gemini")}</button>}

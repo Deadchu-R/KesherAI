@@ -93,6 +93,20 @@ test("parseConnectorQuery: a code add keeps check, paths, max files and risk, an
   assert.equal(parseConnectorQuery({ ...base, risk: "critical" }), null);
 });
 
+test("parseConnectorQuery: tasks keeps a known kind filter; research-move needs an explicit deep; cancel keeps confirm only when true", () => {
+  const base = { queryId: "q-1", at: 1 };
+  assert.deepEqual(parseConnectorQuery({ ...base, op: "tasks", kind: "deep-research" }), { queryId: "q-1", op: "tasks", at: 1, filter: "all", taskKind: "deep-research" });
+  assert.equal((parseConnectorQuery({ ...base, op: "tasks", kind: "evil" }) as { taskKind?: string }).taskKind, undefined);
+  assert.deepEqual(parseConnectorQuery({ ...base, op: "research-move", taskId: "15", deep: false }), { queryId: "q-1", op: "research-move", at: 1, taskId: "15", deep: false });
+  assert.equal(parseConnectorQuery({ ...base, op: "research-move", taskId: "15" }), null, "deep is never guessed");
+  assert.equal(parseConnectorQuery({ ...base, op: "research-move", taskId: "../x", deep: true }), null);
+  assert.deepEqual(parseConnectorQuery({ ...base, op: "cancel", taskId: "r-1", confirm: true }), { queryId: "q-1", op: "cancel", at: 1, taskId: "r-1", confirm: true });
+  assert.equal((parseConnectorQuery({ ...base, op: "cancel", taskId: "r-1", confirm: "yes" }) as { confirm?: boolean }).confirm, undefined);
+  assert.equal(parseConnectorQuery({ ...base, op: "cancel" }), null);
+  const a = parseConnectorAnswer({ queryId: "q-1", ok: true, tasks: [{ taskId: "r-1", title: "t", state: "waiting", executor: "gemini", kind: "deep-research" }, { taskId: "r-2", title: "t", state: "waiting", executor: "gemini", kind: "evil" }] });
+  assert.deepEqual(a!.tasks!.map((t) => t.kind), ["deep-research", undefined]);
+});
+
 test("codeArgsFault: names the first fault in words", () => {
   assert.equal(codeArgsFault({ paths: ["apps/web/src/**"], check: "pnpm -s test", max_files: 4, risk: "high" }), undefined);
   assert.match(codeArgsFault({ paths: ["../secret"] })!, /not allowed/);

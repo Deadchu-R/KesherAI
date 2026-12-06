@@ -198,6 +198,10 @@ export interface HubClientDeps {
   codeLimits?: () => { allowedPaths: string[]; forbiddenPaths: string[] };
   /** The Designs tab's bulk copy for Gemini, for the connector's `kesher_batch_items` / `kesher_batch_plan` (gemini-batch.ts). */
   geminiBatch?: ConnectorDeps["geminiBatch"];
+  /** The connector's research kinds, move and cancel (see {@link ConnectorDeps}). */
+  researchModes?: ConnectorDeps["researchModes"];
+  moveResearch?: ConnectorDeps["moveResearch"];
+  cancelResearch?: ConnectorDeps["cancelResearch"];
   /** The connector's research queue entry (the Research tab's "New research"). */
   addResearch?: (r: { topic: string; ref?: string; deep: boolean }) => Promise<{ id: number; title: string; deep: boolean }>;
   /** The Task chat's other changes (hub-task-chat.ts): category, the weight in the order, bringing a skipped task back, and its action log file. */
@@ -556,6 +560,9 @@ export class HubClient {
         ...(deps.codeLimits ? { codeLimits: deps.codeLimits } : {}),
         ...(deps.addResearch ? { addResearch: deps.addResearch } : {}),
         ...(deps.geminiBatch ? { geminiBatch: deps.geminiBatch } : {}),
+        ...(deps.researchModes ? { researchModes: deps.researchModes } : {}),
+        ...(deps.moveResearch ? { moveResearch: deps.moveResearch } : {}),
+        ...(deps.cancelResearch ? { cancelResearch: deps.cancelResearch } : {}),
         ...(deps.approvals ? { approvals: { pending: () => deps.approvals!.pending(), answer: (c, r, d, from, m) => deps.approvals!.answer(c, r, d, from, m) } } : {}),
         ...(deps.allowApprovals ? { allowApprovals: deps.allowApprovals } : {}),
         ...(deps.log ? { log: deps.log } : {}),

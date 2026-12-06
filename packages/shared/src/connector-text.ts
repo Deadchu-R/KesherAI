@@ -14,7 +14,7 @@ import type { ProviderQuota } from "./provider-quotas.js";
  * @returns The lines, or "No tasks match."
  */
 export function tasksText(tasks: readonly ConnectorTaskRow[]): string {
-  return tasks.length ? tasks.map((t) => `${t.taskId} [${t.state}] ${t.title} (${t.executor}${t.queuePos ? `, #${t.queuePos} in line` : ""}${t.steps ? `, step ${t.steps}${t.estSteps ? ` of ~${t.estSteps}` : ""}` : ""})`).join("\n") : "No tasks match.";
+  return tasks.length ? tasks.map((t) => `${t.taskId} [${t.state}] ${t.title} (${t.kind ? `${t.kind}, ` : ""}${t.executor}${t.queuePos ? `, #${t.queuePos} in line` : ""}${t.steps ? `, step ${t.steps}${t.estSteps ? ` of ~${t.estSteps}` : ""}` : ""})`).join("\n") : "No tasks match.";
 }
 
 /**
@@ -25,7 +25,7 @@ export function tasksText(tasks: readonly ConnectorTaskRow[]): string {
  */
 export function taskText(a: ConnectorAnswer): string {
   const t = a.task!;
-  const head = `${t.taskId} [${t.state}] ${t.title} (${[t.executor, t.model, t.branch, t.steps ? `step ${t.steps}${t.estSteps ? ` of ~${t.estSteps}` : ""}` : ""].filter(Boolean).join(", ")})`;
+  const head = `${t.taskId} [${t.state}] ${t.title} (${[t.kind, t.executor, t.model, t.branch, t.steps ? `step ${t.steps}${t.estSteps ? ` of ~${t.estSteps}` : ""}` : ""].filter(Boolean).join(", ")})`;
   const steps = t.stepLog.map((s) => `- ${s.tool}${s.target ? ` ${s.target}` : ""}${s.error ? " (failed)" : ""}`);
   return [head, t.result || t.cause ? `Result: ${t.result ?? t.cause}` : "", steps.length ? `Latest steps:\n${steps.join("\n")}` : ""].filter(Boolean).join("\n");
 }

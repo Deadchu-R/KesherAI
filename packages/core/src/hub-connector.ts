@@ -22,6 +22,7 @@ import {
   type ConnectorAgent,
   type ConnectorApproval,
   type ConnectorAnswer,
+  type ConnectorKind,
   type ConnectorQuery,
   type ConnectorTaskDetail,
   type ConnectorTaskRow,
@@ -54,6 +55,12 @@ export interface ConnectorDeps {
   codeLimits?: () => CodeLimits;
   /** Puts a topic into the research queue (normal or deep), as the Research tab's "New research" does; answers the prompt's number and title. */
   addResearch?: (r: { topic: string; ref?: string; deep: boolean }) => Promise<{ id: number; title: string; deep: boolean }>;
+  /** Every research prompt's number, inbox link and mode: tells a research task from a Deep Research in `kesher_tasks`. */
+  researchModes?: () => Promise<Array<{ id: number; ref?: string; deep: boolean }>>;
+  /** Moves a waiting research between Research and Deep Research (the card's button: gemini-reader.ts `setDeep`); `ref` is a prompt number or an inbox task id. */
+  moveResearch?: (ref: string, deep: boolean) => Promise<{ id: number; title: string; deep: boolean }>;
+  /** Cancels a research prompt that was not sent yet (the card's "Cancel research"). */
+  cancelResearch?: (id: number) => Promise<void>;
   /** The Designs tab's bulk copy for Gemini (gemini-batch.ts): the list, and the batch a selection would copy (never the text itself). */
   geminiBatch?: { list(): Promise<GeminiBatchList>; build(sel: { scope?: "all" | "waiting" | "category"; category?: string; kinds?: readonly ("design" | "research" | "deep" | "code")[]; ids?: readonly string[] }): Promise<GeminiBatchBuilt> };
   /** The approval cards waiting on this PC and how to answer one (hub-client.ts `approvals`). */
@@ -148,13 +155,15 @@ export class ConnectorDesk {
       case "tasks": {
         const reports = await this.reports(at);
         const states = q.filter && q.filter !== "all" ? CONNECTOR_FILTER_STATES[q.filter] : undefined;
-        const rows = reports.filter(({ r }) => (!states || states.includes(r.state)) && (!q.executor || r.executor === q.executor)).map(({ r }) => rowOf(r));
+        const modes = (await this.deps.researchModes?.().catch(() => undefined)) ?? [];
+        const rows = reports.filter(({ r }) => (!states || states.includes(r.state)) && (!q.executor || r.executor === q.executor)).map(({ r, t }) => rowOf(r, kindOf(t, modes))).filter((row) => !q.taskKind || row.kind === q.taskKind);
         return { ok: true, tasks: rows.slice(-CONNECTOR_LIMITS.tasks) };
       }
       case "task": {
         const found = (await this.reports(at)).find(({ r }) => r.taskId === q.taskId);
         if (!found) return { ok: false, text: "This PC has no task with that id (kesher_tasks lists them)." };
-        return { ok: true, task: detailOf(found.r, found.t) };
+        const modes = (await this.deps.researchModes?.().catch(() => undefined)) ?? [];
+        return { ok: true, task: detailOf(found.r, found.t, kindOf(found.t, modes)) };
       }
       case "quotas":
         if (!this.deps.quotas) return { ok: false, text: "This PC does not report quotas." };
@@ -180,6 +189,37 @@ export class ConnectorDesk {
         if (!this.deps.addResearch) return { ok: false, text: "This PC has no research queue." };
         const r = await this.deps.addResearch({ topic: q.title ?? "", ...(q.goal ? { ref: q.goal } : {}), deep: q.deep === true });
         return { ok: true, text: `Queued as research #${r.id} in ${r.deep ? "Deep Research" : "Research"}: ${r.title}. It waits for Gemini (the user sends it from Tasks › Research, or a standing chat picks it up).` };
+      }
+      case "research-move": {
+        if (!this.deps.moveResearch) return { ok: false, text: "This PC has no research queue." };
+        try {
+          const r = await this.deps.moveResearch(q.taskId ?? "", q.deep === true);
+          return { ok: true, text: `KesherAI#${r.id} is now in ${r.deep ? "Deep Research" : "Research"} (same number): ${r.title}.` };
+        } catch (e) {
+          // "Already sent", "no such prompt", "not a research": the reader's own words.
+          return { ok: false, text: (e as Error).message.slice(0, 280) };
+        }
+      }
+      case "cancel": {
+        const id = q.taskId ?? "";
+        const found = (await this.reports(at)).find(({ r }) => r.taskId === id);
+        if (found) {
+          // The same checks as the hub page's Stop: a running task is stopped only on an explicit confirm; an ended one has nothing to cancel.
+          if (found.r.state === "running" && q.confirm !== true) return { ok: false, text: "That task is running now. Call kesher_cancel again with confirm: true to stop it." };
+          if (found.r.state === "done" || found.r.state === "partial" || found.r.state === "failed") return { ok: false, text: "That task already ended; there is nothing to cancel." };
+          if (!this.deps.inboxCommand) return { ok: false, text: "This PC has no task inbox." };
+          return this.deps.inboxCommand("inbox-cancel", id, FROM);
+        }
+        // A research prompt's number: only one that was not sent to Gemini yet.
+        if (/^\d{1,9}$/.test(id) && this.deps.cancelResearch) {
+          try {
+            await this.deps.cancelResearch(Number(id));
+            return { ok: true, text: `Research KesherAI#${id} was cancelled; it will not be sent.` };
+          } catch (e) {
+            return { ok: false, text: (e as Error).message.slice(0, 280) };
+          }
+        }
+        return { ok: false, text: "This PC has no task or waiting research with that id (kesher_tasks lists them)." };
       }
       case "batch-items": {
         if (!this.deps.geminiBatch) return { ok: false, text: "This PC has no Gemini batch." };
@@ -292,20 +332,33 @@ function toConnectorApproval(a: PendingApproval): ConnectorApproval {
   };
 }
 
+/**
+ * What an inbox task is, for `kesher_tasks`: a research (Deep Research when its prompt was moved or made deep), a design
+ * task (the Designs tab's title), a code task, or a plain task.
+ *
+ * @param t - The inbox task.
+ * @param modes - The research prompts (number, inbox link, mode).
+ */
+export function kindOf(t: Pick<InboxTaskView, "id" | "kind" | "title">, modes: ReadonlyArray<{ ref?: string; deep: boolean }>): ConnectorKind {
+  if (t.kind === "research") return modes.some((m) => m.deep && m.ref === `inbox:${t.id}`) ? "deep-research" : "research";
+  if (t.kind === "design" || /^עיצוב:/.test(t.title)) return "design";
+  if (t.kind === "code") return "code";
+  return "task";
+}
+
 /** A list row: short fields only. */
-function rowOf(r: HubInboxTask): ConnectorTaskRow {
-  return { taskId: r.taskId, title: r.title.slice(0, CONNECTOR_LIMITS.titleChars), state: r.state, executor: r.executor, ...(r.queuePos ? { queuePos: r.queuePos } : {}), ...(r.steps ? { steps: r.steps } : {}), ...(r.estSteps ? { estSteps: r.estSteps } : {}), ...(r.model ? { model: r.model } : {}) };
+function rowOf(r: HubInboxTask, kind?: ConnectorKind): ConnectorTaskRow {
+  return { taskId: r.taskId, title: r.title.slice(0, CONNECTOR_LIMITS.titleChars), state: r.state, executor: r.executor, ...(kind ? { kind } : {}), ...(r.queuePos ? { queuePos: r.queuePos } : {}), ...(r.steps ? { steps: r.steps } : {}), ...(r.estSteps ? { estSteps: r.estSteps } : {}), ...(r.model ? { model: r.model } : {}) };
 }
 
 /** One task in full: the row, branch, result, cause, times and the newest steps. */
-function detailOf(r: HubInboxTask, t: InboxTaskView): ConnectorTaskDetail {
+function detailOf(r: HubInboxTask, t: InboxTaskView, kind?: ConnectorKind): ConnectorTaskDetail {
   return {
-    ...rowOf(r),
+    ...rowOf(r, kind),
     title: r.title,
     ...(r.branch ? { branch: r.branch } : {}),
     ...(r.result ? { result: r.result } : {}),
     ...(r.cause ? { cause: r.cause } : {}),
-    ...(r.kind ? { kind: r.kind } : {}),
     ...(r.startedAt ? { startedAt: r.startedAt } : {}),
     ...(r.endedAt ? { endedAt: r.endedAt } : {}),
     stepLog: (t.stepLog ?? []).slice(-CONNECTOR_LIMITS.steps),

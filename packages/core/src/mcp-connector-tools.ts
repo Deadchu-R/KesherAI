@@ -5,7 +5,7 @@
  * With the opt-in off every tool says so, as the hub's do. Nothing here reaches approvals (the server's own
  * `kesher_approve` does that, behind its own switch), settings or files.
  */
-import { agentsText, codeArgsFault, parseConnectorQuery, quotasText, taskText, tasksText, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, type ConnectorAnswer, type ConnectorQuery } from "@kesher/shared";
+import { agentsText, codeArgsFault, parseConnectorQuery, quotasText, taskText, tasksText, CODE_EXECUTORS, CONNECTOR_ACTIONS, CONNECTOR_EXECUTORS, CONNECTOR_KINDS, type ConnectorAnswer, type ConnectorQuery } from "@kesher/shared";
 import { randomUUID } from "node:crypto";
 import { designTaskGoal } from "@kesher/shared";
 import type { LeadInbox } from "./lead-inbox.js";
@@ -101,17 +101,17 @@ function leadTools(lead: LeadChannel | undefined): ConnectorTool[] {
  * The connector's tools for the local MCP server.
  *
  * @param ask - The PC's connector desk.
- * @returns kesher_tasks, kesher_task, kesher_add_task, kesher_add_design, kesher_batch_items, kesher_batch_plan, kesher_add_research, kesher_add_code, kesher_task_action, kesher_quotas, kesher_agents.
+ * @returns kesher_tasks, kesher_task, kesher_add_task, kesher_add_design, kesher_batch_items, kesher_batch_plan, kesher_add_research, kesher_research_move, kesher_cancel, kesher_add_code, kesher_task_action, kesher_quotas, kesher_agents.
  */
 export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel): ConnectorTool[] {
   return [
     ...leadTools(lead),
     {
       name: "kesher_tasks",
-      description: "Lists KesherAI's task inbox: id, title, state, executor, queue place and steps. filter: open (waiting/queued), running, ended, or all (default). Needs \"Claude connector may read and run\" (KesherAI › Settings › Kesher Cloud).",
-      inputSchema: { type: "object", properties: { filter: { type: "string", enum: ["open", "running", "ended", "all"] }, executor: { type: "string", description: "Only this executor's tasks: antigravity, local, opencode, ghostcli, gemini-code, gemini, claude." } }, additionalProperties: false },
+      description: "Lists KesherAI's task inbox: id, kind (research, deep-research, design, code or task), title, state, executor, queue place and steps. filter: open (waiting/queued), running, ended, or all (default); kind: only that kind. Needs \"Claude connector may read and run\" (KesherAI › Settings › Kesher Cloud).",
+      inputSchema: { type: "object", properties: { filter: { type: "string", enum: ["open", "running", "ended", "all"] }, kind: { type: "string", enum: [...CONNECTOR_KINDS], description: "Only this kind of task." }, executor: { type: "string", description: "Only this executor's tasks: antigravity, local, opencode, ghostcli, gemini-code, gemini, claude." } }, additionalProperties: false },
       annotations: READ_ONLY,
-      run: (args) => viaDesk(ask, { op: "tasks", filter: args.filter, executor: args.executor }, (a) => tasksText(a.tasks ?? [])),
+      run: (args) => viaDesk(ask, { op: "tasks", filter: args.filter, executor: args.executor, kind: args.kind }, (a) => tasksText(a.tasks ?? [])),
     },
     {
       name: "kesher_task",
@@ -171,12 +171,26 @@ export function connectorTools(ask: ConnectorAsk | undefined, lead?: LeadChannel
       description: "Puts a research topic into KesherAI's research queue (Tasks › Research, or Deep Research with deep: true). KesherAI builds the Gemini prompt (its title starts with KesherAI#n); Gemini runs it, never Claude. Use this for broad research instead of researching yourself.",
       inputSchema: {
         type: "object",
-        properties: { topic: { type: "string", maxLength: 200, description: "The research topic, one line." }, context: { type: "string", maxLength: 1500, description: "Optional: one or two lines on what KesherAI has today for this topic." }, deep: { type: "boolean", description: "true: Deep Research (in-depth); default false." } },
+        properties: { topic: { type: "string", maxLength: 200, description: "The research topic, one line." }, context: { type: "string", maxLength: 1500, description: "Optional: one or two lines on what KesherAI has today for this topic." }, deep: { type: "boolean", default: false, description: "true: Deep Research (in-depth). Default false (explicit): a topic is never made deep because it is long; say deep: true only for a broad market, competitor or landscape study. A wrong choice is fixed with kesher_research_move." } },
         required: ["topic"],
         additionalProperties: false,
       },
       annotations: { readOnlyHint: false, destructiveHint: false },
       run: (args) => viaDesk(ask, { op: "research", title: args.topic, goal: args.context, deep: args.deep === true }, (a) => a.text ?? "Queued."),
+    },
+    {
+      name: "kesher_research_move",
+      description: "Moves a WAITING research between Research and Deep Research (the card's \"Move to deep research\" / \"Move to regular research\" button), keeping its KesherAI#n number. taskId: the prompt's number (e.g. 15) or the inbox task it was made for. deep: true for Deep Research, false for regular. A prompt already sent to Gemini or done is refused.",
+      inputSchema: { type: "object", properties: { taskId: { type: "string", description: "The research prompt's number (KesherAI#n without the #) or its inbox task's id.", pattern: "^[\\w-]{1,64}$" }, deep: { type: "boolean", description: "true: move to Deep Research; false: move to regular research." } }, required: ["taskId", "deep"], additionalProperties: false },
+      annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+      run: (args) => viaDesk(ask, { op: "research-move", taskId: args.taskId, deep: args.deep }, (a) => a.text ?? "Moved."),
+    },
+    {
+      name: "kesher_cancel",
+      description: "Cancels a waiting or queued task, or a research prompt that was not sent to Gemini yet (taskId: the inbox task's id, or the research's number). A RUNNING task is stopped only with confirm: true. Same checks as the hub page's Stop; an ended task or a sent research is refused.",
+      inputSchema: { type: "object", properties: { taskId: { type: "string", description: "The inbox task's id (kesher_tasks) or a research prompt's number.", pattern: "^[\\w-]{1,64}$" }, confirm: { type: "boolean", description: "yes to stopping a task that is running now." } }, required: ["taskId"], additionalProperties: false },
+      annotations: { readOnlyHint: false, destructiveHint: true },
+      run: (args) => viaDesk(ask, { op: "cancel", taskId: args.taskId, confirm: args.confirm }, (a) => a.text ?? "Cancelled."),
     },
     {
       name: "kesher_add_code",

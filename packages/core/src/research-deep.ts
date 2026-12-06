@@ -22,12 +22,32 @@ export const DEEP_BACKFILL_IDS: readonly number[] = [39, 42, 43];
  */
 export function isDeepTopic(topic: string, explicit?: unknown): boolean {
   if (typeof explicit === "boolean") return explicit;
-  const t = topic.trim();
+  const t = topicPart(topic);
   if (/\bdeep\b|מעמיק/i.test(t)) return true;
+  // Broad by nature: market, competitors, landscape, comparisons.
+  if (BROAD_WORDS.test(t)) return true;
   if (t.length >= DEEP_MIN_LENGTH) return true;
-  // Several parts: three or more separators of a list ("; ", " + ", numbered items) or "and" chains.
-  const parts = t.split(/;|\s\+\s|\s\/\s|\(\d+\)|\b\d+[.)]\s/).filter((x) => x.trim()).length;
+  // Several parts: three or more list separators ("; ", " / ", numbered items). A "+" joins tools of one
+  // implementation topic ("whisper.cpp + Kokoro TTS + FFmpeg"), so it does not count.
+  const parts = t.split(/;|\s\/\s|\(\d+\)|\b\d+[.)]\s/).filter((x) => x.trim()).length;
   return parts >= 3;
+}
+
+/** Words that make a topic broad (market, competitors, landscape, comparison). */
+const BROAD_WORDS = /\b(market|competitors?|competitive|landscape|compare|comparison|state of the art|survey)\b|שוק|מתחרים|השוואה/i;
+
+/**
+ * The topic part of a prompt's text: without the leading size prefix ("L:", "M:", "S:") and without the
+ * "(done when: …)" tail that task titles carry, so only the subject itself is measured.
+ *
+ * @param topic - The raw topic (a task title or the owner's own text).
+ */
+export function topicPart(topic: string): string {
+  return topic
+    .trim()
+    .replace(/^[SML]\s*:\s*/i, "")
+    .replace(/\s*\(?\s*done when\s*:[\s\S]*$/i, "")
+    .trim();
 }
 
 /** The KesherAI connector's tool that takes a finished research report (docs/GEMINI_MCP.md). */

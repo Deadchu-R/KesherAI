@@ -1256,6 +1256,16 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       const p = await geminiReader.makePrompt({ topic: r.topic, ...(r.ref ? { ref: r.ref } : {}), deep: r.deep });
       return { id: p.id, title: p.title, deep: p.deep };
     },
+    // Research kinds, "move between Research and Deep Research" (the same code as the card's button) and cancel of a waiting prompt.
+    researchModes: () => geminiReader.researchModes(),
+    moveResearch: async (ref, deep) => {
+      const id = await geminiReader.promptIdFor(ref);
+      if (id === undefined) throw new Error("No research prompt with that id (a prompt's number or its inbox task's id).");
+      await geminiReader.setDeep(id, deep);
+      const p = (await geminiReader.promptList()).prompts.find((x) => x.id === id);
+      return { id, title: p?.title ?? `KesherAI#${id}`, deep };
+    },
+    cancelResearch: (id) => geminiReader.cancelPrompt(id),
     // The connector's approval cards also need "let the connected app answer approval cards" (Settings › MCP server).
     allowApprovals: () => config.mcpServer.allowApprovals === true,
     // Each connector request goes to the app's log (op, task id, outcome; never a title or text).

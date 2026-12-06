@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildDeepPrompt, buildDeepSubmitPrompt, isDeepTopic, SUBMIT_TOOL, submitEnding } from "./research-deep.js";
+import { buildDeepPrompt, buildDeepSubmitPrompt, isDeepTopic, SUBMIT_TOOL, topicPart, submitEnding } from "./research-deep.js";
 
 test("isDeepTopic: explicit wins, then keyword, length and parts", () => {
   assert.equal(isDeepTopic("short topic"), false);
@@ -10,6 +10,19 @@ test("isDeepTopic: explicit wins, then keyword, length and parts", () => {
   assert.equal(isDeepTopic("x".repeat(150)), true);
   assert.equal(isDeepTopic("a; b; c"), true);
   assert.equal(isDeepTopic("a; b"), false);
+});
+
+test("isDeepTopic: measures the topic only (no size prefix, no done-when tail) and keeps broad topics deep", () => {
+  const tail = " (done when: " + "the report lists the libraries, their licences, the sizes and a recommendation. ".repeat(3) + ")";
+  assert.equal(isDeepTopic("L: Repo Map with Tree-sitter" + tail), false);
+  assert.equal(isDeepTopic("M: Readability+Turndown, Accessibility Snapshots, Stagehand-style action cache" + tail), false);
+  assert.equal(isDeepTopic("L: whisper.cpp + Kokoro TTS + FFmpeg keyframes" + tail), false);
+  assert.equal(isDeepTopic("S: Competitor landscape for local AI editors" + tail), true);
+  assert.equal(isDeepTopic("compare Cursor and Windsurf"), true);
+  assert.equal(isDeepTopic("שוק עורכי התמונות"), true);
+  assert.equal(isDeepTopic("L: " + "x".repeat(150)), true);
+  assert.equal(topicPart("M: Foo (done when: bar)"), "Foo");
+  assert.equal(isDeepTopic("L: Foo" + tail, true), true);
 });
 
 test("deep prompts: step 1 ends with the delivery ending (full report in chat when there is no tool), step 2 is the short submit", () => {
