@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { SentenceQueue, shortSpoken, SttStream, VOICE_LINES, voiceStart, voiceStep, type SttAction, type VoiceEffect, type VoiceEvent, type VoiceState } from "@kesher/shared";
+import { isBackchannel, SentenceQueue, shortSpoken, SttStream, VOICE_LINES, voiceStart, voiceStep, type SttAction, type VoiceEffect, type VoiceEvent, type VoiceState } from "@kesher/shared";
 import { api, withToken } from "./api";
 import { encodeWav } from "./Mic";
-import { speak, stopSpeaking } from "./Speak";
+import { duckTts, speak, stopSpeaking, unduckTts } from "./Speak";
 import { toast } from "./library";
 import { getLocale, he$, t } from "./i18n";
 import { openMic as openMicStream } from "./mic-access";
@@ -53,7 +53,7 @@ const readPtt = () => {
  * @param props.approvalCards - Those requests' cards, shown in voice mode so they can be answered on screen.
  * @param props.onClose - Ends voice mode.
  */
-export function VoiceMode({ chatId, onSend, answer, live, busy, approvals, approvalCards, onClose }: { chatId: string; onSend: (text: string, brief: boolean) => Promise<void>; answer?: { seq: number; text: string }; live?: string; busy: boolean; approvals: string[]; approvalCards?: ReactNode; onClose: () => void }) {
+export function VoiceMode({ chatId, onSend, onCancel, answer, live, busy, approvals, approvalCards, onClose }: { chatId: string; onSend: (text: string, brief: boolean) => Promise<void>; onCancel?: () => void; answer?: { seq: number; text: string }; live?: string; busy: boolean; approvals: string[]; approvalCards?: ReactNode; onClose: () => void }) {
   const he = getLocale() === "he";
   const stateRef = useRef<VoiceState>(voiceStart({ he, fallback: false, lastSeq: answer?.seq ?? 0 }));
   const [vs, setVs] = useState(stateRef.current);
@@ -101,9 +101,22 @@ export function VoiceMode({ chatId, onSend, answer, live, busy, approvals, appro
         return;
       }
       case "stopSpeaking":
-        voice.current!.stop();
-        stopSpeaking();
-        return;
+                voice.current!.stop();
+                unduckTts();
+                stopSpeaking();
+                return;
+              case "duckTts":
+                duckTts();
+                return;
+              case "unduckTts":
+                unduckTts();
+                return;
+              case "cancelStream":
+                unduckTts();
+                voice.current!.stop();
+                stopSpeaking();
+                onCancel?.();
+                return;
       case "transcribe": {
         const st = streamRef.current;
         endAt.current = performance.now();
