@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { api, isRemote, withToken } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { NetworkSwitch, SandboxBadge, SandboxSetting } from "./PluginSandbox";
-import { UpdatesSetting } from "./PluginUpdates";
 import type { AutoUpdateState } from "./plugin-updates-view";
 import type { PluginSandboxInfo } from "./plugin-sandbox-view";
+
+/** The updates row lives in the surface's own chunk, so the chat bundle does not carry it. */
+const UpdatesSetting = lazy(() => import("./PluginUpdates").then((m) => ({ default: m.UpdatesSetting })));
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -186,7 +188,9 @@ export function ClaudeExtensions() {
 
       <h3>{L("תוספים של Claude Code", "Claude Code plugins")}</h3>
       <SandboxSetting state={sbx} onChange={() => void load()} />
-      <UpdatesSetting state={upd} onChange={() => void load()} />
+      <Suspense fallback={null}>
+        <UpdatesSetting state={upd} onChange={() => void load()} />
+      </Suspense>
       {plugins.length === 0 && <p className="muted small">{L("עוד לא הותקנו תוספים.", "No plugins installed yet.")}</p>}
       {plugins.map((p) => (
         <div key={p.name} className="mcp-row">

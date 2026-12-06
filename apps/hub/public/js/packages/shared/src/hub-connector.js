@@ -11,7 +11,8 @@
 import { parseBatchRequest } from "./gemini-batch-request.js";
 import { cleanProviderQuotas } from "./provider-quotas.js";
 import { parseAssignTo } from "./task-assign.js";
-export const CONNECTOR_OPS = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan"];
+export const CONNECTOR_OPS = ["tasks", "task", "quotas", "agents", "add", "research", "action", "approvals", "approve", "batch-items", "batch-plan", "research-move", "cancel"];
+export const CONNECTOR_KINDS = ["research", "deep-research", "design", "code", "task"];
 export const CONNECTOR_ACTIONS = ["run", "queue", "unqueue", "stop", "assign"];
 /** Executors a new task may name (`auto`: the PC's own routing, the same as "+ Task"). */
 export const CONNECTOR_EXECUTORS = ["auto", "antigravity", "local", "opus", "gemini", "opencode", "ghostcli", "gemini-code"];
@@ -116,7 +117,9 @@ export function parseConnectorQuery(x) {
         case "tasks": {
             const filter = ["open", "running", "ended", "all"].find((f) => f === q.filter) ?? "all";
             const executor = typeof q.executor === "string" && /^[a-z][a-z-]{0,23}$/.test(q.executor) ? q.executor : undefined;
-            return { ...base, filter, ...(executor ? { executor } : {}) };
+            // The tool says `kind`; a query that was parsed once already (the hub's, sealed to the PC) says `taskKind`.
+            const taskKind = CONNECTOR_KINDS.find((k) => k === (q.taskKind ?? q.kind));
+            return { ...base, filter, ...(executor ? { executor } : {}), ...(taskKind ? { taskKind } : {}) };
         }
         case "task":
             return typeof q.taskId === "string" && ID.test(q.taskId) ? { ...base, taskId: q.taskId } : null;
@@ -147,6 +150,17 @@ export function parseConnectorQuery(x) {
             if (!topic)
                 return null;
             return { ...base, title: topic, ...(note ? { goal: note } : {}), ...(q.deep === true ? { deep: true } : {}) };
+        }
+        case "research-move": {
+            // kesher_research_move: an inbox task's id or a research prompt's number, and the mode (explicit, never guessed).
+            if (typeof q.taskId !== "string" || !ID.test(q.taskId) || typeof q.deep !== "boolean")
+                return null;
+            return { ...base, taskId: q.taskId, deep: q.deep };
+        }
+        case "cancel": {
+            if (typeof q.taskId !== "string" || !ID.test(q.taskId))
+                return null;
+            return { ...base, taskId: q.taskId, ...(q.confirm === true ? { confirm: true } : {}) };
         }
         case "batch-items":
         case "batch-plan": {
@@ -194,7 +208,8 @@ function cleanRow(x) {
     const title = str(r.title, CONNECTOR_LIMITS.titleChars).trim() || r.taskId;
     const state = /^[a-z-]{1,16}$/.test(String(r.state)) ? String(r.state) : "waiting";
     const executor = /^[a-z][a-z-]{0,23}$/.test(String(r.executor)) ? String(r.executor) : "claude";
-    return { taskId: r.taskId, title, state, executor, ...optNum("queuePos", r.queuePos), ...optNum("steps", r.steps), ...optNum("estSteps", r.estSteps), ...optStr("model", r.model, 60) };
+    const kind = CONNECTOR_KINDS.find((k) => k === r.kind);
+    return { taskId: r.taskId, title, state, executor, ...(kind ? { kind } : {}), ...optNum("queuePos", r.queuePos), ...optNum("steps", r.steps), ...optNum("estSteps", r.estSteps), ...optStr("model", r.model, 60) };
 }
 /**
  * Checks an answer (on the hub after opening it): fields capped, unknown ones dropped.
@@ -216,7 +231,7 @@ export function parseConnectorAnswer(x) {
         const row = cleanRow({ ...t, title: str(t.title, 200) });
         if (row) {
             const steps = Array.isArray(t.stepLog) ? t.stepLog.slice(-CONNECTOR_LIMITS.steps).map(cleanStep).filter((s) => !!s) : [];
-            out.task = { ...row, title: str(t.title, 200).trim() || row.title, ...optStr("branch", t.branch, 200), ...optStr("result", t.result, 300), ...optStr("cause", t.cause, 160), ...optStr("kind", t.kind, 20), ...optNum("startedAt", t.startedAt), ...optNum("endedAt", t.endedAt), stepLog: steps };
+            out.task = { ...row, title: str(t.title, 200).trim() || row.title, ...optStr("branch", t.branch, 200), ...optStr("result", t.result, 300), ...optStr("cause", t.cause, 160), ...optNum("startedAt", t.startedAt), ...optNum("endedAt", t.endedAt), stepLog: steps };
         }
     }
     if (Array.isArray(a.quotas))

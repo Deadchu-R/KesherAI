@@ -155,10 +155,17 @@ export class CompanionRateLimit {
     /**
      * @param max - Commands allowed per window.
      * @param windowMs - The window, ms.
+     * @param saved - What {@link CompanionRateLimit.snapshot} gave earlier: without it a "restart" command (which restarts
+     *   the Companion itself) would reset the count, and a stuck phone could keep restarting KesherAI for ever.
      */
-    constructor(max = COMPANION_RATE_MAX, windowMs = COMPANION_RATE_WINDOW_MS) {
+    constructor(max = COMPANION_RATE_MAX, windowMs = COMPANION_RATE_WINDOW_MS, saved = []) {
         this.max = max;
         this.windowMs = windowMs;
+        this.times = saved.filter((t) => typeof t === "number" && Number.isFinite(t)).slice(-max);
+    }
+    /** @returns The times of the commands counted so far (at most `max`), to save. */
+    snapshot() {
+        return [...this.times];
     }
     /**
      * Counts one command if the window has room.
