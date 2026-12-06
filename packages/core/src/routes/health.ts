@@ -4,7 +4,7 @@ import { join } from "node:path";
 import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
 import { modelTurnFor } from "../conversations.js";
-import { attemptLines, branding, cleanAttempts } from "@kesher/shared";
+import { attemptLines, branding, cleanAttempts, nodeOnlyMemory, summarizeAppMemory, type AppMemory } from "@kesher/shared";
 import { redact } from "../fault-log.js";
 import { isLocalRequest } from "../auth.js";
 import { heavyGate } from "../heavy-gate.js";
@@ -200,6 +200,16 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
     const running = await part("running", () => runningNow(s));
     const disk = await part("disk", () => diskView());
     return { reading: r, items, live, shutdown, heavy, running, disk, ...(unavailable.length ? { unavailable } : {}) };
+  });
+  /** KesherAI's own memory by process (Electron's metrics from the desktop; else only the core's Node process). */
+  app.get("/api/pc-health/app-memory", async (): Promise<AppMemory> => {
+    try {
+      const raw = s.appMetrics?.();
+      if (raw && raw.length) return summarizeAppMemory(raw);
+    } catch {
+      // the desktop could not read its metrics: fall back to the core's own process
+    }
+    return nodeOnlyMemory(process.pid, process.memoryUsage().rss);
   });
   /** "What's big on C": the last scan and "growing fast"; POST starts a new scan (answers at once, scans in the background). */
   app.get("/api/pc-health/disk", async () => diskView());

@@ -11,6 +11,9 @@
 .gbatch-card, .gbatch-head { min-width: 0; }
 .gbatch-head { display: flex; align-items: center; gap: 8px; text-align: start; min-height: 44px; }
 .gbatch-tools button, .gbatch-copies button { min-height: 44px; max-width: 100%; overflow-wrap: anywhere; white-space: normal; }
+.gbatch-next { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.gbatch-next button { min-height: 44px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.gbatch-next span { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
 .gbatch-copies { display: flex; flex-wrap: wrap; gap: 8px; min-width: 0; }
 .gbatch-num { font-variant-numeric: tabular-nums; font-weight: 600; }
 .gbatch-sent { flex-wrap: wrap; cursor: default; }

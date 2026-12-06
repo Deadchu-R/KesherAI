@@ -48,6 +48,8 @@ export interface KesherServerOptions {
   secrets?: import("../config.js").SecretBox;
   /** Brings the desktop window to the front. */
   focusApp?: () => void;
+  /** The desktop's per-process memory (Electron `app.getAppMetrics()`), for Health › "KesherAI's memory". */
+  appMetrics?: () => readonly unknown[];
   /** Restarts the desktop app (installing a downloaded update first, if there is one). */
   restartApp?: () => void;
   /** The project's GitHub OAuth App client id, for "Connect with GitHub" (builds pass it from repository secrets). */

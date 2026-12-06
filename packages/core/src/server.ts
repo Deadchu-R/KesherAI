@@ -1387,6 +1387,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   const apiKeys = new ApiKeys(() => config.apiKeys, persist);
   services.lastServed = () => apiKeys.lastServedAt;
   if (options.focusApp) services.focusApp = options.focusApp;
+  if (options.appMetrics) services.appMetrics = options.appMetrics;
   if (options.restartApp) services.restartApp = options.restartApp;
   // A log of model-API requests (who, which model, how long), shown in Settings.
   // preHandler (not onResponse) so streamed answers, which take over the reply, are logged too.

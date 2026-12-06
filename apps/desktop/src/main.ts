@@ -92,6 +92,8 @@ async function startCore(): Promise<string> {
     ...(await googleClient()),
     // "My day" takes its pictures with Electron's own screen capture (antivirus programs block a script doing it).
     focusApp: () => showWindow(),
+    // Health › "KesherAI's memory": every KesherAI process (main, windows, GPU, utilities) with its working set.
+    appMetrics: () => app.getAppMetrics(),
     // From the interface or the phone: restart, with a downloaded update installed first.
     restartApp: () => {
       if (server) server.services.restarting = true;

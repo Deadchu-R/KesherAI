@@ -3,7 +3,7 @@
  * phone; server: packages/core gemini-batch.ts): which rows a quick button ticks, the one selection shared by every tab, and
  * the words of the copy buttons. Pure, so it is tested without the page.
  */
-import { fitSlots, selectBatchRows, type BatchKind, type GeminiBatchRow, type BatchScope } from "@kesher/shared";
+import { categoryRank, fitSlots, isTaskCategory, selectBatchRows, TASK_CATEGORIES, type BatchKind, type GeminiBatchLimits, type GeminiBatchRow, type BatchScope } from "@kesher/shared";
 
 /** The quick buttons that tick many rows at once. */
 export type QuickPick = { scope: Exclude<BatchScope, "category"> } | { scope: "category"; category: string };
@@ -75,6 +75,61 @@ export function shownRows(rows: readonly GeminiBatchRow[], kinds: readonly Batch
 export function copyButtonLabel(index: number, total: number, count: number, he: boolean): string {
   if (total <= 1) return he ? `העתק הכול ל-Gemini (${count})` : `Copy many for Gemini (${count})`;
   return he ? `העתקה ${index} מתוך ${total} (${count})` : `Copy ${index} of ${total} (${count})`;
+}
+
+/** What "Copy next for Gemini" takes now: the keys in priority order, and why nothing is taken (if so). */
+export interface NextPick {
+  /** The keys to copy, in priority order (empty when nothing may be taken). */
+  keys: string[];
+  /** Why the button is disabled: no free slot at Gemini, or nothing waiting. */
+  blocked?: "full" | "none";
+  /** The free slots at Gemini and the items in progress. */
+  free: number;
+  used: number;
+}
+
+/**
+ * The next research prompts for Gemini (the "Copy next" button of Tasks › Research and Deep Research): only this tab's
+ * kind, only waiting rows that are not held back, ordered by the category order of docs/WORK_LIST.md (a row whose category is
+ * not one of them goes after all of them) and then by its KesherAI#n ascending; at most `perCopy` and never more than the
+ * free slots of the in-flight limit.
+ *
+ * @param rows - The list of GET /api/gemini-batch.
+ * @param kind - "research" or "deep" (the two are never mixed; a prompt moved by the deep override already has its new kind).
+ * @param limits - The owner's limits (`maxInFlight`, `perCopy`).
+ */
+export function pickNextForGemini(rows: readonly GeminiBatchRow[], kind: "research" | "deep", limits: GeminiBatchLimits): NextPick {
+  const used = rows.filter((r) => r.state === "sent").length;
+  const free = Math.max(0, limits.maxInFlight - used);
+  const rank = (r: GeminiBatchRow) => (isTaskCategory(r.category) ? categoryRank(r.category) : TASK_CATEGORIES.length);
+  const waiting = rows.filter((r) => r.kind === kind && r.state === "waiting" && !r.held).sort((a, b) => rank(a) - rank(b) || Number(a.id) - Number(b.id));
+  if (!waiting.length) return { keys: [], blocked: "none", free, used };
+  if (!free) return { keys: [], blocked: "full", free, used };
+  return { keys: waiting.slice(0, Math.max(1, Math.min(limits.perCopy, free))).map((r) => r.key), free, used };
+}
+
+/**
+ * The line shown after a copy: "Copied 4: #15 #16 #17 #18, 6 in flight".
+ *
+ * @param ids - The ids (KesherAI#n numbers) that were copied.
+ * @param inFlight - How many are in progress at Gemini now.
+ * @param he - True for Hebrew.
+ */
+export function copiedNextLine(ids: readonly string[], inFlight: number, he: boolean): string {
+  const list = ids.map((i) => `#${i}`).join(" ");
+  return he ? `הועתקו ${ids.length}: ${list}, ${inFlight} בתהליך` : `Copied ${ids.length}: ${list}, ${inFlight} in flight`;
+}
+
+/**
+ * Why "Copy next" is disabled.
+ *
+ * @param p - The pick.
+ * @param max - The in-flight limit.
+ * @param he - True for Hebrew.
+ */
+export function nextBlockedReason(p: NextPick, max: number, he: boolean): string {
+  if (p.blocked === "full") return he ? `מגבלת התהליכים ב-Gemini מלאה (${p.used} מתוך ${max})` : `In-flight limit reached (${p.used} of ${max})`;
+  return he ? "אין מה להעתיק: כל הבקשות כבר נשלחו" : "Nothing waiting to copy";
 }
 
 // ---- the one selection every tab shares (module state: moving between tabs keeps the ticks) ----

@@ -23,6 +23,7 @@ import { openInBrowser } from "../open-in-browser";
 import { refreshResearchWaiting } from "../research-waiting";
 import { MadeTasks, type MadeTask } from "./ResearchLibraryPage";
 import { DesignPromptCard } from "./GeminiDesigns";
+import { CopyNextForGemini } from "./CopyNextForGemini";
 import { ResearchAgents } from "./ResearchAgents";
 import { clipboardWrite } from "../clipboard";
 import { batchable, cardBatchIds, MAX_BATCH } from "../research-batch-pick";
@@ -301,6 +302,8 @@ export function ResearchTab({ mode = "regular" }: { mode?: "regular" | "deep" })
         <RefreshNow onRefreshed={load} />
         <a className="button" href="#/research">📚 {L("ספריית מחקרים", "Research library")}</a>
       </div>
+
+      <CopyNextForGemini kind={deepMode ? "deep" : "research"} version={prompts} onChanged={load} />
 
       {!deepMode && <DesignPromptCard />}
 

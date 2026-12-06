@@ -248,6 +248,8 @@ export interface KesherServices {
   lastServed?: () => number;
   /** Brings the desktop app's window to the front (after signing in in the browser). */
   focusApp?: () => void;
+  /** The desktop's per-process memory (Electron `app.getAppMetrics()`); absent when run from the command line. */
+  appMetrics?: () => readonly unknown[];
   /** Restarts the desktop app (and installs a downloaded update); absent when run from the command line. */
   restartApp?: () => void;
   /** Set while KesherAI restarts (the tunnel is kept for the next start). */

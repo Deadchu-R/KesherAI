@@ -73,6 +73,7 @@ export * from "./work-list.js";
 export * from "./task-inbox.js";
 export * from "./design-tab.js";
 export * from "./gemini-batch.js";
+export * from "./app-memory.js";
 export * from "./design-auto.js";
 export * from "./inbox-counts.js";
 export * from "./claude-code.js";

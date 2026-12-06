@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { GeminiBatchRow } from "@kesher/shared";
-import { copyButtonLabel, getTicked, liveTicked, quickPickKeys, setTicked, shownRows, slotsLabel, subscribeTicked, ticksWithinLimit } from "./gemini-batch-pick.js";
+import { copiedNextLine, copyButtonLabel, getTicked, nextBlockedReason, pickNextForGemini, liveTicked, quickPickKeys, setTicked, shownRows, slotsLabel, subscribeTicked, ticksWithinLimit } from "./gemini-batch-pick.js";
 
 const row = (kind: GeminiBatchRow["kind"], id: string, o: Partial<GeminiBatchRow> = {}): GeminiBatchRow => ({ key: `${kind}:${id}`, kind, id, title: id, category: "3", state: "waiting", chars: 10, ...o });
 const rows = [row("design", "a"), row("design", "b", { state: "sent" }), row("research", "7", { category: "0a" }), row("deep", "9"), row("code", "c", { held: true })];
@@ -17,6 +17,46 @@ test("ticked keys keep the list's order and drop what is gone or held; the filte
   assert.deepEqual(liveTicked(rows, ["deep:9", "zz:1", "design:a", "code:c"]), ["design:a", "deep:9"]);
   assert.deepEqual(shownRows(rows, ["code"]).map((r) => r.key), ["code:c"]);
   assert.equal(shownRows(rows, []).length, 5);
+});
+
+const lim = { maxInFlight: 10, perCopy: 4 };
+
+test("copy next: priority category order, then KesherAI#n; regular and deep apart; held and sent skipped", () => {
+  const rs = [
+    row("research", "20", { category: "" }),
+    row("research", "12", { category: "1" }),
+    row("research", "15", { category: "0a" }),
+    row("research", "11", { category: "1" }),
+    row("research", "30", { category: "zz" }),
+    row("research", "5", { category: "0a", state: "sent" }),
+    row("research", "6", { category: "0a", held: true }),
+    row("deep", "1", { category: "0a" }),
+  ];
+  const p = pickNextForGemini(rs, "research", lim);
+  assert.deepEqual(p.keys, ["research:15", "research:11", "research:12", "research:20"], "0a first, then 1 by id, then unmapped by id; max 4");
+  assert.equal(p.blocked, undefined);
+  assert.deepEqual(pickNextForGemini(rs, "deep", lim).keys, ["deep:1"]);
+});
+
+test("copy next: never beyond the in-flight limit or the per-copy count; blocked reasons", () => {
+  const waiting = [1, 2, 3, 4, 5].map((n) => row("research", String(n)));
+  const sent = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => row("deep", `s${n}`, { state: "sent" }));
+  const p = pickNextForGemini([...waiting, ...sent], "research", lim);
+  assert.equal(p.free, 2);
+  assert.deepEqual(p.keys, ["research:1", "research:2"], "only the 2 free slots");
+  assert.equal(pickNextForGemini(waiting, "research", { maxInFlight: 10, perCopy: 2 }).keys.length, 2);
+  const full = pickNextForGemini([...waiting, ...sent, row("deep", "s9", { state: "sent" }), row("deep", "s10", { state: "sent" })], "research", lim);
+  assert.deepEqual([full.keys, full.blocked], [[], "full"]);
+  assert.match(nextBlockedReason(full, 10, false), /10 of 10/);
+  const none = pickNextForGemini(sent, "research", lim);
+  assert.equal(none.blocked, "none");
+  assert.equal(nextBlockedReason(none, 10, false), "Nothing waiting to copy");
+  assert.match(nextBlockedReason(none, 10, true), /אין מה להעתיק/);
+});
+
+test("copy next: the feedback line", () => {
+  assert.equal(copiedNextLine(["15", "16", "17", "18"], 6, false), "Copied 4: #15 #16 #17 #18, 6 in flight");
+  assert.match(copiedNextLine(["15"], 1, true), /^הועתקו 1: #15/);
 });
 
 test("copy button words: one copy and a split one, in both languages", () => {
