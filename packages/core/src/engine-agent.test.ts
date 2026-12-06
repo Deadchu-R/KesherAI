@@ -145,6 +145,28 @@ test("router hand-off: engine_agent runs the level agent through delegate, verif
   await assert.rejects(t!.run({ job: "write a poem" }, ctx()), /No agent fits/);
 });
 
-test("no engine tools in the chat: no engine_agent tool", () => {
-  assert.deepEqual(engineAgentTools({ tools: () => [tool("read_file", "read")], currentModel: () => "m", turnFor: () => (async () => ({ text: "", toolCalls: [] })) as ModelTurn, models: () => [] }), []);
-});
+test("compile check: old errors only pass with a note, a new error fails, and a repeated message is not new", async () => {
+    const ok: EngineChange[] = [{ tool: "unity_blockout", input: {}, ok: true, output: "Placed" }];
+    const oldErr = "Assets/Old.cs(5,1): error CS1002: ; expected";
+    const newErr = "Assets/New.cs(9,3): error CS1503: argument mismatch";
+    // Old errors only → pass with the older-count note.
+    let tools = chat().map((t) => (t.spec.name === "unity_console" ? { ...t, run: async () => ({ output: `${oldErr}\n${oldErr}` }) } : t));
+    let v = await verifyChanges(ENGINE_AGENT_DEFS.level, ok, tools, ctx(), false, [`${oldErr}\n${oldErr}`]);
+    assert.equal(v.checks.find((c) => c.step === "compile")!.ok, true);
+    assert.match(v.checks.find((c) => c.step === "compile")!.detail, /no new errors.*older error/);
+    // A new error → fail, older ones still noted.
+    tools = chat().map((t) => (t.spec.name === "unity_console" ? { ...t, run: async () => ({ output: `${oldErr}\n${newErr}` }) } : t));
+    v = await verifyChanges(ENGINE_AGENT_DEFS.level, ok, tools, ctx(), false, [oldErr]);
+    const compile = v.checks.find((c) => c.step === "compile")!;
+    assert.equal(compile.ok, false);
+    assert.match(compile.detail, /CS1503/);
+    assert.match(compile.detail, /older error/);
+    // Same message repeated after the step is not new.
+    tools = chat().map((t) => (t.spec.name === "unity_console" ? { ...t, run: async () => ({ output: `${oldErr}\n${oldErr}\n${oldErr}` }) } : t));
+    v = await verifyChanges(ENGINE_AGENT_DEFS.level, ok, tools, ctx(), false, [oldErr]);
+    assert.equal(v.checks.find((c) => c.step === "compile")!.ok, true);
+  });
+
+  test("no engine tools in the chat: no engine_agent tool", () => {
+    assert.deepEqual(engineAgentTools({ tools: () => [tool("read_file", "read")], currentModel: () => "m", turnFor: () => (async () => ({ text: "", toolCalls: [] })) as ModelTurn, models: () => [] }), []);
+  });
