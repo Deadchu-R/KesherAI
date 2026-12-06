@@ -478,7 +478,12 @@ export class DesignProposals {
    * @returns The published proposal.
    * @throws With statusCode 404 for an unknown id, 409 when the proposal is not accepted.
    */
-  async markPublished(id: string, to: PublishTarget = {}): Promise<DesignProposal> {
+  markPublished(id: string, to: PublishTarget = {}): Promise<DesignProposal> {
+    return this.locked(() => this.markPublishedNow(id, to));
+  }
+
+  /** `markPublished` for a caller already holding the lock. */
+  private async markPublishedNow(id: string, to: PublishTarget): Promise<DesignProposal> {
     const meta = await this.read(id);
     if (!meta) throw Object.assign(new Error("No such design."), { statusCode: 404 });
     if (meta.state === "published") return meta;
@@ -577,7 +582,12 @@ export class DesignProposals {
   }
 
   /** Writes one approved proposal into `dir` (named by `batch` when given) and marks it "published to folder". */
-  private async writeProposal(id: string, dir: string, batch?: { id: string; name: string }): Promise<{ proposal: DesignProposal; res: PublishResult }> {
+  private writeProposal(id: string, dir: string, batch?: { id: string; name: string }): Promise<{ proposal: DesignProposal; res: PublishResult }> {
+    return this.locked(() => this.writeProposalNow(id, dir, batch));
+  }
+
+  /** `writeProposal` for a caller already holding the lock (read, write the folder and save as one step). */
+  private async writeProposalNow(id: string, dir: string, batch?: { id: string; name: string }): Promise<{ proposal: DesignProposal; res: PublishResult }> {
     const meta = await this.read(id);
     if (!meta) throw Object.assign(new Error("No such design."), { statusCode: 404 });
     if (meta.state !== "accepted" && meta.state !== "folder") throw Object.assign(new Error("Only an approved design can be published to the folder."), { statusCode: 409 });

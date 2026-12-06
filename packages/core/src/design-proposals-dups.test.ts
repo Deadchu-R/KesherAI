@@ -105,6 +105,32 @@ test("a render finishing after a decision or a supersede never writes the old st
   }
 });
 
+test("marking published and writing to the folder wait for a decision that is still running", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-gdup-"));
+  let t = Date.parse("2026-12-04T09:00:00Z");
+  let release!: () => void;
+  const gate = new Promise<void>((ok) => (release = ok));
+  const store = new DesignProposals({ dir, now: () => (t += 60_000), defaultPublishDir: join(dir, "publish"), addTask: async () => (await gate, { id: "t-1" }) });
+  try {
+    const [a] = await store.add(sub());
+    const [b] = await store.add(sub({ screen: "Other", task_id: "r-20261204-99", title: "KesherAI-D#r-20261204-99 Other" }));
+    // The decisions hold the lock inside the slow task; the publish steps start while the proposals are still "new".
+    const d1 = store.decide(b!, "accepted", { task: true });
+    const folder = store.publishToFolder(b!);
+    const d2 = store.decide(a!, "accepted", { task: true });
+    const pub = store.markPublished(a!, { doc: "doc", version: "v1" });
+    release();
+    await Promise.all([d1, d2]);
+    assert.equal((await folder).state, "folder");
+    const p = await pub;
+    assert.equal(p.state, "published");
+    assert.equal(p.task, "t-1");
+    assert.equal((await store.read(b!))!.task, "t-1");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
 test("accepting while an approved one exists needs the choice: replace supersedes it, keep both keeps it", async () => {
   const r = await rig();
   try {
