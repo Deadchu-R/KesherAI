@@ -42,6 +42,25 @@ test("registry routes model ids and isolates failing providers", async () => {
   assert.throws(() => reg.resolve("missing/m"));
 });
 
+test("no single provider is needed: none, one, or the local ones removed all work", async () => {
+  const reg = new ProviderRegistry();
+  reg.registerFactory(echoFactory);
+  // Nothing set up: an empty list, no error, and a clear line when a model of a missing provider is asked for.
+  assert.deepEqual(await reg.listAllModels(), { models: [], errors: [] });
+  assert.throws(() => reg.resolve("ollama/qwen"), /No provider "ollama"/);
+  // Local and cloud side by side; removing the local ones leaves the rest fully working.
+  reg.add({ id: "ollama", type: "echo" });
+  reg.add({ id: "lmstudio", type: "echo" });
+  reg.add({ id: "cloud", type: "echo" });
+  assert.equal((await reg.listAllModels()).models.length, 3);
+  assert.equal(reg.remove("ollama"), true);
+  assert.equal(reg.remove("lmstudio"), true);
+  assert.deepEqual((await reg.listAllModels()).models.map((m) => m.id), ["cloud/m"]);
+  assert.equal(reg.resolve("cloud/m").provider.id, "cloud");
+  // Removing one that is not there is quiet.
+  assert.equal(reg.remove("ollama"), false);
+});
+
 test("registry rejects bad ids and unknown types", () => {
   const reg = new ProviderRegistry();
   reg.registerFactory(echoFactory);

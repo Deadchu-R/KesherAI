@@ -139,7 +139,12 @@ export const INSTALL_TIMEOUT_MS = 15 * 60_000;
  */
 export function installerFor(names: string[], platform = process.platform, arch = process.arch, appImage = !!process.env.APPIMAGE): string | undefined {
   if (platform === "win32") return names.find((n) => /setup.*\.exe$/i.test(n)) ?? names.find((n) => /\.exe$/i.test(n));
-  if (platform === "darwin") return names.find((n) => new RegExp(`${arch}.*\\.dmg$`, "i").test(n)) ?? names.find((n) => /\.dmg$/i.test(n));
+  if (platform === "darwin") {
+    // electron-builder names the Intel disk image without an arch suffix and the Apple-silicon one "-arm64": on an
+    // Intel Mac the fallback must not pick the arm64 image just because it is listed first.
+    const dmgs = names.filter((n) => /\.dmg$/i.test(n));
+    return dmgs.find((n) => new RegExp(`${arch}.*\\.dmg$`, "i").test(n)) ?? (arch === "arm64" ? dmgs[0] : (dmgs.find((n) => !/arm64/i.test(n)) ?? dmgs[0]));
+  }
   // Linux: the same kind as the copy that runs (an AppImage replaces itself; a .deb install updates through the
   // system's package tool).
   const image = names.find((n) => /\.AppImage$/i.test(n));

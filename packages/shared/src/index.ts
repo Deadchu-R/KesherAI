@@ -58,6 +58,7 @@ export * from "./link-beacon.js";
 export * from "./direct-path.js";
 export * from "./connect-why.js";
 export * from "./server-link.js";
+export * from "./release-check.js";
 export * from "./relay-transport.js";
 export * from "./relay-failover.js";
 export * from "./hub-offline.js";

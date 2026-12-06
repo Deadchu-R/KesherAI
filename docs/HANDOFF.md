@@ -271,6 +271,7 @@ GitHub: KesherAI signed in through Git Credential Manager (Deadchu-R, 30.11 18:0
 - 04.12 models helper: Models > "Test model" (harness-run.ts, ModelHarness.tsx, /api/models/harness); board ModelHarnessResult added, not rendered (no browser here); not run on the PC.
 - 04.12 models helper: approval card has a "For 24 hours" grant (approval-grants.ts, GrantChoice.tsx); WORK_LIST line for long-term approvals was stale.
 - 06.12 chat backlog: critic gets "tests pass" vs a failed run (`runEvidence`, debate.ts) and a newer curated model list can be dropped in as `curated-models.json` (model-recommend.ts `parseCuratedUpdate`/`mergePickModels`); Chat/UI and Game engines backlogs had nothing left without a PC, design approval or a GPU.
+- 06.12 platform helper: `pnpm release:check` (scripts/release-check.ts, shared release-check.ts: 5 versions equal + extension manifest ready for Chrome/Edge/Firefox stores; manifest got Firefox `data_collection_permissions`); `installerFor` no longer gives an Intel Mac the arm64 .dmg (updates.ts); registry test "no single provider needed". Not released.
 
 ## History (summary)
 - 5.12 COMPETITORS.md checked against v0.6.569: stale rows fixed, "Next up" now lists only what is still missing (signed installer, real-ComfyUI runs, other training kinds, Magic Tab in any app, start-screen layout, reviewed-plugin mark, VS Code inside KesherAI); shipped items marked, nothing deleted.
