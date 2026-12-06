@@ -1,4 +1,4 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
 /**
@@ -127,10 +127,24 @@ export class TaskBoard {
     return () => this.listeners.delete(cb);
   }
 
-  /** The board as it is now (empty when there is none yet). */
+  /** The last parsed board with the file's time and size: read again only when the file changed (06.12: the board was
+   * read and parsed on every call, a few MB of garbage each time). */
+  private parsed?: { mtime: number; size: number; board: Board };
+
+  /** The board as it is now (empty when there is none yet). A fresh copy each time: callers may change it. */
   async read(): Promise<Board> {
+    const st = await stat(this.file).catch(() => undefined);
+    if (!st) return { rev: 0, tasks: [], notes: [] };
+    if (this.parsed?.mtime === st.mtimeMs && this.parsed.size === st.size) return structuredClone(this.parsed.board);
     const raw = await readFile(this.file, "utf8").catch(() => "");
     if (!raw) return { rev: 0, tasks: [], notes: [] };
+    const board = this.parse(raw);
+    this.parsed = { mtime: st.mtimeMs, size: st.size, board };
+    return structuredClone(board);
+  }
+
+  /** Parses the board file's text, bringing older shapes up to date. */
+  private parse(raw: string): Board {
     try {
       const b = JSON.parse(raw) as Board;
       // Every task says its category (older ones from their "[CoolDown]" title prefix).

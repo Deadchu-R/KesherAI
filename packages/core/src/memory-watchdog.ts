@@ -1,8 +1,9 @@
 /**
  * The memory watchdog: every 30 seconds it reads this process's heap and the computer's free memory.
  *
- * - Heap over 85% of its limit: run a garbage collection (when it can) and drop the caches registered with
- *   {@link registerCache}.
+ * - Heap over 85% of its limit, or over {@link HEAP_RELIEVE_BYTES} (1.5 GB) whatever the limit: run a garbage collection
+ *   (when it can) and drop the caches registered with {@link registerCache}. Over the 1.5 GB line only, at most once in
+ *   {@link RELIEVE_EVERY_MS}: a full collection of a big heap holds up the app's window too (Windows "AppHang").
  * - Computer free memory under 10%, or heap over 92%: new heavy jobs are refused ({@link HeavyGate.setPressure}),
  *   until memory is back under those lines.
  * - One log line each time a threshold is crossed (not every 30 seconds).
@@ -26,12 +27,18 @@ export interface MemoryReading {
 export interface MemoryVerdict {
   /** Free what can be freed (GC, caches). */
   relieve: boolean;
+  /** The heap is near its limit (over 85%), not only over the 1.5 GB line: relieve on every pass. */
+  urgent?: boolean;
   /** Refuse new heavy jobs, with the reason. */
   refuse?: HeavyLabel;
 }
 
 /** Heap share that starts relieving. */
 export const HEAP_RELIEVE = 0.85;
+/** Heap size that starts relieving even when the limit is far (06.12: the heap passed 1.2 GB on a 4 GB limit). */
+export const HEAP_RELIEVE_BYTES = 1.5 * 1024 ** 3;
+/** Over the 1.5 GB line only, relieve at most this often. */
+export const RELIEVE_EVERY_MS = 2 * 60_000;
 /** Heap share that refuses heavy jobs. */
 export const HEAP_REFUSE = 0.92;
 /** Free share of the computer's memory under which heavy jobs are refused. */
@@ -75,7 +82,8 @@ export function assess(r: MemoryReading): MemoryVerdict {
   const heapRefuse = heap > HEAP_REFUSE;
   const freeRefuse = free < FREE_REFUSE;
   return {
-    relieve: heap > HEAP_RELIEVE,
+    relieve: heap > HEAP_RELIEVE || r.heapUsed > HEAP_RELIEVE_BYTES,
+    ...(heap > HEAP_RELIEVE ? { urgent: true } : {}),
     ...(heapRefuse || freeRefuse ? { refuse: heapRefuse ? { ...LOW_MEMORY, en: `${LOW_MEMORY.en} (KesherAI's heap is ${Math.round(heap * 100)}% full)`, he: `${LOW_MEMORY.he} (הזיכרון של KesherAI מלא ב-${Math.round(heap * 100)}%)` } : LOW_MEMORY } : {}),
   };
 }
@@ -107,6 +115,8 @@ export interface WatchdogOptions {
   gate?: HeavyGate;
   gc?: () => void;
   intervalMs?: number;
+  /** The clock (tests). */
+  now?: () => number;
 }
 
 /**
@@ -120,16 +130,20 @@ export function startMemoryWatchdog(o: WatchdogOptions): { check: () => MemoryVe
   const gate = o.gate ?? heavyGate;
   let relieving = false;
   let refusing = false;
+  let relievedAt = -Infinity;
+  const clock = o.now ?? Date.now;
   const mb = (b: number) => Math.round(b / 1024 ** 2);
   const check = (): MemoryVerdict => {
     const r = read();
     const v = assess(r);
     const stats = `heap ${mb(r.heapUsed)}/${mb(r.heapLimit)} MB, computer free ${mb(r.freeBytes)} of ${mb(r.totalBytes)} MB`;
-    if (v.relieve) {
+    if (v.relieve && (v.urgent || clock() - relievedAt >= RELIEVE_EVERY_MS)) {
+      relievedAt = clock();
       (o.gc ?? collector())?.();
       const dropped = dropCaches();
-      if (!relieving) o.log(`memory: heap over ${HEAP_RELIEVE * 100}% of its limit (${stats}); ran a garbage collection${dropped.length ? ` and emptied: ${dropped.join(", ")}` : ""}`);
-    } else if (relieving) o.log(`memory: heap is back under ${HEAP_RELIEVE * 100}% (${stats})`);
+      const why = v.urgent ? `over ${HEAP_RELIEVE * 100}% of its limit` : `over ${mb(HEAP_RELIEVE_BYTES)} MB`;
+      if (!relieving) o.log(`memory: heap ${why} (${stats}); ran a garbage collection${dropped.length ? ` and emptied: ${dropped.join(", ")}` : ""}`);
+    } else if (!v.relieve && relieving) o.log(`memory: heap is back under the relief line (${stats})`);
     relieving = v.relieve;
     gate.setPressure(v.refuse);
     if (v.refuse && !refusing) o.log(`memory: new heavy jobs are refused (${stats})`);

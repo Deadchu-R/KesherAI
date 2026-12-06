@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { samePath } from "./project-path.js";
 import { homedir } from "node:os";
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -69,27 +69,46 @@ export interface CliRun {
 export type CliRunner = (args: string[], timeoutMs: number) => Promise<CliRun>;
 
 let pathCache: { at: number; value: string } | undefined;
+/** The user's PATH from the registry, as last read (refreshed in the background). */
+let userPath = "";
+/** When the registry was last asked (asked again after a minute). */
+let userPathAt = -Infinity;
+let reading: Promise<void> | undefined;
+
+/** Reads the user's PATH from the registry without blocking (06.12: a synchronous `reg query` held up the app). */
+function refreshUserPath(): Promise<void> {
+  if (reading || Date.now() - userPathAt < 60_000) return reading ?? Promise.resolve();
+  userPathAt = Date.now();
+  reading = new Promise<void>((done) => {
+    execFile("reg", ["query", "HKCU\\Environment", "/v", "Path"], { encoding: "utf8", windowsHide: true, timeout: 5000 }, (err, out) => {
+      if (!err) {
+        const raw = /Path\s+REG_(?:EXPAND_)?SZ\s+(.+)/i.exec(String(out))?.[1]?.trim() ?? "";
+        const next = raw.replace(/%([^%]+)%/g, (_, v: string) => process.env[v] ?? `%${v}%`);
+        if (next !== userPath) pathCache = undefined;
+        userPath = next;
+      }
+      reading = undefined;
+      done();
+    });
+  });
+  return reading;
+}
+
 /**
  * PATH with the user's current PATH from the registry added (Windows): the
  * CLI's installer adds itself there, and KesherAI, started before, would not
- * see it until restarted. Read at most once a minute.
+ * see it until restarted. The registry is read in the background at most once
+ * a minute; until a read ends, the last one is used.
  */
 export function freshPath(): string {
   const base = process.env.PATH ?? process.env.Path ?? "";
   if (process.platform !== "win32") return [join(homedir(), ".local", "bin"), join(homedir(), ".unity", "bin"), base].join(":");
   if (pathCache && Date.now() - pathCache.at < 60_000) return pathCache.value;
-  let user = "";
-  try {
-    const out = execFileSync("reg", ["query", "HKCU\\Environment", "/v", "Path"], { encoding: "utf8", windowsHide: true, timeout: 5000 });
-    user = /Path\s+REG_(?:EXPAND_)?SZ\s+(.+)/i.exec(out)?.[1]?.trim() ?? "";
-    user = user.replace(/%([^%]+)%/g, (_, v: string) => process.env[v] ?? `%${v}%`);
-  } catch {
-    // no user PATH
-  }
+  void refreshUserPath();
   const seen = new Set(base.split(";").map((x) => x.toLowerCase()));
   // Where Unity's installer puts unity.exe (install.ps1: %LOCALAPPDATA%\Unity\bin, or UNITY_CLI_HOME\bin).
   const own = [process.env.UNITY_CLI_HOME ? join(process.env.UNITY_CLI_HOME, "bin") : "", process.env.LOCALAPPDATA ? join(process.env.LOCALAPPDATA, "Unity", "bin") : ""];
-  const extra = [...user.split(";"), ...own].filter((x) => x && !seen.has(x.toLowerCase()));
+  const extra = [...userPath.split(";"), ...own].filter((x) => x && !seen.has(x.toLowerCase()));
   const value = [base, ...extra].filter(Boolean).join(";");
   pathCache = { at: Date.now(), value };
   return value;

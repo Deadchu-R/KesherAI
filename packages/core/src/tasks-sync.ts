@@ -54,6 +54,19 @@ const AGENTS_MAX = 50;
 /** States of a going agent run. */
 const AGENT_GOING = new Set<RunSnapshot["state"]>(["queued", "running", "waiting"]);
 
+/**
+ * Whether two snapshots of a run say the same (what the Drive copy shows of it), without serializing them.
+ *
+ * @param a - The one kept.
+ * @param b - The new one.
+ */
+export function sameRun(a: RunSnapshot, b: RunSnapshot): boolean {
+  const keys = ["state", "step", "of", "label", "title", "model", "endedAt", "tokensIn", "tokensOut", "branch", "link", "failReason", "name", "note", "labelAt"] as const;
+  if (keys.some((k) => a[k] !== b[k])) return false;
+  if ((a.files?.length ?? 0) !== (b.files?.length ?? 0)) return false;
+  return JSON.stringify(a.waiting ?? null) === JSON.stringify(b.waiting ?? null);
+}
+
 /** What the service needs from the Google sign-in (google.ts). */
 export interface TasksSyncGoogle {
   readonly connected: boolean;
@@ -344,6 +357,8 @@ export class TasksSync {
     const known = this.agents.get(s.runId);
     // An ended run is written again only when the owner renamed it or changed its note (`relabel`).
     if (!known && !AGENT_GOING.has(s.state) && !relabel) return;
+    // Every inbox change reports every task again: an unchanged one keeps its entry (no new objects, no new write).
+    if (known && !relabel && (summary ?? known.summary) === known.summary && sameRun(known.snap, s)) return;
     this.agents.delete(s.runId);
     this.agents.set(s.runId, { ...known, snap: s, ...(summary ? { summary } : {}) });
     if (this.agents.size > AGENTS_MAX) this.agents.delete(this.agents.keys().next().value!);

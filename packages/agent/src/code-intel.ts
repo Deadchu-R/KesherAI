@@ -86,8 +86,62 @@ export interface Indexed {
   words: Set<string>;
 }
 
-/** Files read before, by path: reused while their size and time are the same. */
+/** Files read before, by path: reused while their size and time are the same (oldest-used first, for eviction). */
 const cache = new Map<string, { size: number; mtime: number; item: Indexed }>();
+/** Words held by the cache now (each file's `words` set counts its size). */
+let cachedWords = 0;
+
+/**
+ * Memory bounds for the index (06.12: the heap passed 1.2 GB on the PC, ~27 MB of it this cache's word sets).
+ * Over `cacheWords` the least recently used files leave the cache; a file keeps at most `wordsPerFile` names; the loop
+ * gives the event loop a turn every `yieldEvery` files, so a big project never holds up the app.
+ */
+export const CODE_INDEX_LIMITS = { cacheWords: 600_000, wordsPerFile: 4_000, yieldEvery: 100 };
+
+/** Empties the index cache (the memory watchdog calls it when the heap is short; the next index reads the files again). */
+export function clearCodeIntelCache(): void {
+  cache.clear();
+  cachedWords = 0;
+}
+
+/** @returns How many files and words the index cache holds now (for tests and the memory log). */
+export function codeIntelCacheSize(): { files: number; words: number } {
+  return { files: cache.size, words: cachedWords };
+}
+
+/** Generated, minified or bundled code: its names say nothing about the project and only fill memory. */
+const GENERATED = /\.(min|bundle|generated|g)\.[a-z]+$/i;
+
+/**
+ * The names a file uses, bounded: none for a minified file (very long lines), at most `max` otherwise.
+ *
+ * @param text - The file.
+ * @param max - The most names kept.
+ */
+function usedWords(text: string, max: number): Set<string> {
+  const out = new Set<string>();
+  let lines = 1;
+  for (let i = text.indexOf("\n"); i !== -1 && lines < 3; i = text.indexOf("\n", i + 1)) lines++;
+  // Fewer than 3 lines for over 20 KB: minified, one giant line of names.
+  if (text.length > 20_000 && lines < 3) return out;
+  const re = /[A-Za-z_]\w{3,}/g;
+  for (let m = re.exec(text); m && out.size < max; m = re.exec(text)) out.add(m[0]);
+  return out;
+}
+
+/** Puts a file in the cache and drops the least recently used ones past the word budget. */
+function remember(path: string, entry: { size: number; mtime: number; item: Indexed }): void {
+  const old = cache.get(path);
+  if (old) cachedWords -= old.item.words.size;
+  cache.delete(path);
+  cache.set(path, entry);
+  cachedWords += entry.item.words.size;
+  for (const [k, v] of cache) {
+    if (cachedWords <= CODE_INDEX_LIMITS.cacheWords || k === path) break;
+    cache.delete(k);
+    cachedWords -= v.item.words.size;
+  }
+}
 
 /**
  * The names a source file defines, with the line of each (for an outline and go-to-definition).
@@ -134,22 +188,28 @@ export const bare = (sym: string) => sym.replace(/\(\)$/, "").split(/\s+/).pop()
  */
 export async function indexProject(root: string, under = "."): Promise<Indexed[]> {
   const out: Indexed[] = [];
+  let seen = 0;
   for await (const f of sources(root, join(root, under))) {
     if (out.length >= 5000) break;
+    // A turn for the event loop now and then: a project of thousands of files never holds up the app.
+    if (++seen % CODE_INDEX_LIMITS.yieldEvery === 0) await new Promise<void>((done) => setImmediate(done));
+    if (GENERATED.test(f)) continue;
     const st = await stat(f).catch(() => undefined);
     if (!st || st.size > 400_000) continue;
     const hit = cache.get(f);
     if (hit && hit.size === st.size && hit.mtime === st.mtimeMs) {
+      // Used again: moves to the end, so the least recently used files leave first.
+      cache.delete(f);
+      cache.set(f, hit);
       out.push(hit.item);
       continue;
     }
     const text = await readFile(f, "utf8").catch(() => "");
     const { symbols, lines } = symbolsWithLines(text, extname(f));
-    const item: Indexed = { path: displayPath(root, f), symbols, lines, words: new Set(text.match(/[A-Za-z_]\w{3,}/g) ?? []) };
-    cache.set(f, { size: st.size, mtime: st.mtimeMs, item });
+    const item: Indexed = { path: displayPath(root, f), symbols, lines, words: usedWords(text, CODE_INDEX_LIMITS.wordsPerFile) };
+    remember(f, { size: st.size, mtime: st.mtimeMs, item });
     out.push(item);
   }
-  if (cache.size > 20_000) cache.clear();
   return out;
 }
 

@@ -28,7 +28,7 @@ export { DISTILL_MIN_CHARS, RESTORE_TOOL, distillTotals, type DistillAsk, type D
 
 export { documentText, formatPages, readDocumentTool, type DocumentText } from "./documents.js";
 export { csvRows, docxHtml, openZip, pptxSlides, sheetText, xlsxSheets, type Sheet } from "./office.js";
-export { bare, codeMap, indexProject, listAssets, symbolsOf, symbolsWithLines, type AssetEntry, type Indexed } from "./code-intel.js";
+export { bare, clearCodeIntelCache, codeIntelCacheSize, codeMap, indexProject, listAssets, symbolsOf, symbolsWithLines, type AssetEntry, type Indexed } from "./code-intel.js";
 export { AGENT_GIT_IDENTITY, runShell, spawnShell, killTree, sshArgs, sshTarget, type ShellResult, type ShellDetach } from "./shell.js";
 export * from "./role-report.js";
 export * from "./fanout.js";

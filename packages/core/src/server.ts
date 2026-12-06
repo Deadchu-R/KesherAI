@@ -22,7 +22,8 @@ import compress from "@fastify/compress";
 import fastifyStatic from "@fastify/static";
 import { appendFileSync, existsSync, readFileSync, rmSync, statSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
-import { ensureMemoryWatchdog } from "./memory-watchdog.js";
+import { clearCodeIntelCache } from "@kesher/agent";
+import { ensureMemoryWatchdog, registerCache } from "./memory-watchdog.js";
 import { BUILT_IN_FACTORIES, onUsageTelemetry, ProviderRegistry } from "@kesher/providers";
 import { DownloadManager } from "@kesher/downloads";
 import { ASSIGN_CHOICES, beaconSecret, branding, buildProviderQuotas, features, findLeaks, GEMINI_CHAT_DEFAULTS, looksFakeKey, helperHandoff, parseWorkList, ROUTER_MODEL } from "@kesher/shared";
@@ -469,6 +470,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       // a log that cannot be written never stops the server
     }
   });
+  // The code map's cache of read source files (agent code-intel) is emptied with the others when memory is short.
+  registerCache("code-intel", clearCodeIntelCache);
   // The processor temperature reader (LibreHardwareMonitor, Windows; installed from Settings › Computer): the guard asks it
   // first and falls back to the older reader.
   const cpuTemp = new CpuTempSource({ dir: join(paths.engines, "cpu-temp"), extract: extractArchive });

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DriveError, DriveSync, ensureAccountKey, type DriveChange, type DriveFileInfo, type DriveStore, type InboxTaskView, type SyncRunBody, type SyncTaskBody } from "@kesher/shared";
 import type { RunSnapshot } from "./agent-activity.js";
-import { agentBody, agentSyncId, inboxIdFor, scrubText, syncIdFor, TasksSync, type TasksSyncDeps } from "./tasks-sync.js";
+import { agentBody, agentSyncId, inboxIdFor, sameRun, scrubText, syncIdFor, TasksSync, type TasksSyncDeps } from "./tasks-sync.js";
 
 /** An in-memory appDataFolder (the DriveStore interface, no REST). */
 class MemDrive implements DriveStore {
@@ -369,4 +369,13 @@ test("tasks sync: state saves made together share one write that holds the last 
   // The first write may already have started; every later call joined one queued write.
   assert.ok(new Set(all).size <= 2);
   await t.done();
+});
+
+test("sameRun: an unchanged run is the same; a new step, state, label or file count is not", () => {
+  const a: RunSnapshot = { runId: "r1", source: "inbox", title: "Fix", state: "running", step: 2, startedAt: 1, files: [] };
+  assert.equal(sameRun(a, { ...a }), true);
+  assert.equal(sameRun(a, { ...a, step: 3 }), false);
+  assert.equal(sameRun(a, { ...a, state: "done" }), false);
+  assert.equal(sameRun(a, { ...a, label: "read_file" }), false);
+  assert.equal(sameRun(a, { ...a, files: [{ path: "a.ts" }] as RunSnapshot["files"] }), false);
 });

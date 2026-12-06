@@ -6,10 +6,13 @@
 import { promisify } from "node:util";
 import cp, { execFile } from "node:child_process";
 import { syncBuiltinESMExports } from "node:module";
-import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { freemem, totalmem } from "node:os";
 import { dirname, join } from "node:path";
 import { crashReporter, type App } from "electron";
+import { writeFile as writeText } from "node:fs/promises";
+import { LogBuffer } from "./log-buffer.js";
+import { heapHolders, memLine, MEM_LINE_EVERY_MS, type HeapNode } from "./heap-report.js";
 
 /**
  * Starts the log and watches for the ways the app can end.
@@ -19,12 +22,13 @@ import { crashReporter, type App } from "electron";
  * @returns A function that writes one line.
  */
 export function startMainLog(app: App, file: string): (line: string) => void {
-  const write = (line: string) => {
-    try {
-      appendFileSync(file, `${new Date().toISOString()} ${line.replace(/\s+$/, "")}\n`);
-    } catch {
-      // A log that cannot be written never stops the app.
-    }
+  // Lines are appended in the background (log-buffer.ts): a synchronous append per line held up the window.
+  const buffer = new LogBuffer(file);
+  const write = (line: string) => buffer.push(`${new Date().toISOString()} ${line.replace(/\s+$/, "")}\n`);
+  /** Writes a line and everything before it now (the process may be about to end). */
+  const writeNow = (line: string) => {
+    write(line);
+    buffer.flushSync();
   };
   try {
     mkdirSync(dirname(file), { recursive: true });
@@ -59,11 +63,19 @@ export function startMainLog(app: App, file: string): (line: string) => void {
   }
   write(`start ${app.getVersion()} pid ${process.pid}`);
   const started = Date.now();
+  // Written in the background (never more than one write at a time): a synchronous write every second held up the window
+  // whenever the disk was slow.
+  let aliveBusy = false;
   setInterval(() => {
+    if (aliveBusy) return;
     try {
       const m = process.memoryUsage();
       const mb = (b: number) => Math.round(b / 1024 ** 2);
-      writeFileSync(aliveFile, `${new Date().toISOString()} (pid ${process.pid}, ${Math.round((Date.now() - started) / 1000)} s after start; this app ${mb(m.rss)} MB, heap ${mb(m.heapUsed)}/${mb(m.heapTotal)} MB, external ${mb(m.external)} MB; computer free ${mb(freemem())} of ${mb(totalmem())} MB)`);
+      aliveBusy = true;
+      void writeText(aliveFile, `${new Date().toISOString()} (pid ${process.pid}, ${Math.round((Date.now() - started) / 1000)} s after start; this app ${mb(m.rss)} MB, heap ${mb(m.heapUsed)}/${mb(m.heapTotal)} MB, external ${mb(m.external)} MB; computer free ${mb(freemem())} of ${mb(totalmem())} MB)`).then(
+        () => (aliveBusy = false),
+        () => (aliveBusy = false),
+      );
     } catch {
       // as above
     }
@@ -83,12 +95,12 @@ export function startMainLog(app: App, file: string): (line: string) => void {
       for (const line of String(out ?? "").split(/\r?\n/).filter(Boolean)) write(`windows log: ${line.slice(0, 700)}`);
     });
   }
-  process.on("uncaughtException", (e) => write(`uncaught error: ${e?.stack ?? String(e)}`));
-  process.on("unhandledRejection", (e) => write(`unhandled promise: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`.slice(0, 4000)));
+  process.on("uncaughtException", (e) => writeNow(`uncaught error: ${e?.stack ?? String(e)}`));
+  process.on("unhandledRejection", (e) => writeNow(`unhandled promise: ${e instanceof Error ? (e.stack ?? e.message) : String(e)}`.slice(0, 4000)));
   app.on("child-process-gone", (_e, d) => write(`helper process ended: ${d.type}${d.name ? ` (${d.name})` : ""} ${d.reason} exit ${d.exitCode}`));
   app.on("render-process-gone", (_e, _w, d) => write(`page process ended: ${d.reason} exit ${d.exitCode}`));
-  app.on("before-quit", () => write(`quit asked by:${(new Error().stack ?? "").split("\n").slice(2, 8).join(" <")}`));
-  process.on("exit", (code) => write(`exit ${code}`));
+  app.on("before-quit", () => writeNow(`quit asked by:${(new Error().stack ?? "").split("\n").slice(2, 8).join(" <")}`));
+  process.on("exit", (code) => writeNow(`exit ${code}`));
   return write;
 }
 
@@ -128,44 +140,40 @@ export function watchChildren(write: (line: string) => void): void {
   syncBuiltinESMExports();
 }
 
-/** A node of V8's sampling heap profile. */
-interface HeapNode {
-  callFrame: { functionName: string; url: string; lineNumber: number };
-  selfSize: number;
-  children: HeapNode[];
-}
-
 /**
- * Watches the app's memory with V8's sampling heap profiler (cheap: one sample per MB allocated). When the heap
- * passes 1.2 GB it writes the 15 call stacks holding the most memory to the log, so a runaway allocation shows its
- * source before the app runs out of memory.
+ * Watches the app's memory with V8's sampling heap profiler (cheap: one sample per MB allocated). Every 5 minutes it
+ * writes a `[perf] mem` line (see {@link memLine}), so growth is seen long before a crash; when the heap passes 1.2 GB
+ * it writes the 15 call stacks holding the most memory, once.
  *
  * @param write - The log's writer.
  */
 export async function watchHeap(write: (line: string) => void): Promise<void> {
   try {
     const { Session } = await import("node:inspector");
+    const { getHeapStatistics } = await import("node:v8");
     const session = new Session();
     session.connect();
     const post = <T>(method: string, params?: object) => new Promise<T>((done, fail) => session.post(method, params ?? {}, (e, r) => (e ? fail(e) : done(r as T))));
     await post("HeapProfiler.startSampling", { samplingInterval: 1024 * 1024 });
+    const profile = () => post<{ profile: { head: HeapNode } }>("HeapProfiler.getSamplingProfile").then((r) => r.profile.head);
+    // The limit, once in the log: on Windows the main process may not take --max-old-space-size from js-flags.
+    write(`[perf] heap limit ${Math.round(getHeapStatistics().heap_size_limit / 1024 ** 2)} MB`);
+    const periodic = setInterval(() => {
+      void profile().then(
+        (head) => write(memLine(process.memoryUsage(), getHeapStatistics().heap_size_limit, heapHolders(head, 1)[0])),
+        () => write(memLine(process.memoryUsage(), getHeapStatistics().heap_size_limit)),
+      );
+    }, MEM_LINE_EVERY_MS);
+    periodic.unref();
     let told = false;
     const timer = setInterval(() => {
       if (told || process.memoryUsage().heapUsed < 1.2 * 1024 ** 3) return;
       told = true;
       clearInterval(timer);
-      void post<{ profile: { head: HeapNode } }>("HeapProfiler.getSamplingProfile").then(
-        ({ profile }) => {
-          const stacks: Array<{ size: number; stack: string }> = [];
-          const walk = (n: HeapNode, path: string[]) => {
-            const here = n.callFrame.functionName || n.callFrame.url ? [...path, `${n.callFrame.functionName || "(anonymous)"} ${n.callFrame.url.split(/[\\/]/).slice(-2).join("/")}:${n.callFrame.lineNumber + 1}`] : path;
-            if (n.selfSize > 0) stacks.push({ size: n.selfSize, stack: here.slice(-6).reverse().join(" < ") });
-            for (const c of n.children) walk(c, here);
-          };
-          walk(profile.head, []);
-          stacks.sort((a, b) => b.size - a.size);
+      void profile().then(
+        (head) => {
           write(`heap passed 1.2 GB; where it went (sampled):`);
-          for (const s of stacks.slice(0, 15)) write(`  ${Math.round(s.size / 1024 ** 2)} MB: ${s.stack.slice(0, 600)}`);
+          for (const s of heapHolders(head)) write(`  ${Math.round(s.size / 1024 ** 2)} MB: ${s.stack.slice(0, 600)}`);
         },
         (e: Error) => write(`heap profile failed: ${e.message}`),
       );

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { checkerFor, codeMap, problemsFrom, symbolsOf } from "./code-intel.js";
+import { checkerFor, clearCodeIntelCache, CODE_INDEX_LIMITS, codeIntelCacheSize, codeMap, indexProject, problemsFrom, symbolsOf } from "./code-intel.js";
 
 test("symbols for C#, C++ (Unreal) and TypeScript", () => {
   assert.deepEqual(symbolsOf("public class Player : MonoBehaviour {\n  private void Update() {\n    if (x) {}\n  }\n  public IEnumerator Jump(float h) {}\n}", ".cs"), ["class Player", "Update()", "Jump()"]);
@@ -107,4 +107,31 @@ test("listAssets reuses a folder that did not change and sees a new file", async
   await utimes(content, before.atime, before.mtime);
   const third = await listAssets(root);
   assert.ok(third.some((a) => a.path.endsWith("T_Bark.uasset")));
+});
+
+test("the index cache stays under its word budget, skips minified files and keeps small projects whole", async () => {
+  const root = await mkdtemp(join(tmpdir(), "kesher-ci-"));
+  const saved = { ...CODE_INDEX_LIMITS };
+  clearCodeIntelCache();
+  try {
+    CODE_INDEX_LIMITS.cacheWords = 2_000;
+    CODE_INDEX_LIMITS.wordsPerFile = 300;
+    CODE_INDEX_LIMITS.yieldEvery = 5;
+    for (let i = 0; i < 30; i++) {
+      const names = Array.from({ length: 500 }, (_, j) => `name_${i}_${j}`).join("\n");
+      await writeFile(join(root, `f${i}.ts`), `export function Fn${i}() {}\n${names}\n`);
+    }
+    await writeFile(join(root, "lib.min.js"), "var x=1;");
+    await writeFile(join(root, "flat.js"), `var ${Array.from({ length: 3000 }, (_, j) => `abcd${j}=1`).join(",")};`);
+    const files = await indexProject(root);
+    assert.equal(files.length, 31, "every source file listed (minified-by-name skipped)");
+    assert.ok(files.every((f) => f.words.size <= 300));
+    assert.equal(files.find((f) => f.path.endsWith("flat.js"))?.words.size, 0, "one giant line: no names");
+    assert.ok(codeIntelCacheSize().words <= 2_000, `cache words ${codeIntelCacheSize().words}`);
+    // Same answer a second time (cache or not).
+    assert.deepEqual((await indexProject(root)).map((f) => f.path), files.map((f) => f.path));
+  } finally {
+    Object.assign(CODE_INDEX_LIMITS, saved);
+    clearCodeIntelCache();
+  }
 });

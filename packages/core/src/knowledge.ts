@@ -1,8 +1,25 @@
 import { randomUUID } from "node:crypto";
 import { watch, type FSWatcher } from "node:fs";
-import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, open, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { extname, join, relative } from "node:path";
 import { documentText, type AgentTool } from "@kesher/agent";
+import {
+  emptyManifest,
+  indexBytes,
+  IndexWriter,
+  legacyEntries,
+  readManifest,
+  readRecord,
+  readVectors,
+  records,
+  removeOtherGenerations,
+  vecPath,
+  vectorChunks,
+  writeManifest,
+  type Manifest,
+  type PassageIn,
+  type StoredPassage,
+} from "./knowledge-store.js";
 
 /**
  * Knowledge bases: folders of documents and web pages that the models can
@@ -22,35 +39,6 @@ export interface KnowledgeBase {
   folders: string[];
   urls: string[];
   createdAt: string;
-}
-
-/** One searchable passage. */
-interface Passage {
-  /** File path relative to its folder, or the URL. */
-  source: string;
-  /** Page (PDF) or part number. */
-  page: number;
-  text: string;
-  /** Its meaning as a vector, from the embedding model in `Index.vecModel` (kept on disk in `<id>.vec`). */
-  vec?: Float32Array;
-  /** Where its vector is in `<id>.vec` (on disk only). */
-  vi?: number;
-}
-
-interface FileEntry {
-  mtime: number;
-  size: number;
-  passages: Passage[];
-}
-
-interface Index {
-  files: Record<string, FileEntry>;
-  /** The vectors' length, when they are kept in `<id>.vec` (float32, one after another). */
-  dim?: number;
-  /** The embedding model the vectors come from. */
-  vecModel?: string;
-  indexedAt?: string;
-  error?: string;
 }
 
 /** A search result. */
@@ -191,76 +179,60 @@ function dot(a: ArrayLike<number>, b: ArrayLike<number>): number {
 }
 
 /**
- * Writes an index: the text in `<id>.json`, the vectors as float32 in `<id>.vec` (a base with tens of thousands of
- * passages used to be a JSON file of half a gigabyte, and every base was read at start: the app ran out of memory).
+ * Moves an old-format index (`<id>.json`, format 0 or 1) to format 2 with the streaming scanner, so even a
+ * half-gigabyte old file is read a file entry at a time. The old files are removed once the new generation is in place.
  *
  * @param dir - The knowledge folder.
  * @param id - The base.
- * @param ix - Its index.
+ * @returns The new manifest, or undefined when there is no old index.
  */
-export async function writeIndex(dir: string, id: string, ix: Index): Promise<void> {
-  let dim = 0;
-  let count = 0;
-  for (const f of Object.values(ix.files)) for (const p of f.passages) if (p.vec?.length) {
-    dim ||= p.vec.length;
-    if (p.vec.length === dim) count++;
-  }
-  const vecs = new Float32Array(count * dim);
-  let n = 0;
-  const files: Record<string, FileEntry> = {};
-  for (const [key, f] of Object.entries(ix.files)) {
-    files[key] = {
-      ...f,
-      passages: f.passages.map(({ vec, vi: _old, ...rest }) => {
-        if (!vec?.length || vec.length !== dim) return rest;
-        vecs.set(vec, n * dim);
-        return { ...rest, vi: n++ };
-      }),
-    };
-  }
-  await mkdir(dir, { recursive: true });
-  await writeFile(join(dir, `${id}.vec`), Buffer.from(vecs.buffer, vecs.byteOffset, vecs.byteLength));
-  await writeFile(join(dir, `${id}.json`), JSON.stringify({ ...ix, files, ...(dim ? { dim } : {}) }));
-}
-
-/**
- * Reads an index written by {@link writeIndex}, or an old one with its vectors inside the JSON (made smaller as it is
- * read, and written again in the new shape).
- *
- * @returns The index, and whether it was the old shape.
- */
-export async function readIndex(dir: string, id: string): Promise<{ ix: Index; old: boolean }> {
-  const ix = JSON.parse(await readFile(join(dir, `${id}.json`), "utf8")) as Omit<Index, "files"> & { files: Record<string, { mtime: number; size: number; passages: Array<Omit<Passage, "vec"> & { vec?: number[] | Float32Array }> }> };
-  let old = false;
-  let all: Float32Array | undefined;
-  if (ix.dim) {
-    const buf = await readFile(join(dir, `${id}.vec`)).catch(() => undefined);
-    if (buf) all = new Float32Array(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
-  }
-  for (const f of Object.values(ix.files)) {
-    for (const p of f.passages) {
-      if (Array.isArray(p.vec)) {
-        old = true;
-        p.vec = Float32Array.from(p.vec);
-      } else if (all && ix.dim && typeof p.vi === "number" && (p.vi + 1) * ix.dim <= all.length) {
-        p.vec = all.subarray(p.vi * ix.dim, (p.vi + 1) * ix.dim);
+export async function migrateLegacyIndex(dir: string, id: string): Promise<Manifest | undefined> {
+  const legacy = join(dir, `${id}.json`);
+  if (!(await stat(legacy).then((s) => s.isFile(), () => false))) return undefined;
+  const legacyVec = join(dir, `${id}.vec`);
+  const w = await IndexWriter.create(dir, id, 1);
+  const meta: Record<string, unknown> = {};
+  let byPlace = false;
+  try {
+    for await (const item of legacyEntries(legacy)) {
+      if (item.kind === "meta") {
+        meta[item.key] = item.value;
+        continue;
       }
-      delete p.vi;
+      const { mtime, size, passages } = item.value;
+      if (passages.some((p) => Array.isArray(p.vec))) {
+        // Format 0: the vectors are in the JSON.
+        await w.add(item.key, mtime, size, passages.map(({ vec, vi: _vi, ...p }) => (Array.isArray(vec) ? { ...p, vec: Float32Array.from(vec) } : p)));
+      } else {
+        // Format 1: the vectors stay where they are in `<id>.vec` (written in this same order), only renamed.
+        byPlace = true;
+        await w.addStored(item.key, mtime, size, passages.map(({ vec: _v, ...p }) => p));
+      }
     }
+    const dim = typeof meta.dim === "number" ? meta.dim : undefined;
+    const keepVec = byPlace && !!dim && (await stat(legacyVec).then(() => true, () => false));
+    const m = await w.commit(
+      { ...(typeof meta.vecModel === "string" ? { vecModel: meta.vecModel } : {}), ...(typeof meta.indexedAt === "string" ? { indexedAt: meta.indexedAt } : {}), ...(typeof meta.error === "string" ? { error: meta.error } : {}) },
+      keepVec ? { vecFrom: legacyVec, dim } : undefined,
+    );
+    await rm(legacy, { force: true });
+    await rm(legacyVec, { force: true });
+    return m;
+  } catch (e) {
+    await w.abort();
+    throw e;
   }
-  return { ix: ix as Index, old };
 }
 
-/** Keeps the knowledge bases and their indexes. */
+/** Keeps the knowledge bases and their indexes (in memory only each base's small manifest; passages stay on disk). */
 export class Knowledge {
   private bases: KnowledgeBase[] = [];
-  private indexes = new Map<string, Index>();
+  private manifests = new Map<string, Manifest>();
   private indexing = new Map<string, Promise<void>>();
   private watchers = new Map<string, FSWatcher[]>();
   private dirty = new Map<string, NodeJS.Timeout>();
   private loaded?: Promise<void>;
 
-  /** @param dir - The knowledge folder in KesherAI's data. */
   /** Pictures still waiting for a description (a later pass takes them). */
   private later = new Map<string, NodeJS.Timeout>();
 
@@ -269,11 +241,13 @@ export class Knowledge {
    * @param embedder - Search by meaning, when a model for it is set.
    * @param seeing - Describes a picture with a vision model on this computer, when one is loaded (never a cloud model:
    *   the user's pictures stay here), and whether a chat is working now (pictures then wait, so chats stay fast).
+   * @param options - `reindexOnLoad: false` keeps the indexes as they are on disk after loading (tests of the format).
    */
   constructor(
     private readonly dir: string,
     private readonly embedder: () => Embedder | undefined = () => undefined,
     private readonly seeing: { describe?: () => Promise<((data: Buffer, mime: string) => Promise<string>) | undefined>; busy?: () => boolean } = {},
+    private readonly options: { reindexOnLoad?: boolean } = {},
   ) {}
 
   /** Reads the bases and starts keeping them up to date (once). */
@@ -286,17 +260,17 @@ export class Knowledge {
       }
       for (const b of this.bases) {
         try {
-          const { ix, old } = await readIndex(this.dir, b.id);
-          this.indexes.set(b.id, ix);
-          // An old index (vectors inside the JSON): written again in the small shape now.
-          if (old) await writeIndex(this.dir, b.id, ix).catch(() => undefined);
+          // Only the manifest is read; an index in an old format is moved to the new one first (once).
+          const m = (await readManifest(this.dir, b.id)) ?? (await migrateLegacyIndex(this.dir, b.id));
+          this.manifests.set(b.id, m ?? emptyManifest());
+          if (m) await removeOtherGenerations(this.dir, b.id, m.gen);
         } catch {
-          this.indexes.set(b.id, { files: {} });
+          this.manifests.set(b.id, emptyManifest());
         }
         this.watch(b);
       }
-      // One base at a time: all of them at once held every big index in memory together.
-      void (async () => {
+      // One base at a time, so the work (and the memory of one file's passages) never piles up.
+      if (this.options.reindexOnLoad !== false) void (async () => {
         for (const b of this.bases) await this.reindex(b.id).catch(() => undefined);
       })();
     })();
@@ -308,22 +282,25 @@ export class Knowledge {
     await writeFile(join(this.dir, "bases.json"), JSON.stringify(this.bases, null, 2));
   }
 
-  /** @returns The size on disk of a base's index (its .json and .vec files; a missing one counts as 0). */
+  /** @returns The size on disk of a base's index (manifest, passages and vectors; a missing file counts as 0). */
   async baseSize(id: string): Promise<number> {
-    const size = (f: string) => stat(join(this.dir, f)).then((s) => s.size, () => 0);
-    return (await size(`${id}.json`)) + (await size(`${id}.vec`));
+    return indexBytes(this.dir, id, this.manifests.get(id)?.gen);
   }
 
   /** @returns The bases with their status. */
   async list() {
     await this.load();
     return Promise.all(this.bases.map(async (b) => {
-      const ix = this.indexes.get(b.id) ?? { files: {} };
-      const files = Object.keys(ix.files).length;
-      const passages = Object.values(ix.files).reduce((n, f) => n + f.passages.length, 0);
+      const m = this.manifests.get(b.id) ?? emptyManifest();
+      let passages = 0;
+      let vectors = 0;
+      for (const f of m.files.values()) {
+        passages += f.n;
+        vectors += f.nvec;
+      }
       const e = this.embedder();
-      const embedded = e && ix.vecModel === e.id ? Object.values(ix.files).reduce((n, f) => n + f.passages.filter((p) => p.vec).length, 0) : 0;
-      return { ...b, files, passages, embedded, indexing: this.indexing.has(b.id), indexedAt: ix.indexedAt ?? null, error: ix.error ?? null, size: await this.baseSize(b.id) };
+      const embedded = e && m.vecModel === e.id ? vectors : 0;
+      return { ...b, files: m.files.size, passages, embedded, indexing: this.indexing.has(b.id), indexedAt: m.indexedAt ?? null, error: m.error ?? null, size: await this.baseSize(b.id) };
     }));
   }
 
@@ -345,7 +322,7 @@ export class Knowledge {
       createdAt: old?.createdAt ?? new Date().toISOString(),
     };
     this.bases = old ? this.bases.map((b) => (b.id === base.id ? base : b)) : [...this.bases, base];
-    if (!this.indexes.has(base.id)) this.indexes.set(base.id, { files: {} });
+    if (!this.manifests.has(base.id)) this.manifests.set(base.id, emptyManifest());
     await this.saveBases();
     this.watch(base);
     void this.reindex(base.id).catch(() => undefined);
@@ -357,10 +334,9 @@ export class Knowledge {
     await this.load();
     this.unwatch(id);
     this.bases = this.bases.filter((b) => b.id !== id);
-    this.indexes.delete(id);
+    this.manifests.delete(id);
     await this.saveBases();
-    await rm(join(this.dir, `${id}.json`), { force: true });
-    await rm(join(this.dir, `${id}.vec`), { force: true });
+    await removeOtherGenerations(this.dir, id, 0, true);
   }
 
   private unwatch(id: string) {
@@ -390,8 +366,47 @@ export class Knowledge {
   }
 
   /**
-   * Brings a base's index up to date: new and changed files are read,
-   * deleted ones dropped, web pages fetched again.
+   * Whether a base's index must be written again: a file is new, changed or gone, a web page is due, a picture can be
+   * described now, or passages need vectors. Only the folders are listed and the files' times read.
+   *
+   * @param b - The base.
+   * @param m - Its manifest.
+   * @param sameModel - Its vectors come from the active embedding model (or there is none).
+   */
+  private async needsWrite(b: KnowledgeBase, m: Manifest, sameModel: boolean): Promise<boolean> {
+    if (m.error || !sameModel) return true;
+    if (this.embedder() && [...m.files.values()].some((f) => f.nvec < f.n)) return true;
+    let found = 0;
+    const seen = new Set<string>();
+    for (const folder of b.folders) {
+      for await (const file of walk(folder)) {
+        if (seen.has(file)) continue;
+        seen.add(file);
+        if (seen.size % 200 === 0) await new Promise<void>((done) => setImmediate(done));
+        const old = m.files.get(file);
+        if (old) found++;
+        const st = await stat(file).catch(() => undefined);
+        if (!st || st.size > MAX_FILE || (old && old.mtime === st.mtimeMs && old.size === st.size)) continue;
+        // A picture that cannot be described now changes nothing yet.
+        if (PIC_EXT[extname(file).toLowerCase()] && (st.size > MAX_PICTURE || this.seeing.busy?.() || !this.seeing.describe)) continue;
+        return true;
+      }
+    }
+    for (const url of b.urls) {
+      if (seen.has(url)) continue;
+      seen.add(url);
+      const old = m.files.get(url);
+      if (!old || Date.now() - old.mtime >= 24 * 3600_000) return true;
+      found++;
+    }
+    // A file or page that is gone.
+    return found !== m.files.size;
+  }
+
+  /**
+   * Brings a base's index up to date: new and changed files are read, deleted ones dropped, web pages fetched again.
+   * It writes a new generation file by file (unchanged files are copied from the current one), so memory holds one
+   * file's passages and one batch of vectors at a time, whatever the base's size.
    *
    * @param id - The base.
    */
@@ -401,101 +416,161 @@ export class Knowledge {
     const p = (async () => {
       const b = this.bases.find((x) => x.id === id);
       if (!b) return;
-      const ix = this.indexes.get(id) ?? { files: {} };
+      const m = this.manifests.get(id) ?? emptyManifest();
+      const e = this.embedder();
+      // Vectors of another model mean nothing next to this one's: all made again.
+      const sameModel = !e || m.vecModel === e.id;
+      // Nothing changed (the usual case after a folder event): no new generation, no rewrite of a big base.
+      if (m.gen && !(await this.needsWrite(b, m, sameModel))) {
+        this.manifests.set(id, { ...m, indexedAt: new Date().toISOString() });
+        return;
+      }
+      await mkdir(this.dir, { recursive: true });
+      const w = await IndexWriter.create(this.dir, id, m.gen + 1);
+      const oldVec = m.dim && sameModel ? await open(vecPath(this.dir, id, m.gen), "r").catch(() => undefined) : undefined;
       const seen = new Set<string>();
       let describe: ((data: Buffer, mime: string) => Promise<string>) | null | undefined;
       let described = 0;
       let pending = 0;
+      // Files wait here until enough passages need vectors for full batches of 16.
+      const queue: Array<{ key: string; mtime: number; size: number; passages: PassageIn[] }> = [];
+      let missing = 0;
+      const flush = async () => {
+        if (e) {
+          const todo = queue.flatMap((f) => f.passages.filter((x) => !x.vec));
+          for (let i = 0; i < todo.length; i += 16) {
+            const batch = todo.slice(i, i + 16);
+            const vecs = await e.embed(batch.map((x) => x.text), "doc");
+            batch.forEach((x, j) => (x.vec = Float32Array.from(normalize(vecs[j] ?? []))));
+          }
+        }
+        for (const f of queue) await w.add(f.key, f.mtime, f.size, f.passages);
+        queue.length = 0;
+        missing = 0;
+      };
+      const put = async (key: string, mtime: number, size: number, passages: PassageIn[]) => {
+        queue.push({ key, mtime, size, passages });
+        if (e) missing += passages.filter((x) => !x.vec).length;
+        if (missing >= 64 || queue.length >= 64) await flush();
+      };
+      /** Copies a file's entry from the current generation (with its vectors, when they are still good). */
+      const keep = async (key: string) => {
+        const ent = m.files.get(key);
+        if (!ent) return;
+        const stored = await readRecord(this.dir, id, m.gen, ent).catch(() => undefined);
+        if (!stored) return;
+        const places = stored.flatMap((x) => (typeof x.vi === "number" ? [x.vi] : []));
+        const from = places.length ? Math.min(...places) : 0;
+        const vecs = oldVec && places.length && m.dim ? await readVectors(oldVec, m.dim, from, Math.max(...places)).catch(() => undefined) : undefined;
+        const dim = m.dim ?? 0;
+        await put(key, ent.mtime, ent.size, stored.map(({ vi, ...x }) => (vecs && typeof vi === "number" ? { ...x, vec: vecs.subarray((vi - from) * dim, (vi - from + 1) * dim) } : x)));
+      };
       try {
         for (const folder of b.folders) {
           for await (const file of walk(folder)) {
-            const key = file;
-            seen.add(key);
+            if (seen.has(file)) continue;
+            seen.add(file);
+            // A turn for the event loop now and then: a folder of thousands of files never holds up the app.
+            if (seen.size % 50 === 0) await new Promise<void>((done) => setImmediate(done));
             const st = await stat(file).catch(() => undefined);
-            if (!st || st.size > MAX_FILE) continue;
-            const old = ix.files[key];
-            if (old && old.mtime === st.mtimeMs && old.size === st.size) continue;
+            const old = m.files.get(file);
+            if (!st || st.size > MAX_FILE || (old && old.mtime === st.mtimeMs && old.size === st.size)) {
+              await keep(file);
+              continue;
+            }
             const mime = PIC_EXT[extname(file).toLowerCase()];
             if (mime) {
               // A picture: described once by the local vision model, then searched like text. Without one, or while a
-              // chat works, or past this pass's share, it waits (not recorded, so a later pass takes it).
-              if (st.size > MAX_PICTURE) continue;
+              // chat works, or past this pass's share, it waits (its old entry, if any, stays; a later pass takes it).
+              if (st.size > MAX_PICTURE) {
+                await keep(file);
+                continue;
+              }
               if (described >= PICTURES_PER_PASS || this.seeing.busy?.()) {
                 pending++;
+                await keep(file);
                 continue;
               }
               describe ??= (await this.seeing.describe?.().catch(() => undefined)) ?? null;
-              if (!describe) continue;
+              let text = "";
               try {
-                const text = (await describe(await readFile(file), mime)).trim();
-                described++;
-                const rel = relative(folder, file) || file;
-                if (text) ix.files[key] = { mtime: st.mtimeMs, size: st.size, passages: passagesOf(`Picture ${rel}: ${text}`).map((t) => ({ source: rel, page: 1, text: t })) };
+                text = describe ? (await describe(await readFile(file), mime)).trim() : "";
+                if (describe) described++;
               } catch {
                 pending++;
               }
+              const rel = relative(folder, file) || file;
+              if (text) await put(file, st.mtimeMs, st.size, passagesOf(`Picture ${rel}: ${text}`).map((t) => ({ source: rel, page: 1, text: t })));
+              else await keep(file);
               continue;
             }
+            let passages: PassageIn[] = [];
             try {
               const doc = await documentText(await readFile(file), file);
               const rel = relative(folder, file) || file;
-              const passages = doc.pages.flatMap((page, i) => passagesOf(extname(file) === ".html" || extname(file) === ".htm" ? htmlToText(page) : page).map((text) => ({ source: rel, page: i + 1, text })));
-              ix.files[key] = { mtime: st.mtimeMs, size: st.size, passages };
+              passages = doc.pages.flatMap((page, i) => passagesOf(extname(file) === ".html" || extname(file) === ".htm" ? htmlToText(page) : page).map((text) => ({ source: rel, page: i + 1, text })));
             } catch {
-              ix.files[key] = { mtime: st.mtimeMs, size: st.size, passages: [] };
+              /* unreadable: recorded with no passages, so it is not read again until it changes */
             }
+            await put(file, st.mtimeMs, st.size, passages);
           }
         }
         for (const url of b.urls) {
+          if (seen.has(url)) continue;
           seen.add(url);
-          const old = ix.files[url];
-          if (old && Date.now() - old.mtime < 24 * 3600_000) continue; // web pages: once a day
-          try {
-            const res = await fetch(url, { headers: { "user-agent": "KesherAI" }, signal: AbortSignal.timeout(20_000) });
-            if (!res.ok) continue;
-            const type = res.headers.get("content-type") ?? "";
-            const text = /pdf/.test(type) ? (await documentText(new Uint8Array(await res.arrayBuffer()), "page.pdf")).pages.join("\n\n") : htmlToText(await res.text());
-            ix.files[url] = { mtime: Date.now(), size: text.length, passages: passagesOf(text).map((t, i) => ({ source: url, page: i + 1, text: t })) };
-          } catch {
-            /* offline: keep the old copy */
+          const old = m.files.get(url);
+          let fresh: PassageIn[] | undefined;
+          if (!old || Date.now() - old.mtime >= 24 * 3600_000) {
+            // web pages: once a day
+            try {
+              const res = await fetch(url, { headers: { "user-agent": "KesherAI" }, signal: AbortSignal.timeout(20_000) });
+              if (res.ok) {
+                const type = res.headers.get("content-type") ?? "";
+                const text = /pdf/.test(type) ? (await documentText(new Uint8Array(await res.arrayBuffer()), "page.pdf")).pages.join("\n\n") : htmlToText(await res.text());
+                fresh = passagesOf(text).map((t, i) => ({ source: url, page: i + 1, text: t }));
+                await put(url, Date.now(), text.length, fresh);
+              }
+            } catch {
+              /* offline: keep the old copy */
+            }
           }
+          if (!fresh) await keep(url);
         }
-        for (const key of Object.keys(ix.files)) if (!seen.has(key)) delete ix.files[key];
-        // Search by meaning: vectors for passages that have none yet (all of them when the model changed).
-        const e = this.embedder();
-        if (e) {
-          if (ix.vecModel !== e.id) for (const f of Object.values(ix.files)) for (const p of f.passages) delete p.vec;
-          ix.vecModel = e.id;
-          const todo = Object.values(ix.files).flatMap((f) => f.passages.filter((p) => !p.vec));
-          for (let i = 0; i < todo.length; i += 16) {
-            const batch = todo.slice(i, i + 16);
-            const vecs = await e.embed(batch.map((p) => p.text), "doc");
-            batch.forEach((p, j) => (p.vec = Float32Array.from(normalize(vecs[j] ?? []))));
-            // Save as it goes, so a long first run is not lost (every 3,200 passages: each save writes the whole base).
-            if (i > 0 && i % 3200 === 0) await writeIndex(this.dir, id, ix).catch(() => undefined);
-          }
-        }
-        ix.indexedAt = new Date().toISOString();
-        delete ix.error;
-        // Pictures left for later: another pass in ten minutes.
-        clearTimeout(this.later.get(id));
-        if (pending) {
-          const t = setTimeout(() => void this.reindex(id).catch(() => undefined), 10 * 60_000);
-          t.unref?.();
-          this.later.set(id, t);
-        }
-      } catch (e) {
-        ix.error = (e as Error).message;
+        await flush();
+      } catch (err) {
+        await oldVec?.close().catch(() => undefined);
+        await w.abort();
+        // The base keeps its current index, with the error to show.
+        const failed = { ...m, error: (err as Error).message };
+        this.manifests.set(id, failed);
+        if (m.gen) await writeManifest(this.dir, id, failed).catch(() => undefined);
+        return;
       }
-      this.indexes.set(id, ix);
-      await writeIndex(this.dir, id, ix);
+      await oldVec?.close().catch(() => undefined);
+      const next = await w.commit({ ...((e?.id ?? m.vecModel) ? { vecModel: e?.id ?? m.vecModel } : {}), indexedAt: new Date().toISOString() });
+      // Removed while it was indexing: nothing of it stays.
+      if (!this.bases.some((x) => x.id === id)) {
+        await removeOtherGenerations(this.dir, id, 0, true);
+        return;
+      }
+      this.manifests.set(id, next);
+      await removeOtherGenerations(this.dir, id, next.gen);
+      // Pictures left for later: another pass in ten minutes.
+      clearTimeout(this.later.get(id));
+      if (pending) {
+        const t = setTimeout(() => void this.reindex(id).catch(() => undefined), 10 * 60_000);
+        t.unref?.();
+        this.later.set(id, t);
+      }
     })().finally(() => this.indexing.delete(id));
     this.indexing.set(id, p);
     return p;
   }
 
   /**
-   * Searches one base, or all of them.
+   * Searches one base, or all of them: by words (BM25) and, with an embedding model, by meaning, joined by rank
+   * (reciprocal rank fusion). The passages and vectors are streamed from disk, so a search's memory is the matches'
+   * small records and the best few passages, not the base.
    *
    * @param query - The question or words.
    * @param baseName - A base's name or id, or empty for all.
@@ -505,41 +580,128 @@ export class Knowledge {
   async search(query: string, baseName?: string, k = 8): Promise<KnowledgeHit[]> {
     await this.load();
     const pick = baseName?.trim().toLowerCase();
-    const bases = pick ? this.bases.filter((b) => b.id === pick || b.name.toLowerCase() === pick || b.name.toLowerCase().includes(pick)) : this.bases;
+    const bases = (pick ? this.bases.filter((b) => b.id === pick || b.name.toLowerCase() === pick || b.name.toLowerCase().includes(pick)) : this.bases)
+      .map((b) => ({ b, m: this.manifests.get(b.id) ?? emptyManifest() }));
+    const want = Math.max(k * 4, 30);
+    const q = [...new Set(words(query))];
     const e = this.embedder();
-    const all: Array<Passage & { base: string }> = [];
-    // Vectors count only when they come from the active embedding model: a base still being indexed again after the
-    // model changed keeps the old model's vectors, which mean nothing next to the new model's question.
-    for (const b of bases) {
-      const ix = this.indexes.get(b.id);
-      const sameModel = !!e && ix?.vecModel === e.id;
-      for (const f of Object.values(ix?.files ?? {})) for (const p of f.passages) all.push({ ...p, ...(sameModel ? {} : { vec: undefined }), base: b.name });
+
+    // By meaning: only vectors from the active model (a base still being indexed again after the model changed keeps the
+    // old model's vectors, which mean nothing next to the new model's question).
+    const withVec = e ? bases.map((x, bi) => ({ ...x, bi })).filter(({ m }) => m.dim && m.vecModel === e.id && [...m.files.values()].some((f) => f.nvec)) : [];
+    let qv: number[] | undefined;
+    if (e && withVec.length) {
+      try {
+        qv = normalize((await e.embed([query], "query"))[0] ?? []);
+      } catch {
+        qv = undefined;
+      }
     }
-    const words = rank(all, query, Math.max(k * 4, 30));
-    const withVec = e ? all.filter((p) => p.vec?.length) : [];
-    if (!e || !withVec.length) return words.slice(0, k).map(({ base, source, page, text, score }) => ({ base, source, page, text, score: Math.round(score * 100) / 100 }));
-    // Both ways: by words (BM25) and by meaning (vectors), joined by rank (reciprocal rank fusion).
-    let qv: number[];
-    try {
-      qv = normalize((await e.embed([query], "query"))[0] ?? []);
-    } catch {
-      return words.slice(0, k).map(({ base, source, page, text, score }) => ({ base, source, page, text, score: Math.round(score * 100) / 100 }));
+    let near: Array<{ bi: number; vi: number; s: number }> = [];
+    if (qv) {
+      for (const { b, m, bi } of withVec) {
+        if (m.dim !== qv.length) continue;
+        for await (const { start, data } of vectorChunks(vecPath(this.dir, b.id, m.gen), m.dim)) {
+          for (let j = 0; j * m.dim < data.length; j++) near.push({ bi, vi: start + j, s: dot(qv, data.subarray(j * m.dim, (j + 1) * m.dim)) });
+          if (near.length > want * 4) near = near.sort((x, y) => y.s - x.s).slice(0, want);
+        }
+      }
+      near = near.sort((x, y) => y.s - x.s).slice(0, want);
     }
-    const meaning = withVec
-      .filter((p) => p.vec!.length === qv.length)
-      .map((p) => ({ p, s: dot(qv, p.vec!) }))
-      .sort((a, b) => b.s - a.s)
-      .slice(0, Math.max(k * 4, 30));
-    const fused = new Map<Passage & { base: string }, number>();
-    words.forEach((w, i) => {
-      const orig = all.find((p) => p.text === w.text && p.source === w.source && p.page === w.page)!;
-      fused.set(orig, (fused.get(orig) ?? 0) + 1 / (60 + i));
-    });
-    meaning.forEach((m, i) => fused.set(m.p, (fused.get(m.p) ?? 0) + 1 / (60 + i)));
-    return [...fused.entries()]
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, k)
-      .map(([p, sc]) => ({ base: p.base, source: p.source, page: p.page, text: p.text, score: Math.round(sc * 10_000) / 100 }));
+    if (!q.length && !qv) return [];
+
+    // By words: one pass over the passages for BM25's counts; only the matches' numbers are kept.
+    const placeOf = new Map(near.map((n, i) => [`${n.bi}:${n.vi}`, i]));
+    const nearHit: Array<{ bi: number; key: string; pi: number; p: StoredPassage } | undefined> = [];
+    const cands: Array<{ bi: number; key: string; pi: number; len: number; tf: number[]; phrase: boolean }> = [];
+    const df = q.map(() => 0);
+    let N = 0;
+    let total = 0;
+    const phrase = query.toLowerCase().trim();
+    for (const [bi, { b, m }] of bases.entries()) {
+      for await (const { key, passages } of records(this.dir, b.id, m)) {
+        passages.forEach((p, pi) => {
+          if (typeof p.vi === "number") {
+            const at = placeOf.get(`${bi}:${p.vi}`);
+            if (at !== undefined) nearHit[at] = { bi, key, pi, p };
+          }
+          if (!q.length) return;
+          const d = words(p.text);
+          N++;
+          total += d.length;
+          const tf = q.map(() => 0);
+          let any = false;
+          for (const w of d) {
+            const at = q.indexOf(w);
+            if (at >= 0) {
+              tf[at]!++;
+              any = true;
+            }
+          }
+          if (!any) return;
+          tf.forEach((n, i) => n && df[i]!++);
+          cands.push({ bi, key, pi, len: d.length, tf, phrase: q.length > 1 && p.text.toLowerCase().includes(phrase) });
+        });
+      }
+    }
+    const avg = total / N || 1;
+    const k1 = 1.4;
+    const bm = 0.75;
+    const byWords = cands
+      .map((c) => {
+        let score = 0;
+        q.forEach((_, i) => {
+          const n = df[i]!;
+          const tf = c.tf[i]!;
+          if (!n || !tf) return;
+          const idf = Math.log(1 + (N - n + 0.5) / (n + 0.5));
+          score += (idf * tf * (k1 + 1)) / (tf + k1 * (1 - bm + (bm * c.len) / avg));
+        });
+        // Passages that contain the whole phrase first.
+        if (c.phrase) score *= 1.5;
+        return { ...c, score };
+      })
+      .filter((c) => c.score > 0)
+      .sort((x, y) => y.score - x.score)
+      .slice(0, want);
+
+    // The winners' text, read back from their files' lines.
+    const lines = new Map<string, StoredPassage[] | undefined>();
+    const passage = async (bi: number, key: string, pi: number): Promise<StoredPassage | undefined> => {
+      const id = `${bi}\0${key}`;
+      if (!lines.has(id)) {
+        const { b, m } = bases[bi]!;
+        const ent = m.files.get(key);
+        lines.set(id, ent ? await readRecord(this.dir, b.id, m.gen, ent).catch(() => undefined) : undefined);
+      }
+      return lines.get(id)?.[pi];
+    };
+    const hit = (bi: number, p: StoredPassage, score: number): KnowledgeHit => ({ base: bases[bi]!.b.name, source: p.source, page: p.page, text: p.text, score });
+
+    if (!qv) {
+      const out: KnowledgeHit[] = [];
+      for (const c of byWords.slice(0, k)) {
+        const p = await passage(c.bi, c.key, c.pi);
+        if (p) out.push(hit(c.bi, p, Math.round(c.score * 100) / 100));
+      }
+      return out;
+    }
+    const fused = new Map<string, { bi: number; key: string; pi: number; p?: StoredPassage; s: number }>();
+    const add = (bi: number, key: string, pi: number, rank: number, p?: StoredPassage) => {
+      const id = `${bi}\0${key}\0${pi}`;
+      const f = fused.get(id) ?? { bi, key, pi, s: 0 };
+      f.s += 1 / (60 + rank);
+      f.p ??= p;
+      fused.set(id, f);
+    };
+    byWords.forEach((c, i) => add(c.bi, c.key, c.pi, i));
+    nearHit.forEach((n, i) => n && add(n.bi, n.key, n.pi, i, n.p));
+    const out: KnowledgeHit[] = [];
+    for (const f of [...fused.values()].sort((x, y) => y.s - x.s).slice(0, k)) {
+      const p = f.p ?? (await passage(f.bi, f.key, f.pi));
+      if (p) out.push(hit(f.bi, p, Math.round(f.s * 10_000) / 100));
+    }
+    return out;
   }
 
   /** @returns The bases as loaded now (empty before `load()`). */

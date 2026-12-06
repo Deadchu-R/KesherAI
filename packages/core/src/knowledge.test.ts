@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile, mkdir } from "node:fs/promises";
+import { mkdtemp, writeFile, mkdir, readdir, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Knowledge, knowledgeTools, passagesOf, rank, words } from "./knowledge.js";
@@ -113,24 +113,111 @@ test("pictures: described once by the local vision model and found by search; th
   k.close();
 });
 
-test("an index keeps its vectors in a small binary file, and an old index (vectors in the JSON) still reads", async () => {
-  const { mkdtemp, writeFile: write, stat: st } = await import("node:fs/promises");
-  const { tmpdir: tmp } = await import("node:os");
-  const { join: j } = await import("node:path");
-  const { readIndex, writeIndex } = await import("./knowledge.js");
-  const dir = await mkdtemp(j(tmp(), "kx-"));
-  // Old shape: vectors as JSON numbers.
-  await write(j(dir, "b.json"), JSON.stringify({ files: { "a.txt": { mtime: 1, size: 2, passages: [{ source: "a.txt", page: 1, text: "hi", vec: [0.6, 0.8] }, { source: "a.txt", page: 2, text: "no vector" }] } } }));
-  const first = await readIndex(dir, "b");
-  assert.equal(first.old, true);
-  assert.ok(first.ix.files["a.txt"]!.passages[0]!.vec instanceof Float32Array);
-  await writeIndex(dir, "b", first.ix);
-  const again = await readIndex(dir, "b");
-  assert.equal(again.old, false);
-  const [p0, p1] = again.ix.files["a.txt"]!.passages;
-  assert.deepEqual([...p0!.vec!].map((x) => Math.round(x * 100) / 100), [0.6, 0.8]);
-  assert.equal(p1!.vec, undefined);
-  assert.equal((await st(j(dir, "b.vec"))).size, 8);
+test("a reindex with nothing changed writes no new generation; a change or a deleted file does", async () => {
+  const data = await mkdtemp(join(tmpdir(), "kesher-kbg-"));
+  const docs = await mkdtemp(join(tmpdir(), "kesher-docsg-"));
+  await writeFile(join(docs, "a.txt"), "first file");
+  await writeFile(join(docs, "b.txt"), "second file");
+  const k = new Knowledge(data);
+  const base = await k.save({ name: "Gen", folders: [docs] });
+  await k.reindex(base.id);
+  const gens = async () => (await readdir(data)).filter((n) => n.endsWith(".idx"));
+  const first = await gens();
+  await k.reindex(base.id);
+  assert.deepEqual(await gens(), first, "unchanged: the same generation");
+  const { rm: remove } = await import("node:fs/promises");
+  await remove(join(docs, "b.txt"));
+  await k.reindex(base.id);
+  assert.notDeepEqual(await gens(), first);
+  assert.equal((await k.list())[0]?.files, 1);
+  assert.equal((await k.search("second")).length, 0);
+  k.close();
+});
+
+/** Writes `bases.json` for one base, so a new Knowledge finds it. */
+async function oneBase(dir: string, id: string, folders: string[] = []) {
+  await writeFile(join(dir, "bases.json"), JSON.stringify([{ id, name: "Old", folders, urls: [], createdAt: "2026-01-01" }]));
+}
+
+test("an old index (format 0: vectors in the JSON) moves to the streamed format and still finds by words and meaning", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-kx-"));
+  await oneBase(dir, "b");
+  // Keys with backslashes, quotes and Hebrew, so the scanner's string handling is tried.
+  const key = 'C:\\docs\\"מסמך".txt';
+  await writeFile(join(dir, "b.json"), JSON.stringify({ files: { [key]: { mtime: 1, size: 2, passages: [{ source: "a.txt", page: 1, text: "refund policy", vec: [0.6, 0.8] }, { source: "a.txt", page: 2, text: "no vector here" }] } }, vecModel: "toy" }));
+  const k = new Knowledge(dir, () => ({ id: "toy", embed: async (t) => t.map(() => [0.6, 0.8]) }), {}, { reindexOnLoad: false });
+  await k.load();
+  const names = await readdir(dir);
+  assert.ok(!names.includes("b.json"), names.join(","));
+  assert.ok(names.includes("b.man.json") && names.includes("b.1.idx") && names.includes("b.1.vec"));
+  assert.equal((await stat(join(dir, "b.1.vec"))).size, 8);
+  const [info] = await k.list();
+  assert.equal(info?.passages, 2);
+  assert.equal(info?.embedded, 1);
+  const hits = await k.search("no vector");
+  assert.equal(hits[0]?.text, "no vector here");
+  k.close();
+});
+
+test("an old index (format 1: vectors in <id>.vec) keeps its vectors file and its places", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-kx1-"));
+  await oneBase(dir, "c");
+  await writeFile(join(dir, "c.json"), JSON.stringify({ files: { "x.txt": { mtime: 1, size: 2, passages: [{ source: "x.txt", page: 1, text: "alpha", vi: 0 }, { source: "x.txt", page: 2, text: "beta", vi: 1 }] } }, dim: 2, vecModel: "toy" }));
+  await writeFile(join(dir, "c.vec"), Buffer.from(new Float32Array([1, 0, 0, 1]).buffer));
+  const k = new Knowledge(dir, () => ({ id: "toy", embed: async () => [[0, 1]] }), {}, { reindexOnLoad: false });
+  await k.load();
+  assert.ok(!(await readdir(dir)).includes("c.vec"));
+  // The question's vector is [0, 1]: by meaning "beta" (place 1) is the nearest.
+  const hits = await k.search("zzz unrelated");
+  assert.equal(hits[0]?.text, "beta");
+  k.close();
+});
+
+test("a big index stays on disk: loading and searching keep the heap far under the index's size", { timeout: 120_000 }, async () => {
+  const { getHeapStatistics, setFlagsFromString } = await import("node:v8");
+  const { runInNewContext } = await import("node:vm");
+  setFlagsFromString("--expose-gc");
+  const gc = (global.gc ?? runInNewContext("gc")) as () => void;
+  const { open } = await import("node:fs/promises");
+  const dir = await mkdtemp(join(tmpdir(), "kesher-kbig-"));
+  await oneBase(dir, "big");
+  // An old-format index of ~150 MB of text (60,000 files x 2 passages of ~1,250 characters): as one JSON.parse it took
+  // several times its size in the heap; streamed, the app holds only the manifest.
+  const fh = await open(join(dir, "big.json"), "w");
+  const filler = "lorem ipsum dolor sit amet consectetur adipiscing elit sed do eiusmod tempor ".repeat(16);
+  await fh.write('{"files":{');
+  const FILES = 60_000;
+  let part: string[] = [];
+  for (let i = 0; i < FILES; i++) {
+    const text = (n: number) => `${filler} doc${i} part${n}${i === 4242 ? " needle-word" : ""}`;
+    part.push(`${i ? "," : ""}${JSON.stringify(`f${i}.txt`)}:${JSON.stringify({ mtime: 1, size: 2, passages: [{ source: `f${i}.txt`, page: 1, text: text(1) }, { source: `f${i}.txt`, page: 2, text: text(2) }] })}`);
+    if (part.length === 2000) {
+      await fh.write(part.join(""));
+      part = [];
+    }
+  }
+  await fh.write(`${part.join("")}},"indexedAt":"2026-01-01"}`);
+  await fh.close();
+  const size = (await stat(join(dir, "big.json"))).size;
+  assert.ok(size > 140 * 1024 ** 2, `index is ${size} bytes`);
+  const heap = () => getHeapStatistics().used_heap_size / 1024 ** 2;
+  gc();
+  const before = heap();
+  const k = new Knowledge(dir, undefined, {}, { reindexOnLoad: false });
+  await k.load();
+  gc();
+  // What stays after the load (the old way kept every passage: ~340 MB for this index, measured).
+  const kept = heap() - before;
+  let peak = heap();
+  const sample = setInterval(() => (peak = Math.max(peak, heap())), 5);
+  const hits = await k.search("needle-word");
+  clearInterval(sample);
+  const searchGrew = peak - before - kept;
+  assert.equal(hits[0]?.source, "f4242.txt");
+  assert.equal((await k.list())[0]?.passages, FILES * 2);
+  assert.ok(kept < 40, `the loaded index keeps ${Math.round(kept)} MB for a ${Math.round(size / 1024 ** 2)} MB index`);
+  assert.ok(searchGrew < 80, `a search grew the heap by ${Math.round(searchGrew)} MB`);
+  k.close();
 });
 
 test("a base's size counts its index files, and a base without the vectors file still has one", async () => {

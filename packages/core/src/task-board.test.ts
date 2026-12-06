@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { TaskBoard, boardText } from "./task-board.js";
@@ -61,4 +61,17 @@ test("one list with sizes: self-work takes small ones and tasks handed to it, Cl
   assert.match(text, /p5 \{fable\} Architecture review/);
   b = await board.change("roee", [{ op: "edit", id: "t1", forKesher: false }]);
   assert.equal(b.tasks[0]!.forKesher, undefined);
+});
+
+test("the board is parsed again only when its file changed, and every read is a fresh copy", async () => {
+  const board = new TaskBoard(join(await mkdtemp(join(tmpdir(), "board-")), "board.json"));
+  await board.change("claude", [{ op: "add", title: "One" }]);
+  const a = await board.read();
+  a.tasks[0]!.title = "changed by a caller";
+  assert.equal((await board.read()).tasks[0]!.title, "One", "a caller's change does not reach the cache");
+  // Another writer (self-work) changes the file: the next read sees it.
+  const raw = JSON.parse(await readFile(board.file, "utf8")) as { tasks: Array<{ title: string }> };
+  raw.tasks[0]!.title = "Two, written by another process";
+  await writeFile(board.file, JSON.stringify(raw));
+  assert.equal((await board.read()).tasks[0]!.title, "Two, written by another process");
 });
