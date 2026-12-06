@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import Fastify from "fastify";
-import { etagMatches, etagOf, lightTask, LIGHT_GOAL_CHARS } from "./inbox-light.js";
+import { etagMatches, etagOf, lightTask, LIGHT_GOAL_CHARS, pageOf, SUMMARY_GOAL_CHARS, summaryTask } from "./inbox-light.js";
 import { taskInboxRoutes } from "./routes/task-inbox.js";
 import type { TaskInbox } from "./inbox-runner.js";
 import type { KesherServices } from "./services.js";
@@ -46,4 +46,59 @@ test("etagOf is stable per body and etagMatches reads the header list", () => {
   assert.notEqual(etagOf("a"), etagOf("b"));
   assert.ok(etagMatches(`W/"x", ${etagOf("a")}`, etagOf("a")));
   assert.ok(!etagMatches(undefined, etagOf("a")));
+});
+
+/** A fat task with the task page's texts too. */
+const page = (i: number) => ({ ...fat(i), acceptance: "a".repeat(3000), outOfScope: "o".repeat(2000), allowedPaths: ["apps/web/src/"], check: "pnpm -s test", note: "n".repeat(900), plan: [{ content: "p".repeat(900), status: "completed" }] });
+
+test("summaryTask keeps what a row shows and cuts the rest", () => {
+  const s = summaryTask(page(1) as never) as Record<string, unknown>;
+  for (const k of ["diff", "acceptance", "outOfScope", "allowedPaths", "check", "stepLog"]) assert.equal(s[k], undefined, k);
+  assert.equal((s.goal as string).length, SUMMARY_GOAL_CHARS);
+  assert.equal((s.note as string).length, 200);
+  assert.deepEqual(s.plan, [{ content: "", status: "completed" }]);
+  assert.equal(s.title, "Task 1");
+  assert.equal(s.lite, "summary");
+  // A waiting "Run this task?" ask shows the goal: it keeps the light length.
+  const asked = summaryTask({ ...page(2), runAsk: { until: 1 } } as never) as Record<string, unknown>;
+  assert.equal((asked.goal as string).length, LIGHT_GOAL_CHARS);
+});
+
+test("pageOf: no limit is the whole list; a page carries the total; bad values are ignored", () => {
+  const list = Array.from({ length: 30 }, (_, i) => i);
+  assert.deepEqual(pageOf(list), { items: list, total: 30, paged: false });
+  assert.deepEqual(pageOf(list, "10", "5"), { items: [10, 11, 12, 13, 14], total: 30, paged: true });
+  assert.equal(pageOf(list, "x", "5000").items.length, 30);
+  assert.equal(pageOf(list, "-3", "0").items.length, 1);
+});
+
+test("GET /api/task-inbox?fields=summary: smaller, own rev that follows summary fields only, deltas and pages", async () => {
+  const tasks = Array.from({ length: 40 }, (_, i) => page(i));
+  const inbox = { state: async () => ({ tasks }) } as unknown as TaskInbox;
+  const app = Fastify();
+  await taskInboxRoutes(app, { agentLabels: undefined, paths: { root: "." } } as unknown as KesherServices, inbox);
+  const get = async (url: string) => (await app.inject({ method: "GET", url })).json() as { tasks: Array<Record<string, unknown>>; rev: string; delta?: unknown; total?: number };
+  const light = await app.inject({ method: "GET", url: "/api/task-inbox" });
+  const sum = await app.inject({ method: "GET", url: "/api/task-inbox?fields=summary" });
+  assert.ok(sum.body.length * 3 < light.body.length, `summary ${sum.body.length} B vs light ${light.body.length} B`);
+  const first = sum.json() as { rev: string };
+  assert.match(String(sum.headers.etag), /^W\/"s/);
+  // A field the summary does not carry changes: same summary rev (nothing to send).
+  tasks[3] = { ...tasks[3]!, acceptance: "changed" };
+  assert.equal((await get("/api/task-inbox?fields=summary")).rev, first.rev);
+  // A summary field changes: a new rev, and `since` brings only that task.
+  tasks[3] = { ...tasks[3]!, title: "Renamed" };
+  const d = await get(`/api/task-inbox?fields=summary&since=${encodeURIComponent(first.rev)}`);
+  assert.notEqual(d.rev, first.rev);
+  assert.ok(d.delta);
+  assert.deepEqual(d.tasks.map((t) => t.title), ["Renamed"]);
+  assert.equal(d.tasks[0]!.lite, "summary");
+  // A page: `limit` + `offset`, the total, whole (never a delta).
+  const p = await get(`/api/task-inbox?fields=summary&limit=10&offset=35&since=${encodeURIComponent(d.rev)}`);
+  assert.equal(p.tasks.length, 5);
+  assert.equal(p.total, 40);
+  assert.equal(p.delta, undefined);
+  // Old clients: the plain list is unchanged (light, `lite: true`).
+  assert.equal((light.json() as { tasks: Array<{ lite: unknown }> }).tasks[0]!.lite, true);
+  await app.close();
 });

@@ -26,6 +26,55 @@ export function lightTask<T extends InboxTaskView>(t: T): T & { lite: true } {
   return out as unknown as T & { lite: true };
 }
 
+/** The most characters of a task's goal the summary list carries (a waiting "Run this task?" ask keeps the light 600). */
+export const SUMMARY_GOAL_CHARS = 120;
+/** The most characters of a short text (note, a plan step, the last failure) in the summary list. */
+export const SUMMARY_TEXT_CHARS = 200;
+
+/** The task page's long texts, dropped from the summary on top of {@link HEAVY}. */
+const SUMMARY_DROP = ["readFirst", "acceptance", "outOfScope", "report", "allowedPaths", "forbiddenPaths", "check", "source", "researchReport"] as const;
+
+/** A string cut to `n` characters (anything else as it is). */
+const cut = (v: unknown, n: number): unknown => (typeof v === "string" && v.length > n ? v.slice(0, n) : v);
+
+/**
+ * A task as the summary list (`GET /api/task-inbox?fields=summary`, 2026-12-06) carries it: what a row, a chip, the
+ * step meter and the run ask show. The light task without the task page's texts (acceptance, paths, check...), the goal
+ * cut to {@link SUMMARY_GOAL_CHARS} (600 while a "Run?" ask waits, the ask shows it), the plan steps without their text
+ * (the step meter reads only their states), and the note and last failure cut to {@link SUMMARY_TEXT_CHARS}. The whole task is `GET /api/task-inbox/tasks/:id`.
+ *
+ * @param t - The whole task.
+ * @returns The summary (`lite: "summary"` says it is cut).
+ */
+export function summaryTask<T extends InboxTaskView>(t: T): T & { lite: "summary" } {
+  const out = lightTask(t) as unknown as Record<string, unknown>;
+  for (const k of SUMMARY_DROP) delete out[k];
+  out.goal = cut(out.goal, t.runAsk ? LIGHT_GOAL_CHARS : SUMMARY_GOAL_CHARS);
+  if ("note" in out) out.note = cut(out.note, SUMMARY_TEXT_CHARS);
+  // The row's step meter reads only the steps' states; their text is on the task page.
+  if (Array.isArray(out.plan)) out.plan = (out.plan as Array<{ content: string; status: string }>).map((p) => ({ content: "", status: p.status }));
+  const lf = out.lastFail as { note?: string } | undefined;
+  if (lf && typeof lf.note === "string") out.lastFail = { ...lf, note: cut(lf.note, SUMMARY_TEXT_CHARS) };
+  out.lite = "summary";
+  return out as unknown as T & { lite: "summary" };
+}
+
+/**
+ * Takes `limit` items from `offset` (both optional; bad values are ignored, limit is 1-1000).
+ *
+ * @param list - The whole list.
+ * @param offset - From the query.
+ * @param limit - From the query.
+ * @returns The page and the whole list's length.
+ */
+export function pageOf<T>(list: readonly T[], offset?: string, limit?: string): { items: T[]; total: number; paged: boolean } {
+  const lim = limit === undefined ? NaN : Math.floor(Number(limit));
+  const off = offset === undefined ? 0 : Math.max(0, Math.floor(Number(offset)) || 0);
+  if (!Number.isFinite(lim) && off === 0) return { items: list.slice(), total: list.length, paged: false };
+  const n = Number.isFinite(lim) ? Math.min(1000, Math.max(1, lim)) : list.length;
+  return { items: list.slice(off, off + n), total: list.length, paged: true };
+}
+
 /**
  * A weak ETag of a JSON body: the same state gives the same tag, so a poll that finds nothing new answers 304.
  *

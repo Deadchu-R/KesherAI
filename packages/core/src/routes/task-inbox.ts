@@ -7,7 +7,7 @@ import { isLocalRequest, pairedDeviceIdOf, pairedDeviceOf } from "../auth.js";
 import { inboxRunId } from "../agent-activity.js";
 import type { TaskInbox } from "../inbox-runner.js";
 import type { KesherServices } from "../services.js";
-import { etagMatches, lightTask } from "../inbox-light.js";
+import { etagMatches, lightTask, pageOf, summaryTask } from "../inbox-light.js";
 import { InboxDeltas } from "../inbox-delta.js";
 import { validBranchName } from "../task-inbox.js";
 import { rateWindow } from "../rate-window.js";
@@ -32,6 +32,8 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
   };
   /** The last list states, so a poll with `?since=` gets only the changed tasks (inbox-delta.ts). */
   const deltas = new InboxDeltas();
+  /** The same for the summary list (`?fields=summary`): its own states, never mixed with the light ones. */
+  const summaryDeltas = new InboxDeltas();
   /** Who answered, as verified: this computer, or the paired device whose key the request carried. */
   const verifiedBy = (req: FastifyRequest): string | undefined => (isLocalRequest(req) ? "pc" : pairedDeviceIdOf(req) ?? pairedDeviceOf(req));
 
@@ -53,15 +55,22 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
    * that sends `If-None-Match` and finds nothing new gets an empty 304. Every answer has `rev`; a poll with
    * `?since=<rev>` gets only the tasks changed since then (inbox-delta.ts).
    */
-  app.get<{ Querystring: { full?: string; since?: string } }>("/api/task-inbox", async (req, reply) => {
+  app.get<{ Querystring: { full?: string; since?: string; fields?: string; limit?: string; offset?: string } }>("/api/task-inbox", async (req, reply) => {
     const st = await inbox.state(isLocalRequest(req), tzOf(req));
     const full = req.query.full === "1";
+    // `?fields=summary` (2026-12-06): each task as small as a row needs (inbox-light.ts summaryTask); its own delta
+    // states, so a summary `rev` changes exactly when a summary field does. Without it the answer is as before.
+    const summary = !full && req.query.fields === "summary";
     const prompts = researchPrompts ? await researchPrompts().catch(() => [] as CountPrompt[]) : [];
     const { tasks, ...rest } = st;
-    const since = !full && typeof req.query.since === "string" && req.query.since.length <= 64 ? req.query.since : undefined;
-    const ans = deltas.answer({ ...rest, counts: inboxCounts(tasks, prompts) }, tasks.map((t) => (full ? labelled(t) : lightTask(labelled(t)))), since);
+    // `?limit=&offset=`: one page of the list, with `total`; a page is always whole (no `since`).
+    const page = pageOf(tasks, req.query.offset, req.query.limit);
+    const since = !full && !page.paged && typeof req.query.since === "string" && req.query.since.length <= 64 ? req.query.since : undefined;
+    const shape = (t: (typeof tasks)[number]) => (full ? labelled(t) : summary ? summaryTask(labelled(t)) : lightTask(labelled(t)));
+    const head = { ...rest, counts: inboxCounts(tasks, prompts), ...(page.paged ? { total: page.total, offset: Math.max(0, Math.floor(Number(req.query.offset)) || 0) } : {}) };
+    const ans = (summary ? summaryDeltas : deltas).answer(head, page.items.map(shape), since);
     if (ans.delta) return reply.header("cache-control", "no-store").type("application/json; charset=utf-8").send(ans.body);
-    const etag = `W/"${full ? "f" : ""}${ans.rev}"`;
+    const etag = `W/"${full ? "f" : summary ? "s" : ""}${ans.rev}"`;
     reply.header("etag", etag).header("cache-control", "no-cache");
     if (etagMatches(req.headers["if-none-match"], etag)) return reply.code(304).send();
     return reply.type("application/json; charset=utf-8").send(ans.body);

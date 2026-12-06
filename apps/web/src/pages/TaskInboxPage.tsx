@@ -36,6 +36,7 @@ import { RefreshNow } from "../RefreshNow";
 import { WindowedRows } from "../ShowMoreRows";
 import { ProviderUsage } from "../ProviderUsage";
 import { matchesQuery, taskSearchText, waitingForRun } from "../task-search";
+import { INBOX_SUMMARY_PATH } from "../inbox-delta";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -265,10 +266,10 @@ export function TaskInboxPage({ id }: { id?: string }) {
   // Each task's newest agent run (one request for the whole list): the card's "Open run" (RunsPage.tsx).
   const runs = useTaskRuns();
   // The same answer keeps the old object, so a poll that changed nothing does not re-draw every row (poll.ts keepIfSame).
-  const load = () => void api<InboxState>("/api/task-inbox").then((r) => { setS((old) => keepIfSame(old, r)); setLoadFailed(false); }, () => setLoadFailed(true));
+  const load = () => void api<InboxState>(INBOX_SUMMARY_PATH).then((r) => { setS((old) => keepIfSame(old, r)); setLoadFailed(false); }, () => setLoadFailed(true));
   // Every 3 s while the tab is open, every 10 s while it is hidden (poll.ts); the answer is a light list with an ETag.
   useEffect(() => {
-    return startPolling(() => api<InboxState>("/api/task-inbox").then((r) => { setS((old) => keepIfSame(old, r)); setLoadFailed(false); }, () => setLoadFailed(true)), 3000, { whenHidden: "pause" });
+    return startPolling(() => api<InboxState>(INBOX_SUMMARY_PATH).then((r) => { setS((old) => keepIfSame(old, r)); setLoadFailed(false); }, () => setLoadFailed(true)), 3000, { whenHidden: "pause" });
   }, []);
   const act = async (path: string, body: unknown = {}, runOf?: string) => {
     setBusy(true);

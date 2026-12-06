@@ -19,6 +19,14 @@ export interface InboxAnswer {
 }
 
 /**
+ * The task list with each task as small as a row needs (core inbox-light.ts `summaryTask`, 2026-12-06: about 4x smaller
+ * than the light list): the goal cut to 120 characters, no acceptance, paths, check or plan texts. For pages that show
+ * rows and open a task through `/api/task-inbox/tasks/<id>` for its whole text (the task inbox, its Designs tab).
+ * It is a delta path too, with its own states on the server.
+ */
+export const INBOX_SUMMARY_PATH = "/api/task-inbox?fields=summary";
+
+/**
  * Whether a path is the task list that can be asked for changes only (not `?full=1`, not already `since`).
  *
  * @param path - The request path with its query.

@@ -3,6 +3,7 @@ import { claudeWindowPercent, type ClaudeState, type InboxState } from "@kesher/
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
+import { INBOX_SUMMARY_PATH } from "./inbox-delta";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -41,7 +42,7 @@ export function ClaudeCodeCard() {
   const [s, setS] = useState<ClaudeState | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
-    void api<InboxState>("/api/task-inbox").then((x) => setS(x.claude ?? null), () => undefined);
+    void api<InboxState>(INBOX_SUMMARY_PATH).then((x) => setS(x.claude ?? null), () => undefined);
   }, []);
   if (!s) return null;
   const check = () => {

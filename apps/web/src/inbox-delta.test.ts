@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { InboxDeltaClient, isDeltaPath, mergeInbox, type InboxAnswer } from "./inbox-delta.js";
+import { INBOX_SUMMARY_PATH, InboxDeltaClient, isDeltaPath, mergeInbox, type InboxAnswer } from "./inbox-delta.js";
 
 test("isDeltaPath: only the plain list path", () => {
   assert.ok(isDeltaPath("/api/task-inbox"));
+  assert.ok(isDeltaPath(INBOX_SUMMARY_PATH), "the summary list is asked for changes only too");
   assert.ok(isDeltaPath("/api/task-inbox?tz=-120"));
   assert.ok(!isDeltaPath("/api/task-inbox?full=1"));
   assert.ok(!isDeltaPath("/api/task-inbox?since=x"));
