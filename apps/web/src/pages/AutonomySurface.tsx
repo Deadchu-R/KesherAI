@@ -11,7 +11,7 @@ import { toast } from "../library";
 import { L, StateNote, StatusCard, StatusPanel, useLive } from "../StatusSurfaceShell";
 import { autoMergeRule, autonomyCounts, loadState, RELEASE_MODE, releaseLine } from "../status-surfaces-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
-import { PrRow } from "./CodeTab";
+import { PrRow } from "./PrRow";
 
 const read = () => api<AutonomyView>("/api/autonomy");
 

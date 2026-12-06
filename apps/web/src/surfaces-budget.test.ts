@@ -32,7 +32,7 @@ const BUDGET_KB: Record<string, number> = {
   stays: 14, // 2026-11-29: StaysSurface.tsx + stays-surface.ts + the shared travel-ui measured 5.7 KB
   "travel-compare": 14, // 2026-11-29: TravelCompare.tsx + travel-saved.ts measured 7.0 KB
   tours: 15, // 2026-11-29: ToursSurface.tsx + tours-surface.ts measured 5.3 KB
-  "research-reader": 10, // 2026-12-05: ResearchTab is lazy inside the panel (measured 9.7 KB; eager it was 33.5); 2026-11-30: + GeminiConnectorCard 5.2 KB; 2026-11-29: ResearchReaderSurface.tsx + GeminiReaderCard.tsx + research-reader-surface.ts measured 3.7 KB
+  "research-reader": 10, // 2026-12-06: measured 9.9 KB (10137 B), at the edge: shave before the next addition; 2026-12-05: ResearchTab is lazy inside the panel (measured 9.7 KB; eager it was 33.5); 2026-11-30: + GeminiConnectorCard 5.2 KB; 2026-11-29: ResearchReaderSurface.tsx + GeminiReaderCard.tsx + research-reader-surface.ts measured 3.7 KB
   "engine-agent": 4, // 2026-11-29: EngineAgentCard.tsx + engine-agent-surface.ts measured 2 KB
   "image-editor": 3,
   "video-editor": 3,
@@ -42,14 +42,14 @@ const BUDGET_KB: Record<string, number> = {
   "provider-usage": 11, // 2026-12-04: Task inbox "Providers" tab as an in-chat card, measured 8 KB
   "gemini-code": 7, // 2026-12-06: measured 5.2 KB; 2026-12-04: Tasks > Gemini code in the chat (GeminiCodeTab.tsx + gemini-code-page.ts)
   "design-publish": 5, // 2026-12-06: measured 3.6 KB; 2026-12-04: read-only status card + panel (DesignPublishFolder.tsx, shared with the Designs tab)
-  "gemini-batch": 7.5, // 2026-12-06: 7.1 KB after "Copy next for Gemini" grew gemini-batch-pick (priority picker); 2026-12-05: measured 6.3 KB (GeminiBatch.tsx + gemini-batch.css + gemini-batch-pick, card + panel in one chunk); GeminiBatchLimit lives in its own file so Settings/research-reader do not pull this chunk
+  "gemini-batch": 9, // 2026-12-06 (later): measured 8.1 KB (GeminiBatch 4.2 + GeminiBatchLimit 1.7 + gemini-batch-pick 1.4 + css 0.5) after ten-per-copy and labelled split copies; 2026-12-06: 7.1 KB after "Copy next for Gemini" grew gemini-batch-pick (priority picker); 2026-12-05: measured 6.3 KB (GeminiBatch.tsx + gemini-batch.css + gemini-batch-pick, card + panel in one chunk); GeminiBatchLimit lives in its own file so Settings/research-reader do not pull this chunk
   "remote-control": 19, // 2026-12-06: measured 16.9 KB after pull-window/follow-cursor; 2026-12-05: card + panel + RemotePage and the live viewer (RemoteViewer.tsx + remote-view.ts) in one chunk, measured 15.7 KB
   "plugin-sandbox": 4, // 2026-12-05: card + panel share PluginSandbox.tsx (badge, setting, network switch); not measured yet, set like companion; measured 2.8 KB 2026-12-05
-  "notify-categories": 4, // 2026-12-06: card + panel share PhoneCategories.tsx (9 switches, 4 states); not measured yet, set like plugin-sandbox
+  "notify-categories": 4, // 2026-12-06: card + panel share PhoneCategories.tsx (9 switches, 4 states); measured 3.2 KB
   "plugin-updates": 3, // 2026-12-06: card + panel share PluginUpdates.tsx (switch, interval, Check now); measured 2.3 KB
-  "app-updates": 4, // 2026-12-06: AppUpdatesSurface.tsx + the shared StatusSurfaceShell.tsx and status-surfaces-view.ts; not measured yet (web build ran out of memory)
-  autonomy: 5, // 2026-12-06: pages/AutonomySurface.tsx + CodeTab.tsx (PrRow) + the shared shell; not measured yet
-  "stale-move": 4, // 2026-12-06: settings/StaleMoveSurface.tsx + the shared shell; not measured yet
+  "app-updates": 5, // 2026-12-06: AppUpdatesSurface.tsx + the shared StatusSurfaceShell.tsx and status-surfaces-view.ts; measured 4.0 KB (4125 B, just over 4)
+  autonomy: 5, // 2026-12-06: pages/AutonomySurface.tsx + PrRow.tsx + the shared shell; measured 4.5 KB (6.1 before PrRow left CodeTab.tsx)
+  "stale-move": 4, // 2026-12-06: settings/StaleMoveSurface.tsx + the shared shell; measured 3.7 KB
   companion: 5, // 2026-12-05 (later): measured 4.8 KB after the Companion chat + restored lines; 2026-12-05: card + panel share the Companion page (CompanionPage.tsx); not measured yet, set like provider-usage; measured 2.6 KB 2026-12-05
   "lead-status": 2, // 2026-12-04: lead chat card + live panel (LeadSurface.tsx + LeadLive.tsx + lead-live.ts); not measured yet, set like provider-usage; measured 0.9 KB 2026-12-05
 };
