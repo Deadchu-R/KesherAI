@@ -10,7 +10,7 @@ import { GEMINI_BATCH_LIMITS, type GeminiBatchCopy, type GeminiBatchLimits, type
 import { api } from "../api";
 import { getLocale } from "../i18n";
 import { toast } from "../library";
-import { clipboardWrite } from "../clipboard";
+import { copyText } from "../clipboard";
 import { copiedNextLine, nextBlockedReason, pickNextForGemini } from "../gemini-batch-pick";
 import "./gemini-batch.css";
 
@@ -51,17 +51,15 @@ export function CopyNextForGemini({ kind, version, onChanged }: { kind: "researc
         setLine(L("אין מה להעתיק", "Nothing to copy"));
         return;
       }
-      try {
-        await clipboardWrite(c.text);
-      } catch {
-        toast(L("ההעתקה נכשלה", "Copy failed"));
-        return;
-      }
-      // Only what reached the clipboard is marked (a long batch splits: the first copy is this press, the rest stay waiting).
-      await api("/api/gemini-batch/state", { method: "POST", body: { ids: c.ids, action: "sent" } });
+      // When the clipboard refuses (a phone page over plain http) the copy-by-hand sheet opens with the text; he copies it
+      // from there, so the items are marked as well ("Return to waiting" undoes it). A long batch splits: only this press's
+      // copy is marked, the rest stay waiting.
+      if (!(await copyText(c.text))) toast(L("העתיקו מהחלון שנפתח. הפריטים סומנו בתהליך ב-Gemini.", "Copy it from the sheet that opened. The items are marked in progress at Gemini."));
+      const r = await api<{ list?: { rows: GeminiBatchRow[]; limits: GeminiBatchLimits } }>("/api/gemini-batch/state", { method: "POST", body: { ids: c.ids, action: "sent" } });
       const ids = c.ids.map((k) => k.split(":")[1] ?? k);
       setLine(copiedNextLine(ids, p.used + c.ids.length, he));
-      load();
+      if (r.list) setList(r.list);
+      else load();
       onChanged();
     } catch (e) {
       toast((e as Error).message);

@@ -134,22 +134,45 @@ export function boardsOf(json: unknown): BoardRef[] {
 }
 
 /**
- * A reader of the public `boards.json`, cached for an hour (a failed read keeps the last good one, or none).
+ * A reader of the public `boards.json`, cached for an hour (a failed read keeps the last good one, or none; with none, the
+ * next read waits ten minutes). Callers at the same time share one read.
  *
  * @param get - Fetches the address as parsed JSON (injected; throws when it cannot).
  * @param now - The clock.
  * @returns A function that gives the boards, or undefined when they could not be read yet.
  */
-export function boardsReader(get: (url: string) => Promise<unknown>, now: () => number = Date.now): () => Promise<BoardRef[] | undefined> {
+export function boardsReader(get: (url: string) => Promise<unknown>, now: () => number = Date.now): BoardsReader {
   let last: { at: number; boards: BoardRef[] } | undefined;
-  return async () => {
-    if (last && now() - last.at < 3_600_000) return last.boards;
-    try {
-      const boards = boardsOf(await get(`${DESIGN_INDEX_URL}boards.json`));
-      if (boards.length) last = { at: now(), boards };
-    } catch {
-      last = last ? { ...last, at: now() - 3_000_000 } : undefined;
-    }
+  // When the last read failed or found no boards: no new read before this time (6.12: an unreachable site used to cost a
+  // full fetch timeout on every call, many seconds per "Copy many for Gemini" press).
+  let retryAt = 0;
+  let reading: Promise<BoardRef[] | undefined> | undefined;
+  const fresh = () => (last ? now() - last.at < 3_600_000 : now() < retryAt);
+  const read = (): Promise<BoardRef[] | undefined> => {
+    reading ??= (async () => {
+      try {
+        const boards = boardsOf(await get(`${DESIGN_INDEX_URL}boards.json`));
+        if (boards.length) last = { at: now(), boards };
+        else retryAt = now() + 600_000;
+      } catch {
+        if (last) last = { ...last, at: now() - 3_000_000 };
+        else retryAt = now() + 600_000;
+      }
+      return last?.boards;
+    })().finally(() => (reading = undefined));
+    return reading;
+  };
+  const reader = (async () => (fresh() ? last?.boards : read())) as BoardsReader;
+  reader.now = () => {
+    if (!fresh()) void read();
     return last?.boards;
   };
+  return reader;
+}
+
+/** Gives the public boards: called, it waits for a read when the copy is old; `now()` never waits (see {@link boardsReader}). */
+export interface BoardsReader {
+  (): Promise<BoardRef[] | undefined>;
+  /** The boards known now (undefined before the first good read); starts a new read in the background when they are old. */
+  now: () => BoardRef[] | undefined;
 }

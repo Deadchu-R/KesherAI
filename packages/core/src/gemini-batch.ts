@@ -48,6 +48,20 @@ export interface GeminiBatchDeps {
   load: () => Promise<GeminiBatchSaved>;
   save: (state: GeminiBatchSaved) => Promise<void>;
   now?: () => number;
+  /**
+   * How long (ms) the slow sources (the inbox, the proposals, the boards and the Gemini code queue, which runs git) are
+   * reused, so the build, the "sent" mark and the list that follow one press read them once (6.12: a copy of designs took
+   * many seconds). Research is always read fresh (its sent marks change with every copy). 0 (default): never reused.
+   */
+  cacheMs?: number;
+  /** Where the timing line goes (`[perf] gemini-batch build items=N ms=N`); absent: console.info. */
+  log?: (line: string) => void;
+}
+
+/** The slow sources one press reads (see {@link GeminiBatchDeps.cacheMs}). */
+interface Sources {
+  src: Awaited<ReturnType<GeminiBatchDeps["source"]>>;
+  codes: AgentPromptItem[];
 }
 
 /** What is saved: which items are in progress at Gemini (or done), and the owner's limits. */
@@ -114,17 +128,32 @@ export class GeminiBatches {
   /** @param d - The sources, the privacy scan and where the asked marks are kept. */
   constructor(private readonly d: GeminiBatchDeps) {}
 
+  /** The last read of the slow sources (shared by callers while it is fresh or still being read). */
+  private snap?: { at: number; p: Promise<Sources> };
+
+  /** The slow sources, read in parallel, reused for {@link GeminiBatchDeps.cacheMs}; a failed read is never reused. */
+  private sources(): Promise<Sources> {
+    const now = (this.d.now ?? Date.now)();
+    if (this.snap && now - this.snap.at < (this.d.cacheMs ?? 0)) return this.snap.p;
+    // The remembered privacy scans live as long as one read, so a changed "never send" list counts at the next one.
+    this.scanned.clear();
+    const p = Promise.all([this.d.source(), this.d.code?.().catch(() => undefined)]).then(([src, cq]) => ({ src, codes: cq?.codes ?? [] }));
+    this.snap = { at: now, p };
+    p.catch(() => {
+      if (this.snap?.p === p) this.snap = undefined;
+    });
+    return p;
+  }
+
   /** Every item of every kind, in list order: designs, research, deep research, code. */
   private async entries(): Promise<{ entries: Entry[]; research: BatchResearchSource | undefined; src: Awaited<ReturnType<GeminiBatchDeps["source"]>> }> {
-    const src = await this.d.source();
+    const [{ src, codes }, research] = await Promise.all([this.sources(), this.d.research?.().catch(() => undefined)]);
     const out: Entry[] = [];
     const dq = buildDesignQueue({ ...src, limit: GEMINI_BATCH_LIST_MAX });
     const cat = new Map(src.tasks.map((t) => [t.id, t.category ?? categoryOf(t)] as const));
     for (const i of dq.designs) out.push({ item: { kind: "design", id: i.id, title: i.title, prompt: i.prompt }, category: i.id.startsWith(REVISION_PREFIX) ? REVISION_CATEGORY : (cat.get(i.id) ?? "") });
-    const research = await this.d.research?.().catch(() => undefined);
     for (const deep of [false, true]) for (const r of research?.items ?? []) if (r.deep === deep) out.push({ item: { kind: deep ? "deep" : "research", id: String(r.id), title: r.title, prompt: r.prompt }, category: r.category, ...(r.sentAt ? { sentAt: new Date(r.sentAt).toISOString() } : {}) });
-    const cq = await this.d.code?.().catch(() => undefined);
-    for (const c of (cq?.codes ?? []).slice(0, GEMINI_BATCH_LIST_MAX)) out.push({ item: { kind: "code", id: c.id, title: c.title, prompt: c.prompt }, category: cat.get(c.id.replace(/-r2$/, "")) ?? "" });
+    for (const c of codes.slice(0, GEMINI_BATCH_LIST_MAX)) out.push({ item: { kind: "code", id: c.id, title: c.title, prompt: c.prompt }, category: cat.get(c.id.replace(/-r2$/, "")) ?? "" });
     return { entries: out, research, src };
   }
 
@@ -166,6 +195,19 @@ export class GeminiBatches {
     return { rows, settled };
   }
 
+  /** Earlier privacy scans by text (the list, the build and the copy scan the same prompts again and again). */
+  private readonly scanned = new Map<string, boolean>();
+
+  /** The privacy scan, remembered by text (at most 500 texts; then it starts again). */
+  private leaks(text: string): boolean {
+    const hit = this.scanned.get(text);
+    if (hit !== undefined) return hit;
+    const r = this.d.leaks(text);
+    if (this.scanned.size >= 500) this.scanned.clear();
+    this.scanned.set(text, r);
+    return r;
+  }
+
   /** The row of an entry; undefined when the owner marked it done (hidden until its answer arrives). */
   private rowOf(e: Entry, marks: GeminiBatchSaved["marks"]): GeminiBatchRow | undefined {
     const key = batchKey(e.item.kind, e.item.id);
@@ -180,7 +222,7 @@ export class GeminiBatches {
       category: e.category,
       state: sentAt ? "sent" : "waiting",
       ...(sentAt ? { sentAt } : {}),
-      ...(this.d.leaks(`${e.item.title}\n${e.item.prompt}`) ? { held: true } : {}),
+      ...(this.leaks(`${e.item.title}\n${e.item.prompt}`) ? { held: true } : {}),
       chars: e.item.prompt.length,
     };
   }
@@ -228,6 +270,7 @@ export class GeminiBatches {
    * @throws When nothing matches or a kind's rules hold something private.
    */
   async build(sel: BatchSelection, o: { maxChars?: number; maxItems?: number } = {}): Promise<GeminiBatchBuilt> {
+    const t0 = performance.now();
     const [{ entries, research, src }, st] = await Promise.all([this.entries(), this.d.load()]);
     const limits = savedLimits(st);
     const rows = entries.flatMap((e) => this.rowOf(e, st.marks) ?? []).map((r) => ({ ...r, held: false }));
@@ -247,10 +290,11 @@ export class GeminiBatches {
       // A Deep Research prompt is the standalone one (its own rule and ending inside it); Google blocks Deep Research together with the connector.
       deep: { rules: "", ending: () => "" },
     };
-    const r = buildGeminiBatches(items, { kinds, leaks: this.d.leaks, maxItems: o.maxItems ?? limits.perCopy, ...(o.maxChars ? { maxChars: o.maxChars } : {}) });
+    const r = buildGeminiBatches(items, { kinds, leaks: (t) => this.leaks(t), maxItems: o.maxItems ?? limits.perCopy, ...(o.maxChars ? { maxChars: o.maxChars } : {}) });
     if (!r.copies.length) throw new Error("Every matching item holds something private, so none was copied.");
     const count: Partial<Record<BatchKind, number>> = {};
     for (const c of r.copies) for (const k of c.ids) count[k.split(":")[0] as BatchKind] = (count[k.split(":")[0] as BatchKind] ?? 0) + 1;
+    (this.d.log ?? console.info)(`[perf] gemini-batch build items=${items.length} ms=${Math.round(performance.now() - t0)}`);
     return { copies: r.copies, held: r.held, matched: items.length, kinds: count };
   }
 

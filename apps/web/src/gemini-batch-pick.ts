@@ -65,6 +65,35 @@ export function shownRows(rows: readonly GeminiBatchRow[], kinds: readonly Batch
 }
 
 /**
+ * The list right after a copy, before the PC answers: the copied items move to "in progress at Gemini" (with the time) and
+ * count as used slots, the waiting counts per kind and per category drop. The PC's own list replaces it when it arrives.
+ *
+ * @param list - The list shown (rows, kinds, categories, used).
+ * @param keys - The keys of the copied items.
+ * @param at - When they were sent (ISO time).
+ */
+export function markRowsSent<T extends { rows: GeminiBatchRow[]; used: number; kinds: Partial<Record<BatchKind, number>>; categories: Array<{ id: string; count: number }> }>(list: T, keys: readonly string[], at: string): T {
+  const set = new Set(keys);
+  const moved = list.rows.filter((r) => set.has(r.key) && r.state === "waiting");
+  if (!moved.length) return list;
+  const kinds = { ...list.kinds };
+  const cats = new Map(list.categories.map((c) => [c.id, c.count] as const));
+  for (const r of moved) {
+    kinds[r.kind] = Math.max(0, (kinds[r.kind] ?? 0) - 1);
+    cats.set(r.category, Math.max(0, (cats.get(r.category) ?? 0) - 1));
+  }
+  const rest = list.rows.filter((r) => !moved.includes(r));
+  return {
+    ...list,
+    // Waiting rows first, then those in progress (the PC's own order), the new ones at the top of that section.
+    rows: [...rest.filter((r) => r.state === "waiting"), ...moved.map((r) => ({ ...r, state: "sent" as const, sentAt: at })), ...rest.filter((r) => r.state !== "waiting")],
+    kinds,
+    categories: list.categories.map((c) => ({ ...c, count: cats.get(c.id) ?? 0 })).filter((c) => c.count > 0),
+    used: list.used + moved.length,
+  };
+}
+
+/**
  * One copy's button text: "Copy many for Gemini" for a single copy, "Copy 1 of 3" for a split one.
  *
  * @param index - The copy's place (1-based).

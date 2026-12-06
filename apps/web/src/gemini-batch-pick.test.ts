@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { GeminiBatchRow } from "@kesher/shared";
-import { copiedNextLine, copyButtonLabel, getTicked, nextBlockedReason, pickNextForGemini, liveTicked, quickPickKeys, setTicked, shownRows, slotsLabel, subscribeTicked, ticksWithinLimit } from "./gemini-batch-pick.js";
+import { copiedNextLine, copyButtonLabel, markRowsSent, getTicked, nextBlockedReason, pickNextForGemini, liveTicked, quickPickKeys, setTicked, shownRows, slotsLabel, subscribeTicked, ticksWithinLimit } from "./gemini-batch-pick.js";
 
 const row = (kind: GeminiBatchRow["kind"], id: string, o: Partial<GeminiBatchRow> = {}): GeminiBatchRow => ({ key: `${kind}:${id}`, kind, id, title: id, category: "3", state: "waiting", chars: 10, ...o });
 const rows = [row("design", "a"), row("design", "b", { state: "sent" }), row("research", "7", { category: "0a" }), row("deep", "9"), row("code", "c", { held: true })];
@@ -83,4 +83,15 @@ test("the limit: select-all is cut to the free slots, items in progress cost non
   assert.deepEqual(ticksWithinLimit(["design:a"], all, 10), { keys: ["design:a"], over: 0, free: 8 });
   assert.equal(slotsLabel(3, 10, false), "3 of 10 slots used");
   assert.equal(slotsLabel(3, 10, true), "3 מתוך 10 מקומות תפוסים");
+});
+
+test("markRowsSent: right after a copy exactly the copied waiting rows move to in progress and the counters follow", () => {
+  const list = { rows, used: 1, kinds: { design: 1, research: 1, deep: 1, code: 1 }, categories: [{ id: "3", count: 3 }, { id: "0a", count: 1 }] };
+  const at = "2026-12-06T10:00:00.000Z";
+  const l = markRowsSent(list, ["design:a", "research:7", "design:b", "design:nope"], at);
+  assert.deepEqual(l.rows.map((r) => [r.key, r.state]), [["deep:9", "waiting"], ["code:c", "waiting"], ["design:a", "sent"], ["research:7", "sent"], ["design:b", "sent"]]);
+  assert.equal(l.rows.find((r) => r.key === "design:a")!.sentAt, at);
+  assert.equal(l.rows.find((r) => r.key === "design:b")!.sentAt, undefined, "an item already in progress keeps its own time");
+  assert.deepEqual([l.used, l.kinds, l.categories], [3, { design: 0, research: 0, deep: 1, code: 1 }, [{ id: "3", count: 2 }]]);
+  assert.equal(markRowsSent(list, ["design:b"], at), list, "nothing waiting was copied: unchanged");
 });

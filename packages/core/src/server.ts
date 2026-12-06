@@ -914,6 +914,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     if (!res.ok) throw new Error(`boards.json: ${res.status}`);
     return res.json() as Promise<unknown>;
   });
+  // Read once at start, so the first "Copy many for Gemini" press already has the boards (it never waits for them).
+  if (!options.worker) readBoards.now();
   const geminiReader = new GeminiReader({
     file: join(paths.root, "gemini-reader.json"),
     dataDir: paths.root,
@@ -984,7 +986,12 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // "Copy many for Gemini" (gemini-batch.ts): design, research and Gemini code tasks as one batch prompt in copies, and which ones were copied.
   const askedFile = join(paths.root, "gemini-batch-asked.json");
   services.geminiBatches = new GeminiBatches({
-    source: async () => ({ tasks: await taskInbox.list(), proposals: (await services.designProposals?.list()) ?? [], boards: await readBoards() }),
+    // Read together; the boards never hold a press up (the last good copy, or none while the first read is out).
+    source: async () => {
+      const [tasks, proposals, boards] = await Promise.all([taskInbox.list(), services.designProposals?.list() ?? [], readBoards.now()]);
+      return { tasks, proposals, boards };
+    },
+    cacheMs: 5000,
     research: () => geminiReader.batchSource(),
     markResearch: (ids) => geminiReader.markBatchSent(ids),
     unmarkResearch: (ids) => geminiReader.unmarkBatchSent(ids),

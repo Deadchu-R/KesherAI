@@ -2,8 +2,9 @@
  * "Copy many for Gemini" (Roee, 5.12; server packages/core/src/gemini-batch.ts): ONE selection across task kinds (design
  * tasks, research, Deep Research, Gemini code), shared by every Tasks tab; pick by kind, by category, only the waiting or one
  * by one, and put ONE batch prompt on the clipboard (each kind's rules once, each item as `## KesherAI#<id> <kind>: <title>`,
- * each kind sent back through its own tool). A long batch comes in several copies ("Copy 1 of 3"); each copy that reaches
- * the clipboard marks its items as asked. Every button is a direct API call (no chat message, no model turn), so it is the
+ * each kind sent back through its own tool). A long batch comes in several copies ("Copy 1 of 3"); each copy that is copied
+ * (or opened in the copy-by-hand sheet) moves its items to "in progress at Gemini" at once, in every open card.
+ * Every button is a direct API call (no chat message, no model turn), so it is the
  * same on the Tasks tabs, in the chat card and on the phone in remote.
  */
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
@@ -11,9 +12,9 @@ import { BATCH_KINDS, batchCategoryName, batchKindName, GEMINI_BATCH_LIMITS, typ
 import { api } from "../api";
 import { getLocale } from "../i18n";
 import { toast } from "../library";
-import { clipboardWrite } from "../clipboard";
+import { copyText } from "../clipboard";
 import { closePanel } from "../ArtifactPanel";
-import { copyButtonLabel, getTicked, liveTicked, quickPickKeys, setTicked, shownRows, slotsLabel, subscribeTicked, ticksWithinLimit } from "../gemini-batch-pick";
+import { copyButtonLabel, getTicked, liveTicked, markRowsSent, quickPickKeys, setTicked, shownRows, slotsLabel, subscribeTicked, ticksWithinLimit } from "../gemini-batch-pick";
 import type { SurfacePanelProps } from "../surfaces";
 import { GeminiBatchLimit } from "./GeminiBatchLimit";
 import "./gemini-batch.css";
@@ -34,6 +35,14 @@ interface Built {
   copies: GeminiBatchCopy[];
   held: string[];
   matched: number;
+}
+
+/** Every open panel (a Tasks tab, the chat card, the side panel): a new list from one goes to all at once. */
+const panels = new Set<(l: BatchList) => void>();
+
+/** Shows a list in every open panel. */
+function shareList(l: BatchList): void {
+  for (const show of panels) show(l);
 }
 
 /** When an item was sent, short, in the owner's language. */
@@ -59,6 +68,10 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
   const [note, setNote] = useState("");
   const load = useCallback(() => void api<BatchList>("/api/gemini-batch").then(setList, (e) => toast((e as Error).message)), []);
   useEffect(load, [load]);
+  useEffect(() => {
+    panels.add(setList);
+    return () => void panels.delete(setList);
+  }, []);
   // An answer that arrives moves its item out of the section by itself: look again every 20 s while the card is open.
   useEffect(() => {
     const t = setInterval(load, 20_000);
@@ -78,27 +91,31 @@ export function GeminiBatchPanel({ compact = false, kind }: { compact?: boolean;
     setBuilt(null);
     setDone([]);
   };
-  /** Changes the state of items (sent / waiting / done), then looks again. */
+  /** Changes the state of items (sent / waiting / done); the PC answers with the new list, shown at once. */
   const act = async (keys: string[], action: "sent" | "waiting" | "done"): Promise<void> => {
+    setTicked(getTicked().filter((k) => !keys.includes(k)));
     try {
-      await api("/api/gemini-batch/state", { method: "POST", body: { ids: keys, action } });
-      setTicked(getTicked().filter((k) => !keys.includes(k)));
-      load();
+      const r = await api<{ changed: number; list?: BatchList }>("/api/gemini-batch/state", { method: "POST", body: { ids: keys, action } });
+      if (r.list) shareList(r.list);
+      else load();
     } catch (e) {
       toast((e as Error).message);
+      load();
     }
   };
-  /** Puts one copy on the clipboard and marks its items as sent (only when it really reached the clipboard). */
+  /**
+   * Puts one copy on the clipboard and marks exactly its items as sent: they move to "in progress at Gemini" at once. When
+   * the clipboard refuses (a phone page over plain http), the copy-by-hand sheet opens with the text and the items are
+   * marked too, since he copies them from there ("Return to waiting" undoes it).
+   */
   const copyPart = async (c: GeminiBatchCopy): Promise<void> => {
-    try {
-      await clipboardWrite(c.text);
-    } catch {
-      toast(L("ההעתקה נכשלה", "Copy failed"));
-      return;
-    }
+    const ok = await copyText(c.text);
     setDone((d) => [...new Set([...d, c.index])]);
-    toast(c.total > 1 ? L(`הועתק ${c.index} מתוך ${c.total}`, `Copied ${c.index} of ${c.total}`) : L("הועתק", "Copied"));
-    void act(c.ids, "sent");
+    const at = new Date().toISOString();
+    if (list) shareList(markRowsSent(list, c.ids, at));
+    if (ok) toast(c.total > 1 ? L(`הועתק ${c.index} מתוך ${c.total} · ${c.ids.length} בתהליך ב-Gemini`, `Copied ${c.index} of ${c.total} · ${c.ids.length} in progress at Gemini`) : L(`הועתק · ${c.ids.length} בתהליך ב-Gemini`, `Copied · ${c.ids.length} in progress at Gemini`));
+    else toast(L("העתיקו מהחלון שנפתח. הפריטים סומנו בתהליך ב-Gemini.", "Copy it from the sheet that opened. The items are marked in progress at Gemini."));
+    await act(c.ids, "sent");
   };
   /** Builds the batch for some keys; the first copy goes to the clipboard at once, the others have buttons. */
   const make = async (keys: string[]): Promise<void> => {

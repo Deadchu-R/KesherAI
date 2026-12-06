@@ -27,7 +27,9 @@ export async function geminiBatchRoutes(app: FastifyInstance, batches: GeminiBat
     const action = req.body?.action;
     if (!Array.isArray(ids) || ids.length > 200 || ids.some((i) => typeof i !== "string" || !BATCH_KEY.test(i))) return reply.code(400).send({ error: "ids must be a list of item keys (<kind>:<id>)." });
     if (action !== "sent" && action !== "waiting" && action !== "done") return reply.code(400).send({ error: "action must be sent, waiting or done." });
-    return { changed: await batches.setState(ids as string[], action) };
+    // The new list goes back with the answer, so every card (page, chat, phone) shows the change at once, without a reload.
+    const changed = await batches.setState(ids as string[], action);
+    return { changed, list: await batches.list() };
   });
   // The owner's limits (items in progress at Gemini at once, items per copy): raised in the card or in Settings.
   app.get("/api/gemini-batch/limits", async () => batches.limits());

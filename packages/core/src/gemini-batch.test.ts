@@ -127,6 +127,57 @@ test("in flight until answered: a sent item its source stops offering keeps its 
   assert.equal((await svc.list()).used, 0);
 });
 
+test("design tasks for Antigravity (waiting-run on the hub): copying 10 marks exactly those 10 as in progress, the rest stay waiting", async () => {
+  // The hub's "waiting-run" is the PC's "waiting" (or "deferred-quota") with runBy antigravity (hub-client.ts).
+  const ids = [...Array.from({ length: 10 }, (_, i) => `r-20261206-${89 + i}`), ...Array.from({ length: 5 }, (_, i) => `r-20261206-${143 + i}`)];
+  const tasks = ids.map((id, i) => task(id, { status: i < 10 ? "waiting" : "deferred-quota", runBy: "antigravity", category: "3" } as Partial<DesignQueueTask>));
+  const logs: string[] = [];
+  const { svc, store } = make(tasks, { limits: { maxInFlight: 20, perCopy: 10 }, log: (l) => logs.push(l) });
+  const before = await svc.list();
+  assert.equal(before.kinds.design, 15, "every one of them is offered");
+  const pick = ids.slice(0, 10).map((id) => `design:${id}`);
+  const b = await svc.build({ ids: pick });
+  assert.deepEqual([b.copies.length, b.copies[0]!.ids], [1, pick], "ten per copy: one copy");
+  assert.match(logs[0]!, /^\[perf\] gemini-batch build items=10 ms=\d+$/);
+  assert.equal(await svc.setState(b.copies[0]!.ids, "sent"), 10);
+  assert.deepEqual(Object.keys(store.state.marks).sort(), [...pick].sort());
+  const after = await svc.list();
+  assert.deepEqual(after.rows.filter((r) => r.state === "sent").map((r) => r.key), pick, "exactly the copied items are in progress");
+  assert.ok(after.rows.filter((r) => r.state === "sent").every((r) => r.sentAt === new Date(NOW).toISOString()));
+  assert.deepEqual([after.used, after.kinds.design, after.categories], [10, 5, [{ id: "3", count: 5 }]], "the counters follow at once");
+  // The next "only waiting" copy takes the other five, never the ones in progress.
+  assert.deepEqual((await svc.build({ kinds: ["design"], scope: "waiting" })).copies[0]!.ids, ids.slice(10).map((id) => `design:${id}`));
+});
+
+test("one press reads the slow sources once: build, mark and list share them while fresh; a failed read is not kept", async () => {
+  let reads = 0;
+  let codeReads = 0;
+  let now = NOW;
+  let fail = false;
+  const { svc } = make([task("t1"), task("t2")], {
+    cacheMs: 5000,
+    now: () => now,
+    source: async () => {
+      reads++;
+      if (fail) throw new Error("inbox busy");
+      return { tasks: [task("t1"), task("t2")], proposals: [] };
+    },
+    code: async () => (codeReads++, { codes: [] }),
+  });
+  const [a, b2] = await Promise.all([svc.list(), svc.list()]);
+  assert.equal(a.rows.length + b2.rows.length, 4);
+  await svc.build({ ids: ["design:t1"] });
+  await svc.setState(["design:t1"], "sent");
+  assert.equal((await svc.list()).used, 1, "the mark shows although the sources came from the cache");
+  assert.deepEqual([reads, codeReads], [1, 1]);
+  now += 6000;
+  fail = true;
+  await assert.rejects(svc.list(), /inbox busy/);
+  fail = false;
+  assert.equal((await svc.list()).used, 1);
+  assert.equal(reads, 3, "the failed read was read again");
+});
+
 test("limits: a per-copy limit the owner saved himself is kept", async () => {
   const { svc, store } = make([task("t1")], { limits: { maxInFlight: 10, perCopy: 4 } });
   store.state.limitsVersion = 2;

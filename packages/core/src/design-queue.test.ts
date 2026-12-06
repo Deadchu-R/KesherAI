@@ -53,6 +53,35 @@ test("boards.json: flattened, cached for an hour, a failed read keeps the last g
   assert.equal(calls, 2);
 });
 
+test("boards: an unreachable site is not asked again for ten minutes; now() never waits; callers share one read", async () => {
+  const json = { groups: [{ boards: [{ title: "Chat", images: [{ viewport: "desktop", url: "https://deadchu-r.github.io/KesherAI/design/img/c.png" }] }] }] };
+  let now = 0;
+  let calls = 0;
+  let fail = true;
+  let release: () => void = () => undefined;
+  const read = boardsReader(async () => {
+    calls++;
+    await new Promise<void>((r) => (release = r));
+    if (fail) throw new Error("offline");
+    return json;
+  }, () => now);
+  assert.equal(read.now(), undefined, "nothing yet, and no wait");
+  const shared = Promise.all([read(), read()]);
+  release();
+  assert.deepEqual(await shared, [undefined, undefined]);
+  assert.equal(calls, 1, "the background read and both callers shared one fetch");
+  now = 300_000;
+  assert.equal(await read(), undefined, "no new fetch within ten minutes");
+  assert.equal(calls, 1);
+  now = 700_000;
+  fail = false;
+  const p = read();
+  release();
+  assert.equal((await p)?.length, 1);
+  assert.equal(read.now()?.length, 1);
+  assert.equal(calls, 2);
+});
+
 const page = "<!doctype html><html dir=\"rtl\"><head><style>body{margin:0}</style></head><body><main>שלום</main></body></html>";
 
 test("chat: a design written in an agent's chat is found by its title and id line, with its pages", () => {
