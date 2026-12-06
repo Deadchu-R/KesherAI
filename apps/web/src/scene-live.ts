@@ -113,3 +113,33 @@ export function imageCostText(provider: "anthropic" | "gemini" | "openai" | "oth
   if (provider === "other") return { he: "", en: "" };
   return { he: `כ-${tokens.toLocaleString("he-IL")} טוקנים לתמונה`, en: `≈${tokens.toLocaleString("en-US")} tokens per frame` };
 }
+
+/** What one model step carried to the model (S4's per-step log): its images and their estimated token cost. */
+export interface StepImages {
+  /** How many images the step sent (1 by default, 2 with the pair switch on). */
+  images: number;
+  /** The estimated tokens of those images ({@link imageTokens}, summed over the step). */
+  tokens: number;
+}
+
+/** The last logged step, starting empty (no frame has been sent yet). */
+let lastStep: StepImages = { images: 0, tokens: 0 };
+
+/**
+ * Logs how many images one model step sent and what they are estimated to cost in tokens (S4): the live view pane
+ * reads it back with {@link stepImages} and shows it beside the budget.
+ *
+ * @param images - How many images the step carried ({@link stepBudget} decides).
+ * @param size - The frame's size, for the per-provider token estimate.
+ * @param provider - The provider kind from {@link tokenProvider}.
+ * @returns The stored log.
+ */
+export function logStepImages(images: number, size: FrameSize, provider: "anthropic" | "gemini" | "openai" | "other"): StepImages {
+  lastStep = { images, tokens: images > 0 ? imageTokens(provider, size) * images : 0 };
+  return lastStep;
+}
+
+/** The last logged step's images and token estimate (zeros before the first send). */
+export function stepImages(): StepImages {
+  return lastStep;
+}
