@@ -14,7 +14,7 @@ import { CodeTab } from "./CodeTab";
 import { GeminiCodeTab } from "./GeminiCodeTab";
 import { GeminiBatchTabCard } from "./GeminiBatch";
 import { DesignsTab, useDesignProposals } from "./DesignsTab";
-import { TASK_CATEGORIES, TASK_CATEGORY_NAMES, type TaskCategory, BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, taskProgress, defaultFamilyFor, type InboxModel, type ModelFamily, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxState, type InboxStatus, designTabCount, designTaskGoal, type InboxTaskView, type AntigravityQuota } from "@kesher/shared";
+import { TASK_CATEGORIES, TASK_CATEGORY_NAMES, type TaskCategory, BUSY_RUN_TEXT, dispatchConfigOf, EXECUTOR_NAMES, handoffChainText, RUN_ALL_KEY, agentDoing, describeStep, assignOfExecutor, taskProgress, defaultFamilyFor, type InboxModel, type ModelFamily, INBOX_GIT_MISSING, RUN_STARTING_MS, runStarting, WORK_LIST_STATUSES, type AgentLabel, type WorkListItem, type InboxState, type InboxStatus, designTabCount, designTaskGoal, taskAddedText, type InboxTaskView, type AntigravityQuota } from "@kesher/shared";
 import { api } from "../api";
 import { LocalAgentNotice } from "../LocalAgentNotice";
 import { getLocale, he$ } from "../i18n";
@@ -713,7 +713,8 @@ function AddTask({ onDone }: { onDone: () => void }) {
   const save = async () => {
     setBusy(true);
     try {
-      await api("/api/task-inbox/tasks", { method: "POST", body: design ? { title: `${L("עיצוב", "Design")}: ${d.screen.trim()}`.slice(0, 200), goal: designTaskGoal(d), kind: "design", executor: f.executor, risk: "low", check: "" } : f });
+      const made = await api<{ id?: string; existing?: boolean }>("/api/task-inbox/tasks", { method: "POST", body: design ? { title: `${L("עיצוב", "Design")}: ${d.screen.trim()}`.slice(0, 200), goal: designTaskGoal(d), kind: "design", executor: f.executor, risk: "low", check: "" } : f });
+      toast(taskAddedText(made, getLocale() === "he"));
       onDone();
     } catch (e) {
       toast((e as Error).message);

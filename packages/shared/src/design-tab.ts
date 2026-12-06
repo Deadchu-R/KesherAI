@@ -303,6 +303,20 @@ export function designTaskGoal(f: { screen: string; change: string; refs: string
 }
 
 /**
+ * What "+ Task" tells after an add: a design task for a screen that already has an open one is joined to it (the answer has
+ * `existing: true`), so the line names that task instead of saying a new one was made.
+ *
+ * @param r - The add route's answer (the task, `existing` when it joined one).
+ * @param he - Whether to write Hebrew.
+ * @returns One short line for the toast.
+ */
+export function taskAddedText(r: { id?: unknown; existing?: unknown } | undefined, he: boolean): string {
+  const id = typeof r?.id === "string" ? r.id.replace(/[^\w.#-]/g, "").slice(0, 40) : "";
+  if (r?.existing === true && id) return he ? `צורף למשימה הקיימת ${id}` : `Joined ${id}`;
+  return id ? (he ? `נוסף: ${id}` : `Added ${id}`) : he ? "נוסף" : "Added";
+}
+
+/**
  * The accessible name of a proposal's thumbnail button: it opens the proposal.
  *
  * @param title - The proposal's title.

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { designKeyCounts, dupCards, dupKeys, proposalDupKey, resolveDuplicates, type DupResolveFields } from "./design-tab.js";
-import { designBucket, designTabCount, PROPOSAL_STATE_WORDS, publishedLine, designTaskGoal, isDesignTask, nextProposalState, proposalOpenLabel, defaultProposalViewport, proposalPreviewScale, stepZoom, PREVIEW_ZOOM } from "./design-tab.js";
+import { designBucket, designTabCount, PROPOSAL_STATE_WORDS, publishedLine, designTaskGoal, taskAddedText, isDesignTask, nextProposalState, proposalOpenLabel, defaultProposalViewport, proposalPreviewScale, stepZoom, PREVIEW_ZOOM } from "./design-tab.js";
 
 test("the classifier marks board and mockup tasks as design, not code tasks", () => {
   assert.equal(isDesignTask({ title: "Design board for the agents page", goal: "x" }), true);
@@ -125,4 +125,13 @@ test("dupCards and counters: one card per key with its arrivals, older ones fold
   assert.equal(designTabCount([], list), 2);
   assert.ok("error" in nextProposalState("superseded", "approve"));
   assert.equal(designBucket("superseded"), "ended");
+});
+
+test("taskAddedText names the open task a design add joined, and is safe on odd answers", () => {
+  assert.equal(taskAddedText({ id: "r-20261206-3", existing: true }, false), "Joined r-20261206-3");
+  assert.equal(taskAddedText({ id: "r-20261206-3", existing: true }, true), "צורף למשימה הקיימת r-20261206-3");
+  assert.equal(taskAddedText({ id: "r-1" }, false), "Added r-1");
+  assert.equal(taskAddedText({ id: "r-1<b>", existing: true }, false), "Joined r-1b");
+  assert.equal(taskAddedText(undefined, true), "נוסף");
+  assert.equal(taskAddedText({ existing: true }, false), "Added");
 });
