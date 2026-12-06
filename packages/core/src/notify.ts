@@ -444,9 +444,10 @@ export class Notifier {
   private readonly helperAsks = new Map<string, NodeJS.Timeout | true>();
 
   /**
-   * A chat's helper (sub-agent) ended: a background one that finished or failed notifies (a foreground one is part
-   * of the chat's own answer, which notifies by itself). Stopped runs, short runs and the "Agents" setting off: none.
-   * A tap opens the chat at that helper (`#/c/<chat>/h/<run>`).
+   * A chat's helper (sub-agent) ended: a background one that finished or failed notifies, on this computer and on
+   * the phone (category "bigTasks", so the completion of background work reaches the person waiting for it; a
+   * foreground one is part of the chat's own answer, which notifies by itself). Stopped runs, short runs and the
+   * "Agents" setting off: none. A tap opens the chat at that helper (`#/c/<chat>/h/<run>`).
    *
    * @param run - The run as it ended, with its chat.
    * @param chatTitle - The chat's title.
@@ -467,7 +468,10 @@ export class Notifier {
         ? `${chatTitle} · ${(run.error ?? (he ? "פתחו את הצ׳אט כדי לראות מה קרה." : "Open the chat to see what happened.")).slice(0, 160)}`
         : text || `${chatTitle} · ${run.model} · ${he ? `אחרי ${minutes(took, true)}` : `after ${minutes(took)}`}${used}`,
       path: helperPath(run),
-      // Its own note on the phone (not the chat's: that one is the chat's own answer).
+      // Its own note on the phone (not the chat's: that one is the chat's own answer): category "bigTasks" (on by
+      // default) is what lets the completion of background work reach the phone; without a category it stayed quiet.
+      category: "bigTasks",
+      phone: true,
       ref: `helper-${run.id}`,
       tags: [failed ? "warning" : "white_check_mark"],
     }).catch(() => undefined);
