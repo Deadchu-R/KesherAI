@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { AUTONOMY_DEFAULTS, type AutonomyPr, type AutonomyView } from "@kesher/shared";
-import { autonomyText, staleMoveText, statusSurfaceTools, updatesText } from "./status-surface-tools.js";
+import { autonomyText, dispatcherText, staleMoveText, statusSurfaceTools, updatesText } from "./status-surface-tools.js";
 
 const DAY = 86_400_000;
 
@@ -27,10 +27,22 @@ test("the stale-move text: off, the default 12 h, and the history line", () => {
   assert.match(staleMoveText({}), /over 12 h move to .+History line: "moved after 12 h without Run → /);
 });
 
+test("the dispatcher text: off, on with defaults, the small model and the game rule", () => {
+  assert.match(dispatcherText({ dispatch: { on: false } }), /off: the queue keeps the order/);
+  const on = dispatcherText({});
+  assert.match(on, /is on: queue order/);
+  assert.match(on, /Exploration: 30%/);
+  assert.match(on, /No small model/);
+  assert.match(on, /pauses while a game runs/);
+  const m = dispatcherText({ dispatch: { model: "qwen-2b.gguf", threads: 6 }, notWhileGame: false });
+  assert.match(m, /qwen-2b\.gguf \(6 threads\)/);
+  assert.match(m, /keeps going while a game runs/);
+});
+
 test("each tool opens its own surface and is read only", async () => {
   const tools = statusSurfaceTools({ version: async () => ({ version: "1.0.0" }), guard: () => undefined, autonomy: () => undefined, inbox: () => ({ moveStaleHours: 3 }), now: () => 42 });
-  assert.deepEqual(tools.map((t) => [t.spec.name, t.risk]), [["app_update_status", "read"], ["autonomy_status", "read"], ["stale_move_status", "read"]]);
+  assert.deepEqual(tools.map((t) => [t.spec.name, t.risk]), [["app_update_status", "read"], ["autonomy_status", "read"], ["stale_move_status", "read"], ["dispatcher_status", "read"]]);
   const out = await Promise.all(tools.map((t) => t.run({}, {} as never)));
-  assert.deepEqual(out.map((o) => o.surface), [{ kind: "app-updates", data: { at: 42 } }, { kind: "autonomy", data: { at: 42 } }, { kind: "stale-move", data: { at: 42 } }]);
+  assert.deepEqual(out.map((o) => o.surface), [{ kind: "app-updates", data: { at: 42 } }, { kind: "autonomy", data: { at: 42 } }, { kind: "stale-move", data: { at: 42 } }, { kind: "dispatcher", data: { at: 42 } }]);
   assert.equal(out[1]!.output, "The autonomy loop is not running.");
 });

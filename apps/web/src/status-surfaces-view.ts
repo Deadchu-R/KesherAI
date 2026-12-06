@@ -13,13 +13,24 @@ export const STATUS_TOOL_KIND = {
   app_update_status: "app-updates",
   autonomy_status: "autonomy",
   stale_move_status: "stale-move",
+  dispatcher_status: "dispatcher",
 } as const;
 
 /** One of the three surfaces' data kinds (also its surface id). */
 export type StatusKind = (typeof STATUS_TOOL_KIND)[keyof typeof STATUS_TOOL_KIND];
 
 /** The English titles of the items (the cards show the owner's language themselves). */
-const TITLE: Record<StatusKind, string> = { "app-updates": "Updates", autonomy: "Code autonomy", "stale-move": "Tasks waiting too long" };
+const TITLE: Record<StatusKind, string> = { "app-updates": "Updates", autonomy: "Code autonomy", "stale-move": "Tasks waiting too long", dispatcher: "Task dispatcher" };
+
+/**
+ * The waiting tasks the dispatcher has placed, in its order (rank 1 first), at most `max` of them.
+ *
+ * @param tasks - The inbox's tasks (only those with an `order` count: waiting ones while the dispatcher is on).
+ * @param max - How many to keep.
+ */
+export function rankedWaiting<T extends { order?: { rank: number } }>(tasks: readonly T[], max: number): T[] {
+  return tasks.filter((t) => t.order).sort((a, b) => a.order!.rank - b.order!.rank).slice(0, Math.max(0, max));
+}
 
 /**
  * The chat item a step of one of the three tools opens, or undefined when the step is another tool, failed, is for

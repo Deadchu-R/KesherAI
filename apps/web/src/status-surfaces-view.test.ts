@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { AUTONOMY_DEFAULTS, type AutonomyPr } from "@kesher/shared";
-import { autoMergeRule, autonomyCounts, loadState, recentRollback, releaseLine, ROLLBACK_SHOW_MS, statusFromResult } from "./status-surfaces-view.js";
+import { autoMergeRule, autonomyCounts, loadState, rankedWaiting, recentRollback, releaseLine, ROLLBACK_SHOW_MS, statusFromResult } from "./status-surfaces-view.js";
 import { BUILT_IN } from "./surfaces.js";
 
 test("each tool's result opens only its own surface", () => {
@@ -12,10 +12,19 @@ test("each tool's result opens only its own surface", () => {
   assert.equal(statusFromResult("autonomy", "app_update_status", true, at), undefined);
   assert.equal(statusFromResult("autonomy", "autonomy_status", true, { surface: { kind: "autonomy", data: { at: "x" } } }), undefined);
   assert.equal(statusFromResult("stale-move", "stale_move_status", true, { surface: { kind: "stale-move", data: { at: 1.4 } } })?.id, "stale-move-1");
-  for (const [id, tool] of [["app-updates", "app_update_status"], ["autonomy", "autonomy_status"], ["stale-move", "stale_move_status"]]) {
+  assert.equal(statusFromResult("dispatcher", "dispatcher_status", true, { surface: { kind: "dispatcher", data: { at: 9 } } })?.title, "Task dispatcher");
+  assert.equal(statusFromResult("dispatcher", "stale_move_status", true, { surface: { kind: "dispatcher", data: { at: 9 } } }), undefined);
+  for (const [id, tool] of [["app-updates", "app_update_status"], ["autonomy", "autonomy_status"], ["stale-move", "stale_move_status"], ["dispatcher", "dispatcher_status"]]) {
     const s = BUILT_IN.find((x) => x.id === id)!;
     assert.deepEqual([s.kinds, s.tools, s.phone, typeof s.card], [[id], [tool], "view+ask", "function"]);
   }
+});
+
+test("rankedWaiting: only placed tasks, rank 1 first, at most max", () => {
+  const r = (id: string, rank?: number) => ({ id, ...(rank ? { order: { rank } } : {}) });
+  assert.deepEqual(rankedWaiting([r("c", 3), r("x"), r("a", 1), r("b", 2)], 2).map((t) => t.id), ["a", "b"]);
+  assert.deepEqual(rankedWaiting([r("x")], 5), []);
+  assert.deepEqual(rankedWaiting([r("a", 1)], -1), []);
 });
 
 test("the four states", () => {

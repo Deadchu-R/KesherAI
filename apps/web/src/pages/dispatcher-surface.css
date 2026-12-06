@@ -1,0 +1,7 @@
+/* The task dispatcher as a chat surface (DispatcherSurface.tsx). Nothing escapes its box at 390 and 1280 px. */
+.dispatcher-ranked { margin: 0; padding: 0; list-style: none; gap: 6px; }
+.dispatcher-ranked-row { align-items: flex-start; gap: 6px; min-width: 0; }
+.dispatcher-ranked-text { min-width: 0; overflow-wrap: anywhere; }
+/* Inside the panel the dispatcher chat sits under the list instead of floating over the page. */
+.dispatcher-panel .tinbox-chat { position: static; inset: auto; width: auto; min-height: min(60vh, 520px); box-shadow: none; border-radius: inherit; }
+.dispatcher-panel .tinbox-dispatch { min-width: 0; overflow-wrap: anywhere; }

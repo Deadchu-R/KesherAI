@@ -1,13 +1,14 @@
 /**
- * Three read-only chat tools that open settings pages as chat surfaces (Roee 28.11: every page also works inside the
+ * Four read-only chat tools that open settings pages as chat surfaces (Roee 28.11: every page also works inside the
  * chat): `app_update_status` (the Updates page: installed version, the last rollback), `autonomy_status` (Tasks › Code:
- * the four PR counts, the auto-merge rule, the self-release) and `stale_move_status` (Settings › Task inbox: move tasks
- * that wait for Run too long). Each returns short English text for the model and `{ kind, data: { at } }`; the card
- * and panel (apps/web/src/AppUpdatesSurface.tsx, pages/AutonomySurface.tsx, settings/StaleMoveSurface.tsx) read the
- * live state and act through the pages' own API routes, without a model turn.
+ * the four PR counts, the auto-merge rule, the self-release), `stale_move_status` (Settings › Task inbox: move tasks
+ * that wait for Run too long) and `dispatcher_status` (the Tasks page's dispatcher: on/off, the order of the queue, its
+ * chat). Each returns short English text for the model and `{ kind, data: { at } }`; the card and panel
+ * (apps/web/src/AppUpdatesSurface.tsx, pages/AutonomySurface.tsx, settings/StaleMoveSurface.tsx,
+ * pages/DispatcherSurface.tsx) read the live state and act through the pages' own API routes, without a model turn.
  */
 import type { AgentTool } from "@kesher/agent";
-import { EXECUTOR_NAMES, FAILOVER_DEFAULTS, staleBackup, staleMoveLine, staleRunHours, type AutonomyView, type InboxSettings } from "@kesher/shared";
+import { dispatchConfigOf, EXECUTOR_NAMES, FAILOVER_DEFAULTS, staleBackup, staleMoveLine, staleRunHours, type AutonomyView, type InboxSettings } from "@kesher/shared";
 
 /** Where the tools read from (each may be missing while that part of the server is off). */
 export interface StatusSurfaceDeps {
@@ -75,10 +76,27 @@ export function staleMoveText(s: Partial<InboxSettings>): string {
 }
 
 /**
+ * The task dispatcher's settings as text (WORK_LIST category 5): on/off, how much it tries agents with few runs, the
+ * small model on the processor, and whether it waits while a game runs.
+ *
+ * @param s - The task inbox settings.
+ */
+export function dispatcherText(s: Partial<InboxSettings>): string {
+  const c = dispatchConfigOf(s.dispatch);
+  if (!c.on) return "The task dispatcher is off: the queue keeps the order tasks came in, and \"auto\" tasks follow the routing table.";
+  return [
+    "The task dispatcher is on: queue order = urgency × chance of success × quota left; \"auto\" tasks go to the scorer's top pick.",
+    `Exploration: ${Math.round(c.exploration * 100)}%.`,
+    c.model ? `Small model on the processor: ${c.model} (${c.threads} threads) for classifying, ties and the one-line reason.` : "No small model: the plain scorer decides and writes the reason.",
+    s.notWhileGame === false ? "It keeps going while a game runs." : "It pauses while a game runs.",
+  ].join("\n");
+}
+
+/**
  * The tools.
  *
  * @param d - Where the state comes from.
- * @returns `app_update_status`, `autonomy_status` and `stale_move_status` (all read only).
+ * @returns `app_update_status`, `autonomy_status`, `stale_move_status` and `dispatcher_status` (all read only).
  */
 export function statusSurfaceTools(d: StatusSurfaceDeps): AgentTool[] {
   const now = () => (d.now ?? Date.now)();
@@ -106,6 +124,14 @@ export function statusSurfaceTools(d: StatusSurfaceDeps): AgentTool[] {
       async run() {
         const at = now();
         return { output: staleMoveText(d.inbox()), surface: { kind: "stale-move", data: { at } } };
+      },
+    },
+    {
+      risk: "read",
+      spec: { name: "dispatcher_status", description: "Shows the task dispatcher: on or off, the waiting tasks in its order with the reason for each, and its settings. The card has the on/off switch and the chat with the dispatcher.", inputSchema: { type: "object", properties: {} } },
+      async run() {
+        const at = now();
+        return { output: dispatcherText(d.inbox()), surface: { kind: "dispatcher", data: { at } } };
       },
     },
   ];

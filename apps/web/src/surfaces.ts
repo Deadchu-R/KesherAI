@@ -489,6 +489,15 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./settings/StaleMoveSurface").then((m) => ({ default: m.StaleMovePanel })),
     tools: ["stale_move_status"],
   }),
+  // The Tasks page's dispatcher (dispatcher_status): on/off, the waiting tasks in its order with the reason, "why?" and its chat (pages/DispatcherSurface.tsx).
+  viewSurface({
+    id: "dispatcher",
+    title: { he: "מתזמן המשימות", en: "Task dispatcher" },
+    kinds: ["dispatcher"],
+    card: () => import("./pages/DispatcherSurface").then((m) => ({ default: m.DispatcherCard })),
+    panel: () => import("./pages/DispatcherSurface").then((m) => ({ default: m.DispatcherPanel })),
+    tools: ["dispatcher_status"],
+  }),
   ...(Object.keys(EDITOR_SURFACE) as EditorId[]).map(editorSurface),
 ];
 
