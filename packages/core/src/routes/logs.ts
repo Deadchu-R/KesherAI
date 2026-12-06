@@ -35,7 +35,8 @@ function fail(reply: FastifyReply, err: unknown, status = 400) {
  * - GET /api/logs/search?source=&q=&regex=1&levels=error,warning&cats=&since=&until=&context=&limit=
  * - GET /api/logs/merged?sources=a,b,c&q=&regex=1&levels=error&since=&limit= (1 to 5 sources, merged by time)
  * - GET /api/logs/patterns?source=&levels=&since=&look=0 · GET /api/logs/patterns/:id/lines?source=&limit=
- * - PUT /api/logs/patterns/:id/label { source, label: "bug" | "known" | "ignore" | null }
+ * - PUT /api/logs/patterns/:id/label { source, label: "bug" | "known" | "ignore" | null, rebase?: true }
+ *   (rebase with "ignore" = "Keep ignoring": the pattern's current rate becomes its baseline, so the surge pill goes)
  * - POST /api/logs/explain { kind: "pattern" | "hour", source?, patternId?, modelId?, lang? }
  * - POST /api/logs/open { file, line } (the computer itself only: opens a file named in a line in the code editor)
  * - POST /api/logs/files { path } · DELETE /api/logs/files/:id
@@ -123,12 +124,12 @@ export function logRoutes(app: FastifyInstance, s: KesherServices): void {
     }
   });
 
-  app.put<{ Params: { id: string }; Body: { source?: string; label?: PatternLabel | null } }>("/api/logs/patterns/:id/label", async (req, reply) => {
-    const { source, label } = req.body ?? {};
+  app.put<{ Params: { id: string }; Body: { source?: string; label?: PatternLabel | null; rebase?: boolean } }>("/api/logs/patterns/:id/label", async (req, reply) => {
+    const { source, label, rebase } = req.body ?? {};
     if (!source) return reply.code(400).send({ error: "Choose a log." });
     if (label !== null && label !== undefined && !PATTERN_LABELS.includes(label)) return reply.code(400).send({ error: "The label is bug, known or ignore (or null to clear it)." });
     try {
-      if (!(await reader.setLabel(source, req.params.id, label ?? null))) return reply.code(404).send({ error: "This pattern is no longer in the log." });
+      if (!(await reader.setLabel(source, req.params.id, label ?? null, { rebase: rebase === true }))) return reply.code(404).send({ error: "This pattern is no longer in the log." });
       return { ok: true };
     } catch (err) {
       return fail(reply, err);

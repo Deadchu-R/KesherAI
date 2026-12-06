@@ -162,7 +162,7 @@ they finish, and review it before it ships. Don't let the PC agents sit idle whi
 - Then send_later ~20 min to check `gh run list -b release` and /api/version → updates 2/3, 3/3.
 
 ## State (update on each move)
-- 06.12 night design audit (not released): ResearchMoveMode built (pages/ResearchMove.tsx: mode chip, reasons, Undo 8 s); board render on the PC still owed; Logs "ignored but surging" ratio/actions (brief 06) next in line, not started.
+- 06.12 night design audit (not released): ResearchMoveMode built (pages/ResearchMove.tsx: mode chip, reasons, Undo 8 s); board render on the PC still owed. Logs "ignored but surging" (brief 06) built: ratio, Keep ignoring baseline, actions, phone More (LogsPage.tsx, log-patterns `surgeRatio`/`recentPerHour`); in-chat logs card and design board still owed.
 - 06.12 night design audit (not released): ModelLoadSettings3090 marks built (`presetChangedFields`, ModelLoadSettings.tsx); board render on the PC still owed.
 - 06.12 server in its own process (not released, untried on Windows): Electron utilityProcess `server-host.ts` + supervisor + bridge (apps/desktop), `server.separateProcess` default on with automatic in-process fallback; web busy strip ServerBusy.tsx needs a design board; see WORK_LIST "white window".
 - 06.12 server process review (not released): crash loop (3 in 2 min, or 5 failed restarts) → in-process for the run (`fallBackInProcess` in main.ts); a failed start waits for the child to end (port free); no Electron in the child → fallback; release.yml runs `scripts/smoke-desktop.mjs` on the packaged Windows app (fails if the server fell back). Verify on the PC: main.log `[perf] server: separate process ready`.

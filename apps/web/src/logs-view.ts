@@ -134,6 +134,31 @@ export function trendPath(trend: readonly number[], w = 72, h = 18): string {
 }
 
 /**
+ * Patterns in the order the Logs page shows them: the ignored-but-surging ones first, the fastest climb on top
+ * (brief 06, board LogsIgnoredSurging); the rest keep their order (by count).
+ *
+ * @param list - The patterns as the server sent them.
+ * @returns A new array.
+ */
+export function surgingFirst<T extends { surging?: boolean; surgeRatio?: number }>(list: readonly T[]): T[] {
+  const up = list.filter((p) => p.surging).sort((a, b) => (b.surgeRatio ?? 0) - (a.surgeRatio ?? 0));
+  return [...up, ...list.filter((p) => !p.surging)];
+}
+
+/**
+ * The words beside the "Ignored, but surging" pill: "x3.4 vs before" / "פי 3.4 מקודם".
+ *
+ * @param ratio - How many times its usual rate (from the server), or undefined for an older server.
+ * @param he - Hebrew.
+ * @returns The text, or "" without a ratio.
+ */
+export function surgeText(ratio: number | undefined, he: boolean): string {
+  if (!ratio) return "";
+  const n = ratio.toFixed(1);
+  return he ? `פי ${n} מקודם` : `x${n} vs before`;
+}
+
+/**
  * A short "how long ago" for a time, in the page's language.
  *
  * @param t - The time (ms), or undefined.

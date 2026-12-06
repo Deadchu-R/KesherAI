@@ -38,6 +38,10 @@ export interface LogPattern {
   isNew?: boolean;
   /** An ignored pattern whose recent rate is at least {@link SURGE_FACTOR}× its usual rate: it comes back flagged. */
   surging?: boolean;
+  /** With {@link surging}: how many times its usual rate (or the rate the user kept ignoring) it runs now, one decimal. */
+  surgeRatio?: number;
+  /** The width of one trend slice (ms), when the lines have times. */
+  sliceMs?: number;
 }
 
 /** How many times above its usual rate an ignored pattern must climb to come back (Roee's l-02: 3×). */
@@ -60,6 +64,33 @@ export function isSurging(trend: readonly number[]): boolean {
   const tailSum = tail.reduce((a, b) => a + b, 0);
   const usual = Math.max(0.5, head.reduce((a, b) => a + b, 0) / head.length);
   return tailSum >= SURGE_MIN_LINES && tailSum / tail.length >= SURGE_FACTOR * usual;
+}
+
+/**
+ * How many times its usual rate a pattern runs in the last three trend slices (the same comparison as
+ * {@link isSurging}, for the "x3.4 vs before" next to the pill).
+ *
+ * @param trend - The pattern's counts per slice, oldest first.
+ * @returns The ratio, rounded to one decimal (0 when the trend is too short to compare).
+ */
+export function surgeRatio(trend: readonly number[]): number {
+  if (trend.length < 6) return 0;
+  const tail = trend.slice(-3);
+  const head = trend.slice(0, -3);
+  const usual = Math.max(0.5, head.reduce((a, b) => a + b, 0) / head.length);
+  return Math.round((tail.reduce((a, b) => a + b, 0) / tail.length / usual) * 10) / 10;
+}
+
+/**
+ * A pattern's rate in its last three trend slices, in lines per hour: the baseline kept by "Keep ignoring", so the
+ * pill comes back only when the pattern climbs {@link SURGE_FACTOR}× above the rate the user already accepted.
+ *
+ * @param p - The pattern (its trend and slice width).
+ * @returns Lines per hour, or undefined when the lines have no times.
+ */
+export function recentPerHour(p: Pick<LogPattern, "trend" | "sliceMs">): number | undefined {
+  if (p.trend.length < 3 || !p.sliceMs) return undefined;
+  return p.trend.slice(-3).reduce((a, b) => a + b, 0) / ((3 * p.sliceMs) / 3_600_000);
 }
 
 /** Slices in a pattern's trend. */
@@ -211,6 +242,7 @@ export function groupPatterns(source: string, entries: readonly LogEntry[], time
         count: c.count,
         ...(c.first !== undefined ? { first: c.first, last: c.last } : {}),
         trend,
+        ...(trend.length ? { sliceMs: span / TREND_BUCKETS } : {}),
         rising: trend.length > 0 && c.count >= 4 && tail > (c.count * 3) / TREND_BUCKETS * 2,
         sample: c.sample,
         sampleLine: c.sampleLine,

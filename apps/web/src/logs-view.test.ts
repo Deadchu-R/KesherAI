@@ -1,6 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ago, fileRefs, linkedSource, logQuery, mergedQuery, matchesIncludeExclude, patternFromLine, sizeText, trendPath } from "./logs-view";
+import { ago, fileRefs, linkedSource, logQuery, mergedQuery, matchesIncludeExclude, patternFromLine, sizeText, surgeText, surgingFirst, trendPath } from "./logs-view";
+
+test("surgingFirst: ignored-but-surging patterns on top by rate, the rest in their order", () => {
+  const list = [{ id: "a" }, { id: "b", surging: true, surgeRatio: 3.2 }, { id: "c" }, { id: "d", surging: true, surgeRatio: 7 }];
+  assert.deepEqual(surgingFirst(list).map((p) => p.id), ["d", "b", "a", "c"]);
+  assert.deepEqual(surgingFirst([]), []);
+});
+
+test("surgeText: tabular one-decimal ratio in both languages, nothing without a ratio", () => {
+  assert.equal(surgeText(3.4, false), "x3.4 vs before");
+  assert.equal(surgeText(12, true), "פי 12.0 מקודם");
+  assert.equal(surgeText(undefined, false), "");
+});
 
 test("logQuery: only what is set; all four levels is no filter; the range becomes since", () => {
   assert.equal(logQuery("kesher-main", {}), "source=kesher-main");

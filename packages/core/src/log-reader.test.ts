@@ -152,6 +152,16 @@ test("an ignored pattern that surges 3x comes back flagged; a calm one stays ign
     assert.equal(again.surging, true);
     await utimes(join(root, "logs", "main.log"), now / 1000, now / 1000);
     assert.equal((await r.recentErrors()).length, 1); // a surging ignored pattern is in the error summary
+    assert.ok(again.surgeRatio! >= 3, `ratio ${again.surgeRatio}`);
+    // "Keep ignoring": today's rate is the new baseline, so the pill goes until it climbs 3x above that.
+    assert.equal(await r.setLabel("kesher-main", again.id, "ignore", { rebase: true }), true);
+    const kept = (await r.patterns("kesher-main")).patterns.find((x) => x.level === "error")!;
+    assert.equal(kept.label, "ignore");
+    assert.equal(kept.surging, undefined);
+    assert.equal(kept.surgeRatio, undefined);
+    // "Stop ignoring" clears the label (and its baseline).
+    await r.setLabel("kesher-main", again.id, null);
+    assert.equal((await r.patterns("kesher-main")).patterns.find((x) => x.level === "error")!.label, undefined);
   } finally {
     await rm(base, { recursive: true, force: true });
   }

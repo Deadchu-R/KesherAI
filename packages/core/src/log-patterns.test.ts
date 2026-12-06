@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseLog } from "./log-parse.js";
-import { groupPatterns, isSurging, maskMessage, patternId, templateMatches, TREND_BUCKETS } from "./log-patterns.js";
+import { groupPatterns, isSurging, maskMessage, patternId, recentPerHour, surgeRatio, templateMatches, TREND_BUCKETS } from "./log-patterns.js";
 
 test("masking hides numbers, ids, paths (both kinds), hex, quoted values, urls and addresses", () => {
   assert.equal(maskMessage('took 12 ms for "a b.png"'), "took <num> ms for <str>");
@@ -57,4 +57,8 @@ test("isSurging: the last three slices at 3x the usual rate, never one stray lin
   assert.equal(isSurging([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]), false); // one stray line
   assert.equal(isSurging([0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 2]), true); // silent, then a burst
   assert.equal(isSurging([5, 5, 5]), false); // no trend to compare
+  assert.equal(surgeRatio([1, 1, 1, 1, 1, 1, 1, 1, 1, 3, 3, 4]), 3.3);
+  assert.equal(surgeRatio([5, 5, 5]), 0);
+  assert.equal(recentPerHour({ trend: [0, 0, 0, 2, 2, 2], sliceMs: 1_200_000 }), 6); // 6 lines in one hour
+  assert.equal(recentPerHour({ trend: [1, 2, 3], sliceMs: undefined }), undefined);
 });

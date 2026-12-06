@@ -14,7 +14,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { join } from "node:path";
 import { carriedTimes, parseLogAsync, type LogEntry, type LogLevel } from "./log-parse.js";
-import { groupPatterns, isSurging, PATTERN_LABELS, templateMatches, type LogPattern, type PatternLabel } from "./log-patterns.js";
+import { groupPatterns, isSurging, PATTERN_LABELS, recentPerHour, SURGE_FACTOR, surgeRatio, templateMatches, type LogPattern, type PatternLabel } from "./log-patterns.js";
 import { DEFAULT_HITS, MAX_HITS, searchEntries, type LogQuery, type LogSearchResult } from "./log-search.js";
 import { findProjectLog } from "./unreal-log.js";
 import { editorLogPath } from "./unity-compile.js";
@@ -85,6 +85,8 @@ interface SavedLabel {
   cat?: string;
   label: PatternLabel;
   at: number;
+  /** "Keep ignoring": the pattern's rate then (lines per hour); it comes back only at {@link SURGE_FACTOR}× this. */
+  baseline?: number;
 }
 
 interface Store {
@@ -517,7 +519,15 @@ export class LogReader {
     for (const p of patterns) {
       const l = labels.find((x) => x.id === p.id) ?? labels.find((x) => x.level === p.level && (x.cat ?? "") === (p.cat ?? "") && templateMatches(x.template, p.template));
       if (l) p.label = l.label;
-      if (l?.label === "ignore" && isSurging(p.trend)) p.surging = true;
+      if (l?.label === "ignore" && isSurging(p.trend)) {
+        let ratio = surgeRatio(p.trend);
+        const now = recentPerHour(p);
+        if (l.baseline !== undefined && now !== undefined) ratio = Math.min(ratio, l.baseline > 0 ? Math.round((now / l.baseline) * 10) / 10 : ratio);
+        if (ratio >= SURGE_FACTOR) {
+          p.surging = true;
+          p.surgeRatio = ratio;
+        }
+      }
       if (seen && !seenSet.has(p.id)) p.isNew = true;
     }
     if (opts.look !== false) {
@@ -549,16 +559,17 @@ export class LogReader {
    * @param id - The source's id.
    * @param patternId - The pattern's id.
    * @param label - The label, or null to clear it.
+   * @param opts.rebase - With "ignore": "Keep ignoring" a surging pattern, so its current rate becomes the new baseline.
    * @returns False when the pattern is not in the source now.
    */
-  async setLabel(id: string, patternId: string, label: PatternLabel | null): Promise<boolean> {
+  async setLabel(id: string, patternId: string, label: PatternLabel | null, opts: { rebase?: boolean } = {}): Promise<boolean> {
     if (label !== null && !PATTERN_LABELS.includes(label)) throw Object.assign(new Error("Unknown label."), { statusCode: 400 });
     const { patterns } = await this.patterns(id, { look: false });
     const p = patterns.find((x) => x.id === patternId);
     if (!p) return false;
     const store = await this.load();
     store.labels = store.labels.filter((l) => !(l.source === id && (l.id === p.id || (l.level === p.level && (l.cat ?? "") === (p.cat ?? "") && templateMatches(l.template, p.template)))));
-    if (label) store.labels.push({ source: id, id: p.id, template: p.template, level: p.level, ...(p.cat ? { cat: p.cat } : {}), label, at: (this.deps.now ?? Date.now)() });
+    if (label) store.labels.push({ source: id, id: p.id, template: p.template, level: p.level, ...(p.cat ? { cat: p.cat } : {}), label, at: (this.deps.now ?? Date.now)(), ...baselineOf(p, label, opts.rebase) });
     store.labels = store.labels.slice(-2000);
     await this.save();
     return true;
@@ -624,6 +635,12 @@ export class LogReader {
   }
 }
 
+/** The baseline saved with "Keep ignoring" (none for other labels or when the lines have no times). */
+function baselineOf(p: LogPattern, label: PatternLabel, rebase?: boolean): { baseline?: number } {
+  const rate = rebase && label === "ignore" ? recentPerHour(p) : undefined;
+  return rate === undefined ? {} : { baseline: rate };
+}
+
 const SYSTEM_HE = "אתה עוזר למפתח להבין יומנים (לוגים). ענה בעברית, קצר וברור: מה זה אומר, הסיבה הסבירה, מה לבדוק או לתקן, והאם זה בטוח להתעלם. אל תמציא פרטים שלא בשורות.";
 const SYSTEM_EN = "You help a developer understand logs. Answer in English, short and clear: what it means, the likely cause, what to check or fix, and whether it is safe to ignore. Do not invent details that are not in the lines.";
 
@@ -657,7 +674,7 @@ export function explainPrompt(sourceName: string, p: LogPattern, lines: readonly
  * @param he - Answer in Hebrew.
  */
 export function summaryPrompt(list: ReadonlyArray<LogPattern & { sourceName: string }>, he: boolean): { system: string; user: string } {
-  const rows = list.map((p) => `- [${p.sourceName}] ×${p.count}${p.rising ? " (rising)" : ""}${p.label ? ` (marked ${p.label})` : ""}: ${clip(p.sample, 300)}`);
+  const rows = list.map((p) => `- [${p.sourceName}] ×${p.count}${p.rising ? " (rising)" : ""}${p.surging ? ` (ignored, but surging x${p.surgeRatio ?? SURGE_FACTOR})` : p.label ? ` (marked ${p.label})` : ""}: ${clip(p.sample, 300)}`);
   const ask = he ? "סכם את השגיאות האלה מהשעה האחרונה: מה החשוב ביותר, מה קשור למה, ומה לעשות קודם. עד 8 שורות." : "Summarize these errors from the last hour: what matters most, what is related, and what to do first. At most 8 lines.";
   return { system: he ? SYSTEM_HE : SYSTEM_EN, user: `${ask}\n\n${clip(rows.join("\n"), 8000)}` };
 }

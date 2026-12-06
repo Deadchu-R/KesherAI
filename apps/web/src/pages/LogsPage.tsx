@@ -3,7 +3,7 @@ import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { RichText } from "../RichText";
-import { ago, fileRefs, LEVELS, linkedSource, loadSavedFilters, logQuery, MERGE_MAX, mergedQuery, matchesIncludeExclude, patternFromLine, RANGES, saveSavedFilters, sizeText, trendPath, type LogFilters, type LogLevel, type LogRange, type SavedFilter } from "../logs-view";
+import { ago, fileRefs, LEVELS, linkedSource, loadSavedFilters, logQuery, MERGE_MAX, mergedQuery, matchesIncludeExclude, patternFromLine, RANGES, saveSavedFilters, sizeText, surgeText, surgingFirst, trendPath, type LogFilters, type LogLevel, type LogRange, type SavedFilter } from "../logs-view";
 import type { ModelInfo, ModelListing } from "../api";
 import { UsageLogView } from "./UsageLogView";
 import "./logs-page.css";
@@ -17,7 +17,7 @@ interface Hit { entry: Entry; before: Entry[]; after: Entry[] }
 interface SearchResult { hits: Hit[]; matched: number; truncated: boolean; total: number; readTruncated: boolean; cats: string[] }
 type Label = "bug" | "known" | "ignore";
 interface MergedResult { lines: Array<{ source: string; entry: Entry }>; matched: number; truncated: boolean; readTruncated: boolean }
-interface Pattern { id: string; template: string; level: LogLevel; cat?: string; count: number; first?: number; last?: number; trend: number[]; rising: boolean; sample: string; label?: Label; isNew?: boolean; surging?: boolean }
+interface Pattern { id: string; template: string; level: LogLevel; cat?: string; count: number; first?: number; last?: number; trend: number[]; rising: boolean; sample: string; label?: Label; isNew?: boolean; surging?: boolean; surgeRatio?: number }
 interface Explained { text: string; model: string | null; hidden: number }
 
 const GROUPS: Array<[Source["group"], string, string]> = [
@@ -70,13 +70,41 @@ function EntryLine({ e, dim, tag, onInclude, onExclude }: { e: Entry; dim?: bool
 }
 
 /** A pattern's small trend (bars over the time read). */
-function Trend({ trend, rising }: { trend: number[]; rising: boolean }) {
+function Trend({ trend, rising, surge }: { trend: number[]; rising: boolean; surge?: boolean }) {
   const d = trendPath(trend);
   if (!d) return null;
+  // A surge is judged on the last three slices: shade them so the jump reads at a glance.
+  const tailX = trend.length ? +((72 * (trend.length - 3)) / trend.length).toFixed(2) : 72;
   return (
-    <svg className={`log-trend${rising ? " rising" : ""}`} width="72" height="18" viewBox="0 0 72 18" role="img" aria-label={rising ? L("במגמת עלייה", "Rising") : L("מגמה", "Trend")}>
+    <svg className={`log-trend${rising || surge ? " rising" : ""}`} width="72" height="18" viewBox="0 0 72 18" role="img" aria-label={surge ? L("זינוק בשלושת הפלחים האחרונים", "A jump in the last three slices") : rising ? L("במגמת עלייה", "Rising") : L("מגמה", "Trend")}>
+      {surge && <rect className="log-trend-tail" x={tailX} y="0" width={72 - tailX} height="18" />}
       <path d={d} />
     </svg>
+  );
+}
+
+/**
+ * The "Ignored, but surging" row of a pattern the user ignored that came back (brief 06, board LogsIgnoredSurging):
+ * the pill (arrow icon + words, so it never relies on colour), "x3.4 vs before", and its three actions. On a phone
+ * the actions sit behind a visible "More" button.
+ */
+function SurgeRow({ p, lines, onKeep, onLines, onStop }: { p: Pattern; lines: boolean; onKeep: () => void; onLines: () => void; onStop: () => void }) {
+  const [more, setMore] = useState(false);
+  const ratio = surgeText(p.surgeRatio, getLocale() === "he");
+  return (
+    <div className={`log-surge${more ? " open" : ""}`}>
+      <span className="pill log-surge-pill" title={L("סומן להתעלם, אבל קצבו עלה פי 3 ומעלה", "Marked ignore, but its rate is 3× or more above usual")}>
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 10V2M2.5 5.5 6 2l3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        {L("הוזנח, אבל מזנק", "Ignored, but surging")}
+      </span>
+      {ratio && <span className="log-surge-ratio">{ratio}</span>}
+      <button type="button" className="chip-text log-surge-more" aria-expanded={more} onClick={() => setMore((x) => !x)}>{L("עוד", "More")}</button>
+      <span className="log-surge-actions">
+        <button type="button" className="chip-text" onClick={onKeep} title={L("הקצב של עכשיו נהיה הבסיס; יחזור רק בזינוק נוסף פי 3", "Today's rate becomes the baseline; it comes back only at another 3× jump")}>{L("המשך להתעלם", "Keep ignoring")}</button>
+        <button type="button" className="chip-text" aria-expanded={lines} onClick={onLines}>{lines ? L("הסתר שורות", "Hide lines") : L("הצג שורות", "Show lines")}</button>
+        <button type="button" className="chip-text" onClick={onStop}>{L("הפסק להתעלם", "Stop ignoring")}</button>
+      </span>
+    </div>
   );
 }
 
@@ -177,7 +205,7 @@ export function LogsPage() {
   const shown = useMemo(() => {
     const list = patterns?.patterns ?? [];
     const q = f.q.trim().toLowerCase();
-    return list.filter((p) => (showIgnored || p.label !== "ignore" || p.surging) && (!f.cat || p.cat === f.cat) && (!q || p.template.toLowerCase().includes(q) || p.sample.toLowerCase().includes(q)));
+    return surgingFirst(list).filter((p) => (showIgnored || p.label !== "ignore" || p.surging) && (!f.cat || p.cat === f.cat) && (!q || p.template.toLowerCase().includes(q) || p.sample.toLowerCase().includes(q)));
   }, [patterns, showIgnored, f.q, f.cat]);
   const ignored = (patterns?.patterns ?? []).filter((p) => p.label === "ignore" && !p.surging).length;
   const cats = useMemo(() => [...new Set([...(found?.cats ?? []), ...(patterns?.patterns ?? []).map((p) => p.cat).filter((c): c is string => !!c)])].sort(), [found, patterns]);
@@ -194,8 +222,10 @@ export function LogsPage() {
       },
     );
   };
-  const setLabel = (p: Pattern, label: Label | null) =>
-    void api(`/api/logs/patterns/${p.id}/label`, { method: "PUT", body: { source, label } }).then(() => setPatterns((x) => x && { ...x, patterns: x.patterns.map((y) => (y.id === p.id ? { ...y, ...(label ? { label } : { label: undefined }) } : y)) }), (e: Error) => toast(e.message));
+  /** Sets or clears a label; any label change (or "Keep ignoring", `rebase`) ends the surge flag on this row. */
+  const setLabel = (p: Pattern, label: Label | null, rebase = false) =>
+    void api(`/api/logs/patterns/${p.id}/label`, { method: "PUT", body: { source, label, ...(rebase ? { rebase: true } : {}) } }).then(() => setPatterns((x) => x && { ...x, patterns: x.patterns.map((y) => (y.id === p.id ? { ...y, ...(label ? { label } : { label: undefined }), surging: undefined, surgeRatio: undefined } : y)) }), (e: Error) => toast(e.message));
+  const surgingCount = (patterns?.patterns ?? []).filter((p) => p.surging).length;
   const explain = (p: Pattern) => {
     setExplained((x) => ({ ...x, [p.id]: "loading" }));
     void api<Explained>("/api/logs/explain", { method: "POST", body: { kind: "pattern", source, patternId: p.id, lang: getLocale(), ...(model ? { modelId: model } : {}) } }).then(
@@ -386,6 +416,7 @@ export function LogsPage() {
                   <>
                     {" · "}
                     <button type="button" className="link-btn" onClick={() => setShowIgnored((x) => !x)}>{showIgnored ? L(`הסתר ${ignored} שסומנו להתעלם`, `Hide ${ignored} ignored`) : L(`הצג ${ignored} שסומנו להתעלם`, `Show ${ignored} ignored`)}</button>
+                    {!surgingCount && L(" · אף אחד מהם לא מזנק", " · none of them is surging")}
                   </>
                 )}
               </p>
@@ -399,13 +430,13 @@ export function LogsPage() {
                       <div className="row log-pattern-head">
                         <span className={`log-count lvl-${p.level}`} dir="ltr">×{p.count}</span>
                         {p.isNew && <span className="pill log-new">{L("חדש", "New")}</span>}
-                        {p.surging && <span className="pill log-rising" title={L("סומן להתעלם, אבל קצבו עלה פי 3 ומעלה", "Marked ignore, but its rate is 3× or more above usual")}>{L("⚠ התעלמת, אבל זה זינק", "⚠ Ignored, but surging")}</span>}
-                        {p.rising && <span className="pill log-rising">{L("↗ עולה", "↗ Rising")}</span>}
+                        {p.rising && !p.surging && <span className="pill log-rising">{L("↗ עולה", "↗ Rising")}</span>}
                         {p.cat && <span className="muted small" dir="ltr">{p.cat}</span>}
                         <span className="grow" />
-                        <Trend trend={p.trend} rising={p.rising} />
+                        <Trend trend={p.trend} rising={p.rising} surge={p.surging} />
                       </div>
                       <code className="log-template" dir="ltr">{p.template}</code>
+                      {p.surging && <SurgeRow p={p} lines={!!lines} onKeep={() => setLabel(p, "ignore", true)} onLines={() => showLines(p)} onStop={() => setLabel(p, null)} />}
                       <div className="muted small" dir="auto">{p.first ? L(`ראשונה ${ago(p.first, true)} · אחרונה ${ago(p.last, true)}`, `First ${ago(p.first, false)} · last ${ago(p.last, false)}`) : ""}{p.last ? <span className="log-when" dir="ltr"> ({timeText(p.last)})</span> : null}</div>
                       <div className="row log-actions">
                         <button type="button" className="chip-text" aria-expanded={!!lines} onClick={() => showLines(p)}>{lines ? L("הסתר שורות", "Hide lines") : L("השורות", "Lines")}</button>
