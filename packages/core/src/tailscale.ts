@@ -29,8 +29,35 @@ const CANDIDATES = process.platform === "win32" ? ["C:\\Program Files\\Tailscale
 
 /** Runs the Tailscale command line. */
 export class Tailscale {
-  /** @param run - For tests: runs the CLI with arguments and returns stdout (throws with stderr on failure). */
-  constructor(private readonly run: (args: string[]) => Promise<string> = defaultRun) {}
+  /** The CLI, with `status --json` answered from a short memory (see the constructor). */
+  private readonly run: (args: string[]) => Promise<string>;
+
+  /**
+   * @param runCli - For tests: runs the CLI with arguments and returns stdout (throws with stderr on failure).
+   * @param readTtlMs - How long a `status --json` answer is kept (ms): the pages and the phones' direct-path look
+   *   asked often, a program start each (Roee, 06.12). Any other command (a change) makes the next look fresh.
+   *   Failures are never kept.
+   * @param now - The clock (tests pass a fake).
+   */
+  constructor(runCli: (args: string[]) => Promise<string> = defaultRun, readTtlMs = 60_000, now: () => number = Date.now) {
+    const kept = new Map<string, { out: string; until: number }>();
+    this.run = async (args) => {
+      const key = args.join(" ");
+      // `serve status --json` is not kept: the Funnel check (is KesherAI open to the internet) must always be fresh.
+      if (key !== "status --json") {
+        try {
+          return await runCli(args);
+        } finally {
+          kept.clear();
+        }
+      }
+      const hit = kept.get(key);
+      if (hit && now() < hit.until) return hit.out;
+      const out = await runCli(args);
+      kept.set(key, { out, until: now() + readTtlMs });
+      return out;
+    };
+  }
 
   /**
    * @param port - KesherAI's port.

@@ -8,6 +8,7 @@
  */
 import { execFile } from "node:child_process";
 import { FULLSCREEN_PLATFORMS, fullscreenPlatformOf, readLinuxFullscreen, readMacFullscreen, type FullscreenPlatform } from "./fullscreen-posix.js";
+import { ttlCached } from "./ttl-cache.js";
 
 /** What a program in the per-program list does: always counts as heavy ("light"), or never does ("ignore"). */
 export type ProgramRule = "light" | "ignore";
@@ -452,10 +453,14 @@ export function readFullscreen(off: readonly FullscreenPlatform[] = []): Promise
   if (!platform || off.includes(platform)) return Promise.resolve(undefined);
   if (platform === "macos") return readMacFullscreen();
   if (platform === "linux") return readLinuxFullscreen();
-  return new Promise((ok) =>
-    execFile("powershell", ["-NoProfile", "-NonInteractive", "-Command", FULLSCREEN_PS], { windowsHide: true, timeout: 15_000 }, (_e, out) => ok(String(out ?? "").trim() || undefined)),
-  );
+  return readFullscreenKept();
 }
+
+/** The foreground look is kept 30 s (the light profile looks every 10 s, and each look compiled a helper in PowerShell). */
+const readFullscreenKept = ttlCached(
+  () => new Promise<string | undefined>((ok) => execFile("powershell", ["-NoProfile", "-NonInteractive", "-Command", FULLSCREEN_PS], { windowsHide: true, timeout: 15_000 }, (_e, out) => ok(String(out ?? "").trim() || undefined))),
+  30_000,
+);
 
 /**
  * Per-process graphics use from `Get-Counter` output lines of the form `pid_<pid>_...<TAB>value` (for the GPU Process

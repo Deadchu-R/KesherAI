@@ -585,7 +585,7 @@ export const KesherConfigSchema = z.object({
       enabled: z.boolean().default(true),
       maxGenerating: z.number().int().min(1).max(4).default(2),
       ramBudgetMb: z.number().int().min(0).max(262_144).default(0),
-      idleWatchdog: z.number().int().min(0).max(1440).default(1),
+      idleWatchdog: z.number().int().min(0).max(1440).default(10),
       idleChat: z.number().int().min(0).max(1440).default(10),
       /** Undefined = automatic: on for a two-CCD X3D chip (9950X3D, 9900X3D, 7950X3D, 7900X3D), so games keep the cache cores. */
       pinCcd: z.boolean().optional(),

@@ -23,6 +23,18 @@ export const CPU_ROLES = ["gate", "chat", "watchdog", "translator", "embeddings"
 /** One of {@link CPU_ROLES}. */
 export type CpuRole = (typeof CPU_ROLES)[number];
 
+/** The shortest idle time (minutes) before a CPU model is unloaded: shorter ones made llama-server start again and again. */
+export const MIN_IDLE_MINUTES = 10;
+
+/**
+ * An idle setting with the floor applied: 0 stays 0 (never unload), anything else is at least {@link MIN_IDLE_MINUTES}.
+ *
+ * @param minutes - The setting (older configs still hold 1).
+ */
+export function idleWithFloor(minutes: number): number {
+  return minutes > 0 ? Math.max(MIN_IDLE_MINUTES, minutes) : 0;
+}
+
 /** Roles the user waits on; all others are background work and wait while a game runs. */
 const INTERACTIVE = new Set<CpuRole>(["gate", "chat"]);
 

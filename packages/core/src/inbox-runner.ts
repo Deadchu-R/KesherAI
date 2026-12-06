@@ -39,6 +39,7 @@ import { dailySummary, LINE_TARGET, localDay, LOOP_TICK_MS, loopState, standingD
 import type { TaskBoard } from "./task-board.js";
 import { pairReader, type BlobRead, type BlobReader } from "./git-blobs.js";
 import { capTasks, isClosedStatus, parseResultFile, rememberClosed } from "./inbox-closed.js";
+import { CommitBatcher } from "./commit-batch.js";
 import { idDay, nextTaskId, raiseSeq, type IdSeq } from "./inbox-ids.js";
 import { agentPrompt, boardSizeFor, branchFor, checkParts, INBOX_DEFAULTS, parseTaskFile, priorityOf, pushRef, resultFileText, routeTask, slugOf, taskFileText, taskSize, validBranchName, validTaskId } from "./task-inbox.js";
 
@@ -200,6 +201,11 @@ export interface TaskInboxDeps {
   burstMs?: number;
   /** The least time between two such pushes (default 15 minutes). */
   burstGapMs?: number;
+  /**
+   * How long writes to the inbox branch wait for others, so one commit, one pull and one push carry them all
+   * (default 0: only writes of the same moment go together).
+   */
+  commitBatchMs?: number;
 }
 
 /** The commit author for everything the inbox commits (never the user's own name or email). */
@@ -626,9 +632,12 @@ export class TaskInbox {
   /** @param d - What it needs from KesherAI. */
   /** One digest push per burst of new tasks (a research report adds several at once). */
   private readonly burst: NotifyBurst;
+  /** Writes to the inbox branch, joined into few commits (commit-batch.ts). */
+  private readonly commits: CommitBatcher;
 
   /** @param d - What the inbox needs from KesherAI. */
   constructor(private readonly d: TaskInboxDeps) {
+    this.commits = new CommitBatcher((files, message) => this.commitNow(files, message), d.commitBatchMs ?? 0);
     this.burst = new NotifyBurst((n) => d.notify(n.title, n.body, { path: n.path, ...(n.phone ? { phone: true } : {}) }), d.burstMs ?? 0, d.burstGapMs ?? 15 * 60_000, () => this.now());
   }
 
@@ -2262,6 +2271,22 @@ export class TaskInbox {
    * pushes that one branch. One writer per file (Claude writes tasks/, KesherAI results/), so a rebase never conflicts.
    */
   private async commitToInbox(files: Array<[string, string]>, message: string): Promise<void> {
+    // Checked per write, so a bad file fails its own caller and not the batch it would have joined.
+    for (const [path, text] of files) {
+      if (!/^(tasks|results)\/[a-z0-9-]+\.md$/.test(path)) throw new Error("Bad inbox path.");
+      const reasons = scanDiff(text.split("\n").map((l) => `+${l}`).join("\n"), this.d.me);
+      if (reasons.length) throw new Error(`The file would show ${reasons.map((r) => r.kind).join(", ")}; not written.`);
+    }
+    await this.commits.add(files, message);
+  }
+
+  /** Commits the writes that still wait for others (the app is closing). */
+  flushCommits(): Promise<void> {
+    return this.commits.flush();
+  }
+
+  /** The commit for one batch of writes (see {@link commitToInbox}); files that already read the same are not touched. */
+  private async commitNow(allFiles: Array<[string, string]>, message: string): Promise<void> {
     const repo = this.repo();
     const br = this.branch();
     const wt = worktreeFolder(repo, "inbox");
@@ -2274,16 +2299,19 @@ export class TaskInbox {
       const made = local ? await this.d.git(repo, ["worktree", "add", wt, br]) : remote ? await this.d.git(repo, ["worktree", "add", "-b", br, wt, `refs/remotes/origin/${br}`]) : await this.d.git(repo, ["worktree", "add", "--orphan", "-b", br, wt]);
       if (made.code !== 0) throw new Error(made.out.slice(0, 300));
     }
+    // A file that already reads the same needs no commit: if none differs, no pull, commit, push or credential lookup.
+    const files: Array<[string, string]> = [];
+    for (const [path, text] of allFiles) {
+      if ((await readFile(join(wt, path), "utf8").catch(() => undefined)) !== text) files.push([path, text]);
+    }
+    if (!files.length) return;
     if (remote) await this.d.git(wt, ["-c", "rebase.autoStash=true", ...AUTHOR, "pull", "--quiet", "--rebase", "origin", br], 60_000);
     for (const [path, text] of files) {
-      if (!/^(tasks|results)\/[a-z0-9-]+\.md$/.test(path)) throw new Error("Bad inbox path.");
-      const reasons = scanDiff(text.split("\n").map((l) => `+${l}`).join("\n"), this.d.me);
-      if (reasons.length) throw new Error(`The file would show ${reasons.map((r) => r.kind).join(", ")}; not written.`);
       await mkdir(dirname(join(wt, path)), { recursive: true });
       await writeFile(join(wt, path), text);
     }
     // One `git add` for all the files (it was one process per file).
-    if (files.length) await this.d.git(wt, ["add", "--", ...files.map(([path]) => path)]);
+    await this.d.git(wt, ["add", "--", ...files.map(([path]) => path)]);
     const c = await this.d.git(wt, [...AUTHOR, "commit", "--quiet", "--no-verify", "-m", message]);
     if (c.code !== 0 && !/nothing to commit|no changes added/i.test(c.out)) throw new Error(c.out.slice(0, 300));
     await pushRef(this.d.git, wt, br, br);

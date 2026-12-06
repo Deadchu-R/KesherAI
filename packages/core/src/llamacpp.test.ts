@@ -207,3 +207,40 @@ test("the slot's context is read from old and new llama-server logs, and from it
   assert.equal(LlamaEngine.slotFromArgs(["-c", "0"]), undefined, "0 is the model's own size, unknown here");
   assert.equal(LlamaEngine.slotFromArgs([]), undefined);
 });
+
+/** An engine whose real start is replaced by a counter (no llama-server needed). */
+function countingEngine(args: string[] = []) {
+  const e = new LlamaEngine({ dir: "", port: 1, args });
+  const priv = e as unknown as { loadNow: (m: string) => Promise<void>; proc?: { exitCode: number | null; kill: () => boolean; once: (ev: string, f: () => void) => void }; modelPath?: string; running: number; starts: number; max: number };
+  priv.starts = 0;
+  priv.running = 0;
+  priv.max = 0;
+  priv.loadNow = async (m: string) => {
+    priv.starts++;
+    priv.running++;
+    priv.max = Math.max(priv.max, priv.running);
+    await new Promise((r) => setTimeout(r, 20));
+    priv.running--;
+    priv.proc = { exitCode: null, kill: () => true, once: (_ev: string, f: () => void) => void f() };
+    priv.modelPath = m;
+  };
+  return { e, priv };
+}
+
+test("load: the same model and settings reuse the running server and join a load in progress", async () => {
+  const { e, priv } = countingEngine();
+  await Promise.all([e.load("/m/a.gguf"), e.load("/m/a.gguf")]);
+  assert.equal(priv.starts, 1, "two callers at once start one server");
+  await e.load("/m/a.gguf");
+  assert.equal(priv.starts, 1, "a running server for the same model is kept");
+});
+
+test("load: another model waits for the first (never two starting at once) and a stop makes the next load start again", async () => {
+  const { e, priv } = countingEngine();
+  await Promise.all([e.load("/m/a.gguf"), e.load("/m/b.gguf")]);
+  assert.equal(priv.starts, 2);
+  assert.equal(priv.max, 1, "the second start began only after the first ended");
+  await e.stop("test");
+  await e.load("/m/b.gguf");
+  assert.equal(priv.starts, 3);
+});

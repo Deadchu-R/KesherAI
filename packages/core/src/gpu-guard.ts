@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { cpus, freemem, setPriority, constants, totalmem } from "node:os";
 import { readdir, readFile } from "node:fs/promises";
 import { heavyGate } from "./heavy-gate.js";
+import { ttlCached } from "./ttl-cache.js";
 import { cpuTempLimits, type CpuTempLimits } from "./cpu-temp-limits.js";
 
 /**
@@ -104,6 +105,20 @@ export interface SystemReading {
   cpuTemp?: number;
 }
 
+/** Windows' thermal zone reading (a PowerShell start), kept 2 minutes: a temperature does not need a new program every few seconds. */
+const winThermalZone = ttlCached(
+  () =>
+    new Promise<string>((resolve) =>
+      execFile(
+        "powershell.exe",
+        ["-NoProfile", "-NonInteractive", "-Command", "(Get-CimInstance Win32_PerfFormattedData_Counters_ThermalZoneInformation -ErrorAction SilentlyContinue | Measure-Object -Property HighPrecisionTemperature -Maximum).Maximum"],
+        { timeout: 8000, windowsHide: true },
+        (err, o) => resolve(err ? "" : o),
+      ),
+    ),
+  120_000,
+);
+
 /** Reads the processor's temperature; replaceable in tests. */
 export type CpuTempReader = (() => Promise<number | undefined>) & {
   /** True while a reading costs next to nothing (a plain local HTTP request), so the guard may ask at its own rate. */
@@ -117,14 +132,7 @@ export type CpuTempReader = (() => Promise<number | undefined>) & {
  */
 export const realCpuTemp: CpuTempReader = async () => {
   if (process.platform === "win32") {
-    const out = await new Promise<string>((resolve) =>
-      execFile(
-        "powershell.exe",
-        ["-NoProfile", "-NonInteractive", "-Command", "(Get-CimInstance Win32_PerfFormattedData_Counters_ThermalZoneInformation -ErrorAction SilentlyContinue | Measure-Object -Property HighPrecisionTemperature -Maximum).Maximum"],
-        { timeout: 8000, windowsHide: true },
-        (err, o) => resolve(err ? "" : o),
-      ),
-    );
+    const out = await winThermalZone();
     const tenthsK = Number(out.trim());
     if (!Number.isFinite(tenthsK) || tenthsK <= 0) return undefined;
     const c = tenthsK / 10 - 273.15;

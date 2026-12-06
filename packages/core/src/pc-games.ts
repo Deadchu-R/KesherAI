@@ -8,6 +8,7 @@ import { existsSync } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { driveOf } from "./storage.js";
+import { HOUR_MS, ttlCached } from "./ttl-cache.js";
 
 /** A game or Store app. */
 export interface FoundApp {
@@ -128,12 +129,30 @@ async function folderBytes(dir: string): Promise<number> {
 const ps = (command: string, timeoutMs = 30_000) =>
   new Promise<string>((done) => execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", command], { windowsHide: true, timeout: timeoutMs, maxBuffer: 16 * 1024 * 1024 }, (_e, out) => done(String(out ?? ""))));
 
+/** Where Steam is: it does not move, so it is read once (an empty answer, Steam not installed, is asked again after an hour). */
+const steamPathOnce = ttlCached(
+  async () => (await ps("(Get-ItemProperty 'HKCU:\\Software\\Valve\\Steam' -ErrorAction SilentlyContinue).SteamPath", 10_000)).trim().replace(/\//g, "\\"),
+  (path) => (path ? 7 * 24 * HOUR_MS : HOUR_MS),
+);
+
+/** The Store apps list: slow (about 40 s on some PCs) and it changes only when something is installed, so 6 hours. */
+const storeAppsRaw = ttlCached(
+  () => ps("Get-AppxPackage | Where-Object { -not $_.IsFramework -and -not $_.NonRemovable -and $_.SignatureKind -eq 'Store' } | Select-Object Name,InstallLocation | ConvertTo-Json -Compress", 40_000),
+  (raw) => (raw.trim() ? 6 * HOUR_MS : HOUR_MS),
+);
+
+/** Forgets the kept Steam path and Store apps list, so the next scan reads them again (the user pressed Refresh). */
+export function forgetGameScanCache(): void {
+  steamPathOnce.clear();
+  storeAppsRaw.clear();
+}
+
 /** Games and Store apps on this Windows computer (an empty list elsewhere). */
 export async function findGamesAndStoreApps(): Promise<FoundApp[]> {
   if (process.platform !== "win32") return [];
   const out: FoundApp[] = [];
   // Steam: where it is, then every library's manifests.
-  const steamPath = (await ps("(Get-ItemProperty 'HKCU:\\Software\\Valve\\Steam' -ErrorAction SilentlyContinue).SteamPath", 10_000)).trim().replace(/\//g, "\\");
+  const steamPath = await steamPathOnce();
   if (steamPath) {
     const vdf = await readFile(join(steamPath, "steamapps", "libraryfolders.vdf"), "utf8").catch(() => "");
     const libs = [...new Set([steamPath, ...steamLibraries(vdf)].map((p) => p.replace(/\//g, "\\")))];
@@ -152,7 +171,7 @@ export async function findGamesAndStoreApps(): Promise<FoundApp[]> {
     if (g) out.push(g);
   }
   // Microsoft Store and Xbox: apps from the Store that the person can remove (not frameworks or system parts).
-  const raw = await ps("Get-AppxPackage | Where-Object { -not $_.IsFramework -and -not $_.NonRemovable -and $_.SignatureKind -eq 'Store' } | Select-Object Name,InstallLocation | ConvertTo-Json -Compress", 40_000);
+  const raw = await storeAppsRaw();
   let rows: Array<{ Name?: string; InstallLocation?: string }> = [];
   try {
     const j = JSON.parse(raw || "[]") as unknown;

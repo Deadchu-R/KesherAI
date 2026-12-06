@@ -16,7 +16,7 @@ import { constants as osConstants, cpus, platform, setPriority, totalmem } from 
 import { join } from "node:path";
 import { promisify } from "node:util";
 import type { KesherConfig } from "../config.js";
-import { CpuPool, CPU_ROLES, type CpuRole, type PoolEngine, type PoolSettings, type RoleSpec } from "../cpu-pool.js";
+import { CpuPool, CPU_ROLES, idleWithFloor, type CpuRole, type PoolEngine, type PoolSettings, type RoleSpec } from "../cpu-pool.js";
 import { pinRange } from "../cpu-safety.js";
 import type { GameWatch } from "../game-watch.js";
 import { LlamaEngine, freePort } from "../llamacpp.js";
@@ -366,7 +366,8 @@ export async function buildCpuModels(p: {
     maxGenerating: cfg().maxGenerating,
     ramBudgetMb: cfg().ramBudgetMb || Math.round(totalmem() / 1024 ** 2 / 4),
     // The gate stays loaded while it is on (Roee: "always on"); the full game mode still unloads it.
-    idleMinutes: { gate: p.config.gate.on ? 0 : 1, chat: p.config.gate.on && gateOnChat ? 0 : cfg().idleChat, watchdog: cfg().idleWatchdog, translator: p.config.guard.idleTranslator ?? 5, embeddings: p.config.guard.idleEmbeddings ?? 5 },
+    // Never under 10 minutes (idleWithFloor): a 1-minute idle reloaded the model for every check (0 = never unload).
+    idleMinutes: { gate: p.config.gate.on ? 0 : idleWithFloor(10), chat: p.config.gate.on && gateOnChat ? 0 : idleWithFloor(cfg().idleChat), watchdog: idleWithFloor(cfg().idleWatchdog), translator: idleWithFloor(p.config.guard.idleTranslator ?? 5), embeddings: idleWithFloor(p.config.guard.idleEmbeddings ?? 5) },
   });
   // Pinned to the plain CCD: the budget is that CCD's cores (the game keeps the cache CCD).
   const cores = () => (cpuRange() ? Math.floor(physical / 2) + 1 : physical);

@@ -108,3 +108,23 @@ test("mode tailscale: serve (tailnet only) unless Funnel was explicitly allowed"
   await tunnel.start(7420);
   assert.ok(calls.includes("funnel --bg --https=443 http://127.0.0.1:7420"), "Funnel only when allowed");
 });
+
+test("status --json is kept for the TTL (one program start), a change makes the next look fresh, Funnel looks are never kept", async () => {
+  const calls: string[] = [];
+  let t = 0;
+  const ts = new Tailscale(async (args) => {
+    calls.push(args.join(" "));
+    return args[0] === "status" ? JSON.stringify({ BackendState: "Running", Self: { DNSName: "pc.ts.net.", TailscaleIPs: ["100.101.1.2"] } }) : "{}";
+  }, 60_000, () => t);
+  await ts.self();
+  await ts.self();
+  assert.equal(calls.filter((c) => c === "status --json").length, 1);
+  t = 60_000;
+  await ts.self();
+  assert.equal(calls.filter((c) => c === "status --json").length, 2, "after the TTL");
+  await ts.funnelActive();
+  await ts.funnelActive();
+  assert.equal(calls.filter((c) => c === "serve status --json").length, 2);
+  await ts.disable(7420);
+  assert.equal(calls.filter((c) => c === "status --json").length, 3, "the change cleared the kept answer, so its own look asked again");
+});

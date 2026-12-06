@@ -1490,6 +1490,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   app.addHook("onClose", async () => claudeUsage.stop());
   app.addHook("onClose", async () => services.cpuModels?.stop());
   app.addHook("onClose", async () => dispatchEngine.stop());
+  app.addHook("onClose", async () => taskInbox.flushCommits().catch(() => undefined));
   app.addHook("onClose", async () => services.autonomy?.stop());
   app.addHook("onClose", async () => services.leadMorning?.stop());
   await claudeUsageRoutes(app, claudeUsage);

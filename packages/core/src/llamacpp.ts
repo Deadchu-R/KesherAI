@@ -916,6 +916,46 @@ export class LlamaEngine {
    */
   async load(modelPath: string, timeoutMs?: number): Promise<void> {
     this.opts.onLoad?.(modelPath);
+    // Same model and settings: a load already under way is joined, a running server is kept (no unload/reload churn);
+    // a different one waits for the first, so two servers never start at once (the old one is stopped by startOnce).
+    const key = `${modelPath}\0${JSON.stringify(this.argsFor(modelPath))}`;
+    const prev = this.loading;
+    if (prev?.key === key) return prev.done;
+    const done = (async () => {
+      if (prev) await prev.done.catch(() => undefined);
+      if (this.proc && this.proc.exitCode === null && this.modelPath === modelPath && this.loadedKey === key) {
+        LlamaEngine.perf(`llama-server reuse model=${basename(modelPath)} port=${this.opts.port}`);
+        return;
+      }
+      await this.loadNow(modelPath, timeoutMs);
+      this.loadedKey = key;
+    })();
+    const entry = { key, done };
+    this.loading = entry;
+    try {
+      await done;
+    } finally {
+      if (this.loading === entry) this.loading = undefined;
+    }
+  }
+
+  /** The load in progress (see {@link load}). */
+  private loading?: { key: string; done: Promise<void> };
+  /** The model and settings of the server that runs now. */
+  private loadedKey?: string;
+  /** How many servers this app started (the `[perf]` line shows it, so a restart loop is visible). */
+  private static starts = 0;
+
+  /**
+   * Writes one `[perf]` line to main.log (a counter for engine starts).
+   *
+   * @param line - The text after the tag.
+   */
+  static perf(line: string): void {
+    console.info(`[perf] ${line}`);
+  }
+
+  private async loadNow(modelPath: string, timeoutMs?: number): Promise<void> {
     timeoutMs ??= LlamaEngine.loadTimeout((await stat(modelPath).catch(() => undefined))?.size ?? 0);
     const binary = this.opts.binaryPath;
     const userArgs = this.argsFor(modelPath);
@@ -1056,6 +1096,7 @@ export class LlamaEngine {
     if (fast.features.length) this.log.push(`KesherAI: speed features on: ${fast.features.join(", ")}.`);
     const plain = args;
     args = [...args, ...fast.args];
+    LlamaEngine.perf(`llama-server start reason=${this.loadedFor?.kind ?? "unspecified"}${speed ? "" : " (retry without speed features)"} model=${alias} port=${this.opts.port} n=${++LlamaEngine.starts}`);
     const proc = spawn(binary, ["-m", modelPath, "--host", "127.0.0.1", "--port", String(this.opts.port), "--alias", alias, ...args], {
       stdio: ["ignore", "pipe", "pipe"],
       windowsHide: true,
@@ -1143,6 +1184,7 @@ export class LlamaEngine {
     this.proc = undefined;
     this.modelPath = undefined;
     this.loadedFor = undefined;
+    this.loadedKey = undefined;
     if (!proc || proc.exitCode !== null) return;
     proc.kill();
     await new Promise((r) => {

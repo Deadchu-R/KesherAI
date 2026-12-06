@@ -43,7 +43,7 @@ test("watchdog model: loads on the CPU for a check, stays for the idle window, t
   assert.deepEqual(s.events, ["load cpu router.gguf", "stop idle"]);
   await s.m.ask("s", "p", sig);
   assert.equal(s.events.length, 3); // loaded again for the next check
-  assert.ok(IDLE_MS <= 60_000);
+  assert.ok(IDLE_MS >= 10 * 60_000, "checks come every 1-3 minutes: a shorter idle reloads the model for every check");
 });
 
 test("watchdog model: a CPU answer over 20 s moves the next checks to the GPU", async () => {

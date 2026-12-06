@@ -26,7 +26,7 @@ const DISPATCH_CTX = 4096;
 const run = promisify(execFile);
 
 /** Minutes the model stays loaded after its last question. */
-const IDLE_MINUTES = 5;
+const IDLE_MINUTES = 10;
 /** The most tokens one answer may have (the pick and a Hebrew and an English line). */
 const ANSWER_TOKENS = 160;
 

@@ -8,8 +8,11 @@
 
 /** A CPU answer slower than this moves the next checks to the GPU (ms). */
 export const SLOW_MS = 20_000;
-/** The model stays loaded this long after a check (ms), then it is unloaded. */
-export const IDLE_MS = 60_000;
+/**
+ * The model stays loaded this long after a check (ms), then it is unloaded. Checks come every 1-3 minutes while a run
+ * goes, so a shorter time loaded and stopped llama-server again for every check (32 starts in 2 hours, 2026-12-06).
+ */
+export const IDLE_MS = 10 * 60_000;
 
 /** What the watchdog needs from a llama.cpp instance. */
 export interface WatchEngine {

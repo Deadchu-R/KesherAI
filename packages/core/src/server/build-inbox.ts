@@ -34,6 +34,7 @@ import { batchReader } from "../git-blobs.js";
 import { githubTokenEnv } from "../git-credential.js";
 import type { TaskBoard } from "../task-board.js";
 import { readAntigravityQuota } from "../antigravity-quota.js";
+import { ttlCached } from "../ttl-cache.js";
 import { gpuShare } from "../chat-checks/gpu-share.js";
 import { AutonomyLoop } from "../autonomy.js";
 import { INBOX_DEFAULTS } from "../task-inbox.js";
@@ -348,13 +349,16 @@ export function buildTaskInbox(p: { dispatchModel?: TaskInboxDeps["dispatchModel
     geminiDir: join(p.root, "gemini-research"),
     // New-task pushes in one burst (a research report) go out as one digest after 90 s, at most one per 15 minutes.
     burstMs: 90_000,
+    // Writes to the inbox branch within 20 s go out as one commit, pull and push (commit-batch.ts).
+    commitBatchMs: 20_000,
     // The dispatcher's run results (dispatch-runs.ts), next to the queue in the data folder.
     runs: new DispatchRuns(join(p.root, "dispatch-runs.jsonl")),
     // The dispatcher's decision log (D6): each "auto" assignment and reorder, newest 1000 kept.
     dispatchLog: new DispatchLog(join(p.root, "dispatch-log.jsonl")),
     ...(p.dispatchModel ? { dispatchModel: p.dispatchModel } : {}),
     // Antigravity's quota from its own local language server, read-only (antigravity-quota.ts).
-    agQuota: (why) => readAntigravityQuota(why ? { why } : {}),
+    // The plain look is kept 90 s (it lists processes with PowerShell and netstat); a look that asks why is fresh.
+    agQuota: ((kept) => (why) => (why ? readAntigravityQuota({ why }) : kept()))(ttlCached(() => readAntigravityQuota(), 90_000)),
     git,
     // Many files out of git with one process (git-blobs.ts), not two per file.
     blobs: batchReader(() => findGit()),
