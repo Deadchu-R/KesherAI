@@ -13,8 +13,8 @@
     <title>KesherAI</title>
     <!-- No white flash while the app loads: the dark (or light) page colour before any CSS file arrives. -->
     <style>
-      html, body { background: #121213; color: #e8e8ea; }
-      @media (prefers-color-scheme: light) { html, body { background: #fafafa; color: #1d1d1f; } }
+      html:has([data-boot-wait]), body:has([data-boot-wait]) { background: #121213; color: #e8e8ea; }
+      @media (prefers-color-scheme: light) { html:has([data-boot-wait]), body:has([data-boot-wait]) { background: #fafafa; color: #1d1d1f; } }
     </style>
     <!-- A white window for ever becomes a note with Reload (public/boot-guard.js). -->
     <script src="./boot-guard.js"></script>
