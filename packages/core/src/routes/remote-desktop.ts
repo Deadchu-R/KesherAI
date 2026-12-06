@@ -23,7 +23,12 @@ export type LiveMessage =
   | { t: "view"; w?: number; d?: string; active?: boolean; video?: boolean; rtt?: number }
   | { t: "input"; input: RemoteInput; id?: number }
   | { t: "ping"; n: number }
-  | { t: "keyframe" };
+  | { t: "keyframe" }
+  /** "Retry now" on the "No screen found" note: try the capture again without waiting out the pause. */
+  | { t: "retry" };
+
+/** The pause between capture tries while there is nothing to capture (monitors off or none attached). */
+export const CAPTURE_RETRY_MS = 3000;
 
 /**
  * Reads one live message; null for anything that is not a known, well-formed message.
@@ -54,6 +59,7 @@ export function parseLive(raw: string): LiveMessage | null {
   }
   if (o.t === "ping" && typeof o.n === "number" && Number.isFinite(o.n)) return { t: "ping", n: o.n };
   if (o.t === "keyframe") return { t: "keyframe" };
+  if (o.t === "retry") return { t: "retry" };
   if (o.t === "input" && o.input && typeof o.input === "object") {
     const i = o.input as { kind?: unknown; d?: unknown };
     if (typeof i.kind !== "string" || !INPUT_KINDS.includes(i.kind)) return null;
@@ -361,6 +367,8 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
       });
     };
     let captureFailed = false;
+    /** Ends the pause between capture tries at once (set only during that pause). */
+    let retryNow: (() => void) | undefined;
     const meter = new CaptureMeter();
     // Pictures, one at a time (the next only after the last was sent and the phone's link has room).
     void (async () => {
@@ -383,10 +391,17 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
           }
         } catch (err) {
           if (!(err instanceof CaptureError)) return ends(err);
-          // Nothing to capture (monitors off or none attached): say so once, then try again every 3 s.
-          if (!captureFailed) say({ t: "no-capture", reason: err.reason });
+          // Nothing to capture (monitors off or none attached): say so once, then try again every 3 s ("Retry now" sooner).
+          if (!captureFailed) say({ t: "no-capture", reason: err.reason, retryMs: CAPTURE_RETRY_MS });
           captureFailed = true;
-          await new Promise((r) => setTimeout(r, 3000));
+          await new Promise<void>((r) => {
+            const t = setTimeout(r, CAPTURE_RETRY_MS);
+            retryNow = () => {
+              clearTimeout(t);
+              r();
+            };
+          });
+          retryNow = undefined;
           continue;
         }
         // A few seconds after the last touch it drops to the idle rate, even if the phone did not say so.
@@ -421,6 +436,7 @@ export async function remoteDesktopRoutes(app: FastifyInstance, s: KesherService
       // stats: the JPEG path's frame time, fps, bandwidth and CPU (the baseline for native capture, docs/REMOTE_CAPTURE.md).
       if (m.t === "ping") return void say({ t: "pong", n: m.n, stats: meter.summary() });
       if (m.t === "keyframe") return live?.keyframe();
+      if (m.t === "retry") return retryNow?.();
       if (m.t === "view") {
         view = { w: Math.min(1920, Math.max(320, Math.round(m.w ?? view.w))), d: m.d ?? view.d, active: m.active === true, video: m.video ?? view.video };
         if (m.rtt !== undefined) rate = stepBitrate(rate, m.rtt);

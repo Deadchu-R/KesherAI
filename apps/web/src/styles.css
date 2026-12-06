@@ -2627,6 +2627,10 @@ main h1[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
 /* Why the picture is black or missing (monitors asleep/off, none attached); text wraps, never escapes at 390 px. */
 .remote-note { gap: 8px; align-items: center; padding: 8px 10px; margin: 4px 0; border-radius: 8px; background: var(--panel, #1e1e24); border: 1px solid var(--border, #444); }
 .remote-note p { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.remote-note-icon { flex: none; font-size: 18px; line-height: 1; color: var(--text-2); }
+.remote-note-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex-basis: 180px; overflow-wrap: anywhere; }
+.remote-note button { min-height: 44px; }
+.remote-wake { justify-content: center; }
 .remote-help summary { cursor: pointer; }
 .remote-help p { overflow-wrap: anywhere; }
 .remote-screen img { display: block; max-width: none; touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; }

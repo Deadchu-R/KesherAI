@@ -3,7 +3,7 @@ import { api, withToken } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { DrawChange } from "./DrawChange";
-import { edgePush, neighbour, clampView, fitSize, fitView, followCursor, followMonitor, pullMessage, isTap, moveCursor, onPicture, pair, panBy, toPicture, wheelSteps, zoomAround, type Edge, type FollowState, type Pt, type Size, type View } from "./remote-view";
+import { edgePush, neighbour, clampView, fitSize, fitView, followCursor, followMonitor, pullMessage, isTap, retryIn, wakeStep, WAKE_ON_MS, WAKE_WAIT_MS, type WakeEvent, type WakeState, moveCursor, onPicture, pair, panBy, toPicture, wheelSteps, zoomAround, type Edge, type FollowState, type Pt, type Size, type View } from "./remote-view";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -230,8 +230,31 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
     if (noteRef.current === n) return;
     noteRef.current = n;
     setScreenNoteState(n);
+    if (n) setNoteAt(Date.now());
   };
-  const [waking, setWaking] = useState(false);
+  // "Wake the screen": waking → "Screen is on" when a lit picture comes, or "failed" (wakeStep in remote-view.ts).
+  const [wake, setWake] = useState<WakeState>("idle");
+  const wakeRef = useRef<WakeState>("idle");
+  const wakeOn = (e: WakeEvent) => {
+    const n = wakeStep(wakeRef.current, e);
+    if (n === wakeRef.current) return;
+    wakeRef.current = n;
+    setWake(n);
+  };
+  useEffect(() => {
+    if (wake !== "waking" && wake !== "on") return;
+    const t = setTimeout(() => wakeOn("timeout"), wake === "waking" ? WAKE_WAIT_MS : WAKE_ON_MS);
+    return () => clearTimeout(t);
+  }, [wake]);
+  // "No screen found. Trying again in N s": when the note came and the PC's pause between tries.
+  const [noteAt, setNoteAt] = useState(0);
+  const retryMs = useRef(3000);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (screenNote !== "no-display" && screenNote !== "failed") return;
+    const t = setInterval(() => tick((x) => x + 1), 1000);
+    return () => clearInterval(t);
+  }, [screenNote]);
   const composing = useRef(false);
 
   const setMode = (m: Mode) => {
@@ -439,9 +462,15 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
       s.onmessage = (e) => {
         lastMsg = Date.now();
         if (typeof e.data === "string") {
-          const m = JSON.parse(e.data) as { t: string; error?: string; reason?: string; dark?: boolean; display?: string; key?: string; video?: boolean; codec?: string; keyframe?: boolean; width?: number; height?: number; n?: number };
-          if (m.t === "frame") setScreenNote(m.dark ? "dark" : null);
-          if (m.t === "no-capture") setScreenNote(m.reason === "no-display" ? "no-display" : "failed");
+          const m = JSON.parse(e.data) as { t: string; error?: string; reason?: string; retryMs?: number; dark?: boolean; display?: string; key?: string; video?: boolean; codec?: string; keyframe?: boolean; width?: number; height?: number; n?: number };
+          if (m.t === "frame") {
+            setScreenNote(m.dark ? "dark" : null);
+            wakeOn(m.dark ? "dark" : "picture");
+          }
+          if (m.t === "no-capture") {
+            if (typeof m.retryMs === "number" && m.retryMs > 0) retryMs.current = m.retryMs;
+            setScreenNote(m.reason === "no-display" ? "no-display" : "failed");
+          }
           else if (m.t === "frame") meta = { display: m.display ?? "all", key: m.key ?? "", ...(m.video ? { video: true, codec: m.codec, keyframe: m.keyframe, width: m.width, height: m.height } : {}) };
           else if (m.t === "pong" && typeof m.n === "number") {
             const r = performance.now() - m.n;
@@ -762,20 +791,42 @@ export function RemoteViewer({ token, onEnd }: { token: string; onEnd: (msg?: st
   const mid = () => ({ x: Math.round(nat.current.w / 2), y: Math.round(nat.current.h / 2) });
 
   const picker = monitors.length > 1 && <MonitorPicker token={token} monitors={monitors} current={mon && (mon === "all" || monitors.some((m) => m.id === mon)) ? mon : shown.current.display} onPick={pickMonitor} />;
-  /** Wakes the PC's monitors (a mouse nudge there); the next picture clears the note when it worked. */
-  const wake = () => {
-    setWaking(true);
-    void api<{ ok: boolean }>("/api/remote-desktop/wake", { method: "POST", body: { s: token } })
-      .then((r) => { if (!r.ok) toast(L("לא הצלחתי להעיר את המסך. אפשר לגעת במסך המגע או להקליד משהו.", "Could not wake the screen. Try a tap or typing something.")); }, () => toast(L("לא הצלחתי להעיר את המסך.", "Could not wake the screen.")))
-      .finally(() => setWaking(false));
+  /** Wakes the PC's monitors (a mouse nudge in place, no click); the next lit picture shows "Screen is on". */
+  const wakeScreen = () => {
+    wakeOn("tap");
+    void api<{ ok: boolean }>("/api/remote-desktop/wake", { method: "POST", body: { s: token } }).then((r) => !r.ok && wakeOn("refused"), () => wakeOn("refused"));
   };
+  /** "Retry now": the PC tries the capture at once instead of after its pause. */
+  const retryCapture = () => {
+    const s = ws.current;
+    if (s?.readyState === WebSocket.OPEN) s.send(JSON.stringify({ t: "retry" }));
+    setNoteAt(Date.now());
+  };
+  const stopWatching = () => void api("/api/remote-desktop/end", { method: "POST" }).finally(() => endRef.current());
 
-  const note = screenNote && (
-    <div className="remote-note row wrap" role="status">
-      <p className="grow">{SCREEN_NOTES[screenNote]()}</p>
-      {screenNote === "dark" && <button type="button" className="primary" disabled={waking} onClick={wake}>☀ {L("להעיר את המסך", "Wake the screen")}</button>}
+  // The note above the picture (brief 09): never colour alone (icon + words), buttons 44 px, text wraps at 390 px.
+  const note = screenNote === "dark" ? (
+    <div className="remote-note remote-wake row wrap" role="status">
+      <span className="remote-note-icon" aria-hidden="true">☾</span>
+      <div className="grow remote-note-text">
+        <b>{wake === "failed" ? L("לא הצלחתי להעיר את המסך", "Could not wake the screen") : L("מסכי המחשב כבויים", "The computer's screens are off")}</b>
+        <p className="small">{wake === "failed" ? L("אפשר לנסות שוב, לגעת במסך או להקליד משהו. אם המחשב נעול, את מסך הנעילה אי אפשר לצלם.", "Try again, tap the picture or type something. If the PC is locked, the lock screen cannot be captured.") : L("המחשב נשאר ער בזמן הצפייה.", "Keeping it awake while you watch.")}</p>
+      </div>
+      <button type="button" className="primary" disabled={wake === "waking"} onClick={wakeScreen}>{wake === "waking" ? L("מעיר…", "Waking…") : wake === "failed" ? L("נסה שוב", "Try again") : `☀ ${L("העיר את המסך", "Wake the screen")}`}</button>
+      <button type="button" onClick={stopWatching}>{L("עצור", "Stop")}</button>
     </div>
-  );
+  ) : screenNote ? (
+    <div className="remote-note row wrap" role="status">
+      <span className="remote-note-icon" aria-hidden="true">{screenNote === "no-display" ? "▭" : "⟳"}</span>
+      <div className="grow remote-note-text">
+        <b>{screenNote === "no-display" ? L(`לא נמצא מסך. מנסה שוב בעוד ${retryIn(noteAt, Date.now(), retryMs.current)} ש׳…`, `No screen found. Trying again in ${retryIn(noteAt, Date.now(), retryMs.current)} s…`) : L(`מנסה שוב בעוד ${retryIn(noteAt, Date.now(), retryMs.current)} ש׳…`, `Trying again in ${retryIn(noteAt, Date.now(), retryMs.current)} s…`)}</b>
+        <p className="small">{SCREEN_NOTES[screenNote]()}</p>
+      </div>
+      <button type="button" onClick={retryCapture}>{L("נסה עכשיו", "Retry now")}</button>
+    </div>
+  ) : wake === "on" ? (
+    <div className="remote-note row wrap" role="status"><span className="remote-note-icon" aria-hidden="true">✓</span><b className="grow">{L("המסך פעיל", "Screen is on")}</b></div>
+  ) : null;
 
   const bar = (
     <div className="remote-keys row wrap">

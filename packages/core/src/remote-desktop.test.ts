@@ -124,6 +124,7 @@ test("live messages: only known, well-formed ones are read", async () => {
   assert.deepEqual(parseLive('{"t":"view","w":900,"d":"all","active":true}'), { t: "view", w: 900, d: "all", active: true });
   assert.equal(parseLive('{"t":"input","input":{"kind":"rm"}}'), null);
   assert.equal(parseLive('{"t":"view","d":"../x"}'), null);
+  assert.deepEqual(parseLive('{"t":"retry","x":1}'), { t: "retry" }); // "Retry now": nothing else is passed on
   assert.equal(parseLive("not json"), null);
   assert.equal(parseLive('{"t":"input","input":{"kind":"move","x":1,"y":2},"id":4}')?.t, "input");
 });

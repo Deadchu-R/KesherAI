@@ -1,6 +1,25 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { followMonitor, pullMessage, clampView, fitSize, fitView, followCursor, isTap, moveCursor, onPicture, toPicture, trackpadGain, wheelSteps, zoomAround, MAX_ZOOM } from "./remote-view.js";
+import { followMonitor, pullMessage, clampView, fitSize, fitView, followCursor, isTap, moveCursor, onPicture, retryIn, toPicture, trackpadGain, wakeStep, wheelSteps, zoomAround, MAX_ZOOM } from "./remote-view.js";
+
+test("wakeStep: tap → waking → on when a lit picture comes; refused or no picture in time → failed; on fades to idle", () => {
+  assert.equal(wakeStep("idle", "tap"), "waking");
+  assert.equal(wakeStep("waking", "dark"), "waking");
+  assert.equal(wakeStep("waking", "picture"), "on");
+  assert.equal(wakeStep("waking", "refused"), "failed");
+  assert.equal(wakeStep("waking", "timeout"), "failed");
+  assert.equal(wakeStep("failed", "picture"), "on"); // the screen came on by itself after all
+  assert.equal(wakeStep("on", "timeout"), "idle");
+  assert.equal(wakeStep("idle", "picture"), "idle"); // an ordinary picture says nothing
+});
+
+test("retryIn counts down whole seconds to the next try and starts over", () => {
+  assert.equal(retryIn(0, 0), 3);
+  assert.equal(retryIn(0, 1200), 2);
+  assert.equal(retryIn(0, 2999), 1);
+  assert.equal(retryIn(0, 3000), 3);
+  assert.equal(retryIn(0, 500, 0), 1); // a missing pause never divides by zero
+});
 
 const nat = { w: 1920, h: 1080 };
 const vp = { w: 390, h: 600 };

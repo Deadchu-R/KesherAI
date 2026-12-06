@@ -249,3 +249,41 @@ export function pullMessage(result: string, he: boolean): string {
   const t = m[result] ?? ["לא הצלחתי להזיז את החלון.", "Could not move the window."];
   return he ? t[0] : t[1];
 }
+
+/** "Wake the screen" (brief 09, board RemoteWakeNote): nothing asked, waking, the picture came back, or it failed. */
+export type WakeState = "idle" | "waking" | "on" | "failed";
+
+/** What moves the wake state: the tap, the PC refusing, a picture (dark or not), or the waiting time running out. */
+export type WakeEvent = "tap" | "refused" | "dark" | "picture" | "timeout";
+
+/** How long "Waking…" waits for a lit picture before it says the wake failed, and how long "Screen is on" stays. */
+export const WAKE_WAIT_MS = 8000;
+export const WAKE_ON_MS = 3000;
+
+/**
+ * The next state of the "Wake the screen" note.
+ *
+ * @param s - The state now.
+ * @param e - What happened.
+ * @returns The next state ("on" only after a waking that got a lit picture; a timeout ends "waking" as failed and "on" as idle).
+ */
+export function wakeStep(s: WakeState, e: WakeEvent): WakeState {
+  if (e === "tap") return "waking";
+  if (e === "refused") return s === "waking" ? "failed" : s;
+  if (e === "picture") return s === "waking" || s === "failed" ? "on" : s;
+  if (e === "timeout") return s === "waking" ? "failed" : s === "on" ? "idle" : s;
+  return s;
+}
+
+/**
+ * Whole seconds until the PC's next capture try, for "No screen found. Trying again in 2 s".
+ *
+ * @param since - When the note appeared (ms).
+ * @param now - The time now (ms).
+ * @param every - The PC's pause between tries (ms, from its no-capture message).
+ * @returns 1 to every/1000.
+ */
+export function retryIn(since: number, now: number, every = 3000): number {
+  const step = Math.max(1000, every);
+  return Math.max(1, Math.ceil((step - (Math.max(0, now - since) % step)) / 1000));
+}
