@@ -38,14 +38,14 @@ const BUDGET_KB: Record<string, number> = {
   "video-editor": 3,
   "sound-editor": 3,
   "model-editor": 3,
-  "engine-workspace": 30, // 2026-12-04: EngineWorkspace + the inspector and source views as one in-chat panel; not measured yet (run `pnpm measure:surfaces` after a build and tighten)
+  "engine-workspace": 22, // 2026-12-06: measured 16.2 KB; 2026-12-04: EngineWorkspace + the inspector and source views as one in-chat panel
   "provider-usage": 11, // 2026-12-04: Task inbox "Providers" tab as an in-chat card, measured 8 KB
-  "gemini-code": 9, // 2026-12-04: Tasks > Gemini code in the chat (GeminiCodeTab.tsx + gemini-code-page.ts); not measured yet, set like provider-usage
-  "design-publish": 11, // 2026-12-04: read-only status card + panel (DesignPublishFolder.tsx, shared with the Designs tab); not measured yet, set like provider-usage
+  "gemini-code": 7, // 2026-12-06: measured 5.2 KB; 2026-12-04: Tasks > Gemini code in the chat (GeminiCodeTab.tsx + gemini-code-page.ts)
+  "design-publish": 5, // 2026-12-06: measured 3.6 KB; 2026-12-04: read-only status card + panel (DesignPublishFolder.tsx, shared with the Designs tab)
   "gemini-batch": 7.5, // 2026-12-06: 7.1 KB after "Copy next for Gemini" grew gemini-batch-pick (priority picker); 2026-12-05: measured 6.3 KB (GeminiBatch.tsx + gemini-batch.css + gemini-batch-pick, card + panel in one chunk); GeminiBatchLimit lives in its own file so Settings/research-reader do not pull this chunk
-  "remote-control": 19, // 2026-12-05: card + panel + RemotePage and the live viewer (RemoteViewer.tsx + remote-view.ts) in one chunk; not measured yet (run `pnpm measure:surfaces` after a build and tighten); measured 15.7 KB 2026-12-05
+  "remote-control": 19, // 2026-12-06: measured 16.9 KB after pull-window/follow-cursor; 2026-12-05: card + panel + RemotePage and the live viewer (RemoteViewer.tsx + remote-view.ts) in one chunk, measured 15.7 KB
   "plugin-sandbox": 4, // 2026-12-05: card + panel share PluginSandbox.tsx (badge, setting, network switch); not measured yet, set like companion; measured 2.8 KB 2026-12-05
-  "plugin-updates": 3, // 2026-12-06: card + panel share PluginUpdates.tsx (switch, interval, Check now); not measured yet
+  "plugin-updates": 3, // 2026-12-06: card + panel share PluginUpdates.tsx (switch, interval, Check now); measured 2.3 KB
   companion: 5, // 2026-12-05 (later): measured 4.8 KB after the Companion chat + restored lines; 2026-12-05: card + panel share the Companion page (CompanionPage.tsx); not measured yet, set like provider-usage; measured 2.6 KB 2026-12-05
   "lead-status": 2, // 2026-12-04: lead chat card + live panel (LeadSurface.tsx + LeadLive.tsx + lead-live.ts); not measured yet, set like provider-usage; measured 0.9 KB 2026-12-05
 };

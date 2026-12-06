@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { exportPrivateJwk, fromB64url, generateHubKeys, importPrivateJwk, keyFingerprint, openEnvelope, ReplayGuard, sameText, sealMessage, sha256Hex, toB64url } from "./hub-crypto.js";
+import { exportPrivateJwk, fromB64url, generateHubKeys, importPrivateJwk, keyFingerprint, openEnvelope, packPlain, ReplayGuard, sameText, SEAL_PLAIN_MAX_BYTES, sealMessage, sha256Hex, toB64url, unpackPlain } from "./hub-crypto.js";
 import { parseEnvelope, type SealedBody, type SealedEnvelope } from "./hub-protocol.js";
 
 const task: SealedBody = { type: "task", taskId: "t-1", title: "Check the failing test", spec: "Run pnpm test", executor: "auto", ifOffline: "wait", createdAt: "2026-11-19T10:00:00.000Z" };
@@ -47,6 +47,39 @@ test("tampering, the wrong recipient and a swapped kind are refused", async () =
   await assert.rejects(openEnvelope(VECTOR.env, stranger.privateKey, VECTOR.aPub), /could not be opened/);
   // A sender cannot put a body of another type in an envelope kind.
   await assert.rejects(sealMessage({ from: "a", to: "b", kind: "result" }, task, stranger.privateKey, VECTOR.aPub), /cannot hold/);
+});
+
+test("compress then seal: smaller, opens the same, plain stays plain, the Companion's kinds are never packed", async () => {
+  const phone = await generateHubKeys(false);
+  const pc = await generateHubKeys(true);
+  // A typical big body: a task whose spec carries a diff and a log (repetitive text, like the real ones).
+  const lines = Array.from({ length: 80 }, (_, i) => `+  const value${i} = await readSetting("taskInbox.item${i}"); // keep the old default`);
+  const big: SealedBody = { ...task, spec: `Fix the inbox save.\n${lines.join("\n")}` };
+  const plain = await sealMessage({ from: "phone1", to: "pc1", kind: "task" }, big, phone.privateKey, pc.publicKey);
+  const packed = await sealMessage({ from: "phone1", to: "pc1", kind: "task", compress: true }, big, phone.privateKey, pc.publicKey);
+  assert.ok(packed.ct.length * 3 < plain.ct.length, `measured: ${plain.ct.length} -> ${packed.ct.length} ct chars`);
+  assert.equal(parseEnvelope(packed)?.id, packed.id, "a compressed envelope passes the hub's shape check");
+  assert.deepEqual(await openEnvelope(packed, pc.privateKey, phone.publicKey), big);
+  assert.deepEqual(await openEnvelope(plain, pc.privateKey, phone.publicKey), big);
+  // Short bodies stay plain JSON even when compression is asked for.
+  assert.equal((await packPlain(task, true))[0], "{".charCodeAt(0));
+  assert.equal((await packPlain(big, false))[0], "{".charCodeAt(0));
+  assert.equal((await packPlain(big, true))[0], 0x1f);
+  assert.equal(await unpackPlain(await packPlain(big, true)), JSON.stringify(big));
+  // The Companion opens its kinds with its own copy (plain only), so they never get packed.
+  // (Only the type is checked when sealing, so a padded stand-in body shows whether it was packed: 2000 "x" gzip to ~30 bytes.)
+  const padded = { type: "companion_cmd", pad: "x".repeat(2000) } as unknown as SealedBody;
+  const cmd = await sealMessage({ from: "phone1", to: "pc1", kind: "companion_cmd", compress: true }, padded, phone.privateKey, pc.publicKey);
+  assert.ok(cmd.ct.length > 2000, "companion kinds stay plain");
+});
+
+test("a gzip bomb inside a sealed body is refused while it is unpacked", async () => {
+  const phone = await generateHubKeys(false);
+  const pc = await generateHubKeys(true);
+  const bomb: SealedBody = { ...task, spec: "a".repeat(SEAL_PLAIN_MAX_BYTES * 2) };
+  const env = await sealMessage({ from: "phone1", to: "pc1", kind: "task", compress: true }, bomb, phone.privateKey, pc.publicKey);
+  assert.ok(env.ct.length < 4096, "two hundred KB of one letter packs very small");
+  await assert.rejects(openEnvelope(env, pc.privateKey, phone.publicKey), /does not fit/);
 });
 
 test("replay guard: the same envelope twice is caught, until its time is over", () => {
