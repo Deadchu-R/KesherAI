@@ -11,7 +11,7 @@
  * server serves from `resources/web`.
  */
 import { virtualCamera } from "./virtual-camera.js";
-import { app, BrowserWindow, shell, dialog, ipcMain, powerSaveBlocker, globalShortcut, Tray, Menu, Notification, nativeImage, desktopCapturer, powerMonitor, safeStorage, screen as displays } from "electron";
+import { app, BrowserWindow, shell, dialog, ipcMain, powerSaveBlocker, globalShortcut, Tray, Menu, Notification, nativeImage, desktopCapturer, powerMonitor, safeStorage, screen as displays, utilityProcess } from "electron";
 import { join, resolve, sep } from "node:path";
 import { chmod, copyFile, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -31,6 +31,11 @@ import { WORKER_PORT, workerHost } from "./worker.js";
 import { companionLauncher, markCompanionForRestart, pidAlive, restartCompanionIfMarked } from "./companion-restart.js";
 import { pasteText, readSelection } from "./text-keys.js";
 import { startMainLog, watchChildren, watchHeap } from "./main-log.js";
+import { randomBytes } from "node:crypto";
+import { startSeparateServer, type CoreLink, type WindowHooks } from "./server-child.js";
+import { wantSeparateProcess, type HostInit, type HostStatus } from "./server-protocol.js";
+import { hybridBox, SERVER_KEY_FILE } from "./server-secrets.js";
+import { startAutoUpdate, type AutoUpdateState } from "./auto-update.js";
 
 /**
  * The project's Google and GitHub sign-in clients. Release builds get it from the
@@ -50,7 +55,83 @@ async function googleClient(): Promise<{ googleClient?: { clientId: string; clie
   return { ...(google ? { googleClient: google } : {}), ...(github ? { githubClientId: github } : {}) };
 }
 
+/** The server, when it runs inside this process (the fallback, the worker); undefined in separate-process mode. */
 let server: KesherServer | undefined;
+/** The running server, in its own process or in this one (server-child.ts); undefined while none runs here. */
+let core: CoreLink | undefined;
+/** The local server's port (the default until one runs). */
+const corePort = (): number => core?.port() ?? branding.defaultPort;
+
+/**
+ * The in-process server as a {@link CoreLink} (the fallback mode and the self-work worker).
+ *
+ * @param s - The server.
+ */
+function inProcessLink(s: KesherServer): CoreLink {
+  const status = (): HostStatus => {
+    const sv = s.services;
+    return {
+      port: sv.config.port,
+      notificationsDesktop: sv.config.notifications.desktop !== false,
+      keepAwake: !!sv.config.remote?.enabled && !!sv.config.remote.keepAwake,
+      serving: Date.now() - (sv.lastServed?.() ?? 0) < 60_000,
+      working: sv.selfWork?.current?.status === "running",
+    };
+  };
+  return {
+    separate: false,
+    port: () => s.services.config.port,
+    status,
+    refresh: async () => status(),
+    setRestarting: () => {
+      s.services.restarting = true;
+    },
+    roots: async () => [join(s.services.paths.root, "outputs"), ...s.services.library.listConversations().flatMap((c) => (c.workspace ? [c.workspace] : []))],
+    devicePeer: async (id) => {
+      const p = s.services.devices.peer(id);
+      return p ? { url: p.url, token: p.token } : undefined;
+    },
+    browser: s.services.browser,
+    close: () => s.close(),
+  };
+}
+
+/** The server process's heap limit (and this process's, for the in-process fallback): up to 4 GB, or half of a small computer's memory. */
+const heapMb = Math.max(1024, Math.min(4096, Math.floor(totalmem() / 1024 ** 2 / 2)));
+
+/**
+ * The key the server process seals new secrets with (server-secrets.ts), itself sealed by safeStorage in the data
+ * folder; made once. Undefined where the system has no safeStorage.
+ *
+ * @param root - The data folder that keeps the key.
+ * @param create - Make (or replace) the key when it is missing or unreadable; false only reads (the worker, whose
+ *   own window profile cannot open the main app's safeStorage, must never replace the main app's key).
+ */
+async function serverKey(root: string, create = true): Promise<Buffer | undefined> {
+  if (!safeStorage.isEncryptionAvailable()) return undefined;
+  const file = join(root, SERVER_KEY_FILE);
+  const text = await readFile(file, "utf8").catch(() => "");
+  if (text) {
+    try {
+      const key = Buffer.from(safeStorage.decryptString(Buffer.from(text.trim(), "base64")), "base64");
+      if (key.length === 32) return key;
+    } catch {
+      // sealed on another computer or account: a new key (what it sealed could not be read here anyway)
+    }
+    if (!create) return undefined;
+    await rename(file, `${file}.old`).catch(() => undefined);
+  }
+  if (!create) return undefined;
+  const key = randomBytes(32);
+  const { mkdir } = await import("node:fs/promises");
+  await mkdir(root, { recursive: true }).catch(() => undefined);
+  await writeFile(file, safeStorage.encryptString(key.toString("base64")).toString("base64"), { mode: 0o600 });
+  return key;
+}
+
+/** The server key once read (secretBox below opens what the server process sealed with it). */
+let sealKey: Buffer | undefined;
+
 /** When the phone last got a picture of a monitor (remote control); 0: never. */
 let lastViewed = 0;
 
@@ -77,13 +158,31 @@ async function startCore(): Promise<string> {
   const existing = process.env.KESHER_DATA_DIR ? undefined : await runningCore(branding.defaultPort);
   if (existing) return existing;
   const root = resourcesDir();
-  const host = app.isPackaged ? workerHost({ dataDir: process.env.KESHER_DATA_DIR ?? join(app.getPath("home"), `.${branding.appId}`), version: app.getVersion(), exe: process.execPath, mainUrl: () => `http://127.0.0.1:${server?.services.config.port ?? branding.defaultPort}` }) : undefined;
+  sealKey ??= await serverKey(kesherDataDir()).catch(() => undefined);
+  const camera = virtualCamera(app.isPackaged ? process.resourcesPath : join(root, "apps/desktop"), () => `http://127.0.0.1:${corePort()}/#/avatar-feed`);
+  // The server in its own process (Settings: server.separateProcess, on by default), so its heavy work never freezes
+  // the windows. When it does not become healthy in 15 s, it runs inside this process as before.
+  const config = await readFile(join(kesherDataDir(), "config.json"), "utf8").then((t) => JSON.parse(t) as unknown, () => undefined);
+  // Without the server key (it could not be written) the server process could not seal new secrets: in-process then.
+  const keyMissing = safeStorage.isEncryptionAvailable() && !sealKey;
+  if (keyMissing) mainLog?.("[perf] server: no server key, so the server runs inside the window process");
+  if (wantSeparateProcess(config) && !keyMissing) {
+    const t0 = Date.now();
+    const r = await startSeparateServer({ fork: (entry, args, opts) => utilityProcess.fork(entry, args, opts), hooks: separateHooks(root, camera), heapMb, down: (reason) => mainLog?.(`[perf] server: down (${reason}); the window stays and reconnects`) });
+    if ("link" in r) {
+      core = r.link;
+      mainLog?.(`[perf] server: separate process (${Date.now() - t0} ms to healthy)`);
+      return r.url;
+    }
+    mainLog?.(`[perf] server: separate process failed (${r.error}); falling back to the server inside the window process`);
+  }
+  const host = app.isPackaged ? workerHost({ dataDir: kesherDataDir(), version: app.getVersion(), exe: process.execPath, mainUrl: () => `http://127.0.0.1:${corePort()}` }) : undefined;
   // Loaded here, not at the top: if the core cannot load (a broken update), the rescue window still shows.
   const { createKesherServer } = await import("@kesher/core");
   const s = await createKesherServer({
     webDir: app.isPackaged ? join(root, "web") : join(root, "apps/web/dist"),
     lipsyncScript: join(app.isPackaged ? process.resourcesPath : join(root, "tools"), "lipsync", "kesher_lipsync.py"),
-    virtualCamera: virtualCamera(app.isPackaged ? process.resourcesPath : join(root, "apps/desktop"), () => `http://127.0.0.1:${server?.services.config.port ?? branding.defaultPort}/#/avatar-feed`),
+    virtualCamera: camera,
     pluginRoots: [join(root, "plugins")],
     // The chat's document tool exports a PDF by printing the document's page (renderPdf below).
     renderPdf: (html) => renderPdf(html),
@@ -95,33 +194,10 @@ async function startCore(): Promise<string> {
     // Health › "KesherAI's memory": every KesherAI process (main, windows, GPU, utilities) with its working set.
     appMetrics: () => app.getAppMetrics(),
     // From the interface or the phone: restart, with a downloaded update installed first.
-    restartApp: () => {
-      if (server) server.services.restarting = true;
-      if (readyInstaller) {
-        const { file } = readyInstaller;
-        readyInstaller = undefined;
-        void runInstaller(file);
-        return;
-      }
-      app.relaunch();
-      quitting = true;
-      app.quit();
-    },
-    screen: {
-      idleSec: () => powerMonitor.getSystemIdleTime(),
-      shot: async () => {
-        const d = displays.getPrimaryDisplay();
-        const size = { width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor) };
-        const [src] = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: size });
-        if (!src) throw new Error("The screen could not be captured.");
-        const img = src.thumbnail;
-        const small = img.resize({ width: Math.min(1280, size.width) });
-        return { png: img.toPNG(), jpeg: small.toJPEG(55), tiny: img.resize({ width: 32, height: 18 }).toBitmap() };
-      },
-    },
+    restartApp: () => restartApp(),
+    screen: { idleSec: () => powerMonitor.getSystemIdleTime(), shot: screenShot },
     // Remote control with several monitors: the list and one picture per monitor (Electron's capture).
-    // lastViewed: the monitors are kept awake while the phone watches (the loop near powerSaveBlocker below).
-    displays: displaySource(displays, (o) => desktopCapturer.getSources(o), process.platform, () => (lastViewed = Date.now())),
+    displays: monitors(),
     // Keys at rest (S2): connection keys and tokens in config.json are encrypted with Windows' own protection (DPAPI).
     ...(secretBox() ? { secrets: secretBox()! } : {}),
     // Self-work runs in the worker (an installed copy only), so an update never stops it.
@@ -134,7 +210,7 @@ async function startCore(): Promise<string> {
             repo: "Deadchu-R/KesherAI",
             install: async (file: string) => {
               // Found by the automatic check: install when the user restarts or quits, not in the middle of their work.
-              if (autoUpdating) return updateDownloaded(file);
+              if (upd.auto) return updateDownloaded(file);
               return runInstaller(file);
             },
           },
@@ -160,7 +236,8 @@ async function startCore(): Promise<string> {
   try {
     const url = await s.listen();
     server = s;
-    autoUpdate();
+    core = inProcessLink(s);
+    if (app.isPackaged && !process.env.KESHER_NO_AUTO_UPDATE) startAutoUpdate(() => server?.services.updater, upd, () => !!readyInstaller);
     // A self-work run that was working comes back (in a worker of this version), and an older worker moves on.
     host?.watch();
     return url;
@@ -179,7 +256,7 @@ async function startCore(): Promise<string> {
  * its own and reloads the window.
  */
 function watchCore(url: string): void {
-  if (server || process.env.KESHER_DEV_URL) return;
+  if (core || process.env.KESHER_DEV_URL) return;
   let misses = 0;
   // The server said it is busy with a long job (reading an Unreal level): it answers slowly, not never.
   let busy = false;
@@ -193,12 +270,12 @@ function watchCore(url: string): void {
         misses++;
       },
     ).then(async () => {
-      if (misses < (busy ? 6 : 2) || server) return;
+      if (misses < (busy ? 6 : 2) || core) return;
       clearInterval(timer);
       try {
         const own = await startCore();
         for (const w of BrowserWindow.getAllWindows()) void w.loadURL(own);
-        if (!server) watchCore(own);
+        if (!core) watchCore(own);
       } catch (err) {
         await rescue(err);
       }
@@ -207,7 +284,8 @@ function watchCore(url: string): void {
 }
 
 // ---------- automatic updates for installed copies ----------
-let autoUpdating = false;
+/** What the automatic update check found (auto-update.ts); the separate server process sends its own with an install. */
+const upd: AutoUpdateState = { auto: false, notes: [] };
 let readyInstaller: { file: string; version?: string } | undefined;
 /** The version this app is quitting to install (told to the hub with "going away"), once an install has started. */
 let updatingTo: string | undefined;
@@ -228,8 +306,8 @@ async function runInstaller(file: string): Promise<void | { exited: Promise<numb
   }
   if (process.platform === "linux") return linuxUpdate(file);
   // The new version starts by itself: keep the tunnel so the phone's link keeps working.
-  if (server) server.services.restarting = true;
-  updatingTo = latestSeen;
+  core?.setRestarting();
+  updatingTo = upd.latestSeen;
   await noteCompanion();
   // NSIS: /S installs without questions, --force-run opens the new version when done.
   const child = spawn(file, process.platform === "win32" ? ["/S", "--force-run"] : [], { detached: true, stdio: "ignore" });
@@ -257,8 +335,8 @@ async function runInstaller(file: string): Promise<void | { exited: Promise<numb
  */
 async function linuxUpdate(file: string): Promise<void> {
   const restart = (execPath?: string) => {
-    if (server) server.services.restarting = true;
-    updatingTo = latestSeen;
+    core?.setRestarting();
+    updatingTo = upd.latestSeen;
     app.relaunch(execPath ? { execPath, args: process.argv.slice(1).filter((a) => !a.startsWith("--updated")) } : undefined);
     quitting = true;
     app.quit();
@@ -293,63 +371,136 @@ async function linuxUpdate(file: string): Promise<void> {
 }
 
 function updateDownloaded(file: string): void {
-  readyInstaller = { file, ...(latestSeen ? { version: latestSeen } : {}) };
+  readyInstaller = { file, ...(upd.latestSeen ? { version: upd.latestSeen } : {}) };
   refreshTrayMenu();
   if (Notification.isSupported()) {
-    const whatsNew = latestNotes.slice(0, 3).map((l) => `• ${l}`).join("\n");
-    const n = new Notification({ title: `${branding.productName} ${latestSeen ? `v${latestSeen} ` : ""}is ready`, body: `${whatsNew ? `${whatsNew}\n` : ""}Click to see what's new and update.` });
+    const whatsNew = upd.notes.slice(0, 3).map((l) => `• ${l}`).join("\n");
+    const n = new Notification({ title: `${branding.productName} ${upd.latestSeen ? `v${upd.latestSeen} ` : ""}is ready`, body: `${whatsNew ? `${whatsNew}\n` : ""}Click to see what's new and update.` });
     // Show what changed first (Settings → Updates lists it, with an Update button).
     n.on("click", () => {
       showWindow();
-      void BrowserWindow.getAllWindows()[0]?.loadURL(`http://127.0.0.1:${server?.services.config.port ?? branding.defaultPort}/#/settings`);
+      void BrowserWindow.getAllWindows()[0]?.loadURL(`http://127.0.0.1:${corePort()}/#/settings`);
     });
     n.show();
   }
 }
 
-let latestSeen: string | undefined;
-let latestNotes: string[] = [];
+/** From the interface or the phone: restart, with a downloaded update installed first. */
+function restartApp(): void {
+  core?.setRestarting();
+  if (readyInstaller) {
+    const { file } = readyInstaller;
+    readyInstaller = undefined;
+    void runInstaller(file);
+    return;
+  }
+  app.relaunch();
+  quitting = true;
+  app.quit();
+}
 
-/** Checks GitHub for a new version now and then, and downloads it in the background. */
-function autoUpdate(): void {
-  if (!app.isPackaged || process.env.KESHER_NO_AUTO_UPDATE) return;
-  const run = async () => {
-    const updater = server?.services.updater;
-    if (!updater || readyInstaller || updater.status().running) return;
-    try {
-      const c = await updater.check();
-      if (!c.newCommits.length) return;
-      latestSeen = c.latestVersion;
-      latestNotes = c.newCommits.map((x) => x.subject);
-      autoUpdating = true;
-      await updater.apply();
-      // The download runs in the background; wait for it, then the install hook keeps it for later.
-      while (updater.status().running) await new Promise((r) => setTimeout(r, 2000));
-    } catch {
-      // offline or GitHub busy: try again later
-    } finally {
-      autoUpdating = false;
-    }
+/** The whole primary screen ("My day"): full-size PNG, a small JPEG and a tiny bitmap (Electron's own capture; antivirus programs block a script doing it). */
+async function screenShot(): Promise<{ png: Buffer; jpeg: Buffer; tiny: Buffer }> {
+  const d = displays.getPrimaryDisplay();
+  const size = { width: Math.round(d.size.width * d.scaleFactor), height: Math.round(d.size.height * d.scaleFactor) };
+  const [src] = await desktopCapturer.getSources({ types: ["screen"], thumbnailSize: size });
+  if (!src) throw new Error("The screen could not be captured.");
+  const img = src.thumbnail;
+  const small = img.resize({ width: Math.min(1280, size.width) });
+  return { png: img.toPNG(), jpeg: small.toJPEG(55), tiny: img.resize({ width: 32, height: 18 }).toBitmap() };
+}
+
+let monitorSource: ReturnType<typeof displaySource> | undefined;
+/** Remote control's monitors (list and pictures); lastViewed keeps them awake while the phone watches (the powerSaveBlocker loop). */
+function monitors(): ReturnType<typeof displaySource> {
+  monitorSource ??= displaySource(displays, (o) => desktopCapturer.getSources(o), process.platform, () => (lastViewed = Date.now()));
+  return monitorSource;
+}
+
+/**
+ * The Electron work the separate server process asks for (server-child.ts).
+ *
+ * @param root - The resources folder.
+ * @param camera - The virtual camera.
+ */
+function separateHooks(root: string, camera: ReturnType<typeof virtualCamera>): WindowHooks {
+  return {
+    init: async (): Promise<HostInit> => ({
+      webDir: app.isPackaged ? join(root, "web") : join(root, "apps/web/dist"),
+      lipsyncScript: join(app.isPackaged ? process.resourcesPath : join(root, "tools"), "lipsync", "kesher_lipsync.py"),
+      pluginRoots: [join(root, "plugins")],
+      ...(app.isPackaged ? { resourcesPath: process.resourcesPath } : {}),
+      ...(await googleClient()),
+      version: app.getVersion(),
+      packaged: app.isPackaged,
+      repo: "Deadchu-R/KesherAI",
+      ...(sealKey ? { key: sealKey.toString("base64") } : {}),
+      sealing: safeStorage.isEncryptionAvailable(),
+      ...(app.isPackaged ? { worker: { dataDir: kesherDataDir(), version: app.getVersion(), exe: process.execPath } } : {}),
+      virtualCamera: true,
+      idleSec: powerMonitor.getSystemIdleTime(),
+      metrics: app.getAppMetrics() as unknown[],
+      displays: monitors().list(),
+      noAutoUpdate: !!process.env.KESHER_NO_AUTO_UPDATE,
+    }),
+    unsealLegacy: (blobs) =>
+      blobs.slice(0, 500).map((b) => {
+        try {
+          return safeStorage.decryptString(Buffer.from(b, "base64"));
+        } catch {
+          return null;
+        }
+      }),
+    renderPdf: (html) => renderPdf(html),
+    notify: (n) => researchNote(n),
+    focusApp: () => showWindow(),
+    restartApp: () => restartApp(),
+    screenShot,
+    displayCapture: (maxWidth, ids) => monitors().capture(maxWidth, ids),
+    displayList: () => monitors().list(),
+    viewing: () => monitors().viewing?.(),
+    idleSec: () => powerMonitor.getSystemIdleTime(),
+    metrics: () => app.getAppMetrics() as unknown[],
+    vcam: async (op) => {
+      if (op === "status") return camera.status();
+      if (op === "install") return camera.install();
+      if (op === "start") return camera.start();
+      if (op === "stop") return camera.stop();
+      throw new Error("Unknown camera action.");
+    },
+    install: async (req) => {
+      // The server process's own update check found it: the same choice as in-process (keep it, or install now).
+      if (req.latestSeen) upd.latestSeen = req.latestSeen;
+      if (req.notes.length) upd.notes = req.notes.map(String).slice(0, 50);
+      if (req.auto) {
+        updateDownloaded(req.file);
+        return {};
+      }
+      const r = await runInstaller(req.file);
+      return r ? { exited: r.exited } : {};
+    },
+    log: (line) => mainLog?.(line),
   };
-  setTimeout(() => void run(), 60_000);
-  setInterval(() => void run(), 4 * 60 * 60_000);
 }
 
 /**
  * Electron's safeStorage as a box for secrets, when the system offers it (after the app is ready; on Linux only
- * with a keyring).
+ * with a keyring). It also opens what the separate server process sealed with the server key (server-secrets.ts),
+ * and keeps sealing with safeStorage, so an older version still reads it.
  */
 function secretBox(): { seal(text: string): string; unseal(text: string): string } | undefined {
   if (!safeStorage.isEncryptionAvailable()) return undefined;
-  return {
-    seal: (text) => safeStorage.encryptString(text).toString("base64"),
-    unseal: (text) => safeStorage.decryptString(Buffer.from(text, "base64")),
-  };
+  return hybridBox({
+    ...(sealKey ? { key: sealKey } : {}),
+    legacySeal: (text) => safeStorage.encryptString(text).toString("base64"),
+    legacyUnseal: (text) => safeStorage.decryptString(Buffer.from(text, "base64")),
+  });
 }
 
-// The server runs inside this process. V8's default heap limit was reached on the PC (heap 457/467 MB, then the
-// computer powered off), so allow up to 4 GB (or half of a small computer's memory). Must be set before the app is ready.
-app.commandLine.appendSwitch("js-flags", `--max-old-space-size=${Math.max(1024, Math.min(4096, Math.floor(totalmem() / 1024 ** 2 / 2)))}`);
+// The server may run inside this process (the fallback, the worker). V8's default heap limit was reached on the PC
+// (heap 457/467 MB, then the computer powered off), so allow up to 4 GB (or half of a small computer's memory). Must be
+// set before the app is ready. The separate server process gets the same limit (server-child.ts).
+app.commandLine.appendSwitch("js-flags", `--max-old-space-size=${heapMb}`);
 /** `--worker`: the window-less self-work KesherAI (see worker.ts); it has its own profile, so it is not "another window". */
 const workerMode = process.argv.includes("--worker");
 if (workerMode) app.setPath("userData", join(app.getPath("userData"), "worker"));
@@ -532,9 +683,10 @@ let paneWin: BrowserWindow | undefined;
  */
 function setupBrowserPane(): BrowserPane | undefined {
   if (pane) return pane;
-  const port = server?.services.config.port;
-  if (!server || !port) return undefined;
-  const bridge = server.services.browser;
+  const port = core?.port();
+  if (!core || !port) return undefined;
+  // The core's browser bridge: the object itself in-process, a forwarder to the server process otherwise.
+  const bridge = core.browser;
   // `remote`: the owner's phone drives the pane now ("Open the PC's browser"); the pane shows a note.
   const send = () => {
     const win = paneWin;
@@ -557,7 +709,7 @@ function setupBrowserPane(): BrowserPane | undefined {
   const navWhat = (w: unknown) => (w === "forward" ? "forward" : w === "reload" ? "reload" : w === "stop" ? "stop" : "back");
   const idOf = (v: unknown) => (typeof v === "number" && Number.isInteger(v) ? v : undefined);
   // The model's browser tools and the phone's view of the pane go through the core's browser bridge.
-  server.services.browser.attachPane(async (action, a) => {
+  bridge.attachPane(async (action, a) => {
     if (action === "pane-state") return { ...p.state(), remote: bridge.driving() };
     if (action === "pane-shot") return p.shot();
     if (action === "pane-tap") return p.tap(Number(a.x), Number(a.y));
@@ -892,7 +1044,7 @@ function showWindow(): void {
   const win = BrowserWindow.getAllWindows()[0];
   if (!win) {
     // Started without a window (--headless): make it now.
-    void createWindow(process.env.KESHER_DEV_URL ?? `http://127.0.0.1:${server?.services.config.port ?? branding.defaultPort}`);
+    void createWindow(process.env.KESHER_DEV_URL ?? `http://127.0.0.1:${corePort()}`);
     return;
   }
   if (win.isMinimized()) win.restore();
@@ -916,7 +1068,7 @@ function researchNote(n: { title: string; body: string; path?: string; kind?: st
   const path = n.path?.startsWith("#/") ? n.path : "#/task-inbox?research";
   note.on("click", () => {
     showWindow();
-    void BrowserWindow.getAllWindows()[0]?.loadURL(`http://127.0.0.1:${server?.services.config.port ?? branding.defaultPort}/${path}`);
+    void BrowserWindow.getAllWindows()[0]?.loadURL(`http://127.0.0.1:${corePort()}/${path}`);
   });
   note.show();
   return true;
@@ -962,7 +1114,7 @@ function setupTray(coreUrl: string): void {
         fetch(`${base}/api/conversations`).then((r) => r.json() as Promise<Array<{ id: string; title: string }>>),
       ]);
       // Off in Settings → Notifications: no notifications on this computer.
-      const hidden = server?.services.config.notifications.desktop !== false && !BrowserWindow.getAllWindows().some((w) => w.isVisible() && w.isFocused());
+      const hidden = (await core?.refresh())?.notificationsDesktop !== false && !BrowserWindow.getAllWindows().some((w) => w.isVisible() && w.isFocused());
       for (const id of Object.keys(running)) {
         if (!activity[id] && hidden && Notification.isSupported()) {
           const title = convs.find((c) => c.id === id)?.title ?? "A chat";
@@ -1021,15 +1173,15 @@ function setupTray(coreUrl: string): void {
  */
 function fromApp(event: Electron.IpcMainInvokeEvent): boolean {
   const frame = event.senderFrame;
-  const port = server?.services.config.port;
+  const port = core?.port();
   return !!frame && !!port && frame === event.sender.mainFrame && frame.url.startsWith(`http://127.0.0.1:${port}/`);
 }
 
 /** Whether a file is somewhere KesherAI's chats write programs: the outputs folder or a code session's folder. */
-function madeByKesher(path: string): boolean {
-  if (!server) return false;
+async function madeByKesher(path: string): Promise<boolean> {
+  if (!core) return false;
   const full = resolve(path);
-  const roots = [join(server.services.paths.root, "outputs"), ...server.services.library.listConversations().flatMap((c) => (c.workspace ? [c.workspace] : []))].map((r) => resolve(r));
+  const roots = (await core.roots().catch(() => [] as string[])).map((r) => resolve(r));
   return roots.some((r) => full === r || full.startsWith(r + sep));
 }
 
@@ -1071,7 +1223,7 @@ ipcMain.handle("kesher:open-path", async (event, path: unknown) => {
 // "Run" on a program the agent built. Only files inside KesherAI's outputs folder or a
 // conversation's folder reach here, and only when the user clicks.
 ipcMain.handle("kesher:run-file", async (event, path: unknown) => {
-  if (!fromApp(event) || typeof path !== "string" || !madeByKesher(path)) return;
+  if (!fromApp(event) || typeof path !== "string" || !(await madeByKesher(path))) return;
   const st = await stat(path).catch(() => undefined);
   if (st?.isFile()) await shell.openPath(path);
 });
@@ -1103,10 +1255,10 @@ async function renderPdf(html: string): Promise<Uint8Array | undefined> {
 
 /** Saves a chat as a PDF: its print-ready page, printed in a hidden window. */
 ipcMain.handle("kesher:chat-pdf", async (event, id: unknown) => {
-  if (!fromApp(event) || typeof id !== "string" || !/^[\w-]{1,80}$/.test(id) || !server) return null;
+  if (!fromApp(event) || typeof id !== "string" || !/^[\w-]{1,80}$/.test(id) || !core) return null;
   const page = new BrowserWindow({ show: false, webPreferences: { javascript: false, sandbox: true } });
   try {
-    const url = `http://127.0.0.1:${server.services.config.port}/api/conversations/${id}/export?format=html`;
+    const url = `http://127.0.0.1:${core.port()}/api/conversations/${id}/export?format=html`;
     await page.loadURL(url);
     const pdf = await page.webContents.printToPDF({ printBackground: true, pageSize: "A4", margins: { marginType: "default" } });
     const title = page.getTitle().replace(/[\\/:*?"<>|]/g, " ").trim().slice(0, 80) || "chat";
@@ -1128,8 +1280,8 @@ ipcMain.handle("kesher:computer-connect", async (event, link: unknown) => (fromA
 ipcMain.handle("kesher:computer-open", async (event, origin: unknown) => (fromApp(event) && typeof origin === "string" ? openComputer(origin, appIcon()) : { error: "Not allowed." }));
 // "My devices" (same Google account): open one of them; the address and token stay in this process.
 ipcMain.handle("kesher:open-device", async (event, id: unknown) => {
-  if (!fromApp(event) || typeof id !== "string" || !server) return { error: "Not allowed." };
-  const p = server.services.devices.peer(id);
+  if (!fromApp(event) || typeof id !== "string" || !core) return { error: "Not allowed." };
+  const p = await core.devicePeer(id).catch(() => undefined);
   if (!p) return { error: "That computer is not in My devices any more. Press Check now." };
   return connectComputer(`${p.url.replace(/\/$/, "")}/?token=${encodeURIComponent(p.token)}`, appIcon());
 });
@@ -1148,13 +1300,13 @@ ipcMain.handle("kesher:restart", (event) => {
 let awakeBlocker: number | undefined;
 let screenBlocker: number | undefined;
 setInterval(() => {
-  const remote = server?.services.config.remote;
-  // Also while serving other apps and devices through the API, until a minute after the last request.
-  const serving = Date.now() - (server?.services.lastServed?.() ?? 0) < 60_000;
-  // And while self-work runs (in the worker, which has its own copy of this loop): an overnight run must not stop
-  // because Windows went to sleep.
-  const working = server?.services.selfWork?.current?.status === "running";
-  const want = (!!remote?.enabled && !!remote.keepAwake) || serving || working;
+  // The server's state as last read (the separate process answers a moment later; the next round uses it).
+  void core?.refresh();
+  const st = core?.status();
+  // Remote access with "keep awake"; also while serving other apps and devices through the API, until a minute after
+  // the last request; and while self-work runs (in the worker, which has its own copy of this loop): an overnight run
+  // must not stop because Windows went to sleep.
+  const want = !!st && (st.keepAwake || st.serving || st.working);
   if (want && awakeBlocker === undefined) awakeBlocker = powerSaveBlocker.start("prevent-app-suspension");
   if (!want && awakeBlocker !== undefined) {
     powerSaveBlocker.stop(awakeBlocker);
@@ -1178,8 +1330,11 @@ app.whenReady().then(async () => {
       if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(mainUrl)) throw new Error("The worker only works with the KesherAI on this computer.");
       const { createKesherServer } = await import("@kesher/core");
       const mainRoot = process.env.KESHER_MAIN_ROOT ?? join(app.getPath("home"), `.${branding.appId}`);
+      // The main app's server key, so the worker also opens what the separate server process sealed.
+      sealKey = await serverKey(mainRoot, false).catch(() => undefined);
       server = await createKesherServer({ port: WORKER_PORT, autodetect: false, worker: { mainUrl, mainRoot, version: app.getVersion() }, ...(secretBox() ? { secrets: secretBox()! } : {}) });
       await server.listen();
+      core = inProcessLink(server);
     } catch {
       app.exit(1);
     }
@@ -1230,7 +1385,7 @@ app.whenReady().then(async () => {
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length > 0) showWindow();
     else {
-      void createWindow(process.env.KESHER_DEV_URL ?? `http://127.0.0.1:${server?.services.config.port ?? branding.defaultPort}`);
+      void createWindow(process.env.KESHER_DEV_URL ?? `http://127.0.0.1:${corePort()}`);
     }
   });
 });
@@ -1271,7 +1426,7 @@ app.on("will-quit", () => {
   globalShortcut.unregisterAll();
   // The browser pane outlives its window (it runs in the background for the phone): it closes with the app.
   if (pane) {
-    server?.services.browser.attachPane(undefined);
+    core?.browser.attachPane(undefined);
     pane.destroy();
     pane = undefined;
   }
@@ -1295,9 +1450,11 @@ app.on("before-quit", (event) => {
     void noteCompanion();
     spawn(file, process.platform === "win32" ? ["/S"] : [], { detached: true, stdio: "ignore" }).unref();
   }
-  if (!server) return;
+  if (!core) return;
   event.preventDefault();
-  const s = server;
+  // In its own process or in this one: either way it closes (saves, ends tunnels) before the app exits.
+  const s = core;
+  core = undefined;
   server = undefined;
   // Never hang on the way out (a restart that never came back was seen on the PC): after 10 s, exit anyway, so a
   // relaunch can start the new copy.

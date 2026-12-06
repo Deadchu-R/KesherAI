@@ -888,6 +888,15 @@ export const KesherConfigSchema = z.object({
       autoUpdateHours: z.number().int().min(1).max(720).default(24),
     })
     .prefault({}),
+  /**
+   * How the desktop app runs this server. `separateProcess`: in its own process, so heavy work never freezes the
+   * windows (apps/desktop/src/server-supervisor.ts); off: inside the window process, as before. Read at app start.
+   */
+  server: z
+    .object({
+      separateProcess: z.boolean().default(true),
+    })
+    .prefault({}),
   /** Notifications when long work ends or KesherAI waits for an answer. */
   notifications: z
     .object({

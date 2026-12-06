@@ -8,6 +8,7 @@
 import { getCache } from "./api-cache";
 import { inboxDeltas, isDeltaPath } from "./inbox-delta";
 import { netFailure, netFailureText, shouldRetry } from "./net-errors";
+import { reportReach } from "./server-busy";
 import type { ChatMessage, ChatStreamEvent, ModelInfo, Asset } from "@kesher/shared";
 
 const TOKEN_KEY = "kesher-token";
@@ -178,7 +179,10 @@ async function send<T>(path: string, init: Omit<RequestInit, "body"> & { body?: 
   let res: Response;
   try {
     res = await fetchOnce(path, { ...init, headers, body }, init.signal, timed, method);
+    reportReach(undefined);
   } catch (e) {
+    // The page's "busy / reconnecting" strip (server-busy.ts, ServerBusy.tsx) shows while the server does not answer.
+    reportReach(netFailure(e));
     // The browser's raw text ("signal timed out", "Failed to fetch") becomes a friendly one (net-errors.ts); a stop
     // the caller asked for keeps its AbortError so the caller can ignore it.
     rethrowFriendly(e);

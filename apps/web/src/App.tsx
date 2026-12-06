@@ -45,6 +45,7 @@ import { PairPrompt } from "./PairPrompt";
 import { PageBoundary, SlowLoading } from "./PageBoundary";
 import { safeDecode } from "./stale-shell";
 import { Reconnecting } from "./Reconnect";
+import { ServerBusy } from "./ServerBusy";
 import { PcDrop } from "./PcDrop";
 import { UpdatedCard } from "./UpdatedCard";
 import { ResumeCard } from "./ResumeCard";
@@ -457,6 +458,7 @@ export function App() {
       <PageBoundary page="chrome:ArtifactPanel" silent><ArtifactPanel /></PageBoundary>
       <PairPrompt />
       <Reconnecting />
+      <ServerBusy />
       <PcDrop />
       <VersionWatch />
       <main className="main" id="main-content">
