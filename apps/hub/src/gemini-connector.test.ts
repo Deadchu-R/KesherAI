@@ -330,7 +330,7 @@ test("designs: kesher_next_design leases tasks per agent with the rules and how 
   assert.match(String(a.structuredContent?.prompt), /the Chat screen[\s\S]*--accent: #98a3ff[\s\S]*kesher_submit_design[\s\S]*"KesherAI-D#t7 Chat", task_id "t7", agent "A"/);
   assert.equal((await next({ agent: "A" })).structuredContent?.id, "t7", "the same agent gets the same task again");
   assert.equal((await next({ agent: "B" })).structuredContent?.id, "rev-d-1");
-  assert.equal((await next({ agent: "A", count: 4 })).isError, true, "at most 3 at once");
+  assert.equal((await next({ agent: "A", count: 11 })).isError, true, "at most 10 at once");
   assert.equal((await next({ agent: "C" })).isError, true, "C is outside the 2 agents in use");
   // Research and design leases are apart: a research pull does not touch design leases.
   const research = (await rpc(hub, path, "tools/call", { name: "kesher_next_research", arguments: { agent: "A" } })).data.result as { structuredContent?: Record<string, unknown> };
@@ -404,7 +404,7 @@ test("designs: the design link gives the text prompt (no tools), one or a batch,
   assert.match(one.text, /^KESHER-DESIGN-ID: t7[\s\S]*No tool or connector is needed[\s\S]*KesherAI-D#t7 Chat[\s\S]*```html/);
   const two = await pullGet(hub, `/g/${made.secret}/A/design?n=2`);
   assert.match(two.text, /design batch for agent A[\s\S]*KESHER-DESIGN-ID: t7[\s\S]*==========[\s\S]*KESHER-DESIGN-ID: rev-d-1/);
-  assert.equal((await pullGet(hub, `/g/${made.secret}/B/design?n=4`)).status, 400);
+  assert.equal((await pullGet(hub, `/g/${made.secret}/B/design?n=11`)).status, 400);
   assert.equal((await pullGet(hub, `/g/${made.secret}/B`)).text.includes("KESHER-DESIGN-ID"), false, "the research address never hands out designs");
 });
 

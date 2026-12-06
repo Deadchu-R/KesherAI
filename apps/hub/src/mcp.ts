@@ -557,7 +557,7 @@ function BATCH_CLAIM_SCHEMA(plan: boolean) {
 }
 
 /** The most design tasks one `kesher_next_design` call may take (each prompt carries the full rules). */
-export const DESIGN_BATCH_MAX = 3;
+export const DESIGN_BATCH_MAX = 10;
 
 /**
  * The Gemini connector's tools: send research, send a screen design, and the research agents' pull of their next
