@@ -86,6 +86,32 @@ export function quoteEvidence(answer: string, sources: readonly string[]): strin
   return missing.slice(0, 5).map((q) => `Quote not found in the sources: "${q.slice(0, 120)}"`).join("\n");
 }
 
+/** A claim that checks passed (English or Hebrew). */
+const PASS_CLAIM = /\b(all )?(the )?(tests?|checks?|lint|typecheck|build)\b[^.\n]{0,40}\b(pass(ed|es|ing)?|green|clean|succe(ed|eded|ssful))\b|\bno (errors|failures)\b|(הבדיקות|הטסטים|הבנייה)[^.\n]{0,30}(עברו|עוברים|הצליחה)/i;
+
+/** Signs that a test, lint or compile run failed: node:test "# fail 2", "FAIL", "N failed", eslint "N problems", tsc "error TS1234". */
+const FAIL_MARK = /^# fail [1-9]|\bFAIL\b|\b[1-9]\d* (tests? )?failed\b|✖ [1-9]\d* problems?|\berror TS\d+/m;
+
+/** What a test, lint or compile run looks like (so an unrelated tool output is not read as a run). */
+const RUN_MARK = /^# (tests|pass|fail) \d+|\berror TS\d+|\d+ (problems?|passed|failed)|✖ \d+ problems?|\bFAIL\b/m;
+
+/**
+ * Evidence from a test or lint run: when the answer says the checks pass but the newest run in this conversation
+ * (the first source that looks like a test, lint or compile output) shows failures, the critic is told so. Silent
+ * when the answer claims nothing, when no run is in the sources, or when the newest run was clean.
+ *
+ * @param answer - The worker's answer.
+ * @param sources - Tool outputs of the chat, newest first (see {@link toolOutputSources}).
+ * @returns One line naming the failing run, or "".
+ */
+export function runEvidence(answer: string, sources: readonly string[]): string {
+  if (!PASS_CLAIM.test(answer)) return "";
+  const run = sources.find((s) => RUN_MARK.test(s));
+  if (!run || !FAIL_MARK.test(run)) return "";
+  const line = run.split("\n").find((l) => FAIL_MARK.test(l)) ?? "";
+  return `The answer says the checks pass, but the latest test/lint run in this chat failed: ${line.trim().slice(0, 160)}`;
+}
+
 /**
  * The texts an answer could have relied on: what the tools returned in this conversation (a file read, a search
  * result), the full output when the model was shown a shortened one. The newest come first and the total is capped,

@@ -1,6 +1,26 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PICK_MODELS, needGb, rankForTask, recommendPerTask } from "./model-recommend.js";
+import { PICK_MODELS, mergePickModels, needGb, parseCuratedUpdate, rankForTask, recommendPerTask } from "./model-recommend.js";
+
+test("parseCuratedUpdate keeps valid rows, drops broken ones, clamps quality", () => {
+  const good = { id: "new-9b", name: "New 9B", quant: "Q4_K_M", weightsGb: 5.5, kvGbPer32k: 0.5, refTps: 100, quality: { chat: 140, code: 70, bogus: 5 } };
+  const got = parseCuratedUpdate({ models: [good, { ...good, id: "Bad Id" }, { ...good, id: "x", weightsGb: 0 }, { ...good, id: "y", quality: {} }, null, "text"] });
+  assert.equal(got.length, 1);
+  assert.deepEqual(got[0]!.quality, { chat: 100, code: 70 });
+  assert.equal(got[0]!.mmprojGb, 0);
+  assert.deepEqual(parseCuratedUpdate(undefined), []);
+  assert.equal(parseCuratedUpdate([good]).length, 1);
+});
+
+test("mergePickModels replaces by id and appends new ids", () => {
+  const first = PICK_MODELS[0]!;
+  const merged = mergePickModels(PICK_MODELS, [{ ...first, name: "Renamed" }, { ...first, id: "added" }]);
+  assert.equal(merged.length, PICK_MODELS.length + 1);
+  assert.equal(merged[0]!.name, "Renamed");
+  assert.equal(merged.at(-1)!.id, "added");
+  const rows = recommendPerTask({ vramGb: 24, ramGb: 64 }, 3, merged);
+  assert.ok(rows.length > 0);
+});
 
 const rtx3090 = { vramGb: 24, ramGb: 94 };
 

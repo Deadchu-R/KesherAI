@@ -17,7 +17,7 @@ import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, parse as parsePath, resolve as resolvePath } from "node:path";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { AgentSession, CODE_TOOLS, modelReviewer, debateTurn, buildSystemPrompt, quoteEvidence, toolOutputSources, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type TeamMember } from "@kesher/agent";
+import { AgentSession, CODE_TOOLS, modelReviewer, debateTurn, buildSystemPrompt, quoteEvidence, runEvidence, toolOutputSources, webSearchTool, webFetchTool, isSearchQuery, searchQueryFor, type AgentTool, type GateTurn, type SessionHooks, type ModelTurn, type TeamMember } from "@kesher/agent";
 import { detectHardwareCached } from "@kesher/downloads";
 import { branding, editQueued, moveQueued, sendNowQueued, VOICE_BRIEF, type ThinkingLevel, type AgentEvent, type AgentMessage, type Conversation, type ConversationKind, type HelperRunInfo, type PermissionMode, type ProjectEnvironment, type Teammate, type StopAfter, type RunMark } from "@kesher/shared";
 import { UNITY_TOOL_NAMES } from "./unity-tools.js";
@@ -245,7 +245,11 @@ export class ConversationManager {
       get tokenBudget() { return cfg().tokenBudget; },
       get maxRevisions() { return cfg().maxRevisions; },
       // Stage 2: a quote in the answer that no tool output of this chat contains is handed to the critic as a fact (made-up quotes).
-      evidence: (answer, messages) => quoteEvidence(answer, toolOutputSources(messages)),
+      // Also: "the tests pass" when the newest test/lint run of the chat failed (runEvidence).
+      evidence: (answer, messages) => {
+        const sources = toolOutputSources(messages);
+        return [quoteEvidence(answer, sources), runEvidence(answer, sources)].filter(Boolean).join("\n");
+      },
       // Under the answer: a grey note that the critic checked it (and changed it, or found it fine).
       onChecked: ({ revised }) => this.sessions.get(chatId)?.note(revised ? "Checked by a critic: the answer was corrected." : "Checked by a critic: no problems found."),
     }, () => debateOn(this.deps.library.summary(chatId)?.debate, cfg().on));

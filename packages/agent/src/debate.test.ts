@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { debateTurn, modelFamily, parseVerdict, pickCriticModel, quoteEvidence, toolOutputSources } from "./debate.js";
+import { debateTurn, modelFamily, parseVerdict, pickCriticModel, quoteEvidence, runEvidence, toolOutputSources } from "./debate.js";
 import type { ModelTurn } from "./session.js";
 
 /** A scripted model: answers in order and remembers what it was asked. */
@@ -109,6 +109,15 @@ test("onChecked: tells once the critic really checked, and whether it changed th
   // Off: nothing was checked, nothing is reported.
   await run(debateTurn(script(["x"]).model, { planner: script([]).model, critic: script([]).model, onChecked: (i) => seen.push(i) }, () => false));
   assert.equal(seen.length, 2);
+});
+
+test("runEvidence: a pass claim against a failed run is reported, other cases stay silent", () => {
+  const failed = "# tests 12\n# pass 10\n# fail 2\n";
+  assert.match(runEvidence("All the tests pass now.", ["unrelated", failed]), /latest test\/lint run in this chat failed: # fail 2/);
+  assert.match(runEvidence("הבדיקות עברו", ["src/a.ts(3,1): error TS2304: x"]), /error TS2304/);
+  assert.equal(runEvidence("I changed the file.", [failed]), "");
+  assert.equal(runEvidence("All tests pass.", ["# tests 3\n# pass 3\n# fail 0\n", failed]), "");
+  assert.equal(runEvidence("All tests pass.", ["just a file"]), "");
 });
 
 test("toolOutputSources: tool results newest first, the full output of a shortened one, capped", () => {
