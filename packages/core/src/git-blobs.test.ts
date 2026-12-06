@@ -56,7 +56,7 @@ test("one batch process replaces two per file (measured: 30 files)", async () =>
     stop();
 
     assert.equal(pairCalls, 61, "30 sizes + 30 bodies + the missing file's size");
-    assert.match(line, /spawns\/min=1 git:cat-file=1/);
+    assert.match(line, /spawns\/min=1 top=git:cat-file git:cat-file=1/);
     assert.equal(after.size, 30);
     assert.equal(after.get("HEAD:f7.md")?.text, "קובץ 7\n");
     assert.equal(after.has("HEAD:missing.md"), false);

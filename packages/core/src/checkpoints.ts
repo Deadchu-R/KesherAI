@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, rm, stat, statfs, writeFile } from "node:fs/promises";
 import { join, relative, resolve as resolvePath, sep } from "node:path";
+import { backgroundGit, fastGitArgs } from "./bg-git.js";
 
 /**
  * Checkpoints for coding sessions: before each message, KesherAI saves the
@@ -21,6 +22,11 @@ import { join, relative, resolve as resolvePath, sep } from "node:path";
  * - Retention: checkpoints older than N days go, then the oldest until the total is under the size cap; stores of
  *   deleted chats go; the old one-store-per-chat layout (`<chat>.git`) is only read, and removed by the same rules.
  * - Below 20 GB free on the data drive no new checkpoint is taken (and the owner is told once).
+ *
+ * PC load (06.12): every git run waits for a place in the app-wide background line (bg-git.ts, a few at once) and uses
+ * the light per-run settings (untracked cache, no fsmonitor, no auto gc); one chat's checkpoints are taken one at a
+ * time and at most one every few seconds (a message sent right after the last checkpoint points at it); the scan for
+ * big files runs at most once an hour per store.
  */
 
 /** One saved state. */
@@ -95,13 +101,18 @@ export async function bigFiles(root: string, limit = 200_000, min = BIG_FILE): P
 const EXCLUDE_MARK = "# KesherAI checkpoints: skipped names and files over the size limit";
 const IDENTITY = { GIT_AUTHOR_NAME: "KesherAI", GIT_AUTHOR_EMAIL: "checkpoints@kesher.local", GIT_COMMITTER_NAME: "KesherAI", GIT_COMMITTER_EMAIL: "checkpoints@kesher.local" };
 
-function git(args: string[], env: Record<string, string>, timeout = 120_000): Promise<string> {
-  return new Promise((resolve, reject) => {
-    execFile("git", args, { env: { ...process.env, ...env }, timeout, windowsHide: true, maxBuffer: 32 * 1024 * 1024 }, (err, stdout, stderr) => {
+/**
+ * Runs git in the background line (bg-git.ts).
+ *
+ * @param fast - Put the light per-run settings first (off for `gc`, which `gc.auto=0` would turn into nothing).
+ */
+function git(args: string[], env: Record<string, string>, timeout = 120_000, fast = true): Promise<string> {
+  return backgroundGit.run(() => new Promise<string>((resolve, reject) => {
+    execFile("git", fast ? fastGitArgs(args) : args, { env: { ...process.env, ...env }, timeout, windowsHide: true, maxBuffer: 32 * 1024 * 1024 }, (err, stdout, stderr) => {
       if (err) reject(new Error((stderr || err.message).toString().trim().split("\n").slice(-2).join(" ")));
       else resolve(stdout.toString().trim());
     });
-  });
+  }));
 }
 
 /** Settings and test hooks for {@link Checkpoints}; everything is optional. */
@@ -124,6 +135,8 @@ export interface CheckpointOptions {
   pruneExpire?: string;
   /** Files over this many bytes are skipped (default 50 MB). */
   bigFileBytes?: number;
+  /** A chat's next checkpoint within this many ms of its last one points at the last one instead of scanning again (default 10 s). */
+  minGapMs?: number;
 }
 
 /** What the checkpoints take on disk, for the disk manager and Settings. */
@@ -194,6 +207,8 @@ export class Checkpoints {
   private readonly compacting = new Set<string>();
   private readonly sinceCompact = new Map<string, number>();
   private noticed = false;
+  /** Checkpoints being taken, by chat key: a second ask for the same key waits for the first. */
+  private readonly taking = new Map<string, Promise<Checkpoint | undefined>>();
   private readonly o: Required<Omit<CheckpointOptions, "onLowSpace">> & Pick<CheckpointOptions, "onLowSpace">;
 
   /**
@@ -211,6 +226,7 @@ export class Checkpoints {
       compactEvery: opts.compactEvery ?? 5,
       pruneExpire: opts.pruneExpire ?? "10.minutes.ago",
       bigFileBytes: opts.bigFileBytes ?? BIG_FILE,
+      minGapMs: opts.minGapMs ?? 10_000,
       onLowSpace: opts.onLowSpace,
     };
   }
@@ -289,7 +305,8 @@ export class Checkpoints {
   }
 
   /**
-   * Rewrites the store's skip list (built-in names plus every file over the size limit) at most every 10 minutes, and
+   * Rewrites the store's skip list (built-in names plus every file over the size limit) at most once an hour (the scan
+   * looks at up to 200,000 files, each one a call on the disk's thread pool), and
    * drops files that grew past the limit since they were saved.
    */
   private async refreshExcludes(env: Record<string, string>, store: string, workspace: string): Promise<void> {
@@ -297,7 +314,7 @@ export class Checkpoints {
     const st = await stat(file).catch(() => undefined);
     const text = await readFile(file, "utf8").catch(() => "");
     // git's own template file (comments only) does not count as ours.
-    if (st && text.startsWith(EXCLUDE_MARK) && this.o.now() - st.mtimeMs < 10 * 60_000) return;
+    if (st && text.startsWith(EXCLUDE_MARK) && this.o.now() - st.mtimeMs < 60 * 60_000) return;
     const big = await bigFiles(workspace, 200_000, this.o.bigFileBytes);
     const before = new Set(text.split("\n"));
     await writeFile(file, [EXCLUDE_MARK, ...EXCLUDES, ...big].join("\n") + "\n");
@@ -326,12 +343,33 @@ export class Checkpoints {
    * @param key - The chat's checkpoint key.
    * @param workspace - The project folder.
    * @param label - What it is before (the user's message).
+   * @param fresh - Always scan the folder, even right after the last checkpoint (before a restore).
    * @returns The checkpoint, or undefined when git is missing or the drive is nearly full.
    */
-  async snapshot(key: string, workspace: string, label: string): Promise<Checkpoint | undefined> {
+  async snapshot(key: string, workspace: string, label: string, fresh = false): Promise<Checkpoint | undefined> {
+    // One at a time per chat: a second ask waits for the first, then (being within the gap) points at its state.
+    for (let busy = this.taking.get(key); busy; busy = this.taking.get(key)) await busy.catch(() => undefined);
+    const run = this.take(key, workspace, label, fresh);
+    this.taking.set(key, run);
+    try {
+      return await run;
+    } finally {
+      if (this.taking.get(key) === run) this.taking.delete(key);
+    }
+  }
+
+  private async take(key: string, workspace: string, label: string, fresh: boolean): Promise<Checkpoint | undefined> {
     if (!(await this.hasGit()) || !existsSync(workspace)) return undefined;
     if (await this.lowSpace()) return undefined;
     const sid = storeIdFor(workspace);
+    const recent = fresh ? undefined : await this.record(key);
+    const last0 = recent?.list.at(-1);
+    if (recent && last0?.store === sid && this.o.now() - Date.parse(last0.at) < this.o.minGapMs) {
+      // Taken a moment ago: this message points at the same state, with no new scan of the folder.
+      const cp: Checkpoint = { id: last0.id, label: label.slice(0, 200), at: new Date(this.o.now()).toISOString(), files: 0, store: sid };
+      await this.saveRecord(key, { workspace, list: [...recent.list, cp] });
+      return cp;
+    }
     const env = await this.ensure(sid, key, workspace);
     await git(["add", "-A", "."], env, 600_000);
     const tree = await git(["write-tree"], env);
@@ -373,7 +411,7 @@ export class Checkpoints {
       if (force) {
         await git(["repack", "-a", "-d", "-q"], env, 900_000);
         await git(["prune", `--expire=${this.o.pruneExpire}`], env, 900_000);
-      } else await git(["gc", "--auto", "--quiet"], env, 900_000);
+      } else await git(["gc", "--auto", "--quiet"], env, 900_000, false);
     } finally {
       this.compacting.delete(storeId);
     }
@@ -405,7 +443,7 @@ export class Checkpoints {
     const target = (await this.record(key)).list.find((c) => c.id === id);
     const old = !target && (await this.legacyIndex(key)).find((c) => c.id === id);
     if (!target && !old) throw new Error("No such checkpoint.");
-    const before = await this.snapshot(key, workspace, `Before restoring to: ${(target ?? old as Checkpoint).label}`);
+    const before = await this.snapshot(key, workspace, `Before restoring to: ${(target ?? old as Checkpoint).label}`, true);
     if (target?.store) {
       if (!existsSync(join(this.storePath(target.store), "HEAD"))) throw new Error("No such checkpoint.");
       const env = this.env(target.store, key, workspace);

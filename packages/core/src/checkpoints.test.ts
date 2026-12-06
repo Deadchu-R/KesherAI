@@ -12,7 +12,7 @@ const DAY = 86_400_000;
 /** A checkpoints folder with plenty of (pretend) free space, unless the test says otherwise. */
 const make = async (opts: CheckpointOptions = {}) => {
   const dir = await mkdtemp(join(tmpdir(), "kesher-cps-"));
-  return { dir, cps: new Checkpoints(dir, { freeBytes: PLENTY, pruneExpire: "now", ...opts }) };
+  return { dir, cps: new Checkpoints(dir, { freeBytes: PLENTY, pruneExpire: "now", minGapMs: 0, ...opts }) };
 };
 const count = (store: string) => Object.fromEntries(execFileSync("git", ["--git-dir", store, "count-objects", "-v"]).toString().trim().split("\n").map((l) => l.split(": ")));
 
@@ -87,7 +87,7 @@ test("files over the size limit and engine caches are skipped", async (t) => {
   assert.deepEqual(files, ["small.txt"]);
   // A file that grows past the limit later leaves the next checkpoint.
   await writeFile(join(ws, "small.txt"), "y".repeat(5000));
-  now += 11 * 60_000;
+  now += 61 * 60_000;
   const later = (await cps.snapshot("c", ws, "grown"))!;
   const after = execFileSync("git", ["--git-dir", join(dir, "shared", `${sid}.git`), "ls-tree", "-r", "--name-only", later.id]).toString().trim();
   assert.equal(after, "", "a file that grew past the limit is dropped from the next checkpoint");
@@ -175,4 +175,27 @@ test("checkpoints from before the shared stores can still be listed and restored
   await cps.restore("old-chat", ws, id);
   assert.equal(await readFile(join(ws, "a.txt"), "utf8"), "v1");
   assert.equal(existsSync(join(ws, "b.txt")), false);
+});
+
+test("a checkpoint right after the last one points at it; one chat's checkpoints run one at a time; a restore always scans", async (t) => {
+  let now = Date.now();
+  const { cps } = await make({ minGapMs: 10_000, now: () => now });
+  if (!(await cps.hasGit())) return t.skip("git is not installed");
+  const ws = await mkdtemp(join(tmpdir(), "kesher-ws-"));
+  await writeFile(join(ws, "a.txt"), "1");
+  // Two asks at once for the same chat: the second waits for the first and shares its state (no second scan).
+  const [a, b] = await Promise.all([cps.snapshot("c", ws, "one"), cps.snapshot("c", ws, "two")]);
+  assert.equal(b!.id, a!.id);
+  assert.equal(b!.files, 0);
+  await writeFile(join(ws, "a.txt"), "2");
+  now += 11_000;
+  const c = (await cps.snapshot("c", ws, "three"))!;
+  assert.notEqual(c.id, a!.id, "after the gap the folder is scanned again");
+  assert.deepEqual((await cps.list("c")).map((x) => x.label), ["one", "two", "three"]);
+  // Within the gap, a restore still saves the current state first, so it can be undone.
+  await writeFile(join(ws, "a.txt"), "3");
+  const before = (await cps.restore("c", ws, a!.id))!;
+  assert.equal(await readFile(join(ws, "a.txt"), "utf8"), "1");
+  await cps.restore("c", ws, before.id);
+  assert.equal(await readFile(join(ws, "a.txt"), "utf8"), "3");
 });

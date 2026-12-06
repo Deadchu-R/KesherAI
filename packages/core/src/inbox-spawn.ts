@@ -10,6 +10,7 @@
  */
 import { existsSync } from "node:fs";
 import { win32 } from "node:path";
+import { fastGitArgs } from "./bg-git.js";
 import { INBOX_GIT_MISSING } from "@kesher/shared";
 
 /** The program, its arguments and whether a shell runs it. */
@@ -42,14 +43,15 @@ export function findGit(platform: NodeJS.Platform = process.platform, env: NodeJ
 }
 
 /**
- * Plans a git run: the git program with exactly these arguments, never a shell.
+ * Plans a git run: the git program with these arguments (after the light `-c` settings of bg-git.ts), never a shell.
  *
  * @param git - The git program ({@link findGit}).
  * @param args - git's arguments, starting with the git command (`["fetch", "--quiet", …]`).
  * @returns The plan.
  */
 export function gitPlan(git: string, args: string[]): SpawnPlan {
-  return { program: git, args: [...args], shell: false };
+  // The light per-run settings (bg-git.ts): no fsmonitor, no auto gc mid-task, the untracked cache.
+  return { program: git, args: fastGitArgs(args), shell: false };
 }
 
 /**

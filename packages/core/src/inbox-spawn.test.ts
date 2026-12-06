@@ -1,16 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { INBOX_GIT_MISSING } from "@kesher/shared";
+import { GIT_FAST_FLAGS } from "./bg-git.js";
 import { commandPlan, findGit, gitPlan, startErrorText } from "./inbox-spawn.js";
 
 test("git runs as the git program, never through a shell, on Windows too", () => {
   // The bug: `["fetch", …]` became the program and cmd.exe said "'fetch' is not recognized".
   const plan = gitPlan("C:\\Program Files\\Git\\cmd\\git.exe", ["fetch", "--quiet", "--no-tags", "origin", "+refs/heads/main:refs/remotes/origin/main"]);
   assert.equal(plan.program, "C:\\Program Files\\Git\\cmd\\git.exe");
-  assert.deepEqual(plan.args.slice(0, 2), ["fetch", "--quiet"]);
+  assert.deepEqual(plan.args.slice(GIT_FAST_FLAGS.length, GIT_FAST_FLAGS.length + 2), ["fetch", "--quiet"]);
+  assert.deepEqual(plan.args.slice(0, GIT_FAST_FLAGS.length), [...GIT_FAST_FLAGS]);
   assert.equal(plan.shell, false);
   // Shell syntax in git's arguments (a commit message, a path) is safe: no shell reads it.
-  assert.deepEqual(gitPlan("git", ["commit", "-m", "a & b | c"]).args, ["commit", "-m", "a & b | c"]);
+  assert.deepEqual(gitPlan("git", ["commit", "-m", "a & b | c"]).args.slice(-3), ["commit", "-m", "a & b | c"]);
 });
 
 test("findGit: PATH first, then the Git for Windows folders, else plain git", () => {
