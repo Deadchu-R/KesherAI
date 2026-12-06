@@ -152,7 +152,13 @@ async function runningCore(port: number): Promise<string | undefined> {
   return url;
 }
 
-async function startCore(): Promise<string> {
+/**
+ * Starts the server (or finds one already running).
+ *
+ * @param inProcess - Run it inside this process even when the separate process is on (it crashed again and again).
+ * @returns The server's address.
+ */
+async function startCore(inProcess = false): Promise<string> {
   // KesherAI is already running (e.g. `pnpm dev` or the browser version): show that one. A separate data folder
   // (KESHER_DATA_DIR, e.g. a test profile with its own port) always starts its own.
   const existing = process.env.KESHER_DATA_DIR ? undefined : await runningCore(branding.defaultPort);
@@ -166,9 +172,15 @@ async function startCore(): Promise<string> {
   // Without the server key (it could not be written) the server process could not seal new secrets: in-process then.
   const keyMissing = safeStorage.isEncryptionAvailable() && !sealKey;
   if (keyMissing) mainLog?.("[perf] server: no server key, so the server runs inside the window process");
-  if (wantSeparateProcess(config) && !keyMissing) {
+  if (!inProcess && wantSeparateProcess(config) && !keyMissing) {
     const t0 = Date.now();
-    const r = await startSeparateServer({ fork: (entry, args, opts) => utilityProcess.fork(entry, args, opts), hooks: separateHooks(root, camera), heapMb, down: (reason) => mainLog?.(`[perf] server: down (${reason}); the window stays and reconnects`) });
+    const r = await startSeparateServer({
+      fork: (entry, args, opts) => utilityProcess.fork(entry, args, opts),
+      hooks: separateHooks(root, camera),
+      heapMb,
+      down: (reason) => mainLog?.(`[perf] server: down (${reason}); the window stays and reconnects`),
+      gaveUp: (reason) => void fallBackInProcess(reason),
+    });
     if ("link" in r) {
       core = r.link;
       mainLog?.(`[perf] server: separate process (${Date.now() - t0} ms to healthy)`);
@@ -246,6 +258,42 @@ async function startCore(): Promise<string> {
     const other = (err as NodeJS.ErrnoException).code === "EADDRINUSE" ? await runningCore(s.services.config.port) : undefined;
     if (other) return other;
     throw err;
+  }
+}
+
+/**
+ * The separate server process crashed again and again (server-supervisor.ts gave up): the server runs inside this
+ * process for the rest of this run, the windows load it again and the browser pane is wired to it.
+ *
+ * @param reason - Why the supervisor gave up (for main.log).
+ */
+async function fallBackInProcess(reason: string): Promise<void> {
+  if (quitting) return;
+  mainLog?.(`[perf] server: separate process kept crashing (${reason}); falling back to the server inside the window process for this run`);
+  core = undefined;
+  // The pane forwards to the gone process's bridge: made again for the in-process server (its tabs start fresh).
+  if (pane) {
+    pane.detachWindow();
+    pane.destroy();
+    pane = undefined;
+  }
+  try {
+    const url = await startCore(true);
+    // Same address (the usual case): each window reloads its own page; otherwise it opens the new address.
+    const origin = new URL(url).origin;
+    for (const w of BrowserWindow.getAllWindows()) {
+      const at = w.webContents.getURL();
+      if (at.startsWith(`${origin}/`) || process.env.KESHER_DEV_URL) w.webContents.reload();
+      else if (at.startsWith("http://127.0.0.1:")) void w.loadURL(url);
+    }
+    try {
+      const p = setupBrowserPane();
+      if (p && paneWin && !paneWin.isDestroyed()) p.attachWindow(paneWin);
+    } catch (err) {
+      console.warn(`[browser pane] ${(err as Error).message}`);
+    }
+  } catch (err) {
+    await rescue(err);
   }
 }
 

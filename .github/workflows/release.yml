@@ -160,6 +160,12 @@ jobs:
             for i in $(seq 1 30); do curl -fsI "http://127.0.0.1:8099/v$(node -p "require('./apps/desktop/node_modules/electron/package.json').version")/SHASUMS256.txt" >/dev/null && break; sleep 1; done
             export ELECTRON_MIRROR=http://127.0.0.1:8099/ ELECTRON_BUILDER_BINARIES_MIRROR=http://127.0.0.1:8099/
           fi
+          # Windows: the packaged app itself starts and its server runs in its own process (scripts/smoke-desktop.mjs),
+          # before anything is uploaded to the release.
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            pnpm --filter @kesher/desktop exec electron-builder --win --dir --publish never
+            node scripts/smoke-desktop.mjs apps/desktop/out/win-unpacked/KesherAI.exe
+          fi
           for attempt in 1 2 3 4; do
             pnpm --filter @kesher/desktop exec electron-builder --publish always && exit 0
             echo "Build attempt $attempt failed; trying again in $((attempt * 60)) seconds."
@@ -186,6 +192,9 @@ jobs:
       # packed into the installer, which is signed too, then published. Each signing waits for an approver.
       - if: runner.os == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
         run: pnpm --filter @kesher/desktop exec electron-builder --win --dir --publish never
+      # The packaged app starts and its server runs in its own process (scripts/smoke-desktop.mjs), before signing.
+      - if: runner.os == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
+        run: node scripts/smoke-desktop.mjs apps/desktop/out/win-unpacked/KesherAI.exe
       - if: runner.os == 'Windows' && vars.SIGNPATH_ORGANIZATION_ID != ''
         id: app-unsigned
         uses: actions/upload-artifact@v4

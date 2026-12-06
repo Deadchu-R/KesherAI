@@ -204,12 +204,19 @@ export function answer(bridge: IpcBridge, hooks: WindowHooks): void {
  * @param o.health - Whether the server answers (default: GET /api/health).
  * @param o.heapMb - The server process's heap limit.
  * @param o.down - Called when the process is gone or stuck (a restart follows).
+ * @param o.gaveUp - Called once when the process crashed again and again (no more restarts; main.ts then runs the
+ *   server in-process for the rest of this run).
  * @param o.ready - Called on every (re)start with the server's address.
  * @param o.timings - Supervisor timings (tests and diagnostics).
  * @returns The link, or the reason the process did not become healthy (main.ts then runs the server in-process).
  */
-export async function startSeparateServer(o: { fork: ForkFn; entry?: string; health?: (url: string) => Promise<boolean>; hooks: WindowHooks; heapMb: number; down?: (reason: string) => void; ready?: (url: string) => void; timings?: Partial<SupervisorOptions> }): Promise<{ link: CoreLink; url: string } | { error: string }> {
+export async function startSeparateServer(o: { fork: ForkFn; entry?: string; health?: (url: string) => Promise<boolean>; hooks: WindowHooks; heapMb: number; down?: (reason: string) => void; gaveUp?: (reason: string) => void; ready?: (url: string) => void; timings?: Partial<SupervisorOptions> }): Promise<{ link: CoreLink; url: string } | { error: string }> {
   const pane = new RemotePane();
+  let timers: ReturnType<typeof setInterval>[] = [];
+  const stopTimers = () => {
+    timers.forEach((t) => clearInterval(t));
+    timers = [];
+  };
   let last: HostStatus = { port: 0, notificationsDesktop: true, keepAwake: false, serving: false, working: false };
   const entry = o.entry ?? join(import.meta.dirname, "server-host.js");
   const spawn = (): ServerChild => {
@@ -238,6 +245,10 @@ export async function startSeparateServer(o: { fork: ForkFn; entry?: string; hea
         o.ready?.(url);
       },
       down: (reason) => o.down?.(reason),
+      gaveUp: (reason) => {
+        stopTimers();
+        o.gaveUp?.(reason);
+      },
     },
     o.timings,
   );
@@ -245,13 +256,15 @@ export async function startSeparateServer(o: { fork: ForkFn; entry?: string; hea
   if (!r.ok) return { error: r.reason };
   last.port = Number(new URL(r.url).port);
   // The values the core reads synchronously, kept fresh in the server process.
-  const push = setInterval(() => {
-    const b = sup.child?.bridge;
-    if (!b) return;
-    b.emit("idle", { sec: o.hooks.idleSec() });
-    b.emit("displays", { list: o.hooks.displayList() });
-  }, 5_000);
-  const pushMetrics = setInterval(() => sup.child?.bridge.emit("metrics", { list: o.hooks.metrics() }), 15_000);
+  timers = [
+    setInterval(() => {
+      const b = sup.child?.bridge;
+      if (!b) return;
+      b.emit("idle", { sec: o.hooks.idleSec() });
+      b.emit("displays", { list: o.hooks.displayList() });
+    }, 5_000),
+    setInterval(() => sup.child?.bridge.emit("metrics", { list: o.hooks.metrics() }), 15_000),
+  ];
   const ask = <T>(type: string, payload?: unknown, ms = 5_000): Promise<T> => {
     const b = sup.child?.bridge;
     return b ? b.request<T>(type, payload, { timeoutMs: ms }) : Promise.reject(new Error("The server is restarting."));
@@ -269,8 +282,7 @@ export async function startSeparateServer(o: { fork: ForkFn; entry?: string; hea
     devicePeer: async (id) => (await ask<{ url: string; token: string } | null>("device-peer", id)) ?? undefined,
     browser: pane,
     close: async () => {
-      clearInterval(push);
-      clearInterval(pushMetrics);
+      stopTimers();
       await sup.stop();
     },
   };

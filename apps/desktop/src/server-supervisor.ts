@@ -10,7 +10,9 @@
  * - writes `[perf] server: ...` lines for every start, exit and restart.
  *
  * The first start has its own result: when the process never became healthy, the caller falls back to running the
- * server in the window process as before (main.ts). No Electron import here, so the tests drive it with fakes.
+ * server in the window process as before (main.ts). A process that keeps crashing later (3 times in 2 minutes, or 5
+ * failed restarts in a row) is given up for this run: `gaveUp` tells the caller, which then also runs the server in
+ * the window process. No Electron import here, so the tests drive it with fakes.
  */
 import type { IpcBridge } from "./ipc-bridge.js";
 
@@ -62,6 +64,14 @@ export interface SupervisorOptions {
   backoffMaxMs: number;
   /** A process up this long resets the pause to the first one. Default 60 s. */
   stableMs: number;
+  /** Crashes (a running process ended, or a restart failed) within {@link SupervisorOptions.crashWindowMs} before giving up. Default 3. */
+  crashLimit: number;
+  /** The window the crashes are counted in. Default 2 minutes. */
+  crashWindowMs: number;
+  /** Failed restarts in a row before giving up, however slowly they failed. Default 5. */
+  maxFailedRestarts: number;
+  /** How long a process that was ended may take to really end (its port is free after it). Default 5 s. */
+  exitWaitMs: number;
   /** How often `/api/health` is asked while waiting. Default 250 ms. */
   healthPollMs: number;
   /** A heartbeat slower than this is written to the log (the server's event loop was blocked). Default 1 s. */
@@ -79,6 +89,10 @@ export const SUPERVISOR_DEFAULTS: SupervisorOptions = {
   backoffFirstMs: 1_000,
   backoffMaxMs: 30_000,
   stableMs: 60_000,
+  crashLimit: 3,
+  crashWindowMs: 120_000,
+  maxFailedRestarts: 5,
+  exitWaitMs: 5_000,
   healthPollMs: 250,
   slowBeatMs: 1_000,
 };
@@ -100,6 +114,8 @@ export interface SupervisorEvents {
   ready?(url: string, child: ServerChild): void;
   /** The server process is gone or stuck; a restart follows. */
   down?(reason: string): void;
+  /** The process crashed again and again: no more restarts in this run (the caller runs the server another way). */
+  gaveUp?(reason: string): void;
 }
 
 /** Runs and watches the server process. */
@@ -112,6 +128,8 @@ export class ServerSupervisor {
   private upSince = 0;
   private stopBeat: (() => void) | undefined;
   private restarting = false;
+  /** When the recent crashes happened (for the crash limit). */
+  private crashes: number[] = [];
 
   /**
    * @param deps - Process start, health check, log and timers.
@@ -199,6 +217,8 @@ export class ServerSupervisor {
         if (exited !== undefined) return { ok: false, reason: `exited with code ${exited}` };
         if (failed) break;
         if (readyUrl && (await this.deps.health(readyUrl).catch(() => false))) {
+          // The app quits while a restart was starting: this process is not used.
+          if (this.stopping) break;
           healthy = true;
           this.url = readyUrl;
           this.upSince = this.now();
@@ -216,7 +236,13 @@ export class ServerSupervisor {
     // Not healthy in time (or it said it failed): this process is not used.
     if (this.current === child) this.current = undefined;
     child.bridge.close();
-    if (exited === undefined) child.kill();
+    if (exited === undefined) {
+      // Wait until it really ended, so its port is free for the next try or the in-process server.
+      const gone = new Promise<void>((resolve) => child.onExit(() => resolve()));
+      child.kill();
+      await Promise.race([gone, this.sleep(this.o.exitWaitMs)]);
+    }
+    if (this.stopping) return { ok: false, reason: "the app is quitting" };
     return { ok: false, reason: failed ?? (readyUrl ? "/api/health did not answer" : "it never said it was ready") };
   }
 
@@ -266,13 +292,31 @@ export class ServerSupervisor {
     this.deps.log(`[perf] server: process ended (code ${code ?? "none"}) after ${Math.round(upFor / 1000)} s; restarting`);
     this.events.down?.(`exited with code ${code ?? "none"}`);
     if (upFor >= this.o.stableMs) this.failures = 0;
+    if (this.crashed()) return this.giveUp(`ended ${this.crashes.length} times in ${Math.round(this.o.crashWindowMs / 1000)} s`);
     void this.restartLoop();
+  }
+
+  /** Notes one crash; true when the crash limit is reached. */
+  private crashed(): boolean {
+    const now = this.now();
+    this.crashes = [...this.crashes.filter((t) => now - t < this.o.crashWindowMs), now];
+    return this.crashes.length >= this.o.crashLimit;
+  }
+
+  /** No more restarts in this run: the caller runs the server another way. */
+  private giveUp(reason: string): void {
+    this.stopping = true;
+    this.stopBeat?.();
+    this.stopBeat = undefined;
+    this.deps.log(`[perf] server: separate process gave up (${reason}); no more restarts in this run`);
+    this.events.gaveUp?.(reason);
   }
 
   /** Restarts until a process is healthy again (or the app quits), with a growing pause. */
   private async restartLoop(): Promise<void> {
     if (this.restarting) return;
     this.restarting = true;
+    let failedInRow = 0;
     try {
       while (!this.stopping) {
         const wait = backoffMs(this.failures, this.o);
@@ -286,7 +330,10 @@ export class ServerSupervisor {
           this.deps.log(`[perf] server: restarted in ${this.now() - t0} ms after a ${wait} ms pause (pid ${this.current?.pid ?? "?"})`);
           return;
         }
+        if (this.stopping) return;
         this.deps.log(`[perf] server: restart failed (${r.reason})`);
+        failedInRow++;
+        if (this.crashed() || failedInRow >= this.o.maxFailedRestarts) return this.giveUp(`restart failed ${failedInRow} times in a row (${r.reason})`);
       }
     } finally {
       this.restarting = false;

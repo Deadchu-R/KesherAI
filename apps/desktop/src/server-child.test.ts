@@ -89,6 +89,25 @@ test("a server process that never gets healthy gives an error (main.ts then fall
   assert.ok("error" in r);
 });
 
+test("a server process that keeps crashing is given up and main.ts is told (it then runs the server in-process)", async () => {
+  const procs: Array<{ exit(code: number): void }> = [];
+  const { fork, count } = fakeFork((server, proc) => {
+    procs.push(proc);
+    server.emit("ready", { url: "http://127.0.0.1:7420" });
+  });
+  let gaveUp = "";
+  const r = await startSeparateServer({ fork, entry: "host.js", health: async () => true, hooks: hooks(), heapMb: 1024, gaveUp: (why) => (gaveUp = why), timings: { ...FAST, crashLimit: 2 } });
+  assert.ok("link" in r);
+  procs[0]!.exit(1);
+  for (let i = 0; i < 300 && procs.length < 2; i++) await tick();
+  for (let i = 0; i < 50; i++) await tick();
+  procs[1]!.exit(1);
+  for (let i = 0; i < 300 && !gaveUp; i++) await tick();
+  assert.match(gaveUp, /ended 2 times/);
+  assert.equal(count(), 2);
+  await r.link.close();
+});
+
 test("an update install answers with its installer's end", async () => {
   const log: string[] = [];
   let exitedCode: unknown;

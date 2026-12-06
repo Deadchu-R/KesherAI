@@ -72,6 +72,9 @@ async function main(): Promise<void> {
   const bridge = new IpcBridge(parentPort());
   const log = (line: string) => bridge.emit("log", { line });
   bridge.handle("ping", () => "pong");
+  // The core starts helper programs with this process's exe and ELECTRON_RUN_AS_NODE only when it sees Electron
+  // (child-env.ts, heavy-jobs.ts, plugin-process.ts); without it, they would open a second app: in-process instead.
+  if (!process.versions.electron) throw new Error("the server process does not see Electron (process.versions.electron)");
   // Alive: the supervisor now waits up to a minute for the server to load (server-supervisor.ts aliveTimeoutMs).
   bridge.emit("starting");
   const init =await bridge.request<HostInit>("init", undefined, { timeoutMs: 30_000 });
