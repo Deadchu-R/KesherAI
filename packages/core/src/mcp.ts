@@ -269,7 +269,7 @@ export class McpManager {
     private readonly fetcher: typeof fetch = fetch,
   ) {}
 
-  /** Puts a packaged plugin server's command in the OS sandbox (set by the server; none in tests). */
+  /** Puts a packaged server's command (a plugin's or an extension's) in the OS sandbox (set by the server; none in tests). */
   private sandboxer?: (cfg: McpServerConfig, env: NodeJS.ProcessEnv) => Promise<McpServerConfig>;
   private resolver?: (cfg: McpServerConfig) => Promise<McpServerConfig>;
 
@@ -525,7 +525,8 @@ export class McpManager {
       // A packaged server (an extension's or a plugin's) gets only what a program needs, never KesherAI's keys.
       const shellEnv = cfg.transport === "stdio" ? await this.spawnEnv(process.env) : process.env;
       const baseEnv = stored.managed ? childEnv(shellEnv) : shellEnv;
-      const spawnCfg = cfg.transport === "stdio" && stored.managed?.kind === "plugin" && this.sandboxer ? await this.sandboxer(cfg, { ...baseEnv, ...cfg.env }) : cfg;
+      // Packaged servers (a plugin's or a .mcpb extension's) start inside the OS sandbox where there is one.
+      const spawnCfg = cfg.transport === "stdio" && stored.managed && this.sandboxer ? await this.sandboxer(cfg, { ...baseEnv, ...cfg.env }) : cfg;
       const t: Transport =
         cfg.transport === "stdio"
           ? new StdioTransport(spawnCfg, (why) => {

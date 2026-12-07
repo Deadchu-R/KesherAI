@@ -25,10 +25,10 @@ interface PluginRow {
  * The badge of one plugin: a pill ("Sandboxed" / "Not sandboxed") and, under it, why. Nothing for a plugin that brings
  * no program. Long words wrap inside the card at 390 px (`.sandbox-why`).
  *
- * @param props - `info`: the plugin's `sandbox` field.
+ * @param props - `info`: the plugin's (or extension's) `sandbox` field; `kind`: whose it is (default a plugin).
  */
-export function SandboxBadge({ info }: { info: PluginSandboxInfo }) {
-  const b = sandboxBadge(info);
+export function SandboxBadge({ info, kind = "plugin" }: { info: PluginSandboxInfo; kind?: "plugin" | "extension" }) {
+  const b = sandboxBadge(info, kind);
   if (!b) return null;
   return (
     <div className="sandbox-line">
@@ -41,9 +41,10 @@ export function SandboxBadge({ info }: { info: PluginSandboxInfo }) {
 /**
  * The per-plugin network switch: closed until the user opens it. Only the PC changes it; the phone sees it.
  *
- * @param props - `name`: the plugin; `info`: its sandbox field; `onChange`: reload after a change.
+ * @param props - `name`: the plugin; `info`: its sandbox field; `onChange`: reload after a change; `url`: where the
+ *   switch posts (default the plugin's network route; an extension passes `/api/extensions/<id>/network`).
  */
-export function NetworkSwitch({ name, info, onChange }: { name: string; info: PluginSandboxInfo; onChange: () => void }) {
+export function NetworkSwitch({ name, info, onChange, url }: { name: string; info: PluginSandboxInfo; onChange: () => void; url?: string }) {
   if (info.state === "none") return null;
   const w = networkWords(info.network);
   return (
@@ -52,7 +53,7 @@ export function NetworkSwitch({ name, info, onChange }: { name: string; info: Pl
         type="checkbox"
         checked={info.network}
         disabled={isRemote()}
-        onChange={(e) => void api(`/api/claude-plugins/${encodeURIComponent(name)}/network`, { method: "POST", body: { network: e.target.checked } }).then(onChange, (err: Error) => toast(err.message))}
+        onChange={(e) => void api(url ?? `/api/claude-plugins/${encodeURIComponent(name)}/network`, { method: "POST", body: { network: e.target.checked } }).then(onChange, (err: Error) => toast(err.message))}
       />
       <span dir="auto">{L(w.he, w.en)} <span className="muted">{L("(חל בחיבור הבא)", "(applies at the next connect)")}</span></span>
     </label>
@@ -90,32 +91,52 @@ export function SandboxSetting({ state, onChange }: { state: SandboxState | null
   );
 }
 
-/** Reads the setting and the plugins' sandbox fields (also from the phone). */
+/** The part of a `.mcpb` extension the sandbox views need (older servers send no `sandbox`). */
+interface ExtensionRow {
+  id: string;
+  displayName: string;
+  sandbox?: PluginSandboxInfo;
+}
+
+/** Reads the setting and the plugins' and extensions' sandbox fields (also from the phone). */
 function useSandbox() {
   const [state, setState] = useState<SandboxState | null>(null);
   const [plugins, setPlugins] = useState<PluginRow[]>([]);
+  const [extensions, setExtensions] = useState<Array<ExtensionRow & { sandbox: PluginSandboxInfo }>>([]);
   const load = useCallback(async () => {
-    const [s, p] = await Promise.all([api<SandboxState>("/api/claude-plugins/sandbox"), api<{ plugins: PluginRow[] }>("/api/claude-plugins")]).catch(() => [null, null] as const);
+    const [s, p, x] = await Promise.all([
+      api<SandboxState>("/api/claude-plugins/sandbox").catch(() => null),
+      api<{ plugins: PluginRow[] }>("/api/claude-plugins").catch(() => null),
+      api<{ extensions: ExtensionRow[] }>("/api/extensions").catch(() => null),
+    ]);
     if (s) setState(s);
     if (p) setPlugins(p.plugins);
+    if (x) setExtensions(x.extensions.filter((e): e is ExtensionRow & { sandbox: PluginSandboxInfo } => !!e.sandbox));
   }, []);
   useEffect(() => void load(), [load]);
-  return { state, plugins, load };
+  return { state, plugins, extensions, load };
 }
 
-/** The setting and every plugin's badge: the panel's body. */
+/** The setting and every plugin's and extension's badge: the panel's body. */
 function SandboxBody() {
-  const { state, plugins, load } = useSandbox();
+  const { state, plugins, extensions, load } = useSandbox();
   const withCode = plugins.filter((p) => p.sandbox.state !== "none");
   return (
     <div className="stack sandbox-body">
       <SandboxSetting state={state} onChange={() => void load()} />
-      {withCode.length === 0 && <p className="muted small">{L("אין תוספים שמביאים תוכנות.", "No plugin brings a program.")}</p>}
+      {withCode.length === 0 && extensions.length === 0 && <p className="muted small">{L("אין תוספים או הרחבות שמביאים תוכנות.", "No plugin or extension brings a program.")}</p>}
       {withCode.map((p) => (
         <div key={p.name} className="mcp-row">
           <strong dir="auto">{p.name}</strong>
           <SandboxBadge info={p.sandbox} />
           <NetworkSwitch name={p.name} info={p.sandbox} onChange={() => void load()} />
+        </div>
+      ))}
+      {extensions.map((x) => (
+        <div key={x.id} className="mcp-row">
+          <strong dir="auto">{x.displayName} <span className="muted small">{L("הרחבה", "extension")}</span></strong>
+          <SandboxBadge info={x.sandbox} kind="extension" />
+          <NetworkSwitch name={x.id} info={x.sandbox} url={`/api/extensions/${encodeURIComponent(x.id)}/network`} onChange={() => void load()} />
         </div>
       ))}
     </div>
@@ -129,8 +150,8 @@ function SandboxBody() {
  * @param props - `item`: the item the tool made.
  */
 export function SandboxCard({ item }: SurfaceCardProps) {
-  const { plugins } = useSandbox();
-  const withCode = plugins.filter((p) => p.sandbox.state !== "none");
+  const { plugins, extensions } = useSandbox();
+  const withCode = [...plugins.filter((p) => p.sandbox.state !== "none"), ...extensions];
   const open = withCode.filter((p) => p.sandbox.state !== "on").length;
   const sub = withCode.length === 0 ? L("אין תוספים עם תוכנות", "No plugin with programs") : open ? L(`${open} מתוך ${withCode.length} לא בארגז חול`, `${open} of ${withCode.length} not sandboxed`) : L(`כולם בארגז חול (${withCode.length})`, `All sandboxed (${withCode.length})`);
   return (

@@ -60,6 +60,13 @@ export async function extensionRoutes(app: FastifyInstance, s: KesherServices): 
     });
   });
 
+  // Whether one extension's sandboxed server may use the network (new installs start closed). Applies at the next start.
+  app.post<{ Params: { id: string }; Body: { network?: boolean } }>("/api/extensions/:id/network", async (req, reply) => {
+    if (refuse(req)) return reply.code(403).send({ error: localOnly });
+    if (typeof req.body?.network !== "boolean") return reply.code(400).send({ error: "network: true or false." });
+    return guarded(reply, async () => ({ extension: await s.extensions.setNetwork(req.params.id, req.body.network!) }));
+  });
+
   app.delete<{ Params: { id: string } }>("/api/extensions/:id", async (req, reply) => {
     if (refuse(req)) return reply.code(403).send({ error: localOnly });
     return guarded(reply, async () => {

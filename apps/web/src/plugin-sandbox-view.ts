@@ -31,14 +31,18 @@ export interface SandboxBadge {
  * The badge of one plugin, or undefined when it brings no program (nothing to sandbox, nothing to say).
  * "Not sandboxed" is always visible and says why; it is never hidden.
  *
- * @param s - The plugin's sandbox info.
+ * @param s - The plugin's (or extension's) sandbox info.
+ * @param kind - Whose programs: a Claude Code plugin's, or a `.mcpb` extension's server (only the "Sandboxed" words differ).
  */
-export function sandboxBadge(s: PluginSandboxInfo): SandboxBadge | undefined {
+export function sandboxBadge(s: PluginSandboxInfo, kind: "plugin" | "extension" = "plugin"): SandboxBadge | undefined {
+  const tool = s.tool === "bwrap" ? "bwrap" : "sandbox-exec";
   switch (s.state) {
     case "none":
       return undefined;
     case "on":
-      return { tone: "good", he: "בארגז חול", en: "Sandboxed", whyHe: `התוכנות של התוסף רצות בבידוד (${s.tool === "bwrap" ? "bwrap" : "sandbox-exec"}): רק התיקייה שלו, בלי מפתחות ו-SSH.`, whyEn: `The plugin's programs run isolated (${s.tool === "bwrap" ? "bwrap" : "sandbox-exec"}): only their own folder, never your keys or SSH.` };
+      return kind === "extension"
+        ? { tone: "good", he: "בארגז חול", en: "Sandboxed", whyHe: `השרת של ההרחבה רץ בבידוד (${tool}): רק התיקייה שלה, בלי מפתחות ו-SSH.`, whyEn: `The extension's server runs isolated (${tool}): only its own folder, never your keys or SSH.` }
+        : { tone: "good", he: "בארגז חול", en: "Sandboxed", whyHe: `התוכנות של התוסף רצות בבידוד (${tool}): רק התיקייה שלו, בלי מפתחות ו-SSH.`, whyEn: `The plugin's programs run isolated (${tool}): only their own folder, never your keys or SSH.` };
     case "off":
       return { tone: "warn", he: "לא בארגז חול", en: "Not sandboxed", whyHe: "הארגז חול כבוי בהגדרות.", whyEn: "The sandbox is turned off in the setting." };
     case "unsupported-os":

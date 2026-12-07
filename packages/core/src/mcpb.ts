@@ -15,6 +15,8 @@ import { builtInNode } from "./child-env.js";
 import { readZip, safeEntryName, ZipRefused } from "./safe-zip.js";
 import { sealText, unsealText } from "./config.js";
 import type { McpServerConfig } from "./mcp.js";
+import type { SandboxReason } from "./sandbox-plan.js";
+import { runtimeDirs, type SandboxRuntime, type SandboxStatus } from "./sandbox-runtime.js";
 
 /** The platforms a manifest can name. */
 export type McpbPlatform = "darwin" | "win32" | "linux";
@@ -288,6 +290,11 @@ export interface ExtensionInfo {
   runHash: string;
   /** The user approved running this bundle (a new version or other files need a new approval). */
   approved: boolean;
+  /**
+   * How its server runs: in the OS sandbox or not (`off`: the setting is off; `no-tool`: no working tool here;
+   * `unsupported-os`: Windows), and whether the network is open to it. The same shape as a plugin's `sandbox`.
+   */
+  sandbox: { state: "on" | SandboxReason; tool?: "bwrap" | "sandbox-exec"; network: boolean };
   installedAt: string;
 }
 
@@ -303,6 +310,11 @@ interface Saved {
   bundleHash?: string;
   /** The `runHash` the user approved, so nothing runs before the user saw what it is. */
   approved?: string;
+  /**
+   * Whether its sandboxed server may use the network. New installs start closed; missing means it was installed before
+   * extensions were sandboxed (07.12) and stays open, so an extension that worked keeps working.
+   */
+  network?: boolean;
 }
 
 /**
@@ -342,6 +354,63 @@ export class ExtensionStore {
     private readonly seal: { seal(t: string): string; unseal(t: string): string | undefined } = { seal: sealText, unseal: unsealText },
     private readonly paths: McpbPaths = defaultPaths(),
   ) {}
+
+  /** Where extension servers run: the OS sandbox (when the computer has one and the setting is on). */
+  private sandbox?: SandboxRuntime;
+
+  /**
+   * Sets the OS sandbox the extensions' servers start in (the same one and setting as Claude Code plugins).
+   *
+   * @param rt - The sandbox runtime; undefined runs them as they are.
+   */
+  setSandbox(rt: SandboxRuntime | undefined): void {
+    this.sandbox = rt;
+  }
+
+  /**
+   * Lets an extension's sandboxed server use the network (or not). It applies the next time the server starts.
+   *
+   * @param id - The extension.
+   * @param on - Whether the network is open to it.
+   * @returns The extension.
+   * @throws {McpbError} When there is no such extension.
+   */
+  async setNetwork(id: string, on: boolean): Promise<ExtensionInfo> {
+    const s = await this.read(id);
+    if (!s) throw new McpbError("No such extension.");
+    const next: Saved = { ...s, network: on };
+    await this.write(id, next);
+    return this.publish(id, next);
+  }
+
+  /**
+   * Wraps an extension server's resolved command in the OS sandbox: it reads its own bundle (and the program that runs
+   * it), writes only its own data folder and the folders its settings name, never sees KesherAI's data folder (its
+   * sealed settings included) or the user's keys, and has the network only when the user allowed it. Without a working
+   * sandbox (Windows, no tool, setting off) the server comes back as it was; the card says so.
+   *
+   * @param cfg - The server (`managed.id` is the extension's id), already resolved by {@link resolve}.
+   * @param env - The environment it starts with (its `PATH` is read for the program's own folders).
+   */
+  async sandboxServer(cfg: McpServerConfig, env: NodeJS.ProcessEnv): Promise<McpServerConfig> {
+    const id = cfg.managed?.kind === "extension" ? cfg.managed.id : undefined;
+    const s = id ? await this.read(id).catch(() => undefined) : undefined;
+    if (!this.sandbox || !id || !s || cfg.transport !== "stdio" || !cfg.command) return cfg;
+    const app = resolve(this.folder(id), "app");
+    const data = join(this.folder(id), "data");
+    await mkdir(data, { recursive: true });
+    const read = [app, ...runtimeDirs(env.PATH ?? env.Path)];
+    // The app's own Node (an Electron binary run as Node) lives outside PATH.
+    if (cfg.command.startsWith("/") && cfg.command !== app && !cfg.command.startsWith(app + "/")) read.push(dirname(cfg.command));
+    const write = [data];
+    // A setting that names a folder or file is the folder the user chose for this extension.
+    for (const [k, v] of Object.entries(this.valuesOf(s))) {
+      const f = s.manifest.userConfig[k];
+      for (const one of Array.isArray(v) ? v : [v]) if (typeof one === "string" && one.startsWith("/")) (f?.type === "directory" ? write : f?.type === "file" ? read : []).push(one);
+    }
+    const plan = await this.sandbox.plan(cfg.command, cfg.args ?? [], { readDirs: read, writeDirs: write, network: s.network !== false, trusted: [app, data] });
+    return plan.kind === "none" ? cfg : { ...cfg, command: plan.command, args: plan.args };
+  }
 
   /** The MCP server id for an extension (short, and recognisable in the connectors list). */
   static idOf(name: string): string {
@@ -411,6 +480,8 @@ export class ExtensionStore {
       bundleHash: bundleHash(files),
       values: Object.fromEntries(Object.entries(kept.values).filter(([k]) => manifest.userConfig[k] && !manifest.userConfig[k]!.sensitive)),
       sealed: Object.fromEntries(Object.entries(kept.sealed).filter(([k]) => manifest.userConfig[k]?.sensitive)),
+      // A new extension's server starts without the network until the user opens it; an update keeps the choice.
+      ...(old ? (old.network !== undefined ? { network: old.network } : {}) : { network: false }),
     };
     if (old?.approved && old.approved === runHash(saved)) saved.approved = old.approved;
     await this.write(id, saved);
@@ -443,12 +514,12 @@ export class ExtensionStore {
 
   /** Adds the server to the MCP list (turned on only when its required settings are filled and the user approved it). */
   private async publish(id: string, s: Saved): Promise<ExtensionInfo> {
-    const info = this.info(id, s);
+    const info = this.info(id, s, await this.sandbox?.status());
     await this.host.upsert({ id, name: s.manifest.displayName, transport: "stdio", command: "mcpb", args: [], env: {}, enabled: info.ready && info.approved, managed: { kind: "extension", id } });
     return info;
   }
 
-  private info(id: string, s: Saved): ExtensionInfo {
+  private info(id: string, s: Saved, sb?: SandboxStatus): ExtensionInfo {
     const values = this.valuesOf(s);
     const { errors } = checkUserConfig(s.manifest.userConfig, values);
     return {
@@ -466,6 +537,8 @@ export class ExtensionStore {
       runs: { command: s.manifest.overrides[process.platform as McpbPlatform]?.command ?? s.manifest.config.command, args: s.manifest.overrides[process.platform as McpbPlatform]?.args ?? s.manifest.config.args },
       runHash: runHash(s),
       approved: s.approved === runHash(s),
+      // Every extension brings a program (its server), so there is always something to say about the sandbox.
+      sandbox: { state: sb?.active ? "on" : (sb?.reason ?? "no-tool"), ...(sb?.active && sb.tool ? { tool: sb.tool } : {}), network: s.network !== false },
       installedAt: s.installedAt,
     };
   }
@@ -473,10 +546,11 @@ export class ExtensionStore {
   /** @returns The installed extensions. */
   async list(): Promise<ExtensionInfo[]> {
     const names = await readdir(this.dir).catch(() => [] as string[]);
+    const sb = await this.sandbox?.status();
     const out: ExtensionInfo[] = [];
     for (const id of names.sort()) {
       const s = await this.read(id).catch(() => undefined);
-      if (s) out.push(this.info(id, s));
+      if (s) out.push(this.info(id, s, sb));
     }
     return out;
   }
@@ -497,7 +571,7 @@ export class ExtensionStore {
     const { values, errors } = checkUserConfig(s.manifest.userConfig, merged);
     // A required setting that is empty is not an error for saving a part of the form: the server just stays off.
     const hard = Object.fromEntries(Object.entries(errors).filter(([, e]) => e !== "required"));
-    if (Object.keys(hard).length) return { info: this.info(id, s), errors: hard };
+    if (Object.keys(hard).length) return { info: this.info(id, s, await this.sandbox?.status()), errors: hard };
     const next: Saved = { ...s, values: {}, sealed: {} };
     for (const [k, v] of Object.entries(values)) {
       if (s.manifest.userConfig[k]!.sensitive) next.sealed[k] = this.seal.seal(JSON.stringify(v));

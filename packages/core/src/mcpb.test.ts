@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readFile } from "node:fs/promises";
+import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -189,4 +189,53 @@ test("a bad bundle is refused with a readable message", async () => {
   await assert.rejects(() => s.install(zipSync({ "manifest.json": strToU8(manifestJson()) })), /entry point/);
   await assert.rejects(() => s.install(zipSync({ "../manifest.json": strToU8(manifestJson()) })), McpbError);
   await assert.rejects(() => s.install(strToU8("plain text")), McpbError);
+});
+
+// The plan accepts only POSIX absolute paths and the store builds folders with the host's path rules, so this runs on
+// hosts with POSIX paths (the Windows case is the runtime's own `unsupported-os`, covered by the plugin store's tests).
+test("sandbox: an extension's server starts in the OS sandbox; new installs start with the network closed", { skip: process.platform === "win32" && "host paths are not POSIX" }, async () => {
+  const { dir, servers, store: s } = await store();
+  const { SandboxRuntime } = await import("./sandbox-runtime.js");
+  s.setSandbox(new SandboxRuntime({ enabled: () => true, env: { home: "/home/u", dataRoot: "/home/u/.kd" }, platform: "linux", find: () => "/usr/bin/bwrap", probe: async () => true }));
+  const info = await s.install(bundle());
+  assert.deepEqual(info.sandbox, { state: "on", tool: "bwrap", network: false });
+  await s.configure(info.id, { api_key: "k", dirs: ["/work/notes"] });
+  await s.approve(info.id, info.runHash);
+  const cfg = await s.resolve(servers.get(info.id)!);
+  const run = await s.sandboxServer(cfg, { PATH: "/usr/bin:/opt/tools/node/bin" });
+  assert.equal(run.command, "/usr/bin/bwrap");
+  const line = run.args!.join(" ");
+  assert.ok(run.args!.includes("--unshare-all") && !run.args!.includes("--share-net"), "network closed");
+  assert.ok(line.includes(`--bind-try ${join(dir, info.id, "data")}`), "writes its own data folder");
+  assert.ok(line.includes("--bind-try /work/notes /work/notes"), "writes the folder its settings name");
+  assert.ok(line.includes(join(dir, info.id, "app")) && !line.includes("extension.json"), "reads its bundle, not its saved settings");
+  assert.ok(run.args!.includes("/opt/tools/node/bin"));
+  assert.equal(run.env?.API_KEY, "k", "the environment is kept");
+  // The user's switch opens the network at the next start; an update keeps the choice.
+  assert.equal((await s.setNetwork(info.id, true)).sandbox.network, true);
+  assert.ok((await s.sandboxServer(cfg, {})).args!.includes("--share-net"));
+  assert.equal((await s.install(bundle())).sandbox.network, true);
+  // A plugin's server, an HTTP server or a store without a sandbox is left alone.
+  assert.equal((await s.sandboxServer({ ...cfg, managed: { kind: "plugin", id: "x:y" } }, {})).command, cfg.command);
+  assert.equal((await s.sandboxServer({ ...cfg, transport: "http" }, {})).command, cfg.command);
+  s.setSandbox(undefined);
+  assert.equal((await s.sandboxServer(cfg, {})).command, cfg.command);
+  await assert.rejects(() => s.setNetwork("ext-none", true), /No such extension/);
+});
+
+test("sandbox: an extension installed before sandboxing keeps its network; no tool is said, never hidden", async () => {
+  const { dir, store: s } = await store();
+  const { SandboxRuntime } = await import("./sandbox-runtime.js");
+  const info = await s.install(bundle());
+  // Saved before 07.12: no `network` field.
+  const file = join(dir, info.id, "extension.json");
+  const saved = JSON.parse(await readFile(file, "utf8")) as Record<string, unknown>;
+  delete saved.network;
+  await writeFile(file, JSON.stringify(saved));
+  s.setSandbox(new SandboxRuntime({ enabled: () => true, env: { home: "/home/u", dataRoot: "/home/u/.kd" }, platform: "linux", find: () => undefined }));
+  assert.deepEqual((await s.list())[0]!.sandbox, { state: "no-tool", network: true });
+  s.setSandbox(new SandboxRuntime({ enabled: () => true, env: { home: "C:/Users/u", dataRoot: "C:/d" }, platform: "win32" }));
+  assert.equal((await s.list())[0]!.sandbox.state, "unsupported-os");
+  s.setSandbox(new SandboxRuntime({ enabled: () => false, env: { home: "/h", dataRoot: "/d" }, platform: "linux" }));
+  assert.equal((await s.list())[0]!.sandbox.state, "off");
 });

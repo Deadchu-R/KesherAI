@@ -13,6 +13,7 @@ test("badge: sandboxed is good, every other state is a visible warning with a re
     assert.ok(b.whyEn.length > 10 && /[֐-׿]/.test(b.whyHe));
   }
   assert.match(sandboxBadge({ state: "unsupported-os", network: false })!.whyEn, /Windows/);
+  assert.match(sandboxBadge({ state: "on", tool: "bwrap", network: false }, "extension")!.whyEn, /extension.s server/);
 });
 
 test("network words", () => {

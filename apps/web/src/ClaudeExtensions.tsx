@@ -41,6 +41,8 @@ export interface Ext {
   /** The approval is for this exact bundle. */
   runHash: string;
   approved: boolean;
+  /** Its server in the OS sandbox or not, and whether the network is open to it (older servers may not send it). */
+  sandbox?: PluginSandboxInfo;
 }
 
 /** An installed Claude Code plugin. */
@@ -166,6 +168,8 @@ export function ClaudeExtensions() {
             <span className={`pill ${x.ready && x.approved ? "good" : "warn"}`}>{!x.approved ? L("ממתין לאישור", "Needs approval") : x.ready ? L("מוכן", "Ready") : L("חסרות הגדרות", "Needs settings")}</span>
           </div>
           <p className="muted small" dir="auto">{x.description}</p>
+          {x.sandbox && <SandboxBadge info={x.sandbox} kind="extension" />}
+          {x.sandbox && <NetworkSwitch name={x.id} info={x.sandbox} url={`/api/extensions/${encodeURIComponent(x.id)}/network`} onChange={() => void load()} />}
           {!x.approved && (
             <div className="ext-approve stack">
               <p className="small" dir="auto">{L("ההרחבה מפעילה תוכנה במחשב. היא תרוץ רק אחרי שתאשרו בדיוק את זה (בלי המפתחות של KesherAI):", "This extension runs a program on this computer. It runs only after you approve exactly this (without KesherAI's keys):")}</p>
