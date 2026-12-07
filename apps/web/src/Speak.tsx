@@ -106,6 +106,34 @@ export function stopSpeaking(): void {
   stopNow();
 }
 
+/** The audio element currently playing TTS (for volume ducking on barge-in). */
+let currentAudio: HTMLAudioElement | null = null;
+/** The system speechSynthesis utterance currently playing (for volume ducking). */
+let currentUtterance: SpeechSynthesisUtterance | null = null;
+/** Whether TTS is currently ducked (volume lowered for barge-in stage 1). */
+let ttsDucked = false;
+
+/**
+ * Stage 1 barge-in: lower TTS volume at once so the user hears themselves over speakerphone echo.
+ * Must complete within {@link VOICE_TARGETS.bargeInDuck} ms of speech onset. Does not stop playback.
+ */
+export function duckTts(): void {
+  if (ttsDucked) return;
+  ttsDucked = true;
+  if (currentAudio) currentAudio.volume = 0.15;
+  if (currentUtterance) currentUtterance.volume = 0.15;
+}
+
+/**
+ * Restore TTS volume after a false barge-in (backchannel) or when speaking ends normally.
+ */
+export function unduckTts(): void {
+  if (!ttsDucked) return;
+  ttsDucked = false;
+  if (currentAudio) currentAudio.volume = 1;
+  if (currentUtterance) currentUtterance.volume = 1;
+}
+
 /** Stops the voice now, keeping a two-host talk going (its next line starts after). */
 function stopNow(): void {
   gen++;
@@ -165,11 +193,13 @@ export async function speak(text: string, done?: () => void, rate = 1, host: 0 |
     if (stale()) return onEnd();
     const url = URL.createObjectURL(blob);
     const audio = new Audio(url);
-    // The player's speed (0.25×–4×) where the caller has one (the lecture video and audio overview).
-    audio.playbackRate = rate;
-    current = { stop: () => { audio.pause(); URL.revokeObjectURL(url); onEnd(); } };
-    audio.onended = () => { URL.revokeObjectURL(url); current = null; onEnd(); };
-    await audio.play().catch(() => onEnd());
+          // The player's speed (0.25×–4×) where the caller has one (the lecture video and audio overview).
+          audio.playbackRate = rate;
+          currentAudio = audio;
+          if (ttsDucked) audio.volume = 0.15;
+          current = { stop: () => { currentAudio = null; audio.pause(); URL.revokeObjectURL(url); onEnd(); } };
+          audio.onended = () => { currentAudio = null; URL.revokeObjectURL(url); current = null; onEnd(); };
+          await audio.play().catch(() => onEnd());
   };
   const voice = read(VOICE_KEY);
   // Hebrew with a Hebrew voice on this computer chosen (Settings › Speech: F5-TTS Hebrew): it reads, here and on the
@@ -231,10 +261,12 @@ export async function speak(text: string, done?: () => void, rate = 1, host: 0 |
     else u.pitch = 1.45;
   } else u.pitch = 0.95;
   u.lang = u.voice?.lang ?? (hebrew ? "he-IL" : "en-US");
-  u.onend = () => { current = null; onEnd(); };
-  u.onerror = () => { current = null; onEnd(); };
-  current = { stop: () => { speechSynthesis.cancel(); onEnd(); } };
-  speechSynthesis.speak(u);
+  currentUtterance = u;
+      if (ttsDucked) u.volume = 0.15;
+      u.onend = () => { currentUtterance = null; current = null; onEnd(); };
+      u.onerror = () => { currentUtterance = null; current = null; onEnd(); };
+      current = { stop: () => { currentUtterance = null; speechSynthesis.cancel(); onEnd(); } };
+      speechSynthesis.speak(u);
 }
 
 /**
