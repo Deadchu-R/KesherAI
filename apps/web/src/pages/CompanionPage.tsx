@@ -168,14 +168,15 @@ function CompanionBody() {
         </label>
       )}
       {!gone && <CompanionPhoneLink />}
-      <section className="card stack">
+      {/* The tray icon is Windows-only (tray.ts pickTray); macOS and Linux have no tray menu to describe. */}
+      {(!s?.system || s.system === "win32") && <section className="card stack">
         <strong>{L("תפריט סמל המגש במחשב (ליד השעון)", "The PC's tray icon menu (by the clock)")}</strong>
         <ul className="small" style={{ margin: 0, paddingInlineStart: 18 }}>
           <li>{L("מצב: KesherAI רץ / סגור / לא עונה, וכמה מקום פנוי ב-C:", "Status: KesherAI running / closed / not answering, and free space on C:")}</li>
           <li>{L("פתח · הפעל מחדש · סגור · תקן · התקן עדכון", "Open · Restart · Stop · Repair · Install update")}</li>
           <li>{`${L("מצב מלא (חלון)", "Full status (window)")}, ${autostartLabel(s?.system)}, ${L("סגור את ה-Companion", "Quit Companion")}`}</li>
         </ul>
-      </section>
+      </section>}
       {!gone && <CompanionChat />}
     </>
   );
