@@ -147,7 +147,7 @@ import { DESIGN_CANVAS_KIND, designCanvasFromResult } from "./design-canvas-surf
 
 test("design_publish_status opens the design-publish surface (only its own successful step with a read time)", () => {
   const ok = designPublishFromResult("design_publish_status", true, { surface: { kind: DESIGN_PUBLISH_KIND, data: { at: 1764878400000 } } });
-  assert.deepEqual(ok, { kind: "design-publish", "design-canvas", id: "design-publish-1764878400000", title: "Publish folder", data: "{\"at\":1764878400000}" });
+  assert.deepEqual(ok, { kind: "design-publish", id: "design-publish-1764878400000", title: "Publish folder", data: "{\"at\":1764878400000}" });
   assert.equal(designPublishFromResult("design_publish_status", false, { surface: { kind: DESIGN_PUBLISH_KIND, data: { at: 1 } } }), undefined);
   assert.equal(designPublishFromResult("lead_status", true, { surface: { kind: DESIGN_PUBLISH_KIND, data: { at: 1 } } }), undefined);
   assert.equal(designPublishFromResult("design_publish_status", true, { surface: { kind: DESIGN_PUBLISH_KIND, data: { at: "x" } } }), undefined);
