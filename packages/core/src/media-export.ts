@@ -5,6 +5,7 @@
  */
 import type { MediaGraph } from "@kesher/shared";
 import { encoderArgs, type VideoEncoder } from "./video-encoder.js";
+import { ffInput } from "./ffmpeg-input.js";
 
 /** The export sizes (picture height), quality names and frame rates the sheet offers; anything else is refused. */
 export const EXPORT_SIZES = [720, 1080] as const;
@@ -48,7 +49,7 @@ const CRF = { low: 30, medium: 25, high: 20 } as const;
 export function exportArgs(graph: MediaGraph, output: string, look: ExportLook, enc: VideoEncoder = "libx264"): string[] {
   const e = encoderArgs(enc, CRF[look.quality]);
   const args = ["-y", "-hide_banner", "-loglevel", "error", "-nostats", "-progress", "pipe:1", ...(graph.video ? e.input : [])];
-  for (const f of graph.inputs) args.push("-i", f);
+  for (const f of graph.inputs) args.push(...ffInput(f));
   const fit = graph.video ? `;${graph.video}scale=-2:'min(${look.height},ih)',fps=${look.fps},format=yuv420p${e.filter}[vfinal]` : "";
   args.push("-filter_complex", graph.filter + fit);
   if (graph.video) args.push("-map", "[vfinal]", ...e.codec);

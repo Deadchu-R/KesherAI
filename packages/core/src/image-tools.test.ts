@@ -106,3 +106,18 @@ test("edit_image: a file outside the chat's folder (an absolute path, a link out
   }
   assert.equal(saved.length, 0);
 });
+
+test("edit_image: a file over 40 MB in the chat's folder is refused by its size, before it is read", async () => {
+  const { mkdtemp, writeFile, truncate, mkdir } = await import("node:fs/promises");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const ws = join(await mkdtemp(join(tmpdir(), "kesher-edit-")), "chat");
+  await mkdir(ws);
+  await writeFile(join(ws, "huge.png"), png);
+  await truncate(join(ws, "huge.png"), 40 * 1024 * 1024 + 1);
+  const saved: unknown[] = [];
+  const tool = editImageTool({ assets: { save: async (...a: unknown[]) => (saved.push(a), { id: "n" }) }, registry: {} } as never, () => undefined);
+  const out = (await tool.run({ image: "huge.png", op: "rotate", degrees: 90 }, { workspace: ws } as never)).output;
+  assert.match(out, /too big/);
+  assert.equal(saved.length, 0);
+});

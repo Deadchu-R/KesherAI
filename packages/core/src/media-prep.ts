@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { probeText } from "./video-cut.js";
 import { replaceFile } from "./replace-file.js";
 import { encodeWithFallback, encoderArgs, type EncoderPicker, type VideoEncoder } from "./video-encoder.js";
+import { ffInput } from "./ffmpeg-input.js";
 
 /**
  * Media prep: what the phone editor needs from a big video or sound that lives on the PC. The phone never gets the
@@ -86,11 +87,11 @@ export function proxyArgs(input: string, output: string, fps: number, enc: Video
   const e = encoderArgs(enc, 26);
   // x264 alone gets the scene-cut and minimum-interval options (the card encoders keep the fixed interval by `-g`).
   const x264 = enc === "libx264" ? ["-keyint_min", g, "-sc_threshold", "0"] : [];
-  return ["-y", "-hide_banner", "-loglevel", "error", ...e.input, "-i", input, "-vf", `scale=-2:min(480\\,ih),format=yuv420p${e.filter}`, ...e.codec, "-profile:v", "main", "-g", g, ...x264, "-c:a", "aac", "-b:a", "96k", "-ac", "2", "-movflags", "+faststart", output];
+  return ["-y", "-hide_banner", "-loglevel", "error", ...ffInput(input, e.input), "-vf", `scale=-2:min(480\\,ih),format=yuv420p${e.filter}`, ...e.codec, "-profile:v", "main", "-g", g, ...x264, "-c:a", "aac", "-b:a", "96k", "-ac", "2", "-movflags", "+faststart", output];
 }
 
 /** A sound's proxy: AAC only. */
-export const audioProxyArgs = (input: string, output: string): string[] => ["-y", "-hide_banner", "-loglevel", "error", "-i", input, "-vn", "-c:a", "aac", "-b:a", "96k", "-ac", "2", "-movflags", "+faststart", output];
+export const audioProxyArgs = (input: string, output: string): string[] => ["-y", "-hide_banner", "-loglevel", "error", ...ffInput(input), "-vn", "-c:a", "aac", "-b:a", "96k", "-ac", "2", "-movflags", "+faststart", output];
 
 /** How the sprite is laid out for a length: one thumbnail per second, or one per `every` seconds beyond 50 minutes. */
 export function spriteLayout(duration: number): { cols: number; rows: number; w: number; h: number; every: number; count: number } {
@@ -101,11 +102,11 @@ export function spriteLayout(duration: number): { cols: number; rows: number; w:
 
 /** The sprite: one JPEG with the thumbnails in rows, left to right. */
 export function spriteArgs(input: string, output: string, l: ReturnType<typeof spriteLayout>): string[] {
-  return ["-y", "-hide_banner", "-loglevel", "error", "-i", input, "-an", "-vf", `fps=1/${l.every},scale=${l.w}:${l.h}:force_original_aspect_ratio=decrease,pad=${l.w}:${l.h}:(ow-iw)/2:(oh-ih)/2,tile=${l.cols}x${l.rows}`, "-frames:v", "1", "-q:v", "6", output];
+  return ["-y", "-hide_banner", "-loglevel", "error", ...ffInput(input), "-an", "-vf", `fps=1/${l.every},scale=${l.w}:${l.h}:force_original_aspect_ratio=decrease,pad=${l.w}:${l.h}:(ow-iw)/2:(oh-ih)/2,tile=${l.cols}x${l.rows}`, "-frames:v", "1", "-q:v", "6", output];
 }
 
 /** The sound as raw 16-bit little-endian mono PCM on stdout, for {@link PeaksBuilder}. */
-export const pcmArgs = (input: string): string[] => ["-hide_banner", "-loglevel", "error", "-i", input, "-vn", "-ac", "1", "-ar", String(PEAK_RATE), "-f", "s16le", "-"];
+export const pcmArgs = (input: string): string[] => ["-hide_banner", "-loglevel", "error", ...ffInput(input), "-vn", "-ac", "1", "-ar", String(PEAK_RATE), "-f", "s16le", "-"];
 
 /**
  * Makes min/max peaks from PCM that arrives in pieces (any size, even half a sample). Each column is the lowest and
@@ -165,7 +166,7 @@ export interface PrepRunner {
 /** The real runner over an FFmpeg program. */
 export function ffmpegRunner(ffmpeg: string): PrepRunner {
   return {
-    probe: (file) => new Promise((resolve) => execFile(ffmpeg, ["-hide_banner", "-i", file], { timeout: 30_000, windowsHide: true }, (_e, _o, stderr) => resolve(String(stderr)))),
+    probe: (file) => new Promise((resolve) => execFile(ffmpeg, ["-hide_banner", ...ffInput(file)], { timeout: 30_000, windowsHide: true }, (_e, _o, stderr) => resolve(String(stderr)))),
     run: (args) => new Promise((resolve, reject) => execFile(ffmpeg, args, { windowsHide: true, maxBuffer: 1 << 20 }, (err, _o, stderr) => (err ? reject(new Error(String(stderr).slice(-300) || err.message)) : resolve()))),
     stream: (args, onData) => new Promise((resolve, reject) => {
       const p = spawn(ffmpeg, args, { windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });

@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { MEDIA_TRANSITIONS } from "@kesher/shared";
 import { dirname } from "node:path";
+import { ffInput } from "./ffmpeg-input.js";
 
 /** A kept stretch of the source video, in seconds. */
 export interface Segment {
@@ -255,12 +256,12 @@ export function cutArgs(input: string, output: string, segments: readonly Segmen
   }
   // A picture is read as a still that lasts as long as its longest stretch.
   const extraInputs = (extra?.clips ?? []).flatMap((c, k) => {
-    if (c.kind === "video") return ["-i", c.file];
+    if (c.kind === "video") return ffInput(c.file);
     const until = Math.max(0.1, ...segments.filter((s) => s.src === k + 1).map((s) => s.to));
-    return ["-loop", "1", "-framerate", String(extra!.frame.fps), "-t", until.toFixed(3), "-i", c.file];
+    return ffInput(c.file, ["-loop", "1", "-framerate", String(extra!.frame.fps), "-t", until.toFixed(3)]);
   });
-  const textInputs = texts.flatMap((t) => ["-loop", "1", "-t", Math.max(0.1, total).toFixed(3), "-i", t.file]);
-  return ["-y", "-hide_banner", "-loglevel", "error", "-i", input, ...(sound ? ["-i", sound] : []), ...(music ? ["-i", music.file] : []), ...extraInputs, ...textInputs, "-filter_complex", graph, "-map", burn ? "[vs]" : pic, ...(outA ? ["-map", outA, "-c:a", "aac", "-b:a", "160k"] : []), "-c:v", "libx264", "-preset", "veryfast", "-crf", String(CRF[look.quality ?? "normal"] ?? 20), "-pix_fmt", "yuv420p", "-movflags", "+faststart", output];
+  const textInputs = texts.flatMap((t) => ffInput(t.file, ["-loop", "1", "-t", Math.max(0.1, total).toFixed(3)]));
+  return ["-y", "-hide_banner", "-loglevel", "error", ...ffInput(input), ...(sound ? ffInput(sound) : []), ...(music ? ffInput(music.file) : []), ...extraInputs, ...textInputs, "-filter_complex", graph, "-map", burn ? "[vs]" : pic, ...(outA ? ["-map", outA, "-c:a", "aac", "-b:a", "160k"] : []), "-c:v", "libx264", "-preset", "veryfast", "-crf", String(CRF[look.quality ?? "normal"] ?? 20), "-pix_fmt", "yuv420p", "-movflags", "+faststart", output];
 }
 
 /**
@@ -305,7 +306,7 @@ export async function cutVideo(ffmpeg: string, input: string, output: string, se
  */
 export function probeMedia(ffmpeg: string, file: string): Promise<{ w: number; h: number; fps: number; audio: boolean }> {
   return new Promise((resolve) => {
-    execFile(ffmpeg, ["-hide_banner", "-i", file], { timeout: 30_000, windowsHide: true }, (_err, _out, stderr) => resolve(probeText(String(stderr))));
+    execFile(ffmpeg, ["-hide_banner", ...ffInput(file)], { timeout: 30_000, windowsHide: true }, (_err, _out, stderr) => resolve(probeText(String(stderr))));
   });
 }
 
@@ -358,7 +359,7 @@ export function srtOf(given: unknown): string | undefined {
  * @param output - The .wav.
  * @returns The arguments.
  */
-export const soundArgs = (input: string, output: string): string[] => ["-y", "-hide_banner", "-loglevel", "error", "-i", input, "-vn", "-ac", "2", "-ar", "44100", "-c:a", "pcm_s16le", output];
+export const soundArgs = (input: string, output: string): string[] => ["-y", "-hide_banner", "-loglevel", "error", ...ffInput(input), "-vn", "-ac", "2", "-ar", "44100", "-c:a", "pcm_s16le", output];
 
 /**
  * Takes a video's sound out as a WAV.
@@ -381,7 +382,7 @@ export function extractSound(ffmpeg: string, input: string, output: string): Pro
  * @param threshold - How different a frame must be from the one before, 0–1 (0.3 is a cut; lower finds more).
  * @returns The arguments.
  */
-export const sceneArgs = (input: string, threshold: number): string[] => ["-hide_banner", "-nostats", "-i", input, "-an", "-vf", `select='gt(scene,${threshold.toFixed(2)})',showinfo`, "-f", "null", "-"];
+export const sceneArgs = (input: string, threshold: number): string[] => ["-hide_banner", "-nostats", ...ffInput(input), "-an", "-vf", `select='gt(scene,${threshold.toFixed(2)})',showinfo`, "-f", "null", "-"];
 
 /**
  * The times (seconds) of shot changes in showinfo's output, in order, at least half a second apart.

@@ -29,7 +29,8 @@ test("captions become an SRT file; bad lines are left out", () => {
 
 test("a new sound from the sound editor replaces the video's, cut at the same times", () => {
   const a = cutArgs("in.mp4", "out.mp4", [{ from: 1, to: 2 }], false, "new.wav");
-  assert.deepEqual(a.slice(4, 8), ["-i", "in.mp4", "-i", "new.wav"]);
+  assert.deepEqual(a.filter((x, i) => a[i - 1] === "-i"), ["in.mp4", "new.wav"]);
+  assert.equal(a.filter((x) => x === "-protocol_whitelist").length, 2);
   assert.match(a[a.indexOf("-filter_complex") + 1]!, /\[1:a\]atrim=start=1:end=2/);
   assert.ok(a.includes("aac"));
   assert.deepEqual(soundArgs("v.mp4", "s.wav").slice(-8), ["-vn", "-ac", "2", "-ar", "44100", "-c:a", "pcm_s16le", "s.wav"]);
@@ -76,7 +77,7 @@ test("added clips: other videos and pictures are fitted into the opened video's 
     frame: { w: 1280, h: 720, fps: 30 },
   });
   const g = args[args.indexOf("-filter_complex") + 1]!;
-  assert.ok(args.join(" ").includes("-i b.mp4 -loop 1 -framerate 30 -t 4.000 -i p.png"));
+  assert.ok(args.join(" ").includes("-protocol_whitelist file,pipe -i b.mp4 -loop 1 -framerate 30 -t 4.000 -protocol_whitelist file,pipe -i p.png"));
   assert.match(g, /\[1:v\]trim=start=1:end=3,setpts=PTS-STARTPTS,scale=1280:720:force_original_aspect_ratio=decrease,pad=1280:720/);
   assert.match(g, /\[2:v\]trim=start=0:end=4/);
   assert.match(g, /anullsrc=r=48000:cl=stereo,atrim=duration=2\.000\[a1\]/);
@@ -109,7 +110,7 @@ test("a dip to black between clips: fades in after the first and out before the 
 test("text over the picture: each PNG is a still input laid over the frame while it shows, before the new shape", () => {
   const a = cutArgs("in.mp4", "out.mp4", [{ from: 0, to: 4 }], true, undefined, undefined, "9:16", undefined, undefined, 0, [{ file: "t1.png", start: 0.5, end: 2 }, { file: "t2.png", start: 2, end: 4 }]);
   const g = a[a.indexOf("-filter_complex") + 1]!;
-  assert.ok(a.join(" ").includes("-loop 1 -t 4.000 -i t1.png -loop 1 -t 4.000 -i t2.png"));
+  assert.ok(a.join(" ").includes("-loop 1 -t 4.000 -protocol_whitelist file,pipe -i t1.png -loop 1 -t 4.000 -protocol_whitelist file,pipe -i t2.png"));
   assert.match(g, /\[1:v\]format=rgba,fade=t=in:st=0\.500:d=0\.250:alpha=1,fade=t=out:st=1\.750:d=0\.250:alpha=1\[x0\];\[vj\]\[x0\]overlay=0:0:enable='between\(t,0\.500,2\.000\)'\[t0\]/);
   assert.match(g, /\[t0\]\[x1\]overlay=0:0:enable='between\(t,2\.000,4\.000\)'\[v\];\[v\]crop=/);
 });

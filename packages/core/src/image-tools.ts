@@ -4,7 +4,7 @@
  * (`versionMeta`); the original is never changed. Crop, rotate and resize use `sharp` (image-ops.ts, loaded only when
  * used); "inpaint" repaints a rectangle through the active image model with a mask built here.
  */
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import type { AgentTool } from "@kesher/agent";
 import { resolveInWorkspace } from "@kesher/agent";
 import type { ConversationDeps } from "./conversation-deps.js";
@@ -20,8 +20,9 @@ const MAX_BYTES = 40 * 1024 * 1024;
 
 /** Where the tool gets its pieces from (tests pass fakes). */
 export interface ImageToolIo {
-  /** The picture: an asset id (the id of a picture shown in the chat) or a file in the chat's folder. */
-  load(ref: string, workspace?: string): Promise<{ data: Uint8Array; mimeType: string; parent?: { id: string; meta?: Record<string, unknown> } } | undefined>;
+  /** The picture: an asset id (the id of a picture shown in the chat) or a file in the chat's folder. `tooBig` = the
+   *  file is over 40 MB and was not read (its `data` is empty). */
+  load(ref: string, workspace?: string): Promise<{ data: Uint8Array; mimeType: string; parent?: { id: string; meta?: Record<string, unknown> }; tooBig?: boolean } | undefined>;
   /** Saves the new version. */
   save(data: Uint8Array, mimeType: string, meta: Record<string, unknown>, sourceModelId?: string): Promise<{ id: string }>;
   /** Repaints the area (inpaint); undefined when no image model runs here. */
@@ -45,7 +46,7 @@ export async function editImage(input: Record<string, unknown>, io: ImageToolIo,
   const ref = String(input.image ?? "").replace(/^\[?Attached:\s*/i, "").replace(/\]$/, "").trim();
   const src = ref ? await io.load(ref, workspace) : undefined;
   if (!src) return { output: `No picture at "${ref}". Give the id of a picture shown in the chat, or a file in this chat's folder.` };
-  if (src.data.length > MAX_BYTES) return { output: "The picture is too big to edit (over 40 MB)." };
+  if (src.tooBig || src.data.length > MAX_BYTES) return { output: "The picture is too big to edit (over 40 MB)." };
   const size = imageSize(src.data);
   let out: Uint8Array | undefined;
   let mime = src.mimeType;
@@ -104,6 +105,10 @@ export function editImageTool(deps: ConversationDeps, usableModel: () => string 
       // The chat's folder only, links followed (a plain relative() check let another drive's absolute path through on Windows).
       const file = await resolveInWorkspace(workspace, ref).catch(() => undefined);
       if (!file) return undefined;
+      // Size first: a huge file in the chat's folder is refused before it is read into memory.
+      const info = await stat(file).catch(() => undefined);
+      if (!info?.isFile()) return undefined;
+      if (info.size > MAX_BYTES) return { data: new Uint8Array(0), mimeType: "image/png", tooBig: true };
       const data = await readFile(file).catch(() => undefined);
       const mimeType = /\.jpe?g$/i.test(ref) ? "image/jpeg" : /\.webp$/i.test(ref) ? "image/webp" : /\.png$/i.test(ref) ? "image/png" : undefined;
       return data && mimeType ? { data, mimeType } : undefined;

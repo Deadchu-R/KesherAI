@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useSyncExternalStore, type ComponentType, type LazyExoticComponent } from "react";
+import { lazy, Suspense, useEffect, useMemo, useSyncExternalStore, type ComponentType, type LazyExoticComponent } from "react";
 import { openSurface } from "../ArtifactPanel";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
@@ -17,16 +17,19 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 /**
  * @returns The registered surfaces: built from `/api/parts` and `/api/plugins/ui`; re-renders when they change, and
  *   once the surfaces' readers (surface-readers.ts) have loaded. Their load starts when a chat first shows (alongside
- *   its messages, not before the first paint), so the cards of its tool steps show as before.
+ *   its messages, not before the first paint), so the cards of its tool steps show as before. The list is memoised on
+ *   the parts, the plugin pages and surfaces, so the same array comes back until one of them changes.
  */
 export function useSurfaces(): ChatSurface[] {
   const { parts } = useParts();
   const { pages, surfaces } = usePluginUi();
-  useSyncExternalStore(onSurfaceReaders, surfaceReadersReady);
+  const ready = useSyncExternalStore(onSurfaceReaders, surfaceReadersReady);
   useEffect(() => {
     void loadSurfaceReaders().catch(() => undefined);
   }, []);
-  return buildSurfaces(BUILT_IN, { parts, pluginPages: pages, pluginSurfaces: surfaces });
+  // Every file card calls this on every render: build the list again only when what is installed changed (or the
+  // readers arrived), not per render of each card.
+  return useMemo(() => buildSurfaces(BUILT_IN, { parts, pluginPages: pages, pluginSurfaces: surfaces }), [parts, pages, surfaces, ready]);
 }
 
 const cards = new Map<string, LazyExoticComponent<ComponentType<SurfaceCardProps>>>();

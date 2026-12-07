@@ -6,6 +6,8 @@ import { api } from "./api";
 export type Part = PartDefinition & { on: boolean };
 
 let cache: Part[] | null = null;
+/** One empty list, so hooks that memoise on `parts` (useSurfaces) see the same array before the first load. */
+const NO_PARTS: Part[] = [];
 let simpleMode = false;
 const listeners = new Set<() => void>();
 
@@ -52,5 +54,5 @@ export function useParts(): { parts: Part[]; on: (id: string) => boolean; simple
     };
   }, []);
   const off = Object.fromEntries((cache ?? []).filter((p) => !p.on).map((p) => [p.id, false]));
-  return { parts: cache ?? [], on: (id) => partOn(off, id), simple: simpleMode };
+  return { parts: cache ?? NO_PARTS, on: (id) => partOn(off, id), simple: simpleMode };
 }

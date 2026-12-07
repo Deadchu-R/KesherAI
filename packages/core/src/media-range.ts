@@ -4,6 +4,7 @@ import { basename, extname, join } from "node:path";
 import { resolveForTool, type AgentTool } from "@kesher/agent";
 import type { AssetStore } from "./assets.js";
 import type { PrepRunner } from "./media-prep.js";
+import { ffInput } from "./ffmpeg-input.js";
 
 /**
  * Watch + ask (the chat's video and sound surfaces): the user marks a start and an end on a player or a waveform and
@@ -54,10 +55,10 @@ export function frameTimes(r: Range, count: number): number[] {
 }
 
 /** FFmpeg's arguments for one frame at `t`, 640 wide, as a JPEG. */
-export const frameArgs = (input: string, t: number, output: string): string[] => ["-y", "-hide_banner", "-loglevel", "error", "-ss", String(t), "-i", input, "-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "4", output];
+export const frameArgs = (input: string, t: number, output: string): string[] => ["-y", "-hide_banner", "-loglevel", "error", ...ffInput(input, ["-ss", String(t)]), "-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "4", output];
 
 /** FFmpeg's arguments for the sound of a range as a 16 kHz mono WAV (what speech recognition reads). */
-export const rangeAudioArgs = (input: string, r: Range, output: string): string[] => ["-y", "-hide_banner", "-loglevel", "error", "-ss", String(r.start), "-t", String(Math.round((r.end - r.start) * 1000) / 1000), "-i", input, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", output];
+export const rangeAudioArgs = (input: string, r: Range, output: string): string[] => ["-y", "-hide_banner", "-loglevel", "error", ...ffInput(input, ["-ss", String(r.start), "-t", String(Math.round((r.end - r.start) * 1000) / 1000)]), "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", output];
 
 /** What {@link extractRange} made. */
 export interface RangeOut {
