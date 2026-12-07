@@ -2604,6 +2604,15 @@ main h1[tabindex="-1"]:focus:not(:focus-visible) { outline: none; }
 .cpu-role.running .cpu-dot, .cpu-role.loading .cpu-dot { background: var(--accent, #48f); opacity: 1; }
 .cpu-settings { padding-top: 8px; }
 @media (max-width: 480px) { .cpu-nums { flex-basis: 100%; text-align: start; padding-inline-start: 19px; } }
+/* The Processor card's models in memory (ModelLifecycle.tsx): one row per llama-server; long names wrap, never escape. */
+.model-life { gap: 6px; min-width: 0; }
+.model-life-procs { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.model-life-proc { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; padding-inline-start: 8px; border-inline-start: 3px solid var(--ok, #3a8); }
+.model-life-proc .stack { min-width: 0; gap: 2px; }
+.model-life-proc .stack > * { overflow-wrap: anywhere; }
+.model-life-proc.other, .model-life-proc.orphan { border-inline-start-color: var(--danger, #e5534b); }
+.model-life-warn { border-inline-start: 3px solid var(--danger, #e5534b); padding-inline-start: 8px; overflow-wrap: anywhere; }
+.model-life-idle { padding-top: 6px; }
 .health-advice { border-inline-start: 3px solid var(--accent); padding-inline-start: 12px; }
 
 /* The sidebar's edge: drag to widen or narrow it (double-click: back to the usual width). Not on a phone. */

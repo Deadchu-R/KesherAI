@@ -104,7 +104,7 @@ export function llamaOnDemand(deps: { dir: string; binary: () => string | undefi
     async start(modelPath) {
       const binary = deps.binary();
       if (!binary) throw new Error("No engine installed");
-      engine = new LlamaEngine({ dir: deps.dir, binaryPath: binary, ...(deps.version ? { version: deps.version } : {}), port: await freePort(), args: deps.args, parallel: 1 });
+      engine = new LlamaEngine({ label: "distill", dir: deps.dir, binaryPath: binary, ...(deps.version ? { version: deps.version } : {}), port: await freePort(), args: deps.args, parallel: 1 });
       await engine.load(modelPath);
       return { baseUrl: engine.baseUrl, apiKey: engine.apiKey };
     },

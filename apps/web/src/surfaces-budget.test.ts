@@ -54,6 +54,7 @@ const BUDGET_KB: Record<string, number> = {
   "stale-move": 5, // 2026-12-06: settings/StaleMoveSurface.tsx + the shared shell + the backup chain list; measured 4.5 KB
   dispatcher: 10.7, // 2026-12-07: measured 9.7 KB (9902 B), budget ~10% above; 2026-12-06: pages/DispatcherSurface.tsx + Dispatcher.tsx (bar, why?, its chat) + dispatch-view + css; measured 9.7 KB
   "own-network": 4.4, // 2026-12-07: settings/OwnNetwork.tsx (card + panel + the Settings section, one form) + the shared shell; measured 4.0 KB, budget ~10% above
+  processor: 5, // 2026-12-07: new (ModelLifecycle.tsx, card + panel + the Processor card's section, + the shared shell): estimate until `pnpm measure:surfaces` runs
   logs: 7.6, // 2026-12-07: pages/LogsSurface.tsx + the shared shell + logs-view helpers + log-alert toggle + safe readers; measured 6.9 KB
   companion: 5, // 2026-12-05 (later): measured 4.8 KB after the Companion chat + restored lines; 2026-12-05: card + panel share the Companion page (CompanionPage.tsx); not measured yet, set like provider-usage; measured 2.6 KB 2026-12-05
   "lead-status": 1.1, // 2026-12-07: measured 0.9 KB (938 B), budget ~10% above; 2026-12-04: lead chat card + live panel (LeadSurface.tsx + LeadLive.tsx + lead-live.ts); not measured yet, set like provider-usage; measured 0.9 KB 2026-12-05

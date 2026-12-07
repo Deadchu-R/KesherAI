@@ -350,10 +350,17 @@ export class LlamaEngine {
    * @param opts.version - Its build tag.
    * @param opts.port - Port to serve on (localhost only).
    * @param opts.args - Extra arguments from the config.
+   * @param opts.label - Who runs it, in a few words (`main chat model`, `task dispatcher`…), shown on the Processor card.
    */
   constructor(
-    private readonly opts: { dir: string; binaryPath?: string; version?: string; port: number; args: string[]; parallel?: number; mtpDraft?: number; lookup?: boolean; ramCache?: boolean; fitTargetMiB?: number; kvType?: "f16" | "q8_0" | "q4_0"; modelArgs?: (modelPath: string) => string[]; gpuPlan?: (modelPath: string) => Promise<GpuPlan>; onLoad?: (modelPath: string) => void },
+    private readonly opts: { dir: string; binaryPath?: string; version?: string; port: number; args: string[]; label?: string; parallel?: number; mtpDraft?: number; lookup?: boolean; ramCache?: boolean; fitTargetMiB?: number; kvType?: "f16" | "q8_0" | "q4_0"; modelArgs?: (modelPath: string) => string[]; gpuPlan?: (modelPath: string) => Promise<GpuPlan>; onLoad?: (modelPath: string) => void },
   ) {}
+
+  /**
+   * Every llama-server this KesherAI started and that still runs: pid → who runs it, why it was loaded and when (the
+   * Processor card names each process, so a load is never a mystery; Roee, 7.12).
+   */
+  static readonly running = new Map<number, { label: string; model: string; at: number; why?: LoadReason }>();
 
   /** @returns The engine's state. */
   status(): EngineStatus {
@@ -1103,6 +1110,11 @@ export class LlamaEngine {
       env: { ...process.env, ...(env ?? {}), LLAMA_API_KEY: this.apiKey },
     });
     this.proc = proc;
+    if (proc.pid) {
+      const pid = proc.pid;
+      LlamaEngine.running.set(pid, { label: this.opts.label ?? "KesherAI", model: alias, at: Date.now(), ...(this.loadedFor ? { why: this.loadedFor } : {}) });
+      proc.once("exit", () => LlamaEngine.running.delete(pid));
+    }
     this.startedSlots = LlamaEngine.slotsIn(args);
     this.modelPath = modelPath;
     this.promptTps = undefined;

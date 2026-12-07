@@ -241,6 +241,7 @@ export class VisionService implements Grounding {
       const engine =
         this.d.makeEngine?.(port) ??
         new LlamaEngine({
+          label: "vision",
           dir: this.d.paths.engines,
           binaryPath: binary!,
           ...(this.d.config.engines.llamaVersion ? { version: this.d.config.engines.llamaVersion } : {}),

@@ -535,6 +535,16 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./settings/OwnNetwork").then((m) => ({ default: m.OwnNetworkPanel })),
     tools: ["own_network_status"],
   }),
+  // The Processor card's models in memory (processor_status): each llama-server with its memory and who loaded it, the
+  // "Keep models loaded" switch and the idle minutes; Stop for one that is not KesherAI's (ModelLifecycle.tsx).
+  viewSurface({
+    id: "processor",
+    title: { he: "מודלים בזיכרון", en: "Models in memory" },
+    kinds: ["processor"],
+    card: () => import("./ModelLifecycle").then((m) => ({ default: m.ProcessorSurfaceCard })),
+    panel: () => import("./ModelLifecycle").then((m) => ({ default: m.ProcessorSurfacePanel })),
+    tools: ["processor_status"],
+  }),
   ...(Object.keys(EDITOR_SURFACE) as EditorId[]).map(editorSurface),
 ];
 

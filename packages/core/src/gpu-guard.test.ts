@@ -123,6 +123,34 @@ test("load on demand: each engine has its own idle time, 0 keeps it, and busy or
   assert.equal(state.keep, true, "0 minutes = keep loaded");
 });
 
+test("the main model's idle timer slides: it starts at the end of each task, and queued tasks keep it only while they run", async (t) => {
+  let now = 1_000_000;
+  t.mock.method(Date, "now", () => now);
+  const cfg: GuardConfig = { ...NO_CPU, enabled: false, unloadAfterMinutes: 5 };
+  const guard = new GpuGuard(() => cfg, async () => { throw new Error("no nvidia-smi"); });
+  let loaded = true;
+  guard.add({ name: "chat model", providers: ["llamacpp"], loaded: () => loaded, unload: async () => void (loaded = false), pids: () => [] });
+  const MIN = 60_000;
+  // A local task (self-work) runs 20 minutes: never due while it runs.
+  await guard.before("llamacpp");
+  now += 20 * MIN;
+  assert.deepEqual(guard.idleDue(now), []);
+  // The next queued task starts as the first ends, and runs 10 more minutes.
+  guard.after("llamacpp");
+  await guard.before("llamacpp");
+  now += 10 * MIN;
+  assert.deepEqual(guard.idleDue(now), []);
+  guard.after("llamacpp");
+  // 4 minutes after the last task ended: kept; at 5 (from the end, not the start): due.
+  now += 4 * MIN;
+  assert.deepEqual(guard.idleDue(now), []);
+  now += 1 * MIN + 1;
+  assert.deepEqual(guard.idleDue(now).map((i) => i.name), ["chat model"]);
+  // Any other use (a chat, an embedding) slides it again.
+  guard.touch("llamacpp");
+  assert.deepEqual(guard.idleDue(now + 4 * MIN), []);
+});
+
 test("the registry sends only local providers' work through the gate", async () => {
   const registry = new ProviderRegistry();
   const calls: string[] = [];

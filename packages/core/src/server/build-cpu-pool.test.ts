@@ -16,7 +16,7 @@ test("the plain CCD of a two-CCD X3D is the upper half; one-CCD and other chips 
 
 test("every role runs on the CPU at low priority; embeddings get their batch flags", () => {
   const args = roleArgs("embeddings", { file: "/m/e.gguf", ramMb: 700, embeddings: true }, 7, "16-31");
-  assert.deepEqual(args.slice(0, 4), [["n-gpu-layers", "0"], ["threads", "7"], ["ctx-size", "8192"], ["prio", "-1"]]);
+  assert.deepEqual(args.slice(0, 6), [["n-gpu-layers", "0"], ["threads", "7"], ["ctx-size", "8192"], ["parallel", "1"], ["cache-ram", "0"], ["prio", "-1"]]);
   assert.ok(args.some(([k]) => k === "embeddings"));
   assert.ok(args.some(([k, v]) => k === "cpu-range" && v === "16-31"));
 });
@@ -29,6 +29,10 @@ test("the router's preset has one section per role, named after it", () => {
   assert.match(ini, /\[watchdog\]\nmodel = \/m\/Qwen3\.5-2B-Q4_K_M\.gguf\nn-gpu-layers = 0\nthreads = 7/);
   assert.match(ini, /\[translator\]/);
   assert.doesNotMatch(ini, /embeddings = true/);
+  // One slot and no host-RAM prompt cache in every section: llama.cpp's defaults (4 slots, 8 GB cache) made a 1.8 GB
+  // model hold 7.3 GB on the PC (7.12).
+  assert.equal(ini.match(/^parallel = 1$/gm)?.length, 2);
+  assert.equal(ini.match(/^cache-ram = 0$/gm)?.length, 2);
 });
 
 test("the router check line says which preset roles are listed and whether their arguments match", () => {

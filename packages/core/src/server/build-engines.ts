@@ -33,6 +33,7 @@ export async function nvidiaGpus(): Promise<Gpu[]> {
  */
 export function buildLlamaEngine(paths: DataPaths, config: KesherConfig, modelUse: ModelUse): LlamaEngine {
   return new LlamaEngine({
+    label: "main chat model",
     dir: paths.engines,
     ...(config.engines.llamaServerPath ? { binaryPath: config.engines.llamaServerPath } : {}),
     ...(config.engines.llamaVersion ? { version: config.engines.llamaVersion } : {}),

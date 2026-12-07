@@ -10,6 +10,11 @@ interface PoolBody {
   ramBudgetMb?: number;
   idleWatchdog?: number;
   idleChat?: number;
+  idleGate?: number;
+  idleTranslator?: number;
+  idleEmbeddings?: number;
+  /** Keep the models loaded (off: each loads when a job needs it and unloads after its idle minutes). */
+  keepLoaded?: boolean;
   pinCcd?: boolean;
   translatorDevice?: "cpu" | "gpu" | "auto";
 }
@@ -26,7 +31,10 @@ export async function cpuPoolRoutes(app: FastifyInstance, s: KesherServices): Pr
     const cpu = s.cpuModels;
     if (!cpu) return { available: false as const, settings: s.config.cpuPool };
     await Promise.all(CPU_ROLES.map((r) => cpu.pool.describe(r)));
-    return { available: true as const, engine: cpu.kind(), pinnable: !!cpu.pinnable(), settings: s.config.cpuPool, ...cpu.pool.status() };
+    // Every llama-server with its real memory and who runs it (llama-procs.ts); never a folder, only file names.
+    const procs = await cpu.procs().catch(() => []);
+    const idle = { idleTranslator: s.config.guard.idleTranslator ?? 5, idleEmbeddings: s.config.guard.idleEmbeddings ?? 5, unloadAfterMinutes: s.config.guard.unloadAfterMinutes };
+    return { available: true as const, engine: cpu.kind(), pinnable: !!cpu.pinnable(), settings: { ...s.config.cpuPool, ...idle }, procs, ...cpu.pool.status() };
   };
 
   app.get("/api/cpu-pool", view);
@@ -37,14 +45,34 @@ export async function cpuPoolRoutes(app: FastifyInstance, s: KesherServices): Pr
     const int = (v: unknown, lo: number, hi: number) => (typeof v === "number" && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : undefined);
     if (typeof b.enabled === "boolean") c.enabled = b.enabled;
     if (typeof b.pinCcd === "boolean") c.pinCcd = b.pinCcd;
+    if (typeof b.keepLoaded === "boolean") c.keepLoaded = b.keepLoaded;
     if (b.translatorDevice === "cpu" || b.translatorDevice === "gpu" || b.translatorDevice === "auto") c.translatorDevice = b.translatorDevice;
     c.maxGenerating = int(b.maxGenerating, 1, 4) ?? c.maxGenerating;
     // 0: a quarter of the RAM; otherwise at least 1 GB.
     c.ramBudgetMb = b.ramBudgetMb === 0 ? 0 : (int(b.ramBudgetMb, 1024, 262_144) ?? c.ramBudgetMb);
     c.idleWatchdog = int(b.idleWatchdog, 0, 1440) ?? c.idleWatchdog;
     c.idleChat = int(b.idleChat, 0, 1440) ?? c.idleChat;
+    c.idleGate = int(b.idleGate, 0, 1440) ?? c.idleGate;
+    const g = s.config.guard;
+    g.idleTranslator = int(b.idleTranslator, 0, 1440) ?? g.idleTranslator;
+    g.idleEmbeddings = int(b.idleEmbeddings, 0, 1440) ?? g.idleEmbeddings;
     await s.saveConfig();
+    // Turned off: what only "keep loaded" held unloads now when idle (its idle timer starts over from now otherwise).
+    if (b.keepLoaded === false) for (const r of CPU_ROLES) if (s.cpuModels?.pool.status().roles.find((x) => x.role === r)?.state === "loaded") await s.cpuModels.pool.unload(r);
     return view();
+  });
+
+  /**
+   * Stops a llama-server that is not KesherAI's (the Processor card's one-tap Stop, the phone too): only a pid the
+   * fresh process list shows as another program's or left over (build-cpu-pool.ts `stopProc`).
+   */
+  app.post<{ Body: { pid?: unknown } }>("/api/cpu-pool/stop-process", async (req, reply) => {
+    const pid = req.body?.pid;
+    if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0) return reply.code(400).send({ error: "Bad process id." });
+    if (!s.cpuModels) return reply.code(503).send({ error: "The CPU models are not available here." });
+    const done = await s.cpuModels.stopProc(pid);
+    if (!done) return reply.code(409).send({ error: "That process is KesherAI's own or already gone." });
+    return { done, ...(await view()) };
   });
 
   /**

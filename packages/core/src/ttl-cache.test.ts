@@ -45,9 +45,11 @@ test("ttlCached: the TTL may depend on the answer (nothing found is asked again 
   assert.equal(calls, 2);
 });
 
-test("idleWithFloor: 0 stays 'never unload', anything else is at least 10 minutes", () => {
+test("idleWithFloor: 0 stays 'never unload', anything else is at least the floor (1 minute, the watchdog's 10)", () => {
   assert.equal(idleWithFloor(0), 0);
-  assert.equal(idleWithFloor(1), 10);
-  assert.equal(idleWithFloor(10), 10);
+  assert.equal(idleWithFloor(1), 1);
+  assert.equal(idleWithFloor(3), 3);
+  assert.equal(idleWithFloor(1, 10), 10);
+  assert.equal(idleWithFloor(0, 10), 0);
   assert.equal(idleWithFloor(45), 45);
 });

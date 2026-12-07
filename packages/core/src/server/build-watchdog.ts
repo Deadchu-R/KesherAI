@@ -35,6 +35,7 @@ export function buildWatchdog(p: { paths: DataPaths; config: KesherConfig; binar
       const binaryPath = p.binary();
       if (!binaryPath) return undefined;
       const e = new LlamaEngine({
+        label: "run watchdog",
         dir: p.paths.engines,
         binaryPath,
         ...(p.config.engines.llamaVersion ? { version: p.config.engines.llamaVersion } : {}),
@@ -42,6 +43,8 @@ export function buildWatchdog(p: { paths: DataPaths; config: KesherConfig; binar
         // CPU: no layers on the card. GPU (a CPU answer was too slow): the engine's own plan, no extra argument.
         args: cpu ? ["-ngl", "0"] : p.config.engines.llamaServerArgs,
         parallel: 1,
+        // No host-RAM prompt cache for a short check (on 64 GB it would be allowed 20 GB).
+        ramCache: false,
       });
       return {
         load: (file) => e.load(file),

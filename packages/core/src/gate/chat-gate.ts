@@ -93,8 +93,12 @@ export interface ChatGateDeps {
    * still loading). Unset: always treated as ready (tests, and before the pool can tell).
    */
   modelState?(): GateModelState | Promise<GateModelState>;
-  /** Loads its model in the background (resolves once it is loaded). */
-  warm?(): Promise<void>;
+  /**
+   * Loads its model in the background (resolves once it is loaded). `needed`: a message is waiting for it; otherwise it
+   * is only a warm-up (the app started, the gate was turned on) and may be skipped (resolves false), as it is while
+   * "Keep models loaded" is off (Roee, 7.12: models off unless a job needs them).
+   */
+  warm?(needed: boolean): Promise<boolean | void>;
   /** The PC side of the plans. */
   pc: GatePc;
   /** Where scheduled plan steps are kept across restarts (none: they live in memory only, as in tests). */
@@ -239,7 +243,7 @@ export class ChatGate {
     const state = ask ? await Promise.resolve(this.deps.modelState?.()).catch(() => "ready" as const) : undefined;
     let d: GateDecision;
     if (state === "unloaded") {
-      this.warm(force);
+      this.warm(force, true);
       d = { route: "big", fellBack: "unloaded", ms: 0 };
     } else if (state === "busy") d = { route: "big", fellBack: "busy", ms: 0 };
     else d = await classifyMessage(text, { ask, paused: () => this.deps.paused(), travel }, signal);
@@ -277,11 +281,16 @@ export class ChatGate {
     return this.deps.paused() ? undefined : this.deps.ask(force);
   }
 
-  /** Loads the gate's model in the background while the gate is on (turned on, or the app started with it on). */
-  warm(force = false): void {
+  /**
+   * Loads the gate's model in the background while the gate is on.
+   *
+   * @param force - The chat is in gate mode.
+   * @param needed - A message needs it now; without, a warm-up (start, turned on) that "Keep models loaded" off skips.
+   */
+  warm(force = false, needed = false): void {
     if (!this.on(force) || !this.deps.warm) return;
-    void this.deps.warm().then(
-      () => this.deps.log?.("gate: its model is loaded"),
+    void this.deps.warm(needed).then(
+      (done) => void (done !== false && this.deps.log?.("gate: its model is loaded")),
       (e: unknown) => this.deps.log?.(`gate: its model did not load: ${e instanceof Error ? e.message : String(e)}`),
     );
   }

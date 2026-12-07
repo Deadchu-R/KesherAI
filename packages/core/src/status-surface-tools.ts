@@ -97,7 +97,7 @@ export function dispatcherText(s: Partial<InboxSettings>): string {
  * The tools.
  *
  * @param d - Where the state comes from.
- * @returns `app_update_status`, `autonomy_status`, `stale_move_status`, `dispatcher_status`, `logs_status` and `own_network_status` (all read only).
+ * @returns `app_update_status`, `autonomy_status`, `stale_move_status`, `dispatcher_status`, `logs_status`, `own_network_status` and `processor_status` (all read only).
  */
 export function statusSurfaceTools(d: StatusSurfaceDeps): AgentTool[] {
   const now = () => (d.now ?? Date.now)();
@@ -150,6 +150,14 @@ export function statusSurfaceTools(d: StatusSurfaceDeps): AgentTool[] {
         const at = now();
         const t = d.ownTailnet?.() ?? "";
         return { output: t ? `My Tailscale network: ${t}. Machines in it count as the user's own network; other *.ts.net addresses are the cloud.` : "No Tailscale network set: every *.ts.net address counts as the cloud.", surface: { kind: "own-network", data: { at } } };
+      },
+    },
+    {
+      risk: "read",
+      spec: { name: "processor_status", description: "Shows the models in memory: every llama-server running with its real memory, who loaded it, why and since when, a warning for one that is not KesherAI's, the 'Keep models loaded' switch (off by default) and each model's minutes until unload. The card changes them and stops a process that is not KesherAI's.", inputSchema: { type: "object", properties: {} } },
+      async run() {
+        const at = now();
+        return { output: "The models-in-memory card is open: each llama-server with its memory and who loaded it; models load when a job needs them and unload after their idle minutes unless 'Keep models loaded' is on.", surface: { kind: "processor", data: { at } } };
       },
     },
   ];

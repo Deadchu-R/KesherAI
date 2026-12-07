@@ -16,11 +16,12 @@ import { constants as osConstants, cpus, platform, setPriority, totalmem } from 
 import { join } from "node:path";
 import { promisify } from "node:util";
 import type { KesherConfig } from "../config.js";
-import { CpuPool, CPU_ROLES, idleWithFloor, type CpuRole, type PoolEngine, type PoolSettings, type RoleSpec } from "../cpu-pool.js";
+import { CpuPool, CPU_ROLES, idleWithFloor, WATCHDOG_MIN_IDLE, type CpuRole, type PoolEngine, type PoolSettings, type RoleSpec } from "../cpu-pool.js";
 import { pinRange } from "../cpu-safety.js";
 import { readChatStream } from "../cpu-stream.js";
 import type { GameWatch } from "../game-watch.js";
 import { LlamaEngine, freePort } from "../llamacpp.js";
+import { classifyProcs, listLlamaServers, pidAlive, reapOrphans, stopProcessTree, type ProcView } from "../llama-procs.js";
 
 /** The first llama.cpp build taken to have router mode (`--models-preset`); an older one gets one server per role. */
 export const ROUTER_BUILD = 7400;
@@ -48,11 +49,24 @@ interface Backend extends PoolEngine {
   readonly kind: "router" | "instances";
   target(role: CpuRole): Target | undefined;
   stopAll(): Promise<void>;
+  /** Its own processes: pid → role (`router` for the router; its children are found by their parent). */
+  pids(): Map<number, string>;
 }
 
-/** The llama.cpp arguments of a role's model, as `[flag, value]` pairs (the router's preset uses the same names). */
+/**
+ * The llama.cpp arguments of a role's model, as `[flag, value]` pairs (the router's preset uses the same names).
+ *
+ * One slot and no host-RAM prompt cache (Roee, 7.12: the chat role's 1.8 GB model held 7.3 GB). The router's children
+ * do not get LlamaEngine's own defaults, so llama.cpp's took over: four slots (`-np` auto) and an 8 GB prompt cache
+ * (`--cache-ram 8192`) that fills with every chat's prompts and is never given back while the model stays loaded.
+ *
+ * @param role - The role (its context size).
+ * @param spec - Its model.
+ * @param threads - Threads it loads with.
+ * @param cpuRange - The X3D plain-CCD range, when pinned.
+ */
 export function roleArgs(role: CpuRole, spec: RoleSpec, threads: number, cpuRange?: string): Array<[string, string]> {
-  const out: Array<[string, string]> = [["n-gpu-layers", "0"], ["threads", String(threads)], ["ctx-size", String(CTX[role])], ["prio", "-1"]];
+  const out: Array<[string, string]> = [["n-gpu-layers", "0"], ["threads", String(threads)], ["ctx-size", String(CTX[role])], ["parallel", "1"], ["cache-ram", "0"], ["prio", "-1"]];
   if (spec.embeddings) out.push(["embeddings", "true"], ["ubatch-size", "8192"], ["batch-size", "8192"]);
   if (cpuRange) out.push(["cpu-range", cpuRange]);
   return out;
@@ -281,6 +295,11 @@ class RouterBackend implements Backend {
     return this.proc && this.loaded.has(role) ? { baseUrl: `${this.base}/v1`, apiKey: this.apiKey, model: role } : undefined;
   }
 
+  pids(): Map<number, string> {
+    const pid = this.proc && this.proc.exitCode === null ? this.proc.pid : undefined;
+    return new Map(pid ? [[pid, "router"]] : []);
+  }
+
   async stopAll(): Promise<void> {
     const p = this.proc;
     this.proc = undefined;
@@ -306,9 +325,10 @@ class InstancesBackend implements Backend {
     const binaryPath = this.d.binary();
     if (!binaryPath) throw new Error("Install the engine first (Models → Chat).");
     await this.unload(role);
-    const args = roleArgs(role, spec, threads, this.d.cpuRange()).flatMap(([k, v]) => (v === "true" ? [`--${k}`] : [`--${k}`, v]));
-    // No host-RAM prompt cache for these small models (it would hold memory outside the pool's budget).
-    const e = new LlamaEngine({ dir: this.d.dir, binaryPath, ...(this.d.version ? { version: this.d.version } : {}), port: await freePort(), args: [...args, "--cache-ram", "0"], parallel: 1 });
+    // The slot count goes through LlamaEngine's own `parallel`; `--cache-ram 0` stays (no host-RAM prompt cache: it
+    // would hold memory outside the pool's budget).
+    const args = roleArgs(role, spec, threads, this.d.cpuRange()).filter(([k]) => k !== "parallel").flatMap(([k, v]) => (v === "true" ? [`--${k}`] : [`--${k}`, v]));
+    const e = new LlamaEngine({ label: `CPU pool: ${role}`, dir: this.d.dir, binaryPath, ...(this.d.version ? { version: this.d.version } : {}), port: await freePort(), args, parallel: 1, ramCache: false });
     this.engines.set(role, e);
     try {
       await e.load(spec.file, 180_000);
@@ -328,6 +348,12 @@ class InstancesBackend implements Backend {
   target(role: CpuRole): Target | undefined {
     const e = this.engines.get(role);
     return e?.status().running ? { baseUrl: e.baseUrl, apiKey: e.apiKey, model: role } : undefined;
+  }
+
+  pids(): Map<number, string> {
+    const out = new Map<number, string>();
+    for (const [role, e] of this.engines) if (e.pid) out.set(e.pid, role);
+    return out;
   }
 
   async stopAll(): Promise<void> {
@@ -368,6 +394,19 @@ export interface CpuModels {
   translatorOnCpu(mainLoaded: boolean): Promise<boolean>;
   /** The X3D plain-CCD range when this processor has one. */
   pinnable(): string | undefined;
+  /**
+   * Every llama-server on this computer with its real memory and owner (llama-procs.ts), biggest first.
+   *
+   * @param fresh - Read the processes now (the card's view); else the last reading, when it is under 10 s old.
+   */
+  procs(fresh?: boolean): Promise<ProcView[]>;
+  /**
+   * Stops a llama-server that is not KesherAI's (the card's one-tap Stop): only one the fresh list shows as `other`
+   * or `orphan`, never a pid from outside as is.
+   *
+   * @returns Whether it was stopped.
+   */
+  stopProc(pid: number): Promise<boolean>;
   stop(): Promise<void>;
 }
 
@@ -408,9 +447,13 @@ export async function buildCpuModels(p: {
   const settings = (): PoolSettings => ({
     maxGenerating: cfg().maxGenerating,
     ramBudgetMb: cfg().ramBudgetMb || Math.round(totalmem() / 1024 ** 2 / 4),
-    // The gate stays loaded while it is on (Roee: "always on"); the full game mode still unloads it.
-    // Never under 10 minutes (idleWithFloor): a 1-minute idle reloaded the model for every check (0 = never unload).
-    idleMinutes: { gate: p.config.gate.on ? 0 : idleWithFloor(10), chat: p.config.gate.on && gateOnChat ? 0 : idleWithFloor(cfg().idleChat), watchdog: idleWithFloor(cfg().idleWatchdog), translator: idleWithFloor(p.config.guard.idleTranslator ?? 5), embeddings: idleWithFloor(p.config.guard.idleEmbeddings ?? 5) },
+    // Models off unless a job needs them (Roee, 7.12): each unloads after its idle minutes. Only "Keep models loaded"
+    // keeps the gate's model (and the chat role's copy it runs on) loaded while the gate is on; the full game mode
+    // still unloads it. The watchdog keeps its own floor (WATCHDOG_MIN_IDLE): it checks a run every few minutes.
+    idleMinutes: (() => {
+      const keep = cfg().keepLoaded && p.config.gate.on;
+      return { gate: keep ? 0 : idleWithFloor(cfg().idleGate), chat: keep && gateOnChat ? 0 : idleWithFloor(cfg().idleChat), watchdog: idleWithFloor(cfg().idleWatchdog, WATCHDOG_MIN_IDLE), translator: idleWithFloor(p.config.guard.idleTranslator ?? 5), embeddings: idleWithFloor(p.config.guard.idleEmbeddings ?? 5) };
+    })(),
   });
   // Pinned to the plain CCD: the budget is that CCD's cores (the game keeps the cache CCD).
   const cores = () => (cpuRange() ? Math.floor(physical / 2) + 1 : physical);
@@ -441,9 +484,54 @@ export async function buildCpuModels(p: {
         await backend.load(role, s, threads);
       }
     },
-    unload: (role) => backend.unload(role),
+    unload: async (role) => {
+      await backend.unload(role);
+      // A child the router did not stop shows up (and an orphan is stopped) a few seconds later.
+      setTimeout(() => void sample().catch(() => undefined), 3000).unref?.();
+    },
   };
-  const pool = (ref.pool = new CpuPool({ engine, spec, settings, get cores() { return cores(); }, log: p.log }));
+  // The processes' real memory (llama-procs.ts): read every minute while a model is loaded, every 5 minutes otherwise
+  // (and at start), so the budget counts what they really hold and an orphan left by a crash, a restart of the server
+  // or an update is stopped.
+  let last: { at: number; views: ProcView[] } = { at: 0, views: [] };
+  const rss = new Map<CpuRole, number>();
+  const roleOfModel = (file: string): string | undefined => {
+    const lower = file.toLowerCase();
+    return ref.pool?.status().roles.find((r) => r.state !== "unloaded" && r.model?.toLowerCase() === lower)?.role;
+  };
+  // Who runs each one, why and since when (Roee, 7.12: a load must never be a mystery).
+  const named = (v: ProcView): ProcView => {
+    const roles = ref.pool?.status().roles ?? [];
+    if (v.owner === "pool") {
+      const r = roles.find((x) => x.role === v.role);
+      return { ...v, who: `CPU pool: ${v.role ?? "?"}`, ...(r?.since ? { since: r.since } : {}) };
+    }
+    const e = LlamaEngine.running.get(v.pid);
+    if (!e) return v;
+    const why = e.why ? `${e.why.kind}${e.why.helper ? `: ${e.why.helper}` : ""}${e.why.chats?.length ? ` (${e.why.chats.length} chat${e.why.chats.length > 1 ? "s" : ""})` : ""}` : undefined;
+    return { ...v, who: e.label, since: e.why?.at ?? e.at, ...(why ? { why } : {}) };
+  };
+  const sample = async (): Promise<ProcView[]> => {
+    const raw = await listLlamaServers();
+    const views = classifyProcs(raw, { selfPid: process.pid, poolPids: backend.pids(), alive: pidAlive, roleOfModel }).map(named);
+    last = { at: Date.now(), views };
+    rss.clear();
+    for (const v of views) if (v.owner === "pool" && v.role && v.role !== "router" && (CPU_ROLES as readonly string[]).includes(v.role)) rss.set(v.role as CpuRole, (rss.get(v.role as CpuRole) ?? 0) + v.rssMb);
+    const reaped = await reapOrphans(views);
+    if (reaped.length) p.log(`stopped ${reaped.length} llama-server(s) left by an earlier run: ${reaped.map((v) => `${v.model ?? "?"} (${v.rssMb} MB)`).join(", ")}`);
+    const cut = await ref.pool?.enforceBudget().catch(() => []);
+    if (cut?.length) p.log(`unloaded ${cut.join(", ")} to keep to the memory budget`);
+    return reaped.length ? views.filter((v) => v.owner !== "orphan") : views;
+  };
+  const pool = (ref.pool = new CpuPool({ engine, spec, settings, get cores() { return cores(); }, log: p.log, rssMb: (role) => rss.get(role) }));
+  let ticks = 0;
+  const watch = setInterval(() => {
+    ticks++;
+    if (pool.active || ticks % 5 === 0) void sample().catch(() => undefined);
+  }, 60_000);
+  watch.unref?.();
+  // At start: what an earlier run left (the supervisor's restart and an update end the server without its children).
+  setTimeout(() => void sample().catch(() => undefined), 5000).unref?.();
   // The game watch only while something is loaded or waiting (it lists the running programs every 30 seconds).
   const poll = setInterval(() => {
     if (!pool.active) return void pool.setPlaying(false);
@@ -513,8 +601,17 @@ export async function buildCpuModels(p: {
       return mainLoaded || (await p.games.running().catch(() => [])).length > 0;
     },
     pinnable: () => plain,
+    procs: async (fresh) => (fresh || Date.now() - last.at > 10_000 ? sample() : last.views),
+    stopProc: async (pid) => {
+      const v = (await sample()).find((x) => x.pid === pid);
+      if (!v || (v.owner !== "other" && v.owner !== "orphan")) return false;
+      await stopProcessTree(pid);
+      p.log(`stopped a llama-server that was not KesherAI's (${v.model ?? "?"}, ${v.rssMb} MB) on the user's tap`);
+      return true;
+    },
     stop: async () => {
       clearInterval(poll);
+      clearInterval(watch);
       await pool.stop();
       await backend.stopAll();
     },

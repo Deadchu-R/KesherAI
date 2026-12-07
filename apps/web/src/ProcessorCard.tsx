@@ -3,6 +3,7 @@ import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { stepView, type StepState } from "./cpu-temp-steps";
+import { ModelLifecycle, type LifecycleView } from "./ModelLifecycle";
 import { startPolling } from "./poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -30,8 +31,8 @@ interface GuardView {
   systemHold?: string;
 }
 
-/** The parts of GET /api/cpu-pool the card uses. */
-interface PoolView {
+/** The parts of GET /api/cpu-pool the card uses (with the models' switch, idle minutes and processes). */
+interface PoolView extends LifecycleView {
   available: boolean;
   roles?: Array<{ role: "gate" | "chat" | "watchdog" | "translator" | "embeddings"; model?: string; state: string; threads?: number }>;
   threadsBudget?: number;
@@ -233,6 +234,12 @@ export function ProcessorCard() {
       {g.cpuStage === "slow" && <p className="small" role="status" dir="auto">{L("קרוב לגבול: המודלים על המעבד עובדים בחצי מהליבות.", "Near the limit: the CPU models use half their threads.")}</p>}
       {g.cpuStage === "hold" && <p className="small" role="status" dir="auto">{L("בגבול: עבודה מקומית חדשה ממתינה עד שהמעבד יירגע.", "At the limit: new local work waits until the processor settles.")}{g.systemHold ? ` (${g.systemHold})` : ""}</p>}
       {pool?.stopped && <p className="small" role="status" dir="auto">{L("מצב משחק: המודלים על המעבד כבויים עד שהמשחק ייסגר.", "Game mode: the CPU models are off until the game closes.")}</p>}
+      {pool?.available && pool.settings && (
+        <>
+          <h3 className="small">{L("מודלים בזיכרון", "Models in memory")}</h3>
+          <ModelLifecycle v={pool} onView={(v) => setPool((x) => ({ ...(x ?? v), ...v }) as PoolView)} />
+        </>
+      )}
     </section>
   );
 }

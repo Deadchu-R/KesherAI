@@ -536,7 +536,7 @@ export const KesherConfigSchema = z.object({
       maxTemp: z.number().int().min(60).max(95).default(83),
       resumeTemp: z.number().int().min(50).max(90).default(75),
       /** Load on demand: the chat model's idle minutes before it is unloaded (0 = keep it loaded). */
-      unloadAfterMinutes: z.number().int().min(0).max(1440).default(10),
+      unloadAfterMinutes: z.number().int().min(0).max(1440).default(5),
       /** The embedding engine's idle minutes (0 = keep it loaded). */
       idleEmbeddings: z.number().int().min(0).max(1440).default(5),
       /** ComfyUI's idle minutes after the last job (0 = keep it running). */
@@ -592,7 +592,16 @@ export const KesherConfigSchema = z.object({
       maxGenerating: z.number().int().min(1).max(4).default(2),
       ramBudgetMb: z.number().int().min(0).max(262_144).default(0),
       idleWatchdog: z.number().int().min(0).max(1440).default(10),
-      idleChat: z.number().int().min(0).max(1440).default(10),
+      /** Idle minutes before the chat role's model is unloaded (Roee, 7.12: models off unless a job needs them). */
+      idleChat: z.number().int().min(0).max(1440).default(5),
+      /** Idle minutes before the gate's own model is unloaded (when it is not the chat role's copy). */
+      idleGate: z.number().int().min(0).max(1440).default(5),
+      /**
+       * Keep the models loaded (Roee, 7.12; off by default): off, no CPU model loads at start or when a setting or a page
+       * changes, only when a job needs it, and each unloads after its idle minutes; on, the gate's model loads at start and
+       * stays loaded while the gate is on (the earlier behaviour).
+       */
+      keepLoaded: z.boolean().default(false),
       /** Undefined = automatic: on for a two-CCD X3D chip (9950X3D, 9900X3D, 7950X3D, 7900X3D), so games keep the cache cores. */
       pinCcd: z.boolean().optional(),
       translatorDevice: z.enum(["cpu", "gpu", "auto"]).default("cpu"),

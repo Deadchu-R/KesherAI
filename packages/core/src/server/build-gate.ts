@@ -64,10 +64,13 @@ export function buildGate(p: {
       const role = await p.cpu.gateRole();
       return role ? p.cpu.pool.modelState(role) : "unloaded";
     },
-    warm: async () => {
+    warm: async (needed) => {
+      // Only a message that waits for it loads it, unless "Keep models loaded" is on (Roee, 7.12).
+      if (!needed && !p.config.cpuPool.keepLoaded) return false;
       const role = await p.cpu.gateRole();
       if (!role) throw new Error("The gate has no model on this computer.");
       await p.cpu.pool.warm(role);
+      return true;
     },
     translate: async (sentence, signal) => {
       const t = p.translator();

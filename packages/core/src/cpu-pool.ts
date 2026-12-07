@@ -11,7 +11,9 @@
  * - while a game runs, background roles wait and the interactive one loads with half the threads;
  * - a RAM budget: a model that does not fit waits until idle ones are unloaded (lowest role first), and is refused when
  *   it can never fit;
- * - each role is unloaded after its own idle minutes (0 keeps it loaded).
+ * - each role is unloaded after its own idle minutes (0 keeps it loaded);
+ * - the memory counted is the process's real one when the engine reports it (Roee, 7.12: a 1.8 GB model held 7.3 GB),
+ *   and a role that holds far more than its model is unloaded once it is idle ({@link CpuPool.enforceBudget}).
  */
 import { basename } from "node:path";
 
@@ -23,17 +25,30 @@ export const CPU_ROLES = ["gate", "chat", "watchdog", "translator", "embeddings"
 /** One of {@link CPU_ROLES}. */
 export type CpuRole = (typeof CPU_ROLES)[number];
 
-/** The shortest idle time (minutes) before a CPU model is unloaded: shorter ones made llama-server start again and again. */
-export const MIN_IDLE_MINUTES = 10;
+/**
+ * The shortest idle time (minutes) before a CPU model is unloaded. Was 10 (a 1-minute idle reloaded the model for every
+ * watchdog check); Roee (7.12) wants models off unless a job needs them, so 1 is allowed and the defaults choose.
+ */
+export const MIN_IDLE_MINUTES = 1;
 
 /**
- * An idle setting with the floor applied: 0 stays 0 (never unload), anything else is at least {@link MIN_IDLE_MINUTES}.
- *
- * @param minutes - The setting (older configs still hold 1).
+ * How much more than its estimate a loaded model may hold before it counts as swollen (a prompt cache or extra slots):
+ * half again plus this many MB.
  */
-export function idleWithFloor(minutes: number): number {
-  return minutes > 0 ? Math.max(MIN_IDLE_MINUTES, minutes) : 0;
+export const SWOLLEN_EXTRA_MB = 512;
+
+/**
+ * An idle setting with the floor applied: 0 stays 0 (never unload), anything else is at least the floor.
+ *
+ * @param minutes - The setting.
+ * @param floor - The shortest allowed ({@link MIN_IDLE_MINUTES}; the watchdog keeps {@link WATCHDOG_MIN_IDLE}).
+ */
+export function idleWithFloor(minutes: number, floor = MIN_IDLE_MINUTES): number {
+  return minutes > 0 ? Math.max(floor, minutes) : 0;
 }
+
+/** The watchdog checks a run every few minutes: under 10 idle minutes it reloaded its model for every check. */
+export const WATCHDOG_MIN_IDLE = 10;
 
 /** Roles the user waits on; all others are background work and wait while a game runs. */
 const INTERACTIVE = new Set<CpuRole>(["gate", "chat"]);
@@ -86,6 +101,8 @@ export interface CpuPoolDeps {
   setTimer?: (fn: () => void, ms: number) => unknown;
   clearTimer?: (t: unknown) => void;
   log?: (line: string) => void;
+  /** A loaded role's real memory now (its process's RSS, MB), when the engine can read it. */
+  rssMb?: (role: CpuRole) => number | undefined;
 }
 
 /** One role as the PC Health card shows it. */
@@ -95,7 +112,12 @@ export interface RoleStatus {
   model?: string;
   state: "unloaded" | "loading" | "loaded" | "running";
   threads?: number;
+  /** The estimate it was loaded with (MB). */
   ramMb?: number;
+  /** Its process's real memory (MB), when read. */
+  rssMb?: number;
+  /** When its model was loaded (ms since 1970). */
+  since?: number;
   /** Tokens a second of its last job, when it reported tokens. */
   tps?: number;
   /** Jobs waiting for it. */
@@ -127,6 +149,8 @@ interface Loaded {
   loading: boolean;
   busy: number;
   lastUsed: number;
+  /** When it started loading. */
+  since: number;
   timer?: unknown;
 }
 
@@ -300,8 +324,40 @@ export class CpuPool {
   /** Memory the loaded models take (MB). */
   private ramUsed(): number {
     let mb = 0;
-    for (const l of this.loaded.values()) mb += l.spec.ramMb;
+    for (const [role, l] of this.loaded) mb += this.memOf(role, l);
     return mb;
+  }
+
+  /** A loaded role's memory: its real RSS when read and larger than the estimate, else the estimate. */
+  private memOf(role: CpuRole, l: Loaded): number {
+    return Math.max(l.spec.ramMb, (!l.loading && this.d.rssMb?.(role)) || 0);
+  }
+
+  /**
+   * Holds the budget to the real memory (call it after the processes' memory was read): an idle role that holds far
+   * more than its model ({@link SWOLLEN_EXTRA_MB}) is unloaded, then idle roles (lowest first) while the total is over
+   * the budget. A busy role is never cut off.
+   *
+   * @returns The roles unloaded.
+   */
+  async enforceBudget(): Promise<CpuRole[]> {
+    const out: CpuRole[] = [];
+    const idle = () => [...this.loaded].filter(([, l]) => !l.busy && !l.loading);
+    for (const [role, l] of idle()) {
+      const real = this.d.rssMb?.(role);
+      if (real !== undefined && real > l.spec.ramMb * 1.5 + SWOLLEN_EXTRA_MB) {
+        out.push(role);
+        await this.release(role, `it held ${Math.round(real)} MB, far more than its ${Math.round(l.spec.ramMb)} MB`);
+      }
+    }
+    const budget = this.d.settings().ramBudgetMb;
+    const order = idle().sort(([a, x], [b, y]) => CPU_ROLES.indexOf(b) - CPU_ROLES.indexOf(a) || x.lastUsed - y.lastUsed);
+    for (const [role] of order) {
+      if (this.ramUsed() <= budget) break;
+      out.push(role);
+      await this.release(role, `the CPU models use more than the ${budget} MB budget`);
+    }
+    return out;
   }
 
   /** Starts every waiting job that may start now, in priority order. */
@@ -340,7 +396,7 @@ export class CpuPool {
     if (this.ramUsed() + needMb <= budget) return true;
     const idle = [...this.loaded].filter(([r, l]) => r !== role && !l.busy && !l.loading);
     // Only unload when that is enough; otherwise everything stays and the job waits.
-    const freeable = idle.reduce((mb, [, l]) => mb + l.spec.ramMb, 0);
+    const freeable = idle.reduce((mb, [r, l]) => mb + this.memOf(r, l), 0);
     if (this.ramUsed() - freeable + needMb > budget) return false;
     idle.sort(([a, x], [b, y]) => CPU_ROLES.indexOf(b) - CPU_ROLES.indexOf(a) || x.lastUsed - y.lastUsed);
     for (const [r] of idle) {
@@ -353,7 +409,8 @@ export class CpuPool {
   /** Starts loading a role's model and records it as loaded (its memory counts from now). */
   private startLoad(role: CpuRole, spec: RoleSpec): Loaded {
     const threads = this.threadsFor(role);
-    const l: Loaded = { spec, threads, loading: true, busy: 0, lastUsed: (this.d.now ?? Date.now)(), ready: Promise.resolve() };
+    const at = (this.d.now ?? Date.now)();
+    const l: Loaded = { spec, threads, loading: true, busy: 0, lastUsed: at, since: at, ready: Promise.resolve() };
     l.ready = this.d.engine.load(role, spec, threads).then(
       () => void (l.loading = false),
       (e: unknown) => {
@@ -451,7 +508,8 @@ export class CpuPool {
         role,
         ...(spec ? { model: basename(spec.file.replace(/\\/g, "/")) } : {}),
         state: !l ? "unloaded" : l.loading ? "loading" : l.busy ? "running" : "loaded",
-        ...(l ? { threads: l.threads, ramMb: Math.round(l.spec.ramMb) } : {}),
+        ...(l ? { threads: l.threads, ramMb: Math.round(l.spec.ramMb), since: l.since } : {}),
+        ...(l && !l.loading && this.d.rssMb?.(role) !== undefined ? { rssMb: Math.round(this.d.rssMb(role)!) } : {}),
         ...(tps !== undefined ? { tps } : {}),
         queued: this.queue.filter((w) => w.role === role).length,
       };

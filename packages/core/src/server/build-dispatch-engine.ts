@@ -91,7 +91,7 @@ export async function peakRssOf(pid: number): Promise<number | undefined> {
  * @param p.shared - The CPU pool, to use a role's copy when it is the same file (see the file's note).
  */
 export function buildDispatchEngine(p: { dir: string; config: KesherConfig; binary: () => string | undefined; resolve: (model: string) => Promise<string | undefined>; log: (line: string) => void; make?: (binaryPath: string, threads: number) => Promise<LlamaEngine>; shared?: () => SharedCpuModel | undefined }): DispatchEngine {
-  const make = p.make ?? (async (binaryPath: string, threads: number) => new LlamaEngine({ dir: p.dir, binaryPath, ...(p.config.engines.llamaVersion ? { version: p.config.engines.llamaVersion } : {}), port: await freePort(), args: ["-ngl", "0", "--threads", String(threads), "--ctx-size", String(DISPATCH_CTX)], parallel: 1 }));
+  const make = p.make ?? (async (binaryPath: string, threads: number) => new LlamaEngine({ label: "task dispatcher", dir: p.dir, binaryPath, ...(p.config.engines.llamaVersion ? { version: p.config.engines.llamaVersion } : {}), port: await freePort(), args: ["-ngl", "0", "--threads", String(threads), "--ctx-size", String(DISPATCH_CTX)], parallel: 1, ramCache: false }));
   let cur: { key: string; engine: LlamaEngine; loading: Promise<void>; idle?: NodeJS.Timeout } | undefined;
   // The pool role answering now when the file is shared (for the measure's report and the settings card).
   let sharedRole: string | undefined;
