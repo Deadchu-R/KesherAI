@@ -18,6 +18,7 @@ import { groupPatterns, isSurging, PATTERN_LABELS, recentPerHour, SURGE_FACTOR, 
 import { DEFAULT_HITS, MAX_HITS, searchEntries, type LogQuery, type LogSearchResult } from "./log-search.js";
 import { findProjectLog } from "./unreal-log.js";
 import { editorLogPath } from "./unity-compile.js";
+import { freshErrorPatterns, type LogAlertState } from "./log-alerts.js";
 
 /** At most this much is read from the end of one log. */
 export const READ_BYTES = 16 * 1024 * 1024;
@@ -93,6 +94,8 @@ interface Store {
   files: Array<{ id: string; path: string }>;
   labels: SavedLabel[];
   seen: Record<string, string[]>;
+  /** "Tell my phone about new errors" in KesherAI's own log (log-alerts.ts). */
+  alert?: LogAlertState;
 }
 
 /**
@@ -351,7 +354,7 @@ export class LogReader {
     } catch {
       // No file yet, or a damaged one: start again.
     }
-    this.store = { files: Array.isArray(s.files) ? s.files : [], labels: Array.isArray(s.labels) ? s.labels : [], seen: s.seen && typeof s.seen === "object" ? s.seen : {} };
+    this.store = { files: Array.isArray(s.files) ? s.files : [], labels: Array.isArray(s.labels) ? s.labels : [], seen: s.seen && typeof s.seen === "object" ? s.seen : {}, ...(s.alert && typeof s.alert === "object" ? { alert: { on: s.alert.on === true, ...(Array.isArray(s.alert.told) ? { told: s.alert.told.filter((x): x is string => typeof x === "string") } : {}) } } : {}) };
     return this.store;
   }
 
@@ -609,6 +612,43 @@ export class LogReader {
     this.cache.delete(id);
     await this.save();
     return true;
+  }
+
+  /** @returns Whether "Tell my phone about new errors" is on (log-alerts.ts; off by default). */
+  async alertOn(): Promise<boolean> {
+    return (await this.load()).alert?.on === true;
+  }
+
+  /**
+   * Turns "Tell my phone about new errors" on or off. Turning it on forgets what was told before, so the next check
+   * only remembers the errors already there (no flood of old ones).
+   *
+   * @param on - The new state.
+   */
+  async setAlert(on: boolean): Promise<void> {
+    const store = await this.load();
+    store.alert = { on };
+    await this.save();
+  }
+
+  /**
+   * One check of the alert: the error patterns of KesherAI's main log not told before (none on the first check, none
+   * while the alert is off), remembered as told. Does not count as the user's look (the Logs page's "new" marks stay).
+   *
+   * @param id - The source (KesherAI's main log).
+   * @returns The new error patterns, most lines first.
+   */
+  async newErrorPatterns(id = "kesher-main"): Promise<LogPattern[]> {
+    const store = await this.load();
+    const before = store.alert;
+    if (before?.on !== true) return [];
+    const { patterns } = await this.patterns(id, { levels: ["error"], look: false });
+    // Turned off or on again while the log was read: that newer choice wins.
+    if (store.alert !== before) return [];
+    const { fresh, told } = freshErrorPatterns(patterns, before.told);
+    store.alert = { on: true, told };
+    await this.save();
+    return fresh;
   }
 
   /**

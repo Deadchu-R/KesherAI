@@ -5,6 +5,7 @@ import { toast } from "../library";
 import { RichText } from "../RichText";
 import { ago, fileRefs, LEVELS, linkedSource, loadSavedFilters, logQuery, MERGE_MAX, mergedQuery, matchesIncludeExclude, patternFromLine, RANGES, saveSavedFilters, sizeText, surgeText, surgingFirst, trendPath, type LogFilters, type LogLevel, type LogRange, type SavedFilter } from "../logs-view";
 import type { ModelInfo, ModelListing } from "../api";
+import { LogAlertToggle } from "./LogAlertToggle";
 import { UsageLogView } from "./UsageLogView";
 import "./logs-page.css";
 
@@ -270,6 +271,7 @@ export function LogsPage() {
         <button type="button" disabled={busy} onClick={() => { loadSources(); load(); }}>{L("רענן", "Refresh")}</button>
       </div>
       <p className="muted small">{L("כל היומנים של KesherAI, המנועים, הסוכנים ו-Unreal/Unity במקום אחד: חיפוש, קיבוץ לתבניות והסבר עם המודל המקומי. רק קריאה; שום יומן לא נשלח לענן אלא אם בחרת מודל ענן.", "Every log of KesherAI, the engines, the agents and Unreal/Unity in one place: search, grouping into patterns, and Explain with the local model. Read only; no log goes to the cloud unless you pick a cloud model.")}</p>
+      <LogAlertToggle />
 
       {summary && summary !== "loading" && (
         <section className="card stack logs-explain">

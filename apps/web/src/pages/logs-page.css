@@ -1,5 +1,7 @@
 /* The Logs page (pages/LogsPage.tsx): sources on the side on a wide screen, a picker on top on a phone. */
 .logs-page .logs-head { flex-wrap: wrap; gap: 8px; }
+.logs-page .logs-alert { align-items: flex-start; gap: 8px; min-height: 44px; cursor: pointer; overflow-wrap: anywhere; }
+.logs-page .logs-alert input { margin-top: 3px; min-width: 20px; min-height: 20px; }
 .logs-body { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 16px; align-items: start; }
 .logs-sources { display: flex; flex-direction: column; gap: 12px; padding: 12px; position: sticky; top: 12px; max-height: calc(100vh - 120px); overflow-y: auto; }
 .logs-group { display: flex; flex-direction: column; gap: 2px; }

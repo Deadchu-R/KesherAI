@@ -2,10 +2,11 @@ import { homedir } from "node:os";
 import { basename } from "node:path";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import { redactLeaks } from "@kesher/shared";
-import { isLocalRequest } from "../auth.js";
+import { isLocalRequest, pairedDeviceOf } from "../auth.js";
 import { modelTurnFor } from "../model-turn.js";
 import { findGameProjects } from "../game-projects.js";
 import { findIdes, openInIde } from "../ide.js";
+import { LOG_ALERT_EVERY_MS, logAlertNote } from "../log-alerts.js";
 import { resolveLogFile } from "../log-open.js";
 import { LOG_LEVELS, type LogLevel } from "../log-parse.js";
 import { PATTERN_LABELS, type PatternLabel } from "../log-patterns.js";
@@ -40,6 +41,7 @@ function fail(reply: FastifyReply, err: unknown, status = 400) {
  * - POST /api/logs/explain { kind: "pattern" | "hour", source?, patternId?, modelId?, lang? }
  * - POST /api/logs/open { file, line } (the computer itself only: opens a file named in a line in the code editor)
  * - POST /api/logs/files { path } · DELETE /api/logs/files/:id
+ * - GET /api/logs/alert · PUT /api/logs/alert { on } (a phone note for a new error pattern in KesherAI's own log)
  *
  * @param app - Fastify instance.
  * @param s - The services (data folder, engines, registry, settings).
@@ -234,4 +236,24 @@ export function logRoutes(app: FastifyInstance, s: KesherServices): void {
     if (!(await reader.removeFile(req.params.id))) return reply.code(404).send({ error: "No such added file." });
     return { ok: true };
   });
+
+  // "Tell my phone about new errors" in KesherAI's own log (log-alerts.ts, opt-in). The PC or a paired phone may switch it.
+  app.get("/api/logs/alert", async () => ({ on: await reader.alertOn() }));
+  app.put<{ Body: { on?: boolean } }>("/api/logs/alert", async (req, reply) => {
+    if (!isLocalRequest(req) && !pairedDeviceOf(req)) return reply.code(403).send({ error: "Change this from the computer or a paired phone." });
+    if (typeof req.body?.on !== "boolean") return reply.code(400).send({ error: "on must be true or false." });
+    await reader.setAlert(req.body.on);
+    // Turning it on remembers the errors already there at once (the first check tells nothing).
+    if (req.body.on) await reader.newErrorPatterns().catch(() => undefined);
+    return { on: req.body.on };
+  });
+  const alertTimer = setInterval(() => void checkAlert(), LOG_ALERT_EVERY_MS);
+  alertTimer.unref?.();
+  app.addHook("onClose", async () => clearInterval(alertTimer));
+  async function checkAlert(): Promise<void> {
+    const fresh = await reader.newErrorPatterns().catch(() => []);
+    if (!fresh.length) return;
+    const n = logAlertNote(fresh, s.notifier.lang());
+    await s.notifier.send({ ...n, phone: true, tags: ["warning"] }).catch(() => undefined);
+  }
 }

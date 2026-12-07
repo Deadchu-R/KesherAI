@@ -166,3 +166,29 @@ test("an ignored pattern that surges 3x comes back flagged; a calm one stays ign
     await rm(base, { recursive: true, force: true });
   }
 });
+
+test("new-error alert: off tells nothing, on remembers first, then tells a new pattern once", async () => {
+  const base = await mkdtemp(join(tmpdir(), "kesher-logs-"));
+  try {
+    const root = join(base, "data");
+    await mkdir(join(root, "logs"), { recursive: true });
+    const log = join(root, "logs", "main.log");
+    await writeFile(log, "2026-11-24T11:30:00Z [ERROR] Hub answered 502 for /api/x\n");
+    const r = new LogReader({ root, home: join(base, "home"), platform: process.platform, env: {} });
+    assert.equal(await r.alertOn(), false);
+    assert.deepEqual(await r.newErrorPatterns(), []);
+    await r.setAlert(true);
+    assert.deepEqual(await r.newErrorPatterns(), []);
+    await writeFile(log, "2026-11-24T11:30:00Z [ERROR] Hub answered 502 for /api/x\n2026-11-24T11:31:00Z [ERROR] Disk is full on the cache\n");
+    const fresh = await r.newErrorPatterns();
+    assert.equal(fresh.length, 1);
+    assert.match(fresh[0]!.template, /Disk is full/);
+    assert.deepEqual(await r.newErrorPatterns(), []);
+    // Saved: a new reader on the same folder keeps the state.
+    const again = new LogReader({ root, home: join(base, "home"), platform: process.platform, env: {} });
+    assert.equal(await again.alertOn(), true);
+    assert.deepEqual(await again.newErrorPatterns(), []);
+  } finally {
+    await rm(base, { recursive: true, force: true });
+  }
+});
