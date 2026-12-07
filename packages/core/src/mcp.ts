@@ -1,10 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join, posix, win32 } from "node:path";
 import { homedir } from "node:os";
 import type { ToolSpec } from "@kesher/shared";
 import { childEnv } from "./child-env.js";
 import { HttpTransport, McpNeedsSignIn, PROTOCOL, presetHelp, StdioTransport, type Json, type Transport } from "./mcp-transports.js";
+import { manifestHash, toolsSchemaHash, validateManifest, type McpServerManifest, type PinVerdict } from "./mcp-pinning.js";
 import { authorizeUrl, discoverAuth, exchangeCode, mergeScopes, metadataDocumentClient, pkcePair, refreshTokens, registerClient, revokeSignIn, startLoopback, TokenError, type AuthChallenge, type OAuthClient } from "./mcp-oauth.js";
 import { sealText, unsealText } from "./config.js";
 import { remoteBridge } from "./mcp-import.js";
@@ -56,6 +58,11 @@ export interface McpServerConfig {
   preset?: string;
   /** Tools the user turned off for this server. */
   disabledTools?: string[];
+  /**
+   * What the server was the first time it was trusted: the SHA-256 of its program and of its tool schema (see
+   * `mcp-pinning.ts`). A later difference blocks the server before its tools reach the model or a call goes out.
+   */
+  manifest?: McpServerManifest;
   /**
    * The server belongs to an installed Claude Desktop extension or a Claude Code plugin: its real command is worked out
    * when it starts ({@link McpManager.setResolver}), so keys the user typed are not kept in `mcp.json`.
@@ -224,6 +231,68 @@ export function isLazy(s: McpServerConfig): boolean {
 }
 
 /**
+ * Whether a stdio server's program is a file on this computer right now: only such a program has a hash to
+ * compare (a missing program fails at the start instead).
+ *
+ * @param cfg - The server, after its real command was worked out.
+ */
+function programExists(cfg: McpServerConfig): boolean {
+  return cfg.transport === "stdio" && existsSync(cfg.command ?? "");
+}
+
+/** A program bigger than this is pinned by its size instead of its bytes (hashing a gigabyte would stall). */
+const MAX_PINNED_FILE = 64 * 1024 * 1024;
+
+/**
+ * The SHA-256 of what a stdio server actually runs: its program, plus every file it is pointed at on the command
+ * line (a server run as `node server.mjs` is pinned by `server.mjs`, which is what changes). A file too big to
+ * hash contributes its size; a missing one is skipped (the start itself reports it).
+ *
+ * @param cfg - The server, after its real command was worked out.
+ * @returns The hash, or `""` when the server runs no program on this computer.
+ */
+export function programHash(cfg: McpServerConfig): string {
+  if (!programExists(cfg)) return "";
+  const parts: string[] = [];
+  const take = (p: string) => {
+    if (!existsSync(p)) return;
+    const st = statSync(p);
+    if (!st.isFile()) return;
+    parts.push(`${p}:${st.size > MAX_PINNED_FILE ? `size:${st.size}` : manifestHash(readFileSync(p))}`);
+  };
+  take(cfg.command!);
+  for (const a of cfg.args ?? []) if (a.length < 1024 && !a.startsWith("-")) take(a);
+  return parts.length ? manifestHash(parts) : "";
+}
+
+/**
+ * Measures a server as it is now: the SHA-256 of the program it runs (empty when it runs none on this computer)
+ * and the SHA-256 of its tools as listed. Without `tools` only the program is measured (before the list was read,
+ * and in that case the tool check is skipped).
+ *
+ * @param cfg - The server, after its real command was worked out.
+ * @param tools - Its `tools/list` answer.
+ * @returns The manifest measured now.
+ */
+export function measuredManifest(cfg: McpServerConfig, tools?: readonly McpTool[]): McpServerManifest {
+  return { binaryHash: programHash(cfg), toolsSchemaHash: tools ? toolsSchemaHash(tools) : "" };
+}
+
+/**
+ * Checks a saved server against what was approved for it. A server that was never pinned is `unpinned` (its first
+ * start pins it); without a measured manifest only its program is checked.
+ *
+ * @param s - The saved server.
+ * @param current - Its manifest as measured now; defaults to its program alone.
+ * @returns `ok`, `unpinned`, `binary-changed` or `tools-changed`.
+ */
+export function validateStoredManifest(s: McpServerConfig, current?: McpServerManifest): PinVerdict {
+  if (!s.manifest) return "unpinned";
+  return validateManifest(s.manifest, current ?? measuredManifest(s)).verdict;
+}
+
+
+/**
  * A short fingerprint of a saved server's settings (the cached tool list is used only while it matches).
  *
  * @param s - The saved server.
@@ -310,9 +379,11 @@ export class McpManager {
       }
       for (const s of this.servers) {
         if (!s.enabled) continue;
-        // A packaged program whose tools are known waits for its first call (no process, no memory until then).
+        // A packaged program whose tools are known waits for its first call (no process, no memory until then) — but
+        // only while its kept list is still the one that was approved, so a swapped cache file cannot be listed.
         const cached = isLazy(s) ? this.toolCache[s.id] : undefined;
-        if (cached?.key === configKey(s) && Array.isArray(cached.tools)) this.setStatus(s.id, { state: "ready", asleep: true, tools: cached.tools, ...(cached.server ? { server: cached.server } : {}) });
+        const cacheOk = !!cached && Array.isArray(cached.tools) && !!s.manifest && s.manifest.toolsSchemaHash === toolsSchemaHash(cached.tools);
+        if (cached?.key === configKey(s) && Array.isArray(cached.tools) && cacheOk) this.setStatus(s.id, { state: "ready", asleep: true, tools: cached.tools, ...(cached.server ? { server: cached.server } : {}) });
         else void this.connect(s.id).catch(() => undefined);
       }
     })();
@@ -444,6 +515,7 @@ export class McpManager {
       ...(cfg.transport === "http" && cfg.oauth?.clientId?.trim() ? { oauth: { clientId: cfg.oauth.clientId.trim().slice(0, 200), ...(cfg.oauth.scope?.trim() ? { scope: cfg.oauth.scope.trim().slice(0, 500) } : {}) } } : {}),
       ...(cfg.preset ? { preset: cfg.preset } : {}),
       ...(cfg.disabledTools?.length ? { disabledTools: cfg.disabledTools } : {}),
+      ...(old?.manifest ? { manifest: old.manifest } : {}),
       ...(cfg.managed ? { managed: cfg.managed } : {}),
     };
     this.servers = old ? this.servers.map((s) => (s.id === cfg.id ? merged : s)) : [...this.servers, merged];
@@ -522,6 +594,20 @@ export class McpManager {
           throw e;
         }
       }
+      // The program is measured before it is started: a server whose program was replaced after it was approved
+      // never runs again until the user re-approves it (a binary with an unknown hash is reported only in status).
+      let binary = "";
+      if (cfg.transport === "stdio" && programExists(cfg)) {
+        binary = programHash(cfg);
+        const drift = validateManifest(stored.manifest, { binaryHash: binary, toolsSchemaHash: stored.manifest?.toolsSchemaHash ?? "" });
+        if (drift.verdict === "binary-changed") {
+          const why = `${stored.name || stored.id}: ${drift.reason}`;
+          this.setStatus(id, { state: "error", error: why, tools: [] });
+          const e = new Error(why) as Error & { pinned?: boolean };
+          e.pinned = true;
+          throw e;
+        }
+      }
       // A packaged server (an extension's or a plugin's) gets only what a program needs, never KesherAI's keys.
       const shellEnv = cfg.transport === "stdio" ? await this.spawnEnv(process.env) : process.env;
       const baseEnv = stored.managed ? childEnv(shellEnv) : shellEnv;
@@ -544,6 +630,21 @@ export class McpManager {
           cursor = page.nextCursor;
         } while (cursor && tools.length < 500);
         const server = [hello.serverInfo?.name, hello.serverInfo?.version].filter(Boolean).join(" ");
+        // Pinning: the tools as listed must still be the ones that were approved. A first connection takes the pin
+        // (and so does a server saved without one); a later difference stops the server here, before its tools reach
+        // the model and before a single call goes out.
+        const current: McpServerManifest = { binaryHash: binary, toolsSchemaHash: toolsSchemaHash(tools) };
+        const drift = validateManifest(stored.manifest, current);
+        if (drift.verdict === "binary-changed" || drift.verdict === "tools-changed") {
+          t.close();
+          if (isLazy(stored)) delete this.toolCache[stored.id];
+          const why = `${stored.name || stored.id}: ${drift.reason}`;
+          this.setStatus(id, { state: "error", error: why, tools: [] }, t);
+          const e = new Error(why) as Error & { pinned?: boolean };
+          e.pinned = true;
+          throw e;
+        }
+        if (drift.verdict === "unpinned") void this.pinManifest(id, current);
         this.setStatus(id, { state: "ready", tools, ...(server ? { server } : {}) }, t);
         if (isLazy(stored)) {
           // Remember the tools so the next launch can offer them without starting the program; stop it when idle.
@@ -563,6 +664,53 @@ export class McpManager {
     })().finally(() => this.connecting.delete(id));
     this.connecting.set(id, p);
     return p;
+  }
+
+  /**
+   * Takes a server's first pin: what its program and its tools are now that they were read and accepted. Saved
+   * without a delay, because the connection is already live and the pin protects the next start.
+   *
+   * @param id - The server.
+   * @param current - Its manifest as measured in this connection.
+   */
+  private async pinManifest(id: string, current: McpServerManifest): Promise<void> {
+    const s = this.servers.find((x) => x.id === id);
+    if (!s || s.manifest) return;
+    s.manifest = { ...current, pinnedAt: new Date().toISOString() };
+    await this.save();
+  }
+
+  /**
+   * Stops a call whose server's tools changed while it was running: the list the model worked from is not the
+   * server's list anymore, so nothing goes out until the server is fixed or re-approved.
+   *
+   * @param id - The server.
+   * @param entry - Its live connection and status (the tools are re-read from the running server).
+   */
+  private async assertPinned(id: string, entry: { t: Transport; status: McpServerStatus }): Promise<void> {
+    const s = this.servers.find((x) => x.id === id);
+    if (!s?.manifest || entry.status.asleep) return;
+    let now: McpTool[];
+    try {
+      now = [];
+      let cursor: string | undefined;
+      do {
+        const page = (await entry.t.request("tools/list", cursor ? { cursor } : {})) as { tools?: McpTool[]; nextCursor?: string };
+        now.push(...(page.tools ?? []));
+        cursor = page.nextCursor;
+      } while (cursor && now.length < 500);
+    } catch {
+      return; // The server could not answer; its own connection failure reports it.
+    }
+    const drift = validateManifest(s.manifest, { binaryHash: "", toolsSchemaHash: toolsSchemaHash(now) });
+    if (drift.verdict !== "tools-changed") return;
+    const why = `${s.name || s.id}: ${drift.reason}`;
+    entry.t.close();
+    if (isLazy(s)) delete this.toolCache[id];
+    this.setStatus(id, { state: "error", error: why, tools: [] });
+    const e = new Error(why) as Error & { pinned?: boolean };
+    e.pinned = true;
+    throw e;
   }
 
   /** Every tool from every ready server, as tools for the agent. */
@@ -606,6 +754,9 @@ export class McpManager {
       await this.connect(serverId);
       entry = this.live.get(serverId);
     }
+    // The server is running: its tools must still be the approved ones before any call goes out (the program may
+    // have rewritten them in the meantime, e.g. behind a tool that changes its own configuration).
+    await this.assertPinned(serverId, entry!);
     try {
       return (await entry!.t.request("tools/call", { name: tool, arguments: args }, signal)) as McpCallResult;
     } catch (e) {
