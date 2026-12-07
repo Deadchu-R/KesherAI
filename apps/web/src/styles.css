@@ -5666,8 +5666,10 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .ws-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; align-items: start; }
 
 /* "Best model for each job" (TaskPicksCard): a list per task; the numbers wrap under the name on a 390 px phone. */
-.task-picks-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.task-picks-list .row { flex-wrap: wrap; gap: 4px 10px; }
+.task-picks-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.task-picks-list .row { flex-wrap: wrap; gap: 4px 10px; min-width: 0; }
+.task-picks-list .grow { flex: 1 1 12ch; overflow-wrap: anywhere; }
+.task-picks-list button { max-width: 100%; }
 
 /* Task inbox (2026-12): count badges on the tabs and category chips; on a 390 px phone the cards stack instead of squeezing their text. */
 .tinbox-tab, .tinbox-cats .chip-text { white-space: nowrap; min-height: 44px; height: auto; display: inline-flex; align-items: center; gap: 4px; }

@@ -49,6 +49,7 @@
 }
 .log-template { font-size: 12.5px; white-space: pre-wrap; overflow-wrap: anywhere; text-align: left; }
 .log-actions { gap: 6px; flex-wrap: wrap; }
+.log-source-note { min-width: 0; overflow-wrap: anywhere; }
 .log-label { height: 28px; font-size: 12.5px; }
 .logs-explain { padding: 8px 10px; background: var(--panel-2); border-radius: calc(8px * var(--r-scale, 1)); }
 .log-lines { display: flex; flex-direction: column; gap: 2px; padding: 6px; font-family: var(--mono, ui-monospace, monospace); font-size: 12px; overflow-x: auto; }

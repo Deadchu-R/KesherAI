@@ -324,7 +324,7 @@ export function LogsPage() {
               <button type="button" role="tab" aria-selected={tab === "lines" && !merging} className={tab === "lines" && !merging ? "on" : ""} onClick={() => { setMerging(false); setTab("lines"); }}>{L("שורות", "Lines")}</button>
               <button type="button" role="tab" aria-selected={merging} className={merging ? "on" : ""} title={L("שורות של כמה יומנים ברצף אחד לפי זמן", "Lines of several logs in one list by time")} onClick={() => { setMerging((x) => !x); setMergeIds((cur) => (cur.length ? cur : source ? [source] : [])); }}>{L("מיזוג", "Merge")}</button>
             </div>
-            {current && !merging && <span className="muted small grow" dir="auto">{nameOf(current)}{current.modified ? ` · ${L("נכתב", "written")} ${ago(current.modified, he())}` : ""}</span>}
+            {current && !merging && <span className="muted small grow log-source-note" dir="auto">{nameOf(current)}{current.modified ? ` · ${L("נכתב", "written")} ${ago(current.modified, he())}` : ""}</span>}
           </div>
 
           <div className="logs-filters">
