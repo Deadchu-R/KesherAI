@@ -5186,6 +5186,11 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
 .gh-scopes { margin: 0; padding-inline-start: 18px; display: grid; gap: 2px; }
 .gh-scopes code { font-size: 12px; }
 .gh-repos { overflow-wrap: anywhere; }
+/* GitHub card: the clone picker (GitHubClonePicker.tsx). A short scrolling list; long names wrap, never escape. */
+.gh-clone-list { list-style: none; margin: 0; padding: 0; max-height: 260px; overflow-y: auto; display: grid; gap: 4px; }
+.gh-clone-list li { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: calc(8px * var(--r-scale, 1)); }
+.gh-clone-list .gh-clone-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.gh-clone-list button { flex: none; }
 
 /* Task page: what the agent is doing, one plain line per step (task-steps.ts), newest first. */
 .tinbox-doing-list { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 2px; }

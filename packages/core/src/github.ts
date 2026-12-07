@@ -1,4 +1,5 @@
 import { GcmGitHub, type GitCredential } from "./git-credential.js";
+import { toRepoEntries, type RepoEntry } from "./github-clone.js";
 
 /**
  * "Connect with GitHub" without pasting a token, two ways (docs/GITHUB.md):
@@ -112,6 +113,7 @@ export class GitHubAuth {
       login: this.config.login ?? null,
       scopes: this.config.scopes ?? null,
       customClient: !!this.config.clientId,
+      revokeUrl: this.revokeUrl(),
       pending: this.pending ? { kind: this.pending.kind, state: this.pending.state, ...(this.pending.error ? { error: this.pending.error } : {}) } : null,
     };
   }
@@ -180,12 +182,56 @@ export class GitHubAuth {
    * @returns How many (up to 100, `more` past that) and the most recently pushed names.
    */
   async repos(): Promise<{ count: number; more: boolean; names: string[] }> {
+    const list = await this.repoList();
+    return { count: list.length, more: list.length >= 100, names: list.slice(0, 6).map((r) => r.name) };
+  }
+
+  /**
+   * The repositories the account reaches, most recently pushed first, for the clone picker.
+   *
+   * @returns Up to 100 entries (name, private, last push).
+   * @throws Error when not signed in or GitHub refuses.
+   */
+  async repoList(): Promise<RepoEntry[]> {
     const token = await this.getToken();
     if (!token) throw new Error("Not signed in to GitHub.");
     const res = await fetch(`${this.endpoints.api}/user/repos?per_page=100&sort=pushed`, { headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "KesherAI" }, signal: AbortSignal.timeout(20_000) });
     if (!res.ok) throw new Error(`GitHub answered ${res.status}.`);
-    const list = (await res.json()) as Array<{ full_name?: string }>;
-    return { count: list.length, more: list.length >= 100, names: list.slice(0, 6).map((r) => r.full_name ?? "").filter(Boolean) };
+    return toRepoEntries(await res.json());
+  }
+
+  /**
+   * Where the user revokes KesherAI's access on github.com: the OAuth App's own page when signed in with a code
+   * (its client id is public), else the list of authorised apps (GCM signs in as its own app).
+   *
+   * @returns The github.com address.
+   */
+  revokeUrl(): string {
+    const id = this.config.via !== "gcm" ? this.clientId : undefined;
+    return id && /^[A-Za-z0-9._-]+$/.test(id) ? `${this.endpoints.web}/settings/connections/applications/${id}` : `${this.endpoints.web}/settings/applications`;
+  }
+
+  /**
+   * Switches to another GitHub account. With GCM: the saved github.com credential is rejected (GCM forgets it, as
+   * `git credential reject` does) and GCM's sign-in opens again on this computer, where the user picks the account.
+   * With a code: KesherAI signs out and starts a new code (approve it on github.com while signed in as the other
+   * account).
+   *
+   * @returns `{ kind: "gcm" }` when GCM's window opens, or the new device code.
+   */
+  async switchAccount(): Promise<{ kind: "gcm" } | ({ kind: "device" } & DeviceStart)> {
+    const viaGcm = this.config.via === "gcm";
+    if (!viaGcm && !this.configured) throw new Error("GitHub sign-in is not set up in this build (no client id).");
+    if (viaGcm) {
+      const c = await this.gcm.fill(false).catch(() => undefined);
+      if (c) await this.gcm.report(c, false).catch(() => undefined);
+    }
+    await this.disconnect();
+    if (viaGcm) {
+      this.startGcm();
+      return { kind: "gcm" };
+    }
+    return { kind: "device", ...(await this.start()) };
   }
 
   private async post<T>(path: string, body: Record<string, string>): Promise<T> {

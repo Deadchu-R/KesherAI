@@ -4,6 +4,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { clipboardWrite } from "./clipboard";
 import { startPolling } from "./poll";
+import { GitHubClonePicker } from "./GitHubClonePicker";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -15,6 +16,8 @@ interface GitHubStatus {
   login: string | null;
   scopes: string | null;
   customClient: boolean;
+  /** github.com page where the user revokes KesherAI's access. */
+  revokeUrl?: string;
   /** Git Credential Manager can sign in here (only on the PC that runs KesherAI). */
   gcm: boolean;
   pending: { kind: "device" | "gcm"; state: "waiting" | "done" | "denied" | "expired"; error?: string } | null;
@@ -67,6 +70,12 @@ export function GitHubCard() {
   const withCode = () => run(api<{ userCode: string; verificationUri: string }>("/api/github/connect", { method: "POST" }).then(setCode));
   const withGcm = () => run(api("/api/github/connect-gcm", { method: "POST" }));
   const cancel = () => run(api("/api/github/cancel", { method: "POST" }).then(() => setCode(null)));
+  const switchAccount = () => {
+    if (!window.confirm(L("להחליף חשבון GitHub? KesherAI יתנתק מהחשבון הנוכחי ותתחבר מחדש.", "Switch GitHub account? KesherAI signs out of this one and you sign in again."))) return;
+    run(api<{ kind: "gcm" } | { kind: "device"; userCode: string; verificationUri: string }>("/api/github/switch", { method: "POST" }).then((r) => {
+      if (r.kind === "device") setCode({ userCode: r.userCode, verificationUri: r.verificationUri });
+    }));
+  };
   const signOut = () => {
     if (!window.confirm(L("להתנתק מ-GitHub ב-KesherAI?", "Sign out of GitHub in KesherAI?"))) return;
     run(api("/api/github/disconnect", { method: "POST" }));
@@ -110,9 +119,17 @@ export function GitHubCard() {
           )}
           <p className="small muted" dir="auto">{L("משמש לפתיחת pull requests, לבדיקות GitHub Actions ולכלי GitHub בצ'אטים.", "Used to open pull requests, read GitHub Actions checks and for the GitHub tools in chats.")}</p>
           <div className="row wrap">
+            {(st.via !== "gcm" || !isRemote()) && <button type="button" disabled={busy} onClick={switchAccount}>{L("החלף חשבון", "Switch account")}</button>}
             <button type="button" disabled={busy} onClick={signOut}>{L("התנתק", "Sign out")}</button>
             {st.via === "gcm" && <span className="small muted" dir="auto">{L("git במחשב נשאר מחובר.", "git on this PC stays signed in.")}</span>}
           </div>
+          {st.revokeUrl && (
+            <p className="small muted" dir="auto">
+              {L("לביטול הגישה של KesherAI לגמרי: ", "To remove KesherAI's access completely: ")}
+              <a href={st.revokeUrl} target="_blank" rel="noopener noreferrer">{L("ההרשאות ב-github.com", "permissions on github.com")}</a>
+            </p>
+          )}
+          <GitHubClonePicker />
         </>
       ) : waiting && st.pending?.kind === "gcm" ? (
         <>
