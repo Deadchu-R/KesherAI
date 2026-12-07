@@ -69,7 +69,7 @@ Tools: all of the local MCP server's (chat, models, knowledge, images, speech) p
 (`kesher_tasks`, `kesher_task`, `kesher_add_task`, `kesher_task_action`, `kesher_quotas`, `kesher_agents`) from
 `packages/core/src/mcp-connector-tools.ts`. They go through the same desk as the hub's (`hub-connector.ts`): same allow-list,
 30 a minute, scrub and the same opt-in (off: they say how to turn it on). Approvals on the local server stay `kesher_approve`
-behind its own switch. Not signed and no auto-update (re-download after an update that changes tools). Unchecked against Claude Desktop itself: run `mcpb validate` on the file once.
+behind its own switch. Not signed and no auto-update (re-download after an update that changes tools). Manifest checked (07.12) with `npx -y @anthropic-ai/mcpb validate manifest.json` (CLI 2.1.2): "Manifest schema validation passes" for the manifest `buildManifest` writes; re-run it after changing the manifest. Not yet tried by installing it in Claude Desktop.
 
 ## Gemini (27.11)
 
