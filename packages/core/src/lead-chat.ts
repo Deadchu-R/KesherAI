@@ -53,7 +53,7 @@ export interface LeadDeps {
   /** The last Claude Code usage (undefined: unknown, so Claude Code is allowed; the inbox's own guard still applies). */
   claudeQuota?: () => Promise<ClaudeQuota | undefined>;
   /** A completion on the CPU pool's `chat` role, for a question about the project. */
-  complete?: (messages: Array<{ role: "system" | "user" | "assistant"; content: string }>, o: { maxTokens: number; temperature: number; onText?: (soFar: string) => void }) => Promise<string>;
+  complete?: (messages: Array<{ role: "system" | "user" | "assistant"; content: string }>, o: { maxTokens: number; temperature: number; onText?: (soFar: string) => void; signal?: AbortSignal }) => Promise<string>;
   /** Whether a chat model is on this PC. */
   hasModel?: () => boolean;
   /** Puts a request for Claude in the "for Claude" queue (lead-inbox.ts; Claude reads it with kesher_lead_inbox). */
@@ -109,8 +109,9 @@ export class LeadDesk {
    *
    * @param ask - The ask (checked by parseTaskChatAsk; the caller checked the sender).
    * @param onPartial - Gets a model reply so far while it writes (the task chat's and a project question's; the caller paces it).
+   * @param signal - Aborted when the asking page closed: the small model stops writing.
    */
-  async handle(ask: TaskChatAsk, onPartial?: (text: string) => void): Promise<TaskChatAnswer> {
+  async handle(ask: TaskChatAsk, onPartial?: (text: string) => void, signal?: AbortSignal): Promise<TaskChatAnswer> {
     if (ask.op !== "say") return this.deps.tasks.handle(ask);
     const text = (ask.text ?? "").trim();
     const he = hasHebrewLetters(text);
@@ -137,8 +138,8 @@ export class LeadDesk {
       case "code": return this.missing(await this.code(ask, text, he), he);
       case "status": return this.reply(ask, route, await this.statusText(he), { worker: he ? "הקשר הפרויקט" : "Project context" });
       case "next": return this.reply(ask, route, await this.nextText(he), { worker: he ? "הקשר הפרויקט" : "Project context" });
-      case "ask": return this.ask(ask, text, he, onPartial);
-      default: return this.tagged(await this.deps.tasks.handle(ask, onPartial), "tasks", he ? "צ'אט משימות" : "Task chat", "#/task-inbox");
+      case "ask": return this.ask(ask, text, he, onPartial, signal);
+      default: return this.tagged(await this.deps.tasks.handle(ask, onPartial, signal), "tasks", he ? "צ'אט משימות" : "Task chat", "#/task-inbox");
     }
   }
 
@@ -221,13 +222,13 @@ export class LeadDesk {
   }
 
   /** A question about the project: the small model answers from the whole pack; without it the status is the answer. */
-  private async ask(ask: TaskChatAsk, text: string, he: boolean, onPartial?: (text: string) => void): Promise<TaskChatAnswer> {
+  private async ask(ask: TaskChatAsk, text: string, he: boolean, onPartial?: (text: string) => void, signal?: AbortSignal): Promise<TaskChatAnswer> {
     const worker = he ? "מודל קטן על המעבד" : "Small model on the CPU";
     if (!this.deps.complete || this.deps.hasModel?.() === false || this.busy) return this.reply(ask, "ask", await this.statusText(he), { worker: he ? "הקשר הפרויקט" : "Project context" });
     this.busy = true;
     try {
       const ctx = await this.context();
-      const raw = await this.deps.complete([{ role: "system", content: `${ASK_SYSTEM}\n\nContext:\n${sliceFor(ctx, "ask")}` }, { role: "user", content: text.slice(0, 600) }], { maxTokens: 260, temperature: 0.2, ...(onPartial ? { onText: (s: string) => onPartial(s.replace(/[`*#]/g, "")) } : {}) });
+      const raw = await this.deps.complete([{ role: "system", content: `${ASK_SYSTEM}\n\nContext:\n${sliceFor(ctx, "ask")}` }, { role: "user", content: text.slice(0, 600) }], { maxTokens: 260, temperature: 0.2, ...(onPartial ? { onText: (s: string) => onPartial(s.replace(/[`*#]/g, "")) } : {}), ...(signal ? { signal } : {}) });
       const out = raw.replace(/[`*#]/g, "").replace(/\s*\n+\s*/g, " ").trim();
       return out ? this.reply(ask, "ask", out, { worker }) : this.reply(ask, "ask", await this.statusText(he), { worker: he ? "הקשר הפרויקט" : "Project context" });
     } catch {

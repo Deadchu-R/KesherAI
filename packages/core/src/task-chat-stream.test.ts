@@ -29,7 +29,7 @@ test("streamTaskChat sends paced partials, then the answer last", async () => {
     onPartial("Looking at it");
     late = onPartial;
     return answer;
-  }, () => t);
+  }, { now: () => t });
   t += LOCAL_PARTIAL_MS;
   late?.("Looking at it, later");
   assert.deepEqual(events, [{ partial: "Look" }, { partial: "Looking at it" }, { answer }]);
@@ -41,4 +41,26 @@ test("streamTaskChat turns a failure into an error event", async () => {
     throw new Error("The chat model is not loaded.");
   });
   assert.deepEqual(events, [{ error: "The chat model is not loaded." }]);
+});
+
+test("streamTaskChat hands the page's signal to the run and sends nothing once the page closed", async () => {
+  const events: TaskChatStreamEvent[] = [];
+  const page = new AbortController();
+  let seen: AbortSignal | undefined;
+  await streamTaskChat((e) => events.push(e), async (onPartial, signal) => {
+    seen = signal;
+    onPartial("Writ");
+    page.abort();
+    onPartial("Writing more");
+    throw new Error("aborted");
+  }, { signal: page.signal, now: () => 0 });
+  assert.equal(seen, page.signal);
+  assert.deepEqual(events, [{ partial: "Writ" }], "nothing after the close, not even the error");
+
+  let ran = false;
+  await streamTaskChat((e) => events.push(e), async () => {
+    ran = true;
+    return answer;
+  }, { signal: page.signal });
+  assert.equal(ran, false, "a page closed before the start runs nothing");
 });

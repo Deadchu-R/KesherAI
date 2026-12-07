@@ -37,3 +37,28 @@ test("readChatStream keeps going when the listener throws", async () => {
   assert.equal(r.text, "ab");
   assert.equal(r.tokens, 0);
 });
+
+test("readChatStream stops at the next event once the asker went away, and cancels the body", async () => {
+  const page = new AbortController();
+  let cancelled = false;
+  const enc = new TextEncoder();
+  const chunks = ['data: {"choices":[{"delta":{"content":"a"}}]}\n\n', 'data: {"choices":[{"delta":{"content":"b"}}]}\n\n', 'data: {"choices":[{"delta":{"content":"c"}}]}\n\n'];
+  const stream = new ReadableStream<Uint8Array>({
+    pull(c) {
+      const next = chunks.shift();
+      if (next) c.enqueue(enc.encode(next));
+      else c.close();
+    },
+    cancel() {
+      cancelled = true;
+    },
+  });
+  const seen: string[] = [];
+  await assert.rejects(readChatStream(stream, (s) => {
+    seen.push(s);
+    page.abort();
+  }, page.signal), { name: "AbortError" });
+  assert.deepEqual(seen, ["a"], "no text after the close");
+  assert.equal(cancelled, true, "the engine's connection is closed");
+  await assert.rejects(readChatStream(body(["data: [DONE]\n\n"]), () => undefined, page.signal), { name: "AbortError" });
+});

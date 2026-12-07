@@ -464,7 +464,7 @@ export async function buildCpuModels(p: {
     call(role, "/chat/completions", { messages, temperature: o.temperature ?? 0.2, ...(o.maxTokens ? { max_tokens: o.maxTokens } : {}), chat_template_kwargs: { enable_thinking: false }, ...(o.schema ? { response_format: { type: "json_schema", json_schema: { name: "answer", schema: o.schema } } } : {}), ...(o.onText ? { stream: true, stream_options: { include_usage: true } } : {}) }, signal, async (res, report) => {
       // Streamed when the caller shows the answer while it is written (the Task chat on the phone).
       if (o.onText && res.body) {
-        const r = await readChatStream(res.body, o.onText);
+        const r = await readChatStream(res.body, o.onText, signal);
         if (r.tokens) report(r.tokens);
         return r;
       }

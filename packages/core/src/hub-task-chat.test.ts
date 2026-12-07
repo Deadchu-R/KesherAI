@@ -312,3 +312,20 @@ test("say: the reply so far goes to onPartial while the model writes; without on
   await s.desk.handle({ chatId: "c2", op: "say", text: "split task 1", at: 1_000_000 });
   assert.equal(streamed, false);
 });
+
+test("a message hands the page's signal to the model call, and the chat is free again after an abort", async () => {
+  const page = new AbortController();
+  let got: AbortSignal | undefined;
+  const t = setup("{}", {
+    complete: async (_m, o) => {
+      got = o.signal;
+      page.abort();
+      throw new Error("aborted");
+    },
+  });
+  const r = await t.desk.handle({ chatId: "c1", op: "say", at: 1_000_000, text: "think about the plan" }, undefined, page.signal);
+  assert.equal(got, page.signal);
+  assert.equal(r.kind, "refused");
+  t.tick(1);
+  assert.equal((await t.ask("say", { text: "think about the plan" })).text, "The small model did not answer. Try again.", "not left busy");
+});

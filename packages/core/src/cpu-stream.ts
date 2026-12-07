@@ -20,13 +20,19 @@ export interface StreamedCompletion {
  *
  * @param body - The response body.
  * @param onText - Called with the whole text so far each time it grows. An error it throws is ignored.
+ * @param signal - Aborted when the asker went away (the page closed): reading stops at the next event and the body is
+ *   cancelled, which closes the connection so llama-server stops writing (the fetch given the same signal does too).
  * @returns The whole answer, its token count and the writing speed.
+ * @throws The signal's reason once it is aborted.
  */
-export async function readChatStream(body: ReadableStream<Uint8Array>, onText: (soFar: string) => void): Promise<StreamedCompletion> {
+export async function readChatStream(body: ReadableStream<Uint8Array>, onText: (soFar: string) => void, signal?: AbortSignal): Promise<StreamedCompletion> {
+  signal?.throwIfAborted();
   let text = "";
   let tokens = 0;
   let perSecond: number | undefined;
   for await (const data of readSSE(body)) {
+    // Leaving the loop returns the reader, which cancels the body (and so the engine's connection).
+    signal?.throwIfAborted();
     if (data === "[DONE]") break;
     let j: { choices?: Array<{ delta?: { content?: string | null } }>; usage?: { completion_tokens?: number }; timings?: { predicted_per_second?: number } };
     try {

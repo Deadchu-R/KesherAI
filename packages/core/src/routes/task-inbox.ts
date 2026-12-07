@@ -151,7 +151,8 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
   /**
    * The two chats above answered as a stream (task-chat-stream.ts): `{ partial }` events with the small CPU model's
    * reply so far (the page's "Writing…" bubble), then one `{ answer }` (the same as the plain route) or `{ error }`.
-   * The checks answer as JSON before the stream starts. Works the same from a paired phone in remote.
+   * The checks answer as JSON before the stream starts. Works the same from a paired phone in remote. A page that
+   * closes (or a phone that drops) aborts `sse.closed`, which stops the CPU model writing (no run to its token cap).
    */
   for (const [path, of] of [["/api/task-inbox/chat/stream", "taskChat"], ["/api/lead-chat/stream", "leadChat"]] as const) {
     app.post(path, async (req, reply) => {
@@ -160,7 +161,7 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
       const hub = s.hub;
       if (!hub) return reply.code(503).send({ error: "The chat is not ready on this PC yet." });
       const sse = startSSE(req, reply);
-      await streamTaskChat(sse.send, (onPartial) => hub[of](ask, onPartial));
+      await streamTaskChat(sse.send, (onPartial, signal) => hub[of](ask, onPartial, signal), { signal: sse.closed });
       sse.end();
     });
   }

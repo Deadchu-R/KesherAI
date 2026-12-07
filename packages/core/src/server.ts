@@ -1256,10 +1256,10 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     },
     // The hub's Task chat answers with the CPU pool's `chat` model (hub-task-chat.ts); proposals only, applied by the owner.
     taskChat: {
-      complete: (messages, o) => {
+      complete: (messages, { signal, ...o }) => {
         const cpu = services.cpuModels;
         if (!cpu?.enabled()) return Promise.reject(new Error("no cpu model"));
-        return cpu.complete("chat", messages, o);
+        return cpu.complete("chat", messages, o, signal);
       },
       hasModel: () => services.cpuModels?.enabled() === true,
     },

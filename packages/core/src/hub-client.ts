@@ -223,7 +223,7 @@ export interface HubClientDeps {
    * this PC. Without it the chat answers "no small chat model on this PC".
    */
   taskChat?: {
-    complete: (messages: Array<{ role: "system" | "user" | "assistant"; content: string }>, o: { maxTokens: number; temperature: number; schema?: Record<string, unknown> }) => Promise<string>;
+    complete: (messages: Array<{ role: "system" | "user" | "assistant"; content: string }>, o: { maxTokens: number; temperature: number; schema?: Record<string, unknown>; onText?: (soFar: string) => void; signal?: AbortSignal }) => Promise<string>;
     hasModel?: () => boolean;
   };
   /** Whether connected apps may answer approval cards (`mcpServer.allowApprovals`): the connector's `approve` needs it too. */
@@ -612,10 +612,11 @@ export class HubClient {
    *
    * @param ask - The page's ask (checked with `parseTaskChatAsk`).
    * @param onPartial - Gets the model's reply so far while it writes (the page's "Writing…" bubble; task-chat-stream.ts).
+   * @param signal - Aborted when the page closed: the CPU model stops writing.
    * @returns The answer.
    */
-  taskChat(ask: TaskChatAsk, onPartial?: (text: string) => void): Promise<TaskChatAnswer> {
-    return this.chat.handle(ask, onPartial);
+  taskChat(ask: TaskChatAsk, onPartial?: (text: string) => void, signal?: AbortSignal): Promise<TaskChatAnswer> {
+    return this.chat.handle(ask, onPartial, signal);
   }
 
   /**
@@ -624,10 +625,11 @@ export class HubClient {
    *
    * @param ask - The page's ask (checked with `parseTaskChatAsk`).
    * @param onPartial - Gets a model reply so far while it writes (the page's "Writing…" bubble; task-chat-stream.ts).
+   * @param signal - Aborted when the page closed: the CPU model stops writing.
    * @returns The answer.
    */
-  leadChat(ask: TaskChatAsk, onPartial?: (text: string) => void): Promise<TaskChatAnswer> {
-    return this.lead.handle(ask, onPartial);
+  leadChat(ask: TaskChatAsk, onPartial?: (text: string) => void, signal?: AbortSignal): Promise<TaskChatAnswer> {
+    return this.lead.handle(ask, onPartial, signal);
   }
 
   /**

@@ -35,27 +35,46 @@ export function localPartialPacer(now: () => number = Date.now): (text: string) 
   };
 }
 
+/** Options of {@link streamTaskChat}. */
+export interface StreamTaskChatOptions {
+  /**
+   * Aborted when the page went away (the route's `sse.closed`). It is handed to `run`, which passes it down to the CPU
+   * model so the model stops writing (cpu-stream.ts) instead of running on to its token cap; once aborted, no event is
+   * sent.
+   */
+  signal?: AbortSignal;
+  /** The clock (ms); injectable for tests. */
+  now?: () => number;
+}
+
 /**
  * Runs one ask and writes it as stream events: the paced partial replies while the model writes, then the answer.
- * A failure becomes an `{ error }` event; nothing is sent after the last event (a late partial is dropped).
+ * A failure becomes an `{ error }` event; nothing is sent after the last event (a late partial is dropped), nor after
+ * the page closed.
  *
  * @param send - Writes one event (the route's Server-Sent Events writer).
- * @param run - Answers the ask, calling its argument with the model's reply so far.
- * @param now - The clock (ms); injectable for tests.
+ * @param run - Answers the ask, calling its first argument with the model's reply so far; its second argument is the
+ *   page's signal, to pass on to the model.
+ * @param o - The page's signal and the clock.
  */
-export async function streamTaskChat(send: (e: TaskChatStreamEvent) => void, run: (onPartial: (text: string) => void) => Promise<TaskChatAnswer>, now: () => number = Date.now): Promise<void> {
-  const pace = localPartialPacer(now);
+export async function streamTaskChat(send: (e: TaskChatStreamEvent) => void, run: (onPartial: (text: string) => void, signal?: AbortSignal) => Promise<TaskChatAnswer>, o: StreamTaskChatOptions = {}): Promise<void> {
+  const pace = localPartialPacer(o.now);
+  const signal = o.signal;
   let done = false;
+  const emit = (e: TaskChatStreamEvent): void => {
+    if (!signal?.aborted) send(e);
+  };
+  if (signal?.aborted) return;
   try {
     const answer = await run((soFar) => {
       if (done) return;
       const text = pace(soFar);
-      if (text) send({ partial: text });
-    });
+      if (text) emit({ partial: text });
+    }, signal);
     done = true;
-    send({ answer });
+    emit({ answer });
   } catch (e) {
     done = true;
-    send({ error: e instanceof Error && e.message ? e.message : "The chat did not answer." });
+    emit({ error: e instanceof Error && e.message ? e.message : "The chat did not answer." });
   }
 }
