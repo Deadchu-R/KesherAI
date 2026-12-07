@@ -239,3 +239,20 @@ test("sandbox: an extension installed before sandboxing keeps its network; no to
   s.setSandbox(new SandboxRuntime({ enabled: () => false, env: { home: "/h", dataRoot: "/d" }, platform: "linux" }));
   assert.equal((await s.list())[0]!.sandbox.state, "off");
 });
+
+test("a signed bundle installs from the ZIP before its signature block, and the card says what the signature is", async () => {
+  const { B_ZIP, SELF_P7 } = await import("./mcpb-signature.fixture.js");
+  const sig = Buffer.from(SELF_P7, "base64");
+  const len = Buffer.alloc(4);
+  len.writeUInt32LE(sig.length, 0);
+  const file = Buffer.concat([Buffer.from(B_ZIP, "base64"), Buffer.from("MCPB_SIG_V1"), len, sig, Buffer.from("MCPB_SIG_END")]);
+  const { dir, store: s } = await store();
+  const info = await s.install(file);
+  assert.equal(info.signature?.status, "self-signed");
+  assert.equal(info.signature?.publisher, "Solo Dev");
+  assert.equal(info.approved, false);
+  assert.equal(await readFile(join(dir, info.id, "app", "server", "index.js"), "utf8"), "// server");
+  assert.equal((await s.list()).find((x) => x.id === info.id)?.signature?.status, "self-signed");
+  // An unsigned bundle says so too.
+  assert.equal((await s.install(bundle())).signature?.status, "unsigned");
+});

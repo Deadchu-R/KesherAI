@@ -4,6 +4,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { closePanel, openSurface } from "./ArtifactPanel";
 import { networkWords, sandboxBadge, type PluginSandboxInfo } from "./plugin-sandbox-view";
+import { signatureBadge, type ExtSignature } from "./mcpb-signature-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -34,6 +35,22 @@ export function SandboxBadge({ info, kind = "plugin" }: { info: PluginSandboxInf
     <div className="sandbox-line">
       <span className={`pill ${b.tone}`} data-sandbox={info.state}>{L(b.he, b.en)}</span>
       <span className="muted small sandbox-why" dir="auto">{L(b.whyHe, b.whyEn)}</span>
+    </div>
+  );
+}
+
+/**
+ * The publisher signature line of an extension: a pill and why, wrapping inside the card on a 390 px phone.
+ *
+ * @param props - `sig`: the extension's signature field (nothing is drawn when it is missing).
+ */
+export function SignatureBadge({ sig }: { sig?: ExtSignature }) {
+  const b = signatureBadge(sig);
+  if (!b) return null;
+  return (
+    <div className="sandbox-line" data-signature={sig!.status}>
+      <span className={`pill ${b.tone}`}>{L(b.he, b.en)}</span>
+      <span className="muted small sandbox-why" dir="auto" title={sig!.fingerprint ? `SHA-256 ${sig!.fingerprint}` : undefined}>{L(b.whyHe, b.whyEn)}</span>
     </div>
   );
 }
@@ -96,6 +113,7 @@ interface ExtensionRow {
   id: string;
   displayName: string;
   sandbox?: PluginSandboxInfo;
+  signature?: ExtSignature;
 }
 
 /** Reads the setting and the plugins' and extensions' sandbox fields (also from the phone). */
@@ -135,6 +153,7 @@ function SandboxBody() {
       {extensions.map((x) => (
         <div key={x.id} className="mcp-row">
           <strong dir="auto">{x.displayName} <span className="muted small">{L("הרחבה", "extension")}</span></strong>
+          <SignatureBadge sig={x.signature} />
           <SandboxBadge info={x.sandbox} kind="extension" />
           <NetworkSwitch name={x.id} info={x.sandbox} url={`/api/extensions/${encodeURIComponent(x.id)}/network`} onChange={() => void load()} />
         </div>

@@ -2,9 +2,10 @@ import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { api, isRemote, withToken } from "./api";
 import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
-import { NetworkSwitch, SandboxBadge, SandboxSetting } from "./PluginSandbox";
+import { NetworkSwitch, SandboxBadge, SandboxSetting, SignatureBadge } from "./PluginSandbox";
 import type { AutoUpdateState } from "./plugin-updates-view";
 import type { PluginSandboxInfo } from "./plugin-sandbox-view";
+import type { ExtSignature } from "./mcpb-signature-view";
 
 /** The updates row lives in the surface's own chunk, so the chat bundle does not carry it. */
 const UpdatesSetting = lazy(() => import("./PluginUpdates").then((m) => ({ default: m.UpdatesSetting })));
@@ -43,6 +44,8 @@ export interface Ext {
   approved: boolean;
   /** Its server in the OS sandbox or not, and whether the network is open to it (older servers may not send it). */
   sandbox?: PluginSandboxInfo;
+  /** The publisher signature of the file it came from; missing for a folder import or an older install. */
+  signature?: ExtSignature;
 }
 
 /** An installed Claude Code plugin. */
@@ -168,6 +171,7 @@ export function ClaudeExtensions() {
             <span className={`pill ${x.ready && x.approved ? "good" : "warn"}`}>{!x.approved ? L("ממתין לאישור", "Needs approval") : x.ready ? L("מוכן", "Ready") : L("חסרות הגדרות", "Needs settings")}</span>
           </div>
           <p className="muted small" dir="auto">{x.description}</p>
+          <SignatureBadge sig={x.signature} />
           {x.sandbox && <SandboxBadge info={x.sandbox} kind="extension" />}
           {x.sandbox && <NetworkSwitch name={x.id} info={x.sandbox} url={`/api/extensions/${encodeURIComponent(x.id)}/network`} onChange={() => void load()} />}
           {!x.approved && (

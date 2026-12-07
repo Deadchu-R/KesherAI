@@ -12,6 +12,7 @@ import { chmod, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises
 import { homedir } from "node:os";
 import { dirname, join, resolve, sep } from "node:path";
 import { builtInNode } from "./child-env.js";
+import { checkMcpbSignature, type McpbSignature } from "./mcpb-signature.js";
 import { readZip, safeEntryName, ZipRefused } from "./safe-zip.js";
 import { sealText, unsealText } from "./config.js";
 import type { McpServerConfig } from "./mcp.js";
@@ -295,6 +296,12 @@ export interface ExtensionInfo {
    * `unsupported-os`: Windows), and whether the network is open to it. The same shape as a plugin's `sandbox`.
    */
   sandbox: { state: "on" | SandboxReason; tool?: "bwrap" | "sandbox-exec"; network: boolean };
+  /**
+   * The publisher signature of the file it was installed from (`mcpb sign`); missing when it came from an unpacked
+   * folder (Import from Claude) or was installed before signatures were checked (07.12). Shown, never a reason to skip
+   * the approval.
+   */
+  signature?: McpbSignature;
   installedAt: string;
 }
 
@@ -315,6 +322,8 @@ interface Saved {
    * extensions were sandboxed (07.12) and stays open, so an extension that worked keeps working.
    */
   network?: boolean;
+  /** What the bundle's signature said at install (see `ExtensionInfo.signature`). */
+  signature?: McpbSignature;
 }
 
 /**
@@ -440,7 +449,9 @@ export class ExtensionStore {
    */
   async install(bytes: Uint8Array): Promise<ExtensionInfo> {
     try {
-      return await this.installFiles(readZip(bytes));
+      // The signature block is cut off before unpacking, so its bytes are never read as part of the ZIP.
+      const { content, signature } = checkMcpbSignature(bytes);
+      return await this.installFiles(readZip(content), {}, signature);
     } catch (e) {
       if (e instanceof ZipRefused) throw new McpbError(e.message);
       throw e;
@@ -453,8 +464,9 @@ export class ExtensionStore {
    *
    * @param files - The files by relative path, with `manifest.json` at the top.
    * @param keep - Settings to start with (names to values; a sensitive one is sealed).
+   * @param signature - What the file's signature said (only for a bundle file; a folder has none).
    */
-  async installFiles(files: Map<string, Uint8Array>, keep: Record<string, unknown> = {}): Promise<ExtensionInfo> {
+  async installFiles(files: Map<string, Uint8Array>, keep: Record<string, unknown> = {}, signature?: McpbSignature): Promise<ExtensionInfo> {
     const mf = files.get("manifest.json");
     if (!mf) throw new McpbError("The file has no manifest.json at its top.");
     const manifest = parseManifest(new TextDecoder().decode(mf));
@@ -482,6 +494,7 @@ export class ExtensionStore {
       sealed: Object.fromEntries(Object.entries(kept.sealed).filter(([k]) => manifest.userConfig[k]?.sensitive)),
       // A new extension's server starts without the network until the user opens it; an update keeps the choice.
       ...(old ? (old.network !== undefined ? { network: old.network } : {}) : { network: false }),
+      ...(signature ? { signature } : {}),
     };
     if (old?.approved && old.approved === runHash(saved)) saved.approved = old.approved;
     await this.write(id, saved);
@@ -539,6 +552,7 @@ export class ExtensionStore {
       approved: s.approved === runHash(s),
       // Every extension brings a program (its server), so there is always something to say about the sandbox.
       sandbox: { state: sb?.active ? "on" : (sb?.reason ?? "no-tool"), ...(sb?.active && sb.tool ? { tool: sb.tool } : {}), network: s.network !== false },
+      ...(s.signature ? { signature: s.signature } : {}),
       installedAt: s.installedAt,
     };
   }
