@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { join, resolve } from "node:path";
+import { join, resolve, sep } from "node:path";
 import { RequestLogGate, isUpdaterInstaller } from "./host-guards.js";
 
 test("a path is logged once per window and the remembered paths stay capped", () => {
@@ -19,5 +19,8 @@ test("only a file inside the installer folder may be run as an update", () => {
   assert.equal(isUpdaterInstaller(resolve("/tmp/evil.exe"), data), false);
   assert.equal(isUpdaterInstaller(join(data, "kesher-installer"), data), false);
   assert.equal(isUpdaterInstaller("relative/Setup.exe", data), false);
+  assert.equal(isUpdaterInstaller("E:\\KesherAI-data\\installers\\kesher-installer\\Setup.exe".replace(/\\/g, sep), data), process.platform === "win32");
+  assert.equal(isUpdaterInstaller(resolve("/x/KesherAI-data/installers/kesher-installer/Setup.exe"), data), true);
+  assert.equal(isUpdaterInstaller(resolve("/x/KesherAI-data/installers/kesher-installer/../../config.json"), data), false);
   assert.equal(isUpdaterInstaller(undefined, data), false);
 });

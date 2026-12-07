@@ -42,9 +42,12 @@ export class RequestLogGate {
   }
 }
 
+/** The data drive's installer folder: `<drive>\KesherAI-data\installers\kesher-installer\<file>` (data-drive.ts). */
+const DATA_DRIVE_INSTALLER = /[\\/]KesherAI-data[\\/]installers[\\/]kesher-installer[\\/][^\\/]+$/;
+
 /**
  * Whether an installer the server process asks the window process to run is one the updater downloaded: a file inside
- * `<temp folder>/kesher-installer` (updates.ts `installerPath`), not any path the server names.
+ * `<temp folder>/kesher-installer` or the data drive's installer folder (updates.ts `installerPath`), not any path the server names.
  *
  * @param file - The path the server process sent.
  * @param dataDir - The folder that holds `kesher-installer` (the system temp folder).
@@ -53,5 +56,7 @@ export class RequestLogGate {
 export function isUpdaterInstaller(file: unknown, dataDir: string): boolean {
   if (typeof file !== "string" || !file || file.includes("\0") || !isAbsolute(file)) return false;
   const rel = relative(resolve(dataDir, "kesher-installer"), resolve(file));
-  return !!rel && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel);
+  if (!!rel && rel !== ".." && !rel.startsWith(`..${sep}`) && !isAbsolute(rel)) return true;
+  // The data drive's own installer folder (`<drive>\\KesherAI-data\\installers\\kesher-installer\\<file>`, data-drive.ts), used when the data folder is not on the system drive.
+  return DATA_DRIVE_INSTALLER.test(resolve(file));
 }
