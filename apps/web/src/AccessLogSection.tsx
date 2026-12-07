@@ -1,3 +1,4 @@
+import { withLists } from "./safe-answer";
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
@@ -20,7 +21,7 @@ interface Log {
 export function AccessLogSection() {
   const [log, setLog] = useState<Log | null>(null);
   const [filter, setFilter] = useState<"all" | "refused" | "tunnel">("all");
-  const load = () => void api<Log>("/api/access-log").then(setLog, () => undefined);
+  const load = () => void api<unknown>("/api/access-log").then((r) => setLog(withLists<Log>(r, ["visitors", "refused"], ["requests"]) ?? null), () => undefined);
   useEffect(load, []);
   if (!log) return null;
   const why = (s: number) => (s === 401 ? L("טוקן שגוי או חסר", "wrong or missing token") : s === 403 ? L("אתר אחר / לא מורשה", "another website / not allowed") : L("יותר מדי ניסיונות", "too many tries"));
@@ -80,10 +81,10 @@ export function AccessLogSection() {
  */
 export function DeviceKeysSection() {
   const [d, setD] = useState<{ devices: Dev[]; devicesOnly: boolean; idleDays: number } | null>(null);
-  const load = () => void api<{ devices: Dev[]; devicesOnly: boolean; idleDays: number }>("/api/remote/devices").then(setD, () => undefined);
+  const load = () => void api<unknown>("/api/remote/devices").then((r) => setD(withLists<NonNullable<typeof d>>(r, ["devices"]) ?? null), () => undefined);
   useEffect(load, []);
   if (!d) return null;
-  const put = (body: Record<string, unknown>) => void api<typeof d>("/api/remote/devices", { method: "PUT", body }).then(setD, (e: Error) => toast(e.message));
+  const put = (body: Record<string, unknown>) => void api<unknown>("/api/remote/devices", { method: "PUT", body }).then((r) => setD((old) => withLists<NonNullable<typeof d>>(r, ["devices"]) ?? old), (e: Error) => toast(e.message));
   return (
     <section className="card stack">
       <h2>{L("מכשירים מחוברים והגנה על הגישה מכל מקום", "Paired devices, and protecting access from anywhere")}</h2>

@@ -1,3 +1,4 @@
+import { listOf } from "../safe-answer";
 import { useEffect, useState } from "react";
 import type { CategoryDefinition, ModelInfo } from "@kesher/shared";
 import { api, type ModelListing } from "../api";
@@ -15,8 +16,8 @@ export function ActiveModels() {
 
   useEffect(() => {
     void api<Settings>("/api/settings").then(setSettings);
-    void api<CategoryDefinition[]>("/api/categories").then(setCategories);
-    void api<ModelListing>("/api/models").then((l) => setModels(l.models));
+    void api<unknown>("/api/categories").then((r) => setCategories(listOf<CategoryDefinition>(r)), () => undefined);
+    void api<{ models?: unknown }>("/api/models").then((l) => setModels(listOf<ModelListing["models"][number]>(l?.models)), () => undefined);
   }, []);
   if (!settings) return null;
 

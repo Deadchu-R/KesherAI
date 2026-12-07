@@ -19,6 +19,7 @@ import { TASK_CHAT_STARTERS, applyStarter } from "../../../packages/shared/src/t
 import { boardStatus, TASK_CHAT_LIMITS, type ChatBoardTask, type TaskChatAction, type TaskChatAnswer, type TaskChatLogRow, type TaskChatPartial } from "../../../packages/shared/src/hub-task-chat.js";
 import { boardStateOf, parsePhoneModelUse, phoneModelState, phoneTaskChat, PHONE_MODEL_USE_KEY, shouldUsePhoneModel, type PhoneModelState, type PhoneModelUse } from "../../../packages/shared/src/phone-model.js";
 import { getLocale, h, L } from "./dom.js";
+import { cleanSavedChat } from "./page-input.js";
 import { get, put, type HubDevice } from "./device.js";
 
 /** Messages kept in this browser. */
@@ -62,10 +63,10 @@ const chat: { msgs: ChatMsg[]; draft: string; open?: boolean; loaded: boolean; w
 export function loadTaskChat(render: () => void): void {
   if (chat.loaded) return;
   chat.loaded = true;
-  void get<ChatMsg[]>("taskchat")
+  void get<unknown>("taskchat")
     .then((saved) => {
       if (!Array.isArray(saved)) return;
-      chat.msgs = saved.slice(-KEEP).map((m) => ({ ...m, ...(m.pending && Date.now() - m.at > WAIT_MS ? { pending: false, failed: true } : {}), ...(m.proposal?.state === "applying" ? { proposal: { ...m.proposal, state: "expired" as const } } : {}) }));
+      chat.msgs = cleanSavedChat(saved).slice(-KEEP).map((m) => ({ ...m, ...(m.pending && Date.now() - m.at > WAIT_MS ? { pending: false, failed: true } : {}), ...(m.proposal?.state === "applying" ? { proposal: { ...m.proposal, state: "expired" as const } } : {}) }));
       render();
     })
     .catch(() => undefined);

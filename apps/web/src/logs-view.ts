@@ -289,3 +289,110 @@ export function topPatterns<T extends Pick<LogPatternLite, "label" | "count">>(l
 export function defaultLogSource(sources: ReadonlyArray<{ id: string; group: string }>): string {
   return (sources.find((s) => s.group === "kesher") ?? sources[0])?.id ?? "";
 }
+
+// ---- The Logs page's answers, read safely (2026-12-07 crash audit) ----
+// The page also runs on the phone against an older PC, and a busy server may answer part of a list: every answer of
+// /api/logs/* goes through one reader below, so a row never meets a missing list, a `null` text or an unknown level.
+
+/** A log source (GET /api/logs/sources). */
+export interface LogSourceRow { id: string; name: string; nameHe: string; group: "kesher" | "agents" | "engines" | "unreal" | "unity" | "added"; size?: number; modified?: number; removable?: boolean }
+/** One log line. */
+export interface LogEntry { n: number; t?: number; level: LogLevel; cat?: string; msg: string; extra?: string[] }
+/** A search hit with the lines around it. */
+export interface LogHit { entry: LogEntry; before: LogEntry[]; after: LogEntry[] }
+/** GET /api/logs/search. */
+export interface LogSearchResult { hits: LogHit[]; matched: number; truncated: boolean; total: number; readTruncated: boolean; cats: string[] }
+/** GET /api/logs/merged. */
+export interface LogMergedResult { lines: Array<{ source: string; entry: LogEntry }>; matched: number; truncated: boolean; readTruncated: boolean }
+/** A pattern's label. */
+export type LogLabel = "bug" | "known" | "ignore";
+/** One pattern (GET /api/logs/patterns). */
+export interface LogPattern { id: string; template: string; level: LogLevel; cat?: string; count: number; first?: number; last?: number; trend: number[]; rising: boolean; sample: string; label?: LogLabel; isNew?: boolean; surging?: boolean; surgeRatio?: number }
+
+type LObj = Record<string, unknown>;
+const lObj = (v: unknown): v is LObj => typeof v === "object" && v !== null && !Array.isArray(v);
+const lStr = (v: unknown, d = ""): string => (typeof v === "string" ? v : d);
+const lNum = (v: unknown, d = 0): number => (typeof v === "number" && Number.isFinite(v) ? v : d);
+const lList = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
+const lOptNum = <K extends string>(k: K, v: unknown): { [P in K]?: number } => (typeof v === "number" && Number.isFinite(v) ? ({ [k]: v } as { [P in K]: number }) : {});
+const lOptStr = <K extends string>(k: K, v: unknown): { [P in K]?: string } => (typeof v === "string" && v ? ({ [k]: v } as { [P in K]: string }) : {});
+const SOURCE_GROUPS: readonly LogSourceRow["group"][] = ["kesher", "agents", "engines", "unreal", "unity", "added"];
+const LABELS: readonly LogLabel[] = ["bug", "known", "ignore"];
+const level = (v: unknown): LogLevel => (LEVELS.includes(v as LogLevel) ? (v as LogLevel) : "info");
+
+/**
+ * The log sources, checked (rows without an id are dropped; an unknown group shows with the added files).
+ *
+ * @param x - The `sources` field as it came.
+ * @returns The sources.
+ */
+export function safeLogSources(x: unknown): LogSourceRow[] {
+  return lList(x).filter(lObj).flatMap((s): LogSourceRow[] => {
+    if (typeof s.id !== "string" || !s.id) return [];
+    const name = lStr(s.name).trim() ? lStr(s.name) : s.id;
+    return [{ id: s.id, name, nameHe: lStr(s.nameHe).trim() ? lStr(s.nameHe) : name, group: SOURCE_GROUPS.includes(s.group as LogSourceRow["group"]) ? (s.group as LogSourceRow["group"]) : "added", ...lOptNum("size", s.size), ...lOptNum("modified", s.modified), ...(s.removable === true ? { removable: true } : {}) }];
+  });
+}
+
+/**
+ * Log lines, checked (a line without text is shown empty; an unknown level reads as info).
+ *
+ * @param x - The lines as they came.
+ * @returns The lines.
+ */
+export function safeLogEntries(x: unknown): LogEntry[] {
+  return lList(x).filter(lObj).map((e) => {
+    const extra = lList(e.extra).filter((l): l is string => typeof l === "string");
+    return { n: lNum(e.n), ...lOptNum("t", e.t), level: level(e.level), ...lOptStr("cat", e.cat), msg: lStr(e.msg), ...(extra.length ? { extra } : {}) };
+  });
+}
+
+/**
+ * GET /api/logs/patterns, checked.
+ *
+ * @param x - The answer as it came.
+ * @returns The patterns and the counts.
+ */
+export function safeLogPatterns(x: unknown): { patterns: LogPattern[]; total: number; readTruncated: boolean } {
+  const o = lObj(x) ? x : {};
+  const patterns = lList(o.patterns).filter(lObj).flatMap((p): LogPattern[] => {
+    if (typeof p.id !== "string" || !p.id) return [];
+    const sample = lStr(p.sample);
+    return [{
+      id: p.id, template: lStr(p.template, sample), level: level(p.level), ...lOptStr("cat", p.cat), count: lNum(p.count), ...lOptNum("first", p.first), ...lOptNum("last", p.last),
+      trend: lList(p.trend).map((n) => lNum(n)), rising: p.rising === true, sample, ...(LABELS.includes(p.label as LogLabel) ? { label: p.label as LogLabel } : {}),
+      ...(p.isNew === true ? { isNew: true } : {}), ...(p.surging === true ? { surging: true } : {}), ...lOptNum("surgeRatio", p.surgeRatio),
+    }];
+  });
+  return { patterns, total: lNum(o.total, patterns.length), readTruncated: o.readTruncated === true };
+}
+
+/**
+ * GET /api/logs/search, checked (hits without their line are dropped).
+ *
+ * @param x - The answer as it came.
+ * @returns The result.
+ */
+export function safeLogSearch(x: unknown): LogSearchResult {
+  const o = lObj(x) ? x : {};
+  const hits = lList(o.hits).filter(lObj).flatMap((h): LogHit[] => {
+    const [entry] = safeLogEntries([h.entry]);
+    return entry && lObj(h.entry) ? [{ entry, before: safeLogEntries(h.before), after: safeLogEntries(h.after) }] : [];
+  });
+  return { hits, matched: lNum(o.matched, hits.length), truncated: o.truncated === true, total: lNum(o.total), readTruncated: o.readTruncated === true, cats: lList(o.cats).filter((c): c is string => typeof c === "string" && !!c) };
+}
+
+/**
+ * GET /api/logs/merged, checked.
+ *
+ * @param x - The answer as it came.
+ * @returns The result.
+ */
+export function safeLogMerged(x: unknown): LogMergedResult {
+  const o = lObj(x) ? x : {};
+  const lines = lList(o.lines).filter(lObj).flatMap((l) => {
+    const [entry] = lObj(l.entry) ? safeLogEntries([l.entry]) : [];
+    return entry ? [{ source: lStr(l.source), entry }] : [];
+  });
+  return { lines, matched: lNum(o.matched, lines.length), truncated: o.truncated === true, readTruncated: o.readTruncated === true };
+}

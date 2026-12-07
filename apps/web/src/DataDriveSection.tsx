@@ -1,3 +1,4 @@
+import { listOf, withLists } from "./safe-answer";
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
@@ -29,7 +30,9 @@ interface Info {
  */
 export function DataDriveSection() {
   const [info, setInfo] = useState<Info | null>(null);
-  const load = () => void api<Info>("/api/storage/data-drive").then(setInfo, () => undefined);
+  /** An answer with its lists made real (safe-answer.ts); kept as it was when the answer is not one. */
+  const take = (r: unknown) => setInfo((old) => { const i = withLists<Info>(r, ["drives"]); return i ? { ...i, movable: { folders: listOf<string>(i.movable?.folders), bytes: typeof i.movable?.bytes === "number" ? i.movable.bytes : 0 } } : old; });
+  const load = () => void api<unknown>("/api/storage/data-drive").then(take, () => undefined);
   useEffect(load, []);
   useEffect(() => {
     if (info?.move.state !== "running") return;
@@ -37,8 +40,8 @@ export function DataDriveSection() {
     return t;
   }, [info?.move.state]);
   if (!info) return null;
-  const choose = (setting: string) => void api<Info>("/api/storage/data-drive", { method: "PUT", body: { setting } }).then(setInfo, (e: Error) => toast(e.message));
-  const move = () => void api<Info>("/api/storage/data-drive/move", { method: "POST" }).then(setInfo, (e: Error) => toast(e.message));
+  const choose = (setting: string) => void api<unknown>("/api/storage/data-drive", { method: "PUT", body: { setting } }).then(take, (e: Error) => toast(e.message));
+  const move = () => void api<unknown>("/api/storage/data-drive/move", { method: "POST" }).then(take, (e: Error) => toast(e.message));
   const freed = Object.values(info.freed.freed).reduce((a, b) => a + b, 0);
   const pending = info.next !== info.active;
   return (

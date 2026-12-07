@@ -8,7 +8,7 @@
 import { useState } from "react";
 import { api } from "../api";
 import { toast } from "../library";
-import { defaultLogSource, ignoredSurging, surgeText, topPatterns, trendPath, type LogPatternLite } from "../logs-view";
+import { defaultLogSource, ignoredSurging, safeLogEntries, safeLogPatterns, safeLogSources, surgeText, topPatterns, trendPath, type LogPatternLite } from "../logs-view";
 import { getLocale } from "../i18n";
 import { L, StateNote, StatusCard, StatusPanel, useLive } from "../StatusSurfaceShell";
 import { loadState } from "../status-surfaces-view";
@@ -27,10 +27,11 @@ interface LogsView { sources: SourceLite[]; source: string; patterns: LogPattern
  * @param source - The source id, or "" for KesherAI's own log.
  */
 async function readLogs(source: string): Promise<LogsView> {
-  const { sources } = await api<{ sources: SourceLite[] }>("/api/logs/sources");
+  // Both answers checked by the Logs page's readers (logs-view.ts): an older PC or a cut answer never crashes the card.
+  const sources: SourceLite[] = safeLogSources((await api<{ sources?: unknown }>("/api/logs/sources"))?.sources);
   const id = sources.some((s) => s.id === source) ? source : defaultLogSource(sources);
   if (!id) return { sources, source: "", patterns: [] };
-  const r = await api<{ patterns: LogPatternLite[] }>(`/api/logs/patterns?source=${encodeURIComponent(id)}&since=${Date.now() - 24 * 3_600_000}`);
+  const r = safeLogPatterns(await api<unknown>(`/api/logs/patterns?source=${encodeURIComponent(id)}&since=${Date.now() - 24 * 3_600_000}`));
   return { sources, source: id, patterns: r.patterns };
 }
 
@@ -77,7 +78,7 @@ function Row({ p, source, surging, done }: { p: LogPatternLite; source: string; 
     setBusy(true);
     void api(`/api/logs/patterns/${p.id}/label`, { method: "PUT", body: { source, label: value, ...(rebase ? { rebase: true } : {}) } }).then(done, (e: Error) => toast(e.message)).finally(() => setBusy(false));
   };
-  const show = () => void api<{ entries: Array<{ msg: string }> }>(`/api/logs/patterns/${p.id}/lines?source=${encodeURIComponent(source)}&limit=5`).then((r) => setLines(r.entries.map((e) => e.msg)), (e: Error) => toast(e.message));
+  const show = () => void api<{ entries?: unknown }>(`/api/logs/patterns/${p.id}/lines?source=${encodeURIComponent(source)}&limit=5`).then((r) => setLines(safeLogEntries(r?.entries).map((e) => e.msg)), (e: Error) => toast(e.message));
   return (
     <li className="stack logs-surface-item">
       <div className="row wrap logs-surface-row"><PatternText p={p} />{surging && <b className="error">{surgeText(p.surgeRatio, he)}</b>}</div>

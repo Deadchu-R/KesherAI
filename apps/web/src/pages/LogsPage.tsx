@@ -3,7 +3,7 @@ import { api, isRemote } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { RichText } from "../RichText";
-import { ago, fileRefs, LEVELS, linkedSource, loadSavedFilters, logQuery, MERGE_MAX, mergedQuery, matchesIncludeExclude, patternFromLine, RANGES, saveSavedFilters, sizeText, surgeText, surgingFirst, trendPath, type LogFilters, type LogLevel, type LogRange, type SavedFilter } from "../logs-view";
+import { ago, fileRefs, LEVELS, linkedSource, loadSavedFilters, logQuery, MERGE_MAX, mergedQuery, matchesIncludeExclude, patternFromLine, RANGES, saveSavedFilters, sizeText, surgeText, surgingFirst, trendPath, safeLogEntries, safeLogMerged, safeLogPatterns, safeLogSearch, safeLogSources, type LogEntry, type LogFilters, type LogLabel, type LogLevel, type LogMergedResult, type LogPattern, type LogRange, type LogSearchResult, type LogSourceRow, type SavedFilter } from "../logs-view";
 import type { ModelInfo, ModelListing } from "../api";
 import { LogAlertToggle } from "./LogAlertToggle";
 import { UsageLogView } from "./UsageLogView";
@@ -12,14 +12,16 @@ import "./logs-page.css";
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 /** A source as GET /api/logs/sources gives it (core: log-reader.ts). */
-interface Source { id: string; name: string; nameHe: string; group: "kesher" | "agents" | "engines" | "unreal" | "unity" | "added"; size?: number; modified?: number; removable?: boolean }
-interface Entry { n: number; t?: number; level: LogLevel; cat?: string; msg: string; extra?: string[] }
-interface Hit { entry: Entry; before: Entry[]; after: Entry[] }
-interface SearchResult { hits: Hit[]; matched: number; truncated: boolean; total: number; readTruncated: boolean; cats: string[] }
-type Label = "bug" | "known" | "ignore";
-interface MergedResult { lines: Array<{ source: string; entry: Entry }>; matched: number; truncated: boolean; readTruncated: boolean }
-interface Pattern { id: string; template: string; level: LogLevel; cat?: string; count: number; first?: number; last?: number; trend: number[]; rising: boolean; sample: string; label?: Label; isNew?: boolean; surging?: boolean; surgeRatio?: number }
+// The answers' shapes, and their safe readers, live in logs-view.ts (every /api/logs answer goes through one).
+type Source = LogSourceRow;
+type Entry = LogEntry;
+type SearchResult = LogSearchResult;
+type Label = LogLabel;
+type MergedResult = LogMergedResult;
+type Pattern = LogPattern;
 interface Explained { text: string; model: string | null; hidden: number }
+/** An explain answer, checked (an older PC or a cut answer may lack a field). */
+const explainedOf = (r: Partial<Record<keyof Explained, unknown>> | null | undefined): Explained => ({ text: typeof r?.text === "string" ? r.text : "", model: typeof r?.model === "string" ? r.model : null, hidden: typeof r?.hidden === "number" ? r.hidden : 0 });
 
 const GROUPS: Array<[Source["group"], string, string]> = [
   ["kesher", "KesherAI", "KesherAI"],
@@ -172,9 +174,10 @@ export function LogsPage() {
   };
 
   const loadSources = () =>
-    void api<{ sources: Source[] }>("/api/logs/sources").then((r) => {
-      setSources(r.sources);
-      setSource((cur) => (cur && r.sources.some((s) => s.id === cur) ? cur : (linkedSource(location.hash, r.sources) ?? r.sources[0]?.id ?? "")));
+    void api<{ sources?: unknown }>("/api/logs/sources").then((r) => {
+      const list = safeLogSources(r?.sources);
+      setSources(list);
+      setSource((cur) => (cur && list.some((s) => s.id === cur) ? cur : (linkedSource(location.hash, list) ?? list[0]?.id ?? "")));
     }, (e: Error) => toast(e.message));
   useEffect(loadSources, []);
 
@@ -189,11 +192,11 @@ export function LogsPage() {
     setBusy(true);
     const done = () => setBusy(false);
     if (mergeOn) {
-      void api<MergedResult>(`/api/logs/merged?${mergedQuery(mergeIds, f, Date.now(), { limit: 300 })}`).then(setMerged, (e: Error) => toast(e.message)).finally(done);
+      void api<unknown>(`/api/logs/merged?${mergedQuery(mergeIds, f, Date.now(), { limit: 300 })}`).then((r) => setMerged(safeLogMerged(r)), (e: Error) => toast(e.message)).finally(done);
     } else if (tab === "patterns") {
-      void api<{ patterns: Pattern[]; total: number; readTruncated: boolean }>(`/api/logs/patterns?${logQuery(source, { levels: f.levels, range: f.range })}`).then(setPatterns, (e: Error) => toast(e.message)).finally(done);
+      void api<unknown>(`/api/logs/patterns?${logQuery(source, { levels: f.levels, range: f.range })}`).then((r) => setPatterns(safeLogPatterns(r)), (e: Error) => toast(e.message)).finally(done);
     } else {
-      void api<SearchResult>(`/api/logs/search?${logQuery(source, f, Date.now(), { context: 2, limit: 200 })}`).then(setFound, (e: Error) => toast(e.message)).finally(done);
+      void api<unknown>(`/api/logs/search?${logQuery(source, f, Date.now(), { context: 2, limit: 200 })}`).then((r) => setFound(safeLogSearch(r)), (e: Error) => toast(e.message)).finally(done);
     }
   };
   useEffect(load, [source, tab, f, mergeOn, mergeIds]);
@@ -215,8 +218,8 @@ export function LogsPage() {
   const showLines = (p: Pattern) => {
     if (open[p.id]) return setOpen(({ [p.id]: _, ...rest }) => rest);
     setOpen((o) => ({ ...o, [p.id]: "loading" }));
-    void api<{ entries: Entry[] }>(`/api/logs/patterns/${p.id}/lines?source=${encodeURIComponent(source)}&limit=30`).then(
-      (r) => setOpen((o) => ({ ...o, [p.id]: r.entries })),
+    void api<{ entries?: unknown }>(`/api/logs/patterns/${p.id}/lines?source=${encodeURIComponent(source)}&limit=30`).then(
+      (r) => setOpen((o) => ({ ...o, [p.id]: safeLogEntries(r?.entries) })),
       (e: Error) => {
         toast(e.message);
         setOpen(({ [p.id]: _, ...rest }) => rest);
@@ -230,7 +233,7 @@ export function LogsPage() {
   const explain = (p: Pattern) => {
     setExplained((x) => ({ ...x, [p.id]: "loading" }));
     void api<Explained>("/api/logs/explain", { method: "POST", body: { kind: "pattern", source, patternId: p.id, lang: getLocale(), ...(model ? { modelId: model } : {}) } }).then(
-      (r) => setExplained((x) => ({ ...x, [p.id]: r })),
+      (r) => setExplained((x) => ({ ...x, [p.id]: explainedOf(r) })),
       (e: Error) => {
         toast(e.message);
         setExplained(({ [p.id]: _, ...rest }) => rest);
@@ -239,20 +242,20 @@ export function LogsPage() {
   };
   const summarize = () => {
     setSummary("loading");
-    void api<Explained>("/api/logs/explain", { method: "POST", body: { kind: "hour", lang: getLocale(), ...(model ? { modelId: model } : {}) } }).then(setSummary, (e: Error) => {
+    void api<Explained>("/api/logs/explain", { method: "POST", body: { kind: "hour", lang: getLocale(), ...(model ? { modelId: model } : {}) } }).then((r) => setSummary(explainedOf(r)), (e: Error) => {
       toast(e.message);
       setSummary(null);
     });
   };
   const loadModels = () => {
     if (models) return;
-    void api<ModelListing>("/api/models").then((l) => setModels(l.models.filter((m) => m.category === "chat")), () => setModels([]));
+    void api<ModelListing>("/api/models").then((l) => setModels((Array.isArray(l?.models) ? l.models : []).filter((m) => m?.category === "chat")), () => setModels([]));
   };
   const addFile = () =>
     void api<{ source: Source }>("/api/logs/files", { method: "POST", body: { path: addPath } }).then((r) => {
       setAddPath("");
       loadSources();
-      setSource(r.source.id);
+      if (typeof r?.source?.id === "string") setSource(r.source.id);
     }, (e: Error) => toast(e.message));
   const removeFile = (s: Source) =>
     void api(`/api/logs/files/${s.id}`, { method: "DELETE" }).then(() => {

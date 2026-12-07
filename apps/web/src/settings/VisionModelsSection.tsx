@@ -1,3 +1,4 @@
+import { withLists } from "../safe-answer";
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
@@ -63,7 +64,7 @@ const sec = (ms: number) => `${(ms / 1000).toFixed(1)} ${L("שנ׳", "s")}`;
 export function VisionModelsSection({ compact = false }: { compact?: boolean }) {
   const [s, setS] = useState<VisionState | null>(null);
   const [msg, setMsg] = useState("");
-  const load = () => api<VisionState>("/api/vision").then(setS, () => undefined);
+  const load = () => api<unknown>("/api/vision").then((r) => { const v = withLists<VisionState>(r, ["models", "runs"]); if (v) setS(v); }, () => undefined);
   useEffect(() => void load(), []);
   // While something downloads or the test runs: check every few seconds.
   const live = !!s && (s.bench.running || s.models.some((m) => m.busy));

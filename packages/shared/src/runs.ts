@@ -211,3 +211,64 @@ export function groupRunsByTask(runs: readonly RunView[]): RunGroup[] {
   }
   return out;
 }
+
+type RunObj = Record<string, unknown>;
+const runObj = (v: unknown): v is RunObj => typeof v === "object" && v !== null && !Array.isArray(v);
+const runStr = (v: unknown, d = ""): string => (typeof v === "string" ? v : d);
+const runNum = (v: unknown, d = 0): number => (typeof v === "number" && Number.isFinite(v) ? v : d);
+
+/**
+ * The runs list (`GET /api/runs`) as the Runs page and the task inbox read it, made safe (2026-12-07 crash audit): a
+ * busy server, an older PC or the relay may send a run without its model, with `null` fields or a state this copy does
+ * not know. Rows without an id are dropped; an unknown state reads as "failed" (shown, never a crash); the optional
+ * parts are kept only when they have what is read.
+ *
+ * @param x - The answer as it came.
+ * @returns The runs, each in the shape {@link RunView} promises (an empty list when it was not a list).
+ */
+export function safeRunViews(x: unknown): RunView[] {
+  if (!Array.isArray(x)) return [];
+  const out: RunView[] = [];
+  for (const r of x) {
+    if (!runObj(r) || typeof r.id !== "string" || !r.id) continue;
+    const step = r.lastStep;
+    const steps = r.steps;
+    out.push({
+      id: r.id,
+      conversationId: runStr(r.conversationId),
+      title: runStr(r.title).trim() ? runStr(r.title) : r.id,
+      executor: runStr(r.executor, "agent"),
+      model: runStr(r.model),
+      ...(typeof r.taskId === "string" && r.taskId ? { taskId: r.taskId } : {}),
+      ...(typeof r.branch === "string" && r.branch ? { branch: r.branch } : {}),
+      state: RUN_STATES.includes(r.state as RunState) ? (r.state as RunState) : "failed",
+      startedAt: runNum(r.startedAt),
+      ...(typeof r.endedAt === "number" && Number.isFinite(r.endedAt) ? { endedAt: r.endedAt } : {}),
+      ...(runObj(step) && typeof step.tool === "string" && step.tool ? { lastStep: safeStep(step, step.tool) } : {}),
+      ...(runObj(steps) ? { steps: { done: runNum(steps.done), total: runNum(steps.total), ...(typeof steps.current === "string" ? { current: steps.current } : {}) } } : {}),
+      ...(runObj(r.failure) ? { failure: r.failure as unknown as NonNullable<RunView["failure"]> } : {}),
+      updatedAt: runStr(r.updatedAt),
+    });
+  }
+  return out;
+}
+
+/** A run's last step with only the parts describeStep reads, each of its type. */
+function safeStep(s: RunObj, tool: string): StepNote {
+  const fail = runObj(s.fail) && typeof s.fail.side === "string" && typeof s.fail.code === "string" ? { fail: s.fail as unknown as NonNullable<StepNote["fail"]> } : {};
+  return { tool, at: runNum(s.at), ...(typeof s.target === "string" ? { target: s.target } : {}), ...(s.error === true ? { error: true } : {}), ...(typeof s.reason === "string" ? { reason: s.reason } : {}), ...fail };
+}
+
+const LINE_ROLES: readonly RunLine["role"][] = ["user", "assistant", "tool", "error"];
+
+/**
+ * A run's transcript lines (`GET /api/runs/:id/transcript`), made safe: lines without text are dropped and an unknown
+ * role reads as the agent's.
+ *
+ * @param x - The `lines` field as it came.
+ * @returns The lines.
+ */
+export function safeRunLines(x: unknown): RunLine[] {
+  if (!Array.isArray(x)) return [];
+  return x.filter(runObj).flatMap((l): RunLine[] => (typeof l.text === "string" ? [{ role: LINE_ROLES.includes(l.role as RunLine["role"]) ? (l.role as RunLine["role"]) : "assistant", text: l.text }] : []));
+}

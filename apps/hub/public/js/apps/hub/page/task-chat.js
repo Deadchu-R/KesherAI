@@ -19,6 +19,7 @@ import { TASK_CHAT_STARTERS, applyStarter } from "../../../packages/shared/src/t
 import { boardStatus, TASK_CHAT_LIMITS } from "../../../packages/shared/src/hub-task-chat.js";
 import { boardStateOf, parsePhoneModelUse, phoneModelState, phoneTaskChat, PHONE_MODEL_USE_KEY, shouldUsePhoneModel } from "../../../packages/shared/src/phone-model.js";
 import { getLocale, h, L } from "./dom.js";
+import { cleanSavedChat } from "./page-input.js";
 import { get, put } from "./device.js";
 /** Messages kept in this browser. */
 const KEEP = 30;
@@ -36,7 +37,7 @@ export function loadTaskChat(render) {
         .then((saved) => {
         if (!Array.isArray(saved))
             return;
-        chat.msgs = saved.slice(-KEEP).map((m) => ({ ...m, ...(m.pending && Date.now() - m.at > WAIT_MS ? { pending: false, failed: true } : {}), ...(m.proposal?.state === "applying" ? { proposal: { ...m.proposal, state: "expired" } } : {}) }));
+        chat.msgs = cleanSavedChat(saved).slice(-KEEP).map((m) => ({ ...m, ...(m.pending && Date.now() - m.at > WAIT_MS ? { pending: false, failed: true } : {}), ...(m.proposal?.state === "applying" ? { proposal: { ...m.proposal, state: "expired" } } : {}) }));
         render();
     })
         .catch(() => undefined);

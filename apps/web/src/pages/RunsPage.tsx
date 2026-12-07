@@ -10,7 +10,7 @@
 import { pollDelay } from "../poll";
 import "../runs-page.css";
 import { useEffect, useMemo, useState } from "react";
-import { describeStep, EXECUTOR_NAMES, groupRunsByTask, RUN_STATES, type RunLine, type RunState, type RunView } from "@kesher/shared";
+import { describeStep, EXECUTOR_NAMES, groupRunsByTask, RUN_STATES, safeRunLines, safeRunViews, type RunLine, type RunState, type RunView } from "@kesher/shared";
 import { api } from "../api";
 import { startPolling } from "../poll";
 import { getLocale, he$ } from "../i18n";
@@ -62,11 +62,12 @@ function useRuns(): { runs: RunView[] | null; failed: boolean; reload: () => voi
     let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const get = () =>
-      api<RunView[]>("/api/runs?limit=200").then(
+      api<unknown>("/api/runs?limit=200").then(
         (raw) => {
           if (!live) return;
           // A busy or restarting server can answer something that is not a list: keep the last list, never crash the page.
-          const r = Array.isArray(raw) ? raw : undefined;
+          // Each run checked once (safeRunViews): a run without its model or with a new state draws, never crashes.
+          const r = Array.isArray(raw) ? safeRunViews(raw) : undefined;
           if (!r) {
             setFailed(true);
             timer = setTimeout(get, 15_000);
@@ -203,7 +204,7 @@ function RunTranscript({ run, onBack, onContinued }: { run: RunView; onBack: () 
   const live = run.state === "working" || run.state === "approval";
   useEffect(() => {
     let on = true;
-    const get = () => api<{ lines: RunLine[] }>(`/api/runs/${encodeURIComponent(run.id)}/transcript`).then((r) => on && setLines(r.lines), () => on && setLines((l) => l ?? []));
+    const get = () => api<{ lines?: unknown }>(`/api/runs/${encodeURIComponent(run.id)}/transcript`).then((r) => on && setLines(safeRunLines(r?.lines)), () => on && setLines((l) => l ?? []));
     // A live run is followed every 4 s (10 s while the tab is hidden, never two reads at once: poll.ts); a finished one is read once.
     const stop = live ? startPolling(get, 4000) : (void get(), undefined);
     return () => {

@@ -1,3 +1,4 @@
+import { listOf } from "../safe-answer";
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { desktop } from "../library";
@@ -14,7 +15,7 @@ export function Sync() {
   const [clouds, setClouds] = useState<Array<{ service: string; folder: string }>>([]);
   useEffect(() => {
     void api<Settings>("/api/settings").then((s) => { setCurrent(s.syncFolder); setFolder(s.syncFolder ?? ""); });
-    void api<Array<{ service: string; folder: string }>>("/api/sync/suggestions").then(setClouds, () => undefined);
+    void api<unknown>("/api/sync/suggestions").then((r) => setClouds(listOf<{ service: string; folder: string }>(r)), () => undefined);
   }, []);
   const save = async (value: string | null) => {
     setError("");

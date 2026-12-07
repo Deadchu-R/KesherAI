@@ -1,3 +1,4 @@
+import { listOf, withLists } from "./safe-answer";
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
@@ -22,7 +23,7 @@ export function ApiKeysSection() {
   const [tab, setTab] = useState<"openai" | "anthropic" | "claude" | "unity" | "unreal">("openai");
   const [log, setLog] = useState<Array<{ at: string; caller: string; method: string; path: string; model?: string; status: number; ms: number }> | null>(null);
   useEffect(() => {
-    api<View>("/api/api-keys").then(setV, () => undefined);
+    api<unknown>("/api/api-keys").then((r) => setV(withLists<View>(r, ["keys"]) ?? null), () => undefined);
   }, []);
   if (!v) return null;
   const create = async () => {
@@ -30,14 +31,14 @@ export function ApiKeysSection() {
       const r = await api<{ key: string; entry: Key }>("/api/api-keys", { method: "POST", body: { name } });
       setFresh({ key: r.key, name: r.entry.name });
       setName("");
-      setV(await api<View>("/api/api-keys"));
+      setV(withLists<View>(await api<unknown>("/api/api-keys"), ["keys"]) ?? null);
     } catch (e) {
       toast((e as Error).message);
     }
   };
   const revoke = async (k: Key) => {
     if (!confirm(L(`לבטל את המפתח "${k.name}"? האפליקציה שמשתמשת בו תפסיק לעבוד.`, `Revoke "${k.name}"? The app using it stops working.`))) return;
-    setV(await api<View>(`/api/api-keys/${k.id}`, { method: "DELETE" }));
+    setV(withLists<View>(await api<unknown>(`/api/api-keys/${k.id}`, { method: "DELETE" }), ["keys"]) ?? null);
   };
   const key = fresh?.key ?? "kai-…";
   const examples = {
@@ -84,7 +85,7 @@ export function ApiKeysSection() {
           ))}
         </ul>
       )}
-      <details onToggle={(e) => (e.target as HTMLDetailsElement).open && void api<NonNullable<typeof log>>("/api/api-keys/log").then(setLog)}>
+      <details onToggle={(e) => (e.target as HTMLDetailsElement).open && void api<unknown>("/api/api-keys/log").then((r) => setLog(listOf<NonNullable<typeof log>[number]>(r)), () => undefined)}>
         <summary className="muted small">{L("בקשות אחרונות", "Recent requests")}</summary>
         {log && log.length === 0 && <p className="muted small">{L("עוד אין.", "None yet.")}</p>}
         {log && log.length > 0 && (

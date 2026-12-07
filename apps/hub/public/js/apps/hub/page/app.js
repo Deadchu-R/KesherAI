@@ -21,6 +21,7 @@ import { BUSY_RUN_TEXT } from "../../../packages/shared/src/task-inbox.js";
 import { isSafeLink } from "../../../packages/shared/src/hub-protocol.js";
 import { deviceIcon, getLocale, h, initLocale, L, setLocale, when } from "./dom.js";
 import { HubDevice, post } from "./device.js";
+import { cleanOwnerState } from "./page-input.js";
 import { RUN_ALL_KEY } from "../../../packages/shared/src/run-undo.js";
 import { runAllButton, runWithUndo } from "./run-button.js";
 import { pathLine, relayLine } from "./direct.js";
@@ -132,7 +133,7 @@ async function loadOwner() {
     // How the hub answered, for the backup-path line (direct.ts): no answer, a 5xx or its storage limit.
     hubProbe = !r ? {} : r.status >= 500 ? { status: r.status, error: String((await r.clone().json().catch(() => ({}))).error ?? "") } : { status: r.status };
     if (r?.status === 200) {
-        app.owner = (await r.json());
+        app.owner = cleanOwnerState(await r.json().catch(() => ({})));
         app.signedIn = true;
     }
     else if (r?.status === 401) {

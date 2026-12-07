@@ -13,6 +13,7 @@ import { DEFAULT_OPT_IN, HUB_LIMITS, syncPinger } from "../../../packages/shared
 import { chooseRoute } from "../../../packages/shared/src/hub-route.js";
 import { applyAgentBatch, RUN_STARTING_MS, runStarting } from "../../../packages/shared/src/hub-agents.js";
 import { sameLabel } from "../../../packages/shared/src/agent-label.js";
+import { cleanPresenceList, cleanSavedTasks } from "./page-input.js";
 import { inboxMetaOf, sameInboxReport } from "../../../packages/shared/src/hub-work.js";
 import { RunUndo } from "../../../packages/shared/src/run-undo.js";
 import { rememberDirect } from "./direct.js";
@@ -134,7 +135,8 @@ export class HubDevice {
     async load() {
         try {
             this.ident = await get("device");
-            this.tasks = (await get("tasks")) ?? [];
+            // Saved by this or an older copy of the page: every field checked once (saved.ts).
+            this.tasks = cleanSavedTasks(await get("tasks"));
         }
         catch {
             // IndexedDB blocked (some private windows): the page still works for signing in and managing.
@@ -558,9 +560,9 @@ export class HubDevice {
             case "welcome":
                 this.hubConnected = true;
                 this.paused = f.paused;
-                this.livePresence = f.presence;
+                this.livePresence = cleanPresenceList(f.presence);
                 void this.keepPcKeys();
-                rememberDirect(f.presence);
+                rememberDirect(this.livePresence);
                 void this.syncRelays();
                 if (this.ident && f.hubKey && f.hubKey !== this.ident.hubKey) {
                     this.ident.hubKey = f.hubKey;
@@ -570,9 +572,9 @@ export class HubDevice {
                 void this.catchUpAgents();
                 return this.flushOutbox();
             case "presence":
-                this.livePresence = f.presence;
+                this.livePresence = cleanPresenceList(f.presence);
                 void this.keepPcKeys();
-                rememberDirect(f.presence);
+                rememberDirect(this.livePresence);
                 void this.syncRelays();
                 return this.changed();
             case "pause":

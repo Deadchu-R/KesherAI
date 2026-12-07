@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupRunsByTask, oldRunTitle, runState, runStepsOf, taskProgress, type RunView, type TaskProgressInput } from "./runs.js";
-import { estimateTaskSteps } from "./task-steps.js";
+import { groupRunsByTask, oldRunTitle, runState, runStepsOf, safeRunLines, safeRunViews, taskProgress, type RunView, type TaskProgressInput } from "./runs.js";
+import { describeStep, estimateTaskSteps } from "./task-steps.js";
 
 test("old run chat titles: the inbox's lanes only", () => {
   assert.deepEqual(oldRunTitle("◈ OpenCode Go · Fix · the login"), { executor: "opencode", task: "Fix · the login" });
@@ -73,4 +73,24 @@ test("a task's steps meter: without a list, tool steps against the estimate", ()
 test("a task's steps meter: nothing for a task that will not run", () => {
   assert.equal(taskProgress(task({ status: "skipped" }), undefined, false), undefined);
   assert.equal(taskProgress(task({ status: "declined" }), { steps: { done: 1, total: 2 } }, false), undefined);
+});
+
+test("safeRunViews: a run without its model, with nulls or a new state reads in the shape the page draws", () => {
+  const full = { id: "r1", conversationId: "c1", title: "T", executor: "opencode", model: "opencode-go/m", taskId: "t1", branch: "b", state: "working", startedAt: 1, endedAt: 2, lastStep: { tool: "edit_file", target: "a.ts", at: 1, error: true, reason: "x", fail: { side: "agent", code: "loop" } }, steps: { done: 1, total: 3, current: "c" }, failure: { side: "provider", code: "quota" }, updatedAt: "2026-12-07" };
+  const odd = [null, undefined, "", 5, [], {}, "brand-new"];
+  const raw: unknown[] = [full, null, "x", {}, { id: "" }, { id: "bare" }, ...Object.keys(full).flatMap((k) => odd.map((v, i) => ({ ...full, id: `${k}-${i}`, [k]: v })))];
+  const runs = safeRunViews(raw);
+  assert.ok(runs.length > 50);
+  assert.ok(!runs.some((r) => r.id === "" || r.id === "x"));
+  for (const r of runs) {
+    assert.equal(typeof r.model.split("/").pop(), "string");
+    assert.ok(["working", "approval", "done", "failed"].includes(r.state));
+    assert.equal(typeof r.title, "string");
+    if (r.lastStep) assert.equal(typeof describeStep(r.lastStep, true), "string");
+  }
+  assert.equal(safeRunViews([{ id: "n", state: "brand-new" }])[0]!.state, "failed");
+  assert.deepEqual(safeRunViews({ runs: [] }), []);
+  assert.ok(groupRunsByTask(runs).length > 0);
+  assert.deepEqual(safeRunLines([{ role: "tool", text: "a" }, { role: "new", text: "b" }, { text: null }, null, "x"]), [{ role: "tool", text: "a" }, { role: "assistant", text: "b" }]);
+  assert.deepEqual(safeRunLines(undefined), []);
 });

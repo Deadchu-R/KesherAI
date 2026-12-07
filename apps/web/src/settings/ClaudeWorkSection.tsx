@@ -5,6 +5,7 @@
  * released yet"; a row opens the commit on GitHub. On top, "Running now" (claude-status.ts: the helpers the lead lists in
  * `claude/agents.json` on the claude-status branch) with minutes and a "maybe stuck" chip after 45 minutes without an update. Works in remote too (the same route through the phone link).
  */
+import { listOf } from "../safe-answer";
 import { useEffect, useState } from "react";
 import { isMaybeStuck, minutesSince, splitToday, type ClaudeAgentStatus, type ClaudeSession } from "@kesher/shared";
 import { api } from "../api";
@@ -69,7 +70,7 @@ export function ClaudeWorkSection() {
   const [running, setRunning] = useState<ClaudeAgentStatus[]>([]);
   const [err, setErr] = useState("");
   useEffect(() => {
-    void api<{ sessions: Session[]; running?: ClaudeAgentStatus[] }>("/api/agents/claude-work").then((r) => { setSessions(r.sessions); setRunning(r.running ?? []); }, (e: Error) => setErr(e.message));
+    void api<{ sessions?: unknown; running?: unknown }>("/api/agents/claude-work").then((r) => { setSessions(listOf<Session>(r?.sessions)); setRunning(listOf<ClaudeAgentStatus>(r?.running)); }, (e: Error) => setErr(e.message));
   }, []);
   const now = Date.now();
   const { today, week } = splitToday(sessions ?? [], now);

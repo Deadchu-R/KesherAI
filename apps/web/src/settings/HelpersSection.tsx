@@ -6,6 +6,7 @@
  *
  * Wording (Roee, 2026-11-19): "סוכנים" / agents; the chat's model is the lead agent ("סוכן ראשי").
  */
+import { withLists } from "../safe-answer";
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
@@ -46,7 +47,7 @@ export function HelpersSection() {
   const [st, setSt] = useState<State | null>(null);
   const [err, setErr] = useState("");
   const [edit, setEdit] = useState<Mine | "new" | null>(null);
-  const load = () => void api<State>("/api/helpers/settings").then(setSt, (e: Error) => setErr(e.message));
+  const load = () => void api<unknown>("/api/helpers/settings").then((r) => setSt(withLists<State>(r, ["models", "mine", "projects"]) ?? null), (e: Error) => setErr(e.message));
   useEffect(load, []);
   if (!st) return <section className="card"><h2>🤖 {L("סוכנים", "Agents")}</h2>{err ? <p className="error small">{err}</p> : <p className="muted small">…</p>}</section>;
   const save = (body: Record<string, unknown>) => void api("/api/helpers/settings", { method: "PUT", body }).then(load, (e: Error) => setErr(e.message));

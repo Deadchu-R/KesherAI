@@ -1,3 +1,4 @@
+import { listOf } from "./safe-answer";
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
 import { api } from "./api";
@@ -150,7 +151,7 @@ interface PhoneApp { id: string; name: string; connected: boolean; push: boolean
 function PhoneApps() {
   const [phones, setPhones] = useState<PhoneApp[] | null>(null);
   useEffect(() => {
-    const load = () => void api<{ phones: PhoneApp[] }>("/api/phone-push/phones").then((r) => setPhones(r.phones), () => setPhones(null));
+    const load = () => void api<{ phones?: unknown }>("/api/phone-push/phones").then((r) => setPhones(listOf<PhoneApp>(r?.phones)), () => setPhones(null));
     load();
     const t = window.setInterval(() => !document.hidden && load(), 5000);
     return () => window.clearInterval(t);

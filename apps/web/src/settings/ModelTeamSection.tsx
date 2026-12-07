@@ -1,3 +1,4 @@
+import { listOf } from "../safe-answer";
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
@@ -37,8 +38,9 @@ export function ModelTeamSection() {
       setDistill(r.distill === true);
       setDistillModel(r.distillModel ?? "");
     }, () => undefined);
-    void api<{ models: Model[] }>("/api/models").then((r) => setModels(r.models.filter((m) => (m.category ?? "chat") === "chat")), () => undefined);
-    void api<Array<{ path: string; name: string; gguf?: boolean; source?: string }>>("/api/models/local").then((r) => {
+    void api<{ models?: unknown }>("/api/models").then((r) => setModels(listOf<Model>(r?.models).filter((m) => (m.category ?? "chat") === "chat")), () => undefined);
+    void api<unknown>("/api/models/local").then((raw) => {
+      const r = listOf<{ path: string; name: string; gguf?: boolean; source?: string }>(raw).filter((m) => typeof m.name === "string");
       const short = (m: { path: string; name: string }) => ({ path: m.path, name: m.name.split(/[\\/]/).pop()!.replace(/\.gguf$/i, "") });
       setFiles(r.filter((m) => m.gguf && m.source === "KesherAI" && /translat/i.test(m.name)).map(short));
       setGgufs(r.filter((m) => m.gguf).map(short));

@@ -21,6 +21,7 @@ import { BUSY_RUN_TEXT } from "../../../packages/shared/src/task-inbox.js";
 import { isSafeLink, type HubBoardItem, type HubExecutor, type HubIfOffline, type HubPresence } from "../../../packages/shared/src/hub-protocol.js";
 import { deviceIcon, getLocale, h, initLocale, L, setLocale, when, type Child } from "./dom.js";
 import { HubDevice, post, type PageTask } from "./device.js";
+import { cleanOwnerState, type OwnerState } from "./page-input.js";
 import { RUN_ALL_KEY } from "../../../packages/shared/src/run-undo.js";
 import { runAllButton, runWithUndo } from "./run-button.js";
 import { pathLine, relayLine } from "./direct.js";
@@ -37,26 +38,13 @@ import { waitingEntries, waitingSection, type WaitingView } from "./waiting.js";
 import { dismissPc, reviewPcs, type SeenVersions } from "./pc-updated.js";
 import { clearShown, notifySection, startPush, type PushView } from "./push.js";
 import { taskChatPanel } from "./task-chat.js";
-import { connectorSection, type ConnectionView } from "./connector.js";
+import { connectorSection } from "./connector.js";
 import { isGoing, shownState, sortedCards, type AgentCard } from "../../../packages/shared/src/hub-agents.js";
 import { PageDrive, type GisOauth2 } from "./drive.js";
 import { agentSnapshots, mergeTasks, parseAppToken, WORK_LIST_STATUS, workListView } from "./drive-view.js";
 import { WORK_LIST_STATUSES, type WorkListStatus } from "../../../packages/shared/src/work-list.js";
 import { CURTAINS_KEY, isOpen as curtainOpen, parseCurtains, serializeCurtains, toggled, type CurtainStore } from "../../../packages/shared/src/curtains.js";
 
-/** What the signed-in owner sees (`GET /api/state`). */
-interface OwnerState {
-  devices: Array<HubPresence & { fingerprint: string }>;
-  paused: boolean;
-  cloudOff: boolean;
-  cloudReady: boolean;
-  queued: number;
-  /** Live agent activity the hub keeps, and today's rows written against the free plan's daily limit. */
-  agents?: { kept: number; writtenToday: number; freeWrites: number };
-  /** Claude connections approved for the hub's MCP endpoint ("Connected apps"); missing on an older hub. */
-  connections?: ConnectionView[];
-  audit: Array<{ ts: number; action: string; deviceId?: string }>;
-}
 
 type Tab = "dash" | "agents" | "devices" | "tasks" | "new" | "quotas" | "pair" | "settings";
 const TABS: Tab[] = ["dash", "agents", "devices", "tasks", "pair", "settings"];
@@ -165,7 +153,7 @@ async function loadOwner(): Promise<void> {
   // How the hub answered, for the backup-path line (direct.ts): no answer, a 5xx or its storage limit.
   hubProbe = !r ? {} : r.status >= 500 ? { status: r.status, error: String(((await r.clone().json().catch(() => ({}))) as { error?: unknown }).error ?? "") } : { status: r.status };
   if (r?.status === 200) {
-    app.owner = (await r.json()) as OwnerState;
+    app.owner = cleanOwnerState(await r.json().catch(() => ({})));
     app.signedIn = true;
   } else if (r?.status === 401) {
     app.owner = undefined;

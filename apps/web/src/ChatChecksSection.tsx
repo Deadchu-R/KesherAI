@@ -1,3 +1,4 @@
+import { withLists } from "./safe-answer";
 import { useEffect, useState } from "react";
 import { api, isRemote } from "./api";
 import { getLocale, he$ } from "./i18n";
@@ -54,7 +55,7 @@ export function ChatChecksSection() {
   const [info, setInfo] = useState<ChecksInfo | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const load = () => void api<ChecksInfo>("/api/chat-checks").then(setInfo, () => setInfo(null));
+  const load = () => void api<unknown>("/api/chat-checks").then((r) => setInfo(withLists<ChecksInfo>(r, ["runs"]) ?? null), () => setInfo(null));
   useEffect(load, []);
   // While a run goes, follow it every 3 s.
   const going = !!info?.running;

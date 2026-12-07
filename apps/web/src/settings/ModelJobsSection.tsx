@@ -6,6 +6,7 @@
  * missing" asks once with the total size and the free disk. Each tap posts the job's existing setup route, so it
  * works the same from the phone (through the hub). Server side: routes/model-jobs.ts, picking in core model-jobs.ts.
  */
+import { listOf, withLists } from "../safe-answer";
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
@@ -55,7 +56,11 @@ export function ModelJobsSection() {
   const [busy, setBusy] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const done = useDownloads().filter((j) => j.status === "done").length;
-  const load = () => void api<Jobs>(`/api/models/jobs?lang=${getLocale()}`).then(setD, () => undefined);
+  // The lists made real (safe-answer.ts): an older PC or a cut answer leaves the section empty, never crashed.
+  const load = () => void api<unknown>(`/api/models/jobs?lang=${getLocale()}`).then((r) => {
+    const j = withLists<Jobs>(r, ["jobs"]);
+    if (j) setD({ ...j, plan: { ids: listOf<JobId>(j.plan?.ids), totalGb: typeof j.plan?.totalGb === "number" ? j.plan.totalGb : 0 } });
+  }, () => undefined);
   useEffect(load, [done]);
   const anyBusy = !!d?.jobs.some((j) => j.state === "busy");
   useEffect(() => {

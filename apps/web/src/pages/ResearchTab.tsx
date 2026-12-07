@@ -22,7 +22,7 @@ import { getLocale } from "../i18n";
 import { toast } from "../library";
 import { openInBrowser } from "../open-in-browser";
 import { refreshResearchWaiting } from "../research-waiting";
-import { MadeTasks, type MadeTask } from "./ResearchLibraryPage";
+import { MadeTasks } from "./ResearchLibraryPage";
 import { DesignPromptCard } from "./GeminiDesigns";
 import { CopyNextForGemini } from "./CopyNextForGemini";
 import { ResearchAgents } from "./ResearchAgents";
@@ -33,13 +33,11 @@ import { INBOX_REF, shownResearchTitle } from "../research-title";
 import { modeChip } from "../research-deep-toggle";
 import { ResearchMoveButton, ResearchMoveUndo } from "./ResearchMove";
 import { keepIfSame, startPolling } from "../poll";
+import { safeReaderSettings, safeResearchChats, safeResearchPrompts, type ChatItem, type PromptItem, type PromptStatus, type ReaderSettingsLite } from "../research-safe";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
-type PromptStatus = "not-sent" | "sent" | "scheduled" | "done";
-interface PromptItem { id: number; kind: "research" | "plan"; title: string; topic: string; ref?: string; at: number; prompt: string; status: PromptStatus; file?: string; tasks?: MadeTask[]; needsRoee?: string[]; deep?: boolean; deepSubmit?: string }
-interface ReaderSettingsLite { notifyOn: boolean; megaChatIds: string[]; megaTail: number }
-interface ChatItem { id: string; title: string; reqId?: number; at: number; scheduled?: boolean; file?: string; mark?: "deleted" | "keep"; status: PromptStatus; hint?: "saved-old" | "duplicate" | "schedule-done-elsewhere" }
+// The answers' shapes and their safe readers: research-safe.ts (every /api/gemini-reader answer goes through one).
 
 const STATUS: Record<PromptStatus, [string, string]> = { "not-sent": ["לא נשלח", "Not sent"], sent: ["נשלח", "Sent"], scheduled: ["מתוזמן", "Scheduled"], done: ["הושלם", "Done"] };
 const HINT: Record<NonNullable<ChatItem["hint"]>, [string, string]> = {
@@ -89,7 +87,7 @@ function DesignSection({ filter }: { filter: "all" | "not-sent" | "sent" | "done
   const [props, setProps] = useState<Array<{ id: string; title: string; state: string }>>([]);
   useEffect(() => {
     const load = () => {
-      void api<{ designs?: Array<{ id: string; title: string; prompt: string }> }>("/api/gemini-reader/agents").then((r) => setQ(r.designs ?? []), () => undefined);
+      void api<{ designs?: Array<{ id: string; title: string; prompt: string }> }>("/api/gemini-reader/agents").then((r) => setQ(Array.isArray(r?.designs) ? r.designs.filter((d) => d && typeof d.id === "string").map((d) => ({ id: d.id, title: typeof d.title === "string" ? d.title : d.id, prompt: typeof d.prompt === "string" ? d.prompt : "" })) : []), () => undefined);
       void api<{ items: Array<{ id: string; title: string; state: string }> }>("/api/design-proposals?fields=summary").then((r) => setProps((old) => keepIfSame(old, Array.isArray(r?.items) ? r.items.filter((p) => p && typeof p.id === "string") : [])), () => undefined);
     };
     load();
@@ -215,9 +213,9 @@ function BatchBar({ ids, done }: { ids: number[]; done: () => void }) {
 function ResearchSettings({ chats }: { chats: ChatItem[] }) {
   const [s, setS] = useState<ReaderSettingsLite | null>(null);
   useEffect(() => {
-    void api<{ settings: ReaderSettingsLite }>("/api/gemini-reader").then((v) => setS(v.settings), () => undefined);
+    void api<{ settings?: unknown }>("/api/gemini-reader").then((v) => setS(safeReaderSettings(v?.settings) ?? null), () => undefined);
   }, []);
-  const put = (patch: Partial<ReaderSettingsLite>) => void api<{ settings: ReaderSettingsLite }>("/api/gemini-reader", { method: "PUT", body: patch }).then((v) => setS(v.settings), (e) => toast((e as Error).message));
+  const put = (patch: Partial<ReaderSettingsLite>) => void api<{ settings?: unknown }>("/api/gemini-reader", { method: "PUT", body: patch }).then((v) => setS((old) => safeReaderSettings(v?.settings) ?? old), (e) => toast((e as Error).message));
   const fromHere = (id: string) => void api(`/api/gemini-reader/standing/${encodeURIComponent(id)}/from-here`, { method: "POST", body: {} }).then(() => toast(L("מהקריאה הבאה — רק מה שנוסף מעכשיו", "From the next read on: only what is added from now")), (e) => toast((e as Error).message));
   if (!s) return null;
   const standing = new Set(s.megaChatIds);
@@ -265,8 +263,8 @@ export function ResearchTab({ mode = "regular" }: { mode?: "regular" | "deep" })
   const [picked, setPicked] = useState<number[]>([]);
   const load = () => {
     refreshResearchWaiting();
-    void api<{ prompts: PromptItem[]; next?: number }>("/api/gemini-reader/prompts").then((r) => { setPrompts(r); setLoadFailed(false); }, () => setLoadFailed(true));
-    void api<{ chats: ChatItem[] }>("/api/gemini-reader/chats").then((r) => setChats(r.chats), () => undefined);
+    void api<unknown>("/api/gemini-reader/prompts").then((r) => { setPrompts(safeResearchPrompts(r)); setLoadFailed(false); }, () => setLoadFailed(true));
+    void api<{ chats?: unknown }>("/api/gemini-reader/chats").then((r) => setChats(safeResearchChats(r?.chats)), () => undefined);
   };
   useEffect(() => {
     load();

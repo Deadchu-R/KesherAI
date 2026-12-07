@@ -1,3 +1,4 @@
+import { withLists } from "./safe-answer";
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
@@ -6,6 +7,8 @@ const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 interface Phone { id: string; brand: string; name: string; soc: string; gpu: string; android: number; screen: { w: number; h: number; hz: number }; tier: "high" | "mid" | "low"; detected?: boolean }
 interface View { catalog: Phone[]; custom: Phone[]; targets: string[]; brief?: string }
+/** An answer of /api/phones*, with its lists made real (safe-answer.ts); null when it is not one. */
+const phonesView = (r: unknown): View | null => withLists<View>(r, ["catalog", "custom", "targets"]) ?? null;
 
 const TIER: Record<Phone["tier"], [string, string]> = { high: ["חזק", "flagship"], mid: ["בינוני", "mid-range"], low: ["חלש", "budget"] };
 
@@ -19,17 +22,17 @@ export function PhoneTargetsSection() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   useEffect(() => {
-    void api<View>("/api/phones").then(setV, () => undefined);
+    void api<unknown>("/api/phones").then((r) => setV(phonesView(r)), () => undefined);
   }, []);
   if (!v) return null;
-  const save = (targets: string[]) => void api<View>("/api/phones/targets", { method: "PUT", body: { targets } }).then(setV, (e: Error) => setMsg(e.message));
+  const save = (targets: string[]) => void api<unknown>("/api/phones/targets", { method: "PUT", body: { targets } }).then((r) => setV(phonesView(r)), (e: Error) => setMsg(e.message));
   const toggle = (id: string, on: boolean) => save(on ? [...v.targets, id] : v.targets.filter((t) => t !== id));
   const detect = () => {
     setBusy(true);
     setMsg("");
     void api<View & { detected: Phone }>("/api/phones/detect", { method: "POST" })
       .then((r) => {
-        setV(r);
+        setV(phonesView(r));
         setMsg(L(`נוסף: ${r.detected.name}`, `Added: ${r.detected.name}`));
       }, (e: Error) => setMsg(e.message))
       .finally(() => setBusy(false));
@@ -41,7 +44,7 @@ export function PhoneTargetsSection() {
       <span dir="auto">
         {p.name} <span className="muted small">· {p.gpu} · {p.screen.w}×{p.screen.h} {p.screen.hz}Hz · Android {p.android} · {L(...TIER[p.tier])}{p.detected ? ` · ${L("נקרא מהטלפון", "read from the phone")}` : ""}</span>
       </span>
-      {p.detected && <button type="button" className="icon-btn" aria-label={L("הסר", "Remove")} onClick={() => void api<View>(`/api/phones/custom/${encodeURIComponent(p.id)}`, { method: "DELETE" }).then(setV)}>✕</button>}
+      {p.detected && <button type="button" className="icon-btn" aria-label={L("הסר", "Remove")} onClick={() => void api<View>(`/api/phones/custom/${encodeURIComponent(p.id)}`, { method: "DELETE" }).then((r) => setV(phonesView(r)), () => undefined)}>✕</button>}
     </label>
   );
   return (
