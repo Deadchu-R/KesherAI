@@ -9,6 +9,7 @@ import type { KesherServices } from "../services.js";
 import { Tailscale } from "../tailscale.js";
 import { isLocalRequest } from "../auth.js";
 import { currentBusy } from "../busy.js";
+import { runRepair } from "../repair.js";
 import { heavyGate } from "../heavy-gate.js";
 import { ALREADY_ANSWERED } from "../ask-note.js";
 import { ignoreQuickBody } from "./quick-body.js";
@@ -143,6 +144,14 @@ export async function systemRoutes(app: FastifyInstance, s: KesherServices): Pro
     const ok = await screensOff();
     return ok ? { ok: true } : reply.code(501).send({ error: "Turning the screens off is not supported here." });
   });
+
+  /**
+   * One-click Repair: clears stale lockfiles (git's `index.lock` / `HEAD.lock`, Unity's
+   * `Temp/UnityLockfile`, orphaned SQLite sidecars), validates every SQLite file in the data
+   * folder and reports the runtime folders' diagnostics — the Health page's "🔧 תקן" button.
+   * Body is empty; the whole {@link RepairReport} comes back.
+   */
+  app.post("/api/repair", async () => runRepair({ paths: s.paths }));
 
   app.get("/api/categories", async () => [...BUILT_IN_CATEGORIES, ...s.plugins.categories]);
 

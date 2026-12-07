@@ -268,6 +268,7 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
             <p className="muted small">{L(`פועל ${r.uptimeHours} שעות מאז ההפעלה האחרונה`, `Up ${r.uptimeHours} hours since the last restart`)}{r.restartPending ? L(" · עדכון מחכה להפעלה מחדש", " · an update waits for a restart") : ""}</p>
           </section>
           <EngineDiagnosticsCard />
+          <RepairCard />
           {r.kesher.length > 0 && (
             <section className="card stack">
               <h2>{L("התיקיות של KesherAI", "KesherAI's folders")}</h2>
@@ -292,6 +293,79 @@ export function HealthPage({ focus }: { focus?: "disk" } = {}) {
         </>
       )}
     </div>
+  );
+}
+
+/** What one Repair run reports — the shape of `RepairReport` in packages/core/src/repair.ts. */
+type RepairReport = {
+  at: number;
+  locks: { path: string; cleared: boolean; failed: boolean; note: { he: string; en: string } }[];
+  db: { file: string; ok: boolean; detail: string; checkpointed: boolean }[];
+  paths: { path: string; ok: boolean; note: { he: string; en: string } }[];
+  ok: boolean;
+  summary: { he: string; en: string };
+};
+
+/** One-click Repair (POST /api/repair): clears stale lockfiles, validates the local SQLite
+ * files and reports the runtime folders' diagnostics. */
+function RepairCard() {
+  const [report, setReport] = useState<RepairReport | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const run = () => {
+    setBusy(true);
+    setError(null);
+    void api<RepairReport>("/api/repair", { method: "POST" })
+      .then(
+        (r) => setReport(r),
+        (e: unknown) => setError(e instanceof Error ? e.message : String(e)),
+      )
+      .finally(() => setBusy(false));
+  };
+  const he = getLocale() === "he";
+  const r = report;
+  return (
+    <section className="card stack">
+      <h2>{L("🔧 תיקון", "🔧 Repair")}</h2>
+      <p className="muted small">{L("מנקה קבצי נעילה ישנים, מוודא שמסדי הנתונים המקומיים תקינים ובודק שתיקיות ההרצה קיימות ונגישות.", "Clears stale lockfiles, validates the local databases and checks that the runtime folders are present and readable.")}</p>
+      <button type="button" disabled={busy} onClick={run}>{busy ? L("מתקן…", "Repairing…") : L("🔧 תקן עכשיו", "🔧 Repair now")}</button>
+      {error && <p className="muted small">{error}</p>}
+      {r && (
+        <>
+          <p>{he ? r.summary.he : r.summary.en}</p>
+          {r.locks.length > 0 && (
+            <ul className="small">
+              {r.locks.map((l) => (
+                <li key={l.path}>
+                  <span dir="ltr">{`${l.cleared ? "✓ " : l.failed ? "✗ " : ""}${l.path}`}</span>
+                  {` — ${he ? l.note.he : l.note.en}`}
+                </li>
+              ))}
+            </ul>
+          )}
+          {r.db.length > 0 && (
+            <ul className="small">
+              {r.db.map((d) => (
+                <li key={d.file}>
+                  <span dir="ltr">{`${d.ok ? "✓ " : "✗ "}${d.file}`}</span>
+                  {` — ${d.detail}${d.checkpointed ? (he ? " (קובץ ה-WAL אוחד במסד)" : " (write-ahead log folded in)") : ""}`}
+                </li>
+              ))}
+            </ul>
+          )}
+          {r.paths.some((p) => !p.ok) && (
+            <ul className="small">
+              {r.paths.filter((p) => !p.ok).map((p) => (
+                <li key={p.path}>
+                  <span dir="ltr">{p.path}</span>
+                  {` — ${he ? p.note.he : p.note.en}`}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </section>
   );
 }
 
