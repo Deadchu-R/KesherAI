@@ -5,8 +5,14 @@
  * the newest board of each category marked, and a redesign's old board beside the new one.
  * The page is static: canvas.css and canvas.js (with canvas-math.js) next to it, no external fonts, scripts or images,
  * and a Content-Security-Policy that only allows the site's own files.
+ *
+ * index.html itself is only the frame (bar, tabs, one empty canvas per category, toolbar): the boards are in a small
+ * index, boards-index.json ({@link canvasIndex}), that canvas.js fetches once (and keeps for the next visit), and a
+ * board's DOM is built only while it is near the screen (2026-12-07: with ~582 boards in the page it barely opened).
  */
+import { createHash } from "node:crypto";
 import type { SiteBoard, SiteGroup } from "./publish-site.js";
+import { unitLayout } from "./site/canvas-math.js";
 
 const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
@@ -30,43 +36,124 @@ export function formatDate(iso: string | undefined): string {
  */
 const versioned = (file: string, sha?: string): string => (sha ? `${file}?v=${sha.slice(0, 12)}` : file);
 
+/** The boards index file next to index.html (fetched by canvas.js when the page opens). */
+export const CANVAS_INDEX_FILE = "boards-index.json";
+
+/** One artboard in the canvas index: desktop or phone, its picture, the small WebP, the picture's pixel size. */
+export interface CanvasArt {
+  vp: "desktop" | "phone";
+  /** The full PNG (hash-versioned URL, relative to the site). */
+  src: string;
+  /** The small WebP shown while the board is drawn small, when one was made. */
+  th?: string;
+  w?: number;
+  h?: number;
+}
+/** One board in the canvas index: what canvas.js needs to place it and build its DOM when it comes near the screen. */
+export interface CanvasBoard {
+  id: string;
+  /** Hebrew title, English title, screen route. */
+  t: string;
+  te: string;
+  r: string;
+  /** When it last changed: ISO time and the Israel-time text shown in the label. */
+  iso?: string;
+  d?: string;
+  /** 1 for the category's newest board. */
+  n?: 1;
+  /** 1 when it changed within a day of the category's newest (the "only newest" filter). */
+  f?: 1;
+  /** Lower-case search text (ids, titles, route, and the old board's titles for a redesign). */
+  s: string;
+  /** Content hash: changes whenever its pictures or texts change. */
+  k: string;
+  /** The box size on the canvas in world pixels (unitLayout in canvas-math.js). */
+  w: number;
+  h: number;
+  a: CanvasArt[];
+  /** For a redesign: the old board shown beside it ("before"). */
+  old?: { id: string; a: CanvasArt[] };
+}
+/** One category in the canvas index. */
+export interface CanvasCategory {
+  slug: string;
+  group: string;
+  pdf?: string;
+  boards: CanvasBoard[];
+}
+/** The canvas index (boards-index.json). */
+export interface CanvasIndex {
+  v: 1;
+  /** The newest board of the whole site. */
+  newest?: { slug: string; id: string };
+  cats: CanvasCategory[];
+}
+
+/** A board's pictures for the index. */
+function arts(b: SiteBoard): CanvasArt[] {
+  return b.images.map((i) => ({
+    vp: i.viewport,
+    src: versioned(i.file, i.sha256),
+    ...(i.thumb ? { th: versioned(i.thumb, i.sha256) } : {}),
+    ...(i.width && i.height ? { w: i.width, h: i.height } : {}),
+  }));
+}
+
 /**
- * The artboards of one board: desktop then phone, each a link to its picture. The canvas loads the small WebP
- * (`data-thumb`) while the board is drawn small and the full PNG (`data-src`) only once it is drawn larger.
+ * The canvas index: every shown board with its texts, pictures and box size, per category. A board replaced by a
+ * redesign is not listed on its own; it rides along as its new board's `old`.
+ * @param groups The categories (from collectGroups).
+ * @returns The index (written as boards-index.json).
  */
-function artboards(b: SiteBoard): string {
-  return `<div class="abs">${b.images.map((i) => {
-    const size = i.width && i.height ? ` width="${i.width}" height="${i.height}"` : "";
-    const thumb = i.thumb ? ` data-thumb="${esc(versioned(i.thumb, i.sha256))}"` : "";
-    return `<a class="ab ${i.viewport}" href="${esc(versioned(i.file, i.sha256))}" draggable="false"><img data-src="${esc(versioned(i.file, i.sha256))}"${thumb} alt="${esc(`${b.titleEn} · ${i.viewport}`)}"${size} draggable="false"></a>`;
-  }).join("")}</div>`;
-}
-
-/** The small label above a board (scales against the zoom so it stays readable). */
-function label(b: SiteBoard, date: string): string {
-  const badge = b.newest ? `<span class="badge">החדש ביותר · Newest</span>` : "";
-  return `<div class="lbl"><div class="t1">${badge}<span dir="auto">${esc(b.title)}</span></div><div class="t2" dir="ltr">${esc(b.titleEn)}</div><div class="t3"><code dir="ltr">${esc(b.route)}</code>${date ? ` · <time dir="ltr" datetime="${esc(b.date!)}">${esc(date)}</time>` : ""}${b.replaces ? " · עיצוב מחודש · Redesign" : ""}</div></div>`;
-}
-
-/** One board on the canvas: its label and artboards, or for a redesign the old board ("before") beside the new one. */
-function unit(b: SiteBoard, byId: Map<string, SiteBoard>, fresh: boolean): string {
-  const old = b.replaces ? byId.get(b.replaces) : undefined;
-  const search = [b.id, b.title, b.titleEn, b.route, old?.title ?? "", old?.titleEn ?? ""].join(" ").toLowerCase();
-  const body = old
-    ? `<div class="pair"><div class="ver old"><div class="vcap">לפני · Before</div>${artboards(old)}</div><div class="ver new"><div class="vcap">אחרי · After</div>${artboards(b)}</div></div>`
-    : artboards(b);
-  return `<article class="unit${b.newest ? " newest" : ""}${old ? " redesign" : ""}" id="b-${esc(b.id)}" data-s="${esc(search)}"${fresh ? ` data-fresh="1"` : ""}>${label(b, formatDate(b.date))}${body}</article>`;
+export function canvasIndex(groups: SiteGroup[]): CanvasIndex {
+  const byId = new Map(groups.flatMap((g) => g.boards.map((b) => [b.id, b] as const)));
+  let top: { slug: string; id: string; date: string } | undefined;
+  const cats = groups.map((g): CanvasCategory => {
+    const shown = g.boards.filter((b) => !b.replacedBy);
+    const newest = shown.find((b) => b.newest);
+    if (newest && (!top || (newest.date ?? "") > top.date)) top = { slug: g.slug, id: newest.id, date: newest.date ?? "" };
+    const cut = newest?.date ? Date.parse(newest.date) - FRESH_MS : Infinity;
+    const boards = shown.map((b): CanvasBoard => {
+      const old = b.replaces ? byId.get(b.replaces) : undefined;
+      const a = arts(b);
+      const oldA = old ? arts(old) : undefined;
+      const box = unitLayout(oldA ? { a, old: { a: oldA } } : { a });
+      const fresh = b.newest === true || (!!b.date && Date.parse(b.date) >= cut);
+      const s = [b.id, b.title, b.titleEn, b.route, old?.title ?? "", old?.titleEn ?? ""].join(" ").toLowerCase();
+      const k = createHash("sha256").update(JSON.stringify([b.title, b.titleEn, b.route, b.date, a, old?.id, oldA])).digest("hex").slice(0, 12);
+      const d = formatDate(b.date);
+      return {
+        id: b.id, t: b.title, te: b.titleEn, r: b.route,
+        ...(d ? { iso: b.date!, d } : {}),
+        ...(b.newest ? { n: 1 as const } : {}),
+        ...(fresh ? { f: 1 as const } : {}),
+        s, k, w: box.w, h: box.h, a,
+        ...(old && oldA ? { old: { id: old.id, a: oldA } } : {}),
+      };
+    });
+    return { slug: g.slug, group: g.group, ...(g.pdf ? { pdf: g.pdf } : {}), boards };
+  });
+  return { v: 1, ...(top ? { newest: { slug: top.slug, id: top.id } } : {}), cats };
 }
 
 /**
- * index.html: the design document. Boards replaced by a redesign are shown only beside their new board.
+ * The canvas index as the file's text (one line: it is read by the canvas, not by people; boards.json is the readable one).
+ * @param groups The categories.
+ */
+export function canvasIndexJson(groups: SiteGroup[]): string {
+  return JSON.stringify(canvasIndex(groups));
+}
+
+/**
+ * index.html: the frame of the design document. The boards come from boards-index.json (see {@link canvasIndex}).
  * @param groups The categories (from collectGroups).
  * @param assetV A hash of canvas.css / canvas.js, added to their links (`?v=`) so a new version is never read from cache.
+ * @param indexV A hash of boards-index.json, added to its URL, so a new publish is fetched and an unchanged one is kept.
  * @returns The page.
  */
-export function renderIndexHtml(groups: SiteGroup[], assetV?: string): string {
+export function renderIndexHtml(groups: SiteGroup[], assetV?: string, indexV?: string): string {
   const av = assetV ? `?v=${esc(assetV)}` : "";
-  const byId = new Map(groups.flatMap((g) => g.boards.map((b) => [b.id, b] as const)));
+  const indexUrl = `${CANVAS_INDEX_FILE}${indexV ? `?v=${esc(indexV)}` : ""}`;
   let top: { g: SiteGroup; b: SiteBoard } | undefined;
   let total = 0;
   const worlds = groups.map((g) => {
@@ -74,9 +161,7 @@ export function renderIndexHtml(groups: SiteGroup[], assetV?: string): string {
     total += shown.length;
     const newest = shown.find((b) => b.newest);
     if (newest && (!top || (newest.date ?? "") > (top.b.date ?? ""))) top = { g, b: newest };
-    const cut = newest?.date ? Date.parse(newest.date) - FRESH_MS : Infinity;
-    const units = shown.map((b) => unit(b, byId, b.newest === true || (!!b.date && Date.parse(b.date) >= cut))).join("");
-    return `<section class="world" id="c-${esc(g.slug)}" data-cat="${esc(g.slug)}" aria-label="${esc(g.group)}"${g.pdf ? ` data-pdf="${esc(g.pdf)}"` : ""}><h2 class="wtitle" dir="auto">${esc(g.group)}</h2><div class="flow">${units}</div></section>`;
+    return `<section class="world" id="c-${esc(g.slug)}" data-cat="${esc(g.slug)}" aria-label="${esc(g.group)}" hidden${g.pdf ? ` data-pdf="${esc(g.pdf)}"` : ""}><h2 class="wtitle" dir="auto">${esc(g.group)}</h2><div class="flow"></div></section>`;
   }).join("\n");
   const tabs = groups.map((g) => `<a class="tab" href="#c-${esc(g.slug)}" data-cat="${esc(g.slug)}"><span dir="auto">${esc(g.group)}</span> <span class="n">${g.boards.filter((b) => !b.replacedBy).length}</span></a>`).join("");
   const newestLink = top ? `<a class="top-new" href="#b-${esc(top.b.id)}"><span class="badge">החדש ביותר · Newest</span> <span dir="auto">${esc(top.b.title)}</span> <span class="muted">${esc(top.g.group)}${top.b.date ? ` · ${esc(formatDate(top.b.date))}` : ""}</span></a>` : "";
@@ -86,10 +171,11 @@ export function renderIndexHtml(groups: SiteGroup[], assetV?: string): string {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>KesherAI · מסמך העיצוב · Design document</title>
 <link rel="stylesheet" href="canvas.css${av}">
+<link rel="preload" href="${indexUrl}" as="fetch" crossorigin="anonymous">
 <script type="module" src="canvas.js${av}"></script>
 </head>
 <body>
@@ -99,9 +185,10 @@ ${newestLink}
 <div class="find"><input id="q" type="search" placeholder="חיפוש · Search" aria-label="חיפוש לוחות · Search boards" autocomplete="off"><label class="chk"><input id="only-new" type="checkbox"> רק החדשים · Only newest</label></div>
 </header>
 <nav class="tabs" aria-label="קטגוריות · Categories">${tabs}</nav>
-<main class="stage" id="stage" tabindex="0" aria-label="קנבס העיצוב: גלגלת או צביטה להגדלה, גרירה להזזה · Design canvas: wheel or pinch to zoom, drag to pan">
+<main class="stage" id="stage" tabindex="0" data-index="${indexUrl}" aria-label="קנבס העיצוב: גלגלת או צביטה להגדלה, גרירה להזזה · Design canvas: wheel or pinch to zoom, drag to pan">
 ${worlds}
-<p class="empty" hidden>אין לוחות שמתאימים · No boards match</p>
+<p class="empty" data-none="אין לוחות שמתאימים · No boards match" data-fail="לא ניתן לטעון את הלוחות · Could not load the boards">טוען… · Loading…</p>
+<noscript><p class="empty">הקנבס צריך JavaScript · The canvas needs JavaScript: <a href="index.md">index.md</a></p></noscript>
 <div class="tools" role="toolbar" aria-label="תצוגה · View">${btn("out", "−", "הקטנה · Zoom out (−)")}<output id="pct" aria-live="polite">100%</output>${btn("in", "+", "הגדלה · Zoom in (+)")}${btn("fit", "⤢", "הכל במסך · Fit all (0)")}${btn("one", "1:1", "100% (1)")}<button type="button" data-act="lb" aria-pressed="true" title="לחיצה פותחת תמונה · Click opens the picture" aria-label="לחיצה פותחת תמונה · Click opens the picture">⧉</button><a id="pdf" class="pdf" href="#" hidden>PDF</a></div>
 </main>
 <dialog id="lb" aria-label="תמונה · Picture"><button type="button" class="x" aria-label="סגירה · Close">✕</button><img alt=""></dialog>

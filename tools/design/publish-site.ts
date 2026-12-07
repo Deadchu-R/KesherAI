@@ -5,6 +5,7 @@
  * Reads tools/design/out/kesher/shots/*.png and tools/design/scenarios/*.json, writes into <siteDir>:
  *   img/<Board>.png, img/<Board>Phone.png   one picture per board and size (desktop, 390 px phone)
  *   index.html + canvas.css/js              the design document: a zoomable canvas per category (site-html.ts, site/)
+ *   boards-index.json                       the canvas's small boards index (index.html is only the frame)
  *   index.md, boards.json                   the same with absolute image URLs, easy for a model to read
  *   pdf/<category>.pdf                      one combined PDF per category (when `img2pdf` is installed)
  * Before anything is written, the scenarios and the generated text are scrubbed: an email, a Windows user path or a
@@ -19,7 +20,7 @@ import { createHash } from "node:crypto";
 import { copyFile, mkdir, open, readdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { renderIndexHtml } from "./site-html.js";
+import { CANVAS_INDEX_FILE, canvasIndexJson, renderIndexHtml } from "./site-html.js";
 import { buildThumbs, loadSiteSharp } from "./site-thumbs.js";
 
 /** The canvas page's own files (tools/design/site/), copied next to index.html. */
@@ -317,7 +318,7 @@ export async function buildSite(repo: string, siteDir: string, base: string, met
   const md = renderIndexMd(groups);
   const json = boardsJson(base, groups, meta, failed);
   const html = renderIndexHtml(groups);
-  problems.push(...scrub(md, "index.md"), ...scrub(json, "boards.json"), ...scrub(html, "index.html"));
+  problems.push(...scrub(md, "index.md"), ...scrub(json, "boards.json"), ...scrub(html, "index.html"), ...scrub(canvasIndexJson(groups), CANVAS_INDEX_FILE));
   if (problems.length) throw new Error(`Scrub failed, nothing published:\n${problems.join("\n")}`);
 
   await mkdir(join(siteDir, "img"), { recursive: true });
@@ -349,8 +350,12 @@ export async function buildSite(repo: string, siteDir: string, base: string, met
   }
   // The page's own files are linked with a hash of their contents, so a new canvas.js is never served from an old cache.
   const assetV = createHash("sha256").update(Buffer.concat(await Promise.all(SITE_ASSETS.map((f) => readFile(join(import.meta.dirname, "site", f)))))).digest("hex").slice(0, 10);
-  // Rendered again with the thumbnails and asset version (the scrub above ran on the same text without them).
-  await writeFile(join(siteDir, "index.html"), renderIndexHtml(groups, assetV));
+  // The canvas's boards index, now with the thumbnails and PDFs; its hash goes into its URL in index.html. Both are
+  // rendered again with them and the asset version (the scrub above ran on the same text without them).
+  const index = canvasIndexJson(groups);
+  await writeFile(join(siteDir, CANVAS_INDEX_FILE), index);
+  const indexV = createHash("sha256").update(index).digest("hex").slice(0, 10);
+  await writeFile(join(siteDir, "index.html"), renderIndexHtml(groups, assetV, indexV));
   // canvas.js imports canvas-math.js with the same version, so the two always come from the same publish.
   for (const f of SITE_ASSETS) {
     const text = await readFile(join(import.meta.dirname, "site", f), "utf8");

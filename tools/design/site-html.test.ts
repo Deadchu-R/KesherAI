@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { collectGroups, scrub, versionImports } from "./publish-site.js";
 import { buildThumbs, thumbPath, type SharpSiteLike } from "./site-thumbs.js";
-import { formatDate, renderIndexHtml } from "./site-html.js";
+import { canvasIndex, canvasIndexJson, formatDate, renderIndexHtml } from "./site-html.js";
+import { unitLayout } from "./site/canvas-math.js";
 
 /** Two categories: one with three boards (two of them a redesign pair), one with two. */
 function sample(): ReturnType<typeof collectGroups> {
@@ -21,39 +22,61 @@ function sample(): ReturnType<typeof collectGroups> {
   );
 }
 
-test("the canvas has one world per category, every shown board once, and the old board only beside its new one", () => {
+test("index.html is only the frame: one empty world and tab per category, no board markup", () => {
   const html = renderIndexHtml(sample());
   assert.equal((html.match(/<section class="world"/g) ?? []).length, 2);
   assert.equal((html.match(/<a class="tab"/g) ?? []).length, 2);
-  assert.equal((html.match(/<article class="unit/g) ?? []).length, 4); // A, New (with Old), X, Y
-  assert.doesNotMatch(html, /id="b-Old"/);
-  assert.match(html, /<article class="unit newest redesign" id="b-New"[^>]*><div class="lbl">.*<div class="pair"><div class="ver old">.*img\/Old\.png.*<div class="ver new">.*img\/New\.png/);
-  // Each artboard: desktop then phone, picture loaded by the canvas (data-src), a link to the picture.
-  assert.match(html, /<a class="ab desktop" href="img\/A\.png"[^>]*><img data-src="img\/A\.png"/);
-  assert.match(html, /<a class="ab phone" href="img\/APhone\.png"/);
-  assert.doesNotMatch(html, /<a class="ab desktop" href="img\/X\.png"/); // phone-only board
+  assert.doesNotMatch(html, /<article|class="ab |img\//);
+  assert.match(html, /<div class="flow"><\/div><\/section>/);
+  assert.match(html, /data-index="boards-index\.json"/);
   // Tab counts leave out the old board.
   assert.match(html, /data-cat="agents"><span dir="auto">סוכנים · Agents<\/span> <span class="n">2<\/span>/);
+  assert.match(html, /<a class="top-new" href="#b-New">/);
 });
 
-test("newest marks: one per category, the newest of all on top, and the 24 h filter set", () => {
-  const html = renderIndexHtml(sample());
-  assert.equal((html.match(/class="unit newest/g) ?? []).length, 2);
-  assert.match(html, /<a class="top-new" href="#b-New">/);
-  assert.match(html, /id="b-X" data-s="[^"]*" data-fresh="1"/);
-  assert.doesNotMatch(html, /id="b-Y" data-s="[^"]*" data-fresh/); // 12 days older than X
-  assert.match(html, /<time dir="ltr" datetime="2026-12-06T19:40:00Z">06\.12\.2026 21:40<\/time>/);
+test("index.html stays small however many boards there are", () => {
+  const boards = Array.from({ length: 600 }, (_, i) => ({ id: `B${i}`, title: `לוח ${i}`, titleEn: `Board ${i}`, route: `#/b${i}` }));
+  const groups = collectGroups([{ file: "big.json", json: { group: "Big", boards } }], () => true, "https://x.test/design");
+  assert.ok(renderIndexHtml(groups).length < 6000);
+  assert.equal(canvasIndex(groups).cats[0]!.boards.length, 600);
+});
+
+test("the boards index: every shown board once, the old board only beside its new one, sizes from unitLayout", () => {
+  const idx = canvasIndex(sample());
+  assert.deepEqual(idx.cats.map((c) => [c.slug, c.boards.map((b) => b.id)]), [["agents", ["A", "New"]], ["chat", ["X", "Y"]]]);
+  const nw = idx.cats[0]!.boards[1]!;
+  assert.equal(nw.old?.id, "Old");
+  assert.deepEqual(nw.old?.a.map((a) => a.src), ["img/Old.png", "img/OldPhone.png"]);
+  assert.match(nw.s, /new look/);
+  assert.match(nw.s, /ישן/, "the old board's title finds the pair");
+  assert.deepEqual([nw.w, nw.h], [unitLayout(nw).w, unitLayout(nw).h]);
+  assert.deepEqual(idx.cats[1]!.boards[0]!.a.map((a) => a.vp), ["phone"]); // phone-only board
+  assert.equal(JSON.parse(canvasIndexJson(sample())).cats.length, 2);
+});
+
+test("the index carries the newest marks, the 24 h filter, dates and a content hash", () => {
+  const idx = canvasIndex(sample());
+  const all = idx.cats.flatMap((c) => c.boards);
+  assert.deepEqual(all.filter((b) => b.n).map((b) => b.id), ["New", "X"]);
+  assert.deepEqual(idx.newest, { slug: "agents", id: "New" });
+  assert.equal(all.find((b) => b.id === "X")!.f, 1);
+  assert.equal(all.find((b) => b.id === "Y")!.f, undefined); // 12 days older than X
+  assert.deepEqual([all[1]!.iso, all[1]!.d], ["2026-12-06T19:40:00Z", "06.12.2026 21:40"]);
+  const again = sample();
+  again[0]!.boards[0]!.title = "שונה";
+  assert.equal(canvasIndex(sample()).cats[0]!.boards[0]!.k, all[0]!.k, "same content, same hash");
+  assert.notEqual(canvasIndex(again).cats[0]!.boards[0]!.k, all[0]!.k);
 });
 
 test("text is escaped, and the page loads nothing from outside", () => {
   const html = renderIndexHtml(sample());
-  assert.match(html, /לוח &lt;א&gt;/);
-  assert.match(html, /Board &quot;A&quot;/);
+  assert.match(html, /<a class="top-new" href="#b-New"><span class="badge">[^<]*<\/span> <span dir="auto">חדש<\/span>/);
+  assert.doesNotMatch(renderIndexHtml(collectGroups([{ file: "e.json", json: { group: "<g>", boards: [{ id: "E", title: "<x>", route: "#/" }] } }], () => true, "https://x.test")), /<g>|<x>/);
   assert.doesNotMatch(html, /https?:\/\//);
   assert.doesNotMatch(html, /(?:src|href)="\/\//);
   assert.doesNotMatch(html, /@import|url\(/);
   assert.doesNotMatch(html, / style="/); // the CSP allows no inline styles
-  assert.match(html, /Content-Security-Policy" content="default-src 'self'/);
+  assert.match(html, /Content-Security-Policy" content="default-src 'self'[^"]*connect-src 'self'/);
   assert.match(html, /<html lang="he" dir="rtl">/);
   assert.deepEqual(scrub(html, "index.html"), []);
 });
@@ -62,7 +85,9 @@ test("the canvas files load nothing from outside", async () => {
   const { readFile } = await import("node:fs/promises");
   for (const f of ["canvas.css", "canvas.js", "canvas-math.js"]) {
     const text = await readFile(new URL(`./site/${f}`, import.meta.url), "utf8");
-    assert.doesNotMatch(text, /https?:\/\/|@import|url\(|fetch\(|XMLHttpRequest/, f);
+    assert.doesNotMatch(text, /https?:\/\/|@import|url\(|XMLHttpRequest|innerHTML|insertAdjacentHTML/, f);
+    // The one fetch is the boards index, from the page's own data-index and only on the same site.
+    assert.equal((text.match(/fetch\(/g) ?? []).length, f === "canvas.js" ? 1 : 0, f);
     assert.deepEqual(scrub(text, f), []);
   }
 });
@@ -73,15 +98,18 @@ test("formatDate shows Israel time and ignores bad dates", () => {
   assert.equal(formatDate("nope"), "");
 });
 
-test("pictures: hash-versioned URLs, the small WebP in data-thumb, and versioned page files", async () => {
+test("pictures: hash-versioned URLs, the small WebP, and versioned page files and index", async () => {
   const g = sample();
   const a = g[0]!.boards[0]!.images[0]!;
-  Object.assign(a, { sha256: "0123456789abcdef0123", thumb: thumbPath(a.file) });
-  const html = renderIndexHtml(g, "v1");
-  assert.match(html, /<a class="ab desktop" href="img\/A\.png\?v=0123456789ab"[^>]*><img data-src="img\/A\.png\?v=0123456789ab" data-thumb="thumb\/A\.webp\?v=0123456789ab"/);
-  assert.match(html, /<a class="ab phone" href="img\/APhone\.png"[^>]*><img data-src="img\/APhone\.png" alt/, "no hash or thumbnail: as before");
+  Object.assign(a, { sha256: "0123456789abcdef0123", thumb: thumbPath(a.file), width: 2560, height: 1600 });
+  const arts = canvasIndex(g).cats[0]!.boards[0]!.a;
+  assert.deepEqual(arts[0], { vp: "desktop", src: "img/A.png?v=0123456789ab", th: "thumb/A.webp?v=0123456789ab", w: 2560, h: 1600 });
+  assert.deepEqual(arts[1], { vp: "phone", src: "img/APhone.png" }, "no hash or thumbnail: as before");
+  const html = renderIndexHtml(g, "v1", "i9");
   assert.match(html, /href="canvas\.css\?v=v1"/);
   assert.match(html, /src="canvas\.js\?v=v1"/);
+  assert.match(html, /data-index="boards-index\.json\?v=i9"/);
+  assert.match(html, /<link rel="preload" href="boards-index\.json\?v=i9" as="fetch" crossorigin="anonymous">/);
   assert.equal(versionImports('import { a } from "./canvas-math.js";', "v1"), 'import { a } from "./canvas-math.js?v=v1";');
 });
 

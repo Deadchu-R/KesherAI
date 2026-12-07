@@ -72,20 +72,15 @@ html.js .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; wil
 .world.anim { transition: transform .22s ease-out; }
 @media (prefers-reduced-motion: reduce) { .world.anim { transition: none; } }
 
-/* World units are real pixels: a desktop artboard is 1280 wide, a phone artboard 390, as rendered. */
+/* World units are real pixels: a desktop artboard is 1280 wide, a phone artboard 390, as rendered. canvas.js places
+   every board and artboard from the boards index (canvas-math.js unitLayout / flowLayout), so nothing here wraps. */
 .wtitle { font-size: 64px; margin: 0 0 560px; font-weight: 700; color: var(--muted); }
-.flow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 520px 200px; }
-.unit { position: relative; }
-.unit[hidden] { display: none; }
-.abs { display: flex; align-items: flex-start; gap: 80px; }
-.ab { position: relative; display: block; flex: none; background: var(--panel); border-radius: 6px; box-shadow: 0 0 0 1px var(--border-strong), 0 12px 40px rgb(0 0 0 / .35); }
-.ab.desktop { width: 1280px; }
-.ab.phone { width: 390px; }
-.ab img { display: block; width: 100%; height: auto; min-height: 200px; border-radius: 6px; color: transparent; }
-.ab img[src] { min-height: 0; }
+.flow { position: relative; }
+.unit { position: absolute; }
+.ab { position: absolute; display: block; background: var(--panel); border-radius: 6px; box-shadow: 0 0 0 1px var(--border-strong), 0 12px 40px rgb(0 0 0 / .35); }
+.ab img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; border-radius: 6px; color: transparent; }
 .unit.newest .ab { box-shadow: 0 0 0 4px var(--accent), 0 12px 40px rgb(0 0 0 / .35); }
-.pair { display: flex; align-items: flex-start; gap: 240px; }
-.ver.old { opacity: .85; }
+.ab.old { opacity: .85; }
 
 /* Labels above artboards keep about the same screen size at any zoom (--inv = 1 / scale, set by canvas.js) and
    are clipped to their board's width, so no text runs outside its box. */
@@ -96,7 +91,7 @@ html.js .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; wil
 .lbl .t2, .lbl .t3 { color: var(--muted); font-size: .85em; }
 .lbl .badge { font-size: .85em; }
 .vcap { position: absolute; inset-inline-start: 0; bottom: 100%; font-size: clamp(10px, calc(10px * var(--inv, 1)), 70px); color: var(--muted); white-space: nowrap; pointer-events: none; }
-.ver { position: relative; }
+.ver { position: absolute; top: 0; pointer-events: none; }
 .vcap { bottom: calc(100% + 4px * var(--inv, 1)); inset-inline-end: 0; text-align: end; color: var(--accent); font-weight: 600; }
 .redesign .lbl { bottom: calc(100% + 30px * var(--inv, 1)); }
 

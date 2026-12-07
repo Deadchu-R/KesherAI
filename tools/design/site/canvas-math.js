@@ -183,3 +183,104 @@ export function stepScale(s, dir) {
 export function columnsFor(stageWidth) {
   return stageWidth < 700 ? 1 : stageWidth < 1600 ? 2 : 3;
 }
+
+// ---- Board layout (2026-12-07: index.html carried all ~582 boards' markup; the canvas now builds a board's DOM only
+// when it comes near the screen, so its place must be known without the DOM). Real world pixels, as rendered. ----
+
+/** Artboard widths: the 1280 px desktop picture and the 390 px phone picture. */
+export const AB_WIDTH = { desktop: 1280, phone: 390 };
+/** Gap between a board's desktop and phone artboards. */
+export const AB_GAP = 80;
+/** Gap between a redesign's old board and its new one. */
+export const PAIR_GAP = 240;
+/** Gaps between boards on the canvas: across, and between rows (room for the label above a board). */
+export const COL_GAP = 200;
+export const ROW_GAP = 520;
+/** One column's width: a plain board (desktop + gap + phone). */
+export const UNIT_WIDTH = AB_WIDTH.desktop + AB_GAP + AB_WIDTH.phone;
+/** An artboard's height when its picture size is unknown. */
+export const FALLBACK_HEIGHT = 200;
+
+/**
+ * Places items in a row from the right edge (the page is RTL: the first item sits at the right).
+ * @param {number[]} widths The items' widths.
+ * @param {number} gap The gap between items.
+ * @returns {{w:number, xs:number[]}} The row's width and each item's left edge.
+ */
+function rowRtl(widths, gap) {
+  const w = widths.reduce((n, x) => n + x, 0) + gap * Math.max(0, widths.length - 1);
+  let right = w;
+  const xs = widths.map((x) => { const at = right - x; right = at - gap; return at; });
+  return { w, xs };
+}
+
+/**
+ * Where a board's artboards sit inside its box: desktop then phone (from the right), and for a redesign the old board
+ * ("before") then the new one. The same function sizes the board in the published index (site-html.ts) and places it
+ * in the browser, so the two always agree.
+ * @param {{a: Array<{vp:string,w?:number,h?:number}>, old?: {a: Array<{vp:string,w?:number,h?:number}>}}} b The
+ *   board's pictures (`vp` desktop or phone, `w`/`h` the picture's pixel size) and its old board's.
+ * @returns {{w:number, h:number, vers: Array<{x:number,w:number,h:number,old:boolean}>, abs: Array<{x:number,y:number,w:number,h:number,old:boolean,i:number}>}}
+ *   The box size; one entry per version (old/new, empty for a plain board); one per artboard with `i` its index in
+ *   its own board's pictures.
+ */
+export function unitLayout(b) {
+  const sets = b.old ? [{ old: true, a: b.old.a }, { old: false, a: b.a }] : [{ old: false, a: b.a }];
+  const sized = sets.map((s) => {
+    const ws = s.a.map((p) => AB_WIDTH[p.vp === "phone" ? "phone" : "desktop"]);
+    const hs = s.a.map((p, i) => (p.w && p.h ? Math.round(ws[i] * p.h / p.w) : FALLBACK_HEIGHT));
+    const row = rowRtl(ws, AB_GAP);
+    return { ...s, ws, hs, row, h: Math.max(0, ...hs) };
+  });
+  const outer = rowRtl(sized.map((s) => s.row.w), PAIR_GAP);
+  const vers = [];
+  const abs = [];
+  sized.forEach((s, k) => {
+    const x0 = outer.xs[k];
+    if (b.old) vers.push({ x: x0, w: s.row.w, h: s.h, old: s.old });
+    s.ws.forEach((w, i) => abs.push({ x: x0 + s.row.xs[i], y: 0, w, h: s.hs[i], old: s.old, i }));
+  });
+  return { w: outer.w, h: Math.max(0, ...sized.map((s) => s.h)), vers, abs };
+}
+
+/**
+ * Places boards in rows like a wrapping RTL flex row: as many as fit the width (`cols` plain boards), each row as tall
+ * as its tallest board, the first board of a row at the right edge.
+ * @param {Array<{w:number,h:number}>} sizes The boards' sizes, in order.
+ * @param {number} cols Columns (from columnsFor).
+ * @returns {{w:number, h:number, pos: Array<{x:number,y:number}>}} The area's size and each board's top-left corner.
+ */
+export function flowLayout(sizes, cols) {
+  const w = Math.max(cols * UNIT_WIDTH + (cols - 1) * COL_GAP, ...sizes.map((s) => s.w));
+  const pos = [];
+  let y = 0, right = w, rowH = 0, inRow = 0;
+  for (const s of sizes) {
+    if (inRow && right - s.w < 0) { y += rowH + ROW_GAP; right = w; rowH = 0; inRow = 0; }
+    pos.push({ x: right - s.w, y });
+    right -= s.w + COL_GAP;
+    rowH = Math.max(rowH, s.h);
+    inRow++;
+  }
+  return { w, h: sizes.length ? y + rowH : 0, pos };
+}
+
+/**
+ * The part of the world on screen, grown by a margin of screen pixels on every side.
+ * @param {{x:number,y:number,s:number}} v The view.
+ * @param {{w:number,h:number}} stage The viewport size.
+ * @param {number} [margin] Screen pixels around the viewport that count as near.
+ * @returns {{x:number,y:number,w:number,h:number}} The world rectangle.
+ */
+export function worldView(v, stage, margin = 0) {
+  return { x: (-margin - v.x) / v.s, y: (-margin - v.y) / v.s, w: (stage.w + 2 * margin) / v.s, h: (stage.h + 2 * margin) / v.s };
+}
+
+/**
+ * Whether two rectangles overlap.
+ * @param {{x:number,y:number,w:number,h:number}} a One rectangle.
+ * @param {{x:number,y:number,w:number,h:number}} b The other.
+ * @returns {boolean} True when they overlap.
+ */
+export function overlaps(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}

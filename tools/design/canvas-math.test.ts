@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 // @ts-expect-error plain browser JS module (served as is), tested from here
-import { MAX_SCALE, MIN_SCALE, clampPan, clampScale, columnsFor, fitRect, fitWidth, pictureFor, pinchView, shouldLoad, stepScale, toScreen, wheelScale, zoomAt } from "./site/canvas-math.js";
+import { COL_GAP, FALLBACK_HEIGHT, MAX_SCALE, MIN_SCALE, PAIR_GAP, ROW_GAP, UNIT_WIDTH, clampPan, clampScale, columnsFor, fitRect, fitWidth, flowLayout, overlaps, pictureFor, pinchView, shouldLoad, stepScale, toScreen, unitLayout, wheelScale, worldView, zoomAt } from "./site/canvas-math.js";
 
 type View = { x: number; y: number; s: number };
 const near = (a: number, b: number): void => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≉ ${b}`);
@@ -89,4 +89,38 @@ test("pictureFor: nothing out of sight, the thumbnail while small, the PNG once 
   assert.equal(pictureFor(ab, { x: 0, y: 0, s: 0.3 }, st, 3, true), "full"); // 0.9 device px per picture px
   assert.equal(pictureFor(ab, { x: 0, y: 0, s: 0.3 }, st, 1, false), "full");
   assert.equal(pictureFor(ab, { x: 0, y: 0, s: 1 }, st, 1, true), "full");
+});
+
+test("unitLayout places desktop then phone from the right, and a redesign's old board right of the new", () => {
+  const plain = unitLayout({ a: [{ vp: "desktop", w: 2560, h: 1600 }, { vp: "phone", w: 780, h: 3376 }] });
+  assert.deepEqual([plain.w, plain.h], [UNIT_WIDTH, 1688]);
+  assert.deepEqual(plain.abs.map((r) => [r.x, r.w, r.h]), [[470, 1280, 800], [0, 390, 1688]]);
+  assert.deepEqual(plain.vers, []);
+  const unknown = unitLayout({ a: [{ vp: "desktop" }] });
+  assert.deepEqual([unknown.w, unknown.h], [1280, FALLBACK_HEIGHT]);
+  const pair = unitLayout({ a: [{ vp: "phone", w: 390, h: 800 }], old: { a: [{ vp: "phone", w: 390, h: 1000 }] } });
+  assert.deepEqual([pair.w, pair.h], [390 * 2 + PAIR_GAP, 1000]);
+  assert.deepEqual(pair.vers, [{ x: 630, w: 390, h: 1000, old: true }, { x: 0, w: 390, h: 800, old: false }]);
+  assert.deepEqual(pair.abs.map((r) => [r.x, r.old, r.i]), [[630, true, 0], [0, false, 0]]);
+});
+
+test("flowLayout wraps rows from the right, each row as tall as its tallest board", () => {
+  const b = { w: UNIT_WIDTH, h: 1000 };
+  const two = flowLayout([b, { w: UNIT_WIDTH, h: 1500 }, b], 2);
+  const W = 2 * UNIT_WIDTH + COL_GAP;
+  assert.equal(two.w, W);
+  assert.deepEqual(two.pos, [{ x: W - UNIT_WIDTH, y: 0 }, { x: 0, y: 0 }, { x: W - UNIT_WIDTH, y: 1500 + ROW_GAP }]);
+  assert.equal(two.h, 1500 + ROW_GAP + 1000);
+  const wide = flowLayout([{ w: 4000, h: 10 }, b], 1);
+  assert.equal(wide.w, 4000, "a board wider than the columns widens the area");
+  assert.deepEqual(wide.pos[1], { x: 4000 - UNIT_WIDTH, y: 10 + ROW_GAP });
+  assert.deepEqual(flowLayout([], 2), { w: W, h: 0, pos: [] });
+});
+
+test("worldView and overlaps find the boards near the screen", () => {
+  const v = { x: -100, y: -200, s: 0.5 };
+  assert.deepEqual(worldView(v, { w: 400, h: 300 }), { x: 200, y: 400, w: 800, h: 600 });
+  assert.deepEqual(worldView(v, { w: 400, h: 300 }, 50), { x: 100, y: 300, w: 1000, h: 800 });
+  assert.equal(overlaps({ x: 0, y: 0, w: 10, h: 10 }, { x: 5, y: 5, w: 10, h: 10 }), true);
+  assert.equal(overlaps({ x: 0, y: 0, w: 10, h: 10 }, { x: 10, y: 0, w: 10, h: 10 }), false);
 });
