@@ -79,3 +79,14 @@ Reason for all: the screen is not in tonight's relevant list. The two borderline
 - Companion: fbd72a, c4cf56, 1cef07, d10a80, a85f21.
 - dark-mode.css: f90a97.
 - Borderline, skipped: 365485 Downloads (load coalescing, not a screen on the list), 0ddce7 LeadLive (morning-round suggestions in the lead chat).
+
+## 2026-12-07 pass (proposals received after 2026-12-06T21:30Z)
+
+### Accepted (0)
+
+### Skipped (10), left in state new
+- 080363 ModelLoadSettings: notes do not state Hebrew RTL or 390/1280.
+- 7df53e agent-overlay.css: notes state 390/1280 but not Hebrew RTL.
+- 859407 ResearchAgents: notes state 390/1280 but not Hebrew RTL.
+- 9fa187 multi-screen board (InboxPage, AgentOverlayBar, App, Knowledge, ...): mixed screens, notes lack RTL and 390/1280.
+- Not on the list: 5b10d4 ModuleSurface, f57117 StudySection, 6db77f student-pack.css, 4f642f StudentPackCard, 02604d PersonasPage, c7e4b6 HealthPage.
