@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261207-37 | עיצוב: UpdateInParts | [r-20261207-37.md](r-20261207-37.md) |
 | r-20261207-32 | עיצוב: OwnNetwork | [r-20261207-32.md](r-20261207-32.md) |
 | r-20261207-26 | עיצוב: CompanionStatus | [r-20261207-26.md](r-20261207-26.md) |
 | r-20261207-25 | עיצוב: RemoteCardScreensOff | [r-20261207-25.md](r-20261207-25.md) |
