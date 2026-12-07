@@ -12,6 +12,7 @@ import { warmFile } from "./page-warm.js";
 import { engineIdOf, loadSeconds, shortModelName } from "./helper-model.js";
 import { SIDE_PROVIDER } from "./side-engine.js";
 import type { AskJson } from "./tool-router.js";
+import { askWithFallback } from "./auto-pool-ask.js";
 import { decideModel, defaultStrengths, NeedClassifier, nextSticky, NOT_CHAT, type ModelPick, type NeedContext, type RouteCandidate, type StickyChoice, type Strength } from "./model-router.js";
 
 /** What Auto needs from the app (wired in conversations.ts). */
@@ -25,6 +26,8 @@ export interface AutoModelDeps {
   besideAsk?(): AskJson | undefined;
   /** The loaded main model as a JSON call, when one is loaded. */
   mainAsk?(): AskJson | undefined;
+  /** The CPU pool's gate model as a JSON call (auto-pool-ask.ts), asked first; it steps aside when not ready now. */
+  poolAsk?(): AskJson | undefined;
 }
 
 /** One message as Auto reads it. */
@@ -155,8 +158,11 @@ export class AutoModel {
    */
   async pick(chatId: string, m: AutoInput, signal?: AbortSignal): Promise<{ pick: ModelPick; row?: AutoModelRow }> {
     const rows = await this.models();
-    // The tiny call goes to the small model beside the main one, else to the loaded main model (never a swap to route).
-    const ask = this.deps.besideAsk?.() ?? this.deps.mainAsk?.();
+    // The tiny call goes to the CPU pool's gate model when it is ready, else to the small model beside the main one,
+    // else to the loaded main model (never a swap or a model load to route).
+    const next = this.deps.besideAsk?.() ?? this.deps.mainAsk?.();
+    const pool = this.deps.poolAsk?.();
+    const ask = pool ? askWithFallback(pool, next) : next;
     const need = await this.classifier.classify(m.text, m, ask, m.recent, signal);
     const candidates: RouteCandidate[] = rows.map((r) => ({ id: r.id, name: r.name, where: r.where, strengths: r.strengths, ready: r.loaded, ...(r.loadSec ? { loadSec: r.loadSec } : {}) }));
     const pick = decideModel({ ...need, candidates, current: m.current, noCloud: m.noCloud, cloudKinds: this.deps.settings().cloudKinds, ...(this.sticky.has(chatId) ? { sticky: this.sticky.get(chatId)! } : {}) });

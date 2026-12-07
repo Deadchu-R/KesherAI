@@ -90,6 +90,7 @@ import { buildAutonomy, buildTaskInbox, inboxHelpers } from "./server/build-inbo
 import { resolveWorktreesDir, setWorktreesRoot } from "./session-worktrees.js";
 import { buildWatchdog } from "./server/build-watchdog.js";
 import { buildCpuModels } from "./server/build-cpu-pool.js";
+import { poolAsk } from "./auto-pool-ask.js";
 import { buildCpuBench } from "./server/build-cpu-bench.js";
 import type { CpuRole } from "./cpu-pool.js";
 import { buildGate } from "./server/build-gate.js";
@@ -854,6 +855,9 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     services.conversations.gate.warm();
     // While the light profile is on, chat goes to the small model (conversations.ts `gateRoute`).
     services.conversations.chatOnCpu = () => (services.lightProfile?.chatsOnCpu().length ?? 0) > 0;
+    // Auto asks the pool's gate model first when it is loaded and idle, instead of a small model of its own.
+    const autoAsk = poolAsk(cpuModels);
+    services.conversations.poolAsk = () => autoAsk;
   }
   const watchdog = buildWatchdog({
     paths,

@@ -234,3 +234,28 @@ test("the setting merges as a boolean and defaults on", () => {
   assert.equal(mergeLightSettings(LIGHT_DEFAULTS, { chatOnCpu: false }).chatOnCpu, false);
   assert.equal(mergeLightSettings(LIGHT_DEFAULTS, { chatOnCpu: "no" }).chatOnCpu, true);
 });
+
+test("the model processes run at a lower priority while heavy and get theirs back after", async () => {
+  let now = 0;
+  const calls: string[] = [];
+  let snap: HeavySnapshot = { games: ["G"] };
+  const lp = new LightProfile({
+    settings: () => ({ ...LIGHT_DEFAULTS, reloadWhenDone: false }),
+    now: () => now,
+    look: async () => snap,
+    actions: { unloadGpu: async () => [], reloadGpu: async () => undefined, lowPriority: (on) => void calls.push(on ? "low" : "back") },
+  });
+  await lp.tick();
+  assert.deepEqual(calls, [], "not heavy yet");
+  await lp.tick();
+  await lp.tick();
+  assert.deepEqual(calls, ["low", "low"], "on every heavy look (a model started during the game is lowered too)");
+  snap = none;
+  now = 61_000;
+  await lp.tick();
+  now = 122_000;
+  await lp.tick();
+  assert.equal(lp.active(), false);
+  assert.equal(calls.at(-1), "back", "given back once the profile ends");
+  assert.equal(calls.filter((c) => c === "back").length, 1);
+});

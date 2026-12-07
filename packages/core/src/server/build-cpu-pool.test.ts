@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { hasRouterMode, plainCcdRange, presetIni, roleArgs } from "./build-cpu-pool.js";
+import { hasRouterMode, plainCcdRange, presetCheckLine, presetIni, roleArgs } from "./build-cpu-pool.js";
 
 test("router mode only on builds that have it", () => {
   assert.equal(hasRouterMode("b12110"), true);
@@ -29,4 +29,21 @@ test("the router's preset has one section per role, named after it", () => {
   assert.match(ini, /\[watchdog\]\nmodel = \/m\/Qwen3\.5-2B-Q4_K_M\.gguf\nn-gpu-layers = 0\nthreads = 7/);
   assert.match(ini, /\[translator\]/);
   assert.doesNotMatch(ini, /embeddings = true/);
+});
+
+test("the router check line says which preset roles are listed and whether their arguments match", () => {
+  const entries = [
+    { role: "gate" as const, spec: { file: "/m/small-2b.gguf", ramMb: 1 }, threads: 4 },
+    { role: "chat" as const, spec: { file: "C:\\m\\chat.gguf", ramMb: 1 }, threads: 6 },
+    { role: "watchdog" as const, spec: { file: "/m/w.gguf", ramMb: 1 }, threads: 2 },
+  ];
+  const list = {
+    data: [
+      { id: "gate", status: { value: "unloaded", args: ["llama-server", "-m", "/m/small-2b.gguf", "--threads", "4", "--ctx-size", "8192"] } },
+      { id: "chat", status: { value: "unloaded", args: ["llama-server", "-m", "C:\\m\\chat.gguf", "--threads=8", "-c", "8192"] } },
+    ],
+  };
+  assert.equal(presetCheckLine(list, entries), "CPU pool: router started with 2/3 preset models (gate ok; chat differs: threads 8≠6; watchdog missing).");
+  assert.match(presetCheckLine({ data: [{ id: "gate", status: {} }] }, entries.slice(0, 1)), /1\/1 .*gate listed \(no args shown\)/);
+  assert.match(presetCheckLine("not json", entries.slice(0, 1)), /0\/1 .*gate missing/);
 });

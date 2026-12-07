@@ -75,6 +75,46 @@ export function presetIni(entries: Array<{ role: CpuRole; spec: RoleSpec; thread
 }
 
 /**
+ * One log line on whether the router really read its preset: each role should be listed by `GET /models`, and when
+ * the router shows a model's arguments (`status.args`), they should carry the preset's file name, threads and context.
+ *
+ * @param list - The router's `GET /models` answer.
+ * @param entries - The roles written into the preset.
+ * @returns The line, e.g. "CPU pool: router started with 2/2 preset models (gate ok, chat ok)."
+ */
+export function presetCheckLine(list: unknown, entries: Array<{ role: CpuRole; spec: RoleSpec; threads: number }>): string {
+  const data = Array.isArray((list as { data?: unknown } | undefined)?.data) ? ((list as { data: unknown[] }).data as Array<{ id?: unknown; status?: { args?: unknown } }>) : [];
+  let listed = 0;
+  const parts = entries.map((e) => {
+    const m = data.find((x) => x.id === e.role);
+    if (!m) return `${e.role} missing`;
+    listed++;
+    const args = Array.isArray(m.status?.args) ? m.status.args.map(String) : undefined;
+    if (!args) return `${e.role} listed (no args shown)`;
+    // The value right after a flag (`--threads 4`, `-t 4`, or `--threads=4`).
+    const after = (...flags: string[]) => {
+      for (let i = 0; i < args.length; i++) {
+        const a = args[i]!;
+        for (const fl of flags) {
+          if (a === fl) return args[i + 1];
+          if (a.startsWith(`${fl}=`)) return a.slice(fl.length + 1);
+        }
+      }
+      return undefined;
+    };
+    const base = e.spec.file.split(/[\\/]/).pop() ?? e.spec.file;
+    const wrong: string[] = [];
+    if (!args.some((a) => a.includes(base))) wrong.push("model");
+    const t = after("--threads", "-t");
+    if (t !== undefined && t !== String(e.threads)) wrong.push(`threads ${t}≠${e.threads}`);
+    const c = after("--ctx-size", "-c");
+    if (c !== undefined && c !== String(CTX[e.role])) wrong.push(`ctx ${c}≠${CTX[e.role]}`);
+    return wrong.length ? `${e.role} differs: ${wrong.join(", ")}` : `${e.role} ok`;
+  });
+  return `CPU pool: router started with ${listed}/${entries.length} preset models (${parts.join("; ") || "none"}).`;
+}
+
+/**
  * Whether a llama.cpp build has router mode.
  *
  * @param version - The build tag, e.g. `b12110`.
@@ -202,6 +242,8 @@ class RouterBackend implements Backend {
     });
     await until(async () => (await fetch(`${this.base}/models`, { headers: this.headers() })).ok, 30_000, () => (proc.exitCode !== null ? `the CPU models' router stopped: ${this.log.slice(-3).join(" | ")}` : undefined));
     this.started = new Map(entries.map((e) => [e.role, presetIni([e])]));
+    // Checked once per start: the router lists every preset role with the preset's arguments (a log line, never fatal).
+    void fetch(`${this.base}/models`, { headers: this.headers() }).then((r) => r.json()).then((list: unknown) => this.d.logLine(presetCheckLine(list, entries)), () => undefined);
   }
 
   async load(role: CpuRole, spec: RoleSpec, threads: number): Promise<void> {

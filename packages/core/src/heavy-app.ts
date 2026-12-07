@@ -3,7 +3,8 @@
  * snapshot every few seconds (a known game from game-watch.ts, the foreground app when it covers the whole screen, and,
  * when it is read, a process using much of the graphics card), and after two looks in a row the PC counts as busy; it is
  * free again after a quiet minute. A controller applies the profile: frees the graphics card's models (the guard's
- * `unloadLoaded`), optionally holds the CPU pool and the task inbox's local runs, and brings the models back when asked.
+ * `unloadLoaded`), lowers the priority of the model processes still running (ComfyUI), optionally holds the CPU pool
+ * and the task inbox's local runs, and brings the models back when asked.
  * Research: docs/research/r-20261127-02.md.
  */
 import { execFile } from "node:child_process";
@@ -220,6 +221,11 @@ export interface LightActions {
   stopCpu?(on: boolean, keep?: string[]): Promise<string[]>;
   /** Holds (or lets go of) all new local work. */
   holdLocal?(on: boolean): void;
+  /**
+   * Lowers the processor priority of the model processes still running (ComfyUI, a server left loaded), or gives
+   * them back their own (`on` false). Called on every look while heavy, so a model started during the game is lowered too.
+   */
+  lowPriority?(on: boolean): void;
 }
 
 /** What the controller reads. */
@@ -270,6 +276,8 @@ export class LightProfile {
   /** The CPU roles left running by the stop (the chat on the small model), as a key. */
   private cpuKeep = "";
   private localHeld = false;
+  /** Whether the model processes' priority was lowered (given back when the profile ends). */
+  private lowered = false;
   /** What a scheduled reload will load, and how to cancel it. */
   private pending: string[] = [];
   private cancelReload?: () => void;
@@ -339,6 +347,10 @@ export class LightProfile {
       this.d.actions.holdLocal(s.pauseInbox);
       this.localHeld = s.pauseInbox;
     }
+    if (this.d.actions.lowPriority) {
+      this.d.actions.lowPriority(true);
+      this.lowered = true;
+    }
   }
 
   private cancelPendingReload(): void {
@@ -352,6 +364,8 @@ export class LightProfile {
     this.d.log?.("light profile off");
     if (this.cpuStopped) await this.d.actions.stopCpu?.(false).catch(() => []);
     if (this.localHeld) this.d.actions.holdLocal?.(false);
+    if (this.lowered) this.d.actions.lowPriority?.(false);
+    this.lowered = false;
     this.cpuStopped = false;
     this.cpuKeep = "";
     this.localHeld = false;

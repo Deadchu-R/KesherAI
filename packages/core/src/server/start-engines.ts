@@ -21,6 +21,7 @@ import { unityInPlay } from "../unity-play.js";
 import { closeLeftOverEngines, parseGpuApps, processParent } from "../pc-fix.js";
 import { loadModel } from "../routes/engine.js";
 import type { KesherServices } from "../services.js";
+import { PriorityHold } from "../priority-hold.js";
 
 /**
  * Starts the guard and the start-up load.
@@ -34,6 +35,7 @@ export function startEngines(p: { app: FastifyInstance; services: KesherServices
   // The automatic light profile: a heavy app (a game, a full-screen program) frees the card like a game in Play does.
   // One look every 10 s; the process list is the game watch's own (cached 30 s), the full-screen read is one PowerShell.
   // The graphics rule's reader: nvidia-smi (pmon), at most every 10 s, only while the light profile is on.
+  const priority = new PriorityHold(() => guard.ownPids());
   const gpuReader = new GpuReader({ names: () => games.programPids(), ownPids: () => guard.ownPids() });
   const light = (services.lightProfile = new LightProfile({
     settings: () => config.lightProfile,
@@ -44,6 +46,8 @@ export function startEngines(p: { app: FastifyInstance; services: KesherServices
       // The full game mode: the CPU models off and no job on them; all new local work waits (media jobs, local tasks).
       stopCpu: async (on, keep) => (await services.cpuModels?.pool.setStopped(on, (keep ?? []) as CpuRole[])) ?? [],
       holdLocal: (on) => guard.holdForGame(on),
+      // ComfyUI and any model server still running yield the cores to the game; their own priority comes back after.
+      lowPriority: (on) => void (on ? priority.lower() : priority.restore()),
     },
     look: async () => {
       const [g, fullscreen, gpu] = await Promise.all([games.running(), readFullscreen(config.lightProfile.fullscreenOff), config.lightProfile.enabled ? gpuReader.read() : []]);

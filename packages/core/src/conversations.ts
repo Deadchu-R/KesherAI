@@ -181,6 +181,7 @@ export class ConversationManager {
     engine: () => this.deps.helperEngine,
     besideAsk: () => this.deps.besideAsk?.(),
     mainAsk: () => this.deps.routeAsk?.(),
+    poolAsk: () => this.poolAsk?.(),
   });
   /** The services the inline action buttons' own tools use (upscaler, background remover); set by the server. */
   quickServices: QuickServices = {};
@@ -493,6 +494,8 @@ export class ConversationManager {
 
   /** The chat gate (gate/chat-gate.ts), set by the server once the CPU pool is up; it acts only while `gate.on`. */
   gate?: ChatGate;
+  /** Auto's classifier on the CPU pool's gate model (auto-pool-ask.ts), set by the server once the pool is up. */
+  poolAsk?: () => import("./tool-router.js").AskJson | undefined;
   /** True while the light profile sends chat to the small CPU model (set by the server; see {@link gateRoute}). */
   chatOnCpu?: () => boolean;
   /** Chats whose next message goes to the big model whatever the gate thinks ("answer with the big model"). */
