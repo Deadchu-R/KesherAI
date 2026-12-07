@@ -16,6 +16,7 @@ import { startPolling } from "../poll";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { FailureChip, WhyTasksFail } from "../FailureViews";
+import { mergeById } from "../stable-rows";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -71,7 +72,8 @@ function useRuns(): { runs: RunView[] | null; failed: boolean; reload: () => voi
             timer = setTimeout(get, 15_000);
             return;
           }
-          setRuns(r);
+          // Unchanged runs keep their old object, so memoised rows (and the task inbox cards) skip the redraw.
+          setRuns((prev) => mergeById(prev ?? undefined, r) as RunView[]);
           setFailed(false);
           timer = setTimeout(get, pollDelay(r.some((x) => x.state === "working" || x.state === "approval") ? 4000 : 15_000, document.visibilityState === "hidden"));
         },
@@ -275,8 +277,11 @@ export function RunWidget({ run }: { run?: RunView | undefined }) {
  */
 export function useTaskRuns(): Map<string, RunView> {
   const { runs } = useRuns();
-  const byTask = new Map<string, RunView>();
-  // Newest first: the first run of a task is its newest.
-  for (const r of runs ?? []) if (r.taskId && !byTask.has(r.taskId)) byTask.set(r.taskId, r);
-  return byTask;
+  // Rebuilt only when the runs change, so the same map (and the same run objects) reach the cards between polls.
+  return useMemo(() => {
+    const byTask = new Map<string, RunView>();
+    // Newest first: the first run of a task is its newest.
+    for (const r of runs ?? []) if (r.taskId && !byTask.has(r.taskId)) byTask.set(r.taskId, r);
+    return byTask;
+  }, [runs]);
 }

@@ -32,3 +32,10 @@ test("sameItems compares by identity and order", () => {
   assert.equal(sameItems([a], [a, b]), false);
   assert.equal(sameItems(undefined, undefined), true);
 });
+
+test("mergeById keeps a run row whose nested lines are equal but freshly parsed", () => {
+  const run = (n: number) => ({ id: "r1", state: "working", lines: [{ t: "step", n }] });
+  const prev = [run(1)];
+  assert.equal(mergeById(prev, [run(1)]), prev);
+  assert.notEqual(mergeById(prev, [run(2)]), prev);
+});
