@@ -15,8 +15,9 @@
  */
 import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { delimiter, dirname, join, posix, win32 } from "node:path";
+import { replaceFile, uniqueTmp } from "./replace-file.js";
 import { createInterface } from "node:readline";
 import type { ClaudeQuota, ClaudeState, ClaudeWindow } from "@kesher/shared";
 import type { AgentStep } from "./agent-watch.js";
@@ -276,8 +277,9 @@ async function mergeOne(file: string, ev: Extract<ClaudeEvent, { kind: "limit" }
   if (used === undefined) return q.fiveHour || q.sevenDay ? q : undefined;
   const next: ClaudeQuota = { ...q, [key]: { usedPercentage: used, resetsAt: ev.resetsAt }, at: now };
   await mkdir(dirname(file), { recursive: true });
-  await writeFile(`${file}.tmp`, JSON.stringify(next));
-  await rename(`${file}.tmp`, file);
+  const tmp = uniqueTmp(file);
+  await writeFile(tmp, JSON.stringify(next));
+  await replaceFile(tmp, file);
   return next;
 }
 

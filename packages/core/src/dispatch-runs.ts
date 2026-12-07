@@ -11,7 +11,7 @@ import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 import { DISPATCH_RUN_ENDS, redactLeaks, summarizeRuns, taskClassOf, type DispatchLogRow, type DispatchRunRow, type DispatchRunStatus, type DispatchStat, type InboxTaskView } from "@kesher/shared";
 import { redactReport } from "./inbox-policy.js";
-import { replaceFile } from "./replace-file.js";
+import { replaceFile, uniqueTmp } from "./replace-file.js";
 
 /** The most rows kept. */
 export const RUNS_CAP = 2000;
@@ -113,7 +113,7 @@ export class CappedJsonl<T> {
       rows.push(row);
       if (rows.length > this.cap * 1.25) {
         const keep = rows.slice(-this.cap);
-        const tmp = `${this.file}.${process.pid}.tmp`;
+        const tmp = uniqueTmp(this.file);
         await writeFile(tmp, keep.map((r) => JSON.stringify(r)).join("\n") + "\n");
         await replaceFile(tmp, this.file);
         this.cache = keep;

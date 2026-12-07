@@ -9,8 +9,9 @@
  * oldest changed go first.
  */
 import { EventEmitter } from "node:events";
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { cleanAgentLabel, type AgentLabel } from "@kesher/shared";
+import { replaceFile, uniqueTmp } from "./replace-file.js";
 
 /** How many labels are kept. */
 export const MAX_LABELS = 1000;
@@ -96,8 +97,9 @@ export class AgentLabels extends EventEmitter {
     const text = JSON.stringify(Object.fromEntries(this.labels));
     this.writes = this.writes
       .then(async () => {
-        await writeFile(`${file}.tmp`, text, "utf8");
-        await rename(`${file}.tmp`, file);
+        const tmp = uniqueTmp(file);
+        await writeFile(tmp, text, "utf8");
+        await replaceFile(tmp, file);
       })
       .catch((e: Error) => console.warn(`[agents] could not save the agent names: ${e.message}`));
   }

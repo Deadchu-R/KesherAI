@@ -10,8 +10,9 @@
  * one {@link SnapshotStore} either way. Only names and sizes are kept, never contents; the file stays in KesherAI's
  * data folder on this computer.
  */
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { replaceFile, uniqueTmp } from "./replace-file.js";
 import { loadIndex, type DiskIndex, type IndexNode } from "./disk-index.js";
 import type { DiskEnv } from "./disk-rules.js";
 
@@ -232,8 +233,9 @@ class JsonStore implements SnapshotStore {
   }
   private async save(): Promise<void> {
     // Write beside it, then swap: a crash mid-write never leaves a broken file.
-    await writeFile(`${this.file}.tmp`, JSON.stringify(this.data), "utf8");
-    await rename(`${this.file}.tmp`, this.file);
+    const tmp = uniqueTmp(this.file);
+    await writeFile(tmp, JSON.stringify(this.data), "utf8");
+    await replaceFile(tmp, this.file);
   }
   async add(scan: Omit<SnapScan, "id">, rows: SnapRow[]): Promise<number> {
     const d = await this.load();

@@ -1,6 +1,6 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { replaceFile } from "./replace-file.js";
+import { replaceFile, uniqueTmp } from "./replace-file.js";
 
 /**
  * "Continue what was running" after a restart (work list: "Pause running commands and tasks on restart, update or
@@ -269,7 +269,7 @@ export class ResumeBoard {
     const text = JSON.stringify(this.saved);
     this.writes = this.writes.then(async () => {
       await mkdir(dirname(this.file), { recursive: true }).catch(() => undefined);
-      const tmp = `${this.file}.tmp`;
+      const tmp = uniqueTmp(this.file);
       await writeFile(tmp, text, "utf8");
       await replaceFile(tmp, this.file);
     }).catch(() => undefined);

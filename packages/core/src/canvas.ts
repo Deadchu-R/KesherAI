@@ -11,7 +11,7 @@ import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { AgentTool } from "@kesher/agent";
-import { replaceFile } from "./replace-file.js";
+import { replaceFile, uniqueTmp } from "./replace-file.js";
 
 /** One Excalidraw element as saved (only the fields KesherAI reads are typed). */
 export interface CanvasElement {
@@ -203,7 +203,7 @@ export class CanvasStore extends EventEmitter {
   private async write(doc: CanvasDoc): Promise<void> {
     await mkdir(this.dir, { recursive: true });
     const file = this.file(doc.id);
-    const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+    const tmp = uniqueTmp(file);
     await writeFile(tmp, JSON.stringify(doc), { mode: 0o600 });
     await replaceFile(tmp, file);
   }

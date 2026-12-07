@@ -2,12 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer, type Server, type IncomingMessage } from "node:http";
 import { createHash } from "node:crypto";
-import { mkdtemp, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { once } from "node:events";
 import { DownloadManager, type DownloadJob } from "./downloader.js";
-import { loadParts, partsFilePath, planParts, saveParts, validParts } from "./parallel.js";
+import { loadParts, partsFilePath, planParts, removeParts, saveParts, validParts } from "./parallel.js";
+import { uniqueTmp } from "@kesher/shared/replace-file";
 
 /** Bytes that differ across the file, so a part written to the wrong place shows up. */
 const PAYLOAD = Buffer.from(Array.from({ length: 512 * 1024 }, (_, i) => (i * 31 + (i >> 8)) & 255));
@@ -287,4 +288,16 @@ test("the speed limit holds across all parts together", async () => {
   } finally {
     server.close();
   }
+});
+
+test("removeParts also removes a temporary file a killed save left behind", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-parts-"));
+  const part = join(dir, "model.bin.part");
+  const orphan = uniqueTmp(partsFilePath(part));
+  await writeFile(part, "x");
+  await writeFile(partsFilePath(part), "{}");
+  await writeFile(orphan, "{");
+  await writeFile(join(dir, "other.json.1-1.tmp"), "keep");
+  await removeParts(part);
+  assert.deepEqual(await readdir(dir), ["other.json.1-1.tmp"]);
 });

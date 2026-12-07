@@ -10,7 +10,7 @@ import { homedir } from "node:os";
 import { dirname } from "node:path";
 import { randomBytes } from "node:crypto";
 import type { ShareReplies } from "./shared-chat.js";
-import { replaceFile } from "./replace-file.js";
+import { replaceFile, uniqueTmp } from "./replace-file.js";
 
 /** One message in a share. */
 export interface SharedMessage {
@@ -107,7 +107,7 @@ export class ShareStore {
   private save(): Promise<void> {
     const run = this.writes.then(async () => {
       await mkdir(dirname(this.file), { recursive: true });
-      const tmp = `${this.file}.${process.pid}.tmp`;
+      const tmp = uniqueTmp(this.file);
       await writeFile(tmp, JSON.stringify(this.shares ?? []), { mode: 0o600 });
       await replaceFile(tmp, this.file);
     });

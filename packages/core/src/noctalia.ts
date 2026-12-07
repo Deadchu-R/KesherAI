@@ -11,11 +11,11 @@
  */
 import { execFile } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
-import { cp, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { replaceFile } from "./replace-file.js";
+import { replaceFile, uniqueTmp } from "./replace-file.js";
 
 const ID = "kesherai";
 /** The v5 plugin's id (`<author>/<plugin>`). */
@@ -124,8 +124,9 @@ async function installV5(source: string, home: string, env: Env): Promise<string
   if (after !== before) {
     await mkdir(f.config, { recursive: true });
     if (before) await writeFile(`${file}.kesher-backup`, before);
-    await writeFile(`${file}.tmp`, after);
-    await rename(`${file}.tmp`, file);
+    const tmp = uniqueTmp(file);
+    await writeFile(tmp, after);
+    await replaceFile(tmp, file);
   }
   return added;
 }

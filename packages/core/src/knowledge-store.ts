@@ -1,7 +1,7 @@
 import { createReadStream } from "node:fs";
 import { open, readdir, readFile, rename, rm, stat, writeFile, type FileHandle } from "node:fs/promises";
 import { join } from "node:path";
-import { replaceFile } from "./replace-file.js";
+import { replaceFile, uniqueTmp } from "./replace-file.js";
 
 /**
  * A knowledge base's index on disk, read and written a piece at a time so its size never becomes the app's heap
@@ -98,7 +98,7 @@ export async function readManifest(dir: string, id: string): Promise<Manifest | 
  */
 export async function writeManifest(dir: string, id: string, m: Manifest): Promise<void> {
   const files = [...m.files].map(([k, e]) => [k, e.mtime, e.size, e.n, e.nvec, e.off, e.len]);
-  const tmp = `${manPath(dir, id)}.tmp`;
+  const tmp = uniqueTmp(manPath(dir, id));
   await writeFile(tmp, JSON.stringify({ ...m, files }));
   await replaceFile(tmp, manPath(dir, id));
 }

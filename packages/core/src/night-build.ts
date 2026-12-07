@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
+import { replaceFile, uniqueTmp } from "./replace-file.js";
 import { isFree, type FreeState } from "./install-when-free.js";
 
 /**
@@ -293,8 +294,9 @@ export class NightStore {
   private save(): Promise<void> {
     const run = this.chain.then(async () => {
       await mkdir(dirname(this.file), { recursive: true });
-      await writeFile(`${this.file}.tmp`, JSON.stringify(this.data));
-      await rename(`${this.file}.tmp`, this.file);
+      const tmp = uniqueTmp(this.file);
+      await writeFile(tmp, JSON.stringify(this.data));
+      await replaceFile(tmp, this.file);
     });
     this.chain = run.catch(() => undefined);
     return run;

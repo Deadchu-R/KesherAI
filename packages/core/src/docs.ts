@@ -4,7 +4,7 @@
  */
 import { EventEmitter } from "node:events";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { replaceFile } from "./replace-file.js";
+import { replaceFile, uniqueTmp } from "./replace-file.js";
 import { keepVersion, versionNumber } from "./versions.js";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
@@ -168,7 +168,7 @@ export class DocStore extends EventEmitter {
   private async write(d: Doc): Promise<void> {
     await mkdir(this.dir, { recursive: true });
     const file = this.file(d.id);
-    const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+    const tmp = uniqueTmp(file);
     await writeFile(tmp, JSON.stringify(d), { mode: 0o600 });
     await replaceFile(tmp, file);
   }

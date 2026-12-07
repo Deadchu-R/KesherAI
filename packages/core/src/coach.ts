@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { AgentEvent, Conversation } from "@kesher/shared";
 import type { ModelTurn } from "@kesher/agent";
 import { guestUntrusted } from "./shared-chat.js";
-import { replaceFile } from "./replace-file.js";
+import { replaceFile, uniqueTmp } from "./replace-file.js";
 
 /**
  * The coach: looks at how a conversation went (what the user asked, what
@@ -223,7 +223,7 @@ export class Coach {
    * @param p - The profile.
    */
   async save(p: CoachProfile): Promise<void> {
-    const tmp = `${this.file}.tmp`;
+    const tmp = uniqueTmp(this.file);
     await writeFile(tmp, JSON.stringify(p, null, 2));
     await replaceFile(tmp, this.file);
   }

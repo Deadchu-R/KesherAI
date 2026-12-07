@@ -23,7 +23,7 @@ import {
 } from "@kesher/shared";
 import type { RunSnapshot } from "./agent-activity.js";
 import { syncWorkList, WORK_LIST_EVERY_MS, type WorkListSentMap } from "./work-list-sync.js";
-import { replaceFile } from "./replace-file.js";
+import { replaceFile, uniqueTmp } from "./replace-file.js";
 
 /**
  * "Tasks on all your devices" on the PC (docs/RESEARCH_LOG.md, "Tasks in Roee's Google Drive instead of the hub",
@@ -293,7 +293,7 @@ export class TasksSync {
         this.queued = undefined;
         const body = JSON.stringify(this.saved);
         await mkdir(dirname(this.d.file), { recursive: true });
-        const tmp = `${this.d.file}.${process.pid}.tmp`;
+        const tmp = uniqueTmp(this.d.file);
         await writeFile(tmp, body, { mode: 0o600 });
         await replaceFile(tmp, this.d.file);
       })

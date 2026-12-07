@@ -21,13 +21,14 @@
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { applyBoardNotes, BOARD_WIDTH, boardHtml, diffRenders, mergeCanvas, readCanvas, type RenderDiff, type RenderedBoard } from "./design-canvas.js";
 import { shotsDiffer } from "./design-png.js";
+import { replaceFile, uniqueTmp } from "./replace-file.js";
 import { parseScenarios, type DesignJob, type DesignStep } from "./design-scenarios.js";
 import { FAKE_VAPID, HUB_ORIGIN_JS, HUB_PUSH_JS, HUB_SEED_JS, hubOwnerState, hubPlan, hubPublicDir, startHubServer } from "./design-hub.js";
 
@@ -99,8 +100,9 @@ const readJson = async <T>(file: string, fallback: T): Promise<T> => {
 };
 /** Writes through a temp file so a reader never sees half a file. */
 async function writeAtomic(file: string, text: string | Buffer): Promise<void> {
-  await writeFile(file + ".tmp", text);
-  await rename(file + ".tmp", file);
+  const tmp = uniqueTmp(file);
+  await writeFile(tmp, text);
+  await replaceFile(tmp, file);
 }
 
 /** Minimal shape of the Playwright API the renderer uses (it is loaded from the repo at run time). */

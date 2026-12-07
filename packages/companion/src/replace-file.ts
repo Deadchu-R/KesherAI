@@ -1,4 +1,3 @@
-/** A copy of packages/shared/src/replace-file.ts: the Companion uses Node built-ins only, so it cannot import it. Keep both the same. */
 import { rename } from "node:fs/promises";
 
 const BUSY = ["EPERM", "EBUSY", "EACCES"];

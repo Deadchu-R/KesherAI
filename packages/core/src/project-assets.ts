@@ -1,7 +1,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import { createWriteStream, existsSync } from "node:fs";
-import { copyFile, mkdir, open, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, open, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, extname, join, posix, relative } from "node:path";
+import { replaceFile, uniqueTmp } from "./replace-file.js";
 import { Readable, Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { insideProject, realInside, type GameCheckpoints } from "./game-checkpoints.js";
@@ -306,8 +307,9 @@ export async function unrealExport(o: { cacheDir: string; project: string; proje
       await o.run(o.projectFile, "asset_export", { path: gamePackage(o.rel), file: out });
       if (!existsSync(out)) throw new Error("Unreal did not write the export.");
       await mkdir(o.cacheDir, { recursive: true });
-      await copyFile(out, `${file}.tmp`);
-      await rename(`${file}.tmp`, file);
+      const tmp = uniqueTmp(file);
+      await copyFile(out, tmp);
+      await replaceFile(tmp, file);
       await rm(out, { force: true });
       return file;
     })().finally(() => exporting.delete(key));
@@ -741,8 +743,9 @@ export class ProjectSaves {
         const { abs, rel } = await safeAssetPath("unity", s.project, s.target, s.format === "shadergraph");
         s.checkpoint = (await this.o.checkpoints?.beforeSave("unity", s.project, "editor", `Editor: ${rel}`, [abs]))?.id;
         // Write then rename: Unity never reads half a file.
-        await copyFile(staged, `${abs}.kesher-tmp`);
-        await rename(`${abs}.kesher-tmp`, abs);
+        const tmp = uniqueTmp(abs);
+        await copyFile(staged, tmp);
+        await replaceFile(tmp, abs);
         // Generate .meta file for the asset (Unity needs it when editor is closed)
         const metaPath = abs + ".meta";
         if (!existsSync(metaPath)) {

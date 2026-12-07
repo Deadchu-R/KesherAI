@@ -5,7 +5,7 @@
  */
 import { EventEmitter } from "node:events";
 import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
-import { replaceFile } from "./replace-file.js";
+import { replaceFile, uniqueTmp } from "./replace-file.js";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import type { AgentTool } from "@kesher/agent";
@@ -127,7 +127,7 @@ export class SheetStore extends EventEmitter {
   private async write(s: Sheet): Promise<void> {
     await mkdir(this.dir, { recursive: true });
     const file = this.file(s.id);
-    const tmp = `${file}.${process.pid}.${Date.now()}.tmp`;
+    const tmp = uniqueTmp(file);
     await writeFile(tmp, JSON.stringify(s), { mode: 0o600 });
     await replaceFile(tmp, file);
   }

@@ -14,7 +14,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { mergeTopics, monthKey, monthlyRecap, moveFact, type FactRef } from "@kesher/shared";
-import { replaceFile } from "./replace-file.js";
+import { replaceFile, uniqueTmp } from "./replace-file.js";
 
 /** One remembered fact and where it came from. */
 export interface MemoryFact {
@@ -80,7 +80,7 @@ export class MemoryStore {
 
   private save(): Promise<void> {
     this.writes = this.writes.then(async () => {
-      const tmp = `${this.file}.tmp`;
+      const tmp = uniqueTmp(this.file);
       await writeFile(tmp, JSON.stringify(this.cache, null, 1));
       await replaceFile(tmp, this.file);
     });

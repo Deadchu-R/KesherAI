@@ -1,4 +1,5 @@
-import { open, readFile, stat, unlink, writeFile } from "node:fs/promises";
+import { open, readdir, readFile, stat, unlink, writeFile } from "node:fs/promises";
+import { basename, dirname, join } from "node:path";
 import { replaceFile, uniqueTmp } from "@kesher/shared/replace-file";
 
 /** Files this big or bigger are split into parallel range parts (when the server allows ranges). */
@@ -92,17 +93,27 @@ export async function loadParts(part: string, size: number): Promise<PartsFile |
 export async function saveParts(part: string, state: PartsFile): Promise<void> {
   const file = partsFilePath(part);
   const tmp = uniqueTmp(file);
-  await writeFile(tmp, JSON.stringify(state));
-  await replaceFile(tmp, file);
+  try {
+    await writeFile(tmp, JSON.stringify(state));
+    await replaceFile(tmp, file);
+  } catch (e) {
+    await unlink(tmp).catch(() => undefined); // a failed save leaves no orphan
+    throw e;
+  }
 }
 
 /**
- * Deletes the `.part` file and its saved parts (a finished, failed-for-good or restarted download).
+ * Deletes the `.part` file and its saved parts (a finished, failed-for-good or restarted download), and any
+ * temporary file a killed save left beside them (their names are unique, see `uniqueTmp`).
  *
  * @param part - The `.part` path.
  */
 export async function removeParts(part: string): Promise<void> {
-  await Promise.all([part, partsFilePath(part), `${partsFilePath(part)}.tmp`].map((f) => unlink(f).catch(() => undefined)));
+  const file = partsFilePath(part);
+  const orphans = (await readdir(dirname(file)).catch(() => [] as string[]))
+    .filter((n) => n.startsWith(`${basename(file)}.`) && n.endsWith(".tmp"))
+    .map((n) => join(dirname(file), n));
+  await Promise.all([part, file, ...orphans].map((f) => unlink(f).catch(() => undefined)));
 }
 
 /**

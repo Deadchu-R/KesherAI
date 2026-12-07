@@ -1,5 +1,6 @@
-import { mkdir, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { replaceFile, uniqueTmp } from "./replace-file.js";
 import type { HelperRuns, SavedHelperRun } from "./helper-runs.js";
 
 /**
@@ -115,8 +116,9 @@ export class HelperStore {
       const file = this.diffFile(chatId, id);
       if (await stat(file).then(() => true, () => false)) continue;
       await mkdir(folder, { recursive: true });
-      await writeFile(`${file}.tmp`, diff.slice(0, MAX_DIFF_BYTES), "utf8");
-      await rename(`${file}.tmp`, file);
+      const tmp = uniqueTmp(file);
+      await writeFile(tmp, diff.slice(0, MAX_DIFF_BYTES), "utf8");
+      await replaceFile(tmp, file);
     }
   }
 
@@ -134,8 +136,9 @@ export class HelperStore {
         let text = JSON.stringify(list);
         if (text.length > MAX_FILE_BYTES) text = JSON.stringify(list.map(({ transcript: _, ...s }) => s));
         await mkdir(this.dir, { recursive: true });
-        await writeFile(`${file}.tmp`, text, "utf8");
-        await rename(`${file}.tmp`, file);
+        const tmp = uniqueTmp(file);
+        await writeFile(tmp, text, "utf8");
+        await replaceFile(tmp, file);
       } catch (err) {
         console.warn(`[helpers] could not save the helper runs: ${(err as Error).message}`);
       }

@@ -5,8 +5,9 @@
 import type { FastifyInstance } from "fastify";
 import { createReadStream, createWriteStream, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, statfs, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, statfs, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { replaceFile, uniqueTmp } from "../replace-file.js";
 import { type StudyPrefs, studyFeed, courseWeb, whereTerm, cardsToTsv, examPlan, formatStats, GOAL_KINDS, recentMistakes, topicMastery, weakLectures, type StudyFormat, mockHistory } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
@@ -325,8 +326,9 @@ export async function studyRoutes(app: FastifyInstance, s: KesherServices): Prom
     const buf = req.body as Buffer;
     if (!Buffer.isBuffer(buf) || buf.length < 10_000) return reply.code(400).send({ error: "Send the recorded video as video/webm." });
     await mkdir(avatarDir, { recursive: true });
-    await writeFile(`${clip}.tmp`, buf);
-    await rename(`${clip}.tmp`, clip);
+    const tmp = uniqueTmp(clip);
+    await writeFile(tmp, buf);
+    await replaceFile(tmp, clip);
     await writeFile(meta, JSON.stringify({ ...(await readMeta()), size: buf.length, at: Date.now() }));
     return { ok: true, size: buf.length };
   });

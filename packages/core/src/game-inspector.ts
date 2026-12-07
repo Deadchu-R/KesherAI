@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { replaceFile, uniqueTmp } from "./replace-file.js";
 import { COMPONENTS } from "./unity-scene.js";
 import { realInside } from "./game-checkpoints.js";
 
@@ -477,8 +478,9 @@ export class ValueQueue {
 
   private async save(list: ValueEdit[]): Promise<void> {
     await mkdir(this.dir, { recursive: true });
-    await writeFile(`${this.file}.tmp`, JSON.stringify(list.slice(-2000), null, 1));
-    await rename(`${this.file}.tmp`, this.file);
+    const tmp = uniqueTmp(this.file);
+    await writeFile(tmp, JSON.stringify(list.slice(-2000), null, 1));
+    await replaceFile(tmp, this.file);
   }
 
   /**
