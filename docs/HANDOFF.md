@@ -3,6 +3,15 @@
 A long chat makes Claude re-read everything on every message. Everything needed lives in git and in Claude's memory,
 so a new chat starts from a few small files.
 
+## Economy mode (Roee 7.12 23:14: 50% of the weekly quota used on Monday night; it resets Friday 13:00)
+Goal: reach Friday 13:00 with the least lost work. Until then:
+- At most 2 helper agents at a time (was 4), each with a bigger item, no more than ~1 per 45 min; use the cheapest model that fits (Haiku for boards/docs/ticking lists, Sonnet for code, Opus only for hard problems and the architecture audit).
+- Design boards, scenario JSON, research, COMPETITORS/docs go to other providers through the task inbox (Gemini, GhostCLI, OpenCode Go, KesherAI's own model), not to Claude agents.
+- Claude keeps: security tasks, tasks other providers failed, release work, bugs Roee reports.
+- Timers every 90 minutes (not 45); one release per ~4 hours or per real fix; no release only for docs/boards.
+- Agents read as few files as possible and report in <=3 lines.
+- Roee: run /compact or start a new chat from this file (the old chat's long context is re-read on every turn).
+
 ## Start a new chat with this one line
 > המשך עבודה על KesherAI: קרא docs/HANDOFF.md, docs/LEAD_GUIDE.md ו-docs/WORK_LIST.md, ותמשיך מהמשימה הבאה ברשימה.
 
