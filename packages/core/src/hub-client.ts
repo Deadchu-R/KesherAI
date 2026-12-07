@@ -611,10 +611,11 @@ export class HubClient {
    * model call at a time), same proposals and Apply.
    *
    * @param ask - The page's ask (checked with `parseTaskChatAsk`).
+   * @param onPartial - Gets the model's reply so far while it writes (the page's "Writing…" bubble; task-chat-stream.ts).
    * @returns The answer.
    */
-  taskChat(ask: TaskChatAsk): Promise<TaskChatAnswer> {
-    return this.chat.handle(ask);
+  taskChat(ask: TaskChatAsk, onPartial?: (text: string) => void): Promise<TaskChatAnswer> {
+    return this.chat.handle(ask, onPartial);
   }
 
   /**
@@ -622,10 +623,11 @@ export class HubClient {
    * {@link HubClient.taskChat}, with each message routed to who should do it (lead-chat.ts).
    *
    * @param ask - The page's ask (checked with `parseTaskChatAsk`).
+   * @param onPartial - Gets a model reply so far while it writes (the page's "Writing…" bubble; task-chat-stream.ts).
    * @returns The answer.
    */
-  leadChat(ask: TaskChatAsk): Promise<TaskChatAnswer> {
-    return this.lead.handle(ask);
+  leadChat(ask: TaskChatAsk, onPartial?: (text: string) => void): Promise<TaskChatAnswer> {
+    return this.lead.handle(ask, onPartial);
   }
 
   /**

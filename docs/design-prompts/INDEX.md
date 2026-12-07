@@ -28,5 +28,6 @@ One markdown file per board. Claude sends each through `kesher_add_design` (Desi
 | 11 | ResearchMoveMode | [11-research-move-button.md](11-research-move-button.md) | U |
 | 12 | ModelLoadSettings3090 | [12-rtx3090-preset.md](12-rtx3090-preset.md) | U |
 | 13 | RunsAttemptsFold | [13-runs-attempts-fold.md](13-runs-attempts-fold.md) | U |
+| 14 | TaskChatWriting | [14-task-chat-writing-bubble.md](14-task-chat-writing-bubble.md) | U |
 
 Scenario files that already exist for some of these (render side, not part of the prompt): `tools/design/scenarios/pc-health-disk-extra.json`, `gemini-batch.json`, `agent-overlay.json`.

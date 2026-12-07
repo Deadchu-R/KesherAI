@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { isAbsolute, join } from "node:path";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import { startSSE } from "../sse.js";
+import { streamTaskChat } from "../task-chat-stream.js";
 import { isLocalRequest, pairedDeviceIdOf, pairedDeviceOf } from "../auth.js";
 import { inboxRunId } from "../agent-activity.js";
 import type { TaskInbox } from "../inbox-runner.js";
@@ -146,6 +147,23 @@ export async function taskInboxRoutes(app: FastifyInstance, s: KesherServices, i
     if (!s.hub) return reply.code(503).send({ error: "The lead chat is not ready on this PC yet." });
     return s.hub.leadChat(ask);
   });
+
+  /**
+   * The two chats above answered as a stream (task-chat-stream.ts): `{ partial }` events with the small CPU model's
+   * reply so far (the page's "Writing…" bubble), then one `{ answer }` (the same as the plain route) or `{ error }`.
+   * The checks answer as JSON before the stream starts. Works the same from a paired phone in remote.
+   */
+  for (const [path, of] of [["/api/task-inbox/chat/stream", "taskChat"], ["/api/lead-chat/stream", "leadChat"]] as const) {
+    app.post(path, async (req, reply) => {
+      const ask = parseTaskChatAsk(req.body);
+      if (!ask) return reply.code(400).send({ error: "Write a message (or pick a proposal) first." });
+      const hub = s.hub;
+      if (!hub) return reply.code(503).send({ error: "The chat is not ready on this PC yet." });
+      const sse = startSSE(req, reply);
+      await streamTaskChat(sse.send, (onPartial) => hub[of](ask, onPartial));
+      sse.end();
+    });
+  }
 
   /**
    * The lead chat's live feed (Server-Sent Events, lead-feed.ts): each note the PC sends about a task as a status card

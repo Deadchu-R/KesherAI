@@ -13,7 +13,7 @@
  */
 import { useEffect, useId, useRef, useState } from "react";
 import { TASK_CHAT_STARTERS, applyStarter, type InboxState, type LeadEstimateWhy, type InboxTaskView, type TaskChatAnswer, type TaskChatLead, type TaskChatLogRow, type TaskChatProposal } from "@kesher/shared";
-import { api } from "../api";
+import { api, streamPost } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { actionText, executorName, pausingGames, scoreText, whyRows, type DispatchPreview } from "../dispatch-view";
@@ -178,6 +178,9 @@ const leadKept: ChatLine[] = [];
 /** A chat id the server accepts (`[\w-]{1,64}`). */
 const chatId = (): string => (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`).replace(/[^\w-]/g, "");
 
+/** One event of the streamed chat answer (core task-chat-stream.ts): the reply so far, then the answer or an error. */
+type ChatStreamEvent = { partial?: string; answer?: TaskChatAnswer; error?: string };
+
 /**
  * The chat with the dispatcher: a side panel on the computer, full screen on the phone (styles.css `.tinbox-chat`).
  * Messages go to the CPU's small chat model (Settings › CPU models); a proposal shows its changes with Apply / Cancel.
@@ -192,6 +195,8 @@ export function DispatchChat({ s, onClose, onChanged, lead = false, local }: { s
   const endpoint = lead ? "/api/lead-chat" : "/api/task-inbox/chat";
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  /** The small model's reply so far while it writes (the "Writing…" bubble); the answer replaces it. */
+  const [writing, setWriting] = useState<string>();
   const input = useRef<HTMLTextAreaElement>(null);
   const end = useRef<HTMLDivElement>(null);
   const he = isHe();
@@ -204,10 +209,26 @@ export function DispatchChat({ s, onClose, onChanged, lead = false, local }: { s
     end.current?.scrollIntoView?.({ block: "end" });
     if (lead) leadKept.splice(0, leadKept.length, ...lines.slice(-60));
   }, [lines, lead]);
+  useEffect(() => {
+    if (writing) end.current?.scrollIntoView?.({ block: "end" });
+  }, [writing]);
+  /** A "say" is streamed so the reply shows while the model writes; the other asks answer at once from the board. */
+  const answerOf = async (payload: Record<string, unknown>, stream: boolean): Promise<TaskChatAnswer> => {
+    if (!stream) return api<TaskChatAnswer>(endpoint, { method: "POST", body: payload });
+    let answer: TaskChatAnswer | undefined;
+    let error: string | undefined;
+    await streamPost<ChatStreamEvent>(`${endpoint}/stream`, payload, (e) => {
+      if (typeof e.partial === "string") setWriting(e.partial);
+      if (e.answer) answer = e.answer;
+      if (typeof e.error === "string") error = e.error;
+    });
+    if (!answer) throw new Error(error ?? L("הצ'אט לא ענה. נסו שוב.", "The chat did not answer. Try again."));
+    return answer;
+  };
   const ask = async (body: { op: "say" | "apply" | "cancel" | "status" | "summary" | "undo" | "log"; text?: string; proposalId?: string; confirmBulk?: boolean; logId?: string; lang?: "he" | "en" }) => {
     setSending(true);
     try {
-      const a = await api<TaskChatAnswer>(endpoint, { method: "POST", body: { chatId: chatId(), at: Date.now(), ...body } });
+      const a = await answerOf({ chatId: chatId(), at: Date.now(), ...body }, body.op === "say");
       setLines((ls) => [
         ...ls.map((l) => (l.proposal && (a.proposalId === l.proposal.id || body.proposalId === l.proposal.id) && a.kind !== "refused" ? { ...l, used: true } : l)),
         { key: a.chatId, who: "pc", text: a.kind === "log" ? (a.log?.length ? L("השינויים ב-24 השעות האחרונות:", "Changes of the last 24 hours:") : L("עוד לא בוצעו שינויים.", "No changes yet.")) : a.kind === "undone" ? L(`בוטל (${a.text}).`, `Undone (${a.text}).`) : a.text, ...(a.proposal ? { proposal: a.proposal } : {}), ...(a.log?.length ? { log: a.log } : {}), ...(a.kind === "refused" ? { refused: true } : {}), ...(a.lead ? { lead: a.lead } : {}) },
@@ -222,6 +243,7 @@ export function DispatchChat({ s, onClose, onChanged, lead = false, local }: { s
       toast((e as Error).message);
     } finally {
       setSending(false);
+      setWriting(undefined);
     }
   };
   const send = () => {
@@ -288,7 +310,15 @@ export function DispatchChat({ s, onClose, onChanged, lead = false, local }: { s
             )}
           </div>
         ))}
-        {sending && <p className="small muted" role="status">{L("עובד על זה…", "Working on it…")}</p>}
+        {sending && writing
+          ? (
+            // The reply so far (hidden from screen readers: the full answer that replaces it is read out once).
+            <div className="tinbox-chat-msg pc writing">
+              <p dir="auto" aria-hidden="true">{writing}</p>
+              <span className="small muted" role="status">{L("כותב…", "Writing…")}</span>
+            </div>
+          )
+          : sending && <p className="small muted" role="status">{L("עובד על זה…", "Working on it…")}</p>}
         <div ref={end} />
       </div>
       <div className="row wrap">
