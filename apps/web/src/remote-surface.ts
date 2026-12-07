@@ -27,6 +27,24 @@ export function remoteFromResult(tool: string, ok: boolean, extra?: ResultExtra)
   return { kind: REMOTE_DATA_KIND, id: `remote-control-${at}`, title: "Remote control", data: JSON.stringify({ at, monitors }) };
 }
 
+/** What the card reads from `GET /api/remote-desktop` (`screens`: the last picture was black or found no monitor). */
+export type RemoteCardStatus = { enabled: boolean; hasPin: boolean; active: boolean; screens?: "off" | "none" };
+
+/** The key the remote page keeps this tab's session token under (RemotePage.tsx). */
+export const REMOTE_TOKEN_KEY = "kesher.remoteDesktop";
+
+/**
+ * Whether the compact card offers "Wake the screen" (board RemoteWakeNote, chat-card variant): only while a session is
+ * on, its last picture was black, and this tab holds that session's token (the wake needs it; another device only
+ * sees the status and "Open viewer").
+ *
+ * @param st - The status (undefined while it loads).
+ * @param token - This tab's session token, if any.
+ */
+export function cardCanWake(st: RemoteCardStatus | undefined, token: string | null | undefined): boolean {
+  return !!st?.active && st.screens === "off" && !!token;
+}
+
 /**
  * The card's second line: the state of the page (from `/api/remote-desktop`) and how many monitors the tool saw.
  *
@@ -34,9 +52,11 @@ export function remoteFromResult(tool: string, ok: boolean, extra?: ResultExtra)
  * @param monitors - The monitors the tool counted.
  * @param he - Hebrew.
  */
-export function remoteCardLine(st: { enabled: boolean; hasPin: boolean; active: boolean } | undefined, monitors: number, he: boolean): string {
+export function remoteCardLine(st: RemoteCardStatus | undefined, monitors: number, he: boolean): string {
   const mons = monitors > 1 ? (he ? ` · ${monitors} מסכים` : ` · ${monitors} monitors`) : "";
   if (!st) return he ? "בודק…" : "Checking…";
+  if (st.active && st.screens === "off") return he ? "מסכי המחשב כבויים · שומר עליו ער בזמן הצפייה" : "The computer's screens are off · Keeping it awake while you watch";
+  if (st.active && st.screens === "none") return he ? "לא נמצא מסך במחשב. הצפייה מנסה שוב" : "No screen found on the computer. The viewer keeps trying";
   if (st.active) return (he ? "הטלפון שולט עכשיו" : "The phone is in control now") + mons;
   if (!st.enabled) return (he ? "כבוי. מפעילים בהגדרות במחשב" : "Off. Switch it on in Settings on the PC") + mons;
   if (!st.hasPin) return (he ? "דרוש קוד. קובעים אותו במחשב" : "Needs a PIN. Set it on the PC") + mons;

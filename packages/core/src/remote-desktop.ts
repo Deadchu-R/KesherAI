@@ -73,6 +73,8 @@ export type RemoteInput =
   | { kind: "key"; combo: string };
 
 const IDLE_MS = 15 * 60_000;
+/** How long the "screens are off / no monitor" mark of the last picture stays in `status()` (the viewer asks every few seconds). */
+export const SCREENS_FRESH_MS = 15_000;
 
 /**
  * The screen could not be captured, though the session is fine: `no-display` when no monitor is on or attached,
@@ -91,7 +93,7 @@ export class CaptureError extends Error {
 
 /** The remote session: PIN check, pictures, input. */
 export class RemoteDesktop {
-  private session: { token: string; at: number; started: number; device: string; display?: string; sub?: string } | undefined;
+  private session: { token: string; at: number; started: number; device: string; display?: string; sub?: string; screens?: { state: "off" | "none"; at: number } } | undefined;
   /** Google sign-ins in progress and their tickets (remote-google.ts). */
   readonly gate = new GoogleGate();
   /** How many times in a row the PIN lock came on (each lock lasts twice as long, up to 6 hours). */
@@ -112,12 +114,23 @@ export class RemoteDesktop {
    */
   constructor(private settings: () => RemoteDesktopSettings, private be: () => Backend = screenControl, private screens: () => DisplaySource | undefined = () => undefined) {}
 
-  /** For the computer's banner and Settings; `display` is the monitor the phone is on ("all" or absent: all). */
-  status(): { enabled: boolean; hasPin: boolean; active: boolean; since?: string; device?: string; display?: string; locked: boolean; google: boolean } {
+  /**
+   * For the computer's banner, Settings and the chat card; `display` is the monitor the phone is on ("all" or absent:
+   * all). `screens` is set while a session's last picture was black (`off`: the monitors sleep) or found no monitor
+   * (`none`), and only for `SCREENS_FRESH_MS` after that picture, so a viewer that stopped watching never leaves it.
+   */
+  status(): { enabled: boolean; hasPin: boolean; active: boolean; since?: string; device?: string; display?: string; screens?: "off" | "none"; locked: boolean; google: boolean } {
     this.expire();
     const s = this.settings();
     const on = this.session;
-    return { enabled: s.enabled, hasPin: !!s.pinHash, google: !!s.google, active: !!on, ...(on ? { since: new Date(on.started).toISOString(), device: on.device, ...(on.display ? { display: on.display } : {}) } : {}), locked: Date.now() < this.lockedUntil };
+    const screens = on?.screens && Date.now() - on.screens.at < SCREENS_FRESH_MS ? on.screens.state : undefined;
+    return { enabled: s.enabled, hasPin: !!s.pinHash, google: !!s.google, active: !!on, ...(on ? { since: new Date(on.started).toISOString(), device: on.device, ...(on.display ? { display: on.display } : {}), ...(screens ? { screens } : {}) } : {}), locked: Date.now() < this.lockedUntil };
+  }
+
+  /** Notes what the last picture showed: black (`off`), no monitor (`none`) or a lit picture (clears it). */
+  private noteScreens(state: "off" | "none" | undefined) {
+    if (!this.session) return;
+    this.session.screens = state ? { state, at: Date.now() } : undefined;
   }
 
   private expire() {
@@ -281,6 +294,7 @@ export class RemoteDesktop {
       const [shot] = await src.capture(w, [d.id]).catch(() => []);
       if (shot) {
         this.session!.display = d.id;
+        this.noteScreens(shot.dark ? "off" : undefined);
         return { image: shot.image, type: shot.type, width: shot.width, height: shot.height, display: d.id, key, ...(shot.dark ? { dark: true } : {}) };
       }
     }
@@ -289,8 +303,10 @@ export class RemoteDesktop {
       shot = await this.be().screenshot(w);
     } catch (err) {
       // No monitor on or attached (or the capture is refused): the session stays; the phone says why and tries again.
+      if (!list.length) this.noteScreens("none");
       throw new CaptureError(list.length ? "failed" : "no-display", (err as Error).message);
     }
+    this.noteScreens(undefined);
     this.map = { scale: shot.scale || 1, left: shot.left ?? 0, top: shot.top ?? 0 };
     if (this.session) this.session.display = "all";
     return { image: shot.png, type: "image/png", width: shot.width, height: shot.height, display: "all", key };

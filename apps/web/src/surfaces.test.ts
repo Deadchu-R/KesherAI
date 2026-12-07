@@ -166,7 +166,7 @@ test("companion_status opens the companion surface (only its own successful step
   assert.deepEqual([s.kinds, s.tools, s.phone], [["companion"], ["companion_status"], "view+ask"]);
 });
 
-import { REMOTE_DATA_KIND, remoteCardLine, remoteFromResult } from "./remote-surface.js";
+import { REMOTE_DATA_KIND, cardCanWake, remoteCardLine, remoteFromResult } from "./remote-surface.js";
 
 test("remote_control_status opens the remote-control surface (only its own successful step with a read time)", () => {
   const ok = remoteFromResult("remote_control_status", true, { surface: { kind: REMOTE_DATA_KIND, data: { at: 1764878400000, monitors: 3 } } });
@@ -185,6 +185,16 @@ test("the remote-control card says its state in Hebrew and English", () => {
   assert.match(remoteCardLine({ ...on, enabled: false }, 0, false), /^Off/);
   assert.match(remoteCardLine({ ...on, hasPin: false }, 0, true), /דרוש קוד/);
   assert.equal(remoteCardLine(undefined, 0, false), "Checking…");
+  // RemoteWakeNote, compact chat card: the screens' state, and Wake only in the tab that holds the session.
+  const off = { ...on, active: true, screens: "off" as const };
+  assert.match(remoteCardLine(off, 2, false), /screens are off · Keeping it awake/);
+  assert.match(remoteCardLine(off, 2, true), /מסכי המחשב כבויים/);
+  assert.match(remoteCardLine({ ...off, screens: "none" }, 1, false), /^No screen found/);
+  assert.equal(cardCanWake(off, "tok"), true);
+  assert.equal(cardCanWake(off, null), false, "another device has no token to wake with");
+  assert.equal(cardCanWake({ ...off, screens: "none" }, "tok"), false, "no monitor: nothing to wake");
+  assert.equal(cardCanWake({ ...off, active: false }, "tok"), false);
+  assert.equal(cardCanWake(undefined, "tok"), false);
 });
 
 import { GEMINI_BATCH_KIND, geminiBatchFromResult } from "./gemini-batch-surface.js";

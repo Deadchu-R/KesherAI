@@ -236,14 +236,17 @@ test("monitors off: a black picture is marked, no monitor is a capture error (no
   const rd = new RemoteDesktop(() => ({ enabled: true, pinHash: hashPin("246810") }), () => be, () => screens);
   const s = rd.start("246810", "phone");
   assert.equal((await rd.frame(s, 800)).dark, true);
+  assert.equal(rd.status().screens, "off", "the chat card can say the screens are off");
   assert.equal(views, 1, "each picture tells the desktop app someone watches (keeps monitors awake)");
   list = [];
   const err = await rd.frame(s, 800).catch((e: unknown) => e);
   assert.ok(err instanceof CaptureError);
   assert.equal(err.reason, "no-display");
   assert.equal(rd.status().active, true, "the session goes on");
+  assert.equal(rd.status().screens, "none");
   shotFails = false;
   assert.equal((await rd.frame(s, 800)).dark, undefined);
+  assert.equal(rd.status().screens, undefined, "a lit picture clears the mark");
   assert.equal(await rd.wake(s), true);
   assert.deepEqual(done, ["move 40,50"], "the cursor stays where it was");
   await assert.rejects(rd.wake("nope"), /ended/);

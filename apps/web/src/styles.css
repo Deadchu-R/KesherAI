@@ -5399,6 +5399,12 @@ a.cw-row:hover .cw-title { text-decoration: underline; }
 .remote-sf { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
 .remote-sf-body { flex: 1; min-height: 0; min-width: 0; overflow: auto; }
 .remote-card .item-card-text { min-width: 0; overflow-wrap: anywhere; }
+/* Compact RemoteWakeNote under the remote card: one row that wraps; 44 px targets for the phone. */
+.remote-card-wrap { width: min(100%, 420px); }
+.remote-card-wrap .remote-card { width: 100%; }
+.remote-card-wake { gap: 8px; align-items: center; margin: -2px 0 6px; min-width: 0; }
+.remote-card-wake button { min-height: 44px; }
+.remote-card-wake small { min-width: 0; overflow-wrap: anywhere; }
 .control-sf { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .control-head { display: flex; align-items: center; gap: 8px; padding: 8px 10px; flex: none; }
 .control-body { flex: 1; min-height: 0; overflow: auto; padding: 4px 8px; }
