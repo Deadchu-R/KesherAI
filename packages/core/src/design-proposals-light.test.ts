@@ -50,7 +50,7 @@ const real = (i: number): DesignProposal => ({
 
 test("GET /api/design-proposals?fields=canvas: the small canvas index with the pictures' version", async () => {
   const items = Array.from({ length: 180 }, (_, i) => real(i));
-  const store = { list: async () => items, candidatesDir: "c", queueAhead: () => undefined } as unknown as DesignProposals;
+  const store = { list: async () => items, candidatesDir: "c", queueAhead: () => undefined, heldByGame: () => false } as unknown as DesignProposals;
   const app = Fastify();
   await designProposalRoutes(app, store);
   const sum = await app.inject({ method: "GET", url: "/api/design-proposals?fields=summary" });
