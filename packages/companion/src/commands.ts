@@ -22,8 +22,10 @@ export interface CommandDeps {
   stopApp: () => Promise<void>;
   /** Looks for a newer version, downloads it, checks it, closes KesherAI and installs it. */
   updateApp: () => Promise<CommandResult>;
-  /** Turns "start with Windows" on or off. */
+  /** Turns "start with Windows" (elsewhere: start at sign-in) on or off. */
   setAutostart: (on: boolean) => Promise<void>;
+  /** The system it runs on (process.platform; default the real one), for the words of the answer. */
+  system?: string;
   /** The chat with Claude Code (chat.ts `ChatService.handle`): its commands never wait for the others. */
   chat: (name: ChatCommandName, arg: unknown) => Promise<CommandResult>;
 }
@@ -109,6 +111,9 @@ async function run(d: CommandDeps, name: Exclude<CommandName, "status" | ChatCom
     case "autostart": {
       if (typeof arg !== "boolean") return { ok: false, say: say('Send true or false for "autostart".', 'שלחו true או false עבור "autostart".') };
       await d.setAutostart(arg);
+      if ((d.system ?? process.platform) !== "win32") {
+        return { ok: true, say: arg ? say("The Companion will start when you sign in.", "ה-Companion יופעל כשתיכנסו למחשב.") : say("The Companion will not start when you sign in.", "ה-Companion לא יופעל כשתיכנסו למחשב.") };
+      }
       return { ok: true, say: arg ? say("The Companion will start with Windows.", "ה-Companion יופעל עם Windows.") : say("The Companion will not start with Windows.", "ה-Companion לא יופעל עם Windows.") };
     }
   }

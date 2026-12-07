@@ -28,8 +28,10 @@ export interface CompanionStatus {
   disk: { drive: string; freeBytes?: number; lowForUpdate: boolean };
   watchdog: { used: number; max: number; stoppedByUser: boolean };
   update: { phase: UpdatePhase; latest?: string; available?: boolean; error?: Say };
-  /** Whether the Companion starts with Windows (opt-in). */
+  /** Whether the Companion starts when the user signs in (opt-in; "Start with Windows" on Windows). */
   autostart: boolean;
+  /** The system the Companion runs on (process.platform), so a page on the phone names the switch right. */
+  system?: string;
 }
 
 /** The answer to one command. */

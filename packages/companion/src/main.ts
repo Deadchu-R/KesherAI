@@ -109,6 +109,7 @@ async function main(): Promise<void> {
       watchdog: watchdog.usage(Date.now()),
       update,
       autostart: await platform.autostartOn(),
+      system: process.platform,
     };
   };
   const isUp = async () => (await readStatus()).app.running;

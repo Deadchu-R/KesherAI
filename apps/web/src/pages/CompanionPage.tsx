@@ -18,6 +18,13 @@ interface CompanionStatus {
   watchdog: { used: number; max: number; stoppedByUser: boolean };
   update: { phase: string; latest?: string; available?: boolean };
   autostart: boolean;
+  /** process.platform of the computer the Companion runs on (older Companions do not send it: Windows). */
+  system?: string;
+}
+
+/** The sign-in start switch's name for the Companion's own computer (not this browser's: the page may be on the phone). */
+function autostartLabel(system: string | undefined): string {
+  return !system || system === "win32" ? L("התחל עם Windows", "Start with Windows") : L("התחל כשאני נכנס למחשב", "Start when I sign in");
 }
 
 /** The commands the buttons send: the Companion allows only its own list. */
@@ -157,7 +164,7 @@ function CompanionBody() {
       {s && (
         <label className="row" style={{ minHeight: 44, gap: 10 }}>
           <input type="checkbox" checked={s.autostart} disabled={!!busy || gone} onChange={(e) => void run("autostart", e.target.checked)} />
-          <span>{L("התחל עם Windows", "Start with Windows")}</span>
+          <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>{autostartLabel(s.system)}</span>
         </label>
       )}
       {!gone && <CompanionPhoneLink />}
@@ -166,7 +173,7 @@ function CompanionBody() {
         <ul className="small" style={{ margin: 0, paddingInlineStart: 18 }}>
           <li>{L("מצב: KesherAI רץ / סגור / לא עונה, וכמה מקום פנוי ב-C:", "Status: KesherAI running / closed / not answering, and free space on C:")}</li>
           <li>{L("פתח · הפעל מחדש · סגור · תקן · התקן עדכון", "Open · Restart · Stop · Repair · Install update")}</li>
-          <li>{L("מצב מלא (חלון), התחל עם Windows, סגור את ה-Companion", "Full status (window), Start with Windows, Quit Companion")}</li>
+          <li>{`${L("מצב מלא (חלון)", "Full status (window)")}, ${autostartLabel(s?.system)}, ${L("סגור את ה-Companion", "Quit Companion")}`}</li>
         </ul>
       </section>
       {!gone && <CompanionChat />}

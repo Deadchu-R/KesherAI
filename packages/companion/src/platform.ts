@@ -1,13 +1,13 @@
 /**
  * The computer-facing part: finding, starting and closing KesherAI, asking its API, free space, "start with Windows"
- * and running the installer. Windows first (the Companion is a Windows tray program for now); on other systems the
+ * (a launch agent on macOS, an autostart entry on Linux) and running the installer. Windows first (the Companion is a Windows tray program for now); on other systems the
  * process calls answer "not running" and starting uses KESHER_APP_EXE.
  */
 import { execFile, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
-import { readFile, statfs } from "node:fs/promises";
+import { mkdir, readFile, rm, statfs, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { promisify } from "node:util";
 
 const exec = promisify(execFile);
@@ -190,9 +190,96 @@ export async function relaunchSelf(launcher: string, delaySeconds = 4): Promise<
   return true;
 }
 
-/** Whether the Companion starts with Windows. */
+/** The macOS launch agent's label (and file name, plus `.plist`). */
+export const LAUNCH_AGENT_LABEL = "com.kesherai.companion";
+/** The Linux autostart entry's file name (freedesktop.org autostart, read by GNOME, KDE, Xfce and the rest). */
+export const AUTOSTART_DESKTOP_FILE = "kesher-companion.desktop";
+
+/** Where and what the sign-in start entry is on macOS and Linux. */
+export interface AutostartEntry {
+  /** The file that makes the system start the Companion when the user signs in. */
+  file: string;
+  /** Its whole text. */
+  text: string;
+}
+
+/** Escapes text for an XML (plist) string. */
+function xml(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
+}
+
+/**
+ * Quotes one argument for a `.desktop` file's `Exec=` line: inside double quotes `"`, `` ` ``, `$` and `\` take a
+ * backslash, `%` is doubled (a field code otherwise), and the whole line's backslashes are doubled once more because
+ * the key's value is itself an escaped string (Desktop Entry Specification, "The Exec key").
+ */
+export function desktopExecArg(arg: string): string {
+  const quoted = `"${arg.replace(/["`$\\]/g, (c) => `\\${c}`)}"`;
+  return quoted.replace(/%/g, "%%").replace(/\\/g, "\\\\");
+}
+
+/**
+ * The sign-in start entry for macOS (a per-user launch agent) or Linux (a freedesktop.org autostart file); undefined
+ * on Windows (the Run list in the registry is used there) and on other systems. Pure, so it is tested on any computer.
+ *
+ * Both run the same thing as the Companion runs now: KesherAI's own program in Node mode (`ELECTRON_RUN_AS_NODE=1`)
+ * with the Companion's `main.js`. Nothing runs as another user and nothing needs admin rights.
+ *
+ * @param o - `platform` (process.platform), `home` (the user's home folder), `xdgConfig` (XDG_CONFIG_HOME, Linux),
+ *   `exe` (KesherAI's program file) and `script` (the Companion's main.js).
+ */
+export function autostartEntry(o: { platform: string; home: string; xdgConfig?: string; exe: string; script: string }): AutostartEntry | undefined {
+  if (o.platform === "darwin") {
+    const text = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">',
+      '<plist version="1.0">',
+      "<dict>",
+      `  <key>Label</key><string>${LAUNCH_AGENT_LABEL}</string>`,
+      "  <key>ProgramArguments</key>",
+      `  <array><string>${xml(o.exe)}</string><string>${xml(o.script)}</string></array>`,
+      "  <key>EnvironmentVariables</key>",
+      "  <dict><key>ELECTRON_RUN_AS_NODE</key><string>1</string></dict>",
+      "  <key>RunAtLoad</key><true/>",
+      "  <key>ProcessType</key><string>Background</string>",
+      "</dict>",
+      "</plist>",
+      "",
+    ].join("\n");
+    return { file: join(o.home, "Library", "LaunchAgents", `${LAUNCH_AGENT_LABEL}.plist`), text };
+  }
+  if (o.platform === "linux") {
+    // A relative XDG_CONFIG_HOME is invalid by the spec and must be ignored.
+    const config = o.xdgConfig && o.xdgConfig.startsWith("/") ? o.xdgConfig : join(o.home, ".config");
+    const text = [
+      "[Desktop Entry]",
+      "Type=Application",
+      "Name=Kesher Companion",
+      "Comment=Keeps KesherAI reachable from the phone",
+      `Exec=env ELECTRON_RUN_AS_NODE=1 ${desktopExecArg(o.exe)} ${desktopExecArg(o.script)}`,
+      "Terminal=false",
+      "NoDisplay=true",
+      "X-GNOME-Autostart-enabled=true",
+      "",
+    ].join("\n");
+    return { file: join(config, "autostart", AUTOSTART_DESKTOP_FILE), text };
+  }
+  return undefined;
+}
+
+/** The sign-in start entry for this computer and this running Companion (its program and main.js). */
+function ownAutostartEntry(): AutostartEntry | undefined {
+  const script = process.argv[1];
+  if (!script) return undefined;
+  return autostartEntry({ platform: process.platform, home: homedir(), xdgConfig: process.env.XDG_CONFIG_HOME, exe: process.execPath, script });
+}
+
+/** Whether the Companion starts when the user signs in (Windows: the Run list; macOS: a launch agent; Linux: autostart). */
 export async function autostartOn(): Promise<boolean> {
-  if (process.platform !== "win32") return false;
+  if (process.platform !== "win32") {
+    const entry = ownAutostartEntry();
+    return !!entry && existsSync(entry.file);
+  }
   try {
     await exec("reg.exe", ["query", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", "/v", RUN_KEY_NAME], { windowsHide: true });
     return true;
@@ -201,9 +288,22 @@ export async function autostartOn(): Promise<boolean> {
   }
 }
 
-/** Turns "start with Windows" on or off (this user only; opt-in, off until asked). */
+/**
+ * Turns "start when I sign in" on or off (this user only; opt-in, off until asked). Windows uses the Run list and the
+ * launcher; macOS and Linux write or remove the entry from {@link autostartEntry} (the launch agent runs from the next
+ * sign-in, so nothing is loaded into launchd now and no second Companion starts).
+ *
+ * @param on - Whether it should start.
+ * @param launcher - The Companion's launcher script (kesher-companion.vbs, Windows only).
+ */
 export async function setAutostart(on: boolean, launcher: string): Promise<void> {
-  if (process.platform !== "win32") throw new Error("Start with Windows is only for Windows.");
+  if (process.platform !== "win32") {
+    const entry = ownAutostartEntry();
+    if (!entry) throw new Error("Starting at sign-in is not supported on this system.");
+    if (!on) return void (await rm(entry.file, { force: true }));
+    await mkdir(dirname(entry.file), { recursive: true });
+    return void (await writeFile(entry.file, entry.text, { mode: 0o644 }));
+  }
   const key = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
   if (on) await exec("reg.exe", ["add", key, "/v", RUN_KEY_NAME, "/t", "REG_SZ", "/d", `wscript.exe "${launcher}"`, "/f"], { windowsHide: true });
   else await exec("reg.exe", ["delete", key, "/v", RUN_KEY_NAME, "/f"], { windowsHide: true }).catch(() => undefined);

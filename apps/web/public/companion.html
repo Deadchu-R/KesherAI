@@ -48,7 +48,7 @@
     <button data-c="update" data-t="התקן עדכון|Install update" style="grid-column:1/-1">Install update</button>
   </div>
   <div class="card">
-    <label class="switch"><input type="checkbox" id="auto"> <span data-t="התחל עם Windows|Start with Windows">Start with Windows</span></label>
+    <label class="switch"><input type="checkbox" id="auto"> <span id="autoName" data-t="התחל עם Windows|Start with Windows">Start with Windows</span></label>
     <div id="say" class="note" role="status"></div>
   </div>
   <p class="note" data-t="הצ'אט עם Claude Code יגיע בשלב 2.|Chat with Claude Code comes in stage 2.">Chat with Claude Code comes in stage 2.</p>
@@ -80,6 +80,8 @@
     $("dog").textContent = s.watchdog.stoppedByUser ? L("כבוי (נסגר ידנית)", "Off (closed by you)") : L("הפעלות מחדש בשעה האחרונה: ", "Restarts this hour: ") + s.watchdog.used + "/" + s.watchdog.max;
     $("upd").textContent = s.update.phase !== "idle" && s.update.phase !== "error" ? s.update.phase : s.update.available ? L("זמין ", "Available ") + (s.update.latest || "") : L("מעודכן", "Up to date");
     $("auto").checked = !!s.autostart;
+    // Off Windows the switch is a sign-in start (launch agent / autostart entry); an older Companion sends no system.
+    if (s.system && s.system !== "win32") $("autoName").textContent = he ? "התחל כשאני נכנס למחשב" : "Start when I sign in";
     for (const b of document.querySelectorAll("button[data-c=stop],button[data-c=restart]")) b.disabled = !up;
   }
   async function refresh() {
