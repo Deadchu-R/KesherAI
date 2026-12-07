@@ -1,0 +1,1219 @@
+{
+  "group": "משימות · Tasks",
+  "now": "2026-12-07T10:00:00Z",
+  "mocks": [
+    {
+      "url": "**/api/gemini-batch",
+      "method": "GET",
+      "json": {
+        "rows": [
+          {
+            "key": "code:c-chain-ui",
+            "kind": "code",
+            "id": "c-chain-ui",
+            "title": "מסך שרשרת הגיבוי: כפתורי ▲▼ בטלפון",
+            "category": "0",
+            "state": "waiting",
+            "chars": 1900
+          },
+          {
+            "key": "design:r-20261207-41",
+            "kind": "design",
+            "id": "r-20261207-41",
+            "title": "כרטיס ההתראות של סוכנים שנתקעו",
+            "category": "0",
+            "state": "waiting",
+            "chars": 2400
+          },
+          {
+            "key": "design:r-20261207-42",
+            "kind": "design",
+            "id": "r-20261207-42",
+            "title": "דף העדכונים: התקנה כשהמחשב פנוי",
+            "category": "0a",
+            "state": "waiting",
+            "chars": 2550
+          },
+          {
+            "key": "research:63",
+            "kind": "research",
+            "id": "63",
+            "title": "תמלול שיחות בעברית על המעבד",
+            "category": "2",
+            "state": "waiting",
+            "chars": 1700
+          },
+          {
+            "key": "research:64",
+            "kind": "research",
+            "id": "64",
+            "title": "עורך וידאו: חיתוך לפי תמלול",
+            "category": "8",
+            "state": "waiting",
+            "chars": 1650
+          },
+          {
+            "key": "design:r-20261207-43",
+            "kind": "design",
+            "id": "r-20261207-43",
+            "title": "תפריט המודלים בטלפון",
+            "category": "2",
+            "state": "waiting",
+            "chars": 2200
+          },
+          {
+            "key": "deep:65",
+            "kind": "deep",
+            "id": "65",
+            "title": "שוק עוזרי הקוד המקומיים בישראל",
+            "category": "8",
+            "state": "waiting",
+            "chars": 2900
+          },
+          {
+            "key": "design:r-20261207-37",
+            "kind": "design",
+            "id": "r-20261207-37",
+            "title": "מרכז ההתראות: קיבוץ לפי סוכן",
+            "category": "0",
+            "state": "sent",
+            "chars": 2300,
+            "sentAt": {
+              "$ago": "25m"
+            },
+            "claim": "claimed"
+          },
+          {
+            "key": "research:60",
+            "kind": "research",
+            "id": "60",
+            "title": "סיכום התראות בטלפון עם Gemini Nano",
+            "category": "10",
+            "state": "sent",
+            "chars": 1650,
+            "sentAt": {
+              "$ago": "40m"
+            },
+            "claim": "claimed"
+          },
+          {
+            "key": "code:c-ao-pad",
+            "kind": "code",
+            "id": "c-ao-pad",
+            "title": "ריווח תחתון כשהפס הירוק כבוי",
+            "category": "0",
+            "state": "sent",
+            "chars": 2100,
+            "sentAt": {
+              "$ago": "1h"
+            },
+            "claim": "claimed"
+          },
+          {
+            "key": "design:r-20261207-38",
+            "kind": "design",
+            "id": "r-20261207-38",
+            "title": "הגדרות › מראה: מצב קומפקטי",
+            "category": "0a",
+            "state": "sent",
+            "chars": 2250,
+            "sentAt": {
+              "$ago": "3h"
+            },
+            "claim": "claimed"
+          },
+          {
+            "key": "research:62",
+            "kind": "research",
+            "id": "62",
+            "title": "מפת מאגר עם Tree-sitter לשפות נוספות",
+            "category": "2",
+            "state": "sent",
+            "chars": 1600,
+            "sentAt": {
+              "$ago": "12m"
+            },
+            "claim": "unconfirmed"
+          },
+          {
+            "key": "design:r-20261207-39",
+            "kind": "design",
+            "id": "r-20261207-39",
+            "title": "דף ההרצות: צ'יפ סיבת כישלון",
+            "category": "2",
+            "state": "sent",
+            "chars": 2350,
+            "sentAt": {
+              "$ago": "35m"
+            },
+            "claim": "unconfirmed"
+          }
+        ],
+        "categories": [
+          {
+            "id": "0",
+            "count": 4
+          },
+          {
+            "id": "0a",
+            "count": 2
+          },
+          {
+            "id": "2",
+            "count": 4
+          },
+          {
+            "id": "8",
+            "count": 2
+          },
+          {
+            "id": "10",
+            "count": 1
+          }
+        ],
+        "kinds": {
+          "code": 2,
+          "design": 6,
+          "research": 4,
+          "deep": 1
+        },
+        "limits": {
+          "maxInFlight": 10,
+          "perCopy": 10,
+          "copyChars": 7000
+        },
+        "used": 6,
+        "order": [
+          "design:r-20261207-43",
+          "design:r-20261207-41",
+          "design:r-20261207-42",
+          "code:c-chain-ui",
+          "research:63"
+        ],
+        "mode": "connector",
+        "remote": true
+      }
+    },
+    {
+      "url": "**/api/gemini-batch",
+      "method": "POST",
+      "json": {
+        "copies": [
+          {
+            "index": 1,
+            "total": 1,
+            "text": "KesherAI batch 20261207T1000-1: read the tasks with kesher_batch_get, claim them with kesher_batch_claim, then deliver.",
+            "ids": [
+              "design:r-20261207-31",
+              "design:r-20261207-32",
+              "design:r-20261207-33",
+              "design:r-20261207-34",
+              "design:r-20261207-35"
+            ],
+            "chars": 119,
+            "copyId": "20261207T1000-1",
+            "via": "connector",
+            "fullChars": 15800,
+            "parts": 2
+          }
+        ],
+        "held": [],
+        "matched": 5,
+        "perCopy": 10,
+        "maxChars": 7000,
+        "gem": false,
+        "mode": "connector"
+      }
+    },
+    {
+      "url": "**/api/gemini-batch/gem",
+      "method": "GET",
+      "json": {
+        "text": "KesherAI Gem instructions (design, code, research rules) …",
+        "chars": 6412,
+        "setUp": false,
+        "stale": false
+      }
+    },
+    {
+      "url": "**/api/gemini-batch/gem",
+      "method": "PUT",
+      "json": {
+        "text": "KesherAI Gem instructions (design, code, research rules) …",
+        "chars": 6412,
+        "setUp": true,
+        "stale": false
+      }
+    },
+    {
+      "url": "**/api/gemini-batch/mode",
+      "method": "PUT",
+      "json": {
+        "mode": "connector"
+      }
+    },
+    {
+      "url": "**/api/gemini-batch/state",
+      "method": "POST",
+      "json": {
+        "changed": 5
+      }
+    },
+    {
+      "url": "**/api/gemini-batch/limits",
+      "method": "GET",
+      "json": {
+        "maxInFlight": 10,
+        "perCopy": 10,
+        "copyChars": 7000
+      }
+    },
+    {
+      "url": "**/api/gemini-batch/order",
+      "method": "PUT",
+      "json": {
+        "order": []
+      }
+    },
+    {
+      "url": "**/api/conversations/c331",
+      "method": "GET",
+      "json": {
+        "id": "c331",
+        "projectId": null,
+        "title": "מה Gemini לקח",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": {
+          "$ago": "20m"
+        },
+        "updatedAt": {
+          "$ago": "2m"
+        },
+        "messageCount": 4,
+        "session": {
+          "id": "c331",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "user",
+            "text": "מה Gemini כבר לקח ממה ששלחתי?"
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_call",
+            "callId": "c331t",
+            "name": "gemini_batch_status",
+            "input": {}
+          },
+          {
+            "seq": 3,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_result",
+            "callId": "c331t",
+            "name": "gemini_batch_status",
+            "ok": true,
+            "output": "6 of 10 slots used: Gemini claimed 4, 2 were copied and await its claim (offered again after 30 min). Next copy: 4 tasks in your order.",
+            "surface": {
+              "kind": "gemini-batch",
+              "data": {
+                "at": {
+                  "$agoMs": "3m"
+                }
+              }
+            }
+          },
+          {
+            "seq": 4,
+            "at": {
+              "$ago": "2m"
+            },
+            "type": "assistant",
+            "turn": 1,
+            "text": "Gemini לקח 4 מתוך 6 המשימות שנשלחו. 2 הועתקו ועוד לא אושרו; אם לא יאשר תוך 30 דקות הן יוצעו שוב. ההעתקה הבאה כבר מוכנה: 4 משימות לפי הסדר שקבעת, ואפשר להזיז אותן ב-↑/↓ בכרטיס."
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c331/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    },
+    {
+      "url": "**/api/conversations/c332",
+      "method": "GET",
+      "json": {
+        "id": "c332",
+        "projectId": null,
+        "title": "What Gemini claimed",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": {
+          "$ago": "20m"
+        },
+        "updatedAt": {
+          "$ago": "2m"
+        },
+        "messageCount": 4,
+        "session": {
+          "id": "c332",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "user",
+            "text": "What has Gemini already claimed of what I sent?"
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_call",
+            "callId": "c332t",
+            "name": "gemini_batch_status",
+            "input": {}
+          },
+          {
+            "seq": 3,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_result",
+            "callId": "c332t",
+            "name": "gemini_batch_status",
+            "ok": true,
+            "output": "6 of 10 slots used: Gemini claimed 4, 2 were copied and await its claim (offered again after 30 min). Next copy: 4 tasks in your order.",
+            "surface": {
+              "kind": "gemini-batch",
+              "data": {
+                "at": {
+                  "$agoMs": "3m"
+                }
+              }
+            }
+          },
+          {
+            "seq": 4,
+            "at": {
+              "$ago": "2m"
+            },
+            "type": "assistant",
+            "turn": 1,
+            "text": "Gemini claimed 4 of the 6 tasks sent. 2 were copied but not claimed yet; if it does not claim them within 30 minutes they are offered again. The next copy is ready: 4 tasks in your order, and you can move them with ↑/↓ in the card."
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c332/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    }
+  ],
+  "boards": [
+    {
+      "id": "GeminiBatchClaims",
+      "title": "העתקה ל-Gemini, האישור: המונים (\"6 מתוך 10 תפוסים · Gemini לקח 4 מתוך 6 · 2 ממתינים לאישור\") ו\"הבאות בתור\" לפי הסדר שלך עם ↑/↓",
+      "titleEn": "Copy for Gemini, the claim: the counters (\"6 of 10 slots used · claimed 4 of 6 · 2 awaiting claim\") and \"Next for Gemini\" in your order with ↑/↓",
+      "route": "#/task-inbox?design",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1300,
+        "phone": 2000
+      },
+      "steps": [
+        {
+          "wait": ".gbatch-card > .gbatch-head"
+        },
+        {
+          "click": ".gbatch-card > .gbatch-head"
+        },
+        {
+          "wait": ".gbatch-slots"
+        },
+        {
+          "top": ".gbatch-slots"
+        },
+        {
+          "waitMs": 500
+        }
+      ]
+    },
+    {
+      "id": "GeminiBatchClaimChips",
+      "title": "העתקה ל-Gemini, האישור: \"בתהליך ב-Gemini\" — מתי נשלחה ושבב \"✓ Gemini לקח\" או \"⏳ ממתין לאישור\" (מוצע שוב אחרי 30 דקות)",
+      "titleEn": "Copy for Gemini, the claim: \"In progress at Gemini\" — sent time and a \"✓ claimed\" or \"⏳ awaiting claim\" chip (offered again after 30 min)",
+      "route": "#/task-inbox?design",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1300,
+        "phone": 2000
+      },
+      "steps": [
+        {
+          "wait": ".gbatch-card > .gbatch-head"
+        },
+        {
+          "click": ".gbatch-card > .gbatch-head"
+        },
+        {
+          "wait": ".gbatch-slots"
+        },
+        {
+          "top": ".gbatch-row.gbatch-sent"
+        },
+        {
+          "waitMs": 500
+        }
+      ]
+    },
+    {
+      "id": "GeminiBatchClaimsFull",
+      "title": "העתקה ל-Gemini, מלא: 10 מתוך 10 — \"אין מקום פנוי\", הרשימה האוטומטית ריקה עם הסיבה (\"מגבלת התהליכים ב-Gemini מלאה\") וכפתור ההעתקה כבוי עד ש-Gemini מחזיר תשובות",
+      "titleEn": "Copy for Gemini, full: 10 of 10 — \"no free slot\", the auto list empty with the reason and Copy disabled until answers come back",
+      "route": "#/task-inbox?design",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1300,
+        "phone": 2000
+      },
+      "mocks": [
+        {
+          "url": "**/api/gemini-batch",
+          "method": "GET",
+          "json": {
+            "rows": [
+              {
+                "key": "research:64",
+                "kind": "research",
+                "id": "64",
+                "title": "עורך וידאו: חיתוך לפי תמלול",
+                "category": "8",
+                "state": "waiting",
+                "chars": 1650
+              },
+              {
+                "key": "design:r-20261207-43",
+                "kind": "design",
+                "id": "r-20261207-43",
+                "title": "תפריט המודלים בטלפון",
+                "category": "2",
+                "state": "waiting",
+                "chars": 2200
+              },
+              {
+                "key": "deep:65",
+                "kind": "deep",
+                "id": "65",
+                "title": "שוק עוזרי הקוד המקומיים בישראל",
+                "category": "8",
+                "state": "waiting",
+                "chars": 2900
+              },
+              {
+                "key": "design:r-20261207-41",
+                "kind": "design",
+                "id": "r-20261207-41",
+                "title": "כרטיס ההתראות של סוכנים שנתקעו",
+                "category": "0",
+                "state": "sent",
+                "chars": 2400,
+                "sentAt": {
+                  "$ago": "8m"
+                },
+                "claim": "unconfirmed"
+              },
+              {
+                "key": "design:r-20261207-42",
+                "kind": "design",
+                "id": "r-20261207-42",
+                "title": "דף העדכונים: התקנה כשהמחשב פנוי",
+                "category": "0a",
+                "state": "sent",
+                "chars": 2550,
+                "sentAt": {
+                  "$ago": "8m"
+                },
+                "claim": "unconfirmed"
+              },
+              {
+                "key": "code:c-chain-ui",
+                "kind": "code",
+                "id": "c-chain-ui",
+                "title": "מסך שרשרת הגיבוי: כפתורי ▲▼ בטלפון",
+                "category": "0",
+                "state": "sent",
+                "chars": 1900,
+                "sentAt": {
+                  "$ago": "8m"
+                },
+                "claim": "claimed"
+              },
+              {
+                "key": "research:63",
+                "kind": "research",
+                "id": "63",
+                "title": "תמלול שיחות בעברית על המעבד",
+                "category": "2",
+                "state": "sent",
+                "chars": 1700,
+                "sentAt": {
+                  "$ago": "8m"
+                },
+                "claim": "claimed"
+              },
+              {
+                "key": "design:r-20261207-37",
+                "kind": "design",
+                "id": "r-20261207-37",
+                "title": "מרכז ההתראות: קיבוץ לפי סוכן",
+                "category": "0",
+                "state": "sent",
+                "chars": 2300,
+                "sentAt": {
+                  "$ago": "25m"
+                },
+                "claim": "claimed"
+              },
+              {
+                "key": "research:60",
+                "kind": "research",
+                "id": "60",
+                "title": "סיכום התראות בטלפון עם Gemini Nano",
+                "category": "10",
+                "state": "sent",
+                "chars": 1650,
+                "sentAt": {
+                  "$ago": "40m"
+                },
+                "claim": "claimed"
+              },
+              {
+                "key": "code:c-ao-pad",
+                "kind": "code",
+                "id": "c-ao-pad",
+                "title": "ריווח תחתון כשהפס הירוק כבוי",
+                "category": "0",
+                "state": "sent",
+                "chars": 2100,
+                "sentAt": {
+                  "$ago": "1h"
+                },
+                "claim": "claimed"
+              },
+              {
+                "key": "design:r-20261207-38",
+                "kind": "design",
+                "id": "r-20261207-38",
+                "title": "הגדרות › מראה: מצב קומפקטי",
+                "category": "0a",
+                "state": "sent",
+                "chars": 2250,
+                "sentAt": {
+                  "$ago": "3h"
+                },
+                "claim": "claimed"
+              },
+              {
+                "key": "research:62",
+                "kind": "research",
+                "id": "62",
+                "title": "מפת מאגר עם Tree-sitter לשפות נוספות",
+                "category": "2",
+                "state": "sent",
+                "chars": 1600,
+                "sentAt": {
+                  "$ago": "12m"
+                },
+                "claim": "unconfirmed"
+              },
+              {
+                "key": "design:r-20261207-39",
+                "kind": "design",
+                "id": "r-20261207-39",
+                "title": "דף ההרצות: צ'יפ סיבת כישלון",
+                "category": "2",
+                "state": "sent",
+                "chars": 2350,
+                "sentAt": {
+                  "$ago": "35m"
+                },
+                "claim": "unconfirmed"
+              }
+            ],
+            "categories": [
+              {
+                "id": "8",
+                "count": 2
+              },
+              {
+                "id": "2",
+                "count": 4
+              },
+              {
+                "id": "0",
+                "count": 4
+              },
+              {
+                "id": "0a",
+                "count": 2
+              },
+              {
+                "id": "10",
+                "count": 1
+              }
+            ],
+            "kinds": {
+              "research": 4,
+              "design": 6,
+              "deep": 1,
+              "code": 2
+            },
+            "limits": {
+              "maxInFlight": 10,
+              "perCopy": 10,
+              "copyChars": 7000
+            },
+            "used": 10,
+            "order": [],
+            "mode": "connector",
+            "remote": true
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".gbatch-card > .gbatch-head"
+        },
+        {
+          "click": ".gbatch-card > .gbatch-head"
+        },
+        {
+          "wait": ".gbatch-slots"
+        },
+        {
+          "top": ".gbatch-slots"
+        },
+        {
+          "waitMs": 500
+        }
+      ]
+    },
+    {
+      "id": "GeminiBatchClaimsEn",
+      "title": "העתקה ל-Gemini באנגלית: המונים, הרשימה האוטומטית עם ↑/↓ ושבבי האישור",
+      "titleEn": "Copy for Gemini in English: the counters, the auto list with ↑/↓ and the claim chips",
+      "route": "#/task-inbox?design",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 1300,
+        "phone": 2000
+      },
+      "mocks": [
+        {
+          "url": "**/api/gemini-batch",
+          "method": "GET",
+          "json": {
+            "rows": [
+              {
+                "key": "code:c-chain-ui",
+                "kind": "code",
+                "id": "c-chain-ui",
+                "title": "Backup chain screen: ▲▼ buttons on the phone",
+                "category": "0",
+                "state": "waiting",
+                "chars": 1900
+              },
+              {
+                "key": "design:r-20261207-41",
+                "kind": "design",
+                "id": "r-20261207-41",
+                "title": "Card for stuck agents' alerts",
+                "category": "0",
+                "state": "waiting",
+                "chars": 2400
+              },
+              {
+                "key": "design:r-20261207-42",
+                "kind": "design",
+                "id": "r-20261207-42",
+                "title": "Updates page: install when the PC is free",
+                "category": "0a",
+                "state": "waiting",
+                "chars": 2550
+              },
+              {
+                "key": "research:63",
+                "kind": "research",
+                "id": "63",
+                "title": "Hebrew call transcription on the CPU",
+                "category": "2",
+                "state": "waiting",
+                "chars": 1700
+              },
+              {
+                "key": "research:64",
+                "kind": "research",
+                "id": "64",
+                "title": "Video editor: cut by transcript",
+                "category": "8",
+                "state": "waiting",
+                "chars": 1650
+              },
+              {
+                "key": "design:r-20261207-43",
+                "kind": "design",
+                "id": "r-20261207-43",
+                "title": "Model menu on the phone",
+                "category": "2",
+                "state": "waiting",
+                "chars": 2200
+              },
+              {
+                "key": "deep:65",
+                "kind": "deep",
+                "id": "65",
+                "title": "Local coding assistants market in Israel",
+                "category": "8",
+                "state": "waiting",
+                "chars": 2900
+              },
+              {
+                "key": "design:r-20261207-37",
+                "kind": "design",
+                "id": "r-20261207-37",
+                "title": "Notification center: grouped by agent",
+                "category": "0",
+                "state": "sent",
+                "chars": 2300,
+                "sentAt": {
+                  "$ago": "25m"
+                },
+                "claim": "claimed"
+              },
+              {
+                "key": "research:60",
+                "kind": "research",
+                "id": "60",
+                "title": "Phone notification summaries with Gemini Nano",
+                "category": "10",
+                "state": "sent",
+                "chars": 1650,
+                "sentAt": {
+                  "$ago": "40m"
+                },
+                "claim": "claimed"
+              },
+              {
+                "key": "code:c-ao-pad",
+                "kind": "code",
+                "id": "c-ao-pad",
+                "title": "Bottom padding when the green bar is off",
+                "category": "0",
+                "state": "sent",
+                "chars": 2100,
+                "sentAt": {
+                  "$ago": "1h"
+                },
+                "claim": "claimed"
+              },
+              {
+                "key": "design:r-20261207-38",
+                "kind": "design",
+                "id": "r-20261207-38",
+                "title": "Settings › Appearance: compact mode",
+                "category": "0a",
+                "state": "sent",
+                "chars": 2250,
+                "sentAt": {
+                  "$ago": "3h"
+                },
+                "claim": "claimed"
+              },
+              {
+                "key": "research:62",
+                "kind": "research",
+                "id": "62",
+                "title": "Repo map with Tree-sitter for more languages",
+                "category": "2",
+                "state": "sent",
+                "chars": 1600,
+                "sentAt": {
+                  "$ago": "12m"
+                },
+                "claim": "unconfirmed"
+              },
+              {
+                "key": "design:r-20261207-39",
+                "kind": "design",
+                "id": "r-20261207-39",
+                "title": "Runs page: failure-reason chip",
+                "category": "2",
+                "state": "sent",
+                "chars": 2350,
+                "sentAt": {
+                  "$ago": "35m"
+                },
+                "claim": "unconfirmed"
+              }
+            ],
+            "categories": [
+              {
+                "id": "0",
+                "count": 4
+              },
+              {
+                "id": "0a",
+                "count": 2
+              },
+              {
+                "id": "2",
+                "count": 4
+              },
+              {
+                "id": "8",
+                "count": 2
+              },
+              {
+                "id": "10",
+                "count": 1
+              }
+            ],
+            "kinds": {
+              "code": 2,
+              "design": 6,
+              "research": 4,
+              "deep": 1
+            },
+            "limits": {
+              "maxInFlight": 10,
+              "perCopy": 10,
+              "copyChars": 7000
+            },
+            "used": 6,
+            "order": [
+              "design:r-20261207-43",
+              "design:r-20261207-41",
+              "design:r-20261207-42",
+              "code:c-chain-ui",
+              "research:63"
+            ],
+            "mode": "connector",
+            "remote": true
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".gbatch-card > .gbatch-head"
+        },
+        {
+          "click": ".gbatch-card > .gbatch-head"
+        },
+        {
+          "wait": ".gbatch-slots"
+        },
+        {
+          "top": ".gbatch-slots"
+        },
+        {
+          "waitMs": 500
+        }
+      ]
+    },
+    {
+      "id": "ChatGeminiBatchClaims",
+      "title": "העתקה ל-Gemini בצ'אט: הכרטיס אחרי gemini_batch_status — אותם מונים, \"הבאות בתור\" עם ↑/↓ ושבבי \"Gemini לקח\" / \"ממתין לאישור\" בתוך ההודעה",
+      "titleEn": "Copy for Gemini in a chat: the card after gemini_batch_status — the counters, \"Next for Gemini\" with ↑/↓ and the claim chips",
+      "route": "#/c/c331",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1400
+      },
+      "steps": [
+        {
+          "wait": ".item-card .gbatch-slots"
+        },
+        {
+          "top": ".item-card .gbatch-slots"
+        },
+        {
+          "waitMs": 500
+        }
+      ]
+    },
+    {
+      "id": "ChatGeminiBatchClaimsEn",
+      "title": "העתקה ל-Gemini בצ'אט באנגלית: המונים, הרשימה האוטומטית ושבבי האישור בכרטיס",
+      "titleEn": "Copy for Gemini in a chat, in English: the counters, the auto list and the claim chips in the card",
+      "route": "#/c/c332",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 1000,
+        "phone": 1400
+      },
+      "mocks": [
+        {
+          "url": "**/api/gemini-batch",
+          "method": "GET",
+          "json": {
+            "rows": [
+              {
+                "key": "code:c-chain-ui",
+                "kind": "code",
+                "id": "c-chain-ui",
+                "title": "Backup chain screen: ▲▼ buttons on the phone",
+                "category": "0",
+                "state": "waiting",
+                "chars": 1900
+              },
+              {
+                "key": "design:r-20261207-41",
+                "kind": "design",
+                "id": "r-20261207-41",
+                "title": "Card for stuck agents' alerts",
+                "category": "0",
+                "state": "waiting",
+                "chars": 2400
+              },
+              {
+                "key": "design:r-20261207-42",
+                "kind": "design",
+                "id": "r-20261207-42",
+                "title": "Updates page: install when the PC is free",
+                "category": "0a",
+                "state": "waiting",
+                "chars": 2550
+              },
+              {
+                "key": "research:63",
+                "kind": "research",
+                "id": "63",
+                "title": "Hebrew call transcription on the CPU",
+                "category": "2",
+                "state": "waiting",
+                "chars": 1700
+              },
+              {
+                "key": "research:64",
+                "kind": "research",
+                "id": "64",
+                "title": "Video editor: cut by transcript",
+                "category": "8",
+                "state": "waiting",
+                "chars": 1650
+              },
+              {
+                "key": "design:r-20261207-43",
+                "kind": "design",
+                "id": "r-20261207-43",
+                "title": "Model menu on the phone",
+                "category": "2",
+                "state": "waiting",
+                "chars": 2200
+              },
+              {
+                "key": "deep:65",
+                "kind": "deep",
+                "id": "65",
+                "title": "Local coding assistants market in Israel",
+                "category": "8",
+                "state": "waiting",
+                "chars": 2900
+              },
+              {
+                "key": "design:r-20261207-37",
+                "kind": "design",
+                "id": "r-20261207-37",
+                "title": "Notification center: grouped by agent",
+                "category": "0",
+                "state": "sent",
+                "chars": 2300,
+                "sentAt": {
+                  "$ago": "25m"
+                },
+                "claim": "claimed"
+              },
+              {
+                "key": "research:60",
+                "kind": "research",
+                "id": "60",
+                "title": "Phone notification summaries with Gemini Nano",
+                "category": "10",
+                "state": "sent",
+                "chars": 1650,
+                "sentAt": {
+                  "$ago": "40m"
+                },
+                "claim": "claimed"
+              },
+              {
+                "key": "code:c-ao-pad",
+                "kind": "code",
+                "id": "c-ao-pad",
+                "title": "Bottom padding when the green bar is off",
+                "category": "0",
+                "state": "sent",
+                "chars": 2100,
+                "sentAt": {
+                  "$ago": "1h"
+                },
+                "claim": "claimed"
+              },
+              {
+                "key": "design:r-20261207-38",
+                "kind": "design",
+                "id": "r-20261207-38",
+                "title": "Settings › Appearance: compact mode",
+                "category": "0a",
+                "state": "sent",
+                "chars": 2250,
+                "sentAt": {
+                  "$ago": "3h"
+                },
+                "claim": "claimed"
+              },
+              {
+                "key": "research:62",
+                "kind": "research",
+                "id": "62",
+                "title": "Repo map with Tree-sitter for more languages",
+                "category": "2",
+                "state": "sent",
+                "chars": 1600,
+                "sentAt": {
+                  "$ago": "12m"
+                },
+                "claim": "unconfirmed"
+              },
+              {
+                "key": "design:r-20261207-39",
+                "kind": "design",
+                "id": "r-20261207-39",
+                "title": "Runs page: failure-reason chip",
+                "category": "2",
+                "state": "sent",
+                "chars": 2350,
+                "sentAt": {
+                  "$ago": "35m"
+                },
+                "claim": "unconfirmed"
+              }
+            ],
+            "categories": [
+              {
+                "id": "0",
+                "count": 4
+              },
+              {
+                "id": "0a",
+                "count": 2
+              },
+              {
+                "id": "2",
+                "count": 4
+              },
+              {
+                "id": "8",
+                "count": 2
+              },
+              {
+                "id": "10",
+                "count": 1
+              }
+            ],
+            "kinds": {
+              "code": 2,
+              "design": 6,
+              "research": 4,
+              "deep": 1
+            },
+            "limits": {
+              "maxInFlight": 10,
+              "perCopy": 10,
+              "copyChars": 7000
+            },
+            "used": 6,
+            "order": [
+              "design:r-20261207-43",
+              "design:r-20261207-41",
+              "design:r-20261207-42",
+              "code:c-chain-ui",
+              "research:63"
+            ],
+            "mode": "connector",
+            "remote": true
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".item-card .gbatch-slots"
+        },
+        {
+          "top": ".item-card .gbatch-slots"
+        },
+        {
+          "waitMs": 500
+        }
+      ]
+    }
+  ]
+}

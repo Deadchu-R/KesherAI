@@ -190,7 +190,11 @@ async function addMocks(page: PwPage, mocks: DesignJob["mocks"]): Promise<void> 
   for (const m of [...mocks].reverse()) {
     await page.route(m.url, async (r) => {
       if (m.method && r.request().method() !== m.method) return r.fallback();
-      await r.fulfill({ status: m.status ?? 200, ...(m.json !== undefined ? { json: m.json } : { body: m.bodyBase64 !== undefined ? Buffer.from(m.bodyBase64, "base64") : m.body ?? "", contentType: m.contentType ?? "text/plain" }) });
+      const answer = { status: m.status ?? 200, ...(m.json !== undefined ? { json: m.json } : { body: m.bodyBase64 !== undefined ? Buffer.from(m.bodyBase64, "base64") : m.body ?? "", contentType: m.contentType ?? "text/plain" }) };
+      if (!m.delayMs) return r.fulfill(answer);
+      // A loading-state board: the shot is taken while this waits, so the page is often closed before it answers.
+      await new Promise((ok) => setTimeout(ok, m.delayMs));
+      await r.fulfill(answer).catch(() => undefined);
     });
   }
 }

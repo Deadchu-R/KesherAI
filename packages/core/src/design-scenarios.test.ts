@@ -77,3 +77,9 @@ test("a mock may answer with a binary body (base64), and only base64 characters"
   assert.equal(ok[0]!.mocks[0]!.bodyBase64, "GkXfow==");
   assert.throws(() => parseScenarioFile(file({ mocks: [{ url: "**/v", bodyBase64: "not base64!" }] }), "w.json"), /bodyBase64/);
 });
+
+test("a mock may hold its answer (a loading-state board), at most a minute", () => {
+  const ok = parseScenarioFile(file({ mocks: [{ url: "**/api/x", json: {}, delayMs: 30_000 }] }), "d.json");
+  assert.equal(ok[0]!.mocks[0]!.delayMs, 30_000);
+  assert.throws(() => parseScenarioFile(file({ mocks: [{ url: "**/api/x", delayMs: 120_000 }] }), "e.json"), /delayMs/);
+});

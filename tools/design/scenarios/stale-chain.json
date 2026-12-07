@@ -570,6 +570,650 @@
           "waitMs": 400
         }
       ]
+    },
+    {
+      "id": "ChatStaleMoveCardLoading",
+      "title": "משימות שמחכות יותר מדי בצ'אט, טוען: הכרטיס מיד אחרי stale_move_status, לפני שההגדרות הגיעו מהמחשב — \"טוען…\" וכפתור פתיחה",
+      "titleEn": "Tasks waiting too long in a chat, loading: the card right after stale_move_status, before the settings arrive from the PC — \"Loading…\" and Open",
+      "route": "#/c/c302",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox?*",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 5,
+              "dailyCap": 10,
+              "maxMinutes": 120,
+              "model": "",
+              "allowedPaths": [
+                "apps/**",
+                "packages/**"
+              ],
+              "forbiddenPaths": [],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s lint"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "askBeforeNext": {
+                "antigravity": true,
+                "local": false
+              },
+              "opencode": {
+                "enabled": true,
+                "small": "opencode-go/mimo-v2.6-flash",
+                "strong": "opencode-go/mimo-v2.6-pro",
+                "dailyCap": 15
+              },
+              "claude": {
+                "enabled": true,
+                "askRun": true,
+                "dailyCap": 5,
+                "fiveHourMax": 80,
+                "weekMax": 85,
+                "model": ""
+              },
+              "loop": true,
+              "moveStaleHours": 12,
+              "staleChain": [
+                "opencode",
+                "ghostcli",
+                "auto",
+                "claude"
+              ]
+            },
+            "today": {
+              "date": "2026-12-07",
+              "used": 3
+            },
+            "busy": {
+              "free": true,
+              "reasons": []
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "models": [],
+            "opencode": {
+              "ready": true,
+              "used": 3,
+              "models": [
+                "opencode-go/mimo-v2.6-flash",
+                "opencode-go/mimo-v2.6-pro"
+              ]
+            },
+            "loop": {
+              "state": "running"
+            },
+            "tasks": []
+          },
+          "delayMs": 30000
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card.status-loading"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatStaleMoveCardOff",
+      "title": "משימות שמחכות יותר מדי בצ'אט, כבוי (0 שעות): הכרטיס אומר \"כבוי: משימות מחכות ל-Run בלי הגבלה\" בלי שרשרת",
+      "titleEn": "Tasks waiting too long in a chat, off (0 hours): the card says \"Off: tasks wait for Run with no limit\", no chain",
+      "route": "#/c/c302",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox?*",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 5,
+              "dailyCap": 10,
+              "maxMinutes": 120,
+              "model": "",
+              "allowedPaths": [
+                "apps/**",
+                "packages/**"
+              ],
+              "forbiddenPaths": [],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s lint"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "askBeforeNext": {
+                "antigravity": true,
+                "local": false
+              },
+              "opencode": {
+                "enabled": true,
+                "small": "opencode-go/mimo-v2.6-flash",
+                "strong": "opencode-go/mimo-v2.6-pro",
+                "dailyCap": 15
+              },
+              "claude": {
+                "enabled": true,
+                "askRun": true,
+                "dailyCap": 5,
+                "fiveHourMax": 80,
+                "weekMax": 85,
+                "model": ""
+              },
+              "loop": true,
+              "moveStaleHours": 0,
+              "staleChain": [
+                "opencode",
+                "ghostcli",
+                "auto",
+                "claude"
+              ]
+            },
+            "today": {
+              "date": "2026-12-07",
+              "used": 3
+            },
+            "busy": {
+              "free": true,
+              "reasons": []
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "models": [],
+            "opencode": {
+              "ready": true,
+              "used": 3,
+              "models": [
+                "opencode-go/mimo-v2.6-flash",
+                "opencode-go/mimo-v2.6-pro"
+              ]
+            },
+            "loop": {
+              "state": "running"
+            },
+            "tasks": []
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card.status-empty"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatStaleMoveCardError",
+      "title": "משימות שמחכות יותר מדי בצ'אט, שגיאה: ההגדרות לא נטענו (השרת עוד עולה) — \"לא נטען\" עם הסיבה ו\"נסה שוב\"",
+      "titleEn": "Tasks waiting too long in a chat, error: the settings did not load (the server is still starting) — \"Could not load\" with the reason and Retry",
+      "route": "#/c/c302",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox?*",
+          "method": "GET",
+          "status": 503,
+          "json": {
+            "error": "The task inbox is not ready yet: the server is still starting"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card.status-error"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatStaleMovePanelLoading",
+      "title": "משימות שמחכות יותר מדי בצ'אט, טוען: הפאנל (בטלפון מסך מלא) נפתח לפני שההגדרות הגיעו — \"טוען…\" מתחת לכותרת",
+      "titleEn": "Tasks waiting too long in a chat, loading: the panel (full screen on the phone) opened before the settings arrive — \"Loading…\" under the title",
+      "route": "#/c/c302",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1000
+      },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox?*",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 5,
+              "dailyCap": 10,
+              "maxMinutes": 120,
+              "model": "",
+              "allowedPaths": [
+                "apps/**",
+                "packages/**"
+              ],
+              "forbiddenPaths": [],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s lint"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "askBeforeNext": {
+                "antigravity": true,
+                "local": false
+              },
+              "opencode": {
+                "enabled": true,
+                "small": "opencode-go/mimo-v2.6-flash",
+                "strong": "opencode-go/mimo-v2.6-pro",
+                "dailyCap": 15
+              },
+              "claude": {
+                "enabled": true,
+                "askRun": true,
+                "dailyCap": 5,
+                "fiveHourMax": 80,
+                "weekMax": 85,
+                "model": ""
+              },
+              "loop": true,
+              "moveStaleHours": 12,
+              "staleChain": [
+                "opencode",
+                "ghostcli",
+                "auto",
+                "claude"
+              ]
+            },
+            "today": {
+              "date": "2026-12-07",
+              "used": 3
+            },
+            "busy": {
+              "free": true,
+              "reasons": []
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "models": [],
+            "opencode": {
+              "ready": true,
+              "used": 3,
+              "models": [
+                "opencode-go/mimo-v2.6-flash",
+                "opencode-go/mimo-v2.6-pro"
+              ]
+            },
+            "loop": {
+              "state": "running"
+            },
+            "tasks": []
+          },
+          "delayMs": 30000
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card .item-card-open"
+        },
+        {
+          "click": ".status-card .item-card-open"
+        },
+        {
+          "wait": ".stale-move-panel .status-note"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatStaleMovePanelOff",
+      "title": "משימות שמחכות יותר מדי בצ'אט, כבוי: הפאנל עם 0 שעות — השרשרת אפורה (▲▼ לא פעילים) ו\"כבוי: משימות מחכות ל-Run בלי הגבלה\"",
+      "titleEn": "Tasks waiting too long in a chat, off: the panel at 0 hours — the chain greyed out (▲▼ disabled) and \"Off: tasks wait for Run with no limit\"",
+      "route": "#/c/c302",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1000
+      },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox?*",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 5,
+              "dailyCap": 10,
+              "maxMinutes": 120,
+              "model": "",
+              "allowedPaths": [
+                "apps/**",
+                "packages/**"
+              ],
+              "forbiddenPaths": [],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s lint"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "askBeforeNext": {
+                "antigravity": true,
+                "local": false
+              },
+              "opencode": {
+                "enabled": true,
+                "small": "opencode-go/mimo-v2.6-flash",
+                "strong": "opencode-go/mimo-v2.6-pro",
+                "dailyCap": 15
+              },
+              "claude": {
+                "enabled": true,
+                "askRun": true,
+                "dailyCap": 5,
+                "fiveHourMax": 80,
+                "weekMax": 85,
+                "model": ""
+              },
+              "loop": true,
+              "moveStaleHours": 0,
+              "staleChain": [
+                "opencode",
+                "ghostcli",
+                "auto",
+                "claude"
+              ]
+            },
+            "today": {
+              "date": "2026-12-07",
+              "used": 3
+            },
+            "busy": {
+              "free": true,
+              "reasons": []
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "models": [],
+            "opencode": {
+              "ready": true,
+              "used": 3,
+              "models": [
+                "opencode-go/mimo-v2.6-flash",
+                "opencode-go/mimo-v2.6-pro"
+              ]
+            },
+            "loop": {
+              "state": "running"
+            },
+            "tasks": []
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card .item-card-open"
+        },
+        {
+          "click": ".status-card .item-card-open"
+        },
+        {
+          "wait": ".stale-move-panel .stale-chain"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatStaleMovePanelError",
+      "title": "משימות שמחכות יותר מדי בצ'אט, שגיאה: הפאנל לא נטען — הסיבה ו\"נסה שוב\" במקום השדות",
+      "titleEn": "Tasks waiting too long in a chat, error: the panel did not load — the reason and Retry instead of the fields",
+      "route": "#/c/c302",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1000
+      },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox?*",
+          "method": "GET",
+          "status": 503,
+          "json": {
+            "error": "The task inbox is not ready yet: the server is still starting"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card .item-card-open"
+        },
+        {
+          "click": ".status-card .item-card-open"
+        },
+        {
+          "wait": ".stale-move-panel .status-note"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatStaleMoveCardOffEn",
+      "title": "משימות שמחכות יותר מדי בצ'אט באנגלית, כבוי: \"Off: tasks wait for Run with no limit\"",
+      "titleEn": "Tasks waiting too long in a chat, in English, off: \"Off: tasks wait for Run with no limit\"",
+      "route": "#/c/c303",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox?*",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 5,
+              "dailyCap": 10,
+              "maxMinutes": 120,
+              "model": "",
+              "allowedPaths": [
+                "apps/**",
+                "packages/**"
+              ],
+              "forbiddenPaths": [],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s lint"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "askBeforeNext": {
+                "antigravity": true,
+                "local": false
+              },
+              "opencode": {
+                "enabled": true,
+                "small": "opencode-go/mimo-v2.6-flash",
+                "strong": "opencode-go/mimo-v2.6-pro",
+                "dailyCap": 15
+              },
+              "claude": {
+                "enabled": true,
+                "askRun": true,
+                "dailyCap": 5,
+                "fiveHourMax": 80,
+                "weekMax": 85,
+                "model": ""
+              },
+              "loop": true,
+              "moveStaleHours": 0,
+              "staleChain": [
+                "opencode",
+                "ghostcli",
+                "auto",
+                "claude"
+              ]
+            },
+            "today": {
+              "date": "2026-12-07",
+              "used": 3
+            },
+            "busy": {
+              "free": true,
+              "reasons": []
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "models": [],
+            "opencode": {
+              "ready": true,
+              "used": 3,
+              "models": [
+                "opencode-go/mimo-v2.6-flash",
+                "opencode-go/mimo-v2.6-pro"
+              ]
+            },
+            "loop": {
+              "state": "running"
+            },
+            "tasks": []
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card.status-empty"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatStaleMoveCardErrorEn",
+      "title": "משימות שמחכות יותר מדי בצ'אט באנגלית, שגיאה: \"Could not load\" עם הסיבה ו-Retry",
+      "titleEn": "Tasks waiting too long in a chat, in English, error: \"Could not load\" with the reason and Retry",
+      "route": "#/c/c303",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox?*",
+          "method": "GET",
+          "status": 503,
+          "json": {
+            "error": "The task inbox is not ready yet: the server is still starting"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".status-card.status-error"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
     }
   ]
 }
