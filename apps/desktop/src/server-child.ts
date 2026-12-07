@@ -6,10 +6,12 @@
  * Electron itself comes in from main.ts (`utilityProcess.fork` as {@link ForkFn}), so the tests run this with fakes.
  */
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import type { CdpTransport } from "@kesher/core";
 import { IpcBridge, type BridgePort } from "./ipc-bridge.js";
 import { ServerSupervisor, type ServerChild, type SupervisorOptions } from "./server-supervisor.js";
 import type { HostInit, HostStatus, InstallRequest } from "./server-protocol.js";
+import type { ActiveParts } from "./parts-active.js";
 
 /** The pane's answer to one browser action (core browser-bridge.ts PaneHandler). */
 export type PaneHandler = (action: string, args: Record<string, unknown>) => Promise<unknown>;
@@ -76,7 +78,7 @@ export interface ForkedProcess {
 }
 
 /** Starts a process (Electron's `utilityProcess.fork`). */
-export type ForkFn = (entry: string, args: string[], options: { serviceName: string; execArgv: string[]; stdio: "inherit" }) => ForkedProcess;
+export type ForkFn = (entry: string, args: string[], options: { serviceName: string; execArgv: string[]; stdio: "inherit"; env?: NodeJS.ProcessEnv }) => ForkedProcess;
 
 /** A utility process's message channel as a bridge port. */
 function childPort(p: ForkedProcess): BridgePort {
@@ -208,9 +210,10 @@ export function answer(bridge: IpcBridge, hooks: WindowHooks): void {
  *   server in-process for the rest of this run).
  * @param o.ready - Called on every (re)start with the server's address.
  * @param o.timings - Supervisor timings (tests and diagnostics).
+ * @param o.parts - "Update in parts": the parts each new process starts with (parts-active.ts startParts), or none.
  * @returns The link, or the reason the process did not become healthy (main.ts then runs the server in-process).
  */
-export async function startSeparateServer(o: { fork: ForkFn; entry?: string; health?: (url: string) => Promise<boolean>; hooks: WindowHooks; heapMb: number; down?: (reason: string) => void; gaveUp?: (reason: string) => void; ready?: (url: string) => void; timings?: Partial<SupervisorOptions> }): Promise<{ link: CoreLink; url: string } | { error: string }> {
+export async function startSeparateServer(o: { fork: ForkFn; entry?: string; health?: (url: string) => Promise<boolean>; hooks: WindowHooks; heapMb: number; down?: (reason: string) => void; gaveUp?: (reason: string) => void; ready?: (url: string) => void; timings?: Partial<SupervisorOptions>; parts?: () => ActiveParts | undefined }): Promise<{ link: CoreLink; url: string } | { error: string }> {
   const pane = new RemotePane();
   let timers: ReturnType<typeof setInterval>[] = [];
   const stopTimers = () => {
@@ -220,9 +223,18 @@ export async function startSeparateServer(o: { fork: ForkFn; entry?: string; hea
   let last: HostStatus = { port: 0, notificationsDesktop: true, keepAwake: false, serving: false, working: false };
   const entry = o.entry ?? join(import.meta.dirname, "server-host.js");
   const spawn = (): ServerChild => {
-    const p = o.fork(entry, [], { serviceName: "KesherAI server", execArgv: [`--max-old-space-size=${o.heapMb}`], stdio: "inherit" });
+    const parts = o.parts?.();
+    // Newer server code from the data folder: its imports are resolved by parts-hooks.ts (the flag reaches the
+    // process's worker threads and Node children too); the interface comes from the parts as well.
+    const execArgv = [`--max-old-space-size=${o.heapMb}`, ...(parts ? ["--import", pathToFileURL(join(import.meta.dirname, "parts-register.js")).href] : [])];
+    const p = o.fork(entry, [], { serviceName: "KesherAI server", execArgv, stdio: "inherit", ...(parts ? { env: { ...process.env, KESHER_PARTS_CORE: parts.coreRoot } } : {}) });
     const bridge = new IpcBridge(childPort(p));
-    answer(bridge, o.hooks);
+    answer(bridge, parts ? { ...o.hooks, init: async () => ({ ...(await o.hooks.init()), webDir: parts.uiDir, parts: { version: parts.version, hashes: parts.hashes } }) } : o.hooks);
+    // After an update in parts: only the server process restarts (the windows stay and reconnect).
+    bridge.handle("restart-server", () => {
+      setTimeout(() => void sup.recycle("update in parts"), 100);
+      return true;
+    });
     pane.wire(bridge);
     return {
       get pid() {

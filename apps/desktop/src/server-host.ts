@@ -163,10 +163,26 @@ async function main(): Promise<void> {
     },
     ...(secrets ? { secrets } : {}),
     ...(host ? { workerHost: host } : {}),
+    ...(init.packaged && init.partsKeys?.length
+      ? {
+          // "Update in parts": the core downloads and swaps the parts, then this asks the window process to restart
+          // only this server process (server-child.ts `restart-server`).
+          partsUpdate: {
+            keys: init.partsKeys,
+            shellVersion: init.version,
+            ...(init.parts ? { active: init.parts } : {}),
+            restartServer: async () => {
+              if (server) server.services.restarting = true;
+              await bridge.request("restart-server");
+            },
+          },
+        }
+      : {}),
     ...(init.packaged
       ? {
           updates: {
-            version: init.version,
+            // With parts in use, the running version is theirs (the installer is offered only for a newer one).
+            version: init.parts?.version ?? init.version,
             repo: init.repo,
             install: async (file: string) => {
               const token = nextInstall++;

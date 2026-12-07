@@ -341,6 +341,49 @@ export class ServerSupervisor {
   }
 
   /**
+   * Restarts the server process on purpose (an "update in parts" was swapped in): asks it to close, waits until it
+   * ended, and starts a new one at once. Not counted as a crash; a new process that does not become healthy is
+   * restarted the usual way (the shell then rolls the parts back, parts-active.ts).
+   *
+   * @param reason - For the log.
+   * @param graceMs - How long the old process may take to close.
+   * @returns Whether the new process became healthy.
+   */
+  async recycle(reason: string, graceMs = 8_000): Promise<boolean> {
+    const child = this.current;
+    if (!child || this.stopping || this.restarting) return false;
+    this.restarting = true;
+    try {
+      this.deps.log(`[perf] server: restarting the server process (${reason})`);
+      this.stopBeat?.();
+      this.stopBeat = undefined;
+      // Taken off first, so its exit is not seen as a crash.
+      this.current = undefined;
+      let done = false;
+      const gone = new Promise<void>((resolve) => child.onExit(() => {
+        done = true;
+        resolve();
+      }));
+      await Promise.race([child.bridge.request("shutdown", undefined, { timeoutMs: graceMs }).catch(() => undefined), gone]);
+      if (!done) await Promise.race([gone, this.sleep(Math.min(2_000, graceMs))]);
+      if (!done) {
+        child.kill();
+        await Promise.race([gone, this.sleep(this.o.exitWaitMs)]);
+      }
+      child.bridge.close();
+      if (this.stopping) return false;
+      this.events.down?.(reason);
+      const r = await this.launch(this.o.restartTimeoutMs);
+      if (r.ok) return true;
+      this.deps.log(`[perf] server: the restarted process did not become healthy (${r.reason})`);
+    } finally {
+      this.restarting = false;
+    }
+    if (!this.stopping) void this.restartLoop();
+    return false;
+  }
+
+  /**
    * Stops the server for good (the app quits): asks it to close, then ends it.
    *
    * @param graceMs - How long it may take to close (saving chats, closing tunnels).

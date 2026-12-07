@@ -304,3 +304,17 @@ test("stop asks the process to shut down and does not restart it", async () => {
   assert.equal(sup.child, undefined);
   assert.equal(child.killed(), false, "it closed by itself");
 });
+
+test("recycle: the old process is closed, a new one starts at once, and it is not counted as a crash", async () => {
+  const lines: string[] = [];
+  // Made when spawned: a fake says "ready" 2 ms after it is made.
+  const kids = [() => fakeChild(), () => fakeChild({ url: "http://127.0.0.1:7421" })];
+  let gaveUp = false;
+  const sup = new ServerSupervisor({ spawn: () => kids.shift()!(), health: async () => true, log: (l) => lines.push(l) }, { gaveUp: () => (gaveUp = true) }, { ...FAST, crashLimit: 1 });
+  assert.equal((await sup.start()).ok, true);
+  assert.equal(await sup.recycle("update in parts", 50), true);
+  assert.equal(sup.address, "http://127.0.0.1:7421");
+  assert.equal(gaveUp, false);
+  assert.ok(lines.some((l) => l.includes("restarting the server process (update in parts)")));
+  await sup.stop(50);
+});

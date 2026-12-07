@@ -38,6 +38,8 @@ import { wantSeparateProcess, type HostInit, type HostStatus } from "./server-pr
 import { hybridBox, SERVER_KEY_FILE } from "./server-secrets.js";
 import { startAutoUpdate, type AutoUpdateState } from "./auto-update.js";
 import { showWhenReady } from "./first-show.js";
+import { confirmParts, startParts, type ActiveParts } from "./parts-active.js";
+import { PARTS_PUBLIC_KEYS } from "./update-keys.js";
 
 /**
  * The project's Google and GitHub sign-in clients. Release builds get it from the
@@ -133,6 +135,8 @@ async function serverKey(root: string, create = true): Promise<Buffer | undefine
 
 /** The server key once read (secretBox below opens what the server process sealed with it). */
 let sealKey: Buffer | undefined;
+/** The parts the newest server process started with ("update in parts"), so its health ends their trial. */
+let startedParts: ActiveParts | undefined;
 
 /** When the phone last got a picture of a monitor (remote control); 0: never. */
 let lastViewed = 0;
@@ -182,6 +186,15 @@ async function startCore(inProcess = false): Promise<string> {
       heapMb,
       down: (reason) => mainLog?.(`[perf] server: down (${reason}); the window stays and reconnects`),
       gaveUp: (reason) => void fallBackInProcess(reason),
+      // "Update in parts": newer server and interface from the data folder, rolled back when they do not start.
+      ...(app.isPackaged
+        ? {
+            parts: () => (startedParts = startParts(kesherDataDir(), app.getVersion(), (line) => mainLog?.(line))),
+            ready: () => {
+              if (startedParts) confirmParts(kesherDataDir(), startedParts.version);
+            },
+          }
+        : {}),
     });
     if ("link" in r) {
       core = r.link;
@@ -482,6 +495,7 @@ function separateHooks(root: string, camera: ReturnType<typeof virtualCamera>): 
       version: app.getVersion(),
       packaged: app.isPackaged,
       repo: "Deadchu-R/KesherAI",
+      partsKeys: [...PARTS_PUBLIC_KEYS],
       ...(sealKey ? { key: sealKey.toString("base64") } : {}),
       sealing: safeStorage.isEncryptionAvailable(),
       ...(app.isPackaged ? { worker: { dataDir: kesherDataDir(), version: app.getVersion(), exe: process.execPath } } : {}),

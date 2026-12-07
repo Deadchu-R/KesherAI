@@ -5,7 +5,8 @@
  * Server process asks the window process (requests):
  * - `init` → {@link HostInit}: everything the server needs to start.
  * - `unseal-legacy` {blobs} → (string | null)[]: secrets sealed earlier with safeStorage (server-secrets.ts).
- * - `render-pdf`, `notify`, `focus-app`, `restart-app`, `screen-shot`, `display-capture`, `vcam`,
+ * - `render-pdf`, `notify`, `focus-app`, `restart-app`, `restart-server` (only the server process, after an update in
+ *   parts), `screen-shot`, `display-capture`, `vcam`,
  *   `update-install`, `pane`, `cdp-send`, `cdp-paint`: the Electron-only hooks of the core (server/options.ts).
  * Server process tells (events): `ready` {url}, `failed` {error}, `log` {line}, `driving` {value}, `viewing`, `cdp-paint-end` {token}.
  *
@@ -20,6 +21,10 @@
 export interface HostInit {
   /** The built interface's folder. */
   webDir: string;
+  /** "Update in parts": the newer parts this process runs (parts-active.ts), absent for the installed code. */
+  parts?: { version: string; hashes: Record<string, string> };
+  /** The public keys that verify a parts manifest (update-keys.ts). */
+  partsKeys?: string[];
   /** The lip-sync script. */
   lipsyncScript: string;
   /** Folders with plugins. */

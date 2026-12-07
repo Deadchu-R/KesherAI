@@ -32,6 +32,16 @@ export interface KesherServerOptions {
   onedriveEndpoints?: OneDriveEndpoints;
   /** Installed copies: update from GitHub releases (the desktop app passes its version and how to run an installer). */
   updates?: PackagedUpdates;
+  /**
+   * "Update in parts" (parts-update.ts), given by the desktop shell: the public keys built into it, its version, the
+   * parts it started this server with, and how to restart only the server process.
+   */
+  partsUpdate?: {
+    keys: readonly string[];
+    shellVersion: string;
+    active?: { version: string; hashes: Record<string, string> };
+    restartServer: () => Promise<void>;
+  };
   /** The desktop app's screen capture for "My day" (no PowerShell, which antivirus programs block). */
   screen?: ScreenSource;
   /** The desktop app's monitors and their pictures, for remote control of a computer with several monitors. */

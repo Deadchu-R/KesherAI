@@ -88,6 +88,8 @@ export interface KesherServices {
   conversations: ConversationManager;
   /** Checks for and applies updates. */
   updater: Updater;
+  /** "Update in parts" (parts-update.ts): only when the desktop shell runs this server in its own process. */
+  partsUpdater?: import("./parts-update.js").PartsUpdater;
   /** Google sign-in and Drive access. */
   google: GoogleDrive;
   /** Keeps the library in step with Google Drive. */
