@@ -78,7 +78,7 @@ export function within(child: string, parent: string, e: DiskEnv): boolean {
 }
 
 /** Why a path may not be removed. */
-export type GuardReason = "not-absolute" | "drive-root" | "system" | "program-files" | "user-folder" | "home" | "virtual-disk" | "wsl-docker" | "system-file";
+export type GuardReason = "not-absolute" | "drive-root" | "system" | "program-files" | "user-folder" | "home" | "virtual-disk" | "wsl-docker" | "system-file" | "quarantine";
 
 /** The explanation of each guard reason, for the screen. */
 export const GUARD_TEXT: Record<GuardReason, { he: string; en: string }> = {
@@ -91,7 +91,22 @@ export const GUARD_TEXT: Record<GuardReason, { he: string; en: string }> = {
   "virtual-disk": { he: "דיסק וירטואלי — יש בו מערכת שלמה (WSL, Docker, מכונה וירטואלית). לא נמחק לעולם", en: "A virtual disk — a whole system lives in it (WSL, Docker, a VM). Never deleted" },
   "wsl-docker": { he: "נתוני WSL / Docker — לא נמחק לעולם", en: "WSL / Docker data — never deleted" },
   "system-file": { he: "קובץ מערכת (pagefile, hiberfil, מידע על שחזור…)", en: "A system file (pagefile, hiberfil, restore data…)" },
+  quarantine: { he: "ההסגר של KesherAI — מתרוקן לבד אחרי 7 ימים, ואפשר לבטל מהרשימה", en: "KesherAI's quarantine — empties itself after 7 days; undo from the list" },
 };
+
+/** The quarantine folder's name at a drive or volume root (disk-fix.ts `trashRoot`). */
+export const QUARANTINE_DIR = ".kesher_trash";
+
+/**
+ * Whether a path is KesherAI's own quarantine or inside it. Its items are already removed (kept 7 days for undo, then
+ * purged), so no recommendation, duplicate or media list looks inside it, and the guard refuses to touch it by hand.
+ * The index still counts its size, because that space is really used until the purge.
+ *
+ * @param path - Any path (Windows or POSIX separators).
+ */
+export function inQuarantine(path: string): boolean {
+  return path.split(/[\\/]/).some((s) => s.toLowerCase() === QUARANTINE_DIR);
+}
 
 const VM_DISK = /\.(vhdx?|avhdx|vmdk|vdi|qcow2?|vhd)$/i;
 const SYSTEM_FILES = new Set(["pagefile.sys", "hiberfil.sys", "swapfile.sys", "system volume information", "$recycle.bin", "$winreagent", "recovery", "boot", "bootmgr", "efi"]);
@@ -113,6 +128,7 @@ export function guardPath(path: string, e: DiskEnv): { ok: true } | { ok: false;
   if (typeof path !== "string" || !path || path.includes("\0") || !m.isAbsolute(path) || path.split(/[\\/]/).includes("..")) return { ok: false, reason: "not-absolute" };
   const p = normPath(path, e);
   if (p === m.parse(p).root || p === normPath(e.drive, e)) return { ok: false, reason: "drive-root" };
+  if (inQuarantine(p)) return { ok: false, reason: "quarantine" };
   // The exact system places a cleanup is allowed to empty (Windows\Temp, SoftwareDistribution\Download…).
   if (systemCleanupTargets(e).some((t) => within(p, t, e))) return { ok: true };
   const base = m.basename(p);
@@ -334,6 +350,7 @@ export function recommend(idx: DiskIndex, e: DiskEnv, now = Date.now(), minBytes
     }
     for (const k of n.k ?? []) {
       const kp = m.join(path, k.n);
+      if (inQuarantine(k.n)) continue; // already removed; purged by itself after 7 days
       const r = matchRule(kp, "dir", e, undefined, extra) ?? matchProjectRule(kp, e);
       if (r) {
         if (k.b >= minBytes) out.push(toRec(r, kp, "dir", k.b, e));

@@ -40,3 +40,17 @@ test("findDuplicates: same content found; same size or same edges with a differe
     await rm(dir, { recursive: true, force: true });
   }
 });
+
+test("findDuplicates: copies inside KesherAI's quarantine are not offered", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "kesher-dupes-"));
+  try {
+    await mkdir(join(dir, ".kesher_trash", "id1"), { recursive: true });
+    const same = Buffer.alloc(EDGE_BYTES * 4, 3);
+    await writeFile(join(dir, "keep.bin"), same);
+    await writeFile(join(dir, ".kesher_trash", "id1", "keep.bin"), same);
+    const r = await findDuplicates([dir], { minBytes: 1024 });
+    assert.equal(r.groups.length, 0);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});

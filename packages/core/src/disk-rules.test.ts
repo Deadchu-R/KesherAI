@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { diskEnv, guardPath, matchRule, recommend, riskOf, ELEVATED_TARGETS } from "./disk-rules.js";
+import { diskEnv, guardPath, GUARD_TEXT, inQuarantine, matchRule, recommend, riskOf, ELEVATED_TARGETS } from "./disk-rules.js";
 import type { DiskIndex, IndexNode } from "./disk-index.js";
 
 const E = diskEnv("win32", { SystemDrive: "C:", LOCALAPPDATA: "C:\\Users\\me\\AppData\\Local", APPDATA: "C:\\Users\\me\\AppData\\Roaming", SystemRoot: "C:\\Windows", ProgramData: "C:\\ProgramData" }, "C:\\Users\\me", "C:\\Users\\me\\AppData\\Local\\Temp");
@@ -94,4 +94,22 @@ test("coding checkpoint stores: safe to delete after 7 days, else a check", () =
   assert.deepEqual([matchRule(p, "dir", E, 2)?.id, matchRule(p, "dir", E, 2)?.risk], ["checkpoint-store", "check"]);
   assert.equal(matchRule(p, "dir", E)?.risk, "check", "age unknown");
   assert.equal(matchRule("C:\\Users\\me\\.kesher\\checkpoints\\old-chat.git", "dir", E, 30)?.risk, "safe", "a store from before the shared layout");
+});
+
+test("quarantine: guarded, never recommended, still counted in the index", () => {
+  assert.equal(inQuarantine("C:\\.kesher_trash\\abc\\node_modules"), true);
+  assert.equal(inQuarantine("/Volumes/Data/.KESHER_TRASH"), true);
+  assert.equal(inQuarantine("C:\\Users\\me\\kesher_trash"), false);
+  assert.deepEqual(guardPath("C:\\.kesher_trash\\abc\\setup.exe", E), { ok: false, reason: "quarantine" });
+  assert.equal(riskOf("C:\\.kesher_trash\\abc", "dir", E).protectedReason, "quarantine");
+  assert.ok(GUARD_TEXT.quarantine.he && GUARD_TEXT.quarantine.en);
+  const old = Date.now() - 100 * 86_400_000;
+  const tree = dir("C:\\", 10 * GB, {
+    k: [
+      dir(".kesher_trash", 6 * GB, { k: [dir("id1", 6 * GB, { k: [dir("node_modules", 4 * GB)], f: [{ n: "setup.exe", b: 2 * GB, m: old }] })] }),
+      dir("proj", 4 * GB, { k: [dir("node_modules", 4 * GB)] }),
+    ],
+  });
+  const idx: DiskIndex = { at: "", ms: 1, root: "C:\\", engine: "walker", entries: 1, partial: false, tree };
+  assert.deepEqual(recommend(idx, E).map((r) => r.path), ["C:\\proj\\node_modules"]);
 });

@@ -12,7 +12,7 @@
 import type { AgentTool } from "@kesher/agent";
 import type { DupeResult } from "./disk-dupes.js";
 import { browse, type DiskIndex, type IndexNode } from "./disk-index.js";
-import { recommend, riskOf, type DiskEnv, type RuleSource } from "./disk-rules.js";
+import { inQuarantine, recommend, riskOf, type DiskEnv, type RuleSource } from "./disk-rules.js";
 import type { Growth } from "./disk-snapshots.js";
 
 /** The one line the model gets when the tools are offered. */
@@ -75,7 +75,7 @@ export function mediaReview(idx: DiskIndex, now: number, limit = MAX_LINES, minB
       const kind = f.b >= minBytes ? MEDIA_KINDS.find(([, re]) => re.test(f.n))?.[0] : undefined;
       if (kind) out.push({ path: `${path.replace(/[\\/]+$/, "")}${sep}${f.n}`, bytes: f.b, ageDays: Math.max(0, Math.floor((now - f.m) / 86_400_000)), kind });
     }
-    for (const k of n.k ?? []) walk(k, `${path.replace(/[\\/]+$/, "")}${sep}${k.n}`);
+    for (const k of n.k ?? []) if (!inQuarantine(k.n)) walk(k, `${path.replace(/[\\/]+$/, "")}${sep}${k.n}`);
   };
   walk(idx.tree, idx.tree.n);
   return out.sort((a, b) => b.bytes - a.bytes).slice(0, limit);

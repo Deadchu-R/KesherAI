@@ -14,7 +14,7 @@
 import { execFile } from "node:child_process";
 import { appendFile, lstat, mkdir, readdir, readFile, rename, rm } from "node:fs/promises";
 import { basename, dirname, join, posix, win32 } from "node:path";
-import { ELEVATED_TARGETS, GUARD_TEXT, guardPath, normPath, within, type DiskEnv, type DiskRec } from "./disk-rules.js";
+import { ELEVATED_TARGETS, GUARD_TEXT, guardPath, normPath, QUARANTINE_DIR, within, type DiskEnv, type DiskRec } from "./disk-rules.js";
 
 /** How long a quarantined item is kept for undo. */
 export const TRASH_KEEP_MS = 7 * 86_400_000;
@@ -121,9 +121,9 @@ export function mountedVolumeRoot(path: string, e: Pick<DiskEnv, "plat" | "home"
  * path is on ({@link mountedVolumeRoot}); anything else is on the system drive, where the data folder is.
  */
 export function trashRoot(path: string, d: Pick<FixDeps, "dataRoot" | "e">): string {
-  if (d.e.plat === "win32") return join(win32.parse(path).root, ".kesher_trash");
+  if (d.e.plat === "win32") return join(win32.parse(path).root, QUARANTINE_DIR);
   const vol = mountedVolumeRoot(path, d.e);
-  return vol ? posix.join(vol, ".kesher_trash") : join(d.dataRoot, "disk-trash");
+  return vol ? posix.join(vol, QUARANTINE_DIR) : join(d.dataRoot, "disk-trash");
 }
 
 /** What came of a fix call. */

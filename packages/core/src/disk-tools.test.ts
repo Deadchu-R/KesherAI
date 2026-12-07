@@ -102,3 +102,11 @@ test("disk_dupes: reads the last search only; none yet asks for one", async () =
   assert.doesNotMatch(out, /\/home\/u/);
   assert.match(((await tool({ ...result, groups: [], wasted: 0 }).run({}, {} as never)) as { output: string }).output, /no identical files/);
 });
+
+test("mediaReview: skips KesherAI's quarantine folder", () => {
+  const withTrash: DiskIndex = {
+    ...mediaIdx,
+    tree: { ...mediaIdx.tree, k: [...(mediaIdx.tree.k ?? []), { n: ".kesher_trash", b: 8 * GB, c: 1, f: [{ n: "old.iso", b: 8 * GB, m: now - 2 * DAY }] }] },
+  };
+  assert.ok(!mediaReview(withTrash, now).some((m) => m.path.includes(".kesher_trash")));
+});

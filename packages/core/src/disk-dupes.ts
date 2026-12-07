@@ -16,6 +16,7 @@ import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { lstat, open, readdir } from "node:fs/promises";
 import { join } from "node:path";
+import { QUARANTINE_DIR } from "./disk-rules.js";
 
 /** One copy. */
 export interface DupeFile {
@@ -145,8 +146,9 @@ export async function findDuplicates(folders: string[], o: { minBytes?: number; 
     for (const ent of ents) {
       const p = join(dir, ent.name);
       if (ent.isSymbolicLink()) continue;
-      if (ent.isDirectory()) stack.push(p);
-      else if (ent.isFile()) {
+      if (ent.isDirectory()) {
+        if (ent.name.toLowerCase() !== QUARANTINE_DIR) stack.push(p); // removed items, not copies the person keeps
+      } else if (ent.isFile()) {
         listed++;
         const st = await lstat(p, { bigint: true }).catch(() => undefined);
         if (st && st.size >= BigInt(minBytes)) seen.push({ path: p, size: Number(st.size), modified: Number(st.mtimeMs), id: `${st.dev}:${st.ino}` });
