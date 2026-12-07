@@ -1,0 +1,425 @@
+{
+  "group": "המחשב · Computer",
+  "now": "2026-12-07T10:00:00Z",
+  "mocks": [
+    {
+      "url": "**/api/devices/target*",
+      "method": "GET",
+      "json": {
+        "target": "peer",
+        "reason": "battery",
+        "heavy": true,
+        "id": "pc1",
+        "name": "Desk-PC",
+        "here": {
+          "ramMb": 16384,
+          "vramMb": 4096,
+          "battery": true,
+          "power": "battery"
+        },
+        "me": "Laptop"
+      }
+    },
+    {
+      "url": "**/api/devices",
+      "method": "GET",
+      "json": {
+        "connected": true,
+        "share": false,
+        "syncSettings": true,
+        "me": {
+          "id": "lap",
+          "name": "Laptop"
+        },
+        "lastRun": {
+          "$ago": "2m"
+        },
+        "error": null,
+        "running": false,
+        "step": null,
+        "checking": [],
+        "devices": [
+          {
+            "id": "pc1",
+            "name": "Desk-PC",
+            "platform": "win32",
+            "gpu": "NVIDIA GeForce RTX 3090",
+            "me": false,
+            "online": true,
+            "models": 14,
+            "lastSeen": {
+              "$ago": "3m"
+            },
+            "profile": {
+              "ramMb": 65536,
+              "vramMb": 24576,
+              "power": "ac"
+            }
+          },
+          {
+            "id": "old2",
+            "name": "Old-Workstation-With-A-Very-Long-Name",
+            "platform": "linux",
+            "me": false,
+            "online": false,
+            "models": 0,
+            "lastSeen": {
+              "$ago": "2d"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c361",
+      "method": "GET",
+      "json": {
+        "id": "c361",
+        "projectId": null,
+        "title": "איפה זה ירוץ?",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": {
+          "$ago": "20m"
+        },
+        "updatedAt": {
+          "$ago": "2m"
+        },
+        "messageCount": 4,
+        "session": {
+          "id": "c361",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "user",
+            "text": "אם אבקש תמונה עכשיו, איפה היא תרוץ?"
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_call",
+            "callId": "c361t",
+            "name": "device_target_status",
+            "input": {
+              "kind": "image"
+            }
+          },
+          {
+            "seq": 3,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_result",
+            "callId": "c361t",
+            "name": "device_target_status",
+            "ok": true,
+            "output": "A heavy image job goes to Desk-PC because this computer is on battery. Laptop: RAM 16 GB, graphics memory 4.0 GB, laptop, on battery.",
+            "surface": {
+              "kind": "device-target",
+              "data": {
+                "at": {
+                  "$agoMs": "3m"
+                },
+                "job": "image"
+              }
+            }
+          },
+          {
+            "seq": 4,
+            "at": {
+              "$ago": "2m"
+            },
+            "type": "assistant",
+            "turn": 1,
+            "text": "הלפטופ על סוללה, אז תמונות ועבודה כבדה עוברות ל-Desk-PC (24 GB זיכרון גרפי). הצ'אט הקל נשאר כאן."
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c361/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    },
+    {
+      "url": "**/api/conversations/c362",
+      "method": "GET",
+      "json": {
+        "id": "c362",
+        "projectId": null,
+        "title": "Where will it run?",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": {
+          "$ago": "20m"
+        },
+        "updatedAt": {
+          "$ago": "2m"
+        },
+        "messageCount": 4,
+        "session": {
+          "id": "c362",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "user",
+            "text": "If I ask for a picture now, where will it run?"
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_call",
+            "callId": "c362t",
+            "name": "device_target_status",
+            "input": {
+              "kind": "image"
+            }
+          },
+          {
+            "seq": 3,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_result",
+            "callId": "c362t",
+            "name": "device_target_status",
+            "ok": true,
+            "output": "A heavy image job goes to Desk-PC because this computer is on battery. Laptop: RAM 16 GB, graphics memory 4.0 GB, laptop, on battery.",
+            "surface": {
+              "kind": "device-target",
+              "data": {
+                "at": {
+                  "$agoMs": "3m"
+                },
+                "job": "image"
+              }
+            }
+          },
+          {
+            "seq": 4,
+            "at": {
+              "$ago": "2m"
+            },
+            "type": "assistant",
+            "turn": 1,
+            "text": "The laptop is on battery, so pictures and other heavy work go to Desk-PC (24 GB GPU memory). Light chat stays here."
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c362/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    }
+  ],
+  "boards": [
+    {
+      "id": "ChatDeviceTargetCard",
+      "title": "איפה רצה עבודה כבדה (CH-15): הכרטיס בצ'אט אחרי device_target_status — לפטופ על סוללה, תמונות עוברות ל-Desk-PC; תג ⚡ Desk-PC בכותרת הצ'אט",
+      "titleEn": "Where heavy work runs (CH-15): the chat card after device_target_status — laptop on battery, pictures go to Desk-PC; ⚡ Desk-PC badge in the chat header",
+      "route": "#/c/c361",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "steps": [
+        {
+          "wait": ".status-card.status-done"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatDeviceTargetPanel",
+      "title": "הפאנל (בטלפון מסך מלא, גם מרחוק): בחירת סוג עבודה, התשובה, וכל מחשב עם זיכרון, זיכרון גרפי וחשמל; שם ארוך נחתך בתוך השורה",
+      "titleEn": "The panel (full screen on the phone, also in remote): job kind picker, the answer, each computer's memory, GPU memory and power",
+      "route": "#/c/c361",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "steps": [
+        {
+          "wait": ".status-card .item-card-open"
+        },
+        {
+          "click": ".status-card .item-card-open"
+        },
+        {
+          "wait": ".device-target-panel .device-target-list"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatDeviceTargetNone",
+      "title": "אין מחשב חזק מחובר: התג ⚡ \"אין מחשב חזק\" בצבע אזהרה, והפאנל מציע מודל קטן או לחכות",
+      "titleEn": "No strong computer online: the ⚡ \"No strong PC\" badge in warning colour; the panel offers a small model or waiting",
+      "route": "#/c/c361",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "steps": [
+        {
+          "wait": ".status-card .item-card-open"
+        },
+        {
+          "click": ".status-card .item-card-open"
+        },
+        {
+          "wait": ".device-target-panel .device-target-list"
+        },
+        {
+          "waitMs": 400
+        }
+      ],
+      "mocks": [
+        {
+          "url": "**/api/devices/target*",
+          "method": "GET",
+          "json": {
+            "target": "none",
+            "reason": "battery",
+            "heavy": true,
+            "here": {
+              "ramMb": 16384,
+              "vramMb": 4096,
+              "battery": true,
+              "power": "battery"
+            },
+            "me": "Laptop"
+          }
+        }
+      ]
+    },
+    {
+      "id": "ChatDeviceTargetCardEn",
+      "title": "The card in English (the badge and the card text stay inside their boxes at 390 px)",
+      "titleEn": "The card in English (the badge and the card text stay inside their boxes at 390 px)",
+      "route": "#/c/c362",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "steps": [
+        {
+          "wait": ".status-card.status-done"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatDeviceTargetPanelEn",
+      "title": "הפאנל באנגלית",
+      "titleEn": "The panel in English",
+      "route": "#/c/c362",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "steps": [
+        {
+          "wait": ".status-card .item-card-open"
+        },
+        {
+          "click": ".status-card .item-card-open"
+        },
+        {
+          "wait": ".device-target-panel .device-target-list"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "DevicesProfileLine",
+      "title": "חיבורים › המכשירים שלי: שורת יכולות לכל מחשב (RAM, זיכרון גרפי, לפטופ בחשמל/על סוללה); מחשב בגרסה ישנה בלי השורה",
+      "titleEn": "Connections › My devices: a capability line per computer (RAM, GPU memory, laptop plugged in / on battery); an older computer without it",
+      "route": "#/connections",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "steps": [
+        {
+          "wait": ".devices .device-profile"
+        },
+        {
+          "scroll": ".devices"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    }
+  ]
+}

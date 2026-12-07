@@ -2,6 +2,7 @@ import type { FastifyInstance } from "fastify";
 import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
 import { cleanAwayNote, type AwayNote } from "@kesher/shared";
+import { JOB_KINDS, type JobKind } from "../device-profile.js";
 
 /** What is running on this computer now: downloads, inbox tasks, self-work (counts only). */
 async function awayNote(s: KesherServices): Promise<AwayNote> {
@@ -26,6 +27,23 @@ export async function deviceRoutes(app: FastifyInstance, s: KesherServices): Pro
     if (typeof req.body?.share === "boolean") await s.devices.setShare(req.body.share);
     if (typeof req.body?.syncSettings === "boolean") await s.devices.setSyncSettings(req.body.syncSettings);
     return s.devices.status();
+  });
+
+  /**
+   * Where a job runs (CH-15 laptop guard): `?kind=image|video|music|3d|chat|code`, optional `modelB` (billions of
+   * parameters) and `minVramMb`. Read only; answers for the computer that serves the request (the phone over remote
+   * asks the PC it talks to), with that computer's profile for the chat header and the devices card.
+   */
+  app.get<{ Querystring: { kind?: string; modelB?: string; minVramMb?: string } }>("/api/devices/target", async (req) => {
+    const q = req.query ?? {};
+    const kind: JobKind = JOB_KINDS.includes(q.kind as JobKind) ? (q.kind as JobKind) : "image";
+    const num = (v?: string) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n > 0 && n < 1e7 ? n : undefined;
+    };
+    const modelB = num(q.modelB);
+    const minVramMb = num(q.minVramMb);
+    return s.devices.target({ kind, ...(modelB ? { modelB } : {}), ...(minVramMb ? { minVramMb } : {}) });
   });
 
   /** For the phone app (it holds this computer's token): the user's other computers, to add them. */

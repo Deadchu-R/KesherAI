@@ -76,6 +76,7 @@ import { ShareDialog } from "../chat/ShareDialog";
 import { useOwnerTyping } from "../chat/ShareReplies";
 import { ScheduledButton } from "../chat/ScheduledList";
 import { CanvasButton, GroupButton, TeamButton, TimersButton, BackgroundCommandsRow, exportChat, openChatCanvas } from "../chat/ChatHeaderTools";
+import { DeviceBadge } from "../chat/DeviceBadge";
 import { AttachmentChips } from "../chat/Attachments";
 import { gateNoteText } from "../chat/gate-text";
 import { namedDocuments, splitAttachments } from "../attach-lines";
@@ -933,6 +934,7 @@ export function ConversationPage({ id, helper }: { id: string; helper?: string }
         {show("team", (conv.team ?? []).length > 0) && <TeamButton team={conv.team ?? []} models={models} onChange={(team) => void patch({ team })} />}
         {conv.kind === "chat" && show("group", (conv.group ?? []).length > 0) && <GroupButton group={conv.group ?? []} onChange={(group) => void patch({ group })} />}
         <TimersButton convId={conv.id} />
+        <DeviceBadge convId={conv.id} />
         <BackgroundCommandsRow convId={conv.id} />
         <ScheduledButton convId={conv.id} />
         {!conv.incognito && <CanvasButton convId={conv.id} events={events.length} />}

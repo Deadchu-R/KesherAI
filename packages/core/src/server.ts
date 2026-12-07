@@ -132,6 +132,7 @@ import { PluginAutoUpdater } from "./plugin-auto-update.js";
 import { pluginUpdateTools } from "./plugin-update-tool.js";
 import { notifyCategoriesTools } from "./notify-categories-tool.js";
 import { statusSurfaceTools } from "./status-surface-tools.js";
+import { localProfile } from "./device-profile.js";
 import { SandboxRuntime } from "./sandbox-runtime.js";
 import { companionStatusTools } from "./companion-status-tool.js";
 import { remoteControlTools } from "./remote-control-tool.js";
@@ -602,6 +603,13 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
       const nv = await nvidiaGpus();
       return nv.length ? nv.map((g) => g.name).join(" + ") : undefined;
     },
+    // CH-15: memory, graphics memory (any vendor) and power, so heavy work is routed to the computer that can carry it.
+    profile: () =>
+      localProfile(async () => {
+        const { detectHardwareCached } = await import("@kesher/downloads");
+        const hw = await detectHardwareCached();
+        return Math.max(0, ...hw.gpus.map((g) => g.vramTotal / 1024 ** 2));
+      }),
     version: async () => (await updater.version()).version,
     save: persist,
   });
@@ -735,7 +743,7 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     engine,
     library,
     projectFacts,
-    conversations: buildConversations({ freeCloud, taskBoard, registry, library, embedder: () => semantic?.embedder(), assets, plugins, config, paths, personas, skills, projectFacts, engine, browser, tor, faults, updater, guard, sd, notifier, telegram, downloads, computer, google, knowledge, whisper, mcp, unityCli, unrealBridge, gameCheckpoints, godot, comfy, coach, memory, canvases, chatTimers, background, travel, readerTools: () => (services.geminiReader ? readerTools(services.geminiReader) : []), usageTools: () => [...usageTools({ quotas: providerQuotas, failures: (days) => taskInbox.failures(days) }), ...geminiCodeTools({ view: () => taskInbox.chatCodeView() }), ...leadStatusTools({ tasks: () => taskInbox.list(), approvals: () => services.conversations.pendingApprovals().length }), ...companionStatusTools({ status: () => readCompanionStatus(paths.root) }), ...pluginSandboxTools({ plugins: () => claudePlugins.list(), extensions: () => extensions.list(), status: () => pluginSandbox.status() }), ...pluginUpdateTools({ settings: () => config.claudePlugins, last: () => pluginUpdater.lastResult(), marketplaces: () => claudePlugins.marketplaces() }), ...notifyCategoriesTools({ switches: () => config.notifications.categories }), ...statusSurfaceTools({ version: () => updater.version(), guard: () => services.updateGuard?.view(), autonomy: () => services.autonomy?.view(), inbox: () => config.taskInbox, ownTailnet: () => config.privacy.ownTailnet }), ...remoteControlTools({ settings: () => ({ enabled: !!config.remoteDesktop.enabled, hasPin: !!config.remoteDesktop.pinHash }), monitors: () => services.displays?.list() ?? [] }), ...designPublishTools({ store: () => services.designProposals }), ...designCanvasTools({ store: () => services.designProposals }), ...geminiBatchTools({ list: () => services.geminiBatches?.list() })], diskTools: () => diskTools({ index: (drive) => loadIndexFor(paths.root, drive, diskEnv()), extra: () => loadImportedSource(paths.root, diskEnv()), env: diskEnv(), growth: () => diskGrowth(paths.root), dupes: () => readFile(join(paths.root, "disk-dupes.json"), "utf8").then((t) => JSON.parse(t) as DupeResult, () => undefined) }), worker, persist, mainSlot: () => mainSlot, translator, ...(helperEngine ? { helperEngine } : {}), ...(options.renderPdf ? { renderPdf: options.renderPdf } : {}) }),
+    conversations: buildConversations({ freeCloud, taskBoard, registry, library, embedder: () => semantic?.embedder(), assets, plugins, config, paths, personas, skills, projectFacts, engine, browser, tor, faults, updater, guard, sd, notifier, telegram, downloads, computer, google, knowledge, whisper, mcp, unityCli, unrealBridge, gameCheckpoints, godot, comfy, coach, memory, canvases, chatTimers, background, travel, readerTools: () => (services.geminiReader ? readerTools(services.geminiReader) : []), usageTools: () => [...usageTools({ quotas: providerQuotas, failures: (days) => taskInbox.failures(days) }), ...geminiCodeTools({ view: () => taskInbox.chatCodeView() }), ...leadStatusTools({ tasks: () => taskInbox.list(), approvals: () => services.conversations.pendingApprovals().length }), ...companionStatusTools({ status: () => readCompanionStatus(paths.root) }), ...pluginSandboxTools({ plugins: () => claudePlugins.list(), extensions: () => extensions.list(), status: () => pluginSandbox.status() }), ...pluginUpdateTools({ settings: () => config.claudePlugins, last: () => pluginUpdater.lastResult(), marketplaces: () => claudePlugins.marketplaces() }), ...notifyCategoriesTools({ switches: () => config.notifications.categories }), ...statusSurfaceTools({ version: () => updater.version(), guard: () => services.updateGuard?.view(), autonomy: () => services.autonomy?.view(), inbox: () => config.taskInbox, ownTailnet: () => config.privacy.ownTailnet, deviceTarget: (job) => devices.target(job) }), ...remoteControlTools({ settings: () => ({ enabled: !!config.remoteDesktop.enabled, hasPin: !!config.remoteDesktop.pinHash }), monitors: () => services.displays?.list() ?? [] }), ...designPublishTools({ store: () => services.designProposals }), ...designCanvasTools({ store: () => services.designProposals }), ...geminiBatchTools({ list: () => services.geminiBatches?.list() })], diskTools: () => diskTools({ index: (drive) => loadIndexFor(paths.root, drive, diskEnv()), extra: () => loadImportedSource(paths.root, diskEnv()), env: diskEnv(), growth: () => diskGrowth(paths.root), dupes: () => readFile(join(paths.root, "disk-dupes.json"), "utf8").then((t) => JSON.parse(t) as DupeResult, () => undefined) }), worker, persist, mainSlot: () => mainSlot, translator, ...(helperEngine ? { helperEngine } : {}), ...(options.renderPdf ? { renderPdf: options.renderPdf } : {}) }),
     coach,
     memory,
     computer,

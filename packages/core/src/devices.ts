@@ -7,6 +7,7 @@ import type { McpManager, McpServerConfig } from "./mcp.js";
 import { unityRelay } from "./mcp.js";
 import { findAddress } from "./device-address.js";
 import { cleanAwayNote, type AwayNote } from "@kesher/shared";
+import { cleanProfile, pickJobTarget, type DeviceProfile, type JobNeed, type JobTarget } from "./device-profile.js";
 
 /**
  * "My devices": computers signed in to the same Google account find each
@@ -31,6 +32,8 @@ export interface DeviceEntry {
   urls: string[];
   token: string;
   gpu?: string;
+  /** Memory, graphics memory and power (device-profile.ts), so heavy work goes to the computer that can carry it. */
+  profile?: DeviceProfile;
   version?: string;
   updatedAt: string;
 }
@@ -53,6 +56,8 @@ export interface DeviceView {
   asleepSince?: string;
   /** What was running on it when it went to sleep (counts). */
   asleepNote?: AwayNote;
+  /** Its memory, graphics memory and power, as it last published them. */
+  profile?: DeviceProfile;
 }
 
 /** The `devices` section of the config. */
@@ -164,6 +169,8 @@ export class Devices {
       httpsUrl?: () => Promise<string | undefined>;
       startTunnel: () => Promise<string | undefined>;
       gpu: () => Promise<string | undefined>;
+      /** This computer's capability profile (device-profile.ts `localProfile`); optional for tests. */
+      profile?: () => Promise<DeviceProfile>;
       version: () => Promise<string>;
       save: () => Promise<void>;
     },
@@ -328,6 +335,19 @@ export class Devices {
       step: this.step ?? null,
       checking: [...this.checking.values()],
     };
+  }
+
+  /**
+   * Where a job runs (CH-15 laptop guard): here, on another of the user's computers, or nowhere now. Light jobs stay
+   * here; heavy ones never run on this computer while it is on battery or short of graphics memory.
+   *
+   * @param job - What the job needs.
+   * @returns The pick, this computer's profile, and its name.
+   */
+  async target(job: JobNeed): Promise<JobTarget & { here: DeviceProfile; me: string }> {
+    const here = (await this.d.profile?.().catch(() => undefined)) ?? { ramMb: 0 };
+    const others = this.views.filter((v) => !v.me).map((v) => ({ id: v.id, name: v.name, online: v.online && !v.asleepSince, ...(v.profile ? { profile: v.profile } : {}) }));
+    return { ...pickJobTarget(job, here, others), here, me: hostname() };
   }
 
   /**
@@ -519,7 +539,8 @@ export class Devices {
         const https = await this.d.httpsUrl?.().catch(() => undefined);
         const urls = [...(https ? [https] : []), ...(tunnel ? [tunnel] : []), ...this.lanUrls()];
         const gpu = await this.d.gpu().catch(() => undefined);
-        devices = [...devices, { id: this.id, name: hostname(), platform: process.platform, urls, token: this.d.remote.token, ...(gpu ? { gpu } : {}), version: await this.d.version(), updatedAt: new Date().toISOString() }];
+        const profile = await this.d.profile?.().catch(() => undefined);
+        devices = [...devices, { id: this.id, name: hostname(), platform: process.platform, urls, token: this.d.remote.token, ...(gpu ? { gpu } : {}), ...(profile ? { profile } : {}), version: await this.d.version(), updatedAt: new Date().toISOString() }];
       }
       this.step = "checking which computers answer";
       for (const x of devices) if (x.id !== this.id) this.checking.set(x.id, { name: x.name, state: "checking" });
@@ -541,7 +562,8 @@ export class Devices {
 
   /** Finds a working address for another computer and adds its models here. */
   private async useDevice(x: DeviceEntry): Promise<DeviceView> {
-    const view: DeviceView = { id: x.id, name: x.name, platform: x.platform, ...(x.gpu ? { gpu: x.gpu } : {}), me: x.id === this.id, online: false, models: 0, lastSeen: x.updatedAt, ...(x.version ? { version: x.version } : {}) };
+    const profile = cleanProfile(x.profile);
+    const view: DeviceView = { id: x.id, name: x.name, platform: x.platform, ...(x.gpu ? { gpu: x.gpu } : {}), ...(profile ? { profile } : {}), me: x.id === this.id, online: false, models: 0, lastSeen: x.updatedAt, ...(x.version ? { version: x.version } : {}) };
     if (view.me) return { ...view, online: true };
     const providerId = `device-${x.id.slice(0, 8)}`;
     // A computer that said it went to sleep stays away until it says it is back (or a check later finds it).

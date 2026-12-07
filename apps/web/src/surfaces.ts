@@ -545,6 +545,16 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./ModelLifecycle").then((m) => ({ default: m.ProcessorSurfacePanel })),
     tools: ["processor_status"],
   }),
+  // My devices' laptop guard (device_target_status, CH-15): where heavy work runs and why, each computer's memory,
+  // graphics memory and power; the panel checks another kind of job (DeviceTarget.tsx; the header badge opens it too).
+  viewSurface({
+    id: "device-target",
+    title: { he: "איפה רצה עבודה כבדה", en: "Where heavy work runs" },
+    kinds: ["device-target"],
+    card: () => import("./DeviceTarget").then((m) => ({ default: m.DeviceTargetCard })),
+    panel: () => import("./DeviceTarget").then((m) => ({ default: m.DeviceTargetPanel })),
+    tools: ["device_target_status"],
+  }),
   ...(Object.keys(EDITOR_SURFACE) as EditorId[]).map(editorSurface),
 ];
 

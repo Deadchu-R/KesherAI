@@ -53,3 +53,38 @@ test("the home-network signal only makes a known, unreachable computer be checke
   assert.equal(d.heard(JSON.stringify({ t: "kesher-here", id: "new-pc-2" })), false, "at most once a minute");
   d.close();
 });
+
+test("CH-15: two registered fake devices; heavy work leaves the laptop on battery for the PC", async () => {
+  const { Devices } = await import("./devices.js");
+  let power: "ac" | "battery" = "battery";
+  const d = new Devices({
+    config: { id: "me", share: false, syncSettings: false, stamps: {} },
+    remote: { enabled: false, anywhere: false },
+    port: () => 7420,
+    providers: () => [],
+    addProvider: async () => undefined,
+    registry: { setAway: () => undefined, get: () => undefined } as never,
+    google: { connected: false } as never,
+    mcp: {} as never,
+    tunnelUrl: () => undefined,
+    startTunnel: async () => undefined,
+    gpu: async () => undefined,
+    profile: async () => ({ ramMb: 16384, vramMb: 8192, battery: true, power }),
+    version: async () => "0",
+    save: async () => undefined,
+  });
+  const inner = d as unknown as { views: Array<Record<string, unknown>> };
+  inner.views = [
+    { id: "pc", name: "Desk-PC", me: false, online: true, profile: { ramMb: 65536, vramMb: 24576, power: "ac" } },
+    { id: "old", name: "Old-PC", me: false, online: true, profile: { ramMb: 32768, vramMb: 8192, power: "ac" } },
+  ];
+  assert.deepEqual(await d.target({ kind: "chat", modelB: 3 }).then((t) => [t.target, t.reason]), ["here", "light"]);
+  const img = await d.target({ kind: "image" });
+  assert.deepEqual([img.target, img.reason, img.name], ["peer", "battery", "Desk-PC"], "the most graphics memory wins");
+  power = "ac";
+  assert.deepEqual(await d.target({ kind: "image" }).then((t) => t.target), "here", "plugged in with 8 GB: runs here");
+  assert.deepEqual(await d.target({ kind: "video", minVramMb: 16000 }).then((t) => [t.target, t.reason, t.name]), ["peer", "low-vram", "Desk-PC"]);
+  inner.views[0]!.asleepSince = "2026-12-07T10:00:00Z";
+  assert.deepEqual(await d.target({ kind: "video", minVramMb: 16000 }).then((t) => [t.target, t.reason]), ["none", "low-vram"], "the PC is asleep and the old one is too small");
+  d.close();
+});

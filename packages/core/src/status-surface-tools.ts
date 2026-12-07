@@ -8,6 +8,7 @@
  * pages/DispatcherSurface.tsx) read the live state and act through the pages' own API routes, without a model turn.
  */
 import type { AgentTool } from "@kesher/agent";
+import { JOB_KINDS, type DeviceProfile, type JobKind, type JobNeed, type JobTarget } from "./device-profile.js";
 import { dispatchConfigOf, FAILOVER_DEFAULTS, STALE_LEAD_NAME, staleChainOf, staleMoveLine, staleRunHours, staleStepName, type AutonomyView, type InboxSettings } from "@kesher/shared";
 
 /** Where the tools read from (each may be missing while that part of the server is off). */
@@ -21,6 +22,8 @@ export interface StatusSurfaceDeps {
   inbox: () => Partial<InboxSettings>;
   /** The user's own tailnet name (config.privacy.ownTailnet; empty or undefined: none). */
   ownTailnet?: () => string | undefined;
+  /** Where a job runs (Devices.target, CH-15); undefined while My devices is not built. */
+  deviceTarget?: (job: JobNeed) => Promise<JobTarget & { here: DeviceProfile; me: string }>;
   /** The clock (ms). */
   now?: () => number;
 }
@@ -97,7 +100,7 @@ export function dispatcherText(s: Partial<InboxSettings>): string {
  * The tools.
  *
  * @param d - Where the state comes from.
- * @returns `app_update_status`, `autonomy_status`, `stale_move_status`, `dispatcher_status`, `logs_status`, `own_network_status` and `processor_status` (all read only).
+ * @returns `app_update_status`, `autonomy_status`, `stale_move_status`, `dispatcher_status`, `logs_status`, `own_network_status`, `processor_status` and `device_target_status` (all read only).
  */
 export function statusSurfaceTools(d: StatusSurfaceDeps): AgentTool[] {
   const now = () => (d.now ?? Date.now)();
@@ -160,5 +163,34 @@ export function statusSurfaceTools(d: StatusSurfaceDeps): AgentTool[] {
         return { output: "The models-in-memory card is open: each llama-server with its memory and who loaded it; models load when a job needs them and unload after their idle minutes unless 'Keep models loaded' is on.", surface: { kind: "processor", data: { at } } };
       },
     },
+    {
+      risk: "read",
+      spec: {
+        name: "device_target_status",
+        description: "Shows which of the user's computers runs heavy work (pictures, video, music, 3D, chat models over 8B): this one, or the strong PC when this one is a laptop on battery or short of graphics memory, with each computer's memory, graphics memory and power. The card has Check again.",
+        inputSchema: { type: "object", properties: { kind: { type: "string", enum: [...JOB_KINDS], description: "The kind of job to route (default image)." } } },
+      },
+      async run(input) {
+        const at = now();
+        const raw = (input as { kind?: unknown } | undefined)?.kind;
+        const kind: JobKind = JOB_KINDS.includes(raw as JobKind) ? (raw as JobKind) : "image";
+        const t = await d.deviceTarget?.({ kind }).catch(() => undefined);
+        return { output: t ? deviceTargetText(kind, t) : "My devices is not running here.", surface: { kind: "device-target", data: { at, job: kind } } };
+      },
+    },
   ];
+}
+
+/**
+ * The device router's pick as text for the model.
+ *
+ * @param kind - The job kind asked about.
+ * @param t - The pick, with this computer's profile and name.
+ */
+export function deviceTargetText(kind: JobKind, t: JobTarget & { here: DeviceProfile; me: string }): string {
+  const gb = (mb?: number) => (mb ? `${(mb / 1024).toFixed(mb < 10240 ? 1 : 0)} GB` : "none");
+  const why = t.reason === "battery" ? "this computer is on battery" : t.reason === "low-vram" ? "this computer has too little graphics memory" : "";
+  const where = t.target === "here" ? `runs here on ${t.me}` : t.target === "peer" ? `goes to ${t.name ?? "the other computer"} because ${why}` : `has no computer that can run it now because ${why}; no strong computer is online`;
+  const power = t.here.power === "battery" ? "on battery" : t.here.power === "ac" ? "on the wall" : "power unknown";
+  return `A ${t.heavy ? "heavy" : "light"} ${kind} job ${where}. ${t.me}: RAM ${gb(t.here.ramMb)}, graphics memory ${gb(t.here.vramMb)}, ${t.here.battery ? "laptop" : "desktop"}, ${power}.`;
 }

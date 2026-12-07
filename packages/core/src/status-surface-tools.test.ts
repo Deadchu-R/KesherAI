@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { AUTONOMY_DEFAULTS, type AutonomyPr, type AutonomyView } from "@kesher/shared";
-import { autonomyText, dispatcherText, staleMoveText, statusSurfaceTools, updatesText } from "./status-surface-tools.js";
+import { autonomyText, deviceTargetText, dispatcherText, staleMoveText, statusSurfaceTools, updatesText } from "./status-surface-tools.js";
 
 const DAY = 86_400_000;
 
@@ -42,9 +42,24 @@ test("the dispatcher text: off, on with defaults, the small model and the game r
 
 test("each tool opens its own surface and is read only", async () => {
   const tools = statusSurfaceTools({ version: async () => ({ version: "1.0.0" }), guard: () => undefined, autonomy: () => undefined, inbox: () => ({ moveStaleHours: 3 }), ownTailnet: () => "tail1234.ts.net", now: () => 42 });
-  assert.deepEqual(tools.map((t) => [t.spec.name, t.risk]), [["app_update_status", "read"], ["autonomy_status", "read"], ["stale_move_status", "read"], ["dispatcher_status", "read"], ["logs_status", "read"], ["own_network_status", "read"], ["processor_status", "read"]]);
+  assert.deepEqual(tools.map((t) => [t.spec.name, t.risk]), [["app_update_status", "read"], ["autonomy_status", "read"], ["stale_move_status", "read"], ["dispatcher_status", "read"], ["logs_status", "read"], ["own_network_status", "read"], ["processor_status", "read"], ["device_target_status", "read"]]);
   const out = await Promise.all(tools.map((t) => t.run({}, {} as never)));
-  assert.deepEqual(out.map((o) => o.surface), [{ kind: "app-updates", data: { at: 42 } }, { kind: "autonomy", data: { at: 42 } }, { kind: "stale-move", data: { at: 42 } }, { kind: "dispatcher", data: { at: 42 } }, { kind: "logs", data: { at: 42 } }, { kind: "own-network", data: { at: 42 } }, { kind: "processor", data: { at: 42 } }]);
+  assert.deepEqual(out.map((o) => o.surface), [{ kind: "app-updates", data: { at: 42 } }, { kind: "autonomy", data: { at: 42 } }, { kind: "stale-move", data: { at: 42 } }, { kind: "dispatcher", data: { at: 42 } }, { kind: "logs", data: { at: 42 } }, { kind: "own-network", data: { at: 42 } }, { kind: "processor", data: { at: 42 } }, { kind: "device-target", data: { at: 42, job: "image" } }]);
   assert.match(out[5]!.output, /tail1234\.ts\.net/);
   assert.equal(out[1]!.output, "The autonomy loop is not running.");
+});
+
+test("device_target_status says where heavy work goes and why", async () => {
+  const here = { ramMb: 16384, vramMb: 4096, battery: true, power: "battery" as const };
+  const tools = statusSurfaceTools({ version: async () => ({ version: "1" }), guard: () => undefined, autonomy: () => undefined, inbox: () => ({}), now: () => 7, deviceTarget: async () => ({ target: "peer", reason: "battery", heavy: true, id: "pc", name: "Desk-PC", here, me: "Laptop" }) });
+  const t = tools.find((x) => x.spec.name === "device_target_status")!;
+  const out = await t.run({ kind: "video" }, {} as never);
+  assert.deepEqual(out.surface, { kind: "device-target", data: { at: 7, job: "video" } });
+  assert.match(deviceTargetText("image", { target: "peer", reason: "battery", heavy: true, name: "Desk-PC", here, me: "Laptop" }), /goes to Desk-PC because this computer is on battery[\s\S]*laptop, on battery/);
+  assert.match(deviceTargetText("chat", { target: "here", reason: "light", heavy: false, here: { ramMb: 65536 }, me: "PC" }), /light chat job runs here on PC/);
+  // A bad kind falls back to image; no router: plain text, still the card.
+  const none = statusSurfaceTools({ version: async () => ({ version: "1" }), guard: () => undefined, autonomy: () => undefined, inbox: () => ({}), now: () => 1 }).find((x) => x.spec.name === "device_target_status")!;
+  const o2 = await none.run({ kind: "rm -rf" }, {} as never);
+  assert.equal(o2.output, "My devices is not running here.");
+  assert.deepEqual(o2.surface, { kind: "device-target", data: { at: 1, job: "image" } });
 });

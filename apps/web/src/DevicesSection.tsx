@@ -4,10 +4,11 @@ import { getLocale, he$ } from "./i18n";
 import { desktop, toast } from "./library";
 import { isRemote } from "./api";
 import { startPolling } from "./poll";
+import { profileLine, type ProfileView } from "./device-target-view";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
-interface Device { id: string; name: string; platform: string; gpu?: string; me: boolean; online: boolean; url?: string; models: number; lastSeen: string; providerId?: string }
+interface Device { id: string; name: string; platform: string; gpu?: string; me: boolean; online: boolean; url?: string; models: number; lastSeen: string; providerId?: string; profile?: ProfileView }
 interface Status { connected: boolean; share: boolean; syncSettings: boolean; me: { id: string; name: string }; devices: Device[]; lastRun: string | null; error: string | null }
 
 const os = (p: string) => (p === "win32" ? "Windows" : p === "darwin" ? "Mac" : p === "linux" ? "Linux" : p);
@@ -64,6 +65,7 @@ export function DevicesSection() {
                   <span className="grow">
                     <strong>{d.name}</strong>
                     <span className="muted small"> · {os(d.platform)}{d.gpu ? ` · ${d.gpu}` : ""}</span>
+                    {d.profile && <span className="muted small block device-profile" dir="auto">{profileLine(d.profile, L)}</span>}
                     <span className="muted small block">{d.online ? L(`מחובר · ${d.models} מודלים זמינים בצ'אט (תחת "${d.name} (your computer)")`, `Online · ${d.models} models in the chat's model list (under "${d.name} (your computer)")`) : L(`לא זמין כרגע · נראה לאחרונה ${new Date(d.lastSeen).toLocaleString()}`, `Not reachable now · last seen ${new Date(d.lastSeen).toLocaleString()}`)}</span>
                   </span>
                   {d.online && desktop()?.openDevice && !isRemote() && (
