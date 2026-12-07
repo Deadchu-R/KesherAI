@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { dirname, relative, resolve } from "node:path";
+import { dirname, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
@@ -61,7 +61,7 @@ function walk(entries: string[]): { problems: string[]; reached: number } {
         problems.push(`${where}: no such file`);
         continue;
       }
-      if (!target.startsWith(hubDir + "/") && !target.startsWith(sharedDir + "/")) {
+      if (!target.startsWith(hubDir + sep) && !target.startsWith(sharedDir + sep)) {
         problems.push(`${where}: outside apps/hub and packages/shared/src`);
         continue;
       }
