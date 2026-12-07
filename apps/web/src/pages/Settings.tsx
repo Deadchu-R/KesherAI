@@ -60,7 +60,7 @@ import { TaskInboxSection } from "../settings/TaskInboxSection";
 import { ScheduledSection } from "../chat/ScheduledList";
 import { TravelSection } from "../settings/TravelSection";
 import { Glyph } from "../ui/Glyph";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isRemote } from "../api";
 import { getLocale, t } from "../i18n";
 import { ChatsAtOnce } from "../ChatsAtOnce";
@@ -118,16 +118,69 @@ export function SettingsPage({ section }: { section?: string }) {
   // Every word typed must appear in a category's name or words (Hebrew or English).
   const terms = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const found = terms.length ? SETTINGS_CATS.filter((c) => terms.every((w) => `${c.he} ${c.en} ${c.words}`.toLowerCase().includes(w))) : [];
+  const filtering = terms.length > 0;
+  // While a search runs: hide the controls with no hit, highlight the hit words, and scroll the first match
+  // into view and focus it, so the phone's keyboard lands on the setting. The box itself is sticky (CSS)
+  // and its input is 16px, so iOS never zooms in and nothing overflows sideways at 390px or 1280px.
+  const bodyRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const body = bodyRef.current;
+    if (!body) return;
+    const rows = () => Array.from(body.querySelectorAll<HTMLElement>(".card, .check, label.row, .row"));
+    if (!filtering) {
+      for (const el of rows()) el.hidden = false;
+      for (const m of Array.from(body.querySelectorAll("mark.settings-hit"))) m.replaceWith(document.createTextNode(m.textContent ?? ""));
+      return;
+    }
+    for (const el of rows()) el.hidden = !terms.every((w) => (el.textContent || "").toLowerCase().includes(w));
+    const first = rows().find((el) => !el.hidden);
+    first?.scrollIntoView({ block: "nearest" });
+    (first?.querySelector<HTMLElement>("input, select, button, textarea, a") ?? first)?.focus({ preventScroll: true });
+    const rx = new RegExp(terms.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "gi");
+    for (const node of Array.from(body.querySelectorAll<HTMLElement>("h2, h3, label, strong, summary"))) {
+      if (node.closest(".settings-search") || (node.closest(".card") as HTMLElement | null)?.hidden) continue;
+      const walk = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+      const hits: Text[] = [];
+      let n: Text | null;
+      while ((n = walk.nextNode() as Text | null)) { rx.lastIndex = 0; if (rx.test(n.nodeValue ?? "")) hits.push(n); }
+      for (const t of hits) {
+        rx.lastIndex = 0;
+        const value = t.nodeValue!;
+        const frag = document.createDocumentFragment();
+        let at = 0;
+        for (const m of value.matchAll(rx)) {
+          frag.append(value.slice(at, m.index));
+          const mark = document.createElement("mark");
+          mark.className = "settings-hit";
+          mark.textContent = m[0];
+          frag.append(mark);
+          at = m.index! + m[0].length;
+        }
+        frag.append(value.slice(at));
+        t.replaceWith(frag);
+      }
+    }
+  }, [q, cat]); // eslint-disable-line react-hooks/exhaustive-deps
+  const openFound = (id: string) => { setQ(""); setCat(id); };
   return (
     <div className="page settings-page">
       <div className="row"><h1 className="grow">{t("settings")}</h1><button type="button" onClick={openWelcome}>{he ? "הצג את מסך הפתיחה שוב" : "Show the welcome again"}</button></div>
       <div className="settings-search">
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={he ? "חיפוש בהגדרות (למשל: פריקה, התראות, טלפון)" : "Search settings (e.g. unload, notifications, phone)"} aria-label={he ? "חיפוש בהגדרות" : "Search settings"} />
-        {terms.length > 0 && (
+        {filtering && (
           <div className="settings-found" role="list">
-            {found.length === 0 && <p className="muted small">{he ? "לא נמצאה הגדרה כזו. נסו מילה אחרת." : "No setting matches. Try another word."}</p>}
+            {found.length === 0 && (
+              <div className="settings-none">
+                <p className="muted small">{he ? "לא נמצאה הגדרה כזו. נסו מילה אחרת, או אחת מהבאות:" : "No setting matches. Try another word, or one of these:"}</p>
+                <div className="settings-chips">
+                  {(he ? ["התראות", "פריקה", "טלפון", "שפה", "מראה"] : ["notifications", "unload", "phone", "language", "theme"]).map((w) => (
+                    <button key={w} type="button" className="chip" onClick={() => setQ(w)}>{w}</button>
+                  ))}
+                </div>
+              </div>
+            )}
             {found.map((c) => (
-              <a key={c.id} role="listitem" href={`#/settings/${c.id}`} onClick={() => setQ("")}>
+              <a key={c.id} role="listitem" href={`#/settings/${c.id}`} onClick={() => openFound(c.id)}>
                 <span aria-hidden="true"><Glyph of={c.icon} /></span> {he ? c.he : c.en}
               </a>
             ))}
@@ -137,16 +190,16 @@ export function SettingsPage({ section }: { section?: string }) {
       <div className="settings-layout">
         <nav className="settings-cats" aria-label={t("settings")}>
           {SETTINGS_CATS.map((c) => (
-            <a key={c.id} href={`#/settings/${c.id}`} aria-current={c.id === current.id ? "page" : undefined}>
+            <a key={c.id} href={`#/settings/${c.id}`} aria-current={c.id === current.id ? "page" : undefined} hidden={filtering && !found.includes(c)}>
               <span aria-hidden="true"><Glyph of={c.icon} /></span> {he ? c.he : c.en}
             </a>
           ))}
         </nav>
-        <div className="settings-body" key={current.id}>{current.render()}</div>
+        <div className="settings-body" key={current.id} ref={bodyRef}>{current.render()}</div>
       </div>
     </div>
   );
-}
+  }
 
 
 

@@ -1616,7 +1616,8 @@ button.big { padding: 12px 22px; font-size: 16px; border-radius: calc(12px * var
 .settings-body { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 @media (max-width: 760px) {
   .settings-layout { grid-template-columns: 1fr; gap: 12px; }
-  .settings-cats { position: sticky; top: 0; z-index: 5; flex-direction: row; overflow-x: auto; margin-inline: -16px; padding: 8px 16px; background: var(--bg); scrollbar-width: none; }
+  .settings-cats { position: sticky; top: 0; z-index: 5; flex-direction: row; overflow-x: auto; margin-inline: -16px; padding: 8px 16px; background: var(--bg); scrollbar-width: none; max-width: 100vw; }
+  .settings-search { top: 56px; max-width: none; } /* under the sticky category chips on a phone */
   .settings-cats a { flex: none; white-space: nowrap; padding: 7px 12px; border: 1px solid var(--border); border-radius: calc(999px * var(--r-scale, 1)); font-size: 13px; }
 }
 label.row { flex-direction: row; align-items: center; }
@@ -2206,12 +2207,19 @@ body[style*="gradient"] .sidebar { background: color-mix(in srgb, var(--bg) 55%,
 .inbox-notes li.resolved { opacity: .6; }
 .inbox-resolved { color: var(--muted); margin-inline-start: 8px; }
 
-/* Settings search: one box over every category (research: Open WebUI 0.11's single settings search). */
-.settings-search { display: flex; flex-direction: column; gap: 6px; margin-block: 4px 12px; max-width: 520px; }
-.settings-search input { height: 38px; }
+/* Settings search: one box over every category (research: Open WebUI 0.11's single settings search).
+   The box stays pinned while scrolling; the input is 16px so iOS never auto-zooms on focus, and the
+   column never overflows sideways (min-width: 0 on the page, max-width: 100% here) at 390px or 1280px. */
+.settings-search { position: sticky; top: 8px; z-index: 6; display: flex; flex-direction: column; gap: 6px; margin-block: 4px 12px; max-width: 520px; width: 100%; min-width: 0; padding-block: 6px; background: var(--bg); }
+.settings-search input { height: 38px; font-size: 16px; width: 100%; min-width: 0; }
 .settings-found { display: flex; flex-wrap: wrap; gap: 6px; }
 .settings-found a { padding: 6px 12px; border: 1px solid var(--border); border-radius: calc(999px * var(--r-scale, 1)); text-decoration: none; color: var(--text); font-size: 13px; }
 .settings-found a:hover { background: var(--panel-2); }
+.settings-none { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.settings-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.settings-chips .chip { min-height: 32px; padding: 4px 12px; border: 1px solid var(--border); border-radius: calc(999px * var(--r-scale, 1)); background: var(--panel-2); color: var(--text); font-size: 13px; cursor: pointer; }
+.settings-chips .chip:hover { border-color: var(--accent); }
+.settings-hit { background: var(--accent-soft, rgba(127, 127, 127, .25)); color: inherit; border-radius: 3px; padding: 0 1px; }
 
 /* The user's sidebar shortcuts: the ⋯ shows on hover (always on touch screens). */
 .nav-shortcuts { margin-bottom: 6px; }
@@ -5154,7 +5162,7 @@ h1[tabindex="-1"]:focus:not(:focus-visible), h2[tabindex="-1"]:focus:not(:focus-
   .standin-projects .standin-install { min-height: 40px; }
   .play-tests-head, .found-projects > summary { min-height: 40px; display: flex; align-items: center; }
   .settings-cats a { min-height: 40px; }
-  .settings-search input { height: 40px; }
+  .settings-search input { height: 40px; font-size: 16px; } /* 16px: iOS must not zoom on focus */
   .row:has(> strong.grow + .segmented) > strong.grow { flex: 1 1 auto; }
   details > summary.muted.small { min-height: 40px; display: flex; align-items: center; }
   .page button:not(.link):not(.chip):not(.chip-text):not(.model-chip) { min-height: 40px; }
