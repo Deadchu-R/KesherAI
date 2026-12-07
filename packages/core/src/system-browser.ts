@@ -13,7 +13,7 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { delimiter, join } from "node:path";
+import { join, posix } from "node:path";
 import type { Readable, Writable } from "node:stream";
 
 /** Renders one locked-down page to a PNG at a width (same shape as design-proposals.ts `ShotFn`). */
@@ -49,8 +49,9 @@ export function browserCandidates(o: FindBrowserOptions = {}): string[] {
     for (const a of apps) for (const r of ["/Applications", o.home ? `${o.home}/Applications` : ""].filter(Boolean)) out.push(`${r}/${a}`);
   } else {
     const names = ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge", "microsoft-edge-stable", "brave-browser"];
-    const dirs = (env.PATH ?? "").split(delimiter).filter(Boolean);
-    for (const n of names) for (const d of dirs) out.push(join(d, n));
+    // Unix rules whatever the host (the tests run this on Windows too): PATH splits on ":" and paths use "/".
+    const dirs = (env.PATH ?? "").split(":").filter(Boolean);
+    for (const n of names) for (const d of dirs) out.push(posix.join(d, n));
     out.push("/snap/bin/chromium");
   }
   return out;
