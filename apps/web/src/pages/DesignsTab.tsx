@@ -6,7 +6,7 @@
  * already in the design doc, with when and which doc version. Plus the public index of every screen.
  * Every button is a direct API call (routes/design-proposals.ts), never a chat message; the same page is in the chat.
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { WindowedRows } from "../ShowMoreRows";
 import { DESIGN_INDEX_URL, defaultProposalViewport, designBucket, dupCards, EXECUTOR_NAMES, type DesignBucket, manualDesignPrompt, nextProposalState, PROPOSAL_VIEWPORT_WIDTH, proposalOpenLabel, proposalPreviewScale, PREVIEW_ZOOM, stepZoom, type ProposalViewport, type DesignProposalAction, type InboxTaskView } from "@kesher/shared";
 import { api, withToken } from "../api";
@@ -16,13 +16,15 @@ import { toast } from "../library";
 import { FolderLine, PublishAllBox, PublishFolderButton, PublishFolderPanel } from "./DesignPublishFolder";
 import { ApprovedChoiceBox, ArrivalsChip, decideProposal, markProposalPublished, OlderVersions, ProposalStateChip, PublishedLine, SandboxPreview, UpdateOfBox, type Proposal } from "./GeminiDesigns";
 import { startPolling } from "../poll";
+import { mergeById, sameItems } from "../stable-rows";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he : en);
 
 /** The proposals, refreshed every 20 s; shared by the tab and its count chip (null until the first answer). */
 export function useDesignProposals(): { items: Proposal[] | null; reload: () => void } {
   const [items, setItems] = useState<Proposal[] | null>(null);
-  const reload = () => void api<{ items: Proposal[] }>("/api/design-proposals").then((r) => setItems(r.items), () => setItems((cur) => cur ?? []));
+  // Stable, and unchanged proposals keep their object (stable-rows.ts), so the memo rows skip a poll that changed nothing.
+  const reload = useCallback(() => void api<{ items: Proposal[] }>("/api/design-proposals?fields=summary").then((r) => setItems((cur) => mergeById(cur ?? undefined, r.items) as Proposal[]), () => setItems((cur) => cur ?? [])), []);
   useEffect(() => {
     reload();
     const t = startPolling(reload, 20_000, { whenHidden: "pause", skipFirst: true });
@@ -113,7 +115,9 @@ function ProposalSheet({ p, onClose }: { p: Proposal; onClose: () => void }) {
 }
 
 /** One proposal: a thumbnail (phone width), its screen, and the buttons its state allows. */
-function ProposalRow({ p, reload, all = [], older = [], arrivals = 1 }: { p: Proposal; reload: () => void; all?: readonly Proposal[]; older?: readonly Proposal[]; arrivals?: number }) {
+const NO_ROWS: readonly Proposal[] = [];
+
+const ProposalRow = memo(function ProposalRow({ p, reload, all = NO_ROWS, older = NO_ROWS, arrivals = 1 }: { p: Proposal; reload: () => void; all?: readonly Proposal[]; older?: readonly Proposal[]; arrivals?: number }) {
   const [note, setNote] = useState(p.note ?? "");
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -210,7 +214,9 @@ function ProposalRow({ p, reload, all = [], older = [], arrivals = 1 }: { p: Pro
       <OlderVersions older={older} />
     </div>
   );
-}
+}, (a, b) => a.p === b.p && a.reload === b.reload && a.arrivals === b.arrivals && sameItems(a.older, b.older)
+  // The row looks at `all` only for the design its proposal updates.
+  && (!a.p.updateOf || a.all?.find((x) => x.id === a.p.updateOf) === b.all?.find((x) => x.id === b.p.updateOf)));
 
 /** One row of a section: the proposal, its duplicate key, and (on the card's lead row) the folded older arrivals and their count. */
 interface DupRow {

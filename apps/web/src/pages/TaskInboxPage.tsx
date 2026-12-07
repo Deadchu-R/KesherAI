@@ -7,7 +7,7 @@
  * page; at 390 px the table becomes cards.
  */
 import { LoadState } from "../ui/LoadState";
-import { useDeferredValue, useEffect, useState } from "react";
+import { memo, useCallback, useDeferredValue, useEffect, useState } from "react";
 import { ResearchPrompt } from "../settings/GeminiReaderCard";
 import { ResearchTab } from "./ResearchTab";
 import { CodeTab } from "./CodeTab";
@@ -27,6 +27,7 @@ import { DispatchBar, DispatchChat, PausedStrip, RankBadge, WhyButton } from "./
 import { orderLine, rankSlots } from "../dispatch-view";
 import { ClaudeQuotaLine } from "../ClaudeCodeCard";
 import { keepIfSame, startPolling } from "../poll";
+import { mergeById } from "../stable-rows";
 import { RunWidget, useTaskRuns } from "./RunsPage";
 import { FailureChip, SIDE_TEXT, WhyTasksFail } from "../FailureViews";
 import type { RunView } from "@kesher/shared";
@@ -253,7 +254,6 @@ export function TaskInboxPage({ id }: { id?: string }) {
   const [q, setQ] = useState("");
   // The list filters by a deferred copy: typing stays quick while hundreds of tasks are searched (React draws it after).
   const dq = useDeferredValue(q);
-  /** A category chip's filter ("" = every category). */
   // The list carries only a task's first 120 goal characters; the server searches the whole goal (core
   // inbox-light.ts searchGoalIds) and answers just the ids, which also count as found.
   const [goalHits, setGoalHits] = useState<ReadonlySet<string>>(new Set());
@@ -264,6 +264,7 @@ export function TaskInboxPage({ id }: { id?: string }) {
     const timer = setTimeout(() => void api<{ ids: string[] }>(`/api/task-inbox/search?q=${encodeURIComponent(word.slice(0, 200))}`).then((r) => { if (!stale) setGoalHits(new Set(r.ids)); }, () => { if (!stale) setGoalHits(new Set()); }), 250);
     return () => { stale = true; clearTimeout(timer); };
   }, [dq]);
+  /** A category chip's filter ("" = every category). */
   const [cat, setCat] = useState<TaskCategory | "">("");
   /** Tasks, Research ("מחקרים": Gemini prompts to paste and their status, ResearchTab.tsx) or Code ("קוד": the PRs, CodeTab.tsx). */
   const [view, setView] = useState<"tasks" | "research" | "deep" | "code" | "gcode" | "design" | "usage">(() => (location.hash.includes("?usage") ? "usage" : location.hash.includes("?deep") ? "deep" : location.hash.includes("research") ? "research" : location.hash.includes("?gcode") ? "gcode" : location.hash.includes("?code") ? "code" : location.hash.includes("?design") ? "design" : "tasks"));
@@ -271,22 +272,27 @@ export function TaskInboxPage({ id }: { id?: string }) {
   const [adding, setAdding] = useState(false);
   const [chat, setChat] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** Bumped when a "Starting…" label may expire, so the memo rows are drawn again (the clock is not a prop). */
+  const [, setTick] = useState(0);
   /** The task whose Run the PC refused because another one runs: its row says so and offers "Add to queue". */
   const [busyRun, setBusyRun] = useState<string | undefined>();
   // Each task's newest agent run (one request for the whole list): the card's "Open run" (RunsPage.tsx).
   const runs = useTaskRuns();
   // The same answer keeps the old object, so a poll that changed nothing does not re-draw every row (poll.ts keepIfSame).
-  const load = () => void api<InboxState>(INBOX_SUMMARY_PATH).then((r) => { setS((old) => keepIfSame(old, r)); setLoadFailed(false); }, () => setLoadFailed(true));
+  // A changed answer keeps the old object of every task that did not change (stable-rows.ts), so the memo rows skip them.
+  const take = (old: InboxState | null, r: InboxState): InboxState => { if (!old) return r; const k = keepIfSame(old, r); return k === r ? { ...r, tasks: mergeById(old.tasks, r.tasks) as InboxState["tasks"] } : k; };
+  const load = useCallback(() => void api<InboxState>(INBOX_SUMMARY_PATH).then((r) => { setS((old) => take(old, r)); setLoadFailed(false); }, () => setLoadFailed(true)), []);
   // Every 3 s while the tab is open, every 10 s while it is hidden (poll.ts); the answer is a light list with an ETag.
   useEffect(() => {
-    return startPolling(() => api<InboxState>(INBOX_SUMMARY_PATH).then((r) => { setS((old) => keepIfSame(old, r)); setLoadFailed(false); }, () => setLoadFailed(true)), 3000, { whenHidden: "pause" });
+    return startPolling(load, 3000, { whenHidden: "pause" });
   }, []);
-  const act = async (path: string, body: unknown = {}, runOf?: string) => {
+  // Stable (only setters and `load` inside), so the memo rows are not drawn again because of it.
+  const act = useCallback(async (path: string, body: unknown = {}, runOf?: string) => {
     setBusy(true);
     // A Run tap: the card shows "Starting…" at once and again plain Run after 60 s at the latest.
     if (runOf) {
       runTapped.set(runOf, Date.now());
-      setTimeout(load, RUN_STARTING_MS + 200);
+      setTimeout(() => { setTick((n) => n + 1); load(); }, RUN_STARTING_MS + 200);
     }
     try {
       await api(path, { method: "POST", body });
@@ -298,7 +304,8 @@ export function TaskInboxPage({ id }: { id?: string }) {
       setBusy(false);
       load();
     }
-  };
+  }, [load]);
+  const clearBusyRun = useCallback(() => setBusyRun(undefined), []);
   const designCount = designTabCount(s?.tasks ?? [], designs.items ?? []);
   const cn = s?.counts;
   /** A tab's count chip (the Designs style); a tab shows its 0 too. */
@@ -348,6 +355,7 @@ export function TaskInboxPage({ id }: { id?: string }) {
   // A search looks through every task (an ended one too), whatever filter is on.
   const searching = dq.trim() !== "";
   const found = (t: InboxTaskView): boolean => {
+    if (goalHits.has(t.id)) return true;
     const c = t.category && Object.hasOwn(TASK_CATEGORY_NAMES, t.category) ? TASK_CATEGORY_NAMES[t.category] : undefined;
     return matchesQuery(taskSearchText(t, [statusChip(t).text, executorChip(t.runBy, t.kind).text, exName(t.runBy), ...(c ? [c.he, c.en] : [])]), dq);
   };
@@ -355,7 +363,6 @@ export function TaskInboxPage({ id }: { id?: string }) {
   // "Waiting for my approval": Antigravity tasks that start only on Roee's own Run tap (never by themselves).
   const toApprove = waitingForRun(s.tasks);
   const asks = s.tasks.filter((t) => t.runAsk && t.runAsk.until > Date.now());
-    if (goalHits.has(t.id)) return true;
   const local = s.tasks.filter((t) => t.runBy === "local").length;
   // "Run all (N)": the Antigravity tasks that wait for Run, from two up, on this computer (the first runs, the rest queue
   // and the PC then asks "Next in line — Start?" for each: nothing starts without its own Start).
@@ -474,7 +481,7 @@ export function TaskInboxPage({ id }: { id?: string }) {
           <span>#</span><span>{L("משימה", "Task")}</span><span>{L("מבצע", "Executor")}</span><span>{L("מצב", "State")}</span><span>{L("ענף", "Branch")}</span><span />
         </div>
         {!shown.length && <p className="muted tinbox-empty">{searching ? L("לא נמצאה משימה כזו.", "No task matches.") : s.tasks.length ? L("אין משימות כאן.", "No tasks here.") : L("עוד אין משימות. Claude כותב אותן לענף kesher-inbox, או הוסיפו אחת כאן.", "No tasks yet. Claude writes them to the kesher-inbox branch, or add one here.")}</p>}
-        <WindowedRows items={shown} resetKey={`${filter}|${prov}|${cat}|${dq}`} moreClassName="tinbox-more" render={(t) => <QueueRow key={t.id} t={t} run={runs.get(t.id)} state={s} act={act} busy={busy} onAssigned={load} busyRun={busyRun === t.id} clearBusy={() => setBusyRun(undefined)} />} />
+        <WindowedRows items={shown} resetKey={`${filter}|${prov}|${cat}|${dq}`} moreClassName="tinbox-more" render={(t) => <QueueRow key={t.id} t={t} run={runs.get(t.id)} state={s} act={act} busy={busy} onAssigned={load} busyRun={busyRun === t.id} starting={startingNow(t)} clearBusy={clearBusyRun} />} />
       </div>
 
       {chat && <DispatchChat s={s} onClose={() => setChat(false)} onChanged={load} />}
@@ -627,7 +634,7 @@ function RunAsk({ t, state, act, busy }: { t: InboxTaskView; state: InboxState; 
 }
 
 /** One task in the queue: a table row on the computer, a card on the phone. */
-function QueueRow({ t, run, state, act, busy, onAssigned, busyRun, clearBusy }: { t: InboxTaskView; run?: RunView | undefined; state: InboxState; act: Act; busy: boolean; onAssigned: () => void; busyRun?: boolean; clearBusy?: () => void }) {
+const QueueRow = memo(function QueueRow({ t, run, state, act, busy, onAssigned, busyRun, starting: _starting, clearBusy }: { t: InboxTaskView; run?: RunView | undefined; state: InboxState; act: Act; busy: boolean; onAssigned: () => void; busyRun?: boolean; starting?: boolean; clearBusy?: () => void }) {
   const st = statusChip(t);
   const ex = executorChip(t.runBy, t.kind);
   const open = () => (location.hash = `#/task-inbox/${t.id}`);
@@ -676,7 +683,9 @@ function QueueRow({ t, run, state, act, busy, onAssigned, busyRun, clearBusy }: 
       </span>
     </div>
   );
-}
+}, (a, b) => a.t === b.t && a.run === b.run && a.act === b.act && a.busy === b.busy && a.onAssigned === b.onAssigned && a.busyRun === b.busyRun && a.starting === b.starting && a.clearBusy === b.clearBusy
+  // The state is a new object whenever any task changes: a row looks only at what it shows from it.
+  && a.state.runHere === b.state.runHere && a.state.models === b.state.models && a.state.settings.dispatch === b.state.settings.dispatch);
 
 /**
  * The queue per executor (Antigravity, Local model): how many wait, who is next, and the switch "ask before the next
