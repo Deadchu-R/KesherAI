@@ -7,7 +7,7 @@ import { execFile, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, statfs, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, posix } from "node:path";
 import { promisify } from "node:util";
 
 const exec = promisify(execFile);
@@ -246,11 +246,11 @@ export function autostartEntry(o: { platform: string; home: string; xdgConfig?: 
       "</plist>",
       "",
     ].join("\n");
-    return { file: join(o.home, "Library", "LaunchAgents", `${LAUNCH_AGENT_LABEL}.plist`), text };
+    return { file: posix.join(o.home, "Library", "LaunchAgents", `${LAUNCH_AGENT_LABEL}.plist`), text };
   }
   if (o.platform === "linux") {
     // A relative XDG_CONFIG_HOME is invalid by the spec and must be ignored.
-    const config = o.xdgConfig && o.xdgConfig.startsWith("/") ? o.xdgConfig : join(o.home, ".config");
+    const config = o.xdgConfig && o.xdgConfig.startsWith("/") ? o.xdgConfig : posix.join(o.home, ".config");
     const text = [
       "[Desktop Entry]",
       "Type=Application",
@@ -262,7 +262,7 @@ export function autostartEntry(o: { platform: string; home: string; xdgConfig?: 
       "X-GNOME-Autostart-enabled=true",
       "",
     ].join("\n");
-    return { file: join(config, "autostart", AUTOSTART_DESKTOP_FILE), text };
+    return { file: posix.join(config, "autostart", AUTOSTART_DESKTOP_FILE), text };
   }
   return undefined;
 }
