@@ -271,10 +271,10 @@ export function scheduleDesignPullPrompt(agent: string, url: string, n = 1): str
  * The prompt Roee pastes into a Gemini chat that has the KesherAI connector on (the Designs tab's Copy button).
  *
  * @param agent - The agent's letter (default "A").
- * @param n - How many tasks at once (1 to 3).
+ * @param n - How many tasks at once (1 to 10, the hub tool's limit).
  */
 export function manualDesignPrompt(agent = "A", n = 1): string {
-  const count = Math.max(1, Math.min(3, Math.floor(n)));
+  const count = Math.max(1, Math.min(10, Math.floor(n)));
   return [
     `Take ${count > 1 ? `${count} design tasks` : "a design task"} from KesherAI and design ${count > 1 ? "them" : "it"}.`,
     `Call the KesherAI connector tool kesher_next_design with agent "${agent}"${count > 1 ? ` and count ${count}` : ""}.`,

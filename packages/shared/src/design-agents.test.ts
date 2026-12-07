@@ -111,5 +111,6 @@ test("link and prompts to paste", () => {
   const m = manualDesignPrompt("A", 1);
   assert.match(m, /Take a design task from KesherAI and design it/);
   assert.match(m, /kesher_next_design with agent "A"/);
-  assert.match(manualDesignPrompt("B", 9), /count 3/);
+  assert.match(manualDesignPrompt("B", 9), /Take 9 design tasks.*count 9/);
+  assert.match(manualDesignPrompt("B", 99), /count 10/);
 });
