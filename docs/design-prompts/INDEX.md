@@ -33,5 +33,6 @@ One markdown file per board. Claude sends each through `kesher_add_design` (Desi
 | 16 | CompanionStatus | [16-companion-signin-start.md](16-companion-signin-start.md) | U (queued r-20261207-26) |
 | 17 | OwnNetwork | [17-own-network-tailnet.md](17-own-network-tailnet.md) | N (queued r-20261207-32) |
 | 18 | UpdateInParts | [18-update-in-parts.md](18-update-in-parts.md) | N (queued r-20261207-37) |
+| 19 | ProcessorModelsInMemory | [19-processor-models-in-memory.md](19-processor-models-in-memory.md) | U of ProcessorCardHealth, old board beside it (queued r-20261207-38) |
 
 Scenario files that already exist for some of these (render side, not part of the prompt): `tools/design/scenarios/pc-health-disk-extra.json`, `gemini-batch.json`, `agent-overlay.json`.
