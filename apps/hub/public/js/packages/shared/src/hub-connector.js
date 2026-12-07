@@ -175,8 +175,8 @@ export function parseConnectorQuery(x) {
         }
         case "batch-claim":
         case "batch-done": {
-            const r = parseBatchClaim({ ids: q.ids, ...(q.copy !== undefined ? { copy: q.copy } : {}), ...(base.op === "batch-claim" && q.plan !== undefined ? { plan: q.plan } : {}) });
-            return r.ok ? { ...base, ids: r.value.ids, ...(r.value.copy ? { copy: r.value.copy } : {}), ...(r.value.plan ? { plan: r.value.plan } : {}) } : null;
+            const r = parseBatchClaim({ ids: q.ids, ...(q.copy !== undefined ? { copy: q.copy } : {}), ...(q.by !== undefined ? { by: q.by } : {}), ...(base.op === "batch-claim" && q.plan !== undefined ? { plan: q.plan } : {}) });
+            return r.ok ? { ...base, ids: r.value.ids, ...(r.value.copy ? { copy: r.value.copy } : {}), ...(r.value.by ? { by: r.value.by } : {}), ...(r.value.plan ? { plan: r.value.plan } : {}) } : null;
         }
         case "action": {
             if (typeof q.taskId !== "string" || !ID.test(q.taskId) || !CONNECTOR_ACTIONS.includes(q.action))
