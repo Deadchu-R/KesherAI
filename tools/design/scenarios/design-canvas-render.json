@@ -146,6 +146,156 @@
      "waitMs": 400
     }
    ]
+  },
+  {
+   "id": "DesignCanvasRenderGame",
+   "title": "קנבס אישורים בזמן משחק: עיצוב שמחכה לצילום מסומן \"מושהה בגלל משחק\" (ממשיך כמה דקות אחרי שהמשחק נסגר), ועוד אחד בתור",
+   "titleEn": "Approvals canvas while a game runs: the design waiting for its picture shows \"Paused for a game\" (goes on a few minutes after it closes), one more queued",
+   "route": "#/design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/design-proposals*",
+     "json": {
+      "items": [
+       {
+        "id": "d-20261207-g1",
+        "title": "כרטיס סיכום שיחה",
+        "screen": "צ'אט › כרטיס סיכום",
+        "state": "new",
+        "receivedAt": {
+         "$ago": "5m"
+        },
+        "render": "waiting",
+        "ahead": 0,
+        "game": true
+       },
+       {
+        "id": "d-20261207-g2",
+        "title": "סרגל קבצים מצורפים",
+        "screen": "צ'אט › קבצים מצורפים",
+        "state": "new",
+        "receivedAt": {
+         "$ago": "10m"
+        },
+        "render": "waiting",
+        "ahead": 1
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".dcv-tools"
+    },
+    {
+     "click": ".dcv-cats button:has-text(\"צ'אט\")"
+    },
+    {
+     "wait": "[data-render=game]"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".dcv-tools"
+    },
+    {
+     "click": ".dcv-cats button:has-text(\"צ'אט\")"
+    },
+    {
+     "wait": "[data-render=game]"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
+  },
+  {
+   "id": "DesignCanvasRenderGameEn",
+   "title": "קנבס אישורים בזמן משחק באנגלית: \"Paused for a game\" ועוד אחד בתור",
+   "titleEn": "Approvals canvas while a game runs in English: \"Paused for a game\" and one more in the queue",
+   "route": "#/design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1300,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/design-proposals*",
+     "json": {
+      "items": [
+       {
+        "id": "d-20261207-g1",
+        "title": "כרטיס סיכום שיחה",
+        "screen": "צ'אט › כרטיס סיכום",
+        "state": "new",
+        "receivedAt": {
+         "$ago": "5m"
+        },
+        "render": "waiting",
+        "ahead": 0,
+        "game": true
+       },
+       {
+        "id": "d-20261207-g2",
+        "title": "סרגל קבצים מצורפים",
+        "screen": "צ'אט › קבצים מצורפים",
+        "state": "new",
+        "receivedAt": {
+         "$ago": "10m"
+        },
+        "render": "waiting",
+        "ahead": 1
+       }
+      ]
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".dcv-tools"
+    },
+    {
+     "click": ".dcv-cats button:has-text(\"צ'אט\")"
+    },
+    {
+     "wait": "[data-render=game]"
+    },
+    {
+     "waitMs": 500
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".dcv-tools"
+    },
+    {
+     "click": ".dcv-cats button:has-text(\"צ'אט\")"
+    },
+    {
+     "wait": "[data-render=game]"
+    },
+    {
+     "waitMs": 500
+    }
+   ]
   }
  ]
 }
