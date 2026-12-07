@@ -5,18 +5,21 @@ import { editPreview, editStats, isSwipeDown, type NextEdit } from "./next-edit"
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
 /**
- * The "next edit" card of the code editor. On a phone it is a bottom sheet in the thumb zone (no Tab or Esc key
- * there): "Suggested edit in FILE (line N) +2/-1" with a small preview and big Apply / Dismiss buttons. Tapping the
- * code outside it or swiping it down dismisses it; Esc does too. On a wide screen it is the same card, in the flow.
- * It acts by itself (no chat message): Apply changes the editor's text through `onApply`.
+ * The "next edit" action sheet of the code editor. On a phone it is a bottom sheet in the thumb zone (no Tab or Esc key
+ * there): "Suggested edit in FILE (line N) +2/-1" with a small preview and Accept / Skip / Why — the three actions of
+ * CD-13, which fit at 390 px (Why asks the model one short sentence in the person's language and shows it under the
+ * diff). Tapping the code outside it or swiping it down skips it; Esc does too. On a wide screen it is the same sheet,
+ * in the flow. It acts by itself (no chat message): Accept changes the editor's text through `onApply`.
  *
  * @param props.path - The file's name as shown (the folder part is cut).
  * @param props.doc - The text the edit refers to (for the preview and counts).
  * @param props.edit - The suggested edit.
+ * @param props.why - The "Why" answer under the diff: `null` until pressed, `loading` while the model answers.
+ * @param props.onWhy - Ask the model why this edit helps.
  * @param props.onApply - Apply the edit.
  * @param props.onDismiss - Close without applying.
  */
-export default function NextEditSheet(p: { path: string; doc: string; edit: NextEdit; onApply: () => void; onDismiss: () => void }) {
+export default function NextEditSheet(p: { path: string; doc: string; edit: NextEdit; why: { text: string; loading: boolean } | null; onWhy: () => void; onApply: () => void; onDismiss: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
   const { added, removed } = editStats(p.doc, p.edit);
@@ -67,9 +70,11 @@ export default function NextEditSheet(p: { path: string; doc: string; edit: Next
         {next.map((l, i) => <span key={`n${i}`} className="next-edit-new">{`+ ${l}\n`}</span>)}
       </pre>
       <div className="next-edit-actions">
-        <button type="button" className="primary" onClick={p.onApply}>✓ {L("החל", "Apply")}</button>
-        <button type="button" onClick={p.onDismiss}>✕ {L("דחה", "Dismiss")}</button>
+        <button type="button" className="primary" onClick={p.onApply}>✓ {L("קבל", "Accept")}</button>
+        <button type="button" onClick={p.onDismiss}>✕ {L("דלג", "Skip")}</button>
+        <button type="button" onClick={p.onWhy} disabled={!!p.why?.loading}>? {L("למה", "Why")}</button>
       </div>
+      {p.why && <p className="next-edit-why">{p.why.loading ? L("חושב…", "Thinking…") : p.why.text}</p>}
     </div>
   );
 }

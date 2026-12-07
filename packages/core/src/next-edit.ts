@@ -31,6 +31,45 @@ export function editWindow(text: string, cursorLine: number): { body: string; fi
   return { body: lines.slice(first - 1, last).map((l, i) => `${first + i}| ${l}`).join("\n"), first };
 }
 
+/** Most characters the sheet's "Why" answer may show: one short line under the diff. */
+export const NEXT_EDIT_WHY_MAX = 300;
+
+/** What the model is asked behind the sheet's "Why": why this exact edit helps, in the person's own language. */
+export function nextEditWhyPrompt(o: { language: string; path: string; text: string; cursorLine: number; edit: NextEdit; lang: string }): string {
+  // The language, path and answer language are labels: a line break in them must not become an instruction line.
+  const label = (v: string) => v.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").trim();
+  const answerIn = /he/i.test(o.lang) ? "Hebrew" : "English";
+  const cur = o.text.split("\n").slice(o.edit.startLine - 1, Math.max(o.edit.startLine, o.edit.endLine)).join("\n");
+  return [
+    `The editor proposes one edit in ${label(o.path) || "this file"} (${label(o.language)}): replace lines ${o.edit.startLine}..${o.edit.endLine}.`,
+    `Explain in ${answerIn}, in 1-2 short sentences (at most ${NEXT_EDIT_WHY_MAX} characters), why this edit is useful after the person's last change near line ${o.cursorLine}.`,
+    "Only the explanation: no code, no headings, no preamble.",
+    "Proposed lines:",
+    ...o.edit.text.split("\n").map((l) => `+ ${l}`),
+    ...(cur ? ["Current lines:", ...cur.split("\n").map((l) => `- ${l}`)] : []),
+    "",
+    editWindow(o.text, o.cursorLine).body,
+  ].join("\n");
+}
+
+/**
+ * The model's "Why" answer as one short line for the sheet: thinking tags and fences removed, whitespace collapsed,
+ * cut at `NEXT_EDIT_WHY_MAX` on a word boundary.
+ *
+ * @param answer - The model's raw text.
+ */
+export function cleanWhy(answer: string): string {
+  const t = answer
+    .replace(/<think>[\s\S]*?<\/think>/g, "")
+    .replace(/```[a-z]*/gi, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (t.length <= NEXT_EDIT_WHY_MAX) return t;
+  const cut = t.slice(0, NEXT_EDIT_WHY_MAX);
+  const sp = cut.lastIndexOf(" ");
+  return (sp > NEXT_EDIT_WHY_MAX / 2 ? cut.slice(0, sp) : cut).trim();
+}
+
 /** What the model is asked: the numbered code, the cursor's line, and the exact JSON answer. */
 export function nextEditPrompt(o: { language: string; path: string; text: string; cursorLine: number }): string {
   // The language and path are one-line labels: a line break in them must not become an instruction line.

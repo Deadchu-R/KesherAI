@@ -26,8 +26,9 @@ export default function CodeEditor(p: EditorProps) {
   const ref = useRef<EditorHandle>(null);
   const [onTouch] = useState(touch);
   const [completing, setCompleting] = useState(false);
-  // The model's suggested next edit (card; a bottom sheet on a phone), with the text it was made for.
+  // The model's suggested next edit (a bottom sheet on a phone), with the text it was made for, and its "Why" answer.
   const [nextEdit, setNextEdit] = useState<{ edit: NextEdit; doc: string } | null>(null);
+  const [why, setWhy] = useState<{ text: string; loading: boolean } | null>(null);
   const [asking, setAsking] = useState(false);
   const Engine = onTouch ? TouchEditor : MonacoEditor;
   // The person's own code editors (VS Code, Cursor, Rider…): their look here, and opening this file in one.
@@ -85,7 +86,9 @@ export default function CodeEditor(p: EditorProps) {
     const h = ref.current;
     if (!h || asking) return;
     setAsking(true);
+    // A new suggestion clears the old one and its "Why" answer.
     setNextEdit(null);
+    setWhy(null);
     try {
       const doc = p.value;
       const r = await api<{ edit: NextEdit | null; off?: boolean }>("/api/code/next-edit", { method: "POST", body: { text: doc, line: h.line(), language: p.language ?? "", path: p.path } });
@@ -104,10 +107,38 @@ export default function CodeEditor(p: EditorProps) {
   const applyNext = () => {
     const n = nextEdit;
     setNextEdit(null);
+    setWhy(null);
     if (!n) return;
     const out = n.doc === p.value ? applyNextEdit(p.value, n.edit) : null;
     if (out === null) toast(L("הקובץ השתנה מאז ההצעה. בקשו עריכה חדשה.", "The file changed since the suggestion. Ask again."));
     else p.onChange(out);
+  };
+  /** Closes the sheet without applying (Skip, Esc, a tap outside, a swipe down). */
+  const dismissNext = () => {
+    setNextEdit(null);
+    setWhy(null);
+  };
+  /**
+   * CD-13's third action: the model says in one short sentence, in the person's language, why this suggested edit
+   * helps. It asks the backend directly (no chat message) and the answer appears under the diff.
+   */
+  const askWhy = async () => {
+    const n = nextEdit;
+    if (!n || why?.loading) return;
+    setWhy({ text: "", loading: true });
+    try {
+      const r = await api<{ why?: string; off?: boolean }>("/api/code/next-edit-why", { method: "POST", body: { text: n.doc, line: n.edit.startLine, language: p.language ?? "", path: p.path, edit: n.edit, lang: getLocale() } });
+      if (r.off) {
+        setWhy(null);
+        toast(L("בחרו מודל להצעות קוד בהגדרות ← מודלים פעילים ← \"הצעות קוד תוך כדי כתיבה\".", "Choose a model for code suggestions in Settings → Active models → \"Code suggestions while typing\"."));
+      } else if (!r.why) {
+        setWhy(null);
+        toast(L("המודל לא ענה.", "The model did not answer."));
+      } else setWhy({ text: r.why, loading: false });
+    } catch (e) {
+      setWhy(null);
+      toast((e as Error).message);
+    }
   };
   return (
     <div className="code-editor-wrap">
@@ -136,7 +167,7 @@ export default function CodeEditor(p: EditorProps) {
       <Suspense fallback={<div className={`code-editor ${p.className ?? ""}`} />}>
         <Engine ref={ref} {...p} />
       </Suspense>
-      {nextEdit && <NextEditSheet path={p.path} doc={nextEdit.doc} edit={nextEdit.edit} onApply={applyNext} onDismiss={() => setNextEdit(null)} />}
+      {nextEdit && <NextEditSheet path={p.path} doc={nextEdit.doc} edit={nextEdit.edit} why={why} onWhy={() => void askWhy()} onApply={applyNext} onDismiss={dismissNext} />}
     </div>
   );
 }
