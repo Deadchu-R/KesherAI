@@ -156,7 +156,7 @@ service (Travelpayouts terms), Unity-like workspace, phone's own model, models a
       use (packages/shared/src/update-helpers.ts; the Companion's byte-equal copy is made by tools/sync-companion-helpers.mjs in its build and checked by updater.test.ts); packages/companion/package.json is in the release version bump (autonomy.ts VERSION_FILES).
     - ✅ (06.12, helper) Built: shared notify-categories.ts, `category` on notes (inbox-runner, Notifier asks/chats, timers,
       study, routines, progress), `notifications.categories` + route tests, PhoneCategories.tsx in Settings and chat surface
-      `notify-categories`. ⬜ board update (in-chat card, PC-only labels), ✅ budget measured (3.2 KB of 4, surfaces-budget.test.ts), ⬜ real phone check. Was:
+      `notify-categories`. ✅ (07.12) boards NotifyCategoriesSettings, NotifyCategoriesChatCard, NotifyCategoriesChatPanel in tools/design/scenarios/notify-categories.json (not rendered yet: render on the PC); the in-chat card got "Open" (its panel was unreachable before), ✅ budget measured (3.2 KB of 4, surfaces-budget.test.ts), ⬜ real phone check. Was:
     - [M] Phone notification categories (approved board "Phone notifications settings", 06.12; checked: MISSING — today
       Settings › Notifications has only on/off switches per event type (runDone/runFailed/agents/waiting) and Android channels):
       (1) shared `NOTIFY_CATEGORIES` in packages/shared (approvals, tasks to run, start/end of big tasks, finished chats,

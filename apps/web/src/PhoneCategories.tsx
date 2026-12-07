@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import type { NotifyCategory, NotifyCategorySwitches } from "@kesher/shared";
 import { api } from "./api";
 import { getLocale, he$ } from "./i18n";
-import { closePanel } from "./ArtifactPanel";
+import { closePanel, openSurface } from "./ArtifactPanel";
 import { categoryRows, phoneCount, type CategoryRow } from "./notify-categories-view";
 import type { SurfaceCardProps, SurfacePanelProps } from "./surfaces";
 
@@ -112,12 +112,17 @@ export function PhoneCategories({ compact = false }: { compact?: boolean }) {
  * The chat's card for the `notify_categories_status` tool: the switches themselves, inside the message (at most
  * 560 px wide), acting directly without a model turn.
  *
+ * "Open" shows the same switches in the side panel (full screen on the phone).
+ *
  * @param props - The item the tool made (the card reads the live state, not the item's data).
  */
-export function PhoneCategoriesCard(_props: SurfaceCardProps) {
+export function PhoneCategoriesCard({ item }: SurfaceCardProps) {
   return (
-    <section className="card" style={{ maxWidth: 560, width: "100%", boxSizing: "border-box", margin: "6px 0", minWidth: 0 }} aria-label={L("מה מגיע לטלפון", "What reaches the phone")}>
-      <strong dir="auto" style={fit}>🔔 {L("מה מגיע לטלפון", "What reaches the phone")}</strong>
+    <section className="card phone-categories-card" style={{ maxWidth: 560, width: "100%", boxSizing: "border-box", margin: "6px 0", minWidth: 0 }} aria-label={L("מה מגיע לטלפון", "What reaches the phone")}>
+      <div className="row" style={{ gap: 8, alignItems: "center", flexWrap: "nowrap" }}>
+        <strong className="grow" dir="auto" style={fit}>🔔 {L("מה מגיע לטלפון", "What reaches the phone")}</strong>
+        <button type="button" className="ghost small phone-categories-open" style={{ flexShrink: 0, minHeight: 44 }} onClick={() => openSurface(item)}>{L("פתיחה", "Open")} ›</button>
+      </div>
       <PhoneCategories compact />
     </section>
   );
