@@ -1,0 +1,695 @@
+{
+ "group": "עיצוב · Design",
+ "now": "2026-12-07T10:00:00Z",
+ "mocks": [
+  {
+   "url": "**/api/design-proposals/d-20261207-a1/shot/phone*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"390\" height=\"800\" viewBox=\"0 0 390 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"390\" height=\"800\" fill=\"#15171c\"/><rect width=\"390\" height=\"56\" fill=\"#1d2027\"/><text x=\"374\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\" text-anchor=\"start\">כרטיס סיכום שיחה עם כפתורי המשך</text><rect x=\"16\" y=\"88\" width=\"358\" height=\"72\" rx=\"12\" fill=\"#20242c\" stroke=\"#4f8cff\"/><text x=\"358\" y=\"130\" fill=\"#d9dce4\" font-size=\"16\">סיכום: 3 החלטות, 2 משימות פתוחות</text><rect x=\"16\" y=\"172\" width=\"358\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"358\" y=\"206\" fill=\"#d9dce4\" font-size=\"16\">המשך מכאן</text><rect x=\"16\" y=\"240\" width=\"358\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"358\" y=\"274\" fill=\"#d9dce4\" font-size=\"16\">צור משימות</text><rect x=\"16\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"#4f8cff\"/><rect x=\"148\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"none\" stroke=\"#3a404c\"/><rect x=\"16\" y=\"388\" width=\"322\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"16\" y=\"410\" width=\"268\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"16\" y=\"432\" width=\"215\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"16\" y=\"454\" width=\"161\" height=\"10\" rx=\"5\" fill=\"#262a33\"/></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/design-proposals/d-20261207-a1/shot/desktop*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1280\" height=\"800\" viewBox=\"0 0 1280 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"1280\" height=\"800\" fill=\"#15171c\"/><rect width=\"1280\" height=\"56\" fill=\"#1d2027\"/><text x=\"1248\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\" text-anchor=\"start\">כרטיס סיכום שיחה עם כפתורי המשך</text><rect x=\"1060\" y=\"56\" width=\"220\" height=\"744\" fill=\"#1a1c22\"/><text x=\"1256\" y=\"100\" fill=\"#9aa1b2\" font-size=\"15\">צ'אט</text><text x=\"1256\" y=\"140\" fill=\"#9aa1b2\" font-size=\"15\">משימות</text><text x=\"1256\" y=\"180\" fill=\"#9aa1b2\" font-size=\"15\">עיצוב</text><text x=\"1256\" y=\"220\" fill=\"#9aa1b2\" font-size=\"15\">הגדרות</text><rect x=\"32\" y=\"88\" width=\"996\" height=\"72\" rx=\"12\" fill=\"#20242c\" stroke=\"#4f8cff\"/><text x=\"1012\" y=\"130\" fill=\"#d9dce4\" font-size=\"16\">סיכום: 3 החלטות, 2 משימות פתוחות</text><rect x=\"32\" y=\"172\" width=\"996\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"1012\" y=\"206\" fill=\"#d9dce4\" font-size=\"16\">המשך מכאן</text><rect x=\"32\" y=\"240\" width=\"996\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"1012\" y=\"274\" fill=\"#d9dce4\" font-size=\"16\">צור משימות</text><rect x=\"32\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"#4f8cff\"/><rect x=\"164\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"none\" stroke=\"#3a404c\"/><rect x=\"32\" y=\"388\" width=\"896\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"32\" y=\"410\" width=\"747\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"32\" y=\"432\" width=\"598\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"32\" y=\"454\" width=\"448\" height=\"10\" rx=\"5\" fill=\"#262a33\"/></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/design-proposals/d-20261207-a2/shot/phone*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"390\" height=\"800\" viewBox=\"0 0 390 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"390\" height=\"800\" fill=\"#15171c\"/><rect width=\"390\" height=\"56\" fill=\"#1d2027\"/><text x=\"374\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\" text-anchor=\"start\">סרגל קבצים מצורפים שמתקפל לשורה אחת</text><rect x=\"16\" y=\"88\" width=\"358\" height=\"72\" rx=\"12\" fill=\"#20242c\" stroke=\"#38b27a\"/><text x=\"358\" y=\"130\" fill=\"#d9dce4\" font-size=\"16\">📎 3 קבצים · 4.2MB</text><rect x=\"16\" y=\"172\" width=\"358\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"358\" y=\"206\" fill=\"#d9dce4\" font-size=\"16\">תוכנית-עבודה.pdf</text><rect x=\"16\" y=\"240\" width=\"358\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"358\" y=\"274\" fill=\"#d9dce4\" font-size=\"16\">צילום-מסך.png</text><rect x=\"16\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"#38b27a\"/><rect x=\"148\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"none\" stroke=\"#3a404c\"/><rect x=\"16\" y=\"388\" width=\"322\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"16\" y=\"410\" width=\"268\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"16\" y=\"432\" width=\"215\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"16\" y=\"454\" width=\"161\" height=\"10\" rx=\"5\" fill=\"#262a33\"/></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/design-proposals/d-20261207-a2/shot/desktop*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1280\" height=\"800\" viewBox=\"0 0 1280 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"1280\" height=\"800\" fill=\"#15171c\"/><rect width=\"1280\" height=\"56\" fill=\"#1d2027\"/><text x=\"1248\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\" text-anchor=\"start\">סרגל קבצים מצורפים שמתקפל לשורה אחת</text><rect x=\"1060\" y=\"56\" width=\"220\" height=\"744\" fill=\"#1a1c22\"/><text x=\"1256\" y=\"100\" fill=\"#9aa1b2\" font-size=\"15\">צ'אט</text><text x=\"1256\" y=\"140\" fill=\"#9aa1b2\" font-size=\"15\">משימות</text><text x=\"1256\" y=\"180\" fill=\"#9aa1b2\" font-size=\"15\">עיצוב</text><text x=\"1256\" y=\"220\" fill=\"#9aa1b2\" font-size=\"15\">הגדרות</text><rect x=\"32\" y=\"88\" width=\"996\" height=\"72\" rx=\"12\" fill=\"#20242c\" stroke=\"#38b27a\"/><text x=\"1012\" y=\"130\" fill=\"#d9dce4\" font-size=\"16\">📎 3 קבצים · 4.2MB</text><rect x=\"32\" y=\"172\" width=\"996\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"1012\" y=\"206\" fill=\"#d9dce4\" font-size=\"16\">תוכנית-עבודה.pdf</text><rect x=\"32\" y=\"240\" width=\"996\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"1012\" y=\"274\" fill=\"#d9dce4\" font-size=\"16\">צילום-מסך.png</text><rect x=\"32\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"#38b27a\"/><rect x=\"164\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"none\" stroke=\"#3a404c\"/><rect x=\"32\" y=\"388\" width=\"896\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"32\" y=\"410\" width=\"747\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"32\" y=\"432\" width=\"598\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"32\" y=\"454\" width=\"448\" height=\"10\" rx=\"5\" fill=\"#262a33\"/></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/design-proposals/d-20261207-a3/shot/phone*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"390\" height=\"800\" viewBox=\"0 0 390 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"390\" height=\"800\" fill=\"#15171c\"/><rect width=\"390\" height=\"56\" fill=\"#1d2027\"/><text x=\"374\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\" text-anchor=\"start\">בורר מודל עם תגיות מהיר / מדויק / חסכוני</text><rect x=\"16\" y=\"88\" width=\"358\" height=\"72\" rx=\"12\" fill=\"#20242c\" stroke=\"#e0a43a\"/><text x=\"358\" y=\"130\" fill=\"#d9dce4\" font-size=\"16\">מהיר</text><rect x=\"16\" y=\"172\" width=\"358\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"358\" y=\"206\" fill=\"#d9dce4\" font-size=\"16\">מדויק</text><rect x=\"16\" y=\"240\" width=\"358\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"358\" y=\"274\" fill=\"#d9dce4\" font-size=\"16\">חסכוני</text><rect x=\"16\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"#e0a43a\"/><rect x=\"148\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"none\" stroke=\"#3a404c\"/><rect x=\"16\" y=\"388\" width=\"322\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"16\" y=\"410\" width=\"268\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"16\" y=\"432\" width=\"215\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"16\" y=\"454\" width=\"161\" height=\"10\" rx=\"5\" fill=\"#262a33\"/></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/design-proposals/d-20261207-a3/shot/desktop*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1280\" height=\"800\" viewBox=\"0 0 1280 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"1280\" height=\"800\" fill=\"#15171c\"/><rect width=\"1280\" height=\"56\" fill=\"#1d2027\"/><text x=\"1248\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\" text-anchor=\"start\">בורר מודל עם תגיות מהיר / מדויק / חסכוני</text><rect x=\"1060\" y=\"56\" width=\"220\" height=\"744\" fill=\"#1a1c22\"/><text x=\"1256\" y=\"100\" fill=\"#9aa1b2\" font-size=\"15\">צ'אט</text><text x=\"1256\" y=\"140\" fill=\"#9aa1b2\" font-size=\"15\">משימות</text><text x=\"1256\" y=\"180\" fill=\"#9aa1b2\" font-size=\"15\">עיצוב</text><text x=\"1256\" y=\"220\" fill=\"#9aa1b2\" font-size=\"15\">הגדרות</text><rect x=\"32\" y=\"88\" width=\"996\" height=\"72\" rx=\"12\" fill=\"#20242c\" stroke=\"#e0a43a\"/><text x=\"1012\" y=\"130\" fill=\"#d9dce4\" font-size=\"16\">מהיר</text><rect x=\"32\" y=\"172\" width=\"996\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"1012\" y=\"206\" fill=\"#d9dce4\" font-size=\"16\">מדויק</text><rect x=\"32\" y=\"240\" width=\"996\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"1012\" y=\"274\" fill=\"#d9dce4\" font-size=\"16\">חסכוני</text><rect x=\"32\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"#e0a43a\"/><rect x=\"164\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"none\" stroke=\"#3a404c\"/><rect x=\"32\" y=\"388\" width=\"896\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"32\" y=\"410\" width=\"747\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"32\" y=\"432\" width=\"598\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"32\" y=\"454\" width=\"448\" height=\"10\" rx=\"5\" fill=\"#262a33\"/></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/design-proposals/d-20261206-a4/shot/phone*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"390\" height=\"800\" viewBox=\"0 0 390 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"390\" height=\"800\" fill=\"#15171c\"/><rect width=\"390\" height=\"56\" fill=\"#1d2027\"/><text x=\"374\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\" text-anchor=\"start\">חיפוש בשיחות קודמות עם סינון לפי פרויקט</text><rect x=\"16\" y=\"88\" width=\"358\" height=\"72\" rx=\"12\" fill=\"#20242c\" stroke=\"#9a6cf0\"/><text x=\"358\" y=\"130\" fill=\"#d9dce4\" font-size=\"16\">חיפוש: &quot;תקציב&quot;</text><rect x=\"16\" y=\"172\" width=\"358\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"358\" y=\"206\" fill=\"#d9dce4\" font-size=\"16\">פרויקט: אתר</text><rect x=\"16\" y=\"240\" width=\"358\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"358\" y=\"274\" fill=\"#d9dce4\" font-size=\"16\">12 תוצאות</text><rect x=\"16\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"#9a6cf0\"/><rect x=\"148\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"none\" stroke=\"#3a404c\"/><rect x=\"16\" y=\"388\" width=\"322\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"16\" y=\"410\" width=\"268\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"16\" y=\"432\" width=\"215\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"16\" y=\"454\" width=\"161\" height=\"10\" rx=\"5\" fill=\"#262a33\"/></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/design-proposals/d-20261206-a4/shot/desktop*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1280\" height=\"800\" viewBox=\"0 0 1280 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"1280\" height=\"800\" fill=\"#15171c\"/><rect width=\"1280\" height=\"56\" fill=\"#1d2027\"/><text x=\"1248\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\" text-anchor=\"start\">חיפוש בשיחות קודמות עם סינון לפי פרויקט</text><rect x=\"1060\" y=\"56\" width=\"220\" height=\"744\" fill=\"#1a1c22\"/><text x=\"1256\" y=\"100\" fill=\"#9aa1b2\" font-size=\"15\">צ'אט</text><text x=\"1256\" y=\"140\" fill=\"#9aa1b2\" font-size=\"15\">משימות</text><text x=\"1256\" y=\"180\" fill=\"#9aa1b2\" font-size=\"15\">עיצוב</text><text x=\"1256\" y=\"220\" fill=\"#9aa1b2\" font-size=\"15\">הגדרות</text><rect x=\"32\" y=\"88\" width=\"996\" height=\"72\" rx=\"12\" fill=\"#20242c\" stroke=\"#9a6cf0\"/><text x=\"1012\" y=\"130\" fill=\"#d9dce4\" font-size=\"16\">חיפוש: &quot;תקציב&quot;</text><rect x=\"32\" y=\"172\" width=\"996\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"1012\" y=\"206\" fill=\"#d9dce4\" font-size=\"16\">פרויקט: אתר</text><rect x=\"32\" y=\"240\" width=\"996\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"1012\" y=\"274\" fill=\"#d9dce4\" font-size=\"16\">12 תוצאות</text><rect x=\"32\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"#9a6cf0\"/><rect x=\"164\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"none\" stroke=\"#3a404c\"/><rect x=\"32\" y=\"388\" width=\"896\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"32\" y=\"410\" width=\"747\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"32\" y=\"432\" width=\"598\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"32\" y=\"454\" width=\"448\" height=\"10\" rx=\"5\" fill=\"#262a33\"/></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/design-proposals/d-20261205-a5/shot/phone*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"390\" height=\"800\" viewBox=\"0 0 390 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"390\" height=\"800\" fill=\"#15171c\"/><rect width=\"390\" height=\"56\" fill=\"#1d2027\"/><text x=\"374\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\" text-anchor=\"start\">בועת הודעה עם ציטוט ותשובה</text><rect x=\"16\" y=\"88\" width=\"358\" height=\"72\" rx=\"12\" fill=\"#20242c\" stroke=\"#e06a8a\"/><text x=\"358\" y=\"130\" fill=\"#d9dce4\" font-size=\"16\">ציטוט: אפשר להזיז לשבוע הבא?</text><rect x=\"16\" y=\"172\" width=\"358\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"358\" y=\"206\" fill=\"#d9dce4\" font-size=\"16\">כן, ביום שלישי</text><rect x=\"16\" y=\"240\" width=\"358\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"358\" y=\"274\" fill=\"#d9dce4\" font-size=\"16\">השב</text><rect x=\"16\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"#e06a8a\"/><rect x=\"148\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"none\" stroke=\"#3a404c\"/><rect x=\"16\" y=\"388\" width=\"322\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"16\" y=\"410\" width=\"268\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"16\" y=\"432\" width=\"215\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"16\" y=\"454\" width=\"161\" height=\"10\" rx=\"5\" fill=\"#262a33\"/></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/design-proposals/d-20261205-a5/shot/desktop*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1280\" height=\"800\" viewBox=\"0 0 1280 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"1280\" height=\"800\" fill=\"#15171c\"/><rect width=\"1280\" height=\"56\" fill=\"#1d2027\"/><text x=\"1248\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\" text-anchor=\"start\">בועת הודעה עם ציטוט ותשובה</text><rect x=\"1060\" y=\"56\" width=\"220\" height=\"744\" fill=\"#1a1c22\"/><text x=\"1256\" y=\"100\" fill=\"#9aa1b2\" font-size=\"15\">צ'אט</text><text x=\"1256\" y=\"140\" fill=\"#9aa1b2\" font-size=\"15\">משימות</text><text x=\"1256\" y=\"180\" fill=\"#9aa1b2\" font-size=\"15\">עיצוב</text><text x=\"1256\" y=\"220\" fill=\"#9aa1b2\" font-size=\"15\">הגדרות</text><rect x=\"32\" y=\"88\" width=\"996\" height=\"72\" rx=\"12\" fill=\"#20242c\" stroke=\"#e06a8a\"/><text x=\"1012\" y=\"130\" fill=\"#d9dce4\" font-size=\"16\">ציטוט: אפשר להזיז לשבוע הבא?</text><rect x=\"32\" y=\"172\" width=\"996\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"1012\" y=\"206\" fill=\"#d9dce4\" font-size=\"16\">כן, ביום שלישי</text><rect x=\"32\" y=\"240\" width=\"996\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"1012\" y=\"274\" fill=\"#d9dce4\" font-size=\"16\">השב</text><rect x=\"32\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"#e06a8a\"/><rect x=\"164\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"none\" stroke=\"#3a404c\"/><rect x=\"32\" y=\"388\" width=\"896\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"32\" y=\"410\" width=\"747\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"32\" y=\"432\" width=\"598\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"32\" y=\"454\" width=\"448\" height=\"10\" rx=\"5\" fill=\"#262a33\"/></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/design-proposals/d-20261204-a6/shot/phone*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"390\" height=\"800\" viewBox=\"0 0 390 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"390\" height=\"800\" fill=\"#15171c\"/><rect width=\"390\" height=\"56\" fill=\"#1d2027\"/><text x=\"374\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\" text-anchor=\"start\">כרטיס תזכורת מתוזמנת בתוך השיחה</text><rect x=\"16\" y=\"88\" width=\"358\" height=\"72\" rx=\"12\" fill=\"#20242c\" stroke=\"#3ab0c8\"/><text x=\"358\" y=\"130\" fill=\"#d9dce4\" font-size=\"16\">⏰ מחר 09:00</text><rect x=\"16\" y=\"172\" width=\"358\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"358\" y=\"206\" fill=\"#d9dce4\" font-size=\"16\">לבדוק את ההעלאה</text><rect x=\"16\" y=\"240\" width=\"358\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"358\" y=\"274\" fill=\"#d9dce4\" font-size=\"16\">דחה בשעה</text><rect x=\"16\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"#3ab0c8\"/><rect x=\"148\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"none\" stroke=\"#3a404c\"/><rect x=\"16\" y=\"388\" width=\"322\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"16\" y=\"410\" width=\"268\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"16\" y=\"432\" width=\"215\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"16\" y=\"454\" width=\"161\" height=\"10\" rx=\"5\" fill=\"#262a33\"/></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/design-proposals/d-20261204-a6/shot/desktop*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1280\" height=\"800\" viewBox=\"0 0 1280 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"1280\" height=\"800\" fill=\"#15171c\"/><rect width=\"1280\" height=\"56\" fill=\"#1d2027\"/><text x=\"1248\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\" text-anchor=\"start\">כרטיס תזכורת מתוזמנת בתוך השיחה</text><rect x=\"1060\" y=\"56\" width=\"220\" height=\"744\" fill=\"#1a1c22\"/><text x=\"1256\" y=\"100\" fill=\"#9aa1b2\" font-size=\"15\">צ'אט</text><text x=\"1256\" y=\"140\" fill=\"#9aa1b2\" font-size=\"15\">משימות</text><text x=\"1256\" y=\"180\" fill=\"#9aa1b2\" font-size=\"15\">עיצוב</text><text x=\"1256\" y=\"220\" fill=\"#9aa1b2\" font-size=\"15\">הגדרות</text><rect x=\"32\" y=\"88\" width=\"996\" height=\"72\" rx=\"12\" fill=\"#20242c\" stroke=\"#3ab0c8\"/><text x=\"1012\" y=\"130\" fill=\"#d9dce4\" font-size=\"16\">⏰ מחר 09:00</text><rect x=\"32\" y=\"172\" width=\"996\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"1012\" y=\"206\" fill=\"#d9dce4\" font-size=\"16\">לבדוק את ההעלאה</text><rect x=\"32\" y=\"240\" width=\"996\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"1012\" y=\"274\" fill=\"#d9dce4\" font-size=\"16\">דחה בשעה</text><rect x=\"32\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"#3ab0c8\"/><rect x=\"164\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"none\" stroke=\"#3a404c\"/><rect x=\"32\" y=\"388\" width=\"896\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"32\" y=\"410\" width=\"747\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"32\" y=\"432\" width=\"598\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"32\" y=\"454\" width=\"448\" height=\"10\" rx=\"5\" fill=\"#262a33\"/></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/design-proposals/d-20261201-b1/shot/phone*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"390\" height=\"800\" viewBox=\"0 0 390 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"390\" height=\"800\" fill=\"#15171c\"/><rect width=\"390\" height=\"56\" fill=\"#1d2027\"/><text x=\"374\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\" text-anchor=\"start\">עמוד פרטיות: רשימת מתגים אחת</text><rect x=\"16\" y=\"88\" width=\"358\" height=\"72\" rx=\"12\" fill=\"#20242c\" stroke=\"#8a93a6\"/><text x=\"358\" y=\"130\" fill=\"#d9dce4\" font-size=\"16\">שמירת היסטוריה</text><rect x=\"16\" y=\"172\" width=\"358\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"358\" y=\"206\" fill=\"#d9dce4\" font-size=\"16\">שליחת דוחות קריסה</text><rect x=\"16\" y=\"240\" width=\"358\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"358\" y=\"274\" fill=\"#d9dce4\" font-size=\"16\">חיבור מרחוק</text><rect x=\"16\" y=\"308\" width=\"358\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"358\" y=\"342\" fill=\"#d9dce4\" font-size=\"16\">זיכרון שיחות</text><rect x=\"16\" y=\"384\" width=\"120\" height=\"44\" rx=\"10\" fill=\"#8a93a6\"/><rect x=\"148\" y=\"384\" width=\"120\" height=\"44\" rx=\"10\" fill=\"none\" stroke=\"#3a404c\"/><rect x=\"16\" y=\"456\" width=\"322\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"16\" y=\"478\" width=\"268\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"16\" y=\"500\" width=\"215\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"16\" y=\"522\" width=\"161\" height=\"10\" rx=\"5\" fill=\"#262a33\"/></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/design-proposals/d-20261201-b1/shot/desktop*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1280\" height=\"800\" viewBox=\"0 0 1280 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"1280\" height=\"800\" fill=\"#15171c\"/><rect width=\"1280\" height=\"56\" fill=\"#1d2027\"/><text x=\"1248\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\" text-anchor=\"start\">עמוד פרטיות: רשימת מתגים אחת</text><rect x=\"1060\" y=\"56\" width=\"220\" height=\"744\" fill=\"#1a1c22\"/><text x=\"1256\" y=\"100\" fill=\"#9aa1b2\" font-size=\"15\">צ'אט</text><text x=\"1256\" y=\"140\" fill=\"#9aa1b2\" font-size=\"15\">משימות</text><text x=\"1256\" y=\"180\" fill=\"#9aa1b2\" font-size=\"15\">עיצוב</text><text x=\"1256\" y=\"220\" fill=\"#9aa1b2\" font-size=\"15\">הגדרות</text><rect x=\"32\" y=\"88\" width=\"996\" height=\"72\" rx=\"12\" fill=\"#20242c\" stroke=\"#8a93a6\"/><text x=\"1012\" y=\"130\" fill=\"#d9dce4\" font-size=\"16\">שמירת היסטוריה</text><rect x=\"32\" y=\"172\" width=\"996\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"1012\" y=\"206\" fill=\"#d9dce4\" font-size=\"16\">שליחת דוחות קריסה</text><rect x=\"32\" y=\"240\" width=\"996\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"1012\" y=\"274\" fill=\"#d9dce4\" font-size=\"16\">חיבור מרחוק</text><rect x=\"32\" y=\"308\" width=\"996\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"1012\" y=\"342\" fill=\"#d9dce4\" font-size=\"16\">זיכרון שיחות</text><rect x=\"32\" y=\"384\" width=\"120\" height=\"44\" rx=\"10\" fill=\"#8a93a6\"/><rect x=\"164\" y=\"384\" width=\"120\" height=\"44\" rx=\"10\" fill=\"none\" stroke=\"#3a404c\"/><rect x=\"32\" y=\"456\" width=\"896\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"32\" y=\"478\" width=\"747\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"32\" y=\"500\" width=\"598\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"32\" y=\"522\" width=\"448\" height=\"10\" rx=\"5\" fill=\"#262a33\"/></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/design-proposals/d-20261207-b2/shot/phone*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"390\" height=\"800\" viewBox=\"0 0 390 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"390\" height=\"800\" fill=\"#15171c\"/><rect width=\"390\" height=\"56\" fill=\"#1d2027\"/><text x=\"374\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\" text-anchor=\"start\">עמוד פרטיות: מתגים בקבוצות עם הסבר קצר לכל אחד</text><rect x=\"16\" y=\"88\" width=\"358\" height=\"72\" rx=\"12\" fill=\"#20242c\" stroke=\"#4f8cff\"/><text x=\"358\" y=\"130\" fill=\"#d9dce4\" font-size=\"16\">נתונים: שמירת היסטוריה</text><rect x=\"16\" y=\"172\" width=\"358\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"358\" y=\"206\" fill=\"#d9dce4\" font-size=\"16\">רשת: חיבור מרחוק</text><rect x=\"16\" y=\"240\" width=\"358\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"358\" y=\"274\" fill=\"#d9dce4\" font-size=\"16\">זיכרון: שיחות וקבצים</text><rect x=\"16\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"#4f8cff\"/><rect x=\"148\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"none\" stroke=\"#3a404c\"/><rect x=\"16\" y=\"388\" width=\"322\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"16\" y=\"410\" width=\"268\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"16\" y=\"432\" width=\"215\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"16\" y=\"454\" width=\"161\" height=\"10\" rx=\"5\" fill=\"#262a33\"/></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/design-proposals/d-20261207-b2/shot/desktop*",
+   "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1280\" height=\"800\" viewBox=\"0 0 1280 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"1280\" height=\"800\" fill=\"#15171c\"/><rect width=\"1280\" height=\"56\" fill=\"#1d2027\"/><text x=\"1248\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\" text-anchor=\"start\">עמוד פרטיות: מתגים בקבוצות עם הסבר קצר לכל אחד</text><rect x=\"1060\" y=\"56\" width=\"220\" height=\"744\" fill=\"#1a1c22\"/><text x=\"1256\" y=\"100\" fill=\"#9aa1b2\" font-size=\"15\">צ'אט</text><text x=\"1256\" y=\"140\" fill=\"#9aa1b2\" font-size=\"15\">משימות</text><text x=\"1256\" y=\"180\" fill=\"#9aa1b2\" font-size=\"15\">עיצוב</text><text x=\"1256\" y=\"220\" fill=\"#9aa1b2\" font-size=\"15\">הגדרות</text><rect x=\"32\" y=\"88\" width=\"996\" height=\"72\" rx=\"12\" fill=\"#20242c\" stroke=\"#4f8cff\"/><text x=\"1012\" y=\"130\" fill=\"#d9dce4\" font-size=\"16\">נתונים: שמירת היסטוריה</text><rect x=\"32\" y=\"172\" width=\"996\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"1012\" y=\"206\" fill=\"#d9dce4\" font-size=\"16\">רשת: חיבור מרחוק</text><rect x=\"32\" y=\"240\" width=\"996\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#2c313b\"/><text x=\"1012\" y=\"274\" fill=\"#d9dce4\" font-size=\"16\">זיכרון: שיחות וקבצים</text><rect x=\"32\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"#4f8cff\"/><rect x=\"164\" y=\"316\" width=\"120\" height=\"44\" rx=\"10\" fill=\"none\" stroke=\"#3a404c\"/><rect x=\"32\" y=\"388\" width=\"896\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"32\" y=\"410\" width=\"747\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"32\" y=\"432\" width=\"598\" height=\"10\" rx=\"5\" fill=\"#262a33\"/><rect x=\"32\" y=\"454\" width=\"448\" height=\"10\" rx=\"5\" fill=\"#262a33\"/></svg>",
+   "contentType": "image/svg+xml"
+  },
+  {
+   "url": "**/api/design-proposals/*/decide",
+   "method": "POST",
+   "json": {
+    "ok": true
+   }
+  },
+  {
+   "url": "**/api/design-proposals*",
+   "json": {
+    "items": [
+     {
+      "id": "d-20261207-a1",
+      "title": "כרטיס סיכום שיחה עם כפתורי המשך",
+      "screen": "צ'אט › כרטיס סיכום",
+      "state": "new",
+      "receivedAt": {
+       "$ago": "20m"
+      },
+      "render": "done"
+     },
+     {
+      "id": "d-20261207-a2",
+      "title": "סרגל קבצים מצורפים שמתקפל לשורה אחת",
+      "screen": "צ'אט › קבצים מצורפים",
+      "state": "new",
+      "receivedAt": {
+       "$ago": "1h"
+      },
+      "render": "done"
+     },
+     {
+      "id": "d-20261207-a3",
+      "title": "בורר מודל עם תגיות מהיר / מדויק / חסכוני",
+      "screen": "צ'אט › בורר מודל",
+      "state": "changes",
+      "receivedAt": {
+       "$ago": "3h"
+      },
+      "render": "done",
+      "note": "הכפתורים צפופים מדי בטלפון"
+     },
+     {
+      "id": "d-20261206-a4",
+      "title": "חיפוש בשיחות קודמות עם סינון לפי פרויקט",
+      "screen": "צ'אט › חיפוש",
+      "state": "accepted",
+      "receivedAt": {
+       "$ago": "20h"
+      },
+      "render": "done"
+     },
+     {
+      "id": "d-20261205-a5",
+      "title": "בועת הודעה עם ציטוט ותשובה",
+      "screen": "צ'אט › בועת הודעה",
+      "state": "published",
+      "receivedAt": {
+       "$ago": "2d"
+      },
+      "render": "done"
+     },
+     {
+      "id": "d-20261204-a6",
+      "title": "כרטיס תזכורת מתוזמנת בתוך השיחה",
+      "screen": "צ'אט › תזכורות",
+      "state": "folder",
+      "receivedAt": {
+       "$ago": "3d"
+      },
+      "render": "done"
+     },
+     {
+      "id": "d-20261201-b1",
+      "title": "עמוד פרטיות: רשימת מתגים אחת",
+      "screen": "הגדרות › פרטיות",
+      "state": "superseded",
+      "receivedAt": {
+       "$ago": "6d"
+      },
+      "render": "done",
+      "supersededBy": "d-20261207-b2"
+     },
+     {
+      "id": "d-20261207-b2",
+      "title": "עמוד פרטיות: מתגים בקבוצות עם הסבר קצר לכל אחד",
+      "screen": "הגדרות › פרטיות",
+      "state": "new",
+      "receivedAt": {
+       "$ago": "40m"
+      },
+      "render": "done"
+     }
+    ]
+   }
+  }
+ ],
+ "boards": [
+  {
+   "id": "DesignCanvasCategory",
+   "title": "קנבס אישורים: קטגוריית צ'אט, 6 הצעות במצבים שונים (חדש, צריך שינויים, אושר, פורסם) בהתאמה למסך; בטלפון לחיצה על לוח פותחת סרגל למטה",
+   "titleEn": "Approvals canvas: the Chat category, 6 proposals in mixed states (new, changes, approved, published), fit to screen; on the phone a tap opens the bottom bar",
+   "route": "#/design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".dcv-tools"
+    },
+    {
+     "click": ".dcv-cats button:has-text(\"צ'אט\")"
+    },
+    {
+     "wait": ".dcv-overlay .dcv-bar"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".dcv-tools"
+    },
+    {
+     "click": ".dcv-cats button:has-text(\"צ'אט\")"
+    },
+    {
+     "waitMs": 400
+    },
+    {
+     "click": ".dcv-art .dcv-frame.desktop"
+    },
+    {
+     "wait": ".dcv-selbar"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "DesignCanvasCategoryEn",
+   "title": "קנבס אישורים באנגלית: קטגוריית צ'אט, 6 הצעות במצבים שונים בהתאמה למסך; בטלפון לחיצה על לוח פותחת סרגל למטה",
+   "titleEn": "Approvals canvas in English: the Chat category, 6 proposals in mixed states, fit to screen; on the phone a tap opens the bottom bar",
+   "route": "#/design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 1300,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".dcv-tools"
+    },
+    {
+     "click": ".dcv-cats button:has-text(\"צ'אט\")"
+    },
+    {
+     "wait": ".dcv-overlay .dcv-bar"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".dcv-tools"
+    },
+    {
+     "click": ".dcv-cats button:has-text(\"צ'אט\")"
+    },
+    {
+     "waitMs": 400
+    },
+    {
+     "click": ".dcv-art .dcv-frame.desktop"
+    },
+    {
+     "wait": ".dcv-selbar"
+    },
+    {
+     "waitMs": 300
+    }
+   ]
+  },
+  {
+   "id": "DesignCanvasZoom",
+   "title": "קנבס אישורים בזום 64% (100% ואז − פעמיים): תוויות קריאות, סרגל הפעולות נשאר 44 פיקסלים, סרגל הזום הצף למטה",
+   "titleEn": "Approvals canvas at zoom 64% (100% then − twice): readable labels, the action bar stays 44 px, the floating zoom toolbar below",
+   "route": "#/design",
+   "viewports": [
+    "desktop"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300
+   },
+   "steps": [
+    {
+     "wait": ".dcv-tools"
+    },
+    {
+     "click": ".dcv-cats button:has-text(\"צ'אט\")"
+    },
+    {
+     "waitMs": 400
+    },
+    {
+     "click": ".dcv-tools button:has-text(\"100%\")"
+    },
+    {
+     "waitMs": 300
+    },
+    {
+     "click": ".dcv-tools button[title=\"−\"]"
+    },
+    {
+     "waitMs": 300
+    },
+    {
+     "click": ".dcv-tools button[title=\"−\"]"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "DesignCanvasRedesign",
+   "title": "קנבס אישורים: עיצוב מחודש של עמוד הפרטיות, הגרסה הקודמת ליד החדשה, סימון \"הכי חדש\" אחד",
+   "titleEn": "Approvals canvas: a redesign of the Privacy page, the previous version beside the new one, one \"Newest\" marker",
+   "route": "#/design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1000,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".dcv-tools"
+    },
+    {
+     "click": ".dcv-cats button:has-text(\"הגדרות\")"
+    },
+    {
+     "wait": ".dcv-art.redesign"
+    },
+    {
+     "waitMs": 600
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".dcv-tools"
+    },
+    {
+     "click": ".dcv-cats button:has-text(\"הגדרות\")"
+    },
+    {
+     "wait": ".dcv-art.redesign"
+    },
+    {
+     "click": ".dcv-art.redesign .dcv-col:last-child .dcv-frame.desktop"
+    },
+    {
+     "wait": ".dcv-selbar"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "DesignCanvasUndo",
+   "title": "קנבס אישורים: אחרי \"אשר\" — הסרגל מראה \"מאושר\" ו\"בטל (8)\", והודעת ביטול למטה; ההחלטה נשלחת למחשב רק אחרי 8 שניות",
+   "titleEn": "Approvals canvas: after Approve — the bar shows Approved and Undo (8) with the Undo toast below; the decision goes to the PC only after 8 s",
+   "route": "#/design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 1300,
+    "phone": 844
+   },
+   "steps": [
+    {
+     "wait": ".dcv-tools"
+    },
+    {
+     "click": ".dcv-cats button:has-text(\"צ'אט\")"
+    },
+    {
+     "wait": ".dcv-overlay .dcv-bar"
+    },
+    {
+     "waitMs": 400
+    },
+    {
+     "click": ".dcv-overlay .dcv-bar button.primary"
+    },
+    {
+     "wait": ".dcv-undo"
+    },
+    {
+     "waitMs": 400
+    }
+   ],
+   "phoneSteps": [
+    {
+     "wait": ".dcv-tools"
+    },
+    {
+     "click": ".dcv-cats button:has-text(\"צ'אט\")"
+    },
+    {
+     "waitMs": 400
+    },
+    {
+     "click": ".dcv-art .dcv-frame.desktop"
+    },
+    {
+     "wait": ".dcv-selbar"
+    },
+    {
+     "waitMs": 300
+    },
+    {
+     "click": ".dcv-selbar button.primary"
+    },
+    {
+     "wait": ".dcv-selbar .dcv-bar-text"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "DesignCanvasEmpty",
+   "title": "קנבס אישורים ריק: אין עיצובים שממתינים להחלטה או לפרסום",
+   "titleEn": "Empty approvals canvas: no designs waiting for a decision or to publish",
+   "route": "#/design",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 800,
+    "phone": 844
+   },
+   "mocks": [
+    {
+     "url": "**/api/design-proposals*",
+     "json": {
+      "items": []
+     }
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".dcv-empty"
+    },
+    {
+     "waitMs": 400
+    }
+   ]
+  },
+  {
+   "id": "DesignCanvasChatCard",
+   "title": "קנבס האישורים בצ'אט: הכרטיס אחרי design_canvas_status, אותו קנבס בגובה קצר, הכפתורים פועלים ישר ו\"פתח בעמוד\"",
+   "titleEn": "The approvals canvas in a chat: the card after design_canvas_status, the same canvas, short, buttons act directly, and Open as page",
+   "route": "#/c/c207",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "he",
+   "height": {
+    "desktop": 900,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c207",
+     "json": {
+      "id": "c207",
+      "projectId": null,
+      "title": "עיצובים שמחכים לי",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "10m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "c207",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "user",
+        "text": "אילו עיצובים מחכים לאישור שלי?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "dc1",
+        "name": "design_canvas_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "dc1",
+        "name": "design_canvas_status",
+        "ok": true,
+        "output": "4 designs wait for a decision (Chat 3, Settings 1); 1 approved waits to publish.",
+        "surface": {
+         "kind": "design-canvas",
+         "data": {
+          "at": {
+           "$agoMs": "2m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "4 עיצובים מחכים להחלטה שלך ואחד מאושר מחכה לפרסום. אפשר לאשר או לדחות ישר בכרטיס, בלי לכתוב לי."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c207/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".dcv-inline .dcv-tools"
+    },
+    {
+     "click": ".dcv-cats button:has-text(\"צ'אט\")"
+    },
+    {
+     "scroll": ".dcv-inline"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  },
+  {
+   "id": "DesignCanvasChatCardEn",
+   "title": "קנבס האישורים בצ'אט באנגלית: הכרטיס אחרי design_canvas_status, הכפתורים פועלים ישר",
+   "titleEn": "The approvals canvas in a chat, in English: the card after design_canvas_status, buttons act directly",
+   "route": "#/c/c208",
+   "viewports": [
+    "desktop",
+    "phone"
+   ],
+   "locale": "en",
+   "height": {
+    "desktop": 900,
+    "phone": 1000
+   },
+   "mocks": [
+    {
+     "url": "**/api/conversations/c208",
+     "json": {
+      "id": "c208",
+      "projectId": null,
+      "title": "עיצובים שמחכים לי",
+      "kind": "chat",
+      "modelId": "qwen3",
+      "mode": "ask",
+      "createdAt": {
+       "$ago": "10m"
+      },
+      "updatedAt": {
+       "$ago": "1m"
+      },
+      "messageCount": 3,
+      "session": {
+       "id": "c208",
+       "status": "idle",
+       "modelId": "qwen3",
+       "mode": "ask",
+       "pendingApprovals": [],
+       "pendingQuestions": [],
+       "canUndo": false,
+       "grants": [],
+       "queued": []
+      },
+      "events": [
+       {
+        "seq": 1,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "user",
+        "text": "Which designs are waiting for me?"
+       },
+       {
+        "seq": 2,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_call",
+        "callId": "dc1",
+        "name": "design_canvas_status",
+        "input": {}
+       },
+       {
+        "seq": 3,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "tool_result",
+        "callId": "dc1",
+        "name": "design_canvas_status",
+        "ok": true,
+        "output": "4 designs wait for a decision (Chat 3, Settings 1); 1 approved waits to publish.",
+        "surface": {
+         "kind": "design-canvas",
+         "data": {
+          "at": {
+           "$agoMs": "2m"
+          }
+         }
+        }
+       },
+       {
+        "seq": 4,
+        "at": {
+         "$ago": "2m"
+        },
+        "type": "assistant",
+        "turn": 1,
+        "text": "4 designs wait for your decision and one approved design waits to publish. Approve or reject right in the card."
+       }
+      ]
+     }
+    },
+    {
+     "url": "**/api/conversations/c208/events*",
+     "json": null
+    }
+   ],
+   "steps": [
+    {
+     "wait": ".dcv-inline .dcv-tools"
+    },
+    {
+     "click": ".dcv-cats button:has-text(\"צ'אט\")"
+    },
+    {
+     "scroll": ".dcv-inline"
+    },
+    {
+     "waitMs": 600
+    }
+   ]
+  }
+ ]
+}
