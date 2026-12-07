@@ -4,7 +4,7 @@
  *   node --conditions=source --import tsx tools/design/publish-site.ts <siteDir> <baseUrl>
  * Reads tools/design/out/kesher/shots/*.png and tools/design/scenarios/*.json, writes into <siteDir>:
  *   img/<Board>.png, img/<Board>Phone.png   one picture per board and size (desktop, 390 px phone)
- *   index.html                              grouped by category: Hebrew + English title, screen, direct image links
+ *   index.html + canvas.css/js              the design document: a zoomable canvas per category (site-html.ts, site/)
  *   index.md, boards.json                   the same with absolute image URLs, easy for a model to read
  *   pdf/<category>.pdf                      one combined PDF per category (when `img2pdf` is installed)
  * Before anything is written, the scenarios and the generated text are scrubbed: an email, a Windows user path or a
@@ -14,6 +14,10 @@ import { spawnSync } from "node:child_process";
 import { copyFile, mkdir, open, readdir, readFile, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { renderIndexHtml } from "./site-html.js";
+
+/** The canvas page's own files (tools/design/site/), copied next to index.html. */
+export const SITE_ASSETS = ["canvas.css", "canvas.js", "canvas-math.js"];
 
 /** What the scrub looks for; each hit stops the publish. */
 const SCRUB_RULES: Array<{ name: string; re: RegExp }> = [
@@ -206,14 +210,6 @@ export function pngSize(head: Buffer): { width: number; height: number } | undef
   return { width: head.readUInt32BE(16), height: head.readUInt32BE(20) };
 }
 
-const esc = (s: string): string => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
-
-/** index.html: boards grouped by category, each with its titles, screen and direct image links. */
-export function renderIndexHtml(groups: SiteGroup[], base: string): string {
-  const body = groups.map((g) => `<section><h2>${esc(g.group)}</h2>${g.pdf ? `<p><a href="${esc(g.pdf)}">PDF · ${esc(g.group)}</a></p>` : ""}<ul>${g.boards.map((b) => `<li><b dir="auto">${esc(b.title)}</b> · ${esc(b.titleEn)} · screen <code>${esc(b.route)}</code> · ${b.images.map((i) => `<a href="${esc(i.file)}">${i.viewport === "phone" ? "phone 390 px" : "desktop"}</a>`).join(" · ")}</li>`).join("")}</ul></section>`).join("\n");
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KesherAI design boards</title><style>body{font:16px system-ui;max-width:60rem;margin:1rem auto;padding:0 1rem}li{margin:.4rem 0}code{background:#eee;padding:0 .2rem}</style></head><body><h1>KesherAI design boards</h1><p>Every screen as a picture (desktop and 390 px phone). Machine readable: <a href="index.md">index.md</a> · <a href="boards.json">boards.json</a> · base ${esc(base)}</p>\n${body}\n</body></html>\n`;
-}
-
 /** index.md: the same list with absolute image URLs, for a model to read. */
 export function renderIndexMd(groups: SiteGroup[]): string {
   const lines = ["# KesherAI design boards", "", "Each line: board title (Hebrew), English title, screen route, absolute image URLs, then when it changed, NEWEST, and redesign pairs (old board beside the new one).", ""];
@@ -261,7 +257,8 @@ export async function buildSite(repo: string, siteDir: string, base: string): Pr
   const md = renderIndexMd(groups);
   const top = newestOverall(groups);
   const json = JSON.stringify({ base, newest: top && { slug: top.group.slug, id: top.board.id }, groups }, null, 1);
-  problems.push(...scrub(md, "index.md"), ...scrub(json, "boards.json"));
+  const html = renderIndexHtml(groups);
+  problems.push(...scrub(md, "index.md"), ...scrub(json, "boards.json"), ...scrub(html, "index.html"));
   if (problems.length) throw new Error(`Scrub failed, nothing published:\n${problems.join("\n")}`);
 
   await mkdir(join(siteDir, "img"), { recursive: true });
@@ -274,7 +271,8 @@ export async function buildSite(repo: string, siteDir: string, base: string): Pr
     const r = spawnSync("img2pdf", [...files, "-o", out], { stdio: "ignore" });
     if (r.status === 0) g.pdf = `pdf/${g.slug}.pdf`;
   }
-  await writeFile(join(siteDir, "index.html"), renderIndexHtml(groups, base));
+  await writeFile(join(siteDir, "index.html"), renderIndexHtml(groups));
+  for (const f of SITE_ASSETS) await copyFile(join(import.meta.dirname, "site", f), join(siteDir, f));
   // Written again now that the PDFs are known (the scrub above ran on the same text without the PDF paths).
   await writeFile(join(siteDir, "index.md"), renderIndexMd(groups));
   await writeFile(join(siteDir, "boards.json"), JSON.stringify({ base, newest: top && { slug: top.group.slug, id: top.board.id }, groups }, null, 1));

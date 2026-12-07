@@ -1,0 +1,134 @@
+/* The design document canvas (index.html of the design site). The KesherAI app's dark tokens (apps/web/src/styles.css);
+   fonts are the app's own names with system fallbacks, nothing is downloaded. */
+:root {
+  --bg: #121213;
+  --panel: #18181a;
+  --raised: #29292d;
+  --border: rgb(255 255 255 / 0.07);
+  --border-strong: rgb(255 255 255 / 0.12);
+  --text: #ededee;
+  --muted: #94949c;
+  --accent: #98a3ff;
+  --accent-ink: #121213;
+  --accent-soft: rgb(152 163 255 / 0.13);
+  --good: #6fd3a5;
+  --radius: 16px;
+  --radius-sm: 10px;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.4 Heebo, Rubik, system-ui, sans-serif;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden; /* only the canvas moves; the page itself never scrolls sideways */
+}
+code { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+a { color: var(--accent); }
+.muted { color: var(--muted); }
+button, input { font: inherit; color: inherit; }
+
+/* Top bar: title, the newest board of all, search and the filter. Wraps on a phone, nothing leaves its box. */
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 12px; background: var(--panel); border-bottom: 1px solid var(--border); }
+.bar h1 { font-size: 15px; font-weight: 600; margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.top-new { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; flex: 1 1 260px; text-decoration: none; color: var(--text); overflow: hidden; }
+.top-new > span:not(.badge) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.find { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-inline-start: auto; min-width: 0; max-width: 100%; }
+.find input[type=search] { min-height: 44px; width: 220px; max-width: 100%; padding: 0 12px; background: var(--raised); border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
+.chk { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; white-space: nowrap; }
+.chk input { width: 20px; height: 20px; accent-color: var(--accent); }
+.badge { flex: none; background: var(--accent); color: var(--accent-ink); font-weight: 700; font-size: 12px; padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+
+/* Category tabs: one document per category; scrolls sideways inside itself. */
+.tabs { display: flex; gap: 4px; padding: 6px 8px; overflow-x: auto; overscroll-behavior-x: contain; background: var(--panel); border-bottom: 1px solid var(--border); scrollbar-width: thin; flex: none; }
+.tab { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border-radius: 999px; color: var(--muted); text-decoration: none; white-space: nowrap; max-width: 80vw; }
+.tab > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.tab .n { font-size: 12px; background: var(--raised); border-radius: 999px; padding: 0 7px; }
+.tab.on { background: var(--accent-soft); color: var(--text); }
+.tab.none { opacity: .4; }
+
+/* The canvas viewport: a calm dot grid that moves with the canvas (canvas.js shifts it with the view). */
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none;
+  overscroll-behavior: contain;
+  cursor: grab;
+  outline: none;
+  background-color: var(--bg);
+  background-image: radial-gradient(rgb(255 255 255 / 0.09) 1px, transparent 1.4px);
+  background-size: var(--dot, 24px) var(--dot, 24px);
+  background-position: var(--dx, 0) var(--dy, 0);
+}
+.stage.panning { cursor: grabbing; }
+.stage:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
+html.js .world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.world[hidden] { display: none; }
+.world.anim { transition: transform .22s ease-out; }
+@media (prefers-reduced-motion: reduce) { .world.anim { transition: none; } }
+
+/* World units are real pixels: a desktop artboard is 1280 wide, a phone artboard 390, as rendered. */
+.wtitle { font-size: 64px; margin: 0 0 560px; font-weight: 700; color: var(--muted); }
+.flow { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 520px 200px; }
+.unit { position: relative; }
+.unit[hidden] { display: none; }
+.abs { display: flex; align-items: flex-start; gap: 80px; }
+.ab { position: relative; display: block; flex: none; background: var(--panel); border-radius: 6px; box-shadow: 0 0 0 1px var(--border-strong), 0 12px 40px rgb(0 0 0 / .35); }
+.ab.desktop { width: 1280px; }
+.ab.phone { width: 390px; }
+.ab img { display: block; width: 100%; height: auto; min-height: 200px; border-radius: 6px; color: transparent; }
+.ab img[src] { min-height: 0; }
+.unit.newest .ab { box-shadow: 0 0 0 4px var(--accent), 0 12px 40px rgb(0 0 0 / .35); }
+.pair { display: flex; align-items: flex-start; gap: 240px; }
+.ver.old { opacity: .85; }
+
+/* Labels above artboards keep about the same screen size at any zoom (--inv = 1 / scale, set by canvas.js) and
+   are clipped to their board's width, so no text runs outside its box. */
+.lbl { position: absolute; inset-inline: 0; bottom: calc(100% + 10px * var(--inv, 1)); font-size: clamp(13px, calc(13px * var(--inv, 1)), 110px); line-height: 1.3; overflow: hidden; pointer-events: none; }
+.lbl > div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lbl .t1 { display: flex; align-items: center; gap: .5em; font-weight: 600; }
+.lbl .t1 > span:last-child { overflow: hidden; text-overflow: ellipsis; }
+.lbl .t2, .lbl .t3 { color: var(--muted); font-size: .85em; }
+.lbl .badge { font-size: .85em; }
+.vcap { position: absolute; inset-inline-start: 0; bottom: 100%; font-size: clamp(10px, calc(10px * var(--inv, 1)), 70px); color: var(--muted); white-space: nowrap; pointer-events: none; }
+.ver { position: relative; }
+.vcap { bottom: calc(100% + 4px * var(--inv, 1)); inset-inline-end: 0; text-align: end; color: var(--accent); font-weight: 600; }
+.redesign .lbl { bottom: calc(100% + 30px * var(--inv, 1)); }
+
+.empty { position: absolute; inset: 40% 16px auto; text-align: center; color: var(--muted); }
+
+/* Floating view toolbar: 44 px targets, bottom centre, over the canvas. */
+.tools { position: absolute; bottom: max(12px, env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 4px; background: rgb(24 24 26 / .92); border: 1px solid var(--border-strong); border-radius: 14px; box-shadow: 0 8px 30px rgb(0 0 0 / .4); cursor: default; max-width: calc(100% - 16px); direction: ltr; }
+.tools button, .tools .pdf { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 10px; cursor: pointer; font-size: 17px; text-decoration: none; color: var(--text); }
+.tools button:hover, .tools .pdf:hover { background: var(--raised); }
+.tools button[aria-pressed=false] { opacity: .45; }
+.tools .pdf { font-size: 13px; padding: 0 8px; }
+.tools .pdf[hidden] { display: none; }
+#pct { min-width: 56px; text-align: center; font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); }
+
+/* Lightbox: the picture at full width, scrolls down a tall page. */
+dialog#lb { padding: 0; border: 0; background: rgb(0 0 0 / .9); width: 100vw; height: 100dvh; max-width: none; max-height: none; overflow: auto; overscroll-behavior: contain; }
+dialog#lb::backdrop { background: rgb(0 0 0 / .7); }
+dialog#lb img { display: block; margin: 0 auto; max-width: 100%; height: auto; }
+dialog#lb img.natural { max-width: none; }
+dialog#lb .x { position: sticky; top: 8px; float: inline-end; margin: 8px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--raised); cursor: pointer; font-size: 18px; }
+
+.links { flex: none; font-size: 12px; padding: 4px 12px; color: var(--muted); background: var(--panel); border-top: 1px solid var(--border); }
+
+/* Phone: a smaller bar so the canvas keeps most of the screen. */
+@media (max-width: 600px) {
+  .bar { padding: 6px 8px; }
+  .bar h1 .muted { display: none; }
+  .find { margin-inline-start: 0; width: 100%; }
+  .find input[type=search] { flex: 1; width: auto; min-width: 0; }
+  .links { display: none; }
+}
+
+/* Without JavaScript the canvas is a plain page that scrolls, and each artboard is a link to its picture. */
+html:not(.js) .stage { overflow: auto; touch-action: auto; cursor: auto; }
+html:not(.js) .tools { display: none; }
