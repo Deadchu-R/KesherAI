@@ -229,3 +229,41 @@ test("a base's size counts its index files, and a base without the vectors file 
   assert.equal(await k.baseSize("a"), 150);
   assert.equal(await k.baseSize("none"), 0);
 });
+
+test("a reindex stopped by an embedding error resumes from its last checkpoint instead of embedding everything again", async () => {
+  const data = await mkdtemp(join(tmpdir(), "kesher-kbr-"));
+  const docs = await mkdtemp(join(tmpdir(), "kesher-docsr-"));
+  for (let i = 0; i < 200; i++) await writeFile(join(docs, `f${i}.txt`), `note number ${i} about item${i}`);
+  let embedded = 0;
+  let failAfter = 6;
+  const embedder = { id: "toy", embed: async (t: string[]) => {
+    if (failAfter-- <= 0) throw new Error("model went away");
+    embedded += t.length;
+    return t.map(() => [0.6, 0.8]);
+  } };
+  const k = new Knowledge(data, () => embedder, {}, { reindexOnLoad: false, checkpointVectors: 10 });
+  const base = await k.save({ name: "Big", folders: [docs] });
+  await k.reindex(base.id);
+  const info = (await k.list())[0];
+  assert.match(info?.error ?? "", /model went away/);
+  assert.ok((await readdir(data)).includes(`${base.id}.part.json`), "the checkpoint stays for the next pass");
+  const before = embedded;
+  assert.ok(before >= 64 && before < 200, `some were embedded before the error (${before})`);
+  // The next pass (or the next start: a new Knowledge on the same folder) goes on from the checkpoint.
+  failAfter = Infinity;
+  embedded = 0;
+  const again = new Knowledge(data, () => embedder, {}, { reindexOnLoad: false, checkpointVectors: 10 });
+  await again.load();
+  await again.reindex(base.id);
+  const done = (await again.list())[0];
+  assert.ok(!done?.error);
+  assert.equal(done?.files, 200);
+  assert.equal(done?.embedded, 200);
+  assert.ok(embedded <= 200 - 64, `only the rest was embedded (${embedded})`);
+  assert.equal((await again.search("item137")).length > 0, true);
+  const names = await readdir(data);
+  assert.ok(!names.includes(`${base.id}.part.json`), "no checkpoint after the run ends");
+  assert.equal(names.filter((n) => n.endsWith(".idx")).length, 1, "one generation left");
+  k.close();
+  again.close();
+});

@@ -13,6 +13,9 @@ import { replaceFile, uniqueTmp } from "./replace-file.js";
  * - `<id>.man.json`: the small manifest kept in memory: the generation, the embedding model, and per file its times,
  *   counts and the byte range of its line in the `.idx`. Writing it (rename over the old one) is the switch to a new
  *   generation, so a crash mid-write leaves the old generation whole; files of other generations are removed later.
+ * - `<id>.part.json`: while a long write runs, a checkpoint of the new generation (its files so far, the byte and vector
+ *   counts written, the embedding model). A run stopped by a crash or an error picks up there ({@link IndexWriter.resume})
+ *   instead of embedding every passage again (07.12: a first big embedding run started over after any crash).
  *
  * Format 1 (`<id>.json` with every passage, vectors in `<id>.vec`) and format 0 (vectors inside the JSON) are read once
  * with a streaming scanner ({@link legacyEntries}) and migrated to format 2.
@@ -65,6 +68,8 @@ export const emptyManifest = (): Manifest => ({ v: 2, gen: 0, files: new Map() }
 const manPath = (dir: string, id: string) => join(dir, `${id}.man.json`);
 /** The `.idx` file of a generation. */
 export const idxPath = (dir: string, id: string, gen: number) => join(dir, `${id}.${gen}.idx`);
+/** The checkpoint of a generation being written. */
+export const partPath = (dir: string, id: string) => join(dir, `${id}.part.json`);
 /** The `.vec` file of a generation. */
 export const vecPath = (dir: string, id: string, gen: number) => join(dir, `${id}.${gen}.vec`);
 
@@ -191,10 +196,38 @@ export async function readVectors(fh: FileHandle, dim: number, from: number, to:
   return new Float32Array(buf.buffer, buf.byteOffset, bytes / 4);
 }
 
+/** A checkpoint of a generation being written, as saved in `<id>.part.json`. */
+interface PartFile {
+  v: 2;
+  gen: number;
+  dim: number;
+  /** Vectors written. */
+  count: number;
+  /** Bytes of the `.idx` written. */
+  off: number;
+  vecModel?: string;
+  files: Array<[string, number, number, number, number, number, number]>;
+}
+
+/** Reads a base's checkpoint, or undefined when it has none (or it cannot be read). */
+async function readPart(dir: string, id: string): Promise<PartFile | undefined> {
+  try {
+    const p = JSON.parse(await readFile(partPath(dir, id), "utf8")) as PartFile;
+    const whole = (n: unknown) => Number.isInteger(n) && (n as number) >= 0;
+    return p.v === 2 && whole(p.gen) && whole(p.dim) && whole(p.count) && whole(p.off) && Array.isArray(p.files) ? p : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Writes a new generation one file at a time; {@link IndexWriter.commit} switches to it. */
 export class IndexWriter {
   private off = 0;
   private count = 0;
+  /** Vectors written when the last checkpoint was saved (see {@link checkpoint}). */
+  private savedCount = 0;
+  /** A checkpoint of this generation is on disk, so a failed run can stop without losing it ({@link suspend}). */
+  checkpointed = false;
   /** The vectors' length (set by the first vector written). */
   dim = 0;
   readonly files = new Map<string, ManifestEntry>();
@@ -224,6 +257,86 @@ export class IndexWriter {
   }
 
   /**
+   * Opens a generation that a stopped run left half written, at its last checkpoint: the files are cut back to the
+   * checkpoint's length (anything written after it is dropped) and its files list comes back, so the run goes on from
+   * there. A checkpoint of another generation or another embedding model is deleted, with its files.
+   *
+   * @param dir - The knowledge folder.
+   * @param id - The base.
+   * @param gen - The generation this run writes (the current one plus one).
+   * @param vecModel - This run's embedding model (undefined without one).
+   * @returns The writer, or undefined when there is nothing to resume (then {@link create} one).
+   */
+  static async resume(dir: string, id: string, gen: number, vecModel: string | undefined): Promise<IndexWriter | undefined> {
+    const part = await readPart(dir, id);
+    if (!part) {
+      await rm(partPath(dir, id), { force: true }).catch(() => undefined);
+      return undefined;
+    }
+    const drop = async () => {
+      await rm(partPath(dir, id), { force: true }).catch(() => undefined);
+      if (part.gen !== gen) {
+        await rm(idxPath(dir, id, part.gen), { force: true }).catch(() => undefined);
+        await rm(vecPath(dir, id, part.gen), { force: true }).catch(() => undefined);
+      }
+      return undefined;
+    };
+    if (part.gen !== gen || part.vecModel !== vecModel) return drop();
+    const idx = await open(idxPath(dir, id, gen), "r+").catch(() => undefined);
+    const vec = idx && (await open(vecPath(dir, id, gen), "r+").catch(() => undefined));
+    if (!idx || !vec) {
+      await idx?.close().catch(() => undefined);
+      return drop();
+    }
+    try {
+      // Shorter than the checkpoint says: it cannot be trusted.
+      if ((await idx.stat()).size < part.off || (await vec.stat()).size < part.count * part.dim * 4) throw new Error("short");
+      await idx.truncate(part.off);
+      await vec.truncate(part.count * part.dim * 4);
+    } catch {
+      await idx.close().catch(() => undefined);
+      await vec.close().catch(() => undefined);
+      return drop();
+    }
+    const w = new IndexWriter(dir, id, gen, idx, vec);
+    w.off = part.off;
+    w.count = w.savedCount = part.count;
+    w.dim = part.dim;
+    w.checkpointed = true;
+    for (const [k, mtime, size, n, nvec, off, len] of part.files) w.files.set(k, { mtime, size, n, nvec, off, len });
+    return w;
+  }
+
+  /** Vectors written since the last checkpoint. */
+  get sinceCheckpoint(): number {
+    return this.count - this.savedCount;
+  }
+
+  /**
+   * Saves a checkpoint of what is written so far (both files synced to disk first, then the list written to a temporary
+   * name and renamed over the old one), so a run that stops can {@link resume} from here.
+   *
+   * @param vecModel - This run's embedding model.
+   */
+  async checkpoint(vecModel: string | undefined): Promise<void> {
+    await this.idx.datasync();
+    await this.vec.datasync();
+    const files = [...this.files].map(([k, e]) => [k, e.mtime, e.size, e.n, e.nvec, e.off, e.len] as PartFile["files"][number]);
+    const part: PartFile = { v: 2, gen: this.gen, dim: this.dim, count: this.count, off: this.off, ...(vecModel ? { vecModel } : {}), files };
+    const tmp = uniqueTmp(partPath(this.dir, this.id));
+    await writeFile(tmp, JSON.stringify(part));
+    await replaceFile(tmp, partPath(this.dir, this.id));
+    this.savedCount = this.count;
+    this.checkpointed = true;
+  }
+
+  /** Closes the files but keeps them and the checkpoint, for a later run to {@link resume}. */
+  async suspend(): Promise<void> {
+    await this.idx.close().catch(() => undefined);
+    await this.vec.close().catch(() => undefined);
+  }
+
+  /**
    * Adds one file's passages (and their vectors, when they have them of the index's length).
    *
    * @param key - The file's path or the page's URL.
@@ -244,11 +357,13 @@ export class IndexWriter {
     if (vecs.length) {
       const all = new Float32Array(vecs.length * this.dim);
       vecs.forEach((v, i) => all.set(v, i * this.dim));
-      await this.vec.write(Buffer.from(all.buffer, all.byteOffset, all.byteLength));
+      // At explicit places: a resumed generation is opened "r+", where a plain write would start at the file's beginning.
+      const bytes = Buffer.from(all.buffer, all.byteOffset, all.byteLength);
+      await this.vec.write(bytes, 0, bytes.length, this.count * this.dim * 4);
       this.count += vecs.length;
     }
     const line = Buffer.from(`${JSON.stringify({ k: key, mtime, size, passages: out })}\n`, "utf8");
-    await this.idx.write(line);
+    await this.idx.write(line, 0, line.length, this.off);
     this.files.set(key, { mtime, size, n: out.length, nvec: vecs.length, off: this.off, len: line.length - 1 });
     this.off += line.length;
   }
@@ -264,7 +379,7 @@ export class IndexWriter {
    */
   async addStored(key: string, mtime: number, size: number, passages: StoredPassage[]): Promise<void> {
     const line = Buffer.from(`${JSON.stringify({ k: key, mtime, size, passages })}\n`, "utf8");
-    await this.idx.write(line);
+    await this.idx.write(line, 0, line.length, this.off);
     this.files.set(key, { mtime, size, n: passages.length, nvec: passages.filter((p) => typeof p.vi === "number").length, off: this.off, len: line.length - 1 });
     this.off += line.length;
   }
@@ -286,6 +401,7 @@ export class IndexWriter {
     }
     const m: Manifest = { v: 2, gen: this.gen, ...(this.dim ? { dim: this.dim } : {}), ...meta, files: this.files };
     await writeManifest(this.dir, this.id, m);
+    await rm(partPath(this.dir, this.id), { force: true }).catch(() => undefined);
     return m;
   }
 
@@ -295,12 +411,14 @@ export class IndexWriter {
     await this.vec.close().catch(() => undefined);
     await rm(idxPath(this.dir, this.id, this.gen), { force: true }).catch(() => undefined);
     await rm(vecPath(this.dir, this.id, this.gen), { force: true }).catch(() => undefined);
+    await rm(partPath(this.dir, this.id), { force: true }).catch(() => undefined);
   }
 }
 
 /**
  * Deletes a base's files of other generations, and with `all` every file of the base (old formats too). A file a search
- * still has open is left for the next time (Windows refuses to delete it).
+ * still has open is left for the next time (Windows refuses to delete it). The generation a checkpoint names is kept too
+ * (a run to resume), unless `all`.
  *
  * @param dir - The knowledge folder.
  * @param id - The base.
@@ -309,10 +427,12 @@ export class IndexWriter {
  */
 export async function removeOtherGenerations(dir: string, id: string, keep: number, all = false): Promise<void> {
   const names = await readdir(dir).catch(() => [] as string[]);
+  // A checkpointed generation is a run to resume, not a leftover.
+  const resumable = all ? undefined : (await readPart(dir, id))?.gen;
   const mine = new RegExp(`^${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\.(\\d+)\\.(idx|vec)$`);
   for (const n of names) {
     const m = mine.exec(n);
-    if (all ? n.startsWith(`${id}.`) : m && Number(m[1]) !== keep) await rm(join(dir, n), { force: true }).catch(() => undefined);
+    if (all ? n.startsWith(`${id}.`) : m && Number(m[1]) !== keep && Number(m[1]) !== resumable) await rm(join(dir, n), { force: true }).catch(() => undefined);
   }
 }
 

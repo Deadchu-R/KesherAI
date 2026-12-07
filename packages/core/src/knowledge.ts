@@ -54,6 +54,11 @@ export interface KnowledgeHit {
 const PIC_EXT: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp" };
 /** Pictures described per pass (each is a call to the model; the rest come in the next pass). */
 const PICTURES_PER_PASS = 12;
+/**
+ * New vectors between two checkpoints of a reindex (`<id>.part.json`): a run stopped by a crash or an error resumes
+ * from the last one, so at most this many passages are embedded again.
+ */
+export const CHECKPOINT_VECTORS = 3200;
 const MAX_PICTURE = 8 * 1024 * 1024;
 
 const DOC_EXT = new Set([".pdf", ".docx", ".xlsx", ".pptx", ".md", ".markdown", ".txt", ".csv", ".html", ".htm", ".json", ".rtf", ".cs", ".ts", ".js", ".py", ".cpp", ".h", ".hpp", ".rst", ".mdx", ".gd", ".java", ".go", ".rs", ".yaml", ".yml", ".xml", ".ini", ".log"]);
@@ -241,13 +246,15 @@ export class Knowledge {
    * @param embedder - Search by meaning, when a model for it is set.
    * @param seeing - Describes a picture with a vision model on this computer, when one is loaded (never a cloud model:
    *   the user's pictures stay here), and whether a chat is working now (pictures then wait, so chats stay fast).
-   * @param options - `reindexOnLoad: false` keeps the indexes as they are on disk after loading (tests of the format).
+   * @param options - `reindexOnLoad: false` keeps the indexes as they are on disk after loading (tests of the format);
+   *   `checkpointVectors` sets how many new vectors come between two checkpoints of a reindex (tests; default
+   *   {@link CHECKPOINT_VECTORS}).
    */
   constructor(
     private readonly dir: string,
     private readonly embedder: () => Embedder | undefined = () => undefined,
     private readonly seeing: { describe?: () => Promise<((data: Buffer, mime: string) => Promise<string>) | undefined>; busy?: () => boolean } = {},
-    private readonly options: { reindexOnLoad?: boolean } = {},
+    private readonly options: { reindexOnLoad?: boolean; checkpointVectors?: number } = {},
   ) {}
 
   /** Reads the bases and starts keeping them up to date (once). */
@@ -426,7 +433,13 @@ export class Knowledge {
         return;
       }
       await mkdir(this.dir, { recursive: true });
-      const w = await IndexWriter.create(this.dir, id, m.gen + 1);
+      // A run that stopped (crash, embedding error) goes on from its last checkpoint instead of starting over.
+      const w = (await IndexWriter.resume(this.dir, id, m.gen + 1, e?.id)) ?? (await IndexWriter.create(this.dir, id, m.gen + 1));
+      /** Written by the stopped run with these times: nothing to do again. */
+      const resumed = (key: string, mtime?: number, size?: number) => {
+        const done = w.files.get(key);
+        return !!done && (mtime === undefined || (done.mtime === mtime && done.size === size));
+      };
       const oldVec = m.dim && sameModel ? await open(vecPath(this.dir, id, m.gen), "r").catch(() => undefined) : undefined;
       const seen = new Set<string>();
       let describe: ((data: Buffer, mime: string) => Promise<string>) | null | undefined;
@@ -447,6 +460,7 @@ export class Knowledge {
         for (const f of queue) await w.add(f.key, f.mtime, f.size, f.passages);
         queue.length = 0;
         missing = 0;
+        if (e && w.sinceCheckpoint >= (this.options.checkpointVectors ?? CHECKPOINT_VECTORS)) await w.checkpoint(e.id);
       };
       const put = async (key: string, mtime: number, size: number, passages: PassageIn[]) => {
         queue.push({ key, mtime, size, passages });
@@ -473,6 +487,7 @@ export class Knowledge {
             // A turn for the event loop now and then: a folder of thousands of files never holds up the app.
             if (seen.size % 50 === 0) await new Promise<void>((done) => setImmediate(done));
             const st = await stat(file).catch(() => undefined);
+            if (st && resumed(file, st.mtimeMs, st.size)) continue;
             const old = m.files.get(file);
             if (!st || st.size > MAX_FILE || (old && old.mtime === st.mtimeMs && old.size === st.size)) {
               await keep(file);
@@ -518,6 +533,7 @@ export class Knowledge {
         for (const url of b.urls) {
           if (seen.has(url)) continue;
           seen.add(url);
+          if (resumed(url)) continue;
           const old = m.files.get(url);
           let fresh: PassageIn[] | undefined;
           if (!old || Date.now() - old.mtime >= 24 * 3600_000) {
@@ -539,7 +555,9 @@ export class Knowledge {
         await flush();
       } catch (err) {
         await oldVec?.close().catch(() => undefined);
-        await w.abort();
+        // With a checkpoint, the work up to it is kept for the next pass to resume; without one, nothing is worth keeping.
+        if (w.checkpointed) await w.suspend();
+        else await w.abort();
         // The base keeps its current index, with the error to show.
         const failed = { ...m, error: (err as Error).message };
         this.manifests.set(id, failed);
