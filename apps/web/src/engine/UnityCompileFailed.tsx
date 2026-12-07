@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { getLocale, he$ } from "../i18n";
 import { ConvertWithAI } from "./ConvertWithAI";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -28,10 +29,10 @@ export function UnityCompileFailed({ project }: { project?: string }) {
     const load = () => void api<CompileInfo>(`/api/engine-plugins/unity-compile${project ? `?project=${encodeURIComponent(project)}` : ""}`).then(setInfo, () => setInfo(null));
     load();
     // Unity compiles when it gets focus, a little after the package was added: look again now and then.
-    const id = setInterval(load, 15000);
+    const stopPoll = startPolling(load, 15000, { whenHidden: "pause", skipFirst: true });
     addEventListener("kesher-unity-added", load);
     return () => {
-      clearInterval(id);
+      stopPoll();
       removeEventListener("kesher-unity-added", load);
     };
   }, [project]);

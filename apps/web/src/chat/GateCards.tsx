@@ -7,6 +7,7 @@ import { MediaView, fileUrl } from "../MediaView";
 import type { MediaKind } from "./chat-inline";
 import { activeStep, bilingualError, canReorder, loadFraction, moveStep, orderProblem, planCounts, suggestScheduleAt, translatedParts, type GatePlanView, type GateStepView, type TranslatedPart } from "./gate-view";
 import { fromLocalInput, toLocalInput } from "./scheduled-merge";
+import { startPolling } from "../poll";
 
 /*
  * The chat gate's cards (core gate/chat-gate.ts, plan-runner.ts; state folded in gate-view.ts): the live "got it —
@@ -130,8 +131,7 @@ function GpuLine({ model }: { model: string }) {
       setMem(c && c.memTotal > 0 ? { used: c.memUsed, total: c.memTotal } : null);
     }, () => undefined);
     read();
-    const t = setInterval(read, 3000);
-    return () => clearInterval(t);
+    return startPolling(read, 3000, { whenHidden: "pause", skipFirst: true });
   }, []);
   if (!mem) return null;
   const gb = (b: number) => (b / 1024 ** 3).toFixed(1);

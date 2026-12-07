@@ -4,6 +4,7 @@ import { api, isRemote } from "./api";
 import { getLocale, t, he$ } from "./i18n";
 import { desktop, toast } from "./library";
 import { ComputersPanel } from "./ComputersMenu";
+import { startPolling } from "./poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -179,7 +180,7 @@ export function ComputerHub({ online, status, icon }: { online: boolean | null; 
     };
     void load();
     void loadOthers();
-    const id = setInterval(load, 3000);
+    const stopPoll = startPolling(load, 3000, { whenHidden: "pause", skipFirst: true });
     const close = (e: Event) => {
       if (e instanceof KeyboardEvent ? e.key === "Escape" : !ref.current?.contains(e.target as Node)) setOpen(false);
     };
@@ -187,7 +188,7 @@ export function ComputerHub({ online, status, icon }: { online: boolean | null; 
     addEventListener("keydown", close);
     return () => {
       alive = false;
-      clearInterval(id);
+      stopPoll();
       removeEventListener("mousedown", close);
       removeEventListener("keydown", close);
     };

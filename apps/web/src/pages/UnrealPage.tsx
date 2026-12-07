@@ -24,6 +24,7 @@ import { GameSource } from "../engine/GameSource";
 import { PlayTests } from "../engine/PlayTests";
 import { Select } from "../ui/Select";
 import type { BpCompileMessage } from "@kesher/shared";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -179,9 +180,9 @@ export function UnrealPage({ kind = "unreal" }: { kind?: "unreal" | "unity" }) {
     loadQueue();
     const added = () => { loadStatus(); loadList(); };
     addEventListener("kesher-unity-added", added);
-    const id = setInterval(loadStatus, unity ? 8000 : 5000);
+    const stopPoll = startPolling(loadStatus, unity ? 8000 : 5000, { whenHidden: "pause", skipFirst: true });
     return () => {
-      clearInterval(id);
+      stopPoll();
       removeEventListener("kesher-unity-added", added);
     };
   }, []);

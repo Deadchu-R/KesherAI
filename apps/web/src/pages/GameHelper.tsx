@@ -4,6 +4,7 @@ import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
 import { ConversationPage } from "./Conversation";
 import { PadHints } from "../PadHints";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -26,8 +27,7 @@ export function GameHelper({ hash }: { hash: string }) {
         .then((g) => setLoad({ ...(g.cards?.[0] ? { gpu: g.cards[0] } : {}), cpu: g.system?.cpu, ramUsed: g.system?.ramUsed, ramTotal: g.system?.ramTotal }))
         .catch(() => undefined);
     read();
-    const t = window.setInterval(read, 5000);
-    return () => window.clearInterval(t);
+    return startPolling(read, 5000, { whenHidden: "pause", skipFirst: true });
   }, []);
   const gbOf = (b?: number) => (b ? (b / 1024 ** 3).toFixed(1) : "?");
   useEffect(() => {

@@ -8,6 +8,7 @@ import { api, withToken, type Asset } from "../api";
 import { useModels } from "../useModels";
 import { getLocale, t } from "../i18n";
 import { Select } from "../ui/Select";
+import { startPolling } from "../poll";
 
 /** Text-to-image with any image provider (ComfyUI today; cloud APIs through plugins). */
 export function ImagesPage() {
@@ -38,10 +39,10 @@ export function ImagesPage() {
   const [watching, setWatching] = useState(0);
   useEffect(() => {
     if (!watching) return;
-    const timer = setInterval(loadLoras, 10_000);
+    const stopPoll = startPolling(loadLoras, 10_000, { whenHidden: "pause", skipFirst: true });
     const stop = setTimeout(() => setWatching(0), 10 * 60_000);
     return () => {
-      clearInterval(timer);
+      stopPoll();
       clearTimeout(stop);
     };
   }, [watching]);

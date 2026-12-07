@@ -6,6 +6,7 @@ import { closePanel, openSurface } from "../ArtifactPanel";
 import { CompanionChat } from "./CompanionChat";
 import { CompanionPhoneLink } from "./CompanionPhoneLink";
 import type { SurfaceCardProps, SurfacePanelProps } from "../surfaces";
+import { startPolling } from "../poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 const GB = 1024 ** 3;
@@ -60,8 +61,8 @@ function useCompanion() {
   }, []);
   useEffect(() => {
     void load();
-    const id = setInterval(() => void load(), 10_000);
-    return () => { clearInterval(id); };
+    // Slowed, not paused, while hidden: the Companion's state should be current when the window comes back.
+    return startPolling(load, 10_000, { skipFirst: true });
   }, [load]);
   return { s, setS, gone };
 }

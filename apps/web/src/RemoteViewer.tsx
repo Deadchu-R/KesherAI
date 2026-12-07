@@ -4,6 +4,7 @@ import { getLocale, he$ } from "./i18n";
 import { toast } from "./library";
 import { DrawChange } from "./DrawChange";
 import { edgePush, neighbour, clampView, fitSize, fitView, followCursor, followMonitor, pullMessage, isTap, retryIn, wakeStep, WAKE_ON_MS, WAKE_WAIT_MS, type WakeEvent, type WakeState, moveCursor, onPicture, pair, panBy, toPicture, wheelSteps, zoomAround, type Edge, type FollowState, type Pt, type Size, type View } from "./remote-view";
+import { startPolling } from "./poll";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
 
@@ -51,10 +52,10 @@ function MonitorPicker({ token, monitors, current, onPick }: { token: string; mo
     let live = true;
     const load = () => void api<{ thumbs: Array<{ id: string; src: string }> }>(`/api/remote-desktop/thumbs?s=${token}`).then((r) => { if (live) setThumbs(Object.fromEntries(r.thumbs.map((t) => [t.id, t.src]))); }, () => undefined);
     load();
-    const timer = setInterval(load, 3000);
+    const stopPoll = startPolling(load, 3000, { whenHidden: "pause", skipFirst: true });
     return () => {
       live = false;
-      clearInterval(timer);
+      stopPoll();
     };
   }, [open, token]);
   const pick = (id: string) => {
