@@ -63,7 +63,8 @@ export interface Plug {
     commands: Array<{ command: string; title: string; hint?: string }>;
     agents: Array<{ name: string; description: string }>;
     mcp: Array<{ name: string; transport: string; target: string }>;
-    hooks: Array<{ event: string; matcher?: string; command: string; timeoutMs: number; used: boolean }>;
+    /** `type: "prompt"`: `command` is a question for the local model, not a program. */
+    hooks: Array<{ event: string; matcher?: string; command: string; type?: "prompt"; timeoutMs: number; used: boolean }>;
   };
   hooks: "none" | "needs-approval" | "approved";
   hooksHash: string;
@@ -360,11 +361,12 @@ function PluginView({ plugin: p, remote, onClose, onChanged }: { plugin: Plug; r
               <>
                 <strong>{L("Hooks", "Hooks")} · {hooks.length}</strong>
                 <p className="small" dir="auto">{L("Hook הוא פקודה שרצה במחשב בזמן עבודה בצ'אט. הוא ירוץ רק אחרי שתאשרו בדיוק את הפקודות האלה.", "A hook is a command that runs on this computer while you chat. It runs only after you approve exactly these commands.")}</p>
+                {hooks.some((h) => h.type === "prompt") && <p className="small" dir="auto">{L("Hook מסוג שאלה שואל את המודל המקומי במחשב אם לאפשר את הצעד, ויכול רק לעצור אותו. שום דבר לא יוצא מהמחשב.", "A question hook asks the local model on this computer whether to allow the step; it can only stop it. Nothing leaves the computer.")}</p>}
                 <ul className="list">
                   {hooks.map((h, i) => (
                     <li key={i}>
-                      <span className="pill">{h.event}{h.matcher ? ` · ${h.matcher}` : ""}</span> <span className="muted small">{h.used ? `${Math.round(h.timeoutMs / 1000)}s` : L("לא בשימוש ב-KesherAI", "not used by KesherAI")}</span>
-                      <code className="small mcp-found-cmd" dir="ltr">{h.command}</code>
+                      <span className="pill">{h.event}{h.matcher ? ` · ${h.matcher}` : ""}</span> {h.type === "prompt" && <span className="pill">{L("שאלה למודל", "Question for the model")}</span>} <span className="muted small">{h.used ? `${Math.round(h.timeoutMs / 1000)}s` : L("לא בשימוש ב-KesherAI", "not used by KesherAI")}</span>
+                      <code className="small mcp-found-cmd" dir={h.type === "prompt" ? "auto" : "ltr"}>{h.command}</code>
                     </li>
                   ))}
                 </ul>

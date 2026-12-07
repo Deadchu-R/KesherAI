@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -109,6 +110,10 @@ test("hooks run only after the user approved those exact commands; a changed plu
   assert.deepEqual(store.hookCommands(), []);
   await store.revokeHooks("acme");
   assert.equal(hooksHash([]), hooksHash([]));
+  // A command hook's hash is the same as before prompt hooks existed (old approvals stay); a prompt with the same text differs.
+  const cmd = { plugin: "a", root: "/a", event: "PreToolUse", command: "x", timeoutMs: 1000 };
+  assert.equal(hooksHash([cmd]), createHash("sha256").update(JSON.stringify([["PreToolUse", "", "x", 1000]])).digest("hex"));
+  assert.notEqual(hooksHash([cmd]), hooksHash([{ ...cmd, type: "prompt" }]));
 });
 
 test("a folder with nothing a plugin adds is refused", async () => {

@@ -14,7 +14,7 @@ import { lstat, readdir, readFile } from "node:fs/promises";
 import { basename, join, resolve, sep } from "node:path";
 import { discoverSkills, parseSkillMarkdown, type SkillSummary } from "@kesher/skills";
 import { parseAgentFile, type AgentDef } from "./agents.js";
-import { HOOK_DEFAULT_MS, HOOK_EVENTS, type HookCommand } from "./plugin-hooks.js";
+import { HOOK_DEFAULT_MS, HOOK_EVENTS, PROMPT_HOOK_DEFAULT_MS, PROMPT_HOOK_EVENTS, type HookCommand, type HookEvent } from "./plugin-hooks.js";
 
 /** The biggest file read from a plugin (Markdown, JSON). */
 const MAX_FILE = 256 * 1024;
@@ -141,14 +141,16 @@ export function parseHooks(json: unknown, plugin: string, root: string, warn: (w
       const group = obj(g);
       for (const h of Array.isArray(group?.hooks) ? group!.hooks.slice(0, 50) : []) {
         const hook = obj(h);
-        const command = str(hook?.command, 4000);
-        if (hook?.type !== "command" || !command) {
-          warn(`A ${event} hook that is not a command was skipped.`);
+        // A prompt hook asks the local model (plugin-hooks.ts); only on the events where KesherAI acts on its answer.
+        const isPrompt = hook?.type === "prompt" && !!str(hook.prompt, 8000) && PROMPT_HOOK_EVENTS.includes(event as HookEvent);
+        const command = isPrompt ? str(hook!.prompt, 8000) : str(hook?.command, 4000);
+        if ((hook?.type !== "command" && !isPrompt) || !command) {
+          warn(hook?.type === "prompt" ? `A ${event} prompt hook was skipped (prompt hooks are used on ${PROMPT_HOOK_EVENTS.join(" and ")}).` : `A ${event} hook that is not a command was skipped.`);
           continue;
         }
         // `timeout` is in seconds (Claude Code); `timeoutMs` is accepted too.
-        const ms = typeof hook!.timeoutMs === "number" ? hook!.timeoutMs : typeof hook!.timeout === "number" ? hook!.timeout * 1000 : HOOK_DEFAULT_MS;
-        out.push({ plugin, root, event, ...(str(group?.matcher, 200) ? { matcher: str(group?.matcher, 200)! } : {}), command, timeoutMs: Math.round(ms) });
+        const ms = typeof hook!.timeoutMs === "number" ? hook!.timeoutMs : typeof hook!.timeout === "number" ? hook!.timeout * 1000 : isPrompt ? PROMPT_HOOK_DEFAULT_MS : HOOK_DEFAULT_MS;
+        out.push({ plugin, root, event, ...(str(group?.matcher, 200) ? { matcher: str(group?.matcher, 200)! } : {}), command, ...(isPrompt ? { type: "prompt" as const } : {}), timeoutMs: Math.round(ms) });
       }
     }
   }

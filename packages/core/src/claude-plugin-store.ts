@@ -190,7 +190,8 @@ export interface PluginInfo {
     commands: Array<{ command: string; title: string; hint?: string }>;
     agents: Array<{ name: string; description: string }>;
     mcp: Array<{ name: string; transport: "stdio" | "http"; target: string }>;
-    hooks: Array<{ event: string; matcher?: string; command: string; timeoutMs: number; used: boolean }>;
+    /** `type: "prompt"`: `command` is a question for the local model, not a program. */
+    hooks: Array<{ event: string; matcher?: string; command: string; type?: "prompt"; timeoutMs: number; used: boolean }>;
   };
   /** none: no hooks; needs-approval: the user has not approved these commands; approved. */
   hooks: "none" | "needs-approval" | "approved";
@@ -222,7 +223,7 @@ export interface PluginHost {
 
 /** The hash that ties an approval to the exact commands. */
 export function hooksHash(hooks: readonly HookCommand[]): string {
-  const rows = hooks.filter((h) => (HOOK_EVENTS as readonly string[]).includes(h.event)).map((h) => [h.event, h.matcher ?? "", h.command, h.timeoutMs]);
+  const rows = hooks.filter((h) => (HOOK_EVENTS as readonly string[]).includes(h.event)).map((h) => [h.event, h.matcher ?? "", h.command, h.timeoutMs, ...(h.type === "prompt" ? ["prompt"] : [])]);
   return createHash("sha256").update(JSON.stringify(rows.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))))).digest("hex");
 }
 
@@ -453,7 +454,7 @@ export class ClaudePluginStore {
             commands: p.commands.map((c) => ({ command: c.command, title: c.title, ...(c.hint ? { hint: c.hint } : {}) })),
             agents: p.agents.map((a) => ({ name: a.name, description: a.description.slice(0, 200) })),
             mcp: Object.entries(p.mcpServers).map(([n, s]) => ({ name: n, transport: s.transport, target: (s.transport === "http" ? s.url : [s.command, ...(s.args ?? [])].join(" "))!.slice(0, 300) })),
-            hooks: p.hooks.map((h) => ({ event: h.event, ...(h.matcher ? { matcher: h.matcher } : {}), command: h.command, timeoutMs: h.timeoutMs, used: (HOOK_EVENTS as readonly string[]).includes(h.event) })),
+            hooks: p.hooks.map((h) => ({ event: h.event, ...(h.matcher ? { matcher: h.matcher } : {}), command: h.command, ...(h.type ? { type: h.type } : {}), timeoutMs: h.timeoutMs, used: (HOOK_EVENTS as readonly string[]).includes(h.event) })),
           },
           hooksHash: hooksHash(p.hooks),
           hooks: !used.length ? ("none" as const) : st.hooksApproved === hooksHash(p.hooks) ? ("approved" as const) : ("needs-approval" as const),

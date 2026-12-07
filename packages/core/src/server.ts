@@ -150,7 +150,7 @@ import { diskEnv } from "./disk-rules.js";
 import { DesignProposals, playwrightShooter } from "./design-proposals.js";
 import { boardsReader, buildDesignQueue, chatDesignSubmission } from "./design-queue.js";
 import { findDesignRepo } from "./design-render.js";
-import { engineAsk } from "./tool-router.js";
+import { engineAsk, type AskJson } from "./tool-router.js";
 import { ChatTimers } from "./chat-timers.js";
 import { BackgroundCommands } from "./background-commands.js";
 import { MemoryStore } from "./memory-store.js";
@@ -314,7 +314,13 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
   // .mcpb extensions' servers go into the same sandbox, under the same setting.
   extensions.setSandbox(pluginSandbox);
   mcp.setSandbox((cfg, env) => (cfg.managed?.kind === "extension" ? extensions.sandboxServer(cfg, env) : claudePlugins.sandboxServer(cfg, env)));
-  const pluginHooks = new HookRunner(() => claudePlugins.hookCommands(), undefined, (h, cwd) => claudePlugins.sandboxHook(h, cwd));
+  // Prompt hooks ask a local model only: the processor pool's chat model, else the loaded engine (never a cloud model).
+  const promptHookAsk = (): AskJson | undefined => {
+    const cpu = services.cpuModels;
+    if (cpu?.enabled()) return (system, user, schema, signal) => cpu.complete("chat", [{ role: "system", content: system }, { role: "user", content: user }], { temperature: 0, maxTokens: 200, schema }, signal);
+    return engineAsk({ baseUrl: () => engine.baseUrl, apiKey: engine.apiKey, ready: () => engine.status().running && !!engine.status().modelPath, maxTokens: 200 });
+  };
+  const pluginHooks = new HookRunner(() => claudePlugins.hookCommands(), undefined, (h, cwd) => claudePlugins.sandboxHook(h, cwd), promptHookAsk);
   void claudePlugins.load().then(() => undefined, () => undefined);
   const journal = buildJournal(paths, config, registry, options.screen);
   // Study (students): courses, lectures, flashcards and quizzes, with the active chat model.
