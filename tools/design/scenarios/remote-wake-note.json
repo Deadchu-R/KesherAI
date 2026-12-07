@@ -1,0 +1,367 @@
+{
+  "group": "דפדפן ומחשב · Browser & computer",
+  "now": "2026-12-07T10:00:00Z",
+  "mocks": [],
+  "boards": [
+    {
+      "id": "RemoteWakeNoteChatCard",
+      "title": "שליטה מהטלפון בתוך צ'אט: \"מסכי המחשב כבויים · שומר עליו ער בזמן הצפייה\", סמל ירח ו\"פתיחת הצפייה\"",
+      "titleEn": "Remote control in a chat: \"The computer's screens are off · Keeping it awake while you watch\", a moon icon and Open viewer",
+      "route": "#/c/c84",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "mocks": [
+        {
+          "url": "**/api/conversations/c84",
+          "method": "GET",
+          "json": {
+            "id": "c84",
+            "projectId": null,
+            "title": "המסך במחשב שחור",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": {
+              "$ago": "10m"
+            },
+            "updatedAt": {
+              "$ago": "1m"
+            },
+            "messageCount": 3,
+            "session": {
+              "id": "c84",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": {
+                  "$ago": "2m"
+                },
+                "type": "user",
+                "text": "למה אני רואה מסך שחור בטלפון?"
+              },
+              {
+                "seq": 2,
+                "at": {
+                  "$ago": "2m"
+                },
+                "type": "tool_call",
+                "callId": "r1",
+                "name": "remote_control_status",
+                "input": {}
+              },
+              {
+                "seq": 3,
+                "at": {
+                  "$ago": "2m"
+                },
+                "type": "tool_result",
+                "callId": "r1",
+                "name": "remote_control_status",
+                "ok": true,
+                "output": "Remote control is on; the phone is watching. The last picture was black: the computer's screens are off.",
+                "surface": {
+                  "kind": "remote-control",
+                  "data": {
+                    "at": {
+                      "$agoMs": "2m"
+                    },
+                    "monitors": 2
+                  }
+                }
+              },
+              {
+                "seq": 4,
+                "at": {
+                  "$ago": "2m"
+                },
+                "type": "assistant",
+                "turn": 1,
+                "text": "מסכי המחשב כבויים, ולכן התמונה שחורה. אני שומר על המחשב ער כל עוד אתה צופה; \"פתיחת הצפייה\" מראה את הכפתור \"העיר את המסך\"."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/remote-desktop",
+          "method": "GET",
+          "json": {
+            "enabled": true,
+            "hasPin": true,
+            "active": true,
+            "screens": "off"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".remote-card-wrap .remote-card"
+        },
+        {
+          "wait": ".remote-card small:has-text(\"כבויים\")"
+        },
+        {
+          "scroll": ".remote-card-wrap"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
+      "id": "RemoteWakeNoteChatCardNone",
+      "title": "שליטה מהטלפון בתוך צ'אט: \"לא נמצא מסך במחשב. הצפייה מנסה שוב\"",
+      "titleEn": "Remote control in a chat: \"No screen found on the computer. The viewer keeps trying\"",
+      "route": "#/c/c85",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "mocks": [
+        {
+          "url": "**/api/conversations/c85",
+          "method": "GET",
+          "json": {
+            "id": "c85",
+            "projectId": null,
+            "title": "לא נמצא מסך",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": {
+              "$ago": "10m"
+            },
+            "updatedAt": {
+              "$ago": "1m"
+            },
+            "messageCount": 3,
+            "session": {
+              "id": "c85",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": {
+                  "$ago": "2m"
+                },
+                "type": "user",
+                "text": "למה הצפייה לא מראה כלום?"
+              },
+              {
+                "seq": 2,
+                "at": {
+                  "$ago": "2m"
+                },
+                "type": "tool_call",
+                "callId": "r1",
+                "name": "remote_control_status",
+                "input": {}
+              },
+              {
+                "seq": 3,
+                "at": {
+                  "$ago": "2m"
+                },
+                "type": "tool_result",
+                "callId": "r1",
+                "name": "remote_control_status",
+                "ok": true,
+                "output": "Remote control is on; no monitor was found, the viewer keeps trying.",
+                "surface": {
+                  "kind": "remote-control",
+                  "data": {
+                    "at": {
+                      "$agoMs": "2m"
+                    },
+                    "monitors": 2
+                  }
+                }
+              },
+              {
+                "seq": 4,
+                "at": {
+                  "$ago": "2m"
+                },
+                "type": "assistant",
+                "turn": 1,
+                "text": "המחשב לא מצא אף מסך מחובר. הצפייה מנסה שוב לבד כל כמה שניות."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/remote-desktop",
+          "method": "GET",
+          "json": {
+            "enabled": true,
+            "hasPin": true,
+            "active": true,
+            "screens": "none"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".remote-card-wrap .remote-card"
+        },
+        {
+          "wait": ".remote-card small:has-text(\"לא נמצא מסך\")"
+        },
+        {
+          "scroll": ".remote-card-wrap"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
+      "id": "RemoteWakeNoteChatCardEn",
+      "title": "שליטה מהטלפון בתוך צ'אט, באנגלית: המסכים כבויים ו-Open viewer",
+      "titleEn": "Remote control in a chat, English: screens off and Open viewer",
+      "route": "#/c/c86",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "mocks": [
+        {
+          "url": "**/api/conversations/c86",
+          "method": "GET",
+          "json": {
+            "id": "c86",
+            "projectId": null,
+            "title": "Black screen on the phone",
+            "kind": "chat",
+            "modelId": "qwen3",
+            "mode": "ask",
+            "createdAt": {
+              "$ago": "10m"
+            },
+            "updatedAt": {
+              "$ago": "1m"
+            },
+            "messageCount": 3,
+            "session": {
+              "id": "c86",
+              "status": "idle",
+              "modelId": "qwen3",
+              "mode": "ask",
+              "pendingApprovals": [],
+              "pendingQuestions": [],
+              "canUndo": false,
+              "grants": [],
+              "queued": []
+            },
+            "events": [
+              {
+                "seq": 1,
+                "at": {
+                  "$ago": "2m"
+                },
+                "type": "user",
+                "text": "Why is the picture black on my phone?"
+              },
+              {
+                "seq": 2,
+                "at": {
+                  "$ago": "2m"
+                },
+                "type": "tool_call",
+                "callId": "r1",
+                "name": "remote_control_status",
+                "input": {}
+              },
+              {
+                "seq": 3,
+                "at": {
+                  "$ago": "2m"
+                },
+                "type": "tool_result",
+                "callId": "r1",
+                "name": "remote_control_status",
+                "ok": true,
+                "output": "Remote control is on; the phone is watching. The last picture was black: the computer's screens are off.",
+                "surface": {
+                  "kind": "remote-control",
+                  "data": {
+                    "at": {
+                      "$agoMs": "2m"
+                    },
+                    "monitors": 2
+                  }
+                }
+              },
+              {
+                "seq": 4,
+                "at": {
+                  "$ago": "2m"
+                },
+                "type": "assistant",
+                "turn": 1,
+                "text": "The computer's screens are off, so the picture is black. I keep the PC awake while you watch; Open viewer has Wake the screen."
+              }
+            ]
+          }
+        },
+        {
+          "url": "**/api/remote-desktop",
+          "method": "GET",
+          "json": {
+            "enabled": true,
+            "hasPin": true,
+            "active": true,
+            "screens": "off"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".remote-card-wrap .remote-card"
+        },
+        {
+          "wait": ".remote-card small:has-text(\"screens are off\")"
+        },
+        {
+          "scroll": ".remote-card-wrap"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    }
+  ]
+}

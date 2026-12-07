@@ -1,0 +1,274 @@
+{
+  "group": "סוכנים · Agents",
+  "now": "2026-12-07T10:00:00Z",
+  "mocks": [
+    {
+      "url": "**/api/runs?limit=200",
+      "json": [
+        {
+          "id": "c-a0610",
+          "conversationId": "c-a0610",
+          "title": "תיקון שבירת שורות בכרטיס הריצה בטלפון",
+          "executor": "opencode",
+          "model": "opencode-go/mimo-v2.6-pro",
+          "taskId": "r-0610",
+          "branch": "ocgo/r-0610",
+          "state": "working",
+          "startedAt": {
+            "$agoMs": "6m"
+          },
+          "lastStep": {
+            "tool": "edit_file",
+            "target": "apps/web/src/pages/RunsPage.tsx",
+            "at": {
+              "$agoMs": "15s"
+            }
+          },
+          "updatedAt": {
+            "$ago": "15s"
+          }
+        },
+        {
+          "id": "c-a0610b",
+          "conversationId": "c-a0610b",
+          "title": "תיקון שבירת שורות בכרטיס הריצה בטלפון",
+          "executor": "ghostcli",
+          "model": "ghostcli/gpt-5-codex",
+          "taskId": "r-0610",
+          "branch": "gcli/r-0610",
+          "state": "failed",
+          "startedAt": {
+            "$agoMs": "40m"
+          },
+          "endedAt": {
+            "$agoMs": "31m"
+          },
+          "failure": {
+            "side": "provider",
+            "code": "rate-limit",
+            "detail": "HTTP 429",
+            "hint": {
+              "he": "הספק הגביל את הקצב. המשימה עברה לסוכן אחר.",
+              "en": "The provider limited the rate. The task moved to another agent."
+            },
+            "at": {
+              "$agoMs": "40m"
+            }
+          },
+          "updatedAt": {
+            "$ago": "31m"
+          }
+        },
+        {
+          "id": "c-a0610a",
+          "conversationId": "c-a0610a",
+          "title": "תיקון שבירת שורות בכרטיס הריצה בטלפון",
+          "executor": "opencode",
+          "model": "opencode-go/mimo-v2.6-flash",
+          "taskId": "r-0610",
+          "branch": "ocgo/r-0610",
+          "state": "failed",
+          "startedAt": {
+            "$agoMs": "75m"
+          },
+          "endedAt": {
+            "$agoMs": "52m"
+          },
+          "failure": {
+            "side": "model",
+            "code": "tests-failed",
+            "detail": "runs.test.ts",
+            "hint": {
+              "he": "הבדיקות נכשלו אחרי השינוי.",
+              "en": "The tests failed after the change."
+            },
+            "at": {
+              "$agoMs": "40m"
+            }
+          },
+          "updatedAt": {
+            "$ago": "52m"
+          }
+        },
+        {
+          "id": "c-a0598",
+          "conversationId": "c-a0598",
+          "title": "סיכום שבועי של משימות שנכשלו",
+          "executor": "opencode",
+          "model": "opencode-go/mimo-v2.6-flash",
+          "taskId": "r-0598",
+          "branch": "ocgo/r-0598",
+          "state": "done",
+          "startedAt": {
+            "$agoMs": "3h"
+          },
+          "endedAt": {
+            "$agoMs": "150m"
+          },
+          "lastStep": {
+            "tool": "run_command",
+            "target": "git commit",
+            "at": {
+              "$agoMs": "150m"
+            }
+          },
+          "updatedAt": {
+            "$ago": "150m"
+          }
+        }
+      ]
+    },
+    {
+      "url": "**/api/task-inbox/failures*",
+      "json": {
+        "days": 7,
+        "total": 2,
+        "bySide": {
+          "ours": 0,
+          "provider": 1,
+          "model": 1,
+          "user": 0,
+          "unknown": 0
+        },
+        "byCode": [
+          {
+            "code": "rate-limit",
+            "side": "provider",
+            "count": 1,
+            "example": {
+              "id": "r-0610",
+              "title": "תיקון שבירת שורות בכרטיס הריצה בטלפון",
+              "executor": "ghostcli",
+              "detail": "HTTP 429"
+            }
+          },
+          {
+            "code": "tests-failed",
+            "side": "model",
+            "count": 1,
+            "example": {
+              "id": "r-0610",
+              "title": "תיקון שבירת שורות בכרטיס הריצה בטלפון",
+              "executor": "opencode",
+              "detail": "runs.test.ts"
+            }
+          }
+        ],
+        "top": [
+          {
+            "code": "rate-limit",
+            "side": "provider",
+            "count": 1,
+            "example": {
+              "id": "r-0610",
+              "title": "תיקון שבירת שורות בכרטיס הריצה בטלפון",
+              "executor": "ghostcli",
+              "detail": "HTTP 429"
+            }
+          },
+          {
+            "code": "tests-failed",
+            "side": "model",
+            "count": 1,
+            "example": {
+              "id": "r-0610",
+              "title": "תיקון שבירת שורות בכרטיס הריצה בטלפון",
+              "executor": "opencode",
+              "detail": "runs.test.ts"
+            }
+          }
+        ],
+        "byExecutor": []
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "RunsAttemptsFold",
+      "title": "ריצות: משימה אחת בשורה אחת, \"2 ניסיונות קודמים\" סגור; החץ מצביע לכיוון הקריאה (שמאלה בעברית)",
+      "titleEn": "Runs: one row per task, \"2 earlier attempts\" closed; the chevron points the reading way (left in Hebrew)",
+      "route": "#/runs",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "steps": [
+        {
+          "wait": ".runs-attempts-toggle"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
+      "id": "RunsAttemptsFoldOpen",
+      "title": "ריצות: הניסיונות הקודמים פתוחים — לכל ניסיון מצב, סוכן ומודל, זמן ושבב הכישלון (קצב 429, בדיקות); החץ פונה למטה",
+      "titleEn": "Runs: earlier attempts open, each with its state, agent and model, time and failure chip (rate 429, tests); the chevron turns down",
+      "route": "#/runs",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "steps": [
+        {
+          "wait": ".runs-attempts-toggle"
+        },
+        {
+          "click": ".runs-attempts-toggle"
+        },
+        {
+          "wait": ".runs-attempts"
+        },
+        {
+          "scroll": ".runs-attempts"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
+      "id": "RunsAttemptsFoldOpenEn",
+      "title": "ריצות באנגלית: הניסיונות הקודמים פתוחים, החץ מצביע ימינה כשסגור ולמטה כשפתוח",
+      "titleEn": "Runs in English: earlier attempts open; the chevron points right when closed, down when open",
+      "route": "#/runs",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "steps": [
+        {
+          "wait": ".runs-attempts-toggle"
+        },
+        {
+          "click": ".runs-attempts-toggle"
+        },
+        {
+          "wait": ".runs-attempts"
+        },
+        {
+          "scroll": ".runs-attempts"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    }
+  ]
+}

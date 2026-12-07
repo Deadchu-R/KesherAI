@@ -1,0 +1,310 @@
+{
+  "group": "יומנים · Logs",
+  "now": "2026-12-07T10:00:00Z",
+  "mocks": [
+    {
+      "url": "**/api/logs/sources",
+      "method": "GET",
+      "json": {
+        "sources": [
+          {
+            "id": "kesher-main",
+            "name": "KesherAI log",
+            "nameHe": "היומן של KesherAI",
+            "group": "kesher",
+            "size": 812000,
+            "modified": {
+              "$agoMs": "1m"
+            }
+          },
+          {
+            "id": "kesher-faults",
+            "name": "KesherAI faults",
+            "nameHe": "התקלות של KesherAI",
+            "group": "kesher",
+            "size": 41000,
+            "modified": {
+              "$agoMs": "25m"
+            }
+          },
+          {
+            "id": "inbox-runs",
+            "name": "Task inbox runs",
+            "nameHe": "הרצות תיבת המשימות",
+            "group": "agents",
+            "size": 96000,
+            "modified": {
+              "$agoMs": "12m"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/logs/patterns?*",
+      "method": "GET",
+      "json": {
+        "total": 1840,
+        "readTruncated": false,
+        "patterns": [
+          {
+            "id": "p-hubslow",
+            "template": "hub answered <*> after <*> ms (slow)",
+            "level": "warning",
+            "count": 412,
+            "first": {
+              "$agoMs": "2d"
+            },
+            "last": {
+              "$agoMs": "1m"
+            },
+            "trend": [
+              3,
+              2,
+              4,
+              3,
+              2,
+              3,
+              3,
+              2,
+              4,
+              11,
+              14,
+              17
+            ],
+            "rising": true,
+            "sample": "hub answered GET /api/tasks after 2380 ms (slow)",
+            "cat": "hub",
+            "label": "ignore",
+            "surging": true,
+            "surgeRatio": 3.4
+          },
+          {
+            "id": "p-llama",
+            "template": "llama-server exited with code <*>",
+            "level": "error",
+            "count": 2,
+            "first": {
+              "$agoMs": "40m"
+            },
+            "last": {
+              "$agoMs": "6m"
+            },
+            "trend": [
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              0,
+              1,
+              1
+            ],
+            "rising": false,
+            "sample": "llama-server exited with code 3221225477",
+            "cat": "engine",
+            "isNew": true
+          },
+          {
+            "id": "p-429",
+            "template": "provider <*> answered HTTP 429, retry in <*> s",
+            "level": "error",
+            "count": 37,
+            "first": {
+              "$agoMs": "2d"
+            },
+            "last": {
+              "$agoMs": "1m"
+            },
+            "trend": [
+              2,
+              4,
+              3,
+              3,
+              5,
+              2,
+              3,
+              4,
+              3,
+              3,
+              2,
+              3
+            ],
+            "rising": false,
+            "sample": "provider opencode-go answered HTTP 429, retry in 30 s",
+            "cat": "providers",
+            "label": "known"
+          },
+          {
+            "id": "p-tray",
+            "template": "tray icon refresh skipped (<*>)",
+            "level": "warning",
+            "count": 88,
+            "first": {
+              "$agoMs": "2d"
+            },
+            "last": {
+              "$agoMs": "1m"
+            },
+            "trend": [
+              7,
+              8,
+              6,
+              7,
+              8,
+              7,
+              7,
+              6,
+              8,
+              7,
+              7,
+              8
+            ],
+            "rising": false,
+            "sample": "tray icon refresh skipped (screen locked)",
+            "cat": "companion",
+            "label": "ignore"
+          },
+          {
+            "id": "p-thumb",
+            "template": "thumbnail cache miss for <*>",
+            "level": "warning",
+            "count": 140,
+            "first": {
+              "$agoMs": "2d"
+            },
+            "last": {
+              "$agoMs": "1m"
+            },
+            "trend": [
+              12,
+              11,
+              13,
+              12,
+              10,
+              12,
+              11,
+              12,
+              13,
+              11,
+              12,
+              12
+            ],
+            "rising": false,
+            "sample": "thumbnail cache miss for out/cover.png",
+            "cat": "files",
+            "label": "ignore"
+          }
+        ]
+      }
+    }
+  ],
+  "boards": [
+    {
+      "id": "LogsIgnoredSurging",
+      "title": "יומנים: תבנית שסומנה להתעלם וחזרה — \"הוזנח, אבל מזנק\" עם \"פי 3.4 מקודם\", שלושת הפלחים האחרונים מוצללים, ראשונה ברשימה",
+      "titleEn": "Logs: an ignored pattern that came back, \"Ignored, but surging\" with \"x3.4 vs before\", last three slices shaded, sorted first",
+      "route": "#/logs",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "steps": [
+        {
+          "wait": ".log-surge"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
+      "id": "LogsIgnoredSurgingMore",
+      "title": "יומנים בטלפון: \"עוד\" (44 פיקסלים) פותח את \"המשך להתעלם\", \"הצג שורות\" ו\"הפסק להתעלם\" בשורה משלהם",
+      "titleEn": "Logs on a phone: \"More\" (44 px) opens Keep ignoring, Show lines and Stop ignoring on their own line",
+      "route": "#/logs",
+      "viewports": [
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "phone": 1100
+      },
+      "steps": [
+        {
+          "wait": ".log-surge"
+        },
+        {
+          "click": ".log-surge-more"
+        },
+        {
+          "wait": ".log-surge.open"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
+      "id": "LogsIgnoredSurgingShown",
+      "title": "יומנים: \"הצג 2 שסומנו להתעלם\" — הרגועות מופיעות מעומעמות, המזנקת נשארת בראש",
+      "titleEn": "Logs: \"Show 2 ignored\", the calm ones appear dimmed, the surging one stays on top",
+      "route": "#/logs",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1100,
+        "phone": 1500
+      },
+      "steps": [
+        {
+          "wait": ".log-surge"
+        },
+        {
+          "click": "p:has(+ .logs-patterns) .link-btn"
+        },
+        {
+          "wait": ".log-pattern.dim"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    },
+    {
+      "id": "LogsIgnoredSurgingEn",
+      "title": "יומנים באנגלית: \"Ignored, but surging\", \"x3.4 vs before\" והפעולות",
+      "titleEn": "Logs in English: \"Ignored, but surging\", \"x3.4 vs before\" and its actions",
+      "route": "#/logs",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 900,
+        "phone": 1100
+      },
+      "steps": [
+        {
+          "wait": ".log-surge"
+        },
+        {
+          "waitMs": 300
+        }
+      ]
+    }
+  ]
+}
