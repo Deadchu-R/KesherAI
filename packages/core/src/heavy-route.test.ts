@@ -2,7 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { AgentTool, ToolContext } from "@kesher/agent";
 import type { JobTarget } from "./device-profile.js";
-import { HeavyJobs, forwardInput, guardHeavyTools, heavyRefusal, type HeavyRouteDeps } from "./heavy-route.js";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { JobProgress } from "@kesher/shared";
+import { FORWARDED_HEADER, HeavyJobs, MAX_SEND_BYTES, forwardInput, guardHeavyTools, heavyRefusal, parseSentFile, readSendFile, runImagesOnPeer, type HeavyRouteDeps } from "./heavy-route.js";
 
 const ctx = (): ToolContext => ({ signal: new AbortController().signal, recordChange: () => undefined });
 const tool = (name: string, ran: string[]): AgentTool => ({
@@ -36,16 +40,6 @@ test("on battery with no strong computer online: refused in plain words, nothing
   assert.deepEqual(ran, []);
   assert.match(r.output, /^Not run: .*on battery.*charger/);
   assert.equal(r.assetIds, undefined);
-});
-
-test("a tool that starts from a picture here is refused and names the computer that could run it", async () => {
-  const ran: string[] = [];
-  const tools = [tool("animate_picture", ran)];
-  guardHeavyTools(tools, deps({ target: "peer", reason: "low-vram", heavy: true, id: "pc", name: "Desk-PC" }));
-  const r = await tools[0]!.run({}, ctx());
-  assert.deepEqual(ran, []);
-  assert.match(r.output, /Desk-PC can run it/);
-  assert.match(r.output, /graphics memory/);
 });
 
 test("short of graphics memory with no stronger computer online: runs here as before", async () => {
@@ -115,7 +109,7 @@ test("HeavyJobs runs a job once, keeps its answer, and Stop aborts it", async ()
   const jobs = new HeavyJobs();
   const id = jobs.start("make_sound", async () => ({ output: "ok", audioIds: ["a"] }))!;
   await new Promise((r) => setImmediate(r));
-  assert.deepEqual(jobs.get(id), { state: "done", result: { output: "ok", audioIds: ["a"] } });
+  assert.deepEqual(jobs.get(id), { state: "done", tick: 0, result: { output: "ok", audioIds: ["a"] } });
   let aborted = false;
   const slow = jobs.start("generate_video", (signal) => new Promise((_, reject) => signal.addEventListener("abort", () => ((aborted = true), reject(new Error("Stopped."))))))!;
   assert.equal(jobs.cancel(slow), true);
@@ -123,4 +117,98 @@ test("HeavyJobs runs a job once, keeps its answer, and Stop aborts it", async ()
   assert.equal(aborted, true);
   assert.equal(jobs.get(slow)?.state, "error");
   assert.equal(jobs.get("nope"), undefined);
+});
+
+test("a tool that starts from a picture sends it along; the 3D model comes back into the chat folder, never over a file", async () => {
+  const ws = await mkdtemp(join(tmpdir(), "kesher-hr-"));
+  await writeFile(join(ws, "cup.png"), new Uint8Array([137, 80, 78, 71]));
+  await mkdir(join(ws, "3d"), { recursive: true });
+  await writeFile(join(ws, "3d", "cup.glb"), "mine");
+  const ran: string[] = [];
+  const lines: string[] = [];
+  const jobs: JobProgress[] = [];
+  let polls = 0;
+  const fake = (async (url: string, init?: RequestInit) => {
+    if (url.endsWith("/api/devices/heavy-run")) {
+      const body = JSON.parse(String(init?.body)) as { tool: string; input: Record<string, unknown>; file?: { name: string; data: string } };
+      assert.equal(body.tool, "make_3d");
+      assert.deepEqual(body.file, { name: "cup.png", data: Buffer.from([137, 80, 78, 71]).toString("base64") });
+      return Response.json({ id: "job-3" });
+    }
+    if (url.endsWith("/api/devices/heavy-run/job-3")) {
+      polls++;
+      if (polls === 1) return Response.json({ state: "running", tick: 2, progress: "sampling 3/30", job: { phase: "sampling", step: 3, steps: 30, preview: "javascript:alert(1)" } });
+      if (polls === 2) return Response.json({ state: "running", tick: 2, progress: "sampling 3/30" });
+      return Response.json({ state: "done", tick: 3, result: { output: "Made the 3D model.", files: ["3d/cup.glb", "../../evil.glb", "notes.txt"] } });
+    }
+    if (url.endsWith("/api/devices/heavy-run/job-3/files/0")) return new Response(new Uint8Array([103, 108, 84, 70]));
+    return new Response("no", { status: 404 });
+  }) as typeof fetch;
+  const tools = [tool("make_3d", ran)];
+  guardHeavyTools(tools, deps({ target: "peer", reason: "battery", heavy: true, id: "pc", name: "Desk-PC" }, { fetch: fake }));
+  const r = await tools[0]!.run({ image: "[Attached: cup.png]" }, { ...ctx(), workspace: ws, progress: (t) => lines.push(t), jobProgress: (p) => jobs.push(p) });
+  assert.deepEqual(ran, []);
+  assert.deepEqual(r.files, ["3d/cup-2.glb"]);
+  assert.equal(await readFile(join(ws, "3d", "cup.glb"), "utf8"), "mine");
+  assert.deepEqual([...(await readFile(join(ws, "3d", "cup-2.glb")))], [103, 108, 84, 70]);
+  // Progress is passed on once per new report, named after the other computer; an unsafe preview is dropped.
+  assert.deepEqual(lines, ["Sending to Desk-PC…", "Desk-PC: sampling 3/30"]);
+  assert.deepEqual(jobs, [{ phase: "sampling", step: 3, steps: 30 }]);
+});
+
+test("a starting picture that is missing or too large is not sent", async () => {
+  const ws = await mkdtemp(join(tmpdir(), "kesher-hr-"));
+  assert.equal(await readSendFile(ws, "nope.png"), undefined);
+  assert.equal(await readSendFile(ws, "../outside.png"), undefined);
+  assert.equal(await readSendFile(undefined, "a.png"), undefined);
+  await writeFile(join(ws, "big.png"), new Uint8Array(MAX_SEND_BYTES + 1));
+  assert.equal(await readSendFile(ws, "big.png"), "too-large");
+  const ran: string[] = [];
+  const tools = [tool("animate_picture", ran)];
+  guardHeavyTools(tools, deps({ target: "peer", reason: "battery", heavy: true, id: "pc", name: "Desk-PC" }, { fetch: (async () => assert.fail("nothing is sent")) as unknown as typeof fetch }));
+  const big = await tools[0]!.run({ image: "big.png", prompt: "x" }, { ...ctx(), workspace: ws });
+  assert.match(big.output, /Desk-PC can run it, but the file this job starts from cannot be sent/);
+  assert.match((await tools[0]!.run({ image: "nope.png" }, { ...ctx(), workspace: ws })).output, /^No picture at nope\.png/);
+  assert.deepEqual(ran, []);
+});
+
+test("parseSentFile accepts a plain name and base64 data, nothing else", () => {
+  assert.deepEqual(parseSentFile({ name: "../../a b.png", data: "AQID" }), { name: "a_b.png", data: Buffer.from([1, 2, 3]) });
+  for (const bad of [undefined, "x", { name: "a.png" }, { name: "a.png", data: "" }, { name: "a.png", data: "not base64!" }, { name: 1, data: "AQID" }]) assert.equal(parseSentFile(bad), undefined);
+});
+
+test("an Images request with a starting picture goes to the other computer marked as sent on, pictures copied back", async () => {
+  const fake = (async (url: string, init?: RequestInit) => {
+    if (url === "http://pc:7420/api/images") {
+      const h = init?.headers as Record<string, string>;
+      assert.equal(h[FORWARDED_HEADER], "1");
+      assert.equal(h.authorization, "Bearer tok");
+      assert.equal(JSON.parse(String(init?.body)).initImage, "data:image/png;base64,AQID");
+      return Response.json({ assets: [{ id: "p1" }, { id: "../x" }] });
+    }
+    if (url.endsWith("/api/assets/p1")) return new Response(new Uint8Array([1]), { headers: { "content-type": "image/png" } });
+    return new Response("no", { status: 404 });
+  }) as typeof fetch;
+  const peer = { name: "Desk-PC", url: "http://pc:7420/", token: "tok" };
+  const ids = await runImagesOnPeer({ saveAsset: async (_d, mime) => `saved-${mime}`, fetch: fake }, peer, { prompt: "p", initImage: "data:image/png;base64,AQID" }, new AbortController().signal);
+  assert.deepEqual(ids, ["saved-image/png"]);
+  await assert.rejects(runImagesOnPeer({ saveAsset: async () => "x", fetch: fake }, peer, { prompt: "p", initImage: "A".repeat(MAX_SEND_BYTES * 2) }, new AbortController().signal), /too large/);
+});
+
+test("HeavyJobs keeps progress and serves only the files a job made inside its folder", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "kesher-hr-"));
+  const jobs = new HeavyJobs();
+  let report: Parameters<Parameters<HeavyJobs["start"]>[1]>[1] | undefined;
+  let finish: (() => void) | undefined;
+  const id = jobs.start("make_3d", (_s, r) => ((report = r), new Promise((res) => (finish = () => res({ output: "ok", files: ["3d/m.glb", "../x.glb"] })))), folder)!;
+  await new Promise((r) => setImmediate(r));
+  report!.progress("loading");
+  report!.job({ phase: "sampling", step: 1, steps: 9 });
+  assert.deepEqual(jobs.get(id), { state: "running", tick: 2, progress: "loading", job: { phase: "sampling", step: 1, steps: 9 } });
+  assert.equal(jobs.file(id, 0), undefined);
+  finish!();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(jobs.file(id, 0), join(folder, "3d", "m.glb"));
+  assert.equal(jobs.file(id, 1), undefined);
+  assert.equal(jobs.file(id, -1), undefined);
 });

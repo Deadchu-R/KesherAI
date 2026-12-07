@@ -60,7 +60,7 @@ export function StateNote({ state, empty, error, retry }: { state: LoadState; em
  *
  * @param props - The chat `item`, `icon`, `title`, the load `state`, its `error`, `retry`, the `empty` words and the done `children`.
  */
-export function StatusCard({ item, icon, title, state, error, retry, empty, children }: { item: SurfaceItem; icon: string; title: string; state: LoadState; error: string; retry: () => void; empty: string; children?: ReactNode }) {
+export function StatusCard({ item, icon, title, state, error, retry, empty, children }: { item: SurfaceItem; icon: ReactNode; title: string; state: LoadState; error: string; retry: () => void; empty: string; children?: ReactNode }) {
   return (
     <div className={`card stack status-card status-${state}`} data-surface={item.surface}>
       <div className="row status-card-head">
@@ -78,7 +78,7 @@ export function StatusCard({ item, icon, title, state, error, retry, empty, chil
  *
  * @param props - `icon`, `title`, `full` / `onFull` and the body.
  */
-export function StatusPanel({ icon, title, full, onFull, className, children }: { icon: string; title: string; full: boolean; onFull: () => void; className: string; children: ReactNode }) {
+export function StatusPanel({ icon, title, full, onFull, className, children }: { icon: ReactNode; title: string; full: boolean; onFull: () => void; className: string; children: ReactNode }) {
   return (
     <div className={`fl-sf status-panel ${className}`}>
       <div className="artifact-bar">

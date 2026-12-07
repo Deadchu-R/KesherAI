@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { randomInt } from "node:crypto";
 import { ChatRequestSchema, ImageRequestSchema, features } from "@kesher/shared";
 import type { KesherServices } from "../services.js";
-import { heavyRefusal, mayRunHere, runOnPeer } from "../heavy-route.js";
+import { FORWARDED_HEADER, heavyRefusal, mayRunHere, runImagesOnPeer } from "../heavy-route.js";
 import { startSSE } from "../sse.js";
 
 /**
@@ -74,28 +74,33 @@ export async function generateRoutes(app: FastifyInstance, s: KesherServices): P
     app.post("/api/images", { bodyLimit: 60 * 1024 * 1024 }, async (req, reply) => {
       const parsed = ImageRequestSchema.safeParse(req.body);
       if (!parsed.success) return reply.code(400).send({ error: parsed.error.message });
-      const { modelId, seed, initImage, mask, ...rest } = parsed.data;
+      const { modelId: asked, seed, initImage, mask, ...rest } = parsed.data;
+      // A request another computer sent on (heavy-route.ts) runs here or is refused, never sent on again; when its
+      // model is not on this computer, this computer's own picture model draws it.
+      const forwarded = req.headers[FORWARDED_HEADER] === "1";
+      const known = (id: string) => { try { s.registry.resolve(id); return true; } catch { return false; } };
+      const modelId = forwarded && !known(asked) && s.config.activeModels.image ? s.config.activeModels.image : asked;
       const png = (b64?: string) => (b64 ? new Uint8Array(Buffer.from(b64.replace(/^data:[^,]+,/, ""), "base64")) : undefined);
       try {
         const { provider, providerModelId } = s.registry.resolve(modelId);
         if (!provider.generateImage) return reply.code(400).send({ error: `${modelId} is not an image model` });
         // The laptop guard (CH-15, heavy-route.ts): a local picture model never runs on a laptop on battery or a
-        // computer short of graphics memory; a plain prompt goes to the computer that can carry it, the rest is refused.
+        // computer short of graphics memory; the request (its starting picture and mask too) goes to the computer that
+        // can carry it, or is refused.
         if (provider.location === "local") {
           const t = await s.devices.target({ kind: "image" });
-          const peer = t.target === "peer" && t.id ? s.devices.peer(t.id) : undefined;
-          if (peer && !initImage) {
+          const peer = !forwarded && t.target === "peer" && t.id ? s.devices.peer(t.id) : undefined;
+          if (peer) {
             const ac = new AbortController();
             reply.raw.on("close", () => !reply.raw.writableFinished && ac.abort());
-            const route = { target: async () => t, peer: () => peer, saveAsset: async (data: Uint8Array, mime: string, from: string) => (await s.assets.save(data, mime, { sourceModelId: `device:${from}` })).id };
-            const r = await runOnPeer(route, peer, "generate_image", { prompt: rest.prompt, ...(rest.negativePrompt ? { negative_prompt: rest.negativePrompt } : {}), width: rest.width, height: rest.height }, ac.signal);
-            const assets = (await Promise.all((r.assetIds ?? []).map(async (id) => (await s.assets.get(id))?.asset))).filter((a) => !!a);
+            const save = async (data: Uint8Array, mime: string, from: string) => (await s.assets.save(data, mime, { sourceModelId: `device:${from}` })).id;
+            const ids = await runImagesOnPeer({ saveAsset: save }, peer, { ...parsed.data }, ac.signal);
+            const assets = (await Promise.all(ids.map(async (id) => (await s.assets.get(id))?.asset))).filter((a) => !!a);
             return { assets, device: peer.name };
           }
           if (!mayRunHere(t)) {
             const he = String(req.headers["accept-language"] ?? "").startsWith("he");
-            const why = peer ? { ...t, target: "peer" as const } : { ...t, target: "none" as const };
-            return reply.code(409).send({ error: heavyRefusal(why, "image", he ? "he" : "en"), code: "device-guard" });
+            return reply.code(409).send({ error: heavyRefusal({ ...t, target: "none" }, "image", he ? "he" : "en"), code: "device-guard" });
           }
         }
         // Image models read English: a Hebrew (or other non-Latin) prompt is translated by the active chat model.

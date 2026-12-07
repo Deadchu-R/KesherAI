@@ -3,7 +3,11 @@ import type { KesherServices } from "../services.js";
 import { isLocalRequest } from "../auth.js";
 import { cleanAwayNote, type AwayNote } from "@kesher/shared";
 import { JOB_KINDS, type JobKind } from "../device-profile.js";
-import { HEAVY_TOOLS, HeavyJobs, forwardInput, mayRunHere, whyNotHere } from "../heavy-route.js";
+import { createReadStream } from "node:fs";
+import { mkdtemp, rm, stat, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { HEAVY_TOOLS, HeavyJobs, MAX_SEND_B64, MAX_SEND_BYTES, forwardInput, mayRunHere, parseSentFile, whyNotHere } from "../heavy-route.js";
 
 /** What is running on this computer now: downloads, inbox tasks, self-work (counts only). */
 async function awayNote(s: KesherServices): Promise<AwayNote> {
@@ -48,27 +52,52 @@ export async function deviceRoutes(app: FastifyInstance, s: KesherServices): Pro
   });
 
   /**
-   * Heavy jobs another of the user's computers sends here (CH-15 laptop guard, heavy-route.ts): `POST` with
-   * `{ tool, input }` starts one of the text-only heavy tools (pictures, video, music, sounds) and answers `{ id }`;
-   * `GET …/:id` answers `{ state, result?, error? }` until it ends; `DELETE …/:id` stops it. Refused (409) when this
-   * computer cannot carry it now either, so a job never bounces between two computers. A download is never started
-   * from here (the input's `download` is dropped): the answer says what is missing instead.
+   * Heavy jobs another of the user's computers sends here (CH-15 laptop guard, heavy-route.ts), behind the same token
+   * as every other route: `POST` with `{ tool, input, file? }` starts one of the heavy tools and answers `{ id }`; a tool
+   * that starts from a picture (`animate_picture`, `make_3d`) must bring it as `file` (`{ name, data }` in base64, at
+   * most 25 MB), and runs in its own temporary folder. `GET …/:id` answers `{ state, tick, progress?, job?, result?,
+   * error? }` until it ends (the sender shows the progress in its chat); `GET …/:id/files/:n` sends the `n`th file the
+   * job made in its folder (a 3D model); `DELETE …/:id` stops it. Refused (409) when this computer cannot carry it now
+   * either, so a job never bounces between two computers. A download is never started from here (the input's
+   * `download` is dropped): the answer says what is missing instead.
    */
   const heavyJobs = new HeavyJobs();
-  app.post<{ Body: { tool?: unknown; input?: unknown } }>("/api/devices/heavy-run", async (req, reply) => {
+  app.post<{ Body: { tool?: unknown; input?: unknown; file?: unknown } }>("/api/devices/heavy-run", { bodyLimit: MAX_SEND_B64 + 1024 * 1024 }, async (req, reply) => {
     const name = String(req.body?.tool ?? "");
     const spec = Object.hasOwn(HEAVY_TOOLS, name) ? HEAVY_TOOLS[name] : undefined;
     if (!spec?.forward) return reply.code(400).send({ error: "This job cannot be sent to another computer." });
+    const sent = spec.file ? parseSentFile(req.body?.file) : undefined;
+    if (spec.file && !sent) return reply.code(400).send({ error: `This job needs the picture it starts from (a name and its data, at most ${MAX_SEND_BYTES / 1048576} MB).` });
     const t = await s.devices.target({ kind: spec.kind });
     if (t.target === "peer" || !mayRunHere(t)) return reply.code(409).send({ error: `${t.me} cannot take it now: ${whyNotHere(t, "en")}.`, code: "device-guard" });
     const tool = s.conversations.mediaTools().tools.find((x) => x.spec.name === name);
     if (!tool) return reply.code(404).send({ error: `${t.me} is not set up for this (its model or part is missing or off).` });
+    if (heavyJobs.busy()) return reply.code(429).send({ error: `${t.me} is busy with other jobs; try again in a few minutes.` });
     const raw = req.body?.input;
-    const input = forwardInput(raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {});
-    const id = heavyJobs.start(name, (signal) => tool.run(input, { signal, recordChange: () => undefined }));
+    const input: Record<string, unknown> = forwardInput(raw && typeof raw === "object" && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {});
+    let folder: string | undefined;
+    if (spec.file && sent) {
+      folder = await mkdtemp(join(tmpdir(), "kesher-heavy-"));
+      await writeFile(join(folder, sent.name), sent.data);
+      input[spec.file] = sent.name;
+    }
+    const id = heavyJobs.start(name, (signal, report) => tool.run(input, {
+      signal,
+      recordChange: () => undefined,
+      ...(folder ? { workspace: folder } : {}),
+      progress: report.progress,
+      jobProgress: report.job,
+    }), folder);
+    if (!id && folder) await rm(folder, { recursive: true, force: true }).catch(() => undefined);
     return id ? { id } : reply.code(429).send({ error: `${t.me} is busy with other jobs; try again in a few minutes.` });
   });
   app.get<{ Params: { id: string } }>("/api/devices/heavy-run/:id", async (req, reply) => heavyJobs.get(req.params.id) ?? reply.code(404).send({ error: "No such job." }));
+  app.get<{ Params: { id: string; n: string } }>("/api/devices/heavy-run/:id/files/:n", async (req, reply) => {
+    const path = heavyJobs.file(req.params.id, Number(req.params.n));
+    const st = path ? await stat(path).catch(() => undefined) : undefined;
+    if (!path || !st?.isFile()) return reply.code(404).send({ error: "No such file." });
+    return reply.header("content-length", st.size).type("application/octet-stream").send(createReadStream(path));
+  });
   app.delete<{ Params: { id: string } }>("/api/devices/heavy-run/:id", async (req) => ({ ok: heavyJobs.cancel(req.params.id) }));
 
   /** For the phone app (it holds this computer's token): the user's other computers, to add them. */

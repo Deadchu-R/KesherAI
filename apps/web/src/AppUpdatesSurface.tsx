@@ -64,7 +64,7 @@ export function AppUpdatesCard({ item }: SurfaceCardProps) {
   const wait = data ? waitLine(data) : "";
   const state = loadState(data, error, !!data && !wait && !back);
   return (
-    <StatusCard item={item} icon="⬆️" title={L("עדכונים", "Updates")} state={state} error={error} retry={reload} empty={emptyWords(data)}>
+    <StatusCard item={item} icon={<LineIcon name="upload" size={16} />} title={L("עדכונים", "Updates")} state={state} error={error} retry={reload} empty={emptyWords(data)}>
       {data && (
         <div className="stack small status-lines">
           <bdi className="mono">{versionText(data)}</bdi>
@@ -111,7 +111,7 @@ export function AppUpdatesPanel({ full, onFull }: SurfacePanelProps) {
     void api("/api/updates/when-free", { method: "POST", body: { on } }).then(reload, (e: Error) => toast(e.message)).finally(() => setBusy(false));
   };
   return (
-    <StatusPanel icon="⬆️" title={L("עדכונים", "Updates")} full={full} onFull={onFull} className="app-updates-panel">
+    <StatusPanel icon={<LineIcon name="upload" size={16} />} title={L("עדכונים", "Updates")} full={full} onFull={onFull} className="app-updates-panel">
       {state !== "done" || !data ? <StateNote state={state} empty="" error={error} retry={reload} /> : (
         <>
           <p className="mono">{versionText(data)}</p>
