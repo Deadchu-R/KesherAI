@@ -55,6 +55,8 @@ async function setup() {
 }
 
 const flush = () => new Promise((r) => setTimeout(r, 30));
+/** A log file's text, or "" while it is not on the disk yet (the stream opens it on its own time). */
+const readOrEmpty = (file: string): Promise<string> => readFile(file, "utf8").catch(() => "");
 
 /** Polls until `cond` holds (up to ~10 s): a fixed sleep is too short on a slow Windows runner, where file writes lag. */
 async function until(cond: () => boolean): Promise<void> {
@@ -76,8 +78,8 @@ test("start returns at once; output tail and grep; the output is a file", async 
   const c = await bg.run("c1", "npm run build", "/p");
   assert.equal(c.state, "running");
   s.procs[0]!.stdout.write("compiling\nwarning: a\nERROR boom\n");
-  await flush();
-  assert.match(await readFile(c.file, "utf8"), /ERROR boom/);
+  // The log stream reaches the disk on its own time (slow on the Windows runner): wait for it, not a fixed 30 ms.
+  await waitFor(async () => /ERROR boom/.test(await readOrEmpty(c.file)));
   const tools = bg.tools("c1");
   const out = tools.find((t) => t.spec.name === "command_output")!;
   const r = await out.run({ id: c.id, grep: "error" }, { signal: new AbortController().signal, recordChange: () => undefined });
@@ -211,8 +213,9 @@ test("adopt: a foreground process moves in with its output so far, keeps writing
   const note = d.adopt(f as unknown as ChildProcess, "before\n");
   assert.match(note ?? "", /moved to the background as [0-9a-f]{8}/);
   f.stdout.write("after\n");
-  await flush();
   const c = bg.list("c1")[0]!;
+  // Wait for the write to land (CI 0.6.587 on Windows read only "before" after a fixed 30 ms).
+  await waitFor(async () => (await readOrEmpty(c.file)).includes("after"));
   assert.equal(await readFile(c.file, "utf8"), "before\nafter\n");
   assert.equal(s.procs.length, 0, "nothing was started again");
   f.exit(0);
