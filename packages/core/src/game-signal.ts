@@ -141,3 +141,26 @@ export function libraryGame(path: string | undefined): string | undefined {
   const file = path.replace(/^.*[\\/]/, "").replace(/\.exe$/i, "");
   return file && !NOT_A_GAME.test(file) ? file : undefined;
 }
+
+/**
+ * Waits until no game runs, for heavy background work on the processor (design pictures, their thumbnails, the disk
+ * scan): it starts only after the game has been closed for the release time (Settings › Computer), because the signal
+ * stays on until then. Work the user asked for now does not wait.
+ *
+ * @param signal - The shared signal, or a getter for it (it is made after some of its readers); none: no wait.
+ * @param abort - Stops the wait early (it then resolves too, so the caller can check and give up).
+ * @returns Resolves at once when no game runs.
+ */
+export function waitForNoGame(signal: GameSignal | undefined | (() => GameSignal | undefined), abort?: AbortSignal): Promise<void> {
+  const s = typeof signal === "function" ? signal() : signal;
+  if (!s?.active() || abort?.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      off();
+      abort?.removeEventListener("abort", done);
+      resolve();
+    };
+    const off = s.onChange((st) => void (st.active || done()));
+    abort?.addEventListener("abort", done, { once: true });
+  });
+}

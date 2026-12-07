@@ -148,6 +148,7 @@ import { loadImportedSource } from "./disk-import-rules.js";
 import { diskGrowth } from "./disk-snapshots.js";
 import { diskEnv } from "./disk-rules.js";
 import { DesignProposals, designShooter } from "./design-proposals.js";
+import { waitForNoGame } from "./game-signal.js";
 import { boardsReader, buildDesignQueue, chatDesignSubmission } from "./design-queue.js";
 import { findDesignRepo } from "./design-render.js";
 import { engineAsk, type AskJson } from "./tool-router.js";
@@ -1041,6 +1042,8 @@ export async function createKesherServer(options: KesherServerOptions = {}): Pro
     drive: google,
     addTask: (t) => taskInbox.add(t),
     notify: (title, body) => void notifier.send({ title, body, path: "#/research/designs", tags: ["art"] }).catch(() => undefined),
+    // The pictures wait while a game runs (the signal is made later, in startEngines, so it is read each time).
+    whenNoGame: () => waitForNoGame(() => services.gameSignal),
   });
   // The design-task duplicate guard: a screen whose proposal waits for review gets no new design task (design-auto.ts).
   // Designs left "waiting" (a restart) or "no-browser" (before a browser was found) render again, a minute after start.

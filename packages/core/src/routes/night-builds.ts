@@ -40,7 +40,8 @@ export async function nightBuildRoutes(app: FastifyInstance, s: KesherServices):
         updating: s.updater.status().running,
         study: s.studyBusy?.() ?? 0,
         editorOpen: open,
-        guardHold: g.cooling || g.paused || !!g.systemHold,
+        // A game (game-signal.ts) holds the build like the guard does.
+        guardHold: g.cooling || g.paused || !!g.systemHold || !!s.gameSignal?.active(),
         playing: !!g.standby,
       };
     },

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { GameBlockedError, GameSignal, gameBlockedMessage, isGameBlocked, libraryGame, releaseMinutes, RELEASE_MINUTES_DEFAULT } from "./game-signal.js";
+import { GameBlockedError, GameSignal, gameBlockedMessage, isGameBlocked, libraryGame, releaseMinutes, RELEASE_MINUTES_DEFAULT, waitForNoGame } from "./game-signal.js";
 
 test("release minutes: default 3, whole minutes from 1 to 30", () => {
   assert.equal(RELEASE_MINUTES_DEFAULT, 3);
@@ -39,4 +39,24 @@ test("library folders: Rockstar, Steam, Epic, GOG and the rest count; their laun
   assert.equal(libraryGame("D:\\GOG Games\\Witcher 3\\bin\\x64\\witcher3.exe"), "witcher3");
   assert.equal(libraryGame("C:\\Windows\\notepad.exe"), undefined);
   assert.equal(libraryGame(undefined), undefined);
+});
+
+test("waitForNoGame: at once without a game or a signal; during a game only once it is off; an abort ends the wait", async () => {
+  await waitForNoGame(undefined);
+  const s = new GameSignal();
+  await waitForNoGame(() => s);
+  s.set(true, ["GTA5"], true);
+  let done = false;
+  const w = waitForNoGame(s).then(() => (done = true));
+  s.set(true, ["GTA5"], false); // the blocking switch changes, the game still runs (or closed less than the release time ago)
+  await new Promise((r) => setImmediate(r));
+  assert.equal(done, false);
+  s.set(false, [], false);
+  await w;
+  assert.equal(done, true);
+  s.set(true, ["GTA5"], true);
+  const ac = new AbortController();
+  const a = waitForNoGame(s, ac.signal);
+  ac.abort();
+  await a;
 });

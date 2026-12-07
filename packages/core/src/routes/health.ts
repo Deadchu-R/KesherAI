@@ -16,6 +16,7 @@ import { DISK_ALERT_PATH, growingFast, scanRoots, shouldWarnLowDisk, wholeDriveR
 import { freeDrop, pushFree, readSystemDisk, type FreePoint, type SystemDisk } from "../disk-system.js";
 import { isRecord, readJsonOr, writeJsonAtomic } from "../safe-json.js";
 import { fixActions, liveUse, parseGpuApps, processParent, runFixes, type FixContext } from "../pc-fix.js";
+import { waitForNoGame } from "../game-signal.js";
 
 /** What runs on the PC now, for the health screen (the phone shows it): counts, and the running tasks' titles. */
 export interface RunningNow {
@@ -136,8 +137,10 @@ export async function healthRoutes(app: FastifyInstance, s: KesherServices): Pro
   setTimeout(() => void sampleFree(), 5_000).unref();
   setInterval(() => void sampleFree(), 10 * 60_000).unref();
   // Every 6 hours (first one 15 minutes after start), so "growing fast" has two scans to compare.
-  setTimeout(() => void scanDisk(), 15 * 60_000).unref();
-  setInterval(() => void scanDisk(), 6 * 3_600_000).unref();
+  // The timed scans wait while a game runs (game-signal.ts); a scan the user asks for does not.
+  const timedScan = () => void waitForNoGame(() => s.gameSignal).then(scanDisk);
+  setTimeout(timedScan, 15 * 60_000).unref();
+  setInterval(timedScan, 6 * 3_600_000).unref();
 
   // The system drive almost full (under 30 GB): the phone is told, at most every 12 hours, every 15 minutes checked
   // (drive C went from fine to 0 bytes in a few days, 2026-12).

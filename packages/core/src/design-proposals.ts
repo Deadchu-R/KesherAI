@@ -157,6 +157,8 @@ export interface DesignProposalDeps {
   drive?: DriveTarget;
   /** How the canvas thumbnails get `sharp` (tests pass a fake; design-thumbs.ts). */
   sharpThumb?: SharpThumbLoader;
+  /** Resolves when no game runs (game-signal.ts `waitForNoGame`): renders and thumbnails wait during a game. */
+  whenNoGame?: () => Promise<void>;
 }
 
 /** A PNG's width and height (its IHDR). */
@@ -271,6 +273,8 @@ export class DesignProposals {
         await this.patchRender(id, { render: "no-browser" });
         return;
       }
+      // A browser and image encoding hold the processor: the whole queue waits while a game runs (and a few minutes after).
+      await this.deps.whenNoGame?.();
       try {
         const sizes: NonNullable<DesignProposal["sizes"]> = {};
         for (const vp of ["desktop", "phone"] as const) {
