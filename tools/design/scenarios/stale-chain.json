@@ -1,0 +1,575 @@
+{
+  "group": "הגדרות · Settings",
+  "now": "2026-12-07T10:00:00Z",
+  "mocks": [
+    {
+      "url": "**/api/task-inbox/settings",
+      "method": "PUT",
+      "json": {
+        "settings": {
+          "enabled": true,
+          "paused": false,
+          "repo": "D:/Projects/KesherAI",
+          "branch": "kesher-inbox",
+          "fetchMinutes": 5,
+          "dailyCap": 10,
+          "maxMinutes": 120,
+          "model": "",
+          "allowedPaths": [
+            "apps/**",
+            "packages/**"
+          ],
+          "forbiddenPaths": [],
+          "commands": [
+            "pnpm -s typecheck",
+            "pnpm -s lint"
+          ],
+          "notWhileGame": true,
+          "notWhileEditor": false,
+          "gpuBusyPercent": 0,
+          "askBeforeNext": {
+            "antigravity": true,
+            "local": false
+          },
+          "opencode": {
+            "enabled": true,
+            "small": "opencode-go/mimo-v2.6-flash",
+            "strong": "opencode-go/mimo-v2.6-pro",
+            "dailyCap": 15
+          },
+          "claude": {
+            "enabled": true,
+            "askRun": true,
+            "dailyCap": 5,
+            "fiveHourMax": 80,
+            "weekMax": 85,
+            "model": ""
+          },
+          "loop": true,
+          "moveStaleHours": 12,
+          "staleChain": [
+            "opencode",
+            "ghostcli",
+            "auto",
+            "claude"
+          ]
+        },
+        "today": {
+          "date": "2026-12-07",
+          "used": 3
+        },
+        "busy": {
+          "free": true,
+          "reasons": []
+        },
+        "runHere": true,
+        "project": "KesherAI",
+        "lastFetch": {
+          "$agoMs": "2m"
+        },
+        "models": [],
+        "opencode": {
+          "ready": true,
+          "used": 3,
+          "models": [
+            "opencode-go/mimo-v2.6-flash",
+            "opencode-go/mimo-v2.6-pro"
+          ]
+        },
+        "loop": {
+          "state": "running"
+        },
+        "tasks": []
+      }
+    },
+    {
+      "url": "**/api/task-inbox?*",
+      "method": "GET",
+      "json": {
+        "settings": {
+          "enabled": true,
+          "paused": false,
+          "repo": "D:/Projects/KesherAI",
+          "branch": "kesher-inbox",
+          "fetchMinutes": 5,
+          "dailyCap": 10,
+          "maxMinutes": 120,
+          "model": "",
+          "allowedPaths": [
+            "apps/**",
+            "packages/**"
+          ],
+          "forbiddenPaths": [],
+          "commands": [
+            "pnpm -s typecheck",
+            "pnpm -s lint"
+          ],
+          "notWhileGame": true,
+          "notWhileEditor": false,
+          "gpuBusyPercent": 0,
+          "askBeforeNext": {
+            "antigravity": true,
+            "local": false
+          },
+          "opencode": {
+            "enabled": true,
+            "small": "opencode-go/mimo-v2.6-flash",
+            "strong": "opencode-go/mimo-v2.6-pro",
+            "dailyCap": 15
+          },
+          "claude": {
+            "enabled": true,
+            "askRun": true,
+            "dailyCap": 5,
+            "fiveHourMax": 80,
+            "weekMax": 85,
+            "model": ""
+          },
+          "loop": true,
+          "moveStaleHours": 12,
+          "staleChain": [
+            "opencode",
+            "ghostcli",
+            "auto",
+            "claude"
+          ]
+        },
+        "today": {
+          "date": "2026-12-07",
+          "used": 3
+        },
+        "busy": {
+          "free": true,
+          "reasons": []
+        },
+        "runHere": true,
+        "project": "KesherAI",
+        "lastFetch": {
+          "$agoMs": "2m"
+        },
+        "models": [],
+        "opencode": {
+          "ready": true,
+          "used": 3,
+          "models": [
+            "opencode-go/mimo-v2.6-flash",
+            "opencode-go/mimo-v2.6-pro"
+          ]
+        },
+        "loop": {
+          "state": "running"
+        },
+        "tasks": []
+      }
+    },
+    {
+      "url": "**/api/conversations/c302",
+      "method": "GET",
+      "json": {
+        "id": "c302",
+        "projectId": null,
+        "title": "משימות שמחכות ל-Run",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": {
+          "$ago": "20m"
+        },
+        "updatedAt": {
+          "$ago": "2m"
+        },
+        "messageCount": 4,
+        "session": {
+          "id": "c302",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "user",
+            "text": "מה קורה למשימה שמחכה ל-Run יותר מדי זמן?"
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_call",
+            "callId": "c302t",
+            "name": "stale_move_status",
+            "input": {}
+          },
+          {
+            "seq": 3,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_result",
+            "callId": "c302t",
+            "name": "stale_move_status",
+            "ok": true,
+            "output": "Move tasks waiting for Run: after 12 h. Backup chain: OpenCode Go → GhostCLI → another available agent → Claude (lead channel).",
+            "surface": {
+              "kind": "stale-move",
+              "data": {
+                "at": {
+                  "$agoMs": "3m"
+                }
+              }
+            }
+          },
+          {
+            "seq": 4,
+            "at": {
+              "$ago": "2m"
+            },
+            "type": "assistant",
+            "turn": 1,
+            "text": "אחרי 12 שעות בלי Run המשימה עוברת ל-OpenCode Go, ואם הוא לא יכול לקחת אותה ל-GhostCLI, ואז לסוכן זמין אחר, ובסוף ל-Claude. את הסדר אפשר לשנות בכרטיס בלי לכתוב לי."
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c302/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    },
+    {
+      "url": "**/api/conversations/c303",
+      "method": "GET",
+      "json": {
+        "id": "c303",
+        "projectId": null,
+        "title": "Tasks waiting for Run",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": {
+          "$ago": "20m"
+        },
+        "updatedAt": {
+          "$ago": "2m"
+        },
+        "messageCount": 4,
+        "session": {
+          "id": "c303",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "user",
+            "text": "What happens to a task that waits for Run too long?"
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_call",
+            "callId": "c303t",
+            "name": "stale_move_status",
+            "input": {}
+          },
+          {
+            "seq": 3,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_result",
+            "callId": "c303t",
+            "name": "stale_move_status",
+            "ok": true,
+            "output": "Move tasks waiting for Run: after 12 h. Backup chain: OpenCode Go → GhostCLI → another available agent → Claude (lead channel).",
+            "surface": {
+              "kind": "stale-move",
+              "data": {
+                "at": {
+                  "$agoMs": "3m"
+                }
+              }
+            }
+          },
+          {
+            "seq": 4,
+            "at": {
+              "$ago": "2m"
+            },
+            "type": "assistant",
+            "turn": 1,
+            "text": "After 12 hours without Run the task goes to OpenCode Go, then GhostCLI, then another available agent, and last to Claude. You can reorder it in the card."
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c303/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    }
+  ],
+  "boards": [
+    {
+      "id": "SettingsStaleChain",
+      "title": "הגדרות › תיבת משימות: שרשרת הגיבוי למשימה שמחכה ל-Run יותר מ-12 שעות — OpenCode Go, GhostCLI, סוכן זמין אחר, Claude, עם ▲▼ ושורת ההיסטוריה",
+      "titleEn": "Settings › Task inbox: the backup chain for a task waiting for Run over 12 h — OpenCode Go, GhostCLI, another agent, Claude, with ▲▼ and the history line",
+      "route": "#/settings/inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1200
+      },
+      "steps": [
+        {
+          "wait": ".stale-chain"
+        },
+        {
+          "top": ".tinbox-stale-set"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "SettingsStaleChainOff",
+      "title": "הגדרות › תיבת משימות: 0 שעות = כבוי — השרשרת אפורה (▲▼ לא פעילים) ו\"כבוי: משימות מחכות ל-Run בלי הגבלה\"",
+      "titleEn": "Settings › Task inbox: 0 hours = off — the chain greyed out (▲▼ disabled) and \"Off: tasks wait for Run with no limit\"",
+      "route": "#/settings/inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1200
+      },
+      "mocks": [
+        {
+          "url": "**/api/task-inbox?*",
+          "method": "GET",
+          "json": {
+            "settings": {
+              "enabled": true,
+              "paused": false,
+              "repo": "D:/Projects/KesherAI",
+              "branch": "kesher-inbox",
+              "fetchMinutes": 5,
+              "dailyCap": 10,
+              "maxMinutes": 120,
+              "model": "",
+              "allowedPaths": [
+                "apps/**",
+                "packages/**"
+              ],
+              "forbiddenPaths": [],
+              "commands": [
+                "pnpm -s typecheck",
+                "pnpm -s lint"
+              ],
+              "notWhileGame": true,
+              "notWhileEditor": false,
+              "gpuBusyPercent": 0,
+              "askBeforeNext": {
+                "antigravity": true,
+                "local": false
+              },
+              "opencode": {
+                "enabled": true,
+                "small": "opencode-go/mimo-v2.6-flash",
+                "strong": "opencode-go/mimo-v2.6-pro",
+                "dailyCap": 15
+              },
+              "claude": {
+                "enabled": true,
+                "askRun": true,
+                "dailyCap": 5,
+                "fiveHourMax": 80,
+                "weekMax": 85,
+                "model": ""
+              },
+              "loop": true,
+              "moveStaleHours": 0,
+              "staleChain": [
+                "opencode",
+                "ghostcli",
+                "auto",
+                "claude"
+              ]
+            },
+            "today": {
+              "date": "2026-12-07",
+              "used": 3
+            },
+            "busy": {
+              "free": true,
+              "reasons": []
+            },
+            "runHere": true,
+            "project": "KesherAI",
+            "lastFetch": {
+              "$agoMs": "2m"
+            },
+            "models": [],
+            "opencode": {
+              "ready": true,
+              "used": 3,
+              "models": [
+                "opencode-go/mimo-v2.6-flash",
+                "opencode-go/mimo-v2.6-pro"
+              ]
+            },
+            "loop": {
+              "state": "running"
+            },
+            "tasks": []
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".stale-chain"
+        },
+        {
+          "top": ".tinbox-stale-set"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "SettingsStaleChainEn",
+      "title": "הגדרות › תיבת משימות באנגלית: שרשרת הגיבוי עם ▲▼ ושורת ההיסטוריה",
+      "titleEn": "Settings › Task inbox in English: the backup chain with ▲▼ and the history line",
+      "route": "#/settings/inbox",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 900,
+        "phone": 1200
+      },
+      "steps": [
+        {
+          "wait": ".stale-chain"
+        },
+        {
+          "top": ".tinbox-stale-set"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatStaleMoveCard",
+      "title": "משימות שמחכות יותר מדי בצ'אט: הכרטיס אחרי stale_move_status — אחרי כמה שעות, השרשרת בשורה אחת ושורת ההיסטוריה",
+      "titleEn": "Tasks waiting too long in a chat: the card after stale_move_status — after how many hours, the chain in one line and the history line",
+      "route": "#/c/c302",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 760,
+        "phone": 900
+      },
+      "steps": [
+        {
+          "wait": ".status-card .status-lines"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatStaleMovePanel",
+      "title": "משימות שמחכות יותר מדי בצ'אט: הפאנל (בטלפון מסך מלא) — שדה השעות, השרשרת עם ▲▼ ותצוגה חיה של שורת ההיסטוריה",
+      "titleEn": "Tasks waiting too long in a chat: the panel (full screen on the phone) — the hours field, the chain with ▲▼ and a live preview of the history line",
+      "route": "#/c/c302",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1000
+      },
+      "steps": [
+        {
+          "wait": ".status-card .item-card-open"
+        },
+        {
+          "click": ".status-card .item-card-open"
+        },
+        {
+          "wait": ".stale-move-panel .stale-chain"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    },
+    {
+      "id": "ChatStaleMovePanelEn",
+      "title": "משימות שמחכות יותר מדי בצ'אט באנגלית: הפאנל עם השעות, השרשרת ושורת ההיסטוריה",
+      "titleEn": "Tasks waiting too long in a chat, in English: the panel with the hours, the chain and the history line",
+      "route": "#/c/c303",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 900,
+        "phone": 1000
+      },
+      "steps": [
+        {
+          "wait": ".status-card .item-card-open"
+        },
+        {
+          "click": ".status-card .item-card-open"
+        },
+        {
+          "wait": ".stale-move-panel .stale-chain"
+        },
+        {
+          "waitMs": 400
+        }
+      ]
+    }
+  ]
+}

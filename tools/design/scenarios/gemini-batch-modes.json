@@ -1,0 +1,1514 @@
+{
+  "group": "משימות · Tasks",
+  "now": "2026-12-07T10:00:00Z",
+  "mocks": [
+    {
+      "url": "**/api/gemini-batch",
+      "method": "GET",
+      "json": {
+        "rows": [
+          {
+            "key": "design:r-20261207-31",
+            "kind": "design",
+            "id": "r-20261207-31",
+            "title": "הגדרות › מראה: הפס הירוק",
+            "category": "0",
+            "state": "waiting",
+            "chars": 2300
+          },
+          {
+            "key": "design:r-20261207-32",
+            "kind": "design",
+            "id": "r-20261207-32",
+            "title": "שרשרת הגיבוי למשימות שמחכות",
+            "category": "0",
+            "state": "waiting",
+            "chars": 2450
+          },
+          {
+            "key": "design:r-20261207-33",
+            "kind": "design",
+            "id": "r-20261207-33",
+            "title": "כרטיס עיצוב שהגיע כמה פעמים",
+            "category": "0",
+            "state": "waiting",
+            "chars": 2600
+          },
+          {
+            "key": "design:r-20261207-34",
+            "kind": "design",
+            "id": "r-20261207-34",
+            "title": "תפריט המודלים: מודלים בזיכרון",
+            "category": "0a",
+            "state": "waiting",
+            "chars": 2150
+          },
+          {
+            "key": "design:r-20261207-35",
+            "kind": "design",
+            "id": "r-20261207-35",
+            "title": "עדכון בחלקים בדף העדכונים",
+            "category": "2",
+            "state": "waiting",
+            "chars": 2700
+          },
+          {
+            "key": "design:r-20261206-29",
+            "kind": "design",
+            "id": "r-20261206-29",
+            "title": "בריאות המחשב: הזיכרון של KesherAI",
+            "category": "0a",
+            "state": "sent",
+            "chars": 2200,
+            "sentAt": {
+              "$ago": "50m"
+            },
+            "claim": "claimed"
+          },
+          {
+            "key": "research:57",
+            "kind": "research",
+            "id": "57",
+            "title": "עדכון אפליקציה בחלקים בלי הפסקה",
+            "category": "2",
+            "state": "waiting",
+            "chars": 1700
+          },
+          {
+            "key": "research:58",
+            "kind": "research",
+            "id": "58",
+            "title": "מפת מאגר עם Tree-sitter",
+            "category": "2",
+            "state": "waiting",
+            "chars": 1600
+          },
+          {
+            "key": "research:59",
+            "kind": "research",
+            "id": "59",
+            "title": "חיפוש טיסות לכל מקום",
+            "category": "8",
+            "state": "waiting",
+            "chars": 1500
+          },
+          {
+            "key": "research:60",
+            "kind": "research",
+            "id": "60",
+            "title": "סיכום התראות בטלפון עם Gemini Nano",
+            "category": "10",
+            "state": "waiting",
+            "chars": 1650
+          },
+          {
+            "key": "research:55",
+            "kind": "research",
+            "id": "55",
+            "title": "השוואת מתחרים לעורך תמונות",
+            "category": "8",
+            "state": "sent",
+            "chars": 1800,
+            "sentAt": {
+              "$ago": "2h"
+            },
+            "claim": "unconfirmed"
+          },
+          {
+            "key": "deep:61",
+            "kind": "deep",
+            "id": "61",
+            "title": "שוק כלי הקוד המקומיים 2026",
+            "category": "8",
+            "state": "waiting",
+            "chars": 2900
+          },
+          {
+            "key": "code:c-ao-pad",
+            "kind": "code",
+            "id": "c-ao-pad",
+            "title": "ריווח תחתון כשהפס הירוק כבוי",
+            "category": "0",
+            "state": "waiting",
+            "chars": 2100
+          }
+        ],
+        "categories": [
+          {
+            "id": "0",
+            "count": 4
+          },
+          {
+            "id": "0a",
+            "count": 1
+          },
+          {
+            "id": "2",
+            "count": 3
+          },
+          {
+            "id": "8",
+            "count": 2
+          },
+          {
+            "id": "10",
+            "count": 1
+          }
+        ],
+        "kinds": {
+          "design": 5,
+          "research": 4,
+          "deep": 1,
+          "code": 1
+        },
+        "limits": {
+          "maxInFlight": 10,
+          "perCopy": 10,
+          "copyChars": 7000
+        },
+        "used": 2,
+        "order": [],
+        "mode": "connector",
+        "remote": true
+      }
+    },
+    {
+      "url": "**/api/gemini-batch",
+      "method": "POST",
+      "json": {
+        "copies": [
+          {
+            "index": 1,
+            "total": 1,
+            "text": "KesherAI batch 20261207T1000-1: read the tasks with kesher_batch_get, claim them with kesher_batch_claim, then deliver.",
+            "ids": [
+              "design:r-20261207-31",
+              "design:r-20261207-32",
+              "design:r-20261207-33",
+              "design:r-20261207-34",
+              "design:r-20261207-35"
+            ],
+            "chars": 119,
+            "copyId": "20261207T1000-1",
+            "via": "connector",
+            "fullChars": 15800,
+            "parts": 2
+          }
+        ],
+        "held": [],
+        "matched": 5,
+        "perCopy": 10,
+        "maxChars": 7000,
+        "gem": false,
+        "mode": "connector"
+      }
+    },
+    {
+      "url": "**/api/gemini-batch/gem",
+      "method": "GET",
+      "json": {
+        "text": "KesherAI Gem instructions (design, code, research rules) …",
+        "chars": 6412,
+        "setUp": false,
+        "stale": false
+      }
+    },
+    {
+      "url": "**/api/gemini-batch/gem",
+      "method": "PUT",
+      "json": {
+        "text": "KesherAI Gem instructions (design, code, research rules) …",
+        "chars": 6412,
+        "setUp": true,
+        "stale": false
+      }
+    },
+    {
+      "url": "**/api/gemini-batch/mode",
+      "method": "PUT",
+      "json": {
+        "mode": "connector"
+      }
+    },
+    {
+      "url": "**/api/gemini-batch/state",
+      "method": "POST",
+      "json": {
+        "changed": 5
+      }
+    },
+    {
+      "url": "**/api/gemini-batch/limits",
+      "method": "GET",
+      "json": {
+        "maxInFlight": 10,
+        "perCopy": 10,
+        "copyChars": 7000
+      }
+    },
+    {
+      "url": "**/api/gemini-batch/order",
+      "method": "PUT",
+      "json": {
+        "order": []
+      }
+    },
+    {
+      "url": "**/api/conversations/c321",
+      "method": "GET",
+      "json": {
+        "id": "c321",
+        "projectId": null,
+        "title": "שליחה ל-Gemini",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": {
+          "$ago": "20m"
+        },
+        "updatedAt": {
+          "$ago": "2m"
+        },
+        "messageCount": 4,
+        "session": {
+          "id": "c321",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "user",
+            "text": "מה מחכה ל-Gemini ואיך זה יגיע אליו?"
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_call",
+            "callId": "c321t",
+            "name": "gemini_batch_status",
+            "input": {}
+          },
+          {
+            "seq": 3,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_result",
+            "callId": "c321t",
+            "name": "gemini_batch_status",
+            "ok": true,
+            "output": "5 design, 4 research, 1 deep and 1 code task wait; 2 of 10 slots used; copies go through the connector.",
+            "surface": {
+              "kind": "gemini-batch",
+              "data": {
+                "at": {
+                  "$agoMs": "3m"
+                }
+              }
+            }
+          },
+          {
+            "seq": 4,
+            "at": {
+              "$ago": "2m"
+            },
+            "type": "assistant",
+            "turn": 1,
+            "text": "יש 11 משימות שמחכות ל-Gemini. ההעתקה עוברת דרך המחבר: מעתיקים הנחיה קצרה ו-Gemini קורא את המשימות לבד. אפשר להחליף לקישור או לטקסט מלא בכרטיס."
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c321/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    },
+    {
+      "url": "**/api/conversations/c322",
+      "method": "GET",
+      "json": {
+        "id": "c322",
+        "projectId": null,
+        "title": "Sending to Gemini",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": {
+          "$ago": "20m"
+        },
+        "updatedAt": {
+          "$ago": "2m"
+        },
+        "messageCount": 4,
+        "session": {
+          "id": "c322",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "user",
+            "text": "What waits for Gemini and how will it get there?"
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_call",
+            "callId": "c322t",
+            "name": "gemini_batch_status",
+            "input": {}
+          },
+          {
+            "seq": 3,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_result",
+            "callId": "c322t",
+            "name": "gemini_batch_status",
+            "ok": true,
+            "output": "5 design, 4 research, 1 deep and 1 code task wait; 2 of 10 slots used; copies go through the connector.",
+            "surface": {
+              "kind": "gemini-batch",
+              "data": {
+                "at": {
+                  "$agoMs": "3m"
+                }
+              }
+            }
+          },
+          {
+            "seq": 4,
+            "at": {
+              "$ago": "2m"
+            },
+            "type": "assistant",
+            "turn": 1,
+            "text": "11 tasks wait for Gemini. Copies go through the connector: a short prompt, and Gemini reads the tasks itself. You can switch to a link or full text in the card."
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c322/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    }
+  ],
+  "boards": [
+    {
+      "id": "GeminiBatchModeConnector",
+      "title": "העתקה ל-Gemini: בחירת הדרך (מחבר / קישור / טקסט מלא) — מחבר נבחר; אחרי \"העתק\" שבב \"מחבר\" במקום גודל, ו\"העתקה 1 מתוך 1\"",
+      "titleEn": "Copy for Gemini: the way to send (connector / link / full text) — connector picked; after Copy a \"connector\" chip instead of a size, and Copy 1 of 1",
+      "route": "#/task-inbox?design",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1300,
+        "phone": 2000
+      },
+      "steps": [
+        {
+          "wait": ".gbatch-card > .gbatch-head"
+        },
+        {
+          "click": ".gbatch-card > .gbatch-head"
+        },
+        {
+          "wait": ".gbatch-mode"
+        },
+        {
+          "click": ".gbatch > .gbatch-copies button.primary"
+        },
+        {
+          "wait": ".gbatch-copies[role=group]"
+        },
+        {
+          "top": ".gbatch-mode"
+        },
+        {
+          "waitMs": 500
+        }
+      ]
+    },
+    {
+      "id": "GeminiBatchModeLinkNoCloud",
+      "title": "העתקה ל-Gemini: \"קישור\" נבחר בלי Kesher Cloud מחובר — שורת אזהרה שההעתקות יודבקו כטקסט מלא עד החיבור",
+      "titleEn": "Copy for Gemini: Link picked with no Kesher Cloud paired — a note that copies are pasted as full text until it is paired",
+      "route": "#/task-inbox?design",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1400
+      },
+      "mocks": [
+        {
+          "url": "**/api/gemini-batch",
+          "method": "GET",
+          "json": {
+            "rows": [
+              {
+                "key": "design:r-20261207-31",
+                "kind": "design",
+                "id": "r-20261207-31",
+                "title": "הגדרות › מראה: הפס הירוק",
+                "category": "0",
+                "state": "waiting",
+                "chars": 2300
+              },
+              {
+                "key": "design:r-20261207-32",
+                "kind": "design",
+                "id": "r-20261207-32",
+                "title": "שרשרת הגיבוי למשימות שמחכות",
+                "category": "0",
+                "state": "waiting",
+                "chars": 2450
+              },
+              {
+                "key": "design:r-20261207-33",
+                "kind": "design",
+                "id": "r-20261207-33",
+                "title": "כרטיס עיצוב שהגיע כמה פעמים",
+                "category": "0",
+                "state": "waiting",
+                "chars": 2600
+              },
+              {
+                "key": "design:r-20261207-34",
+                "kind": "design",
+                "id": "r-20261207-34",
+                "title": "תפריט המודלים: מודלים בזיכרון",
+                "category": "0a",
+                "state": "waiting",
+                "chars": 2150
+              },
+              {
+                "key": "design:r-20261207-35",
+                "kind": "design",
+                "id": "r-20261207-35",
+                "title": "עדכון בחלקים בדף העדכונים",
+                "category": "2",
+                "state": "waiting",
+                "chars": 2700
+              },
+              {
+                "key": "design:r-20261206-29",
+                "kind": "design",
+                "id": "r-20261206-29",
+                "title": "בריאות המחשב: הזיכרון של KesherAI",
+                "category": "0a",
+                "state": "sent",
+                "chars": 2200,
+                "sentAt": {
+                  "$ago": "50m"
+                },
+                "claim": "claimed"
+              },
+              {
+                "key": "research:57",
+                "kind": "research",
+                "id": "57",
+                "title": "עדכון אפליקציה בחלקים בלי הפסקה",
+                "category": "2",
+                "state": "waiting",
+                "chars": 1700
+              },
+              {
+                "key": "research:58",
+                "kind": "research",
+                "id": "58",
+                "title": "מפת מאגר עם Tree-sitter",
+                "category": "2",
+                "state": "waiting",
+                "chars": 1600
+              },
+              {
+                "key": "research:59",
+                "kind": "research",
+                "id": "59",
+                "title": "חיפוש טיסות לכל מקום",
+                "category": "8",
+                "state": "waiting",
+                "chars": 1500
+              },
+              {
+                "key": "research:60",
+                "kind": "research",
+                "id": "60",
+                "title": "סיכום התראות בטלפון עם Gemini Nano",
+                "category": "10",
+                "state": "waiting",
+                "chars": 1650
+              },
+              {
+                "key": "research:55",
+                "kind": "research",
+                "id": "55",
+                "title": "השוואת מתחרים לעורך תמונות",
+                "category": "8",
+                "state": "sent",
+                "chars": 1800,
+                "sentAt": {
+                  "$ago": "2h"
+                },
+                "claim": "unconfirmed"
+              },
+              {
+                "key": "deep:61",
+                "kind": "deep",
+                "id": "61",
+                "title": "שוק כלי הקוד המקומיים 2026",
+                "category": "8",
+                "state": "waiting",
+                "chars": 2900
+              },
+              {
+                "key": "code:c-ao-pad",
+                "kind": "code",
+                "id": "c-ao-pad",
+                "title": "ריווח תחתון כשהפס הירוק כבוי",
+                "category": "0",
+                "state": "waiting",
+                "chars": 2100
+              }
+            ],
+            "categories": [
+              {
+                "id": "0",
+                "count": 4
+              },
+              {
+                "id": "0a",
+                "count": 1
+              },
+              {
+                "id": "2",
+                "count": 3
+              },
+              {
+                "id": "8",
+                "count": 2
+              },
+              {
+                "id": "10",
+                "count": 1
+              }
+            ],
+            "kinds": {
+              "design": 5,
+              "research": 4,
+              "deep": 1,
+              "code": 1
+            },
+            "limits": {
+              "maxInFlight": 10,
+              "perCopy": 10,
+              "copyChars": 7000
+            },
+            "used": 2,
+            "order": [],
+            "mode": "link",
+            "remote": false
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".gbatch-card > .gbatch-head"
+        },
+        {
+          "click": ".gbatch-card > .gbatch-head"
+        },
+        {
+          "wait": ".gbatch-mode"
+        },
+        {
+          "top": ".gbatch-mode"
+        },
+        {
+          "waitMs": 500
+        }
+      ]
+    },
+    {
+      "id": "GeminiBatchTextSizes",
+      "title": "העתקה ל-Gemini בטקסט מלא: 3 העתקות לפי תקציב 7,000 תווים, שבב גודל לכל אחת (⚠ מעל התקציב), \"עוד 2 העתקות\" והסבר",
+      "titleEn": "Copy for Gemini as full text: 3 copies by a 7,000-character budget, a size chip on each (⚠ over the budget), \"2 more copies\" and the note",
+      "route": "#/task-inbox?design",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1100,
+        "phone": 1500
+      },
+      "mocks": [
+        {
+          "url": "**/api/gemini-batch",
+          "method": "GET",
+          "json": {
+            "rows": [
+              {
+                "key": "design:r-20261207-31",
+                "kind": "design",
+                "id": "r-20261207-31",
+                "title": "הגדרות › מראה: הפס הירוק",
+                "category": "0",
+                "state": "waiting",
+                "chars": 2300
+              },
+              {
+                "key": "design:r-20261207-32",
+                "kind": "design",
+                "id": "r-20261207-32",
+                "title": "שרשרת הגיבוי למשימות שמחכות",
+                "category": "0",
+                "state": "waiting",
+                "chars": 2450
+              },
+              {
+                "key": "design:r-20261207-33",
+                "kind": "design",
+                "id": "r-20261207-33",
+                "title": "כרטיס עיצוב שהגיע כמה פעמים",
+                "category": "0",
+                "state": "waiting",
+                "chars": 2600
+              },
+              {
+                "key": "design:r-20261207-34",
+                "kind": "design",
+                "id": "r-20261207-34",
+                "title": "תפריט המודלים: מודלים בזיכרון",
+                "category": "0a",
+                "state": "waiting",
+                "chars": 2150
+              },
+              {
+                "key": "design:r-20261207-35",
+                "kind": "design",
+                "id": "r-20261207-35",
+                "title": "עדכון בחלקים בדף העדכונים",
+                "category": "2",
+                "state": "waiting",
+                "chars": 2700
+              },
+              {
+                "key": "design:r-20261206-29",
+                "kind": "design",
+                "id": "r-20261206-29",
+                "title": "בריאות המחשב: הזיכרון של KesherAI",
+                "category": "0a",
+                "state": "sent",
+                "chars": 2200,
+                "sentAt": {
+                  "$ago": "50m"
+                },
+                "claim": "claimed"
+              },
+              {
+                "key": "research:57",
+                "kind": "research",
+                "id": "57",
+                "title": "עדכון אפליקציה בחלקים בלי הפסקה",
+                "category": "2",
+                "state": "waiting",
+                "chars": 1700
+              },
+              {
+                "key": "research:58",
+                "kind": "research",
+                "id": "58",
+                "title": "מפת מאגר עם Tree-sitter",
+                "category": "2",
+                "state": "waiting",
+                "chars": 1600
+              },
+              {
+                "key": "research:59",
+                "kind": "research",
+                "id": "59",
+                "title": "חיפוש טיסות לכל מקום",
+                "category": "8",
+                "state": "waiting",
+                "chars": 1500
+              },
+              {
+                "key": "research:60",
+                "kind": "research",
+                "id": "60",
+                "title": "סיכום התראות בטלפון עם Gemini Nano",
+                "category": "10",
+                "state": "waiting",
+                "chars": 1650
+              },
+              {
+                "key": "research:55",
+                "kind": "research",
+                "id": "55",
+                "title": "השוואת מתחרים לעורך תמונות",
+                "category": "8",
+                "state": "sent",
+                "chars": 1800,
+                "sentAt": {
+                  "$ago": "2h"
+                },
+                "claim": "unconfirmed"
+              },
+              {
+                "key": "deep:61",
+                "kind": "deep",
+                "id": "61",
+                "title": "שוק כלי הקוד המקומיים 2026",
+                "category": "8",
+                "state": "waiting",
+                "chars": 2900
+              },
+              {
+                "key": "code:c-ao-pad",
+                "kind": "code",
+                "id": "c-ao-pad",
+                "title": "ריווח תחתון כשהפס הירוק כבוי",
+                "category": "0",
+                "state": "waiting",
+                "chars": 2100
+              }
+            ],
+            "categories": [
+              {
+                "id": "0",
+                "count": 4
+              },
+              {
+                "id": "0a",
+                "count": 1
+              },
+              {
+                "id": "2",
+                "count": 3
+              },
+              {
+                "id": "8",
+                "count": 2
+              },
+              {
+                "id": "10",
+                "count": 1
+              }
+            ],
+            "kinds": {
+              "design": 5,
+              "research": 4,
+              "deep": 1,
+              "code": 1
+            },
+            "limits": {
+              "maxInFlight": 10,
+              "perCopy": 10,
+              "copyChars": 7000
+            },
+            "used": 2,
+            "order": [],
+            "mode": "text",
+            "remote": true
+          }
+        },
+        {
+          "url": "**/api/gemini-batch",
+          "method": "POST",
+          "json": {
+            "copies": [
+              {
+                "index": 1,
+                "total": 3,
+                "text": "KesherAI batch …",
+                "ids": [
+                  "design:r-20261207-31",
+                  "design:r-20261207-32"
+                ],
+                "chars": 6880,
+                "copyId": "20261207T1000-1"
+              },
+              {
+                "index": 2,
+                "total": 3,
+                "text": "KesherAI batch …",
+                "ids": [
+                  "design:r-20261207-33",
+                  "design:r-20261207-34"
+                ],
+                "chars": 6510,
+                "copyId": "20261207T1000-2"
+              },
+              {
+                "index": 3,
+                "total": 3,
+                "text": "KesherAI batch …",
+                "ids": [
+                  "design:r-20261207-35"
+                ],
+                "chars": 9150,
+                "copyId": "20261207T1000-3",
+                "over": true
+              }
+            ],
+            "held": [],
+            "matched": 5,
+            "perCopy": 10,
+            "maxChars": 7000,
+            "gem": false,
+            "mode": "text"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".gbatch-card > .gbatch-head"
+        },
+        {
+          "click": ".gbatch-card > .gbatch-head"
+        },
+        {
+          "wait": ".gbatch-mode"
+        },
+        {
+          "click": ".gbatch > .gbatch-copies button.primary"
+        },
+        {
+          "wait": ".gbatch-copies[role=group]"
+        },
+        {
+          "top": ".gbatch-copies[role=group]"
+        },
+        {
+          "waitMs": 500
+        }
+      ]
+    },
+    {
+      "id": "GeminiBatchGem",
+      "title": "העתקה ל-Gemini: \"הוראות ל-Gem (הגדרה חד-פעמית)\" פתוח — הסבר, \"העתק הוראות\" ו\"הגדרתי Gem\"; אחרי זה כל העתקה בלי 6,412 תווי הכללים",
+      "titleEn": "Copy for Gemini: Gem instructions (one-time setup) open — the note, Copy instructions and \"I set up a Gem\"; then copies leave out 6,412 characters of rules",
+      "route": "#/task-inbox?design",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1400
+      },
+      "steps": [
+        {
+          "wait": ".gbatch-card > .gbatch-head"
+        },
+        {
+          "click": ".gbatch-card > .gbatch-head"
+        },
+        {
+          "wait": ".gbatch-mode"
+        },
+        {
+          "click": ".gbatch-gem .gbatch-head"
+        },
+        {
+          "wait": ".gbatch-gem input[type=checkbox]"
+        },
+        {
+          "top": ".gbatch-gem"
+        },
+        {
+          "waitMs": 500
+        }
+      ]
+    },
+    {
+      "id": "GeminiBatchGemStale",
+      "title": "העתקה ל-Gemini: Gem מוגדר אבל הכללים השתנו — שורת אזהרה שכל העתקה כוללת את הכללים המלאים עד שמדביקים את החדשים",
+      "titleEn": "Copy for Gemini: a Gem is set up but the rules changed — a note that every copy carries the full rules until the new ones are pasted",
+      "route": "#/task-inbox?design",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 900,
+        "phone": 1200
+      },
+      "mocks": [
+        {
+          "url": "**/api/gemini-batch/gem",
+          "method": "GET",
+          "json": {
+            "text": "KesherAI Gem instructions (design, code, research rules) …",
+            "chars": 6412,
+            "setUp": true,
+            "stale": true
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".gbatch-card > .gbatch-head"
+        },
+        {
+          "click": ".gbatch-card > .gbatch-head"
+        },
+        {
+          "wait": ".gbatch-mode"
+        },
+        {
+          "wait": ".gbatch-gem .research-hint"
+        },
+        {
+          "top": ".gbatch-gem"
+        },
+        {
+          "waitMs": 500
+        }
+      ]
+    },
+    {
+      "id": "GeminiBatchModeConnectorEn",
+      "title": "העתקה ל-Gemini באנגלית: מחבר / קישור / טקסט מלא, ושבב \"connector\" אחרי ההעתקה",
+      "titleEn": "Copy for Gemini in English: Connector / Link / Full text, and the connector chip after copying",
+      "route": "#/task-inbox?design",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 1300,
+        "phone": 2000
+      },
+      "steps": [
+        {
+          "wait": ".gbatch-card > .gbatch-head"
+        },
+        {
+          "click": ".gbatch-card > .gbatch-head"
+        },
+        {
+          "wait": ".gbatch-mode"
+        },
+        {
+          "click": ".gbatch > .gbatch-copies button.primary"
+        },
+        {
+          "wait": ".gbatch-copies[role=group]"
+        },
+        {
+          "top": ".gbatch-mode"
+        },
+        {
+          "waitMs": 500
+        }
+      ]
+    },
+    {
+      "id": "GeminiBatchTextSizesEn",
+      "title": "העתקה ל-Gemini באנגלית: 3 העתקות עם שבבי גודל, ⚠ מעל התקציב ו\"2 more copies\"",
+      "titleEn": "Copy for Gemini in English: 3 copies with size chips, ⚠ over the budget and \"2 more copies\"",
+      "route": "#/task-inbox?design",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 1100,
+        "phone": 1500
+      },
+      "mocks": [
+        {
+          "url": "**/api/gemini-batch",
+          "method": "GET",
+          "json": {
+            "rows": [
+              {
+                "key": "design:r-20261207-31",
+                "kind": "design",
+                "id": "r-20261207-31",
+                "title": "הגדרות › מראה: הפס הירוק",
+                "category": "0",
+                "state": "waiting",
+                "chars": 2300
+              },
+              {
+                "key": "design:r-20261207-32",
+                "kind": "design",
+                "id": "r-20261207-32",
+                "title": "שרשרת הגיבוי למשימות שמחכות",
+                "category": "0",
+                "state": "waiting",
+                "chars": 2450
+              },
+              {
+                "key": "design:r-20261207-33",
+                "kind": "design",
+                "id": "r-20261207-33",
+                "title": "כרטיס עיצוב שהגיע כמה פעמים",
+                "category": "0",
+                "state": "waiting",
+                "chars": 2600
+              },
+              {
+                "key": "design:r-20261207-34",
+                "kind": "design",
+                "id": "r-20261207-34",
+                "title": "תפריט המודלים: מודלים בזיכרון",
+                "category": "0a",
+                "state": "waiting",
+                "chars": 2150
+              },
+              {
+                "key": "design:r-20261207-35",
+                "kind": "design",
+                "id": "r-20261207-35",
+                "title": "עדכון בחלקים בדף העדכונים",
+                "category": "2",
+                "state": "waiting",
+                "chars": 2700
+              },
+              {
+                "key": "design:r-20261206-29",
+                "kind": "design",
+                "id": "r-20261206-29",
+                "title": "בריאות המחשב: הזיכרון של KesherAI",
+                "category": "0a",
+                "state": "sent",
+                "chars": 2200,
+                "sentAt": {
+                  "$ago": "50m"
+                },
+                "claim": "claimed"
+              },
+              {
+                "key": "research:57",
+                "kind": "research",
+                "id": "57",
+                "title": "עדכון אפליקציה בחלקים בלי הפסקה",
+                "category": "2",
+                "state": "waiting",
+                "chars": 1700
+              },
+              {
+                "key": "research:58",
+                "kind": "research",
+                "id": "58",
+                "title": "מפת מאגר עם Tree-sitter",
+                "category": "2",
+                "state": "waiting",
+                "chars": 1600
+              },
+              {
+                "key": "research:59",
+                "kind": "research",
+                "id": "59",
+                "title": "חיפוש טיסות לכל מקום",
+                "category": "8",
+                "state": "waiting",
+                "chars": 1500
+              },
+              {
+                "key": "research:60",
+                "kind": "research",
+                "id": "60",
+                "title": "סיכום התראות בטלפון עם Gemini Nano",
+                "category": "10",
+                "state": "waiting",
+                "chars": 1650
+              },
+              {
+                "key": "research:55",
+                "kind": "research",
+                "id": "55",
+                "title": "השוואת מתחרים לעורך תמונות",
+                "category": "8",
+                "state": "sent",
+                "chars": 1800,
+                "sentAt": {
+                  "$ago": "2h"
+                },
+                "claim": "unconfirmed"
+              },
+              {
+                "key": "deep:61",
+                "kind": "deep",
+                "id": "61",
+                "title": "שוק כלי הקוד המקומיים 2026",
+                "category": "8",
+                "state": "waiting",
+                "chars": 2900
+              },
+              {
+                "key": "code:c-ao-pad",
+                "kind": "code",
+                "id": "c-ao-pad",
+                "title": "ריווח תחתון כשהפס הירוק כבוי",
+                "category": "0",
+                "state": "waiting",
+                "chars": 2100
+              }
+            ],
+            "categories": [
+              {
+                "id": "0",
+                "count": 4
+              },
+              {
+                "id": "0a",
+                "count": 1
+              },
+              {
+                "id": "2",
+                "count": 3
+              },
+              {
+                "id": "8",
+                "count": 2
+              },
+              {
+                "id": "10",
+                "count": 1
+              }
+            ],
+            "kinds": {
+              "design": 5,
+              "research": 4,
+              "deep": 1,
+              "code": 1
+            },
+            "limits": {
+              "maxInFlight": 10,
+              "perCopy": 10,
+              "copyChars": 7000
+            },
+            "used": 2,
+            "order": [],
+            "mode": "text",
+            "remote": true
+          }
+        },
+        {
+          "url": "**/api/gemini-batch",
+          "method": "POST",
+          "json": {
+            "copies": [
+              {
+                "index": 1,
+                "total": 3,
+                "text": "KesherAI batch …",
+                "ids": [
+                  "design:r-20261207-31",
+                  "design:r-20261207-32"
+                ],
+                "chars": 6880,
+                "copyId": "20261207T1000-1"
+              },
+              {
+                "index": 2,
+                "total": 3,
+                "text": "KesherAI batch …",
+                "ids": [
+                  "design:r-20261207-33",
+                  "design:r-20261207-34"
+                ],
+                "chars": 6510,
+                "copyId": "20261207T1000-2"
+              },
+              {
+                "index": 3,
+                "total": 3,
+                "text": "KesherAI batch …",
+                "ids": [
+                  "design:r-20261207-35"
+                ],
+                "chars": 9150,
+                "copyId": "20261207T1000-3",
+                "over": true
+              }
+            ],
+            "held": [],
+            "matched": 5,
+            "perCopy": 10,
+            "maxChars": 7000,
+            "gem": false,
+            "mode": "text"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".gbatch-card > .gbatch-head"
+        },
+        {
+          "click": ".gbatch-card > .gbatch-head"
+        },
+        {
+          "wait": ".gbatch-mode"
+        },
+        {
+          "click": ".gbatch > .gbatch-copies button.primary"
+        },
+        {
+          "wait": ".gbatch-copies[role=group]"
+        },
+        {
+          "top": ".gbatch-copies[role=group]"
+        },
+        {
+          "waitMs": 500
+        }
+      ]
+    },
+    {
+      "id": "ResearchCopyNextPart",
+      "title": "משימות › מחקרים: \"העתק את הבאים לגמיני\" נחלק ל-3 העתקות — אחרי הלחיצה \"הועתקו\" והכפתור \"העתק את החלק הבא (2 מתוך 3)\"",
+      "titleEn": "Tasks › Research: Copy next for Gemini split into 3 copies — after the press \"Copied\" and the button \"Copy the next part (2 of 3)\"",
+      "route": "#/task-inbox?research",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 800,
+        "phone": 1000
+      },
+      "mocks": [
+        {
+          "url": "**/api/gemini-batch",
+          "method": "POST",
+          "json": {
+            "copies": [
+              {
+                "index": 1,
+                "total": 3,
+                "text": "KesherAI batch …",
+                "ids": [
+                  "research:57",
+                  "research:58"
+                ],
+                "chars": 6740,
+                "copyId": "20261207T1010-1"
+              },
+              {
+                "index": 2,
+                "total": 3,
+                "text": "KesherAI batch …",
+                "ids": [
+                  "research:59"
+                ],
+                "chars": 5980,
+                "copyId": "20261207T1010-2"
+              },
+              {
+                "index": 3,
+                "total": 3,
+                "text": "KesherAI batch …",
+                "ids": [
+                  "research:60"
+                ],
+                "chars": 6120,
+                "copyId": "20261207T1010-3"
+              }
+            ],
+            "held": [],
+            "matched": 4,
+            "perCopy": 10,
+            "maxChars": 7000,
+            "gem": false,
+            "mode": "text"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".gbatch-next button"
+        },
+        {
+          "click": ".gbatch-next button"
+        },
+        {
+          "wait": ".gbatch-next .research-hint"
+        },
+        {
+          "top": ".gbatch-next"
+        },
+        {
+          "waitMs": 500
+        }
+      ]
+    },
+    {
+      "id": "ResearchCopyNextPartEn",
+      "title": "משימות › מחקרים באנגלית: \"Copy the next part (2 of 3)\" אחרי ההעתקה הראשונה",
+      "titleEn": "Tasks › Research in English: \"Copy the next part (2 of 3)\" after the first copy",
+      "route": "#/task-inbox?research",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 800,
+        "phone": 1000
+      },
+      "mocks": [
+        {
+          "url": "**/api/gemini-batch",
+          "method": "POST",
+          "json": {
+            "copies": [
+              {
+                "index": 1,
+                "total": 3,
+                "text": "KesherAI batch …",
+                "ids": [
+                  "research:57",
+                  "research:58"
+                ],
+                "chars": 6740,
+                "copyId": "20261207T1010-1"
+              },
+              {
+                "index": 2,
+                "total": 3,
+                "text": "KesherAI batch …",
+                "ids": [
+                  "research:59"
+                ],
+                "chars": 5980,
+                "copyId": "20261207T1010-2"
+              },
+              {
+                "index": 3,
+                "total": 3,
+                "text": "KesherAI batch …",
+                "ids": [
+                  "research:60"
+                ],
+                "chars": 6120,
+                "copyId": "20261207T1010-3"
+              }
+            ],
+            "held": [],
+            "matched": 4,
+            "perCopy": 10,
+            "maxChars": 7000,
+            "gem": false,
+            "mode": "text"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".gbatch-next button"
+        },
+        {
+          "click": ".gbatch-next button"
+        },
+        {
+          "wait": ".gbatch-next .research-hint"
+        },
+        {
+          "top": ".gbatch-next"
+        },
+        {
+          "waitMs": 500
+        }
+      ]
+    },
+    {
+      "id": "ChatGeminiBatchModes",
+      "title": "העתקה ל-Gemini בצ'אט: הכרטיס אחרי gemini_batch_status — אותה בחירת דרך (מחבר / קישור / טקסט מלא), הבאות בתור וכפתור ההעתקה",
+      "titleEn": "Copy for Gemini in a chat: the card after gemini_batch_status — the same way choice (connector / link / full text), next in line and the Copy button",
+      "route": "#/c/c321",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1300
+      },
+      "steps": [
+        {
+          "wait": ".item-card .gbatch-mode"
+        },
+        {
+          "top": ".item-card .gbatch-mode"
+        },
+        {
+          "waitMs": 500
+        }
+      ]
+    },
+    {
+      "id": "ChatGeminiBatchModesEn",
+      "title": "העתקה ל-Gemini בצ'אט באנגלית: הכרטיס עם בחירת הדרך וכפתור ההעתקה",
+      "titleEn": "Copy for Gemini in a chat, in English: the card with the way choice and the Copy button",
+      "route": "#/c/c322",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 1000,
+        "phone": 1300
+      },
+      "steps": [
+        {
+          "wait": ".item-card .gbatch-mode"
+        },
+        {
+          "top": ".item-card .gbatch-mode"
+        },
+        {
+          "waitMs": 500
+        }
+      ]
+    }
+  ]
+}

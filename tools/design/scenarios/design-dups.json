@@ -1,0 +1,473 @@
+{
+  "group": "עיצוב · Design",
+  "now": "2026-12-07T10:00:00Z",
+  "mocks": [
+    {
+      "url": "**/api/design-proposals/d-20261207-b3/shot/phone*",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"390\" height=\"800\" viewBox=\"0 0 390 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"390\" height=\"800\" fill=\"#15171c\"/><rect width=\"390\" height=\"56\" fill=\"#1d2027\"/><text x=\"374\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\">בריאות המחשב</text><rect x=\"16\" y=\"76\" width=\"358\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#4f8cff\"/><text x=\"358\" y=\"110\" fill=\"#d9dce4\" font-size=\"15\">סך הכול 2.1 GB · 7 תהליכים</text><rect x=\"16\" y=\"150\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"214\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"278\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"342\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/></svg>",
+      "contentType": "image/svg+xml"
+    },
+    {
+      "url": "**/api/design-proposals/d-20261207-b3/shot/desktop*",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1280\" height=\"800\" viewBox=\"0 0 1280 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"1280\" height=\"800\" fill=\"#15171c\"/><rect width=\"1280\" height=\"56\" fill=\"#1d2027\"/><text x=\"1264\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\">בריאות המחשב</text><rect x=\"16\" y=\"76\" width=\"1248\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#4f8cff\"/><text x=\"1248\" y=\"110\" fill=\"#d9dce4\" font-size=\"15\">סך הכול 2.1 GB · 7 תהליכים</text><rect x=\"16\" y=\"150\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"214\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"278\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"342\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/></svg>",
+      "contentType": "image/svg+xml"
+    },
+    {
+      "url": "**/api/design-proposals/d-20261207-b2/shot/phone*",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"390\" height=\"800\" viewBox=\"0 0 390 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"390\" height=\"800\" fill=\"#15171c\"/><rect width=\"390\" height=\"56\" fill=\"#1d2027\"/><text x=\"374\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\">בריאות המחשב</text><rect x=\"16\" y=\"76\" width=\"358\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#3a404c\"/><text x=\"358\" y=\"110\" fill=\"#d9dce4\" font-size=\"15\">טבלה: סוג, שם, pid, MB</text><rect x=\"16\" y=\"150\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"214\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"278\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"342\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/></svg>",
+      "contentType": "image/svg+xml"
+    },
+    {
+      "url": "**/api/design-proposals/d-20261207-b2/shot/desktop*",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1280\" height=\"800\" viewBox=\"0 0 1280 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"1280\" height=\"800\" fill=\"#15171c\"/><rect width=\"1280\" height=\"56\" fill=\"#1d2027\"/><text x=\"1264\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\">בריאות המחשב</text><rect x=\"16\" y=\"76\" width=\"1248\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#3a404c\"/><text x=\"1248\" y=\"110\" fill=\"#d9dce4\" font-size=\"15\">טבלה: סוג, שם, pid, MB</text><rect x=\"16\" y=\"150\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"214\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"278\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"342\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/></svg>",
+      "contentType": "image/svg+xml"
+    },
+    {
+      "url": "**/api/design-proposals/d-20261206-b1/shot/phone*",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"390\" height=\"800\" viewBox=\"0 0 390 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"390\" height=\"800\" fill=\"#15171c\"/><rect width=\"390\" height=\"56\" fill=\"#1d2027\"/><text x=\"374\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\">בריאות המחשב</text><rect x=\"16\" y=\"76\" width=\"358\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#3a404c\"/><text x=\"358\" y=\"110\" fill=\"#d9dce4\" font-size=\"15\">רשימה פשוטה</text><rect x=\"16\" y=\"150\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"214\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"278\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"342\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/></svg>",
+      "contentType": "image/svg+xml"
+    },
+    {
+      "url": "**/api/design-proposals/d-20261206-b1/shot/desktop*",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1280\" height=\"800\" viewBox=\"0 0 1280 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"1280\" height=\"800\" fill=\"#15171c\"/><rect width=\"1280\" height=\"56\" fill=\"#1d2027\"/><text x=\"1264\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\">בריאות המחשב</text><rect x=\"16\" y=\"76\" width=\"1248\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#3a404c\"/><text x=\"1248\" y=\"110\" fill=\"#d9dce4\" font-size=\"15\">רשימה פשוטה</text><rect x=\"16\" y=\"150\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"214\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"278\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"342\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/></svg>",
+      "contentType": "image/svg+xml"
+    },
+    {
+      "url": "**/api/design-proposals/d-20261207-a3/shot/phone*",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"390\" height=\"800\" viewBox=\"0 0 390 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"390\" height=\"800\" fill=\"#15171c\"/><rect width=\"390\" height=\"56\" fill=\"#1d2027\"/><text x=\"374\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\">תפריט המודלים</text><rect x=\"16\" y=\"76\" width=\"358\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#4f8cff\"/><text x=\"358\" y=\"110\" fill=\"#d9dce4\" font-size=\"15\">Qwen3 8B · בזיכרון · נסגר בעוד 4 דק'</text><rect x=\"16\" y=\"150\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"214\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"278\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"342\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/></svg>",
+      "contentType": "image/svg+xml"
+    },
+    {
+      "url": "**/api/design-proposals/d-20261207-a3/shot/desktop*",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1280\" height=\"800\" viewBox=\"0 0 1280 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"1280\" height=\"800\" fill=\"#15171c\"/><rect width=\"1280\" height=\"56\" fill=\"#1d2027\"/><text x=\"1264\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\">תפריט המודלים</text><rect x=\"16\" y=\"76\" width=\"1248\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#4f8cff\"/><text x=\"1248\" y=\"110\" fill=\"#d9dce4\" font-size=\"15\">Qwen3 8B · בזיכרון · נסגר בעוד 4 דק'</text><rect x=\"16\" y=\"150\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"214\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"278\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"342\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/></svg>",
+      "contentType": "image/svg+xml"
+    },
+    {
+      "url": "**/api/design-proposals/d-20261206-a2/shot/phone*",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"390\" height=\"800\" viewBox=\"0 0 390 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"390\" height=\"800\" fill=\"#15171c\"/><rect width=\"390\" height=\"56\" fill=\"#1d2027\"/><text x=\"374\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\">תפריט המודלים</text><rect x=\"16\" y=\"76\" width=\"358\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#6fd3a5\"/><text x=\"358\" y=\"110\" fill=\"#d9dce4\" font-size=\"15\">Qwen3 8B · טעון</text><rect x=\"16\" y=\"150\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"214\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"278\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"342\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/></svg>",
+      "contentType": "image/svg+xml"
+    },
+    {
+      "url": "**/api/design-proposals/d-20261206-a2/shot/desktop*",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1280\" height=\"800\" viewBox=\"0 0 1280 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"1280\" height=\"800\" fill=\"#15171c\"/><rect width=\"1280\" height=\"56\" fill=\"#1d2027\"/><text x=\"1264\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\">תפריט המודלים</text><rect x=\"16\" y=\"76\" width=\"1248\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#6fd3a5\"/><text x=\"1248\" y=\"110\" fill=\"#d9dce4\" font-size=\"15\">Qwen3 8B · טעון</text><rect x=\"16\" y=\"150\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"214\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"278\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"342\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/></svg>",
+      "contentType": "image/svg+xml"
+    },
+    {
+      "url": "**/api/design-proposals/d-20261206-a1/shot/phone*",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"390\" height=\"800\" viewBox=\"0 0 390 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"390\" height=\"800\" fill=\"#15171c\"/><rect width=\"390\" height=\"56\" fill=\"#1d2027\"/><text x=\"374\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\">תפריט המודלים</text><rect x=\"16\" y=\"76\" width=\"358\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#3a404c\"/><text x=\"358\" y=\"110\" fill=\"#d9dce4\" font-size=\"15\">Qwen3 8B ●</text><rect x=\"16\" y=\"150\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"214\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"278\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"342\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/></svg>",
+      "contentType": "image/svg+xml"
+    },
+    {
+      "url": "**/api/design-proposals/d-20261206-a1/shot/desktop*",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1280\" height=\"800\" viewBox=\"0 0 1280 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"1280\" height=\"800\" fill=\"#15171c\"/><rect width=\"1280\" height=\"56\" fill=\"#1d2027\"/><text x=\"1264\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\">תפריט המודלים</text><rect x=\"16\" y=\"76\" width=\"1248\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#3a404c\"/><text x=\"1248\" y=\"110\" fill=\"#d9dce4\" font-size=\"15\">Qwen3 8B ●</text><rect x=\"16\" y=\"150\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"214\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"278\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"342\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/></svg>",
+      "contentType": "image/svg+xml"
+    },
+    {
+      "url": "**/api/design-proposals/d-20261207-c1/shot/phone*",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"390\" height=\"800\" viewBox=\"0 0 390 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"390\" height=\"800\" fill=\"#15171c\"/><rect width=\"390\" height=\"56\" fill=\"#1d2027\"/><text x=\"374\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\">הגדרות</text><rect x=\"16\" y=\"76\" width=\"358\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#4f8cff\"/><text x=\"358\" y=\"110\" fill=\"#d9dce4\" font-size=\"15\">☑ פס ירוק בתחתית</text><rect x=\"16\" y=\"150\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"214\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"278\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"342\" width=\"358\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/></svg>",
+      "contentType": "image/svg+xml"
+    },
+    {
+      "url": "**/api/design-proposals/d-20261207-c1/shot/desktop*",
+      "body": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1280\" height=\"800\" viewBox=\"0 0 1280 800\" font-family=\"Segoe UI,Arial,sans-serif\" direction=\"rtl\"><rect width=\"1280\" height=\"800\" fill=\"#15171c\"/><rect width=\"1280\" height=\"56\" fill=\"#1d2027\"/><text x=\"1264\" y=\"36\" fill=\"#e8eaf0\" font-size=\"18\" font-weight=\"700\">הגדרות</text><rect x=\"16\" y=\"76\" width=\"1248\" height=\"56\" rx=\"12\" fill=\"#20242c\" stroke=\"#4f8cff\"/><text x=\"1248\" y=\"110\" fill=\"#d9dce4\" font-size=\"15\">☑ פס ירוק בתחתית</text><rect x=\"16\" y=\"150\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"214\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"278\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/><rect x=\"16\" y=\"342\" width=\"1248\" height=\"48\" rx=\"10\" fill=\"#20242c\" stroke=\"#2c313b\"/></svg>",
+      "contentType": "image/svg+xml"
+    },
+    {
+      "url": "**/api/design-proposals*",
+      "method": "GET",
+      "json": {
+        "items": [
+          {
+            "id": "d-20261207-b3",
+            "group": "g-20261207-b3",
+            "title": "בריאות המחשב › הזיכרון של KesherAI",
+            "screen": "בריאות המחשב",
+            "kind": "change",
+            "notes": "כרטיס מקופל עם כל תהליך, הגדול ראשון וסך הכול.",
+            "taskId": "r-20261206-22",
+            "receivedAt": "2026-12-07T09:30:00Z",
+            "state": "new",
+            "render": "done"
+          },
+          {
+            "id": "d-20261207-b2",
+            "group": "g-20261207-b2",
+            "title": "בריאות המחשב › הזיכרון של KesherAI",
+            "screen": "בריאות המחשב",
+            "kind": "change",
+            "notes": "טבלה מלאה.",
+            "taskId": "r-20261206-22",
+            "receivedAt": "2026-12-07T02:10:00Z",
+            "state": "superseded",
+            "supersededBy": "d-20261207-b3",
+            "was": "new",
+            "render": "done"
+          },
+          {
+            "id": "d-20261206-b1",
+            "group": "g-20261206-b1",
+            "title": "בריאות המחשב › הזיכרון של KesherAI",
+            "screen": "בריאות המחשב",
+            "kind": "change",
+            "notes": "רשימה פשוטה.",
+            "taskId": "r-20261206-22",
+            "receivedAt": "2026-12-06T21:40:00Z",
+            "state": "superseded",
+            "supersededBy": "d-20261207-b2",
+            "was": "changes",
+            "note": "חסר סך הכול",
+            "render": "done"
+          },
+          {
+            "id": "d-20261207-a3",
+            "group": "g-20261207-a3",
+            "title": "תפריט המודלים — שבב \"בזיכרון\"",
+            "screen": "תפריט המודלים",
+            "kind": "change",
+            "notes": "שבב ירוק \"בזיכרון\" ליד מודל טעון, וטיימר עד שהוא נסגר.",
+            "taskId": "r-20261206-14",
+            "receivedAt": "2026-12-07T08:40:00Z",
+            "state": "new",
+            "render": "done",
+            "updateOf": "d-20261206-a2"
+          },
+          {
+            "id": "d-20261206-a2",
+            "group": "g-20261206-a2",
+            "title": "תפריט המודלים — שבב \"בזיכרון\"",
+            "screen": "תפריט המודלים",
+            "kind": "change",
+            "notes": "שבב \"טעון\".",
+            "taskId": "r-20261206-14",
+            "receivedAt": "2026-12-06T15:00:00Z",
+            "state": "accepted",
+            "render": "done"
+          },
+          {
+            "id": "d-20261206-a1",
+            "group": "g-20261206-a1",
+            "title": "תפריט המודלים — שבב \"בזיכרון\"",
+            "screen": "תפריט המודלים",
+            "kind": "change",
+            "notes": "נקודה בצבע.",
+            "taskId": "r-20261206-14",
+            "receivedAt": "2026-12-06T09:00:00Z",
+            "state": "superseded",
+            "supersededBy": "d-20261206-a2",
+            "was": "new",
+            "render": "done"
+          },
+          {
+            "id": "d-20261207-c1",
+            "group": "g-20261207-c1",
+            "title": "הגדרות › מראה — הפס הירוק",
+            "screen": "הגדרות",
+            "kind": "change",
+            "notes": "תיבת סימון אחת עם הסבר קצר.",
+            "taskId": "r-20261207-03",
+            "receivedAt": "2026-12-07T07:15:00Z",
+            "state": "new",
+            "render": "done"
+          }
+        ],
+        "candidates": "design-proposals/candidates"
+      }
+    },
+    {
+      "url": "**/api/conversations/c311",
+      "method": "GET",
+      "json": {
+        "id": "c311",
+        "projectId": null,
+        "title": "עיצובים שהגיעו פעמיים",
+        "kind": "chat",
+        "modelId": "qwen3",
+        "mode": "ask",
+        "createdAt": {
+          "$ago": "20m"
+        },
+        "updatedAt": {
+          "$ago": "2m"
+        },
+        "messageCount": 4,
+        "session": {
+          "id": "c311",
+          "status": "idle",
+          "modelId": "qwen3",
+          "mode": "ask",
+          "pendingApprovals": [],
+          "pendingQuestions": [],
+          "canUndo": false,
+          "grants": [],
+          "queued": []
+        },
+        "events": [
+          {
+            "seq": 1,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "user",
+            "text": "למה אותו עיצוב מופיע שלוש פעמים?"
+          },
+          {
+            "seq": 2,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_call",
+            "callId": "c311t",
+            "name": "open_in_chat",
+            "input": {
+              "item": "#/task-inbox"
+            }
+          },
+          {
+            "seq": 3,
+            "at": {
+              "$ago": "3m"
+            },
+            "type": "tool_result",
+            "callId": "c311t",
+            "name": "open_in_chat",
+            "ok": true,
+            "output": "Opened in the chat: #/task-inbox\nThe user sees it in the side panel."
+          },
+          {
+            "seq": 4,
+            "at": {
+              "$ago": "2m"
+            },
+            "type": "assistant",
+            "turn": 1,
+            "text": "עכשיו כל עיצוב מופיע פעם אחת עם ×3, והגרסאות הקודמות מקופלות מתחתיו. בלשונית העיצובים בצד אפשר לראות ולהחליט."
+          }
+        ]
+      }
+    },
+    {
+      "url": "**/api/conversations/c311/events*",
+      "body": ": hi\n\n",
+      "contentType": "text/event-stream"
+    }
+  ],
+  "boards": [
+    {
+      "id": "DesignsDuplicateCard",
+      "title": "משימות › עיצובים: עיצוב שהגיע 3 פעמים הוא כרטיס אחד עם ×3; עדכון לעיצוב מאושר מראה ישן מול חדש; \"גרסאות קודמות\" מקופל",
+      "titleEn": "Tasks › Designs: a design that arrived 3 times is one card with ×3; an update of an approved design shows old vs new; Older versions folded",
+      "route": "#/task-inbox?design",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1300,
+        "phone": 2000
+      },
+      "steps": [
+        {
+          "wait": ".ddup-count"
+        },
+        {
+          "wait": ".ddup-update"
+        },
+        {
+          "top": ".dtab-row"
+        },
+        {
+          "waitMs": 600
+        }
+      ]
+    },
+    {
+      "id": "DesignsDuplicateOlder",
+      "title": "משימות › עיצובים: \"גרסאות קודמות (2)\" פתוח — לכל גרסה תמונה קטנה, תאריך ומה היה מצבה (חדש, צריך שינויים); אף גרסה לא נמחקת",
+      "titleEn": "Tasks › Designs: Older versions (2) open — each with a small picture, its date and the state it had (new, needs changes); none is deleted",
+      "route": "#/task-inbox?design",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1300,
+        "phone": 2000
+      },
+      "steps": [
+        {
+          "wait": ".ddup-older summary"
+        },
+        {
+          "click": ".ddup-older summary"
+        },
+        {
+          "wait": ".ddup-old"
+        },
+        {
+          "top": ".dtab-row"
+        },
+        {
+          "waitMs": 600
+        }
+      ]
+    },
+    {
+      "id": "DesignsDuplicateChoice",
+      "title": "משימות › עיצובים: אישור עדכון למסך שכבר יש לו עיצוב מאושר שואל — \"החלף את המאושר\" (ברירת המחדל), \"השאר את שניהם\" או ביטול",
+      "titleEn": "Tasks › Designs: approving an update of a screen that already has an approved design asks — Replace the approved one (default), Keep both, or Cancel",
+      "route": "#/task-inbox?design",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1100,
+        "phone": 1500
+      },
+      "mocks": [
+        {
+          "url": "**/api/design-proposals/*/decide",
+          "method": "POST",
+          "status": 409,
+          "json": {
+            "error": "כבר יש עיצוב מאושר למסך ולמשימה האלה",
+            "code": "approved-exists"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".dtab-row:has(.ddup-update)"
+        },
+        {
+          "click": ".dtab-row:has(.ddup-update) button.primary"
+        },
+        {
+          "wait": ".ddup-choice"
+        },
+        {
+          "top": ".dtab-row:has(.ddup-update)"
+        },
+        {
+          "waitMs": 500
+        }
+      ]
+    },
+    {
+      "id": "DesignsDuplicateCardEn",
+      "title": "משימות › עיצובים באנגלית: כרטיס אחד עם ×3, ישן מול חדש וגרסאות קודמות פתוחות",
+      "titleEn": "Tasks › Designs in English: one card with ×3, old vs new, and Older versions open",
+      "route": "#/task-inbox?design",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 1300,
+        "phone": 2000
+      },
+      "steps": [
+        {
+          "wait": ".ddup-older summary"
+        },
+        {
+          "click": ".ddup-older summary"
+        },
+        {
+          "wait": ".ddup-old"
+        },
+        {
+          "top": ".dtab-row"
+        },
+        {
+          "waitMs": 600
+        }
+      ]
+    },
+    {
+      "id": "DesignsDuplicateChoiceEn",
+      "title": "משימות › עיצובים באנגלית: החלף את המאושר / השאר את שניהם / ביטול",
+      "titleEn": "Tasks › Designs in English: Replace the approved one / Keep both / Cancel",
+      "route": "#/task-inbox?design",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "en",
+      "height": {
+        "desktop": 1100,
+        "phone": 1500
+      },
+      "mocks": [
+        {
+          "url": "**/api/design-proposals/*/decide",
+          "method": "POST",
+          "status": 409,
+          "json": {
+            "error": "כבר יש עיצוב מאושר למסך ולמשימה האלה",
+            "code": "approved-exists"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "wait": ".dtab-row:has(.ddup-update)"
+        },
+        {
+          "click": ".dtab-row:has(.ddup-update) button.primary"
+        },
+        {
+          "wait": ".ddup-choice"
+        },
+        {
+          "top": ".dtab-row:has(.ddup-update)"
+        },
+        {
+          "waitMs": 500
+        }
+      ]
+    },
+    {
+      "id": "ChatDesignsDuplicate",
+      "title": "עיצובים כפולים בצ'אט: תיבת המשימות בחלון הצד (בטלפון מסך מלא), לשונית עיצובים — ×3, ישן מול חדש וגרסאות קודמות",
+      "titleEn": "Duplicate designs in a chat: the task inbox in the side panel (full screen on the phone), Designs tab — ×3, old vs new and Older versions",
+      "route": "#/c/c311",
+      "viewports": [
+        "desktop",
+        "phone"
+      ],
+      "locale": "he",
+      "height": {
+        "desktop": 1000,
+        "phone": 1100
+      },
+      "steps": [
+        {
+          "wait": ".item-card"
+        },
+        {
+          "click": ".item-card"
+        },
+        {
+          "wait": ".page-panel-body .tinbox-views"
+        },
+        {
+          "click": ".page-panel-body .tinbox-tab >> nth=5"
+        },
+        {
+          "wait": ".page-panel-body .ddup-count"
+        },
+        {
+          "top": ".page-panel-body .dtab-row"
+        },
+        {
+          "waitMs": 600
+        }
+      ]
+    }
+  ]
+}
