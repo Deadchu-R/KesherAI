@@ -13,6 +13,7 @@
  */
 
 import type { InboxTaskView } from "@kesher/shared";
+import type { UsageEntry } from "./usage-log.js";
 
 /** How often the loop looks (one timer; each look is a few in-memory checks unless something is due). */
 export const LOOP_TICK_MS = 5 * 60_000;
@@ -127,6 +128,11 @@ export interface SummaryInput {
   /** Counted from here (the last summary, or a day back). */
   since: number;
   state: LoopState;
+  /**
+   * The savings finder's suggestions since the last summary (usage-log `suggestion` entries, savings.ts): counted in one
+   * line with the estimated requests saved and the biggest one's reason. Missing or empty: no line.
+   */
+  savings?: readonly Pick<UsageEntry, "why" | "numbers">[];
 }
 
 /**
@@ -149,8 +155,28 @@ export function dailySummary(i: SummaryInput): { title: string; body: string } {
     body: [
       `Today: ${done} done, ${failed} failed, ${review} branches to review${paused}.`,
       next.length ? `הבא בתור / Next: ${next.join(" · ")}` : "אין עוד משימות בתור / Nothing in line.",
+      ...savingsLines(i.savings),
     ].join("\n"),
   };
+}
+
+/**
+ * The daily summary's savings line (Usage log: "suggestions also in the daily digest"): how many suggestions the
+ * savings finder wrote, the requests they would save together, and the biggest one's reason (cut to 100 characters).
+ * The full list stays on the Logs page › Usage log.
+ *
+ * @param list - The suggestions since the last summary.
+ * @returns One line, or none when there are no suggestions.
+ */
+export function savingsLines(list: SummaryInput["savings"]): string[] {
+  if (!list?.length) return [];
+  const saved = (s: NonNullable<SummaryInput["savings"]>[number]) => Math.max(0, s.numbers?.saved ?? 0);
+  const total = list.reduce((n, s) => n + saved(s), 0);
+  const top = [...list].sort((a, b) => saved(b) - saved(a))[0];
+  const why = (top?.why ?? "").replace(/\s+/g, " ").trim();
+  const cut = why.length > 100 ? `${why.slice(0, 99).trimEnd()}…` : why;
+  const about = total > 0 ? ` (~${total} requests)` : "";
+  return [`💡 חיסכון / Savings: ${list.length} ${list.length === 1 ? "suggestion" : "suggestions"}${about}${cut ? `: ${cut}` : ""}`];
 }
 
 /** A local time as HH:MM. */

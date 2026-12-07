@@ -5254,20 +5254,24 @@ export class TaskInbox {
     await this.save();
   }
 
-  /** The daily summary on the phone at 21:00 (local): done, failed, branches to review, what is next. Once a day. */
+  /** The daily summary on the phone at 21:00 (local): done, failed, branches to review, what is next, savings found. Once a day. */
   private async loopSummary(): Promise<void> {
     const now = this.now();
     const l = (this.saved.loop ??= {});
     if (!summaryDue(now, l.summaryDay)) return;
+    // Marked sent before anything is awaited, so two loop ticks never send it twice.
+    const since = l.summaryAt ?? now - 24 * 60 * 60_000;
+    l.summaryDay = localDay(now);
+    l.summaryAt = now;
     const title = (id: string) => this.saved.tasks.find((t) => t.id === id)?.title;
     const r = this.saved.research;
     const next = [
       ...[...this.lines.ids("antigravity"), ...this.lines.ids("local")].map(title),
       ...(r ? (["antigravity", "local"] as const).map((ex) => nextForExecutor(r.backlog, ex)?.title) : []),
     ].filter((t): t is string => !!t);
-    const n = dailySummary({ tasks: this.saved.tasks, next, since: l.summaryAt ?? now - 24 * 60 * 60_000, state: this.loopNow() });
-    l.summaryDay = localDay(now);
-    l.summaryAt = now;
+    // The savings finder's suggestions since the last summary get one line (the list stays on Logs › Usage log).
+    const savings = (await this.d.usage?.read({ level: "suggestion", since, limit: 200 }).catch(() => undefined)) ?? [];
+    const n = dailySummary({ tasks: this.saved.tasks, next, since, state: this.loopNow(), savings });
     await this.save();
     this.d.notify(n.title, n.body, { path: "#/task-inbox" });
   }

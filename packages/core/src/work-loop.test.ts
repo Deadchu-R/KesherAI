@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dailySummary, localDay, loopState, nextLocalMidnight, standingDue, summaryDue } from "./work-loop.js";
+import { dailySummary, localDay, savingsLines, loopState, nextLocalMidnight, standingDue, summaryDue } from "./work-loop.js";
 
 /** The work loop's decisions with a fake clock. Times are built in local time, so the tests pass in any time zone. */
 
@@ -65,4 +65,18 @@ test("loop: the summary counts done, failed and branches to review since the las
   const p = dailySummary({ tasks: [], next: [], since, state: { state: "paused", until: at(23, 30), why: "quota" } });
   assert.match(p.body, /paused until 23:30/);
   assert.match(p.body, /Nothing in line/);
+});
+
+test("savings line: none without suggestions, else count, total and the biggest one's reason", () => {
+  assert.deepEqual(savingsLines(undefined), []);
+  assert.deepEqual(savingsLines([]), []);
+  const [line] = savingsLines([
+    { numbers: { saved: 4 }, why: "Small one." },
+    { numbers: { saved: 30 }, why: `Size S tasks ended well on free models. ${"x".repeat(200)}` },
+  ]);
+  assert.match(line!, /^💡 חיסכון \/ Savings: 2 suggestions \(~34 requests\): Size S tasks ended well/);
+  assert.ok(line!.endsWith("…") && line!.length < 180);
+  assert.equal(savingsLines([{ why: "One" }])[0], "💡 חיסכון / Savings: 1 suggestion: One");
+  const n = dailySummary({ tasks: [], next: [], since: 0, state: { state: "running" }, savings: [{ numbers: { saved: 2 }, why: "Stop retrying." }] });
+  assert.match(n.body.split("\n").at(-1)!, /Savings: 1 suggestion \(~2 requests\): Stop retrying\./);
 });
