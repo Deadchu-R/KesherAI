@@ -6,6 +6,7 @@ Synthesis 2026-11-22: deduplicated tasks from all reports (co-developer, one cha
 
 | Id | Topic | File |
 |---|---|---|
+| r-20261207-05 | עיצוב: TaskChatWriting | [r-20261207-05.md](r-20261207-05.md) |
 | r-20261206-121 | עיצוב: LogsMergeView | [r-20261206-121.md](r-20261206-121.md) |
 | r-20261206-108 | עיצוב: LogsMergeView | [r-20261206-108.md](r-20261206-108.md) |
 | r-20261206-15 | עיצוב: RemoteWakeNote | [r-20261206-15.md](r-20261206-15.md) |
