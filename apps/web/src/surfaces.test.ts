@@ -10,11 +10,11 @@ const ids = (l: ReadonlyArray<{ id: string }>) => l.map((s) => s.id);
 const nothing = { parts: [], pluginPages: [] };
 
 test("the registry is built from what is installed: an off part or an unloaded plugin is not registered", () => {
-  assert.deepEqual(ids(buildSurfaces(BUILT_IN, nothing)), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "remote-control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "fanout-trace", "engine-workspace", "provider-usage", "gemini-code", "lead-status", "design-publish", "gemini-batch", "companion", "plugin-sandbox", "plugin-updates", "notify-categories", "app-updates", "autonomy", "stale-move", "dispatcher", "logs", "own-network"]);
+  assert.deepEqual(ids(buildSurfaces(BUILT_IN, nothing)), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "remote-control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "fanout-trace", "engine-workspace", "provider-usage", "gemini-code", "lead-status", "design-publish", "design-canvas", "gemini-batch", "companion", "plugin-sandbox", "plugin-updates", "notify-categories", "app-updates", "autonomy", "stale-move", "dispatcher", "logs", "own-network"]);
   const on = buildSurfaces(BUILT_IN, { parts: [{ id: "image-editor", on: true }, { id: "model-editor", on: false }], pluginPages: [{ pluginId: "image-editor" }, { pluginId: "model-editor" }] });
-  assert.deepEqual(ids(on), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "remote-control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "fanout-trace", "engine-workspace", "provider-usage", "gemini-code", "lead-status", "design-publish", "gemini-batch", "companion", "plugin-sandbox", "plugin-updates", "notify-categories", "app-updates", "autonomy", "stale-move", "dispatcher", "logs", "own-network", "image-editor"]);
+  assert.deepEqual(ids(on), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "remote-control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "fanout-trace", "engine-workspace", "provider-usage", "gemini-code", "lead-status", "design-publish", "design-canvas", "gemini-batch", "companion", "plugin-sandbox", "plugin-updates", "notify-categories", "app-updates", "autonomy", "stale-move", "dispatcher", "logs", "own-network", "image-editor"]);
   // A part the server does not list counts as on (as partOn does), but its plugin page must be loaded.
-  assert.deepEqual(ids(buildSurfaces(BUILT_IN, { parts: [], pluginPages: [{ pluginId: "sound-editor" }] })), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "remote-control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "fanout-trace", "engine-workspace", "provider-usage", "gemini-code", "lead-status", "design-publish", "gemini-batch", "companion", "plugin-sandbox", "plugin-updates", "notify-categories", "app-updates", "autonomy", "stale-move", "dispatcher", "logs", "own-network", "sound-editor"]);
+  assert.deepEqual(ids(buildSurfaces(BUILT_IN, { parts: [], pluginPages: [{ pluginId: "sound-editor" }] })), ["doc", "sheet", "deck", "code", "image", "blueprint", "model", "scenes", "video", "sound", "control", "remote-control", "word", "page", "flights", "stays", "travel-compare", "tours", "research-reader", "engine-agent", "fanout-trace", "engine-workspace", "provider-usage", "gemini-code", "lead-status", "design-publish", "design-canvas", "gemini-batch", "companion", "plugin-sandbox", "plugin-updates", "notify-categories", "app-updates", "autonomy", "stale-move", "dispatcher", "logs", "own-network", "sound-editor"]);
 });
 
 test("the surface contract: every surface has an id, kinds, a lazy panel, tools, phone and versions", () => {
@@ -143,10 +143,11 @@ test("lead_status opens the lead-status surface (only its own successful step wi
 });
 
 import { DESIGN_PUBLISH_KIND, designPublishFromResult } from "./design-publish-surface.js";
+import { DESIGN_CANVAS_KIND, designCanvasFromResult } from "./design-canvas-surface.js";
 
 test("design_publish_status opens the design-publish surface (only its own successful step with a read time)", () => {
   const ok = designPublishFromResult("design_publish_status", true, { surface: { kind: DESIGN_PUBLISH_KIND, data: { at: 1764878400000 } } });
-  assert.deepEqual(ok, { kind: "design-publish", id: "design-publish-1764878400000", title: "Publish folder", data: "{\"at\":1764878400000}" });
+  assert.deepEqual(ok, { kind: "design-publish", "design-canvas", id: "design-publish-1764878400000", title: "Publish folder", data: "{\"at\":1764878400000}" });
   assert.equal(designPublishFromResult("design_publish_status", false, { surface: { kind: DESIGN_PUBLISH_KIND, data: { at: 1 } } }), undefined);
   assert.equal(designPublishFromResult("lead_status", true, { surface: { kind: DESIGN_PUBLISH_KIND, data: { at: 1 } } }), undefined);
   assert.equal(designPublishFromResult("design_publish_status", true, { surface: { kind: DESIGN_PUBLISH_KIND, data: { at: "x" } } }), undefined);
@@ -207,4 +208,14 @@ test("gemini_batch_status opens the gemini-batch surface (only its own successfu
   assert.equal(geminiBatchFromResult("gemini_batch_status", true, { surface: { kind: GEMINI_BATCH_KIND, data: { at: "x" } } }), undefined);
   const s = BUILT_IN.find((x) => x.id === "gemini-batch")!;
   assert.deepEqual([s.kinds, s.tools, s.phone], [["gemini-batch"], ["gemini_batch_status"], "view+ask"]);
+});
+
+test("design_canvas_status opens the design-canvas surface (only its own successful step with a read time)", () => {
+  const ok = designCanvasFromResult("design_canvas_status", true, { surface: { kind: DESIGN_CANVAS_KIND, data: { at: 1765065600000 } } });
+  assert.deepEqual(ok, { kind: "design-canvas", id: "design-canvas-1765065600000", title: "Design canvas", data: "{\"at\":1765065600000}" });
+  assert.equal(designCanvasFromResult("design_canvas_status", false, { surface: { kind: DESIGN_CANVAS_KIND, data: { at: 1 } } }), undefined);
+  assert.equal(designCanvasFromResult("design_publish_status", true, { surface: { kind: DESIGN_CANVAS_KIND, data: { at: 1 } } }), undefined);
+  assert.equal(designCanvasFromResult("design_canvas_status", true, { surface: { kind: DESIGN_CANVAS_KIND, data: {} } }), undefined);
+  const s = BUILT_IN.find((x) => x.id === "design-canvas")!;
+  assert.deepEqual([s.kinds, s.tools, s.phone], [["design-canvas"], ["design_canvas_status"], "view+ask"]);
 });

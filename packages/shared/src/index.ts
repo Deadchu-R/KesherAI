@@ -76,6 +76,8 @@ export * from "./work-list.js";
 export * from "./task-inbox.js";
 export * from "./inbox-summary.js";
 export * from "./design-tab.js";
+export * from "./design-canvas.js";
+export * from "./canvas-view.js";
 export * from "./gemini-batch.js";
 export * from "./gemini-batch-claim.js";
 export * from "./gemini-batch-auto.js";

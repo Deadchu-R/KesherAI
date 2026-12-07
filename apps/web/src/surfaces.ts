@@ -423,6 +423,15 @@ export const BUILT_IN: readonly ChatSurface[] = [
     panel: () => import("./pages/DesignPublishFolder").then((m) => ({ default: m.PublishStatusPanel })),
     tools: ["design_publish_status"],
   }),
+  // The Designs approvals canvas (design_canvas_status): the canvas in the card (short) and the panel; its Approve / Reject / Publish buttons act directly (pages/DesignCanvas.tsx).
+  viewSurface({
+    id: "design-canvas",
+    title: { he: "קנבס עיצובים", en: "Design canvas" },
+    kinds: ["design-canvas"],
+    card: () => import("./pages/DesignCanvas").then((m) => ({ default: m.DesignCanvasCard })),
+    panel: () => import("./pages/DesignCanvas").then((m) => ({ default: m.DesignCanvasPanel })),
+    tools: ["design_canvas_status"],
+  }),
   // "Copy many for Gemini" (gemini_batch_status): the Tasks bulk copy as a chat card; the buttons act directly (pages/GeminiBatch.tsx).
   viewSurface({
     id: "gemini-batch",

@@ -30,6 +30,7 @@ import { categoriesFromResult } from "./notify-categories-view";
 import { statusFromResult } from "./status-surfaces-view";
 import { leadFromResult } from "./lead-surface";
 import { designPublishFromResult } from "./design-publish-surface";
+import { designCanvasFromResult } from "./design-canvas-surface";
 import { geminiBatchFromResult } from "./gemini-batch-surface";
 import { workspaceFromResult } from "./engine/workspace-surface";
 import { engineAgentFromResult } from "./engine-agent-surface";
@@ -112,5 +113,6 @@ export const READERS: Readonly<Record<string, SurfaceReader>> = {
   logs: { fromResult: (tool, ok, _output, extra) => statusFromResult("logs", tool, ok, extra) },
   "own-network": { fromResult: (tool, ok, _output, extra) => statusFromResult("own-network", tool, ok, extra) },
   "design-publish": { fromResult: (tool, ok, _output, extra) => designPublishFromResult(tool, ok, extra) },
+  "design-canvas": { fromResult: (tool, ok, _output, extra) => designCanvasFromResult(tool, ok, extra) },
   "gemini-batch": { fromResult: (tool, ok, _output, extra) => geminiBatchFromResult(tool, ok, extra) },
 };

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, withToken } from "../api";
 import { startPolling } from "../poll";
 import { getLocale, he$ } from "../i18n";
 import { toast } from "../library";
+import { DesignCanvas } from "./DesignCanvas";
 import "./design-page.css";
 
 const L = (he: string, en: string) => (getLocale() === "he" ? he$(he) : en);
@@ -36,8 +37,31 @@ const when = (iso: string) => new Date(iso).toLocaleString(getLocale() === "he" 
  * Design (#/design): the design-doc boards KesherAI renders itself from tools/design/scenarios, by group with the
  * newest first; tap a board for full size and a note for Claude; "Render again" shoots every board anew. The same
  * boards go to Claude's design doc (publish.json in the design-out folder). Works from the phone (remote).
+ * The first view is the approvals canvas (DesignCanvas.tsx, Roee 7.12): the design proposals as artboards with
+ * Approve / Reject / Publish to folder; "Boards" is the rendered design-doc boards below.
  */
 export function DesignPage() {
+  const [tab, setTab] = useState<"canvas" | "boards">("canvas");
+  const pills = (
+    <div className="seg-pills" role="tablist" aria-label={L("תצוגה", "View")}>
+      <button type="button" role="tab" aria-selected={tab === "canvas"} className={tab === "canvas" ? "on" : ""} onClick={() => setTab("canvas")}>🎨 {L("קנבס אישורים", "Approvals canvas")}</button>
+      <button type="button" role="tab" aria-selected={tab === "boards"} className={tab === "boards" ? "on" : ""} onClick={() => setTab("boards")}>🖼️ {L("לוחות", "Boards")}</button>
+    </div>
+  );
+  if (tab === "canvas") {
+    return (
+      <div className="page design-page">
+        <div className="row design-head"><h1 className="grow">{L("עיצוב", "Design")}</h1></div>
+        {pills}
+        <DesignCanvas mode="page" />
+      </div>
+    );
+  }
+  return <DesignBoards pills={pills} />;
+}
+
+/** The rendered design-doc boards (the page's "Boards" view). */
+function DesignBoards({ pills }: { pills: ReactNode }) {
   const [s, setS] = useState<DesignState | null>(null);
   const [open, setOpen] = useState<Board | null>(null);
   const [onlyNew, setOnlyNew] = useState(false);
@@ -79,6 +103,7 @@ export function DesignPage() {
           {s.running ? L("מצלם…", "Rendering…") : L("צלם שוב", "Render again")}
         </button>
       </div>
+      {pills}
       <p className="muted small">
         {L("הלוחות של מסמך העיצוב, מצולמים מהממשק האמיתי עם נתוני דוגמה. Claude מפרסם את אותם לוחות למסמך שלו.", "The design doc's boards, shot from the real interface with sample data. Claude publishes the same boards to his doc.")}
       </p>

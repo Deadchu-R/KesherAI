@@ -1,0 +1,64 @@
+/* The Designs canvas (pages/DesignCanvas.tsx): artboards on a zoomable, pannable dot-grid canvas, like a Claude Design artifact. */
+.dcv { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.dcv-head { gap: 8px; flex-wrap: wrap; align-items: center; }
+.dcv-cats { max-width: 100%; }
+.dcv-cats button { min-height: 44px; }
+.dcv-open { min-height: 44px; display: inline-flex; align-items: center; }
+.dcv-stage {
+  position: relative; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; cursor: default;
+  border: 1px solid var(--border); border-radius: var(--radius-sm, 8px); background-color: var(--bg);
+  background-image: radial-gradient(circle, var(--border-strong, var(--border)) 1px, transparent 1.2px);
+}
+.dcv-page .dcv-stage { height: max(420px, calc(100dvh - 220px)); }
+.dcv-inline .dcv-stage { height: 380px; }
+.dcv-stage:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dcv-stage.grab, .dcv-stage:active { cursor: grabbing; }
+.dcv-empty { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; padding: 16px; text-align: center; margin: 0; }
+/* The zoomed layer: canvas pixels, left-to-right whatever the page language (the math is physical). */
+.dcv-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; will-change: transform; }
+.dcv-world.dcv-anim { transition: transform 0.18s ease-out; }
+@media (prefers-reduced-motion: reduce) { .dcv-world.dcv-anim { transition: none; } }
+.dcv-art { position: absolute; display: flex; align-items: flex-start; }
+.dcv-col { display: flex; flex-direction: column; }
+.dcv-label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; font-size: 20px; line-height: 1.3; color: var(--text-2); overflow: hidden; max-height: 100%; }
+.dcv-title { color: var(--text); font-size: 22px; overflow-wrap: anywhere; }
+.dcv-route, .dcv-date { font-size: 18px; color: var(--muted, var(--text-2)); overflow-wrap: anywhere; }
+.dcv-chip, .dcv-side, .dcv-newest { font-size: 16px; border-radius: 999px; padding: 2px 10px; border: 1px solid var(--border); white-space: nowrap; }
+.dcv-chip.good { border-color: var(--good); color: var(--good); }
+.dcv-chip.warn { border-color: var(--warn); color: var(--warn); }
+.dcv-newest { font-weight: 700; color: var(--bg); background: var(--warn); border-color: var(--warn); }
+.dcv-side.old { opacity: 0.75; }
+.dcv-pair { display: flex; align-items: flex-start; }
+.dcv-frame { background: var(--panel, var(--bg)); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; box-shadow: 0 2px 12px rgb(0 0 0 / 0.18); }
+.dcv-frame img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; pointer-events: none; }
+.dcv-nopic { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; font-size: 28px; color: var(--text-2); }
+.dcv-art.sel .dcv-frame { outline: 4px solid var(--accent); outline-offset: 6px; }
+.dcv-art.redesign > .dcv-col:first-child { opacity: 0.85; }
+/* The fixed-size layer: bars, toolbar and choice box are never zoomed (44 px targets at any zoom). */
+.dcv-overlay { position: absolute; inset: 0; pointer-events: none; }
+.dcv-bar {
+  position: absolute; pointer-events: auto; display: flex; align-items: center; gap: 12px; padding: 4px 6px; box-sizing: border-box;
+  background: var(--panel-2, var(--bg)); border: 1px solid var(--border-strong, var(--border)); border-radius: 12px; box-shadow: 0 2px 10px rgb(0 0 0 / 0.2);
+  overflow-x: auto; scrollbar-width: none;
+}
+.dcv-bar button { min-height: 44px; min-width: 44px; white-space: nowrap; flex: 0 0 auto; }
+.dcv-bar-text { white-space: nowrap; font-weight: 600; padding-inline: 6px; }
+.dcv-reject { color: var(--bad); }
+.dcv-float { position: absolute; inset-inline: 8px; bottom: 8px; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; }
+.dcv-float > * { pointer-events: auto; max-width: 100%; }
+.dcv-tools { display: flex; align-items: center; gap: 4px; padding: 4px; background: var(--panel-2, var(--bg)); border: 1px solid var(--border-strong, var(--border)); border-radius: 12px; box-shadow: 0 2px 12px rgb(0 0 0 / 0.25); }
+.dcv-tools button { min-height: 44px; min-width: 44px; padding: 0 10px; }
+.dcv-pct { min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; }
+.dcv-selbar { display: flex; flex-direction: column; gap: 4px; align-items: stretch; }
+.dcv-selbar .dcv-bar { position: static; }
+.dcv-seltitle { font-size: 13px; text-align: center; overflow-wrap: anywhere; }
+.dcv-undo { display: flex; flex-direction: column; gap: 4px; background: var(--panel-2, var(--bg)); border: 1px solid var(--border); border-radius: 12px; padding: 4px 8px; }
+.dcv-undo-row { gap: 12px; align-items: center; min-width: 0; }
+.dcv-undo-row .grow { min-width: 0; overflow-wrap: anywhere; }
+.dcv-undo-row button, .dcv-btns button { min-height: 44px; }
+.dcv-choose { max-width: min(520px, 100%); }
+.dcv-btns { gap: 12px; }
+@media (max-width: 600px) {
+  .dcv-page .dcv-stage { height: calc(100dvh - 190px); min-height: 360px; }
+  .dcv-tools button { padding: 0 6px; }
+}

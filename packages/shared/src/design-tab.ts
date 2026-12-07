@@ -52,13 +52,14 @@ export interface DesignPublished {
   version?: string;
 }
 
-/** What the tab's buttons do: "אשר לפרסום" / "החזר עם הערה" / "סגור" / "סמן כפורסם", and taking a decision back. */
-export type DesignProposalAction = "approve" | "return" | "close" | "reopen" | "publish";
+/** What the tab's buttons do: "אשר לפרסום" / "החזר עם הערה" / "סגור" / "סמן כפורסם", "דחה" (the canvas), and taking a decision back. */
+export type DesignProposalAction = "approve" | "reject" | "return" | "close" | "reopen" | "publish";
 
 /**
  * The proposal state flow. Approve and close need a proposal that waits (new, or sent back); a return needs a note;
  * an approved one can be sent back or closed before the publish; a closed or rejected one can be reopened; only an
- * approved (or already published: a repeat changes nothing) one can be marked published.
+ * approved (or already published: a repeat changes nothing) one can be marked published. Reject (the canvas) is allowed
+ * where close is, except on a published design (send that back with a note instead).
  *
  * @param from - The current state.
  * @param action - The tapped button.
@@ -73,6 +74,7 @@ export function nextProposalState(from: DesignProposalState, action: DesignPropo
   if (from === "closed" || from === "rejected") return { error: "העיצוב סגור: פתחו מחדש קודם." };
   if (action === "close") return { state: "closed" };
   if (from === "published" || from === "folder") return { error: "העיצוב כבר פורסם." };
+  if (action === "reject") return { state: "rejected" };
   return from === "accepted" ? { error: "העיצוב כבר מאושר." } : { state: "accepted" };
 }
 

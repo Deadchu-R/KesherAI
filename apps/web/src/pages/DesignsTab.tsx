@@ -293,6 +293,7 @@ export function DesignsTab({ tasks, proposals, reload }: { tasks: readonly Inbox
     <div className="stack dtab">
       <div className="row wrap">
         <p className="small muted grow">{L("העיצובים נעשים על ידי מודלים אחרים; Claude רק בודק ומפרסם.", "Designs are made by other models; Claude only reviews and publishes.")}</p>
+        <a className="button" href="#/design">🎨 {L("קנבס אישורים", "Approvals canvas")}</a>
         <a className="button" href={DESIGN_INDEX_URL} target="_blank" rel="noreferrer">🌐 {L("פתח את כל המסכים", "Open all screens")}</a>
       </div>
       <DesignPromptCard />

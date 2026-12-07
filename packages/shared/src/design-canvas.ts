@@ -1,0 +1,171 @@
+/**
+ * The Designs canvas (Roee, 7.12): design approvals in the app laid out like a Claude "Design" artifact. One big
+ * zoomable canvas per category; each proposal is an artboard (its 390 px phone picture next to its 1280 px desktop
+ * picture, with the older approved version beside it for a redesign) with a small label above and a fixed-size bar of
+ * Approve / Reject / Publish-to-folder under the label. This file is the data side (no DOM): safe readers for the
+ * summary list, the categories, the artboards and which buttons each state shows. The zoom and pan math is in
+ * canvas-view.ts; the page is apps/web/src/pages/DesignCanvas.tsx.
+ */
+import { designBucket, type DesignProposalState } from "./design-tab.js";
+import type { CanvasSize } from "./canvas-view.js";
+
+/** The proposal fields the canvas reads (design-proposals.ts `DesignProposal`, `?fields=summary`). */
+export interface CanvasProposal {
+  id: string;
+  title: string;
+  screen: string;
+  state: DesignProposalState;
+  receivedAt: string;
+  /** Whether the pictures exist (`done`), are coming, or failed. */
+  render: string;
+  note?: string;
+  updateOf?: string;
+  supersededBy?: string;
+}
+
+const STATES: readonly DesignProposalState[] = ["new", "accepted", "rejected", "changes", "closed", "published", "folder", "superseded"];
+
+/**
+ * The list as it came, made safe: a proposal from an older PC, the relay or a model may miss fields or carry the
+ * wrong types, and the canvas must never throw on it. Items without a string id are dropped; an unknown state reads
+ * as `new` (it then waits for a decision instead of vanishing).
+ *
+ * @param raw - The answer's `items` (any JSON).
+ * @returns The proposals, every text field a string.
+ */
+export function safeCanvasProposals(raw: unknown): CanvasProposal[] {
+  if (!Array.isArray(raw)) return [];
+  const s = (v: unknown): string => (typeof v === "string" ? v : "");
+  const out: CanvasProposal[] = [];
+  for (const item of raw) {
+    if (typeof item !== "object" || item === null) continue;
+    const r = item as Record<string, unknown>;
+    if (typeof r.id !== "string" || !r.id) continue;
+    const state = STATES.includes(r.state as DesignProposalState) ? (r.state as DesignProposalState) : "new";
+    const p: CanvasProposal = { id: r.id, title: s(r.title) || s(r.screen) || r.id, screen: s(r.screen), state, receivedAt: s(r.receivedAt), render: s(r.render) || "waiting" };
+    if (s(r.note)) p.note = s(r.note);
+    if (s(r.updateOf)) p.updateOf = s(r.updateOf);
+    if (s(r.supersededBy)) p.supersededBy = s(r.supersededBy);
+    out.push(p);
+  }
+  return out;
+}
+
+/**
+ * The category a proposal's screen belongs to: the first part of its route or name ("Settings › Parts" and
+ * "settings/parts" both give "Settings" / "settings"; "#/design" gives "design"). Case is kept from the first word.
+ *
+ * @param screen - The proposal's screen (any text).
+ * @returns The category, or "" when the screen is empty.
+ */
+export function proposalCategory(screen: string): string {
+  const parts = String(screen ?? "").replace(/^#?\/?/, "").split(/\s*(?:›|»|>|\/|\||·)\s*/).map((x) => x.trim()).filter(Boolean);
+  return (parts[0] ?? "").slice(0, 40);
+}
+
+/** One category tab: its name ("" = no screen given), how many artboards and how many wait for a decision. */
+export interface CanvasCategory {
+  name: string;
+  count: number;
+  waiting: number;
+}
+
+/** A proposal is drawn when it is not an older version (those sit beside their newer one) and was not put away. */
+const drawn = (p: CanvasProposal) => p.state !== "superseded" && designBucket(p.state) !== "ended";
+
+/**
+ * The category tabs: the ones with designs waiting for a decision first, then by name.
+ *
+ * @param list - The proposals.
+ */
+export function canvasCategories(list: readonly CanvasProposal[]): CanvasCategory[] {
+  const by = new Map<string, CanvasCategory>();
+  for (const p of list) {
+    if (!drawn(p)) continue;
+    const name = proposalCategory(p.screen);
+    const c = by.get(name) ?? { name, count: 0, waiting: 0 };
+    c.count++;
+    if (designBucket(p.state) === "waiting") c.waiting++;
+    by.set(name, c);
+  }
+  return [...by.values()].sort((a, b) => Number(b.waiting > 0) - Number(a.waiting > 0) || a.name.localeCompare(b.name));
+}
+
+/** One artboard: the proposal, the older version to show beside it (a redesign) and the "newest" marker. */
+export interface CanvasArtboard<P extends CanvasProposal = CanvasProposal> {
+  p: P;
+  old?: P;
+  newest: boolean;
+}
+
+const ORDER: Record<string, number> = { waiting: 0, publish: 1, published: 2 };
+
+/**
+ * The artboards of one category: waiting first, then approved, then published; inside, newest first. The newest
+ * arrival of the category carries the "newest" marker. The older version is the approved design it would replace
+ * (`updateOf`), else the newest one it superseded.
+ *
+ * @param list - All the proposals (older versions are looked up in all of them).
+ * @param category - The tab's category name.
+ */
+export function canvasArtboards<P extends CanvasProposal>(list: readonly P[], category: string): Array<CanvasArtboard<P>> {
+  const mine = list.filter((p) => drawn(p) && proposalCategory(p.screen) === category);
+  mine.sort((a, b) => (ORDER[designBucket(a.state)] ?? 3) - (ORDER[designBucket(b.state)] ?? 3) || b.receivedAt.localeCompare(a.receivedAt) || a.id.localeCompare(b.id));
+  const newestAt = mine.reduce((m, p) => (p.receivedAt > m ? p.receivedAt : m), "");
+  let marked = false;
+  return mine.map((p) => {
+    const old = (p.updateOf ? list.find((x) => x.id === p.updateOf) : undefined)
+      ?? list.filter((x) => x.supersededBy === p.id).sort((a, b) => b.receivedAt.localeCompare(a.receivedAt))[0];
+    const newest = !marked && !!newestAt && p.receivedAt === newestAt;
+    if (newest) marked = true;
+    return old ? { p, old, newest } : { p, newest };
+  });
+}
+
+/** A button of the artboard's bar. */
+export type CanvasAction = "approve" | "reject" | "folder";
+
+/**
+ * Which buttons an artboard's bar shows: Approve while it waits; Reject while it waits or is approved; Publish to
+ * folder once approved (again after it was written). A published design shows none (send it back from the list).
+ *
+ * @param state - The proposal's state.
+ */
+export function canvasActions(state: DesignProposalState): CanvasAction[] {
+  const b = designBucket(state);
+  if (state === "superseded") return [];
+  if (b === "waiting") return ["approve", "reject"];
+  if (state === "accepted") return ["folder", "reject"];
+  if (state === "folder") return ["folder"];
+  return [];
+}
+
+/** How long a decision can be taken back before it is sent to the PC. */
+export const CANVAS_UNDO_MS = 8000;
+
+/**
+ * @param deadline - When the pending decision is sent (ms).
+ * @param now - The time now (ms).
+ * @returns Whole seconds left on the Undo button (never below 0).
+ */
+export function canvasUndoSecondsLeft(deadline: number, now: number): number {
+  return Math.max(0, Math.ceil((deadline - now) / 1000));
+}
+
+/**
+ * The artboard's parts in canvas pixels: the label, the reserved room for the fixed-size action bar, the two pictures
+ * (phone 390, desktop 1280, both cut at the same height) and the gaps.
+ */
+export const ARTBOARD = { phone: 390, desktop: 1280, picH: 800, label: 56, bar: 64, gap: 40, between: 80 } as const;
+
+/**
+ * @param withOld - Whether the older version is drawn beside it.
+ * @returns The artboard's size in canvas pixels.
+ */
+export function artboardSize(withOld: boolean): CanvasSize {
+  const pair = ARTBOARD.phone + ARTBOARD.gap + ARTBOARD.desktop;
+  return { w: withOld ? pair * 2 + ARTBOARD.between : pair, h: ARTBOARD.label + ARTBOARD.bar + ARTBOARD.picH };
+}
+
+/** The widest a row of the flowing grid may be (two plain artboards, or one redesign). */
+export const CANVAS_ROW_W = artboardSize(true).w;
