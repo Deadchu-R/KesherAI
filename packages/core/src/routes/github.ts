@@ -78,6 +78,8 @@ export async function githubRoutes(app: FastifyInstance, s: KesherServices): Pro
     }
   });
 
+  /** One clone at a time: each runs git for up to 15 minutes, so repeated taps (or a paired phone) cannot start many. */
+  let cloning = false;
   // Clone one repository onto this PC and add it to Projects. From a paired phone only into the default folder.
   app.post<{ Body: { repo?: string; parent?: string } }>("/api/github/clone", async (req, reply) => {
     if (!trusted(req)) return reply.code(403).send({ error: "Clone from the computer that runs KesherAI or a paired phone." });
@@ -86,14 +88,18 @@ export async function githubRoutes(app: FastifyInstance, s: KesherServices): Pro
     const repo = cleanRepoName(req.body?.repo);
     if (!repo) return reply.code(400).send({ error: "That is not a GitHub repository name (owner/name)." });
     if (!s.github.connected) return reply.code(400).send({ error: "Not signed in to GitHub." });
-    if (!(await s.github.repoList()).some((r) => r.name.toLowerCase() === repo.toLowerCase())) return reply.code(400).send({ error: "This account does not reach that repository." });
+    if (cloning) return reply.code(409).send({ error: "Another clone is still running; wait for it to finish." });
+    cloning = true;
     try {
+      if (!(await s.github.repoList()).some((r) => r.name.toLowerCase() === repo.toLowerCase())) return reply.code(400).send({ error: "This account does not reach that repository." });
       const { folder } = await cloneRepo({ repo, ...(local && req.body?.parent ? { parent: req.body.parent } : {}), ...(s.github.pushToken() ? { token: s.github.pushToken()! } : {}) });
       const now = new Date().toISOString();
       const project = await s.library.saveProject({ id: randomUUID(), name: repo.split("/")[1]!, workspace: folder, createdAt: now, updatedAt: now });
       return { folder: local ? folder : undefined, projectId: project.id, name: project.name };
     } catch (err) {
       return reply.code(400).send({ error: (err as Error).message });
+    } finally {
+      cloning = false;
     }
   });
 

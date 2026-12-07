@@ -92,6 +92,12 @@ export class Library {
   private readonly projects = new Map<string, Project>();
   private readonly summaries = new Map<string, ConversationSummary>();
   private readonly listeners = new Set<LibraryListener>();
+  /**
+   * The last write or delete of each item (`kind/id`), so the next one waits for it. A big chat is encoded in slices
+   * (json-slices.ts) and two saves of it can overlap; without this an older, slower save could land after a newer one
+   * (or after a delete) and put stale content back on disk.
+   */
+  private readonly writes = new Map<string, Promise<void>>();
 
   /**
    * @param dir - The library folder.
@@ -219,7 +225,30 @@ export class Library {
     else this.summaries.set(value.id, summarize(value as Conversation));
   }
 
-  private async persist(kind: Kind, id: string, value: unknown): Promise<void> {
+  /**
+   * Runs one write or delete of an item after the earlier ones of the same item, in call order.
+   *
+   * @param kind - Kind.
+   * @param id - Id.
+   * @param job - The write or delete.
+   */
+  private inOrder(kind: Kind, id: string, job: () => Promise<void>): Promise<void> {
+    const key = `${kind}/${id}`;
+    const run = (this.writes.get(key) ?? Promise.resolve()).catch(() => undefined).then(job);
+    const tail = run.catch(() => undefined);
+    this.writes.set(key, tail);
+    // Forget the item once its last write is done, so the map holds only items being written.
+    void tail.then(() => {
+      if (this.writes.get(key) === tail) this.writes.delete(key);
+    });
+    return run;
+  }
+
+  private persist(kind: Kind, id: string, value: unknown): Promise<void> {
+    return this.inOrder(kind, id, () => this.persistNow(kind, id, value));
+  }
+
+  private async persistNow(kind: Kind, id: string, value: unknown): Promise<void> {
     await mkdir(join(this.dir, kind), { recursive: true });
     // Encoded once for both copies (the sync folder's copy compressed it a second time before).
     const body = await encodeJson(value);
@@ -236,7 +265,11 @@ export class Library {
     this.listeners.forEach((l) => l({ kind, id, deleted: false, value: value as { updatedAt: string } }));
   }
 
-  private async remove(kind: Kind, id: string): Promise<void> {
+  private remove(kind: Kind, id: string): Promise<void> {
+    return this.inOrder(kind, id, () => this.removeNow(kind, id));
+  }
+
+  private async removeNow(kind: Kind, id: string): Promise<void> {
     await rm(this.path(kind, id), { force: true });
     const root = this.syncRoot();
     if (root) await rm(this.path(kind, id, root), { force: true }).catch(() => undefined);

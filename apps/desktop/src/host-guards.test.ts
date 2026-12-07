@@ -100,10 +100,10 @@ test("the file itself: missing, a symlink, or a folder link out of the installer
 test("a temp folder given in its short form still matches its real form (Windows 8.3 names)", async () => {
   const fs: InstallerFs = {
     lstat: async () => ({ isFile: () => true, isSymbolicLink: () => false }),
-    realpath: async (p) => p.replace("ROEE~1", "Some Long Name"),
+    realpath: async (p) => p.replace("SOMEON~1", "Some Long Name"),
   };
-  const file = "C:\\Users\\ROEE~1\\AppData\\Local\\Temp\\kesher-installer\\Setup.exe";
-  assert.deepEqual(await checkInstallerFile(file, "C:\\Users\\ROEE~1\\AppData\\Local\\Temp", "win32", fs), { ok: true });
+  const file = "C:\\Users\\SOMEON~1\\AppData\\Local\\Temp\\kesher-installer\\Setup.exe";
+  assert.deepEqual(await checkInstallerFile(file, "C:\\Users\\SOMEON~1\\AppData\\Local\\Temp", "win32", fs), { ok: true });
 });
 
 test("the refusal text tells the real reason in Hebrew and English, and shows only the file's name", () => {
